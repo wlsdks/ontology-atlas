@@ -522,6 +522,7 @@ fn run_to_its_end(name: &str) -> Result<String, Failure> {
         Dispatched::Answered(answer) => answer,
         Dispatched::Pending(fetch) => RUNTIME.block_on(fetch.run())?,
         Dispatched::Acting(_) => panic!("{name} is no act"),
+        Dispatched::Streaming(_) => panic!("{name} is no stream"),
     };
     Ok(answer.into_string())
 }

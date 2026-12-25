@@ -371,6 +371,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 |---|---|---|---|
 | `act-door` | foundation | shared | `src-tauri/crates/act-door` |
 | `actor-kit` | foundation | shared | `src-tauri/crates/actor-kit` |
+| `agent-protocol` | foundation | shared | `src-tauri/crates/agent-protocol` |
 | `agent-undo` | foundation | record | `src-tauri/crates/agent-undo` |
 | `answer-format` | foundation | shared | `src-tauri/crates/answer-format` |
 | `atlas-contract` | foundation | shared | `src-tauri/crates/atlas-contract` |
@@ -388,7 +389,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `whole-characters` | foundation | shared | `src-tauri/crates/whole-characters` |
 | `wire-shape` | foundation | shared | `src-tauri/crates/wire-shape` |
 | `agent-file-scan` | rule | harness | `src-tauri/crates/agent-file-scan` |
-| `agent-writes` | rule | conversations | `src-tauri/crates/agent-writes` |
+| `agent-programs` | rule | agent-setup | `src-tauri/crates/agent-programs` |
 | `analysis-archive-format` | rule | connected-source | `src-tauri/crates/analysis-archive-format` |
 | `automation-flow` | rule | standing-work | `src-tauri/crates/automation-flow` |
 | `build-depth` | rule | connected-source | `src-tauri/crates/build-depth` |
@@ -412,6 +413,7 @@ Crates, by kind, from `[package.metadata.atlas]` in each manifest:
 | `saved-constellations` | rule | vault | `src-tauri/crates/saved-constellations` |
 | `source-reads` | rule | connected-source | `src-tauri/crates/source-reads` |
 | `source-scan` | rule | connected-source | `src-tauri/crates/source-scan` |
+| `turn-judge` | rule | conversations | `src-tauri/crates/turn-judge` |
 | `vault-edit` | rule | vault | `src-tauri/crates/vault-edit` |
 | `vault-records` | rule | vault | `src-tauri/crates/vault-records` |
 | `vault-validation` | rule | vault | `src-tauri/crates/vault-validation` |
@@ -653,7 +655,8 @@ arrives on Improve when it is drawn and has read something (a proposal, or its l
 session or a note), and on Context otherwise (`resolveAddressView`, `src/views/architecture/lib/harness-view-state.ts`); a pressed tab writes
 `?view=` by replace. `?view=overview`, `?view=guides`, `?view=structure`, `?view=coverage`,
 `?view=sensors`, `?view=architecture` and an address with `?role=` or `?stage=` land on Context.
-With no connected repository (and, for a map with no project concept, no opened project around it),
+With no connected repository (and, for a map with no project concept, no opened project around it
+and no code of its own),
 an ungranted one or an unsupported platform no tab bar is drawn and the connect door or stage fills the page. `HarnessPage` owns the header row (the tab bar with
 Improve's proposal count in the accent and each section's item count with a warning dot where
 something is to fix, the tool chip held across tabs, Where settings live and Read again) and the
@@ -668,8 +671,8 @@ problems block, one table grouped by kind and the selected row's detail with an 
 and Show all; marks, cause chain and config preview are pure modules in `lib/`.
 It reads files only, through the installed app's one read-only scan (`scan_agent_files`: the
 `agent-file-scan` crate over `src-tauri/src/harness_source/`), which reads only the allowlisted
-harness files of the connected repository, or of the opened project around a map with no connection
-record, and a refused read is named instead of drawing a shorter list.
+harness files of the connected repository, or, with no connection record, of the opened project
+around the map or the code folder opened as it is, and a refused read is named instead of drawing a shorter list.
 The retired `/ontology/insights?tab=harness` address replaces itself with
 `/architecture/?view=overview`, keeping the other flags and adding no history entry, and so lands on
 Context. The measured/null availability contract, scanner, join, and write
@@ -1073,8 +1076,8 @@ decision records behind it are in `docs/DECISIONS.md`, dated 2026-08-16.
 
 | Module | Owns |
 |---|---|
-| `src-tauri/src/acp/` (root `acp.rs` declares the submodules, grouped by job: `registry`; `detection` with `command_lookup`, `login_probe`, `search_path`; `launch` with `npx_cache`, `runtime_environment`; `isolation` with `sign_in`, `sign_in_question`, `current_login`, `copied_sign_in`, `keychain`, `login_lock`, `removal`; `install` with `node`, `cli`; `session` with `agent_process`, `permission_verdict`, `fix_scope`; `runtime`; `bounded_command`; `doctor`) | Registry snapshot parsing, runtime detection (`ready` · `cli-missing` · `node-missing` · `uvx-missing` · `binary-missing`), launch resolution, isolated config, Claude's own sign-in and Codex's link to its login file, permission verdict, process-group termination, connection doctor, app-owned Node runtime |
-| `src-tauri/src/acp/session.rs`, `acp/runtime.rs` | The four Tauri commands (`acp_detect_runtimes`, `acp_start`, `acp_send`, `acp_stop`) and the four `acp://*` events; `acp/session/placement.rs` and `shell_lookup.rs` say where the files of a request lie, for the operation `agent_request_verdict` (`acp/operations/`), whose rule is the crate `agent-writes`; `vault/scope.rs` holds the vault-root rejection that also guards a session's working directory |
+| `src-tauri/src/acp/` (root `acp.rs` declares the submodules, grouped by job: `registry`; `detection` with `command_lookup`, `login_probe`, `search_path`; `launch` with `npx_cache`, `runtime_environment`; `isolation` with `sign_in`, `sign_in_question`, `current_login`, `copied_sign_in`, `keychain`, `login_lock`, `removal`; `install` with `node`, `cli`; `session` with `start`, `stream`, `agent_process`, `fix_scope`; `runtime`; `bounded_command`; `doctor`) | Registry snapshot parsing, runtime detection (`ready` · `cli-missing` · `node-missing` · `uvx-missing` · `binary-missing`), launch resolution, isolated config, Claude's own sign-in and Codex's link to its login file, process-group termination, connection doctor, app-owned Node runtime |
+| `src-tauri/src/acp/session.rs`, `acp/runtime.rs` | The four Tauri commands (`acp_detect_runtimes`, `acp_start`, `acp_send`, `acp_stop`); `acp/session/start.rs` finds, checks and starts the program, `stream.rs` tells the page what it says, and its pipes, its exit and its first download wait on the runtime, so a conversation holds no thread; `acp/session/placement.rs` and `shell_lookup.rs` say where the files of a request lie, for the operation `agent_request_verdict` (`acp/operations/`), whose rule is the crate `turn-judge`; `vault/scope.rs` holds the vault-root rejection that also guards a session's working directory |
 | `src-tauri/src/acp/session/agent_process.rs`, `src-tauri/crates/machine-calls/src/process_key.rs` | One process key per session: the agent program's pid with the start time its kernel gives, read from the child when it starts (on macOS also once it has exited and before it is waited for). Stop, the end of a fix and the app's exit end its process group through that key: the start time is read again and nothing is signalled when the number now names another process. On Windows the agent, an agent install and an adapter fetch each start suspended through `agent_process::start` and run only once they are in a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` (`machine-calls/src/job.rs`), kept beside the key in `agent_process.rs`: Stop ends the job and every program in it, a grandchild whose parent has already exited included, and the app's exit closes it; no number is acted on, and ending a key no job was kept for is an error. A Git run with a deadline is held the same way (`git/runner.rs`, through `hardened-git`'s spawn hook), and only a timeout or a stop ends its job. On macOS and Linux the group is then signalled by its number; a group's number passes to no new process while the group has a member, so the one window left is the instructions between the compare and the signal, in which the leader would have to be waited for, every member end and a new process take the number as a group leader. Only the fallback that signals the leader alone goes through a `pidfd` on Linux. Work status lists every session whose folder lies in a worktree (`acpAgents`), and a request shows on the card of the session whose pid it carries |
 | `src-tauri/src/acp/session/fix_scope.rs` | A session `acp_start` opened with a `fixId`: `fix_scope` finds that fix's folders again on every question (its worktree and the check worktree beside it; none once discarded or moved) and judges an edit path inside the one the session started in `allow-inside-fix-worktree`. `agent_start` says how the agent starts so its commands run in its own sandbox, writing only that folder: Claude's sandbox settings, with no settings file read, sent with `session/new` and `session/load` and the `default` mode; `acp_fix_agent_start` hands the screen its part. Codex's `workspace-write` start with `CODEX_CONFIG` in its launch is off (`CODEX_RUNS_WITHOUT_ASKING`) until a run proves its approvals, so Codex, like any other agent, asks for each command. `AcpSessions::end_fix` ends a fix's conversations, process groups included, before its check is prepared or judged and before Discard or Remove. A session started for no fix has no fix scope. Decisions ba95a928 and 4b41d75f |
 | `src-tauri/src/acp-registry.json` | The committed registry snapshot, generated by `scripts/registry-snapshots/build-acp-registry.mjs` (`pnpm acp:registry`); icons are fetched at build time into `public/acp-icons/` |

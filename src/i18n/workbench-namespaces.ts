@@ -92,7 +92,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/deliverables': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/flow': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/measures': ['agentConnect', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
-  '/$locale/_app/organization': ['agentConnect', 'download', 'gatewayNav', 'libraryImport', 'metadata', 'notFound', 'openVaultCta'],
+  '/$locale/_app/organization': ['agentConnect', 'download', 'gatewayNav', 'libraryImport', 'metadata', 'notFound', 'openVaultCta', 'teachAi'],
   '/$locale/_app/organization-map': ['download', 'gatewayNav', 'metadata', 'notFound', 'vaultWidgets'],
   '/$locale/_app/project/fallback': ['copyFilePath', 'editProvenance', 'metadata', 'openVaultCta', 'projectFreshness', 'projectPages', 'vaultWidgets'],
   '/$locale/_app/project/new': ['metadata', 'openVaultCta', 'projectFreshness', 'projectPages', 'vaultWidgets'],

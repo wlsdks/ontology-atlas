@@ -10,8 +10,8 @@ pub(super) mod fake_provider;
 pub(super) mod harness;
 mod source_connection;
 
-use agent_writes::Asking;
 use serde_json::{Value, json};
+use turn_judge::Asking;
 
 use super::protocol::{AgentTurnRequest, ProviderName};
 use fake_provider::{FakeProvider, Received, Reply};

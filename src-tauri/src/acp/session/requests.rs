@@ -4,7 +4,6 @@
 use super::AcpSessions;
 use super::ending::Ending;
 use super::registry::{Exchange, Holder, Opening, Turn};
-use machine_calls::process_key::ProcessKey;
 use serde::Deserialize;
 use std::borrow::Cow;
 
@@ -75,35 +74,29 @@ impl AcpSessions {
             .map(|handle| change(&mut handle.exchange())))
     }
 
-    /// Notes a line the agent wrote, before the page can see it: a request is recorded, or ends an
-    /// orphaned session, since no screen will answer it; an answer to a prompt ends that turn, and
-    /// an orphan's last turn ends the orphan, since no page will prompt it again.
-    pub(super) fn agent_said(
-        &self,
-        session_id: &str,
-        line: &str,
-        terminate: impl Fn(ProcessKey) -> Result<(), String>,
-    ) -> Result<(), String> {
+    /// Notes a line the agent wrote, before the page can see it, and answers whom it leaves to end: a
+    /// request is recorded, or ends an orphaned session, since no screen will answer it; an answer to a
+    /// prompt ends that turn, and an orphan's last turn ends the orphan, since no page will prompt it
+    /// again.
+    pub(super) fn agent_said(&self, session_id: &str, line: &str) -> Result<Ending, String> {
         match Message::read(line) {
             Message::Request(id) | Message::Opening(id) | Message::Prompt(id) => {
                 let Some(handle) = self.handle(session_id)? else {
-                    return Ok(());
+                    return Ok(Ending::default());
                 };
                 let holder = {
                     let mut exchange = handle.exchange();
                     exchange.unanswered.insert(id);
                     exchange.holder
                 };
-                match holder {
-                    Holder::Page => Ok(()),
-                    Holder::Orphaned => {
-                        self.end_each(Ending::one(session_id, handle.key), terminate)
-                    }
-                }
+                Ok(match holder {
+                    Holder::Page => Ending::default(),
+                    Holder::Orphaned => Ending::one(session_id, handle.key),
+                })
             }
             Message::Response(id) => {
                 let Some(handle) = self.handle(session_id)? else {
-                    return Ok(());
+                    return Ok(Ending::default());
                 };
                 let no_turn_left = {
                     let mut exchange = handle.exchange();
@@ -114,13 +107,13 @@ impl AcpSessions {
                         && exchange.holder == Holder::Orphaned
                         && exchange.turn() == Turn::Idle
                 };
-                if no_turn_left {
-                    self.end_each(Ending::one(session_id, handle.key), terminate)
+                Ok(if no_turn_left {
+                    Ending::one(session_id, handle.key)
                 } else {
-                    Ok(())
-                }
+                    Ending::default()
+                })
             }
-            Message::Other => Ok(()),
+            Message::Other => Ok(Ending::default()),
         }
     }
 

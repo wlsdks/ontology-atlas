@@ -113,7 +113,7 @@ pub use ruling::{
 };
 pub use shape::{
     AnswerKind, Basis, Day, DocumentType, MeasureWord, ORGANIZATION_DIR, PART_OF, RELATIONS,
-    Relation, STATE, is_date, plain_number, relation, type_of_document_slug,
+    Relation, STATE, is_date, plain_number, relation, type_of_document_slug, visible_text,
 };
 pub use signals::{
     AccountsDiffer, NotKnown, PaperOutOfDate, PastDue, Retired, Secondhand, SignalDocument,

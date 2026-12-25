@@ -18,6 +18,8 @@ pub struct FolderContents {
     pub organization_document_count: u32,
     /// The jobs a person taught the AI, `organization/rules/<job>.md`.
     pub taught_job_count: u32,
+    /// The names of the taught jobs, by name: at most `JOB_NAMES`, each at most `JOB_NAME_CHARS` long.
+    pub taught_job_names: Vec<String>,
     /// The files under `sources/`.
     pub source_count: u32,
     /// `None` for an empty folder.

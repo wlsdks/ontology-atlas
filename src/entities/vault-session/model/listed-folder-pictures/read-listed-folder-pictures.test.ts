@@ -30,7 +30,7 @@ function runOver(listed: LocalFsHandleRecord[], overrides: Partial<ListedFolderP
     record: async (record, contents) => {
       written.push(record.desktopRootPath!);
       const at = listed.findIndex((item) => item.desktopRootPath === record.desktopRootPath);
-      if (at >= 0) listed[at] = { ...listed[at], mapSummary: contents.mapSummary };
+      if (at >= 0) listed[at] = { ...listed[at], mapSummary: contents.mapSummary, taughtJobNames: contents.taughtJobNames };
     },
     refresh: async () => {},
     ...overrides,
@@ -60,14 +60,22 @@ describe('readListedFolderPictures', () => {
     expect(most).toBe(1);
   });
 
-  it('reads again a pictured customer folder whose own documents were never counted', async () => {
-    const mapSummary = await mapSummaryOf([{ slug: 'p', frontmatter: { kind: 'project' } }]);
-    const counted = folder('/counted', 1, { mapSummary, folderKind: 'fde', organizationDocumentCount: 0, taughtJobCount: 0, sourceCount: 0 });
-    const { run, read } = runOver([folder('/older', 2, { mapSummary, folderKind: 'fde' }), counted]);
+  it('reads an organization folder from before its jobs were named once, one with no job too, and no code folder', async () => {
+    const mapSummary = await mapSummaryOf([]);
+    const listed = [
+      folder('/older', 4, { mapSummary, folderKind: 'fde', organizationDocumentCount: 0, taughtJobCount: 0, sourceCount: 0 }),
+      folder('/named', 3, { mapSummary, folderKind: 'fde', taughtJobNames: ['Quotes'] }),
+      folder('/no-job', 2, { mapSummary, folderKind: 'fde', taughtJobNames: [] }),
+      folder('/code', 1, { mapSummary, folderKind: 'code' }),
+    ];
+    const first = runOver(listed);
+    await readListedFolderPictures(first.run);
+    expect(first.read).toEqual(['/older']);
 
-    await readListedFolderPictures(run);
-
-    expect(read).toEqual(['/older']);
+    // The next start of the app has settled nothing: only what was written keeps the folder from a second read.
+    const next = runOver(listed);
+    await readListedFolderPictures(next.run);
+    expect(next.read).toEqual([]);
   });
 
   it('skips a folder that already has a picture and one whose row is not readable', async () => {

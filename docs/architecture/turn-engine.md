@@ -92,9 +92,10 @@ a question comes out, and whoever holds the client answers it.
 repaired differently. Today 21 files of the page's conversation code name a program for these
 reasons (N30; VERIFIED, for example `src/shared/lib/agent-chat/atlas-tool-call.ts`,
 `permissions/permission-request.ts:63`, `trouble/auth-repair.ts:17-18`). In the engine all of it
-lives in the adapter's *requests* part: pure functions from that program's lines to the one
-`Request` the judge sees. The actor, the runner and the judge name no program, and test T13 fails
-if one does.
+lives in the adapter's *requests* part (`agent-programs`): pure functions from that program's question to
+the one `Asking` a judge is asked with. It reads every question of every recording as the page does. The
+actor, the runner and the judge name no program, and test T13 fails if one does. A program with no
+recording gets the careful adapter: no mode of it counts as one that asks, and its title names no tool.
 
 **R-TURN-3. The engine composes every line an agent receives.** `acp_send(line)` is deleted: the page can no
 longer hand Rust text to pass on, and connector secrets are resolved inside the engine, at the last
@@ -121,12 +122,20 @@ and an update outside a turn is kept.
 The **judge** is one pure function:
 
 ```rust
-pub fn judge(mandate: &Mandate, request: &Request, facts: &JudgeFacts) -> Verdict
-// Verdict: Allow(once) | Refuse(code) | AskPerson(card)
+pub fn judge(mandate: Option<&Mandate>, request: &Request, facts: &JudgeFacts) -> Verdict
+// Verdict: Allow(JudgedAllow) | Refuse(Refusal) | AskPerson(Because)
+pub fn turns_on(mandate: &Mandate, request: &Request, facts: &JudgeFacts) -> Option<Fact>
 ```
 
-It lives in the rule crate `turn-judge` and grows from `permission_verdict.rs`, which already
-answers the file-path part in Rust. **R-TURN-5. The judge has no I/O.** `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the
+**Built on 2026-12-25** as the rule crate `turn-judge`, which took in the crate `agent-writes`. Its caller
+reads a fact only once `turns_on` names it, from the same rules, so a request that is held anyway costs no
+look at the disk. Both roads of today ask it: the operation `agent_request_verdict`, whose mandate is the
+widest of its session because the page still holds the turn, its setting and its undo, and the built-in
+agent's loop, which makes a mandate for each call. The conversation actor keeps one with
+each open turn; nothing in the app holds an actor yet. The
+revision of a mandate is no number beside it: a proof holds the mandate it was judged under, and is stale once
+the turn's own is not equal to it, so no copy can be mistaken for another. Where a turn may write is fixed at
+its start and is no narrowing, since a fix's worktree lets something go that the vault alone does not. **R-TURN-5. The judge has no I/O.** `JudgeFacts` carries what it needs (is undo ready, is the path inside the vault), read by the
 actor before the call. So every rule is a table test, and the same function answers for the
 protocol runner, the API runner and a run's task agents (invariant I8).
 
@@ -414,7 +423,7 @@ where invariant I8 can be true. Which process holds the engine is decided in
 [processes.md](processes.md), section 8.1.
 
 **On D.** S14 measured `agent-client-protocol-schema` 1.26.1 (Apache-2.0) on 2026-12-24 and wrote the
-types by hand (`turn-engine/src/protocol/wire.rs`, assumption A5).
+types by hand (now the crate `agent-protocol`, assumption A5).
 
 - It asks for `serde_json`'s `preserve_order`. Cargo switches a feature on for the whole build, so
   every JSON map the app writes would change its order; `mcp-server` keeps it off for that reason.

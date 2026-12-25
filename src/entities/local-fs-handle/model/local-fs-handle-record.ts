@@ -23,6 +23,8 @@ export interface LocalFsHandleRecord {
   /** An organization folder's own things, from the same read: its documents, the jobs taught to the AI, and the files under `sources/`. */
   organizationDocumentCount?: number;
   taughtJobCount?: number;
+  /** The jobs by name, at most twelve; absent on a record from before names were kept. */
+  taughtJobNames?: string[];
   sourceCount?: number;
   /** `code` or `fde` from the same read; absent for an empty folder or an older record. */
   folderKind?: 'code' | 'fde';

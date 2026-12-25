@@ -83,6 +83,29 @@ describe('orderSteps', () => {
     ]);
   });
 
+  it('runs what is often red before the other tests, and the tests of Rust after them', () => {
+    const input = rows(
+      'pnpm rust:test -p ontology-atlas git::',
+      'pnpm catalogue:check -- --own',
+      'node --test scripts/a.test.mjs',
+      'pnpm test:contracts',
+      'cargo clippy --manifest-path src-tauri/Cargo.toml -p act-door',
+      'pnpm typecheck',
+    );
+    const ordered = (options) => orderSteps(input, options).map((row) => row.command);
+    assert.deepEqual(ordered(), [
+      'pnpm typecheck',
+      'pnpm test:contracts',
+      'cargo clippy --manifest-path src-tauri/Cargo.toml -p act-door',
+      'node --test scripts/a.test.mjs',
+      'pnpm rust:test -p ontology-atlas git::',
+      'pnpm catalogue:check -- --own',
+    ]);
+    const failedLast = 'pnpm rust:test -p ontology-atlas git::';
+    assert.equal(ordered({ recentFailures: new Set([failedLast]) })[0], failedLast, 'a Rust test that failed last time still comes first');
+    assert.equal(leftForIntegration('pnpm catalogue:check'), false, 'a slice still runs it: its place is not its tier');
+  });
+
   it('keeps a build and the spec that needs it as one step in the slow tier', () => {
     assert.equal(stepTier('pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test a.spec.ts'), 3);
     assert.equal(stepTier('node --test scripts/ci/run-playwright-ci.test.mjs'), 2, 'a unit test named after Playwright starts no browser');

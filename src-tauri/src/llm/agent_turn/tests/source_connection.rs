@@ -4,8 +4,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use agent_writes::Asking;
 use serde_json::{Value, json};
+use turn_judge::Asking;
 
 use super::super::protocol::ProviderName;
 use super::fake_provider::{FakeProvider, Reply};

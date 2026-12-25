@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BlankQuestion, CaseAgain, CaseResult, JobAnswer, JobAsk, JobPrompt, JobQuestion, JobRules } from '@/shared/contract/organization';
 import { clearKeptWords, holdsKeptWords } from '@/shared/lib/navigation/kept-words';
+import { askForJob, takeJobRequest } from '@/shared/lib/organization/job-request';
 import type { JobAnswerToKeep } from '@/shared/lib/organization/taught-jobs';
 
 import {
@@ -190,6 +191,84 @@ describe('a new job', () => {
     first.tell('I stopped here.');
     first.end('failed');
     await waitFor(() => expect(work()).toMatchObject({ failed: true, noAnswer: { error: 'x', lines: ['I stopped here.'] } }));
+  });
+});
+
+describe('a job asked for on another screen', () => {
+  const FILES = () => ({ Bookings: ['Answer'], Quotes: ['Write'] });
+  /** The names of the open jobs a person would see, in order. */
+  const seen = (folder: TeachFolder) => {
+    const names: string[] = [];
+    folder.subscribe(() => {
+      const { open, adding } = folder.get();
+      const name = adding ? 'adding' : open === null ? null : folder.work(open)!.name;
+      if (name !== null && names.at(-1) !== name) names.push(name);
+    });
+    return names;
+  };
+  beforeEach(() => void takeJobRequest(''));
+
+  it('opens first in a list that is held, with nothing else seen before it, and keeps what was typed for a new job', async () => {
+    const { folder, work } = stage(FILES());
+    await folder.arrive();
+    expect(work().name).toBe('Bookings');
+    folder.addJob();
+    folder.typeFirst('Half a sen');
+    askForJob('/shop', 'Quotes');
+    const names = seen(folder);
+    // At the first word of the page, before its list is read again.
+    const arriving = folder.arrive();
+    expect(folder.get()).toMatchObject({ adding: false, open: work().id });
+    expect(work().name).toBe('Quotes');
+    await arriving;
+    expect(names).toEqual(['Quotes']);
+    expect(work().rules?.rules).toHaveLength(1);
+    expect(folder.get().first.text).toBe('Half a sen');
+  });
+
+  it('opens once the list is read, and the job used last is not opened on the way', async () => {
+    preference.used = ['Bookings'];
+    const { folder, work } = stage(FILES());
+    askForJob('/shop', 'Quotes');
+    const names = seen(folder);
+    await folder.arrive();
+    expect(work().name).toBe('Quotes');
+    expect(names).toEqual(['Quotes']);
+    expect(preference.used).toEqual(['Quotes', 'Bookings']);
+  });
+
+  it.each([
+    ['held', 'asked for', true, 'NFC', 'NFD'],
+    ['not held', 'on the disk', false, 'NFD', 'NFC'],
+  ] as const)('is found in a list %s by a Korean name that is decomposed as %s', async (_, __, isHeld, listed, asked) => {
+    const { folder, work } = stage({ Bookings: ['Answer'], ['재고 보고'.normalize(listed)]: ['Count'] });
+    if (isHeld) await folder.arrive();
+    askForJob('/shop', '재고 보고'.normalize(asked));
+    await folder.arrive();
+    expect(work().name.normalize('NFC')).toBe('재고 보고');
+  });
+
+  it('opens the page as ever when its file is gone, also if the file comes back later', async () => {
+    const { folder, files, work } = stage(FILES());
+    await folder.arrive();
+    askForJob('/shop', 'Gone');
+    await folder.arrive();
+    expect(work().name).toBe('Bookings');
+    files.Gone = ['Back'];
+    await folder.reread();
+    expect(work().name).toBe('Bookings');
+  });
+
+  it('is let go when another folder opens, and does not open twice', async () => {
+    const { folder, work } = stage(FILES());
+    askForJob('/bakery', 'Quotes');
+    await folder.arrive();
+    expect(work().name).toBe('Bookings');
+    askForJob('/shop', 'Quotes');
+    await folder.arrive();
+    await folder.open(folder.get().works!.find(({ name }) => name === 'Bookings')!.id);
+    await folder.arrive();
+    expect(work().name).toBe('Bookings');
   });
 });
 

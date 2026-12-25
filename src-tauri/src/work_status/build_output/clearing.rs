@@ -165,6 +165,7 @@ impl BuildOutput {
             .repositories
             .entry(repository.to_path_buf())
             .or_default();
+        told.clears_ended += 1;
         told.last_clear = Some(LastBuildOutputClear {
             ended_at: this_moment(),
             ending,

@@ -2,10 +2,11 @@
 
 use std::sync::Arc;
 
-use organization_documents::{DocumentType, is_organization_document, is_taught_job};
+use organization_documents::{DocumentType, is_organization_document, is_taught_job, visible_text};
 use vault_document::schema::{MAP_KINDS, ORGANIZATION_DIR, kind_absent_by_contract};
 
 use crate::graph::kind_of;
+use crate::named_by::nfc;
 use crate::note::tail;
 use crate::rows::{
     ConceptRow, DocumentRow, FolderContents, FolderKind, FolderShape, SourceFileRow,
@@ -15,6 +16,10 @@ use crate::splices::position;
 const WIKI_DIR: &str = "wiki";
 /// The vault's own README names a kind and is no concept.
 const README_KIND: &str = "vault-readme";
+/// The start screen names no more jobs than these, and its folder record keeps what it names.
+const JOB_NAMES: usize = 12;
+/// Characters of one job's name, the ellipsis of a cut one among them.
+const JOB_NAME_CHARS: usize = 40;
 
 /// `concepts` are the folder's graph, so the count is the one the map and its list state.
 pub(crate) fn contents_of(
@@ -24,7 +29,7 @@ pub(crate) fn contents_of(
 ) -> FolderContents {
     let mut shape = FolderShape::default();
     let mut organization_documents = 0;
-    let mut taught_jobs = 0;
+    let mut job_titles = Vec::new();
     for note in notes {
         let kind = kind_of(&note.frontmatter);
         let is_wiki = is_under(&note.slug, WIKI_DIR);
@@ -33,7 +38,9 @@ pub(crate) fn contents_of(
             shape.organization |= is_organization_note(note);
             organization_documents += u32::from(is_drawn_organization_document(note));
             let said = |key| note.frontmatter.text(key);
-            taught_jobs += u32::from(is_taught_job(&note.slug, said("type"), said("title")));
+            if is_taught_job(&note.slug, said("type"), said("title")) {
+                job_titles.extend(said("title"));
+            }
         }
         shape.map |=
             !kind_absent_by_contract(&note.slug) && kind.is_some_and(|kind| kind != README_KIND);
@@ -53,11 +60,29 @@ pub(crate) fn contents_of(
             .map(|concept| u32::from(MAP_KINDS.contains(&&*concept.kind)))
             .sum(),
         organization_document_count: organization_documents,
-        taught_job_count: taught_jobs,
+        taught_job_count: position(job_titles.len()),
+        taught_job_names: job_names(&job_titles),
         source_count: position(sources.len()),
         folder_kind,
         shape,
     }
+}
+
+/// The first names in code point order, as a person sees them. Composed before it is cut, or a
+/// decomposed Korean syllable would lose its end.
+fn job_names(titles: &[&str]) -> Vec<String> {
+    let mut names: Vec<String> = titles
+        .iter()
+        .map(|title| nfc(&visible_text(title)).into_owned())
+        .collect();
+    names.sort_unstable();
+    names.truncate(JOB_NAMES);
+    for name in &mut names {
+        if name.chars().count() > JOB_NAME_CHARS {
+            *name = name.chars().take(JOB_NAME_CHARS - 1).chain(['…']).collect();
+        }
+    }
+    names
 }
 
 fn is_under(slug: &str, folder: &str) -> bool {
@@ -180,6 +205,55 @@ mod tests {
             (1, 0)
         );
         assert_eq!(held.folder_kind, Some(FolderKind::Fde));
+    }
+
+    fn names_of(titles: &[&str]) -> (u32, Vec<String>) {
+        let notes: Vec<_> = titles
+            .iter()
+            .enumerate()
+            .map(|(at, title)| {
+                (
+                    format!("organization/rules/{at}.md"),
+                    format!("type: rules\ntitle: \"{title}\""),
+                )
+            })
+            .collect();
+        let held = contents(
+            &notes
+                .iter()
+                .map(|(path, frontmatter)| (&**path, &**frontmatter))
+                .collect::<Vec<_>>(),
+        );
+        (held.taught_job_count, held.taught_job_names)
+    }
+
+    #[test]
+    fn the_jobs_are_named_as_a_person_sees_them_and_sorted() {
+        let decomposed = "\u{1100}\u{1167}\u{11ab}\u{110c}\u{1165}\u{11a8}";
+        let (count, names) =
+            names_of(&["  Weekly \u{200b} stock ", decomposed, "Quotes", "Quotes"]);
+        assert_eq!(count, 4);
+        assert_eq!(names, ["Quotes", "Quotes", "Weekly stock", "견적"]);
+        assert_eq!(names_of(&[]), (0, Vec::new()));
+    }
+
+    #[test]
+    fn a_long_name_is_composed_and_then_cut_to_forty_characters() {
+        let whole = "가".repeat(40);
+        assert_eq!(names_of(&[&whole]).1, [&*whole]);
+        let decomposed = "\u{1100}\u{1161}".repeat(41);
+        assert_eq!(
+            names_of(&[&decomposed]).1,
+            [format!("{}…", "가".repeat(39))]
+        );
+    }
+
+    #[test]
+    fn twelve_jobs_are_named_and_every_one_is_counted() {
+        let titles: Vec<_> = (0..14).rev().map(|at| format!("Job {at:02}")).collect();
+        let (count, names) = names_of(&titles.iter().map(|title| &**title).collect::<Vec<_>>());
+        assert_eq!((count, names.len()), (14, 12));
+        assert_eq!((&*names[0], &*names[11]), ("Job 00", "Job 11"));
     }
 
     #[test]

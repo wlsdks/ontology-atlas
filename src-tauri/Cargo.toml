@@ -64,8 +64,10 @@ members = [
   "crates/machine-facts",
   "crates/source-rules",
   "crates/test-git-settings",
+  "crates/agent-programs",
+  "crates/agent-protocol",
   "crates/turn-engine",
-  "crates/agent-writes",
+  "crates/turn-judge",
   "crates/terminal-host",
   "crates/started-work",
 ]
@@ -216,7 +218,8 @@ unicode-segmentation = "1"
 futures-util = "0.3"
 # `rt-multi-thread` (Tauri's runtime already has it) names `block_in_place`, which lets a synchronous
 # caller drive an HTTP request on that runtime from a worker thread.
-tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-thread", "sync", "time"] }
+# `signal` tells of an exited agent, in place of asking for it; `process` already brings its crate.
+tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-thread", "signal", "sync", "time"] }
 # Every HTTP request the app makes (`src/llm/http.rs`), in place of a spawned system curl: the
 # reqwest 0.13 the updater links, over rustls with the OS trust store through
 # rustls-platform-verifier. `socks` keeps a `socks5://` proxy variable working as it did under
@@ -255,13 +258,14 @@ log = "0.4"
 vault-index = { path = "crates/vault-index" }
 # The catalogue the page's calls are asked of before the command list (`src/transports/page.rs`).
 act-door = { path = "crates/act-door" }
-agent-writes = { path = "crates/agent-writes" }
 # What an operation is declared with (`src/work_status/operations.rs`).
 atlas-contract = { path = "crates/atlas-contract" }
 # Which build output may be cleared (`src/work_status/build_output/`): a rule that touches nothing.
 build-output = { path = "crates/build-output" }
 # Every listing, signal and measure of this computer's processes.
 machine-calls = { path = "crates/machine-calls" }
+# Whether what an agent asks for goes without the person.
+turn-judge = { path = "crates/turn-judge" }
 # The one owner of which processes run, for everything that shows them (`src/work_status/`).
 machine-facts = { path = "crates/machine-facts" }
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate

@@ -8,6 +8,7 @@ import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { FocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { Button, LiveAnnouncer } from '@/shared/ui';
+import { SECTION_WORD } from '@/shared/ui/surfaces/banded-body';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { caseState, draftKey, hasOpenBlank, isCopied, nextCase, textToCopy, unsettledBy, waitsForRedo, withCopied, withDecider, withFilled, withOpened, type JobWork, type TaughtCase } from '../model/job-work';
@@ -17,7 +18,7 @@ import { AnswerPanel, type Signing } from './AnswerPanel';
 import type { ChangeWork } from './change-work';
 import { ResultWords } from './ResultWords';
 import { WritingSeconds } from './StateWords';
-import { FIELD_GROUND, SECTION_WORD, Warning } from './teach-parts';
+import { FIELD_GROUND, Warning } from './teach-parts';
 import { useSignedLine } from './use-rule-words';
 
 const HELD: Record<LineRefusal, 'rule' | 'blank' | 'shape'> = {

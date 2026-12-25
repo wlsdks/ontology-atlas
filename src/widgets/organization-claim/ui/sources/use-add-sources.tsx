@@ -82,5 +82,5 @@ export function useAddSources({ rootPath, readNow, drops, cited }: {
       ) : null}
     </>
   );
-  return { sources, openAdding, openSource, openSourcesFolder, dialogs };
+  return { sources, openAdding, openSource, dialogs };
 }

@@ -10,6 +10,7 @@ mod operation_templates {
         query new_query::NewQuery;
         cue new_cue::NewCue;
         act new_act::NewAct;
+        stream new_stream::NewStream;
     }
 
     pub fn page_types() -> atlas_contract::page_types::PageTypes {
@@ -22,7 +23,7 @@ mod the_domain {
     pub struct TheDomain;
 }
 
-use act_door::{CatalogueBuilder, Dispatched, Failure, PageMint};
+use act_door::{CatalogueBuilder, Dispatched, Failure, PageMint, StreamAsk};
 use serde_json::json;
 
 use the_domain::TheDomain;
@@ -34,7 +35,7 @@ fn each_template_is_an_operation_the_page_can_ask_and_refuses_an_unknown_field()
     let catalogue = catalogue.build().expect("no name twice");
     assert_eq!(
         operation_templates::page_types().names(),
-        ["new_act", "new_cue", "new_fetch", "new_query"]
+        ["new_act", "new_cue", "new_fetch", "new_query", "new_stream"]
     );
 
     let caller = PageMint::take().expect("the one mint").caller();
@@ -58,6 +59,11 @@ fn each_template_is_an_operation_the_page_can_ask_and_refuses_an_unknown_field()
         ),
         Ok(Dispatched::Pending(_))
     ));
+    let open = json!({ "ask": "open", "input": {}, "frames": "__CHANNEL__:7" });
+    assert!(matches!(
+        ask("new_stream", open),
+        Ok(Dispatched::Streaming(StreamAsk::Open(_)))
+    ));
     for (name, input) in [
         (
             "new_act",
@@ -66,6 +72,11 @@ fn each_template_is_an_operation_the_page_can_ask_and_refuses_an_unknown_field()
         ("new_cue", json!({ "unknown": 1 })),
         ("new_fetch", json!({ "isBrief": true, "unknown": 1 })),
         ("new_query", json!({ "unknown": 1 })),
+        (
+            "new_stream",
+            json!({ "ask": "open", "input": { "unknown": 1 }, "frames": "__CHANNEL__:7" }),
+        ),
+        ("new_stream", json!({ "ask": "open", "input": {} })),
     ] {
         let refused = ask(name, input);
         assert!(matches!(refused, Err(Failure::InvalidInput(_))), "{name}");

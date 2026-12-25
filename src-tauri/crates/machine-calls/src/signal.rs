@@ -55,19 +55,6 @@ pub(crate) fn exit_of_own_child(raw: u32) -> io::Result<Option<Exit>> {
     Ok(status.map(|status| status.exit_status().map_or(Exit::Signalled, Exit::Code)))
 }
 
-/// Waits until `child` has exited, without collecting it, so its number and its group's stay its own
-/// until `Child::wait`, as [`exit_uncollected`] reads it.
-pub fn wait_uncollected(child: &Child) -> io::Result<()> {
-    let child = pid(child.id())?;
-    rustix::io::retry_on_intr(|| {
-        rustix::process::waitid(
-            WaitId::Pid(child),
-            WaitIdOptions::EXITED | WaitIdOptions::NOWAIT,
-        )
-    })?;
-    Ok(())
-}
-
 /// Sends `signal` to every process in the group `group`.
 pub(crate) fn signal_group(group: u32, signal: Signal) -> io::Result<()> {
     rustix::process::kill_process_group(pid(group)?, signal).map_err(io::Error::from)

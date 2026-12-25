@@ -3,14 +3,14 @@
 
 use super::fix_scope;
 use super::requests::RequestId;
-use super::send::{QUEUED_LINES, QueuedLine, spawn_stdin_writer};
+use super::send::{QUEUED_LINES, QueuedLine, write_lines};
 use machine_calls::process_key::ProcessKey;
 use machine_facts::TABLE_KEPT_FOR;
 use std::collections::{HashMap, HashSet};
-use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
+use tokio::io::AsyncWrite;
 use tokio::sync::mpsc;
 
 /// The running sessions, and how often each window's page has gone, under one lock so a start
@@ -114,7 +114,7 @@ pub(super) struct AcpSessionHandle {
     pub(super) vault_root: PathBuf,
     /// Set only for a session `acp_start` began for one fix; its folders are found again per question.
     pub(super) fix: Option<fix_scope::FixSession>,
-    /// To the session's writer thread, the only code that touches its stdin.
+    /// To the session's writer, the only code that touches its stdin.
     pub(super) lines: mpsc::Sender<QueuedLine>,
 }
 
@@ -205,7 +205,7 @@ impl AcpSessions {
     }
 
     #[cfg(test)]
-    pub(crate) fn insert<W: Write + Send + 'static>(
+    pub(crate) fn insert<W: std::io::Write + Send + Unpin + 'static>(
         &self,
         session_id: String,
         pid: u32,
@@ -221,7 +221,7 @@ impl AcpSessions {
                 vault_root,
                 fix: None,
             },
-            stdin,
+            super::tests::AtOnce(stdin),
         )
         .map(drop)
     }
@@ -241,7 +241,7 @@ impl AcpSessions {
             vault_root: folder.to_path_buf(),
             fix,
         };
-        self.insert_session(session_id.to_string(), session, std::io::sink())
+        self.insert_session(session_id.to_string(), session, tokio::io::sink())
             .expect("the session is registered");
     }
 
@@ -253,11 +253,11 @@ impl AcpSessions {
 
     /// Registers a started session; one whose page went since `page` was read is registered
     /// orphaned.
-    pub(super) fn insert_session<W: Write + Send + 'static>(
+    pub(super) fn insert_session(
         &self,
         session_id: String,
         session: NewSession,
-        stdin: W,
+        stdin: impl AsyncWrite + Send + Unpin + 'static,
     ) -> Result<Registered, String> {
         let NewSession {
             runtime_id,
@@ -267,8 +267,8 @@ impl AcpSessions {
             fix,
         } = session;
         let (lines, queued) = mpsc::channel(QUEUED_LINES);
-        spawn_stdin_writer(key.pid(), stdin, queued)?;
         let mut registry = self.map()?;
+        drop(tauri::async_runtime::spawn(write_lines(stdin, queued)));
         let (registered, holder) = if registry.generation(&page.label) == page.generation {
             (Registered::ForPage, Holder::Page)
         } else {
