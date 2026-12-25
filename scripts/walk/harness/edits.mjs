@@ -38,6 +38,23 @@ const PANEL_OF_A_CRATE = `pub mod hidden_walk {
 }
 `;
 
+/** The same for the Trash of `git-review`. */
+const TRASH_OF_A_CRATE = `pub mod hidden_walk {
+    use std::path::{Path, PathBuf};
+    use std::sync::OnceLock;
+
+    static TRASH: OnceLock<fn(&Path) -> Result<PathBuf, String>> = OnceLock::new();
+
+    pub fn trash_with(trash: fn(&Path) -> Result<PathBuf, String>) {
+        let _ = TRASH.set(trash);
+    }
+
+    pub fn to_trash(file: &Path) -> Result<PathBuf, String> {
+        TRASH.get().ok_or("the walk named no Trash")?(file)
+    }
+}
+`;
+
 /**
  * What a hidden walk build changes in a copy of the source, and nowhere else. The product never
  * holds any of it. Every `from` must occur exactly once, so a moved line stops the build with its
@@ -59,7 +76,7 @@ export const HARNESS_EDITS = [
   edit(
     "src-tauri/src/lib.rs",
     "            show_main_window(app.handle());\n            apply_verify_window_size",
-    "            hidden_walk::start(app.handle());\n            vault::hidden_walk::pick_with(hidden_walk::picked_many);\n            source_library::hidden_walk::pick_with(hidden_walk::picked_many);\n            agent_harness::hidden_walk::pick_with(hidden_walk::picked_many);\n            show_main_window(app.handle());\n            apply_verify_window_size",
+    "            hidden_walk::start(app.handle());\n            vault::hidden_walk::pick_with(hidden_walk::picked_many);\n            source_library::hidden_walk::pick_with(hidden_walk::picked_many);\n            agent_harness::hidden_walk::pick_with(hidden_walk::picked_many);\n            git_review::hidden_walk::trash_with(hidden_walk::to_trash);\n            show_main_window(app.handle());\n            apply_verify_window_size",
   ),
   edit(
     "src-tauri/src/webview_verify/mod.rs",
@@ -90,8 +107,9 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("/usr/bin/open")', "Command::new(crate::hidden_walk::open_program())"),
   edit("src-tauri/src/app_shell/mod.rs", 'Command::new("open")', "Command::new(crate::hidden_walk::open_program())"),
   // Still a move, so that a walk can discard a file and find it again.
+  edit("src-tauri/crates/git-review/src/lib.rs", "mod trash;\n", `mod trash;\n${TRASH_OF_A_CRATE}`),
   edit(
-    "src-tauri/src/git/trash.rs",
+    "src-tauri/crates/git-review/src/trash.rs",
     `        NSFileManager::defaultManager()
             .trashItemAtURL_resultingItemURL_error(&url, Some(&mut place))
             .map_err(|error| error.localizedDescription().to_string())?;

@@ -1,5 +1,5 @@
 // Generated from the Rust types; do not edit. Regenerate with
-// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
+// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p git-review --lib generated_types`.
 
 export interface GitOperations {
   /** For each document of a map, the code lines it gives as its evidence and how many of them changed since it was last checked. */

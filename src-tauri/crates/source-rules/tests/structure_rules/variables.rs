@@ -141,7 +141,7 @@ pub const LISTED: [(&str, &str); 55] = [
         "the variables an agent program may inherit",
     ),
     (
-        "ontology_atlas::git::identity::settings",
+        "git_review::identity::settings",
         "whose name a commit carries and where the person's Git settings are, as Git reads them",
     ),
     (
