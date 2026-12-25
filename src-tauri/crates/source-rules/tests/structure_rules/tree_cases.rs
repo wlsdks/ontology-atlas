@@ -40,7 +40,7 @@ fn a_file_or_folder_named_for_a_kind_is_named() {
     }
     let right = [
         "crates/vault-edit/src/new_node.rs",
-        "crates/agent-hosting/src/acp/install/node/older.rs",
+        "crates/agent-setup/src/install/node/older.rs",
         "crates/granted-vault/src/operations/generated_types_tests.rs",
         "src/words_in_common.rs",
     ];
@@ -357,7 +357,7 @@ fn a_crate_takes_of_the_model_calls_what_its_line_names() {
         ),
         (review, "use model_calls::secrets;", "model_calls::secrets"),
         (
-            "crates/agent-hosting/src/connectors.rs",
+            "crates/agent-setup/src/connectors.rs",
             "use model_calls::requests::registry;",
             "model_calls::requests::registry",
         ),
@@ -378,13 +378,15 @@ fn a_crate_takes_of_the_model_calls_what_its_line_names() {
 }
 
 /// A root of the app that lends as `src/lib.rs` does.
-const LENDS: &str = "use agent_hosting::{acp, connectors}; use granted_vault as vault;
+const LENDS: &str =
+    "use agent_hosting::acp; use ::agent_setup::connectors; use granted_vault as vault;
     use vault_agent::llm; use ::vault_screens::open_vault; use ::workarounds;
     use git_calls::repo::find_repo_root; use machine_calls::home; mod app_shell;";
 
 fn areas() -> BTreeSet<String> {
     let names = [
         "agent_hosting",
+        "agent_setup",
         "automations",
         "connected_code",
         "document_recheck",

@@ -18,8 +18,8 @@ use super::held::{
 use super::host::{AppHost, Writer};
 use super::operations::{ConversationItem, ConversationShown, ProgramShown};
 use super::undo::UndoOfTurns;
-use crate::acp::launch::codex_config::VaultServer;
 use crate::acp::session::held_program::{End, HeldProgram, Listener, ProgramAsked};
+use agent_setup::launch::codex_config::VaultServer;
 
 /// Which conversation a start is for.
 #[derive(Debug, Clone, PartialEq, Eq)]

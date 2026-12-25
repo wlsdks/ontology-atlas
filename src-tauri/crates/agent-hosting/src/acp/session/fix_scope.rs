@@ -115,7 +115,7 @@ pub(super) fn agent_start_where(
                 session_meta: Some(json!({ "claudeCode": { "options": {
                     "settingSources": [],
                     "settings": {
-                        "permissions": crate::acp::isolation::isolated_claude_permissions(),
+                        "permissions": agent_setup::isolation::isolated_claude_permissions(),
                         "sandbox": {
                             "enabled": true,
                             "failIfUnavailable": true,

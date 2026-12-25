@@ -349,7 +349,8 @@ built. The names are working names, settled as each leaves. A dash: not measured
 | `build-output-clearing` (from `work-screen`) | `build_output` | 2,553 | `agents-at-work`, `git-calls` | — |
 | `worktree-cleanup` (from `work-screen`) | `cleanup` | 2,204 | `agents-at-work`, `git-calls`, `connected-code`, `granted-vault` | — |
 | `computer-load` (from `work-screen`) | `load`, `process_signal`, `dev_server_stop` | 2,307 | `agents-at-work`, `git-calls` | — |
-| `agent-hosting` (left) | `acp`, `connectors` | 16,901 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
+| `agent-hosting` (left, then cut inside) | speaking with an agent program: of `acp`, `session`, `conversations`, `operations`, `task_baseline`, and `clearing`, which ends a runtime's conversations before Remove and Reconnect delete; the row below was in it when it left | 7,344 | `agent-setup`, `workarounds`, `git-calls`, `connected-code`, `granted-vault` | 15 % before the cut |
+| `agent-setup` (cut from `agent-hosting`) | having one ready: `install`, `isolation`, `launch`, `detection`, `registry`, `doctor`, `runtime`, `agent_process`, `bounded_line`, `connectors` | 9,583 | `granted-vault`, `model-calls` | not measured |
 | `gray-area` (left) | `gray_area` | 2,186 | `document-recheck`, `git-calls`, `granted-vault` | 6 % |
 | `vault-screens` (left) | `open_vault`, `source_search`, `source_text`, `organization` | 9,480 | `document-recheck`, `git-calls`, `granted-vault` | 12 % |
 | `automations` (left) | `automations` | 703 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |
@@ -387,8 +388,9 @@ what a program printed and finds the home folder, the terminal profiles below it
 text is in `rfc3339-time`, a foundation crate of its own: five of the areas use it, it needs a library, and `iso-time`
 takes none.
 
-The app keeps its named places, the updater and the window's checks: about 10,700 lines. *Git review*, *work screen* and
-*granted-vault* were cut again inside (S41). With its tests the largest crate is `agent-hosting`, at about 30,500 lines.
+The app keeps its named places, the updater and the window's checks: about 10,700 lines. *Git review*, *work screen*,
+*granted-vault* and *agent hosting* were cut again inside (S41). With its tests the largest area crate is `git-review`, at about
+23,900 lines.
 
 *What an area with an `AppHandle` needs.* A `build.rs` that calls `src-tauri/app_manifest.rs`, as that of `granted-vault`
 does. The app's Tauri features bring menu code that a Windows program can load only with the app's manifest, and without

@@ -9,14 +9,14 @@ use serde_json::{Value, json};
 use turn_judge::Asking;
 
 use super::KeptAllows;
-use crate::acp::launch::codex_config::{AtlasServers, VaultServer};
 use crate::acp::session::AcpSessions;
 use crate::acp::session::fix_scope::fixture::FixFixture;
 use crate::acp::session::registry::{HeldBy, NewSession};
 use crate::acp::session::test_support::AtOnce;
 use crate::acp::session::tests::{ControlledWriter, HANG_DETECTOR, send};
-use crate::connectors::codex_registrations::ProjectSettings;
 use crate::test_folder::TestFolder;
+use agent_setup::connectors::codex_registrations::ProjectSettings;
+use agent_setup::launch::codex_config::{AtlasServers, VaultServer};
 
 const LOCAL: &str = ".claude/settings.local.json";
 const COMMITTED: &str = ".claude/settings.json";

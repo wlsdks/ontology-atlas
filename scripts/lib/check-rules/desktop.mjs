@@ -135,7 +135,7 @@ export const rules = [
     reason: 'the bundled ACP registry or its generator changed',
     matches: [
       /^scripts\/registry-snapshots\/build-acp-registry\.(?:mjs|test\.mjs)$/,
-      /^src-tauri\/crates\/agent-hosting\/src\/acp-registry\.json$/,
+      /^src-tauri\/crates\/agent-setup\/src\/acp-registry\.json$/,
     ],
   },
   {
@@ -171,7 +171,8 @@ export const rules = [
       /^src-tauri\/crates\/vault-screens\/src\/open_vault\/(?:document_answers|edit|for_you|history_stamp|map_analysis_record|recorded_unknowns)\.rs$/,
       /^src-tauri\/crates\/granted-vault\/src\/(?:[^/]+|temporary_files\/[^/]+)\.rs$/,
       /^src-tauri\/crates\/vault-search\/src\/[^/]+\.rs$/,
-      /^src-tauri\/crates\/agent-hosting\/src\/acp\/(?:runtime|session)\.rs$/,
+      /^src-tauri\/crates\/agent-hosting\/src\/acp\/(?:clearing|session)\.rs$/,
+      /^src-tauri\/crates\/agent-setup\/src\/(?:runtime|install\/setup\/commands)\.rs$/,
       /^src-tauri\/crates\/source-library\/src\/project_source(?:\/[^/]+)?\.rs$/,
       /^src-tauri\/Cargo\.(?:toml|lock)$/,
     ],

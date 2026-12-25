@@ -22,7 +22,7 @@ by a delete.
 ## What we did
 
 Ten places named the program directly. Now one function builds the command
-(`src-tauri/crates/agent-hosting/src/acp/isolation/keychain.rs`), and it is compiled only into a build that is not a
+(`src-tauri/crates/agent-setup/src/isolation/keychain.rs`), and it is compiled only into a build that is not a
 test. A test build gets a stand-in from the same name: a script the test installs, which records
 each call and answers as the test wrote, or else `/usr/bin/false`, which answers as macOS does for
 a missing item. A test in the same folder reads every string literal in the app crate's Rust

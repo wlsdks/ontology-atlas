@@ -1,4 +1,4 @@
-//! The guard on the keychain seam (`agent-hosting`). It reads every string literal of the app crate's
+//! The guard on the keychain seam (`agent-setup`). It reads every string literal of the app crate's
 //! Rust source and of the crates cut from it, comments skipped and escapes decoded, and finds the
 //! `security` program's name or one of its keychain verbs wherever a literal holds it, one running over
 //! several lines included.
@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// The one file that may spell the program and its verbs, relative to the app crate.
-const THE_ONE_PLACE: &str = "crates/agent-hosting/src/acp/isolation/keychain.rs";
+const THE_ONE_PLACE: &str = "crates/agent-setup/src/isolation/keychain.rs";
 
 /// The attribute that leaves the program's name out of every test build, the app's own included.
 const NOT_IN_A_TEST_BUILD: &str =
@@ -334,7 +334,7 @@ fn only_the_one_place_spells_the_keychain_program_or_its_verbs() {
 #[test]
 fn the_program_is_named_by_its_whole_path() {
     let named: Vec<String> = string_literals(include_str!(
-        "../crates/agent-hosting/src/acp/isolation/keychain.rs"
+        "../crates/agent-setup/src/isolation/keychain.rs"
     ))
     .into_iter()
     .map(|(_, text)| text)

@@ -1,14 +1,13 @@
 //! Finds, checks and starts the agent program of one conversation, and registers it. Who reads what
 //! it says is the caller's.
 
-use super::agent_process;
 use super::first_run::FirstRun;
 use super::kept_allows::KeptAllows;
 use super::registry::{HeldBy, NewSession, Registered, WindowPage};
 use super::{AcpSessions, fix_scope};
-use crate::acp;
-use crate::acp::launch::codex_config::{self, VaultServer};
-use crate::acp::launch::npx_cache::{self, NpxCachePreflight};
+use agent_setup::agent_process;
+use agent_setup::launch::codex_config::{self, VaultServer};
+use agent_setup::launch::npx_cache::{self, NpxCachePreflight};
 use granted_vault::{GrantedVault, vault_root_rejection};
 use machine_calls::process_key::ProcessKey;
 use std::path::{Path, PathBuf};
@@ -79,7 +78,7 @@ impl Folder {
                 .find(|folder| folder.join(".git").exists())
                 .map(Path::to_path_buf)
         });
-        acp::detection::search_path::path_without_vault_node_modules_bin(
+        agent_setup::detection::search_path::path_without_vault_node_modules_bin(
             path,
             &self.root,
             repo_root.as_deref(),
@@ -110,12 +109,12 @@ struct Found {
     runtime_id: String,
     home: Option<PathBuf>,
     app_data: PathBuf,
-    launch: acp::launch::AcpLaunch,
+    launch: agent_setup::launch::AcpLaunch,
     npx: NpxCachePreflight,
     /// `claude`, where it is the runtime asked for and this computer has it.
     claude: Option<PathBuf>,
     /// The adapter in the npx cache, which starts without npx.
-    cached: Option<acp::launch::AcpLaunch>,
+    cached: Option<agent_setup::launch::AcpLaunch>,
     /// Atlas's own server program, where this build has one.
     atlas_server: Option<PathBuf>,
 }
@@ -130,10 +129,10 @@ impl Found {
             .path()
             .app_data_dir()
             .map_err(|err| format!("app-data-dir-unavailable:{err}"))?;
-        let (_, list_dir, read_text, login_ok) = acp::detection::login_probe::real_probe();
-        let programs = acp::install::answers::AgentPrograms::here(Some(&app_data));
+        let (_, list_dir, read_text, login_ok) = agent_setup::detection::login_probe::real_probe();
+        let programs = agent_setup::install::answers::AgentPrograms::here(Some(&app_data));
         let is_executable = |path: &Path| programs.count(path);
-        let probe = acp::detection::command_lookup::FsProbe {
+        let probe = agent_setup::detection::command_lookup::FsProbe {
             is_executable: &is_executable,
             list_dir: &list_dir,
             read_text: &read_text,
@@ -142,9 +141,9 @@ impl Found {
         let home = machine_calls::home::home_folder();
         let path_env = std::env::var_os("PATH");
         // Include what the app installed, or the screen keeps asking for installation.
-        let managed_bin = acp::install::cli::managed_cli_bin_dir(&app_data);
-        let managed_node_bin = acp::install::node::managed_node_bin_dir(&app_data);
-        let mut launch = acp::launch::resolve_launch(
+        let managed_bin = agent_setup::install::cli::managed_cli_bin_dir(&app_data);
+        let managed_node_bin = agent_setup::install::node::managed_node_bin_dir(&app_data);
+        let mut launch = agent_setup::launch::resolve_launch(
             runtime_id,
             home.as_deref(),
             path_env.as_deref(),
@@ -157,7 +156,7 @@ impl Found {
         // Heal a half-downloaded npx entry just before launch, never one the app's own adapter
         // fetch is still writing: that entry is unfinished, not broken.
         let is_fetching = app
-            .try_state::<acp::install::adapter::AdapterFetches>()
+            .try_state::<agent_setup::install::adapter::AdapterFetches>()
             .is_some_and(|fetches| fetches.is_fetching(runtime_id));
         let npx = if is_fetching {
             NpxCachePreflight::CacheUnknown
@@ -169,14 +168,14 @@ impl Found {
             .flatten();
         let claude = (runtime_id == "claude-acp")
             .then(|| {
-                let dirs = acp::detection::command_lookup::candidate_bin_dirs(
+                let dirs = agent_setup::detection::command_lookup::candidate_bin_dirs(
                     home.as_deref(),
                     path_env.as_deref(),
                     &probe,
                     Some(&managed_bin),
                     managed_node_bin.as_deref(),
                 );
-                acp::detection::command_lookup::resolve_command("claude", &dirs, &probe)
+                agent_setup::detection::command_lookup::resolve_command("claude", &dirs, &probe)
             })
             .flatten();
         Ok(Self {
@@ -201,13 +200,13 @@ impl Found {
         vault_server: VaultServer,
         asking: Asking,
     ) -> Result<(Command, KeptAllows), String> {
-        let (isolation_env, isolation_dir) = acp::isolation::prepare_runtime_isolation(
+        let (isolation_env, isolation_dir) = agent_setup::isolation::prepare_runtime_isolation(
             &self.runtime_id,
             &self.app_data,
             self.home.as_deref(),
         )?;
         if let Some(cli) = &self.claude {
-            acp::isolation::ClaudeFolder {
+            agent_setup::isolation::ClaudeFolder {
                 cli,
                 app_data_dir: &self.app_data,
                 path_env: &self.launch.path_env,
@@ -228,7 +227,7 @@ impl Found {
             &self.app_data,
             &folder.root,
         );
-        acp::launch::runtime_environment::apply_runtime_environment(
+        agent_setup::launch::runtime_environment::apply_runtime_environment(
             &mut command,
             runtime_id,
             &program.path_env,

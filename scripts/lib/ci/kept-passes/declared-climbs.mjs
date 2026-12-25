@@ -19,7 +19,7 @@ const boundary = 'src-tauri/crates/confined-files';
 
 export const DECLARED_CLIMBS = {
   'src-tauri/crates/agent-programs/tests/no_name_outside.rs': {
-    why: 'looks for the ids of agent programs in the shipped source of the app crate, of `agent-hosting` and of the page',
+    why: 'looks for the ids of agent programs in the shipped source of the app crate, of `agent-setup`, of `agent-hosting` and of the page',
     climbs: ['let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")'],
     reads: [
       'src',
@@ -29,6 +29,7 @@ export const DECLARED_CLIMBS = {
       'src-tauri/crates/computer-load/src',
       'src-tauri/crates/session-reading/src',
       'src-tauri/crates/agent-hosting/src',
+      'src-tauri/crates/agent-setup/src',
       'src-tauri/crates/work-screen/src',
       'src-tauri/crates/worktree-cleanup/src',
       'src-tauri/crates/worktree-files/src',

@@ -1,8 +1,8 @@
 //! What the conversation is told while npx downloads its adapter for the first time.
 
 use super::AcpSessions;
-use crate::acp::launch::AcpLaunch;
-use crate::acp::launch::npx_cache::{self, NpxCachePreflight, NpxEntryHealth};
+use agent_setup::launch::AcpLaunch;
+use agent_setup::launch::npx_cache::{self, NpxCachePreflight, NpxEntryHealth};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::{AppHandle, Manager};

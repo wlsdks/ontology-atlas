@@ -28,7 +28,7 @@ const MODEL_CALLS: &str = "model_calls";
 const MODEL_CALLS_FILES: &str = "crates/model-calls/";
 /// What each area crate may take of `model-calls`, each name with all below it.
 const TAKEN_BY_CRATES: [(&str, &[&str]); 5] = [
-    ("agent-hosting", &["fetch", "http", "secrets"]),
+    ("agent-setup", &["fetch", "http", "secrets"]),
     (
         "git-history",
         &["chat", "fetch", "http", "llm_audit", "requests", "verify"],

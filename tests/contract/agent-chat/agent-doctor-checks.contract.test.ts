@@ -21,12 +21,12 @@ import ko from '../../../messages/ko.json';
  * is a subset of `CHECK_IDS`.
  */
 
-const DOCTOR_RS = readFileSync(join(process.cwd(), 'src-tauri', 'crates', 'agent-hosting', 'src', 'acp', 'doctor.rs'), 'utf8');
+const DOCTOR_RS = readFileSync(join(process.cwd(), 'src-tauri', 'crates', 'agent-setup', 'src', 'doctor.rs'), 'utf8');
 
 /** Pulls just the strings out of `pub(crate) const <NAME>: &[&str] = &[ "a", "b" ];`. */
 function constList(name: string): string[] {
   const block = new RegExp(`const ${name}: &\\[&str\\] =\\s*&\\[([^\\]]*)\\]`).exec(DOCTOR_RS);
-  if (!block) throw new Error(`could not find ${name} in acp/doctor.rs`);
+  if (!block) throw new Error(`could not find ${name} in doctor.rs`);
   return [...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 }
 

@@ -20,4 +20,4 @@ Raises the permission gate by whichever method the particular agent runtime actu
 - Replacing the server-side write checkpoint, which holds regardless of what a runtime honours.
 
 ## Uncertainty
-- Read from the module header, which records a 2026-08-16 measurement where one runtime reported a read-only mode while still permitting an in-vault file write with no request. Neither runtime was exercised here, and those measurements are now a year old.
+- Read from the module and the table of agent programs it filters (`src/shared/contract/agent-programs.ts`) on 2026-12-26: Claude is held by its settings, Codex by opening in `read-only`. Neither runtime was exercised here, so that each still honours its method is not shown.

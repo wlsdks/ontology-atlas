@@ -16,7 +16,7 @@ interface RegistryAgent {
 }
 
 const REGISTRY = JSON.parse(
-  readFileSync(join(ROOT, 'src-tauri', 'crates', 'agent-hosting', 'src', 'acp-registry.json'), 'utf8'),
+  readFileSync(join(ROOT, 'src-tauri', 'crates', 'agent-setup', 'src', 'acp-registry.json'), 'utf8'),
 ) as { agents: RegistryAgent[] };
 
 /** Names that must not appear as display names in our list. The authority is each vendor's brand guide. */

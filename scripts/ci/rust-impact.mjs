@@ -71,9 +71,9 @@ const EVERY_CRATE = [
 
 /** Files whose change may be version fields alone. */
 export const VERSION_FILES =
-  /^(?:package\.json|mcp\/package\.json|src-tauri\/(?:Cargo\.toml|Cargo\.lock|tauri\.conf\.json|crates\/agent-hosting\/src\/acp-registry\.json|crates\/[^/]+\/Cargo\.toml|crates\/mcp-server\/surface\/registry\.json))$/;
+  /^(?:package\.json|mcp\/package\.json|src-tauri\/(?:Cargo\.toml|Cargo\.lock|tauri\.conf\.json|crates\/agent-setup\/src\/acp-registry\.json|crates\/[^/]+\/Cargo\.toml|crates\/mcp-server\/surface\/registry\.json))$/;
 
-const ACP_REGISTRY = 'src-tauri/crates/agent-hosting/src/acp-registry.json';
+const ACP_REGISTRY = 'src-tauri/crates/agent-setup/src/acp-registry.json';
 const TOML_VERSION = /^version\s*=\s*"[^"]*"\s*$/;
 const JSON_VERSION = /^\s*"(?:version|serverVersion)"\s*:\s*"[^"]*",?\s*$/;
 const REGISTRY_CUTOFF = /^\s*"npmDependencyCutoff"\s*:\s*"[^"]*",?\s*$/;
