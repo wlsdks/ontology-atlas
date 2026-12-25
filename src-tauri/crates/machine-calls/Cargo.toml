@@ -12,7 +12,7 @@ kind = "foundation"
 domain = "machine"
 
 [features]
-# The scripted source, keys made by hand, a look at a bare process id and a stand-in program, for tests of other crates.
+# The scripted source, keys made by hand and a look at a bare process id, for tests of other crates.
 # The app's test builds ask for it; a build that ships does not.
 test-hooks = []
 

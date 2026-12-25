@@ -15,6 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { appSource, areaCrates } from '../lib/area-crates.mjs';
 import { RUST_LINT_COMMAND } from '../lib/check-rules/desktop.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -281,8 +282,9 @@ export function namesByList(text) {
 
 /** Whether the command is the one kind that may still join: it takes a repository's turn (acts.md 4.1). */
 function takesATurn(command, checks) {
+  const ofTheApp = appSource(areaCrates(ROOT));
   return Object.entries(checks).some(([file, text]) => {
-    if (!file.startsWith('src-tauri/src/')) return false;
+    if (!ofTheApp.test(file)) return false;
     const [, body] = text.split(new RegExp(String.raw`\bfn ${command}\b`));
     return body !== undefined && body.split('#[tauri::command')[0].includes('Turns::of_the_app()');
   });

@@ -17,6 +17,7 @@
 #[cfg(any(test, feature = "test-hooks"))]
 mod another_writer;
 pub mod asked_vault;
+pub mod blocking;
 pub mod commands;
 mod connectors_change;
 mod create;
@@ -43,9 +44,12 @@ mod removal;
 mod remove_entry;
 mod save_over;
 mod scope;
-#[expect(
-    unsafe_code,
-    reason = "the one module that makes system calls with no safe wrapper"
+#[cfg_attr(
+    any(test, target_os = "macos", windows),
+    expect(
+        unsafe_code,
+        reason = "the one module that makes system calls with no safe wrapper"
+    )
 )]
 mod system_calls;
 mod temporary_files;
@@ -71,6 +75,8 @@ pub use grants::holds_a_vault_root;
 pub use grants::{SourceRefusal, explain_refusal};
 /// Whether a path the caller already resolved lies in a granted folder. It opens nothing.
 pub use grants::{is_source_granted, is_vault_granted};
+/// The real place of a folder picked to be looked through, which grants nothing.
+pub use location::folder_to_look_through;
 /// Whether the disk may be asked about a path that a file or the page names.
 pub use scope::may_look_at;
 /// Why a folder is never a vault nor code: home, a system folder, an app.

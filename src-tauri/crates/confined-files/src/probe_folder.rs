@@ -6,7 +6,7 @@
 //! link is described by its own target text. Nothing here opens a file the probe was not asked
 //! about by name.
 
-use std::io::{self, Read};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -30,6 +30,16 @@ pub struct ProbeFacts {
     pub size: u64,
     /// The modification time in whole milliseconds since the epoch, as Node's `Math.trunc(mtimeMs)`.
     pub modified_ms: i64,
+}
+
+/// The two ends of a file, so a log of any length costs the same to look at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProbedEnds {
+    /// The first bytes, or the whole file.
+    pub head: Vec<u8>,
+    /// The last bytes; empty when `head` is the whole file.
+    pub tail: Vec<u8>,
+    pub is_whole: bool,
 }
 
 /// A folder opened for probing: its real path, known to be a folder.
@@ -128,6 +138,64 @@ impl ProbeFolder {
         file.take(limit).read_to_end(&mut bytes)?;
         Ok(bytes)
     }
+
+    /// The first `head` and the last `tail` bytes of the regular file at `relative`, or all of it when
+    /// it holds no more than both. A link, a pipe and a device are refused.
+    pub fn read_ends(&self, relative: &str, head: u64, tail: u64) -> io::Result<ProbedEnds> {
+        let mut file = plain_file::open_read(&self.at(relative))?;
+        let facts = plain_file::facts_of(&file)?;
+        if !facts.regular {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "not a regular file",
+            ));
+        }
+        let is_whole = facts.size <= head.saturating_add(tail);
+        let mut ends = ProbedEnds {
+            head: Vec::new(),
+            tail: Vec::new(),
+            is_whole,
+        };
+        let first = if is_whole { head + tail } else { head };
+        (&mut file).take(first).read_to_end(&mut ends.head)?;
+        if !is_whole {
+            file.seek(SeekFrom::Start(facts.size - tail))?;
+            file.take(tail).read_to_end(&mut ends.tail)?;
+        }
+        Ok(ends)
+    }
+
+    /// Whether `relative` is kept in the cloud and not on this disk, so that listing or reading it
+    /// would download it. Asked of the name alone.
+    pub fn is_only_in_the_cloud(&self, relative: &str) -> bool {
+        std::fs::symlink_metadata(literal_path(&self.at(relative)))
+            .is_ok_and(|metadata| only_in_the_cloud(&metadata))
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn only_in_the_cloud(metadata: &std::fs::Metadata) -> bool {
+    use std::os::macos::fs::MetadataExt;
+    /// From `<sys/stat.h>`.
+    const SF_DATALESS: u32 = 0x4000_0000;
+    metadata.st_flags() & SF_DATALESS != 0
+}
+
+#[cfg(windows)]
+fn only_in_the_cloud(metadata: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_OFFLINE: u32 = 0x0000_1000;
+    const FILE_ATTRIBUTE_RECALL_ON_OPEN: u32 = 0x0004_0000;
+    const FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
+    const ELSEWHERE: u32 = FILE_ATTRIBUTE_OFFLINE
+        | FILE_ATTRIBUTE_RECALL_ON_OPEN
+        | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
+    metadata.file_attributes() & ELSEWHERE != 0
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+const fn only_in_the_cloud(_: &std::fs::Metadata) -> bool {
+    false
 }
 
 #[cfg(test)]
@@ -169,6 +237,35 @@ mod tests {
         assert_eq!(probe.link_target("link").expect("target"), b"a.txt");
         assert!(probe.read_prefix("link", 100).is_err());
         assert_eq!(probe.read_prefix("a.txt", 3).expect("reads"), b"sec");
+    }
+
+    #[test]
+    fn the_ends_of_a_long_file_are_read_and_a_short_one_is_read_whole() {
+        let folder = tempfile::tempdir().expect("temp dir");
+        std::fs::write(folder.path().join("log"), b"first....last").expect("file");
+        let probe = ProbeFolder::open(folder.path()).expect("opens");
+        let ends = probe.read_ends("log", 5, 4).expect("reads");
+        assert_eq!((ends.head, ends.tail), (b"first".into(), b"last".into()));
+        assert!(!ends.is_whole);
+        let whole = probe.read_ends("log", 9, 4).expect("reads");
+        assert_eq!(whole.head, b"first....last");
+        assert!(whole.is_whole && whole.tail.is_empty());
+        assert!(!probe.is_only_in_the_cloud("log"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_pipe_and_a_link_in_place_of_a_log_are_refused_without_waiting() {
+        let folder = tempfile::tempdir().expect("temp dir");
+        let made = std::process::Command::new("mkfifo")
+            .arg(folder.path().join("pipe"))
+            .status()
+            .expect("run mkfifo");
+        assert!(made.success());
+        std::os::unix::fs::symlink("/etc/hosts", folder.path().join("link")).expect("link");
+        let probe = ProbeFolder::open(folder.path()).expect("opens");
+        assert!(probe.read_ends("pipe", 5, 5).is_err());
+        assert!(probe.read_ends("link", 5, 5).is_err());
     }
 
     #[test]

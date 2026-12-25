@@ -6,7 +6,7 @@
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use objc2::runtime::{AnyObject, Bool};
 use objc2::{class, msg_send};
@@ -118,6 +118,42 @@ unsafe fn key(view: &AnyObject, chars: &str, code: u16, flags: usize) {
     }
 }
 
+/// `NSWindow` levels: one well below the desktop picture's own (…626 on macOS 27), and the one `alwaysOnTop` gives.
+const UNDER_THE_DESKTOP: isize = -2_147_483_640;
+const ABOVE_THE_OTHERS: isize = 3;
+
+/// Puts the walk's own window in front, under the desktop picture, or in the Dock, and says what macOS
+/// and WebKit now make of it. Shown, the page counts as seen whatever lies over it, as in every walk.
+unsafe fn place(view: &AnyObject, state: &str) -> String {
+    unsafe {
+        let window: *mut AnyObject = msg_send![view, window];
+        let nil: *const AnyObject = std::ptr::null();
+        let is_shown = state == "shown";
+        let _: () = msg_send![view, _setWindowOcclusionDetectionEnabled: Bool::new(!is_shown)];
+        if state == "minimised" {
+            let _: () = msg_send![&*window, miniaturize: nil];
+        } else {
+            let _: () = msg_send![&*window, deminiaturize: nil];
+        }
+        // Under the desktop picture a window is covered for macOS and for WebKit, and no person sees it. A
+        // transparent window counts as seen even there, so it is opaque only while it lies underneath.
+        if state == "covered" {
+            let _: () = msg_send![&*window, setLevel: UNDER_THE_DESKTOP];
+            let _: () = msg_send![&*window, setAlphaValue: 1.0f64];
+            let _: () = msg_send![&*window, orderBack: nil];
+        } else {
+            let _: () = msg_send![&*window, setAlphaValue: 0.0f64];
+            let _: () = msg_send![&*window, setLevel: ABOVE_THE_OTHERS];
+        }
+        if is_shown {
+            let _: () = msg_send![&*window, orderFrontRegardless];
+        }
+        let occlusion: usize = msg_send![&*window, occlusionState];
+        let is_minimised: Bool = msg_send![&*window, isMiniaturized];
+        format!("{{\"state\":\"{state}\",\"seenByMacos\":{},\"minimised\":{}}}", occlusion & 2 != 0, is_minimised.as_bool())
+    }
+}
+
 /// Writes the page as WebKit draws it, so no screen is captured.
 unsafe fn shot(view: &AnyObject, path: String, done: impl FnOnce(String) + Send + 'static) {
     let done = Mutex::new(Some(done));
@@ -145,10 +181,14 @@ unsafe fn shot(view: &AnyObject, path: String, done: impl FnOnce(String) + Send 
 pub fn start(app: &tauri::AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
+        let mut asked_at = Instant::now();
         loop {
-            std::thread::sleep(Duration::from_millis(15));
+            // Between walks the driver looks seldom: a quiet while is measured in this same process.
+            let is_walking = asked_at.elapsed() < Duration::from_secs(2);
+            std::thread::sleep(Duration::from_millis(if is_walking { 15 } else { 500 }));
             let asked = format!("{}/cmd.json", *DIR);
             let Ok(text) = std::fs::read_to_string(&asked) else { continue };
+            asked_at = Instant::now();
             let _ = std::fs::remove_file(&asked);
             if let Ok(act) = serde_json::from_str::<serde_json::Value>(&text) {
                 answer(&app, act);
@@ -193,6 +233,7 @@ fn answer(app: &tauri::AppHandle, act: serde_json::Value) {
                 let _: () = msg_send![view, insertText: &*typed, replacementRange: at];
             }
             "shot" => return shot(view, path, done),
+            "place" => return done(place(view, &chars)),
             "pids" => {
                 let page: i32 = msg_send![view, _webProcessIdentifier];
                 return done(format!("{{\"app\":{},\"page\":{page}}}", std::process::id()));

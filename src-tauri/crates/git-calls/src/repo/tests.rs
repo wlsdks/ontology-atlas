@@ -156,7 +156,7 @@ fn a_question_for_the_commit_that_fails_is_an_error() {
          case \" $* \" in *' rev-parse HEAD '*) echo 'error: no process' >&2; exit 128;; esac\n\
          exec git \"$@\""
     );
-    machine_calls::stand_in_program::write_stand_in(&programs.join("git"), &fails);
+    test_git_settings::write_stand_in(&programs.join("git"), &fails);
     let wait = std::time::Duration::from_secs(60);
     let _failing = crate::test_git::stand_in::install(&programs, wait);
     let expected = "git-command-failed: error: no process".to_string();

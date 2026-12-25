@@ -32,7 +32,7 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 | rewriting a golden | 15 `*_WRITE_BINDINGS` variables with a message that names the command, and 6 other switches, several with no such message | MEASURED |
 | fakes of a trait | named four ways: `Fake…`, `Scripted…`, `Counting…`, `Recording…`; three separate `Clock` traits, no shared one | MEASURED |
 | real time in Rust tests | 68 sleeps in 42 files; 109 clock reads outside tests go around any clock trait | MEASURED |
-| real programs in tests | 167 places start one; 81 run real `git`; one stand-in script helper and two copies of it | MEASURED; `src-tauri/crates/machine-calls/src/stand_in_program.rs` |
+| real programs in tests | 167 places start one; 81 run real `git`; one stand-in script helper and two copies of it | MEASURED; `src-tauri/src/test_program.rs` |
 | the page's fake of Rust | no shared one: 71 unit files mock the invoke function by hand; 30 browser files install their own; three different "not answered" messages | MEASURED |
 | the one shared browser fake | `installDesktopRailRuntime`; an unanswered command fails with `unstubbed native command: <name>` | VERIFIED `tests/e2e/desktop-rail-arrival-harness.ts:347,998,1523` |
 | proving a check | `/gate-probe`: a planted failure, the real tree green, a guard against reading nothing. 4 of 10 tests in `family_boundary.rs` plant a crate; 32 `probe:` cases in 24 contract files | VERIFIED |
@@ -170,7 +170,7 @@ In tests elsewhere, review.
 
 **R-TEST-7. A test never starts a real agent program, and starts a real program at all only in
 the foundation crate that owns that program's port.** Elsewhere the port is scripted. Where a
-child process is the thing under test, it is the one stand-in program (`stand_in_program.rs` of `machine-calls`, a shell
+child process is the thing under test, it is the one stand-in program (`test_program.rs`, a shell
 script written by the test), which moves to `machine-calls`' test support; its two copies go.
 *Why.* 81 test sites run real `git` today, so those tests need Git installed, are slow, and fail
 for reasons that are not theirs. *Held by.* The family lint file

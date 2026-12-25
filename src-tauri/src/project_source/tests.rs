@@ -243,6 +243,7 @@ fn meaning_transition_continuity_rejects_traversal_and_symlink_targets() {
     );
 }
 
+#[cfg(unix)]
 fn committed_repository(root: &std::path::Path) {
     for args in [
         vec!["init"],

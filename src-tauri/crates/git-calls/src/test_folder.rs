@@ -24,6 +24,7 @@ impl TestFolder {
 
     /// As `new`, spelled as the file system resolves it (`/private/var`, not `/var`, on macOS),
     /// for a test that compares it with a path the code under test canonicalised.
+    #[cfg(unix)]
     pub(crate) fn canonical(label: &str) -> Self {
         let mut folder = Self::new(label);
         folder.path = confined_files::verbatim::canonicalize(&folder.path)
@@ -35,6 +36,7 @@ impl TestFolder {
     /// them (`fix_worktree::fixes_root`): on Windows without the `\\?\` prefix that
     /// `std::fs::canonicalize` adds, which `git worktree add` cannot use and which `Path` never
     /// compares equal to the plain spelling. The same as `canonical` elsewhere.
+    #[cfg(unix)]
     pub(crate) fn plain(label: &str) -> Self {
         let mut folder = Self::new(label);
         folder.path = dunce::canonicalize(&folder.path).expect("a canonical temporary folder");

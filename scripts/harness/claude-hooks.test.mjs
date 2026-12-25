@@ -1346,6 +1346,20 @@ describe('Codex apply_patch payload parity', () => {
   });
 });
 
+/**
+ * Links each program into `bin`, and what stands behind it on PATH into `${bin}-next`: Claude Code puts a
+ * checking `rm` first on PATH that then starts the next one.
+ */
+async function linkPrograms(commands, bin) {
+  await mkdir(`${bin}-next`);
+  for (const command of commands) {
+    const [first, next] = spawnSync('which', ['-a', command], { encoding: 'utf8' }).stdout.trim().split('\n');
+    assert.ok(first, `fixture requires ${command}`);
+    await symlink(first, join(bin, command));
+    if (next) await symlink(next, join(`${bin}-next`, command));
+  }
+}
+
 // The census comes from the checkout's own MCP server, never from a command found on PATH.
 describe('inject-ontology-summary server resolution', () => {
   it('asks the checkout server, not an ontology-atlas found on PATH, from any folder of the checkout', async (t) => {
@@ -1362,18 +1376,14 @@ describe('inject-ontology-summary server resolution', () => {
     const run = (hook, cwd, projectDir) => spawnSync(join(bin, 'bash'), [resolve(hook)], {
       cwd,
       encoding: 'utf8',
-      env: { ...process.env, PATH: bin, CLAUDE_PROJECT_DIR: projectDir, OATLAS_VAULT: join(checkout, 'vault') },
+      env: { ...process.env, PATH: `${bin}:${bin}-next`, CLAUDE_PROJECT_DIR: projectDir, OATLAS_VAULT: join(checkout, 'vault') },
     });
     try {
       await mkdir(join(checkout, 'mcp', 'scripts'), { recursive: true });
       await mkdir(join(checkout, 'vault'));
       await mkdir(nested, { recursive: true });
       await mkdir(bin);
-      for (const command of ['bash', 'cat', 'sed', 'grep', 'head', 'mktemp', 'rm', 'python3', 'git']) {
-        const found = spawnSync('which', [command], { encoding: 'utf8' });
-        assert.equal(found.status, 0, `fixture requires ${command}`);
-        await symlink(found.stdout.trim(), join(bin, command));
-      }
+      await linkPrograms(['bash', 'cat', 'sed', 'grep', 'head', 'mktemp', 'rm', 'python3', 'git'], bin);
       assert.equal(spawnSync('git', ['init', '-q', checkout]).status, 0, 'fixture requires git init');
       await symlink(process.execPath, join(bin, 'node'));
       await writeFile(join(checkout, 'mcp', 'scripts', 'call-tool.mjs'), `console.log(${JSON.stringify(census(2))});\n`);
@@ -1409,11 +1419,7 @@ describe('inject-ontology-summary executable recovery', () => {
         await mkdir(vault);
         await mkdir(bin);
         await writeFile(join(checkout, 'mcp', 'package.json'), '{}');
-        for (const command of ['bash', 'cat', 'sed', 'grep', 'head', 'mktemp', 'rm', 'python3']) {
-          const found = spawnSync('which', [command], { encoding: 'utf8' });
-          assert.equal(found.status, 0, `fixture requires ${command}`);
-          await symlink(found.stdout.trim(), join(bin, command));
-        }
+        await linkPrograms(['bash', 'cat', 'sed', 'grep', 'head', 'mktemp', 'rm', 'python3'], bin);
         await symlink(process.execPath, join(bin, 'node'));
         await writeFile(join(bin, 'pnpm'), '#!/usr/bin/env node\n' +
           'require("fs").writeFileSync(process.env.INSTALL_LOG, JSON.stringify(process.argv.slice(2)));',
@@ -1438,7 +1444,7 @@ describe('inject-ontology-summary executable recovery', () => {
         for (const hook of INJECT_HOOKS) {
           const installLog = join(root, 'install.json');
           await rm(installLog, { force: true });
-          const env = { ...process.env, PATH: bin, CLAUDE_PROJECT_DIR: '', OATLAS_VAULT: vault,
+          const env = { ...process.env, PATH: `${bin}:${bin}-next`, CLAUDE_PROJECT_DIR: '', OATLAS_VAULT: vault,
             SCENARIO: scenario, INSTALL_LOG: installLog };
           const result = spawnSync(join(bin, 'bash'), [resolve(hook)], {
             cwd: checkout, env, encoding: 'utf8',

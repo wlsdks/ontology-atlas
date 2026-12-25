@@ -258,7 +258,7 @@ reason".
 **Would make us switch.** A domain whose owner cannot be one actor. Then `owner.rs` becomes a folder;
 the rest stays.
 
-### 4.4 The app crate has five named places, and everything else leaves it in eleven named crates
+### 4.4 The app crate has five named places, and everything else leaves it in crates that stand side by side
 
 **Problem.** The app crate was where rules stopped: any of its 51 modules could use any other.
 
@@ -325,43 +325,63 @@ the modules stand so: the leaves (`blocking`, `system_calls` and their kind);
 What a lower one needs of a higher one the root passes in: the grants' way to find a repository, who
 hears of a changed folder, and the folder and tools of a model's turn (`llm/folder_side.rs`).
 
-**The crates.** With today's edges they stand in no circle. All that ties them to the app is four
-modules' use of small helpers in `app_shell` (show a file in Finder, the trash, the limit of open files),
-which go down first. Lines are of 2026-12-25 with tests; the names are working names, settled as each leaves.
+**The crates.** They stand side by side on a few small low ones, and not in a line (since 2026-12-25). Lines are shipped Rust
+lines, tests left out. The last column is the share of the app's lines that an edit there compiles again when the app is
+built. The names are working names, settled as each leaves.
 
-| Crate | Modules | Lines | Stands on |
-|---|---|---|---|
-| model calls (`model-calls`, left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 19,696 | foundations |
-| open vault (`granted-vault`, left) | `vault`, whole: the grant is never cut apart | 20,316 | model calls |
-| Git's calls (`git-calls`, left) | every run of Git, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `turn` and eight more files of `git` | 4,600 | open vault |
-| connected code (`connected-code`, left) | `harness_source`, `code_reader` | 2,440 | open vault |
-| kept beside a vault | `agent_undo`, `connectors`, `source_text`, `agent_files`, `agent_setup`, the two archives | 5,177 | connected code, open vault, model calls |
-| Git review | the rest of `git` | 58,565 | Git's calls, connected code, open vault, model calls |
-| library | `library`, `project_source` | 9,855 | Git review, open vault |
-| upkeep | `workarounds`, `gray_area` | 12,464 | library, Git review, kept beside a vault, open vault |
-| the vault's agent | `vault_agent_tools`, `jev`, and `agent_turn` with `folder_side` of `llm` | 20,205 | Git review, model calls, kept beside a vault, open vault |
-| agent hosting | `acp` | 27,034 | upkeep, library, Git review, model calls, kept beside a vault, open vault |
-| work screen | `work_status` | 37,619 | agent hosting, Git review, open vault |
-| harness | `harness_improve`, `harness_scopes`, `harness_conflicts` | 22,725 | work screen, Git review, kept beside a vault, open vault |
-| vault screens | `open_vault`, `source_search`, `automations`, `organization` | 19,561 | harness, work screen, Git review, kept beside a vault, open vault |
+| Crate | Modules, whole unless files are named | Shipped | Stands on | Share |
+|---|---|---|---|---|
+| `model-calls` (left) | `llm` without `agent_turn` and `folder_side`, `llm_audit`, `secrets` | 10,136 | foundations | 85 % |
+| `granted-vault` (left) | `vault`, whole | 15,507 | `model-calls` | 79 % |
+| `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,510 | `granted-vault` | 70 % |
+| `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,084 | `granted-vault` | 57 % |
+| `vault-archives` | `agent_undo` and the two archives | 1,725 | `granted-vault` | 6 % |
+| `git-review` | the rest of `git` | 29,486 | `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 29 % |
+| `source-library` | `library`, `project_source` | 5,155 | `git-calls`, `granted-vault` | 8 % |
+| `workarounds` | `workarounds` | 5,357 | `git-calls` | 18 % |
+| `vault-agent` | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` | 11,366 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
+| `agent-harness` | `harness_improve`, `harness_scopes`, `agent_files` | 13,028 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
+| `work-screen` | `work_status`, `harness_conflicts` | 21,532 | `git-calls`, `connected-code`, `granted-vault` | 17 % |
+| `agent-hosting` | `acp`, `connectors` | 18,516 | `workarounds`, `git-calls`, `connected-code`, `granted-vault`, `model-calls` | 15 % |
+| `gray-area` | `gray_area` | 2,180 | `git-review`, `git-calls`, `granted-vault` | 6 % |
+| `vault-screens` | `open_vault`, `source_search`, `source_text`, `organization` | 11,863 | `git-review`, `git-calls`, `granted-vault` | 12 % |
+| `automations` | `automations` | 799 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |
+
+*Why side by side.* The first plan put ten of eleven crates in one line, the shape that gains least. What made the line
+was thin: `acp` stood on all of `git` for `find_repo_root`, which itself needed 47 files for a check of three lines. So the shared
+parts go down first, and `work_status` is told by the root which agents are hosted, through a trait it already has. The landed
+changes of 14 days, replayed over lines:
+
+| | In a line | Side by side |
+|---|---|---|
+| app lines compiled again when the app is built, median | 130,306 | 41,835 |
+| the same, three quarters of the changes stay under | 150,813 | 150,765 |
+| the longest line of crates that wait for one another, median | 119,565 | 32,189 |
+| **every crate of the workspace counted, median** | 176,075 | 176,027 |
+| **the edited crates alone with their tests, median** | 54,867 | 55,190 |
+
+The last two rows are what it does not buy: 108 of the 175 changes also edit a crate beside the app, and an edit loop that tests one crate
+is as long either way. It pays when the app is built, and it lets areas leave without waiting for `git`. These are lines and
+not seconds; the first crates that leave this way are measured. Known practice agrees:
+[how a large Rust workspace is laid out](../research/2026-12-25-how-a-large-rust-workspace-is-laid-out.md).
+
+*What holds it.* The edges between area crates stand on one list that only shrinks: `area_edges` in
+`src-tauri/shrinking-lists.toml` (R17), written once with the edges of the crates still to leave. Where the table has an edge
+that the list does not, the list holds. A dev-dependency that closes a circle is refused too, as Cargo would build that crate twice.
 
 There is no crate for the helpers under them: each went, or goes, to the foundation crate that keeps its
 kind. The walk of an open folder and the writes in it, the long spelling of a Windows path and the text of
 a hash are in `confined-files`, `coded_error` is in `atlas-contract`, what hides a console window, reads
-what a program printed and finds the home folder and the terminal profiles below it is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. `rfc3339` stays in the app: it needs a library, and `iso-time` takes none.
-
-**Which area crate may stand on which** is `area_edges` in `src-tauri/shrinking-lists.toml` (R17). It was written once, with the
-edges of the crates still to leave, and lets the areas leave side by side. Where the table above has an edge that the list does not, the list holds.
+what a program printed and finds the home folder and the terminal profiles below it is in `machine-calls`, and the pool that waits on a disk is in `actor-kit`. `rfc3339` becomes a
+foundation crate of its own when its first user leaves: five of the areas use it, it needs a library, and `iso-time`
+takes none.
 
 The app keeps its five places, the updater and the window's checks: about 13,500 lines. *Git
 review* and *work screen* are cut again inside, into about five parts, once their own files stand in no circle.
 
-*Why this order, and not the largest gain first.* By lines and by the 1,329 commits of two weeks, *Git review* would
-save a build the most, about 30 %, *work screen* 21 % and all of `llm` 11 %. But nothing leaves before what it stands
-on. `git` uses `vault` and the web reads of `llm`; `vault` uses the built-in model of `llm`; `work_status` uses `git`.
-What has to be outside first is 5,094 lines for `llm`, 68,494 for `git` and 179,346 for `work_status`. So *model calls*
-is first because the others stand on it, not for its gain, and only the half they stand on left: the agent turn uses the
-vault's tools, and goes with them.
+*Why this order.* Nothing leaves before what it stands on: `granted-vault`; the thin edges; `git-calls` and `connected-code`; then the
+areas on them, two at a time, since each edits the same shared lists; `agent-hosting`, `gray-area` and `vault-screens`; `automations`.
+Then the cuts inside. `model-calls` was first because the others stand on it, not for its gain.
 
 *What it buys, measured.* One changed line to a built test program, on an M5 Pro, the second and third of
 three rounds, which agree (the last row: the second of two):
@@ -378,12 +398,9 @@ So a crate of about 27,000 lines is small enough, and more crates than these buy
 review* and *work screen*, reach a tenth only once they are cut inside (S41). The last row is what
 this does not better: a change to what everything stands on compiles all of it again, today and after.
 
-*What it does not buy.* Counted with every crate of the workspace, even 63 crates cut the lines a landed change
-compiles again by only about 12 % at the median; eleven were not replayed that way. 101 of the 168 changes of those 14 days also edit a crate beside the app. The largest tenth of
-changes edits a median of 50 files in 8 domains, and no cut makes that small.
-
-*Weighed and left.* About 50 to 120 crates with ports (90 % fewer lines at the median, for 85 names behind ports and a
-grant cut in two); many thin rule crates under glue (45 % of later changes stay inside one, against 64 % for today's
+*Weighed and left.* The crates in a line (above). `git` cut inside before it leaves: once `git-calls` stands only two crates need the
+rest. The grant under its search index: worth 8 % on average, and taken after the areas have left. About 50 to 120 crates
+with ports (90 % fewer lines at the median, for 85 names behind ports and a grant cut in two); many thin rule crates under glue (45 % of later changes stay inside one, against 64 % for today's
 modules); no cut and fewer compiles only.
 
 **What must be the same after each step.** This stands above any number: a step that breaks a row is not taken.
@@ -400,8 +417,10 @@ modules); no cut and fewer compiles only.
 A move changes paths and visibility only; an edit is another pull request. A step can be taken back alone while
 nothing later stands on it; after that they come back last in, first out.
 
-**Would make us switch.** A pilot (*model calls*, S39) whose one-line build takes more than 15 % of the app's
-instructions (its 36,782 lines should take about 13 %), or a build from nothing more than 5 % dearer than before S38. Then what has not left stays, and the figure is written here.
+**Would make us switch.** The pilot, `model-calls`, passed: 8 % of the app's instructions for one changed line, and 0.8 % more for a
+build from nothing. The next test is `git-calls`: if one changed line in `git/recheck.rs` and a build of the app is not
+cheaper than before it left, the shape buys only that areas leave side by side; then the order stays and no more small crates are
+made. A build from nothing more than 5 % dearer than before S38 stops the series. The figure is written here.
 
 ### 4.5 Where the three largest parts live
 

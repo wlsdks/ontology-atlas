@@ -9,8 +9,8 @@ use atlas_contract::{DoorCode, FailureCode};
 use super::repo::find_repo_root;
 use super::runner::run_git;
 use super::running::{self, Doing, Part, Running};
-use actor_kit::blocking::run_blocking;
 use granted_vault::GrantedVault;
+use granted_vault::blocking::run_blocking;
 
 fn code(refused: DoorCode) -> String {
     refused.code().to_string()

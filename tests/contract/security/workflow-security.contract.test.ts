@@ -926,13 +926,15 @@ const secretsIn = (block: string) => expressions(block).filter((body) => SECRETS
 const inOrder = (block: string, names: string[]) =>
   names.every((name, i) => i === 0 || stepsOf(block).findIndex((s) => stepName(s) === names[i - 1]) < stepsOf(block).findIndex((s) => stepName(s) === name));
 
-/** Tauri's bundler looks for these names in its tool cache; the runtime goes to the appimage plugin. */
+/**
+ * Tauri's bundler looks for these names in its tool cache; the runtime goes to the appimage plugin. Another
+ * CLI may look elsewhere: read `prepare_tools` in its `linuxdeploy.rs`, then name the version here.
+ */
+const APPIMAGE_TOOLS_READ_BY_CLI = "2.13.1";
 const APPIMAGE_TOOL_FILES = [
   "$tools/AppRun-x86_64",
-  "$tools/linuxdeploy-x86_64.AppImage",
-  "$tools/linuxdeploy-plugin-gtk.sh",
-  "$tools/linuxdeploy-plugin-gstreamer.sh",
-  "$tools/linuxdeploy-plugin-appimage.AppImage",
+  "$tools/linuxdeploy-07333c6-x86_64/linuxdeploy-07333c6-x86_64.AppImage",
+  "$tools/linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage",
   "${APPIMAGE_TOOLS}/runtime-x86_64",
 ];
 
@@ -968,6 +970,7 @@ const LINUX_JOB_STEPS: Record<string, [string, string[]][]> = {
     ["Require the packages build-linux built", ["name", "env", "run"]],
     ["Install the package", ["name", "run"]],
     ["Launch the installed app and require the map to render", ["name", "run"]],
+    ["Require the AppImage to name a graphics library the computer lacks", ["name", "run"]],
     ["Check the installed MCP program", ["name", "env", "run"]],
   ],
   "sign-linux": [
@@ -1056,8 +1059,10 @@ function linuxBuildProblems(release: string): string[] {
   check(!/\/(?:master|main|continuous)\//.test(seed), "a tool comes from a moving address");
 
   const repack = commentless(stepNamed(block, "Repack the AppImage to use the host's libwayland"));
-  check(repack.includes("host_libraries=(libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1)") && repack.includes('rm "${appdirs[0]}/usr/lib/$library"'), "the repack does not remove the bundled libwayland client libraries");
-  check(repack.includes('"${APPIMAGE_TOOLS}/tauri/linuxdeploy-plugin-appimage.AppImage" --appdir'), "the repack does not use the pinned AppImage plugin");
+  check(seed.includes('> "${APPIMAGE_TOOLS}/seeded"') && repack.includes('diff "${APPIMAGE_TOOLS}/seeded" - <<<"$seen" || {'), "a tool the bundler downloaded itself goes unnoticed");
+  check(repack.includes("host_libraries=(libwayland-client.so.0 libwayland-cursor.so.0 libwayland-egl.so.1)") && repack.includes('rm -f "${appdirs[0]}/usr/lib/$library"'), "the repack does not remove the bundled libwayland client libraries");
+  check(repack.includes('install -m 0755 scripts/release/appimage/name-missing-libraries.sh "${appdirs[0]}/apprun-hooks/"') && repack.includes(`[[ "$(grep -c '^source .*name-missing-libraries\\.sh"$' "$apprun")" == 1 ]]`), "the AppImage ends without a word when the computer lacks a library");
+  check(repack.includes('"${APPIMAGE_TOOLS}/tauri/linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage" --appdir'), "the repack does not use the pinned AppImage plugin");
   check(repack.includes('LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64"'), "the repack does not use the pinned runtime");
   check(repack.includes('[[ ! -e "$listing/squashfs-root/usr/lib/$library" ]]'), "the repacked AppImage is not checked for libwayland");
   check(repack.includes('install -m 0755 "$mcp_program" "${appdirs[0]}/usr/bin/ontology-atlas-mcp"'), "the repack keeps the MCP program linuxdeploy changed");
@@ -1111,6 +1116,8 @@ function linuxSmokeProblems(release: string): string[] {
   const mcp = stepNamed(block, "Check the installed MCP program");
   check(mcp.includes("MCP_PROGRAM_SHA256: ${{ needs.build-linux.outputs.mcp_program_sha256 }}") && mcp.includes("sha256sum --check --strict"), "the installed MCP program is not compared with the bundle's");
   check(mcp.includes("node scripts/packaging/verify-mcp-binary.mjs"), "the installed MCP program is not started");
+  const lacking = stepNamed(block, "Require the AppImage to name a graphics library the computer lacks");
+  check(lacking.includes("for library in libEGL.so.1 libGLESv2.so.2; do") && lacking.includes('[[ "$code" == 127 ]]') && lacking.includes('grep -qx "$library" <<<"$said"'), "the smoke does not require the AppImage to name a missing library");
   return problems;
 }
 
@@ -1193,6 +1200,10 @@ describe("Linux release jobs", () => {
     expect(JSON.stringify(read("tauri.linux.conf.json")), "the Linux config overrides the updater artifacts").not.toContain("createUpdaterArtifacts");
   });
 
+  it("seeds the tools where the installed Tauri CLI looks for them", () => {
+    expect(/'@tauri-apps\/cli@([^']+)'/.exec(readFileSync("pnpm-lock.yaml", "utf8"))?.[1]).toBe(APPIMAGE_TOOLS_READ_BY_CLI);
+  });
+
   it("installs and launches each format on its pinned systems and checks the MCP program it carries", () => {
     expect(linuxSmokeProblems(files)).toEqual([]);
   });
@@ -1217,8 +1228,8 @@ describe("Linux release jobs", () => {
     ["the build receives the updater key", linuxBuildProblems, (s) => plant(s, "          XDG_CACHE_HOME: /opt/appimage-tools\n", "          XDG_CACHE_HOME: /opt/appimage-tools\n          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}\n")],
     ["the build turns updater artifacts on", linuxBuildProblems, (s) => plant(s, "run: pnpm tauri build --bundles appimage,deb,rpm -- --locked\n", "run: pnpm tauri build --bundles appimage,deb,rpm --config '{\"bundle\":{\"createUpdaterArtifacts\":true}}' -- --locked\n")],
     ["a seeded tool goes unchecked", linuxBuildProblems, (s) => plant(s, 'echo "$3  $2" | sha256sum --check --strict', "true")],
-    ["a tool loses its pin", linuxBuildProblems, (s) => plant(s, /("\$tools\/linuxdeploy-plugin-gtk\.sh") [0-9a-f]{64}/, "$1")],
-    ["a tool comes from master", linuxBuildProblems, (s) => plant(s, "linuxdeploy-plugin-gtk/dda522bce37387f1b853d9095713bfaa924c8423/", "linuxdeploy-plugin-gtk/master/")],
+    ["a tool loses its pin", linuxBuildProblems, (s) => plant(s, /("\$tools\/linuxdeploy-07333c6-x86_64\/linuxdeploy-07333c6-x86_64\.AppImage") [0-9a-f]{64}/, "$1")],
+    ["a tool comes from master", linuxBuildProblems, (s) => plant(s, "linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/", "linuxdeploy-plugin-appimage/releases/download/continuous/")],
     ["the bundler reads another tool cache", linuxBuildProblems, (s) => plant(s, "          XDG_CACHE_HOME: /opt/appimage-tools\n", "          XDG_CACHE_HOME: /tmp/elsewhere\n")],
     ["the AppImage runtime is fetched at bundle time", linuxBuildProblems, (s) => plant(s, "          LDAI_RUNTIME_FILE: /opt/appimage-tools/runtime-x86_64\n", "")],
     ["the glibc floor rises", linuxBuildProblems, (s) => plant(s, "check-glibc-floor.mjs --max=2.35", "check-glibc-floor.mjs --max=2.39")],
@@ -1226,9 +1237,12 @@ describe("Linux release jobs", () => {
     ["the sidecar is built in place of the static program", linuxBuildProblems, (s) => plant(s, "install -D -m 0755 .tmp/mcp-program/ontology-atlas-mcp-x86_64-unknown-linux-musl src-tauri/binaries/ontology-atlas-mcp-x86_64-unknown-linux-gnu", "pnpm mcp:build-binary")],
     ["the AppImage keeps the changed MCP program", linuxBuildProblems, (s) => plant(s, 'install -m 0755 "$mcp_program" "${appdirs[0]}/usr/bin/ontology-atlas-mcp"', "true")],
     ["the AppImage's MCP program is not compared", linuxBuildProblems, (s) => plant(s, 'cmp "$mcp_program" ', "true ")],
-    ["the AppImage keeps its bundled libwayland", linuxBuildProblems, (s) => plant(s, 'rm "${appdirs[0]}/usr/lib/$library" ||', 'true ||')],
+    ["the AppImage keeps its bundled libwayland", linuxBuildProblems, (s) => plant(s, 'rm -f "${appdirs[0]}/usr/lib/$library"', "true")],
+    ["the bundler's own downloads go unnoticed", linuxBuildProblems, (s) => plant(s, 'diff "${APPIMAGE_TOOLS}/seeded" - <<<"$seen" ||', "true ||")],
     ["the repack drops the pinned runtime", linuxBuildProblems, (s) => plant(s, 'LDAI_RUNTIME_FILE="${APPIMAGE_TOOLS}/runtime-x86_64" \\\n', "\\\n")],
-    ["the repack step is removed", linuxBuildProblems, (s) => plant(s, /      # linuxdeploy copies the build system's libwayland[\s\S]*?(      - name: Stage the Linux packages)/, "$1")],
+    ["the repack step is removed", linuxBuildProblems, (s) => plant(s, /      # linuxdeploy copies some of the build system's libwayland[\s\S]*?(      - name: Stage the Linux packages)/, "$1")],
+    ["the AppImage loses its library check", linuxBuildProblems, (s) => plant(s, 'install -m 0755 scripts/release/appimage/name-missing-libraries.sh "${appdirs[0]}/apprun-hooks/"', "true")],
+    ["the smoke takes any end of the app for the message", linuxSmokeProblems, (s) => plant(s, '[[ "$code" == 127 ]]', '[[ "$code" != 0 ]]')],
     ["the AppImage Fedora cell is dropped", linuxSmokeProblems, (s) => plant(s, /          - format: AppImage\n            system: Fedora 45\n.*\n/, "")],
     ["a seeded tool check is swallowed with || true", linuxBuildProblems, (s) => plant(s, 'echo "$3  $2" | sha256sum --check --strict', 'echo "$3  $2" | sha256sum --check --strict || true')],
     ["the smoke launch step is skipped by an if", linuxSmokeProblems, (s) => plant(s, "      - name: Launch the installed app and require the map to render\n        run: |", "      - name: Launch the installed app and require the map to render\n        if: ${{ false }}\n        run: |")],

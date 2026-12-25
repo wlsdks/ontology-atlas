@@ -32,9 +32,7 @@ pub fn read_vault_text_file(
     root_path: String,
     relative_path: String,
 ) -> Result<TauriTextFile, String> {
-    actor_kit::blocking::in_place(|| {
-        read_vault_text_file_pausing(&root_path, &relative_path, &|_| {})
-    })
+    crate::blocking::in_place(|| read_vault_text_file_pausing(&root_path, &relative_path, &|_| {}))
 }
 
 /// [`read_vault_text_file`], with `after_read` called between the read and the second look at
@@ -125,7 +123,7 @@ pub fn read_vault_binary_file(
     root_path: String,
     relative_path: String,
 ) -> Result<tauri::ipc::Response, String> {
-    actor_kit::blocking::in_place(|| {
+    crate::blocking::in_place(|| {
         let file = GrantedVault::named(&root_path)?.open_file(&relative_path)?;
         read_stamped_bytes(file).map(tauri::ipc::Response::new)
     })

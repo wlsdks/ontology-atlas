@@ -14,7 +14,9 @@ pub struct FileBrowser {
 static FILE_BROWSER: OnceLock<FileBrowser> = OnceLock::new();
 
 pub(super) fn initialize(file_browser: FileBrowser) {
-    let _ = FILE_BROWSER.set(file_browser);
+    if FILE_BROWSER.set(file_browser).is_err() {
+        log::error!("a second launch names a file manager: the first one stays");
+    }
 }
 
 pub(super) fn open(folder: &Path) -> Result<(), String> {

@@ -951,6 +951,7 @@ version = "0.1.0"
 dependencies = [
  "atlas-contract",
  "confined-files",
+ "secret-text",
  "serde_json",
  "task-changes",
  "tempfile",
@@ -1124,6 +1125,7 @@ dependencies = [
  "model-calls",
  "name-match",
  "project-source",
+ "secret-text",
  "serde",
  "serde_json",
  "tauri",
@@ -1174,6 +1176,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7"
 dependencies = [
  "rustversion",
+]
+
+[[package]]
+name = "control-tower"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
 ]
 
 [[package]]
@@ -2008,6 +2017,18 @@ dependencies = [
  "vault-document",
  "vault-validation",
  "wiki-pages",
+]
+
+[[package]]
+name = "folder-projects"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "confined-files",
+ "folder-answers",
+ "sha2",
+ "tempfile",
+ "test-git-settings",
 ]
 
 [[package]]
@@ -4341,6 +4362,7 @@ dependencies = [
  "dunce",
  "flate2",
  "folder-answers",
+ "folder-projects",
  "futures-util",
  "git-calls",
  "granted-vault",

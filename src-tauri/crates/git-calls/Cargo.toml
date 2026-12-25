@@ -17,12 +17,11 @@ doctest = false
 [features]
 # Another Git in place of the computer's, and what the app's tests plant around one. No build that ships
 # has it: the app does not compile in release, and does not start in debug, with it (`src/stand_in.rs`).
-test-hooks = ["dep:serde_json", "confined-files/test-hooks", "machine-calls/test-hooks"]
+test-hooks = ["dep:serde_json", "dep:test-git-settings", "confined-files/test-hooks", "machine-calls/test-hooks"]
 
 # Every crate from outside the workspace came with the code from the app, at the app's version.
 [dependencies]
 act-door = { path = "../act-door" }
-actor-kit = { path = "../actor-kit" }
 atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
 folder-answers = { path = "../folder-answers" }
@@ -36,6 +35,8 @@ tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
 log = "0.4"
 # The record of connected folders that a test writes.
 serde_json = { version = "1.0.157", optional = true }
+# Writes the program that stands in for Git.
+test-git-settings = { path = "../test-git-settings", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

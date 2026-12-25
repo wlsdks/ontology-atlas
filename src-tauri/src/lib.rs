@@ -24,8 +24,6 @@ use connected_code::{code_reader, harness_source};
 use git_calls::test_git;
 use granted_vault as vault;
 use machine_calls::home;
-#[cfg(all(test, unix))]
-use machine_calls::stand_in_program as test_program;
 use model_calls::llm_audit;
 use std::io::Write;
 use std::sync::Arc;
@@ -76,6 +74,8 @@ mod source_text;
 mod system_calls;
 #[cfg(test)]
 mod test_folder;
+#[cfg(all(test, unix))]
+mod test_program;
 mod transports;
 #[cfg(test)]
 mod unsafe_confined;
@@ -183,6 +183,18 @@ fn register_operations<R: tauri::Runtime>(
             STARTED_WORK.environment,
         ),
     );
+    compositions::projects_folder::operations::register(
+        catalogue,
+        app.state::<app_shell::projects_folder::ProjectsFolder>()
+            .desk(),
+    );
+}
+
+fn projects_folder() -> app_shell::projects_folder::ProjectsFolder {
+    app_shell::projects_folder::ProjectsFolder::new(
+        folder_projects::Desk::new(home::home_folder),
+        vault::folder_to_look_through,
+    )
 }
 
 /// The conversations with agents, with what each needs of the other modules.
@@ -405,6 +417,7 @@ pub fn run() {
         .manage(terminals.clone())
         // One for both, as two questions at once could renew one sign-in and lose it.
         .manage(sign_ins.clone())
+        .manage(projects_folder())
         .manage(started_work::StartedWork::new(
             STARTED_WORK,
             terminals,
@@ -465,11 +478,9 @@ pub fn run() {
             // Read the grants before any command can run: choose where they persist, and re-grant
             // the app's own vault container plus every vault and code folder a prior launch recorded.
             let app_data = app.path().app_data_dir().ok();
-            vault::launch::initialize(
-                app_data.as_deref(),
-                |folder| git::find_repo_root(folder).ok().flatten(),
-                FILE_BROWSER,
-            );
+            vault::launch::initialize(app_data.as_deref(), FILE_BROWSER, |folder| {
+                git::find_repo_root(folder).ok().flatten()
+            });
             work_status::build_output::watch_from_now_on(app.handle());
             app.manage(conversations_of(app.handle()));
             if let Some(store) = app_data {
@@ -617,6 +628,7 @@ pub fn run() {
             app_shell::terminal::terminal_runs_program,
             app_shell::terminal::terminals_list,
             vault::commands::pick_source_directory,
+            app_shell::projects_folder::projects_folder_pick,
             app_shell::started_work::started_work_preview,
             app_shell::started_work::started_work_start,
             app_shell::started_work::started_work_list,
@@ -1342,6 +1354,8 @@ mod startup_tests {
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
             "|folder|{git::find_repo_root(folder).ok().flatten()});",
+            "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,};",
+            "FileBrowser{open:app_shell::reveal_in_file_manager,select:app_shell::reveal_in_file_manager,};",
             "letlaunched=webview_verify::launch_folders();",
             "std::thread::spawn(move||{git::sweep_kept_indexes(&launching);\
              vault::launch::finish_removals(launched);",

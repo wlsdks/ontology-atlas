@@ -21,9 +21,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::blocking::run_blocking;
 use crate::merged_looks::SeenMerges;
 use crate::scope::canonical_root;
-use actor_kit::blocking::run_blocking;
 
 /// The record format, and the name of this build's folder; another value reads as no record.
 const VERSION: u32 = 1;

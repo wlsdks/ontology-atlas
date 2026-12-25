@@ -47,8 +47,6 @@ pub mod resources;
 pub mod scripted;
 #[cfg(unix)]
 pub mod signal;
-#[cfg(all(unix, any(test, feature = "test-hooks")))]
-pub mod stand_in_program;
 pub mod terminal_profiles;
 #[cfg(windows)]
 #[allow(unsafe_code)]

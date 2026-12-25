@@ -11,7 +11,7 @@ import { parseRustStep } from './kept-passes/rust-passes.mjs';
 
 const crate = (name, deps = []) => `[package]\nname = "${name}"\n[dependencies]\n${deps.map((dep) => `${dep} = { path = "../${dep}" }\n`).join('')}`;
 const TREE = {
-  'src-tauri/src/lib.rs': '#[cfg(target_os = "macos")]\nmod shell;\n',
+  'src-tauri/src/lib.rs': '#[cfg(target_os = "macos")]\nmod shell;\nuse both_calls::{near, far};\n',
   'src-tauri/src/git/runner.rs': 'pub fn run() {}\n',
   'src-tauri/src/shell/window.rs': '#[cfg(target_os = "macos")]\npub fn level() {}\n',
   'src-tauri/src/tray.rs': 'use crate::shell::window;\n',
@@ -24,6 +24,9 @@ const TREE = {
   'src-tauri/crates/mac-calls/Cargo.toml': crate('mac-calls'),
   'src-tauri/crates/mac-calls/src/lib.rs': '#[cfg(target_os = "macos")]\npub fn pid() {}\n',
   'src-tauri/crates/mac-calls/src/names.rs': 'pub fn name() {}\n',
+  'src-tauri/src/walks.rs': 'use crate::far::reach;\n',
+  'src-tauri/crates/both-calls/Cargo.toml': crate('both-calls'),
+  'src-tauri/crates/both-calls/src/far.rs': '#[cfg(target_os = "macos")]\npub fn reach() {}\n',
   'src-tauri/crates/upper/Cargo.toml': crate('upper', ['mac-calls']),
   'src-tauri/crates/plain/Cargo.toml': crate('plain'),
   'src-tauri/src/tool_list.rs': 'const TOOLS: &str = include_str!("../crates/plain/surface/tools.json");\n',
@@ -54,6 +57,7 @@ describe('the Rust tests of a local run', () => {
     assert.deepEqual(rustCommands(['src-tauri/src/shell/window.rs']), ['pnpm rust:test -p ontology-atlas dock:: shell:: tray:: work::plan::'], 'of `work`, the one part that uses it');
     assert.deepEqual(rustCommands(['src-tauri/crates/mac-calls/src/lib.rs']), ['pnpm rust:test -p mac-calls -p upper', 'pnpm rust:test -p ontology-atlas library::']);
     assert.deepEqual(rustCommands(['src-tauri/crates/mac-calls/src/names.rs']), ['pnpm rust:test -p mac-calls'], 'a file of that crate without macOS code');
+    assert.deepEqual(rustCommands(['src-tauri/crates/both-calls/src/far.rs']), ['pnpm rust:test -p both-calls', 'pnpm rust:test -p ontology-atlas walks::'], 'a crate whose modules the app names one by one');
   });
 
   it('are the modules that compile in a data file of a crate, with their direct users', () => {

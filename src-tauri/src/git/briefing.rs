@@ -980,7 +980,7 @@ fn read_patch_identity(
         .any(|line| line.starts_with("Binary files ") && line.ends_with(" differ"));
     ChangeBriefingPatch {
         status: if binary { "binary" } else { "measured" }.into(),
-        patch: diff,
+        patch: secret_text::patch_without_secrets(&diff),
         truncated,
     }
 }

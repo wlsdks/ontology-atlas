@@ -648,7 +648,7 @@ describe('focused check suggestions', () => {
 
   it('names the modules that read a changed file from the disk, which Vitest cannot find by itself', () => {
     const sources = (path) => commandNames(suggestFocusedChecks([path])).find((command) => command.includes(' related ') && command.includes(path))?.split(' ') ?? [];
-    assert.ok(sources('app/styles/lang-cjk.css').includes('src/app/fonts.test.ts'));
+    assert.ok(sources('src/app/fonts.css').includes('src/app/fonts.test.ts'));
     // Every crate the program is built from, as `siteDataBuildInputs` answers.
     for (const path of ['src-tauri/crates/map-layout/src/cluster.rs', 'src-tauri/crates/vault-document/src/lib.rs']) {
       assert.ok(sources(path).includes('scripts/packaging/build-site-data.mjs'), path);
@@ -1328,6 +1328,8 @@ describe('agent-file surface', () => {
       '.codex/hooks/block-unsafe-git.sh',
       '.githooks/commit-msg',
       '.githooks/commit-msg-language.mjs',
+      '.githooks/commit-msg-map.mjs',
+      'scripts/lib/vault/map-looks.mjs',
       '.codex/hooks/block-secret-read.sh',
       'scripts/lib/guards/git-verdict.mjs',
       '.gitignore',

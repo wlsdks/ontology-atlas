@@ -15,6 +15,7 @@ import { joinFlags } from '../screen/flags';
 import { drawOnGraphicsCard } from '../screen/graphics-card';
 import { defaultLook, libraryOptions, TEXT_SIZES, type TerminalLook } from '../screen/look';
 import { markScrolledBack } from '../screen/scrolled-back';
+import { onMovedAlone } from './moved-alone';
 import { typedInOrder } from './typed-in-order';
 
 const HISTORY_LINES = 5000;
@@ -55,6 +56,8 @@ export interface OpenTerminal {
   onGrid(listener: () => void): () => void;
   /** Hears of each Enter in the same event that sends it to the program; the answer stops it. */
   onEnter(listener: () => void): () => void;
+  /** Hears when the first `rows()` rows change though the person did nothing; the answer stops it. */
+  onMovedAlone(rows: () => number, listener: () => void): () => void;
   /** Types `text` as a paste, after what is still being written. */
   type(text: string): void;
   /** Changes how it looks, live: the program, the screen, the scroll place and a half-typed syllable stay. */
@@ -272,6 +275,7 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
       enterListeners.add(listener);
       return () => void enterListeners.delete(listener);
     },
+    onMovedAlone: (rows, listener) => onMovedAlone(terminal, rows, listener),
     type(text) {
       typedText?.finish();
       terminal.paste(text);

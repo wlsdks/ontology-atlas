@@ -85,7 +85,7 @@ pub mod stand_in {
 
     fn write_git(folder: &Path, for_each_argument: &str) {
         let real_path = std::env::var("PATH").expect("a search path");
-        machine_calls::stand_in_program::write_stand_in(
+        test_git_settings::write_stand_in(
             &folder.join("git"),
             &format!(
                 "for argument in \"$@\"; do {for_each_argument}; done\n\

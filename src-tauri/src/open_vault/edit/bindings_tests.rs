@@ -29,7 +29,7 @@ fn generated_bindings() -> String {
     let config = Config::new();
     [
         format!(
-            "// Generated from `src-tauri/src/{{vault/save_over,open_vault/edit/protocol}}.rs` by ts-rs; do not\n// edit. Regenerate with `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml open_vault::edit::bindings`.\n"
+            "// Generated from `src-tauri/crates/granted-vault/src/save_over.rs` and\n// `src-tauri/src/open_vault/edit/protocol.rs` by ts-rs; do not edit. Regenerate with `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml open_vault::edit::bindings`.\n"
         ),
         declaration::<SaveOver>(&config),
         declaration::<EditOf>(&config),

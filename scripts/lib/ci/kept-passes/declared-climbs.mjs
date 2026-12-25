@@ -101,6 +101,11 @@ export const DECLARED_CLIMBS = {
     climbs: ['source_rules::checkout().join("src-tauri")'],
     reads: ['src-tauri'],
   },
+  'src-tauri/crates/source-rules/tests/one_build_of_the_app.rs': {
+    why: 'reads which crates are cut from the app, by the manifest of each',
+    climbs: ['let crates = source_rules::checkout().join("src-tauri/crates")'],
+    reads: ['src-tauri/crates'],
+  },
   'src-tauri/crates/source-rules/tests/structure_rules.rs': {
     why: 'reads the shipped sources and manifests of every crate, and the lists that only shrink',
     climbs: ['source_rules::checkout().join("src-tauri")'],
@@ -117,6 +122,7 @@ export const DECLARED_CLIMBS = {
       'let folder = manifest.parent()?.strip_prefix(root).ok()?',
       'let root = source_rules::checkout()',
       'source_rules::checkout().join("src-tauri/crates")',
+      'while let Some(at) = waiting.pop()',
     ],
     reads: ['docs/ARCHITECTURE.md', 'src/app'],
     notRead: ['app', 'src', 'src-tauri/crates'],

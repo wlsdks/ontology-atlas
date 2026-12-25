@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { appSource, areaCrates } from '../../../scripts/lib/area-crates.mjs';
 import { rules } from '../../../scripts/lib/check-rules/security.mjs';
 import { changedPaths } from '../../../scripts/quality/source-areas.mjs';
 import { repositoryFiles } from '../../helpers/repository-files';
@@ -44,9 +45,10 @@ describe('security surfaces', () => {
   });
 
   it('registers every Tauri command file as a surface', () => {
-    const commands = tracked.filter(
-      (path) => /^src-tauri\/src\/.+\.rs$/.test(path) && read(ROOT, path).includes('#[tauri::command]'),
-    );
+    const areas = areaCrates(ROOT);
+    expect(areas.length).toBeGreaterThan(0);
+    const ofTheApp = appSource(areas);
+    const commands = tracked.filter((path) => ofTheApp.test(path) && /#\[tauri::command\b/.test(read(ROOT, path)));
     expect(commands.length).toBeGreaterThan(0);
     expect(commands.filter((path) => !covered(path))).toEqual([]);
   });
