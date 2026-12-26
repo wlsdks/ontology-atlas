@@ -50,7 +50,7 @@ describe('the turn of a round in a terminal', () => {
   it('ends where the question stands only in the terminal', async () => {
     const { talk, over } = await working();
     talk.tell({ kind: 'stands', stands: 'asks-elsewhere' });
-    expect((await over).isWhole).toBe(false);
+    expect(await over).toMatchObject({ isWhole: false, error: 'round-asks-in-the-terminal' });
     expect(talk.did.ended).toEqual(['terminal-1']);
   });
 
@@ -61,6 +61,6 @@ describe('the turn of a round in a terminal', () => {
     talk.add('w1', saidOf('First'));
     talk.add('w2', saidOf('Two pages are stale.'));
     talk.finish();
-    expect(await over).toEqual({ isWhole: true, answer: 'Two pages are stale.', given: [{ sourceReads: [{ path: 'a.ts' }] }] });
+    expect(await over).toEqual({ isWhole: true, error: null, answer: 'Two pages are stale.', given: [{ sourceReads: [{ path: 'a.ts' }] }] });
   });
 });

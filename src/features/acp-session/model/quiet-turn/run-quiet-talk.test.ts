@@ -97,6 +97,14 @@ describe('a quiet turn in a terminal', () => {
     expect(talk.did.ended).toEqual(['terminal-1']);
   });
 
+  it('ends where it asks something that only its terminal shows', async () => {
+    const { talk, ends, over } = await working();
+    talk.tell({ kind: 'stands', stands: 'asks-elsewhere' });
+    await over;
+    expect(ends).toEqual([{ outcome: 'failed', error: 'quiet-turn-asks-in-the-terminal' }]);
+    expect(talk.did.ended).toEqual(['terminal-1']);
+  });
+
   it('works on however long the answer takes once it was heard', async () => {
     vi.useFakeTimers();
     const { talk, ends } = await working();

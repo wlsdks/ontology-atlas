@@ -7,6 +7,7 @@ import { PASS_TIMEOUT_MS } from "./headless-turn";
 
 const READS_SOURCES = `mcp__${VAULT_MCP_SERVER_NAME}__analyze_repo_structure`;
 const OF_A_SERVER = "mcp__";
+const OVER_TIME = "round-over-time";
 
 /** What Rust holds the pass of each kind to. Where Atlas writes after the turn, the agent writes nothing. */
 const MAY_CHANGE: Readonly<Record<RoundRecord["kind"], RoundChanges>> = {
@@ -30,7 +31,7 @@ export interface RoundTalkTurn {
 }
 
 /** The turn of one pass in the person's own Claude Code, and what it did, for the ledger. */
-export async function runRoundTalkTurn({ folder, kind, brief, locale, servers, aborted, onWritten, onRead }: RoundTalkTurn): Promise<{ failed: boolean } & AgentTurnSummary> {
+export async function runRoundTalkTurn({ folder, kind, brief, locale, servers, aborted, onWritten, onRead }: RoundTalkTurn): Promise<{ failed: boolean; error: string | null } & AgentTurnSummary> {
   const [written, refused, called] = [new Set<string>(), new Set<string>(), new Set<string>()];
   const onCall = ({ does, tool, files, became }: RoundCall) => {
     if (became === "refused") {
@@ -48,11 +49,15 @@ export async function runRoundTalkTurn({ folder, kind, brief, locale, servers, a
   };
   const stop = new AbortController();
   void aborted.then(() => stop.abort());
-  const timer = deadline(() => stop.abort(), PASS_TIMEOUT_MS);
+  let isOverTime = false;
+  const timer = deadline(() => {
+    isOverTime = true;
+    stop.abort();
+  }, PASS_TIMEOUT_MS);
   try {
-    const { isWhole, answer, given } = await runRoundTalk({ folder, brief, locale, servers, mayChange: MAY_CHANGE[kind] }, { reads: [READS_SOURCES], onCall }, stop.signal);
+    const { isWhole, error, answer, given } = await runRoundTalk({ folder, brief, locale, servers, mayChange: MAY_CHANGE[kind] }, { reads: [READS_SOURCES], onCall }, stop.signal);
     const sourceReads = new Map(given.flatMap(sourceReadsOf).map((read): [string, SourceRead] => [`${read.root ?? ""}\0${read.path}`, read]));
-    return { failed: !isWhole, written: [...written], refused: [...refused], called: [...called], ...lastWords(answer), sourceReads: [...sourceReads.values()] };
+    return { failed: !isWhole, error: isOverTime && !isWhole ? OVER_TIME : error, written: [...written], refused: [...refused], called: [...called], ...lastWords(answer), sourceReads: [...sourceReads.values()] };
   } finally {
     timer();
   }

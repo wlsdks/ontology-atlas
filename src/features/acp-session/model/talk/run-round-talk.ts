@@ -4,7 +4,8 @@ import { hasVaultMcpServer } from '../runtime-wiring/vault-mcp-server';
 import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
 import { askedToolOf } from './ask-of-talk';
 import { pageTalkWire } from './page-talk-wire';
-import { runUnseenTalk } from './run-unseen-talk';
+import { OPEN_FAILED } from '../trouble/acp-trouble';
+import { asksUnseen, runUnseenTalk } from './run-unseen-talk';
 import type { TalkOpening, TalkWire } from './talk-contract';
 import { pageToolName } from './talk-tools';
 
@@ -32,6 +33,8 @@ export interface RoundCall {
 
 export interface RoundTalkEnd {
   isWhole: boolean;
+  /** Why it is not whole, where nobody stopped it: a code of `failures.json`, or the failure's own words. */
+  error: string | null;
   /** The last thing it said. */
   answer: string | null;
   /** What each call named in `reads` was given. */
@@ -72,8 +75,8 @@ export async function runRoundTalk(
       onCall({ does: body.step.does, tool, files: body.step.files, became });
     }
   };
-  const end: { isWhole: boolean; given: Record<string, unknown>[] } = { isWhole: false, given: [] };
-  if (signal.aborted) return { isWhole: false, answer: null, given: [] };
+  const end: { isWhole: boolean; error: string | null; given: Record<string, unknown>[] } = { isWhole: false, error: null, given: [] };
+  if (signal.aborted) return { ...end, answer: null };
   await runUnseenTalk({
     opening,
     onView: (view) => {
@@ -85,9 +88,10 @@ export async function runRoundTalk(
         void wire.answer(id, { kind: 'refuse', reason: '' });
       }
     },
-    endsBy: ({ asks, stands }) => (stands === 'asks-elsewhere' || asks.some(({ answerable }) => answerable === 'elsewhere') ? 'round-asks-in-the-terminal' : null),
+    endsBy: (view) => (asksUnseen(view) ? 'round-asks-in-the-terminal' : null),
     onOver: async (became, terminal) => {
       end.isWhole = became.kind === 'finished';
+      if (became.kind === 'failed') end.error = became.error.startsWith(OPEN_FAILED) ? became.error.slice(OPEN_FAILED.length) : became.error;
       if (last !== null) tell(last, true);
       if (terminal === null) return;
       const details = await Promise.all(wanted.map((id) => wire.step(terminal, id)));

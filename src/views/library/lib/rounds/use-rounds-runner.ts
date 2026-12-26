@@ -480,7 +480,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const agentTurn = useCallback(async (
     brief: string,
     aborted: Promise<void>,
-  ): Promise<{ failed: boolean } & ReturnType<typeof summarizeAgentTurn>> => {
+  ): Promise<{ failed: boolean; error: string | null } & ReturnType<typeof summarizeAgentTurn>> => {
     const done = new Promise<AcpTurnCompletion | null>((resolve) => {
       completionRef.current = resolve;
     });
@@ -492,7 +492,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       completion: done,
     });
     completionRef.current = null;
-    return { failed, ...summarizeAgentTurn(completion?.events ?? []) };
+    return { failed, error: null, ...summarizeAgentTurn(completion?.events ?? []) };
   }, []);
 
   const talkTurn = useCallback(async (round: RoundRecord, brief: string, aborted: Promise<void>, onPageWritten: (path: string) => void) => {
@@ -713,13 +713,14 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       let undone: RoundUndone[] = [];
       let leftAsIs: string[] = [];
       let failed = false;
+      let turnError: string | null = null;
       let agentTurns: 0 | 1 = 0;
       let note: RoundPassEntry["note"];
       /** Service round: the documents this pass was sent to refresh — what `checked` counts there. */
       let refreshed = 0;
       let recheck: RecheckPassResult | null = null;
-      const turn = async (brief: string): Promise<Awaited<ReturnType<typeof agentTurn>> & { undone: RoundUndone[]; leftAsIs: string[]; agentTurns: 0 | 1 }> => {
-        const unasked = { failed: true, written: [], refused: [], called: [], answer: null, reply: null, sourceReads: [], undone: [], leftAsIs: [], agentTurns: 0 as const };
+      const turn = async (brief: string): Promise<Awaited<ReturnType<typeof talkTurn>> & { undone: RoundUndone[]; leftAsIs: string[]; agentTurns: 0 | 1 }> => {
+        const unasked = { failed: true, error: null, written: [], refused: [], called: [], answer: null, reply: null, sourceReads: [], undone: [], leftAsIs: [], agentTurns: 0 as const };
         if (claim.stopped || !allowedNow(round)) {
           claim.stopped = true;
           return unasked;
@@ -768,7 +769,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             hashes: data.hashes,
             now: new Date(),
           });
-          ({ failed, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
+          ({ failed, error: turnError, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
         }
       } else if (round.kind === "service") {
         if (!agentReady || !runtimeId) {
@@ -809,7 +810,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             }),
             now: new Date(),
           });
-          ({ failed, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
+          ({ failed, error: turnError, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
         }
       } else if (round.kind === "recheck") {
         const docs = manifestOfPass()?.docs;
@@ -858,7 +859,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           note = "no-agent";
         } else {
           const brief = buildOntologyRoundBrief({ vaultRoot: rootPath, locale, focus: round.query });
-          ({ failed, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
+          ({ failed, error: turnError, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
         }
       }
       entry = recheck ? buildRecheckPassEntry({ start, endedAt: new Date(), result: recheck }) : buildFinishedPassEntry({
@@ -869,6 +870,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         changedSources: library && check ? changedSourcesOf(check.staleSources, library.sources) : undefined,
         refreshed,
         failed,
+        error: turnError,
         written,
         refused,
         called,

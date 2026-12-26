@@ -1,7 +1,7 @@
 import type { TalkView } from '@/shared/contract/task-asks';
 
 import { pageTalkWire } from '../talk/page-talk-wire';
-import { firstTurnIsWhole, runUnseenTalk } from '../talk/run-unseen-talk';
+import { asksUnseen, firstTurnIsWhole, runUnseenTalk } from '../talk/run-unseen-talk';
 import type { TalkOpening, TalkWire } from '../talk/talk-contract';
 import type { QuietTurnReports, QuietTurnRequest } from './run-quiet-turn';
 
@@ -28,7 +28,7 @@ function wholeLinesOf(onLine: (line: string) => void) {
 
 /**
  * One prompt to a Claude Code with no tool, no settings but Atlas's own and nothing kept, on nobody's list. It ends
- * at once where it uses a tool all the same.
+ * at once where it uses a tool all the same, or asks something that only its terminal shows.
  */
 export async function runQuietTalk(
   { folder, prompt }: Pick<QuietTurnRequest, 'folder' | 'prompt'>,
@@ -44,7 +44,7 @@ export async function runQuietTalk(
     onView: (view) => {
       if (!usesATool(view)) hand(view, firstTurnIsWhole(view));
     },
-    endsBy: (view) => (usesATool(view) ? 'quiet-turn-used-a-tool' : null),
+    endsBy: (view) => (usesATool(view) ? 'quiet-turn-used-a-tool' : asksUnseen(view) ? 'quiet-turn-asks-in-the-terminal' : null),
     onOver: (became) => reports.onEnd(became.kind === 'failed' ? { outcome: 'failed', error: became.error } : { outcome: became.kind }),
   }, signal, wire);
 }

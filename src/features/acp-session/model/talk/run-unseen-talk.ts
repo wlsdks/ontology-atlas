@@ -25,6 +25,8 @@ export interface UnseenTalk {
 }
 
 export const cutShort = (why: string): string => `answer-cut-short:${why}`;
+/** Its question is drawn in a terminal nobody sees, and nothing answers it from here. */
+export const asksUnseen = ({ asks, stands }: TalkView): boolean => stands === 'asks-elsewhere' || asks.some(({ answerable }) => answerable === 'elsewhere');
 export const firstTurnIsWhole = ({ turns }: TalkView): boolean => turns.at(0)?.ended?.kind === 'whole';
 const isHeardWhole = ({ lines }: TalkView): boolean => lines.every(({ body }) => body.kind !== 'words' || body.heard.kind !== 'not-whole');
 
