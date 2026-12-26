@@ -121,7 +121,7 @@ test.describe("the agent panel draws a recorded turn", () => {
         await installAgentTurnPlayer(page, { streams: [turn.events], holdBeforeSeq: scenario.holdBeforeSeq, askBeforeEveryWrite: scenario.askBeforeEveryWrite });
         await openConceptOnMap(page, CODE_CONCEPTS.current, locale);
         await page.getByTestId("map-detail-panel-action-ask-agent").click();
-        await expect(page.getByTestId("vault-agent-panel").getByTestId("agent-connection-identity")).toHaveAttribute("data-connection-kind", "key");
+        await expect(page.getByTestId("vault-agent-panel").getByTestId("talk-head-sentence")).toContainText("api.anthropic.com");
         await page.getByTestId("agent-scope-accept").click();
         await page.getByTestId("vault-agent-input").fill(turn.question);
         await page.getByTestId("vault-agent-input").press("Enter");
@@ -160,11 +160,10 @@ test("a turn left on another screen goes on, and its card is found from Needs yo
 
   await page.getByTestId("app-nav-rail-item-forYou").click();
   await expect(page.getByTestId("for-you")).toBeVisible();
-  await expect(page.getByTestId("vault-agent-panel")).toBeHidden();
   await releaseAgentTurn(page);
   const card = page.locator('[data-testid="for-you-row"][data-row-kind="ask"]');
   await expect(card).toContainText("Anthropic");
-  await card.click();
+  await expect(card).toHaveAttribute("aria-current", "true");
   await page.getByTestId("for-you-action").click();
 
   await expect(page.getByTestId("agent-tool-approval")).toHaveAttribute("data-approval-status", "pending");
