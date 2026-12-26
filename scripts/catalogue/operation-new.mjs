@@ -416,7 +416,7 @@ export function plan(ask, root = ROOT) {
     edits: byFile([...edits.filter((edit) => !isMade(edit.path)), ...first.edits]),
     generated: [writer.contract ?? `${CONTRACT}/${writer.id}.ts`, ...first.generated],
     crate: at.crate,
-    cargo: ['test', '-p', writer.crate, '--lib', ask.feature ? 'features::generated_types_tests' : `${writer.module.replace(/^crate::/, '')}operations::generated_types_tests`],
+    cargo: ['test', '-p', writer.crate, '--lib', writer.contract ? 'features::generated_types_tests' : `${writer.module.replace(/^crate::/, '')}operations::generated_types_tests`],
     isNewCrate: Boolean(first.isNewCrate),
     isMoved,
     type,
