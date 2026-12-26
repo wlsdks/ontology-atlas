@@ -3,9 +3,9 @@
 
 use std::fmt;
 use std::sync::Arc;
-use std::time::SystemTime;
 
-use agent_talk::{TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote};
+use agent_talk::program::ToolCall;
+use agent_talk::{RunsOn, TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote};
 use serde_json::{Map, Value};
 
 /// A call as the agent tells of it before it runs.
@@ -32,13 +32,27 @@ pub struct Judged {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MayWrite {
     Nothing,
-    AnyFile,
+    /// Whatever a command changes. It may leave a program behind that goes on.
+    WhatACommandChanges,
+    /// Whatever a tool changes that tells nobody of it.
+    WhatNobodyTells,
+    /// The tool leaves a receipt of each file.
+    WhatItsReceiptsSay,
     OneFile {
         /// Below the folder.
         path: String,
+        stands: Stands,
         /// `None` where nobody can work out what it leaves there.
-        text: Option<LeftText>,
+        leaves: Option<LeftText>,
     },
+}
+
+/// What stands in the file of a call as it is judged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Stands {
+    NoFile,
+    Text(LeftText),
+    NotRead,
 }
 
 /// The words of a call, which are printed nowhere.
@@ -68,33 +82,23 @@ pub trait JudgesCalls: Send + Sync {
     fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>>;
 }
 
-/// The calls that a question of the program's can be of: it does not say which.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AskedOf {
-    /// Never none. A single one is certain.
-    OneOf(Vec<String>),
-    NotKnown,
-}
-
 /// Told in order. No call of it is made while another runs.
 pub trait KeepsTurns: Send {
     /// Before anything is written. The name the undo of the turn has. `still_running` are the calls of
-    /// helpers that began in the turn before.
-    fn begin(&mut self, still_running: &[String]) -> Result<String, WhyNoUndo>;
+    /// helpers that began in the turn before, and `left_running` says whether it left a program behind.
+    fn begin(
+        &mut self,
+        still_running: &[String],
+        left_running: RunsOn,
+    ) -> Result<String, WhyNoUndo>;
     /// `call` may write from now on. It still waits, so what stands changed is not its own.
     fn before_a_write(&mut self, call: &str, writes: &MayWrite);
     /// The same of a call that nobody could wait for.
-    fn writes_since(&mut self, call: &str, writes: &MayWrite, since: SystemTime);
-    /// The person is asked `question`, and a call waits for their answer.
-    fn is_asked(&mut self, question: &str, of: AskedOf);
-    /// The person lets it go, or answers it where nobody else hears how. Its call waits until this returns.
-    fn before_it_is_let_go(&mut self, question: &str);
-    /// The same where nobody could wait for it.
-    fn is_let_go_since(&mut self, question: &str, since: SystemTime);
-    fn is_refused(&mut self, question: &str);
-    /// The program or Atlas refused `call`, as far as was said: that it ended proves that it ran.
+    fn may_have_written(&mut self, call: &str, writes: &MayWrite);
+    /// The program or Atlas refused `call`, as far as was said.
     fn never_ran(&mut self, call: &str);
-    /// `at` is when the program reported it.
-    fn ended(&mut self, call: &str, at: SystemTime);
+    fn ended(&mut self, call: &ToolCall);
+    /// A call ended of which nothing was told before it ran.
+    fn ended_unheard(&mut self);
     fn end(&mut self);
 }

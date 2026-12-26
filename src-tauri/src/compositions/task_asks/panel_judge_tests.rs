@@ -18,6 +18,7 @@ use crate::acp::session::fix_scope::PlaceOfFix;
 use crate::compositions::task_asks::panel_run::OfTheApp;
 use crate::compositions::task_asks::tests::panel::{PanelDesk, nothing_of_the_app};
 use crate::compositions::task_asks::tests::{act, one, until};
+use crate::turn_keeper::LeftRunning;
 use crate::workarounds::CommandsHere;
 
 const ROLE: &str = "organization/roles/lead.md";
@@ -198,15 +199,13 @@ impl Talk {
         self.desk.answered(0, stop);
         let vault = self.desk.vault().to_str().unwrap().to_owned();
         let mut next = crate::turn_keeper::TurnKeeper::new(vault, "next".into());
-        until("the turn is closed", || next.begin(&[]).is_ok());
+        until("the turn is closed", || {
+            next.begin(&[], LeftRunning::Nothing).is_ok()
+        });
     }
 
     fn saves(&self, name: &str, text: &str) {
-        // Not in the millisecond of what came before it: that is a doubt.
-        std::thread::sleep(std::time::Duration::from_millis(2));
         fs::write(self.desk.vault().join(name), text).unwrap();
-        // Past the step of the disk's clock that is allowed for.
-        std::thread::sleep(std::time::Duration::from_millis(60));
     }
 
     fn left_alone(&self) -> Vec<String> {
@@ -228,18 +227,20 @@ impl Talk {
         files
     }
 
-    /// The question stands in the terminal until `answers`, and somebody saves a file meanwhile.
-    fn saves_while_it_asks(&self, asks: &Value, name: &str, answers: &str) {
-        let mut asks = asks.clone();
-        asks["hook_event_name"] = json!("PermissionRequest");
-        self.desk.reports(0, &[asks]);
-        let terminal = &self.told["terminal"];
-        self.desk
-            .waits("a question", terminal, |view| !view.asks.is_empty());
-        self.saves(name, "saved elsewhere");
-        let key = self.desk.host.write(terminal.as_str().unwrap(), answers);
-        key.unwrap();
-        self.desk.told(0, "did");
+    /// With what the tool answers.
+    fn ends_with(&self, call: &Value, response: Value) {
+        let mut ended = call.clone();
+        ended["hook_event_name"] = json!("PostToolUse");
+        ended["tool_response"] = response;
+        self.desk.answered(0, ended);
+    }
+
+    fn undoes(&self) {
+        let (vault, id) = (self.desk.vault(), self.asked["id"].as_str().unwrap());
+        let vault = vault.to_str().unwrap().to_owned();
+        let undo = crate::agent_undo::agent_undo_undo(vault, id.to_owned(), None, vec![]);
+        let undone = tauri::async_runtime::block_on(undo).unwrap();
+        assert!(undone.refused.is_empty());
     }
 }
 
@@ -248,86 +249,100 @@ fn runs(command: &str) -> Value {
 }
 
 #[test]
-fn a_call_that_no_report_follows_makes_nobody_else_s_change_the_agent_s() {
+fn what_a_command_may_have_changed_is_asked_about_and_what_stood_before_it_is_left() {
     let talk = Talk::opened(|_| {});
     talk.prompts("write");
-    talk.saves("shared.md", "before the turn wrote");
-    talk.judged(runs("a rule of the person's refuses this"));
-    talk.saves("shared.md", "the person's");
-    talk.saves("theirs.md", "saved elsewhere");
-    let writes = runs("write");
-    talk.judged(writes.clone());
-    talk.saves("shared.md", "the agent's");
-    talk.saves("agent.md", "written");
-    talk.ends(&writes);
-    talk.saves("later.md", "saved elsewhere");
-    talk.stops();
-    assert_eq!(talk.changed(), ["agent.md", "shared.md"]);
-    assert_eq!(talk.left_alone(), ["shared.md"], "no call ran yet");
-    assert_eq!(talk.doubts(), ["later.md", "shared.md", "theirs.md"]);
-    let vault = talk.desk.vault();
-    let (store, _) = crate::vault::store_of(vault.to_str().unwrap()).unwrap();
-    let changes = store.changes(talk.asked["id"].as_str().unwrap()).unwrap();
-    assert!(changes.groups.iter().all(|group| !group.may_hold_others));
-}
-
-#[test]
-fn what_was_saved_while_a_question_stood_in_the_terminal_is_not_the_agent_s() {
-    let talk = Talk::opened(|_| {});
-    talk.prompts("write");
-    let writes = runs("write");
-    talk.judged(writes.clone());
-    talk.saves_while_it_asks(&writes, "theirs.md", "1");
-    talk.saves("agent.md", "written");
-    talk.ends(&writes);
-    talk.stops();
-    assert_eq!(talk.changed(), ["agent.md"]);
-    assert_eq!(talk.left_alone(), ["theirs.md"]);
-}
-
-#[test]
-fn a_question_whose_call_another_hook_rewrote_still_sets_the_wait_apart() {
-    let talk = Talk::opened(|_| {});
-    talk.prompts("write");
-    let writes = runs("git status");
-    talk.judged(writes.clone());
-    talk.saves_while_it_asks(&runs("wrapped git status"), "theirs.md", "1");
-    talk.saves("agent.md", "written");
-    talk.ends(&writes);
-    talk.stops();
-    assert_eq!(talk.changed(), ["agent.md"]);
-    assert_eq!(talk.left_alone(), ["theirs.md"]);
-    assert!(talk.doubts().is_empty());
-}
-
-#[test]
-fn a_rewritten_question_that_two_calls_can_be_of_leaves_a_doubt() {
-    let talk = Talk::opened(|_| {});
-    talk.prompts("write");
-    let (one, another) = (runs("git status"), runs("write"));
-    talk.judged(one.clone());
-    talk.judged(another.clone());
-    talk.saves_while_it_asks(&runs("wrapped git status"), "either.md", "1");
-    talk.saves("agent.md", "written");
-    talk.ends(&one);
-    talk.ends(&another);
-    talk.stops();
-    assert_eq!(talk.changed(), ["agent.md"]);
-    assert_eq!(talk.doubts(), ["either.md"]);
-    assert!(talk.left_alone().is_empty());
-}
-
-#[test]
-fn what_a_command_wrote_before_it_was_stopped_is_asked_about() {
-    let talk = Talk::opened(|_| {});
-    talk.prompts("write");
-    talk.judged(runs("write"));
+    talk.saves("before.md", "saved elsewhere");
+    let command = runs("write");
+    talk.judged(command.clone());
+    talk.saves("during.md", "written, or saved while a rule made it wait");
+    talk.ends(&command);
+    talk.saves("later.md", "saved, or written by what it left running");
+    talk.judged(runs("one that is stopped"));
     talk.saves("half.md", "written before it was stopped");
     let stopped = json!({ "hook_event_name": "Interrupt" });
     talk.desk.answered(0, stopped);
     talk.stops();
-    assert!(talk.changed().is_empty() && talk.left_alone().is_empty());
-    assert_eq!(talk.doubts(), ["half.md"]);
+    assert!(talk.changed().is_empty());
+    assert_eq!(talk.left_alone(), ["before.md"]);
+    assert_eq!(talk.doubts(), ["during.md", "half.md", "later.md"]);
+}
+
+#[test]
+fn a_write_over_words_that_were_saved_while_it_waited_goes_back_to_those_words() {
+    for tool in ["Write", "Edit", "NotebookEdit"] {
+        let talk = Talk::opened(|_| {});
+        let note = talk.desk.vault().join("note.md");
+        fs::write(&note, "one\ntwo\n").unwrap();
+        talk.prompts("write");
+        let (person_s, after) = ("one\ntwo\nthe person's\n", "one\nthree\nthe person's\n");
+        let (input, response) = match tool {
+            "Write" => (
+                json!({ "file_path": note, "content": after }),
+                json!({ "type": "update", "content": after, "originalFile": person_s }),
+            ),
+            "Edit" => (
+                json!({ "file_path": note, "old_string": "two", "new_string": "three" }),
+                json!({ "originalFile": person_s }),
+            ),
+            _ => (
+                json!({ "notebook_path": note, "new_source": "three" }),
+                json!({ "original_file": person_s, "updated_file": after }),
+            ),
+        };
+        let call = calls(tool, &input);
+        talk.judged(call.clone());
+        talk.saves("note.md", person_s);
+        talk.saves("note.md", after);
+        talk.ends_with(&call, response);
+        talk.stops();
+        assert_eq!(talk.changed(), ["note.md"], "{tool}");
+        assert_eq!(talk.left_alone(), ["note.md"], "{tool}");
+        talk.undoes();
+        assert_eq!(fs::read_to_string(note).unwrap(), person_s, "{tool}");
+    }
+}
+
+#[test]
+fn a_write_over_a_text_it_does_not_tell_whole_is_asked_about() {
+    for (stood, response) in [
+        (
+            "one",
+            json!({ "type": "update", "content": "two", "originalFile": null }),
+        ),
+        (
+            "one\r\n",
+            json!({ "type": "update", "content": "two", "originalFile": "other\n" }),
+        ),
+    ] {
+        let talk = Talk::opened(|_| {});
+        let note = talk.desk.vault().join("note.md");
+        fs::write(&note, stood).unwrap();
+        talk.prompts("write");
+        let call = calls("Write", &json!({ "file_path": note, "content": "two" }));
+        talk.judged(call.clone());
+        talk.saves("note.md", "two");
+        talk.ends_with(&call, response);
+        talk.stops();
+        assert!(talk.changed().is_empty(), "{stood:?}");
+        assert_eq!(talk.doubts(), ["note.md"], "{stood:?}");
+    }
+}
+
+#[test]
+fn a_text_that_a_tool_tells_with_other_line_ends_goes_back_as_it_stood() {
+    let talk = Talk::opened(|_| {});
+    let note = talk.desk.vault().join("note.md");
+    fs::write(&note, "one\r\ntwo\r\n").unwrap();
+    talk.prompts("write");
+    let input = json!({ "file_path": note, "old_string": "two", "new_string": "three" });
+    let call = calls("Edit", &input);
+    talk.judged(call.clone());
+    talk.saves("note.md", "one\r\nthree\r\n");
+    talk.ends_with(&call, json!({ "originalFile": "one\ntwo\n" }));
+    talk.stops();
+    talk.undoes();
+    assert_eq!(fs::read_to_string(note).unwrap(), "one\r\ntwo\r\n");
 }
 
 #[test]
@@ -525,8 +540,6 @@ fn what_a_turn_writes_can_be_undone_under_the_first_opening() {
         json!({ "hook_event_name": "UserPromptSubmit", "prompt": "write" }),
     );
     fs::write(notes.join("theirs.md"), "saved elsewhere").unwrap();
-    // Past the step of the disk's clock that is allowed for.
-    std::thread::sleep(std::time::Duration::from_millis(60));
     let input = json!({ "file_path": notes.join("a.md"), "content": "a" });
     let mut call = calls("Write", &input);
     talk.desk.answered(0, call.clone());
@@ -721,6 +734,14 @@ fn a_first_map_is_built_whole_in_a_panel_without_a_question_and_each_note_is_kep
             .iter()
             .all(|note| changed.iter().any(|one| one == note))
     });
+    talk.stops();
+    let connected = ".ontology-atlas/project-sources.json".to_owned();
+    assert!(talk.changed().contains(&connected));
+    assert!(talk.doubts().is_empty() && talk.left_alone().is_empty());
+    talk.undoes();
+    for made in notes.into_iter().chain([connected.as_str()]) {
+        assert!(!vault.join(made).exists(), "{made}");
+    }
 }
 
 fn a_fix(commands: CommandsHere) -> Talk {

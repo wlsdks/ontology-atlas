@@ -1,17 +1,17 @@
 //! Calls that wait until they are judged, by the hook as Claude Code runs it.
 
-use std::collections::BTreeMap;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use agent_programs::ClaudeCode;
-use agent_talk::{Answers, Can, Heard, Leave, StepState, TurnLimit, WhyHeldBack, WhyNoUndo};
+use agent_talk::program::ToolCall;
+use agent_talk::{Answers, Can, Heard, RunsOn, StepState, TurnLimit, WhyHeldBack, WhyNoUndo};
 use serde_json::json;
 use tempfile::TempDir;
 use turn_engine::{LineBody, Talk, TalkStanding};
 
 use super::*;
-use crate::judging::{AskedOf, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
+use crate::judging::{CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
 use crate::sending::OwnMessage;
 use crate::talk::steps::{Begins, Offers};
 use crate::work_folder::WorkFolder;
@@ -59,7 +59,7 @@ impl JudgesCalls for ByName {
                 vec![]
             },
             may_write: if writes {
-                MayWrite::AnyFile
+                MayWrite::WhatACommandChanges
             } else {
                 MayWrite::Nothing
             },
@@ -71,7 +71,6 @@ impl JudgesCalls for ByName {
             did: Arc::clone(&self.kept),
             begins_after: self.begins_after,
             undo: self.undo,
-            asked: BTreeMap::new(),
         }))
     }
 }
@@ -80,8 +79,6 @@ struct Kept {
     did: Arc<Mutex<Vec<String>>>,
     begins_after: Duration,
     undo: Undo,
-    /// The calls each question can be of.
-    asked: BTreeMap<String, String>,
 }
 
 impl Kept {
@@ -91,9 +88,17 @@ impl Kept {
 }
 
 impl KeepsTurns for Kept {
-    fn begin(&mut self, still_running: &[String]) -> Result<String, WhyNoUndo> {
+    fn begin(
+        &mut self,
+        still_running: &[String],
+        left_running: RunsOn,
+    ) -> Result<String, WhyNoUndo> {
         thread::sleep(self.begins_after);
-        let begins = [&["begin".to_owned()], still_running].concat();
+        let begin = match left_running {
+            RunsOn::Nothing => "begin",
+            RunsOn::MayBe => "begin beside a program",
+        };
+        let begins = [&[begin.to_owned()], still_running].concat();
         self.did(begins.join(" "));
         match self.undo {
             Undo::IsKept => Ok("u1".into()),
@@ -105,42 +110,20 @@ impl KeepsTurns for Kept {
         self.did(format!("before {call}"));
     }
 
-    fn writes_since(&mut self, call: &str, _: &MayWrite, _: SystemTime) {
-        self.did(format!("since {call}"));
-    }
-
-    fn is_asked(&mut self, question: &str, of: AskedOf) {
-        let of = match of {
-            AskedOf::OneOf(calls) => calls.join(" or "),
-            AskedOf::NotKnown => "any".into(),
-        };
-        self.asked.insert(question.into(), of);
-    }
-
-    fn before_it_is_let_go(&mut self, question: &str) {
-        self.did(format!("let go {}", self.asked[question]));
-    }
-
-    fn is_let_go_since(&mut self, question: &str, _: SystemTime) {
-        self.did(format!("let go long ago {}", self.asked[question]));
-    }
-
-    fn is_refused(&mut self, question: &str) {
-        self.did(format!("refused {}", self.asked[question]));
+    fn may_have_written(&mut self, call: &str, _: &MayWrite) {
+        self.did(format!("may have written {call}"));
     }
 
     fn never_ran(&mut self, call: &str) {
         self.did(format!("never ran {call}"));
     }
 
-    fn ended(&mut self, call: &str, at: SystemTime) {
-        let is_heard_late = at.elapsed().is_ok_and(|since| since > PATIENCE);
-        let how = if is_heard_late {
-            "ended long ago"
-        } else {
-            "ended"
-        };
-        self.did(format!("{how} {call}"));
+    fn ended(&mut self, call: &ToolCall) {
+        self.did(format!("ended {}", call.id));
+    }
+
+    fn ended_unheard(&mut self) {
+        self.did("ended unheard".into());
     }
 
     fn end(&mut self) {
@@ -433,18 +416,18 @@ fn a_copy_stands_before_the_first_write_and_the_turn_can_be_undone() {
 }
 
 #[test]
-fn an_end_that_is_heard_late_stands_where_it_was_reported() {
+fn an_end_is_told_of_as_unheard_unless_its_call_was_told_to_write_nothing() {
     let scene = Scene::new(ByName::default());
     scene.prompt("write");
     scene.call("a", "Write");
-    let mut ended = call("a", "Write");
-    ended["hook_event_name"] = json!("PostToolUse");
-    let mut hook = UnixStream::connect(scene.folder.path().join(SOCKET)).unwrap();
-    let long_ago = SystemTime::now() - 2 * PATIENCE;
-    let long_ago = long_ago.duration_since(SystemTime::UNIX_EPOCH).unwrap();
-    write!(hook, "says {}.000000\n{ended}\0", long_ago.as_secs()).unwrap();
+    scene.call("reads", "Read");
+    for (id, tool) in [("reads", "Read"), ("a", "Write"), ("never told of", "Bash")] {
+        let mut ended = call(id, tool);
+        ended["hook_event_name"] = json!("PostToolUse");
+        scene.tells(&ended);
+    }
     until("ended", || {
-        scene.did() == ["begin", "before a", "ended long ago a"]
+        scene.did() == ["begin", "before a", "ended a", "ended unheard"]
     });
 }
 
@@ -503,7 +486,7 @@ fn what_a_helper_writes_after_its_turn_is_kept_and_nothing_stays_open() {
     });
     of_a_helper("b", BEFORE_A_CALL);
     of_a_helper("b", "PostToolUse");
-    let later = ["begin", "before b", "ended b", "end"].map(str::to_owned);
+    let later = ["begin beside a program", "before b", "ended b", "end"].map(str::to_owned);
     until("a later one", || scene.did().ends_with(&later));
 }
 
@@ -537,29 +520,6 @@ fn many_calls_at_once_are_each_judged_under_one_limit() {
 }
 
 impl Scene {
-    /// Its hook waits until somebody answers.
-    fn asks(&self, call: &Value) -> Child {
-        let mut asks = call.clone();
-        asks["hook_event_name"] = json!("PermissionRequest");
-        let hook = self.starts(&asks);
-        until("a question", || {
-            !self.talk.lock().unwrap().view().asks.is_empty()
-        });
-        hook
-    }
-
-    fn answers(&self, leave: bool) -> Arrived {
-        let mut talk = self.talk.lock().unwrap();
-        let ask = talk.view().asks[0].id.as_str().to_owned();
-        let order = if leave {
-            talk.let_go(&ask, Leave::Once, ())
-        } else {
-            talk.refuse(&ask, String::new())
-        };
-        drop(talk);
-        self.door().answer(order.unwrap())
-    }
-
     fn codes(&self, id: &str) -> Vec<String> {
         let talk = self.talk.lock().unwrap();
         let mut lines = talk.view().lines.iter();
@@ -571,49 +531,6 @@ impl Scene {
             _ => Vec::new(),
         }
     }
-}
-
-#[test]
-fn the_keeper_hears_which_call_the_person_lets_go_and_which_they_refuse() {
-    let scene = Scene::new(ByName::default());
-    scene.prompt("write");
-    let mut two = [call("a", "Write"), call("b", "Write")];
-    two[1]["tool_input"] = json!({ "file_path": "/work/b" });
-    for one in &two {
-        scene.tells(one);
-    }
-    let hook = scene.asks(&two[1]);
-    assert_eq!(scene.answers(true), Arrived::Sent);
-    said(hook);
-    let hook = scene.asks(&two[0]);
-    assert_eq!(scene.answers(false), Arrived::Sent);
-    said(hook);
-    let did = ["begin", "before a", "before b", "let go b", "refused a"];
-    until("told", || scene.did() == did);
-}
-
-#[test]
-fn the_keeper_hears_before_the_person_s_key_reaches_the_terminal() {
-    let scene = Scene::new(ByName::default());
-    scene.prompt("write");
-    scene.call("a", "Write");
-    let hook = scene.asks(&call("a", "Write"));
-    let before_the_key = scene.door().passes("1", || scene.did());
-    assert_eq!(before_the_key.last().unwrap(), "let go a");
-    said(hook);
-    scene.door().passes("2", || ());
-    assert_eq!(
-        scene.did(),
-        before_the_key,
-        "it may run from the first key on"
-    );
-    // One of a helper is asked there alone.
-    let mut of_a_helper = call("h", "Write");
-    of_a_helper["agent_id"] = json!("h");
-    scene.tells(&of_a_helper);
-    said(scene.asks(&of_a_helper));
-    let before_the_key = scene.door().passes("1", || scene.did());
-    assert_eq!(before_the_key.last().unwrap(), "let go h");
 }
 
 #[test]
@@ -700,7 +617,7 @@ fn a_call_whose_report_cannot_be_read_asks_and_says_that_nobody_looked() {
 }
 
 #[test]
-fn a_question_that_cannot_be_read_is_told_as_one_of_the_terminal_and_the_key_there_lets_it_go() {
+fn a_question_that_cannot_be_read_is_told_as_one_of_the_terminal() {
     for report in [unreadable, too_long] {
         let scene = Scene::new(ByName::default());
         scene.prompt("write");
@@ -713,8 +630,6 @@ fn a_question_that_cannot_be_read_is_told_as_one_of_the_terminal_and_the_key_the
             scene.talk.lock().unwrap().view().stands == TalkStanding::AsksElsewhere
         });
         assert_eq!(scene.did(), ["begin", "before a"], "it is no call to judge");
-        let before_the_key = scene.door().passes("1", || scene.did());
-        assert_eq!(before_the_key.last().unwrap(), "let go any");
     }
 }
 
@@ -751,7 +666,7 @@ fn a_call_whose_hook_had_given_up_may_have_gone_without_it_and_nobody_says_more(
     assert_eq!(scene.step("a"), Some((StepState::Runs, None, 1)));
     assert_eq!(
         scene.did().last().unwrap(),
-        "since a",
+        "may have written a",
         "what it writes is kept"
     );
     drop(hook);
@@ -812,35 +727,18 @@ fn a_call_that_ended_was_not_held_back() {
     until("it ran", || {
         scene.step("a") == Some((StepState::Done, None, 0))
     });
-    assert_eq!(scene.did()[1..], ["since a", "never ran a", "ended a"]);
-}
-
-#[test]
-fn a_question_whose_call_was_given_something_else_since_is_of_any_that_can_be_it() {
-    let scene = Scene::new(ByName::default());
-    scene.prompt("write");
-    scene.call("a", "Write");
-    let mut rewritten = call("a", "Write");
-    rewritten["tool_input"] = json!({ "file_path": "/work/another" });
-    let mut asked = |lets_go: bool, tool: &str, told: &str| {
-        rewritten["tool_name"] = json!(tool);
-        let hook = scene.asks(&rewritten);
-        scene.answers(lets_go);
-        said(hook);
-        until(told, || {
-            let is_told = scene.did().last().unwrap() == told;
-            is_told && scene.talk.lock().unwrap().view().asks.is_empty()
-        });
-    };
-    asked(true, "Write", "let go a");
-    scene.call("b", "Write");
-    asked(true, "Write", "let go a or b");
-    asked(false, "Another", "refused any");
+    assert_eq!(
+        scene.did()[1..],
+        ["may have written a", "never ran a", "ended unheard"]
+    );
 }
 
 #[test]
 fn a_call_of_a_helper_goes_on_into_the_next_turn_unless_nothing_was_left_running() {
-    for (tasks, begins) in [(json!([{ "id": "h" }]), "begin h"), (json!([]), "begin")] {
+    for (tasks, begins) in [
+        (json!([{ "id": "h" }]), "begin beside a program h"),
+        (json!([]), "begin"),
+    ] {
         let scene = Scene::new(ByName::default());
         scene.prompt("write");
         let mut of_a_helper = call("h", "Write");

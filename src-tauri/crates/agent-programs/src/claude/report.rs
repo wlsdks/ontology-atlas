@@ -1,7 +1,7 @@
 //! One report of a hook as Claude Code writes it (2.1.358; <https://code.claude.com/docs/en/hooks>).
 //! What it holds beside these fields is not read.
 
-use agent_talk::program::{By, Named, NamedSession, Report, Request, ToolCall};
+use agent_talk::program::{By, Named, NamedSession, Report, Request, ToolCall, Wrote, WroteOver};
 use agent_talk::{
     Earlier, Ended, FailedBy, KeptSession, PartPlace, RunsOn, SessionName, StepState,
 };
@@ -115,7 +115,9 @@ struct CallWritten {
 impl CallWritten {
     fn told(self) -> ToolCall {
         let server = self.mcp_server.as_ref();
+        let response = self.tool_response.as_ref();
         ToolCall {
+            wrote: response.and_then(|response| wrote(&self.tool_name, response)),
             id: self.tool_use_id,
             tool: self.tool_name,
             input: self.tool_input,
@@ -127,6 +129,35 @@ impl CallWritten {
             by: self.by.told(),
         }
     }
+}
+
+/// By the forms its reference gives of what each tool answers. Of a text above some size it gives no more
+/// than that there was one.
+fn wrote(tool: &str, response: &Value) -> Option<Wrote> {
+    let text = |name: &str| {
+        response
+            .get(name)
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    };
+    let (before, leaves) = match tool {
+        "Write" => {
+            response.get("type")?;
+            (text("originalFile"), text("content"))
+        }
+        "Edit" | "MultiEdit" => {
+            response.get("originalFile")?;
+            (text("originalFile"), None)
+        }
+        "NotebookEdit" => (Some(text("original_file")?), Some(text("updated_file")?)),
+        _ => return None,
+    };
+    let over = match before {
+        Some(text) => WroteOver::Text(text),
+        None if response.get("type").and_then(Value::as_str) == Some("create") => WroteOver::NoFile,
+        None => WroteOver::NotSaid,
+    };
+    Some(Wrote { over, leaves })
 }
 
 /// Of a tool that a server brought. A form this does not know says nothing of where it is from.
@@ -158,6 +189,7 @@ pub(super) fn call_in(head: &[u8], tail: &[u8]) -> Option<ToolCall> {
         tool: named("tool_name")?,
         input: Map::new(),
         returned: None,
+        wrote: None,
         mode: None,
         folder: None,
         server_from: None,
@@ -376,5 +408,55 @@ fn failed_by(error: &str) -> FailedBy {
         "max_output_tokens" => FailedBy::TooLong,
         "cloud_credential_error" => FailedBy::CloudSignIn,
         _ => FailedBy::Unknown,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// The text written over, or a word for what is said in its place, and what was left.
+    fn told(tool: &str, response: &Value) -> Option<(String, Option<String>)> {
+        let Wrote { over, leaves } = wrote(tool, response)?;
+        let over = match over {
+            WroteOver::NoFile => "no file".to_owned(),
+            WroteOver::NotSaid => "not said".to_owned(),
+            WroteOver::Text(text) => format!("over {text}"),
+        };
+        Some((over, leaves))
+    }
+
+    #[test]
+    fn a_write_is_told_with_the_texts_its_answer_gives_and_no_more() {
+        let made = json!({ "type": "create", "content": "b", "originalFile": null });
+        let update = json!({ "type": "update", "content": "b", "originalFile": "a" });
+        let above_the_size = json!({ "type": "update", "content": "b", "originalFile": null });
+        let book = json!({ "original_file": "a", "updated_file": "b" });
+        let left = || Some("b".to_owned());
+        for (tool, response, expected) in [
+            ("Write", &made, Some(("no file", left()))),
+            ("Write", &update, Some(("over a", left()))),
+            ("Write", &above_the_size, Some(("not said", left()))),
+            (
+                "Edit",
+                &json!({ "originalFile": "a" }),
+                Some(("over a", None)),
+            ),
+            (
+                "Edit",
+                &json!({ "originalFile": null }),
+                Some(("not said", None)),
+            ),
+            ("NotebookEdit", &book, Some(("over a", left()))),
+            ("Write", &json!("done"), None),
+            ("Edit", &json!({}), None),
+            ("NotebookEdit", &json!({ "original_file": "a" }), None),
+            ("Bash", &update, None),
+        ] {
+            let expected = expected.map(|(over, leaves)| (over.to_owned(), leaves));
+            assert_eq!(told(tool, response), expected, "{tool}: {response}");
+        }
     }
 }

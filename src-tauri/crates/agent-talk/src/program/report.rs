@@ -64,6 +64,8 @@ pub struct ToolCall {
     pub input: Map<String, Value>,
     /// What it gave back, or why it failed, as a person would read it.
     pub returned: Option<String>,
+    /// Of a tool that writes one file, where the program says it.
+    pub wrote: Option<Wrote>,
     /// In the program's own word.
     pub mode: Option<String>,
     pub folder: Option<String>,
@@ -72,6 +74,22 @@ pub struct ToolCall {
     /// Whether that server was handed to this run alone.
     pub is_of_the_run: bool,
     pub by: By,
+}
+
+/// What a tool says of the one file it wrote. The words of a file, which are printed nowhere.
+#[derive(Clone)]
+pub struct Wrote {
+    pub over: WroteOver,
+    /// `None` where it is left to be worked out from what the tool was given.
+    pub leaves: Option<String>,
+}
+
+#[derive(Clone)]
+pub enum WroteOver {
+    NoFile,
+    Text(String),
+    /// There was a text, and the tool does not say which.
+    NotSaid,
 }
 
 #[derive(Clone)]

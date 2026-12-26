@@ -5,6 +5,7 @@ use super::{RefusedFile, RefusedGroup, UndoOutcome, UndoStore};
 use crate::content_store::ContentStore;
 use crate::conversation_record::{ConversationRecord, GroupFile, Place, WriteGroup};
 use crate::held_back::{HeldBack, held_back};
+use crate::told_turn::WhyCannotTell;
 use crate::undo_error::UndoError;
 use crate::vault_scan::{FileVersion, current_hash, current_version};
 use crate::vault_writer::VaultWriter;
@@ -87,7 +88,7 @@ impl UndoStore {
         }
         let _ = content.flush();
         for (turn, file) in edited {
-            record.note_cannot_tell(turn, file, now_ms());
+            record.note_cannot_tell(turn, file, WhyCannotTell::OverTheAgents, now_ms());
         }
         record.updated_at_ms = now_ms();
         // Written when an undo stopped too: the groups already back are undone, whatever came after.

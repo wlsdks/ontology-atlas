@@ -7,7 +7,6 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
-use std::time::SystemTime;
 
 use agent_talk::program::{Report, TalkProgram, ToolCall};
 use agent_talk::{PersonsWords, RunsOn, SaidAt, TurnLimit, WhyHeldBack, WriteNote};
@@ -105,7 +104,6 @@ impl Judging {
             None => CallOf::TheTalk,
             Some(_) => CallOf::AHelper,
         };
-        let since = SystemTime::now();
         let asks = self.program.has_a_call_asked();
         let goes = held_back_unless_asked(judged.goes, asks.as_deref());
         let is_held_back = matches!(goes, Goes::No(_));
@@ -115,13 +113,15 @@ impl Judging {
         {
             keeper.before_a_write(at, call.clone(), of, writes.clone());
         }
+        if let (Some(keeper), None) = (&self.keeper, &may_write) {
+            keeper.writes_nothing(call.clone());
+        }
         let line = line_for(self.program, &goes, asks);
         self.answers.give(Answered {
             at,
             call,
             is_named: tool.is_some(),
             of,
-            since,
             limit,
             goes,
             notes: judged.notes,
@@ -147,7 +147,7 @@ impl Judging {
                 Goes::No(WhyHeldBack::NotJudged)
             },
             notes: Vec::new(),
-            may_write: MayWrite::AnyFile,
+            may_write: MayWrite::WhatACommandChanges,
         })
     }
 }
@@ -172,7 +172,7 @@ fn not_seen(limit: TurnLimit) -> Judged {
             Goes::OnlyAsked
         },
         notes: vec![of_the_guard(NOT_SEEN_BY_THE_GUARD)],
-        may_write: MayWrite::AnyFile,
+        may_write: MayWrite::WhatACommandChanges,
     }
 }
 
@@ -295,7 +295,7 @@ impl Listening {
                     door.limits.call_ended();
                 }
                 if let Some(keeper) = keeper {
-                    keeper.ended(tool.id, at);
+                    keeper.ended(Box::new(tool));
                 }
             }
             Report::Rests { left_running, .. } => rests(left_running),

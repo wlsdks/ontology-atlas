@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::content_store::content_hash;
 use crate::cut_short_turn::CutShortTurn;
+use crate::told_turn::WhyCannotTell;
 use crate::vault_scan::{VaultScan, below_any};
 
 const DOUBT_HEX: usize = 16;
@@ -39,6 +40,9 @@ pub(crate) struct WriteGroup {
     /// The agent was at work long enough that a save another program made meanwhile may be in here.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) may_hold_others: bool,
+    /// Of a doubt alone. One that an earlier build recorded says nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) why: Option<WhyCannotTell>,
     pub(crate) files: Vec<GroupFile>,
 }
 
@@ -53,6 +57,10 @@ impl WriteGroup {
     /// An undo of this group began and did not finish.
     pub(crate) fn is_half_undone(&self) -> bool {
         self.undo_began_at_ms.is_some() && self.undone_at_ms.is_none()
+    }
+
+    fn stands_in(&self, turn: u32) -> bool {
+        self.turn == turn && self.undone_at_ms.is_none() && self.undo_began_at_ms.is_none()
     }
 }
 
@@ -188,11 +196,15 @@ impl ConversationRecord {
     }
 
     /// Goes on from what stands of the same file, so that the person sees one change and not its steps.
-    pub(crate) fn note_cannot_tell(&mut self, turn: u32, file: GroupFile, now_ms: i64) {
+    pub(crate) fn note_cannot_tell(
+        &mut self,
+        turn: u32,
+        file: GroupFile,
+        why: WhyCannotTell,
+        now_ms: i64,
+    ) {
         let goes_on = |standing: &WriteGroup| {
-            standing.turn == turn
-                && standing.undone_at_ms.is_none()
-                && !standing.is_half_undone()
+            standing.stands_in(turn)
                 && (standing.files.iter())
                     .any(|known| known.path == file.path && known.after == file.before)
         };
@@ -207,6 +219,7 @@ impl ConversationRecord {
                 undone_at_ms: None,
                 undo_began_at_ms: None,
                 may_hold_others: false,
+                why: Some(why),
                 files: vec![file],
             });
         }
@@ -239,22 +252,33 @@ impl ConversationRecord {
         self.insert(self.groups.len(), turn, files, may_hold_others, now_ms);
     }
 
-    /// Adds `files`, found after the group `behind` and only now known to be the agent's, as a group of
-    /// their own in that place. Returns its id.
-    pub(crate) fn record_behind(
+    /// Adds a change that was a doubt so far, in front of the group of its turn that goes on from it.
+    pub(crate) fn record_what_is_proven_now(&mut self, turn: u32, file: GroupFile, now_ms: i64) {
+        let goes_on = |group: &WriteGroup| {
+            let mut files = group.files.iter();
+            group.turn == turn
+                && files.any(|later| later.path == file.path && later.before == file.after)
+        };
+        let place = self.groups.iter().position(goes_on);
+        let place = place.unwrap_or(self.groups.len());
+        self.insert(place, turn, vec![file], false, now_ms);
+    }
+
+    pub(crate) fn has_doubt(&self, turn: u32, is_it: impl Fn(&GroupFile) -> bool) -> bool {
+        let mut doubts = self.cannot_tell.iter();
+        doubts.any(|doubt| doubt.stands_in(turn) && doubt.files.iter().all(&is_it))
+    }
+
+    /// Takes the doubts of `turn` out that still stand and that `is_it` says so of.
+    pub(crate) fn take_doubts(
         &mut self,
-        behind: Option<&str>,
         turn: u32,
-        files: Vec<GroupFile>,
-        may_hold_others: bool,
-        now_ms: i64,
-    ) -> String {
-        let place = self
-            .groups
-            .iter()
-            .position(|group| Some(group.id.as_str()) == behind);
-        let place = place.map_or(0, |place| place + 1);
-        self.insert(place, turn, files, may_hold_others, now_ms)
+        is_it: impl Fn(&GroupFile) -> bool,
+    ) -> Vec<GroupFile> {
+        let is_taken =
+            |doubt: &mut WriteGroup| doubt.stands_in(turn) && doubt.files.iter().all(&is_it);
+        let taken = self.cannot_tell.extract_if(.., is_taken);
+        taken.flat_map(|doubt| doubt.files).collect()
     }
 
     fn insert(
@@ -264,23 +288,19 @@ impl ConversationRecord {
         files: Vec<GroupFile>,
         may_hold_others: bool,
         now_ms: i64,
-    ) -> String {
+    ) {
         let id = format!("{turn}-{}", self.groups.len() + 1);
         let group = WriteGroup {
-            id: id.clone(),
+            id,
             turn,
             closed_at_ms: now_ms,
             undone_at_ms: None,
             undo_began_at_ms: None,
             may_hold_others,
+            why: None,
             files,
         };
         self.groups.insert(place, group);
-        id
-    }
-
-    pub(crate) fn last_group(&self) -> Option<String> {
-        self.groups.last().map(|group| group.id.clone())
     }
 
     /// Drops what every other turn recorded. Answers whether anything is left.

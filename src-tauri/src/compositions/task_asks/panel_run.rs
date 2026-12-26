@@ -21,6 +21,7 @@ use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
 
 use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
+use crate::turn_keeper::{RECEIPTS_VARIABLE, ReceiptsFile};
 use crate::vault::{AskedVault, GrantedSource, opened_project};
 use crate::workarounds::CommandsHere;
 
@@ -28,7 +29,7 @@ use super::operations::{
     AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector, TalkMode,
     TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
 };
-use super::panel_judge::JudgeOfPanel;
+use super::panel_judge::{JudgeOfPanel, NotesOf};
 use super::panels::{Lines, LinesFor, RunKind};
 
 /// No connector may have a name that begins so: what Atlas lets through unasked goes by the server's name.
@@ -121,6 +122,7 @@ impl OfTheApp {
         &self,
         asked: &TalkOpenInput,
         atlas_server: &str,
+        receipts: Option<&Path>,
     ) -> Result<Map<String, Value>, TalkOpenFailure> {
         let mut servers = Map::new();
         for one in asked.connectors.as_slice() {
@@ -134,6 +136,9 @@ impl OfTheApp {
         let mut variables = Map::from_iter([("OATLAS_VAULT".to_owned(), json!(folder))]);
         if let Some(code) = connected_code(asked) {
             variables.insert("OATLAS_REPO_ROOT".into(), json!(code));
+        }
+        if let Some(receipts) = receipts {
+            variables.insert(RECEIPTS_VARIABLE.into(), json!(receipts));
         }
         let server = json!({
             "type": "stdio", "command": program, "args": [], "env": variables,
@@ -289,7 +294,13 @@ pub(crate) fn prepare(
     name_of_atlas_server: &str,
     of: OfOpening,
 ) -> Result<RuledRun, TalkOpenFailure> {
-    let servers = app.servers(asked, name_of_atlas_server)?;
+    let receipts = matches!(asked.run, TalkRun::InTheFolder {}).then(ReceiptsFile::create);
+    let receipts = receipts.transpose().unwrap_or_else(|error| {
+        log::warn!("what the tools of the map write is asked about in an undo: {error}");
+        None
+    });
+    let receipts_file = receipts.as_ref().map(ReceiptsFile::path);
+    let servers = app.servers(asked, name_of_atlas_server, receipts_file)?;
     let atlas_server = match asked.atlas_server {
         AtlasServerFor::Nobody {} => None,
         AtlasServerFor::TheFolder { .. } => Some(name_of_atlas_server.to_owned()),
@@ -312,7 +323,7 @@ pub(crate) fn prepare(
         place,
         connected_code(asked).as_deref(),
         atlas_server.as_deref(),
-        of.conversation,
+        NotesOf::of(asked, of.conversation, receipts),
     );
     Ok(RuledRun {
         program: &agent_programs::ClaudeCode,

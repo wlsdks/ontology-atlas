@@ -1,7 +1,7 @@
 #![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
@@ -102,10 +102,11 @@ fn a_token_is_in_the_servers_file_alone_and_goes_with_the_run() {
     assert_eq!(servers["web"]["headers"]["Authorization"], TOKEN);
     let name = told["atlasServer"].as_str().unwrap();
     assert!(name.starts_with("atlas-vault-") && name.len() == "atlas-vault-".len() + 20);
-    assert_eq!(
-        servers[name]["env"],
-        json!({ "OATLAS_VAULT": desk.vault() })
-    );
+    let env = &servers[name]["env"];
+    assert_eq!(env["OATLAS_VAULT"], json!(desk.vault()));
+    let receipts = env["OATLAS_WRITE_RECEIPTS"].as_str().unwrap();
+    assert!(!Path::new(receipts).starts_with(desk.vault()));
+    assert_eq!(env.as_object().unwrap().len(), 2);
     let instructions = seen["instructions"].as_str().unwrap();
     assert!(instructions.starts_with("Be brief.\n\n") && instructions.contains(name));
 

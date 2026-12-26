@@ -1,18 +1,19 @@
 //! Has what a turn changes kept, on a thread of the terminal's own: a copy of a large folder takes a while,
 //! and neither the thread that hears every terminal nor the agent may wait for it for long.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
-use agent_talk::{ItemKey, RunsOn, SaidAt, TurnUndo, WhyNoUndo};
+use agent_talk::program::ToolCall;
+use agent_talk::{RunsOn, SaidAt, TurnUndo, WhyNoUndo};
 
 use super::{Tells, Told};
-use crate::judging::{AskedOf, KeepsTurns, MayWrite};
+use crate::judging::{KeepsTurns, MayWrite};
 
 /// So long a call waits for the copy that is made before it writes.
 const WAITS_FOR: Duration = Duration::from_secs(2);
@@ -55,20 +56,9 @@ enum Moment {
         writes: MayWrite,
         waits: Waits,
     },
-    IsAsked {
-        question: ItemKey,
-        of: AskedOf,
-    },
-    AreLetGo {
-        questions: Vec<ItemKey>,
-        waits: Waits,
-    },
-    IsRefused(ItemKey),
+    WritesNothing(String),
     NeverRan(String),
-    Ended {
-        call: String,
-        at: SaidAt,
-    },
+    Ended(Box<ToolCall>),
     Rests {
         turn: u64,
         left_running: RunsOn,
@@ -83,7 +73,6 @@ pub(super) enum CallOf {
 }
 
 struct Waits {
-    since: SystemTime,
     until: Instant,
     done: Sender<()>,
 }
@@ -92,7 +81,6 @@ impl Waits {
     fn begin() -> (Self, Receiver<()>) {
         let (done, is_done) = channel();
         let waits = Self {
-            since: SystemTime::now(),
             until: Instant::now() + WAITS_FOR,
             done,
         };
@@ -119,6 +107,8 @@ impl Keeper {
             works: false,
             told: None,
             writing: BTreeMap::new(),
+            left_running: RunsOn::Nothing,
+            writes_nothing: BTreeSet::new(),
             tells: tells.clone(),
         };
         thread::Builder::new()
@@ -149,17 +139,9 @@ impl Keeper {
     }
 
     /// Of a call that may have gone on while nobody knew that it would.
-    pub(super) fn may_have_written_since(
-        &self,
-        at: SaidAt,
-        call: String,
-        of: CallOf,
-        writes: MayWrite,
-        since: SystemTime,
-    ) {
+    pub(super) fn may_have_written(&self, at: SaidAt, call: String, of: CallOf, writes: MayWrite) {
         let turn = locked(&self.turn).number;
         let waits = Waits {
-            since,
             until: Instant::now(),
             done: channel().0,
         };
@@ -205,33 +187,17 @@ impl Keeper {
         }
     }
 
-    /// The person answers calls that waited for them: what others changed meanwhile is not their own.
-    pub(super) fn before_they_are_let_go(&self, questions: Vec<ItemKey>) {
-        if questions.is_empty() {
-            return;
-        }
-        let stands = locked(&self.turn).copy == Copy::Stands;
-        let (waits, is_done) = Waits::begin();
-        self.tell(Moment::AreLetGo { questions, waits });
-        if stands {
-            let _ = is_done.recv_timeout(WAITS_FOR);
-        }
-    }
-
-    pub(super) fn is_asked(&self, question: ItemKey, of: AskedOf) {
-        self.tell(Moment::IsAsked { question, of });
-    }
-
-    pub(super) fn is_refused(&self, question: ItemKey) {
-        self.tell(Moment::IsRefused(question));
-    }
-
     pub(super) fn never_ran(&self, call: String) {
         self.tell(Moment::NeverRan(call));
     }
 
-    pub(super) fn ended(&self, call: String, at: SaidAt) {
-        self.tell(Moment::Ended { call, at });
+    /// So its end proves nothing.
+    pub(super) fn writes_nothing(&self, call: String) {
+        self.tell(Moment::WritesNothing(call));
+    }
+
+    pub(super) fn ended(&self, call: Box<ToolCall>) {
+        self.tell(Moment::Ended(call));
     }
 
     pub(super) fn rests(&self, left_running: RunsOn) {
@@ -250,6 +216,10 @@ struct Keeps {
     /// The turn whose undo was told: what a helper writes after it has one of its own.
     told: Option<u64>,
     writing: BTreeMap<String, CallOf>,
+    /// Whether the last turn may have left a program behind.
+    left_running: RunsOn,
+    /// The calls of the turn that were told to change no file.
+    writes_nothing: BTreeSet<String>,
     tells: Tells,
 }
 
@@ -289,39 +259,37 @@ impl Keeps {
                     if waits.goes_on() {
                         self.turns.before_a_write(&call, &writes);
                     } else {
-                        self.turns.writes_since(&call, &writes, waits.since);
+                        self.turns.may_have_written(&call, &writes);
                     }
                     self.writing.insert(call, of);
                 }
                 let _ = waits.done.send(());
             }
-            Moment::IsAsked { question, of } => self.turns.is_asked(question.as_str(), of),
-            Moment::AreLetGo { questions, waits } => {
-                for question in &questions {
-                    if waits.goes_on() {
-                        self.turns.before_it_is_let_go(question.as_str());
-                    } else {
-                        (self.turns).is_let_go_since(question.as_str(), waits.since);
-                    }
-                }
-                let _ = waits.done.send(());
-            }
-            Moment::IsRefused(question) => self.turns.is_refused(question.as_str()),
             Moment::NeverRan(call) => {
+                self.writes_nothing.remove(&call);
                 if self.writing.remove(&call).is_some() && self.is_open {
                     self.turns.never_ran(&call);
                     self.end_at_rest();
                 }
             }
-            Moment::Ended { call, at } => {
-                self.writing.remove(&call);
-                if self.is_open {
-                    self.turns.ended(&call, at.into());
+            Moment::WritesNothing(call) => {
+                self.writes_nothing.insert(call);
+            }
+            Moment::Ended(call) => {
+                let is_heard_of = self.writing.remove(&call.id).is_some();
+                let writes_nothing = self.writes_nothing.remove(&call.id);
+                if self.is_open && !writes_nothing {
+                    if is_heard_of {
+                        self.turns.ended(&call);
+                    } else {
+                        self.turns.ended_unheard();
+                    }
                     self.end_at_rest();
                 }
             }
             Moment::Rests { turn, left_running } => {
                 self.works = false;
+                self.left_running = left_running;
                 // One of the conversation that was refused is told of by nothing.
                 self.writing
                     .retain(|_, of| *of == CallOf::AHelper && left_running == RunsOn::MayBe);
@@ -340,7 +308,7 @@ impl Keeps {
             return;
         }
         let still_running: Vec<String> = self.writing.keys().cloned().collect();
-        let begun = self.turns.begin(&still_running);
+        let begun = self.turns.begin(&still_running, self.left_running);
         let mut now = locked(&self.turn);
         let is_in_time = is_wanted(&now);
         if is_in_time {

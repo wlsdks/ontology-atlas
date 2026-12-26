@@ -264,21 +264,53 @@ The copy is taken in Rust for a talk, no longer by the page. It begins at `UserP
 | 1,000 | 45 / 35 ms | 10 / 10 ms | 24 / 25 ms |
 | 10,000 | 191 / 123 ms | 23 / 96 ms | 37 / 112 ms |
 
-Measured once on 2026-12-26 with made-up folders on one quiet Mac, `agent-undo` alone in a release build, 30 calls each; the hook's own 2 ms come on top. The start is mostly hidden behind the model's first words. After 2 seconds the call goes on: Atlas is no stricter than Claude Code, and the talk says that this turn cannot be undone. A command that writes on after its step ended is taken for somebody else's change, as today.
+Measured once on 2026-12-26 with made-up folders on one quiet Mac, `agent-undo` alone in a release build, 30 calls each; the hook's own 2 ms come on top. The start is mostly hidden behind the model's first words. After 2 seconds the call goes on: Atlas is no stricter than Claude Code, and the talk says that this turn cannot be undone.
 
-**Undo knows three kinds of file.** Each file a scan finds changed is held against the calls of the turn: one that names its file (Edit, Write, NotebookEdit) can have written no other and nothing but its own text there, and any other call what changed while it ran.
+**One press takes back what is proven by its text, and nothing else.** A file is the agent's where both of its ends are known: what stood before is what a tool replaced, and what stands now is what it left, through as many writes as there were. No time of a disk or a clock is asked.
 
 | Kind | When | Undo |
 |---|---|---|
-| The agent's | a call that ended ran for certain as the file changed, the folder was read before it, and a tool that names its file left there exactly the text it was given | gives it back with the turn |
-| Somebody else's | no call can have run then | leaves it and names it (`changedByOthers`) |
-| Cannot tell | every doubt | leaves it and lists it apart (`cannotTell`), with both texts and a press of its own |
+| The agent's | a tool that ended says so of both texts | gives it back with the turn |
+| Somebody else's | nothing of the agent's that may change it was let go in this turn before a look found it | leaves it and names it (`changedByOthers`) |
+| Cannot tell | everything else | leaves it and lists it apart (`cannotTell`), with both texts, why, and a press of its own |
 
-A doubt is: a call nothing told an end of, by Interrupt, Stop, a refusal nobody heard or a new message while a helper's command runs (that call goes on into the next turn); the time in which one of several calls waited for the person; a call that ended though its question was never seen answered; a file taken away where its folder does not show that this was within one call; a call before which the folder was not read, as where reading takes over a second; whatever changed in a turn that Atlas lost; a file that holds another text than Edit or Write was to leave, or one whose text nobody could work out; and a write over what the agent left, as by a formatter hook of the person's. An edit that Undo finds in its way after the turn joins the list at that press. The name of an entry holds both texts: once either is another, a press on the earlier one gives nothing back.
+Atlas looks at the folder before a call that may write goes, and after it ended. Where the texts come from:
 
-**The order is what was recorded, never how fast it was heard.** A call runs from the moment before Atlas answers its hook to the moment Claude Code reports its end, by that report's own time, however late Atlas hears it. A file changed when the disk says; one that is gone or came with its folder says no time of its own, and has that of its folder as the latest it can be. A file is the agent's only where its change is later than the one and earlier than the other: the same millisecond is a doubt.
+| Tool | What it replaced | What it left |
+|---|---|---|
+| Write | `originalFile` of its answer; none for `create` | its `content` |
+| Edit | `originalFile` | worked out from that and what it was given |
+| NotebookEdit | `original_file` | `updated_file` |
+| A tool of Atlas for the map | its receipt | its receipt |
+| A command, a tool of another server, a hook of the person's | nobody says | nobody says |
 
-Two things are heard and prove little. A refusal, here or by `PermissionDenied`, is taken back by an end: a call that ended ran. A question names no call: it is of the one given the same; where a hook of the person's rewrote that, of the one call of its tool that did not end; else of any of them. The first key in the terminal answers it, and before it goes on Atlas sets apart what was saved meanwhile. What the person saves in Atlas itself is known by its text and is never given back, whatever runs: an agent that writes over it is taken back to it.
+The forms are those of Claude Code's [reference](https://code.claude.com/docs/en/agent-sdk/typescript). Where the person saved between the look and the write, the tool says which text it wrote over: Atlas keeps a copy, goes back to that text and calls what came before it theirs. A tool that does not say has the text that stood as its hook ran. One that says there was a text and not which (above about 10 MB), or tells it with other line ends than another text that stood there, leaves a doubt.
+
+**A receipt** is a line that Atlas's own server leaves for each file it wrote, with the hashes of its text before and after, in a file that only this run is given (`OATLAS_WRITE_RECEIPTS`). The agent is told nothing of it and reads no token more; without the variable the server writes none. A receipt proves only what the disk holds still. Whoever forges one is a program of the same account, which could write the note as well.
+
+`why` says what kind of doubt it is:
+
+| `why` | The file |
+|---|---|
+| `since-a-command` | changed while a command of the turn ran, or after one, which may have left something running |
+| `over-the-agents` | was written by a tool of the agent, and holds another text than it left: a formatter, the person, anybody |
+| `tool-without-proof` | may have been written by a tool that says nothing of what it writes, or did not end |
+| `not-heard` | changed in a turn of which Atlas did not hear everything |
+| `null` | was listed by an earlier Atlas |
+
+A doubt is proven later where the call that made it ends later; then it goes to the turn. A program that a command left running is known of in the next turn where Claude Code says that something runs on. What the person saves in Atlas itself is known by its text and is never given back, whatever runs. An edit that Undo finds in its way after the turn joins the list at that press. The name of an entry holds both texts: once either is another, a press on the earlier one gives nothing back.
+
+**What it costs.** Whatever a command changed needs the second press: of eight turns in the tests of a panel that had files under the first press, four keep it (Write, Edit, the first map) and four lose it, all of them commands. How often that is in real turns is not counted.
+
+**What does not hold.**
+- A Write puts its text over words that were saved after Claude Code read the file. Those words are lost by the Write itself. Where its answer does not name them, Undo goes back to the text before them.
+- A file is given back to the text of the last look, or to the one a tool names. What stood for a moment between two looks, and no tool names, has no copy.
+- What the person saves after a command stands in the list, though it is theirs.
+- What a command that an earlier turn started with `&` writes later is called somebody else's, where Claude Code does not say that it runs on. It is not taken back either way.
+- `sources/` has no undo behind a command: undo copies Markdown and the two binding files, no PDF, CSV or TXT.
+- A run on a fix is apart: its whole worktree is the agent's.
+
+**Tried and dropped: whose a file is by time.** Until 2026-12-26 a change was laid to a call by the time the disk gave the file and the times at which the hooks ran. It took three rules more with each review and still took back a person's words by one press: exFAT and HFS+ keep a time of whole seconds, a folder moved in later brings the times of its files, and the wait for the judge of another hook is told by nobody. Those cases stand as tests of the rule by text (`no_time_of_a_disk_makes_a_change_the_agent_s`, `what_the_person_saved_under_a_write_is_what_the_press_goes_back_to`).
 
 ### The trial by hand
 
@@ -451,3 +483,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: after an independent review of the kept conversations. The rule and question 2 said that nothing is stored, while the line keeps the session's id and its file's place: they say so now. The file is read only where Claude Code keeps the sessions of that working folder, and again once it changed elsewhere. A conversation cleared in its terminal is a second line, so both can be reached. A turn that Atlas's own end cut off says so. Going on keeps plan mode, and asks first where the session runs in another terminal. **What does not hold:** Atlas knows of another terminal only by Claude Code's own session list, so nothing is said where that read is switched off, not on a Mac, or up to 10 seconds old; and the undo of turns made after a clear, in that same terminal, stays with the first conversation.
 - 2026-12-26: a file whose time the disk did not tell was laid to a call that had waited for the person, and to one that ended before it was read; whose a file is goes by recorded times alone now ("Undo").
 - 2026-12-26: Codex comes over the terminal as well ("Codex" above): whole messages are enough, a changed limit may start it again between two turns, and the person trusts Atlas's hooks in Codex itself. Read in its source and never run: what is known and what is inferred stand apart. Slice 1 is the seam alone.
+- 2026-12-26: whose a file is goes by its text and no longer by any time ("Undo"). A third review lost words by one press where a disk keeps coarse times, where a folder was moved in, and where another hook thought for seconds. The first press takes back what a tool proves, commands moved to the second one, and Atlas's own server leaves receipts for the run.

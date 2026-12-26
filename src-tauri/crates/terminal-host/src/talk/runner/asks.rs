@@ -9,7 +9,6 @@ use agent_talk::{
 };
 
 use super::{OpenStep, Runner};
-use crate::judging::AskedOf;
 use crate::talk::answer_form::AnswerForm;
 use crate::talk::steps::{Offers, brief};
 
@@ -169,27 +168,6 @@ impl Runner {
     pub(super) fn asks_over(&mut self, at: SaidAt, is_over: impl Fn(&OpenAsk) -> bool) {
         for open in self.withdraw(is_over) {
             self.ask_over(at, open.id, AskEnd::Elsewhere);
-        }
-    }
-
-    /// More than one where the same is given twice. Another hook of the person's may have given it something
-    /// else since, and then it is of any call of the tool.
-    pub(in crate::talk) fn calls_asked_for(&self, request: &Request) -> AskedOf {
-        let given = self.hashes.hash_one(&request.input);
-        let (tool, agent) = (&request.tool, request.by.agent_id.as_deref());
-        let named = |step: &OpenStep| step.id.as_str().to_owned();
-        let same: Vec<String> = self.steps_given(tool, given, agent).map(named).collect();
-        if !same.is_empty() {
-            return AskedOf::OneOf(same);
-        }
-        let of_the_tool = self.steps.iter();
-        let of_the_tool =
-            of_the_tool.filter(|step| step.tool == *tool && step.agent.as_deref() == agent);
-        let of_the_tool: Vec<String> = of_the_tool.map(named).collect();
-        if of_the_tool.is_empty() {
-            AskedOf::NotKnown
-        } else {
-            AskedOf::OneOf(of_the_tool)
         }
     }
 
