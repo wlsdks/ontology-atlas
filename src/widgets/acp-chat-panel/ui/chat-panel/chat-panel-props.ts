@@ -21,10 +21,11 @@ import type {
   AcpTurnStart,
   AcpTurnToolActivity,
   ChatSuggestion,
+  HeldSession,
   InvestigationSendGuard,
   KnownRelations,
   TaskBaselineCaptureResult,
-  useAcpSession,
+  UseAcpSessionOptions,
 } from '@/features/acp-session';
 import type { WikiTemplateProblem } from '@/features/library';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
@@ -36,7 +37,7 @@ import type { AcpTurnEnd } from './turn/use-turn-end';
 
 export type ChatT = ReturnType<typeof useTranslations<'acpChat'>>;
 
-export type SessionState = ReturnType<typeof useAcpSession>;
+export type SessionState = HeldSession;
 
 export type FooterStatus = Exclude<SessionState['status'], 'idle'> | 'stopped' | 'awaiting' | 'asked';
 
@@ -268,7 +269,7 @@ export interface AcpChatPanelProps {
   /** Its writes ask in every turn; see the session's option of that name, as for the two below. */
   asksEachWrite?: boolean;
   turnAsksEachWrite?: (turn: AcpTurnStart) => boolean;
-  isOutsidePlace?: Parameters<typeof useAcpSession>[0]['isOutsidePlace'];
+  isOutsidePlace?: UseAcpSessionOptions['isOutsidePlace'];
   /**
    * Another conversation holds this folder: this one starts no agent, resumes and sends nothing, and
    * offers that one's Stop until it lets go. What the person sends here waits until then.

@@ -4,7 +4,7 @@ import {
   sendAcpLine,
   startAcpSession,
   stopAcpSession,
-} from '@/shared/lib/agent-chat/tauri-acp';
+} from '@/shared/lib/agent-chat/tauri-acp-session';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import { readAgentDefaults, preferredConversationModel } from '@/shared/lib/preferences/agent-default-preferences';
 
@@ -16,31 +16,8 @@ import { keptModelToApply } from '../connection/open-session';
 import { rememberedModel } from '../session-choices/remembered-choices';
 import { AGENT_EXITED, isDiagnosticStderr } from '../trouble/acp-trouble';
 import { canTakeQuietTurn, quietSessionMeta } from './quiet-session';
+import type { QuietTurnReports, QuietTurnRequest } from './run-quiet-talk';
 import { wholeLines } from './whole-lines';
-
-export interface QuietTurnRequest {
-  runtimeId: string;
-  /** Absolute path of the open folder. */
-  folder: string;
-  prompt: string;
-}
-
-export interface QuietTurnReports {
-  /** The program's first start downloads it: megabytes so far, null before the first figure or once done. */
-  onDownload: (megabytes: number | null) => void;
-  /** The program holds the prompt. */
-  onAnswering: () => void;
-  onLine: (line: string) => void;
-  /** The program's own lines, for a details view. */
-  onDiagnostic: (line: string) => void;
-  /** Once, before the program is ended: a person need not wait for that. */
-  onEnd: (end: QuietTurnEnd) => void;
-}
-
-export type QuietTurnEnd =
-  | { outcome: 'finished' }
-  | { outcome: 'stopped' }
-  | { outcome: 'failed'; error: string };
 
 const BYTES_PER_MB = 1024 * 1024;
 

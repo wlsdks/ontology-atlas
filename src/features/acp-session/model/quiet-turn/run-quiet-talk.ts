@@ -3,7 +3,30 @@ import type { TalkView } from '@/shared/contract/task-asks';
 import { pageTalkWire } from '../talk/page-talk-wire';
 import { asksUnseen, firstTurnIsWhole, runUnseenTalk } from '../talk/run-unseen-talk';
 import type { TalkOpening, TalkWire } from '../talk/talk-contract';
-import type { QuietTurnReports, QuietTurnRequest } from './run-quiet-turn';
+
+export interface QuietTurnRequest {
+  runtimeId: string;
+  /** Absolute path of the open folder. */
+  folder: string;
+  prompt: string;
+}
+
+export interface QuietTurnReports {
+  /** The program's first start downloads it: megabytes so far, null before the first figure or once done. */
+  onDownload: (megabytes: number | null) => void;
+  /** The program holds the prompt. */
+  onAnswering: () => void;
+  onLine: (line: string) => void;
+  /** The program's own lines, for a details view. */
+  onDiagnostic: (line: string) => void;
+  /** Once, before the program is ended: a person need not wait for that. */
+  onEnd: (end: QuietTurnEnd) => void;
+}
+
+export type QuietTurnEnd =
+  | { outcome: 'finished' }
+  | { outcome: 'stopped' }
+  | { outcome: 'failed'; error: string };
 
 const openingOf = (folder: string, message: string): TalkOpening => ({
   id: crypto.randomUUID(), folder, message, conversation: { kind: 'new' }, run: { kind: 'without-tools' }, panel: { kind: 'of-the-folder' },

@@ -9,7 +9,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }));
 
 import { useTalkSession } from '@/features/acp-session';
-import type { UseAcpSessionOptions } from '@/features/acp-session/model/use-acp-session';
+import type { UseAcpSessionOptions } from '@/features/acp-session/model/held-session';
 import { writesOutsideTheWiki } from '@/views/library/lib/turns/wiki-write';
 import { deliverableWriteScope } from '@/views/organization/lib/deliverables/deliverable-write-scope';
 import { organizationTurnScope } from '@/widgets/acp-chat-panel';

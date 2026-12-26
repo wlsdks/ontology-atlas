@@ -14,7 +14,7 @@ vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
   const isScreenOnShow = () => true;
   return { useIsScreenOnShow: () => isScreenOnShow };
 });
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
+vi.mock('@/shared/lib/agent-chat/tauri-acp-session', () => ({
   prepareAcpAdapter: async () => 'ready',
   startAcpSession: async () => 'acp-1-999',
   sendAcpLine: async (_id: string, line: string) => {

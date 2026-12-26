@@ -5,7 +5,8 @@ import { architectureResultRows, fullBodyResultRows } from '../tool-calls/tool-o
 import { TOOL_OUTPUT_KEEP_CHARS, keepToolOutput } from '../tool-calls/tool-output';
 import type { KnowledgeProjectInsight } from '@/entities/knowledge-graph';
 import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
-import type { AcpEvent, AcpTurnCompletion } from '../use-acp-session';
+import type { AcpEvent } from '../conversation/acp-events';
+import type { AcpTurnCompletion } from '../turns/acp-turn';
 import { underDefaultLocale } from '../../../../../tests/helpers/under-collation';
 
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) =>
