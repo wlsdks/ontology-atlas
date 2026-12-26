@@ -17,7 +17,7 @@ export function useLeftBehind(vaultRoot: string | null, isOpening: boolean): rea
   useEffect(() => {
     if (isOpening || !isTauri()) return;
     let isCurrent = true;
-    void lookBack(windowLabel(), vaultRoot).then((looked) => {
+    void lookBack(windowLabel, vaultRoot).then((looked) => {
       if (isCurrent && looked.kind === 'told') setLeft(looked.left);
     });
     return () => {

@@ -15,6 +15,7 @@ const left = (conversation: string, over: Partial<ConversationHeld> = {}): Conve
 });
 const WANTED = { runtimeId: 'claude-acp', vaultRoot: '/work/atlas', opens: { session: null } };
 const NONE = { kind: 'told', goesOn: null };
+const ownWindow = () => 'main';
 
 let ended: Array<[string, EndKeeps]>;
 /** The calls of a page that was just loaded, in an app that holds these. */
@@ -34,9 +35,9 @@ beforeEach(() => void native.invoke.mockReset());
 
 it('takes the conversation the window held before the reload, with its open card, and ends the rest of that window', async () => {
   const { takeLeftBehind } = await reloaded([left('of-another-window', { window: 'second' }), left('of-a-fix', { fix: 'fix-1' }), left('mine'), left('of-another-folder', { vaultPath: '/work/other' })]);
-  expect(await takeLeftBehind('main', WANTED), '[R-PAGE-20] a reload lost the open conversation: ask Rust with `agent_conversations`').toMatchObject({ kind: 'told', goesOn: { conversation: 'mine' } });
+  expect(await takeLeftBehind(ownWindow, WANTED), '[R-PAGE-20] a reload lost the open conversation: ask Rust with `agent_conversations`').toMatchObject({ kind: 'told', goesOn: { conversation: 'mine' } });
   expect(ended.map(([conversation]) => conversation)).toEqual(['of-a-fix', 'of-another-folder']);
-  expect(await takeLeftBehind('main', WANTED)).toEqual(NONE);
+  expect(await takeLeftBehind(ownWindow, WANTED)).toEqual(NONE);
   expect(ended).toHaveLength(2);
 });
 
@@ -47,46 +48,46 @@ it.each([
   ['it is of another folder', left('mine', { vaultPath: '/work/other' }), WANTED],
 ])('ends it where %s', async (_, held, wanted) => {
   const { takeLeftBehind } = await reloaded([held]);
-  expect(await takeLeftBehind('main', wanted)).toEqual(NONE);
+  expect(await takeLeftBehind(ownWindow, wanted)).toEqual(NONE);
   expect(ended).toEqual([['mine', 'nothing']]);
 });
 
 it('forces the end of none that goes on: nobody pressed End', async () => {
   const { takeLeftBehind } = await reloaded([left('mine')], [{ kind: 'unknown' }]);
-  expect(await takeLeftBehind('main', { ...WANTED, opens: 'blank' })).toEqual(NONE);
+  expect(await takeLeftBehind(ownWindow, { ...WANTED, opens: 'blank' })).toEqual(NONE);
   expect(ended, '[R-LIFE-8] ended at once, though nobody pressed End').toEqual([['mine', 'nothing']]);
 });
 
 it('keeps one of each program in the folder for its own screen, and takes none twice', async () => {
   const { lookBack, takeLeftBehind } = await reloaded([left('mine'), left('of-codex', { runtime: 'codex-acp' }), left('mine-again')]);
-  const looked = await lookBack('main', '/work/atlas');
+  const looked = await lookBack(ownWindow, '/work/atlas');
   expect(looked).toMatchObject({ kind: 'told', left: [{ conversation: 'mine' }, { conversation: 'of-codex' }] });
   expect(ended).toEqual([['mine-again', 'nothing']]);
-  expect(await takeLeftBehind('main', { ...WANTED, runtimeId: 'codex-acp' })).toMatchObject({ kind: 'told', goesOn: { conversation: 'of-codex' } });
-  expect(await lookBack('main', '/work/atlas')).toMatchObject({ left: [{ conversation: 'mine' }] });
-  expect(await takeLeftBehind('main', WANTED)).toMatchObject({ kind: 'told', goesOn: { conversation: 'mine' } });
-  expect(await lookBack('main', '/work/atlas')).toMatchObject({ left: [] });
+  expect(await takeLeftBehind(ownWindow, { ...WANTED, runtimeId: 'codex-acp' })).toMatchObject({ kind: 'told', goesOn: { conversation: 'of-codex' } });
+  expect(await lookBack(ownWindow, '/work/atlas')).toMatchObject({ left: [{ conversation: 'mine' }] });
+  expect(await takeLeftBehind(ownWindow, WANTED)).toMatchObject({ kind: 'told', goesOn: { conversation: 'mine' } });
+  expect(await lookBack(ownWindow, '/work/atlas')).toMatchObject({ left: [] });
   expect(ended).toHaveLength(1);
 });
 
 it('ends one that no screen took once another folder is open', async () => {
   const { lookBack } = await reloaded([left('mine'), left('of-codex', { runtime: 'codex-acp' })]);
-  await lookBack('main', '/work/atlas');
+  await lookBack(ownWindow, '/work/atlas');
   expect(ended).toEqual([]);
-  expect(await lookBack('main', '/work/other')).toEqual({ kind: 'told', left: [] });
+  expect(await lookBack(ownWindow, '/work/other')).toEqual({ kind: 'told', left: [] });
   expect(ended.map(([conversation]) => conversation)).toEqual(['mine', 'of-codex']);
 });
 
 it('ends every one where no folder opened', async () => {
   const { lookBack } = await reloaded([left('mine'), left('of-codex', { runtime: 'codex-acp' })]);
-  expect(await lookBack('main', null)).toEqual({ kind: 'told', left: [] });
+  expect(await lookBack(ownWindow, null)).toEqual({ kind: 'told', left: [] });
   expect(ended.map(([conversation]) => conversation)).toEqual(['mine', 'of-codex']);
 });
 
 it('leaves alone what this page began itself', async () => {
   const { noteHeldHere, takeLeftBehind } = await reloaded([left('mine')]);
   noteHeldHere('mine');
-  expect(await takeLeftBehind('main', WANTED)).toEqual(NONE);
+  expect(await takeLeftBehind(ownWindow, WANTED)).toEqual(NONE);
   expect(ended).toEqual([]);
 });
 
@@ -114,4 +115,14 @@ it('starts no second agent where nobody could say which one was left, and asks a
   await session.retry();
   expect(opened.mock.calls).toEqual([['mine']]);
   expect(started).not.toHaveBeenCalled();
+});
+
+it('asks which window it is only where the app went on with a conversation', async () => {
+  const which = vi.fn(ownWindow);
+  const nothingHeld = await reloaded([]);
+  expect(await nothingHeld.lookBack(which, '/work/atlas')).toEqual({ kind: 'told', left: [] });
+  expect(which, 'every screen looks back as it loads, and a runtime that names no window became its error page').not.toHaveBeenCalled();
+  const oneHeld = await reloaded([left('mine')]);
+  expect(await oneHeld.lookBack(which, '/work/atlas')).toMatchObject({ left: [{ conversation: 'mine' }] });
+  expect(which).toHaveBeenCalled();
 });

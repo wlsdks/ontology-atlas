@@ -552,7 +552,7 @@ export async function installHarnessRuntime(
   await answerFlatLayouts(page);
   await serveOpenFolderFromReads(page);
   await serveProjectSource(page);
-  await fakeOperations(page, { agent_programs_in_app: () => ({ programs: [] }) });
+  await fakeOperations(page, { agent_programs_in_app: () => ({ programs: [] }), agent_conversations: () => [] });
 }
 
 /** Opens the installed-app entry point and mounts the fixture vault through the native picker. */

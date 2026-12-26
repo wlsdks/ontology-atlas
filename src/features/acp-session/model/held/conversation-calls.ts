@@ -79,10 +79,10 @@ let lookingBack: Promise<{ kind: 'told' } | { kind: 'refused'; code: string }> |
  * The agents that went on in the app while this window's page was loaded again: one of each program in
  * the open folder, for a screen to take. The others are ended: no screen would show them.
  */
-export async function lookBack(window: string, vaultRoot: string | null): Promise<{ kind: 'told'; left: readonly WentOn[] } | { kind: 'refused'; code: string }> {
+export async function lookBack(ownWindow: () => string, vaultRoot: string | null): Promise<{ kind: 'told'; left: readonly WentOn[] } | { kind: 'refused'; code: string }> {
   lookingBack ??= call('agent_conversations', {}).then(async (held) => {
     if (held.kind === 'failed') return { kind: 'refused', code: held.failure.code };
-    const mine = held.value.filter((one) => one.window === window && !heldHere.has(one.conversation));
+    const mine = held.value.filter((one) => one.window === ownWindow() && !heldHere.has(one.conversation));
     const wentOn = mine.filter((one) => one.stands !== 'no-program' && one.fix === null);
     const kept = wentOn.filter((one, at) => wentOn.findIndex((other) => isSameChat(other, one)) === at);
     const now = Date.now();
@@ -108,8 +108,8 @@ export type LeftBehind = { kind: 'told'; goesOn: WentOn | null } | { kind: 'refu
  * The conversation that this window held before its page was loaded again, where it is the one the
  * screen wants. Another one of the same program is ended: the screen would have shown it.
  */
-export async function takeLeftBehind(window: string, { runtimeId, vaultRoot, opens }: Wanted): Promise<LeftBehind> {
-  const looked = await lookBack(window, vaultRoot);
+export async function takeLeftBehind(ownWindow: () => string, { runtimeId, vaultRoot, opens }: Wanted): Promise<LeftBehind> {
+  const looked = await lookBack(ownWindow, vaultRoot);
   if (looked.kind === 'refused') return looked;
   const mine = left.find(({ runtime }) => runtime === runtimeId);
   if (!mine) return { kind: 'told', goesOn: null };
