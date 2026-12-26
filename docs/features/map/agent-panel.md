@@ -40,6 +40,9 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 
 - An open panel starts no agent. The agent starts when the person puts the cursor in the message box or
   presses one of the questions, which goes into the box unsent, or when a request or a named tool needs it.
+- Where the agent runs in a terminal of Atlas, a talk the folder already has stands there from the start, with
+  no first words before it; the next message opens its terminal. Where another agent that no panel shows runs in
+  the folder, the panel waits for the person, since going on ends that one.
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
   count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
 - Before anything starts, the picker of who answers stands beside the line that says a press on the box starts them.

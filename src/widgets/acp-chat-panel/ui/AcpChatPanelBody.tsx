@@ -77,6 +77,7 @@ import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
 import { StartFailedLine } from './chat-panel/folder-talk/StartFailedLine';
+import { useKeptTalk } from './chat-panel/folder-talk/use-kept-talk';
 import { useSeenStarting } from './chat-panel/folder-talk/use-seen-starting';
 import { TalkHead } from '@/shared/ui/agent-dock/talk-head';
 import { FirstWords } from '@/shared/ui/agent-dock/first-words';
@@ -286,6 +287,7 @@ export function AcpChatPanelBody({
     chooseModel,
     chooseMode,
     start,
+    hasKeptTalk,
     send,
     sendInvestigation,
     stopTurn: stopSessionTurn,
@@ -877,8 +879,11 @@ export function AcpChatPanelBody({
   const isUnsaid = events.every((event) => event.kind === 'notice') && isStageClear;
   const isUnbegun = folderTalk !== null && events.length === 0;
   const isAsleep = isUnbegun && folderTalk.isAsleep && sessionStatus === 'idle';
+  const isBeforeKeptTalk = useKeptTalk({
+    folderTalk, hasKeptTalk, mayLook: isAsleep && !putAway && !folderBusy, hasBegun: !isUnbegun || sessionStatus !== 'idle',
+  });
   /** Its first words stay through the start: only a download, or a request on its way, has more to say. */
-  const saysFirstWords = isUnbegun && !seatedRequestWaiting && !openingWaiting && waitingLead === null && download === null && !connectStopped && !folderBusy;
+  const saysFirstWords = isUnbegun && !isBeforeKeptTalk && !seatedRequestWaiting && !openingWaiting && waitingLead === null && download === null && !connectStopped && !folderBusy;
   /** Tried once: a second failure has the full card, with its cause and the check. */
   const isStartFailed = isUnbegun && error !== null && !failedAgain && (talk === null || isPlainStartFailure(error));
   const isStarting = connecting && !isAsleep;
@@ -974,7 +979,7 @@ export function AcpChatPanelBody({
             }}
           />
         ) : null}
-        {isUnsaid && emptyNote ? (
+        {isBeforeKeptTalk ? null : isUnsaid && emptyNote ? (
           <div data-testid="acp-chat-empty" className="agent-panel-stage-swap mt-auto">{emptyNote}</div>
         ) : saysFirstWords ? (
           <>

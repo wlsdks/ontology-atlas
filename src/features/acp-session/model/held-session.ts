@@ -131,6 +131,8 @@ export interface HeldSession {
   chooseModel: (modelId: string) => Promise<void>;
   chooseMode: (modeId: string) => Promise<void>;
   start: () => Promise<void>;
+  /** Whether `start` would show a conversation of before, and end no agent that runs beside it. Absent where a start needs the agent. */
+  hasKeptTalk?: () => Promise<boolean>;
   send: SendRequest;
   sendInvestigation: (text: string, guard: InvestigationSendGuard, shown?: string) => Promise<boolean>;
   cancel: () => void;
