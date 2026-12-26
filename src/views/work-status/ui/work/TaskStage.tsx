@@ -1,10 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { LeftBehind, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
+import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
 
 import { agentTerminalOf, hasEnded, isLeftOut, isOpen, type DeskState, type WorkDesk } from '../../model/work/work-desk';
@@ -199,9 +200,13 @@ function AgentTerminal({ task, id, terminal, name, isEndSaid, goesOn, sessionsRe
         </>
       )}
       {wasTalkShown && of && talk ? (
-        <Suspense fallback={isTalkShown ? <div className="absolute inset-0 z-1 bg-[color:var(--color-canvas)]" /> : null}>
-          <TaskConversation of={of} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} onOpenTerminal={() => choose('terminal')} nowMs={nowMs} />
-        </Suspense>
+        <>
+          {/* The conversation's own ground, so the terminal never shows for the moment it loads in. */}
+          {isTalkShown ? <div aria-hidden className="absolute inset-0 bg-[color:var(--color-canvas)]" /> : null}
+          <SilentSuspense>
+            <TaskConversation of={of} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} onOpenTerminal={() => choose('terminal')} nowMs={nowMs} />
+          </SilentSuspense>
+        </>
       ) : null}
     </div>
   );

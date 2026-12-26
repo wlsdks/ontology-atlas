@@ -57,8 +57,8 @@ function AskedThere({ ask, open }: { ask: OpenAsk | null; open: ReactNode }) {
 
 function useHelpWords(): (help: FailureHelp) => string {
   const t = useTranslations('workStatus.conversation');
-  const limit = useTranslations('acpChat.trouble.limit')('title');
-  const words = { usageLimit: limit, signIn: t('signInAgain'), payment: t('checkPayment'), tooLong: t('tooLong') };
+  const chat = useTranslations('acpChat');
+  const words = { usageLimit: chat('trouble.limit.title'), signIn: t('signInAgain'), payment: t('checkPayment'), tooLong: t('tooLong') };
   return (help) => words[help];
 }
 
