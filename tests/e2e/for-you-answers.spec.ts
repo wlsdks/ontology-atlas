@@ -115,6 +115,8 @@ const stageOf = (page: Page) => page.locator('[data-stage-phase]:not([data-stage
 const field = (page: Page) => stageOf(page).getByTestId('answer-field');
 const turnLine = (page: Page) => stageOf(page).getByTestId('for-you-turn');
 const runCard = (page: Page) => page.locator('[data-testid="work-run-card"][data-state="open"]');
+/** The folder's conversation, in the panel beside the page. */
+const panelTalk = (page: Page) => page.locator('[data-app-talk]').getByTestId('acp-chat-panel').filter({ visible: true });
 const badge = (page: Page) => page.getByTestId('app-nav-rail-badge-forYou');
 
 interface Opened {
@@ -231,7 +233,7 @@ test.describe('a question answered where it is read', () => {
     await expect(record).toHaveAccessibleDescription('A command that the conversation on Map started is still running. You can send when it ends or when you press Stop. Your text stays.');
     await field(page).press('ControlOrMeta+Enter');
     expect(await prompts(opened.harness, page), 'only the map asked something').toBe(1);
-    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+    await expect(panelTalk(page), 'the conversation stays beside it').toContainText('It is running.');
 
     runs = false;
     await expect(record, 'looked at again while it is read').toBeEnabled({ timeout: 15_000 });
@@ -242,7 +244,7 @@ test.describe('a question answered where it is read', () => {
 
   test("goes once the person has ended, from there, a command the map's agent left", async ({ page }) => {
     let runs = false;
-    const opened = await openNeedsYou(page, [LONG, SHORT], { leftRunning: () => runs });
+    const opened = await openNeedsYou(page, [LONG, SHORT], { leftRunning: () => runs, listsConversations: true });
     await leave(page);
     await askOnMap(page, opened, 'Start the dev server.');
     runs = true;
@@ -261,12 +263,24 @@ test.describe('a question answered where it is read', () => {
     const right = async (at: Locator) => { const box = (await at.boundingBox())!; return Math.round(box.x + box.width); };
     expect(await right(field(page)), 'the answer keeps to its half').toBeLessThanOrEqual(await right(stageOf(page).getByTestId('for-you-person')));
     await stageOf(page).getByTestId('for-you-stop-command').click();
+    await expect(named).toHaveCount(0);
+    runs = false;
     const record = stageOf(page).getByTestId('for-you-record');
     await expect(record).toBeEnabled();
     await expect(field(page)).toHaveValue(LONG.typed);
-    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]'), 'the talk stays without its agent').toHaveCount(1);
+    await expect(panelTalk(page), 'the talk stays without its agent').toContainText('It is running.');
     await record.click();
     await expect.poll(() => prompts(opened.harness, page)).toBe(2);
+    await finish(page, opened, LONG);
+    await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+
+    await panelTalk(page).getByRole('textbox').fill('And now?');
+    await panelTalk(page).getByTestId('acp-chat-send').click();
+    await expect.poll(() => prompts(opened.harness, page)).toBe(3);
+    const asked = (await opened.harness.snapshot(page)).calls.filter(({ method }) => method === 'session/prompt').map(({ params }) => (params as { params: { sessionId: string } }).params.sessionId);
+    expect(asked).toEqual([expect.any(String), expect.any(String), expect.any(String)]);
+    expect(asked[2], 'the talk goes on in its own conversation').toBe(asked[0]);
+    expect(asked[1]).not.toBe(asked[0]);
   });
 
   test('stays for a person who opened the document to check it, with its Undo and out of every count', async ({ page }) => {
@@ -692,7 +706,7 @@ test.describe('a question answered where it is read', () => {
     await expect(page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel')).toContainText(`Edit a concept · ${LONG.slug}`);
   });
 
-  test("See the conversation opens the answer's own, though a later answer went on in another", async ({ page }) => {
+  test("See the conversation opens the answers' own, and none of the talk in the panel", async ({ page }) => {
     const opened = await openNeedsYou(page, [LONG, SHORT], { listsConversations: true });
     await send(page, opened, LONG);
     await finish(page, opened, LONG);
@@ -702,16 +716,17 @@ test.describe('a question answered where it is read', () => {
     await opened.harness.answer(page, 'A day.');
     await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toContainText('A day.');
     await page.getByTestId('app-nav-rail-item-forYou').click();
-    // The second answer goes on in the map's conversation, whose panel then stays with no screen.
+    // The panel goes on showing the map's conversation, so the second answer goes on where the first one was given.
     await send(page, opened, SHORT);
     await finish(page, opened, SHORT);
     await expect(turnLine(page)).toHaveAttribute('data-answer-stage', 'written');
+    await expect(panelTalk(page), 'nothing in the panel is replaced').toContainText('A day.');
+    await expect(panelTalk(page)).not.toContainText(SHORT.slug);
 
     await rowOf(page, LONG).click();
     await stageOf(page).getByTestId('for-you-see-conversation').click();
     const dock = page.getByTestId('unknowns-agent-dock').getByTestId('acp-chat-panel');
     await expect(dock).toContainText(`Edit a concept · ${LONG.slug}`);
-    await expect(dock).not.toContainText(`Edit a concept · ${SHORT.slug}`);
     await expect(dock).not.toContainText('What is a launch?');
   });
 

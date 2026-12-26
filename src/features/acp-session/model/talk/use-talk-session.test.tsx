@@ -965,6 +965,20 @@ describe('a conversation of before', () => {
       expect([talk.did.ended, onWorkEnded.mock.calls]).toEqual([['terminal-7'], [[true]]]);
     });
 
+    it('is told on show while an answer is written beside it, and its end leaves the conversation as it stands', async () => {
+      const talk = standinTalk();
+      talk.next.leftRunning = { kind: 'commands', names: ['vite'] };
+      talk.keep(...running('c-8', 'terminal-8'));
+      const { now } = await panel({ resumeLatest: true, isFolderWanted: true }, talk);
+      await waitFor(() => expect(now().staysFor).toMatchObject({ work: 'running', commands: ['vite'] }));
+      expect(talk.did.ended).toEqual([]);
+      const rows = now().events.length;
+      await act(async () => now().staysFor!.end());
+      expect(talk.did.ended).toEqual(['terminal-8']);
+      expect(now()).toMatchObject({ status: 'ready', sessionId: 'c-8', staysFor: null });
+      expect(now().events).toHaveLength(rows);
+    });
+
     it('is ended once where its own panel is ending it, and not told of as unseen', async () => {
       const { talk, now, hook } = await working();
       const at = now().talk!.terminal!;

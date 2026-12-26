@@ -6,7 +6,7 @@ import { folderHolds, folderWriter } from '@/shared/lib/agent-chat/folder-holds'
 import { subscribeToOpenUndoTurns, undoTurnOpenIn } from '@/shared/lib/agent-undo';
 
 import type { FolderBusy } from '../folder-busy';
-import { folderBusyOf, keptHolder, keptPanels } from '../kept-panels';
+import { folderBusyOf, keptHolder, keptPanels, restsWithCommand } from '../kept-panels';
 import { useLookAgain } from '../use-look-again';
 
 /** Whether an answer may be sent in a folder: `stopped` is an agent waiting for the person's permission. */
@@ -64,19 +64,22 @@ export interface LeftCommand extends FolderBusy {
 
 const isLeftCommand = (busy: FolderBusy | null): busy is LeftCommand => busy?.work === 'running' || busy?.work === 'perhaps';
 
+/** One away gives the folder up; one on show keeps it only while a command it left goes on. */
+const holderBefore = (keepKey: string, rootPath: string | null) => keptHolder(keepKey, rootPath) ?? restsWithCommand(keepKey, rootPath);
+
 /**
  * What an answer sent through the conversation `keepKey` would have to end: the folder has one agent.
  * No agent works meanwhile, so everything else in the folder stays `free`.
  */
 export function leftCommandIn(rootPath: string | null, keepKey: string): LeftCommand | null {
-  const busy = folderBusyOf(keptHolder(keepKey, rootPath));
+  const busy = folderBusyOf(holderBefore(keepKey, rootPath));
   return isLeftCommand(busy) ? busy : null;
 }
 
 /** `isAnswering`: the person has written an answer to send there, so an agent at rest in the folder gives way or says why not. */
 export function useLeftCommand(rootPath: string | null, keepKey: string, isAnswering: boolean): LeftCommand | null {
   useEffect(() => (isAnswering && rootPath ? keptPanels.wantFolder(keepKey, rootPath) : undefined), [isAnswering, keepKey, rootPath]);
-  const holder = useSyncExternalStore(keptPanels.subscribe, () => keptHolder(keepKey, rootPath), () => null);
+  const holder = useSyncExternalStore(keptPanels.subscribe, () => holderBefore(keepKey, rootPath), () => null);
   const busy = folderBusyOf(holder);
   const left = isLeftCommand(busy) ? busy : null;
   useLookAgain(left?.look);

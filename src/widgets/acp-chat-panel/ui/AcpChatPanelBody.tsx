@@ -112,6 +112,7 @@ export interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   useSession?: UseSession;
   /** Its screen was left with nothing to wait for, so its agent ends unless a command it started runs. */
   leftAtRest?: boolean;
+  isFolderWanted?: boolean;
   /** Its agent ended unasked, and a command that agent had started ended with it or, where that is not `known`, may have. */
   onWorkEnded?: (known: boolean) => void;
   /** Hears the agent program start and end, and why it stays once its screen was left at rest. */
@@ -158,6 +159,7 @@ export function AcpChatPanelBody({
   job = null,
   putAway = false,
   leftAtRest,
+  isFolderWanted,
   onWorkEnded,
   onAgentUpChange,
   runtimes = [],
@@ -307,6 +309,7 @@ export function AcpChatPanelBody({
     job,
     putAway,
     leftAtRest,
+    isFolderWanted,
     onWorkEnded,
     onWorkReceipt: captureWorkReceipt,
     onTurnStarted: captureTurnStart,

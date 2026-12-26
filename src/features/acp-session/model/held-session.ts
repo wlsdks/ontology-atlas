@@ -55,6 +55,8 @@ export interface UseAcpSessionOptions {
   putAway?: boolean;
   /** With `putAway`: it was at rest when its screen was left, so the agent need not wait the ten minutes. */
   leftAtRest?: boolean;
+  /** On show, while another conversation is about to work in its folder: what it left running is told, and it stays. */
+  isFolderWanted?: boolean;
   /** The agent ended without the person being asked: a command it had started ended with it or, where that is not `known`, may have. */
   onWorkEnded?: (known: boolean) => void;
   /** An unattended caller leaves it off: none of its writes applies without a card, and it keeps the adapter's own model. */

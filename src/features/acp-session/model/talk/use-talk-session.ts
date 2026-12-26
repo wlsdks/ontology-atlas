@@ -106,7 +106,7 @@ const choicesOf = (program: TalkProgramId, currentModeId: string, { chosen, isFi
 export function useTalkSession({
   runtimeId, vaultRoot, mcpServers, readMoreServers, approvalSettleMs = 0, onWorkReceipt, onTurnStarted, captureTaskBaseline, undoableTurns = false,
   asksEachWrite = false, turnAsksEachWrite, isOutsidePlace, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix = null, rememberChoices = false, resumeLatest = false, resumeFirst = null, job = null,
-  putAway = false, leftAtRest = false, onWorkEnded, fixId = null, folderHeld = false,
+  putAway = false, leftAtRest = false, isFolderWanted = false, onWorkEnded, fixId = null, folderHeld = false,
 }: UseAcpSessionOptions, wire: TalkWire): ReturnType<UseSession> & { talk: SessionTalk } {
   const locale = useLocale();
   const program = talkProgramOf(runtimeId) ?? 'claude-code';
@@ -1086,9 +1086,9 @@ export function useTalkSession({
     restingMode();
   }, [endTerminal, restingMode]);
   const { stays, look } = useIdleStop({
-    isIdle: putAway && terminal !== null && (status === 'ready' || status === 'error') && pending === null, leftAtRest, whatRuns: leftRunning, wasTold: isToldOfCommands, end: rest,
+    isIdle: (putAway || isFolderWanted) && terminal !== null && (status === 'ready' || status === 'error') && pending === null, leftAtRest, onlyLooks: !putAway, whatRuns: leftRunning, wasTold: isToldOfCommands, end: rest,
   });
-  const staysFor = useMemo<StaysFor | null>(() => stays && { work: stays, commands, end: () => void stop(true), look }, [commands, look, stays, stop]);
+  const staysFor = useMemo<StaysFor | null>(() => stays && { work: stays, commands, end: () => void (putAway ? stop(true) : rest()), look }, [commands, look, putAway, rest, stays, stop]);
 
   useLayoutEffect(() => {
     takeRef.current = take;

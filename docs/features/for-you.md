@@ -83,11 +83,13 @@ Needs input), and the waiting count stays on its tile.
 - Nothing is sent while another Atlas agent works or waits in the folder, without a connected agent,
   when the question has left its document, or when the document cannot be read first; the page says
   which, and the words stay.
-- A sent answer runs in the conversation Review › Unverified docks, with no chat on this page. See the
-  conversation opens that dock on the answer's own conversation, though the folder has a later one; the
-  link is absent before the agent starts, and once Atlas talks to another tool in this folder. The item
-  shows the agent's last four steps and the time, with Cancel until the agent starts and Stop after;
-  the person may move on or leave. The question leaves the title bar's and the rail's counts at once.
+- A sent answer runs in the conversation Review › Unverified docks, never in the one the folder
+  chat shows beside this page: the chat keeps what it shows and waits until the answer is written. A
+  command the chat's agent left running holds the answer, named with its Stop. See the conversation
+  opens that dock on the answer's own conversation, though the folder has a later one;
+  the link is absent before the agent starts, and once Atlas talks to another tool in this folder. The
+  item shows the agent's last four steps and the time, with Cancel until the agent starts and Stop
+  after; the person may move on or leave. The question leaves the title bar's and the rail's counts at once.
   While that question, or the request its agent waits on, is open here, the page is that run's notice
   and the run card stays away; beside another item, or on another screen, the card stands.
 - Side by side, the answer and the agent's part keep one height through every stage and scroll inside
