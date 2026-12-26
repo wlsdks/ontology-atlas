@@ -3,9 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 import type { TalkLine } from "../../src/shared/contract/task-asks";
 
 import { askOf } from "./work-asks-fixture";
-import { answeredTalk, openAskOf, openTalk, person, PICTURES, SAID, shopTalk, step, stepBody, teller, words } from "./work-talk-fixture";
+import { AGENT_TERMINAL, answeredTalk, openAskOf, openTalk, person, PICTURES, SAID, shopTalk, step, stepBody, teller, words } from "./work-talk-fixture";
 import { FIVE } from "./monitor-sessions-fixture";
-import { askNow, bridgeCalls, failOnConsoleNoise } from "./work-status-bridge";
+import { askNow, bridgeCalls, failOnConsoleNoise, notDone, standsNow, talkEnds } from "./work-status-bridge";
 
 /**
  * A task's conversation over its agent's terminal, with the app's answers stubbed: what stands where, what a turn to the
@@ -17,6 +17,7 @@ failOnConsoleNoise();
 
 const talk = (page: Page) => page.getByTestId("work-talk");
 const scroller = (page: Page) => page.getByTestId("talk-scroller");
+const box = (page: Page) => page.getByTestId("talk-box-text");
 const seat = (page: Page) => page.getByTestId("talk-seat");
 const terminal = (page: Page) => page.getByTestId("work-agent").locator("textarea.xterm-helper-textarea");
 const calls = async (page: Page, command: string) => (await bridgeCalls(page)).invoked.filter((each) => each.command === command).length;
@@ -51,7 +52,7 @@ test("shows what was said and done, opens a step to its output, and folds the st
 test("turns to the terminal and back by its key and its switch, sends nothing and moves nothing", async ({ page }) => {
   await openTalk(page, { talk: shopTalk("en") });
   await expect(talk(page)).toBeVisible();
-  await expect(scroller(page)).toBeFocused();
+  await expect(box(page)).toBeFocused();
   const resizes = await calls(page, "terminal_resize");
   await scroller(page).hover();
   await page.mouse.wheel(0, -200);
@@ -62,7 +63,7 @@ test("turns to the terminal and back by its key and its switch, sends nothing an
   await expect(terminal(page)).toBeFocused();
   await page.keyboard.press("Meta+j");
   await expect(talk(page)).toBeVisible();
-  await expect(scroller(page)).toBeFocused();
+  await expect(box(page)).toBeFocused();
   expect(await scroller(page).evaluate((box) => box.scrollTop)).toBe(place);
   await page.getByTestId("talk-switch-terminal").click();
   await expect(terminal(page)).toBeFocused();
@@ -91,7 +92,7 @@ test("answers a question from the conversation, and the next one from the termin
   await tell({ kind: "ask-over", id: ask.id }, { kind: "stands", stands: "works" });
   await expect(card).toHaveCount(0);
   await expect(seat(page)).toContainText(PICTURES);
-  await expect(scroller(page), "the keyboard goes back to the conversation").toBeFocused();
+  await expect(box(page), "the keyboard goes back to the box").toBeFocused();
 
   await page.keyboard.press("Meta+j");
   const next = askOf("choice");
@@ -236,7 +237,7 @@ test("keeps a plan the person agreed to, to be read again", async ({ page }) => 
 test("counts an agent as begun once its conversation or its question is heard, whatever its own list says", async ({ page }) => {
   await openTalk(page, { talk: shopTalk("en"), more: { sessions: [] } });
   const rows = page.getByTestId("work-row");
-  await expect(rows.filter({ hasText: SAID.en.name })).toContainText("Running");
+  await expect(rows.filter({ hasText: SAID.en.name })).toContainText("Working");
   const other = rows.filter({ hasText: FIVE[0]!.name });
   await expect(other).toContainText(/Starting|Look at its terminal/);
   await askNow(page, { ...askOf("command"), id: "of-another", task: "of-another", terminal: `terminal-${FIVE[0]!.pid}` });
@@ -275,4 +276,158 @@ test("fades the words under the way back to the end, and shows code in the ink o
   expect(await mask()).toContain("linear-gradient");
   const ink = (of: string) => talk(page).locator(of).first().evaluate((each) => getComputedStyle(each).color);
   expect(await ink("pre code")).toBe(await ink("[data-testid=talk-words] p"));
+});
+
+const underWay = (page: Page) => page.getByTestId("talk-under-way");
+const notice = (page: Page) => page.getByTestId("talk-box-notice");
+const sent = async (page: Page) => (await bridgeCalls(page)).sends;
+
+test("sends what is written in the box, shows it until it is said back, and queues the next one", async ({ page }) => {
+  const now = answeredTalk("en");
+  await openTalk(page, { talk: now });
+  const tell = teller(page, now);
+  await expect(box(page)).toBeFocused();
+  await expect(seat(page), "the next message goes into the box").not.toContainText("Open the terminal");
+  await page.keyboard.type("Take the pictures again.");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("In WebKit.");
+  await page.getByTestId("talk-box-send").click();
+  await expect(box(page)).toHaveValue("");
+  await expect(box(page), "the next words go on in the box").toBeFocused();
+  await expect(underWay(page)).toHaveText("Take the pictures again.\nIn WebKit.");
+  await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
+  const [message] = await sent(page);
+  expect(message).toMatchObject({ terminal: AGENT_TERMINAL, text: "Take the pictures again.\nIn WebKit." });
+
+  await tell({ kind: "sending", message: { id: message!.id, text: message!.text, state: { kind: "entered" } } });
+  await expect(underWay(page)).toHaveCount(1);
+  await tell(
+    { kind: "sending-became", state: { kind: "sent" } },
+    { kind: "added", before: null, line: { ...line("p3", { kind: "person", text: message!.text, written: "here" }), turn: "three" } },
+    { kind: "turned", turn: { ...now.turns[0]!, id: "three", startedAt: new Date().toISOString(), endedAt: null, ended: null } },
+    { kind: "stands", stands: "works" },
+  );
+  await expect(underWay(page)).toHaveCount(0);
+  await expect(page.getByTestId("talk-person").last()).toHaveText("Take the pictures again.\nIn WebKit.");
+  await expect(page.getByTestId("work-row").filter({ hasText: SAID.en.name }).getByTestId("work-task-state")).toHaveText("Working");
+
+  await expect(page.getByTestId("talk-box-send")).toHaveCount(0);
+  await box(page).fill("And the footer.");
+  await expect(page.getByTestId("talk-box-stop")).toBeVisible();
+  await box(page).press("Enter");
+  await expect(underWay(page)).toContainText("Queued");
+  const next = (await sent(page))[1]!;
+  await tell(
+    { kind: "sending", message: { ...next, state: { kind: "sent" } } },
+    { kind: "added", before: null, line: { ...line("p4", { kind: "person", text: next.text, written: "here" }), turn: null } },
+  );
+  await expect(underWay(page)).toHaveCount(0);
+  await expect(page.locator("[data-talk-group=p4]")).toContainText("Queued");
+  expect(await calls(page, "terminal_write"), "only Rust types").toBe(0);
+});
+
+test("stops the turn from the box, and neither stops nor sends over a question", async ({ page }) => {
+  const now = shopTalk("en");
+  await openTalk(page, { talk: now });
+  const tell = teller(page, now);
+  await box(page).press("Escape");
+  await tell({ kind: "stopping", stopping: "asked" });
+  await expect(page.getByTestId("talk-box-stop")).toHaveText("Stopping");
+  await expect(page.getByTestId("talk-box-stop")).toBeDisabled();
+  await tell({ kind: "stopping", stopping: "not-told" });
+  await expect(notice(page)).toHaveText("This may not have stopped. Look at the terminal.");
+  await page.getByTestId("talk-box-stop").click();
+  await expect.poll(async () => (await bridgeCalls(page)).stops).toEqual([AGENT_TERMINAL, AGENT_TERMINAL]);
+  await tell({ kind: "stopping", stopping: null });
+
+  await box(page).fill("And the footer.");
+  const ask = askOf("command");
+  await tell({ kind: "asked", ask: openAskOf(ask) }, { kind: "stands", stands: "asks" });
+  await askNow(page, ask);
+  const card = talk(page).getByTestId("work-ask");
+  await expect(card).toBeVisible();
+  const [over, under] = [(await card.boundingBox())!, (await page.getByTestId("talk-box").boundingBox())!];
+  expect(over.y + over.height, "the question stands over the box").toBeLessThanOrEqual(under.y);
+  await box(page).press("Enter");
+  await box(page).press("Escape");
+  await expect(page.getByTestId("talk-box-send")).toBeDisabled();
+  await expect(box(page)).toHaveValue("And the footer.");
+  expect([(await sent(page)).length, (await bridgeCalls(page)).stops.length]).toEqual([0, 2]);
+});
+
+test("gives words back that were never entered, and none that may have arrived", async ({ page }) => {
+  const now = answeredTalk("en");
+  await openTalk(page, { talk: now });
+  const tell = teller(page, now);
+  await talkEnds(page, { send: notDone("talk-send-half-typed") });
+  await box(page).fill("Fix the mail.");
+  await box(page).press("Enter");
+  await expect(notice(page)).toHaveText("Not sent. You have unsent text in the terminal. Send or clear it first.");
+  await expect(box(page)).toHaveValue("Fix the mail.");
+  await page.getByTestId("talk-box-open-terminal").click();
+  await expect(terminal(page)).toBeFocused();
+  await page.keyboard.press("Meta+j");
+  await expect(notice(page), "the terminal was looked at").toHaveCount(0);
+
+  await talkEnds(page, { send: { kind: "done", did: { kind: "not-entered", why: "person-typed" } } });
+  await box(page).press("Enter");
+  await expect(underWay(page)).toContainText("Not sent, because you typed in the terminal meanwhile.");
+  await expect(box(page)).toHaveValue("");
+  const [, message] = await sent(page);
+  await tell({ kind: "sending", message: { ...message!, state: { kind: "not-entered", why: "person-typed" } } });
+  await box(page).fill("Written since.");
+  await tell({ kind: "sending", message: null });
+  await expect(box(page)).toHaveValue("Fix the mail.\n\nWritten since.");
+  await expect(underWay(page)).toHaveCount(0);
+
+  await talkEnds(page, { send: { kind: "done", did: { kind: "entered" } } });
+  await box(page).press("Enter");
+  const third = (await sent(page))[2]!;
+  await tell({ kind: "sending", message: { ...third, state: { kind: "not-told" } } });
+  await expect(underWay(page)).toContainText("This may not have arrived. Look at the terminal before sending again.");
+  await expect(box(page)).toHaveValue("");
+});
+
+test("leaves a command to the terminal, where it stands to be entered", async ({ page }) => {
+  await openTalk(page, { talk: answeredTalk("en") });
+  await talkEnds(page, { send: { kind: "done", did: { kind: "typed-only" } } });
+  await box(page).fill("/model");
+  await box(page).press("Enter");
+  await expect(talk(page)).toBeHidden();
+  await expect(terminal(page)).toBeFocused();
+  await page.keyboard.press("Meta+j");
+  await expect(box(page)).toHaveValue("");
+  await expect(underWay(page)).toHaveCount(0);
+});
+
+test("keeps a draft with its task through another task, another screen and the terminal", async ({ page }) => {
+  await openTalk(page, { talk: shopTalk("en") });
+  const back = async () => page.getByTestId("work-row").filter({ hasText: SAID.en.name }).getByRole("button").first().click();
+  await box(page).fill("Half a thought");
+  await page.keyboard.press("Meta+j");
+  await page.keyboard.press("Meta+j");
+  await expect(box(page)).toHaveValue("Half a thought");
+  await page.getByTestId("work-row").first().getByRole("button").first().click();
+  await expect(box(page)).toHaveCount(0);
+  await back();
+  await expect(box(page)).toHaveValue("Half a thought");
+  await page.getByTestId("app-nav-rail").getByRole("link", { name: "Wiki" }).click();
+  await expect(box(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(box(page)).toHaveValue("Half a thought");
+  const kept = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
+  expect(kept, "nothing of it is stored").not.toContain("Half a thought");
+});
+
+test("tells in the row of a task that is not open how its agent stands, and leaves one never heard to the list", async ({ page }) => {
+  await openTalk(page, { talk: shopTalk("en") });
+  const other = page.getByTestId("work-row").filter({ hasText: FIVE[0]!.name });
+  const of = { task: "other", terminal: `terminal-${FIVE[0]!.pid}` };
+  await standsNow(page, { ...of, hears: "not-yet", stands: "answered", turnEndedAt: new Date().toISOString() });
+  await expect(other.locator("[data-glyph]")).toHaveAttribute("data-glyph", "works");
+  await standsNow(page, { ...of, hears: "yes", stands: "answered", turnEndedAt: new Date(Date.now() - 120_000).toISOString() });
+  await expect(other.locator("[data-glyph]")).toHaveAttribute("data-glyph", "done");
+  await expect(other.getByTestId("work-task-state")).toHaveText("finished 2 min ago");
+  await standsNow(page, { ...of, hears: "yes", stands: "asks-elsewhere", turnEndedAt: null });
+  await expect(other.locator("[data-glyph]")).toHaveAttribute("data-glyph", "waits");
 });

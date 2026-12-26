@@ -36,7 +36,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         monitor={monitorOf()}
         list={{ rows: shown, elsewhere }}
         chosen={open?.chosen ?? null}
-        chosenStands={open?.stands}
+        standsOf={() => open?.stands ?? null}
         isNewShown={false}
         continuesThere={continuesThere}
         state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
@@ -197,14 +197,15 @@ describe('the row of the open task', () => {
     [{ is: 'failed', atMs: nowMs - 120_000 }, 'stopped', /^failed · 2 min ago$/],
     [{ is: 'failed', atMs: null }, 'stopped', /failed|error/i],
     [{ is: 'stopped' }, 'stopped', /^Stopped/],
+    [{ is: 'works' }, 'works', /./],
   ])('says what its conversation says, whatever Monitor read: %o', (stands, glyph, words) => {
     drawList([taskRow(atWork())], null, null, {}, { chosen: startedTask.id, stands });
     expect(said()[0]).toBe(glyph);
     expect(said()[1]).toMatch(words);
   });
 
-  it('says nothing of it in the rows that are not open', () => {
-    drawList([taskRow(atWork())], null, null, {}, { chosen: 'another', stands: { is: 'done', atMs: nowMs } });
-    expect(said()[0]).toBe('works');
+  it('says it of a row that is not open too', () => {
+    drawList([taskRow(atWork())], null, null, {}, { chosen: 'another', stands: { is: 'done', atMs: nowMs - 120_000 } });
+    expect(said()).toEqual(['done', 'finished 2 min ago']);
   });
 });

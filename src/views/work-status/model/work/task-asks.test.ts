@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 
-import type { GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
+import type { AgentStanding, GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
 
 import { answeredIn, choiceOf, createTaskAsks, isAnsweredUnseen, isFoldedNow, NO_DRAFT, picking, writingOwn, type Sending, type TaskAsksParts } from './task-asks';
 
@@ -128,4 +128,17 @@ it('stands over an open file only for the requests the person had shown', () => 
   expect([isFolded(false), isFolded(true)]).toEqual([false, true]);
   at.asks.fold('task');
   expect(isFolded(false)).toBe(true);
+});
+
+it('holds how each agent that can be heard stands, until it is heard no more', () => {
+  const at = begun();
+  const standing = (terminal: string, stands: AgentStanding['stands']): AgentStanding => ({ task: 'task', terminal, hears: 'yes', stands, turnEndedAt: null });
+  at.reader().onSnapshot({ asks: [], standings: [standing('a', 'works'), standing('b', 'works')] });
+  at.reader().onItem({ kind: 'stands', standing: standing('a', 'asks') });
+  at.reader().onItem({ kind: 'left', terminal: 'b' });
+  expect(at.asks.read().standings).toEqual({ a: standing('a', 'asks') });
+  at.reader().onSnapshot({ asks: [], standings: [standing('c', 'works')] });
+  expect(Object.keys(at.asks.read().standings)).toEqual(['c']);
+  at.reader().onFailed();
+  expect(at.asks.read().standings).toEqual({});
 });

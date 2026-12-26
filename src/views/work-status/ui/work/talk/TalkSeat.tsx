@@ -84,12 +84,12 @@ function SeatLine({ seat, nowMs, open }: { seat: Exclude<Seat, null>; nowMs: num
       return <StateLine glyph="works" hasButton={seat.silentSince !== null} end={seat.silentSince === null ? null : <><span data-testid="talk-silent">{t('silent', { time: clock(Date.parse(seat.silentSince)) })}</span>{open}</>}>{ofScreen('group.working')}</StateLine>;
     case 'answered':
       return (
-        <StateLine glyph="done" hasButton end={<>{seat.files > 0 ? <span>{t('turnFiles', { count: seat.files })}</span> : null}{seat.files > 0 && seat.lines ? <Figures lines={seat.lines} /> : null}{open}</>}>
+        <StateLine glyph="done" end={seat.files > 0 ? <><span>{t('turnFiles', { count: seat.files })}</span>{seat.lines ? <Figures lines={seat.lines} /> : null}</> : null}>
           <span>{t('answered', { time: clock(Date.parse(seat.at)) })}</span>
           {seat.tookMs === null ? null : <span className={TERTIARY}>{t('took', { duration: ageWords(stepAgeOf(0, seat.tookMs, 'active').text) })}</span>}
         </StateLine>
       );
-    case 'stopped': return <StateLine glyph="stopped" hasButton end={open}>{ofScreen('startWork.stopped')}</StateLine>;
+    case 'stopped': return <StateLine glyph="stopped">{ofScreen('startWork.stopped')}</StateLine>;
     case 'failed':
       return (
         <StateLine glyph="stopped" hasButton end={open}>
@@ -129,7 +129,7 @@ export function TalkSeat({ talk, nowMs, onOpenTerminal }: { talk: TalkView; nowM
     <>
       <p role="status" className="sr-only">{said}</p>
       {seat === null ? null : (
-        <div data-testid="talk-seat" data-is={seat.is} className="@container flex min-h-0 flex-col rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)]">
+        <div data-testid="talk-seat" data-is={seat.is} className={cn('@container flex min-h-0 flex-col', seat.is === 'asksThere' && 'rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)]')}>
           <SeatLine seat={seat} nowMs={nowMs} open={<Button size="xs" variant="outline" data-testid="talk-open-terminal" onClick={onOpenTerminal}>{t('open')}</Button>} />
         </div>
       )}

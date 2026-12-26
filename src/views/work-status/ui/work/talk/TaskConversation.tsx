@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useTranslations } from 'use-intl';
 
 import { spelledOut } from '@/features/acp-session';
+import { isTurnOpen, MessagesUnderWay, TalkBox, talkBoxes, useTalkBox } from '@/features/talk-box';
 import type { TalkView } from '@/shared/contract/task-asks';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
 import { cn } from '@/shared/lib/cn';
@@ -94,6 +95,16 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
     look();
     loadEarlier();
   }, [isHere, isShown, restore, stay, look, loadEarlier, store, of, scrollerRef, columnRef]);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const box = useTalkBox({ boxKey: of.task, terminal: of.terminal, talk: store, onOpenTerminal });
+  const goesOut = box.state.outgoing?.id;
+  useEffect(() => {
+    if (goesOut) follow();
+  }, [goesOut, follow]);
+  useEffect(() => {
+    if (!isShown) talkBoxes.looked(of.task);
+  }, [isShown, of]);
   // Whoever writes goes on at the end, wherever they read before.
   const heldBefore = useRef<TalkView | null>(null);
   useEffect(() => {
@@ -105,7 +116,7 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
     if (isShown && answered) seenAnswers.set(of.terminal, answered);
   }, [isShown, answered, of]);
 
-  const focusTalk = useCallback(() => scrollerRef.current?.focus({ preventScroll: true }), [scrollerRef]);
+  const focusTalk = useCallback(() => boxRef.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     const focused = document.activeElement;
     // The terminal had the keyboard, or was to get it from the task's row that was pressed, or nothing has it any more.
@@ -119,8 +130,10 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
     scroller.scrollTop += group.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12;
   };
   const card = shownInTalk(answer);
+  const isAsked = answer.asks.length > 0;
+  const queued = new Set(talk && isTurnOpen(talk) ? talk.lines.filter(({ turn, body }) => turn === null && body.kind === 'person').map(({ id }) => id) : []);
   return (
-    <div data-testid="work-talk" data-work-talk hidden={!isShown} className={cn('absolute inset-0 z-1 min-h-0 flex-col bg-[color:var(--color-canvas)]', isShown && 'flex')}>
+    <div ref={panelRef} data-testid="work-talk" data-work-talk hidden={!isShown} className={cn('absolute inset-0 z-1 min-h-0 flex-col bg-[color:var(--color-canvas)]', isShown && 'flex')}>
       <div className="relative flex min-h-45 flex-1 flex-col">
         <ChatTranscriptPane
           listRef={scrollerRef}
@@ -140,7 +153,8 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
         >
           <div ref={columnRef} className={cn(COLUMN_CLASS, 'flex flex-col gap-8 pb-5 pt-6 [overflow-anchor:none]')}>
             {talk && isSomethingMissingAbove(talk, isEarlierLost) ? <p data-testid="talk-earlier" className="text-body leading-body text-[color:var(--color-text-secondary)]">{t('earlier')}</p> : null}
-            <TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder>
+            <TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder>
+            {talk ? <MessagesUnderWay box={box} view={talk} /> : null}
           </div>
         </ChatTranscriptPane>
         {pinned ? (
@@ -150,9 +164,10 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
         ) : null}
         {file ? <div className="absolute inset-0 z-10">{file}</div> : null}
       </div>
-      <div className={cn(COLUMN_CLASS, 'flex min-h-0 flex-none shrink flex-col pb-4 pt-2')}>
+      <div className={cn(COLUMN_CLASS, 'flex min-h-0 flex-none shrink flex-col gap-2 pb-4 pt-2')}>
         {isShown ? <TaskAnswer view={answer} terminal={null} focusBelow={focusTalk} titleRef={titleRef} focusFile={focusFile} /> : null}
         {talk && (card === null || card === 'late') ? <TaskFolder value={folder}><TalkSeat talk={talk} nowMs={nowMs} onOpenTerminal={onOpenTerminal} /></TaskFolder> : null}
+        {talk ? <TalkBox box={box} view={talk} isAsked={isAsked} inputRef={boxRef} panelRef={panelRef} /> : null}
       </div>
     </div>
   );
