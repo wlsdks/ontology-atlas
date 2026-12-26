@@ -843,5 +843,44 @@
       "removed": "削除",
       "closed": "{name}を閉じました。変更したファイルの一覧からもう一度開けます。"
     }
+  },
+  "conversation": {
+    "view": {
+      "talk": "会話",
+      "terminal": "ターミナル",
+      "terminalHint": "同じClaude Codeをターミナルで表示します"
+    },
+    "first": "ここで答えると会話が開きます。このフォルダを信頼するなら、Yesを選んでください。最初はNoが選ばれているので、Enterだけを押すとClaude Codeが終わります。",
+    "inTerminal": "Claude Codeがターミナルで質問しています。",
+    "open": "ターミナルを開く",
+    "off": "この会話はターミナルでだけ見られます。",
+    "offByHooks": "Claude Codeの設定でフックがオフになっているため、この会話はターミナルでだけ見られます。",
+    "silent": "{time}以降の新着なし",
+    "earlier": "以前の会話はここにありません。ターミナルを見てください。",
+    "gap": "{from}から{to}までの会話はここにありません。ターミナルを見てください。",
+    "gapAround": "{time}ごろの会話の一部がここにありません。ターミナルを見てください。",
+    "answeredThere": "ターミナルに戻りました",
+    "asked": "依頼",
+    "refused": "拒否",
+    "answered": "{time}に回答完了",
+    "took": "所要{duration}",
+    "failedAt": "{time}にエラーで停止",
+    "signInAgain": "ターミナルでもう一度ログインしてください。",
+    "checkPayment": "アカウントの支払い状況を確認してください。",
+    "tooLong": "会話が長くなりすぎました。",
+    "turnFiles": "今回{count, number}ファイル",
+    "changedFiles": "{count, number}ファイル変更",
+    "ranCommands": "コマンド{count, number}件実行",
+    "readFiles": "{count, number}ファイル読取",
+    "usedTools": "ツール使用{count, number}回",
+    "andMore": "ほか{count, number}件",
+    "failedCount": "{count, number}件失敗",
+    "ran": "実行",
+    "changed": "変更",
+    "read": "読取",
+    "failed": "失敗",
+    "keptEnd": "最後の{count, number}行だけが残っています。",
+    "keptEndCut": "最後の部分だけが残っています。",
+    "allWords": "すべて表示"
   }
 }

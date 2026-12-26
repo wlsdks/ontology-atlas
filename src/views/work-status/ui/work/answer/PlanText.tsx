@@ -7,7 +7,7 @@ import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 
 import { drawsWhole } from '../../../model/work/plan-letters';
 
-const Address = ({ of }: { of: string }) => <span className="wrap-anywhere text-[color:var(--color-text-tertiary)]"> ({of})</span>;
+export const Address = ({ of }: { of: string }) => <span className="wrap-anywhere text-[color:var(--color-text-tertiary)]"> ({of})</span>;
 
 /** A plan leads nowhere and loads nothing: each address is there to be read. */
 const PLAN_COMPONENTS: Components = {

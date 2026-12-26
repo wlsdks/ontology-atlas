@@ -11,15 +11,17 @@ const CODE_LINE = 18 / 16;
 const END_SPACE = 12 / 16;
 
 export interface AnswerCover {
-  height: number;
+  /** `null`: as tall as its content, or as its place lets it be. */
+  height: number | null;
   /** Of the asked text. */
-  text: number;
+  text: number | null;
   isCut: boolean;
   /** How far the terminal moves down: the empty rows at its end make room for the ones the card covers. */
   shift: number;
 }
 
 export interface AnswerParts {
+  text: RefObject<HTMLElement | null>;
   head: RefObject<HTMLElement | null>;
   body: RefObject<HTMLElement | null>;
   foot: RefObject<HTMLElement | null>;
@@ -27,11 +29,16 @@ export interface AnswerParts {
 
 /**
  * How far the card reaches down over the terminal, in whole rows of it: the program keeps its size, so nothing it
- * drew moves. `isCode`: the text is cut on a whole row of it.
+ * drew moves. `isCode`: the text is cut on a whole row of it. Without a terminal under it the card takes what its place gives.
  */
-export function useAnswerCover(terminal: OpenTerminal, { head: headRef, body: bodyRef, foot: footRef }: AnswerParts, isCode: boolean): AnswerCover | null {
+export function useAnswerCover(terminal: OpenTerminal | null, { text: textRef, head: headRef, body: bodyRef, foot: footRef }: AnswerParts, isCode: boolean): AnswerCover | null {
   const [cover, setCover] = useState<AnswerCover | null>(null);
   const measure = useCallback(() => {
+    if (!terminal) {
+      const text = textRef.current;
+      const isCut = text !== null && text.scrollHeight > text.clientHeight + 1;
+      return setCover((before) => (before?.isCut === isCut ? before : { height: null, text: null, isCut, shift: 0 }));
+    }
     const grid = terminal.grid();
     if (!grid || !headRef.current || !bodyRef.current || !footRef.current) return;
     const sizes = { head: headRef.current.offsetHeight, body: bodyRef.current.offsetHeight, foot: footRef.current.offsetHeight };
@@ -42,16 +49,16 @@ export function useAnswerCover(terminal: OpenTerminal, { head: headRef, body: bo
     const text = !isCut ? sizes.body : isCode ? textHeight(height, sizes.head, sizes.foot, rootFontPx() * CODE_LINE) : room;
     const shift = Math.max(0, Math.min(rows, grid.rows - grid.lastRow - 1)) * grid.rowHeight;
     setCover((before) => (before?.height === height && before.text === text && before.isCut === isCut && before.shift === shift ? before : { height, text, isCut, shift }));
-  }, [terminal, headRef, bodyRef, footRef, isCode]);
+  }, [terminal, textRef, headRef, bodyRef, footRef, isCode]);
   // What is written in the card changes its size, so each drawing is measured; an equal size draws nothing again.
   useLayoutEffect(measure);
-  useLayoutEffect(() => terminal.onGrid(measure), [terminal, measure]);
+  useLayoutEffect(() => terminal?.onGrid(measure), [terminal, measure]);
   // A plan can turn to its source by itself.
   useLayoutEffect(() => {
     const observer = new ResizeObserver(measure);
-    if (bodyRef.current) observer.observe(bodyRef.current);
+    for (const part of [bodyRef.current, terminal ? null : textRef.current]) if (part) observer.observe(part);
     return () => observer.disconnect();
-  }, [measure, bodyRef]);
+  }, [measure, bodyRef, textRef, terminal]);
   return cover;
 }
 
