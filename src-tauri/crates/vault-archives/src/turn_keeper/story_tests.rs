@@ -124,6 +124,7 @@ impl Story {
         let rewrote = Rewrote {
             path: "n.md",
             before: Some(&before),
+            before_is: BeforeIs::AsItStood,
             after: &after,
         };
         let (rewrote, receipts) = match ended.kind {

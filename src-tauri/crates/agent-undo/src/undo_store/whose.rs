@@ -13,7 +13,7 @@ use super::{UndoStore, over_the_persons};
 use crate::agent_window::SplitByTime;
 use crate::content_store::ContentStore;
 use crate::conversation_record::{ConversationRecord, GroupFile, id_of_a_doubt};
-use crate::told_turn::{Began, NotTheAgents, ToldTurn, ToldWrite, Whose, WhyCannotTell};
+use crate::told_turn::{BeforeIs, Began, NotTheAgents, ToldTurn, ToldWrite, Whose, WhyCannotTell};
 use crate::vault_scan::{below_any, tracks};
 
 /// Of one file, while a call that may have written it has not said what it wrote.
@@ -22,6 +22,7 @@ pub(super) struct OpenQuestion {
     before: Option<String>,
     before_mode: Option<u32>,
     writes: Vec<ToldWrite>,
+    seen: BTreeSet<String>,
     /// The record holds the change as that until it is judged.
     doubt: Option<String>,
 }
@@ -29,12 +30,41 @@ pub(super) struct OpenQuestion {
 struct Asked {
     file: GroupFile,
     writes: Vec<ToldWrite>,
+    /// What earlier looks found in it, while a call went on that may have written it.
+    seen: BTreeSet<String>,
+    /// The text of the copy, whatever the person saved in Atlas since.
+    stood: Option<String>,
+}
+
+impl Asked {
+    fn new(file: GroupFile) -> Self {
+        Self {
+            stood: file.before.clone(),
+            file,
+            writes: Vec::new(),
+            seen: BTreeSet::new(),
+        }
+    }
+
+    /// Whether words are gone that no tool of the agent wrote, and neither text of the change shows them.
+    fn hides_somebodys(&self) -> bool {
+        let is_shown = |text: &Option<String>| {
+            [&self.file.before, &self.file.after, &self.stood].contains(&text)
+                || (self.writes.iter()).any(|write| write.replaced.after == *text)
+        };
+        let is_seen_gone = |text: &String| !is_shown(&Some(text.clone()));
+        let is_told_gone = |write: &ToldWrite| !is_shown(&write.replaced.before);
+        self.writes.iter().any(is_told_gone)
+            || self.stood.is_some() && self.seen.iter().any(is_seen_gone)
+    }
 }
 
 #[derive(Default)]
 pub(super) struct Judged {
     pub(super) agents: Vec<GroupFile>,
     others: Vec<GroupFile>,
+    /// Whose words are gone and stand in neither text of a change.
+    hides_others: BTreeSet<String>,
     cannot_tell: Vec<(GroupFile, WhyCannotTell)>,
     /// What was told of them is judged only once no call can say more.
     open: Vec<(Asked, WhyCannotTell)>,
@@ -100,14 +130,10 @@ impl UndoStore {
                 after: stands(path),
                 before_mode: version.and_then(|version| version.mode),
             };
-            let writes = Vec::new();
-            Asked { file, writes }
+            Asked::new(file)
         };
         let mut asked: BTreeMap<String, Asked> = (rescanned.changed.iter())
-            .map(|file| {
-                let (file, writes) = (file.clone(), Vec::new());
-                (file.path.clone(), Asked { file, writes })
-            })
+            .map(|file| (file.path.clone(), Asked::new(file.clone())))
             .collect();
         for path in &rescanned.kept_changing {
             asked
@@ -119,6 +145,8 @@ impl UndoStore {
                 .entry(path.clone())
                 .or_insert_with(|| as_it_stands(path));
             again.file.before.clone_from(&question.before);
+            again.stood.clone_from(&question.before);
+            again.seen.clone_from(&question.seen);
             again.file.before_mode = question.before_mode;
             again.writes.clone_from(&question.writes);
         }
@@ -166,30 +194,44 @@ impl Judged {
     }
 
     fn judge(&mut self, asked: Asked, told: &ToldTurn, content: &ContentStore) {
-        let Asked { file, writes } = asked;
-        match told.whose(&file, &writes) {
-            Whose::TheAgents { since, .. } if since == file.before => self.agents.push(file),
-            Whose::TheAgents { since, before_it } => {
+        let whose = told.whose(&asked.file, &asked.writes);
+        let hides_somebodys = asked.hides_somebodys();
+        let file = asked.file;
+        match whose {
+            Whose::TheAgents { since, .. } if since == file.before => {
+                if hides_somebodys {
+                    self.hides_others.insert(file.path.clone());
+                }
+                self.agents.push(file);
+            }
+            Whose::TheAgents {
+                since,
+                since_is,
+                before_it,
+            } => {
                 let is_kept = since.as_ref().is_none_or(|hash| content.keeps(hash));
                 if !is_kept {
                     // What the tool wrote over is known by its hash alone, so it cannot be put back.
                     let why = WhyCannotTell::OverTheAgents;
                     return self.not_the_agents(file, NotTheAgents::CannotTell(why));
                 }
-                self.agents.push(GroupFile {
+                let of_the_agent = GroupFile {
                     before: since.clone(),
                     ..file.clone()
-                });
+                };
+                match since_is {
+                    BeforeIs::AsItStood => self.agents.push(of_the_agent),
+                    BeforeIs::ItsWordsAlone => {
+                        let why = WhyCannotTell::ToolWithoutProof;
+                        self.cannot_tell.push((of_the_agent, why));
+                    }
+                }
                 let after = since;
                 self.not_the_agents(GroupFile { after, ..file }, before_it);
             }
             Whose::Not(_) if file.before == file.after => {
-                let is_somebodys = |text: &Option<String>| {
-                    *text != file.before && writes.iter().all(|one| one.replaced.after != *text)
-                };
-                let mut written_over = writes.iter().map(|one| &one.replaced.before);
-                if written_over.any(is_somebodys) {
-                    self.others.push(file);
+                if hides_somebodys {
+                    self.hides_others.insert(file.path);
                 }
             }
             Whose::Not(whose) => self.not_the_agents(file, whose),
@@ -209,6 +251,7 @@ impl Judged {
         let is_doubted = |(asked, _): &(Asked, _)| asked.file.before != asked.file.after;
         !(self.agents.is_empty()
             && self.others.is_empty()
+            && self.hides_others.is_empty()
             && self.cannot_tell.is_empty()
             && self.withdrawn.is_empty())
             || self.open.iter().any(is_doubted)
@@ -244,19 +287,27 @@ impl Judged {
             }
         }
         let by_others = by_others.into_iter().map(|file| file.path);
+        let by_others = by_others.chain(self.hides_others.iter().cloned());
         record.note_changed_by_others(turn, by_others.collect());
     }
 
     /// Once the record is written.
     pub(super) fn into_open_questions(self, turn: u32) -> BTreeMap<String, OpenQuestion> {
         let open = self.open.into_iter().map(|(asked, _)| {
-            let Asked { file, writes } = asked;
+            let Asked {
+                file,
+                writes,
+                mut seen,
+                ..
+            } = asked;
+            seen.extend(file.after.clone());
             let is_doubted = file.before != file.after;
             let question = OpenQuestion {
                 doubt: is_doubted.then(|| id_of_a_doubt(turn, &file)),
                 before: file.before,
                 before_mode: file.before_mode,
                 writes,
+                seen,
             };
             (file.path, question)
         });

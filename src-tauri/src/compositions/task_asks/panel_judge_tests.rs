@@ -218,13 +218,20 @@ impl Talk {
 
     /// The files Atlas asks about, as it cannot tell who changed them.
     fn doubts(&self) -> Vec<String> {
+        let doubts = self.cannot_tell();
+        let doubts = doubts.as_array().unwrap().iter();
+        let mut files: Vec<String> = doubts
+            .map(|doubt| doubt["path"].as_str().unwrap().to_owned())
+            .collect();
+        files.sort();
+        files
+    }
+
+    fn cannot_tell(&self) -> Value {
         let vault = self.desk.vault();
         let (store, _) = crate::vault::store_of(vault.to_str().unwrap()).unwrap();
         let changes = store.changes(self.asked["id"].as_str().unwrap()).unwrap();
-        let doubts = changes.cannot_tell.into_iter();
-        let mut files: Vec<String> = doubts.map(|doubt| doubt.file.path).collect();
-        files.sort();
-        files
+        serde_json::to_value(changes.cannot_tell).unwrap()
     }
 
     /// With what the tool answers.
@@ -269,38 +276,23 @@ fn what_a_command_may_have_changed_is_asked_about_and_what_stood_before_it_is_le
 }
 
 #[test]
-fn a_write_over_words_that_were_saved_while_it_waited_goes_back_to_those_words() {
-    for tool in ["Write", "Edit", "NotebookEdit"] {
-        let talk = Talk::opened(|_| {});
-        let note = talk.desk.vault().join("note.md");
-        fs::write(&note, "one\ntwo\n").unwrap();
-        talk.prompts("write");
-        let (person_s, after) = ("one\ntwo\nthe person's\n", "one\nthree\nthe person's\n");
-        let (input, response) = match tool {
-            "Write" => (
-                json!({ "file_path": note, "content": after }),
-                json!({ "type": "update", "content": after, "originalFile": person_s }),
-            ),
-            "Edit" => (
-                json!({ "file_path": note, "old_string": "two", "new_string": "three" }),
-                json!({ "originalFile": person_s }),
-            ),
-            _ => (
-                json!({ "notebook_path": note, "new_source": "three" }),
-                json!({ "original_file": person_s, "updated_file": after }),
-            ),
-        };
-        let call = calls(tool, &input);
-        talk.judged(call.clone());
-        talk.saves("note.md", person_s);
-        talk.saves("note.md", after);
-        talk.ends_with(&call, response);
-        talk.stops();
-        assert_eq!(talk.changed(), ["note.md"], "{tool}");
-        assert_eq!(talk.left_alone(), ["note.md"], "{tool}");
-        talk.undoes();
-        assert_eq!(fs::read_to_string(note).unwrap(), person_s, "{tool}");
-    }
+fn an_edit_over_words_that_were_saved_while_it_waited_goes_back_to_those_words() {
+    let talk = Talk::opened(|_| {});
+    let note = talk.desk.vault().join("note.md");
+    fs::write(&note, "one\ntwo\n").unwrap();
+    talk.prompts("write");
+    let person_s = "one\ntwo\nthe person's\n";
+    let input = json!({ "file_path": note, "old_string": "two", "new_string": "three" });
+    let call = calls("Edit", &input);
+    talk.judged(call.clone());
+    talk.saves("note.md", person_s);
+    talk.saves("note.md", "one\nthree\nthe person's\n");
+    talk.ends_with(&call, json!({ "originalFile": person_s }));
+    talk.stops();
+    assert_eq!(talk.changed(), ["note.md"]);
+    assert_eq!(talk.left_alone(), ["note.md"]);
+    talk.undoes();
+    assert_eq!(fs::read_to_string(note).unwrap(), person_s);
 }
 
 #[test]
@@ -326,6 +318,38 @@ fn a_write_over_a_text_it_does_not_tell_whole_is_asked_about() {
         talk.stops();
         assert!(talk.changed().is_empty(), "{stood:?}");
         assert_eq!(talk.doubts(), ["note.md"], "{stood:?}");
+    }
+}
+
+/// The answer says the words with plain line ends, and the file it wrote whole no longer tells how they ended.
+#[test]
+fn words_under_a_whole_write_are_asked_about_where_nothing_says_how_their_lines_ended() {
+    let whole = json!({ "type": "update", "content": "two\n", "originalFile": "one\nmine\n" });
+    let of_a_notebook = json!({ "original_file": "one\nmine\n", "updated_file": "two\n" });
+    for (saved, tool, file, told) in [
+        ("one\r\nmine\r\n", "Write", "file_path", &whole),
+        ("one\nmine\n", "Write", "file_path", &whole),
+        (
+            "one\nmine\n",
+            "NotebookEdit",
+            "notebook_path",
+            &of_a_notebook,
+        ),
+    ] {
+        let talk = Talk::opened(|_| {});
+        let note = talk.desk.vault().join("note.md");
+        fs::write(&note, "one\n").unwrap();
+        talk.prompts("write");
+        let call = calls(tool, &json!({ file: note, "content": "two\n" }));
+        talk.judged(call.clone());
+        talk.saves("note.md", saved);
+        talk.saves("note.md", "two\n");
+        talk.ends_with(&call, told.clone());
+        talk.stops();
+        assert!(talk.changed().is_empty(), "{tool} {saved:?}");
+        assert_eq!(talk.doubts(), ["note.md"], "{tool} {saved:?}");
+        let before = &talk.cannot_tell()[0]["before"]["text"];
+        assert_eq!(before, "one\nmine\n", "{tool} {saved:?}");
     }
 }
 

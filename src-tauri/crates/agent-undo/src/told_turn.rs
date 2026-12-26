@@ -31,7 +31,16 @@ pub struct Replaced {
     /// Below the folder.
     pub path: String,
     pub before: Option<String>,
+    pub before_is: BeforeIs,
     pub after: Option<String>,
+}
+
+/// How much of the text that a tool wrote over is known.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BeforeIs {
+    AsItStood,
+    /// Without how its lines ended, or whether it had a byte order mark.
+    ItsWordsAlone,
 }
 
 /// Why nobody can tell who made a change.
@@ -93,6 +102,7 @@ pub(crate) enum Whose {
     /// The agent's from `since` on. Where that is not what stood before, `before_it` says who wrote it.
     TheAgents {
         since: Option<String>,
+        since_is: BeforeIs,
         before_it: NotTheAgents,
     },
     Not(NotTheAgents),
@@ -259,8 +269,16 @@ impl ToldTurn {
         let Some(start) = start_of(&writes, file.after.as_deref()) else {
             return Whose::Not(self.can_be_of(&file.path, |_| true));
         };
+        let in_words_alone = |one: &&Replaced| {
+            one.before.as_deref() == start.text && one.before_is == BeforeIs::ItsWordsAlone
+        };
         Whose::TheAgents {
             since: start.text.map(str::to_owned),
+            since_is: if writes.iter().any(in_words_alone) {
+                BeforeIs::ItsWordsAlone
+            } else {
+                BeforeIs::AsItStood
+            },
             before_it: if start.is_over_an_earlier_write {
                 NotTheAgents::CannotTell(WhyCannotTell::OverTheAgents)
             } else {
@@ -407,6 +425,7 @@ mod tests {
         Replaced {
             path: "a.md".into(),
             before: hash(before),
+            before_is: BeforeIs::AsItStood,
             after: hash(after),
         }
     }
@@ -423,8 +442,11 @@ mod tests {
     }
 
     fn since(text: &str, before_it: NotTheAgents) -> Whose {
-        let since = hash(text);
-        Whose::TheAgents { since, before_it }
+        Whose::TheAgents {
+            since: hash(text),
+            since_is: BeforeIs::AsItStood,
+            before_it,
+        }
     }
 
     const fn doubt(why: WhyCannotTell) -> Whose {

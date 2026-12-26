@@ -158,10 +158,10 @@ pub enum RunsStill {
 }
 
 impl Running {
-    /// What was started by an agent under `program`, which is the shell of its terminal. One look at the
-    /// processes for at most `limit`, on the thread of the caller.
+    /// What was started by an agent under `program`, which is the shell of its terminal. A new look at
+    /// the processes for at most `limit`, on the thread of the caller.
     pub fn commands_under(&self, program: ProcessKey, limit: Duration) -> RunsStill {
-        let Known::Yes(table) = tauri::async_runtime::block_on(self.machine.processes(limit))
+        let Known::Yes(table) = tauri::async_runtime::block_on(self.machine.processes_anew(limit))
         else {
             return RunsStill::NotKnown;
         };
@@ -307,6 +307,35 @@ mod tests {
         assert_eq!(names, ["bash", "cargo", "vite"]);
         let refusing = ScriptedProcesses::unlisted(Unlisted::Refused);
         assert_eq!(left_under(70, refusing), RunsStill::NotKnown);
+    }
+
+    /// A page asks as it is about to end the terminal, and the list that all share may be a second old.
+    #[test]
+    fn a_command_that_began_since_the_last_listing_is_named() {
+        let computer = ScriptedProcesses::running(
+            PERSON,
+            vec![process(70, 1, "zsh"), process(71, 70, "claude")],
+        );
+        let runtime = tauri::async_runtime::handle();
+        let machine = MachineFacts::of(runtime.inner(), computer.clone(), script_name);
+        let running = Running {
+            agents: Arc::new(NoAgents),
+            machine,
+            data_folder: None,
+            indexes: PageIndexes::default(),
+        };
+        let shell = ProcessKey::fixture(70);
+        assert_eq!(running.commands_under(shell, LIMIT), RunsStill::Nothing);
+        for (shell, program, name) in [(73, 74, "vite"), (75, 76, "cargo")] {
+            computer.start(process(shell, 71, "zsh"));
+            computer.starts_a_session(shell);
+            computer.start(process(program, shell, name));
+        }
+        let RunsStill::Commands(mut names) = running.commands_under(shell, LIMIT) else {
+            panic!("two run");
+        };
+        names.sort();
+        assert_eq!(names, ["cargo", "vite"]);
     }
 
     /// Shared for a second, and told with its reason while newer listings miss.

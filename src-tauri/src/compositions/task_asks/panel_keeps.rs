@@ -11,7 +11,8 @@ use terminal_host::{CallEnd, KeepsTurns, LeftText, MayWrite, Stands};
 
 use crate::claude_calls::text_after;
 use crate::turn_keeper::{
-    CallMay, LeftRunning, OPEN_ELSEWHERE, ReceiptsFile, Rewrote, TextThere, TurnKeeper, text_there,
+    BeforeIs, CallMay, LeftRunning, OPEN_ELSEWHERE, ReceiptsFile, Rewrote, TextThere, TurnKeeper,
+    text_there,
 };
 
 pub(super) struct Keeps {
@@ -70,6 +71,7 @@ impl Keeps {
 #[derive(Debug, PartialEq, Eq)]
 struct Texts {
     before: Option<String>,
+    before_is: BeforeIs,
     after: String,
 }
 
@@ -88,11 +90,6 @@ struct Form {
 }
 
 impl Form {
-    const PLAIN: Self = Self {
-        is_marked: false,
-        line_end: "\n",
-    };
-
     /// `None` where its lines end in more than one way.
     fn of(text: &str) -> Option<Self> {
         let is_marked = text.starts_with(BYTE_ORDER_MARK);
@@ -126,7 +123,11 @@ fn texts(judged: &JudgedWrite, call: &ToolCall, stands: &TextThere) -> Option<Te
         };
         let LeftText(after) = judged.leaves.as_ref()?;
         let after = after.to_string();
-        return Some(Texts { before, after });
+        return Some(Texts {
+            before,
+            before_is: BeforeIs::AsItStood,
+            after,
+        });
     };
     let after_an_edit = |now: Option<&str>| text_after(&call.tool, &call.input, now);
     // An edit leaves the ends of the lines as they were, so what it left has them still.
@@ -137,29 +138,37 @@ fn texts(judged: &JudgedWrite, call: &ToolCall, stands: &TextThere) -> Option<Te
         }
         _ => None,
     };
-    let before = match (&wrote.over, &judged.stands) {
+    let spelled = |told: &str| match left_in(told) {
+        Some(form) => (Some(form.gives(told)), BeforeIs::AsItStood),
+        None => (Some(told.to_owned()), BeforeIs::ItsWordsAlone),
+    };
+    let (before, before_is) = match (&wrote.over, &judged.stands) {
         (WroteOver::NotSaid, _) | (WroteOver::Text(_), Stands::NotRead) => return None,
-        (WroteOver::NoFile, _) => None,
+        (WroteOver::NoFile, _) => (None, BeforeIs::AsItStood),
         (WroteOver::Text(told), Stands::Text(LeftText(text))) => {
             let (known, left_in) = (Form::of(text), left_in(told));
             if plain(text) == plain(told) {
                 // Somebody changed the ends alone, before the tool or after it.
                 let is_kept = known.is_none() || left_in.is_none_or(|left| Some(left) == known);
-                Some(is_kept.then(|| text.to_string())?)
+                (
+                    Some(is_kept.then(|| text.to_string())?),
+                    BeforeIs::AsItStood,
+                )
             } else {
-                let form = left_in.or_else(|| known.filter(|known| *known == Form::PLAIN))?;
-                Some(form.gives(told))
+                spelled(told)
             }
         }
-        (WroteOver::Text(told), Stands::NoFile) => {
-            Some(left_in(told).map_or_else(|| told.clone(), |form| form.gives(told)))
-        }
+        (WroteOver::Text(told), Stands::NoFile) => spelled(told),
     };
     let after = match &wrote.leaves {
         Some(leaves) => leaves.clone(),
         None => after_an_edit(before.as_deref())?,
     };
-    Some(Texts { before, after })
+    Some(Texts {
+        before,
+        before_is,
+        after,
+    })
 }
 
 impl KeepsTurns for Keeps {
@@ -212,6 +221,7 @@ impl KeepsTurns for Keeps {
         let rewrote = texts.as_ref().map(|(judged, texts)| Rewrote {
             path: &judged.path,
             before: texts.before.as_deref(),
+            before_is: texts.before_is,
             after: &texts.after,
         });
         let receipts = self.receipts.as_mut().map(ReceiptsFile::new_ones);

@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use agent_undo::{AgentWindow, Replaced, ToldTurn, UndoStore};
-pub use agent_undo::{CallMay, LeftRunning, TextThere, text_there};
+pub use agent_undo::{BeforeIs, CallMay, LeftRunning, TextThere, text_there};
 use granted_vault::begin_turn;
 
 mod receipts;
@@ -27,6 +27,7 @@ pub struct Rewrote<'a> {
     pub path: &'a str,
     /// `None` where there was no file.
     pub before: Option<&'a str>,
+    pub before_is: BeforeIs,
     pub after: &'a str,
 }
 
@@ -104,6 +105,7 @@ impl TurnKeeper {
         let written = receipts.written.into_iter().map(|receipt| Replaced {
             path: receipt.path,
             before: receipt.before,
+            before_is: BeforeIs::AsItStood,
             after: receipt.after,
         });
         self.told.receipts(written, receipts.finished_calls);
@@ -134,6 +136,7 @@ impl TurnKeeper {
         Some(Replaced {
             path: rewrote.path.to_owned(),
             before: before.transpose().ok()?,
+            before_is: rewrote.before_is,
             after: Some(store.keep_copy(rewrote.after).ok()?),
         })
     }
