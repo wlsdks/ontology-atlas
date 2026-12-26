@@ -3,8 +3,8 @@
   "ask": {
     "title": "允许使用 {app} 吗？",
     "who": "{agent} 说这项工作需要它。",
-    "once": "<name>仅本次对话</name>：对话结束后会再次询问。",
-    "always": "<name>始终允许</name>：这台 Mac 上的所有智能体以后都能使用。只有在一次请求中切换应用时才会再次询问。",
+    "once": "<name>“仅本次对话”</name>：对话结束后会再次询问。",
+    "always": "<name>“始终允许”</name>：这台 Mac 上的所有智能体以后都能使用。只有在一次请求中切换应用时才会再次询问。",
     "real": "点按是真实的。点按发送就会立即发送，不会每次点按都询问。",
     "sends": "智能体读到的文字会发送给开发 {maker} 的公司。",
     "takeOff": "可以随时在智能体 › Mac 应用中移除。",
@@ -22,7 +22,7 @@
   },
   "atWork": {
     "title": "正在 {app} 中工作",
-    "time": "已进行 {elapsed}，上次操作在 {last}前"
+    "time": "已进行 {elapsed}，上次操作在 {last} 前"
   },
   "elapsed": {
     "seconds": "{seconds} 秒",

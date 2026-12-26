@@ -205,8 +205,9 @@ test.describe("the question before an app is used", () => {
     await openChat(page);
     await request(page, "메모의 회의록을 메일로 보내 줘");
     await desk.tell({ kind: "asks", ask: asks({ app: MAIL, alsoRead: NOTES }) });
-    const card = page.getByRole("group", { name: "Mail도 함께 쓰게 할까요?" });
-    await expect(card).toContainText("Claude Agent가 메모를 읽은 뒤 Mail에서 누르려고 해요.");
+    const card = page.getByRole("group", { name: "Mail 앱도 함께 쓰게 할까요?" });
+    await expect(card).toContainText("Claude Agent가 메모를 읽은 뒤 Mail 앱에서 누르려고 해요.");
+    await expect(card).toContainText("메모에서 읽은 글이 Mail 앱으로 나갈 수 있어요.");
     await expect(card.getByRole("button")).toHaveText(["거절", "이번 요청만"]);
     await card.getByRole("button", { name: "이번 요청만" }).click();
     await expect(card).toHaveCount(0);

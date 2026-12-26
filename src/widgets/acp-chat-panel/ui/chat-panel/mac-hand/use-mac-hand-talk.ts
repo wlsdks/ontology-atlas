@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { pressHand, recordsByTurn, useHandState, useParticle, type HandAnswer, type HandAsk, type HandAtWork, type HandRecord, type TurnOfRecords } from '@/features/mac-hand';
+import { recordsByTurn, stopHand, useAppInSentence, useHandState, type HandAnswer, type HandAsk, type HandAtWork, type HandRecord, type TurnOfRecords } from '@/features/mac-hand';
 import type { AcpEvent } from '@/features/acp-session';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import { sleep } from '@/shared/lib/scheduling/sleep';
@@ -48,7 +48,7 @@ function turnsOf(events: readonly AcpEvent[], beganAt: ReadonlyMap<string, numbe
 /** What the hand asks, does and did in the conversation on screen, and the lines Atlas sends its agent after the person's answer. */
 export function useMacHandTalk({ canHave, sessionId, events, busy, status, resting, isHeld, lastUserEventId, send, reopen, onWordsBack }: MacHandTalkOptions) {
   const t = useTranslations('macHandTalk');
-  const particle = useParticle();
+  const inSentence = useAppInSentence();
   const state = useHandState();
   const has = canHave && state?.isOffered === true;
   const here = has && sessionId !== null ? state : null;
@@ -92,7 +92,8 @@ export function useMacHandTalk({ canHave, sessionId, events, busy, status, resti
     });
   }, [isHeld, line, messages, onWordsBack, reopen, resting, send, status]);
   const onAnswered = (asked: HandAsk, answer: HandAnswer, sends: boolean) => {
-    if (sends && answer !== 'refuse') setLine({ text: t('sent.allowed', { app: asked.app.name, object: particle(asked.app.name, 'object') }), after: messages });
+    const said = inSentence(asked.app);
+    if (sends && answer !== 'refuse') setLine({ text: t('sent.allowed', { app: said.app, josa: said.object }), after: messages });
   };
   const onGoOn = (sends: boolean) => {
     if (sends) setLine({ text: t('sent.goOn'), after: messages });
@@ -107,7 +108,7 @@ export function useMacHandTalk({ canHave, sessionId, events, busy, status, resti
     if (stoppingRef.current) return;
     stoppingRef.current = true;
     setIsStopping(true);
-    void Promise.race([pressHand('hand_stop', { conversation }), sleep(HAND_STOPS_WITHIN_MS)]).finally(() => {
+    void Promise.race([stopHand(conversation), sleep(HAND_STOPS_WITHIN_MS)]).finally(() => {
       stoppingRef.current = false;
       setIsStopping(false);
       stopTurn();

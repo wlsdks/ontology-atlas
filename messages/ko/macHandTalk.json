@@ -1,7 +1,7 @@
 {
   "note": "이 컴퓨터의 {runtime}에서 실행돼요. 읽은 내용은 {runtime} 제공 회사로 전송되고, Atlas에는 Mac 앱에서 한 일만 30일 남아요.",
   "ask": {
-    "title": "{app}{object} 쓰게 할까요?",
+    "title": "{app}{josa} 쓰게 할까요?",
     "who": "{agent}가 이 일에 필요하다고 했어요.",
     "once": "<name>이번 대화만</name>: 대화가 끝나면 다시 물어봐요.",
     "always": "<name>계속 허용</name>: 이 Mac의 모든 에이전트가 앞으로도 쓸 수 있어요. 한 요청에서 앱을 옮겨 갈 때만 다시 물어봐요.",
@@ -10,8 +10,8 @@
     "takeOff": "에이전트 › Mac 앱에서 언제든 뺄 수 있어요.",
     "also": {
       "title": "{app}도 함께 쓰게 할까요?",
-      "who": "{agent}가 {read}{object} 읽은 뒤 {app}에서 누르려고 해요.",
-      "carries": "{read}에서 읽은 글이 {app}{direction} 나갈 수 있어요."
+      "who": "{agent}가 {read}{josa} 읽은 뒤 {app}에서 누르려고 해요.",
+      "carries": "{read}에서 읽은 글이 {app}{josa} 나갈 수 있어요."
     }
   },
   "answer": {
@@ -30,13 +30,13 @@
     "hours": "{hours}시간 {minutes}분"
   },
   "front": {
-    "title": "지금 {app}{object} 쓰고 있어서 기다려요",
+    "title": "지금 {app}{josa} 쓰고 있어서 기다려요",
     "detail": "다른 앱으로 가면 에이전트가 화면을 다시 보고 이어 가요.",
     "goOn": "쓰는 동안에도 계속"
   },
   "permission": {
     "title": "macOS에서 Atlas Hand가 꺼져 있어요",
-    "missing": "macOS에서 {app}{subject} 아직 빠져 있어요",
+    "missing": "macOS에서 {app}{josa} 아직 빠져 있어요",
     "detail": "아직 아무것도 누르지 않았어요. 켜면 시작해요.",
     "begun": "켜면 이어서 해요.",
     "ask": "시스템 설정 열기"
@@ -50,13 +50,13 @@
     "key": "{part} 키 누름"
   },
   "became": {
-    "shows": "‘{what}’{subject} 보여요",
+    "shows": "‘{what}’{josa} 보여요",
     "changed": "화면이 바뀌었어요",
     "nothing": "아직 바뀐 것이 안 보여요",
     "unknown": "확인하지 못했어요"
   },
   "sent": {
-    "allowed": "{app}{object} 써도 돼요. 이어서 해 주세요.",
+    "allowed": "{app}{josa} 써도 돼요. 이어서 해 주세요.",
     "goOn": "이어서 해 주세요. 화면을 먼저 다시 보고, 마지막에 누른 것은 되풀이하지 마세요."
   },
   "pressFailed": "끝내지 못했어요. 다시 눌러 주세요.",

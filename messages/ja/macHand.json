@@ -15,7 +15,7 @@
   "addNamed": "{app}を追加",
   "remove": "外す",
   "removeNamed": "{app}を外す",
-  "today": "今日 {time}",
+  "today": "今日{time}",
   "permission": {
     "allowed": "macOSで許可されています",
     "off": "macOSでオフになっています",
@@ -70,7 +70,7 @@
       "detail": "エージェントが読んだ文字は、そのAIを作った会社に送信されます。パスワード欄は読みません。"
     }
   },
-  "yesterday": "昨日 {time}",
+  "yesterday": "昨日{time}",
   "trouble": {
     "picks-of-a-newer-atlas": "この一覧は、より新しいAtlasが保存しました。Atlasをアップデートすると、また表示されます。",
     "picks-not-readable": "選んだアプリの一覧を読み込めませんでした。Atlasを再起動してください。",

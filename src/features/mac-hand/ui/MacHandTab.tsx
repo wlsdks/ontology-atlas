@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
+import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { call } from '@/shared/lib/atlas-client/call';
 import { cn } from '@/shared/lib/cn';
 import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
@@ -11,7 +12,7 @@ import { PAGE_FRAME_FORM, PAGE_LEDE } from '@/shared/ui/tokens/page-frame';
 import type { AppRow, AppsFound, LastTurn, PickRow } from '../contract';
 import { useHandPress } from '../model/use-hand-press';
 import { useHandState } from '../model/use-hand-state';
-import { useParticle, useTimeOfDay } from '../model/use-hand-words';
+import { useAppInSentence, useTimeOfDay } from '../model/use-hand-words';
 import { AppIcon } from './AppIcon';
 import { HandFailure } from './HandFailure';
 
@@ -59,13 +60,13 @@ export function MacHandTab() {
 /** Only an app the person picked needs macOS, so nothing asks before the first one. */
 function PermissionNotice({ picks, hand }: { picks: readonly PickRow[]; hand: Press }) {
   const t = useTranslations('macHand.permission');
-  const particle = useParticle();
+  const inSentence = useAppInSentence();
   const missing = picks.find(({ permission }) => permission === 'this-app-not');
   const isOff = picks.some(({ permission }) => permission === 'off');
   if (!isOff && !missing) return null;
   // An app has a last turn only where the hand was on before.
   const words = isOff ? (picks.some(({ last }) => last !== null) ? 'gone' : 'setUp') : 'missing';
-  const app = missing?.name ?? '';
+  const app = inSentence(missing ?? { name: '' });
   return (
     <section
       data-testid="mac-hand-permission"
@@ -73,11 +74,11 @@ function PermissionNotice({ picks, hand }: { picks: readonly PickRow[]; hand: Pr
       className="flex items-center justify-between gap-6 rounded-panel border border-[color:var(--color-amber-source-a25)] bg-[color:var(--color-amber-source-a08)] p-5 @max-[40rem]/page:flex-col @max-[40rem]/page:items-start @max-[40rem]/page:gap-4"
     >
       <div className="min-w-0 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
-        <h3 className={HEADING}>{words === 'missing' ? t('missing.title', { app, subject: particle(app, 'subject') }) : t(`${words}.title`)}</h3>
-        <p className="mt-1">{words === 'missing' ? t('missing.detail', { app, object: particle(app, 'object') }) : t(`${words}.detail`)}</p>
+        <h3 className={HEADING}>{words === 'missing' ? t('missing.title', { app: app.app, josa: app.subject }) : t(`${words}.title`)}</h3>
+        <p className="mt-1">{words === 'missing' ? t('missing.detail', { app: app.app, josa: app.object }) : t(`${words}.detail`)}</p>
         <p className="mt-1">{t('keepOff')}</p>
       </div>
-      <Button className="shrink-0" data-testid="mac-hand-permission-ask" busy={hand.pressing === 'permission'} onClick={() => void hand.press('permission', 'hand_permission_ask', {})}>{t('ask')}</Button>
+      <Button className="shrink-0" data-testid="mac-hand-permission-ask" busy={hand.pressing === 'permission'} onClick={() => void hand.press('permission', () => offerAndPress('hand_permission_ask', {}))}>{t('ask')}</Button>
     </section>
   );
 }
@@ -115,14 +116,14 @@ function Picked({ pick, hand }: { pick: PickRow; hand: Press }) {
   const key = `remove:${pick.id}`;
   return (
     <Row app={pick} detail={t(`permission.${pick.permission}`)} aside={pick.last ? lastTurn(pick.last) : null}>
-      <Button variant="outline" size="sm" data-testid={`mac-hand-remove-${pick.id}`} aria-label={t('removeNamed', { app: pick.name })} busy={hand.pressing === key} onClick={() => void hand.press(key, 'hand_unpick', { id: pick.id })}>
+      <Button variant="outline" size="sm" data-testid={`mac-hand-remove-${pick.id}`} aria-label={t('removeNamed', { app: pick.name })} busy={hand.pressing === key} onClick={() => void hand.press(key, () => offerAndPress('hand_unpick', { id: pick.id }))}>
         {t('remove')}
       </Button>
     </Row>
   );
 }
 
-/** `앱에 보였어요, 오늘 오후 2:14`; from before yesterday the day alone. */
+/** What it came to and when; from before yesterday the day alone. */
 function useLastTurn() {
   const t = useTranslations('macHand');
   const format = useFormatter();
@@ -187,7 +188,7 @@ function ToPick({ app, hand }: { app: AppRow; hand: Press }) {
   const key = `add:${app.id}`;
   return (
     <Row app={app} detail={null}>
-      <Button variant="outline" size="sm" data-testid={`mac-hand-add-${app.id}`} aria-label={t('addNamed', { app: app.name })} busy={hand.pressing === key} onClick={() => void hand.press(key, 'hand_pick', { id: app.id })}>
+      <Button variant="outline" size="sm" data-testid={`mac-hand-add-${app.id}`} aria-label={t('addNamed', { app: app.name })} busy={hand.pressing === key} onClick={() => void hand.press(key, () => offerAndPress('hand_pick', { id: app.id }))}>
         {t('add')}
       </Button>
     </Row>

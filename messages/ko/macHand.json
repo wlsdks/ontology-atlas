@@ -30,8 +30,8 @@
       "detail": "다시 켤 때까지 에이전트는 어떤 앱도 보거나 누르지 못해요. 고른 앱과 기록은 그대로 있어요."
     },
     "missing": {
-      "title": "macOS에서 {app}{subject} 아직 빠져 있어요",
-      "detail": "시스템 설정의 Atlas Hand에 {app}{object} 추가하면 쓸 수 있어요."
+      "title": "macOS에서 {app}{josa} 아직 빠져 있어요",
+      "detail": "시스템 설정의 Atlas Hand에 {app}{josa} 추가하면 쓸 수 있어요."
     },
     "keepOff": "Ontology Atlas가 목록에 있어도 끈 채로 두세요. 켜면 Atlas 터미널의 모든 명령이 다른 앱을 누를 수 있어요.",
     "ask": "시스템 설정 열기"

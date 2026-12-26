@@ -3,19 +3,27 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 
-/** The particles a sentence may need after a name; empty in a language that has none. */
+import { appInSentence } from './app-in-sentence';
+
+/** An app as every sentence of the hand names it, with its particles. */
+export function useAppInSentence() {
+  const locale = useLocale();
+  return (app: { name: string }) => appInSentence(app.name, locale);
+}
+
+/** The particle after a part or a text on the screen; empty in a language that has none. */
 export function useParticle() {
   const locale = useLocale();
   return (word: string, kind: Parameters<typeof josa>[1]) => (locale === 'ko' ? josa(word, kind) : '');
 }
 
-/** A clock time as the reader writes it: `오후 2:14`, `2:14 PM`. */
+/** A clock time as the reader writes it, `2:14 PM`. */
 export function useTimeOfDay() {
   const format = useFormatter();
   return (moment: string) => format.dateTime(new Date(moment), { hour: 'numeric', minute: '2-digit' });
 }
 
-/** `19초`, `3분 20초`. */
+/** `19s`, `3m 20s`. */
 export function useElapsed() {
   const t = useTranslations('macHandTalk.elapsed');
   return (ms: number) => {

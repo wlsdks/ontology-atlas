@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { Button } from '@/shared/ui';
 import { ComposerStop } from '@/shared/ui/agent-dock/chat-composer';
 
 import type { HandAtWork, HandStep, PickRow } from '../contract';
 import { useHandPress } from '../model/use-hand-press';
-import { useElapsed, useParticle } from '../model/use-hand-words';
+import { useAppInSentence, useElapsed, useParticle } from '../model/use-hand-words';
 import { AppIcon } from './AppIcon';
 import { HandFailure } from './HandFailure';
 
@@ -33,29 +34,30 @@ export interface MacHandStripProps {
 /** Over the message box while an agent works in an app: which app, for how long, its last steps, and the one Stop. */
 export function MacHandStrip({ work, pick, isStopping, onStop, onGoOn }: MacHandStripProps) {
   const t = useTranslations('macHandTalk');
-  const particle = useParticle();
+  const inSentence = useAppInSentence();
   const elapsed = useElapsed();
   const now = useNow();
   const { press, pressing, failure } = useHandPress();
   const { app, waits, steps } = work;
+  const said = inSentence(app);
   const heading = {
-    front: { title: t('front.title', { app: app.name, object: particle(app.name, 'object') }), detail: t('front.detail') },
+    front: { title: t('front.title', { app: said.app, josa: said.object }), detail: t('front.detail') },
     permission: {
-      title: pick?.permission === 'this-app-not' ? t('permission.missing', { app: app.name, subject: particle(app.name, 'subject') }) : t('permission.title'),
+      title: pick?.permission === 'this-app-not' ? t('permission.missing', { app: said.app, josa: said.subject }) : t('permission.title'),
       detail: steps.length === 0 ? t('permission.detail') : t('permission.begun'),
     },
     working: {
-      title: t('atWork.title', { app: app.name }),
+      title: t('atWork.title', { app: said.app }),
       detail: t('atWork.time', { elapsed: elapsed(now - Date.parse(work.beganAt)), last: elapsed(now - Date.parse(work.lastActAt)) }),
     },
   }[waits === 'front' || waits === 'permission' ? waits : 'working'];
   const goOnInFront = async () => {
-    const went = await press('go-on', 'hand_go_on', { conversation: work.conversation, whileInFront: true });
+    const went = await press('go-on', () => offerAndPress('hand_go_on', { conversation: work.conversation, whileInFront: true }));
     if (went) onGoOn(went.did.send);
   };
   return (
     <section
-      aria-label={t('atWork.title', { app: app.name })}
+      aria-label={t('atWork.title', { app: said.app })}
       data-testid="mac-hand-strip"
       data-waits={waits}
       className="-mx-[var(--card-pad)] -mt-[var(--card-pad)] mb-[var(--card-pad)] flex flex-col gap-3 rounded-t-card border-b border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[var(--card-pad)]"
@@ -76,7 +78,7 @@ export function MacHandStrip({ work, pick, isStopping, onStop, onGoOn }: MacHand
       {waits === 'front' ? (
         <Button variant="outline" size="sm" className="w-fit" data-testid="mac-hand-go-on-in-front" busy={pressing === 'go-on'} onClick={() => void goOnInFront()}>{t('front.goOn')}</Button>
       ) : waits === 'permission' ? (
-        <Button size="sm" className="w-fit" data-testid="mac-hand-permission-ask" busy={pressing === 'permission'} onClick={() => void press('permission', 'hand_permission_ask', {})}>{t('permission.ask')}</Button>
+        <Button size="sm" className="w-fit" data-testid="mac-hand-permission-ask" busy={pressing === 'permission'} onClick={() => void press('permission', () => offerAndPress('hand_permission_ask', {}))}>{t('permission.ask')}</Button>
       ) : null}
       <HandFailure sentence={failure} />
     </section>
@@ -94,7 +96,7 @@ function Step({ step }: { step: HandStep }) {
       <span className="truncate text-[color:var(--color-text-primary)]">{isTextSaid ? t('step.write', { text }) : t(act === 'write' ? 'step.set' : `step.${act}`, { part })}</span>
       <span className="truncate text-[color:var(--color-text-secondary)]">
         {/* An act on its way has come to nothing yet. */}
-        {became === 'sent' ? null : became === 'changed' && what !== null ? t('became.shows', { what, subject: particle(what, 'subject') }) : t(`became.${became}`)}
+        {became === 'sent' ? null : became === 'changed' && what !== null ? t('became.shows', { what, josa: particle(what, 'subject') }) : t(`became.${became}`)}
       </span>
     </li>
   );
