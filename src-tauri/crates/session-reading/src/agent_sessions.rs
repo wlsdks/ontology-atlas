@@ -79,6 +79,18 @@ pub fn holds_conversation(_: &Path, _: &Path, _: &[uuid::Uuid]) -> bool {
     false
 }
 
+/// No panel goes on with a kept talk on this system.
+#[cfg(not(unix))]
+pub fn keeps_conversation(_: &[PathBuf], _: &Path, _: &Path) -> bool {
+    false
+}
+
+/// As above: no kept talk is looked for.
+#[cfg(not(unix))]
+pub fn conversations_in(_: &Path, _: &Path) -> Vec<(uuid::Uuid, PathBuf)> {
+    Vec::new()
+}
+
 /// A list's start is cut to the second its process start is told in, and a clock can step.
 const START_SLACK_SECONDS: i64 = 2;
 
