@@ -31,7 +31,7 @@
     "why": {
       "sinceACommand": "Changed while a command ran, or after it: by the command, by you or by another program.",
       "overTheAgents": "The agent wrote these, and they were changed again after that: by a formatter, by you or by another program.",
-      "toolWithoutProof": "A tool that may have changed these was cut off, or does not say what it writes.",
+      "toolWithoutProof": "A tool of the agent changed these, or may have, and did not tell Atlas everything. The earlier text may hold words you saved.",
       "notHeard": "Changed in a turn of which Atlas did not hear everything.",
       "byAnEarlierAtlas": "Listed by an earlier version of Atlas, which noted no reason."
     },

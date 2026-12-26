@@ -459,6 +459,17 @@ describe('Changed this conversation', () => {
       expect(said).toEqual(reasons.map(([, words]) => words).toReversed());
     });
 
+    it('show the words the person saved before a tool wrote the whole file over them', async () => {
+      holding([unsure({ why: 'tool-without-proof', before: { kind: 'text', text: 'one\nwords of the person\n' }, after: { kind: 'text', text: 'one\nof the agent\n' } })]);
+      show();
+      await openRow();
+      const list = screen.getByTestId('agent-undo-cannot-tell');
+      expect(list).toHaveTextContent('The earlier text may hold words you saved.');
+      expect(list).toHaveTextContent('Earlier line: words of the person');
+      expect(list).toHaveTextContent('Line now: of the agent');
+      expect(within(list).getByTestId('agent-undo-cannot-tell-button')).toBeEnabled();
+    });
+
     it('go back together only after a second press, which leaves what cannot be compared or is held', async () => {
       const store = holding([...many(2), unsure({ id: 'new', change: 'created', before: { kind: 'no-file' } }), unsure({ id: 'held', heldBack: 'laterWrite' }), unsure({ id: 'long', after: { kind: 'too-long' } }), unsure({ id: 'back', undone: true })]);
       show();

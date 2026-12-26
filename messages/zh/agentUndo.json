@@ -31,7 +31,7 @@
     "why": {
       "sinceACommand": "在命令运行期间或之后发生了变化：可能是命令、你或其他程序改动的。",
       "overTheAgents": "智能体写入之后又被改动：可能是格式化工具、你或其他程序改动的。",
-      "toolWithoutProof": "可能改动它们的工具中途被中断，或者不会说明自己写了什么。",
+      "toolWithoutProof": "智能体的工具改动了或可能改动了它们，但没有把全部情况告诉 Atlas。之前的内容里可能有你保存的文字。",
       "notHeard": "在 Atlas 没有收到全部信息的一轮中发生了变化。",
       "byAnEarlierAtlas": "由较早版本的 Atlas 列出，没有记录原因。"
     },
