@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
 import { mapConversationKey, useRequestGivenBack } from "@/widgets/acp-chat-panel";
 
@@ -18,10 +20,15 @@ export function useTalkRequestsGivenBack({ vaultRoot, runtimeId, askedKey = null
   setRequest: TalkRuntimes["setAgentOpeningRequest"];
   onAskedGivenBack?: (nonce: number) => void;
 }): void {
+  // Its code may come after the request it is to send, and in development React unmounts and mounts a
+  // new tree once: a request there from the start would be given back by nobody leaving.
+  const [isSettled, setSettled] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- known only once the mount is over
+  useEffect(() => setSettled(true), []);
   useRequestGivenBack({
     vaultRoot,
     keepKey: askedKey ?? (vaultRoot && mapConversationKey(vaultRoot, runtimeId ?? "")),
-    request: ownKey === null ? request : null,
+    request: isSettled && ownKey === null ? request : null,
     nameOf: ({ shown, text }) => shown ?? (askedKey === null ? null : askedLabel) ?? text,
     onGivenBack: (nonce) => {
       setRequest((current) => (current?.nonce === nonce ? null : current));

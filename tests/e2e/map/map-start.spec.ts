@@ -63,6 +63,22 @@ test('a code folder shows its own folders, and the agent\'s reading and its stop
   await expect(page.getByTestId('map-start-build')).toBeEnabled();
 });
 
+test('a talk whose code does not come says so, and one press later the first request is on its way', async ({ page }) => {
+  const TALK_CODE = /\/TalkPiece[^/]*\.(?:tsx|js)/;
+  await page.route(TALK_CODE, (route) => route.abort());
+  const harness = await openCodeAsItIs(page);
+  const prompts = async () => (await harness.snapshot(page)).calls.filter(({ method }) => method === 'session/prompt').length;
+  await page.getByTestId('map-start-build').click();
+  await expect(page.getByText('This panel could not be opened.')).toBeVisible();
+  expect(await prompts()).toBe(0);
+  await page.unroute(TALK_CODE);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByTestId('acp-chat-panel')).toBeVisible();
+  await expect(page.getByTestId('acp-chat-panel').locator('[data-acp-entry="user"]')).toHaveCount(1);
+  await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'drawing');
+  expect(await prompts()).toBe(1);
+});
+
 test('a question asked on an empty map is not called a first map', async ({ page }) => {
   await openCodeAsItIs(page);
   await page.getByTestId(MAP_CHAT_DOOR).click();

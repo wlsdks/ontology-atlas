@@ -34,7 +34,8 @@ export function useTalkPiece({ hasPlace, isOpen, locale }: { hasPlace: boolean; 
     let isWanted = true;
     const load = () => void loadTalkPiece(locale).then(
       (loaded) => { if (isWanted) setPiece(() => loaded); },
-      (reason: unknown) => { if (isWanted) setFailure(reason instanceof Error ? reason : new Error(String(reason))); },
+      // Nobody waited for one fetched ahead: opening the panel fetches it again.
+      (reason: unknown) => { if (isWanted && isOpen) setFailure(reason instanceof Error ? reason : new Error(String(reason))); },
     );
     const withdraw = isOpen ? undefined : whenIdle(load);
     if (isOpen) load();
