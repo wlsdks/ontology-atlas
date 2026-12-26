@@ -80,7 +80,7 @@ All of it with Claude Code 2.1.358 on Linux and a stand-in for the model; the ru
 
 ## Rules that keep it safe
 
-1. **A message is sent when Claude Code says so**, not when Atlas pressed Enter. No word back within 3 seconds: the text returns to the box and rule 8 of the flow speaks.
+1. **A message is sent when Claude Code says so**, not when Atlas pressed Enter. No word back within 3 seconds after Enter: the message stays, marked "not confirmed", and the line of step 8 in the flow stands under it. It may have been taken, so the text does not go back into the box, where a second Enter would send it twice. Only a text that was never entered goes back.
 2. **Enter only behind the person's own words.** After pasting, Atlas looks whether the end of the message stands in the terminal's input line. In a menu it does not, and an Enter there would choose something. Then nothing is pressed.
 3. **One text at a time.** If the person typed in the terminal since the last message, the panel does not send: the two would join, as seen in the run. The box says "You have unsent words in the terminal".
 4. **A message that begins with `/` opens the terminal** with it typed and not sent, since most commands draw a menu.
@@ -100,7 +100,8 @@ Website: none. Windows and Linux: none, as for Work's terminals.
 | Working, answering | lines as they come, one line on what runs now | stop, write the next one |
 | Asks for leave; asks to choose | the card | answer here or in the terminal |
 | Asks something without a hook | `inTerminal` | open the terminal |
-| Not taken in 3 seconds | `notTaken`; the text is back in the box | open the terminal |
+| Never entered | `notTaken`; the text is back in the box | open the terminal |
+| Entered, no word back in 3 seconds | `notConfirmed` under the message | open the terminal |
 | Hooks are switched off, or a settings file of the person's is given | `off`; the terminal is the view | use the terminal |
 | Reports stopped in the middle | `silent` and the time of the last word; never "done" | open the terminal |
 | Claude Code ended; continued after a restart | Work's own strip; after Continue the earlier talk, or `earlier` | go on |
@@ -116,6 +117,7 @@ Under `workStatus.conversation`. No content-designer has judged it.
 | `first` | over the terminal, first start | Answer Claude Code's first question here. Then the conversation opens. |
 | `inTerminal`, `open` | over the box | Claude Code is asking something in the terminal. · Open the terminal |
 | `notTaken` | over the box | This message was not sent. The terminal needs a look first. |
+| `notConfirmed` | under the message | Not confirmed. Look in the terminal before you send it again. |
 | `halfTyped` | over the box | You have unsent words in the terminal. |
 | `off` | over the terminal | The conversation cannot show here, because hooks are switched off in your Claude Code. The terminal works as usual. |
 | `silent` | over the box | Nothing heard from Claude Code since {time}. |
@@ -230,3 +232,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-25: the owner wants no test that waits for days. Slice 0 stays one day and measures by itself; slice 4 waits for what the panel can do and not for weeks. How slice 0 is run now stands here.
 - 2026-12-25: slice 0 measured, and every line with a figure passed: slices 1 to 3 are built in order. Rule 7 now names the one question that waited, a background agent's. Part 2 counted 370 messages and answers, most of them from scripts.
 - 2026-12-25: slice 1 built. What the real Claude Code taught: "Yes" in the terminal does not end a hook that waits, so any key or click there takes the requests back, and the card says that it goes on in the terminal, since Atlas cannot see how it was answered. The hook is `/bin/zsh`, which opens a socket by itself. An allowed plan returns to asking for each edit; without that, Claude Code goes back to the mode before the plan.
+- 2026-12-26: a message with no word back after Enter is "not confirmed" and no longer "not sent": whether it was taken is not known. How the panel is built is decided by measuring two ways (record `0dfee3d5`); slices 2 to 4 are S49, S50 and S52 of the architecture's order.

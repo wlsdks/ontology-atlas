@@ -27,7 +27,7 @@
   "groupAnswered": "已回答的问题",
   "groupCheck": "需要确认的问题",
   "groupHarness": "Claude Code 记忆提议",
-  "groupAgeAll": "都来自 {age} 前的检查",
+  "groupAgeAll": "都是 {age} 前首次提议",
   "groupAgeStopped": "已停",
   "ago": "{age} 前",
   "stoppedFor": "已停 {age}",
