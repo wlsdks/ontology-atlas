@@ -12,13 +12,16 @@ use terminal_host::{
 use turn_judge::{CallDoes, OpenedFolders, TalkCall, TalkRuling};
 use uuid::Uuid;
 
+use crate::acp::session::fix_scope::{PlaceOfFix, inside_fix_roots};
 use crate::claude_calls::{asks, does, removes_or_moves, server_from, text_after, written_file};
 use crate::organization::agent_write::{AgentWrite, judge_agent_write};
 use crate::turn_keeper::{
     self, CallWrites, Leaves, OPEN_ELSEWHERE, TextThere, TurnKeeper, text_there,
 };
+use crate::workarounds::CommandsHere;
 
 use super::operations::{TalkOpenInput, TalkRun};
+use super::panel_run::PlaceOfRun;
 
 pub(super) struct JudgeOfPanel {
     opened: OpenedFolders,
@@ -29,6 +32,7 @@ pub(super) struct JudgeOfPanel {
     atlas_server: Option<String>,
     /// The folder whose notes the run works on. `None` for a fix, whose folder is thrown away or taken whole.
     notes: Option<NotesOf>,
+    fix: Option<PlaceOfFix>,
 }
 
 struct NotesOf {
@@ -40,12 +44,13 @@ impl JudgeOfPanel {
     /// `None` for a run that has no tool.
     pub(super) fn of(
         asked: &TalkOpenInput,
-        runs_in: &Path,
+        place: &PlaceOfRun,
         code: Option<&str>,
         atlas_server: Option<&str>,
         conversation: Uuid,
     ) -> Option<Self> {
         let folder = asked.folder.as_named();
+        let runs_in = place.folder();
         let notes = match asked.run {
             TalkRun::WithoutTools {} => return None,
             TalkRun::OnAFix { .. } => None,
@@ -64,6 +69,7 @@ impl JudgeOfPanel {
             runs_in: runs_in.to_owned(),
             atlas_server: atlas_server.map(str::to_owned),
             notes,
+            fix: place.fix().cloned(),
         })
     }
 
@@ -81,6 +87,23 @@ impl JudgeOfPanel {
 
     /// Whether it may take away a source that quotes are checked against. They may have come since the run began,
     /// so they are looked for at each call.
+    /// What a fix may do without a question, and what it asks for where no sandbox holds its commands.
+    fn goes_of_the_fix(
+        &self,
+        call: &CallToJudge<'_>,
+        does: CallDoes,
+        file: Option<&WrittenFile>,
+    ) -> Option<Goes> {
+        let fix = self.fix.as_ref()?;
+        if does == CallDoes::Runs && fix.commands == CommandsHere::EachAsks {
+            return Some(Goes::OnlyAsked);
+        }
+        let file = file?.file.to_str();
+        let is_its_own = inside_fix_roots(std::slice::from_ref(&fix.folder), file);
+        (does == CallDoes::Writes && call.mode != Some("plan") && is_its_own)
+            .then_some(Goes::Unasked)
+    }
+
     fn may_change_the_sources(
         &self,
         call: &CallToJudge<'_>,
@@ -225,7 +248,9 @@ impl JudgesCalls for JudgeOfPanel {
             goes => goes,
         };
         let goes = match of_it.ruling(limit, &self.opened) {
-            TalkRuling::LeftToTheAgent => Goes::AsClaudeCodeFinds,
+            TalkRuling::LeftToTheAgent => self
+                .goes_of_the_fix(call, does, file.as_ref())
+                .unwrap_or(Goes::AsClaudeCodeFinds),
             TalkRuling::Goes => Goes::Unasked,
             TalkRuling::Asks => Goes::OnlyAsked,
             TalkRuling::HeldBack(why) => {

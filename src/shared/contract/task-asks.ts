@@ -115,6 +115,8 @@ export type Field = { name: string,
  */
 value: string, };
 
+export type FixCommands = "in-a-sandbox" | "each-asks";
+
 export type GivenAnswer = { "kind": "allow-once", } | { "kind": "allow-as-offered", offer: number, } | { "kind": "refuse", reason: string, } | { "kind": "choose", picked: Array<Array<string>>, };
 
 export type HandedConnector = { name: string, reached: ConnectorReached, };
@@ -341,7 +343,11 @@ export type TalkOpened = { terminal: string,
 /**
  * The name of Atlas's server in this conversation, which no other has. `None` where it was handed none.
  */
-atlasServer: string | null, };
+atlasServer: string | null,
+/**
+ * How a fix runs its commands here. `None` for any other conversation.
+ */
+fixCommands: FixCommands | null, };
 
 export type TalkProgram = "claude-code";
 

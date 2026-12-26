@@ -14,9 +14,11 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use turn_engine::{TalkStanding, TalkView};
 
+use crate::acp::session::fix_scope::PlaceOfFix;
 use crate::compositions::task_asks::panel_run::OfTheApp;
 use crate::compositions::task_asks::tests::panel::{PanelDesk, nothing_of_the_app};
 use crate::compositions::task_asks::tests::{act, one, until};
+use crate::workarounds::CommandsHere;
 
 const ROLE: &str = "organization/roles/lead.md";
 const DOCUMENT: &str = "---\ntype: role\ntitle: Lead\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n\nShe decides.\n";
@@ -717,6 +719,61 @@ fn a_first_map_is_built_whole_in_a_panel_without_a_question_and_each_note_is_kep
             .iter()
             .all(|note| changed.iter().any(|one| one == note))
     });
+}
+
+fn a_fix(commands: CommandsHere) -> Talk {
+    let mut desk = PanelDesk::new();
+    let folder = desk.vault();
+    desk.reads.app = Arc::new(OfTheApp {
+        fix: Box::new(move |_, _| {
+            Ok(PlaceOfFix {
+                git_folders: vec![folder.join(".git")],
+                folder: folder.clone(),
+                commands,
+            })
+        }),
+        ..nothing_of_the_app()
+    });
+    Talk::on(desk, |asked| {
+        asked["run"] = json!({ "kind": "on-a-fix", "fix": "f1" });
+        asked["atlasServer"] = json!({ "kind": "nobody" });
+    })
+}
+
+#[test]
+fn a_fix_writes_in_its_own_folder_without_a_question_and_nowhere_else() {
+    let talk = a_fix(CommandsHere::InASandbox);
+    let writes = |file: PathBuf, mode: &str| {
+        let mut call = calls("Write", &json!({ "file_path": file, "content": "a" }));
+        call["permission_mode"] = json!(mode);
+        talk.judged(call)
+    };
+    let own = talk.desk.vault();
+    assert_eq!(writes(own.join("src/a.ts"), "default"), Some("allow"));
+    assert_eq!(writes(own.join("src/a.ts"), "plan"), None);
+    for asks in [
+        ".git/config",
+        ".claude/settings.json",
+        ".mcp.json",
+        "../other/a.ts",
+    ] {
+        assert_eq!(writes(own.join(asks), "default"), None, "{asks}");
+    }
+    assert_eq!(talk.judged(runs("pnpm test")), None, "its sandbox holds it");
+    let holds = json!({ "terminal": talk.told["terminal"], "limitOfTalk": "asks-each-write" });
+    act(&talk.desk.acts(), "talk_hold", &holds).unwrap();
+    assert_eq!(writes(own.join("src/a.ts"), "default"), Some("ask"));
+}
+
+#[test]
+fn a_fix_that_no_sandbox_holds_asks_for_each_command_and_says_so() {
+    let talk = a_fix(CommandsHere::EachAsks);
+    assert_eq!(talk.told["fixCommands"], "each-asks");
+    assert!(talk.desk.seen(0)["settings"].get("sandbox").is_none());
+    assert_eq!(talk.judged(runs("pnpm test")), Some("ask"));
+    let file = talk.desk.vault().join("src/a.ts");
+    let write = calls("Write", &json!({ "file_path": file, "content": "a" }));
+    assert_eq!(talk.judged(write), Some("allow"));
 }
 
 #[test]
