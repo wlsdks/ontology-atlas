@@ -19,7 +19,7 @@ export interface PlacedFiles {
 export function changesIn(placed: readonly PlacedFiles[]): ReadChanges {
   const files = placed.flatMap(({ files: held }, place) => held.map((file) => ({ ...file, place })));
   const places: Place[] = placed.map(({ of, sharedWith = [] }) => ({ of, sharedWith }));
-  return { kind: 'read', since: 'a'.repeat(40), total: { files: files.length, ...sumOf(files.map(linesOf)), extent: 'whole' }, files, places };
+  return { kind: 'read', since: 'a'.repeat(40), total: { files: files.length, ...sumOf(files.map(linesOf)), extent: 'whole' }, landed: 'not-seen', files, places };
 }
 
 /** `count` files over `places` folders, each of another size. */

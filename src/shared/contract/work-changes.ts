@@ -65,6 +65,12 @@ export type How = { "kind": "new" } | { "kind": "edited" } | { "kind": "deleted"
 
 export type Kind = "code" | "tests" | "docs";
 
+/**
+ * Whether the commits made in the task are in the main branch, here or as last fetched. Files that wait
+ * for a commit are in none.
+ */
+export type Landed = "not-seen" | "partly" | "whole";
+
 export type Line = {
 /**
  * Its number in the file as it was, from 1; null for an added one.
@@ -173,7 +179,7 @@ export type TaskRead = { "kind": "read",
  * The commit it is counted from: where the branch began, or the newest commit of the main
  * branch it has taken in since.
  */
-since: string, total: Total,
+since: string, total: Total, landed: Landed,
 /**
  * The one last changed on disk first, those gone from it at the end. At most 2,000 of them.
  */
