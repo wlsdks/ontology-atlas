@@ -51,7 +51,7 @@ pub(crate) struct Said {
     schedules: Option<Schedules>,
     /// An agent may write in a folder, or an update is being installed, and would be cut off.
     is_at_work: bool,
-    running: Running,
+    kept: Kept,
     /// The version of Atlas that this run has installed, and that a restart brings.
     installed_update: Option<String>,
     /// The person chose that closing the window ends Atlas.
@@ -60,11 +60,13 @@ pub(crate) struct Said {
     tells_of_waits: bool,
 }
 
-/// What goes on in the hidden page, as the question before a quit counts it.
+/// What goes on or waits in the hidden page, as the question before a quit counts it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-pub(crate) struct Running {
+pub(crate) struct Kept {
     pub(super) terminals: usize,
     pub(super) chats: usize,
+    /// Words the person typed and neither saved nor sent.
+    pub(super) words: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -124,7 +126,7 @@ impl Standing {
     fn forget_page(&mut self) {
         self.said.schedules = None;
         self.said.is_at_work = false;
-        self.said.running = Running::default();
+        self.said.kept = Kept::default();
     }
 
     /// Whether something would be cut off with the page.
@@ -234,13 +236,19 @@ fn is_first_time(app_data: &std::path::Path) -> bool {
 
 /// Under the menu bar item: that Atlas stays, the first time, and what goes on there, each time.
 #[cfg(target_os = "macos")]
-fn tells_what_stays(app: &AppHandle, running: Running) {
-    let is_first = app.path().app_data_dir().is_ok_and(|it| is_first_time(&it));
-    super::tray::says_what_stays(app, is_first, running);
+fn tells_what_stays(app: &AppHandle, kept: Kept) {
+    let first = app.path().app_data_dir().ok();
+    let first = first.filter(|app_data| is_first_time(app_data));
+    let was_shown = super::tray::says_what_stays(app, first.is_some(), kept);
+    if let Some(app_data) = first
+        && !was_shown
+    {
+        let _ = std::fs::remove_file(app_data.join(TOLD));
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
-fn tells_what_stays(_: &AppHandle, _: Running) {}
+fn tells_what_stays(_: &AppHandle, _: Kept) {}
 
 /// The person closed the window. `true` when it must not go, as its page still has something to do.
 pub(crate) fn hides(app: &AppHandle) -> bool {
@@ -257,9 +265,9 @@ pub(crate) fn hides(app: &AppHandle) -> bool {
     });
     let is_hidden = standing.close(holds);
     let number = standing.closings;
-    let running = standing.said.running;
+    let kept = standing.said.kept;
     drop(standing);
-    tells_what_stays(app, running);
+    tells_what_stays(app, kept);
     if is_hidden {
         hide_window(app, number);
         waits_for_what_is_due(app, number);

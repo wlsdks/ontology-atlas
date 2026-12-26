@@ -8,6 +8,8 @@ export interface DeskTerminal {
   close(): void;
   /** Hears of each Enter in the event that sends it to the program. */
   onEnter(listener: () => void): unknown;
+  readonly status: () => { readonly hasEnded: boolean };
+  onStatus(listener: () => void): unknown;
 }
 
 export interface DeskParts<Shown extends DeskTerminal> {
@@ -199,6 +201,10 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     const opened = open(id);
     terminals.set(id, opened);
     opened.onEnter(() => enterPressed(id));
+    // Nobody may be looking at the list when a program ends, and what still runs keeps the page.
+    opened.onStatus(() => {
+      if (opened.status().hasEnded) void refresh();
+    });
     return opened;
   }
 

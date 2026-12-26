@@ -7,13 +7,15 @@ export interface ForClosedWindow {
   /** What the schedules of the open folder do; `null` until they were read, which is not the same as none. */
   readonly schedules: { readonly isRunning: boolean; readonly nextAt: number | null } | null;
   readonly isInstalling: boolean;
+  /** Something of `holdPage` would go with the page. */
+  readonly isHeld: boolean;
   /** The version this run of Atlas has installed, and that a restart brings. */
   readonly installedUpdate: string | null;
   /** The person wants a notice of a session that waits. */
   readonly tellsOfWaits: boolean;
 }
 
-const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, installedUpdate: null, tellsOfWaits: false };
+const NOTHING: ForClosedWindow = { schedules: null, isInstalling: false, isHeld: false, installedUpdate: null, tellsOfWaits: false };
 let known = NOTHING;
 const listeners = new Set<() => void>();
 
@@ -24,6 +26,18 @@ export function knowForClosedWindow(change: Partial<ForClosedWindow>): void {
   if (JSON.stringify(next) === JSON.stringify(known)) return;
   known = next;
   for (const listener of [...listeners]) listener();
+}
+
+const holders = new Set<string>();
+
+/**
+ * Says whether `holder` has work or a result that only this page holds and that no question before a quit
+ * names. The page then outlives its window until the last of them lets go.
+ */
+export function holdPage(holder: string, holds: boolean): void {
+  if (holds) holders.add(holder);
+  else holders.delete(holder);
+  knowForClosedWindow({ isHeld: holders.size > 0 });
 }
 
 export function subscribeForClosedWindow(listener: () => void): () => void {

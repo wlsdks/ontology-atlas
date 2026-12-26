@@ -826,8 +826,10 @@ tray permission, or website equivalent. A line's press reaches the page as a pre
 does, by the address Rust keeps until the page takes it; no link from outside names such an address.
 
 **Quitting.** The app menu's Quit is Atlas's own item in place of macOS's, which ends the app
-without a word to it. It, the menu-bar item's Quit and the window's close button all go through
-`src-tauri/src/app_shell/quit.rs`. The page tells Rust whenever it starts or stops holding words
+without a word to it. It, the menu-bar item's Quit and, where closing quits Atlas (Windows, Linux, and a Mac
+with the setting on Quit), the window's close button all go through `src-tauri/src/app_shell/quit.rs`. On a Mac
+the close button otherwise hides the page or gives it back (`closed_window.rs`), and `holdPage` keeps it for work
+or a result that only the page holds. The page tells Rust whenever it starts or stops holding words
 nothing else keeps (`quit_words_held`): text a form on screen has not saved, and words kept in
 memory for the app's run (`src/shared/lib/navigation/kept-words.ts`), such as the create-concept
 card's. The same message tells what Rust needs once the window is closed (`src/shared/lib/desktop-shell/closed-window.ts`,

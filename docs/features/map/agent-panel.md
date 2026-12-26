@@ -133,7 +133,7 @@ row that follows them, as before.
 
 #### The API-key agent's conversation outlives the map (2026-12-24, desktop app only)
 A folder has one conversation with an API key or a local model, kept beside the
-pages until the app quits (`conversation-store.ts`, `conversation-turn.ts`). A
+pages until the app quits, or its window closes while no turn runs (`conversation-store.ts`, `conversation-turn.ts`). A
 turn goes on when the person leaves the map, and the map opens its panel again
 on return while a turn runs, a card waits or the panel was left open. Consent
 stays with the conversation. A card that appears meanwhile waits: Needs you,

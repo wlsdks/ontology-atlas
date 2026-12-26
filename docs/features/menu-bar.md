@@ -70,17 +70,22 @@ Closing the window leaves Atlas in the menu bar and gives back what the page too
 under the icon says so and names Quit and the setting. **Settings › General › When you close the window**
 brings the old way back: there closing quits Atlas.
 
-- **No question.** Closing ends nothing, so it asks nothing. While terminals or chats run, a line under the
-  icon says how many go on, for six seconds. Quit ends them, so that asks first.
+- **No question.** Closing asks nothing, since what runs goes on and unsent words wait. A line under the
+  icon then says how many terminals and chats run and that words wait, for six seconds. Quit in the menu
+  and Command Q ask first. The Dock's Quit, a log out and a restart do not, because macOS does not let them.
 - **Coming back.** The Dock, the menu's Open Ontology Atlas or a line of the menu opens the window at the
   place you left.
-- **What keeps the page.** Unsent words, an agent at work in a chat, an open terminal, a running schedule
-  and an update being installed. The window is hidden then, and its page goes once none of them is left.
+- **What keeps the page.** Unsent words, an agent at work, an open terminal, a running schedule, an update
+  being installed, a result of [Teach the AI](teach-ai.md) not copied yet, wiki pages being written by the
+  model on this computer or waiting for a yes, and a summary under way in Review. The window is hidden then,
+  and its page goes once none of them is left. The idle conversation of the agent that runs on an API key
+  or a local model goes with the page.
 - **Schedules** of the folder that was open still run, unseen.
 - **A long wait.** A session that waits for five minutes is told once, by a notice that names its project.
   None is sent while Atlas is in front, nor with **Settings › Notifications** off for waits or for the
   system.
-- **What it costs.** One process, held by every release to 60 MB, 0.1% of a core and one wakeup a second
+- **What it costs.** With no agent running and nothing that keeps the page, one process, held by every
+  release to 60 MB, 0.1% of a core and one wakeup a second, the icon's 3.4 MB aside
   ([the budget](../specs/2026-12-25-atlas-at-rest.md)).
 
 ## Not yet

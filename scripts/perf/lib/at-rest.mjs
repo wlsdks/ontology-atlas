@@ -7,7 +7,7 @@ import { loadavg } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { printBudgetTable } from './budgets.mjs';
+import { printBudgetTable, rowsOf } from './budgets.mjs';
 import { childrenOf, webkitHelpers } from './macos-memory.mjs';
 import { OUT_OF_SIGHT_ENV } from './perf-app.mjs';
 
@@ -157,15 +157,17 @@ export async function measureAtRest({ app, identifier, home, vault, state, settl
   started(child);
   if (state === 'closed') await pageCameAndWent(reader, child);
   const rest = await readAtRest({ reader, child, restS: settleS, measureS });
+  const figures = { 'rest-processes': rest.processes, 'rest-footprint': rest.mb, 'rest-cpu': rest.cpuPercent, 'rest-wakeups': rest.wakeupsASecond };
+  const budgeted = rowsOf('rest').map((row) => row.id);
+  const unread = Object.keys(figures).filter((id) => !Number.isFinite(figures[id]) || !budgeted.includes(id));
+  if (unread.length > 0 || budgeted.length !== Object.keys(figures).length) throw new Error(`a figure of the budget was not read or has no limit: ${unread.join(', ') || budgeted.join(', ')}`);
   const over = printBudgetTable({
     command: 'perf:app-open',
     shape: vault.shape,
     files: vault.files,
     measured: {
+      ...figures,
       'rest-processes': { value: rest.processes, note: rest.webkit.length ? `WebKit runs: ${rest.webkit.join(', ')}` : null },
-      'rest-footprint': rest.mb,
-      'rest-cpu': rest.cpuPercent,
-      'rest-wakeups': rest.wakeupsASecond,
     },
     only: (row) => row.walk === 'rest',
   });
