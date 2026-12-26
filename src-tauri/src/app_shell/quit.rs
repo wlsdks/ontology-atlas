@@ -367,7 +367,7 @@ mod tests {
             assert!(app.contains(road), "{road} is gone from the app");
         }
         let tray = squeezed(include_str!("tray.rs"));
-        assert!(tray.contains("NATIVE_TRAY_QUIT_ID=>ask_to_quit(app)"));
+        assert!(tray.contains("Ask::Quit=>ask_to_quit(app)"));
         let here = include_str!("quit.rs").split_once("#[cfg(test)]");
         let here = squeezed(here.expect("the code above its tests").0);
         assert!(here.contains("letends=quit.standing().answer(answer);ifends{app.exit(0);}"));
