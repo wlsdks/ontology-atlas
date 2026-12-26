@@ -662,7 +662,10 @@ export function AcpChatPanelBody({
   } : null, pending && runningAnswer && runningAnswer.kind !== 'openThere'
     ? runningResponder(pending, { isOpen: isOpenHere, send: answerElsewhere })
     : undefined);
-  const clockPhase = turnClockPhaseOf(busy, awaitingAnswer);
+  /** Only the person can go on, in the terminal: what passes meanwhile is no work and no silence of the agent. */
+  const waitsInTerminal = busy && (talk?.needs === 'first' || talk?.needs === 'asks');
+  // Nothing of the turn has begun before the first question is answered, so its clock begins after it.
+  const clockPhase = talk?.needs === 'first' ? null : turnClockPhaseOf(busy, awaitingAnswer);
   const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
   const { turnElapsedLabel, turnTookLabel, turnNowMs } = useTurnClock({
     clockPhase, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
@@ -671,7 +674,7 @@ export function AcpChatPanelBody({
   const canType = (folderTalk !== null && events.length === 0 && status === 'error') || status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting' || asksOwnSignIn || (talk !== null && status === 'error');
   const canSend = status === 'ready';
 
-  const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, pending, status, limitMs: turnSilenceLimitMs });
+  const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, waitsForPerson: pending !== null || waitsInTerminal, status, limitMs: turnSilenceLimitMs });
 
   const stoppedTurn = stoppedTurnOf({ busy, events, lastUserEventIndex, cancelledWaitTurnId });
   // The tail's box stays under a turn this panel watched run; a reopened conversation has it only for its thoughts.

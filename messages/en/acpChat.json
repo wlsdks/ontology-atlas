@@ -736,7 +736,7 @@
       "untoldCodex": "This conversation shows only in the terminal, because Codex tells Atlas nothing here. Atlas's hooks may not be trusted in Codex."
     },
     "terminal": {
-      "first": "{program} asks its first question here. Answer it, and the conversation goes on.",
+      "first": "{program} asks its first question here. If it asks whether you trust this folder, choose “Yes” and press Enter. “No” is selected at first, so Enter alone closes {program}.",
       "asks": "{program} has a question. Answer it in the terminal below. It waits until you do.",
       "unread": "This conversation shows only in the terminal.",
       "noMore": "Nothing more is heard from this terminal, so the conversation goes on only here.",

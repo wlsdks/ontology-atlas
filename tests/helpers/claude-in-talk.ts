@@ -11,7 +11,7 @@ let terminals = 0;
  * message at rest begins a turn, one that comes while it works waits for the end of that turn, and a
  * Stop ends it. What it does in a turn is the test's.
  */
-export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuses }: { onAsked?: (text: string) => void; onAnswered?: (isAllowed: boolean) => void; refuses?: () => string | undefined } = {}) {
+export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuses, asksToTrust = false }: { onAsked?: (text: string) => void; onAnswered?: (isAllowed: boolean) => void; refuses?: () => string | undefined; asksToTrust?: boolean } = {}) {
   const talk = standinTalk();
   const opening = new Map<string, string>();
   const ended = new Set<string>();
@@ -20,6 +20,8 @@ export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuse
   let asksToOpen = 0;
   let starting: { ends: Promise<void>; end: () => void } | null = null;
   let starts = 0;
+  /** What it was started with, while it asks whether the folder is trusted: no hook runs before that. */
+  let untrusted: string | null = null;
   let isWorking = false;
   let queued = 0;
   const takes = (text: string) => {
@@ -65,7 +67,8 @@ export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuse
       const message = opening.get(terminal);
       opening.delete(terminal);
       // The program has yet to start in the terminal, which may be ended before that.
-      if (message !== undefined) setTimeout(() => { if (!ended.has(terminal)) takes(message); });
+      if (message !== undefined && asksToTrust) untrusted = message;
+      else if (message !== undefined) setTimeout(() => { if (!ended.has(terminal)) takes(message); });
       return leave;
     },
     send: async (message) => {
@@ -93,6 +96,8 @@ export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuse
     },
   };
   return {
+    /** The person says Yes to the folder in its terminal. */
+    trusted: () => { if (untrusted !== null) takes(untrusted); untrusted = null; },
     talk, wire, finish,
     /** Every message it was given, in order. */
     asked,
