@@ -25,7 +25,8 @@ itself while it works and lets go while it waits. What did put that Mac to sleep
 | Absences of 10 minutes or more that the log proves, overlaps joined | 56 in 7 days, 15 of them over an hour. In 53 some `caffeinate` hold stood; in 46 one that had lasted a minute or more ended |
 | Sessions by state, once | 2 waiting, for 55 and 62 hours; 2 busy; 0 idle |
 
-- *Why no idle sleep:* this Mac's display is set never to turn off, and macOS itself holds the Mac awake while the display is on.
+- *Why no idle sleep:* this Mac's display is set never to turn off, and macOS itself holds the Mac awake while the display is on. For the last 63 of those hours a `caffeinate -dims`
+  that the person had started kept both on besides. So the missing sleeps show nothing; the four readings do.
   So the log says nothing for a Mac with macOS's own settings. The readings of busy against waiting do not depend on that.
 - *Why the absences are a lower bound, and the holds an upper one:* the log notes the last key or click about every 15 minutes;
   and a hold is any program's `caffeinate`, of which Claude Code's is only one.
