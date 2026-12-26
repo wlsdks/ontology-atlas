@@ -1132,8 +1132,6 @@ export async function installDesktopRailRuntime(
             .then(slow);
         }
         switch (command) {
-          case "agent_conversations":
-            return Promise.resolve([]);
           case "open_vault_start":
           case "open_vault_resync":
           case "open_vault_check":
