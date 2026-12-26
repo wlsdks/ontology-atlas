@@ -1,4 +1,4 @@
-//! Whether one process started the one that holds the other end of a local socket.
+//! Whether the process at the other end of a local socket was started by one, or started this one.
 
 use std::os::fd::AsFd as _;
 use std::os::unix::net::UnixStream;
@@ -18,7 +18,7 @@ unsafe extern "C" {
 /// An agent starts a tool server at most a few programs below its own.
 const LONGEST_CHAIN: usize = 32;
 
-/// The process that connected.
+/// The process at the other end, whichever end that is.
 pub struct Peer(AuditToken);
 
 impl Peer {
@@ -31,25 +31,19 @@ impl Peer {
     /// all still run for this user. What was found is looked at a second time, for a number passes to
     /// another process once its own has ended.
     pub fn descends_from(&self, root: ProcessKey) -> bool {
-        let Some(chain) = self.chain_to(root) else {
-            return false;
-        };
-        self.chain_to(root).as_ref() == Some(&chain) && self.is_running()
+        self.stands_with(|| chain(self.0.pid(), |key| key == root))
     }
 
-    /// This process and those above it up to `root`.
-    fn chain_to(&self, root: ProcessKey) -> Option<Vec<ProcessKey>> {
-        let mut pid = self.is_running().then(|| self.0.pid())?;
-        let mut chain = Vec::new();
-        while chain.len() < LONGEST_CHAIN {
-            let record = record_of(pid, own_uid())?;
-            chain.push(record.key);
-            if record.key == root {
-                return Some(chain);
-            }
-            pid = record.parent;
-        }
-        None
+    /// The other way round: whether this process still runs, for this user, and started the one that asks,
+    /// itself or through others that all still run for this user.
+    pub fn started_this_one(&self) -> bool {
+        self.stands_with(|| chain(std::process::id(), |key| key.pid() == self.0.pid()))
+    }
+
+    /// Whether what is found holds before and after this process is seen to run, so its number was its own.
+    fn stands_with(&self, found: impl Fn() -> Option<Vec<ProcessKey>>) -> bool {
+        let first = found();
+        first.is_some() && self.is_running() && found() == first
     }
 
     /// The kernel answers only while the very process of the token runs.
@@ -62,6 +56,20 @@ impl Peer {
             unsafe { proc_pidpath_audittoken(&raw mut token, path.as_mut_ptr().cast(), size) };
         written > 0
     }
+}
+
+/// The process `pid` and those above it, up to the one that `is_end`.
+fn chain(mut pid: u32, is_end: impl Fn(ProcessKey) -> bool) -> Option<Vec<ProcessKey>> {
+    let mut chain = Vec::new();
+    while chain.len() < LONGEST_CHAIN {
+        let record = record_of(pid, own_uid())?;
+        chain.push(record.key);
+        if is_end(record.key) {
+            return Some(chain);
+        }
+        pid = record.parent;
+    }
+    None
 }
 
 #[cfg(test)]
@@ -116,6 +124,8 @@ mod tests {
         let (stream, _) = listener.accept().expect("this test connects");
         let above = Peer::of(&stream).expect("a peer");
         assert!(!above.descends_from(shell.key()));
+        assert!(!below.started_this_one(), "this test started it");
+        assert!(above.started_this_one(), "the test at both ends");
 
         let root = shell.key();
         drop(shell);

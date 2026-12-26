@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 
 use machine_calls::process_key::ProcessKey;
 
-use crate::{AnswersTurn, Cancelled, ConversationKey, Turn};
+use crate::on_macos::protocol::Called;
+use crate::{AllowedCall, AnswersTurn, Cancelled, ConversationKey, Reach, Turn};
 
 /// More than an agent asks at once, and few enough that a wild one takes no more threads.
 const MOST_CALLS: usize = 16;
@@ -18,6 +19,8 @@ struct Known {
     /// Stays after its turn: another caller may come between two requests.
     conversation: Option<ConversationKey>,
     calls: HashMap<CallKey, Waiting>,
+    /// Of the open turn, each until its call has come.
+    allowed: Vec<AllowedCall>,
     is_closed: bool,
 }
 
@@ -26,6 +29,15 @@ impl Known {
         for waiting in self.calls.values() {
             waiting.cancelled.cancel();
         }
+    }
+
+    /// Uses the allow up.
+    fn takes_the_allow_of(&mut self, called: &Called) -> bool {
+        let is_its = |allowed: &AllowedCall| {
+            Some(&allowed.id) == called.id.as_ref() && allowed.call == called.call
+        };
+        let at = self.allowed.iter().position(is_its);
+        at.map(|at| self.allowed.swap_remove(at)).is_some()
     }
 }
 
@@ -42,6 +54,7 @@ struct Waiting {
 pub(crate) enum Entered {
     Of(Turn, Cancelled),
     OutsideATurn,
+    NotAllowed,
     TooMany,
     /// The agent uses an id that still waits.
     Twice,
@@ -108,6 +121,7 @@ impl Turns {
         let ended = {
             let mut known = self.known();
             known.cancel_calls();
+            known.allowed.clear();
             known.turn.take()
         };
         if let Some(turn) = ended {
@@ -115,7 +129,14 @@ impl Turns {
         }
     }
 
-    pub(crate) fn enter(&self, call: &CallKey) -> Entered {
+    pub(crate) fn allow_once(&self, allowed: AllowedCall) {
+        let mut known = self.known();
+        if known.turn.is_some() {
+            known.allowed.push(allowed);
+        }
+    }
+
+    pub(crate) fn enter(&self, call: &CallKey, called: &Called) -> Entered {
         let mut known = self.known();
         let Some(turn) = known.turn else {
             return Entered::OutsideATurn;
@@ -125,6 +146,9 @@ impl Turns {
         }
         if known.calls.len() >= MOST_CALLS {
             return Entered::TooMany;
+        }
+        if turn.may == Reach::ActOnceAllowed && !known.takes_the_allow_of(called) {
+            return Entered::NotAllowed;
         }
         let cancelled = Cancelled::default();
         let waiting = Waiting {

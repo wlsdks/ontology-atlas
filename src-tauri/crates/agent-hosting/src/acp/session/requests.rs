@@ -93,6 +93,9 @@ impl AcpSessions {
                 let Some(handle) = self.handle(session_id)? else {
                     return Ok(Ending::default());
                 };
+                if let Some(hand) = &handle.hand {
+                    hand.asked(&id, line);
+                }
                 let holder = {
                     let mut exchange = handle.exchange();
                     exchange.unanswered.insert(id);
@@ -132,7 +135,8 @@ impl AcpSessions {
 
     /// Before a page line is queued: a prompt, or the request that opens the conversation, is in
     /// flight from now on, so the agent's answer, however fast, finds it recorded. So are the turn of a
-    /// prompt, which the hand knows before the agent can call it, and its end by Stop.
+    /// prompt and an allow of one of its calls, which the hand knows before the agent can call it, and
+    /// the end by Stop.
     pub(super) fn page_sending(
         &self,
         session_id: &str,
@@ -152,7 +156,12 @@ impl AcpSessions {
             }
             Message::Opening(id) => handle.exchange().opening = Opening::Asked(id.clone()),
             Message::Cancel => handle.stop_hand(),
-            Message::Request(_) | Message::Response(_) | Message::Other => {}
+            Message::Response(id) => {
+                if let Some(hand) = &handle.hand {
+                    hand.answered(id, line);
+                }
+            }
+            Message::Request(_) | Message::Other => {}
         }
         Ok(())
     }
