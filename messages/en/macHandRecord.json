@@ -1,3 +1,59 @@
 {
-  "title": "What the agent did in this app"
+  "shown": {
+    "within": "“{what}” shows in “{within}”",
+    "alone": "“{what}” shows",
+    "detail": "Atlas read it on the {app} screen itself. {time}",
+    "untimed": "Atlas read it on the {app} screen itself."
+  },
+  "changed": {
+    "press": "The screen changed after pressing “{part}”",
+    "write": "The screen changed after writing “{text}”",
+    "set": "The screen changed after changing “{part}”",
+    "key": "The screen changed after pressing the {part} key",
+    "detail": "New on the screen: “{what}”"
+  },
+  "nothing": {
+    "press": "Pressed “{part}”, but no change is seen yet",
+    "write": "Wrote “{text}”, but no change is seen yet",
+    "set": "Changed “{part}”, but no change is seen yet",
+    "key": "Pressed the {part} key, but no change is seen yet",
+    "detail": "Atlas read the screen again at {time}."
+  },
+  "cannotTell": {
+    "title": "Atlas cannot tell whether it worked",
+    "detail": "The change could not be checked as text. Please look in {app} yourself."
+  },
+  "onlyLooked": {
+    "title": "Only looked",
+    "detail": "Nothing was pressed in {app}."
+  },
+  "stopped": {
+    "title": "You stopped it",
+    "nothing": "Nothing was pressed.",
+    "sent": {
+      "press": "“{part}” had already been pressed. Nothing was pressed after it.",
+      "write": "“{text}” had already been written. Nothing was pressed after it.",
+      "set": "“{part}” had already been changed. Nothing was pressed after it.",
+      "key": "The {part} key had already been pressed. Nothing was pressed after it."
+    },
+    "after": "Nothing was pressed after it."
+  },
+  "upTo": {
+    "press": "It got as far as pressing “{part}”.",
+    "write": "It got as far as writing “{text}”.",
+    "set": "It got as far as changing “{part}”.",
+    "key": "It got as far as pressing the {part} key."
+  },
+  "front": {
+    "waits": "Waiting while you use {app}",
+    "waited": "Waited because you were using {app}",
+    "detail": "Go to another app, then press Go on."
+  },
+  "permission": {
+    "off": "Atlas Hand is switched off in macOS",
+    "wasOff": "Atlas Hand was switched off in macOS",
+    "nothing": "Nothing has been pressed yet.",
+    "detail": "Switch it on, then press Go on."
+  },
+  "goOn": "Go on"
 }

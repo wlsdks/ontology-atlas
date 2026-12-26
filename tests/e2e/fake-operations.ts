@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import type { Streams } from "../../src/shared/lib/atlas-client/call";
 import { invokeOf, type ActFakes, type OperationFakes } from "../helpers/fake-operations";
 
 /** Of an act, the steps of a press do not cross to the page: only its offer and its last answer do. */
@@ -34,4 +35,36 @@ export async function fakeOperations(page: Page, fakes: PageFakes): Promise<void
       return said.answer;
     };
   }, Object.keys(fakes));
+}
+
+/**
+ * Tells one stream on `page` in place of Rust: `present` is asked for the snapshot each time a page opens
+ * the stream, and the function returned sends one item to every page part that reads it. It stands over
+ * the stand-in for the app, as `fakeOperations` does.
+ */
+export async function fakeStream<Name extends keyof Streams>(page: Page, name: Name, present: () => Streams[Name]["snapshot"]): Promise<(item: Streams[Name]["item"]) => Promise<void>> {
+  await page.exposeFunction(`__present_${name}`, present);
+  await page.addInitScript((stream) => {
+    type Frames = { id: number; onmessage: (frame: unknown) => void };
+    type Asked = { ask: string; attachment?: number; frames?: Frames };
+    type Invoke = (command: string, input?: Asked, options?: unknown) => Promise<unknown>;
+    const shell = window as unknown as { __TAURI_INTERNALS__?: { invoke: Invoke } } & Record<string, unknown>;
+    if (!shell.__TAURI_INTERNALS__) throw new Error("fakeStream stands over a stand-in for the app: install that first");
+    const below = shell.__TAURI_INTERNALS__.invoke.bind(shell.__TAURI_INTERNALS__);
+    const readers = new Map<number, { frames: Frames; at: number }>();
+    shell[`__tell_${stream}`] = (body: unknown) => {
+      for (const reader of readers.values()) reader.frames.onmessage({ kind: "item", at: (reader.at += 1), body });
+    };
+    shell.__TAURI_INTERNALS__.invoke = async (command, asked, options) => {
+      if (command !== stream || !asked) return below(command, asked, options);
+      if (asked.ask === "acknowledge") return true;
+      if (asked.ask === "close") readers.delete(asked.attachment!);
+      if (asked.ask !== "open") return null;
+      const body = await (shell[`__present_${stream}`] as () => Promise<unknown>)();
+      readers.set(asked.frames!.id, { frames: asked.frames!, at: 1 });
+      asked.frames!.onmessage({ kind: "snapshot", at: 1, body });
+      return null;
+    };
+  }, name);
+  return (item) => page.evaluate(([stream, body]) => (window as unknown as Record<string, (body: unknown) => void>)[`__tell_${stream}`]!(body), [name, item] as const);
 }

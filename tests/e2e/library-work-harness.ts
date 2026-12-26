@@ -222,6 +222,8 @@ export interface LibraryWorkToolCall {
   kind: string;
   status: "pending" | "in_progress" | "completed" | "failed";
   rawInput: Record<string, unknown>;
+  /** What the tool answered, once it has. */
+  rawOutput?: unknown;
 }
 
 export interface LibraryVectorStreamProgress {

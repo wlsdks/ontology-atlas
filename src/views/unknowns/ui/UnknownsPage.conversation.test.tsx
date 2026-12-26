@@ -32,6 +32,7 @@ vi.mock('@tauri-apps/api/core', async (original) => {
   const { HOLDS } = await import('@/tests/helpers/write-rule-stand-in');
   return {
     ...(await original<typeof import('@tauri-apps/api/core')>()),
+    Channel: class {},
     invoke: invokeOf({ agent_request_verdict: HOLDS }, (command) =>
       command === 'recorded_unknowns' ? { rows: disk.rows, documentsRead: 2, documentsUnreadable: 0 } : null),
     isTauri: () => true,

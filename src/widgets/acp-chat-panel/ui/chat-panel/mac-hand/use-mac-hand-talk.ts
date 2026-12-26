@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { recordsByTurn, stopHand, useAppInSentence, useHandState, type HandAnswer, type HandAsk, type HandAtWork, type HandRecord, type TurnOfRecords } from '@/features/mac-hand';
+import type { AcpEvent } from '@/features/acp-session';
+import { compareText } from '@/shared/lib/locale-text/text-order';
+import { sleep } from '@/shared/lib/scheduling/sleep';
+
+import type { SessionState } from '../chat-panel-props';
+
+/** Stop waits this long for the hand before it ends the turn anyway. */
+const HAND_STOPS_WITHIN_MS = 1000;
+const NO_RECORDS: ReadonlyMap<string, readonly HandRecord[]> = new Map();
+
+interface MacHandTalkOptions {
+  /** Whether this chat can have the hand at all: another agent's, a terminal's and a fix's cannot. */
+  canHave: boolean;
+  sessionId: string | null;
+  events: SessionState['events'];
+  busy: boolean;
+  status: SessionState['status'];
+  resting: boolean;
+  /** Something else has the turn or the folder, so a line of Atlas's own waits. */
+  isHeld: boolean;
+  lastUserEventId: string | null;
+  send: (text: string, shown?: string, author?: 'person' | 'app') => Promise<boolean>;
+  reopen: () => unknown;
+  onWordsBack: (words: string) => void;
+}
+
+interface OwnLine {
+  text: string;
+  /** The messages before it: once the person has written one more, what Atlas had to say is past. */
+  after: number;
+}
+
+const messagesIn = (events: readonly AcpEvent[]) => events.reduce((count, event) => count + (event.kind === 'user' ? 1 : 0), 0);
+
+function turnsOf(events: readonly AcpEvent[], beganAt: ReadonlyMap<string, number>): TurnOfRecords[] {
+  const turns: (TurnOfRecords & { answers: unknown[] })[] = [];
+  for (const event of events) {
+    if (event.kind === 'user') turns.push({ id: event.id, beganAtMs: beganAt.get(event.id) ?? null, answers: [] });
+    else if (event.kind === 'tool' && event.rawOutput !== undefined) turns.at(-1)?.answers.push(event.rawOutput);
+  }
+  return turns;
+}
+
+/** What the hand asks, does and did in the conversation on screen, and the lines Atlas sends its agent after the person's answer. */
+export function useMacHandTalk({ canHave, sessionId, events, busy, status, resting, isHeld, lastUserEventId, send, reopen, onWordsBack }: MacHandTalkOptions) {
+  const t = useTranslations('macHandTalk');
+  const inSentence = useAppInSentence();
+  const state = useHandState();
+  const has = canHave && state?.isOffered === true;
+  const here = has && sessionId !== null ? state : null;
+  const ask: HandAsk | null = here?.asks.find(({ conversation }) => conversation === sessionId) ?? null;
+  const works = here?.atWork.filter(({ conversation }) => conversation === sessionId) ?? [];
+  const work: HandAtWork | null = works.filter(({ isTurnOpen }) => isTurnOpen).toSorted((one, other) => compareText(one.lastActAt, other.lastActAt)).at(-1) ?? null;
+
+  const [beganAt, setBeganAt] = useState<ReadonlyMap<string, number>>(new Map());
+  useEffect(() => {
+    if (!has || !busy || lastUserEventId === null) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the clock is read once, as the turn begins
+    setBeganAt((known) => (known.has(lastUserEventId) ? known : new Map(known).set(lastUserEventId, Date.now())));
+  }, [busy, has, lastUserEventId]);
+  const allRecords = here?.records;
+  const records = useMemo(() => {
+    const own = allRecords?.filter(({ conversation }) => conversation === sessionId) ?? [];
+    return own.length === 0 ? NO_RECORDS : recordsByTurn(turnsOf(events, beganAt), own);
+  }, [allRecords, beganAt, events, sessionId]);
+  const lastRecordOf = (app: string) => allRecords?.findLast((record) => record.conversation === sessionId && record.app.id === app)?.id;
+  /** The work of a record that still waits though its turn is over: only the newest record of its app can go on. */
+  const waitingOf = (record: HandRecord): HandAtWork | null =>
+    works.find(({ app, isTurnOpen, waits }) => !isTurnOpen && (waits === 'front' || waits === 'permission') && app.id === record.app.id && lastRecordOf(app.id) === record.id) ?? null;
+
+  const [line, setLine] = useState<OwnLine | null>(null);
+  const settledLine = useRef<OwnLine | null>(null);
+  const messages = messagesIn(events);
+  useEffect(() => {
+    if (line === null || settledLine.current === line || isHeld) return;
+    if (messages > line.after) {
+      settledLine.current = line;
+      return;
+    }
+    if (resting) {
+      void reopen();
+      return;
+    }
+    if (status !== 'ready') return;
+    settledLine.current = line;
+    void send(line.text, undefined, 'app').then((went) => {
+      if (!went) onWordsBack(line.text);
+    });
+  }, [isHeld, line, messages, onWordsBack, reopen, resting, send, status]);
+  const onAnswered = (asked: HandAsk, answer: HandAnswer, sends: boolean) => {
+    const said = inSentence(asked.app);
+    if (sends && answer !== 'refuse') setLine({ text: t('sent.allowed', { app: said.app, josa: said.object }), after: messages });
+  };
+  const onGoOn = (sends: boolean) => {
+    if (sends) setLine({ text: t('sent.goOn'), after: messages });
+  };
+
+  const [isStopping, setIsStopping] = useState(false);
+  const stoppingRef = useRef(false);
+  const conversation = work?.conversation ?? null;
+  /** The hand first, so no further act starts while the agent is still being told; then the turn, whatever the hand said. */
+  const stopFirst = useCallback((stopTurn: () => void) => {
+    if (conversation === null) return stopTurn();
+    if (stoppingRef.current) return;
+    stoppingRef.current = true;
+    setIsStopping(true);
+    void Promise.race([stopHand(conversation), sleep(HAND_STOPS_WITHIN_MS)]).finally(() => {
+      stoppingRef.current = false;
+      setIsStopping(false);
+      stopTurn();
+    });
+  }, [conversation]);
+
+  return {
+    has,
+    ask,
+    // The card stands in its place while it asks.
+    work: ask === null ? work : null,
+    pick: work === null ? null : here?.picks.find(({ id }) => id === work.app.id) ?? null,
+    records,
+    waitingOf,
+    onAnswered,
+    onGoOn,
+    isStopping,
+    stopFirst,
+  };
+}
