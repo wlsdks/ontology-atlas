@@ -314,7 +314,7 @@ const SHORTEST_NEAR: usize = 5;
 /// Further from the name a shorter word with a digit is `utf8` or `OAuth2`.
 const SHORTEST_FAR: usize = 7;
 
-/// `52,000`, `2026-12-24`, `10:30`, `4096개`.
+/// `52,000`, `2026-12-24`, `10:30`, and a number with a unit behind it.
 fn counts(number: &str, next: char) -> bool {
     const UNITS: &str = "년월일시분초개자회번건줄명원個个字年月日時时分秒回件行次";
     let parts: Vec<&str> = number.split(['-', '.', ':', '/', ',']).collect();

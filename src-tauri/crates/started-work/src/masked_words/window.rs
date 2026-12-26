@@ -34,7 +34,7 @@ pub(super) fn hide(letters: &Letters, hidden: &mut Vec<Span>) {
     }
 }
 
-/// `hunter2x as the password`, `hunter2x로 비밀번호를`: only a word with a digit and a letter goes, since
+/// `hunter2x as the password`, and the same order in Korean: only a word with a digit and a letter goes, since
 /// what stands before a name is mostly what the sentence is about.
 fn before(letters: &Letters, name: usize, hidden: &mut Vec<Span>) {
     let mut at = name;
@@ -461,7 +461,7 @@ impl<'a> Window<'a> {
     }
 }
 
-/// `hunter2x로`: a particle set onto a word goes with it, more of a sentence that has no spaces does not.
+/// A Korean particle set onto a word goes with it, more of a sentence that has no spaces does not.
 fn with_its_particle(letters: &Letters, word: Span, run: Span) -> Span {
     const LONGEST_PARTICLE: usize = 3;
     let to = letters.piece_end(run.to);

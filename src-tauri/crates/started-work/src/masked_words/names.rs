@@ -100,7 +100,7 @@ const DOUBTFUL: [&str; 10] = [
 ];
 /// So long a name in Latin letters may begin inside a word, as in `accessToken` and `PGPASSWORD`.
 const SHORTEST_INSIDE: usize = 5;
-/// "암호화" is encryption, "密码学" the study of it.
+/// Behind the word for a cipher these make "encryption" and "cryptography" of it.
 const NOT_BEHIND: [char; 4] = ['화', '학', '化', '学'];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

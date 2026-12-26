@@ -113,7 +113,8 @@ terminals on the right, under
   list below. Until the block has stood for a second in the window in front, the
   task's row is strong and says what is missing in place of its line counts, as does the title
   bar while the panel is folded. The arrow puts the block away to one line and brings
-  it back. A next end is unread again.
+  it back. A next end is unread again. Where the agent worked on without a new report, the
+  report stays, and its first line and the row say how that later turn ended.
 - **Ask for a report.** Under the box a tick, on at first and kept for the next task, has
   Start put one sentence behind the message, shown there word for word. An empty message
   and a command such as `/review` get none.
