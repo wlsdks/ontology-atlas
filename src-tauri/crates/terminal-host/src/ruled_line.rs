@@ -20,6 +20,9 @@ pub(crate) const WRAPPED: u8 = 122;
 pub(crate) const NO_PROGRAM: u8 = 127;
 
 const CLAUDE: &str = "'/usr/bin/env' 'claude'";
+/// Without a tool it answers from the message alone and leaves nothing behind: it opens no file that an
+/// `@path` in the message names, reads no notes for the agent, and writes no record of what was said.
+const CLAUDE_ALONE: &str = "'/usr/bin/env' CLAUDE_CODE_DISABLE_ATTACHMENTS=1 CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_SKIP_PROMPT_HISTORY=1 'claude'";
 
 pub(crate) fn ruled_line(
     account_shell: &Path,
@@ -31,13 +34,17 @@ pub(crate) fn ruled_line(
         return Err(Refusal::MessageNotCarried);
     }
     let options = options(run);
+    let claude = match run.tools {
+        Tools::TheUsual => CLAUDE,
+        Tools::None => CLAUDE_ALONE,
+    };
     let is_typed_later = run.waits_to_be_heard();
     let first = if is_typed_later { "" } else { r#" -- "$1""# };
     let word_runs = what_the_word_runs();
     Ok(ClaudeLine {
         shell: line_shell(account_shell),
         line: format!(
-            r#"{BEFORE}; atlas_run=${{{SETTINGS}%/*}}; unset {SETTINGS}; set -- "${FIRST_MESSAGE}"; unset {FIRST_MESSAGE}; atlas_go=0; [ "{word_runs}" = {CLAUDE_ITSELF} ] || atlas_go={WRAPPED}; [ $atlas_go -ne 0 ] || {ON_THE_PATH} >/dev/null 2>&1 || atlas_go={NO_PROGRAM}; [ $atlas_go -eq 0 ] && {}; [ $atlas_go -eq 0 ] && {CLAUDE}{options}{first}; atlas_left=$?; case $atlas_left in ({WRAPPED}|{NO_PROGRAM}) atlas_left=126 ;; esac; [ $atlas_go -eq 0 ] || atlas_left=$atlas_go; {}"#,
+            r#"{BEFORE}; atlas_run=${{{SETTINGS}%/*}}; unset {SETTINGS}; set -- "${FIRST_MESSAGE}"; unset {FIRST_MESSAGE}; atlas_go=0; [ "{word_runs}" = {CLAUDE_ITSELF} ] || atlas_go={WRAPPED}; [ $atlas_go -ne 0 ] || {ON_THE_PATH} >/dev/null 2>&1 || atlas_go={NO_PROGRAM}; [ $atlas_go -eq 0 ] && {}; [ $atlas_go -eq 0 ] && {claude}{options}{first}; atlas_left=$?; case $atlas_left in ({WRAPPED}|{NO_PROGRAM}) atlas_left=126 ;; esac; [ $atlas_go -eq 0 ] || atlas_left=$atlas_go; {}"#,
             marks.runs(),
             afterwards(marks, Then::TheEnd),
         ),
@@ -65,7 +72,7 @@ fn options(run: &RuledRun) -> String {
         options.push_str(r#" --setting-sources """#);
     }
     if run.tools == Tools::None {
-        options.push_str(r#" --tools "" --disallowedTools "mcp__*""#);
+        options.push_str(r#" --tools "" --strict-mcp-config --disable-slash-commands --disallowedTools "mcp__*""#);
     }
     if run.instructions.is_some() {
         options.push_str(&format!(

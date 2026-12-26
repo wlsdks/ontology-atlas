@@ -74,6 +74,8 @@ fn each_choice_is_one_option_and_only_where_it_was_made() {
     for option in [
         "--model",
         "--tools",
+        "--strict-mcp-config",
+        "CLAUDE_CODE_",
         "--disallowedTools",
         "--setting-sources",
         "--append-system-prompt-file",
@@ -90,7 +92,7 @@ fn each_choice_is_one_option_and_only_where_it_was_made() {
     for option in [
         " --resume a-1 ",
         " --model 'opus[1m]' ",
-        r#" --tools "" --disallowedTools "mcp__*" "#,
+        r#" --tools "" --strict-mcp-config --disable-slash-commands --disallowedTools "mcp__*" "#,
         r#" --append-system-prompt-file "$atlas_run/instructions.txt" "#,
     ] {
         assert!(shown.contains(option), "{option}");

@@ -320,15 +320,15 @@ pub(crate) fn prepare(
         instructions: (!instructions.is_empty()).then(|| instructions.join("\n\n")),
         rules: Arc::new(move |own| closed_to(&rules, own)),
         servers: Servers(servers),
-        // The person's own or the repository's may let go what a fix is held to.
-        settings: match place {
-            PlaceOfRun::Folder(_) => Settings::ThePersons,
-            PlaceOfRun::Fix(_) => Settings::TheRulesAlone,
+        // The person's own or the repository's may let go what a fix is held to, and run hooks of theirs.
+        settings: match asked.run {
+            TalkRun::InTheFolder {} => Settings::ThePersons,
+            TalkRun::OnAFix { .. } | TalkRun::WithoutTools {} => Settings::TheRulesAlone,
         },
         tools,
         mode: match asked.mode {
             TalkMode::Plans => Mode::Plans,
-            _ if place.fix().is_some() => Mode::Asks,
+            _ if !matches!(asked.run, TalkRun::InTheFolder {}) => Mode::Asks,
             TalkMode::ThePersons => Mode::ThePersons,
             TalkMode::Asks => Mode::Asks,
             TalkMode::AcceptsEdits => Mode::AcceptsEdits,
