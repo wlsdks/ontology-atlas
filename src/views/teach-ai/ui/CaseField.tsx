@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { holdsCommandKey } from '@/shared/lib/keyboard/command-key';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Button, Textarea } from '@/shared/ui';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
@@ -12,12 +13,12 @@ import type { TeachAgent } from '../model/use-teach-folder';
 import type { ChangeWork } from './change-work';
 import { ConnectAgent, FIELD_GROUND, holdsFocus, TERTIARY, useSentLine } from './teach-parts';
 
-/** How many cases the typed text holds, and whether it can be handed over; `onKey` does it with Command+Return. */
+/** How many cases the typed text holds, and whether it can be handed over; `onKey` does it with the command key and Enter. */
 export function useHandOver(work: JobWork, agent: TeachAgent, onRun: () => void) {
   const count = countCases(work.field);
   const canRun = count > 0 && agent.state === 'ready';
   const onKey = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || !event.metaKey || isImeComposing(event)) return;
+    if (event.key !== 'Enter' || !holdsCommandKey(event) || isImeComposing(event)) return;
     event.preventDefault();
     if (canRun) onRun();
   };

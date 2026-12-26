@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { holdsCommandKey } from '@/shared/lib/keyboard/command-key';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Button, controlClass, Textarea } from '@/shared/ui';
 import { Input } from '@/shared/ui/fields/input';
@@ -129,7 +130,7 @@ export function AnswerPanel({
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (isImeComposing(event)) return;
-    if (event.key === 'Enter' && event.metaKey) {
+    if (event.key === 'Enter' && holdsCommandKey(event)) {
       event.preventDefault();
       keep();
     } else if (event.key === 'Escape' && onCancel) {
