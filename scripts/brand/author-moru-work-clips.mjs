@@ -258,6 +258,8 @@ const REST = {
   slide: 0,
   /** The belly's spread against the head's, how far the head alone leans, and how far the head tips toward its lean. */
   bulge: 0, bend: 0, cant: 0,
+  /** How far the whole body tips nose up about its centre, belly and flippers with it; only off the floor. */
+  pitch: 0,
 };
 
 function stamp(canvas, size, sprite, left, top, only) {
@@ -279,13 +281,13 @@ function drawPose(rig, pose, shapes, props, art) {
   // `bulge` spreads the belly and draws the head in, as a squash does; below zero it lifts the chest.
   const wideAt = y => pose.wide * (1 + pose.bulge * (1 - 2 * up(y)));
   // `cant` tips the head: the side the body leans toward drops and the far side rises.
-  const cantAt = (x, y) => pose.cant ? snap(pose.cant * (x - rig.centre - leanAt(y) - slide) / (rig.bodyBox.w / 2) * up(y) * up(y)) : 0;
+  const cantAt = (x, y) => pose.cant || pose.pitch ? snap((pose.cant * up(y) * up(y) - pose.pitch) * (x - rig.centre - leanAt(y) - slide) / (rig.bodyBox.w / 2)) : 0;
   const body = new Uint8Array(size * size);
   const flipperOf = side => {
     const flipper = rig.flippers[side === 'left' ? 0 : 1], dx = snap(pose[`${side}X`]), dy = snap(pose[`${side}Y`]);
     // Off the floor a flipper is the round paw the catalogue draws there; on it, the flat-footed one.
     const shape = shapes[side] ?? (dy - lift < -DRAWN ? 'raised' : 'rest');
-    const x = snap(rig.centre + (flipper.box.x0 - rig.centre) * pose.wide * (1 + pose.bulge)) + dx + slide, y = flipper.box.y0 + dy - lift;
+    const x = snap(rig.centre + (flipper.box.x0 - rig.centre) * pose.wide * (1 + pose.bulge)) + dx + slide, y = flipper.box.y0 + dy - lift - snap(pose.pitch * (x + flipper.box.w / 2 - rig.centre - slide) / (rig.bodyBox.w / 2));
     const paw = shape === 'rest' || shape === 'hidden' ? undefined : art.flippers[shape];
     if (shape !== 'rest' && shape !== 'hidden' && !paw) throw new Error(`no flipper drawing is called "${shape}"`);
     return { flipper, shape, x, y, paw, behind: shapes[`${side}Behind`] ?? false, left: paw && x + snap((flipper.box.w - paw.w) / 2), top: paw && y + flipper.box.h + DRAWN - paw.h };
