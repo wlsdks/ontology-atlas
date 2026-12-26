@@ -903,3 +903,10 @@ path = "atlas-run-<name>/instructions.txt"
 owner = "terminal_host::hand_over"
 written_by = ["HandedOver::filled", "new_file"]
 kind = "scratch"
+
+[[file]]
+place = "scratch"
+path = "atlas-door-<name>/held"
+owner = "turn_door::on_macos::folder"
+written_by = ["Folder::new"]
+kind = "scratch"
