@@ -207,7 +207,6 @@ export function useTalkSession({
     setActiveTurnReadOnly(false);
     setActiveTurnOutlivesScreen(false);
     setTurnStopping(false);
-    setTurnMessage(null);
     turnStopTimerRef.current?.();
     turnStopTimerRef.current = null;
     keepPast();

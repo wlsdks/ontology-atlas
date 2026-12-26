@@ -8,7 +8,7 @@ export interface SessionTalk {
   terminal: string | null;
   needs: NeedsTerminal;
   view: Pick<TalkView, 'stands' | 'sending' | 'stopping'> | null;
-  /** The message that began the turn under way; its row already stands in the conversation. */
+  /** The message that began the last turn; its row already stands in the conversation. */
   turnMessage: string | null;
   /** Follows the conversation, for the box that writes to it. */
   heard: { subscribe: (listener: () => void) => () => void; read: () => { talk: TalkView | null } };

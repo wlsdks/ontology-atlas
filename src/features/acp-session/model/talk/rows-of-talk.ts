@@ -40,6 +40,8 @@ export function stepRowOf(id: string, step: Step, state: StepState, { folder, de
   const kind = kindOfStep(step.tool, step.does);
   const [file] = step.files;
   const title = tool.startsWith('mcp__') ? tool
+    // The panel tells a page that was written whole from one that was changed by this word.
+    : tool === 'Write' && file !== undefined ? `Write ${file}`
     : step.command ?? (file !== undefined ? TITLE_BY_KIND[kind] ?? tool : kind === 'think' ? step.description ?? tool : tool);
   return toolRowOf({
     toolCallId: id,

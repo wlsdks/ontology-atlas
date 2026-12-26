@@ -160,6 +160,20 @@ describe('a panel over Claude Code in a terminal', () => {
     expect(screen.getByTestId('acp-chat-talk-notice')).toHaveTextContent('openTerminal');
   });
 
+  it('draws a message once, also after its turn', async () => {
+    const talk = await working();
+    await act(async () => talk.finish());
+    await waitFor(() => expect(screen.getByTestId('acp-chat-send')).toBeInTheDocument());
+    say('And the rest.');
+    await waitFor(() => expect(talk.did.sent).toHaveLength(1));
+    expect(screen.queryByTestId('talk-under-way')).toBeNull();
+    await act(async () => talk.begin('And the rest.'));
+    await act(async () => talk.finish());
+    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    expect(screen.queryByTestId('talk-under-way')).toBeNull();
+    expect(screen.getAllByText('And the rest.')).toHaveLength(1);
+  });
+
   it('answers a choice with what the person picked, and never before every question has an answer', async () => {
     const talk = await working();
     await act(async () => talk.ask('q', { kind: 'choice', questions: [{ text: 'Which one?', takesSeveral: false, options: [{ label: 'Left', description: '' }, { label: 'Right', description: '' }] }] } as never));
