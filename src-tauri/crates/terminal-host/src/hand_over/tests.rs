@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::*;
 use crate::talk::{HookDesk, OfWhat};
-use crate::tool_words::WorkFolder;
+use crate::work_folder::WorkFolder;
 
 /// What Claude Code 2.1.358 handed its status line in a throwaway home, shortened.
 fn data(limits: &str, answered: bool, talk: &Path) -> String {

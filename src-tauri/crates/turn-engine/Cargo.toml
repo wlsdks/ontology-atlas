@@ -19,5 +19,8 @@ doctest = false
 agent-talk = { path = "../agent-talk" }
 atlas-contract = { path = "../atlas-contract" }
 
+[dev-dependencies]
+serde_json = "1.0.157"
+
 [lints]
 workspace = true

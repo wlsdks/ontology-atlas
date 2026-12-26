@@ -7809,6 +7809,7 @@ version = "0.1.0"
 dependencies = [
  "agent-talk",
  "atlas-contract",
+ "serde_json",
 ]
 
 [[package]]

@@ -25,7 +25,7 @@ use super::report::{Report, Request};
 use super::request::AnswerForm;
 use super::runner::{Reply, Runner, Waits};
 use crate::opening::{Arrived, HearsTalk};
-use crate::tool_words::WorkFolder;
+use crate::work_folder::WorkFolder;
 
 /// Two hooks that run at once may connect in either order. The time each began at sorts them, once both
 /// are here.

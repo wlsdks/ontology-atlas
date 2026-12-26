@@ -3,7 +3,8 @@ use std::path::Path;
 use agent_talk::{ItemKey, RightToAnswer};
 
 use super::*;
-use crate::tool_words::{WorkFolder, wanted};
+use crate::tool_words::wanted;
+use crate::work_folder::WorkFolder;
 
 fn request(tool: &str, input: &Value) -> AnswerForm {
     let input = input.as_object().unwrap().clone();

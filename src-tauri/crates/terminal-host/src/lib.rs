@@ -57,7 +57,10 @@ mod sign_in;
 mod talk;
 #[cfg(unix)]
 mod terminals;
+#[cfg(unix)]
 mod tool_words;
+#[cfg(unix)]
+mod work_folder;
 
 #[cfg(not(unix))]
 pub use not_supported::Terminals;
@@ -68,4 +71,3 @@ pub use opening::{
 pub use sign_in::{Answered, By, Question, SignIn, SignIns, Tool, address_in_folder};
 #[cfg(unix)]
 pub use terminals::Terminals;
-pub use tool_words::WorkFolder;
