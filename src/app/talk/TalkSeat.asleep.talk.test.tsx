@@ -1,0 +1,78 @@
+/** The talk over a terminal that stands open as the app opens: nothing is read or opened before the person goes in, and no terminal before their first message. */
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useState, type ReactNode } from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { newClaude, resetPanel, waitFor } from '@/tests/helpers/panel-over-talk';
+import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
+import { talkOffer } from '@/tests/helpers/talk-offer';
+
+vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
+  const isScreenOnShow = () => true;
+  return { useIsScreenOnShow: () => isScreenOnShow };
+});
+vi.mock('@/widgets/analysis-workbench', () => ({ AnalysisWorkbench: ({ conversation }: { conversation: ReactNode }) => conversation }));
+vi.mock('@/widgets/vault-agent-panel', () => ({ VaultAgentPanel: () => null }));
+
+import { ToastProvider, TooltipProvider } from '@/shared/ui';
+import { AcpChatPanelKeeper, type FolderCounts } from '@/widgets/acp-chat-panel';
+
+import { TalkSeat } from './TalkSeat';
+
+const noop = () => {};
+const CLAUDE = { id: 'claude-acp', label: 'Claude Code', icon: null, brandInk: null };
+const MAPPED: FolderCounts = { concepts: 40, toReview: 58, changedLately: 0, latelyDays: 1 };
+
+function OpenTalk({ counts }: { counts: FolderCounts }) {
+  const [hasEntered, setEntered] = useState(false);
+  const [acpChatOpen, setAcpChatOpen] = useState(false);
+  const runtimes = {
+    chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: () => setAcpChatOpen(true), setChatMounted: noop,
+    agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: CLAUDE, acpRuntimes: [CLAUDE], chooseAcpRuntime: noop, setAcpPresentationVisible: noop,
+  };
+  const offer = talkOffer('/vault', { hasEntered, enter: () => setEntered(true), counts, returnedOnItsOwn: true });
+  return <TalkSeat offer={offer} doors={{ acpDockFrameOpen: true, acpChatOpen, vaultAgentOpen: false }} runtimes={runtimes} isOnShow host={null} visit={1} />;
+}
+const vault = {
+  status: 'loaded', handle: null, example: false, fileHandles: new Map(),
+  manifest: { docs: [], tree: [], backlinks: {}, backlinkSources: {} } as never,
+} as const;
+async function openApp(counts = MAPPED) {
+  render(
+    <ToastProvider><TooltipProvider><FixedLocalVault vault={vault}>
+      <AcpChatPanelKeeper />
+      <OpenTalk counts={counts} />
+    </FixedLocalVault></TooltipProvider></ToastProvider>,
+  );
+  await screen.findByTestId('talk-first-words');
+  await act(async () => {});
+}
+const box = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')!;
+const nothing = () => expect([claude.starts, claude.asksToOpen]).toEqual([0, 0]);
+
+let claude: ReturnType<typeof newClaude>;
+beforeEach(() => { claude = newClaude(); });
+afterEach(resetPanel);
+
+it('opens no terminal while the open panel is only looked at, nor as the box is entered, but with the first message', async () => {
+  await openApp();
+  nothing();
+  act(() => box().focus());
+  await waitFor(() => expect(claude.starts).toBe(1));
+  expect(claude.asksToOpen).toBe(0);
+  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+  fireEvent.change(box(), { target: { value: 'Which rule broke?' } });
+  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  await waitFor(() => expect(claude.asked).toEqual(['Which rule broke?']));
+  expect(claude.asksToOpen).toBe(1);
+});
+
+it('wakes at a pressed question, which waits in the box to be sent', async () => {
+  await openApp();
+  nothing();
+  fireEvent.click(screen.getByTestId('talk-first-words').querySelector('button')!);
+  expect(box().value).toContain('review');
+  await waitFor(() => expect(claude.starts).toBe(1));
+  await act(async () => {});
+  expect(claude.asksToOpen).toBe(0);
+});

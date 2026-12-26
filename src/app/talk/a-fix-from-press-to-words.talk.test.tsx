@@ -3,7 +3,7 @@
  * chat panel over the talk. Rust's half, from the same press to the program, is `workarounds/fix_start/tests.rs`.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { inTalk, newClaude, resetPanel, waitFor } from '@/tests/helpers/panel-over-talk';
@@ -15,7 +15,7 @@ vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
   return { useIsScreenOnShow: () => isScreenOnShow };
 });
 vi.mock('@/widgets/analysis-workbench', () => ({ AnalysisWorkbench: ({ conversation }: { conversation: ReactNode }) => conversation }));
-vi.mock('@/widgets/vault-agent-panel', () => ({ VaultAgentPanel: () => null }));
+vi.mock('@/widgets/vault-agent-panel', () => ({ VaultAgentPanel: () => null, useBuiltInEnd: () => null }));
 
 import { useWorkaroundsFixLoop } from '@/features/workarounds-fix';
 import type { FixRecord } from '@/shared/lib/workarounds';
@@ -24,9 +24,12 @@ import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
 import { WorkaroundsLens } from '@/widgets/workarounds-lens';
 import { fixRecord, manyReport } from '@/widgets/workarounds-lens/model/lens.fixture';
 
-import { TopologyAgentDock } from './TopologyAgentDock';
+import { createTalkScreens, TalkContext, type AppTalk } from '@/widgets/acp-chat-panel';
+import { useMapTalk } from '@/views/home/model/agent/use-map-talk';
 
-type DockProps = ComponentProps<typeof TopologyAgentDock>;
+import { TalkPiece } from './TalkPiece';
+
+type MapSide = Parameters<typeof useMapTalk>[0];
 
 const VAULT = '/vault';
 const BRIEF = 'Remove the cause of these workarounds in Library.';
@@ -46,31 +49,34 @@ let asked: string[] = [];
 let fixes = 0;
 let claude: ReturnType<typeof newClaude>;
 
-const dock = {
-  firstMapReports: null, vaultAgentPrefill: null, chatSuggestions: [], routeState: { askBusinessFlow: false },
+const doors = { acpDockFrameOpen: true, acpChatOpen: true, vaultAgentOpen: false };
+const runtimes = {
+  chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
+  agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: { id: 'claude-acp', label: 'Claude' }, acpRuntimes: [],
+  chooseAcpRuntime: noop, setAcpPresentationVisible: noop,
+};
+const talk = { folder: VAULT, doors, runtimes, screens: createTalkScreens() } as unknown as AppTalk;
+const mapSide = {
+  firstMapReports: null, vaultAgentPrefill: null, chatSuggestions: [], asksForPresentation: false, panelOpen: false, questionBasis: null,
+  moru: { toggle: noop, onPanelMoves: noop, mayStand: false, arrival: '' },
+  panelQuestion: { run: null, nonce: null, reports: null, refuse: noop }, doors, runtimes,
   topologyCanvasFocus: { chatKnownSlugs: new Set(), chatKnownRelations: undefined, handleChatHoverSlug: noop },
-  topologyAuthoring: { edgePanelModel: null, selectedEdge: null, setAcpRelationPreview: noop },
-  topologyTurnCapture: { meaningAnalysisContext: null, analysisCapture: { onTurnStarted: () => null }, captureTaskBaseline: undefined },
-  topologyAgentActivity: { acpTurnStartedAtRef: { current: null }, acpMcpServers: [], handleAcpTurnActivityChange: noop, handleAcpWorkReceipt: noop },
-  acpRuntimeController: {
-    chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
-    agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: { id: 'claude-acp', label: 'Claude' }, acpRuntimes: [],
-    chooseAcpRuntime: noop, setAcpPresentationVisible: noop, questionBasis: null,
-  },
-  homeWorkbenchController: { acpDockFrameOpen: true, acpChatOpen: true },
+  topologyAuthoring: { edgePanelModel: null, setAcpRelationPreview: noop },
+  topologyTurnCapture: { meaningAnalysisContext: null, analysisCapture: { state: null, setState: noop, onTurnStarted: () => null }, captureTaskBaseline: undefined },
+  topologyAgentActivity: { acpLiveWork: null, acpTurnStartedAtRef: { current: null }, acpMcpServers: [], handleAcpTurnActivityChange: noop, handleAcpWorkReceipt: noop },
   topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleAcpMapIntent: noop },
   topologyAgentOrchestration: {
-    keyChatOpen: false, closeVaultAgent: noop, vaultAgentScreenContext: null, askPrefill: null, runtimeChatOpen: true, businessFlowRequest: null,
+    hideTalk: noop, hasEntered: false, enter: noop, entries: 0, isLookingForAgent: false, vaultAgentScreenContext: null, askPrefill: null, runtimeChatOpen: true, businessFlowRequest: null, agentChatUsesRuntime: true,
     conversationReturnedOnItsOwn: false, conversationPutAway: false, chooseAnswerer: noop, answererFocus: null, directAnswerers: [],
     codingAgentAnswerers: [], directProvider: null, localEndpoint: null,
   },
-  topologyPreferences: { t: (key: string) => key, tWorkbench: (key: string) => key },
-  topologyVaultReadModel: { gitVaultPath: VAULT, ontologyInsight: null, vault: { handle: null, status: 'loaded' }, selectedOntologyNode: null },
-} as unknown as DockProps;
+  topologyVaultReadModel: { gitVaultPath: VAULT, ontologyInsight: null, vault: { handle: null, status: 'loaded' }, selectedOntologyNode: null, recentChanges: { recentNodeIds: new Set(), rows: [], windowDays: 7, reading: false } },
+} as unknown as MapSide;
 
 function MapWithLens() {
   const [shown, setShown] = useState(listed);
   const loop = useWorkaroundsFixLoop({ vaultRoot: VAULT, agent: 'Claude', fixes: shown, onFixesChanged: () => setShown([...listed]), onWorktreeGone: noop });
+  useMapTalk(mapSide);
   return (
     <>
       <WorkaroundsLens
@@ -95,7 +101,6 @@ function MapWithLens() {
         agent={{ name: 'Claude', provider: 'Anthropic' }}
         conceptName={(id) => id}
       />
-      <TopologyAgentDock {...dock} />
     </>
   );
 }
@@ -104,13 +109,20 @@ const vault = {
   status: 'loaded', handle: null, example: false, fileHandles: new Map(),
   manifest: { docs: [], tree: [], backlinks: {}, backlinkSources: {} } as never,
 } as const;
+function Talk() {
+  const view = useSyncExternalStore(talk.screens.subscribe, talk.screens.read);
+  return view && <TalkPiece view={view} screens={talk.screens} isOnShow />;
+}
 async function openMap() {
   render(
     <ToastProvider>
       <TooltipProvider>
         <FixedLocalVault vault={vault}>
           <AcpChatPanelKeeper />
-          <MapWithLens />
+          <TalkContext.Provider value={talk}>
+            <MapWithLens />
+            <Talk />
+          </TalkContext.Provider>
         </FixedLocalVault>
       </TooltipProvider>
     </ToastProvider>,
