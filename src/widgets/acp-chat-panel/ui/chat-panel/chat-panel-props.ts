@@ -144,6 +144,8 @@ export interface AcpChatPanelProps {
    * the app. It is data, not a callback: a parked panel keeps the door of the screen it left.
    */
   askDoor?: AppAddress;
+  /** The screen the running answer was sent from, where that is not the one that seats the conversation. */
+  sentFrom?: AppAddress;
   mcpServers?: unknown[];
   /** False renders the scaffold without starting the program. */
   sessionEnabled?: boolean;

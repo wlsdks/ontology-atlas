@@ -390,6 +390,14 @@ describe('Changed this conversation', () => {
       expect(await screen.findByTestId('agent-undo-all')).toHaveTextContent(/^Undo 2$/);
     });
 
+    it.each([[true, en.agentUndo.allUndone, en.agentUndo.showFiles], [false, en.agentUndo.heading, en.agentUndo.reopen]])('stand alone in the folded line as what the agent wrote does, undone: %s', async (undone, line, button) => {
+      tauri.invoke.mockResolvedValue(listing([], { cannotTell: [unsure({ undone })] }));
+      show();
+      if (!undone) fireEvent.click(await screen.findByTestId('agent-undo-fold'));
+      expect(await screen.findByTestId('agent-undo-saved-line')).toHaveTextContent(line);
+      expect(screen.getByTestId('agent-undo-reopen')).toHaveTextContent(button);
+    });
+
     it('show both texts before the press that puts one back, alone', async () => {
       let stands = listing([], { cannotTell: [unsure()] });
       const undo = vi.fn((id: string) => {

@@ -914,7 +914,7 @@ export function useTalkSession({
       const endedUnseen = await endUnseen(unseen);
       if (generationRef.current !== generation || disposedRef.current) return;
       if (row) {
-        // Claude Code begins in the person's own mode as it goes on, also with one that was planning.
+        // Claude Code brings plan mode back as it goes on; Atlas names the person's own mode once they pick that.
         modeRef.current = row.plans === true ? 'plan' : 'the-persons';
         restingMode();
         if (!(await takeUp(row.id))) return;

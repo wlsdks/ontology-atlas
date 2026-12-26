@@ -535,11 +535,10 @@ pub fn doctor_context(
     let path_env = std::env::join_paths(dirs.iter())
         .map_or_default(|joined| joined.to_string_lossy().to_string());
 
-    let agent = crate::registry::registry_agent(runtime_id)
+    let agent = crate::listed_agents::listed_agent(runtime_id)
         .ok_or_else(|| format!("unknown-runtime:{runtime_id}"))?;
     let cli = agent
-        .cli
-        .as_deref()
+        .command()
         .and_then(|name| crate::detection::command_lookup::resolve_command(name, &dirs, &probe));
     let launcher = crate::launch::resolve_launch(
         runtime_id,

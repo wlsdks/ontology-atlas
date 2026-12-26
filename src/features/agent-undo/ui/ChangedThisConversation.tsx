@@ -68,7 +68,7 @@ export function ChangedThisConversation({
   const isOpen = needsWords || (chosen?.list === list ? chosen.open : !turnRunning && (cutShort !== null || latest.length > 0 || cannotTell.some((file) => !file.undone)));
 
   if (!isOpen) {
-    const isAllUndone = groups.length > 0 && standing.length === 0 && cannotTell.every((file) => file.undone);
+    const isAllUndone = groups.length + cannotTell.length > 0 && standing.length === 0 && cannotTell.every((file) => file.undone);
     return (
       <section
         data-testid="agent-undo-changes"

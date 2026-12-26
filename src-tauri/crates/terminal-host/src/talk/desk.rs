@@ -166,7 +166,7 @@ impl HookDesk {
             listener,
             folder: folder.to_path_buf(),
             terminal: of.terminal,
-            runner: Runner::new(run, of.first_message),
+            runner: Runner::new(run, of.first_message, SaidAt::from(SystemTime::now())),
             talk,
             looks_at: Some(Instant::now()),
             door: Arc::clone(&hook_door.door),
@@ -332,6 +332,9 @@ impl HookDoor {
         };
         let mut door = locked(&self.door);
         door.news.replied.push((asking.id, reply));
+        if arrived == Arrived::Sent {
+            door.typing.is_answered_from_here();
+        }
         drop(door);
         self.shared.wake();
         arrived
@@ -595,6 +598,9 @@ impl Listening {
         let is_before = |held: &mut Held| Some(held.at) <= latest;
         due.extend(self.held.extract_if(.., is_before));
         due.sort_by_key(|held| held.at);
+        if locked(&self.door).touched.is_some() {
+            self.runner.typed_in_the_terminal();
+        }
         for Held { at, what, .. } in due {
             if let Come::Report(written) | Come::Ask(written, _) = &what {
                 let named = self.program.named(written);

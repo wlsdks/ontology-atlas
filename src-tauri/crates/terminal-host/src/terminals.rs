@@ -1,17 +1,20 @@
 mod begins_ruled;
+mod on_hold;
 
 use std::ffi::{OsStr, OsString};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use agent_talk::program::{Look, OnAccount, TalkProgram};
 use agent_talk::{Order, TurnLimit};
 use machine_calls::process_key::ProcessKey;
-use machine_calls::processes::{KernelProcesses, Unlisted};
+use machine_calls::processes::{KernelProcesses, Processes, Unlisted};
 use uuid::Uuid;
+
+pub use on_hold::{AgentInTerminal, StartsOnHold};
 
 use crate::account::Account;
 use crate::agent_line::{account_variables, agent_line};
@@ -46,6 +49,8 @@ const PROMPT_LIMIT: Duration = Duration::from_millis(300);
 #[derive(Clone, Default)]
 pub struct Terminals {
     held: Arc<Mutex<Held>>,
+    /// A start is over, or a hold on starts is.
+    may_start: Arc<Condvar>,
     /// Where the hooks of all of them are heard, from the first agent on.
     hooks: Arc<OnceLock<HookDesk>>,
     #[cfg(any(test, feature = "test-hooks"))]
@@ -56,14 +61,17 @@ pub struct Terminals {
 struct Held {
     /// In the order they were opened.
     terminals: Vec<Arc<Terminal>>,
-    /// Places taken by terminals that are starting now.
-    starting: usize,
+    /// The agent of each terminal that is starting now, by its command. `None` for a plain shell.
+    starting: Vec<Option<&'static str>>,
+    /// The agents that are being removed, by their commands.
+    on_hold: Vec<String>,
     /// The app is ending: nothing starts any more.
     is_over: bool,
 }
 
 struct Terminal {
     id: String,
+    folder: PathBuf,
     /// `None` for a plain shell.
     agent: Option<&'static dyn TalkProgram>,
     root: ProcessKey,
@@ -129,6 +137,11 @@ impl Terminal {
 
     fn has_ended_agent(&self) -> bool {
         matches!(self.carried.flow().agent(), Some(Agent::Left(_)))
+    }
+
+    /// Words of theirs stand in its input line, or something is open there that an end would close.
+    fn has_the_person(&self) -> bool {
+        matches!(self.hand().drawn().look(), Look::Words(_) | Look::Menu)
     }
 
     fn note_a_first_line(&self, text: &str) {
@@ -199,18 +212,20 @@ impl Terminals {
     }
 
     pub(crate) fn open_as(&self, account: &Account, opening: Opening) -> Result<String, Refusal> {
+        let agent = opening.program.agent_command();
         {
-            let mut held = self.held();
+            let mut held = self.once_not_on_hold(agent);
             let ended = |terminal: &&Arc<Terminal>| terminal.has_ended();
             let running = held.terminals.len() - held.terminals.iter().filter(ended).count();
-            if held.is_over || running + held.starting >= MOST_TERMINALS {
+            if held.is_over || running + held.starting.len() >= MOST_TERMINALS {
                 return Err(Refusal::TooMany);
             }
-            held.starting += 1;
+            held.starting.push(agent);
         }
         let started = self.started(account, opening);
         let mut held = self.held();
-        held.starting -= 1;
+        held.has_started(agent);
+        self.may_start.notify_all();
         let terminal = started?;
         if held.is_over {
             drop(held);
@@ -281,6 +296,7 @@ impl Terminals {
         let side = Arc::new(started.atlas_side);
         let terminal = Arc::new(Terminal {
             id,
+            folder: opening.folder,
             agent,
             root: key,
             side: Arc::downgrade(&side),
@@ -454,9 +470,7 @@ impl Terminals {
         ended: impl FnOnce(bool) + Send + 'static,
     ) {
         let is_in_use = |terminal: &Terminal| {
-            !terminal.has_ended()
-                && (is_needed()
-                    || matches!(terminal.hand().drawn().look(), Look::Words(_) | Look::Menu))
+            !terminal.has_ended() && (is_needed() || terminal.has_the_person())
         };
         self.end_later(id, is_in_use, ended);
     }
@@ -541,6 +555,12 @@ impl Terminals {
         programs.unwrap_or_default()
     }
 
+    fn program_files_in(&self, id: &str) -> Vec<PathBuf> {
+        let programs = self.programs_in(id).into_iter();
+        let files = programs.filter_map(|pid| KernelProcesses.executable(pid));
+        files.collect()
+    }
+
     pub fn list(&self) -> Result<Vec<Listed>, Refusal> {
         let held = self.held();
         let listed = held.terminals.iter().map(|terminal| {
@@ -623,6 +643,7 @@ impl Terminals {
         let terminals = {
             let mut held = self.held();
             held.is_over = true;
+            self.may_start.notify_all();
             std::mem::take(&mut held.terminals)
         };
         let still_run = end_these(&terminals);

@@ -15,6 +15,7 @@ use crate::work_folder::WorkFolder;
 /// More of its end than a conversation holds.
 const READ_AT_MOST: u64 = 32 * 1024 * 1024;
 const BEGINS_WITHIN: u64 = 256 * 1024;
+const ENDS_WITHIN: u64 = 256 * 1024;
 /// Which conversation it was, and where.
 pub struct EarlierTalk<'a> {
     pub program: &'static dyn TalkProgram,
@@ -74,12 +75,20 @@ impl EarlierTalk<'_> {
         self.program.began(&bytes, self.session)
     }
 
+    /// The version of its program that wrote last. `None` where its end does not say.
+    pub fn ran_last(&self) -> Option<String> {
+        let (bytes, _) = end_of(self.open()?, ENDS_WITHIN).ok()?;
+        self.program.ran_last(&bytes)
+    }
+
     /// All of it that is known, in the words of a conversation, or that something was said which is not.
     pub fn read(&self) -> (Vec<Heard>, Option<FileState>) {
         let file = self.open();
         // Before it is read, so that what comes meanwhile is read again.
         let state = file.as_ref().and_then(FileState::of);
-        let (bytes, begins_later) = file.and_then(|file| end_of(file).ok()).unwrap_or_default();
+        let (bytes, begins_later) = file
+            .and_then(|file| end_of(file, READ_AT_MOST).ok())
+            .unwrap_or_default();
         let folder = WorkFolder::of(self.folder);
         let heard = self.program.said_before(&Record {
             bytes: &bytes,
@@ -106,11 +115,11 @@ pub(crate) fn opened(
 }
 
 /// And whether something stands before it.
-fn end_of(mut file: File) -> io::Result<(Vec<u8>, bool)> {
-    let from = file.metadata()?.len().saturating_sub(READ_AT_MOST);
+fn end_of(mut file: File, at_most: u64) -> io::Result<(Vec<u8>, bool)> {
+    let from = file.metadata()?.len().saturating_sub(at_most);
     file.seek(SeekFrom::Start(from))?;
     let mut bytes = Vec::new();
-    file.take(READ_AT_MOST).read_to_end(&mut bytes)?;
+    file.take(at_most).read_to_end(&mut bytes)?;
     Ok((bytes, from > 0))
 }
 

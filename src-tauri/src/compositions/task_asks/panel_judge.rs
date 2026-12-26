@@ -15,11 +15,11 @@ use terminal_host::{
 use turn_judge::{AgentAsks, CallDoes, OpenedFolders, TalkCall, TalkRuling};
 use uuid::Uuid;
 
-use crate::acp::session::fix_scope::{PlaceOfFix, inside_fix_roots};
 use crate::claude_calls::removes_or_moves;
 use crate::organization::agent_write::{AgentWrite, judge_agent_write};
 use crate::turn_keeper::{ReceiptsFile, TextThere, text_there};
 use crate::workarounds::CommandsHere;
+use crate::workarounds::fix_folders::{PlaceOfFix, inside_fix_roots};
 use crate::{FilesOfACall, Over, ReadsCalls, TextOf};
 
 use super::operations::{TalkOpenInput, TalkRun};

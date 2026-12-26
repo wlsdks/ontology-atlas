@@ -36,7 +36,10 @@ use std::path::{Path, PathBuf};
 
 use confined_files::{FolderFlush, write_file_durably};
 
-use super::registry::chat_eligible;
+/// Whether its permission gate was measured; not the same as `ISOLATION` (decision (111)).
+pub(crate) fn chat_eligible(runtime_id: &str) -> bool {
+    agent_programs::program_of(runtime_id).is_some()
+}
 
 /// Ends a start of the app that a build for tests left behind (`cargo build --all-targets`): it would
 /// say that a sign-in is gone while the keychain keeps it.

@@ -6,7 +6,7 @@ export const momentAt = (seconds: number) => new Date(START + seconds * 1000).to
 export const talkOf = (patch: Partial<TalkView> = {}): TalkView => ({
   hears: 'yes', lastHeardAt: null, asksFirst: null, stands: 'no-turn', runsWith: { mode: null, model: null }, notBegun: null, turns: [], hasUnheardPast: false, letGo: 0, earlier: 0, lines: [], asks: [], sending: null, stopping: null, ...patch,
 });
-export const turnOf = (id: string, patch: Partial<TalkTurn> = {}): TalkTurn => ({ id, startedAt: momentAt(0), endedAt: null, ended: null, files: 0, added: 0, removed: 0, uncounted: 0, undo: null, ...patch });
+export const turnOf = (id: string, patch: Partial<TalkTurn> = {}): TalkTurn => ({ id, startedAt: momentAt(0), askedAt: momentAt(0), endedAt: null, ended: null, files: 0, added: 0, removed: 0, uncounted: 0, undo: null, ...patch });
 export const lineOf = (id: string, body: LineBody, turn: string | null = 'one'): TalkLine => ({ id, turn, saidAt: momentAt(0), body });
 export const saidOf = (text: string): LineBody => ({ kind: 'words', text, heard: { kind: 'whole' } });
 export const askedOf = (text: string): LineBody => ({ kind: 'person', text, written: 'elsewhere' });

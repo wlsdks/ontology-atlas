@@ -456,6 +456,38 @@ fn a_mode_that_nobody_picked_is_not_named() {
     assert_eq!(after(&desk.seen(0), "--permission-mode"), None);
 }
 
+/// Claude Code brings plan mode back by itself as a conversation goes on.
+#[test]
+fn a_talk_that_planned_goes_on_in_the_person_s_own_mode_where_they_left_planning() {
+    let mut desk = PanelDesk::new();
+    let mut first = desk.new_talk();
+    first["mode"] = json!("the-persons");
+    let terminal = desk.opens(&first).unwrap()["terminal"].clone();
+    let in_mode = |mode: &str| json!({ "hook_event_name": "UserPromptSubmit", "prompt": mode, "permission_mode": mode });
+    let goes_on = |desk: &PanelDesk| {
+        let mut next = desk.going_on(&first);
+        next["mode"] = json!("the-persons");
+        desk.opens(&next).unwrap()["terminal"].clone()
+    };
+    desk.reports(0, &[in_mode("plan")]);
+    desk.waits("plan", &terminal, |view| {
+        view.runs_with.mode.as_deref() == Some("plan")
+    });
+    let own = desk.vault().with_file_name("home").join(".claude/own-mode");
+    fs::write(own, "auto").unwrap();
+    desk.starts_again();
+    let terminal = goes_on(&desk);
+    assert_eq!(after(&desk.seen(1), "--permission-mode"), Some("auto"));
+
+    // Left by the card or in the terminal: Claude Code knows, so nothing is named.
+    desk.reports(1, &[in_mode("default")]);
+    desk.waits("left", &terminal, |view| {
+        view.runs_with.mode.as_deref() == Some("default")
+    });
+    goes_on(&desk);
+    assert_eq!(after(&desk.seen(2), "--permission-mode"), None);
+}
+
 #[test]
 fn a_program_that_does_not_resume_says_so_and_begins_nothing_new() {
     let desk = PanelDesk::new();

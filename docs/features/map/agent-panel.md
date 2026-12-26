@@ -102,12 +102,18 @@ and the list of projects have neither yet.
 #### Past chats with Claude Code in a terminal (2026-12-26, behind the switch)
 A chat goes on while the window is closed, and the panel that opens joins it where it is, with a question that
 waits. After Atlas was closed the list of past chats is there again, and opening one shows what was said, read from
-Claude Code's own file; nothing starts until a message is sent, which goes on with that session. A chat Claude Code
+Claude Code's own file, without the "No response requested." that it puts there itself; nothing starts until a
+message is sent, which goes on with that session. A chat Claude Code
 no longer has says so in the list and offers a new one. Chats from before the terminal can be read. Undo of an
 earlier chat is there for as long as the undo store keeps it (14 days).
 
 An answer that Atlas's own end cut off says so. A chat cleared in its terminal goes on as a second one in the list,
-and the first can be opened again. A chat whose agent was planning goes on in plan mode. One that Claude Code's own
+and the first can be opened again. A chat whose agent was planning goes on in plan mode. Claude Code brings that
+mode back by itself, so where the person picked their own settings Atlas names the mode those settings give in that
+folder. Where they name none it is the one Claude Code starts in by itself, auto from version 2.1.283. It is the
+asking one where they cannot be read, where the version that ran the chat is not known, and from 2.1.285 through
+2.1.325, whose start differs by organization. Where their own is plan, the picker says plan
+again once Claude Code reports it. One that Claude Code's own
 session list has open in another terminal says so when a message is sent, and **Go on here anyway** lets the next
 one go; where that list tells nothing, nothing is said. A chat of a job is offered by that job alone. Removing the
 folder from Atlas removes its list of past chats; the sessions stay with Claude Code. A chat whose line could not be
@@ -332,6 +338,9 @@ with the command and **Stop**, which ends the command and keeps the
 conversation. The question above names the command too. Commands are named by
 the agent's own calls in that conversation; one that no call matches is only
 said to run. One that is over a second after the agent came to rest is not named.
+
+Stop on a question of the agent refuses it, waits up to three seconds for its menu to leave the terminal, and then
+stops the turn. A menu that the person opened there still holds a Stop back at once.
 
 A folder has one agent. When a dock of another screen opens while a
 conversation of the same folder still writes its answer out of sight, or rests

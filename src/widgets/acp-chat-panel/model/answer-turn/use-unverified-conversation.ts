@@ -46,6 +46,8 @@ export function useUnverifiedDockProps({ rootPath, runtime, runtimes, onRuntimeC
   const request = useSyncExternalStore(conversationRequests.subscribe, readRequest, () => null);
   const readFirst = useCallback(() => answerTurns.shownFirst(keepKey), [keepKey]);
   const resumeFirst = useSyncExternalStore(answerTurns.subscribe, readFirst, () => null);
+  const readSentFrom = useCallback(() => answerTurns.sentFrom(keepKey), [keepKey]);
+  const sentFrom = useSyncExternalStore(answerTurns.subscribe, readSentFrom, () => undefined);
   return useMemo(() => ({
     keepKey,
     runtimeId,
@@ -54,6 +56,7 @@ export function useUnverifiedDockProps({ rootPath, runtime, runtimes, onRuntimeC
     onRuntimeChange,
     vaultRoot: rootPath,
     askDoor: DESTINATION_ADDRESS.unverified,
+    sentFrom,
     mcpServers,
     sessionEnabled,
     resumeLatest: true,
@@ -62,7 +65,7 @@ export function useUnverifiedDockProps({ rootPath, runtime, runtimes, onRuntimeC
     turnReadOnly: writingTurn,
     turnOutlivesScreen: outlivesScreen,
     ...answerTurns.reportsOf(keepKey),
-  }), [keepKey, mcpServers, onRuntimeChange, request, resumeFirst, rootPath, runtimeId, runtimeLabel, runtimes, sessionEnabled]);
+  }), [keepKey, mcpServers, onRuntimeChange, request, resumeFirst, rootPath, runtimeId, runtimeLabel, runtimes, sentFrom, sessionEnabled]);
 }
 
 /**

@@ -21,10 +21,10 @@ use terminal_host::{
 use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
 
-use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
 use crate::turn_keeper::{RECEIPTS_VARIABLE, ReceiptsFile};
 use crate::vault::{AskedVault, GrantedSource, opened_project};
 use crate::workarounds::CommandsHere;
+use crate::workarounds::fix_folders::{NoFolderOfFix, PlaceOfFix};
 use crate::{address_may_be_seen, command_may_be_seen};
 
 use super::operations::{
@@ -44,6 +44,7 @@ type FindAdapterTalks = dyn Fn(&Path) -> Vec<(Uuid, PathBuf)> + Send + Sync;
 type FindOfTask = dyn Fn(Option<&Path>, &Path, Uuid) -> Option<PathBuf> + Send + Sync;
 type KeepsConversation = dyn Fn(&Path, &Path) -> bool + Send + Sync;
 type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
+type FindOwnMode = dyn Fn(&Path, &Path, Option<&str>) -> Mode + Send + Sync;
 type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
@@ -65,6 +66,8 @@ pub(crate) struct OfTheApp {
     pub(crate) keeps_conversation: Box<KeepsConversation>,
     /// Whether an agent has the conversation open now, as far as Claude Code's own list says. Codex has none.
     pub(crate) runs_now: Box<RunsElsewhere>,
+    /// The mode that a new session would start in, by the folder and the settings folder of the account.
+    pub(crate) own_mode: Box<FindOwnMode>,
     /// What an agent under the shell of its terminal started that still runs. It waits for one look.
     pub(crate) runs_under: Box<LooksUnder>,
 }

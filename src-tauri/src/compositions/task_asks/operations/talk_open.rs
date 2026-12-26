@@ -4,6 +4,7 @@ use std::time::Instant;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use agent_talk::TurnLimit;
+use agent_talk::program::Mode;
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
@@ -12,7 +13,6 @@ use terminal_host::{Refusal, RuledStart, Size};
 use uuid::Uuid;
 
 use super::LeftRunning;
-use crate::acp::session::fix_scope::PlaceOfFix;
 use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
     OfOpening, check, kind_of, name_of_atlas_server, prepare,
@@ -24,6 +24,7 @@ use crate::compositions::task_asks::talks::{Ceiling, Ends, OfPanel, Whose};
 use crate::compositions::task_asks::unseen::end_unseen;
 use crate::vault::AskedVault;
 use crate::workarounds::CommandsHere;
+use crate::workarounds::fix_folders::PlaceOfFix;
 
 const LONGEST_ID: usize = 64;
 /// Past the limit of a message it is refused by name, so a longer one still comes this far.
@@ -197,7 +198,7 @@ pub(crate) enum ConnectorValueIs {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TalkMode {
     /// The one the person's settings name, or the agent's own where they name none. A conversation that goes on
-    /// is in the one it was in.
+    /// is in the one it was in, unless it planned.
     ThePersons,
     Asks,
     AcceptsEdits,
@@ -482,6 +483,26 @@ impl Reads {
         })
     }
 
+    /// Claude Code brings plan mode back as a conversation goes on, so the person's own mode is named there.
+    fn mode_on_the_line(&self, picked: Mode, earlier: Option<&PanelTalk>, folder: &Path) -> Mode {
+        let planned = earlier.filter(|talk| {
+            talk.program == ProgramOfTalk::ClaudeCode && talk.line().plans == Some(true)
+        });
+        let (Mode::ThePersons, Some(talk)) = (picked, planned) else {
+            return picked;
+        };
+        // `<account>/projects/<folder>/<session>.jsonl`, by which the settings are those that this agent reads.
+        let file = talk.session().and_then(|session| session.file);
+        let account = file.as_deref().and_then(|file| {
+            let projects = file.parent()?.parent()?;
+            projects.parent().filter(|_| projects.ends_with("projects"))
+        });
+        account.map_or(Mode::Asks, |account| {
+            let ran = self.app.ran_last(talk);
+            (self.app.own_mode)(folder, account, ran.as_deref())
+        })
+    }
+
     fn open(&self, target: &TalkOpenTarget, folder: &Path) -> Result<TalkOpened, TalkOpenFailure> {
         let TalkOpenTarget { id, asked } = target;
         let pages_gone = self.pages.gone();
@@ -535,6 +556,7 @@ impl Reads {
             // It may have been cleared in the meantime.
             run.start = RuledStart::GoesOn(named(talk)?);
         }
+        run.mode = self.mode_on_the_line(run.mode, earlier.as_deref(), folder);
         let talk = earlier.unwrap_or_else(|| {
             let run = kind_of(&asked.run);
             let words = kept_words(asked.message.as_str());

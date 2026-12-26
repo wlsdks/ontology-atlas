@@ -119,7 +119,10 @@ pub enum TalkStanding {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TalkTurn {
     pub id: ItemKey,
+    /// When the first of it was heard.
     pub started_at: Option<Moment>,
+    /// When the person sent what it answers. `None` where nobody knows.
+    pub asked_at: Option<Moment>,
     pub ended_at: Option<Moment>,
     pub ended: Option<Ended>,
     /// What its steps say they changed. Git may count otherwise.

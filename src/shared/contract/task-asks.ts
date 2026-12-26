@@ -569,7 +569,15 @@ export type TalkStanding = "no-turn" | "works" | "asks" | "asks-elsewhere" | "an
 
 export type TalkStopInput = { terminal: string, };
 
-export type TalkTurn = { id: ItemKey, startedAt: Moment | null, endedAt: Moment | null, ended: Ended | null,
+export type TalkTurn = { id: ItemKey,
+/**
+ * When the first of it was heard.
+ */
+startedAt: Moment | null,
+/**
+ * When the person sent what it answers. `None` where nobody knows.
+ */
+askedAt: Moment | null, endedAt: Moment | null, ended: Ended | null,
 /**
  * What its steps say they changed. Git may count otherwise.
  */

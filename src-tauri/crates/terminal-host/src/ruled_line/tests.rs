@@ -67,6 +67,8 @@ fn a_mode_is_named_only_where_the_person_picked_one() {
         (Mode::AcceptsEdits, "acceptEdits"),
         (Mode::Plans, "plan"),
         (Mode::Auto, "auto"),
+        (Mode::DeniesWhatWouldAsk, "dontAsk"),
+        (Mode::BypassesPermissions, "bypassPermissions"),
     ] {
         assert!(with(mode).contains(&format!(" --permission-mode {named} ")));
     }

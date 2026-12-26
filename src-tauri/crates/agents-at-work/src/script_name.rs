@@ -90,7 +90,7 @@ const PYTHON_ALONE: &str = "bBdEiIOPqRsSuvx";
 const PYTHON_WITH_VALUE: &str = "WX";
 
 /// Zeros its bytes when it goes, in writes the compiler may not leave out.
-struct Erased<'a>(&'a mut [u8]);
+pub(crate) struct Erased<'a>(pub(crate) &'a mut [u8]);
 
 impl Drop for Erased<'_> {
     fn drop(&mut self) {
@@ -129,7 +129,7 @@ pub fn name_in(
 
 /// The program's path, then its arguments from its own name on: as many as the block counts, so
 /// never a word of the environment, which follows them.
-fn program_and_arguments(block: &[u8]) -> Option<(&[u8], impl Iterator<Item = &[u8]>)> {
+pub(crate) fn program_and_arguments(block: &[u8]) -> Option<(&[u8], impl Iterator<Item = &[u8]>)> {
     let (count, strings) = block.split_first_chunk()?;
     let count = usize::try_from(i32::from_ne_bytes(*count)).ok()?;
     let path_length = strings.iter().position(|byte| *byte == 0)?;
@@ -143,11 +143,11 @@ fn program_and_arguments(block: &[u8]) -> Option<(&[u8], impl Iterator<Item = &[
     Some((strings.get(..path_length)?, arguments))
 }
 
-fn as_text(word: &[u8]) -> Option<&str> {
+pub(crate) fn as_text(word: &[u8]) -> Option<&str> {
     std::str::from_utf8(word).ok()
 }
 
-fn file_name(path: &str) -> &str {
+pub(crate) fn file_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 

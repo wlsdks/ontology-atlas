@@ -76,7 +76,7 @@ pub use judging::{
     MayWrite, Stands, StoodUntilThen,
 };
 #[cfg(not(unix))]
-pub use not_supported::{EarlierTalk, FileState, Terminals};
+pub use not_supported::{AgentInTerminal, EarlierTalk, FileState, StartsOnHold, Terminals};
 pub use opening::{
     AccountFolder, Agent, Arrived, HearsTalk, Kind, LONGEST_FIRST_MESSAGE, Limit, Listed,
     MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State, StatusLine, TalkStart, Tell,
@@ -88,4 +88,4 @@ pub use sign_in::{Answered, By, Question, SignIns};
 #[cfg(unix)]
 pub use talk::{EarlierTalk, FileState};
 #[cfg(unix)]
-pub use terminals::Terminals;
+pub use terminals::{AgentInTerminal, StartsOnHold, Terminals};

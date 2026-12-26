@@ -147,6 +147,18 @@ impl TalkStart {
     }
 }
 
+impl Program {
+    /// `None` for a plain shell.
+    #[cfg(unix)]
+    pub(crate) fn agent_command(&self) -> Option<&'static str> {
+        match self {
+            Self::Shell => None,
+            Self::Talk(program, _) => Some(program.command()),
+            Self::Ruled(run) => Some(run.program.command()),
+        }
+    }
+}
+
 /// Never the message, which is the person's own words.
 impl fmt::Debug for Program {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

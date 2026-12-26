@@ -47,6 +47,17 @@ fn names_in(dir: &Path) -> Vec<String> {
     names
 }
 
+/// People have chats in this folder: another name for it, or a Remove that takes them, loses them.
+#[test]
+fn the_chats_of_the_adapter_are_found_in_their_folder_after_a_remove() {
+    let base = TestFolder::new("adapter-chats");
+    let home = base.join("agent-config/claude-acp");
+    let chat = put_chat(&home, "projects/-vault/chat.jsonl");
+    clear_app_folder("claude-acp", &base, BRIEFLY).expect("the folder is cleared");
+    assert_eq!(super::super::home_of_adapter_chats(&base), Some(home));
+    assert_eq!(std::fs::read(&chat).unwrap(), b"what was said");
+}
+
 #[test]
 fn an_agent_without_a_chat_was_not_used_before() {
     let base = TestFolder::new("never-chatted");

@@ -29,6 +29,9 @@ const NOT_THE_PERSONS: [&str; 7] = [
     "<command-message>",
 ];
 const COMMAND: &str = "<command-name>";
+/// What Claude Code answers in the agent's place as a stopped conversation goes on. Its other lines of
+/// this model say what went wrong.
+const ANSWERED_BY_ITSELF: (&str, &str) = ("<synthetic>", "No response requested.");
 const INTERRUPTED: &str = "[Request interrupted by user";
 
 /// `<Claude Code's own folder>/projects/<that of the working folder>/<session>.jsonl`
@@ -47,6 +50,16 @@ pub(super) fn began(beginning: &[u8], session: &SessionName) -> Option<(String, 
         let text = persons_text(&texts_of(&line.message.as_ref()?.content));
         Some((text?, line.at()?))
     })
+}
+
+pub(super) fn ran_last(end: &[u8]) -> Option<String> {
+    #[derive(Deserialize)]
+    struct WrittenBy {
+        version: String,
+    }
+
+    let mut lines = end.rsplit(|byte| *byte == b'\n');
+    lines.find_map(|line| Some(serde_json::from_slice::<WrittenBy>(line).ok()?.version))
 }
 
 pub(super) fn said_before(record: &Record<'_>) -> Vec<Heard> {
@@ -96,8 +109,16 @@ struct Line {
 
 #[derive(Deserialize)]
 struct Message {
+    model: Option<String>,
     content: Value,
     stop_reason: Option<String>,
+}
+
+impl Message {
+    fn is_of_no_agent(&self) -> bool {
+        let (model, text) = ANSWERED_BY_ITSELF;
+        self.model.as_deref() == Some(model) && texts_of(&self.content) == [text]
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -220,7 +241,7 @@ impl<'a> Telling<'a> {
                 if stands && record.is_the_persons() {
                     self.person(id, message);
                 }
-            } else if stands {
+            } else if stands && !message.is_of_no_agent() {
                 self.agent(id, message);
             }
         }
