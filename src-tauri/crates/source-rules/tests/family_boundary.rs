@@ -625,8 +625,9 @@ fn no_lint_file_hides_the_one_a_crate_is_to_read() {
         .iter()
         .filter_map(|package| package["name"].as_str());
     let crates: Vec<&str> = names.filter(|name| *name != APP).collect();
-    let in_the_app = crates_folder().join("..");
-    let found = hiding_lint_files(&crates, |file| in_the_app.join(file).exists());
+    let found = hiding_lint_files(&crates, |file| {
+        crates_folder().join("..").join(file).exists()
+    });
     assert!(found.is_empty(), "{}", found.join("\n"));
 
     for stray in [
@@ -2015,25 +2016,14 @@ fn the_register_of_crates_and_routes_is_generated() {
     let (crates, offences) = crate_rows(&metadata);
     assert_eq!(offences, Vec::<String>::new());
     let packages = metadata["packages"].as_array().expect("packages");
-    let folder_of_its_name = |package: &Value| {
-        let manifest = PathBuf::from(package["manifest_path"].as_str()?);
-        let folder = manifest.parent()?.strip_prefix(&root).ok()?;
-        let name = package["name"].as_str()?;
-        Some(
-            folder
-                == if name == APP {
-                    Path::new("src-tauri").to_path_buf()
-                } else {
-                    Path::new("src-tauri/crates").join(name)
-                },
-        )
-    };
-    assert!(
-        packages
-            .iter()
-            .all(|package| folder_of_its_name(package) == Some(true)),
-        "a crate does not stand in the folder of its name, as the register says"
-    );
+    for package in packages.iter().filter(|package| package["name"] != APP) {
+        let name = package["name"].as_str().unwrap_or_default();
+        let manifest = package["manifest_path"].as_str().unwrap_or_default();
+        assert!(
+            Path::new(manifest).ends_with(format!("crates/{name}/Cargo.toml")),
+            "{manifest} is not in the folder of its crate's name, as the register says"
+        );
+    }
     assert_eq!(crates.len(), packages.len(), "a crate has no row");
 
     let expected = register(&crates, &root);

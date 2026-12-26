@@ -137,10 +137,11 @@ export const DECLARED_CLIMBS = {
   'src-tauri/crates/source-rules/tests/family_boundary.rs': {
     why: 'holds the register of crates and routes to the route trees and the manifests; every key holds every manifest and clippy file',
     climbs: [
-      'let folder = manifest.parent()?.strip_prefix(root).ok()?',
+      'crates_folder().join("..").join(file).exists()',
       'let root = source_rules::checkout()',
       'source_rules::checkout().join("src-tauri/crates")',
       'while let Some(at) = waiting.pop()',
+      'while let Some(package) = waiting.pop()',
     ],
     reads: ['docs/.generated/crates-and-routes.md', 'src/app'],
     notRead: ['app', 'src', 'src-tauri/crates'],
