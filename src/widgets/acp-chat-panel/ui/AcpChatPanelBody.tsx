@@ -3,9 +3,10 @@ import { useTranslations } from 'use-intl';
 
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
+import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
-import { MacHandRecord, MacHandStrip } from '@/features/mac-hand';
+import { MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
 import { ANSWER_FIRST, isAnswerFirst, MessagesUnderWay } from '@/features/talk-box';
 import { folderMappingRun, isMappingActive, useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
@@ -679,12 +680,13 @@ export function AcpChatPanelBody({
   } : null, pending && runningAnswer && runningAnswer.kind !== 'openThere'
     ? runningResponder(pending, { isOpen: isOpenHere, send: answerElsewhere })
     : undefined);
+  usePublishHandTalk(macHand.has ? sessionId : null, askDoor ?? null);
   usePublishChatWait(macHand.ask ? {
     key: `mac-hand:${macHand.ask.id}`,
     agent: runtimeLabel || null,
     folderName: vaultRoot ? folderNameOf(vaultRoot) : null,
     folderRoot: vaultRoot,
-    ask: { action: 'other', target: macHand.ask.app.name, targetIs: 'title' },
+    ask: { action: 'other', target: spelledOutInProse(macHand.ask.app.name), targetIs: 'title' },
     door: askDoor ?? null,
     answer: { kind: 'openThere' },
     agentPid,
@@ -882,7 +884,8 @@ export function AcpChatPanelBody({
     stillWanted: isTurnStillWanted(lastUserEventId, cancelledWaitTurnId, error),
     awaitingAnswer,
     silent: turnSilent,
-    callOpen: [...liveToolIds].some((id) => !declinedToolIds.has(id)),
+    // The hand's steps stand where that line would, and say more.
+    callOpen: macHand.steps.length > 0 || [...liveToolIds].some((id) => !declinedToolIds.has(id)),
     answering: runningActivity?.kind === 'answering',
     last: events.at(-1),
     stopped: stoppedTurn,
@@ -1038,9 +1041,17 @@ export function AcpChatPanelBody({
           answerFold={answerFold}
           foldedAnswerIds={foldedAnswerIds}
           keepPlace={transcriptFollow.keepPlace}
-          underTurn={(turnId) => macHand.records.get(turnId)?.map((record) => (
-            <MacHandRecord key={record.id} record={record} waiting={macHand.waitingOf(record)} onGoOn={macHand.onGoOn} />
-          ))}
+          underTurn={(turnId) => {
+            const steps = turnId === lastUserEventId ? macHand.steps : [];
+            const records = macHand.records.get(turnId) ?? [];
+            if (steps.length + records.length === 0) return null;
+            return (
+              <>
+                {records.map((record) => <MacHandRecord key={record.id} record={record} waiting={macHand.waitingOf(record)} onGoOn={macHand.onGoOn} />)}
+                {steps.map((work) => <MacHandSteps key={work.app.id} work={work} isNamed={steps.length > 1} />)}
+              </>
+            );
+          }}
         />
         {tailMounted ? (
           <TurnTail state={tail.kind} live={tail.kind === 'live' ? tail.heading ?? t('work.thinking') : null}>

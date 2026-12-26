@@ -12,7 +12,8 @@
       "title": "{app}も一緒に使わせますか？",
       "who": "{agent}が{read}を読んだあと、{app}で操作しようとしています。",
       "carries": "{read}で読んだ文字が{app}に出る可能性があります。"
-    }
+    },
+    "unknownMaker": "開発元を確認できないアプリです。"
   },
   "answer": {
     "refuse": "拒否",
@@ -22,7 +23,8 @@
   },
   "atWork": {
     "title": "{app}で作業中",
-    "time": "{elapsed}経過、最後の操作は{last}前"
+    "time": "{elapsed}経過、最後の操作は{last}前",
+    "open": "{title}。会話を開く"
   },
   "elapsed": {
     "seconds": "{seconds}秒",

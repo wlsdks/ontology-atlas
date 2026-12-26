@@ -12,7 +12,8 @@
       "title": "Let it use {app} as well?",
       "who": "{agent} has read {read} and now wants to press in {app}.",
       "carries": "What it read in {read} could go out through {app}."
-    }
+    },
+    "unknownMaker": "Atlas cannot verify who made this app."
   },
   "answer": {
     "refuse": "Refuse",
@@ -22,7 +23,8 @@
   },
   "atWork": {
     "title": "Working in {app}",
-    "time": "{elapsed} so far, last action {last} ago"
+    "time": "{elapsed} so far, last action {last} ago",
+    "open": "{title}. Open the conversation"
   },
   "elapsed": {
     "seconds": "{seconds}s",

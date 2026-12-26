@@ -28,6 +28,7 @@
 @import "./styles/site.css";
 @import "./styles/control-floors.css";
 @import "./styles/map-wait-orbit.css";
+@import "./styles/hand-ring.css";
 
 /*
  * Tailwind v4 scans the whole repository without `@source`; class-like text in markdown

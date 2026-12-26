@@ -12,7 +12,8 @@
       "title": "{app}도 함께 쓰게 할까요?",
       "who": "{agent}가 {read}{josa} 읽은 뒤 {app}에서 누르려고 해요.",
       "carries": "{read}에서 읽은 글이 {app}{josa} 나갈 수 있어요."
-    }
+    },
+    "unknownMaker": "만든 곳을 확인할 수 없는 앱이에요."
   },
   "answer": {
     "refuse": "거절",
@@ -22,7 +23,8 @@
   },
   "atWork": {
     "title": "{app}에서 작업 중",
-    "time": "{elapsed}째, 마지막 동작 {last} 전"
+    "time": "{elapsed}째, 마지막 동작 {last} 전",
+    "open": "{title}, 대화 열기"
   },
   "elapsed": {
     "seconds": "{seconds}초",

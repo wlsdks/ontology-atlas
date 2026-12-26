@@ -1,4 +1,4 @@
-import { lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { lazy, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
@@ -68,7 +68,11 @@ import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { LibraryFolderMirror, LibraryRoundsProvider } from "@/views/library";
 import { TeachFolderFollower } from "@/views/teach-ai";
 import { useForYouCount } from "@/views/for-you";
-import { screenPathOf } from "@/shared/lib/navigation/app-address";
+import { addressSearch, screenPathOf } from "@/shared/lib/navigation/app-address";
+import { sameDoor } from "@/shared/lib/agent-chat/open-where-waiting";
+import { doorOfHandTalk, MacHandAtWork } from "@/features/mac-hand";
+import { seatAsker, seatConversation } from "@/features/workarounds-fix";
+import { TalkContext } from "@/widgets/acp-chat-panel";
 
 const NewFolderDialog = lazy(() => import("./asked-dialogs").then((module) => ({ default: module.NewFolderDialog })));
 const PickedCodeProjectDialog = lazy(() => import("./asked-dialogs").then((module) => ({ default: module.PickedCodeProjectDialog })));
@@ -373,8 +377,12 @@ function AppNavRailSlot() {
 
   // The shell fills the utility tier by default so no page can forget it; git is a
   // destination, not a tile here.
-  const utilityTier =
-    settingsSlot ?? <AppSettingsMenu mode={dataSourceMode} triggerVariant="rail-tile" />;
+  const utilityTier = (
+    <>
+      <HandAtWork pathname={pathname} />
+      {settingsSlot ?? <AppSettingsMenu mode={dataSourceMode} triggerVariant="rail-tile" />}
+    </>
+  );
   const sourceOnlyDestination = FOLDER_OPTIONAL_DESTINATIONS.has(resolveActiveNavDestination(pathname)!) || isAllProjectsRoute(pathname);
   const sourceOnly = desktopWithoutVault && sourceOnlyDestination;
   const shownDestinations = sourceOnly ? FOLDER_OPTIONAL_RAIL_DESTINATIONS : railDestinations;
@@ -406,6 +414,27 @@ function AppNavRailSlot() {
       <SilentSuspense><OpenChoiceFollower /></SilentSuspense>
     </>
   );
+}
+
+/** The app an agent works in, over the settings: a press opens its conversation where that stands. */
+function HandAtWork({ pathname }: { pathname: string }) {
+  const navigate = useNavigate({ from: '/$locale' });
+  const talkScreens = useContext(TalkContext)?.screens;
+  const open = (conversation: string) => {
+    const door = doorOfHandTalk(conversation);
+    if (door === null) return;
+    const talk = talkScreens?.isOnShow() ? talkScreens.read()?.offer : undefined;
+    if (talk?.door && sameDoor(talk.door, door)) {
+      // The app's own talk stands beside this screen already.
+      seatConversation(conversation);
+      if (!talk.isPanelOpen) talkScreens?.press('flies');
+      return;
+    }
+    seatAsker(door, null);
+    // A screen on show keeps what its address holds; one the door names more closely may be another of its kind.
+    if (pathname !== screenPathOf(door) || Object.keys(addressSearch(door)).length > 0) void navigate(door);
+  };
+  return <MacHandAtWork onOpen={open} />;
 }
 
 /**

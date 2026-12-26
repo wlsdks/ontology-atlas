@@ -214,6 +214,18 @@ test.describe("the question before an app is used", () => {
     expect(desk.heard).toEqual(["answer this-request"]);
   });
 
+  test("an app whose maker is not known says so, and a name that would turn the text around is written out", async ({ page }) => {
+    await openFolder(page);
+    const desk = await installDesk(page);
+    await openChat(page);
+    await request(page, "우유를 장보기 목록에 넣어 줘");
+    const ask = { ...asks({ app: { id: "net.example.notes", name: "Notes\u202Egpj" } }), unknownMaker: { place: "/Users/me/Downloads/Notes.app" } };
+    await desk.tell({ kind: "asks", ask });
+    const card = page.getByTestId("mac-hand-ask");
+    await expect(card.getByTestId("mac-hand-ask-unknown-maker")).toHaveText("만든 곳을 확인할 수 없는 앱이에요.net.example.notes/Users/me/Downloads/Notes.app");
+    await expect(card.getByRole("heading")).toHaveText("Notes\\u{202e}gpj 앱을 쓰게 할까요?");
+  });
+
   /* Found in the narrow talk beside a page: the longest answer filled its button from edge to edge. */
   test("the answers are whole and in reach in the narrow talk of a small, short window", async ({ page }) => {
     await page.setViewportSize({ width: 834, height: 620 });
@@ -243,12 +255,59 @@ test("the strip shows the app at work, and its Stop ends both the hand and the t
   const strip = page.getByTestId("mac-hand-strip");
   await expect(strip).toContainText("미리 알림에서 작업 중");
   await expect(strip).toContainText(/\d+초째, 마지막 동작 \d+초 전/);
-  await expect(page.getByTestId("mac-hand-steps").getByRole("listitem")).toHaveText(["1‘장보기’ 누름‘장보기’가 보여요", "2‘새로운 미리 알림’ 누름화면이 바뀌었어요", "3‘우유’ 적음‘우유’가 보여요"]);
+  const transcript = page.getByTestId("acp-chat-transcript");
+  await expect(transcript.getByTestId("mac-hand-steps").getByRole("listitem")).toHaveText(["1‘장보기’ 누름‘장보기’가 보여요", "2‘새로운 미리 알림’ 누름화면이 바뀌었어요", "3‘우유’ 적음‘우유’가 보여요"]);
+  await expect(transcript).not.toContainText("생각하는 중");
   // One Stop on screen, the strip's.
   await expect(chatOf(page).getByRole("button", { name: "중지" })).toHaveCount(1);
   await page.getByTestId("mac-hand-stop").click();
   await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
   expect(desk.heard).toEqual(["stop"]);
+});
+
+test("the app at work stands on the rail of every screen, and a press opens its hidden conversation", async ({ page }) => {
+  await openFolder(page);
+  const desk = await installDesk(page);
+  await openChat(page);
+  await request(page, "우유를 장보기 목록에 넣어 줘");
+  const strip = page.getByTestId("mac-hand-strip");
+  const atWork = page.getByTestId("mac-hand-at-work");
+  await expect(atWork).toHaveCount(0);
+  await desk.tell({ kind: "works", atWork: works() });
+  await expect(atWork).toHaveAccessibleName("미리 알림에서 작업 중, 대화 열기");
+
+  // Hidden on its own screen.
+  await page.getByTestId("library-open-conversation").click();
+  await expect(strip).not.toBeInViewport();
+  await atWork.click();
+  await expect(strip).toBeInViewport({ ratio: 1 });
+
+  // Left hidden, and asked for from another screen.
+  await page.getByTestId("library-open-conversation").click();
+  await expect(strip).not.toBeInViewport();
+  await page.getByTestId("app-nav-rail-item-agents").click();
+  await expect(page.getByTestId("agents-page")).toBeVisible();
+  await atWork.click();
+  await expect(page).toHaveURL(/\/library\//);
+  await expect(strip).toBeInViewport({ ratio: 1 });
+
+  await desk.tell({ kind: "left", conversation: CONVERSATION, app: REMINDERS.id });
+  await expect(atWork).toHaveCount(0);
+});
+
+test("the app at work opens the app's own talk beside the page it is pressed on", async ({ page }) => {
+  await openFolder(page);
+  const desk = await installDesk(page);
+  await openApps(page);
+  await page.getByTestId("moru").first().click();
+  await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+  await request(page, "우유를 장보기 목록에 넣어 줘");
+  await desk.tell({ kind: "works", atWork: works() });
+  await page.keyboard.press("Meta+j");
+  await expect(page.getByTestId("mac-hand-strip")).toBeHidden();
+  await page.getByTestId("mac-hand-at-work").click();
+  await expect(page.getByTestId("mac-hand-strip")).toBeVisible();
+  await expect(page).toHaveURL(/\/agents\//);
 });
 
 test("a record stands under its own turn when a second turn follows", async ({ page }) => {
