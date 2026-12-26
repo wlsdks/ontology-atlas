@@ -22,8 +22,6 @@ test-hooks = []
 # The words in which a conversation is told what Claude Code reports.
 agent-talk = { path = "../agent-talk" }
 atlas-contract = { path = "../atlas-contract" }
-# One name for a folder that is spelled in two ways.
-confined-files = { path = "../confined-files" }
 # What a tool answers about its sign-in, and the answer as the page reads it; already in the graph.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
@@ -32,6 +30,8 @@ serde_json = "1.0.157"
 uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(unix)'.dependencies]
+# One name for a folder that is spelled in two ways.
+confined-files = { path = "../confined-files" }
 # Claude Code names its folder in composed letters, where the person's may be decomposed; already in
 # the graph.
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
