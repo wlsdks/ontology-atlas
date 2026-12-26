@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-hosting,agent-setup,agent-undo,agents-at-work,automations,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hardened-git,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-hosting,agent-setup,agent-undo,agents-at-work,atlas-hand,automations,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -295,3 +295,61 @@ allowed for good (`src-tauri/crates/agent-hosting/src/acp/session/kept_allows.rs
 | Written | nothing outside the app's folder; with the setting on, `rules/` in the Codex folder Atlas keeps for its chats is removed as Codex starts |
 | Gate | the `kept_allows` and `codex_config` tests |
 | Record | `242b231a` |
+
+## Mac apps: the apps of this Mac and the picked ones
+
+The twenty-sixth, macOS alone, like the three after it
+(`docs/specs/2026-12-25-press-the-app-you-build.md`); all four are off without
+the build switch `ATLAS_MAC_HAND`:
+
+| | |
+|---|---|
+| Read | names, identifiers, icons and declared kinds of the app bundles in `/Applications`, `/System/Applications` and `~/Applications`, two folders deep, and of the apps that run in the Dock |
+| When | the tab for Mac apps on Agents shows, or an agent names an app |
+| Keep | the picks alone: one item of the login Keychain, of this Mac, with each app's identifier, place and signature |
+| Never | an app's own files or data; a list of apps given to an agent; a pick made by an agent; a Keychain item of another program |
+| Gate | the tests of `picks.rs` and `picks_item.rs` in `mac-hand` |
+| Record | `965e1e0e` |
+
+## Mac apps: looking at and pressing a picked app
+
+The twenty-seventh:
+
+| | |
+|---|---|
+| Read | the text and parts macOS's accessibility tree gives of one picked app, for one agent, in a turn the person started; it goes to that agent's maker, which the card and the outbound list say |
+| Do | press, write, choose a menu, open the app behind the others; each a line in the record before it is sent and one after |
+| Ask | an app nobody picked; an act in a second app after another was read; each use under Ask before every write |
+| Wait | while the person uses that app |
+| Keep | `hand/record.jsonl` in the app's folder: what was pressed and what was seen after it, 30 days and 1 MiB at most |
+| Never | an app of `hand-rules`' shut list (terminals, code editors, passwords, System Settings, AI apps, Finder, browsers, Atlas), picked or not; a password field; the mouse, the keyboard or the front window; an act twice; an act that cannot be written down |
+| Gate | `presses_tests.rs` and `calls_tests.rs` in `mac-hand` |
+| Record | `965e1e0e`; Stop on a full disk: `ba7997e3` |
+
+## Mac apps: the helper Atlas Hand
+
+The twenty-eighth. The macOS permission belongs to it, not to Atlas, so no
+command of an Atlas terminal gets it:
+
+| | |
+|---|---|
+| Run | `Contents/Helpers/Atlas Hand.app`, started by Atlas through macOS for one socket; it ends after 60 s without an ask, with Atlas, and when it hangs over an ask |
+| Heard | by the Atlas signed with the same certificate alone, checked by both sides before a word is read; a build without a certificate has only a stand-in that presses nothing |
+| Never | a port, a server, a file of the person, an ask from another program |
+| Gate | the tests of `machine_calls::signed_by`, `mac-hand/src/atlas_hand/`, and the packaging guard |
+| Record | `965e1e0e` |
+
+## Mac apps: the door an agent calls through
+
+The twenty-ninth:
+
+| | |
+|---|---|
+| Run | the shipped MCP program as a pipe (`--relay`) to one socket a conversation, in a private folder that goes with it |
+| Heard | a process below the agent Atlas started, one connection at a time, while a turn is open |
+| Never | a tool offered to an agent outside Atlas; a call before or after a turn; an act in a turn that only reads |
+| Gate | the tests of `turn-door` |
+| Record | `965e1e0e` |
+
+Another kind of app, a way in for another program, or a longer record needs a
+record.
