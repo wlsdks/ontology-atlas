@@ -537,6 +537,24 @@
     ],
     "why": "No panel opens one yet. The fix was discarded."
   },
+  "talk-open-goes-on-elsewhere": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. The page goes on where it began."
+  },
+  "talk-open-cannot-go-on": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. A new conversation is offered."
+  },
   "talk-open-no-room": {
     "reader": "background",
     "read": [

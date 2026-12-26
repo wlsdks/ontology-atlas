@@ -88,6 +88,8 @@ pub enum Hears {
     Yes,
     /// The agent told something in a form Atlas does not know, so more may be missing.
     Unreadable,
+    /// Atlas gave up hearing it. It may go on in its terminal, and what it asks waits there.
+    NoMore,
 }
 
 #[wire(output)]

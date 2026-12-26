@@ -1,9 +1,10 @@
 //! The hook as Claude Code runs it, a process of its own, against the thread that hears it.
 
 use std::os::fd::OwnedFd;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::{Child, Command, Stdio};
 
-use agent_talk::{AnsweredBy, Answers, Can, Heard, Leave, Wanted};
+use agent_talk::{AnsweredBy, Answers, Can, Heard, Leave, Said, Wanted};
 use serde_json::json;
 use tempfile::TempDir;
 use turn_engine::{Answerable, LineBody, OpenAsk, Talk};
@@ -625,4 +626,91 @@ fn a_thread_that_ends_by_a_fault_is_started_again_for_the_next_terminal() {
     }));
     assert!(ended.is_err());
     assert!(!shared.to_do().is_heard);
+}
+
+/// Faults as often as `many` in the hearing of what `faults` picks, and has a conversation of the rest.
+struct FaultsAt {
+    talk: One,
+    faults: fn(&Said) -> bool,
+    many: Mutex<usize>,
+}
+
+impl HearsTalk for FaultsAt {
+    fn opened(&self, _: &str) {}
+
+    fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {
+        if said.iter().any(|heard| (self.faults)(&heard.said)) {
+            let mut many = self.many.lock().unwrap();
+            if let Some(fewer) = many.checked_sub(1) {
+                *many = fewer;
+                drop(many);
+                panic!("planted");
+            }
+        }
+        self.talk.hear(terminal, said, now)
+    }
+
+    fn forgotten(&self, _: &str) {}
+}
+
+struct Faulting {
+    folder: TempDir,
+    door: HookDoor,
+    heard: Desk,
+}
+
+fn faulting(desk: &Desk, many: usize, faults: fn(&Said) -> bool) -> Faulting {
+    let folder = folder();
+    let heard = Desk::new();
+    let of = OfWhat {
+        terminal: "two".into(),
+        work: WorkFolder::of(Path::new("/work")),
+        atlas_server: None,
+        first_message: None,
+    };
+    let talk = Arc::new(FaultsAt {
+        talk: One(Arc::clone(&heard.talk)),
+        faults,
+        many: Mutex::new(many),
+    });
+    let door = desk.hooks.open(folder.path(), of, talk).unwrap();
+    Faulting {
+        folder,
+        door,
+        heard,
+    }
+}
+
+#[test]
+fn a_terminal_that_is_heard_no_more_says_so_and_asks_nothing_here() {
+    let desk = Desk::new();
+    let later = |said: &Said| matches!(said, Said::Words { .. });
+    let of = faulting(&desk, usize::MAX, later);
+    let asks = hook_in(of.folder.path(), &leave("ls").to_string());
+    let ask = of.heard.asked(1).remove(0);
+    until("that it is heard no more", || {
+        if beside_is_heard(of.folder.path()) {
+            printed(hook_in(of.folder.path(), &words(0, true, "a").to_string()));
+        }
+        of.heard.talk().view().hears == turn_engine::Hears::NoMore
+    });
+    assert!(of.heard.talk().view().asks.is_empty());
+    assert!(!of.door.waits(&ItemKey::new(ask.id.as_str())));
+    assert_eq!(printed(asks), "", "the terminal asks it");
+}
+
+#[test]
+fn an_end_that_falls_together_with_a_fault_is_still_an_end() {
+    let desk = Desk::new();
+    let gone = |said: &Said| matches!(said, Said::Gone);
+    let left = faulting(&desk, 1, gone);
+    left.door.agent_left();
+    until("the end", || {
+        left.heard.talk().view().stands == turn_engine::TalkStanding::Ended
+    });
+    let closed = faulting(&desk, 1, gone);
+    closed.door.close();
+    until("that nobody listens", || {
+        !beside_is_heard(closed.folder.path())
+    });
 }

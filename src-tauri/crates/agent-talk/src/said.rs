@@ -126,6 +126,8 @@ pub enum Said {
         why: WhyMissed,
     },
     Gone,
+    /// The agent may go on, and nothing it says is heard from here on.
+    HeardNoMore,
 }
 
 /// Whether anything was said in the conversation before the agent opened it.
