@@ -5,7 +5,7 @@ import { foldHandState, type HandState } from './fold-hand-state';
 
 const NOTES = { id: 'com.apple.Notes', name: 'Notes' };
 const MAIL = { id: 'com.apple.mail', name: 'Mail' };
-const EMPTY: HandState = { isOffered: true, picks: [], asks: [], atWork: [], records: [] };
+const EMPTY: HandState = { isOffered: true, trouble: null, picks: [], asks: [], atWork: [], records: [] };
 const pick = (app: typeof NOTES, permission: PickRow['permission'] = 'allowed'): PickRow => ({ ...app, permission, last: null });
 const ask = { id: 'a1', app: MAIL } as HandAsk;
 const work = (conversation: string, app: typeof NOTES, waits: HandAtWork['waits'] = 'nothing') => ({ conversation, app, waits }) as HandAtWork;

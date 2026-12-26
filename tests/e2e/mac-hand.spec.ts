@@ -45,7 +45,7 @@ interface Desk {
 
 /** The desk in place of Rust: its list, its questions and its answers, all kept here. */
 async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): Promise<Desk> {
-  const present: HandStateSnapshot = { isOffered: true, picks: [], asks: [], atWork: [], records: [], ...start };
+  const present: HandStateSnapshot = { isOffered: true, trouble: null, picks: [], asks: [], atWork: [], records: [], ...start };
   const tell = await fakeStream(page, "hand_state", () => present);
   const desk: Desk = { heard: [], sends: false, tell };
   let picking = "";

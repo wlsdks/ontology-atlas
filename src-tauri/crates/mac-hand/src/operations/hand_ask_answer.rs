@@ -121,8 +121,13 @@ impl Desk {
             kept.map_err(|_| HandAskAnswerFailure::PickNotKept)?;
         }
         let mut board = self.board();
-        // A stop that came first has taken it away.
-        board.asks.find(id).ok_or(not_waiting)?;
+        if board.asks.find(id).is_none() {
+            // A stop has just taken it away. What was picked stays picked, and nobody waits for it.
+            let is_picked = board.picks.has(&ask.app);
+            return is_picked
+                .then_some(GoesOn { send: false })
+                .ok_or(not_waiting);
+        }
         let talk = board.talk(ask.of);
         match answer {
             HandAnswer::Refuse => talk.refuse(ask.app.id.clone(), ask.refusal()),
