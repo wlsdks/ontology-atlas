@@ -14,6 +14,8 @@ export function createOpenTalks() {
     isOpen: (id: string) => open.has(id),
     hold: (id: string) => void open.add(id),
     leave: (id: string) => void open.delete(id),
+    /** For tests, whose stand-ins name their terminals alike: one that ended stays noted. */
+    reset: () => open.clear(),
   };
 }
 

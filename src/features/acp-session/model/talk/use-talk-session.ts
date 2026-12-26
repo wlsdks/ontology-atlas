@@ -915,6 +915,14 @@ export function useTalkSession({
     return starts;
   }, [runtimeId, startNow]);
 
+  const hasKeptTalk = useCallback(async (): Promise<boolean> => {
+    if (vaultRoot === null) return false;
+    const { job: ofJob } = latest.current;
+    const all = await wire.list({ folder: vaultRoot, fix: fixId });
+    const kept = latestOf(forPanelOf(program, ofJob, all), ofJob, openTalks.isOpen);
+    return kept !== null && unseenOf(all, kept, openTalks.isOpen).length === 0;
+  }, [fixId, latest, program, vaultRoot, wire]);
+
   const leftRunning = useCallback(async (): Promise<boolean | null> => {
     const at = link().terminal();
     if (at === null) return false;
@@ -1151,7 +1159,7 @@ export function useTalkSession({
     failedAgain: error !== null && retriedError !== null && isSameTrouble(retriedError, error),
     slashCommands: [], diagnostics: [], download: null, pending, approvedOntologyWrite, sessions, sessionsUnreadable: !past.isWhole, choices: shownChoices, reportedPlan,
     writesWithoutCard: askBeforeEveryWrite ? false : null,
-    chooseModel, chooseMode, start, send, sendInvestigation, cancel: stopTurn, stopTurn, stop, leftRunning,
+    chooseModel, chooseMode, start, hasKeptTalk, send, sendInvestigation, cancel: stopTurn, stopTurn, stop, leftRunning,
     commandRuns, commands, switchSession, reopen, retry, restOn, talk,
   };
 }

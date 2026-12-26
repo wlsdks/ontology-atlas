@@ -1,11 +1,12 @@
-/** The talk over a terminal that stands open as the app opens: nothing is read or opened before the person goes in, and no terminal before their first message. */
+/** The talk over a terminal that stands open as the app opens: a kept conversation is there at once, and no terminal opens before the person's first message. */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { newClaude, resetPanel, waitFor } from '@/tests/helpers/panel-over-talk';
 import { FixedLocalVault } from '@/tests/helpers/fixed-local-vault';
 import { talkOffer } from '@/tests/helpers/talk-offer';
+import { lineOf, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
   const isScreenOnShow = () => true;
@@ -39,18 +40,22 @@ const vault = {
   status: 'loaded', handle: null, example: false, fileHandles: new Map(),
   manifest: { docs: [], tree: [], backlinks: {}, backlinkSources: {} } as never,
 } as const;
-async function openApp(counts = MAPPED) {
+function draw(counts = MAPPED) {
   render(
     <ToastProvider><TooltipProvider><FixedLocalVault vault={vault}>
       <AcpChatPanelKeeper />
       <OpenTalk counts={counts} />
     </FixedLocalVault></TooltipProvider></ToastProvider>,
   );
+}
+async function openApp(counts = MAPPED) {
+  draw(counts);
   await screen.findByTestId('talk-first-words');
   await act(async () => {});
 }
 const box = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')!;
-const nothing = () => expect([claude.starts, claude.asksToOpen]).toEqual([0, 0]);
+const status = () => screen.getByTestId('acp-chat-panel').getAttribute('data-acp-status');
+const nothing = () => expect([status(), claude.asksToOpen]).toEqual(['starting', 0]);
 
 let claude: ReturnType<typeof newClaude>;
 beforeEach(() => { claude = newClaude(); });
@@ -63,7 +68,7 @@ it('opens no terminal while the open panel is only looked at, nor as the box is 
   await openApp();
   nothing();
   act(() => box().focus());
-  await waitFor(() => expect(claude.starts).toBe(1));
+  await waitFor(() => expect(status()).toBe('ready'));
   expect(claude.asksToOpen).toBe(0);
   await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
   fireEvent.change(box(), { target: { value: 'Which rule broke?' } });
@@ -93,7 +98,7 @@ it('lets the person choose who answers before anything starts, and says who will
   expect(says()).toHaveTextContent('folderTalk.foot.asleep');
   nothing();
   act(() => box().focus());
-  await waitFor(() => expect(claude.starts).toBe(1));
+  await waitFor(() => expect(status()).toBe('ready'));
 });
 
 it('wakes at a pressed question, which waits in the box to be sent', async () => {
@@ -103,9 +108,34 @@ it('wakes at a pressed question, which waits in the box to be sent', async () =>
   expect(questions.map((row) => row.textContent), 'nothing changed lately, so that is not asked about').toEqual([expect.stringContaining('review'), expect.stringContaining('oddest')]);
   fireEvent.click(questions[0]!);
   expect(box().value).toContain('review');
-  await waitFor(() => expect(claude.starts).toBe(1));
+  await waitFor(() => expect(status()).toBe('ready'));
   await act(async () => {});
   expect(claude.asksToOpen).toBe(0);
+});
+
+describe('where the folder has a talk of before', () => {
+  const said = { stands: 'answered', turns: [turnOf('turn-1')], lines: [lineOf('person-1', { kind: 'person', text: 'What is a launch?', written: 'here' }, 'turn-1'), lineOf('w1', saidOf('A day.'), 'turn-1')] } satisfies Parameters<typeof claude.talk.keep>[1];
+
+  it('shows it at once, without the first words before it, and starts nothing for it', async () => {
+    claude.talk.keep('c-1', said);
+    const seen = new MutationObserver(() => { hasGreeted ||= screen.queryByTestId('talk-first-words') !== null; });
+    let hasGreeted = false;
+    seen.observe(document.body, { childList: true, subtree: true });
+    draw();
+    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveTextContent('A day.'));
+    seen.disconnect();
+    expect(hasGreeted).toBe(false);
+    expect(document.activeElement, 'the person has not gone in').toBe(document.body);
+    expect([claude.asksToOpen, claude.talk.did.ended]).toEqual([0, []]);
+  });
+
+  it('waits for the person where another agent runs in the folder that no panel shows, for going on would end that', async () => {
+    claude.talk.keep('c-1', { ...said, stands: 'works' }, { terminal: 'terminal-of-one' });
+    claude.talk.keep('c-2', { ...said, stands: 'works' }, { terminal: 'terminal-of-two' });
+    await openApp();
+    nothing();
+    expect(claude.talk.did).toMatchObject({ shown: [], ended: [] });
+  });
 });
 
 it('says why no terminal opened, with the words of that first message back in the box', async () => {

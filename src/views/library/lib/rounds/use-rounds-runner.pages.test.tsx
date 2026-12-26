@@ -234,6 +234,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   h.engine = 'acp';
+  h.session = null;
   h.turnsDecided = 0;
   h.files = {};
   h.links = {};
@@ -381,6 +382,7 @@ describe('a round in the person’s own Claude Code', () => {
     h.engine = 'talk';
     const talk = standinTalk();
     h.talk = talk;
+    h.session = scriptedSession([], [], tool);
     h.files = { 'wiki/plan.md': onDisk, 'sources/plan.pdf': 'pdf' };
     h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [serviceRound] }));
     recordApproval('round', '/vault', serviceRound.id, roundFingerprint(serviceRound));
