@@ -10,6 +10,7 @@ use objc2_app_kit::{
     NSVisualEffectState, NSVisualEffectView, NSWorkspace,
 };
 use objc2_foundation::{MainThreadMarker, NSEdgeInsets, NSRect, NSSize};
+use objc2_quartz_core::CALayer;
 
 use super::drawing::{self, CORNER, Palette, Wishes};
 use crate::app_shell::system_calls::macos::panel::{PartView, has_glass, is_mac_dark};
@@ -65,7 +66,8 @@ pub(super) fn ground(
 pub(super) fn cuts_corners(view: &NSView) {
     grows(view);
     view.setWantsLayer(true);
-    if let Some(layer) = view.layer() {
+    let layer: Option<Retained<CALayer>> = view.layer();
+    if let Some(layer) = layer {
         layer.setCornerRadius(CORNER);
         layer.setMasksToBounds(true);
     }
