@@ -62,6 +62,19 @@ fn a_session_is_that_of_the_terminal_its_program_runs_in() {
 }
 
 #[test]
+fn of_two_sessions_in_one_terminal_none_is_taken_for_the_one_that_asks() {
+    let mut who = WhoAsks::default();
+    who.hears(vec![request("a", "t1")]);
+    let both = standing(&["41-1", "42-1"]);
+    let known = who.known(&both, None, |_| vec![41, 42]);
+    assert_eq!(known.sessions, BTreeMap::new());
+    assert_eq!(known.requests.len(), 1);
+    who.was_answered("t1".into(), Instant::now());
+    let known = who.known(&both, None, |_| vec![41, 42]);
+    assert_eq!(known.answered, BTreeSet::new(), "neither is said to work");
+}
+
+#[test]
 fn a_terminal_is_forgotten_once_nothing_runs_in_it_and_nobody_asks() {
     let mut who = WhoAsks::default();
     who.hears(vec![request("a", "t1")]);

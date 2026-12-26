@@ -1,5 +1,6 @@
 //! Which agent of a started task asks the person, and which session of the lists that is. The two are
 //! matched by the terminal: the list names a session's program, and the system which programs run there.
+//! Where two sessions run in one, nothing tells which of them asks, and none is taken for it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
@@ -62,10 +63,11 @@ impl WhoAsks {
         let requests = &self.requests;
         self.terminals.retain(|terminal| {
             let programs = programs_in(terminal);
-            let session = listed
+            let there = listed
                 .iter()
-                .find(|(process, _)| programs.contains(process));
-            if let Some((_, agent)) = session {
+                .filter(|(process, _)| programs.contains(process));
+            let there: BTreeSet<&str> = there.map(|(_, agent)| *agent).collect();
+            if let (Some(agent), 1) = (there.first(), there.len()) {
                 sessions.insert(terminal.clone(), (*agent).to_owned());
             }
             !programs.is_empty() || requests.iter().any(|one| one.terminal == *terminal)
