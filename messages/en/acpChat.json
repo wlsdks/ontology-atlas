@@ -750,7 +750,8 @@
     "notBegun": {
       "no-program": "Claude Code was not found on this computer. Install it, then try again.",
       "wrapped": "Another program starts in place of Claude Code here, so Atlas did not hand it your message.",
-      "ended-at-once": "Claude Code ended as soon as it began. Try again, or start it once in a terminal."
+      "ended-at-once": "Claude Code ended as soon as it began. Try again, or start it once in a terminal.",
+      "not-heard": "Claude Code did not begin to answer. It may be waiting on a question of its own: start it once in a terminal in this folder, then try again."
     },
     "heldBack": {
       "reads-only": "This request lets the agent only read",

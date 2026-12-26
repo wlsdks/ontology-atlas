@@ -750,7 +750,8 @@
     "notBegun": {
       "no-program": "이 컴퓨터에서 Claude Code를 찾지 못했어요. 설치한 뒤 다시 시도해 주세요.",
       "wrapped": "여기서는 Claude Code 대신 다른 프로그램이 시작돼요. 그래서 메시지를 넘기지 않았어요.",
-      "ended-at-once": "Claude Code가 시작하자마자 끝났어요. 다시 시도하거나 터미널에서 한 번 시작해 보세요."
+      "ended-at-once": "Claude Code가 시작하자마자 끝났어요. 다시 시도하거나 터미널에서 한 번 시작해 보세요.",
+      "not-heard": "Claude Code가 답을 시작하지 않았어요. 먼저 물어볼 것이 있어 기다리는 중일 수 있으니, 이 폴더의 터미널에서 한 번 시작한 뒤 다시 시도해 주세요."
     },
     "heldBack": {
       "reads-only": "이 요청에서는 읽기만 할 수 있어요",

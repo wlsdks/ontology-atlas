@@ -750,7 +750,8 @@
     "notBegun": {
       "no-program": "在这台电脑上找不到 Claude Code。请安装后再试。",
       "wrapped": "这里启动的不是 Claude Code，而是另一个程序，因此没有把消息交给它。",
-      "ended-at-once": "Claude Code 一启动就结束了。请再试一次，或在终端中启动一次。"
+      "ended-at-once": "Claude Code 一启动就结束了。请再试一次，或在终端中启动一次。",
+      "not-heard": "Claude Code 没有开始回答。它可能在等你先回答一个问题：请在此文件夹的终端中启动一次，然后再试。"
     },
     "heldBack": {
       "reads-only": "此请求只允许读取",
