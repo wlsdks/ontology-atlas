@@ -115,6 +115,7 @@ impl Desk {
             let picked = AppPicked {
                 app: ask.app.clone(),
                 name: ask.name.clone(),
+                requirement: String::new(),
                 at_ms: now_ms(),
             };
             let kept = self.pick(picked);

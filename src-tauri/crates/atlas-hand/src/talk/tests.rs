@@ -33,13 +33,14 @@ impl Apps for Scripted {
         app.map_or(Permission::Off, |_| Permission::ThisAppNot)
     }
 
-    fn look(&mut self, _app: &AppCopy) -> Result<(String, LookSeen), Why> {
+    fn look(&mut self, _app: &AppCopy, _requirement: &str) -> Result<(String, LookSeen), Why> {
         Ok(("1 Button \"Save\"\n".to_owned(), LookSeen::default()))
     }
 
     fn act(
         &mut self,
         _app: &AppCopy,
+        _requirement: &str,
         _act: &HandAct,
         while_in_front: bool,
     ) -> Result<(String, ActSeen), Why> {
@@ -146,7 +147,7 @@ impl Atlas {
         self.ask(
             id,
             &format!(
-                r#""act","app":{NOTES},"act":{{"act":"press","part":{{"name":"Save"}}}},"while_in_front":false"#
+                r#""act","app":{NOTES},"requirement":"x","act":{{"act":"press","part":{{"name":"Save"}}}},"while_in_front":false"#
             ),
         );
     }
@@ -214,7 +215,7 @@ fn each_ask_is_answered_by_its_number() {
     );
     atlas.ask(4, r#""permission","app":null"#);
     assert_eq!(atlas.next(), r#"{"id":4,"told":"permission","is":"off"}"#);
-    atlas.ask(5, &format!(r#""look","app":{NOTES}"#));
+    atlas.ask(5, &format!(r#""look","app":{NOTES},"requirement":"x""#));
     assert!(
         atlas
             .next()
@@ -240,8 +241,10 @@ fn an_app_that_stays_shut_is_refused_whatever_is_asked_of_it() {
         let app = format!(r#""app":{{"id":"{app}","path":"/x"}}"#);
         for ask in [
             format!(r#""permission",{app}"#),
-            format!(r#""look",{app}"#),
-            format!(r#""act",{app},"act":{{"act":"key","key":"enter"}},"while_in_front":true"#),
+            format!(r#""look",{app},"requirement":"x""#),
+            format!(
+                r#""act",{app},"requirement":"x","act":{{"act":"key","key":"enter"}},"while_in_front":true"#
+            ),
         ] {
             id += 1;
             atlas.ask(id, &ask);

@@ -59,6 +59,7 @@ impl Desk {
         loop {
             let what = AskOf::Look {
                 app: app.copy.clone(),
+                requirement: self.board().requirement_of(&app.copy),
             };
             match self.asks_again(&what) {
                 Some((by, ToldOf::Look { text, look })) => {
@@ -129,6 +130,7 @@ impl Desk {
             return Err(Code::NotPicked.into());
         }
         let while_in_front = board.talk(of).acts_in_front(id);
+        let requirement = board.requirement_of(&call.app.copy);
         let work = board.works.of_mut(of, id).ok_or(Code::LookFirst)?;
         let began = began(work);
         let run = work.run.as_mut().ok_or(Code::LookFirst)?;
@@ -154,6 +156,7 @@ impl Desk {
         run.is_kept = true;
         let what = AskOf::Act {
             app: call.app.copy.clone(),
+            requirement,
             act: act.clone(),
             while_in_front,
         };
@@ -222,7 +225,7 @@ impl Desk {
                 Code::PermissionOff.into()
             }
             Why::InFront => self.waits_for_the_front(call),
-            Why::Gone | Why::Stopped => Code::LookFirst.into(),
+            Why::NotThePicked | Why::Gone | Why::Stopped => Code::LookFirst.into(),
             Why::Ambiguous => Answer::saying(Code::LookFirst, SEVERAL_PARTS),
             Why::Secret => Answer::saying(Code::NothingChangedYet, A_PASSWORD),
             Why::NotOffered => Answer::saying(Code::NothingChangedYet, NOT_THIS_WAY),

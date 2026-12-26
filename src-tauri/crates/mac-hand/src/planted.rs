@@ -66,6 +66,7 @@ pub(crate) fn picked(app: &InstalledApp) -> AppPicked {
     AppPicked {
         app: app.copy.clone(),
         name: app.name.clone(),
+        requirement: String::new(),
         at_ms: 0,
     }
 }

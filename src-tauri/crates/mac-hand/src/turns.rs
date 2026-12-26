@@ -137,15 +137,16 @@ impl Desk {
 
     /// Nothing is said of what an act came to before this. Only a turn that acted needs it.
     fn last_look(&self, turn: Turn, app: &BundleId) -> Option<(Life, LookSeen)> {
-        let copy = {
+        let (app, requirement) = {
             let mut board = self.board();
             let work = board.works.of(turn.of, app)?;
             let run = work.run.as_ref()?;
             let copy = work.app.copy.clone();
             let has_acted = !run.steps.is_empty();
-            (has_acted && board.may_use(turn.of, &copy)).then_some(copy)?
+            let may = has_acted && board.may_use(turn.of, &copy);
+            may.then(|| (copy.clone(), board.requirement_of(&copy)))?
         };
-        match self.asks_again(&AskOf::Look { app: copy })? {
+        match self.asks_again(&AskOf::Look { app, requirement })? {
             (life, ToldOf::Look { look, .. }) => Some((life, look)),
             _ => None,
         }

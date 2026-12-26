@@ -120,6 +120,7 @@ mod tests {
         AppPicked {
             app: installed("com.apple.notes", "메모").copy,
             name: "메모".into(),
+            requirement: String::new(),
             at_ms: 7,
         }
     }

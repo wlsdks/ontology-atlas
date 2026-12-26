@@ -114,6 +114,7 @@ impl Performs<HandPick> for Desk {
         let picked = AppPicked {
             app: app.clone(),
             name: name.clone(),
+            requirement: String::new(),
             at_ms: now_ms(),
         };
         if self.pick(picked.clone()).is_err() {

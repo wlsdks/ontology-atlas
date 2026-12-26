@@ -47,6 +47,9 @@ pub struct AppCopy {
 pub struct AppPicked {
     pub app: AppCopy,
     pub name: String,
+    /// What the signature of this copy says it is, in macOS's own language. An empty one fits no app.
+    #[serde(default)]
+    pub requirement: String,
     pub at_ms: i64,
 }
 
