@@ -1,5 +1,6 @@
 //! Begins a conversation, and gives one whose program ended a new one.
 
+use std::sync::atomic::AtomicU32;
 use std::sync::{Arc, Mutex};
 
 use act_door::StreamOwner;
@@ -125,6 +126,7 @@ impl Conversations {
         HeldConversation {
             id: place.id.clone(),
             window: place.window.clone(),
+            page: AtomicU32::new(self.pages_of(&place.window)),
             runtime_id: place.runtime_id.clone(),
             vault: place.vault.clone(),
             fix_id: place.fix_id.clone(),

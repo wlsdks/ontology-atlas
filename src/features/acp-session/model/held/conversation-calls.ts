@@ -1,4 +1,4 @@
-import type { AgentChoiceInput, AgentEndInput, AgentPromptInput, AgentStartInput, ConversationsActs, ConversationsStreams, RequestAnswerInput } from '@/shared/contract/conversations';
+import type { AgentChoiceInput, AgentEndInput, AgentPromptInput, AgentStartInput, ConversationHeld, ConversationsActs, ConversationsStreams, RequestAnswerInput } from '@/shared/contract/conversations';
 import { offer, offerAndPress, press } from '@/shared/lib/atlas-client/act';
 import { call, type Acts, type Sent } from '@/shared/lib/atlas-client/call';
 
@@ -55,38 +55,57 @@ export const noteHeldHere = (conversation: string) => void heldHere.add(conversa
 interface Wanted {
   runtimeId: string;
   vaultRoot: string;
-  session: string | null;
+  opens: 'blank' | { session: string | null };
+}
+
+/** What this window held before its page was loaded again and no screen has taken since. */
+let left: readonly ConversationHeld[] = [];
+
+const isSameChat = (one: ConversationHeld, other: ConversationHeld) => one.runtime === other.runtime && one.vaultPath === other.vaultPath;
+
+const endAll = (them: readonly ConversationHeld[]) => Promise.all(them.map(({ conversation }) => endConversation(conversation, 'nobody')));
+
+/** The one look back of this page. A look that failed is taken again by the next that asks. */
+let lookingBack: Promise<{ kind: 'told' } | { kind: 'refused'; code: string }> | null = null;
+
+/**
+ * The agents that went on in the app while this window's page was loaded again: one of each program in
+ * the open folder, for a screen to take. The others are ended: no screen would show them.
+ */
+export async function lookBack(window: string, vaultRoot: string | null): Promise<{ kind: 'told'; left: readonly ConversationHeld[] } | { kind: 'refused'; code: string }> {
+  lookingBack ??= call('agent_conversations', {}).then(async (held) => {
+    if (held.kind === 'failed') return { kind: 'refused', code: held.failure.code };
+    const mine = held.value.filter((one) => one.window === window && !heldHere.has(one.conversation));
+    const wentOn = mine.filter((one) => one.stands !== 'no-program' && one.fix === null);
+    left = wentOn.filter((one, at) => wentOn.findIndex((other) => isSameChat(other, one)) === at);
+    await endAll(mine.filter((one) => !left.includes(one)));
+    return { kind: 'told' };
+  });
+  const looked = await lookingBack;
+  if (looked.kind === 'refused') {
+    lookingBack = null;
+    return looked;
+  }
+  const elsewhere = left.filter(({ vaultPath }) => vaultPath !== vaultRoot);
+  left = left.filter((one) => !elsewhere.includes(one));
+  await endAll(elsewhere);
+  return { kind: 'told', left };
 }
 
 /** What this window held before its page was loaded again, or why nobody could say. */
 export type LeftBehind = { kind: 'told'; conversation: string | null } | { kind: 'refused'; code: string };
 
-/** The one look back of this page. A look that failed is taken again by the next start. */
-let lookingBack: Promise<LeftBehind> | null = null;
-
 /**
  * The conversation that this window held before its page was loaded again, where it is the one the
- * screen wants and its program still runs. The others are ended, once: no screen would show them.
+ * screen wants. Another one of the same program is ended: the screen would have shown it.
  */
-export async function takeLeftBehind(window: string, wanted: Wanted | null): Promise<LeftBehind> {
-  if (lookingBack !== null) {
-    const looked = await lookingBack;
-    return looked.kind === 'refused' ? looked : { kind: 'told', conversation: null };
-  }
-  lookingBack = lookBack(window, wanted);
-  const looked = await lookingBack;
-  if (looked.kind === 'refused') lookingBack = null;
-  return looked;
-}
-
-async function lookBack(window: string, wanted: Wanted | null): Promise<LeftBehind> {
-  const held = await call('agent_conversations', {});
-  if (held.kind === 'failed') return { kind: 'refused', code: held.failure.code };
-  const left = held.value.filter((one) => one.window === window && !heldHere.has(one.conversation));
-  const taken = left.find((one) => wanted !== null && one.stands !== 'no-program' && one.fix === null
-    && one.runtime === wanted.runtimeId && one.vaultPath === wanted.vaultRoot
-    && (wanted.session === null || one.session === wanted.session))?.conversation ?? null;
-  if (taken !== null) heldHere.add(taken);
-  await Promise.all(left.filter(({ conversation }) => conversation !== taken).map(({ conversation }) => endConversation(conversation, 'nobody')));
-  return { kind: 'told', conversation: taken };
+export async function takeLeftBehind(window: string, { runtimeId, vaultRoot, opens }: Wanted): Promise<LeftBehind> {
+  const looked = await lookBack(window, vaultRoot);
+  if (looked.kind === 'refused') return looked;
+  const mine = left.find(({ runtime }) => runtime === runtimeId);
+  if (!mine) return { kind: 'told', conversation: null };
+  left = left.filter((one) => one !== mine);
+  if (opens !== 'blank' && (opens.session === null || opens.session === mine.session)) return { kind: 'told', conversation: mine.conversation };
+  await endConversation(mine.conversation, 'nobody');
+  return { kind: 'told', conversation: null };
 }

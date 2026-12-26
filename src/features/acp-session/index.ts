@@ -9,6 +9,7 @@ export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, 
 export { useAcpSession } from "./model/use-acp-session";
 export { useHeldSession, type UseSession } from "./model/held/use-held-session";
 export { useHeldBy } from "./model/held/programs-in-app";
+export { useLeftBehind } from "./model/held/use-left-behind";
 export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
 export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/quiet-turn/run-quiet-turn";
 export { canTakeQuietTurn } from "./model/quiet-turn/quiet-session";

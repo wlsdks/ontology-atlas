@@ -301,11 +301,13 @@ same state, and both answer through the same act, `request_answer`, whose verify
 the request is still open and that the hash of what was shown matches ([acts.md](acts.md),
 section 4). **R-TURN-9. A card is a level owned by whoever asked, answered through `request_answer`; whichever
 answer arrives first wins, and the second gets `request-not-open`.** A page that was loaded again asks
-`agent_conversations` and takes back the one it held, with its open card.
+`agent_conversations` as it opens, on any screen, and takes back the one it held, with its open card.
 
 What went without a card because not every write asks has no level to stay in. The engine tells it once
 (`applied-unasked`), with what was judged, and the page keeps the work record of a write to the map and marks it
-there, as it does for one a person allowed.
+there, as it does for one a person allowed. Between a reload and the moment the new page hears the
+conversation no page could, so a write that would go without a card waits on one (`has_a_page` in
+`conversations/held.rs`).
 
 **Stopping never queues.** `agent_turn_stop`, a cue, and `agent_end` do not wait in the conversation's inbox
 behind the agent's output; [processes.md](processes.md), section 4, owns the rule. A cancelled turn

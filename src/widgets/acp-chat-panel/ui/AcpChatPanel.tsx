@@ -4,14 +4,12 @@ import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 
 import { keptPanels } from '../model/kept-panels';
 import { useLeaving } from '../model/left-request';
+import { isMapConversation } from '../model/map-conversation';
 import { useSayNotSent, useSayWorkEnded } from '../model/say-not-sent';
 import type { AcpChatPanelBodyProps } from './AcpChatPanelBody';
 import type { AcpChatPanelProps, HeldRequest } from './chat-panel/chat-panel-props';
 import { KeptPanelSeat, useUnkeptFolderBusy } from './KeptPanelSeat';
 import { PanelBody, usePanelBody } from './panel-body';
-
-/** The map dock keeps its conversation under `map:<folder>:<runtime>`; only that one maps the rest of the code. */
-const MAP_CONVERSATION_KEY_PREFIX = 'map:';
 
 /** A panel that ends with its screen. What it was told to send follows the same rules as a kept one's. */
 function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: string }) {
@@ -84,6 +82,6 @@ function UnkeptPanel({ dockKey, ...props }: AcpChatPanelProps & { dockKey: strin
 /** `kept` is false for a conversation that ends with its screen, though its dock keeps the others under `keepKey`. */
 export function AcpChatPanel({ keepKey = '', kept = true, ...props }: AcpChatPanelProps & { keepKey?: string; kept?: boolean }) {
   if (!keepKey || !kept) return <UnkeptPanel dockKey={keepKey} {...props} />;
-  const seated: AcpChatPanelBodyProps = keepKey.startsWith(MAP_CONVERSATION_KEY_PREFIX) ? { ...props, mapsTheRest: true } : props;
+  const seated: AcpChatPanelBodyProps = isMapConversation(keepKey) ? { ...props, mapsTheRest: true } : props;
   return <KeptPanelSeat keepKey={keepKey} props={seated} />;
 }

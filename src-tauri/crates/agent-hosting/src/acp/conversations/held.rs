@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use act_door::{Door, Record, StreamOwner};
@@ -50,6 +50,8 @@ pub(super) struct HeldConversation {
     pub(super) id: String,
     /// The label of the window it was begun in, and ends with.
     pub(super) window: String,
+    /// The page of that window it was shown to last, as [`Conversations::pages_of`] counts them.
+    pub(super) page: AtomicU32,
     pub(super) runtime_id: String,
     /// The vault as it was opened.
     pub(super) vault: String,
@@ -281,6 +283,11 @@ impl Conversations {
                 .collect()
         };
         drop(gone);
+    }
+
+    /// Whether the page its window shows now was told of it, and so hears what it does.
+    pub(super) fn has_a_page(&self, conversation: &HeldConversation) -> bool {
+        conversation.page.load(Ordering::Acquire) == self.pages_of(&conversation.window)
     }
 
     /// Tells a page of a window apart from the one loaded after it.

@@ -95,6 +95,25 @@ fn a_note_an_agent_writes_goes_unasked_leaves_its_line_and_can_be_undone() {
 }
 
 #[test]
+fn no_write_goes_unasked_where_no_page_keeps_its_record() {
+    let mut app = App::new("no-page");
+    let talk = app.opens(&app.start_asked());
+    app.asks(&talk, "Improve the note.").unwrap();
+    app.prompted();
+    let note = app.vault.join("note.md");
+    app.conversations.page_gone("main");
+    app.wants(7, "Write", &note);
+    let card = app.card(&talk);
+
+    assert_eq!(app.shown(&talk)["view"]["cards"][0]["id"], card);
+    app.presses(&talk, card, "allow").unwrap();
+    assert_eq!(app.answered(7), "allow");
+    app.wants(8, "Write", &note);
+    assert_eq!(app.answered(8), "allow", "a page shows it again");
+    assert_eq!(app.cards(&talk), 0);
+}
+
+#[test]
 fn what_is_outside_the_vault_waits_for_the_person_and_one_press_answers_it() {
     let mut app = App::new("outside");
     let talk = app.opens(&app.start_asked());

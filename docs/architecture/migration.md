@@ -1683,3 +1683,5 @@ pass the door (S10).
     (detail/lifecycle.md 7).
   - The page kept a work record only of a write whose card a person answered. One that applied without a card is told to it now, and
     has its record and its mark on the map (turn-engine.md 2.4).
+  - After a reload an agent worked on with no screen until its chat was opened. The page looks back once as it opens and keeps
+    it as a chat put away, and no write goes without a card while no page hears the conversation (detail/page-joint.md 9).

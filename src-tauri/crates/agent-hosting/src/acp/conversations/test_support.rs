@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use act_door::{Attachment, Caller, CatalogueBuilder, Dispatched, Door, Turns};
+use act_door::{Attachment, Caller, CatalogueBuilder, Dispatched, Door, Opens, Turns};
 use agent_protocol::AgentLine;
 use granted_vault::{EnforcedScope, initialize_undo_store, store_of};
 use serde_json::{Value, json};
@@ -26,6 +26,7 @@ use workarounds::fix_worktree::FixStarts;
 
 use super::facts::CheckDocument;
 use super::held::locked;
+use super::operations::AgentConversation;
 use super::{Conversations, NeedsOfConversations, operations};
 use crate::acp::session::AcpSessions;
 use crate::acp::session::held_program::{End, HeldProgram, Listener, ProgramAsked, Programs, Sent};
@@ -458,8 +459,9 @@ impl App {
 
     /// What a page that opens the conversation now is told.
     pub fn shown(&self, conversation: &str) -> Value {
-        let held = self.conversations.get(conversation).unwrap();
-        let told = Attachment::from(held.shown.attach());
+        let asked = serde_json::from_value(json!({ "conversation": conversation })).unwrap();
+        let opened = Opens::<AgentConversation>::open(&self.conversations, asked);
+        let told = Attachment::from(opened.unwrap_or_else(|_| panic!("it is held")));
         let frame = block_on(told.next()).unwrap().unwrap();
         serde_json::from_str::<Value>(&frame).unwrap()["body"].take()
     }

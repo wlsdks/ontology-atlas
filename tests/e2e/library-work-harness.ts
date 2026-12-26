@@ -748,6 +748,7 @@ export async function installLibraryWorkHarness(
   writeRule.placed = options.placed ?? 'elsewhere';
   await fakeOperations(page, {
     agent_programs_in_app: () => ({ programs: [] }),
+    agent_conversations: () => [],
     ...writeRuleFakes,
     acts_cut_off: () => [],
     work_status_read: () => boardAnswer({ status: "not-repository", root: "", repository: "", baseBranch: null }),

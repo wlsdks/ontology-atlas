@@ -324,10 +324,9 @@ export function createHeldSession(first: HeldSessionOptions) {
     publish({ events, approvedOntologyWrite: null, reportedPlan: null });
   };
 
-  const wantsLeft = (vaultRoot: string) => {
-    if (opens === 'blank') return null;
-    return { runtimeId: wishes.runtimeId, vaultRoot, session: opens === 'as-the-screen-says' ? wishes.resumeFirst : opens.session };
-  };
+  const wantsLeft = (vaultRoot: string) => ({
+    runtimeId: wishes.runtimeId, vaultRoot, opens: opens === 'as-the-screen-says' ? { session: wishes.resumeFirst } : opens,
+  });
 
   const begin = async (conversation: string | null) => {
     const { vaultRoot } = wishes;
