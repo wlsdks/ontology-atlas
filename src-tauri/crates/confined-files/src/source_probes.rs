@@ -22,6 +22,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use crate::os_error::is_a_refused_name;
 use crate::settle_rule::{is_settled_at, now_nanoseconds};
 use crate::source_access::{DirectoryListing, EntryKind, SourceFiles, SourceReadError};
 
@@ -70,20 +71,6 @@ fn names_nothing(error: &std::io::Error) -> bool {
     // A name below a file (`a.ts/b`) is not there either.
     matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
         || is_a_refused_name(error)
-}
-
-/// A name Windows refuses to spell (`a?.ts`, `a<b`) names no entry there.
-#[cfg(windows)]
-fn is_a_refused_name(error: &std::io::Error) -> bool {
-    use windows_sys::Win32::Foundation::ERROR_INVALID_NAME;
-    error
-        .raw_os_error()
-        .is_some_and(|code| u32::try_from(code) == Ok(ERROR_INVALID_NAME))
-}
-
-#[cfg(unix)]
-fn is_a_refused_name(_: &std::io::Error) -> bool {
-    false
 }
 
 #[cfg(unix)]
