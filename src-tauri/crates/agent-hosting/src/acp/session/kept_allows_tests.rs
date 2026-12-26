@@ -154,6 +154,7 @@ fn session_of(kept_allows: KeptAllows) -> (AcpSessions, Arc<std::sync::Mutex<Vec
         vault_root: "/vault".into(),
         fix: None,
         kept_allows,
+        hand: None,
     };
     sessions
         .insert_session("talk".to_string(), session, AtOnce(program))

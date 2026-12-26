@@ -54,8 +54,6 @@ const FOR_TESTS: Record<string, string> = {
   'test-git-settings: git_that_never_finishes': 'a Git that hangs at one argument, for the tests of a deadline',
   'test-git-settings: git_that_waits': 'a Git that is slow at one argument, for the tests of a wait',
   'test-git-settings: forget_addresses': 'takes the addresses out of a made repository before a test copies it to another place; the crate is only ever a dev-dependency',
-  'turn-door: NO_TURN': 'the word for a call outside a turn, which mac-hand holds to be the one of hand-rules',
-  'turn-door: turn_begins': 'the chat says with it that a turn begins, which nothing shipped does before a door opens',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };
 
