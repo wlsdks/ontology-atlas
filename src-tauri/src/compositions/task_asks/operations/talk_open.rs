@@ -35,6 +35,7 @@ pub(crate) struct TalkOpenInput {
     folder: AskedVault,
     program: TalkProgram,
     run: TalkRun,
+    conversation: TalkConversation,
     message: Text<LONGEST_TEXT>,
     /// Beside what the agent is told of itself. Atlas adds the name its server has.
     instructions: Option<Text<LONGEST_INSTRUCTIONS>>,
@@ -60,6 +61,16 @@ pub(crate) enum TalkRun {
     OnAFix { fix: Text<LONGEST_ID> },
     /// It has no tool at all.
     WithoutTools {},
+}
+
+#[wire(input)]
+pub(crate) enum TalkConversation {
+    New {},
+    /// What was opened under this id goes on in a new run, with a mode, a model and servers of its own. The lines
+    /// read before stand in the new terminal's conversation too. Where its agent still runs, that one is ended first.
+    GoesOn {
+        opened: Text<LONGEST_ID>,
+    },
 }
 
 #[wire(input)]
@@ -150,6 +161,11 @@ pub(crate) enum TalkOpenFailure {
     /// Atlas's own server is not where this build has it.
     NoAtlasServer,
     FixGone,
+    /// Nobody opened it since Atlas began, nothing was said in it since it was opened or cleared, or its program
+    /// named no session. The page offers a new conversation, and starts none by itself.
+    CannotGoOn,
+    /// It was opened in another folder, for another fix, or as another kind of run.
+    GoesOnElsewhere,
     /// As many terminals run as may at once.
     NoRoom,
     NotSupportedHere,
@@ -169,6 +185,8 @@ impl FailureCode for TalkOpenFailure {
             Self::ConnectorSecretMissing => "talk-open-connector-secret-missing",
             Self::NoAtlasServer => "talk-open-no-atlas-server",
             Self::FixGone => "talk-open-fix-gone",
+            Self::CannotGoOn => "talk-open-cannot-go-on",
+            Self::GoesOnElsewhere => "talk-open-goes-on-elsewhere",
             Self::NoRoom => "talk-open-no-room",
             Self::NotSupportedHere => "talk-open-not-supported-here",
             Self::DidNotStart => "talk-open-did-not-start",
@@ -181,10 +199,13 @@ impl FailureCode for TalkOpenFailure {
             | Self::NoMessage
             | Self::TooLong
             | Self::NoSuchModel
+            | Self::GoesOnElsewhere
             | Self::ConnectorNameTaken => FailureClass::Invalid,
-            Self::NoFolder | Self::ConnectorSecretMissing | Self::FixGone | Self::NoRoom => {
-                FailureClass::Changed
-            }
+            Self::NoFolder
+            | Self::ConnectorSecretMissing
+            | Self::FixGone
+            | Self::CannotGoOn
+            | Self::NoRoom => FailureClass::Changed,
             Self::NoAtlasServer | Self::NotSupportedHere | Self::DidNotStart => {
                 FailureClass::Outside
             }
@@ -222,6 +243,9 @@ impl Performs<TalkOpen> for Reads {
     }
 
     fn look(&self, target: &TalkOpenTarget) -> Result<TalkOpenSeen, TalkOpenFailure> {
+        if let TalkConversation::GoesOn { .. } = &target.asked.conversation {
+            return Err(TalkOpenFailure::CannotGoOn);
+        }
         match &target.asked.run {
             TalkRun::Asks {} | TalkRun::WithoutTools {} => {
                 let granted = target.asked.folder.granted();

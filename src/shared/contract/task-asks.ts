@@ -10,7 +10,7 @@ declare module '@/shared/lib/atlas-client/call' {
   }
   interface Acts {
     /** Opens a conversation of a panel with an agent, in a terminal of its own. */
-    talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'talk-open-connector-name-taken' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-too-long' };
+    talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'talk-open-cannot-go-on' | 'talk-open-connector-name-taken' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-goes-on-elsewhere' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-too-long' };
     /** Sends the person's message to the agent of a terminal, as if it was typed there. */
     talk_send: { kind: 'act'; input: TalkSendInput; shown: null; did: TalkSent; code: 'talk-send-agent-asks' | 'talk-send-agent-gone' | 'talk-send-busy' | 'talk-send-empty' | 'talk-send-half-typed' | 'talk-send-just-typed' | 'talk-send-line-not-found' | 'talk-send-menu-stands' | 'talk-send-no-id' | 'talk-send-no-talk' | 'talk-send-not-heard' | 'talk-send-too-long' };
     /** Has the agent of a terminal stop its turn, by one Escape. */
@@ -135,7 +135,7 @@ export type HandedConnector = { name: string, reached: ConnectorReached, };
 /**
  * How long ago it was heard says nothing: an agent may think for minutes without a word.
  */
-export type Hears = "not-yet" | "yes" | "unreadable";
+export type Hears = "not-yet" | "yes" | "unreadable" | "no-more";
 
 /**
  * An agent that works for the one of the conversation.
@@ -273,6 +273,8 @@ export type StopState = "asked" | "not-told";
 
 export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "has-unheard-past" } | { "kind": "runs-with", runsWith: RunsWith, } | { "kind": "not-begun", why: WhyNotBegun, } | { "kind": "sending", message: SentMessage | null, } | { "kind": "sending-became", state: SentState, } | { "kind": "stopping", stopping: StopState | null, };
 
+export type TalkConversation = { "kind": "new", } | { "kind": "goes-on", opened: string, };
+
 export type TalkLine = { id: ItemKey, turn: ItemKey | null, saidAt: Moment | null, body: LineBody, };
 
 export type TalkMode = "asks" | "plans";
@@ -288,7 +290,7 @@ id: string,
 /**
  * A folder the person opened, or for a fix one of the fix's own.
  */
-folder: AskedVault, program: TalkProgram, run: TalkRun, message: string,
+folder: AskedVault, program: TalkProgram, run: TalkRun, conversation: TalkConversation, message: string,
 /**
  * Beside what the agent is told of itself. Atlas adds the name its server has.
  */
@@ -482,7 +484,7 @@ file: string, text: string, others: Array<Field>, } | { "kind": "tool", name: st
 /**
  * Why the program that was to be the agent never ran.
  */
-export type WhyNotBegun = "no-program" | "wrapped" | "ended-at-once";
+export type WhyNotBegun = "no-program" | "wrapped" | "ended-at-once" | "did-not-go-on";
 
 export type WhyNotEntered = "person-typed" | "asks" | "menu-stands" | "line-not-found" | "not-there" | "gone";
 

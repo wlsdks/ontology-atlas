@@ -85,6 +85,11 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
   The line has `saidBy`: the person, a setting of theirs or the screen's own rule, as the page says it, which is no proof.
 - **A tool is Atlas's own only by the name its server got for that run.** The name has a random part, so no `.mcp.json`
   can take it before the run begins. Rust marks each request and step with it (`isAtlas`), and a page reads no name.
+- **A terminal that is heard no more says so.** After more than eight faults of Atlas the conversation reads `no-more`, its
+  questions close here and its hooks end, so each stands in the terminal. An end that fell together with a fault is told
+  again.
+- **A panel's conversation outlives its terminal.** It is held under the id of its opening. Going on ends the program that
+  still runs, starts another with the session the hooks named last, and keeps the lines. A page names the opening alone.
 - **A judge gets the arguments as they were given, or is told that they are cut.** Past 256 KiB they are, and then no rule
   lets the request go.
 - **The right to answer is a value without a copy** (`RightToAnswer`). The first answer takes it, whether it came from the

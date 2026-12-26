@@ -66,6 +66,8 @@ pub enum WhyNotBegun {
     Wrapped,
     /// It ended before it said a word.
     EndedAtOnce,
+    /// It was to go on with an earlier conversation, and ended before it said a word.
+    DidNotGoOn,
 }
 
 /// What a tool was given under one name.
