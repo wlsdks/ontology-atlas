@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +14,11 @@ import { SECOND_TAP_MS } from '@/shared/lib/keyboard/stray-key';
 
 import { panelBoxOf } from '../model/use-panel-talk';
 import { AcpChatPanel } from './AcpChatPanel';
+
+import en from '../../../../messages/en/acpChat.json';
+import ja from '../../../../messages/ja/acpChat.json';
+import ko from '../../../../messages/ko/acpChat.json';
+import zh from '../../../../messages/zh/acpChat.json';
 
 /** The panel over the person's own Claude Code in a terminal, as it stands once the switch is on. */
 
@@ -79,10 +85,10 @@ const say = (text: string) => {
   fireEvent.click(screen.getByTestId('acp-chat-send'));
 };
 
-async function openTalkPanel() {
+async function openTalkPanel(props: Partial<ComponentProps<typeof AcpChatPanel>> = {}) {
   const talk = standinTalk();
   at.talk = talk;
-  render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />);
+  render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} {...props} />);
   await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
   return talk;
 }
@@ -149,6 +155,18 @@ describe('a panel over Claude Code in a terminal', () => {
       await resetPanelHarness();
     }
     seen[0]!.forEach((step, index) => expect(seen[1]![index]).toBe(step));
+  });
+
+  const CHANGES_NOTHING = [[en, /changes nothing/], [ko, /아무것도 바꾸지 않아요/], [ja, /何も変更しません/], [zh, /不做任何修改/]] as const;
+  type Suggestion = keyof typeof en.suggest;
+  const offered = (Object.keys(en.suggest) as Suggestion[]).filter((kind) => typeof en.suggest[kind] === 'object' && 'because' in (en.suggest[kind] as object));
+  it.each(offered)('lets the request of a row that promises to change nothing only read: %s', async (kind) => {
+    const promises = CHANGES_NOTHING.map(([words, promise]) => promise.test((words.suggest[kind] as { because: string }).because));
+    expect(new Set(promises).size, 'every language promises the same').toBe(1);
+    const talk = await openTalkPanel({ suggestions: [{ kind: kind as never, params: { count: 2, slug: 'capabilities/billing', subject: 'Billing' } }] });
+    fireEvent.click(screen.getByTestId(`acp-chat-suggestion-${kind}`));
+    await waitFor(() => expect(talk.did.opened).toHaveLength(1));
+    expect(talk.did.opened[0]?.limit).toBe(promises[0] ? 'reads-only' : 'follows');
   });
 
   it('keeps the words in the box when it did not open, and says why', async () => {
