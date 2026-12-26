@@ -60,16 +60,18 @@ it('checks the chosen concepts in their one project, over the folder already agr
 
 it('leads a draft with one short request, its evidence folded after it', () => {
   const draft = vi.fn();
-  render(panel(seat({ draft })));
+  const map = seat({ draft });
+  render(panel(map));
   act(() => inspector().onPrepare!('{"uid":"a"}', finding, snapshot, '/fixture/source', {} as never));
-  expect(draft).toHaveBeenCalledExactlyOnceWith({ text: 'fixLine\n\nScope:\n\n{"uid":"a"}', label: 'capabilities/a', sourceRoot: '/fixture/source' });
+  expect(draft).toHaveBeenCalledExactlyOnceWith({ text: 'fixLine\n\nScope:\n\n{"uid":"a"}', label: 'capabilities/a', title: 'conversation', sourceRoot: '/fixture/source' });
+  expect(map.close, 'the panel stands beside its draft').not.toHaveBeenCalled();
 });
 
 it('shows a person’s words for a question, and asks its evidence again before it goes', async () => {
   const ask = vi.fn<NonNullable<MapSeat['agent']['ask']>>();
   render(panel(seat({ ask })));
   act(() => inspector().onAnalyze!('text', finding, snapshot, '/src'));
-  expect(ask.mock.calls[0]![0]).toMatchObject({ text: 'text', shown: 'askLine', label: 'capabilities/a', sourceRoot: '/src' });
+  expect(ask.mock.calls[0]![0]).toMatchObject({ text: 'text', shown: 'askLine', label: 'capabilities/a', title: 'conversation', refused: 'continuation.refused', sourceRoot: '/src' });
   act(() => inspector().onAnalyze!('text', finding, snapshot, '/src', {} as never));
   expect(ask.mock.calls[1]![0].shown).toBe('fixLine');
   expect(inspector().asSent!('text', finding, false)).toBe('Ontology Atlas: `askLine`\n\ntext');

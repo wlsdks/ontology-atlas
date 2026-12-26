@@ -36,6 +36,8 @@
     "ontologyAccess": "이 온톨로지 폴더를 읽을 권한이 없어요. 폴더를 다시 연 뒤 검사하세요.",
     "timeout": "1분 안에 끝나지 않아 검사를 멈췄어요.",
     "timeoutHint": "다시 시도하거나 더 작은 개념을 고르세요.",
+    "late": "검사가 너무 오래 걸려서 Atlas가 그만 기다렸어요.",
+    "lateHint": "다시 시도하거나 더 작은 개념을 고르세요.",
     "program": "Atlas에 든 검사 프로그램이 답하지 않았어요.",
     "programHint": "다시 시도하세요. 계속 이러면 Atlas를 다시 설치하세요.",
     "unknown": "검사를 끝내지 못했어요. 이유는 알아내지 못했어요."
@@ -106,6 +108,7 @@
   "copyNote": "쓰던 에이전트에 붙여 넣어 주세요. 여기서 바로 물으려면",
   "connect": "에이전트 연결",
   "askNote": "이 문서와 관련 문서{code, select, lines {, 바뀐 줄, 읽은 코드} read {, 읽은 코드} other {}}를 {agent}에 보내요. 코드를 더 읽을 수 있고 비용이 들 수 있어요. 고치지 말고 답만 달라고 부탁해요.",
+  "conversation": "검사 · {subject}",
   "askLine": "{kind, select, link {‘{subject}’ 관계를 문서에 적어야 하는지 확인해 주세요.} gap {‘{subject}’ 문서에 남은 미확인 사항을 확인해 주세요.} other {‘{subject}’ 문서가 지금 코드와 맞는지 확인해 주세요.}}",
   "fixLine": "‘{subject}’ 검사에서 본 문서 중 고칠 문장을 제안해 주세요. 파일은 고치지 마세요.",
   "seePrompt": "보낼 프롬프트 보기",

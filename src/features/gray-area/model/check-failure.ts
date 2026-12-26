@@ -34,7 +34,7 @@ const FAILURE_OF = {
   starting: 'ontologyAccess',
   'reader-refused': 'ontology',
   'reader-timeout': 'timeout',
-  'deadline-passed': 'timeout',
+  'deadline-passed': 'late',
   'reader-unavailable': 'program',
   'reader-boundary-unavailable': 'program',
   // The panel says it beside the picker.
@@ -55,7 +55,7 @@ const CONNECTED_AWAY: ReadonlySet<CheckFailure> = new Set(['unconnected', 'recor
 export const endsByConnecting = (failure: CheckFailure): boolean => CONNECTED_AWAY.has(failure);
 
 /** The failures that another choice of concepts may end. */
-const CHOSEN_AWAY: ReadonlySet<CheckFailure> = new Set(['scope', 'scopeTooLarge', 'timeout']);
+const CHOSEN_AWAY: ReadonlySet<CheckFailure> = new Set(['scope', 'scopeTooLarge', 'timeout', 'late']);
 export const endsByChoosing = (failure: CheckFailure): boolean => CHOSEN_AWAY.has(failure);
 
 /**

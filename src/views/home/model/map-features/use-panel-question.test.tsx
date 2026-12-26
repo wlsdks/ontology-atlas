@@ -13,7 +13,7 @@ let folders = 0;
 /** A folder of its own for each test: a question outlives the hook that asked it. */
 function world() {
   const vaultPath = `/fixture/${folders += 1}`;
-  const basis: QuestionBasis = { nonce: folders, vaultPath, text: 'Does it still hold?', sourceRoot: '/fixture/code', label: 'Refund', record: null };
+  const basis: QuestionBasis = { nonce: folders, vaultPath, text: 'Does it still hold?', sourceRoot: '/fixture/code', label: 'Refund', title: 'Check · Refund', refused: 'It did not start.', record: null };
   const onReturn = vi.fn();
   const mount = () => renderHook(() => usePanelQuestion(vaultPath, onReturn), {
     wrapper: ({ children }) => <IntlProvider locale="en" timeZone="UTC" messages={{ acpChat }}>{children}</IntlProvider>,

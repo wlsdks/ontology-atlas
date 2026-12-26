@@ -8,6 +8,9 @@ export interface QuestionBasis {
   text: string;
   sourceRoot: string;
   label: string;
+  title: string;
+  /** Null for a draft, which starts no conversation. */
+  refused: string | null;
   record: AnswerRecord | null;
 }
 

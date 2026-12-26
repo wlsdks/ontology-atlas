@@ -21,5 +21,5 @@ export function answerRecordOf({ text, snapshot, projectUid, answer }: {
   if (!candidate) return null;
   const asked = buildGrayAreaInvestigation(snapshot, candidate, { projectUid, explicit: true });
   if ((answer ? improvementRequest(asked, answer) : asked) !== text) return null;
-  return { projectSlug: packet.basis.projectSlug, projectUid, targetSlugs: packet.nodes.map((node) => node.slug), sourceFingerprint: packet.basis.sourceFingerprint };
+  return { projectSlug: packet.basis.projectSlug, projectUid, targetSlugs: packet.nodes.map((node) => node.slug), restsOn: packet.basis.sourceFingerprint };
 }

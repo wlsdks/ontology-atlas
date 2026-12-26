@@ -483,18 +483,18 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     onWrite: (slug) => { askToWrite(slug); void navigate(docsVaultAddress({ slug })); },
     onAddRelation: (sourceId, targetId) => topologyAuthoring.openMeaningEditor({ sourceId, targetId }),
     onClosed: panelQuestion.forget,
-    onAsk: (feature, { text, shown, label, about, sourceRoot, stands, record }) => {
+    onAsk: (feature, { text, shown, label, title, refused, about, sourceRoot, stands, record }) => {
       const runtimeId = acpRuntimeController.acpRuntime?.id;
       if (!gitVaultPath || !runtimeId) return;
       const nonce = Date.now();
-      const basis = { nonce, vaultPath: gitVaultPath, text, sourceRoot, label, record };
+      const basis = { nonce, vaultPath: gitVaultPath, text, sourceRoot, label, title, refused, record };
       panelQuestion.begin(basis, { feature, about });
       acpRuntimeController.setQuestionBasis(basis);
       acpRuntimeController.setAgentOpeningRequest({ text, shown, nonce, scopeKey: JSON.stringify([gitVaultPath, 'meaning']), investigation: { runtimeId, revalidate: stands } });
     },
-    onDraft: agentChatUsesRuntime || directProvider ? ({ text, label, sourceRoot }) => {
-      if (sourceRoot !== null && gitVaultPath) acpRuntimeController.setQuestionBasis({ nonce: Date.now(), vaultPath: gitVaultPath, text, sourceRoot, label, record: null });
-      setVaultAgentPrefill({ text, nonce: Date.now(), context: { label, vaultPath: gitVaultPath } }); openVaultAgent();
+    onDraft: agentChatUsesRuntime || directProvider ? ({ text, label, title, sourceRoot }) => {
+      if (sourceRoot !== null && gitVaultPath) acpRuntimeController.setQuestionBasis({ nonce: Date.now(), vaultPath: gitVaultPath, text, sourceRoot, label, title, refused: null, record: null });
+      setVaultAgentPrefill({ text, nonce: Date.now(), context: { label, title, vaultPath: gitVaultPath } }); openVaultAgent();
     } : undefined,
   });
   const topologyNavigationActions = useTopologyNavigationActions({

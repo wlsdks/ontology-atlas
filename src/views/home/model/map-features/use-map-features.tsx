@@ -6,11 +6,11 @@ import { focusMapCanvasWhenReady } from '@/shared/lib/map-canvas/focus-map-canva
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import { FeaturePart } from '@/shared/ui/features/feature-part';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { selectTopologyPathRouteState, type HomeRouteState } from '../route-state/url-state';
 import { applyMapView } from '../route-state/use-map-view-sync';
+import { FeaturePanel } from './FeaturePanel';
 
 interface Options {
   docs: VaultDoc[];
@@ -91,10 +91,13 @@ export function useMapFeatures({
 
   // An open panel is still open when the person comes back from the document it sent them to.
   const [kept, setKept] = useArrivalMemory<Opening | null>(vaultPath ? `map-panel-open:${vaultPath}` : null, null);
-  const [active, setActive] = useState<Opening | null>(kept);
+  /** The last opening of each feature, the one in front last. The others are closed and keep their notices. */
+  const [openings, setOpenings] = useState<readonly Opening[]>(kept ? [kept] : []);
+  const active = openings.at(-1) ?? null;
+  const bring = (opening: Opening) => setOpenings((all) => [...all.filter(({ feature }) => feature !== opening.feature), opening]);
   const [open, setOpen] = useState(kept !== null);
   if (kept && kept.key !== active?.key) {
-    setActive(kept);
+    bring(kept);
     setOpen(true);
   }
   const trigger = useRef<HTMLElement | null>(null);
@@ -107,7 +110,7 @@ export function useMapFeatures({
   }, [onClosed, setKept]);
   const begin = useCallback((next: Omit<Opening, 'key'>) => {
     const opening = { ...next, key: crypto.randomUUID() };
-    setActive(opening);
+    bring(opening);
     setKept(opening);
     setOpen(true);
   }, [setKept]);
@@ -147,9 +150,10 @@ export function useMapFeatures({
   const launch = useCallback((feature: string) => {
     trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     choosing.current = null;
+    if (open && active?.feature !== feature) onClosed?.();
     begin({ feature, chosen, kept: null });
     onOpen();
-  }, [begin, chosen, onOpen]);
+  }, [active, begin, chosen, onClosed, onOpen, open]);
   const show = useCallback((documents: readonly string[]) => {
     const [first, last] = [documents[0], documents.at(-1)];
     if (first === undefined || last === undefined) return;
@@ -171,48 +175,60 @@ export function useMapFeatures({
     [launch, offered, t],
   );
 
-  const run = active && asked?.feature === active.feature ? asked.run : null;
-  const ask = runtime && onAsk && active ? (question: PanelQuestion) => {
-    if (!vaultPath || busy) return;
-    // Sent, a question no longer needs the panel or what the map shows: only its folder and what it rests on.
-    const inFolder = () => currentVault.current === vaultPath;
-    onAsk(active.feature, { ...question, stands: async () => inFolder() && await question.stands() && inFolder() });
-  } : null;
-  const Panel = ON_THE_MAP.find(({ id }) => id === active?.feature)?.map.panel;
+  const isOpenNow = useLatestRef(open);
+  const agentOf = (feature: string): MapAgent => {
+    const run = asked?.feature === feature ? asked.run : null;
+    const ask = runtime && onAsk ? (question: PanelQuestion) => {
+      if (!vaultPath || busy) return;
+      // Sent, a question no longer needs the panel or what the map shows: only its folder and what it rests on.
+      const inFolder = () => currentVault.current === vaultPath;
+      onAsk(feature, { ...question, stands: async () => inFolder() && await question.stands() && inFolder() });
+    } : null;
+    return { label: runtime?.label ?? null, busy: busy && run?.state !== 'running', run, openChat: onOpenChat, ask, draft: onDraft ?? null };
+  };
+  const panels = openings.flatMap((opening) => {
+    const part = ON_THE_MAP.find(({ id }) => id === opening.feature);
+    if (!part) return [];
+    const isInFront = opening === active;
+    return [
+      <FeaturePanel
+        key={opening.feature}
+        id={opening.feature}
+        load={part.map.panel}
+        open={open && isInFront}
+        opening={opening}
+        map={{
+          concepts: nodes,
+          agent: agentOf(opening.feature),
+          close: () => { if (isInFront) close(); },
+          // What failed has nothing to come back to: the concept's own panel stands there instead.
+          standsOnReturn: (stands) => { if (isInFront) setKept(stands ? opening : null); },
+          show,
+          chooseAnother: (handedOn) => { choosing.current = { kept: handedOn, isChosen: false }; onChooseScope?.(); },
+          relate: (from, to) => {
+            const ids = [idBySlug.get(from), idBySlug.get(to)] as const;
+            if (!ids[0] || !ids[1]) return;
+            close();
+            onAddRelation(ids[0], ids[1]);
+          },
+          write: onWrite,
+        }}
+        onExited={() => {
+          // Another feature's panel took its place, and the focus with it.
+          if (isOpenNow.current) return;
+          const entry = trigger.current?.isConnected ? trigger.current : document.querySelector<HTMLElement>('[data-testid="map-detail-panel-more-menu-trigger"]');
+          if (entry) entry.focus();
+          else focusMapCanvasWhenReady();
+        }}
+      />,
+    ];
+  });
 
   return {
     open,
     /** Hears a concept picked in the search, on its way to the map. */
     scopeChosen,
     actions,
-    panel: active && Panel ? (
-      <FeaturePart key={active.feature} id={active.feature}>
-        <Panel
-          open={open}
-          opening={active}
-          map={{
-            concepts: nodes,
-            agent: { label: runtime?.label ?? null, busy: busy && run?.state !== 'running', run, openChat: onOpenChat, ask, draft: onDraft ?? null },
-            close,
-            // What failed has nothing to come back to: the concept's own panel stands there instead.
-            standsOnReturn: (stands) => setKept(stands ? active : null),
-            show,
-            chooseAnother: (handedOn) => { choosing.current = { kept: handedOn, isChosen: false }; onChooseScope?.(); },
-            relate: (from, to) => {
-              const ids = [idBySlug.get(from), idBySlug.get(to)] as const;
-              if (!ids[0] || !ids[1]) return;
-              close();
-              onAddRelation(ids[0], ids[1]);
-            },
-            write: onWrite,
-          }}
-          onExited={() => {
-            const entry = trigger.current?.isConnected ? trigger.current : document.querySelector<HTMLElement>('[data-testid="map-detail-panel-more-menu-trigger"]');
-            if (entry) entry.focus();
-            else focusMapCanvasWhenReady();
-          }}
-        />
-      </FeaturePart>
-    ) : null,
+    panel: panels.length > 0 ? <>{panels}</> : null,
   };
 }

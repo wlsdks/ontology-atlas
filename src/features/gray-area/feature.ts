@@ -1,5 +1,4 @@
 import { CircleHelp, ScanSearch } from 'lucide-react';
-import { lazy } from 'react';
 
 import type { Feature } from '@/shared/lib/features/feature';
 
@@ -14,7 +13,7 @@ export const feature: Feature<'grayArea'> = {
       icons: { row: CircleHelp, chip: ScanSearch },
       offers: ({ documents }, docs) => checkedScope(documents, docs) !== null,
     },
-    panel: lazy(() => import('./ui/GrayAreaPanel').then(({ GrayAreaPanel }) => ({ default: GrayAreaPanel }))),
+    panel: () => import('./ui/GrayAreaPanel').then(({ GrayAreaPanel }) => GrayAreaPanel),
     keepsAnswerTo: (request) => parseInvestigationPacket(request) !== null,
   },
 };

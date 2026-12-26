@@ -674,9 +674,5 @@
   "reportedPlan": {
     "tasks": "Agent-reported tasks: {done} of {total}. This is task status, not verified ontology coverage.",
     "replanned": "The agent changed its reported task total to {total}. Earlier task counts do not measure this revised plan or ontology completeness."
-  },
-  "panelQuestion": {
-    "about": "Check · {subject}",
-    "refused": "This check did not start. Check the selected code and the agent's permission mode, then try again."
   }
 }

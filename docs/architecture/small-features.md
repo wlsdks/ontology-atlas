@@ -63,7 +63,7 @@ opens the feature's panel at the right:
 ```ts
 map: {
   action: { labelKey: 'deskLamp.entry', icons: { row: Lamp, chip: Lamp }, offers: ({ documents }) => documents.length === 1 },
-  panel: lazy(() => import('./ui/LampPanel').then(({ LampPanel }) => ({ default: LampPanel }))),
+  panel: () => import('./ui/LampPanel').then(({ LampPanel }) => LampPanel),
 },
 ```
 
@@ -71,9 +71,19 @@ map: {
 - The panel gets `MapPanelProps` of `src/shared/lib/features/map-seat.ts`. Its `map` is all it reaches: the
   concepts, the agent, and five things to do on the map. What it reads of the folder itself it takes from
   `@/entities/vault-session`.
-- One panel stands at a time. It loads at its first press and stays mounted while the map does, so a notice it
-  gave keeps its Undo: draw and compute nothing once `open` is false and the way out has ended.
-- A question it asks the agent goes through `map.agent.ask`, and its answer comes back in `map.agent.run`.
+- One panel stands at a time: opening another feature's closes it. It loads at its first press and stays mounted
+  while the map does, so a notice it gave keeps its Undo: draw and compute nothing once `open` is false and the
+  way out has ended. What it throws, or a file that does not load, the map says in its place, with Try again and
+  Close.
+- A question it asks the agent goes through `map.agent.ask`, with the name of its conversation and what that says
+  when it would not start; its answer comes back in `map.agent.run`.
+
+The seat does not carry these yet, since no listed feature needs one. A feature that does widens the seat first:
+
+- an action without a panel, as one that leads to another screen;
+- an entry in the menu a right-click on the map opens;
+- an action on a concept that has no document, or with nothing chosen;
+- a mark drawn on the map itself, a count on the entry, a shortcut, or an address that opens the panel.
 
 The entry in the concept's menu, the chip beside a saved set and the way back from another screen are the
 map's; a feature writes none of them.
@@ -128,7 +138,8 @@ map's; a feature writes none of them.
 7. A failure code of its own has its sentence in every `messages/<locale>/deskLamp.json`, under
    `failures.<code>`; one of the app's own, as every code of `VaultRefused`, has the app's. An operation that reads a disk outside the open folder is named in
    `REACHES_ELSEWHERE` of the same file as `MAY_USE`, below, and has its section in
-   `.claude/rules/surface-exceptions.md`. `surfaces.md` has no row for a feature: `features.rs` lists them all.
+   `.claude/rules/surface-exceptions.md`, or its row in `surfaces.md` when a person chose what is read, as a
+   connected code folder. A feature that is a crate is always named there, since no rule reads its files.
 
 **A Rust side too large for a folder** is a crate named as the feature, `src-tauri/crates/desk-lamp/`, of the
 kind `area`, and `features/desk_lamp.rs` hands its `operations` on, as `features/gray_area.rs` does. It lists
@@ -137,7 +148,7 @@ crate is judged as any area is, not by the short list below, and has its lines i
 `app-files.toml`.
 
 **Where it can stand** is what `Feature` in `src/shared/lib/features/feature.ts` names, and one screen. A row in
-Needs you, a tab, or a mark drawn on the map itself has no place there yet, because no feature on the list asked
+Needs you or a tab has no place there yet, because no feature on the list asked
 for one: the first that does adds it to `Feature` as `map` was added, and the next pays one line.
 
 **What it uses.** On the page, `src/shared/` and `src/entities/`. In Rust, Tauri, the crates it brings and the

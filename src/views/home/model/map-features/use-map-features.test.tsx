@@ -10,7 +10,7 @@ import { useMapFeatures } from './use-map-features';
 const { translate } = vi.hoisted(() => ({ translate: (key: string) => key }));
 vi.mock('use-intl', async (importOriginal) => ({ ...(await importOriginal<typeof import('use-intl')>()), useTranslations: () => translate }));
 vi.mock('@/features/listed', () => {
-  const part = (id: string, offers: (chosen: ChosenConcepts) => boolean) => ({ id, map: { action: { labelKey: `${id}.entry`, icons: {}, offers }, panel: () => null } });
+  const part = (id: string, offers: (chosen: ChosenConcepts) => boolean) => ({ id, map: { action: { labelKey: `${id}.entry`, icons: {}, offers }, panel: () => Promise.resolve(() => null) } });
   return { FEATURES: [{ id: 'noSeat' }, part('deskLamp', () => true), part('setClock', ({ setName }) => setName !== null)] };
 });
 afterEach(clearArrivalMemory);
@@ -26,7 +26,9 @@ const docs = [
   document('capabilities/b', { kind: 'capability', uid: 'b', domain: 'domain' }),
 ];
 type Hook = { result: { current: ReturnType<typeof useMapFeatures> } };
-const panelOf = ({ result }: Hook) => (result.current.panel as ReactElement<{ children: ReactElement<MapPanelProps> }>).props.children.props;
+const panelsOf = ({ result }: Hook) => (result.current.panel as ReactElement<{ children: ReactElement<MapPanelProps & { id: string }>[] }>).props.children.map(({ props }) => props);
+/** The panel in front. */
+const panelOf = (hook: Hook) => panelsOf(hook).at(-1)!;
 const press = (hook: Hook, id = 'deskLamp') => act(() => hook.result.current.actions.find((action) => action.id === id)!.onOpen());
 
 type Context = { setId: string | null; members: ReadonlySet<string> | null; route?: HomeRouteState };
@@ -84,7 +86,7 @@ it('draws only the actions whose feature offers itself for the choice', () => {
   expect(set.result.current.actions.map(({ id }) => id)).toEqual(['deskLamp', 'setClock']);
 });
 
-const question = { text: 'text', shown: 'line', label: 'a', about: 'finding', sourceRoot: '/src', record: null };
+const question = { text: 'text', shown: 'line', label: 'a', title: 'Check · a', refused: 'It did not start.', about: 'finding', sourceRoot: '/src', record: null };
 it('holds a sent question to its folder and what it rests on, not to the panel', async () => {
   const onAsk = vi.fn<(feature: string, question: PanelQuestion) => void>();
   const stands = vi.fn(async () => true);
@@ -145,4 +147,37 @@ it('goes on with the concept chosen for it, and closes for one picked on the map
   act(() => hook.result.current.scopeChosen('capabilities/a'));
   hook.rerender(at('capabilities/a'));
   expect(hook.result.current.open, 'the search was left without a choice').toBe(false);
+});
+
+it('stays open over a draft it puts in the chat', () => {
+  const onDraft = vi.fn();
+  const hook = renderHook(() => useMapFeatures({ ...one, onDraft }));
+  press(hook);
+  act(() => panelOf(hook).map.agent.draft!({ text: 'text', label: 'a', title: 'Check · a', sourceRoot: null }));
+  expect(onDraft).toHaveBeenCalledOnce();
+  expect(hook.result.current.open).toBe(true);
+});
+
+it('closes one feature\'s panel as another\'s opens, which keeps it mounted for its notices', () => {
+  const onClosed = vi.fn();
+  const set = { ...one, selectedSlug: null, memberSlugs: new Set(['capabilities/a']), memberSetName: 'set-a' };
+  const hook = renderHook(() => useMapFeatures({ ...set, onClosed }));
+  const button = globalThis.document.createElement('button');
+  globalThis.document.body.append(button);
+  button.focus();
+  press(hook, 'deskLamp');
+  const lamp = panelOf(hook).opening.key;
+  press(hook, 'setClock');
+  expect(panelsOf(hook).map(({ id, open }) => [id, open])).toEqual([['deskLamp', false], ['setClock', true]]);
+  expect(panelsOf(hook)[0]!.opening.key, 'it closes as the opening it was').toBe(lamp);
+  expect(onClosed, 'what the first one asked is put away with it').toHaveBeenCalledOnce();
+
+  button.blur();
+  act(() => { panelsOf(hook)[0]!.onExited(); panelsOf(hook)[0]!.map.close(); });
+  expect(hook.result.current.open, 'one put away closes nothing').toBe(true);
+  expect(button, 'the focus stays in the panel in front').not.toHaveFocus();
+  act(() => panelOf(hook).map.close());
+  act(() => panelOf(hook).onExited());
+  expect(button).toHaveFocus();
+  button.remove();
 });

@@ -21,7 +21,6 @@ import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
 import { VaultAgentPanel } from "@/widgets/vault-agent-panel";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
-import { useTranslations } from 'use-intl';
 import { subjectSuggestions } from "@/features/acp-session";
 import { createChatDraftStore } from "@/shared/lib/agent-chat/chat-drafts";
 import { reportChatDraftPresence, type ChatDraftPresence } from "../../model/agent/chat-draft-presence";
@@ -109,11 +108,10 @@ export function TopologyAgentDock({
   topologyAgentOrchestration, topologyNavigationActions, homeWorkbenchController, acpRuntimeController,
   topologyAgentActivity, topologyTurnCapture, topologyAuthoring, topologyCanvasFocus
 }: TopologyAgentDockProps) {
-  const tChat = useTranslations('acpChat');
   const sayNotSent=useSayNotSent();
   const fixConversation = useShownFixConversation();
   const fixChecks = useFixChecksUnderWay();
-  const [questionRefused,setQuestionRefused]=useState(false);
+  const [questionRefused,setQuestionRefused]=useState<string|null>(null);
   const { gitVaultPath, ontologyInsight, vault, selectedOntologyNode } = topologyVaultReadModel;
   const vaultAgentPrefill=incomingPrefill?.context&&incomingPrefill.context.vaultPath!==gitVaultPath?null:incomingPrefill;
   const { t, tWorkbench } = topologyPreferences;
@@ -150,10 +148,11 @@ export function TopologyAgentDock({
     () => reportChatDraftPresence.bind(null, draftStore, draftContextKey, setDraftContext),
     [draftContextKey, draftStore],
   );
-  const preparedContext=vaultAgentPrefill?.context?.vaultPath===gitVaultPath && (draftContext?.key!==draftContextKey||!draftContext.retired) ? vaultAgentPrefill?.context?.label : null;
-  const questionLabel=questionBasis?.vaultPath===gitVaultPath && (draftContext?.key!==draftContextKey||!draftContext.retired)?questionBasis.label:null;
+  const isDraftKept=draftContext?.key!==draftContextKey||!draftContext.retired;
+  const preparedContext=vaultAgentPrefill?.context?.vaultPath===gitVaultPath && isDraftKept ? vaultAgentPrefill?.context : null;
+  const askedAbout=(questionBasis?.vaultPath===gitVaultPath && isDraftKept?questionBasis:null) ?? preparedContext ?? null;
   const selectedName = selectedOntologyNode?.display ?? selectedOntologyNode?.title ?? null;
-  const checkedSubject = questionLabel ?? preparedContext ?? null;
+  const checkedSubject = askedAbout?.label ?? null;
   const composerSubject = checkedSubject ?? (edgePanelModel ? null : selectedName);
   const subjectRef = selectedOntologyNode ? resolveNodeAgentTarget(selectedOntologyNode).ref ?? selectedOntologyNode.id : null;
   // A question about a checked gap names its own subject, so the selected concept is not told beside it.
@@ -227,9 +226,9 @@ export function TopologyAgentDock({
       settleRequest(nonce);
       // Kept past its send, so the tool the person picks while it runs can take it over.
       setAgentOpeningRequest((current) => current?.nonce === nonce && (!keepsConversation || current.investigation) ? null : current);
-      setQuestionRefused(false);
+      setQuestionRefused(null);
     }}
-    onOpeningRequestRejected={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setQuestionRefused(true);panelQuestion?.refuse(nonce);if(questionKey)sayNotSent(questionBasis?.label);}}
+    onOpeningRequestRejected={(nonce) => {settleRequest(nonce);setAgentOpeningRequest((current) => current?.nonce === nonce ? null : current);setQuestionRefused(questionBasis?.refused??null);panelQuestion?.refuse(nonce);if(questionKey)sayNotSent(questionBasis?.label);}}
     suggestions={dockSuggestions}
     composerSubject={composerSubject}
     selectedConcept={selectedConcept}
@@ -354,7 +353,7 @@ export function TopologyAgentDock({
                 returnFocusSelector={'[data-testid="topology-vault-agent-toggle"]'}
                 context={meaningAnalysisContext}
                 capture={analysisCapture}
-                conversationLabel={fixConversation?.branch ?? (checkedSubject && tChat('panelQuestion.about', { subject: checkedSubject }))}
+                conversationLabel={fixConversation?.branch ?? askedAbout?.title}
                 contextLabel={edgePanelModel?.sentence ?? selectedOntologyNode?.display ?? selectedOntologyNode?.title ?? tWorkbench('wholeProject')}
                 contextKind={edgePanelModel ? null : selectedOntologyNode?.kind ?? null}
                 open={acpDockFrameOpen}
@@ -369,7 +368,7 @@ export function TopologyAgentDock({
                     onTurnActivityChange={handleAcpTurnActivityChange}
                   />
                 ) : acpRuntime && gitVaultPath ? <>
-                  {questionRefused?<p role="status" className="mb-2 text-caption text-[color:var(--color-text-secondary)]">{tChat('panelQuestion.refused')}</p>:null}
+                  {questionRefused?<p role="status" className="mb-2 text-caption text-[color:var(--color-text-secondary)]">{questionRefused}</p>:null}
                   {mapConversation}
                 </> : undefined}
               />

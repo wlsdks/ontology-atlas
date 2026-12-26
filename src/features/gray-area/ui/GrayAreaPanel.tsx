@@ -68,6 +68,7 @@ function Check({ open, opening, map, onExited, review }: MapPanelProps & { revie
   const { label, busy, run, openChat, ask, draft } = map.agent;
   const { projectUid } = selection;
   const subjectOf = (candidate: GrayAreaCandidate) => [candidate.slug, candidate.relatedSlug].filter((slug): slug is string => Boolean(slug)).map(nameOf).join(' · ');
+  const titleOf = (candidate: GrayAreaCandidate) => t('conversation', { subject: subjectOf(candidate) });
   /** The request in a person's words, which is all the conversation shows of it. */
   const lineOf = (candidate: GrayAreaCandidate, asksFix: boolean) => {
     const subject = oneLine(subjectOf(candidate));
@@ -98,6 +99,8 @@ function Check({ open, opening, map, onExited, review }: MapPanelProps & { revie
         text, sourceRoot,
         shown: lineOf(candidate, answer !== undefined),
         label: subjectOf(candidate),
+        title: titleOf(candidate),
+        refused: t('continuation.refused'),
         about: findingKey(candidate),
         stands: () => checkGrayAreaEvidence(vaultPath!, snapshot),
         record: answerRecordOf({ text, snapshot, projectUid, answer }),
@@ -107,7 +110,7 @@ function Check({ open, opening, map, onExited, review }: MapPanelProps & { revie
         const subject = subjectOf(candidate);
         const question = t(candidate.kind === 'missing-link' ? 'readImport' : candidate.kind === 'changed-source' ? 'readDrift' : 'readGap');
         const lead = answer ? lineOf(candidate, true) : t('draftLead', { subject: oneLine(subject), question });
-        draft({ text: `${lead}\n\nScope:\n\n${packet}`, label: subject, sourceRoot: projectUid ? sourceRoot : null });
+        draft({ text: `${lead}\n\nScope:\n\n${packet}`, label: subject, title: titleOf(candidate), sourceRoot: projectUid ? sourceRoot : null });
       } : undefined}
       onExited={onExited}
     />

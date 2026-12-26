@@ -33,7 +33,7 @@ const asked = (method: string) => bridge.sent.filter((message) => message.method
 
 it('follows a question whose agent needed a second start', async () => {
   render(<Host />);
-  act(() => askedQuestions.ask({ nonce: 5, vaultPath: '/vault', text: 'question', sourceRoot: '/code', label: 'Refund', record: null }, { feature: 'lamp', about: 'finding' }));
+  act(() => askedQuestions.ask({ nonce: 5, vaultPath: '/vault', text: 'question', sourceRoot: '/code', label: 'Refund', title: 'Check · Refund', refused: 'It did not start.', record: null }, { feature: 'lamp', about: 'finding' }));
   await waitFor(() => expect(asked('initialize')).toHaveLength(1));
   act(() => bridge.exit?.(1));
   await waitFor(() => expect(asked('initialize')).toHaveLength(2));

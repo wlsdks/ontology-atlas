@@ -9,8 +9,8 @@ const base: AnalysisCaptureContext = {
   mode: 'meaning', surface: 'map', handle: null, writable: false, fileHandles: new Map(),
   scope: { projectSlug: 'project', projectUid, targetSlugs: [], profileSlug: null }, graph: { nodes: [], edges: [] }, sourceFingerprint: null, profileHash: null,
 };
-const record = { projectSlug: 'project', projectUid, targetSlugs: ['elements/a'], sourceFingerprint: 'sha256:a' };
-const basis = { nonce: 1, vaultPath: '/vault', text: 'text', sourceRoot: '/code', label: 'A', record };
+const record = { projectSlug: 'project', projectUid, targetSlugs: ['elements/a'], restsOn: 'sha256:a' };
+const basis = { nonce: 1, vaultPath: '/vault', text: 'text', sourceRoot: '/code', label: 'A', title: 'Check', refused: null, record };
 
 describe('capture context for a question asked from a panel', () => {
   it('binds exact targets and source to the question without changing generic capture', () => {

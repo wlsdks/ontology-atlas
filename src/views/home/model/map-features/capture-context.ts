@@ -12,8 +12,8 @@ export function questionCaptureContext(
 ): AnalysisCaptureContext | null {
   const record = basis?.vaultPath === vaultPath ? basis?.record : null;
   if (!record) return null;
-  const { projectSlug, projectUid, targetSlugs, sourceFingerprint } = record;
+  const { projectSlug, projectUid, targetSlugs, restsOn } = record;
   const project = docs.find((doc) => doc.slug === projectSlug && doc.frontmatter.kind === 'project');
   if (project?.frontmatter.uid !== projectUid) return null;
-  return { ...base, scope: { projectSlug, projectUid, targetSlugs: [...targetSlugs], profileSlug: null }, sourceFingerprint };
+  return { ...base, scope: { projectSlug, projectUid, targetSlugs: [...targetSlugs], profileSlug: null }, sourceFingerprint: restsOn };
 }

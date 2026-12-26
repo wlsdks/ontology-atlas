@@ -16,7 +16,8 @@ export interface AnswerRecord {
   readonly projectSlug: string;
   readonly projectUid: string;
   readonly targetSlugs: readonly string[];
-  readonly sourceFingerprint: string;
+  /** The state of the code it was given on, as a digest: over another one it is an older answer. */
+  readonly restsOn: string;
 }
 
 export interface PanelQuestion {
@@ -26,6 +27,10 @@ export interface PanelQuestion {
   readonly shown: string;
   /** What it is about, by name. */
   readonly label: string;
+  /** What its conversation is called. */
+  readonly title: string;
+  /** Said in that conversation when it would not start. */
+  readonly refused: string;
   /** The place in the panel it was asked from, in the panel's own words; its run carries it back. */
   readonly about: string;
   /** The code folder the agent may read for it. */
@@ -61,7 +66,7 @@ export interface MapAgent {
   /** Sends a question; its conversation runs while the chat stays closed. Null while no agent could answer. */
   readonly ask: ((question: PanelQuestion) => void) | null;
   /** Puts a text in the chat, not sent. Null while nobody there could answer. */
-  readonly draft: ((draft: Pick<PanelQuestion, 'text' | 'label'> & { readonly sourceRoot: string | null }) => void) | null;
+  readonly draft: ((draft: Pick<PanelQuestion, 'text' | 'label' | 'title'> & { readonly sourceRoot: string | null }) => void) | null;
 }
 
 /** All a panel reaches of the map. Concepts are named by document; the open folder it reads from `entities/vault-session`. */
@@ -106,10 +111,11 @@ export interface MapPart<Id extends string> {
     offers(chosen: ChosenConcepts, docs: readonly VaultDoc[]): boolean;
   };
   /**
-   * `lazy`, since `feature.ts` loads before the first screen. Mounted from its first opening for as long as the map is,
-   * so a notice it gave keeps its Undo: once closed it draws and computes nothing.
+   * Loads the panel, since `feature.ts` is read before the first screen. Mounted from its first opening for as long as
+   * the map is, so a notice it gave keeps its Undo: once closed, by the person or by another feature's panel, it draws
+   * and computes nothing. What it throws, or a load that fails, the map says in its place.
    */
-  readonly panel: ComponentType<MapPanelProps>;
+  panel(): Promise<ComponentType<MapPanelProps>>;
   /** Whether a request carries the feature's own question, whose answer is kept however it was sent. */
   keepsAnswerTo?(request: string): boolean;
 }

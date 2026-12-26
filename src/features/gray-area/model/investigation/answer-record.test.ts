@@ -20,7 +20,7 @@ const asked={text,snapshot,projectUid};
 
 describe('what the answer to an app-composed investigation is kept under',()=>{
   it('binds exact targets and source',()=>{
-    expect(answerRecordOf(asked)).toEqual({projectSlug:'project',projectUid,targetSlugs:['elements/a'],sourceFingerprint:hash});
+    expect(answerRecordOf(asked)).toEqual({projectSlug:'project',projectUid,targetSlugs:['elements/a'],restsOn:hash});
   });
   it('refuses another project or a user-edited request',()=>{
     expect(answerRecordOf({...asked,projectUid:uid})).toBeNull();

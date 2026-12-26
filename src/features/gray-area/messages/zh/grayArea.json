@@ -36,6 +36,8 @@
     "ontologyAccess": "没有权限读取这个本体文件夹。请重新打开该文件夹后再检查。",
     "timeout": "检查未能在一分钟内完成，已停止。",
     "timeoutHint": "请重试，或选择更小的概念。",
+    "late": "检查耗时过长，Atlas 不再等待。",
+    "lateHint": "请重试，或选择更小的概念。",
     "program": "Atlas 内置的检查程序没有响应。",
     "programHint": "请重试。如果一直这样，请重新安装 Atlas。",
     "unknown": "检查没有完成，也未能查明原因。"
@@ -106,6 +108,7 @@
   "copyNote": "请粘贴到你使用的智能体中。如需在这里直接询问，请",
   "connect": "连接智能体",
   "askNote": "将此文档{code, select, lines {、相关文档、变化的行和读过的代码} read {、相关文档和读过的代码} other {和相关文档}}发送给 {agent}。它可能读取更多代码并产生费用。请求中会要求它只回答、不修改。",
+  "conversation": "调查 · {subject}",
   "askLine": "{kind, select, link {请确认“{subject}”的关系是否应写入文档。} gap {请确认“{subject}”的文档中尚未明确的事项。} other {请确认“{subject}”的文档是否仍与代码一致。}}",
   "fixLine": "请从检查“{subject}”时看过的文档中，建议需要修改的句子。不要修改文件。",
   "seePrompt": "查看要发送的提示词",

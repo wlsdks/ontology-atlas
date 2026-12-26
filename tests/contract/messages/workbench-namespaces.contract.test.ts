@@ -40,7 +40,7 @@ const NAMED_ELSEWHERE = {
 /** The panel each `feature.ts` loads for the map: every screen lists the features, and only the map draws it. */
 const MAP_ROUTES: readonly string[] = ['/$locale/_app/', '/$locale/_app/topology'];
 const MAP_PANELS = new Set(globSync('src/features/*/feature.ts', { cwd: ROOT }).flatMap((file) => {
-  const panel = /^ {4}panel: lazy\(\(\) => import\('(\.\/[^']+)'\)/m.exec(readFileSync(path.join(ROOT, file), 'utf8'))?.[1];
+  const panel = /^ {4}panel: \(\) => import\('(\.\/[^']+)'\)/m.exec(readFileSync(path.join(ROOT, file), 'utf8'))?.[1];
   return panel ? [path.join(ROOT, path.dirname(file), `${panel}.tsx`)] : [];
 }));
 

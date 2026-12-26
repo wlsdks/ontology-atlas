@@ -296,6 +296,7 @@ test('a prepared draft waits in the conversation unsent', async ({ page }) => {
   await press(page, 'See the prompt');
   await press(page, 'Add draft to chat');
   await expect(page.getByRole('textbox', { name: 'Message' })).toContainText('Retry dispatch');
+  await expect(page.getByTestId('gray-area-inspector')).toBeVisible();
   await page.getByTestId('acp-chat-seated-detail').click();
   const detail = page.getByTestId('acp-chat-seated-detail-text');
   await expect(detail).toContainText('grayAreaInvestigation:v1');

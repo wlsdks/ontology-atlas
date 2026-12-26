@@ -36,6 +36,8 @@
     "ontologyAccess": "Atlas may not read this ontology folder. Open the folder again, then check.",
     "timeout": "The check did not finish within a minute, so it was stopped.",
     "timeoutHint": "Try again, or choose a smaller concept.",
+    "late": "The check took too long, so Atlas stopped waiting for it.",
+    "lateHint": "Try again, or choose a smaller concept.",
     "program": "The checking program inside Atlas did not answer.",
     "programHint": "Try again. If this keeps happening, install Atlas again.",
     "unknown": "The check did not finish, and Atlas could not tell why."
@@ -106,6 +108,7 @@
   "copyNote": "Paste it into the agent you use. To ask from here,",
   "connect": "connect an agent",
   "askNote": "Sends this document{code, select, lines {, the related documents, the changed lines and the code that was read} read {, the related documents and the code that was read} other { and the related documents}} to {agent}. It may read more code and may cost money. It is asked to answer, not to edit.",
+  "conversation": "Check · {subject}",
   "askLine": "{kind, select, link {Check whether “{subject}” belongs in the documents.} gap {Check what “{subject}” still leaves open.} other {Check whether “{subject}” still matches the code.}}",
   "fixLine": "Suggest which sentence to change, after checking “{subject}”. Do not edit any file.",
   "seePrompt": "See the prompt",
