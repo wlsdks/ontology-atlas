@@ -7,7 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::removal::Removal;
-use crate::agent_window::{AgentWindow, ChangedWhen};
+use crate::agent_window::{AgentWindow, Waiting};
 use crate::content_store::ContentStore;
 use crate::conversation_record::GroupFile;
 use crate::vault_scan::{ScanCost, VaultScan};
@@ -26,11 +26,10 @@ pub(super) struct OpenTurn {
     pub(super) is_told_by_calls: bool,
 }
 
-/// A change that only a call which did not end can have made.
+/// A change that waits for a call to end.
 #[derive(Clone)]
 pub(super) struct Undecided {
-    pub(super) file: GroupFile,
-    pub(super) when: ChangedWhen,
+    pub(super) change: Waiting,
     /// The group it came after.
     pub(super) behind: Option<String>,
 }

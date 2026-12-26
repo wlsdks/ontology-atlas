@@ -9,6 +9,7 @@ use agent_talk::{
 use serde_json::Value;
 
 use super::{OpenStep, Runner};
+use crate::judging::AskedOf;
 use crate::talk::offers::Offered;
 use crate::talk::report::{By, Request};
 use crate::talk::request::AnswerForm;
@@ -172,12 +173,25 @@ impl Runner {
         }
     }
 
-    /// Every call the question can be of: it does not say which. More than one where the same is given twice.
-    pub(in crate::talk) fn calls_asked_for(&self, request: &Request) -> Vec<String> {
+    /// More than one where the same is given twice. Another hook of the person's may have given it something
+    /// else since, and then it is of any call of the tool.
+    pub(in crate::talk) fn calls_asked_for(&self, request: &Request) -> AskedOf {
         let given = self.hashes.hash_one(&request.tool_input);
-        let agent = request.by.agent_id.as_deref();
-        let calls = self.steps_given(&request.tool_name, given, agent);
-        calls.map(|step| step.id.as_str().to_owned()).collect()
+        let (tool, agent) = (&request.tool_name, request.by.agent_id.as_deref());
+        let named = |step: &OpenStep| step.id.as_str().to_owned();
+        let same: Vec<String> = self.steps_given(tool, given, agent).map(named).collect();
+        if !same.is_empty() {
+            return AskedOf::OneOf(same);
+        }
+        let of_the_tool = self.steps.iter();
+        let of_the_tool =
+            of_the_tool.filter(|step| step.tool == *tool && step.agent.as_deref() == agent);
+        let of_the_tool: Vec<String> = of_the_tool.map(named).collect();
+        if of_the_tool.is_empty() {
+            AskedOf::NotKnown
+        } else {
+            AskedOf::OneOf(of_the_tool)
+        }
     }
 
     fn steps_given(
