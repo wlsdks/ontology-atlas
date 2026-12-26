@@ -64,13 +64,18 @@ sub does {
   elsif ($word eq "finishes") { $busy = 0; hook("Stop", last_assistant_message => "", background_tasks => []) }
   elsif ($word eq "clears") { $line = "" }
   elsif ($word eq "forgets") { @said = () }
+  elsif ($word =~ /^says (.*)/) { push @said, $1 }
+  elsif ($word eq "goes on with the next") {
+    hook("Stop", last_assistant_message => "", background_tasks => []);
+    hook("UserPromptSubmit", prompt => "the next"); sleep 0.1; $shows = "line";
+  }
   elsif ($word eq "leaves") { exit 0 }
   did($word);
 }
 system("stty raw -echo"); print "\e[?2004h"; does("starts") unless -e "$ENV{HOME}/waits"; draw();
 my $held = "";
 while (1) {
-  if (open(my $told, "<", "$ENV{HOME}/does")) { my @words = <$told>; close $told; unlink "$ENV{HOME}/does"; for (@words) { chomp; does($_) } draw() }
+  if (open(my $told, "<:utf8", "$ENV{HOME}/does")) { my @words = <$told>; close $told; unlink "$ENV{HOME}/does"; for (@words) { chomp; does($_) } draw() }
   my $ready = ""; vec($ready, 0, 1) = 1;
   next unless select($ready, undef, undef, 0.01);
   sysread(STDIN, my $more, 65536) or exit 0; $held .= $more;
