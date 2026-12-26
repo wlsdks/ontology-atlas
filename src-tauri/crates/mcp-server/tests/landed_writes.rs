@@ -249,6 +249,9 @@ fn followed(before: &BTreeMap<String, String>, receipts: &str) -> BTreeMap<Strin
         (before.iter().map(|(name, text)| (name.clone(), hash(text)))).collect();
     for line in receipts.lines() {
         let receipt: Value = serde_json::from_str(line).expect("a receipt");
+        if receipt["finished"] == true {
+            continue;
+        }
         let path = receipt["path"].as_str().expect("a path");
         let over = stands.remove(path);
         assert_eq!(receipt["before"].as_str(), over.as_deref(), "{line}");
@@ -307,6 +310,16 @@ fn each_file_a_write_changed_has_a_receipt_of_its_texts_and_the_answer_says_noth
                 landing.name
             );
             assert_eq!(followed(&before, &written), after, "{}", landing.name);
+            let last = written.lines().next_back();
+            assert_eq!(last, Some(r#"{"finished":true}"#), "{}", landing.name);
+            // One that is refused wrote nothing, and one that only reads writes nothing.
+            for tool in ["list_concepts", landing.tool] {
+                let known = std::fs::read_to_string(&receipts).expect("receipts").len();
+                let answer = vault.call(tool, &json!({"noSuchArgument": true}));
+                assert!(answer.is_error, "{tool}");
+                let since = std::fs::read_to_string(&receipts).expect("receipts");
+                assert_eq!(&since[known..], "{\"finished\":true}\n", "{tool}");
+            }
         }
     }
 }

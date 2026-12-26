@@ -17,6 +17,7 @@ use crate::arguments::Arguments;
 use crate::audit::{ActivityContent, ConceptEffect, ShareMeasure, WriteDone, WriteRecord};
 use crate::error::ToolError;
 use crate::write_checkpoint::Permit;
+use crate::write_receipts::BindingFile;
 
 const CONNECT_CONTRACT: &str = "projectSourceConnect:v1";
 
@@ -236,8 +237,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         clippy::disallowed_methods,
         reason = "`call` holds this write's Permit"
     )]
-    write_source_binding(vault, &measured.binding(slug), repair)
+    let wrote = write_source_binding(vault, &measured.binding(slug), repair)
         .map_err(|failure| binding_failure("connect_project_source", failure))?;
+    permit.wrote_binding(BindingFile::Sources, &wrote);
     let written = read_source_view(vault, slug, Some(graph_hash), None);
     let answer = connected(
         slug,

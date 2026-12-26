@@ -6,6 +6,7 @@
 //! argument that holds half of a surrogate pair is refused by name before any handler sees it. A
 //! handler that panics is caught here: the call is one failed answer and the session goes on.
 
+use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
@@ -24,6 +25,7 @@ use crate::suggestions::closest_allowed_value;
 use crate::surface::Surface;
 use crate::tools;
 use crate::write_checkpoint::{self, Permit};
+use crate::write_receipts::{self, EachWrite};
 use crate::write_tool::WriteTool;
 
 /// What a handler can see of the call it answers.
@@ -176,10 +178,19 @@ pub fn call_tool(
     arguments: Option<Arguments>,
 ) -> CallToolResult {
     let surface = Surface::embedded();
+    let each_write = Cell::new(EachWrite::HasAReceipt);
     let outcome = catch_unwind(AssertUnwindSafe(|| {
-        run_checked(context, surface, name, arguments)
+        run_checked(context, surface, name, arguments, &each_write)
     }))
-    .unwrap_or_else(|payload| Err(unexpected_stop(name, payload.as_ref())));
+    .unwrap_or_else(|payload| {
+        each_write.set(EachWrite::MayLackOne);
+        Err(unexpected_stop(name, payload.as_ref()))
+    });
+    if let Some(receipts) = &context.config().receipts
+        && each_write.get() == EachWrite::HasAReceipt
+    {
+        write_receipts::call_finished(receipts);
+    }
     let mut result = match outcome {
         Ok(output) => CallToolResult::success(output),
         Err(error) => CallToolResult::failure(&error),
@@ -214,6 +225,7 @@ fn run_checked(
     surface: &Surface,
     name: &str,
     arguments: Option<Arguments>,
+    each_write: &Cell<EachWrite>,
 ) -> Result<ToolOutput, ToolError> {
     // Nothing runs, so nothing is checked, read or asked of a person first: the name is answered
     // with the call that does its job now.
@@ -236,9 +248,12 @@ fn run_checked(
     let mut permit = Permit::pass(context, tool, &arguments)?;
     // Caught here as well as around the whole call, so a handler that stops after a plan landed
     // still leaves the line below.
-    let outcome = catch_unwind(AssertUnwindSafe(|| handler(&permit, &arguments)))
-        .unwrap_or_else(|payload| Err(unexpected_stop(name, payload.as_ref())));
-    permit.leave_receipts();
+    let outcome =
+        catch_unwind(AssertUnwindSafe(|| handler(&permit, &arguments))).unwrap_or_else(|payload| {
+            permit.lacks_a_receipt();
+            Err(unexpected_stop(name, payload.as_ref()))
+        });
+    each_write.set(permit.leave_receipts());
     let done = match outcome {
         Ok(done) => done,
         Err(error) => {
