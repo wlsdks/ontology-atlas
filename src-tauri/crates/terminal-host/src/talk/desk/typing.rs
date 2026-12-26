@@ -52,6 +52,8 @@ pub(super) struct Typing {
     keys: u64,
     last_key: Option<Instant>,
     stands: Stands,
+    /// The turn that runs.
+    running: Option<ItemKey>,
     /// A question may stand on the terminal that waits for nobody here.
     may_ask: bool,
     /// The report of a question is on its way, or one that may be.
@@ -64,6 +66,7 @@ pub(super) struct Typing {
 impl Typing {
     pub(super) fn is_heard_no_more(&mut self) {
         self.stands = Stands::NotHeard;
+        self.running = None;
     }
 }
 
@@ -365,8 +368,14 @@ impl HookDoor {
     /// Has the running turn end. A question or a menu would take the Escape, so it is pressed only where the
     /// input line is seen. The person's own Escape in the terminal always works.
     pub(crate) fn stop(&self, hand: &Hand<'_>) -> Result<(), NotTyped> {
+        let pressed_in = locked(&self.door).typing.running.clone();
         let mut drawn = hand.drawn();
         let may_stop = |door: &Door| match door.holds_back(hand) {
+            None | Some(NotTyped::JustTyped)
+                if door.typing.stands == Stands::Works && door.typing.running != pressed_in =>
+            {
+                Err(NotTyped::Busy)
+            }
             // An Escape ends the turn whatever was typed.
             None | Some(NotTyped::JustTyped) if door.typing.stands == Stands::Works => Ok(()),
             None | Some(NotTyped::JustTyped) => Err(NotTyped::NotWorking),
@@ -447,6 +456,9 @@ impl Listening {
             typing.stopped_at = None;
         }
         (typing.stands, typing.may_ask, typing.ask_comes) = (stands, may_ask, ask_comes);
+        if typing.running.as_ref() != self.runner.running() {
+            typing.running = self.runner.running().cloned();
+        }
     }
 }
 

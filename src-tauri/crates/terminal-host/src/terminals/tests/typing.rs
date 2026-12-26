@@ -249,6 +249,37 @@ fn nothing_is_typed_where_a_return_would_choose() {
 }
 
 #[test]
+fn what_was_said_before_is_no_menu_though_it_has_the_sign_of_one() {
+    let scene = Scene::resting();
+    let numbered = "1. fix the WORKS button\n2. run the tests";
+    assert_eq!(scene.send(numbered), Ok(Sent::Entered));
+    scene.until("work", |talk| talk.stands == TalkStanding::Works);
+    scene.does("says   ⎿   ❯ src/a.test.ts (3 tests | 1 failed)");
+    assert_eq!(scene.stop(), Ok(()));
+    scene.until("the stop", |talk| talk.stands == TalkStanding::Stopped);
+    assert_eq!(scene.send("hello"), Ok(Sent::Entered));
+}
+
+#[test]
+fn a_stop_never_reaches_the_turn_after_the_one_it_was_pressed_in() {
+    let scene = Scene::working();
+    scene.does("forgets");
+    scene.does("new look");
+    let stopped = thread::scope(|scope| {
+        let stop = scope.spawn(|| scene.stop());
+        thread::sleep(Duration::from_millis(50));
+        scene.does("goes on with the next");
+        stop.join().unwrap()
+    });
+    // Between the two turns none runs.
+    assert!(
+        matches!(stopped, Err(NotTyped::Busy | NotTyped::NotWorking)),
+        "{stopped:?}"
+    );
+    assert_eq!(scene.keys(), ["entered WORKS"]);
+}
+
+#[test]
 fn a_question_takes_neither_a_message_nor_a_stop() {
     let scene = Scene::working();
     scene.does("asks");
