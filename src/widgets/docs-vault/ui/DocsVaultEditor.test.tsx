@@ -6,6 +6,7 @@ import koMessages from '../../../../messages/ko.json';
 import { documentDraftScope, documentsWithUnsavedText, editorHoldsText, type VaultDoc } from '@/entities/docs-vault';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { dropUnsavedText } from '@/shared/lib/navigation/unsaved-text';
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { VaultSwitchChip } from '@/features/vault-switch';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
 import { DocsVaultEditor } from './DocsVaultEditor';
@@ -190,7 +191,7 @@ describe('DocsVaultEditor', () => {
     await waitFor(() => expect(copied).toHaveBeenCalledWith('mine'));
     // The one place that saves holds what can be done now, and the shortcut does the same.
     expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
-    expect(screen.getByRole('button', { name: '새 문서로 저장' })).toHaveTextContent('⌘S');
+    expect(screen.getByRole('button', { name: '새 문서로 저장' })).toHaveTextContent(`${commandKey()}S`);
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 's', metaKey: true });
     await waitFor(() => expect(onSaveAsNew).toHaveBeenCalledWith(doc.slug, 'mine'));
     await waitFor(() => expect(window.localStorage.getItem(draftKey)).toBeNull());
@@ -826,7 +827,7 @@ describe('DocsVaultEditor caret and draft line', () => {
     const area = await screen.findByDisplayValue('one word') as HTMLTextAreaElement;
     area.setSelectionRange(4, 8);
     area.blur();
-    fireEvent.click(screen.getByRole('button', { name: koMessages.vaultWidgets.editor.tbBold }));
+    fireEvent.click(screen.getByRole('button', { name: koMessages.vaultWidgets.editor.tbBold.replace('{commandKey}', commandKey()) }));
     expect(area).toHaveValue('one **word**');
     expect(area).toHaveFocus();
     expect([area.selectionStart, area.selectionEnd]).toEqual([6, 10]);

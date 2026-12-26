@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useTranslations } from "use-intl";
+import { isApplePlatform, keyName } from "@/shared/lib/keyboard/command-key";
 import {
   DESTINATION_IDS,
   DESTINATION_KEY,
@@ -55,6 +56,8 @@ type ShortcutKey = string | { i18nKey: string };
 
 interface ShortcutRow {
   keys: ShortcutKey[];
+  /** Where the other systems use another key, not the same one under its other name. */
+  keysElsewhere?: ShortcutKey[];
   labelKey: string;
   /** The destination the row goes to: listed only while the open folder's rail shows it. */
   destination?: RailDestinationId;
@@ -165,11 +168,10 @@ const SECTIONS: ShortcutSection[] = [
   {
     titleKey: "work",
     surface: "work",
-    // Only the macOS screen has the two panels.
     requiresOnScreen: "[data-work-screen]",
     rows: [
-      { keys: ["⌘", "B"], labelKey: "toggleTaskList", appOnly: true },
-      { keys: ["⌥", "⌘", "B"], labelKey: "toggleTaskResult", appOnly: true },
+      { keys: ["⌘", "B"], keysElsewhere: ["⌘", "⇧", "B"], labelKey: "toggleTaskList", appOnly: true },
+      { keys: ["⌥", "⌘", "B"], keysElsewhere: ["⌘", "⇧", "⌥", "B"], labelKey: "toggleTaskResult", appOnly: true },
       { keys: ["←", "→"], labelKey: "stepChangedFiles", appOnly: true },
       { keys: ["Esc"], labelKey: "closeChangedFile", appOnly: true },
     ],
@@ -469,12 +471,12 @@ export function ShortcutSheet({ open, onClose, returnFocusSelector, mapLines }: 
                             {row.labelIn ? tWorkarounds(row.labelKey) : t(`rows.${row.labelKey}`)}
                           </dt>
                           <dd className="flex shrink-0 items-center gap-1">
-                            {row.keys.map((key, i) => (
+                            {((isApplePlatform() ? undefined : row.keysElsewhere) ?? row.keys).map((key, i) => (
                               <kbd
                                 key={`${row.labelKey}-${i}`}
                                 className="inline-flex h-6 min-w-[24px] items-center justify-center rounded-chip border border-[color:var(--color-overlay-3)] bg-[color:var(--color-elevated)] px-1.5 font-mono text-label tabular-nums text-[color:var(--color-text-secondary)]"
                               >
-                                {typeof key === "string" ? key : t(`keys.${key.i18nKey}`)}
+                                {typeof key === "string" ? keyName(key) : t(`keys.${key.i18nKey}`)}
                               </kbd>
                             ))}
                           </dd>

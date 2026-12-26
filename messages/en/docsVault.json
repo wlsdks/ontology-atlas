@@ -7,7 +7,7 @@
     "openTreeAriaLabel": "Open document list",
     "openTreeTitle": "Document list",
     "title": "Ontology",
-    "paletteTooltip": "Search · commands · tags (⌘K)",
+    "paletteTooltip": "Search · commands · tags ({commandKey}K)",
     "paletteAriaLabel": "Open palette (search · commands · tags)",
     "contractToggleLabel": "Folder checks",
     "contractToggleHide": "Close folder checks",

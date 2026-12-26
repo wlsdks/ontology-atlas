@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { docsVaultAddress } from "@/entities/docs-vault";
@@ -342,10 +343,10 @@ export function TopologyCommandChrome({
             openFolderSegment={noFolderSettled ? (
               <ChromeSegment
                 onClick={requestVaultOpen}
-                title={t('controls.switchToMyDataTooltip')}
+                title={t('controls.switchToMyDataTooltip', { commandKey: commandKey() })}
                 data-testid="topology-switch-to-my-data"
                 icon={<FolderOpen aria-hidden className="text-[color:var(--color-indigo-accent)]" />}
-                kbd="⌘O"
+                kbd={`${commandKey()}O`}
                 tone="secondary"
               >
                 {t('controls.switchToMyDataLabel')}
