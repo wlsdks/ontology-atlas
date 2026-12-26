@@ -11,7 +11,8 @@ use crate::state::{AppId, AppName};
 #[derive(Debug, Default)]
 pub(crate) struct Conversation {
     open: Option<Turn>,
-    granted: Vec<AppCopy>,
+    /// Each with what its signature said as it was allowed.
+    granted: Vec<(AppCopy, String)>,
     refused: Vec<(BundleId, Refused)>,
     /// The apps whose words the agent has read in this request.
     read: Vec<AppName>,
@@ -67,18 +68,18 @@ impl Conversation {
         self.open.is_some_and(|open| open.id == turn)
     }
 
-    pub(crate) fn grant(&mut self, app: AppCopy) {
-        if !self.has_grant(&app) {
-            self.granted.push(app);
-        }
+    pub(crate) fn grant(&mut self, app: AppCopy, requirement: String) {
+        self.take_grant_back(&app.id);
+        self.granted.push((app, requirement));
     }
 
-    pub(crate) fn has_grant(&self, app: &AppCopy) -> bool {
-        self.granted.contains(app)
+    pub(crate) fn has_grant(&self, app: &AppCopy, requirement: &str) -> bool {
+        let mut granted = self.granted.iter();
+        !requirement.is_empty() && granted.any(|(one, said)| one == app && said == requirement)
     }
 
     pub(crate) fn take_grant_back(&mut self, id: &BundleId) {
-        self.granted.retain(|app| app.id != *id);
+        self.granted.retain(|(app, _)| app.id != *id);
     }
 
     pub(crate) fn refuse(&mut self, id: BundleId, how: Refused) {
@@ -154,7 +155,7 @@ mod tests {
         let mail = installed("com.apple.mail", "Mail").copy;
         let mut talk = Conversation::default();
         talk.begin(turn(1, AskedBy::Person));
-        talk.grant(mail.clone());
+        talk.grant(mail.clone(), "anchor apple".into());
         talk.refuse(mail.id.clone(), Refused::Acts);
         talk.stop(name("com.apple.mail"));
         talk.begin(turn(2, AskedBy::App));
@@ -164,7 +165,8 @@ mod tests {
         talk.begin(turn(3, AskedBy::Person));
         assert!(talk.stopped_in().is_none());
         assert!(!talk.has_refused(&mail.id, Refused::Acts));
-        assert!(talk.has_grant(&mail));
+        assert!(talk.has_grant(&mail, "anchor apple"));
+        assert!(!talk.has_grant(&mail, "cdhash") && !talk.has_grant(&mail, ""));
     }
 
     #[test]

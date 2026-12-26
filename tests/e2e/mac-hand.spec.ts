@@ -20,7 +20,7 @@ const CONVERSATION = "library-acp-session";
 
 const nowPlus = (ms: number) => new Date(Date.now() + ms).toISOString();
 const picked = (app: typeof NOTES, row: Partial<PickRow> = {}): PickRow => ({ ...app, permission: "allowed", last: null, ...row });
-const asks = (more: Partial<HandAsk> = {}): HandAsk => ({ id: "ask-1", conversation: CONVERSATION, app: REMINDERS, agent: "Claude Agent", askedAt: nowPlus(0), alsoRead: null, ...more });
+const asks = (more: Partial<HandAsk> = {}): HandAsk => ({ id: "ask-1", conversation: CONVERSATION, app: REMINDERS, agent: "Claude Agent", unknownSignerPlace: null, askedAt: nowPlus(0), alsoRead: null, ...more });
 const step = (n: number, act: HandStep["act"], part: string, more: Partial<HandStep> = {}): HandStep => ({ n, act, part, text: null, became: "changed", what: null, ...more });
 const STEPS = [
   step(1, "press", "장보기", { what: "장보기" }),

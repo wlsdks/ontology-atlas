@@ -19,7 +19,10 @@ use crate::board::Board;
 use crate::conversation::{AlsoRead, Refused};
 use crate::desk::now_ms;
 use crate::state::HandWaits;
-use crate::system_calls::installed_apps::{InstalledApp, Meant, meant};
+use crate::system_calls::installed_apps::{InstalledApp, Meant, Signature, meant};
+
+const NOT_SIGNED: &str = "Nothing was done. This app has no valid signature, so Atlas cannot tell it from another one and \
+     never opens it to an agent. Do not reach it another way.";
 
 const LOOK: &str = "look";
 const PRESS: &str = "press";
@@ -32,6 +35,7 @@ const KEEPS_AWAKE_EVERY: Duration = Duration::from_secs(30);
 pub(crate) struct Call<'a> {
     pub(crate) turn: &'a Turn,
     pub(crate) app: InstalledApp,
+    pub(crate) signature: Signature,
     pub(crate) cancelled: &'a Cancelled,
     /// Whatever it waits for, it answers by then.
     pub(crate) until: Instant,
@@ -107,10 +111,20 @@ impl Desk {
         if app.shut_for().is_some() {
             return Err(Code::Never.into());
         }
+        let signature = self.parts().computer.signature(&app.copy.path);
+        let signature = signature.ok_or_else(|| Answer::saying(Code::Never, NOT_SIGNED))?;
         self.read_what_is_kept();
+        let is_replaced = {
+            let picks = &self.board().picks;
+            picks.has(&app.copy) && !picks.fits(&app.copy, &signature.requirement)
+        };
+        if is_replaced {
+            self.lets_replaced_picks_go();
+        }
         let call = Call {
             turn,
             app,
+            signature,
             cancelled,
             until,
         };
@@ -166,7 +180,7 @@ impl Desk {
         let ask = ask(call, None);
         self.held(call, Code::WaitingForPerson, |board| {
             let (of, id) = (call.turn.of, &call.app.copy.id);
-            if board.may_use(of, &call.app.copy) {
+            if board.may_use(of, &call.app.copy, &call.signature.requirement) {
                 // Also when it was picked elsewhere while the question stood.
                 board.close_asks(|one| one.is_the_same_as(&ask));
                 return Some(Ok(()));
@@ -174,6 +188,8 @@ impl Desk {
             if board.talk(of).has_refused(id, Refused::App) {
                 return Some(Err(Code::NotPicked.into()));
             }
+            // One about the app that stood there before is about another app.
+            board.close_asks(|one| one.is_about_one_replaced_by(&ask));
             board.ask(ask.clone());
             board.waits(call.turn, &call.app, HandWaits::Person, now_ms());
             None
@@ -213,7 +229,7 @@ impl Desk {
     fn takes(&self, call: &Call<'_>) -> Result<(), Answer> {
         self.held(call, Code::InUse, |board| {
             let (of, id) = (call.turn.of, &call.app.copy.id);
-            if !board.may_use(of, &call.app.copy) {
+            if !board.may_use(of, &call.app.copy, &call.signature.requirement) {
                 return Some(Err(Code::NotPicked.into()));
             }
             if board.works.is_in_use(of, id) {
@@ -252,6 +268,8 @@ fn ask(call: &Call<'_>, also_read: Option<AlsoRead>) -> Ask {
         of: call.turn.of,
         app: call.app.copy.clone(),
         name: call.app.name.clone(),
+        requirement: call.signature.requirement.clone(),
+        has_known_signer: call.signature.has_known_signer,
         asked_ms: now_ms(),
         also_read,
     }

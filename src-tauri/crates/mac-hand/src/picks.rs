@@ -9,7 +9,7 @@ const FORMAT: u32 = 1;
 const FORMAT_FIELD: &str = "v";
 
 /// The apps the person picked, the oldest first; at most one copy of each.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Picks(Vec<AppPicked>);
 
 /// The text of the one item they are kept in.
@@ -71,6 +71,13 @@ impl Picks {
         self.0.iter().any(|picked| picked.app == *app)
     }
 
+    /// Whether it is this very copy and still signed as it was picked. Another program may stand at its
+    /// path by now, and one kept without a signature fits none.
+    pub(crate) fn fits(&self, app: &AppCopy, requirement: &str) -> bool {
+        let mut picked = self.0.iter().filter(|picked| picked.app == *app);
+        !requirement.is_empty() && picked.any(|picked| picked.requirement == requirement)
+    }
+
     /// In the place of an earlier copy, which may be gone.
     pub(crate) fn add(&mut self, new: AppPicked) {
         match self.0.iter_mut().find(|one| one.app.id == new.app.id) {
@@ -123,6 +130,18 @@ mod tests {
         assert!(!picks.has(&moved.app));
         picks.add(moved.clone());
         assert_eq!(picks.all(), [moved]);
+    }
+
+    #[test]
+    fn a_pick_fits_only_the_signature_it_was_picked_with() {
+        let mut picks = Picks::default();
+        let mut notes = picked("com.apple.notes", "메모");
+        picks.add(notes.clone());
+        assert!(!picks.fits(&notes.app, ""), "it was kept without one");
+        notes.requirement = "anchor apple".into();
+        picks.add(notes.clone());
+        assert!(picks.fits(&notes.app, "anchor apple"));
+        assert!(!picks.fits(&notes.app, "cdhash H\"00\""));
     }
 
     #[test]

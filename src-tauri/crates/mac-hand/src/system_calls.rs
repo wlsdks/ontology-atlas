@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use installed_apps::InstalledApp;
+use installed_apps::{InstalledApp, Signature};
 
 pub(crate) mod installed_apps;
 #[cfg(target_os = "macos")]
@@ -15,6 +15,8 @@ pub(crate) trait Computer: Send + Sync {
     fn apps(&self) -> Vec<InstalledApp>;
     /// A PNG of 64 pixels each way.
     fn icon(&self, app: &Path) -> Option<Vec<u8>>;
+    /// `None` for an app that is not signed, or whose signature is broken.
+    fn signature(&self, app: &Path) -> Option<Signature>;
     /// Starts it by its path, with what the person uses still in front.
     fn open_behind(&self, app: &Path) -> bool;
 }
@@ -28,6 +30,10 @@ impl Computer for NoComputer {
     }
 
     fn icon(&self, _: &Path) -> Option<Vec<u8>> {
+        None
+    }
+
+    fn signature(&self, _: &Path) -> Option<Signature> {
         None
     }
 
@@ -47,6 +53,14 @@ impl Computer for ThisMac {
 
     fn icon(&self, app: &Path) -> Option<Vec<u8>> {
         workspace::icon(app)
+    }
+
+    fn signature(&self, app: &Path) -> Option<Signature> {
+        let signed = machine_calls::signed_app::signed_app(app)?;
+        Some(Signature {
+            requirement: signed.requirement,
+            has_known_signer: signed.has_known_signer,
+        })
     }
 
     fn open_behind(&self, app: &Path) -> bool {

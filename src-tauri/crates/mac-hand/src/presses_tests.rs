@@ -441,6 +441,7 @@ fn a_turn_that_wrote_a_text_is_shown_with_the_place_it_stands_in() {
     let call = Call {
         turn: &turn,
         app: notes(),
+        signature: crate::planted::signed(&notes().copy.path),
         cancelled: &cancelled,
         until: Instant::now(),
     };

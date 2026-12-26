@@ -115,7 +115,7 @@ impl Desk {
             let picked = AppPicked {
                 app: ask.app.clone(),
                 name: ask.name.clone(),
-                requirement: String::new(),
+                requirement: ask.requirement.clone(),
                 at_ms: now_ms(),
             };
             let kept = self.pick(picked);
@@ -136,7 +136,7 @@ impl Desk {
                 let read = ask.also_read.as_ref().map(|read| read.all.clone());
                 talk.may_act_beside(ask.app.id.clone(), read.unwrap_or_default());
             }
-            HandAnswer::ThisConversation => talk.grant(ask.app.clone()),
+            HandAnswer::ThisConversation => talk.grant(ask.app.clone(), ask.requirement.clone()),
             HandAnswer::Always => {}
         }
         let is_over = !talk.has_open_turn();

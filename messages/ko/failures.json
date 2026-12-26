@@ -285,6 +285,7 @@
   "hand-helper-not-there": "Atlas Hand가 시작되지 않아 macOS에 권한을 요청하지 못했어요. Atlas를 끝냈다가 다시 연 뒤 시도해 주세요.",
   "hand-answer-not-fitting": "이 질문에는 맞지 않는 답이라 아무것도 바꾸지 않았어요. 질문을 다시 열고 답해 주세요.",
   "hand-app-shut": "Atlas는 이 앱을 에이전트가 쓰게 하지 않아서 추가하지 않았어요.",
+  "hand-app-unsigned": "이 앱에는 올바른 서명이 없어서 다른 앱과 구별할 수 없어요. 그래서 추가하지 않았어요.",
   "hand-several-copies": "이 Mac에 이 앱이 두 개 이상 있어서 추가하지 않았어요. 하나만 남기고 지운 뒤 다시 시도해 주세요.",
   "hand-picks-not-kept": "Mac의 키체인에 앱 목록을 저장하지 못해서 아무것도 바꾸지 않았어요. 로그인 키체인의 잠금을 푼 뒤 다시 시도해 주세요."
 }

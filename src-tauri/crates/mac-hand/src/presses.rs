@@ -29,6 +29,8 @@ const A_PASSWORD: &str =
 const NOT_THIS_WAY: &str = "Nothing was done: this part cannot be used that way now, or it would \
                             bring the app in front of the person. Look again.";
 const NOT_TAKEN: &str = "Nothing was done: the app did not take it. Look again.";
+const NOT_THE_PICKED: &str = "Nothing was done. The app that runs now is not the one the person allowed: it was replaced or \
+     updated while it ran. They have to quit it and open it again. Do not reach it another way.";
 const SEVERAL_PARTS: &str =
     "Nothing was done: more than one part has that name. Look again, and name its number as well.";
 
@@ -97,7 +99,7 @@ impl Desk {
                 let by = looked_by(may_act(board, call)?)?;
                 let what = AskOf::Act {
                     app: call.app.copy.clone(),
-                    requirement: board.requirement_of(&call.app.copy),
+                    requirement: call.signature.requirement.clone(),
                     act: act.clone(),
                     while_in_front: board.talk(of).acts_in_front(id),
                 };
@@ -162,7 +164,8 @@ impl Desk {
                 Code::PermissionOff.into()
             }
             Why::InFront => self.waits_for_the_front(call),
-            Why::NotThePicked | Why::Gone | Why::Stopped => Code::LookFirst.into(),
+            Why::NotThePicked => Answer::saying(Code::NotPicked, NOT_THE_PICKED),
+            Why::Gone | Why::Stopped => Code::LookFirst.into(),
             Why::Ambiguous => Answer::saying(Code::LookFirst, SEVERAL_PARTS),
             Why::Secret => Answer::saying(Code::NothingChangedYet, A_PASSWORD),
             Why::NotOffered => Answer::saying(Code::NothingChangedYet, NOT_THIS_WAY),

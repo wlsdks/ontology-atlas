@@ -40,7 +40,7 @@ impl Desk {
     fn reads(&self, call: &Call<'_>) -> Result<Option<Answer>, Answer> {
         let what = AskOf::Look {
             app: call.app.copy.clone(),
-            requirement: self.board().requirement_of(&call.app.copy),
+            requirement: call.signature.requirement.clone(),
         };
         match self.asks_again(&what) {
             Some((by, ToldOf::Look { text, look })) => {

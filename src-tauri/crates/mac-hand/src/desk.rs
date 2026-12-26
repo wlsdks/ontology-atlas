@@ -242,13 +242,37 @@ impl Desk {
         board.tell_trouble(self.parts().trouble().or(of_the_picks));
     }
 
-    /// Those whose copy still stands where it was picked. A copy elsewhere is another app.
+    /// Those whose copy still stands where it was picked, signed as it was. Any other is another app.
     fn present(&self, mut picks: Picks) -> Picks {
         if !picks.all().is_empty() {
             let apps = self.apps(Duration::ZERO);
-            picks.keep(|picked| apps.iter().any(|app| app.copy == picked.app));
+            picks.keep(|picked| {
+                apps.iter().any(|app| app.copy == picked.app)
+                    && self
+                        .parts()
+                        .computer
+                        .signature(&picked.app.path)
+                        .is_some_and(|now| {
+                            !now.requirement.is_empty() && now.requirement == picked.requirement
+                        })
+            });
         }
         picks
+    }
+
+    /// An app that was replaced since it was picked leaves the list, and is asked for like any other.
+    pub(crate) fn lets_replaced_picks_go(&self) {
+        let _one = self.picking();
+        let picks = self.board().picks.clone();
+        let picks = self.present(picks);
+        self.board().set_picks(picks);
+    }
+
+    fn picking(&self) -> MutexGuard<'_, ()> {
+        self.0
+            .picking
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The apps of this computer, as they were found at most `ago`.
@@ -271,11 +295,7 @@ impl Desk {
     /// Writes the change to the Keychain first: what it did not keep is not picked.
     pub(crate) fn change_picks(&self, edit: impl FnOnce(&mut Picks)) -> Result<(), NotChanged> {
         self.read_what_is_kept();
-        let _one = self
-            .0
-            .picking
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
+        let _one = self.picking();
         let changed = change(self.parts().item.as_ref(), edit);
         let changed = changed.map(|picks| self.present(picks));
         let mut board = self.board();

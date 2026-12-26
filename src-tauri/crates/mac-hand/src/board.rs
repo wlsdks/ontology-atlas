@@ -70,15 +70,14 @@ impl Board {
         self.conversations.values_mut()
     }
 
-    pub(crate) fn may_use(&mut self, of: ConversationKey, app: &AppCopy) -> bool {
-        self.picks.has(app) || self.talk(of).has_grant(app)
-    }
-
-    /// Empty for a copy that was not picked, and then the helper refuses it.
-    pub(crate) fn requirement_of(&self, app: &AppCopy) -> String {
-        let mut picks = self.picks.all().iter();
-        let picked = picks.find(|picked| picked.app == *app);
-        picked.map_or_else(String::new, |picked| picked.requirement.clone())
+    /// The very app the person allowed, as its signature tells.
+    pub(crate) fn may_use(
+        &mut self,
+        of: ConversationKey,
+        app: &AppCopy,
+        requirement: &str,
+    ) -> bool {
+        self.picks.fits(app, requirement) || self.talk(of).has_grant(app, requirement)
     }
 
     fn permission(&self, app: &BundleId) -> HandPermission {

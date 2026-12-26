@@ -13,6 +13,9 @@ pub(crate) struct Ask {
     pub(crate) of: ConversationKey,
     pub(crate) app: AppCopy,
     pub(crate) name: String,
+    /// What its signature said as the person was asked, which is what they allow.
+    pub(crate) requirement: String,
+    pub(crate) has_known_signer: bool,
     pub(crate) asked_ms: i64,
     /// The app is allowed, and this request has read others.
     pub(crate) also_read: Option<AlsoRead>,
@@ -32,6 +35,8 @@ impl Ask {
                 name: self.name.clone(),
             },
             agent: agent_on(self.of.road).to_owned(),
+            unknown_signer_place: (!self.has_known_signer)
+                .then(|| self.app.path.to_string_lossy().into_owned()),
             asked_at: moment(self.asked_ms),
             also_read: self.also_read.as_ref().map(|read| read.last.clone()),
         }
@@ -43,6 +48,11 @@ impl Ask {
             Some(_) => Refused::Acts,
             None => Refused::App,
         }
+    }
+
+    /// The same question, of an app that has been replaced since.
+    pub(crate) fn is_about_one_replaced_by(&self, now: &Self) -> bool {
+        self.is_the_same_as(now) && self.requirement != now.requirement
     }
 
     pub(crate) fn is_the_same_as(&self, other: &Self) -> bool {
@@ -102,6 +112,8 @@ mod tests {
             of: turn(conversation, AskedBy::Person).of,
             app: app.copy,
             name: app.name,
+            requirement: "anchor apple".into(),
+            has_known_signer: true,
             asked_ms: 0,
             also_read,
         }

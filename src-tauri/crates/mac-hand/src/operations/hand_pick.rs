@@ -26,6 +26,8 @@ pub(crate) struct AppToPick(String);
 pub(crate) struct CopySeen {
     app: AppCopy,
     name: String,
+    /// What its signature says, by which it is known from now on.
+    requirement: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,6 +36,8 @@ pub(crate) enum HandPickFailure {
     SeveralCopies,
     /// It is one no agent may ever use.
     AppShut,
+    /// Nothing tells it from another app at its place.
+    AppUnsigned,
     /// The Keychain did not take the pick.
     NotKept,
 }
@@ -45,6 +49,7 @@ impl FailureCode for HandPickFailure {
             Self::AppNotFound => "hand-app-not-found",
             Self::SeveralCopies => "hand-several-copies",
             Self::AppShut => "hand-app-shut",
+            Self::AppUnsigned => "hand-app-unsigned",
             Self::NotKept => "hand-picks-not-kept",
         }
     }
@@ -52,7 +57,7 @@ impl FailureCode for HandPickFailure {
     fn class(&self) -> FailureClass {
         match self {
             Self::AppNotFound | Self::SeveralCopies => FailureClass::Changed,
-            Self::AppShut => FailureClass::Invalid,
+            Self::AppShut | Self::AppUnsigned => FailureClass::Invalid,
             Self::NotKept => FailureClass::Outside,
         }
     }
@@ -94,9 +99,12 @@ impl Performs<HandPick> for Desk {
         if app.shut_for().is_some() {
             return Err(HandPickFailure::AppShut);
         }
+        let signature = self.parts().computer.signature(&app.copy.path);
+        let signature = signature.ok_or(HandPickFailure::AppUnsigned)?;
         Ok(CopySeen {
             app: app.copy.clone(),
             name: app.name.clone(),
+            requirement: signature.requirement,
         })
     }
 
@@ -110,11 +118,15 @@ impl Performs<HandPick> for Desk {
         &self,
         cleared: Cleared<'_, AppToPick, CopySeen>,
     ) -> Became<PickRow, HandPickFailure> {
-        let CopySeen { app, name } = cleared.seen();
+        let CopySeen {
+            app,
+            name,
+            requirement,
+        } = cleared.seen();
         let picked = AppPicked {
             app: app.clone(),
             name: name.clone(),
-            requirement: String::new(),
+            requirement: requirement.clone(),
             at_ms: now_ms(),
         };
         if self.pick(picked.clone()).is_err() {
