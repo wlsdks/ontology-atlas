@@ -33,6 +33,7 @@ export function AgentComposer({
   canSend,
   onSubmit,
   onStop,
+  onEnter,
 }: {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   mirrorRef: RefObject<HTMLTextAreaElement | null>;
@@ -52,6 +53,8 @@ export function AgentComposer({
   canSend: boolean;
   onSubmit: () => void;
   onStop: () => void;
+  /** The cursor comes into the box. */
+  onEnter?: () => void;
 }) {
   const tChat = useTranslations('acpChat');
   useCaretAfterText(inputRef);
@@ -64,7 +67,7 @@ export function AgentComposer({
   return (
     <div data-testid="vault-agent-composer" className={CHAT_COMPOSER_CARD_CLASS}>
       {aside}
-      <div className="relative">
+      <div className="relative" data-message-box>
         <Textarea
           ref={inputRef}
           data-testid="vault-agent-input"
@@ -76,6 +79,7 @@ export function AgentComposer({
           rows={COMPOSER_MIN_ROWS}
           value={draft}
           disabled={running}
+          onFocus={onEnter}
           onScroll={(event) => {
             const input = event.currentTarget;
             onHidesTopChange(input.scrollHeight > input.clientHeight && input.scrollTop > 0);

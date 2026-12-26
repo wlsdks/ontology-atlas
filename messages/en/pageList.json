@@ -1,0 +1,14 @@
+{
+  "files": "Files",
+  "commits": "Commits",
+  "hooks": "Hooks",
+  "agents": "Agents",
+  "cases": "Cases",
+  "waiting": "Waiting",
+  "proposals": "Proposals",
+  "kept": "Kept",
+  "conflicts": "Conflicts",
+  "experiments": "Experiments",
+  "show": "Show the list and keep the chat open",
+  "hide": "Hide the list"
+}

@@ -9,6 +9,7 @@ export function DocsVaultSidebar({
   docListCollapsed,
   docListLeaving,
   docListToggled,
+  isOpenedInFold,
   children,
 }: {
   sourceTreeOpen: boolean;
@@ -16,6 +17,8 @@ export function DocsVaultSidebar({
   docListCollapsed: boolean;
   docListLeaving: boolean;
   docListToggled: boolean;
+  /** Whether a press opened the list on a narrow page, where it starts closed. */
+  isOpenedInFold: boolean;
   children: (placement: 'drawer' | 'pane') => ReactNode;
 }) {
   const t = useTranslations('docsVault');
@@ -53,7 +56,7 @@ export function DocsVaultSidebar({
         className={cn(
           'hidden w-[var(--docs-list-width)] flex-none flex-col overflow-hidden bg-[color:var(--color-canvas)]',
           !docListCollapsed
-            ? cn('flex', docListToggled && 'map-overlay-in')
+            ? cn('flex', !isOpenedInFold && '@max-fold/page:hidden', docListToggled && 'map-overlay-in')
             : docListLeaving && 'map-overlay-out absolute inset-y-0 left-0 flex',
         )}
       >

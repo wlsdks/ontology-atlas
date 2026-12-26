@@ -310,6 +310,7 @@
   "files": {
     "title": "Uncommitted changes",
     "commit": "Commit {count, plural, one {# file} other {# files}}",
+    "commitAndPush": "Commit {count, plural, one {# file} other {# files}} and push",
     "newSince": "New while you were choosing",
     "changedSince": "Changed since shown",
     "partlyStaged": "Left out · partly staged",

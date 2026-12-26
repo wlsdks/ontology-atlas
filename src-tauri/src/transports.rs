@@ -2,3 +2,5 @@
 //! the dispatcher; what the answer is, an operation decides.
 
 pub(crate) mod page;
+#[cfg(target_os = "macos")]
+pub(crate) mod panel;

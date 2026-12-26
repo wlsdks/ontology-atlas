@@ -104,6 +104,8 @@ export function LimitNearNote({ t, runtimeId }: { t: ChatT; runtimeId: string })
 }
 
 interface ComposerFooterProps {
+  /** One line in place of who answers and the chat's buttons, while there is no conversation to act on. */
+  says?: string | null;
   t: ChatT;
   runtimeId: string;
   runtimeLabel: string;
@@ -135,6 +137,7 @@ interface ComposerFooterProps {
 }
 
 export function ComposerFooter({
+  says = null,
   t,
   runtimeId,
   runtimeLabel,
@@ -171,7 +174,9 @@ export function ComposerFooter({
         data-testid="acp-chat-pickers"
         className="-m-0.5 flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden p-0.5"
       >
-        {toolIsPicker ? (
+        {says !== null ? (
+          <span data-testid="acp-chat-says" aria-live="polite" className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{says}</span>
+        ) : toolIsPicker ? (
           <Select
             ariaLabel={t('runtimePicker')}
             size="sm"
@@ -200,8 +205,8 @@ export function ComposerFooter({
             {toolPicker[0]?.label ?? runtimeLabel}
           </span>
         )}
-        <LimitNearNote t={t} runtimeId={runtimeId} />
-        {contextLabel ? (
+        {says !== null ? null : <LimitNearNote t={t} runtimeId={runtimeId} />}
+        {says === null && contextLabel ? (
           <span
             data-testid="acp-chat-context"
             className={badgeClass({
@@ -212,13 +217,13 @@ export function ComposerFooter({
             {contextLabel}
           </span>
         ) : null}
-        {choicesRow}
+        {says === null ? choicesRow : null}
       </span>
       <span
         data-testid="acp-chat-session-actions"
         className="flex min-w-0 items-center gap-1"
       >
-        {footerStatus ? (
+        {says === null && footerStatus ? (
           <span
             data-acp-status-badge={footerStatus}
             className={cn(
@@ -235,7 +240,7 @@ export function ComposerFooter({
             </span>
           </span>
         ) : null}
-        <TooltipProvider delayDuration={200}>
+        {says !== null ? null : <TooltipProvider delayDuration={200}>
           {hasHistory ? (
             <Tooltip content={t('history')} withProvider={false} side="top">
               <IconButton
@@ -266,7 +271,7 @@ export function ComposerFooter({
               <SquarePen size={ICON_SIZE.md} aria-hidden />
             </IconButton>
           </Tooltip>
-        </TooltipProvider>
+        </TooltipProvider>}
         <span data-testid="acp-chat-send-group" className="flex shrink-0 items-center gap-1">
         {busy ? (
           <ComposerStop label={t('stop')} testId="acp-chat-stop" onStop={onStop} />

@@ -54,7 +54,7 @@ export function FolderServerBand({
     <section
       data-testid="agents-folder-server"
       aria-labelledby="agents-folder-server-heading"
-      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-5 py-4 xl:grid-cols-[auto_minmax(0,1fr)_auto]"
+      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] px-5 py-4 @wide/page:grid-cols-[auto_minmax(0,1fr)_auto]"
     >
       <span
         aria-hidden
@@ -96,7 +96,7 @@ export function FolderServerBand({
           </p>
         ) : null}
       </div>
-      <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-2 xl:col-start-3 xl:justify-end">
+      <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-2 @wide/page:col-start-3 @wide/page:justify-end">
         {handle ? (
           <>
             {/* It reads the connection files, which an agent connected by a command never opens. */}

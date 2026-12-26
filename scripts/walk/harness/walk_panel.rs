@@ -9,8 +9,9 @@ use objc2::{class, msg_send};
 use objc2_foundation::{MainThreadMarker, NSDictionary, NSPoint, NSRect, NSSize, NSString};
 use tauri::AppHandle;
 
-use super::super::{DRAWN, answers_to, language};
-use super::{Host, Key, OPEN, closes, hears, is_open, opens, presses};
+use super::super::{DRAWN, answers_to, control_tower, language};
+use super::layout::Part;
+use super::{Host, Key, OPEN, Touch, closes, hears, is_open, opens, touched};
 
 /// `open` opens or closes it, `key:down` is a key, `press:<words>` presses the first part that is read
 /// so, `shot:<file>` takes a picture. What stands there then is written to `into`.
@@ -20,30 +21,35 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
         "open" if is_open() => closes(),
         "open" => stands(app),
         "key" => hears(match with {
-            "down" => Key::Next,
-            "up" => Key::Previous,
-            "enter" => Key::Press,
+            "down" => Key::Down,
+            "up" => Key::Up,
+            "tab" => Key::Tab,
+            "enter" => Key::Return,
+            "space" => Key::Space,
             "right" => Key::Unfold,
             "left" => Key::Fold,
             _ => Key::Escape,
         }),
         "press" => {
-            let press = OPEN.with_borrow(|open| {
+            let pressed = OPEN.with_borrow(|open| {
                 let stops = open.as_ref()?.layout.stops();
-                let stop = stops.into_iter().find(|part| {
-                    let button = part.button.as_ref().map(|button| button.words.as_str());
-                    part.spoken.contains(with) || button == Some(with)
+                let stop = stops.into_iter().find(|stop| {
+                    let button = stop.part.button.as_ref().map(|button| button.words.as_str());
+                    let is_called = stop.part.spoken.contains(with) || button == Some(with);
+                    stop.part.press.is_some() && is_called
                 })?;
-                stop.press.clone()
+                Some(stop.part.name.clone())
             });
-            let Some(press) = press else {
+            let Some(pressed) = pressed else {
                 let _ = std::fs::write(
                     into,
                     format!("panel: nothing to press is called \"{with}\"\n{}", told()),
                 );
                 return;
             };
-            presses(press);
+            // As a pointer does it, so a press that comes too soon is refused here too.
+            touched(&pressed, Touch::Began);
+            touched(&pressed, Touch::Pressed);
         }
         "shot" => shoots(with),
         _ => {}
@@ -55,7 +61,7 @@ fn stands(app: &AppHandle) {
     let (Some(mtm), Some(now)) = (MainThreadMarker::new(), DRAWN.with_borrow(Clone::clone)) else {
         return;
     };
-    let answers = app.clone();
+    let (answers, reads) = (app.clone(), app.clone());
     let host = Host {
         item: NSRect::new(NSPoint::new(900.0, 876.0), NSSize::new(30.0, 24.0)),
         spoken: now.item.spoken,
@@ -64,6 +70,7 @@ fn stands(app: &AppHandle) {
             answers_to(&answers, ask);
         }),
         closed: Box::new(|| {}),
+        words: Box::new(move |ask| (control_tower::asks(&reads).words)(&reads, ask)),
     };
     opens(mtm, now.shown, language(), host);
 }
@@ -79,16 +86,23 @@ fn told() -> String {
         let every = panel.layout.rows.parts.iter();
         let under = panel.layout.unfolded.iter().flat_map(|(_, area)| &area.parts);
         for part in every.chain(under).chain(&panel.layout.foot.parts) {
-            if part.spoken.is_empty() {
-                continue;
+            says(panel, part, "", &mut lines);
+            for inside in &part.parts {
+                says(panel, inside, "    ", &mut lines);
             }
-            let at = if panel.focus.as_ref() == Some(&part.name) { "*" } else { " " };
-            let presses = if part.press.is_some() { ">" } else { " " };
-            let button = part.button.as_ref().map_or("", |button| &button.words);
-            let _ = writeln!(lines, "{at}{presses} {} [{button}] {:?}", part.spoken, part.press);
         }
         lines
     })
+}
+
+fn says(panel: &super::Panel, part: &Part, indent: &str, lines: &mut String) {
+    if part.spoken.is_empty() {
+        return;
+    }
+    let at = if panel.focus.as_ref() == Some(&part.name) { "*" } else { " " };
+    let presses = if part.press.is_some() { ">" } else { " " };
+    let button = part.button.as_ref().map_or("", |button| &button.words);
+    let _ = writeln!(lines, "{indent}{at}{presses} {} [{button}] {:?}", part.spoken, part.press);
 }
 
 fn shoots(file: &str) {

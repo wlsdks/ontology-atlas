@@ -95,6 +95,10 @@ impl Terminals {
         Err(Refusal::NotSupportedHere)
     }
 
+    pub fn programs_in(&self, _id: &str) -> Vec<u32> {
+        Vec::new()
+    }
+
     pub fn list(&self) -> Result<Vec<Listed>, Refusal> {
         Err(Refusal::NotSupportedHere)
     }

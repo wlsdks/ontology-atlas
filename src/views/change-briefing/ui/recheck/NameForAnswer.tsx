@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 
+import { cn } from '@/shared/lib/cn';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
 import { CommitNameFields, useCommitName } from '@/widgets/git-repository';
+
+import { FOLDED_QUESTION, YIELDS } from './folded-question';
 
 type CommitName = ReturnType<typeof useCommitName>;
 
@@ -15,7 +18,7 @@ export function NameForAnswer({ vaultPath, onNamed, onCancel }: { vaultPath: str
 function Fields({ name, onNamed, onCancel }: { name: CommitName; onNamed: () => void; onCancel: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.querySelector<HTMLElement>('input')?.focus(), []);
-  return <div ref={box} data-testid="recheck-name" className="mt-3">
+  return <div ref={box} data-testid="recheck-name" data-opened="name" className={cn('mt-3', FOLDED_QUESTION.opened, YIELDS.name)}>
     <CommitNameFields name={name} onCancel={() => {
       name.cancel();
       onCancel();

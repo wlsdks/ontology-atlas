@@ -10,14 +10,14 @@ import { markOf } from '../agent-actions';
 
 /**
  * The columns every plate and the line of heads above share: who the agent is, its account, the two limits, and the
- * dots at the edge. The narrower values hold below `xl`; both stand on the same text edge as the page's tabs.
+ * dots at the edge. The narrower values hold on a narrower page; all stand on the same text edge as the page's tabs.
  */
 export const COLUMNS =
-  'grid grid-cols-[9.5rem_10.75rem_minmax(0,1fr)_minmax(0,1fr)_1rem] gap-x-6 px-6 xl:grid-cols-[13rem_14.5rem_minmax(0,1fr)_minmax(0,1fr)_1.5rem] xl:gap-x-10';
+  'grid grid-cols-[9.5rem_10.75rem_minmax(0,1fr)_minmax(0,1fr)_1rem] gap-x-6 px-6 @max-[40rem]/page:grid-cols-[9rem_6.5rem_minmax(0,1fr)_minmax(0,1fr)_1rem] @max-[40rem]/page:gap-x-3 @wide/page:grid-cols-[13rem_14.5rem_minmax(0,1fr)_minmax(0,1fr)_1.5rem] @wide/page:gap-x-10';
 /** `dense` is a plate of many accounts, `short` one no row of which has a figure. */
-const ROW_HEIGHT = { tall: 'min-h-22 xl:min-h-26', dense: 'min-h-22', short: 'min-h-16 xl:min-h-18' } as const;
+const ROW_HEIGHT = { tall: 'min-h-22 @wide/page:min-h-26', dense: 'min-h-22', short: 'min-h-16 @wide/page:min-h-18' } as const;
 /** The same height for the line itself, while a sentence stands under it. */
-const ROW_WITH_MORE = { tall: 'grid-rows-[5.5rem_auto] xl:grid-rows-[6.5rem_auto]', dense: 'grid-rows-[5.5rem_auto]', short: 'grid-rows-[4rem_auto] xl:grid-rows-[4.5rem_auto]' } as const;
+const ROW_WITH_MORE = { tall: 'grid-rows-[5.5rem_auto] @wide/page:grid-rows-[6.5rem_auto]', dense: 'grid-rows-[5.5rem_auto]', short: 'grid-rows-[4rem_auto] @wide/page:grid-rows-[4.5rem_auto]' } as const;
 export type PlateHeight = keyof typeof ROW_HEIGHT;
 
 export function ColumnHeads({ id, choosing, figures }: {
@@ -71,7 +71,7 @@ export function AgentPlate({ runtime, name, under, height, below = false, childr
 /** A row beside the agent's name; the line between two starts at their own text. */
 export function PlateRow({ children, height, first = false, more = false, ...data }: { children: ReactNode; height: PlateHeight; first?: boolean; more?: boolean; [data: `data-${string}`]: string | undefined }) {
   return (
-    <div {...data} className={cn('col-span-4 col-start-2 grid grid-cols-subgrid items-center', ROW_HEIGHT[height], more && ROW_WITH_MORE[height], !first && 'border-t border-[color:var(--color-divider)]')}>
+    <div {...data} className={cn('col-span-4 col-start-2 grid grid-cols-subgrid items-center @max-fold/page:py-3', ROW_HEIGHT[height], more && ROW_WITH_MORE[height], more && '@max-fold/page:grid-rows-[auto_auto]', !first && 'border-t border-[color:var(--color-divider)]')}>
       {children}
     </div>
   );
@@ -96,7 +96,7 @@ export function RowSays({ children, press }: { children?: ReactNode; press?: Rea
 export function StateRow({ title, says, press, menu, tall = false, ...data }: { title: ReactNode; says?: ReactNode; press?: ReactNode; menu?: ReactNode; tall?: boolean; [data: `data-${string}`]: string }) {
   return (
     <PlateRow first height={tall ? 'tall' : 'short'} {...data}>
-      <p className="min-w-0 break-keep text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{title}</p>
+      <p className="min-w-0 break-keep @max-fold/page:[overflow-wrap:anywhere] text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{title}</p>
       <RowSays press={press}>{says}</RowSays>
       <div className="justify-self-end">{menu}</div>
     </PlateRow>

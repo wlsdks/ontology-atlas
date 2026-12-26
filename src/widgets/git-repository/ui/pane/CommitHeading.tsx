@@ -42,7 +42,7 @@ export function CommitHeading({ commit, listsFiles, takesBack, onFile }: { commi
     ...(at.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
   });
   return (
-    <header data-testid="git-commit-heading" className="border-b border-[color:var(--color-divider)] pt-6 pr-(--git-edge) pb-5 pl-6">
+    <header data-testid="git-commit-heading" className="border-b border-[color:var(--color-divider)] pt-6 pr-(--git-edge) pb-5 pl-6 @max-fold/page:pl-(--git-edge)">
       <h2 className="max-w-(--git-measure) text-title font-[var(--font-weight-strong)] break-words text-[color:var(--color-text-primary)]">{commit.subject}</h2>
       {commit.body ? (
         <p className="mt-2 max-w-(--git-measure) text-body-lg break-words whitespace-pre-wrap text-[color:var(--color-text-secondary)]">
