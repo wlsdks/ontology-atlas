@@ -33,7 +33,9 @@ export type EndedBy = 'person' | 'nobody';
  */
 export async function endConversation(conversation: string, by: EndedBy, keeps: AgentEndInput['keeps'] = 'nothing'): Promise<Ended<null>> {
   const end = async (how: AgentEndInput['how']) => endedOf(await offerAndPress('agent_end', { conversation, keeps, how }));
-  const asked = await end('asked');
+  let asked = await end('asked');
+  // It waited for a start, which gave the conversation another agent than the one it was offered for.
+  if (asked.kind === 'refused' && asked.code === 'target-changed') asked = await end('asked');
   return by === 'person' && asked.kind === 'refused' && asked.code === null ? end('at-once') : asked;
 }
 

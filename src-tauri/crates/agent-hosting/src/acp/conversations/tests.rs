@@ -260,6 +260,35 @@ fn no_agent_starts_while_the_one_before_it_is_being_ended() {
     assert_eq!(started(), 2);
 }
 
+/// [R-LIFE-8] An End that was offered for the agent before asks again, and reaches the one that runs.
+#[test]
+fn an_end_offered_before_a_start_ends_the_new_agent_only_once_it_is_offered_again() {
+    let mut app = App::new("end-waits-for-a-start");
+    let talk = app.opens(&app.start_asked());
+    let beside = app.opens(&app.start_asked());
+    let _speaks_beside = app.speaks.take();
+    let end = json!({ "conversation": talk, "keeps": "nothing", "how": "asked" });
+    let offered = app.acts.offer("agent_end", &end).unwrap();
+    app.programs.reads_nothing.store(true, Ordering::Relaxed);
+    app.told("agent_prompt", &asked_for(&talk, "Go.")).unwrap();
+    app.stands(&talk, Standing::NoProgram);
+    app.programs.reads_nothing.store(false, Ordering::Relaxed);
+    let mut again = app.start_asked();
+    again["conversation"] = json!(talk);
+    app.opens(&again);
+    locked(&app.programs.ended).clear();
+
+    let press = json!({ "act": "agent_end", "id": offered["id"] });
+    let ends = app.acts.pressed(&press).unwrap();
+    assert_eq!(ends[0]["failure"]["code"], "target-changed");
+    assert!(locked(&app.programs.ended).is_empty());
+    app.act("agent_end", &end).unwrap();
+    let mut ended = locked(&app.programs.ended).clone();
+    ended.dedup();
+    assert_eq!(ended, ["program-3"], "another agent was ended");
+    assert_eq!(app.listed(), [json!(beside)]);
+}
+
 #[test]
 fn no_agent_starts_beside_one_that_took_no_line_and_could_not_be_ended() {
     let mut app = App::new("cannot-be-ended");
