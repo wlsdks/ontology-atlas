@@ -5,9 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { useOpeningRequest } from './use-opening-request';
 
-function mountReadySession(sent: boolean) {
-  const onOpeningRequestUnsent = vi.fn();
-  const send = vi.fn(() => Promise.resolve(sent));
+type Options = Parameters<typeof useOpeningRequest>[0];
+
+function mount(options: Partial<Options>) {
+  const connectStoppedRef = { current: false };
+  const stands = {
+    markConnectStopped: vi.fn(), setHistoryOpen: vi.fn(), sendInvestigation: vi.fn(), sendHeldRequest: vi.fn(), onOpeningTakesTurn: vi.fn(),
+    reopen: vi.fn(async () => {}), send: vi.fn(async () => true),
+  };
   renderHook(() => useOpeningRequest({
     openingRequest: { text: 'Record the answer.', nonce: 3 },
     openingScopeMismatch: false,
@@ -16,20 +21,20 @@ function mountReadySession(sent: boolean) {
     liveOpeningRequest: { current: { sessionEnabled: true, openingScopeMismatch: false, runtimeId: 'claude-acp', vaultRoot: '/vault' } },
     status: 'ready',
     pending: null,
-    send,
-    sendInvestigation: vi.fn(),
     resting: false,
-    reopen: vi.fn(),
     appWritten: false,
-    connectStoppedRef: { current: false },
-    markConnectStopped: vi.fn(),
-    setHistoryOpen: vi.fn(),
-    onOpeningRequestUnsent,
+    connectStoppedRef,
     folderHeld: false,
     heldRequest: null,
-    sendHeldRequest: vi.fn(),
-    onOpeningTakesTurn: vi.fn(),
+    ...stands,
+    ...options,
   }));
+}
+
+function mountReadySession(sent: boolean) {
+  const onOpeningRequestUnsent = vi.fn();
+  const send = vi.fn(() => Promise.resolve(sent));
+  mount({ send, onOpeningRequestUnsent });
   return { send, onOpeningRequestUnsent };
 }
 
@@ -41,5 +46,13 @@ describe('useOpeningRequest', () => {
     await waitFor(() => expect(started.send).toHaveBeenCalledWith('Record the answer.', undefined, undefined));
     await Promise.resolve();
     expect(started.onOpeningRequestUnsent).not.toHaveBeenCalled();
+  });
+
+  it('says that the request is stuck where the second start is refused before anything of it was drawn', async () => {
+    const reopen = vi.fn(async () => {});
+    const onOpeningRequestStuck = vi.fn();
+    mount({ status: 'error', reopen, onOpeningRequestStuck });
+    await waitFor(() => expect(onOpeningRequestStuck).toHaveBeenCalledWith(3));
+    expect(reopen).toHaveBeenCalledTimes(1);
   });
 });
