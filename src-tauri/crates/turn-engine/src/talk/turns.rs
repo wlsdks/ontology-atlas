@@ -66,6 +66,7 @@ impl Talk {
             turn: TalkTurn {
                 id: turn.clone(),
                 started_at: at.moment(),
+                asked_at: None,
                 ended_at: None,
                 ended: None,
                 files: Count::default(),
@@ -76,6 +77,22 @@ impl Talk {
             },
         });
         self.turn = Some(turn);
+    }
+
+    /// The first of its messages counts, whichever is heard first.
+    pub(super) fn waits_since(&mut self, turn: &ItemKey, since: SaidAt) {
+        let mut turns = self.view().turns.iter().rev();
+        let Some(before) = turns.find(|one| one.id == *turn) else {
+            return;
+        };
+        let asked_at = since.moment();
+        if asked_at.is_some() && (before.asked_at.is_none() || asked_at < before.asked_at) {
+            let turn = TalkTurn {
+                asked_at,
+                ..before.clone()
+            };
+            self.rows.show(TalkChange::Turned { turn });
+        }
     }
 
     pub(super) fn rest(

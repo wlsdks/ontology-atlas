@@ -149,6 +149,7 @@ impl Talk {
         match said {
             Said::Open(earlier) => self.open(earlier),
             Said::Works { turn } => self.work(turn, at),
+            Said::WaitsSince { turn, since } => self.waits_since(&turn, since),
             Said::Rests {
                 turn,
                 how,

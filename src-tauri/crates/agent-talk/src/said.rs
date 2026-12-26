@@ -110,6 +110,11 @@ pub enum Said {
     Works {
         turn: ItemKey,
     },
+    /// When the person sent what the turn answers. Not said where nobody knows.
+    WaitsSince {
+        turn: ItemKey,
+        since: SaidAt,
+    },
     /// Whoever says that a turn ended says what it knows of the last words, and whether a step goes on.
     Rests {
         turn: ItemKey,
