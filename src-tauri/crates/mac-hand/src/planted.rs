@@ -27,6 +27,7 @@ use crate::system_calls::installed_apps::InstalledApp;
 
 mod to_crash;
 #[cfg(test)]
+#[path = "planted/tried_tests.rs"]
 mod tried;
 
 pub use to_crash::{ToCrash, to_crash};
