@@ -77,6 +77,11 @@ settings and sign-in it has in a terminal, so Atlas signs in nothing and the row
 (`ClaudeInTerminalPlate.tsx` with `chatInTerminalOf`; `GuidePlate.tsx` for Codex). Signed in opens the chat; signed out says to
 sign in in a terminal, for Codex with `codex login` to copy; a missing program links to its maker's install page.
 
+**What an earlier Atlas left** goes from the menu of Claude's row (`src/features/agent-setup/`), which stands only while there is
+something: Remove deletes the Claude Code, Node.js and files that Atlas itself installed, and Remove Atlas's sign-in deletes the
+Claude sign-in it kept, which chats no longer use. Each asks once, says why it stopped, and refuses while a chat works, naming
+its folder; an idle one ends first. The person's own `claude` or `codex` is never offered, and Atlas never kept a Codex sign-in.
+
 **Details** is a dialog: where the program is, the licence, "not verified" where that is so, and the website. The registry's
 one-line description, which it writes in English only, shows for an agent no chat opens for. The list and state models are pure
 functions (`src/views/agents/model/`). A chat opens for Claude Code and Codex alone; every other agent keeps its MCP connection

@@ -8,5 +8,46 @@
   },
   "inAgents": {
     "open": "에이전트에서 연결하기"
+  },
+  "remove": {
+    "action": "지우기…",
+    "body": "Atlas가 설치한 Claude Code와 Node.js, Atlas가 보관하는 Claude 로그인을 지워요. 열려 있는 대화는 끝나요.",
+    "bodyProgramSignIn": "Atlas가 설치한 Claude Code와 Atlas가 보관하는 Claude 로그인을 지워요. 열려 있는 대화는 끝나요.",
+    "bodyNodeSignIn": "Atlas가 설치한 Node.js와 Atlas가 보관하는 Claude 로그인을 지워요. 열려 있는 대화는 끝나요.",
+    "removing": "지우는 중…",
+    "busy": "아무것도 지우지 않았어요. Claude가 {folder}에서 아직 일하고 있거나 답을 기다리고 있어요. 그 대화를 마치거나 멈춘 뒤 다시 눌러 주세요.",
+    "failed": "일부를 지우지 못해 이 컴퓨터에 남아 있어요. 다시 눌러 주세요.",
+    "stays": "지난 대화는 남아요. 직접 설치한 Claude Code와 그 로그인도 그대로예요.",
+    "more": "그 밖에 지우는 것과 남는 것",
+    "moreSettings": "Atlas 폴더에 있는 설정 같은 Claude의 다른 파일도 지워요.",
+    "moreNode": "다른 에이전트에 필요하면 Node.js는 남아요.",
+    "moreConnector": "연결 도구는 npm 캐시에 남아요.",
+    "installing": "아무것도 지우지 않았어요. 아직 {agent} 설치 중이에요. 끝나면 다시 눌러 주세요.",
+    "failedSignIn": "Claude 로그인을 지우지 못했고, 나머지도 남아 있어요. 열려 있던 대화는 끝났어요. 다시 눌러 주세요.",
+    "done": "지웠어요. 지난 대화는 남겨 두었어요.",
+    "title": "Atlas가 준비한 것을 지울까요?",
+    "cancel": "그대로 두기",
+    "confirm": "지우기",
+    "failedFiles": "로그인은 지웠고 열려 있던 대화도 끝났어요. 파일 일부는 지우지 못해 이 컴퓨터에 남아 있어요. 다시 눌러 주세요.",
+    "failedChat": "열려 있는 대화 하나가 멈추지 않아 끝까지 지우지 못했어요. 다른 열린 대화는 끝났을 수 있어요. 다시 눌러 주세요.",
+    "doneNode": "Node.js는 다른 에이전트가 쓰고 있어 남겼어요.",
+    "doneNodeInUse": "예전 Node.js는 아직 쓰는 프로그램이 있어 남겼어요. 그 프로그램이 끝난 뒤 이 화면을 다시 열면 지울 수 있어요.",
+    "doneOwn": "직접 설치한 Claude Code로 여기서 계속 대화할 수 있어요.",
+    "bodyPrograms": "Atlas가 설치한 Claude Code와 Node.js를 지워요. 열려 있는 대화는 끝나요.",
+    "bodyProgram": "Atlas가 설치한 Claude Code를 지워요. 열려 있는 대화는 끝나요.",
+    "bodyNode": "Atlas가 설치한 Node.js를 지워요. 열려 있는 대화는 끝나요.",
+    "staysPrograms": "지난 대화는 남아요. 직접 설치한 Claude Code도 그대로예요.",
+    "waitingKeychain": "키체인의 응답을 기다리고 있어요. macOS가 암호를 물으면 입력해 주세요.",
+    "failedKeychain": "키체인이 허용하지 않아 Claude 로그인을 지우지 못했고, 나머지도 남아 있어요. 열려 있던 대화는 끝났어요. 다시 눌러 보고, macOS가 암호를 물으면 입력해 주세요.",
+    "bodyFiles": "Atlas 폴더에 있는 설정 같은 Claude 파일을 지워요. 열려 있는 대화는 끝나요."
+  },
+  "signOut": {
+    "action": "Atlas의 로그인 지우기…",
+    "title": "Atlas가 보관하는 Claude 로그인을 지울까요?",
+    "body": "열려 있는 대화는 끝나요. Atlas의 대화는 이 로그인이 아니라 터미널의 로그인을 써요.",
+    "stays": "지난 대화와 터미널의 로그인은 그대로예요.",
+    "done": "Atlas의 로그인은 지웠어요. 지난 대화는 남아 있어요.",
+    "doneComputer": "Atlas의 로그인은 지웠어요. 대화는 이 컴퓨터의 로그인으로 계속 로그인돼 있어요.",
+    "doneUnknown": "Atlas의 로그인은 지웠어요. 다른 로그인이 남아 있는지는 확인하지 못했어요."
   }
 }

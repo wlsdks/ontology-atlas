@@ -11,7 +11,7 @@ path: src-tauri/crates/agent-setup/src/doctor.rs
 created_by: "agent:claude-code"
 ---
 
-Checks whether a local agent runtime is actually installed and reachable, names each check that failed, and can repair it and measure again. No screen calls it since 2026-12-26: Agents shows only whether each program is installed and signed in.
+Checks whether a local agent runtime is actually installed and reachable, names each check that failed, and can repair it and measure again. No screen shows its checks since 2026-12-26: Agents shows only whether each program is installed and signed in, and asks for the sign-in check alone after it removes a sign-in Atlas kept.
 
 ## Includes
 - A diagnosis pass that fixes nothing, and a separate repair pass that re-measures afterwards.

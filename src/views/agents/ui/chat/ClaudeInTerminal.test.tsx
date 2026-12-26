@@ -13,15 +13,24 @@ import en from '../../../../../messages/en.json';
 import { chatAgentListOf } from '../../model/chat-agents';
 import { AgentsBoard } from './AgentsBoard';
 
-const native = vi.hoisted(() => ({ asked: [] as string[] }));
+type Held = { program?: boolean; node?: boolean; signIn?: 'app' | 'none' | 'unknown' };
+const native = vi.hoisted(() => ({ asked: [] as string[], held: {} as object, answers: new Map<string, () => unknown>() }));
 vi.mock('@/shared/lib/desktop-shell/native-invoke', async (original) => ({
   ...(await original<typeof import('@/shared/lib/desktop-shell/native-invoke')>()),
-  nativeInvoke: () => async (command: string) => { native.asked.push(command); return null; },
+  nativeInvoke: () => async (command: string) => {
+    native.asked.push(command);
+    return command === 'acp_setup_plan' ? native.held : native.answers.get(command)?.() ?? null;
+  },
 }));
 const link = vi.hoisted(() => ({ now: null as unknown as ReturnType<typeof scriptedAgentAccounts> }));
 vi.mock('@/shared/lib/agent-accounts/tauri-agent-accounts-link', () => ({
   agentAccountsLink: new Proxy({}, { get: (_, call: string) => link.now[call as keyof typeof link.now] }),
 }));
+
+/** What Atlas itself holds; with nothing of it, the program here is the person's own. */
+const atlasHolds = ({ program = false, node = false, signIn = 'none' }: Held) => {
+  native.held = { facts: { program: true, signIn: 'computer', atlasInstalled: program || node || signIn === 'app', removes: { program, node, signIn } } };
+};
 
 const settle = () => act(async () => { for (let turn = 0; turn < 30; turn += 1) await Promise.resolve(); });
 const says = (signIn: object) => ({ ...signedInAtWork, signIn }) as SignInSeen;
@@ -47,10 +56,10 @@ const opens = () => within(plate()).queryByTestId('app-settings-runtime-chat-cla
 const noSetUp = () => {
   expect(within(plate()).queryByTestId('agent-setup-action')).toBeNull();
   expect(within(plate()).queryByTestId('agents-chat-sign-in')).toBeNull();
-  expect(native.asked.filter((command) => command.startsWith('acp_setup'))).toEqual([]);
+  expect(native.asked.filter((command) => command.startsWith('acp_setup') && command !== 'acp_setup_plan')).toEqual([]);
 };
 
-beforeEach(() => { native.asked.length = 0; onOpenChat.mockReset(); });
+beforeEach(() => { native.asked.length = 0; native.answers.clear(); atlasHolds({}); onOpenChat.mockReset(); });
 
 describe('the chat of Claude in a terminal', () => {
   it('opens for the account signed in above it, whatever the list of agents said', async () => {
@@ -92,5 +101,62 @@ describe('the chat of Claude in a terminal', () => {
     expect(chat()).toHaveTextContent("Couldn't confirm the sign-in.");
     expect(chat(), 'there is no connection of its own to check').not.toHaveTextContent('Check connection');
     noSetUp();
+  });
+});
+
+describe('what an earlier Atlas installed or signed in', () => {
+  const signedIn = () => says({ is: 'signedIn', address: 'sam@home.example' });
+  const menu = () => within(plate()).queryByTestId('agents-chat-menu');
+  const choose = async (item: string) => {
+    fireEvent.click(menu()!);
+    fireEvent.click(screen.getByTestId(item));
+    fireEvent.click(screen.getByTestId(`${item}-confirmed`));
+    await settle();
+  };
+  const removals = () => native.asked.filter((command) => command === 'acp_setup_remove' || command === 'acp_reset_connection');
+
+  it("offers nothing to remove of the person's own program", async () => {
+    await show(signedIn, 'ready');
+    expect(native.asked).toContain('acp_setup_plan');
+    expect(menu()).toBeNull();
+  });
+
+  it('removes what Atlas installed once the person agrees, and then has nothing to offer', async () => {
+    atlasHolds({ program: true, node: true });
+    await show(signedIn, 'ready');
+    fireEvent.click(menu()!);
+    expect(screen.queryByTestId('agent-setup-remove-sign-in')).toBeNull();
+    fireEvent.click(screen.getByTestId('agent-setup-remove'));
+    expect(screen.getByTestId('agent-setup-remove-confirm')).toHaveTextContent("Deletes Atlas's own Claude Code and Node.js.");
+    fireEvent.click(screen.getByTestId('agent-setup-remove-cancel'));
+    await settle();
+    expect(removals()).toEqual([]);
+    native.answers.set('acp_setup_remove', () => { atlasHolds({}); return { nodeKept: null, chatsEnded: true }; });
+    await choose('agent-setup-remove');
+    expect(removals()).toEqual(['acp_setup_remove']);
+    expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent('Removed. Your past chats were kept.Claude still answers here with the Claude Code you installed yourself.');
+    expect(menu()).toBeNull();
+  });
+
+  it('names the folder of the chat that still works, and can be pressed again', async () => {
+    atlasHolds({ program: true });
+    native.answers.set('acp_setup_remove', () => { throw { code: 'busy', folder: '~/work/shop', chatsEnded: false }; });
+    await show(signedIn, 'ready');
+    await choose('agent-setup-remove');
+    expect(screen.getByRole('alert')).toHaveTextContent('Nothing was deleted. Claude is still working in ~/work/shop');
+    expect(menu()).toBeEnabled();
+  });
+
+  it('removes a sign-in Atlas keeps, alone, also where the program is gone', async () => {
+    atlasHolds({ signIn: 'app' });
+    native.answers.set('acp_reset_connection', () => { atlasHolds({}); return [{ id: 'login', state: 'ok', fixable: false, blocked: false }]; });
+    await show(() => ({ is: 'noProgram', before: null, sameAs: null }), 'cli-missing', null);
+    fireEvent.click(menu()!);
+    expect(screen.queryByTestId('agent-setup-remove')).toBeNull();
+    fireEvent.click(menu()!);
+    await choose('agent-setup-remove-sign-in');
+    expect(removals()).toEqual(['acp_reset_connection']);
+    expect(screen.getByTestId('agent-setup-removed')).toHaveTextContent("Atlas's own sign-in was deleted.");
+    expect(menu()).toBeNull();
   });
 });
