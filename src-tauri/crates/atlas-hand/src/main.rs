@@ -77,7 +77,7 @@ fn serve_atlas(socket: &std::path::Path) -> std::io::Result<()> {
         atlas.sent_this(&looked_at)
     })?;
     talk.ends_on_a_signal()?;
-    talk.answer_all(&mut hands::Hands::new(progress), talk::RESTS_AFTER)
+    talk.answer_all(&mut hands::Hands::new(progress.flags()), talk::RESTS_AFTER)
 }
 
 #[cfg(not(target_os = "macos"))]

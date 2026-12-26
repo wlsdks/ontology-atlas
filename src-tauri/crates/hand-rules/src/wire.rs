@@ -85,7 +85,7 @@ pub enum ToldOf {
     Refused {
         why: Why,
     },
-    /// The act that had already been sent.
+    /// The act that may have been sent already. Without one nothing was, and nothing will be.
     Stopped {
         sent: Option<u64>,
     },
