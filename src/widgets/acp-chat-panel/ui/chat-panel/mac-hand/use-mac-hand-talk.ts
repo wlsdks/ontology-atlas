@@ -38,21 +38,32 @@ interface OwnLine {
 const messagesIn = (events: readonly AcpEvent[]) => events.reduce((count, event) => count + (event.kind === 'user' ? 1 : 0), 0);
 
 function turnsOf(events: readonly AcpEvent[], beganAt: ReadonlyMap<string, number>): TurnOfRecords[] {
-  const turns: (TurnOfRecords & { answers: unknown[] })[] = [];
+  const turns: (TurnOfRecords & { answers: unknown[]; usedHand: boolean })[] = [];
   for (const event of events) {
-    if (event.kind === 'user') turns.push({ id: event.id, beganAtMs: beganAt.get(event.id) ?? null, answers: [] });
-    else if (event.kind === 'tool' && event.rawOutput !== undefined) turns.at(-1)?.answers.push(event.rawOutput);
+    if (event.kind === 'user') turns.push({ id: event.id, beganAtMs: beganAt.get(event.id) ?? null, answers: [], usedHand: false });
+    else if (event.kind === 'tool') {
+      const turn = turns.at(-1);
+      if (!turn) continue;
+      if (event.rawOutput !== undefined) turn.answers.push(event.rawOutput);
+      turn.usedHand ||= isHandTool(event.title);
+    }
   }
   return turns;
 }
 
-/** The hand's calls in the turns that show its steps or its record; one that failed keeps its row, since neither tells of it. */
-function callsToldIn(events: readonly AcpEvent[], isTold: (turnId: string) => boolean): ReadonlySet<string> {
+/**
+ * The hand's calls in the turns that show its steps or its record. One that failed keeps its row, since neither
+ * tells of it; only after a Stop the record does, and an agent opened again calls failed what had gone out.
+ */
+function callsToldIn(events: readonly AcpEvent[], records: ReadonlyMap<string, readonly HandRecord[]>, turnWithSteps: string | null): ReadonlySet<string> {
   const told = new Set<string>();
-  let isHere = false;
+  let [isHere, wasStopped] = [false, false];
   for (const event of events) {
-    if (event.kind === 'user') isHere = isTold(event.id);
-    else if (isHere && event.kind === 'tool' && event.status !== 'failed' && isHandTool(event.title)) told.add(event.id);
+    if (event.kind === 'user') {
+      const own = records.get(event.id);
+      isHere = own !== undefined || event.id === turnWithSteps;
+      wasStopped = own?.some(({ ending }) => ending.kind === 'stopped') === true;
+    } else if (isHere && event.kind === 'tool' && (wasStopped || event.status !== 'failed') && isHandTool(event.title)) told.add(event.id);
   }
   return told.size === 0 ? NO_CALLS : told;
 }
@@ -84,7 +95,7 @@ export function useMacHandTalk({ canHave, sessionId, events, busy, status, resti
   }, [allRecords, beganAt, events, sessionId]);
   const turnWithSteps = steps.length > 0 ? lastUserEventId : null;
   const toldCalls = useMemo(
-    () => (turnWithSteps === null && records.size === 0 ? NO_CALLS : callsToldIn(events, (turnId) => turnId === turnWithSteps || records.has(turnId))),
+    () => (turnWithSteps === null && records.size === 0 ? NO_CALLS : callsToldIn(events, records, turnWithSteps)),
     [events, records, turnWithSteps],
   );
   const lastRecordOf = (app: string) => allRecords?.findLast((record) => record.conversation === sessionId && record.app.id === app)?.id;
