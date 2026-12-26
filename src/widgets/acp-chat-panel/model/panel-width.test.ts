@@ -4,7 +4,6 @@ import {
   CHAT_WIDTH_DEFAULT,
   CHAT_WIDTH_MIN,
   CHAT_WIDTH_STORAGE_KEY,
-  MAP_COMFORT_WIDTH,
   MAP_MIN_WIDTH,
   RAIL_WIDTH,
   clampChatWidth,
@@ -23,14 +22,14 @@ import {
  */
 describe('chat panel width: the user drags it, the map is protected', () => {
   it('on a wide screen the cap is set by what the map needs', () => {
-    // 1512 − 64 (rail) − 480 (map) = 968
+    // 1512 − 64 (rail) − 540 (map) = 908
     expect(maxChatWidth(1512)).toBe(1512 - RAIL_WIDTH - MAP_MIN_WIDTH);
-    expect(clampChatWidth(2000, 1512)).toBe(968);
+    expect(clampChatWidth(2000, 1512)).toBe(908);
   });
 
   it('on a narrow screen the floor wins, so the panel never becomes unreadable', () => {
     /*
-     * 800 − 64 − 480 = 256, below the lower bound of 320. Following the arithmetic
+     * 800 − 64 − 540 = 196, below the lower bound of 320. Following the arithmetic
      * would turn the panel into vertical text, so a slightly narrower map wins.
      */
     expect(maxChatWidth(800)).toBe(CHAT_WIDTH_MIN);
@@ -54,7 +53,7 @@ describe('chat panel width: the user drags it, the map is protected', () => {
    * The width nobody chose still has to be a width somebody would pick. At 460 the composer
    * inside it was 368px, which the two pickers divided into about 181px each; 520 makes it
    * 428px and about 211px each, so the tool and the mode read whole in the footer's two-row
-   * shape. It stays far below the 968 ceiling a 1512 screen allows, so the map keeps its share.
+   * shape. It stays far below the 908 ceiling a 1512 screen allows, so the map keeps its share.
    */
   it('the default width opens the dock in its whole shape, not its folded one', () => {
     expect(CHAT_WIDTH_DEFAULT).toBeGreaterThan(CHAT_WIDTH_MIN);
@@ -66,25 +65,14 @@ describe('chat panel width: the user drags it, the map is protected', () => {
 });
 
 /**
- * **A width somebody chose and a width we chose for them are not folded the same way.**
- *
- * `clampChatWidth` protects `MAP_MIN_WIDTH`, the floor a drag may not cross — the person is
- * holding the edge and watching the map narrow. A default is nobody watching anything, so it
- * stops earlier, at `MAP_COMFORT_WIDTH`.
- *
- * The regression that separated them: raising the default to 520 left the app's own 1040px
- * minimum window a 480px map, and at 480 a relation caption on the map stopped fitting
- * (`tests/e2e/map/analysis-workbench.spec.ts`, "showing a relationship reveals its hidden endpoint
- * at 1040px"). Nothing about that change went near the map.
+ * Raising the default to 520 once left the 1040 window a 480px map, where a relation caption stopped
+ * fitting (`tests/e2e/map/analysis-workbench.spec.ts`, "showing a relationship reveals its hidden endpoint
+ * at 1040px"), and every other page folds for no less than 540.
  */
-describe('chat panel width: a width nobody chose yields more room to the map', () => {
-  it('leaves the map its comfortable share at the app\u2019s smallest window', () => {
-    // 1040 − 64 (rail) − 540 (map comfort) = 436, which is under the 520 ceiling.
-    expect(defaultChatWidth(1040)).toBe(1040 - RAIL_WIDTH - MAP_COMFORT_WIDTH);
+describe('chat panel width: the page keeps the least it folds for', () => {
+  it('leaves 540 at the app\u2019s smallest window, opened or dragged', () => {
     expect(defaultChatWidth(1040)).toBe(436);
-    // And that is strictly kinder to the map than the drag floor would have been.
-    expect(defaultChatWidth(1040)).toBeLessThan(maxChatWidth(1040));
-    expect(1040 - RAIL_WIDTH - defaultChatWidth(1040)).toBeGreaterThanOrEqual(MAP_COMFORT_WIDTH);
+    expect(clampChatWidth(900, 1040)).toBe(436);
   });
 
   it('takes the whole ceiling once the screen can pay for it', () => {

@@ -498,7 +498,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
           role="tabpanel"
           id="changes-tabpanel-unverified"
           aria-labelledby="changes-tab-unverified"
-          className={cn(PAGE_FRAME, !hasRows && PAGE_STAGE_FILL, hasRows && 'flex min-h-0 flex-1 flex-col pt-0 md:pt-0')}
+          className={cn(PAGE_FRAME, !hasRows && PAGE_STAGE_FILL, hasRows && 'flex min-h-0 flex-1 flex-col pt-0 md:pt-0 @max-fold/page:lg:pb-0')}
         >
           {state === 'loading' || state === 'reading' ? (
             <WaitStage

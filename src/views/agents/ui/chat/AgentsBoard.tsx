@@ -23,7 +23,7 @@ import { Asking, ColumnHeads } from './plate';
 const CODEX = 'codex-acp';
 
 /** As wide as every page's column, so that the words in a block start under the page's title. */
-const BOARD = 'mx-auto grid w-full max-w-[var(--page-max)] px-4 pt-4 pb-5 xl:pt-6' as const;
+const BOARD = 'mx-auto grid w-full max-w-[var(--page-max)] px-4 pt-4 pb-5 @wide/page:pt-6' as const;
 
 /**
  * Every agent on one page: a plate for each one a chat opens for, with the accounts its terminals use, how much of each is used,
@@ -120,10 +120,10 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
     );
   };
   return (
-    <div ref={board} className={cn(BOARD, 'gap-3 xl:gap-4')}>
+    <div ref={board} className={cn(BOARD, 'gap-3 @wide/page:gap-4')}>
       {above}
       {!hasHead ? null : noChatHere ? (
-        <header data-testid="agents-chat-empty" className="px-6 py-2 xl:pt-4 xl:pb-3">
+        <header data-testid="agents-chat-empty" className="px-6 py-2 @wide/page:pt-4 @wide/page:pb-3">
           <h2 className="text-display leading-display font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{t(list.here.length === 0 ? 'chat.empty.noneTitle' : 'chat.empty.title')}</h2>
           <p className="mt-1 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">{t(list.here.length === 0 ? 'chat.empty.noneBody' : 'chat.empty.body')}</p>
         </header>

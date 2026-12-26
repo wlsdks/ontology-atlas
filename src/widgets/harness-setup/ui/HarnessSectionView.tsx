@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useFoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useTranslations } from 'use-intl';
@@ -9,6 +11,7 @@ import type { HarnessScopes, ScopeFile, ScopeHook, ScopeTool } from '@/shared/li
 import { cn } from '@/shared/lib/cn';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { Button, buttonVariants, EmptyState, InfoHint } from '@/shared/ui';
+import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { Link } from '@/shared/ui/routing/link';
 
 import {
@@ -41,7 +44,7 @@ import { SECTION_OF_TAB, type HarnessSectionTab, type HarnessSetupModel } from '
 import type { PathStageId } from '../model/checks-path/checks-path-types';
 import { ChecksPathView } from './checks-path/ChecksPathView';
 import type { MissedPlace } from './checks-path/MissedPress';
-import { HarnessInspector, HarnessListPane, HarnessPanes } from './harness-panes';
+import { HARNESS_ROWS, HarnessInspector, HarnessListPane, HarnessPanes } from './harness-panes';
 
 const DETAIL_TITLE_ID = 'harness-item-detail-title';
 
@@ -134,6 +137,7 @@ export function HarnessSectionView({
   initialItem = null,
   experiments = null,
   scrollScope = null,
+  listSeat = null,
 }: {
   tab: HarnessSectionTab;
   model: HarnessSetupModel;
@@ -159,6 +163,8 @@ export function HarnessSectionView({
   experiments?: ExperimentLinks | null;
   /** The repository whose lists keep their place while the person is on another screen; `null` keeps none. */
   scrollScope?: string | null;
+  /** In the title bar: where the press that brings the list stands on a narrow page. */
+  listSeat?: HTMLElement | null;
 }) {
   const t = useTranslations('harness');
   const say = t as unknown as (key: string, values?: Record<string, string | number>) => string;
@@ -267,6 +273,12 @@ export function HarnessSectionView({
     );
   };
 
+  const list = useFoldedList(selectedKey !== null, HARNESS_ROWS);
+  const listId = `${idPrefix}-list`;
+  const listButton = listSeat
+    ? createPortal(<PageListButton list={list} controls={listId} name="files" count={categories.reduce((sum, entry) => sum + sizeOf(entry), skipKeys.length)} />, listSeat)
+    : null;
+
   const everythingAbsent = categories.every((entry) => entry.absent);
   const nothingUnderFilter = !everythingAbsent && categories.every((entry) => sizeOf(entry) === 0);
   const groupLines = tab === 'checks' ? null : (
@@ -319,8 +331,9 @@ export function HarnessSectionView({
     /* The lower groups are empty; the settings above them still decide what skips asking. */
     return (
       <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
-        <HarnessPanes>
-          <HarnessListPane ref={listPane} scrollKey={scrollScope && `${scrollScope}:${tab}`}>
+        {listButton}
+        <HarnessPanes list={list}>
+          <HarnessListPane id={listId} ref={listPane} scrollKey={scrollScope && `${scrollScope}:${tab}`}>
             {prelude}
             {header}
             <div onKeyDown={(event) => moveInPane(event, setChosenItem)} className="contents">
@@ -374,7 +387,7 @@ export function HarnessSectionView({
       <p data-testid="harness-outside-hooks" className="-my-1.5 flex min-w-0 flex-wrap items-center gap-x-1 text-label text-[color:var(--color-text-tertiary)]">
         <span className="min-w-0">{say('scopes.outsideHooks', { count: outsideCount })}</span>
         {outsideKey ? (
-          <Button variant="ghost" size="sm" data-testid="harness-outside-show" onClick={() => show(outsideKey)} className="shrink-0">
+          <Button variant="ghost" size="sm" data-testid="harness-outside-show" data-shows-row="" onClick={() => show(outsideKey)} className="shrink-0">
             {say('scopes.outsideShow')}
           </Button>
         ) : null}
@@ -606,6 +619,7 @@ export function HarnessSectionView({
         onAskAgent={onAskAgent}
         pushTimesRead={scopes?.pushTimes}
         missedPlace={missedPlace}
+        listSeat={listSeat}
         scrollKey={scrollScope && `${scrollScope}:${tab}`}
         say={say}
       />
@@ -614,8 +628,9 @@ export function HarnessSectionView({
 
   return (
     <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
-      <HarnessPanes>
-        <HarnessListPane ref={listPane} scrollKey={scrollScope && `${scrollScope}:${tab}`}>
+      {listButton}
+      <HarnessPanes list={list}>
+        <HarnessListPane id={listId} ref={listPane} scrollKey={scrollScope && `${scrollScope}:${tab}`}>
           {prelude}
           {header}
           {skipBlock ? (
@@ -649,7 +664,7 @@ function ProblemLine({ text, onShow, t }: { text: string; onShow: (() => void) |
     <li className="flex min-w-0 items-center justify-between gap-3">
       <span className="min-w-0 break-words text-body text-[color:var(--color-text-primary)]">{text}</span>
       {onShow ? (
-        <Button variant="ghost" size="sm" data-testid="harness-problem-show" onClick={onShow} className="shrink-0">
+        <Button variant="ghost" size="sm" data-testid="harness-problem-show" data-shows-row="" onClick={onShow} className="shrink-0">
           {t('problems.show')}
         </Button>
       ) : null}

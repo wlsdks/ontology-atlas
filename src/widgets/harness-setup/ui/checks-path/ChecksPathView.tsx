@@ -1,12 +1,15 @@
-import { useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useId, useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { HarnessReport } from '@/entities/agent-files';
 import type { ScopePushTimes } from '@/shared/lib/harness-scopes/tauri-harness-scopes';
 import { hostPlatform } from '@/shared/lib/desktop-shell/shared-keyring';
+import { useFoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
 import { useMediaQuery } from '@/shared/lib/use-media-query';
 import { Button, CloseButton, Dialog, DialogBody, EmptyState } from '@/shared/ui';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
+import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { alsoInCi } from '../../model/checks-path/also-in-ci';
@@ -15,7 +18,7 @@ import { checksPathInput } from '../../model/checks-path/checks-path-input';
 import type { JobRow, PathStageId } from '../../model/checks-path/checks-path-types';
 import { pushTimesState, withPushRecord } from '../../model/checks-path/push-times';
 import { moveInPane } from '../HarnessItemList';
-import { HarnessInspector, HarnessListPane, HarnessPanes } from '../harness-panes';
+import { HARNESS_ROWS, HarnessInspector, HarnessListPane, HarnessPanes } from '../harness-panes';
 import { askJobPrompt, askPushPrompt, askRecordPrompt } from './checks-ask-prompt';
 import { ChecksDetail } from './ChecksDetail';
 import { ChecksPushTimes } from './ChecksPushTimes';
@@ -89,6 +92,7 @@ export function ChecksPathView({
   pushTimesRead,
   missedPlace = null,
   scrollKey = null,
+  listSeat = null,
   say,
 }: {
   report: HarnessReport;
@@ -109,6 +113,8 @@ export function ChecksPathView({
   missedPlace?: MissedPlace | null;
   /** Names the list pane's place while the person is on another screen; null keeps none. */
   scrollKey?: string | null;
+  /** In the title bar: where the press that brings the list stands on a narrow page. */
+  listSeat?: HTMLElement | null;
   say: Say;
 }) {
   const input = useMemo(() => checksPathInput(report, { editCount: edit.count, platform: hostPlatform() }), [report, edit.count]);
@@ -134,6 +140,8 @@ export function ChecksPathView({
     onStage(id);
   };
   const nothing = path.stages.every((entry) => entry.empty);
+  const folded = useFoldedList(selected === 'edit' || row !== null, HARNESS_ROWS);
+  const listId = useId();
 
   const askPrompt = row?.kind === 'job' ? askJobPrompt(row as JobRow, say) : null;
   const pushPrompt = selected === 'push' ? askPushPrompt(path, say) : null;
@@ -239,8 +247,9 @@ export function ChecksPathView({
       aria-labelledby={titleId}
       className="flex min-h-0 flex-1 flex-col [:lang(ja)_&]:break-keep [:lang(ko)_&]:break-keep"
     >
-      <HarnessPanes columns={nothing || !docked ? 'single' : 'inspector'}>
-        <HarnessListPane scrollKey={scrollKey}>
+      {listSeat && docked && !nothing ? createPortal(<PageListButton list={folded} controls={listId} name="hooks" count={current.count} />, listSeat) : null}
+      <HarnessPanes columns={nothing || !docked ? 'single' : 'inspector'} list={folded}>
+        <HarnessListPane id={listId} scrollKey={scrollKey}>
           {prelude}
           {header}
           {notices}

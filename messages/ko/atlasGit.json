@@ -310,6 +310,7 @@
   "files": {
     "title": "커밋 안 한 변경",
     "commit": "파일 {count, number}개 커밋",
+    "commitAndPush": "파일 {count, number}개 커밋하고 푸시",
     "newSince": "고르는 사이에 생김",
     "changedSince": "그새 바뀜",
     "partlyStaged": "제외 · 일부 스테이징",

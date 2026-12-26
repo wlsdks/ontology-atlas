@@ -18,8 +18,8 @@ import type { TeachAgent } from '../model/use-teach-folder';
 import { useSeconds } from './use-seconds';
 
 export const TERTIARY = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
-/** What is open, and from the wide window on the rules beside it. */
-export const COLUMNS = 'grid grid-cols-[minmax(0,40rem)] px-8 xl:grid-cols-[minmax(0,40rem)_15.5rem] xl:gap-x-10 xl:px-10 min-[100rem]:grid-cols-[minmax(0,45rem)_22.5rem] min-[100rem]:gap-x-12';
+/** What is open, and from the wide page on the rules beside it. */
+export const COLUMNS = 'grid grid-cols-[minmax(0,40rem)] px-8 @wide/page:grid-cols-[minmax(0,40rem)_15.5rem] @wide/page:gap-x-10 @wide/page:px-10 @min-[1536px]/page:grid-cols-[minmax(0,45rem)_22.5rem] @min-[1536px]/page:gap-x-12';
 export const FOCUS_RING = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 /** A field on this page is cut into the plane it stands on. */
 export const FIELD_GROUND = [

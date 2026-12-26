@@ -7,15 +7,14 @@
 export const CHAT_WIDTH_MIN = 320;
 /**
  * The width when nobody has dragged; 520 widens the composer box so both pickers read in full.
- * Only the ceiling of the default: `defaultChatWidth()` accounts for the window (`MAP_COMFORT_WIDTH`).
+ * Only the ceiling of the default: `defaultChatWidth()` accounts for the window (`MAP_MIN_WIDTH`).
  */
 export const CHAT_WIDTH_DEFAULT = 520;
 /**
- * The map width a default must leave, wider than `MAP_MIN_WIDTH`, which only a drag may not cross.
- * 540 keeps a relation caption drawing in a 1040px window.
+ * The narrowest page every screen folds for, the map with them, and the least a relation caption on the
+ * map needs in a 1040 window. Neither a drag nor a default crosses it.
  */
-export const MAP_COMFORT_WIDTH = 540;
-export const MAP_MIN_WIDTH = 480;
+export const MAP_MIN_WIDTH = 540;
 export const RAIL_WIDTH = 64;
 export const CHAT_WIDTH_STEP = 16;
 
@@ -31,15 +30,9 @@ export function clampChatWidth(width: number, viewportWidth: number): number {
   return Math.round(Math.min(Math.max(width, CHAT_WIDTH_MIN), maxChatWidth(viewportWidth)));
 }
 
-/**
- * The width to open at when nobody has chosen one. A stored width only meets `clampChatWidth`; a
- * default is our answer on an unseen screen, so it yields first: `CHAT_WIDTH_DEFAULT` while
- * `MAP_COMFORT_WIDTH` is left for the map, else what remains. The lower bound still wins.
- */
+/** The width to open at when nobody has chosen one: `CHAT_WIDTH_DEFAULT` while the page keeps `MAP_MIN_WIDTH`, else what remains. */
 export function defaultChatWidth(viewportWidth: number): number {
-  if (!Number.isFinite(viewportWidth)) return CHAT_WIDTH_DEFAULT;
-  const comfortable = viewportWidth - RAIL_WIDTH - MAP_COMFORT_WIDTH;
-  return clampChatWidth(Math.min(CHAT_WIDTH_DEFAULT, comfortable), viewportWidth);
+  return clampChatWidth(CHAT_WIDTH_DEFAULT, viewportWidth);
 }
 
 /**

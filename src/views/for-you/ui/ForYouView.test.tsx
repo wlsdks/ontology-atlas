@@ -23,6 +23,13 @@ import { GROUP_PAGE } from './ForYouQueue';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
+/** A wide page, which jsdom does not lay out: all of it stands but the button that brings the queue on a narrow one. */
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function offsetParent(this: HTMLElement) {
+    return this.closest('[data-testid="page-list-button"]') ? null : document.body;
+  });
+});
+
 afterEach(async () => {
   // Sonner unmounts a dismissed toast 200 ms after marking it removed; that must happen while the DOM still exists.
   await waitFor(() => expect(document.querySelector('[data-sonner-toast][data-removed="true"]')).toBeNull());

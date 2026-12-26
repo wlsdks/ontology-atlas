@@ -1,0 +1,20 @@
+import { DESTINATION_ADDRESS, type DestinationId } from '@/shared/config/destinations';
+import { screenPathOf } from '@/shared/lib/navigation/app-address';
+import { keepsRoute } from '@/shared/lib/navigation/nav-destination';
+
+/**
+ * The pages the app's talk stands beside: each folds for the width the panel leaves it. A page that docks a
+ * conversation of its own (the Library, a project, an organization's, Teach) or shows an agent's terminal
+ * (Work) is not one, so he is not there either.
+ */
+const PAGES = ['forYou', 'changes', 'git', 'architecture', 'agents'] as const satisfies readonly DestinationId[];
+const PAGE_PATHS = [...PAGES.map((page) => screenPathOf(DESTINATION_ADDRESS[page])), screenPathOf({ to: '/$locale/docs/' })];
+const MAP_PATHS = [screenPathOf(DESTINATION_ADDRESS.map), '/'];
+
+/** Where on a screen the talk and Moru stand: under the map's own row, or on a page's title bar; null where they have no place. */
+export type TalkPlace = 'map' | 'page';
+
+export function talkPlaceOf(path: string): TalkPlace | null {
+  if (MAP_PATHS.some((screen) => keepsRoute(screen, path))) return 'map';
+  return PAGE_PATHS.some((screen) => keepsRoute(screen, path)) ? 'page' : null;
+}

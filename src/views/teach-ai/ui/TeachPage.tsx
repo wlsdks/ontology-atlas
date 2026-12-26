@@ -89,6 +89,7 @@ function TeachFolderPage({ rootPath, folderStamp, brought }: { rootPath: string;
   // The open job says it of its own file, beside its rules.
   const notRead = state.notRead.filter((path) => adding || path !== work?.jobPath);
   const isFirst = works !== null && (adding || work === null);
+  const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
   const shown = works === null ? state.unread ? 'failed' : 'reading' : isFirst ? 'first' : 'job';
   const strip = useRef<HTMLDivElement>(null);
   const isOver = useOverflow(strip, works?.length ?? 0);
@@ -126,6 +127,7 @@ function TeachFolderPage({ rootPath, folderStamp, brought }: { rootPath: string;
         <PageHeaderBar
           frame="page"
           title={t('title')}
+          list={shown === 'job' && !atRest ? <span ref={setListSeat} className="contents" /> : null}
           door={acts.removed === null ? undefined : (
             <LastHandWriteLine className="max-w-96" label={t('undo.removedLine')} what={acts.removed} undoLabel={t('undo.press')} closeLabel={t('undo.letGo')} onUndo={undoLast} onLetGo={acts.letGo} />
           )}
@@ -164,7 +166,7 @@ function TeachFolderPage({ rootPath, folderStamp, brought }: { rootPath: string;
               className={cn('relative flex-none overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)]', atRest ? 'flex max-h-full flex-col' : 'h-full')}
             >
               {isFirst || !work ? <FirstScreen folder={folder} first={first} agent={agent} notRead={hasJobs ? [] : notRead} isAdding={work !== null} unlinked={works.filter((one) => hasFile(one) && one.work === null)} onChooseJob={(id, chosen) => void chooseJob(id, chosen)} onFill={acts.fillFirst} />
-                : <JobView key={work.id} folder={folder} work={work} who={state.who} agent={agent} rules={rules} />}
+                : <JobView key={work.id} folder={folder} work={work} who={state.who} agent={agent} rules={rules} listSeat={listSeat} />}
             </div>
           </div>
         )}
