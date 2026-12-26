@@ -43,7 +43,7 @@ terminals on the right, under
 - **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
   `Ctrl+Shift+Alt+B` on Linux), as do their two
   buttons in the title bar. In a window under 1288 px one of them stands at a
-  time. Folded, the title bar still names who waits longest and what ended in a
+  time, and with large text neither stands by itself where it would leave the middle too narrow to read. Folded, the title bar still names who waits longest and what ended in a
   terminal. A panel never opens by itself.
 - **Wait.** A task that asks turns amber and moves first, with the whole command
   it asks about, or its question. Of a command longer than 96 characters the row
@@ -51,7 +51,22 @@ terminals on the right, under
   the request it says to answer in the terminal. A press opens its terminal.
   While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
-- **Answer here.** What the agent asks stands over the top of its terminal, whole:
+- **The conversation.** The middle shows what was said to the agent and what it
+  said, as Markdown. The steps between two texts fold to one row of each kind
+  (files changed, commands, files read, other tools), which names only what was
+  not usual, such as `1 failed`. A press opens the steps, and what a step gave
+  back where that is kept. At the foot stands what the agent does now: the
+  command that runs with its age, **Working**, since when nothing was heard after
+  90 seconds, or when it finished with this turn's files. A question it asks has
+  its card there. **Conversation | Terminal** after the task's name, or `⌘J`
+  (`Ctrl+Shift+J` on Linux), turns to the agent's terminal and back; it sends and
+  ends nothing, and each terminal keeps its choice until it is closed. Earlier
+  parts load on the way up. A part Atlas did not hear is said to be missing, and
+  a state it does not know is left out. Until Claude Code's first question about
+  the folder is answered, and where its conversation cannot be heard, the
+  terminal stands there with one line that says so. Nothing is typed here yet:
+  the next message goes into the terminal.
+- **Answer here.** What the agent asks stands over the top of its terminal, or at the foot of its conversation, whole:
   a command one step a line, an edit as changed lines with a line end that alone
   changes said in words, a file's text, a plan (as its source where Markdown
   would leave a letter out), or its questions with their options and a line for
@@ -74,7 +89,7 @@ terminals on the right, under
   Atlas asks when something happened, at most every 5 seconds while files change.
   A folder it cannot read, such as during a merge, gets its reason, not a zero.
 - **What changed in a file.** A press on a file shows its changed lines over the
-  top of the agent's terminal, which keeps its size. `←` and `→` go to the file
+  top of the agent's terminal, which keeps its size, or over its conversation and not over its foot. `←` and `→` go to the file
   before and after, `Esc` closes. Typing beside it works while the agent has
   finished; Enter closes it. While the agent works, asks or its state is not
   known, turning to the terminal closes it; the file's head says so, as a button.
