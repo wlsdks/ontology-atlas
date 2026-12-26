@@ -1,4 +1,4 @@
-import type { AskedQuestion, Brief, Does, LineBody, Step, StepState, TalkLine, TalkTurn, TalkView } from '@/shared/contract/task-asks';
+import type { AnswerGiven, AskedQuestion, Brief, Does, LineBody, Step, StepState, TalkLine, TalkTurn, TalkView } from '@/shared/contract/task-asks';
 
 export type StepBody = Extract<LineBody, { kind: 'step' }>;
 export type StepLine = TalkLine & { body: StepBody };
@@ -27,7 +27,9 @@ export type TalkRow =
   | { kind: 'words'; id: string; text: string }
   | { kind: 'steps'; id: string; kinds: readonly StepsOfKind[] }
   | { kind: 'picks'; id: string; picks: readonly { question: string; answer: string }[] }
-  | { kind: 'record'; id: string; said: 'refused' | 'planKept' | 'asked'; about: string; isBackInTerminal: boolean }
+  | { kind: 'record'; id: string; said: 'refused' | 'asked'; about: string; isBackInTerminal: boolean }
+  /** `became` is `asked` where nobody can tell what was answered. */
+  | { kind: 'plan'; id: string; became: 'planAllowed' | 'planKept' | 'asked'; about: string; plan: string; isBackInTerminal: boolean }
   /** `from` and `to` are the times it lies between, as far as they are known. */
   | { kind: 'gap'; id: string; from: string | null; to: string | null };
 
@@ -93,16 +95,25 @@ const picksOf = (questions: readonly AskedQuestion[], picked: readonly (readonly
 
 type AnswerBody = Extract<LineBody, { kind: 'answer' }>;
 
+/** Of a plan answered in the terminal, the step it was asked for tells the answer: it goes through only with a yes. */
+function planBecame(answer: AnswerGiven, step: StepState | undefined): 'planAllowed' | 'planKept' | 'asked' {
+  if (answer.kind === 'allowed' || step === 'done') return 'planAllowed';
+  return answer.kind === 'refused' || step === 'refused' ? 'planKept' : 'asked';
+}
+
 /** What stays of a question that is over. An allowed one leaves its step alone. */
-function answerRows(id: string, { asked, answer }: AnswerBody): TalkRow[] {
+function answerRows(id: string, { asked, answer, step }: AnswerBody, stateOf: ReadonlyMap<string, StepState>): TalkRow[] {
   const about = aboutBrief(asked);
+  const said = (reason: string): TalkRow[] => (reason.trim() === '' ? [] : [{ kind: 'person', id: `${id} reason`, text: reason }]);
+  if (asked.kind === 'plan') {
+    const became = planBecame(answer, step === null ? undefined : stateOf.get(step));
+    const plan: TalkRow = { kind: 'plan', id, became, about, plan: asked.plan, isBackInTerminal: became === 'asked' && answer.kind === 'elsewhere' };
+    return answer.kind === 'refused' ? [plan, ...said(answer.reason)] : [plan];
+  }
   switch (answer.kind) {
     case 'allowed': return [];
     case 'chose': return asked.kind === 'choice' ? [{ kind: 'picks', id, picks: picksOf(asked.questions, answer.picked) }] : [];
-    case 'refused': {
-      const reason: TalkRow[] = answer.reason.trim() === '' ? [] : [{ kind: 'person', id: `${id} reason`, text: answer.reason }];
-      return [{ kind: 'record', id, said: asked.kind === 'plan' ? 'planKept' : 'refused', about, isBackInTerminal: false }, ...reason];
-    }
+    case 'refused': return [{ kind: 'record', id, said: 'refused', about, isBackInTerminal: false }, ...said(answer.reason)];
     case 'elsewhere': return [{ kind: 'record', id, said: 'asked', about, isBackInTerminal: true }];
     case 'unknown': return [{ kind: 'record', id, said: 'asked', about, isBackInTerminal: false }];
   }
@@ -118,10 +129,11 @@ function wordsRows(id: string, saidAt: string | null, { text, heard }: Extract<L
 }
 
 /** Whether the row of the answer says what became of the step it was asked for. */
-const tellsOfStep = ({ asked, answer }: AnswerBody): boolean => answer.kind === 'refused' || answer.kind === 'chose' || (answer.kind === 'elsewhere' && asked.kind === 'choice');
+const tellsOfStep = ({ asked, answer }: AnswerBody): boolean => asked.kind === 'plan' || answer.kind === 'refused' || answer.kind === 'chose' || (answer.kind === 'elsewhere' && asked.kind === 'choice');
 
 function rowsOf(lines: readonly TalkLine[], turn: TalkTurn | undefined): TalkRow[] {
   const told = new Set(lines.flatMap(({ body }) => (body.kind === 'answer' && body.step !== null && tellsOfStep(body) ? [body.step] : [])));
+  const stateOf = new Map(lines.flatMap(({ id, body }) => (body.kind === 'step' ? [[id, body.state] as const] : [])));
   const rows: TalkRow[] = [];
   let stretch: { id: string; steps: StepLine[] } | null = null;
   const close = () => {
@@ -139,7 +151,7 @@ function rowsOf(lines: readonly TalkLine[], turn: TalkTurn | undefined): TalkRow
     const own: TalkRow[] =
       body.kind === 'person' ? [{ kind: 'person', id, text: body.text }]
       : body.kind === 'words' ? wordsRows(id, saidAt, body, turn)
-      : body.kind === 'answer' ? answerRows(id, body)
+      : body.kind === 'answer' ? answerRows(id, body, stateOf)
       : [{ kind: 'gap', id, from: body.sinceAt, to: saidAt }];
     if (own.length === 0) continue;
     close();

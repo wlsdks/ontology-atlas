@@ -38,6 +38,7 @@ import { TaskStage } from './TaskStage';
 import { lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { useTaskChanges } from './use-task-changes';
 import { WorkList } from './WorkList';
+import { pageAsks } from './answer/page-asks';
 import { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
 
 /** From the conversation to its terminal and back; with Control alone the letter belongs to the program. */
@@ -179,6 +180,15 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const agent = shown?.kind === 'task' && !reading && monitor.sessionList === 'read' ? (shown.session?.agent ?? null) : null;
   const agentTalk = useAgentTalk({ task: task?.id ?? null, terminal: agentId ?? null, isRunning: (task && agentTerminalOf(task)?.isRunning) === true, isListed: shown?.session?.agent.isListed === true });
   const isInTalk = agentTalk.place === 'talk';
+  const heardHere = agentTalk.offer === 'both' ? agentId : null;
+  useEffect(() => {
+    if (heardHere) desk.sawBegin([heardHere]);
+  }, [desk, heardHere]);
+  useEffect(() => {
+    const look = () => desk.sawBegin(pageAsks.read().asks.map(({ terminal }) => terminal));
+    look();
+    return pageAsks.subscribe(look);
+  }, [desk]);
   const canChoosePlace = agentTalk.offer === 'both' || agentTalk.offer === 'waits';
   useTypingShortcuts([{ combo: placeKey(), inFields: true, disabled: !canChoosePlace, onFire: () => agentTalk.choose(isInTalk ? 'terminal' : 'talk') }]);
   const file = useOpenFile({ task, agent, desk, enterAtMs: state.enterAtMs[agentId ?? ''], list: changes, paths, panelRef: resultRef, nameRef: nameButton, isInTalk });

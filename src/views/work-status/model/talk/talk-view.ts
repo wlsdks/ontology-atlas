@@ -64,3 +64,11 @@ export function withEarlier(view: TalkView, before: EarlierLines): TalkView {
   const known = new Set(view.turns.map(({ id }) => id));
   return { ...view, earlier: before.earlier, lines: [...before.lines, ...view.lines], turns: [...before.turns.filter(({ id }) => !known.has(id)), ...view.turns] };
 }
+
+/** Whether the person said something since `before`, at the end of what it held and not in an earlier part that came. */
+export function hasSaidMore(before: Pick<TalkView, 'lines'>, { lines }: Pick<TalkView, 'lines'>): boolean {
+  const isPersons = ({ body }: TalkLine) => body.kind === 'person';
+  const last = lines.findLastIndex(isPersons);
+  if (last < 0 || lines[last]!.id === before.lines.findLast(isPersons)?.id) return false;
+  return last > lines.findIndex(({ id }) => id === before.lines[0]?.id);
+}

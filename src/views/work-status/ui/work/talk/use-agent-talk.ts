@@ -4,7 +4,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import { call } from '@/shared/lib/atlas-client/call';
 import { openStream } from '@/shared/lib/atlas-client/open-stream';
 
-import { createPlaceChoice, talkOffer, type TalkOffer, type TalkPlace } from '../../../model/talk/talk-place';
+import { createPlaceChoice, hearingOf, talkOffer, type TalkOffer, type TalkPlace } from '../../../model/talk/talk-place';
 import { createTaskTalk, type TaskTalk } from '../../../model/talk/task-talk';
 
 /** Which agent's conversation: each of a task has one of its own. */
@@ -40,10 +40,7 @@ export function useAgentTalk({ task, terminal, isRunning, isListed }: { task: st
   // A browser has no agents.
   const of = useMemo(() => (task !== null && terminal !== null && isTauri() ? { task, terminal } : null), [task, terminal]);
   const talk = useMemo(() => of && openTalk(of), [of]);
-  const hears = useSyncExternalStore(talk?.subscribe ?? NOTHING_TO_HEAR, () => {
-    const now = talk?.read();
-    return !now ? 'unread' : now.isUnread ? 'unread' : (now.talk?.hears ?? null);
-  });
+  const hears = useSyncExternalStore(talk?.subscribe ?? NOTHING_TO_HEAR, () => (talk ? hearingOf(talk.read()) : 'unread'));
   const chosen = useSyncExternalStore(places.subscribe, () => places.of(terminal));
   const offer = talkOffer(hears, { isRunning, isListed });
   return { offer, place: offer === 'both' || offer === 'waits' ? chosen : 'terminal', choose: (place) => terminal !== null && places.choose(terminal, place), of, talk };

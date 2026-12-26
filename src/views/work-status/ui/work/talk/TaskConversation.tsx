@@ -10,6 +10,7 @@ import { ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane'
 import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 
 import { createTalkGroups } from '../../../model/talk/talk-rows';
+import { hasSaidMore } from '../../../model/talk/talk-view';
 import type { TaskTalk } from '../../../model/talk/task-talk';
 import { shownInTalk, TaskAnswer, type TaskAnswerView } from '../answer/TaskAnswer';
 import { FOCUS_CLASS } from '../work-classes';
@@ -90,6 +91,12 @@ export default function TaskConversation({ of, talk: store, name, isShown, answe
     look();
     loadEarlier();
   }, [isHere, isShown, restore, stay, look, loadEarlier, store, of, scrollerRef, columnRef]);
+  // Whoever writes goes on at the end, wherever they read before.
+  const heldBefore = useRef<TalkView | null>(null);
+  useEffect(() => {
+    if (heldBefore.current && talk && hasSaidMore(heldBefore.current, talk)) follow();
+    heldBefore.current = talk;
+  }, [talk, follow]);
   const answered = talk && answerOf(talk);
   useEffect(() => {
     if (isShown && answered) seenAnswers.set(of.terminal, answered);

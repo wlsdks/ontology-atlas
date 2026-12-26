@@ -61,7 +61,28 @@ describe('a question that is over', () => {
 
   it('says that one went back to the terminal, and nothing where nobody knows', () => {
     expect(rowsOf(answered(leave('git push'), { kind: 'elsewhere' }))).toMatchObject([{ said: 'asked', isBackInTerminal: true }]);
-    expect(rowsOf(answered({ kind: 'plan', plan: '# Move the rule\n\nText' }, { kind: 'unknown' }))).toMatchObject([{ said: 'asked', about: 'Move the rule', isBackInTerminal: false }]);
+    expect(rowsOf(answered({ kind: 'plan', plan: '# Move the rule\n\nText' }, { kind: 'unknown' }))).toMatchObject([{ kind: 'plan', became: 'asked', about: 'Move the rule', isBackInTerminal: false }]);
+  });
+});
+
+describe('a plan the person was asked about', () => {
+  const plan: Brief = { kind: 'plan', plan: '# Move the rule\n\nText' };
+  const of = (answer: AnswerGiven, state: Parameters<typeof did>[1]) => rowsOf(did({ tool: 'ExitPlanMode', does: 'other' }, state), answered(plan, answer, 'l0'));
+
+  it.each([
+    ['allowed here', { kind: 'allowed' }, 'done', 'planAllowed'],
+    ['answered in the terminal, and its step went through', { kind: 'elsewhere' }, 'done', 'planAllowed'],
+    ['answered in the terminal, and its step was refused', { kind: 'elsewhere' }, 'refused', 'planKept'],
+  ] as const)('is told with its text and without its step: %s', (_how, answer, state, became) => {
+    expect(of(answer, state)).toEqual([{ kind: 'plan', id: 'l1', became, about: 'Move the rule', plan: '# Move the rule\n\nText', isBackInTerminal: false }]);
+  });
+
+  it('is told with the words it was sent back with', () => {
+    expect(of({ kind: 'refused', reason: 'Tests first.' }, 'refused')).toMatchObject([{ kind: 'plan', became: 'planKept' }, { kind: 'person', text: 'Tests first.' }]);
+  });
+
+  it('is told as asked while nobody can tell the answer', () => {
+    expect(of({ kind: 'elsewhere' }, 'runs')).toMatchObject([{ became: 'asked', isBackInTerminal: true }]);
   });
 });
 

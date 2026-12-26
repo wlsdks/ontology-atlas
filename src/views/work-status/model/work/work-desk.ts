@@ -546,6 +546,10 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       if (isSame(startingSinceMs, state.startingSinceMs) && begun.size === state.begun.size && reopened === state.reopened) return;
       set({ startingSinceMs, begun, reopened });
     },
+    /** Something of these terminals was heard, so their first question was answered, whatever Monitor reads. */
+    sawBegin(terminals: readonly string[]) {
+      if (terminals.some((id) => !state.begun.has(id))) set({ begun: new Set([...state.begun, ...terminals]) });
+    },
     sawEnd(id: string) {
       if (!state.seenEnds.has(id)) set({ seenEnds: new Set(state.seenEnds).add(id) });
     },
