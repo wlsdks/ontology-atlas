@@ -47,6 +47,7 @@ impl Asked<'_> {
             listed: self.listed,
             arguments,
             atlas_server,
+            hand_server: None,
         };
         let mandate = if self.placed == Placed::FixWorktree {
             mandate_within(Within::FixWorktree)

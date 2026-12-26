@@ -1,7 +1,6 @@
-//! Who signed a running program, and which program holds the other end of a Unix socket: the Security
-//! framework's checks, asked by the audit token the kernel gives, never by a process id or a path.
+//! Who signed a running program: the Security framework's checks, asked by the audit token the kernel
+//! gives, never by a process id or a path.
 
-use std::os::fd::{AsRawFd as _, BorrowedFd};
 use std::ptr::NonNull;
 
 use objc2_core_foundation::{
@@ -13,43 +12,12 @@ use objc2_security::{
     kSecCodeInfoIdentifier, kSecCodeInfoStatus, kSecGuestAttributeAudit,
 };
 
+use crate::macos::peer_token::AuditToken;
+
 /// `CS_RUNTIME` in `<kern/cs_blobs.h>`: the hardened runtime is on, so no library is inserted.
 const HARDENED: u32 = 0x1_0000;
 /// `CS_GET_TASK_ALLOW`: another program may take over its memory.
 const LETS_OTHERS_IN: u32 = 0x4;
-
-/// `audit_token_t`: a process, its user, and a number that changes when it becomes another program.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct AuditToken([u32; 8]);
-
-impl AuditToken {
-    /// `audit_token_to_pid`.
-    pub(crate) const fn pid(self) -> u32 {
-        self.0[5]
-    }
-
-    fn bytes(self) -> Vec<u8> {
-        self.0.into_iter().flat_map(u32::to_ne_bytes).collect()
-    }
-}
-
-/// The process that used the other end of `socket` last. `None` once that process is gone.
-pub(crate) fn peer_token(socket: BorrowedFd<'_>) -> Option<AuditToken> {
-    let mut token = [0_u32; 8];
-    let whole = libc::socklen_t::try_from(size_of_val(&token)).ok()?;
-    let mut size = whole;
-    // SAFETY: the buffer is one `audit_token_t`, eight plain integers, and the call is told its size.
-    let status = unsafe {
-        libc::getsockopt(
-            socket.as_raw_fd(),
-            libc::SOL_LOCAL,
-            libc::LOCAL_PEERTOKEN,
-            token.as_mut_ptr().cast(),
-            &raw mut size,
-        )
-    };
-    (status == 0 && size == whole).then_some(AuditToken(token))
-}
 
 /// What a running program's signature says, after macOS found it unbroken.
 #[derive(Clone, Debug, PartialEq, Eq)]

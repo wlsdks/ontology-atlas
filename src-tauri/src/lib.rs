@@ -328,7 +328,10 @@ fn register_operations<R: tauri::Runtime>(
         &acp::session::hosted_agents::HostedAgents::of(app),
     );
     let desk = hand_desk(app);
-    app.manage(compositions::hand_in_talks::hand_for(&desk));
+    app.manage(compositions::hand_in_talks::hand_for(&desk, {
+        let app = app.clone();
+        move || agent_setup::program_for_agents(&app)
+    }));
     mac_hand::operations::register(catalogue, &desk);
     workarounds::operations::register(
         catalogue,
@@ -757,6 +760,7 @@ pub fn run() {
                     #[cfg(target_os = "macos")]
                     isolation::end_copy_at_start(&app_data);
                     terminal_host::Terminals::clear_what_a_crash_left();
+                    compositions::hand_in_talks::clear_what_a_crash_left();
                     install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);

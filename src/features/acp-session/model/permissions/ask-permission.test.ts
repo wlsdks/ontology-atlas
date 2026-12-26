@@ -141,6 +141,39 @@ describe('a write asked about a second time', () => {
   });
 });
 
+describe('a use of the hand', () => {
+  const use: AcpPermissionRequest = {
+    ...edit(''), requestId: 9, sessionId: 's-1', toolName: 'mcp__atlas-hand__press', toolKind: 'other', filePath: null, rawInput: { app: 'Calendar' },
+  };
+
+  it('goes without a card or a restore point where what it does may, and says nothing as if a file were written', async () => {
+    undo.ready = false;
+    writeRule.answer = () => ({ kind: 'uses-hand' });
+    const { value, events, pending } = session(MAC_ROOT, null, {});
+    expect(await askPermission(use, value)).toBe('allow');
+    expect([events, pending]).toEqual([[], []]);
+  });
+
+  it('asks where every write does, without speaking of a restore point', async () => {
+    undo.ready = false;
+    writeRule.answer = () => ({ kind: 'uses-hand' });
+    const { value, events, pending } = session(MAC_ROOT, null, { writesWithoutCard: false });
+    const answer = askPermission(use, value);
+    await vi.waitFor(() => expect(pending).toHaveLength(1));
+    pending[0].resolve('reject');
+    await answer;
+    expect(events).toEqual([]);
+  });
+
+  it('is refused in a turn that only reads, and the chat says that is why', async () => {
+    writeRule.answer = () => ({ kind: 'refuses-hand' });
+    const { value, events, pending } = session(MAC_ROOT, null, {});
+    expect(await askPermission(use, value)).toBeNull();
+    expect(events).toEqual([expect.objectContaining({ kind: 'notice', text: 'auto-refused', detail: 'mcp__atlas-hand__press', because: { heldBack: 'reads-only' } })]);
+    expect(pending).toEqual([]);
+  });
+});
+
 describe('a document that fits the shape is then any other vault Markdown write', () => {
   it('applies without a card, said as any write applied without review, when writes may and undo is ready', async () => {
     const { value, events, pending } = session(MAC_ROOT, judging([]));

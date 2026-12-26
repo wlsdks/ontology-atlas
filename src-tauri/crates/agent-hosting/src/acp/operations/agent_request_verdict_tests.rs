@@ -157,6 +157,38 @@ fn a_command_goes_when_it_only_reads_the_folder() {
     }
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn an_act_of_the_hand_goes_unless_its_turn_only_reads() {
+    use crate::acp::session::hand_server::tests::{Chat, turn};
+
+    let vault = vault("hand");
+    let answers = |limit: &str, tool: &str| {
+        let chat = Chat::in_folder(&vault);
+        chat.prompts(1, turn(limit));
+        let page = page_of(
+            Running {
+                sessions: chat.sessions,
+                ..Running::default()
+            },
+            &vault,
+        );
+        let call = json!({
+            "sessionId": Chat::ID,
+            "tool": format!("mcp__atlas-hand__{tool}"),
+            "toolKind": "other",
+            "arguments": r#"{"app":"Notes"}"#,
+        });
+        page.reply_to(ASKED, &edit(&vault, "a.md", &call)).unwrap()
+    };
+    let looks = json!({ "kind": "reads", "place": "an-app" });
+    assert_eq!(answers("follows", "press"), json!({ "kind": "uses-hand" }));
+    assert_eq!(answers("follows", "look"), looks);
+    let refuses = json!({ "kind": "refuses-hand" });
+    assert_eq!(answers("reads-only", "press"), refuses);
+    assert_eq!(answers("reads-only", "look"), looks);
+}
+
 #[cfg(unix)]
 #[test]
 fn an_edit_in_a_fix_goes_though_nobody_opened_its_folder() {

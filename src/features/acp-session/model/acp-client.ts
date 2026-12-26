@@ -4,6 +4,7 @@
  * Never pick `allow_always` for the user (it grants the directory); what goes without asking is decided in Rust.
  */
 
+import type { HandTurn } from '@/shared/contract/acp';
 import { atlasToolMode } from './permissions/atlas-tool-policy';
 import {
   createMcpToolCorrelation,
@@ -21,7 +22,8 @@ import type { HostedVerdict } from '@/shared/contract/acp';
 import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
 export interface AcpTransport {
-  send(line: string): void | Promise<void>;
+  /** `handTurn` comes with a prompt alone. */
+  send(line: string, handTurn?: HandTurn): void | Promise<void>;
   subscribe(onLine: (line: string) => void): () => void;
 }
 
@@ -90,7 +92,7 @@ export interface AcpClient {
     /** Sent as `session/new`'s `_meta`, beside the system prompt's when that travels there too. */
     meta?: Record<string, unknown> | null;
   }): Promise<{ sessionId: string; choices: AcpSessionChoices }>;
-  prompt(sessionId: string, blocks: unknown[]): Promise<{ stopReason?: string }>;
+  prompt(sessionId: string, blocks: unknown[], handTurn?: HandTurn): Promise<{ stopReason?: string }>;
   cancel(sessionId: string): Promise<void>;
   /** `[]` when the agent offers no listing; rejects when it offers one and the read failed. */
   listSessions(cwd: string): Promise<AcpSessionSummary[]>;
@@ -145,10 +147,10 @@ export function createAcpClient(
   let disposed = false;
 
   // Failures are reported, not dropped: `void` would not catch a rejection after the adapter died.
-  const send = (payload: unknown): Promise<void> => {
+  const send = (payload: unknown, handTurn?: HandTurn): Promise<void> => {
     try {
       // A synchronous transport records the line in the same tick; the local bridge's request/response ordering relies on it.
-      return Promise.resolve(transport.send(JSON.stringify(payload)));
+      return Promise.resolve(transport.send(JSON.stringify(payload), handTurn));
     } catch (error) {
       return Promise.reject(error);
     }
@@ -165,6 +167,7 @@ export function createAcpClient(
     method: string,
     params: unknown,
     timeoutMs = CALL_TIMEOUT_MS,
+    handTurn?: HandTurn,
   ): Promise<Record<string, unknown>> => {
     const id = nextId++;
     return new Promise((resolve, reject) => {
@@ -193,7 +196,7 @@ export function createAcpClient(
         },
         extend: arm,
       });
-      void send({ jsonrpc: '2.0', id, method, params }).catch((error: unknown) => {
+      void send({ jsonrpc: '2.0', id, method, params }, handTurn).catch((error: unknown) => {
         handlers.onProtocolNotice?.(`send-failed: ${String(error)}`);
         const waiting = pending.get(id);
         if (!waiting) return;
@@ -403,12 +406,12 @@ export function createAcpClient(
       if (!sessionId) throw new Error('session/new response missing sessionId');
       return openedAs(sessionId, result, since);
     },
-    prompt: async (sessionId, blocks) => {
+    prompt: async (sessionId, blocks, handTurn) => {
       /*
        * A turn gets no time limit: an agent sweeping a codebase can take minutes, and the screen keeps saying
        * what is happening. The handshake and queries must answer promptly, so the ceiling applies to them.
        */
-      const result = await call('session/prompt', { sessionId, prompt: blocks }, 0);
+      const result = await call('session/prompt', { sessionId, prompt: blocks }, 0, handTurn);
       return { stopReason: typeof result.stopReason === 'string' ? result.stopReason : undefined };
     },
     cancel: async (sessionId) => {

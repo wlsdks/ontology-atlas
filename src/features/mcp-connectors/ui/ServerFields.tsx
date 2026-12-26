@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 
-import { connectorProblems, type ConnectorProblem, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
+import { connectorProblems, isOfName, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import type { ConnectorWriteResult } from '@/shared/lib/connectors/connector-store';
 
 import { lineOf, lineProblem, secretsGiven } from '../model/connector-line';
@@ -9,9 +9,6 @@ import { useOneSave } from '../model/use-one-save';
 import type { MovesToken } from '../model/variable-keychain';
 import { SavedField } from './SavedField';
 import { VariableFields } from './VariableFields';
-
-const isOfName = (problem: ConnectorProblem): problem is 'name-empty' | 'name-not-unique' =>
-  problem === 'name-empty' || problem === 'name-not-unique';
 
 export interface ServerFieldsProps extends MovesToken {
   siblings: readonly ConnectorRecord[];
