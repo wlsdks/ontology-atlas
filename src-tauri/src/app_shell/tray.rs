@@ -5,6 +5,7 @@ mod clock;
 mod one_line;
 mod panel;
 mod rows;
+mod spelled_out;
 mod words;
 
 use std::cell::RefCell;
@@ -21,7 +22,7 @@ use self::panel::{Ask, Host};
 use self::rows::{Item, Picture, Shown};
 use self::words::Language;
 use super::closed_window::Kept;
-use super::control_tower;
+use super::control_tower::{self, Asking};
 use super::deep_link::{keep_session, keep_session_setting};
 use super::quit::ask_to_quit;
 use super::quit_when_done;
@@ -76,10 +77,11 @@ fn language() -> Language {
 }
 
 /// `leaves`: Atlas ends once no agent works.
-pub(crate) fn appearance(standing: &Standing, leaves: bool) -> Appearance {
+pub(super) fn appearance(standing: &Standing, asking: &Asking, leaves: bool) -> Appearance {
+    let shown = rows::shown(standing, asking, leaves);
     Appearance {
-        item: rows::item(standing, language()),
-        shown: rows::shown(standing, leaves),
+        item: rows::item(standing, &shown, language()),
+        shown,
     }
 }
 
@@ -99,7 +101,7 @@ pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
 /// Puts the item there. It keeps nothing alive after quit, and gives the page no permission for the
 /// menu bar.
 pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
-    let nothing_yet = appearance(&Standing::before_any_look(), false);
+    let nothing_yet = appearance(&Standing::before_any_look(), &Asking::default(), false);
     let tray = TrayIconBuilder::with_id(NATIVE_TRAY_ID)
         .icon_templated(picture(nothing_yet.item.picture))
         .tooltip(&nothing_yet.item.spoken)

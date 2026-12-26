@@ -32,6 +32,7 @@ fn session(agent: &str, project: &str, worktree: Option<&str>, state: State) -> 
             process: 7,
             started_at_ms: 1,
         }),
+        task: None,
     }
 }
 
@@ -42,6 +43,7 @@ fn nothing() -> Shown {
         others: vec![],
         works: vec![],
         idle: vec![],
+        sessions: std::collections::BTreeMap::new(),
         leaves: false,
     }
 }

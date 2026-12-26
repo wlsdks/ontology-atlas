@@ -2,26 +2,52 @@
 //! `tower-watch` decides when to look; here it gets what it reads.
 
 mod long_waits;
+mod who_asks;
 
 use std::path::{Path, PathBuf};
 use std::pin::pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Instant, SystemTime};
 
 use atlas_contract::Moment;
+use futures_util::StreamExt as _;
 use futures_util::future::{Either, select};
-use tauri::{AppHandle, Manager, Wry};
+use futures_util::stream;
+use tauri::{AppHandle, Manager, State, Wry};
 use tauri_plugin_notification::Notification;
 use tokio::sync::{Notify, oneshot, watch};
 use tokio::time::timeout_at;
 use tower_watch::{NotAsked, Standing, Surroundings, ToldHome, TowerWatch};
 
 use self::long_waits::LongWaits;
+pub(super) use self::who_asks::Asking;
+use self::who_asks::WhoAsks;
+use super::asks_of_tasks::{AsksOfTasks, Request};
 use super::closed_window::{leaves, tells_of_waits};
 use super::tray::{self, Appearance, Notice};
 
 /// Has the item and its panel drawn anew.
 struct DrawsAgain(Arc<Notify>);
+
+/// Terminals whose agent got its answer in the panel, for the watch to take.
+#[derive(Default)]
+struct Answered(Mutex<Vec<String>>);
+
+impl Answered {
+    fn held(&self) -> MutexGuard<'_, Vec<String>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// The agent of that terminal waits for the person no more, whatever an older list says of it.
+pub(super) fn was_answered(app: &AppHandle, terminal: String) {
+    app.state::<Answered>().held().push(terminal);
+    draws_again(app);
+}
+
+pub(super) fn asks(app: &AppHandle) -> State<'_, AsksOfTasks> {
+    app.state::<AsksOfTasks>()
+}
 
 pub(super) fn draws_again(app: &AppHandle) {
     if let Some(draws) = app.try_state::<DrawsAgain>() {
@@ -113,12 +139,24 @@ impl Surroundings for Sources {
     }
 }
 
+/// What the watch hears of next.
+enum News {
+    /// The tower's answer, or what is to be drawn beside it.
+    Drawn,
+    Asks(Vec<Request>),
+    NobodyAsksAnyMore,
+    Over,
+}
+
 /// Watches until Atlas ends. The menu bar shows what is known now, and each change of it.
-pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
+pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks: AsksOfTasks) {
     let (when_switched, when_opened) = (sources.when_switched, sources.when_opened);
     let is_in_front = sources.is_in_front;
     let runtime = tauri::async_runtime::handle();
     let settings = sources.settings();
+    let mut requests = (asks_of_tasks.follow)(app);
+    app.manage(asks_of_tasks);
+    app.manage(Answered::default());
     let watch = Arc::new(TowerWatch::start(runtime.inner(), &settings, sources));
     let switched = Arc::clone(&watch);
     when_switched(Box::new(move || switched.look_again(Instant::now())));
@@ -136,6 +174,7 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
     tauri::async_runtime::spawn(async move {
         let mut shown: Option<Appearance> = None;
         let mut long_waits = LongWaits::default();
+        let mut who_asks = WhoAsks::default();
         loop {
             let standing = standings.borrow_and_update().clone();
             // Counted whether or not one is wanted, so that a switch turned on tells nothing of old.
@@ -147,7 +186,13 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
                     }
                 }
             }
-            let now = tray::appearance(&standing, leaves(&app).is_some());
+            for terminal in app.state::<Answered>().held().drain(..) {
+                who_asks.was_answered(terminal, Instant::now());
+            }
+            let asking = who_asks.known(&standing, last_look_began(&app), |terminal| {
+                (asks(&app).programs_in)(&app, terminal)
+            });
+            let now = tray::appearance(&standing, &asking, leaves(&app).is_some());
             if shown.as_ref() != Some(&now) {
                 let (tells, told) = oneshot::channel();
                 let (shown_in, next) = (app.clone(), now.clone());
@@ -161,18 +206,34 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
                 }
                 shown = Some(now);
             }
-            let next = pin!(standings.changed());
-            let again = pin!(draws_again.notified());
-            let news = select(next, again);
-            let ended = match long_waits.due_at(Instant::now()) {
+            let news = async {
+                let (changes, drawn_again) =
+                    (pin!(standings.changed()), pin!(draws_again.notified()));
+                let drawn = select(changes, drawn_again);
+                match select(drawn, requests.next()).await {
+                    Either::Left((Either::Left((Err(_), _)), _)) => News::Over,
+                    Either::Left(_) => News::Drawn,
+                    Either::Right((Some(now), _)) => News::Asks(now),
+                    Either::Right((None, _)) => News::NobodyAsksAnyMore,
+                }
+            };
+            let now = Instant::now();
+            let due = [long_waits.due_at(now), who_asks.due_at(now)];
+            let news = match due.into_iter().flatten().min() {
                 Some(due) => match timeout_at(due.into(), news).await {
                     Ok(news) => news,
                     Err(_) => continue,
                 },
                 None => news.await,
             };
-            if let Either::Left((Err(_), _)) = ended {
-                return;
+            match news {
+                News::Drawn => {}
+                News::Asks(now) => who_asks.hears(now),
+                News::NobodyAsksAnyMore => {
+                    who_asks.hears(vec![]);
+                    requests = stream::pending().boxed();
+                }
+                News::Over => return,
             }
         }
     });

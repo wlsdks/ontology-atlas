@@ -4773,6 +4773,7 @@ dependencies = [
  "gray-area",
  "hardened-git",
  "icu_collator",
+ "icu_properties",
  "icu_provider",
  "log",
  "machine-calls",

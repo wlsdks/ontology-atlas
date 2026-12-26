@@ -17,24 +17,24 @@ pub(crate) struct TaskAsksInput {}
 /// The id the task has in the list of started work.
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct AskingTask(String);
+pub(crate) struct AskingTask(pub(crate) String);
 
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct AskingTerminal(String);
+pub(crate) struct AskingTerminal(pub(crate) String);
 
 /// One request of a task's agent that waits for the person.
 #[wire(output)]
 #[derive(Clone)]
 pub(crate) struct TaskAsk {
-    id: ItemKey,
-    task: AskingTask,
+    pub(crate) id: ItemKey,
+    pub(crate) task: AskingTask,
     /// The terminal the same question stands on.
-    terminal: AskingTerminal,
-    asked_at: Option<Moment>,
+    pub(crate) terminal: AskingTerminal,
+    pub(crate) asked_at: Option<Moment>,
     /// The whole path of the folder the agent works in, where that is not in the task's folder.
-    elsewhere: Option<String>,
-    what: Arc<Wanted>,
+    pub(crate) elsewhere: Option<String>,
+    pub(crate) what: Arc<Wanted>,
 }
 
 /// How the agent of one terminal stands, without a word of what it said.
@@ -54,7 +54,7 @@ pub(crate) struct AgentStanding {
 #[derive(Clone, Default)]
 pub(crate) struct TaskAsksSnapshot {
     /// The one that came first, first.
-    asks: Vec<TaskAsk>,
+    pub(crate) asks: Vec<TaskAsk>,
     /// Of every terminal whose agent can be heard, the one opened first first.
     standings: Vec<AgentStanding>,
 }

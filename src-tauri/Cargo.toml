@@ -437,6 +437,9 @@ tauri-plugin-notification = "2.8.1"
 # views, colours, fonts and events of the same crate. The native file panels come from `rfd`,
 # which enables its own AppKit panel features.
 [target.'cfg(target_os = "macos")'.dependencies]
+# Which characters hide or turn a text around, by what Unicode says of them; the same release already in
+# the graph (`src/app_shell/tray/spelled_out.rs`).
+icu_properties = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # Who waits, and the watch that keeps it true, for the menu bar.
 control-tower = { path = "crates/control-tower" }
 tower-watch = { path = "crates/tower-watch" }
