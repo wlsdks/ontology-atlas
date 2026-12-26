@@ -8,17 +8,19 @@ export interface FilesUndone {
   files: readonly string[];
 }
 
-export function noteFilesUndone({ conversationId, files }: FilesUndone): void {
-  if (files.length > 0) untold.set(conversationId, [...new Set([...filesUndoneIn(conversationId), ...files])]);
-}
-
-export const filesUndoneIn = (conversationId: string): readonly string[] => untold.get(conversationId) ?? [];
-
-export function toldOfFilesUndone({ conversationId, files }: FilesUndone): void {
-  const left = filesUndoneIn(conversationId).filter((path) => !files.includes(path));
-  if (left.length > 0) untold.set(conversationId, left);
-  else untold.delete(conversationId);
-}
+export const undoneFiles = {
+  note({ conversationId, files }: FilesUndone): void {
+    if (files.length > 0) untold.set(conversationId, [...new Set([...undoneFiles.in(conversationId), ...files])]);
+  },
+  in: (conversationId: string): readonly string[] => untold.get(conversationId) ?? [],
+  toldOf({ conversationId, files }: FilesUndone): void {
+    const left = undoneFiles.in(conversationId).filter((path) => !files.includes(path));
+    if (left.length > 0) untold.set(conversationId, left);
+    else untold.delete(conversationId);
+  },
+  /** For tests, whose cases name the same conversation again. */
+  reset: () => untold.clear(),
+};
 
 export function filesPutBackBy({ restored, changes }: UndoOutcome): string[] {
   const back = new Set(restored);
@@ -27,5 +29,3 @@ export function filesPutBackBy({ restored, changes }: UndoOutcome): string[] {
     ...changes.cannotTell.filter(({ id }) => back.has(id)).map(({ path }) => path),
   ];
 }
-
-export const filesUndone = { reset: () => untold.clear() };

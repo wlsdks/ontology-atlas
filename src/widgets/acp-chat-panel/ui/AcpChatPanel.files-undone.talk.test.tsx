@@ -2,7 +2,7 @@
 import { afterEach, expect, it } from 'vitest';
 
 import { inTalk, openPanel, press, resetPanel, say, stands, userRows, waitFor } from '@/tests/helpers/panel-over-talk';
-import { noteFilesUndone } from '@/shared/lib/agent-undo';
+import { undoneFiles } from '@/shared/lib/agent-undo';
 
 afterEach(resetPanel);
 
@@ -14,13 +14,13 @@ async function afterOneTurn() {
   await inTalk(() => opened.claude.finish());
   await stands('ready');
   const conversationId = opened.talk.did.opened[0]!.id;
-  return { ...opened, undo: (...files: string[]) => noteFilesUndone({ conversationId, files }) };
+  return { ...opened, undo: (...files: string[]) => undoneFiles.note({ conversationId, files }) };
 }
 
 it('says it in the row that is sent, once, and in no other conversation', async () => {
   const { claude, undo } = await afterOneTurn();
   undo('notes/a.md', 'notes/b.md');
-  noteFilesUndone({ conversationId: 'another', files: ['c.md'] });
+  undoneFiles.note({ conversationId: 'another', files: ['c.md'] });
   expect(claude.asked, 'an undo sends nothing').toHaveLength(1);
   await say(claude, 'What is there now?');
   const told = `What is there now?\n\n${line('notes/a.md', 'notes/b.md')}`;

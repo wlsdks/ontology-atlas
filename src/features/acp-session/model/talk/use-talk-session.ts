@@ -29,7 +29,7 @@ import { withoutErrorEcho } from '../trouble/error-echo';
 import { isSameTrouble } from '../trouble/acp-trouble';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn, type PastTurn } from '../turns/acp-turn';
 import { cutOffAllowedCalls, forgetEndedCalls, noteAllowedCall, type AllowedCalls } from '../turns/allowed-calls';
-import { noteEndedEarly, withEndedEarlyMarks } from '../turns/ended-early';
+import { earlyEnds, withEndedEarlyMarks } from '../turns/ended-early';
 import { beginOwnTurn, endOwnTurn, NotSent, sendTurn, type RequestAuthor, type TurnClient, type TurnSendSession } from '../turns/send-turn';
 import { settleCall, TERMINAL_TOOL_STATES } from '../turns/settled-call';
 import { turnTakesUndo } from '../turns/turn-undo';
@@ -275,7 +275,7 @@ export function useTalkSession({
     // One stopped in the terminal: nothing here told the person so.
     const isStoppedThere = !isCutShort && stopReason === 'cancelled';
     const endedEarly = stopReason === 'not_sent' || stopReason === 'not_started' || stopReason === 'not_told' ? null : isCutShort || isStoppedThere ? 'stopped' : outcome === 'failed' ? 'failed' : null;
-    if (endedEarly) noteEndedEarly(active.start.sessionId, eventsRef.current, active.start.userEventId, endedEarly);
+    if (endedEarly) earlyEnds.note(active.start.sessionId, eventsRef.current, active.start.userEventId, endedEarly);
     if (isStoppedThere) markEndedEarly(active.start.sessionId);
     if (outcome === 'completed') setRetriedError(null);
     if (!isCutShort) forgetEndedCalls(allowedCallsRef.current);
@@ -609,7 +609,7 @@ export function useTalkSession({
     for (const { id, ended } of turns) {
       const asked = lines.find((line) => line.turn === id && line.body.kind === 'person');
       const how = ended?.kind === 'stopped' || ended?.kind === 'failed' ? ended.kind : id === cutOff && ended?.kind === 'not-told' ? 'cut-off' : null;
-      if (asked && how) noteEndedEarly(session, eventsRef.current, asked.id, how);
+      if (asked && how) earlyEnds.note(session, eventsRef.current, asked.id, how);
     }
     markEndedEarly(session);
   }, [eventsRef, markEndedEarly]);

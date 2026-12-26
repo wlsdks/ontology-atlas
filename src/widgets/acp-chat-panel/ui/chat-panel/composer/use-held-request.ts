@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { noteFilesUndone, toldOfFilesUndone } from '@/shared/lib/agent-undo';
+import { undoneFiles } from '@/shared/lib/agent-undo';
 import { giveBack, type MessageBox } from '@/shared/lib/agent-chat/message-box';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import type { UnsentWords } from '../../../model/stray-words';
@@ -98,12 +98,12 @@ export function useHeldRequest({
     const sent = sendAsPerson(going.text, () => {
       if (goingRef.current !== going) return false;
       isTaken = true;
-      if (going.undone) toldOfFilesUndone(going.undone);
+      if (going.undone) undoneFiles.toldOf(going.undone);
       if (isReported) onTypedRequestSettled?.();
       setGoingRequest(null);
       return true;
     }, (to) => {
-      if (going.undone) noteFilesUndone(going.undone);
+      if (going.undone) undoneFiles.note(going.undone);
       if (to !== 'box') return setHeldRequest(going);
       setIsBackInBox(true);
       if (boxIsElsewhere.current) setBack((before) => [...before, going]);
