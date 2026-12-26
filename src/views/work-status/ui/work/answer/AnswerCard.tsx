@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
@@ -28,7 +28,8 @@ export interface AnswerCardProps {
   /** Which of how many requests of the task it is. */
   at: number;
   count: number;
-  terminal: OpenTerminal;
+  /** The terminal it stands over; `null` in the conversation, where it is as tall as it needs and folds down. */
+  terminal: OpenTerminal | null;
   titleRef: RefObject<HTMLHeadingElement | null>;
   /** What was written for the request before this one and never sent. */
   unsent: ReactNode;
@@ -39,13 +40,13 @@ export interface AnswerCardProps {
   onAnswer: (answer: GivenAnswer) => void;
 }
 
-/** One request with its answers, over the top of the terminal that shows the same question. */
+/** One request with its answers, over the top of the terminal that shows the same question or at the foot of the conversation. */
 export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, titleRef, unsent, onTurn, onFold, onShift, onDraft, onAnswer }: AnswerCardProps) {
   const t = useTranslations('workStatus.answerHere');
   const title = useTitleOf()(ask);
   const [head, body, foot, text] = [useRef<HTMLElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLElement>(null), useRef<HTMLDivElement>(null)];
   const isCode = CODE_KINDS.has(ask.what.kind);
-  const cover = useAnswerCover(terminal, { head, body, foot }, isCode);
+  const cover = useAnswerCover(terminal, { text, head, body, foot }, isCode);
   const below = useBelow(text, cover);
   const isCut = cover?.isCut ?? false;
   const goesOn = isCut && below > SEEN_TO_THE_END_PX;
@@ -55,10 +56,10 @@ export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, 
   const shift = cover?.shift ?? 0;
   useEffect(() => onShift(shift), [onShift, shift]);
   return (
-    <section aria-labelledby="work-ask-title" data-is={ask.what.kind} style={cover ? { height: cover.height } : undefined} className="motion-swap-in pointer-events-auto flex min-h-0 flex-col bg-[color:var(--color-frame)]">
+    <section aria-labelledby="work-ask-title" data-is={ask.what.kind} style={cover?.height == null ? undefined : { height: cover.height }} className={cn('motion-swap-in pointer-events-auto flex min-h-0 flex-col bg-[color:var(--color-frame)]', !terminal && 'rounded-card border border-[color:var(--color-border-soft)]')}>
       <header ref={head} className="flex flex-none items-center gap-3 pb-1.5 pl-4.5 pr-2 pt-2.5">
         <h3 ref={titleRef} id="work-ask-title" tabIndex={-1} data-testid="work-ask-title" className="min-w-0 text-body leading-body wrap-anywhere text-[color:var(--color-text-secondary)] outline-none">{title}</h3>
-        <p data-testid="work-ask-same" className="min-w-0 flex-1 truncate text-body leading-body text-[color:var(--color-text-tertiary)]">{count > 1 ? null : t('same')}</p>
+        <p data-testid="work-ask-same" className="min-w-0 flex-1 truncate text-body leading-body text-[color:var(--color-text-tertiary)]">{count > 1 || !terminal ? null : t('same')}</p>
         {count > 1 ? (
           <span data-testid="work-ask-page" className="flex flex-none items-center gap-0.5 text-body leading-body tabular-nums text-[color:var(--color-text-secondary)]">
             <span className="pr-1">{t('page', { at: at + 1, count })}</span>
@@ -66,7 +67,7 @@ export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, 
             <IconButton size="sm" label={t('next')} hoverInk="strong" disabled={at === count - 1} data-testid="work-ask-next" onClick={() => onTurn(1)}><ChevronRight size={14} aria-hidden /></IconButton>
           </span>
         ) : null}
-        <IconButton size="sm" label={t('fold')} hoverInk="strong" data-testid="work-ask-fold" onClick={onFold}><ChevronUp size={14} aria-hidden /></IconButton>
+        <IconButton size="sm" label={t('fold')} hoverInk="strong" data-testid="work-ask-fold" onClick={onFold}>{terminal ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}</IconButton>
       </header>
       <div
         ref={text}
@@ -74,8 +75,8 @@ export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, 
         tabIndex={isCut ? 0 : undefined}
         aria-label={isCut ? title : undefined}
         data-testid="work-ask-text"
-        style={cover ? { height: cover.text, ...(goesOn && !isCode ? scrollEdgeMask('bottom') : null) } : undefined}
-        className={cn('flex-none overflow-x-hidden overflow-y-auto overscroll-contain px-4.5 [scrollbar-width:none]', FOCUS_CLASS)}
+        style={cover ? { ...(cover.text === null ? null : { height: cover.text }), ...(goesOn && !isCode ? scrollEdgeMask('bottom') : null) } : undefined}
+        className={cn(terminal ? 'flex-none' : 'min-h-0', 'overflow-x-hidden overflow-y-auto overscroll-contain px-4.5 [scrollbar-width:none]', FOCUS_CLASS)}
       >
         <div ref={body} className="pb-3">
           {ask.what.kind === 'choice' ? <Questions questions={ask.what.questions} draft={draft} isSending={sending !== null} onChange={onDraft} /> : <AskedThing what={ask.what} />}

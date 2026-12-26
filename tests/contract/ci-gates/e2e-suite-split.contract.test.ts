@@ -196,11 +196,9 @@ describe('only the measurements that sample time run one at a time', () => {
 });
 
 describe('only the static export runs browser tests in parallel', () => {
-  it('uses two workers on the CI runner, four locally, and one against the dev server', () => {
-    expect(resolvePlaywrightWorkers({ CI: 'true', PLAYWRIGHT_STATIC: '1' })).toBe(2);
-    expect(resolvePlaywrightWorkers({ CI: '1', PLAYWRIGHT_STATIC: '1' })).toBe(2);
+  it('uses four workers on the built folders and one against the dev server', () => {
+    expect(resolvePlaywrightWorkers({ CI: 'true', PLAYWRIGHT_STATIC: '1' })).toBe(4);
     expect(resolvePlaywrightWorkers({ PLAYWRIGHT_STATIC: '1' })).toBe(4);
-    expect(resolvePlaywrightWorkers({ CI: 'false', PLAYWRIGHT_STATIC: '1' })).toBe(4);
     expect(resolvePlaywrightWorkers({ CI: 'true' })).toBe(1);
     expect(resolvePlaywrightWorkers({})).toBe(1);
   });

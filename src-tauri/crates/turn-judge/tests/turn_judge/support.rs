@@ -1,22 +1,8 @@
 use serde_json::{Value, json};
 use turn_judge::{
-    AgentRuns, Allowed, Arguments, Asked, Asking, Call, CardSlot, Copies, HostedCall, JudgeFacts,
-    Known, Mandate, Offered, OpenedFolders, OptionKind, Placed, Question, Refusal, Request, Review,
-    StartedBy, ToolName, TurnId, TurnRemovals, TurnStart, TurnTools, Undo, Verdict, Within, Work,
-    judge,
-};
-
-pub(crate) const ASKED: Asked<'static> = Asked {
-    id: "7",
-    shown: "Edit /vault/a.md",
-};
-pub(crate) const ALLOW_ONCE: Offered<'static> = Offered {
-    id: "yes",
-    kind: OptionKind::AllowOnce,
-};
-pub(crate) const QUESTION: Question<'static> = Question::OfAProgram {
-    asked: ASKED,
-    options: &[ALLOW_ONCE],
+    AgentRuns, Allowed, Arguments, Asking, Call, CardSlot, Copies, HostedCall, JudgeFacts, Known,
+    Mandate, OpenedFolders, Placed, Refusal, Review, StartedBy, ToolName, TurnId, TurnRemovals,
+    TurnStart, TurnTools, Undo, Verdict, Within, Work, judge,
 };
 
 /// Every fact known, and none of them in the way of an edit in the vault.
@@ -69,20 +55,13 @@ pub(crate) fn mandate_in(folders: OpenedFolders) -> Mandate {
     Mandate::new(TurnStart { folders, ..start() })
 }
 
-pub(crate) const fn asking(call: Call<'_>) -> Request<'_> {
-    Request {
-        question: QUESTION,
-        call,
-    }
-}
-
 /// `None` when the person is asked; nothing here is refused, but a read of the built-in agent.
 pub(crate) fn allowed(
     mandate: &Mandate,
     call: Call<'_>,
     facts: &JudgeFacts<'_>,
 ) -> Option<Allowed> {
-    match judge(Some(mandate), &asking(call), facts) {
+    match judge(Some(mandate), &call, facts) {
         Verdict::Allow(proof) => Some(proof.into_allowed()),
         held => {
             let asks = matches!(

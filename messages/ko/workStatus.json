@@ -843,5 +843,45 @@
       "removed": "삭제",
       "closed": "{name} 파일을 닫았어요. 바뀐 파일 목록에서 다시 열 수 있어요."
     }
+  },
+  "conversation": {
+    "view": {
+      "talk": "대화",
+      "terminal": "터미널",
+      "terminalHint": "같은 Claude Code를 터미널로 봐요"
+    },
+    "first": "여기서 답하면 대화가 열려요. 이 폴더를 믿으면 Yes를 골라 주세요. 처음에는 No가 골라져 있어서 Enter만 누르면 Claude Code가 끝나요.",
+    "inTerminal": "Claude Code가 터미널에서 묻고 있어요.",
+    "open": "터미널 열기",
+    "off": "이 대화는 터미널에서만 볼 수 있어요.",
+    "offByHooks": "Claude Code 설정에서 훅이 꺼져 있어, 이 대화는 터미널에서만 볼 수 있어요.",
+    "silent": "{time} 이후 새 내용 없음",
+    "earlier": "이전 대화는 여기에 없어요. 터미널에서 찾아보세요.",
+    "gap": "{from}부터 {to}까지의 대화는 여기에 없어요. 터미널에서 찾아보세요.",
+    "gapAround": "{time}쯤의 대화 일부가 여기에 없어요. 터미널에서 찾아보세요.",
+    "answeredThere": "터미널로 돌아감",
+    "asked": "요청",
+    "refused": "거절함",
+    "answered": "{time}에 답변 마침",
+    "took": "{duration} 걸림",
+    "failedAt": "{time}에 오류로 멈춤",
+    "signInAgain": "터미널에서 다시 로그인해 주세요.",
+    "checkPayment": "계정의 결제 상태를 확인해 주세요.",
+    "tooLong": "대화가 너무 길어졌어요.",
+    "turnFiles": "이번에 파일 {count, number}개",
+    "changedFiles": "파일 {count, number}개 바꿈",
+    "ranCommands": "명령 {count, number}개 실행",
+    "readFiles": "파일 {count, number}개 읽음",
+    "usedTools": "도구 사용 {count, number}회",
+    "andMore": "외 {count, number}개",
+    "failedCount": "{count, number}개 실패",
+    "failedThenPassed": "{count, number}개 실패 후 통과",
+    "ran": "실행",
+    "changed": "바꿈",
+    "read": "읽음",
+    "failed": "실패",
+    "keptEnd": "마지막 {count, number}줄만 남아 있어요.",
+    "keptEndCut": "마지막 부분만 남아 있어요.",
+    "allWords": "모두 보기"
   }
 }

@@ -86,15 +86,6 @@ impl Mandate {
         Self(start)
     }
 
-    /// The mandate of a turn that goes on after Atlas was away: as it was last narrowed, and no
-    /// wider than the setting is now.
-    pub fn made_again(mut kept: Self, setting: Asking) -> Self {
-        if setting == Asking::EveryWrite {
-            kept.narrow(Narrowing::AskEveryWrite);
-        }
-        kept
-    }
-
     pub fn narrow(&mut self, by: Narrowing) {
         let Self(turn) = self;
         match by {
@@ -102,16 +93,6 @@ impl Mandate {
             Narrowing::ReadOnly => turn.work = Work::ReadOnly,
             Narrowing::Tools(kept) => turn.tools.0.retain(|tool| kept.0.contains(tool)),
         }
-    }
-
-    /// `path` as the vault's own files name it; `None` outside the vault, and for the vault itself.
-    pub fn names_in_the_vault(&self, path: &str) -> Option<String> {
-        let names = self.0.folders.names_below_the_vault(path)?;
-        (!names.is_empty()).then(|| names.join("/"))
-    }
-
-    pub(crate) const fn turn(&self) -> &TurnId {
-        &self.0.turn
     }
 
     pub(crate) const fn started_by(&self) -> StartedBy {

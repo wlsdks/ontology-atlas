@@ -1,13 +1,12 @@
 use serde_json::json;
 use turn_judge::{
     AgentRuns, Arguments, Because, BuiltInCall, Call, CardSlot, Copies, Fact, JudgeFacts, Known,
-    ListedAs, Mandate, Offered, OptionKind, Placed, Question, Refusal, Request, StartedBy,
-    TurnRemovals, TurnStart, Undo, Verdict, Within, judge, turns_on,
+    ListedAs, Mandate, Placed, Refusal, StartedBy, TurnRemovals, TurnStart, Undo, Verdict, Within,
+    judge, turns_on,
 };
 
 use crate::support::{
-    ALLOW_ONCE, ASKED, KNOWN, allowed, arguments, asking, atlas_write, edit, mandate, of_a_note,
-    placed, start,
+    KNOWN, allowed, arguments, atlas_write, edit, mandate, of_a_note, placed, start,
 };
 
 /// Why nobody can tell, as a source says it: a later read may bring the value.
@@ -216,12 +215,12 @@ fn what_goes_on_a_known_fact_asks_on_an_unknown_one_and_says_which() {
         let call = (rule.call)(&rule.arguments);
         assert!(allowed(mandate, call, facts).is_some(), "{name}");
         for without in &rule.without {
-            let verdict = judge(Some(mandate), &asking(call), without);
+            let verdict = judge(Some(mandate), &call, without);
             assert!(
                 matches!(verdict, Verdict::AskPerson(_)),
                 "[R-TURN-7] rule `{name}` allowed with a fact unknown: an unknown fact answers `AskPerson`"
             );
-            assert_eq!(turns_on(mandate, &asking(call), without), *fact, "{name}");
+            assert_eq!(turns_on(mandate, &call, without), *fact, "{name}");
         }
     }
 }
@@ -230,7 +229,7 @@ fn what_goes_on_a_known_fact_asks_on_an_unknown_one_and_says_which() {
 fn a_run_without_a_free_card_is_refused_where_a_person_would_be_asked() {
     for rule in rules() {
         let mandate = rule.mandate(StartedBy::Run);
-        let request = asking((rule.call)(&rule.arguments));
+        let request = (rule.call)(&rule.arguments);
         for (card_slot, is_asked) in [
             (Known::Yes(CardSlot::Open), true),
             (Known::Yes(CardSlot::Full), false),
@@ -253,7 +252,7 @@ fn a_run_without_a_free_card_is_refused_where_a_person_would_be_asked() {
 #[test]
 fn nothing_goes_without_an_open_turn() {
     for rule in rules() {
-        let request = asking((rule.call)(&rule.arguments));
+        let request = (rule.call)(&rule.arguments);
         let expected = match rule.name {
             // The page refuses these, since the tool server would.
             "a map write with its undo"
@@ -268,44 +267,8 @@ fn nothing_goes_without_an_open_turn() {
             rule.name
         );
     }
-    let read = asking(Call::TurnRead("work_status_read"));
+    let read = Call::TurnRead("work_status_read");
     assert_eq!(judge(None, &read, &KNOWN), Verdict::Refuse(Refusal::NoTurn));
-}
-
-#[test]
-fn an_allow_that_lasts_is_never_chosen() {
-    let offered = |id, kind| Offered { id, kind };
-    let always = offered("always", OptionKind::AllowAlways);
-    let again = offered("yes too", OptionKind::AllowOnce);
-    let no = offered("no", OptionKind::RejectOnce);
-    let odd = offered("odd", OptionKind::Other);
-    let note = of_a_note();
-    let chosen = |call, options: &[Offered<'_>]| {
-        let question = Question::OfAProgram {
-            asked: ASKED,
-            options,
-        };
-        match judge(Some(&mandate()), &Request { question, call }, &KNOWN) {
-            Verdict::Allow(proof) => match proof.answers() {
-                turn_judge::Answers::AProgram { option, .. } => Some(option.clone()),
-                other => panic!("{other:?}"),
-            },
-            Verdict::AskPerson(Because::NoSingleAllow) => None,
-            other => panic!("{other:?}"),
-        }
-    };
-    let yes = Some("yes".to_string());
-    for (call, of_several) in [(hosted_edit(&note), None), (a_look(&note), yes.clone())] {
-        assert_eq!(chosen(call, &[always, no, ALLOW_ONCE]), yes);
-        assert_eq!(chosen(call, &[ALLOW_ONCE, again]), of_several);
-        for without in [&[][..], &[always][..], &[always, no, odd][..]] {
-            assert_eq!(
-                chosen(call, without),
-                None,
-                "[R-TURN-8] a mandate chose a lasting allow: only the person chooses one"
-            );
-        }
-    }
 }
 
 #[test]
@@ -316,7 +279,7 @@ fn an_agent_that_runs_in_another_folder_writes_nothing_unasked() {
         ..KNOWN
     };
     assert_eq!(
-        judge(Some(&mandate()), &asking(of_the_map(&patch)), &facts),
+        judge(Some(&mandate()), &of_the_map(&patch), &facts),
         Verdict::AskPerson(Because::AnotherFolder)
     );
 }

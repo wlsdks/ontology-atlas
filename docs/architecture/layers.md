@@ -80,9 +80,8 @@ became bound to its front end (SOURCE systems S20).
 The picture is the target. Not built, with the slice that brings each:
 `agent-keeper` (S20), `run-plan` and `standing-work` (S22), `model-providers` (S23).
 `repository-state` waits with S07 and `agent-facts` with S08, both refused; `agent-status` was not needed by
-S09. `turn-engine` holds the client that speaks the agent protocol and the state of a conversation, over
-`agent-protocol` and `agent-programs`; `agent-hosting` holds the programs for it (S16) behind a switch that is on
-for none, so the app's conversations still run in the page.
+S09. `turn-engine` holds a task's conversation over `agent-talk`; every other chat still runs in the page, over the
+pipes of `agent-hosting`, until S52 and S18.
 
 One request, top to bottom:
 
@@ -102,9 +101,9 @@ One request, top to bottom:
 |---|---|---|---|---|
 | `atlas-contract` | foundation | shared | the words every crate shares: `Operation`, `Query`, `Fetch`, `Act`, `Stream`; `Answers`, `Fetches`; `Caller`'s kinds; the authority classes; ids and `ProcessKey`; the `topics!` list; `FailureCode` | a file, a thread, a store, `tauri`, an async runtime |
 | `act-door` | foundation | shared | the catalogue builder and `dispatch`; the door's steps; the proof `Cleared` and the only code that makes it; `Performs` and `Opens`; the act log's writer; the answers kept for a second press; planned, S17: the effect ports' traits and the authority table | any knowledge of a domain: no process rule, no Git rule |
-| `actor-kit` | foundation | shared | what every long-lived part is built from. Today: the lane, the word for what is known (`known`) the bound on what may run at once (`slots`) and the owner side of a stream (`stream`). Planned: the one function that starts an actor, the restart guard and the inbox constructor with its overflow rule (S16); the lease table and the signal hub (with S08, refused) ([concurrency.md](concurrency.md), [events.md](events.md)) | any knowledge of a domain or a source |
+| `actor-kit` | foundation | shared | what every long-lived part is built from. Today: the lane, the word for what is known (`known`) the bound on what may run at once (`slots`) and the owner side of a stream (`stream`). Planned, with the first actor: the one function that starts it, the restart guard and the inbox constructor with its overflow rule; the lease table and the signal hub (with S08, refused) ([concurrency.md](concurrency.md), [events.md](events.md)) | any knowledge of a domain or a source |
 | `machine-calls` | foundation | machine | the only code that lists processes, registers an exit notice or signals a process; it implements the process ports | which process should be signalled, or when |
-| `agent-protocol` | foundation | shared | the lines Atlas and an agent program send each other, and how a line is read; built | a program's name, a rule, a pipe |
+| `agent-talk` | foundation | shared | the words a runner says of its agent to the conversation, and what it is told to do; it stands on nothing but the contract's words; built, S49a | a wire, a program's name, a rule |
 | `agent-status` | rule | machine | the resolver: observations in, status out | a clock, a file |
 | `turn-judge` | rule | conversations | the judge: a request, the mandate of its turn and the facts of the moment in; allow once, refuse or ask the person out. The one line of each tool, the budget of removals, the mandate and its narrowings, and the proof `JudgedAllow`; built | a file; a fact it was not handed, such as where a path leads or whether an undo is ready; the page's wording |
 | `run-plan` | rule | standing-work | a plan's shape and the supervisor's transitions as pure functions | a timer, an agent |

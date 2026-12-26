@@ -5,15 +5,67 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
+use agent_talk::{Heard, ItemKey, Leave, RightToAnswer, Said, Wanted};
 use machine_calls::processes::Processes;
 use tempfile::TempDir;
 
 use super::*;
-use crate::asks::{Answer, Answered, Ask, Asked, AsksChanged};
 use crate::history::HELD;
-use crate::{Agent, ClaudeStart, StatusLine, Usage};
+use crate::{Agent, ClaudeStart, HearsTalk, StatusLine, Usage};
 
 const PATIENCE: Duration = Duration::from_secs(20);
+
+/// The questions that wait, as a conversation would hold them.
+#[derive(Default)]
+struct Questions(Mutex<Vec<Question>>);
+
+#[derive(Clone)]
+struct Question {
+    terminal: String,
+    id: ItemKey,
+    what: Arc<Wanted>,
+}
+
+impl HearsTalk for Questions {
+    fn opened(&self, _: &str) {}
+
+    fn hear(&self, terminal: &str, heard: Vec<Heard>, _: Instant) -> Option<Instant> {
+        let mut held = self.0.lock().unwrap();
+        for Heard { said, .. } in heard {
+            match said {
+                Said::Asks(ask) => held.push(Question {
+                    terminal: terminal.to_owned(),
+                    id: ask.answered.ask().clone(),
+                    what: ask.what,
+                }),
+                Said::AskOver { ask, .. } => held.retain(|one| one.id != ask),
+                Said::Gone => held.clear(),
+                _ => {}
+            }
+        }
+        None
+    }
+
+    fn forgotten(&self, _: &str) {}
+}
+
+impl Questions {
+    fn told(self: &Arc<Self>) -> Arc<dyn HearsTalk> {
+        Arc::<Self>::clone(self)
+    }
+
+    fn all(&self) -> Vec<Question> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+fn allow(ask: &ItemKey) -> Order<()> {
+    Order::LetGo {
+        right: RightToAnswer::of(ask.clone()),
+        leave: Leave::Once,
+        noted: (),
+    }
+}
 
 /// The person's account and folder of a test, and their terminals, which end with it.
 struct Desk {
@@ -22,7 +74,7 @@ struct Desk {
     /// The folder of the account of Claude Code's that a terminal is opened on.
     chosen: Option<PathBuf>,
     status_line: Option<StatusLine>,
-    asks: Option<AsksChanged>,
+    talk: Option<Arc<dyn HearsTalk>>,
     terminals: Terminals,
 }
 
@@ -52,7 +104,7 @@ impl Desk {
             account,
             chosen: None,
             status_line: None,
-            asks: None,
+            talk: None,
             terminals: Terminals::default(),
         }
     }
@@ -79,7 +131,7 @@ impl Desk {
             program,
             account: self.chosen.clone(),
             status_line: self.status_line.clone(),
-            asks: self.asks.clone(),
+            talk: self.talk.clone(),
         };
         self.terminals.open_as(&self.account, opening)
     }
@@ -675,7 +727,7 @@ fn terminals_for_another_crate_s_tests_open_in_the_home_they_are_given() {
             program,
             account: None,
             status_line: None,
-            asks: None,
+            talk: None,
         })
         .unwrap();
     let screen = Screen::default();
@@ -695,7 +747,7 @@ fn what_cannot_start_says_so_and_takes_no_place() {
         program: Program::Shell,
         account: None,
         status_line: None,
-        asks: None,
+        talk: None,
     };
     for folder in ["/no/such/folder", "/etc/hosts"] {
         let refused = desk.terminals.open_as(&desk.account, opening(folder));
@@ -1833,41 +1885,36 @@ fn a_question_of_claude_code_is_answered_here_or_in_the_terminal_once() {
     let mut desk = Desk::with("/bin/zsh");
     desk.draws_as("claude");
     desk.program("claude", ASKS_FOR_LEAVE);
-    let (told, tells) = std::sync::mpsc::channel();
-    desk.asks = Some(Arc::new(move || told.send(()).unwrap_or_default()));
+    let questions = Arc::new(Questions::default());
+    desk.talk = Some(questions.told());
     let id = desk.open(Program::Claude(a_start()));
     let screen = desk.watch(&id);
     let ask = |command: &str| {
         screen.wait_for(&format!("leave for {command}?"));
-        tells.recv_timeout(PATIENCE).unwrap();
-        let [(terminal, ask)] = &desk.terminals.asks()[..] else {
-            panic!("one ask")
-        };
-        assert_eq!(*terminal, id);
-        assert!(matches!(&ask.what, Asked::Leave { input, .. } if input["command"] == command));
-        ask.id
+        until("an ask", || questions.all().len() == 1, || screen.text());
+        let asked = questions.all().remove(0);
+        assert_eq!(asked.terminal, id);
+        assert!(matches!(&*asked.what, Wanted::Command { command: asked, .. } if asked == command));
+        asked.id
     };
     let first = ask("one");
     // The terminal came to the front, and the person moved over the choices: it still waits here.
     desk.terminals.write(&id, "\x1b[I").unwrap();
-    assert_eq!(desk.terminals.asks().len(), 1);
-    let answered = |ask| desk.terminals.answer(ask, &Answer::AllowOnce);
-    assert_eq!(answered(first), Answered::Sent);
+    assert_eq!(desk.terminals.answer(allow(&first)), Arrived::Sent);
     screen.wait_for("one: hook allow");
-    tells.recv_timeout(PATIENCE).unwrap();
+    until("no ask", || questions.all().is_empty(), || screen.text());
     let second = ask("two");
     desk.terminals.write(&id, "1\r").unwrap();
-    assert!(desk.terminals.asks().is_empty());
-    assert_eq!(answered(second), Answered::NotWaiting);
+    assert_eq!(desk.terminals.answer(allow(&second)), Arrived::NotTaken);
     screen.wait_for("two: typed");
+    until("no ask", || questions.all().is_empty(), || screen.text());
 }
 
 /// The hook of the only terminal of `desk`, which runs until its question is over.
-fn hook_of(desk: &Desk, screen: &Screen) -> (Uuid, u32) {
+fn hook_of(questions: &Questions, screen: &Screen) -> (ItemKey, u32) {
     let shown = || screen.text();
-    until("an ask", || !desk.terminals.asks().is_empty(), shown);
-    let ask = desk.terminals.asks()[0].1.id;
-    (ask, told_pid(screen, "hook"))
+    until("an ask", || !questions.all().is_empty(), shown);
+    (questions.all().remove(0).id, told_pid(screen, "hook"))
 }
 
 #[test]
@@ -1875,15 +1922,15 @@ fn a_question_asked_as_the_terminal_ends_leaves_nothing_behind() {
     let mut desk = Desk::with("/bin/bash");
     desk.draws_as("claude");
     desk.program("claude", ASKS_FOR_LEAVE);
-    desk.asks = Some(Arc::new(|| {}));
+    let questions = Arc::new(Questions::default());
+    desk.talk = Some(questions.told());
     let id = desk.open(Program::Claude(a_start()));
     let screen = desk.watch(&id);
-    let (ask, hook) = hook_of(&desk, &screen);
+    let (ask, hook) = hook_of(&questions, &screen);
     desk.terminals.end(&id).unwrap();
     until("no hook", || !runs(hook), || screen.text());
-    until("no ask", || desk.terminals.asks().is_empty(), String::new);
-    let answered = desk.terminals.answer(ask, &Answer::AllowOnce);
-    assert_eq!(answered, Answered::NotWaiting);
+    until("no ask", || questions.all().is_empty(), String::new);
+    assert_eq!(desk.terminals.answer(allow(&ask)), Arrived::NotTaken);
 }
 
 #[test]
@@ -1891,23 +1938,19 @@ fn the_question_of_a_claude_code_that_was_killed_goes_with_it() {
     let mut desk = Desk::with("/bin/zsh");
     desk.draws_as("claude");
     desk.program("claude", ASKS_FOR_LEAVE);
-    desk.asks = Some(Arc::new(|| {}));
+    let questions = Arc::new(Questions::default());
+    desk.talk = Some(questions.told());
     let id = desk.open(Program::Claude(a_start()));
     let screen = desk.watch(&id);
-    let (ask, hook) = hook_of(&desk, &screen);
+    let (ask, hook) = hook_of(&questions, &screen);
     let claude = told_pid(&screen, "claude").to_string();
     std::process::Command::new("/bin/kill")
         .args(["-9", &claude])
         .status()
         .unwrap();
-    until(
-        "no ask",
-        || desk.terminals.asks().is_empty(),
-        || screen.text(),
-    );
+    until("no ask", || questions.all().is_empty(), || screen.text());
     until("no hook", || !runs(hook), || screen.text());
-    let answered = desk.terminals.answer(ask, &Answer::AllowOnce);
-    assert_eq!(answered, Answered::NotWaiting);
+    assert_eq!(desk.terminals.answer(allow(&ask)), Arrived::NotTaken);
 }
 
 #[test]

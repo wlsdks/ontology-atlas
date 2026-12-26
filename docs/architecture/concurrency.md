@@ -17,8 +17,7 @@ a list of names for old code (R8). Words: [glossary.md](glossary.md). Numbers:
 [processes.md](processes.md).
 
 **What runs today.** `actor-kit` holds the lane, the owner side of a stream, the bound on what may run at once (`Slots`) and the word for
-what is known, and the inbox (`mailbox.rs`), whose first actor is a conversation of the turn engine (S16),
-switched on for no program yet. No restart guard exists. A fetch and an act run on the blocking pool through the door, and an older command through
+what is known. No owner needs an inbox today, so none is built, and no restart guard exists. A fetch and an act run on the blocking pool through the door, and an older command through
 `blocking.rs` of `actor-kit`.
 
 ## 1. What was wrong on 2026-12-21
@@ -62,7 +61,7 @@ The installed app held 72 threads in one reading (M3).
 | # | Rule | Why |
 |---|---|---|
 | **C1** | **State that lives long has one owner.** An owner whose steps cannot wait is a value behind one short lock ([processes.md](processes.md), section 3); an owner that waits is an actor: one async task, and others send messages. No new static lock | one owner is invariant I1 in code; a lock shared by callers is how facts got keyed by nothing |
-| **C2** | **Every inbox, where there is one, is bounded and says what overflow does**: coalesce (only the latest matters), gap (tell the owner something was missed), or refuse (the sender gets `act-busy`) | invariants I10 and I16. The constructor takes the rule, so no inbox exists without one. Which rule fits which queue is argued in [events.md](events.md), section 11.3 |
+| **C2** | **Every inbox, where there is one, is bounded and says what overflow does**: coalesce (only the latest matters), gap (tell the owner something was missed), or refuse (the sender gets `act-busy`) | invariants I10 and I16. No service crate can make a queue without a bound. The first inbox takes its rule in its constructor. Which rule fits which queue is argued in [events.md](events.md), section 11.3 |
 | **C3** | **An actor never waits for another actor's answer.** It sends and goes on; the answer comes back as a message | two actors waiting on each other is the only way this pattern can deadlock |
 | **C4** | **Anything that can block runs through one function**, `run_blocking(class, deadline, work)`, on the one blocking pool, with a bound per class | one place to bound, time and count; a runtime worker is never held. Not built as one function: a fetch is bounded by `Slots` in `actor-kit` and by its own deadline |
 | **C5** | **Every wait on something outside has a deadline, made by the clock port, and expiry is a named outcome**, never silence. For a program, expiry ends its process group | invariant I10. One ask has one deadline: every read under it is given what is left of the same budget, so five reads in a row cannot take five deadlines |
@@ -191,9 +190,9 @@ row, not of the pattern.
 | Mechanism | What it refuses | Where |
 |---|---|---|
 | a lint file shared by every service crate | an unbounded channel; `std::thread::spawn`; blocking in place; waiting on a program with no deadline; a static lock; reading the time outside the clock port | `cargo clippy`; the technique of `src-tauri/clippy.toml` |
-| the inbox constructor (S16) | an inbox with no overflow rule | the type |
+| the inbox constructor, with the first inbox | an inbox with no overflow rule | the type |
 | R8 | a new static lock, thread start or queue without a bound in the app crate that is not on its list | `source-rules/tests/structure_rules/waits.rs` |
-| a test of the restart guard (S16) | an actor that fails more often than Q11 and is still restarted | unit test with a failing actor |
+| a test of the restart guard, with the first actor that restarts | an actor that fails more often than Q11 and is still restarted | unit test with a failing actor |
 | the fleet gate | a thread count that grows with agents (Q17) | [quality-and-budgets.md](quality-and-budgets.md), section 5 |
 
 Old code is not rewritten for this file's sake. A family moves to the pattern when it moves into

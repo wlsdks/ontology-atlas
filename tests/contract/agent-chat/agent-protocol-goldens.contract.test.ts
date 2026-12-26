@@ -10,10 +10,9 @@ import type { HostedVerdict } from '../../../src/shared/contract/acp';
 import { LONGEST_LINE_BYTES, Trace, type Json } from './agent-protocol-trace';
 
 /**
- * The goldens the Rust types of the agent protocol are held to (`agent-protocol`), recorded from the
- * page's client. No agent program runs here: the agent is the Library's stand-in or a script below.
+ * What the page's protocol client says and makes of an agent's lines. No agent program runs here: the agent is the Library's stand-in or a script below.
  */
-const GOLDENS = path.join(process.cwd(), 'src-tauri/crates/turn-engine/tests/goldens');
+const GOLDENS = path.join(process.cwd(), 'tests/fixtures/agent-protocol');
 const REWRITE = 'ATLAS_WRITE_GOLDENS=1 pnpm exec vitest run tests/contract/agent-chat/agent-protocol-goldens.contract.test.ts';
 
 const ROOT = '/work/launch';
@@ -371,11 +370,9 @@ describe('the goldens of the agent protocol are what the page client says and re
     expect(trace.text(), `the page client no longer matches ${name}.trace; if that is meant: ${REWRITE}`).toBe(readFileSync(file, 'utf8'));
   });
 
-  it.each([
-    ['the app\'s line reader', 'src-tauri/crates/agent-setup/src/bounded_line.rs', 'MAX_LINE_BYTES'],
-    ['the Rust types', 'src-tauri/crates/agent-protocol/src/limits.rs', 'LONGEST_LINE_BYTES'],
-  ])('drops a line at the length %s does', (_whose, file, name) => {
-    const factors = new RegExp(`const ${name}: usize = ([\\d* ]+);`, 'u').exec(readFileSync(path.join(process.cwd(), file), 'utf8'))?.[1];
+  it('drops a line at the length the app\'s line reader does', () => {
+    const reader = readFileSync(path.join(process.cwd(), 'src-tauri/crates/agent-setup/src/bounded_line.rs'), 'utf8');
+    const factors = /const MAX_LINE_BYTES: usize = ([\d* ]+);/u.exec(reader)?.[1];
     expect(factors?.split('*').reduce((bytes, factor) => bytes * Number(factor), 1)).toBe(LONGEST_LINE_BYTES);
   });
 

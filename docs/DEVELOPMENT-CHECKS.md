@@ -320,7 +320,7 @@ the notes whose code the change edits, as a notice on the run, and never fails; 
 names the same ones before the push.
 
 **`main` is checked at most once an hour, not after each merge.** One event, `check-main`, starts
-`Checks`, the Linux part of `Rust Checks`, the website, the dependency audit and the ACP registry on
+`Checks`, the Linux part of `Rust Checks`, the website and the dependency audit on
 `main`'s head, each as a run of its own. `main-checks.yml` sends it, and only for a head that has no
 run yet:
 
@@ -413,11 +413,11 @@ once across command aliases; flags and lifecycle hooks keep their semantics.
 
 Merging waits for one context, `Required checks` in `checks.yml`, which passes
 only when the impact plan and every machine it asked for succeeded. No browser spec runs before merge. The browser suite (`e2e.yml`)
-runs after merge on `macos-15`: every night on main, on a release tag when
+runs after merge on Linux: every night on main, on a release tag when
 `pnpm desktop:release-run` dispatches it, and on any branch dispatched by hand.
 A whole run (a dispatch with an empty `plan_from`) is
-titled `Browser suite: whole run` and runs every journey spec on three shards,
-the static-export and web-surface specs on a fourth runner, and the quarantined
+titled `Browser suite: whole run` and runs every journey spec on four shards,
+the static-export and web-surface specs on a fifth runner, and the quarantined
 specs on one more that never turns the run red. The measurement specs (`tests/e2e/post-merge-specs.ts`: frames, motion,
 geometry, width and locale sweeps) stay out of a whole run; they run when
 `checks:changed` or a planned dispatch maps a change to them, and all of them in
@@ -426,8 +426,8 @@ about 11 more minutes per shard). On this computer the ones that sample time or
 frames (`TIMED_SPECS`) run one at a time, the others with the run's workers. Contrast audits are no drawing measurement and
 run in every whole run. A stable release publishes
 only over a green whole run on its own commit. The author proves screens before
-merge: `pnpm checks:changed` names the mapped specs, and they run locally on
-macOS, the system the suite runs on. To run the mapped specs plus the merge smoke set
+merge: `pnpm checks:changed` names the mapped specs, and they run locally, on
+a Mac most of the time, so a screen is seen on both systems. To run the mapped specs plus the merge smoke set
 (`scripts/ci/merge-smoke-specs.mjs`) in CI, dispatch
 `gh workflow run e2e.yml --ref <branch> -f plan_from=<main sha>`.
 
@@ -538,8 +538,8 @@ shows each lane's last time and the range of its recent passes from it.
 | Checks · Check impact plan | 60 s, plus a program build | estimated from the steps it joins: 16 s to start, 2 s to plan, 23 s to fetch two stored programs; a missing layout program took 148 s to build | a missing plan is RED; the programs the machines start |
 | Checks · Planned checks i/n | 480 s | not yet measured; the lanes ran apart until 2026-12-24 (gates 143 s, MCP 83 s, one third of the tests 183 s, each after 27-66 s of start-up) | the gates, the MCP boundary, every contract, the tests a change reaches, the measurements |
 | Checks · Required checks | 10 s | 3 s | the one context `main` requires: the plan and every machine it asked for `success` |
-| Browser surfaces (macOS) | 180 s | 159 s (run 45020130503, 2026-11-22: setup 46 s, static 27 s, web 49 s) | static-export-only behaviour, the unattended gateway; every whole run, so before a stable release |
-| Browser suite (macOS x3) | 960 s | 538, 559 and 822 s per shard, 15 min end to end (run 48949183428, 2026-12-12) | rendered journeys; dispatched before a stable release and by hand, never before merge |
+| Browser surfaces | 180 s | 50 s (run 51877677126, 2026-12-26) | static-export-only behaviour, the unattended gateway; every whole run, so before a stable release |
+| Browser suite (x4) | 960 s | 467 to 554 s per shard, 11.5 min end to end (run 51891972654, 2026-12-26) | rendered journeys; dispatched before a stable release and by hand, never before merge |
 | **Native Rust, wall clock** | — | 15-19 min before 2026-11-29 (macOS cut at its 15-minute limit; Windows 961-1,326 s in the train runs of 2026-11-29) | — |
 | Native · portable Rust crates on Linux | 360 s | measured 2026-12-18 and 19: 85 to 144 s in four runs | the crates whose answer is the same on every OS |
 | Native · check Rust formatting | 60 s | estimated; rustfmt took 5 s inside the macOS lint job after an 11 s checkout and a 10 s toolchain install | rustfmt, beside the Rust jobs |
@@ -629,7 +629,7 @@ What each contributor command answers, sorted by command.
 | `pnpm desktop:app-folder` | Fails when the app folder holds a file only the website serves, a file nothing names, or an inline style in `index.html` (`--folder=<path>` checks another folder) |
 | `pnpm desktop:perf` | The app folder's size budgets: bundled assets in total, the largest chunk, and (with `--require-app`) the built `.app`; fails closed when no chunk can be measured |
 | `pnpm desktop:release-browser-gate -- --sha=<commit> [--tree=<tree>] [--tag=vX.Y.Z]` | Whether a stable release of that commit may publish: only when the newest finished `e2e.yml` run on it, or a manual one on its exact Git tree, is a green whole run; a running, red, partial, expired or absent run refuses and prints the dispatch command for one |
-| `pnpm desktop:release-prepare -- --ref=<version branch>` | Starts on GitHub, before the version branch lands, the release files and the CI runs its Git tree still lacks, so the release takes them instead of building and waiting; refuses a branch that lacks commits of `main`, and one whose release facts or ACP registry the release's admission would refuse |
+| `pnpm desktop:release-prepare -- --ref=<version branch>` | Starts on GitHub, before the version branch lands, the release files and the CI runs its Git tree still lacks, so the release takes them instead of building and waiting; refuses a branch that lacks commits of `main`, and one whose release facts the release's admission would refuse |
 | `pnpm desktop:release-promote -- --from=vX.Y.Z-beta.N --mode=<admit, stage or verify>` | Promote a published beta to `vX.Y.Z` with the same bytes: admit checks the two tags, the beta release and the browser gate; stage copies the beta's assets after checking each against its `.sha256` and writes `latest.json`; verify checks the public result |
 | `pnpm desktop:smoke` | After `pnpm build`: the app folder holds `index.html` with its boot frame, each screen's marker in the chunks its route loads (lazy ones included), the license texts and only what the app uses; the site folder holds the download page's title, copy and marker in every language and the crawler files |
 | `pnpm desktop:verify-agent-turn -- [APP_PATH]` | After a build with its own identifier, so it runs beside the installed app (`pnpm tauri build --debug --bundles app --config '{"identifier":"dev.jinan.ontology-atlas.verify","bundle":{"createUpdaterArtifacts":false},"plugins":{"deep-link":{"desktop":{"schemes":["ontology-atlas-verify"]}}}}'`): one API-key agent turn and one Stop in the built app, in English then Korean, with nobody at the mouse. A scripted model on 127.0.0.1 answers; a throwaway copy of `docs/ontology` and a throwaway home hold the audit file and app data. Fails on a missing tool row, answer or citation, an audit line not reserved before its request or never finalized, any request count but the expected seven, a planted vault or runner string in the turn's events or the panel, or a Stop slower than 200 ms. Refuses to start while an app with the bundle's identifier runs, and quits only the process it started. Pictures and evidence: `.tmp/agent-turn-in-app/` |
@@ -659,7 +659,7 @@ What each contributor command answers, sorted by command.
 | `pnpm integration:start <topic>` | Create `integration/<topic>-<yyyy-mm-dd>` from `origin/main` in `.claude/worktrees/integration-<topic>`, push it, and install that worktree offline; no CI runs |
 | `pnpm knip` | Dead files, exports and types; an export or file only tests reach counts as dead |
 | `pnpm licenses:check` · `pnpm notice:build` · `pnpm notice:check` | Shipped packages are on the license allow-list, and `NOTICE.md` is current ([rules](engineering/third-party-code.md)) |
-| `pnpm main:health` | What main's own runs say: a red or stale whole browser run with its failing specs, a red post-merge ACP registry check, a red post-merge Checks or Rust run, a red whole Rust run with what merged since the last green one, none for six hours, a red daily CodeQL scan or none for two days, a red dependency audit or website deploy, a head of main without a Checks or Rust run while the newest start is over two hours old, or a job of one that no runner took, with its rerun command; exits 1 while any is named. Both hosts' SessionStart hook runs it (`--session-start`, kept an hour in the shared Git folder) so an agent reads it before starting work |
+| `pnpm main:health` | What main's own runs say: a red or stale whole browser run with its failing specs, a red post-merge Checks or Rust run, a red whole Rust run with what merged since the last green one, none for six hours, a red daily CodeQL scan or none for two days, a red dependency audit or website deploy, a head of main without a Checks or Rust run while the newest start is over two hours old, or a job of one that no runner took, with its rerun command; exits 1 while any is named. Both hosts' SessionStart hook runs it (`--session-start`, kept an hour in the shared Git folder) so an agent reads it before starting work |
 | `pnpm map:looks` | What the commit step for the map (`.githooks/commit-msg-map.mjs`) brought in the last 30 days: entries corrected with the code, named as still true, found wrong later, not read, and whether the step still asks; then the entries whose file changed since anybody looked. Reads Git only |
 | `pnpm mcp:build-local` · `pnpm mcp:build-binary` | The MCP program. The local one is what an agent or a test starts from a checkout: `[profile.local]` in `src-tauri/Cargo.toml`, without the shipping link, at `src-tauri/binaries/local/`; the Git hooks build it. The other has the shipping profile, at `src-tauri/binaries/`, where Tauri packages the app from; the commands that package the app run it first. `mcp/src/index.js` starts the newer of the two |
 | `pnpm mcp:differential -- [--a=rust] [--b=<server>] [--family=<name>] [--case=<name>] [--shard=<i>/<n>] [--file-system-only] [--ko-vs-en] [--goldens[=write]]` | Runs the Rust program over the corpus of requests (`tests/differential/corpus/`) and compares every answer line byte for byte with the goldens in `tests/differential/goldens/`, the answers the Rust server gave on macOS (a text that holds JSON leaf by leaf, every differing leaf named as `result.content[0].text#/checks/2/status`), the folders it wrote, its own messages, stderr, exit code and repository state; exit 1 on a difference that `known-differences.json` does not name (another file system or platform, or a gap the specification names), and on an entry that no longer differs. `--shard=1/2` replays every second case, so CI jobs split the corpus and each judges only its own cases; `--file-system-only` replays only the cases that touch what differs between file systems, as the Windows job does. `--b=<server>` (`rust` or `cmd:<command>`) compares two live servers instead, which must be equal; `--ko-vs-en` runs one server under two locales; `--goldens=write` replaces the stored answers with the chosen server's, except an answer a gap entry names; a golden stores no release version. Needs the program `pnpm mcp:differential:build` makes. The two repository vaults it replays are frozen as the goldens' commit held them (`tests/differential/fixtures/`), so an edit of `docs/ontology` or `samples/storefront` changes no case. `scripts/mcp/differential/README.md` has the pinned clock and UUID streams |

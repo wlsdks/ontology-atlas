@@ -835,7 +835,7 @@ test("a commit never carries the old name while another stands typed", async ({ 
   const set = page.getByRole("button", { name: "Set for this repository" });
   await pressWaiting(page);
   await expect(set).toBeFocused();
-  await title(page).press("Meta+Enter");
+  await title(page).press("ControlOrMeta+Enter");
   await expect(set).toBeFocused();
   expect(await sent(page)).toEqual([]);
 

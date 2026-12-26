@@ -4,7 +4,6 @@
 # Do not edit.
 version: 1
 checks:
-  acp-registry-check: pnpm acp:registry:check
   agents-check: pnpm agents:check
   architecture-check: pnpm architecture:check
   benchmark-change-flow-dry-run: pnpm benchmark:change-flow --dry-run
@@ -169,7 +168,6 @@ programs:
     checks: []
   - command: node scripts/ci/run-ci-lane.mjs --lane=change
     checks:
-      - acp-registry-check
       - agents-check
       - architecture-check
       - benchmark-change-flow-dry-run
@@ -348,9 +346,6 @@ programs:
   - command: node scripts/packaging/verify-mcp-binary.mjs
     checks:
       - mcp-verify-binary
-  - command: node scripts/registry-snapshots/build-acp-registry.mjs --check
-    checks:
-      - acp-registry-check
   - command: node scripts/registry-snapshots/build-mcp-catalogue.mjs --check-online
     checks:
       - mcp-catalogue-check-online

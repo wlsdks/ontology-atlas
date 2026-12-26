@@ -3,12 +3,12 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
+import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 import { USUAL_CELL_WIDTH } from '@/widgets/terminal';
 
-import { bothStandFrom, keepChoice, narrowed, openPanels, pressed, readChoice, type OpenPanels, type Panel, type PanelChoice } from './panels';
+import { keepChoice, narrowed, openPanels, pressed, readChoice, roomIn, type OpenPanels, type Panel, type PanelChoice, type Room } from './panels';
 
-const BOTH_FROM = bothStandFrom(USUAL_CELL_WIDTH);
-const isWindowWide = () => window.innerWidth >= BOTH_FROM;
+const roomNow = () => roomIn(window.innerWidth, { cell: USUAL_CELL_WIDTH, rem: rootFontPx() });
 
 export interface Panels {
   open: OpenPanels;
@@ -22,26 +22,27 @@ export interface Panels {
 
 /** Which of the two panels beside the agent stand, with Command+B and Option+Command+B, or Control+Shift+B and Control+Shift+Alt+B. */
 export function usePanels(hasResult: boolean): Panels {
-  const [{ choice, isWide }, setState] = useState(() => ({ choice: readChoice(), isWide: isWindowWide() }));
-  const open = openPanels(choice, isWide);
+  const [{ choice, room, over }, setState] = useState<{ choice: PanelChoice; room: Room; over: Panel | 'none' }>(() => ({ choice: readChoice(), room: roomNow(), over: 'none' }));
+  const open = openPanels(choice, room, over);
   const listRef = useRef<HTMLElement>(null);
   const resultRef = useRef<HTMLElement>(null);
   const listButtonRef = useRef<HTMLButtonElement>(null);
   const resultButtonRef = useRef<HTMLButtonElement>(null);
 
-  const change = useLatestRef((next: PanelChoice, isNextWide: boolean) => {
-    const opens = openPanels(next, isNextWide);
+  const change = useLatestRef((next: PanelChoice, nextRoom: Room, nextOver: Panel | 'none' = 'none') => {
+    const opens = openPanels(next, nextRoom, nextOver);
     const focused = document.activeElement;
     if (!opens.list && listRef.current?.contains(focused)) listButtonRef.current?.focus();
     if (!opens.result && resultRef.current?.contains(focused)) resultButtonRef.current?.focus();
     if (next !== choice) keepChoice(next);
-    setState({ choice: next, isWide: isNextWide });
+    setState({ choice: next, room: nextRoom, over: nextOver });
   });
-  const press = (which: Panel) => change.current(pressed(choice, isWide, which), isWide);
+  const press = (which: Panel) =>
+    room === 'none' ? change.current(choice, room, over === which ? 'none' : which) : change.current(pressed(choice, room === 'both', which), room);
 
   const crossed = useLatestRef(() => {
-    const isNowWide = isWindowWide();
-    if (isNowWide !== isWide) change.current(isNowWide ? choice : narrowed(choice), isNowWide);
+    const now = roomNow();
+    if (now !== room) change.current(room === 'both' ? narrowed(choice) : choice, now);
   });
   useEffect(() => {
     const resized = () => crossed.current();

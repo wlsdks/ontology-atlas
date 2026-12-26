@@ -12,13 +12,13 @@ const DECIDED: [(&str, &str); 2] = [
     ),
     (
         "ONLY_TAKES_AWAY",
-        "agent_hosting::acp::conversations::operations::agent_end",
+        "ontology_atlas::compositions::task_asks::operations::task_ask_answer",
     ),
 ];
 
 pub fn offences(modules: &[Module]) -> Vec<String> {
-    let every = DECIDED.iter().map(|(declaration, _)| *declaration);
-    every
+    ["REMOVES_REMADE", "ONLY_TAKES_AWAY"]
+        .into_iter()
         .flat_map(|declaration| {
             let declaring = modules
                 .iter()

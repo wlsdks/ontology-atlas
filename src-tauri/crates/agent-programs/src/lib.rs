@@ -1,24 +1,11 @@
 //! What each agent program does its own way: one file a program, and [`PROGRAMS`] lists them. Whoever
-//! holds a conversation or judges a request asks the [`Adapter`] and names no program. It describes a
-//! program and never runs one.
-//!
-//! Every field has a careful answer, [`Adapter::UNKNOWN`], so a file says only what was recorded of its
-//! program.
+//! needs to know asks its [`Program`] and names none. It describes a program and never runs one.
 
 #![forbid(unsafe_code)]
 #![deny(unreachable_pub)]
 
-mod asking;
 mod claude;
 mod codex;
-mod conversation;
-mod modes;
-mod requests;
-
-pub use asking::{AskedFor, NamedIn, NobodyTold, Offer, ServerCall, Stated, Tool};
-pub use conversation::{Adapter, LimitUse, Limits, OpensIn, RunningTurn, ToldWork, WorkWord};
-pub use modes::{ModeHabits, ModeKind, ModeNews};
-pub use requests::{Requests, TitleIs, ToldCall};
 
 /// An agent program Atlas knows.
 #[derive(Debug, Clone, Copy)]
@@ -38,7 +25,36 @@ pub struct Program {
     /// The settings file from which it reads tool servers by itself, where handing it the same server
     /// again would run that twice.
     pub reads_servers_from: Option<&'static str>,
-    pub adapter: Adapter,
+    /// The mode in which it asks before each write, as it names it.
+    pub asking_mode: &'static str,
+    pub opens_in: OpensIn,
+    pub mode_news: ModeNews,
+    pub running_turn: RunningTurn,
+}
+
+/// The mode Atlas sets as a conversation opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpensIn {
+    /// The one the person used last.
+    LastSeen,
+    /// [`Program::asking_mode`], for a program no setting makes ask.
+    AskingMode,
+}
+
+/// How the program tells that its mode changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModeNews {
+    BeforeTheAnswer,
+    /// It may say nothing.
+    MaybeNone,
+}
+
+/// What a change to its asking mode does to the turn that runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunningTurn {
+    AsksFromNowOn,
+    /// It takes the change, says so, and goes on writing unasked until the turn ends.
+    GoesOnUnasked,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,18 +74,10 @@ pub fn program_of(id: &str) -> Option<&'static Program> {
     PROGRAMS.iter().find(|program| program.id == id)
 }
 
-/// The adapter of the program with this id, or the careful one.
-pub fn adapter_of(id: &str) -> Adapter {
-    program_of(id).map_or(Adapter::UNKNOWN, |program| program.adapter)
-}
-
 /// The mode Atlas holds the program in, where nothing else makes it ask.
 pub fn held_in_mode(id: &str) -> Option<&'static str> {
-    let adapter = adapter_of(id);
-    match adapter.opens_in {
-        OpensIn::AskingMode => adapter.asking_mode,
-        OpensIn::LastSeen => None,
-    }
+    let program = program_of(id)?;
+    (program.opens_in == OpensIn::AskingMode).then_some(program.asking_mode)
 }
 
 pub fn signs_in_atlas(id: &str) -> bool {

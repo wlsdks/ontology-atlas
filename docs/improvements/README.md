@@ -143,7 +143,7 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 
 **Towards the conversation in Rust:**
 
-41. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap.
+41. [The agent's lines have types](architecture/the-agents-lines-have-types-in-rust.md): a library refused, and recordings with a gap. No longer in use.
 42. [A turn goes on when its screen is left](architecture/a-turn-goes-on-when-its-screen-is-left.md): the smallest step first.
 43. [We try the real agent first](ways-of-working/a-real-agent-shows-what-a-stand-in-hides.md): what our polite stand-in hid.
 
@@ -164,12 +164,12 @@ again. The structure is for that, not for speed. Its parts were tried in small m
 
 **The conversation in Rust**, off by default:
 
-53. [A conversation can live in the app](architecture/a-conversation-with-an-agent-can-live-in-the-app.md): what a reload no longer ends.
-54. [A stop passes everything that waits](architecture/a-stop-passes-everything-that-waits.md): 12 faults, and then 6.
-55. [An Allow is spent once](architecture/an-allow-is-spent-once.md): a "yes" that knows what it was for.
-56. [Done means the agent has it](architecture/done-means-the-agent-has-its-line.md): what the crash test found.
+53. [A conversation can live in the app](architecture/a-conversation-with-an-agent-can-live-in-the-app.md): what a reload no longer ends. No longer in use.
+54. [A stop passes everything that waits](architecture/a-stop-passes-everything-that-waits.md): 12 faults, and then 6. No longer in use.
+55. [An Allow is spent once](architecture/an-allow-is-spent-once.md): a "yes" that knows what it was for. No longer in use.
+56. [Done means the agent has it](architecture/done-means-the-agent-has-its-line.md): what the crash test found. No longer in use.
 57. [An agent program is one file of facts](architecture/an-agent-program-is-one-file-of-recorded-facts.md): Codex, tried in 31 cases.
-58. [A new path stands beside the old](architecture/one-path-replaces-another-behind-a-switch.md): one switch for each program.
+58. [A new path stands beside the old](architecture/one-path-replaces-another-behind-a-switch.md): one switch for each program. No longer in use.
 
 **The app crate is cut:**
 

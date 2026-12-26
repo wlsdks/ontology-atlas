@@ -26,11 +26,11 @@ system in its head. The second is that it stays **solid**: a rule is held by a t
 review with the reason no check can hold it, and every way it can fail is written down.
 
 **What runs today** (counted on 2026-12-26). The eight points below are the target, and are written as if it stood.
-The crates and their borders stand, and so do the catalogue, the dispatcher and the act door; but of the 419
-names the page can ask Rust for, 77 are operations of the catalogue and 342 are older commands beside it. The
-process table and the load have an owner; 22 modules still read a source for themselves. The turn engine is built
-and switched on for no agent program, so every conversation runs in the page, and the built-in agent's in a loop
-of its own. There is no signal, no lease and no single resolver of status, and the keeper is not begun. What a
+The crates and their borders stand, and so do the catalogue, the dispatcher and the act door; but of the 410
+names the page can ask Rust for, 68 are operations of the catalogue and 342 are older commands beside it. The
+process table and the load have an owner; 22 modules still read a source for themselves. A task's
+conversation is kept in Rust over the person's own program in a terminal; every other chat still runs in the page, over
+the agent protocol that is leaving Atlas, and the built-in agent's in a loop of its own. There is no signal, no lease and no single resolver of status, and the keeper is not begun. What a
 slice still owes is in [migration.md](migration.md) 2.1, and how each rule is held in
 [detail/rulebook.md](detail/rulebook.md).
 
@@ -50,8 +50,8 @@ slice still owes is in [migration.md](migration.md) 2.1, and how each rule is he
    answered at once. An act passes the door's seven steps: admit the caller, offer the exact targets,
    verify them again, log, do, settle by observing the effect, record. An act whose result cannot
    be known is *unsettled*, and Atlas never repeats it. ([acts.md](acts.md))
-5. **One turn engine.** Every conversation with an agent runs in Rust, under a mandate, with one
-   judge for permission requests. ([turn-engine.md](turn-engine.md))
+5. **One turn engine.** Every conversation with an agent is kept in Rust, over the person's own program,
+   with one judge for permission requests. ([turn-engine.md](turn-engine.md))
 6. **One resolver for status.** Hooks, session files, the engine and the process table are sources;
    one pure function decides what Atlas says, and "cannot tell" is a value.
    ([state-and-recovery.md](state-and-recovery.md))
@@ -118,9 +118,9 @@ plan gives it. How much of that exists is the State of the invariant's row in
 | **I3** | **The transport says who is calling.** A request never names its own caller or authority | `Caller` has no public constructor and no `Deserialize`; only one of three mints can make one, and the root hands each mint to one transport module; a compile-fail test builds one without a mint; a schema test refuses an input with a caller field |
 | **I4** | **Unknown is never written as ended, sent or done.** | the ending of an act can be `unknown`; property tests over random readings, some of which never come, hold that only a list that came ends an agent or takes a session away |
 | **I5** | **A target is verified again just before the effect.** A process is named by its process key, never its id alone | `perform` takes `Cleared`, which only the door makes, after its second look, and which cannot be stored |
-| **I6** | **Logged before done.** The line that says what will happen is on disk before it happens. Two exceptions, both for a log that cannot be written. Build output, which the next build makes again, is cleared on a full disk and its line follows (`REMOVES_REMADE`, built). Record D7: an act that only takes something away (a stop, or a revocation that narrows) may still run unrecorded; it is marked so on screen, and a note line is written when the log returns | the door makes `Cleared` only after the line is flushed. Planned (S17, for the stops that become acts): only acts with `TAKES_AWAY_ONLY` are handed the unrecorded form, and only the four ports that take away accept it (narrowing cell, lease drop, ending a process, refusing a card); no file port does |
+| **I6** | **Logged before done.** The line that says what will happen is on disk before it happens. Two exceptions, both for a log that cannot be written. Build output, which the next build makes again, is cleared on a full disk and its line follows (`REMOVES_REMADE`, built). Record D7: an act that only takes something away (a stop, or a revocation that narrows) may still run unrecorded; it is marked so on screen, and a note line is written when the log returns | the door makes `Cleared` only after the line is flushed. Planned, for the stops that become acts: only acts with `TAKES_AWAY_ONLY` are handed the unrecorded form, and only the four ports that take away accept it (narrowing cell, lease drop, ending a process, refusing a card); no file port does |
 | **I7** | **Withdrawn with S08, which has the first signal: a signal carries no content.** | nothing today. Its plan: the `topics!` macro accepts only id types; a compile-fail test holds a text field |
-| **I8** | **Permission rules live once, in Rust.** | one judge function; ratchet R6 to zero; the engine's suite refuses a request outside the mandate with no page running |
+| **I8** | **Permission rules live once, in Rust.** | one judge function; ratchet R6 to zero; the judge's table tests refuse a request outside the mandate |
 | **I9** | **Withdrawn with S08, which has the leases: nothing is read without a lease.** One exception: the door's fresh read of one target, by that target's owner, within an act's deadline ([facts.md](facts.md), 2.3) | nothing today. Its plan: a lane reads only what the lease table says is wanted, and an architecture test holds that only a lane, or the owner's one fresh-read function, calls a source; a test with counting sources sees no read after the lease is gone (budget Q2) |
 | **I10** | **Every wait has a deadline and every queue a bound.** | the service lint file refuses unbounded channels, thread spawns, blocking in place and waiting on a program without a deadline; ratchet R8 |
 | **I11** | **Files are the truth.** App data holds only what can be rebuilt, records of what Atlas did, and consent | an inventory test lists every file the app process can write under app data, each marked rebuildable, record or consent; that a start with empty app data gives the same facts is held by review |
@@ -128,7 +128,7 @@ plan gives it. How much of that exists is the State of the invariant's row in
 | **I13** | **Domains meet through a fact, then a composition, then a port.** No service crate depends on another | `family_boundary.rs`, which already fails this edge by name |
 | **I14** | **An agent gets no authority the person did not give.** | the authority table: authority class by caller kind, each cell one of a closed set, committed; the table of every act by caller kind is generated from it, and a new act fails the test until its generated row is committed |
 | **I15** | **A run's limits are code.** Depth, attempts, ceilings and the breaker are checked by the supervisor and the door, never left to a prompt | a scripted planner that asks for one attempt too many is refused, with no model in the test; a ledger with its failed-attempt lines removed still refuses the fourth attempt, because the counters are kept beside the allowance and not in the ledger; a counters file put back from an older copy is refused, because its generation is not the one in the keychain |
-| **I16** | **An edge is kept as a level, or its loss is declared.** What happened once (a report, a request, an exit) is held by its owner until consumed; a source that may have missed something says so with a gap | an inbox takes a bound, and whoever fills it waits (`actor-kit/src/mailbox.rs`). Planned, with the first observation: a rule for what overflows (coalesce, gap or refuse); a property test drops each single observation from each script and checks the status stays equal or becomes unknown, never another definite value |
+| **I16** | **An edge is kept as a level, or its loss is declared.** What happened once (a report, a request, an exit) is held by its owner until consumed; a source that may have missed something says so with a gap | a question of a task's program stands in its `Talk` until answered, and a hook that was not heard is shown so (R-TURN-17). Planned, with the first owner that folds observations: a rule for what overflows (coalesce, gap or refuse); a property test drops each single observation from each script and checks the status stays equal or becomes unknown, never another definite value |
 | **I17** | **Time comes from one clock port, and every age uses the awake clock.** | a lint refuses reading the time outside one module; resolver tests own both clocks |
 
 ## 3. Reading order
@@ -318,7 +318,7 @@ and rechecked six times. No finding needed a redesign. Each is closed in the fil
 |---|---|---|
 | review | 1. an unsettled act ran again once its receipt aged out | [acts.md](acts.md) 4 (an unsettled receipt is kept until closed; Check again is the receipt query; the tool server mints its ids); Q12 |
 | review | 2. a supervisor restarted inside a living app read an act waiting on a card as spent | [acts.md](acts.md) 4 (`InFlight`, `Waiting`); [detail/crash-table.md](detail/crash-table.md) 3.1; J8's second model |
-| review | 3. the judge's automatic Allow changed an agent's input outside the door | [acts.md](acts.md) 5 and [turn-engine.md](turn-engine.md) 2.3: `request_answer` with `JudgedAllow` |
+| review | 3. the judge's automatic Allow changed an agent's input outside the door | [acts.md](acts.md) 5, until the act that carried it went with S16 |
 | review | 4. a hosted vault write had two roads | [acts.md](acts.md) 5: the tool server's tool, judged on the permission road |
 | review | 5. I9 had an unstated exception | section 2, I9 |
 | review | 6. a reboot was reported as "did not start" | [detail/crash-table.md](detail/crash-table.md) 3, row 4 |

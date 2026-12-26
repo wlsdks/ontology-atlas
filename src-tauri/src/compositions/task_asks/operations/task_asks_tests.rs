@@ -1,9 +1,18 @@
 #![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
-use act_door::{Attachment, Opens};
+use std::sync::Arc;
+use std::time::Instant;
+
+use act_door::{Attachment, Opens, Position};
+use agent_talk::{
+    AnsweredAt, Ask, AskEnd, Brief, Heard, ItemKey, RightToAnswer, Said, SaidAt, Wanted,
+};
 use serde_json::{Value, json};
+use started_work::Talks as _;
+use uuid::Uuid;
 
 use super::{TaskAsks, TaskAsksInput};
+use crate::compositions::task_asks::talks::HeldTalks;
 use crate::compositions::task_asks::tests::{Desk, TASK, offer, press};
 
 /// What a page is told next.
@@ -48,4 +57,49 @@ fn a_page_is_told_what_waits_now_and_each_change_after_it() {
     assert_eq!(went["body"], json!({ "kind": "went", "id": id }), "{went}");
     let anew = told(&open());
     assert_eq!(anew["body"]["asks"].as_array().unwrap().len(), 1, "{anew}");
+}
+
+fn asks(id: &str, text: &str) -> Vec<Heard> {
+    let plan = || text.to_owned();
+    let ask = Ask {
+        answered: AnsweredAt::Here(RightToAnswer::of(ItemKey::new(id))),
+        step: None,
+        helper: None,
+        elsewhere: None,
+        what: Arc::new(Wanted::Plan { plan: plan() }),
+        brief: Brief::Plan { plan: plan() },
+    };
+    let at = SaidAt::epoch_micros(1_000_000);
+    let said = Said::Asks(ask);
+    vec![Heard { at, said }]
+}
+
+#[test]
+fn a_question_that_went_is_in_nothing_a_reader_is_told() {
+    let (talks, task) = (HeldTalks::new(), Uuid::nil());
+    let ends: [&dyn Fn(); 2] = [
+        &|| {
+            let how = AskEnd::Elsewhere;
+            let ask = ItemKey::new("a2");
+            let at = SaidAt::epoch_micros(2_000_000);
+            let said = Said::AskOver { ask, how };
+            let over = vec![Heard { at, said }];
+            talks.hear(task, "one", over, Instant::now());
+        },
+        &|| talks.forgotten(task, "one"),
+    ];
+    talks.opened(task, "two");
+    talks.hear(task, "two", asks("a1", "stays"), Instant::now());
+    for end in ends {
+        talks.opened(task, "one");
+        let page = Attachment::from(talks.attach_asks());
+        let first = told(&page);
+        assert_eq!(first["kind"], "snapshot");
+        page.acknowledge(Position::at(first["at"].as_u64().unwrap()));
+        talks.hear(task, "one", asks("a2", "s3cret"), Instant::now());
+        end();
+        let next = told(&page);
+        assert!(!next.to_string().contains("s3cret"), "{next}");
+        assert_eq!(next["body"]["asks"].as_array().unwrap().len(), 1, "{next}");
+    }
 }

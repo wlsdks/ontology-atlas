@@ -1,10 +1,14 @@
-use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
+use act_door::{
+    Became, Cleared, EffectOf, LineFollows, LineStands, OfferOf, Offered, Performs, Record,
+};
+use agent_talk::{Leave, Order};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
-use started_work::{Answer, Answered, AskingTask};
-use uuid::Uuid;
+use started_work::Arrived;
+use turn_engine::{NotAnswered, Talk};
 
+use super::task_asks::AskingTask;
 use crate::compositions::task_asks::reads::Reads;
 
 const LONGEST_ID: usize = 64;
@@ -34,8 +38,13 @@ pub(crate) enum GivenAnswer {
 }
 
 pub(crate) struct TaskAskAnswerTarget {
-    ask: Uuid,
+    ask: String,
     answer: Answer,
+}
+
+enum Answer {
+    Allow(Leave),
+    Refuse { reason: String },
 }
 
 /// What is asked under one id never changes, so a request that still waits is the one that was shown.
@@ -49,6 +58,8 @@ pub(crate) struct TaskAskAnswerSeen {
 pub(crate) enum TaskAskAnswerFailure {
     NotWaiting,
     DoesNotFit,
+    /// The disk had no room for the line of a leave.
+    NotNoted,
 }
 
 #[lists_codes]
@@ -57,6 +68,7 @@ impl FailureCode for TaskAskAnswerFailure {
         match self {
             Self::NotWaiting => "task-ask-not-waiting",
             Self::DoesNotFit => "task-ask-answer-does-not-fit",
+            Self::NotNoted => "task-ask-leave-not-noted",
         }
     }
 
@@ -64,6 +76,7 @@ impl FailureCode for TaskAskAnswerFailure {
         match self {
             Self::NotWaiting => FailureClass::Changed,
             Self::DoesNotFit => FailureClass::Invalid,
+            Self::NotNoted => FailureClass::Outside,
         }
     }
 }
@@ -84,7 +97,7 @@ impl Act for TaskAskAnswer {
 impl From<GivenAnswer> for Answer {
     fn from(given: GivenAnswer) -> Self {
         match given {
-            GivenAnswer::AllowOnce {} => Self::AllowOnce,
+            GivenAnswer::AllowOnce {} => Self::Allow(Leave::Once),
             GivenAnswer::Refuse { reason } => Self::Refuse {
                 reason: reason.as_str().to_owned(),
             },
@@ -93,10 +106,51 @@ impl From<GivenAnswer> for Answer {
                     let words = one.as_slice().iter();
                     words.map(|word| word.as_str().to_owned()).collect()
                 };
-                Self::Choose {
+                Self::Allow(Leave::Choice {
                     picked: picked.as_slice().iter().map(words).collect(),
-                }
+                })
             }
+        }
+    }
+}
+
+const fn why_not(answered: NotAnswered) -> TaskAskAnswerFailure {
+    match answered {
+        NotAnswered::NotWaiting => TaskAskAnswerFailure::NotWaiting,
+        NotAnswered::DoesNotFit => TaskAskAnswerFailure::DoesNotFit,
+    }
+}
+
+type Taken = Result<Order<LineStands>, NotAnswered>;
+
+impl Reads {
+    fn carry_out(
+        &self,
+        target: &TaskAskAnswerTarget,
+        take: impl FnOnce(&mut Talk) -> Taken,
+    ) -> Became<(), TaskAskAnswerFailure> {
+        let taken = self.talks.take(&target.ask, take);
+        // The lock of the conversations is free again: the hook may take seconds.
+        match taken.unwrap_or(Err(NotAnswered::NotWaiting)) {
+            Ok(order) => match self.work.answer_ask(order) {
+                Arrived::Sent => Became::Done(()),
+                Arrived::NotTaken => Became::NotDone(TaskAskAnswerFailure::NotWaiting),
+            },
+            Err(why) => Became::NotDone(why_not(why)),
+        }
+    }
+
+    /// Without its line on the disk a leave has no proof to go with, so only a refusal can go.
+    fn refuse_only(
+        &self,
+        cleared: &Cleared<'_, TaskAskAnswerTarget, TaskAskAnswerSeen, LineFollows>,
+    ) -> Became<(), TaskAskAnswerFailure> {
+        let target = cleared.target();
+        match &target.answer {
+            Answer::Refuse { reason } => {
+                self.carry_out(target, |talk| talk.refuse(&target.ask, reason.clone()))
+            }
+            Answer::Allow(_) => Became::NotDone(TaskAskAnswerFailure::NotNoted),
         }
     }
 }
@@ -105,10 +159,13 @@ impl Performs<TaskAskAnswer> for Reads {
     type Target = TaskAskAnswerTarget;
     type Seen = TaskAskAnswerSeen;
 
+    /// A refusal lets nothing go, so a full disk does not hold it back.
+    const ONLY_TAKES_AWAY: Option<EffectOf<TaskAskAnswer, Self, LineFollows>> =
+        Some(|reads, cleared| reads.refuse_only(&cleared));
+
     fn offer(&self, input: TaskAskAnswerInput, _: &Budget) -> OfferOf<TaskAskAnswer, Self> {
-        let ask = Uuid::parse_str(input.ask.as_str());
         let target = TaskAskAnswerTarget {
-            ask: ask.map_err(|_| Halt::Refused(TaskAskAnswerFailure::NotWaiting))?,
+            ask: input.ask.as_str().to_owned(),
             answer: input.answer.into(),
         };
         let seen = Performs::<TaskAskAnswer>::look(self, &target).map_err(Halt::Refused)?;
@@ -122,21 +179,21 @@ impl Performs<TaskAskAnswer> for Reads {
         &self,
         target: &TaskAskAnswerTarget,
     ) -> Result<TaskAskAnswerSeen, TaskAskAnswerFailure> {
-        let mut asks = self.work.asks().into_iter();
-        let ask = asks.find(|ask| ask.id.is(target.ask));
-        let ask = ask.ok_or(TaskAskAnswerFailure::NotWaiting)?;
-        Ok(TaskAskAnswerSeen {
-            kind: ask.what.word(),
-            task: ask.task,
-        })
+        let seen = self
+            .talks
+            .waiting(&target.ask, |of, ask| TaskAskAnswerSeen {
+                kind: ask.what.word(),
+                task: AskingTask::of(of.task),
+            });
+        seen.ok_or(TaskAskAnswerFailure::NotWaiting)
     }
 
     /// Never what was asked, nor the person's words.
     fn recorded(target: &TaskAskAnswerTarget, seen: &TaskAskAnswerSeen) -> Record {
         let answer = match target.answer {
-            Answer::AllowOnce => "allow",
+            Answer::Allow(Leave::Once) => "allow",
+            Answer::Allow(Leave::Choice { .. }) => "choose",
             Answer::Refuse { .. } => "refuse",
-            Answer::Choose { .. } => "choose",
         };
         let record = Record::default().name("task", seen.task.as_str());
         record.name("asked", seen.kind).name("answer", answer)
@@ -147,10 +204,16 @@ impl Performs<TaskAskAnswer> for Reads {
         cleared: Cleared<'_, TaskAskAnswerTarget, TaskAskAnswerSeen>,
     ) -> Became<(), TaskAskAnswerFailure> {
         let target = cleared.target();
-        match self.work.answer_ask(target.ask, &target.answer) {
-            Answered::Sent => Became::Done(()),
-            Answered::NotWaiting => Became::NotDone(TaskAskAnswerFailure::NotWaiting),
-            Answered::DoesNotFit => Became::NotDone(TaskAskAnswerFailure::DoesNotFit),
+        match &target.answer {
+            Answer::Allow(leave) => {
+                let noted = cleared.into_line();
+                self.carry_out(target, |talk| {
+                    talk.let_go(&target.ask, leave.clone(), noted)
+                })
+            }
+            Answer::Refuse { reason } => {
+                self.carry_out(target, |talk| talk.refuse(&target.ask, reason.clone()))
+            }
         }
     }
 }

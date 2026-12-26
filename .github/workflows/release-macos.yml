@@ -119,14 +119,6 @@ jobs:
           RELEASE_SHA: ${{ steps.admit.outputs.release_sha }}
         run: git checkout --quiet --detach "$RELEASE_SHA"
 
-      # A stale ACP registry snapshot must not ship. Upstream turns it red without a commit, so
-      # it gates releases, not pull requests; `acp-registry.yml` runs it with main's checks and `pr:land`
-      # warns while that run is red. It blocks only on the runtimes Rust's `ISOLATION` table
-      # runs. A compatibility-pinned runtime changes only after the installed permission matrix
-      # passes. **When blocked**: follow the diagnostic; refresh drift with `pnpm acp:registry`.
-      - name: Verify bundled ACP registry is current
-        run: pnpm acp:registry:check
-
   # The code's tests ran before the tag: `Checks`, the native Rust tests in a whole run of `Rust Checks`.
   # The release reads those verdicts instead of running them again. A manual run counts on this
   # commit or on another commit with the same Git tree, such as the version branch before its merge.

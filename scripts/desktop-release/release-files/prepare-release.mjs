@@ -20,7 +20,7 @@ const PREFIX = "release-prepare";
 const log = (line) => console.log(`[${PREFIX}] ${line}`);
 
 /** What `admit-release` runs on the tag that a pushed tree can already fail. */
-const ADMISSION_CHECKS = ["download:release-facts:check", "acp:registry:check"];
+const ADMISSION_CHECKS = ["download:release-facts:check"];
 
 /** Fails now for what the release would refuse only after every run below had been paid for. */
 function requireAdmissible({ ref, tree }) {

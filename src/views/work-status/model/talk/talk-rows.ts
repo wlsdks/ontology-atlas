@@ -1,0 +1,222 @@
+import type { AnswerGiven, AskedQuestion, Brief, Does, LineBody, Step, StepState, TalkLine, TalkTurn, TalkView } from '@/shared/contract/task-asks';
+
+export type StepBody = Extract<LineBody, { kind: 'step' }>;
+export type StepLine = TalkLine & { body: StepBody };
+/** What a row of steps did. */
+export type Act = 'changed' | 'ran' | 'read' | 'used';
+/** In the order their rows stand. */
+const ACTS: readonly Act[] = ['changed', 'ran', 'read', 'used'];
+
+/** The steps of one kind between two texts, folded to one row. */
+export interface StepsOfKind {
+  act: Act;
+  /** Files, or steps where they name none. */
+  count: number;
+  /** File names without their folder, a command as it was written, or tools. */
+  names: readonly string[];
+  /** How many `names` leaves out. */
+  more: number;
+  failed: number;
+  /** Every command that failed went through later, letter for letter the same. */
+  passedSince: boolean;
+  /** `null` where a step did not say how many lines it changed. */
+  lines: { added: number; removed: number } | null;
+  steps: readonly StepLine[];
+}
+
+export type TalkRow =
+  | { kind: 'person'; id: string; text: string }
+  | { kind: 'words'; id: string; text: string }
+  | { kind: 'steps'; id: string; kinds: readonly StepsOfKind[] }
+  | { kind: 'picks'; id: string; picks: readonly { question: string; answer: string }[] }
+  | { kind: 'record'; id: string; said: 'refused' | 'asked'; about: string; isBackInTerminal: boolean }
+  /** `became` is `asked` where nobody can tell what was answered. */
+  | { kind: 'plan'; id: string; became: 'planAllowed' | 'planKept' | 'asked'; about: string; plan: string; isBackInTerminal: boolean }
+  /** `from` and `to` are the times it lies between, as far as they are known. */
+  | { kind: 'gap'; id: string; from: string | null; to: string | null };
+
+/** What was said and done from one message to the agent to the next. */
+export interface TalkGroup {
+  id: string;
+  /** The message it begins with, where that is here. */
+  opening: string | null;
+  rows: readonly TalkRow[];
+}
+
+const ACT_OF: Record<Does, Act> = { change: 'changed', run: 'ran', read: 'read', search: 'used', agent: 'used', other: 'used' };
+export const actOf = ({ does }: Pick<Step, 'does'>): Act => ACT_OF[does];
+
+const fileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1) || path;
+const distinct = (names: readonly string[]): string[] => [...new Set(names)];
+const isDone = ({ body }: StepLine): boolean => body.state === 'done';
+const lengthOf = ({ body: { startedAt, endedAt } }: StepLine): number => (startedAt === null || endedAt === null ? -1 : Date.parse(endedAt) - Date.parse(startedAt));
+
+/** What one step was about: its command, its files from the task's folder, or its tool with what that was for. */
+export function aboutStep({ does, command, files, tool, description }: Step): string {
+  if (does === 'run' && command !== null) return command;
+  if ((does === 'change' || does === 'read') && files.length > 0) return files.join(', ');
+  return [tool, description ?? command ?? files.join(', ')].filter(Boolean).join(' ');
+}
+
+/** Both of two names; of more the first, and how many are left. */
+const upToTwo = (names: readonly string[]) => (names.length > 2 ? { names: names.slice(0, 1), more: names.length - 1 } : { names, more: 0 });
+
+function named(act: Act, steps: readonly StepLine[]): Pick<StepsOfKind, 'count' | 'names' | 'more'> {
+  if (act === 'ran') {
+    const longest = steps.reduce((one, other) => (lengthOf(other) > lengthOf(one) ? other : one));
+    return { count: steps.length, names: [aboutStep(longest.body.step)], more: steps.length - 1 };
+  }
+  if (act === 'used') return { count: steps.length, ...(steps.length === 1 ? { names: [aboutStep(steps[0]!.body.step)], more: 0 } : upToTwo(distinct(steps.map(({ body }) => body.step.tool)))) };
+  // A change that failed changed no file; where all did, the row says of which files.
+  const done = act === 'changed' ? steps.filter(isDone) : [];
+  const counted = done.length > 0 ? done : steps;
+  const files = distinct(counted.flatMap(({ body }) => body.step.files));
+  const nameless = counted.filter(({ body }) => body.step.files.length === 0);
+  return { count: files.length + nameless.length, ...upToTwo([...files.map(fileName), ...nameless.map(({ body }) => aboutStep(body.step))]) };
+}
+
+function linesOf(act: Act, steps: readonly StepLine[]): StepsOfKind['lines'] {
+  const changes = act === 'changed' ? steps.filter(isDone).map(({ body }) => body.step.changed) : [];
+  const counted = changes.filter((each) => each !== null);
+  if (counted.length === 0 || counted.length < changes.length) return null;
+  return { added: counted.reduce((sum, { added }) => sum + added, 0), removed: counted.reduce((sum, { removed }) => sum + removed, 0) };
+}
+
+/** Of a cut command nobody can tell here whether another one is the same. */
+const isRunAgain = ({ body: { step } }: StepLine, later: readonly StepLine[]): boolean =>
+  step.command !== null && !step.isCut && later.some((other) => isDone(other) && !other.body.step.isCut && other.body.step.command === step.command);
+
+const kindsOf = (steps: readonly StepLine[]): StepsOfKind[] =>
+  ACTS.flatMap((act) => {
+    const own = steps.filter(({ body }) => actOf(body.step) === act);
+    if (own.length === 0) return [];
+    const failed = own.flatMap((line, at) => (line.body.state === 'failed' ? [{ line, later: own.slice(at + 1) }] : []));
+    const passedSince = act === 'ran' && failed.length > 0 && failed.every(({ line, later }) => isRunAgain(line, later));
+    return [{ act, ...named(act, own), failed: failed.length, passedSince, lines: linesOf(act, own), steps: own }];
+  });
+
+const firstLine = (text: string): string => text.split('\n').find((line) => line.trim() !== '')?.replace(/^#+\s+/, '').trim() ?? '';
+const aboutBrief = (asked: Brief): string =>
+  asked.kind === 'leave' ? aboutStep(asked.step) : firstLine(asked.kind === 'plan' ? asked.plan : (asked.questions[0]?.text ?? ''));
+
+const picksOf = (questions: readonly AskedQuestion[], picked: readonly (readonly string[])[]) => questions.map(({ text }, at) => ({ question: text, answer: picked[at]?.join(', ') ?? '' }));
+
+type AnswerBody = Extract<LineBody, { kind: 'answer' }>;
+
+/** Of a plan answered in the terminal, the step it was asked for tells the answer: it goes through only with a yes. */
+function planBecame(answer: AnswerGiven, step: StepState | undefined): 'planAllowed' | 'planKept' | 'asked' {
+  if (answer.kind === 'allowed' || step === 'done') return 'planAllowed';
+  return answer.kind === 'refused' || step === 'refused' ? 'planKept' : 'asked';
+}
+
+/** What stays of a question that is over. An allowed one leaves its step alone. */
+function answerRows(id: string, { asked, answer, step }: AnswerBody, stateOf: ReadonlyMap<string, StepState>): TalkRow[] {
+  const about = aboutBrief(asked);
+  const said = (reason: string): TalkRow[] => (reason.trim() === '' ? [] : [{ kind: 'person', id: `${id} reason`, text: reason }]);
+  if (asked.kind === 'plan') {
+    const became = planBecame(answer, step === null ? undefined : stateOf.get(step));
+    const plan: TalkRow = { kind: 'plan', id, became, about, plan: asked.plan, isBackInTerminal: became === 'asked' && answer.kind === 'elsewhere' };
+    return answer.kind === 'refused' ? [plan, ...said(answer.reason)] : [plan];
+  }
+  switch (answer.kind) {
+    case 'allowed': return [];
+    case 'chose': return asked.kind === 'choice' ? [{ kind: 'picks', id, picks: picksOf(asked.questions, answer.picked) }] : [];
+    case 'refused': return [{ kind: 'record', id, said: 'refused', about, isBackInTerminal: false }, ...said(answer.reason)];
+    case 'elsewhere': return [{ kind: 'record', id, said: 'asked', about, isBackInTerminal: true }];
+    case 'unknown': return [{ kind: 'record', id, said: 'asked', about, isBackInTerminal: false }];
+  }
+}
+
+/** A message with its missing parts. A part the turn may never have said is not told as missing. */
+function wordsRows(id: string, saidAt: string | null, { text, heard }: Extract<LineBody, { kind: 'words' }>, turn: TalkTurn | undefined): TalkRow[] {
+  const said: TalkRow[] = text.trim() === '' ? [] : [{ kind: 'words', id, text }];
+  if (heard.kind !== 'not-whole') return said;
+  const gap = (at: number): TalkRow => ({ kind: 'gap', id: `${id} gap ${at}`, from: null, to: saidAt });
+  if (heard.behind.length === 0) return turn?.ended?.kind === 'whole' ? [...said, gap(0)] : said;
+  return [...said, ...heard.behind.flatMap((part, at): TalkRow[] => [gap(at), { kind: 'words', id: `${id} part ${at}`, text: part }])];
+}
+
+/** Whether the row of the answer says what became of the step it was asked for. */
+const tellsOfStep = ({ asked, answer }: AnswerBody): boolean => asked.kind === 'plan' || answer.kind === 'refused' || answer.kind === 'chose' || (answer.kind === 'elsewhere' && asked.kind === 'choice');
+
+function rowsOf(lines: readonly TalkLine[], turn: TalkTurn | undefined): TalkRow[] {
+  const told = new Set(lines.flatMap(({ body }) => (body.kind === 'answer' && body.step !== null && tellsOfStep(body) ? [body.step] : [])));
+  const stateOf = new Map(lines.flatMap(({ id, body }) => (body.kind === 'step' ? [[id, body.state] as const] : [])));
+  const rows: TalkRow[] = [];
+  let stretch: { id: string; steps: StepLine[] } | null = null;
+  const close = () => {
+    if (stretch && stretch.steps.length > 0) rows.push({ kind: 'steps', id: stretch.id, kinds: kindsOf(stretch.steps) });
+    stretch = null;
+  };
+  for (const { id, turn: ofTurn, saidAt, body } of lines) {
+    if (body.kind === 'step') {
+      // Its id is that of its first step, shown yet or not, so a row stays the same one while steps end.
+      stretch ??= { id, steps: [] };
+      // One that runs stands at the foot.
+      if (body.state !== 'runs' && !told.has(id)) stretch.steps.push({ id, turn: ofTurn, saidAt, body });
+      continue;
+    }
+    const own: TalkRow[] =
+      body.kind === 'person' ? [{ kind: 'person', id, text: body.text }]
+      : body.kind === 'words' ? wordsRows(id, saidAt, body, turn)
+      : body.kind === 'answer' ? answerRows(id, body, stateOf)
+      : [{ kind: 'gap', id, from: body.sinceAt, to: saidAt }];
+    if (own.length === 0) continue;
+    close();
+    rows.push(...own);
+  }
+  close();
+  return rows;
+}
+
+/** The lines parted before each message that begins a turn, and where a turn begins without one. */
+function parted(lines: readonly TalkLine[]): TalkLine[][] {
+  const parts: TalkLine[][] = [];
+  let turn: string | null = null;
+  for (const line of lines) {
+    const isAnother = line.turn !== null && line.turn !== turn;
+    const begins = parts.length === 0 || (line.body.kind === 'person' ? line.turn === null || isAnother : isAnother && turn !== null);
+    if (begins) parts.push([line]);
+    else parts.at(-1)!.push(line);
+    if (begins || line.turn !== null) turn = line.turn;
+  }
+  return parts;
+}
+
+interface HeldGroup { lines: readonly TalkLine[]; ended: string | undefined; group: TalkGroup }
+const isSame = (held: HeldGroup, lines: readonly TalkLine[], ended: string | undefined) =>
+  held.ended === ended && held.lines.length === lines.length && held.lines.every((line, at) => line === lines[at]);
+
+const isSameSteps = (before: readonly StepsOfKind[], now: readonly StepsOfKind[]) =>
+  before.length === now.length &&
+  before.every(({ act, steps }, at) => act === now[at]!.act && steps.length === now[at]!.steps.length && steps.every(({ body }, step) => body === now[at]!.steps[step]!.body));
+
+/** Rows whose steps did not change keep the object they were drawn from, so one more word draws one row. */
+function kept(before: readonly TalkRow[], now: TalkRow[]): TalkRow[] {
+  const steps = new Map(before.flatMap((row) => (row.kind === 'steps' ? [[row.id, row] as const] : [])));
+  return now.map((row) => {
+    const same = row.kind === 'steps' ? steps.get(row.id) : undefined;
+    return same && row.kind === 'steps' && isSameSteps(same.kinds, row.kinds) ? same : row;
+  });
+}
+
+/** Folds a conversation again and again; a part in which nothing changed stays the same object. */
+export function createTalkGroups(): (talk: Pick<TalkView, 'lines' | 'turns'>) => readonly TalkGroup[] {
+  let held = new Map<string, HeldGroup>();
+  return ({ lines, turns }) => {
+    const turnOf = new Map(turns.map((turn) => [turn.id, turn]));
+    const next = new Map<string, HeldGroup>();
+    for (const part of parted(lines)) {
+      const first = part[0]!;
+      const turn = turnOf.get(part.findLast((line) => line.turn !== null)?.turn ?? '');
+      const before = held.get(first.id);
+      const opening = first.body.kind === 'person' ? first.body.text : null;
+      next.set(first.id, before && isSame(before, part, turn?.ended?.kind) ? before : { lines: part, ended: turn?.ended?.kind, group: { id: first.id, opening, rows: kept(before?.group.rows ?? [], rowsOf(part, turn)) } });
+    }
+    held = next;
+    return [...next.values()].map(({ group }) => group);
+  };
+}
+
+/** What a step came to, where that is not the usual. Of one nothing told of, nothing is said. */
+export const cameTo = (state: StepState): 'failed' | 'refused' | 'stopped' | null => (state === 'failed' || state === 'refused' || state === 'stopped' ? state : null);

@@ -1,5 +1,6 @@
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
+import type { RowStanding } from '../../model/talk/row-standing';
 import { hasEnded } from '../../model/work/work-desk';
 import type { ListRow } from '../sessions/list-layout';
 import type { RowGlyph } from './StateGlyph';
@@ -23,8 +24,9 @@ export function askedCommandOf({ agent: { ask } }: ListRow): AskedCommand {
   return letters > MOST_LETTERS ? { is: 'long', letters, note: line?.description || null } : { is: 'whole', words };
 }
 
-/** The shape before a row that does not wait; `null` where only its terminal tells what the agent does. */
-export function glyphOf(task: StartedTask | null, session: ListRow | null, { doing, isReopened }: Pick<TaskSpell, 'doing' | 'isReopened'>): RowGlyph | null {
+/** The shape before a row that does not wait; `null` where only its terminal tells what the agent does. Its open conversation says it first. */
+export function glyphOf(task: StartedTask | null, session: ListRow | null, { doing, isReopened }: Pick<TaskSpell, 'doing' | 'isReopened'>, stands: RowStanding | null = null): RowGlyph | null {
+  if (stands) return stands.is === 'failed' ? 'stopped' : stands.is;
   const agent = session?.agent;
   if (task?.phase.is === 'making') return 'works';
   if (task?.phase.is === 'failed') return 'stopped';
