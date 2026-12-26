@@ -78,6 +78,22 @@ it('gives the folder up, and never sends that request, once the person stops it 
   expect(folderBusyFor(LIBRARY, '/a')).toBeNull();
 });
 
+it('tells the other screen that the folder is free once the person stops words typed for an agent that never came', () => {
+  leaveTalk();
+  keptPanels.agentReporter(TALK)(false);
+  const takeBack = vi.fn();
+  keptPanels.typedReporter(TALK)({ text: 'What does the map say?', runtimeId: 'claude' } as never, takeBack);
+  keptPanels.standBehind(TALK);
+  keptPanels.seat(LIBRARY, props());
+  const { stop } = folderBusyFor(LIBRARY, '/a')!;
+  const heard = vi.fn(() => folderBusyFor(LIBRARY, '/a'));
+  const leave = keptPanels.subscribe(heard);
+  stop();
+  leave();
+  expect(takeBack).toHaveBeenCalledOnce();
+  expect(heard).toHaveLastReturnedWith(null);
+});
+
 it('keeps an answer that ends behind until the person opens another conversation', () => {
   leaveTalk();
   keptPanels.busyReporter(TALK)(true, false, false, vi.fn());

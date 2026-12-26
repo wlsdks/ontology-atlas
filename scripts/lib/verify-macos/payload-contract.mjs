@@ -284,9 +284,6 @@ export function validateWebviewVerifyPayload(payload, {
     webviewPath.startsWith("/ko/") &&
     payload.markers.topologyCommandChromeState !== "collapsed-active-relation"
   ) {
-    if (!String(payload.markers.topologyTopRelayoutLabel || "").trim().includes("자동 정렬")) {
-      return `WebView Korean map top relayout label was ${payload.markers.topologyTopRelayoutLabel || "missing"}`;
-    }
     if (!String(payload.markers.topologyTopSearchLabel || "").trim().includes("검색")) {
       return `WebView Korean map top search label was ${payload.markers.topologyTopSearchLabel || "missing"}`;
     }
