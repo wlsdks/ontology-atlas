@@ -2,9 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { TalkLine } from "../../src/shared/contract/task-asks";
 
-import { askOf } from "./work-asks-fixture";
+import { askOf, tapOnFocus } from "./work-asks-fixture";
 import { AGENT_TERMINAL, answeredTalk, openAskOf, openTalk, person, PICTURES, SAID, shopTalk, step, stepBody, teller, words } from "./work-talk-fixture";
 import { FIVE } from "./monitor-sessions-fixture";
+import { TURN_CONVERSATION } from "./system-keys";
 import { askNow, bridgeCalls, failOnConsoleNoise, notDone, standsNow, talkEnds } from "./work-status-bridge";
 
 /**
@@ -58,10 +59,10 @@ test("turns to the terminal and back by its key and its switch, sends nothing an
   await page.mouse.wheel(0, -200);
   await expect(page.getByTestId("talk-jump")).toBeVisible();
   const place = await scroller(page).evaluate((box) => box.scrollTop);
-  await page.keyboard.press("Meta+j");
+  await page.keyboard.press(TURN_CONVERSATION);
   await expect(talk(page)).toBeHidden();
   await expect(terminal(page)).toBeFocused();
-  await page.keyboard.press("Meta+j");
+  await page.keyboard.press(TURN_CONVERSATION);
   await expect(talk(page)).toBeVisible();
   await expect(box(page)).toBeFocused();
   expect(await scroller(page).evaluate((box) => box.scrollTop)).toBe(place);
@@ -94,7 +95,7 @@ test("answers a question from the conversation, and the next one from the termin
   await expect(seat(page)).toContainText(PICTURES);
   await expect(box(page), "the keyboard goes back to the box").toBeFocused();
 
-  await page.keyboard.press("Meta+j");
+  await page.keyboard.press(TURN_CONVERSATION);
   const next = askOf("choice");
   await askNow(page, next);
   await expect(page.getByTestId("work-ask")).toHaveCount(1);
@@ -203,9 +204,9 @@ test("brings a reader back to the end when the person writes again, and not for 
 
   await page.mouse.wheel(0, -400);
   await expect(page.getByTestId("talk-jump")).toBeVisible();
-  await page.keyboard.press("Meta+j");
+  await page.keyboard.press(TURN_CONVERSATION);
   await tell({ kind: "added", before: null, line: line("p4", person("And the footer."), "four") });
-  await page.keyboard.press("Meta+j");
+  await page.keyboard.press(TURN_CONVERSATION);
   await expect.poll(() => fromEnd(page), { message: "written in the terminal, over which the conversation was away" }).toBeLessThanOrEqual(1);
 });
 
@@ -372,7 +373,7 @@ test("gives words back that never left the page, and none that may have arrived"
   await expect(box(page)).toHaveValue("Fix the mail.");
   await page.getByTestId("talk-box-open-terminal").click();
   await expect(terminal(page)).toBeFocused();
-  await page.keyboard.press("Meta+j");
+  await page.keyboard.press(TURN_CONVERSATION);
   await expect(notice(page), "the terminal was looked at").toHaveCount(0);
 
   await talkEnds(page, { send: { kind: "done", did: { kind: "not-entered", why: "person-typed" } } });
@@ -401,17 +402,62 @@ test("leaves a command to the terminal, where it stands to be entered", async ({
   await box(page).press("Enter");
   await expect(talk(page)).toBeHidden();
   await expect(terminal(page)).toBeFocused();
-  await page.keyboard.press("Meta+j");
+  await page.keyboard.press(TURN_CONVERSATION);
   await expect(box(page)).toHaveValue("");
   await expect(underWay(page)).toHaveCount(0);
+});
+
+test("runs no command left in the terminal by the Enter that sent it, and does by the next one", async ({ page }) => {
+  await openTalk(page, { talk: answeredTalk("en") });
+  await talkEnds(page, { send: { kind: "done", did: { kind: "typed-only" } } });
+  await box(page).fill("/model");
+  await tapOnFocus(terminal(page), { Enter: 13 });
+  await page.keyboard.down("Enter");
+  await expect(terminal(page)).toBeFocused();
+  await stood(page);
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  expect(await calls(page, "terminal_write"), "a second tap and a held key").toBe(0);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => calls(page, "terminal_write")).toBe(1);
+  await page.keyboard.press(TURN_CONVERSATION);
+  await expect(box(page)).toBeFocused();
+  await page.keyboard.press(TURN_CONVERSATION);
+  await expect(terminal(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => calls(page, "terminal_write"), "whoever turned to it means it at once").toBe(2);
+});
+
+test("sends no draft and stops no turn by a second tap of the key that answered", async ({ page }) => {
+  const now = shopTalk("en");
+  await openTalk(page, { talk: now });
+  const tell = teller(page, now);
+  await box(page).fill("And the footer.");
+  const ask = askOf("command");
+  await askNow(page, ask);
+  await stood(page);
+  const reason = talk(page).getByTestId("work-ask-reason");
+  await reason.fill("Use Chromium");
+  await tapOnFocus(box(page), { Enter: 13, Escape: 27 });
+  await reason.press("Enter");
+  await expect(box(page)).toBeFocused();
+  await page.keyboard.type(" Now.");
+  await stood(page);
+  expect([(await sent(page)).length, (await bridgeCalls(page)).stops.length]).toEqual([0, 0]);
+  await expect(box(page)).toHaveValue("And the footer. Now.");
+  await tell({ kind: "stands", stands: "works" });
+  await box(page).press("Enter");
+  await expect.poll(async () => (await sent(page)).length).toBe(1);
+  await box(page).press("Escape");
+  await expect.poll(async () => (await bridgeCalls(page)).stops.length).toBe(1);
 });
 
 test("keeps a draft with its task through another task, another screen and the terminal", async ({ page }) => {
   await openTalk(page, { talk: shopTalk("en") });
   const back = async () => page.getByTestId("work-row").filter({ hasText: SAID.en.name }).getByRole("button").first().click();
   await box(page).fill("Half a thought");
-  await page.keyboard.press("Meta+j");
-  await page.keyboard.press("Meta+j");
+  await page.keyboard.press(TURN_CONVERSATION);
+  await page.keyboard.press(TURN_CONVERSATION);
   await expect(box(page)).toHaveValue("Half a thought");
   await page.getByTestId("work-row").first().getByRole("button").first().click();
   await expect(box(page)).toHaveCount(0);

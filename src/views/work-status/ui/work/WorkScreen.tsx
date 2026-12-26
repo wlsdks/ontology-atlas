@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { talkBoxes } from '@/features/talk-box';
 import { cn } from '@/shared/lib/cn';
 import { useOpenFolderManifest } from '@/entities/vault-session';
 import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
@@ -310,10 +309,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
               void desk.continueTask(id);
             }}
             onPutBack={(id) => void desk.putBack(id)}
-            onGone={(id) => {
-              talkBoxes.forget(id);
-              void desk.forget(id);
-            }}
+            onGone={(id) => void desk.forget(id)}
             onElsewhere={select}
           />
         ) : null}

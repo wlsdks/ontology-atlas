@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SECOND_TAP_MS } from '@/shared/lib/keyboard/stray-key';
 import { afterPaint } from '@/shared/lib/scheduling/after-paint';
 
 import messages from '../../../../messages/en/terminal.json';
@@ -93,6 +94,49 @@ afterEach(() => {
 
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
 const rowText = (row: number) => terminal.library.buffer.active.getLine(row)?.translateToString(true) ?? '';
+
+describe('a keyboard that comes to the terminal by itself', () => {
+  const ENTER = { key: 'Enter', keyCode: 13 };
+  const now = performance.now.bind(performance);
+  let clock: { mockRestore: () => void } | null = null;
+  const later = () => { clock = vi.spyOn(performance, 'now').mockImplementation(() => now() + SECOND_TAP_MS); };
+  afterEach(() => clock?.mockRestore());
+
+  it('brings no second tap and no held key to the program, and what is typed after', async () => {
+    render(pane());
+    const target = await field();
+    terminal.focus();
+    key(target, ENTER);
+    key(target, { key: 'Escape', keyCode: 27 });
+    key(target, { key: '1', keyCode: 49, repeat: true });
+    key(target, { ...ENTER, repeat: true });
+    later();
+    key(target, { ...ENTER, repeat: true });
+    key(target, ENTER);
+    terminal.type('all');
+    await typed('\rall');
+  });
+
+  it('brings a first press at once after a click on it, however soon that came', async () => {
+    render(pane());
+    const target = await field();
+    terminal.focus();
+    fireEvent.mouseDown(target);
+    key(target, { key: 'Escape', keyCode: 27 });
+    terminal.type('all');
+    await typed('\x1ball');
+  });
+
+  it('brings a first press at once where the person went there, and still no held key', async () => {
+    render(pane());
+    const target = await field();
+    terminal.focus({ isOnPurpose: true });
+    key(target, { ...ENTER, repeat: true });
+    key(target, { key: 'Escape', keyCode: 27 });
+    terminal.type('all');
+    await typed('\x1ball');
+  });
+});
 
 describe('a change of look while a program runs', () => {
   const before: TerminalLook = { theme: DARK, fontFamily: 'Menlo', fontSize: 13 };

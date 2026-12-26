@@ -1,3 +1,4 @@
+import { talkBoxes } from '@/features/talk-box';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { followRunning, holdRunning } from '@/shared/lib/navigation/running-things';
 import { startedWorkLink } from '@/shared/lib/started-work/tauri-started-work-link';
@@ -14,6 +15,7 @@ export const workDesk = createWorkDesk<OpenTerminal>({
   runsProgram: terminalRunsProgram,
   now: Date.now,
   newId: () => crypto.randomUUID(),
+  onForgotten: talkBoxes.forget,
 });
 
 // Atlas ends every terminal and forgets every sentence that no agent was given, so quitting asks first.

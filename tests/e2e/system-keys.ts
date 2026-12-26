@@ -4,4 +4,5 @@ const onMac = process.platform === "darwin";
 export const END_OF_TEXT = onMac ? "Meta+ArrowDown" : "Control+End";
 export const FOLD_LIST = onMac ? "Meta+KeyB" : "Control+Shift+KeyB";
 export const FOLD_RESULT = onMac ? "Meta+Alt+KeyB" : "Control+Shift+Alt+KeyB";
+export const TURN_CONVERSATION = onMac ? "Meta+KeyJ" : "Control+Shift+KeyJ";
 export const LEAVE_TERMINAL = onMac ? "Meta+;" : "Control+Shift+Semicolon";

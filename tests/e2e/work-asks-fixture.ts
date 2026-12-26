@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { TaskAsk } from "../../src/shared/contract/task-asks";
@@ -80,3 +80,10 @@ export async function openAsking(page: Page, { width, height, locale = "en", ask
   await expect.poll(async () => (await page.getByTestId("work-agent").boundingBox())?.y).toBe(44);
   return task;
 }
+
+/** Presses `keys` the moment the keyboard comes to `field`, as the second of two quick taps does. */
+export const tapOnFocus = (field: Locator, keys: Record<string, number>) => field.evaluate((element, codes) => {
+  element.addEventListener("focus", () => requestAnimationFrame(() => {
+    for (const [key, keyCode] of Object.entries(codes)) document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, keyCode, bubbles: true, cancelable: true }));
+  }), { once: true });
+}, keys);
