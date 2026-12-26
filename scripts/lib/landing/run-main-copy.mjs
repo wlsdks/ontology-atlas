@@ -63,7 +63,7 @@ export function mainCopyIfStale({ entry, cwd = process.cwd(), env = process.env,
   if (env.ATLAS_PR_LAND_LOCAL === '1' || env.ATLAS_MAIN_COPY_RUNNING === '1') return null;
   const root = git(['rev-parse', '--show-toplevel'], cwd)?.trim();
   if (!root) return null;
-  git(['fetch', '--quiet', 'origin', 'main'], root);
+  git(['fetch', '--quiet', '--no-write-fetch-head', 'origin', 'main'], root);
   const readMain = (file) => git(['show', `origin/main:${file}`], root);
   const readLocal = (file) => {
     try {

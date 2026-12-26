@@ -30,8 +30,10 @@ const MESSAGE_BOX = '[data-message-box] textarea:not(:disabled)';
  * save state of a recorded turn. The dock is the conversation alone:
  * `docs/records/decisions/2026-12-02-map-dock-conversation-only-df5426f8-07cc-4e89-998f-5dd7ad910c3f.md`.
  */
-export function AnalysisWorkbench({ context, contextLabel, conversationLabel = null, contextKind = null, open, conversation, onClose, capture, returnFocusSelector, takesFocusOnOpen = true, fold = null }: {
+export function AnalysisWorkbench({ context, title = null, contextLabel, conversationLabel = null, contextKind = null, open, conversation, onClose, capture, returnFocusSelector, takesFocusOnOpen = true, fold = null }: {
   context: Pick<AnalysisCaptureContext, 'handle' | 'writable'>;
+  /** The talk's own title, in place of what it is about. */
+  title?: string | null;
   contextLabel: string;
   conversationLabel?: string | null;
   contextKind?: string | null;
@@ -128,10 +130,11 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   const subjectKind = contextKind && !conversationLabel ? contextKind : null;
   return <section ref={panelRef} data-testid="analysis-workbench" onKeyDown={(event) => {
     if (event.key === 'Escape' && !event.defaultPrevented && !isImeComposing(event)) { event.stopPropagation(); onClose(); }
-  }} className="flex min-h-0 flex-1 flex-col gap-3 break-keep text-body text-[color:var(--color-text-primary)] [&_summary]:content-center [@media(pointer:coarse)]:[&_summary]:min-h-[var(--touch-target-min)]">
+  }} className={`flex min-h-0 flex-1 flex-col ${title === null ? 'gap-3' : 'gap-1'} break-keep text-body text-[color:var(--color-text-primary)] [&_summary]:content-center [@media(pointer:coarse)]:[&_summary]:min-h-[var(--touch-target-min)]`}>
     <ConversationHeader
+      isPlain={title !== null}
       caption={t('conversationTitle')}
-      title={conversationLabel ?? contextLabel}
+      title={title ?? conversationLabel ?? contextLabel}
       subject={subjectKind ? { kind: subjectKind, label: tKinds(subjectKindMessageKey(subjectKind)) } : null}
       closeLabel={fold?.label ?? t('closeConversation')}
       onClose={fold?.onFold ?? onClose}

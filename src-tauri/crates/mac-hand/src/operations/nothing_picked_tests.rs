@@ -59,7 +59,7 @@ fn no_act_is_offered_while_there_is_nothing_to_change() {
     let app = json!({ "id": "com.apple.notes" });
     assert_eq!(refused::<HandPick>(app.clone()), "hand-app-not-found");
     assert_eq!(refused::<HandUnpick>(app), "hand-app-not-picked");
-    for answer in ["refuse", "this-conversation", "always"] {
+    for answer in ["refuse", "this-request", "this-conversation", "always"] {
         let input = json!({ "ask": "1", "answer": answer });
         assert_eq!(refused::<HandAskAnswer>(input), "hand-ask-not-waiting");
     }

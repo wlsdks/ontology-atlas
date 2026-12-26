@@ -16,6 +16,10 @@ const DECIDED: [(&str, &str); 4] = [
     ),
     (
         "ONLY_TAKES_AWAY",
+        "ontology_atlas::compositions::task_asks::from_menu_bar",
+    ),
+    (
+        "ONLY_TAKES_AWAY",
         "ontology_atlas::compositions::task_asks::operations::talk_stop",
     ),
     ("ONLY_TAKES_AWAY", "mac_hand::operations::hand_stop"),

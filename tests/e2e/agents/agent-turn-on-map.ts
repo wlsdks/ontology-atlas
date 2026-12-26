@@ -34,12 +34,14 @@ export interface AgentTurnMap {
 }
 
 /** The map with its chat open beside it and a conversation ready, over `files`. */
-export async function openAgentTurnMap(page: Page, { files, locale, width, height, ask, undoRefused = false, reducedMotion = false }: {
+export async function openAgentTurnMap(page: Page, { files, locale, width, height, ask, undoRefused = false, reducedMotion = false, isChatOpened = true }: {
   files: Record<string, string>; locale: 'ko' | 'en'; width: number; height: number;
   /** The turn gets no snapshot, as while another agent's turn holds the folder. */
   undoRefused?: boolean;
   /** The suite runs with reduced motion; these turns are about the motion unless a spec says so. */
   reducedMotion?: boolean;
+  /** False for a talk that stands as the app opened it. */
+  isChatOpened?: boolean;
   /** The note whose change the turn asks the person about. */
   ask?: { slug: string; body: string };
 }): Promise<AgentTurnMap> {
@@ -85,9 +87,11 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
   });
   await openFolderFromFirstRun(page, locale);
   await page.goto(`/${locale}/?guides=off&e2e=1`);
-  await page.getByTestId('moru').click();
   const panel = page.getByTestId('acp-chat-panel');
-  await expect(panel).toHaveAttribute('data-acp-status', 'ready');
+  if (isChatOpened) {
+    await page.getByTestId('moru').click();
+    await expect(panel).toHaveAttribute('data-acp-status', 'ready');
+  }
   await expect.poll(() => page.evaluate(() => {
     const dial = window.__atlasMap?.dial?.();
     return Boolean(dial?.owns && window.__atlasMap?.dialMotionSettled?.());

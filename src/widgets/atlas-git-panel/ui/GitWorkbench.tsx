@@ -1,6 +1,8 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { useLocale } from "use-intl";
 import { cn } from "@/shared/lib/cn";
+import { FOLDED_AWAY, useFoldedList } from "@/shared/lib/navigation/use-folded-list";
 import { useKeptScroll } from "@/shared/lib/navigation/use-kept-scroll";
 import type { AtlasGitDiffFile } from "@/shared/lib/git/atlas-git-record";
 import {
@@ -22,6 +24,7 @@ import { buildTimeline, type CommitSplit } from "../model/timeline-model";
 import type { RestoreSaid, UnheldQuestion } from "../model/restore-said";
 import type { RestoreDocument } from "../model/use-git-restore";
 import type { WorkbenchSelection } from "../model/use-workbench-selection";
+import { PageListButton } from "@/shared/ui/layout/page-list-button";
 import { describeSnapshotSubject } from "@/shared/lib/git/atlas-git-record";
 import type { UncommittedLines } from "./commit-detail/RestoreDock";
 import { CommitDetail } from "./CommitDetail";
@@ -117,6 +120,8 @@ export interface GitWorkbenchProps {
   kindLabel: (kind: string) => string;
   focusedConceptId: string | null;
   setFocusedConceptId: (id: string) => void;
+  /** In the title bar: where the press that brings the timeline stands on a narrow page. */
+  listSeat: HTMLElement | null;
 }
 
 function fileName(path: string): string {
@@ -258,6 +263,8 @@ export function GitWorkbench(props: GitWorkbenchProps) {
 
   const timelineRef = useRef<HTMLDivElement | null>(null);
   const columnsRef = useRef<HTMLDivElement | null>(null);
+  const list = useFoldedList(selection.kind !== "pending" || shownDocument !== null, "[data-row-index]");
+  const timelineId = useId();
   const wide = useContextColumnFits(columnsRef, timelineRef);
   const evidence = useKeptScroll(`${vaultPath}:git:evidence:${selection.kind === "commit" ? selection.hash : selection.kind === "pending" ? shownPath : "remote"}`);
   /*
@@ -302,6 +309,10 @@ export function GitWorkbench(props: GitWorkbenchProps) {
       data-shape="decide"
       className="git-fade-in flex flex-1 flex-col min-h-0"
     >
+      {props.listSeat ? createPortal(
+        <PageListButton list={list} controls={timelineId} name="commits" count={historyHasMore ? `${history.length}+` : history.length} />,
+        props.listSeat,
+      ) : null}
       <div className="flex flex-none flex-col gap-1 border-b border-[color:var(--color-divider)] py-3 empty:hidden">
         <RestoreResultLine vaultPath={vaultPath} said={props.restoreSaid} busy={writeBusy} onPutBack={props.onPutBack} />
         {uncompared.length > 0 ? (
@@ -316,11 +327,16 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         ref={columnsRef}
         className={cn(
           "grid flex-1 grid-cols-1 min-h-0",
-          "grid-cols-[var(--git-timeline-w)_minmax(0,1fr)]",
+          "grid-cols-[var(--git-timeline-w)_minmax(0,1fr)] @max-fold/page:grid-cols-1",
           wide && "grid-cols-[var(--git-timeline-w)_minmax(0,1fr)_var(--git-context-w)]",
         )}
       >
-        <div ref={timelineRef} className="flex min-w-0 flex-col min-h-0 border-r border-[color:var(--color-divider)]">
+        <div
+          ref={timelineRef}
+          id={timelineId}
+          onClickCapture={list.onClickCapture}
+          className={cn("flex min-w-0 flex-col min-h-0 border-r border-[color:var(--color-divider)] @max-fold/page:border-r-0", !list.isShown && FOLDED_AWAY)}
+        >
           <StepListScroller
             scrollKey={`${vaultPath}:git:steps`}
             hasMore={historyHasMore}
@@ -353,7 +369,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         <div
           ref={evidence}
           data-testid="atlas-git-evidence"
-          className="flex min-w-0 flex-col min-h-0 overflow-y-auto"
+          className={cn("flex min-w-0 flex-col min-h-0 overflow-y-auto", list.isShown && FOLDED_AWAY)}
         >
           {selection.kind === "pending" ? (
             <PendingDocumentPane

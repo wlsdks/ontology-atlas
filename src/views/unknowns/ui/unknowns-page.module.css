@@ -52,6 +52,7 @@
 @container unknowns-page (max-width: 719.98px) {
   .work {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 168px minmax(0, 1fr);
   }
 
   .list {

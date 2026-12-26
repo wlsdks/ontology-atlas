@@ -1,7 +1,10 @@
+use std::sync::Arc;
+
 use control_tower::{Agent, AgentId, Doing, NotRead, ProjectId, Source, Tower};
 use tower_watch::Projects;
 
 use super::*;
+use crate::app_shell::asks_of_tasks::{Request, Task};
 
 /// What a list says, at that second: a session's number, its project's folder and what it does.
 type Reading<'a> = (u32, &'a [(u32, &'a str, Doing)]);
@@ -79,11 +82,12 @@ fn drawn(group: &[Session]) -> Vec<String> {
 }
 
 fn known(tower: &Tower) -> Shown {
-    shown(&standing(tower), false)
+    shown(&standing(tower), &Asking::default(), false)
 }
 
 fn spoken(standing: &Standing) -> (Picture, Option<String>, String) {
-    let item = item(standing, Language::English);
+    let shown = shown(standing, &Asking::default(), false);
+    let item = item(standing, &shown, Language::English);
     (item.picture, item.number, item.spoken)
 }
 
@@ -248,7 +252,7 @@ fn a_session_that_work_does_not_show_is_not_opened_there() {
             is_shop.then(|| folder.to_path_buf()).into_iter().collect()
         },
     );
-    let shown = shown(&standing, false);
+    let shown = shown(&standing, &Asking::default(), false);
     let opens: Vec<_> = shown.waits.iter().map(Session::opens_in_work).collect();
     assert_eq!(opens, [false, false], "{:?}", drawn(&shown.waits));
 }
@@ -273,14 +277,20 @@ fn each_reason_to_know_nothing_has_its_own_statement_and_never_reads_as_calm() {
         ),
     ] {
         let standing = not_asked(why);
-        assert_eq!(shown(&standing, false).statement, Some(statement));
+        assert_eq!(
+            shown(&standing, &Asking::default(), false).statement,
+            Some(statement)
+        );
         assert_eq!(
             spoken(&standing),
             (Picture::NothingKnown, None, said.to_string())
         );
     }
     let asked = standing(&tower(&[]));
-    assert_eq!(shown(&asked, false).statement, Some(Statement::Reading));
+    assert_eq!(
+        shown(&asked, &Asking::default(), false).statement,
+        Some(Statement::Reading)
+    );
     assert_eq!(spoken(&asked).0, Picture::NothingKnown);
 }
 
@@ -330,6 +340,7 @@ fn a_wait_whose_end_nobody_saw_is_not_called_ended_and_stands_once() {
         since_at: None,
         is_in_background: false,
         lives: None,
+        task: None,
     };
     let panel = |waits: Vec<Session>, others: Vec<Session>, statement| Shown {
         waits,
@@ -337,6 +348,7 @@ fn a_wait_whose_end_nobody_saw_is_not_called_ended_and_stands_once() {
         others,
         works: vec![],
         idle: vec![],
+        sessions: BTreeMap::new(),
         leaves: false,
     };
     let wait = || session("1-1", State::Waits(Wish::Leave));
@@ -394,6 +406,7 @@ fn a_line_that_is_unfolded_keeps_its_order_and_takes_what_is_new_below() {
                 since_at: None,
                 is_in_background: false,
                 lives: None,
+                task: None,
             })
             .collect();
         shown
@@ -413,6 +426,7 @@ fn one_project_that_stands_above_already_is_told_by_its_worktrees() {
         since_at: None,
         is_in_background: false,
         lives: None,
+        task: None,
     };
     let shop = [
         one("shop", None),
@@ -438,12 +452,12 @@ fn one_project_that_stands_above_already_is_told_by_its_worktrees() {
 }
 
 #[test]
-fn a_name_keeps_both_ends_loses_hidden_signs_and_two_of_one_name_show_the_folder_above() {
+fn a_name_keeps_both_ends_spells_out_hidden_signs_and_two_of_one_name_show_the_folder_above() {
     assert_eq!(short("shop"), "shop");
     let cut = short("customer-portal-backend-service");
     assert_eq!(cut, "customer-por…end-service");
     assert_eq!(cut.graphemes(true).count(), NAME_AT_MOST);
-    assert_eq!(short("a\u{202e}b\nc"), "abc");
+    assert_eq!(short("a\u{202e}b\nc"), "a\\u{202e}b c");
     // Korean from a Mac's file system comes as separate letters.
     let apart = "\u{1112}\u{1161}\u{11ab}".repeat(24);
     assert_eq!(short(&apart), apart);
@@ -491,4 +505,111 @@ fn a_notice_of_two_waits_counts_them() {
     let notice = notice.expect("sessions wait there");
     assert_eq!(notice.title, "shop: 2 sessions waiting for you");
     assert_eq!(notice.body, "Answer in the terminals or apps they run in");
+}
+
+fn asks(id: &str, terminal: &str, second: u32) -> Request {
+    Request {
+        id: id.into(),
+        terminal: terminal.into(),
+        asked_at: Some(at(second)),
+        task: Arc::new(Task {
+            id: "7".into(),
+            name: "Fix\nthe login".into(),
+            folder: "/code/worktrees/shop-fix".into(),
+            repository: "/code/shop".into(),
+        }),
+    }
+}
+
+/// The task's agent runs in terminal `t1`, as session 2.
+fn asking(requests: Vec<Request>) -> Asking {
+    Asking {
+        requests,
+        sessions: [("t1".to_string(), "2-1".to_string())].into(),
+        ..Asking::default()
+    }
+}
+
+#[test]
+fn an_agent_of_a_task_that_asks_stands_once_and_the_icon_counts_it_once() {
+    let sessions = [
+        (1, "/code/atlas", Doing::WaitsForLeave),
+        (2, "/code/shop", Doing::WaitsForLeave),
+    ];
+    let tower = tower(&[(0, &[]), (10, &sessions)]);
+    let standing = standing(&tower);
+    let asking = asking(vec![asks("a", "t1", 5), asks("b", "t1", 6)]);
+    let shown = shown(&standing, &asking, false);
+    assert_eq!(
+        drawn(&shown.waits),
+        [
+            "shop/Fix the login Waits(Leave) 5s >",
+            "atlas Waits(Leave) 10s >"
+        ]
+    );
+    let task = shown.waits[0].task.as_ref().expect("a task");
+    assert_eq!(task.folder, "shop-fix");
+    let ids: Vec<&str> = task.asks.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(ids, ["a", "b"]);
+    let item = item(&standing, &shown, Language::English);
+    assert_eq!(
+        (item.picture, item.number),
+        (Picture::NeedsYou, Some("2".into()))
+    );
+}
+
+#[test]
+fn a_request_shows_where_no_list_was_read_and_beside_what_that_says() {
+    let asking = Asking {
+        sessions: BTreeMap::new(),
+        ..asking(vec![asks("a", "t1", 5)])
+    };
+    let off = not_asked(NotAsked::SwitchedOff);
+    let shown = shown(&off, &asking, false);
+    assert_eq!(
+        drawn(&shown.waits),
+        ["shop/Fix the login Waits(Leave) 5s >"]
+    );
+    assert_eq!(shown.statement, Some(Statement::SwitchedOff));
+    let item = item(&off, &shown, Language::English);
+    assert_eq!(item.picture, Picture::NeedsYou);
+}
+
+#[test]
+fn a_session_that_got_its_answer_waits_no_more_in_the_panel_and_in_the_icon() {
+    let sessions = [(2, "/code/shop", Doing::WaitsForLeave)];
+    let tower = tower(&[(0, &sessions)]);
+    let standing = standing(&tower);
+    let asking = Asking {
+        answered: ["2-1".to_string()].into(),
+        ..asking(vec![])
+    };
+    let shown = shown(&standing, &asking, false);
+    assert_eq!(drawn(&shown.waits), [""; 0]);
+    assert_eq!(drawn(&shown.works), ["shop Works >"]);
+    assert_eq!(shown.statement, Some(Statement::Calm), "all was read");
+    let item = item(&standing, &shown, Language::English);
+    assert_eq!(item.picture, Picture::Working);
+    assert_eq!(item.spoken, "Ontology Atlas, 1 session working");
+}
+
+#[test]
+fn an_answer_beside_a_lost_list_leaves_the_icon_to_tell_of_the_list() {
+    let mut tower = tower(&[(0, &[(2, "/code/shop", Doing::WaitsForLeave)])]);
+    let other = Source::Sessions {
+        settings: "other".into(),
+    };
+    tower.ask([source(), other.clone()]);
+    tower.read(&other, Err(NotRead), at(1));
+    tower.read(&other, Err(NotRead), at(2));
+    let standing = standing(&tower);
+    let asking = Asking {
+        answered: ["2-1".to_string()].into(),
+        ..asking(vec![])
+    };
+    let shown = shown(&standing, &asking, false);
+    assert!(matches!(shown.statement, Some(Statement::Lost { .. })));
+    let item = item(&standing, &shown, Language::English);
+    assert_eq!(item.picture, Picture::Trouble);
+    assert!(!item.spoken.contains('0'), "{}", item.spoken);
 }

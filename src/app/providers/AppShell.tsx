@@ -49,6 +49,7 @@ import { useInstallNotice } from "@/features/acp-doctor";
 import { VaultSwitchChip } from "@/features/vault-switch";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { TalkFrame } from "../talk/TalkFrame";
+import { PageTalk } from "../talk/page-talk/PageTalk";
 import { FeatureSeats } from "./FeatureSeats";
 import { SessionListChoice } from "./SessionListChoice";
 import { FolderGoneNotice } from "./FolderGoneNotice";
@@ -118,6 +119,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** The map's own address, and the app's first one, which opens it. */
+const IS_MAP = /^\/(topology\/?)?$/;
+
 function ShellColumn({ children }: { children: ReactNode }) {
   const navigate = useNavigate({ from: '/$locale' });
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
@@ -154,10 +158,11 @@ function ShellColumn({ children }: { children: ReactNode }) {
     <ColdStartCover pathname={pathname} />
     <ShellFrame
       rail={<AppNavRailSlot />}
-      beside={<PaneNavigationContext.Provider value={paneNavigation}><TalkFrame /></PaneNavigationContext.Provider>}
+      beside={<PaneNavigationContext.Provider value={paneNavigation}><PageTalk pathname={pathname} /><TalkFrame /></PaneNavigationContext.Provider>}
       overlay={<MapNavigationOverlay />}
       busy={busy}
       placeKey={`${folderScope}:pane:${pathname}:${shownSlug ?? ''}`}
+      isMap={IS_MAP.test(pathname)}
       footer={
         /* Owned by the shell so every screen surfaces an update and a long run. */
         <>

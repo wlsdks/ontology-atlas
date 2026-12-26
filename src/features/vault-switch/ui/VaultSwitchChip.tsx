@@ -347,6 +347,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
             className: 'w-auto max-w-64 gap-1 aria-disabled:cursor-progress aria-disabled:opacity-55',
           })}
         >
+          <HardDrive data-chip-picture aria-hidden size={ICON_SIZE.lg} className="hidden shrink-0" />
           <span data-chip-label className={cn('min-w-0 truncate', busy && 'animate-pulse')}>{label}</span>
           {chevron}
         </button>

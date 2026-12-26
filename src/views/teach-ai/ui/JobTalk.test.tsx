@@ -40,7 +40,7 @@ function show(over: Partial<JobWork> = {}, agentId: string | null = 'claude-acp'
   } as unknown as TeachFolder;
   const page = () => (
     <IntlProvider locale="ko" messages={messages}>
-      {work ? <JobView folder={folder} work={work} who="" agent={{ state: 'ready', id: agentId, name: 'Claude', mcpServers: [] }} rules={{ keep: vi.fn(), undo: vi.fn(), writeAgain: vi.fn(), last: null } as unknown as KeepRules} /> : null}
+      {work ? <JobView listSeat={null} folder={folder} work={work} who="" agent={{ state: 'ready', id: agentId, name: 'Claude', mcpServers: [] }} rules={{ keep: vi.fn(), undo: vi.fn(), writeAgain: vi.fn(), last: null } as unknown as KeepRules} /> : null}
     </IntlProvider>
   );
   const { rerender } = render(page());
