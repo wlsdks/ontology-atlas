@@ -76,11 +76,9 @@ for (const [width, window] of [[NARROWEST_PAGE, { width: 1040, height: 720 }], [
     await test.step("the lines are where they were left too", async () => {
       await expect(files).toBeVisible();
       await list.click();
-      await lines.hover();
-      await page.mouse.wheel(0, 700);
-      await expect.poll(() => lines.evaluate((pane) => pane.scrollTop)).toBeGreaterThan(700);
-      await page.waitForTimeout(300);
-      const read = await lines.evaluate((pane) => pane.scrollTop);
+      const read = 900;
+      await lines.evaluate((pane, top) => pane.scrollTo({ top, behavior: "instant" }), read);
+      await expect.poll(() => lines.evaluate((pane) => pane.scrollTop)).toBe(read);
       await list.click();
       await expect(lines).toBeHidden();
       await list.click();
