@@ -4,9 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { lateAfter, type ReadOf } from '@/tests/helpers/late-read';
 import { boardAnswer, worktreeAnswer } from '@/tests/helpers/work-status-answers';
 import type { AgentSessionsRead } from '@/shared/contract/work-status';
+import { useWholeCommands } from '@/shared/lib/work-status/use-whole-commands';
 import type { ForYouAskRow } from './for-you-row';
 import { useSessionRows } from './use-for-you-sources';
-import { useWholeCommands } from './use-whole-commands';
 
 const native = vi.hoisted(() => ({ readWorkStatus: vi.fn<ReadOf<'work_status_read'>>(), readAgentSessions: vi.fn<ReadOf<'work_status_agent_sessions'>>(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn(), readCommandLine: vi.fn<ReadOf<'work_status_command_line'>>() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));

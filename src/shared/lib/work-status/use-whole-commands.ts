@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
-import type { CancelDelay } from '@/shared/lib/scheduling/delays';
-import { readUntilInTime } from '@/shared/lib/work-status/late-read';
-import { readCommandLine } from '@/shared/lib/work-status/tauri-work-status';
-
-import type { ForYouAskRow } from './for-you-row';
+import { reportWebviewError } from '../failures/report-webview-error';
+import type { CancelDelay } from '../scheduling/delays';
+import { readUntilInTime } from './late-read';
+import { readCommandLine } from './tauri-work-status';
 
 /**
  * Whether Rust reads each waiting command whole, with nothing cut or masked, asked per command until
  * it answers in time. A command with no entry is still being read; one Rust could not read is not whole.
  */
-export function useWholeCommands(rows: readonly ForYouAskRow[]): ReadonlyMap<string, boolean> {
+export function useWholeCommands(rows: readonly { command: string | null }[]): ReadonlyMap<string, boolean> {
   // NUL never occurs in a command, so a command's own line breaks survive the round trip.
   const joined = [...new Set(rows.flatMap((row) => (row.command === null ? [] : [row.command])))].join('\0');
   const commands = useMemo(() => (joined ? joined.split('\0') : []), [joined]);
@@ -44,13 +42,4 @@ export function useWholeCommands(rows: readonly ForYouAskRow[]): ReadonlyMap<str
     };
   }, []);
   return whole;
-}
-
-/** The asks with each command's reading: allowed here only what the card can show whole. */
-export function withCommandReads(rows: readonly ForYouAskRow[], whole: ReadonlyMap<string, boolean>): readonly ForYouAskRow[] {
-  return rows.map((row) => {
-    if (row.command === null || row.answer !== 'reading') return row;
-    const read = whole.get(row.command);
-    return read === undefined ? row : { ...row, answer: read ? 'here' : 'there' };
-  });
 }

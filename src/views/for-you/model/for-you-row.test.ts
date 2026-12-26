@@ -4,7 +4,7 @@ import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-
 
 import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, sharedAge, waitAge, type ForYouAskRow, type ForYouSessionRow } from './for-you-row';
 import { askRowsOf, sessionReadOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
-import { withCommandReads } from './use-whole-commands';
+import { withCommandReads } from './with-command-reads';
 
 const cutOff = (id: string, atMs: number) => ({ id, n: 0, act: 'work_status_cleanup', atMs, on: 'feat/x', isOfANewerAtlas: false, inOpenFolder: true, inCodeFolder: true });
 const ask = (key: string, since: number): ForYouAskRow => ({
