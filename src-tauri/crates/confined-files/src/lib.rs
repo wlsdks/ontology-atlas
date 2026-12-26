@@ -84,7 +84,7 @@ pub use atomic_write::{
     check_current_text, check_modified_time, write_atomically,
 };
 pub use background_workers::background_worker_count;
-pub use change_times::{moves_change_time, moves_change_time_by_name};
+pub use change_times::moves_change_time;
 pub use composed_name::{NamesOnDisk, SameNameTwice, composed_name, decomposed_name};
 pub use confined_root::{VaultRootError, ensure_vault_root, resolve_path};
 pub use copy_hashing::copy_hashing;

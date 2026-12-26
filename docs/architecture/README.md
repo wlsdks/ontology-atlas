@@ -22,8 +22,17 @@ manages every agent, every worktree and the computer, and later runs bots that h
 Until now it had no stated structure below the page, so each feature wired itself from the page down to a
 system call. The first aim of this structure is that **adding an AI operation is one small, typed,
 tested addition behind one seam**, which a coding agent can make correctly without holding the whole
-system in its head. The second is that it stays **solid**: every rule below is held by a type, a lint
-or a test, and every way it can fail is written down.
+system in its head. The second is that it stays **solid**: a rule is held by a type, a lint or a test, or by
+review with the reason no check can hold it, and every way it can fail is written down.
+
+**What runs today** (counted on 2026-12-26). The eight points below are the target, and are written as if it stood.
+The crates and their borders stand, and so do the catalogue, the dispatcher and the act door; but of the 419
+names the page can ask Rust for, 77 are operations of the catalogue and 342 are older commands beside it. The
+process table and the load have an owner; 22 modules still read a source for themselves. The turn engine is built
+and switched on for no agent program, so every conversation runs in the page, and the built-in agent's in a loop
+of its own. There is no signal, no lease and no single resolver of status, and the keeper is not begun. What a
+slice still owes is in [migration.md](migration.md) 2.1, and how each rule is held in
+[detail/rulebook.md](detail/rulebook.md).
 
 **The structure, in eight points.**
 
@@ -119,7 +128,7 @@ plan gives it. How much of that exists is the State of the invariant's row in
 | **I13** | **Domains meet through a fact, then a composition, then a port.** No service crate depends on another | `family_boundary.rs`, which already fails this edge by name |
 | **I14** | **An agent gets no authority the person did not give.** | the authority table: authority class by caller kind, each cell one of a closed set, committed; the table of every act by caller kind is generated from it, and a new act fails the test until its generated row is committed |
 | **I15** | **A run's limits are code.** Depth, attempts, ceilings and the breaker are checked by the supervisor and the door, never left to a prompt | a scripted planner that asks for one attempt too many is refused, with no model in the test; a ledger with its failed-attempt lines removed still refuses the fourth attempt, because the counters are kept beside the allowance and not in the ledger; a counters file put back from an older copy is refused, because its generation is not the one in the keychain |
-| **I16** | **An edge is kept as a level, or its loss is declared.** What happened once (a report, a request, an exit) is held by its owner until consumed; a source that may have missed something says so with a gap | the only inbox constructor takes an overflow rule (coalesce, gap or refuse); a property test drops each single observation from each script and checks the status stays equal or becomes unknown, never another definite value |
+| **I16** | **An edge is kept as a level, or its loss is declared.** What happened once (a report, a request, an exit) is held by its owner until consumed; a source that may have missed something says so with a gap | an inbox takes a bound, and whoever fills it waits (`actor-kit/src/mailbox.rs`). Planned, with the first observation: a rule for what overflows (coalesce, gap or refuse); a property test drops each single observation from each script and checks the status stays equal or becomes unknown, never another definite value |
 | **I17** | **Time comes from one clock port, and every age uses the awake clock.** | a lint refuses reading the time outside one module; resolver tests own both clocks |
 
 ## 3. Reading order

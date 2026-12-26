@@ -193,10 +193,21 @@ const lists = ({ commands = ['old'], area_edges = ['git-review -> git-calls', 'w
 
 test('R1: a line that joins a closed list of shrinking-lists.toml is refused', () => {
   const joined = (after, checks = {}) => joinedLines(lists(), lists(after), checks);
-  assert.deepEqual(joined({ commands: [], shell_commands: ['tray'] }), []);
+  assert.deepEqual(joined({ commands: [] }), []);
   only(joined({ commands: ['old', 'new_one'] }), /^\[R1\] `new_one` joined `commands` of .*pnpm operation:new/);
   only(joined({ commands: ['new_one'] }), /^\[R1\]/);
   assert.deepEqual(joinedLines(null, lists({ commands: ['new_one'] }), {}), [], 'with nothing to compare with it says nothing');
+});
+
+test('T16: a shell command joins only when its signature takes the window or the app', () => {
+  const file = 'src-tauri/src/app_shell/tray.rs';
+  const joined = (source, before = lists()) => joinedLines(before, lists({ shell_commands: ['tray_shown'] }), { [file]: `#[tauri::command]\npub fn tray_shown${source}` });
+  assert.deepEqual(joined('<R: Runtime>(app: tauri::AppHandle<R>) -> bool { true }'), []);
+  assert.deepEqual(joined('(\n    window: WebviewWindow,\n) -> bool { true }'), []);
+  only(joined('(name: String) -> bool { true }'), /^\[T16\] `tray_shown` joined `shell_commands` of .*pnpm operation:new/);
+  only(joined('(name: String) -> bool { let app: AppHandle = here(); true }'), /^\[T16\]/);
+  only(joinedLines(lists(), lists({ shell_commands: ['tray_shown'] }), {}), /^\[T16\]/);
+  assert.deepEqual(joined('() {}', lists().split('\nshell_commands')[0]), [], 'a base from before the list');
 });
 
 test('R17: an edge between area crates that joins its list is refused', () => {

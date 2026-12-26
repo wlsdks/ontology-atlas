@@ -48,6 +48,17 @@ describe('what a change makes weaker', () => {
     assert.deepEqual(weakenedChecks([changed(types, null, json('Row', 'Shelf'))]), [`${types}: a new list of 2 allowed cases`]);
   });
 
+  it('names what a crate came to stand on, and nothing for a plain dependency or a line that went', () => {
+    const file = 'src-tauri/crates/shelf/Cargo.toml';
+    const manifest = (list, rest = '') => `[package.metadata.atlas]\nkind = "rule"\nstands_on = [${list}]\n\n[dependencies]\n${rest}`;
+    const before = manifest('"vault-document"');
+    const now = (after) => weakenedChecks([changed(file, before, after)]);
+    assert.deepEqual(now(manifest('\n  # Told by the "judge" [of the desk].\n  "hardened-git",\n  "vault-document",\n')), [`${file}: the crate now stands on hardened-git`]);
+    assert.deepEqual(now(manifest('"vault-document"', 'serde = "1"\n')), []);
+    assert.deepEqual(now(manifest('')), []);
+    assert.deepEqual(weakenedChecks([changed(file, null, before)]), [`${file}: the crate now stands on vault-document`]);
+  });
+
   it('sees a lint silenced in Rust, however it is written, and not the expect of a test', () => {
     const file = 'src-tauri/crates/granted-vault/src/lib.rs';
     const added = (line) => weakenedChecks([changed(file, '', '', { added: [line] })]);

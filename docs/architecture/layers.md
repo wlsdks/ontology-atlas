@@ -14,7 +14,7 @@ date: 2026-12-21
 binary. A fifth, **area**, stands between service and program: app code cut out of the app crate whole (4.4). A crate depends only on its own kind or an earlier one, and two service crates never depend
 on each other. A test holds that rule. When this file was written, on 2026-12-21, no service crate
 existed and nothing held the inside of the app crate, whose 51 modules reached each other in cycles.
-Now `machine-facts` and `turn-engine` are service crates, and the app crate holds its named places alone
+Now `machine-facts`, `tower-watch` and `turn-engine` are service crates, and the app crate holds its named places alone
 (T20), none of which names another (R11). The crates that exist are the register in
 [ARCHITECTURE.md](../ARCHITECTURE.md); this file also names crates that do not, and says so.
 
@@ -32,13 +32,13 @@ those of [glossary.md](glossary.md); numbers are in [quality-and-budgets.md](qua
 
 Record `4ad7e639` and its test stay as they are.
 
-- Every workspace crate states a kind and a domain in its manifest, and the register in
-  `docs/ARCHITECTURE.md` is generated from them (VERIFIED
-  `src-tauri/crates/source-rules/tests/family_boundary.rs:988-1014`; `docs/ARCHITECTURE.md:301-382`).
+- Every workspace crate states a kind and a domain in its manifest, and the register
+  `docs/.generated/crates-and-routes.md` is generated from them (VERIFIED
+  `src-tauri/crates/source-rules/tests/family_boundary.rs`, `crate_rows`).
 - The edge rules are four, and each failure names the fix (VERIFIED `family_boundary.rs:1042-1062`):
   a crate depends only on its own kind or an earlier one, in the order foundation, rule, service,
   area, program; a service crate never depends on a service crate; a rule crate depends on a rule crate
-  only along an edge that `RULE_EDGES` lists, where a new one is a line with its reason in the pull request; a program never depends on a program.
+  only along an edge its manifest states under `stands_on`, where a new one is a line with its reason in the pull request; a program never depends on a program.
 - Rule and service crates carry one lint file that forbids naming a file or a process entry point,
   and the test proves each line of it can fail (VERIFIED `family_boundary.rs:578-731`).
 - The fifteen domains stay (VERIFIED `family_boundary.rs:920-936`).
@@ -81,8 +81,8 @@ The picture is the target. Not built, with the slice that brings each:
 `agent-keeper` (S20), `run-plan` and `standing-work` (S22), `model-providers` (S23).
 `repository-state` waits with S07 and `agent-facts` with S08, both refused; `agent-status` was not needed by
 S09. `turn-engine` holds the client that speaks the agent protocol and the state of a conversation, over
-`agent-protocol` and `agent-programs`; nothing holds a program for it yet, so the app's conversations still
-run in the page.
+`agent-protocol` and `agent-programs`; `agent-hosting` holds the programs for it (S16) behind a switch that is on
+for none, so the app's conversations still run in the page.
 
 One request, top to bottom:
 
@@ -189,7 +189,7 @@ a dependency that turns two domains into one.
   and `git`↔`llm` among them, and nothing reported a twelfth (N18; untied by S31).
 - Against B. An order between domains is a judgment that changes, and each listed edge lets a test of
   one domain need the other's world. The rule crates have such a list, and it
-  has grown (`RULE_EDGES`). Service crates have no edge between them, and the test allows none.
+  has grown (`stands_on` in each manifest). Service crates have no edge between them, and the test allows none.
 - Against C. A crate that depends on every domain is rebuilt by every change and is edited by every
   act's author: it is the 293-name handler list again (N1), with 198 changes in 30 days to one file.
 - For D. The core spec decided the three ways domains meet (fact, composition, port; core spec 3.4),

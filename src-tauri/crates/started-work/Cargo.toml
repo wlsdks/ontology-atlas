@@ -10,6 +10,17 @@ publish = false
 [package.metadata.atlas]
 kind = "foundation"
 domain = "hosted-sessions"
+# It starts no program itself: Git through `hardened-git`, a terminal through `terminal-host`.
+stands_on = [
+  "act-door",
+  # The account a task runs on for good.
+  "agent-accounts",
+  "confined-files",
+  "hardened-git",
+  "machine-calls",
+  "terminal-host",
+  "uuid",
+]
 
 [lib]
 doctest = false

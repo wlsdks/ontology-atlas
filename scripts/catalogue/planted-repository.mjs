@@ -9,7 +9,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const FAMILY = 'src-tauri/crates/source-rules/tests/family_boundary.rs';
 
 const contract = (domain, operation, rest) => `// Generated from the Rust types; do not edit. Regenerate with
 // \`ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types\`.
@@ -70,7 +69,7 @@ export type Loan = { page: number, };
   'src-tauri/crates/shelf-care/Cargo.toml': '[package]\nname = "shelf-care"\n\n[package.metadata.atlas]\nkind = "area"\ndomain = "machine"\n',
   'src-tauri/crates/shelf-care/src/lib.rs': '//! What is done to a shelf.\n\npub mod commands;\nmod dusting;\n\nuse std::fmt;\n',
   'src-tauri/crates/shelf-care/src/commands.rs': '//! The commands of the page.\n\npub use super::dusting::*;\n',
-  'src-tauri/crates/desk-care/Cargo.toml': '[package]\nname = "desk-care"\n\n[package.metadata.atlas]\nkind = "service"\ndomain = "machine"\n\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n\n[lints]\nworkspace = true\n',
+  'src-tauri/crates/desk-care/Cargo.toml': '[package]\nname = "desk-care"\n\n[package.metadata.atlas]\nkind = "service"\ndomain = "machine"\nstands_on = ["actor-kit"]\n\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n\n[lints]\nworkspace = true\n',
   'src-tauri/crates/desk-care/src/lib.rs': '//! Who cares for a desk.\n\nmod owner;\n\npub use owner::Owner;\n',
 };
 
@@ -81,8 +80,6 @@ export function plantedRepository() {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), text);
   }
-  const family = readFileSync(path.join(root, FAMILY), 'utf8');
-  writeFileSync(path.join(root, FAMILY), family.replace(/const FAMILY: .*\n/, (head) => `${head}    (\n        "desk-care",\n        &["actor-kit", "serde"],\n    ),\n`));
   /** Every file by its path, with its text, and every folder. */
   const everything = () =>
     Object.fromEntries(readdirSync(root, { recursive: true, withFileTypes: true }).map((entry) => {

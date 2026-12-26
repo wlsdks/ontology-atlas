@@ -42,13 +42,13 @@ pub(super) fn starting_units<'a>(
     let mut chosen: Vec<Unit<'a>> = units
         .iter()
         .filter(|unit| unit.figure.is_some())
-        .filter(|unit| unit.started_at_ms < at_ms && unit.started_at_ms >= from)
+        .filter(|unit| unit.session_began_at_ms < at_ms && unit.session_began_at_ms >= from)
         .filter(|unit| {
-            !(unit.changed_at_ms >= trigger_from && unit.started_at_ms <= trigger_end_ms)
+            !(unit.changed_at_ms >= trigger_from && unit.session_began_at_ms <= trigger_end_ms)
         })
         .cloned()
         .collect();
-    chosen.sort_by_key(|unit| std::cmp::Reverse(unit.started_at_ms));
+    chosen.sort_by_key(|unit| std::cmp::Reverse(unit.session_began_at_ms));
     chosen.truncate(STARTING_SESSIONS);
     chosen
 }
@@ -103,9 +103,9 @@ fn deviation(values: &[f64], mean: f64) -> f64 {
 fn after_values(units: &[Unit<'_>], keep_at_ms: u64) -> Vec<f64> {
     let mut after: Vec<&Unit<'_>> = units
         .iter()
-        .filter(|unit| unit.started_at_ms > keep_at_ms && unit.figure.is_some())
+        .filter(|unit| unit.session_began_at_ms > keep_at_ms && unit.figure.is_some())
         .collect();
-    after.sort_by_key(|unit| unit.started_at_ms);
+    after.sort_by_key(|unit| unit.session_began_at_ms);
     after.iter().filter_map(|unit| unit.figure).collect()
 }
 

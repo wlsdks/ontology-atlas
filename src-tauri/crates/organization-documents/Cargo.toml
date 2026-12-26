@@ -10,6 +10,16 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "organization"
+stands_on = [
+  "confined-files",
+  # The organization map is placed by the map's unit layout and its Find ranks titles by the app's
+  # name matcher; both are pure, so the map's rules test with the folder's on every system.
+  "map-layout",
+  "name-match",
+  "raw-source-text",
+  "rayon",
+  "vault-document",
+]
 
 [lib]
 doctest = false

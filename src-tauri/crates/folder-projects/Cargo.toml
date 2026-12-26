@@ -10,6 +10,13 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "vault"
+# It starts no program, not even Git: nobody chose the folders it looks at.
+stands_on = [
+  "confined-files",
+  # A build file, a source file and a folder of borrowed code are called one thing for both.
+  "folder-answers",
+  "log",
+]
 
 [lib]
 doctest = false

@@ -10,6 +10,16 @@ publish = false
 [package.metadata.atlas]
 kind = "foundation"
 domain = "shared"
+# A test's folders and the index of the vaults in them; no shipped program links it.
+stands_on = [
+  "confined-files",
+  "dunce",
+  "machine-calls",
+  "rustix",
+  "tempfile",
+  "tokio",
+  "vault-index",
+]
 
 [lib]
 doctest = false

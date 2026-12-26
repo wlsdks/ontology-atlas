@@ -28,9 +28,9 @@ date: 2026-12-21
 Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and-budgets.md).
 
 **What runs today.** The page, the app process, agent programs, tool servers and the outside agents. Of the
-actors in section 3 none exists, nor does the restart guard: the door runs a press on a blocking thread of its
-own, the lanes for the process table and load are built, and the rest comes with S16 (conversations), S20 and
-S21 (the keeper) and S22 (runs). The hub waits with S08.
+actors in section 3 only the conversation exists (S16), switched on for no program yet, and there is no restart
+guard: the door runs a press on a blocking thread of its own, the lanes for the process table and load are built,
+and the rest comes with S20 and S21 (the keeper) and S22 (runs). The hub waits with S08.
 
 ## 1. What was wrong on 2026-12-21
 

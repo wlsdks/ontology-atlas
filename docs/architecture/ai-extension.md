@@ -713,7 +713,7 @@ asked, and because one scaffold removes most of it.
 | Navigation | six lists in `destinations.ts` (`:13-45,57,77,104,125,164`), an icon map, two more files | one row per destination |
 | Facts | a bridge, a hook with a timer, a model that joins | fact-sheet hooks over generated names |
 | Wording | four locale files for the label and the description | the same |
-| Documents | the route list by hand (`docs/ARCHITECTURE.md:1339`), a feature file, a record | the route list generated with the register that already is (`docs/ARCHITECTURE.md:301-382`); the feature file and the record stay |
+| Documents | the route list by hand (`docs/ARCHITECTURE.md:1339`), a feature file, a record | the route list generated with the register that already is (`docs/.generated/crates-and-routes.md`); the feature file and the record stay |
 | Tests | a row in the audited routes; contrast sweep; a spec | the same |
 | **By hand** | **about 20 files** | section 5.8 |
 

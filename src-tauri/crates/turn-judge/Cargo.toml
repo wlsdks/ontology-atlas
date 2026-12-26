@@ -10,6 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "conversations"
+stands_on = ["actor-kit", "confined-files"]
 
 [lib]
 doctest = false

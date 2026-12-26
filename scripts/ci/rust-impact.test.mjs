@@ -266,6 +266,8 @@ test('a string literal names a repository path once its leading slashes and pare
 test('a changed file selects its crate, the crates that read it, or every crate', () => {
   assert.deepEqual(cratesOfPath('src-tauri/crates/store/src/lib.rs', GRAPH), { crates: ['store'] });
   assert.deepEqual(cratesOfPath('src-tauri/crates/store/clippy.toml', GRAPH), { crates: ['store', 'source-rules'] });
+  assert.deepEqual(cratesOfPath('src-tauri/crates/store/.clippy.toml', GRAPH), { crates: ['store', 'source-rules'] });
+  assert.ok(cratesOfPath('src-tauri/crates/clippy.toml', GRAPH).every, 'a lint file above every crate');
   assert.deepEqual(cratesOfPath('src-tauri/crates/store/Cargo.toml', GRAPH), { crates: ['store', 'source-rules'] });
   assert.deepEqual(cratesOfPath('src-tauri/src/main.rs', GRAPH), { crates: [APP_PACKAGE] });
   assert.deepEqual(cratesOfPath('src-tauri/tauri.conf.json', GRAPH), { crates: [APP_PACKAGE] });
