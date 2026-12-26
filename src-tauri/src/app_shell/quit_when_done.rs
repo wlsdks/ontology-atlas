@@ -23,6 +23,8 @@ const LOOKS_AGAIN: Duration = Duration::from_secs(5);
 pub(crate) fn begins(app: &AppHandle) {
     let number = closed_window::leaves_when_done(app);
     control_tower::draws_again(app);
+    // A first session where none ever ran is told of by nothing, and else found minutes later.
+    control_tower::looks_again(app);
     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL)
         && let Err(error) = window.close()
     {
