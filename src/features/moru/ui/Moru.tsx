@@ -68,7 +68,7 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onSho
   const { doing, request } = talk;
   const doingWords = doing.concept && doing.kind !== 'any' ? t(`doing.${doing.kind}`, { name: doing.concept.name }) : t('doing.any');
   const stop = talk.ended?.stop ?? null;
-  const stoppedWords = stop === null || stop === 'stopped' ? t('mark.stopped') : t('mark.failed', { why: t(`why.${stop}`) });
+  const stoppedWords = stop === null || stop === 'stopped' ? t('mark.stopped') : stop === 'notWhole' ? t('mark.notWhole') : t('mark.failed', { why: t(`why.${stop}`) });
   const answerWords = t('mark.answer', { count: talk.ended?.changed ?? 0 });
   const stateWords = {
     resting: t('resting'),
@@ -80,7 +80,8 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onSho
   }[state];
 
   const asks = state === 'waiting' && request !== null && request.key !== putAwayKey && !isMenuOpen && !isCarried ? request : null;
-  const heldRequest = useHeldValue(asks, asks?.key);
+  // Held as last drawn, not as it first came, so a card on its way out keeps its buttons.
+  const heldRequest = useHeldValue(asks, asks && `${asks.key}:${asks.ask.kind}:${asks.read}`);
   const quietSays = !isMenuOpen && !isMoving && !isCarried;
   const isHovered = quietSays && noticed.isNear;
   const says: 'firstHide' | 'quiet' | 'news' | 'doing' | 'open' | null = !quietSays || state === 'waiting' ? null

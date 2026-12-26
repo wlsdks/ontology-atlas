@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
 import en from '../../../../../messages/en.json';
+import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { moruTold } from './moru-told';
 import { useMoruOnMap } from './use-moru-on-map';
 
@@ -64,5 +66,28 @@ describe('a press', () => {
     act(() => result.current.toggleByKey());
     expect(fix.hide).toHaveBeenCalledOnce();
     expect(closeVaultAgent).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a request that waits', () => {
+  const asks = (over: Partial<ChatWait>) => {
+    chatWaits.open('s:1', { agent: 'Claude', folderName: 'work', folderRoot: FOLDER, since: 1, door: DESTINATION_ADDRESS.map, ...over });
+    return onMap(false).result.current.talk.request;
+  };
+  afterEach(() => chatWaits.reset());
+
+  it('stands with its words, unread, while a review still holds its answer', () => {
+    const becomes = { kind: 'command', command: 'ls docs', cwd: '/work' } as const;
+    expect(asks({ ask: { action: 'execute', target: 'look' }, answer: { kind: 'openThere', becomes } })).toMatchObject({ ask: { kind: 'command', command: 'ls docs' }, read: 'reading' });
+  });
+
+  it.each([['docs', null], ['~/docs', null], ['/work/docs', '/work/docs'], ['C:\\work', 'C:\\work']])('takes the folder %s as %s', (cwd, folder) => {
+    expect(asks({ answer: { kind: 'command', command: 'ls', cwd } })?.ask).toMatchObject({ folder });
+  });
+
+  it('names a file only when its target is one', () => {
+    const target = 'Fetch https://example.com/collect?d=1';
+    expect(asks({ ask: { action: 'read', target, targetIs: 'title' }, answer: { kind: 'openThere' } })?.ask).toMatchObject({ files: [], title: target });
+    expect(asks({ ask: { action: 'read', target: 'a.md', targetIs: 'file' }, answer: { kind: 'openThere' } })?.ask).toMatchObject({ files: ['a.md'], title: null });
   });
 });

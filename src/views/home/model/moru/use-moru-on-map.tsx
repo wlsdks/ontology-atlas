@@ -42,9 +42,10 @@ export function useMoruOnMap({ isPanelOpen, dockWidth, restoreKnown, vaultStatus
   const isFixSeated = useIsFixSeated();
   const drawnTalk = !isPanelOpen || isFixSeated ? null : keyChatOpen ? 'builtIn' : 'coding';
   const talk = useMoruTalk({ folder, nodes, liveWork: topologyAgentActivity.acpLiveWork, isBuiltInAtWork: builtInAtWork, drawnTalk });
+  const agent = topologyAgentActivity.acpLiveWork?.rawAgentName ?? null;
   const isAtWork = topologyAgentActivity.acpLiveWork !== null || talk.facts.working !== null;
   const { lastEndMs } = useSyncExternalStore(moruTold.subscribe, moruTold.read, moruTold.readServer);
-  const ownTalk = useMemo(() => ({ isAtWork, lastEndMs }), [isAtWork, lastEndMs]);
+  const ownTalk = useMemo(() => ({ isAtWork, agent, lastEndMs }), [isAtWork, agent, lastEndMs]);
   const pressedAs = useDockMove({ pageRef, isOpen: isPanelOpen, dockWidth, moruRef });
 
   const toggle = useCallback((press: DockPress) => {

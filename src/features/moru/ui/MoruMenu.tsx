@@ -56,6 +56,12 @@ export function MoruMenu({ feet, onOpenTalk, onMove, onFirstPlace, onOff, onClos
   }, [onClose]);
 
   const walk = (event: KeyboardEvent) => {
+    // An open menu keeps every key from the page, and this one is written on its first row.
+    if ((event.metaKey || event.ctrlKey) && event.code === 'KeyJ') {
+      event.preventDefault();
+      onClose(false);
+      return onOpenTalk();
+    }
     if (event.key === 'Tab') {
       event.preventDefault();
       return onClose(true);

@@ -364,7 +364,7 @@ export function TopologyAgentDock({
             >
               <AnalysisWorkbench
                 takesFocusOnOpen={takesFocusOnOpen}
-                returnFocusSelector={'[data-testid="moru"], [data-testid="topology-vault-agent-toggle"]'}
+                returnFocusSelector={'[data-testid="moru"], [data-testid="moru-tile"], [data-testid="topology-vault-agent-toggle"]'}
                 fold={host && { label: host.foldLabel, onFold: host.onFold }}
                 context={meaningAnalysisContext}
                 capture={analysisCapture}

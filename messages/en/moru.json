@@ -17,7 +17,8 @@
     "needsYou": "Moru needs your answer",
     "answer": "Moru has an answer{count, plural, =0 {} one {. # concept changed} other {. # concepts changed}}",
     "stopped": "You stopped it",
-    "failed": "Stopped. {why}"
+    "failed": "Stopped. {why}",
+    "notWhole": "The answer did not come whole"
   },
   "why": {
     "refused": "The agent ended on a request that was denied",
@@ -60,6 +61,7 @@
       "read": "Wants to read <file></file>",
       "files": "Wants to change {count, plural, one {# file} other {# files}}",
       "execute": "Wants to run a command"
-    }
+    },
+    "reading": "Reading the command"
   }
 }

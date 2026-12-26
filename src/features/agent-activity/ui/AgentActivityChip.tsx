@@ -53,10 +53,11 @@ export function AgentActivityChip({
    */
   conversationOpen?: boolean;
   /**
-   * Something else on the screen tells of this app's own talk: the status leaves while that talk works,
-   * and what it wrote by `lastEndMs` is no news after. An agent outside this app keeps its status.
+   * Something else on the screen tells of this app's own talk: the status leaves its
+   * work out, as the heartbeat of `agent`, its name there, does while it works; what it wrote by
+   * `lastEndMs` is no news after. An agent outside this app keeps its status, also beside that talk.
    */
-  toldElsewhere?: { isAtWork: boolean; lastEndMs: number | null } | null;
+  toldElsewhere?: { isAtWork: boolean; agent: string | null; lastEndMs: number | null } | null;
   /**
    * The lane is in its crowded state (a docked panel beside it, or a focus). The status then
    * folds to its dot and the agent's name, as it does below `xl`.
@@ -76,7 +77,7 @@ export function AgentActivityChip({
 } = {}) {
   const t = useTranslations('agentActivity');
   const format = useFormatter();
-  const feed = useAgentActivityFeed(liveWork);
+  const feed = useAgentActivityFeed(liveWork, toldElsewhere !== null);
   // Derived here: the bell's badge must know whether anything waits on the person before the panel opens.
   const inbox = useMemo(
     () =>
@@ -84,11 +85,11 @@ export function AgentActivityChip({
         sessions: feed.sessions,
         notifications: feed.notifications,
         receipts: feed.workReceipts,
-        work: feed.work,
+        work: feed.inboxWork,
         readAt: feed.readAt,
         nowMs: feed.nowMs,
       }),
-    [feed.sessions, feed.notifications, feed.workReceipts, feed.work, feed.readAt, feed.nowMs],
+    [feed.sessions, feed.notifications, feed.workReceipts, feed.inboxWork, feed.readAt, feed.nowMs],
   );
   const todoCount = inbox.todos.length;
   // One badge, two grades: something waiting on the person wins, else unread results. Not `feed.unreadCount`, which counts raw notifications while a task's start and end fold into one row.
@@ -169,8 +170,11 @@ export function AgentActivityChip({
     (feed.notificationsEnabled && feed.notifications.length > 0) || feed.workReceipts.length > 0 || feed.newerWorkLines > 0 || feed.newerHeartbeat || feed.activityLogUnreadable;
   // Only a session at work has a status; finished work is the bell's, and the surface reads as the entry.
   const sessionAtWork = feed.work.mode === 'live' || feed.work.mode === 'recent-write';
-  const isToldElsewhere = toldElsewhere !== null && (toldElsewhere.isAtWork || (feed.work.updatedAt ?? 0) <= (toldElsewhere.lastEndMs ?? 0));
-  const showStatus = !isToldElsewhere && feed.showStatus && sessionAtWork && !(liveWork !== null && conversationOpen);
+  const isToldElsewhere = toldElsewhere !== null && (toldElsewhere.isAtWork
+    // Our own turn writes the heartbeat too, so it is another's only under another name.
+    ? feed.work.mode !== 'live' || feed.work.rawAgentName === toldElsewhere.agent
+    : (feed.work.updatedAt ?? 0) <= (toldElsewhere.lastEndMs ?? 0));
+  const showStatus = !isToldElsewhere && feed.showStatus && sessionAtWork && !(toldElsewhere === null && liveWork !== null && conversationOpen);
   // While the stack has receded (during a datasheet investigation) its segments **unmount** — the
   // stack disappears by `opacity-0` alone, so leaving them makes an invisible but pressable control.
   // With nothing to say and nothing to open, they take up no space; the conversation entry stays.
@@ -427,7 +431,7 @@ export function AgentActivityChip({
             data-testid="agent-activity-current-work"
             className="min-h-0 overflow-y-auto px-3 py-3"
           >
-            {onOpenWork ? (
+            {onOpenWork && !toldElsewhere ? (
               <RowButton
                 hoverSurface="lift"
                 data-testid="agent-activity-open-work"

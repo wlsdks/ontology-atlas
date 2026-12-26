@@ -54,6 +54,8 @@ export interface AcpTurnRequest {
   target: string | null;
   /** The request's `chatWaits` key, so a screen that shows it can take its card's place. */
   waitKey?: string | null;
+  /** Whether `target` is the file the request names, rather than the agent's words for it. */
+  namesFile?: boolean;
 }
 
 /** What the running turn is doing, in the words its transcript row uses; `asking` while a permission card waits. */

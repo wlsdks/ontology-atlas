@@ -17,7 +17,8 @@
     "needsYou": "Moru 在等你回答",
     "answer": "Moru 有回答了{count, plural, =0 {} other {。改动了 # 个概念}}",
     "stopped": "你已停止",
-    "failed": "停下来了。{why}"
+    "failed": "停下来了。{why}",
+    "notWhole": "回答没有完整送达"
   },
   "why": {
     "refused": "在被拒绝的请求处结束",
@@ -60,6 +61,7 @@
       "read": "想读取 <file></file>",
       "files": "想修改 {count} 个文件",
       "execute": "想运行一条命令"
-    }
+    },
+    "reading": "正在读取命令"
   }
 }

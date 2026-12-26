@@ -21,6 +21,8 @@ const chip = () => (
 
 const WORKING = { rawAgentName: 'codex', phase: 'planning', summary: 'Reading the cart', targetSlug: null, lastTool: null, updatedAt: Date.now() } as const;
 
+const WORKING_CLAUDE = { ...WORKING, rawAgentName: 'claude-acp' } as const;
+
 describe('the row of the work under way', () => {
   const openStatus = (onOpenWork?: () => void) => {
     render(
@@ -49,8 +51,8 @@ describe('the row of the work under way', () => {
 
 describe('the status of an agent another place on the screen tells of', () => {
   const end = Date.now();
-  const beatAt = (ms: number) => ({ kind: 'read', agentName: 'codex', rawAgentName: 'codex', phase: 'planning', summary: 'Outside', focus: null, files: [], targetSlug: null, lastTool: null, updatedAt: new Date(ms).toISOString() });
-  const isStatusDrawn = (told: { isAtWork: boolean; lastEndMs: number | null }, liveWork: typeof WORKING | null = null) => {
+  const beatAt = (ms: number) => ({ agent: 'codex', state: 'planning', summary: 'Outside', concept: null, files: [], nextStep: null, lastTool: null, updatedAt: new Date(ms).toISOString() });
+  const isStatusDrawn = (told: { isAtWork: boolean; agent: string | null; lastEndMs: number | null }, liveWork: typeof WORKING | typeof WORKING_CLAUDE | null = null) => {
     render(
       <IntlProvider locale="en" messages={en} timeZone="UTC">
         <AgentActivityChip liveWork={liveWork} toldElsewhere={told} />
@@ -60,10 +62,12 @@ describe('the status of an agent another place on the screen tells of', () => {
   };
 
   it.each([
-    ['leaves while this app\'s own talk works', { isAtWork: true, lastEndMs: null }, null, WORKING, false],
-    ['stays for an agent outside this app', { isAtWork: false, lastEndMs: null }, beatAt(end), null, true],
-    ['does not come back for what the own talk wrote before it ended', { isAtWork: false, lastEndMs: end }, beatAt(end - 1), null, false],
-    ['stays for an agent outside that wrote after it', { isAtWork: false, lastEndMs: end - 1 }, beatAt(end), null, true],
+    ['leaves while this app\'s own talk works', { isAtWork: true, agent: 'codex', lastEndMs: null }, null, WORKING, false],
+    ['stays for an agent outside this app', { isAtWork: false, agent: null, lastEndMs: null }, beatAt(end), null, true],
+    ['does not come back for what the own talk wrote before it ended', { isAtWork: false, agent: null, lastEndMs: end }, beatAt(end - 1), null, false],
+    ['stays for an agent outside that wrote after it', { isAtWork: false, agent: null, lastEndMs: end - 1 }, beatAt(end), null, true],
+    ['stays for an agent outside while the own talk works', { isAtWork: true, agent: 'claude-acp', lastEndMs: null }, beatAt(end), WORKING_CLAUDE, true],
+    ['leaves with the heartbeat the own talk writes', { isAtWork: true, agent: 'codex', lastEndMs: null }, beatAt(end), WORKING, false],
   ] as const)('%s', (_, told, beat, liveWork, drawn) => {
     session.beat = beat;
     expect(isStatusDrawn(told, liveWork)).toBe(drawn);

@@ -31,7 +31,8 @@ export function useMoruTalk({ folder, nodes, liveWork, isBuiltInAtWork, drawnTal
   const told = useSyncExternalStore(moruTold.subscribe, moruTold.read, moruTold.readServer);
   const waits = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
   const waiting = useMemo(() => newestWaitOf(waits, folder), [waits, folder]);
-  const command = waiting?.wait.answer?.kind === 'command' ? waiting.wait.answer.command : null;
+  const answer = waiting && answerOf(waiting.wait);
+  const command = answer?.kind === 'command' ? answer.command : null;
   const whole = useWholeCommands(useMemo(() => [{ command }], [command]));
   const isCommandWhole = command === null ? undefined : whole.get(command);
   const builtInEnd = useBuiltInEnd(folder);
@@ -87,22 +88,28 @@ function newestWaitOf(waits: ReadonlyMap<string, ChatWait>, folder: string | nul
   return newest;
 }
 
+/** What may be answered in place, now or once a review still being read lets it. */
+const answerOf = ({ answer }: ChatWait) => (answer?.kind === 'openThere' ? answer.becomes ?? null : answer ?? null);
+
+const IS_ABSOLUTE = /^(?:\/|[a-z]:[\\/]|\\\\)/i;
+
 function requestOf(key: string, wait: ChatWait, isCommandWhole: boolean | undefined): MoruRequest {
-  const { answer, ask: asked } = wait;
+  const answer = answerOf(wait);
   const ask: MoruAsk = answer?.kind === 'command'
-    ? { kind: 'command', command: answer.command, folder: answer.cwd }
+    ? { kind: 'command', command: answer.command, folder: answer.cwd && IS_ABSOLUTE.test(answer.cwd) ? answer.cwd : null, ownFolder: wait.folderRoot ?? null }
     : answer?.kind === 'outsideAccess'
       ? { kind: 'outsideAccess', path: answer.path }
-      : { kind: 'inThePanel', action: asked?.action ?? 'other', files: filesOf(asked) };
-  const read = ask.kind !== 'command' ? 'whole' : isCommandWhole === undefined ? 'reading' : isCommandWhole ? 'whole' : 'notWhole';
+      : { kind: 'inThePanel', action: wait.ask?.action ?? 'other', ...namedIn(wait.ask) };
+  const isHeldBack = wait.answer?.kind === 'openThere' && answer !== null;
+  const read = isHeldBack || (ask.kind === 'command' && isCommandWhole === undefined) ? 'reading' : ask.kind !== 'command' || isCommandWhole ? 'whole' : 'notWhole';
   return { key, ask, read };
 }
 
-/** The files a request names; none when it leaves one unnamed. */
-function filesOf(asked: ChatWait['ask']): readonly string[] {
-  if (!asked) return [];
-  if (asked.card) return asked.card.isWhole ? asked.card.files : [];
-  return asked.target === null ? [] : [asked.target];
+/** The files a request names, none when it leaves one unnamed; else the agent's own words for it. */
+function namedIn(asked: ChatWait['ask']): { files: readonly string[]; title: string | null } {
+  if (asked?.card) return { files: asked.card.isWhole ? asked.card.files : [], title: null };
+  const target = asked?.target ?? null;
+  return asked?.targetIs === 'file' && target !== null ? { files: [target], title: null } : { files: [], title: target };
 }
 
 function useSince(isOn: boolean): number | null {

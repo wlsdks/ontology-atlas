@@ -625,19 +625,25 @@ export function AcpChatPanelBody({
   const answerableAway = turnRunsAway(parksTurns, { readOnly: activeTurnReadOnly, outlives: activeTurnOutlivesScreen });
   const writeCheck = pendingHeld && judgeWrite && talk === null ? judgeWrite(pendingHeld.request) : null;
   const isWholeInRow = pending?.request.onlyPerson === undefined;
-  const runningAnswer = !pending ? null : !answerableAway || !isWholeInRow ? { kind: 'openThere' as const } : runningAnswerOf(pending, vaultRoot, isAllowOnceDisabled({
-    hasAllowOnceOption: pending.request.options.some((option) => option.kind === 'allow_once'),
+  const answerOnce = (isAllowHeld: boolean) => !pending || !answerableAway || !isWholeInRow ? { kind: 'openThere' as const } : runningAnswerOf(pending, vaultRoot, isAllowHeld);
+  const isPageChecking = writeCheck?.state === 'checking';
+  const heldAnswer = answerOnce(isAllowOnceDisabled({
+    hasAllowOnceOption: pending?.request.options.some((option) => option.kind === 'allow_once') ?? false,
     acceptingMeaning: false,
     reviewStatus: taskMeaningReview.status,
     executionBlocked: taskMeaningReview.executionBlocked,
-    pageChecking: writeCheck?.state === 'checking',
+    pageChecking: isPageChecking,
   }));
+  // A review still being read holds the answer back for a moment: other screens then know what will stand there.
+  const isReviewRead = taskMeaningReview.status === 'loading' || isPageChecking;
+  const answerToCome = isReviewRead && !taskMeaningReview.executionBlocked ? answerOnce(false) : heldAnswer;
+  const runningAnswer = !pending ? null : answerToCome.kind === 'openThere' || heldAnswer.kind !== 'openThere' ? heldAnswer : { kind: 'openThere' as const, becomes: answerToCome };
   usePublishChatWait(pending && askSummary ? {
     key: chatWaitKeyOf(pending.request, sessionId),
     agent: runtimeLabel || null,
     folderName: vaultRoot ? folderNameOf(vaultRoot) : null,
     folderRoot: vaultRoot,
-    ask: { action: askSummary.action, target: askSummary.target, cwd: askSummary.cwd },
+    ask: { action: askSummary.action, target: askSummary.target, targetIs: askSummary.targetIs, cwd: askSummary.cwd },
     request: askSummary.request,
     door: askDoor ?? null,
     fixId,

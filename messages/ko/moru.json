@@ -17,7 +17,8 @@
     "needsYou": "모루가 답을 기다려요",
     "answer": "모루의 답이 왔어요{count, plural, =0 {} other {. 개념 #개가 바뀌었어요}}",
     "stopped": "중지했어요",
-    "failed": "멈췄어요. {why}"
+    "failed": "멈췄어요. {why}",
+    "notWhole": "답이 끝까지 오지 않았어요"
   },
   "why": {
     "refused": "거절된 요청에서 끝났어요",
@@ -60,6 +61,7 @@
       "read": "<file></file> 파일을 읽으려고 해요",
       "files": "파일 {count}개를 바꾸려고 해요",
       "execute": "명령을 실행하려고 해요"
-    }
+    },
+    "reading": "명령을 읽고 있어요"
   }
 }

@@ -198,7 +198,7 @@ test('the card names the whole folder a command runs in, and none the agent did 
   await hide(page);
   const card = page.getByTestId('moru-request');
   await asksToRun(page, map, { command: 'ls docs', cwd: '/Users/person/other-repo/docs' });
-  await expect(card).toContainText('~/other-repo/docs');
+  await expect(card).toContainText('/Users/person/other-repo/docs');
   await card.getByRole('button', { name: words.reject }).click();
   await expect(card).toBeHidden();
   await asksToRun(page, map, { command: 'ls docs' });
@@ -388,4 +388,47 @@ test('a panel the person hid stays hidden when a request waits and they come bac
   await page.getByTestId('app-nav-rail-item-forYou').click();
   await page.getByTestId('for-you-conversation').click();
   await expect(panel(page)).toBeVisible();
+});
+
+test('the card offers the same from its first frame to its last', async ({ page }) => {
+  const map = await openMap(page);
+  await map.send('문서를 봐 줘');
+  await hide(page);
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __cardSaid: string[] }).__cardSaid = seen;
+    const look = () => {
+      const card = document.querySelector('[data-testid="moru-request"]');
+      const now = card ? [...card.querySelectorAll('[data-testid="moru-request-answers"] button')].filter((button) => button.checkVisibility({ visibilityProperty: true })).map((button) => button.textContent).join('|') : 'gone';
+      if (seen.at(-1) !== now) seen.push(now);
+    };
+    look();
+    // Every change, not every frame: a state shorter than a frame is one the person can press into.
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
+  });
+  const letRead = await holdCommandRead(page);
+  await asksToRun(page, map, { command: 'ls docs' });
+  const card = page.getByTestId('moru-request');
+  await expect(card.getByTestId('moru-request-reading')).toHaveText('명령을 읽고 있어요');
+  letRead();
+  await card.getByRole('button', { name: words.reject }).click();
+  await expect(card).toHaveCount(0);
+  const said = () => page.evaluate(() => (window as unknown as { __cardSaid: string[] }).__cardSaid);
+  const answers = `${words.reject}|${words.allowOnce}`;
+  // Nothing while the command is read, and what was pressed until the card is gone.
+  await expect.poll(said).toEqual(['gone', '', answers, 'gone']);
+});
+
+test('with him off the screen, Escape in the panel gives the focus back to his face', async ({ page }) => {
+  await openMap(page);
+  await hide(page);
+  await him(page).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '모루를 화면에서 빼기' }).click();
+  const door = page.getByTestId('moru-tile');
+  await door.click();
+  await expect(panel(page)).toBeVisible();
+  await panel(page).getByRole('textbox').focus();
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeHidden();
+  await expect(door).toBeFocused();
 });

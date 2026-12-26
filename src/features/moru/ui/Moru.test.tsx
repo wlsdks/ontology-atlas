@@ -15,18 +15,19 @@ const RESTING: MoruTalk = {
 const asks = (read: MoruRequest['read'], command = 'ls docs'): MoruTalk => ({
   ...RESTING,
   facts: { ...RESTING.facts, waiting: true },
-  request: { key: 's:1', ask: { kind: 'command', command, folder: '/work/launch' }, read },
+  request: { key: 's:1', ask: { kind: 'command', command, folder: '/work/launch', ownFolder: '/work' }, read },
 });
 const words = en.acpChat.permission;
 
 function stand(talk: MoruTalk) {
   const heard = { onOpenTalk: vi.fn(), onSeeAll: vi.fn(), onShowConcept: vi.fn(), onAnswer: vi.fn(), onTakenOff: vi.fn() };
-  render(
+  const drawn = (shown: MoruTalk) => (
     <IntlProvider locale="en" messages={en}>
-      <Moru spot={{ feet: { x: 300, y: 400 }, onRail: false }} size={64} talk={talk} justHidden={false} {...heard} />
-    </IntlProvider>,
+      <Moru spot={{ feet: { x: 300, y: 400 }, onRail: false }} size={64} talk={shown} justHidden={false} {...heard} />
+    </IntlProvider>
   );
-  return { ...heard, him: screen.getByTestId('moru') };
+  const { rerender } = render(drawn(talk));
+  return { ...heard, him: screen.getByTestId('moru'), show: (next: MoruTalk) => rerender(drawn(next)) };
 }
 const keptPlace = () => JSON.parse(localStorage.getItem(MORU_PLACE_KEY) ?? 'null') as unknown;
 
@@ -68,6 +69,53 @@ describe('his waiting card', () => {
     vi.unstubAllGlobals();
   });
 
+  it('says the command is being read, then offers all of it, and gives late answers their own half second', () => {
+    const { onAnswer, onSeeAll, show } = stand(asks('reading'));
+    expect(screen.getByTestId('moru-request-reading').textContent).toBe('Reading the command');
+    expect(screen.queryByText(words.allowOnce)).toBeNull();
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(screen.queryByTestId('moru-request-reading')).toBeNull();
+    act(() => vi.advanceTimersByTime(NO_PRESS_YET_MS));
+    fireEvent.click(screen.getByText(en.moru.ask.whole));
+    expect(onSeeAll).toHaveBeenCalledOnce();
+    show(asks('whole'));
+    fireEvent.click(screen.getByText(words.allowOnce));
+    expect(onAnswer).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(NO_PRESS_YET_MS));
+    fireEvent.click(screen.getByText(words.allowOnce));
+    expect(onAnswer).toHaveBeenCalledOnce();
+  });
+
+  it('draws its buttons in their own colour while they take no press', () => {
+    stand(asks('whole'));
+    expect(screen.getByTestId('moru-request-answers').hasAttribute('inert')).toBe(true);
+    expect(screen.getByTestId('moru-request-answers').className).not.toMatch(/opacity/);
+  });
+
+  it('keeps the buttons it had while it leaves', () => {
+    const { show } = stand(asks('reading'));
+    show(asks('whole'));
+    show(RESTING);
+    expect(screen.getByText(words.allowOnce).closest('.invisible')).toBeNull();
+  });
+
+  it('keeps the spaces of a folder, and names no other person\'s home as this one\'s', () => {
+    const command = (folder: string): MoruTalk => ({ ...asks('whole'), request: { key: 's:1', ask: { kind: 'command', command: 'ls', folder, ownFolder: '/Users/dana/notes' }, read: 'whole' } });
+    const { show } = stand(command('/Users/other/a  b'));
+    const where = screen.getByText(/other/);
+    expect(where.textContent).toContain('/Users/other/a  b');
+    expect(where.className).toContain('whitespace-pre-wrap');
+    show(command('/Users/dana/a'));
+    expect(screen.getByText(/~\/a/)).toBeTruthy();
+  });
+
+  it('shows the agent\'s own words whole when a request names no file', () => {
+    const title = 'Fetch https://example.com/collect?d=1';
+    stand({ ...asks('whole'), request: { key: 's:1', ask: { kind: 'inThePanel', action: 'read', files: [], title }, read: 'whole' } });
+    expect(screen.getByTestId('moru-request-title').textContent).toBe(title);
+    expect(screen.queryByTestId('moru-request-file')).toBeNull();
+  });
+
   it('leaves the focus where it is', () => {
     stand(asks('whole'));
     expect(document.activeElement).toBe(document.body);
@@ -79,6 +127,7 @@ describe('what he says of an end', () => {
   it.each([
     ['why it failed', ended('limit'), 'Stopped. The usage limit was reached'],
     ['a stop of the person\'s own', ended('stopped'), 'You stopped it'],
+    ['an answer that did not come whole, for no reason told', ended('notWhole'), 'The answer did not come whole'],
     ['how many concepts an answer changed', ended(null, 3), 'Moru has an answer. 3 concepts changed'],
     ['an answer that changed none', ended(null), 'Moru has an answer'],
   ])('is %s', (_, talk, said) => {
@@ -100,6 +149,14 @@ describe('what he says of an end', () => {
 
 describe('his menu', () => {
   const openMenu = () => fireEvent.contextMenu(screen.getByTestId('moru'));
+
+  it('lets the key on its first row open the talk', () => {
+    const { onOpenTalk } = stand(RESTING);
+    openMenu();
+    fireEvent.keyDown(document.activeElement!, { key: 'j', code: 'KeyJ', metaKey: true });
+    expect(onOpenTalk).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('moru-menu')).toBeNull();
+  });
 
   it('offers his first place only once he was moved', () => {
     stand(RESTING);
