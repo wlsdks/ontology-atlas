@@ -1081,7 +1081,6 @@
     "sheet": {
       "query": "What to look for",
       "costNone": "No agent run.",
-      "costPerPass": "One agent run each time · about {count, number} a day at this cadence.",
       "costOnStale": "The agent runs only when a run finds something stale.",
       "placeOwn": "Sources I added",
       "placeOwnDetail": "leaves out what a service sent",

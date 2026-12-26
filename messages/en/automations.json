@@ -180,7 +180,6 @@
     "sheet": {
       "limit": "Concepts per run",
       "limitHint": "Between 1 and 25. The concepts that have waited longest go first; the rest wait for the next run.",
-      "cost": "No agent run when no concept's code changed. Otherwise one agent run that reads up to {limit, plural, one {# concept} other {# concepts}} and at most {size} of text · at most {count, number} a day at this cadence.",
       "noGit": "This folder is not in a Git repository, so a recheck could not commit its changes or undo them. Open Git to make it a repository, then schedule the recheck."
     },
     "outcome": "Rechecked",

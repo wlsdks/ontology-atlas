@@ -1081,7 +1081,6 @@
     "sheet": {
       "query": "探す内容",
       "costNone": "エージェント実行なし。",
-      "costPerPass": "実行ごとにエージェント1回 · この頻度で1日約{count, number}回。",
       "costOnStale": "修正の下書きが必要なときだけ、エージェントが1回実行します。",
       "placeOwn": "自分で入れた資料",
       "placeOwnDetail": "サービスから取り込んだ資料は除きます",

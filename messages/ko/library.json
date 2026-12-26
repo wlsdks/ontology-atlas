@@ -1081,7 +1081,6 @@
     "sheet": {
       "query": "무엇을 찾을지",
       "costNone": "에이전트 실행 없음.",
-      "costPerPass": "실행마다 에이전트 1회 · 이 주기면 하루 약 {count, number}회.",
       "costOnStale": "수정 초안이 필요할 때만 에이전트를 1회 실행해요.",
       "placeOwn": "내가 넣은 자료",
       "placeOwnDetail": "서비스에서 가져온 자료는 빼요",
