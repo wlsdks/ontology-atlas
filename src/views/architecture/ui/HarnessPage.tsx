@@ -132,6 +132,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const t = useTranslations('harness');
   const connect = useTranslations('codeFolder');
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
   /* The page keeps the last pick: the read it starts unmounts the stage that made it. */
   const [grantPick, setGrantPick] = useState<string | null>(null);
   /* A lens held across the tabs and dropped on leaving Harness; not part of the address. */
@@ -308,7 +309,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const chip =
     door || tools.length < 2 || section === null ? null : (
       <span data-testid="harness-tool-chip" className="inline-flex items-center gap-1 text-label text-[color:var(--color-text-tertiary)]">
-        <span aria-hidden>
+        <span aria-hidden className="@max-[40rem]/page:hidden">
           {t('chip.label')}
         </span>
         <Select
@@ -348,6 +349,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         <HarnessSectionView
           tab={tab}
           scrollScope={vaultRoot}
+          listSeat={listSeat}
           model={model}
           report={reportState.report}
           filter={filter}
@@ -445,6 +447,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       <PageHeaderBar
         frame="harness"
         title={t('title')}
+        list={section !== null && !door ? <span ref={setListSeat} className="contents" /> : null}
         meta={barStatus ? <ImproveStatusStrip state={barStatus} inBar /> : null}
         tabsTestId="harness-views"
         tabs={switcher}

@@ -40,10 +40,10 @@ export function AgentHere({ sessions }: { sessions: readonly Session[] }) {
         {...DESTINATION_ADDRESS.workStatus}
         data-testid="git-agent-here"
         data-agent-here={state}
-        className={controlClass({ shape: "link", size: "lg", tone: "secondary", hoverInk: "strong", className: "git-fade-in ml-4 shrink-0 items-baseline gap-2 whitespace-nowrap leading-body" })}
+        className={controlClass({ shape: "link", size: "lg", tone: "secondary", hoverInk: "strong", className: cn("git-fade-in ml-4 shrink-0 items-baseline gap-2 whitespace-nowrap leading-body", !dot && "@max-fold/page:hidden") })}
       >
         {dot ? <span aria-hidden className={cn(DOT_PLACE, dot)} /> : null}
-        {count > 1 ? several : t(state, { agent: agentDisplayName("claude-code") ?? "" })}
+        <span className="@max-fold/page:sr-only">{count > 1 ? several : t(state, { agent: agentDisplayName("claude-code") ?? "" })}</span>
       </Link>
     </Tooltip>
   );

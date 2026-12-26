@@ -180,6 +180,8 @@ export function GitPage({ search }: { search: GitSearch }) {
     else tell({ tone: "said", place: "bar", text: whyItWaits(waits) });
   };
 
+  /** Where the open tab puts the press that brings its list. */
+  const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
   const tab: GitTab = reading ? addressed : "repository";
   const unreadableStage = (reason: string | null, retry: () => void) => <Unreadable reason={reason} onRetry={retry} />;
 
@@ -195,6 +197,7 @@ export function GitPage({ search }: { search: GitSearch }) {
         frame="page"
         title={t("title")}
         titleAs={stage === "ready" ? "h1" : "p"}
+        list={stage === "ready" ? <span ref={setListSeat} className="contents" /> : null}
         meta={stage === "ready" && status && vaultPath ? <BranchLine status={status} vaultPath={vaultPath} /> : null}
         actions={
           bar ? (
@@ -267,9 +270,10 @@ export function GitPage({ search }: { search: GitSearch }) {
               standing={standingOf(state)}
               onWritten={() => void onActedInTab()}
               unreadable={unreadableStage}
+              listSeat={listSeat}
             />
           ) : (
-            <RepositoryTab key={vaultPath} vaultPath={vaultPath} documentNames={documentNames} status={status} ref={repositoryTab} document={askedDocument} onDocumentRead={dropDocument} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
+            <RepositoryTab key={vaultPath} vaultPath={vaultPath} documentNames={documentNames} status={status} ref={repositoryTab} listSeat={listSeat} document={askedDocument} onDocumentRead={dropDocument} readBar={readState} onActed={onActedInFiles} onPull={() => press("pull", bar?.presses?.pull.waits ?? null)} />
           )}
         </div>
       ) : (

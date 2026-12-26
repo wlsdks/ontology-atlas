@@ -21,7 +21,8 @@ export async function giveRoomBack(page: Page): Promise<void> {
 
 /** Whole in the window, and nothing lies over it: a press would reach it. */
 export async function expectPressable(control: Locator): Promise<void> {
-  await expect(control).toBeInViewport({ ratio: 1 });
+  // Not 1: an edge on a part of a pixel counts as a little outside.
+  await expect(control).toBeInViewport({ ratio: 0.99 });
   await control.click({ trial: true });
 }
 
@@ -32,7 +33,7 @@ export async function pastThePage(page: Page): Promise<string[]> {
     return [...pane.querySelectorAll("button, a, h1, h2, h3, p, li, input, textarea, [role=tab], [role=option]")]
       .filter((element) => {
         const box = element.getBoundingClientRect();
-        return box.width > 2 && box.height > 2 && box.right > edge + 1 && getComputedStyle(element).visibility !== "hidden" && !element.closest("[data-scroll-x]");
+        return box.width > 2 && box.height > 2 && box.right > edge + 1 && element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !element.closest("[data-scroll-x]");
       })
       .map((element) => `${element.tagName} ${element.getAttribute("data-testid") ?? ""} ${element.textContent?.trim().slice(0, 40)}`);
   });

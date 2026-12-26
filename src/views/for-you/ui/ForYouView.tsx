@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useId, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useLocale, useTranslations } from 'use-intl';
 
@@ -10,10 +11,13 @@ import { blockingSurfaceOpen } from '@/shared/lib/keyboard/use-destination-short
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import { FOLDED_AWAY, useFoldedList } from '@/shared/lib/navigation/use-folded-list';
+import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { MOTION } from '@/shared/motion/tokens';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
+import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import type { AnswerTurn } from '@/widgets/acp-chat-panel';
@@ -296,6 +300,11 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
     </ul>
   ) : null;
 
+  const folds = usePageFolds();
+  const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
+  const [isHeadAway, setHeadAway] = useState(false);
+  const alarm = head.stopped ? t('head.stopped', { count: head.stopped }) : null;
+
   return (
     <div className="relative flex min-h-0 flex-1 overflow-hidden break-keep bg-[color:var(--color-canvas)]">
       <main
@@ -308,10 +317,12 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
         <PageHeaderBar
           frame="panes"
           title={t('title')}
+          list={state === 'ready' && !empty ? <span ref={setListSeat} className="contents" /> : null}
+          onMetaAway={setHeadAway}
           meta={state === 'ready' ? (
             <span data-testid="for-you-head" className="flex items-center gap-2 text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">
               {groups.stopped.length ? <span aria-hidden data-testid="for-you-head-stopped" className="size-2 flex-none rounded-full bg-[color:var(--workshop-watch)]" /> : null}
-              {!calm ? headLineOf(t, head, locale) : reading || leadsToReview ? null : t(notRead ? 'head.unread' : 'head.none')}
+              {!calm ? folds && alarm ? alarm : headLineOf(t, head, locale) : reading || leadsToReview ? null : t(notRead ? 'head.unread' : 'head.none')}
             </span>
           ) : null}
         />
@@ -333,6 +344,9 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
             initialKey={initialKey}
             onSelect={onSelect}
             notRead={notRead}
+            listSeat={listSeat}
+            waiting={head.count}
+            alarm={isHeadAway ? alarm : null}
           />
         ) : (
           <div className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -387,6 +401,11 @@ interface PanesProps {
   initialKey: OpeningRow | null;
   onSelect?: (selected: { key: string; index: number }) => void;
   notRead: ReactNode;
+  /** In the title bar: where the press that brings the queue stands on a narrow page. */
+  listSeat: HTMLElement | null;
+  waiting: number;
+  /** That an agent has stopped, while the title bar has no room to say it. */
+  alarm: string | null;
 }
 
 const KEYBOARD_OWNING = 'input, textarea, select, [contenteditable="true"], [role="textbox"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="combobox"]';
@@ -432,8 +451,11 @@ const QUEUE_LEAVE_MS = MOTION.base.duration * 1000;
  * The queue on the canvas and the open item on one sheet that fills the rest of the window, both
  * full height. With nothing waiting the queue gives its width to the sheet, which says so.
  */
-function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep, keepState, onAnswer, failedAnswers, answers, isAnsweredRow, guard, initialKey, onSelect, notRead }: PanesProps) {
+function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep, keepState, onAnswer, failedAnswers, answers, isAnsweredRow, guard, initialKey, onSelect, notRead, listSeat, waiting, alarm }: PanesProps) {
   const t = useTranslations('forYou');
+  const list = useFoldedList(true, '[data-row-key]');
+  const { showContent } = list;
+  const queueId = useId();
   const [shown, setShown] = useState({ stopped: GROUP_PAGE, cutOff: GROUP_PAGE, questions: QUESTIONS_FIRST, kept: QUESTIONS_FIRST, harness: GROUP_PAGE });
   const [selected, setSelected] = useState<{ key: string; index: number } | null>(initialKey);
   // Rows that arrive above the open one in its group never push it out of the queue, and one that holds
@@ -566,6 +588,12 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
       const onPage = nowhere || (rootRef.current?.contains(target) ?? false);
       const onRow = target?.closest('[data-row-key]') !== null && target !== null;
       const onText = target?.matches(TEXT_SCROLL) ?? false;
+      // On a narrow page the queue may cover the open item: a key brings it before it decides anything there.
+      if ((verb === 'open' || verb === 'notNow') && onRow && rootRef.current?.querySelector<HTMLElement>('[data-testid="for-you-stage"]')?.offsetParent === null) {
+        event.preventDefault();
+        showContent();
+        return;
+      }
       const { keys: rowKeys, selectedIndex: index, selectedRow: row, selectNext: goNext, finishLast: finish, onOpen: open, onDismiss: dismiss, onNotNow: setAside, onKeep: keep, openDocument } = latest.current;
       if (verb === 'open') {
         // A button's own Enter stays its own; Enter acts from a row or from nowhere in particular.
@@ -618,7 +646,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [guard, select]);
+  }, [guard, select, showContent]);
 
   // Esc leaves Allow and Deny for the row.
   useScreenEscape(true, (event) => {
@@ -689,6 +717,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
 
   return (
     <div ref={paneRef} className="@container/for-you flex min-h-0 flex-1 flex-col">
+      {listSeat ? createPortal(<PageListButton list={list} controls={queueId} name="waiting" count={waiting} alarm={selectedRow !== null && groups.stopped.some((row) => forYouRowKey(row) === selectedKey) ? null : alarm} />, listSeat) : null}
       <div
         ref={rootRef}
         data-testid="for-you-work"
@@ -696,17 +725,20 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
           PANE_SIZES,
           'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] transition-[grid-template-columns] duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none',
           calm ? 'grid-cols-[0px_minmax(0,1fr)]' : 'grid-cols-[calc(var(--for-you-gutter)_+_var(--for-you-queue))_minmax(0,1fr)]',
+          '@max-fold/page:grid-cols-[minmax(0,1fr)] @max-fold/page:transition-none',
         )}
       >
         {queueShown || !calm ? (
           <div
+            id={queueId}
             data-testid="for-you-queue"
+            onClickCapture={list.onClickCapture}
             data-toast-wall="left"
             inert={calm || undefined}
-            className={cn('min-w-0 overflow-hidden transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none', calm && 'opacity-0')}
+            className={cn('min-w-0 overflow-hidden transition-opacity duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none', calm && 'opacity-0', (calm || !list.isShown) && FOLDED_AWAY)}
           >
             {/* The queue keeps its width while its column closes over it, so no line rewraps on the way out. */}
-            <div className="flex h-full w-[calc(var(--for-you-gutter)_+_var(--for-you-queue))] flex-col">
+            <div className="flex h-full w-[calc(var(--for-you-gutter)_+_var(--for-you-queue))] flex-col @max-fold/page:w-full">
               <PaneScroll className="flex flex-1 scroll-py-8 flex-col pt-5 pl-[calc(var(--for-you-gutter)_-_0.75rem)] *:flex-none">
                 {notRead ? <div className="pr-8 pb-7 pl-3">{notRead}</div> : null}
                 {drawn.map((group) => (
@@ -732,7 +764,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
             </div>
           </div>
         ) : null}
-        <div data-testid="for-you-stage" className="relative col-start-2 min-w-0 overflow-hidden bg-[color:var(--color-elevated)]">
+        <div data-testid="for-you-stage" className={cn('relative col-start-2 min-w-0 overflow-hidden bg-[color:var(--color-elevated)] @max-fold/page:col-start-1', !calm && list.isShown && FOLDED_AWAY)}>
           {items.map((item) => {
             const leaving = item.phase === 'leave';
             return (
