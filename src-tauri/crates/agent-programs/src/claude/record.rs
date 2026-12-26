@@ -29,6 +29,9 @@ const NOT_THE_PERSONS: [&str; 7] = [
     "<command-message>",
 ];
 const COMMAND: &str = "<command-name>";
+/// What Claude Code answers in the agent's place as a stopped conversation goes on. Its other lines of
+/// this model say what went wrong.
+const ANSWERED_BY_ITSELF: (&str, &str) = ("<synthetic>", "No response requested.");
 const INTERRUPTED: &str = "[Request interrupted by user";
 
 /// `<Claude Code's own folder>/projects/<that of the working folder>/<session>.jsonl`
@@ -106,8 +109,16 @@ struct Line {
 
 #[derive(Deserialize)]
 struct Message {
+    model: Option<String>,
     content: Value,
     stop_reason: Option<String>,
+}
+
+impl Message {
+    fn is_of_no_agent(&self) -> bool {
+        let (model, text) = ANSWERED_BY_ITSELF;
+        self.model.as_deref() == Some(model) && texts_of(&self.content) == [text]
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -230,7 +241,7 @@ impl<'a> Telling<'a> {
                 if stands && record.is_the_persons() {
                     self.person(id, message);
                 }
-            } else if stands {
+            } else if stands && !message.is_of_no_agent() {
                 self.agent(id, message);
             }
         }
