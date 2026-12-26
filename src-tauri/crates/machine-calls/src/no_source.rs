@@ -33,6 +33,10 @@ pub(crate) const fn login_parent(_pid: u32) -> Option<u32> {
     None
 }
 
+pub(crate) const fn is_copy_of_its_parent(_pid: u32) -> bool {
+    false
+}
+
 pub(crate) const fn leads_session(_pid: u32) -> bool {
     false
 }
