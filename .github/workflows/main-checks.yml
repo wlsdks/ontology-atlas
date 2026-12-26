@@ -1,5 +1,5 @@
 # Starts main's checks at most once an hour, for every merge since the last start: `Checks`, the Linux
-# part of `Rust Checks`, the website, the dependency audit and the ACP registry each take the one
+# part of `Rust Checks`, the website and the dependency audit each take the one
 # `check-main` event and keep a run and a verdict of their own.
 #
 # `pnpm pr:land` asks for a start after a merge when none was made for an hour. The schedule is for the

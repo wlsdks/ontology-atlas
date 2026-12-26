@@ -275,7 +275,7 @@ describe('pnpm pr:land <n>', () => {
     it('merges when the red is of a check that holds nothing, which stays a warning', () => {
       const world = fakeWorld({ prs: [ready(56)], mainRun: (workflow, events) => (events.join() === 'repository_dispatch' && ['checks.yml', 'windows-beta-check.yml'].includes(workflow) ? { conclusion: 'success', createdAt: '2026-09-26T09:30:00Z', url: 'u' } : { ...RED, url: `https://x/${workflow}`, failedJobs: ['Test'] }) });
       assert.equal(land(world, ['56']), 0);
-      assert.equal(world.out.filter((line) => line.startsWith('ERROR warning:')).length, 6);
+      assert.equal(world.out.filter((line) => line.startsWith('ERROR warning:')).length, 5);
     });
   });
 
@@ -913,12 +913,12 @@ describe('the fast checks before a landing spends CI', () => {
       'test:desktop:check': 'node --test scripts/slow.test.mjs', 'test:vault:audit': 'node --test scripts/program.test.mjs', typecheck: 'tsc -b',
       'docs:move': 'node scripts/docs/move-doc.mjs', 'decisions:check': 'node scripts/records/check-decision-record.mjs',
       'test:sleeps': 'node --test scripts/quality/sleeps.test.mjs', 'sleeps:check': 'node scripts/quality/sleeps.mjs',
-      'vault:audit': 'node scripts/vault/audit.mjs', 'acp:registry:check': 'node scripts/registry-snapshots/build-acp-registry.mjs --check',
+      'vault:audit': 'node scripts/vault/audit.mjs',
     };
     const reads = ["pnpm decisions:check -- --base='abc'", 'pnpm docs:move -- --check'];
     const kept = ['pnpm test:quick', 'pnpm test:both', 'pnpm exec node --test scripts/c.test.mjs', 'node --test scripts/d.test.mjs', 'pnpm test:sleeps && pnpm sleeps:check'];
     assert.deepEqual(fastGates([
-      ...kept, ...reads, 'pnpm vault:audit', 'pnpm acp:registry:check', 'pnpm sleeps:check && pnpm vault:audit', 'pnpm typecheck', 'pnpm test:desktop:bridge', 'pnpm rust:test', 'pnpm test:quick && pnpm rust:test', 'pnpm test:desktop:check',
+      ...kept, ...reads, 'pnpm vault:audit', 'pnpm sleeps:check && pnpm vault:audit', 'pnpm typecheck', 'pnpm test:desktop:bridge', 'pnpm rust:test', 'pnpm test:quick && pnpm rust:test', 'pnpm test:desktop:check',
       'pnpm test:vault:audit', 'pnpm unknown', 'cargo test -p x', 'pnpm exec playwright test tests/e2e/a.spec.ts',
     ], scripts), [...reads, ...kept]);
   });
