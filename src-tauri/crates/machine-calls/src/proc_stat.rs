@@ -8,6 +8,7 @@ const FIRST_FIELD_AFTER_NAME: usize = 3;
 const PARENT_FIELD: usize = 4;
 const SESSION_FIELD: usize = 6;
 const TERMINAL_FIELD: usize = 7;
+const FLAGS_FIELD: usize = 9;
 const THREADS_FIELD: usize = 20;
 const START_FIELD: usize = 22;
 
@@ -21,6 +22,8 @@ pub(crate) struct ProcStat<'a> {
     pub(crate) session: u32,
     /// The number of its terminal as `stat` gives a device's, or 0 without one.
     pub(crate) terminal: u32,
+    /// The kernel's `PF_` flags.
+    pub(crate) flags: u32,
     /// Clock ticks from the start of the computer to the start of the process.
     pub(crate) start_ticks: u64,
 }
@@ -36,10 +39,8 @@ pub(crate) fn parse(line: &str) -> Option<ProcStat<'_>> {
         .nth(TERMINAL_FIELD - SESSION_FIELD - 1)?
         .parse()
         .ok()?;
-    let threads: u32 = fields
-        .nth(THREADS_FIELD - TERMINAL_FIELD - 1)?
-        .parse()
-        .ok()?;
+    let flags = fields.nth(FLAGS_FIELD - TERMINAL_FIELD - 1)?;
+    let threads: u32 = fields.nth(THREADS_FIELD - FLAGS_FIELD - 1)?.parse().ok()?;
     let start_ticks = fields.nth(START_FIELD - THREADS_FIELD - 1)?;
     Some(ProcStat {
         name,
@@ -49,11 +50,18 @@ pub(crate) fn parse(line: &str) -> Option<ProcStat<'_>> {
         session: session.parse().ok()?,
         // The kernel prints it signed, so a high minor number comes negative.
         terminal: terminal.cast_unsigned(),
+        flags: flags.parse().ok()?,
         start_ticks: start_ticks.parse().ok()?,
     })
 }
 
 impl ProcStat<'_> {
+    /// `PF_FORKNOEXEC` of `linux/sched.h`: forked, and no `exec` since.
+    pub(crate) const fn has_started_no_program(&self) -> bool {
+        const FORKED_ONLY: u32 = 0x40;
+        self.flags & FORKED_ONLY != 0
+    }
+
     /// A container counts its terminals from 0 as the computer does, so a number alone may name two. A
     /// terminal belongs to one session, and its number is told apart by that.
     pub(crate) const fn is_on(&self, terminal: SessionTerminal) -> bool {
@@ -77,6 +85,7 @@ mod tests {
                 parent: 17,
                 session: 4242,
                 terminal: 34817,
+                flags: 4_194_304,
                 start_ticks: 987_654,
             })
         );
@@ -88,6 +97,16 @@ mod tests {
         assert!(parse(line).unwrap().has_ended);
         let runs_on = "4242 (node) Z 17 4242 4242 0 -1 4 96 0 0 0 1 2 3 4 20 0 3 0 987654 0 0";
         assert!(!parse(runs_on).unwrap().has_ended);
+    }
+
+    #[test]
+    fn a_fork_that_started_no_program_is_told_by_its_flag_alone() {
+        let flagged = |flags: u32| {
+            format!("4242 (zsh) S 17 4242 4242 34817 -1 {flags} 96 0 0 0 1 2 3 4 20 0 1 0 9 2 3")
+        };
+        let has_started_none = |flags| parse(&flagged(flags)).unwrap().has_started_no_program();
+        assert!(has_started_none(4_194_304 | 0x40));
+        assert!(!has_started_none(4_194_304));
     }
 
     #[test]

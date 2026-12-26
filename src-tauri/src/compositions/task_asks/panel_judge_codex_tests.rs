@@ -136,7 +136,6 @@ struct Turn {
 impl Turn {
     fn over(files: &[(&str, &str)]) -> Self {
         let run = Run::opened();
-        crate::vault::initialize_undo_store(run.desk.vault().with_file_name("undo"));
         for (name, text) in files {
             run.saves(name, text);
         }

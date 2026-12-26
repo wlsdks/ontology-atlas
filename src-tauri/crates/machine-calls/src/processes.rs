@@ -110,6 +110,9 @@ pub trait Processes {
     fn on_terminal(&self, terminal: SessionTerminal) -> Vec<u32>;
     /// Whether `pid` started a session of its own (`setsid`). False where nothing is listed.
     fn leads_session(&self, pid: u32) -> bool;
+    /// Whether `pid` was forked and has started no program since: it runs its parent's, and handles signals
+    /// as that did. False where nothing is listed.
+    fn is_copy_of_its_parent(&self, pid: u32) -> bool;
     /// Whether `process` still has its number: it runs, or it ended and its parent has not waited
     /// for it yet, so the parent does not count its time.
     fn is_there(&self, process: ProcessKey) -> bool;
@@ -165,6 +168,10 @@ impl Processes for KernelProcesses {
 
     fn leads_session(&self, pid: u32) -> bool {
         system::leads_session(pid)
+    }
+
+    fn is_copy_of_its_parent(&self, pid: u32) -> bool {
+        system::is_copy_of_its_parent(pid)
     }
 
     fn is_there(&self, process: ProcessKey) -> bool {

@@ -296,6 +296,11 @@ impl HearsTalk for OfPanel {
         }
         let of = OfTalk::new(Whose::Panel, terminal);
         let again_at = self.talks.hear_of(&of, said, now);
+        // Before the end at rest, whose own answer may be minutes away.
+        if let Some(ceiling) = self.ceiling.as_ref().filter(|ceiling| ceiling.at <= now) {
+            (ceiling.ends)(terminal);
+            return Some(now + self.talks.idle_ends_after);
+        }
         if self.talks.begins_to_end(&of, now) {
             let (talks, terminal) = (Arc::clone(&self.talks), of.terminal.clone());
             let ended = move |has_ended: bool| {
@@ -310,10 +315,6 @@ impl HearsTalk for OfPanel {
         let Some(ceiling) = &self.ceiling else {
             return again_at;
         };
-        if ceiling.at <= now {
-            (ceiling.ends)(terminal);
-            return Some(now + self.talks.idle_ends_after);
-        }
         Some(again_at.map_or(ceiling.at, |at| at.min(ceiling.at)))
     }
 

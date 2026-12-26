@@ -1828,7 +1828,7 @@ fn a_quit_tells_the_last_figures_and_leaves_no_folder_even_of_a_claude_that_will
     let mut desk = Desk::with("/bin/zsh");
     desk.draws_as("claude");
     let stays = format!(
-        "{DRAWS_A_LINE}$SIG{{HUP}} = $SIG{{TERM}} = 'IGNORE';\nprint \"shell=\", getppid, \"=\\r\\npid=$$=\\r\\n\";\nsleep 60;\n"
+        "{DRAWS_A_LINE}$SIG{{HUP}} = $SIG{{TERM}} = 'IGNORE';\nprint \"pid=$$=\\r\\n\";\nsleep 60;\n"
     );
     desk.program("claude", &stays);
     desk.starts_with("trap '' HUP TERM");
@@ -1854,9 +1854,8 @@ fn a_quit_tells_the_last_figures_and_leaves_no_folder_even_of_a_claude_that_will
     assert!(folder.exists());
     let still_run = desk.terminals.end_all();
     let is_left = folder.exists();
-    // Its shell first, which goes on to another one otherwise.
     std::process::Command::new("/bin/kill")
-        .args(["-9", &value("shell=").unwrap(), &value("pid=").unwrap()])
+        .args(["-9", &value("pid=").unwrap()])
         .status()
         .unwrap();
     assert!(still_run.is_some_and(|count| count > 0), "it ended");
@@ -1978,6 +1977,7 @@ fn a_plain_shell_and_a_claude_that_nobody_listens_to_are_handed_nothing() {
 mod codex;
 mod codex_talk;
 mod codex_typing;
+mod ending;
 mod real_claude_code;
 mod ruled;
 mod typing;
