@@ -1,6 +1,7 @@
 import { useCallback, useMemo, type ComponentProps } from "react";
 
-import { useTalkScreen, type AskedBeside, type OwnTalk, type TalkDoors, type TalkOffer, type TalkRuntimes, type VaultAgentPrefill } from "@/widgets/acp-chat-panel";
+import { useTalkScreen, type AskedBeside, type FolderCounts, type OwnTalk, type TalkDoors, type TalkOffer, type TalkRuntimes, type VaultAgentPrefill } from "@/widgets/acp-chat-panel";
+import { useMapEvidenceStates, useToReviewCounts } from "@/features/vault-ontology";
 import { useFixChecksUnderWay, useShownFixConversation } from "@/features/workarounds-fix";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { useIsScreenOnShow } from "@/shared/lib/navigation/use-is-screen-on-show";
@@ -43,11 +44,11 @@ interface Options {
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect" | "handleChatSuggestionAction" | "handleAcpMapIntent">;
   topologyAgentOrchestration: Pick<
     ReturnType<typeof useTopologyAgentOrchestration>,
-    | "closeVaultAgent" | "vaultAgentScreenContext" | "askPrefill" | "runtimeChatOpen" | "businessFlowRequest" | "conversationReturnedOnItsOwn"
+    | "hideTalk" | "hasEntered" | "enter" | "entries" | "isLookingForAgent" | "vaultAgentScreenContext" | "askPrefill" | "runtimeChatOpen" | "businessFlowRequest" | "conversationReturnedOnItsOwn"
     | "conversationPutAway" | "chooseAnswerer" | "answererFocus" | "directAnswerers" | "codingAgentAnswerers" | "directProvider" | "localEndpoint"
     | "agentChatUsesRuntime" | "agentDockOpen" | "builtInAtWork"
   >;
-  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "gitVaultPath" | "ontologyInsight" | "vault" | "selectedOntologyNode">;
+  topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "gitVaultPath" | "ontologyInsight" | "vault" | "selectedOntologyNode" | "recentChanges">;
 }
 
 const tellSession: TalkOffer["onSessionTold"] = (told, folder, runtime) => {
@@ -73,6 +74,17 @@ export function useMapTalk({
   const { status, handle, fileHandles, manifest, open } = vault;
   const offeredVault = useMemo(() => ({ status, handle, fileHandles, manifest, open }), [status, handle, fileHandles, manifest, open]);
   const onSelect = useCallback((slug: string) => handleSelect(slug), [handleSelect]);
+  const nodes = ontologyInsight?.nodes;
+  const evidence = useMapEvidenceStates({ nodes, enabled: orchestration.agentDockOpen });
+  const review = useToReviewCounts(nodes, evidence);
+  const { recentNodeIds, windowDays, reading: isGitRead } = topologyVaultReadModel.recentChanges;
+  const isCounted = nodes !== undefined && (nodes.length === 0 || (review !== null && evidence.availability !== "reading" && !isGitRead));
+  const concepts = nodes?.length ?? 0;
+  const toReview = review?.kind === "due" ? review.total : 0;
+  const counts = useMemo<FolderCounts | null>(
+    () => (isCounted ? { concepts, toReview, changedLately: recentNodeIds.size, latelyDays: windowDays } : null),
+    [concepts, isCounted, recentNodeIds, toReview, windowDays],
+  );
   const { mayStand, arrival, corner } = moru;
   const standing = useMemo(() => ({ mayStand, arrival, corner }), [mayStand, arrival, corner]);
   const isTurnRunning = useCallback(() => acpTurnStartedAtRef.current !== null, [acpTurnStartedAtRef]);
@@ -110,7 +122,8 @@ export function useMapTalk({
     usesRuntime: orchestration.agentChatUsesRuntime, directProvider: orchestration.directProvider, localEndpoint: orchestration.localEndpoint,
     directAnswerers: orchestration.directAnswerers, codingAgentAnswerers: orchestration.codingAgentAnswerers,
     chooseAnswerer: orchestration.chooseAnswerer, answererFocus: orchestration.answererFocus,
-    returnedOnItsOwn: orchestration.conversationReturnedOnItsOwn, putAway: orchestration.conversationPutAway, close: orchestration.closeVaultAgent,
+    returnedOnItsOwn: orchestration.conversationReturnedOnItsOwn, putAway: orchestration.conversationPutAway, close: orchestration.hideTalk,
+    hasEntered: orchestration.hasEntered, enter: orchestration.enter, entries: orchestration.entries, isLookingForAgent: orchestration.isLookingForAgent, counts,
     isPanelOpen: orchestration.agentDockOpen, toggle: moru.toggle, onPanelMoves: moru.onPanelMoves, moru: standing,
     nodes: ontologyInsight?.nodes, liveWork: topologyAgentActivity.acpLiveWork, isBuiltInAtWork: orchestration.builtInAtWork,
     onSelect, onHoverSlug: topologyCanvasFocus.handleChatHoverSlug, onSuggestionAction: topologyNavigationActions.handleChatSuggestionAction,

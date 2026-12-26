@@ -59,6 +59,10 @@ export function usePanelMove({ screens, isOnShow, isOpen, width, moruRef, onMove
     const isTurning = surface !== null && slideOf(surface)?.playState === 'running';
     const slid = surface ? slidBy(surface) : 0;
     const durationMs = moruRef.current?.go(isOpen ? 'seat' : 'place', press, seatOf(surface, slid)) ?? PANEL_MOVE_MS;
+    if (press === 'stands' && isOpen) {
+      latestOnMoves.current({ kind: 'opens', takesFromRight: width, durationMs: 0, isSeen: false });
+      return;
+    }
     const canMove = surface !== null && typeof surface.animate === 'function';
     latestOnMoves.current({ kind: isOpen ? 'opens' : 'hides', takesFromRight: isOpen ? width : -width, durationMs: reducedMotion ? 0 : durationMs, isSeen: canMove && !reducedMotion });
     if (!canMove) return;

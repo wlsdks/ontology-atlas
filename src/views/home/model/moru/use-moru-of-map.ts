@@ -22,13 +22,13 @@ interface MoruOfMapSources {
   restoreKnown: boolean;
   vaultStatus: string;
   agentDockTouchedRef: RefObject<boolean>;
-  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, 'openVaultAgent' | 'closeVaultAgent'>;
+  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, 'showTalk' | 'hideTalk'>;
 }
 
 /** The map's part in Moru and the panel he stands for: how it opens there, and what moves with it. */
 export function useMoruOfMap({ isPanelOpen, isRightTaken, restoreKnown, vaultStatus, agentDockTouchedRef, topologyAgentOrchestration }: MoruOfMapSources) {
   const { screens } = useAppTalk();
-  const { openVaultAgent, closeVaultAgent } = topologyAgentOrchestration;
+  const { showTalk, hideTalk } = topologyAgentOrchestration;
   const isShown = moruShownPreference.use();
   const isInApp = isTauriVaultRuntime();
   const isPieceHere = useIsTalkPieceHere();
@@ -39,9 +39,9 @@ export function useMoruOfMap({ isPanelOpen, isRightTaken, restoreKnown, vaultSta
     agentDockTouchedRef.current = true;
     // He stands for the app's own talk: a fix's leaves the seat, whichever way it opens or hides.
     hideSeatedFix();
-    if (isPanelOpen) closeVaultAgent();
-    else openVaultAgent();
-  }, [agentDockTouchedRef, closeVaultAgent, isPanelOpen, openVaultAgent]);
+    if (isPanelOpen) hideTalk();
+    else showTalk();
+  }, [agentDockTouchedRef, hideTalk, isPanelOpen, showTalk]);
   const press = useCallback(() => screens.press('flies'), [screens]);
   const toggleByKey = useCallback(() => {
     if (!modalStands()) screens.press('turns');

@@ -101,8 +101,17 @@ export interface TalkBasis {
   refused: string | null;
 }
 
-/** `flies`: Moru or the header's face was pressed. `turns`: only a flight under way turns round. `cuts`: he is there next frame. */
-export type PanelPress = 'flies' | 'turns' | 'cuts';
+/** `flies`: Moru or the panel's own Hide was pressed. `turns`: only a flight under way turns round. `cuts`: he is there next frame. `stands`: nobody pressed, so nothing moves. */
+export type PanelPress = 'flies' | 'turns' | 'cuts' | 'stands';
+
+/** What the first words of the talk count, each also shown by the screen itself; null while it is still read. */
+export interface FolderCounts {
+  concepts: number;
+  toReview: number;
+  changedLately: number;
+  /** How many days lately is. */
+  latelyDays: number;
+}
 
 /** The panel's movement over the screen. `resizes` is the drag of its edge, which has no time of its own. */
 export interface PanelMove {
@@ -157,6 +166,14 @@ export interface TalkOffer {
   chooseAnswerer: (value: string) => void;
   answererFocus: AnswererFocusRequest | null;
   returnedOnItsOwn: boolean;
+  /** The person has gone in: until then an open panel starts no agent and asks nothing. */
+  hasEntered: boolean;
+  enter: () => void;
+  /** Counts the presses that lead into the talk; one more takes the cursor to its message box. */
+  entries: number;
+  /** Nobody answers yet, and the first look for a coding agent is not over. */
+  isLookingForAgent: boolean;
+  counts: FolderCounts | null;
   /** Hidden only to make room for something else on the screen. */
   putAway: boolean;
   close: () => void;

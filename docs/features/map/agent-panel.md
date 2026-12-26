@@ -32,6 +32,22 @@ and the status keeps to a fix's and to an agent at work outside this app, whose 
 only read. While his talk runs, an outside agent of the same kind as his is not shown, because the
 folder's one heartbeat file tells agents apart by name alone.
 
+#### The panel stands open until it is hidden (2026-12-26, desktop app only)
+
+The talk's panel is open as the map is first drawn, without a movement and without taking the cursor.
+Hiding it (its −, `⌘J` or Escape) and opening it again are one choice for the whole app, kept over folders and
+restarts; leaving for another screen, or the code reader taking the room, writes nothing.
+
+- An open panel starts no agent. The agent starts when the person puts the cursor in the message box or
+  presses one of the questions, which goes into the box unsent, or when a request or a named tool needs it.
+- Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
+  count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
+- With nobody ready to answer, the ways to get somebody come when the person goes into the box.
+- An agent that did not start is said in one line over the box, with **Sign in** or **Try again**, and the words
+  stay in the box unsent. A second failure shows its cause and the check, as any other failure.
+- The head is the title and the sentence on where what is sent goes; once somebody has spoken, that sentence
+  folds behind **What is sent and kept**.
+
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
 Hiding the panel turns it into Moru, who stands at the map's top right, under the tool row and with its right

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { SENT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/sent-log';
 import { tauriVaultFileExists } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
 import { AgentConnectionIdentity, type AgentDockHost } from '@/shared/ui/agent-dock/agent-connection-identity';
+import { TalkHead } from '@/shared/ui/agent-dock/talk-head';
+import { controlClass } from '@/shared/ui/control-class';
 
 import type { DirectConnection } from '../model/direct-connection';
 
@@ -18,12 +20,15 @@ export function AgentConnectionBlock({
   vaultPath,
   auditCount,
   host = null,
+  talkHead = null,
 }: {
   connection: DirectConnection;
   vaultPath: string | null;
   /** Lines this conversation has logged; a change asks again whether the log exists. */
   auditCount: number;
   host?: AgentDockHost | null;
+  /** Set under the title of the app's talk. */
+  talkHead?: { hasBegun: boolean } | null;
 }) {
   const t = useTranslations('vaultAgentPanel');
   const tChat = useTranslations('acpChat');
@@ -40,34 +45,37 @@ export function AgentConnectionBlock({
       }
     : null;
   const withReveal = (note: string) => (revealFailed && log ? `${note} ${t('connection.logRevealFailed')}` : note);
-  switch (connection.kind) {
-    case 'none':
-      return <AgentConnectionIdentity host={host} kind="none" label={tChat('connection.label')} name={t('connection.noneName')} note={t('connection.noneNote')} />;
-    case 'key':
-      return (
-        <AgentConnectionIdentity
-          host={host}
-          kind="key"
-          label={tChat('connection.label')}
-          name={t(`provider.${connection.provider}`)}
-          badge={t('connection.badgeKey')}
-          note={withReveal(t('connection.noteKey', { host: connection.host }))}
-          log={log}
-        />
-      );
-    case 'local':
-      return (
-        <AgentConnectionIdentity
-          host={host}
-          kind="local"
-          label={tChat('connection.label')}
-          name={connection.host}
-          model={connection.model || null}
-          badge={connection.onThisComputer ? t('connection.badgeLocal') : t('connection.badgeAddress')}
-          note={withReveal(connection.onThisComputer ? t('connection.noteLocal', { host: connection.host }) : t('connection.noteAddress', { host: connection.host }))}
-          log={log}
-        />
-      );
+  const identity = identityOf();
+  if (talkHead) {
+    return (
+      <TalkHead
+        label={tChat('connection.label')}
+        sentence={identity.note}
+        action={log ? (
+          <button type="button" data-testid="agent-connection-log" onClick={log.onOpen} className={controlClass({ shape: 'link', size: 'sm', tone: 'accent', hoverInk: 'strong', className: 'min-h-0' })}>{log.label}</button>
+        ) : null}
+        begun={talkHead.hasBegun ? { name: host?.name ?? null, agent: identity.name, model: identity.model, foldedAs: tChat('folderTalk.sent') } : null}
+      />
+    );
+  }
+  return <AgentConnectionIdentity host={host} label={tChat('connection.label')} {...identity} />;
+
+  function identityOf(): Omit<ComponentProps<typeof AgentConnectionIdentity>, 'label' | 'host'> {
+    switch (connection.kind) {
+      case 'none':
+        return { kind: 'none', name: t('connection.noneName'), note: t('connection.noneNote') };
+      case 'key':
+        return {
+          kind: 'key', name: t(`provider.${connection.provider}`), badge: t('connection.badgeKey'),
+          note: withReveal(t('connection.noteKey', { host: connection.host })), log,
+        };
+      case 'local':
+        return {
+          kind: 'local', name: connection.host, model: connection.model || null,
+          badge: connection.onThisComputer ? t('connection.badgeLocal') : t('connection.badgeAddress'),
+          note: withReveal(connection.onThisComputer ? t('connection.noteLocal', { host: connection.host }) : t('connection.noteAddress', { host: connection.host })), log,
+        };
+    }
   }
 }
 

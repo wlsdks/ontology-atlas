@@ -108,7 +108,7 @@ interface TopologyCommandChromeProps {
     | "copyPathPacket"
     | "handleClearPath"
   >;
-  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "openVaultAgent" | "agentDockOpen" | "closeVaultAgent" | "agentChatUsesRuntime" | "directProvider">;
+  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "openVaultAgent" | "showTalk" | "agentDockOpen" | "hideTalk" | "agentChatUsesRuntime" | "directProvider">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedSlug" | "resolvedRealmSlug" | "realmTitle">;
   topologyVaultReadModel: Pick<
     ReturnType<typeof useTopologyVaultReadModel>,
@@ -177,7 +177,7 @@ export function TopologyCommandChrome({
     spotlightNeedsVault, changedSlugs, ontologyInsight, gitVaultPath
   } = topologyVaultReadModel;
   const { canvasSelectedSlug, resolvedRealmSlug, realmTitle } = topologyGraphProjection;
-  const { openVaultAgent, agentDockOpen, closeVaultAgent, agentChatUsesRuntime, directProvider } = topologyAgentOrchestration;
+  const { openVaultAgent, showTalk, agentDockOpen, hideTalk, agentChatUsesRuntime, directProvider } = topologyAgentOrchestration;
   const { topologyOverlayState, handleToggleExpandAll, pathChipLabel, pathChipOutcome, pathChipState, pathPacketCopied, copyPathPacket, handleClearPath } = topologySceneControls;
   const { handleExitRealm, indexPanelCollapsedStored, handleChangeIndexDefaultCollapsed } = topologyRouteControls;
   const { handleSelect } = topologyNavigationActions;
@@ -589,10 +589,10 @@ export function TopologyCommandChrome({
                         onClick={() => {
                           agentDockTouchedRef.current = true;
                           if (agentDockOpen) {
-                            closeVaultAgent();
+                            hideTalk();
                             return;
                           }
-                          openVaultAgent();
+                          showTalk();
                         }}
                         aria-expanded={agentDockOpen}
                         aria-controls={VAULT_AGENT_PANEL_ID}
