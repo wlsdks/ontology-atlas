@@ -56,6 +56,7 @@ import { folderBusyOf, heldProps, keptHolder, keptPanels, type KeptPanel } from 
 import { answerTurnKey } from './answer-turns';
 import { answerTurns } from './answer-turn-store';
 import { conversationRequests } from './conversation-request';
+import { useLeftCommand } from './folder-agents';
 import { useUnverifiedConversation } from './use-unverified-conversation';
 
 const ROOT = '/vault';
@@ -293,6 +294,64 @@ describe('the one conversation of Needs you and Unverified', () => {
     await waitFor(() => expect(keptPanels.read()).toEqual([]));
     expect(await send(ASKED[0]!)).toBe('sent');
     await waitFor(() => expect(prompts()).toHaveLength(2));
+  });
+
+  describe('beside a panel on show', () => {
+    const PANEL = 'project:/vault:claude-acp';
+    /** Needs you with words in the field. */
+    function Writing() {
+      useLeftCommand(ROOT, useUnverifiedConversation(ROOT).dockProps.keepKey, true);
+      return <NeedsYou />;
+    }
+    const beside = () => screen.getByTestId('beside');
+    const ask = async (text: string, nth: number) => {
+      fireEvent.change(beside().querySelector('textarea')!, { target: { value: text } });
+      fireEvent.click(screen.getByTestId('acp-chat-send'));
+      await waitFor(() => expect(prompts()).toHaveLength(nth));
+    };
+    const open = async () => {
+      render(
+        <App>
+          <Writing />
+          <div data-testid="beside"><AcpChatPanel keepKey={PANEL} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot={ROOT} resumeLatest /></div>
+        </App>,
+      );
+      await agentConnects();
+      await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+      await ask('What is a launch?', 1);
+    };
+
+    it('writes the answer in a conversation of its own, and the panel goes on in the one it shows', async () => {
+      await open();
+      await agentEnds();
+      const shown = claude.talk.did.opened[0]!.id;
+      expect(await send(ASKED[0]!)).toBe('sent');
+      await waitFor(() => expect(prompts()).toHaveLength(2));
+      expect(claude.talk.did.opened).toHaveLength(2);
+      expect(claude.talk.did.opened[1]!.id).not.toBe(shown);
+      expect(claude.talk.did.opened[1]!.conversation).not.toMatchObject({ opened: shown });
+      expect(ended(), 'the agent of the panel stays').toHaveLength(0);
+      expect(beside()).toHaveTextContent('What is a launch?');
+      expect(beside()).not.toHaveTextContent('Who approves?');
+      await agentEnds();
+      await waitFor(() => expect(turnOf(ASKED[0]!)?.phase).toBe('settled'));
+    });
+
+    it('is held for a command the panel’s agent left, and goes once the person ended that', async () => {
+      await open();
+      claude.talk.next.leftRunning = { kind: 'commands', names: ['pnpm dev'] };
+      await agentEnds();
+      await waitFor(async () => expect(await send(ASKED[0]!)).toBe('running'));
+      expect(prompts()).toHaveLength(1);
+      const panel = () => keptPanels.read().find(({ key }) => key === PANEL)!;
+      expect(folderBusyOf(panel())).toMatchObject({ commands: ['pnpm dev'] });
+      claude.talk.next.leftRunning = { kind: 'nothing' };
+      act(() => folderBusyOf(panel())!.stop());
+      await waitFor(() => expect(ended()).toHaveLength(1));
+      expect(beside()).toHaveTextContent('What is a launch?');
+      expect(await send(ASKED[0]!)).toBe('sent');
+      await waitFor(() => expect(prompts()).toHaveLength(2));
+    });
   });
 
   it('makes a dock of another conversation wait while it connects, then lets it start', async () => {

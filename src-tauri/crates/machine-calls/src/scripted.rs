@@ -55,6 +55,7 @@ struct Script {
     gone: Vec<ProcessKey>,
     uncollected: Vec<ProcessKey>,
     session_leaders: Vec<u32>,
+    copies_of_their_parent: Vec<u32>,
     uses: HashMap<u32, ScriptedUse>,
     terminals: Vec<(u32, u32)>,
     computer: Result<ComputerUse, Unmeasured>,
@@ -112,6 +113,7 @@ impl ScriptedProcesses {
             gone: Vec::new(),
             uncollected: Vec::new(),
             session_leaders: Vec::new(),
+            copies_of_their_parent: Vec::new(),
             uses: HashMap::new(),
             terminals: Vec::new(),
             computer: Ok(Self::AT_REST),
@@ -142,6 +144,16 @@ impl ScriptedProcesses {
     /// `pid` started a session of its own.
     pub fn starts_a_session(&self, pid: u32) {
         self.script().session_leaders.push(pid);
+    }
+
+    /// `pid` was forked and has started no program yet.
+    pub fn copies_its_parent(&self, pid: u32) {
+        self.script().copies_of_their_parent.push(pid);
+    }
+
+    pub fn becomes_a_program(&self, pid: u32) {
+        let mut script = self.script();
+        script.copies_of_their_parent.retain(|copy| *copy != pid);
     }
 
     pub fn end(&self, process: ProcessKey) {
@@ -302,6 +314,10 @@ impl Processes for ScriptedProcesses {
     fn leads_session(&self, pid: u32) -> bool {
         let script = self.script();
         script.still_running(pid).is_some() && script.session_leaders.contains(&pid)
+    }
+
+    fn is_copy_of_its_parent(&self, pid: u32) -> bool {
+        self.script().copies_of_their_parent.contains(&pid)
     }
 
     fn is_there(&self, process: ProcessKey) -> bool {

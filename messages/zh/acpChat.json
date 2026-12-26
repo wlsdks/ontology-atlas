@@ -254,6 +254,7 @@
   "composerPlaceholderSubject": "询问 {subject}，或交给它一项任务",
   "startingSuggestions": "不错的首批请求",
   "composerHint": "Enter 发送 · ⇧Enter 换行",
+  "filesUndone": "你对以下文件的更改已被我撤销：{files}{more, plural, =0 {} other {，另有 # 个文件}}。使用前请先查看它们现在的状态。",
   "composerWaits": "回答结束后可以发送",
   "history": "历史对话",
   "historyUnreadable": "无法从代理读取历史对话。",
@@ -781,7 +782,8 @@
       "mayNotHaveArrived": "不确定 Atlas 的答复是否及时到达 {program}：{target}。请查看实际结果。",
       "notSeen": "Atlas 无法读取此调用，因此改由 {program} 询问：{target}。如果文件被修改，撤销可能不包含它。",
       "stepFailed": "原因：{reason}",
-      "unseenEnded": "Atlas 结束了一段在此文件夹中仍在运行、但没有任何界面显示的对话：{target}。它已完成的内容会保留。"
+      "unseenEnded": "Atlas 结束了一段在此文件夹中仍在运行、但没有任何界面显示的对话：{target}。它已完成的内容会保留。",
+      "beganAgain": "允许的范围变了，所以重新启动了 {program}。它只在启动时接受新的范围。对话会继续。"
     },
     "notBegun": {
       "no-program": "在这台电脑上找不到 {program}。请安装后再试。",

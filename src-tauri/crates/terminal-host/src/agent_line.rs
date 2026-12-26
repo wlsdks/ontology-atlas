@@ -57,9 +57,21 @@ pub(crate) fn account_variables(
 }
 
 /// The options a startup file set hold in the line too, so an ended agent must not end the
-/// shell, and Ctrl+C while it loads must not end the line.
+/// shell, and Ctrl+C while it loads must not end the line. A hang-up must: a line that went on past the
+/// close of its terminal would start a shell there, which waits for that terminal for good.
 pub(crate) const BEFORE: &str =
-    r#"set +e; [ -z "${ZSH_VERSION-}" ] || unsetopt err_return; trap : INT"#;
+    r#"set +e; [ -z "${ZSH_VERSION-}" ] || unsetopt err_return; trap - HUP TERM; trap : INT"#;
+
+/// Tells that the agent runs, or ends the line where the terminal was closed while a startup file ignored
+/// the hang-up. Only a write tells: `[ -t 0 ]` says yes of a closed one. A write to an open terminal may
+/// fail as well, broken off by a signal or on one that a program left without waiting, so it is made
+/// again for half a second.
+pub(crate) fn runs_or_ends(marks: &AgentMarks) -> String {
+    format!(
+        "for atlas_try in 1 2 3 4 5 6 7 8 9 10 closed; do [ $atlas_try != closed ] || exit; {} 2>/dev/null && break; /bin/sleep 0.05; done",
+        marks.runs()
+    )
+}
 
 /// The agent left with the status of a refusal. One that was paused, stopped or killed had begun.
 fn refused(status: u8) -> String {
@@ -185,7 +197,7 @@ pub(crate) fn agent_line(
         shell: line_shell(account_shell),
         line: format!(
             "{BEFORE}; {knows}; atlas_knew=$?; {}; {account}{decides}{taken}{runs}; {}; {}",
-            marks.runs(),
+            runs_or_ends(marks),
             not_there(&knows),
             afterwards(marks, program.name(), Then::TheirShell)
         ),
@@ -259,7 +271,10 @@ mod tests {
             &marks,
         )?;
         let knows = "command -v claude >/dev/null 2>&1";
-        let before = format!("{BEFORE}; {knows}; atlas_knew=$?; {}; ", marks.runs());
+        let before = format!(
+            "{BEFORE}; {knows}; atlas_knew=$?; {}; ",
+            runs_or_ends(&marks)
+        );
         let own = told.line.strip_prefix(&before);
         let after = format!(
             "{}; {}",

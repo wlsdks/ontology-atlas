@@ -77,6 +77,8 @@ async function openPage(folder: string) {
 const box = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')!;
 
 let claude: ReturnType<typeof newClaude>;
+/** `starting` while nobody went in: no conversation is begun. */
+const stands = () => [screen.getByTestId('acp-chat-panel').getAttribute('data-acp-status'), claude.asksToOpen];
 beforeEach(() => {
   localStorage.clear();
   claude = newClaude();
@@ -85,25 +87,25 @@ afterEach(resetPanel);
 
 it('starts nothing and takes no focus as it comes open, and starts one agent as the person opens it again', async () => {
   await openPage('/vault');
-  expect([claude.starts, claude.asksToOpen]).toEqual([0, 0]);
+  expect(stands()).toEqual(['starting', 0]);
   expect(document.activeElement).toBe(document.body);
   await act(async () => talk.screens.press('turns'));
   await act(async () => talk.screens.press('turns'));
-  await waitFor(() => expect(claude.starts).toBe(1));
+  await waitFor(() => expect(stands()).toEqual(['ready', 0]));
   await waitFor(() => expect(document.activeElement).toBe(box()));
 });
 
 it('forgets that the person went in as another folder opens, so coming back starts nothing', async () => {
   const view = await openPage('/vault');
   act(() => box().focus());
-  await waitFor(() => expect(claude.starts).toBe(1));
+  await waitFor(() => expect(stands()).toEqual(['ready', 0]));
   for (const folder of ['/other', '/vault']) {
     act(() => (document.activeElement as HTMLElement).blur());
     view.rerender(<App folder={folder} />);
     await screen.findByTestId('acp-chat-panel');
     await act(async () => {});
   }
-  expect(claude.starts).toBe(1);
+  expect(stands()).toEqual(['starting', 0]);
 });
 
 const HIDDEN = 'Look at the refund rule and answer in two lines.';

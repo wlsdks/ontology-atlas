@@ -12,7 +12,7 @@ use terminal_host::{
     CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves, LeftText, MayWrite,
     Stands, StoodUntilThen,
 };
-use turn_judge::{CallDoes, OpenedFolders, TalkCall, TalkRuling};
+use turn_judge::{AgentAsks, CallDoes, OpenedFolders, TalkCall, TalkRuling};
 use uuid::Uuid;
 
 use crate::acp::session::fix_scope::{PlaceOfFix, inside_fix_roots};
@@ -404,6 +404,14 @@ fn words_of(code: &str) -> Option<PersonsWords> {
     }
 }
 
+impl JudgeOfPanel {
+    fn is_left_to_the_program(&self, call: &TalkCall<'_>, mode: Option<&str>) -> bool {
+        let does = call.does();
+        let asks = || self.calls.asks_before_ours(does, mode) == AgentAsks::ThePerson;
+        self.calls.holds_by_itself(does) && (!call.is_of_atlas() || asks())
+    }
+}
+
 impl JudgesCalls for JudgeOfPanel {
     fn judge(&self, call: &CallToJudge<'_>, limit: TurnLimit) -> Judged {
         let written = self.written(call);
@@ -442,7 +450,9 @@ impl JudgesCalls for JudgeOfPanel {
                 .goes_of_the_fix(call, does, files)
                 .unwrap_or(Goes::AsTheProgramFinds),
             TalkRuling::Goes => Goes::Unasked,
-            TalkRuling::Asks if self.calls.holds_by_itself(does) => Goes::AsTheProgramFinds,
+            TalkRuling::Asks if self.is_left_to_the_program(&of_it, call.mode) => {
+                Goes::AsTheProgramFinds
+            }
             TalkRuling::Asks => Goes::OnlyAsked,
             TalkRuling::HeldBack(why) => {
                 return Judged {

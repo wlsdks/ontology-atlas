@@ -66,6 +66,9 @@ pub trait ReadsCalls: Debug + Send + Sync {
 
     /// Whether the program holds such a call to a limit by itself, and asks the person where that says so.
     fn holds_by_itself(&self, does: CallDoes) -> bool;
+
+    /// Who is asked, without a word of ours, before a call of Atlas's own server that is not to go unasked.
+    fn asks_before_ours(&self, does: CallDoes, mode: Option<&str>) -> AgentAsks;
 }
 
 /// By its hooks (<https://code.claude.com/docs/en/hooks>).
@@ -112,5 +115,10 @@ impl ReadsCalls for CallsOfClaudeCode {
 
     fn holds_by_itself(&self, _: CallDoes) -> bool {
         false
+    }
+
+    /// A hook of ours has it ask.
+    fn asks_before_ours(&self, _: CallDoes, _: Option<&str>) -> AgentAsks {
+        AgentAsks::Nobody
     }
 }

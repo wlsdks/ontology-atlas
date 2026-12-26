@@ -744,7 +744,9 @@
       "gitMissing": "Git is not on this computer, so no new work can start.",
       "unread": "{folder} could not be read just now, so no new work can start. Choose another folder, or come back in a moment."
     },
-    "resting": "Not running now. Continue opens Claude Code again in this folder. If there was no conversation yet, write there again what to do.",
+    "rests": "Not running now.",
+    "resting": "This task is not running. Continue opens Claude Code in its folder.",
+    "restingWordless": "Nothing that was said in this task is kept here. Continue opens Claude Code in its folder, where you write what to do.",
     "otherConversation": "This task has another conversation. To open it, paste this command into a terminal of this task.",
     "otherConversationMaybe": "This task may have another conversation. It can also be empty. To look, paste this command into a terminal of this task.",
     "copyCommand": "Copy command",
@@ -942,6 +944,11 @@
     "failed": "failed",
     "keptEnd": "Only the last {count, plural, one {line is} other {# lines are}} kept.",
     "keptEndCut": "Only the last part is kept.",
-    "allWords": "Show all"
+    "allWords": "Show all",
+    "past": {
+      "earlier": "Part of this conversation is not here.",
+      "gap": "{from} to {to} is missing here.",
+      "gapAround": "Something around {time} is missing here."
+    }
   }
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { splitAppRequest } from '../../request-parts';
 import type { SeatedRequest } from '@/shared/lib/agent-chat/message-box';
 import type { HeldRequest } from '../chat-panel-props';
-import { heldRequestStillMeant, planSubmit, seatedRequestText } from './outgoing-request';
+import { filesInLine, heldRequestStillMeant, planSubmit, seatedRequestText } from './outgoing-request';
 
 const seated: SeatedRequest = { lead: 'Check refunds', detail: 'Look at the billing module.', full: 'Check refunds\n\nLook at the billing module.' };
 
@@ -25,12 +25,12 @@ describe('planSubmit', () => {
   const ready = { draft: '  hello  ', status: 'ready' as const, connecting: false, request: null };
 
   it('sends a trimmed draft to a ready agent', () => {
-    expect(planSubmit(ready)).toEqual({ lead: 'hello', text: 'hello', hold: false });
+    expect(planSubmit(ready)).toEqual({ lead: 'hello', text: 'hello', hold: false, tellsUndone: false });
   });
 
   it('holds the request while the agent is starting', () => {
-    expect(planSubmit({ ...ready, status: 'starting', connecting: true })).toEqual({ lead: 'hello', text: 'hello', hold: true });
-    expect(planSubmit({ ...ready, mustWait: true })).toEqual({ lead: 'hello', text: 'hello', hold: true });
+    expect(planSubmit({ ...ready, status: 'starting', connecting: true })).toEqual({ lead: 'hello', text: 'hello', hold: true, tellsUndone: false });
+    expect(planSubmit({ ...ready, mustWait: true })).toEqual({ lead: 'hello', text: 'hello', hold: true, tellsUndone: false });
   });
 
   it('does nothing for a blank draft or an agent that cannot take it', () => {
@@ -46,9 +46,22 @@ describe('planSubmit', () => {
     expect(splitAppRequest(plan.text)).toEqual({ lead: 'hello', detail: 'Selected on the map: `Refund a payment` (`capabilities/refund`)' });
   });
 
+  it('tells of undone files in sight, before the concept, and leaves a command and a request of the app alone', () => {
+    const undone = 'I undid `a.md`.';
+    const plan = planSubmit({ ...ready, undone, selected: { slug: 'x', label: 'X' } })!;
+    expect(splitAppRequest(plan.text).lead).toBe(`hello\n\n${undone}`);
+    expect(plan).toMatchObject({ lead: 'hello', tellsUndone: true });
+    expect(planSubmit({ ...ready, draft: '/compact', undone })).toMatchObject({ text: '/compact', tellsUndone: false });
+    expect(planSubmit({ ...ready, draft: seated.lead, request: seated, undone })).toMatchObject({ text: seated.full, tellsUndone: false });
+  });
+
+  it('names five files and counts the others', () => {
+    expect(filesInLine(['1', '2', '3', '4', '5', '6', '7'])).toEqual({ files: '`1`, `2`, `3`, `4`, `5`', more: 2 });
+  });
+
   it('keeps the selected concept with words that wait for the folder', () => {
     const plan = planSubmit({ ...ready, mustWait: true, selected: { slug: 'capabilities/refund', label: 'Refund a payment' } });
-    expect(plan).toMatchObject({ lead: 'hello', hold: true });
+    expect(plan).toMatchObject({ lead: 'hello', hold: true, tellsUndone: false });
     expect(plan?.text).toContain('capabilities/refund');
   });
 

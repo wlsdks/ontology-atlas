@@ -20,6 +20,6 @@
     "line-not-found": "Not sent, because Atlas could not read the terminal screen.",
     "not-there": "Not sent, because the whole message was not seen in the terminal.",
     "gone": "Not sent, because {program} ended or was paused.",
-    "nothing-holds": "Not sent, because {program} tells Atlas nothing here and Atlas could not hold it to what this message allows. Hooks may be off in its settings."
+    "nothing-holds": "Not sent, because {program} tells Atlas nothing here and Atlas could not hold it to what this message allows. Its hooks may be off or not trusted."
   }
 }

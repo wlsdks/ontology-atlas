@@ -6,7 +6,7 @@ use started_work::StartedWork;
 
 use super::panel_run::OfTheApp;
 use super::panels::{LinesFor, PanelTalk, Panels, RunKind};
-use super::talks::HeldTalks;
+use super::talks::{HeldTalks, OfTasks};
 use super::unseen::{Ceilings, Pages};
 
 /// What this domain's operations read.
@@ -25,12 +25,16 @@ impl Reads {
     /// The work tells it what every agent says that is opened from here on.
     pub(crate) fn of(work: StartedWork, app: OfTheApp) -> Self {
         let talks = Arc::new(HeldTalks::new());
-        work.tell_talks(Arc::<HeldTalks>::clone(&talks));
+        let app = Arc::new(app);
+        work.tell_talks(Arc::new(OfTasks {
+            talks: Arc::clone(&talks),
+            app: Arc::clone(&app),
+        }));
         Self {
             work,
             talks,
             panels: Arc::default(),
-            app: Arc::new(app),
+            app,
             brings_back: Arc::default(),
             ceilings: Ceilings::default(),
             pages: Pages::default(),

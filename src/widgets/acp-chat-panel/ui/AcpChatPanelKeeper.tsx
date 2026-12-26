@@ -8,7 +8,7 @@ import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
 import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 import { whenIdle } from '@/shared/lib/scheduling/when-idle';
 
-import { drawnProps, keptPanels, leftAtRest, onScreen } from '../model/kept-panels';
+import { drawnProps, isAwaitedOnShow, keptPanels, leftAtRest, onScreen } from '../model/kept-panels';
 import { useSayNotSent, useSayWorkEnded } from '../model/say-not-sent';
 import { loadPanelBody, PanelBody, usePanelBody } from './panel-body';
 
@@ -77,6 +77,7 @@ export function AcpChatPanelKeeper() {
                   {...drawnProps(panel)}
                   draftStore={panel.props.draftStore ?? panel.drafts}
                   leftAtRest={leftAtRest(panel)}
+                  isFolderWanted={isAwaitedOnShow(panel)}
                   onWorkEnded={sayWorkEnded}
                   onAgentUpChange={keptPanels.agentReporter(panel.key)}
                   onTurnStarted={keptPanels.turnReporter(panel.key)}

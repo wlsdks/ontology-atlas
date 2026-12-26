@@ -1,4 +1,4 @@
-//! The run of Claude Code that a panel's choices stand for. The page names what it wants; every rule, option and
+//! The run that a panel's choices stand for. The page names what it wants; every rule, option and
 //! file of the run is made from here on.
 
 use std::collections::BTreeSet;
@@ -15,17 +15,17 @@ use confined_files::verbatim;
 use machine_calls::process_key::ProcessKey;
 use serde_json::{Map, Value, json};
 use terminal_host::{
-    Attaches, JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, Servers,
-    Settings, Tools,
+    Attaches, JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, RulesFor,
+    Servers, Settings, Tools,
 };
 use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
 
-use crate::CallsOfClaudeCode;
 use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
 use crate::turn_keeper::{RECEIPTS_VARIABLE, ReceiptsFile};
 use crate::vault::{AskedVault, GrantedSource, opened_project};
 use crate::workarounds::CommandsHere;
+use crate::{address_may_be_seen, command_may_be_seen};
 
 use super::operations::{
     AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector,
@@ -41,6 +41,7 @@ const OF_ATLAS: &str = "atlas-vault";
 type FindToken = dyn Fn(&str) -> Option<String> + Send + Sync;
 type FindLines = dyn Fn(&RunKind, &Path, LinesFor) -> Option<PathBuf> + Send + Sync;
 type FindAdapterTalks = dyn Fn(&Path) -> Vec<(Uuid, PathBuf)> + Send + Sync;
+type FindOfTask = dyn Fn(Option<&Path>, &Path, Uuid) -> Option<PathBuf> + Send + Sync;
 type KeepsConversation = dyn Fn(&Path, &Path) -> bool + Send + Sync;
 type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
 type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
@@ -58,9 +59,11 @@ pub(crate) struct OfTheApp {
     pub(crate) lines: Arc<FindLines>,
     /// What the adapter of the chat protocol kept of a folder before a terminal ran there: each with its file.
     pub(crate) adapter_talks: Box<FindAdapterTalks>,
-    /// Whether a file is where Claude Code keeps what is said in a folder.
+    /// The file of a task's conversation, by the config home of its account and the folder it works in.
+    pub(crate) conversation_of_task: Box<FindOfTask>,
+    /// Whether a file is where Claude Code keeps what is said in a folder. Codex names its files by the session.
     pub(crate) keeps_conversation: Box<KeepsConversation>,
-    /// Whether an agent has the conversation open now, as far as Claude Code's own list says.
+    /// Whether an agent has the conversation open now, as far as Claude Code's own list says. Codex has none.
     pub(crate) runs_now: Box<RunsElsewhere>,
     /// What an agent under the shell of its terminal started that still runs. It waits for one look.
     pub(crate) runs_under: Box<LooksUnder>,
@@ -260,7 +263,9 @@ pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
     if message.len() > LONGEST_FIRST_MESSAGE || message.contains('\0') {
         return Err(TalkOpenFailure::TooLong);
     }
-    let TalkProgram::ClaudeCode = asked.program;
+    if asked.program == TalkProgram::Codex {
+        codex_can_be_held(asked)?;
+    }
     model(asked)?;
     let mut names = BTreeSet::new();
     for one in asked.connectors.as_slice() {
@@ -277,6 +282,56 @@ pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
         GrantedSource::named(root.as_str()).map_err(|_| TalkOpenFailure::NoFolder)?;
     }
     Ok(())
+}
+
+/// It reads the person's settings whatever it is told and always has its shell, so nothing holds it to a fix or
+/// to a round, and words of ours would stand in the place of theirs.
+fn codex_can_be_held(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
+    if !matches!(asked.run, TalkRun::InTheFolder {}) || own_instructions(asked).is_some() {
+        return Err(TalkOpenFailure::NeedsClaudeCode);
+    }
+    let may_hold_a_token = |one: &HandedConnector| match &one.reached {
+        ConnectorReached::ByCommand { command, args, env } => {
+            let arguments = args.as_slice().iter().map(Text::as_str);
+            let words = std::iter::once(command.as_str()).chain(arguments);
+            !env.as_slice().is_empty() || !command_may_be_seen(words)
+        }
+        ConnectorReached::OverHttp { url, headers } => {
+            !headers.as_slice().is_empty() || !address_may_be_seen(url.as_str())
+        }
+    };
+    if asked.connectors.as_slice().iter().any(may_hold_a_token) {
+        return Err(TalkOpenFailure::ConnectorNeedsClaudeCode);
+    }
+    Ok(())
+}
+
+fn own_instructions(asked: &TalkOpenInput) -> Option<&str> {
+    let own = asked.instructions.as_ref().map(Text::as_str);
+    own.filter(|own| !own.trim().is_empty())
+}
+
+fn instructions_of(asked: &TalkOpenInput, atlas_server: Option<&str>) -> Option<String> {
+    if asked.program == TalkProgram::Codex {
+        return None;
+    }
+    let of_atlas = atlas_server.map(|name| {
+        format!("The tools of Atlas, for the map of this folder, are those of the server `{name}`.")
+    });
+    let own = own_instructions(asked).map(str::to_owned);
+    let instructions: Vec<String> = own.into_iter().chain(of_atlas).collect();
+    (!instructions.is_empty()).then(|| instructions.join("\n\n"))
+}
+
+/// Codex has no settings of rules: what they say of Claude Code its sandbox and the judge of its calls hold.
+fn all_rules(asked: &TalkOpenInput, place: &PlaceOfRun, atlas_server: Option<&str>) -> RulesFor {
+    match asked.program {
+        TalkProgram::Codex => Arc::new(|_| Some(Map::new())),
+        TalkProgram::ClaudeCode => {
+            let rules = rules_of(asked, place, atlas_server);
+            Arc::new(move |own| closed_to(&rules, own))
+        }
+    }
 }
 
 fn model(asked: &TalkOpenInput) -> Result<Option<ModelName>, TalkOpenFailure> {
@@ -318,17 +373,8 @@ pub(crate) fn prepare(
             Tools::TheUsual
         }
     };
-    let own = asked
-        .instructions
-        .as_ref()
-        .map(|own| own.as_str().to_owned());
-    let of_atlas = atlas_server.as_ref().map(|name| {
-        format!("The tools of Atlas, for the map of this folder, are those of the server `{name}`.")
-    });
-    let instructions: Vec<String> = own.into_iter().chain(of_atlas).collect();
-    let rules = rules_of(asked, place, atlas_server.as_deref());
     let judge = JudgeOfPanel::of(
-        &CallsOfClaudeCode,
+        asked.program.kept().calls(),
         asked,
         place,
         connected_code(asked).as_deref(),
@@ -336,11 +382,11 @@ pub(crate) fn prepare(
         NotesOf::of(asked, of.conversation, receipts),
     );
     Ok(RuledRun {
-        program: &agent_programs::ClaudeCode,
+        program: asked.program.kept().talks(),
         start,
         message: asked.message.as_str().to_owned(),
-        instructions: (!instructions.is_empty()).then(|| instructions.join("\n\n")),
-        rules: Arc::new(move |own| closed_to(&rules, own)),
+        instructions: instructions_of(asked, atlas_server.as_deref()),
+        rules: all_rules(asked, place, atlas_server.as_deref()),
         servers: Servers(servers),
         // The person's own or the repository's may let go what a fix is held to, and run hooks of theirs.
         settings: match asked.run {

@@ -254,6 +254,7 @@
   "composerPlaceholderSubject": "{subject}について質問するか、タスクを依頼します",
   "startingSuggestions": "最初のおすすめ依頼",
   "composerHint": "Enterで送信 · ⇧Enterで改行",
+  "filesUndone": "次のファイルへの変更を元に戻しました：{files}{more, plural, =0 {} other {、ほか#件}}。使う前に今の状態を確認してください。",
   "composerWaits": "回答が終わると送信できます",
   "history": "過去の会話",
   "historyUnreadable": "エージェントから過去の会話を読み込めませんでした。",
@@ -781,7 +782,8 @@
       "mayNotHaveArrived": "Atlasの回答が{program}に間に合ったかどうか分かりません：{target}。結果を確かめてください。",
       "notSeen": "Atlasがこの呼び出しを読み取れなかったため、代わりに{program}が確認しました：{target}。ファイルが変わっていても、元に戻す対象に入っていないことがあります。",
       "stepFailed": "理由：{reason}",
-      "unseenEnded": "どの画面にも表示されないままこのフォルダで動いていた会話を、Atlasが終了しました：{target}。それまでの作業は残っています。"
+      "unseenEnded": "どの画面にも表示されないままこのフォルダで動いていた会話を、Atlasが終了しました：{target}。それまでの作業は残っています。",
+      "beganAgain": "許可の範囲が変わったため、{program}を起動し直しました。{program}は起動時にだけ新しい範囲を受け取ります。会話はそのまま続きます。"
     },
     "notBegun": {
       "no-program": "このコンピュータに{program}が見つかりません。インストールしてからもう一度試してください。",

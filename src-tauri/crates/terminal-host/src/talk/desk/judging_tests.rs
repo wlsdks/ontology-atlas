@@ -12,7 +12,7 @@ use turn_engine::{LineBody, Talk, TalkStanding};
 
 use super::*;
 use crate::judging::{CallEnd, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
-use crate::sending::OwnMessage;
+use crate::sending::{HeldFrom, OwnMessage};
 use crate::talk::steps::{Begins, Offers};
 use crate::work_folder::WorkFolder;
 
@@ -338,12 +338,15 @@ fn a_talk_that_is_held_in_the_middle_asks_from_the_next_call_on() {
     let scene = Scene::new(ByName::default());
     scene.prompt("write");
     assert_eq!(scene.call("a", "Write"), None);
-    assert!(scene.door().hold(TurnLimit::AsksEachWrite));
+    assert_eq!(
+        scene.door().hold(TurnLimit::AsksEachWrite),
+        Some(HeldFrom::Now)
+    );
     assert_eq!(scene.call("b", "Write").as_deref(), Some("ask"));
     scene.stops();
     scene.prompt("write more");
     assert_eq!(scene.call("c", "Write").as_deref(), Some("ask"));
-    assert!(scene.door().hold(TurnLimit::Follows));
+    assert_eq!(scene.door().hold(TurnLimit::Follows), Some(HeldFrom::Now));
     assert_eq!(scene.call("d", "Write"), None);
 }
 
@@ -361,6 +364,28 @@ fn a_limited_call_is_refused_where_nobody_judges_it_in_time() {
     assert_eq!(alone(no_socket.path()).as_deref(), Some("deny"));
     // Nothing can be told of a folder that is gone.
     assert_eq!(alone(Path::new("/nowhere at all")).as_deref(), Some("deny"));
+}
+
+#[test]
+fn a_call_that_codex_asks_nobody_about_goes_where_atlas_answers() {
+    let scene = Scene::new(ByName::default());
+    scene.prompt("write");
+    let hooks = hooks(&Codex, scene.folder.path(), IsJudged::Yes).unwrap();
+    let command = hooks[BEFORE_A_CALL][0]["hooks"][0]["command"].as_str();
+    let mut hook = Command::new("/bin/sh")
+        .args(["-c", command.unwrap()])
+        .env("ATLAS_RUN_FOLDER", scene.folder.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut long = call("a", "Write");
+    long["tool_input"]["content"] = json!("x".repeat(200_000));
+    let mut input = hook.stdin.take().unwrap();
+    input.write_all(long.to_string().as_bytes()).unwrap();
+    drop(input);
+    assert_eq!(said(hook), None);
+    until("heard", || scene.step("a").is_some());
 }
 
 #[test]
@@ -608,7 +633,7 @@ fn a_call_whose_report_cannot_be_read_asks_and_says_that_nobody_looked() {
         assert_eq!(decision(asked.as_ref()).as_deref(), Some("ask"));
         until("said", || scene.codes("a") == ["not-seen-by-the-guard"]);
         assert_eq!(scene.did(), ["begin", "before a"]);
-        assert!(scene.door().hold(TurnLimit::ReadsOnly));
+        assert_eq!(scene.door().hold(TurnLimit::ReadsOnly), Some(HeldFrom::Now));
         let asked = said(starts_with(
             scene.folder.path(),
             BEFORE_A_CALL,

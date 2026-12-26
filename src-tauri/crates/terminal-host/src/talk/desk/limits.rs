@@ -4,7 +4,7 @@ use agent_talk::program::TalkProgram;
 use agent_talk::{RunsOn, TurnLimit};
 use uuid::Uuid;
 
-use crate::sending::{OwnMessage, squeezed};
+use crate::sending::{HeldFrom, OwnMessage, squeezed};
 use crate::talk::drawn_line::reads_as;
 
 pub(super) struct Limits {
@@ -58,14 +58,14 @@ impl Limits {
         }
     }
 
-    /// Says no where the program would have to be called anew for it.
-    pub(super) fn hold(&mut self, of_the_talk: TurnLimit) -> bool {
-        let is_as_called = self.called_with.is_none_or(|held| of_the_talk == held);
-        let holds = is_as_called || of_the_talk == self.of_the_talk;
-        if holds {
-            self.of_the_talk = of_the_talk;
+    /// The next message is of the new limit in either case.
+    pub(super) fn hold(&mut self, of_the_talk: TurnLimit) -> HeldFrom {
+        self.of_the_talk = of_the_talk;
+        if self.called_with.is_none_or(|held| of_the_talk <= held) {
+            HeldFrom::Now
+        } else {
+            HeldFrom::ItsNextStart
         }
-        holds
     }
 
     /// Whether a message with this limit can be given to the program as that runs. One that asks for less would
@@ -311,13 +311,26 @@ mod tests {
         let taken =
             |limits: &Limits| [Follows, AsksEachWrite, ReadsOnly].map(|one| limits.can_hold(one));
         assert_eq!(taken(&limits), [false, false, true]);
-        assert!(!limits.hold(AsksEachWrite));
-        assert!(limits.hold(ReadsOnly));
+        assert_eq!(
+            limits.hold(AsksEachWrite),
+            HeldFrom::Now,
+            "it is held to more"
+        );
+        assert_eq!(limits.now(), ReadsOnly);
+        assert_eq!(taken(&limits), [false, false, true]);
+        limits.hold(ReadsOnly);
         assert_eq!(
             taken(&limits),
             [true, true, true],
             "the talk is held to it now"
         );
-        assert_eq!(taken(&called(Follows, Follows)), [true, false, false]);
+        let mut follows = called(Follows, Follows);
+        assert_eq!(taken(&follows), [true, false, false]);
+        for _ in 0..2 {
+            assert_eq!(follows.hold(AsksEachWrite), HeldFrom::ItsNextStart);
+        }
+        assert_eq!(taken(&follows), [false; 3], "a new start is due");
+        assert_eq!(follows.hold(Follows), HeldFrom::Now);
+        assert_eq!(taken(&follows), [true, false, false]);
     }
 }

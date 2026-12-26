@@ -18,6 +18,7 @@ use crate::compositions::task_asks::panel_run::{
     OfOpening, check, kind_of, name_of_atlas_server, prepare,
 };
 use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
+use crate::compositions::task_asks::program_of_talk::ProgramOfTalk;
 use crate::compositions::task_asks::reads::Reads;
 use crate::compositions::task_asks::talks::{Ceiling, Ends, OfPanel, Whose};
 use crate::compositions::task_asks::unseen::end_unseen;
@@ -75,6 +76,18 @@ pub(crate) struct TalkOpenInput {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TalkProgram {
     ClaudeCode,
+    /// It runs in the folder and nowhere else, and is told no word of the panel: its options would have that
+    /// take the place of the person's own.
+    Codex,
+}
+
+impl TalkProgram {
+    pub(crate) const fn kept(self) -> ProgramOfTalk {
+        match self {
+            Self::ClaudeCode => ProgramOfTalk::ClaudeCode,
+            Self::Codex => ProgramOfTalk::Codex,
+        }
+    }
 }
 
 #[wire(input)]
@@ -246,13 +259,17 @@ pub(crate) enum TalkOpenFailure {
     ConnectorNameTaken,
     /// A token of a connector is not in the keychain, or the keychain does not give it.
     ConnectorSecretMissing,
+    /// Nothing holds the program that was named to what this run may do.
+    NeedsClaudeCode,
+    /// The program could be told of a connector's key only where every program of the computer reads it.
+    ConnectorNeedsClaudeCode,
     /// Atlas's own server is not where this build has it.
     NoAtlasServer,
     FixGone,
     /// No line of it is kept, nothing was said in it since it was opened or cleared, its program named no
     /// session, or the program has it no more. The page offers a new conversation, and starts none by itself.
     CannotGoOn,
-    /// It was opened in another folder, for another fix or job, or as another kind of run.
+    /// It was opened in another folder, for another fix or job, as another kind of run, or on another program.
     GoesOnElsewhere,
     /// An agent has it open in another terminal at this moment, and both would write into it.
     RunsElsewhere,
@@ -273,6 +290,8 @@ impl FailureCode for TalkOpenFailure {
             Self::NoSuchModel => "talk-open-no-such-model",
             Self::ConnectorNameTaken => "talk-open-connector-name-taken",
             Self::ConnectorSecretMissing => "talk-open-connector-secret-missing",
+            Self::NeedsClaudeCode => "talk-open-needs-claude-code",
+            Self::ConnectorNeedsClaudeCode => "talk-open-connector-needs-claude-code",
             Self::NoAtlasServer => "talk-open-no-atlas-server",
             Self::FixGone => "talk-open-fix-gone",
             Self::CannotGoOn => "talk-open-cannot-go-on",
@@ -291,6 +310,8 @@ impl FailureCode for TalkOpenFailure {
             | Self::TooLong
             | Self::NoSuchModel
             | Self::GoesOnElsewhere
+            | Self::NeedsClaudeCode
+            | Self::ConnectorNeedsClaudeCode
             | Self::ConnectorNameTaken => FailureClass::Invalid,
             Self::NoFolder
             | Self::ConnectorSecretMissing
@@ -363,6 +384,7 @@ impl Performs<TalkOpen> for Reads {
             Some(earlier)
                 if earlier.folder != folder
                     || earlier.run != kind_of(&asked.run)
+                    || earlier.program != asked.program.kept()
                     || !earlier.line().panel.is_for(&asked.panel.kept()) =>
             {
                 return Err(TalkOpenFailure::GoesOnElsewhere);
@@ -438,6 +460,12 @@ impl Reads {
         is_there.then_some(()).ok_or(TalkOpenFailure::CannotGoOn)
     }
 
+    /// Whether nothing of it is left.
+    pub(super) fn ends_agent(&self, terminal: &str) -> bool {
+        let mut tries = 0..TRIES_TO_END;
+        tries.any(|_| self.work.end_agent_of_a_panel(terminal))
+    }
+
     /// Not while the person is at the terminal, nor while something the agent started may run there.
     fn ends_at_rest(&self, run: &TalkRun) -> Ends {
         let reads = self.clone();
@@ -473,6 +501,7 @@ impl Reads {
                 ..
             },
         ) = (&earlier, &asked.conversation)
+            && talk.program == ProgramOfTalk::ClaudeCode
             && !self.runs_here(talk)
             && (self.app.runs_now)(&named(talk)?)
         {
@@ -500,8 +529,7 @@ impl Reads {
         }
         let before = earlier.as_ref().and_then(|talk| talk.terminal());
         if let (Some(talk), Some(terminal)) = (&earlier, &before) {
-            let mut tries = 0..TRIES_TO_END;
-            if !tries.any(|_| self.work.end_agent_of_a_panel(terminal)) {
+            if !self.ends_agent(terminal) {
                 return Err(TalkOpenFailure::DidNotStart);
             }
             // It may have been cleared in the meantime.
@@ -510,7 +538,7 @@ impl Reads {
         let talk = earlier.unwrap_or_else(|| {
             let run = kind_of(&asked.run);
             let words = kept_words(asked.message.as_str());
-            let line = KeptTalk::new(*id, words, asked.panel.kept(), name);
+            let line = KeptTalk::new(*id, words, asked.panel.kept(), name).on(asked.program.kept());
             let lines = self.app.lines_of(&run, folder);
             Arc::new(PanelTalk::new(folder.to_path_buf(), run, line, lines))
         });

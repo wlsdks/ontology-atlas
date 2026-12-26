@@ -79,6 +79,11 @@ it('gives a refused message back at once, before the words written since', async
   expect(at.now()).toMatchObject({ draft: 'Fix it\n\nAnd the mail', outgoing: null, notice: { is: 'refused', what: 'send', code: 'talk-send-half-typed' } });
 });
 
+it('gives back what only a new start of its program would take, as this box starts none', async () => {
+  const at = await sentScene({ kind: 'needs-new-start' });
+  expect(at.now()).toMatchObject({ draft: 'Fix it', outgoing: null, notice: { is: 'refused', what: 'send' } });
+});
+
 it('leaves a command to the terminal, and nothing of it here', async () => {
   const at = await sentScene({ kind: 'typed-only' });
   expect(at.answer).toBe('typed-only');

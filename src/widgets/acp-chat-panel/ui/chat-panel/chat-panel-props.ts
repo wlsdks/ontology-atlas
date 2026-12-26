@@ -8,6 +8,7 @@ import type { AgentDockHost } from '@/shared/ui/agent-dock/agent-connection-iden
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
 import type { SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
+import type { FilesUndone } from '@/shared/lib/agent-undo';
 import type { SeatedRequest } from '@/shared/lib/agent-chat/message-box';
 import type { DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 
@@ -98,6 +99,8 @@ export interface HeldRequest {
   lead: string;
   /** The app's request it was written from; null for the person's own words. */
   request: SeatedRequest | null;
+  /** The files its text tells the agent of as undone. */
+  undone?: FilesUndone | null;
   runtimeId: string;
   vaultRoot: string | null;
 }

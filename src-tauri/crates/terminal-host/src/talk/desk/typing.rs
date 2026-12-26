@@ -248,6 +248,9 @@ impl HookDoor {
         if locked(&self.door).typing.given.holds(message.id) {
             return Ok(Sent::Known);
         }
+        if self.needs_new_start(message, hand)? {
+            return Ok(Sent::NeedsNewStart);
+        }
         if !self.gives(message) {
             return Ok(self.nothing_holds(message));
         }
@@ -262,6 +265,24 @@ impl HookDoor {
             let _ = door.mark_limits(&self.folder);
         }
         sent
+    }
+
+    /// Whether only another start of the program holds its limit. Whatever that start would cut off or take
+    /// away, as a turn, a question or words in the input line, is said first.
+    fn needs_new_start(&self, message: &OwnMessage, hand: &Hand<'_>) -> Result<bool, NotTyped> {
+        {
+            let door = locked(&self.door);
+            if !self.is_judged || door.limits.can_hold(message.limit) {
+                return Ok(false);
+            }
+            if let Some(why) = door.holds_back(hand) {
+                return Err(why);
+            }
+            if door.typing.running.is_some() {
+                return Err(NotTyped::OtherLimitInTurn);
+            }
+        }
+        empty_line(&hand.drawn().look()).map(|()| true)
     }
 
     /// Before a letter of it is typed, its limit holds. Says no where nothing would hold it.

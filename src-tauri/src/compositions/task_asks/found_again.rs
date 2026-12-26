@@ -13,6 +13,7 @@ use uuid::Uuid;
 use super::kept_talks::{self, KeptPanel, KeptTalk, epoch_ms};
 use super::panel_run::OfTheApp;
 use super::panels::{LineStands, LinesFor, PanelTalk, RunKind};
+use super::program_of_talk::ProgramOfTalk;
 use super::reads::Reads;
 
 /// The name every chat of the protocol had for Atlas's server.
@@ -22,7 +23,7 @@ const SERVER_OF_THE_ADAPTER: &str = "atlas-vault";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum GoesOn {
     MayGoOn,
-    /// Claude Code keeps it no more.
+    /// Its program keeps it no more.
     Gone,
     /// The person's own Claude Code never had it: the adapter kept its conversations apart.
     OnlyRead,
@@ -46,16 +47,37 @@ pub(crate) struct FoundTalks {
 }
 
 impl OfTheApp {
-    /// `None` where no file is named, or one that is not where Claude Code keeps those of `folder`.
+    /// What was said in a conversation of a task, and as what its file stood then. `None` where nobody can read it.
+    pub(crate) fn said_in_task(
+        &self,
+        session: &KeptSession,
+        folder: &Path,
+    ) -> Option<(Vec<Heard>, FileState)> {
+        // A task brings no server of Atlas.
+        let earlier = self.earlier(ProgramOfTalk::ClaudeCode, session, folder, "")?;
+        let (said, state) = earlier.read();
+        Some((said, state?))
+    }
+
+    /// `None` where no file is named, or one that is not where the program keeps those of `folder`.
     fn earlier<'a>(
         &self,
+        program: ProgramOfTalk,
         session: &'a KeptSession,
         folder: &'a Path,
         atlas_server: &'a str,
     ) -> Option<EarlierTalk<'a>> {
         let file = session.file.as_deref()?;
-        (self.keeps_conversation)(file, folder).then_some(EarlierTalk {
-            program: &agent_programs::ClaudeCode,
+        let is_its_place = match program {
+            ProgramOfTalk::ClaudeCode => (self.keeps_conversation)(file, folder),
+            // It keeps those of every folder in one place, by day, and the file has the session in its name.
+            ProgramOfTalk::Codex => program
+                .talks()
+                .folder_of_records(file, &session.name)
+                .is_some(),
+        };
+        is_its_place.then_some(EarlierTalk {
+            program: program.talks(),
             file,
             session: &session.name,
             folder,
@@ -65,11 +87,36 @@ impl OfTheApp {
 
     pub(crate) fn state_of_file(&self, talk: &PanelTalk) -> Option<FileState> {
         let session = talk.session()?;
-        self.earlier(&session, &talk.folder, "")?.file_state()
+        self.earlier(talk.program, &session, &talk.folder, "")?
+            .file_state()
     }
 }
 
 impl Reads {
+    /// The name under which the conversation of a task is held that Continue would go on with, read from its
+    /// file. `None` where the file is gone or nobody said a word in it.
+    pub(crate) fn earlier_of_task(&self, task: Uuid) -> Option<String> {
+        let _one_at_a_time = self
+            .brings_back
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let task = self.work.task(task)?;
+        let home = task
+            .account
+            .as_ref()
+            .map(|account| Path::new(&account.folder));
+        let file = (self.app.conversation_of_task)(home, &task.folder, task.session)?;
+        let session = session_of(task.session, file)?;
+        let earlier = self
+            .app
+            .earlier(ProgramOfTalk::ClaudeCode, &session, &task.folder, "")?;
+        if let Some(held) = self.talks.read_of_task(task.id, earlier.file_state()?) {
+            return Some(held);
+        }
+        let (said, state) = self.app.said_in_task(&session, &task.folder)?;
+        self.talks.hold_of_task(task.id, said, state)
+    }
+
     pub(crate) fn talks_in(&self, folder: &Path, run: &RunKind) -> FoundTalks {
         let lines = (self.app.lines)(run, folder, LinesFor::Reading);
         let lines = lines.map_or_default(|lines| kept_talks::all(&lines));
@@ -105,7 +152,7 @@ impl Reads {
             if !known.insert(line.id) {
                 continue;
             }
-            let goes_on = if self.is_missing(line.session().as_ref(), folder) {
+            let goes_on = if self.is_missing(line.program, line.session().as_ref(), folder) {
                 GoesOn::Gone
             } else {
                 GoesOn::MayGoOn
@@ -146,7 +193,8 @@ impl Reads {
 
     /// Where an agent runs, it has the conversation whatever its file does.
     pub(crate) fn is_gone(&self, talk: &PanelTalk) -> bool {
-        !self.runs_here(talk) && self.is_missing(talk.session().as_ref(), &talk.folder)
+        !self.runs_here(talk)
+            && self.is_missing(talk.program, talk.session().as_ref(), &talk.folder)
     }
 
     pub(crate) fn runs_here(&self, talk: &PanelTalk) -> bool {
@@ -154,11 +202,16 @@ impl Reads {
     }
 
     /// One whose file was never named may still be there.
-    fn is_missing(&self, session: Option<&KeptSession>, folder: &Path) -> bool {
+    fn is_missing(
+        &self,
+        program: ProgramOfTalk,
+        session: Option<&KeptSession>,
+        folder: &Path,
+    ) -> bool {
         session
             .filter(|session| session.file.is_some())
             .is_some_and(|session| {
-                let earlier = self.app.earlier(session, folder, "");
+                let earlier = self.app.earlier(program, session, folder, "");
                 !earlier.is_some_and(|earlier| earlier.is_there())
             })
     }
@@ -178,7 +231,9 @@ impl Reads {
     }
 
     fn read_again(&self, talk: &Arc<PanelTalk>, session: &KeptSession) -> String {
-        let earlier = self.app.earlier(session, &talk.folder, &talk.atlas_server);
+        let earlier = self
+            .app
+            .earlier(talk.program, session, &talk.folder, &talk.atlas_server);
         let (read, state) =
             earlier.map_or_else(|| (nothing_heard(), None), |earlier| earlier.read());
         // No terminal has such a name, and each reading has its own: a page may still show the one before.
@@ -205,7 +260,7 @@ impl Reads {
         Some(self.remembers(&Arc::new(talk)))
     }
 
-    /// The terminal under which the conversation is held, with what was said before read from Claude Code's own
+    /// The terminal under which the conversation is held, with what was said before read from the program's own
     /// file where nobody holds it. `None` where the folder has no such conversation.
     pub(crate) fn bring_back(
         &self,
@@ -252,7 +307,12 @@ impl Reads {
     /// It names no session, so nothing goes on with it. `None` for a file in which nobody said a word.
     fn line_of_the_adapter(&self, session: &KeptSession, folder: &Path) -> Option<KeptTalk> {
         let id = session.name.as_str().parse().ok()?;
-        let earlier = self.app.earlier(session, folder, SERVER_OF_THE_ADAPTER)?;
+        let earlier = self.app.earlier(
+            ProgramOfTalk::ClaudeCode,
+            session,
+            folder,
+            SERVER_OF_THE_ADAPTER,
+        )?;
         let (text, at) = earlier.began()?;
         let mut line = KeptTalk::new(
             id,

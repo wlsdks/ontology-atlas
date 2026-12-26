@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
+use std::sync::{PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::SystemTime;
 
 use agent_undo::WhyCannotTell;
@@ -7,7 +8,25 @@ use granted_vault::{EnforcedScope, initialize_undo_store, store_of};
 
 use super::*;
 
+/// The first test names it for all of them, so it stands in the folder of none.
+fn stores() -> PathBuf {
+    std::env::temp_dir().join(format!("atlas-turn-keeper-undo-{}", std::process::id()))
+}
+
+/// A quit and a page that loads again end turns of every folder that this process knows.
+static TURNS_OF_ALL: RwLock<()> = RwLock::new(());
+
+enum Turns {
+    OfThisFolder {
+        _others_may: RwLockReadGuard<'static, ()>,
+    },
+    OfAll {
+        _nobody_else: RwLockWriteGuard<'static, ()>,
+    },
+}
+
 pub(super) struct Folder {
+    _turns: Turns,
     _outside: tempfile::TempDir,
     root: PathBuf,
     _scope: EnforcedScope,
@@ -15,13 +34,24 @@ pub(super) struct Folder {
 
 impl Folder {
     pub(super) fn new() -> Self {
+        let held = TURNS_OF_ALL.read().unwrap_or_else(PoisonError::into_inner);
+        Self::holding(Turns::OfThisFolder { _others_may: held })
+    }
+
+    fn whose_test_ends_the_turns_of_all() -> Self {
+        let held = TURNS_OF_ALL.write().unwrap_or_else(PoisonError::into_inner);
+        Self::holding(Turns::OfAll { _nobody_else: held })
+    }
+
+    fn holding(turns: Turns) -> Self {
         let outside = tempfile::tempdir().expect("a temporary folder");
         let base = confined_files::verbatim::canonicalize(outside.path()).unwrap();
         let root = base.join("vault");
         fs::create_dir(&root).unwrap();
-        initialize_undo_store(base.join("stores"));
+        initialize_undo_store(stores());
         let scope = EnforcedScope::granting(std::slice::from_ref(&root));
         Self {
+            _turns: turns,
             _outside: outside,
             root,
             _scope: scope,
@@ -392,7 +422,7 @@ fn a_call_that_goes_on_into_the_next_turn_is_known_there() {
 
 #[test]
 fn a_folder_that_is_left_with_a_call_open_leaves_a_doubt() {
-    let folder = Folder::new();
+    let folder = Folder::whose_test_ends_the_turns_of_all();
     let mut keeper = folder.keeper("one");
     begins(&mut keeper);
     let of = CallMay::ChangeFiles {
@@ -622,7 +652,7 @@ fn a_receipt_that_comes_as_the_turn_ends_proves_as_much() {
 
 #[test]
 fn a_page_that_loads_again_ends_no_turn_of_an_agent_that_runs_on() {
-    let folder = Folder::new();
+    let folder = Folder::whose_test_ends_the_turns_of_all();
     folder.write("note.md", "1");
     let mut keeper = folder.keeper("one");
     begins(&mut keeper);
@@ -749,4 +779,37 @@ fn a_person_s_text_between_two_calls_that_left_the_same_is_listed_whichever_ends
         let is_named = !folder.left_alone("one").is_empty() || !folder.doubts("one").is_empty();
         assert!(is_named, "{first} ends first");
     }
+}
+
+#[test]
+fn no_copy_is_made_of_a_file_that_no_undo_reaches() {
+    let folder = Folder::new();
+    fs::create_dir(folder.root.join(".claude")).unwrap();
+    let mut keeper = folder.keeper("one");
+    begins(&mut keeper);
+    writes(&folder, &mut keeper, "note.md", "the agent's");
+    for name in [".env", ".mcp.json", ".claude/settings.local.json"] {
+        folder.write(name, "planted-before");
+        writes(&folder, &mut keeper, name, "planted-after");
+    }
+    keeper.end();
+    assert_eq!(folder.groups("one"), [["note.md"]]);
+    let kept = files_below(&stores());
+    assert!(kept.iter().any(|text| holds(text, "the agent's")));
+    assert!(!kept.iter().any(|text| holds(text, "planted")));
+}
+
+/// Those of the other tests come and go meanwhile.
+fn files_below(folder: &std::path::Path) -> Vec<Vec<u8>> {
+    let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+    let below = |entry: fs::DirEntry| match entry.path() {
+        path if path.is_dir() => files_below(&path),
+        path => fs::read(path).into_iter().collect(),
+    };
+    entries.flat_map(below).collect()
+}
+
+fn holds(text: &[u8], words: &str) -> bool {
+    text.windows(words.len())
+        .any(|part| part == words.as_bytes())
 }

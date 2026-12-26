@@ -1,4 +1,4 @@
-import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 
 import type { UndoConversationChanges } from '@/shared/lib/agent-undo';
 
@@ -7,6 +7,8 @@ import { requestStartOf, type RequestStart } from './request-files';
 interface Seen {
   start: RequestStart | null;
   running: boolean;
+  /** The list that saw it begin; none once that has gone. A conversation can be drawn twice, and only one of them runs it. */
+  toldBy: object | null;
   /** The list a person closed or opened by hand, and which of the two. */
   chosen: { list: string; open: boolean } | null;
 }
@@ -14,7 +16,7 @@ interface Seen {
 /** Kept for the app's life, by folder and conversation: leaving the screen must not move a file to another request. */
 const seen = new Map<string, Seen>();
 const listeners = new Set<() => void>();
-const UNSEEN: Seen = { start: null, running: false, chosen: null };
+const UNSEEN: Seen = { start: null, running: false, toldBy: null, chosen: null };
 
 function update(key: string, next: Partial<Seen>): void {
   seen.set(key, { ...(seen.get(key) ?? UNSEEN), ...next });
@@ -38,12 +40,17 @@ export const useKeptRequestStart = (rootPath: string | null, conversationId: str
  */
 export function useRequestStart(rootPath: string | null, conversationId: string | null, changes: UndoConversationChanges | null, running: boolean) {
   const key = rootPath && conversationId ? keyOf(rootPath, conversationId) : null;
+  const [self] = useState(() => ({}));
   const current = useSyncExternalStore(subscribe, () => (key === null ? UNSEEN : seen.get(key) ?? UNSEEN), () => UNSEEN);
   useLayoutEffect(() => {
     if (key === null || changes === null) return;
-    if (running && !current.running) update(key, { running: true, start: requestStartOf(changes), chosen: null });
-    if (!running && current.running) update(key, { running: false });
-  }, [changes, current.running, key, running]);
+    if (running && !current.running) update(key, { running: true, toldBy: self, start: requestStartOf(changes), chosen: null });
+    else if (running && current.toldBy === null) update(key, { toldBy: self });
+    if (!running && current.running && (current.toldBy === null || current.toldBy === self)) update(key, { running: false, toldBy: null });
+  }, [changes, current.running, current.toldBy, key, running, self]);
+  useLayoutEffect(() => () => {
+    if (key !== null && seen.get(key)?.toldBy === self) update(key, { toldBy: null });
+  }, [key, self]);
   return {
     start: current.start,
     chosen: current.chosen,

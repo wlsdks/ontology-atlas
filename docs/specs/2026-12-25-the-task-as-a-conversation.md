@@ -109,7 +109,7 @@ Website: none. Windows and Linux: none, as for Work's terminals.
 | Entered, no word back in 3 seconds | `notConfirmed` under the message | open the terminal |
 | Hooks are switched off, or a settings file of the person's is given | `off`; the terminal is the view | use the terminal |
 | Reports stopped in the middle | `silent` and the time of the last word; never "done" | open the terminal |
-| Claude Code ended; continued after a restart | Work's own strip; after Continue the earlier talk, or `earlier` | go on |
+| Claude Code ended; continued after a restart | Work's own strip; with no terminal left the earlier talk to read, over a row with Continue; after Continue the earlier talk, or `earlier` | go on |
 | Largest case | 2,000 entries; older ones load when scrolled to | |
 
 ## Copy
@@ -153,8 +153,19 @@ Approved by the owner on 2026-12-25. Each is written with the slice that needs i
 1. Thirteenth exception, `hosted-agent-terminal`, "Read from the agent: nothing": becomes "what Claude Code reports through the hooks of this run, held in memory while the task
    is open, never in a log or a notice, and never sent anywhere; of a panel's conversation the session's id and its file's place are saved, as the kept line, and nothing of what was said
    beyond the masked beginning".
-2. The same exception, new row: "for Continue, the text of this task's own conversation file, read when the conversation opens and held in the same way". Without it the panel begins with `earlier`.
+2. The same exception, new row: "for Continue, the text of this task's own conversation file, read when the conversation opens and held in the same way". Done on 2026-12-27 (*The earlier talk of a task*). Without it the panel begins with `earlier`.
 3. `docs/DESIGN-SYSTEM.md`, Work: "the agent's terminal is the page" becomes "the agent's conversation or its terminal is the page".
+
+### The earlier talk of a task
+
+Atlas keeps nothing of what was said in a task. It reads it from the conversation's own file, through the reader of the panels, at two moments:
+
+| When | Which file | Under which name `task_talk` tells it |
+|---|---|---|
+| the person opens a task without an agent (`task_earlier_talk`) | that of the session Continue goes on with, looked for in the config home of the task's account, or in those Atlas knows for the terminal's own | `earlier-…`, a name that no terminal has; `null` where the file is gone or holds no word |
+| an agent goes on with a task (`SessionStart` with `resume`) | the one its hook names (`transcript_path`) | its terminal, the earlier words before its own |
+
+The file is read again only where its length or time changed. Of what is held without a terminal the newest 12 of tasks stay, and apart from them the newest 12 of panels. Where the file cannot be read, the panel says that the earlier conversation is not here. Pictures are not read. Work asks for `task_earlier_talk` each time a person opens a task without an agent, and only for the task on its stage; after three names that were let go of it shows the resting screen.
 
 ## Mistakes and edge cases
 
@@ -414,7 +425,9 @@ A run that Codex cannot be held to is not started, and none of these is passed o
 | the rules alone, or no tools | no option leaves out the person's settings, or its shell |
 | instructions of Atlas's own | they would take the place of the person's |
 | rules of a settings file | it has none |
-| a server with a variable or a header that may hold a token | what stands in an option can be read by every program of the computer. Atlas's own server has paths alone, and goes |
+| a server with a variable or a header that may hold a token; a command whose words the secret mask would change, or with an option that may be given a secret (`--key`, `--bearer`, `-H`, `-W`); an address with a query, a `#` or a login, or with a part of its path that is not plainly a word (small letters, at most two digits after them) or that names a secret | what stands in an option can be read by every program of the computer. Atlas's own server has paths alone, and goes |
+
+So in a panel `talk_open` takes Codex for a conversation in the opened folder alone. A fix, a run without tools, a round, or words of the panel are refused by name before anything starts (`talk-open-needs-claude-code`), and so is a connector of the row above (`talk-open-connector-needs-claude-code`), before the keychain is asked. The one sentence that names Atlas's server to Claude Code is left out as well: `developer_instructions` is the only option for words of ours, and it replaces the person's. Atlas's server describes its tools itself.
 
 A person whose login shell is tcsh is not heard there: Codex has that shell read the hook, and it takes no text of several lines. The terminal works as ever.
 
@@ -447,8 +460,18 @@ Known: Codex takes no `ask` from a hook before a call, and no hook tells of a fi
 | `reads-only` | `--sandbox read-only --ask-for-approval never` | a patch and Atlas's writing tools are refused by the hook, in words the agent reads |
 
 - **Under both, a tool of another server, and one Atlas does not know, is refused before the call.** The sandbox does not hold a server, and a hook cannot have Codex ask. Codex is told why.
-- **Another limit needs another start.** A message whose limit is not the one Codex runs with is not typed, in either direction, and `talk_hold` says no. The panel goes on with the conversation in a new run (`talk_open` with `goes-on`), between two turns only, and says so.
+- **Another limit is another start of the same conversation, and nothing the person has to solve.**
+
+| What changes | While Codex rests | While a turn runs |
+|---|---|---|
+| the talk's limit, stricter (`talk_hold`) | Codex is ended at once, since what is written in its terminal would go under less. The next message goes on under the new limit. The answer is `from-its-next-start`, with what the agent had left running and ended with it | the same, **with the turn**: nothing is written unasked |
+| the talk's limit, looser | nothing yet: it is held to more. The next message starts it anew | the turn ends under the stricter one |
+| the limit of one message (`talk_send`) | nothing is typed and nothing is told of it. The answer is `needs-new-start`, and the panel opens the conversation with that very message (`talk_open` with `goes-on`) | refused by name (`talk-send-other-limit-in-turn`), as it would cut the turn off. The words stay in the box |
+
+  Words that stand in the input line, a menu or a question come first, as they do for any message: a new start would lose them. The hooks are the same at each start, so Codex does not ask about them again.
 - In every run a call that Claude Code would be made to ask about is refused: an edit of an organization document that cannot be worked out, a write into `sources/`, and any command with `rm` or `mv` where the folder has `sources/`.
+
+- **In every run, a call of Atlas's own server that is not to go unasked is either asked about by Codex or refused.** By itself Codex asks before a tool that says it takes something away, as `delete_concept`. It asks nobody where the person's approval policy is `never`, even with `default_tools_approval_mode` set, and lets a tool that only reads go wherever it reads. In both cases the hook refuses the call. Under `never` it also refuses every call for which Atlas is gone or takes over 5 seconds, since nobody would be asked in its place. The setting is not passed under `follows`: `writes` would ask for each concept that is added.
 
 What does not hold:
 
@@ -493,6 +516,10 @@ And whether whole messages feel like a conversation. The form of its session fil
 ### Slices of Codex
 
 1 the seam, with Claude Code alone. 2 start, trust, and falling back to the terminal. 3 reports, the session file, going on. 4 sending and Stop. 5 questions and limits. 6 undo of patches. 7 the page, with the rows of `surface-exceptions-workshop.md`, as nothing starts or reads a Codex before; then the Codex chat of today goes.
+
+### Which program a conversation is of
+
+`program` stands in the line Atlas keeps, and a line without it is Claude Code's. `panel_talks` tells it, and another program does not go on with the conversation (`talk-open-goes-on-elsewhere`). What was said is read again from Codex's own file, which is found by the session in its name, since Codex keeps the conversations of every folder in one place. **Nothing tells whether that session is open in another terminal:** Codex has no list of what runs, so the question Claude Code gets there is never asked, and both would write into one file.
 
 ## Out of scope
 
@@ -604,3 +631,12 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-27: Codex's questions stand on the card and its limits hold from the start (slice 5 of Codex). **"Each request goes to the person" was half true:** where a rule asks for a person, a yes on the card is followed by Codex's own question, and a model may answer for them unless Atlas names the person.
 - 2026-12-27: a patch of Codex can be undone (slice 6 of Codex), file by file. A review of the undo found two texts of a person's that were in no list, though Atlas held them: one that a look had found, and one saved under a Write that left the text of before. Changes of one file are no longer joined over a text that a look found ("Undo").
 - 2026-12-27: Stop at Claude Code's question whether the folder is trusted answered that nothing was to be stopped, and the page called the agent silent for nine minutes, while it waited for the person. What a program asks before it begins is told now ("The first question of its program"), Stop ends it there, and a talk that never began stands on no list.
+- 2026-12-27: a panel can open Codex, below the page (slice 7 of Codex). **"Between two turns only" was too weak for a stricter limit:** the turn that runs would go on writing unasked, so it ends at once; a looser limit waits for the end of the turn. A message with another limit is no refusal any more. Codex is told no word of the panel's, by its options, and what cannot be held to its run is refused by name.
+- 2026-12-27: a security review of Codex found two gaps, both mended before its switch goes on. A delete through Atlas's server went without a question where the person's Codex asks nobody, since it was left to a question that never comes. And the words and the address of a connector, which stand in an option, could carry a key into the list of processes.
+- 2026-12-27: a task's earlier talk comes back too, from its own file, before Continue and with it (rule change 2, the rest of slice 3). A task keeps no place of a file: before Continue it is worked out from the session, and with Continue the hook names it. So a config home that only the person's shell names is found with Continue alone.
+- 2026-12-27: Work shows the earlier talk of a task before Continue, in the components of the running one and to read only. The resting screen stays for a task in which nothing was said, whose file is gone, or whose folder is gone. Sentences about a missing part name no terminal there, since none stands.
+- 2026-12-27: an independent review found that a connector's key could still stand in the list of processes: many a service puts it in the path of its address, with nothing beside it that names it. An address now goes only where each part of its path is plainly a word, so a harmless one with an identifier is refused too. A secret that is a common word, or stands in the name of the host, is not told. Codex reads no settings file from the run's folder (its own are the person's, the project's and the organization's), so the option stays the only way for an address.
+- 2026-12-27: a round over a service reads one thing as well as a list: `issue_read`, `slack_read_channel` and `asana_get_task` were refused, so a round over GitHub could list the issues and read none. The name of the service, or a word that names what is read, may stand before the word that reads. A word that can be a verb there, as `file`, `message` or `pull`, still refuses.
+- 2026-12-27: under an approval policy of `never` a call went unasked where Atlas was gone or silent for 5 seconds, a delete of a concept among them. The hook reads from the report itself that nobody is asked, and refuses there. While Atlas answers, nothing changes.
+- 2026-12-27: a new start of Codex ends what its agent had left running, as `pnpm dev`, and the panel only said that Codex started again. It now says that work was ended, as it does for Stop.
+- 2026-12-27: the talks that are only read for a task are counted apart from those of the panels. Opening twelve stopped tasks took the conversation of a panel at rest.

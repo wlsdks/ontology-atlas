@@ -21,11 +21,11 @@ use super::tests::panel::PanelDesk;
 use super::tests::{act, until};
 
 impl PanelDesk {
-    fn of(&self, fix: Option<&str>) -> Value {
+    pub(super) fn of(&self, fix: Option<&str>) -> Value {
         json!({ "folder": self.vault(), "fix": fix })
     }
 
-    fn list(&self, of: &Value) -> Vec<Value> {
+    pub(super) fn list(&self, of: &Value) -> Vec<Value> {
         let of = serde_json::from_value(of.clone()).unwrap();
         let budget = Budget::of(std::time::Duration::from_secs(5));
         let told = Fetches::<PanelTalks>::fetch(&self.reads, of, &budget).unwrap();
@@ -34,7 +34,7 @@ impl PanelDesk {
         told["talks"].as_array().unwrap().clone()
     }
 
-    fn shows(&self, of: &Value, id: &Value) -> Option<Value> {
+    pub(super) fn shows(&self, of: &Value, id: &Value) -> Option<Value> {
         let panel = json!({ "kind": "of-the-folder" });
         Some(self.shows_in(&panel, of, id)?["terminal"].clone())
     }
@@ -48,7 +48,7 @@ impl PanelDesk {
     }
 
     /// Opened, answered, and at rest long enough for its line to stand.
-    fn said(&self, asked: &Value) -> Value {
+    pub(super) fn said(&self, asked: &Value) -> Value {
         let terminal = self.opens(asked).unwrap()["terminal"].clone();
         self.waits("an answer", &terminal, |view| {
             view.stands == TalkStanding::Answered

@@ -908,5 +908,19 @@ kind = "scratch"
 place = "scratch"
 path = "atlas-receipts-<name>/written.jsonl"
 owner = "vault_archives::turn_keeper::receipts"
-written_by = ["ReceiptsFile::create"]
+written_by = ["ReceiptsFile::create_in"]
+kind = "scratch"
+
+[[file]]
+place = "scratch"
+path = "atlas-receipts-<name>/in-use"
+owner = "vault_archives::turn_keeper::receipts"
+written_by = ["marked_in_use"]
+kind = "scratch"
+
+[[file]]
+place = "scratch"
+path = "atlas-receipts-<name>/in-use-soon"
+owner = "vault_archives::turn_keeper::receipts"
+written_by = ["marked_in_use"]
 kind = "scratch"

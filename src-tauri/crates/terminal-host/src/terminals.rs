@@ -25,7 +25,7 @@ use crate::hand_over::{HandedOver, clear_left};
 use crate::pseudo_terminal::{AtlasSide, Start, start};
 use crate::ruled_line::ruled_line;
 use crate::ruled_run::RuledRun;
-use crate::sending::{NotTyped, OwnMessage, Sent};
+use crate::sending::{HeldFrom, NotTyped, OwnMessage, Sent};
 use crate::talk::{Hand, HookDesk, HookDoor, OfWhat, Offers};
 use crate::work_folder::WorkFolder;
 use crate::{
@@ -400,10 +400,9 @@ impl Terminals {
         terminal.send(hooks, message)
     }
 
-    /// Holds the terminal's agent to `limit`, for all it does from here on. Says whether it does.
-    pub fn hold(&self, id: &str, limit: TurnLimit) -> bool {
-        let terminal = self.find(id).ok();
-        terminal.is_some_and(|one| one.hooks().is_some_and(|hooks| hooks.hold(limit)))
+    /// Holds the terminal's agent to `limit`, for all it does from here on. `None` where nothing does.
+    pub fn hold(&self, id: &str, limit: TurnLimit) -> Option<HeldFrom> {
+        self.find(id).ok()?.hooks()?.hold(limit)
     }
 
     /// Has the terminal's agent stop its turn, by one Escape.

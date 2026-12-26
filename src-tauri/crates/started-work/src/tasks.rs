@@ -100,8 +100,8 @@ pub struct Ask {
 
 /// What the agents of the tasks say, one conversation for each terminal, held for whoever shows them.
 pub trait Talks: Send + Sync {
-    /// As [`HearsTalk`] has them, for a terminal of `task`.
-    fn opened(&self, task: Uuid, terminal: &str);
+    /// As [`HearsTalk`] has them, for a terminal of `task`, whose agent works in `folder`.
+    fn opened(&self, task: Uuid, terminal: &str, folder: &Path);
     fn hear(&self, task: Uuid, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant>;
 
     fn forgotten(&self, task: Uuid, terminal: &str);
@@ -256,10 +256,11 @@ impl StartedWork {
         let _ = self.talks.set(talks);
     }
 
-    fn talk_of(&self, task: Uuid) -> Option<Arc<dyn HearsTalk>> {
+    fn talk_of(&self, task: Uuid, folder: &Path) -> Option<Arc<dyn HearsTalk>> {
         let talks = Arc::clone(self.talks.get()?);
         Some(Arc::new(OfTask::new(
             task,
+            folder.to_path_buf(),
             talks,
             Arc::downgrade(&self.held),
         )))
@@ -603,7 +604,7 @@ impl StartedWork {
             way.conversation.start(session, message),
             Told {
                 status_line,
-                talk: self.talk_of(id),
+                talk: self.talk_of(id, &folder),
             },
         )?;
         let mut held = self.held();

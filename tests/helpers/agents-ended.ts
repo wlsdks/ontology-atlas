@@ -1,5 +1,6 @@
 import { openTalks } from '@/features/acp-session/model/talk/past-talks';
 import { earlyEnds } from '@/features/acp-session/model/turns/ended-early';
+import { undoneFiles } from '@/shared/lib/agent-undo/files-undone';
 import { openingLedger } from '@/widgets/acp-chat-panel/model/opening-ledger';
 
 /**
@@ -13,4 +14,5 @@ export async function agentsEnded(): Promise<void> {
   earlyEnds.reset();
   openTalks.reset();
   openingLedger.reset();
+  undoneFiles.reset();
 }

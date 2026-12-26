@@ -40,6 +40,7 @@ struct CallWritten {
     tool_input: Value,
     tool_response: Option<Value>,
     cwd: Option<String>,
+    permission_mode: Option<String>,
 }
 
 #[derive(Default, Deserialize)]
@@ -152,7 +153,7 @@ impl CallWritten {
             id: named_well(self.tool_use_id)?,
             returned: self.tool_response.map(as_read),
             wrote: None,
-            mode: None,
+            mode: named_well(self.permission_mode),
             folder: self.cwd,
             server_from: None,
             is_of_the_run: is_of_a_server(&self.tool_name),
@@ -213,10 +214,11 @@ mod tests {
             panic!("its calls are told");
         };
         assert_eq!(call.by.agent_id.as_deref(), Some("h1"));
+        assert_eq!(call.mode.as_deref(), Some("bypassPermissions"));
     }
 
     #[test]
-    fn a_mode_that_codex_made_up_for_others_is_not_told() {
+    fn a_mode_that_codex_made_up_for_others_is_not_told_of_the_conversation() {
         let named = named(&told("UserPromptSubmit", &json!({ "prompt": "look" })));
         assert_eq!(named.mode, None);
         let session = named.session.unwrap();

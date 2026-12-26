@@ -36,7 +36,9 @@ pub use tasks::{
     Ask, EndedTask, NotSettled, OwnStatusLine, Settings, Standing, StartedWork, Talks, TaskEnd,
     TaskFolder, TaskFolders, signed_in,
 };
-pub use terminal_host::{Arrived, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size};
+pub use terminal_host::{
+    Arrived, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,
+};
 pub use what_came::{
     EndId, HowItEnded, ReportAsked, Settled, Since, StillRuns, WhatCame, WhyStopped,
 };

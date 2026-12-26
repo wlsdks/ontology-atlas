@@ -7,6 +7,9 @@ use super::patch;
 use super::step::{PATCH, plain};
 use crate::calls::{FilesOfACall, ReadsCalls, TextOf};
 
+/// The mode its hooks name under an approval policy of `never` (`hook_permission_mode` in `hook_runtime.rs`).
+const ASKS_NOBODY: &str = "bypassPermissions";
+
 /// By its hooks (`rust-v0.180.0`, `codex-rs/core/src/tools`).
 #[derive(Debug, Clone, Copy)]
 pub struct CallsOfCodex;
@@ -70,9 +73,17 @@ impl ReadsCalls for CallsOfCodex {
         AgentAsks::ThePerson
     }
 
-    /// Its sandbox holds a patch and a command, and the tools of Atlas are set to ask. What another server does
-    /// neither of them sees.
+    /// Its sandbox holds a patch and a command. What another server does it does not see.
     fn holds_by_itself(&self, does: CallDoes) -> bool {
         does != CallDoes::NotKnown
+    }
+
+    /// It asks before a tool that says of itself that it takes something away. One that reads says that it does
+    /// not, wherever it reads, and under an approval policy of `never` nobody is asked.
+    fn asks_before_ours(&self, does: CallDoes, mode: Option<&str>) -> AgentAsks {
+        match mode {
+            Some(mode) if does == CallDoes::Writes && mode != ASKS_NOBODY => AgentAsks::ThePerson,
+            _ => AgentAsks::Nobody,
+        }
     }
 }

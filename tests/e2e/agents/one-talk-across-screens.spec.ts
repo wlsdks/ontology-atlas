@@ -82,9 +82,9 @@ test('a chat opened in the Library ends the agent of the talk at rest, whose nex
   await expect(panel(page).locator('[data-acp-entry="user"]')).toHaveCount(2);
   const { calls } = await map.harness.snapshot(page);
   const loaded = calls.filter(({ method }) => method === 'session/load').at(-1);
-  const asked = calls.filter(({ method }) => method === 'session/prompt').map(({ params }) => (params as { sessionId: string }).sessionId);
-  expect(asked).toHaveLength(2);
-  expect(asked[1]).toBe((loaded?.params as { sessionId: string }).sessionId);
+  const asked = calls.filter(({ method }) => method === 'session/prompt').map(({ params }) => (params as { params: { sessionId: string } }).params.sessionId);
+  expect(asked).toEqual([expect.any(String), expect.any(String)]);
+  expect(asked[1]).toBe((loaded?.params as { params: { sessionId: string } }).params.sessionId);
   expect(asked[1], 'the same conversation').toBe(asked[0]);
 });
 

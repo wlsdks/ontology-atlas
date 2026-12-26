@@ -9,13 +9,16 @@ use std::path::Path;
 use agent_talk::TurnLimit;
 
 use super::{Door, HookDoor, locked};
+use crate::sending::HeldFrom;
 use crate::talk::hook::LIMIT;
 
 impl HookDoor {
-    /// Holds the conversation to `limit` from here on, in the place of the one before. Says whether it does.
-    pub(crate) fn hold(&self, limit: TurnLimit) -> bool {
+    /// Holds the conversation to `limit` from here on, in the place of the one before. `None` where nothing does.
+    pub(crate) fn hold(&self, limit: TurnLimit) -> Option<HeldFrom> {
         let mut door = locked(&self.door);
-        door.limits.hold(limit) && door.end.is_none() && door.mark_limits(&self.folder).is_ok()
+        let held_from = door.limits.hold(limit);
+        let is_marked = door.end.is_none() && door.mark_limits(&self.folder).is_ok();
+        is_marked.then_some(held_from)
     }
 }
 

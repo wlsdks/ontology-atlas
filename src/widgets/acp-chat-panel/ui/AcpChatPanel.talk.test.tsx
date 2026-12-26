@@ -376,3 +376,28 @@ describe('a panel over Claude Code in a terminal', () => {
     expect(screen.getByTestId('acp-chat-panel')).not.toHaveTextContent('Claude Agent');
   });
 });
+
+describe('a choice pressed in the row under the box', () => {
+  const pick = async (list: string, option: string | RegExp) => {
+    fireEvent.click(screen.getByTestId(list));
+    fireEvent.click(await screen.findByRole('option', { name: option }));
+  };
+
+  it('plans alone from the next message on, before the first one and after another', async () => {
+    const talk = await openTalkPanel();
+    await pick('acp-chat-mode', /modeName\.plan/);
+    await waitFor(() => expect(screen.getByTestId('acp-chat-mode')).toHaveTextContent('modeName.plan'));
+    say('Plan it.');
+    await waitFor(() => expect(talk.did.opened).toHaveLength(1));
+    expect(talk.did.opened[0]).toMatchObject({ mode: 'plan' });
+  });
+
+  it('plans alone after a turn that is over', async () => {
+    const talk = await working();
+    await act(async () => talk.finish());
+    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    await pick('acp-chat-mode', /modeName\.plan/);
+    await waitFor(() => expect(talk.did.ended).toEqual(['terminal-1']));
+    await waitFor(() => expect(screen.getByTestId('acp-chat-mode')).toHaveTextContent('modeName.plan'));
+  });
+});

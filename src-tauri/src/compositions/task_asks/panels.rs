@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use super::kept_talks::{self, KeptTalk};
 use super::operations::TalkOpened;
+use super::program_of_talk::ProgramOfTalk;
 
 /// Beside those whose words are still held. The oldest of the others is forgotten first: it is found again by its
 /// line, under the id of the conversation and no other.
@@ -27,6 +28,7 @@ pub(crate) struct Panels {
 pub(crate) struct PanelTalk {
     pub(crate) folder: PathBuf,
     pub(crate) run: RunKind,
+    pub(crate) program: ProgramOfTalk,
     /// The name of Atlas's server. The agent that goes on finds the same tools by it.
     pub(crate) atlas_server: String,
     lines: Lines,
@@ -184,6 +186,7 @@ impl PanelTalk {
         Self {
             folder,
             run,
+            program: line.program,
             atlas_server: line.atlas_server.clone(),
             lines,
             now: Mutex::new(Now {

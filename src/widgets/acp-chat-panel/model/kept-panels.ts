@@ -259,12 +259,13 @@ const requestWaits = (panel: KeptPanel) => keptPanels.waitingRequests(panel.key,
 const wantedFolders = new Map<symbol, { key: string; folder: string }>();
 
 /** Whether another conversation of its folder is open, at work or about to be, for which this one's agent gives way. */
-function isFolderWanted({ key, props: { vaultRoot } }: KeptPanel): boolean {
+function isFolderWanted(panel: KeptPanel): boolean {
+  const { key, props: { vaultRoot } } = panel;
   if (!vaultRoot) return false;
   return panels.some((other) => other.key !== key && other.props.vaultRoot === vaultRoot
     && (other.busy || other.withdraw !== null || (other.seated && other.props.sessionEnabled !== false)))
     || folderHolds.read().some((hold) => hold.key !== key && hold.folder === vaultRoot)
-    || [...wantedFolders.values()].some((wanted) => wanted.key !== key && wanted.folder === vaultRoot);
+    || wantsFolderOf(panel);
 }
 
 /** Drops a panel no screen shows once nothing keeps it. */
@@ -415,6 +416,18 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
 export function leftAtRest(panel: KeptPanel): boolean {
   if (panel.seated || panel.held || panel.busy || panel.withdraw !== null) return false;
   return !panel.stands || (!requestWaits(panel) && isFolderWanted(panel));
+}
+
+const wantsFolderOf = ({ key, props: { vaultRoot } }: KeptPanel) => [...wantedFolders.values()].some((wanted) => wanted.key !== key && wanted.folder === vaultRoot);
+
+/** Whether a screen beside it has words to send in its folder through another conversation. */
+export const isAwaitedOnShow = (panel: KeptPanel): boolean => panel.seated && !panel.busy && wantsFolderOf(panel);
+
+/** Another conversation on show that is at rest in the folder and left a command running there, or perhaps one. */
+export function restsWithCommand(key: string, vaultRoot: string | null): KeptPanel | null {
+  if (!vaultRoot) return null;
+  return panels.find((panel) => panel.key !== key && panel.seated && !panel.busy && panel.withdraw === null
+    && panel.staysFor !== null && panel.props.vaultRoot === vaultRoot) ?? null;
 }
 
 /** No screen shows it, and it stays only until it knows of its agent: what was to be sent went back to the person. */

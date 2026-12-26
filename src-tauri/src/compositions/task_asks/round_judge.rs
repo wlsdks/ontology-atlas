@@ -13,7 +13,7 @@ use crate::library::page_write_judgement::{a_round_may_leave, is_from_a_service}
 use crate::turn_keeper::{TextThere, text_there};
 
 use super::operations::RoundChanges;
-use super::service_tool::{name_at_its_server, says_that_it_only_reads};
+use super::service_tool::ServiceTool;
 
 pub(super) const OF_A_SERVER: &str = "mcp__";
 /// They look at nothing in the folder: at the web, at what the person would say, or at a server's own files.
@@ -136,7 +136,8 @@ impl RoundRules {
     }
 
     fn reads_a_service(&self, call: &CallToJudge<'_>) -> bool {
-        name_at_its_server(call.tool, &self.connectors).is_some_and(says_that_it_only_reads)
+        ServiceTool::of(call.tool, &self.connectors)
+            .is_some_and(|tool| tool.says_that_it_only_reads())
     }
 
     fn may_leave(&self, call: &CallToJudge<'_>, lands: &Path) -> bool {

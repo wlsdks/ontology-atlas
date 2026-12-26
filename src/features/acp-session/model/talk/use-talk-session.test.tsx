@@ -543,7 +543,7 @@ describe('what a message lets the agent do', () => {
 
   it('ends the terminal where nobody says that the stricter limit holds, and the next one begins with it', async () => {
     const { talk, now, sent } = await working();
-    talk.next.isHeld = false;
+    talk.next.isHeld = 'not-held';
     await act(async () => writeAskBeforeEveryWrite(true));
     await act(async () => { await sent; });
     await waitFor(() => expect(talk.did.ended).toEqual(['terminal-1']));
@@ -558,7 +558,7 @@ describe('what a message lets the agent do', () => {
     const { talk } = await working({ asksEachWrite: false });
     await act(async () => writeAskBeforeEveryWrite(true));
     await waitFor(() => expect(talk.did.held).toHaveLength(1));
-    talk.next.isHeld = false;
+    talk.next.isHeld = 'not-held';
     await act(async () => writeAskBeforeEveryWrite(false));
     await waitFor(() => expect(talk.did.held).toHaveLength(2));
     expect(talk.did.ended).toEqual([]);
@@ -965,6 +965,20 @@ describe('a conversation of before', () => {
       await waitFor(() => expect(now().sessionId).toBe('c-8'));
       expect(now().talk!.terminal).toBe('terminal-8');
       expect([talk.did.ended, onWorkEnded.mock.calls]).toEqual([['terminal-7'], [[true]]]);
+    });
+
+    it('is told on show while an answer is written beside it, and its end leaves the conversation as it stands', async () => {
+      const talk = standinTalk();
+      talk.next.leftRunning = { kind: 'commands', names: ['vite'] };
+      talk.keep(...running('c-8', 'terminal-8'));
+      const { now } = await panel({ resumeLatest: true, isFolderWanted: true }, talk);
+      await waitFor(() => expect(now().staysFor).toMatchObject({ work: 'running', commands: ['vite'] }));
+      expect(talk.did.ended).toEqual([]);
+      const rows = now().events.length;
+      await act(async () => now().staysFor!.end());
+      expect(talk.did.ended).toEqual(['terminal-8']);
+      expect(now()).toMatchObject({ status: 'ready', sessionId: 'c-8', staysFor: null });
+      expect(now().events).toHaveLength(rows);
     });
 
     it('is ended once where its own panel is ending it, and not told of as unseen', async () => {

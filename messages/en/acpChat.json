@@ -254,6 +254,7 @@
   "composerPlaceholderSubject": "Ask about {subject}, or give it a task",
   "startingSuggestions": "Good first requests",
   "composerHint": "Enter to send · ⇧Enter for a new line",
+  "filesUndone": "I undid your changes to {files}{more, plural, =0 {} one { and # more file} other { and # more files}}. Look at them again before you rely on them.",
   "composerWaits": "You can send this when the answer ends",
   "history": "Past chats",
   "historyUnreadable": "Could not read past chats from the agent.",
@@ -781,7 +782,8 @@
       "mayNotHaveArrived": "Atlas does not know whether its answer reached {program} in time for this: {target}. Look at what became of it.",
       "notSeen": "Atlas could not read this call, so {program} asked instead: {target}. If it changed a file, undo may not cover that.",
       "stepFailed": "Reason: {reason}",
-      "unseenEnded": "Atlas ended a chat that still ran in this folder while no screen showed it: {target}. What it had done stays."
+      "unseenEnded": "Atlas ended a chat that still ran in this folder while no screen showed it: {target}. What it had done stays.",
+      "beganAgain": "{program} started again, because what it may do has changed and it takes that only from its start. The conversation goes on."
     },
     "notBegun": {
       "no-program": "{program} was not found on this computer. Install it, then try again.",
