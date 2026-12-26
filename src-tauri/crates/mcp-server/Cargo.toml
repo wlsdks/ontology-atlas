@@ -11,7 +11,7 @@ publish = false
 kind = "program"
 domain = "shared"
 # A program states what it reaches outside at any depth, through whichever crate.
-stands_on = ["confined-files", "hardened-git", "rayon", "uuid"]
+stands_on = ["confined-files", "hardened-git", "machine-calls", "rayon", "uuid"]
 
 [lib]
 name = "mcp_server"
