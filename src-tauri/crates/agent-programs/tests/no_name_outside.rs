@@ -1,4 +1,4 @@
-//! T13 (`docs/architecture/ai-extension.md` 6): the turn engine and the judge name no agent
+//! T13 (`docs/architecture/ai-extension.md` 6): the turn engine, the judge and the host of terminals name no agent
 //! program, nor a field only one of them sends. The app crate, `agent-setup`, `agent-hosting` and the page still
 //! do in the files listed here, a list that only shrinks.
 #![expect(
@@ -58,18 +58,19 @@ fn sources(folder: &Path, endings: &[&str]) -> Vec<PathBuf> {
 }
 
 #[test]
-fn no_source_of_the_engine_or_the_judge_names_a_program() {
+fn no_source_of_the_engine_the_judge_or_the_terminal_host_names_a_program() {
     let mut found = Vec::new();
     for folder in [
         concat!(env!("CARGO_MANIFEST_DIR"), "/../turn-engine/src"),
         concat!(env!("CARGO_MANIFEST_DIR"), "/../turn-judge/src"),
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../terminal-host/src"),
     ] {
         let folder = fs::canonicalize(folder).expect("the crate's source");
         let files = sources(&folder, &["rs"]);
         assert!(files.len() > 5, "only {files:?} was read");
         for file in files {
             let source = fs::read_to_string(&file).expect("a source file");
-            found.extend(offences(&file.display().to_string(), &source));
+            found.extend(offences(&file.display().to_string(), shipped(&source)));
         }
     }
     assert_eq!(found, Vec::<String>::new());
@@ -105,9 +106,14 @@ const STILL_NAMES_ONE: &[&str] = &[
     "src/widgets/vault-agent-panel/ui/AgentChooseConnection.tsx",
 ];
 
-/// Whether shipped lines, those before a file's own tests, hold a program's id as a word of the code.
+/// The lines before a file's own tests.
+fn shipped(source: &str) -> &str {
+    source.split("\nmod tests {").next().unwrap_or_default()
+}
+
+/// Whether shipped lines hold a program's id as a word of the code.
 fn compares_an_id(source: &str) -> bool {
-    let shipped = source.split("\nmod tests {").next().unwrap_or_default();
+    let shipped = shipped(source);
     PROGRAMS.iter().any(|program| {
         ['"', '\'']
             .iter()

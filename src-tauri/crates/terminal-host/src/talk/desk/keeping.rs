@@ -1,5 +1,5 @@
 //! Has what a turn changes kept, on a thread of the terminal's own: a copy of a large folder takes a while,
-//! and neither the thread that hears every terminal nor Claude Code may wait for it for long.
+//! and neither the thread that hears every terminal nor the agent may wait for it for long.
 
 use std::collections::BTreeMap;
 use std::io;

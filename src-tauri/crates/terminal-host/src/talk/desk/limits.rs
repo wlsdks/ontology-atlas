@@ -1,23 +1,20 @@
 //! What each message and the whole conversation is held to, and which of it holds for the next call.
 
+use agent_talk::program::TalkProgram;
 use agent_talk::{RunsOn, TurnLimit};
 use uuid::Uuid;
 
 use crate::sending::{OwnMessage, squeezed};
 use crate::talk::drawn_line::reads_as;
 
-/// Claude Code tells itself of what ran in the background in a prompt of its own, and goes on with the work of
-/// the message before.
-const ITS_OWN_PROMPT: &str = "<task-notification>";
-
-#[derive(Default)]
 pub(super) struct Limits {
+    program: &'static dyn TalkProgram,
     of_the_talk: TurnLimit,
     /// Of the message that is worked on, and once that is done until the next one: what it left running goes on.
     of_the_message: TurnLimit,
     given: Vec<Given>,
     works: bool,
-    /// What the messages are held to that came in after a call last ended: Claude Code begins with them once
+    /// What the messages are held to that came in after a call last ended: the agent begins with them once
     /// it is done, and tells nothing of that.
     of_those_that_wait: Option<TurnLimit>,
 }
@@ -43,10 +40,14 @@ enum IsGiven {
 }
 
 impl Limits {
-    pub(super) fn of(of_the_talk: TurnLimit) -> Self {
+    pub(super) fn of(program: &'static dyn TalkProgram, of_the_talk: TurnLimit) -> Self {
         Self {
+            program,
             of_the_talk,
-            ..Self::default()
+            of_the_message: TurnLimit::default(),
+            given: Vec::new(),
+            works: false,
+            of_those_that_wait: None,
         }
     }
 
@@ -83,9 +84,9 @@ impl Limits {
         self.given.retain(|one| one.how != IsGiven::LeftStanding);
     }
 
-    /// Claude Code took a message in, as it tells.
+    /// The agent took a message in, as it tells.
     pub(super) fn prompt(&mut self, text: &str) {
-        if text.trim_start().starts_with(ITS_OWN_PROMPT) {
+        if self.program.is_its_own_prompt(text) {
             self.works = true;
             return;
         }
@@ -102,13 +103,14 @@ impl Limits {
     /// Of two that read the same, the stricter one.
     fn taken(&mut self, text: &str) -> Option<TurnLimit> {
         let text = squeezed(text);
-        let fits = |one: &Given| one.how == IsGiven::Command || reads_as(&text, &one.text);
+        let fits =
+            |one: &Given| one.how == IsGiven::Command || reads_as(self.program, &text, &one.text);
         let fitting = self.given.iter().enumerate().filter(|(_, one)| fits(one));
         let (place, _) = fitting.max_by_key(|(_, one)| one.limit)?;
         Some(self.given.remove(place).limit)
     }
 
-    /// Claude takes what waits as a call of the conversation ends.
+    /// The agent takes what waits as a call of the conversation ends.
     pub(super) fn call_ended(&mut self) {
         self.of_those_that_wait = None;
     }
@@ -147,6 +149,12 @@ impl Limits {
 mod tests {
     use super::*;
     use TurnLimit::{AsksEachWrite, Follows, ReadsOnly};
+
+    impl Default for Limits {
+        fn default() -> Self {
+            Self::of(&agent_programs::ClaudeCode, Follows)
+        }
+    }
 
     fn message(text: &str, limit: TurnLimit) -> OwnMessage {
         OwnMessage::new(Uuid::new_v4(), text)
@@ -258,7 +266,7 @@ mod tests {
 
     #[test]
     fn the_limit_of_the_whole_talk_holds_beside_each_message() {
-        let mut limits = Limits::of(AsksEachWrite);
+        let mut limits = Limits::of(&agent_programs::ClaudeCode, AsksEachWrite);
         limits.prompt("write");
         assert_eq!(limits.now(), AsksEachWrite);
         limits.give(&message("look", ReadsOnly));

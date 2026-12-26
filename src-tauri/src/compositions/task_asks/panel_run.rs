@@ -315,6 +315,7 @@ pub(crate) fn prepare(
         of.conversation,
     );
     Ok(RuledRun {
+        program: &agent_programs::ClaudeCode,
         start,
         message: asked.message.as_str().to_owned(),
         instructions: (!instructions.is_empty()).then(|| instructions.join("\n\n")),

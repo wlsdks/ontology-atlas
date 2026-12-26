@@ -2,6 +2,8 @@ use std::fs;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
+use agent_programs::ClaudeCode;
+
 use super::*;
 use crate::talk::{HookDesk, OfWhat, Offers};
 use crate::work_folder::WorkFolder;
@@ -32,6 +34,23 @@ impl crate::HearsTalk for Nobody {
     }
 
     fn forgotten(&self, _: &str) {}
+}
+
+/// The status line that the settings name.
+fn command(figures: &Path, account: &Path, own: Option<&str>) -> Option<String> {
+    let handed = ClaudeCode.handed(ToHandOver {
+        rules: Map::new(),
+        hooks: None,
+        status_line: Some(StatusLineOf {
+            figures,
+            account: Some(account),
+            home: Path::new("/home"),
+            own,
+        }),
+        servers: None,
+    })?;
+    let settings: Value = serde_json::from_slice(&handed.settings).ok()?;
+    Some(settings["statusLine"]["command"].as_str()?.to_owned())
 }
 
 const NOBODY_LISTENS: Option<Opens> = None;
@@ -183,8 +202,14 @@ fn only_the_person_reads_the_folder_and_only_what_a_crash_left_is_cleared() {
         own: None,
         tell: std::sync::Arc::new(|_| {}),
     };
-    let (held, (_, file)) =
-        HandedOver::new(Some(&line), NOBODY_LISTENS, None, Path::new("/home")).unwrap();
+    let (held, (_, file)) = HandedOver::new(
+        &ClaudeCode,
+        Some(&line),
+        NOBODY_LISTENS,
+        None,
+        Path::new("/home"),
+    )
+    .unwrap();
     let file = std::path::PathBuf::from(&file);
     let folder = file.parent().unwrap();
     let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
@@ -257,6 +282,7 @@ fn what_no_plan_can_say_is_not_told() {
 
 fn of_a_terminal() -> OfWhat {
     OfWhat {
+        program: &ClaudeCode,
         terminal: "t".into(),
         work: WorkFolder::of(Path::new("/work")),
         atlas_server: None,
@@ -282,6 +308,7 @@ fn whoever_types_never_waits_for_the_figures_to_be_told() {
     };
     let home = tempfile::tempdir().unwrap();
     let (held, (_, file)) = HandedOver::new(
+        &ClaudeCode,
         Some(&line),
         Some(|folder: &Path| HookDesk::new()?.open(folder, of_a_terminal(), Arc::new(Nobody))),
         None,

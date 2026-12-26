@@ -1,7 +1,6 @@
-//! What Claude Code is handed for one run: a settings file, which it puts over the person's settings field
-//! by field. It names a status line, which takes the four figures of how much of a plan is used and then
-//! runs the person's own on the same data, so only the command is Atlas's; and the hooks that report the
-//! conversation ([`crate::talk`]), which run beside theirs.
+//! What an agent is handed for one run, as its program words it: the settings, with the status line that
+//! takes the figures of how much of a plan is used and the hooks that report the conversation
+//! ([`crate::talk`]), and what stands beside them.
 //!
 //! The file, the figures and the hooks' socket are in a folder of the terminal's own, which only this
 //! account can open and which goes with the terminal.
@@ -15,12 +14,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use serde_json::{Map, Value, json};
+use agent_talk::program::{FilesOfRun, Handed, StatusLineOf, TalkProgram, ToHandOver};
+use serde_json::{Map, Value};
 use tempfile::TempDir;
 
-use crate::composed_folder::composed;
 use crate::opening::{Limit, StatusLine, Tell, Usage};
-use crate::own_claude::{CLAUDE_ITSELF, what_is_on_the_path, whose};
 use crate::ruled_run::RuledRun;
 use crate::talk::HookDoor;
 
@@ -29,66 +27,17 @@ const FOLDER_PREFIX: &str = "atlas-run-";
 const EARLIER_PREFIX: &str = "atlas-status-line-";
 const SETTINGS_FILE: &str = "settings.json";
 /// The servers of a [`RuledRun`], with what they are reached by. It is in this folder alone.
-pub(crate) const SERVERS_FILE: &str = "servers.json";
-pub(crate) const INSTRUCTIONS_FILE: &str = "instructions.txt";
+const SERVERS_FILE: &str = "servers.json";
+const INSTRUCTIONS_FILE: &str = "instructions.txt";
 const FIGURES: &str = "figures";
 const LONGEST_FIGURES: u64 = 200;
 /// No window is longer than a week, and the clocks of two computers differ.
 const LONGEST_WINDOW: Duration = Duration::from_hours(8 * 24);
-/// Claude Code draws its status line within a second of its start.
+/// A program draws its status line within a second of its start.
 const DRAWN_BY: Duration = Duration::from_secs(10);
 
 /// The line's variable for the settings file.
 pub(crate) const SETTINGS: &str = "ATLAS_SETTINGS";
-
-/// Whether the file is handed over: only where Claude Code itself opens. Of two settings it takes the
-/// last, so one the person brings would be lost, and what it forbids with it. On the terminal's own
-/// account no startup file may have named a folder either, whose status line Atlas did not read.
-pub(crate) fn decides(has_account: bool) -> String {
-    let whose = if has_account {
-        what_is_on_the_path()
-    } else {
-        whose()
-    };
-    format!(
-        r#"atlas_settings=; [ "{whose}" = {CLAUDE_ITSELF} ] && atlas_settings=$ATLAS_SETTINGS; unset ATLAS_SETTINGS; "#
-    )
-}
-pub(crate) const OPTION: &str = r#" ${atlas_settings:+"--settings=$atlas_settings"}"#;
-
-/// Reads the data in the shell itself, as a program for each figure would run several times a second.
-/// A `"` inside a text of the data has a `\` before it, so none of these names is found in one.
-///
-/// The person's line gets the data first, to the last byte, and never waits. A line that reads none of it
-/// ends that `printf`, in a shell of its own: this one would write what is left into the figures. Each figure is cut to digits and a point. They
-/// are written when they are new, or when the conversation grew since: a line that is drawn again and
-/// again without an answer must not make them look fresh. Nothing is written of a conversation outside the
-/// account's folder: the person's shell opened another account than Atlas shows.
-const TAKES: &str = r#"exec 2>/dev/null; atlas_data=$(/bin/cat; echo .); atlas_data=${atlas_data%.}; (printf '%s' "$atlas_data"); umask 077
-atlas_figure() { atlas_part=${atlas_data#*"\"$1\":{"}; [ "$atlas_part" != "$atlas_data" ] || atlas_part=; atlas_part=${atlas_part%%\}*}; atlas_one=${atlas_part#*"\"$2\":"}; [ "$atlas_one" != "$atlas_part" ] || atlas_one=; atlas_one=${atlas_one%%[!0-9.]*}; atlas_new="$atlas_new ${atlas_one:--}"; }
-case $atlas_data in
-*'"rate_limits":{'*) atlas_new=figures; atlas_figure five_hour used_percentage; atlas_figure five_hour resets_at; atlas_figure seven_day used_percentage; atlas_figure seven_day resets_at ;;
-*'"total_api_duration_ms":0,'*) atlas_new=waiting ;;
-*) atlas_new=none ;;
-esac
-case $atlas_data in *"\"transcript_path\":\"$atlas_in/projects/"*) ;; *) exit ;; esac
-atlas_talk=${atlas_data#*'"transcript_path":"'}; atlas_talk=${atlas_talk%%'"'*}
-atlas_old=; IFS= read -r atlas_old < "$atlas_to"
-if [ "$atlas_new" != "$atlas_old" ] || [ ! -e "$atlas_talk" ] || [ "$atlas_talk" -nt "$atlas_to" ]; then printf '%s\n' "$atlas_new" > "$atlas_to"; fi"#;
-
-/// The two stand in a pipeline, so the person's command is read by the shell Claude Code gives it, with
-/// the data on its input, and its status is the line's. A command that shell cannot read fails alone.
-fn command(figures: &Path, account: &Path, own: Option<&str>) -> Option<String> {
-    let quoted = |text: &str| format!("'{}'", text.replace('\'', r"'\''"));
-    let figures = quoted(figures.to_str()?);
-    // As it stands within the data, without the two quotes around it.
-    let account = json!(composed(account)?).to_string();
-    let account = quoted(account.strip_prefix('"')?.strip_suffix('"')?);
-    let own = quoted(own.unwrap_or(":"));
-    Some(format!(
-        "{{ atlas_to={figures}; atlas_in={account}; {TAKES}\n}} | eval {own}"
-    ))
-}
 
 struct Held {
     figures: PathBuf,
@@ -98,11 +47,25 @@ struct Held {
     _folder: TempDir,
 }
 
-/// What the folder holds beside what Atlas always puts there.
-#[derive(Default)]
-struct Contents {
-    settings: Map<String, Value>,
-    beside: Vec<(&'static str, Vec<u8>)>,
+pub(crate) fn files_of(run: &RuledRun) -> FilesOfRun {
+    FilesOfRun {
+        settings: SETTINGS_FILE,
+        servers: SERVERS_FILE,
+        instructions: run.instructions.as_ref().map(|_| INSTRUCTIONS_FILE),
+    }
+}
+
+/// What a run brings that no other one has.
+struct Own<'a> {
+    rules: Map<String, Value>,
+    servers: Option<&'a Map<String, Value>>,
+    instructions: Option<&'a str>,
+}
+
+#[derive(Clone, Copy)]
+struct OpensIn<'a> {
+    account: Option<&'a Path>,
+    home: &'a Path,
 }
 
 pub(crate) struct HandedOver {
@@ -119,8 +82,9 @@ pub(crate) struct HandedOver {
 }
 
 impl HandedOver {
-    /// The variable is for the shell whose line has [`decides`].
+    /// The variable is for the shell whose line looks for the settings.
     pub(crate) fn new(
+        program: &dyn TalkProgram,
         line: Option<&StatusLine>,
         hear: Option<impl FnOnce(&Path) -> io::Result<HookDoor>>,
         account: Option<&Path>,
@@ -129,8 +93,13 @@ impl HandedOver {
         if line.is_none() && hear.is_none() {
             return Err(io::ErrorKind::NotFound.into());
         }
-        let opens_in = account.map_or_else(|| home.join(".claude"), Path::to_path_buf);
-        Self::filled(own_folder()?, Contents::default(), line, hear, &opens_in)
+        let own = Own {
+            rules: Map::new(),
+            servers: None,
+            instructions: None,
+        };
+        let at = OpensIn { account, home };
+        Self::filled(program, own_folder()?, own, line, hear, at)
     }
 
     /// The same for a run whose rules stand in the file. Without the rules, the servers or the hooks it must
@@ -143,18 +112,16 @@ impl HandedOver {
     ) -> io::Result<(Self, (&'static str, OsString))> {
         let folder = own_folder()?;
         let spelled = [folder.path().to_path_buf(), folder.path().canonicalize()?];
-        let rules = (run.rules)(&spelled).ok_or(io::ErrorKind::InvalidFilename)?;
-        let servers = json!({ "mcpServers": run.servers.0 });
-        let mut beside = vec![(SERVERS_FILE, serde_json::to_vec(&servers)?)];
-        if let Some(instructions) = &run.instructions {
-            beside.push((INSTRUCTIONS_FILE, instructions.clone().into_bytes()));
-        }
-        let contents = Contents {
-            settings: rules,
-            beside,
+        let own = Own {
+            rules: (run.rules)(&spelled).ok_or(io::ErrorKind::InvalidFilename)?,
+            servers: Some(&run.servers.0),
+            instructions: run.instructions.as_deref(),
         };
-        let opens_in = home.join(".claude");
-        let made = Self::filled(folder, contents, line, Some(hear), &opens_in)?;
+        let at = OpensIn {
+            account: None,
+            home,
+        };
+        let made = Self::filled(run.program, folder, own, line, Some(hear), at)?;
         if made.0.hooks.is_none() {
             return Err(io::Error::other("nothing would hear the run"));
         }
@@ -162,38 +129,38 @@ impl HandedOver {
     }
 
     fn filled(
+        program: &dyn TalkProgram,
         folder: TempDir,
-        contents: Contents,
+        own: Own<'_>,
         line: Option<&StatusLine>,
         hear: Option<impl FnOnce(&Path) -> io::Result<HookDoor>>,
-        opens_in: &Path,
+        at: OpensIn<'_>,
     ) -> io::Result<(Self, (&'static str, OsString))> {
-        let Contents {
-            mut settings,
-            beside,
-        } = contents;
         let figures = folder.path().join(FIGURES);
-        if let Some(line) = line {
-            let command = command(&figures, opens_in, line.own.as_deref());
-            let command = command.ok_or(io::ErrorKind::InvalidFilename)?;
-            let line = json!({ "type": "command", "command": command });
-            settings.insert("statusLine".into(), line);
-        }
         // Without it the conversation is on the terminal alone, and all else is the same.
         let hooks = hear.and_then(|hear| hear(folder.path()).ok());
-        if let Some(door) = &hooks {
-            settings.insert("hooks".into(), door.hooks().clone().into());
-        }
-        if settings.is_empty() {
-            return Err(io::ErrorKind::NotFound.into());
-        }
+        let handed = program.handed(ToHandOver {
+            rules: own.rules,
+            hooks: hooks.as_ref().map(HookDoor::hooks),
+            status_line: line.map(|line| StatusLineOf {
+                figures: &figures,
+                account: at.account,
+                home: at.home,
+                own: line.own.as_deref(),
+            }),
+            servers: own.servers,
+        });
+        let Handed { settings, servers } = handed.ok_or(io::ErrorKind::NotFound)?;
         let file = folder.path().join(SETTINGS_FILE);
         let mut opened = new_file(&file)?;
         opened.try_lock()?;
-        opened.write_all(&serde_json::to_vec(&settings)?)?;
+        opened.write_all(&settings)?;
         // Only now: what a crash leaves without the settings is never cleared.
-        for (name, text) in beside {
-            new_file(&folder.path().join(name))?.write_all(&text)?;
+        if let Some(servers) = servers {
+            new_file(&folder.path().join(SERVERS_FILE))?.write_all(&servers)?;
+        }
+        if let Some(instructions) = own.instructions {
+            new_file(&folder.path().join(INSTRUCTIONS_FILE))?.write_all(instructions.as_bytes())?;
         }
         let variable = (SETTINGS, file.into_os_string());
         let handed_over = Self {
@@ -240,7 +207,7 @@ impl HandedOver {
         self.hooks.as_ref()
     }
 
-    /// Claude Code never drew this line, as where hooks are switched off, or was handed none.
+    /// The program never drew this line, as where hooks are switched off, or was handed none.
     pub(crate) fn is_silent(&self) -> bool {
         self.tell.is_none()
             || !self.has_told.load(Ordering::Relaxed) && self.since.elapsed() > DRAWN_BY

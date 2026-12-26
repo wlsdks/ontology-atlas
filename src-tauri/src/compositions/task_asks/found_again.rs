@@ -53,6 +53,7 @@ impl OfTheApp {
     ) -> Option<EarlierTalk<'a>> {
         let file = session.file.as_deref()?;
         (self.keeps_conversation)(file, folder).then_some(EarlierTalk {
+            program: &agent_programs::ClaudeCode,
             file,
             session: &session.name,
             folder,

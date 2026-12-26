@@ -18,6 +18,10 @@ doctest = false
 [dependencies]
 # The spelling of what a page is shown as it is.
 atlas-contract = { path = "../atlas-contract" }
+# What a tool answers about its sign-in, as the page reads it.
+serde = { version = "1", features = ["derive"] }
+# What a tool of an agent is given and what a run is handed, as the agent program writes them.
+serde_json = "1.0.157"
 
 [lints]
 workspace = true

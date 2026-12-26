@@ -240,7 +240,7 @@ impl JudgesCalls for JudgeOfPanel {
         };
         let does = of_it.does();
         let with_the_sources_asked_for = |goes| match goes {
-            Goes::AsClaudeCodeFinds | Goes::Unasked
+            Goes::AsTheProgramFinds | Goes::Unasked
                 if self.may_change_the_sources(call, does, file.as_ref()) =>
             {
                 Goes::OnlyAsked
@@ -250,7 +250,7 @@ impl JudgesCalls for JudgeOfPanel {
         let goes = match of_it.ruling(limit, &self.opened) {
             TalkRuling::LeftToTheAgent => self
                 .goes_of_the_fix(call, does, file.as_ref())
-                .unwrap_or(Goes::AsClaudeCodeFinds),
+                .unwrap_or(Goes::AsTheProgramFinds),
             TalkRuling::Goes => Goes::Unasked,
             TalkRuling::Asks => Goes::OnlyAsked,
             TalkRuling::HeldBack(why) => {

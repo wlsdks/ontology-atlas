@@ -766,7 +766,7 @@ their State in [detail/rulebook.md](detail/rulebook.md), section 7.
 | **T10** | every exception slug exists | an operation names a slug with no marker in the exception files, or a marker is named by nothing | the slug and the file to add it to |
 | **T11** | every adapter passes one suite | an agent program's adapter fails any case of the shared suite | the part and the case |
 | **T12** | every provider passes one suite | a provider's row and its goldens disagree | the row and the golden |
-| **T13** | no agent program or provider is named outside its crate | a program's id, a provider's id or a field only one program sends (`claudeCode`) appears in another crate, the judge and the turn engine included | "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero |
+| **T13** | no agent program or provider is named outside its crate | a program's id, a provider's id or a field only one program sends (`claudeCode`) appears in another crate, the judge, the turn engine and the host of terminals included | "ask the adapter: `program.conversation()`"; a ratchet until it reaches zero |
 | **T14** | a playbook names real operations | a shipped playbook names an operation the catalogue does not hold | the name and the nearest three real names |
 | **T15** | scaffolds match the budget | a scaffold's dry run lists more files than Q24 allows | the extra file |
 | **T16** | a new command is an operation | a command joins `generate_handler!`, or one joins `app_shell/`, whose commands need the window or the tray, without a line on its list | "declare it as an operation: `pnpm operation:new`" |

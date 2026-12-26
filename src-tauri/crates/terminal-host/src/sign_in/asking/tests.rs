@@ -5,10 +5,11 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
+use agent_programs::{ClaudeCode, Codex};
+use agent_talk::program::AgentProgram;
 use tempfile::TempDir;
 
 use super::*;
-use crate::sign_in::Tool;
 
 const PATIENCE: Duration = Duration::from_secs(20);
 const SHELLS: [&str; 2] = ["/bin/zsh", "/bin/bash"];
@@ -80,7 +81,7 @@ impl Home {
         }))
     }
 
-    fn ask(&self, tool: Tool) -> Answered {
+    fn ask(&self, tool: &'static dyn AgentProgram) -> Answered {
         let sign_ins = self.sign_ins(Limits::default());
         sign_ins.ask(&asked(tool, None), PATIENCE).unwrap()
     }
@@ -94,17 +95,17 @@ impl Drop for Home {
 }
 
 const CLAUDE_ASKED: Question = Question {
-    tool: Tool::Claude,
+    tool: &ClaudeCode,
     account: None,
     folder: None,
 };
 const CODEX_ASKED: Question = Question {
-    tool: Tool::Codex,
+    tool: &Codex,
     account: None,
     folder: None,
 };
 
-fn asked(tool: Tool, account: Option<&str>) -> Question {
+fn asked(tool: &'static dyn AgentProgram, account: Option<&str>) -> Question {
     let account = account.map(Into::into);
     Question {
         tool,
@@ -137,7 +138,7 @@ fn until(what: &str, holds: impl Fn() -> bool) {
 fn the_answer_is_what_the_person_s_own_shell_opens() {
     for shell in SHELLS {
         let home = Home::new(shell);
-        assert_eq!(home.ask(Tool::Claude), Answered::NoProgram, "{shell}");
+        assert_eq!(home.ask(&ClaudeCode), Answered::NoProgram, "{shell}");
 
         home.tool("claude", CLAUDE);
         let file = home.at("bin/claude").to_string_lossy().into_owned();
@@ -147,20 +148,20 @@ fn the_answer_is_what_the_person_s_own_shell_opens() {
             sign_in,
         };
         let plain = found(Some(file.clone()), at_work());
-        assert_eq!(home.ask(Tool::Claude), plain, "{shell}");
+        assert_eq!(home.ask(&ClaudeCode), plain, "{shell}");
 
         // Options that end a shell at the first error, and one that prints each line it runs.
         home.startup("echo loggedIn; false; set -eux");
-        assert_eq!(home.ask(Tool::Claude), plain, "{shell}");
+        assert_eq!(home.ask(&ClaudeCode), plain, "{shell}");
 
         home.startup("alias claude='ANTHROPIC_API_KEY=planted claude'");
         let key = SignIn::Key {
             name: Some("ANTHROPIC_API_KEY".into()),
         };
-        assert_eq!(home.ask(Tool::Claude), found(None, key.clone()), "{shell}");
+        assert_eq!(home.ask(&ClaudeCode), found(None, key.clone()), "{shell}");
 
         home.startup("export ANTHROPIC_API_KEY=planted");
-        let told = home.ask(Tool::Claude);
+        let told = home.ask(&ClaudeCode);
         assert_eq!(told, found(Some(file), key), "{shell}");
         assert!(!format!("{told:?}").contains("planted"));
     }
@@ -174,7 +175,7 @@ fn an_account_s_question_is_asked_in_its_folder_whatever_a_startup_file_names() 
         let folder = r#"'"$CLAUDE_CONFIG_DIR"'", "configDirectory": "'"$CLAUDE_CONFIG_DIR"'"#;
         home.claude_that_says("sam@work.example", folder);
         let sign_ins = home.sign_ins(Limits::default());
-        let on = |account: Option<&str>| match sign_ins.ask(&asked(Tool::Claude, account), PATIENCE)
+        let on = |account: Option<&str>| match sign_ins.ask(&asked(&ClaudeCode, account), PATIENCE)
         {
             Some(Answered::Program {
                 sign_in: SignIn::SignedIn { address },
@@ -230,7 +231,7 @@ fn an_account_of_the_list_is_asked_past_every_alias_and_function() {
             let on_it = SignIn::SignedIn {
                 address: Some("sam@/of/work".into()),
             };
-            let told = home.sign_in_on(&asked(Tool::Claude, Some("/of/work")));
+            let told = home.sign_in_on(&asked(&ClaudeCode, Some("/of/work")));
             assert_eq!(told, on_it, "{shell} {startup}");
         }
     }
@@ -246,7 +247,7 @@ fn a_script_on_the_search_path_that_names_a_folder_says_whose_it_opens() {
         let by_folder = "#!/bin/sh\ncase $PWD in */work) export CLAUDE_CONFIG_DIR=/private ;; esac\nexec \"$HOME/bin/claude\" \"$@\"\n";
         home.tool("../first/claude", by_folder);
         home.startup("PATH=$HOME/first:$PATH");
-        let at_home = asked(Tool::Claude, Some("/of/work"));
+        let at_home = asked(&ClaudeCode, Some("/of/work"));
         let address = |address: &str| Some(address.to_owned());
         let on_it = SignIn::SignedIn {
             address: address("sam@/of/work"),
@@ -272,7 +273,7 @@ fn a_claude_that_is_only_an_alias_is_no_program_for_an_account_of_the_list() {
         let ask = |account| {
             let sign_ins = home.sign_ins(Limits::default());
             sign_ins
-                .ask(&asked(Tool::Claude, account), PATIENCE)
+                .ask(&asked(&ClaudeCode, account), PATIENCE)
                 .unwrap()
         };
         assert_eq!(ask(Some("/of/work")), Answered::NoProgram, "{shell}");
@@ -373,7 +374,7 @@ fn codex_tells_by_its_status_alone_and_no_part_of_its_key_is_kept() {
             "#!/bin/sh\n[ \"$1\" = --version ] && {{ echo codex-cli 0.98.0; exit 0; }}\necho 'using an API key - sk-planted' >&2\nexit {status}\n"
         );
         home.tool("codex", &script);
-        let told = home.ask(Tool::Codex);
+        let told = home.ask(&Codex);
         assert!(!format!("{told:?}").contains("planted"));
         match told {
             Answered::Program {
@@ -394,7 +395,7 @@ fn a_claude_code_whose_question_can_lose_a_sign_in_is_not_asked() {
         for version in ["2.1.316 (Claude Code)", "1.9.999", "unknown"] {
             let home = Home::new(shell);
             home.tool("claude", &CLAUDE.replace("2.1.358 (Claude Code)", version));
-            let told = home.ask(Tool::Claude);
+            let told = home.ask(&ClaudeCode);
             let is_not_asked = matches!(
                 told,
                 Answered::Program {
@@ -407,7 +408,7 @@ fn a_claude_code_whose_question_can_lose_a_sign_in_is_not_asked() {
         }
         let home = Home::new(shell);
         home.tool("claude", &CLAUDE.replace("2.1.358", "2.1.317"));
-        home.ask(Tool::Claude);
+        home.ask(&ClaudeCode);
         assert_eq!(home.asked(), 1);
     }
 }

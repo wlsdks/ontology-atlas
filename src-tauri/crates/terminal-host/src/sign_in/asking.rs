@@ -6,17 +6,18 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use agent_talk::program::SignIn;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use uuid::Uuid;
 
 use super::line::Name;
-use super::{Answered, By, Question, SignIn};
-use crate::Size;
+use super::{Answered, By, Question};
 use crate::account::Account;
-use crate::claude_line::{account_variables, line_shell};
+use crate::agent_line::{account_variables, line_shell};
 use crate::environment::environment;
 use crate::pseudo_terminal::{Start, Started, start};
 use crate::terminals::{login_name, of_atlas};
+use crate::{AccountFolder, Size};
 
 const LONGEST_ANSWER: usize = 256 * 1024;
 
@@ -290,7 +291,12 @@ impl SignIns {
     }
 }
 
-fn begun(account: &Account, folder: &Path, line: &str, opens_in: Option<&Path>) -> Option<Started> {
+fn begun(
+    account: &Account,
+    folder: &Path,
+    line: &str,
+    opens_in: Option<&AccountFolder>,
+) -> Option<Started> {
     let mut variables = environment(account, folder, of_atlas);
     variables.extend(account_variables(opens_in, true));
     let shell = line_shell(&account.shell);
@@ -309,9 +315,12 @@ fn begun(account: &Account, folder: &Path, line: &str, opens_in: Option<&Path>) 
 fn put(account: &Account, question: &Question, startup: Duration, told: impl FnOnce(Answered)) {
     let name = Name::new();
     let line = name.line(question);
-    let opens_in = question.account.as_deref().map(Path::new);
+    let opens_in = question.account.as_ref().map(|folder| AccountFolder {
+        of: question.tool,
+        folder: folder.into(),
+    });
     let folder = question.folder.as_ref().unwrap_or(&account.home);
-    let Some(mut started) = begun(account, folder, &line, opens_in) else {
+    let Some(mut started) = begun(account, folder, &line, opens_in.as_ref()) else {
         return told(Answered::NoShell);
     };
     let shown = read_until_told(&started.atlas_side.file, &name, startup);

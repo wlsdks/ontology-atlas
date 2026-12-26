@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use agent_programs::ClaudeCode;
 use agent_talk::{Answers, Can, Heard, Leave, StepState, TurnLimit, WhyHeldBack, WhyNoUndo};
 use serde_json::json;
 use tempfile::TempDir;
@@ -50,7 +51,7 @@ impl JudgesCalls for ByName {
                 TurnLimit::AsksEachWrite if writes => Goes::OnlyAsked,
                 _ if call.input.contains_key("persons words") => Goes::No(WhyHeldBack::NotOfAtlas),
                 _ if call.server_from == Some("dynamic") => Goes::Unasked,
-                _ => Goes::AsClaudeCodeFinds,
+                _ => Goes::AsTheProgramFinds,
             },
             notes: if call.input.contains_key("odd") {
                 vec![note]
@@ -191,6 +192,7 @@ impl Scene {
         let (folder, hooks) = (tempfile::tempdir().unwrap(), HookDesk::new().unwrap());
         let kept = Arc::clone(&judge.kept);
         let of = OfWhat {
+            program: &ClaudeCode,
             terminal: "one".into(),
             work: WorkFolder::of(Path::new("/work")),
             atlas_server: None,
@@ -282,7 +284,7 @@ fn starts(folder: &Path, report: &Value) -> Child {
 }
 
 fn starts_with(folder: &Path, event: &str, report: &[u8]) -> Child {
-    let hook = hooks(folder, IsJudged::Yes).unwrap()[event][0]["hooks"][0].take();
+    let hook = hooks(&ClaudeCode, folder, IsJudged::Yes).unwrap()[event][0]["hooks"][0].take();
     let arguments = hook["args"].as_array().unwrap().iter();
     let mut started = Command::new(hook["command"].as_str().unwrap())
         .args(arguments.map(|one| one.as_str().unwrap()))
@@ -375,7 +377,7 @@ fn a_limited_call_is_refused_where_nobody_judges_it_in_time() {
 
 #[test]
 fn the_hook_of_a_call_blocks_where_it_fails_and_no_other_does() {
-    let hooks = hooks(Path::new("/run"), IsJudged::Yes).unwrap();
+    let hooks = hooks(&ClaudeCode, Path::new("/run"), IsJudged::Yes).unwrap();
     for (event, entry) in &hooks {
         let blocks = entry[0]["hooks"][0]["onFailure"] == "block";
         assert_eq!(blocks, event == BEFORE_A_CALL, "{event}");
@@ -646,7 +648,7 @@ fn a_report_is_too_long_by_its_size_however_it_is_read() {
     for more in [0, 1] {
         for at_once in [2_048, 2 * coming::LONGEST_REPORT] {
             let (mut hook, connection) = UnixStream::pair().unwrap();
-            let mut coming = coming::Coming::new(connection).unwrap();
+            let mut coming = coming::Coming::new(&ClaudeCode, connection).unwrap();
             let writes = thread::spawn(move || {
                 let report = "a".repeat(coming::LONGEST_REPORT - 1 + more);
                 write!(hook, "judges 1.000000\n{report}\0").unwrap();

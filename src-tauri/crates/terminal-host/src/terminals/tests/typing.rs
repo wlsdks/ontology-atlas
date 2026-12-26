@@ -4,12 +4,13 @@ use std::io::Write as _;
 use std::os::unix::net::UnixStream;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use agent_programs::CLAUDE_WITH_A_LINE;
 use agent_talk::{Answers, Can, WhyNotEntered};
 use turn_engine::{LineBody, SentState, StopState, TalkStanding, TalkView};
 
 use super::*;
 use crate::talk::STANDS_FOR;
-use crate::{CLAUDE_WITH_A_LINE, NotTyped, OwnMessage, Sent};
+use crate::{NotTyped, OwnMessage, Sent};
 
 struct Folded(Mutex<turn_engine::Talk>);
 
@@ -55,7 +56,7 @@ impl Scene {
         let answers = Answers::HereOrElsewhere;
         let talk = Arc::new(Folded(Mutex::new(turn_engine::Talk::new(Can { answers }))));
         desk.talk = Some(Arc::<Folded>::clone(&talk));
-        let id = desk.open(Program::Claude(a_start()));
+        let id = desk.open(Program::Talk(&ClaudeCode, a_start()));
         let screen = desk.watch(&id);
         let scene = Self {
             desk,

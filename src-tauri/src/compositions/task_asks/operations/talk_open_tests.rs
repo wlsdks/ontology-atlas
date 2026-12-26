@@ -487,7 +487,11 @@ fn a_run_without_tools_has_none() {
     assert_eq!(after(&seen, "--disallowedTools"), Some("mcp__*"));
     assert_eq!(after(&seen, "--setting-sources"), Some(""));
     assert!(args(&seen).contains(&"--strict-mcp-config"));
-    for says in ["DISABLE_ATTACHMENTS", "DISABLE_CLAUDE_MDS", "SKIP_PROMPT_HISTORY"] {
+    for says in [
+        "DISABLE_ATTACHMENTS",
+        "DISABLE_CLAUDE_MDS",
+        "SKIP_PROMPT_HISTORY",
+    ] {
         assert_eq!(seen["env"][format!("CLAUDE_CODE_{says}")], "1", "{says}");
     }
     assert!(
@@ -530,7 +534,7 @@ fn an_agent_is_not_ended_while_the_person_s_words_stand_in_its_terminal() {
     let desk = PanelDesk::ending_idle_after(Duration::from_millis(300));
     fs::write(
         desk.vault().with_file_name("home").join("bin/claude"),
-        terminal_host::CLAUDE_WITH_A_LINE,
+        agent_programs::CLAUDE_WITH_A_LINE,
     )
     .unwrap();
     let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();

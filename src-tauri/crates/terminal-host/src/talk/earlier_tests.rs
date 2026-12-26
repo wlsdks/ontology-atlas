@@ -6,8 +6,9 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use agent_talk::{Answers, Can};
-use serde_json::json;
+use agent_programs::ClaudeCode;
+use agent_talk::{Answers, Can, Ended};
+use serde_json::{Value, json};
 use turn_engine::{LineBody, Talk, TalkView};
 
 use super::*;
@@ -90,6 +91,7 @@ impl Planted {
     fn read(&self) -> TalkView {
         let session = SessionName::read(SESSION).unwrap();
         let of = EarlierTalk {
+            program: &ClaudeCode,
             file: &self.file(),
             session: &session,
             folder: Path::new("/work"),
@@ -231,6 +233,7 @@ fn only_the_file_of_the_conversation_itself_is_opened() {
     let session = SessionName::read(SESSION).unwrap();
     let is_there = |file: &Path| {
         EarlierTalk {
+            program: &ClaudeCode,
             file,
             session: &session,
             folder: Path::new("/work"),

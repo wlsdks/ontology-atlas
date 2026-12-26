@@ -228,7 +228,7 @@ mod tests {
         }
     }
 
-    /// The shell under Atlas, Claude Code in it, and a server that Claude Code started.
+    /// The shell under Atlas, the agent in it, and a server that it started.
     fn at_work() -> Vec<Scripted> {
         vec![
             process(ScriptedProcesses::ATLAS, 1, 50),
@@ -268,7 +268,7 @@ mod tests {
         let computer = ScriptedProcesses::running(PERSON, rows);
         computer.runs_on(200, TERMINAL);
         let mut ending = found(&computer);
-        // Closing the terminal ended the shell and Claude Code, and launchd took the server in.
+        // Closing the terminal ended the shell and the agent, and launchd took the server in.
         computer.becomes(Ok(vec![
             process(ScriptedProcesses::ATLAS, 1, 50),
             process(102, 12, 1),

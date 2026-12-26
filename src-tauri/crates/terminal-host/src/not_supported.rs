@@ -1,11 +1,13 @@
 use std::path::Path;
 
+use agent_talk::program::TalkProgram;
 use agent_talk::{Heard, Order, SaidAt, SessionName};
 
 use crate::{Arrived, Listed, NotTyped, Opening, OwnMessage, Page, Refusal, Sent, Size};
 
 /// No conversation was held here, so none has a file.
 pub struct EarlierTalk<'a> {
+    pub program: &'static dyn TalkProgram,
     pub file: &'a Path,
     pub session: &'a SessionName,
     pub folder: &'a Path,

@@ -1,14 +1,15 @@
 //! Claude Code as a panel has it opened: past what the person made of its name, under rules it cannot leave,
 //! with servers that nobody else reads of.
 
+use agent_programs::CLAUDE_WITH_A_LINE;
+use agent_talk::program::{Mode, Settings, Tools};
 use agent_talk::{KeptSession, SessionName, TurnLimit, WhyNotBegun};
 use serde_json::{Map, Value, json};
 use turn_engine::{Hears, SentState, Talk};
 
 use super::*;
-use crate::CLAUDE_WITH_A_LINE;
 use crate::judging::{CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns};
-use crate::ruled_run::{Mode, RuledRun, RuledStart, Servers, Settings, Tools};
+use crate::ruled_run::{RuledRun, RuledStart, Servers};
 
 const SECRET: &str = "tok_secret_1";
 
@@ -66,6 +67,7 @@ impl HearsTalk for HeardAlone {
 
 fn run(message: &str) -> RuledRun {
     RuledRun {
+        program: &ClaudeCode,
         start: RuledStart::Anew(Uuid::nil()),
         message: message.into(),
         instructions: None,
@@ -414,7 +416,7 @@ struct LeavesAll;
 impl JudgesCalls for LeavesAll {
     fn judge(&self, _: &CallToJudge<'_>, _: TurnLimit) -> Judged {
         Judged {
-            goes: Goes::AsClaudeCodeFinds,
+            goes: Goes::AsTheProgramFinds,
             notes: Vec::new(),
             may_write: crate::judging::MayWrite::Nothing,
         }

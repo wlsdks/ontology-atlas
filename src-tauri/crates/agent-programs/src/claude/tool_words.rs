@@ -2,25 +2,29 @@
 //! among the fields. Only the short heading of a question, and beside a plan the file it is kept in and
 //! the commands it foresees, are left out: Claude Code takes none of them for leave.
 
+use agent_talk::program::{Places, ToolGiven};
 use agent_talk::{AskedOption, AskedQuestion, Field, Wanted};
 use atlas_contract::Millis;
 use serde_json::{Map, Value};
-
-use crate::work_folder::WorkFolder;
 
 /// A longer value is told as JSON without rows of its own, which can be a hundred times as long with them.
 const LONGEST_IN_ROWS: usize = 64 * 1024;
 
 /// None for a question or a plan in a form this does not know.
-pub(crate) fn wanted(tool: &str, input: &Map<String, Value>, place: &WorkFolder) -> Option<Wanted> {
-    Some(match tool {
+pub(super) fn wanted(given: &ToolGiven<'_>) -> Option<Wanted> {
+    let ToolGiven {
+        tool,
+        input,
+        places,
+    } = given;
+    Some(match *tool {
         "AskUserQuestion" => Wanted::Choice {
             questions: questions(input)?,
         },
         "ExitPlanMode" => Wanted::Plan {
             plan: input.get("plan")?.as_str()?.to_owned(),
         },
-        _ => leave(tool, input.clone(), place),
+        _ => leave(tool, (*input).clone(), places),
     })
 }
 
@@ -52,7 +56,7 @@ fn question(asked: &Value) -> Option<AskedQuestion> {
 
 /// A tool whose input has not the form known here is shown field by field, so a new version of Claude
 /// Code hides nothing.
-fn leave(tool: &str, mut input: Map<String, Value>, place: &WorkFolder) -> Wanted {
+fn leave(tool: &str, mut input: Map<String, Value>, places: Places<'_>) -> Wanted {
     let has = |names: &[&str]| {
         let mut values = names.iter().map(|name| input.get(*name));
         values.all(|value| value.is_some_and(Value::is_string))
@@ -66,14 +70,14 @@ fn leave(tool: &str, mut input: Map<String, Value>, place: &WorkFolder) -> Wante
             others: fields(input),
         },
         "Edit" if has(&["file_path", "old_string", "new_string"]) => Wanted::Edit {
-            file: place.name(&text(&mut input, "file_path").unwrap_or_default()),
+            file: places(&text(&mut input, "file_path").unwrap_or_default()),
             before: text(&mut input, "old_string").unwrap_or_default(),
             after: text(&mut input, "new_string").unwrap_or_default(),
             everywhere: flag(&mut input, "replace_all"),
             others: fields(input),
         },
         "Write" if has(&["file_path", "content"]) => Wanted::Write {
-            file: place.name(&text(&mut input, "file_path").unwrap_or_default()),
+            file: places(&text(&mut input, "file_path").unwrap_or_default()),
             text: text(&mut input, "content").unwrap_or_default(),
             others: fields(input),
         },
@@ -81,7 +85,7 @@ fn leave(tool: &str, mut input: Map<String, Value>, place: &WorkFolder) -> Wante
             if tool == "NotebookEdit"
                 && let Some(Value::String(file)) = input.get_mut("notebook_path")
             {
-                *file = place.name(file);
+                *file = places(file);
             }
             Wanted::Tool {
                 name: tool.to_owned(),
@@ -112,7 +116,7 @@ fn number(input: &mut Map<String, Value>, name: &str) -> Option<u64> {
     Some(number)
 }
 
-pub(crate) fn as_json(value: &Value) -> String {
+pub(super) fn as_json(value: &Value) -> String {
     let short = value.to_string();
     if short.len() > LONGEST_IN_ROWS {
         return short;
@@ -131,5 +135,16 @@ fn fields(input: Map<String, Value>) -> Vec<Field> {
     fields.collect()
 }
 
-#[cfg(test)]
-mod tests;
+/// What a tool gave back as a person would read it: what a command printed, a text, or else all of it.
+pub(super) fn returned(response: Value) -> String {
+    let printed = |name: &str| response.get(name).and_then(Value::as_str);
+    if let Some(out) = printed("stdout") {
+        let parts = [out, printed("stderr").unwrap_or_default()];
+        let parts = parts.into_iter().filter(|part| !part.is_empty());
+        return parts.collect::<Vec<_>>().join("\n");
+    }
+    match response {
+        Value::String(text) => text,
+        other => as_json(&other),
+    }
+}

@@ -13,6 +13,22 @@ const LARGE: Size = Size {
     rows: 100,
 };
 
+impl Drawn {
+    pub(in crate::talk) fn of(history: &History, size: Size) -> Self {
+        Self::by(
+            Instant::now,
+            Some(&agent_programs::ClaudeCode),
+            history,
+            size,
+        )
+    }
+
+    pub(in crate::talk) fn seen<T>(&self, see: impl FnOnce(&vt100::Screen) -> T) -> Option<T> {
+        let screen = self.whole()?.screen();
+        catch_unwind(AssertUnwindSafe(|| see(screen))).ok()
+    }
+}
+
 fn held(bytes: &[u8]) -> History {
     let mut history = History::default();
     for piece in bytes.chunks(HELD) {
@@ -81,7 +97,12 @@ fn a_fault_of_the_reader_is_an_answer_and_ends_nothing() {
 #[test]
 fn reading_ends_when_its_time_is_over_and_goes_on_from_there() {
     let bytes = b"\x1b[65535b\x1bc\x1b[2J".repeat(2_000);
-    let mut drawn = Drawn::by(planted, &held(&bytes), LARGE);
+    let mut drawn = Drawn::by(
+        planted,
+        Some(&agent_programs::ClaudeCode),
+        &held(&bytes),
+        LARGE,
+    );
     let all = drawn.unread.len();
     drawn.read(CAUGHT_UP_WITHIN);
     assert!(drawn.read <= 10 * PIECE, "{}", drawn.read);
@@ -165,6 +186,7 @@ fn a_key_passes_while_a_megabyte_is_read() {
     let nobody = std::sync::Weak::new();
     thread::scope(|scope| {
         let hand = Hand {
+            program: Some(&agent_programs::ClaudeCode),
             carried: &carried,
             terminal: &nobody,
             size: &size,

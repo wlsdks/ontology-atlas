@@ -211,6 +211,7 @@ hardened-git = { path = "crates/hardened-git", features = ["test-hooks"] }
 vault-index = { path = "crates/vault-index", features = ["test-hooks"] }
 tokio = { version = "1.53.3", features = ["test-util"] }
 # A terminal in a throwaway home.
+agent-programs = { path = "crates/agent-programs", features = ["test-hooks"] }
 terminal-host = { path = "crates/terminal-host", features = ["test-hooks"] }
 # The key store in memory in place of the system's, planted answers, and a connection's name with its
 # TypeScript declaration. No build that ships has them (`crates/model-calls/src/secrets.rs`).
