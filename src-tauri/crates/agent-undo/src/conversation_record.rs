@@ -212,9 +212,12 @@ impl ConversationRecord {
         let earlier = earlier.map(|place| self.cannot_tell.remove(place));
         let earlier = earlier.map_or_default(|standing| standing.files);
         let path = file.path.clone();
+        let is_a_new_file_gone_again = file.after.is_none();
         let one_change = joined(&earlier, vec![file]);
-        if one_change.is_empty() && why == WhyCannotTell::OverTheAgents {
-            // The text of before is back, and what stood in between is gone by a tool of the agent.
+        if one_change.is_empty()
+            && (why == WhyCannotTell::OverTheAgents || !is_a_new_file_gone_again)
+        {
+            // The text of before is back, and what stood in between is gone, whoever wrote it.
             self.note_changed_by_others(turn, BTreeSet::from([path]));
         }
         for file in one_change {

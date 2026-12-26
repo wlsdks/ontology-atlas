@@ -187,6 +187,7 @@ pub fn call_tool(
         Err(unexpected_stop(name, payload.as_ref()))
     });
     if let Some(receipts) = &context.config().receipts
+        && WriteTool::from_name(name).is_some()
         && each_write.get() == EachWrite::HasAReceipt
     {
         write_receipts::call_finished(receipts);

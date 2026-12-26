@@ -134,6 +134,7 @@ fn said_to_have_written(keeper: &mut TurnKeeper, path: &str, before: Option<&str
     let rewrote = Rewrote {
         path,
         before,
+        before_is: BeforeIs::AsItStood,
         after,
     };
     keeper.ended(path, Some(&rewrote), Receipts::default());
@@ -200,6 +201,7 @@ fn what_the_person_saved_under_a_write_is_what_the_press_goes_back_to() {
     let rewrote = Rewrote {
         path: "note.md",
         before: Some("the person's"),
+        before_is: BeforeIs::AsItStood,
         after: "the agent's",
     };
     keeper.ended("a", Some(&rewrote), Receipts::default());
@@ -234,6 +236,7 @@ fn a_file_is_asked_about_where_no_tool_says_what_stands_there() {
     let rewrote = Rewrote {
         path: "formatted.md",
         before: None,
+        before_is: BeforeIs::AsItStood,
         after: "the agent's",
     };
     keeper.ended("formatted", Some(&rewrote), Receipts::default());
@@ -513,6 +516,7 @@ fn what_the_person_saves_in_atlas_while_a_tool_writes_is_never_given_back() {
     let rewrote = Rewrote {
         path: "shared.md",
         before: Some("the person's"),
+        before_is: BeforeIs::AsItStood,
         after: "the person's, and the agent's",
     };
     keeper.ended("a", Some(&rewrote), Receipts::default());
@@ -557,6 +561,7 @@ fn two_calls_at_once_on_one_file_are_given_back_whole_whichever_ends_first() {
             let rewrote = Rewrote {
                 path: "note.md",
                 before: Some(before),
+                before_is: BeforeIs::AsItStood,
                 after,
             };
             keeper.ended(call, Some(&rewrote), Receipts::default());
@@ -633,6 +638,7 @@ fn a_person_s_text_is_listed_where_a_tool_wrote_the_text_of_before_over_it() {
     let rewrote = Rewrote {
         path: "note.md",
         before: Some("the person's"),
+        before_is: BeforeIs::AsItStood,
         after: "1",
     };
     keeper.ended("a", Some(&rewrote), Receipts::default());
@@ -655,10 +661,87 @@ fn what_a_helper_wrote_before_the_turn_is_nobody_s_change_in_it() {
     let rewrote = Rewrote {
         path: "note.md",
         before: Some("1"),
+        before_is: BeforeIs::AsItStood,
         after: "2",
     };
     keeper.ended("helper", Some(&rewrote), Receipts::default());
     keeper.end();
     assert!(folder.groups("one").is_empty() && folder.left_alone("one").is_empty());
     assert_eq!(folder.doubts("one"), ["note.md"]);
+}
+
+#[test]
+fn words_that_a_command_took_away_again_are_listed_whatever_the_doubt_about_them_was() {
+    for (may, why) in [
+        (CallMay::RunACommand, WhyCannotTell::SinceACommand),
+        (CallMay::ChangeUntold, WhyCannotTell::ToolWithoutProof),
+    ] {
+        let folder = Folder::new();
+        folder.write("note.md", "1");
+        let mut keeper = folder.keeper("one");
+        begins(&mut keeper);
+        keeper.before_a_write("first", may.clone());
+        keeper.ended("first", None, Receipts::default());
+        folder.write("note.md", "the person's");
+        keeper.before_a_write("second", may);
+        folder.write("scratch.md", "of the command");
+        assert_eq!(folder.whys("one"), [("note.md".to_owned(), why)]);
+        folder.write("note.md", "1");
+        keeper.ended("second", None, Receipts::default());
+        runs(&mut keeper, "third", || folder.remove("scratch.md"));
+        keeper.end();
+        assert!(folder.doubts("one").is_empty(), "{why:?}");
+        assert_eq!(folder.left_alone("one"), ["note.md"], "{why:?}");
+    }
+}
+
+#[test]
+fn words_that_a_look_found_under_an_open_call_are_listed_once_they_are_gone() {
+    for agent_writes_after_it in [false, true] {
+        let folder = Folder::new();
+        folder.write("note.md", "1");
+        let mut keeper = folder.keeper("one");
+        begins(&mut keeper);
+        keeper.before_a_write("open", given("note.md"));
+        folder.write("note.md", "the person's");
+        runs(&mut keeper, "command", || folder.write("note.md", "1"));
+        if agent_writes_after_it {
+            writes(&folder, &mut keeper, "note.md", "2");
+        }
+        keeper.ended("open", None, Receipts::default());
+        keeper.end();
+        assert_eq!(folder.left_alone("one"), ["note.md"]);
+        assert!(folder.doubts("one").is_empty());
+        assert_eq!(!folder.groups("one").is_empty(), agent_writes_after_it);
+    }
+}
+
+#[test]
+fn a_person_s_text_between_two_calls_that_left_the_same_is_listed_whichever_ends_first() {
+    for first in ["h1", "h2"] {
+        let folder = Folder::new();
+        folder.write("note.md", "1");
+        let mut keeper = folder.keeper("one");
+        begins(&mut keeper);
+        for call in ["h1", "h2"] {
+            keeper.before_a_write(call, given("note.md"));
+        }
+        for text in ["2", "the person's", "2"] {
+            folder.write("note.md", text);
+        }
+        let mut ends = [("h1", "1"), ("h2", "the person's")];
+        ends.sort_by_key(|(call, _)| *call != first);
+        for (call, before) in ends {
+            let rewrote = Rewrote {
+                path: "note.md",
+                before: Some(before),
+                before_is: BeforeIs::AsItStood,
+                after: "2",
+            };
+            keeper.ended(call, Some(&rewrote), Receipts::default());
+        }
+        keeper.end();
+        let is_named = !folder.left_alone("one").is_empty() || !folder.doubts("one").is_empty();
+        assert!(is_named, "{first} ends first");
+    }
 }

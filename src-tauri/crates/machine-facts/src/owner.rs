@@ -105,6 +105,11 @@ impl MachineFacts {
         self.processes.ask(limit).await
     }
 
+    /// The same by a listing that began after this ask, for whoever acts on it.
+    pub async fn processes_anew(&self, limit: Duration) -> Known<Arc<ProcessTable>> {
+        self.processes.ask_anew(limit).await
+    }
+
     /// The name of the script that `program` runs. `None` where it runs none, or has ended since.
     pub fn script_of(&self, program: &ProcessFacts) -> Option<String> {
         (self.scripts)(program.pid, Runtime::named(&program.name)?)

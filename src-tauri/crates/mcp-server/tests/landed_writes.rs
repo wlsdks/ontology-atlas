@@ -312,13 +312,16 @@ fn each_file_a_write_changed_has_a_receipt_of_its_texts_and_the_answer_says_noth
             assert_eq!(followed(&before, &written), after, "{}", landing.name);
             let last = written.lines().next_back();
             assert_eq!(last, Some(r#"{"finished":true}"#), "{}", landing.name);
-            // One that is refused wrote nothing, and one that only reads writes nothing.
-            for tool in ["list_concepts", landing.tool] {
+            // One that is refused wrote nothing. A reading call that said so would settle one that writes.
+            for (tool, says) in [
+                ("list_concepts", ""),
+                (landing.tool, "{\"finished\":true}\n"),
+            ] {
                 let known = std::fs::read_to_string(&receipts).expect("receipts").len();
                 let answer = vault.call(tool, &json!({"noSuchArgument": true}));
                 assert!(answer.is_error, "{tool}");
                 let since = std::fs::read_to_string(&receipts).expect("receipts");
-                assert_eq!(&since[known..], "{\"finished\":true}\n", "{tool}");
+                assert_eq!(&since[known..], says, "{tool}");
             }
         }
     }
