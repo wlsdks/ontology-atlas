@@ -81,7 +81,7 @@ export type GoesOn = {
  */
 send: boolean, };
 
-export type HandAnswer = "refuse" | "this-conversation" | "always";
+export type HandAnswer = "refuse" | "this-request" | "this-conversation" | "always";
 
 export type HandAppIconInput = {
 /**

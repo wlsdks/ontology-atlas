@@ -411,7 +411,7 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
 
 /** Whether its agent ends without the ten minutes: its screen was left at rest, or, where it stands, its folder is wanted. */
 export function leftAtRest(panel: KeptPanel): boolean {
-  if (panel.seated || panel.held || panel.busy) return false;
+  if (panel.seated || panel.held || panel.busy || panel.withdraw !== null) return false;
   return !panel.stands || (!requestWaits(panel) && isFolderWanted(panel));
 }
 

@@ -20,6 +20,8 @@ pub(crate) struct HandAskAnswerInput {
 pub(crate) enum HandAnswer {
     /// Until the next turn the person wrote.
     Refuse,
+    /// The turn that asked: for an app that is allowed, when this turn has read another one.
+    ThisRequest,
     ThisConversation,
     /// The app is picked with it, for every agent.
     Always,
@@ -30,6 +32,7 @@ impl HandAnswer {
     const fn as_str(self) -> &'static str {
         match self {
             Self::Refuse => "refuse",
+            Self::ThisRequest => "this-request",
             Self::ThisConversation => "this-conversation",
             Self::Always => "always",
         }

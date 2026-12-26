@@ -1,17 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
 import { showDocument } from '@/entities/docs-vault';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { FOLDED_AWAY, useFoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { keepSignature, useSignature } from '@/shared/lib/preferences/taught-job-preference';
 import { useSurfaceSwap } from '@/shared/lib/render-timing/use-presence';
 import { controlClass } from '@/shared/ui';
+import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { SECTION_WORD } from '@/shared/ui/surfaces/banded-body';
 
 import { newTalk, TALK } from '../model/job-talk';
-import { isAtRest, nothingLeftToAsk, openedCase, slugOfJob, withOpened, type JobWork } from '../model/job-work';
+import { earlierCases, isAtRest, latestCases, nothingLeftToAsk, openedCase, slugOfJob, withOpened, type JobWork } from '../model/job-work';
 import { hasFile, type SaidBy, type TeachFolder, type ToKeep } from '../model/teach-folder';
 import { RULES_HEADING_ID, type KeepRules } from '../model/use-keep-rules';
 import type { TeachAgent } from '../model/use-teach-folder';
@@ -25,7 +28,7 @@ import { RulesColumn, useRulesHeading } from './RulesColumn';
 import { COLUMNS, holdsFocus } from './teach-parts';
 
 /** One job: at rest until something is handed over, then as mail is read, its cases at the left, the open one whole beside them, its rules at the right. */
-export function JobView({ folder, work, who, agent, rules }: { folder: TeachFolder; work: JobWork; /** The person's name as typed, while none signs. */ who: string; agent: TeachAgent; rules: KeepRules }) {
+export function JobView({ folder, work, who, agent, rules, listSeat }: { /** In the title bar: where the press that brings the cases stands on a narrow page. */ listSeat: HTMLElement | null; folder: TeachFolder; work: JobWork; /** The person's name as typed, while none signs. */ who: string; agent: TeachAgent; rules: KeepRules }) {
   const t = useTranslations('teachAi');
   const signing: Signing = { signs: useSignature(folder.rootPath), who, onWho: folder.typeName, onSign: (name) => keepSignature(folder.rootPath, name) };
   const focus = useFocusIntent();
@@ -43,6 +46,8 @@ export function JobView({ folder, work, who, agent, rules }: { folder: TeachFold
   // An agent starts when its conversation is first looked at, not behind a case.
   const [wasTalk, setWasTalk] = useState(isTalk);
   if (isTalk && !wasTalk) setWasTalk(true);
+  const list = useFoldedList(one !== null || isTalk, '[data-case],[data-testid=teach-talk]', true);
+  const listId = useId();
   const scroll = useKeptScroll(`${folder.rootPath}:teach:${work.id}:${one?.id ?? 'rules'}`);
 
   // The page itself changes with the job's file, so no notice repeats it.
@@ -99,6 +104,7 @@ export function JobView({ folder, work, who, agent, rules }: { folder: TeachFold
   return (
     <>
       <h2 className="sr-only">{work.name}</h2>
+      {listSeat && !atRest ? createPortal(<PageListButton list={list} controls={listId} name="cases" count={latestCases(work).length + earlierCases(work).length} />, listSeat) : null}
       {atRest ? null : (
         <div className={cn('flex h-full min-h-0', beganAtRest && 'motion-swap-in')} data-testid="teach-job">
           <CaseList
@@ -110,17 +116,22 @@ export function JobView({ folder, work, who, agent, rules }: { folder: TeachFold
             change={change}
             focus={focus}
             onRun={run}
-            onEnter={toLetter}
+            onEnter={(id) => {
+              list.showContent();
+              toLetter(id);
+            }}
+            id={listId}
+            list={list}
             onTalk={onTalk}
           />
           {isTalk ? null : (
-            <div ref={scroll} className="atlas-scroll-quiet min-h-0 min-w-0 flex-1 overflow-y-auto" data-testid="teach-page">
-              <div className={cn(COLUMNS, 'gap-y-10 py-7 min-[100rem]:pt-8')}>
+            <div ref={scroll} className={cn('atlas-scroll-quiet min-h-0 min-w-0 flex-1 overflow-y-auto', list.isShown && FOLDED_AWAY)} data-testid="teach-page">
+              <div className={cn(COLUMNS, 'gap-y-10 py-7 @min-[1536px]/page:pt-8')}>
                 {one ? (
                   <article key={one.id} className="motion-swap-in min-w-0">
                     <div className="flex items-baseline justify-between gap-4">
                       <h3 className={SECTION_WORD}>{t(work.madeUp ? 'case.madeUp' : 'case.received')}</h3>
-                      <button type="button" onClick={toRules} data-testid="teach-to-rules" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong' }), '-my-1 leading-label tabular-nums xl:hidden')}>{heading}</button>
+                      <button type="button" onClick={toRules} data-testid="teach-to-rules" className={cn(controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong' }), '-my-1 leading-label tabular-nums @wide/page:hidden')}>{heading}</button>
                     </div>
                     <p className="mt-1.5 whitespace-pre-line text-pretty text-body-lg leading-[1.4375rem] text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]" data-testid="teach-received">{one.text}</p>
                     <Letter
@@ -143,16 +154,16 @@ export function JobView({ folder, work, who, agent, rules }: { folder: TeachFold
                     />
                   </article>
                 ) : null}
-                <div className={cn('min-w-0', one && 'max-xl:border-t max-xl:border-[color:var(--color-divider)] max-xl:pt-5')}>
+                <div className={cn('min-w-0', one && '@max-wide/page:border-t @max-wide/page:border-[color:var(--color-divider)] @max-wide/page:pt-5')}>
                   {column}
                 </div>
               </div>
             </div>
           )}
           {talk && agent.id && wasTalk ? (
-            <div className={cn(COLUMNS, 'min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] pt-7 pb-5', !isTalk && 'hidden')} data-testid="teach-talk-page">
+            <div className={cn(COLUMNS, 'min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] pt-7 pb-5', !isTalk && 'hidden', list.isShown && FOLDED_AWAY)} data-testid="teach-talk-page">
               <JobTalk key={agent.id} folder={folder} workId={work.id} job={work.name} jobPath={jobPath} talk={talk} agent={agent} runtimeId={agent.id} isShown={isTalk} />
-              {isTalk ? <div className="atlas-scroll-quiet min-h-0 overflow-y-auto max-xl:hidden">{column}</div> : null}
+              {isTalk ? <div className="atlas-scroll-quiet min-h-0 overflow-y-auto @max-wide/page:hidden">{column}</div> : null}
             </div>
           ) : null}
         </div>

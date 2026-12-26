@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { MoruFace, moruShownPreference, type MoruTalk } from '@/features/moru';
+import { moruShownPreference, type MoruTalk } from '@/features/moru';
 import { moruHere } from '@/shared/lib/agent-chat/moru-here';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -54,7 +54,7 @@ export function useMoru({ view, isOnShow, screens }: { view: TalkView; isOnShow:
 
   const press = useCallback(() => screens.press('flies'), [screens]);
   const host = useMemo<AgentDockHost | null>(
-    () => (standsForIt ? { name: t('name'), face: <MoruFace face="portrait" />, note: t('runs'), foldLabel: `${t('hide')} ${commandKey()}J`, onFold: press } : null),
+    () => (standsForIt ? { name: t('name'), foldLabel: `${t('hide')} ${commandKey()}J`, onFold: press } : null),
     [standsForIt, press, t],
   );
   return { moruRef, talk, host, isHere, press, sentOff };

@@ -2,9 +2,11 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, 
 import { flushSync } from 'react-dom';
 
 import { cn } from '@/shared/lib/cn';
+import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
 
 import { useFolderCrumb } from './folder-crumb';
 import { metaFitsInline } from './page-header-meta-fit';
+import { useFolderGivesWay } from './use-folder-gives-way';
 
 /** The Harness shell pays the 1600px column cap as a gutter, measured against its own `@container/harness`. */
 export const HARNESS_GUTTER_X =
@@ -26,7 +28,20 @@ export const PAGE_HEADER_FRAMES = {
   panes: 'px-5 md:px-[max(2.5rem,min(4.5rem,calc((100%_-_var(--page-max))/2_+_2.5rem)))]',
 } as const;
 
+/** The same gutters at the title bar's end, wider while the shell stands something there (`TITLE_BAR_END_ROOM_VAR`). */
+const TITLE_ROW_ENDS = {
+  harness: 'pr-[max(var(--app-title-bar-end-room,0px),1.25rem)] md:pr-[max(var(--app-title-bar-end-room,0px),2.5rem,calc((100cqw_-_var(--page-max))/2_+_2.5rem))]',
+  page: 'pr-[max(var(--app-title-bar-end-room,0px),1.25rem)] md:pr-[max(var(--app-title-bar-end-room,0px),2.5rem,calc((100%_-_var(--page-max))/2_+_2.5rem))]',
+  panes: 'pr-[max(var(--app-title-bar-end-room,0px),1.25rem)] md:pr-[max(var(--app-title-bar-end-room,0px),2.5rem,min(4.5rem,calc((100%_-_var(--page-max))/2_+_2.5rem)))]',
+} as const satisfies Record<keyof typeof PAGE_HEADER_FRAMES, string>;
+
 export type PageHeaderFrame = keyof typeof PAGE_HEADER_FRAMES;
+
+/** For an action's two forms: `gone` leaves once the title bar has folded its actions, `only` stands from then. */
+export const ACTIONS_FOLDED = {
+  gone: 'in-[[data-actions-folded]]:hidden',
+  only: 'not-in-[[data-actions-folded]]:hidden',
+} as const;
 
 /** The page's name at a UI step: the bar says where you are; it is not the page's headline. */
 const BAR_TITLE =
@@ -55,6 +70,9 @@ export function PageHeaderBar({
   actions,
   door,
   columns,
+  list,
+  onMetaAway,
+  hasFoldedActions = false,
   isOverFolders = false,
   tabsTestId,
   titleClassName,
@@ -78,6 +96,15 @@ export function PageHeaderBar({
    * words that open one stand in its icon's name alone.
    */
   columns?: { from: number; content: ReactNode };
+  /**
+   * The press that brings back the list a narrow page leaves out (`PageListButton`). Such a page keeps its fact on the
+   * row: the folder's name goes first, then the caller cuts what it can.
+   */
+  list?: ReactNode;
+  /** On such a page the fact leaves whole when it does not fit, and the caller says it another way; stable. */
+  onMetaAway?: (isAway: boolean) => void;
+  /** On such a page the actions fold when they do not fit: the caller draws both forms and hides one by `ACTIONS_FOLDED`. */
+  hasFoldedActions?: boolean;
   /** The page shows several folders at once, so the one in front is not named before its title. */
   isOverFolders?: boolean;
   tabsTestId?: string;
@@ -90,7 +117,9 @@ export function PageHeaderBar({
   const crumb = isOverFolders ? null : folder;
   const rowRef = useRef<HTMLDivElement>(null);
   const metaRef = useRef<HTMLDivElement>(null);
-  const place = useMetaPlace(rowRef, metaRef, Boolean(meta));
+  const keepsRow = usePageFolds() && Boolean(list);
+  const place = useMetaPlace(rowRef, metaRef, Boolean(meta) && !keepsRow);
+  useFolderGivesWay(rowRef, keepsRow, onMetaAway ? 'data-fact-away' : hasFoldedActions ? 'data-actions-folded' : null, onMetaAway);
   // What sticks inside the page stops below the line under the bar too, not only below the bar.
   const belowHeight = place.below ? place.height : 0;
   useLayoutEffect(() => {
@@ -104,7 +133,7 @@ export function PageHeaderBar({
   return (
     <>
       <TitleBarFrame className={className}>
-        <div ref={rowRef} data-page-header-row style={columns ? { maxWidth: columns.from } : undefined} className={cn('flex h-full items-center gap-5', PAGE_HEADER_FRAMES[frame], columns && 'pr-0 md:pr-0')}>
+        <div ref={rowRef} data-page-header-row style={columns ? { maxWidth: columns.from } : undefined} className={cn('flex h-full items-center gap-5 data-[folder-name-away]:[&_[data-folder-seat]_[data-chip-label]]:hidden data-[folder-name-away]:[&_[data-chip-picture]]:block data-[fact-away]:[&_[data-page-header-meta]]:hidden', PAGE_HEADER_FRAMES[frame], TITLE_ROW_ENDS[frame], columns && 'pr-0 md:pr-0')}>
           <div data-page-header-crumbs className={cn('flex items-baseline gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink [&_[data-open-folder-label]]:sr-only [&_[data-crumb-words]]:sr-only [&_[data-crumb-picture]]:inline-block' : 'shrink-0')}>
             {crumb ? (
               <>
@@ -126,6 +155,7 @@ export function PageHeaderBar({
               </>
             ) : null}
             <Title data-page-title className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap', titleClassName)}>{title}</Title>
+            {list}
             {meta ? (
               <div
                 ref={metaRef}
@@ -206,7 +236,7 @@ function TitleBarFrame({ className, children }: { className?: string; children: 
 
 /** Below `lg` no chrome names the folder. The chip's inset hangs left so its name starts on the gutter. */
 function FolderCrumbSeat({ crumb }: { crumb: ReactNode }) {
-  return <div className="-ml-2 flex max-lg:hidden">{crumb}</div>;
+  return <div data-folder-seat="" className="-ml-2 flex max-lg:hidden">{crumb}</div>;
 }
 
 /** The inline meta's `ml-1`, which stands before it on the row only. */

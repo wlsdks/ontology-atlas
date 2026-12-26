@@ -77,6 +77,10 @@ import { NeedsTerminalNotice, TalkNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
+import { StartFailedLine } from './chat-panel/folder-talk/StartFailedLine';
+import { useSeenStarting } from './chat-panel/folder-talk/use-seen-starting';
+import { TalkHead } from '@/shared/ui/agent-dock/talk-head';
+import { FirstWords } from '@/shared/ui/agent-dock/first-words';
 import { usePresentation } from './chat-panel/use-presentation';
 import { useRelationPreview } from './chat-panel/permission/use-relation-preview';
 import { useTranscriptModel } from './chat-panel/transcript-pane/use-transcript-model';
@@ -195,6 +199,8 @@ export function AcpChatPanelBody({
   onTurnToolActivityChange,
   onSessionTold,
   dockHost = null,
+  folderTalk = null,
+  isInAppTalk = false,
   onTerminalToolObservation,
   onMapIntent,
   onOntologyRelationPreviewChange,
@@ -659,7 +665,7 @@ export function AcpChatPanelBody({
     clockPhase, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
   });
 
-  const canType = status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting' || asksOwnSignIn || (talk !== null && status === 'error');
+  const canType = (folderTalk !== null && events.length === 0 && status === 'error') || status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting' || asksOwnSignIn || (talk !== null && status === 'error');
   const canSend = status === 'ready';
 
   const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, pending, status, limitMs: turnSilenceLimitMs });
@@ -859,6 +865,18 @@ export function AcpChatPanelBody({
   const isStageClear = !asksOwnSignIn && !connecting && !connectStopped && !folderBusy;
   const emptyStage = events.length === 0 && isStageClear;
   const isUnsaid = events.every((event) => event.kind === 'notice') && isStageClear;
+  const isUnbegun = folderTalk !== null && events.length === 0;
+  const isAsleep = isUnbegun && folderTalk.isAsleep && sessionStatus === 'idle';
+  /** Its first words stay through the start: only a download, or a request on its way, has more to say. */
+  const saysFirstWords = isUnbegun && !seatedRequestWaiting && !openingWaiting && waitingLead === null && download === null && !connectStopped && !folderBusy;
+  /** Tried once: a second failure has the full card, with its cause and the check. */
+  const isStartFailed = isUnbegun && error !== null && !failedAgain && talk === null;
+  const isStarting = connecting && !isAsleep;
+  const isStartSaid = useSeenStarting(isUnbegun && isStarting);
+  const footSays = !isUnbegun || download !== null || folderBusy ? null
+    : isStartFailed && draftPresent ? t('folderTalk.foot.unsent')
+      : isStartSaid ? t('folderTalk.foot.starting', { agent: runtimeLabel })
+        : isAsleep || connecting ? t('folderTalk.foot.asleep', { agent: runtimeLabel }) : null;
   const mappingOnStage = emptyStage && mapping.run === null;
   const folderWork = folderBusy?.work ? { ...folderBusy, work: folderBusy.work } : null;
   const openingLead = openingWaiting && openingRequest ? openingRequest.shown ?? splitAppRequest(openingRequest.text).lead : null;
@@ -867,7 +885,7 @@ export function AcpChatPanelBody({
     requestComposerFocus();
   } : undefined;
   const commandLeft = useCommandLeft(agentUp && !busy && pending === null && !turnStopping && !putAway && folderBusy === null, commandRuns);
-  const mappingRow = mapsTheRest && vaultRoot ? (
+  const mappingRow = mapsTheRest && vaultRoot && !isAsleep ? (
     <MapConversationMapping
       folder={vaultRoot}
       runtimeId={runtimeId}
@@ -893,14 +911,19 @@ export function AcpChatPanelBody({
         {t('openingScopeChanged')}
       </Surface>
 
-      <AgentConnectionIdentity
+      {isInAppTalk ? (
+        <TalkHead
+          label={t('connection.label')}
+          sentence={t('folderTalk.sentence', { agent: runtimeLabel })}
+          begun={events.length > 0 ? { name: dockHost?.name ?? null, agent: runtimeLabel, foldedAs: t('folderTalk.sent') } : null}
+        />
+      ) : <AgentConnectionIdentity
         kind="program"
         label={t('connection.label')}
         name={runtimeLabel}
-        badge={dockHost ? null : t('connection.badge')}
-        host={dockHost}
-        note={talk ? dockHost?.note ?? t('connection.noteTalk') : t('connection.note', { runtime: runtimeLabel })}
-      />
+        badge={t('connection.badge')}
+        note={talk ? t('connection.noteTalk') : t('connection.note', { runtime: runtimeLabel })}
+      />}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
       <ChatTranscriptPane
@@ -943,6 +966,18 @@ export function AcpChatPanelBody({
         ) : null}
         {isUnsaid && emptyNote ? (
           <div data-testid="acp-chat-empty" className="agent-panel-stage-swap mt-auto">{emptyNote}</div>
+        ) : saysFirstWords ? (
+          <>
+            <FirstWords
+              words={folderTalk.words}
+              onAsk={(question) => {
+                seat(question);
+                requestComposerFocus();
+                folderTalk.enter();
+              }}
+            />
+            {mappingOnStage && mappingRow ? <div data-testid="acp-chat-stage-next-step" className="mt-auto pt-2">{mappingRow}</div> : null}
+          </>
         ) : emptyStage ? (
           <EmptyState
             t={t}
@@ -997,7 +1032,7 @@ export function AcpChatPanelBody({
         {/* Under what the conversation already holds, for a stopped agent that comes back keeps its lines. */}
         {folderWork ? (
           <FolderHeldState t={t} busy={folderWork} openingLead={openingLead} heldLead={waitingLead} onTakeBack={takeBackHeld} />
-        ) : connecting ? (
+        ) : connecting && !saysFirstWords ? (
           <StartingState
             t={t}
             download={download}
@@ -1023,7 +1058,18 @@ export function AcpChatPanelBody({
       {talk && shownTerminal !== null ? <TalkTerminal t={t} terminal={shownTerminal} needs={talk.needs} isTurnedTo={isTurnedTo} onBack={() => { hideTerminal(); moveToComposer(); }} /> : null}
       </div>
 
-      {asksOwnSignIn ? (
+      {isStartFailed ? (
+        <StartFailedLine
+          t={t}
+          runtimeId={runtimeId}
+          runtimeLabel={runtimeLabel}
+          needsSignIn={asksOwnSignIn || (trouble?.kind === 'auth' && authRepair.tool === 'claude')}
+          onRetry={() => {
+            tryAgain();
+            requestComposerFocus();
+          }}
+        />
+      ) : asksOwnSignIn ? (
         <NeedsConnecting runtimeId={runtimeId} />
       ) : error ? (
         <ErrorCard
@@ -1120,7 +1166,10 @@ export function AcpChatPanelBody({
           draft={draft}
           setDraft={setDraft}
           composerFocused={composerFocused}
-          setComposerFocused={setComposerFocused}
+          setComposerFocused={(isFocused) => {
+            setComposerFocused(isFocused);
+            if (isFocused) folderTalk?.enter();
+          }}
           composerSubject={composerSubject}
           canType={canType}
           slash={{
@@ -1144,6 +1193,7 @@ export function AcpChatPanelBody({
         <MacHandStrip />
         <ComposerFooter
           t={t}
+          says={footSays}
           runtimeId={runtimeId}
           runtimeLabel={runtimeLabel}
           contextLabel={contextLabel}
@@ -1159,7 +1209,7 @@ export function AcpChatPanelBody({
           }}
           choicesRow={choicesRow}
           busy={busy}
-          connecting={connecting && !folderBusy?.work}
+          connecting={isStarting && !folderBusy?.work}
           footerStatus={folderBusy?.work ? null : footerStatus}
           downloading={download !== null}
           displayStatus={displayStatus}

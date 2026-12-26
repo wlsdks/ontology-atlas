@@ -152,7 +152,49 @@ impl Wanted {
     }
 }
 
+/// A command with nothing beside it that a short account of it would leave out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlainCommand<'a> {
+    pub command: &'a str,
+    /// The agent's own words for it.
+    pub note: Option<&'a str>,
+    pub in_background: bool,
+    pub outside_sandbox: bool,
+}
+
+/// As Claude Code names it.
+const SANDBOX_OFF: &str = "dangerouslyDisableSandbox";
+
 impl Wanted {
+    /// `None` for another kind, and for a command given something under a name that is not known here.
+    pub fn plain_command(&self) -> Option<PlainCommand<'_>> {
+        let Self::Command {
+            command,
+            description,
+            in_background,
+            others,
+            limit_ms: _,
+        } = self
+        else {
+            return None;
+        };
+        let outside_sandbox = match others.as_slice() {
+            [] => false,
+            [Field { name, value }] if name == SANDBOX_OFF => match value.as_str() {
+                "true" => true,
+                "false" => false,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        Some(PlainCommand {
+            command,
+            note: description.as_deref(),
+            in_background: *in_background,
+            outside_sandbox,
+        })
+    }
+
     /// About as many as it is held in.
     pub fn bytes(&self) -> usize {
         let of = |fields: &[Field]| -> usize {
@@ -235,6 +277,42 @@ mod tests {
         let plan = Wanted::Plan { plan: "1.".into() };
         assert!(plan.fits(&Leave::Once, 0));
         assert!(!plan.fits(&choice(&[&["Red"]]), 0));
+    }
+
+    #[test]
+    fn a_command_is_plain_only_where_all_it_was_given_is_known() {
+        let given = |others: &[(&str, &str)]| Wanted::Command {
+            command: "ls".into(),
+            description: Some("lists".into()),
+            in_background: false,
+            limit_ms: None,
+            others: others
+                .iter()
+                .map(|(name, value)| Field {
+                    name: (*name).into(),
+                    value: (*value).into(),
+                })
+                .collect(),
+        };
+        let is_outside = |others: &[(&str, &str)]| {
+            let wanted = given(others);
+            wanted.plain_command().map(|plain| plain.outside_sandbox)
+        };
+        assert_eq!(is_outside(&[]), Some(false));
+        assert_eq!(is_outside(&[(SANDBOX_OFF, "false")]), Some(false));
+        assert_eq!(is_outside(&[(SANDBOX_OFF, "true")]), Some(true));
+        assert_eq!(is_outside(&[(SANDBOX_OFF, "maybe")]), None);
+        assert_eq!(is_outside(&[("runAs", "root")]), None);
+        assert_eq!(
+            is_outside(&[(SANDBOX_OFF, "true"), ("runAs", "root")]),
+            None
+        );
+        let write = Wanted::Write {
+            file: "a".into(),
+            text: String::new(),
+            others: Vec::new(),
+        };
+        assert_eq!(write.plain_command(), None);
     }
 
     #[test]

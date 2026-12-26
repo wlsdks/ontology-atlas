@@ -1,10 +1,12 @@
 //! The item in the menu bar: a compass whose drawing says whether a session waits for the person, and a
 //! panel under it that names each. `rows` holds what stands there; here the item is drawn and pressed.
 
+mod answering;
 mod clock;
 mod one_line;
 mod panel;
 mod rows;
+mod spelled_out;
 mod words;
 
 use std::cell::RefCell;
@@ -21,8 +23,8 @@ use self::panel::{Ask, Host};
 use self::rows::{Item, Picture, Shown};
 use self::words::Language;
 use super::closed_window::Kept;
-use super::control_tower;
-use super::deep_link::{keep_session, keep_session_setting};
+use super::control_tower::{self, Asking};
+use super::deep_link::{keep_session, keep_session_setting, keep_task};
 use super::quit::ask_to_quit;
 use super::quit_when_done;
 use super::system_calls::macos::panel::{PressTarget, when_pressed};
@@ -76,10 +78,11 @@ fn language() -> Language {
 }
 
 /// `leaves`: Atlas ends once no agent works.
-pub(crate) fn appearance(standing: &Standing, leaves: bool) -> Appearance {
+pub(super) fn appearance(standing: &Standing, asking: &Asking, leaves: bool) -> Appearance {
+    let shown = rows::shown(standing, asking, leaves);
     Appearance {
-        item: rows::item(standing, language()),
-        shown: rows::shown(standing, leaves),
+        item: rows::item(standing, &shown, language()),
+        shown,
     }
 }
 
@@ -99,7 +102,7 @@ pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
 /// Puts the item there. It keeps nothing alive after quit, and gives the page no permission for the
 /// menu bar.
 pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
-    let nothing_yet = appearance(&Standing::before_any_look(), false);
+    let nothing_yet = appearance(&Standing::before_any_look(), &Asking::default(), false);
     let tray = TrayIconBuilder::with_id(NATIVE_TRAY_ID)
         .icon_templated(picture(nothing_yet.item.picture))
         .tooltip(&nothing_yet.item.spoken)
@@ -157,12 +160,13 @@ pub(crate) fn toggles(app: &AppHandle) {
         return;
     };
     is_lit(&tray, true);
-    let answers = app.clone();
+    let (answers, reads) = (app.clone(), app.clone());
     let host = Host {
         item,
         spoken: now.item.spoken,
         asks: Rc::new(move |ask| answers_to(&answers, ask)),
         closed: Box::new(move || is_lit(&tray, false)),
+        words: Box::new(move |ask| (control_tower::asks(&reads).words)(&reads, ask)),
     };
     panel::opens(mtm, now.shown, language(), host);
 }
@@ -175,6 +179,17 @@ fn answers_to(app: &AppHandle, ask: Ask) {
                 log::warn!("menu bar: the session was not opened: {error}");
             }
         }
+        Ask::Task(task) => {
+            show_main_window(app);
+            if let Err(error) = keep_task(app, &task.id, &task.repository) {
+                log::warn!("menu bar: the task was not opened: {error}");
+            }
+        }
+        Ask::Answer {
+            ask,
+            terminal,
+            answer,
+        } => answering::sends(app, ask, terminal, answer),
         Ask::ReadAgain => control_tower::looks_now(app),
         Ask::Window => show_main_window(app),
         Ask::SessionStatus => {

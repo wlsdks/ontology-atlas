@@ -24,6 +24,9 @@ Needs input), and the waiting count stays on its tile.
   by kind: stopped agents first, then questions, documents to decide and
   memory proposals, and how long ago the oldest decision began when no agent
   is stopped and a row's source says when it began.
+- On a page under 840px (the agent panel beside it) the item and its answers stay, and the title bar's
+  **Waiting** button brings the queue. Where the sentence has no room, a dot on that button says an
+  agent is stopped.
 - Nothing needs you now is said only after the documents, the Claude Code sessions and Harness have all
   been read. While one is still being read and no row waits, the page shows its reading mark; when one
   could not be read, a line names it and links to the screen that shows why.

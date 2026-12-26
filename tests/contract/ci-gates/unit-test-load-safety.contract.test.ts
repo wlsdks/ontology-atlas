@@ -383,7 +383,7 @@ const KNOWN_UNTOLD: Readonly<Record<string, { count: number; starts: string }>> 
   "scripts/ci/classify-change.test.mjs": { count: 1, starts: "the test patterns package.json hands to node --test" },
   "scripts/docs-vault/build-docs-vault.test.mjs": { count: 1, starts: "samples/storefront and its Korean copy" },
   "tests/contract/analysis/domain-flow-parity.contract.test.ts": { count: 1, starts: "docs/ontology and samples/storefront" },
-  "tests/contract/architecture/page-mint-taken-once.contract.test.ts": { count: 1, starts: "src-tauri/src and each crate's src" },
+  "tests/contract/architecture/person-mints-taken-once.contract.test.ts": { count: 1, starts: "src-tauri/src and each crate's src" },
   "tests/contract/ci-gates/rust-doc-tests.contract.test.ts": { count: 1, starts: "the src folder of each workspace member" },
   "tests/contract/ci-gates/unread-rust-code.contract.test.ts": { count: 1, starts: "the src, benches and examples of each workspace member" },
   "tests/contract/design/workshop-text-ink.contract.test.ts": { count: 1, starts: "Workshop's folders under src" },

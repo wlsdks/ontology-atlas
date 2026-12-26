@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use crate::account::Account;
 use crate::agent_marks::AgentMarks;
-use crate::beside_shell::{BeforeTheFirstLine, runs_beside_the_shell};
+use crate::beside_shell::{BeforeTheFirstLine, programs_in, runs_beside_the_shell};
 use crate::carrier::{After, Carried, carry};
 use crate::claude_line::{account_variables, claude_line};
 use crate::end_rule::{Ending, Root, terminate};
@@ -492,6 +492,16 @@ impl Terminals {
             }
             thread::sleep(LOOK_GAP);
         }
+    }
+
+    /// The programs that run in this terminal now, by their numbers. Empty where Atlas cannot ask.
+    pub fn programs_in(&self, id: &str) -> Vec<u32> {
+        let terminal = self.find(id).ok();
+        let programs = terminal.and_then(|one| {
+            let side = one.side.upgrade()?;
+            Some(programs_in(&KernelProcesses, &side, one.root))
+        });
+        programs.unwrap_or_default()
     }
 
     pub fn list(&self) -> Result<Vec<Listed>, Refusal> {

@@ -36,7 +36,7 @@ export function ProjectHeader({
   const t = useTranslations("projectPages.detail");
   return (
     <header data-testid="project-detail-header" className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 @max-[40rem]/page:basis-full">
         <div className="flex min-w-0 items-center gap-2.5">
           <OntologyMapKindGlyph kind="project" size={20} className="shrink-0" />
           <InlineEditable
