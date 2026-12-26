@@ -9,19 +9,10 @@ const SIDE_PANEL_MIN_WINDOW_PX = 1024;
 const MAP_SLOT_SELECTOR = '[data-testid="topology-map-surface"]';
 /** An exiting list frame is `aria-hidden`; only the one that stays counts. */
 const EXPANDED_LIST_SELECTOR = '[data-testid="topology-index-panel"]:not([aria-hidden="true"] *)';
-/** The two conversation columns: the coding agent's dock frame and the API-key panel. */
-const CONVERSATION_COLUMNS_SELECTOR = '[data-agent-dock-frame="true"], [data-testid="vault-agent-panel"]';
+/** The width the map gives up for the talk, taken in one step before the panel's own code has come. */
+const TALK_ROOM_SELECTOR = "[data-talk-room]";
 /** Written on the root by the home view whenever the concept list folds or opens. */
 const LIST_STATE_ATTRIBUTE = "data-topology-index";
-
-/** The width a column is moving to: its inline target, not the value mid-transition. */
-function targetWidthPx(element: HTMLElement): number {
-  const target = element.style.width;
-  if (target.endsWith("px")) return Number.parseFloat(target);
-  const resolved = Number.parseFloat(getComputedStyle(element).getPropertyValue("--agent-panel-width"));
-  if (target.includes("--agent-panel-width") && Number.isFinite(resolved)) return resolved;
-  return element.getBoundingClientRect().width;
-}
 
 /** A placement with the panel width it was measured against, which the slide between seats uses. */
 export interface MeasuredReaderPlacement extends ReaderPlacement {
@@ -36,15 +27,11 @@ function measure(positioner: HTMLElement, panelWidthPx: number): MeasuredReaderP
     return { mode: "replace", widthPx: Math.round(panelWidthPx), makesRoom: false, panelWidthPx };
   }
   const slotBox = slot.getBoundingClientRect();
-  const columns = [...page.querySelectorAll<HTMLElement>(CONVERSATION_COLUMNS_SELECTOR)];
-  const conversationWidthPx = columns.reduce((sum, column) => sum + targetWidthPx(column), 0);
-  const conversationNowPx = columns.reduce((sum, column) => sum + column.getBoundingClientRect().width, 0);
   const list = page.querySelector<HTMLElement>(EXPANDED_LIST_SELECTOR);
   const placement = readerPlacement({
-    // The slot is the width it will have once the conversation finishes opening or closing.
-    slotWidthPx: slotBox.width + conversationNowPx - conversationWidthPx,
+    slotWidthPx: slotBox.width,
     listReachPx: list ? Math.max(0, list.getBoundingClientRect().right - slotBox.left) : 0,
-    conversationWidthPx,
+    conversationWidthPx: page.querySelector(TALK_ROOM_SELECTOR)?.getBoundingClientRect().width ?? 0,
     rightInsetPx: Math.max(0, slotBox.right - positioner.getBoundingClientRect().right),
     panelReachPx: panelWidthPx + READER_GAP_PX,
   });

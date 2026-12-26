@@ -803,7 +803,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       </div>
       {mapFeatures.panel}
       {/* The room the app's talk takes over this end of the map. */}
-      <div aria-hidden className="shrink-0" style={{ width: acpDockFrameOpen || topologyAgentOrchestration.keyChatOpen ? `${chatWidth.width}px` : 0 }} />
+      <div aria-hidden data-talk-room="" className="shrink-0" style={{ width: acpDockFrameOpen || topologyAgentOrchestration.keyChatOpen ? `${chatWidth.width}px` : 0 }} />
     </main>
   );
 }
