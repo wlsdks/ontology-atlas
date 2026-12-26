@@ -60,8 +60,8 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   const connect = useTranslations('codeFolder');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
   const vault = useLocalVaultState('handle', 'restoreAttempted');
-  const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
+  const [chosen, setChosen] = useArrivalMemory<string | null>(`work-status:repository:${vaultRoot ?? ''}`, null);
   const search = useKeptTab(addressed, vaultRoot);
   const [readAttempt, setReadAttempt] = useState(0);
   // A folder picked here, then the project's connected code folder, then the open folder's own
@@ -70,10 +70,12 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   const settled = chosen !== null || bound.settled;
   // A session pressed in the menu bar names its repository, which may not be the one connected here.
   const arriving = useArrivingSession();
-  const { root: boundRoot, settled: isBoundKnown } = bound;
+  const { root: boundRoot, goneProject, settled: isBoundKnown } = bound;
   useEffect(() => {
-    if (arriving !== null && isBoundKnown) setChosen(arriving.repository === boundRoot ? null : arriving.repository);
-  }, [arriving, isBoundKnown, boundRoot, setChosen]);
+    if (arriving === null || !isBoundKnown) return;
+    const isReadUnasked = boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository;
+    setChosen(isReadUnasked ? null : arriving.repository);
+  }, [arriving, isBoundKnown, boundRoot, goneProject, setChosen]);
   const root = native && settled ? chosen ?? bound.root ?? (bound.goneProject === null ? vaultRoot : null) : null;
   const { snapshot, failure, readAtMs } = useWorkStatus(root, readAttempt);
   // The preview mounts once its words are known: never before the folder restore has answered, and a read

@@ -218,7 +218,8 @@ reads the repository the open folder lives in. When the connected folder is not
 on the disk any more, that repository is offered instead of read
 ([the rule](map/node-datasheet.md)). **Choose another code folder** in the
 header (**Choose the code folder** while none is chosen) grants a read of
-another repository for this launch and records nothing. With no ontology folder
+another repository for this launch and records nothing. Each open folder keeps its
+own choice, so the folder opened next is read by its own code. With no ontology folder
 open, **Open an ontology folder** stands before the page name on every screen
 and leads to the start screen.
 Nothing in the repository is written. With no code folder connected and no

@@ -28,7 +28,7 @@ const snapshot = {
 } as unknown as WorkStatusSnapshot;
 
 const STARTED = 1_795_299_000_000;
-const pressed = (process: number) => ({ process, startedAtMs: STARTED, repository: '/repo' });
+const pressed = (process: number) => ({ process, startedAtMs: STARTED, repository: '/repo', isOfOpenFolder: true });
 /** The snapshot once its processes are read too: this one runs since `startedAt`, in seconds. */
 const withProgram = (pid: number, startedAt: number) => ({ ...snapshot, worktrees: [{ ...snapshot.worktrees[0], agentProcesses: [{ pid, tool: 'claudeCode', startedAt, standsHere: true, terminal: null }] }] }) as unknown as WorkStatusSnapshot;
 

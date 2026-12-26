@@ -2,7 +2,7 @@
  * A session pressed in the menu bar, on its way to Work. Its folders and process stand in no address: the
  * page holds them here, in memory, until the session is on show, was not found, or Work was left.
  */
-export interface PressedSession extends ArrivingSession {
+export interface PressedSession extends Omit<ArrivingSession, 'isOfOpenFolder'> {
   /** The folders the person chose that belong to its project, the one that opens it first. */
   folders: readonly [string, ...string[]];
   /** Those of other projects that lie in one of them. */
@@ -16,6 +16,8 @@ export interface ArrivingSession {
   startedAtMs: number;
   /** The repository it runs in, for Work to read. */
   repository: string;
+  /** Whether the open folder is of its project, not one that stayed because the window cannot open that project. */
+  isOfOpenFolder: boolean;
 }
 
 /** One value, and who follows it. */

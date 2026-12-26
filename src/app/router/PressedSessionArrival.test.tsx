@@ -43,7 +43,7 @@ const press = async (text: string) => {
 const STARTED = 1_795_300_000_000;
 /** What Rust hands over: the repository, the chosen folders of the project, and those of others in them. */
 const session = (process: number, repository: string, folders: string[] = [repository], others: string[] = []) => [`session:${process}:${STARTED}`, repository, ...folders, '', ...others].join('\n');
-const arrived = (process: number, repository: string) => expect.objectContaining({ process, startedAtMs: STARTED, repository });
+const arrived = (process: number, repository: string, isOfOpenFolder = true) => expect.objectContaining({ process, startedAtMs: STARTED, repository, isOfOpenFolder });
 const BLOG = session(42, '/dev/my: blog');
 
 function Draft() {
@@ -182,7 +182,7 @@ it.each([
   holdRunning('chats', 1);
   const router = await open();
   await press(session(42, '/dev/tools'));
-  await waitFor(() => expect(arrivingSession.read()).toEqual(arrived(42, '/dev/tools')));
+  await waitFor(() => expect(arrivingSession.read()).toEqual(arrived(42, '/dev/tools', false)));
   expect(router.state.location.pathname).toBe('/ko/work-status/');
   expect(vault.openAt).not.toHaveBeenCalled();
   expect(screen.queryByTestId('all-projects-ends-chat')).toBeNull();

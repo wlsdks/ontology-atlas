@@ -53,7 +53,7 @@ export function PressedSessionArrival() {
   const letGo = (session: PressedSession) => {
     if (isPressed(session)) pressedSession.write(null);
   };
-  const goToWork = async (session: PressedSession) => {
+  const goToWork = async (session: PressedSession, isOfOpenFolder: boolean) => {
     const { pathname, search } = router.latestLocation;
     const isOnWork = stripLocalePrefix(pathname) === WORK;
     if (moveDropsUnsavedText({ pathname, search }, { pathname: isOnWork ? pathname : WORK, search: {} }) && !(await leaveUnsavedText())) return letGo(session);
@@ -62,19 +62,19 @@ export function PressedSessionArrival() {
     if (!hasUnsavedText()) requestSurfacesClose();
     await navigate({ to: '/$locale/work-status/', search: {}, replace: isOnWork });
     // Only now, or the move would take away the session Work has selected.
-    if (isPressed(session)) arrivingSession.write(session);
+    if (isPressed(session)) arrivingSession.write({ ...session, isOfOpenFolder });
     letGo(session);
   };
   const openProject = async (session: PressedSession) => {
     const { opened } = await openAt(session.folders[0], { isOfChoice: true });
-    if (opened && isPressed(session)) await goToWork(session);
+    if (opened && isPressed(session)) await goToWork(session, true);
     else letGo(session);
   };
   const bring = useEffectEvent(async (session: PressedSession) => {
-    if (root !== null && isOfProject(root, session)) return goToWork(session);
+    if (root !== null && isOfProject(root, session)) return goToWork(session, true);
     const opens = await opensInWindow(session.folders[0]);
     if (!isPressed(session)) return;
-    if (!opens) return goToWork(session);
+    if (!opens) return goToWork(session, false);
     if (root !== null && runningThings().chats > 0) setAsked({ session, isOpen: true });
     else await openProject(session);
   });
