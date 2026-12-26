@@ -36,6 +36,13 @@ Claude Code's own file; nothing starts until a message is sent, which goes on wi
 no longer has says so in the list and offers a new one. Chats from before the terminal can be read. Undo of an
 earlier chat is there for as long as the undo store keeps it (14 days).
 
+An answer that Atlas's own end cut off says so. A chat cleared in its terminal goes on as a second one in the list,
+and the first can be opened again. A chat whose agent was planning goes on in plan mode. One that Claude Code's own
+session list has open in another terminal says so when a message is sent, and **Go on here anyway** lets the next
+one go; where that list tells nothing, nothing is said. A chat of a job is offered by that job alone. Removing the
+folder from Atlas removes its list of past chats; the sessions stay with Claude Code. A chat whose line could not be
+written says that it will not be in the list after a restart.
+
 #### Changed this conversation (2026-11-29, desktop app only)
 Before an agent turn starts, the app copies the folder's Markdown and its two
 binding files into its own data folder (`src-tauri/crates/agent-undo`). After

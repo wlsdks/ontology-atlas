@@ -151,7 +151,8 @@ The words as built, under `workStatus.conversation` and, for the box and its mes
 Approved by the owner on 2026-12-25. Each is written with the slice that needs it: 1 with slice 1, 2 with slice 3, 3 with slice 2.
 
 1. Thirteenth exception, `hosted-agent-terminal`, "Read from the agent: nothing": becomes "what Claude Code reports through the hooks of this run, held in memory while the task
-   is open, never written to the disk, a log or a notice, and never sent anywhere".
+   is open, never in a log or a notice, and never sent anywhere; of a panel's conversation the session's id and its file's place are saved, as the kept line, and nothing of what was said
+   beyond the masked beginning".
 2. The same exception, new row: "for Continue, the text of this task's own conversation file, read when the conversation opens and held in the same way". Without it the panel begins with `earlier`.
 3. `docs/DESIGN-SYSTEM.md`, Work: "the agent's terminal is the page" becomes "the agent's conversation or its terminal is the page".
 
@@ -358,7 +359,8 @@ needed the terminal because no hook told of them. At most 1 in 20: slices 1 to 3
 None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recommended:
 
 1. **Conversation opens first**, with the terminal one press away.
-2. **What is said is held in memory while the task is open**, and that task's own conversation file is read on Continue. Nothing is stored or sent.
+2. **What is said is held in memory while the task is open**, and that task's own conversation file is read on Continue. Nothing is sent. Of a panel's conversation the session's
+   id and its file's place are saved, as the kept line, and nothing of what was said beyond the masked beginning (since 2026-12-26).
 
 ## Revisions
 
@@ -384,3 +386,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: after the second security review: Undo knows a third kind of file, the one nobody can tell whose it is, and asks about each ("Undo"). A call whose hook did not say back that it was answered is told as unknown, in place of `went-unguarded`. A message that waited behind a limited one is held to its own limit once the turn before it is over.
 - 2026-12-26: after the panels were walked in the window: a fix has the sandbox decision `4b41d75f` asks for, or asks for each command where none is proven; a helper's question goes when its turn ends with nothing left running; a question that cannot be read is told as one that stands in the terminal, and what is written meanwhile is a doubt; a step of Atlas names its concepts and not the code they stand for.
 - 2026-12-26: conversations of a panel come back after the window and Atlas were closed (rule change 2, slice 3 for panels). **The plan was wrong in one point:** the runner was to say the earlier talk as it starts. The person reads a conversation before anything starts, so the text is read into the held talk when it is opened, and the runner says none of it. The line keeps where a hook said the file is (`transcript_path`, documented), as its folder depends on the person's configuration and only the file says whether the session is still there. Still owed: Continue in Work, and pictures.
+- 2026-12-26: after an independent review of the kept conversations. The rule and question 2 said that nothing is stored, while the line keeps the session's id and its file's place: they say so now. The file is read only where Claude Code keeps the sessions of that working folder, and again once it changed elsewhere. A conversation cleared in its terminal is a second line, so both can be reached. A turn that Atlas's own end cut off says so. Going on keeps plan mode, and asks first where the session runs in another terminal. **What does not hold:** Atlas knows of another terminal only by Claude Code's own session list, so nothing is said where that read is switched off, not on a Mac, or up to 10 seconds old; and the undo of turns made after a clear, in that same terminal, stays with the first conversation.
