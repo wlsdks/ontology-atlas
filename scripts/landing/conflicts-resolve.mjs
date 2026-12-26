@@ -54,7 +54,7 @@ const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 function fetchRef(git, io, onto) {
   const [, remote, branch] = /^([^/]+)\/(.+)$/.exec(onto) ?? [];
   if (!remote || git.run(['remote', 'get-url', remote]).status !== 0) return;
-  if (git.run(['fetch', '--quiet', remote, branch]).status === 0) return;
+  if (git.run(['fetch', '--quiet', '--no-write-fetch-head', remote, branch]).status === 0) return;
   io.log(`${TAG} could not fetch ${onto}; using the copy of ${git.line('log', '-1', '--format=%cr', onto)}`);
 }
 
