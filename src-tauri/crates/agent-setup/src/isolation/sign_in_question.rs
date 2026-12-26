@@ -205,7 +205,7 @@ fn run_to_its_end(mut command: Command, reads: Option<&Path>) -> Option<Said> {
     Some(Said {
         signed_in,
         address: ended.ok().filter(|_| signed_in).and_then(|(_, told)| {
-            terminal_host::address_in_folder(&String::from_utf8_lossy(&told), reads?)
+            agent_programs::address_in_folder(&String::from_utf8_lossy(&told), reads?)
         }),
     })
 }

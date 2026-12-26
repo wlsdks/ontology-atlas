@@ -280,7 +280,7 @@ export function runBundle(argv, io = console) {
   const args = parseArgs(argv);
   const git = makeGit(process.cwd());
   if (args.fetch && args.base.startsWith('origin/')) {
-    git.try('fetch', '--quiet', 'origin', args.base.slice('origin/'.length));
+    git.try('fetch', '--quiet', '--no-write-fetch-head', 'origin', args.base.slice('origin/'.length));
   }
   const branches = selectBranches(git, args);
   if (branches.length === 0) throw new Error('the selection matched no branch');
@@ -291,7 +291,7 @@ export function runBundle(argv, io = console) {
     return plan;
   }
 
-  if (args.fetch) git.try('fetch', '--quiet', '--prune', 'origin');
+  if (args.fetch) git.try('fetch', '--quiet', '--no-write-fetch-head', '--prune', 'origin');
   const actions = prunePlan(git, args.base, branches, { worktreeDirs: args.worktrees });
   applyPrune(git, actions, { apply: args.apply, base: args.base, io });
   return actions;
@@ -328,7 +328,7 @@ export function applyPrune(git, actions, { apply, base = 'origin/main', io = con
   }
   if (apply) {
     git.try('worktree', 'prune');
-    if (git.try('remote', 'get-url', 'origin').status === 0) git.try('fetch', '--quiet', '--prune', 'origin');
+    if (git.try('remote', 'get-url', 'origin').status === 0) git.try('fetch', '--quiet', '--no-write-fetch-head', '--prune', 'origin');
   }
   if (!apply) io.log('\nDry run. Re-run with --apply to prune the branches listed above; each head sha is printed for recovery.');
 }

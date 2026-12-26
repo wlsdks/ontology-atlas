@@ -132,8 +132,9 @@ it('has a sentence of its own for each reason it knows nothing', () => {
 
 it('writes in the title bar the figures and the overlaps the panel would show', () => {
   const read = changesIn([{ of: concept('cart'), files: [counted('a.ts', 12_345, 1_204)], sharedWith: [{ task: 'A', shares: { kind: 'part' } }, { task: 'gone', shares: { kind: 'part' } }] }]);
-  const Marks = () => useResultMarks([], read, taskName).map(({ key, shown }) => <span key={key} data-testid={`mark-${key}`}>{shown}</span>);
+  const Marks = () => useResultMarks('2 left out', [], read, taskName).map(({ key, shown }) => <span key={key} data-testid={`mark-${key}`}>{shown}</span>);
   render(<>{drawn(read)}<IntlProvider locale="en" messages={en}><Marks /></IntlProvider></>);
+  expect([...document.querySelectorAll<HTMLElement>('[data-testid^="mark-"]')].map(({ textContent }) => textContent)[0]).toBe('2 left out');
   expect(screen.getByTestId('mark-lines')).toHaveTextContent('+12k−1,204');
   expect(screen.getByTestId('work-changes-total')).toHaveTextContent('+12k−1,204');
   expect(screen.getByTestId('mark-overlap')).toHaveTextContent(String(screen.getAllByTestId('work-overlap').length));
@@ -176,4 +177,14 @@ it('says of a file what became of it, then that it was open last, then that it c
   expect(words()).toEqual([['new file', 'last opened', 'just now'], ['deleted'], ['renamed']]);
   rerender(drawn(read, NOW, { ...NO_FILE, lastPath: 'src/gone.ts' }));
   expect(words()).toEqual([['new file', 'just now'], ['deleted', 'last opened'], ['renamed']]);
+});
+
+it('says which commits are in the main branch, and nothing where Atlas has not seen them there', () => {
+  const read = changesIn([{ of: folder('src'), files: [counted('src/a.ts', 1, 0)] }]);
+  const { rerender } = render(drawn({ ...read, landed: 'whole' }));
+  expect(screen.getByTestId('work-landed')).toHaveTextContent('Its commits are in the main branch.');
+  rerender(drawn({ ...read, landed: 'partly' }));
+  expect(screen.getByTestId('work-landed')).toHaveTextContent('Some of its commits are in the main branch.');
+  rerender(drawn(read));
+  expect(screen.queryByTestId('work-landed')).toBeNull();
 });

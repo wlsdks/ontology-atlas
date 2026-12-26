@@ -3,12 +3,14 @@ import type { UndoChangedGroup, UndoConversationChanges, UndoHeldBack } from '@/
 /** What the conversation's list held when a request started. */
 export interface RequestStart {
   groups: ReadonlySet<string>;
+  cannotTell: ReadonlySet<string>;
   /** An earlier turn's changes were not listed yet; they join the list during this request. */
   unrecorded: boolean;
 }
 
 export const requestStartOf = (changes: UndoConversationChanges): RequestStart => ({
   groups: new Set(changes.groups.map((group) => group.id)),
+  cannotTell: new Set(changes.cannotTell.map((file) => file.id)),
   unrecorded: changes.unrecorded,
 });
 
@@ -35,6 +37,13 @@ export function splitRequests(groups: readonly UndoChangedGroup[], start: Reques
     latest: latestTurn === null ? [] : byTurn.get(latestTurn)!,
     earlier: turns.filter((turn) => turn !== latestTurn).map((turn) => byTurn.get(turn)!),
   };
+}
+
+/** What nobody can tell the agent made, of the latest request alone. A late record may be an earlier turn's. */
+export function cannotTellOfRequest({ cannotTell }: UndoConversationChanges, start: RequestStart | null, latest: readonly UndoChangedGroup[]): UndoConversationChanges['cannotTell'] {
+  if (start === null) return [];
+  const added = cannotTell.filter((file) => !start.cannotTell.has(file.id));
+  return start.unrecorded ? added.filter(({ turn }) => turn === latest[0]?.turn) : added;
 }
 
 type WrittenChange = UndoChangedGroup['files'][number]['change'];

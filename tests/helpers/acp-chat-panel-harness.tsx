@@ -45,7 +45,7 @@ const undo = vi.hoisted(() => ({
   snapshot: null as Promise<{ ready: false; reason: 'store-unavailable' }> | null,
 }));
 
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
+vi.mock('@/shared/lib/agent-chat/tauri-acp-session', () => ({
   prepareAcpAdapter: async () => 'ready',
   startAcpSession: () => {
     bridge.starts += 1;
@@ -167,6 +167,7 @@ export async function sendTurn(text = 'Write the wiki pages.') {
 export async function bootSession(
   props: Partial<ComponentProps<typeof AcpChatPanel>> = {},
   modes?: Record<string, unknown>,
+  models?: Record<string, unknown>,
 ) {
   const baseProps = {
     runtimeId: 'claude-acp',
@@ -184,7 +185,7 @@ export async function bootSession(
   await waitFor(() => expect(bridge.sent.some((m) => m.method === 'initialize')).toBe(true));
   replyTo('initialize', { protocolVersion: 1 });
   await waitFor(() => expect(bridge.sent.some((m) => m.method === 'session/new')).toBe(true));
-  replyTo('session/new', { sessionId: 's-1', ...(modes ? {modes} : {}) });
+  replyTo('session/new', { sessionId: 's-1', ...(modes ? {modes} : {}), ...(models ? { models } : {}) });
   await waitFor(() =>
     expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'),
   );

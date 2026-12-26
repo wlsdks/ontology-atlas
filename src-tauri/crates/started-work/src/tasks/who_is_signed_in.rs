@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use agent_accounts::{Account, AccountId, Refusal as AccountRefusal, SignedIn};
-use terminal_host::{Answered, Question, SignIn, Tool};
+use terminal_host::{Answered, Question, SignIn};
 
 use super::{StartedWork, Uuid};
 use crate::answers::{AccountCheck, UnopenedAgent};
@@ -109,7 +109,7 @@ impl StartedWork {
         folder: PathBuf,
     ) -> Result<OpensWith, UnopenedAgent> {
         let question = Question {
-            tool: Tool::Claude,
+            tool: self.settings.program,
             account: Some(OsString::from(&account.folder)),
             folder: Some(folder),
         };

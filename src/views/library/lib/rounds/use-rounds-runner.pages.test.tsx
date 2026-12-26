@@ -11,6 +11,9 @@ import { proposedPageText } from '@/shared/lib/agent-writes/proposed-page-text';
 import { recordApproval } from '@/shared/lib/connectors/machine-approvals';
 import { WIKI_PAGE_TEMPLATE } from '@/shared/lib/library/wiki-page-schema';
 
+import { did } from '@/shared/lib/agent-chat/talk/talk.fixture';
+import { standinTalk, type StandinTalk } from '@/tests/helpers/standin-talk';
+
 import { PAGE_CHECK_LIMIT_MS } from '../turns/check-in-time';
 import { useRoundsRunner } from './use-rounds-runner';
 
@@ -19,6 +22,8 @@ const h = vi.hoisted(() => ({
   ledger: null as unknown,
   session: null as unknown,
   options: null as null | Record<string, unknown>,
+  engine: 'acp' as 'acp' | 'talk',
+  talk: null as null | StandinTalk,
   files: {} as Record<string, string>,
   links: {} as Record<string, string[]>,
   delays: {} as Record<string, number>,
@@ -31,7 +36,7 @@ const h = vi.hoisted(() => ({
   vault: { status: 'loaded', handle: null as unknown, manifest: { docs: [], sources: [{ path: 'sources/plan.pdf' }] } as unknown, agentConfigStatus: null },
 }));
 
-vi.mock('@/widgets/acp-chat-panel', () => ({ panelEngineOf: () => 'acp', answerTurns: { underWay: () => false, subscribe: () => () => {} } }));
+vi.mock('@/widgets/acp-chat-panel', () => ({ isRoundInTerminal: () => h.engine === 'talk', answerTurns: { underWay: () => false, subscribe: () => () => {} } }));
 vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => h.vault,
  useLocalVaultState: () => h.vault,
  useLocalVaultActions: () => h.vault, useAgentServer: () => ({ launch: { command: '/x/mcp', args: [] } }),
@@ -50,9 +55,10 @@ vi.mock('@/features/acp-session', async () => ({
   pathsNamedBy: (await import('@/features/acp-session/model/permissions/permission-request')).pathsNamedBy,
   VAULT_MCP_SERVER_NAME: 'atlas-vault',
   atlasToolMode: (await import('@/features/acp-session/model/permissions/atlas-tool-policy')).atlasToolMode,
-  connectorAcpServers: () => [],
+  connectorAcpServers: (connectors: object[]) => connectors,
   isGuardedRuntime: () => true,
   runtimeOwnsWriteGate: () => true,
+  runRoundTalk: ((run) => (asked: Parameters<typeof run>[0], heard: Parameters<typeof run>[1], signal: AbortSignal) => run(asked, heard, signal, h.talk!.wire))((await import('@/features/acp-session/model/talk/run-round-talk')).runRoundTalk),
   useAcpSession: (options: Record<string, unknown>) => {
     h.options = options;
     return h.session;
@@ -80,7 +86,7 @@ vi.mock('@/features/library', async () => ({
     delete h.files[path];
   }),
 }));
-vi.mock('@/features/mcp-connectors', () => ({ readVaultConnectors: async () => ({ connectors: [], allowedHere: () => false }) }));
+vi.mock('@/features/mcp-connectors', () => ({ readVaultConnectors: async () => ({ connectors: [{ name: 'confluence' }, { name: 'tracker' }], allowedHere: () => true }) }));
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   detectAcpRuntimes: vi.fn(async () => [{ id: 'claude-acp', label: 'Claude', state: 'ready', verified: true, isolated: true }]),
 }));
@@ -227,6 +233,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  h.engine = 'acp';
+  h.session = null;
   h.turnsDecided = 0;
   h.files = {};
   h.links = {};
@@ -365,5 +373,63 @@ describe('after the turn, the pass reads back every page it wrote', () => {
     await pass([write('/vault/wiki/extra.md', onDisk)], { apply: () => { h.files['wiki/extra.md'] = endB; }, files: { 'wiki/extra.md': extra } });
     expect(h.files['wiki/extra.md']).toBe(extra);
     expect(lines()[0]).toMatchObject({ outcome: 'failed', undone: [{ path: 'wiki/extra.md', reason: 'not-draft', action: 'restored' }] });
+  });
+});
+
+describe('a round in the person’s own Claude Code', () => {
+  /** Run now, up to the turn of its Claude Code. */
+  async function running() {
+    h.engine = 'talk';
+    const talk = standinTalk();
+    h.talk = talk;
+    h.session = scriptedSession([], [], tool);
+    h.files = { 'wiki/plan.md': onDisk, 'sources/plan.pdf': 'pdf' };
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [serviceRound] }));
+    recordApproval('round', '/vault', serviceRound.id, roundFingerprint(serviceRound));
+    const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+    await flush();
+    await flush();
+    act(() => result.current.runNow('svc'));
+    while (talk.did.opened.length === 0) await flush();
+    await flush();
+    act(() => talk.begin('brief', 'at-the-start'));
+    return { talk, result };
+  }
+  const wrote = (talk: StandinTalk, id: string, path: string, text: string) => {
+    h.files[path] = text;
+    talk.add(id, did({ tool: 'Write', does: 'change', files: [path] }));
+  };
+
+  it('asks for what this round may change with its own connector alone, and shows that it runs', async () => {
+    const { talk, result } = await running();
+    expect(talk.did.opened[0]).toMatchObject({ run: { kind: 'of-a-round', mayChange: 'pages-and-sources' }, servers: [{ name: 'confluence' }] });
+    expect(result.current.running).toMatchObject({ roundId: 'svc', phase: 'agent' });
+    act(() => talk.finish());
+    await act(untilPassRecorded);
+    expect(result.current.running).toBeNull();
+    expect(talk.did.ended).toEqual(['terminal-1']);
+  });
+
+  it('keeps what it changed and what was refused in the ledger, and puts back a page that is no draft', async () => {
+    const { talk } = await running();
+    wrote(talk, 'a', 'wiki/new.md', onDisk);
+    wrote(talk, 'b', 'wiki/plan.md', onDisk.replace('status: draft', 'status: reviewed'));
+    wrote(talk, 'c', 'sources/fetched.md', 'text');
+    talk.add('d', did({ tool: 'Write', does: 'change', files: ['notes/a.md'] }, 'refused'));
+    talk.add('e', did({ tool: 'mcp__confluence__search', does: 'other' }));
+    await flush();
+    act(() => talk.finish());
+    await act(untilPassRecorded);
+    expect(lines()).toMatchObject([{ roundId: 'svc', trigger: 'manual', written: ['wiki/new.md', 'sources/fetched.md'], refused: ['notes/a.md'], called: ['mcp__confluence__search'], undone: [{ path: 'wiki/plan.md', action: 'restored' }] }]);
+    expect(h.files['wiki/plan.md']).toBe(onDisk);
+    expect(copyOf('wiki/plan.md')).toBeDefined();
+  });
+
+  it('ends its terminal when the person stops the round, and says that it was stopped', async () => {
+    const { talk, result } = await running();
+    await act(async () => void result.current.setEnabled('svc', false));
+    await act(untilPassRecorded);
+    expect(talk.did.ended).toEqual(['terminal-1']);
+    expect(lines()).toMatchObject([{ note: 'stopped' }]);
   });
 });

@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 
 use agent_undo::{
-    AgentWindow, ConversationChanges, TurnBegun, UndoOutcome, UndoStore, VaultWriter,
+    AgentWindow, ConversationChanges, EndsTurns, TurnBegun, UndoOutcome, UndoStore, VaultWriter,
 };
 use confined_files::folded_name;
 
@@ -16,9 +16,13 @@ use granted_vault::{
 };
 
 /// A reload never sends the end of a turn its page began.
-pub fn end_open_turns() {
+pub fn end_the_turns_of_the_page() {
+    end_open_turns(EndsTurns::OfAPage);
+}
+
+pub(crate) fn end_open_turns(ends: EndsTurns) {
     if let Ok(stores) = stores_root()
-        && let Err(error) = UndoStore::end_open_turns(stores)
+        && let Err(error) = UndoStore::end_open_turns(stores, ends)
     {
         log::warn!("the undo store of a folder off the list could not be deleted: {error}");
     }
@@ -28,7 +32,7 @@ pub fn end_open_turns() {
 /// behind no Undo after the next launch. The scan runs within the exit's bounded wait.
 pub fn end_open_turns_on_exit() {
     actor_kit::blocking::start_blocking(tauri::async_runtime::handle().inner(), || {
-        end_open_turns();
+        end_open_turns(EndsTurns::Every);
     });
 }
 

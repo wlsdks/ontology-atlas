@@ -17,6 +17,7 @@ use crate::audit::{ActivityContent, ConceptEffect, ShareMeasure, WriteDone, Writ
 use crate::error::ToolError;
 use crate::tools::argument_checks::optional_non_blank_text;
 use crate::write_checkpoint::Permit;
+use crate::write_receipts::BindingFile;
 
 const DISCONNECT_CONTRACT: &str = "projectSourceDisconnect:v1";
 
@@ -151,7 +152,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         reason = "`call` holds this write's Permit"
     )]
     let removed = match remove_source_bindings(vault, &slug).map_err(removal_failure)? {
-        Removal::Removed(count) => count,
+        Removal::Removed { count, file } => {
+            permit.wrote_binding(BindingFile::Sources, &file);
+            count
+        }
         Removal::NotBound => 0,
     };
     let after = read_source_view(vault, &slug, None, None);

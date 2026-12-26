@@ -83,6 +83,9 @@ export const FIX_COMMANDS_ASK: AcpEvent = { kind: 'notice', id: 'fix-commands-as
 /** Says once that Claude Code tells nothing here, so nothing of it is guarded or undone. */
 export const NOTHING_TOLD: AcpEvent = { kind: 'notice', id: 'talk-nothing-told', text: 'talk-nothing-told' };
 
+/** Its program was started again, as it takes another limit from its start only. */
+export const beganAgain = (id: string): AcpEvent => ({ kind: 'notice', id: `talk-began-again-${id}`, text: 'talk-began-again' });
+
 /** Its line could not be written, so it is not found again after Atlas was closed. */
 export const NOT_KEPT: AcpEvent = { kind: 'notice', id: 'talk-not-kept', text: 'talk-not-kept' };
 
@@ -107,11 +110,13 @@ export function noticesOfStep({ id, body }: TalkLine): AcpEvent[] {
 }
 
 const FAILURE_LINE_CHARACTERS = 300;
+/** What Atlas tells the agent where the person gave no reason; the row says already that the call was refused or failed. */
+export const REFUSED_WITHOUT_A_REASON = 'The person refused this.';
 
 /** Why a step failed: the first line of what it gave back, such as the reason for which auto mode denied it. */
 export function failureOfStep({ id }: TalkLine, { returned }: KeptDetail): AcpEvent | null {
   const reason = returned?.text.split('\n').map((each) => each.trim()).find((each) => each !== '');
-  return reason === undefined ? null : { kind: 'notice', id: `failure:${id}`, text: 'step-failed', detail: reason.slice(0, FAILURE_LINE_CHARACTERS) };
+  return reason === undefined || reason === REFUSED_WITHOUT_A_REASON ? null : { kind: 'notice', id: `failure:${id}`, text: 'step-failed', detail: reason.slice(0, FAILURE_LINE_CHARACTERS) };
 }
 
 /** `rows` with each notice once, right under the row `after`, or at the end. */

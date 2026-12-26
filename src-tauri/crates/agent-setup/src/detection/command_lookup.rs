@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use machine_calls::program_search::{Disk, find_program, program_folders};
 
-use crate::registry::registry;
+use crate::listed_agents::listed_agents;
 
 type LoginProbe<'a> = dyn Fn(&str, &Path, &[&str], &str) -> Option<bool> + 'a;
 
@@ -88,8 +88,8 @@ fn lead_with_a_usable_node(dirs: &mut Vec<PathBuf>, probe: &FsProbe<'_>) {
 
 /// Whether `dir`, put before `passed`, would answer for an agent program that is found there now.
 fn hides_an_agent(dir: &PathBuf, passed: &[PathBuf], probe: &FsProbe<'_>) -> bool {
-    registry().iter().any(|agent| {
-        agent.cli.as_deref().is_some_and(|cli| {
+    listed_agents().iter().any(|agent| {
+        agent.command().is_some_and(|cli| {
             resolve_command(cli, std::slice::from_ref(dir), probe).is_some()
                 && resolve_command(cli, passed, probe).is_some()
         })

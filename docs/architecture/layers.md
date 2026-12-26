@@ -333,14 +333,14 @@ built. The names are working names, settled as each leaves. A dash: not measured
 | `vault-search` (cut from `granted-vault`) | the search index of a folder and its vectors: `index`, `vectors` | 3,742 | `granted-vault`, `model-calls` | not measured |
 | `git-calls` (left) | of `git`, the runs of Git the app starts, which repository a folder is in and whose turn it is to change one: `runner`, `repo`, `base_line`, `changed`, `classify`, `own_commit`, `kept_indexes`, `turn`, `code_sources`, `repository_commit/running`, `worktree_places` | 2,843 | `granted-vault` | 70 % |
 | `connected-code` (left) | `harness_source`, `code_reader`: checked reads inside the connected code folder | 1,008 | `granted-vault` | 57 % |
-| `vault-archives` (left) | `agent_undo` and the two archives | 1,299 | `granted-vault` | 6 % |
+| `vault-archives` (left) | `agent_undo`, the two archives and `task_baseline` | 1,299 | `granted-vault` | 6 % |
 | `git-review` (left, then cut inside) | of `git`, what changes the repository: commit, discard, restore, push and pull, the identity, and the changed files; the four rows below were in it when it left | 10,394 | `shown-changes`, `git-calls`, `granted-vault` | 29 % before the cut |
 | `shown-changes` (cut from `git-review`) | what a change shows and what stays withheld: `changes`, `passages`, `withheld`, `held_files`, `unseen_edits` | 3,333 | `git-calls`, `connected-code` | not measured |
 | `document-recheck` (cut from `git-review`) | whether a document still says what its code does, and its dates: `recheck`, `evidence`, `kept_dates`, `summary_freshness`, `history` | 4,684 | `shown-changes`, `git-calls`, `connected-code`, `granted-vault` | not measured |
 | `git-history` (cut from `git-review`) | what was done before and whether a folder has a history: `briefing`, `releases`, `commits`, `incoming`, `repository_history`, `enclosing`, `setup`, `status` | 6,660 | `shown-changes`, `git-calls`, `granted-vault`, `model-calls` | not measured |
 | `stopped-merge` (cut from `git-review`) | `merge_stop` | 3,940 | `git-review`, `shown-changes`, `git-calls`, `granted-vault` | not measured |
 | `source-library` (left) | `library`, `project_source` | 4,937 | `git-calls`, `granted-vault` | 8 % |
-| `workarounds` (left) | `workarounds` | 5,063 | `git-calls` | 18 % |
+| `workarounds` (left) | `workarounds`, and `fix_folders`, what an agent of a fix is held to | 5,063 | `git-calls` | 18 % |
 | `vault-agent` (left) | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` with the commands of a ticket and of a connection's check; the question about sources went to `git-review` | 10,865 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
 | `agent-harness` (left) | `harness_improve`, `harness_scopes`, `agent_files` | 12,309 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
 | `work-screen` (left) | `work_status`, `harness_conflicts`; since S41 the reading of the worktrees, the branches that collide and the one `register` | 1,905 | the six below, `git-calls`, `connected-code`, `granted-vault` | 17 %, whole |
@@ -350,8 +350,8 @@ built. The names are working names, settled as each leaves. A dash: not measured
 | `build-output-clearing` (from `work-screen`) | `build_output` | 2,553 | `agents-at-work`, `git-calls` | — |
 | `worktree-cleanup` (from `work-screen`) | `cleanup` | 2,204 | `agents-at-work`, `git-calls`, `connected-code`, `granted-vault` | — |
 | `computer-load` (from `work-screen`) | `load`, `process_signal`, `dev_server_stop` | 2,307 | `agents-at-work`, `git-calls` | — |
-| `agent-hosting` (left, then cut inside) | speaking with an agent program: of `acp`, `session`, `conversations`, `operations`, `task_baseline`, and `clearing`, which ends a runtime's conversations before Remove and Reconnect delete; the row below was in it when it left | 7,344 | `agent-setup`, `workarounds`, `git-calls`, `connected-code`, `granted-vault` | 15 % before the cut |
-| `agent-setup` (cut from `agent-hosting`) | having one ready: `install`, `isolation`, `launch`, `detection`, `registry`, `doctor`, `runtime`, `agent_process`, `bounded_line`, `connectors` | 9,583 | `granted-vault`, `model-calls` | not measured |
+| `agent-hosting` (left, then cut inside) | speaking with an agent program: of `acp`, `session`, `conversations`, `operations`; the row below was in it when it left | 7,344 | `agent-setup`, `workarounds`, `git-calls`, `connected-code`, `granted-vault` | 15 % before the cut |
+| `agent-setup` (cut from `agent-hosting`) | having one ready: `install`, `isolation`, `launch`, `detection`, `listed_agents`, `doctor`, `runtime`, `agent_process`, `bounded_line`, `connectors` | 9,583 | `granted-vault`, `model-calls` | not measured |
 | `gray-area` (left) | `gray_area` | 2,186 | `document-recheck`, `git-calls`, `granted-vault` | 6 % |
 | `vault-screens` (left) | `open_vault`, `source_search`, `source_text`, `organization` | 9,480 | `document-recheck`, `git-calls`, `granted-vault` | 12 % |
 | `automations` (left) | `automations` | 703 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |

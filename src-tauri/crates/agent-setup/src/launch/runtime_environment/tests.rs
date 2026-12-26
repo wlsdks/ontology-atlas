@@ -2,7 +2,7 @@ use super::*;
 use crate::detection::login_probe::LOGIN_PROBE;
 use crate::launch::AcpLaunch;
 use crate::launch::npx_cache::npx_launch_package;
-use crate::registry::registry_agent;
+use crate::listed_agents::listed_agent;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -85,7 +85,7 @@ fn verified_subscription_runtimes_drop_ambient_credentials_and_injection_inputs(
 fn explicit_environment_profiles_exist_only_for_verified_login_probes() {
     assert!(!SANITIZED_ENV_RUNTIMES.is_empty());
     for runtime_id in SANITIZED_ENV_RUNTIMES {
-        let agent = registry_agent(runtime_id).expect("environment profile needs a registry row");
+        let agent = listed_agent(runtime_id).expect("environment profile needs a listed row");
         assert!(
             agent.verified,
             "{runtime_id}: unverified runtime got an environment profile"
@@ -179,16 +179,13 @@ fn codex_runtime_environment_forces_the_measured_read_only_adapter_mode() {
 }
 
 #[test]
-fn hardened_npx_launches_resolve_only_up_to_the_snapshot() {
-    let cutoff = snapshot()
-        .npm_dependency_cutoff
-        .as_deref()
-        .expect("the registry snapshot records its npm dependency cutoff");
+fn hardened_npx_launches_resolve_only_up_to_the_cutoff() {
+    let cutoff = DEPENDENCY_CUTOFF;
     assert!(
         rfc3339_time::is_rfc3339(cutoff),
         "the cutoff is an RFC 3339 instant"
     );
-    for runtime in NPM_HARDENED_RUNTIMES {
+    for runtime in agent_programs::PROGRAMS.iter().map(|program| program.id) {
         assert_eq!(
             npx_hardening_flags(runtime),
             [format!("--before={cutoff}")],

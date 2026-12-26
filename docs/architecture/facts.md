@@ -96,7 +96,8 @@ no other starts before that. A table that does not come is no miss of load's own
 each port whether its server may be stopped; the offer is made at the press, of a listing of its own.
 
 **R-FACT-1. The process lane makes one full read per round and hands it to both owners that use
-it.** *Held by.* A suite with a counting process source (Q3).
+it.** One question takes no shared reading: before a terminal ends, `Running::commands_under` asks for one that began since
+(`Lane::ask_anew`), which then serves the others too. *Held by.* A suite with a counting process source (Q3).
 
 ### 2.2 The lanes and their pace
 

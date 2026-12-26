@@ -6,13 +6,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use agent_talk::WhyNotEntered;
+use agent_talk::program::Look;
 
 use super::Terminal;
 use crate::sending::{NotTyped, OwnMessage, Sent};
-use crate::talk::{HookDoor, Look};
+use crate::talk::HookDoor;
 
-/// The first hook runs before the input line is drawn, and may wait for hooks of the person's own.
-const STANDS_FOR: Duration = Duration::from_secs(5);
 const LOOK_GAP: Duration = Duration::from_millis(100);
 /// While a question stands, as whether the folder is trusted, only the person goes on.
 const LATER_LOOK_GAP: Duration = Duration::from_secs(1);
@@ -57,6 +56,7 @@ pub(super) fn watch(terminal: &Arc<Terminal>, first: Option<OwnMessage>) -> std:
 fn until_heard(terminal: &Weak<Terminal>) -> bool {
     let since = Instant::now();
     let mut line_since = None;
+    let mut asked = None;
     loop {
         {
             let Some(terminal) = terminal.upgrade() else {
@@ -71,10 +71,16 @@ fn until_heard(terminal: &Weak<Terminal>) -> bool {
             if hooks.has_ended() || terminal.has_ended() {
                 return false;
             }
-            let look = terminal.hand().drawn().look();
+            let drawn = terminal.hand().drawn();
+            let look = drawn.look();
+            let asks = drawn.first_question();
+            if asks != asked {
+                hooks.asks_first(asks);
+                asked = asks;
+            }
             if matches!(look, Look::EmptyLine | Look::Words(_)) {
                 let line_since: Instant = *line_since.get_or_insert_with(Instant::now);
-                if line_since.elapsed() >= STANDS_FOR {
+                if line_since.elapsed() >= hooks.is_heard_within() {
                     return false;
                 }
             } else {

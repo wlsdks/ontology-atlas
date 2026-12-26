@@ -4,16 +4,14 @@ use std::path::Path;
 use std::sync::Arc;
 
 use agent_accounts::Account;
+use agent_talk::program::{AgentProgram, TalkProgram};
 use terminal_host::{
-    ClaudeStart, HearsTalk, Kind, Listed, MOST_TERMINALS, Opening, Program, Refusal as HostRefusal,
-    Size, State, StatusLine, Terminals,
+    AccountFolder, HearsTalk, Kind, Listed, MOST_TERMINALS, Opening, Program,
+    Refusal as HostRefusal, Size, State, StatusLine, TalkStart, Terminals,
 };
 use uuid::Uuid;
 
 use crate::answers::{Agent, Refusal, TaskTerminal, TerminalKind, UnopenedAgent};
-
-/// What Claude Code leaves with where it refuses to start.
-const REFUSED: u8 = 1;
 
 /// Where a task's terminals open: in its folder, on its account.
 #[derive(Clone, Copy)]
@@ -39,6 +37,16 @@ pub(crate) enum Conversation {
     OrSpare(Uuid),
 }
 
+impl Conversation {
+    pub(crate) fn start(self, session: Uuid, message: String) -> TalkStart {
+        match self {
+            Self::First => TalkStart::First { session, message },
+            Self::Continue => TalkStart::Continue { session, message },
+            Self::OrSpare(spare) => TalkStart::ContinueOrSpare { session, spare },
+        }
+    }
+}
+
 /// Every terminal of the app, the person's other ones too; `None` where Atlas runs none.
 pub(crate) fn all(host: &Terminals) -> Option<Vec<TaskTerminal>> {
     Some(host.list().ok()?.into_iter().map(shown).collect())
@@ -53,7 +61,7 @@ fn shown(listed: Listed) -> TaskTerminal {
         id: listed.id,
         kind: match listed.kind {
             Kind::Shell => TerminalKind::Shell,
-            Kind::Claude => TerminalKind::Claude,
+            Kind::Agent => TerminalKind::Claude,
         },
         is_running: listed.state == State::Running,
         began_anew: listed.began_anew,
@@ -89,33 +97,49 @@ pub(crate) fn started_none(terminal: &TaskTerminal) -> bool {
 }
 
 /// Claude Code neither went on with the conversation nor began it, which may be because it exists.
-pub(crate) fn is_stuck(terminal: &TaskTerminal) -> bool {
-    terminal.began_anew && terminal.agent == Some(Agent::Ended { status: REFUSED })
+pub(crate) fn is_stuck(terminal: &TaskTerminal, program: &dyn TalkProgram) -> bool {
+    terminal.began_anew
+        && terminal.agent == {
+            let status = program.refuses_with();
+            Some(Agent::Ended { status })
+        }
 }
 
 pub(crate) fn open_agent(
+    program: &'static dyn TalkProgram,
     host: &Terminals,
     place: At<'_>,
     size: Size,
-    session: Uuid,
-    message: String,
-    conversation: Conversation,
+    start: TalkStart,
     told: Told,
 ) -> Result<String, UnopenedAgent> {
-    let start = match conversation {
-        Conversation::First => ClaudeStart::First { session, message },
-        Conversation::Continue => ClaudeStart::Continue { session, message },
-        Conversation::OrSpare(spare) => ClaudeStart::ContinueOrSpare { session, spare },
-    };
-    open(host, place, size, Program::Claude(start), told)
+    let account = account_folder(program, place);
+    open(
+        host,
+        place,
+        size,
+        Program::Talk(program, start),
+        account,
+        told,
+    )
+}
+
+fn account_folder(program: &'static dyn AgentProgram, place: At<'_>) -> Option<AccountFolder> {
+    let account = place.account?;
+    Some(AccountFolder {
+        of: program,
+        folder: account.folder.clone().into(),
+    })
 }
 
 pub(crate) fn open_shell(
+    program: &'static dyn AgentProgram,
     host: &Terminals,
     place: At<'_>,
     size: Size,
 ) -> Result<String, UnopenedAgent> {
-    open(host, place, size, Program::Shell, Told::default())
+    let account = account_folder(program, place);
+    open(host, place, size, Program::Shell, account, Told::default())
 }
 
 fn open(
@@ -123,13 +147,14 @@ fn open(
     place: At<'_>,
     size: Size,
     program: Program,
+    account: Option<AccountFolder>,
     told: Told,
 ) -> Result<String, UnopenedAgent> {
     let opening = Opening {
         folder: place.folder.to_path_buf(),
         size,
         program,
-        account: place.account.map(|account| account.folder.clone().into()),
+        account,
         status_line: told.status_line,
         talk: told.talk,
     };

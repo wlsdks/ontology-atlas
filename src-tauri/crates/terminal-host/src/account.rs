@@ -3,7 +3,7 @@ use std::os::unix::ffi::OsStringExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-/// The shell the system gives an account, and the one a Claude Code line runs in when the person's own
+/// The shell the system gives an account, and the one an agent's line runs in when the person's own
 /// shell does not read that line.
 pub(crate) const SYSTEM_SHELL: &str = if cfg!(target_os = "macos") {
     "/bin/zsh"

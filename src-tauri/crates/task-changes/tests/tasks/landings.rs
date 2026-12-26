@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use task_changes::{Extent, Worktree};
+use task_changes::{Extent, Landed, Worktree};
 
 use crate::shop::{Shop, commit, git, names, write};
 
@@ -197,6 +197,11 @@ fn a_task_that_landed_keeps_its_files() {
                 Lands::ByMergeCommit | Lands::Squashed | Lands::Rebased => Extent::Whole,
             };
             assert_eq!(changes.total.extent, extent, "{case}");
+            let landed = match landing {
+                Lands::ByFastForward | Lands::ByMergeCommit => Landed::Whole,
+                Lands::Squashed | Lands::Rebased => Landed::NotSeen,
+            };
+            assert_eq!(changes.landed, landed, "{case}");
         }
     }
 }
@@ -238,10 +243,44 @@ fn work_that_landed_and_came_back_with_main_is_missing_from_the_total() {
     commits(&task, "landed.ts");
     lands(&shop, &task, "task", Lands::ByMergeCommit);
     merges(&task, "main");
+    assert_eq!(shop.changes("task").landed, Landed::Whole);
     commits(&task, "mine.ts");
     let changes = shop.changes("task");
+    assert_eq!(changes.landed, Landed::Partly);
     assert_eq!(names(&changes), ["mine.ts"]);
     assert_eq!(changes.total.extent, Extent::AtLeast);
+}
+
+#[test]
+fn a_task_without_a_commit_of_its_own_did_not_land() {
+    let mut shop = Shop::new();
+    let task = shop.start("task");
+    write(&task, "mine.ts", "mine\n");
+    assert_eq!(shop.changes("task").landed, Landed::NotSeen);
+    commits(&shop.main(), "main-1.ts");
+    git(&task, &["merge", "-q", "--ff-only", "main"]);
+    let changes = shop.changes("task");
+    assert_eq!(changes.landed, Landed::NotSeen, "main's commits are main's");
+}
+
+/// The log of the second branch begins at the task's own commit, which is no start of the task.
+#[test]
+fn a_task_that_went_on_in_a_second_branch_did_not_land_by_that() {
+    let mut shop = Shop::new();
+    let folder = shop.start("task");
+    commits(&folder, "mine.ts");
+    git(&folder, &["switch", "-q", "-c", "second"]);
+    let worktree = Worktree {
+        folder: folder.clone(),
+        began_at: None,
+    };
+    shop.ask("task", Ok(worktree));
+    let changes = shop.changes("task");
+    assert_eq!(changes.landed, Landed::NotSeen);
+    assert_eq!(names(&changes), ["mine.ts"]);
+
+    lands(&shop, &folder, "second", Lands::ByMergeCommit);
+    assert_eq!(shop.changes("task").landed, Landed::Whole);
 }
 
 #[test]

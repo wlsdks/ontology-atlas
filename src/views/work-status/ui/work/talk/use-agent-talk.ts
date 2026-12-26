@@ -14,7 +14,7 @@ export interface TalkOf {
   terminal: string;
 }
 
-const openTalk = (of: TalkOf): TaskTalk =>
+export const openTalk = (of: TalkOf): TaskTalk =>
   createTaskTalk({
     read: ({ onSnapshot, onChange, onFailed }) => openStream('task_talk', of, { onSnapshot: ({ talk }) => onSnapshot(talk), onItem: ({ change }) => onChange(change), onFailed }),
     before: async (line) => {

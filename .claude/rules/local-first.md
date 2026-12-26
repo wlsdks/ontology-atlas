@@ -19,7 +19,7 @@
      an unlisted folder's state;
    - a started work's worktree and branch, until a person removes them;
    - a line per started work (repository, worktree, branch, what it was in
-     short, a typed name, tool, account, conversations, start time) until
+     short, how it ended, a typed name, tool, account, talks, start) until
      taken off the list, or gone from disk and Git;
    - each Claude account's name, folder, address, uses and plan use, until
      taken off, and in its tasks;

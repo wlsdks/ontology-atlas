@@ -142,7 +142,7 @@ it('says why a message was not entered, and shows it once', () => {
   for (const why of ['person-typed', 'asks', 'menu-stands', 'line-not-found', 'not-there', 'gone', 'nothing-holds'] as const) {
     show({ left: { id: '1', text: 'Fix it', why, sentAtMs: 0, isSeen: true, isGone: false } }, { sending: { id: '1', text: 'Fix it', state: { kind: 'not-entered', why } } });
     // Where the agent ended, the person's own shell may stand there and run what is entered. One held back for its limit was never typed.
-    expect(said()).toEqual([`Fix it${talkBox.why[why]}${why === 'gone' || why === 'nothing-holds' ? '' : ` ${talkBox.mayStand}`}${talkBox.openTerminal}`]);
+    expect(said()).toEqual([`Fix it${talkBox.why[why].replace('{program}', 'Claude Code')}${why === 'gone' || why === 'nothing-holds' ? '' : ` ${talkBox.mayStand}`}${talkBox.openTerminal}`]);
     cleanup();
   }
   show({ left: { id: '1', text: 'Fix it', why: 'asks', sentAtMs: 0, isSeen: true, isGone: true } });

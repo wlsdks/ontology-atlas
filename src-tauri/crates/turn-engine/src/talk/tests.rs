@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use agent_talk::{
-    AnsweredAt, Answers, AskedQuestion, Brief, Does, Ended, LastWords, Lasts, Leave, LineCount,
-    Order, PartPlace, RightToAnswer, Wanted,
+    AnsweredAt, Answers, AskedQuestion, Brief, Does, Ended, FirstQuestion, LastWords, Lasts, Leave,
+    LineCount, Order, PartPlace, RightToAnswer, Wanted,
 };
 use atlas_contract::Count;
 
@@ -802,6 +802,29 @@ fn an_agent_that_tells_nothing_is_said_so_until_it_tells_something() {
     scene.turn("t1");
     scene.hear(Said::TellsNothing);
     assert_eq!(scene.talk.view().hears, Hears::Yes);
+}
+
+#[test]
+fn a_first_question_stands_until_the_program_is_heard_or_tells_nothing() {
+    let asks = || Said::AsksFirst(Some(FirstQuestion::TrustsTheFolder));
+    let begins = || Scene {
+        talk: Talk::new(can()),
+        reader: Talk::new(can()).view().clone(),
+        ..scene()
+    };
+    for over in [Said::AsksFirst(None), Said::TellsNothing, Said::Gone] {
+        let mut scene = begins();
+        scene.hear(asks());
+        let view = scene.talk.view();
+        assert_eq!(view.asks_first, Some(FirstQuestion::TrustsTheFolder));
+        assert_eq!(view.hears, Hears::NotYet);
+        scene.hear(over);
+        assert_eq!(scene.talk.view().asks_first, None);
+    }
+    let mut scene = begins();
+    scene.turn("t1");
+    scene.hear(asks());
+    assert_eq!(scene.talk.view().asks_first, None, "it began before");
 }
 
 #[test]

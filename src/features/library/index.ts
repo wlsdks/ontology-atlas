@@ -85,3 +85,4 @@ export { librarySourceRow } from "./model/library-feed";
 export {
   isWikiFolderCode,
 } from "./model/wiki-verdict";
+export type { WikiProblemLike, WikiVerdictLike } from "./model/wiki-verdict";

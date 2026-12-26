@@ -1,4 +1,4 @@
-//! What Atlas itself types into the input line of Claude Code, and nothing else of Atlas does: a message in
+//! What Atlas itself types into the input line of the agent, and nothing else of Atlas does: a message in
 //! a paste, the Return behind it, and the Escape that stops a turn.
 //!
 //! A Return at the wrong place chooses something, as in a menu or at the question whether to trust the
@@ -12,7 +12,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use agent_talk::{ItemKey, SaidAt, Sending, TurnLimit, WhyNotEntered};
+use agent_talk::program::{Escape, Look, TalkProgram};
+use agent_talk::{FirstQuestion, ItemKey, SaidAt, Sending, TurnLimit, WhyNotEntered};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
 use super::{Come, Door, HookDoor, Listening, Stands, Told, Way, locked};
@@ -21,7 +22,7 @@ use crate::control_sequences::{is_a_move, is_of_the_person};
 use crate::flow::{Flow, Life};
 use crate::pseudo_terminal::AtlasSide;
 use crate::sending::{Given, NotTyped, OwnMessage, Sent};
-use crate::talk::drawn_line::{Look, reads_as, rows_of_a_list};
+use crate::talk::drawn_line::reads_as;
 use crate::talk::drawn_screen::{CAUGHT_UP_WITHIN, Clock, Drawn, READ_WITHIN};
 use crate::{Agent, Size};
 
@@ -37,6 +38,9 @@ const DRAWN_WITHIN: Duration = Duration::from_millis(500);
 const TOLD_WITHIN: Duration = Duration::from_millis(1500);
 /// A second Escape waits so long for the first: two at once open another menu.
 const STOPS_WITHIN: Duration = Duration::from_secs(3);
+/// The menu of a question that was answered from here is drawn away by then. A panel ends the agent of a turn
+/// that still runs five seconds after its Stop, so it is less.
+const ANSWERED_GOES_WITHIN: Duration = Duration::from_secs(3);
 
 const PASTE: (&str, &str) = ("\x1b[200~", "\x1b[201~");
 const RETURN: &str = "\r";
@@ -61,9 +65,15 @@ pub(super) struct Typing {
     given: Given,
     is_sending: bool,
     stopped_at: Option<Instant>,
+    /// When Atlas answered the last question. A key of the person's may open a menu of its own.
+    answered_at: Option<Instant>,
 }
 
 impl Typing {
+    pub(super) fn is_answered_from_here(&mut self) {
+        self.answered_at = Some(Instant::now());
+    }
+
     pub(super) fn is_heard_no_more(&mut self) {
         self.stands = Stands::NotHeard;
         self.running = None;
@@ -72,6 +82,7 @@ impl Typing {
 
 /// One terminal, for whoever types into it and looks at what became of that.
 pub(crate) struct Hand<'a> {
+    pub(crate) program: Option<&'static dyn TalkProgram>,
     pub(crate) carried: &'a Carried,
     pub(crate) terminal: &'a Weak<AtlasSide>,
     pub(crate) size: &'a Mutex<Size>,
@@ -89,7 +100,7 @@ impl Hand<'_> {
 
     pub(in crate::talk) fn drawn_by(&self, clock: Clock) -> Drawn {
         let size = self.size();
-        let mut drawn = Drawn::by(clock, self.carried.flow().history(), size);
+        let mut drawn = Drawn::by(clock, self.program, self.carried.flow().history(), size);
         drawn.read(READ_WITHIN);
         drawn
     }
@@ -229,6 +240,7 @@ impl HookDoor {
         if is_of_the_person || is_a_move(text) {
             door.typing.keys += 1;
             door.typing.last_key = Some(Instant::now());
+            door.typing.answered_at = None;
             door.news.has_typed = true;
             self.shared.wake();
         }
@@ -246,6 +258,9 @@ impl HookDoor {
         if locked(&self.door).typing.given.holds(message.id) {
             return Ok(Sent::Known);
         }
+        if self.needs_new_start(message, hand)? {
+            return Ok(Sent::NeedsNewStart);
+        }
         if !self.gives(message) {
             return Ok(self.nothing_holds(message));
         }
@@ -262,12 +277,33 @@ impl HookDoor {
         sent
     }
 
+    /// Whether only another start of the program holds its limit. Whatever that start would cut off or take
+    /// away, as a turn, a question or words in the input line, is said first.
+    fn needs_new_start(&self, message: &OwnMessage, hand: &Hand<'_>) -> Result<bool, NotTyped> {
+        {
+            let door = locked(&self.door);
+            if !self.is_judged || door.limits.can_hold(message.limit) {
+                return Ok(false);
+            }
+            if let Some(why) = door.holds_back(hand) {
+                return Err(why);
+            }
+            if door.typing.running.is_some() {
+                return Err(NotTyped::OtherLimitInTurn);
+            }
+        }
+        empty_line(&hand.drawn().look()).map(|()| true)
+    }
+
     /// Before a letter of it is typed, its limit holds. Says no where nothing would hold it.
     fn gives(&self, message: &OwnMessage) -> bool {
         if !self.is_judged {
             return message.limit == TurnLimit::Follows;
         }
         let mut door = locked(&self.door);
+        if !door.limits.can_hold(message.limit) {
+            return false;
+        }
         door.limits.give(message);
         let holds = door.mark_limits(&self.folder).is_ok();
         if !holds {
@@ -296,6 +332,10 @@ impl HookDoor {
         self.tell(&mut door, message, Sending::NotEntered { why });
     }
 
+    pub(crate) fn is_heard_within(&self) -> Duration {
+        self.program.is_heard_within()
+    }
+
     /// Whether a report of the agent was told by now.
     pub(crate) fn is_heard(&self) -> bool {
         locked(&self.door).typing.stands != Stands::NotHeard
@@ -307,8 +347,16 @@ impl HookDoor {
 
     /// Its input line stands there, and no hook told a thing.
     pub(crate) fn tells_nothing(&self) {
+        self.tells_of_the_start(Told::Nothing);
+    }
+
+    pub(crate) fn asks_first(&self, asks: Option<FirstQuestion>) {
+        self.tells_of_the_start(Told::AsksFirst(asks));
+    }
+
+    fn tells_of_the_start(&self, told: Told) {
         let now = SaidAt::from(SystemTime::now());
-        locked(&self.door).news.told.push((now, Told::Nothing));
+        locked(&self.door).news.told.push((now, told));
         self.shared.wake();
     }
 
@@ -323,7 +371,7 @@ impl HookDoor {
         let mut listed = 0;
         let is_free = |drawn: &Drawn| {
             empty_line(&drawn.look())?;
-            listed = drawn.seen(rows_of_a_list).unwrap_or_default();
+            listed = drawn.listed().unwrap_or_default();
             let takes_it = drawn.takes_pastes();
             takes_it.then_some(()).ok_or(NotTyped::LineNotFound)
         };
@@ -407,8 +455,8 @@ impl HookDoor {
             door.keeps_from_entering(hand, keys).map_or(Ok(()), Err)?;
             let may_be_asked = door.may_be_asked();
             let entered = hand.type_where(drawn, Typed::Key(RETURN), |drawn| {
-                let stands = matches!(drawn.look(), Look::Words(words) if reads_as(&words, &message.text))
-                    && drawn.seen(rows_of_a_list).is_some_and(|now| now <= listed);
+                let stands = matches!(drawn.look(), Look::Words(words) if reads_as(self.program, &words, &message.as_drawn()))
+                    && drawn.listed().is_some_and(|now| now <= listed);
                 if !stands {
                     stands_since = None;
                     return Err(NotTyped::LineNotFound);
@@ -425,7 +473,7 @@ impl HookDoor {
                 return Ok(());
             }
             if Instant::now() >= until {
-                let is_listed = drawn.seen(rows_of_a_list).is_some_and(|now| now > listed);
+                let is_listed = drawn.listed().is_some_and(|now| now > listed);
                 return Err(match drawn.look() {
                     Look::EmptyLine | Look::Words(_) if is_listed => WhyNotEntered::MenuStands,
                     look => why_not_there(&look),
@@ -440,11 +488,37 @@ impl HookDoor {
         self.shared.wake();
     }
 
+    /// Waits while the menu of a question that was answered from here still stands, and is over at once with any
+    /// other. Whether the turn still runs after that.
+    fn outlasts_an_answer(&self, hand: &Hand<'_>, drawn: &mut Drawn) -> bool {
+        while matches!(drawn.look(), Look::Menu) {
+            {
+                let door = locked(&self.door);
+                let goes_yet = door
+                    .typing
+                    .answered_at
+                    .is_some_and(|at| at.elapsed() < ANSWERED_GOES_WITHIN);
+                if !goes_yet || door.may_be_asked() {
+                    return true;
+                }
+                if door.typing.stands == Stands::Rests {
+                    return false;
+                }
+            }
+            thread::sleep(LOOK_GAP);
+            hand.read_on(drawn);
+        }
+        true
+    }
+
     /// Has the running turn end. A question or a menu would take the Escape, so it is pressed only where the
     /// input line is seen. The person's own Escape in the terminal always works.
     pub(crate) fn stop(&self, hand: &Hand<'_>) -> Result<(), NotTyped> {
         let pressed_in = locked(&self.door).typing.running.clone();
         let mut drawn = hand.drawn();
+        if pressed_in.is_some() && !self.outlasts_an_answer(hand, &mut drawn) {
+            return Ok(());
+        }
         let may_stop = |door: &Door| match door.holds_back(hand) {
             None | Some(NotTyped::JustTyped)
                 if door.typing.stands == Stands::Works && door.typing.running != pressed_in =>
@@ -457,9 +531,9 @@ impl HookDoor {
             Some(why) => Err(why),
         };
         let is_seen = |drawn: &Drawn| match drawn.look() {
-            Look::EmptyLine | Look::Words(_) => Ok(()),
             Look::Menu => Err(NotTyped::MenuStands),
-            Look::NotFound => Err(NotTyped::LineNotFound),
+            Look::EmptyLine | Look::Words(_) if drawn.escape() == Escape::StopsTheTurn => Ok(()),
+            Look::EmptyLine | Look::Words(_) | Look::NotFound => Err(NotTyped::LineNotFound),
         };
         let escape = Typed::Key(ESCAPE);
         let door = match self.type_once_read(hand, &mut drawn, escape, may_stop, is_seen) {
@@ -548,10 +622,11 @@ mod tests {
 
     use super::*;
     use crate::pseudo_terminal::{Start, start};
+    use crate::talk::desk::limits::Limits;
 
     #[test]
     fn a_fault_while_a_message_is_typed_locks_no_later_one_out() {
-        let door = Mutex::new(Door::default());
+        let door = Mutex::new(Door::with(Limits::default()));
         locked(&door).typing.is_sending = true;
         let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let _sending = IsSending(&door);
@@ -582,6 +657,7 @@ mod tests {
         let (carried, _listener) = Carried::new(None).unwrap();
         let side = Arc::new(started.atlas_side);
         let hand = Hand {
+            program: None,
             carried: &carried,
             terminal: &Arc::downgrade(&side),
             size: &Mutex::new(Size { cols: 80, rows: 24 }),

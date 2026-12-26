@@ -21,17 +21,21 @@ const MARKS: ReadonlySet<string> = new Set(['turn-stopped', 'turn-stopped-before
 
 const isMark = (event: AcpEvent | undefined) => event?.kind === 'notice' && MARKS.has(event.text);
 
-/** Remembers that the turn of `requestId` ended before its answer did, for as long as the app runs. */
-export function noteEndedEarly(sessionId: string, events: readonly AcpEvent[], requestId: string, how: EndedEarly): void {
-  const at = events.findIndex((event) => event.id === requestId);
-  const asked = events[at];
-  if (asked?.kind !== 'user') return;
-  const repeat = events.slice(0, at).filter((event) => event.kind === 'user' && event.text === asked.text).length;
-  const next = events.findIndex((event, index) => index > at && event.kind === 'user');
-  const hasBegun = events.slice(at + 1, next < 0 ? undefined : next).some(isWorkRow);
-  const others = (endedIn.get(sessionId) ?? []).filter((request) => request.text !== asked.text || request.repeat !== repeat);
-  endedIn.set(sessionId, [...others, { text: asked.text, repeat, how, hasBegun }]);
-}
+export const earlyEnds = {
+  /** Remembers that the turn of `requestId` ended before its answer did, for as long as the app runs. */
+  note(sessionId: string, events: readonly AcpEvent[], requestId: string, how: EndedEarly): void {
+    const at = events.findIndex((event) => event.id === requestId);
+    const asked = events[at];
+    if (asked?.kind !== 'user') return;
+    const repeat = events.slice(0, at).filter((event) => event.kind === 'user' && event.text === asked.text).length;
+    const next = events.findIndex((event, index) => index > at && event.kind === 'user');
+    const hasBegun = events.slice(at + 1, next < 0 ? undefined : next).some(isWorkRow);
+    const others = (endedIn.get(sessionId) ?? []).filter((request) => request.text !== asked.text || request.repeat !== repeat);
+    endedIn.set(sessionId, [...others, { text: asked.text, repeat, how, hasBegun }]);
+  },
+  /** For tests, whose cases give the same session id again. */
+  reset: () => endedIn.clear(),
+};
 
 /** How the turn of the last request in `events` ended before its answer did; null when it did not. */
 export function howLastTurnEnded(sessionId: string | null, events: readonly AcpEvent[]): EndedEarly | null {

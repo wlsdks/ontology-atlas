@@ -4,6 +4,7 @@ import type { AcpClient } from '../acp-client';
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 
 import { keptModelToApply, openSession, type SessionOpening } from './open-session';
+import { sessionsInHand } from './sessions-in-hand';
 
 const apart = vi.hoisted(() => new Set<string>());
 vi.mock('../session-choices/remembered-choices', async (load) => ({
@@ -42,6 +43,8 @@ describe('the model kept for a folder, applied to a new conversation', () => {
 
 const ref = <T,>(current: T) => ({ current });
 
+const THIS_PANEL = {};
+
 /** Opens a session on a client that takes or refuses each mode, and keeps what it was asked. */
 function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: { modeTaken?: boolean; gateTaken?: boolean; resumed?: boolean; first?: string; only?: string; apart?: boolean; asksEveryWrite?: boolean } = {}) {
   const client = {
@@ -70,6 +73,7 @@ function open(runtimeId: string, fixStart: SessionOpening['fixStart'], options: 
     resumeLatestRef: ref(options.first !== undefined),
     resumeFirstRef: ref<string | null>(options.first ?? options.only ?? null),
     standsApartRef: ref(options.apart === true),
+    panel: THIS_PANEL,
     freshRequestedRef: ref(false),
     disposedRef: ref(false),
     systemPromptAppendixRef: ref(null),
@@ -204,6 +208,18 @@ describe('a conversation about one matter of its own', () => {
     const asked = open('claude-acp', null, { first: 'latest' });
     await asked.opened;
     expect(asked.client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'latest' }));
+  });
+
+  it('opens no conversation another panel shows by itself, and does where a person asks for it', async () => {
+    const other = {};
+    sessionsInHand.take(other, 'latest');
+    const next = open('claude-acp', null, { first: 'none-listed' });
+    await next.opened;
+    expect(next.client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'earlier' }));
+    const asked = open('claude-acp', null, { first: 'latest' });
+    await asked.opened;
+    expect(asked.client.loadSession).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'latest' }));
+    sessionsInHand.letGo(other);
   });
 
   it('is remembered as it begins, before a word is said in it, and not one a person opened there', async () => {

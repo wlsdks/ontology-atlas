@@ -3,6 +3,7 @@ import { allUndone } from '@/features/agent-undo';
 import { answerDraftKey, type AnswerOutcome, type AnswerPassage, type DocumentAnswers } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
 import { subscribeToUndoChanges, undoStands, type UndoChangedGroup } from '@/shared/lib/agent-undo';
+import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
@@ -358,6 +359,11 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
     return made;
   };
 
+  const sentFrom = (keepKey: string) => {
+    const turn = running.get(keepKey);
+    return turn && turns.get(turn.key)?.from === 'forYou' ? DESTINATION_ADDRESS.forYou : undefined;
+  };
+
   const answering = (rootPath: string) => [...running.values()].some((turn) => turn.rootPath === rootPath);
 
   return {
@@ -425,7 +431,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
         change(key, { phase: 'stopping', waitKey: null });
         endPanelTurn(keepKey);
       });
-      keeper.hold(keepKey, { ...props, ...reportsOf(keepKey), sessionEnabled: true, openingRequest: { text, shown: typed, nonce: request.nonce } }, () => cancelRunning(turn));
+      keeper.hold(keepKey, { ...props, ...reportsOf(keepKey), sentFrom: sentFrom(keepKey), sessionEnabled: true, openingRequest: { text, shown: typed, nonce: request.nonce } }, () => cancelRunning(turn));
       return 'sent';
     },
 
@@ -436,6 +442,8 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
       shownFirst.set(turn.keepKey, { sessionId: turn.sessionId });
       listeners.forEach((listener) => listener());
     },
+    /** Needs you, while the conversation runs an answer sent there. */
+    sentFrom,
     shownFirst: (keepKey: string) => shownFirst.get(keepKey) ?? null,
 
     /** Takes back an answer the agent has not started; one that started needs `stop`. */

@@ -7,15 +7,19 @@ export function toolPickerOptions({
   runtimeId,
   runtimeLabel,
   models,
+  isModelHeld = false,
 }: {
   runtimes: ReadonlyArray<{ id: string; label: string }>;
   runtimeId: string;
   runtimeLabel: string;
+  /** One without a name stands for the agent as it is set up. */
   models: ReadonlyArray<{ id: string; name: string }>;
-}): Array<{ value: string; label: string }> {
+  /** A turn runs, and the agent takes another model at rest only. */
+  isModelHeld?: boolean;
+}): Array<{ value: string; label: string; disabled?: boolean }> {
   return (runtimes.length > 0 ? runtimes : [{ id: runtimeId, label: runtimeLabel }]).flatMap((r) =>
     r.id === runtimeId && models.length > 0
-      ? models.map((model) => ({ value: `model:${model.id}`, label: `${r.label} · ${model.name}` }))
+      ? models.map((model) => ({ value: `model:${model.id}`, label: model.name === '' ? r.label : `${r.label} · ${model.name}`, ...(isModelHeld ? { disabled: true } : {}) }))
       : [{ value: `runtime:${r.id}`, label: r.label }],
   );
 }

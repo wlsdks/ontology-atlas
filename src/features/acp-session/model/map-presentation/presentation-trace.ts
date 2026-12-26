@@ -1,7 +1,7 @@
 import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
 import { TOOL_LOOKUPS } from '../tool-calls/tool-label';
 import { linkSlugs } from './link-slugs';
-import type { AcpEvent, AcpSessionStatus } from '../use-acp-session';
+import type { AcpEvent, AcpSessionStatus } from '../conversation/acp-events';
 
 export type AcpPresentationIntent = 'business-flow';
 type AcpPresentationQualification = 'cited' | 'limited';

@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use answer_format::collation::compare_text;
-use confined_files::{Replaces, SidecarError, VaultSidecar, sha256_hex};
+use confined_files::{Replaces, Rewritten, SidecarError, StoodThere, VaultSidecar, sha256_hex};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -70,6 +70,7 @@ struct Snapshot {
     read: StateRead,
     /// What a write made from this read replaces.
     replaces: Replaces,
+    stood: StoodThere,
 }
 
 fn text_of<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
@@ -153,12 +154,14 @@ fn snapshot(vault: &Path) -> Snapshot {
             return Snapshot {
                 read: StateRead::UnsafePath(unsafe_path.to_string()),
                 replaces: Replaces::Unreadable,
+                stood: StoodThere::NotRead,
             };
         }
         Err(_) => {
             return Snapshot {
                 read: StateRead::Malformed,
                 replaces: Replaces::Unreadable,
+                stood: StoodThere::NotRead,
             };
         }
     };
@@ -166,6 +169,7 @@ fn snapshot(vault: &Path) -> Snapshot {
         return Snapshot {
             read: StateRead::Missing,
             replaces: Replaces::NoFile,
+            stood: StoodThere::NoFile,
         };
     };
     let read = match strict_state(&stored.text) {
@@ -176,6 +180,7 @@ fn snapshot(vault: &Path) -> Snapshot {
     Snapshot {
         read,
         replaces: Replaces::Read(stored.revision),
+        stood: StoodThere::Text(stored.text),
     }
 }
 
@@ -196,7 +201,7 @@ pub struct ReceiptSubject<'a> {
 pub fn finalize_meaning_receipt(
     vault: &Path,
     subject: &ReceiptSubject<'_>,
-) -> Result<MeaningReceipt, ReceiptWriteFailure> {
+) -> Result<(MeaningReceipt, Rewritten), ReceiptWriteFailure> {
     let failure = |message: &str| ReceiptWriteFailure(message.to_string());
     if !safe_vault_slug(subject.project_slug, PROJECT_SLUG_MAX_UNITS) {
         return Err(failure("projectSlug is invalid"));
@@ -251,14 +256,12 @@ pub fn finalize_meaning_receipt(
         2,
     )
     .map_err(|error| ReceiptWriteFailure(error.to_string()))?;
+    let leaves = format!("{text}\n");
     VaultSidecar::new(vault.to_path_buf())
-        .replace_text(
-            MEANING_STATE_FILENAME,
-            &format!("{text}\n"),
-            existing.replaces,
-        )
+        .replace_text(MEANING_STATE_FILENAME, &leaves, existing.replaces)
         .map_err(|error| ReceiptWriteFailure(error.to_string()))?;
-    Ok(receipt)
+    let over = existing.stood;
+    Ok((receipt, Rewritten { over, leaves }))
 }
 
 /// When any project of the vault was last finalized; `None` when none was, or its receipts do not

@@ -64,7 +64,8 @@ terminals on the right, under
   what it gave back, a changed file to its change, as far as those are kept. A
   line leaves out a `cd` into the task's own folder that a command begins with. At the foot stands what the agent does now: the
   command that runs with its age, **Working**, since when nothing was heard after
-  90 seconds, or when it finished with this turn's files. A question it asks has
+  90 seconds, or when it finished with this turn's files. How long that took counts from when the person sent the
+  message or the agent was started with it, and is left out where nobody knows. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
   silence. Every task's row says the same state as the foot of its conversation,
   open or not, in the place it had; one never heard says what Claude Code's own
@@ -104,11 +105,26 @@ terminals on the right, under
   every question on a Linux computer without `/bin/zsh`.
 - **A conversation in Atlas's own chat** that waits is a row too. A press opens it
   in the middle with its whole command, **Allow once** and **Deny**.
+- **What came of it.** Over the changed files stands how and when the agent last came to
+  rest, and what it said then: what it left out, what it did not check, what it
+  decided, and folded what it did. Said none and not said are different words, and a
+  report too long to keep whole shows no count. Without a report its last words stand
+  there. Stopped by the person, failed, closed while working and not heard, because Atlas was closed,
+  are told apart; nothing is called done. A changed file it names opens as from the
+  list below. Until the block has stood for a second in the window in front, the
+  task's row is strong and says what is missing in place of its line counts, as does the title
+  bar while the panel is folded. The arrow puts the block away to one line and brings
+  it back. A next end is unread again. Where the agent worked on without a new report, the
+  report stays, and its first line and the row say how that later turn ended.
+- **Ask for a report.** Under the box a tick, on at first and kept for the next task, has
+  Start put one sentence behind the message, shown there word for word. An empty message
+  and a command such as `/review` get none.
 - **Changed files.** Above the terminals stand the files the task changed since
   its branch left the main one, under the map concept that cites them or their
   folder. Up to 16 files stand in full; more fold into five places, and every row
   with the rest adds up to the total. A file or place another task also changed says so,
   with that task's name under it.
+  Where Git has the task's commits in the main branch, all or some of them, a line says so.
   Order holds while the agent writes and starts from the largest when the task is
   chosen again. The list's finished rows and the title bar use the same answer.
   Atlas asks when something happened, at most every 5 seconds while files change.
@@ -131,9 +147,11 @@ terminals on the right, under
 - **End, and quit.** The menu at the task's name holds its branch, Rename and
   End. End stops the task's programs and asks while one runs; the
   folder and the branch stay. Quitting with terminals open asks first.
-- **Come back.** After Atlas was closed the row says **Stopped**, and
-  **Continue** opens Claude Code again in its folder; the words promise the
-  earlier conversation only where one is known. A folder that is not at its place
+- **Come back.** After Atlas was closed the row says **Stopped**. The stage shows
+  what was said in the task, to read, at its end; under it stand that the task is
+  not running, **Continue**, which opens Claude Code again in its folder, and the
+  folder and branch. Where nothing was said or its file is gone, the stage says so
+  beside Continue. A folder that is not at its place
   may have been moved or deleted, which Git cannot tell apart: the path is shown
   to put it back at, and the branch that holds the commits. A task Atlas could not
   keep says on its stage that the next start will not list it, and a note it cannot
@@ -163,6 +181,9 @@ terminals on the right, under
 
 Between runs Atlas keeps one file per task in `started-work/` in its own data
 folder ([what the line holds](../../.claude/rules/surface-exceptions-workshop.md)).
+That file also holds what came of the task when its agent last came to rest: how it
+ended, and its report, or else what it said last.
+[How a task's end is read](../specs/2026-12-24-start-work.md#what-came-of-a-task) says by what rule.
 Sessions started elsewhere are folded at the list's foot, to look at, and one that
 waits stands among the tasks and says where to answer. A Claude Code that stands
 in a task's folder is that task's; one that stands elsewhere and only ran a

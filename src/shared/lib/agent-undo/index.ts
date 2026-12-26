@@ -13,6 +13,7 @@ export {
   subscribeToUndoChanges,
   undoTurnOpenIn,
 } from './undo-turns';
+export { undoneFiles, type FilesUndone } from './files-undone';
 export {
   isAgentUndoAvailable,
   isTrackedByUndo,

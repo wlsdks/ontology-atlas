@@ -13,6 +13,8 @@ vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({
   applyHeldWrite: vi.fn(async () => null),
   closeVaultAgentTools: vi.fn(async () => undefined),
 }));
+const at = vi.hoisted(() => ({ isInTerminal: false }));
+vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ get IS_CLAUDE_IN_TERMINAL() { return at.isInTerminal; } }));
 const secrets = vi.hoisted(() => ({ stored: true, listeners: new Set<() => void>() }));
 
 // The app's turn: nothing runs unless a test plays one.
@@ -166,6 +168,9 @@ beforeEach(() => {
   navigation.pushed.length = 0;
   detection.list = null;
   native.on = false;
+  secrets.stored = true;
+  codeReach.connected.clear();
+  codeReach.otherwise = 'none';
   native.setupPlan = null;
   native.calls.length = 0;
   logFile.exists = true;
@@ -425,6 +430,17 @@ describe('VaultAgentPanel', () => {
     expect(screen.getByTestId('vault-agent-panel').style.width).toBe('0px');
   });
 
+  it("offers the person's own Claude Code and no download where chats run in a terminal", async () => {
+    secrets.stored = false;
+    native.on = true;
+    at.isInTerminal = true;
+    onTestFinished(() => { at.isInTerminal = false; });
+    renderPanel();
+    fireEvent.click(await screen.findByTestId('vault-agent-claude-in-terminal'));
+    expect(navigation.pushed.at(-1)).toContain('/agents');
+    expect(screen.queryByTestId('agent-setup-card')).not.toBeInTheDocument();
+  });
+
   it('with nothing connected it offers Claude set up by Atlas first, and folds the other ways under it', async () => {
     secrets.stored = false;
     native.on = true;
@@ -449,7 +465,6 @@ describe('VaultAgentPanel', () => {
     expect(key).toHaveAccessibleName(messages.vaultAgentPanel.choose.key);
     fireEvent.click(key);
     expect(navigation.pushed).toEqual(['/agents/?tab=models']);
-    secrets.stored = true;
   });
 
   it('with a key the block names the provider without a model and keeps its log one press away', async () => {
@@ -477,7 +492,6 @@ describe('VaultAgentPanel', () => {
     expect(codex).toHaveTextContent(messages.agentSetup.codex.terminal);
     expect(within(codex).queryByRole('button')).toBeNull();
     expect(screen.getByTestId('vault-agent-codex-account')).toHaveTextContent(messages.agentSetup.codex.account);
-    secrets.stored = true;
   });
 
   it('with Codex here and no Node.js, opens Codex on the Agents page instead of naming the terminal', async () => {
@@ -492,7 +506,6 @@ describe('VaultAgentPanel', () => {
     fireEvent.click(setUp);
     expect(navigation.pushed).toEqual(['/agents/?tab=agents']);
     expect(readArrivalMemory(AGENTS_PAGE_SELECTION_KEY)).toBe('codex-acp');
-    secrets.stored = true;
   });
 
   it('offers Open chat when it finds Claude ready, and opens nothing until it is pressed', async () => {
@@ -507,7 +520,6 @@ describe('VaultAgentPanel', () => {
     fireEvent.click(press);
     expect(told).toHaveBeenCalledWith('claude-acp');
     stop();
-    secrets.stored = true;
   });
 
   it('asks nothing about Claude while the dock is shut, and draws no card nobody can see', async () => {
@@ -524,7 +536,6 @@ describe('VaultAgentPanel', () => {
     rerender(panelElement({ open: false }));
     await waitFor(() => expect(screen.queryByTestId('agent-setup-card')).toBeNull());
     expect(native.calls, 'shutting the dock stops no install').not.toContain('acp_setup_stop');
-    secrets.stored = true;
   });
 
   it('after entering a key and coming back it comes alive without a refresh', async () => {
@@ -603,7 +614,6 @@ describe('VaultAgentPanel', () => {
     expect(box, 'the chip’s sentence is gone, so the person’s own are back').toHaveValue('Which parts of');
     fireEvent.change(box, { target: { value: '' } });
     expect(waiting()).toBe('');
-    secrets.stored = true;
   });
 
   it('the write-consent promise can be read where the user decides whether to entrust a key', async () => {
@@ -615,7 +625,6 @@ describe('VaultAgentPanel', () => {
     expect(await screen.findByTestId('vault-agent-consent-promise')).toHaveTextContent(
       messages.vaultAgentPanel.locked.consentPromise,
     );
-    secrets.stored = true;
   });
 
   it('the scope sheet says that the granted scope includes writing', async () => {

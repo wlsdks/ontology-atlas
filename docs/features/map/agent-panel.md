@@ -40,8 +40,13 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 
 - An open panel starts no agent. The agent starts when the person puts the cursor in the message box or
   presses one of the questions, which goes into the box unsent, or when a request or a named tool needs it.
+- Where the agent runs in a terminal of Atlas, a talk the folder already has stands there from the start, with
+  no first words before it; the next message opens its terminal. Where another agent that no panel shows runs in
+  the folder, the panel waits for the person, since going on ends that one.
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
   count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
+- Before anything starts, the picker of who answers stands beside the line that says a press on the box starts them.
+  Opening or changing it starts nothing, and the line names the choice (`isAtRest`, `ComposerFooter.tsx`).
 - With nobody ready to answer, the ways to get somebody come when the person goes into the box.
 - An agent that did not start is said in one line over the box, with **Sign in** or **Try again**, and the words
   stay in the box unsent. A second failure shows its cause and the check, as any other failure.
@@ -97,12 +102,18 @@ and the list of projects have neither yet.
 #### Past chats with Claude Code in a terminal (2026-12-26, behind the switch)
 A chat goes on while the window is closed, and the panel that opens joins it where it is, with a question that
 waits. After Atlas was closed the list of past chats is there again, and opening one shows what was said, read from
-Claude Code's own file; nothing starts until a message is sent, which goes on with that session. A chat Claude Code
+Claude Code's own file, without the "No response requested." that it puts there itself; nothing starts until a
+message is sent, which goes on with that session. A chat Claude Code
 no longer has says so in the list and offers a new one. Chats from before the terminal can be read. Undo of an
 earlier chat is there for as long as the undo store keeps it (14 days).
 
 An answer that Atlas's own end cut off says so. A chat cleared in its terminal goes on as a second one in the list,
-and the first can be opened again. A chat whose agent was planning goes on in plan mode. One that Claude Code's own
+and the first can be opened again. A chat whose agent was planning goes on in plan mode. Claude Code brings that
+mode back by itself, so where the person picked their own settings Atlas names the mode those settings give in that
+folder. Where they name none it is the one Claude Code starts in by itself, auto from version 2.1.283. It is the
+asking one where they cannot be read, where the version that ran the chat is not known, and from 2.1.285 through
+2.1.325, whose start differs by organization. Where their own is plan, the picker says plan
+again once Claude Code reports it. One that Claude Code's own
 session list has open in another terminal says so when a message is sent, and **Go on here anyway** lets the next
 one go; where that list tells nothing, nothing is said. A chat of a job is offered by that job alone. Removing the
 folder from Atlas removes its list of past chats; the sessions stay with Claude Code. A chat whose line could not be
@@ -138,12 +149,24 @@ back too. A write a command left running in the background makes is named as lef
 out as well, and one in a request that wrote nothing else is not listed. A
 file changed while a turn runs gets no "changed outside" notice, also when
 another editor changed it: the app cannot tell the two apart. In a conversation
-in a terminal, files of which Atlas knows neither that the agent changed them
-nor that it did not stand under "Atlas cannot tell who changed these": no other
-Undo takes them, and each opens to its earlier text and its text now, with its
-own press under the two. Where a text cannot be shown, there is no press. When the copy could not be taken, the conversation says why. For the
+in a terminal, a file goes back with the request only where its text proves that the
+agent changed it. The others stand under "files to check before undoing", among them
+all that a command changed: with a sentence for each reason (a command ran, something
+wrote over the agent's text, a tool does not say what it writes, Atlas did not hear
+the whole turn), the newest first, and more than six behind a press. Each opens to
+its earlier text and its text now, with its own press under the two; where a text
+cannot be shown there is no press. **Put back all** says first that what the person
+wrote in them since goes too and how many files it removes, and a second press does
+it. An entry stands for its two texts: once the file or what Atlas knows of it is
+another, a press on the older entry gives nothing back, says so, and the list shows
+the present ones. When the copy could not be taken, the conversation says why. For the
 API-key agent this replaces the Git checkpoint checkbox, which never took a
 checkpoint.
+
+The agent is told what the person undid: their next message in that conversation ends with one line that names the
+files, five at most and how many more. The line stands in the message on screen, goes once, and never as a message
+of its own; a `/command` and a request the app wrote go without it, and it waits for the message after. An undo is
+not remembered over a restart of the app for this, and the assistant that uses an own key is not told.
 
 #### The API-key agent uses the bundled MCP server (2026-11-29, desktop app only)
 A conversation with an API key or a local model needs no coding agent. Its tools
@@ -314,7 +337,10 @@ A chat at rest whose agent left a command running says so above its buttons,
 with the command and **Stop**, which ends the command and keeps the
 conversation. The question above names the command too. Commands are named by
 the agent's own calls in that conversation; one that no call matches is only
-said to run.
+said to run. One that is over a second after the agent came to rest is not named.
+
+Stop on a question of the agent refuses it, waits up to three seconds for its menu to leave the terminal, and then
+stops the turn. A menu that the person opened there still holds a Stop back at once.
 
 A folder has one agent. When a dock of another screen opens while a
 conversation of the same folder still writes its answer out of sight, or rests
@@ -327,11 +353,17 @@ wait the same way. Needs you holds an answer for the same reason, keeps its
 text, and has the same **Stop**; a question asked in the map's panel of open
 findings says that it waits. While one of these is on screen, Atlas looks
 every five seconds whether the command still runs, and the chat that left it
-looks as each answer ends and then as often while it does. The two
+looks as each answer ends and then as often while it does, and at once when the
+window is seen again. The two
 docks do not share one live conversation: each starts its agent with its own
 instructions, tools and write rules, which a running session cannot change.
 
-Where Atlas cannot tell what runs, on Windows always and elsewhere when a read
+Over a terminal Atlas reads the programs under it, so the card, the chat at rest and
+New chat's question name what runs, such as `vite`. Before it ends an agent nobody
+looks at it asks again, and it ends none while a command runs or while nobody can
+tell. A Stop on the card, or in the chat, ends both.
+
+Over the chat protocol, where Atlas cannot tell what runs, on Windows always and elsewhere when a read
 fails, that matters only for an agent that called a tool able to start a
 command. Such an agent ends after ten minutes out of sight, or is asked about
 again if Atlas could tell before; New chat and the card use words that claim

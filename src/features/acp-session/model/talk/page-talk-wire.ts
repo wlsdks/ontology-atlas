@@ -43,11 +43,16 @@ export const pageTalkWire: TalkWire = {
   answer,
   hold: async (terminal, limitOfTalk, keepsAsking) => {
     const pressed = await offerAndPress('talk_hold', { terminal, limitOfTalk, keepsAsking });
-    return pressed.kind === 'ok' && pressed.value[0]!.kind === 'done';
+    const became = pressed.kind === 'ok' ? pressed.value[0]! : null;
+    return became?.kind === 'done' ? became.did : 'not-held';
   },
   step: async (terminal, step) => {
     const reply = await call('task_talk_step', { of: talkOf(terminal), step });
     return reply.kind === 'ok' ? reply.value : 'unread';
+  },
+  leftRunning: async (terminal) => {
+    const reply = await call('talk_left_running', { terminal });
+    return reply.kind === 'ok' ? reply.value : { kind: 'not-known' };
   },
   end: endTerminal,
   list: async (of) => {

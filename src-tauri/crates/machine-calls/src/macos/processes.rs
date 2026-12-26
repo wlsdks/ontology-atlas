@@ -54,6 +54,14 @@ pub(crate) fn leads_session(pid: u32) -> bool {
     signal::pid(pid).is_ok_and(|pid| rustix::process::getsid(Some(pid)) == Ok(pid))
 }
 
+pub(crate) fn is_copy_of_its_parent(pid: u32) -> bool {
+    /// `PROC_FLAG_EXEC` of `sys/proc_info.h`: the process has called `exec`.
+    const HAS_STARTED_A_PROGRAM: u32 = 0x4000;
+    let info = raw(pid)
+        .and_then(|pid| process_record::<libc::proc_bsdinfo>(pid, libc::PROC_PIDTBSDINFO, 0));
+    info.is_some_and(|info| info.pbi_flags & HAS_STARTED_A_PROGRAM == 0)
+}
+
 fn raw(pid: u32) -> Option<libc::pid_t> {
     libc::pid_t::try_from(pid).ok()
 }

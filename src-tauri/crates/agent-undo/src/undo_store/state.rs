@@ -7,7 +7,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::removal::Removal;
-use crate::agent_window::{AgentWindow, Waiting};
+use super::whose::OpenQuestion;
+use crate::agent_window::AgentWindow;
 use crate::content_store::ContentStore;
 use crate::conversation_record::GroupFile;
 use crate::vault_scan::{ScanCost, VaultScan};
@@ -22,16 +23,8 @@ pub(super) struct OpenTurn {
     /// The agent writes through the app's own write commands (the API-key agent), so what they
     /// write while the turn is open is the agent's, not a person's.
     pub(super) writes_through_app: bool,
-    /// Whoever keeps it tells of each call, so a change that no call is told of is not the agent's.
+    /// Whoever keeps it tells of each call, so a change is the agent's only where its texts prove it.
     pub(super) is_told_by_calls: bool,
-}
-
-/// A change that waits for a call to end.
-#[derive(Clone)]
-pub(super) struct Undecided {
-    pub(super) change: Waiting,
-    /// The group it came after.
-    pub(super) behind: Option<String>,
 }
 
 /// What a person's write left in a file: its hash and mode, or `None` for a file it removed.
@@ -63,8 +56,8 @@ pub(super) struct VaultState {
     /// When the agent may have written what the last close could not record: it failed, or a file
     /// kept changing while it was read. The next close counts from there.
     pub(super) unrecorded: Option<AgentWindow>,
-    /// Of the open turn, in the order they were found.
-    pub(super) undecided: Vec<Undecided>,
+    /// By the file, below the vault. Of the open turn, where it is told by its calls.
+    pub(super) open_questions: BTreeMap<String, OpenQuestion>,
     /// Files a person wrote through the app since the last scan, while a turn was open or a scan
     /// ran.
     pub(super) person_writes: BTreeMap<String, NotedWrite>,
@@ -152,6 +145,8 @@ pub(super) struct Rescanned {
     pub(super) next: VaultScan,
     /// Left out below `unseen`.
     pub(super) changed: Vec<GroupFile>,
+    /// Files whose text nobody knows, as they were written while they were read. The scan has them as before.
+    pub(super) kept_changing: BTreeSet<String>,
     /// The folders this scan or the one before could not list whole.
     pub(super) unseen: BTreeSet<String>,
     pub(super) cost: ScanCost,

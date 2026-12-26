@@ -1,0 +1,269 @@
+Every claim was held against its link by a second reader, and sixteen of sixty were corrected.
+fix(vault): refuse a granted folder a link has replaced
+test(library): give the agent time to start beside a whole run
+An End now waits up to a second for them, and a refused deletion is tried once more.
+The scope registry contract reads any `atlas:` literal as a persisted storage key, so the board's in-memory agent key used the room-era `acp:` prefix instead; nothing is stored under it.
+The box now also holds the selection's own leash.
+`codex login status` reads a file and calls an expired sign-in signed in, so Agents said so while every chat was refused.
+fix(undo): end the open turn when the app quits
+The project-source read status gained "newer"; the Workspace pane's count of stored bindings typed the old four and failed the type check.
+A request refused as stale while the page still shows that snapshot sends it once more and is repeated once.
+Its agent was already asked, so coming back paid for the same round twice; it now expects the schedule to be past the run.
+A trial of one crate of each kind showed it, and only after an emptied build folder, because Cargo does not lint again for a file that appears above a crate.
+The old file still goes in with a file of that folder, and is named.
+fix(files): create a note under a long path on Windows
+A hook wired to nothing compiled and failed no test, while a forgotten history was kept or an agent wrote on in a discarded fix.
+fix(docs): take the unsaved draft along when a document is renamed
+The two spans also met with no space, so the visible text read as one word.
+The reader folded that answer into the question, whose text then no longer ended in a question mark, so it left Review and Needs you while still open.
+test(harness): record the reviewer's bar for its new brief
+The spec now measures the doors against the row they stand in, and also requires a visible title with that row directly under its bar.
+- mean in analysis/units.rs and runtime/view.rs; the view now uses the analysis one.
+The review of the lock refresh found that `rust-impact.mjs` counts `.cargo/` as touching every crate while the Linux and Windows workflows' path lists did not name it.
+fix(search): an index over a walk that missed a folder is partial
+feat(for-you): tell a clear of build output that was cut off in its own words
+Admission repeats the registry check on the tag; nine adapters moved a patch or minor version, and the install pins follow them.
+A repository that names how to choose among them, or whom to fetch from, asks already in a talk; a test says so.
+docs(rules): say what the Git bridge does since it serves the repository
+Found by vault-switch-release: 44 maps of the folder's size, 42 allowed.
+A sector of half the ring or more now has the ring's radius as its room, and a run of concepts lists at most 32,768 pairs before they are parted and the next are listed, in the order one list would have had.
+Two checks of the plan, by people who did not write it, came before its large steps.
+docs(git): describe the screen that commits for the whole repository
+It also refuses a key that holds the commit.
+chore(deps): store keys through keyring-core and one store per system
+automation-flow keeps its new test, reworded: the guard refuses any anchor or alias, so the test makes no claim about saphyr's mapping-key budget bypass, which it does not exercise.
+chore(harness): keep the bar's helpers private and its Markdown English
+`tests/an_ungranted_folder.rs` asks from outside the crate.
+and` with an indented `continues on the next line.` read the old continuation back, and so did setting `kind` over a stray `  description:` line.
+Bound repository-controlled output.
+fix(answers): send with Control+Enter where there is no Command key
+An edit now lands on the line a read answers with and keeps its column, and a removal takes the lines indented under the key, so the refusal of edits to keys read from an indented line has no case left and goes.
+Nodes that share only some identities, or one UID, are refused as before.
+Each place names its test in S16, S19, S20, S21 or S22, and R-PROC-9 now says the same.
+A refused write in an organization folder was explained by an English sentence made for the agent, which never receives it: the adapter tells the model only that the person declined.
+refactor(rail): declare a destination once
+The Library dock mounted its conversation a frame later, settled its session a frame later and retried its opening focus for 30 frames.
+No pass line changed and no app code is part of this.
+44 agents nobody can chat with here stood around the ones that work, so they wait behind one line.
+820 of the 2,326 starts in a sweep asked what the same file had already been told.
+- A person's notes without `kind:` stay uncounted.
+chore: say the prefix rule in English and drop an unused name
+test: settle three contracts on the merged tree
+Now only going on to the next item and then leaving lets one go.
+Criterion 7 and acceptance 2 now name what is measured, acceptance 4 no longer counts Changed where Storefront has no Git history, and the keys and screen reader tables are copied in.
+SECURITY.md lists what guards an install, each checked in the repository: the committed lockfile installed with --frozen-lockfile in every CI job, the two pnpm settings, and pnpm audit on ready pull requests, every merge and every release.
+Only convention kept `jev` writing its line first.
+test(security): check the size-limit sentence when only a message changes
+perf(ci): leave the development profiles out of the programs' cache key
+A grants file counts as newer only when it is an object whose format is above ours.
+The shared narrow map block and the coarse-pointer promotion stay for the website, minus the rail, map chrome and Git row tokens that only the app reads.
+refactor(agents): share the one type of a connection check
+Tests that drove the removed reads now go through the app's own commands: tests/helpers/app-disk.ts answers the library-collection and analysis-record commands as src-tauri does, and the audit tests feed the native source.
+fix(monitor): mask a secret inside a quoted string or before a spaced =
+fix(build-output): make sure a full disk with nothing left to clear is told
+Marking a write as the app's own also recorded the person as the document's last editor, so undoing a clear of the ontology said "last edit, me" beside a month-old change.
+fix(agents): keep the keyboard on the row it acted on
+Both are right: four concepts name a missing file or have an old description, and Review lists them apart.
+When the sign-in check took longer, a round that was due found no agent, wrote "No agent ready" and moved on to its next time, so a daily one lost its day.
+test(security): plant an instruction in each request's quoted text
+Three writers broke rules the shared one keeps.
+A file of other servers gets the one member to add, and an empty config is filled by Connect.
+Declared behaviour changes: - The auto decision's sources and the card's concepts are the folder on disk at the request, not the Library model's last lists: a page citing a source that just landed is allowed unasked instead of carded.
+test(stops): stop a check, an import and a search that really run
+test(architecture): let a module's own type hide one a star brings
+Three local bodies and the first send of five local turns move to goldens/rust-departures.json, with their prompt and sent counts.
+`Feature.map` is one action on what is chosen and one panel.
+docs(rules): name the merge stamp the history watch reads
+The Revisions keep what the code cannot say: why damaged lines are told, and the one moment a read cannot tell until the writer changes.
+Remove and Reconnect delete what a conversation runs on, and each guarded only part of it.
+The spec and the change record promised less than the agent panels now keep: a stopped request needs a new press, typed words come back whole in their own dock, and a failed start behind a closed dock is said.
+The Git tile now counts the repository's changed files, which pass nine on an ordinary day, so "9+" hid the difference between ten and two hundred.
+Of the 3 kept aside until it was finished it stopped none.
+v2 makes immutable node `uid` mandatory; > this is the first deliberate breaking change and ships with the explicit > migration in §8.
+Views are `overview`, `architecture`, `improve`; `sensors`, `structure`, `coverage`, `guides` land on `overview` (`src/shared/lib/navigation/screen-searches.ts:104-106`).
+**Where the record lives.**
+- Fixed: the BOM, vault-size, protocol and SHA-1 citations.
+The prototype `renderTip()` only renders badges (hub/fresh/stale) + counts (dependency in/out, node count).
+A page per agent, a draft suite of conformance cases (S86), and two rules for permissions: an unknown option cancels, and a late answer cannot approve (S87).
+Right: concepts whose documents or cited code changed, each with its first sentence, marked when its document did not change; then each file once, largest group first; the same change in paths that differ in one segment is one row that unfolds.
+jj avoids the problem by recording the folder before almost every command, and any operation can be undone (S10).
+**Q12** (replacing "at start, the act log's unfinished lines become unsettled receipts"): "at start, every request id in the kept log becomes a receipt; a run's receipts are outside the count and the time, and are bounded by ct-2".
+A number is free 15 minutes after its session ended.
+**Subagents, models and the activity of each agent** (question 2): the largest new reads.
+This file's numbers (`cv-1` to `cv-7`) are in [quality-and-budgets.md](../quality-and-budgets.md), section 8, with the package's other numbers.
+A pull request adds to the `Unreleased` lines; what a user cannot see > belongs in the commit message.
+All five pages existed 2 min 1 s after the request.
+The six TypeScript readers (43 KB, `source-units.ts` above among them), the parity contract and its fixture script are gone; the recorded answers stay as the crate's own test.
+Research: [which hand can press a desktop app](../research/2026-12-25-a-hand-for-desktop-apps.md).
+**Atlas's Conflicts tab** (`ded93434`): drawn only when there is something to show.
+Text for `acts.md` 1 and 9, `ai-extension.md` 2.3 and `migration.md` S12:
+An element lights itself, its capability and that capability's domain, so it shows where it lives, and the far end of each of its own lines; it does not light its capability's other lines.
+**A refused read is never an empty harness** (2026-10-17).
+- 2026-12-04: added the Organization domain (3.2) for the organization folder's rules (`docs/specs/2026-12-04-organization-folders.md`).
+Both are now loaded at the moment they are shown.
+The row still shows the agent, and its button still shows "Ending…".
+Resume, a continuation, an update, a status call, a search and warming never do: without the model they fetch and create nothing and the folder says `modelGone`, whose **Download again** opens the dialog.
+**Windows tests do not run on a Mac.** Windows-only tests are written, compiled and linted for Windows here.
+It opens this tab; no room changes.
+- **The description** stands under the name in the panel; a press edits it in place, Enter or leaving the field writes it as the document's `summary`, and an emptied one becomes the title again.
+Signing in to a new account inside Atlas is not built.
+`src/views/gateway-doc/model/guide-pages.test.ts` — segment resolution, the first-chapter fallback and canonical addresses.
+**A graph is not a first screen.** No source shows a graph bringing a person back each day; what does is a page of what changed and what is owed, with the graph as the view around one chosen record.
+A launched session runs against an app-owned config directory rather than the user's global one, which is what makes the permission gate exist at all; credentials are symlinked, never copied.
+- **A model writing the "what else" list.** It is the producer's claim again, and it sends text.
+Good as a second way, not as the first.
+Drag and zoom speed are the reader's settings (Settings → Map).
+Repairing them showed real defects: the wiki log named the wrong sources, Needs you said that nothing waits before it had read everything, and a map turn never stopped where it should, in 8 of 8 real layouts.
+No answer is needed and the agent does not wait; the checks take the time anyway.
+In a service crate the two files stand under the same names (`crates/<crate>/src/operations/`).
+- **Two people.** A first-time person sees the sentence only.
+In criteria 15 and 16 this spec reads "needs the person" as: a "Needs you" headline, or an agent that stopped with an error and was not opened since (state 51).
+**The section mattered more than the formation.** Of eight judgements a section, the team won 8, 6, 5, 1 and 0.
+Yaw never changes, so every tile keeps its column and the back-to-front order is the board's row order.
+**No press:** when a code folder is bound, Rust reads only what it may already read.
+The request contains one claim supported by its evidence, one contradicted by the same evidence, and one that the evidence cannot settle.
+**Built by S10, slice A** (`act-door/src/door.rs` and `door/`):
+To reverse: Later 3 restores a person's press, and Later 7 adds UIDs.
+- Lints live once in the root manifest: `pedantic` on at warn with a named list of exceptions, plus chosen `restriction` lints such as `print_stdout`, `exit` and `get_unwrap`; `unsafe_code` and `unreachable_pub` warn (S7).
+0.1 s for the Rust test and 0.7 s for the test files.
+- **Tested without the app.** The crate's own tests: every message round-trips; committed frames read; a truncated, oversized, altered, replayed or reordered frame is refused; random bytes cause no panic; two ends joined in memory complete the proof.
+- Fifteen measurements (M1 to M15) read the kernel, Git, file sizes and the cost of a flush; none changed the repository.
+The hook came with `cc1cde511a`.
+Open an issue: https://github.com/wlsdks/ontology-atlas/issues - Discussions: https://github.com/wlsdks/ontology-atlas/discussions - Include: OS, Node version (`node --version`), pnpm version, browser (for website issues), exact error message.
+Before Git 2.38 it leaves the list after a restart, and a terminal changes the choice.
+Less clear: it scored lower, 70.9, but named some faults none of the three had.
+**Zero concepts, or one:** `nothingFound` with that count, only inside a Git repository; otherwise `noGit`.
+Each row says what stood on both sides; the reason is the owner's where the source gives one, and "ours" where we read it from the result.
+Decision: `docs/records/decisions/2026-12-03-automation-block-chain-*.md`.
+- **S3, rail and view mode:** item 7 and the View-menu part of 10.
+S2 runs the whole suite once on macOS from its branch (capture R1).
+**Sessions, list.** Pane width 344 S, 400 M, 500 W; scrolls alone, shipped 22 px edge mask.
+ontologyatlas.com을 포함한 웹 페이지는 폴더를 열지 않고 아무것도 쓰지 않아요.
+거꾸로 된 방향은 상대 개념 쪽에서 읽어 내요.
+버튼마다 자기 도구의 파일만, 그 파일이 없을 때만 써요.
+지금 어느 도메인을 가리키고 있는지, 관계가 어느 방향으로 흐르는지를 보여 줄 때예요.
+신뢰로 표시한 뒤 `codex mcp list`를 실행하면 `ontology-atlas`가 보여야 해요.
+의미가 바뀐 건지, 파일만 바뀐 건지 판단하세요.
+**확인하고 저장**을 누르면 `.md` 파일이 만들어지고, **다시 고치기**를 누르면 입력한 값을 그대로 둔 채 양식으로 돌아가요.
+앱은 내 폴더를 그 자리에서 읽고, 다음에 열 때는 접근 권한을 다시 묻지 않고 같은 폴더를 다시 열어요.
+그래서 Atlas에는 변경을 몰래 덮어쓰지 않는 장치가 있어요.
+앱에는 OpenCode와 Kilo용 **연결** 줄이 없으니 설정을 직접 써야 해요.
+마크다운 수정은 바로 적용되고 되돌릴 수 있으며, 위험한 쓰기는 내 허락을 기다려요.
+`delete_concept`는 다른 개념이 아직 그 개념을 가리키고 있으면 거부해요.
+- **작은 환경설정.** 최근 폴더 목록 같은 것들이에요.
+계정도, Atlas 서버도, 텔레메트리도 없어요.
+관계를 지우려면 편집기에서 그 관계를 열고 **끊기**를 누르세요.
+나와 동료, 에이전트가 같은 파일을 동시에 편집할 수도 있어요.
+에이전트는 새 개념을 더하기 전에 `query_ontology`의 `similar_nodes`로 제안한 제목과 겹치는 개념이 있는지 물어볼 수 있어요.
+[내 차례](docs/features/for-you.md)
+**Kilo**는 저장소 루트의 `kilo.jsonc`나 `kilo.json`, `.kilo/` 아래의 같은 파일, 모든 프로젝트용으로는 `~/.config/kilo/kilo.jsonc`를 읽어요.
+그다음 내가 승인한 것만 쓰고 validate_vault를 실행해 줘.
+提案は確定するまで画面の上にしかなく、書き込まれたあとはMarkdownファイルが唯一のバージョンです。
+**設定** › **オントロジーフォルダ** › **自動化** から開きます。
+- `project_map`を指定した`query_ontology`は、プロジェクトのドメインとドメイン間の関係を一覧します。
+フォルダがまだ育っていないうちは、ドメインの下にケイパビリティが約8個、ケイパビリティの下に要素が約6個が目安です。
+この章では、Claude Code、Codex、Cursor、Antigravityなどのコーディングエージェントを、MCP（Model Context Protocol）を通じてオントロジーフォルダに接続します。
+種類を決めるときは[概念の選び方](/guide/what-becomes-a-node)が参考になります。
+エージェントは現在の内容を受け取り、自分の変更を反映してから再試行します。
+ケイパビリティ、要素、どのドメインにも属さない概念を選ぶと、その概念が変わったときに影響が及びうる範囲も表示されます。
+`pnpm dev` はブラウザでWebサイトのページだけを表示し、アプリのアドレスにはすべて、Atlas はインストールしたアプリで動くことを伝えるページが表示されます。
+`capabilities/map-render`に対する`map-render`のように、一意に決まる短い形も使えます。
+概念を選ぶと、その概念が依存している概念と、その概念を使っている概念が明るくなり、パネルにそれぞれの名前が表示されます。
+[ダウンロード](docs/features/download.md) - **マージ履歴が読むのは公開 GitHub のプルリクエストだけです。
+AtlasのMCPサーバは、常に動き続けるサービスではありません。
+何も選んでいないときは太いものから最大8本だけを描き、凡例に全体の本数が出ます。
+カメラが、選んだ概念と明るくなった隣の概念が収まるように動き、各線に沿って小さな光が一度だけ、必要とされる側から必要とする側へ走ります。
+ほかの人からの変更は、レビューしてからマージします。
+**インストール**: [ダウンロードページ](https://ontologyatlas.com/ja/download/)からアプリを入手します。
+チームが2つの言語でマップを読むなら、両方の名前を書いておきましょう。
+コードから答えられるものはエージェントが解き、残りはあなたの答えを待ちます。
+**指標** は、各目標の数字が動いたかを示します。
+地图、文档、Wiki 和 Git 界面读取的都是这些文件，智能体读取的也是同一批文件。
+你和智能体一起，把你的代码，或你驻场客户公司时那家公司的团队与系统，整理成你电脑上一个文件夹里的 Markdown 地图。
+只有当你能为它写出一个不循环的定义，并说清它包含和不包含什么时，它才能成为领域或能力。
+应用里还有其他读取同一文件夹的界面，包括 **Wiki**（源文档和 Wiki 页面）、**Harness**（智能体会读取你仓库里的哪些内容，以及由什么来检查它的工作）、**审阅**（智能体工作之后要复查的内容，以及已合并的变更）、**Git**、**等你决定**（只有你能决定的事）和 **工作**（把任务交给智能体，并查看哪个智能体在哪里工作）。
+**不用智能体，自己创建** 会从你亲手写的项目开始。
+[地图](docs/features/map/README.md)
+- 领域之间的线表示哪个领域依赖哪个领域：每条是一个楔形，依赖的一方较宽，这个方向的 `depends_on` 关系越多就越粗。
+- 连接本身是你文件夹中的一个配置文件，所以它和其他改动一样会出现在 `git diff` 中。
+![Atlas 地图的 9 秒循环：选中 Vault validation 能力后，通向它所依赖的和使用它的概念的连线亮起，面板打开并列出它们的名字](docs/assets/readme/map-select.gif)
+写关系和链接时用 slug，人在文件里读到的就是它。
+**在应用内的对话中，智能体会直接写入文件夹中的 Markdown，这些改动可以撤销。
+以下情况它会很有帮助：代码库大到装不进脑子里；你每开一次智能体会话，都要把同样的背景再贴一遍；或者你需要在接受一次改动之前，先看清它可能影响什么。
+安装时会拒绝信任凭据少于同一包早先版本的发布版本，以及从 Git 或 URL 获取的依赖；安装设置，以及如何引入紧急安全修复，见 [SECURITY.md](SECURITY.md#dependency-installs)。
+frontmatter 中带有 `kind:` 的 Markdown 文件就是一个概念。
+在地图上，**编辑关系** 每次写入一条关系，执行的检查与 MCP 工具相同；见 [编辑概念和关系](/guide/studio)。
+在 Atlas 中，**资料库** 把源文档放在 `sources/`，把 Wiki 页面放在 `wiki/`。
+- 概念面板中的 **依赖** 和 **被依赖** 只根据 `depends_on` 列出。
+- 写入工具从不提供 **始终允许此工具** 选项。
+**交付物** 里是智能体起草的内容，每一行都会与文件夹核对。
+它的图就是你文件夹里的文件，与代码一起在 Git 中审阅。
+The design lint reads an object key named `background` with a colour as an inline style, so a theme could not be plain data.
+ssh skips a missing key without a word and can sign in with another one set for that host, so Atlas looks for the file before every Fetch, Pull, Push and Check.
+**Falsifier**: An observed session where output visibly lags, or one dropped-line: notice traced to payload size, reopens this with a fresh pass.
+The map dock's closed key panel reads Claude's setup plan for its card, a read like detection that starts no session.
+The product reason is proven again at 100% persisted accuracy, but performance completion remains open; the next baseline must begin with all fixes present before its first tool call and pass the gross 40-minute target.
+An automation started from the app and one an agent proposes pass the same judge.
+**Falsifier**: A key-branch user asks again "why can't I choose a model" or "isn't this different from before"; then merging the door alone was insufficient.
+Rows have one trailing figure, memory; rank is told by three inks from existing tokens; the warning colour is on waiting dots and the header's count only.
+Three were older than this change: consent kept for the wrong row, a secret shown under a less usual name, and a save over a change nobody had seen.
+With the scorer fixed after that run was seen, 3 of 3 pass.
+The isolation tests now assert the calls the stand-in recorded, and new ones pin the delete rules: reconnect deletes only an item it found, and a shadowing item is deleted only once the folder says it is signed out.
+It combines the `.cer` with the private key into a `.p12`, writes `APPLE_CERTIFICATE_P12_BASE64` and `APPLE_CERTIFICATE_PASSWORD` to `0600` files outside the repository, and prints the `gh secret set ...
+Locally `pnpm rust:test` runs the same nextest with the default profile, which retries a failed test once and reports a pass on the retry as `FLAKY`; the `ci` profile does not retry.
+Credentials are symlinked rather than copied.
+fix(gray-area): let the Windows lint pass two stops only Unix meets
+A criterion not observed is "not checked" with its reason, never a pass.
+`src/features/library-rounds/` holds the pure judges: the standing scope (`round-scope.ts`, the decision's table as code), the service pass brief, the local consistency pass, and the tick planner.
+An agent that patched a body, changed an existing key, deleted or merged without a guard erased whatever a person had written since.
+- **That nothing serious is left.** No independent reviewer read the last repairs: of seven medium findings in key agent and Still true, and of the last high one in requests.
+- Built-in defaults resolve and count, so with every key unset the group reads 2 of 4.
+fix(vault): keep a comment indented under a key with that key
+This branch and #5122 fit the budget alone and pass it together, by 2,239 bytes of 1,258,291.
+The vector plan takes the ids of rows to forget from a stamp pass on a reader that holds no lock, and deletes them by id later under the lock.
+**Reading:** `pnpm licenses:check` would pass it.
+The check needs every document in the folder: a caller that passes none skips it, and `validate_wiki`, `wiki-validate` and the app's page-write judge always pass them.
+The `download.json` `screens.*` keys were rewritten in place to the sample map (`sub`, `mapLink`, `mapHint`), and `build.actions.sample` is new in its place of `tryBrowser`.
+Current scope is static; clean roles say only “no recorded violations.” Selection animates into persistent paired state and dock width over existing motion tokens; nothing loops or performs for decoration.
+Fails as delay when the token is held by a stopped train.
+A run that reaches a token ceiling mid-turn ends as "cut off" and says which.
+- A new topology token states its product reason, state or layer, responsive fallback and a WebView or test marker.
+fix(security): hide a token that stands where a user's name does
+- One job builds them as programs, kept under a key of all they are built from.
+A second cause showed under load: a key sent while the prompt's helper still ran went to the shell.
+Issues a revocable session token after a successful sign-in.
+A handful of concepts is enough for a first pass.
+All 301 briefing tests now pass under that delay.
+**Beside the pass lines.** A link, a redirect, a new window, a `file:` address and a frame of another site were all refused, 5 of 5.
+That removes, from the path to the first screen, the separate program, the keychain secret, the proof and the locked frames: three security slices that pay only for survival, which the first version does not offer.
+The generator refuses a hosted OAuth variant at build time, citing the measurement; the committed file's test pins the rule.
+We ran it on part of `secret-text`, on `wire-shape`, on three past changes of `main` (only the lines each touched), and through the new command `pnpm rust:faults` on #5306.
+A port that starts a program hands the door that key as soon as the program is started and before it waits for it, and the door writes a step line at once.
+They plug into the same parts: a terminal session is a hosted agent with a keeper of the terminal kind (S20), its hook words are one more word an agent says of itself (S09), and its acts pass the door (S10).
+The rule now says where the citation goes, and a read-back before VERDICT turns an uncited pass into one cited or "not checked".
+Keys under `harnessImprove.corrections`.
+The two briefing patches checked no name, so the briefing page printed a changed secret file, and a file that a commit of the period had moved one into.
+So a key the person types there hands every waiting request back to the terminal, and a press on one that is gone answers `NotWaiting`.
+CI's gating runs skip every file in tests/quarantine.json, but the local focused checks still suggested and ran them, so a quarantined flaky spec could block a local run that CI would pass.
+English and Korean for every key stand in the task's `repository-strings.json` and enter `messages/{en,ko,ja,zh}/atlasGit.json` with the slice that draws them, since an unused key would ship.
+An input the key does not name can still exist: a file outside the repository, or a path put together while the test runs.
+After the agent's turn, Atlas reads back every page the pass wrote.
+The Korean copy moves into `messages/ko/` with the building slice (the planner's draft carries it until then); ja and zh are written by that slice under the same keys.
+Beside Rust (rustup, at the version `rust-toolchain.toml` pins), the Rust tests need cargo-nextest: `brew install cargo-nextest` or `cargo install cargo-nextest --locked`.
+- A debug app left by a build for tests keeps keys in memory.
+Both steps fail unless two tests print that they ran, so a skip cannot pass for a run.
+The router and three stay on their documented exact pins.
+The Harness layout change reads `harnessImprove.since.weeklyTitle`, which the unused-key cleanup deleted while the two branches were apart, so main shows the raw key over the weekly figures.
+**Dissent**: If all seven axes must pass, a small initial ontology can never pass, and teams will just paint axes green ceremonially.
+This brings Later 3 forward, since a folder drop is the first gesture likely to pass 10 s.
+A save, a key edit and a rename now put the note's own uid back into a text that lacks the line, or mint one when the note has none.
+A space was also sent twice in the app: the library sends it on the key press and the web view then inserts it as text.
+サインインに成功したあと、失効させられるセッショントークンを発行する。
+`.env` 文件、密钥等看起来像机密的文件，Claude 一概不读：搜索会跳过它们，直接读取也会被拒绝。
+- **Linux x64**：`.deb`、`.rpm` 和 AppImage 使用 Atlas 的更新密钥签名，应用在安装更新之前会核验这个签名。
+模型 API 密钥在应用删除后仍会留在系统的凭据存储中，因此请先在“智能体”›“模型”中按 **移除密钥**。
+Git 历史、地图旁的智能体对话、保存在系统凭据库中的模型密钥，以及一键把 MCP 服务器注册到你的编码智能体，也都在应用里。
+- 使用你的 API key 或本地模型调用模型的功能需要主动开启，每次调用的目的地都会记录在 `.ontology-atlas/llm-audit.jsonl` 中。
+로그인에 성공하면 취소할 수 있는 세션 토큰을 발급한다.
+- **模型服务商的 API 密钥**（仅限应用），保存在操作系统的凭据存储中，例如 macOS 钥匙串。
+- 自分の API key やローカルモデルでモデルを呼び出す機能はオプトインで、呼び出しごとに宛先が `.ontology-atlas/llm-audit.jsonl` に記録されます。

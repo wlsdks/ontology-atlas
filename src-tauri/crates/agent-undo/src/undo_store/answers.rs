@@ -6,6 +6,7 @@ use serde::Serialize;
 use crate::conversation_record::{ChangedByOthers, NotSeen};
 use crate::cut_short_turn::CutShortTurn;
 use crate::held_back::HeldBack;
+use crate::told_turn::WhyCannotTell;
 use crate::vault_scan::ScanCost;
 
 #[derive(Clone, Debug, Serialize)]
@@ -82,6 +83,8 @@ pub struct CannotTell {
     pub id: String,
     pub turn: u32,
     pub undone: bool,
+    /// `None` of one that an earlier Atlas recorded.
+    pub why: Option<WhyCannotTell>,
     #[serde(flatten)]
     pub file: ChangedFile,
     /// What giving it back leaves.

@@ -8,10 +8,11 @@ use std::time::Duration;
 use agent_accounts::{
     AccountId, Accounts, FoundFolder, Listed, Refusal, SignedIn, is_an_account_folder,
 };
+use agent_programs::{ClaudeCode, Tool};
 use serde::Serialize;
 use started_work::{StartedWork, signed_in};
 use tauri::State;
-use terminal_host::{Answered, By, Question, SignIns, Tool};
+use terminal_host::{Answered, By, Question, SignIns};
 use uuid::Uuid;
 
 use super::started_work::Told;
@@ -52,7 +53,7 @@ async fn waiting<T: Send + 'static>(
 /// For a press: Add, or the folder named again.
 fn ask_in(sign_ins: &SignIns, folder: Option<String>) -> Option<Answered> {
     let question = Question {
-        tool: Tool::Claude,
+        tool: &ClaudeCode,
         account: folder.map(Into::into),
         folder: None,
     };
@@ -76,7 +77,7 @@ pub(crate) async fn agent_sign_in(
         let account = account.unwrap_or_default();
         let ask = |account: Option<String>| {
             let question = Question {
-                tool,
+                tool: tool.program(),
                 account: account.map(Into::into),
                 folder: None,
             };

@@ -154,7 +154,7 @@ export function runScan(argv, { io = console, cwd = process.cwd(), listPrs = lis
   try {
     const git = makeGit(cwd);
     if (args.fetch && args.base.startsWith('origin/')) {
-      git.try('fetch', '--quiet', 'origin', args.base.slice('origin/'.length));
+      git.try('fetch', '--quiet', '--no-write-fetch-head', 'origin', args.base.slice('origin/'.length));
     }
     const current = git.try('symbolic-ref', '--quiet', '--short', 'HEAD').stdout;
     const self = args.head === 'HEAD' ? current : args.head;

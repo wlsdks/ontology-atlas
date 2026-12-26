@@ -1,4 +1,5 @@
-//! Which programs end with a terminal, and the one `SIGTERM` each gets.
+//! Which programs end with a terminal, and the one `SIGTERM` each gets. A process signalled
+//! while it was still the copy of its parent that a fork makes gets another once it is a program of its own.
 //!
 //! They are listed while the terminal is open, since closing it ends its shell, and the programs the
 //! shell started then belong to the system's first process like any other. A program that left both its parent and its
@@ -29,7 +30,15 @@ pub(crate) struct Ending {
 
 struct Found {
     record: ProcessRecord,
-    was_signalled: bool,
+    signalled: Signalled,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Signalled {
+    NotYet,
+    /// It took the signal as its parent does, which a shell ignores.
+    AsACopyOfItsParent,
+    AsAProgram,
 }
 
 impl Ending {
@@ -74,12 +83,20 @@ impl Ending {
         let ready: Vec<u32> = self
             .found
             .iter()
-            .filter(|(_, found)| !found.was_signalled && self.is_unchanged(&running, found))
+            .filter(|(_, found)| self.is_unchanged(&running, found))
             .map(|(pid, _)| *pid)
             .collect();
         for pid in ready {
-            if let Some(found) = self.found.get_mut(&pid) {
-                found.was_signalled = true;
+            // Asked before it is signalled: one that changes in between is signalled twice, never not at all.
+            let now = if computer.is_copy_of_its_parent(pid) {
+                Signalled::AsACopyOfItsParent
+            } else {
+                Signalled::AsAProgram
+            };
+            if let Some(found) = self.found.get_mut(&pid)
+                && found.signalled != now
+            {
+                found.signalled = now;
                 send(found.record.key);
             }
         }
@@ -139,7 +156,7 @@ impl Found {
     fn new(record: &ProcessRecord) -> Self {
         Self {
             record: record.clone(),
-            was_signalled: false,
+            signalled: Signalled::NotYet,
         }
     }
 }
@@ -228,7 +245,7 @@ mod tests {
         }
     }
 
-    /// The shell under Atlas, Claude Code in it, and a server that Claude Code started.
+    /// The shell under Atlas, the agent in it, and a server that it started.
     fn at_work() -> Vec<Scripted> {
         vec![
             process(ScriptedProcesses::ATLAS, 1, 50),
@@ -268,7 +285,7 @@ mod tests {
         let computer = ScriptedProcesses::running(PERSON, rows);
         computer.runs_on(200, TERMINAL);
         let mut ending = found(&computer);
-        // Closing the terminal ended the shell and Claude Code, and launchd took the server in.
+        // Closing the terminal ended the shell and the agent, and launchd took the server in.
         computer.becomes(Ok(vec![
             process(ScriptedProcesses::ATLAS, 1, 50),
             process(102, 12, 1),
@@ -352,6 +369,18 @@ mod tests {
         signalled(&mut ending, &computer);
         computer.start(process(103, 20, 102));
         assert_eq!(signalled(&mut ending, &computer), [103]);
+    }
+
+    #[test]
+    fn a_child_is_signalled_as_the_copy_of_its_parent_and_once_more_as_a_program() {
+        let computer = ScriptedProcesses::running(PERSON, at_work());
+        computer.copies_its_parent(102);
+        let mut ending = found(&computer);
+        assert_eq!(signalled(&mut ending, &computer), [SHELL, 101, 102]);
+        assert!(signalled(&mut ending, &computer).is_empty());
+        computer.becomes_a_program(102);
+        assert_eq!(signalled(&mut ending, &computer), [102]);
+        assert!(signalled(&mut ending, &computer).is_empty());
     }
 
     #[test]

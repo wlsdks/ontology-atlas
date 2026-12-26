@@ -1,5 +1,5 @@
 import type { AcpEvent } from '@/features/acp-session';
-import { allUndone, undoGroups } from '@/features/agent-undo';
+import { allUndone, NOT_LISTED, undoGroups } from '@/features/agent-undo';
 import {
   announceUndoChanges,
   isAgentUndoAvailable,
@@ -69,11 +69,12 @@ export type TurnUndoStop = { refused: UndoHeldBack; file: string | null; some: b
 
 /** Puts back the turn's own groups; null once all of them are back. `someBefore`: an earlier press put some back. */
 export async function undoTurnGroups(rootPath: string, conversationId: string, groups: readonly string[], someBefore: boolean): Promise<TurnUndoStop | null> {
-  const { changes, refused, error } = await undoGroups(rootPath, conversationId, groups);
+  const { changes, refused, outdated, error } = await undoGroups(rootPath, conversationId, groups);
   // The conversation's own list of changes reads again, whichever screen pressed.
   announceUndoChanges(conversationId);
   const some = changes === null ? someBefore : groups.some((id) => allUndone(changes, [id]));
   const held = refused[0];
   if (held) return { refused: held.files[0]?.reason ?? 'edited', file: held.files[0]?.path ?? null, some };
-  return error ? { failed: failureCodeOf(error.thrown) ?? 'store-unavailable', some } : null;
+  if (error) return { failed: failureCodeOf(error.thrown) ?? 'store-unavailable', some };
+  return outdated.length > 0 ? { failed: NOT_LISTED, some } : null;
 }

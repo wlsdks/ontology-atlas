@@ -5,6 +5,7 @@
 //! - [`asked_repository`]: the repository a caller names, through its grant, and why it was not opened.
 //! - [`worktrees_listed`], [`lock`] and [`git_read`]: its worktrees and their locks as Git tells them.
 //! - [`plain_text`] and [`script_name`]: a name out of the person's own programs, safe to show.
+//! - `git_watcher`: the one Git that is nobody's command.
 #![deny(unsafe_code)]
 
 #[cfg(test)]
@@ -20,6 +21,7 @@ pub mod asked_repository;
 pub mod atlas_in_tests;
 pub mod computer;
 pub mod git_read;
+mod git_watcher;
 pub mod lease;
 pub mod lock;
 pub mod plain_text;

@@ -7,6 +7,7 @@ import { badgeClass } from '@/shared/ui/badge-class';
 
 import type { HistoryRow } from '../../model/mapping-run-history';
 import type { ChatT } from './chat-panel-props';
+import { useProgramOfPanel } from './talk/program-context';
 
 interface HistoryPopoverProps {
   t: ChatT;
@@ -35,6 +36,7 @@ export function HistoryPopover({
   onPick,
   onPickRun,
 }: HistoryPopoverProps) {
+  const { name: programName } = useProgramOfPanel();
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-full z-10 mb-2 flex justify-end px-[var(--card-pad)]">
       <Surface
@@ -101,7 +103,7 @@ export function HistoryPopover({
                       </span>
 
                       <span className="truncate text-label leading-label text-[color:var(--color-text-quaternary)]">
-                        {[updatedAt ? formatDate(updatedAt) : null, !run && row.session.cannotGoOn ? t(`historyCannotGoOn.${row.session.cannotGoOn}`) : null].filter(Boolean).join(' · ') || '\u00A0'}
+                        {[updatedAt ? formatDate(updatedAt) : null, !run && row.session.cannotGoOn ? t(`historyCannotGoOn.${row.session.cannotGoOn}`, { program: programName }) : null].filter(Boolean).join(' · ') || '\u00A0'}
                       </span>
                     </span>
                   </RowButton>

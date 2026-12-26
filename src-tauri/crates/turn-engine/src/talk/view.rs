@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use agent_talk::{
-    Brief, Ended, HelperAgent, ItemKey, Offer, Step, StepState, TurnUndo, Wanted, WhyHeldBack,
-    WhyNotBegun, WhyNotEntered, WriteNote, Written,
+    Brief, Ended, FirstQuestion, HelperAgent, ItemKey, Offer, Step, StepState, TurnUndo, Wanted,
+    WhyHeldBack, WhyNotBegun, WhyNotEntered, WriteNote, Written,
 };
 use atlas_contract::{Count, Moment, wire};
 
@@ -14,6 +14,8 @@ use crate::limits::{LINE_BYTES_AT_ONCE, LINES_AT_ONCE, TALK_TURNS};
 pub struct TalkView {
     pub hears: Hears,
     pub last_heard_at: Option<Moment>,
+    /// What the program waits for in its terminal before it begins. Nothing of the conversation was heard then.
+    pub asks_first: Option<FirstQuestion>,
     pub stands: TalkStanding,
     pub runs_with: RunsWith,
     /// Why no agent ever came to run here.
@@ -117,7 +119,10 @@ pub enum TalkStanding {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TalkTurn {
     pub id: ItemKey,
+    /// When the first of it was heard.
     pub started_at: Option<Moment>,
+    /// When the person sent what it answers. `None` where nobody knows.
+    pub asked_at: Option<Moment>,
     pub ended_at: Option<Moment>,
     pub ended: Option<Ended>,
     /// What its steps say they changed. Git may count otherwise.
@@ -303,6 +308,9 @@ pub enum TalkChange {
         hears: Hears,
         last_heard_at: Option<Moment>,
     },
+    AsksFirst {
+        asks: Option<FirstQuestion>,
+    },
     HasUnheardPast,
     RunsWith {
         runs_with: RunsWith,
@@ -326,6 +334,7 @@ impl TalkView {
         Self {
             hears: Hears::NotYet,
             last_heard_at: None,
+            asks_first: None,
             stands: TalkStanding::NoTurn,
             runs_with: RunsWith::default(),
             not_begun: None,
@@ -406,6 +415,7 @@ impl TalkView {
                 hears,
                 last_heard_at,
             } => (self.hears, self.last_heard_at) = (hears, last_heard_at),
+            TalkChange::AsksFirst { asks } => self.asks_first = asks,
             TalkChange::HasUnheardPast => self.has_unheard_past = true,
             TalkChange::RunsWith { runs_with } => self.runs_with = runs_with,
             TalkChange::NotBegun { why } => self.not_begun = Some(why),

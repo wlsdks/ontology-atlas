@@ -1,7 +1,7 @@
 [package]
 name = "terminal-host"
 version = "0.1.0"
-description = "The terminals Atlas runs for the person: their shell, or Claude Code in it, each with its own output and end"
+description = "The terminals Atlas runs for the person: their shell, or an agent in it, each with its own output and end"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -19,9 +19,10 @@ doctest = false
 test-hooks = []
 
 [dependencies]
-# The words in which a conversation is told what Claude Code reports.
+# What a terminal asks of an agent program, and the words in which its conversation is told.
 agent-talk = { path = "../agent-talk" }
-atlas-contract = { path = "../atlas-contract" }
+# Which programs run in a terminal, and the only way to signal one.
+machine-calls = { path = "../machine-calls" }
 # What a tool answers about its sign-in, and the answer as the page reads it; already in the graph.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
@@ -32,14 +33,9 @@ uuid = { version = "1", features = ["v4"] }
 [target.'cfg(unix)'.dependencies]
 # One name for a folder that is spelled in two ways.
 confined-files = { path = "../confined-files" }
-# Claude Code names its folder in composed letters, where the person's may be decomposed; already in
-# the graph.
-icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
 # The account's record and the reset of signals a started program inherits, which `rustix` does not
 # wrap; the app already links it.
 libc = "0.2"
-# Which programs run in a terminal, and the only way to signal one.
-machine-calls = { path = "../machine-calls" }
 # The folder a terminal's settings file and figures are in: made for this account alone and removed
 # when it is dropped. The app already links it.
 tempfile = "3"
@@ -57,6 +53,8 @@ machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
 rustix = { version = "1", default-features = false, features = ["time"] }
 
 [dev-dependencies]
+# A program to hand in. The tests alone know which.
+agent-programs = { path = "../agent-programs", features = ["test-hooks"] }
 # The conversation that what is heard becomes.
 turn-engine = { path = "../turn-engine" }
 # Outside input in random pieces.

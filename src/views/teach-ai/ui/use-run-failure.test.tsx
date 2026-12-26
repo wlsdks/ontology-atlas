@@ -22,6 +22,11 @@ describe('what a run without an answer says', () => {
     expect(read(runtimeId, error, ['a line'])).toEqual({ sentence, repair, raw: `${error}\na line` });
   });
 
+  it('says why Claude Code did not begin in its terminal, and shows no mark of Atlas', () => {
+    expect(read('claude-acp', 'talk-open:not-begun-not-heard')).toEqual({ sentence: messages.acpChat.talk.notBegun['not-heard'].replace('{program}', 'Claude Code'), repair: null, raw: null });
+    expect(read('claude-acp', 'talk-open:unknown').sentence).toBe('no answer');
+  });
+
   it('asks for the first sign-in where Atlas started nothing without one', () => {
     expect(read('claude-acp', 'sign-in-needed')).toEqual({
       sentence: messages.agentSetup.inAgents.why, repair: { kind: 'signIn', runtimeId: 'claude-acp' }, raw: null,

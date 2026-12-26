@@ -503,7 +503,7 @@ export async function installHarnessRuntime(
           case "vault_agent_tools_close":
             return Promise.resolve(null);
           case "agent_undo_changes":
-            return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false });
+            return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false, cutShort: null, changedByOthers: [], cannotTell: [] });
           default:
             return null;
         }

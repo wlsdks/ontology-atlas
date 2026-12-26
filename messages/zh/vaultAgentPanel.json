@@ -127,6 +127,8 @@
   },
   "choose": {
     "heading": "选择在这里由谁回答",
+    "claude": "使用你的 Claude Code",
+    "claudeLine": "在终端中安装或登录。缺少什么，可在智能体页面查看。",
     "key": "添加 API key",
     "keyLine": "Anthropic、OpenAI 或 Gemini。密钥只保存在这台电脑的钥匙串中。",
     "local": "使用本地模型",

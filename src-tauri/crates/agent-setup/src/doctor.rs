@@ -104,7 +104,7 @@ pub fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
     // Controlling codex's config directory is not holding its write gate (decision
     // (111)); report the compound boundary instead.
     out.push(
-        if crate::registry::chat_eligible(ctx.runtime_id)
+        if crate::isolation::chat_eligible(ctx.runtime_id)
             && crate::isolation::config_env_for(ctx.runtime_id).is_some()
         {
             let detail = agent_programs::held_in_mode(ctx.runtime_id).map_or_else(
@@ -124,10 +124,8 @@ pub fn diagnose(ctx: &DoctorContext<'_>) -> Vec<AcpCheck> {
         out.push(if ctx.adapter_fetching {
             AcpCheck::ok("npx-cache", Some("downloading".into()))
         } else {
-            match crate::launch::npx_cache::npx_entry_health(
-                &entry,
-                npx_package(ctx).as_deref().unwrap_or(""),
-            ) {
+            match crate::launch::npx_cache::npx_entry_health(&entry, npx_package(ctx).unwrap_or(""))
+            {
                 crate::launch::npx_cache::NpxEntryHealth::Usable => AcpCheck::ok("npx-cache", None),
                 // Not yet downloaded is fine: it downloads on first launch.
                 crate::launch::npx_cache::NpxEntryHealth::Missing => {
@@ -217,18 +215,15 @@ fn finish(mut out: Vec<AcpCheck>) -> Vec<AcpCheck> {
     out
 }
 
-fn npx_package(ctx: &DoctorContext<'_>) -> Option<String> {
-    match &crate::registry::registry_agent(ctx.runtime_id)?.launch {
-        crate::registry::RegistryLaunch::Npx { package, .. } => Some(package.clone()),
-        _ => None,
-    }
+fn npx_package(ctx: &DoctorContext<'_>) -> Option<&'static str> {
+    crate::launch::adapter_packages::adapter_package(ctx.runtime_id)
 }
 
 fn npx_entry_path(ctx: &DoctorContext<'_>) -> Option<PathBuf> {
     let package = npx_package(ctx)?;
     let root = crate::launch::npx_cache::npx_cache_root(ctx.home)?;
     Some(crate::launch::npx_cache::npx_cache_entry_dir(
-        &root, &package,
+        &root, package,
     ))
 }
 
@@ -590,7 +585,7 @@ mod tests {
             );
         }
         assert!(
-            !crate::registry::chat_eligible("amp-acp"),
+            !crate::isolation::chat_eligible("amp-acp"),
             "an unmeasured runtime must never be eligible by default"
         );
         let base_temp = tempfile::tempdir().expect("a temporary folder");
@@ -735,10 +730,8 @@ mod tests {
         let home = base.join("home");
         let package =
             npx_package(&ctx(&base, Some(&home))).expect("claude-acp launches through npx");
-        let entry = crate::launch::npx_cache::npx_cache_entry_dir(
-            &home.join(".npm").join("_npx"),
-            &package,
-        );
+        let entry =
+            crate::launch::npx_cache::npx_cache_entry_dir(&home.join(".npm").join("_npx"), package);
         std::fs::create_dir_all(entry.join("node_modules").join(".bin")).unwrap();
         std::fs::write(entry.join("package.json"), "{}").unwrap();
 

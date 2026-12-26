@@ -1,4 +1,4 @@
-import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -10,16 +10,19 @@ import { StartBox, type ProjectChoice } from './StartBox';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 function draw(box: Partial<Box> = {}, unusable?: string, choice?: ProjectChoice) {
-  const [onStart, onEdit] = [vi.fn(), vi.fn()];
+  const [onStart, onEdit, onPreview] = [vi.fn(), vi.fn(), vi.fn(async () => null)];
   render(
     <IntlProvider locale="en" messages={en}>
-      <StartBox box={{ ...boxOf({}, 'new'), text: 'fix login', preview: plannedStart, ...box }} nowMs={1_798_000_120_000} word="Start" presses={1} unusable={unusable} choice={choice} onEdit={onEdit} onPreview={async () => null} onStart={onStart} />
+      <StartBox box={{ ...boxOf({}, 'new'), text: 'fix login', preview: plannedStart, ...box }} nowMs={1_798_000_120_000} word="Start" presses={1} unusable={unusable} choice={choice} onEdit={onEdit} onPreview={onPreview} onStart={onStart} />
     </IntlProvider>,
   );
-  return { onStart, onEdit, field: screen.getByTestId('work-box-text') };
+  return { onStart, onEdit, onPreview, field: screen.getByTestId('work-box-text') };
 }
 
 it('starts at Enter, and not at Shift+Enter, a held key, or the Enter that finishes a syllable', () => {
@@ -122,4 +125,37 @@ it('puts many projects in one list', () => {
   const many = Array.from({ length: 7 }, (_, index) => ({ name: `p${index}`, path: `/dev/p${index}` }));
   draw({}, undefined, { projects: many, chosen: null, onChoose: vi.fn() });
   expect(screen.getAllByTestId('work-box-project')).toHaveLength(1);
+});
+
+it('shows the sentence that goes behind the message only while it is ticked, and keeps the choice for the next box', () => {
+  draw();
+  expect(screen.getByTestId('work-box-report')).toBeChecked();
+  expect(screen.getByTestId('work-box-report-request').textContent).toBe(plannedStart.reportRequest);
+  fireEvent.click(screen.getByTestId('work-box-report'));
+  expect(screen.queryByTestId('work-box-report-request')).toBeNull();
+  cleanup();
+  draw();
+  expect(screen.getByTestId('work-box-report')).not.toBeChecked();
+});
+
+it('offers no report for an empty message, before the answer about it too, nor for a command', () => {
+  draw({ text: ' ' });
+  expect(screen.queryByTestId('work-box-report')).toBeNull();
+  cleanup();
+  draw({ text: '/review', preview: { ...plannedStart, reportRequest: null } });
+  expect(screen.queryByTestId('work-box-report')).toBeNull();
+});
+
+it('asks anew what Start would do as the tick changes', () => {
+  vi.useFakeTimers();
+  try {
+    const { onPreview } = draw();
+    act(() => vi.advanceTimersByTime(5000));
+    onPreview.mockClear();
+    fireEvent.click(screen.getByTestId('work-box-report'));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(onPreview).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

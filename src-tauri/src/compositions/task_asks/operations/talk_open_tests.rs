@@ -1,17 +1,19 @@
 #![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use turn_engine::{Hears, LineBody, TalkStanding, TalkView};
 use uuid::Uuid;
 
 use super::*;
-use crate::compositions::task_asks::tests::panel::{PanelDesk, TOKEN};
+use crate::compositions::task_asks::panel_run::OfTheApp;
+use crate::compositions::task_asks::tests::panel::{PanelDesk, TOKEN, nothing_of_the_app};
 use crate::compositions::task_asks::tests::{act, asked_of, one, until};
+use crate::compositions::task_asks::unseen::Ceilings;
 use crate::vault::EnforcedScope;
 
 type Change<'a> = &'a dyn Fn(&mut Value);
@@ -102,10 +104,11 @@ fn a_token_is_in_the_servers_file_alone_and_goes_with_the_run() {
     assert_eq!(servers["web"]["headers"]["Authorization"], TOKEN);
     let name = told["atlasServer"].as_str().unwrap();
     assert!(name.starts_with("atlas-vault-") && name.len() == "atlas-vault-".len() + 20);
-    assert_eq!(
-        servers[name]["env"],
-        json!({ "OATLAS_VAULT": desk.vault() })
-    );
+    let env = &servers[name]["env"];
+    assert_eq!(env["OATLAS_VAULT"], json!(desk.vault()));
+    let receipts = env["OATLAS_WRITE_RECEIPTS"].as_str().unwrap();
+    assert!(!Path::new(receipts).starts_with(desk.vault()));
+    assert_eq!(env.as_object().unwrap().len(), 2);
     let instructions = seen["instructions"].as_str().unwrap();
     assert!(instructions.starts_with("Be brief.\n\n") && instructions.contains(name));
 
@@ -453,6 +456,38 @@ fn a_mode_that_nobody_picked_is_not_named() {
     assert_eq!(after(&desk.seen(0), "--permission-mode"), None);
 }
 
+/// Claude Code brings plan mode back by itself as a conversation goes on.
+#[test]
+fn a_talk_that_planned_goes_on_in_the_person_s_own_mode_where_they_left_planning() {
+    let mut desk = PanelDesk::new();
+    let mut first = desk.new_talk();
+    first["mode"] = json!("the-persons");
+    let terminal = desk.opens(&first).unwrap()["terminal"].clone();
+    let in_mode = |mode: &str| json!({ "hook_event_name": "UserPromptSubmit", "prompt": mode, "permission_mode": mode });
+    let goes_on = |desk: &PanelDesk| {
+        let mut next = desk.going_on(&first);
+        next["mode"] = json!("the-persons");
+        desk.opens(&next).unwrap()["terminal"].clone()
+    };
+    desk.reports(0, &[in_mode("plan")]);
+    desk.waits("plan", &terminal, |view| {
+        view.runs_with.mode.as_deref() == Some("plan")
+    });
+    let own = desk.vault().with_file_name("home").join(".claude/own-mode");
+    fs::write(own, "auto").unwrap();
+    desk.starts_again();
+    let terminal = goes_on(&desk);
+    assert_eq!(after(&desk.seen(1), "--permission-mode"), Some("auto"));
+
+    // Left by the card or in the terminal: Claude Code knows, so nothing is named.
+    desk.reports(1, &[in_mode("default")]);
+    desk.waits("left", &terminal, |view| {
+        view.runs_with.mode.as_deref() == Some("default")
+    });
+    goes_on(&desk);
+    assert_eq!(after(&desk.seen(2), "--permission-mode"), None);
+}
+
 #[test]
 fn a_program_that_does_not_resume_says_so_and_begins_nothing_new() {
     let desk = PanelDesk::new();
@@ -485,6 +520,15 @@ fn a_run_without_tools_has_none() {
     let seen = desk.seen(0);
     assert_eq!(after(&seen, "--tools"), Some(""));
     assert_eq!(after(&seen, "--disallowedTools"), Some("mcp__*"));
+    assert_eq!(after(&seen, "--setting-sources"), Some(""));
+    assert!(args(&seen).contains(&"--strict-mcp-config"));
+    for says in [
+        "DISABLE_ATTACHMENTS",
+        "DISABLE_CLAUDE_MDS",
+        "SKIP_PROMPT_HISTORY",
+    ] {
+        assert_eq!(seen["env"][format!("CLAUDE_CODE_{says}")], "1", "{says}");
+    }
     assert!(
         seen["settings"]["permissions"]["deny"]
             .as_array()
@@ -525,7 +569,7 @@ fn an_agent_is_not_ended_while_the_person_s_words_stand_in_its_terminal() {
     let desk = PanelDesk::ending_idle_after(Duration::from_millis(300));
     fs::write(
         desk.vault().with_file_name("home").join("bin/claude"),
-        terminal_host::CLAUDE_WITH_A_LINE,
+        agent_programs::CLAUDE_WITH_A_LINE,
     )
     .unwrap();
     let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
@@ -546,4 +590,133 @@ fn an_agent_is_not_ended_while_the_person_s_words_stand_in_its_terminal() {
         .write(id, &"\u{7f}".repeat("half a sentence".len()))
         .unwrap();
     until("the end", || !desk.runs(&terminal));
+}
+
+fn unseen(desk: &PanelDesk, run: &Value) -> Value {
+    let asked = desk.new_talk();
+    let run = Map::from_iter([("run".to_owned(), run.clone())]);
+    let asked: Map<_, _> = asked
+        .as_object()
+        .unwrap()
+        .clone()
+        .into_iter()
+        .chain(run)
+        .collect();
+    let told = desk.opens(&Value::Object(asked)).unwrap();
+    told.get("terminal").cloned().unwrap()
+}
+
+/// It says nothing and asks nothing, so nothing but an end from here ends it.
+const SILENT: &str = "#!/usr/bin/env node
+sleep 1 while 1;
+";
+
+fn that_waits_for_ever(mut desk: PanelDesk) -> PanelDesk {
+    desk.reads.ceilings = Ceilings {
+        answer: Duration::from_secs(3600),
+        round: Duration::from_secs(3600),
+    };
+    let claude = desk.vault().with_file_name("home").join("bin/claude");
+    fs::write(claude, SILENT).unwrap();
+    desk
+}
+
+#[test]
+fn a_run_that_no_panel_shows_ends_at_its_own_ceiling_whatever_it_does() {
+    let answers = json!({ "kind": "without-tools" });
+    let round = json!({ "kind": "of-a-round", "mayChange": "pages" });
+    for (ends, goes_on) in [(&answers, &round), (&round, &answers)] {
+        let mut desk = that_waits_for_ever(PanelDesk::new());
+        let ceiling = if ends == &answers {
+            &mut desk.reads.ceilings.answer
+        } else {
+            &mut desk.reads.ceilings.round
+        };
+        *ceiling = Duration::from_millis(300);
+        let shown = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+        let other = unseen(&desk, goes_on);
+        let it = unseen(&desk, ends);
+        until("the end", || !desk.runs(&it));
+        assert!(desk.runs(&shown) && desk.runs(&other));
+    }
+}
+
+#[test]
+fn a_page_that_goes_leaves_no_run_behind_that_no_panel_shows() {
+    let desk = that_waits_for_ever(PanelDesk::new());
+    let shown = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let round = unseen(
+        &desk,
+        &json!({ "kind": "of-a-round", "mayChange": "pages" }),
+    );
+    assert!(desk.runs(&round));
+    desk.reads.page_is_gone();
+    until("the end", || !desk.runs(&round));
+    assert!(desk.runs(&shown));
+}
+
+#[test]
+fn a_page_that_goes_while_a_run_opens_leaves_none_behind() {
+    let mut desk = that_waits_for_ever(PanelDesk::new());
+    let pages = desk.reads.pages.clone();
+    // The opening asks for Atlas's own server, and the page goes at that moment.
+    desk.reads.app = Arc::new(OfTheApp {
+        atlas_server: Box::new(move || {
+            pages.one_goes();
+            Some("/Atlas/mcp".into())
+        }),
+        ..nothing_of_the_app()
+    });
+    let opens = |run: Value| {
+        let mut asked = desk.new_talk();
+        asked["atlasServer"] = json!({ "kind": "the-folder", "sourceRoot": null });
+        asked["run"] = run;
+        desk.opens(&asked).unwrap()["terminal"].clone()
+    };
+    let shown = opens(json!({ "kind": "in-the-folder" }));
+    let round = opens(json!({ "kind": "of-a-round", "mayChange": "pages" }));
+    until("the end", || !desk.runs(&round));
+    assert!(desk.runs(&shown));
+}
+
+#[test]
+fn an_agent_is_not_ended_while_a_command_it_started_runs_or_nobody_can_tell() {
+    let desk = PanelDesk::ending_idle_after(Duration::from_millis(300));
+    let left = |terminal: &str| serde_json::to_value(desk.reads.left_running(terminal)).unwrap();
+    desk.left_running(Some("vite"));
+    let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let id = terminal.as_str().unwrap();
+    desk.waits("an answer", &terminal, is_answered);
+    for (named, told) in [
+        ("vite", json!({ "kind": "commands", "names": ["vite"] })),
+        ("", json!({ "kind": "not-known" })),
+    ] {
+        desk.left_running(Some(named));
+        thread::sleep(Duration::from_millis(900));
+        assert!(desk.runs(&terminal), "{told}");
+        assert_eq!(left(id), told);
+    }
+    desk.left_running(None);
+    until("the end", || !desk.runs(&terminal));
+    assert_eq!(left(id), json!({ "kind": "nothing" }));
+}
+
+#[test]
+fn what_only_the_agent_says_goes_on_is_told_as_not_known() {
+    let desk = PanelDesk::new();
+    let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let id = terminal.as_str().unwrap();
+    desk.waits("an answer", &terminal, is_answered);
+    assert_eq!(desk.reads.left_running(id), LeftRunning::Nothing {});
+    let helper = json!([{ "id": "h", "type": "subagent", "status": "running" }]);
+    desk.reports(
+        0,
+        &[
+            json!({ "hook_event_name": "UserPromptSubmit", "prompt": "more" }),
+            json!({ "hook_event_name": "Stop", "background_tasks": helper }),
+        ],
+    );
+    until("it says so", || {
+        desk.reads.left_running(id) == LeftRunning::NotKnown {}
+    });
 }

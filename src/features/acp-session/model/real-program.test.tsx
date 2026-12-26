@@ -44,7 +44,7 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => {
     }),
   };
 });
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
+vi.mock('@/shared/lib/agent-chat/tauri-acp-session', () => ({
   prepareAcpAdapter: async () => 'ready',
   startAcpSession: async () => 'acp-1',
   acpSessionPid: () => 1,
@@ -100,7 +100,8 @@ import { subscribeToUndoChanges } from '@/shared/lib/agent-undo';
 
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
-import { useAcpSession, type UseAcpSessionOptions } from './use-acp-session';
+import type { UseAcpSessionOptions } from './held-session';
+import { useAcpSession } from './use-acp-session';
 
 const PROGRAMS = 'tests/fixtures/agent-protocol/programs';
 const RECORDINGS = `${PROGRAMS}/claude-agent-acp-0.119.2`;

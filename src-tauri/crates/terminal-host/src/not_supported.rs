@@ -1,11 +1,15 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use agent_talk::program::TalkProgram;
 use agent_talk::{Heard, Order, SaidAt, SessionName};
 
-use crate::{Arrived, Listed, NotTyped, Opening, OwnMessage, Page, Refusal, Sent, Size};
+use crate::{
+    Agent, Arrived, HeldFrom, Listed, NotTyped, Opening, OwnMessage, Page, Refusal, Sent, Size,
+};
 
 /// No conversation was held here, so none has a file.
 pub struct EarlierTalk<'a> {
+    pub program: &'static dyn TalkProgram,
     pub file: &'a Path,
     pub session: &'a SessionName,
     pub folder: &'a Path,
@@ -14,6 +18,13 @@ pub struct EarlierTalk<'a> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FileState(());
+
+#[cfg(feature = "test-hooks")]
+impl FileState {
+    pub fn fixture_of(_: &std::fs::File) -> Self {
+        Self(())
+    }
+}
 
 impl EarlierTalk<'_> {
     pub fn file_state(&self) -> Option<FileState> {
@@ -28,9 +39,25 @@ impl EarlierTalk<'_> {
         None
     }
 
+    pub fn ran_last(&self) -> Option<String> {
+        None
+    }
+
     pub fn read(&self) -> (Vec<Heard>, Option<FileState>) {
         (Vec::new(), None)
     }
+}
+
+/// No terminal starts here, so nothing is held.
+#[must_use]
+pub struct StartsOnHold(());
+
+pub struct AgentInTerminal {
+    pub terminal: String,
+    pub folder: PathBuf,
+    pub stands: Agent,
+    pub programs: Vec<PathBuf>,
+    pub has_the_person: bool,
 }
 
 /// The terminals of a system Atlas runs none on.
@@ -67,8 +94,8 @@ impl Terminals {
         Err(NotTyped::Gone)
     }
 
-    pub fn hold(&self, _id: &str, _limit: agent_talk::TurnLimit) -> bool {
-        false
+    pub fn hold(&self, _id: &str, _limit: agent_talk::TurnLimit) -> Option<HeldFrom> {
+        None
     }
 
     pub fn stop(&self, _id: &str) -> Result<(), NotTyped> {
@@ -87,7 +114,20 @@ impl Terminals {
         Err(Refusal::NotSupportedHere)
     }
 
-    pub fn end_unless_in_use(&self, _id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+    pub fn shell_of(&self, _id: &str) -> Option<machine_calls::process_key::ProcessKey> {
+        None
+    }
+
+    pub fn end_unless_in_use(
+        &self,
+        _id: &str,
+        _is_needed: impl FnOnce() -> bool + Send + 'static,
+        ended: impl FnOnce(bool) + Send + 'static,
+    ) {
+        ended(true);
+    }
+
+    pub fn end_unseen(&self, _id: &str, ended: impl FnOnce(bool) + Send + 'static) {
         ended(true);
     }
 
@@ -96,6 +136,14 @@ impl Terminals {
     }
 
     pub fn programs_in(&self, _id: &str) -> Vec<u32> {
+        Vec::new()
+    }
+
+    pub fn hold_starts_of(&self, _command: &str) -> StartsOnHold {
+        StartsOnHold(())
+    }
+
+    pub fn agents_called(&self, _command: &str) -> Vec<AgentInTerminal> {
         Vec::new()
     }
 

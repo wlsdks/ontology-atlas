@@ -3,17 +3,17 @@
 
 use std::fmt;
 use std::sync::Arc;
-use std::time::SystemTime;
 
-use agent_talk::{TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote};
+use agent_talk::program::ToolCall;
+use agent_talk::{RunsOn, TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote};
 use serde_json::{Map, Value};
 
-/// A call as Claude Code tells of it before it runs.
+/// A call as the agent tells of it before it runs.
 #[derive(Clone, Copy)]
 pub struct CallToJudge<'a> {
     pub tool: &'a str,
     pub input: &'a Map<String, Value>,
-    /// Where the server of the tool was set up, in Claude Code's word.
+    /// Where the server of the tool was set up, in the program's own word.
     pub server_from: Option<&'a str>,
     /// The mode it is in, in its own word.
     pub mode: Option<&'a str>,
@@ -32,13 +32,49 @@ pub struct Judged {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MayWrite {
     Nothing,
-    AnyFile,
-    OneFile {
-        /// Below the folder.
-        path: String,
-        /// `None` where nobody can work out what it leaves there.
-        text: Option<LeftText>,
-    },
+    /// Whatever a command changes. It may leave a program behind that goes on.
+    WhatACommandChanges,
+    /// Whatever a tool changes that tells nobody of it.
+    WhatNobodyTells,
+    /// The tool leaves a receipt of each file.
+    WhatItsReceiptsSay,
+    Files(Vec<FileToWrite>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileToWrite {
+    /// Below the folder.
+    pub path: String,
+    pub stands: Stands,
+    pub leaves: Leaves,
+    pub stood_until_then: StoodUntilThen,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Leaves {
+    NoFile,
+    Text(LeftText),
+    /// Nobody can work it out.
+    NotKnown,
+}
+
+/// Whether what stood in a file as its call was judged is what the call wrote over later. Somebody may have
+/// saved in between.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StoodUntilThen {
+    /// The call would have failed, or left another text.
+    Surely,
+    /// Where this other file of the call holds what was worked out for it.
+    IfItWentTo(String),
+    NotKnown,
+}
+
+/// What stands in the file of a call as it is judged.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Stands {
+    NoFile,
+    Text(LeftText),
+    NotRead,
 }
 
 /// The words of a call, which are printed nowhere.
@@ -53,7 +89,7 @@ impl fmt::Debug for LeftText {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Goes {
-    AsClaudeCodeFinds,
+    AsTheProgramFinds,
     Unasked,
     OnlyAsked,
     /// The person is not asked.
@@ -61,40 +97,38 @@ pub enum Goes {
 }
 
 pub trait JudgesCalls: Send + Sync {
-    /// Claude Code waits for it, so it takes a moment at most.
+    /// The agent waits for it, so it takes a moment at most.
     fn judge(&self, call: &CallToJudge<'_>, limit: TurnLimit) -> Judged;
 
     /// `None` for a run whose changes are not kept here.
     fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>>;
 }
 
-/// The calls that a question of Claude Code's can be of: it does not say which.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AskedOf {
-    /// Never none. A single one is certain.
-    OneOf(Vec<String>),
-    NotKnown,
+/// Told in order. No call of it is made while another runs.
+/// As the program tells it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallEnd {
+    Done,
+    /// What it wrote until then, if anything, nobody says.
+    FailedOrStopped,
 }
 
-/// Told in order. No call of it is made while another runs.
 pub trait KeepsTurns: Send {
     /// Before anything is written. The name the undo of the turn has. `still_running` are the calls of
-    /// helpers that began in the turn before.
-    fn begin(&mut self, still_running: &[String]) -> Result<String, WhyNoUndo>;
+    /// helpers that began in the turn before, and `left_running` says whether it left a program behind.
+    fn begin(
+        &mut self,
+        still_running: &[String],
+        left_running: RunsOn,
+    ) -> Result<String, WhyNoUndo>;
     /// `call` may write from now on. It still waits, so what stands changed is not its own.
     fn before_a_write(&mut self, call: &str, writes: &MayWrite);
     /// The same of a call that nobody could wait for.
-    fn writes_since(&mut self, call: &str, writes: &MayWrite, since: SystemTime);
-    /// The person is asked `question`, and a call waits for their answer.
-    fn is_asked(&mut self, question: &str, of: AskedOf);
-    /// The person lets it go, or answers it where nobody else hears how. Its call waits until this returns.
-    fn before_it_is_let_go(&mut self, question: &str);
-    /// The same where nobody could wait for it.
-    fn is_let_go_since(&mut self, question: &str, since: SystemTime);
-    fn is_refused(&mut self, question: &str);
-    /// Claude Code or Atlas refused `call`, as far as was said: that it ended proves that it ran.
+    fn may_have_written(&mut self, call: &str, writes: &MayWrite);
+    /// The program or Atlas refused `call`, as far as was said.
     fn never_ran(&mut self, call: &str);
-    /// `at` is when Claude Code reported it.
-    fn ended(&mut self, call: &str, at: SystemTime);
+    fn ended(&mut self, call: &ToolCall, how: CallEnd);
+    /// A call ended of which nothing was told before it ran.
+    fn ended_unheard(&mut self);
     fn end(&mut self);
 }

@@ -15,6 +15,8 @@ interface FinishedPassFacts {
   changedSources?: ChangedSource[];
   refreshed: number;
   failed: boolean;
+  /** Why the agent's turn failed, where it told. */
+  error: string | null;
   written: readonly string[];
   refused: string[];
   called: string[];
@@ -59,7 +61,7 @@ export function buildFinishedPassEntry(facts: FinishedPassFacts): RoundPassEntry
     refused: facts.refused,
     called: facts.called,
     agentTurns: facts.agentTurns,
-    summary: facts.round.kind === "ontology" && !facts.failed ? facts.answer ?? "" : "",
+    summary: facts.failed && !facts.stoppedByPerson ? facts.error ?? "" : facts.round.kind === "ontology" && !facts.failed ? facts.answer ?? "" : "",
   };
   if (facts.changedSources?.length) entry.changedSources = facts.changedSources;
   if (facts.undone.length > 0) entry.undone = facts.undone;
