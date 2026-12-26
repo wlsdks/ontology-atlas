@@ -455,14 +455,5 @@
       }
     ],
     "why": "The opened step says by itself that nothing is held of what it gave back."
-  },
-  "talk-stop-line-not-found": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_stop.rs"
-      }
-    ],
-    "why": "No page stops yet. The one that does offers the terminal, where the person's own Escape works."
   }
 }

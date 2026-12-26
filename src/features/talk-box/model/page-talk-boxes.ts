@@ -20,4 +20,4 @@ async function stop(terminal: string): Promise<StopBecame> {
 }
 
 /** This page's boxes: leaving a conversation, a task or the screen and coming back finds what was written. */
-export const talkBoxes = createTalkBoxes({ send, stop, newId: () => crypto.randomUUID(), hold: (key, holds) => holdWords(`talk-box:${key}`, holds) });
+export const talkBoxes = createTalkBoxes({ send, stop, newId: () => crypto.randomUUID(), now: Date.now, hold: (key, holds) => holdWords(`talk-box:${key}`, holds) });

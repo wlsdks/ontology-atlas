@@ -8,6 +8,7 @@ export interface Outgoing {
   id: string;
   text: string;
   is: OutgoingIs;
+  sentAtMs: number;
 }
 
 /** A message that was typed and never entered. It may still stand in the terminal, so it is not back in the box. */
@@ -15,13 +16,16 @@ export interface LeftInTerminal {
   id: string;
   text: string;
   why: WhyNotEntered;
+  sentAtMs: number;
   /** The conversation has shown it, so its leaving there means that the line is clear. */
   isSeen: boolean;
+  /** The line is clear. Whether the person cleared or entered it is not told, so the text may have been sent. */
+  isGone: boolean;
 }
 
 export type BoxNotice =
   | { is: 'refused'; what: 'send' | 'stop'; code: string }
-  /** The text went back into the box after it left the terminal. */
+  /** The text went back into the box, as the program with the line it stood in ended. */
   | { is: 'returned'; why: WhyNotEntered }
   | { is: 'stop-not-told' };
 
@@ -43,6 +47,7 @@ export interface TalkBoxesParts {
   send: (message: { terminal: string; id: string; text: string }) => Promise<SendBecame>;
   stop: (terminal: string) => Promise<StopBecame>;
   newId: () => string;
+  now: () => number;
   /** Says whether the box `key` names holds words that end with the app. */
   hold: (key: string, holds: boolean) => void;
 }
@@ -50,14 +55,20 @@ export interface TalkBoxesParts {
 const EMPTY: TalkBoxState = { draft: '', outgoing: null, left: null, returned: null, notice: null, isStopping: false };
 
 /** Refusals that tell of the moment, and say nothing once the agent does something else. */
-const OF_THE_MOMENT = ['agent-asks', 'menu-stands', 'busy', 'just-typed', 'not-working'];
+const OF_THE_MOMENT = ['agent-asks', 'menu-stands', 'busy', 'just-typed', 'not-working', 'talk-stop-line-not-found'];
 const isOfTheMoment = (notice: BoxNotice | null): boolean => notice?.is === 'refused' && OF_THE_MOMENT.some((why) => notice.code.endsWith(why));
 
-type Heard = Pick<TalkView, 'sending' | 'stands'>;
+type Heard = Pick<TalkView, 'sending' | 'stands' | 'lines'>;
+
+const squeezed = (text: string): string => text.replace(/\s+/g, '');
+/** Whether a line has the message by now: said back by the agent, whoever pressed Enter. */
+const isSaid = ({ text, sentAtMs }: { text: string; sentAtMs: number }, lines: Heard['lines']): boolean =>
+  lines.some(({ saidAt, body }) => body.kind === 'person' && saidAt !== null && Date.parse(saidAt) >= sentAtMs && squeezed(body.text) === squeezed(text));
 
 /** The state after what the conversation says now. `isFirst`: nothing was heard of it since the box was last shown. */
-function heardOf(state: TalkBoxState, { sending, stands }: Heard, isFirst: boolean): TalkBoxState {
+function heardOf(state: TalkBoxState, { sending, stands, lines }: Heard, isFirst: boolean, nowMs: number): TalkBoxState {
   let { draft, outgoing, left, returned, notice } = state;
+  const sentAt = outgoing?.id === sending?.id ? outgoing?.sentAtMs : undefined;
   // What was sent long ago is a line of the conversation, or a later message took its place.
   if (outgoing && (sending?.id === outgoing.id || (outgoing.is === 'taken' && (isFirst || sending !== null)))) outgoing = null;
   const giveBack = ({ id, text, why }: LeftInTerminal) => {
@@ -66,35 +77,37 @@ function heardOf(state: TalkBoxState, { sending, stands }: Heard, isFirst: boole
     returned = id;
     left = null;
   };
-  if (left && sending?.id !== left.id && (left.isSeen || isFirst)) giveBack(left);
-  if (sending?.state.kind === 'not-entered' && sending.id !== returned) left = { id: sending.id, text: sending.text, why: sending.state.why, isSeen: true };
+  if (left && !left.isGone && sending?.id !== left.id && (left.isSeen || isFirst)) left = { ...left, isGone: true };
+  if (left?.isGone && isSaid(left, lines)) left = null;
+  if (outgoing?.is === 'not-told' && isSaid(outgoing, lines)) outgoing = null;
+  if (sending?.state.kind === 'not-entered' && sending.id !== returned) left = { id: sending.id, text: sending.text, why: sending.state.why, sentAtMs: left?.id === sending.id ? left.sentAtMs : (sentAt ?? nowMs), isSeen: true, isGone: false };
   // Entered by hand, so it was sent after all.
   else if (left && left.id === sending?.id) left = null;
   // The line went with the program that drew it.
-  if (left && stands === 'ended') giveBack(left);
+  if (left && !left.isGone && stands === 'ended') giveBack(left);
   return { ...state, draft, outgoing, left, returned, notice };
 }
 
-function afterSending(id: string, text: string, became: SendBecame): Partial<TalkBoxState> {
+function afterSending(sent: { id: string; text: string; sentAtMs: number }, became: SendBecame): Partial<TalkBoxState> {
   switch (became.kind) {
     case 'refused': return { notice: { is: 'refused', what: 'send', code: became.code } };
     case 'typed-only': return {};
-    case 'not-entered': return { left: { id, text, why: became.why, isSeen: false } };
+    case 'not-entered': return { left: { ...sent, why: became.why, isSeen: false, isGone: false } };
     case 'entered':
-    case 'known': return { outgoing: { id, text, is: 'taken' } };
-    case 'unknown': return { outgoing: { id, text, is: 'not-told' } };
+    case 'known': return { outgoing: { ...sent, is: 'taken' } };
+    case 'unknown': return { outgoing: { ...sent, is: 'not-told' } };
   }
 }
 
 /** The boxes of every conversation, by what each belongs to. They hold what is not sent for as long as the app runs, and nothing on the disk. */
-export function createTalkBoxes({ send, stop, newId, hold }: TalkBoxesParts) {
+export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBoxesParts) {
   let boxes: Readonly<Record<string, TalkBoxState>> = {};
   const listeners = new Set<() => void>();
   const read = (key: string): TalkBoxState => boxes[key] ?? EMPTY;
   const set = (key: string, change: Partial<TalkBoxState>) => {
     const next = { ...read(key), ...change };
     boxes = { ...boxes, [key]: next };
-    hold(key, next.draft.trim() !== '' || next.left !== null);
+    hold(key, next.draft.trim() !== '' || next.left?.isGone === false);
     listeners.forEach((listener) => listener());
   };
 
@@ -111,32 +124,35 @@ export function createTalkBoxes({ send, stop, newId, hold }: TalkBoxesParts) {
     },
     /** `null` where nothing was written. `typed-only`: it stands in the terminal, for the person to enter. */
     async send(key: string, terminal: string): Promise<SendBecame['kind'] | null> {
-      const { draft: text, outgoing } = read(key);
+      const { draft: text, outgoing, left } = read(key);
       if (text.trim() === '') return null;
       if (outgoing?.is === 'asking') {
         set(key, { notice: { is: 'refused', what: 'send', code: 'talk-send-busy' } });
         return 'refused';
       }
       const id = newId();
-      set(key, { draft: '', notice: null, outgoing: { id, text, is: 'asking' } });
+      const sentAtMs = clock();
+      set(key, { draft: '', notice: null, outgoing: { id, text, is: 'asking', sentAtMs }, left: left?.isGone ? null : left });
       const became = await send({ terminal, id, text });
       const now = read(key);
       // The conversation showed it meanwhile, and tells the rest.
       if (now.outgoing?.id !== id) return became.kind;
-      set(key, { outgoing: null, ...(became.kind === 'refused' ? { draft: together(text, now.draft) } : {}), ...afterSending(id, text, became) });
+      set(key, { outgoing: null, ...(became.kind === 'refused' ? { draft: together(text, now.draft) } : {}), ...afterSending({ id, text, sentAtMs }, became) });
       return became.kind;
     },
     /** Sends a message of another box, which keeps its own words: one that is refused stays with whoever wrote it. */
     async post(key: string, message: { terminal: string; id: string; text: string }): Promise<SendBecame> {
       const { id, text } = message;
-      if (read(key).outgoing?.is === 'asking') {
+      const { outgoing, left } = read(key);
+      if (outgoing?.is === 'asking') {
         const code = 'talk-send-busy';
         set(key, { notice: { is: 'refused', what: 'send', code } });
         return { kind: 'refused', code };
       }
-      set(key, { notice: null, outgoing: { id, text, is: 'asking' } });
+      const sentAtMs = clock();
+      set(key, { notice: null, outgoing: { id, text, is: 'asking', sentAtMs }, left: left?.isGone ? null : left });
       const became = await send(message);
-      if (read(key).outgoing?.id === id) set(key, { outgoing: null, ...afterSending(id, text, became) });
+      if (read(key).outgoing?.id === id) set(key, { outgoing: null, ...afterSending({ id, text, sentAtMs }, became) });
       return became;
     },
     /** Hands over what came back, for a box that is drawn elsewhere. */
@@ -157,9 +173,9 @@ export function createTalkBoxes({ send, stop, newId, hold }: TalkBoxesParts) {
       let before: Heard | null = null;
       const hear = () => {
         const now = talk.read().talk;
-        if (!now || (before && now.sending === before.sending && now.stands === before.stands)) return;
+        if (!now || (before && now.sending === before.sending && now.stands === before.stands && now.lines === before.lines)) return;
         const state = read(key);
-        const next = heardOf(state, now, before === null);
+        const next = heardOf(state, now, before === null, clock());
         if (before && now.stands !== before.stands && isOfTheMoment(next.notice)) next.notice = null;
         before = now;
         if ((Object.keys(next) as (keyof TalkBoxState)[]).some((part) => next[part] !== state[part])) set(key, next);

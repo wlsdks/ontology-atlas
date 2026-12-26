@@ -77,13 +77,13 @@ terminals on the right, under
   `⇧Enter` breaks a line. The message stands pale at the end until Claude Code
   says it back, and says **Queued** while a turn has to end first. Without a word
   back in three seconds it says that it may not have arrived, and is not put back
-  into the box. One that Atlas typed and could not enter says why, and returns
-  to the box once it left the terminal's input line, before what was written
-  since. A refused one returns at once with its reason. With words half-typed in
+  into the box. One that Atlas typed and could not enter says why;
+  once it left the terminal's input line it may have been sent there by hand, so
+  it is not put back either. A refused one returns at once with its reason. With words half-typed in
   the terminal nothing is sent, and a button leads there. A message that begins
   with `/` or `!` opens the terminal, typed and not entered. While a turn runs **Stop**
-  stands where Send was, beside it once something is written; `Escape` in the box
-  does the same. While a question waits neither acts. What is written stays with
+  stands to the left of Send; `Escape` in the box does the same. While a question
+  waits neither acts, and `Enter` says to answer it first. What is written stays with
   its task through other tasks, screens and the terminal, in memory only, so
   quitting asks first.
 - **Answer here.** What the agent asks stands over the top of its terminal, or at the foot of its conversation, whole:

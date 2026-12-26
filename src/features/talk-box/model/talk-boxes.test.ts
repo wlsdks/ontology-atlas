@@ -1,11 +1,13 @@
 import { expect, it, vi } from 'vitest';
 
-import type { SentMessage, SentState, TalkStanding, TalkView } from '@/shared/contract/task-asks';
+import type { SentMessage, SentState, TalkLine, TalkStanding, TalkView } from '@/shared/contract/task-asks';
 
 import { createTalkBoxes, type SendBecame, type StopBecame } from './talk-boxes';
 
-type Heard = Pick<TalkView, 'sending' | 'stands'>;
+type Heard = Pick<TalkView, 'sending' | 'stands' | 'lines'>;
 const sentAs = (kind: SentState, id = '1', text = 'Fix it'): SentMessage => ({ id, text: kind.kind === 'sent' ? '' : text, state: kind });
+const SENT_AT = Date.parse('2026-12-26T10:00:00.000Z');
+const personLine = (text: string, afterMs: number): TalkLine => ({ id: `line ${text} ${afterMs}`, turn: null, saidAt: new Date(SENT_AT + afterMs).toISOString(), body: { kind: 'person', text, written: 'elsewhere' } });
 const LEFT: SentState = { kind: 'not-entered', why: 'person-typed' };
 
 /** A conversation the test tells, and acts whose ends it gives. */
@@ -18,9 +20,10 @@ function scene(first: Partial<Heard> = {}) {
     send: (message) => new Promise((end) => { sent.push(message); sends.push(end); }),
     stop: () => new Promise((end) => { stops.push(end); }),
     newId: () => String((ids += 1)),
+    now: () => SENT_AT,
     hold: (key, holds) => held.set(key, holds),
   });
-  let talk: Heard = { sending: null, stands: 'no-turn', ...first };
+  let talk: Heard = { sending: null, stands: 'no-turn', lines: [], ...first };
   const listeners = new Set<() => void>();
   const source = { subscribe: (listener: () => void) => { listeners.add(listener); return () => void listeners.delete(listener); }, read: () => ({ talk }) };
   return {
@@ -82,19 +85,34 @@ it('leaves a command to the terminal, and nothing of it here', async () => {
   expect(at.now()).toMatchObject({ draft: '', outgoing: null, left: null, notice: null });
 });
 
-it('gives a message that was never entered back only once it left the line of the terminal', async () => {
+it('leaves a message that was never entered out of the box for as long as it may stand in the terminal', async () => {
   const at = await sentScene({ kind: 'not-entered', why: 'person-typed' });
   at.write('Written since');
-  expect(at.now()).toMatchObject({ draft: 'Written since', left: { text: 'Fix it' } });
   at.tell({ stands: 'answered' });
-  expect(at.now().left, 'the conversation has not told of it yet').not.toBeNull();
+  expect(at.now().left, 'the conversation has not told of it yet').toMatchObject({ text: 'Fix it', isGone: false });
   at.tell({ sending: sentAs(LEFT) });
-  expect(at.now().draft).toBe('Written since');
-  at.tell({ sending: null });
-  expect(at.now()).toMatchObject({ draft: 'Fix it\n\nWritten since', left: null, notice: { is: 'returned', why: 'person-typed' } });
+  expect(at.now()).toMatchObject({ draft: 'Written since', left: { text: 'Fix it', isGone: false } });
 });
 
-it('gives it back once, though the answer to the press comes after the line is clear', async () => {
+it('gives no message back that left the terminal, as the person may have entered it there and the agent says it back only later', async () => {
+  const at = await sentScene({ kind: 'not-entered', why: 'person-typed' }, { stands: 'works', lines: [personLine('Fix it', -60_000)] });
+  at.tell({ sending: sentAs(LEFT) });
+  at.tell({ sending: null });
+  expect(at.now()).toMatchObject({ draft: '', left: { text: 'Fix it', isGone: true }, notice: null });
+  at.tell({ lines: [personLine('Fix it', -60_000), personLine('Fix\u00a0it ', 9_000)] });
+  expect(at.now(), 'a line has it').toMatchObject({ draft: '', left: null });
+});
+
+it('shows it no more once the next message goes out', async () => {
+  const at = await sentScene({ kind: 'not-entered', why: 'person-typed' });
+  at.tell({ sending: sentAs(LEFT) });
+  at.tell({ sending: null });
+  at.write('Next');
+  void at.send();
+  expect(at.now()).toMatchObject({ outgoing: { text: 'Next' }, left: null });
+});
+
+it('takes the answer to the press that comes after the line is clear for what is known already', async () => {
   const at = scene();
   at.follow();
   at.write('Fix it');
@@ -103,8 +121,7 @@ it('gives it back once, though the answer to the press comes after the line is c
   at.tell({ sending: null });
   at.sends[0]!({ kind: 'not-entered', why: 'person-typed' });
   await answer;
-  at.tell({ stands: 'works' });
-  expect(at.now()).toMatchObject({ draft: 'Fix it', left: null });
+  expect(at.now()).toMatchObject({ draft: '', left: { isGone: true } });
 });
 
 it('gives nothing back that the person entered by hand', async () => {
@@ -126,22 +143,16 @@ it('gives nothing back that may have arrived', async () => {
 });
 
 it('says that nobody can tell where the answer to the press was lost', async () => {
-  expect((await sentScene({ kind: 'unknown' })).now().outgoing).toEqual({ id: '1', text: 'Fix it', is: 'not-told' });
+  expect((await sentScene({ kind: 'unknown' })).now().outgoing).toMatchObject({ id: '1', text: 'Fix it', is: 'not-told' });
 });
 
-it('gives it back once when the agent ended, though the conversation goes on showing it', async () => {
+it('gives it back once, before the words written since, when the agent ended with it in the line, though the conversation goes on showing it', async () => {
   const at = await sentScene({ kind: 'not-entered', why: 'gone' });
+  at.write('Written since');
   at.tell({ sending: sentAs(LEFT) });
   at.tell({ stands: 'ended' });
   at.follow();
-  expect(at.now()).toMatchObject({ draft: 'Fix it', left: null });
-});
-
-it('gives it back in the agent that Continue opened', async () => {
-  const at = await sentScene({ kind: 'not-entered', why: 'gone' });
-  at.tell({ stands: 'no-turn' });
-  at.follow();
-  expect(at.now().draft).toBe('Fix it');
+  expect(at.now()).toMatchObject({ draft: 'Fix it\n\nWritten since', left: null, notice: { is: 'returned', why: 'person-typed' } });
 });
 
 it('finds on coming back what went on without it', async () => {
@@ -153,7 +164,7 @@ it('finds on coming back what went on without it', async () => {
   at.sends[0]!({ kind: 'not-entered', why: 'asks' });
   await answer;
   at.follow();
-  expect(at.now()).toMatchObject({ draft: 'Fix it', left: null });
+  expect(at.now(), 'whether it was entered meanwhile is not known').toMatchObject({ draft: '', left: { isGone: true } });
 
   const other = await sentScene({ kind: 'entered' });
   expect(other.now().outgoing?.is).toBe('taken');
