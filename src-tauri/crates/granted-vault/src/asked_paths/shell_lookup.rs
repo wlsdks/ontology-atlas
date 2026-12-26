@@ -194,96 +194,40 @@ struct Program {
     prints_text: bool,
 }
 
-/// Git subcommands that read history or trees without the index, a diff driver or a hook, each
-/// with the only flags it takes; `-<number>` and `-n<number>` also pass for `log`.
-const GIT_READS: &[(&str, &[&str])] = &[
-    ("log", GIT_LOG_FLAGS),
-    ("shortlog", GIT_LOG_FLAGS),
-    (
-        "ls-tree",
-        &[
-            "-r",
-            "-t",
-            "-d",
-            "-l",
-            "-z",
-            "--name-only",
-            "--name-status",
-            "--full-tree",
-            "--full-name",
-            "--long",
-            "--abbrev",
-        ],
-    ),
-    (
-        "rev-parse",
-        &[
-            "--show-toplevel",
-            "--abbrev-ref",
-            "--short",
-            "--verify",
-            "--is-inside-work-tree",
-            "--show-prefix",
-            "--show-cdup",
-        ],
-    ),
+/// Of Git only `rev-parse` of plain names, with these flags. All else may start what the settings of a
+/// repository name (`git log` its GPG program, `rev-parse HEAD:x` a way to fetch), and which repository the
+/// agent's shell stands in is not known.
+const GIT_REV_PARSE_FLAGS: &[&str] = &[
+    "--show-toplevel",
+    "--abbrev-ref",
+    "--short",
+    "--verify",
+    "--is-inside-work-tree",
+    "--show-prefix",
+    "--show-cdup",
 ];
 
-/// No patch, stat or signature flag: those run diff drivers, text conversion or GPG.
-const GIT_LOG_FLAGS: &[&str] = &[
-    "--",
-    "--oneline",
-    "--graph",
-    "--decorate",
-    "--no-decorate",
-    "--all",
-    "--reverse",
-    "--no-merges",
-    "--merges",
-    "--first-parent",
-    "--abbrev-commit",
-    "--name-only",
-    "--name-status",
-    "--format",
-    "--pretty",
-    "--date",
-    "--relative-date",
-    "--since",
-    "--until",
-    "--after",
-    "--before",
-    "--author",
-    "--committer",
-    "--grep",
-    "--all-match",
-    "-i",
-    "--regexp-ignore-case",
-    "--max-count",
-    "--skip",
-    "-n",
-    "--no-color",
-    "--topo-order",
-    "--date-order",
-    "-s",
-    "-e",
-    "--summary",
-    "--numbered",
-    "--email",
-];
+const SHA1_HEX_LENGTH: usize = 40;
 
 /// Redirections a command may carry: they only drop or merge error output.
 const HARMLESS_REDIRECTS: &[&str] = &["2>/dev/null", "2>&1"];
 
 struct Word {
     text: String,
-    /// Whether any of it stood in quotes, where `2>&1` is a name and no redirection.
-    quoted: bool,
+    quotes: Quotes,
     /// A `*`, `?` or `[` outside quotes, which the shell expands against the folder.
     expands: bool,
     /// Starts with `~` outside quotes, which the shell turns into the home folder.
     home: bool,
     /// A `>` outside quotes.
     redirects: bool,
+}
+
+/// In quotes `2>&1` is a name and no redirection.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Quotes {
+    None,
+    Somewhere,
 }
 
 /// Which commands pass.
@@ -339,10 +283,11 @@ pub fn is_read_only_lookup(
     }
     match passes {
         PlainCommands::ThatNeverStartAnother => {
-            let reads = |stage: &Vec<Word>| {
-                stage_reads(&roots, base, stage) && (!runs_git(stage) || asks_git_for_names(stage))
-            };
-            stages.iter().all(reads)
+            let holds_no_redirect =
+                |stage: &Vec<Word>| stage.iter().all(|word| !word.text.contains('>'));
+            stages
+                .iter()
+                .all(|stage| holds_no_redirect(stage) && stage_reads(&roots, base, stage))
         }
         PlainCommands::ThatClaudeCodeRunsUnasked => claude_code::all_read(&roots, base, &stages),
     }
@@ -400,7 +345,7 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
         match c {
             '\'' | '"' => {
                 quote = Some(c);
-                current.get_or_insert_with(empty_word).quoted = true;
+                current.get_or_insert_with(empty_word).quotes = Quotes::Somewhere;
             }
             ' ' => finish(&mut current, &mut stages),
             '|' | ';' => {
@@ -453,16 +398,17 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
         return None;
     }
     finish(&mut current, &mut stages);
+    let is_harmless = |word: &Word| HARMLESS_REDIRECTS.contains(&word.text.as_str());
+    let is_a_name = |word: &Word| word.quotes == Quotes::Somewhere && is_harmless(word);
+    if stages.iter().flatten().any(is_a_name) {
+        return None;
+    }
     let stages: Vec<Vec<Word>> = stages
         .into_iter()
         .map(|stage| {
             stage
                 .into_iter()
-                .filter(|word| {
-                    !(word.redirects
-                        && !word.quoted
-                        && HARMLESS_REDIRECTS.contains(&word.text.as_str()))
-                })
+                .filter(|word| !is_harmless(word))
                 .collect::<Vec<Word>>()
         })
         .collect();
@@ -476,7 +422,7 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
 fn empty_word() -> Word {
     Word {
         text: String::new(),
-        quoted: false,
+        quotes: Quotes::None,
         expands: false,
         home: false,
         redirects: false,
@@ -504,8 +450,8 @@ fn stage_reads(roots: &[PathBuf], base: &Path, stage: &[Word]) -> bool {
     let folder_allowed = !program.prints_text;
     arguments.iter().all(|word| {
         if !word.text.starts_with('-') {
-            return !(program.prints_text && word.expands)
-                && !begins_with_a_wildcard(word)
+            let may_expand = !program.prints_text && !may_become_a_flag(&word.text);
+            return (may_expand || !word.expands)
                 && argument_reads(
                     roots,
                     base,
@@ -519,7 +465,7 @@ fn stage_reads(roots: &[PathBuf], base: &Path, stage: &[Word]) -> bool {
             Some((flag, value)) => (flag, Some(value)),
             None => (word.text.as_str(), None),
         };
-        // Git's flags were judged against its subcommand's list.
+        // Git's flags were judged already.
         let allowed = if program.name == "git" {
             true
         } else if flag.starts_with("--") || program.short.is_empty() {
@@ -532,6 +478,12 @@ fn stage_reads(roots: &[PathBuf], base: &Path, stage: &[Word]) -> bool {
                 argument_reads(roots, base, value, word.expands, false, folder_allowed)
             })
     })
+}
+
+/// A file may be named `-delete`, and the shell puts its name where `*` stands. The names are not looked at,
+/// as the agent's shell may stand in another folder.
+fn may_become_a_flag(pattern: &str) -> bool {
+    pattern.starts_with(['*', '?', '['])
 }
 
 /// A cluster of short flags (`-la`), a number where the program takes one (`-20`), or a valued
@@ -563,49 +515,26 @@ fn short_flags_allowed(program: &Program, flag: &str) -> bool {
     true
 }
 
-/// The words after `git [--no-pager] <read subcommand>` when every flag is one that subcommand
-/// takes here, or None for any other git use.
+/// The words after `git [--no-pager] rev-parse`, or None for any other use of Git.
 fn git_read_arguments(arguments: &[Word]) -> Option<&[Word]> {
     let start = usize::from(arguments.first()?.text == "--no-pager");
     let (subcommand, rest) = arguments.get(start..)?.split_first()?;
-    let (_, allowed) = GIT_READS
-        .iter()
-        .find(|(name, _)| *name == subcommand.text)?;
-    let counts = subcommand.text == "log" || subcommand.text == "shortlog";
-    let flags_allowed = rest
-        .iter()
-        .filter(|word| word.text.starts_with('-'))
-        .all(|word| {
-            let flag = word.text.split('=').next().unwrap_or_default();
-            allowed.contains(&flag) || (counts && is_count_flag(flag))
-        });
-    // `%G?`, `%GS` and the like verify a signature, which runs the GPG program the config names.
-    let verifies = rest.iter().any(|word| word.text.contains("%G"));
-    (flags_allowed && !verifies).then_some(rest)
-}
-
-/// `git rev-parse` of names as they are. Who asks for this cannot say in which folder the agent's shell stands,
-/// so another repository than the one that was looked at may name what the rest would start or fetch.
-fn asks_git_for_names(stage: &[Word]) -> bool {
-    let mut words = stage.iter().map(|word| word.text.as_str()).skip(1);
-    let is_plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-');
-    // Of a hash that was cut short Git opens every object it may stand for.
-    let is_short_hash =
-        |word: &str| word.len() < 40 && word.bytes().all(|byte| byte.is_ascii_hexdigit());
-    let is_name = |word: &str| {
-        word.starts_with('-')
-            || word.chars().all(is_plain) && !word.contains("..") && !is_short_hash(word)
+    let is_allowed = |word: &Word| {
+        let flag = word.text.split('=').next().unwrap_or_default();
+        GIT_REV_PARSE_FLAGS.contains(&flag) || is_plain_name(&word.text)
     };
-    words.find(|word| *word != "--no-pager") == Some("rev-parse") && words.all(is_name)
+    (subcommand.text == "rev-parse" && rest.iter().all(is_allowed)).then_some(rest)
 }
 
-/// `-20` or `-n20`.
-fn is_count_flag(flag: &str) -> bool {
-    let digits = flag
-        .strip_prefix("-n")
-        .or_else(|| flag.strip_prefix('-'))
-        .unwrap_or_default();
-    !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit())
+/// A branch, a tag or a whole hash, with nothing that has Git open an object: it does so to choose between two
+/// that a shortened hash may stand for.
+fn is_plain_name(revision: &str) -> bool {
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-');
+    revision.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && revision.chars().all(is_plain)
+        && !revision.contains("..")
+        && (revision.len() >= SHA1_HEX_LENGTH
+            || !revision.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
 
 /// Every word is judged as a path: a search pattern read as one stays inside the folder unless it
@@ -635,12 +564,6 @@ fn argument_reads(
         base.join(text)
     };
     path_reads(roots, &path, expands, folder_allowed)
-}
-
-/// The shell puts names of files in its place, and a file may be named `-delete`. Which names stand there
-/// as the command runs is not known as it is judged.
-fn begins_with_a_wildcard(word: &Word) -> bool {
-    word.expands && word.text.starts_with(['*', '?', '['])
 }
 
 /// Inside a root after `..` and links resolve, with every name below it ordinary. A name the
@@ -695,12 +618,12 @@ fn path_reads(roots: &[PathBuf], path: &Path, expands: bool, folder_allowed: boo
     }
     // A link may land on a secret-looking name inside a root.
     let landed = resolved.file_name().map(|name| name.to_string_lossy());
-    let mut last_names = names
+    let last_names = names
         .last()
         .map(String::as_str)
         .into_iter()
         .chain(landed.as_deref());
-    if !is_folder && last_names.any(secret_word_in_file_name) {
+    if !is_folder && last_names.into_iter().any(secret_word_in_file_name) {
         return false;
     }
     roots
