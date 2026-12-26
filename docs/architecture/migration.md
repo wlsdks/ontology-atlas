@@ -127,8 +127,8 @@ a slice moves it here.
 | State | Slices | Rules still owed |
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
-| built in part | S17 | S17: R-EVT-9, R-TURN-14, R-TURN-15, I6 |
-| not started | S49 (S49a, S49b), S50, S51, S42, S43, S44, S45, S46, S47, S48, S52, S18 | S49: R-TURN-16, R-TURN-17, R-TURN-18 |
+| built in part | S17, S49 (S49a built, S49b not) | S17: R-EVT-9, R-TURN-14, R-TURN-15, I6 |
+| not started | S50, S51, S42, S43, S44, S45, S46, S47, S48, S52, S18 | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
 | dropped | S13, S24, S32 | |
@@ -597,7 +597,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Does | the foundation crate `agent-talk`, the fold `Talk` in `turn-engine` and the terminal runner in `terminal-host` (turn-engine.md 2.2). **S49a:** a task's conversation is read and its questions are answered in the panel. **S49b:** the panel sends, stops and switches to the terminal. These are slice 2 of [the task as a conversation](../specs/2026-12-25-the-task-as-a-conversation.md) |
 | Needs | slice 1 of that spec (built) |
 | Fails today | a program that Atlas only watches has no conversation: given to the engine as it is, its second message is refused and an unanswered Stop ends the person's own program |
-| Also | hooks have a way in of their own: `ask_door.rs` hears 16 at once and takes a thread for each, against Q17. A lost hook, removed one at a time from every script, gives no false claim |
+| Also | hooks have a way in of their own: `ask_door.rs` heard 16 at once and took a thread for each, against Q17; one thread hears all of them since S49a. A lost hook, removed one at a time from every script, gives no false claim |
 | Walk | a task: read, answer, refuse with a reason, answer in the terminal first, send, send while it works, Stop, switch and back; leave and come back; with the stand-in, never a signed-in program |
 | Rollback | Terminal is the only view of a task, by a switch |
 | Deletes | the way `started-work` keeps a waiting question beside the fold |
@@ -1006,6 +1006,11 @@ pass the door (S10).
 
 ## Revisions
 
+- 2026-12-26: S49a is built. The settings file of a run names twelve hooks, one thread hears them for every terminal, and a
+  task's agents have a conversation each, streamed as `task_talk`. A question's answer goes through the fold, and a full disk
+  lets no leave go. `StopFailure` joined the hooks, since a turn that failed read as unknown without it. Every report of the
+  made-up task was lost and was heard late in turn: no run claims something false. Two losses at once were not tried, and
+  no real Claude Code was started. S49b still owes sending a message, Stop and the terminal's switch.
 - 2026-12-26: S49 to S52 are planned and come before S42. The seam between a conversation and its runner was built twice and
   measured (decision `0dfee3d5`). Of a task with 9 true rows, the terminal posing as a program of the protocol
   showed 4 and the fold 9; with one hook lost, 5 of 17 runs claimed something false, against none. turn-engine.md 2.2 had said

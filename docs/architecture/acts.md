@@ -644,15 +644,15 @@ The plan, for what is not said above:
   again is the built exception above.
   Queries and fetches still work. If the log writer's inbox is full (Q10), the door answers `act-busy`;
   it never queues an act behind the log.
-- **An unrecorded stop** (record D7, decided by the owner on 2026-12-21). Built for `agent_end` alone, by
-  `ONLY_TAKES_AWAY`: where the disk has no room for its line, the line follows the change as it does for
+- **An unrecorded stop** (record D7, decided by the owner on 2026-12-21). Built for `agent_end`, and for
+  the refusal of a task's question (`task_ask_answer`, whose leaves are refused then, R-TURN-18), by `ONLY_TAKES_AWAY`: where the disk has no room for its line, the line follows the change as it does for
   output that is made again, and an answer without any line says so. A turn is stopped by a cue, which needs
   none. The rest of this item is the plan for the other acts of its list. A full
   disk is when a person most needs to end the agent that is filling it. So when the log cannot be
   written, an act that only takes something away may still run: end an agent, cancel a turn, pause a
   run, refuse a request, and a revocation that only narrows ([turn-engine.md](turn-engine.md)
   2.3.2: Ask before every write, a read switched off, unlisting, withdrawing a bot, removing a
-  connector or a key). The list is closed. Every other act but the built exception is refused with `cannot-record`.
+  connector or a key). The list is closed. Every other act but the built exceptions is refused with `cannot-record`.
   - The receipt and the row say "Stopped. Not recorded.", or for a revocation what was taken away
     and "Not recorded."
   - The door keeps a note of each unrecorded stop in memory (Q28). When the log can be written

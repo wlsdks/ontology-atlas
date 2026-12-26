@@ -214,7 +214,8 @@ fn a_word_said_twice_changes_nothing() {
         twice.hear_at(second, word());
         let before = twice.talk.view().clone();
         twice.hear_at(second, word());
-        assert!(before == *twice.talk.view(), "word {second} said twice");
+        let is_same = before == *twice.talk.view();
+        assert!(is_same, "[R-TURN-16] word {second} said twice");
     }
     assert_eq!(once.lines(), twice.lines());
     assert_eq!(

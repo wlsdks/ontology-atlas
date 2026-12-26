@@ -82,7 +82,7 @@ fn an_answer_that_does_not_fit_leaves_the_request_waiting() {
     );
 }
 
-/// [R-TURN-18] Every press is on a disk that is full from the first operation of the act log on.
+/// Every press is on a disk that is full from the first operation of the act log on.
 #[test]
 fn a_full_disk_lets_no_leave_go_and_still_sends_a_refusal() {
     let desk = Desk::asking(&[command("one"), command("two")]);
@@ -93,8 +93,10 @@ fn a_full_disk_lets_no_leave_go_and_still_sends_a_refusal() {
     let refusal = offer(&acts, &two, &refusal).unwrap();
     {
         let _full = FaultRun::under(&desk.log(), 0, Fault::DiskFull);
-        assert_eq!(press(&acts, &leave), "task-ask-leave-not-noted");
-        assert!(desk.asks().len() == 2 && !desk.has_answered(0));
+        let leaves = press(&acts, &leave);
+        assert_eq!(leaves, "task-ask-leave-not-noted", "[R-TURN-18]");
+        let waits = desk.asks().len() == 2 && !desk.has_answered(0);
+        assert!(waits, "[R-TURN-18] a leave went without its line");
         assert_eq!(press(&acts, &refusal), "done");
         assert_eq!(desk.asks().len(), 1);
     }

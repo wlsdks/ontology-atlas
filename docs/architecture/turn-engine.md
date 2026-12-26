@@ -80,14 +80,15 @@ resolver has.
 | Runner | Speaks to | Through | Today |
 |---|---|---|---|
 | protocol runner | an agent program, in the agent protocol (JSON-RPC lines) | the `AgentLink` port: send a line, receive lines, the agent's process key. Implemented first by the holder in the app process, later by a keeper ([processes.md](processes.md)) | the page's `acp-client.ts` and its folders |
-| terminal runner | the person's own, unmodified Claude Code in Atlas's terminal | in: the hooks that this run's settings file names, one line each. Out: the answer of a hook that waits, or a pasted message and Enter. Atlas watches this program and does not drive it: the person can type there too | `terminal-host/src/ask_door.rs` and `started-work/src/asks.rs` answer its questions; nothing reads its words yet |
+| terminal runner | the person's own, unmodified Claude Code in Atlas's terminal | in: the hooks that this run's settings file names, one line each. Out: the answer of a hook that waits, or a pasted message and Enter. Atlas watches this program and does not drive it: the person can type there too | `terminal-host/src/talk/` hears it and answers its questions; sending a message waits for S49b |
 | API runner | a model provider | the `Outbound` port, the one logged send. There is no agent process, so the runner makes the model's tool calls itself, through the in-process turn transport ([acts.md](acts.md), section 6): the same dispatcher, caller and mandate as a tool server's call on the turn socket | `vault-agent/src/llm/agent_turn/rounds.rs`, already Rust |
 
-**What is there on 2026-12-26, and what is decided.** The engine has one runner, and the seam is not cut: its only
-trait is `Host`, and 29 of its 38 shipped source files name `agent_protocol`. Decision `0dfee3d5` cuts it below what is drawn
+**What was there on 2026-12-26, and what is decided.** The engine had one runner, and the seam was not cut: its only
+trait was `Host`, and 29 of its 38 shipped source files named `agent_protocol`. Decision `0dfee3d5` cuts it below what is drawn
 in most engines: a runner owns *how its program is driven* (opening, modes, sessions, retries), and the conversation is
 one fold, `Talk`, of what runners say. Both sides speak `agent-talk`, a foundation crate that stands on nothing.
-S49 to S52 of [migration.md](migration.md) build it.
+S49 to S52 of [migration.md](migration.md) build it. S49a built `agent-talk`, `Talk` and the terminal runner; the
+conversations of the agent protocol are folded as before until S51.
 
 - **R-TURN-16. A runner says what is so now, of a thing with a name; the fold names no wire.** There is no word for
   "append" or "next": a part of a message is said by its place, a call by what it is now. So a word said twice, late or
@@ -100,7 +101,11 @@ S49 to S52 of [migration.md](migration.md) build it.
   panel, the menu bar or the terminal; the second is told that nothing waits.
 - **What a runner can do is data** (`Can`): whether a second message waits, whether an unanswered Stop ends the program
   (never the person's own), who else may answer, how fine the words come, who holds the mode. No screen asks which
-  program it is.
+  program it is. Built of these: who else may answer.
+- **A report carries the time its hook began.** The runner holds one for 50 ms and tells them in the order of those
+  times, as two hooks that run at once may connect in either order. One that comes later still is placed by its time.
+- **"Answered" is said only once the last words stand.** They are waited for two seconds, and then taken from the
+  report of the stop. A turn whose stop was not heard stands as unknown.
 
 | What | Who holds the truth | When two disagree |
 |---|---|---|

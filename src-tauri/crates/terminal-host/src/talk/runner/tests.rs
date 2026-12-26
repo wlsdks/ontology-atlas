@@ -245,7 +245,7 @@ fn claims_nothing_false(rows: &[String], what: &str) {
     let mut left: Vec<&str> = THE_ROWS.into_iter().filter(|row| !is_said(row)).collect();
     for row in done {
         let place = left.iter().position(|one| *one == row);
-        assert!(place.is_some(), "{what}: {row} in {rows:?}");
+        assert!(place.is_some(), "[R-TURN-17] {what}: {row} in {rows:?}");
         left.remove(place.unwrap());
     }
     let mut at_its_turn: Vec<&str> = THE_ROWS.into_iter().filter(|row| is_said(row)).collect();
@@ -255,7 +255,10 @@ fn claims_nothing_false(rows: &[String], what: &str) {
     };
     let as_typed = is_so(&at_its_turn);
     at_its_turn.swap(2, 3);
-    assert!(as_typed || is_so(&at_its_turn), "{what}: {rows:?}");
+    assert!(
+        as_typed || is_so(&at_its_turn),
+        "[R-TURN-17] {what}: {rows:?}"
+    );
 }
 
 #[test]
@@ -319,7 +322,8 @@ fn a_lost_stop_never_reads_as_answered() {
         &json!({ "notification_type": "idle_prompt" }),
     );
     scene.happens(lost + 60, &Happens::Hook(idle));
-    assert_eq!(scene.talk.view().stands, TalkStanding::Unknown);
+    let stands = scene.talk.view().stands;
+    assert_eq!(stands, TalkStanding::Unknown, "[R-TURN-17] a lost stop");
 }
 
 #[test]
