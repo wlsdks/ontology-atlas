@@ -229,6 +229,11 @@ impl Runner {
                 };
                 self.tool(at, tool, state);
             }
+            // Claude goes on without it, so its reason stands where that of a failure does.
+            Report::PermissionDenied(mut tool) => {
+                tool.error = tool.reason.take();
+                self.tool(at, tool, StepState::Failed);
+            }
             // Its hook came by the other way, as nobody can answer it here.
             Report::PermissionRequest(request) => {
                 let id = key("ask", at);
@@ -504,6 +509,7 @@ impl Runner {
         let what = step(
             &tool.tool_name,
             &tool.tool_input,
+            tool.mcp_server.as_ref(),
             &self.run,
             helper(&tool.by),
         );

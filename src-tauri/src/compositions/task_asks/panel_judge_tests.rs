@@ -178,25 +178,209 @@ fn a_limit_of_the_talk_holds_from_the_next_call_on_and_goes_again() {
     assert_eq!(writes(), None);
 }
 
-/// No hook has a say in it, so none that is switched off lets a write go.
-#[test]
-fn a_talk_that_asks_for_each_write_says_so_in_the_rules_of_its_run() {
-    let talk = Talk::opened(|asked| {
-        asked["limitOfTalk"] = json!("asks-each-write");
-        asked["limit"] = json!("asks-each-write");
-        asked["connectors"] = json!([{ "name": "my notes", "reached": {
-            "kind": "over-http", "url": "http://localhost:9", "headers": [] } }]);
-    });
-    let seen = talk.desk.seen(0);
-    let asks = seen["settings"]["permissions"]["ask"].as_array().unwrap();
-    let server = talk.told["atlasServer"].as_str().unwrap();
-    for rule in ["Edit", "Write", "NotebookEdit", "mcp__my_notes"] {
-        assert!(asks.contains(&json!(rule)), "{rule}");
+impl Talk {
+    fn prompts(&self, text: &str) {
+        let report = json!({ "hook_event_name": "UserPromptSubmit", "prompt": text });
+        self.desk.answered(0, report);
     }
-    assert!(asks.contains(&json!(format!("mcp__{server}__add_concepts"))));
-    assert_eq!(seen["args"].as_array().unwrap().last(), Some(&json!("one")));
-    let own = PathBuf::from(seen["folder"].as_str().unwrap());
-    assert!(!own.join("limit").exists());
+
+    fn ends(&self, call: &Value) {
+        let mut ended = call.clone();
+        ended["hook_event_name"] = json!("PostToolUse");
+        self.desk.answered(0, ended);
+    }
+
+    /// The turn is over, and what it changed is on the disk of the store.
+    fn stops(&self) {
+        let stop = json!({ "hook_event_name": "Stop", "background_tasks": [] });
+        self.desk.answered(0, stop);
+        let vault = self.desk.vault().to_str().unwrap().to_owned();
+        let mut next = crate::turn_keeper::TurnKeeper::new(vault, "next".into());
+        until("the turn is closed", || next.begin().is_ok());
+    }
+
+    fn saves(&self, name: &str, text: &str) {
+        fs::write(self.desk.vault().join(name), text).unwrap();
+        // Past the step of the disk's clock that is allowed for.
+        std::thread::sleep(std::time::Duration::from_millis(60));
+    }
+
+    fn left_alone(&self) -> Vec<String> {
+        let vault = self.desk.vault();
+        let (store, _) = crate::vault::store_of(vault.to_str().unwrap()).unwrap();
+        let changes = store.changes(self.asked["id"].as_str().unwrap()).unwrap();
+        let others = changes.changed_by_others.into_iter();
+        others.flat_map(|one| one.files).collect()
+    }
+}
+
+fn runs(command: &str) -> Value {
+    calls("Bash", &json!({ "command": command }))
+}
+
+#[test]
+fn a_call_that_no_report_follows_makes_nobody_else_s_change_the_agent_s() {
+    let talk = Talk::opened(|_| {});
+    talk.prompts("write");
+    talk.saves("shared.md", "before the turn wrote");
+    talk.judged(runs("a rule of the person's refuses this"));
+    talk.saves("shared.md", "the person's");
+    talk.saves("theirs.md", "saved elsewhere");
+    let writes = runs("write");
+    talk.judged(writes.clone());
+    talk.saves("shared.md", "the agent's");
+    talk.saves("agent.md", "written");
+    talk.ends(&writes);
+    talk.saves("later.md", "saved elsewhere");
+    talk.stops();
+    assert_eq!(talk.changed(), ["agent.md", "shared.md"]);
+    assert_eq!(talk.left_alone(), ["later.md", "shared.md", "theirs.md"]);
+    let vault = talk.desk.vault();
+    let (store, _) = crate::vault::store_of(vault.to_str().unwrap()).unwrap();
+    let changes = store.changes(talk.asked["id"].as_str().unwrap()).unwrap();
+    assert!(changes.groups.iter().all(|group| !group.may_hold_others));
+}
+
+#[test]
+fn what_was_saved_while_a_question_stood_in_the_terminal_is_not_the_agent_s() {
+    let talk = Talk::opened(|_| {});
+    talk.prompts("write");
+    let writes = runs("write");
+    talk.judged(writes.clone());
+    let mut asks = writes.clone();
+    asks["hook_event_name"] = json!("PermissionRequest");
+    talk.desk.reports(0, &[asks]);
+    let terminal = &talk.told["terminal"];
+    talk.desk
+        .waits("a question", terminal, |view| !view.asks.is_empty());
+    talk.saves("theirs.md", "saved elsewhere");
+    let key = talk.desk.host.write(terminal.as_str().unwrap(), "1");
+    key.unwrap();
+    talk.desk.told(0, "did");
+    talk.saves("agent.md", "written");
+    talk.ends(&writes);
+    talk.stops();
+    assert_eq!(talk.changed(), ["agent.md"]);
+    assert_eq!(talk.left_alone(), ["theirs.md"]);
+}
+
+#[test]
+fn a_tool_that_names_its_file_changed_no_other() {
+    let talk = Talk::opened(|_| {});
+    talk.prompts("write");
+    let file = talk.desk.vault().join("agent.md");
+    let writes = calls("Write", &json!({ "file_path": file, "content": "written" }));
+    talk.judged(writes.clone());
+    talk.saves("theirs.md", "saved while the terminal asked");
+    talk.saves("agent.md", "written");
+    talk.ends(&writes);
+    talk.stops();
+    assert_eq!(talk.changed(), ["agent.md"]);
+    assert_eq!(talk.left_alone(), ["theirs.md"]);
+}
+
+#[test]
+fn sources_that_came_after_the_opening_are_asked_for_as_those_before() {
+    let talk = Talk::opened(|_| {});
+    let sources = talk.desk.vault().join("sources");
+    let edits = |file: PathBuf| {
+        calls(
+            "Edit",
+            &json!({
+                "file_path": file, "old_string": "a", "new_string": "b"
+            }),
+        )
+    };
+    let commands = [
+        "rm -r notes",
+        "cd sources && mv a.md b.md",
+        "/bin/rm x",
+        "sudo -n rm x",
+        "find . -exec rm {} +",
+        "sh -c 'rm x'",
+    ];
+    for command in commands {
+        assert_eq!(talk.judged(runs(command)), None, "{command}");
+    }
+    fs::create_dir(&sources).unwrap();
+    fs::write(sources.join("a.md"), "a").unwrap();
+    std::os::unix::fs::symlink(&sources, talk.desk.vault().join("linked")).unwrap();
+    for command in commands {
+        assert_eq!(talk.judged(runs(command)), Some("ask"), "{command}");
+    }
+    for command in ["cargo test", "grep form a.md", "npm run warm"] {
+        assert_eq!(talk.judged(runs(command)), None, "{command}");
+    }
+    for file in [
+        sources.join("a.md"),
+        sources.join("new.md"),
+        talk.desk.vault().join("linked/a.md"),
+    ] {
+        assert_eq!(
+            talk.judged(edits(file.clone())),
+            Some("ask"),
+            "{}",
+            file.display()
+        );
+    }
+    let beside = talk.desk.vault().join("sources-of-ours.md");
+    assert_eq!(talk.judged(edits(beside)), None);
+}
+
+#[test]
+fn a_talk_that_asks_for_each_write_asks_alike_from_the_start_and_from_the_middle() {
+    let from_the_start = Talk::opened(|asked| {
+        asked["limitOfTalk"] = json!("asks-each-write");
+    });
+    let from_the_middle = Talk::opened(|_| {});
+    let hold = |talk: &Talk, limit: &str| {
+        let input = json!({ "terminal": talk.told["terminal"], "limitOfTalk": limit });
+        act(&talk.desk.acts(), "talk_hold", &input).unwrap();
+    };
+    hold(&from_the_middle, "asks-each-write");
+    let asks = |talk: &Talk| {
+        let file = talk.desk.vault().join("a.md");
+        let mut theirs = calls("mcp__my_notes__send", &json!({}));
+        theirs["mcp_server"] = json!({ "name": "my_notes", "source": "user" });
+        [
+            calls("Write", &json!({ "file_path": file, "content": "a" })),
+            theirs,
+            talk.of_atlas("add_concept", &json!({ "slug": "domains/a" })),
+            talk.of_atlas("get_concept", &json!({ "slug": "domains/a" })),
+        ]
+        .map(|call| talk.judged(call))
+    };
+    let held = [Some("ask"), Some("ask"), Some("ask"), Some("allow")];
+    let rules = |talk: &Talk| talk.desk.seen(0)["settings"]["permissions"]["ask"].clone();
+    for talk in [&from_the_start, &from_the_middle] {
+        assert_eq!(asks(talk), held);
+        assert!(!rules(talk).as_array().unwrap().contains(&json!("Write")));
+        hold(talk, "follows");
+        assert_eq!(asks(talk), [None, None, Some("allow"), Some("allow")]);
+    }
+}
+
+#[test]
+fn no_file_of_an_opened_folder_is_taken_for_the_plan_of_the_agent() {
+    let talk = Talk::opened(|asked| asked["limitOfTalk"] = json!("reads-only"));
+    let plans = |file: PathBuf| {
+        let mut call = calls("Write", &json!({ "file_path": file, "content": "a" }));
+        call["permission_mode"] = json!("plan");
+        talk.judged(call)
+    };
+    let vault = talk.desk.vault();
+    let away = vault.with_file_name("home/.claude");
+    fs::create_dir_all(&away).unwrap();
+    std::os::unix::fs::symlink(&vault, away.join("linked")).unwrap();
+    assert_eq!(plans(away.join("plans/a.md")), None);
+    for file in [
+        vault.join("plans/x.md"),
+        vault.with_file_name("other").join("plans/x.md"),
+        away.join("linked/plans/x.md"),
+        PathBuf::from("plans/x.md"),
+    ] {
+        assert_eq!(plans(file.clone()), Some("deny"), "{}", file.display());
+    }
 }
 
 #[test]

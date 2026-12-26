@@ -23,7 +23,16 @@ pub struct Judged {
     pub goes: Goes,
     /// Of what it writes, for the person once it is written.
     pub notes: Vec<WriteNote>,
-    pub may_write: bool,
+    pub may_write: MayWrite,
+}
+
+/// What a call may change in the folder whose turns are kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MayWrite {
+    Nothing,
+    AnyFile,
+    /// By its path below the folder.
+    OneFile(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,12 +56,14 @@ pub trait JudgesCalls: Send + Sync {
 pub trait KeepsTurns: Send {
     /// Before anything is written. The name the undo of the turn has.
     fn begin(&mut self) -> Result<String, WhyNoUndo>;
-    /// `call` may write from now on. It still waits, so what stands changed is of somebody else.
-    fn before_a_write(&mut self, call: &str);
+    /// `call` may write from now on. It still waits, so what stands changed is not its own.
+    fn before_a_write(&mut self, call: &str, writes: &MayWrite);
     /// The same of a call that nobody could wait for.
-    fn writes_since(&mut self, call: &str, since: SystemTime);
-    /// The person lets go what asked them, and it waits until this returns.
-    fn before_it_is_let_go(&mut self);
+    fn writes_since(&mut self, call: &str, writes: &MayWrite, since: SystemTime);
+    /// The person lets `call` go, or answers it where nobody else hears how. It waits until this returns.
+    fn before_it_is_let_go(&mut self, call: &str);
+    /// It was refused. Of many a refusal is told by nothing, so one that never ends may not have run either.
+    fn never_ran(&mut self, call: &str);
     fn ended(&mut self, call: &str);
     fn end(&mut self);
 }

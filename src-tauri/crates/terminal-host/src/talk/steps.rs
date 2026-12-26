@@ -2,6 +2,7 @@ use agent_talk::{Brief, Does, HelperAgent, LineCount, Step, Wanted};
 use atlas_contract::Count;
 use serde_json::{Map, Value};
 
+use super::report::ServerOfTool;
 use crate::tool_words::as_json;
 use crate::work_folder::WorkFolder;
 
@@ -31,7 +32,12 @@ pub(crate) enum Begins {
 }
 
 impl OfRun {
-    pub(super) fn is_atlas(&self, tool: &str) -> bool {
+    /// A name can be taken by a server somebody else set up. Where Claude Code says the server is from decides.
+    pub(super) fn is_atlas(&self, tool: &str, server: Option<&ServerOfTool>) -> bool {
+        server.is_some_and(ServerOfTool::is_handed_to_the_run) && self.is_named_as_atlas(tool)
+    }
+
+    fn is_named_as_atlas(&self, tool: &str) -> bool {
         let of_a_server = tool.strip_prefix("mcp__").zip(self.atlas_server.as_deref());
         let named = of_a_server.and_then(|(named, server)| named.strip_prefix(server));
         let named = named.and_then(|named| named.strip_prefix("__"));
@@ -49,6 +55,7 @@ const LONGEST_ON_A_LINE: usize = 4 * 1024;
 pub(super) fn step(
     tool: &str,
     input: &Map<String, Value>,
+    server: Option<&ServerOfTool>,
     run: &OfRun,
     helper: Option<HelperAgent>,
 ) -> Step {
@@ -65,7 +72,7 @@ pub(super) fn step(
     let description = text("description").map(&mut short);
     Step {
         tool: tool.to_owned(),
-        is_atlas: run.is_atlas(tool),
+        is_atlas: run.is_atlas(tool, server),
         does: does(tool),
         files,
         command,
@@ -184,7 +191,7 @@ mod tests {
                 begins: None,
                 offers: Offers::AreLeftOut,
             }
-            .is_atlas(tool)
+            .is_named_as_atlas(tool)
         };
         let ours = Some("atlas-vault-0f3a");
         assert!(of(ours, "mcp__atlas-vault-0f3a__add_concept"));
@@ -214,7 +221,7 @@ mod tests {
         });
         let write = json!({ "file_path": "/work/b", "content": "a" });
         for (tool, input, file) in [("Edit", edit, "a"), ("Write", write, "b")] {
-            let step = step(tool, input.as_object().unwrap(), &run, None);
+            let step = step(tool, input.as_object().unwrap(), None, &run, None);
             assert!(step.changed.is_none() && step.does == Does::Change);
             assert_eq!(step.files, [file]);
         }

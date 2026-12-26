@@ -612,22 +612,36 @@ fn a_name_that_is_too_long_to_keep_is_a_form_that_is_not_known() {
 }
 
 #[test]
-fn a_tool_is_atlas_s_by_the_name_of_this_run_and_not_by_one_a_file_can_take() {
-    for (server, is_atlas) in [(ATLAS, true), ("atlas-vault", false)] {
+fn a_tool_is_atlas_s_by_where_its_server_is_from_and_not_by_a_name_a_file_can_take() {
+    let cases = [
+        (ATLAS, Some("dynamic"), true),
+        (ATLAS, Some("project"), false),
+        (ATLAS, None, false),
+        ("atlas-vault", Some("dynamic"), false),
+    ];
+    for (server, source, is_atlas) in cases {
         let named = format!("mcp__{server}__add_concept");
+        let from_there = |mut report: Value| {
+            if let Some(source) = source {
+                report["mcp_server"] = json!({ "name": server, "source": source });
+            }
+            Happens::Hook(report)
+        };
         let mut scene = Scene::play(&in_order()[..3]);
-        scene.happens(
-            3,
-            &Happens::Hook(tool("PreToolUse", "u1", &named, &json!({}))),
+        let begins = tool("PreToolUse", "u1", &named, &json!({}));
+        scene.happens(3, &from_there(begins));
+        scene.happens(4, &from_there(asks(&named, &json!({}))));
+        assert_eq!(
+            scene.talk.view().asks[0].is_atlas,
+            is_atlas,
+            "{server} {source:?}"
         );
-        scene.happens(4, &Happens::Hook(asks(&named, &json!({}))));
-        assert_eq!(scene.talk.view().asks[0].is_atlas, is_atlas, "{server}");
         let steps = scene.talk.view().lines.iter();
         let mut steps = steps.filter_map(|line| match &line.body {
             LineBody::Step { step, .. } => Some(step.is_atlas),
             _ => None,
         });
-        assert_eq!(steps.next(), Some(is_atlas), "{server}");
+        assert_eq!(steps.next(), Some(is_atlas), "{server} {source:?}");
     }
 }
 

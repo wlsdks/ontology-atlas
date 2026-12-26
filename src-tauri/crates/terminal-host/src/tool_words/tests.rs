@@ -96,6 +96,30 @@ fn a_file_is_named_from_the_task_s_folder_and_whole_outside_it() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn a_notebook_is_named_by_where_it_is_written() {
+    let outside = tempfile::tempdir().unwrap();
+    let outside = confined_files::real_path(outside.path()).unwrap();
+    let work = outside.join("work");
+    std::fs::create_dir(&work).unwrap();
+    std::os::unix::fs::symlink(outside.join("theirs.ipynb"), work.join("a.ipynb")).unwrap();
+    let place = WorkFolder::of(&work);
+    let named = |file: &str| {
+        let input = json!({ "notebook_path": work.join(file), "new_source": "x" });
+        let told = super::wanted("NotebookEdit", input.as_object().unwrap(), &place);
+        let told = serde_json::to_value(told.unwrap()).unwrap();
+        let mut fields = told["fields"].as_array().unwrap().iter();
+        let path = fields.find(|field| field["name"] == "notebook_path");
+        path.unwrap()["value"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(
+        named("a.ipynb"),
+        outside.join("theirs.ipynb").to_str().unwrap()
+    );
+    assert_eq!(named("b.ipynb"), "b.ipynb");
+}
+
 #[test]
 fn a_question_in_an_unknown_form_is_not_taken() {
     let question = |text: &str| json!({ "question": text, "options": [{ "label": "Red" }] });
