@@ -8,7 +8,7 @@ import { messageNamespacesOf } from '@/i18n/gateway-messages';
 import { NOT_FOUND_MESSAGES } from '@/i18n/not-found-messages';
 import { ROUTE_ERROR_MESSAGES } from '@/i18n/route-error-messages';
 import { FEATURE_NAMESPACES } from '@/i18n/workbench-catalog';
-import { LAYOUT_NAMESPACES, SCREEN_NAMESPACES } from '@/i18n/workbench-namespaces';
+import { LAYOUT_NAMESPACES, SCREEN_NAMESPACES, TALK_NAMESPACES } from '@/i18n/workbench-namespaces';
 
 /**
  * A namespace file reaches a screen only through a list a surface loads: the workbench's layout and screens,
@@ -18,6 +18,7 @@ import { LAYOUT_NAMESPACES, SCREEN_NAMESPACES } from '@/i18n/workbench-namespace
  */
 const LOADED = new Set<string>([
   ...LAYOUT_NAMESPACES,
+  ...TALK_NAMESPACES,
   ...FEATURE_NAMESPACES,
   ...Object.values(SCREEN_NAMESPACES).flat(),
   ...messageNamespacesOf(SITE_MESSAGE_PATHS),

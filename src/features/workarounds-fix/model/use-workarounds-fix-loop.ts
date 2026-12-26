@@ -201,9 +201,6 @@ function seatedFix({ runs, shown }: ReturnType<typeof fixRuns.read>): DrawnFixCo
 /** Leaves the map's dock to the map's own talk; the fix goes on. */
 export const hideSeatedFix = (): void => fixRuns.hide();
 
-/** Whether the map's dock seats a fix's conversation, so the map's own talk is not the one drawn there. */
-export const useIsFixSeated = (): boolean => useSyncExternalStore(fixRuns.subscribe, () => seatedFix(fixRuns.read()) !== null, () => false);
-
 /**
  * The checks under way, which the map runs out of sight while its dock shows something else. One being
  * readied is not among them: to draw the check before it starts an agent in a worktree that is gone.

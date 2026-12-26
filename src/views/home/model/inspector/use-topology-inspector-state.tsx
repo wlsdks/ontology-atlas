@@ -1,5 +1,5 @@
 import { useDocumentDraftScope } from "@/entities/vault-session";
-import type { useHomeWorkbenchController } from "../use-home-workbench-controller";
+import type { TalkDoors } from "@/widgets/acp-chat-panel";
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 import type { useTopologyIndexPresentation } from "../index-panel/use-topology-index-presentation";
@@ -27,7 +27,7 @@ interface Options {
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
   selectedSlug: string | null;
   topologyIndexPresentation: Pick<ReturnType<typeof useTopologyIndexPresentation>, "agentDockRequestedOpen" | "renderedIndexState">;
-  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpen">;
+  homeWorkbenchController: Pick<TalkDoors, "acpDockFrameOpen">;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
     | "nodeBody"

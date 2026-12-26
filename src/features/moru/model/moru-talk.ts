@@ -11,6 +11,7 @@ export type MoruAsk =
 
 export interface MoruRequest {
   key: string;
+  openedAt: number;
   ask: MoruAsk;
   /** Whether the app read the request whole; only then is it answered here. */
   read: 'reading' | 'whole' | 'notWhole';

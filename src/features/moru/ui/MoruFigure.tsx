@@ -44,21 +44,23 @@ interface MoruFigureProps {
   onPlace: (feet: Point) => void;
   onCarried: (carried: boolean) => void;
   onMenu: () => void;
-  onNotice: (noticed: boolean) => void;
+  onNotice: (noticed: boolean, by: 'pointer' | 'focus') => void;
+  /** The Tab key has come to him. */
+  onReachedByKey: () => void;
 }
 
 /** The figure itself, and every hand on it: press, drag, menu and the arrow keys. */
 export function MoruFigure({
-  feet, size, window: view, state, stepKey, name, label, restMoves, isMoving, onMovingEnds, onPress, onPlace, onCarried, onMenu, onNotice,
+  feet, size, window: view, state, stepKey, name, label, restMoves, isMoving, onMovingEnds, onPress, onPlace, onCarried, onMenu, onNotice, onReachedByKey,
 }: MoruFigureProps) {
   const [noticed, setNoticed] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [carriedTo, setCarriedTo] = useState<Point | null>(null);
   const grip = useRef<{ pointer: number; x: number; y: number } | null>(null);
   const dragged = useRef(false);
-  const notice = (next: boolean) => {
+  const notice = (next: boolean, by: 'pointer' | 'focus') => {
     setNoticed(next);
-    onNotice(next);
+    onNotice(next, by);
   };
   const letGo = () => {
     grip.current = null;
@@ -84,7 +86,7 @@ export function MoruFigure({
     if (!dragged.current) {
       if (Math.hypot(event.clientX - held.x, event.clientY - held.y) <= DRAG_AFTER_PX) return;
       dragged.current = true;
-      onNotice(false);
+      onNotice(false, 'pointer');
       onCarried(true);
     }
     setCarriedTo(clampToWindow({ x: event.clientX, y: event.clientY + MORU_BODY[size].height - GRIP_BELOW_HEAD }, size, view));
@@ -197,14 +199,14 @@ export function MoruFigure({
           dragged.current = false;
           letGo();
         }}
-        onPointerEnter={() => notice(true)}
+        onPointerEnter={() => notice(true, 'pointer')}
         onPointerLeave={() => {
-          notice(false);
+          notice(false, 'pointer');
           if (!dragged.current) setPressed(false);
         }}
-        onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) notice(true); }}
+        onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) notice(true, 'focus'); }}
         onBlur={() => {
-          notice(false);
+          notice(false, 'focus');
           if (isMoving) {
             setCarriedTo(null);
             onMovingEnds();
@@ -216,6 +218,7 @@ export function MoruFigure({
           onMenu();
         }}
         onKeyDown={keyDown}
+        onKeyUp={(event) => { if (event.key === 'Tab') onReachedByKey(); }}
       />
     </>
   );
