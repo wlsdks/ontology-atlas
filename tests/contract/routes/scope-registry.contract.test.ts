@@ -145,6 +145,11 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "atlas.acp-chat.width", kind: "storage", scope: "global", note: "chat column width; a display taste of this computer, so it stays when the vault changes" },
   // The Library index: which of its two lists is drawn. This screen's shape on this machine,
   // like the chat width above — changing folder must not change how the column stands.
+  { key: "atlas.moru.place", kind: "storage", scope: "global", note: "Where the person stood Moru, from the nearest corner; one place for every screen" },
+  { key: "atlas.moru.size", kind: "storage", scope: "global", note: "Moru small, medium or large" },
+  { key: "atlas.moru.shown", kind: "storage", scope: "global", note: "Whether Moru stands on the screen or only in the toolbar" },
+  { key: "atlas.moru.rest-moves", kind: "storage", scope: "global", note: "Whether Moru moves now and then while he rests" },
+  { key: "atlas.moru.first-hide-said", kind: "storage", scope: "global", note: "The line that says where the hidden panel went was said once" },
   { key: "atlas.library.index-segment", kind: "storage", scope: "global", note: "Library index: Sources or Wiki" },
   { key: "atlas.library.guide-seen", kind: "storage", scope: "global", note: "The Library home raised its three-step guide once on this machine" },
   { key: "atlas.meaning.guide-seen", kind: "storage", scope: "global", note: "The Wiki home's offer of search by meaning was put aside on this machine" },

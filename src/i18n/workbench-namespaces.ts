@@ -69,6 +69,7 @@ const MAP_NAMESPACES = [
   'mapStart',
   'meaningEditor',
   'metadata',
+  'moru',
   'projectFreshness',
   'publicQuickActions',
   'saveTextFile',
