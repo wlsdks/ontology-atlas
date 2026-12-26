@@ -6,8 +6,8 @@ use dispatch2::MainThreadBound;
 use objc2::MainThreadOnly as _;
 use objc2_app_kit::{NSPopover, NSPopoverBehavior, NSTextField, NSView, NSViewController};
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSRectEdge, NSSize, NSString};
-use tauri::AppHandle;
 use tauri::tray::TrayIcon;
+use tauri::{AppHandle, Runtime};
 
 const WIDTH: f64 = 280.0;
 const MARGIN: f64 = 14.0;
@@ -16,9 +16,9 @@ pub(super) const GLANCED_AT: Duration = Duration::from_secs(6);
 
 /// A press anywhere else closes it sooner. `false` where the item is not on the screen, as when the person
 /// took it off the menu bar: macOS shows nothing beside a view without a window.
-pub(super) fn shows(
-    app: &AppHandle,
-    tray: &TrayIcon,
+pub(super) fn shows<R: Runtime>(
+    app: &AppHandle<R>,
+    tray: &TrayIcon<R>,
     text: String,
     stands: Duration,
 ) -> tauri::Result<bool> {

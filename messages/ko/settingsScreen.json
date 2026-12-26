@@ -35,5 +35,10 @@
   "closing": {
     "stay": "메뉴 막대에 남기",
     "quit": "Atlas 종료"
-  }
+  },
+  "opensWithMacLabel": "Mac에 로그인할 때 열기",
+  "opensWithMacCaption": "창 없이 메뉴 막대에 열려서 내 차례인 세션을 알려 줘요. 예약한 일은 창을 한 번 연 뒤부터 실행돼요.",
+  "opensWithMacTurnedOff": "시스템 설정에서 꺼져 있어요. 켬을 누르면 그 설정이 열려요.",
+  "opensWithMacRefused": "macOS가 바꾸지 못했어요. 시스템 설정 › 일반 › 로그인 항목을 확인해 주세요.",
+  "opensWithMacKeywords": "로그인, 시작, 자동 실행, 부팅, 메뉴 막대"
 }

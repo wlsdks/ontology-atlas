@@ -29,6 +29,7 @@ const USAGE = `usage: pnpm walk -- <command> [--dir=<folder>]
   start <walker> [--lang=ko]    start this walker's app, with an empty home the first time
         [--count-git]           have the step idle:<seconds> count the Git programs too
         [--stand-in]            give it an agent to chat with that calls no model
+        [--at-login]            start it as macOS does at login, with no window
   do <walker> <step> ...        take steps in order: ${Object.keys(STEPS).join(", ")}
   stop <walker>                 end this walker's app and no other
   clean                         stop every walker and remove the folder`;
@@ -51,13 +52,14 @@ export function walkConfig(product) {
 }
 
 export function parseWalkArgs(argv) {
-  const options = { dir: path.join(tmpdir(), "atlas-walk"), ref: "HEAD", lang: "ko", countGit: false, standIn: false };
+  const options = { dir: path.join(tmpdir(), "atlas-walk"), ref: "HEAD", lang: "ko", countGit: false, standIn: false, atLogin: false };
   const words = [];
   for (const arg of argv) {
     if (arg === "--") continue;
     const flag = /^--(dir|ref|lang)=(.+)$/s.exec(arg);
     if (arg === "--count-git") options.countGit = true;
     else if (arg === "--stand-in") options.standIn = true;
+    else if (arg === "--at-login") options.atLogin = true;
     else if (flag) options[flag[1]] = flag[2];
     else if (arg.startsWith("--")) throw new Error(`unknown argument: ${arg}\n${USAGE}`);
     else words.push(arg);
@@ -143,12 +145,14 @@ export function systemLocale(lang) {
   return `${language}_${region}.UTF-8`;
 }
 
+const START_WITHOUT_A_WINDOW_MS = 3000;
+
 /** The app looks on its PATH before the usual folders, where the person's own Codex may be. */
 export function programPath({ countGit, standIn }) {
   return [countGit, standIn, "/usr/bin", "/bin", "/usr/sbin", "/sbin"].filter(Boolean).join(":");
 }
 
-async function start({ dir, walker, lang, countGit, standIn }) {
+async function start({ dir, walker, lang, countGit, standIn, atLogin }) {
   const folder = path.join(dir, "walkers", walker);
   const [control, home] = [path.join(folder, "control"), path.join(folder, "home")];
   for (const made of [control, home, path.join(folder, "shots"), path.join(folder, "projects")]) mkdirSync(made, { recursive: true });
@@ -173,13 +177,15 @@ async function start({ dir, walker, lang, countGit, standIn }) {
     stdio: ["ignore", log, log],
     env: {
       ...bundleEnvironment(path.join(dir, APP, "Contents/Info.plist")),
+      ...(atLogin ? { WALK_AT_LOGIN: "1" } : {}),
       WALK_DIR: control, HOME: home, CFFIXED_USER_HOME: home, CLAUDE_CONFIG_DIR: path.join(home, ".claude"), CODEX_HOME: path.join(home, ".codex"),
       PATH: programPath({ countGit: countGit && programs, standIn: standIn && standIns }), LANG: systemLocale(lang), TMPDIR: process.env.TMPDIR, USER: process.env.USER,
     },
   });
   app.unref();
   writeFileSync(path.join(control, "pid"), String(app.pid));
-  await new Drive(folder).ready();
+  if (atLogin) await wait(START_WITHOUT_A_WINDOW_MS);
+  else await new Drive(folder).ready();
   console.log(`[walk] ${walker} runs in ${folder}; put test projects in ${folder}/projects`);
 }
 

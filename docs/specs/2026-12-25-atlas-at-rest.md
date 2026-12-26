@@ -91,7 +91,7 @@ One day, with an 8 or 16 GB Mac beside the owner's if there is one. Nothing is s
 1. **At rest is one process.** Given a start at login, when 3 minutes have passed, then no WebKit process belongs to Atlas and the first row holds. *`pnpm perf:app-open -- --rest`, new, in the built app.*
 2. **Closed is as light as never opened.** Given a window with 2,000 documents, when it is closed and 60 s pass, then the first row holds, and opening it again shows the same place and the same unsent words. *The same run, new.*
 3. **At work.** Given three sessions that work for 10 minutes and stop twice each, then the second row holds and each wait shows within 12 s. *Scripted sessions, new.*
-4. **A schedule still runs.** Given a schedule due in 5 minutes and no window, then it runs within a minute of its time and the first row holds 60 s later. *Built app, new.*
+4. **A schedule still runs.** Given a schedule due in 5 minutes and no window, then it runs within a minute of its time and the first row holds 60 s later. *Built app, new.* After a start at login it is not met until the window was opened once: the page alone knows what is due.
 5. **It cannot creep back.** From the pull request that ships staying on, the release check on `macos-15` starts the built app at rest and stops the release over 60 MB, over 0.1% or with a WebKit process; a test on every pull request fails when the start at login makes a page or adds a fixed clock.
    The full table runs on the owner's Mac before a release, as the other budgets do. *New rows in `scripts/perf/budgets.json`.*
 
@@ -128,3 +128,4 @@ None open. The owner set the aim on 2026-12-25; the figures come back to the own
 - 2026-12-26: staying after closing is for everybody on a Mac, and the build switch is gone. The release check stands in `build-release-files.yml` as `rest-macos`: it opens a folder of 2,000 documents in the app a release ships, closes the window, waits
   until the page was seen to go, settles for 3 minutes and reads for 5, not 10, since a release waits for it. The menu bar icon is not made in that run (3.4 MB). The test against a start at login comes with opening by itself.
 - 2026-12-26: a review before it went to everybody found that closing cut off Teach the AI and a local compile and dropped uncopied results. What only the page holds now says so (`holdPage`) and keeps it. A terminal's end is counted at once, so it no longer keeps a page nobody looks at.
+- 2026-12-26: a start at login is told by macOS (`keyAELaunchedAsLogInItem`), not by an argument, since the app itself is the login item. It takes the same way as the measured start with no window.
