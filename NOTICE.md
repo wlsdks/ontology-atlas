@@ -290,7 +290,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 ## D2Coding (SIL Open Font License 1.1)
 
 The app ships `D2Coding-Regular.woff2` and `D2Coding-Bold.woff2` under
-`src/widgets/terminal/ui/fonts/` and draws Korean in its terminals with them. They are the
+`src/features/terminal/ui/fonts/` and draws Korean in its terminals with them. They are the
 unchanged web fonts of NAVER's D2Coding and keep that name; the page only scales the letters.
 Source: <https://github.com/naver/d2codingfont>.
 

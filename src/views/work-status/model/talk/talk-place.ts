@@ -1,6 +1,6 @@
 import type { Hears } from '@/shared/contract/task-asks';
 
-import type { TaskTalkState } from './task-talk';
+import type { TaskTalkState } from '@/shared/lib/agent-chat/talk/task-talk';
 
 export type TalkPlace = 'talk' | 'terminal';
 

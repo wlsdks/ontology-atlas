@@ -28,7 +28,7 @@ vi.mock('@/shared/lib/started-work/tauri-started-work-link', async (original) =>
 }));
 const terminals = vi.hoisted(() => new Map<string, { heard: (() => void)[]; moves: (() => void)[]; cursorRow: number; reached: string[] }>());
 /** A terminal's field where the library's stands, and beside it the bar that looks for a word. */
-vi.mock('@/widgets/terminal', async (original) => ({
+vi.mock('@/features/terminal', async (original) => ({
   ...(await original<object>()),
   TerminalPane: ({ terminal }: { terminal: { id: string } }) => (
     <>

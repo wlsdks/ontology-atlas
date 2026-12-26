@@ -156,7 +156,7 @@ const JETBRAINS_MONO_LICENSE = fs
   .replace(/\r\n/g, "\n")
   .trim();
 
-const D2CODING_LICENSE = fs.readFileSync(path.join(REPO_ROOT, "src/widgets/terminal/ui/fonts/OFL.txt"), "utf8").trim();
+const D2CODING_LICENSE = fs.readFileSync(path.join(REPO_ROOT, "src/features/terminal/ui/fonts/OFL.txt"), "utf8").trim();
 
 /** The hand-written part. Everything below the inventory heading is generated. */
 /** The prose, with the MPL-2.0 crates taken from the inventory: each one's source has to be named. */
@@ -268,7 +268,7 @@ ${JETBRAINS_MONO_LICENSE}
 ## D2Coding (SIL Open Font License 1.1)
 
 The app ships \`D2Coding-Regular.woff2\` and \`D2Coding-Bold.woff2\` under
-\`src/widgets/terminal/ui/fonts/\` and draws Korean in its terminals with them. They are the
+\`src/features/terminal/ui/fonts/\` and draws Korean in its terminals with them. They are the
 unchanged web fonts of NAVER's D2Coding and keep that name; the page only scales the letters.
 Source: <https://github.com/naver/d2codingfont>.
 

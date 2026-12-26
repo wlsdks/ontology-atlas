@@ -11,7 +11,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { Select } from '@/shared/ui/fields/select';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { watchDroppedFiles } from '@/widgets/terminal';
+import { watchDroppedFiles } from '@/features/terminal';
 
 import type { TaskProject } from '../../model/work/task-projects';
 import type { StartBox as Box } from '../../model/work/work-desk';

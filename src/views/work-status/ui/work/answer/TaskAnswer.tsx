@@ -7,7 +7,7 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import type { TaskAsk } from '@/shared/contract/task-asks';
 import { Button } from '@/shared/ui';
-import type { OpenTerminal } from '@/widgets/terminal';
+import type { OpenTerminal } from '@/features/terminal';
 
 import { isAnsweredUnseen, isFoldedNow, NO_DRAFT, wordsOf, type Outcome, type Said, type Unsent } from '../../../model/work/task-asks';
 import { StateGlyph } from '../StateGlyph';

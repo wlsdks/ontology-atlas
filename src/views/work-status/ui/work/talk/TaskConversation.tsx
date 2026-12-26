@@ -11,8 +11,8 @@ import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/c
 import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 
 import { createTalkGroups } from '../../../model/talk/talk-rows';
-import { hasSaidMore } from '../../../model/talk/talk-view';
-import type { TaskTalk } from '../../../model/talk/task-talk';
+import { hasSaidMore } from '@/shared/lib/agent-chat/talk/talk-view';
+import type { TaskTalk } from '@/shared/lib/agent-chat/talk/task-talk';
 import { shownInTalk, TaskAnswer, type TaskAnswerView } from '../answer/TaskAnswer';
 import { FOCUS_CLASS } from '../work-classes';
 import { COLUMN_CLASS } from './talk-classes';

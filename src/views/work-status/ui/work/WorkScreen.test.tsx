@@ -32,7 +32,7 @@ vi.mock('@/entities/vault-session', async (original) => ({
 }));
 const focusOf = vi.hoisted(() => new Map<string, () => void>());
 // The stage's own words and the desk are what counts here, not the drawing of a terminal.
-vi.mock('@/widgets/terminal', async (original) => ({ ...(await original<object>()), TerminalPane: ({ name }: { name: string }) => <textarea aria-label="terminal" data-name={name} /> }));
+vi.mock('@/features/terminal', async (original) => ({ ...(await original<object>()), TerminalPane: ({ name }: { name: string }) => <textarea aria-label="terminal" data-name={name} /> }));
 const disk = vi.hoisted(() => ({ read: null as unknown }));
 vi.mock('@/shared/lib/work-status/tauri-build-output', async (original) => ({ ...(await original<object>()), readBuildOutput: async () => ({ kind: 'ok', value: disk.read }) }));
 const open = vi.hoisted(() => ({ projects: null as Opened | null, isOverAll: false }));

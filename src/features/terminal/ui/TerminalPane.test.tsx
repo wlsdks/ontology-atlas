@@ -194,7 +194,7 @@ describe('the scrollbar', () => {
     render(pane());
     await field();
     terminal.library.element!.toggleAttribute('data-scrolled-back', true);
-    const styles = readFileSync('src/widgets/terminal/ui/terminal.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const styles = readFileSync('src/features/terminal/ui/terminal.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const selectors = [...styles.matchAll(/(?<=^|[{}])\s*(\.xterm[^{]*)\{/g)].flatMap(([, list]) => list.split(',')).map((selector) => selector.replace(':hover', '').trim());
     expect(selectors.length).toBeGreaterThan(6);
     expect(selectors.filter((selector) => !document.querySelector(selector))).toEqual([]);
