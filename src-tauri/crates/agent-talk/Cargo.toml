@@ -1,0 +1,25 @@
+[package]
+name = "agent-talk"
+version = "0.1.0"
+description = "What whoever runs an agent says of it to its conversation, and what it is told to do"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+stands_on = []
+
+[lib]
+doctest = false
+
+[dependencies]
+# The spelling of what a page is shown as it is.
+atlas-contract = { path = "../atlas-contract" }
+# Written by `#[wire]`; already in the graph.
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true

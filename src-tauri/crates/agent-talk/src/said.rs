@@ -1,0 +1,242 @@
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use atlas_contract::{Moment, wire};
+
+use crate::{Brief, Helper, Step, Wanted};
+
+/// The runner's name for one thing of its conversation: a message, a call, a turn or a question.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemKey(String);
+
+impl ItemKey {
+    pub fn new(name: impl Into<String>) -> Self {
+        Self(name.into())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// When a word was said where the agent runs, which may be in another order than it is heard in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SaidAt {
+    epoch_micros: u64,
+}
+
+impl SaidAt {
+    pub const fn epoch_micros(epoch_micros: u64) -> Self {
+        Self { epoch_micros }
+    }
+
+    pub const fn as_epoch_micros(self) -> u64 {
+        self.epoch_micros
+    }
+
+    pub fn moment(self) -> Option<Moment> {
+        Moment::at_epoch_ms(i64::try_from(self.epoch_micros / 1_000).ok()?)
+    }
+}
+
+impl From<SystemTime> for SaidAt {
+    fn from(time: SystemTime) -> Self {
+        let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
+        Self::epoch_micros(u64::try_from(since.as_micros()).unwrap_or(u64::MAX))
+    }
+}
+
+pub struct Heard {
+    pub at: SaidAt,
+    pub said: Said,
+}
+
+pub enum Said {
+    /// The agent is there and takes messages.
+    Open(Earlier),
+    Works {
+        turn: ItemKey,
+    },
+    /// Whoever says that a turn ended says what it knows of the last words, and whether a step goes on.
+    Rests {
+        turn: ItemKey,
+        how: Ended,
+        last: LastWords,
+        runs_on: RunsOn,
+    },
+    /// What the person wrote, wherever they wrote it.
+    Person {
+        of: ItemKey,
+        /// The turn it was taken into. `None` while it waits.
+        turn: Option<ItemKey>,
+        text: String,
+        written: Written,
+    },
+    /// One part of a message of the agent. There is no word for "append".
+    Words {
+        of: ItemKey,
+        turn: ItemKey,
+        part: Part,
+        text: String,
+    },
+    Step {
+        of: ItemKey,
+        turn: ItemKey,
+        /// `None` where it is what was said before.
+        what: Option<Step>,
+        state: StepState,
+        detail: StepDetail,
+    },
+    Asks(Ask),
+    AskOver {
+        ask: ItemKey,
+        how: AskEnd,
+    },
+    /// The person is asked for something that no word here can carry.
+    AsksElsewhere,
+    /// Something was not heard. What turns out to be it is said under the same name.
+    Missed {
+        of: ItemKey,
+        why: WhyMissed,
+    },
+    Gone,
+}
+
+/// Whether anything was said in the conversation before the agent opened it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Earlier {
+    Nothing,
+    NotHeard,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhyMissed {
+    /// It did not arrive.
+    Lost,
+    /// It arrived in a form nobody here knows, as from a newer agent.
+    Unreadable,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Part {
+    /// Its place in the message, from zero.
+    pub number: u32,
+    pub place: PartPlace,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PartPlace {
+    Within,
+    Last,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub enum LastWords {
+    /// They read like this, and may still be on their way.
+    Read(String),
+    NotTold,
+}
+
+/// Whether a step may go on after its turn, as a command left in the background does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunsOn {
+    /// A step whose end was not told has an unknown one.
+    Nothing,
+    MayBe,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ended {
+    Whole,
+    Stopped,
+    /// Something later shows that it ended.
+    NotTold,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Written {
+    /// It was handed over as the agent was started.
+    AtTheStart,
+    /// Where the agent itself takes messages.
+    Elsewhere,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StepState {
+    Runs,
+    Done,
+    Failed,
+    /// The person did not let it go.
+    Refused,
+    /// The person stopped it.
+    Stopped,
+    /// Its turn or its agent ended first. What it did is not known.
+    NotTold,
+}
+
+/// All a step was given and gave back, for whoever asks for it.
+#[derive(Clone, Default)]
+pub struct StepDetail {
+    pub given: Option<Arc<Wanted>>,
+    /// `None` until it ends, or where nothing tells.
+    pub returned: Option<String>,
+}
+
+/// One question to the person.
+pub struct Ask {
+    pub answered: AnsweredAt,
+    /// The step it asks for, where that is known for certain.
+    pub step: Option<ItemKey>,
+    /// Who asks, where it is not the agent of the conversation.
+    pub helper: Option<Helper>,
+    /// The whole path of the folder the agent works in, where that is not in the conversation's.
+    pub elsewhere: Option<String>,
+    pub what: Arc<Wanted>,
+    /// The same for the line that stays once it is over.
+    pub brief: Brief,
+}
+
+/// Where the person can answer one question.
+pub enum AnsweredAt {
+    Here(RightToAnswer),
+    /// Only where the agent itself asks.
+    Elsewhere(ItemKey),
+}
+
+impl AnsweredAt {
+    pub const fn ask(&self) -> &ItemKey {
+        match self {
+            Self::Here(right) => right.ask(),
+            Self::Elsewhere(ask) => ask,
+        }
+    }
+}
+
+/// The right to answer one question once: it has no copy, and the answer takes it.
+#[derive(Debug, PartialEq, Eq)]
+pub struct RightToAnswer(ItemKey);
+
+impl RightToAnswer {
+    /// For the runner whose agent asks.
+    pub const fn of(ask: ItemKey) -> Self {
+        Self(ask)
+    }
+
+    pub const fn ask(&self) -> &ItemKey {
+        &self.0
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AskEnd {
+    /// The agent has the answer that was given here.
+    Answered,
+    /// It was answered, or goes on, where the agent itself asks. How is not told.
+    Elsewhere,
+    /// An answer was sent, and nothing tells whether it arrived.
+    Unknown,
+}

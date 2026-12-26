@@ -72,6 +72,7 @@ members = [
   "crates/test-git-settings",
   "crates/agent-programs",
   "crates/agent-protocol",
+  "crates/agent-talk",
   "crates/turn-engine",
   "crates/turn-judge",
   "crates/terminal-host",
@@ -314,6 +315,7 @@ turn-judge = { path = "crates/turn-judge" }
 # What the check of a document tells the conversation (`src/lib.rs`).
 turn-engine = { path = "crates/turn-engine" }
 agent-protocol = { path = "crates/agent-protocol" }
+agent-talk = { path = "crates/agent-talk" }
 # The one owner of which processes run, for everything that shows them.
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate
 # whose dependencies are all linked here; no new third-party crate.
