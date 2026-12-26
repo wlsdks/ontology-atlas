@@ -375,3 +375,22 @@ fn what_is_forgotten_is_in_no_item_and_who_is_behind_is_told_the_present() {
     assert_eq!((&now["kind"], &now["at"]), (&"snapshot".into(), &2.into()));
     assert_eq!(now["body"], library.present());
 }
+
+#[test]
+fn a_follower_gets_the_present_once_for_each_change_and_hears_of_the_end() {
+    let pool = Builder::new_current_thread().enable_time().build().unwrap();
+    pool.block_on(async {
+        let mut library = Library::new();
+        let mut follower = library.owner.follow();
+        assert_eq!(follower.next().await.unwrap().books, Vec::<u32>::new());
+        library.put(1);
+        library.put(1);
+        assert_eq!(follower.next().await.unwrap().books, [1, 2]);
+        // An acknowledgement of a page wakes every reader and changes nothing.
+        library.owner.0.changed.send_replace(());
+        let waits = timeout(Duration::from_millis(50), follower.next()).await;
+        assert!(waits.is_err());
+        drop(library);
+        assert!(follower.next().await.is_none());
+    });
+}

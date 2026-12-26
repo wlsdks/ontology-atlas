@@ -9,7 +9,9 @@ mod opens;
 mod performs;
 mod turns;
 
-pub use actor_kit::{Attached, Attachment, Position, StreamOwner, Unpublished, Unwritten};
+pub use actor_kit::{
+    Attached, Attachment, Follower, Position, StreamOwner, Unpublished, Unwritten,
+};
 
 pub use act_log::{LineFollows, LineStands, Record, Unended};
 pub use caller::{Caller, PageMint, PanelMint, RequestId};
