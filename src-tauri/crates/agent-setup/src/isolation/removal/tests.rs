@@ -56,6 +56,20 @@ fn an_agent_without_a_chat_was_not_used_before() {
 }
 
 #[test]
+fn the_mark_a_start_writes_offers_nothing_to_remove() {
+    let base = TestFolder::new("only-the-mark");
+    let dir = folder_in_use(&base, "claude-acp");
+    put_chat(&dir, "projects/-vault/chat.jsonl");
+    clear_app_folder("claude-acp", &base, BRIEFLY).expect("the folder is cleared");
+
+    std::fs::write(dir.join(NO_COPY_MARK), b"").expect("the mark of the next start");
+    assert!(!kept_for("claude-acp", &base).removable);
+
+    std::fs::write(dir.join("settings.json"), b"{}").expect("the settings of the next chat");
+    assert!(kept_for("claude-acp", &base).removable);
+}
+
+#[test]
 fn only_the_past_chats_stay_in_an_agents_folder() {
     let cases: [(&str, &[&str], &[&str]); 2] = [
         ("claude-acp", &["projects/-vault/chat.jsonl"], &["projects"]),

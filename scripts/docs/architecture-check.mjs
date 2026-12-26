@@ -291,6 +291,15 @@ function takesATurn(command, checks) {
   });
 }
 
+const WINDOW_OR_APP = /\b(?:AppHandle|Webview|WebviewWindow|Window)\b/;
+
+/** Whether the command's signature takes the window or the app, the one reason a shell command stands outside the catalogue. */
+function takesTheWindow(command, checks) {
+  const ofTheApp = appSource(areaCrates(ROOT));
+  const signature = new RegExp(String.raw`\bfn ${command}\b([^{;]*)`);
+  return Object.entries(checks).some(([file, text]) => ofTheApp.test(file) && WINDOW_OR_APP.test(signature.exec(text)?.[1] ?? ''));
+}
+
 /**
  * Lines that joined a list of what the app crate still holds from before the catalogue. The Rust test
  * asks for the line of whatever the code has, so a line typed by hand would satisfy it. `before` is
@@ -318,6 +327,9 @@ export function joinedLines(before, after, checks, parts = {}) {
     ...joined('commands')
       .filter((name) => !takesATurn(name, checks))
       .map((name) => refused('R1', 'commands', name, 'declare it as an operation, `pnpm operation:new`; only a command that takes a repository\'s turn joins, which `--kind=act --changes=repository` writes')),
+    ...(/^shell_commands = \[/m.test(before) ? joined('shell_commands') : [])
+      .filter((name) => !takesTheWindow(name, checks))
+      .map((name) => refused('T16', 'shell_commands', name, 'its signature takes neither the window nor the app, so declare it as an operation, `pnpm operation:new`')),
     ...(hadAreas ? joined('area_edges', underNewNames(was.area_edges, areas)) : []).filter((edge) => !opensNothing(edge)).map((edge) => refused('R17', 'area_edges', edge, 'have the root pass it in, or put what both crates need in a crate below')),
   ];
 }

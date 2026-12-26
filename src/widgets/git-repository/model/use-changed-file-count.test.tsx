@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const gitChangedFileCount = vi.hoisted(() => vi.fn());
 vi.mock("@/shared/lib/git/tauri-git", () => ({ gitChangedFileCount }));
 
+import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
+
 import { refreshChangedFileCount, useChangedFileCount, useKnownChangedFileCount } from "./use-changed-file-count";
 
 describe("useChangedFileCount", () => {
@@ -22,6 +24,16 @@ describe("useChangedFileCount", () => {
 
     gitChangedFileCount.mockResolvedValue(0);
     act(() => void window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(result.current).toBe(0));
+  });
+
+  it("counts again after a commit made elsewhere while the window keeps the focus", async () => {
+    gitChangedFileCount.mockResolvedValue(7);
+    const { result } = renderHook(() => useChangedFileCount("/committed", 1));
+    await waitFor(() => expect(result.current).toBe(7));
+
+    gitChangedFileCount.mockResolvedValue(0);
+    act(() => void lookAtGitAgain());
     await waitFor(() => expect(result.current).toBe(0));
   });
 
