@@ -1,15 +1,18 @@
 //! Who signed a running program: the Security framework's checks, asked by the audit token the kernel
 //! gives, never by a process id or a path.
 
+use std::path::Path;
 use std::ptr::NonNull;
 
 use objc2_core_foundation::{
-    CFArray, CFData, CFDictionary, CFNumber, CFRetained, CFString, CFType, ConcreteType, Type,
+    CFArray, CFData, CFDictionary, CFNumber, CFRetained, CFString, CFType, CFURL, ConcreteType,
+    Type,
 };
 use objc2_security::{
-    SecCSFlags, SecCertificate, SecCode, SecCodeStatus, SecStaticCode, errSecSuccess,
-    kSecCSDynamicInformation, kSecCSSigningInformation, kSecCodeInfoCertificates,
-    kSecCodeInfoIdentifier, kSecCodeInfoStatus, kSecGuestAttributeAudit,
+    SecCSFlags, SecCertificate, SecCode, SecCodeStatus, SecRequirement, SecStaticCode,
+    errSecSuccess, kSecCSDoNotValidateResources, kSecCSDynamicInformation,
+    kSecCSSigningInformation, kSecCodeInfoCertificates, kSecCodeInfoIdentifier, kSecCodeInfoStatus,
+    kSecGuestAttributeAudit, kSecGuestAttributePid,
 };
 
 use crate::macos::peer_token::AuditToken;
@@ -39,17 +42,73 @@ pub(crate) fn signature_of(token: AuditToken) -> Option<CodeSignature> {
     // SAFETY: a constant of the framework, live for as long as the program.
     let audit = unsafe { kSecGuestAttributeAudit };
     let who = CFDictionary::<CFString, CFData>::from_slices(&[audit], &[&*token]);
-    // SAFETY: `who` holds the one attribute with the type macOS asks for; the call fills `code` with an
-    // object the caller owns.
-    let code = created(|code| unsafe {
-        SecCode::copy_guest_with_attributes(
-            None,
-            Some(who.as_opaque()),
-            SecCSFlags::DefaultFlags,
-            code,
-        )
+    signature(&*running(who.as_opaque())?)
+}
+
+/// Whether macOS finds the program with this number unbroken and `requirement` true of it. The number
+/// alone names nothing for long: the caller sees to that.
+pub(crate) fn meets(pid: u32, requirement: &SecRequirement) -> bool {
+    let Ok(pid) = i32::try_from(pid) else {
+        return false;
+    };
+    // SAFETY: a constant of the framework, live for as long as the program.
+    let number = unsafe { kSecGuestAttributePid };
+    let who =
+        CFDictionary::<CFString, CFNumber>::from_slices(&[number], &[&*CFNumber::new_i32(pid)]);
+    running(who.as_opaque()).is_some_and(|code| {
+        // SAFETY: both objects are live.
+        let valid = unsafe { code.check_validity(SecCSFlags::NoNetworkAccess, Some(requirement)) };
+        valid == errSecSuccess
+    })
+}
+
+/// `who` holds one attribute with the type macOS asks for.
+fn running(who: &CFDictionary) -> Option<CFRetained<SecCode>> {
+    // SAFETY: the dictionary is live and as this function asks for; the call fills `code` with an object
+    // the caller owns.
+    created(|code| unsafe {
+        SecCode::copy_guest_with_attributes(None, Some(who), SecCSFlags::DefaultFlags, code)
+    })
+}
+
+/// The program or bundle at `path`, if its signature is unbroken as far as it can be told without reading
+/// every file beside the program.
+pub(crate) fn on_disk(path: &Path) -> Option<CFRetained<SecStaticCode>> {
+    let place = CFURL::from_file_path(path)?;
+    let code = created(|code| {
+        // SAFETY: the place is live, and the call fills `code` with an object the caller owns.
+        unsafe { SecStaticCode::create_with_path(&place, SecCSFlags::DefaultFlags, code.cast()) }
     })?;
-    signature(&code)
+    is_valid(&code, None).then_some(code)
+}
+
+pub(crate) fn is_valid(code: &SecStaticCode, requirement: Option<&SecRequirement>) -> bool {
+    let flags = SecCSFlags::from_bits_retain(kSecCSDoNotValidateResources);
+    // SAFETY: both objects are live.
+    unsafe {
+        code.check_validity(flags | SecCSFlags::NoNetworkAccess, requirement) == errSecSuccess
+    }
+}
+
+/// What macOS itself goes by to call a later version the same program.
+pub(crate) fn designated_requirement(code: &SecStaticCode) -> Option<String> {
+    let requirement: CFRetained<SecRequirement> = created(|made| {
+        // SAFETY: the code is live, and the call fills `made` with an object the caller owns.
+        unsafe { SecCode::copy_designated_requirement(code, SecCSFlags::DefaultFlags, made) }
+    })?;
+    let text: CFRetained<CFString> = created(|text| {
+        // SAFETY: the requirement is live, and the call fills `text` with a text the caller owns.
+        unsafe { requirement.copy_string(SecCSFlags::DefaultFlags, text.cast()) }
+    })?;
+    Some(text.to_string())
+}
+
+pub(crate) fn requirement(text: &str) -> Option<CFRetained<SecRequirement>> {
+    let text = CFString::from_str(text);
+    created(|made| {
+        // SAFETY: the text is live, and the call fills `made` with an object the caller owns.
+        unsafe { SecRequirement::create_with_string(&text, SecCSFlags::DefaultFlags, made) }
+    })
 }
 
 fn signature(code: &SecCode) -> Option<CodeSignature> {

@@ -34,8 +34,8 @@ rustix = { version = "1", default-features = false, features = ["std", "fs", "pr
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Who signed a running program, as macOS judges it; the copies the app already links.
-objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFData", "CFDictionary", "CFNumber", "CFString"] }
-objc2-security = { version = "0.3", default-features = false, features = ["std", "CSCommon", "SecBase", "SecCertificate", "SecCode"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFData", "CFDictionary", "CFNumber", "CFString", "CFURL"] }
+objc2-security = { version = "0.3", default-features = false, features = ["std", "CSCommon", "SecBase", "SecCertificate", "SecCode", "SecRequirement", "SecStaticCode"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # A process's creation time, and the job a started tree is held in (`CreateJobObjectW` takes
