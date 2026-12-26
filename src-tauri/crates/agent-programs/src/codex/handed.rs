@@ -11,6 +11,10 @@ use super::toml_words::{key, value};
 /// that text is the same in every run.
 pub(super) const FOLDER_VARIABLE: &str = "ATLAS_RUN_FOLDER";
 
+/// What a report says under an approval policy of `never`. By itself Codex then asks nobody, so its judge gives
+/// this to the hook to refuse by where Atlas does not answer.
+const REPORTS_THAT_NOBODY_IS_ASKED: &str = r#""permission_mode":"bypassPermissions""#;
+
 const TOLD: [&str; 6] = [
     "SessionStart",
     "UserPromptSubmit",
@@ -81,6 +85,8 @@ fn command(line: &HookLine, way: HookWay) -> String {
     if way == HookWay::Judges {
         command.push(' ');
         command.push_str(&quoted(refusal));
+        command.push(' ');
+        command.push_str(&quoted(REPORTS_THAT_NOBODY_IS_ASKED));
     }
     command
 }

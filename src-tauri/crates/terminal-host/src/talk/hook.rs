@@ -30,16 +30,18 @@ pub(super) const SHELL: &str = "/bin/zsh";
 ///
 /// One that `judges` holds its call back wherever Atlas does not answer, as long as the file of the limits is
 /// there: until the folder was looked at, it counts as there. It says back that it read the answer, since one
-/// that gave up before lets its call go.
+/// that gave up before lets its call go. It may be told what a report says of an agent that asks nobody by
+/// itself: such a call is held back as well where Atlas does not answer, whatever the limits.
 const HOOK: &str = r#"exec 2>/dev/null; trap '' PIPE; unset EPOCHREALTIME EPOCHSECONDS epochtime sysparams errnos
-atlas_quit() { (( atlas_held )) && print -r -- "$atlas_refusal"; exec /bin/cat >/dev/null }
+atlas_look() { [[ -z $atlas_unasked || $1 = *"$atlas_unasked"* ]] || atlas_held=0; atlas_unasked= }
+atlas_quit() { [[ -n $atlas_unasked ]] && atlas_look "$(/bin/cat)"; (( atlas_held )) && print -r -- "$atlas_refusal"; exec /bin/cat >/dev/null }
 atlas_miss() { print -r -- $atlas_at >>not-heard; atlas_quit }
-atlas_way=$2; atlas_refusal=$3; atlas_held=0; [[ $atlas_way = judges ]] && atlas_held=1; [[ -n $1 ]] && cd -q -- "$1" || atlas_quit; [[ -e limit ]] || atlas_held=0; atlas_clock='%D{%s.%6.}'; atlas_at=${(%)atlas_clock}
+atlas_way=$2; atlas_refusal=$3; atlas_held=0; [[ $atlas_way = judges ]] && atlas_held=1; [[ -n $1 ]] && cd -q -- "$1" || atlas_quit; if [[ -e limit ]]; then atlas_unasked=; else atlas_unasked=$4; [[ -n $4 ]] || atlas_held=0; fi; atlas_clock='%D{%s.%6.}'; atlas_at=${(%)atlas_clock}
 zmodload zsh/datetime zsh/net/socket zsh/system zsh/zselect || atlas_miss; atlas_at=$EPOCHREALTIME
 atlas_put() { zselect -t 100 -w $atlas_to && syswrite -o $atlas_to -- "$1" || atlas_miss }
-atlas_parts=(); if [[ $atlas_way = asks ]]; then
+atlas_parts=(); if [[ $atlas_way = asks || -n $atlas_unasked ]]; then
 while sysread -s 65536 atlas_part; do atlas_parts+=("$atlas_part"); done
-case ${(j::)atlas_parts} in (*'"agent_id":'*) atlas_way=says ;; esac; fi
+case $atlas_way${(j::)atlas_parts} in (asks*'"agent_id":'*) atlas_way=says ;; esac; atlas_look "${(j::)atlas_parts}"; fi
 zsocket talk || atlas_miss; atlas_to=$REPLY; atlas_put "$atlas_way $atlas_at"$'\n'
 setopt no_multibyte; for atlas_part in "${atlas_parts[@]}"; do while [[ -n $atlas_part ]]; do
 atlas_put "${atlas_part[1,2048]}"; atlas_part=${atlas_part[2049,-1]}; done; done

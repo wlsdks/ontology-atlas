@@ -112,7 +112,7 @@ pub enum IsJudged {
 }
 
 /// The shell that reports, and what it is given: `-fc`, the script, a name for it, and then the three after
-/// it. The report comes on its input.
+/// it. One that judges may be given one more: the words of a report that say its agent asks nobody by itself. The report comes on its input.
 pub struct HookLine {
     pub shell: &'static str,
     pub script: &'static str,

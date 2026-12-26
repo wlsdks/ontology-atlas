@@ -367,6 +367,28 @@ fn a_limited_call_is_refused_where_nobody_judges_it_in_time() {
 }
 
 #[test]
+fn a_call_that_codex_asks_nobody_about_goes_where_atlas_answers() {
+    let scene = Scene::new(ByName::default());
+    scene.prompt("write");
+    let hooks = hooks(&Codex, scene.folder.path(), IsJudged::Yes).unwrap();
+    let command = hooks[BEFORE_A_CALL][0]["hooks"][0]["command"].as_str();
+    let mut hook = Command::new("/bin/sh")
+        .args(["-c", command.unwrap()])
+        .env("ATLAS_RUN_FOLDER", scene.folder.path())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut long = call("a", "Write");
+    long["tool_input"]["content"] = json!("x".repeat(200_000));
+    let mut input = hook.stdin.take().unwrap();
+    input.write_all(long.to_string().as_bytes()).unwrap();
+    drop(input);
+    assert_eq!(said(hook), None);
+    until("heard", || scene.step("a").is_some());
+}
+
+#[test]
 fn the_hook_of_a_call_blocks_where_it_fails_and_no_other_does() {
     for program in [&ClaudeCode as &dyn TalkProgram, &Codex] {
         let hooks = hooks(program, Path::new("/run"), IsJudged::Yes).unwrap();
