@@ -121,6 +121,11 @@ export type Field = { name: string,
  */
 value: string, };
 
+/**
+ * Only the terminal takes the answer, and nothing else of the conversation begins before it.
+ */
+export type FirstQuestion = "trusts-the-folder" | "lets-hooks-run" | "another";
+
 export type FixCommands = "in-a-sandbox" | "each-asks";
 
 export type GivenAnswer = { "kind": "allow-once", } | { "kind": "allow-as-offered", offer: number, } | { "kind": "refuse", reason: string, } | { "kind": "choose", picked: Array<Array<string>>, };
@@ -361,7 +366,7 @@ export type StepState = "runs" | "done" | "failed" | "refused" | "stopped" | "no
 
 export type StopState = "asked" | "not-told";
 
-export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "step-judged", id: ItemKey, heldBack: WhyHeldBack | null, notes: Array<WriteNote>, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "has-unheard-past" } | { "kind": "runs-with", runsWith: RunsWith, } | { "kind": "not-begun", why: WhyNotBegun, } | { "kind": "sending", message: SentMessage | null, } | { "kind": "sending-became", state: SentState, } | { "kind": "stopping", stopping: StopState | null, };
+export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "step-judged", id: ItemKey, heldBack: WhyHeldBack | null, notes: Array<WriteNote>, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "asks-first", asks: FirstQuestion | null, } | { "kind": "has-unheard-past" } | { "kind": "runs-with", runsWith: RunsWith, } | { "kind": "not-begun", why: WhyNotBegun, } | { "kind": "sending", message: SentMessage | null, } | { "kind": "sending-became", state: SentState, } | { "kind": "stopping", stopping: StopState | null, };
 
 export type TalkConversation = { "kind": "new", } | { "kind": "goes-on",
 /**
@@ -510,7 +515,11 @@ undo: TurnUndo | null, };
 /**
  * A conversation as it is now: every [`TalkChange`] taken in its order.
  */
-export type TalkView = { hears: Hears, lastHeardAt: Moment | null, stands: TalkStanding, runsWith: RunsWith,
+export type TalkView = { hears: Hears, lastHeardAt: Moment | null,
+/**
+ * What the program waits for in its terminal before it begins. Nothing of the conversation was heard then.
+ */
+asksFirst: FirstQuestion | null, stands: TalkStanding, runsWith: RunsWith,
 /**
  * Why no agent ever came to run here.
  */

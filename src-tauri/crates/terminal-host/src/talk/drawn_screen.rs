@@ -6,10 +6,11 @@ use std::num::NonZeroU16;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 
+use agent_talk::FirstQuestion;
 use agent_talk::program::{Escape, InputLine, Look, TalkProgram};
 use vt100::Parser;
 
-use super::drawn_line::input_line;
+use super::drawn_line::{first_question, input_line};
 use crate::Size;
 use crate::history::History;
 
@@ -110,6 +111,15 @@ impl Drawn {
 
     pub(crate) fn look(&self) -> Look {
         self.input_line().map_or(Look::NotFound, |line| line.look)
+    }
+
+    /// What stands there in the place of an input line, where that is a question.
+    pub(crate) fn first_question(&self) -> Option<FirstQuestion> {
+        if self.look() != Look::Menu {
+            return None;
+        }
+        let (screen, program) = (self.whole()?.screen(), self.program?);
+        catch_unwind(AssertUnwindSafe(|| first_question(program, screen))).ok()
     }
 
     /// How many rows below the input line look like a list to choose from.

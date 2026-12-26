@@ -6,7 +6,8 @@
 //! notes. Its lists begin the chosen row with the same sign, and what it offers for a word stands above the
 //! line. It was held against no Codex that ran.
 
-use agent_talk::program::{DrawnCell, DrawnRow, Escape, InputLine, Look};
+use agent_talk::FirstQuestion;
+use agent_talk::program::{DrawnCell, DrawnRow, Escape, InputLine, Look, in_one_line};
 
 const PROMPT: &str = "› ";
 /// Above so many letters Codex draws a mark in the place of what is pasted.
@@ -29,6 +30,20 @@ const MOST_NOTES: usize = 3;
 const STOPS: &str = "esc to interrupt";
 /// Of a line with the keys of vi, where an Escape leaves the mode first.
 const LEFT_BY_ESCAPE: [&str; 3] = ["INSERT", "REPLACE", "esc twice to interrupt"];
+
+const ASKS_FOR_TRUST: &str = "trust the contents of this directory";
+const ASKS_OF_HOOKS: &str = "Hooks need review";
+
+pub(super) fn first_question(rows: &[DrawnRow<'_>]) -> FirstQuestion {
+    let drawn = in_one_line(rows);
+    if drawn.contains(ASKS_FOR_TRUST) {
+        FirstQuestion::TrustsTheFolder
+    } else if drawn.contains(ASKS_OF_HOOKS) {
+        FirstQuestion::LetsHooksRun
+    } else {
+        FirstQuestion::Another
+    }
+}
 
 pub(super) fn input_line(rows: &[DrawnRow<'_>]) -> InputLine {
     let texts: Vec<String> = rows.iter().map(DrawnRow::text).collect();
@@ -131,7 +146,7 @@ mod tests {
     use super::*;
 
     /// A letter between two `~` is dim.
-    fn read(screen: &[&str]) -> InputLine {
+    fn read<T>(screen: &[&str], reads: fn(&[DrawnRow<'_>]) -> T) -> T {
         let rows: Vec<Vec<(String, bool)>> = screen
             .iter()
             .map(|row| {
@@ -159,11 +174,11 @@ mod tests {
                 DrawnRow(cells.collect())
             })
             .collect();
-        input_line(&rows)
+        reads(&rows)
     }
 
     fn look(screen: &[&str]) -> Look {
-        read(screen).look
+        read(screen, input_line).look
     }
 
     /// The rows are those of Codex's own snapshots.
@@ -224,6 +239,24 @@ mod tests {
     }
 
     #[test]
+    fn its_first_questions_are_told_apart_however_narrow_they_are_drawn() {
+        let asks = |screen: &[&str]| read(screen, first_question);
+        let trust = [
+            "  Do you trust the contents of",
+            "  this directory?",
+            "",
+            "› 1. Yes, continue",
+            "  2. No, quit",
+        ];
+        assert_eq!(look(&trust), Look::Menu);
+        assert_eq!(asks(&trust), FirstQuestion::TrustsTheFolder);
+        let hooks = ["  Hooks need", "  review", "", "› 1. Review hooks"];
+        assert_eq!(asks(&hooks), FirstQuestion::LetsHooksRun);
+        let sign_in = ["  Sign in", "› 1. Sign in with ChatGPT"];
+        assert_eq!(asks(&sign_in), FirstQuestion::Another);
+    }
+
+    #[test]
     fn a_list_that_is_offered_above_the_line_is_a_menu() {
         for offered in [
             &[
@@ -266,7 +299,7 @@ mod tests {
     fn an_escape_stops_a_turn_only_where_codex_says_so_itself() {
         let escape = |status: &str, note: &str| {
             let screen = [status, "", "› ~Ask Codex to do anything~", "", note];
-            read(&screen).escape
+            read(&screen, input_line).escape
         };
         let working = "• Working (0s • esc to interrupt)";
         assert_eq!(escape(working, "  ~default~"), Escape::StopsTheTurn);

@@ -3,7 +3,7 @@
 
 use agent_programs::Codex;
 use agent_talk::program::Settings;
-use agent_talk::{SessionName, TurnLimit, WhyNotBegun};
+use agent_talk::{FirstQuestion, SessionName, TurnLimit, WhyNotBegun};
 use serde_json::{Value, json};
 use turn_engine::Hears;
 
@@ -45,6 +45,10 @@ pub(super) fn reported(event: &str, beside: &Value) -> Value {
     report
 }
 
+fn asks_first(panel: &Panel) -> Option<FirstQuestion> {
+    panel.heard.talk.lock().unwrap().view().asks_first
+}
+
 fn hears(panel: &Panel) -> Hears {
     panel.heard.talk.lock().unwrap().view().hears
 }
@@ -56,9 +60,12 @@ fn what_the_person_trusted_once_holds_for_the_next_run_too() {
         panel.reports(&[reported("SessionStart", &json!({ "source": "startup" }))]);
         let id = panel.open(of_codex("look"));
         panel.told("asks");
+        let asks = || asks_first(&panel) == Some(FirstQuestion::LetsHooksRun);
+        until("the question", asks, String::new);
         assert_eq!(hears(&panel), Hears::NotYet, "{shell}");
         fs::write(panel.home().join("answers"), "trust").unwrap();
         until("a word", || hears(&panel) == Hears::Yes, String::new);
+        assert_eq!(asks_first(&panel), None);
         assert_eq!(
             panel.told("answer-0"),
             "",
@@ -89,11 +96,13 @@ fn a_person_who_trusts_no_hook_has_their_codex_and_the_panel_hears_nothing() {
     let panel = panel("/bin/zsh");
     fs::write(panel.home().join("answers"), "continue").unwrap();
     let id = panel.open(of_codex("look"));
+    panel.told("asks");
     let since = Instant::now();
     while hears(&panel) == Hears::NotYet && since.elapsed() < PATIENCE * 2 {
         thread::sleep(LOOK_GAP);
     }
     assert_eq!(hears(&panel), Hears::Nothing);
+    assert_eq!(asks_first(&panel), None);
     assert_eq!(args(&panel.seen()).last(), Some(&"look"));
     let screen = panel.desk.watch(&id);
     screen.wait_for("Ask Codex to do anything");

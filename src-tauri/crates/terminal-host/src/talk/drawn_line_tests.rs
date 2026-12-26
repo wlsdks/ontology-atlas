@@ -25,6 +25,30 @@ fn look_at(text: &str) -> Look {
     drawn(text.replace('\n', "\r\n").as_bytes()).look()
 }
 
+#[test]
+fn the_question_of_trust_is_told_from_any_other_menu() {
+    let asks = |text: &str| drawn(text.replace('\n', "\r\n").as_bytes()).first_question();
+    let trust = FirstQuestion::TrustsTheFolder;
+    for (screen, question) in [
+        (
+            " ❯ 1. Yes, I trust\n      this folder\n   2. No, exit",
+            Some(trust),
+        ),
+        (
+            " Do you trust the files in this folder?\n ❯ 1. Yes, proceed",
+            Some(trust),
+        ),
+        (
+            " Choose the text style\n ❯ 1. Dark mode",
+            Some(FirstQuestion::Another),
+        ),
+        ("trust this folder", None),
+        (&framed("❯ do I trust this folder"), None),
+    ] {
+        assert_eq!(asks(screen), question, "{screen}");
+    }
+}
+
 fn framed(line: &str) -> String {
     let rule = "─".repeat(80);
     format!("● said\n\n{rule}\n{line}\n{rule}\n  ? for shortcuts")

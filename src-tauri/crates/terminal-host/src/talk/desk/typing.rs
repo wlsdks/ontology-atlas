@@ -13,7 +13,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use agent_talk::program::{Escape, Look, TalkProgram};
-use agent_talk::{ItemKey, SaidAt, Sending, TurnLimit, WhyNotEntered};
+use agent_talk::{FirstQuestion, ItemKey, SaidAt, Sending, TurnLimit, WhyNotEntered};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
 use super::{Come, Door, HookDoor, Listening, Stands, Told, Way, locked};
@@ -316,8 +316,16 @@ impl HookDoor {
 
     /// Its input line stands there, and no hook told a thing.
     pub(crate) fn tells_nothing(&self) {
+        self.tells_of_the_start(Told::Nothing);
+    }
+
+    pub(crate) fn asks_first(&self, asks: Option<FirstQuestion>) {
+        self.tells_of_the_start(Told::AsksFirst(asks));
+    }
+
+    fn tells_of_the_start(&self, told: Told) {
         let now = SaidAt::from(SystemTime::now());
-        locked(&self.door).news.told.push((now, Told::Nothing));
+        locked(&self.door).news.told.push((now, told));
         self.shared.wake();
     }
 

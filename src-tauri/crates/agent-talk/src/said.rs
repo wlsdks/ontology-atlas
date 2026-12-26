@@ -162,6 +162,8 @@ pub enum Said {
     },
     /// The agent runs and tells nothing, as where its hooks are switched off.
     TellsNothing,
+    /// What the program asks in its terminal before it begins. `None` once that stands there no more.
+    AsksFirst(Option<FirstQuestion>),
     /// Under which name another run can go on with what was said. `None` while nothing was said, as after it
     /// was cleared.
     GoesOnAs {
@@ -193,6 +195,18 @@ pub enum Said {
     Gone,
     /// The agent may go on, and nothing it says is heard from here on.
     HeardNoMore,
+}
+
+/// Only the terminal takes the answer, and nothing else of the conversation begins before it.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FirstQuestion {
+    /// Whether the person trusts what is in the folder.
+    TrustsTheFolder,
+    /// Whether the hooks by which Atlas hears the agent may run.
+    LetsHooksRun,
+    /// One that Atlas does not know, as of a sign-in.
+    Another,
 }
 
 /// Whether anything was said in the conversation before the agent opened it.

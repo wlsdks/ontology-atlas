@@ -40,6 +40,11 @@ note("seen", $told->encode({ args => [@ARGV], env => {%ENV}, folder => $folder,
   settings => decode_json(held($settings)), servers => decode_json(held($after{"--mcp-config"})),
   instructions => scalar(held("$folder/instructions.txt")) }));
 exit 1 if $after{"--resume"} && -e "$home/resumes-nothing";
+if (-e "$home/asks-first") {
+  $| = 1; binmode STDOUT, ":utf8";
+  print "\x{2500}" x 80, "\r\n Quick safety check: is this a folder you trust?\r\n\r\n \x{276f} 1. Yes, I trust this folder\r\n   2. No, exit\r\n";
+  sleep 0.01 while -e "$home/asks-first";
+}
 my $session = $after{"--resume"} // $after{"--session-id"};
 my $hooks = decode_json(held($settings))->{hooks};
 my $answers = 0;
@@ -226,6 +231,17 @@ impl PanelDesk {
         let mut next = self.going_on(with);
         next["conversation"]["shownIn"] = terminal.clone();
         next
+    }
+
+    /// Whether each agent that opens from here on asks first whether the person trusts the folder. Where it
+    /// did, the ones that wait are told yes.
+    pub(in crate::compositions::task_asks) fn knows_the_folder(&self, is_known: bool) {
+        let asks = self.root.join("home/asks-first");
+        if is_known {
+            fs::remove_file(asks).unwrap();
+        } else {
+            fs::write(asks, "").unwrap();
+        }
     }
 
     pub(in crate::compositions::task_asks) fn runs_elsewhere(&self, session: &str) {

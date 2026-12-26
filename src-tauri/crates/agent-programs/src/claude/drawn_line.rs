@@ -3,7 +3,8 @@
 //! It knows one drawing: between two rules a line that begins with `❯`, and under it lines that are
 //! indented. That is held against no recording of Claude Code yet, only against drawings made up here.
 
-use agent_talk::program::{DrawnCell, DrawnRow, Escape, InputLine, Look};
+use agent_talk::FirstQuestion;
+use agent_talk::program::{DrawnCell, DrawnRow, Escape, InputLine, Look, in_one_line};
 
 const PROMPT: &str = "❯";
 const RULE: &str = "────────";
@@ -33,6 +34,18 @@ fn is_paste_mark(words: &str) -> bool {
             is_number(number) && lines.is_some_and(is_number)
         }
     })
+}
+
+/// Those of its versions so far.
+const ASKS_FOR_TRUST: [&str; 2] = ["trust this folder", "trust the files in this folder"];
+
+pub(super) fn first_question(rows: &[DrawnRow<'_>]) -> FirstQuestion {
+    let drawn = in_one_line(rows);
+    if ASKS_FOR_TRUST.iter().any(|words| drawn.contains(words)) {
+        FirstQuestion::TrustsTheFolder
+    } else {
+        FirstQuestion::Another
+    }
 }
 
 /// Whether nothing the person typed is here: all of it is dim, and the cursor may stand on its first
