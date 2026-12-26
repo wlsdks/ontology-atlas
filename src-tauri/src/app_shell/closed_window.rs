@@ -114,6 +114,7 @@ struct Standing {
     left: Option<Left>,
     /// macOS opened Atlas at login, and nobody asked for a window yet.
     is_unopened: bool,
+    kept_choices: Option<Choices>,
     /// WebKit's processes that served the page.
     helpers: Vec<ProcessKey>,
 }
@@ -155,6 +156,12 @@ impl Standing {
             ends_with_window: self.said.ends_with_window,
             tells_of_waits: self.said.tells_of_waits,
         }
+    }
+
+    /// Whether they differ from what was last kept in this run. The first page's are always new.
+    fn has_new_choices(&mut self) -> bool {
+        let now = Some(self.choices());
+        std::mem::replace(&mut self.kept_choices, now) != now
     }
 
     /// Whether something would be cut off with the page.
@@ -216,6 +223,8 @@ type HasFolder<R> = fn(&AppHandle<R>) -> bool;
 
 pub(crate) struct ClosedWindow<R: Runtime = tauri::Wry> {
     standing: Mutex<Standing>,
+    /// Held while the choices are written, so that the last ones said are the ones that stay.
+    keeping: Mutex<()>,
     has_folder: HasFolder<R>,
 }
 
@@ -223,6 +232,7 @@ impl<R: Runtime> ClosedWindow<R> {
     pub(crate) fn new(has_folder: HasFolder<R>) -> Self {
         Self {
             standing: Mutex::default(),
+            keeping: Mutex::default(),
             has_folder,
         }
     }
@@ -370,24 +380,34 @@ pub(crate) fn page_loads<R: Runtime>(app: &AppHandle<R>) {
 pub(crate) fn page_said<R: Runtime>(app: &AppHandle<R>, said: Said) {
     let closed = app.state::<ClosedWindow<R>>();
     let mut standing = closed.standing();
-    let before = standing.choices();
     standing.hear(said);
-    let (page, choices) = (standing.page, standing.choices());
+    let page = standing.page;
+    let is_news = standing.has_new_choices();
     drop(standing);
-    if choices != before {
-        keeps(app, choices);
+    if is_news {
+        keeps_choices(app);
     }
     if let Page::Hidden(number) = page {
         goes_if_done(app, number);
     }
 }
 
-fn keeps<R: Runtime>(app: &AppHandle<R>, choices: Choices) {
+fn keeps_choices<R: Runtime>(app: &AppHandle<R>) {
+    // A run that checks the app has a page of its own, which speaks for nobody.
+    if std::env::var_os(crate::WEBVIEW_VERIFY_ENV).is_some() {
+        return;
+    }
     let app = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let Ok(app_data) = app.path().app_data_dir() else {
             return;
         };
+        let closed = app.state::<ClosedWindow<R>>();
+        let _in_turn = closed
+            .keeping
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let choices = closed.standing().choices();
         if let Err(error) = kept_choices::keep(&app_data, choices) {
             log::warn!("closed window: what was chosen for it could not be kept: {error}");
         }
@@ -670,6 +690,32 @@ mod tests {
         assert_eq!(standing.choices(), choices, "no page said them yet");
         assert!(standing.is_asked_for(false).is_some(), "a window is made");
         assert_eq!(standing.page, Page::Shown);
+    }
+
+    #[test]
+    fn a_page_s_first_choices_are_kept_and_then_only_changes() {
+        let mut standing = Standing::default();
+        standing.starts_unopened(Choices::default());
+        assert!(standing.has_new_choices(), "the file may say otherwise");
+        assert!(!standing.has_new_choices());
+        standing.said.tells_of_waits = true;
+        assert!(standing.has_new_choices());
+    }
+
+    /// Making a window needs a live event loop, so the ways to one at a start are pinned in code.
+    #[test]
+    fn a_start_at_login_makes_no_window_and_a_checked_run_keeps_its_own_storage() {
+        let app: String = include_str!("../lib.rs").split_whitespace().collect();
+        for road in [
+            "ifstarts_without_a_window()||is_login{app_shell::closed_window::starts_unopened(app.handle());}else{app_shell::closed_window::makes_first_window(app.handle())?;}",
+            "if!app_shell::closed_window::is_unopened(app.handle()){show_main_window(app.handle());}",
+            "RunEvent::Readyif!app_shell::closed_window::is_unopened(app_handle)=>{",
+        ] {
+            assert!(app.contains(road), "{road} is gone from the app");
+        }
+        assert_eq!(app.matches("makes_first_window(").count(), 1);
+        let isolates = app.find("isolate_verify_webview_storage(context");
+        assert!(isolates.is_some() && isolates < app.find("make_no_window(context"));
     }
 
     #[test]

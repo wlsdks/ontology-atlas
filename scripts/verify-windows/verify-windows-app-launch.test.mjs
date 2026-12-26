@@ -28,7 +28,7 @@ const payloadLine = ({ markers, ...overrides } = {}) => {
   return `[ontology-atlas-webview-verify] ${JSON.stringify(JSON.stringify(payload))}`;
 };
 const GRANT = `[ontology-atlas-verify-vault] root=${VAULT} granted=true`;
-const STATE = "[ontology-atlas-window-verify] state_plugin=disabled";
+const STATE = "[ontology-atlas-webview-storage] mode=incognito windows=1\n[ontology-atlas-window-verify] state_plugin=disabled";
 const ARRIVED = `[ontology-atlas-verify-route] route=${ROUTE} arrived=true attempts=3`;
 const output = (...lines) => `${lines.join("\r\n")}\r\n`;
 const problemsOf = (...lines) => launchProblems(output(...lines), { route: ROUTE, vault: VAULT });

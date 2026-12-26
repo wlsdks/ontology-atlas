@@ -79,6 +79,19 @@ export function validateWindowStatePluginIsolation(launchStdout) {
   return null;
 }
 
+const ISOLATED_STORAGE_PREFIX = "[ontology-atlas-webview-storage] mode=incognito windows=";
+
+/** A checked page plants a folder in its storage, so a window that opened the person's own would overwrite their folder list. */
+export function validateStorageIsolation(launchStdout) {
+  const counts = String(launchStdout ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith(ISOLATED_STORAGE_PREFIX))
+    .map((line) => Number(line.slice(ISOLATED_STORAGE_PREFIX.length)));
+  if (counts.length > 0 && counts.every((count) => count > 0)) return null;
+  return "app did not say that its window keeps a storage of its own; the run may have read and overwritten the person's own folder list";
+}
+
 const FIXTURE_VAULT_GRANT_PREFIX = "[ontology-atlas-verify-vault] ";
 
 /**
@@ -186,6 +199,8 @@ export function validateWebviewVerifyPayload(payload, {
   // window-state plugin restore geometry taints the very numbers the size checks
   // would otherwise report as evidence, and the cause must be named first.
   if (typeof launchStdout === "string") {
+    const storageError = validateStorageIsolation(launchStdout);
+    if (storageError) return storageError;
     const windowStatePluginError = validateWindowStatePluginIsolation(launchStdout);
     if (windowStatePluginError) return windowStatePluginError;
   }

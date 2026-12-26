@@ -151,10 +151,15 @@ pub(super) fn says_what_stays(app: &AppHandle, is_first: bool, kept: Kept) -> bo
 pub(super) fn says_it_opens_with_mac<R: Runtime>(app: &AppHandle<R>) {
     let locale = native_tray_locale(&preferred_languages(), &APP_LOCALES);
     let text = words::Phrase::OpensWithMac.say(Language::of(locale));
-    if let Some(tray) = app.tray_by_id(NATIVE_TRAY_ID)
-        && let Err(error) = one_line::shows(app, &tray, text, one_line::READ_TWICE)
-    {
-        log::warn!("menu bar: it was not said that Atlas opens with the Mac: {error}");
+    let Some(tray) = app.tray_by_id(NATIVE_TRAY_ID) else {
+        return;
+    };
+    match one_line::shows(app, &tray, text, one_line::READ_TWICE) {
+        Ok(true) => {}
+        Ok(false) => log::warn!("menu bar: no room to say that Atlas opens with the Mac"),
+        Err(error) => {
+            log::warn!("menu bar: it was not said that Atlas opens with the Mac: {error}");
+        }
     }
 }
 

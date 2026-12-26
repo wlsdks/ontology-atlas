@@ -8,14 +8,15 @@ import { SettingsRow } from '../settings-primitives';
 export function OpensWithMacRow() {
   const t = useTranslations('settingsScreen');
   const tMenu = useTranslations('nav.settingsMenu');
-  const [state, turn] = useOpensWithMac();
-  if (state === null || state === 'notHere') return null;
+  const { state, isRefused, turn } = useOpensWithMac();
+  if (state === null || state === 'not-here') return null;
+  const refusal = isRefused ? 'opensWithMacRefused' : 'opensWithMacCaption';
   return (
     <SettingsRow
       settingId="opens-with-mac"
       testId="app-settings-opens-with-mac"
       label={t('opensWithMacLabel')}
-      caption={t(state === 'turnedOffInSettings' ? 'opensWithMacTurnedOff' : 'opensWithMacCaption')}
+      caption={t(state === 'turned-off-in-settings' ? 'opensWithMacTurnedOff' : refusal)}
       control={
         <SegmentedControl
           ariaLabel={t('opensWithMacLabel')}

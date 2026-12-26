@@ -91,7 +91,7 @@ One day, with an 8 or 16 GB Mac beside the owner's if there is one. Nothing is s
 1. **At rest is one process.** Given a start at login, when 3 minutes have passed, then no WebKit process belongs to Atlas and the first row holds. *`pnpm perf:app-open -- --rest`, new, in the built app.*
 2. **Closed is as light as never opened.** Given a window with 2,000 documents, when it is closed and 60 s pass, then the first row holds, and opening it again shows the same place and the same unsent words. *The same run, new.*
 3. **At work.** Given three sessions that work for 10 minutes and stop twice each, then the second row holds and each wait shows within 12 s. *Scripted sessions, new.*
-4. **A schedule still runs.** Given a schedule due in 5 minutes and no window, then it runs within a minute of its time and the first row holds 60 s later. *Built app, new.*
+4. **A schedule still runs.** Given a schedule due in 5 minutes and no window, then it runs within a minute of its time and the first row holds 60 s later. *Built app, new.* After a start at login it is not met until the window was opened once: the page alone knows what is due.
 5. **It cannot creep back.** From the pull request that ships staying on, the release check on `macos-15` starts the built app at rest and stops the release over 60 MB, over 0.1% or with a WebKit process; a test on every pull request fails when the start at login makes a page or adds a fixed clock.
    The full table runs on the owner's Mac before a release, as the other budgets do. *New rows in `scripts/perf/budgets.json`.*
 

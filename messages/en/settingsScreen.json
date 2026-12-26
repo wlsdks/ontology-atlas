@@ -37,7 +37,8 @@
     "quit": "Quit Atlas"
   },
   "opensWithMacLabel": "Open when you log in",
-  "opensWithMacCaption": "With no window, in the menu bar, so you see when a session needs you.",
+  "opensWithMacCaption": "With no window, in the menu bar, so you see when a session needs you. Schedules run once you open the window.",
   "opensWithMacTurnedOff": "It is turned off in System Settings. Press On to open that page.",
+  "opensWithMacRefused": "macOS did not take this. Look in System Settings › General › Login Items.",
   "opensWithMacKeywords": "login, startup, start, launch, menu bar, automatically"
 }
