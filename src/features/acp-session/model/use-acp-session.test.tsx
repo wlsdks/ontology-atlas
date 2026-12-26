@@ -195,7 +195,8 @@ beforeEach(() => { writeRule.reset(); writeRule.placed = 'elsewhere'; });
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { snapshotPermissionRequest } from './permissions/ask-permission';
 import { HOLDS, writeRule } from '@/tests/helpers/write-rule-stand-in';
-import { TEXT_DRAW_MS, TURN_STOP_GRACE_MS, useAcpSession } from './use-acp-session';
+import { TEXT_DRAW_MS } from './conversation/use-drawn-events';
+import { TURN_STOP_GRACE_MS, useAcpSession } from './use-acp-session';
 import { unavailableTaskBaseline } from './tauri-task-baseline';
 
 describe('queued permission identity', () => {

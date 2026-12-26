@@ -185,6 +185,20 @@ describe('a panel over Claude Code in a terminal', () => {
     await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'q', answer: { kind: 'choose', picked: [['Right']] }, by: 'person' }]));
   });
 
+  it('takes a plan by its own words, and says on Enter that the question comes first', async () => {
+    const talk = await working();
+    await act(async () => talk.ask('p', { kind: 'plan', plan: 'Read, then write.' }));
+    expect(await screen.findByTestId('acp-permission-allow')).toHaveTextContent('plan.go');
+    expect(screen.getByText('Read, then write.')).toBeInTheDocument();
+    fireEvent.change(box(), { target: { value: 'Wait.' } });
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    expect(await screen.findByTestId('acp-chat-talk-notice')).toBeInTheDocument();
+    expect(talk.did.sent).toEqual([]);
+    expect(box().value).toBe('Wait.');
+    fireEvent.click(screen.getByTestId('acp-permission-reject'));
+    await waitFor(() => expect(talk.answersTo('p')).toEqual([{ kind: 'refuse', by: 'person' }]));
+  });
+
   it('says that a request is cut, and shows the terminal it came from', async () => {
     const talk = await working();
     await act(async () => talk.ask('c', { kind: 'write', file: '/vault/docs/a.md', text: 'x', others: [] }, { arguments: { json: '{"file_path":', isCut: true } }));

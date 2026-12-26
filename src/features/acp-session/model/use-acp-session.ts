@@ -140,7 +140,6 @@ const NO_COMMANDS: readonly string[] = [];
 const BYTES_PER_MB = 1024 * 1024;
 
 export const TURN_STOP_GRACE_MS = 5_000;
-export { TEXT_DRAW_MS } from './conversation/use-drawn-events';
 
 const EMPTY_CHOICES: AcpSessionChoices = {
   models: [],

@@ -703,7 +703,9 @@
     },
     "plan": {
       "title": "It has a plan and waits for your word",
-      "body": "It still asks before anything that needs your permission."
+      "body": "It still asks before anything that needs your permission.",
+      "go": "Go ahead",
+      "keep": "Keep planning"
     },
     "cut": "This request is too long to show in full, so no rule may answer it. Look at the terminal before you allow it.",
     "notice": {

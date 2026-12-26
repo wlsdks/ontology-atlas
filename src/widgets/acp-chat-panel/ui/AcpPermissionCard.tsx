@@ -86,7 +86,9 @@ export function AcpPermissionCard({
   const headlineFieldKey = headline?.fieldKey ? fieldNameKey(headline.fieldKey) : null;
   const targetName = typeof headline?.values.name === 'string' ? headline.values.name : null;
   /* `statedOnly`: the agent's own list of files, shown beside what it calls the request, since a move can write a path the list leaves out. */
-  const { intent, serverConsent, targetPaths, statedOnly, locality, command, unstatedFiles } = permissionShapeOf(request, vaultPath ?? null);
+  const { intent, serverConsent, targetPaths, statedOnly, locality: placeOfRequest, command, unstatedFiles } = permissionShapeOf(request, vaultPath ?? null);
+  // A plan touches nothing, so it is no request to reach outside the folder.
+  const locality = plan === null ? placeOfRequest : 'inside-folder';
   const askedSentence = serverConsent ? request.title : null;
   const commandShown = ontologyWrite ? null : commandShownOf(request);
   const edit = ontologyWrite ? null : proposedEditOf(request);
@@ -348,6 +350,7 @@ export function AcpPermissionCard({
           allowAlwaysDisabled={pageChecking}
           allowRestOfTurn={pending.removals?.allowRest}
           ontologyWrite={ontologyWrite}
+          words={plan === null ? undefined : { allow: tTalk('plan.go'), reject: tTalk('plan.keep') }}
           scope={scope}
           resolve={resolve}
         />

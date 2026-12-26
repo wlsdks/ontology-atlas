@@ -16,7 +16,7 @@ import type { TalkBoxHandle } from './use-talk-box';
 const HELPED_IN_TERMINAL = ['talk-send-agent-gone', 'talk-send-half-typed', 'talk-send-line-not-found', 'talk-send-menu-stands', 'talk-send-no-talk', 'talk-send-not-heard', 'talk-stop-line-not-found', 'talk-stop-agent-gone', 'talk-stop-menu-stands', 'talk-stop-no-talk'];
 const KNOWN = /^talk-(send|stop)-/;
 
-const ANSWER_FIRST: BoxNotice = { is: 'refused', what: 'send', code: 'talk-send-agent-asks' };
+export const ANSWER_FIRST: BoxNotice = { is: 'refused', what: 'send', code: 'talk-send-agent-asks' };
 
 export const needsTerminal = (notice: BoxNotice): boolean =>
   notice.is === 'stop-not-told' || (notice.is === 'refused' && (HELPED_IN_TERMINAL.includes(notice.code) || !KNOWN.test(notice.code)));

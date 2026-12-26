@@ -5,7 +5,7 @@ import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
-import { MessagesUnderWay } from '@/features/talk-box';
+import { ANSWER_FIRST, MessagesUnderWay } from '@/features/talk-box';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
@@ -537,7 +537,11 @@ export function AcpChatPanelBody({
   const queues = talk !== null && talk.terminal !== null && folderBusy === null && !turnStopping;
   /** A second press would hold the words that came back in the place of the request the first one held. */
   const holdsBeforeReturned = heldRequest !== null && box.isReturned;
+  const [isEnterRefused, setIsEnterRefused] = useState(false);
+  if (isEnterRefused && pending === null) setIsEnterRefused(false);
+  const talkNotice = isEnterRefused ? ANSWER_FIRST : underWay.state.notice;
   const submit = useCallback(() => {
+    if (talk !== null && pending !== null && draft.trim() !== '') return setIsEnterRefused(true);
     if (holdsBeforeReturned || goingRequest || (sessionStatus === 'thinking' && (!queues || pending !== null))) return;
     const plan = planSubmit({ draft, status: sessionStatus === 'thinking' ? 'ready' : sessionStatus, connecting, mustWait, request: seatedRequest, selected: selectedConcept });
     if (!plan) return;
@@ -769,7 +773,7 @@ export function AcpChatPanelBody({
       requestComposerFocus();
     });
   };
-  const footerStatus = asksOwnSignIn ? null : awaitingAnswer ? 'awaiting' : displayStatus;
+  const footerStatus = asksOwnSignIn ? null : awaitingAnswer || talk?.needs === 'asks' || talk?.needs === 'first' ? 'awaiting' : displayStatus;
 
   const presentation = usePresentation({
     presentationIntent,
@@ -1098,7 +1102,7 @@ export function AcpChatPanelBody({
           submit={submit}
         />
 
-        {underWay.state.notice ? <TalkNotice notice={underWay.state.notice} onOpenTerminal={underWay.openTerminal} /> : null}
+        {talkNotice ? <TalkNotice notice={talkNotice} onOpenTerminal={underWay.openTerminal} /> : null}
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}
         <TurnProgressLine t={t} activity={runningActivity} plan={reportedPlan} />
         {commandLeft ? <CommandLeftLine t={t} commands={commands} onStop={() => void reopen(true)} /> : null}

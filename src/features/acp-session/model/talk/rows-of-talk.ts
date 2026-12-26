@@ -14,9 +14,6 @@ const STATUS_BY_STATE: Readonly<Record<StepState, string>> = {
   'not-told': 'unknown',
 };
 
-/** The states after which a step does nothing more. */
-export const isStepOver = (state: StepState): boolean => state !== 'runs';
-
 /** The tool with which Claude Code keeps its list of what is to be done; it is drawn as the plan, not as a row. */
 export const isPlanStep = ({ tool }: { tool: string }): boolean => tool === 'TodoWrite';
 

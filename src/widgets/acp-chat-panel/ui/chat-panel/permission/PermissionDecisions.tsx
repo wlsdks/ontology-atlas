@@ -33,6 +33,7 @@ export function PermissionDecisions({
   allowAlwaysDisabled,
   allowRestOfTurn,
   ontologyWrite,
+  words,
   scope,
   resolve,
 }: {
@@ -52,6 +53,8 @@ export function PermissionDecisions({
   /** Offered on the card the turn's removal budget raised: it also lets the turn's later removals pass. */
   allowRestOfTurn?: () => void;
   ontologyWrite: boolean;
+  /** What the two answers are called where the question is no permission. */
+  words?: { allow: string; reject: string };
   scope: ReturnType<typeof permissionScope>;
   resolve: PendingPermission['resolve'];
 }) {
@@ -125,7 +128,7 @@ export function PermissionDecisions({
             data-testid="acp-permission-reject"
             onClick={firstPress(() => answerWith('reject', () => resolve(rejectOnce?.optionId ?? null)))}
           >
-            {t('reject')}
+            {words?.reject ?? t('reject')}
           </Button>
           <Button
             variant="primary"
@@ -135,7 +138,7 @@ export function PermissionDecisions({
             disabled={allowDisabled}
             onClick={firstPress(() => answerWith('allow', () => resolve(allowOnce?.optionId ?? null)))}
           >
-            {t('allowOnce')}
+            {words?.allow ?? t('allowOnce')}
           </Button>
         </div>
         {receiptReady ? <div className="col-start-1 row-start-1">{receipt}</div> : null}

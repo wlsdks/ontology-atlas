@@ -9,7 +9,7 @@ export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, 
 export { useAcpSession, type UseSession } from "./model/use-acp-session";
 export { useTalkSession } from './model/talk/use-talk-session';
 export { pageTalkWire } from './model/talk/page-talk-wire';
-export { CANNOT_GO_ON, type TalkWire } from './model/talk/talk-contract';
+export type { TalkWire } from './model/talk/talk-contract';
 export type { SessionTalk } from './model/talk/session-talk';
 export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
 export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/quiet-turn/run-quiet-turn";
