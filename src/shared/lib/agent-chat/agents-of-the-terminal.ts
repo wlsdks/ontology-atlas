@@ -1,3 +1,4 @@
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import type { SignInAnswer } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { agentAccountsLink } from '@/shared/lib/agent-accounts/tauri-agent-accounts-link';
 
@@ -20,13 +21,9 @@ export function stateInTerminal(answer: SignInAnswer): State {
   }
 }
 
-/** The agents a talk can run in a terminal, and which of them do. */
-export interface InTerminal {
-  'claude-acp': boolean;
-  'codex-acp': boolean;
-}
-const TOOL_OF = { 'claude-acp': 'claude', 'codex-acp': 'codex' } as const satisfies Record<keyof InTerminal, string>;
-const isKnown = (id: string): id is keyof InTerminal => Object.hasOwn(TOOL_OF, id);
+type Tool = (typeof AGENT_PROGRAMS)[number]['command'];
+/** Which programs a talk runs in a terminal. */
+export type InTerminal = Readonly<Record<Tool, boolean>>;
 
 /**
  * A talk in a terminal needs neither the adapter nor a sign-in that Atlas keeps for it, so the terminal's account tells
@@ -36,19 +33,20 @@ export async function agentsOfTheTerminal<T extends Pick<AcpRuntimeStatus, 'id' 
   runtimes: readonly T[],
   { asks, isAfresh, inTerminal }: { asks: boolean; isAfresh: boolean; inTerminal: InTerminal },
 ): Promise<T[]> {
-  const ask = (id: keyof InTerminal) => agentAccountsLink.whoIsSignedIn(TOOL_OF[id], undefined, { afresh: isAfresh });
+  const ask = (tool: Tool) => agentAccountsLink.whoIsSignedIn(tool, undefined, { afresh: isAfresh });
   return Promise.all(runtimes.map(async (runtime) => {
-    const { id, state } = runtime;
-    if (!isKnown(id)) return runtime;
-    if (inTerminal[id]) {
+    const { state } = runtime;
+    const program = AGENT_PROGRAMS.find(({ id }) => id === runtime.id);
+    if (!program) return runtime;
+    if (inTerminal[program.command]) {
       if (!asks) return { ...runtime, state: runtime.cliPath ? 'login-unknown' : 'cli-missing' };
-      const answer = await ask(id);
+      const answer = await ask(program.command);
       return { ...runtime, state: answer === null || answer.is === 'refused' ? 'login-unknown' : stateInTerminal(answer) };
     }
-    // Codex's adapter uses the terminal's sign-in, so where that has none it cannot answer, whatever its own check found.
-    if (id !== 'codex-acp' || !asks || (state !== 'ready' && state !== 'login-unknown')) return runtime;
+    // An adapter that does not sign in by the app uses the terminal's sign-in: without one it cannot answer, whatever its check found.
+    if (program.signsInApp || !asks || (state !== 'ready' && state !== 'login-unknown')) return runtime;
     // eslint-disable-next-line no-restricted-syntax -- without an answer the adapter's own check stands
-    const answer = await ask(id).catch(() => null);
+    const answer = await ask(program.command).catch(() => null);
     return answer?.is === 'program' && answer.signIn.is === 'signedOut' ? { ...runtime, state: 'login-needed' } : runtime;
   }));
 }

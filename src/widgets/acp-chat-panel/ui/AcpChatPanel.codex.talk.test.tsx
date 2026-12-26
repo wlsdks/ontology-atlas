@@ -1,5 +1,5 @@
 /** The panel over the person's own Codex in a terminal, as it stands once the switch is on. */
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { inTalk, newClaude, openPanel, resetPanel, waitFor, working } from '@/tests/helpers/panel-over-talk';
@@ -26,16 +26,19 @@ it('says nothing of the kind for Claude Code, whose words come as it writes them
   expect(screen.queryByTestId('acp-chat-whole-words')).toBeNull();
 });
 
-it('says that Codex may ask to trust the hooks of Atlas while nothing is heard of it', async () => {
+it('says that Codex asks to trust the hooks of Atlas', async () => {
   const { claude: codex } = await working('Tidy the notes.', CODEX);
-  vi.useFakeTimers();
-  await inTalk(() => codex.talk.tell({ kind: 'heard', hears: 'not-yet', lastHeardAt: null }));
-  await act(() => vi.advanceTimersByTimeAsync(10_000));
-  vi.useRealTimers();
-  expect(await screen.findByTestId('acp-chat-terminal')).toHaveTextContent('talk.terminal.firstCodex');
+  await inTalk(() => codex.talk.tell({ kind: 'heard', hears: 'not-yet', lastHeardAt: null }, { kind: 'asks-first', asks: 'lets-hooks-run' }));
+  expect(await screen.findByTestId('acp-chat-terminal')).toHaveTextContent('talk.terminal.letsHooksRun');
   fireEvent.click(screen.getByTestId('acp-chat-terminal-back'));
-  expect(screen.getByTestId('acp-chat-needs-terminal')).toHaveTextContent('talk.away.firstCodex');
+  expect(screen.getByTestId('acp-chat-needs-terminal')).toHaveTextContent('talk.away.letsHooksRun');
   expect(screen.queryByTestId('acp-chat-whole-words'), 'one line leads to the terminal').toBeNull();
+});
+
+it('tells another preselected row for Codex than for Claude Code, where Enter alone means the opposite', async () => {
+  const { claude: codex } = await working('Tidy the notes.', CODEX);
+  await inTalk(() => codex.talk.tell({ kind: 'heard', hears: 'not-yet', lastHeardAt: null }, { kind: 'asks-first', asks: 'trusts-the-folder' }));
+  expect(await screen.findByTestId('acp-chat-terminal')).toHaveTextContent('talk.terminal.trustsCodex');
 });
 
 it('says that the hooks may not be trusted once Codex tells nothing', async () => {

@@ -726,17 +726,24 @@
   },
   "talk": {
     "away": {
-      "first": "{program} asks its first question in the terminal. Answer it, and the conversation goes on.",
+      "trusts": "{program} asks in the terminal whether you trust this folder. Answer it there, and the conversation goes on.",
+      "letsHooksRun": "Codex asks in the terminal whether you trust Atlas's hooks. Answer it there, and the conversation goes on.",
+      "another": "{program} asks something in the terminal before it begins. Answer it there, and the conversation goes on.",
+      "unheard": "Nothing is heard from {program} yet. It may be asking something in the terminal.",
+      "trustsCodex": "Codex asks in the terminal whether you trust this folder. Answer it there, and the conversation goes on.",
       "asks": "{program} has a question. Answer it in the terminal. It waits until you do.",
       "unread": "This conversation shows only in the terminal.",
       "noMore": "Nothing more is heard from this terminal, so the conversation goes on only there.",
       "typed": "Your message stands in the terminal. Press Enter there to send it.",
       "untold": "This conversation shows only in the terminal. {program} tells Atlas nothing here; hooks may be off in its settings.",
-      "firstCodex": "Codex may be asking in the terminal whether you trust Atlas's hooks. Answer it there, and the conversation goes on.",
       "untoldCodex": "This conversation shows only in the terminal, because Codex tells Atlas nothing here. Atlas's hooks may not be trusted in Codex."
     },
     "terminal": {
-      "first": "{program} asks its first question here. If it asks whether you trust this folder, choose “Yes” and press Enter. “No” is selected at first, so Enter alone closes {program}.",
+      "trusts": "{program} asks whether you trust this folder. If you do, choose “Yes” and press Enter. “No” is selected at first, so Enter alone closes {program}.",
+      "trustsCodex": "Codex asks whether you trust this folder. “Yes” is selected at first, so Enter alone trusts it. If you do not, choose “No”, and Codex closes.",
+      "letsHooksRun": "Codex asks whether you trust Atlas's hooks: with them it tells Atlas what to show. Choose “Review hooks” to read them first. “Trust all” also trusts the hooks of this repository. After an update of Atlas, Codex may ask again.",
+      "another": "{program} asks something before it begins. Answer it below, and the conversation goes on.",
+      "unheard": "Nothing is heard from {program} yet. If it asks something here, answer it, and the conversation goes on.",
       "asks": "{program} has a question. Answer it in the terminal below. It waits until you do.",
       "unread": "This conversation shows only in the terminal.",
       "noMore": "Nothing more is heard from this terminal, so the conversation goes on only here.",
@@ -746,7 +753,6 @@
       "open": "Open the terminal",
       "typed": "Your message stands in the terminal. Press Enter there to send it.",
       "untold": "This conversation shows only in the terminal. {program} tells Atlas nothing here; hooks may be off in its settings.",
-      "firstCodex": "Codex may ask here whether you trust Atlas's hooks: with them it tells Atlas what to show. Choose “Review hooks” to read them first. “Trust all” also trusts the hooks of this repository. After an update of Atlas, Codex may ask again.",
       "untoldCodex": "This conversation shows only in the terminal, because Codex tells Atlas nothing here. Atlas's hooks may not be trusted in Codex."
     },
     "choice": {

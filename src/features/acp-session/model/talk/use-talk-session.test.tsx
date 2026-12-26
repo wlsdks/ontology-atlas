@@ -252,7 +252,7 @@ describe('a conversation over the talk', () => {
     await act(async () => { void now().send('Hello'); await vi.advanceTimersByTimeAsync(10); });
     expect(now().talk).toMatchObject({ terminal: 'terminal-1', needs: null });
     await act(async () => vi.advanceTimersByTimeAsync(LONG_UNHEARD_MS));
-    expect(now().talk.needs).toBe('first');
+    expect(now().talk.needs).toBe('unheard');
     await act(async () => talk.begin('Hello', 'at-the-start'));
     expect(now().talk.needs).toBeNull();
   });

@@ -1,4 +1,4 @@
-import type { FailedBy, TalkTurn, TalkView, WhyNotBegun } from '@/shared/contract/task-asks';
+import type { FailedBy, FirstQuestion, TalkTurn, TalkView, WhyNotBegun } from '@/shared/contract/task-asks';
 
 import { AGENT_EXITED, NOT_BEGUN, OPEN_FAILED } from '../trouble/acp-trouble';
 import { CANNOT_GO_ON } from './talk-contract';
@@ -47,14 +47,20 @@ export function turnBecame({ stands, notBegun, hears, turns }: Pick<TalkView, 's
   }
 }
 
-/** What only the terminal can do: its first questions, one whose answer the page cannot give, or a message that waits for Enter there. */
-export type NeedsTerminal = 'first' | 'asks' | 'unread' | 'untold' | 'no-more' | 'typed' | null;
+/**
+ * What only the terminal can do: a question before the conversation begins, a later one whose answer the page cannot give, or a
+ * message that waits for Enter there. `unheard`: nothing is heard and no question is known, so the terminal shows what goes on.
+ */
+export type NeedsTerminal = FirstQuestion | 'unheard' | 'asks' | 'unread' | 'untold' | 'no-more' | 'typed' | null;
 
-export function needsTerminalOf({ hears, stands, asks, notBegun }: Pick<TalkView, 'hears' | 'stands' | 'asks' | 'notBegun'>, isLongUnheard: boolean): NeedsTerminal {
+const FIRST_QUESTIONS: Readonly<Record<FirstQuestion, true>> = { 'trusts-the-folder': true, 'lets-hooks-run': true, another: true };
+export const isFirstQuestion = (needs: NeedsTerminal): needs is FirstQuestion => needs !== null && Object.hasOwn(FIRST_QUESTIONS, needs);
+
+export function needsTerminalOf({ hears, stands, asks, asksFirst, notBegun }: Pick<TalkView, 'hears' | 'stands' | 'asks' | 'asksFirst' | 'notBegun'>, isLongUnheard: boolean): NeedsTerminal {
   if (stands === 'ended' || notBegun !== null) return null;
   if (hears === 'unreadable') return 'unread';
   if (hears === 'nothing') return 'untold';
   if (hears === 'no-more') return 'no-more';
-  if (hears === 'not-yet') return isLongUnheard ? 'first' : null;
+  if (hears === 'not-yet') return asksFirst ?? (isLongUnheard ? 'unheard' : null);
   return stands === 'asks-elsewhere' || asks.some(({ answerable }) => answerable === 'elsewhere') ? 'asks' : null;
 }

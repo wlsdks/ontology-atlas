@@ -10,9 +10,12 @@ import { useProgramOfPanel } from './program-context';
 
 const PanelTerminal = lazy(() => import('./PanelTerminal'));
 
-const LINE_KEY = { first: 'first', asks: 'asks', unread: 'unread', untold: 'untold', 'no-more': 'noMore', typed: 'typed' } as const;
-/** Codex runs no hook of Atlas's before the person trusts them, and asks so in its terminal. */
-const CODEX_LINE_KEY = { ...LINE_KEY, first: 'firstCodex', untold: 'untoldCodex' } as const;
+const LINE_KEY = {
+  'trusts-the-folder': 'trusts', 'lets-hooks-run': 'letsHooksRun', another: 'another', unheard: 'unheard',
+  asks: 'asks', unread: 'unread', untold: 'untold', 'no-more': 'noMore', typed: 'typed',
+} as const;
+/** Codex has "Yes" selected where Claude Code has "No", and runs no hook of Atlas's before the person trusts them. */
+const CODEX_LINE_KEY = { ...LINE_KEY, 'trusts-the-folder': 'trustsCodex', untold: 'untoldCodex' } as const;
 
 export const lineKeyOf = (needs: NonNullable<SessionTalk['needs']>, program: TalkProgramId) => (program === 'codex' ? CODEX_LINE_KEY : LINE_KEY)[needs];
 

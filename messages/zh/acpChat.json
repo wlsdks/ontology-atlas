@@ -726,17 +726,24 @@
   },
   "talk": {
     "away": {
-      "first": "{program} 的第一个问题显示在终端里。回答后，对话会继续。",
+      "trusts": "{program} 正在终端里询问你是否信任此文件夹。在那里回答后，对话会继续。",
+      "letsHooksRun": "Codex 正在终端里询问你是否信任 Atlas 的钩子。在那里回答后，对话会继续。",
+      "another": "{program} 在开始前在终端里提了一个问题。在那里回答后，对话会继续。",
+      "unheard": "还没有收到 {program} 的任何消息。它可能正在终端里提问。",
+      "trustsCodex": "Codex 正在终端里询问你是否信任此文件夹。在那里回答后，对话会继续。",
       "asks": "{program} 正在提问。请在终端里回答。它会一直等你回答。",
       "unread": "这段对话只能在终端中查看。",
       "noMore": "再也收不到这个终端的消息，对话只能在终端里继续。",
       "typed": "消息已写在终端里。请在那里按 Enter 发送。",
       "untold": "这段对话只能在终端中查看。{program} 没有向 Atlas 传来任何消息，可能是其设置中关闭了钩子。",
-      "firstCodex": "Codex 可能正在终端里询问你是否信任 Atlas 的钩子。在那里回答后，对话会继续。",
       "untoldCodex": "这段对话只能在终端中查看。Codex 没有向 Atlas 传来任何消息，可能是 Codex 尚未信任 Atlas 的钩子。"
     },
     "terminal": {
-      "first": "{program} 的第一个问题显示在这里。如果它询问你是否信任此文件夹，请选择“Yes”再按 Enter。一开始选中的是“No”，直接按 Enter 会关闭 {program}。",
+      "trusts": "{program} 正在询问你是否信任此文件夹。如果信任，请选择“Yes”再按 Enter。一开始选中的是“No”，直接按 Enter 会关闭 {program}。",
+      "trustsCodex": "Codex 正在询问你是否信任此文件夹。一开始选中的是“Yes”，直接按 Enter 就表示信任。如果不信任，请选择“No”，Codex 会关闭。",
+      "letsHooksRun": "Codex 正在询问你是否信任 Atlas 的钩子。有了钩子，Codex 才会把进展告诉 Atlas。想先阅读内容，请选择“Review hooks”。选择“Trust all”也会信任此仓库的钩子。更新 Atlas 后，Codex 可能会再次询问。",
+      "another": "{program} 在开始前有一个问题。请在下面回答，然后对话会继续。",
+      "unheard": "还没有收到 {program} 的任何消息。如果它在这里提问，请回答，然后对话会继续。",
       "asks": "{program} 正在提问。请在下面的终端里回答。它会一直等你回答。",
       "unread": "这段对话只能在终端中查看。",
       "noMore": "再也收不到这个终端的消息，对话只能在这里继续。",
@@ -746,7 +753,6 @@
       "open": "打开终端",
       "typed": "消息已写在终端里。请在那里按 Enter 发送。",
       "untold": "这段对话只能在终端中查看。{program} 没有向 Atlas 传来任何消息，可能是其设置中关闭了钩子。",
-      "firstCodex": "Codex 可能会在这里询问你是否信任 Atlas 的钩子。有了钩子，Codex 才会把进展告诉 Atlas。想先阅读内容，请选择“Review hooks”。选择“Trust all”也会信任此仓库的钩子。更新 Atlas 后，Codex 可能会再次询问。",
       "untoldCodex": "这段对话只能在终端中查看。Codex 没有向 Atlas 传来任何消息，可能是 Codex 尚未信任 Atlas 的钩子。"
     },
     "choice": {

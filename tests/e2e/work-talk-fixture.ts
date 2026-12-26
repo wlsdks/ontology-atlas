@@ -163,7 +163,7 @@ export function shopTalk(locale: TalkLocale, nowMs = Date.now()): TalkView {
   add("two", "w6", words(said.pictures));
   lines.push({ id: "live", turn: "two", saidAt: at(nowMs - 72_000), body: stepBody(run(PICTURES), "runs", at(nowMs - 72_000), null) });
   return {
-    hears: "yes", lastHeardAt: at(nowMs - 72_000), stands: "works", runsWith: { mode: "default", model: null }, notBegun: null,
+    hears: "yes", lastHeardAt: at(nowMs - 72_000), asksFirst: null, stands: "works", runsWith: { mode: "default", model: null }, notBegun: null,
     turns: [turnOf("one", at(start), { endedAt: at(firstEnd), ended: { kind: "whole" }, files: 2, added: 7, removed: 1 }), turnOf("two", at(secondStart), { files: 3, added: 18, removed: 5 })],
     hasUnheardPast: false, letGo: 0, earlier: 0, lines, asks: [], sending: null, stopping: null,
   };
