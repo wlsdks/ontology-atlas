@@ -82,6 +82,14 @@ impl IsolationSpec {
     }
 }
 
+/// Where Claude keeps the chats that its adapter held.
+pub fn home_of_adapter_chats(app_data_dir: &Path) -> Option<PathBuf> {
+    let of_claude = ISOLATION
+        .iter()
+        .find(|spec| spec.keeps_login_in_keychain())?;
+    Some(of_claude.dir(app_data_dir))
+}
+
 const ISOLATION: &[IsolationSpec] = &[
     IsolationSpec {
         id: "claude-acp",

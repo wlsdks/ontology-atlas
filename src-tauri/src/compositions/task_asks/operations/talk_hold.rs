@@ -17,11 +17,14 @@ pub(crate) struct TalkHoldInput {
     terminal: Text<LONGEST_ID>,
     /// In the place of the one before, for every message from here on and for the turn that runs.
     limit_of_talk: TurnLimit,
+    /// It asks before each write also when it is gone on with later, whatever the settings say then.
+    keeps_asking: bool,
 }
 
 pub(crate) struct TalkHoldTarget {
     terminal: String,
     limit_of_talk: TurnLimit,
+    keeps_asking: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +73,7 @@ impl Performs<TalkHold> for Reads {
         let target = TalkHoldTarget {
             terminal: input.terminal.as_str().to_owned(),
             limit_of_talk: input.limit_of_talk,
+            keeps_asking: input.keeps_asking,
         };
         let seen = Performs::<TalkHold>::look(self, &target).map_err(Halt::Refused)?;
         Ok(Offered {
@@ -94,7 +98,8 @@ impl Performs<TalkHold> for Reads {
         cleared: Cleared<'_, TalkHoldTarget, TalkSeen>,
     ) -> Became<(), TalkHoldFailure> {
         let target = cleared.target();
-        self.talks.hold(&target.terminal, target.limit_of_talk);
+        self.talks
+            .hold(&target.terminal, target.limit_of_talk, target.keeps_asking);
         if self.work.hold(&target.terminal, target.limit_of_talk) {
             Became::Done(())
         } else {

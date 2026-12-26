@@ -20,19 +20,21 @@ use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
 
 use crate::acp::session::fix_scope::NoFolderOfFix;
-use crate::vault::{GrantedSource, opened_project};
+use crate::vault::{AskedVault, GrantedSource, opened_project};
 
 use super::operations::{
     AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector, TalkMode,
     TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
 };
 use super::panel_judge::JudgeOfPanel;
-use super::panels::RunKind;
+use super::panels::{Lines, LinesFor, RunKind};
 
 /// No connector may have a name that begins so: what Atlas lets through unasked goes by the server's name.
 const OF_ATLAS: &str = "atlas-vault";
 
 type FindToken = dyn Fn(&str) -> Option<String> + Send + Sync;
+type FindLines = dyn Fn(&RunKind, &Path, LinesFor) -> Option<PathBuf> + Send + Sync;
+type FindAdapterTalks = dyn Fn(&Path) -> Vec<(Uuid, PathBuf)> + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PathBuf, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
@@ -43,6 +45,10 @@ pub(crate) struct OfTheApp {
     pub(crate) atlas_server: Box<dyn Fn() -> Option<PathBuf> + Send + Sync>,
     /// The token of a connector, by its reference.
     pub(crate) token: Box<FindToken>,
+    /// Where the lines of a run's conversations stand. `None` where Atlas has no place to keep any.
+    pub(crate) lines: Arc<FindLines>,
+    /// What the adapter of the chat protocol kept of a folder before a terminal ran there: each with its file.
+    pub(crate) adapter_talks: Box<FindAdapterTalks>,
 }
 
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
@@ -56,15 +62,29 @@ pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
 impl OfTheApp {
     /// Where the agent starts.
     pub(crate) fn folder(&self, asked: &TalkOpenInput) -> Result<PathBuf, TalkOpenFailure> {
-        if let TalkRun::OnAFix { fix } = &asked.run {
-            let found = (self.fix)(fix.as_str(), asked.folder.as_named());
+        self.folder_of(&asked.folder, &kind_of(&asked.run))
+    }
+
+    pub(crate) fn folder_of(
+        &self,
+        folder: &AskedVault,
+        run: &RunKind,
+    ) -> Result<PathBuf, TalkOpenFailure> {
+        if let RunKind::OnAFix(fix) = run {
+            let found = (self.fix)(fix, folder.as_named());
             return found.map_err(|why| match why {
                 NoFolderOfFix::Gone => TalkOpenFailure::FixGone,
                 NoFolderOfFix::NotItsFolder => TalkOpenFailure::NoFolder,
             });
         }
-        let granted = asked.folder.granted();
+        let granted = folder.granted();
         Ok(granted.map_err(|_| TalkOpenFailure::NoFolder)?.into_path())
+    }
+
+    pub(crate) fn lines_of(&self, run: &RunKind, folder: &Path) -> Lines {
+        let find = Arc::clone(&self.lines);
+        let (run, folder) = (run.clone(), folder.to_path_buf());
+        Box::new(move |lines_for| find(&run, &folder, lines_for))
     }
 
     /// The servers of the run, Atlas's own as `atlas_server`.

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use agent_talk::{Heard, Said, SaidAt};
 use terminal_host::HearsTalk;
-use turn_engine::Talk;
+use turn_engine::{Talk, TalkStanding};
 
 use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 
@@ -89,6 +89,42 @@ impl HeldTalks {
             talks: Arc::clone(self),
             terminal: terminal.to_owned(),
         })
+    }
+
+    /// Holds what was read of a conversation that no agent runs, for whoever shows it or goes on with it.
+    pub(crate) fn bring_back(&self, talk: &Arc<PanelTalk>, terminal: &str, read: Vec<Heard>) {
+        let mut said = Talk::new(CAN);
+        let now = Instant::now();
+        for heard in read {
+            said.hear(heard, now);
+        }
+        said.changes();
+        let of = OfTalk::new(Whose::Panel, terminal);
+        let panel = OfOnePanel {
+            talk: Arc::clone(talk),
+            ends_after: self.idle_ends_after,
+            let_go_at: None,
+        };
+        let one = HeldTalk::new(&of, said, Some(panel));
+        talk.moves_to(Some(terminal.to_owned()));
+        self.held().insert(of.clone(), one);
+        self.let_go(&of);
+    }
+
+    /// Whether an agent may still run there.
+    pub(crate) fn is_heard(&self, terminal: &str) -> bool {
+        let held = self.held();
+        let one = held.get(&OfTalk::new(Whose::Panel, terminal));
+        one.is_some_and(|one| {
+            let panel = one.panel.as_ref();
+            panel.is_some_and(|panel| panel.let_go_at.is_none())
+                && one.talk.view().stands != TalkStanding::Ended
+        })
+    }
+
+    pub(crate) fn holds(&self, terminal: &str) -> bool {
+        self.held()
+            .contains_key(&OfTalk::new(Whose::Panel, terminal))
     }
 
     /// The terminals of every conversation of the fix.
@@ -209,8 +245,10 @@ impl HearsTalk for OfPanel {
 
     fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {
         for one in &said {
-            if let Said::GoesOnAs { session } = &one.said {
-                self.talk.goes_on_as(terminal, session.as_ref());
+            match &one.said {
+                Said::GoesOnAs { session } => self.talk.goes_on_as(terminal, session.as_ref()),
+                Said::Rests { .. } => self.talk.rests(),
+                _ => {}
             }
         }
         let of = OfTalk::new(Whose::Panel, terminal);
@@ -247,6 +285,7 @@ mod tests {
     use uuid::Uuid;
 
     use super::*;
+    use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 
     fn panel(
         talks: &Arc<HeldTalks>,
@@ -256,10 +295,15 @@ mod tests {
             talks: Arc::clone(talks),
             ends: Arc::new(ends),
             talk: Arc::new(PanelTalk::new(
-                Uuid::new_v4(),
                 "/vault".into(),
                 RunKind::InTheFolder,
-                "atlas-vault-a".into(),
+                KeptTalk::new(
+                    Uuid::new_v4(),
+                    "one".into(),
+                    KeptPanel::OfTheFolder,
+                    "atlas-vault-a".into(),
+                ),
+                Box::new(|_| None),
             )),
         }
     }

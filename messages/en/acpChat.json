@@ -232,6 +232,10 @@
   "composerWaits": "You can send this when the answer ends",
   "history": "Past chats",
   "historyUnreadable": "Could not read past chats from the agent.",
+  "historyCannotGoOn": {
+    "gone": "Claude Code no longer has this chat",
+    "only-read": "Can only be read"
+  },
   "newChat": "New chat",
   "newChatWhenReady": "You can start a new chat once the agent is connected",
   "sendWhenReady": "Sent as soon as the agent is connected",

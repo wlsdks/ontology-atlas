@@ -232,6 +232,10 @@
   "composerWaits": "回答结束后可以发送",
   "history": "历史对话",
   "historyUnreadable": "无法从代理读取历史对话。",
+  "historyCannotGoOn": {
+    "gone": "Claude Code 已不再保留此对话",
+    "only-read": "仅可查看"
+  },
   "newChat": "新对话",
   "newChatWhenReady": "智能体连接后即可开始新对话",
   "sendWhenReady": "智能体连接后立即发送",

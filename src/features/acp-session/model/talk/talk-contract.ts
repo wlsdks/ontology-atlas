@@ -1,5 +1,5 @@
 import type { Acts } from '@/shared/lib/atlas-client/call';
-import type { GivenAnswer, KeptDetail, TalkChange, TalkConversation, TalkRun, TalkSent, TalkView, TurnLimit } from '@/shared/contract/task-asks';
+import type { EarlierLines, GivenAnswer, KeptDetail, ListedTalk, TalkChange, TalkConversation, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit } from '@/shared/contract/task-asks';
 
 /** What a panel opens a conversation with. */
 export interface TalkOpening {
@@ -7,6 +7,8 @@ export interface TalkOpening {
   id: string;
   folder: string;
   conversation: TalkConversation;
+  /** On whose list it stands. */
+  panel: TalkPanel;
   message: string;
   instructions: string;
   /** As every panel lists them for its agent: Atlas's own by its name, and the connectors. */
@@ -18,6 +20,8 @@ export interface TalkOpening {
   limit: TurnLimit;
   /** What the whole conversation lets it do at most. */
   limitOfTalk: TurnLimit;
+  /** It asks before each write also when it is gone on with later. */
+  keepsAsking: boolean;
 }
 
 export type OpenRefusal = Acts['talk_open']['code'];
@@ -41,6 +45,12 @@ export interface TalkReader {
   onFailed: () => void;
 }
 
+/** The conversations of a folder, the newest first. `isWhole`: false where some of them, or all, could not be read. */
+export interface TalksHere {
+  talks: readonly ListedTalk[];
+  isWhole: boolean;
+}
+
 /** Everything a conversation needs from outside the page. */
 export interface TalkWire {
   open: (opening: TalkOpening) => Promise<TalkOpened>;
@@ -48,9 +58,15 @@ export interface TalkWire {
   send: (message: { terminal: string; id: string; text: string; says: string | null; limit: TurnLimit }) => Promise<SendBecame>;
   stop: (terminal: string) => Promise<StopBecame>;
   /** Changes the limit of the conversation in `terminal`. `false`: nobody can say that it holds. */
-  hold: (terminal: string, limitOfTalk: TurnLimit) => Promise<boolean>;
+  hold: (terminal: string, limitOfTalk: TurnLimit, keepsAsking: boolean) => Promise<boolean>;
   answer: (ask: string, answer: GivenAnswer) => Promise<AnswerBecame>;
   step: (terminal: string, step: string) => Promise<KeptDetail | 'unread'>;
   end: (terminal: string) => Promise<void>;
+  /** Those of the folder's panels, also of before Atlas was closed. It starts nothing. */
+  list: (of: TalksOf) => Promise<TalksHere>;
+  /** Under which `read` tells the conversation, whether or not its agent runs. */
+  show: (of: TalksOf, id: string) => Promise<{ terminal: string } | 'lost'>;
+  /** The lines before `line`. */
+  before: (terminal: string, line: string) => Promise<EarlierLines | 'lost'>;
 }
 

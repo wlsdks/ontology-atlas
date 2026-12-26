@@ -139,6 +139,28 @@ newer_case = "a_newer_undo_record_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "agent-undo/<vault key>/talks/<conversation>.json"
+owner = "ontology_atlas::compositions::task_asks::kept_talks"
+written_by = ["write"]
+kind = "record"
+format = 1
+cap = "500 a folder"
+newer_case = "a_newer_line_of_a_conversation_is_kept_as_it_is"
+told_apart_by = "ontology_atlas::compositions::task_asks::kept_talks"
+
+[[file]]
+place = "app-data"
+path = "fix-talks/<fix key>/<conversation>.json"
+owner = "ontology_atlas::compositions::task_asks::kept_talks"
+written_by = ["write"]
+kind = "record"
+format = 1
+cap = "500 a folder"
+newer_case = "a_newer_line_of_a_conversation_is_kept_as_it_is"
+told_apart_by = "ontology_atlas::compositions::task_asks::kept_talks"
+
+[[file]]
+place = "app-data"
 path = "agent-undo/<vault key>/content/<number>.pack"
 owner = "agent_undo::content_store"
 written_by = ["ContentStore::appender", "ContentStore::sweep"]

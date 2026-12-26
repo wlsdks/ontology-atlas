@@ -29,6 +29,13 @@ closed by the person, it stays closed. Then the status in the map's top row says
 that an agent works, and the row it opens leads to that conversation, a fix's
 included. For an agent at work outside this app the row is only read.
 
+#### Past chats with Claude Code in a terminal (2026-12-26, behind the switch)
+A chat goes on while the window is closed, and the panel that opens joins it where it is, with a question that
+waits. After Atlas was closed the list of past chats is there again, and opening one shows what was said, read from
+Claude Code's own file; nothing starts until a message is sent, which goes on with that session. A chat Claude Code
+no longer has says so in the list and offers a new one. Chats from before the terminal can be read. Undo of an
+earlier chat is there for as long as the undo store keeps it (14 days).
+
 #### Changed this conversation (2026-11-29, desktop app only)
 Before an agent turn starts, the app copies the folder's Markdown and its two
 binding files into its own data folder (`src-tauri/crates/agent-undo`). After

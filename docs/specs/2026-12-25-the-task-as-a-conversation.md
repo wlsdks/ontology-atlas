@@ -170,7 +170,10 @@ Approved by the owner on 2026-12-25. Each is written with the slice that needs i
 - **An agent with nothing to do for ten minutes is ended**, one without tools after half a minute, and the next message goes on with it. It stays while a question is open, a turn runs, a message is on its way, something may run on in the background, or the person's words or a menu stand in its terminal. One whose version does not say what runs in the background, or whose last turn failed, or that was never heard of, stays until it is closed.
 - **A `claude` that is more than Claude Code is not started**, and the panel says so and offers Work: a script, the shell shims of pnpm and asdf, an alias or function that sets a variable, an account or settings. A link, and what npm, Homebrew, mise and the native installer leave, are Claude Code; plain options of an alias are passed over.
 - **A conversation goes on only where it was**: the same folder, kind and fix. After `/clear` with nothing said since, or where the program does not resume, the panel offers a new one and starts none by itself.
-- A page that loads again no longer knows its terminals. An agent with an open question then keeps its place until Atlas quits.
+- **It outlives the window.** The talk goes on in Rust. A page that opens asks `panel_talks` for the folder's conversations and `panel_talk` for where one is told, and joins by the snapshot and the numbered changes; a question that waits is there again. `panel_talks` starts nothing.
+- **It outlives Atlas.** One line of each stays with the folder's undo and goes with it (`kept_talks.rs`). As one is opened, what was said is read from Claude Code's own file into a talk that no agent runs, and the next message resumes the session (`--resume`). A file that is gone is said in the list, and only a new conversation is offered.
+- **A chat of before the terminal** can be read, not gone on with: the person's own Claude Code never had it.
+- A picture that was sent is not shown again.
 
 ### What an agent of a panel may do
 
@@ -200,7 +203,7 @@ So a first map is built without a question of ours: a test runs the six calls of
 
 **Nobody gets allowed by taking the server's name.** Two locks, since one is not enough:
 
-1. The name ends in 100 random bits (a tool with a longer name would pass the 64 characters some models take), made with the conversation and kept with it in memory, so that going on finds the same tools.
+1. The name ends in 100 random bits (a tool with a longer name would pass the 64 characters some models take), made with the conversation and kept with it, so that going on finds the same tools.
 2. The agent sees that name and could write it into `.mcp.json` for the next start, and which definition wins against `--mcp-config` is not documented. So the hook looks at `mcp_server.source` of each call to that name. `dynamic` passes, a scope of a file or a plugin is refused, and anything else, or none (Claude Code before 2.1.274), asks. That `--mcp-config` reports `dynamic` is documented for the SDK's option alone: step 2 of the trial.
 
 No text of a note or a repository goes into `servers.json`.
@@ -379,3 +382,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: what an agent of a panel may do is built below the page. Reading the connected code is the second thing Atlas makes looser, so that a map can be built whole from the panel. Tools of Atlas that are given a folder go by the hook and not by the settings, since a rule for a tool cannot see what it is given; so binding the code the person connected already asks nothing, and binding another asks.
 - 2026-12-26: after the security review of the panels: whose a change is goes by the calls that ended ("Undo"); `sources/` is looked for at each call; "Ask before every write" has one holder, the hook; a skill counts as a command; and a call whose report cannot be read, or whose hook gave up, says so.
 - 2026-12-26: after the second security review: Undo knows a third kind of file, the one nobody can tell whose it is, and asks about each ("Undo"). A call whose hook did not say back that it was answered is told as unknown, in place of `went-unguarded`. A message that waited behind a limited one is held to its own limit once the turn before it is over.
+- 2026-12-26: conversations of a panel come back after the window and Atlas were closed (rule change 2, slice 3 for panels). **The plan was wrong in one point:** the runner was to say the earlier talk as it starts. The person reads a conversation before anything starts, so the text is read into the held talk when it is opened, and the runner says none of it. The line keeps where a hook said the file is (`transcript_path`, documented), as its folder depends on the person's configuration and only the file says whether the session is still there. Still owed: Continue in Work, and pictures.

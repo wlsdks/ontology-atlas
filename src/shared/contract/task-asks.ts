@@ -3,6 +3,10 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** Where a conversation of a panel is told, its earlier words read from its program's own file. */
+    panel_talk: { kind: 'fetch'; input: PanelTalkInput; output: PanelTalkOutput; code: 'panel-talk-not-kept' };
+    /** The conversations of a folder's panels, also those of before Atlas was closed. */
+    panel_talks: { kind: 'fetch'; input: TalksOf; output: PanelTalksOutput; code: never };
     /** The lines of a task's conversation before one, the newest of them. */
     task_talk_before: { kind: 'query'; input: TaskTalkBeforeInput; output: EarlierLines; code: 'task-talk-before-not-held' };
     /** What one step of a task's agent was given and gave back. */
@@ -172,6 +176,26 @@ notes: Array<WriteNote>, } | { "kind": "answer", step: ItemKey | null, helper: H
 
 export type LineCount = { added: Count, removed: Count, };
 
+export type ListedPanel = { "kind": "of-the-folder" } | { "kind": "of-a-job", job: string, };
+
+export type ListedTalk = {
+/**
+ * Of its first opening. It goes on by this, and its undo is kept by it.
+ */
+id: PanelTalkId,
+/**
+ * Under which `task_talk` tells it now. `None` until `panel_talk` has brought it back.
+ */
+terminal: string | null,
+/**
+ * How it began, in short and with secrets masked.
+ */
+words: string, panel: ListedPanel,
+/**
+ * It asks before each write whatever the settings say.
+ */
+keepsAsking: boolean, startedAt: Moment | null, lastAt: Moment | null, goesOn: TalkGoesOn, };
+
 /**
  * A duration or an age in milliseconds; its field ends in `Ms`.
  */
@@ -210,6 +234,30 @@ isAtlas: boolean, what: Wanted,
 offers: Array<Offer>, };
 
 export type OutputShows = { "kind": "all" } | { "kind": "end", lines: Count, of: Count, };
+
+export type PanelTalkId = string;
+
+export type PanelTalkInput = { of: TalksOf,
+/**
+ * As `panel_talks` lists it.
+ */
+id: string, };
+
+export type PanelTalkOutput = {
+/**
+ * Under which `task_talk` tells it: the terminal its agent runs in, or a name that no terminal has.
+ */
+terminal: string, };
+
+export type PanelTalksOutput = {
+/**
+ * The newest first. None where the folder is not one of these any more.
+ */
+talks: Array<ListedTalk>,
+/**
+ * Lines that are damaged, or that a newer Atlas wrote.
+ */
+unreadable: Count, };
 
 export type PersonsWords = "ruling" | "reading" | "mine";
 
@@ -281,6 +329,8 @@ export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLi
 
 export type TalkConversation = { "kind": "new", } | { "kind": "goes-on", opened: string, };
 
+export type TalkGoesOn = "may-go-on" | "gone" | "only-read";
+
 export type TalkHoldInput = {
 /**
  * One in which an agent of a panel runs.
@@ -289,7 +339,11 @@ terminal: string,
 /**
  * In the place of the one before, for every message from here on and for the turn that runs.
  */
-limitOfTalk: TurnLimit, };
+limitOfTalk: TurnLimit,
+/**
+ * It asks before each write also when it is gone on with later, whatever the settings say then.
+ */
+keepsAsking: boolean, };
 
 export type TalkLine = { id: ItemKey,
 /**
@@ -312,7 +366,11 @@ id: string,
 /**
  * A folder the person opened, or for a fix one of the fix's own.
  */
-folder: AskedVault, program: TalkProgram, run: TalkRun, conversation: TalkConversation, message: string,
+folder: AskedVault, program: TalkProgram, run: TalkRun, conversation: TalkConversation,
+/**
+ * Whose list it stands on from its first opening on.
+ */
+panel: TalkPanel, message: string,
 /**
  * What `message` lets the agent do. With a limit it is sent once the agent is heard, or not at all.
  */
@@ -321,6 +379,10 @@ limit: TurnLimit,
  * What the conversation lets it do at most, whoever writes, until `talk_hold` says otherwise.
  */
 limitOfTalk: TurnLimit,
+/**
+ * It asks before each write also when it is gone on with later, whatever the settings say then.
+ */
+keepsAsking: boolean,
 /**
  * Beside what the agent is told of itself. Atlas adds the name its server has.
  */
@@ -342,6 +404,8 @@ export type TalkOpened = { terminal: string,
  * The name of Atlas's server in this conversation, which no other has. `None` where it was handed none.
  */
 atlasServer: string | null, };
+
+export type TalkPanel = { "kind": "of-the-folder", } | { "kind": "of-a-job", job: string, };
 
 export type TalkProgram = "claude-code";
 
@@ -428,6 +492,11 @@ sending: SentMessage | null,
  * Where the open turn was to stop.
  */
 stopping: StopState | null, };
+
+/**
+ * Whose conversations: those of a folder the person opened, or those of a fix in its worktree.
+ */
+export type TalksOf = { folder: AskedVault, fix?: string | null, };
 
 /**
  * One request of a task's agent that waits for the person.

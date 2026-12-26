@@ -232,6 +232,10 @@
   "composerWaits": "回答が終わると送信できます",
   "history": "過去の会話",
   "historyUnreadable": "エージェントから過去の会話を読み込めませんでした。",
+  "historyCannotGoOn": {
+    "gone": "Claude Codeにこの会話はもうありません",
+    "only-read": "閲覧のみできます"
+  },
   "newChat": "新しい会話",
   "newChatWhenReady": "エージェントに接続すると、新しい会話を始められます",
   "sendWhenReady": "エージェントに接続しだい送信します",

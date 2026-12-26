@@ -232,6 +232,10 @@
   "composerWaits": "답변이 끝나면 보낼 수 있어요",
   "history": "지난 대화",
   "historyUnreadable": "에이전트에서 지난 대화를 읽어 오지 못했어요.",
+  "historyCannotGoOn": {
+    "gone": "Claude Code에 이 대화가 더는 없어요",
+    "only-read": "읽기만 할 수 있어요"
+  },
   "newChat": "새 대화",
   "newChatWhenReady": "에이전트가 연결되면 새 대화를 열 수 있어요",
   "sendWhenReady": "에이전트가 연결되는 대로 보내요",

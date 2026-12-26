@@ -17,6 +17,7 @@ use uuid::Uuid;
 use super::{SETTINGS, UntilItArrived, act, until};
 use crate::acp::session::fix_scope::NoFolderOfFix;
 use crate::act_crash_tests::Scene;
+use crate::compositions::task_asks::folder_of_lines;
 use crate::compositions::task_asks::operations::{TalkHold, TalkOpen, TalkSend};
 use crate::compositions::task_asks::panel_run::OfTheApp;
 use crate::compositions::task_asks::reads::Reads;
@@ -41,9 +42,22 @@ exit 1 if $after{"--resume"} && -e "$home/resumes-nothing";
 my $session = $after{"--resume"} // $after{"--session-id"};
 my $hooks = decode_json(held($settings))->{hooks};
 my $answers = 0;
+mkdir "$home/kept";
+sub keep {
+  my ($kind, $text) = @_;
+  my $file = "$home/kept/$session.jsonl";
+  my @kept = split /\n/, held($file) // "";
+  open(my $out, ">>", $file) or die;
+  print $out encode_json({ type => $kind, uuid => "w-" . @kept, parentUuid => @kept ? "w-" . $#kept : undef,
+    timestamp => "2026-12-26T01:00:00.000Z", sessionId => $session, isSidechain => JSON::PP::false,
+    message => { role => $kind, content => [{ type => "text", text => $text }], stop_reason => "end_turn" } }) . "\n";
+}
 sub hook {
   my (%report) = @_;
   $session = $report{session_id} //= $session;
+  $report{transcript_path} = "$home/kept/$session.jsonl";
+  keep("user", $report{prompt}) if $report{prompt};
+  keep("assistant", $report{last_assistant_message}) if $report{last_assistant_message};
   my $hook = $hooks->{$report{hook_event_name}}[0]{hooks}[0];
   my $pid = open2(my $out, my $in, $hook->{command}, @{$hook->{args}});
   print $in encode_json(\%report); close $in;
@@ -69,6 +83,8 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         fix: Box::new(|_, _| Err(NoFolderOfFix::Gone)),
         atlas_server: Box::new(|| None),
         token: Box::new(|_| None),
+        lines: Arc::new(|_, _, _| None),
+        adapter_talks: Box::new(|_| Vec::new()),
     }
 }
 
@@ -102,6 +118,19 @@ impl PanelDesk {
         fs::write(&claude, STAND_IN).unwrap();
         let may_run = std::os::unix::fs::PermissionsExt::from_mode(0o755);
         fs::set_permissions(&claude, may_run).unwrap();
+        crate::vault::initialize_undo_store(root.join("undo"));
+        let (host, reads) = Self::atlas_begins(&root, idle);
+        Self { root, host, reads }
+    }
+
+    /// Atlas is closed, with every terminal it holds, and started.
+    pub(in crate::compositions::task_asks) fn starts_again(&mut self) {
+        self.host.end_all();
+        (self.host, self.reads) = Self::atlas_begins(&self.root, Duration::from_mins(10));
+    }
+
+    fn atlas_begins(root: &Path, idle: Duration) -> (Terminals, Reads) {
+        let home = root.join("home");
         let shell = Path::new("/bin/zsh");
         let host = Terminals::for_account("tester", &home, shell);
         let sign_ins = SignIns::for_account("tester", &home, shell);
@@ -114,10 +143,25 @@ impl PanelDesk {
                 folder.ok_or(NoFolderOfFix::Gone)
             }),
             token: Box::new(|name| (name == "connector:c1:KEY").then(|| TOKEN.to_owned())),
+            lines: Arc::new({
+                let app_data = root.join("app-data");
+                move |run, folder, lines_for| folder_of_lines(&app_data, run, folder, lines_for)
+            }),
+            adapter_talks: Box::new({
+                let kept = root.join("adapter");
+                move |_| {
+                    let files = fs::read_dir(&kept).into_iter().flatten();
+                    let talk =
+                        |file: PathBuf| Some((file.file_stem()?.to_str()?.parse().ok()?, file));
+                    files
+                        .filter_map(|file| talk(file.unwrap().path()))
+                        .collect()
+                }
+            }),
         };
         let mut reads = Reads::of(work, app);
         reads.talks = Arc::new(HeldTalks::ending_idle_after(idle));
-        Self { root, host, reads }
+        (host, reads)
     }
 
     pub(in crate::compositions::task_asks) fn vault(&self) -> PathBuf {
@@ -131,6 +175,7 @@ impl PanelDesk {
             "run": { "kind": "in-the-folder" }, "conversation": { "kind": "new" }, "message": "one",
             "instructions": null, "atlasServer": { "kind": "nobody" }, "connectors": [],
             "mode": "asks", "model": null, "limit": "follows", "limitOfTalk": "follows",
+            "panel": { "kind": "of-the-folder" }, "keepsAsking": false,
         })
     }
 
@@ -258,7 +303,7 @@ pub(crate) fn talk_hold_scene(door: Door) -> Scene {
     catalogue.act::<TalkHold>(desk.reads.clone());
     Scene {
         catalogue,
-        input: json!({ "terminal": terminal, "limitOfTalk": "reads-only" }),
+        input: json!({ "terminal": terminal, "limitOfTalk": "reads-only", "keepsAsking": false }),
         flips,
         keeps: Box::new(Mutex::new(desk)),
     }

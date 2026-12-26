@@ -184,6 +184,23 @@ fn register_operations<R: tauri::Runtime>(
                 move || agent_setup::program_for_agents(&app)
             }),
             token: Box::new(connectors::secrets::stored_token),
+            lines: Arc::new({
+                let app = app.clone();
+                move |run, folder, lines_for| {
+                    let app_data = app.path().app_data_dir().ok()?;
+                    compositions::task_asks::folder_of_lines(&app_data, run, folder, lines_for)
+                }
+            }),
+            adapter_talks: Box::new({
+                let app = app.clone();
+                move |folder| {
+                    let app_data = app.path().app_data_dir().ok();
+                    let home = app_data.and_then(|store| isolation::home_of_adapter_chats(&store));
+                    home.map_or_default(|home| {
+                        session_reading::agent_sessions::conversations_in(&home, folder)
+                    })
+                }
+            }),
         },
     );
     app.manage(reads.clone());

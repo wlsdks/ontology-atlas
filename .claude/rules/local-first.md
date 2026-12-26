@@ -13,7 +13,7 @@
    - what it can rebuild or ask again: folder records, grants,
      preferences, the app's index;
    - each folder's last place: map, Merged; lost without harm;
-   - agent chats, which Remove and Reconnect keep;
+   - agent chats, which Remove and Reconnect keep; of one in a terminal, a line;
    - the agent undo store: a turn's files, kept only to restore them, never
      read as the ontology, pruned to the last conversations and deleted with
      an unlisted folder's state;
