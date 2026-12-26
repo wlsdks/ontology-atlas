@@ -2,6 +2,31 @@
   "ariaLabel": "Conversation with {runtime}",
   "emptyHint": "The agent answers from the files in this folder.",
   "emptySeatedHint": "A message is in the box below. Edit it, or send it as it is.",
+  "folderTalk": {
+    "title": "Folder chat",
+    "sentence": "Runs on your {agent}. What you send and what it reads go to the provider it uses; Atlas''s transfer log does not cover them.",
+    "sent": "What is sent and kept",
+    "begin": "Moru reads this folder, answers and edits it",
+    "beginNew": "When you make the first map, you see it happen here.",
+    "ask": {
+      "review": "Pick what to look at first of the {count} to review",
+      "changed": "Sum up the {count, plural, one {# concept} other {# concepts}} changed in the last {days, plural, =1 {day} other {# days}}",
+      "oddest": "Where does this map look most wrong right now?",
+      "newFolder": "Tell me what is in this folder"
+    },
+    "foot": {
+      "asleep": "{agent} starts when you click here",
+      "nobody": "Click here to choose who answers",
+      "starting": "{agent} is starting. You can write now",
+      "unsent": "Not sent yet. What you wrote is still here"
+    },
+    "failed": {
+      "signIn": "Sign in to {agent} again",
+      "signInAction": "Sign in",
+      "start": "{agent} did not start",
+      "again": "Try again"
+    }
+  },
   "codeCopy": "Copy",
   "codeCopied": "Copied",
   "jumpToLatest": "Jump to latest",
@@ -225,7 +250,7 @@
     "ontologyWriteUnverifiedBody": "This request writes the proposed ontology files only after Allow once. Check the target before allowing."
   },
   "close": "Close conversation",
-  "composerPlaceholder": "Ask about this folder, or give it a task",
+  "composerPlaceholder": "Ask, or give it a task",
   "composerPlaceholderSubject": "Ask about {subject}, or give it a task",
   "startingSuggestions": "Good first requests",
   "composerHint": "Enter to send · ⇧Enter for a new line",

@@ -32,21 +32,48 @@ and the status keeps to a fix's and to an agent at work outside this app, whose 
 only read. While his talk runs, an outside agent of the same kind as his is not shown, because the
 folder's one heartbeat file tells agents apart by name alone.
 
+#### The panel stands open until it is hidden (2026-12-26, desktop app only)
+
+The talk's panel is open as the map is first drawn, without a movement and without taking the cursor.
+Hiding it (its −, `⌘J` or Escape) and opening it again are one choice for the whole app, kept over folders and
+restarts; leaving for another screen, or the code reader taking the room, writes nothing.
+
+- An open panel starts no agent. The agent starts when the person puts the cursor in the message box or
+  presses one of the questions, which goes into the box unsent, or when a request or a named tool needs it.
+- Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
+  count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
+- With nobody ready to answer, the ways to get somebody come when the person goes into the box.
+- An agent that did not start is said in one line over the box, with **Sign in** or **Try again**, and the words
+  stay in the box unsent. A second failure shows its cause and the check, as any other failure.
+- The head is the title and the sentence on where what is sent goes; once somebody has spoken, that sentence
+  folds behind **What is sent and kept**.
+
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
-Hiding the panel turns it into Moru, who stands at the map's top right, under the tool row and with its right
-end in line, until the person drags him elsewhere; that place and his chosen size hold across screens and
-restarts. Where a control of the screen or the window needs his spot he makes himself small before he moves:
-he stands at 32 there, or at most 96 from it, and else in that corner, or at the nearest clear point beside
-it. The next screen asks again from where he was put. What comes and goes, the panel itself or a concept's,
-does not move him from where he was put; in the corner he steps to the left of a concept's panel while that is
-open. A press on him, or `⌘J` while no dialog is open, opens the panel while he goes to his seat in its
-header. Hiding from the header sends him back; a press while he is on his way turns him round, and one in the
-panel keeps it open. Hiding ends no turn, the built-in agent's included.
+Hiding the panel turns it into Moru, who stands in one corner of the map, under the notifications and in line
+with their right end, until the person drags him elsewhere; that place and his chosen size hold across screens
+and restarts. Where a control of the screen or the window lies on that place he stands in the corner instead,
+and the next screen asks again from where he was put. A drop within 48 of the corner is the corner, and keeps no
+place. What stands at the map's right, a concept's panel among them, starts under him, and the notifications
+over him stay. In the open panel he stands at the right on the line of its head, at 64 or his smaller size, so
+from the corner the panel comes in behind him and he does not move; from anywhere else he goes there as the
+panel opens. `⌘J` opens and hides it while no dialog is open; a press on him there hides it. A press while he is
+on his way turns him round, and one in the panel keeps it open. Hiding ends no turn, the built-in agent's
+included.
+
+He is on the pages beside the map too, with the same talk: Needs you, Review, Harness, Agents and
+Documents. There he stands on the title bar's line at the same distance from the window's edge, at 64 at the
+most, and the bar keeps 88 free at its end for him, or 128 for his door while he is off the screen. A press on
+him or `⌘J` opens the panel beside the page, which is laid out at once for the width it has left, and the
+panel stays open or hidden from screen to screen. A page tells the talk of nothing chosen on it; a concept
+named in the talk opens on the map. Between two pages he does not move; between the map and a page he goes
+with the one and comes with the other. On Needs you, which lists what waits itself, his card does not come. A page with a conversation of its own has neither him nor the panel:
+the Library, a project, Review's Unverified tab, Teach and an organization's folder. Git, Work, Automations
+and the list of projects have neither yet.
 
 - He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
   waiting for an answer, done and unread, failed. The map's Chat button leaves while he
-  stands. Taken off the screen from his menu, he leaves one door in its place: his face with the word Chat
+  stands. Taken off the screen from his menu, he leaves one door where he stood: his face with the word Chat
   and a dot for what waits, is unread or stopped.
 - An answer says how many concepts it changed. A turn that failed says why; only a stop of the person's own
   is said as one. A minute without a new step is said for 6 seconds, then only counted under him.

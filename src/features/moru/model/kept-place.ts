@@ -53,14 +53,26 @@ export function feetReach(size: MoruSize, window: WindowSize) {
   };
 }
 
-/** The corner of a screen that is his while nobody has put him elsewhere: how far its two edges stand in from the window. */
+/** The corner of a screen that is his while nobody has put him elsewhere. */
 export interface MoruCorner {
+  /** How far his right edge stands in from the window's. */
   right: number;
-  top: number;
+  /** The line his feet stand on; the largest of him hangs from the same height and stands lower. */
+  line: number;
+  /** The largest of him the screen has room for. */
+  tallest?: MoruSize;
 }
 
-/** His body in that corner, right edge and head on its edges. Constant time. */
-export function placeInCorner({ right, top }: MoruCorner, size: MoruSize, window: WindowSize): Point {
+/** Constant time. */
+export function placeInCorner({ right, line }: MoruCorner, size: MoruSize, window: WindowSize): Point {
   const body = MORU_BODY[size];
-  return clampToWindow({ x: window.width - right - body.width / 2, y: top + body.height }, size, window);
+  return clampToWindow({ x: window.width - right - body.width / 2, y: line + Math.max(0, body.height - MORU_BODY[64].height) }, size, window);
+}
+
+/** Dropped this near his corner he is back in it, and no place is kept. */
+const NEAR_HIS_CORNER = 48;
+
+export function placeOfDrop(feet: Point, corner: MoruCorner, size: MoruSize, window: WindowSize): KeptPlace | null {
+  const his = placeInCorner(corner, size, window);
+  return Math.hypot(feet.x - his.x, feet.y - his.y) <= NEAR_HIS_CORNER ? null : keepPlace(feet, window);
 }

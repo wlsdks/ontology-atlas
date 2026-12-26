@@ -160,6 +160,16 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
   useLayoutEffect(() => {
     if (hasFiles) begin();
   }, [hasFiles]);
+  /** A narrow page hides the lines behind the list, and an engine may drop a hidden box's scroll. */
+  const wasHidden = useRef(false);
+  const comeBack = useEffectEvent(() => {
+    if (brought.current !== null) jump(brought.current);
+    else returning.current = place.read();
+  });
+  useLayoutEffect(() => {
+    if (paneHeight > 0 && wasHidden.current) comeBack();
+    wasHidden.current = paneRef.current?.clientHeight === 0;
+  }, [paneHeight]);
   // After every render: the file's place is told by the heights above it, which are corrected as their lines land.
   useLayoutEffect(() => {
     const pane = paneRef.current;
@@ -173,7 +183,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
     const pane = paneRef.current;
     // Until the words above the files are measured, the pane's top reads as the first file's.
     const isMeasured = listRef.current?.offsetTop === above;
-    if (!pane || returning.current || !hasFiles || !isMeasured) return;
+    if (!pane || paneHeight === 0 || returning.current || !hasFiles || !isMeasured) return;
     const top = virtual.getVirtualItemForOffset(pane.scrollTop);
     const isInFile = top !== undefined && top.start <= pane.scrollTop;
     place.keep({ mark: startAt, path: isInFile ? (files[top.index]?.path ?? null) : null, into: pane.scrollTop - (isInFile ? top.start : 0) });
@@ -225,7 +235,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
         if (event.key === "Escape") onEscape();
         else readsOn();
       }}
-      className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] border-l border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
+      className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] border-l border-[color:var(--color-border-soft)] @max-fold/page:border-l-0 bg-[color:var(--color-panel)] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
     >
       {top ? <div>{top}</div> : null}
       <div ref={listRef} className="relative transition-none" style={{ height: virtual.getTotalSize() + under }}>
@@ -241,13 +251,13 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
               data-index={item.index}
               data-pane-file={file.path}
               aria-label={file.path}
-              className={cn("absolute inset-x-0 transition-none", acts?.asked && acts.asked !== file.path && "opacity-(--opacity-stepped-back)", file.row ? "[--name-edge:--spacing(13)]" : "[--name-edge:--spacing(6)]")}
+              className={cn("absolute inset-x-0 transition-none", acts?.asked && acts.asked !== file.path && "opacity-(--opacity-stepped-back)", file.row ? "[--name-edge:--spacing(13)] @max-fold/page:[--name-edge:--spacing(17)]" : "[--name-edge:--spacing(6)] @max-fold/page:[--name-edge:var(--git-edge)]")}
               // Not a transform: a sticky heading takes its place from the layout and would stand elsewhere.
               // Until its lines land a file keeps the room it was given, so those below it stay put.
               style={{ top: item.start - above, paddingBottom: file.isGone || file.conflict || showsLines(file, state) ? FILE_GAP : 0, minHeight: isWaiting ? item.size : undefined }}
             >
               {titleOver?.(file.path) ? (
-                <h2 className="px-6 pt-5 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{titleOver(file.path)}</h2>
+                <h2 className="px-6 @max-fold/page:pl-(--git-edge) pt-5 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{titleOver(file.path)}</h2>
               ) : null}
               {file.isGone ? (
                 acts?.instead(file)

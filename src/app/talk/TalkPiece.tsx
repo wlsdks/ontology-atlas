@@ -6,6 +6,8 @@ import { MoruBesideThePanel } from './moru/MoruBesideThePanel';
 import { useMoru } from './moru/use-moru';
 import { leavesWithScreen, TalkSeat } from './TalkSeat';
 
+export { StandingPageTalk } from './page-talk/StandingPageTalk';
+
 /** All that is drawn of the app's talk: its panel and Moru. Its code and its words come after the first screen's (`talk-piece.ts`). */
 export function TalkPiece({ view, screens, isOnShow }: { view: TalkView; screens: TalkScreens; isOnShow: boolean }) {
   const { offer } = view;
@@ -27,6 +29,7 @@ export function TalkPiece({ view, screens, isOnShow }: { view: TalkView; screens
           isPanelOpen={offer.isPanelOpen}
           corner={offer.moru.corner}
           arrival={offer.moru.arrival}
+          listsRequests={offer.moru.listsRequests}
           onPress={moru.press}
           onTakenOff={moru.sentOff}
           onShowConcept={offer.onSelect}

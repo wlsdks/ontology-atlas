@@ -633,6 +633,27 @@ describe('one session: overlapping calls still make one process', () => {
     expect(bridge.stopped, 'not stopping what was starting leaves the adapter running after close').toContain('acp-1');
   });
 
+  it('ends an agent still connecting once its folder is wanted elsewhere, and starts none until it is asked for', async () => {
+    const { result, rerender } = renderHook(
+      (away: { putAway: boolean; leftAtRest: boolean }) => useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/vault', ...away }),
+      { initialProps: { putAway: true, leftAtRest: false } },
+    );
+    const first = result.current.start();
+    await waitFor(() => expect(bridge.starts).toBe(1));
+
+    rerender({ putAway: true, leftAtRest: true });
+    await act(async () => {
+      bridge.release?.();
+      await first;
+    });
+    expect(bridge.stopped).toContain('acp-1');
+    expect(result.current.resting).toBe(true);
+
+    rerender({ putAway: false, leftAtRest: false });
+    await act(() => result.current.start());
+    expect(bridge.starts, 'coming back is no request').toBe(1);
+  });
+
   it('releases the lock when starting fails, so it is not left unable to start again', async () => {
     const { result } = renderHook(() =>
       useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/vault' }),

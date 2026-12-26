@@ -22,12 +22,12 @@ import { COLUMNS, holdsFocus, StopRun, useDeclinedWords, useSentLine, Warning, W
 import { useRunFailure } from './use-run-failure';
 
 /** The left column is as wide as the list of cases, so its edge stands still when work begins. */
-const BAND = 'grid grid-cols-[18.75rem_minmax(0,1fr)] xl:grid-cols-[22.5rem_minmax(0,1fr)] min-[100rem]:grid-cols-[25rem_minmax(0,1fr)]';
+const BAND = 'grid grid-cols-[18.75rem_minmax(0,1fr)] @max-fold/page:grid-cols-1 @wide/page:grid-cols-[22.5rem_minmax(0,1fr)] @min-[1536px]/page:grid-cols-[25rem_minmax(0,1fr)]';
 /** The field is the cell itself, and its text has the size and the place a received text has in a letter. */
 const CELL = [
   BAND_CELL,
   'block cursor-text pt-4 pb-5 has-[textarea:focus-visible]:ring-[color:var(--color-indigo-focus-ring)]',
-  '[&_textarea]:min-h-[7.1875rem] [&_textarea]:w-full [&_textarea]:leading-[1.4375rem] [&_textarea]:text-[color:var(--color-text-secondary)] xl:[&_textarea]:min-h-[8.625rem]',
+  '[&_textarea]:min-h-[7.1875rem] [&_textarea]:w-full [&_textarea]:leading-[1.4375rem] [&_textarea]:text-[color:var(--color-text-secondary)] @wide/page:[&_textarea]:min-h-[8.625rem]',
 ].join(' ');
 
 interface Props {
@@ -56,13 +56,13 @@ export function JobAtRest({ folder, work, agent, signing, change, rules, onRun, 
     <div ref={scroll} className="atlas-scroll-quiet min-h-0 overflow-y-auto" data-testid="teach-rest">
       {sentence || isUnread ? (
         <section className={BAND}>
-          <div className={cn(BAND_LEFT, BAND_LINE, 'pt-7 min-[100rem]:pt-8')}>
+          <div className={cn(BAND_LEFT, BAND_LINE, 'pt-7 @min-[1536px]/page:pt-8')}>
             <div className="flex w-full items-baseline justify-between gap-3">
               <h3 className={SECTION_WORD}>{t('rules.first')}</h3>
               {sentence && sentence.number === last?.rule ? <button type="button" onClick={undoLast} data-testid="teach-undo" className={cn(BAND_PRESS, '-my-1')}>{t('undo.press')}</button> : null}
             </div>
           </div>
-          <div className={cn(COLUMNS, BAND_LINE, 'py-6 min-[100rem]:pt-7')}>
+          <div className={cn(COLUMNS, BAND_LINE, 'py-6 @min-[1536px]/page:pt-7')}>
             {sentence ? <JobSentence rule={sentence} work={work} signing={signing} change={change} keep={rules.keep} leads={leads} focus={focus} /> : <div className="h-6" />}
           </div>
         </section>
