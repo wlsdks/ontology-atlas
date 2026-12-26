@@ -87,7 +87,7 @@ kind are the register in [ARCHITECTURE.md](../ARCHITECTURE.md).
 | **N16** | caps on a session-file read | 256 KiB a file tail, 1 MiB a session, 64 KiB a subagent's meta | `tail.rs:13`, `session_files.rs:42`, `subagents.rs:22` |
 | **N17** | calls from the page in an idle minute with Running open | 114, or 126 with Sessions open | counted from the page's timers on 2026-12-24; the 102 of core spec 18.1 left some out |
 | **N20** | events and streams Rust sends the page today | 7 event names; 11 kinds of channel at 21 sites; a message over 8,192 bytes waits in a map with no bound until the page fetches it | event-name constants and `Channel<…>` under `src-tauri/src`; `tauri-2.11.6/src/ipc/channel.rs:48,71` |
-| **N21** | the largest single line an agent may send | 16 MiB | `acp/session/agent_process.rs:56` |
+| **N21** | the largest single line an agent may send | 16 MiB | `agent-protocol/src/limits.rs`, `LONGEST_LINE_BYTES` |
 | **N22** | Rust in the app crate, outside tests | 3.53 MB; largest folders `llm/` 544 KB, `vault/` 412 KB, `acp/` 330 KB, `harness_improve/` 316 KB, `git/` 303 KB, `work_status/` 260 KB | bytes per folder under `src-tauri/src` |
 | **N28** | lines that may wait for one agent's input | 16 | `acp/session.rs:30` |
 | **N29** | time work in flight gets when the person quits | 3 s | `EXIT_DRAIN_LIMIT` in `blocking.rs`, shared by acts and saves |
