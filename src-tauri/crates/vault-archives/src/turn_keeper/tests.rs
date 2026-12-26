@@ -32,7 +32,15 @@ impl Folder {
     }
 
     fn write(&self, name: &str, text: &str) {
+        apart();
         fs::write(self.root.join(name), text).unwrap();
+        apart();
+    }
+
+    fn remove(&self, name: &str) {
+        apart();
+        fs::remove_file(self.root.join(name)).unwrap();
+        apart();
     }
 
     /// The files of each group of the conversation, in their order.
@@ -84,6 +92,19 @@ impl Folder {
     }
 }
 
+/// What comes before this and what comes after it stand in different milliseconds, however busy the Mac is.
+fn apart() {
+    let from = now_ms();
+    while now_ms() <= from {
+        std::thread::sleep(Duration::from_micros(200));
+    }
+}
+
+fn ends(keeper: &mut TurnKeeper, call: &str) {
+    apart();
+    keeper.ended(call, SystemTime::now());
+}
+
 /// The clock of the disk goes on past the step that is allowed for.
 fn a_moment() {
     std::thread::sleep(Duration::from_millis(60));
@@ -97,11 +118,11 @@ fn a_write_of_somebody_else_before_a_call_is_not_the_agent_s() {
     keeper.begin(&[]).unwrap();
     folder.write("theirs.md", "saved elsewhere");
     // What is gone says no time by which it could be told apart.
-    fs::remove_file(folder.root.join("gone.md")).unwrap();
+    folder.remove("gone.md");
     a_moment();
     keeper.before_a_write("a", CallWrites::AnyFile);
     folder.write("agent.md", "written");
-    keeper.ended("a");
+    ends(&mut keeper, "a");
     keeper.end();
     assert_eq!(folder.groups("one"), [["agent.md"]]);
 }
@@ -117,7 +138,7 @@ fn what_was_saved_while_a_call_waited_for_the_person_is_theirs() {
     a_moment();
     keeper.before_it_is_let_go("of a");
     folder.write("agent.md", "written");
-    keeper.ended("a");
+    ends(&mut keeper, "a");
     keeper.end();
     assert_eq!(folder.groups("one"), [["agent.md"]]);
 }
@@ -130,13 +151,13 @@ fn calls_at_once_are_one_group_and_one_after_another_two() {
     keeper.before_a_write("a", CallWrites::AnyFile);
     keeper.before_a_write("b", CallWrites::AnyFile);
     folder.write("a.md", "a");
-    keeper.ended("a");
+    ends(&mut keeper, "a");
     folder.write("b.md", "b");
-    keeper.ended("b");
+    ends(&mut keeper, "b");
     a_moment();
     keeper.before_a_write("c", CallWrites::AnyFile);
     folder.write("c.md", "c");
-    keeper.ended("c");
+    ends(&mut keeper, "c");
     keeper.end();
     let mut groups = folder.groups("one");
     groups.sort_by_key(Vec::len);
@@ -155,11 +176,11 @@ fn a_change_beside_a_call_that_never_ended_is_asked_about_and_never_undone_by_it
     keeper.begin(&[]).unwrap();
     keeper.before_a_write("never told of again", CallWrites::AnyFile);
     folder.write("shared.md", "the person's");
-    fs::remove_file(folder.root.join("gone.md")).unwrap();
+    folder.remove("gone.md");
     a_moment();
     keeper.before_a_write("a", CallWrites::AnyFile);
     folder.write("shared.md", "the agent's");
-    keeper.ended("a");
+    ends(&mut keeper, "a");
     a_moment();
     folder.write("theirs.md", "saved elsewhere");
     keeper.end();
@@ -182,8 +203,8 @@ fn what_a_long_call_wrote_before_another_began_is_its_own_once_it_ends() {
     a_moment();
     keeper.before_a_write("short", CallWrites::AnyFile);
     folder.write("shared.md", "by the short one");
-    keeper.ended("short");
-    keeper.ended("long");
+    ends(&mut keeper, "short");
+    ends(&mut keeper, "long");
     keeper.end();
     assert_eq!(folder.groups("one"), [["shared.md"], ["shared.md"]]);
     assert!(folder.left_alone("one").is_empty());
@@ -201,7 +222,7 @@ fn a_call_that_was_refused_leaves_the_next_ones_groups_of_their_own() {
     for call in ["a.md", "b.md"] {
         keeper.before_a_write(call, CallWrites::AnyFile);
         folder.write(call, "written");
-        keeper.ended(call);
+        ends(&mut keeper, call);
         a_moment();
     }
     keeper.end();
@@ -247,8 +268,8 @@ fn what_was_saved_while_one_of_several_calls_waited_is_asked_about() {
         a_moment();
         keeper.before_it_is_let_go("question");
         folder.write("agent.md", "written");
-        keeper.ended("a");
-        keeper.ended("b");
+        ends(&mut keeper, "a");
+        ends(&mut keeper, "b");
         keeper.end();
         assert_eq!(folder.groups("one"), [["agent.md"]]);
         assert_eq!(folder.doubts("one"), ["saved.md"]);
@@ -267,14 +288,14 @@ fn an_end_proves_that_a_call_ran_whatever_was_said_of_it() {
     keeper.is_asked("question", one_of(&["a", "b"]));
     folder.write("first.md", "written");
     keeper.is_refused("question");
-    keeper.ended("a");
+    ends(&mut keeper, "a");
     a_moment();
     folder.write("theirs.md", "saved elsewhere");
     a_moment();
     keeper.before_a_write("c", CallWrites::AnyFile);
     keeper.never_ran("c");
     folder.write("third.md", "written");
-    keeper.ended("c");
+    ends(&mut keeper, "c");
     keeper.end();
     assert_eq!(folder.groups("one"), [["first.md"], ["third.md"]]);
     assert_eq!(folder.left_alone("one"), ["theirs.md"]);
@@ -295,8 +316,8 @@ fn two_equal_calls_are_each_let_go_once() {
     a_moment();
     keeper.before_it_is_let_go("of the other");
     folder.write("second.md", "written");
-    keeper.ended("a");
-    keeper.ended("b");
+    ends(&mut keeper, "a");
+    ends(&mut keeper, "b");
     keeper.end();
     let mut files = folder.groups("one").concat();
     files.sort();
@@ -315,13 +336,13 @@ fn the_first_of_two_equal_calls_gives_the_second_no_time_it_did_not_run() {
     keeper.is_asked("of the other", one_of(&["a", "b"]));
     keeper.before_it_is_let_go("of one");
     folder.write("first.md", "written");
-    keeper.ended("a");
+    ends(&mut keeper, "a");
     a_moment();
     folder.write("theirs.md", "saved while the second waited");
     a_moment();
     keeper.before_it_is_let_go("of the other");
     folder.write("second.md", "written");
-    keeper.ended("b");
+    ends(&mut keeper, "b");
     keeper.end();
     let mut files = folder.groups("one").concat();
     files.sort();
@@ -340,7 +361,7 @@ fn a_call_that_goes_on_into_the_next_turn_is_known_there() {
     keeper.begin(&["a helper's".to_owned()]).unwrap();
     assert_eq!(folder.doubts("one"), ["before.md"]);
     folder.write("after.md", "written");
-    keeper.ended("a helper's");
+    ends(&mut keeper, "a helper's");
     keeper.end();
     assert_eq!(folder.groups("one"), [["after.md"]]);
     assert!(folder.left_alone("one").is_empty());
@@ -367,7 +388,7 @@ fn a_call_whose_answer_nobody_heard_leaves_a_doubt_once_it_ended() {
     keeper.before_a_write("a", CallWrites::AnyFile);
     keeper.is_asked("question", one_of(&["a"]));
     folder.write("either.md", "saved or written");
-    keeper.ended("a");
+    ends(&mut keeper, "a");
     keeper.end();
     assert!(folder.groups("one").is_empty());
     assert_eq!(folder.doubts("one"), ["either.md"]);
@@ -411,7 +432,7 @@ fn a_formatter_that_writes_over_the_agent_s_file_is_asked_about_and_undo_goes_on
     keeper.begin(&[]).unwrap();
     keeper.before_a_write("a", CallWrites::AnyFile);
     folder.write("note.md", "the agent's");
-    keeper.ended("a");
+    ends(&mut keeper, "a");
     a_moment();
     folder.write("note.md", "the agent's, formatted");
     keeper.end();
@@ -433,7 +454,7 @@ fn a_file_that_was_edited_after_the_turn_is_asked_about_once_it_stands_in_the_wa
     keeper.begin(&[]).unwrap();
     keeper.before_a_write("a", CallWrites::AnyFile);
     folder.write("note.md", "the agent's");
-    keeper.ended("a");
+    ends(&mut keeper, "a");
     keeper.end();
     folder.write("note.md", "edited since");
     let refused = folder.undoes("one", None);
@@ -476,7 +497,7 @@ fn what_the_person_saves_in_atlas_while_a_command_runs_is_never_given_back() {
     saves("shared.md");
     folder.write("shared.md", "the person's, and the agent's");
     folder.write("agent.md", "written");
-    keeper.ended("a");
+    ends(&mut keeper, "a");
     keeper.end();
     assert_eq!(folder.groups("one"), [["agent.md", "shared.md"]]);
     folder.undoes_all("one");
@@ -500,4 +521,25 @@ fn a_question_nobody_could_read_never_tells_that_a_call_did_not_run() {
         assert!(folder.groups("one").is_empty());
         assert_eq!(folder.doubts("one"), ["a.md"], "{answer:?}");
     }
+}
+
+#[test]
+fn what_is_saved_between_an_end_and_its_hearing_is_never_the_call_s() {
+    let folder = Folder::new();
+    folder.write("gone.md", "taken away elsewhere");
+    fs::create_dir(folder.root.join("notes")).unwrap();
+    folder.write("notes/taken.md", "taken away by the agent");
+    let mut keeper = folder.keeper("one");
+    keeper.begin(&[]).unwrap();
+    keeper.before_a_write("a", CallWrites::AnyFile);
+    folder.write("agent.md", "written");
+    folder.remove("notes/taken.md");
+    let ended = SystemTime::now();
+    folder.write("theirs.md", "saved elsewhere");
+    folder.remove("gone.md");
+    keeper.ended("a", ended);
+    keeper.end();
+    assert_eq!(folder.groups("one"), [["agent.md", "notes/taken.md"]]);
+    assert_eq!(folder.left_alone("one"), ["theirs.md"]);
+    assert_eq!(folder.doubts("one"), ["gone.md"]);
 }

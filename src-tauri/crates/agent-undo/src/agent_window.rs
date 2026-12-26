@@ -1,5 +1,8 @@
 //! When the agent may have written, so a file that changed at another time is not called its own.
 
+use std::path::Path;
+use std::time::UNIX_EPOCH;
+
 use confined_files::folded_name;
 
 use crate::content_store::content_hash;
@@ -8,7 +11,8 @@ use crate::vault_scan::{FileVersion, VaultScan};
 
 /// A person saving in another program while the agent works for less than this is not worth a word.
 const BRIEF_WORK_MS: i64 = 5_000;
-/// A disk's clock may stand a few milliseconds behind the system's.
+/// A disk's clock may stand a few milliseconds behind the system's: a change so short before a call may be
+/// its own.
 const CLOCK_STEP_MS: i64 = 20;
 
 /// Since when a tool of the turn may have written, in milliseconds since the epoch.
@@ -143,9 +147,49 @@ impl LeftOver {
 /// When a file changed, by the disk's own word where it has one, and between which scans it was found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ChangedWhen {
-    pub(crate) disk_says: Option<i64>,
+    pub(crate) disk_says: DiskSays,
     pub(crate) last_scan_ms: i64,
     pub(crate) seen_ms: i64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DiskSays {
+    At(i64),
+    /// Of a file that is gone, or that came with its folder: then the folder it is out of or in changed for
+    /// the last time.
+    NoLaterThan(i64),
+    Nothing,
+}
+
+impl ChangedWhen {
+    const fn earliest(&self) -> i64 {
+        match self.disk_says {
+            DiskSays::At(at) => at,
+            DiskSays::NoLaterThan(_) | DiskSays::Nothing => self.last_scan_ms,
+        }
+    }
+
+    const fn latest(&self) -> i64 {
+        match self.disk_says {
+            DiskSays::At(at) | DiskSays::NoLaterThan(at) => at,
+            DiskSays::Nothing => self.seen_ms,
+        }
+    }
+}
+
+/// When the folder that holds `path`, or held it, last gained or lost an entry, if that was since
+/// `last_scan_ms`. A folder that came or went with the file says it of the one above.
+fn folder_changed_at(root: &Path, path: &str, last_scan_ms: i64) -> Option<i64> {
+    let file = root.join(path);
+    let folders = file.ancestors().skip(1);
+    let mut times = folders
+        .take_while(|folder| folder.starts_with(root))
+        .filter_map(|folder| {
+            let changed = std::fs::symlink_metadata(folder).ok()?.modified().ok()?;
+            let since = changed.duration_since(UNIX_EPOCH).ok()?;
+            i64::try_from(since.as_millis()).ok()
+        });
+    times.find(|at| *at >= last_scan_ms)
 }
 
 enum CanHaveMade {
@@ -182,23 +226,17 @@ impl CallSpan {
             Until::EndedAt(at) => at,
             Until::ThisScan | Until::NotEnded | Until::NeverTold => i64::MAX,
         };
-        let may_have_run = match when.disk_says {
-            Some(at) => (self.from_ms.saturating_sub(CLOCK_STEP_MS)..=until_ms).contains(&at),
-            None => self.from_ms < when.seen_ms && until_ms >= when.last_scan_ms,
-        };
-        if !(self.writes.is_for(&file.path) && may_have_run) {
+        let is_over_before = when.seen_ms < self.from_ms
+            || when.latest() < self.from_ms.saturating_sub(CLOCK_STEP_MS);
+        if !self.writes.is_for(&file.path) || is_over_before || when.earliest() > until_ms {
             return CanHaveMade::No;
         }
         match self.until {
             Until::NotEnded => CanHaveMade::IfItEnds,
             Until::NeverTold => CanHaveMade::Perhaps,
             Until::EndedAt(_) | Until::ThisScan => {
-                let ran_throughout = match when.disk_says {
-                    Some(at) => at >= self.surely_from_ms.saturating_sub(CLOCK_STEP_MS),
-                    None => until_ms >= when.seen_ms,
-                };
-                if ran_throughout
-                    && self.found_the_folder_as_read(when)
+                if self.surely_ran_before(when)
+                    && when.latest() < until_ms
                     && self.writes.can_have_left(file)
                 {
                     CanHaveMade::Surely
@@ -209,8 +247,11 @@ impl CallSpan {
         }
     }
 
-    fn found_the_folder_as_read(&self, when: ChangedWhen) -> bool {
-        self.surely_from_ms <= when.last_scan_ms || self.before_it == BeforeIt::FolderWasRead
+    /// Whether the change came once the call ran for certain. Two times of one millisecond say nothing of
+    /// which was first.
+    fn surely_ran_before(&self, when: ChangedWhen) -> bool {
+        self.surely_from_ms <= when.last_scan_ms
+            || (self.before_it == BeforeIt::FolderWasRead && self.surely_from_ms < when.latest())
     }
 
     fn is_long(&self, now_ms: i64) -> bool {
@@ -339,6 +380,7 @@ impl AgentWindow {
     pub(crate) fn split(
         &self,
         changed: Vec<GroupFile>,
+        root: &Path,
         scan: &VaultScan,
         last_scan_ms: i64,
         seen_ms: i64,
@@ -353,34 +395,40 @@ impl AgentWindow {
         let mut split = SplitChanges::default();
         for file in changed {
             let version = scan.files.get(&file.path);
-            let when = ChangedWhen {
-                disk_says: version
-                    .and_then(FileVersion::changed_at_ms)
-                    .filter(|changed_ms| *changed_ms > last_scan_ms),
+            let changed_at_ms = version
+                .and_then(FileVersion::changed_at_ms)
+                .filter(|changed_ms| *changed_ms > last_scan_ms);
+            let when = || ChangedWhen {
+                disk_says: match changed_at_ms {
+                    Some(at) => DiskSays::At(at),
+                    None => folder_changed_at(root, &file.path, last_scan_ms)
+                        .map_or(DiskSays::Nothing, DiskSays::NoLaterThan),
+                },
                 last_scan_ms,
                 seen_ms,
             };
             let verdict = match self {
                 Self::Unknown => is_the_agents(true),
-                Self::QuietUntil(began_ms) => is_the_agents(
-                    when.disk_says
-                        .is_some_and(|changed_ms| changed_ms >= *began_ms),
-                ),
-                Self::Since(began_ms) => is_the_agents(
-                    when.disk_says
-                        .is_none_or(|changed_ms| changed_ms >= *began_ms),
-                ),
-                Self::Calls(calls) => verdict(calls, &file, when),
+                Self::QuietUntil(began_ms) => {
+                    is_the_agents(changed_at_ms.is_some_and(|at| at >= *began_ms))
+                }
+                Self::Since(began_ms) => {
+                    is_the_agents(changed_at_ms.is_none_or(|at| at >= *began_ms))
+                }
+                Self::Calls(calls) => verdict(calls, &file, when()),
             };
             match verdict {
                 Verdict::Is(Whose::TheAgents) => split.agents.push(file),
                 Verdict::Is(Whose::Others) => split.others.push(file),
                 Verdict::Is(Whose::CannotTell) => split.cannot_tell.push(file),
-                Verdict::WaitsForAnEnd { otherwise } => split.waiting.push(Waiting {
-                    file,
-                    when,
-                    otherwise,
-                }),
+                Verdict::WaitsForAnEnd { otherwise } => {
+                    let when = when();
+                    split.waiting.push(Waiting {
+                        file,
+                        when,
+                        otherwise,
+                    });
+                }
             }
         }
         split
@@ -409,7 +457,7 @@ mod tests {
 
     const fn at(at_ms: i64) -> ChangedWhen {
         ChangedWhen {
-            disk_says: Some(at_ms),
+            disk_says: DiskSays::At(at_ms),
             last_scan_ms: 90,
             seen_ms: 1_000,
         }
@@ -460,7 +508,7 @@ mod tests {
     #[test]
     fn what_has_no_time_is_the_agents_only_where_one_call_ran_from_scan_to_scan() {
         let between = ChangedWhen {
-            disk_says: None,
+            disk_says: DiskSays::Nothing,
             last_scan_ms: 200,
             seen_ms: 300,
         };
@@ -469,7 +517,7 @@ mod tests {
         assert_eq!(of(100, Until::EndedAt(250)), Verdict::Is(Whose::CannotTell));
         assert_eq!(of(100, Until::ThisScan), Verdict::Is(Whose::TheAgents));
         assert_eq!(
-            of(300, Until::ThisScan),
+            of(301, Until::ThisScan),
             Verdict::Is(Whose::Others),
             "it began later"
         );
@@ -478,6 +526,64 @@ mod tests {
             of(100, Until::NotEnded),
             Verdict::WaitsForAnEnd { otherwise }
         );
+    }
+
+    #[test]
+    fn whose_a_file_is_goes_by_the_order_that_was_recorded_and_a_tie_is_a_doubt() {
+        let ended = CallSpan {
+            surely_from_ms: 200,
+            ..call(150, Until::EndedAt(300))
+        };
+        let is = |whose| Verdict::Is(whose);
+        let (agents, others, doubt) = (
+            is(Whose::TheAgents),
+            is(Whose::Others),
+            is(Whose::CannotTell),
+        );
+        for (changed_ms, is) in [
+            (100, others),
+            (140, doubt),
+            (160, doubt),
+            (199, doubt),
+            (200, doubt),
+            (201, agents),
+            (299, agents),
+            (300, doubt),
+            (301, others),
+        ] {
+            assert_eq!(whose(ended.clone(), at(changed_ms)), is, "at {changed_ms}");
+            let folder = ChangedWhen {
+                disk_says: DiskSays::NoLaterThan(changed_ms),
+                last_scan_ms: 90,
+                seen_ms: 1_000,
+            };
+            // Nothing tells how long before that it was.
+            let is = if changed_ms > 300 { doubt } else { is };
+            assert_eq!(whose(ended.clone(), folder), is, "by {changed_ms}");
+        }
+        for (seen_ms, is) in [(149, others), (150, doubt), (200, doubt), (250, agents)] {
+            let found = ChangedWhen {
+                disk_says: DiskSays::Nothing,
+                last_scan_ms: 90,
+                seen_ms,
+            };
+            assert_eq!(whose(ended.clone(), found), is, "seen at {seen_ms}");
+        }
+        let never_answered = CallSpan {
+            surely_from_ms: i64::MAX,
+            ..ended
+        };
+        for disk_says in [
+            DiskSays::At(250),
+            DiskSays::NoLaterThan(250),
+            DiskSays::Nothing,
+        ] {
+            let when = ChangedWhen {
+                disk_says,
+                ..at(250)
+            };
+            assert_eq!(whose(never_answered.clone(), when), doubt);
+        }
     }
 
     #[test]
