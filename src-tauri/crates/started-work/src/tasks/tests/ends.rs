@@ -17,7 +17,7 @@ const REPORT: &str = "All links work.\n\n**Did:**\n- Fixed `src/login.ts`\n\n**D
 struct Nobody;
 
 impl Talks for Nobody {
-    fn opened(&self, _: Uuid, _: &str) {}
+    fn opened(&self, _: Uuid, _: &str, _: &Path) {}
 
     fn hear(&self, _: Uuid, _: &str, _: Vec<Heard>, _: Instant) -> Option<Instant> {
         None
@@ -30,7 +30,12 @@ impl Talks for Nobody {
 
 /// The ear a terminal of the task has, without the terminal.
 fn agent_of(desk: &Desk, task: Uuid) -> OfTask {
-    OfTask::new(task, Arc::new(Nobody), Arc::downgrade(&desk.work.held))
+    OfTask::new(
+        task,
+        PathBuf::from("/task"),
+        Arc::new(Nobody),
+        Arc::downgrade(&desk.work.held),
+    )
 }
 
 fn heard(at: u64, said: Said) -> Heard {

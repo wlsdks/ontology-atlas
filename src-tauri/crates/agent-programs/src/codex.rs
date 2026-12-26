@@ -14,6 +14,7 @@ mod step;
 mod toml_words;
 
 pub use calls::CallsOfCodex;
+pub use handed::{address_may_be_seen, command_may_be_seen};
 
 use std::path::Path;
 use std::time::Duration;

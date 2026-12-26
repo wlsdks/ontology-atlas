@@ -2,6 +2,7 @@
 //! person's own, which stay as they are.
 
 use agent_talk::program::{Handed, HookLine, HookWay, IsJudged, ToHandOver};
+use secret_text::{begins_as_token, mask_secrets};
 use serde_json::{Map, Value, json};
 
 use super::toml_words::{key, value};
@@ -97,8 +98,21 @@ fn servers(servers: &Map<String, Value>) -> Option<String> {
     Some(format!("mcp_servers={{{}}}", servers.join(",")))
 }
 
-/// What stands in an option can be read by every program of the computer, and a variable or a header may hold
-/// a token. Only where Atlas's own server finds its folders is known to be none.
+/// Whether this may stand in an option, which every program of the computer can read. A secret in the words of a
+/// command is told as wherever Atlas masks one.
+pub fn command_may_be_seen<'a>(words: impl IntoIterator<Item = &'a str>) -> bool {
+    let words: Vec<&str> = words.into_iter().collect();
+    let line = words.join(" ");
+    let is_plain = |text: &str| mask_secrets(text) == text && !begins_as_token(text);
+    is_plain(&line) && words.into_iter().all(is_plain)
+}
+
+/// The same of an address: a token stands in its query, in what follows `#`, or before an `@`.
+pub fn address_may_be_seen(address: &str) -> bool {
+    !address.contains(['?', '#', '@']) && address.split('/').all(|part| command_may_be_seen([part]))
+}
+
+/// A variable or a header may hold a token. Only where Atlas's own server finds its folders is known to be none.
 fn reached(server: &Map<String, Value>) -> Option<Value> {
     let has_none = |name: &str| {
         let held = server.get(name).and_then(Value::as_object);
@@ -111,16 +125,63 @@ fn reached(server: &Map<String, Value>) -> Option<Value> {
             if !variables.is_none_or(|variables| variables.keys().all(is_open)) {
                 return None;
             }
+            let command = server.get("command")?.as_str()?;
+            let arguments = server.get("args")?.as_array()?;
+            let arguments: Vec<&str> =
+                arguments.iter().map(Value::as_str).collect::<Option<_>>()?;
+            if !command_may_be_seen([command].into_iter().chain(arguments.iter().copied())) {
+                return None;
+            }
             Some(json!({
-                "command": server.get("command")?,
-                "args": server.get("args")?,
+                "command": command,
+                "args": arguments,
                 "env": variables.cloned().unwrap_or_default(),
             }))
         }
-        "http" if has_none("headers") => Some(json!({ "url": server.get("url")? })),
+        "http" if has_none("headers") => {
+            let address = server.get("url")?.as_str()?;
+            address_may_be_seen(address).then(|| json!({ "url": address }))
+        }
         _ => None,
     }
 }
 
 /// Paths alone.
 const OPEN_VARIABLES: [&str; 3] = ["OATLAS_VAULT", "OATLAS_REPO_ROOT", "OATLAS_WRITE_RECEIPTS"];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_server_whose_words_may_hold_a_secret_is_not_put_in_an_option() {
+        let command =
+            |args: Value| json!({ "type": "stdio", "command": "npx", "args": args, "env": {} });
+        let address = |url: &str| json!({ "type": "http", "url": url, "headers": {} });
+        for (server, may_be_seen) in [
+            (
+                command(json!(["-y", "@scope/server", "/home/me/notes"])),
+                true,
+            ),
+            (command(json!(["--token", "hunter2"])), false),
+            (command(json!(["--api-key=hunter2"])), false),
+            (
+                command(json!(["ghp_0123456789abcdefghij0123456789abcdef"])),
+                false,
+            ),
+            (command(json!(["postgres://me:hunter2@db/shop"])), false),
+            (address("http://127.0.0.1:8080/mcp"), true),
+            (address("http://127.0.0.1/mcp?key=hunter2"), false),
+            (address("http://127.0.0.1/mcp#hunter2"), false),
+            (address("http://me:hunter2@127.0.0.1/mcp"), false),
+            (address("http://hunter2@127.0.0.1/mcp"), false),
+            (
+                address("http://127.0.0.1/ghp_0123456789abcdefghij0123456789abcdef/mcp"),
+                false,
+            ),
+        ] {
+            let told = reached(server.as_object().unwrap());
+            assert_eq!(told.is_some(), may_be_seen, "{server}");
+        }
+    }
+}

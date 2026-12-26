@@ -10,7 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "agent-setup"
-stands_on = ["name-match", "turn-judge", "wiki-pages"]
+stands_on = ["name-match", "secret-text", "turn-judge", "wiki-pages"]
 
 [lib]
 doctest = false
@@ -29,6 +29,8 @@ icu_normalizer = { version = "=2.4.0", default-features = false, features = ["co
 serde = { version = "1", features = ["derive"] }
 # The words that name a secret in other languages, as patterns.
 name-match = { path = "../name-match" }
+# What an option may not show is told as wherever else a secret is masked; already in the graph.
+secret-text = { path = "../secret-text" }
 serde_json = "1.0.157"
 # The words in which a call of a conversation is judged, whichever program makes it.
 turn-judge = { path = "../turn-judge" }

@@ -97,6 +97,15 @@ pub(crate) fn conversations_held(homes: &[PathBuf], cwd: &Path, sessions: &[Uuid
     sessions.iter().filter(is_held).copied().collect()
 }
 
+/// The file of a conversation of the working folder `cwd` that one of `homes` holds. It is not opened.
+pub fn conversation_file(homes: &[PathBuf], cwd: &Path, session: Uuid) -> Option<PathBuf> {
+    let real = verbatim::canonicalize(cwd).ok();
+    let named = [Some(cwd), real.as_deref()].into_iter().flatten();
+    let folders = named.flat_map(|cwd| project_folders(homes, &cwd.to_string_lossy()));
+    let mut files = folders.map(|folder| folder.join(format!("{session}.jsonl")));
+    files.find(|file| std::fs::symlink_metadata(file).is_ok_and(|found| found.is_file()))
+}
+
 /// Whether the config home `home` holds one of these conversations of a working folder.
 pub fn holds_conversation(home: &Path, cwd: &Path, sessions: &[Uuid]) -> bool {
     !conversations_held(&[home.to_path_buf()], cwd, sessions).is_empty()
@@ -163,6 +172,9 @@ mod tests {
         let file = project.join(format!("{one}.jsonl"));
         assert_eq!(conversations_in(&home, cwd), [(one, file)]);
         let homes = [home.join("no-home"), home.to_path_buf()];
+        let found = |session| conversation_file(&homes, cwd, session);
+        let kept = project.join(format!("{one}.jsonl"));
+        assert_eq!((found(one), found(other)), (Some(kept), None));
         assert_eq!(conversations_held(&homes, cwd, &[other, one]), [one]);
         let elsewhere = Path::new("/code/shop-worktrees/other");
         assert!(!holds_conversation(&home, elsewhere, &[one]));

@@ -62,7 +62,7 @@ use held_list::{HeldList, ListRead};
 #[cfg(target_os = "macos")]
 pub use homes::config_homes;
 #[cfg(unix)]
-pub use homes::{conversations_in, holds_conversation, keeps_conversation};
+pub use homes::{conversation_file, conversations_in, holds_conversation, keeps_conversation};
 #[cfg(target_os = "macos")]
 pub use list_choice::ListChoice;
 use machine_facts::AgentTool;
@@ -83,6 +83,12 @@ pub fn holds_conversation(_: &Path, _: &Path, _: &[uuid::Uuid]) -> bool {
 #[cfg(not(unix))]
 pub fn keeps_conversation(_: &[PathBuf], _: &Path, _: &Path) -> bool {
     false
+}
+
+/// As above.
+#[cfg(not(unix))]
+pub fn conversation_file(_: &[PathBuf], _: &Path, _: uuid::Uuid) -> Option<PathBuf> {
+    None
 }
 
 /// As above: no kept talk is looked for.

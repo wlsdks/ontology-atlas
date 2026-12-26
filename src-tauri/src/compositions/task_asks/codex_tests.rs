@@ -64,13 +64,15 @@ fn what_codex_cannot_be_held_to_starts_nothing_and_is_named() {
         asked[field] = is;
         desk.opens(&asked)
     };
-    let by_command = |env: Value| {
+    let by_command = |args: Value, env: Value| {
         json!([{ "name": "mail", "reached":
-            { "kind": "by-command", "command": "mail", "args": [], "env": env } }])
+            { "kind": "by-command", "command": "mail", "args": args, "env": env } }])
+    };
+    let over_http = |url: &str, headers: Value| {
+        json!([{ "name": "mail", "reached":
+            { "kind": "over-http", "url": url, "headers": headers } }])
     };
     let key = json!([{ "name": "KEY", "value": { "kind": "plain", "value": "k" } }]);
-    let over_http = json!([{ "name": "mail", "reached":
-        { "kind": "over-http", "url": "https://mail", "headers": key } }]);
     let needs = "talk-open-needs-claude-code";
     let key_needs = "talk-open-connector-needs-claude-code";
     for (field, is, why) in [
@@ -82,13 +84,27 @@ fn what_codex_cannot_be_held_to_starts_nothing_and_is_named() {
             needs,
         ),
         ("instructions", json!("Cite every page."), needs),
-        ("connectors", by_command(key), key_needs),
-        ("connectors", over_http, key_needs),
+        ("connectors", by_command(json!([]), key.clone()), key_needs),
+        (
+            "connectors",
+            over_http("http://127.0.0.1/mcp", key),
+            key_needs,
+        ),
+        (
+            "connectors",
+            by_command(json!(["--token", "k1"]), json!([])),
+            key_needs,
+        ),
+        (
+            "connectors",
+            over_http("http://127.0.0.1/mcp?key=k", json!([])),
+            key_needs,
+        ),
     ] {
         assert_eq!(with(field, is), Err(why.to_owned()), "{field}");
     }
     assert_eq!(desk.codex_was_called_with(), None);
-    with("connectors", by_command(json!([]))).unwrap();
+    with("connectors", by_command(json!(["--quiet"]), json!([]))).unwrap();
 }
 
 #[test]

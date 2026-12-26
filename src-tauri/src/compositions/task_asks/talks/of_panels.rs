@@ -26,8 +26,6 @@ pub(crate) type Ends = Arc<dyn Fn(&str, ToldOfTheEnd) + Send + Sync>;
 pub(super) struct OfOnePanel {
     pub(super) talk: Arc<PanelTalk>,
     ends_after: Duration,
-    /// When its terminal was held no more.
-    let_go_at: Option<Instant>,
 }
 
 /// How long the agent has had nothing to do.
@@ -119,7 +117,6 @@ impl HeldTalks {
         let panel = OfOnePanel {
             talk: Arc::clone(talk),
             ends_after: self.idle_ends_after,
-            let_go_at: None,
         };
         let one = HeldTalk::new(&of, said, Some(panel));
         talk.moves_to(Some(terminal.to_owned()));
@@ -132,9 +129,7 @@ impl HeldTalks {
         let held = self.held();
         let one = held.get(&OfTalk::new(Whose::Panel, terminal));
         one.is_some_and(|one| {
-            let panel = one.panel.as_ref();
-            panel.is_some_and(|panel| panel.let_go_at.is_none())
-                && one.talk.view().stands != TalkStanding::Ended
+            one.let_go_at.is_none() && one.talk.view().stands != TalkStanding::Ended
         })
     }
 
@@ -178,8 +173,7 @@ impl HeldTalks {
         let of = OfTalk::new(Whose::Panel, terminal);
         let is_let_go = {
             let held = self.held();
-            let panel = held.get(&of).and_then(|one| one.panel.as_ref());
-            panel.is_some_and(|panel| panel.let_go_at.is_some())
+            held.get(&of).is_some_and(|one| one.let_go_at.is_some())
         };
         if is_let_go {
             self.forget(|one| *one == of);
@@ -223,17 +217,15 @@ impl HeldTalks {
     }
 
     /// Keeps what was said, of the newest few.
-    fn let_go(&self, of: &OfTalk) {
+    pub(super) fn let_go(&self, of: &OfTalk) {
         let oldest = {
             let mut held = self.held();
             if let Some(one) = held.get_mut(of) {
                 self.has_gone(of, one);
-                if let Some(panel) = &mut one.panel {
-                    panel.let_go_at = Some(Instant::now());
-                }
+                one.let_go_at = Some(Instant::now());
             }
             let let_go = held.iter().filter_map(|(of, one)| {
-                let at = one.panel.as_ref()?.let_go_at?;
+                let at = one.let_go_at?;
                 Some((at, of.clone()))
             });
             let mut let_go: Vec<_> = let_go.collect();
@@ -282,7 +274,6 @@ impl HearsTalk for OfPanel {
                 RunKind::OnNoList => ANSWERED_ENDS_AFTER.min(self.talks.idle_ends_after),
                 RunKind::InTheFolder | RunKind::OnAFix(_) => self.talks.idle_ends_after,
             },
-            let_go_at: None,
         };
         self.talks
             .begin_in_a_panel(terminal, before.as_deref(), panel);

@@ -4,6 +4,8 @@
 
 #[cfg(all(test, target_os = "macos"))]
 mod codex_tests;
+#[cfg(all(test, target_os = "macos"))]
+mod earlier_of_task_tests;
 mod found_again;
 #[cfg(all(test, target_os = "macos"))]
 mod found_again_tests;

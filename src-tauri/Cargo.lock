@@ -151,6 +151,7 @@ dependencies = [
  "atlas-contract",
  "icu_normalizer",
  "name-match",
+ "secret-text",
  "serde",
  "serde_json",
  "tempfile",

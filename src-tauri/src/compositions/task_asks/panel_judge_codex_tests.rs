@@ -31,12 +31,17 @@ impl Run {
     }
 
     fn judged(&self, tool: &str, input: &Value, limit: TurnLimit) -> Judged {
+        self.judged_in("default", tool, input, limit)
+    }
+
+    /// In a mode as the hooks of Codex name it.
+    fn judged_in(&self, mode: &str, tool: &str, input: &Value, limit: TurnLimit) -> Judged {
         let folder = self.desk.vault();
         let call = CallToJudge {
             tool,
             input: input.as_object().unwrap(),
             server_from: None,
-            mode: None,
+            mode: Some(mode),
             folder: folder.to_str(),
         };
         self.judge.judge(&call, limit)
@@ -87,6 +92,38 @@ fn a_limit_is_left_to_codex_s_sandbox_but_for_what_that_does_not_see() {
         ] {
             assert_eq!(run.goes(tool, input, limit), goes, "{tool} {limit:?}");
         }
+    }
+}
+
+/// Codex asks before a tool that says it takes something away, unless the person has it ask nothing.
+#[test]
+fn what_atlas_does_not_let_go_unasked_is_refused_where_codex_would_ask_nobody() {
+    use Goes::{AsTheProgramFinds as Left, OnlyAsked, Unasked};
+    let run = Run::opened();
+    let slug = json!({ "slug": "domains/a" });
+    let outside = json!({ "repoRoot": "/elsewhere" });
+    for (tool, input, asks_the_person, asks_nobody) in [
+        ("delete_concept", &slug, Left, OnlyAsked),
+        ("merge_concepts", &slug, Left, OnlyAsked),
+        ("read_source", &outside, OnlyAsked, OnlyAsked),
+        ("add_concept", &slug, Unasked, Unasked),
+    ] {
+        let tool = format!("mcp__atlas_vault_k3__{tool}");
+        for (mode, goes) in [
+            ("default", asks_the_person),
+            ("bypassPermissions", asks_nobody),
+        ] {
+            let judged = run.judged_in(mode, &tool, input, TurnLimit::Follows);
+            assert_eq!(judged.goes, goes, "{tool} {mode}");
+        }
+    }
+    let patch = json!({ "command": "*** Begin Patch\n*** Add File: a.md\n+a\n*** End Patch" });
+    for (tool, input) in [
+        ("apply_patch", &patch),
+        ("Bash", &json!({ "command": "ls" })),
+    ] {
+        let judged = run.judged_in("bypassPermissions", tool, input, TurnLimit::Follows);
+        assert_eq!(judged.goes, Left, "{tool} is the person's own to settle");
     }
 }
 
