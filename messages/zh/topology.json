@@ -212,7 +212,7 @@
     "spotlightEmptyTooltip": "最近没有改动。编辑文档后会在这里显示",
     "spotlightLabel": "近期",
     "switchToMyDataLabel": "打开本体文件夹",
-    "switchToMyDataTooltip": "打开本体文件夹：地图会显示其中的概念（⌘O）",
+    "switchToMyDataTooltip": "打开本体文件夹：地图会显示其中的概念（{commandKey}O）",
     "close": "关闭",
     "shortcutsTooltip": "键盘快捷键 (?)",
     "documentsLabel": "以文档查看",

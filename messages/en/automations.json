@@ -31,7 +31,7 @@
     "button": "Allow on this computer"
   },
   "title": "Automations",
-  "lede": "Choose what runs on a schedule, then see what each run found. It runs on this computer while Atlas is open, once you opened its window.",
+  "lede": "Choose what runs on a schedule, then see what each run found. It runs on this computer while Atlas is open.",
   "tabsAria": "Automation types",
   "tabs": {
     "ontology": "Ontology",

@@ -1,5 +1,5 @@
-//! What the person chose in the page and Atlas has to know before any page ran, as after a start at login.
-//! The page keeps each choice; it stands here too, as the page last said it.
+//! What the page last said that Atlas has to know before any page ran, as after a start at login: two
+//! choices of the person, which the page keeps too, and when the next schedule of its folder is due.
 
 use std::path::{Path, PathBuf};
 
@@ -10,16 +10,19 @@ const FORMAT: u32 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct Choices {
+pub(super) struct LastSaid {
     pub(super) ends_with_window: bool,
     pub(super) tells_of_waits: bool,
+    /// In milliseconds since 1970.
+    #[serde(default)]
+    pub(super) next_at: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 struct Kept {
     format: u32,
     #[serde(flatten)]
-    choices: Choices,
+    said: LastSaid,
 }
 
 fn file_in(app_data: &Path) -> PathBuf {
@@ -34,17 +37,17 @@ fn stored(file: &Path) -> Result<StoredRecord<Kept>, StoredError> {
 }
 
 /// `None` where no page ever said them, and where the file says nothing this build can read.
-pub(super) fn kept(app_data: &Path) -> Option<Choices> {
-    Some(stored(&file_in(app_data)).ok()?.own()?.choices)
+pub(super) fn kept(app_data: &Path) -> Option<LastSaid> {
+    Some(stored(&file_in(app_data)).ok()?.own()?.said)
 }
 
-pub(super) fn keep(app_data: &Path, choices: Choices) -> Result<(), StoredError> {
-    if kept(app_data) == Some(choices) {
+pub(super) fn keep(app_data: &Path, said: LastSaid) -> Result<(), StoredError> {
+    if kept(app_data) == Some(said) {
         return Ok(());
     }
     let file = file_in(app_data);
     let format = FORMAT;
-    let mut record = stored(&file)?.with(Kept { format, choices })?;
+    let mut record = stored(&file)?.with(Kept { format, said })?;
     let text = serde_json::to_vec(&*record).map_err(std::io::Error::from)?;
     replace_stored(&file, &mut record, &text).map(|_| ())
 }
@@ -58,12 +61,13 @@ mod tests {
         let app_data = tempfile::tempdir().unwrap();
         assert_eq!(kept(app_data.path()), None, "no page said anything yet");
         for tells_of_waits in [true, false, true] {
-            let choices = Choices {
+            let said = LastSaid {
                 ends_with_window: !tells_of_waits,
                 tells_of_waits,
+                next_at: tells_of_waits.then_some(1_798_200_000_000),
             };
-            keep(app_data.path(), choices).unwrap();
-            assert_eq!(kept(app_data.path()), Some(choices));
+            keep(app_data.path(), said).unwrap();
+            assert_eq!(kept(app_data.path()), Some(said));
         }
     }
 
@@ -73,7 +77,7 @@ mod tests {
         let newer = r#"{"format":2,"tellsOfWaits":"at night"}"#;
         std::fs::write(file_in(app_data.path()), newer).unwrap();
         assert_eq!(kept(app_data.path()), None);
-        assert!(keep(app_data.path(), Choices::default()).is_err());
+        assert!(keep(app_data.path(), LastSaid::default()).is_err());
         let after = std::fs::read_to_string(file_in(app_data.path())).unwrap();
         assert_eq!(after, newer);
     }

@@ -37,7 +37,7 @@
     "quit": "Atlasを終了"
   },
   "opensWithMacLabel": "Macにログインしたとき開く",
-  "opensWithMacCaption": "ウィンドウなしでメニューバーに開き、確認待ちのセッションをお知らせします。予約した作業は、ウィンドウを一度開いてから実行されます。",
+  "opensWithMacCaption": "ウィンドウなしでメニューバーに開き、確認待ちのセッションをお知らせし、予約した作業を実行します。",
   "opensWithMacTurnedOff": "システム設定でオフになっています。オンを押すと、その設定が開きます。",
   "opensWithMacRefused": "macOSで変更できませんでした。システム設定 › 一般 › ログイン項目を確認してください。",
   "opensWithMacKeywords": "ログイン 起動 自動 メニューバー　login startup launch menu bar"
