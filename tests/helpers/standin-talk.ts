@@ -1,5 +1,5 @@
 import type { AnswerBecame, SendBecame, TalkOpened, TalkOpening, TalkReader, TalkWire } from '@/features/acp-session/model/talk/talk-contract';
-import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LineBody, ListedTalk, OpenAsk, TalkChange, TalkLine, TalkView, TurnLimit, TurnUndo, Wanted, Written } from '@/shared/contract/task-asks';
+import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkLine, TalkView, TurnLimit, TurnUndo, Wanted, Written } from '@/shared/contract/task-asks';
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 const listedAs = (id: string, words: string): ListedTalk =>
@@ -20,6 +20,7 @@ export function standinTalk() {
   };
   const next = {
     open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, isListWhole: true, before: new Map<string, EarlierLines>(), isHeld: true, limit: 'follows' as TurnLimit, send: { kind: 'entered' } as SendBecame, step: new Map<string, KeptDetail>(),
+    leftRunning: { kind: 'nothing' } as LeftRunning,
     /** What the next terminal begins with. */
     begins: {} as Partial<TalkView>,
   };
@@ -66,6 +67,7 @@ export function standinTalk() {
       did.order.push(`answer:${answer.kind}`);
       return next.answer;
     },
+    leftRunning: async () => next.leftRunning,
     step: async (_terminal, step) => next.step.get(step) ?? 'unread',
     end: async (terminal) => {
       did.ended.push(terminal);

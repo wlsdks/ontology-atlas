@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { inTalk, newClaude, resetPanel, talkNow, waitFor } from '@/tests/helpers/panel-over-talk';
-import { did, saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
+import type { ClaudeInTalk } from '@/tests/helpers/claude-in-talk';
+import { saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { TURN_STOP_GRACE_MS } from '@/features/acp-session/model/talk/use-talk-session';
 import { ToastProvider } from '@/shared/ui';
 
@@ -41,7 +42,7 @@ const send = (text: string) => {
 };
 const keys = () => keptPanels.read().map(({ key }) => key);
 const ends = () => talkNow.claude!.talk.did.ended.length;
-const saidPerhaps = () => screen.queryAllByText('leaving.endedPerhaps').length;
+const saidEnded = () => screen.queryAllByText(/^leaving\.ended/).length;
 const question = () => screen.queryByTestId('acp-leave-question');
 const newChat = async () => {
   fireEvent.click(within(seated()).getByTestId('acp-chat-new'));
@@ -63,12 +64,25 @@ async function atRest(app?: Parameters<typeof atWork>[0]) {
   await stands('ready');
   return opened;
 }
-/** Claude Code leaves a command behind, of which Atlas cannot tell how long it runs. */
-async function leavesCommand({ talk }: Awaited<ReturnType<typeof atRest>>) {
-  talk.next.step.set('dev', { given: { kind: 'command', command: 'pnpm dev', description: null, inBackground: true, limitMs: null, others: [] }, returned: null });
-  await inTalk(() => talk.add('dev', did({ tool: 'Bash', does: 'run', command: 'pnpm dev' })));
+/** What Atlas reads of the processes under the terminal: the names of commands, nothing, or that it cannot tell. */
+type Runs = readonly string[] | 'nothing' | 'not-known';
+const runs = (claude: ClaudeInTalk, what: Runs) => {
+  claude.talk.next.leftRunning = what === 'nothing' || what === 'not-known' ? { kind: what } : { kind: 'commands', names: [...what] };
+};
+const SERVER = ['vite'];
+async function atRestBeside(what: Runs, app?: Parameters<typeof atWork>[0]) {
+  const opened = await atWork(app);
+  runs(opened.claude, what);
+  await inTalk(() => opened.claude.finish());
+  await stands('ready');
   await settled();
+  return opened;
 }
+/** The app looks again at what runs every few seconds. */
+const lookAgain = async () => {
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  await settled();
+};
 const asks = ({ talk }: Awaited<ReturnType<typeof atRest>>, id = 'a') => inTalk(() => talk.ask(id, { kind: 'write', file: '/somewhere/else.md', text: 'x', others: [] }));
 
 afterEach(async () => {
@@ -83,28 +97,26 @@ describe('a conversation at rest whose screen is left', () => {
     const { view } = await atRest();
     view.rerender(<App seat={null} />);
     await settled();
-    expect([ends(), keys(), saidPerhaps()]).toEqual([1, [], 0]);
+    expect([ends(), keys(), saidEnded()]).toEqual([1, [], 0]);
   });
 
-  it('that left a command stays for ten minutes, is there again before that, and then says once what may have ended', async () => {
-    const opened = await atRest();
-    await leavesCommand(opened);
+  it.each([['a command of it runs', SERVER], ['nobody can tell what runs', 'not-known']] as const)('stays while %s, and ends in silence once nothing does', async (_when, what) => {
+    const { claude, view } = await atRestBeside(what);
     vi.useFakeTimers();
-    opened.view.rerender(<App seat={null} />);
+    view.rerender(<App seat={null} />);
     await settled();
-    await act(() => vi.advanceTimersByTimeAsync(TEN_MINUTES - 1_000));
-    opened.view.rerender(<App seat={PROJECT} />);
+    await act(() => vi.advanceTimersByTimeAsync(3 * TEN_MINUTES));
+    expect(ends(), 'an end would take the command with it').toBe(0);
+    view.rerender(<App seat={PROJECT} />);
     await settled();
     expect(seated()).toHaveTextContent('Run the checks.');
-    opened.view.rerender(<App seat={null} />);
+    expect(claude.asksToOpen, 'the same terminal').toBe(1);
+    view.rerender(<App seat={null} />);
     await settled();
-    await act(() => vi.advanceTimersByTimeAsync(TEN_MINUTES - 1_000));
-    expect(ends()).toBe(0);
-    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    runs(claude, 'nothing');
+    await act(() => vi.advanceTimersByTimeAsync(TEN_MINUTES));
     await settled();
-    expect(ends()).toBe(1);
-    vi.useRealTimers();
-    await waitFor(() => expect(saidPerhaps()).toBe(1));
+    expect([ends(), keys(), saidEnded()]).toEqual([1, [], 0]);
   });
 
   it('leaves nothing behind where its program died in the middle of a turn', async () => {
@@ -186,15 +198,38 @@ describe('a conversation of another screen in the same folder', () => {
     expect(await screen.findByTestId('acp-folder-busy')).toHaveTextContent('folderWaiting');
   });
 
-  it('says no more than Atlas knows of a command that may run, whose Stop lets it start', async () => {
-    const opened = await atRest();
-    await leavesCommand(opened);
-    opened.view.rerender(<App seat={LIBRARY} />);
-    expect(await screen.findByTestId('acp-folder-busy')).toHaveTextContent('folderPerhaps');
+  it.each([[SERVER, 'folderRunning', 'vite'], ['not-known', 'folderPerhaps', 'folderPerhaps']] as const)('names what runs there, no more than Atlas knows (%s), and starts at its Stop', async (what, says, name) => {
+    const { view } = await atRestBeside(what);
+    view.rerender(<App seat={LIBRARY} />);
+    expect(await screen.findByTestId('acp-folder-busy')).toHaveTextContent(says);
+    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent(name);
+    await settled();
     expect(ends()).toBe(0);
     fireEvent.click(screen.getByTestId('acp-folder-busy-stop'));
     await waitFor(() => expect(screen.queryByTestId('acp-folder-busy')).toBeNull());
+    expect([ends(), keys(), saidEnded()]).toEqual([1, [LIBRARY], 0]);
+  });
+
+  it('starts by itself within seconds of the end of that command', async () => {
+    const { claude, view } = await atRestBeside(SERVER);
+    vi.useFakeTimers();
+    view.rerender(<App seat={LIBRARY} />);
+    await settled();
+    expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent('folderRunning');
+    runs(claude, 'nothing');
+    await lookAgain();
+    expect(screen.queryByTestId('acp-folder-busy')).toBeNull();
     expect([ends(), keys()]).toEqual([1, [LIBRARY]]);
+  });
+
+  it('says next that a command runs where the answer it waited for left one', async () => {
+    const { claude, view } = await atWork();
+    view.rerender(<App seat={LIBRARY} />);
+    expect(await screen.findByTestId('acp-folder-busy')).toHaveTextContent('folderBusy');
+    runs(claude, SERVER);
+    await inTalk(() => claude.finish());
+    await waitFor(() => expect(screen.getByTestId('acp-folder-busy')).toHaveTextContent('folderRunning'));
+    expect(ends()).toBe(0);
   });
 });
 
@@ -246,6 +281,39 @@ describe('a conversation left while its card waits', () => {
     await act(() => vi.advanceTimersByTimeAsync(1));
     await settled();
     expect([ends(), keys()]).toEqual([1, [LIBRARY]]);
+  });
+});
+
+describe('the chat at rest beside a command it left', () => {
+  const line = () => screen.queryByTestId('acp-command-left');
+
+  it('names it until it has ended', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { claude } = await atRestBeside(SERVER);
+    expect(line()).toHaveTextContent('commandLeft');
+    expect(line()).toHaveTextContent('vite');
+    runs(claude, 'nothing');
+    await lookAgain();
+    expect(line()).toBeNull();
+  });
+
+  it.each(['nothing', 'not-known'] as const)('says nothing where the answer is %s', async (what) => {
+    await atRestBeside(what);
+    expect(line()).toBeNull();
+  });
+
+  it('ends it at a press of Stop, and goes on in the same conversation', async () => {
+    const { claude, talk } = await atRestBeside(SERVER);
+    fireEvent.click(screen.getByTestId('acp-command-left-stop'));
+    runs(claude, 'nothing');
+    await waitFor(() => expect(ends()).toBe(1));
+    await stands('ready');
+    expect(line()).toBeNull();
+    expect(seated()).toHaveTextContent('Run the checks.');
+    send('And now?');
+    await waitFor(() => expect(claude.asked).toEqual(['Run the checks.', 'And now?']));
+    expect(talk.did.opened[1]!.conversation).toMatchObject({ kind: 'goes-on', opened: talk.did.opened[0]!.id });
+    expect(saidEnded(), 'the person ended it themselves').toBe(0);
   });
 });
 
@@ -320,24 +388,40 @@ describe('leaving a conversation for another one', () => {
     expect(screen.getByTestId('acp-permission-card')).toBeInTheDocument();
   });
 
-  it('asks where a command may run, and does not say afterwards what the person just read', async () => {
-    const opened = await atRest();
-    await leavesCommand(opened);
+  it.each([[SERVER, 'running', 'vite'], ['not-known', 'perhaps', 'perhaps']] as const)('asks where a command runs or may run (%s), and does not say afterwards what the person just read', async (what, says, name) => {
+    await atRestBeside(what);
     await newChat();
-    expect(question()).toHaveTextContent('perhaps');
+    expect(question()).toHaveTextContent(says);
+    expect(question()).toHaveTextContent(name);
     expect(ends()).toBe(0);
     fireEvent.click(screen.getByText('leave'));
     await waitFor(() => expect(ends()).toBe(1));
     await settled();
-    expect(saidPerhaps()).toBe(0);
+    expect(saidEnded()).toBe(0);
+  });
+
+  it('asks on in the words of what is left: an answer that left a command, and a command that ended', async () => {
+    const { claude } = await atWork();
+    await newChat();
+    runs(claude, SERVER);
+    await inTalk(() => claude.finish());
+    await waitFor(() => expect(question()).toHaveTextContent('running'));
+    fireEvent.click(screen.getByText('stay'));
+    vi.useFakeTimers();
+    await newChat();
+    expect(question()).toHaveTextContent('running');
+    runs(claude, 'nothing');
+    await lookAgain();
+    expect(question()).toHaveTextContent('finished');
+    expect(ends()).toBe(0);
   });
 
   it('for a past one asks too, and only closes the list where the person picks the one they are in', async () => {
     const opened = await atWork();
     opened.talk.keep('old', {}, { words: 'Yesterday' });
+    runs(opened.claude, SERVER);
     await inTalk(() => opened.claude.finish());
     await stands('ready');
-    await leavesCommand(opened);
     const pick = async (name: string) => {
       const list = screen.getByTestId('acp-chat-history');
       if (list.getAttribute('aria-expanded') !== 'true') fireEvent.click(list);
@@ -349,7 +433,7 @@ describe('leaving a conversation for another one', () => {
     expect(question()).toBeNull();
     expect(screen.getByTestId('acp-chat-history')).toHaveAttribute('aria-expanded', 'false');
     await pick('Yesterday');
-    expect(question()).toHaveTextContent('perhaps');
+    expect(question()).toHaveTextContent('running');
     expect(ends()).toBe(0);
   });
 });
@@ -371,15 +455,15 @@ describe('picking another tool', () => {
     await settled();
   };
 
-  it('switches at the press where nothing would end, and asks where a command may run', async () => {
+  it('switches at the press where nothing would end, and asks where a command runs', async () => {
     await atRest(<TwoTools />);
     await pickCodex();
     expect(question()).toBeNull();
     await waitFor(() => expect([ends(), keys()]).toEqual([1, ['project:/vault:codex-acp']]));
     await resetPanel();
-    await leavesCommand(await atRest(<TwoTools />));
+    await atRestBeside(SERVER, <TwoTools />);
     await pickCodex();
-    expect([question()?.textContent?.includes('perhaps'), ends()]).toEqual([true, 0]);
+    expect([question()?.textContent?.includes('running'), ends()]).toEqual([true, 0]);
     fireEvent.click(screen.getByText('leave'));
     await waitFor(() => expect([ends(), keys()]).toEqual([1, ['project:/vault:codex-acp']]));
   });

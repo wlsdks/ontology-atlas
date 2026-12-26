@@ -7,7 +7,6 @@ import { StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { inTalk, newClaude, resetPanel, waitFor } from '@/tests/helpers/panel-over-talk';
-import { did } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import type { DocumentAnswers } from '@/features/question-answer';
 
 const disk = vi.hoisted(() => ({ document: null as unknown }));
@@ -281,8 +280,7 @@ describe('the one conversation of Needs you and Unverified', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Start the server.' } });
     fireEvent.click(screen.getByTestId('acp-chat-send'));
     await waitFor(() => expect(prompts()).toHaveLength(1));
-    claude.talk.next.step.set('dev', { given: { kind: 'command', command: 'pnpm dev', description: null, inBackground: true, limitMs: null, others: [] }, returned: null });
-    await inTalk(() => claude.talk.add('dev', did({ tool: 'Bash', does: 'run', command: 'pnpm dev' })));
+    claude.talk.next.leftRunning = { kind: 'not-known' };
     await agentEnds();
     view.rerender(<App><NeedsYou /></App>);
     await waitFor(() => expect(folderBusyOf(keptPanels.read()[0] ?? null)?.work).toBe('perhaps'));

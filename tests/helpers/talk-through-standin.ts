@@ -4,7 +4,7 @@ import type { Acts } from '@/shared/lib/atlas-client/call';
 
 import type { ActFakes } from './fake-operations';
 
-const ACTS = ['open', 'read', 'send', 'stop', 'answer', 'step', 'hold', 'end', 'list', 'show', 'before'] as const satisfies readonly (keyof TalkWire)[];
+const ACTS = ['open', 'read', 'send', 'stop', 'answer', 'step', 'hold', 'leftRunning', 'end', 'list', 'show', 'before'] as const satisfies readonly (keyof TalkWire)[];
 
 /** The page's way to a conversation, which reaches the stand-in of the test that runs at that moment. */
 export const wireTo = (now: () => TalkWire): TalkWire =>

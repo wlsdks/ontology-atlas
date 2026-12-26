@@ -53,6 +53,8 @@ export const TURN_STOP_GRACE_MS = 5_000;
 /** An opening whose answer is lost may run by now. The same one again opens nothing and tells its terminal. */
 const OPENING_ASKS = 3;
 const NO_COMMANDS: readonly string[] = [];
+/** The processes under the terminal say what runs, so an answer that fails only comes later. */
+const isToldOfCommands = () => true;
 const NOTHING = () => {};
 const NO_TALKS: TalksHere = { talks: [], isWhole: true };
 
@@ -99,6 +101,7 @@ export function useTalkSession({
   const statusRef = useRef<AcpSessionStatus>('idle');
   const [sessionId, setSessionId] = useState<string | null>(null);
   const sessionIdRef = useRef<string | null>(null);
+  const [commands, setCommands] = useState(NO_COMMANDS);
   const [error, setError] = useState<string | null>(null);
   const [retriedError, setRetriedError] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingPermission | null>(null);
@@ -171,8 +174,6 @@ export function useTalkSession({
   const detailsRef = useRef(new Map<string, Promise<void>>());
   /** What a turn nobody here sent began from is read while Claude Code already works. */
   const startingPointRef = useRef<Promise<void> | null>(null);
-  /** A command was allowed that goes on after its turn. */
-  const mayRunOnRef = useRef(false);
   /** The last message that was not sent is with whoever wrote it again, and may stand in no terminal. */
   const areWordsBackRef = useRef(false);
   const openingRef = useRef<Promise<unknown> | null>(null);
@@ -294,7 +295,7 @@ export function useTalkSession({
     heldLimitRef.current = null;
     bookRef.current = inNoTerminal(bookRef.current);
     setWaiting([]);
-    mayRunOnRef.current = false;
+    setCommands(NO_COMMANDS);
     questionsRef.current.clear();
     detailsRef.current.clear();
     await ending;
@@ -406,16 +407,6 @@ export function useTalkSession({
     });
   }, [eventsRef, link, updateEvents, vaultRoot, wire]);
 
-  /** A command that the person's own settings let run may go on after its turn too; only what it was given says so. */
-  const noteCommandLeft = useCallback((step: string) => {
-    const at = link().terminal();
-    if (at === null || mayRunOnRef.current) return;
-    void wire.step(at, step).then((read) => {
-      if (read === 'unread' || read.given?.kind !== 'command' || !read.given.inBackground || link().terminal() !== at) return;
-      mayRunOnRef.current = true;
-    });
-  }, [link, wire]);
-
   const settleRow = useCallback((row: AcpEvent) => {
     const session = sessionIdRef.current;
     if (row.kind !== 'tool' || session === null || !TERMINAL_TOOL_STATES.has(row.status)) return;
@@ -478,7 +469,6 @@ export function useTalkSession({
     const isHistory = shown?.kind === 'tool' ? shown.replayed === true : isTakingUpRef.current && !isRunning;
     const drawn = told.kind === 'tool' && isHistory ? { ...told, replayed: true as const } : told;
     updateEvents((rows) => withNotices(withRow(rows, drawn, before), row.id, noticesOfStep(line)));
-    if (isOver && line.body.kind === 'step' && line.body.step.does === 'run') noteCommandLeft(line.id);
     if (isTakingUpRef.current && line.turn !== view.turns.at(-1)?.id) {
       if (needsDetail) readDetail(line, isOver, NOTHING);
       return;
@@ -486,7 +476,7 @@ export function useTalkSession({
     if (needsDetail) readDetail(line, isOver, (read) => { if (read) settleRow(read); });
     else settleRow(row);
     if (line.body.kind === 'step' && line.body.state === 'failed' && line.body.heldBack === null) noteFailure(line);
-  }, [eventsRef, joinText, noteCommandLeft, noteFailure, noteTurnUpdate, readDetail, settleRow, updateEvents, vaultRoot]);
+  }, [eventsRef, joinText, noteFailure, noteTurnUpdate, readDetail, settleRow, updateEvents, vaultRoot]);
 
   /** An allowed change of the map, and one the person refused, stand in the record of the work. */
   const noteDecision = useCallback((request: AcpPermissionRequest, origin: PendingPermission['origin'], isAllowed: boolean) => {
@@ -544,7 +534,6 @@ export function useTalkSession({
     // A stop that came after the press still takes the allow back.
     const given = pressed === null || isCancelled() || link().terminal() !== at ? REFUSED : pressed.kind === 'refuse' ? REFUSED : pressed;
     if (given.kind === 'allow-once' || given.kind === 'allow-as-offered') {
-      if (request.rawInput.run_in_background === true) mayRunOnRef.current = true;
       noteAllowedCall(allowedCallsRef.current, request, vaultRoot);
       noteDecision(request, originOf(), true);
     }
@@ -821,9 +810,16 @@ export function useTalkSession({
   }, [runtimeId, startNow]);
 
   const leftRunning = useCallback(async (): Promise<boolean | null> => {
-    if (link().terminal() === null) return false;
-    return mayRunOnRef.current ? null : false;
-  }, [link]);
+    const at = link().terminal();
+    if (at === null) return false;
+    const left = await wire.leftRunning(at);
+    // One that ended meanwhile took its commands with it.
+    if (link().terminal() !== at) return false;
+    if (left.kind === 'not-known') return null;
+    setCommands(left.kind === 'commands' ? left.names : NO_COMMANDS);
+    return left.kind === 'commands';
+  }, [link, wire]);
+  const commandRuns = useCallback(async () => await leftRunning() === true, [leftRunning]);
 
   const stopNow = useCallback(async (asked: boolean, running: boolean | null | Promise<boolean | null>) => {
     cutOffAllowedCalls(allowedCallsRef.current, push);
@@ -959,16 +955,15 @@ export function useTalkSession({
     }
   }, [endTerminal, setChoices]);
 
-  const rest = useCallback(async (running: boolean | null) => {
+  const rest = useCallback(async () => {
     if (activeTurnRef.current || openAsksRef.current > 0) return;
     await endTerminal();
-    if (running !== false) latest.current.onWorkEnded?.(running === true);
     restingMode();
-  }, [endTerminal, latest, restingMode]);
+  }, [endTerminal, restingMode]);
   const { stays, look } = useIdleStop({
-    isIdle: putAway && terminal !== null && (status === 'ready' || status === 'error') && pending === null, leftAtRest, whatRuns: leftRunning, wasTold: useCallback(() => false, []), end: rest,
+    isIdle: putAway && terminal !== null && (status === 'ready' || status === 'error') && pending === null, leftAtRest, whatRuns: leftRunning, wasTold: isToldOfCommands, end: rest,
   });
-  const staysFor = useMemo<StaysFor | null>(() => stays && { work: stays, commands: NO_COMMANDS, end: () => void stop(true), look }, [look, stays, stop]);
+  const staysFor = useMemo<StaysFor | null>(() => stays && { work: stays, commands, end: () => void stop(true), look }, [commands, look, stays, stop]);
 
   useLayoutEffect(() => {
     takeRef.current = take;
@@ -1032,6 +1027,6 @@ export function useTalkSession({
     slashCommands: [], diagnostics: [], download: null, pending, approvedOntologyWrite, sessions, sessionsUnreadable: !past.isWhole, choices: shownChoices, reportedPlan,
     writesWithoutCard: askBeforeEveryWrite ? false : null,
     chooseModel: async () => {}, chooseMode, start, send, sendInvestigation, cancel: stopTurn, stopTurn, stop, leftRunning,
-    commandRuns: async () => false, commands: NO_COMMANDS, switchSession, reopen, retry, restOn, talk,
+    commandRuns, commands, switchSession, reopen, retry, restOn, talk,
   };
 }

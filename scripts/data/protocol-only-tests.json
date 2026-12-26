@@ -1,8 +1,5 @@
 {
-  "files": [
-    "src/widgets/acp-chat-panel/ui/AcpChatPanel.own-turn.test.tsx",
-    "src/widgets/acp-chat-panel/ui/AcpChatPanel.started-work.test.tsx"
-  ],
+  "files": [],
   "goWithAcp": [
     "src/app/router/folder-hold-between-agents.test.tsx",
     "src/views/home/model/map-features/question-retry.test.tsx",
@@ -17,8 +14,10 @@
     "src/widgets/acp-chat-panel/ui/AcpChatPanel.mapping-run.test.tsx",
     "src/widgets/acp-chat-panel/ui/AcpChatPanel.meaning-decision.test.tsx",
     "src/widgets/acp-chat-panel/ui/AcpChatPanel.needs-connecting.test.tsx",
+    "src/widgets/acp-chat-panel/ui/AcpChatPanel.own-turn.test.tsx",
     "src/widgets/acp-chat-panel/ui/AcpChatPanel.permission.test.tsx",
     "src/widgets/acp-chat-panel/ui/AcpChatPanel.request-once.test.tsx",
+    "src/widgets/acp-chat-panel/ui/AcpChatPanel.started-work.test.tsx",
     "src/widgets/acp-chat-panel/ui/AcpChatPanel.starting.test.tsx",
     "src/widgets/acp-chat-panel/ui/AcpChatPanel.unsent-words.test.tsx",
     "src/widgets/acp-chat-panel/ui/AcpChatPanel.write-review.test.tsx"
