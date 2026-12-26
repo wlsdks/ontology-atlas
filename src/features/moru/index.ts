@@ -1,4 +1,3 @@
-export { focusHim } from './lib/focus-him';
 export { Moru } from './ui/Moru';
 export { MoruFace } from './ui/MoruFace';
 export { MoruFlightLayer } from './ui/MoruFlightLayer';

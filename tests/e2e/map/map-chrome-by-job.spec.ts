@@ -186,7 +186,7 @@ for (const [locale, width, height] of LOCALE_WINDOWS) {
       await expect(page.getByTestId("agent-activity-status-trigger")).toBeVisible();
       const toggle = page.getByTestId(MAP_CHAT_DOOR);
       await expect(toggle).toHaveCount(1);
-      await expect(toggle).toHaveAttribute("data-conversation-form", "caret");
+      await expect(toggle).toHaveText(locale === "ko" ? "대화" : "Talk");
       const words = await page.evaluate(() => document.body.innerText);
       expect(words, "the map still says it is analyzing beside the agent").not.toMatch(/지금 분석 중|analyzing now/);
       if (width < 1200) {
@@ -210,7 +210,7 @@ for (const [locale, width, height] of LOCALE_WINDOWS) {
   }
 }
 
-test("reads as a plain Chat entry with no session, overlapping nothing at the smallest window or a wide one", async ({ page }) => {
+test("keeps one door to the talk with no session, overlapping nothing at the smallest window or a wide one", async ({ page }) => {
   test.setTimeout(180_000);
   await takeMoruOff(page);
   await installDesktopRailRuntime(page, crowdedFolder({ session: false }), undefined, { writable: true });
@@ -223,8 +223,7 @@ test("reads as a plain Chat entry with no session, overlapping nothing at the sm
       else await openMapOnApp(page, `/${locale}/topology/?e2e=1&guides=off`);
       mounted = true;
       const toggle = page.getByTestId(MAP_CHAT_DOOR);
-      await expect(toggle).toHaveAttribute("data-conversation-form", "entry", { timeout: 30_000 });
-      await expect(toggle).toHaveText(locale === "ko" ? "대화" : "Chat");
+      await expect(toggle).toHaveText(locale === "ko" ? "대화" : "Talk", { timeout: 30_000 });
       await expect(page.getByTestId("agent-activity-status-trigger")).toHaveCount(0);
       await expect(page.getByTestId("map-analysis-chip")).toBeAttached();
       await expectRestingChrome(page, `${locale} ${width} no session`, width);

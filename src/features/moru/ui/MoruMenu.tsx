@@ -39,7 +39,6 @@ export function MoruMenu({ feet, onOpenTalk, onMove, onFirstPlace, onOff, onClos
     const menu = menuRef.current;
     if (!menu) return;
     const beside = feet.x < window.innerWidth / 2 ? feet.x + FROM_FEET : feet.x - FROM_FEET - menu.offsetWidth;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the menu's own size is known only after the commit
     setCorner({
       x: Math.max(WINDOW_GAP, Math.min(beside, window.innerWidth - menu.offsetWidth - WINDOW_GAP)),
       y: Math.max(WINDOW_GAP, Math.min(feet.y - MORU_BODY[64].height, window.innerHeight - menu.offsetHeight - WINDOW_GAP)),

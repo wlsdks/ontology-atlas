@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import koMessages from '../../../messages/ko.json' with { type: 'json' };
+import { fakeOperations } from '../fake-operations';
 import { waitForAnimationsDone, waitFrames } from '../settle';
 import { agentTurnFolder, mcp, openAgentTurnMap, type AgentTurnMap } from './agent-turn-on-map';
 
@@ -21,18 +22,18 @@ const asksToRun = (page: Page, map: AgentTurnMap, input: Record<string, unknown>
   map.harness.ask(page, { toolCallId: 'look', title: 'look', kind: 'execute', status: 'pending', rawInput: input });
 
 /** What Rust says of a command is held until the returned release. */
-async function holdCommandRead(page: Page): Promise<() => Promise<void>> {
-  await page.evaluate(() => {
-    const host = window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: unknown): Promise<unknown> }; __letCommandRead?: () => void };
-    const { invoke } = host.__TAURI_INTERNALS__;
-    const released = new Promise<void>((resolve) => { host.__letCommandRead = resolve; });
-    host.__TAURI_INTERNALS__.invoke = async (command, args) => {
-      if (command === 'work_status_command_line') await released;
-      return invoke(command, args);
-    };
+async function holdCommandRead(page: Page): Promise<() => void> {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  await fakeOperations(page, {
+    work_status_command_line: async ({ command }) => {
+      await released;
+      return { line: { words: [command], full: command, description: null, scriptLines: null, kind: null }, push: null, whole: true };
+    },
   });
-  return () => page.evaluate(() => (window as unknown as { __letCommandRead(): void }).__letCommandRead());
+  return release;
 }
+
 async function drop(page: Page, spot = SPOT) {
   const from = await box(page);
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -181,7 +182,7 @@ test('while the command is read the card offers nothing, and its answers take no
     const press = () => { const button = seen(); if (button) button.click(); else requestAnimationFrame(press); };
     press();
   }, words.allowOnce);
-  await letRead();
+  letRead();
   const allow = card.getByRole('button', { name: words.allowOnce });
   await expect(allow).toBeVisible();
   expect((await card.boundingBox())!.height).toBe(height);

@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { VAULT_AGENT_PANEL_ID } from '@/shared/config/agent/agent-panel';
-import { ChromeGroup, ChromeSegment } from '@/shared/ui/controls/chrome-group';
+import { ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
 import { menuRow, menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
@@ -41,34 +41,32 @@ export function MoruTile({ facts, isTalkOpen, takesFocus, onPress }: {
   };
   return (
     <div ref={ref} className="relative flex">
-      <ChromeGroup>
-        <ChromeSegment
-          ref={tileRef}
-          data-testid="moru-tile"
-          aria-expanded={isTalkOpen}
-          aria-controls={VAULT_AGENT_PANEL_ID}
-          active={isTalkOpen}
-          tone="secondary"
-          onClick={onPress}
-          onContextMenu={(event) => {
-            event.preventDefault();
-            openMenu(false);
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
-            event.preventDefault();
-            openMenu(true);
-          }}
-          icon={
-            <span className="relative [&>img]:block">
-              <MoruFace face={FACE[state]} />
-              {dot ? <span aria-hidden className={cn('absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2 ring-[color:var(--chrome-surface)]', dot)} /> : null}
-            </span>
-          }
-        >
-          {t('label')}
-        </ChromeSegment>
-      </ChromeGroup>
+      <ChromeSegment
+        ref={tileRef}
+        data-testid="moru-tile"
+        aria-expanded={isTalkOpen}
+        aria-controls={VAULT_AGENT_PANEL_ID}
+        active={isTalkOpen}
+        tone="secondary"
+        onClick={onPress}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          openMenu(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+          event.preventDefault();
+          openMenu(true);
+        }}
+        icon={
+          <span className="relative [&>img]:block">
+            <MoruFace face={FACE[state]} />
+            {dot ? <span aria-hidden className={cn('absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2 ring-[color:var(--chrome-surface)]', dot)} /> : null}
+          </span>
+        }
+      >
+        {t('label')}
+      </ChromeSegment>
       {open ? (
         <div {...transientSurface('menu')} role="menu" aria-label={t('menu.label')} className={cn('absolute top-[calc(100%+8px)] right-0 z-30 w-max', menuSurface('map'))}>
           <button
