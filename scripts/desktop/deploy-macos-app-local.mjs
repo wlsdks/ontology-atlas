@@ -162,6 +162,8 @@ export function buildDeployMacosAppPlan(options) {
 
   return {
     build: options.skipBuild ? null : ["pnpm", ["desktop:build:app:local"]],
+    sign: options.skipBuild ? null : ["pnpm", ["desktop:sign:adhoc"]],
+    checkSeal: ["codesign", ["--verify", "--deep", "--strict", options.builtAppPath]],
     quit: ["osascript", ["-e", `tell application "${names.appName}" to quit`]],
     removeInstalled: ["rm", ["-rf", options.installPath]],
     copyInstalled: ["ditto", [options.builtAppPath, options.installPath]],
@@ -300,10 +302,16 @@ async function main() {
     // Chained after a separate build this builds the app a second time.
     console.log("[desktop-deploy-app] building the app first; after a separate build, pass --skip-build.");
     run(plan.build[0], plan.build[1]);
+    run(plan.sign[0], plan.sign[1]);
   }
   if (!fs.existsSync(options.builtAppPath)) {
     console.error(`[desktop-deploy-app] missing built app: ${options.builtAppPath}`);
     console.error("[desktop-deploy-app] run without --skip-build or build the app first.");
+    process.exit(1);
+  }
+  // The build signs the program only, and macOS calls such a bundle damaged.
+  if (run(plan.checkSeal[0], plan.checkSeal[1], { allowFailure: true }) !== 0) {
+    console.error("[desktop-deploy-app] the built app is not sealed; run pnpm desktop:sign:adhoc first.");
     process.exit(1);
   }
   const builtIdentity = measureMacosAppBundleIdentity(options.builtAppPath);
