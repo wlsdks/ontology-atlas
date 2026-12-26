@@ -1,3 +1,4 @@
+import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { ListedTalk } from '@/shared/contract/task-asks';
 
 import type { AcpSessionSummary } from '../session-summaries';
@@ -20,9 +21,12 @@ export const openTalks = createOpenTalks();
 
 const jobOf = ({ panel }: ListedTalk) => (panel.kind === 'of-a-job' ? panel.job : null);
 
-/** Without those of other jobs, which only their own panel takes up. */
-export const forPanelOf = (job: string | null, { talks, isWhole }: TalksHere): TalksHere => ({
-  talks: talks.filter((talk) => jobOf(talk) === null || jobOf(talk) === job), isWhole,
+/** The list names no program while all of it is Claude Code's. */
+const programOf = (talk: ListedTalk & { program?: TalkProgramId }): TalkProgramId => talk.program ?? 'claude-code';
+
+/** Without those of another program, which this panel's could not go on with, and of other jobs, which only their own panel takes up. */
+export const forPanelOf = (program: TalkProgramId, job: string | null, { talks, isWhole }: TalksHere): TalksHere => ({
+  talks: talks.filter((talk) => programOf(talk) === program && (jobOf(talk) === null || jobOf(talk) === job)), isWhole,
 });
 
 /** Those whose agent runs in the folder while no panel of this page has them open: nobody hears or ends them. */

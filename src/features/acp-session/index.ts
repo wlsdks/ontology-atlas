@@ -9,6 +9,7 @@ export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, 
 export { useAcpSession } from "./model/use-acp-session";
 export type { HeldSession, StaysFor, UseAcpSessionOptions, UseSession } from "./model/held-session";
 export { useTalkSession } from './model/talk/use-talk-session';
+export { talkProgramOf } from './model/talk/program-of-talk';
 export { pageTalkWire } from './model/talk/page-talk-wire';
 export type { TalkWire } from './model/talk/talk-contract';
 export type { SessionTalk } from './model/talk/session-talk';

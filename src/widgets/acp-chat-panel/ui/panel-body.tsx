@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 
+import { talkProgramOf } from '@/features/acp-session';
+
 import { panelEngineOf } from '../model/panel-engine';
 import type { AcpChatPanelBodyProps } from './AcpChatPanelBody';
+import { ProgramOfPanel } from './chat-panel/talk/program-context';
 
 type ChatPanelBody = typeof import('./AcpChatPanelBody').AcpChatPanelBody;
 type BodyLoad = { body: ChatPanelBody; usePanelTalk: typeof import('../model/use-panel-talk').usePanelTalk } | { failure: unknown };
@@ -46,5 +49,10 @@ export function PanelBody({ load, ...props }: { load: BodyLoad } & AcpChatPanelB
   if ('failure' in load) throw load.failure;
   // Another carrier is another conversation, and each holds its own state.
   const engine = panelEngineOf(props.runtimeId);
-  return engine === 'talk' ? <load.body key={engine} {...props} useSession={load.usePanelTalk} /> : <load.body key={engine} {...props} />;
+  if (engine === 'acp') return <load.body key={engine} {...props} />;
+  return (
+    <ProgramOfPanel value={talkProgramOf(props.runtimeId) ?? 'claude-code'}>
+      <load.body key={engine} {...props} useSession={load.usePanelTalk} />
+    </ProgramOfPanel>
+  );
 }

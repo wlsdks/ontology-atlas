@@ -26,7 +26,7 @@ const at = vi.hoisted(() => ({ isInTerminal: true, talk: null as StandinTalk | n
 
 vi.mock('../model/panel-engine', async (original) => {
   const { panelEngineOf, panelNameOf } = await original<typeof import('../model/panel-engine')>();
-  const engineOf = (runtimeId: string) => panelEngineOf(runtimeId, at.isInTerminal);
+  const engineOf = (runtimeId: string) => panelEngineOf(runtimeId, { 'claude-code': at.isInTerminal, codex: false });
   return { panelEngineOf: engineOf, panelNameOf: (runtimeId: string, label: string) => panelNameOf(runtimeId, label, engineOf(runtimeId)) };
 });
 vi.mock('@/features/acp-session/model/talk/page-talk-wire', async () => {
@@ -331,7 +331,7 @@ describe('a panel over Claude Code in a terminal', () => {
   it('offers the terminal again after going back while Claude Code still asks there', async () => {
     const talk = await working();
     await act(async () => talk.tell({ kind: 'stands', stands: 'asks-elsewhere' }));
-    expect(await screen.findByText('talk.terminal.asks')).toBeInTheDocument();
+    expect(await screen.findByText(/^talk\.terminal\.asks/)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('acp-chat-terminal-back'));
     expect(screen.queryByTestId('acp-chat-terminal')).toBeNull();
     expect(screen.getByTestId('acp-chat-needs-terminal')).toHaveTextContent('talk.away.asks');

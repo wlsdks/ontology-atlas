@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 
+import { wordsAbout } from '@/shared/lib/agent-chat/talk/talk-program';
 import { Link } from '@/shared/ui/routing/link';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { openRefusalOf, type AuthRepair, type readAcpTrouble } from '@/features/acp-session';
@@ -17,6 +18,7 @@ import { RETRY_CHIP_CLASS } from '@/shared/ui/agent-dock/retry-chip-class';
 import type { ChatT } from './chat-panel-props';
 import { troubleHintKeysOf, troubleTitleKeyOf } from './trouble-hint-key';
 import { useSignInHolder } from './use-sign-in-elsewhere';
+import { useProgramOfPanel } from './talk/program-context';
 
 const DOOR_CLASS = controlClass({
   shape: 'chip',
@@ -63,11 +65,12 @@ export function ErrorCard({
   const [pointerOnCard, setPointerOnCard] = useState(false);
   const [focusOnCard, setFocusOnCard] = useState(false);
   const sentenceOf = useFailureSentence();
+  const { program, name: programName } = useProgramOfPanel();
   const claudeSignsIn = talk === null && trouble?.kind === 'auth' && authRepair.tool === 'claude';
   const signInHolder = useSignInHolder(runtimeId, claudeSignsIn, pointerOnCard || focusOnCard);
   const hintKeys = troubleHintKeysOf({ trouble, canChooseAnotherTool, authTool: authRepair.tool, signInHolder, failedAgain, begun, isInTerminal: talk !== null, areWordsBack: talk?.areWordsBack });
   const refusal = trouble?.kind === 'talkOpen' ? openRefusalOf(error) : null;
-  const refusalText = refusal === null ? null : refusal.is === 'refused' ? sentenceOf(refusal.code, '').sentence : t(`talk.notBegun.${refusal.why}`);
+  const refusalText = refusal === null ? null : refusal.is === 'refused' ? wordsAbout(program, sentenceOf(refusal.code, '').sentence) : t(`talk.notBegun.${refusal.why}`, { program: programName });
   const retryChip = (
     <Chip
       key="retry"
@@ -93,7 +96,7 @@ export function ErrorCard({
       <ChatErrorCard
         testId="acp-chat-error"
         data-trouble={trouble?.kind}
-        title={t(troubleTitleKeyOf({ trouble, authTool: authRepair.tool }))}
+        title={t(troubleTitleKeyOf({ trouble, authTool: authRepair.tool }), { program: programName })}
         hint={[refusalText, ...hintKeys.map((key) => t(key))].filter(Boolean).join(' ')}
       >
         <div className={CHAT_ERROR_ACTIONS_CLASS}>

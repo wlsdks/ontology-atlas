@@ -1,3 +1,4 @@
+import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { Acts } from '@/shared/lib/atlas-client/call';
 import type { EarlierLines, FixCommands, GivenAnswer, KeptDetail, LeftRunning, ListedTalk, TalkChange, TalkConversation, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit } from '@/shared/contract/task-asks';
 
@@ -6,6 +7,7 @@ export interface TalkOpening {
   /** The page's own, a UUID: the same one opens once. */
   id: string;
   folder: string;
+  program: TalkProgramId;
   conversation: TalkConversation;
   /** On whose list it stands. */
   panel: TalkPanel;

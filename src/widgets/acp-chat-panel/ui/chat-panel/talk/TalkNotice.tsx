@@ -4,7 +4,8 @@ import type { SessionTalk } from '@/features/acp-session';
 import { needsTerminal, OpenTerminal, useNoticeWords, type BoxNotice } from '@/features/talk-box';
 
 import type { ChatT } from '../chat-panel-props';
-import { LINE_KEY } from './TalkTerminal';
+import { useProgramOfPanel } from './program-context';
+import { lineKeyOf } from './TalkTerminal';
 
 function NoticeRow({ testId, onOpenTerminal, children }: { testId: string; onOpenTerminal: (() => void) | null; children: ReactNode }) {
   return (
@@ -17,16 +18,23 @@ function NoticeRow({ testId, onOpenTerminal, children }: { testId: string; onOpe
 
 /** What became of the last message or Stop, in Work's words. */
 export function TalkNotice({ notice, onOpenTerminal }: { notice: BoxNotice; onOpenTerminal: () => void }) {
-  const wordsOf = useNoticeWords();
+  const wordsOf = useNoticeWords(useProgramOfPanel().program);
   return <NoticeRow testId="acp-chat-talk-notice" onOpenTerminal={needsTerminal(notice) ? onOpenTerminal : null}>{wordsOf(notice)}</NoticeRow>;
 }
 
 /** Only the terminal can go on, and the person went back to the conversation. */
 export function NeedsTerminalNotice({ t, needs, onOpenTerminal }: { t: ChatT; needs: NonNullable<SessionTalk['needs']>; onOpenTerminal: () => void }) {
-  return <NoticeRow testId="acp-chat-needs-terminal" onOpenTerminal={onOpenTerminal}>{t(`talk.away.${LINE_KEY[needs]}`)}</NoticeRow>;
+  const { program, name } = useProgramOfPanel();
+  return <NoticeRow testId="acp-chat-needs-terminal" onOpenTerminal={onOpenTerminal}>{t(`talk.away.${lineKeyOf(needs, program)}`, { program: name })}</NoticeRow>;
 }
 
-/** Claude Code tells Atlas nowhere which commands it has, so a `/` leads to its terminal in place of a list. */
+/** Neither program tells Atlas which commands it has, so a `/` leads to its terminal in place of a list. */
 export function CommandsNotice({ t, onOpenTerminal }: { t: ChatT; onOpenTerminal: (() => void) | null }) {
-  return <NoticeRow testId="acp-chat-commands-in-terminal" onOpenTerminal={onOpenTerminal}>{t(onOpenTerminal ? 'talk.commands.open' : 'talk.commands.later')}</NoticeRow>;
+  const { name } = useProgramOfPanel();
+  return <NoticeRow testId="acp-chat-commands-in-terminal" onOpenTerminal={onOpenTerminal}>{t(onOpenTerminal ? 'talk.commands.open' : 'talk.commands.later', { program: name })}</NoticeRow>;
+}
+
+/** Codex tells nothing of a message before it is finished, which may take minutes. */
+export function WholeWordsNotice({ t, onOpenTerminal }: { t: ChatT; onOpenTerminal: () => void }) {
+  return <NoticeRow testId="acp-chat-whole-words" onOpenTerminal={onOpenTerminal}>{t('talk.wholeWords')}</NoticeRow>;
 }

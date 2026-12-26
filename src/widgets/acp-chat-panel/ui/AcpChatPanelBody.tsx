@@ -72,7 +72,7 @@ import { useHeldRequest } from './chat-panel/composer/use-held-request';
 import { useOpeningRequest } from './chat-panel/composer/use-opening-request';
 import { usePermissionReview } from './chat-panel/permission/use-permission-review';
 import { panelNameOf } from '../model/panel-engine';
-import { CommandsNotice, NeedsTerminalNotice, TalkNotice } from './chat-panel/talk/TalkNotice';
+import { CommandsNotice, NeedsTerminalNotice, TalkNotice, WholeWordsNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
@@ -593,6 +593,7 @@ export function AcpChatPanelBody({
   }, [connecting, draft, goingRequest, holdRequest, holdsBeforeReturned, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionStatus, setBox, setDraft, talk]);
 
   const busy = status === 'thinking';
+  const writesUnseen = talk?.program === 'codex' && busy && pending === null && talk.terminal !== null && shownTerminal === null;
   useTellsOfSignIn({ runtimeId, isRefused: talk === null && trouble?.kind === 'auth', busy, isAnswered: error === null && events.at(-1)?.kind === 'agent' });
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
   const toolPicker = answererPicker({
@@ -923,7 +924,7 @@ export function AcpChatPanelBody({
         label={t('connection.label')}
         name={runtimeLabel}
         badge={t('connection.badge')}
-        note={talk ? t('connection.noteTalk') : t('connection.note', { runtime: runtimeLabel })}
+        note={talk ? t('connection.noteTalk', { program: runtimeLabel }) : t('connection.note', { runtime: runtimeLabel })}
       />}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -1029,7 +1030,7 @@ export function AcpChatPanelBody({
             ) : null}
           </TurnTail>
         ) : null}
-        {talk ? <MessagesUnderWay box={underWay} view={talk.view ?? NOTHING_SENT} rowOf={talk.turnMessage} waiting={talk.waiting} /> : null}
+        {talk ? <MessagesUnderWay box={underWay} view={talk.view ?? NOTHING_SENT} rowOf={talk.turnMessage} waiting={talk.waiting} program={talk.program} /> : null}
         {/* Under what the conversation already holds, for a stopped agent that comes back keeps its lines. */}
         {folderWork ? (
           <FolderHeldState t={t} busy={folderWork} openingLead={openingLead} heldLead={waitingLead} onTakeBack={takeBackHeld} />
@@ -1188,6 +1189,7 @@ export function AcpChatPanelBody({
         {talk !== null && shownTerminal === null && slashQuery(draft) !== null ? <CommandsNotice t={t} onOpenTerminal={talk.terminal === null ? null : showTerminal} /> : null}
         {awayNeeds ? <NeedsTerminalNotice t={t} needs={awayNeeds} onOpenTerminal={underWay.openTerminal} /> : null}
         {talkNotice ? <TalkNotice notice={talkNotice} onOpenTerminal={underWay.openTerminal} /> : null}
+        {writesUnseen && !awayNeeds && !talkNotice ? <WholeWordsNotice t={t} onOpenTerminal={showTerminal} /> : null}
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}
         <TurnProgressLine t={t} activity={runningActivity} plan={reportedPlan} />
         {commandLeft ? <CommandLeftLine t={t} commands={commands} onStop={() => void reopen(true)} /> : null}

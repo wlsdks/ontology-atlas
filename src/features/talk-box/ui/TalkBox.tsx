@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { nameOfProgram, wordsAbout, type TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { TalkView } from '@/shared/contract/task-asks';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
@@ -24,14 +25,14 @@ export const isAnswerFirst = (notice: BoxNotice | null): boolean => notice?.is =
 export const needsTerminal = (notice: BoxNotice): boolean =>
   notice.is === 'stop-not-told' || (notice.is === 'refused' && (HELPED_IN_TERMINAL.includes(notice.code) || !KNOWN.test(notice.code)));
 
-export function useNoticeWords(): (notice: BoxNotice) => string {
+export function useNoticeWords(program: TalkProgramId = 'claude-code'): (notice: BoxNotice) => string {
   const t = useTranslations('talkBox');
   const sentenceOf = useFailureSentence();
   return (notice) => {
     switch (notice.is) {
-      case 'returned': return `${t(`why.${notice.why}`)} ${t('isBack')}`;
+      case 'returned': return `${t(`why.${notice.why}`, { program: nameOfProgram(program) })} ${t('isBack')}`;
       case 'stop-not-told': return t('stopNotConfirmed');
-      case 'refused': return sentenceOf(notice.code, t(notice.what === 'send' ? 'notSent' : 'notStopped')).sentence;
+      case 'refused': return wordsAbout(program, sentenceOf(notice.code, t(notice.what === 'send' ? 'notSent' : 'notStopped')).sentence);
     }
   };
 }

@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { asksForSignIn, openRefusalOf, readAcpTrouble } from '@/features/acp-session';
+import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { WhyNotBegun } from '@/shared/contract/task-asks';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 
@@ -36,7 +37,7 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
       case 'auth': return { sentence: neverSignedIn ? tSetup('inAgents.why') : t('auth.titleClaude'), repair: { kind: 'signIn', runtimeId }, raw };
       case 'talkOpen': {
         const refusal = openRefusalOf(error);
-        return { sentence: refusal.is === 'refused' ? knownFailure({ code: refusal.code }) ?? otherwise : tNotBegun(refusal.why as WhyNotBegun | 'not-heard'), repair: null, raw: lines.join('\n') || null };
+        return { sentence: refusal.is === 'refused' ? knownFailure({ code: refusal.code }) ?? otherwise : tNotBegun(refusal.why as WhyNotBegun | 'not-heard', { program: nameOfProgram('claude-code') }), repair: null, raw: lines.join('\n') || null };
       }
       // A turn here has no tools, so it is never put in a mode that asks.
       case 'mode':

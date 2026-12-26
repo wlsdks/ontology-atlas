@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
+import { wordsAbout, type TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { GivenAnswer, OpenAsk, TalkChange, TalkLine, TalkPanel, TalkView, TurnLimit } from '@/shared/contract/task-asks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
@@ -38,6 +39,7 @@ import { requestOf } from './ask-of-talk';
 import { askThePerson, type Pressed } from './ask-the-person';
 import { offerShownOf } from './offer-shown';
 import { forPanelOf, latestOf, openTalks, summariesOf, unseenOf } from './past-talks';
+import { canOpenWith, instructionsFor, NEEDS_CLAUDE_CODE, talkProgramOf } from './program-of-talk';
 import { failureOfStep, FIX_COMMANDS_ASK, isPlanStep, noticesOfStep, NOT_KEPT, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
 import type { SessionTalk } from './session-talk';
 import { needsTerminalOf, openFailure } from './standing-of-talk';
@@ -76,10 +78,12 @@ const panelOf = (job: string | null): TalkPanel => (job === null ? { kind: 'of-t
 const REFUSED = { kind: 'refuse', reason: '' } as const satisfies GivenAnswer;
 
 /** The names Claude Code itself documents for `--model`; each takes its newest of that kind. */
-const MODELS: AcpSessionChoices['models'] = ['opus', 'sonnet', 'haiku', 'fable'].map((id) => ({ id, name: `${id[0]!.toUpperCase()}${id.slice(1)}`, description: null }));
+const CLAUDE_MODELS: AcpSessionChoices['models'] = ['opus', 'sonnet', 'haiku', 'fable'].map((id) => ({ id, name: `${id[0]!.toUpperCase()}${id.slice(1)}`, description: null }));
+/** Codex documents no name that takes its newest, so it runs with the model of the person's own settings. */
+const MODELS: Readonly<Record<TalkProgramId, AcpSessionChoices['models']>> = { 'claude-code': CLAUDE_MODELS, codex: [] };
 /** No model is named, so the picker names the agent alone. */
 const NO_MODEL_NAMED = 'the-persons';
-const knownModel = (id: string | null): string | null => (MODELS.some((model) => model.id === id) ? id : null);
+const knownModel = (program: TalkProgramId, id: string | null): string | null => (MODELS[program].some((model) => model.id === id) ? id : null);
 
 interface ModelOfTalk {
   chosen: string | null;
@@ -88,13 +92,13 @@ interface ModelOfTalk {
 }
 const NO_MODEL: ModelOfTalk = { chosen: null, isFixed: false };
 
-const choicesOf = (currentModeId: string, { chosen, isFixed }: ModelOfTalk): AcpSessionChoices => ({
-  models: [...(chosen === null || !isFixed ? [{ id: NO_MODEL_NAMED, name: '', description: null }] : []), ...MODELS],
+const choicesOf = (program: TalkProgramId, currentModeId: string, { chosen, isFixed }: ModelOfTalk): AcpSessionChoices => ({
+  models: [...(chosen === null || !isFixed ? [{ id: NO_MODEL_NAMED, name: '', description: null }] : []), ...MODELS[program]],
   currentModelId: chosen ?? NO_MODEL_NAMED, modes: MODES, currentModeId, unverifiedModeIds: [], droppedModeCount: 0,
 });
 
 /**
- * A conversation with the person's own Claude Code, which runs in a terminal of Atlas: its rows come from
+ * A conversation with the person's own Claude Code or Codex, which runs in a terminal of Atlas: its rows come from
  * the talk Atlas hears of it, and each question is answered through that talk, by the person alone. What a
  * request or a setting of Atlas allows no further goes with the message as its limit, which Atlas holds. The first
  * message opens the terminal, so a panel that is only looked at starts nothing.
@@ -105,6 +109,7 @@ export function useTalkSession({
   putAway = false, leftAtRest = false, onWorkEnded, fixId = null, folderHeld = false,
 }: UseAcpSessionOptions, wire: TalkWire): ReturnType<UseSession> & { talk: SessionTalk } {
   const locale = useLocale();
+  const program = talkProgramOf(runtimeId) ?? 'claude-code';
   const askBeforeEveryWrite = useAskBeforeEveryWrite();
   const latest = useLatestRef({ asksEachWrite, turnAsksEachWrite, isOutsidePlace, turnReadOnly, turnOutlivesScreen, onToolSettled, onWorkReceipt, onWorkEnded, readMoreServers, resumeLatest, resumeFirst, job, folderHeld, systemPromptAppendix, mcpServers, locale });
   const currentTurnScopeRef = useRef({ runtimeId, vaultRoot });
@@ -126,7 +131,7 @@ export function useTalkSession({
   const [activeTurnOutlivesScreen, setActiveTurnOutlivesScreen] = useState(false);
   const [turnStopping, setTurnStopping] = useState(false);
   const [reportedPlan, setReportedPlan] = useState<ReportedPlan | null>(null);
-  const [choices, setChoicesState] = useState(() => choicesOf('the-persons', NO_MODEL));
+  const [choices, setChoicesState] = useState(() => choicesOf(program, 'the-persons', NO_MODEL));
   const choicesRef = useRef(choices);
   const [terminal, setTerminal] = useState<string | null>(null);
   const [isRejoining, setIsRejoining] = useState(false);
@@ -232,17 +237,18 @@ export function useTalkSession({
     approvedReceiptsRef.current.clear();
   }, [emitWorkReceipt]);
   const markEndedEarly = useCallback((session: string) => updateEvents((previous) => withEndedEarlyMarks(session, previous)), [updateEvents]);
-  const failTurn = useCallback((message: string) => {
+  const failTurn = useCallback((said: string) => {
+    const message = wordsAbout(program, said);
     updateEvents((previous) => [...withoutErrorEcho(previous, message)]);
     setError(message);
-  }, [updateEvents]);
+  }, [program, updateEvents]);
 
   /** `all` has those of other jobs too, which this panel offers to nobody. */
   const readPast = useCallback(async (): Promise<{ here: TalksHere; all: TalksHere }> => {
     if (vaultRoot === null) return { here: NO_TALKS, all: NO_TALKS };
     const shown = sessionIdRef.current;
     const all = await wire.list({ folder: vaultRoot, fix: fixId });
-    const read = forPanelOf(latest.current.job, all);
+    const read = forPanelOf(program, latest.current.job, all);
     setPast(read);
     if (shown === null || sessionIdRef.current !== shown) return { here: read, all };
     const there = shownInRef.current === null ? undefined : read.talks.find(({ terminal: at }) => at === shownInRef.current);
@@ -255,7 +261,7 @@ export function useTalkSession({
     }
     if (now?.isKept === false) updateEvents((rows) => withNotices(rows, null, [NOT_KEPT]));
     return { here: read, all };
-  }, [fixId, latest, updateEvents, vaultRoot, wire]);
+  }, [fixId, latest, program, updateEvents, vaultRoot, wire]);
 
   const finishTurn = useCallback((outcome: AcpTurnCompletion['outcome'], stopReason: string | null) => {
     const active = activeTurnRef.current;
@@ -323,7 +329,7 @@ export function useTalkSession({
     await ending;
   }, [link]);
 
-  const restingMode = useCallback(() => setChoices(choicesOf(modeRef.current, modelRef.current)), [setChoices]);
+  const restingMode = useCallback(() => setChoices(choicesOf(program, modeRef.current, modelRef.current)), [program, setChoices]);
 
   const limitOfTalk = useCallback((): TurnLimit =>
     (readAskBeforeEveryWrite() || latest.current.asksEachWrite || investigatesRef.current ? 'asks-each-write' : 'follows'), [latest]);
@@ -382,7 +388,7 @@ export function useTalkSession({
       // The first one told is what it began with; another was picked in its terminal.
       if (toldModelRef.current !== null && modelRef.current.chosen !== null) {
         modelRef.current = NO_MODEL;
-        setChoices(choicesOf(choicesRef.current.currentModeId ?? modeRef.current, NO_MODEL));
+        setChoices(choicesOf(program, choicesRef.current.currentModeId ?? modeRef.current, NO_MODEL));
       }
       toldModelRef.current = model;
     }
@@ -394,7 +400,7 @@ export function useTalkSession({
     // The first one told is what the person's own settings name: nobody moved it. Under a limit no mode writes unasked.
     if (modeKeepsGate(mode) || from === mode || from === 'the-persons' || limitOfTalk() !== 'follows') return;
     push({ kind: 'notice', id: nextEventId(), text: 'mode-moved', mode, from, serverGate: false });
-  }, [limitOfTalk, push, setChoices]);
+  }, [limitOfTalk, program, push, setChoices]);
 
   const turnSession = useMemo<TurnSendSession>(() => ({
     runtimeId, vaultRoot, onTurnStarted, captureTaskBaseline, undoableTurns: false,
@@ -676,9 +682,13 @@ export function useTalkSession({
     const goesOn = goesOnRef.current;
     // Atlas keeps the undo of a conversation by its first opening, and the panel finds it by its own id.
     const id = goesOn === null ? sessionIdRef.current! : crypto.randomUUID();
+    if (!canOpenWith(program, { isOnAFix: fixId !== null, screenRules: appendix })) {
+      areWordsBackRef.current = true;
+      throw new NotSent(openFailure(NEEDS_CLAUDE_CODE), 'not_started');
+    }
     const opening: TalkOpening = {
-      id, folder: vaultRoot!, conversation: goesOn === null ? { kind: 'new' } : { kind: 'goes-on', opened: goesOn, shownIn: shownInRef.current, alsoElsewhere: isWantedHereTooRef.current }, message: text,
-      instructions: sessionSystemPrompt(hasVaultMcp, language, appendix, 'by-owner'), servers: [...(servers ?? []), ...(more ?? [])],
+      id, folder: vaultRoot!, program, conversation: goesOn === null ? { kind: 'new' } : { kind: 'goes-on', opened: goesOn, shownIn: shownInRef.current, alsoElsewhere: isWantedHereTooRef.current }, message: text,
+      instructions: instructionsFor(program, sessionSystemPrompt(hasVaultMcp, language, appendix, 'by-owner')), servers: [...(servers ?? []), ...(more ?? [])],
       mode: modeRef.current, model: modelRef.current.chosen, limit, limitOfTalk: limitOfTalk(), keepsAsking: investigatesRef.current,
       panel: panelOf(latest.current.job), run: fixId === null ? { kind: 'in-the-folder' } : { kind: 'on-a-fix', fix: fixId },
     };
@@ -696,7 +706,7 @@ export function useTalkSession({
     shownInRef.current = opened.terminal;
     if (opening.model !== null) {
       modelRef.current = { chosen: opening.model, isFixed: true };
-      setChoices(choicesOf(choicesRef.current.currentModeId ?? modeRef.current, modelRef.current));
+      setChoices(choicesOf(program, choicesRef.current.currentModeId ?? modeRef.current, modelRef.current));
     }
     isWantedHereTooRef.current = false;
     [heldLimitRef.current, keptAskingRef.current] = [opening.limitOfTalk, opening.keepsAsking];
@@ -704,7 +714,7 @@ export function useTalkSession({
     if (opened.fixCommands === 'each-asks') updateEvents((rows) => withNotices(rows, null, [FIX_COMMANDS_ASK]));
     setIsLongUnheard(false);
     void holdLimit();
-  }, [fixId, holdLimit, latest, limitOfTalk, link, setChoices, updateEvents, vaultRoot]);
+  }, [fixId, holdLimit, latest, limitOfTalk, link, program, setChoices, updateEvents, vaultRoot]);
 
   const prompt = useCallback<TurnClient['prompt']>(async (_session, blocks) => {
     const text = blocks.map((block) => block.text).join('\n\n');
@@ -841,7 +851,7 @@ export function useTalkSession({
       sessionIdRef.current = id;
       goesOnRef.current = row?.id ?? null;
       investigatesRef.current = row?.keepsAsking ?? false;
-      modelRef.current = { chosen: row || !rememberChoices ? null : knownModel(preferredConversationModel(rememberedModel(vaultRoot, runtimeId), runtimeId, readAgentDefaults().conversation)), isFixed: false };
+      modelRef.current = { chosen: row || !rememberChoices ? null : knownModel(program, preferredConversationModel(rememberedModel(vaultRoot, runtimeId), runtimeId, readAgentDefaults().conversation)), isFixed: false };
       restingMode();
       bookRef.current = NO_TURNS;
       link().takesUp(null);
@@ -860,7 +870,7 @@ export function useTalkSession({
     }
     setIsRejoining(false);
     if (statusRef.current === 'idle') setStatusTracked('ready');
-  }, [endUnseen, latest, link, push, readPast, rememberChoices, restingMode, runtimeId, setStatusTracked, takeUp, vaultRoot]);
+  }, [endUnseen, latest, link, program, push, readPast, rememberChoices, restingMode, runtimeId, setStatusTracked, takeUp, vaultRoot]);
   const start = useCallback((): Promise<void> => {
     const generation = generationRef.current;
     if (startingRef.current?.runtimeId === runtimeId && startingRef.current.generation === generation) return startingRef.current.starts;
@@ -1010,28 +1020,28 @@ export function useTalkSession({
     try {
       modeRef.current = mode;
       await endTerminal();
-      setChoices(choicesOf(mode, modelRef.current));
+      setChoices(choicesOf(program, mode, modelRef.current));
     } finally {
       changingModeRef.current -= 1;
     }
-  }, [endTerminal, setChoices]);
+  }, [endTerminal, program, setChoices]);
 
   /**
    * By `--model` at its next start, which holds for this conversation alone: the program's own `/model` would
    * write the person's settings.
    */
   const chooseModel = useCallback(async (id: string) => {
-    if (activeTurnRef.current || id === choicesRef.current.currentModelId || (id !== NO_MODEL_NAMED && knownModel(id) === null)) return;
+    if (activeTurnRef.current || id === choicesRef.current.currentModelId || (id !== NO_MODEL_NAMED && knownModel(program, id) === null)) return;
     changingModeRef.current += 1;
     try {
-      modelRef.current = { ...modelRef.current, chosen: knownModel(id) };
+      modelRef.current = { ...modelRef.current, chosen: knownModel(program, id) };
       if (rememberChoices && vaultRoot !== null) rememberModel(vaultRoot, runtimeId, id);
       await endTerminal();
       restingMode();
     } finally {
       changingModeRef.current -= 1;
     }
-  }, [endTerminal, rememberChoices, restingMode, runtimeId, vaultRoot]);
+  }, [endTerminal, program, rememberChoices, restingMode, runtimeId, vaultRoot]);
 
   const rest = useCallback(async () => {
     if (activeTurnRef.current || openAsksRef.current > 0) return;
@@ -1091,11 +1101,11 @@ export function useTalkSession({
     read: () => ({ talk: linkRef.current?.view() ?? null }),
   }), []);
   const talk = useMemo<SessionTalk>(() => ({
-    terminal, isRejoining,
+    program, terminal, isRejoining,
     needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'first' : null) : needsTerminalOf(talkView, isLongUnheard) ?? (isTypedOnly && talkView.stands !== 'ended' ? 'typed' : null),
     view: talkView, turnMessage, waiting, heard, queue,
     shows: clearedInto ?? sessionId, goOnHereToo: () => void (isWantedHereTooRef.current = true),
-  }), [clearedInto, sessionId, heard, isLongUnheard, isRejoining, isTypedOnly, queue, talkView, terminal, turnMessage, waiting]);
+  }), [clearedInto, heard, isLongUnheard, isRejoining, isTypedOnly, program, queue, sessionId, talkView, terminal, turnMessage, waiting]);
   const sessions = useMemo(() => summariesOf(past, vaultRoot ?? ''), [past, vaultRoot]);
   const shownChoices = useMemo(() => withCurrent(choices), [choices]);
 

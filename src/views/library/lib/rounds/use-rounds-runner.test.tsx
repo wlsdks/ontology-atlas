@@ -73,7 +73,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@/widgets/acp-chat-panel', () => ({
-  panelEngineOf: () => h.engine,
+  isRoundInTerminal: () => h.engine === "talk",
   answerTurns: {
     underWay: (rootPath: string) => h.answers.folders.has(rootPath),
     subscribe: (listener: () => void) => {

@@ -29,7 +29,7 @@ export type QuietTurnEnd =
   | { outcome: 'failed'; error: string };
 
 const openingOf = (folder: string, message: string): TalkOpening => ({
-  id: crypto.randomUUID(), folder, message, conversation: { kind: 'new' }, run: { kind: 'without-tools' }, panel: { kind: 'of-the-folder' },
+  id: crypto.randomUUID(), folder, program: 'claude-code', message, conversation: { kind: 'new' }, run: { kind: 'without-tools' }, panel: { kind: 'of-the-folder' },
   instructions: '', servers: [], mode: 'the-persons', model: null, limit: 'follows', limitOfTalk: 'follows', keepsAsking: false,
 });
 

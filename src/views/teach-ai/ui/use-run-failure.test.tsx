@@ -23,7 +23,7 @@ describe('what a run without an answer says', () => {
   });
 
   it('says why Claude Code did not begin in its terminal, and shows no mark of Atlas', () => {
-    expect(read('claude-acp', 'talk-open:not-begun-not-heard')).toEqual({ sentence: messages.acpChat.talk.notBegun['not-heard'], repair: null, raw: null });
+    expect(read('claude-acp', 'talk-open:not-begun-not-heard')).toEqual({ sentence: messages.acpChat.talk.notBegun['not-heard'].replace('{program}', 'Claude Code'), repair: null, raw: null });
     expect(read('claude-acp', 'talk-open:unknown').sentence).toBe('no answer');
   });
 

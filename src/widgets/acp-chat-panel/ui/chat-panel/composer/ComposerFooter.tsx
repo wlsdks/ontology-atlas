@@ -14,6 +14,7 @@ import { Tooltip, TooltipProvider } from '@/shared/ui/hints/tooltip';
 
 import { PICKER_MAX_WIDTH_CLASS, PICKER_MIN_WIDTH_CLASS } from '../chat-panel-class-names';
 import type { ChatT, FooterStatus, SessionState } from '../chat-panel-props';
+import { useProgramOfPanel } from '../talk/program-context';
 
 const MODE_PREFIX = 'mode:';
 
@@ -31,6 +32,7 @@ export function ChoicesRow({ t, choices, busy, toolIsPicker, onChooseMode }: {
   toolIsPicker: boolean;
   onChooseMode: (modeId: string) => void;
 }) {
+  const { name: programName } = useProgramOfPanel();
   const yieldsWhileBusy = busy
     ? toolIsPicker
       ? 'hidden @min-[464px]/composer:block'
@@ -42,7 +44,7 @@ export function ChoicesRow({ t, choices, busy, toolIsPicker, onChooseMode }: {
 
     const copyKey = modeCopyKey(mode.id);
     const name = copyKey ? t(`modeName.${copyKey}`) : mode.name;
-    const hint = copyKey ? t(`modeHint.${copyKey}`) : undefined;
+    const hint = copyKey ? t(`modeHint.${copyKey}`, { program: programName }) : undefined;
     return {
       value: `${MODE_PREFIX}${mode.id}`,
       label: unverified ? t('modeUnverified', { name }) : name,

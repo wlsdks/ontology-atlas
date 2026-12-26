@@ -39,8 +39,10 @@ export function openInputOf({ id, folder, conversation, message, instructions, s
   };
 }
 
-/** Opens a conversation of Claude Code in a terminal of its own. */
+/** Opens a conversation of the person's own program in a terminal of its own. */
 export async function openTalk(opening: TalkOpening): Promise<TalkOpened> {
+  // `talk_open` takes no other program yet, and must never start this one in its place.
+  if (opening.program !== 'claude-code') return { kind: 'refused', why: 'talk-open-did-not-start' };
   const pressed = await offerAndPress('talk_open', openInputOf(opening));
   if (pressed.kind === 'unknown') return pressed;
   const became = pressed.kind === 'ok' ? pressed.value[0]! : { kind: 'not-done' as const, failure: pressed.failure };

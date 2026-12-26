@@ -67,7 +67,7 @@ import { windowReturns } from "@/shared/lib/desktop-shell/window-returns";
 import type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue } from "@/features/library-rounds";
 import { readVaultConnectors } from "@/features/mcp-connectors";
 import { workRuns } from "@/features/work-run";
-import { answerTurns, panelEngineOf } from "@/widgets/acp-chat-panel";
+import { answerTurns, isRoundInTerminal } from "@/widgets/acp-chat-panel";
 import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
 import { mapCheckMayStart, runMapCheck, stopMapCheck } from "@/shared/lib/automations/tauri-map-check";
 import { forgetApproval, readMachineApprovals, recordApproval, subscribeMachineApprovals, useMachineApprovals } from "@/shared/lib/connectors/machine-approvals";
@@ -356,7 +356,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const runtime = scan.status === "ready" ? scan.runtime : null;
   const runtimeId = runtime?.id ?? null;
   // The person's own Claude Code starts nothing unasked: a run that may ask it waits for "Run now".
-  const agentStarts = runtimeId !== null && panelEngineOf(runtimeId) === "talk" ? "on-a-press" as const : "by-the-clock" as const;
+  const agentStarts = runtimeId !== null && isRoundInTerminal(runtimeId) ? "on-a-press" as const : "by-the-clock" as const;
   const startsByTheClock = useCallback((round: ScheduleRecord) => agentStarts === "by-the-clock" || !mayAskAgent(round), [agentStarts]);
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
   const organizationFolder = isOrganizationFolder(vault.manifest);

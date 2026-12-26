@@ -57,7 +57,7 @@ export async function runRoundTalk(
   wire: TalkWire = pageTalkWire,
 ): Promise<RoundTalkEnd> {
   const opening: TalkOpening = {
-    id: crypto.randomUUID(), folder, message: brief, conversation: { kind: 'new' }, run: { kind: 'of-a-round', mayChange }, panel: { kind: 'of-the-folder' },
+    id: crypto.randomUUID(), folder, program: 'claude-code', message: brief, conversation: { kind: 'new' }, run: { kind: 'of-a-round', mayChange }, panel: { kind: 'of-the-folder' },
     instructions: sessionSystemPrompt(hasVaultMcpServer(servers), locale, null, 'by-owner'), servers, mode: 'the-persons', model: null, limit: 'follows', limitOfTalk: 'follows', keepsAsking: false,
   };
   const told = new Set<string>();
