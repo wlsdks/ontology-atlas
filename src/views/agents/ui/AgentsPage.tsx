@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 
 import { ModelConnections } from '@/widgets/app-settings-menu';
+import { MacHandTab } from '@/features/mac-hand';
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { AGENT_CLIENTS } from '@/entities/vault-session';
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
@@ -159,6 +160,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
       ) : (
         <AgentTabs tab={tab} back={back} search={current} runtimes={runtimes} query={query} onOpenChat={openChatOnMap} />
       )}
+      <MacHandTab />
     </div>
   );
 
