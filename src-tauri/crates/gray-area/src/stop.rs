@@ -3,6 +3,7 @@
 use atlas_contract::{Late, wire};
 
 /// What stood in the way of a check. The page says each in a sentence of its own.
+#[cfg_attr(not(unix), expect(dead_code, reason = "only Unix reads a code folder"))]
 #[wire(output)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum GrayAreaStop {
@@ -19,9 +20,7 @@ pub(crate) enum GrayAreaStop {
     SourceNotGranted,
     SourceMissing,
     SourceUnavailable,
-    #[cfg_attr(not(unix), expect(dead_code, reason = "only Unix reads a code folder"))]
     SourceFilenameUnsupported,
-    #[cfg_attr(not(unix), expect(dead_code, reason = "only Unix reads a code folder"))]
     SourceChangedDuringRead,
     /// The person chose another folder than the connected one.
     SourceSelectionMismatch,
