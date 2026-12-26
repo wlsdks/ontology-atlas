@@ -162,6 +162,8 @@ export function useTalkSession({
   const startingPointRef = useRef<Promise<void> | null>(null);
   /** A command was allowed that goes on after its turn. */
   const mayRunOnRef = useRef(false);
+  const [isKeptForCommand, setIsKeptForCommand] = useState(false);
+  const noteKept = useCallback(() => setIsKeptForCommand(hasBegunLimitedRef.current && mayRunOnRef.current && !investigatesRef.current), []);
   /** The last message that was not sent is with whoever wrote it again, and may stand in no terminal. */
   const areWordsBackRef = useRef(false);
   const openingRef = useRef<Promise<unknown> | null>(null);
@@ -272,10 +274,11 @@ export function useTalkSession({
     bookRef.current = inNoTerminal(bookRef.current);
     setWaiting([]);
     mayRunOnRef.current = false;
+    noteKept();
     questionsRef.current.clear();
     detailsRef.current.clear();
     await ending;
-  }, [link]);
+  }, [link, noteKept]);
 
   const restingMode = useCallback(() => setChoices(choicesOf(modeRef.current, choicesRef.current.currentModelId)), [setChoices]);
 
@@ -393,9 +396,11 @@ export function useTalkSession({
     const at = link().terminal();
     if (at === null || mayRunOnRef.current) return;
     void wire.step(at, step).then((read) => {
-      if (read !== 'unread' && read.given?.kind === 'command' && read.given.inBackground && link().terminal() === at) mayRunOnRef.current = true;
+      if (read === 'unread' || read.given?.kind !== 'command' || !read.given.inBackground || link().terminal() !== at) return;
+      mayRunOnRef.current = true;
+      noteKept();
     });
-  }, [link, wire]);
+  }, [link, noteKept, wire]);
 
   const settleRow = useCallback((row: AcpEvent) => {
     const session = sessionIdRef.current;
@@ -504,7 +509,10 @@ export function useTalkSession({
     // A stop that came after the press still takes the allow back.
     const given = pressed === null || isCancelled() || link().terminal() !== at ? REFUSED : pressed.kind === 'refuse' ? REFUSED : pressed;
     if (given.kind === 'allow-once' || given.kind === 'allow-as-offered') {
-      if (request.rawInput.run_in_background === true) mayRunOnRef.current = true;
+      if (request.rawInput.run_in_background === true) {
+        mayRunOnRef.current = true;
+        noteKept();
+      }
       noteAllowedCall(allowedCallsRef.current, request, vaultRoot);
       noteDecision(request, originOf(), true);
     }
@@ -514,7 +522,7 @@ export function useTalkSession({
     if (became !== 'failed' || question.signal.aborted) return;
     questionsRef.current.delete(ask.id);
     if (link().terminal() === at && link().view()?.asks.some(({ id }) => id === ask.id)) askRef.current(link().view()!, ask, lostAnswers + 1);
-  }, [approvalSettleMs, latest, limitOfTalk, link, noteDecision, push, refusals, setApprovedOntologyWriteTracked, vaultRoot, wire]);
+  }, [approvalSettleMs, latest, limitOfTalk, link, noteDecision, noteKept, push, refusals, setApprovedOntologyWriteTracked, vaultRoot, wire]);
   const take = useCallback((view: TalkView, change: TalkChange | null) => {
     noteMode(view);
     if (view.hasUnheardPast && !eventsRef.current.some(({ id }) => id === UNHEARD_PAST.id)) updateEvents((rows) => [UNHEARD_PAST, ...rows]);
@@ -803,13 +811,15 @@ export function useTalkSession({
   const sendInvestigation = useCallback(async (text: string, guard: InvestigationSendGuard, shown?: string) => {
     const before = investigatesRef.current;
     investigatesRef.current = true;
+    noteKept();
     const isSent = await sendInternal(text, guard, shown);
     if (!isSent && !before) {
       investigatesRef.current = false;
+      noteKept();
       void holdLimit();
     }
     return isSent;
-  }, [holdLimit, sendInternal]);
+  }, [holdLimit, noteKept, sendInternal]);
   const queue = useCallback(async (text: string): Promise<boolean> => {
     const at = link().terminal();
     if (at === null) return false;
@@ -897,7 +907,8 @@ export function useTalkSession({
     terminal,
     needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'first' : null) : needsTerminalOf(talkView, isLongUnheard) ?? (isTypedOnly && talkView.stands !== 'ended' ? 'typed' : null),
     view: talkView, turnMessage, waiting, heard, queue,
-  }), [heard, isLongUnheard, isTypedOnly, queue, talkView, terminal, turnMessage, waiting]);
+    keepsAsking: isKeptForCommand && !askBeforeEveryWrite && !asksEachWrite,
+  }), [askBeforeEveryWrite, asksEachWrite, heard, isKeptForCommand, isLongUnheard, isTypedOnly, queue, talkView, terminal, turnMessage, waiting]);
   const shownChoices = useMemo(() => withCurrent(choices), [choices]);
 
   return {

@@ -38,7 +38,7 @@ import { splitAppRequest } from './request-parts';
 import { turnActivity, type TurnActivity } from './turn-activity';
 import { ComposerInput } from './chat-panel/composer/ComposerInput';
 import { ChoicesRow, ComposerFooter } from './chat-panel/composer/ComposerFooter';
-import { CommandLeftLine, SeatedDetailDisclosure, TurnProgressLine, TurnSilentNotice } from './chat-panel/composer/composer-notices';
+import { CommandLeftLine, KeepsAskingLine, SeatedDetailDisclosure, TurnProgressLine, TurnSilentNotice } from './chat-panel/composer/composer-notices';
 import { SlashMenu } from './chat-panel/composer/SlashMenu';
 import { ErrorCard } from './chat-panel/ErrorCard';
 import { NeedsConnecting } from './chat-panel/NeedsConnecting';
@@ -1121,6 +1121,7 @@ export function AcpChatPanelBody({
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}
         <TurnProgressLine t={t} activity={runningActivity} plan={reportedPlan} />
         {commandLeft ? <CommandLeftLine t={t} commands={commands} onStop={() => void reopen(true)} /> : null}
+        {talk?.keepsAsking ? <KeepsAskingLine t={t} /> : null}
         <ComposerFooter
           t={t}
           runtimeId={runtimeId}

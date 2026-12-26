@@ -8,6 +8,7 @@ import type { Became } from '@/shared/lib/atlas-client/act';
 import type { Acts } from '@/shared/lib/atlas-client/call';
 import { invokeOf, type ActFakes } from '@/tests/helpers/fake-operations';
 import { talkBoxes } from '@/features/talk-box';
+import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { SECOND_TAP_MS } from '@/shared/lib/keyboard/stray-key';
 
 import { panelBoxOf } from '../model/use-panel-talk';
@@ -68,6 +69,7 @@ vi.mock('@/features/terminal', () => ({
 
 afterEach(async () => {
   await resetPanelHarness();
+  writeAskBeforeEveryWrite(false);
   at.isInTerminal = true;
 });
 
@@ -234,6 +236,25 @@ describe('a panel over Claude Code in a terminal', () => {
     expect(screen.getByTestId('acp-permission-allow'), 'no check of the page holds the answer').toBeEnabled();
     fireEvent.click(offer);
     await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'a1', answer: { kind: 'allow-as-offered', offer: 0 } }]));
+  });
+
+  it('says beside the mode that it goes on asking once the setting is off, for as long as a command may run in its terminal', async () => {
+    writeAskBeforeEveryWrite(true);
+    const talk = await working();
+    await act(async () => talk.ask('a1', { kind: 'command', command: 'pnpm dev', description: null, inBackground: true, limitMs: null, others: [] }));
+    fireEvent.click(await screen.findByTestId('acp-permission-allow'));
+    await waitFor(() => expect(talk.did.answers).toHaveLength(1));
+    expect(screen.queryByTestId('acp-chat-keeps-asking')).toBeNull();
+    await act(async () => writeAskBeforeEveryWrite(false));
+    expect(await screen.findByTestId('acp-chat-keeps-asking')).toHaveTextContent('talk.keepsAsking');
+    await act(async () => talk.finish());
+    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    say('Go on');
+    await waitFor(() => expect(talk.did.sent).toHaveLength(1));
+    expect(talk.did.ended).toEqual([]);
+    expect(screen.getByTestId('acp-chat-keeps-asking')).toBeInTheDocument();
+    await act(async () => writeAskBeforeEveryWrite(true));
+    await waitFor(() => expect(screen.queryByTestId('acp-chat-keeps-asking')).toBeNull());
   });
 
   it('takes a plan by its own words, and says on Enter that the question comes first', async () => {

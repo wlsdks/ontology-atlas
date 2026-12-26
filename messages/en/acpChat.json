@@ -752,6 +752,7 @@
         "for-everybody-here": "For everyone who works in this folder",
         "for-the-person-everywhere": "For you, in every folder"
       }
-    }
+    },
+    "keepsAsking": "This conversation still asks before every write: a background command may still be running. A new conversation goes by your settings."
   }
 }
