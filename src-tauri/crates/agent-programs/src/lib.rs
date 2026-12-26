@@ -101,3 +101,13 @@ pub fn signs_in_atlas(id: &str) -> bool {
 /// A stand-in for Claude Code with an input line, whose drawing is made up. Perl runs it.
 #[cfg(any(test, feature = "test-hooks"))]
 pub const CLAUDE_WITH_A_LINE: &str = include_str!("claude/claude_with_a_line.pl");
+
+/// A stand-in for Codex that is made up from its source (`rust-v0.180.0`), run by Perl as well.
+///
+/// Its conversations are named by itself. `trusted` in the home holds what the person said yes to, and
+/// `answers` what they pick where it asks. Of `reports` one that `keeps` a line goes to its file of the
+/// conversation, and one that `waits_for` a file waits; the others are given to their hook. TOML on one
+/// line is JSON with another sign before each value. Where the home has `draws` it goes on with an input line: a word
+/// written into `does` has it do something, and `did` tells what a key did.
+#[cfg(any(test, feature = "test-hooks"))]
+pub const CODEX_WITH_HOOKS: &str = include_str!("codex/codex_with_hooks.pl");

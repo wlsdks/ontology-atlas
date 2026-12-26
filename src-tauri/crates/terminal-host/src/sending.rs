@@ -113,8 +113,19 @@ pub enum Sent {
     TypedOnly,
     /// It was given before.
     Known,
+    /// Nothing was typed: its limit holds only where the program is started anew with it, as one that is held by
+    /// its own sandbox. The conversation can go on so at once.
+    NeedsNewStart,
     /// It may stand in the input line.
     NotEntered(agent_talk::WhyNotEntered),
+}
+
+/// From when on the agent of a terminal is held to a limit of the whole conversation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeldFrom {
+    Now,
+    /// It can be held to so much only as it is started, and goes on under less until it is ended.
+    ItsNextStart,
 }
 
 /// Why nothing was typed.
@@ -137,6 +148,8 @@ pub enum NotTyped {
     Busy,
     /// To stop: no turn runs.
     NotWorking,
+    /// Its limit needs a new start of the program, and a turn runs that this would cut off.
+    OtherLimitInTurn,
 }
 
 /// The ids of the newest messages.

@@ -6,6 +6,7 @@ use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Moment, Operation, Tex
 use crate::compositions::task_asks::found_again::{FoundTalk, GoesOn};
 use crate::compositions::task_asks::kept_talks::KeptPanel;
 use crate::compositions::task_asks::panels::{LineStands, RunKind};
+use crate::compositions::task_asks::program_of_talk::ProgramOfTalk;
 use crate::compositions::task_asks::reads::Reads;
 use crate::vault::AskedVault;
 
@@ -47,6 +48,7 @@ pub(crate) struct PanelTalkId(String);
 pub(crate) struct ListedTalk {
     /// Of its first opening. It goes on by this, and its undo is kept by it.
     id: PanelTalkId,
+    program: ListedProgram,
     /// Under which `task_talk` tells it now. `None` until `panel_talk` has brought it back.
     terminal: Option<String>,
     /// Whether an agent of it may still run there.
@@ -63,6 +65,14 @@ pub(crate) struct ListedTalk {
     plans: Option<bool>,
     /// `false`: Atlas could not write its line, so it is not found again after Atlas was closed.
     is_kept: bool,
+}
+
+/// It goes on with this one and with no other.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ListedProgram {
+    ClaudeCode,
+    Codex,
 }
 
 #[wire(output)]
@@ -93,6 +103,10 @@ impl From<FoundTalk> for ListedTalk {
         } = found;
         Self {
             id: PanelTalkId(line.id.to_string()),
+            program: match line.program {
+                ProgramOfTalk::ClaudeCode => ListedProgram::ClaudeCode,
+                ProgramOfTalk::Codex => ListedProgram::Codex,
+            },
             terminal,
             runs,
             words: line.words,

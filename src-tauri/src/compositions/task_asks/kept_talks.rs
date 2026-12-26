@@ -1,5 +1,5 @@
 //! The one line Atlas keeps of each conversation of a panel, so that it is found again after Atlas was closed. What
-//! was said stays with Claude Code: the line says where, and how the conversation began.
+//! was said stays with the program: the line says where, and how the conversation began.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -16,6 +16,7 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use super::panels::{LinesFor, RunKind};
+use super::program_of_talk::ProgramOfTalk;
 use crate::vault::store_of;
 
 /// A build that means something else by a field writes a larger one.
@@ -32,9 +33,11 @@ pub(crate) struct KeptTalk {
     #[serde(skip)]
     pub(crate) id: Uuid,
     format: u32,
-    /// Claude Code's own name of the conversation.
+    #[serde(default)]
+    pub(crate) program: ProgramOfTalk,
+    /// The program's own name of the conversation.
     session: String,
-    /// Where Claude Code said that it keeps it.
+    /// Where the program said that it keeps it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     file: Option<PathBuf>,
     /// As it began, in short and with secrets masked.
@@ -79,6 +82,7 @@ impl KeptTalk {
         Self {
             id,
             format: FORMAT,
+            program: ProgramOfTalk::ClaudeCode,
             session: String::new(),
             file: None,
             words,
@@ -92,10 +96,15 @@ impl KeptTalk {
         }
     }
 
+    pub(crate) fn on(self, program: ProgramOfTalk) -> Self {
+        Self { program, ..self }
+    }
+
     /// The line of what is said in the same panel and agent after this conversation was left there.
     pub(crate) fn next(&self) -> Self {
         let (panel, server) = (self.panel.clone(), self.atlas_server.clone());
         Self {
+            program: self.program,
             keeps_asking: self.keeps_asking,
             plans: self.plans,
             ..Self::new(Uuid::new_v4(), String::new(), panel, server)
@@ -179,7 +188,7 @@ fn stored(folder: &Path, id: Uuid) -> io::Result<StoredRecord<KeptTalk>> {
         line.session()
             .is_some()
             .then_some(line)
-            .ok_or_else(|| serde_json::Error::custom("no conversation that Claude Code could find"))
+            .ok_or_else(|| serde_json::Error::custom("no conversation that its program could find"))
     })
 }
 

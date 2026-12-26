@@ -8,7 +8,7 @@ use std::time::SystemTime;
 use agent_talk::TurnLimit;
 use confined_files::epoch_milliseconds;
 use machine_calls::process_key::ProcessKey;
-use terminal_host::{HearsTalk, Opening, Program, Refusal, RuledRun, Size};
+use terminal_host::{HearsTalk, HeldFrom, Opening, Program, Refusal, RuledRun, Size};
 
 use super::StartedWork;
 use crate::terminals::At;
@@ -37,8 +37,8 @@ impl StartedWork {
         })
     }
 
-    /// Holds the agent of the terminal to `limit` from here on. Says whether it does.
-    pub fn hold(&self, terminal: &str, limit: TurnLimit) -> bool {
+    /// Holds the agent of the terminal to `limit` from here on. `None` where nothing does.
+    pub fn hold(&self, terminal: &str, limit: TurnLimit) -> Option<HeldFrom> {
         self.host.hold(terminal, limit)
     }
 

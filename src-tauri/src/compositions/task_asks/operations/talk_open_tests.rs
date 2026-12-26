@@ -562,7 +562,13 @@ fn an_agent_is_not_ended_while_the_person_s_words_stand_in_its_terminal() {
 fn unseen(desk: &PanelDesk, run: &Value) -> Value {
     let asked = desk.new_talk();
     let run = Map::from_iter([("run".to_owned(), run.clone())]);
-    let asked: Map<_, _> = asked.as_object().unwrap().clone().into_iter().chain(run).collect();
+    let asked: Map<_, _> = asked
+        .as_object()
+        .unwrap()
+        .clone()
+        .into_iter()
+        .chain(run)
+        .collect();
     let told = desk.opens(&Value::Object(asked)).unwrap();
     told.get("terminal").cloned().unwrap()
 }
@@ -606,7 +612,10 @@ fn a_run_that_no_panel_shows_ends_at_its_own_ceiling_whatever_it_does() {
 fn a_page_that_goes_leaves_no_run_behind_that_no_panel_shows() {
     let desk = that_waits_for_ever(PanelDesk::new());
     let shown = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
-    let round = unseen(&desk, &json!({ "kind": "of-a-round", "mayChange": "pages" }));
+    let round = unseen(
+        &desk,
+        &json!({ "kind": "of-a-round", "mayChange": "pages" }),
+    );
     assert!(desk.runs(&round));
     desk.reads.page_is_gone();
     until("the end", || !desk.runs(&round));

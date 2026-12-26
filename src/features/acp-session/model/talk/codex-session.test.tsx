@@ -4,13 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { standinTalk } from '@/tests/helpers/standin-talk';
 
 import type { UseAcpSessionOptions } from '../held-session';
-import { openTalk } from './talk-open';
+import { openInputOf } from './talk-open';
 import { useTalkSession } from './use-talk-session';
 
-const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke, isTauri: () => true, Channel: class {} }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: () => true, Channel: class {} }));
 vi.mock('use-intl', () => ({ useLocale: () => 'en' }));
-afterEach(() => { cleanup(); invoke.mockReset(); });
+afterEach(cleanup);
 
 async function codex(options: Partial<UseAcpSessionOptions> = {}, talk = standinTalk()) {
   const props = { runtimeId: 'codex-acp', runtimeLabel: 'Codex', vaultRoot: '/vault', ...options } as UseAcpSessionOptions;
@@ -39,9 +38,11 @@ describe('a conversation with Codex', () => {
     }
   });
 
-  it('is never opened as Claude Code while Atlas cannot open Codex', async () => {
-    expect(await openTalk({ program: 'codex' } as Parameters<typeof openTalk>[0])).toEqual({ kind: 'refused', why: 'talk-open-did-not-start' });
-    expect(invoke).not.toHaveBeenCalled();
+  it('is opened as itself and never as Claude Code', async () => {
+    const { talk, now } = await codex();
+    await act(async () => { void now().send('Write it down'); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(1));
+    expect(openInputOf(talk.did.opened[0]!).program).toBe('codex');
   });
 
   it('takes up the latest conversation of its own program alone', async () => {

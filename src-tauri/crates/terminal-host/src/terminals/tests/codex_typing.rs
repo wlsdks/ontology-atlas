@@ -1,4 +1,4 @@
-//! A message and a stop from Atlas in Codex's own terminal, against the stand-in of `codex.pl`.
+//! A message and a stop from Atlas in Codex's own terminal, against the stand-in for it.
 
 use agent_talk::{Ended, TurnLimit};
 use serde_json::json;
@@ -7,7 +7,7 @@ use turn_engine::{LineBody, SentState, StopState, TalkStanding, TalkView};
 use super::codex::{of_codex, panel, reported};
 use super::ruled::{LeavesAll, Panel};
 use super::*;
-use crate::{NotTyped, OwnMessage, Sent};
+use crate::{HeldFrom, NotTyped, OwnMessage, Sent};
 
 struct Scene {
     panel: Panel,
@@ -179,6 +179,22 @@ fn words_that_the_person_began_hold_a_message_back() {
     assert!(scene.did().is_empty());
 }
 
+#[test]
+fn a_message_with_another_limit_waits_for_the_turn_that_runs() {
+    let mut asked = of_codex("look");
+    asked.judge = Some(Arc::new(LeavesAll));
+    let scene = Scene::of(asked);
+    assert_eq!(scene.send("WORKS"), Ok(Sent::Entered));
+    scene.until("work", |talk| talk.stands == TalkStanding::Works);
+    let message = OwnMessage::new(Uuid::new_v4(), "and look").unwrap();
+    let message = message.held_to(TurnLimit::ReadsOnly);
+    let send = || scene.panel.desk.terminals.send(&scene.id, &message);
+    assert_eq!(send(), Err(NotTyped::OtherLimitInTurn));
+    scene.does("finishes");
+    scene.until("rest", |talk| talk.stands == TalkStanding::Answered);
+    assert_eq!(send(), Ok(Sent::NeedsNewStart));
+}
+
 /// Its sandbox stays as it was started, so the panel has to begin it again for another limit.
 #[test]
 fn a_message_with_another_limit_than_codex_runs_with_is_not_typed() {
@@ -187,19 +203,24 @@ fn a_message_with_another_limit_than_codex_runs_with_is_not_typed() {
     let scene = Scene::of(asked);
     let send = |limit| {
         let message = OwnMessage::new(Uuid::new_v4(), "go on").unwrap();
-        let sent = scene
-            .panel
-            .desk
-            .terminals
-            .send(&scene.id, &message.held_to(limit));
-        sent.unwrap()
+        let terminals = &scene.panel.desk.terminals;
+        terminals.send(&scene.id, &message.held_to(limit))
     };
-    let why = agent_talk::WhyNotEntered::NothingHolds;
+    let holds = |limit| scene.panel.desk.terminals.hold(&scene.id, limit);
     for limit in [TurnLimit::AsksEachWrite, TurnLimit::ReadsOnly] {
-        assert_eq!(send(limit), Sent::NotEntered(why));
-        assert!(!scene.panel.desk.terminals.hold(&scene.id, limit));
+        assert_eq!(send(limit), Ok(Sent::NeedsNewStart));
+        assert_eq!(holds(limit), Some(HeldFrom::ItsNextStart));
+        assert_eq!(send(TurnLimit::Follows), Ok(Sent::NeedsNewStart));
+        assert_eq!(holds(TurnLimit::Follows), Some(HeldFrom::Now));
     }
-    assert_eq!(send(TurnLimit::Follows), Sent::Entered);
+    let talk = || scene.panel.heard.talk.lock().unwrap();
+    assert!(talk().view().sending.is_none(), "it goes another way");
+    assert_eq!(send(TurnLimit::Follows), Ok(Sent::Entered));
     scene.is_said_back("go on");
     assert_eq!(scene.did(), ["entered go on"]);
+
+    let terminals = &scene.panel.desk.terminals;
+    terminals.write(&scene.id, "half").unwrap();
+    thread::sleep(Duration::from_millis(600));
+    assert_eq!(send(TurnLimit::ReadsOnly), Err(NotTyped::HalfTyped));
 }
