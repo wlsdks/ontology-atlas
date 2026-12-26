@@ -191,6 +191,9 @@ struct Task {
     phase: Phase,
     looked: Option<Looked>,
     is_kept: bool,
+    /// Another Atlas removed its line. Nothing the agent says is held from then on, until a press writes a
+    /// line anew.
+    was_taken_off: bool,
     /// Its line while the row waits to be put back: whatever ends Atlas meanwhile brings no work back.
     line_taken_out: Option<KeptLine>,
     left_before: Vec<Left>,
@@ -458,6 +461,7 @@ impl StartedWork {
             phase: Phase::Making,
             looked: None,
             is_kept: false,
+            was_taken_off: false,
             line_taken_out: None,
             left_before,
             set_up: None,
@@ -726,14 +730,12 @@ impl StartedWork {
                 task.message = None;
                 if !task.has_begun {
                     task.has_begun = true;
-                    first_seen.push((task.id, task.is_kept));
+                    first_seen.push(task.id);
                 }
             }
         }
-        for (id, is_kept) in first_seen {
-            if is_kept {
-                self.keep(id);
-            }
+        for id in first_seen {
+            self.keep_on(id);
         }
     }
 

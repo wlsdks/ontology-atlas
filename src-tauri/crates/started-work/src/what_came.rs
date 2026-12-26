@@ -22,6 +22,17 @@ pub struct WhatCame {
     pub told: AgentTold,
     pub settled: Settled,
     pub since: Since,
+    /// How the newest turn ended, where the agent worked on behind this end. `None` where it did not,
+    /// while that turn still runs, and where nothing told how it ended.
+    pub last_ended: Option<LastEnded>,
+}
+
+/// Of a turn whose words do not stand, since a report stands before them.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastEnded {
+    pub at: Moment,
+    pub how: HowItEnded,
 }
 
 #[wire(output)]
@@ -83,13 +94,18 @@ pub enum ReportAsked {
     No,
 }
 
-/// The newest turn of a task's agent, by when it began and ended, in milliseconds since 1970.
+/// The newest turn of a task's agent. When it began and ended is in milliseconds since 1970.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct KeptTurn {
+    /// Its place among the turns of the task, counted on the line: a clock may be set back.
+    pub(crate) number: u64,
     pub(crate) began_at: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) ended_at: Option<i64>,
+    /// None while it runs, and where nothing told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    how: Option<KeptHow>,
     #[serde(flatten)]
     later: Map<String, Value>,
 }
@@ -100,7 +116,8 @@ pub(crate) struct KeptTurn {
 pub(crate) struct KeptEnd {
     id: Uuid,
     at: i64,
-    turn_began_at: i64,
+    /// The number of its turn.
+    turn: u64,
     how: KeptHow,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     said: Option<String>,
@@ -152,48 +169,53 @@ pub(crate) enum AsKept<T> {
 }
 
 /// Orders what two builds wrote of one work.
-pub(crate) trait Dated {
+pub(crate) trait OfATurn {
     const FIELD: &'static str;
 
-    fn dated(&self) -> i64;
+    fn turn(&self) -> u64;
 
     /// `self`, which is as new as `standing` or newer, with what only that one has.
     fn with(self, standing: Self) -> Self;
 }
 
-impl Dated for KeptTurn {
-    const FIELD: &'static str = "beganAt";
+impl OfATurn for KeptTurn {
+    const FIELD: &'static str = "number";
 
-    fn dated(&self) -> i64 {
-        self.began_at
+    fn turn(&self) -> u64 {
+        self.number
     }
 
     fn with(mut self, standing: Self) -> Self {
-        if self.began_at == standing.began_at {
-            self.ended_at = self.ended_at.or(standing.ended_at);
+        if self.number == standing.number {
+            if self.ended_at.is_none() && standing.ended_at.is_some() {
+                (self.ended_at, self.how) = (standing.ended_at, standing.how);
+            }
             self.later = standing.later;
         }
         self
     }
 }
 
-impl Dated for KeptEnd {
-    const FIELD: &'static str = "at";
+impl OfATurn for KeptEnd {
+    const FIELD: &'static str = "turn";
 
-    fn dated(&self) -> i64 {
-        self.at
+    fn turn(&self) -> u64 {
+        self.turn
     }
 
     fn with(mut self, standing: Self) -> Self {
         if self.id == standing.id {
             self.settled = self.settled.max(standing.settled);
             self.later = standing.later;
+        } else if self.turn == standing.turn && self.how == KeptHow::NotHeard {
+            // Another Atlas heard the end of the turn.
+            return standing;
         }
         self
     }
 }
 
-impl<T: Dated> AsKept<T> {
+impl<T: OfATurn> AsKept<T> {
     pub(crate) fn known(self) -> Option<T> {
         match self {
             Self::Known(it) => Some(it),
@@ -201,17 +223,17 @@ impl<T: Dated> AsKept<T> {
         }
     }
 
-    fn dated(&self) -> Option<i64> {
+    pub(crate) fn turn(&self) -> Option<u64> {
         match self {
-            Self::Known(it) => Some(it.dated()),
-            Self::Later(value) => value.get(T::FIELD)?.as_i64(),
+            Self::Known(it) => Some(it.turn()),
+            Self::Later(value) => value.get(T::FIELD)?.as_u64(),
         }
     }
 
     /// The newer of what this Atlas knows and what stands in the file.
     pub(crate) fn newer(own: Option<Self>, standing: Option<Self>) -> Option<Self> {
         match (own, standing) {
-            (Some(own), Some(standing)) if own.dated() < standing.dated() => Some(standing),
+            (Some(own), Some(standing)) if own.turn() < standing.turn() => Some(standing),
             (Some(Self::Known(own)), Some(Self::Known(standing))) => {
                 Some(Self::Known(own.with(standing)))
             }
@@ -221,12 +243,55 @@ impl<T: Dated> AsKept<T> {
 }
 
 impl KeptTurn {
-    pub(crate) fn began(at: i64) -> Self {
+    pub(crate) fn began(number: u64, at: i64) -> Self {
         Self {
+            number,
             began_at: at,
             ended_at: None,
+            how: None,
             later: Map::new(),
         }
+    }
+
+    pub(crate) fn ended(mut self, at: i64, came: Option<&KeptEnd>) -> Self {
+        self.ended_at = Some(at);
+        self.how = came.map(|came| came.how).or(self.how);
+        self
+    }
+
+    /// Of a line whose Atlas was closed before it heard the end.
+    pub(crate) fn heard_no_more(mut self) -> Self {
+        if self.ended_at.is_none() {
+            self.how = Some(KeptHow::NotHeard);
+        }
+        self
+    }
+
+    fn last_ended(&self) -> Option<LastEnded> {
+        Some(LastEnded {
+            at: Moment::at_epoch_ms(self.ended_at.unwrap_or(self.began_at))?,
+            how: self.how?.told(),
+        })
+    }
+}
+
+impl KeptHow {
+    const fn told(self) -> HowItEnded {
+        let still_runs = match self {
+            Self::AtRest => StillRuns::Nothing,
+            Self::AtRestWithMoreRunning => StillRuns::Maybe,
+            Self::StoppedByThePerson => return HowItEnded::before(WhyStopped::ByThePerson),
+            Self::Failed => return HowItEnded::before(WhyStopped::Failed),
+            Self::AgentLeft => return HowItEnded::before(WhyStopped::AgentLeft),
+            Self::NotHeard => return HowItEnded::before(WhyStopped::NotHeard),
+        };
+        HowItEnded::AtRest { still_runs }
+    }
+}
+
+impl HowItEnded {
+    const fn before(why: WhyStopped) -> Self {
+        Self::BeforeItsEnd { why }
     }
 }
 
@@ -238,13 +303,16 @@ pub(crate) enum Rest {
         left_running: RunsOn,
     },
     AgentLeft,
+    /// The terminal went on with another conversation, or something later shows that it ended.
+    NotTold,
 }
 
 impl KeptEnd {
     /// None where nothing says how the turn ended.
-    pub(crate) fn of(rest: &Rest, turn_began_at: i64, at: i64) -> Option<Self> {
+    pub(crate) fn of(rest: &Rest, turn: u64, at: i64) -> Option<Self> {
         let how = match rest {
             Rest::AgentLeft => KeptHow::AgentLeft,
+            Rest::NotTold => return None,
             Rest::Told {
                 how, left_running, ..
             } => match (how, left_running) {
@@ -255,7 +323,7 @@ impl KeptEnd {
                 (Ended::NotTold, _) => return None,
             },
         };
-        let mut end = Self::without_words(Uuid::new_v4(), how, turn_began_at, at);
+        let mut end = Self::without_words(Uuid::new_v4(), how, turn, at);
         if let Rest::Told {
             last: LastWords::Read(message),
             ..
@@ -272,16 +340,15 @@ impl KeptEnd {
     /// Of a turn that was under way as the last Atlas that heard it was closed. Its id is made of what
     /// the line has, so it stays the same without being written: another Atlas may still hear the turn.
     pub(crate) fn not_heard(work: Uuid, turn: &KeptTurn) -> Self {
-        let began_at = turn.began_at;
-        let id = Uuid::from_u128(work.as_u128() ^ u128::from(began_at.unsigned_abs()));
-        Self::without_words(id, KeptHow::NotHeard, began_at, began_at)
+        let id = Uuid::from_u128(work.as_u128() ^ u128::from(turn.number));
+        Self::without_words(id, KeptHow::NotHeard, turn.number, turn.began_at)
     }
 
-    fn without_words(id: Uuid, how: KeptHow, turn_began_at: i64, at: i64) -> Self {
+    fn without_words(id: Uuid, how: KeptHow, turn: u64, at: i64) -> Self {
         Self {
             id,
             at,
-            turn_began_at,
+            turn,
             how,
             said: None,
             is_report: false,
@@ -292,9 +359,10 @@ impl KeptEnd {
     }
 
     /// What stands for the task once `next` came. A report stays until another: a question asked behind
-    /// it is answered in plain words, and what was left out would be gone with it.
+    /// it is answered in plain words, and what was left out would be gone with it. One the person put away
+    /// stays for nobody, and would hide what came after it.
     pub(crate) fn followed_by(self, mut next: Self) -> Self {
-        if self.turn_began_at == next.turn_began_at {
+        if self.turn == next.turn {
             if next.said.is_none() && self.said.is_some() {
                 return self;
             }
@@ -302,7 +370,7 @@ impl KeptEnd {
             next.settled = self.settled;
             return next;
         }
-        if self.is_report && !next.is_report {
+        if self.is_report && !next.is_report && self.settled != KeptSettled::PutAway {
             return self;
         }
         next
@@ -327,20 +395,11 @@ impl KeptEnd {
     }
 
     pub(crate) fn told(&self, last_turn: Option<&KeptTurn>) -> Option<WhatCame> {
-        let stopped = |why| HowItEnded::BeforeItsEnd { why };
-        let at_rest = |still_runs| HowItEnded::AtRest { still_runs };
-        let went_on = last_turn.is_some_and(|turn| turn.began_at > self.turn_began_at);
+        let later = last_turn.filter(|turn| turn.number > self.turn);
         Some(WhatCame {
             id: EndId(self.id.to_string()),
             at: Moment::at_epoch_ms(self.at)?,
-            how: match self.how {
-                KeptHow::AtRest => at_rest(StillRuns::Nothing),
-                KeptHow::AtRestWithMoreRunning => at_rest(StillRuns::Maybe),
-                KeptHow::StoppedByThePerson => stopped(WhyStopped::ByThePerson),
-                KeptHow::Failed => stopped(WhyStopped::Failed),
-                KeptHow::AgentLeft => stopped(WhyStopped::AgentLeft),
-                KeptHow::NotHeard => stopped(WhyStopped::NotHeard),
-            },
+            how: self.how.told(),
             told: self.said.as_ref().map_or(AgentTold::Nothing, |said| {
                 let form = if self.is_report {
                     Form::Report
@@ -356,11 +415,12 @@ impl KeptEnd {
                 KeptSettled::Read => Settled::Read,
                 KeptSettled::PutAway => Settled::PutAway,
             },
-            since: if went_on {
+            since: if later.is_some() {
                 Since::WentOn
             } else {
                 Since::Nothing
             },
+            last_ended: later.and_then(KeptTurn::last_ended),
         })
     }
 }

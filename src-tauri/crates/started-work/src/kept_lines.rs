@@ -21,6 +21,20 @@ use crate::branch_name::short_line;
 use crate::project::is_something_at;
 use crate::what_came::{AsKept, KeptEnd, KeptTurn};
 
+/// What a save does where no line stands: the first writes one, and any later one leaves it gone, since
+/// somebody took the work off the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WithoutALine {
+    Write,
+    Leave,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Saved {
+    Written,
+    NoLine,
+}
+
 /// A build that writes another tool, or means something else by a field, writes a larger one.
 const FORMAT: u32 = 1;
 const FORMAT_FIELD: &str = "format";
@@ -87,6 +101,13 @@ impl KeptLine {
             what_came: None,
             later: Map::new(),
         }
+    }
+
+    /// The number of the newest turn the line tells of, in a form of a later build as well.
+    pub(crate) fn turns(&self) -> u64 {
+        let turn = self.last_turn.as_ref().and_then(AsKept::turn);
+        let end = self.what_came.as_ref().and_then(AsKept::turn);
+        turn.max(end).unwrap_or(0)
     }
 
     /// `self` over what stands in the file: a later build's fields and a conversation another Atlas
@@ -172,13 +193,30 @@ impl KeptLines {
         (lines, lost)
     }
 
+    /// The line as it stands. `None` only where nothing does.
+    pub(crate) fn standing(&self, first: Uuid) -> Result<Option<KeptLine>, StoredError> {
+        match self.read(first)? {
+            StoredRecord::Own(line) => Ok(Some(line.into_inner())),
+            StoredRecord::Absent => Ok(None),
+            StoredRecord::Newer => Err(StoredError::WrittenByNewerAtlas),
+            StoredRecord::Damaged(_) => Err(StoredError::Changed),
+        }
+    }
+
     /// Writes the line whole or leaves what stands there.
-    pub(crate) fn save(&self, line: &KeptLine) -> Result<(), StoredError> {
+    pub(crate) fn save(
+        &self,
+        line: &KeptLine,
+        without_a_line: WithoutALine,
+    ) -> Result<Saved, StoredError> {
         const TRIES: usize = 3;
         let first = line.first;
         let mut saved = Err(StoredError::Changed);
         for _ in 0..TRIES {
             let mut kept = match self.read(first)? {
+                StoredRecord::Absent if without_a_line == WithoutALine::Leave => {
+                    return Ok(Saved::NoLine);
+                }
                 StoredRecord::Own(mut kept) => {
                     *kept = line.clone().over(kept.clone());
                     kept
@@ -186,7 +224,7 @@ impl KeptLines {
                 other => other.with(line.clone())?,
             };
             let text = serde_json::to_vec(&*kept).map_err(io::Error::from)?;
-            saved = replace_stored(&self.file(first), &mut kept, &text).map(drop);
+            saved = replace_stored(&self.file(first), &mut kept, &text).map(|_| Saved::Written);
             if !matches!(saved, Err(StoredError::Changed)) {
                 break;
             }

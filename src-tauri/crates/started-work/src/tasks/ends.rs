@@ -3,11 +3,12 @@
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Instant;
 
-use agent_talk::{Heard, ItemKey, Said, SaidAt};
+use agent_talk::{Heard, ItemKey, KeptSession, Said, SaidAt};
 use atlas_contract::wire;
 use terminal_host::HearsTalk;
 use uuid::Uuid;
 
+use super::coming_back::IsSaved;
 use super::{Shared, StartedWork, Talks, Task};
 use crate::answers::Refusal;
 use crate::terminals;
@@ -41,12 +42,21 @@ pub(super) struct OfTask {
     talks: Arc<dyn Talks>,
     /// The terminals, which it goes with, hold it.
     work: Weak<Shared>,
-    turn: Mutex<Option<Turn>>,
+    hearing: Mutex<Hearing>,
+}
+
+#[derive(Default)]
+struct Hearing {
+    turn: Option<Turn>,
+    /// The person went on with another conversation in this terminal, as by `/resume` or `/clear`. What is
+    /// said there is not of the task, and Continue does not open it.
+    is_elsewhere: bool,
 }
 
 struct Turn {
     of: ItemKey,
-    began_at: i64,
+    /// None where the task is off the list.
+    number: Option<u64>,
     is_over: bool,
 }
 
@@ -60,27 +70,35 @@ impl OfTask {
             task,
             talks,
             work,
-            turn: Mutex::default(),
+            hearing: Mutex::default(),
         }
     }
 
     fn note(&self, heard: &Heard) {
         let at = milliseconds(heard.at);
-        let mut turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
-        let is_of = |of: &ItemKey| turn.as_ref().is_some_and(|turn| turn.of == *of);
+        let mut hearing = self.hearing.lock().unwrap_or_else(PoisonError::into_inner);
+        let Hearing { turn, is_elsewhere } = &mut *hearing;
+        let is_of =
+            |turn: &Option<Turn>, of: &ItemKey| turn.as_ref().is_some_and(|turn| turn.of == *of);
         match &heard.said {
-            Said::Works { turn: of } if !is_of(of) => {
-                *turn = Some(Turn::began(of, at));
-                self.change(|task| task.began_a_turn(at));
+            Said::GoesOnAs { session } => {
+                *is_elsewhere = !self.is_of_the_task(session.as_ref());
+                if *is_elsewhere {
+                    self.rests(open(turn), &Rest::NotTold, at);
+                }
             }
+            Said::Works { turn: of } if !*is_elsewhere && !is_of(turn, of) => {
+                *turn = Some(self.begins(of, at));
+            }
+            // The end of a turn of the task may be heard after the terminal went on elsewhere.
             Said::Rests {
                 turn: of,
                 how,
                 last,
                 left_running,
-            } => {
-                if !is_of(of) {
-                    *turn = Some(Turn::began(of, at));
+            } if !*is_elsewhere || is_of(turn, of) => {
+                if !is_of(turn, of) {
+                    *turn = Some(self.begins(of, at));
                 }
                 let rest = Rest::Told {
                     how: *how,
@@ -89,50 +107,46 @@ impl OfTask {
                 };
                 self.rests(turn.as_mut(), &rest, at);
             }
-            Said::Gone => {
-                let open = turn.as_mut().filter(|turn| !turn.is_over);
-                self.rests(open, &Rest::AgentLeft, at);
-            }
+            Said::Gone => self.rests(open(turn), &Rest::AgentLeft, at),
             _ => {}
+        }
+    }
+
+    fn is_of_the_task(&self, session: Option<&KeptSession>) -> bool {
+        let session = session.and_then(|kept| kept.name.as_str().parse::<Uuid>().ok());
+        let (Some(session), Some(work)) = (session, self.work.upgrade()) else {
+            return false;
+        };
+        let mut held = work.held();
+        let task = held.find(self.task);
+        task.is_some_and(|task| task.conversations().any(|own| own == session))
+    }
+
+    fn begins(&self, of: &ItemKey, at: i64) -> Turn {
+        let work = self.work.upgrade();
+        let number = work.and_then(|work| {
+            work.change(self.task, |task, turns| task.began_a_turn(turns + 1, at))
+        });
+        Turn {
+            of: of.clone(),
+            number: number.map(|(number, _)| number),
+            is_over: false,
         }
     }
 
     fn rests(&self, turn: Option<&mut Turn>, rest: &Rest, at: i64) {
         let Some(turn) = turn else { return };
         turn.is_over = true;
-        let began_at = turn.began_at;
-        if let Some(end) = KeptEnd::of(rest, began_at, at) {
-            self.change(|task| task.came_to_rest(end, began_at, at));
-        }
-    }
-
-    /// Changes the task and has its line say so, unless somebody took the line away.
-    fn change(&self, change: impl FnOnce(&mut Task)) {
-        let Some(work) = self.work.upgrade() else {
+        let (Some(number), Some(work)) = (turn.number, self.work.upgrade()) else {
             return;
         };
-        let is_kept = {
-            let mut held = work.held();
-            let Some(task) = held.find(self.task) else {
-                return;
-            };
-            change(task);
-            task.is_kept
-        };
-        if is_kept {
-            work.save(self.task);
-        }
+        let end = KeptEnd::of(rest, number, at);
+        work.change(self.task, |task, _| task.came_to_rest(end, number, at));
     }
 }
 
-impl Turn {
-    fn began(of: &ItemKey, began_at: i64) -> Self {
-        Self {
-            of: of.clone(),
-            began_at,
-            is_over: false,
-        }
-    }
+fn open(turn: &mut Option<Turn>) -> Option<&mut Turn> {
+    turn.as_mut().filter(|turn| !turn.is_over)
 }
 
 /// The end is noted first: whoever is told by the talk that the agent rests finds what came of it.
@@ -154,21 +168,24 @@ impl HearsTalk for OfTask {
 }
 
 impl Task {
-    fn began_a_turn(&mut self, at: i64) {
-        self.last_turn = Some(KeptTurn::began(at));
+    fn began_a_turn(&mut self, number: u64, at: i64) -> u64 {
+        self.last_turn = Some(KeptTurn::began(number, at));
+        number
     }
 
-    fn came_to_rest(&mut self, end: KeptEnd, began_at: i64, at: i64) {
-        let is_newest = |turn: &KeptTurn| turn.began_at <= began_at;
-        if self.last_turn.as_ref().is_none_or(is_newest) {
-            let mut turn = KeptTurn::began(began_at);
-            turn.ended_at = Some(at);
-            self.last_turn = Some(turn);
-        }
-        self.came = Some(match self.came.take() {
-            Some(before) => before.followed_by(end),
-            None => end,
+    fn came_to_rest(&mut self, end: Option<KeptEnd>, number: u64, at: i64) {
+        let newest = self.last_turn.take();
+        self.last_turn = newest.map(|turn| {
+            if turn.number == number {
+                turn.ended(at, end.as_ref())
+            } else {
+                turn
+            }
         });
+        self.came = match (self.came.take(), end) {
+            (Some(before), Some(end)) => Some(before.followed_by(end)),
+            (before, end) => end.or(before),
+        };
     }
 }
 
@@ -191,17 +208,15 @@ impl StartedWork {
     /// Notes what the person did with one end of a task. It is no end of a later turn that is settled so,
     /// which nobody saw yet.
     pub fn settle(&self, id: Uuid, end: Uuid, settled: Settled) -> Result<(), NotSettled> {
-        let (before, is_kept) = {
-            let mut held = self.held();
-            let task = held.find(id).ok_or(NotSettled::NoSuchEnd)?;
-            let is_kept = task.is_kept;
-            let came = task.came.as_mut().filter(|came| came.id() == end);
-            let came = came.ok_or(NotSettled::NoSuchEnd)?;
+        let settle = |task: &mut Task, _| {
+            let came = task.came.as_mut().filter(|came| came.id() == end)?;
             let before = came.clone();
             came.settle(settled);
-            (before, is_kept)
+            Some(before)
         };
-        if is_kept && !self.save(id) {
+        let (before, is_saved) = self.held.change(id, settle).ok_or(NotSettled::NoSuchEnd)?;
+        let before = before.ok_or(NotSettled::NoSuchEnd)?;
+        if is_saved == IsSaved::No {
             let mut held = self.held();
             let came = held.find(id).and_then(|task| task.came.as_mut());
             if let Some(came) = came.filter(|came| came.id() == end) {

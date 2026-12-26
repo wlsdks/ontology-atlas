@@ -13,8 +13,8 @@ fn told(how: Ended, last: &str) -> Rest {
     }
 }
 
-fn end(last: &str, turn_began_at: i64) -> KeptEnd {
-    KeptEnd::of(&told(Ended::Whole, last), turn_began_at, turn_began_at + 5).unwrap()
+fn end(last: &str, turn: u64) -> KeptEnd {
+    KeptEnd::of(&told(Ended::Whole, last), turn, 5).unwrap()
 }
 
 #[test]
@@ -49,20 +49,27 @@ fn how_a_turn_ended_is_a_fact_of_its_hooks_and_not_of_its_words() {
 fn a_report_stands_until_another_one_and_says_that_the_agent_went_on() {
     let first = end(REPORT, 1);
     let id = first.id();
-    let mut later = KeptTurn::began(10);
-    later.ended_at = Some(15);
-    let after_words = first.followed_by(end("Yes, the login.", 10));
+    let words = end("Yes, the login.", 10);
+    let later = KeptTurn::began(10, 12).ended(15, Some(&words));
+    let after_words = first.followed_by(words);
     let came = after_words.told(Some(&later)).unwrap();
     assert_eq!(
         (came.id, came.since),
         (EndId(id.to_string()), Since::WentOn)
     );
     assert!(matches!(came.told, AgentTold::Report { .. }));
+    let still_runs = StillRuns::Nothing;
+    let last_ended = LastEnded {
+        at: Moment::at_epoch_ms(15).unwrap(),
+        how: HowItEnded::AtRest { still_runs },
+    };
+    assert_eq!(came.last_ended, Some(last_ended));
 
     let came = after_words.followed_by(end(REPORT, 10));
     assert_ne!(came.id(), id);
     let came = came.told(Some(&later)).unwrap();
     assert_eq!((came.since, came.settled), (Since::Nothing, Settled::Not));
+    assert_eq!(came.last_ended, None);
 
     let came = end("One.", 1).followed_by(end("Two.", 10));
     let text = "Two.".to_owned();
@@ -110,10 +117,33 @@ fn a_line_takes_the_newer_of_two_builds_and_what_was_settled_in_either() {
     assert_eq!(AsKept::newer(None, known(&ours)), known(&ours));
 }
 
+/// One Atlas was closed while the turn ran, and another still hears it.
+#[test]
+fn an_end_somebody_heard_stands_before_one_nobody_did() {
+    let turn = KeptTurn::began(3, 7).heard_no_more();
+    let not_heard = KeptEnd::not_heard(Uuid::from_u128(1), &turn);
+    let heard = end("Done.", 3);
+    let known = |end: &KeptEnd| Some(AsKept::Known(end.clone()));
+    assert_eq!(
+        AsKept::newer(known(&not_heard), known(&heard)),
+        known(&heard)
+    );
+    assert_eq!(
+        AsKept::newer(known(&heard), known(&not_heard)),
+        known(&heard)
+    );
+    let ended = KeptTurn::began(3, 7).ended(9, Some(&heard));
+    let merged = AsKept::newer(
+        Some(AsKept::Known(turn)),
+        Some(AsKept::Known(ended.clone())),
+    );
+    assert_eq!(merged, Some(AsKept::Known(ended)));
+}
+
 /// A later build may say how in a word this one does not know.
 #[test]
 fn an_end_in_a_form_of_a_later_build_is_kept_as_it_stands() {
-    let later = json!({ "id": "x", "at": 50, "how": "asked", "said": "?" });
+    let later = json!({ "id": "x", "turn": 50, "how": "asked", "said": "?" });
     let kept: AsKept<KeptEnd> = serde_json::from_value(later.clone()).unwrap();
     assert_eq!(kept.clone().known(), None);
     let ours = Some(AsKept::Known(end("Ours.", 1)));

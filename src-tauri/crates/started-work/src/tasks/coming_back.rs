@@ -6,11 +6,18 @@ use super::{
 };
 use crate::answers::{InTheAccount, LostLine, OtherConversation, Place, Refusal};
 use crate::branch_name::{MOST_KEPT, in_one_line, short_line};
-use crate::kept_lines::{KeptLine, KeptLines};
+use crate::kept_lines::{KeptLine, KeptLines, Saved, WithoutALine};
 use crate::masked_words::without_secrets;
 use crate::place::{Glance, Look};
 use crate::terminals;
-use crate::what_came::{AsKept, KeptEnd, KeptTurn, ReportAsked};
+use crate::what_came::{AsKept, KeptEnd, KeptTurn, OfATurn, ReportAsked};
+
+/// Whether the disk has a work as it is now, or is to have nothing of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum IsSaved {
+    Yes,
+    No,
+}
 
 /// The last look at a work's folder.
 pub(super) struct Looked {
@@ -83,12 +90,12 @@ impl StartedWork {
     /// Writes the line of a work as it is now. A line that cannot be written stops nothing: the row
     /// says that the work will not be listed after a restart.
     pub(super) fn keep(&self, id: Uuid) {
-        let _ = self.save(id);
+        self.held.save(id, WithoutALine::Write);
     }
 
-    /// `false` where the disk does not have the work as it is now; an older line of it may stand.
-    pub(super) fn save(&self, id: Uuid) -> bool {
-        self.held.save(id)
+    /// The same of a work that has a line, and of no other.
+    pub(super) fn keep_on(&self, id: Uuid) {
+        self.held.save(id, WithoutALine::Leave);
     }
 
     /// Another Atlas may have taken a work off the list meanwhile.
@@ -96,7 +103,10 @@ impl StartedWork {
         let lines = self.lines();
         let Some(store) = lines.as_ref() else { return };
         for task in &mut self.held().tasks {
-            task.is_kept = store.has(task.session);
+            let was_kept = std::mem::replace(&mut task.is_kept, store.has(task.session));
+            if was_kept && !task.is_kept && matches!(store.standing(task.session), Ok(None)) {
+                task.line_is_gone();
+            }
         }
     }
 
@@ -133,7 +143,7 @@ impl StartedWork {
             let before = std::mem::replace(&mut task.name, name);
             (before, task.phase == Phase::Ready)
         };
-        if is_ready && !self.save(id) {
+        if is_ready && self.held.save(id, WithoutALine::Write) == IsSaved::No {
             if let Some(task) = self.held().find(id) {
                 task.name = before;
             }
@@ -165,7 +175,8 @@ impl StartedWork {
         let mut held = self.held();
         let task = held.find(id).ok_or(Refusal::Unknown)?;
         if let (Some(store), Some(line)) = (lines.as_ref(), task.line_taken_out.take()) {
-            task.is_kept = store.save(&task.line().over(line)).is_ok();
+            let line = task.line().over(line);
+            task.is_kept = store.save(&line, WithoutALine::Write).is_ok();
         }
         Ok(())
     }
@@ -262,7 +273,7 @@ impl StartedWork {
         if seen.is_over {
             self.forget_line(asked.id);
         } else if is_spelled_anew {
-            self.keep(asked.id);
+            self.keep_on(asked.id);
         }
         seen.place
     }
@@ -273,20 +284,90 @@ impl Shared {
         self.lines.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// As [`StartedWork::save`].
-    pub(super) fn save(&self, id: Uuid) -> bool {
+    /// [`IsSaved::No`] where the disk does not have the work as it is now; an older line of it may stand.
+    /// No line comes back that a person took off here, or that another Atlas did.
+    pub(super) fn save(&self, id: Uuid, without_a_line: WithoutALine) -> IsSaved {
         let lines = self.lines();
         let Some(store) = lines.as_ref() else {
-            return true;
+            return IsSaved::Yes;
         };
-        let Some(line) = self.held().find(id).map(|task| task.line()) else {
-            return true;
+        let read = self.held().find(id).and_then(|task| {
+            let is_wanted = task.is_kept || without_a_line == WithoutALine::Write;
+            (is_wanted && task.line_taken_out.is_none()).then(|| (task.line(), task.is_kept))
+        });
+        let Some((line, is_kept)) = read else {
+            return IsSaved::Yes;
         };
-        let is_saved = store.save(&line).is_ok();
+        let without_a_line = if is_kept {
+            WithoutALine::Leave
+        } else {
+            without_a_line
+        };
+        self.write(store, &line, id, without_a_line)
+    }
+
+    fn write(
+        &self,
+        store: &KeptLines,
+        line: &KeptLine,
+        id: Uuid,
+        without_a_line: WithoutALine,
+    ) -> IsSaved {
+        let saved = store.save(line, without_a_line);
         if let Some(task) = self.held().find(id) {
-            task.is_kept = is_saved || store.has(line.first);
+            match saved {
+                Ok(Saved::Written) => (task.is_kept, task.was_taken_off) = (true, false),
+                Ok(Saved::NoLine) => task.line_is_gone(),
+                Err(_) => task.is_kept = store.has(line.first),
+            }
         }
-        is_saved
+        if saved.is_ok() {
+            IsSaved::Yes
+        } else {
+            IsSaved::No
+        }
+    }
+
+    /// Changes what came of a task and has its line say so. `change` is given how many turns the task had,
+    /// also by another Atlas, whose end of it is taken in first. `None` where the task is off the list, here
+    /// or by another Atlas.
+    ///
+    /// The lines are held from the first look to the write, so none is taken off in between.
+    pub(super) fn change<T>(
+        &self,
+        id: Uuid,
+        change: impl FnOnce(&mut Task, u64) -> T,
+    ) -> Option<(T, IsSaved)> {
+        let lines = self.lines();
+        let (first, is_kept) = self
+            .held()
+            .find(id)
+            .map(|task| (task.session, task.is_kept))?;
+        let store = lines.as_ref().filter(|_| is_kept);
+        let standing = store.map(|store| store.standing(first));
+        let (done, line) = {
+            let mut held = self.held();
+            let task = held.find(id)?;
+            let mut turns = 0;
+            match standing {
+                Some(Ok(Some(standing))) => {
+                    turns = standing.turns();
+                    task.takes_in(standing);
+                }
+                Some(Ok(None)) => task.line_is_gone(),
+                Some(Err(_)) | None => {}
+            }
+            if task.was_taken_off {
+                return None;
+            }
+            turns = turns.max(task.turns());
+            (change(task, turns), task.line())
+        };
+        let is_saved = match store {
+            Some(store) => self.write(store, &line, id, WithoutALine::Leave),
+            None => IsSaved::Yes,
+        };
+        Some((done, is_saved))
     }
 }
 
@@ -307,12 +388,33 @@ impl Task {
         Ok(())
     }
 
+    /// Whoever took the line off wants none of its words kept, so they are let go here as well.
+    fn line_is_gone(&mut self) {
+        (self.is_kept, self.was_taken_off) = (false, true);
+        (self.last_turn, self.came) = (None, None);
+    }
+
+    fn turns(&self) -> u64 {
+        let turn = self.last_turn.as_ref().map_or(0, OfATurn::turn);
+        turn.max(self.came.as_ref().map_or(0, OfATurn::turn))
+    }
+
+    /// What another Atlas heard of the task, or was told of its end.
+    fn takes_in(&mut self, standing: KeptLine) {
+        let own = self.last_turn.take().map(AsKept::Known);
+        self.last_turn = AsKept::newer(own, standing.last_turn).and_then(AsKept::known);
+        let own = self.came.take().map(AsKept::Known);
+        let came = AsKept::newer(own, standing.what_came).and_then(AsKept::known);
+        self.came = came.map(KeptEnd::short);
+    }
+
     /// The work of a line, stopped.
     fn brought_back(line: KeptLine) -> Self {
         let session = line.first;
         let title = title_of(&line.work, &line.branch);
         let last_turn = line.last_turn.and_then(AsKept::known);
         let came = line.what_came.and_then(AsKept::known).map(KeptEnd::short);
+        let last_turn = last_turn.map(KeptTurn::heard_no_more);
         let is_cut_off = |turn: &&KeptTurn| turn.ended_at.is_none();
         let cut_off = last_turn.as_ref().filter(is_cut_off);
         let cut_off = cut_off.map(|turn| KeptEnd::not_heard(session, turn));
@@ -352,6 +454,7 @@ impl Task {
             phase: Phase::Ready,
             looked: None,
             is_kept: true,
+            was_taken_off: false,
             line_taken_out: None,
             left_before: Vec::new(),
             set_up: None,

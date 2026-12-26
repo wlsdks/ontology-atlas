@@ -1,11 +1,13 @@
 //! What came of a task as its line keeps it, over a restart and beside another build of Atlas.
 
-use agent_talk::{Ended, Heard, ItemKey, LastWords, RunsOn, Said, SaidAt};
+use agent_talk::{
+    Ended, FailedBy, Heard, ItemKey, KeptSession, LastWords, RunsOn, Said, SaidAt, SessionName,
+};
 use serde_json::{Value, json};
 use terminal_host::HearsTalk;
 
 use super::*;
-use crate::report::{AgentTold, REPORT_REQUEST, Section};
+use crate::report::{AgentTold, REPORT_REQUEST, Section, Whole};
 use crate::tasks::ends::OfTask;
 use crate::what_came::{HowItEnded, Settled, Since, StillRuns, WhyStopped};
 
@@ -55,6 +57,32 @@ fn rests(began: u64, at: u64, last: &str) -> Heard {
     )
 }
 
+fn ends(began: u64, at: u64, how: Ended) -> Heard {
+    heard(
+        at,
+        Said::Rests {
+            turn: ItemKey::new(format!("turn-{began}")),
+            how,
+            last: LastWords::NotTold,
+            left_running: RunsOn::MayBe,
+        },
+    )
+}
+
+const FAILED: Ended = Ended::Failed {
+    by: FailedBy::RateLimit,
+};
+
+fn goes_on_as(at: u64, conversation: Uuid) -> Heard {
+    let name = SessionName::read(&conversation.to_string()).unwrap();
+    let session = Some(KeptSession { name, file: None });
+    heard(at, Said::GoesOnAs { session })
+}
+
+fn id_of(end: &TaskEnd) -> Uuid {
+    Uuid::parse_str(&end.came.id.0).unwrap()
+}
+
 #[track_caller]
 fn only_end(desk: &Desk) -> TaskEnd {
     let mut ends = desk.work.ends().unwrap();
@@ -92,7 +120,10 @@ fn an_end_is_kept_on_the_line_and_is_the_same_after_a_restart() {
     assert_eq!(report.decided, Section::SaidNone);
     let line = line_of(&desk, &task);
     assert!(!line.to_string().contains(TOKEN), "{line}");
-    assert_eq!(line["lastTurn"], json!({ "beganAt": 10, "endedAt": 20 }));
+    assert_eq!(
+        line["lastTurn"],
+        json!({ "number": 1, "beganAt": 10, "endedAt": 20, "how": "atRest" })
+    );
     assert_eq!(line["whatCame"]["isReport"], json!(true));
 
     desk.restart();
@@ -121,7 +152,15 @@ fn a_turn_the_last_atlas_did_not_see_end_is_told_as_not_heard_and_a_report_befor
     let report = only_end(&desk);
     assert_eq!(report.came.since, Since::WentOn);
     desk.restart();
-    assert_eq!(only_end(&desk).came, report.came);
+    let after = only_end(&desk).came;
+    assert_eq!(
+        (&after.id, &after.told),
+        (&report.came.id, &report.came.told)
+    );
+    assert_eq!(report.came.last_ended, None, "it still ran");
+    let last = after.last_ended.unwrap();
+    let why = WhyStopped::NotHeard;
+    assert_eq!(last.how, HowItEnded::BeforeItsEnd { why });
 }
 
 #[test]
@@ -161,13 +200,12 @@ fn what_the_person_put_away_stays_so_and_only_the_end_they_saw() {
     let agent = agent_of(&desk, task.id);
     let said = vec![works(10), rests(10, 20, "One.")];
     agent.hear("t", said, Instant::now());
-    let id = |end: &TaskEnd| Uuid::parse_str(&end.came.id.0).unwrap();
-    let first = id(&only_end(&desk));
+    let first = id_of(&only_end(&desk));
     let said = vec![works(30), rests(30, 40, "Two.")];
     agent.hear("t", said, Instant::now());
     let no_such = Err(NotSettled::NoSuchEnd);
     assert_eq!(desk.work.settle(task.id, first, Settled::PutAway), no_such);
-    let second = id(&only_end(&desk));
+    let second = id_of(&only_end(&desk));
     assert_eq!(desk.work.standing_end(task.id), Some(second));
     assert_eq!(desk.work.settle(task.id, second, Settled::PutAway), Ok(()));
     desk.restart();
@@ -198,7 +236,7 @@ fn a_line_without_an_end_and_one_with_a_later_builds_end_both_read_as_a_work() {
         assert_eq!(line.get(field), None, "{field}");
     }
     let mut later = line;
-    later["whatCame"] = json!({ "at": 90, "how": "asked", "points": [1, 2] });
+    later["whatCame"] = json!({ "turn": 90, "how": "asked", "points": [1, 2] });
     let file = desk.at(&format!("home/kept/{}.json", task.session));
     fs::write(&file, later.to_string()).unwrap();
     desk.restart();
@@ -270,4 +308,107 @@ fn the_sentence_counts_for_the_length_of_the_message() {
     let with = problem(ReportAsked::Yes);
     assert_ne!(with, without);
     assert!(matches!(with, Some(Refusal::TooLong { .. })), "{with:?}");
+}
+
+#[test]
+fn what_comes_after_a_report_that_was_put_away_stands_as_a_new_end() {
+    let mut desk = Desk::new();
+    let task = begun(&desk);
+    let agent = agent_of(&desk, task.id);
+    let said = vec![works(10), rests(10, 20, REPORT)];
+    agent.hear("t", said, Instant::now());
+    let report = only_end(&desk);
+    // Beside a report that stands, how the newest turn ended is told.
+    let said = vec![works(22), ends(22, 25, FAILED)];
+    agent.hear("t", said, Instant::now());
+    let why = WhyStopped::Failed;
+    let beside = only_end(&desk).came;
+    assert_eq!(beside.id, report.came.id);
+    assert_eq!(
+        beside.last_ended.unwrap().how,
+        HowItEnded::BeforeItsEnd { why }
+    );
+
+    let away = desk.work.settle(task.id, id_of(&report), Settled::PutAway);
+    assert_eq!(away, Ok(()));
+    let said = vec![works(30), ends(30, 40, FAILED)];
+    agent.hear("t", said, Instant::now());
+    let failed = only_end(&desk);
+    assert_ne!(failed.came.id, report.came.id);
+    assert_eq!(failed.came.how, HowItEnded::BeforeItsEnd { why });
+    assert_eq!(failed.came.settled, Settled::Not);
+    desk.restart();
+    assert_eq!(only_end(&desk).came, failed.came);
+}
+
+#[test]
+fn a_line_that_was_taken_off_does_not_come_back_with_what_the_agent_said() {
+    let desk = Desk::new();
+    let task = begun(&desk);
+    let agent = agent_of(&desk, task.id);
+    let file = desk.at(&format!("home/kept/{}.json", task.session));
+    let said = vec![works(10), rests(10, 20, "One.")];
+    agent.hear("t", said, Instant::now());
+    // As another Atlas does it.
+    fs::remove_file(&file).unwrap();
+    let said = vec![works(30), rests(30, 40, "Two.")];
+    agent.hear("t", said, Instant::now());
+    assert!(!file.exists());
+    desk.work.rename(task.id, "Login").unwrap();
+    let line = fs::read_to_string(&file).unwrap_or_default();
+    assert!(!line.contains("One.") && !line.contains("Two."), "{line}");
+}
+
+#[test]
+fn an_end_that_nothing_tells_of_ends_its_turn_all_the_same() {
+    let mut desk = Desk::new();
+    let task = begun(&desk);
+    let agent = agent_of(&desk, task.id);
+    let said = vec![works(10), rests(10, 20, "One.")];
+    agent.hear("t", said, Instant::now());
+    let one = only_end(&desk);
+    let said = vec![works(30), ends(30, 40, Ended::NotTold)];
+    agent.hear("t", said, Instant::now());
+    assert_eq!(line_of(&desk, &task)["lastTurn"]["endedAt"], json!(40));
+    desk.restart();
+    assert_eq!(only_end(&desk).came.id, one.came.id, "Atlas was not closed");
+}
+
+#[test]
+fn a_clock_that_was_set_back_loses_no_end() {
+    let mut desk = Desk::new();
+    let task = begun(&desk);
+    let agent = agent_of(&desk, task.id);
+    let said = vec![works(1_000), rests(1_000, 1_020, "One.")];
+    agent.hear("t", said, Instant::now());
+    let said = vec![works(30), rests(30, 40, "Two.")];
+    agent.hear("t", said, Instant::now());
+    desk.restart();
+    let whole = Whole::Yes;
+    let text = "Two.".to_owned();
+    assert_eq!(only_end(&desk).came.told, AgentTold::Words { text, whole });
+}
+
+#[test]
+fn what_is_said_in_another_conversation_of_the_terminal_is_not_the_tasks() {
+    let desk = Desk::new();
+    let task = begun(&desk);
+    let agent = agent_of(&desk, task.id);
+    let own = goes_on_as(5, task.session);
+    let said = vec![own, works(10), rests(10, 20, "One."), works(30)];
+    agent.hear("t", said, Instant::now());
+    let one = only_end(&desk).came.id;
+    let other = goes_on_as(50, Uuid::from_u128(9));
+    let said = vec![other, works(60), rests(60, 70, "Of another."), works(80)];
+    agent.hear("t", said, Instant::now());
+    assert_eq!(only_end(&desk).came.id, one);
+    let turn = &line_of(&desk, &task)["lastTurn"];
+    assert_eq!(
+        (&turn["beganAt"], &turn["endedAt"]),
+        (&json!(30), &json!(50))
+    );
+    let back = goes_on_as(90, task.session);
+    let said = vec![back, works(100), rests(100, 110, "Two.")];
+    agent.hear("t", said, Instant::now());
+    assert_ne!(only_end(&desk).came.id, one);
 }
