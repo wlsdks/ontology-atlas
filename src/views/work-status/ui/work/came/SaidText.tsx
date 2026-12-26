@@ -34,7 +34,7 @@ export function SaidText({ pieces, files, titleOf }: { pieces: readonly SaidPiec
         aria-pressed={isOpen}
         title={plainFileName(path)}
         onClick={() => files.press(listed)}
-        className={cn('inline rounded-micro text-left font-terminal text-code text-[color:var(--color-text-primary)] underline decoration-[color:var(--color-text-quaternary)] decoration-1 underline-offset-3 transition-colors [font-variant-ligatures:none] wrap-anywhere hover:bg-[color:var(--color-overlay-2)]', isOpen && 'bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}
+        className={cn('inline rounded-micro text-left font-terminal text-code text-[color:var(--color-text-primary)] underline decoration-[color:var(--color-text-tertiary)] decoration-1 underline-offset-3 transition-colors [font-variant-ligatures:none] wrap-anywhere hover:bg-[color:var(--color-overlay-2)]', isOpen && 'bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}
       >
         {name}
       </button>
