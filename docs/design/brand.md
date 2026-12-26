@@ -31,7 +31,9 @@ complete impact analysis or safe code. See the
 Moru has a low round stone-gray body, ivory cheeks/belly, paired navy eyes,
 a small diamond nose, two short whiskers per cheek, indigo front flippers and
 a curled forked left tail with an ivory notch. Preserve the selected silhouette.
-Moru is a character, not an ontology kind, assistant persona or work detector.
+Moru is a character, not an ontology kind or a work detector. He stands for the conversation
+panel while it is hidden (decision `moru-stands-for-the-panel`, 2026-12-26): he shows only states the
+program reported, and the panel's header always names the program that answers.
 
 The complete project pack is [assets/brand/moru](../../assets/brand/moru/):
 76 authored motions (57 with 24 poses and 19 with 32), 16 explicitly labelled composed sequences and
