@@ -190,6 +190,20 @@ fn what_the_person_saved_under_a_write_is_what_the_press_goes_back_to() {
 }
 
 #[test]
+fn a_write_proves_nothing_of_a_later_change_to_the_same_text() {
+    let folder = Folder::new();
+    folder.write("note.md", "as it was");
+    let mut keeper = folder.keeper("one");
+    begins(&mut keeper);
+    writes(&folder, &mut keeper, "note.md", "the agent's");
+    folder.write("note.md", "as it was");
+    writes(&folder, &mut keeper, "another.md", "the agent's");
+    folder.write("note.md", "the agent's");
+    keeper.end();
+    assert_eq!(folder.groups("one"), [["note.md"], ["another.md"]]);
+}
+
+#[test]
 fn a_file_is_asked_about_where_no_tool_says_what_stands_there() {
     let folder = Folder::new();
     let mut keeper = folder.keeper("one");
