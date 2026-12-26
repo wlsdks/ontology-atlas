@@ -310,7 +310,7 @@ pub(crate) fn desk_over(
         computer: Box::new(mac),
         item: Box::new(item),
         hand: Box::new(hand),
-        trouble: None,
+        is_answered: true,
         records: Some(records.to_path_buf()),
         later: None,
         hold,

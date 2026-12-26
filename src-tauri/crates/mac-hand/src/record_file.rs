@@ -76,6 +76,7 @@ impl RecordFile {
     /// With the runs it holds, the oldest first. A file of a newer Atlas is only added to.
     pub(crate) fn open(folder: &Path, now_ms: i64) -> io::Result<(Self, Vec<KeptRun>)> {
         std::fs::create_dir_all(folder)?;
+        #[cfg(unix)]
         for_this_account_alone(folder)?;
         let mut runs = Vec::new();
         let log = OwnLog::lock_and_open(&folder.join(FILE), &folder.join(LOCK), |held| {
@@ -203,11 +204,6 @@ impl KeptRun {
 fn for_this_account_alone(folder: &Path) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))
-}
-
-#[cfg(not(unix))]
-fn for_this_account_alone(_: &Path) -> io::Result<()> {
-    Ok(())
 }
 
 #[cfg(test)]

@@ -30,13 +30,20 @@ pub(crate) struct Parts {
     pub(crate) computer: Box<dyn Computer>,
     pub(crate) item: Box<dyn PicksItem>,
     pub(crate) hand: Box<dyn Hand>,
-    /// Why the helper cannot answer this Atlas, whatever is picked.
-    pub(crate) trouble: Option<HandTrouble>,
+    /// Whether a helper answers this Atlas at all: it takes one with a signing certificate.
+    pub(crate) is_answered: bool,
     /// The folder of the record.
     pub(crate) records: Option<PathBuf>,
     /// Where work goes that nobody waits for. Without one it is done in place.
     pub(crate) later: Option<Handle>,
     pub(crate) hold: Duration,
+}
+
+impl Parts {
+    /// What keeps the hand from working, whatever is picked.
+    fn trouble(&self) -> Option<HandTrouble> {
+        (self.is_offered && !self.is_answered).then_some(HandTrouble::AtlasNotSigned)
+    }
 }
 
 struct Held {
@@ -61,7 +68,7 @@ impl Default for Desk {
             computer: Box::new(NoComputer),
             item: Box::new(NoItem),
             hand: Box::new(NoHand),
-            trouble: None,
+            is_answered: false,
             records: None,
             later: None,
             hold: HOLD,
@@ -100,12 +107,12 @@ impl Desk {
         Self::over(Parts {
             is_offered: true,
             computer: Box::new(crate::system_calls::ThisMac),
-            item: crate::picks_item::Keychain::open().map_or_else(
+            item: crate::picks_item::keychain::Keychain::open().map_or_else(
                 || Box::new(NoItem) as Box<dyn PicksItem>,
                 |item| Box::new(item),
             ),
             hand,
-            trouble: (!is_answered).then_some(HandTrouble::AtlasNotSigned),
+            is_answered,
             records: Some(app_data.join("hand")),
             later: Some(later.clone()),
             hold: HOLD,
@@ -120,7 +127,7 @@ impl Desk {
     pub(crate) fn over(parts: Parts) -> Self {
         let told = Arc::new(StreamOwner::new(HandStateSnapshot {
             is_offered: parts.is_offered,
-            trouble: parts.trouble,
+            trouble: parts.trouble(),
             picks: Vec::new(),
             asks: Vec::new(),
             at_work: Vec::new(),
@@ -222,7 +229,7 @@ impl Desk {
     }
 
     fn tell_trouble(&self, board: &Board, of_the_picks: Option<HandTrouble>) {
-        board.tell_trouble(self.parts().trouble.or(of_the_picks));
+        board.tell_trouble(self.parts().trouble().or(of_the_picks));
     }
 
     /// Those whose copy still stands where it was picked. A copy elsewhere is another app.
