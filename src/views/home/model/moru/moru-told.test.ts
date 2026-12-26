@@ -36,8 +36,10 @@ describe('what the talk told', () => {
   });
 
   it('says only that the answer is not whole when nothing tells why, as at a limit of tokens', () => {
-    noteEndedEarly('cut', [asked], asked.id, 'failed');
-    expect(afterTold(started, FOLDER, { ...session('ready'), sessionId: 'cut' }, 9000).ended?.stop).toBe('notWhole');
+    for (const how of ['failed', 'cut-off'] as const) {
+      noteEndedEarly(how, [asked], asked.id, how);
+      expect(afterTold(started, FOLDER, { ...session('ready'), sessionId: how }, 9000).ended?.stop).toBe('notWhole');
+    }
   });
 
   it('tells a stop the person made from one a refusal brought', () => {
