@@ -1,4 +1,6 @@
 import type { AskedMap } from '@/shared/contract/work-changes';
+import type { SettledAs } from '@/shared/contract/task-asks';
+import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { call } from '@/shared/lib/atlas-client/call';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
@@ -16,9 +18,10 @@ async function command<T>(name: string, args: Record<string, unknown> = {}): Pro
 }
 
 export const startedWorkLink: StartedWorkLink = {
-  preview: ({ repositoryPath, message, branch }) => command('started_work_preview', { repositoryPath, message, branch }),
-  start: (box, { repositoryPath, message, branch, account }, { cols, rows }) =>
-    command('started_work_start', { task: box, repositoryPath, message, branch, account, cols, rows }),
+  preview: ({ repositoryPath, message, branch, asksReport }) =>
+    command('started_work_preview', { repositoryPath, message, branch, asksReport }),
+  start: (box, { repositoryPath, message, branch, asksReport, account }, { cols, rows }) =>
+    command('started_work_start', { task: box, repositoryPath, message, branch, asksReport, account, cols, rows }),
   list: () => command('started_work_list'),
   lost: () => command('started_work_lost'),
   rename: (task, name) => command('started_work_rename', { task, name }),
@@ -30,6 +33,16 @@ export const startedWorkLink: StartedWorkLink = {
   putBack: (task) => command('started_work_put_back', { task }),
   takeOff: (task) => command('started_work_take_off', { task }),
 };
+
+/**
+ * What came of each task on the list when its agent last came to rest. An end is noted before the conversation
+ * says that the agent rests, so ask again when it does.
+ */
+export const startedWorkEnds = () => call('task_ends', {});
+
+/** Settles the end the person saw, by its id; one that came since stays unread. The press answers once it is on the disk. */
+export const settleTaskEnd = (task: string, end: string, settled: SettledAs) =>
+  offerAndPress('task_end_settle', { task, end, settled });
 
 /**
  * What each task on the list changed since its branch began, from commits and the disk together. `map` is the

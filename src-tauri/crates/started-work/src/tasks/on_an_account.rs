@@ -110,7 +110,7 @@ impl StartedWork {
             let holds_it = is_there && holds(account.folder.as_ref(), &worktree, &conversations);
             let is_of_later = |began| account.folder_was_made_after(began);
             let mut is_new = account != was;
-            let is_kept = {
+            {
                 let mut held = self.held();
                 let Some(task) = held.find(id) else { continue };
                 self.accounts.is_of_a_task(&account.folder);
@@ -124,10 +124,9 @@ impl StartedWork {
                     (false, true) => InTheAccount::Removed,
                 };
                 task.account = Some(account);
-                task.is_kept
-            };
-            if is_new && is_kept {
-                self.keep(id);
+            }
+            if is_new {
+                self.keep_on(id);
             }
         }
     }

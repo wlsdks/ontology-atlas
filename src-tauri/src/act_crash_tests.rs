@@ -19,9 +19,12 @@ use tokio::runtime::{Builder, Runtime};
 use crate::acp::session::AcpSessions;
 use crate::compositions::projects_folder::operations::change_scene;
 #[cfg(target_os = "macos")]
-use crate::compositions::task_asks::tests::panel::{talk_hold_scene, talk_open_scene};
-#[cfg(target_os = "macos")]
-use crate::compositions::task_asks::tests::{ask_answer_scene, talk_send_scene, talk_stop_scene};
+use crate::compositions::task_asks::tests::{
+    ask_answer_scene,
+    ends::end_settle_scene,
+    panel::{talk_hold_scene, talk_open_scene},
+    talk_send_scene, talk_stop_scene,
+};
 use crate::mac_hand::planted::to_crash;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
@@ -72,6 +75,8 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("talk_stop", talk_stop_scene),
     #[cfg(target_os = "macos")]
     ("task_ask_answer", ask_answer_scene),
+    #[cfg(target_os = "macos")]
+    ("task_end_settle", end_settle_scene),
     ("work_status_cleanup", removal_scene),
     ("work_status_cleanup_put_back", put_back_scene),
 ];
@@ -106,12 +111,13 @@ fn deletion_scene(door: Door) -> Scene {
 /// folder of the person's.
 const OF_THE_DISK: [&str; 2] = ["build_output_clear", "build_output_rule_set"];
 /// Tried on a Mac alone. Their lines say nothing of what was asked or sent.
-const OF_A_TERMINAL: [&str; 5] = [
+const OF_A_TERMINAL: [&str; 6] = [
     "talk_hold",
     "talk_open",
     "talk_send",
     "talk_stop",
     "task_ask_answer",
+    "task_end_settle",
 ];
 
 /// What an agent waits for or was stopped at is in Atlas's memory alone, so a crash leaves nothing of

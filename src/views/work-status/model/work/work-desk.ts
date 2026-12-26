@@ -21,6 +21,8 @@ export interface DeskParts<Shown extends DeskTerminal> {
   runsProgram: (terminal: string) => Promise<boolean | null>;
   now: () => number;
   newId: () => string;
+  /** Whether the box asks each new task for a report, as the person last chose. */
+  asksReport: () => boolean;
   /** The task is off the list for good, and what else was kept for it can go. */
   onForgotten?: (task: string) => void;
 }
@@ -176,7 +178,7 @@ export const stageContinues = (task: StartedTask): boolean => hasEnded(task) && 
  * The started tasks and their terminals as this page holds them. It lives beside the page, so leaving the
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
-export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, onForgotten }: DeskParts<Shown>) {
+export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, asksReport, onForgotten }: DeskParts<Shown>) {
   let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
@@ -386,7 +388,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     editBox(NEW_TASK, { id, project, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
   }
 
-  const requestOf = ({ text, branch }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: text, branch });
+  const requestOf = ({ text, branch }: StartBox, repositoryPath: string): StartRequest => ({ repositoryPath, message: text, branch, asksReport: asksReport() });
 
   /** The repository each box was last asked about: an answer about another one is not for what the box says now. */
   const askedAbout = new Map<string, string>();
@@ -428,7 +430,9 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       const preview = await previewBox(at(), repositoryPath);
       if (preview.is === 'refused') return stay(preview.why);
       if (preview.problem) return stay(null);
-      const answering = link.start(box.id, { ...requestOf(box, repositoryPath), branch: preview.branch }, SIZE_BEFORE_SHOWN);
+      const request = requestOf(box, repositoryPath);
+      // Only a sentence that stands in the box is sent.
+      const answering = link.start(box.id, { ...request, branch: preview.branch, asksReport: request.asksReport && preview.reportRequest !== null }, SIZE_BEFORE_SHOWN);
       let isAnswered = false;
       const settle = () => void (isAnswered = true);
       answering.then(settle, settle);
