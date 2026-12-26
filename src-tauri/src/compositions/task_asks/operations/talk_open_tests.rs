@@ -12,7 +12,7 @@ use uuid::Uuid;
 use super::*;
 use crate::acp::session::hosted_agents::AsksOfTalks as _;
 use crate::compositions::task_asks::tests::panel::{PanelDesk, TOKEN};
-use crate::compositions::task_asks::tests::{act, one, until};
+use crate::compositions::task_asks::tests::{act, asked_of, one, until};
 use crate::vault::EnforcedScope;
 
 type Change<'a> = &'a dyn Fn(&mut Value);
@@ -239,6 +239,57 @@ fn one_id_opens_once() {
     let told = desk.opens(&asked).unwrap();
     assert_eq!(desk.opens(&asked).unwrap(), told);
     assert_eq!(desk.host.list().unwrap().len(), 1);
+}
+
+/// The page asks again where the answer to the first was lost.
+#[test]
+fn an_opening_asked_again_while_the_first_is_under_way_is_the_same_one() {
+    let desk = PanelDesk::new();
+    let acts = desk.acts();
+    let opened_twice = |asked: &Value| {
+        let offer = || {
+            asked_of(
+                &acts,
+                "talk_open",
+                &json!({ "ask": "offer", "input": asked }),
+            )
+        };
+        let offers = [offer().unwrap(), offer().unwrap()];
+        let told = thread::scope(|scope| {
+            let press = |offer: &Value| {
+                let press = json!({ "ask": "press", "id": offer["id"] });
+                asked_of(&acts, "talk_open", &press).unwrap()[0]["did"].clone()
+            };
+            let [one, two] = offers.each_ref().map(|one| scope.spawn(move || press(one)));
+            [one.join().unwrap(), two.join().unwrap()]
+        });
+        assert!(told[0].is_object());
+        assert_eq!(told[0], told[1]);
+        let terminal = told[0]["terminal"].clone();
+        desk.waits("an answer", &terminal, is_answered);
+        terminal
+    };
+    let first = desk.new_talk();
+    opened_twice(&first);
+    assert_eq!(desk.host.list().unwrap().len(), 1);
+    let second = opened_twice(&desk.going_on(&first));
+    assert!(desk.runs(&second) && !desk.has(2, "seen"));
+}
+
+#[test]
+fn an_opening_that_failed_begins_anew_under_the_same_id() {
+    let desk = PanelDesk::new();
+    let others: Vec<Value> = (0..terminal_host::MOST_TERMINALS)
+        .map(|_| desk.opens(&desk.new_talk()).unwrap()["terminal"].clone())
+        .collect();
+    let asked = desk.new_talk();
+    for _ in 0..2 {
+        assert_eq!(desk.opens(&asked), Err("talk-open-no-room".to_owned()));
+    }
+    desk.host.end(others[0].as_str().unwrap()).unwrap();
+    let terminal = desk.opens(&asked).unwrap()["terminal"].clone();
+    desk.waits("an answer", &terminal, is_answered);
+    assert_eq!(desk.view(&terminal, persons_words), ["one"]);
 }
 
 #[test]

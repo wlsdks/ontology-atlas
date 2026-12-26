@@ -129,6 +129,9 @@ pub struct TalkTurn {
 #[derive(Clone, PartialEq, Eq)]
 pub struct TalkLine {
     pub id: ItemKey,
+    /// A turn is told before a line names it. `None` is a gap, or a message that waits: it keeps its place and later
+    /// `became` part of the turn that runs, whose lines stand on both sides of it, or of the next one, or
+    /// stays of none.
     pub turn: Option<ItemKey>,
     pub said_at: Option<Moment>,
     pub body: LineBody,

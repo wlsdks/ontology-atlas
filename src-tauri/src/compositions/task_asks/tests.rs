@@ -277,7 +277,7 @@ impl Desk {
 }
 
 /// Asks the act `name`, and says what it answered or the code of its refusal.
-fn asked_of(acts: &Catalogue, name: &str, asked: &Value) -> Result<Value, &'static str> {
+pub(crate) fn asked_of(acts: &Catalogue, name: &str, asked: &Value) -> Result<Value, &'static str> {
     let pool = tokio::runtime::Builder::new_multi_thread()
         .enable_time()
         .build()
