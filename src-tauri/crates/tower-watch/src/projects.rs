@@ -5,7 +5,11 @@ use control_tower::ProjectId;
 
 /// Which project a folder belongs to: every folder of it, its worktrees included.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Projects(Vec<(PathBuf, Project)>);
+pub struct Projects {
+    of_folders: Vec<(PathBuf, Project)>,
+    /// By a project's key, the chosen folder that opens it.
+    opened_by: BTreeMap<String, PathBuf>,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Project {
@@ -14,9 +18,10 @@ struct Project {
 }
 
 impl Projects {
-    /// `worktrees_of` gives the worktrees of the repository a folder is the top of, its main checkout
-    /// first, and nothing for any other folder. One that is no such top and lies in another chosen
-    /// folder, as the documents of a repository do, is no project of its own.
+    /// `chosen` is in the order of [`crate::Surroundings::chosen`]. `worktrees_of` gives the worktrees of
+    /// the repository a folder is the top of, its main checkout first, and nothing for any other folder.
+    /// One that is no such top and lies in another chosen folder, as the documents of a repository do, is
+    /// no project of its own.
     pub fn of(chosen: &[PathBuf], worktrees_of: impl Fn(&Path) -> Vec<PathBuf>) -> Self {
         let mut projects = BTreeMap::new();
         for folder in chosen {
@@ -40,7 +45,25 @@ impl Projects {
             let project = Project { id, is_repository };
             projects.extend(folders.into_iter().map(|folder| (folder, project.clone())));
         }
-        Self(projects.into_iter().collect())
+        let mut projects = Self {
+            of_folders: projects.into_iter().collect(),
+            opened_by: BTreeMap::new(),
+        };
+        for folder in chosen {
+            if let Some(ProjectId { key, .. }) = projects.holding(folder).cloned() {
+                let opens = projects.opened_by.entry(key);
+                opens.or_insert_with(|| folder.clone());
+            }
+        }
+        projects
+    }
+
+    /// The first folder the person chose of those that belong to this project, where it is a
+    /// repository.
+    pub(crate) fn repository_opened_by(&self, key: &str) -> Option<&Path> {
+        let folder = self.opened_by.get(key)?;
+        self.repository_holding(folder)?;
+        Some(folder)
     }
 
     /// The project of the deepest folder that holds `folder`. O(folders).
@@ -61,7 +84,10 @@ impl Projects {
     }
 
     fn deepest(&self, folder: &Path) -> Option<&(PathBuf, Project)> {
-        let holding = self.0.iter().filter(|(of, _)| folder.starts_with(of));
+        let holding = self
+            .of_folders
+            .iter()
+            .filter(|(of, _)| folder.starts_with(of));
         holding.max_by_key(|(of, _)| of.components().count())
     }
 }

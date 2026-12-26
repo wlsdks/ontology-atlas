@@ -1,0 +1,43 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+
+import { arrivingSession, type ArrivingSession } from '@/shared/lib/navigation/session-arrival';
+import type { SessionListWatch } from '@/shared/lib/work-status/use-agent-sessions';
+
+import type { MonitorAddress, MonitorSession } from './monitor-view';
+
+/** The first list after a press may be one Rust still held; it runs the next a second after a session came or went. */
+const LISTS_SETTLE_MS = 3000;
+
+/** The session pressed in the menu bar that Work still looks for. */
+export const useArrivingSession = () => useSyncExternalStore(arrivingSession.subscribe, arrivingSession.read, arrivingSession.read);
+
+/** `watch` hears of each list Work gets, and draws nothing while no session is looked for; `notFound` is the one those lists did not name. */
+export function useArrivalWatch() {
+  const [notFound, setNotFound] = useState<ArrivingSession | null>(null);
+  const [watch] = useState<SessionListWatch>(() => {
+    let first: { of: ArrivingSession; atMs: number } | null = null;
+    return {
+      noteAnswer(atMs) {
+        const of = arrivingSession.read();
+        if (of === null) return;
+        if (first?.of !== of) first = { of, atMs };
+        else if (atMs - first.atMs >= LISTS_SETTLE_MS) setNotFound(of);
+      },
+      forget: () => undefined,
+    };
+  });
+  return { watch, notFound };
+}
+
+/** Selects the session pressed in the menu bar once a list names its process. One that ended meanwhile is let go, and so is one the person chose another for. */
+export function useSelectArriving(notFound: ArrivingSession | null, sessions: readonly MonitorSession[], { tab, session: selected }: MonitorAddress, select: (key: string) => void): void {
+  const arriving = useArrivingSession();
+  useEffect(() => {
+    if (arriving === null) return;
+    const isFree = tab === 'sessions' && selected === null;
+    const found = isFree ? sessions.find(({ agent, endedAtMs }) => endedAtMs === null && agent.pid === arriving.process) : undefined;
+    if (!found && notFound !== arriving) return;
+    arrivingSession.write(null);
+    if (found) select(found.key);
+  }, [arriving, notFound, sessions, tab, selected, select]);
+}

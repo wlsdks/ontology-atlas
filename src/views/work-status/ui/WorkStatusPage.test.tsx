@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
 import { waitFor } from '@/tests/helpers/wait-for';
 
 import en from '../../../../messages/en.json';
@@ -162,6 +163,17 @@ describe('Monitor and the connected code folder', () => {
     mount({ view: 'resources' });
     expect(await screen.findByTestId('monitor-tab-resources')).toBeInTheDocument();
     expect(env.compared).toContain('/work/shop');
+  });
+
+  it('reads the repository a session pressed in the menu bar names, and the project\u2019s own for one that names none', async () => {
+    Object.assign(env, { heldAtMs: Date.now(), bindings: [{ projectSlug: 'shop', rootPath: '/work/shop' }] });
+    mount();
+    await waitFor(() => expect(env.root).toBe('/work/shop'));
+    act(() => arrivingSession.write({ process: 7, repository: '/work/tools' }));
+    await waitFor(() => expect(env.root).toBe('/work/tools'));
+    act(() => arrivingSession.write({ process: 8, repository: null }));
+    await waitFor(() => expect(env.root).toBe('/work/shop'));
+    act(() => arrivingSession.write(null));
   });
 
   it('asks for a code folder in the words of what is chosen so far', async () => {

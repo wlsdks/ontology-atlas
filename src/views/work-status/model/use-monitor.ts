@@ -36,6 +36,7 @@ import { answersStillOpen } from './answers-still-open';
 import { isHeld } from './held-worktree';
 import { addressOf, addressOnTab, searchWith } from './monitor-address';
 import type { AskAnswer, MapOfRepository, Monitor, MonitorActions, MonitorAddress, MonitorGo, MonitorSession } from './monitor-view';
+import { useArrivalWatch, useSelectArriving } from './use-arriving-session';
 import { useCommandReads } from './use-command-reads';
 import { useFilePulse } from './use-file-pulse';
 import { useRunningBoard } from './use-running-board';
@@ -199,7 +200,8 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const loadOn = useLoadReadEnabled();
   const steps = useStepsReadEnabled();
   useStepsReadSwitch(steps);
-  const sessionList = useAgentSessions(isUsable ? readyRoot : STARTED_TASKS_ALONE, list, names, undefined, steps);
+  const arrival = useArrivalWatch();
+  const sessionList = useAgentSessions(isUsable ? readyRoot : STARTED_TASKS_ALONE, list, names, arrival.watch, steps);
   const pulse = useFilePulse(readyRoot, worktreeIds, pulseOn);
   const pulseRecord = useMemo<Readonly<Record<string, WorktreePulse>> | null>(
     () => (pulse.status === 'read' ? Object.fromEntries(pulse.worktrees) : null),
@@ -284,6 +286,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const [focusPort, setFocusPort] = useState<Monitor['focusPort']>(null);
   const go = useMonitorGo(address, setFocusPort);
   useAddressCorrections(address, search, { reading: reading || processesUnread !== null, sessions, platform }, go);
+  useSelectArriving(arrival.notFound, sessions, address, go.select);
 
   return {
     nowMs,
