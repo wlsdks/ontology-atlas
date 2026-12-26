@@ -177,6 +177,26 @@ fn lists_that_fail_from_the_moment_they_are_switched_on_are_trouble() {
 }
 
 #[test]
+fn a_press_is_followed_at_once_however_often_the_lists_failed() {
+    let mut desk = Desk::new();
+    for start in [0, 10_000, 20_000] {
+        let now = desk.at(start);
+        desk.post.begins(now);
+        desk.post.failed(moment(start), now);
+    }
+    desk.changes(21_000, 1);
+    assert!(desk.next_after(22_000) > Some(30 * SECOND), "it rests");
+    let press = desk.at(22_000);
+    desk.post.pressed(press);
+    assert_eq!(desk.next_after(22_000), Some(Duration::ZERO));
+    desk.look(22_000, told([session(1, "/code/shop", Doing::Works)]));
+    assert!(
+        desk.next_after(22_000) >= Some(10 * SECOND),
+        "it is one look"
+    );
+}
+
+#[test]
 fn a_wait_in_a_folder_that_counts_from_now_on_has_no_time() {
     let mut desk = Desk::new();
     let all = || {

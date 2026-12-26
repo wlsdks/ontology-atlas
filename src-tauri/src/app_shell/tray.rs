@@ -175,7 +175,7 @@ fn answers_to(app: &AppHandle, ask: Ask) {
                 log::warn!("menu bar: the session was not opened: {error}");
             }
         }
-        Ask::ReadAgain => control_tower::looks_again(app),
+        Ask::ReadAgain => control_tower::looks_now(app),
         Ask::Window => show_main_window(app),
         Ask::SessionStatus => {
             show_main_window(app);

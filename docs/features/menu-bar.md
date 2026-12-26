@@ -37,7 +37,7 @@ chosen in Atlas, and stands on the Mac's own translucent material.
 | Those that wait | a raised row each, first those that waited before Atlas looked, then the longest wait: the project, the worktree beside it, what is awaited and for how long, and **Open** |
 | What Atlas can say | nothing needs you; or it cannot tell who waits, since when, with **Read again**; or no folder is open, or session status is off, with a button that opens the place to change it |
 | Those to look at | sessions that waited when their list was last read, that may wait, or that failed |
-| Working, Idle | one line each with the number and the projects; a press unfolds the sessions in place of the names. Atlas cannot tell a finished session from an idle one |
+| Working, Idle | one line each with the number and the projects; a press unfolds the sessions in place of the names, and keeps the name of a project all of them share. Atlas cannot tell a finished session from an idle one |
 | The foot | **Open Atlas** and **Quit**; above them, once Atlas is to quit when agents finish, that sentence and **Cancel** |
 
 - **Open** brings the window to that session in [Work](work-status.md), in its own project, also when
@@ -62,7 +62,7 @@ It asks for the session lists that Work reads, under the same switch, **Session 
 Work, which the panel opens while it is off): when Atlas starts, a second after a session's file
 changed, never oftener than every ten seconds, and every five minutes otherwise. It asks every minute
 while one list cannot be read, or after sessions twice changed with no file telling of it, until one
-tells again. Only sessions in folders you chose in Atlas count, in those it made for you, and in the
+tells again; **Read again** asks at once. Only sessions in folders you chose in Atlas count, in those it made for you, and in the
 worktrees of their repositories. The state is kept in memory; no session name, id or text is. Switched
 off, the panel shows no session at once.
 [The storage rule](../../.claude/rules/surface-exceptions-workshop.md) holds the whole account, and

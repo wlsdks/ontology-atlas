@@ -166,6 +166,12 @@ impl Post {
         }
     }
 
+    /// The person asked for a look: it waits for no rest that failed ones left.
+    pub(crate) fn pressed(&mut self, at: Instant) {
+        self.anything_changed(at);
+        self.beside = Some(at);
+    }
+
     /// The person switched the lists off: a look is due now, which asks for none and lets go of all
     /// that is held.
     pub(crate) fn switched_off(&mut self, at: Instant) {

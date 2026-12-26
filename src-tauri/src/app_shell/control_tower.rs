@@ -41,6 +41,13 @@ pub(super) fn looks_again(app: &AppHandle) {
     }
 }
 
+/// As the person pressed for it.
+pub(super) fn looks_now(app: &AppHandle) {
+    if let Some(watch) = app.try_state::<Arc<TowerWatch>>() {
+        watch.look_now(Instant::now());
+    }
+}
+
 /// Whether the last look read every list that says what each session does.
 pub(super) fn knows_sessions(app: &AppHandle) -> bool {
     standings(app).is_some_and(|standings| standings.borrow().sessions.is_some())

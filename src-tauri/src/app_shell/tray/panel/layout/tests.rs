@@ -206,7 +206,7 @@ fn a_line_unfolds_into_its_sessions_and_half_of_the_ninth_says_that_there_are_mo
     assert!((area.content - 13.0 * 24.0).abs() < 1e-9);
     assert_eq!(said(&area.parts[0]), ["slice-0", "12 min"]);
     let line = &layout.rows.parts[1];
-    assert_eq!(said(line), ["13 working", ""], "the names stand below");
+    assert_eq!(said(line), ["13 working", "shop"], "no row below names it");
     assert!(area.parts[0].texts[0].frame.origin.x > line.texts[0].frame.origin.x);
     assert_eq!(layout.rows.parts[2].frame.origin.y.round(), 310.0);
     // Down through the unfolded rows, then on to the next line and the foot.
@@ -220,6 +220,8 @@ fn a_line_unfolds_into_its_sessions_and_half_of_the_ninth_says_that_there_are_mo
         ..nothing()
     };
     let layout = laid_out(&two, &[Group::Works], 900.0);
+    let line = &layout.rows.parts[0];
+    assert_eq!(said(line), ["2 working", ""], "the names stand below");
     let rows = &layout.unfolded[0].1.parts;
     assert_eq!(said(&rows[0]), ["shop", "slice-0", "12 min"]);
     assert_eq!(said(&rows[1]), ["atlas", "12 min"]);

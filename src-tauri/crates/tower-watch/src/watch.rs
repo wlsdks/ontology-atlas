@@ -174,6 +174,11 @@ impl TowerWatch {
         }
         self.heard.anything(now);
     }
+
+    /// The person asked to have the lists read.
+    pub fn look_now(&self, now: Instant) {
+        self.heard.pressed(now);
+    }
 }
 
 impl Drop for TowerWatch {
@@ -187,6 +192,7 @@ impl Drop for TowerWatch {
 struct News {
     sessions: HashMap<u32, Instant>,
     anything: Option<Instant>,
+    pressed: Option<Instant>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -203,6 +209,10 @@ impl Heard {
         self.0.send_modify(|news| news.anything = Some(at));
     }
 
+    fn pressed(&self, at: Instant) {
+        self.0.send_modify(|news| news.pressed = Some(at));
+    }
+
     fn told_to(&self, post: &mut Post) {
         let mut news = News::default();
         self.0.send_if_modified(|held| {
@@ -214,6 +224,9 @@ impl Heard {
         }
         if let Some(at) = news.anything {
             post.anything_changed(at);
+        }
+        if let Some(at) = news.pressed {
+            post.pressed(at);
         }
     }
 }

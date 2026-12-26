@@ -499,9 +499,10 @@ impl<'a> Writer<'a> {
         };
         let top = (ONE_LINE - LINE) / 2.0;
         let unfolds = holds_more.then(|| self.setting.unfolded.contains(&group));
-        // Unfolded, the names stand below.
+        // Unfolded, the names stand below, but for that of a project all of them share.
         let words = if unfolds == Some(true) {
-            String::new()
+            let shared = only_project(sessions).unwrap_or_default();
+            self.cut(shared, Style::Line, right - left)
         } else {
             self.as_many_as_fit(&told, right - left)
         };
@@ -540,9 +541,7 @@ impl<'a> Writer<'a> {
     }
 
     fn unfolded(&self, group: Group, sessions: &[Session], top: f64) -> Area {
-        let is_of_first =
-            |one: &Session| sessions.first().map(|it| &it.project) == Some(&one.project);
-        let has_one_project = sessions.iter().all(is_of_first);
+        let has_one_project = only_project(sessions).is_some();
         let parts = sessions.iter().zip(0_u32..).map(|(one, row)| {
             let age = self.lasts(one).map(|lasts| self.say(Said::Age(lasts)));
             let age = age.unwrap_or_default();
@@ -787,4 +786,10 @@ const fn text(words: String, frame: NSRect, style: Style, ink: Ink) -> Text {
 
 pub(super) const fn rect(x: f64, y: f64, width: f64, height: f64) -> NSRect {
     NSRect::new(NSPoint::new(x, y), NSSize::new(width, height))
+}
+
+fn only_project(sessions: &[Session]) -> Option<&str> {
+    let project = sessions.first()?.project.as_str();
+    let is_of_it = |one: &Session| one.project == project;
+    sessions.iter().all(is_of_it).then_some(project)
 }
