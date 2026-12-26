@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
-
-import { nativeInvoke } from './native-invoke';
 
 /** How macOS has it, which the person can change in System Settings too (`src-tauri/src/app_shell/opens_with_mac.rs`). */
 export type OpensWithMac = 'on' | 'off' | 'turnedOffInSettings' | 'notHere';

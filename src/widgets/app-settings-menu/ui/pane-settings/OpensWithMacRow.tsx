@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 
-import { useOpensWithMac } from '@/shared/lib/desktop-shell/opens-with-mac';
+import { useOpensWithMac } from '@/shared/lib/opens-with-mac/tauri-opens-with-mac';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
 import { SettingsRow } from '../settings-primitives';
