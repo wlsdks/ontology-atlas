@@ -41,9 +41,10 @@ it('sends by Enter, and neither by Shift with it, nor held down, nor while a let
   expect(box.send).toHaveBeenCalledTimes(1);
 });
 
-it('puts Stop where Send was while a turn runs and nothing is written, and beside it with words', () => {
+it('keeps Send in its place, off while nothing is written, and adds Stop only while a turn runs', () => {
   show({}, { stands: 'works' });
-  expect([screen.queryByTestId('talk-box-stop') !== null, screen.queryByTestId('talk-box-send') !== null]).toEqual([true, false]);
+  expect(screen.getByTestId('talk-box-stop')).toBeEnabled();
+  expect(screen.getByTestId('talk-box-send')).toBeDisabled();
   cleanup();
   show({ draft: 'Next' }, { stands: 'works' });
   expect(screen.getByTestId('talk-box-stop')).toBeEnabled();
@@ -83,6 +84,19 @@ it('neither sends nor stops while a question waits', () => {
   }
 });
 
+it('says on Enter that a question comes first, not before, and only until it is answered', () => {
+  const box = { state: { ...EMPTY, draft: 'Next' }, write: vi.fn(), send: vi.fn(), stop: vi.fn(), openTerminal: vi.fn() };
+  const drawn = (isAsked: boolean) => <IntlProvider locale="en" timeZone="UTC" messages={{ failures, talkBox }}><Shown box={box} view={{ stands: 'works', stopping: null, sending: null }} isAsked={isAsked} /></IntlProvider>;
+  const { rerender } = render(drawn(true));
+  expect(screen.queryByTestId('talk-box-notice')).toBeNull();
+  press('Enter');
+  expect(screen.getByTestId('talk-box-notice')).toHaveTextContent(failures['talk-send-agent-asks']);
+  rerender(drawn(false));
+  expect(screen.queryByTestId('talk-box-notice')).toBeNull();
+  rerender(drawn(true));
+  expect(screen.queryByTestId('talk-box-notice'), 'the next question is another one').toBeNull();
+});
+
 const refused = (code: string): BoxNotice => ({ is: 'refused', what: code.startsWith('talk-stop') ? 'stop' : 'send', code });
 
 it('says every refusal in its own sentence, with the way to the terminal where only that helps', () => {
@@ -93,7 +107,7 @@ it('says every refusal in its own sentence, with the way to the terminal where o
     cleanup();
     return isOffered ? [code] : [];
   });
-  expect(offers.toSorted()).toEqual(['talk-send-half-typed', 'talk-send-line-not-found', 'talk-send-menu-stands', 'talk-send-no-talk', 'talk-send-not-heard', 'talk-stop-line-not-found', 'talk-stop-menu-stands', 'talk-stop-no-talk']);
+  expect(offers.toSorted()).toEqual(['talk-send-agent-gone', 'talk-send-half-typed', 'talk-send-line-not-found', 'talk-send-menu-stands', 'talk-send-no-talk', 'talk-send-not-heard', 'talk-stop-agent-gone', 'talk-stop-line-not-found', 'talk-stop-menu-stands', 'talk-stop-no-talk']);
 });
 
 it('says that a stop was not confirmed, whether Atlas or the page lost its answer', () => {
@@ -108,7 +122,7 @@ it('says that a stop was not confirmed, whether Atlas or the page lost its answe
 const said = () => screen.getAllByTestId('talk-under-way').map((each) => each.textContent);
 
 it('shows a message until it is said back, with what became of it', () => {
-  show({ outgoing: { id: '1', text: 'Fix \u202eit', is: 'asking' } });
+  show({ outgoing: { id: '1', text: 'Fix \u202eit', is: 'asking', sentAtMs: 0 } });
   expect(said()).toEqual([String.raw`Fix \u{202e}it`]);
   cleanup();
   show({}, { stands: 'works', sending: { id: '1', text: 'Fix it', state: { kind: 'entered' } } });
@@ -123,10 +137,14 @@ it('shows a message until it is said back, with what became of it', () => {
 
 it('says why a message was not entered, and shows it once', () => {
   for (const why of ['person-typed', 'asks', 'menu-stands', 'line-not-found', 'not-there', 'gone'] as const) {
-    show({ left: { id: '1', text: 'Fix it', why, isSeen: true } }, { sending: { id: '1', text: 'Fix it', state: { kind: 'not-entered', why } } });
-    expect(said()).toEqual([`Fix it${talkBox.why[why]} ${talkBox.mayStand}${talkBox.openTerminal}`]);
+    show({ left: { id: '1', text: 'Fix it', why, sentAtMs: 0, isSeen: true, isGone: false } }, { sending: { id: '1', text: 'Fix it', state: { kind: 'not-entered', why } } });
+    // Where the agent ended, the person's own shell may stand there and run what is entered.
+    expect(said()).toEqual([`Fix it${talkBox.why[why]}${why === 'gone' ? '' : ` ${talkBox.mayStand}`}${talkBox.openTerminal}`]);
     cleanup();
   }
+  show({ left: { id: '1', text: 'Fix it', why: 'asks', sentAtMs: 0, isSeen: true, isGone: true } });
+  expect(said()).toEqual([`Fix it${talkBox.notConfirmed}${talkBox.openTerminal}`]);
+  cleanup();
   show({ returned: '1', draft: 'Fix it' }, { stands: 'ended', sending: { id: '1', text: 'Fix it', state: { kind: 'not-entered', why: 'gone' } } });
   expect(screen.queryByTestId('talk-under-way'), 'its text is back in the box').toBeNull();
 });

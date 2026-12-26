@@ -75,14 +75,14 @@ All of it with Claude Code 2.1.358 on Linux and a stand-in for the model; the ru
 4. When Claude answers, the text grows by line. What it did stands between, folded to one line each: "Read 4 files", "Ran the tests", "Changed 2 files". Pressing opens it.
 5. When Claude asks for leave, a card stands over the box where they write: the whole command or change, **Allow once**, **Refuse**, and a place for a reason. There is no "always" here; that is in the terminal.
 6. When Claude asks them to choose, its choices are buttons, with a line for an answer of their own.
-7. While it works, **Stop** stands where Send was, and a second message is taken and marked "next".
+7. While it works, **Stop** stands to the left of Send, and a second message is taken and marked "next".
 8. When something comes that the panel cannot show, one line says "Claude Code is asking something in the terminal" with **Open the terminal**. It is never guessed at.
 
 ## Rules that keep it safe
 
-1. **A message is sent when Claude Code says so**, not when Atlas pressed Enter. No word back within 3 seconds after Enter: the message stays, marked "not confirmed", and the line of step 8 in the flow stands under it. It may have been taken, so the text does not go back into the box, where a second Enter would send it twice. Only a text that was never entered goes back, and only once it is seen to have left the terminal's input line: until then it may stand there, and the state says so. Atlas never takes it out by keys of its own.
+1. **A message is sent when Claude Code says so**, not when Atlas pressed Enter. No word back within 3 seconds after Enter: the message stays, marked "not confirmed", and the line of step 8 in the flow stands under it. It may have been taken, so the text does not go back into the box, where a second Enter would send it twice. A text that was refused before anything was typed goes back at once. One that was typed and not entered may still stand in the terminal's input line, and the state says so. Once it left that line it is "not confirmed" too, since the person may have entered it there; it goes back only where the program ended with it still in the line. Atlas never takes it out by keys of its own.
 2. **Enter only behind the person's own words.** A message is typed only where the terminal's input line is seen, empty. After pasting, Atlas looks whether the whole message stands there, alone, for 50 milliseconds, and only then presses Enter. Its end alone is not enough: the agent may have drawn the same words. In a menu, at the question whether to trust the folder or at a sign-in there is no input line, and nothing is typed. The last look and Enter are made together, after everything the program had written was read and with nothing else typed between them. So one thing can still come between: what Claude Code had not yet written when Atlas looked.
-   Where Atlas does not know the drawing, as after a new look of Claude Code, it types nothing and says "the input line was not found", which is another answer than "a menu stands there". A `❯` anywhere but in the input line, and in what the person said before above it, is a menu, numbered or not. A drawing that cannot be read within 100 milliseconds, or that faults the reader, is not found either.
+   Where Atlas does not know the drawing, as after a new look of Claude Code, it types nothing and says that Atlas could not read the terminal screen, which is another answer than "a menu stands there". A `❯` anywhere but in the input line, and in what the person said before above it, is a menu, numbered or not. A drawing that cannot be read within 100 milliseconds, or that faults the reader, is not found either.
    A last word that begins with `@` is followed by a space, so that Enter takes no file that is offered for it, and while a list stands below the line Enter is not pressed. The panel then offers the terminal.
 3. **One text at a time.** What stands in the input line decides, not what was typed before: with words in it the panel does not send, as the two would join, and the box says "You have unsent words in the terminal". Once the line is seen empty, sending is open again, so nobody goes to the terminal only to unlock the panel. The placeholder counts as empty, by how it is drawn and not by its words. A key the person pressed in the last half second, or while a message is being typed, keeps Enter back.
 4. **A message that begins with `/` opens the terminal** with it typed and not sent, since most commands draw a menu. So does one that begins with `!`, which Claude Code runs in the shell.
@@ -113,21 +113,24 @@ Website: none. Windows and Linux: none, as for Work's terminals.
 
 ## Copy
 
-Under `workStatus.conversation`. No content-designer has judged it.
+The words as built, under `workStatus.conversation` and, for the box and its messages, `talkBox`; a refusal has its sentence in `failures`.
 
 | Key | Where it appears | English |
 |---|---|---|
 | `view.talk`, `view.terminal` | the switch | Conversation · Terminal |
-| `first` | over the terminal, first start | Answer Claude Code's first question here. Then the conversation opens. |
+| `first` | over the terminal, first start | Answer here, and the conversation opens. Choose Yes if you trust this folder. No is selected at first, so Enter alone ends Claude Code. |
 | `inTerminal`, `open` | over the box | Claude Code is asking something in the terminal. · Open the terminal |
-| `notTaken` | over the box | This message was not sent. The terminal needs a look first. |
-| `notConfirmed` | under the message | Not confirmed. Look in the terminal before you send it again. |
-| `halfTyped` | over the box | You have unsent words in the terminal. |
-| `off` | over the terminal | The conversation cannot show here, because hooks are switched off in your Claude Code. The terminal works as usual. |
-| `silent` | over the box | Nothing heard from Claude Code since {time}. |
-| `earlier` | top of the conversation | What was said before is in the terminal. |
-| `next` | beside a waiting message | next |
-| `answeredThere` | card | Answered in the terminal. |
+| `talkBox.notSent` | in the box, where no code says more | Not sent. Look at the terminal first. |
+| `talkBox.notConfirmed` | under the message | This may not have arrived. Look at the terminal before sending again. |
+| `talkBox.why.*`, `mayStand` | under the message | Atlas did not send this, because you typed in the terminal meanwhile. · The text may still be in the terminal. Send or clear it there. (left out where Claude Code ended) |
+| `talk-send-half-typed` | in the box | Not sent. You have unsent text in the terminal. Send or clear it first. |
+| `talk-send-line-not-found` | in the box | Not sent. Atlas could not read the terminal screen. Write this message there. |
+| `talk-send-agent-gone` | in the box | Not sent. Claude Code has ended or is paused. If it has ended, press Continue. If it is paused, type exit in the terminal. Then send again. |
+| `off`, `offByHooks` | over the terminal | This conversation shows only in the terminal, because hooks are off in your Claude Code settings. |
+| `silent` | over the box | Nothing heard since {time} |
+| `earlier` | top of the conversation | The earlier conversation is not here. Look in the terminal. |
+| `talkBox.next` | under a waiting message | Queued |
+| `answeredThere` | card | went back to the terminal |
 
 ## How it is built
 
@@ -242,3 +245,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: sending and stopping are built below the page (S49b): the acts `talk_send` and `talk_stop`, named by the terminal alone so that every panel can use them, and how each agent stands in the stream of all questions. Rules 1 to 4 say now what was built, and rule 8 is new: the whole message has to stand in the input line and not only its end, the line decides and not the keys pressed before, `!` is held like `/`, and an unknown drawing has an answer of its own. **Not proven:** the drawings the reader is tested with are made up, as no recording of the real Claude Code exists. A person makes one by hand and runs `what_the_reader_decides_of_a_recorded_terminal`, which prints no word of it. If the real line looks otherwise, nothing is sent and the panel says that the line was not found.
 - 2026-12-26: the box and Stop are on the page (S49b): the box of the chat panel, shared by both, the messages under way at the end of the talk, and the rows of the other tasks after `standings`. Two texts differ from the copy above: `next` says "Queued", since "next" read as the person's own turn, and `notConfirmed` says that the message may not have arrived. Escape in the box stops the turn, with words in it too, and they stay. **Not proven:** the whole way with a real Claude Code.
 - 2026-12-26: after the review of sending and stopping: a stop goes only where the input line is seen and all output was read, and is refused where it is not found (rule 8); a menu needs no number; a last word that begins with `@` is ended by a space (rule 2). Reading a drawing has an end in time and its faults stay with it. A stop runs on a full disk without its line (record `40f6fe71`).
+- 2026-12-26: a designer looked at the box and a writer at its sentences; the copy table holds the built words now. Step 7 of the flow said that Stop stands where Send was, which put it under the pointer of whoever had just sent: Send always stands now, off while there is nothing to send, with Stop to its left. When the last turn finished is not said while a message is under way, and Enter while a question waits says why nothing was sent. Rule 1 changed: a typed text that left the input line no longer goes back into the box. That it left does not tell whether the person cleared or entered it, and Claude Code may say it back only later, so it could have been sent twice. It can go back again once the conversation tells the two apart.

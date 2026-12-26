@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useTranslations } from 'use-intl';
 
 import { spelledOut } from '@/features/acp-session';
-import { isTurnOpen, MessagesUnderWay, TalkBox, talkBoxes, useTalkBox } from '@/features/talk-box';
+import { isTurnOpen, MessagesUnderWay, TalkBox, talkBoxes, underWayOf, useTalkBox } from '@/features/talk-box';
 import type { TalkView } from '@/shared/contract/task-asks';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
 import { cn } from '@/shared/lib/cn';
@@ -166,7 +166,7 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
       </div>
       <div className={cn(COLUMN_CLASS, 'flex min-h-0 flex-none shrink flex-col gap-2 pb-4 pt-2')}>
         {isShown ? <TaskAnswer view={answer} terminal={null} focusBelow={focusTalk} titleRef={titleRef} focusFile={focusFile} /> : null}
-        {talk && (card === null || card === 'late') ? <TaskFolder value={folder}><TalkSeat talk={talk} nowMs={nowMs} onOpenTerminal={onOpenTerminal} /></TaskFolder> : null}
+        {talk && (card === null || card === 'late') ? <TaskFolder value={folder}><TalkSeat talk={talk} nowMs={nowMs} isMessageUnderWay={underWayOf(box.state, talk.sending).length > 0} onOpenTerminal={onOpenTerminal} /></TaskFolder> : null}
         {talk ? <TalkBox box={box} view={talk} isAsked={isAsked} inputRef={boxRef} panelRef={panelRef} /> : null}
       </div>
     </div>

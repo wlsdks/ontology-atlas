@@ -60,7 +60,7 @@ export function StepOutput({ of, id, body: { step, state, returned }, label }: {
   return (
     <div className="grid gap-1.5">
       {command === null ? null : <pre tabIndex={0} aria-label={label} data-testid="talk-given" className={cn(OUTPUT_CLASS, 'whitespace-pre-wrap wrap-anywhere')}>{spelledOut(command)}</pre>}
-      {change === null ? null : <div tabIndex={0} role="region" aria-label={label} data-testid="talk-change" className={cn('atlas-scroll-quiet max-h-80 overflow-y-auto rounded-card bg-[color:var(--color-overlay-1)] px-4.5 py-2.5', FOCUS_CLASS)}><AskedThing what={change} /></div>}
+      {change === null ? null : <div tabIndex={0} role="region" aria-label={label} data-testid="talk-change" className={cn('atlas-scroll-quiet max-h-80 overflow-y-auto rounded-card bg-[color:var(--color-overlay-1)] px-[var(--card-pad)] py-2.5', FOCUS_CLASS)}><AskedThing what={change} /></div>}
       {output === null ? null : <pre tabIndex={0} aria-label={label} data-testid="talk-output" className={OUTPUT_CLASS}>{spelledOut(output.text.replace(/\n$/, ''))}</pre>}
       {kept ? <p data-testid="talk-output-kept" className={NOTE_CLASS}>{kept}</p> : null}
       {isPartGone ? <p data-testid="talk-output-gone" className={NOTE_CLASS}>{t('earlier')}</p> : null}

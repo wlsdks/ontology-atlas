@@ -23,7 +23,7 @@ export function underWayOf({ outgoing, left, returned }: Pick<TalkBoxState, 'out
     const { state } = sending;
     shown.push({ id: sending.id, text: sending.text, is: state.kind === 'not-entered' || state.kind === 'not-told' ? state : { kind: 'going' } });
   }
-  if (left && left.id !== sending?.id) shown.push({ id: left.id, text: left.text, is: { kind: 'not-entered', why: left.why } });
+  if (left && left.id !== sending?.id) shown.push({ id: left.id, text: left.text, is: left.isGone ? { kind: 'not-told' } : { kind: 'not-entered', why: left.why } });
   if (outgoing && outgoing.id !== sending?.id) shown.push({ id: outgoing.id, text: outgoing.text, is: outgoing.is === 'not-told' ? { kind: 'not-told' } : { kind: 'going' } });
   return shown;
 }
@@ -57,7 +57,7 @@ export function MessagesUnderWay({ box, view }: { box: TalkBoxHandle; view: Pick
       </ChatUserBubble>
       {is.kind === 'going' && isQueued ? <QueuedMark /> : null}
       {is.kind === 'not-told' ? <Trouble onOpenTerminal={box.openTerminal}>{t('notConfirmed')}</Trouble> : null}
-      {is.kind === 'not-entered' ? <Trouble onOpenTerminal={box.openTerminal}>{t(`why.${is.why}`)} {t('mayStand')}</Trouble> : null}
+      {is.kind === 'not-entered' ? <Trouble onOpenTerminal={box.openTerminal}>{t(`why.${is.why}`)}{is.why === 'gone' ? null : ` ${t('mayStand')}`}</Trouble> : null}
     </div>
   ));
 }

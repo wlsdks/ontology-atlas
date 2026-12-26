@@ -13,8 +13,10 @@ import { OpenTerminal } from './OpenTerminal';
 import type { TalkBoxHandle } from './use-talk-box';
 
 /** Refusals that nothing but a look in the terminal helps. */
-const HELPED_IN_TERMINAL = ['talk-send-half-typed', 'talk-send-line-not-found', 'talk-send-menu-stands', 'talk-send-no-talk', 'talk-send-not-heard', 'talk-stop-line-not-found', 'talk-stop-menu-stands', 'talk-stop-no-talk'];
+const HELPED_IN_TERMINAL = ['talk-send-agent-gone', 'talk-send-half-typed', 'talk-send-line-not-found', 'talk-send-menu-stands', 'talk-send-no-talk', 'talk-send-not-heard', 'talk-stop-line-not-found', 'talk-stop-agent-gone', 'talk-stop-menu-stands', 'talk-stop-no-talk'];
 const KNOWN = /^talk-(send|stop)-/;
+
+const ANSWER_FIRST: BoxNotice = { is: 'refused', what: 'send', code: 'talk-send-agent-asks' };
 
 const needsTerminal = (notice: BoxNotice): boolean =>
   notice.is === 'stop-not-told' || (notice.is === 'refused' && (HELPED_IN_TERMINAL.includes(notice.code) || !KNOWN.test(notice.code)));
@@ -54,10 +56,13 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
   const isWorking = stands === 'works';
   const isStopping = isStopSent || stopping === 'asked';
   const isEmpty = draft.trim() === '';
-  const notice = ownNotice ?? (stopping === 'not-told' ? { is: 'stop-not-told' as const } : null);
+  const [isEnterRefused, setIsEnterRefused] = useState(false);
+  if (isEnterRefused && !isHeld) setIsEnterRefused(false);
+  const notice: BoxNotice | null = isEnterRefused ? ANSWER_FIRST : ownNotice ?? (stopping === 'not-told' ? { is: 'stop-not-told' } : null);
 
   const send = () => {
-    if (isEmpty || isHeld) return;
+    if (isEmpty) return;
+    if (isHeld) return setIsEnterRefused(true);
     box.send();
     inputRef.current?.focus({ preventScroll: true });
   };
@@ -98,9 +103,9 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
           {notice && needsTerminal(notice) ? <OpenTerminal onPress={box.openTerminal} /> : null}
         </div>
         <span className="flex flex-none items-center gap-1">
-          {/* A second press of the click that sent stands over Stop as the turn begins. */}
-          {isWorking ? <ComposerStop label={t(isStopping ? 'stopping' : 'stop')} testId="talk-box-stop" isDisabled={isStopping || isHeld} onStop={({ detail }) => { if (detail <= 1) stop(); }} /> : null}
-          {isWorking && isEmpty ? null : <ComposerSend label={t('send')} hint={t(isHeld ? 'sendWhenAnswered' : 'send')} testId="talk-box-send" isDisabled={isEmpty || isHeld} onSend={send} />}
+          {isWorking ? <ComposerStop label={t(isStopping ? 'stopping' : 'stop')} testId="talk-box-stop" isDisabled={isStopping || isHeld} onStop={stop} /> : null}
+          {/* It stands also while there is nothing to send, so a second click after sending is never on Stop. */}
+          <ComposerSend label={t('send')} hint={t(isHeld ? 'sendWhenAnswered' : 'send')} testId="talk-box-send" isDisabled={isEmpty || isHeld} onSend={send} />
         </span>
       </div>
     </div>

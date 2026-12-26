@@ -291,10 +291,12 @@ test("sends what is written in the box, shows it until it is said back, and queu
   await page.keyboard.type("Take the pictures again.");
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("In WebKit.");
+  await expect(seat(page)).toContainText("Finished at");
   await page.getByTestId("talk-box-send").click();
   await expect(box(page)).toHaveValue("");
   await expect(box(page), "the next words go on in the box").toBeFocused();
   await expect(underWay(page)).toHaveText("Take the pictures again.\nIn WebKit.");
+  await expect(seat(page), "that was the turn before").toHaveCount(0);
   await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
   const [message] = await sent(page);
   expect(message).toMatchObject({ terminal: AGENT_TERMINAL, text: "Take the pictures again.\nIn WebKit." });
@@ -311,10 +313,13 @@ test("sends what is written in the box, shows it until it is said back, and queu
   await expect(page.getByTestId("talk-person").last()).toHaveText("Take the pictures again.\nIn WebKit.");
   await expect(page.getByTestId("work-row").filter({ hasText: SAID.en.name }).getByTestId("work-task-state")).toHaveText("Working");
 
-  await expect(page.getByTestId("talk-box-send")).toHaveCount(0);
+  const placed = async () => Promise.all(["talk-box-stop", "talk-box-send"].map(async (id) => (await page.getByTestId(id).boundingBox())!.x));
+  const before = await placed();
   await box(page).fill("And the footer.");
-  await expect(page.getByTestId("talk-box-stop")).toBeVisible();
-  await box(page).press("Enter");
+  expect(await placed()).toEqual(before);
+  await page.getByTestId("talk-box-send").dblclick();
+  expect(await placed()).toEqual(before);
+  expect((await bridgeCalls(page)).stops, "the second click is not for Stop").toEqual([]);
   await expect(underWay(page)).toContainText("Queued");
   const next = (await sent(page))[1]!;
   await tell(
@@ -351,11 +356,12 @@ test("stops the turn from the box, and neither stops nor sends over a question",
   await box(page).press("Enter");
   await box(page).press("Escape");
   await expect(page.getByTestId("talk-box-send")).toBeDisabled();
+  await expect(notice(page)).toHaveText("Not sent. Answer Claude Code's question first.");
   await expect(box(page)).toHaveValue("And the footer.");
   expect([(await sent(page)).length, (await bridgeCalls(page)).stops.length]).toEqual([0, 2]);
 });
 
-test("gives words back that were never entered, and none that may have arrived", async ({ page }) => {
+test("gives words back that never left the page, and none that may have arrived", async ({ page }) => {
   const now = answeredTalk("en");
   await openTalk(page, { talk: now });
   const tell = teller(page, now);
@@ -371,20 +377,20 @@ test("gives words back that were never entered, and none that may have arrived",
 
   await talkEnds(page, { send: { kind: "done", did: { kind: "not-entered", why: "person-typed" } } });
   await box(page).press("Enter");
-  await expect(underWay(page)).toContainText("Not sent, because you typed in the terminal meanwhile.");
+  await expect(underWay(page)).toContainText("Atlas did not send this, because you typed in the terminal meanwhile.");
   await expect(box(page)).toHaveValue("");
   const [, message] = await sent(page);
   await tell({ kind: "sending", message: { ...message!, state: { kind: "not-entered", why: "person-typed" } } });
   await box(page).fill("Written since.");
   await tell({ kind: "sending", message: null });
-  await expect(box(page)).toHaveValue("Fix the mail.\n\nWritten since.");
-  await expect(underWay(page)).toHaveCount(0);
+  await expect(underWay(page), "it may have been entered in the terminal").toContainText("This may not have arrived.");
+  await expect(box(page)).toHaveValue("Written since.");
 
   await talkEnds(page, { send: { kind: "done", did: { kind: "entered" } } });
   await box(page).press("Enter");
   const third = (await sent(page))[2]!;
   await tell({ kind: "sending", message: { ...third, state: { kind: "not-told" } } });
-  await expect(underWay(page)).toContainText("This may not have arrived. Look at the terminal before sending again.");
+  await expect(underWay(page)).toHaveText(/^Written since\.This may not have arrived\. Look at the terminal before sending again\./);
   await expect(box(page)).toHaveValue("");
 });
 
