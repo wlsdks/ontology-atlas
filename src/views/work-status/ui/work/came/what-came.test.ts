@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgentTold, WhatCame } from '@/shared/contract/task-asks';
 
 import { early, endOf, none, notSaid, reportOf, RESTED, told } from './came.fixture';
-import { countOf, headOf, isUnread, qualifiersOf, rowCameOf, sectionsOf } from './what-came';
+import { countOf, headOf, isUnread, laterEndOf, qualifiersOf, rowCameOf, sectionsOf } from './what-came';
 
 const AT_MS = Date.parse('2026-12-26T10:00:00.000Z');
 const words: AgentTold = { kind: 'words', text: 'I changed the login.', whole: 'yes' };
@@ -87,11 +87,27 @@ describe('the row', () => {
     }
   });
 
+  const later = (how: WhatCame['how']) => ({ since: 'went-on', lastEnded: { at: '2026-12-26T10:06:00.000Z', how } }) as const;
+  const LATER_MS = Date.parse('2026-12-26T10:06:00.000Z');
+
+  it.each<[string, WhatCame['how'], object, object | null, object]>([
+    ['finished', RESTED, { is: 'finished', atMs: LATER_MS }, null, { glyph: 'done', says: { is: 'finished-at', atMs: LATER_MS }, ageOfMs: null }],
+    ['was stopped by the person', early('by-the-person'), { is: 'stopped', atMs: LATER_MS }, { glyph: 'stopped', says: { is: 'stopped-at', atMs: LATER_MS }, ageOfMs: null }, {}],
+    ['failed', early('failed'), { is: 'failed', atMs: LATER_MS }, { glyph: 'stopped', says: { is: 'failed-at', atMs: LATER_MS }, ageOfMs: null }, {}],
+    ['was closed', early('agent-left'), { is: 'left', atMs: LATER_MS }, { glyph: 'stopped', says: { is: 'left' }, ageOfMs: LATER_MS }, {}],
+    ['was not heard', early('not-heard'), { is: 'not-heard', atMs: null }, { glyph: 'idle', says: { is: 'not-heard' }, ageOfMs: null }, {}],
+  ])('says how a later turn behind the report %s', (_, how, head, whileThere, over) => {
+    expect(laterEndOf(endOf(later(how)).came)).toEqual(head);
+    expect(rowOf(later(how))).toEqual(whileThere && { isUnread: false, ...whileThere });
+    expect(rowOf(later(how), 'yes', true)).toEqual({ isUnread: false, ...whileThere, ...over });
+  });
+
   it('is never unread where the person stopped it, nor behind an agent that went on', () => {
     expect(isUnread(endOf({ how: early('by-the-person') }).came)).toBe(false);
     expect(isUnread(endOf({ since: 'went-on' }).came)).toBe(false);
     expect(rowOf({ how: early('by-the-person') })).toMatchObject({ isUnread: false, glyph: 'stopped', says: { is: 'stopped-at' } });
-    expect(rowOf({ since: 'went-on' })).toBeNull();
+    expect(rowOf({ since: 'went-on' }, 'yes', true)).toBeNull();
+    expect(laterEndOf(endOf({ since: 'went-on' }).came)).toBeNull();
     expect(isUnread(endOf({ how: RESTED }).came)).toBe(true);
   });
 });

@@ -878,6 +878,13 @@
         "words-not-heard": "Its last words were not heard.",
         "may-still-run": "Something it started may still be running."
       },
+      "wentOn": {
+        "finished": "It worked on after this and finished {age} ago. It gave no new report.",
+        "stopped": "It worked on after this until you stopped it {age} ago. It gave no new report.",
+        "failed": "It worked on after this and failed {age} ago. It gave no new report.",
+        "left": "It worked on after this and was closed {age} ago while working. It gave no new report.",
+        "not-heard": "It worked on after this, but Atlas was closed, so how it ended is unknown."
+      },
       "row": {
         "left-out": "{count} left out",
         "not-checked": "{count} not checked",

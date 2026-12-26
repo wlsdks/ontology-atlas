@@ -18,7 +18,7 @@ const longReport: WhatCame["told"] = {
     whole: "yes",
   },
 };
-const endOf = (id: string): TaskEnd => ({ task: TASK, report: "yes", came: { id, at: new Date(Date.now() - 720_000).toISOString(), how: { kind: "at-rest", stillRuns: "nothing" }, told: longReport, settled: "not", since: "nothing" } });
+const endOf = (id: string): TaskEnd => ({ task: TASK, report: "yes", came: { id, at: new Date(Date.now() - 720_000).toISOString(), how: { kind: "at-rest", stillRuns: "nothing" }, told: longReport, settled: "not", since: "nothing", lastEnded: null } });
 const standing = (patch: Partial<AgentStanding>): AgentStanding => ({ task: TASK, terminal: TERMINAL, hears: "yes", stands: "works", turnEndedAt: null, ...patch });
 
 test("an end shows as the stream says that the agent rests, leaves the files in sight, and opens a named one", async ({ page }) => {
@@ -41,4 +41,15 @@ test("an end shows as the stream says that the agent rests, leaves the files in 
   await expect(workRows(page).first()).not.toHaveAttribute("data-unread");
   await block.getByTestId("work-came-file").click();
   await expect(page.getByTestId("work-file").last().getByRole("button")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("behind a report that still stands, the block and the row say how the later turn ended", async ({ page }) => {
+  const reported = endOf("one");
+  const ends: TaskEnd[] = [{ ...reported, came: { ...reported.came, settled: "read", since: "went-on", lastEnded: { at: new Date(Date.now() - 372_000).toISOString(), how: { kind: "before-its-end", why: "failed" } } } }];
+  await openShop(page, { width: 1512, height: 800 });
+  await setTold(page, { ends });
+  await standsNow(page, standing({ stands: "answered", turnEndedAt: new Date().toISOString() }));
+  await expect(page.getByTestId("work-came-lines")).toHaveText("It worked on after this and failed 6 min ago. It gave no new report.");
+  await expect(page.getByTestId("work-came-section").first()).toBeVisible();
+  await expect(workRows(page).first().getByTestId("work-task-state")).toHaveText(/failed 6 min/i);
 });

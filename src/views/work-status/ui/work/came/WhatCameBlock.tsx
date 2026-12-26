@@ -10,9 +10,9 @@ import { shortNamesOf } from '../../../model/work/file-names';
 import { FOCUS_CLASS } from '../work-classes';
 import { listedPathOf, paragraphsOf, piecesOf, piecesOfWords, type SaidPiece } from './said-pieces';
 import { SaidText, type NamedFiles } from './SaidText';
-import { useHeadWords } from './use-came-words';
+import { useHeadWords, useWentOnWords } from './use-came-words';
 import { useReadInSight } from './use-read-in-sight';
-import { countOf, headOf, qualifiersOf, sectionsOf, type SectionName } from './what-came';
+import { countOf, headOf, laterEndOf, qualifiersOf, sectionsOf, type SectionName } from './what-came';
 
 const MOST_LINES = 4;
 
@@ -50,6 +50,7 @@ function OneEnd({ end: { came, report: asked }, agentName, nowMs, files, titleOf
   };
   const head = headOf(came);
   const headWords = useHeadWords(head, nowMs);
+  const wentOnWords = useWentOnWords(laterEndOf(came), nowMs);
   const lines = qualifiersOf(came, asked);
   const hasMore = lines.length > 0 || told.kind !== 'nothing';
   return (
@@ -67,7 +68,7 @@ function OneEnd({ end: { came, report: asked }, agentName, nowMs, files, titleOf
       </div>
       {isOpen && hasMore ? (
         <Scroller>
-          {lines.length > 0 ? <div data-testid="work-came-lines" className={cn('text-[color:var(--color-text-primary)]', told.kind !== 'nothing' && 'pb-2.5')}>{lines.map((line) => <p key={line}>{t(`line.${line}`)}</p>)}</div> : null}
+          {lines.length > 0 ? <div data-testid="work-came-lines" className={cn('text-[color:var(--color-text-primary)]', told.kind !== 'nothing' && 'pb-2.5')}>{lines.map((line) => <p key={line}>{line === 'went-on' ? wentOnWords : t(`line.${line}`)}</p>)}</div> : null}
           {told.kind === 'report' ? <Sections report={told.report} files={files} titleOf={titleOf} /> : null}
           {told.kind === 'words' ? <Words text={told.text} files={files} titleOf={titleOf} /> : null}
         </Scroller>

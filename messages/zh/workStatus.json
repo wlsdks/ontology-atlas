@@ -878,6 +878,13 @@
         "words-not-heard": "没有听到它最后说的话。",
         "may-still-run": "它启动的程序可能仍在运行。"
       },
+      "wentOn": {
+        "finished": "之后它继续工作，{age} 前结束，没有新的报告。",
+        "stopped": "之后它继续工作，{age} 前由你停止，没有新的报告。",
+        "failed": "之后它继续工作，{age} 前失败，没有新的报告。",
+        "left": "之后它继续工作，{age} 前在工作中关闭，没有新的报告。",
+        "not-heard": "之后它继续工作，但 Atlas 已关闭，所以不知道它是怎样结束的。"
+      },
       "row": {
         "left-out": "{count} 件没有做",
         "not-checked": "{count} 件没有检查",

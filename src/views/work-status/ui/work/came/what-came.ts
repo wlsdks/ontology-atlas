@@ -3,7 +3,10 @@ import type { Report, ReportAsked, Section, TaskEnd, WhatCame } from '@/shared/c
 import type { RowGlyph } from '../StateGlyph';
 
 /** How the block's head names the end. `atMs` is `null` where the kept time is that of the beginning. */
-export type CameHead = { is: 'finished' | 'worked-on' | 'stopped' | 'failed' | 'left'; atMs: number } | { is: 'not-heard'; atMs: null };
+export type CameHead = EndedHead | { is: 'worked-on'; atMs: number };
+
+/** How a turn ended, whatever came after it. */
+export type EndedHead = { is: 'finished' | 'stopped' | 'failed' | 'left'; atMs: number } | { is: 'not-heard'; atMs: null };
 
 export type CameLine = 'went-on' | 'cut' | 'no-report' | 'stopped-early' | 'not-finished' | 'not-heard' | 'words-not-heard' | 'may-still-run';
 
@@ -12,10 +15,17 @@ export type SectionName = 'leftOut' | 'notChecked' | 'decided' | 'did';
 const STOPPED = { 'by-the-person': 'stopped', failed: 'failed', 'agent-left': 'left' } as const;
 
 export function headOf({ how, at, since }: Pick<WhatCame, 'how' | 'at' | 'since'>): CameHead {
+  return how.kind === 'at-rest' && since === 'went-on' ? { is: 'worked-on', atMs: Date.parse(at) } : endedHeadOf({ how, at });
+}
+
+function endedHeadOf({ how, at }: Pick<WhatCame, 'how' | 'at'>): EndedHead {
   const atMs = Date.parse(at);
-  if (how.kind === 'at-rest') return { is: since === 'went-on' ? 'worked-on' : 'finished', atMs };
+  if (how.kind === 'at-rest') return { is: 'finished', atMs };
   return how.why === 'not-heard' ? { is: 'not-heard', atMs: null } : { is: STOPPED[how.why], atMs };
 }
+
+/** How the newest turn ended behind a report that still stands; `null` while it runs or where nothing told. */
+export const laterEndOf = ({ since, lastEnded }: Pick<WhatCame, 'since' | 'lastEnded'>): EndedHead | null => (since === 'went-on' && lastEnded ? endedHeadOf(lastEnded) : null);
 
 /** What qualifies the end, one line each. That a report is missing says something only where one was asked for. */
 export function qualifiersOf({ how, told, since }: Pick<WhatCame, 'how' | 'told' | 'since'>, asked: ReportAsked): CameLine[] {
@@ -66,12 +76,12 @@ export interface RowCame {
   ageOfMs: number | null;
 }
 
-const GLYPH_OF: Record<Exclude<CameHead['is'], 'worked-on'>, RowGlyph> = { finished: 'done', stopped: 'stopped', failed: 'stopped', left: 'stopped', 'not-heard': 'idle' };
+const GLYPH_OF: Record<EndedHead['is'], RowGlyph> = { finished: 'done', stopped: 'stopped', failed: 'stopped', left: 'stopped', 'not-heard': 'idle' };
 
 /** `isOver`: no agent runs in the task, so the row alone cannot tell when it finished. `null`: the end says nothing there. */
 export function rowCameOf({ came, report: asked }: Pick<TaskEnd, 'came' | 'report'>, isOver: boolean): RowCame | null {
-  const head = headOf(came);
-  if (came.since === 'went-on' || head.is === 'worked-on') return null;
+  if (came.since === 'went-on') return laterRowOf(laterEndOf(came), isOver);
+  const head = endedHeadOf(came);
   const glyph = GLYPH_OF[head.is];
   if (head.is === 'stopped') return { isUnread: false, glyph, says: { is: 'stopped-at', atMs: head.atMs }, ageOfMs: null };
   if (!isUnread(came)) return { isUnread: false, glyph: isOver ? glyph : null, says: isOver ? readSays(head) : null, ageOfMs: null };
@@ -79,13 +89,18 @@ export function rowCameOf({ came, report: asked }: Pick<TaskEnd, 'came' | 'repor
   return { isUnread: true, glyph, says, ageOfMs: says === null || 'atMs' in says ? null : head.atMs };
 }
 
-function readSays(head: CameHead): RowSays | null {
-  if (head.is === 'finished') return { is: 'finished-at', atMs: head.atMs };
-  if (head.is === 'failed') return { is: 'failed-at', atMs: head.atMs };
-  return head.is === 'left' || head.is === 'not-heard' ? { is: head.is } : null;
+/** The report behind it was given, so the row says how the later turn ended and not that a report is missing. */
+function laterRowOf(later: EndedHead | null, isOver: boolean): RowCame | null {
+  // The row of an agent that is still there tells by itself when it finished, and whether that was seen.
+  if (later === null || (later.is === 'finished' && !isOver)) return null;
+  return { isUnread: false, glyph: GLYPH_OF[later.is], says: readSays(later), ageOfMs: later.is === 'left' ? later.atMs : null };
 }
 
-function unreadSays({ told }: WhatCame, head: CameHead, asked: ReportAsked): RowSays | null {
+const AT_IN_ROW = { finished: 'finished-at', failed: 'failed-at', stopped: 'stopped-at' } as const;
+
+const readSays = (head: EndedHead): RowSays => (head.is === 'left' || head.is === 'not-heard' ? { is: head.is } : { is: AT_IN_ROW[head.is], atMs: head.atMs });
+
+function unreadSays({ told }: WhatCame, head: EndedHead, asked: ReportAsked): RowSays | null {
   if (told.kind === 'report') {
     const { report } = told;
     const inRow = (section: Section): RowSection => (section.kind === 'told' ? { is: 'told', count: countOf(section, report) } : { is: section.kind === 'said-none' ? 'none' : 'not-said' });

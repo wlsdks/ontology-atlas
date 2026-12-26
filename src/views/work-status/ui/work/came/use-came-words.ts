@@ -1,13 +1,21 @@
 import { useTranslations } from 'use-intl';
 
 import { useAge, useRoundAge } from '../../sessions/use-age';
-import type { CameHead, RowSays, RowSection } from './what-came';
+import type { CameHead, EndedHead, RowSays, RowSection } from './what-came';
 
 /** How it ended and when, for the block's head. */
 export function useHeadWords(head: CameHead, nowMs: number): string {
   const t = useTranslations('workStatus.startWork.came.head');
   const age = useRoundAge(head.atMs ?? nowMs, nowMs);
   return head.is === 'not-heard' ? t('not-heard') : t(head.is, { age });
+}
+
+/** That the agent worked on behind its report and how that ended; `null` leaves the ending out. */
+export function useWentOnWords(later: EndedHead | null, nowMs: number): string {
+  const t = useTranslations('workStatus.startWork.came');
+  const age = useRoundAge(later?.atMs ?? nowMs, nowMs);
+  if (later === null) return t('line.went-on');
+  return later.is === 'not-heard' ? t('wentOn.not-heard') : t(`wentOn.${later.is}`, { age });
 }
 
 const AT_IN_WORDS = { 'failed-at': 'failed', 'stopped-at': 'stopped' } as const;

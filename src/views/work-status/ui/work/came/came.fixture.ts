@@ -15,5 +15,5 @@ export const NOW_MS = Date.parse('2026-12-26T10:12:00.000Z');
 export const endOf = (patch: Partial<WhatCame> = {}, report: ReportAsked = 'yes'): TaskEnd => ({
   task: 'task',
   report,
-  came: { id: 'end-1', at: '2026-12-26T10:00:00.000Z', how: RESTED, told: { kind: 'report', report: reportOf() }, settled: 'not', since: 'nothing', ...patch },
+  came: { id: 'end-1', at: '2026-12-26T10:00:00.000Z', how: RESTED, told: { kind: 'report', report: reportOf() }, settled: 'not', since: 'nothing', lastEnded: null, ...patch },
 });
