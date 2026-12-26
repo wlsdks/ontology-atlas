@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 
 import { arrivingSession, type ArrivingSession } from '@/shared/lib/navigation/session-arrival';
 import type { SessionListWatch } from '@/shared/lib/work-status/use-agent-sessions';
@@ -14,9 +14,19 @@ const START_SLACK_MS = 2000;
 /** The session pressed in the menu bar that Work still looks for. */
 export const useArrivingSession = () => useSyncExternalStore(arrivingSession.subscribe, arrivingSession.read, arrivingSession.read);
 
+/** The task pressed in the menu bar, which Work opens once it knows its tasks. One taken off the list meanwhile is let go. */
+export function useOpenArrivingTask(tasks: readonly { id: string }[] | null, open: (id: string) => void): void {
+  const arriving = useArrivingSession();
+  useLayoutEffect(() => {
+    if (arriving === null || !('task' in arriving) || tasks === null) return;
+    arrivingSession.write(null);
+    if (tasks.some(({ id }) => id === arriving.task)) open(arriving.task);
+  }, [arriving, tasks, open]);
+}
+
 /** Whether it is that session's program, not a later one that got its number. A list may name one before its start is known. */
 const isItsProgram = ({ pid, startedAtMs }: MonitorSession['agent'], session: ArrivingSession): boolean =>
-  pid === session.process && (startedAtMs === null || startedAtMs <= session.startedAtMs + START_SLACK_MS);
+  'process' in session && pid === session.process && (startedAtMs === null || startedAtMs <= session.startedAtMs + START_SLACK_MS);
 
 /** `watch` hears of each list Work gets, and draws nothing while no session is looked for; `notFound` is the one those lists did not name. */
 export function useArrivalWatch() {
@@ -40,7 +50,7 @@ export function useArrivalWatch() {
 export function useSelectArriving(notFound: ArrivingSession | null, sessions: readonly MonitorSession[], { tab, session: selected }: MonitorAddress, select: (key: string) => void): void {
   const arriving = useArrivingSession();
   useEffect(() => {
-    if (arriving === null) return;
+    if (arriving === null || 'task' in arriving) return;
     const isFree = tab === 'sessions' && selected === null;
     const found = isFree ? sessions.find(({ agent, endedAtMs }) => endedAtMs === null && isItsProgram(agent, arriving)) : undefined;
     if (!found && notFound !== arriving) return;

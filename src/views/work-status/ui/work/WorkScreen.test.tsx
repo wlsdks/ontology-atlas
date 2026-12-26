@@ -6,6 +6,7 @@ import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { Opened } from '@/shared/contract/projects-folder';
 import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import type { LostLine, StartedTask, TaskAccount } from '@/shared/lib/started-work/started-work-link';
+import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
@@ -91,6 +92,21 @@ it('follows a session chosen elsewhere to its task, and moves no view when that 
   expect(await screen.findByTestId('work-task')).toHaveAttribute('data-task', 'first');
   rerender(at(second));
   expect(screen.getByTestId('work-task')).toHaveAttribute('data-task', 'first');
+});
+
+it('opens the task pressed in the menu bar over the one that would open first, once', async () => {
+  await workDesk.refresh();
+  arrivingSession.write({ task: 'second', repository: '/repo', isOfOpenFolder: true });
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen monitor={monitorOf({ reading: false })} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  expect(await screen.findByTestId('work-task')).toHaveAttribute('data-task', 'second');
+  expect(arrivingSession.read()).toBeNull();
+  act(() => arrivingSession.write({ task: 'gone', repository: '/repo', isOfOpenFolder: true }));
+  expect(screen.getByTestId('work-task')).toHaveAttribute('data-task', 'second');
+  expect(arrivingSession.read()).toBeNull();
 });
 
 it('stands as it was left until the first look on coming back is done', async () => {

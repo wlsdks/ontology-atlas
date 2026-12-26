@@ -10,6 +10,7 @@ import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
 
 import type { Monitor } from '../../model/monitor-view';
+import { useOpenArrivingTask } from '../../model/use-arriving-session';
 import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageContinues } from '../../model/work/work-desk';
 import { rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
@@ -125,6 +126,9 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     }
     if (!state.isPlaced && isKnown) desk.openTask(opensFirst);
   }, [desk, state.isPlaced, isKnown, selectedKey, selectedTask, opensFirst]);
+
+  // Last, so that nothing above opens another one over it.
+  useOpenArrivingTask(state.isPlaced ? state.tasks : null, desk.openTask);
 
   const elsewhere = selected && !selectedTask ? (listRowsOf(monitor.board, monitor.sessions).find(({ key }) => key === selected.key) ?? null) : null;
   const openTask = state.isPlaced ? state.open : isKnown ? opensFirst : null;
