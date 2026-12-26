@@ -1,7 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import type { AcpClient } from '../acp-client';
-import type { FixAgentStart } from '@/shared/lib/agent-chat/tauri-acp';
+import type { FixAgentStart } from '@/shared/lib/agent-chat/tauri-acp-session';
 import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import { GATED_SESSION_MODE } from '../runtime-wiring/runtime-gate';
 import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';

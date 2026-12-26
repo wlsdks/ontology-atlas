@@ -31,7 +31,7 @@ vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key:
 
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
-import type { UseAcpSessionOptions } from '../use-acp-session';
+import type { UseAcpSessionOptions } from '../held-session';
 import { forgetRememberedChoices } from '../session-choices/remembered-choices';
 import { AGENT_EXITED } from '../trouble/acp-trouble';
 import { ALLOW_ONCE } from './ask-of-talk';

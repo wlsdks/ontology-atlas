@@ -45,7 +45,7 @@ const undo = vi.hoisted(() => ({
   snapshot: null as Promise<{ ready: false; reason: 'store-unavailable' }> | null,
 }));
 
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
+vi.mock('@/shared/lib/agent-chat/tauri-acp-session', () => ({
   prepareAcpAdapter: async () => 'ready',
   startAcpSession: () => {
     bridge.starts += 1;

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { selectedConceptLine } from '@/shared/lib/agent-request/selected-concept';
-import type { AcpEvent, PendingPermission } from '../use-acp-session';
+import type { AcpEvent } from '../conversation/acp-events';
+import type { PendingPermission } from '../permissions/ask-permission';
 import { deriveAcpTurnActivity, deriveAcpTurnToolActivity } from './acp-turn-activity';
 
 const known = new Set(['capabilities/reviewed-ontology-writing']);

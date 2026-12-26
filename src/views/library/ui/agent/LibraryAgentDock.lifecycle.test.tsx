@@ -20,7 +20,7 @@ vi.mock("@/shared/lib/navigation/use-is-screen-on-show", () => {
   const isScreenOnShow = () => true;
   return { useIsScreenOnShow: () => isScreenOnShow };
 });
-vi.mock("@/shared/lib/agent-chat/tauri-acp", () => ({
+vi.mock("@/shared/lib/agent-chat/tauri-acp-session", () => ({
   prepareAcpAdapter: async () => "ready",
   startAcpSession: async () => {
     bridge.started += 1;

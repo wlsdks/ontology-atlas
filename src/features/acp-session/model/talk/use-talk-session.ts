@@ -32,7 +32,7 @@ import { noteEndedEarly, withEndedEarlyMarks } from '../turns/ended-early';
 import { beginOwnTurn, endOwnTurn, NotSent, sendTurn, type RequestAuthor, type TurnClient, type TurnSendSession } from '../turns/send-turn';
 import { settleCall, TERMINAL_TOOL_STATES } from '../turns/settled-call';
 import { turnTakesUndo } from '../turns/turn-undo';
-import type { StaysFor, UseAcpSessionOptions, UseSession } from '../use-acp-session';
+import type { StaysFor, UseAcpSessionOptions, UseSession } from '../held-session';
 import { endedReceipt, workReceipt } from '../work-receipts/work-receipt';
 import { requestOf } from './ask-of-talk';
 import { askThePerson, type Pressed } from './ask-the-person';
