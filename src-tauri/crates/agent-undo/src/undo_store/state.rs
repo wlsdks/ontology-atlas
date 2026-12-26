@@ -123,15 +123,13 @@ impl StateCell {
 
 /// Clears `scanning` when a scan panics, so no waiter waits forever. A scan that returns clears it
 /// itself, under the lock its caller keeps until the scan is committed: a second scan must start
-/// from the baseline the first one leaves.
+/// from the baseline the first one leaves. This is forgotten then, as its drop would wait for that lock.
 pub(super) struct ScanRunning<'s>(pub(super) &'s StateCell);
 
 impl Drop for ScanRunning<'_> {
     fn drop(&mut self) {
-        if std::thread::panicking() {
-            self.0.lock().scanning = false;
-            self.0.changed.notify_all();
-        }
+        self.0.lock().scanning = false;
+        self.0.changed.notify_all();
     }
 }
 

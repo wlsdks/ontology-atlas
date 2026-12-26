@@ -444,3 +444,18 @@ fn a_file_that_was_edited_after_the_turn_is_asked_about_once_it_stands_in_the_wa
     folder.undoes_all("one");
     assert_eq!(folder.read("note.md"), "as it was");
 }
+
+#[test]
+fn a_turn_that_ends_as_its_thread_faults_is_recorded_and_locks_nobody_out() {
+    let folder = Folder::new();
+    let mut keeper = folder.keeper("one");
+    keeper.begin(&[]).unwrap();
+    keeper.before_a_write("a", CallWrites::AnyFile);
+    folder.write("half.md", "written");
+    let faults = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        let _ends_with_this = keeper;
+        panic!("planted");
+    }));
+    assert!(faults.is_err());
+    assert_eq!(folder.doubts("one"), ["half.md"]);
+}
