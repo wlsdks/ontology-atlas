@@ -420,8 +420,6 @@
     "modeMoved": "The agent moved this conversation {known, select, yes {from {from} to {mode}} other {into {mode}}}, a mode that accepts file edits without asking you first.",
     "autoRefused": "Denied without asking · {detail}. It is outside what this conversation may do.",
     "autoRefusedFor": "Denied without asking · {detail}. {reason}.",
-    "onlyOrganization": "In this request the agent may write only in the organization folder",
-    "onlyDeliverables": "In this request the agent may write only in the deliverables folder, in a file named by date and kind",
     "stoppedAfterAllow": "Allowed just before the stop: {target}. It may have been written.",
     "stoppedAfterAllowRun": "Allowed just before the stop: {target}. It may have run.",
     "allowTakenBack": "“Ask before every write” is on, so Atlas stopped the agent, which could have written without asking. It starts again with your message and then asks before every write, except commands that the project's own agent settings allow."

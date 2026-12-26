@@ -420,8 +420,6 @@
     "modeMoved": "エージェントがこの会話を{known, select, yes {{from}から} other {}}{mode}に切り替えました。このモードでは、確認なしでファイルの編集が受け入れられます。",
     "autoRefused": "確認なしで拒否しました · {detail}。この会話で行える範囲を超えています。",
     "autoRefusedFor": "確認なしで拒否しました · {detail}。{reason}。",
-    "onlyOrganization": "この依頼でエージェントが書けるのはorganizationフォルダだけです",
-    "onlyDeliverables": "この依頼でエージェントが書けるのは、deliverablesフォルダの、日付と種類を名前にしたファイルだけです",
     "stoppedAfterAllow": "停止の直前に許可しました：{target}。すでに書き込まれた可能性があります。",
     "stoppedAfterAllowRun": "停止の直前に許可しました：{target}。すでに実行された可能性があります。",
     "allowTakenBack": "「書き込みのたびに確認」がオンのため、確認なしで書き込める状態だったエージェントをAtlasが停止しました。メッセージを送ると再開し、それ以降は書き込むたびに確認します。ただし、プロジェクト自身のエージェント設定で許可されたコマンドは例外です。"

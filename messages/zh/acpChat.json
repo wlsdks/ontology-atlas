@@ -420,8 +420,6 @@
     "modeMoved": "智能体把此对话{known, select, yes {从“{from}”} other {}}切换到了“{mode}”，该模式会不经询问直接接受文件编辑。",
     "autoRefused": "已直接拒绝，未经询问 · {detail}。它超出了此对话可以做的范围。",
     "autoRefusedFor": "已直接拒绝，未经询问 · {detail}。{reason}。",
-    "onlyOrganization": "在此请求中，智能体只能写入 organization 文件夹",
-    "onlyDeliverables": "在此请求中，智能体只能在 deliverables 文件夹中写入以日期和种类命名的文件",
     "stoppedAfterAllow": "停止前刚刚批准：{target}。可能已经写入。",
     "stoppedAfterAllowRun": "停止前刚刚批准：{target}。可能已经执行。",
     "allowTakenBack": "“每次写入前询问”已开启，所以 Atlas 停止了可能不经询问就写入的智能体。发送消息后它会重新启动，此后每次写入前都会询问，项目自带的智能体设置允许的命令除外。"

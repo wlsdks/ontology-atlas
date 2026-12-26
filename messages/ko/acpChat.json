@@ -420,8 +420,6 @@
     "modeMoved": "에이전트가 이 대화를 {known, select, yes {{from} 방식에서 } other {}}{mode} 방식으로 옮겼어요. 이 방식은 파일 수정을 먼저 묻지 않고 받아들여요.",
     "autoRefused": "묻지 않고 거절했어요 · {detail}. 이 대화에 허용된 범위 밖이라서요.",
     "autoRefusedFor": "묻지 않고 거절했어요 · {detail}. {reason}.",
-    "onlyOrganization": "이 요청에서 에이전트는 organization 폴더에만 쓸 수 있어요",
-    "onlyDeliverables": "이 요청에서 에이전트는 deliverables 폴더에, 날짜와 종류로 된 이름의 파일만 쓸 수 있어요",
     "stoppedAfterAllow": "중지하기 직전에 허용했어요: {target}. 이미 쓰였을 수 있어요.",
     "stoppedAfterAllowRun": "중지하기 직전에 허용했어요: {target}. 이미 실행됐을 수 있어요.",
     "allowTakenBack": "「쓰기 전에 매번 묻기」가 켜져 있어서, 묻지 않고 쓸 수 있었던 에이전트를 Atlas가 멈췄어요. 메시지를 보내면 다시 시작하고, 그때부터는 쓸 때마다 물어요. 이 프로젝트의 에이전트 설정 파일이 허용한 명령은 예외예요."

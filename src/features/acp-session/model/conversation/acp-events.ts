@@ -3,9 +3,8 @@ import type { OrganizationProblem } from '@/shared/lib/vault-folder/native-vault
 import type { ToolLocation } from '../tool-calls/tool-locations';
 import type { ToolOutputEvidence } from '../tool-calls/tool-output';
 
-/** The rule that refused a write: the only folder the turn may write in, the problems Atlas found, or what Atlas holds a conversation in a terminal to. */
+/** The rule that refused a write: the problems Atlas found, or what Atlas holds a conversation in a terminal to. */
 export type AcpRefusalReason =
-  | { only: 'organization' | 'deliverables' }
   | { problems: readonly Pick<OrganizationProblem, 'code'>[] }
   | { heldBack: 'reads-only' | 'not-of-atlas' | 'not-of-the-round' | 'not-a-read' | 'not-judged' };
 
