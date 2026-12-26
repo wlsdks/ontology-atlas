@@ -250,6 +250,11 @@ impl Desk {
         said["hookSpecificOutput"]["decision"].clone()
     }
 
+    /// Whether the hook of request `n` ended with no answer given back.
+    pub(crate) fn said_nothing(&self, n: usize) -> bool {
+        self.root.join(format!("home/none-{n}")).exists()
+    }
+
     pub(crate) fn has_answered(&self, n: usize) -> bool {
         self.answer_file(n).exists()
     }

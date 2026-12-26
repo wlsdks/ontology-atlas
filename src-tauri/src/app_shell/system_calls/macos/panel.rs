@@ -2,6 +2,7 @@
 //! view and a window whose events come to a closure, words drawn and measured, timers and watches that end
 //! when dropped. All of it runs on the main thread, which each constructor asks a marker for.
 
+use std::cell::Cell;
 use std::ptr::NonNull;
 
 use block2::RcBlock;
@@ -14,31 +15,42 @@ use objc2::{
 use objc2_app_kit::{
     NSAccessibility as _, NSAccessibilityAnnouncementKey,
     NSAccessibilityAnnouncementRequestedNotification, NSAccessibilityButtonRole,
-    NSAccessibilityDisclosureTriangleRole, NSAccessibilityPostNotificationWithUserInfo,
-    NSAccessibilityPriorityKey, NSAccessibilityPriorityLevel, NSAccessibilityStaticTextRole,
-    NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSApplication, NSBackingStoreType, NSButton, NSColor, NSEvent, NSEventMask,
-    NSEventModifierFlags, NSEventType, NSFont, NSFontAttributeName, NSFontWeightRegular,
-    NSFontWeightSemibold, NSForegroundColorAttributeName, NSPanel, NSStringDrawing as _,
-    NSTrackingArea, NSTrackingAreaOptions, NSView, NSWindow, NSWindowStyleMask, NSWorkspace,
-    NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceWillSleepNotification,
+    NSAccessibilityDisclosureTriangleRole, NSAccessibilityGroupRole,
+    NSAccessibilityPostNotificationWithUserInfo, NSAccessibilityPriorityKey,
+    NSAccessibilityPriorityLevel, NSAccessibilityStaticTextRole, NSAppearance,
+    NSAppearanceCustomization as _, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication,
+    NSBackingStoreType, NSButton, NSColor, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType,
+    NSFont, NSFontAttributeName, NSFontWeightRegular, NSFontWeightSemibold,
+    NSForegroundColorAttributeName, NSPanel, NSScrollView, NSStringDrawing as _, NSTrackingArea,
+    NSTrackingAreaOptions, NSView, NSViewBoundsDidChangeNotification, NSWindow, NSWindowStyleMask,
+    NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceWillSleepNotification,
 };
 use objc2_foundation::{
-    NSAttributedStringKey, NSDictionary, NSNotification, NSNotificationCenter, NSNotificationName,
-    NSNumber, NSObject, NSPoint, NSRect, NSSize, NSString, NSTimer, NSUserDefaults,
+    NSArray, NSAttributedStringKey, NSDictionary, NSNotification, NSNotificationCenter,
+    NSNotificationName, NSNumber, NSObject, NSPoint, NSRect, NSSize, NSString, NSTimer,
+    NSUserDefaults,
 };
 
 /// What the pointer or a reader of the screen does to a view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Touch {
-    Over { is_inside: bool },
-    Held { is_inside: bool },
+    /// A press begins on it.
+    Began,
+    Over {
+        is_inside: bool,
+    },
+    Held {
+        is_inside: bool,
+    },
     Pressed,
 }
 
 pub(crate) struct ViewActs {
     draws: Box<dyn Fn(NSRect)>,
     feels: Box<dyn Fn(Touch)>,
+    /// Where a pointer counts, if not all over the view.
+    takes: Cell<Option<NSRect>>,
+    is_pressed: Cell<bool>,
 }
 
 define_class!(
@@ -66,8 +78,9 @@ define_class!(
         }
 
         #[unsafe(method(mouseEntered:))]
-        fn mouse_entered(&self, _event: &NSEvent) {
-            self.feels(Touch::Over { is_inside: true });
+        fn mouse_entered(&self, event: &NSEvent) {
+            let is_inside = self.holds(event);
+            self.feels(Touch::Over { is_inside });
         }
 
         #[unsafe(method(mouseExited:))]
@@ -76,23 +89,36 @@ define_class!(
         }
 
         #[unsafe(method(mouseMoved:))]
-        fn mouse_moved(&self, _event: &NSEvent) {
-            self.feels(Touch::Over { is_inside: true });
+        fn mouse_moved(&self, event: &NSEvent) {
+            let is_inside = self.holds(event);
+            self.feels(Touch::Over { is_inside });
         }
 
         #[unsafe(method(mouseDown:))]
-        fn mouse_down(&self, _event: &NSEvent) {
+        fn mouse_down(&self, event: &NSEvent) {
+            let is_inside = self.holds(event);
+            self.ivars().is_pressed.set(is_inside);
+            if !is_inside {
+                return;
+            }
+            self.feels(Touch::Began);
             self.feels(Touch::Held { is_inside: true });
         }
 
         #[unsafe(method(mouseDragged:))]
         fn mouse_dragged(&self, event: &NSEvent) {
+            if !self.ivars().is_pressed.get() {
+                return;
+            }
             let is_inside = self.holds(event);
             self.feels(Touch::Held { is_inside });
         }
 
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, event: &NSEvent) {
+            if !self.ivars().is_pressed.take() {
+                return;
+            }
             let is_inside = self.holds(event);
             self.feels(Touch::Held { is_inside: false });
             if is_inside {
@@ -102,6 +128,7 @@ define_class!(
 
         #[unsafe(method(accessibilityPerformPress))]
         fn accessibility_perform_press(&self) -> bool {
+            self.feels(Touch::Began);
             self.feels(Touch::Pressed);
             true
         }
@@ -137,8 +164,12 @@ define_class!(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ReadAs {
     Text,
+    /// It holds others, which are read each by itself.
+    Group,
     Button,
-    Disclosure { is_unfolded: bool },
+    Disclosure {
+        is_unfolded: bool,
+    },
 }
 
 impl PartView {
@@ -151,9 +182,16 @@ impl PartView {
         let this = Self::alloc(mtm).set_ivars(ViewActs {
             draws: Box::new(draws),
             feels: Box::new(feels),
+            takes: Cell::new(None),
+            is_pressed: Cell::new(false),
         });
         // SAFETY: the superclass has this initializer, and its answer is the object itself.
         unsafe { msg_send![super(this), initWithFrame: frame] }
+    }
+
+    /// A pointer counts only there, in the view's own measure.
+    pub(crate) fn takes_in(&self, place: Option<NSRect>) {
+        self.ivars().takes.set(place);
     }
 
     /// The closure may take the view out of its window, so it is held until that ended.
@@ -164,7 +202,8 @@ impl PartView {
 
     fn holds(&self, event: &NSEvent) -> bool {
         let at = self.convertPoint_fromView(event.locationInWindow(), None);
-        let NSRect { origin, size } = self.bounds();
+        let takes = self.ivars().takes.get();
+        let NSRect { origin, size } = takes.unwrap_or_else(|| self.bounds());
         (origin.x..origin.x + size.width).contains(&at.x)
             && (origin.y..origin.y + size.height).contains(&at.y)
     }
@@ -174,6 +213,7 @@ impl PartView {
         let role = unsafe {
             match read_as {
                 ReadAs::Text => NSAccessibilityStaticTextRole,
+                ReadAs::Group => NSAccessibilityGroupRole,
                 ReadAs::Button => NSAccessibilityButtonRole,
                 ReadAs::Disclosure { .. } => NSAccessibilityDisclosureTriangleRole,
             }
@@ -184,20 +224,33 @@ impl PartView {
         let words = NSString::from_str(words);
         let value: Option<Retained<AnyObject>> = match read_as {
             ReadAs::Text => Some(words.clone().into()),
-            ReadAs::Button => None,
+            ReadAs::Button | ReadAs::Group => None,
             ReadAs::Disclosure { is_unfolded } => Some(NSNumber::new_bool(is_unfolded).into()),
         };
         // SAFETY: a text's value is a string and that of a disclosure a number, as their roles ask.
         unsafe { self.setAccessibilityValue(value.as_deref()) };
         self.setAccessibilityLabel(Some(&words));
     }
+
+    /// Reads what it holds in this order, which is not the one in which it came.
+    pub(crate) fn is_read_as(&self, held: &[Retained<Self>]) {
+        let held: Vec<Retained<AnyObject>> = held
+            .iter()
+            .map(|one| Retained::into_super(one.clone()).into())
+            .collect();
+        // SAFETY: each is a view, which AppKit reads aloud.
+        unsafe { self.setAccessibilityChildren(Some(&NSArray::from_retained_slice(&held))) };
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Key {
-    Next,
-    Previous,
-    Press,
+    Tab,
+    BackTab,
+    Down,
+    Up,
+    Return,
+    Space,
     Unfold,
     Fold,
     Escape,
@@ -207,11 +260,16 @@ impl Key {
     /// By the place of the key, which no keyboard layout moves.
     fn of(event: &NSEvent) -> Option<Self> {
         let shift = event.modifierFlags().contains(NSEventModifierFlags::Shift);
+        let is_held = event.isARepeat();
         Some(match event.keyCode() {
-            48 if shift => Self::Previous,
-            48 | 125 => Self::Next,
-            126 => Self::Previous,
-            36 | 49 | 76 => Self::Press,
+            // Held from before, it would press what came under it since.
+            36 | 49 | 76 if is_held => return None,
+            48 if shift => Self::BackTab,
+            48 => Self::Tab,
+            125 => Self::Down,
+            126 => Self::Up,
+            36 | 76 => Self::Return,
+            49 => Self::Space,
             124 => Self::Unfold,
             123 => Self::Fold,
             53 => Self::Escape,
@@ -362,6 +420,13 @@ pub(crate) fn system_font(size: f64, is_bold: bool, has_even_figures: bool) -> R
     }
 }
 
+/// Every letter as wide.
+pub(crate) fn even_font(size: f64) -> Retained<NSFont> {
+    // SAFETY: AppKit's own constant, there for as long as the app runs.
+    let weight = unsafe { NSFontWeightRegular };
+    NSFont::monospacedSystemFontOfSize_weight(size, weight)
+}
+
 fn attributes(
     font: &NSFont,
     colour: &NSColor,
@@ -477,6 +542,39 @@ impl Drop for LooksAway {
                 self.center.removeObserver(teller.as_ref());
             }
         }
+    }
+}
+
+/// Tells each time what a view shows is scrolled.
+pub(crate) struct Scrolled {
+    center: Retained<NSNotificationCenter>,
+    teller: Retained<ProtocolObject<dyn NSObjectProtocol>>,
+}
+
+impl Scrolled {
+    pub(crate) fn watch(_: MainThreadMarker, view: &NSScrollView, tells: fn()) -> Self {
+        let clip = view.contentView();
+        clip.setPostsBoundsChangedNotifications(true);
+        let center = NSNotificationCenter::defaultCenter();
+        let block = RcBlock::new(move |_: NonNull<NSNotification>| tells());
+        // SAFETY: AppKit's own constant, the block holds nothing but a function, and a view tells of its
+        // bounds on the main thread.
+        let teller = unsafe {
+            center.addObserverForName_object_queue_usingBlock(
+                Some(NSViewBoundsDidChangeNotification),
+                Some(&clip),
+                None,
+                &block,
+            )
+        };
+        Self { center, teller }
+    }
+}
+
+impl Drop for Scrolled {
+    fn drop(&mut self) {
+        // SAFETY: it is what its own `add` answered, and is taken away once.
+        unsafe { self.center.removeObserver(self.teller.as_ref()) };
     }
 }
 

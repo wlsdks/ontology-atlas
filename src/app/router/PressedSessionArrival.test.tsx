@@ -7,7 +7,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { holdRunning } from '@/shared/lib/navigation/running-things';
-import { arrivingSession, pressedSession } from '@/shared/lib/navigation/session-arrival';
+import { arrivingSession, pressedSession, pressedSessionOf } from '@/shared/lib/navigation/session-arrival';
 import { answerAskedClose, askedClose, useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { renderInAppRouter } from '@/tests/helpers/app-router';
 import { waitFor } from '@/tests/helpers/wait-for';
@@ -92,6 +92,13 @@ it('goes to Work at once for the project in front, and asks nothing', async () =
   await waitFor(() => expect(arrivingSession.read()).toEqual(arrived(7, '/dev/shop')));
   expect(router.state.location.href, 'neither the folder nor the process').toBe('/ko/work-status/');
   expect(vault.openAt).not.toHaveBeenCalled();
+});
+
+it('brings a task started here by its id, and takes no other word for one', async () => {
+  await open();
+  await press(['task:0b5b52b6-7f00-4c12-9d1e-3a5b8f7c9e10', '/dev/shop', '/dev/shop', ''].join('\n'));
+  await waitFor(() => expect(arrivingSession.read()).toEqual(expect.objectContaining({ task: '0b5b52b6-7f00-4c12-9d1e-3a5b8f7c9e10', repository: '/dev/shop', isOfOpenFolder: true })));
+  expect(pressedSessionOf('task:<x>\n/dev/shop\n/dev/shop\n')).toBeNull();
 });
 
 it.each([

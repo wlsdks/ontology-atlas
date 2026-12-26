@@ -91,6 +91,14 @@ impl Standing {
         })
     }
 
+    /// The process of a session that `answer` names. `None` for a chat.
+    pub fn process_of(row: &Row) -> Option<u32> {
+        let is_session = row.kind == Kind::Session;
+        run_of(&row.agent)
+            .filter(|_| is_session)
+            .map(|(process, _)| process)
+    }
+
     fn of_nothing(why: NotAsked) -> Self {
         Self {
             not_asked: Some(why),

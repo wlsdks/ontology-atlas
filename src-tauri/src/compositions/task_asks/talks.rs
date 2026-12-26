@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "macos")]
+use act_door::Follower;
 use act_door::{Attached, Record, StreamOwner};
 use agent_talk::{Answers, Can, Heard, ItemKey, TurnLimit};
 use started_work::Talks;
@@ -122,6 +124,12 @@ impl HeldTalks {
 
     pub(crate) fn attach_asks(&self) -> Attached<TaskAsks> {
         self.asks.attach()
+    }
+
+    /// The same for a reader in this process.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn follow_asks(&self) -> Follower<TaskAsks> {
+        self.asks.follow()
     }
 
     /// `None` where no such conversation is held.
