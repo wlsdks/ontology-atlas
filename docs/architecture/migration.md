@@ -1,15 +1,14 @@
 ---
-title: "Migration: the planned order, thirty-seven slices, each shippable alone"
+title: "Migration: the planned order, slice by slice, each shippable alone"
 doc_type: architecture
 status: current
 area: architecture
 date: 2026-12-21
 ---
 
-# Migration: the planned order, thirty-seven slices, each shippable alone
+# Migration: the planned order, slice by slice, each shippable alone
 
-**In one minute.** This is the plan the refactor follows, slice by slice. The target is reached in
-thirty-seven slices. Each one ships by itself, keeps every feature, can be rolled back by reverting
+**In one minute.** This is the plan the refactor follows, slice by slice. Each slice ships by itself, keeps every feature, can be rolled back by reverting
 its merge, names the paths it owns and what it deletes, says what happens on Linux and Windows, and
 has an acceptance test that fails on today's code and passes after. Six are small fixes of defects
 found in today's code and need no new structure (S01 to S03, S25 to S27). The rest build the structure in the order its parts are first needed: the
@@ -103,6 +102,8 @@ S31 and S33 to S35 come before S06, and S36 and S37 after S10 (section 3, "The a
 features"). S06 stands alone; S07 and S08 are refused until a number reopens them (their entries), and
 S09 does not wait for them. S22 and S23 wait for a person who would use
 a bot, named with what they do today; the structure is complete without them.
+S42 to S48 bring the conversations of every other screen to the engine, and S18 waits for them. S42 comes first,
+S43 beside S44, S45 beside S48, then S46 and S47.
 S38 to S41 cut the app crate into its own crates and run beside every other track; each needs the one before it.
 
 The three middle tracks can run in parallel after S04, by different people or agents, with the
@@ -125,7 +126,7 @@ a slice moves it here.
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
 | built in part | S17 | S17: R-EVT-9, R-TURN-14, R-TURN-15, I6 |
-| not started | S18 | |
+| not started | S42, S43, S44, S45, S46, S47, S48, S18 | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
 | dropped | S13, S24, S32 | |
@@ -589,14 +590,91 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | On Linux, Windows | Linux: `SO_PEERPIDFD` on 6.5 and later, else `SO_PEERCRED` with the start time. Windows: not offered until the pipe's peer check and job membership exist; the conversation's header says "This agent cannot use Atlas's tools on Windows yet" |
 | Size | M |
 
+| | **S42. A conversation comes back to its own seat** |
+|---|---|
+| Does | a start names its seat, which is the panel's `keepKey`, and a page that loaded again takes back only a conversation of that seat. The panels of For you, Unknowns, Project and Teach's job talk, which have no rule of their own, move to the engine |
+| Needs | S16 switched on |
+| Fails today | two conversations of one program and one vault: the second seat that starts gets the first's (`held/conversation-calls.ts`) |
+| Walk | the map's chat at work, a reload on Unknowns, back to the map; a job talk left and opened again |
+| Rollback | the switch `conversations-in-app`, or a revert |
+| Deletes | the test for the key `map:` in `AcpChatPanel.tsx` |
+| On Linux, Windows | the same on all three |
+| Size | M |
+
+| | **S43. A screen's rule is data the judge reads** |
+|---|---|
+| Does | `turn-judge` holds `ScreenRule`, one case for each screen that has a rule and one file for each case, which answers: leaves it to the rest, asks, refuses, or allows. The page names a case for a turn and never composes one; a fix's case is set by the app and refused from a page. It is asked after Atlas's own check of documents and before every general rule, reads included. First cases: the organization, the deliverables, a fix |
+| Needs | S42 |
+| Fails today | a deliverables turn that writes `deliverables/notes.md` or `wiki/x.md` is refused with no page running |
+| Walk | read the sources, find a measure, draft a deliverable and rewrite one; leave for Organization in the middle of a draft |
+| Rollback | the switch `conversations-in-app`, or a revert |
+| Deletes | `Within` and `is_on_the_organization` |
+| On Linux, Windows | the same on all three |
+| Size | M |
+
+| | **S44. Fixes run in the engine** |
+|---|---|
+| Does | a start carries the fix, its worktree and the vault; a fix's turn takes no undo copy of the vault; Atlas ending a fix tells its conversation first |
+| Needs | S42 |
+| Fails today | `end_fix` leaves the conversation called broken; a fix's turn opens an undo turn on the vault |
+| Walk | fix, check, send back, Stop, Discard; twice |
+| Rollback | the switch `conversations-in-app`, or a revert |
+| Deletes | nothing |
+| On Linux, Windows | the same on all three |
+| Size | M |
+
+| | **S45. The library's page check is a fact of the judge** |
+|---|---|
+| Does | the case `Library`: a wiki page goes without a card only if the person's mode says so, the page's check came and holds, and it is no saved answer. The mode is held in Rust, and taking it away narrows an open turn at once. A check that is late or could not be made asks |
+| Needs | S43, S44 |
+| Fails today | a page that cites a source which is not on disk goes with no page running; the mode is set to ask in the middle of a turn, and the next page goes |
+| Walk | compile, ask, check, save an answer; change the mode, then the folder, in the middle of a compile |
+| Rollback | the switch `conversations-in-app`, or a revert |
+| Deletes | nothing |
+| On Linux, Windows | the same on all three |
+| Size | M |
+
+| | **S46. A conversation nobody answers for** |
+|---|---|
+| Does | a start says who answers. When nobody does, it is held in the asking mode whatever the program says, takes no undo copy, accepts only a rule that never asks, and ends with its page. Teach's quiet turn moves |
+| Needs | S45, S48 |
+| Fails today | with nobody to answer, a read inside the vault still goes; a reload leaves the program running |
+| Walk | Teach with pasted text, stopped once |
+| Rollback | the switch `conversations-in-app`, or a revert |
+| Deletes | nothing |
+| On Linux, Windows | the same on all three |
+| Size | M |
+
+| | **S47. Rounds run in the engine** |
+|---|---|
+| Does | the case `Round`: vault reads, drafts, and for a service round its named tools and `sources/`. Rust holds what a pass read and was allowed and reads each page back when its call ends. The clock, the brief, the ledger, and settling and undoing pages stay where they are (S22) |
+| Needs | S45, S46 |
+| Fails today | a round that reads the connected code folder, runs a command or calls a service it was not given is refused with no page running; two edits of one page are each judged on the other's text |
+| Walk | one round of each kind; one stopped, one through a reload, one with *Ask before every write* on |
+| Rollback | the switch `conversations-in-app`, or a revert |
+| Deletes | nothing until S18 |
+| On Linux, Windows | the same on all three |
+| Size | L |
+
+| | **S48. What the engine's page side borrows moves out** |
+|---|---|
+| Does | files move and nothing else changes: the words of the cards, the types of a conversation and the notice of an adapter leave the folders S18 deletes |
+| Needs | S43 |
+| Fails today | a contract test: `held/` and `index.ts` of `src/features/acp-session` import nothing S18 deletes |
+| Walk | none |
+| Rollback | the switch `conversations-in-app`, or a revert |
+| Deletes | nothing |
+| On Linux, Windows | the same on all three |
+| Size | S |
+
 | | **S18. The page client is deleted** |
 |---|---|
 | Does | removes S16's switch, the page's protocol client and its permission rules; the hook shrinks to "open the stream, send acts" |
-| Owns | `src/features/acp-session/model/` (`permissions/`, `tool-calls/`, `session-updates/`, `turns/`, `runtime-wiring/`, `connection/`, `acp-client.ts`) |
-| Needs | two releases with S16's switch on by default and no fallback used |
+| Owns | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop`, `acp_fix_agent_start` and `agent_request_verdict` |
+| Needs | S42 to S48, and two releases with S16's switch on by default and no fallback used, counted from the one that carries S47 |
 | Fails today | ratchet R6 reads 0; no page file names the protocol's method names |
 | Rollback | revert, within the release |
-| Deletes | `src/features/acp-session/model/` (`permissions/`, `tool-calls/`, `session-updates/`, `turns/`, `runtime-wiring/`, `connection/`, `acp-client.ts`) |
+| Deletes | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop`, `acp_fix_agent_start` and `agent_request_verdict` |
 | On Linux, Windows | the same on all three |
 | Size | M |
 
@@ -880,6 +958,12 @@ pass the door (S10).
 
 ## Revisions
 
+- 2026-12-26: S42 to S48 are planned. S18 deletes a client that nine kinds of panel still use, and named folders the
+  cards still read.
+  - One road goes away with them: today a round's rule that answers with a text allows a request before the judge and
+    before *Ask before every write* are asked (`permissions/ask-permission.ts`). In the engine no text decides.
+  - The built-in agent's loop does not join the engine now. It already asks the same judge; it would put 8,601 lines
+    behind an engine that mostly speaks a protocol it does not use. It comes when a scheduled job runs on that agent.
 - 2026-12-26: `confined-files` stays one crate. About 70 crates stand above it, so it looked like the next cut. The
   last 100 landed changes that touch Rust were replayed over the crate graph with each way of dividing it, by a model
   that lies within 3 units of the builds really measured.
@@ -895,8 +979,7 @@ pass the door (S10).
   README, `turn-engine.md`, `concurrency.md`, `processes.md` and `layers.md` now say what runs. Two things were left
   on a slice that is called built: the round files the page still parses (`rounds.json`, `map-check-schedule.json`)
   wait for the clock in Rust, which is S22's. And S18 deletes the page's client, which the conversations with a
-  screen's own rules (library, organization, rounds, fixes) still run on: no slice moves them yet, and one has to
-  before S18.
+  screen's own rules (library, organization, rounds, fixes) still run on: S42 to S48 move them first.
 - 2026-12-22: the build of wave 1 (S01, S02, S03, S25, S26, S27) and the plan of wave 2 (S04, S28)
   settled these points the entries above left open.
   - `llm-audit.jsonl`'s closing line moves from S25 to S28. The page's reader
