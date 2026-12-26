@@ -22,13 +22,13 @@ export function useTalkUnderWay({ talk, sessionId, onWordsBack, onOpenTerminal }
   const state = useSyncExternalStore(talkBoxes.subscribe, () => talkBoxes.read(key));
   const heard = talk?.heard ?? null;
   useEffect(() => {
-    if (key === NO_BOX || !heard) return;
-    const leave = talkBoxes.follow(key, heard);
+    if (terminal === null || !heard) return;
+    const leave = talkBoxes.follow(key, terminal, heard);
     return () => {
       leave();
       talkBoxes.forget(key);
     };
-  }, [heard, key]);
+  }, [heard, key, terminal]);
   useEffect(() => {
     if (state.draft !== '') onWordsBack(talkBoxes.takeWords(key));
   }, [key, onWordsBack, state.draft]);

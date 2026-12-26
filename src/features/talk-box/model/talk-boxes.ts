@@ -88,13 +88,13 @@ function heardOf(state: TalkBoxState, { sending, stands, lines }: Heard, isFirst
   return { ...state, draft, outgoing, left, returned, notice };
 }
 
-function afterSending(sent: { id: string; text: string; sentAtMs: number }, became: SendBecame): Partial<TalkBoxState> {
+function afterSending(sent: { id: string; text: string; sentAtMs: number }, became: SendBecame, isLineGone: boolean): Partial<TalkBoxState> {
   switch (became.kind) {
     case 'refused': return { notice: { is: 'refused', what: 'send', code: became.code } };
     case 'typed-only': return {};
-    case 'not-entered': return { left: { ...sent, why: became.why, isSeen: false, isGone: false } };
+    case 'not-entered': return { left: { ...sent, why: became.why, isSeen: false, isGone: isLineGone } };
     case 'entered':
-    case 'known': return { outgoing: { ...sent, is: 'taken' } };
+    case 'known': return { outgoing: isLineGone ? null : { ...sent, is: 'taken' } };
     case 'unknown': return { outgoing: { ...sent, is: 'not-told' } };
   }
 }
@@ -102,6 +102,8 @@ function afterSending(sent: { id: string; text: string; sentAtMs: number }, beca
 /** The boxes of every conversation, by what each belongs to. They hold what is not sent for as long as the app runs, and nothing on the disk. */
 export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBoxesParts) {
   let boxes: Readonly<Record<string, TalkBoxState>> = {};
+  /** By box, the terminal whose conversation was heard last. */
+  const heardIn = new Map<string, string>();
   const listeners = new Set<() => void>();
   const read = (key: string): TalkBoxState => boxes[key] ?? EMPTY;
   const set = (key: string, change: Partial<TalkBoxState>) => {
@@ -135,9 +137,11 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
       set(key, { draft: '', notice: null, outgoing: { id, text, is: 'asking', sentAtMs }, left: left?.isGone ? null : left });
       const became = await send({ terminal, id, text });
       const now = read(key);
+      // The task has another terminal by now, whose conversation tells nothing of this one.
+      const isLineGone = heardIn.has(key) && heardIn.get(key) !== terminal;
       // The conversation showed it meanwhile, and tells the rest.
       if (now.outgoing?.id !== id) return became.kind;
-      set(key, { outgoing: null, ...(became.kind === 'refused' ? { draft: together(text, now.draft) } : {}), ...afterSending({ id, text, sentAtMs }, became) });
+      set(key, { outgoing: null, ...(became.kind === 'refused' ? { draft: together(text, now.draft) } : {}), ...afterSending({ id, text, sentAtMs }, became, isLineGone) });
       return became.kind;
     },
     /** Sends a message of another box, which keeps its own words: one that is refused stays with whoever wrote it. */
@@ -152,7 +156,7 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
       const sentAtMs = clock();
       set(key, { notice: null, outgoing: { id, text, is: 'asking', sentAtMs }, left: left?.isGone ? null : left });
       const became = await send(message);
-      if (read(key).outgoing?.id === id) set(key, { outgoing: null, ...afterSending({ id, text, sentAtMs }, became) });
+      if (read(key).outgoing?.id === id) set(key, { outgoing: null, ...afterSending({ id, text, sentAtMs }, became, false) });
       return became;
     },
     /** Hands over what came back, for a box that is drawn elsewhere. */
@@ -168,8 +172,9 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
       set(key, { isStopping: false, notice: became.kind === 'done' ? read(key).notice : became.kind === 'refused' ? { is: 'refused', what: 'stop', code: became.code } : { is: 'stop-not-told' } });
       return became;
     },
-    /** Follows the conversation the box writes to, until what it returns is called. */
-    follow(key: string, talk: { subscribe: (listener: () => void) => () => void; read: () => { talk: Heard | null } }) {
+    /** Follows the conversation the box writes to, in `terminal`, until what it returns is called. */
+    follow(key: string, terminal: string, talk: { subscribe: (listener: () => void) => () => void; read: () => { talk: Heard | null } }) {
+      heardIn.set(key, terminal);
       let before: Heard | null = null;
       const hear = () => {
         const now = talk.read().talk;
@@ -185,6 +190,7 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
     },
     /** What the box belonged to is gone for good. */
     forget(key: string) {
+      heardIn.delete(key);
       if (!(key in boxes)) return;
       set(key, EMPTY);
       boxes = Object.fromEntries(Object.entries(boxes).filter(([each]) => each !== key));

@@ -48,7 +48,7 @@ export function TerminalPane({ terminal, name, look: givenLook, readerMode = fal
       over: setIsDraggedOver,
       drop(text) {
         terminal.type(text);
-        terminal.focus();
+        terminal.focus({ isOnPurpose: true });
       },
     });
     return () => {

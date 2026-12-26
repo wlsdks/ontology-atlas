@@ -6,6 +6,7 @@ import { isTurnOpen, MessagesUnderWay, TalkBox, talkBoxes, underWayOf, useTalkBo
 import type { TalkView } from '@/shared/contract/task-asks';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
 import { cn } from '@/shared/lib/cn';
+import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
 import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
@@ -46,11 +47,12 @@ export interface TaskConversationProps {
   file: ReactNode;
   focusFile: () => boolean;
   onOpenTerminal: () => void;
+  onLeftToEnter: () => void;
   nowMs: number;
 }
 
 /** What was said to one agent and what it said and did, over its terminal, with what it does now at the foot. */
-export default function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, onOpenTerminal, nowMs }: TaskConversationProps) {
+export default function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, onOpenTerminal, onLeftToEnter, nowMs }: TaskConversationProps) {
   const t = useTranslations('workStatus.conversation');
   const chat = useTranslations('acpChat');
   const { talk, isEarlierLost } = useSyncExternalStore(store.subscribe, store.read);
@@ -97,7 +99,7 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
   }, [isHere, isShown, restore, stay, look, loadEarlier, store, of, scrollerRef, columnRef]);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const box = useTalkBox({ boxKey: of.task, terminal: of.terminal, talk: store, onOpenTerminal });
+  const box = useTalkBox({ boxKey: of.task, terminal: of.terminal, talk: store, onOpenTerminal, onLeftToEnter });
   const goesOut = box.state.outgoing?.id;
   useEffect(() => {
     if (goesOut) follow();
@@ -117,6 +119,11 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
   }, [isShown, answered, of]);
 
   const focusTalk = useCallback(() => boxRef.current?.focus({ preventScroll: true }), []);
+  const [strayKey] = useState(createStrayKey);
+  const focusAfterCard = useCallback(() => {
+    strayKey.keyboardMoves();
+    focusTalk();
+  }, [strayKey, focusTalk]);
   useEffect(() => {
     const focused = document.activeElement;
     // The terminal had the keyboard, or was to get it from the task's row that was pressed, or nothing has it any more.
@@ -165,9 +172,9 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
         {file ? <div className="absolute inset-0 z-10">{file}</div> : null}
       </div>
       <div className={cn(COLUMN_CLASS, 'flex min-h-0 flex-none shrink flex-col gap-2 pb-4 pt-2')}>
-        {isShown ? <TaskAnswer view={answer} terminal={null} focusBelow={focusTalk} titleRef={titleRef} focusFile={focusFile} /> : null}
+        {isShown ? <TaskAnswer view={answer} terminal={null} focusBelow={focusAfterCard} titleRef={titleRef} focusFile={focusFile} /> : null}
         {talk && (card === null || card === 'late') ? <TaskFolder value={folder}><TalkSeat talk={talk} nowMs={nowMs} isMessageUnderWay={underWayOf(box.state, talk.sending).length > 0} onOpenTerminal={onOpenTerminal} /></TaskFolder> : null}
-        {talk ? <TalkBox box={box} view={talk} isAsked={isAsked} inputRef={boxRef} panelRef={panelRef} /> : null}
+        {talk ? <TalkBox box={box} view={talk} isAsked={isAsked} inputRef={boxRef} panelRef={panelRef} strayKey={strayKey} /> : null}
       </div>
     </div>
   );

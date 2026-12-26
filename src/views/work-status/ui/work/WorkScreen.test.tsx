@@ -15,6 +15,7 @@ import type { Monitor } from '../../model/monitor-view';
 import { monitorOf, sessionOf } from '../../model/monitor.fixture';
 import { workDesk } from './desk';
 import WorkScreen from './WorkScreen';
+import { talkBoxes } from '@/features/talk-box';
 
 const rowOf = (key: string) => document.querySelector<HTMLElement>(`[data-row-button="${key}"]`)!;
 
@@ -398,6 +399,15 @@ it('says in the row that a task could not be taken off', async () => {
   await act(() => workDesk.forget('first'));
   expect(screen.getByTestId('work-task-state')).toHaveTextContent(words.stayedListed);
   expect(screen.getByTestId('work-resting')).toHaveTextContent(words.fail.lineStays);
+});
+
+it('keeps what was written to a task that could not be taken off', async () => {
+  await drawKept();
+  talkBoxes.write('first', 'Half a thought');
+  // Its time to be put back is over at once, as this desk's clock stands at 0.
+  await act(() => workDesk.takeOff('first'));
+  await waitFor(() => expect(workDesk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: 'first', why: { is: 'lineStays' } } }));
+  expect(talkBoxes.read('first').draft).toBe('Half a thought');
 });
 
 it('says of a missing folder that it may have been moved, where it belongs and what holds the commits, and goes on once it is back', async () => {

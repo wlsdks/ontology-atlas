@@ -5,11 +5,14 @@ import { bootSession, bridge, emit, permissionRequest, replyTo, resetPanelHarnes
 import { standinTalk, type StandinTalk } from '@/tests/helpers/standin-talk';
 import { did, saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { talkBoxes } from '@/features/talk-box';
+import { SECOND_TAP_MS } from '@/shared/lib/keyboard/stray-key';
 
 import { panelBoxOf } from '../model/use-panel-talk';
 import { AcpChatPanel } from './AcpChatPanel';
 
 /** The panel over the person's own Claude Code in a terminal, as it stands once the switch is on. */
+
+const CHOICE = { kind: 'choice', questions: [{ text: 'Which one?', takesSeveral: false, options: [{ label: 'Left', description: '' }, { label: 'Right', description: '' }] }] } as never;
 
 const at = vi.hoisted(() => ({ isInTerminal: true, talk: null as StandinTalk | null }));
 
@@ -176,12 +179,13 @@ describe('a panel over Claude Code in a terminal', () => {
 
   it('answers a choice with what the person picked, and never before every question has an answer', async () => {
     const talk = await working();
-    await act(async () => talk.ask('q', { kind: 'choice', questions: [{ text: 'Which one?', takesSeveral: false, options: [{ label: 'Left', description: '' }, { label: 'Right', description: '' }] }] } as never));
+    await act(async () => talk.ask('q', CHOICE));
     await screen.findByTestId('acp-choice-card');
     expect(screen.queryByTestId('acp-permission-allow')).toBeNull();
     expect(screen.getByTestId('acp-choice-send')).toBeDisabled();
     fireEvent.click(screen.getByRole('radio', { name: 'Right' }));
     fireEvent.click(screen.getByTestId('acp-choice-send'));
+    await waitFor(() => expect(box()).toHaveFocus());
     await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'q', answer: { kind: 'choose', picked: [['Right']] }, by: 'person' }]));
   });
 
@@ -197,6 +201,22 @@ describe('a panel over Claude Code in a terminal', () => {
     expect(box().value).toBe('Wait.');
     fireEvent.click(screen.getByTestId('acp-permission-reject'));
     await waitFor(() => expect(talk.answersTo('p')).toEqual([{ kind: 'refuse', by: 'person' }]));
+  });
+
+  it.each([['a permission', { kind: 'plan', plan: 'Read, then write.' }, 'acp-permission-reject'], ['a choice', CHOICE, 'acp-choice-skip']] as const)('sends no words by the second Enter of an answer to %s', async (_, what, press) => {
+    const talk = await working();
+    await act(async () => talk.ask('p', what));
+    fireEvent.change(box(), { target: { value: 'Wait.' } });
+    fireEvent.click(await screen.findByTestId(press));
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    fireEvent.keyDown(box(), { key: 'Enter', repeat: true });
+    expect(talk.did.sent).toEqual([]);
+    expect(box().value).toBe('Wait.');
+    const now = performance.now();
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(now + SECOND_TAP_MS);
+    fireEvent.keyDown(box(), { key: 'Enter' });
+    clock.mockRestore();
+    await waitFor(() => expect(talk.did.sent).toHaveLength(1));
   });
 
   it('says that a request is cut, and shows the terminal it came from', async () => {

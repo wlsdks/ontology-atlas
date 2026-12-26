@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import { buildOntologyChangeSet } from '@/entities/knowledge-graph';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
 import { EXIT_WINDOW_MS, useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { MOTION } from '@/shared/motion';
 
@@ -62,12 +63,18 @@ export function usePermissionReview({
     },
     [],
   );
+  const [strayKey] = useState(createStrayKey);
+  /** The keyboard goes from a card that was answered to the box. */
+  const moveToComposer = useCallback(() => {
+    strayKey.keyboardMoves();
+    requestComposerFocus();
+  }, [requestComposerFocus, strayKey]);
   const noteVerdict = useCallback(
     (request: Parameters<typeof noteDeclined>[0], optionId: string | null) => {
       noteDeclined(request, optionId);
-      requestComposerFocus();
+      moveToComposer();
     },
-    [noteDeclined, requestComposerFocus],
+    [moveToComposer, noteDeclined],
   );
   const [answerHold, setAnswerHold] = useState(0);
   useEffect(() => {
@@ -86,9 +93,16 @@ export function usePermissionReview({
             pendingHeld.resolve(optionId);
             setAnswerHold((count) => count + 1);
           },
+          ...(pendingHeld.choose ? {
+            choose: (picked: Parameters<NonNullable<typeof pendingHeld.choose>>[0]) => {
+              if (livePendingRef.current === pendingHeld) livePendingRef.current = null;
+              moveToComposer();
+              pendingHeld.choose?.(picked);
+            },
+          } : {}),
         }
       : null),
-    [noteVerdict, pendingHeld],
+    [moveToComposer, noteVerdict, pendingHeld],
   );
   const requestCorrection = () => {
     if (!pendingHeld || livePendingRef.current !== pendingHeld) return;
@@ -104,6 +118,7 @@ export function usePermissionReview({
     setAnswerHold((count) => count + 1);
     setDeferredPermission(null);
     setDraft((existing) => existing.trim() ? `${existing}\n\n${correction}` : correction);
+    strayKey.keyboardMoves();
     focusIntent.focus(inputRef);
   };
   /**
@@ -136,6 +151,8 @@ export function usePermissionReview({
     declinedToolIds,
     composerFocusRequest,
     requestComposerFocus,
+    strayKey,
+    moveToComposer,
     answerHold,
     requestCorrection,
     answerElsewhere,

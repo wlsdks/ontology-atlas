@@ -11,7 +11,7 @@ const PanelTerminal = lazy(() => import('./PanelTerminal'));
 const LINE_KEY = { first: 'first', asks: 'asks', unread: 'unread', 'no-more': 'noMore', typed: 'typed' } as const;
 
 /** Stands over the conversation while only Claude Code's own terminal can go on, with one line that says why. */
-export function TalkTerminal({ t, terminal, needs, onBack }: { t: ChatT; terminal: string; needs: SessionTalk['needs']; onBack: () => void }) {
+export function TalkTerminal({ t, terminal, needs, isTurnedTo, onBack }: { t: ChatT; terminal: string; needs: SessionTalk['needs']; isTurnedTo: boolean; onBack: () => void }) {
   return (
     <div data-testid="acp-chat-terminal" data-needs={needs ?? undefined} className="absolute inset-0 z-20 flex flex-col gap-2 bg-[color:var(--color-panel)]">
       <div className="flex shrink-0 items-start gap-2">
@@ -20,7 +20,7 @@ export function TalkTerminal({ t, terminal, needs, onBack }: { t: ChatT; termina
       </div>
       <div className="isolate flex min-h-0 flex-1 flex-col overflow-hidden rounded-card">
         <SilentSuspense>
-          <PanelTerminal id={terminal} name={t('talk.terminal.label')} onLeave={onBack} />
+          <PanelTerminal id={terminal} isTurnedTo={isTurnedTo} name={t('talk.terminal.label')} onLeave={onBack} />
         </SilentSuspense>
       </div>
     </div>

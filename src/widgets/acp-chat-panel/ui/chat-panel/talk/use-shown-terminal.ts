@@ -9,9 +9,9 @@ import type { SessionTalk } from '@/features/acp-session';
 export function useShownTerminal(talk: SessionTalk | null) {
   const terminal = talk?.terminal ?? null;
   const needs = talk?.needs ?? null;
-  const [at, setAt] = useState<{ terminal: string | null; needs: SessionTalk['needs']; isShown: boolean }>({ terminal, needs, isShown: needs !== null });
-  if (at.terminal !== terminal || at.needs !== needs) setAt({ terminal, needs, isShown: needs !== null });
-  const showTerminal = useCallback(() => setAt((now) => ({ ...now, isShown: true })), []);
+  const [at, setAt] = useState<{ terminal: string | null; needs: SessionTalk['needs']; isShown: boolean; isTurnedTo: boolean }>({ terminal, needs, isShown: needs !== null, isTurnedTo: false });
+  if (at.terminal !== terminal || at.needs !== needs) setAt({ terminal, needs, isShown: needs !== null, isTurnedTo: false });
+  const showTerminal = useCallback(() => setAt((now) => ({ ...now, isShown: true, isTurnedTo: true })), []);
   const hideTerminal = useCallback(() => setAt((now) => ({ ...now, isShown: false })), []);
-  return { shownTerminal: at.isShown ? terminal : null, showTerminal, hideTerminal };
+  return { shownTerminal: at.isShown ? terminal : null, isTurnedTo: at.isTurnedTo, showTerminal, hideTerminal };
 }

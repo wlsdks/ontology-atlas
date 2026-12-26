@@ -356,7 +356,7 @@ export function AcpChatPanelBody({
   const seatedRequestWaiting = seatedRequest !== null;
 
   const giveWordsBack = useCallback((words: string) => setBox((now) => giveBack(now, words, null)), [setBox]);
-  const { shownTerminal, showTerminal, hideTerminal } = useShownTerminal(talk);
+  const { shownTerminal, isTurnedTo, showTerminal, hideTerminal } = useShownTerminal(talk);
   const underWay = useTalkUnderWay({ talk, sessionId, onWordsBack: giveWordsBack, onOpenTerminal: showTerminal });
 
   const { slashMatches, slashOpen, slashActiveIndex, slashMenuRef, setSlashDismissed, setSlashActive } =
@@ -398,6 +398,8 @@ export function AcpChatPanelBody({
     declinedToolIds,
     composerFocusRequest,
     requestComposerFocus,
+    strayKey,
+    moveToComposer,
     answerHold,
     requestCorrection,
     answerElsewhere,
@@ -987,7 +989,7 @@ export function AcpChatPanelBody({
           onEscapeSuggestions={() => inputRef.current?.focus()}
         />
       </ChatTranscriptPane>
-      {talk && shownTerminal !== null ? <TalkTerminal t={t} terminal={shownTerminal} needs={talk.needs} onBack={() => { hideTerminal(); requestComposerFocus(); }} /> : null}
+      {talk && shownTerminal !== null ? <TalkTerminal t={t} terminal={shownTerminal} needs={talk.needs} isTurnedTo={isTurnedTo} onBack={() => { hideTerminal(); moveToComposer(); }} /> : null}
       </div>
 
       {asksOwnSignIn ? (
@@ -1100,6 +1102,7 @@ export function AcpChatPanelBody({
             choose: chooseSlashCommand,
           }}
           submit={submit}
+          strayKey={strayKey}
         />
 
         {talkNotice ? <TalkNotice notice={talkNotice} onOpenTerminal={underWay.openTerminal} /> : null}
