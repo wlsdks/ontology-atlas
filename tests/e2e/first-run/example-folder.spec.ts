@@ -135,7 +135,7 @@ test('a write in the example is refused with the reason and the way to a folder'
   await navigateInApp(page, '/en/changes/?view=unverified&guides=off');
   await expect(page.getByTestId('unknowns')).toHaveAttribute('data-unknowns-state', 'rows');
   await page.getByTestId('unknowns-list').getByText('Does a partial refund give back the points earned on the refunded items?').click();
-  await expect(page.getByTestId('unknowns-answer')).toBeDisabled();
+  await expect(page.getByTestId('answer-field')).not.toBeEditable();
   await expect(page.getByTestId('unknowns-answer-form')).toContainText('The example is read only.');
   await expect(page.getByTestId('unknowns-settle')).toBeDisabled();
 

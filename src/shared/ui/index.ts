@@ -1,5 +1,6 @@
 export { Button, buttonVariants, type ButtonProps } from './controls/button';
 export { Surface } from './surfaces/surface';
+export { KeyMark } from './controls/key-mark';
 export { RowDisclosure } from './controls/row-disclosure';
 export { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle } from './surfaces/agent-dock-surface';
 export { Dialog } from './surfaces/dialog';
