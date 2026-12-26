@@ -267,7 +267,8 @@ export function createHeldSession(first: HeldSessionOptions) {
     else if (item.kind === 'changed' && item.change.kind === 'row') turns.claimRequest();
   };
 
-  const attach = (conversation: string) => {
+  /** `goesOn`: taken back as it stands, so its first snapshot says what it does. A start's says so once its program is told. */
+  const attach = (conversation: string, goesOn = false) => {
     const rows = createRowsReader(conversation, () => vaultWriteConsentOn(wishes.mcpServers));
     const mine: Held = { conversation, present: null, rows, close: () => {} };
     held = mine;
@@ -275,6 +276,7 @@ export function createHeldSession(first: HeldSessionOptions) {
       onSnapshot(snapshot) {
         if (held !== mine) return;
         mine.present = snapshot;
+        if (goesOn) isStarting = false;
         rememberTold(snapshot, wishes);
         hearPhase(snapshot, true);
         if (turns.current()) publish({ lastTurnUpdateAt: Date.now() });
@@ -363,7 +365,7 @@ export function createHeldSession(first: HeldSessionOptions) {
     if (isStale()) return void (left.conversation !== null && endConversation(left.conversation, 'nobody'));
     const runsOn = stillRuns();
     if (runsOn !== null) return fail(runsOn);
-    if (left.conversation !== null) return attach(left.conversation);
+    if (left.conversation !== null) return attach(left.conversation, true);
     const offered = await offerStart(startInput({ ...wishes, vaultRoot }, { conversation, opens, hasLostItsMode }));
     if (offered.kind === 'refused') return fail(offered.code);
     if (isStale()) return;

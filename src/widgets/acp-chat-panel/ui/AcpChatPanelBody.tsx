@@ -105,6 +105,8 @@ export interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   onWorkEnded?: (known: boolean) => void;
   /** Hears the agent program start and end, and why it stays once its screen was left at rest. */
   onAgentUpChange?: (up: boolean, staysFor: StaysFor | null) => void;
+  /** Hears once what the agent of a chat taken back after a reload is on: the request its turn answers, or null at rest. */
+  onAttached?: (answering: string | null) => void;
   /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */
   onOpeningRequestStuck?: (nonce: number | null) => void;
   /** What the person typed while the agent starts, until it goes out or back to the composer; `takeBack` drops it. */
@@ -155,6 +157,7 @@ export function AcpChatPanelBody({
   leftAtRest,
   onWorkEnded,
   onAgentUpChange,
+  onAttached,
   runtimes = [],
   onRuntimeChange,
   directAnswerers = [],
@@ -576,6 +579,13 @@ export function AcpChatPanelBody({
   // The person may be in another app or screen while the agent waits on this card. The app's own list
   // reads what the card asks and where it stands; a notification still names only the agent and folder.
   const asked = lastUserEventIndex >= 0 ? events[lastUserEventIndex] : null;
+  const askedText = asked?.kind === 'user' ? asked.text : '';
+  const hasBegun = useRef(false);
+  useEffect(() => {
+    hasBegun.current ||= sessionStatus !== 'idle';
+    if (!hasBegun.current || sessionStatus === 'starting') return;
+    onAttached?.(sessionStatus === 'thinking' ? askedText : null);
+  }, [askedText, onAttached, sessionStatus]);
   const askedAs = asked?.kind === 'user' && asked.id === pending?.origin?.turn?.userEventId ? asked.shown : undefined;
   const askSummary = pending ? askSummaryOf(pending, vaultRoot, askedAs) : null;
   // Running answers in place only what its row shows whole, through the card's own answer; the

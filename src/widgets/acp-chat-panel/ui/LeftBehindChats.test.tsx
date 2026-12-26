@@ -61,6 +61,8 @@ let starts: number;
 let ended: string[];
 let stopped: string[];
 let shown: ConversationShown;
+/** What a stream waits for before its first word; null tells it at once. */
+let attaches: Promise<void> | null;
 
 /** The shell of a page that was just loaded, in an app that holds these. */
 async function loadedAgain(inApp: ConversationHeld[]) {
@@ -75,16 +77,27 @@ async function loadedAgain(inApp: ConversationHeld[]) {
     agent_turn_stop: ({ conversation }) => (stopped.push(conversation), null),
     agent_start: { offer: () => (starts += 1, { shown: { conversation: 'second' } }), press: () => [{ kind: 'done', did: null }] },
     agent_end: { offer: ({ conversation }) => (ended.push(conversation), { shown: null }), press: () => [{ kind: 'done', did: null }] },
-    agent_conversation: { open: (_, { snapshot, item }) => (snapshot(structuredClone(shown)), void (tell = item)) },
+    agent_conversation: {
+      open: (_, { snapshot, item }) => {
+        const tells = () => {
+          snapshot(structuredClone(shown));
+          tell = item;
+        };
+        if (attaches) void attaches.then(tells);
+        else tells();
+      },
+    },
   }));
   const { AcpChatPanelKeeper, LeftBehindChats, useWorkingConversation } = await import('../index');
   const { chatWaits: waits } = await import('@/shared/lib/agent-chat/chat-waits');
+  const { keptPanels: panels } = await import('../model/kept-panels');
   const Shell = () => <p data-testid="working">{useWorkingConversation('/vault')}</p>;
   render(<><AcpChatPanelKeeper /><LeftBehindChats /><Shell /></>);
-  return waits as typeof chatWaits;
+  return { waits: waits as typeof chatWaits, panels };
 }
 beforeEach(() => {
   shown = working([]);
+  attaches = null;
   receipts.append.mockClear();
 });
 afterEach(resetPanelHarness);
@@ -99,9 +112,30 @@ it('keeps an agent that went on as a chat put away, and records what it writes, 
 
 it('has the card of one that waits in Needs you, with the map as its door', async () => {
   shown = working([card]);
-  const waits = await loadedAgain([held({ stands: 'waits-for-person' })]);
+  const { waits } = await loadedAgain([held({ stands: 'waits-for-person' })]);
   await waitFor(() => expect([...waits.read().values()]).toMatchObject([{ folderRoot: '/vault', door: DESTINATION_ADDRESS.map }]));
   expect([starts, ended, stopped]).toEqual([0, [], []]);
+});
+
+it('is not ended by a chat the person opens in its folder before the page heard what it does', async () => {
+  let hear = () => {};
+  attaches = new Promise((resolve) => { hear = resolve; });
+  const { panels } = await loadedAgain([held()]);
+  await waitFor(() => expect(panels.read()).toHaveLength(1));
+  await waitFor(() => expect(native.invoke.mock.calls.map(([command]) => command)).toContain('agent_conversation'));
+  const library = { runtimeId: 'codex-acp', runtimeLabel: 'Codex', vaultRoot: '/vault', resumeLatest: false };
+  act(() => void document.body.append(panels.seat('library:/vault:codex-acp', library)));
+  await act(async () => hear());
+  await waitFor(() => expect(screen.getByTestId('working')).toHaveTextContent('map:/vault:claude-acp'));
+  expect([starts, ended, stopped]).toEqual([0, [], []]);
+});
+
+it('takes back one whose agent ended meanwhile as a chat at rest, and starts none for it', async () => {
+  const ending = working([]);
+  shown = { ...ending, view: { ...ending.view, phase: { kind: 'at-rest' } }, program: null };
+  const { panels } = await loadedAgain([held()]);
+  await waitFor(() => expect(panels.read()).toMatchObject([{ isAttaching: false, busy: false, agentUp: false }]));
+  expect([starts, ended]).toEqual([0, []]);
 });
 
 it('ends one of another folder, and keeps nothing', async () => {
