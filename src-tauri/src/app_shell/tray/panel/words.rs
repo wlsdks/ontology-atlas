@@ -55,6 +55,15 @@ impl Length {
     }
 }
 
+/// For how long somebody waits, as far as Atlas saw it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Waited {
+    /// Since before Atlas first looked.
+    Unseen,
+    JustNow,
+    For(Length),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Said<'a> {
     Open,
@@ -78,20 +87,23 @@ pub(super) enum Said<'a> {
     SwitchedOff,
     SwitchedOffWhy,
     MayWait,
+    MayWaitInBackground,
     WaitsNoMore,
     /// Work shows it, so nothing says where to answer.
-    Waits(Wish, Option<Length>),
+    Waits(Wish, Waited),
     WaitsInBackground(Wish),
     /// Of a folder outside Git, whose sessions Work does not show.
-    WaitsOutsideGit(Wish, Option<Length>),
+    WaitsOutsideGit(Wish, Waited),
     /// `at` is a clock time as the system writes it.
     WasWaiting(Wish, &'a str),
     Failed(Option<Length>),
     LastRead(&'a str),
     Works(usize),
     Idle(usize),
-    /// So many names, and so many more that are not named.
-    And(&'a str, usize),
+    /// These names, and so many more projects.
+    AndProjects(&'a str, usize),
+    /// These names of worktrees, and so many more sessions.
+    AndSessions(&'a str, usize),
     Age(Length),
 }
 
@@ -120,12 +132,10 @@ impl Said<'_> {
                 "エージェントが終わったらAtlasを終了します",
                 "智能体完成后 Atlas 会退出",
             ]),
-            Self::Cancel => same(["Cancel", "취소", "取り消す", "取消"]),
+            Self::Cancel => same(["Cancel", "취소", "キャンセル", "取消"]),
             Self::OpenSession => same(["Open", "열기", "開く", "打开"]),
             Self::ReadAgain => same(["Read again", "다시 읽기", "再読み込み", "重新读取"]),
-            Self::OpenFolder => {
-                same(["Open folder", "폴더 열기", "フォルダーを開く", "打开文件夹"])
-            }
+            Self::OpenFolder => same(["Open folder", "폴더 열기", "フォルダを開く", "打开文件夹"]),
             Self::OpenSettings => same(["Open settings", "설정 열기", "設定を開く", "打开设置"]),
             Self::OpensInWork => same([
                 "Opens this session in Work",
@@ -140,22 +150,22 @@ impl Said<'_> {
                 "没有等你决定的会话",
             ]),
             Self::Scope => same([
-                "Only Claude Code in folders opened in Atlas",
+                "Checked only Claude Code in folders opened in Atlas",
                 "Atlas에서 연 폴더의 Claude Code만 확인했어요",
-                "Atlasで開いたフォルダーのClaude Codeのみ確認",
+                "Atlasで開いたフォルダのClaude Codeのみ確認",
                 "只检查了在 Atlas 中打开过的文件夹里的 Claude Code",
             ]),
             Self::Unknown => same([
-                "Cannot tell who waits",
-                "기다리는 세션이 있는지 알 수 없어요",
+                "Cannot tell if a session waits",
+                "내 차례인 세션이 있는지 알 수 없어요",
                 "確認待ちの有無が分かりません",
                 "无法知道是否有会话在等你",
             ]),
             Self::UnknownBesides => same([
                 "Cannot tell if more wait",
-                "더 기다리는 세션이 있는지 알 수 없어요",
-                "ほかの待ちは分かりません",
-                "无法知道是否还有会话在等",
+                "내 차례인 세션이 더 있는지 알 수 없어요",
+                "ほかの確認待ちは分かりません",
+                "无法知道是否还有会话在等你",
             ]),
             Self::NeverRead => same([
                 "Session list could not be read",
@@ -172,7 +182,7 @@ impl Said<'_> {
             Self::NoFolder => same([
                 "No folder opened yet",
                 "아직 연 폴더가 없어요",
-                "フォルダー未選択",
+                "まだフォルダを開いていません",
                 "还没有打开文件夹",
             ]),
             Self::NoFolderWhy => same([
@@ -184,7 +194,7 @@ impl Said<'_> {
             Self::SwitchedOff => same([
                 "Session status is off",
                 "세션 상태가 꺼져 있어요",
-                "セッション状態はオフです",
+                "セッションの状態はオフです",
                 "会话状态已关闭",
             ]),
             Self::SwitchedOffWhy => same([
@@ -194,10 +204,10 @@ impl Said<'_> {
                 "打开后可查看谁在等你",
             ]),
             Self::MayWait => same([
-                "May wait for you. Check it in its terminal",
-                "답을 기다릴 수도 있어요. 열린 터미널에서 확인해 주세요",
-                "確認待ちかもしれません。ターミナルで確認してください",
-                "可能在等你。请在终端中查看",
+                "May be waiting for you. Check its terminal or app",
+                "답을 기다릴 수도 있어요. 열린 터미널이나 앱에서 확인해 주세요",
+                "確認待ちかもしれません。ターミナルかアプリで確認してください",
+                "可能在等你。请在终端或应用中查看",
             ]),
             Self::WaitsNoMore => same([
                 "No longer waiting",
@@ -205,56 +215,91 @@ impl Said<'_> {
                 "もう待っていません",
                 "已不再等你",
             ]),
-            Self::Waits(wish, None) => match wish {
+            Self::Waits(wish, Waited::Unseen) => match wish {
                 Wish::Leave => same([
-                    "Waiting for approval",
-                    "승인을 기다려요",
-                    "承認を待っています",
-                    "等你批准",
+                    "Already waiting for approval",
+                    "전부터 승인을 기다려요",
+                    "以前から承認待ち",
+                    "之前就在等你批准",
                 ]),
                 Wish::Answer => same([
-                    "Waiting for an answer",
-                    "답을 기다려요",
-                    "回答を待っています",
-                    "等你回答",
+                    "Already waiting for an answer",
+                    "전부터 답을 기다려요",
+                    "以前から回答待ち",
+                    "之前就在等你回答",
                 ]),
             },
-            Self::Waits(wish, Some(length)) => {
+            Self::Waits(wish, Waited::JustNow) => match wish {
+                Wish::Leave => same([
+                    "Just started waiting for approval",
+                    "방금부터 승인을 기다려요",
+                    "今、承認待ちになりました",
+                    "刚开始等你批准",
+                ]),
+                Wish::Answer => same([
+                    "Just started waiting for an answer",
+                    "방금부터 답을 기다려요",
+                    "今、回答待ちになりました",
+                    "刚开始等你回答",
+                ]),
+            },
+            Self::Waits(wish, Waited::For(length)) => {
                 let [en, ko, ja, zh] = length.words();
                 match wish {
                     Wish::Leave => [
                         format!("Waiting {en} for approval"),
                         format!("{ko}째 승인을 기다려요"),
                         format!("{ja}前から承認待ち"),
-                        format!("等你批准已 {zh}"),
+                        format!("已等你批准 {zh}"),
                     ],
                     Wish::Answer => [
                         format!("Waiting {en} for an answer"),
                         format!("{ko}째 답을 기다려요"),
                         format!("{ja}前から回答待ち"),
-                        format!("等你回答已 {zh}"),
+                        format!("已等你回答 {zh}"),
                     ],
                 }
             }
             Self::WaitsInBackground(Wish::Leave) => same([
-                "Waiting. Answer in claude agents",
-                "승인을 기다려요. claude agents에서 답해요",
-                "承認待ち。claude agentsで答えてください",
-                "等你批准。请在 claude agents 中回答",
+                "Waiting for approval. Run claude agents in a terminal",
+                "승인을 기다려요. 터미널에서 claude agents를 열어 주세요",
+                "承認待ち。ターミナルでclaude agentsを開いてください",
+                "等你批准。请在终端中打开 claude agents",
             ]),
             Self::WaitsInBackground(Wish::Answer) => same([
-                "Waiting. Answer in claude agents",
-                "답을 기다려요. claude agents에서 답해요",
-                "回答待ち。claude agentsで答えてください",
-                "等你回答。请在 claude agents 中回答",
+                "Waiting for an answer. Run claude agents in a terminal",
+                "답을 기다려요. 터미널에서 claude agents를 열어 주세요",
+                "回答待ち。ターミナルでclaude agentsを開いてください",
+                "等你回答。请在终端中打开 claude agents",
             ]),
-            Self::WaitsOutsideGit(wish, length) => {
-                let [en, ko, ja, zh] = Self::Waits(wish, length).words();
+            Self::MayWaitInBackground => same([
+                "May be waiting for you. Run claude agents",
+                "답을 기다릴 수도 있어요. claude agents에서 확인해 주세요",
+                "確認待ちかもしれません。claude agentsで確認してください",
+                "可能在等你。请在终端中打开 claude agents",
+            ]),
+            Self::WaitsOutsideGit(wish, waited) => {
+                let [en, ko, ja, zh] = match (waited, wish) {
+                    (Waited::For(_), _) => Self::Waits(wish, waited).words(),
+                    // Two sentences leave no room for more.
+                    (_, Wish::Leave) => same([
+                        "Waiting for approval",
+                        "승인을 기다려요",
+                        "承認待ち",
+                        "等你批准",
+                    ]),
+                    (_, Wish::Answer) => same([
+                        "Waiting for an answer",
+                        "답을 기다려요",
+                        "回答待ち",
+                        "等你回答",
+                    ]),
+                };
                 [
-                    format!("{en}. Answer in its terminal"),
-                    format!("{ko}. 열린 터미널에서 답해 주세요"),
-                    format!("{ja}。ターミナルで答えてください"),
-                    format!("{zh}。请在终端中回答"),
+                    format!("{en}. Use its terminal or app"),
+                    format!("{ko}. 열린 터미널이나 앱에서 답해 주세요"),
+                    format!("{ja}。ターミナルかアプリで答えてください"),
+                    format!("{zh}。请在终端或应用中回答"),
                 ]
             }
             Self::WasWaiting(Wish::Leave, at) => [
@@ -297,7 +342,16 @@ impl Said<'_> {
                 format!("待機中 {count}"),
                 format!("空闲 {count}"),
             ],
-            Self::And(names, more) => [
+            Self::AndProjects(names, more) => [
+                format!(
+                    "{names} and {more} more project{}",
+                    if more == 1 { "" } else { "s" }
+                ),
+                format!("{names} 외 프로젝트 {more}개"),
+                format!("{names} ほか{more}プロジェクト"),
+                format!("{names}，另有 {more} 个项目"),
+            ],
+            Self::AndSessions(names, more) => [
                 format!("{names} and {more} more"),
                 format!("{names} 외 {more}개"),
                 format!("{names} ほか{more}件"),
@@ -311,7 +365,7 @@ impl Said<'_> {
     }
 }
 
-/// Names one after another, before [`Said::And`].
+/// Names one after another, before [`Said::AndProjects`].
 pub(super) fn listed(names: &[&str], language: Language) -> String {
     names.join(match language {
         Language::English | Language::Korean => ", ",

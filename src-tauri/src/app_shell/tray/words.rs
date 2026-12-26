@@ -25,6 +25,15 @@ impl Language {
         }
     }
 
+    pub(super) const fn tag(self) -> &'static str {
+        match self {
+            Self::English => "en",
+            Self::Korean => "ko",
+            Self::Japanese => "ja",
+            Self::Chinese => "zh",
+        }
+    }
+
     /// `project: what`.
     pub(super) fn row(self, project: &str, what: &str) -> String {
         match self {
@@ -175,7 +184,7 @@ impl Phrase<'_> {
             ],
             Self::SpokenLost => same([
                 "cannot tell whether a session waits",
-                "나를 기다리는 세션이 있는지 알 수 없음",
+                "내 차례인 세션이 있는지 알 수 없음",
                 "確認待ちがあるか不明",
                 "无法知道是否有会话在等你",
             ]),
@@ -213,10 +222,10 @@ impl Phrase<'_> {
                 "会话状态已关闭",
             ]),
             Self::SpokenNoFolder => same([
-                "no folder open",
-                "열린 폴더 없음",
-                "開いているフォルダーなし",
-                "没有打开的文件夹",
+                "no folder opened yet",
+                "아직 연 폴더 없음",
+                "まだフォルダを開いていません",
+                "还没有打开文件夹",
             ]),
             Self::Stays => same([
                 "Atlas stays here when you close its window, and shows when a session needs you. To quit it, click the compass, then Quit. Settings › General changes this.",
@@ -233,7 +242,7 @@ impl Phrase<'_> {
             Self::EndsWhenDone => same([
                 "Atlas quits once no agent in it works or needs you. To keep it open, open its window, or click the compass, then Cancel.",
                 "Atlas에서 일하거나 답을 기다리는 에이전트가 없으면 종료돼요. 계속 켜 두려면 창을 열거나, 나침반을 누르고 취소를 누르세요.",
-                "Atlasで作業中や確認待ちのエージェントがなくなると終了します。開いたままにするには、ウィンドウを開くか、コンパスをクリックして「取り消す」を押してください。",
+                "Atlasで作業中や確認待ちのエージェントがなくなると終了します。開いたままにするには、ウィンドウを開くか、コンパスをクリックして「キャンセル」を押してください。",
                 "Atlas 中没有智能体在工作或等你决定时就会退出。要让它继续运行，请打开窗口，或点按指南针，再按“取消”。",
             ]),
             Self::GoesOn(kept) => goes_on(kept),

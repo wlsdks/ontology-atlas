@@ -129,7 +129,7 @@ fn a_wait_that_nobody_saw_begin_has_no_time_and_stands_below_those_with_one() {
     let tower = tower(&[(0, &sessions[..1]), (10, &sessions)]);
     assert_eq!(
         drawn(&known(&tower).waits),
-        ["shop Waits(Leave) 10s >", "atlas Waits(Leave) >"]
+        ["atlas Waits(Leave) >", "shop Waits(Leave) 10s >"]
     );
 }
 
@@ -259,7 +259,7 @@ fn each_reason_to_know_nothing_has_its_own_statement_and_never_reads_as_calm() {
         (
             NotAsked::NoFolder,
             Statement::NoFolder,
-            "Ontology Atlas, no folder open",
+            "Ontology Atlas, no folder opened yet",
         ),
         (
             NotAsked::SwitchedOff,
@@ -321,6 +321,79 @@ fn while_it_stands_open_no_row_moves_and_a_wait_that_ended_says_so() {
 }
 
 #[test]
+fn a_wait_whose_end_nobody_saw_is_not_called_ended_and_stands_once() {
+    let session = |agent: &str, state: State| Session {
+        agent: agent.into(),
+        project: "shop".into(),
+        worktree: None,
+        state,
+        since_at: None,
+        is_in_background: false,
+        lives: None,
+    };
+    let panel = |waits: Vec<Session>, others: Vec<Session>, statement| Shown {
+        waits,
+        statement,
+        others,
+        works: vec![],
+        idle: vec![],
+        leaves: false,
+    };
+    let wait = || session("1-1", State::Waits(Wish::Leave));
+    let before = panel(
+        vec![wait(), session("2-1", State::WaitsNoMore)],
+        vec![],
+        None,
+    );
+    let lost = Some(Statement::Lost {
+        some_wait: false,
+        last_read_at: None,
+    });
+    for (became, statement) in [
+        (State::WasWaiting(Wish::Leave, at(1)), lost),
+        (State::MayWait, None),
+        (State::Failed, None),
+    ] {
+        let after = panel(vec![], vec![session("1-1", became)], statement);
+        let held = after.in_the_place_of(&before);
+        assert_eq!(held.waits[0].state, became);
+        assert_eq!(held.waits.len(), 2);
+        assert_eq!(held.others, []);
+    }
+    for unread in [
+        Statement::Reading,
+        Statement::SwitchedOff,
+        Statement::NoFolder,
+    ] {
+        let held = panel(vec![], vec![], Some(unread)).in_the_place_of(&before);
+        assert_eq!(held.waits, [], "{unread:?}");
+    }
+}
+
+#[test]
+fn a_line_that_is_unfolded_keeps_its_order_and_takes_what_is_new_below() {
+    let works = |agents: &[&str]| {
+        let mut shown = known(&tower(&[]));
+        shown.works = agents
+            .iter()
+            .map(|agent| Session {
+                agent: (*agent).into(),
+                project: "shop".into(),
+                worktree: None,
+                state: State::Works,
+                since_at: None,
+                is_in_background: false,
+                lives: None,
+            })
+            .collect();
+        shown
+    };
+    let held = works(&["new", "b", "a"]).in_the_place_of(&works(&["a", "gone", "b"]));
+    let order: Vec<&str> = held.works.iter().map(|one| one.agent.as_str()).collect();
+    assert_eq!(order, ["a", "b", "new"]);
+}
+
+#[test]
 fn one_project_that_stands_above_already_is_told_by_its_worktrees() {
     let one = |project: &str, worktree: Option<&str>| Session {
         agent: "1-1".into(),
@@ -337,15 +410,21 @@ fn one_project_that_stands_above_already_is_told_by_its_worktrees() {
         one("shop", Some("a11y")),
     ];
     let waits = [one("shop", None)];
-    assert_eq!(named(&shop, &[]), (vec!["shop"], 0));
-    assert_eq!(named(&shop, &waits), (vec!["fix", "a11y"], 1));
-    assert_eq!(named(&shop[..1], &waits), (vec!["shop"], 0));
+    assert_eq!(named(&shop, &[]), Named::Projects(vec!["shop"]));
+    assert_eq!(
+        named(&shop, &waits),
+        Named::Worktrees {
+            names: vec!["fix", "a11y"],
+            unnamed: 1
+        }
+    );
+    assert_eq!(named(&shop[..1], &waits), Named::Projects(vec!["shop"]));
     let two = [
         one("shop", Some("fix")),
         one("atlas", None),
         one("shop", None),
     ];
-    assert_eq!(named(&two, &waits), (vec!["shop", "atlas"], 0));
+    assert_eq!(named(&two, &waits), Named::Projects(vec!["shop", "atlas"]));
 }
 
 #[test]

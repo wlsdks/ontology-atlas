@@ -22,7 +22,7 @@ const NAME_AT_MOST: usize = 24;
 /// All of the panel, from the top.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Shown {
-    /// The longest wait first, whichever project it is in.
+    /// One whose start nobody saw first, since it may be the longest, then the longest.
     pub(super) waits: Vec<Session>,
     pub(super) statement: Option<Statement>,
     /// Those last seen waiting, those that may wait and those that failed.
@@ -204,7 +204,7 @@ impl Shown {
             }
         }
         self.waits
-            .sort_by_key(|one| (one.since_at.is_none(), one.since_at));
+            .sort_by_key(|one| (one.since_at.is_some(), one.since_at));
         self.others.sort_by_key(|one| {
             let rank = match one.state {
                 State::WasWaiting(..) => 0,
@@ -247,27 +247,59 @@ impl Shown {
     }
 
     /// This, in the order in which a panel that stands open showed `before`: no row moves under the
-    /// hand. A wait that ended keeps its place, and a new one joins below the others.
+    /// hand. A wait keeps its place whatever became of it, and what is new joins below the others.
     pub(super) fn in_the_place_of(mut self, before: &Self) -> Self {
         let mut new = std::mem::take(&mut self.waits);
         for old in &before.waits {
-            let still = new.iter().position(|one| one.agent == old.agent);
-            self.waits.push(still.map_or_else(
-                || Session {
+            let is_it = |one: &Session| one.agent == old.agent;
+            let looked_at = [&mut new, &mut self.others];
+            let now = looked_at
+                .into_iter()
+                .find_map(|list| Some(list.remove(list.iter().position(is_it)?)));
+            if let Some(now) = now {
+                self.waits.push(now);
+            } else if self.is_read() {
+                self.waits.push(Session {
                     state: State::WaitsNoMore,
                     ..old.clone()
-                },
-                |at| new.remove(at),
-            ));
+                });
+            }
         }
         self.waits.append(&mut new);
+        for (now, before) in [
+            (&mut self.others, &before.others),
+            (&mut self.works, &before.works),
+            (&mut self.idle, &before.idle),
+        ] {
+            let stood = |one: &Session| before.iter().position(|old| old.agent == one.agent);
+            now.sort_by_key(|one| stood(one).unwrap_or(before.len()));
+        }
         self
+    }
+
+    /// Whether a session that is not listed is known to wait no more. A lost list still names those
+    /// that waited in it.
+    const fn is_read(&self) -> bool {
+        matches!(
+            self.statement,
+            None | Some(Statement::Calm | Statement::Lost { .. })
+        )
     }
 }
 
-/// The names in the one line of a group, and how many sessions they leave unnamed. Where one project
-/// alone stands there and a row above names it already, its worktrees are named instead.
-pub(super) fn named<'a>(group: &'a [Session], waits: &[Session]) -> (Vec<&'a str>, usize) {
+/// The names in the one line of a group.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Named<'a> {
+    Projects(Vec<&'a str>),
+    /// Of one project alone, which a row above names already.
+    Worktrees {
+        names: Vec<&'a str>,
+        /// Sessions in the project's own folder.
+        unnamed: usize,
+    },
+}
+
+pub(super) fn named<'a>(group: &'a [Session], waits: &[Session]) -> Named<'a> {
     let mut projects: Vec<&str> = vec![];
     for one in group {
         if !projects.contains(&one.project.as_str()) {
@@ -275,7 +307,7 @@ pub(super) fn named<'a>(group: &'a [Session], waits: &[Session]) -> (Vec<&'a str
         }
     }
     let [only] = projects.as_slice() else {
-        return (projects, 0);
+        return Named::Projects(projects);
     };
     if waits.iter().any(|one| one.project == *only) {
         let worktrees: Vec<&str> = group
@@ -284,10 +316,13 @@ pub(super) fn named<'a>(group: &'a [Session], waits: &[Session]) -> (Vec<&'a str
             .collect();
         if !worktrees.is_empty() {
             let unnamed = group.len() - worktrees.len();
-            return (worktrees, unnamed);
+            return Named::Worktrees {
+                names: worktrees,
+                unnamed,
+            };
         }
     }
-    (projects, 0)
+    Named::Projects(projects)
 }
 
 /// What a notice says of a project in which sessions wait, and where to answer. None where nothing

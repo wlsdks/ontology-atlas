@@ -24,21 +24,22 @@ fn a_length_a_time_and_a_count_stand_in_every_language() {
     let length = Length::Minutes(12);
     for language in EVERY {
         for said in [
-            Said::Waits(Wish::Leave, Some(length)),
-            Said::Waits(Wish::Answer, Some(length)),
-            Said::WaitsOutsideGit(Wish::Leave, Some(length)),
+            Said::Waits(Wish::Leave, Waited::For(length)),
+            Said::Waits(Wish::Answer, Waited::For(length)),
+            Said::WaitsOutsideGit(Wish::Leave, Waited::For(length)),
             Said::WasWaiting(Wish::Leave, "15:12"),
             Said::WasWaiting(Wish::Answer, "15:12"),
             Said::Failed(Some(length)),
             Said::LastRead("15:12"),
             Said::Works(12),
             Said::Idle(12),
-            Said::And("shop", 12),
+            Said::AndProjects("shop", 12),
+            Said::AndSessions("shop", 12),
             Said::Age(length),
         ] {
             assert!(said.in_(language).contains("12"), "{said:?} {language:?}");
         }
-        let and = Said::And("shop, atlas", 1).in_(language);
+        let and = Said::AndProjects("shop, atlas", 1).in_(language);
         assert!(and.starts_with("shop, atlas"), "{and}");
     }
 }
@@ -47,9 +48,11 @@ fn a_length_a_time_and_a_count_stand_in_every_language() {
 fn leave_and_an_answer_are_told_apart() {
     for language in EVERY {
         for said in [
-            |wish| Said::Waits(wish, None),
-            |wish| Said::Waits(wish, Some(Length::Hours(3))),
-            |wish| Said::WaitsOutsideGit(wish, None),
+            |wish| Said::Waits(wish, Waited::Unseen),
+            |wish| Said::Waits(wish, Waited::JustNow),
+            |wish| Said::Waits(wish, Waited::For(Length::Hours(3))),
+            |wish| Said::WaitsOutsideGit(wish, Waited::Unseen),
+            |wish| Said::WaitsInBackground(wish),
             |wish| Said::WasWaiting(wish, "15:12"),
         ] {
             assert_ne!(

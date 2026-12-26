@@ -8,9 +8,9 @@ use atlas_contract::Moment;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use unicode_segmentation::UnicodeSegmentation;
 
-use super::super::rows::{Session, Shown, State, Statement, named};
+use super::super::rows::{Named, Session, Shown, State, Statement, named};
 use super::super::words::Language;
-use super::words::{Length, Said, listed};
+use super::words::{Length, Said, Waited, listed};
 
 pub(super) const WIDTH: f64 = 392.0;
 const PADDING: f64 = 8.0;
@@ -20,6 +20,8 @@ const ONE_LINE: f64 = 28.0;
 const UNFOLDED: f64 = 24.0;
 /// More scroll in their own place, so that one group never pushes the other out of sight.
 const UNFOLDED_AT_ONCE: usize = 8;
+/// Further in than the line they belong to.
+const UNFOLDED_LEFT: f64 = TEXT_LEFT + 14.0;
 const BELOW_UNFOLDED: f64 = 6.0;
 const BETWEEN_RAISED: f64 = 6.0;
 const BETWEEN_KINDS: f64 = 8.0;
@@ -291,6 +293,11 @@ impl<'a> Writer<'a> {
 
     fn session(&self, one: &Session) -> Part {
         let lasts = self.lasts(one);
+        let waited = match (one.since_at, lasts) {
+            (None, _) => Waited::Unseen,
+            (Some(_), None) => Waited::JustNow,
+            (Some(_), Some(lasts)) => Waited::For(lasts),
+        };
         let is_outside_git = one.lives.is_none() && !one.is_in_background;
         let (compass, shape, said) = match one.state {
             State::Waits(wish) => (
@@ -299,9 +306,9 @@ impl<'a> Writer<'a> {
                 if one.is_in_background {
                     Said::WaitsInBackground(wish)
                 } else if is_outside_git {
-                    Said::WaitsOutsideGit(wish, lasts)
+                    Said::WaitsOutsideGit(wish, waited)
                 } else {
-                    Said::Waits(wish, lasts)
+                    Said::Waits(wish, waited)
                 },
             ),
             State::WasWaiting(wish, at) => {
@@ -309,7 +316,14 @@ impl<'a> Writer<'a> {
                 let second = self.say(Said::WasWaiting(wish, &at));
                 return self.session_part(one, Compass::NothingKnown, Shape::Plain, &second, None);
             }
-            State::MayWait => (Compass::NothingKnown, Shape::Plain, Said::MayWait),
+            State::MayWait => {
+                let said = if one.is_in_background {
+                    Said::MayWaitInBackground
+                } else {
+                    Said::MayWait
+                };
+                (Compass::NothingKnown, Shape::Plain, said)
+            }
             State::Failed => (Compass::Trouble, Shape::Plain, Said::Failed(lasts)),
             State::WaitsNoMore | State::Works | State::Idle => {
                 (Compass::Quiet, Shape::Plain, Said::WaitsNoMore)
@@ -474,7 +488,8 @@ impl<'a> Writer<'a> {
 
     fn group(&self, group: Group, sessions: &[Session], label_width: f64) -> Part {
         let label = self.label(group, sessions.len());
-        let (names, unnamed) = named(sessions, &self.shown.waits);
+        let told = named(sessions, &self.shown.waits);
+        let (Named::Projects(names) | Named::Worktrees { names, .. }) = &told;
         let holds_more = sessions.len() > 1;
         let left = TEXT_LEFT + label_width + BESIDE_LABEL;
         let right = if holds_more {
@@ -482,9 +497,14 @@ impl<'a> Writer<'a> {
         } else {
             TEXT_RIGHT
         };
-        let words = self.as_many_as_fit(&names, unnamed, right - left);
         let top = (ONE_LINE - LINE) / 2.0;
         let unfolds = holds_more.then(|| self.setting.unfolded.contains(&group));
+        // Unfolded, the names stand below.
+        let words = if unfolds == Some(true) {
+            String::new()
+        } else {
+            self.as_many_as_fit(&told, right - left)
+        };
         let press = match sessions {
             [only] => only
                 .opens_in_work()
@@ -497,7 +517,7 @@ impl<'a> Writer<'a> {
             frame: rect(PADDING, 0.0, ROW_WIDTH, ONE_LINE),
             shape: Shape::Flat,
             compass: None,
-            spoken: read_aloud(&[&label, &listed(&names, self.setting.language)]),
+            spoken: read_aloud(&[&label, &listed(names, self.setting.language)]),
             texts: vec![
                 text(
                     label,
@@ -536,7 +556,7 @@ impl<'a> Writer<'a> {
             let mut texts = self.names(
                 (first, Style::Line, Ink::Second),
                 (beside, Style::Line),
-                (TEXT_LEFT, right),
+                (UNFOLDED_LEFT, right),
                 (line, LINE),
             );
             let spoken = read_aloud(&[first, beside.unwrap_or_default(), &age]);
@@ -561,7 +581,9 @@ impl<'a> Writer<'a> {
         let parts: Vec<Part> = parts.collect();
         let high = |count: usize| parts.iter().take(count).map(|one| one.frame.size.height);
         let content = high(parts.len()).sum();
-        let height = high(UNFOLDED_AT_ONCE).sum();
+        let more = parts.len() > UNFOLDED_AT_ONCE;
+        // Half a row more says that there are others.
+        let height = high(UNFOLDED_AT_ONCE).sum::<f64>() + if more { UNFOLDED / 2.0 } else { 0.0 };
         Area {
             frame: rect(0.0, top, WIDTH, height),
             content,
@@ -673,14 +695,20 @@ impl<'a> Writer<'a> {
     }
 
     /// Whole names only, and how many more there are. A first name alone may be cut.
-    fn as_many_as_fit(&self, names: &[&str], unnamed: usize, room: f64) -> String {
+    fn as_many_as_fit(&self, told: &Named<'_>, room: f64) -> String {
+        let (Named::Projects(names) | Named::Worktrees { names, .. }) = told;
         let line = |count: usize, first: &str| {
             let others = names.iter().take(count).skip(1).copied();
             let some: Vec<&str> = [first].into_iter().chain(others).collect();
             let listed = listed(&some, self.setting.language);
-            match names.len() - count + unnamed {
-                0 => listed,
-                more => self.say(Said::And(&listed, more)),
+            let left_out = names.len() - count;
+            match *told {
+                Named::Projects(_) if left_out == 0 => listed,
+                Named::Projects(_) => self.say(Said::AndProjects(&listed, left_out)),
+                Named::Worktrees { unnamed, .. } if left_out + unnamed == 0 => listed,
+                Named::Worktrees { unnamed, .. } => {
+                    self.say(Said::AndSessions(&listed, left_out + unnamed))
+                }
             }
         };
         let Some(first) = names.first() else {

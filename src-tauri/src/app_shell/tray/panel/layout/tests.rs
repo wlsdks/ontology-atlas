@@ -9,11 +9,11 @@ fn ago(minutes: i64) -> Option<Moment> {
     Moment::at_epoch_ms((NOW_MIN - minutes) * 60_000)
 }
 
-/// Seven points a letter on the first line of a row, and six on every other.
+/// Seven points a letter on the first line of a row, and on the lines below about what San Francisco takes.
 fn wide(words: &str, style: Style) -> f64 {
     let letter = match style {
         Style::Name | Style::Worktree => 7.0,
-        Style::Line | Style::Figures | Style::Button => 6.0,
+        Style::Line | Style::Figures | Style::Button => 5.5,
     };
     words.chars().map(|_| letter).sum()
 }
@@ -90,8 +90,8 @@ fn one_wait_above_what_works_is_as_high_as_it_was_drawn() {
     };
     assert_eq!(layout.foot.frame, rect(0.0, 108.0, WIDTH, 34.0));
     assert_eq!(hairline.frame, rect(18.0, 0.0, 356.0, 1.0));
-    assert_eq!(window.frame, rect(10.0, 3.5, 76.0, 28.0));
-    assert_eq!(quit.frame, rect(342.0, 3.5, 40.0, 28.0));
+    assert_eq!(window.frame, rect(10.0, 3.5, 71.0, 28.0));
+    assert_eq!(quit.frame, rect(344.0, 3.5, 38.0, 28.0));
 }
 
 #[test]
@@ -114,8 +114,8 @@ fn a_row_that_waits_says_who_how_long_and_opens_as_a_whole() {
     assert_eq!(frames[0], rect(51.0, 10.0, 28.0, 19.0));
     assert_eq!(frames[1], rect(85.0, 10.0, 63.0, 19.0));
     let button = row.button.as_ref().expect("a button").frame;
-    assert_eq!(button, rect(318.0, 14.0, 48.0, 28.0));
-    assert_eq!(frames[2], rect(51.0, 29.0, 256.0, 17.0));
+    assert_eq!(button, rect(320.0, 14.0, 46.0, 28.0));
+    assert_eq!(frames[2], rect(51.0, 29.0, 258.0, 17.0));
 }
 
 #[test]
@@ -140,9 +140,9 @@ fn a_session_that_work_does_not_show_has_no_button_and_says_where_to_answer() {
     assert_eq!(
         rows,
         [
-            "Waiting 12 min for an answer. Answer in its terminal",
-            "Waiting. Answer in claude agents",
-            "May wait for you. Check it in its terminal",
+            "Waiting 12 min for an answer. Use its terminal or app",
+            "Waiting for an answer. Run claude agents in a terminal",
+            "May be waiting for you. Check its terminal or app",
             "Was waiting for an answer at 15:12",
         ]
     );
@@ -175,7 +175,7 @@ fn raised_rows_and_one_that_ended_keep_apart_and_plain_ones_do_not() {
 }
 
 #[test]
-fn a_line_unfolds_into_its_sessions_and_eight_of_them_stand_at_once() {
+fn a_line_unfolds_into_its_sessions_and_half_of_the_ninth_says_that_there_are_more() {
     let works: Vec<Session> = (0..13)
         .map(|at| {
             let worktree = format!("slice-{at}");
@@ -200,10 +200,13 @@ fn a_line_unfolds_into_its_sessions_and_eight_of_them_stand_at_once() {
     let layout = laid_out(&shown, &[Group::Works], 900.0);
     let (group, area) = &layout.unfolded[0];
     assert_eq!(*group, Group::Works);
-    assert_eq!(area.frame, rect(0.0, 100.0, WIDTH, 192.0));
+    assert_eq!(area.frame, rect(0.0, 100.0, WIDTH, 204.0));
     assert!((area.content - 13.0 * 24.0).abs() < 1e-9);
     assert_eq!(said(&area.parts[0]), ["slice-0", "12 min"]);
-    assert_eq!(layout.rows.parts[2].frame.origin.y.round(), 298.0);
+    let line = &layout.rows.parts[1];
+    assert_eq!(said(line), ["13 working", ""], "the names stand below");
+    assert!(area.parts[0].texts[0].frame.origin.x > line.texts[0].frame.origin.x);
+    assert_eq!(layout.rows.parts[2].frame.origin.y.round(), 310.0);
     // Down through the unfolded rows, then on to the next line and the foot.
     let stops = layout.stops();
     assert_eq!(stops.len(), 1 + 13 + 1 + 2);
@@ -274,7 +277,7 @@ fn a_long_name_loses_its_middle_the_worktree_first_and_nothing_overlaps() {
     assert!(first.words.contains('…') && first.words.ends_with("service"));
     let right = |text: &Text| text.frame.origin.x + text.frame.size.width;
     assert!(right(first) < beside.frame.origin.x);
-    assert!(right(beside) <= 307.0, "{}", right(beside));
+    assert!(right(beside) <= 309.0, "{}", right(beside));
     assert!(row.spoken.contains(project) && row.spoken.contains(worktree));
 }
 
@@ -292,11 +295,14 @@ fn a_line_names_as_many_as_fit_and_counts_the_rest() {
         assert!(wide(&part.texts[1].words, Style::Line) <= part.texts[1].frame.size.width);
         part.texts[1].words.clone()
     };
-    assert_eq!(line(&shown), "oh-my-ontology, design-notes and 2 more");
+    assert_eq!(line(&shown), "oh-my-ontology and 3 more projects");
     let mut long = shown;
     long.works[0].project = "a-name-that-does-not-fit-on-one-line-of-the-panel".into();
     let cut = line(&long);
-    assert!(cut.contains('…') && cut.ends_with(" and 3 more"), "{cut}");
+    assert!(
+        cut.contains('…') && cut.ends_with(" and 3 more projects"),
+        "{cut}"
+    );
 }
 
 #[test]

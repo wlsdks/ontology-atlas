@@ -457,7 +457,11 @@ impl Panel {
             placed.view.setAlphaValue(if was.is_some() {
                 1.0
             } else {
-                motion::arrived(share)
+                match slot {
+                    // The area they stand in opens over them, so nothing lies under them.
+                    Slot::Under(_) => share,
+                    Slot::Rows | Slot::Foot => motion::arrived(share),
+                }
             });
         }
         for (name, (slot, part)) in &before {
@@ -620,7 +624,7 @@ fn places(layout: &Layout) -> BTreeMap<Name, (Slot, &Part)> {
 }
 
 fn lay_out(shown: &Shown, language: Language, unfolded: &[Group], room: f64) -> Layout {
-    let clock = Clock::now();
+    let clock = Clock::now(language);
     layout::layout(
         shown,
         &Setting {

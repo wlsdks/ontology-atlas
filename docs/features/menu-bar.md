@@ -34,19 +34,19 @@ chosen in Atlas, and stands on the Mac's own translucent material.
 
 | Part, from the top | Shows |
 |---|---|
-| Those that wait | a raised row each, the longest wait first: the project, the worktree beside it, what is awaited and for how long, and **Open** |
+| Those that wait | a raised row each, first those that waited before Atlas looked, then the longest wait: the project, the worktree beside it, what is awaited and for how long, and **Open** |
 | What Atlas can say | nothing needs you; or it cannot tell who waits, since when, with **Read again**; or no folder is open, or session status is off, with a button that opens the place to change it |
 | Those to look at | sessions that waited when their list was last read, that may wait, or that failed |
-| Working, Idle | one line each with the number and the projects; a press unfolds the sessions. Atlas cannot tell a finished session from an idle one |
+| Working, Idle | one line each with the number and the projects; a press unfolds the sessions in place of the names. Atlas cannot tell a finished session from an idle one |
 | The foot | **Open Atlas** and **Quit**; above them, once Atlas is to quit when agents finish, that sentence and **Cancel** |
 
 - **Open** brings the window to that session in [Work](work-status.md), in its own project, also when
   another project was open. A session in the background, or in a folder outside Git, is not in Work: its
   row has no button and says where to answer.
 - **Times** count while the panel is open. One stands only where Atlas saw the change; a session that
-  waited already when Atlas first looked has none.
-- **Nothing jumps.** While the panel is open, a wait that ends keeps its row and says so, and a new one
-  joins below the others.
+  waited already when Atlas first looked says so, and stands first, since it may be the longest.
+- **Nothing jumps.** While the panel is open, a wait that ends, fails or can no longer be read keeps its
+  row and says which, and what is new joins below the others, also in an unfolded line.
 - **Not known is not calm.** While a list cannot be read, the panel says that Atlas cannot tell and when
   it last could.
 - **Long lists** scroll: the rows inside the panel, and an unfolded line past eight sessions.

@@ -91,8 +91,9 @@ pub(crate) struct Notice {
 }
 
 pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
-    let clock = clock::Clock::now();
-    rows::notice(standing, project, language(), &|at| clock.write(at))
+    let language = language();
+    let clock = clock::Clock::now(language);
+    rows::notice(standing, project, language, &|at| clock.write(at))
 }
 
 /// Puts the item there. It keeps nothing alive after quit, and gives the page no permission for the

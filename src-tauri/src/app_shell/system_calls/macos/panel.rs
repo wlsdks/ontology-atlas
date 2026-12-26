@@ -242,9 +242,10 @@ define_class!(
 
         #[unsafe(method(sendEvent:))]
         fn send_event(&self, event: &NSEvent) {
+            // A press in it can close it, while this runs.
+            let held = self.retain();
             if event.r#type() == NSEventType::KeyDown {
                 if let Some(key) = Key::of(event) {
-                    let held = self.retain();
                     (held.ivars().hears)(key);
                 }
                 return;
