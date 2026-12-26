@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { askOf, openAsking } from "./work-asks-fixture";
 import { answersEnd, askNow, askWent, bridgeCalls, failOnConsoleNoise } from "./work-status-bridge";
-import { FOLD_RESULT } from "./system-keys";
+import { FOLD_RESULT, LEAVE_TERMINAL } from "./system-keys";
 
 /**
  * What an agent asks, over the top of its terminal, with the app's answers stubbed: where it stands, who has the
@@ -66,7 +66,7 @@ for (const { width, height } of WINDOWS) {
     test("is reached and left by the keyboard, and what is written in it is not typed in the terminal", async ({ page }) => {
       await openAsking(page, { width, height, asks: [askOf("command")] });
       await terminal(page).focus();
-      await page.keyboard.press("Meta+;");
+      await page.keyboard.press(LEAVE_TERMINAL);
       await expect(page.getByTestId("work-ask-title")).toBeFocused();
       await page.getByTestId("work-ask-reason").focus();
       await page.keyboard.type("Use Chromium");

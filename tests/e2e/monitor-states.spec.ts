@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { ON_A_MAC } from "./browsers-of-each-system";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { CALM, LOADED, TWELVE_LOADED, openResources } from "./monitor-resources-fixture";
 import { FIVE, TWELVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
@@ -43,7 +44,7 @@ const pill = (page: Page) => page.getByTestId("monitor-waiting-pill");
 
 test.describe("Monitor's states", () => {
   // Until the first answer the screen takes the system from the browser, and the computer drawn here is a Mac.
-  test.use({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36" });
+  test.use({ userAgent: ON_A_MAC });
   failOnConsoleNoise();
 
   test("no folder: the choice alone, with no toolbar", async ({ page }) => {
