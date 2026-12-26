@@ -142,6 +142,7 @@ export function useTalkSession({
   /** The last message that was not sent is with whoever wrote it again, and may stand in no terminal. */
   const areWordsBackRef = useRef(false);
   const openingRef = useRef<Promise<unknown> | null>(null);
+  const stoppingRef = useRef<Promise<void> | null>(null);
   const reopenRef = useRef<(() => Promise<void>) | null>(null);
   const askRef = useRef<(view: TalkView, ask: OpenAsk, lostAnswers: number) => void>(NOTHING);
   const clientRef = useRef<TurnClient | null>(null);
@@ -616,6 +617,8 @@ export function useTalkSession({
   }, [endTerminal, eventsRef, link, open, restingMode, wire]);
 
   const start = useCallback(async () => {
+    // A panel put back at once would else be set to rest by the end of the last one.
+    await stoppingRef.current;
     if (vaultRoot === null || disposedRef.current || latest.current.folderHeld || statusRef.current !== 'idle') return;
     setError(null);
     if (sessionIdRef.current === null) {
@@ -640,7 +643,7 @@ export function useTalkSession({
     return mayRunOnRef.current ? null : false;
   }, [link]);
 
-  const stop = useCallback(async (asked = false, running: boolean | null | Promise<boolean | null> = asked ? false : leftRunning()) => {
+  const stopNow = useCallback(async (asked: boolean, running: boolean | null | Promise<boolean | null>) => {
     cutOffAllowedCalls(allowedCallsRef.current, push);
     allowedCallsRef.current.clear();
     finishTurn('cancelled', 'session_closed');
@@ -657,7 +660,13 @@ export function useTalkSession({
     await endTerminal();
     if (hadTerminal && endedWork !== false) latest.current.onWorkEnded?.(endedWork === true);
     setStatusTracked('idle');
-  }, [closeOpenReceipts, endTerminal, finishTurn, keepPast, latest, leftRunning, link, noteTurnUpdate, push, setApprovedOntologyWriteTracked, setStatusTracked]);
+  }, [closeOpenReceipts, endTerminal, finishTurn, keepPast, latest, link, noteTurnUpdate, push, setApprovedOntologyWriteTracked, setStatusTracked]);
+
+  const stop = useCallback((asked = false, running: boolean | null | Promise<boolean | null> = asked ? false : leftRunning()): Promise<void> => {
+    const stopping = stopNow(asked, running);
+    stoppingRef.current = stopping.catch(NOTHING);
+    return stopping;
+  }, [leftRunning, stopNow]);
 
   const leaveFor = useCallback(async (next: string | null, asked?: boolean) => {
     setStatusTracked('starting');

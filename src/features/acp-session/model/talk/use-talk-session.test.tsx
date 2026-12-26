@@ -1,4 +1,5 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HostedVerdict } from '@/shared/contract/acp';
@@ -106,6 +107,19 @@ describe('a conversation over the talk', () => {
     expect(await sent).toBe(true);
     expect(now().status).toBe('ready');
     expect(now().events.map((event) => [event.kind, 'text' in event ? event.text : ''])).toEqual([['user', 'Hello'], ['agent', 'Hi there']]);
+  });
+
+  it('is ready where the panel was taken away and put back before the end of the last one was over', async () => {
+    const talk = standinTalk();
+    const { result } = renderHook(() => {
+      const session = useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT } as UseAcpSessionOptions, talk.wire);
+      const { start } = session;
+      useEffect(() => void start(), [start]);
+      return session;
+    }, { reactStrictMode: true });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await act(async () => { await new Promise((settle) => { setTimeout(settle, 20); }); });
+    expect(result.current.status).toBe('ready');
   });
 
   it('sends the second message to the same terminal, and draws it once', async () => {
