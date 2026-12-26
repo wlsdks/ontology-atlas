@@ -120,7 +120,7 @@ fn what_a_panel_s_agent_says_is_in_its_own_conversation_alone() {
     let talks = Arc::new(HeldTalks::new());
     let of = |server: &str| OfPanel {
         talks: Arc::clone(&talks),
-        ends: Arc::new(|_| false),
+        ends: Arc::new(|_, _| {}),
         talk: Arc::new(PanelTalk::new(
             Uuid::new_v4(),
             "/vault".into(),

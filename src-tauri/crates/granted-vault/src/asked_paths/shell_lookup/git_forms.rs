@@ -151,12 +151,3 @@ pub(super) const GIT_LOG_FLAGS: &[&str] = &[
     "--numbered",
     "--email",
 ];
-
-/// `-20` or `-n20`.
-pub(super) fn is_count_flag(flag: &str) -> bool {
-    let digits = flag
-        .strip_prefix("-n")
-        .or_else(|| flag.strip_prefix('-'))
-        .unwrap_or_default();
-    !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit())
-}

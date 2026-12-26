@@ -332,6 +332,7 @@ impl AsksOfTalks for Waiting {
     }
 }
 
+#[cfg(unix)]
 fn verdicts_in_talk(
     opened: &Path,
     app: Running,

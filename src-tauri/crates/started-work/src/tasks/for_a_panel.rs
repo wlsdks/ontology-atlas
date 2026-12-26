@@ -43,8 +43,8 @@ impl StartedWork {
         }
     }
 
-    /// The same, unless the person is at the terminal.
-    pub fn end_unless_in_use(&self, terminal: &str) -> bool {
-        self.host.end_unless_in_use(terminal).unwrap_or(true)
+    /// The same, unless the person is at the terminal. `ended` is told later whether it did.
+    pub fn end_unless_in_use(&self, terminal: &str, ended: impl FnOnce(bool) + Send + 'static) {
+        self.host.end_unless_in_use(terminal, ended);
     }
 }

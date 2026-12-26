@@ -393,15 +393,36 @@ impl Terminals {
     }
 
     /// Ends the terminal of a Claude Code that waits for a message, unless the person is at it: words of theirs
-    /// stand in its input line, or something is open there that an end would close. Says whether it ended it.
-    pub fn end_unless_in_use(&self, id: &str) -> Result<bool, Refusal> {
-        let terminal = self.find(id)?;
-        let is_in_use = !terminal.has_ended()
-            && matches!(terminal.hand().drawn().look(), Look::Words(_) | Look::Menu);
-        if !is_in_use {
-            end_these(&[terminal]);
+    /// stand in its input line, or something is open there that an end would close. `ended` is told whether it
+    /// did, later and on a thread of its own, so whoever hears every terminal can ask for it.
+    pub fn end_unless_in_use(&self, id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+        let Ok(terminal) = self.find(id) else {
+            return ended(true);
+        };
+        let ended = Arc::new(Mutex::new(Some(ended)));
+        let tell = {
+            let ended = Arc::clone(&ended);
+            move |has_ended| {
+                let ended = ended.lock().unwrap_or_else(PoisonError::into_inner).take();
+                if let Some(ended) = ended {
+                    ended(has_ended);
+                }
+            }
+        };
+        let began = thread::Builder::new().name("idle terminal".into()).spawn({
+            let tell = tell.clone();
+            move || {
+                let is_in_use = !terminal.has_ended()
+                    && matches!(terminal.hand().drawn().look(), Look::Words(_) | Look::Menu);
+                if !is_in_use {
+                    end_these(&[terminal]);
+                }
+                tell(!is_in_use);
+            }
+        });
+        if began.is_err() {
+            tell(false);
         }
-        Ok(!is_in_use)
     }
 
     /// Whether a program runs in a plain terminal beside the person's shell: in front, behind or

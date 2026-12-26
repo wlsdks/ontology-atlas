@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 
-use granted_vault::EnforcedScope;
 use serde_json::{Value, json};
 use turn_engine::{Hears, LineBody, TalkStanding, TalkView};
 use uuid::Uuid;
@@ -14,6 +13,7 @@ use super::*;
 use crate::acp::session::hosted_agents::AsksOfTalks as _;
 use crate::compositions::task_asks::tests::panel::{PanelDesk, TOKEN};
 use crate::compositions::task_asks::tests::{act, one, until};
+use crate::vault::EnforcedScope;
 
 type Change<'a> = &'a dyn Fn(&mut Value);
 
@@ -94,7 +94,7 @@ fn a_token_is_in_the_servers_file_alone_and_goes_with_the_run() {
     asked["connectors"] = json!([
         { "name": "notes", "reached": { "kind": "by-command", "command": "npx", "args": ["-y", "notes"],
             "env": [{ "name": "KEY", "value": secret }, { "name": "PLAIN", "value": plain }] } },
-        { "name": "web", "reached": { "kind": "over-http", "url": "https://example.com/mcp",
+        { "name": "web", "reached": { "kind": "over-http", "url": "http://localhost:9/mcp",
             "headers": [{ "name": "Authorization", "value": secret }] } },
     ]);
     let told = desk.opens(&asked).unwrap();
@@ -127,7 +127,7 @@ fn a_token_is_in_the_servers_file_alone_and_goes_with_the_run() {
         .map(|file| fs::read_to_string(file).unwrap())
         .collect();
     assert!(log.contains("notes, web"), "{log}");
-    for word in [TOKEN, "npx", "example.com", "Be brief", "\"one\""] {
+    for word in [TOKEN, "npx", "localhost:9", "Be brief", "\"one\""] {
         assert!(!log.contains(word), "{word}");
     }
     let folder = PathBuf::from(seen["folder"].as_str().unwrap());
@@ -162,7 +162,7 @@ fn what_cannot_be_opened_says_why_and_starts_nothing() {
         asked
     };
     let connector = |name: &str| json!({ "name": name, "reached": { "kind": "by-command", "command": "x", "args": [], "env": [] } });
-    let secret = json!({ "name": "a", "reached": { "kind": "over-http", "url": "https://example.com",
+    let secret = json!({ "name": "a", "reached": { "kind": "over-http", "url": "http://localhost:9",
         "headers": [{ "name": "K", "value": { "kind": "secret", "reference": "connector:c1:OTHER" } }] } });
     let cases: [(Change<'_>, &str); 11] = [
         (&|one| one["id"] = json!("x"), "talk-open-no-id"),

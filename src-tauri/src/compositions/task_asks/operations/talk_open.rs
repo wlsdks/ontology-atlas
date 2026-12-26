@@ -361,7 +361,7 @@ impl Reads {
             talks: Arc::clone(&self.talks),
             ends: {
                 let work = self.work.clone();
-                Arc::new(move |terminal| work.end_unless_in_use(terminal))
+                Arc::new(move |terminal, ended| work.end_unless_in_use(terminal, ended))
             },
             talk: Arc::clone(&talk),
             place,

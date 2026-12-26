@@ -2,7 +2,6 @@
 //! The terminals are shared with Work, and a panel is left far more often than it is closed.
 
 use std::sync::Arc;
-use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use agent_talk::{Heard, Said, SaidAt};
@@ -20,8 +19,10 @@ const ANSWERED_ENDS_AFTER: Duration = Duration::from_secs(30);
 /// Of those whose terminal is held no more. A panel may still show one, and go on with it.
 const MOST_LET_GO: usize = 12;
 
-/// Ends the agent of a terminal unless the person is at it, and says whether it did.
-type Ends = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+/// Is told whether the agent was ended.
+type ToldOfTheEnd = Box<dyn FnOnce(bool) + Send>;
+/// Ends the agent of a terminal unless the person is at it, without a wait: whoever asks hears every terminal.
+type Ends = Arc<dyn Fn(&str, ToldOfTheEnd) + Send + Sync>;
 
 pub(super) struct OfOnePanel {
     pub(super) place: Arc<PlaceOfTalk>,
@@ -196,25 +197,6 @@ pub(crate) struct OfPanel {
     pub(crate) atlas_server: Option<String>,
 }
 
-impl OfPanel {
-    /// On a thread of its own: this one hears every terminal, and an end is waited for.
-    fn end(&self, of: OfTalk) {
-        let (talks, ends) = (Arc::clone(&self.talks), Arc::clone(&self.ends));
-        let ended = of.clone();
-        let began = thread::Builder::new().name("idle talk".into()).spawn({
-            let talks = Arc::clone(&talks);
-            move || {
-                if !ends(&of.terminal) {
-                    talks.did_not_end(&of);
-                }
-            }
-        });
-        if began.is_err() {
-            talks.did_not_end(&ended);
-        }
-    }
-}
-
 impl HearsTalk for OfPanel {
     fn opened(&self, terminal: &str) {
         let before = self.talk.moves_to(Some(terminal.to_owned()));
@@ -240,7 +222,13 @@ impl HearsTalk for OfPanel {
         let of = OfTalk::new(Whose::Panel, terminal);
         let again_at = self.talks.hear_of(&of, said, now);
         if self.talks.begins_to_end(&of, now) {
-            self.end(of);
+            let (talks, terminal) = (Arc::clone(&self.talks), of.terminal.clone());
+            let ended = move |has_ended: bool| {
+                if !has_ended {
+                    talks.did_not_end(&of);
+                }
+            };
+            (self.ends)(&terminal, Box::new(ended));
             // It looks again by then, where the person was at the terminal.
             return Some(now + self.talks.idle_ends_after);
         }
@@ -268,7 +256,7 @@ mod tests {
 
     fn panel(
         talks: &Arc<HeldTalks>,
-        ends: impl Fn(&str) -> bool + Send + Sync + 'static,
+        ends: impl Fn(&str, ToldOfTheEnd) + Send + Sync + 'static,
     ) -> OfPanel {
         OfPanel {
             talks: Arc::clone(talks),
@@ -301,13 +289,8 @@ mod tests {
     #[test]
     fn a_message_and_an_end_exclude_each_other() {
         let talks = Arc::new(HeldTalks::new());
-        let (asked, was_asked) = channel::<()>();
-        let (says, said) = channel::<bool>();
-        let says_whether = std::sync::Mutex::new(said);
-        let panel = panel(&talks, move |_| {
-            asked.send(()).unwrap();
-            says_whether.lock().unwrap().recv().unwrap()
-        });
+        let (asked, was_asked) = channel::<ToldOfTheEnd>();
+        let panel = panel(&talks, move |_, ended| asked.send(ended).unwrap());
         panel.opened("one");
         // Its last words are waited for, as they may still come.
         let ended = Instant::now();
@@ -334,15 +317,13 @@ mod tests {
 
         let later = later + IDLE_ENDS_AFTER;
         panel.hear("one", Vec::new(), later);
-        was_asked.recv().unwrap();
+        let ended = was_asked.try_recv().unwrap();
         assert!(talks.begins_to_send("one").is_none());
         panel.hear("one", Vec::new(), later + IDLE_ENDS_AFTER);
         assert!(was_asked.try_recv().is_err(), "one end at a time");
         // The person was at the terminal, so it takes messages again.
-        says.send(false).unwrap();
-        while talks.begins_to_send("one").is_none() {
-            thread::yield_now();
-        }
+        ended(false);
+        assert!(talks.begins_to_send("one").is_some());
     }
 
     #[test]
@@ -354,13 +335,13 @@ mod tests {
         };
         for n in 0..=MOST_LET_GO {
             let terminal = n.to_string();
-            let panel = panel(&talks, |_| true);
+            let panel = panel(&talks, |_, _| {});
             panel.opened(&terminal);
             panel.forgotten(&terminal);
         }
         assert!(!is_held("0") && is_held("1") && is_held(&MOST_LET_GO.to_string()));
 
-        let moves = panel(&talks, |_| true);
+        let moves = panel(&talks, |_, _| {});
         moves.opened("before");
         moves.opened("after");
         moves.forgotten("before");
