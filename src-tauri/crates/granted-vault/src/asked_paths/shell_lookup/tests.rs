@@ -434,11 +434,19 @@ fn a_wildcard_that_begins_a_word_asks_whatever_stands_in_the_folder() {
         "stat *",
         "du -sh *",
     ] {
-        assert_eq!(project.both_read(command), [false; 2], "{command} should ask");
+        assert_eq!(
+            project.both_read(command),
+            [false; 2],
+            "{command} should ask"
+        );
     }
     std::fs::write(project.code.join("-delete"), "").unwrap();
     for command in ["ls ./*", "ls s*", "find s*", "file ./*"] {
-        assert_eq!(project.both_read(command), [true; 2], "{command} should pass");
+        assert_eq!(
+            project.both_read(command),
+            [true; 2],
+            "{command} should pass"
+        );
     }
 }
 
@@ -460,7 +468,11 @@ fn a_redirection_in_quotes_is_the_name_of_a_file() {
         "grep -n foo '2>/dev/null'",
         "git diff '2>/dev/null'",
     ] {
-        assert_eq!(project.both_read(command), [false; 2], "{command} should ask");
+        assert_eq!(
+            project.both_read(command),
+            [false; 2],
+            "{command} should ask"
+        );
     }
     assert_eq!(project.both_read("ls src 2>&1"), [true; 2]);
 }
@@ -481,10 +493,18 @@ fn no_value_hides_a_flag_and_no_link_a_secret() {
         "grep -rn foo src/note",
         "diff src/note src/app.js",
     ] {
-        assert_eq!(project.both_read(command), [false; 2], "{command} should ask");
+        assert_eq!(
+            project.both_read(command),
+            [false; 2],
+            "{command} should ask"
+        );
     }
     for command in ["tree -aL2 src", "tree -L 2 src", "grep -A 3 foo src/app.js"] {
-        assert_eq!(project.both_read(command), [true; 2], "{command} should pass");
+        assert_eq!(
+            project.both_read(command),
+            [true; 2],
+            "{command} should pass"
+        );
     }
 }
 
@@ -512,6 +532,7 @@ fn git_is_asked_for_plain_names_alone_where_the_folder_of_the_run_is_not_told() 
         "git rev-parse 'HEAD^{tree}'",
         "git rev-parse 'HEAD@{1}'",
         "git rev-parse a..b",
+        "git rev-parse 5400",
     ] {
         assert!(!in_code(command), "{command} should ask");
     }
@@ -523,17 +544,27 @@ fn git_asks_where_a_repository_names_whom_to_fetch_a_missing_object_from() {
     let project = Project::new("promised");
     let config = project.code.join(".git/config");
     for named in [
+        "[core]\n\tdisambiguate = commit\n",
         "[extensions]\n\tpartialClone = origin\n",
         "[remote \"origin\"]\n\tpromisor = true\n",
         "[remote \"origin\"]\n\tpartialclonefilter = blob:none\n",
         "[remote \"origin\"]\n\tuploadpack = ./x\n",
         "[remote \"origin\"]\n\treceivepack = ./x\n",
     ] {
-        for command in ["git show HEAD~1", "git log", "git ls-tree HEAD", "git rev-parse HEAD:src"] {
+        for command in [
+            "git show HEAD~1",
+            "git log",
+            "git ls-tree HEAD",
+            "git rev-parse HEAD:src",
+            "git rev-parse 5400",
+        ] {
             std::fs::write(&config, "[remote \"origin\"]\n\turl = /x\n").unwrap();
             assert!(project.claude_code_reads(command), "{command} should pass");
             std::fs::write(&config, named).unwrap();
-            assert!(!project.claude_code_reads(command), "{command} should ask: {named}");
+            assert!(
+                !project.claude_code_reads(command),
+                "{command} should ask: {named}"
+            );
         }
     }
 }
@@ -548,7 +579,10 @@ fn git_asks_in_a_repository_within_the_folder_though_the_agent_moved_there() {
     }
     std::fs::write(nested.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
     let passes = PlainCommands::ThatClaudeCodeRunsUnasked;
-    for config in ["", "[log]\n\tshowSignature = true\n[gpg]\n\tprogram = ./x\n"] {
+    for config in [
+        "",
+        "[log]\n\tshowSignature = true\n[gpg]\n\tprogram = ./x\n",
+    ] {
         std::fs::write(nested.join(".git/config"), config).unwrap();
         assert!(!project.passes(&nested, "git log", passes));
         assert!(!project.passes(&nested, "cd . && git log", passes));

@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 
 use super::git_forms::{GIT_LISTS, GIT_READS};
 use super::{
-    GREP, Word, argument_reads, begins_with_a_wildcard, is_count_flag, may_match, ordinary_name, secret_word_in_file_name,
-    stage_reads,
+    GREP, Word, argument_reads, begins_with_a_wildcard, is_count_flag, may_match, ordinary_name,
+    secret_word_in_file_name, stage_reads,
 };
 
 /// Names looked at for one search of a folder. A larger one asks.

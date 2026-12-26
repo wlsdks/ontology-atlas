@@ -589,8 +589,12 @@ fn git_read_arguments(arguments: &[Word]) -> Option<&[Word]> {
 fn asks_git_for_names(stage: &[Word]) -> bool {
     let mut words = stage.iter().map(|word| word.text.as_str()).skip(1);
     let is_plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-');
+    // Of a hash that was cut short Git opens every object it may stand for.
+    let is_short_hash =
+        |word: &str| word.len() < 40 && word.bytes().all(|byte| byte.is_ascii_hexdigit());
     let is_name = |word: &str| {
-        word.starts_with('-') || word.chars().all(is_plain) && !word.contains("..")
+        word.starts_with('-')
+            || word.chars().all(is_plain) && !word.contains("..") && !is_short_hash(word)
     };
     words.find(|word| *word != "--no-pager") == Some("rev-parse") && words.all(is_name)
 }
