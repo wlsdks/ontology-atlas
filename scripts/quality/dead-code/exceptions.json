@@ -558,6 +558,30 @@
       "reason": "macOS supplies xattr; the seeding script marks a cloned crate folder as left out of Time Machine, on a Mac only.",
       "consumer": "scripts/worktrees/seed-rust-crates.mjs",
       "witness": "xattr"
+    },
+    {
+      "key": "frontend:runtime:binaries:scripts/ci/rust-test.mjs:sccache",
+      "reason": "The Rust test run starts a person's compile cache, where one is installed, before it makes its own temporary folder.",
+      "consumer": "scripts/ci/rust-test.mjs",
+      "witness": "sccache"
+    },
+    {
+      "key": "frontend:verification:binaries:scripts/ci/rust-test.mjs:sccache",
+      "reason": "The Rust test run starts a person's compile cache, where one is installed, before it makes its own temporary folder.",
+      "consumer": "scripts/ci/rust-test.mjs",
+      "witness": "sccache"
+    },
+    {
+      "key": "scripts:runtime:binaries:scripts/ci/rust-test.mjs:sccache",
+      "reason": "The Rust test run starts a person's compile cache, where one is installed, before it makes its own temporary folder.",
+      "consumer": "scripts/ci/rust-test.mjs",
+      "witness": "sccache"
+    },
+    {
+      "key": "scripts:verification:binaries:scripts/ci/rust-test.mjs:sccache",
+      "reason": "The Rust test run starts a person's compile cache, where one is installed, before it makes its own temporary folder.",
+      "consumer": "scripts/ci/rust-test.mjs",
+      "witness": "sccache"
     }
   ]
 }
