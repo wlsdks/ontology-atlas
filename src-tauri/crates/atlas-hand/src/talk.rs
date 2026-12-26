@@ -14,6 +14,7 @@ use hand_rules::wire::{
 };
 
 use crate::progress::Progress;
+use crate::seen::cannot_tell;
 
 /// So long without an ask, and the helper is gone and the apps are as they were found.
 pub(crate) const RESTS_AFTER: Duration = Duration::from_secs(60);
@@ -25,10 +26,11 @@ const LONGEST_LINE: u64 = 1024 * 1024;
 pub(crate) trait Apps {
     /// Without an app macOS asks the person, and puts the helper in its list.
     fn permission(&mut self, app: Option<&BundleId>) -> Permission;
-    fn look(&mut self, app: &AppCopy) -> Result<(String, LookSeen), Why>;
+    fn look(&mut self, app: &AppCopy, requirement: &str) -> Result<(String, LookSeen), Why>;
     fn act(
         &mut self,
         app: &AppCopy,
+        requirement: &str,
         act: &HandAct,
         while_in_front: bool,
     ) -> Result<(String, ActSeen), Why>;
@@ -138,6 +140,7 @@ impl<Out: Write + Send + 'static> Talk<Out> {
                     if let Some(what) = self.done(apps, id, &what) {
                         answer(&self.out, id, what)?;
                     }
+                    self.progress.ends();
                     asked_last = Instant::now();
                 }
                 Err(RecvTimeoutError::Timeout) => {}
@@ -158,7 +161,7 @@ impl<Out: Write + Send + 'static> Talk<Out> {
         let refused = |why| ToldOf::Refused { why };
         let app = match what {
             AskOf::Permission { app } => app.as_ref(),
-            AskOf::Look { app } | AskOf::Act { app, .. } => Some(app),
+            AskOf::Look { app, .. } | AskOf::Act { app, .. } => Some(app),
             AskOf::Stop {} => return None,
         };
         // Atlas has asked the same before; the helper does not take its word for it.
@@ -169,18 +172,28 @@ impl<Out: Write + Send + 'static> Talk<Out> {
             AskOf::Permission { app } => Ok(ToldOf::Permission {
                 is: apps.permission(app.as_ref().map(|app| &app.id)),
             }),
-            AskOf::Look { app } => apps
-                .look(app)
+            AskOf::Look { app, requirement } => apps
+                .look(app, requirement)
                 .map(|(text, look)| ToldOf::Look { text, look }),
             AskOf::Act {
                 app,
+                requirement,
                 act,
                 while_in_front,
             } => {
                 if self.progress.begins(id) {
-                    let done = apps.act(app, act, *while_in_front);
-                    self.progress.ends();
-                    done.map(|(text, seen)| ToldOf::Act { text, seen })
+                    match apps.act(app, requirement, act, *while_in_front) {
+                        Ok((text, seen)) => Ok(ToldOf::Act { text, seen }),
+                        // The app may have done it and given an error for it: "refused" would say that
+                        // nothing was sent.
+                        Err(_) if self.progress.has_gone_out(id) => Ok(ToldOf::Act {
+                            text: String::new(),
+                            seen: cannot_tell(
+                                apps.look(app, requirement).ok().map(|(_, look)| look),
+                            ),
+                        }),
+                        Err(why) => Err(why),
+                    }
                 } else {
                     Err(Why::Stopped)
                 }

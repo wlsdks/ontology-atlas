@@ -39,6 +39,9 @@ pub use desk::Desk;
 pub use hand_rules::names::SERVER;
 pub use picks_item::PICKS_STAND_IN;
 
+/// Whether this build starts another program in the place of Atlas Hand.
+pub const HELPER_STANDS_IN: bool = option_env!("ATLAS_HAND_STAND_IN").is_some();
+
 /// Only on macOS, and only in a build made with `ATLAS_MAC_HAND=1`, until the first delivery is whole.
 pub const IS_OFFERED: bool = cfg!(target_os = "macos") && is_on(option_env!("ATLAS_MAC_HAND"));
 

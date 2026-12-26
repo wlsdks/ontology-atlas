@@ -145,6 +145,9 @@ const _: () = assert!(!isolation::KEYCHAIN_STANDS_IN);
 // One that has the crate's `test-hooks` would forget with each quit which apps were picked.
 #[cfg(not(any(test, debug_assertions)))]
 const _: () = assert!(!::mac_hand::PICKS_STAND_IN);
+// One made with `ATLAS_HAND_STAND_IN` would start any program at that path in the place of Atlas Hand.
+#[cfg(not(any(test, debug_assertions)))]
+const _: () = assert!(!::mac_hand::HELPER_STANDS_IN);
 
 #[cfg(target_os = "macos")]
 const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {

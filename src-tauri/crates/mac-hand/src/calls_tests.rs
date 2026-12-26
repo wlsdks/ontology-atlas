@@ -428,7 +428,8 @@ fn a_switch_that_stays_off_is_what_the_turn_came_to() {
         !desk
             .hand
             .lines()
-            .contains(&AskOf::Look { app: notes().copy })
+            .iter()
+            .any(|line| matches!(line, AskOf::Look { .. }))
     );
 }
 
