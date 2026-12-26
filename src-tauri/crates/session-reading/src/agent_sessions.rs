@@ -60,7 +60,9 @@ use git_calls::worktree_places::{resolve_as_far_as_it_exists as normalize, workt
 use held_list::HomeRead;
 use held_list::{HeldList, ListRead};
 #[cfg(unix)]
-pub use homes::{config_homes, conversation_file, conversations_in, holds_conversation, keeps_conversation};
+pub use homes::{
+    config_homes, conversation_file, conversations_in, holds_conversation, keeps_conversation,
+};
 #[cfg(target_os = "macos")]
 pub use list_choice::ListChoice;
 use machine_facts::AgentTool;
