@@ -23,11 +23,7 @@ impl Fetch for OpensWithMac {
 }
 
 impl Fetches<OpensWithMac> for Reads {
-    fn fetch(
-        &self,
-        _: OpensWithMacInput,
-        _: &Budget,
-    ) -> Result<LoginOpening, Halt<Infallible>> {
+    fn fetch(&self, _: OpensWithMacInput, _: &Budget) -> Result<LoginOpening, Halt<Infallible>> {
         Ok((self.ask)())
     }
 }
