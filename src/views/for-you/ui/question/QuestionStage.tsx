@@ -5,14 +5,14 @@ import { AnswerField, answerSendKey } from '@/features/question-answer';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
-import { Button } from '@/shared/ui';
+import { Button, KeyMark } from '@/shared/ui';
 import { LeftCommands, useScreenWords, type AnswerSendResult, type AnswerTurn, type FolderAgents, type LeftCommand } from '@/widgets/acp-chat-panel';
 
 import { addedWords, answerStageOf, canLetGo, isPaired, isQuestionClosed, isQuestionGone, isResultHeld, isUnderWay } from '../../model/answer-turn';
 import { askedAndWhy } from '../../model/asked-and-why';
 import type { ForYouQuestionRow } from '../../model/for-you-row';
 import { documentSays, DocumentSections } from '../DocumentText';
-import { KEYED, KeyMark, PaneScroll, QUIET_BUTTON, SECONDARY, STAGE_RULE, StageAsk, StageItem, TERTIARY } from '../stage-parts';
+import { KEYED, PaneScroll, QUIET_BUTTON, SECONDARY, STAGE_RULE, StageAsk, StageItem, TERTIARY } from '../stage-parts';
 import { AgentActs, AgentBody, AgentCaption, HalfCaption, type AgentActions } from './AgentHalf';
 import { DocumentHead } from './DocumentHead';
 import { MoveAnswer } from './MoveAnswer';

@@ -66,7 +66,7 @@ async function openUnknowns(root: string, rows: RecordedUnknown[] = QUESTIONS) {
   await screen.findByTestId('unknowns-list');
 }
 
-const answerField = () => screen.getByTestId('unknowns-answer');
+const answerField = () => screen.getByTestId('answer-field');
 const select = (statement: string) => {
   const row = screen.getAllByText(statement).map((node) => node.closest('[role="option"], button')).find(Boolean) as HTMLElement;
   fireEvent.click(row);
