@@ -183,7 +183,7 @@ impl InstalledByAtlas {
         let packages = module_folders(&cli::managed_cli_prefix(app_data)).map(|one| one.join(name));
         let folders: Vec<_> = packages
             .iter()
-            .filter_map(|package| package.canonicalize().ok())
+            .filter_map(|package| confined_files::real_path(package).ok())
             .collect();
         (!folders.is_empty()).then_some(())?;
         let command = listed_agent(runtime_id)?.command()?.to_owned();

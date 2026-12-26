@@ -55,24 +55,24 @@ fn an_idle_agent_on_the_program_atlas_installed_ends_before_that_is_deleted() {
             .hold_agents_on(&desk.host, "claude", &installed_by_atlas())
     };
 
-    let mut held = hold().unwrap();
-    assert!(held.has_idle_agents());
+    let mut on_hold = hold().unwrap();
+    assert!(on_hold.has_idle_agents());
     assert!(desk.runs(&of_the_folder) && desk.runs(&of_a_fix));
     let id = of_the_folder.as_str().unwrap();
     assert!(
         desk.reads.talks.begins_to_send(id).is_none(),
         "a message went to an agent that ends"
     );
-    drop(held);
+    drop(on_hold);
     assert!(
         desk.reads.talks.begins_to_send(id).is_some(),
         "a removal that failed closed it"
     );
 
-    held = hold().unwrap();
-    held.end_idle_agents().unwrap();
+    on_hold = hold().unwrap();
+    on_hold.end_idle_agents().unwrap();
     assert!(!desk.runs(&of_the_folder) && !desk.runs(&of_a_fix));
-    assert!(!held.has_idle_agents());
+    assert!(!on_hold.has_idle_agents());
 }
 
 #[test]
@@ -138,12 +138,12 @@ fn an_agent_on_the_person_s_own_program_goes_on() {
     let desk = PanelDesk::new();
     let theirs = at_rest(&desk, &desk.new_talk());
     let hold = |command: &str, installed: &[PathBuf]| {
-        let mut held = desk
+        let mut on_hold = desk
             .reads
             .hold_agents_on(&desk.host, command, installed)
             .unwrap();
-        assert!(!held.has_idle_agents(), "{command}");
-        held.end_idle_agents().unwrap();
+        assert!(!on_hold.has_idle_agents(), "{command}");
+        on_hold.end_idle_agents().unwrap();
         assert!(desk.runs(&theirs), "{command}");
     };
     let elsewhere = [desk.vault()];
@@ -160,7 +160,7 @@ fn an_agent_on_the_person_s_own_program_goes_on() {
 #[test]
 fn an_agent_starts_only_once_the_removal_is_over() {
     let desk = PanelDesk::new();
-    let held = desk
+    let on_hold = desk
         .reads
         .hold_agents_on(&desk.host, "claude", &installed_by_atlas())
         .unwrap();
@@ -168,7 +168,7 @@ fn an_agent_starts_only_once_the_removal_is_over() {
         let opens = scope.spawn(|| desk.opens(&desk.new_talk()).unwrap()["terminal"].clone());
         thread::sleep(Duration::from_millis(500));
         assert!(!opens.is_finished() && desk.host.list().unwrap().is_empty());
-        drop(held);
+        drop(on_hold);
         let terminal = opens.join().unwrap();
         desk.waits("an answer", &terminal, is_answered);
     });
@@ -184,10 +184,10 @@ fn an_agent_with_words_of_the_person_in_its_input_line_refuses() {
     fs::write(home.join("does"), "finishes\n").unwrap();
     desk.waits("an answer", &terminal, is_answered);
     let hold = || {
-        let held = desk
+        let on_hold = desk
             .reads
             .hold_agents_on(&desk.host, "claude", &installed_by_atlas());
-        held.err()
+        on_hold.err()
     };
     until("its rest", || hold().is_none());
     let id = terminal.as_str().unwrap();

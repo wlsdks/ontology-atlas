@@ -3,8 +3,6 @@
 use std::path::PathBuf;
 use std::sync::{Condvar, MutexGuard, PoisonError};
 
-use machine_calls::processes::{KernelProcesses, Processes};
-
 use super::{Held, Terminals};
 use crate::Agent;
 
@@ -60,14 +58,11 @@ impl Terminals {
             if matches!(stands, Agent::Left(_)) {
                 return None;
             }
-            let programs = self.programs_in(&terminal.id).into_iter();
             Some(AgentInTerminal {
                 terminal: terminal.id.clone(),
                 folder: terminal.folder.clone(),
                 stands,
-                programs: programs
-                    .filter_map(|pid| KernelProcesses.executable(pid))
-                    .collect(),
+                programs: self.program_files_in(&terminal.id),
                 has_the_person: terminal.has_the_person(),
             })
         });

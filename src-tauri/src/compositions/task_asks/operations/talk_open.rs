@@ -13,7 +13,6 @@ use terminal_host::{Refusal, RuledStart, Size};
 use uuid::Uuid;
 
 use super::LeftRunning;
-use crate::workarounds::fix_folders::PlaceOfFix;
 use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
     OfOpening, check, kind_of, name_of_atlas_server, prepare,
@@ -25,6 +24,7 @@ use crate::compositions::task_asks::talks::{Ceiling, Ends, OfPanel, Whose};
 use crate::compositions::task_asks::unseen::end_unseen;
 use crate::vault::AskedVault;
 use crate::workarounds::CommandsHere;
+use crate::workarounds::fix_folders::PlaceOfFix;
 
 const LONGEST_ID: usize = 64;
 /// Past the limit of a message it is refused by name, so a longer one still comes this far.

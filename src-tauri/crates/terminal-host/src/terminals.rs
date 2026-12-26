@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use agent_talk::program::{Look, OnAccount, TalkProgram};
 use agent_talk::{Order, TurnLimit};
 use machine_calls::process_key::ProcessKey;
-use machine_calls::processes::{KernelProcesses, Unlisted};
+use machine_calls::processes::{KernelProcesses, Processes, Unlisted};
 use uuid::Uuid;
 
 pub use on_hold::{AgentInTerminal, StartsOnHold};
@@ -553,6 +553,12 @@ impl Terminals {
             Some(programs_in(&KernelProcesses, &side, one.root))
         });
         programs.unwrap_or_default()
+    }
+
+    fn program_files_in(&self, id: &str) -> Vec<PathBuf> {
+        let programs = self.programs_in(id).into_iter();
+        let files = programs.filter_map(|pid| KernelProcesses.executable(pid));
+        files.collect()
     }
 
     pub fn list(&self) -> Result<Vec<Listed>, Refusal> {

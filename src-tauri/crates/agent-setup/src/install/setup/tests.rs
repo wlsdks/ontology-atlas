@@ -682,7 +682,10 @@ fn no_program_of_the_person_s_is_deleted_by_remove() {
         std::fs::create_dir_all(&installed).unwrap();
         let found = remove::InstalledByAtlas::find(runtime, app).unwrap();
         assert_eq!(found.command, command);
-        assert_eq!(found.folders, [installed.canonicalize().unwrap()]);
+        assert_eq!(
+            found.folders,
+            [confined_files::real_path(&installed).unwrap()]
+        );
         // Remove is refused whole for an agent whose sign-in is only the person's.
         let is_removed = agent_programs::signs_in_atlas(runtime);
         assert_eq!(remove().is_ok(), is_removed);
