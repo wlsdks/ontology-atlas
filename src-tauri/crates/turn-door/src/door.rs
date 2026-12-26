@@ -57,6 +57,8 @@ mod tests {
             }
         }
 
+        fn turn_begins(&self, _: &Turn) {}
+
         fn turn_over(&self, _: &Turn) {}
 
         fn refused_another(&self, _: Option<&ConversationKey>) {}

@@ -49,6 +49,8 @@ pub trait AnswersTurn: Send + Sync {
     fn tools(&self) -> Vec<ToolSpec>;
     /// May wait as long as the tools say, and ends early once it is cancelled.
     fn call(&self, turn: &Turn, call: ToolCall, cancelled: &Cancelled) -> ToolAnswer;
+    /// Before the agent has its request, so also of a turn without a call.
+    fn turn_begins(&self, turn: &Turn);
     fn turn_over(&self, turn: &Turn);
     /// Something else tried this conversation's door.
     fn refused_another(&self, of: Option<&ConversationKey>);
