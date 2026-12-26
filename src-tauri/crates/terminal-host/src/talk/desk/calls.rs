@@ -274,7 +274,7 @@ impl Listening {
             }
         };
         match report {
-            Report::Prompt { text } => {
+            Report::Prompt { text, .. } => {
                 door.limits.prompt(&text);
                 if let Some(keeper) = keeper {
                     keeper.prompt(at);
@@ -302,7 +302,7 @@ impl Listening {
                     keeper.ended(Box::new(tool), how);
                 }
             }
-            Report::Rests { left_running, .. } => rests(left_running),
+            Report::Rests { left_running, .. } => rests(left_running.unwrap_or(RunsOn::MayBe)),
             Report::Interrupted => rests(RunsOn::Nothing),
             Report::WaitsForAMessage => rests(RunsOn::MayBe),
             _ => return,

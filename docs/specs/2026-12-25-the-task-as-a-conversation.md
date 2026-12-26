@@ -333,7 +333,7 @@ A program that a command left running is known of in the next turn where Claude 
 
 ## Codex
 
-The person's own Codex runs in the same terminals and is drawn by the same panel, without the protocol. Built below the page: the seam and the start (slices 1 and 2). The page cannot open one yet.
+The person's own Codex runs in the same terminals and is drawn by the same panel, without the protocol. Built below the page: the seam, the start and the talk (slices 1 to 3). The page cannot open one yet.
 **Known** below is read in Codex's own source at `rust-v0.180.0` (Apache-2.0) or in its `--help`. **Inferred** follows from that and was never run.
 
 ### Rules
@@ -348,18 +348,40 @@ The person's own Codex runs in the same terminals and is drawn by the same panel
 
 `TalkProgram` is all the host asks of a program: its words stand in `agent-talk`, each program answers in its file of `agent-programs`, and the composition hands the program in. `terminal-host` names none, which T13 holds. The host keeps the terminal, the shell's part of the line, the socket, the order of what comes, and every file it opens.
 
-| The host asks | Claude Code | Codex (known, not built) |
+| The host asks | Claude Code | Codex |
 |---|---|---|
 | how it is called, begun and gone on with | `--session-id`, `--resume` | built. `codex`, `codex resume <id>`. No option names a new conversation: its id comes with the first report, so the one Atlas chose is passed over |
 | what a run is handed | a settings file with rules, servers, hooks and a status line | built. Hooks and servers by `--config`, beside the person's own. It has no status line of ours, so no figures of the plan come this way |
-| which hooks, and how long each may wait | thirteen | the same names but for words, failed calls and notices |
-| what a report says | in neutral words | fewer of the same words. What it never says is never told |
-| what was said before, from a file | the session's file, once it is opened | the same over its own file, which is also where finished messages come from |
+| which hooks, and how long each may wait | thirteen | built. The same names but for words, failed calls and notices |
+| what a report says | in neutral words | built. Fewer of the same words. What it never says is never told |
+| what was said before, from a file | the session's file, once it is opened | built. The same over its own file |
+| what that file tells while a turn runs | nothing: its hooks tell all | built. Each finished message, how a call ended, and the end of a turn that no hook tells |
 | the answer to a question | allow, refuse, change what it is given, take an offer | allow or refuse. There is no answer for a leave it cannot take, and the question stays in the terminal |
 | the word before a call | let go, ask, refuse | refuse alone. Where a program cannot be told to ask, the host refuses |
 | what a call does and writes | by the tool's fields | `Bash` and `apply_patch`, which may write many files |
 | what stands in the input line | `❯` between two rules | built. `›` and another paste mark |
 | who is signed in | `auth status` | `login status` (built, as today) |
+
+### Where the words come from
+
+Read in the source of `rust-v0.180.0`, the version that was installed on 2026-12-27, and **not run**. Paths are below `codex-rs/`.
+
+| Known | Where it stands |
+|---|---|
+| No hook holds words while they are written. `Stop` alone holds any, in `last_assistant_message`, and `SubagentStop` those of a helper | `hooks/schema/generated/*.command.input.schema.json` |
+| The session's file holds an item once it is finished, and no part of one | `rollout/src/policy.rs` (`persisted_rollout_item`, `persisted_event_msg`), with the forms in `protocol/src/items.rs` and `protocol/src/protocol.rs` |
+| No `Stop` comes for a turn that failed. The file says it (`task_complete` with an `error`), and `turn_aborted` for one that was stopped | the same |
+| `PostToolUse` does not say that a call failed, and none comes for a command that goes on in the background. The file's `item_completed` has its status | the same |
+| `SessionStart` comes with the first turn and not as Codex opens. `PermissionRequest` ends before Codex shows its own question | `core/src/hook_runtime.rs`, `core/src/tools/approvals.rs` |
+
+So a hook says that something happened, and the file is read then, every 0.4 s while a turn runs, and at the end. It is found by the name and place a hook gave, only as `sessions/<year>/<month>/<day>/rollout-…-<session>.jsonl`, with no link on the way. Both are put in one order by their times. Held by `terminals/tests/codex_talk.rs`, with a stand-in for Codex and lines made up after the source:
+
+- A message that comes by the hook and by the file is shown once, whichever is first.
+- A turn whose `Stop` never comes (Codex killed, Escape) shows every finished message and ends as stopped. One of which nothing is known but that its terminal ended, as where no file could be read, ends as not told.
+- A message typed into a running turn is of that turn, by the name Codex gives the turn.
+- What the file calls failed or refused is shown so. A command in the background counts as running until the file ends it.
+
+Not known, and left out: what a later version adds to the file. Codex packs a file after seven days, and a packed one is not read: the panel says that there was more.
 
 ### What a run on Codex is refused for
 
@@ -403,7 +425,7 @@ And whether whole messages feel like a conversation. The form of its session fil
 
 ### Slices of Codex
 
-1 the seam, with Claude Code alone. 2 start, trust, and falling back to the terminal. 3 reports, the session file, going on. 4 sending and Stop. 5 questions and limits. 6 undo of patches. 7 the page; then the Codex chat of today goes.
+1 the seam, with Claude Code alone. 2 start, trust, and falling back to the terminal. 3 reports, the session file, going on. 4 sending and Stop. 5 questions and limits. 6 undo of patches. 7 the page, with the rows of `surface-exceptions-workshop.md`, as nothing starts or reads a Codex before; then the Codex chat of today goes.
 
 ## Out of scope
 
@@ -508,3 +530,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-27: a review of the rule by text lost a person's words where the agent left the same text again after a command, hid the rest of a turn behind a page that loaded again, and took a failed edit at its word. A file is a question now until no call may say more of it, and the server says when it finished a call ("Undo"). Turns made up at random, with calls that overlap, stand as tests (`story_tests.rs`).
 - 2026-12-27: a last review of the undo. Words that a command took away again, or that stood between two calls whose ends came crossed, were in no list; a reading call of the map settled a writing one; and a whole write gave a text back with plain line ends. The end of a terminal asks for a new list of the processes, as the shared one may be a second old.
 - 2026-12-27: Codex starts from a panel below the page (slice 2 of Codex), with the hooks and the server beside the person's own settings, and falls back to its terminal where they trust no hook. **Rules 3 and 4 were wrong:** a script in a file would have kept the person's yes through any change of that file. The hook now holds the script itself.
+- 2026-12-27: Codex's turns are heard (slice 3 of Codex): its hooks say when, its own file says the words, as neither says all. Read in the source and not run; *Where the words come from* names the version and the files. Words as they are written were looked for and are nowhere but on the screen and in its experimental protocol server, and both stay out.

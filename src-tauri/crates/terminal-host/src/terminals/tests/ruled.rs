@@ -53,6 +53,7 @@ impl HearsTalk for HeardAlone {
 
     fn hear(&self, _: &str, heard: Vec<Heard>, now: Instant) -> Option<Instant> {
         let mut talk = self.talk.lock().unwrap();
+        talk.pass_time(now);
         for one in heard {
             if let Said::GoesOnAs { session } = &one.said {
                 self.session.lock().unwrap().clone_from(session);

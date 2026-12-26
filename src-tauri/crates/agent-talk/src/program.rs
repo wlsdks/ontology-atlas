@@ -24,7 +24,7 @@ use crate::{Heard, SaidAt, SessionName, Step, Wanted};
 
 pub use call::{Called, ON_THE_ACCOUNT, OnAccount, SETTINGS_OF_THE_LINE, on_the_path};
 pub use drawn::{DrawnCell, DrawnRow, InputLine, Look};
-pub use record::Record;
+pub use record::{FollowsRecord, Record};
 pub use report::{By, Named, NamedSession, OfferMade, Report, Request, ToolCall, Wrote, WroteOver};
 pub use run::{
     FilesOfRun, Handed, HookLine, HookWay, IsJudged, Mode, ModelName, RULED_FOLDER, RuledWords,
@@ -98,6 +98,9 @@ pub trait TalkProgram: AgentProgram {
 
     /// Whether the program wrote a prompt to itself, and goes on with the work of the message before.
     fn is_its_own_prompt(&self, text: &str) -> bool;
+
+    /// `None` where its hooks tell all that its file of the conversation does.
+    fn follows_record(&self) -> Option<Box<dyn FollowsRecord>>;
 
     /// The folder all its conversations are kept below, where `file` stands as its file of `session` would.
     fn folder_of_records<'a>(&self, file: &'a Path, session: &SessionName) -> Option<&'a Path>;

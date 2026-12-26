@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::on_a_line::{OnALine, concepts_named};
 
-const PATCH: &str = "apply_patch";
+pub(super) const PATCH: &str = "apply_patch";
 /// Before the name of a file in a patch.
 const FILES: [&str; 4] = [
     "*** Add File: ",
@@ -83,13 +83,22 @@ pub(super) fn wanted(given: &ToolGiven<'_>) -> Wanted {
     }
 }
 
-/// `mcp__<server>__<tool>`, where Codex writes `_` for each sign that is no letter and no digit.
-pub(super) fn is_tool_of(tool: &str, server: &str) -> bool {
+/// `mcp__<server>__<tool>`, as its hooks name it.
+pub(super) fn name_of_a_call(server: &str, tool: &str) -> String {
+    plain(&format!("mcp__{server}__{tool}"))
+}
+
+/// Codex writes `_` for each sign that is no letter and no digit.
+fn plain(name: &str) -> String {
     let is_plain = |letter: char| letter.is_ascii_alphanumeric() || letter == '_';
-    let server: String = server
-        .chars()
+    let letters = name.chars();
+    letters
         .map(|letter| if is_plain(letter) { letter } else { '_' })
-        .collect();
+        .collect()
+}
+
+pub(super) fn is_tool_of(tool: &str, server: &str) -> bool {
+    let server = plain(server);
     let named = tool.strip_prefix("mcp__");
     let named = named.and_then(|named| named.strip_prefix(server.trim_end_matches('_')));
     let named = named.and_then(|named| named.strip_prefix("__"));

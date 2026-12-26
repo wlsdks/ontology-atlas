@@ -83,6 +83,9 @@ pub(super) struct Runner {
     /// When a call of the conversation last ended: the agent then takes what is queued.
     step_ended: Option<SaidAt>,
     steps: Vec<OpenStep>,
+    /// Calls that no one said the end of before their turn's, as of a command in the background. Kept for a
+    /// program that does not say itself what it left running.
+    run_on: Vec<ItemKey>,
     asks: Vec<OpenAsk>,
     /// Those that waited for us and are over, whose hooks wait still.
     withdrawn: Vec<ItemKey>,
@@ -105,6 +108,7 @@ impl Runner {
             queued: Vec::new(),
             step_ended: None,
             steps: Vec::new(),
+            run_on: Vec::new(),
             asks: Vec::new(),
             withdrawn: Vec::new(),
             gone_at: None,
@@ -130,7 +134,10 @@ impl Runner {
         let asks = self.asks.iter().map(|open| {
             size_of::<OpenAsk>() + open.id.as_str().len() + open.tool.len() + text(&open.agent)
         });
-        turns.chain(queued).chain(steps).chain(asks).sum()
+        let run_on = self.run_on.iter();
+        let run_on = run_on.map(|id| size_of::<ItemKey>() + id.as_str().len());
+        let all = turns.chain(queued).chain(steps).chain(asks);
+        all.chain(run_on).sum()
     }
 
     /// All that is to be said since it was last taken.
@@ -191,7 +198,7 @@ impl Runner {
     fn hear_what_it_says(&mut self, at: SaidAt, report: Report) {
         match report {
             Report::Opened { earlier } => self.say(at, Said::Open(earlier)),
-            Report::Prompt { text } => self.prompt(at, text),
+            Report::Prompt { text, turn } => self.prompt(at, text, turn),
             Report::Words {
                 turn,
                 message,
@@ -227,6 +234,12 @@ impl Runner {
                 last,
                 left_running,
             } => self.stop(at, how, last, left_running),
+            Report::CallOver {
+                id,
+                state,
+                returned,
+            } => self.call_over(at, &ItemKey::new(id), state, returned),
+            Report::TurnOver { turn, how } => self.turn_over(at, turn.as_ref(), how),
             Report::Interrupted => self.interrupt(at),
             Report::Ends => self.gone(at),
         }
@@ -244,7 +257,49 @@ impl Runner {
         self.stands = Stands::Gone;
     }
 
+    /// The program ended in the middle of its turn.
+    pub(super) fn cut_off(&mut self, at: SaidAt) {
+        if self.last_is_open() {
+            self.queued.clear();
+            self.interrupt(at);
+        }
+    }
+
+    /// By the program's own file, which may say it before the hook does or long after.
+    fn turn_over(&mut self, at: SaidAt, named: Option<&String>, how: Ended) {
+        let is_it = |turn: &OwnTurn| {
+            turn.over.is_none()
+                && turn.began <= at
+                && (turn.named.is_none() || named.is_none() || turn.named.as_ref() == named)
+        };
+        if !self.turns.back().is_some_and(is_it) {
+            return;
+        }
+        if how == Ended::Stopped {
+            self.interrupt(at);
+        } else {
+            self.stop(at, how, None, None);
+        }
+    }
+
+    fn call_over(&mut self, at: SaidAt, id: &ItemKey, state: StepState, returned: Option<String>) {
+        self.run_on.retain(|one| one != id);
+        let open = self.steps.iter().find(|step| step.id == *id);
+        let Some((tool, agent)) = open.map(|step| (step.tool.clone(), step.agent.clone())) else {
+            return;
+        };
+        self.asks_answered_there(at, id, &tool, agent.as_deref(), state);
+        if agent.is_none() {
+            self.step_ended = self.step_ended.max(Some(at));
+        }
+        self.step_ends(at, id, state, returned);
+    }
+
     fn step_over(&mut self, at: SaidAt, id: &ItemKey, state: StepState) {
+        self.step_ends(at, id, state, None);
+    }
+
+    fn step_ends(&mut self, at: SaidAt, id: &ItemKey, state: StepState, returned: Option<String>) {
         if let Some(place) = self.steps.iter().position(|step| step.id == *id) {
             let OpenStep { id: of, turn, .. } = self.steps.remove(place);
             self.say(
@@ -254,7 +309,10 @@ impl Runner {
                     turn,
                     what: None,
                     state,
-                    detail: StepDetail::default(),
+                    detail: StepDetail {
+                        given: None,
+                        returned,
+                    },
                 },
             );
         }
@@ -264,7 +322,7 @@ impl Runner {
         self.turns.iter_mut().rfind(|turn| turn.began <= at)
     }
 
-    fn last_is_open(&self) -> bool {
+    pub(super) fn last_is_open(&self) -> bool {
         self.turns.back().is_some_and(|turn| turn.over.is_none())
     }
 
@@ -330,7 +388,12 @@ impl Runner {
         }
     }
 
-    fn prompt(&mut self, at: SaidAt, text: String) {
+    fn prompt(&mut self, at: SaidAt, text: String, named: Option<String>) {
+        let is_late = self.turns.back().is_some_and(|last| last.began > at);
+        if let Some(named) = named.filter(|_| !is_late) {
+            let turn = self.turn_by_its_name(at, named);
+            return self.person(at, key("prompt", at), Some(turn), text);
+        }
         // A turn that began without a message, right after this one was typed.
         let mut turns = self.turns.iter_mut();
         let after = turns.find(|turn| turn.began >= at);
@@ -340,7 +403,6 @@ impl Runner {
         }
         let of = key("prompt", at);
         let step_ended = self.step_ended;
-        let is_late = self.turns.back().is_some_and(|last| last.began > at);
         let turn = match self.turn_at(at) {
             Some(turn) if is_late => turn.key.clone(),
             Some(OwnTurn { over: None, .. }) => {
@@ -366,6 +428,19 @@ impl Runner {
             _ => self.begin(at, None),
         };
         self.person(at, of, Some(turn), text);
+    }
+
+    /// A message that is typed while a turn runs may be of that turn, and its name says so.
+    fn turn_by_its_name(&mut self, at: SaidAt, named: String) -> ItemKey {
+        let mut known = self.turns.iter().rev();
+        if let Some(turn) = known.find(|turn| turn.named.as_ref() == Some(&named)) {
+            return turn.key.clone();
+        }
+        let turn = self.begin(at, None);
+        if let Some(begun) = self.turns.back_mut() {
+            begun.named = Some(named);
+        }
+        turn
     }
 
     /// Those of the queue that `is_taken` picks are of `turn`.
@@ -516,13 +591,32 @@ impl Runner {
         self.say(at, step);
     }
 
-    fn stop(&mut self, at: SaidAt, how: Ended, reads: Option<String>, left_running: RunsOn) {
+    fn stop(
+        &mut self,
+        at: SaidAt,
+        how: Ended,
+        reads: Option<String>,
+        left_running: Option<RunsOn>,
+    ) {
+        let left_running = left_running.unwrap_or_else(|| self.left_running());
         let is_known = self.turn_at(at).is_some_and(|turn| match &turn.over {
             None => true,
             Some(over) => at <= over.at,
         });
         if is_known || self.begin_unasked(at).is_some() {
             self.rests(at, how, reads, left_running);
+        }
+    }
+
+    fn left_running(&mut self) -> RunsOn {
+        let open = self.steps.iter().filter(|step| step.agent.is_none());
+        self.run_on.extend(open.map(|step| step.id.clone()));
+        let too_many = self.run_on.len().saturating_sub(MOST_STEPS);
+        self.run_on.drain(..too_many);
+        if self.run_on.is_empty() {
+            RunsOn::Nothing
+        } else {
+            RunsOn::MayBe
         }
     }
 

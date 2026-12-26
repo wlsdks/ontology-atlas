@@ -1,5 +1,11 @@
-use super::Places;
-use crate::SessionName;
+use super::{Places, Report};
+use crate::{SaidAt, SessionName};
+
+/// Reads the file a program keeps of one conversation, line by line as it grows.
+pub trait FollowsRecord: Send {
+    /// What a line tells that a hook does not, and when it was written.
+    fn told_by(&mut self, line: &[u8]) -> Option<(SaidAt, Report)>;
+}
 
 /// What a program's own file holds of a conversation.
 pub struct Record<'a> {

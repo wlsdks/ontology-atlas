@@ -19,9 +19,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use agent_talk::program::{
-    AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, Handed, HookLine, HookWay,
-    InputLine, IsJudged, Named, OnAccount, Record, Report, RuledWords, SETTINGS_OF_THE_LINE,
-    SignIn, SignInSaid, TalkProgram, Tells, ToHandOver, ToolCall, ToolGiven,
+    AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HookLine,
+    HookWay, InputLine, IsJudged, Named, OnAccount, Record, Report, RuledWords,
+    SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells, ToHandOver, ToolCall, ToolGiven,
 };
 use agent_talk::{Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value};
@@ -145,6 +145,10 @@ impl TalkProgram for ClaudeCode {
 
     fn is_its_own_prompt(&self, text: &str) -> bool {
         text.trim_start().starts_with(ITS_OWN_PROMPT)
+    }
+
+    fn follows_record(&self) -> Option<Box<dyn FollowsRecord>> {
+        None
     }
 
     fn folder_of_records<'a>(&self, file: &'a Path, session: &SessionName) -> Option<&'a Path> {

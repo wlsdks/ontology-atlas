@@ -4,6 +4,8 @@
 mod called;
 mod drawn_line;
 mod handed;
+mod kept;
+mod record;
 mod report;
 mod step;
 mod toml_words;
@@ -12,11 +14,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use agent_talk::program::{
-    AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, Handed, HookLine, HookWay,
-    InputLine, IsJudged, Named, OnAccount, Record, Report, RuledWords, SETTINGS_OF_THE_LINE,
-    SignIn, SignInSaid, TalkProgram, Tells, ToHandOver, ToolCall, ToolGiven,
+    AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HookLine,
+    HookWay, InputLine, IsJudged, Named, OnAccount, Record, Report, RuledWords,
+    SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells, ToHandOver, ToolCall, ToolGiven,
 };
-use agent_talk::{Earlier, Heard, Said, SaidAt, SessionName, Step, Wanted};
+use agent_talk::{Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value, json};
 
 use crate::shell_word::ShellWord;
@@ -131,8 +133,8 @@ impl TalkProgram for Codex {
         handed::handed(&what)
     }
 
-    fn named(&self, _: &[u8]) -> Named {
-        Named::default()
+    fn named(&self, written: &[u8]) -> Named {
+        report::named(written)
     }
 
     fn report(&self, written: &[u8]) -> Option<Report> {
@@ -147,19 +149,20 @@ impl TalkProgram for Codex {
         false
     }
 
-    fn folder_of_records<'a>(&self, _: &'a Path, _: &SessionName) -> Option<&'a Path> {
-        None
+    fn follows_record(&self) -> Option<Box<dyn FollowsRecord>> {
+        Some(Box::new(record::Following::default()))
     }
 
-    fn began(&self, _: &[u8], _: &SessionName) -> Option<(String, SaidAt)> {
-        None
+    fn folder_of_records<'a>(&self, file: &'a Path, session: &SessionName) -> Option<&'a Path> {
+        record::folder_of_records(file, session)
     }
 
-    fn said_before(&self, _: &Record<'_>) -> Vec<Heard> {
-        vec![Heard {
-            at: SaidAt::epoch_micros(0),
-            said: Said::Open(Earlier::NotHeard),
-        }]
+    fn began(&self, beginning: &[u8], session: &SessionName) -> Option<(String, SaidAt)> {
+        record::began(beginning, session)
+    }
+
+    fn said_before(&self, record: &Record<'_>) -> Vec<Heard> {
+        record::said_before(record)
     }
 
     /// Its questions stand in the terminal.
