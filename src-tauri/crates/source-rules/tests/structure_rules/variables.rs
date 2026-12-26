@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 56] = [
+pub const LISTED: [(&str, &str); 57] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",
@@ -30,6 +30,10 @@ pub const LISTED: [(&str, &str); 56] = [
     (
         "APPIMAGE",
         "the AppImage file to name in an agent's settings",
+    ),
+    (
+        "ATLAS_APP_IDENTIFIER",
+        "the identifier a walk's or a trial's app is signed with instead of the product's, kept in the binary",
     ),
     (
         "ATLAS_APP_VERSION",
