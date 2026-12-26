@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { takeMoruOff } from '../map-chat-door';
 import { waitForAnimationsDone, waitForBoxStill, waitFrames } from '../settle';
 import { chooseConceptSet, grayAreaPanel, installGrayAreaHarness, openChangedPage } from './harness';
 
@@ -65,6 +66,8 @@ for (const locale of ['en', 'ko'] as const) {
     const words = wordsOf(locale);
     const name = NAMES[locale];
     await page.setViewportSize({ width: 1512, height: 900 });
+    // Moru tells of the map's own talk; off the screen, he leaves it to the toolbar.
+    await takeMoruOff(page);
     await installGrayAreaHarness(page, { locale, concept: null, runtimeIds: ['claude-acp'] });
     await page.goto(`/${locale}/topology/?guides=off&e2e=1`);
     await chooseConceptSet(page, { ...words.constellations, name }, MEMBERS[locale]);

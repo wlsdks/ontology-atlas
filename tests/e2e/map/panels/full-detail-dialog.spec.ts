@@ -164,8 +164,8 @@ test.describe("source role request", () => {
   }
 
   const REQUEST_PATTERN = new RegExp(`^${REQUEST_OPENING.replace(/[.`]/g, "\\$&")}`);
-  const sentAnything = (page: Page) =>
-    page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.some((call) => call.command === "talk_open"));
+  const sentAnything = async (page: Page) =>
+    (await page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls.map((call) => call.command))).includes("talk_open");
 
   test("a folder with no code locations hands the request to the ready in-app agent, from the panel and from full detail", async ({ page }) => {
     await installDesktopRailRuntime(page, vault, { fast: [RUNTIME], probed: [RUNTIME] }, { replaceFixture: true });

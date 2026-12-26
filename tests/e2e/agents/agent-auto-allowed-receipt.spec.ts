@@ -118,7 +118,7 @@ test('editing the question leaves the old report nowhere to land, on this agent 
   await nothingOffered();
   await pickCodex(page);
   // Codex could take a request now, so one sent on its own would have gone out.
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('library-agent-dock').getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   await nothingOffered();
   expect(await requestsSent(page, harness), 'the next agent was sent the old question').toHaveLength(1);
   expect((await harness.snapshot(page)).writes).toEqual([]);

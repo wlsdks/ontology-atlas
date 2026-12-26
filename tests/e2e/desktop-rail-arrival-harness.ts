@@ -17,6 +17,7 @@ import type { NoteVaultPick, NoteVaultScan } from "../../src/shared/lib/vault-fo
 import type { Analyses, SentLog } from "../../src/shared/contract/vault";
 import type { Failed } from "../../src/shared/lib/atlas-client/call";
 import type { OperationFakes } from "../helpers/fake-operations";
+import { fakeOperations } from "./fake-operations";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
@@ -813,7 +814,7 @@ export async function installDesktopRailRuntime(
       (window as unknown as { __lastPlaceWrites: typeof lastPlaceWrites }).__lastPlaceWrites = lastPlaceWrites;
 
       /** Counts what the arriving screen asked the native side for, per command. */
-      const calls: { command: string; at: number; view?: number; asks?: string; args?: { relativePath?: string } }[] = [];
+      const calls: { command: string; at: number; view?: number; asks?: string; args?: { relativePath?: string; probeLogin?: boolean } }[] = [];
       (window as unknown as { __nativeCalls: typeof calls }).__nativeCalls = calls;
 
       /** What the page told Rust about quitting: each change in whether words are held, and each answer. The same message carries what a closed window needs, so it also comes with neither. */
@@ -1381,11 +1382,6 @@ export async function installDesktopRailRuntime(
             return Promise.resolve(null);
           case "acp_detect_runtimes":
             return slow(input.runtimeResponses ? (args.probeLogin ? input.runtimeResponses.probed : input.runtimeResponses.fast) : []);
-          case "panel_talks":
-            return slow({ talks: [], unreadable: 0 });
-          case "talk_open":
-            // Destination-opening tests inspect the dock before any request. An unresolved opening cannot reach a provider.
-            return new Promise(() => {});
           case "discover_mcp_connectors":
             return slow({ servers: [], problems: [] });
           case "discover_source_candidates": {
@@ -1612,7 +1608,7 @@ export async function installDesktopRailRuntime(
           const view = command === "open_vault_layout" && ArrayBuffer.isView(args) ? new Uint8Array(args.buffer, args.byteOffset, 1)[0] : undefined;
           /** Which question of a command that takes several (`open_vault_validation`'s `counts`). */
           const { question, ask } = args as { question?: { ask?: string; list?: string }; ask?: { type?: string } };
-          calls.push({ command, at: Math.round(performance.now()), view, asks: question?.ask ?? question?.list ?? ask?.type, args: { relativePath: (args as { relativePath?: unknown }).relativePath as string | undefined } });
+          calls.push({ command, at: Math.round(performance.now()), view, asks: question?.ask ?? question?.list ?? ask?.type, args: { relativePath: (args as { relativePath?: unknown }).relativePath as string | undefined, probeLogin: (args as { probeLogin?: boolean }).probeLogin } });
           const handle = () => {
             const handled = nameSearch.answers(command) ? searchNames(command, args) : answer(command, args);
             // An unknown command must reject rather than hang: a pending promise would be
@@ -1667,6 +1663,7 @@ export async function installDesktopRailRuntime(
       layoutHold: FLAT_LAYOUTS,
     },
   );
+  await fakeOperations(page, { panel_talks: () => ({ talks: [], unreadable: 0 }) });
   await pickedFolderOpens(page);
   await serveProjectSource(page, options.goneCodeFolders);
 }

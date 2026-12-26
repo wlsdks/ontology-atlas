@@ -621,7 +621,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       }, 60));
       // Where no conversation or request is told here, they are those of the stub below.
       if (over && command.startsWith("task_talk") && Object.keys(talks).length === 0) return undefined;
-      if (over && command === "task_ask_answer" && asks.length === 0) return undefined;
+      if (over && command.startsWith("task_ask_") && asks.length === 0) return undefined;
       if (Object.hasOwn(streams, command)) return answer(answerStream(command as keyof StreamFakes, args as unknown as Parameters<typeof answerStream>[1]));
       if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;

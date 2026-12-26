@@ -1,5 +1,6 @@
 import { answerSourceText } from "../../answer-source-text";
 import { answerFlatLayouts } from "../../fake-layout-command";
+import { fakeOperations } from "../../fake-operations";
 import { serveOpenFolderFromReads } from "../../fake-open-folder";
 import { compileTurnFiles, installCompileTurnPlayer } from "../../../helpers/compile-turn-player";
 import type { Page } from "@playwright/test";
@@ -242,8 +243,6 @@ export async function installLocalCompileHarness(
             cliPath: detectedRuntime === 'codex-acp' ? '/opt/homebrew/bin/codex' : '/opt/homebrew/bin/claude',
             adapterPackage: detectedRuntime === 'codex-acp' ? '@agentclientprotocol/codex-acp@1.10.0' : '@agentclientprotocol/claude-agent-acp@0.75.1',
           }] : []);
-          if (command === "panel_talks") return Promise.resolve({ talks: [], unreadable: 0 });
-          if (command === "talk_open") return Promise.reject(new Error("no agent opens in the local fixture"));
           return Promise.reject(new Error(`No local Compile stub for ${command}`));
         } catch (error) {
           return Promise.reject(error);
@@ -288,6 +287,7 @@ export async function installLocalCompileHarness(
       endpoint: LOCAL_COMPILE_ENDPOINT,
     },
   );
+  await fakeOperations(page, { panel_talks: () => ({ talks: [], unreadable: 0 }) });
   await pickedFolderOpens(page);
   /* Other files make another folder, for which no turn is recorded. */
   await installCompileTurnPlayer(page, options.files || options.extraFiles ? null : "records");
