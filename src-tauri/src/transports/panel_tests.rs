@@ -1,11 +1,13 @@
 use std::sync::{Arc, LazyLock};
 
-use act_door::{CatalogueBuilder, Dispatched, Door, Failure, PanelMint, Turns};
+use std::fs;
+
+use act_door::{Door, PanelMint, Turns};
 use confined_files::fault_points::{Fault, FaultRun};
 use serde_json::json;
 
 use super::{Answer, Became, PanelTransport};
-use crate::compositions::task_asks::operations::answers_alone;
+use crate::compositions::task_asks::operations::{TalkSend, answers_alone};
 use crate::compositions::task_asks::tests::{Desk, until};
 
 /// A process has one, so the tests share it.
@@ -14,9 +16,9 @@ static MINT: LazyLock<Arc<PanelMint>> =
 
 fn panel_of(desk: &Desk) -> PanelTransport {
     let door = Door::with_log_in(desk.log(), Turns::shared_with_nobody());
-    let mut acts = CatalogueBuilder::with_door(door);
-    answers_alone(&mut acts, &desk.reads);
-    PanelTransport::new(Arc::clone(&MINT), acts.build().unwrap())
+    PanelTransport::new(Arc::clone(&MINT), door, |acts| {
+        answers_alone(acts, &desk.reads);
+    })
 }
 
 fn pressed(panel: &PanelTransport, ask: &str, answer: Answer) -> Became {
@@ -55,7 +57,10 @@ fn a_press_after_the_terminal_was_answered_sends_nothing_and_says_so() {
     for answer in [Answer::AllowOnce, Answer::Deny] {
         assert_eq!(pressed(&panel, &one, answer), Became::TooLate);
     }
-    assert!(!desk.has_answered(0) || desk.decision(0).is_null());
+    until("a hook that ended with nothing said", || {
+        desk.said_nothing(0)
+    });
+    assert!(!desk.has_answered(0));
 }
 
 #[test]
@@ -80,20 +85,46 @@ fn a_leave_waits_for_room_on_the_disk_and_a_refusal_does_not() {
 }
 
 #[test]
-fn it_can_ask_for_nothing_but_an_answer() {
+fn it_answers_nothing_but_a_plain_command() {
+    let desk = Desk::asking(&[
+        ("ExitPlanMode", json!({ "plan": "1. all" })),
+        ("Write", json!({ "file_path": "/etc/x", "content": "x" })),
+        ("WebFetch", json!({ "url": "https://example.com" })),
+        ("Bash", json!({ "command": "ls", "runAs": "root" })),
+    ]);
+    let panel = panel_of(&desk);
+    let asks = serde_json::to_value(desk.asks()).unwrap();
+    let asks = asks.as_array().unwrap();
+    assert_eq!(asks.len(), 4);
+    for (ask, answer) in asks
+        .iter()
+        .zip([Answer::AllowOnce, Answer::Deny].into_iter().cycle())
+    {
+        let id = ask["id"].as_str().unwrap();
+        assert_eq!(pressed(&panel, id, answer), Became::NotSent, "{ask}");
+    }
+    assert_eq!(desk.asks().len(), 4);
+}
+
+#[test]
+#[should_panic(expected = "the panel answers and does nothing else")]
+fn it_takes_no_other_act() {
+    let desk = Desk::asking(&[command("one")]);
+    let door = Door::with_log_in(desk.log(), Turns::shared_with_nobody());
+    PanelTransport::new(Arc::clone(&MINT), door, |acts| {
+        answers_alone(acts, &desk.reads);
+        acts.act::<TalkSend>(desk.reads.clone());
+    });
+}
+
+#[test]
+fn the_act_log_says_that_it_came_from_the_menu_bar() {
     let desk = Desk::asking(&[command("one")]);
     let panel = panel_of(&desk);
-    for name in ["talk_send", "talk_stop", "task_asks", "work_status_cleanup"] {
-        let asked = panel.acts.dispatch(&panel.mint.caller(), name, &json!({}));
-        assert!(matches!(asked, Err(Failure::UnknownOperation)), "{name}");
-    }
-    let known = panel.acts.dispatch(
-        &panel.mint.caller(),
-        super::ACT,
-        &json!({ "ask": "press", "id": "none" }),
-    );
-    assert!(!matches!(
-        known,
-        Ok(Dispatched::Pending(_)) | Err(Failure::UnknownOperation)
-    ));
+    let one = desk.id_of("one");
+    assert_eq!(pressed(&panel, &one, Answer::AllowOnce), Became::Sent);
+    let files = fs::read_dir(desk.log()).unwrap();
+    let lines = files.filter_map(|file| fs::read_to_string(file.unwrap().path()).ok());
+    let lines: String = lines.collect();
+    assert!(lines.contains(r#""from":"menu-bar""#), "{lines}");
 }

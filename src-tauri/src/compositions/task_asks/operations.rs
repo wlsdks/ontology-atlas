@@ -2,6 +2,8 @@ use super::reads::Reads;
 
 #[cfg(test)]
 mod generated_types_tests;
+#[cfg(target_os = "macos")]
+mod task_ask_answer_from_menu_bar;
 
 pub(crate) use talk_open::{
     AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector, TalkMode,
@@ -35,5 +37,6 @@ act_door::operations! {
 /// Adds the answer to a request and nothing else, for the menu bar panel.
 #[cfg(target_os = "macos")]
 pub(crate) fn answers_alone(catalogue: &mut act_door::CatalogueBuilder, reads: &Reads) {
-    catalogue.act::<task_ask_answer::TaskAskAnswer>(reads.clone());
+    let answers = task_ask_answer_from_menu_bar::FromMenuBar(reads.clone());
+    catalogue.act::<task_ask_answer::TaskAskAnswer>(answers);
 }

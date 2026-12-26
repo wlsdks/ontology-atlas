@@ -1,9 +1,11 @@
 //! Takes the person's answers from the menu bar panel. It holds the one act that answers a request
-//! and no other, so nothing else can be pressed there, whatever the panel comes to show.
+//! and no other.
 
 use std::sync::Arc;
 
-use act_door::{Catalogue, Dispatched, Failure, PanelMint};
+use act_door::{
+    Catalogue, CatalogueBuilder, Dispatched, Door, Failure, OnStep, PanelMint, RequestId,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -19,7 +21,8 @@ pub(crate) enum Answer {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Became {
     Sent,
-    /// It was answered elsewhere, or its agent waits no more. Nothing was sent.
+    /// Atlas can give it no answer any more: it is over, or stands in its terminal alone. Nothing was
+    /// sent.
     TooLate,
     /// The disk has no room for the line a leave needs. Nothing was sent.
     NotNoted,
@@ -77,14 +80,31 @@ fn without_an_ending(code: &str) -> Became {
     }
 }
 
+fn says_what_was_not_noted(request: RequestId) -> OnStep {
+    Box::new(move |step| {
+        if let Some(error) = step.disk_error() {
+            let kind = error.kind();
+            log::warn!("a line of {ACT} (request {request}) is not in the act log ({kind:?})");
+        }
+    })
+}
+
 impl PanelTransport {
-    /// The app has one panel.
-    pub(crate) fn of_the_app(acts: Catalogue) -> Self {
+    /// The app has one panel. `door` is the one every other act goes through: a second one would find
+    /// the act log taken, and quitting would not wait for it.
+    pub(crate) fn of_the_app(door: Door, register: impl FnOnce(&mut CatalogueBuilder)) -> Self {
         let mint = PanelMint::take().expect("the app installs one panel");
-        Self::new(Arc::new(mint), acts)
+        Self::new(Arc::new(mint), door, register)
     }
 
-    fn new(mint: Arc<PanelMint>, acts: Catalogue) -> Self {
+    fn new(mint: Arc<PanelMint>, door: Door, register: impl FnOnce(&mut CatalogueBuilder)) -> Self {
+        let mut acts = CatalogueBuilder::with_door(door);
+        register(&mut acts);
+        let acts = acts.build().expect("one act is named once");
+        assert!(
+            acts.names().eq([ACT]),
+            "the panel answers and does nothing else"
+        );
         Self { mint, acts }
     }
 
@@ -108,13 +128,22 @@ impl PanelTransport {
         &self,
         asked: &Value,
     ) -> Result<T, &'static str> {
-        let told = match self.acts.dispatch(&self.mint.caller(), ACT, asked) {
+        let caller = self.mint.caller();
+        let mut request = caller.request();
+        let told = match self.acts.dispatch(&caller, ACT, asked) {
             Ok(Dispatched::Pending(offer)) => offer.run().await,
-            Ok(Dispatched::Acting(press)) => press.telling(Box::new(|_| {})).run().await,
+            Ok(Dispatched::Acting(press)) => {
+                request = press.request().into();
+                press.telling(says_what_was_not_noted(request)).run().await
+            }
             Ok(_) => return Err("atlas-defect"),
             Err(refused) => Err(refused),
         };
-        let told = told.map_err(|refused: Failure| refused.code())?;
+        let told = told.map_err(|refused: Failure| {
+            let code = refused.code();
+            log::warn!("{ACT} from the menu bar (request {request}) failed with {code}");
+            code
+        })?;
         serde_json::from_str(&told.into_string()).map_err(|_| "atlas-defect")
     }
 }
