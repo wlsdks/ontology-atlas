@@ -74,6 +74,8 @@ fn a_look_around_the_project_passes() {
         "git --no-pager rev-parse --abbrev-ref HEAD",
         "git rev-parse --verify feat/x",
         "git rev-parse --short HEAD",
+        "git rev-parse 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b",
+        "git rev-parse v1-0-g5400",
         "tree -aL2 <P>",
         "ls <P> 2>&1",
         "ls ./s*",
@@ -210,6 +212,8 @@ fn anything_that_writes_runs_or_leaves_the_project_asks() {
         "git rev-parse 'HEAD^{tree}'",
         "git rev-parse 'HEAD@{1}'",
         "git rev-parse a..b",
+        "git rev-parse 5400",
+        "git rev-parse --short FEED",
         "cat <P>/src/note",
         // Words that a shell makes the path of a program or a home folder of.
         "cat =ls",

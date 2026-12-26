@@ -204,6 +204,8 @@ const GIT_REV_PARSE_FLAGS: &[&str] = &[
     "--show-cdup",
 ];
 
+const SHA1_HEX_LENGTH: usize = 40;
+
 /// Redirections a command may carry: they only drop or merge error output.
 const HARMLESS_REDIRECTS: &[&str] = &["2>/dev/null", "2>&1"];
 
@@ -457,12 +459,15 @@ fn git_read_arguments(arguments: &[Word]) -> Option<&[Word]> {
     (subcommand.text == "rev-parse" && rest.iter().all(is_allowed)).then_some(rest)
 }
 
-/// A branch, a tag or a hash as it is, with nothing that has Git walk to another object from it.
+/// A branch, a tag or a whole hash, with nothing that has Git open an object: it does so to choose between two
+/// that a shortened hash may stand for.
 fn is_plain_name(revision: &str) -> bool {
     let is_plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-');
     revision.starts_with(|c: char| c.is_ascii_alphanumeric())
         && revision.chars().all(is_plain)
         && !revision.contains("..")
+        && (revision.len() >= SHA1_HEX_LENGTH
+            || !revision.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
 
 /// Every word is judged as a path: a search pattern read as one stays inside the folder unless it
