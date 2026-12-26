@@ -27,17 +27,25 @@ pub fn run(socket: &Path) -> i32 {
     i32::from(join(joined, io::stdin(), &mut io::stdout()).is_err())
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 type Joined = std::os::unix::net::UnixStream;
-#[cfg(not(unix))]
+#[cfg(not(target_os = "macos"))]
 type Joined = std::net::TcpStream;
 
-#[cfg(unix)]
+/// The app started the agent that started this. Whatever the agent runs besides stands beside this program
+/// and not above it, so one that took the path of the socket is not listened to.
+#[cfg(target_os = "macos")]
 fn connect(socket: &Path) -> io::Result<Joined> {
-    Joined::connect(socket)
+    let joined = Joined::connect(socket)?;
+    let serves = machine_calls::macos::peers::Peer::of(&joined);
+    if serves.is_some_and(|serves| serves.started_this_one()) {
+        Ok(joined)
+    } else {
+        Err(io::ErrorKind::PermissionDenied.into())
+    }
 }
 
-#[cfg(not(unix))]
+#[cfg(not(target_os = "macos"))]
 fn connect(_socket: &Path) -> io::Result<Joined> {
     Err(io::ErrorKind::Unsupported.into())
 }
@@ -104,7 +112,7 @@ fn say_not_running(agent: impl Read, answers: &mut impl Write) -> io::Result<()>
     Ok(())
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
     use std::os::unix::net::UnixListener;
@@ -130,6 +138,27 @@ mod tests {
         join(joined, &b"{\"id\":1}\n"[..], &mut answers).unwrap();
         assert_eq!(answers, b"not a line of any protocol");
         assert_eq!(app.join().unwrap(), "{\"id\":1}\n");
+    }
+
+    #[test]
+    fn a_program_that_did_not_start_this_one_is_not_taken_for_the_app() {
+        let folder = tempfile::tempdir().unwrap();
+        let socket = folder.path().join("s");
+        // Like a script of the agent, it stands nowhere above this process.
+        let mut other = std::process::Command::new("/usr/bin/nc")
+            .arg("-lkU")
+            .arg(&socket)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        while Joined::connect(&socket).is_err() {
+            thread::yield_now();
+        }
+        let reached = reach(&socket, Duration::ZERO);
+        let _ = other.kill();
+        let _ = other.wait();
+        assert!(reached.is_err());
     }
 
     #[test]

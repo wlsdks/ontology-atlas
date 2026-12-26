@@ -66,6 +66,7 @@ mod tests {
         picks.add(AppPicked {
             app: reminders.copy.clone(),
             name: reminders.name.clone(),
+            requirement: String::new(),
             at_ms: 0,
         });
         let apps = [

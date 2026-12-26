@@ -47,7 +47,8 @@ pub fn closest_allowed_value<S: AsRef<str>>(input: &str, allowed: &[S]) -> Optio
             continue;
         }
         let units: Vec<u16> = candidate.as_ref().encode_utf16().collect();
-        let distance = strsim::generic_levenshtein(&input_units, &units);
+        let distance =
+            strsim::generic_levenshtein::<Vec<u16>, Vec<u16>, _, _>(&input_units, &units);
         if distance < best {
             nearest = Some((candidate.as_ref(), distance));
         }

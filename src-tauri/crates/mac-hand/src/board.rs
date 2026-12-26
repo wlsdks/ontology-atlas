@@ -77,6 +77,13 @@ impl Board {
         self.picks.has(app) || self.talk(of).has_grant(app)
     }
 
+    /// Empty for a copy that was not picked, and then the helper refuses it.
+    pub(crate) fn requirement_of(&self, app: &AppCopy) -> String {
+        let mut picks = self.picks.all().iter();
+        let picked = picks.find(|picked| picked.app == *app);
+        picked.map_or_else(String::new, |picked| picked.requirement.clone())
+    }
+
     fn permission(&self, app: &BundleId) -> HandPermission {
         let known = self.permissions.get(app).map(|(is, _)| *is);
         known.unwrap_or(HandPermission::Unknown)

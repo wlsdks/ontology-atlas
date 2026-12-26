@@ -45,6 +45,7 @@
   },
   "stop": "중지",
   "step": {
+    "open": "‘{part}’ 앱 실행",
     "press": "‘{part}’ 누름",
     "write": "‘{text}’ 적음",
     "set": "‘{part}’ 바꿈",

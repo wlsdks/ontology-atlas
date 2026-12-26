@@ -11,6 +11,13 @@ pub const NO_TURN: &str = "no_turn";
 const NO_TURN_MEANS: &str = "No request of the person is open in this conversation, so nothing was done. \
      Wait for what they write next.";
 
+/// The first line of the answer to a call that needed an allow of its own and had none.
+#[cfg(target_os = "macos")]
+const NOT_ALLOWED: &str = "not_allowed";
+#[cfg(target_os = "macos")]
+const NOT_ALLOWED_MEANS: &str = "The person wants to be asked before every write, and this call has no allow of \
+     theirs, so nothing was done. Call the tool again yourself: they are asked then.";
+
 /// One tool, as the agent is shown it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ToolSpec {
@@ -41,6 +48,21 @@ impl ToolAnswer {
             is_error: true,
         }
     }
+
+    pub(crate) fn not_allowed() -> Self {
+        Self {
+            text: format!("{NOT_ALLOWED}\n{NOT_ALLOWED_MEANS}"),
+            is_error: true,
+        }
+    }
+}
+
+/// A call the person, or what they set, allowed, as the agent asked for it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AllowedCall {
+    /// The agent's own number of the call, which comes with it to the door.
+    pub id: String,
+    pub call: ToolCall,
 }
 
 /// Whether the agent has given up on a call. Every clone tells of the same call.

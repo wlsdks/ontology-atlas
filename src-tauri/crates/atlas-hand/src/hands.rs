@@ -3,13 +3,14 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::mpsc::{SyncSender, sync_channel};
 
 use hand_rules::acts::{HandAct, PartRef};
 use hand_rules::names::{AppCopy, BundleId};
 use hand_rules::seen::{ActSeen, LookSeen};
 use hand_rules::wire::{Permission, Why};
+use machine_calls::process_key::StartTime;
+use machine_calls::signed_app::is_still;
 use quiet_hand::{Act, Doing, Hand, Look, Marks, Refusal, Target};
 
 use crate::progress::Progress;
@@ -22,52 +23,65 @@ pub(crate) const MARKS: &str = "marks";
 const MOST_WAITING: usize = 8;
 
 pub(crate) struct Hands {
-    by_app: HashMap<AppCopy, (i32, Hand)>,
-    halt: Arc<AtomicBool>,
-    doings: SyncSender<Doing>,
+    by_app: HashMap<AppCopy, (Process, Hand)>,
+    progress: Arc<Progress>,
+    /// The second process of this program, which draws; it is started with the first act.
+    marks: Option<Marks>,
 }
 
 impl Hands {
     pub(crate) fn new(progress: Arc<Progress>) -> Self {
-        let (doings, about_to) = sync_channel(MOST_WAITING);
-        let halt = progress.halt();
-        std::thread::spawn(move || show(&about_to, &progress));
         Self {
             by_app: HashMap::new(),
-            halt,
-            doings,
+            progress,
+            marks: None,
         }
     }
 
-    /// The running copy is asked for anew each time: an app may have ended, and another one may have its
-    /// process id now.
-    fn on(&mut self, app: &AppCopy) -> Result<&mut Hand, Why> {
+    /// The running copy is asked for anew each time: an app may have ended, and another one may run at its
+    /// path or have its process id now. It is not looked at before it is known.
+    fn on(&mut self, app: &AppCopy, requirement: &str) -> Result<&mut Hand, Why> {
         if self.permission(Some(&app.id)) != Permission::Allowed {
             return Err(Why::PermissionOff);
         }
-        let is_it = |one: &quiet_hand::App| {
-            one.path == app.path && one.bundle_id.eq_ignore_ascii_case(app.id.as_str())
-        };
-        let Some(running) = quiet_hand::running().into_iter().find(is_it) else {
-            self.by_app.remove(app);
-            return Err(Why::NotRunning);
-        };
-        if self
-            .by_app
-            .get(app)
-            .is_some_and(|(pid, _)| *pid != running.pid)
-        {
+        let known = running_as_picked(&quiet_hand::running(), app, requirement);
+        if self.by_app.get(app).map(|(process, _)| *process) != known.ok() {
             self.by_app.remove(app);
         }
+        let process = known?;
         match self.by_app.entry(app.clone()) {
             Entry::Occupied(known) => Ok(&mut known.into_mut().1),
             Entry::Vacant(place) => {
-                let mut hand = Hand::on(running.pid).map_err(|refusal| why(&refusal))?;
-                hand.halt = Arc::clone(&self.halt);
-                hand.marks = Some(self.doings.clone());
-                Ok(&mut place.insert((running.pid, hand)).1)
+                let mut hand = Hand::on(process.pid).map_err(|refusal| why(&refusal))?;
+                hand.halt = self.progress.halt();
+                Ok(&mut place.insert((process, hand)).1)
             }
         }
+    }
+}
+
+/// One run of an app: its number alone may pass to another program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Process {
+    pid: i32,
+    started: StartTime,
+}
+
+fn running_as_picked(
+    running: &[quiet_hand::App],
+    app: &AppCopy,
+    requirement: &str,
+) -> Result<Process, Why> {
+    let is_there = |one: &&quiet_hand::App| {
+        one.path == app.path && one.bundle_id.eq_ignore_ascii_case(app.id.as_str())
+    };
+    let pid = running.iter().find(is_there).ok_or(Why::NotRunning)?.pid;
+    let number = u32::try_from(pid).map_err(|_| Why::NotRunning)?;
+    let started = StartTime::of(number).map_err(|_| Why::NotRunning)?;
+    if is_still(number, started, requirement) {
+        Ok(Process { pid, started })
+    } else {
+        Err(Why::NotThePicked)
     }
 }
 
@@ -87,35 +101,41 @@ impl Apps for Hands {
         }
     }
 
-    fn look(&mut self, app: &AppCopy) -> Result<(String, LookSeen), Why> {
-        let look = self.on(app)?.look().map_err(|refusal| why(&refusal))?;
+    fn look(&mut self, app: &AppCopy, requirement: &str) -> Result<(String, LookSeen), Why> {
+        let look = self
+            .on(app, requirement)?
+            .look()
+            .map_err(|refusal| why(&refusal))?;
         Ok((quiet_hand::as_text(&look), look_seen(&look)))
     }
 
     fn act(
         &mut self,
         app: &AppCopy,
+        requirement: &str,
         act: &HandAct,
         while_in_front: bool,
     ) -> Result<(String, ActSeen), Why> {
-        let hand = self.on(app)?;
-        hand.leave_front_app_alone = !while_in_front;
-        let act = act_of(hand, act)?;
-        let done = hand.act(&act);
-        let part = |look: Option<&Look>| meant(&act, look?);
-        match done {
-            Ok(report) => {
-                let after = hand.shown();
-                let seen = act_seen(&report, after, part(after));
-                Ok((quiet_hand::report_as_text(&report), seen))
-            }
-            Err(Refusal::NotTaken { now }) => {
-                let after = hand.look().ok();
-                let seen = not_taken(&now, after.as_ref(), part(after.as_ref()));
-                Ok((String::new(), seen))
-            }
-            Err(refusal) => Err(why(&refusal)),
-        }
+        let progress = Arc::clone(&self.progress);
+        let mut marks = self.marks.take();
+        let hand = self.on(app, requirement);
+        let done = hand.and_then(|hand| {
+            hand.leave_front_app_alone = !while_in_front;
+            let draws = |doing| {
+                if marks.is_none() {
+                    marks = start_marks().ok();
+                }
+                if let Some(to) = marks.as_ref().and_then(Marks::teller) {
+                    let _ = to.try_send(doing);
+                }
+            };
+            told_as_it_goes(&progress, draws, |about_to| {
+                let hand = Told::new(hand, about_to);
+                acted(hand.0, act)
+            })
+        });
+        self.marks = marks;
+        done
     }
 
     fn in_front(&mut self) -> Vec<(BundleId, bool)> {
@@ -126,18 +146,59 @@ impl Apps for Hands {
     }
 }
 
-/// Every act tells its mark right before it touches the app, which is how a stop knows that it has gone
-/// out. The marks themselves are drawn by a second process of this program from the first act on; it
-/// ends with this thread, once the last hand is gone.
-fn show(about_to: &Receiver<Doing>, progress: &Progress) {
-    let mut marks = None;
-    for doing in about_to {
-        progress.goes_out();
-        let marks = marks.get_or_insert_with(|| start_marks().ok());
-        if let Some(to) = marks.as_ref().and_then(Marks::teller) {
-            let _ = to.try_send(doing);
+fn acted(hand: &mut Hand, act: &HandAct) -> Result<(String, ActSeen), Why> {
+    let act = act_of(hand, act)?;
+    let done = hand.act(&act);
+    let part = |look: Option<&Look>| meant(&act, look?);
+    match done {
+        Ok(report) => {
+            let after = hand.shown();
+            let seen = act_seen(&report, after, part(after));
+            Ok((quiet_hand::report_as_text(&report), seen))
         }
+        Err(Refusal::NotTaken { now }) => {
+            let after = hand.look().ok();
+            let seen = not_taken(&now, after.as_ref(), part(after.as_ref()));
+            Ok((String::new(), seen))
+        }
+        Err(refusal) => Err(why(&refusal)),
     }
+}
+
+/// A hand that tells its marks for one act. Dropped, also by a panic, it lets the listener end.
+struct Told<'a>(&'a mut Hand);
+
+impl<'a> Told<'a> {
+    fn new(hand: &'a mut Hand, about_to: SyncSender<Doing>) -> Self {
+        hand.marks = Some(about_to);
+        Self(hand)
+    }
+}
+
+impl Drop for Told<'_> {
+    fn drop(&mut self) {
+        self.0.marks = None;
+    }
+}
+
+/// Runs one act. The hand tells its mark right before it touches the app, which is how a stop and the
+/// answer know that the act has gone out, so all it told is heard before this returns. `work` lets go of
+/// what it is given.
+fn told_as_it_goes<Done>(
+    progress: &Progress,
+    mut draws: impl FnMut(Doing) + Send,
+    work: impl FnOnce(SyncSender<Doing>) -> Done,
+) -> Done {
+    let (tells, about_to) = sync_channel(MOST_WAITING);
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            for doing in about_to {
+                progress.goes_out();
+                draws(doing);
+            }
+        });
+        work(tells)
+    })
 }
 
 #[expect(
@@ -240,6 +301,7 @@ fn why(refusal: &Refusal) -> Why {
 
 #[cfg(test)]
 mod tests {
+    use machine_calls::signed_app::signed_app;
     use quiet_hand::Part;
 
     use super::*;
@@ -266,6 +328,43 @@ mod tests {
     }
 
     #[test]
+    fn a_program_that_is_not_the_picked_one_is_no_hands_to_touch() {
+        #[expect(
+            clippy::disallowed_methods,
+            clippy::disallowed_types,
+            reason = "a program of macOS stands in for the app at the picked path"
+        )]
+        let mut sleep = std::process::Command::new("/bin/sleep")
+            .arg("30")
+            .spawn()
+            .expect("it starts");
+        let of = |program: &str| {
+            let signed = signed_app(program.as_ref());
+            signed.expect("a program of macOS").requirement
+        };
+        let app = AppCopy {
+            id: BundleId::parse("com.example.app").expect("an identifier"),
+            path: "/Applications/Example.app".into(),
+        };
+        let runs = quiet_hand::App {
+            pid: i32::try_from(sleep.id()).expect("a number"),
+            name: "Example".to_owned(),
+            bundle_id: "com.example.App".to_owned(),
+            path: app.path.clone(),
+        };
+        let runs = [runs];
+        let judged = |requirement: &str| running_as_picked(&runs, &app, requirement);
+        let picked = judged(&of("/bin/sleep")).map(|process| process.pid);
+        let another = [judged(&of("/bin/cat")), judged(""), judged("no such text")];
+        let nothing = running_as_picked(&[], &app, &of("/bin/sleep"));
+        sleep.kill().expect("ends");
+        sleep.wait().expect("ended");
+        assert_eq!(picked, Ok(runs[0].pid));
+        assert_eq!(another, [Err(Why::NotThePicked); 3]);
+        assert_eq!(nothing, Err(Why::NotRunning));
+    }
+
+    #[test]
     fn a_number_that_stands_for_another_name_by_now_is_gone() {
         let look = look(&[(3, "Delete"), (4, "Delete"), (5, "Send"), (6, "4")]);
         assert_eq!(
@@ -283,6 +382,28 @@ mod tests {
             ..part("Send", Some(5))
         };
         assert_eq!(among(&look, &menu), Err(Why::Gone));
+    }
+
+    #[test]
+    fn an_act_that_fails_at_once_has_gone_out_by_the_time_it_is_answered() {
+        for act in 1..=200 {
+            let progress = Progress::default();
+            assert!(progress.begins(act));
+            let mut drawn = 0;
+            let failed = told_as_it_goes(
+                &progress,
+                |_| {
+                    std::thread::sleep(std::time::Duration::from_micros(50));
+                    drawn += 1;
+                },
+                |about_to| about_to.try_send(Doing { pid: 1, at: None }).is_ok(),
+            );
+            assert!(failed && progress.has_gone_out(act) && drawn == 1);
+        }
+        let progress = Progress::default();
+        assert!(progress.begins(1));
+        told_as_it_goes(&progress, |_| (), drop);
+        assert!(!progress.has_gone_out(1), "it told nothing");
     }
 
     #[test]

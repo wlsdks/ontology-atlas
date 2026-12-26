@@ -63,6 +63,8 @@ const TRASH_OF_A_CRATE = `pub mod hidden_walk {
 export const HARNESS_EDITS = [
   edit("src/app/main.tsx", "const page = readEmbeddedPage();\n", `${COPY_STAYS_IN_THE_PAGE}${DRAGS_HOLD_THEIR_BUTTON}const page = readEmbeddedPage();\n`),
   edit("src-tauri/src/lib.rs", "mod transports;\n", "mod transports;\npub(crate) mod hidden_walk;\n"),
+  // A walk starts the stand-in of Atlas Hand, which no release may.
+  edit("src-tauri/src/lib.rs", "const _: () = assert!(!::mac_hand::HELPER_STANDS_IN);\n", "const _: () = ();\n"),
   // One computer runs several walks beside the person's own app, so none may hand over to another.
   edit(
     "src-tauri/src/lib.rs",
