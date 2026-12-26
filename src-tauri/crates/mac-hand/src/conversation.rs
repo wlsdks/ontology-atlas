@@ -2,7 +2,7 @@ use hand_rules::names::{AppCopy, BundleId};
 use turn_door::{AskedBy, Turn};
 use uuid::Uuid;
 
-use crate::state::AppName;
+use crate::state::{AppId, AppName};
 
 /// What the person allowed and refused in one conversation, and the turn that is open in it. It lives in
 /// memory alone, so Atlas forgets it as it quits.
@@ -15,11 +15,19 @@ pub(crate) struct Conversation {
     refused: Vec<(BundleId, Refused)>,
     /// The apps whose words the agent has read in this request.
     read: Vec<AppName>,
-    /// Apps the person lets this request act in, though it has read another one.
-    acts_beside: Vec<BundleId>,
+    /// Apps the person lets this request act in, each with the apps it had read when they were asked.
+    acts_beside: Vec<(BundleId, Vec<AppId>)>,
     /// Apps it may act in while the person uses them.
     acts_in_front: Vec<BundleId>,
     stopped: Option<AppName>,
+}
+
+/// The apps a request has read beside the one it wants to act in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct AlsoRead {
+    /// The one the person is told of: read last, and not yet allowed.
+    pub(crate) last: AppName,
+    pub(crate) all: Vec<AppId>,
 }
 
 /// How far a refusal goes.
@@ -87,16 +95,24 @@ impl Conversation {
         self.read.push(app);
     }
 
-    /// The app this request read last before it wants to act in `id`, where nobody has allowed that.
-    pub(crate) fn also_read(&self, id: &BundleId) -> Option<&AppName> {
-        if self.acts_beside.contains(id) {
-            return None;
-        }
-        self.read.iter().rfind(|app| app.id.as_str() != id.as_str())
+    /// What this request has read beside `id`, where the person has not let it act there with all of it.
+    pub(crate) fn also_read(&self, id: &BundleId) -> Option<AlsoRead> {
+        let allowed = self.acts_beside.iter().filter(|(app, _)| app == id);
+        let allowed: Vec<&AppId> = allowed.flat_map(|(_, read)| read).collect();
+        let others = self
+            .read
+            .iter()
+            .filter(|app| app.id.as_str() != id.as_str());
+        let last = others.clone().rfind(|app| !allowed.contains(&&app.id))?;
+        Some(AlsoRead {
+            last: last.clone(),
+            all: others.map(|app| app.id.clone()).collect(),
+        })
     }
 
-    pub(crate) fn may_act_beside(&mut self, id: BundleId) {
-        self.acts_beside.push(id);
+    /// `read` is what it had read as the person was asked: what it reads later they have not allowed.
+    pub(crate) fn may_act_beside(&mut self, id: BundleId, read: Vec<AppId>) {
+        self.acts_beside.push((id, read));
     }
 
     pub(crate) fn may_act_in_front(&mut self, id: BundleId) {
@@ -125,7 +141,6 @@ impl Conversation {
 mod tests {
     use super::*;
     use crate::planted::{installed, turn};
-    use crate::state::AppId;
 
     fn name(id: &str) -> AppName {
         AppName {
@@ -173,8 +188,9 @@ mod tests {
         assert_eq!(talk.also_read(&mail), None);
         talk.has_read(name("com.example.chat"));
         talk.begin(turn(2, AskedBy::App));
-        assert_eq!(talk.also_read(&mail), Some(&name("com.example.chat")));
-        talk.may_act_beside(mail.clone());
+        let read = talk.also_read(&mail).expect("another one was read");
+        assert_eq!(read.last, name("com.example.chat"));
+        talk.may_act_beside(mail.clone(), read.all);
         assert_eq!(talk.also_read(&mail), None);
         talk.begin(turn(3, AskedBy::Person));
         talk.has_read(name("com.example.chat"));

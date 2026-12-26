@@ -16,9 +16,9 @@ use crate::Desk;
 use crate::agent_words::Answer;
 use crate::asks::Ask;
 use crate::board::Board;
-use crate::conversation::Refused;
+use crate::conversation::{AlsoRead, Refused};
 use crate::desk::now_ms;
-use crate::state::{AppName, HandWaits};
+use crate::state::HandWaits;
 use crate::system_calls::installed_apps::{InstalledApp, Meant, meant};
 
 const LOOK: &str = "look";
@@ -197,7 +197,7 @@ impl Desk {
         self.held(call, Code::WaitingForPerson, |board| {
             let (of, id) = (call.turn.of, &call.app.copy.id);
             let talk = board.talk(of);
-            let Some(read) = talk.also_read(id).cloned() else {
+            let Some(read) = talk.also_read(id) else {
                 return Some(Ok(()));
             };
             if talk.has_refused(id, Refused::Acts) {
@@ -246,7 +246,7 @@ pub(crate) fn is_over(board: &mut Board, turn: &Turn, cancelled: &Cancelled) -> 
     (!talk.is_open(turn.id) || cancelled.is_cancelled()).then_some(Code::NoTurn)
 }
 
-fn ask(call: &Call<'_>, also_read: Option<AppName>) -> Ask {
+fn ask(call: &Call<'_>, also_read: Option<AlsoRead>) -> Ask {
     Ask {
         id: Uuid::new_v4(),
         of: call.turn.of,

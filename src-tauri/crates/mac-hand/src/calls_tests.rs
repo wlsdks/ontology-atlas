@@ -346,6 +346,34 @@ fn a_request_that_read_one_app_is_asked_about_before_it_acts_in_another() {
     assert_eq!(desk.hand.acts(), 1);
 }
 
+/// The yes was for what could be carried over when it was given.
+#[test]
+fn an_app_read_after_the_yes_is_asked_about_anew_in_the_same_request() {
+    let chat = installed("com.example.chat", "Chat");
+    let apps = [notes(), mail(), chat];
+    let item = PlantedItem::with(apps.iter().map(picked));
+    let hand = PlantedHand::that(as_asked);
+    let desk = PlantedDesk::tried(&apps, item, hand, Duration::ZERO);
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Notes");
+    desk.looks(&turn, "Mail");
+    desk.presses(&turn, "Mail", "Send");
+    // Read while the question about Notes stands, which the answer to it does not cover.
+    desk.looks(&turn, "Chat");
+    desk.answers("this-request").expect("it is allowed");
+    assert_eq!(
+        code(&desk.presses(&turn, "Mail", "Send")),
+        "waiting_for_person"
+    );
+    assert_eq!(desk.present()["asks"][0]["alsoRead"]["name"], "Chat");
+    assert_eq!(desk.hand.acts(), 0);
+    desk.answers("this-request").expect("it is allowed");
+    assert_eq!(code(&desk.presses(&turn, "Mail", "Send")), "changed");
+    // Nothing new has been read since.
+    desk.looks(&turn, "Notes");
+    assert_eq!(code(&desk.presses(&turn, "Mail", "Send")), "changed");
+}
+
 #[test]
 fn a_question_about_one_request_goes_with_it_and_one_about_an_app_once_it_is_picked() {
     let desk = desk();
