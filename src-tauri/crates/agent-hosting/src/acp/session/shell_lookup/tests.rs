@@ -36,6 +36,8 @@ impl Project {
                 code.join("src").join("escape.txt"),
             )
             .unwrap();
+            std::os::unix::fs::symlink(code.join("deploy_key"), code.join("src").join("note"))
+                .unwrap();
             std::os::unix::fs::symlink(base.join("outside"), code.join("src").join("out")).unwrap();
         }
         let code = confined_files::verbatim::canonicalize(&code).unwrap();
@@ -70,8 +72,12 @@ fn a_look_around_the_project_passes() {
         "tree -L 2 <P>",
         "cat <P>/.github/ci.yml",
         "git --no-pager rev-parse --abbrev-ref HEAD",
-        "ls *",
+        "git rev-parse --verify feat/x",
+        "git rev-parse --short HEAD",
+        "tree -aL2 <P>",
+        "ls <P> 2>&1",
         "ls ./s*",
+        "ls s*",
         "find ./* -name x",
         "grep -n '^x=~y' <P>/src/app.js",
         "git rev-parse --show-toplevel",
@@ -184,6 +190,27 @@ fn anything_that_writes_runs_or_leaves_the_project_asks() {
         "tree *",
         "file *",
         "git rev-parse *",
+        "ls *",
+        "du [-]*",
+        // In quotes it is a name, which may be a link out of the folder.
+        "ls 2>'&1'",
+        "cat nofile 2>'&1'",
+        "ls '2>'&1",
+        "cat '2>/dev/null'",
+        "cat '2>&1'",
+        "cat \"2>&1\"",
+        // `tree` reads the letters after a value as flags of their own.
+        "tree -L1o out.txt",
+        "tree -Io zzz out.txt",
+        "tree -Po zzz out.txt",
+        // A revision that leads Git to an object it lacks, or to the index.
+        "git rev-parse :src/app.js",
+        "git rev-parse HEAD:src",
+        "git rev-parse HEAD~1",
+        "git rev-parse 'HEAD^{tree}'",
+        "git rev-parse 'HEAD@{1}'",
+        "git rev-parse a..b",
+        "cat <P>/src/note",
         // Words that a shell makes the path of a program or a home folder of.
         "cat =ls",
         "ls =ls",
