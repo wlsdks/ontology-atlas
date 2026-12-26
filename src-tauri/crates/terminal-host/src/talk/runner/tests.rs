@@ -663,6 +663,11 @@ fn the_mode_and_the_model_are_those_that_were_named_last() {
         6,
         json!({ "prompt": "d", "permission_mode": 1, "model": "m".repeat(513) }),
     );
+    // What a helper runs with is its own.
+    names(
+        7,
+        json!({ "prompt": "e", "permission_mode": "plan", "model": "haiku", "agent_id": "h1" }),
+    );
     let runs_with = &scene.talk.view().runs_with;
     assert_eq!(runs_with.mode.as_deref(), Some("default"));
     assert_eq!(runs_with.model.as_deref(), Some("opus"));

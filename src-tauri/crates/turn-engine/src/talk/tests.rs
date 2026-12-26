@@ -799,7 +799,14 @@ fn what_was_read_stays_and_what_stood_open_goes_where_another_agent_goes_on() {
     });
     before.hear(Said::Gone);
     let read = before.lines();
+    let ids = |talk: &Talk| {
+        let view = talk.view();
+        let lines = view.lines.iter().map(|line| line.id.clone());
+        let turns = view.turns.iter().map(|turn| turn.id.clone());
+        (lines.collect::<Vec<_>>(), turns.collect::<Vec<_>>())
+    };
     let mut talk = before.talk.going_on();
+    assert_eq!(ids(&talk), ids(&before.talk));
     assert!(talk.view().asks.is_empty() && talk.view().not_begun.is_none());
     assert_eq!(talk.view().hears, Hears::NotYet);
     assert_ne!(talk.view().stands, TalkStanding::Ended);
