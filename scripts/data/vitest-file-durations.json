@@ -48,7 +48,7 @@
     "contract-node:tests/contract/architecture/failure-enums.contract.test.ts": 0.555,
     "contract-node:tests/contract/architecture/feature-list.contract.test.ts": 0.655,
     "contract-node:tests/contract/architecture/layer-import-directions.contract.test.ts": 1.661,
-    "contract-node:tests/contract/architecture/page-mint-taken-once.contract.test.ts": 0.385,
+    "contract-node:tests/contract/architecture/person-mints-taken-once.contract.test.ts": 0.385,
     "contract-node:tests/contract/architecture/page-written-records.contract.test.ts": 0.953,
     "contract-node:tests/contract/architecture/platform-text-lint.contract.test.ts": 1.242,
     "contract-node:tests/contract/architecture/pure-updater.contract.test.ts": 0.082,

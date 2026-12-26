@@ -8,7 +8,7 @@ use objc2_app_kit::{NSScrollView, NSScrollerStyle};
 use objc2_foundation::{MainThreadMarker, NSRect, NSSize, NSString};
 
 use super::drawing::{self, Palette, Touched};
-use super::layout::{Name, Part};
+use super::layout::{Name, Part, Press};
 use crate::app_shell::system_calls::macos::panel::{PartView, ReadAs, Touch};
 
 /// What a view draws and why, shared with the closures the view holds.
@@ -68,16 +68,22 @@ impl Placed {
     fn is_told(&self) {
         let look = self.look.borrow();
         let part = &look.part;
+        self.view.takes_in(part.takes());
         let read_as = match (&part.press, part.unfolds) {
+            _ if matches!(part.name, Name::Card(_)) => ReadAs::Group,
             (Some(_), Some(is_unfolded)) => ReadAs::Disclosure { is_unfolded },
             (Some(_), None) => ReadAs::Button,
+            (None, _) if part.is_held => ReadAs::Button,
             (None, _) => ReadAs::Text,
         };
-        if part.name == Name::Hairline {
+        if part.name == Name::Hairline || (part.spoken.is_empty() && is_of_card(&part.name)) {
             return;
         }
         self.view
             .is_read(read_as, &part.spoken, part.help.as_deref());
+        if matches!(part.name, Name::Card(_)) || matches!(part.press, Some(Press::Answer { .. })) {
+            return;
+        }
         let is_cut = part.texts.iter().any(|text| text.words.contains('…'));
         let tip = if is_cut {
             Some(&part.spoken)
@@ -87,6 +93,10 @@ impl Placed {
         self.view
             .setToolTip(tip.map(|tip| NSString::from_str(tip)).as_deref());
     }
+}
+
+const fn is_of_card(name: &Name) -> bool {
+    matches!(name, Name::Of(..))
 }
 
 /// A view that scrolls, and what it holds.

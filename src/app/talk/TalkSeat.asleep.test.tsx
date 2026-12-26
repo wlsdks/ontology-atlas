@@ -52,6 +52,7 @@ const box = () => screen.getByTestId('acp-chat-panel').querySelector('textarea')
 const isAsked = (method: string) => bridge.sent.some((sent) => sent.method === method);
 
 afterEach(async () => {
+  vi.useRealTimers();
   await resetPanelHarness();
   keptPanels.reset();
 });
@@ -62,6 +63,15 @@ it('starts no process while the open panel is only looked at, and starts one as 
   expect(screen.getByTestId('acp-chat-says')).toHaveTextContent('folderTalk.foot.asleep');
   act(() => box().focus());
   await waitFor(() => expect(isAsked('initialize')).toBe(true));
+});
+
+it('goes on saying how to begin, with nothing to stop, however long the open panel is only looked at', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await openApp();
+  act(() => vi.advanceTimersByTime(60_000));
+  expect(screen.getByTestId('acp-chat-says')).toHaveTextContent('folderTalk.foot.asleep');
+  expect(screen.queryByTestId('acp-chat-stop-connecting')).toBeNull();
+  expect(bridge.sent).toEqual([]);
 });
 
 it('puts a pressed question in the box and leaves out what counts nothing', async () => {

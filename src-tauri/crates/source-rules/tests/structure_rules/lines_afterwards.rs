@@ -5,7 +5,7 @@ use syn::{ImplItem, Item};
 
 use crate::shipped_source::Module;
 
-const DECIDED: [(&str, &str); 3] = [
+const DECIDED: [(&str, &str); 4] = [
     (
         "REMOVES_REMADE",
         "build_output_clearing::operations::build_output_clear",
@@ -13,6 +13,10 @@ const DECIDED: [(&str, &str); 3] = [
     (
         "ONLY_TAKES_AWAY",
         "ontology_atlas::compositions::task_asks::operations::task_ask_answer",
+    ),
+    (
+        "ONLY_TAKES_AWAY",
+        "ontology_atlas::compositions::task_asks::from_menu_bar",
     ),
     (
         "ONLY_TAKES_AWAY",

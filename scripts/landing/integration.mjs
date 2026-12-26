@@ -94,7 +94,7 @@ function changedPaths(git, range) {
  */
 export function start(git, topic, { now = new Date(), exec = run } = {}) {
   const branch = integrationBranch(topic, now);
-  git.out('fetch', '--quiet', 'origin', 'main');
+  git.out('fetch', '--quiet', '--no-write-fetch-head', 'origin', 'main');
   const path = join(mainCheckout(git), '.claude', 'worktrees', `integration-${topic}`);
   git.out('worktree', 'add', '-q', '-b', branch, path, BASE);
   makeGit(path).out('push', '--quiet', '-u', 'origin', branch);
@@ -245,7 +245,7 @@ export function runIntegration(argv, { cwd = process.cwd(), io = console, exec =
     if (!title) throw new Error('usage: pnpm integration:pr -- --title="<type>: <what it does>" [--notes=<file>]');
     const branch = currentIntegration(git);
     requireClean(git);
-    git.out('fetch', '--quiet', 'origin', 'main');
+    git.out('fetch', '--quiet', '--no-write-fetch-head', 'origin', 'main');
     if (git.try('merge-base', '--is-ancestor', BASE, 'HEAD').status !== 0) {
       const merged = git.try('merge', '--no-ff', '--no-edit', BASE);
       if (merged.status !== 0) {
@@ -294,7 +294,7 @@ export function runIntegration(argv, { cwd = process.cwd(), io = console, exec =
     const integration = args.find((arg) => !arg.startsWith('--')) ?? currentIntegration(git);
     const apply = args.includes('--apply');
     const root = makeGit(mainCheckout(git));
-    root.out('fetch', '--quiet', '--prune', 'origin');
+    root.out('fetch', '--quiet', '--no-write-fetch-head', '--prune', 'origin');
     const plan = prunePlanFor(root, integration);
     if (plan.refused) {
       io.log(plan.refused);

@@ -581,7 +581,7 @@
     "sending": "正在发送…",
     "failed": "回答没有发送。请再按一次，或在终端中回答。",
     "unknown": "无法确定你的回答是否送达。请查看终端。",
-    "allowed": "已允许这一次",
+    "allowed": "已允许一次",
     "denied": "已拒绝",
     "planAllowed": "按计划进行",
     "planKept": "继续完善计划",

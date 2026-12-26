@@ -207,6 +207,88 @@ fn what_panels_ask_of<R: tauri::Runtime>(
     }
 }
 
+/// The conversations of the tasks' agents and of the panels, one set for the app.
+fn talks_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> compositions::task_asks::reads::Reads {
+    if let Some(talks) = app.try_state::<compositions::task_asks::reads::Reads>() {
+        return talks.inner().clone();
+    }
+    let talks = compositions::task_asks::reads::Reads::of(
+        app.state::<started_work::StartedWork>().inner().clone(),
+        what_panels_ask_of(app),
+    );
+    app.manage(talks.clone());
+    talks
+}
+
+/// What the agents of started tasks ask, as the menu bar takes it, and the panel's own way to answer.
+#[cfg(target_os = "macos")]
+fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTasks {
+    use app_shell::asks_of_tasks::{Answer, AsksOfTasks, Became, Request, Task, Words};
+    use atlas_contract::Operation;
+    use compositions::task_asks::from_menu_bar::answers_alone;
+    use compositions::task_asks::operations::TaskAskAnswer;
+    use transports::panel;
+
+    let door = app.state::<act_door::Door>().inner().clone();
+    let transport = Arc::new(panel::PanelTransport::of_the_app(
+        door,
+        TaskAskAnswer::NAME,
+        |acts| answers_alone(acts, &talks_of(app)),
+    ));
+    AsksOfTasks {
+        follow: |app| {
+            let work = app.state::<started_work::StartedWork>().inner().clone();
+            let asks = talks_of(app).talks.follow_asks();
+            let told = futures_util::stream::unfold((asks, work), |(mut asks, work)| async move {
+                let now = asks.next().await?;
+                let request = |ask: &compositions::task_asks::operations::TaskAsk| {
+                    let task = work.task(ask.task.0.parse().ok()?)?;
+                    Some(Request {
+                        id: ask.id.as_str().to_owned(),
+                        terminal: ask.terminal.0.clone(),
+                        asked_at: ask.asked_at,
+                        task: Arc::new(Task {
+                            id: ask.task.0.clone(),
+                            name: task.name.unwrap_or(task.title),
+                            folder: task.folder,
+                            repository: task.repository,
+                        }),
+                    })
+                };
+                let requests: Vec<Request> = now.asks.iter().filter_map(request).collect();
+                Some((requests, (asks, work)))
+            });
+            Box::pin(told)
+        },
+        words: |app, ask| {
+            talks_of(app).talks.waiting(ask, |_, ask| Words {
+                what: Arc::clone(&ask.what),
+                elsewhere: ask.elsewhere.clone(),
+            })
+        },
+        programs_in: |app, terminal| {
+            app.state::<started_work::StartedWork>()
+                .programs_in(terminal)
+        },
+        answers_for_the_person: Box::new(move |ask, answer| {
+            let transport = Arc::clone(&transport);
+            Box::pin(async move {
+                let answer = match answer {
+                    Answer::AllowOnce => panel::Answer::AllowOnce,
+                    Answer::Deny => panel::Answer::Deny,
+                };
+                match transport.answer(&ask, answer).await {
+                    panel::Became::Sent => Became::Sent,
+                    panel::Became::TooLate => Became::TooLate,
+                    panel::Became::NotNoted => Became::NotNoted,
+                    panel::Became::NotSent => Became::NotSent,
+                    panel::Became::CannotTell => Became::CannotTell,
+                }
+            })
+        }),
+    }
+}
+
 /// Every operation the app answers: one line for each family, bound to what it reads of `app`.
 fn register_operations<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -224,12 +306,7 @@ fn register_operations<R: tauri::Runtime>(
                 .clone(),
         ),
     );
-    let reads = compositions::task_asks::reads::Reads::of(
-        app.state::<started_work::StartedWork>().inner().clone(),
-        what_panels_ask_of(app),
-    );
-    app.manage(reads.clone());
-    compositions::task_asks::operations::register(catalogue, &reads);
+    compositions::task_asks::operations::register(catalogue, &talks_of(app));
     acp::operations::register(
         catalogue,
         &acp::session::hosted_agents::HostedAgents::of(app),
@@ -705,6 +782,7 @@ pub fn run() {
                         },
                         data_folder,
                     },
+                    asks_of_tasks(app.handle()),
                 );
             }
 
@@ -1095,6 +1173,7 @@ pub fn run() {
     // Before the event loop opens the window, whose page may ask at once.
     app.manage(app_shell::act_door::of(app.handle()));
     app.manage(needs_of_running(app.handle()));
+    talks_of(app.handle());
     app_shell::act_door::take_the_log(&app.state::<act_door::Door>());
     // Before the event loop starts: macOS activates the app at launch, before `setup` runs, and an
     // app that is prohibited from activating gets neither the focus nor a Dock icon.

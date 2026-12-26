@@ -680,6 +680,16 @@ impl StartedWork {
         Ok(EndAnswer::Over { still_run })
     }
 
+    /// The task as memory has it: neither Git nor the disk is asked. `None` for one that is not listed.
+    pub fn task(&self, id: Uuid) -> Option<StartedTask> {
+        self.row(id)
+    }
+
+    /// The programs that run in this terminal now, by their numbers.
+    pub fn programs_in(&self, terminal: &str) -> Vec<u32> {
+        self.host.programs_in(terminal)
+    }
+
     /// The tasks, the first started first, those of earlier runs as stopped. `Err` where Atlas runs no terminals.
     pub fn list(&self) -> Result<Vec<StartedTask>, Refusal> {
         terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
