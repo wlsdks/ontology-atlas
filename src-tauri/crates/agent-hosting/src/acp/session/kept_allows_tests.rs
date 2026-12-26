@@ -11,7 +11,7 @@ use turn_judge::Asking;
 use super::KeptAllows;
 use crate::acp::session::AcpSessions;
 use crate::acp::session::fix_scope::fixture::FixFixture;
-use crate::acp::session::registry::{HeldBy, NewSession};
+use crate::acp::session::registry::NewSession;
 use crate::acp::session::test_support::AtOnce;
 use crate::acp::session::tests::{ControlledWriter, HANG_DETECTOR, send};
 use crate::test_folder::TestFolder;
@@ -151,7 +151,6 @@ fn session_of(kept_allows: KeptAllows) -> (AcpSessions, Arc<std::sync::Mutex<Vec
         runtime_id: "claude-acp".to_string(),
         key: ProcessKey::fixture(36),
         page: sessions.page_of("main"),
-        held_by: HeldBy::Page,
         vault_root: "/vault".into(),
         fix: None,
         kept_allows,

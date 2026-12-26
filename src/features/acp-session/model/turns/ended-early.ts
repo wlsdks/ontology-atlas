@@ -29,18 +29,9 @@ export function noteEndedEarly(sessionId: string, events: readonly AcpEvent[], r
   const repeat = events.slice(0, at).filter((event) => event.kind === 'user' && event.text === asked.text).length;
   const next = events.findIndex((event, index) => index > at && event.kind === 'user');
   const hasBegun = events.slice(at + 1, next < 0 ? undefined : next).some(isWorkRow);
-  keepEndedEarly(sessionId, { text: asked.text, repeat, how, hasBegun });
+  const others = (endedIn.get(sessionId) ?? []).filter((request) => request.text !== asked.text || request.repeat !== repeat);
+  endedIn.set(sessionId, [...others, { text: asked.text, repeat, how, hasBegun }]);
 }
-
-/** The same, told by the app, which holds the conversation. What was known of that request before is replaced. */
-export function keepEndedEarly(sessionId: string, ended: EndedRequest): void {
-  const others = (endedIn.get(sessionId) ?? []).filter(({ text, repeat }) => text !== ended.text || repeat !== ended.repeat);
-  endedIn.set(sessionId, [...others, ended]);
-}
-
-/** Every request of which it is remembered, with its conversation. */
-export const endedEarlyRequests = (): Array<EndedRequest & { session: string }> =>
-  [...endedIn].flatMap(([session, requests]) => requests.map((request) => ({ ...request, session })));
 
 /** Whether the turn of the last request in `events` ended before its answer did. */
 export function lastTurnEndedEarly(sessionId: string | null, events: readonly AcpEvent[]): boolean {

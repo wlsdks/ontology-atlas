@@ -72,7 +72,7 @@ A source never states a status. It states what it saw.
 
 | Source | Reaches `agent-facts` | Level or edge | What it can say | How it fails |
 |---|---|---|---|---|
-| **Turn engine** | pushed by the conversation's actor | level | a turn is open or closed; which cards are open; the agent's program ended | not at all while the app lives; a failed conversation actor ends the conversation |
+| **Turn engine** | pushed by the conversation's owner | level | a turn is open or closed; which cards are open; the agent's program ended | not at all while the app lives; a failed owner ends the conversation |
 | **Keeper** | pushed over its link | level | alive, or the wait status | the link closes: then a probe decides |
 | **Hook words** | the terminal session's fold (core spec 3.7, kept) | edge | a reason opened or closed; a turn began or finished; a subagent started or finished | words swap, repeat or never come; no word before the folder is trusted |
 | **Session list** | the session-list lane | level | per session: process id, start time, folder, one of five states (`parse.rs:59-65`) | the call fails, times out, is switched off; the list may lag the truth by its pace (Q7) |

@@ -1,13 +1,16 @@
 ---
 title: "A request is called done only once the agent has it"
 doc_type: improvement
-status: current
+status: historical
 area: agents
 date: 2026-12-25
 result: "not measured; the crash test of every act found requests logged as done that no agent had"
 ---
 
 # A request is called done only once the agent has it
+
+**No longer in use.** On 2026-12-26 Atlas dropped the agent protocol this was built on, before the new path was on for
+anyone, and deleted it ([migration.md](../../architecture/migration.md), S16).
 
 ## The problem
 

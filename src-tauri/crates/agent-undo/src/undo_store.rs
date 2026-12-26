@@ -261,13 +261,10 @@ impl UndoStore {
         versions
     }
 
-    /// Closes every open turn of every vault under `stores_root` but those of a conversation that
-    /// `goes_on`: the page that opened them is gone, so no end will come. A store whose folder left the list meanwhile goes instead; fails
-    /// when one of those could not be deleted.
-    pub fn end_open_turns(
-        stores_root: &Path,
-        goes_on: impl Fn(&str) -> bool,
-    ) -> Result<(), UndoError> {
+    /// Closes every open turn of every vault under `stores_root`: the page that opened them is gone, so no
+    /// end will come. A store whose folder left the list meanwhile goes instead; fails when one of those
+    /// could not be deleted.
+    pub fn end_open_turns(stores_root: &Path) -> Result<(), UndoError> {
         let mut forgotten = Ok(());
         for (dir, cell) in known_under(stores_root) {
             let mut state = cell.lock();
@@ -275,10 +272,6 @@ impl UndoStore {
                 state.open = None;
                 let deleted = delete_store(&dir, &cell, state);
                 forgotten = forgotten.and(deleted);
-                continue;
-            }
-            let open = state.open.as_ref();
-            if open.is_some_and(|turn| goes_on(&turn.conversation_id)) {
                 continue;
             }
             let turn = state.open.take();
@@ -517,14 +510,6 @@ impl UndoStore {
             })
             .cloned()
             .ok_or(UndoError::NoOpenTurn)
-    }
-
-    /// Whether what is written now can be put back: another turn of the conversation, or of the vault,
-    /// may have closed this one.
-    pub fn is_turn_open(&self, conversation_id: &str, turn_id: &str) -> bool {
-        let cell = self.state();
-        let state = cell.lock();
-        Self::open_turn(&state, conversation_id, turn_id).is_ok()
     }
 
     /// Closes a write group of the open turn: the files that moved since the last scan. With

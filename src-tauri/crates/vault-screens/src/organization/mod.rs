@@ -7,7 +7,6 @@
 //! write is prepared or judged from on the folder pool, and every write goes
 //! through the path a person's save takes, checked against the text that was read.
 
-pub mod agent_write;
 pub mod flow;
 pub mod hand;
 pub mod jobs;
@@ -96,13 +95,6 @@ impl CurrentText {
                 Err(_) => Self::Unreadable(Unreadable::NotUtf8.to_string()),
             },
             Err(reason) => Self::Unreadable(reason),
-        }
-    }
-
-    fn as_text(&self) -> Option<&str> {
-        match self {
-            Self::Text(text) => Some(text),
-            Self::Absent | Self::Unreadable(_) => None,
         }
     }
 

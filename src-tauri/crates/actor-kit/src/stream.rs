@@ -107,11 +107,24 @@ impl<S: Stream> StreamOwner<S> {
     /// Folds `item` into the present and keeps it for the attachments. An item that does not write as
     /// JSON is refused, and nothing changes. A `fold` that panics ends the stream.
     pub fn publish(&self, item: S::Item) -> Result<(), Unpublished> {
+        self.tell(item, Before::Kept)
+    }
+
+    /// The same for an item that ends what one before it told: that one is kept for nobody any more, and
+    /// a reader who was not told it is told the present.
+    pub fn publish_and_forget(&self, item: S::Item) -> Result<(), Unpublished> {
+        self.tell(item, Before::Forgotten)
+    }
+
+    fn tell(&self, item: S::Item, before: Before) -> Result<(), Unpublished> {
         let text = serde_json::to_string(&item)?;
         // Declared before the lock, so the attachments wake after it is free, or poisoned.
         let _wakes = Wakes(&self.0.changed);
         let mut told = self.0.told.lock().map_err(|_| Unpublished::Ended)?;
         S::fold(Arc::make_mut(&mut told.present), item);
+        if before == Before::Forgotten {
+            told.log.forget();
+        }
         told.log.push(text.into());
         Ok(())
     }
@@ -133,6 +146,13 @@ impl<S: Stream> Drop for StreamOwner<S> {
             told.life = Life::Ended;
         }
     }
+}
+
+/// What becomes of the items before the one that is published.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Before {
+    Kept,
+    Forgotten,
 }
 
 /// Wakes every attachment as it is dropped.

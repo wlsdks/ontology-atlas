@@ -18,10 +18,30 @@ const AGENT_INSETS = 36;
 /** The narrowest window in which both panels leave the agent 80 columns of letters `cell` pixels wide. */
 export const bothStandFrom = (cell: number): number => RAIL + LIST_WIDTH + RESULT_LEAST + AGENT_COLUMNS * cell + AGENT_INSETS;
 
+/** In root letters, as each panel is drawn: the list, the result between its least and most, and the least that is read as a middle. */
+const LIST_REM = 15.5;
+const RESULT_REM = [23.75, 40] as const;
+const RESULT_SHARE = 0.28;
+const MIDDLE_REM = 36;
+
+/** How many panels stand beside a middle that can still be read. In `none` one stands only as long as the person has it open. */
+export type Room = 'both' | 'one' | 'none';
+
+export function roomIn(width: number, { cell, rem }: { cell: number; rem: number }): Room {
+  const middleBeside = (panels: number) => width - RAIL - panels;
+  const result = Math.min(Math.max(RESULT_REM[0] * rem, RESULT_SHARE * width), RESULT_REM[1] * rem);
+  if (width >= bothStandFrom(cell) && middleBeside(LIST_REM * rem + result) >= MIDDLE_REM * rem) return 'both';
+  return middleBeside(LIST_REM * rem) >= MIDDLE_REM * rem ? 'one' : 'none';
+}
+
 export const FIRST_CHOICE: PanelChoice = { wide: { list: true, result: true }, narrow: 'list' };
 
-export const openPanels = ({ wide, narrow }: PanelChoice, isWide: boolean): OpenPanels =>
-  isWide ? wide : { list: narrow === 'list', result: narrow === 'result' };
+/** `over`: the panel that was opened where there is room for none. */
+export function openPanels({ wide, narrow }: PanelChoice, room: Room, over: Panel | 'none' = 'none'): OpenPanels {
+  if (room === 'both') return wide;
+  const one = room === 'one' ? narrow : over;
+  return { list: one === 'list', result: one === 'result' };
+}
 
 /** A press on one panel's button. In a narrow window it takes the place of the other. */
 export function pressed(choice: PanelChoice, isWide: boolean, panel: Panel): PanelChoice {

@@ -33,7 +33,7 @@ slice's claim depends on either. What the base brings for this plan:
 | about 120 signatures that borrow what they only read | the moved families keep them; no slice turns a borrow back into an owned value |
 | the rule "write no comment by default" in `.claude/rules/architecture.md` | R-DOC-1 is withdrawn; R-DOC-2 binds only fields an agent reads |
 | dead page code removed (folder reads no folder reached, unused summaries) | no slice owns a path that branch deleted |
-| #4883: an API runner turn takes Ask before every write at its next write (`src/widgets/vault-agent-panel/model/use-vault-agent.ts`) | S16 keeps that behaviour in the engine and its test keeps it fixed |
+| #4883: an API runner turn takes Ask before every write at its next write (`src/widgets/vault-agent-panel/model/use-vault-agent.ts`) | kept as it is |
 
 Every owned path below existed at that commit, except the ones a slice creates, which are marked new. A slice reads its owned paths again before it starts,
 and its pull request names any that moved since.
@@ -84,10 +84,9 @@ and is already split as far as it can ship.
           │
      ┌────┴───────────────┬───────────────────────┐
      ▼                    ▼                       ▼
- S05 S31 S06 to S09    S10 S11 S12            S14 S15 S16 S17 S18
- facts, in this order  the door and acts      the turn engine
-     │                    │ (S11 needs S05)       │ (S16 and S17
-     │                    │                       │  need S10)
+ S05 S31 S06 to S09    S10 S11 S12            S14 S15 S49 S50 S52 S18
+ facts, in this order  the door and acts      the conversation in a terminal
+     │                    │ (S11 needs S05)       │
      └────────────┬───────┴───────────────────────┘
                   ▼
                  S19                  a round is paid for once (built)
@@ -102,10 +101,10 @@ S31 and S33 to S35 come before S06, and S36 and S37 after S10 (section 3, "The a
 features"). S06 stands alone; S07 and S08 are refused until a number reopens them (their entries), and
 S09 does not wait for them. S22 and S23 wait for a person who would use
 a bot, named with what they do today; the structure is complete without them.
-S49 to S51 come first of what is left of the engine: one fold for every kind of agent, used by the chat of a task and
-then by the protocol's chats. S42 to S48 then bring the conversations of every other screen to that fold: S42 first,
-S43 beside S44, S45 beside S48, then S46 and S47. S52 moves the map's chat onto the person's own program, and S18 waits
-for all of them.
+S49, S50 and S52 are what is left of the turn engine, in that order: a person's own program runs in Atlas's terminal
+and the panel draws its conversation, first in Work and then beside the map. S18 then deletes the page's client. S16, S17,
+S42 to S48 and S51 moved the agent protocol into the app's process and are dropped: the protocol leaves Atlas (decision of
+2026-12-26, `docs/records/decisions/`).
 S38 to S41 cut the app crate into its own crates and run beside every other track; each needs the one before it.
 
 The three middle tracks can run in parallel after S04, by different people or agents, with the
@@ -126,15 +125,14 @@ a slice moves it here.
 
 | State | Slices | Rules still owed |
 |---|---|---|
-| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
-| built in part | S17 | S17: R-EVT-9, R-TURN-14, R-TURN-15, I6 |
-| not started | S49 (S49a, S49b), S50, S51, S42, S43, S44, S45, S46, S47, S48, S52, S18 | S49: R-TURN-16, R-TURN-17, R-TURN-18 |
+| built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
+| built in part | S49 (S49a built, S49b not) | |
+| not started | S50, S52, S18 | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
-| dropped | S13, S24, S32 | |
+| dropped | S13, S16, S17, S24, S32, S42, S43, S44, S45, S46, S47, S48, S51 | |
 
-S15 is called built as it was cut: the parts of its entry that were not built, `turn-judge`, the actor of a
-conversation and the bound on events, go with S16. *Held* waits for a number or a person that the slice's
+S15 is called built as it was cut: `turn-judge` came after it, and the actor of a conversation was dropped with S16. *Held* waits for a number or a person that the slice's
 entry names; *refused* and *dropped* say there what would bring them back.
 
 ## 3. The slices
@@ -160,7 +158,7 @@ entry names; *refused* and *dropped* say there what would bring them back.
 | Keeps | everything, an agent's work in progress included; today the page loses the conversation on reload and an agent that asks runs on, unanswered, until quit |
 | Fails today | a test that starts two scripted agents for a window, one waiting on a request and one working, and reloads: the waiting one is ended, the working one runs on and is ended when it next asks. Today both are left (`lib.rs:282-303`) |
 | Rollback | revert |
-| Later | S16 makes the conversation survive the reload for the protocol runner, so its card can be answered again |
+| Later | S16 was to make the conversation survive the reload; it was dropped |
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
 | Size | S |
@@ -294,7 +292,7 @@ read alone would leave two copies of its rule.
 
 | | **S28f. The rounds ledger, the check result and the heartbeat** |
 |---|---|
-| Does | `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read by three fetches; a write over a newer `map-check-result.json` is refused. Adds the test "the page parses no vault file", whose exceptions were the files of S30, gone since, and the two round files, which now wait for S16; S28g takes the three others it found |
+| Does | `rounds-ledger.jsonl`, `map-check-result.json` and `agent-activity.json` are read by three fetches; a write over a newer `map-check-result.json` is refused. Adds the test "the page parses no vault file", whose exceptions were the files of S30, gone since, and the two round files, which wait for S22; S28g takes the three others it found |
 | Owns | `src-tauri/crates/vault-records/`; `src-tauri/crates/granted-vault/src/{write,newer_sidecars,save_over}.rs`; `src/entities/library-round/model/`; `src/entities/vault-session/model/agent-activity-status.ts` |
 | Needs | S28c |
 | Keeps | each file's bytes and format; the page's writes of them, until S19 and S10 |
@@ -470,7 +468,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S10. The act door and the act log; Cleanup moves onto it** |
 |---|---|
 | Does | five slices, of which A, B and C reach `main` together. **A, the door and the log** (built): the `act` kind, offer and press, the proof `Cleared`, claims, the act log with its lock and its cut, the door's codes and sentences; no shipped act. **B, crossing to the page** (built): the transport answers an act with its steps, the app holds one door, and a quit closes the door and the note writers first, then waits for both against one deadline. **C, Cleanup moves**: removal and Put back become acts, and Cleanup's own log, commands and hand-written types go. **D, a small feature may write**: a scaffold for an act, and the rule that a feature's change is one. **E, what was cut off**: the lines without an ending are read at start and said in Needs you |
-| Moved | the authority table with the cue's row and T7, T9 and T10, to the first second caller (S16, S17 or S19); a stop without a line (Q28), to the first stop that is an act (S16, S17); waiting for proof of exit, to S11; answers kept across a restart and step lines, to S19; `settled` and revisions, to S08 and S19; values inside a failure's sentence, to S12. None changes an act that is written already |
+| Moved | the authority table with the cue's row and T7, T9 and T10, to the first second caller (S17a or S22); a stop without a line (Q28), to the first stop that is an act (built for `task_ask_answer`); waiting for proof of exit, to S11; answers kept across a restart and step lines, to S19; `settled` and revisions, to S08 and S19; values inside a failure's sentence, to S12. None changes an act that is written already |
 | Cut | authority classes with their ports, `OneCall`, the input hash, a task and an inbox for the log's writer, a cut of the log while acts run, and reading `workshop-cleanup.log` into the act log: nothing ever read it |
 | Owns | `act-door`; `worktree-cleanup/src/cleanup/` |
 | Keeps | Cleanup exactly: the same dialog, the same Put back, the same ten-minute offer (Q14) |
@@ -522,14 +520,14 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S13. Consent acts: dropped** |
 |---|---|
 | Why | nothing that narrows has to pass the door. A key's removal reads the keychain back, `vault_index_forget` tells first and takes the grant away, and the switches of Running hold only memory. Wrong if a permission must be withdrawn while the act log cannot be written, and the withdrawal is itself an act |
-| Moved | removing a connector ends the conversations that hold its values: to S17, which has `agent_end`. The unrecorded stop (record D7 stands), to the first stop that is an act (S16, S17). The settings rules (R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8), to the first slice that moves a setting into Rust |
+| Moved | removing a connector ends the conversations that hold its values: to S17, which was dropped, so it waits for S52. The unrecorded stop (record D7 stands), to the first stop that is an act (built for `task_ask_answer`). The settings rules (R-CFG-1, R-CFG-4, R-CFG-5, R-CFG-8), to the first slice that moves a setting into Rust |
 
 ### The turn engine
 
 | | **S14. Goldens of the protocol client, and the wire types** |
 |---|---|
-| Does | built. Fifteen goldens hold what the page's protocol client says, hears and makes of it, each Allow it gives without a card included, against the stand-in agent and scripts. The published Rust library was measured and not adopted (assumption A5); the wire types are written by hand. **Not done:** no line comes from a running agent program, as the slice was built without anyone's login. The trial runner below records them, and `src-tauri/crates/turn-engine/tests/goldens/README.md` keeps their place |
-| Owns | new crate `turn-engine`: `tests/goldens/`, `src/protocol/wire.rs` (since S16 the crate `agent-protocol`); `tests/contract/agent-chat/agent-protocol-goldens.contract.test.ts` records the goldens |
+| Does | built. Fifteen goldens hold what the page's protocol client says, hears and makes of it, each Allow it gives without a card included, against the stand-in agent and scripts. The published Rust library was measured and not adopted (assumption A5); the wire types are written by hand. **Not done:** no line comes from a running agent program, as the slice was built without anyone's login. The trial runner below recorded them; `tests/fixtures/agent-protocol/README.md` says which are kept. The Rust types went with S16, and the goldens now hold the page's client alone, until S18 |
+| Owns | `tests/fixtures/agent-protocol/`; `tests/contract/agent-chat/agent-protocol-goldens.contract.test.ts` records the goldens |
 | Keeps | nothing changes for a person |
 | Fails today | every line of every golden parses into the Rust types and means the same when it is written back and read again. Before, no such types existed. Byte equality is not asked: the published library leaves out a value that is the default, so a line it reads right would fail. The engine keeps the raw line beside what it read, and an update of a kind it does not know is kept and shown as unknown, never refused |
 | First | before S15, a trial runner in Rust with no page, thrown away afterwards, against the real Claude and Codex adapters: cancel with a card open, cancel on a full pipe, a flood with a card open, a mandate narrowed between verify and write, and a kill followed by loading the session. It writes what those programs send as goldens. If an adapter must be named in the judge, or a cancel cannot keep the process alive, the design changes before S15 |
@@ -540,7 +538,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S15. `turn-engine` with the API runner; streams bounded by acknowledgement** |
 |---|---|
-| Does | built in two slices: the built-in agent's conversation lives in a store beside the pages, and whether an agent's write waits for a card is one rule, today in `turn-judge` (Revisions, 2026-12-24 and 2026-12-25). Not built, and needed by S16: the conversation actor; the API runner's loop behind its four traits |
+| Does | built in two slices: the built-in agent's conversation lives in a store beside the pages, and whether an agent's write waits for a card is one rule, today in `turn-judge` (Revisions, 2026-12-24 and 2026-12-25). Not built: the conversation actor; the API runner's loop behind its four traits |
 | Owns | `turn-engine`; the new crate `turn-judge`; `src-tauri/src/llm/agent_turn/` moves |
 | Keeps | every feature of the built-in agent; its existing goldens must pass unchanged |
 | Fails today | a page that stops acknowledging: the app's memory for that stream stays under Q27 and the stream restarts from a snapshot. Today the transport holds everything (N20); clearing the key or switching the connection off cancels a request on its way out and ends an API runner turn on it as interrupted (turn-engine.md 2.3.2) |
@@ -551,40 +549,24 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | On Linux, Windows | the same on all three |
 | Size | L |
 
-| | **S16. The protocol runner behind a switch; one judge** |
+| | **S16. The protocol runner behind a switch; one judge: dropped** |
 |---|---|
-| Does | the protocol runner in Rust over `AgentLink`, filled by the holder in the app process (async pipes, no dedicated thread); the judge answers every request; `request_answer` goes through the door. A switch chooses the page client or the engine per agent program |
-| Owns | `turn-engine/src/protocol/`; `turn-judge`; the new crates `agent-protocol` and `agent-programs`, brought forward from S17; `acp/session.rs` becomes the holder |
-| Needs | S10, S14, S15 |
-| Keeps | every feature: the goldens of S14 must pass on the Rust runner |
-| What cannot be read | asks, and is never allowed: a tool call that is stated and unreadable (`AskedCall::Unreadable`), and an input or any `_meta` whose read fails, as `Json::parse` does 128 levels deep or on `1e400`. An agent's `_meta` is a `Meta`, read one member at a time and without a `parse`, so nothing beside the member that decides can hide it. The runner's suite compares `allowed` against `ask` in the goldens, which S14's types leave out, and trims each word as the page's `textValue` does. For a line over 16 MiB the line reader gives its first 4 KiB to `AgentLine::too_long`: when they show a request, the runner answers that id with a refusal; when they do not, nobody can tell what waits, so the turn ends with a sentence that says the agent sent a line too long to read |
-| Fails today | the engine's suite, with no page running: a request outside the mandate is refused; a card stays open across a page reload and is answered once from either screen; the judge's automatic Allow leaves one `request_answer` line in the act log, carrying its `JudgedAllow` and with no second judge call; `get_concepts` asked on both roads (the tool server's tool behind the protocol runner's permission question, and the API runner's turn tool) gets one verdict, one judge call each; the person switches to Ask before every write in the middle of a turn, and the turn's next write gets a card, while a `JudgedAllow` made before the switch is refused at verify and its request becomes a card (today the page obeys the switch at once, `ask-permission.ts:120`, `:224`, `:234`); a narrowing between verify and do: the answer line is not written, the act settles "did not", and one card follows; a card made under the wider mandate gets no automatic answer after the narrowing; a turn after a restart starts under today's settings; Ask before every write switched on during an API runner turn narrows it at once (fixed on main by #4883, `7b27888588`, which makes each gate take a switch to on, `use-vault-agent.ts:209`; the test keeps it fixed in the engine); a conversation busy on a long write when the person narrows is narrowed at its next write and not ended; a revocation while another act holds the conversation's claim is not answered `act-busy`; a revocation with the act log unwritable runs, unrecorded, and its note line follows; each revocation of turn-engine.md 2.3.2 reaches every live turn before it returns (Q56); a vault write of the tool server reaches the judge on the first road only; a `request_answer` from the turn socket is refused even when the mandate names it. Thread count per conversation is 0 (Q17) |
-| Per program | an adapter answers three questions the recordings of both programs settle differently: does a change of mode hold for the turn that runs, does a refusal end the turn, and does the program tell when it rests (turn-engine.md 2.6). An adapter with no recording gets the careful answer |
-| Walk | each supported agent program, switch on, a full conversation with a permission card |
-| Rollback | the switch, per agent program |
-| Deletes | nothing until S18; `acp/session.rs` keeps only the holder |
-| On Linux, Windows | the same pipes on all three |
-| Size | L |
+| Was to | run the agent protocol in Rust, one actor per conversation, beside the page's client and behind the switch `conversations-in-app`. It was built, and the switch was never on for a program |
+| Dropped because | on 2026-12-26 the owner decided that the agent protocol leaves Atlas for every program, so a second way to speak it has no future (the decision fragment of that day). The crate `agent-protocol`, the engine's client, actor and fold, the app's holder, its operations and the page's `held/` are deleted; a revert of that commit brings them back |
+| Stays | `turn-judge`, asked by `agent_request_verdict` and by the built-in agent's write gate; `agent-programs`; what the real programs were seen to do ([turn-engine.md](turn-engine.md), section 2.6) |
 
-| | **S17. Agent acts** |
+| | **S17. Agent acts: dropped** |
 |---|---|
-| Does | `agent_start`, `agent_prompt`, `turn_cancel`, `agent_end` as acts; the page's lists of agent programs become generated from `agent-programs`, whose first adapters came with S16. Adds T11, and T13 for the other crates |
-| Owns | `src-tauri/src/acp/conversations/`; `agent-programs` |
-| Needs | S10, S16 |
-| Fails today | (2) the 41st hosted agent is refused by name (Q16); (3) ending an agent whose program ignores the signal answers `Unsettled` after Q22; (4) a send whose write passed its deadline mid-line is `Unsettled`, where today it is reported "not sent" (`acp/session.rs:211-219`); (6) unlist the folder during a turn: the next write there is refused, a waiting card for it is refused, and no undo store, index or hosted line for it is written again; End and dismiss of a live hosted session end its tool server and leave no line (turn-engine.md 2.3.2). Points (1) and (5) are S17a's |
-| Record | D5 (the part about a person starting and ending agents from Running) |
-| Rides on it | Running's slice 5 (end one; start one here) |
-| Rollback | revert; S16's switch still chooses the client |
-| Deletes | the page's lists of agent programs |
-| On Linux, Windows | the same on all three; Windows ends an agent at once, since it has no request a program without a window hears |
-| Size | S, for what is left |
+| Was to | make starting, asking, stopping and ending an agent acts of the door, and unlisting a folder reach its live turns |
+| Dropped because | the acts acted on conversations of S16's engine alone and went with it |
+| Stays | the page's lists of agent programs are generated from `agent-programs`, with T11 and T13. Running's "end one, start one here", and a removal that reaches a live conversation, wait for S52, whose conversation runs in a terminal |
 
 | | **S17a. The turn socket and the turn tools** |
 |---|---|
 | State | held until the first named reader: a bot's planner (S22), or a named set of facts for an agent in a conversation. No operation says today that an agent may read it, and a socket that offers nothing is a door with no use |
 | Does | the turn socket with its peer check; turn tools offered from the catalogue by the mandate (Q25); the agent's line of each failure code; the authority table by caller kind |
 | Owns | `src-tauri/src/transports/turn_socket.rs` |
-| Needs | S10, S16 |
+| Needs | S10; the turn it would read its mandate from, which S16 was to hold and S52 gives |
 | Fails today | (1) a peer that is not under the conversation's agent is refused, with the right token or without; (5) the tool server mints the request id of each forwarded call, and a reply lost on the socket is answered from the receipt by that id; every field of a turn tool's input and output has its `///` line, and each definition stays under its byte budget (R-DOC-2, R-SIZE-4) |
 | Record | D8 |
 | Rollback | revert |
@@ -597,7 +579,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Does | the foundation crate `agent-talk`, the fold `Talk` in `turn-engine` and the terminal runner in `terminal-host` (turn-engine.md 2.2). **S49a:** a task's conversation is read and its questions are answered in the panel. **S49b:** the panel sends, stops and switches to the terminal. These are slice 2 of [the task as a conversation](../specs/2026-12-25-the-task-as-a-conversation.md) |
 | Needs | slice 1 of that spec (built) |
 | Fails today | a program that Atlas only watches has no conversation: given to the engine as it is, its second message is refused and an unanswered Stop ends the person's own program |
-| Also | hooks have a way in of their own: `ask_door.rs` hears 16 at once and takes a thread for each, against Q17. A lost hook, removed one at a time from every script, gives no false claim |
+| Also | hooks have a way in of their own: `ask_door.rs` heard 16 at once and took a thread for each, against Q17; one thread hears all of them since S49a. A lost hook, removed one at a time from every script, gives no false claim |
 | Walk | a task: read, answer, refuse with a reason, answer in the terminal first, send, send while it works, Stop, switch and back; leave and come back; with the stand-in, never a signed-in program |
 | Rollback | Terminal is the only view of a task, by a switch |
 | Deletes | the way `started-work` keeps a waiting question beside the fold |
@@ -615,94 +597,45 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | On Linux, Windows | as S49 |
 | Size | M |
 
-| | **S51. The protocol's chats go through the fold** |
+| | **S51. The protocol's chats go through the fold: dropped** |
 |---|---|
-| Does | today's `Conversation` becomes the protocol runner; the turn, the cards and the judge move above the seam |
-| Needs | S49 |
-| Fails today | files of `turn-engine` that name `agent_protocol`: 29 of 38, target 0 outside the runners |
-| Also | all 53 recordings give the same rows, cards and standing when attached at each of 2,054 places |
-| Walk | the list of S16 |
-| Rollback | the switch `conversations-in-app`, or a revert |
-| Deletes | the second fold |
-| On Linux, Windows | the same on all three |
-| Size | L |
+| Was to | make the engine's `Conversation` the protocol runner of `Talk` |
+| Dropped because | the engine it moved into was dropped with S16 |
 
-| | **S42. A conversation comes back to its own seat** |
+| | **S42. A conversation comes back to its own seat: dropped** |
 |---|---|
-| Does | the fold holds its seat: a start names it, which is the panel's `keepKey`, and a page that loaded again takes back only a conversation of that seat. The panels of For you, Unknowns, Project and Teach's job talk, which have no rule of their own, move to the engine |
-| Needs | S16 switched on, S51 |
-| Fails today | two conversations of one program and one vault: the second seat that starts gets the first's (`held/conversation-calls.ts`) |
-| Walk | the map's chat at work, a reload on Unknowns, back to the map; a job talk left and opened again |
-| Rollback | the switch `conversations-in-app`, or a revert |
-| Deletes | the test for the key `map:` in `AcpChatPanel.tsx` |
-| On Linux, Windows | the same on all three |
-| Size | M |
+| Was to | let a page that loaded again take back only the conversation of its own seat, and move the panels of For you, Unknowns, Project and Teach's job talk |
+| Dropped because | the engine it moved into was dropped with S16 |
 
-| | **S43. A screen's rule is data the judge reads** |
+| | **S43. A screen's rule is data the judge reads: dropped** |
 |---|---|
-| Does | `turn-judge` holds `ScreenRule`, one case for each screen that has a rule and one file for each case, which answers: leaves it to the rest, asks, refuses, or allows. The page names a case for a turn and never composes one; a fix's case is set by the app and refused from a page. The rule reads `Wanted` of `agent-talk`, so it holds for every runner. It is asked after Atlas's own check of documents and before every general rule, reads included. First cases: the organization, the deliverables, a fix |
-| Needs | S42 |
-| Fails today | a deliverables turn that writes `deliverables/notes.md` or `wiki/x.md` is refused with no page running |
-| Walk | read the sources, find a measure, draft a deliverable and rewrite one; leave for Organization in the middle of a draft |
-| Rollback | the switch `conversations-in-app`, or a revert |
-| Deletes | `Within` and `is_on_the_organization` |
-| On Linux, Windows | the same on all three |
-| Size | M |
+| Was to | give `turn-judge` one case for each screen that has a rule, so that no page decides |
+| Dropped because | the engine it moved into was dropped with S16. The need stands: a screen's rule must reach a program in a terminal too, and S52 brings it by the hook that waits for an answer |
 
-| | **S44. Fixes run in the engine** |
+| | **S44. Fixes run in the engine: dropped** |
 |---|---|
-| Does | a start carries the fix, its worktree and the vault; a fix's turn takes no undo copy of the vault; Atlas ending a fix tells its conversation first |
-| Needs | S42 |
-| Fails today | `end_fix` leaves the conversation called broken; a fix's turn opens an undo turn on the vault |
-| Walk | fix, check, send back, Stop, Discard; twice |
-| Rollback | the switch `conversations-in-app`, or a revert |
-| Deletes | nothing |
-| On Linux, Windows | the same on all three |
-| Size | M |
+| Was to | start a fix's conversation in the engine, with its worktree and without an undo copy of the vault |
+| Dropped because | the engine it moved into was dropped with S16 |
 
-| | **S45. The library's page check is a fact of the judge** |
+| | **S45. The library's page check is a fact of the judge: dropped** |
 |---|---|
-| Does | the case `Library`: a wiki page goes without a card only if the person's mode says so, the page's check came and holds, and it is no saved answer. The mode is held in Rust, and taking it away narrows an open turn at once. A check that is late or could not be made asks |
-| Needs | S43, S44 |
-| Fails today | a page that cites a source which is not on disk goes with no page running; the mode is set to ask in the middle of a turn, and the next page goes |
-| Walk | compile, ask, check, save an answer; change the mode, then the folder, in the middle of a compile |
-| Rollback | the switch `conversations-in-app`, or a revert |
-| Deletes | nothing |
-| On Linux, Windows | the same on all three |
-| Size | M |
+| Was to | hold the library's mode in Rust and let a wiki page go only when its check came and holds |
+| Dropped because | the engine it moved into was dropped with S16 |
 
-| | **S46. A conversation nobody answers for** |
+| | **S46. A conversation nobody answers for: dropped** |
 |---|---|
-| Does | a start says who answers. When nobody does, it is held in the asking mode whatever the program says, takes no undo copy, accepts only a rule that never asks, and ends with its page. Teach's quiet turn moves |
-| Needs | S45, S48 |
-| Fails today | with nobody to answer, a read inside the vault still goes; a reload leaves the program running |
-| Walk | Teach with pasted text, stopped once |
-| Rollback | the switch `conversations-in-app`, or a revert |
-| Deletes | nothing |
-| On Linux, Windows | the same on all three |
-| Size | M |
+| Was to | say at the start who answers, and hold a conversation nobody answers for in the asking mode |
+| Dropped because | the engine it moved into was dropped with S16 |
 
-| | **S47. Rounds run in the engine** |
+| | **S47. Rounds run in the engine: dropped** |
 |---|---|
-| Does | the case `Round`: vault reads, drafts, and for a service round its named tools and `sources/`. Rust holds what a pass read and was allowed and reads each page back when its call ends. The clock, the brief, the ledger, and settling and undoing pages stay where they are (S22) |
-| Needs | S45, S46 |
-| Fails today | a round that reads the connected code folder, runs a command or calls a service it was not given is refused with no page running; two edits of one page are each judged on the other's text |
-| Walk | one round of each kind; one stopped, one through a reload, one with *Ask before every write* on |
-| Rollback | the switch `conversations-in-app`, or a revert |
-| Deletes | nothing until S18 |
-| On Linux, Windows | the same on all three |
-| Size | L |
+| Was to | run each round's turns with no page, under a rule of their own |
+| Dropped because | the engine it moved into was dropped with S16 |
 
-| | **S48. What the engine's page side borrows moves out** |
+| | **S48. What the engine's page side borrows moves out: dropped** |
 |---|---|
-| Does | files move and nothing else changes: the words of the cards, the types of a conversation, which become those of `agent-talk`, and the notice of an adapter leave the folders S18 deletes |
-| Needs | S43 |
-| Fails today | a contract test: `held/` and `index.ts` of `src/features/acp-session` import nothing S18 deletes |
-| Walk | none |
-| Rollback | the switch `conversations-in-app`, or a revert |
-| Deletes | nothing |
-| On Linux, Windows | the same on all three |
-| Size | S |
+| Was to | move the words and types that `held/` borrowed out of the folders S18 deletes |
+| Dropped because | `held/` is deleted |
 
 | | **S52. The map's chat runs the person's own program** |
 |---|---|
@@ -734,7 +667,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | Owns | `src/views/library/lib/rounds/run-claim.ts`; `started` in `rounds.json`; `cut-short` in `rounds-ledger.jsonl` |
 | Keeps | every built-in round and its ceilings; record `0e82da66` (only while the app is open); the runner, its clock and the round files' parsers in the page |
 | Moved | attempts, `standing-work`, `run-plan`, counters, the keychain generation, receipts for runs, Q20, Q42, Q51, Q52, Q54 and I15 go to the first slice of S22: a round holds no branch, attempt or session to resume. Where another file names S19 for one of these, read S22 |
-| Dropped | a clock in Rust, and the round files' parsers and writes in `vault-records`: a round's agent needs the page until S16. They come back when S16 is built, or when Atlas may run with its window closed |
+| Dropped | a clock in Rust, and the round files' parsers and writes in `vault-records`: a round's agent needs the page. They come back when Atlas may run with its window closed |
 | Rollback | revert; an older build reads the file and drops the mark |
 | Deletes | nothing |
 | On Linux, Windows | the same on all three |
@@ -753,7 +686,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S21. Hosted agents outlive the app** (not started until the trigger: the number of attempts cut by an app restart per week in a beta after S22, and what each costs to resume; the owner sets the threshold. Record D4 stays as the decision of what a keeper is) |
 |---|---|
 | Does | the door starts a keeper inside `agent_start`; at start the app finds keepers again; the quit question becomes "keep or end" |
-| Needs | S17, S20 |
+| Needs | S20, and a conversation the app holds, which S16 and S17 were to give |
 | Fails today | stop the app process during a turn with a scripted agent; a new app process attaches and the turn completes; the same after a narrowing, and the next write gets a card (turn-engine.md 2.3.1); remove a connector while the new app process reattaches, and the agent given its values, not yet proved, is ended before it is given back (R-TURN-14, turn-engine.md 2.3.2). Today every agent ends with the app (`lib.rs:691-708`) |
 | Walk | two release-signed betas: update Atlas while an agent runs; the agent keeps its privacy access and its turn completes (assumption A1) |
 | Record | D4 |
@@ -765,7 +698,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S22. Bots hand tasks to agents** |
 |---|---|
 | Does | its first slice creates `standing-work` and `run-plan`, moved from S19, and any smaller feature that starts attempts brings it: the ledger's fold is the run's state, the report queue included (`report` is an act whose effect is a ledger line); request ids carry a try; a resume is checked against its four conditions (Q42); a scripted planner and scripted agents drive the supervisor in tests. Then the bot's definition file and allowance (core spec 8); the supervisor starts task agents through the door, with admission (Q21) and every guardrail of [bot.md](bot.md), section 2.4; a run holds a lease |
-| Needs | S10, S12, S17 |
+| Needs | S10, S12, and a task's agent that the app starts and asks: S52 |
 | Fails today | the first slice: (1) a scripted run of one task, aborted after each of the eleven steps of [detail/crash-table.md](detail/crash-table.md) 2 in turn, then a second app program on the same app data and vault: for every crash point the scripted agent-program port starts at most one agent for attempt n across both programs; after a crash at steps 4 to 9 the second program calls the receipt query for that id and never sends it; after a crash at steps 8 or 9 the ledger gains "started" from the receipt; (2) stop it mid-attempt: the attempt is interrupted and resumed on the same branch, and is not counted as failed; (3) a scripted planner that asks for one attempt beyond Q20 is refused (I15); (4) stop the app after a task agent's report was answered "received": after restart the report is in the queue; (5) an attempt is not resumed while its old agent has no exit proof, and one resume past Q42 counts the attempt as failed; (6) a power cut simulated by dropping every unflushed line after step 11: the run does not pause with "changed outside Atlas"; (7) a power cut between steps 5 and 8: at most one agent alive and two started in total, under two attempt ids, and the first is shown as "ended with the machine; whether it started is not known", never "did not start" ([detail/crash-table.md](detail/crash-table.md) 3); (8) the restart guard restarts the supervisor while its `agent_start` waits on a card: the query answers `Waiting`, no second card is made, and the person's press starts the agent under the reserved id (crash-table 3.1); (9) the counters file is put back from a copy taken before the run: the run pauses and reserves nothing; a crash between the keychain write and the file does the same; (10) narrow the setting, then resume an interrupted attempt: the resumed agent's next write gets a card (turn-engine.md 2.3.1). Then, on the fleet fixture with a scripted planner: Q20 holds; the breaker opens after the third failed attempt and no operation closes it; with an empty report queue no model is called; the restart guard restarts the supervisor and each task agent's mandate is as it was (turn-engine.md 2.3.1); withdraw the bot during a live run: no step is reserved after it, a task agent's next write gets a card, the run's waiting cards are refused, and no due run starts (R-BOT-5, turn-engine.md 2.3.2) |
 | Record | D3 (decided). D5 as decided keeps today's scope, so in this slice every act a run asks for but a vault Markdown write is a card. Widening a cell needs a record of its own, decided when this slice is built |
 | Rollback | bots are off unless a person allows one; revert |
@@ -786,7 +719,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S24. The fleet gate** (dropped as a slice) |
 |---|---|
 | Dropped | its own probe, a planted second process listing per round, already fails two tests of `machine-facts`, which ask for exactly one, so a round that lists nothing fails too. What no test counts yet (Git at 50 worktrees, the fact sheet's bytes, keepers) belongs to S07, S08 and S20, and each brings its count |
-| Comes back | with the first slice that runs agents with no page (S16) or a keeper (S20) |
+| Comes back | with the first slice that runs agents with no page or a keeper (S20) |
 
 ### The app crate, and small features
 
@@ -975,7 +908,7 @@ The Running spec's build order is unchanged. Each of its slices now names what i
 | 2. Every agent on this Mac | S08, refused for now |
 | 3. Jobs and the computer: ports, Stop | S11 |
 | 4. Worktrees managed | S12 |
-| 5. Manage agents: end one, start one here | S17 |
+| 5. Manage agents: end one, start one here | S52 |
 | 6. Review one unmerged branch | S12 (a fetch) |
 | 7. Programs no agent started; a second agent program's records | S09 (an adapter) |
 
@@ -993,19 +926,30 @@ pass the door (S10).
 | I3 | S04 |
 | I10 | S05a for every fetch, S05c for the service crates |
 | I1, I17 | S05c for the process list and the service crates; I1 for load S05d; the clock port of I17 comes with the first part that must see a sleep |
-| I16 | the first slice with an inbox, S16 |
+| I16 | the first owner that folds observations |
 | I7, I9 | S08, if it is reopened |
 | I4 | S09, for the roll of agents and the session lists |
-| I11 | S04 (the list and its inventory test), S25 (T22 for the files it owns), S29 (the owners it left); the two round files with S16 |
+| I11 | S04 (the list and its inventory test), S25 (T22 for the files it owns), S29 (the owners it left); the two round files with S22 |
 | I5, I6 | S10 |
 | I14 | S17a, with the second kind of caller |
 | I2 | S10 (Cleanup), S11 (a dev server's stop) and S12 (a fix's worktree) for what has no way back; S36 for the turns of Git; a person's file states what it replaces today |
-| I8 | S16, complete at S18 |
+| I8 | `turn-judge`, complete at S18 |
 | I15 | S22 |
 | I12 | S20 |
 
 ## Revisions
 
+- 2026-12-26: S16, S17, S42 to S48 and S51 are dropped, and what S16 and S17 built is deleted, with the crate
+  `agent-protocol`. The owner decided that the agent protocol leaves Atlas for every program, Codex included, and that no
+  switch and no second path stays. The switch had been on for no program, so no person sees a difference. The entry
+  of S18 still names S16's switch and S42 to S48: read there "the page's client goes once S52 has replaced it".
+  Two things the engine was to bring have no owner now: a conversation that outlives a reload (S52), and what a person
+  takes away reaching a turn that runs (R-TURN-14, R-TURN-15, S52).
+- 2026-12-26: S49a is built. The settings file of a run names twelve hooks, one thread hears them for every terminal, and a
+  task's agents have a conversation each, streamed as `task_talk`. A question's answer goes through the fold, and a full disk
+  lets no leave go. `StopFailure` joined the hooks, since a turn that failed read as unknown without it. Every report of the
+  made-up task was lost and was heard late in turn: no run claims something false. Two losses at once were not tried, and
+  no real Claude Code was started. S49b still owes sending a message, Stop and the terminal's switch.
 - 2026-12-26: S49 to S52 are planned and come before S42. The seam between a conversation and its runner was built twice and
   measured (decision `0dfee3d5`). Of a task with 9 true rows, the terminal posing as a program of the protocol
   showed 4 and the fold 9; with one hook lost, 5 of 17 runs claimed something false, against none. turn-engine.md 2.2 had said

@@ -9,8 +9,7 @@ use std::collections::HashSet;
 use std::fmt::Write;
 use std::path::Path;
 
-use agent_programs::{ModeKind, ModeNews, OpensIn, PROGRAMS, Program, RunningTurn, SignsIn};
-use agent_protocol::{ModeChoice, ModeId};
+use agent_programs::{ModeNews, OpensIn, PROGRAMS, Program, RunningTurn, SignsIn};
 use serde_json::{Value, json};
 
 const GENERATED: &str = "src/shared/contract/agent-programs.ts";
@@ -18,13 +17,7 @@ const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tau
 
 /// The part and the case, for each promise a program's file breaks.
 fn broken(program: &Program) -> Vec<&'static str> {
-    let adapter = &program.adapter;
-    let kind = |mode: &str| {
-        let offered: Vec<ModeChoice> =
-            serde_json::from_str(&json!([{ "id": mode }]).to_string()).expect("a list of modes");
-        adapter.modes.kind(&offered, &ModeId::new(mode))
-    };
-    let is_held_by_its_mode = adapter.opens_in == OpensIn::AskingMode;
+    let is_held_by_its_mode = program.opens_in == OpensIn::AskingMode;
     let terminal = match program.signs_in {
         SignsIn::InAtlas => program.command,
         SignsIn::InATerminal(command) => command,
@@ -36,29 +29,22 @@ fn broken(program: &Program) -> Vec<&'static str> {
         }
     };
     holds(
-        adapter
-            .asking_mode
-            .is_some_and(|mode| kind(mode) == ModeKind::Asks),
-        "conversation: the mode Atlas sets is not one that was measured to ask",
-    );
-    holds(
         is_held_by_its_mode || program.settings_make_it_ask,
         "conversation: neither its settings nor its mode make it ask",
-    );
-    holds(
-        adapter
-            .modes
-            .never_asks
-            .iter()
-            .all(|mode| kind(mode) == ModeKind::NeverAsks),
-        "conversation: a mode both asks and never asks",
     );
     holds(
         terminal.split(' ').next() == Some(program.command),
         "sign-in: it signs in by another program",
     );
     holds(
-        ![program.id, program.name, program.provider, program.command].contains(&""),
+        ![
+            program.id,
+            program.name,
+            program.provider,
+            program.command,
+            program.asking_mode,
+        ]
+        .contains(&""),
         "names: one is empty",
     );
     broken
@@ -77,12 +63,10 @@ fn every_program_keeps_what_atlas_counts_on() {
 fn a_program_that_nothing_makes_ask_is_refused() {
     let mut program = PROGRAMS[0];
     program.settings_make_it_ask = false;
-    program.adapter.asking_mode = Some("bypassPermissions");
-    assert_eq!(broken(&program).len(), 2);
+    assert_eq!(broken(&program).len(), 1);
 }
 
 fn row(program: &Program) -> Value {
-    let adapter = &program.adapter;
     json!({
         "id": program.id,
         "name": program.name,
@@ -95,10 +79,10 @@ fn row(program: &Program) -> Value {
         },
         "settingsMakeItAsk": program.settings_make_it_ask,
         "readsServersFrom": program.reads_servers_from,
-        "askingMode": adapter.asking_mode,
-        "opensInAskingMode": adapter.opens_in == OpensIn::AskingMode,
-        "tellsModeChangesFirst": adapter.modes.news == ModeNews::BeforeTheAnswer,
-        "asksInARunningTurn": adapter.running_turn == RunningTurn::AsksFromNowOn,
+        "askingMode": program.asking_mode,
+        "opensInAskingMode": program.opens_in == OpensIn::AskingMode,
+        "tellsModeChangesFirst": program.mode_news == ModeNews::BeforeTheAnswer,
+        "asksInARunningTurn": program.running_turn == RunningTurn::AsksFromNowOn,
     })
 }
 

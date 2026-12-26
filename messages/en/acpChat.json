@@ -407,14 +407,6 @@
       "hint": "Agent setup shows what state this agent is in. The button below opens it.",
       "door": "Open Agent setup"
     },
-    "stillRuns": {
-      "title": "The agent has not ended yet",
-      "hint": "Atlas asked it to end and cannot tell that it did, so it starts no other beside it. Press \"Try again\" below to end it at once."
-    },
-    "tooMany": {
-      "title": "Forty agents already run in Atlas",
-      "hint": "That is as many as Atlas keeps running at once. End a chat you no longer need, then press \"Try again\" below."
-    },
     "network": {
       "title": "Cannot connect to the network",
       "hint": "Check your internet connection, then press \"Try again\" below. Reading and editing the map works offline."

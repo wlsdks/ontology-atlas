@@ -116,10 +116,7 @@ version = "0.1.0"
 dependencies = [
  "act-door",
  "actor-kit",
- "agent-programs",
- "agent-protocol",
  "agent-setup",
- "agent-undo",
  "atlas-contract",
  "command-pool",
  "confined-files",
@@ -137,14 +134,11 @@ dependencies = [
  "serde_json",
  "tauri",
  "tempfile",
- "test-acts",
  "test-folder",
  "test-git-settings",
  "tokio",
  "ts-rs",
- "turn-engine",
  "turn-judge",
- "uuid",
  "vault-index",
  "workarounds",
 ]
@@ -153,21 +147,7 @@ dependencies = [
 name = "agent-programs"
 version = "0.1.0"
 dependencies = [
- "agent-protocol",
- "atlas-contract",
  "serde_json",
- "turn-judge",
-]
-
-[[package]]
-name = "agent-protocol"
-version = "0.1.0"
-dependencies = [
- "atlas-contract",
- "proptest",
- "serde",
- "serde_json",
- "whole-characters",
 ]
 
 [[package]]
@@ -205,6 +185,13 @@ dependencies = [
  "turn-judge",
  "vault-document",
  "vault-index",
+]
+
+[[package]]
+name = "agent-talk"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
 ]
 
 [[package]]
@@ -4751,8 +4738,8 @@ dependencies = [
  "agent-accounts",
  "agent-harness",
  "agent-hosting",
- "agent-protocol",
  "agent-setup",
+ "agent-talk",
  "answer-format",
  "atlas-contract",
  "automations",
@@ -4825,7 +4812,6 @@ dependencies = [
  "tower-watch",
  "ts-rs",
  "turn-engine",
- "turn-judge",
  "unicode-segmentation",
  "url",
  "uuid",
@@ -6537,6 +6523,7 @@ version = "0.1.0"
 dependencies = [
  "act-door",
  "agent-accounts",
+ "agent-talk",
  "atlas-contract",
  "confined-files",
  "hardened-git",
@@ -7241,6 +7228,9 @@ dependencies = [
 name = "terminal-host"
 version = "0.1.0"
 dependencies = [
+ "agent-talk",
+ "atlas-contract",
+ "confined-files",
  "icu_normalizer",
  "libc",
  "machine-calls",
@@ -7249,6 +7239,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "turn-engine",
  "uuid",
 ]
 
@@ -7816,15 +7807,9 @@ dependencies = [
 name = "turn-engine"
 version = "0.1.0"
 dependencies = [
- "actor-kit",
- "agent-programs",
- "agent-protocol",
+ "agent-talk",
  "atlas-contract",
- "iso-time",
- "serde",
  "serde_json",
- "tokio",
- "turn-judge",
 ]
 
 [[package]]
@@ -7836,7 +7821,6 @@ dependencies = [
  "confined-files",
  "serde",
  "serde_json",
- "sha2",
 ]
 
 [[package]]
@@ -8147,7 +8131,6 @@ dependencies = [
  "test-git-settings",
  "tokio",
  "ts-rs",
- "turn-judge",
  "uuid",
  "vault-document",
  "vault-edit",

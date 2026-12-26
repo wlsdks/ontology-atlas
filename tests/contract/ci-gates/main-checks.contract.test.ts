@@ -22,7 +22,7 @@ type Workflow = {
 };
 const source = read("main-checks.yml");
 const workflow = parse(source) as Workflow;
-const STARTED = ["checks.yml", "windows-beta-check.yml", "deploy-pages.yml", "dependency-audit.yml", "acp-registry.yml"];
+const STARTED = ["checks.yml", "windows-beta-check.yml", "deploy-pages.yml", "dependency-audit.yml"];
 
 const HEAD = "a".repeat(40);
 const OLDER = "b".repeat(40);

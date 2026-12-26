@@ -30,12 +30,14 @@ export interface OpenFileParts {
   panelRef: RefObject<HTMLElement | null>;
   /** Has the keyboard after the file where the row is not there. */
   nameRef: RefObject<HTMLElement | null>;
+  /** The agent's conversation stands in place of its terminal. */
+  isInTalk: boolean;
 }
 
 const NO_FOLDS: readonly LineRange[] = [];
 
 /** The file a person reads over the agent's terminal: which, whether it may stand there, and who has the keyboard. */
-export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRef, nameRef }: OpenFileParts) {
+export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRef, nameRef, isInTalk }: OpenFileParts) {
   const kept = useSyncExternalStore(keptFiles.subscribe, keptFiles.read, keptFiles.read);
   const id = task?.id ?? '';
   const terminalId = task && holdsTerminal(task) ? agentTerminalOf(task)!.id : null;
@@ -109,7 +111,7 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
     const to = keyboardAfterClosing(doesRest);
     const row = path === null ? null : panelRef.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"] button`);
     apply({ is: 'close' });
-    if (to === 'terminal' && terminalId !== null) desk.terminal(terminalId).focus();
+    if (to === 'terminal' && terminalId !== null && !isInTalk) desk.terminal(terminalId).focus();
     else (row ?? nameRef.current)?.focus();
   };
   const step = (to: 'before' | 'after') => {
@@ -143,8 +145,8 @@ export function useOpenFile({ task, agent, desk, enterAtMs, list, paths, panelRe
   };
   const onFocusMoved = (target: Element) => {
     if (target.closest('[data-open-file]')) return setAt({ place: 'file', isTypingInSight: true });
-    // An answer is written over the terminal, and none of it is typed there.
-    const terminal = target.closest('[data-work-ask]') ? null : (target.closest<HTMLElement>('[data-terminal]')?.dataset.terminal ?? null);
+    // An answer is written over the terminal, and none of it is typed there; nor is anything in the conversation.
+    const terminal = target.closest('[data-work-ask], [data-work-talk]') ? null : (target.closest<HTMLElement>('[data-terminal]')?.dataset.terminal ?? null);
     // The find bar takes letters too, and stands where the file does.
     setAt({ place: terminal, isTypingInSight: terminal !== terminalId || (target.closest('.xterm') !== null && !hidesCursor()) });
   };

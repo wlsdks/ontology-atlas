@@ -206,8 +206,8 @@ where that service's published brand guideline was read and permits monochrome
 use to show an integration; every other row falls back to a generic connector
 glyph. \`docs/features/agents.md\` owns that rule and names which services have been
 checked. The ACP runtime icons under \`public/acp-icons/\` are the 16x16 monochrome
-SVGs the ACP registry itself publishes for this purpose, fetched at build time by
-\`pnpm acp:registry\`, so no brand colour enters the application.
+SVGs the ACP registry itself publishes for this purpose, committed as received, so no brand
+colour enters the application.
 
 CC0 on an icon set waives copyright, not trademark. Do not read a permissive
 icon licence as permission to wear a mark.

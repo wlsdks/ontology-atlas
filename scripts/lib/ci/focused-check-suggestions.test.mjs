@@ -450,26 +450,6 @@ describe('focused check suggestions', () => {
     );
   });
 
-  it('asks the outside ACP registry only for a change that refreshes it', () => {
-    const subjects = [
-      'scripts/registry-snapshots/build-acp-registry.mjs',
-      'scripts/registry-snapshots/build-acp-registry.test.mjs',
-      'src-tauri/crates/agent-setup/src/acp-registry.json',
-    ];
-    for (const subject of subjects) {
-      assert.ok(
-        commandNames(suggestFocusedChecks([subject])).includes('pnpm acp:registry:check'),
-        `${subject} must recommend the ACP registry check`,
-      );
-    }
-    for (const other of ['src-tauri/crates/agent-hosting/src/acp.rs', 'src-tauri/crates/agent-setup/src/isolation.rs', '.github/workflows/release-macos.yml', 'src/views/home/ui/HomePage.tsx']) {
-      assert.ok(
-        !commandNames(suggestFocusedChecks([other])).includes('pnpm acp:registry:check'),
-        `${other} must not fail because someone else published a version`,
-      );
-    }
-  });
-
   it('suggests desktop readiness checks for macOS desktop distribution files', () => {
     const result = suggestFocusedChecks([
       'scripts/desktop/check-desktop-readiness.mjs',

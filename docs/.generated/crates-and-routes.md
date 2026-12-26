@@ -12,7 +12,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `act-door` | foundation | shared | The catalogue of operations, the one dispatcher that answers every caller from it, and the door every change passes |
 | `actor-kit` | foundation | shared | What long-lived and waiting work is built from: where work that waits runs and what a quit waits for, the slots that bound how much of it runs at once, the lane that reads one source for everyone who asks, and the stream that tells what one owner holds to each who attached |
 | `agent-accounts` | foundation | hosted-sessions | Which folder a person's Claude account lives in, and which account each project opens on |
-| `agent-protocol` | foundation | shared | The lines Atlas and an agent program send each other: what each says and how a line is read |
+| `agent-talk` | foundation | shared | What whoever runs an agent says of it to its conversation, and what it is told to do |
 | `agent-undo` | foundation | record | Copies of a vault's Markdown taken as an agent turn starts, so the person can put back what the turn changed without Git |
 | `answer-format` | foundation | shared | Text as agents read it from the JavaScript server: UTF-16 length and cuts, whitespace and number text |
 | `atlas-contract` | foundation | shared | The words every crate shares about an operation: its kinds, who answers them and its failure codes |
@@ -35,7 +35,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `whole-characters` | foundation | shared | JSON a JavaScript program wrote, with half of a UTF-16 pair read as U+FFFD |
 | `wire-shape` | foundation | shared | The attributes that spell a type for the wire, refuse a shape the page could misread, and list the codes of a failure |
 | `agent-file-scan` | rule | harness | Which of a repository's agent files Atlas may read, the part of each it keeps, and what one pass over them finds |
-| `agent-programs` | rule | agent-setup | What each agent program does its own way: one file a program, one list, and careful answers for a program nobody recorded |
+| `agent-programs` | rule | agent-setup | What each agent program does its own way: one file a program and one list |
 | `analysis-archive-format` | rule | connected-source | The analysis records of a vault: where they are kept, what a record file is called and the one reader of their format |
 | `automation-flow` | rule | standing-work | An automation as a Markdown file: its blocks, the lines between them and the AI steps' instructions; the judge every writer passes, the layout order, the parts of its sentence and the writer |
 | `build-depth` | rule | connected-source | What a first map still lacks against the code it describes: rules without read lines, dependencies both ways, and the cites a node makes |
@@ -72,9 +72,9 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `worktree-conflicts` | rule | repository | Which branches open in a repository's worktrees collide when Git merges them, and the lines each side changed |
 | `machine-facts` | service | machine | What Atlas holds of this computer: which of the person's processes run and what they spend, each read once for everyone who asks |
 | `tower-watch` | service | hosted-sessions | Keeps the control tower's answer true with nobody asking: which project each session belongs to, when to look, and what a look told |
-| `turn-engine` | service | conversations | Every conversation with an agent and its turns: the agent protocol, and the state of a conversation |
+| `turn-engine` | service | conversations | The one conversation a page draws of an agent in a terminal: its turns, their steps and what waits for the person |
 | `agent-harness` | area | harness | What instructs a person's agents: their settings from every scope, the files a repository gives them, and the habit notes kept in their memory |
-| `agent-hosting` | area | hosted-sessions | Speaking with the agent programs Atlas hosts: starting them, judging what they ask and holding the conversations |
+| `agent-hosting` | area | hosted-sessions | Speaking with the agent programs Atlas hosts: starting them, passing on what they say and judging what they ask |
 | `agent-setup` | area | hosted-sessions | Having an agent program ready: finding, installing, signing in and launching it, and the servers it is handed |
 | `agents-at-work` | area | hosted-sessions | Which agents work in which folder, and what every part of the Work screen asks first: the repository a person granted, its worktrees as Git lists them, and this computer |
 | `automations` | area | standing-work | What runs on the open folder by a schedule: its automation files, the ready-made ones, and the nightly check of its map |

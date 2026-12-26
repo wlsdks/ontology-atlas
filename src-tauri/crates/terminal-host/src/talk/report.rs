@@ -1,0 +1,117 @@
+//! One report of a hook as Claude Code writes it (2.1.358; <https://code.claude.com/docs/en/hooks>).
+//! What it holds beside these fields is not read.
+
+use serde::Deserialize;
+use serde_json::{Map, Value};
+
+/// Of a tool, an agent, a turn or a message. A longer one is a form this does not know.
+const LONGEST_NAME: usize = 512;
+const LONGEST_FOLDER: usize = 4 * 1024;
+
+#[derive(Deserialize)]
+#[serde(tag = "hook_event_name")]
+pub(super) enum Report {
+    SessionStart {
+        source: Option<String>,
+    },
+    UserPromptSubmit {
+        prompt: String,
+    },
+    MessageDisplay {
+        turn_id: String,
+        message_id: String,
+        index: u32,
+        r#final: bool,
+        delta: String,
+    },
+    PreToolUse(ToolCall),
+    PostToolUse(ToolCall),
+    PostToolUseFailure(ToolCall),
+    PermissionRequest(Request),
+    Notification {
+        notification_type: Option<String>,
+    },
+    Stop {
+        last_assistant_message: Option<String>,
+        background_tasks: Option<Vec<Value>>,
+    },
+    /// Its `last_assistant_message` is the text of the failure, and no words of the agent.
+    StopFailure {
+        error: Option<String>,
+    },
+    Interrupt {},
+    SessionEnd {},
+}
+
+#[derive(Deserialize)]
+pub(super) struct ToolCall {
+    pub(super) tool_use_id: String,
+    pub(super) tool_name: String,
+    pub(super) tool_input: Map<String, Value>,
+    pub(super) tool_response: Option<Value>,
+    pub(super) error: Option<String>,
+    pub(super) is_interrupt: Option<bool>,
+    #[serde(flatten)]
+    pub(super) by: By,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Request {
+    pub(super) tool_name: String,
+    pub(super) tool_input: Map<String, Value>,
+    /// The folder Claude Code works in.
+    pub(super) cwd: Option<String>,
+    #[serde(flatten)]
+    pub(super) by: By,
+}
+
+/// Both are there only for an agent beside the main conversation.
+#[derive(Deserialize)]
+pub(super) struct By {
+    pub(super) agent_id: Option<String>,
+    pub(super) agent_type: Option<String>,
+}
+
+impl By {
+    fn names(&self) -> [Option<&str>; 2] {
+        [self.agent_id.as_deref(), self.agent_type.as_deref()]
+    }
+}
+
+impl Report {
+    /// None for a form this does not know, as of a newer Claude Code.
+    pub(super) fn read(written: &[u8]) -> Option<Self> {
+        let report: Self = serde_json::from_slice(written).ok()?;
+        let folder = match &report {
+            Self::PermissionRequest(request) => request.cwd.as_deref(),
+            _ => None,
+        };
+        let names = report.names();
+        let is_known = names
+            .iter()
+            .flatten()
+            .all(|name| name.len() <= LONGEST_NAME)
+            && folder.is_none_or(|folder| folder.len() <= LONGEST_FOLDER);
+        is_known.then_some(report)
+    }
+
+    /// Those that are kept as they are.
+    fn names(&self) -> [Option<&str>; 4] {
+        match self {
+            Self::MessageDisplay {
+                turn_id,
+                message_id,
+                ..
+            } => [Some(turn_id), Some(message_id), None, None],
+            Self::PreToolUse(tool) | Self::PostToolUse(tool) | Self::PostToolUseFailure(tool) => {
+                let [id, name] = tool.by.names();
+                [Some(&tool.tool_use_id), Some(&tool.tool_name), id, name]
+            }
+            Self::PermissionRequest(request) => {
+                let [id, name] = request.by.names();
+                [Some(&request.tool_name), None, id, name]
+            }
+            _ => [None; 4],
+        }
+    }
+}

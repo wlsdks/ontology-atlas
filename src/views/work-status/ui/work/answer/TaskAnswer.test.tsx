@@ -30,7 +30,7 @@ const command = (id: string, given = 'ls'): TaskAsk => ({ id, task: 'task', term
 function Stage({ goesOn = false, isFileOpen = false, onShift }: { goesOn?: boolean; isFileOpen?: boolean; onShift?: (px: number) => void }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const view = useTaskAnswer({ task: 'task', goesOn, readAtMs: Date.parse('2026-12-25T10:01:00.000Z'), isFileOpen });
-  return <TaskAnswer view={view} terminal={terminal} titleRef={titleRef} onShift={onShift} />;
+  return <TaskAnswer view={view} terminal={terminal} focusBelow={focus} titleRef={titleRef} onShift={onShift} />;
 }
 const show = (props: Parameters<typeof Stage>[0] = {}) => render(<IntlProvider locale="en" messages={en}><Stage {...props} /></IntlProvider>);
 const asked = (...asks: TaskAsk[]) => act(() => rust.reader!.onSnapshot({ asks }));

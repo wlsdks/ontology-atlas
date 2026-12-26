@@ -10,6 +10,7 @@ import { Button } from '@/shared/ui';
 import type { OpenTerminal } from '@/widgets/terminal';
 
 import { isAnsweredUnseen, isFoldedNow, NO_DRAFT, wordsOf, type Outcome, type Said, type Unsent } from '../../../model/work/task-asks';
+import { StateGlyph } from '../StateGlyph';
 import { AnswerCard } from './AnswerCard';
 import { firstLineOf, useTitleOf } from './asked-words';
 import { pageAsks } from './page-asks';
@@ -62,7 +63,10 @@ export type TaskAnswerView = ReturnType<typeof useTaskAnswer>;
 
 export interface TaskAnswerProps {
   view: TaskAnswerView;
-  terminal: OpenTerminal;
+  /** The terminal it stands over; `null` in the conversation. */
+  terminal: OpenTerminal | null;
+  /** Gives the keyboard to what it stands over. */
+  focusBelow: () => void;
   titleRef: RefObject<HTMLHeadingElement | null>;
   onShift?: (px: number) => void;
   /** A changed file stands right under the row, in place of the terminal. */
@@ -71,18 +75,20 @@ export interface TaskAnswerProps {
   focusFile?: () => boolean;
 }
 
-/** What the agent asks and the answers to it, over the top of its terminal; it says as well how the last one ended. */
-export function TaskAnswer({ view, terminal, titleRef, onShift = NO_SHIFT, isOverFile = false, focusFile = NO_FILE }: TaskAnswerProps) {
+/** What the agent asks and the answers to it, over the top of its terminal or at the foot of its conversation; it says as well how the last one ended. */
+export function TaskAnswer({ view, terminal, focusBelow, titleRef, onShift = NO_SHIFT, isOverFile = false, focusFile = NO_FILE }: TaskAnswerProps) {
   const t = useTranslations('workStatus.answerHere');
   const titleOf = useTitleOf();
-  const { task, state, asks, outcome, unsent, shows, insideRef } = view;
+  const { task, state, asks, outcome, unsent, insideRef } = view;
+  const isInTalk = terminal === null;
+  const shows = isInTalk ? shownInTalk(view) : view.shows;
   const [wanted, setWanted] = useState<string | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const found = asks.findIndex(({ id }) => id === wanted);
   const at = found < 0 ? 0 : found;
   const ask = asks[at] ?? null;
   const left = unsent?.ask ?? outcome?.ask ?? null;
-  useTimeout(() => pageAsks.dismiss(task), shows === 'said' ? { after: SAID_MS } : null);
+  useTimeout(() => pageAsks.dismiss(task), view.shows === 'said' ? { after: SAID_MS } : null);
   useEffect(() => {
     if (shows !== 'card') onShift(0);
   }, [shows, onShift]);
@@ -97,8 +103,8 @@ export function TaskAnswer({ view, terminal, titleRef, onShift = NO_SHIFT, isOve
     if (!insideRef.current) return;
     if (titleRef.current) return titleRef.current.focus({ preventScroll: true });
     insideRef.current = false;
-    if (shows === 'said' && !focusFile()) terminal.focus();
-  }, [standing, shows, terminal, titleRef, insideRef, focusFile]);
+    if (view.shows === 'said' && !focusFile()) focusBelow();
+  }, [standing, view.shows, focusBelow, titleRef, insideRef, focusFile]);
   useEffect(() => {
     const onFocusMoved = ({ target }: FocusEvent) => {
       if (target instanceof Node && !boxRef.current?.contains(target)) insideRef.current = false;
@@ -112,23 +118,23 @@ export function TaskAnswer({ view, terminal, titleRef, onShift = NO_SHIFT, isOve
     event.preventDefault();
     event.stopPropagation();
     insideRef.current = false;
-    terminal.focus();
+    focusBelow();
   };
 
   const close = () => {
     pageAsks.close(task, left!.id);
     if (asks.length > 0) return;
     insideRef.current = false;
-    if (!focusFile()) terminal.focus();
+    if (!focusFile()) focusBelow();
   };
   const closeButton = <Button size="xs" variant="outline" data-testid="work-ask-close" onClick={close}>{t('close')}</Button>;
   const card = shows === 'late' ? (
-    <Line titleRef={titleRef} state="late" words={t('leftForTerminal')} more={firstLineOf(left!)}>
+    <Line titleRef={titleRef} isInTalk={isInTalk} state="late" words={t('leftForTerminal')} more={firstLineOf(left!)}>
       {unsent ? <CopyWords text={unsent.words} /> : null}
       {closeButton}
     </Line>
   ) : ask && shows === 'folded' ? (
-    <Line titleRef={titleRef} state="folded" words={titleOf(ask, true)} more={firstLineOf(ask)}>
+    <Line titleRef={titleRef} isInTalk={isInTalk} state="folded" words={titleOf(ask, true)} more={firstLineOf(ask)}>
       {asks.length > 1 ? <span data-testid="work-ask-page" className="text-body leading-body tabular-nums text-[color:var(--color-text-secondary)]">{t('page', { at: at + 1, count: asks.length })}</span> : null}
       <Button size="xs" variant="primary" data-testid="work-ask-show" onClick={() => pageAsks.show(task)}>{t('show')}</Button>
     </Line>
@@ -172,7 +178,7 @@ export function TaskAnswer({ view, terminal, titleRef, onShift = NO_SHIFT, isOve
           onPointerDown={() => { insideRef.current = true; }}
           onKeyDown={onKeyDown}
           // The strip under it hides a row of the terminal that would show in part.
-          className={cn('pointer-events-none absolute inset-x-0 top-0 z-2 bg-[color:var(--color-canvas)]', (shows === 'card' || !isOverFile) && 'pb-2.5')}
+          className={isInTalk ? 'flex min-h-0 flex-col' : cn('pointer-events-none absolute inset-x-0 top-0 z-2 bg-[color:var(--color-canvas)]', (shows === 'card' || !isOverFile) && 'pb-2.5')}
         >
           {card}
         </div>
@@ -181,6 +187,10 @@ export function TaskAnswer({ view, terminal, titleRef, onShift = NO_SHIFT, isOve
   );
 }
 
+/** The conversation tells by itself what was given and what went back to the terminal; words nobody got are still offered. */
+export const shownInTalk = ({ shows, unsent }: Pick<TaskAnswerView, 'shows' | 'unsent'>): TaskAnswerView['shows'] =>
+  shows === 'said' || (shows === 'late' && unsent === null) ? null : shows;
+
 /** What was given, in the words of its button: a plan is gone along with, not allowed once. */
 function saidOf(ask: TaskAsk, is: Said) {
   if (ask.what.kind !== 'plan' || is === 'sent') return is;
@@ -188,9 +198,10 @@ function saidOf(ask: TaskAsk, is: Said) {
 }
 
 /** One row in place of the card. */
-function Line({ titleRef, state, words, more, children }: { titleRef?: RefObject<HTMLHeadingElement | null>; state: 'folded' | 'said' | 'late'; words: string; more: string | null; children?: ReactNode }) {
+function Line({ titleRef, isInTalk = false, state, words, more, children }: { titleRef?: RefObject<HTMLHeadingElement | null>; isInTalk?: boolean; state: 'folded' | 'said' | 'late'; words: string; more: string | null; children?: ReactNode }) {
   return (
-    <section data-testid={`work-ask-${state}`} data-state={state} className="motion-swap-in pointer-events-auto flex h-9 items-center gap-3 bg-[color:var(--color-frame)] pl-4.5 pr-2">
+    <section data-testid={`work-ask-${state}`} data-state={state} className={cn('motion-swap-in pointer-events-auto flex items-center bg-[color:var(--color-frame)] pl-4.5 pr-2', isInTalk ? 'min-h-10 gap-2 rounded-card border border-[color:var(--color-border-soft)]' : 'h-9 gap-3')}>
+      {isInTalk && state === 'folded' ? <StateGlyph glyph="waits" /> : null}
       <h3 ref={titleRef} tabIndex={-1} className="min-w-0 truncate text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-none">{words}</h3>
       <span className="min-w-0 flex-1 truncate font-terminal text-terminal leading-code text-[color:var(--color-text-tertiary)]">{more}</span>
       <span className="flex flex-none items-center gap-3">{children}</span>

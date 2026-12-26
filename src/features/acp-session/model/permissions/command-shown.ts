@@ -24,6 +24,12 @@ const LONG_BLANK = /[\t\v\f\r\p{Zs}]{24,}/gu;
 export const spelledOut = (text: string): string =>
   text.replace(HIDDEN_CHARACTER, (character) => `\\u{${character.codePointAt(0)!.toString(16)}}`);
 
+/** Joins the parts of one emoji, as of a family, and hides nothing. */
+const EMOJI_JOINER = /(?<=\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]?)\u200D(?=\p{Extended_Pictographic})/gu;
+
+/** As {@link spelledOut} for prose, where an emoji of several parts stays one. */
+export const spelledOutInProse = (text: string): string => text.split(EMOJI_JOINER).map(spelledOut).join('\u200D');
+
 const jsonOf = (value: unknown): string => JSON.stringify(value) ?? String(value);
 
 function quoted(argument: unknown): string {

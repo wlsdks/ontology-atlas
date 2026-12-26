@@ -1,0 +1,119 @@
+use std::path::Path;
+
+use serde_json::json;
+
+use super::*;
+
+const TASK: &str = "/work/shop-coupon";
+
+fn wanted(tool: &str, input: &Value) -> Value {
+    let place = WorkFolder::of(Path::new(TASK));
+    let wanted = super::wanted(tool, input.as_object().unwrap(), &place);
+    serde_json::to_value(wanted.unwrap()).unwrap()
+}
+
+#[test]
+fn a_command_is_told_whole_with_all_it_was_given() {
+    let input = json!({
+        "command": "a &&\n  b \u{202e}", "description": "Do it", "timeout": 600_000,
+        "run_in_background": true, "dangerouslyDisableSandbox": true,
+    });
+    let told = wanted("Bash", &input);
+    assert_eq!(
+        told,
+        json!({
+            "kind": "command", "command": "a &&\n  b \u{202e}", "description": "Do it",
+            "inBackground": true, "limitMs": 600_000,
+            "others": [{ "name": "dangerouslyDisableSandbox", "value": "true" }],
+        })
+    );
+}
+
+#[test]
+fn a_value_of_another_form_stays_among_the_fields() {
+    let told = wanted(
+        "Bash",
+        &json!({ "command": "a", "timeout": "soon", "description": ["b"] }),
+    );
+    assert_eq!(
+        (&told["limitMs"], &told["description"]),
+        (&Value::Null, &Value::Null)
+    );
+    let others = told["others"].as_array().unwrap();
+    assert!(
+        others.contains(&json!({ "name": "timeout", "value": "soon" })),
+        "{others:?}"
+    );
+    assert!(
+        others.contains(&json!({ "name": "description", "value": "[\n  \"b\"\n]" })),
+        "{others:?}"
+    );
+    for (tool, input) in [
+        ("Bash", json!({ "command": ["a"] })),
+        ("Bash", json!({})),
+        ("Edit", json!({ "file_path": "/a", "old_string": "b" })),
+        ("Write", json!({ "file_path": 1, "content": "b" })),
+        ("mcp__shop__order", json!({ "command": "a" })),
+    ] {
+        let told = wanted(tool, &input);
+        assert_eq!(
+            (&told["kind"], &told["name"]),
+            (&json!("tool"), &json!(tool))
+        );
+        assert_eq!(
+            told["fields"].as_array().unwrap().len(),
+            input.as_object().unwrap().len()
+        );
+    }
+}
+
+#[test]
+fn a_file_is_named_from_the_task_s_folder_and_whole_outside_it() {
+    let file = |path: &str| {
+        let edit =
+            json!({ "file_path": path, "old_string": "b", "new_string": "", "replace_all": true });
+        let told = wanted("Edit", &edit);
+        assert_eq!(
+            (&told["before"], &told["everywhere"]),
+            (&json!("b"), &json!(true))
+        );
+        let write = wanted("Write", &json!({ "file_path": path, "content": "한글" }));
+        assert_eq!(
+            (&write["file"], &write["text"]),
+            (&told["file"], &json!("한글"))
+        );
+        told["file"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(file("/work/shop-coupon/src/a.ts"), "src/a.ts");
+    for outside in [
+        "/work/shop-coupon-2/a.ts",
+        "/work/shop-coupon/../shop/a.ts",
+        "/etc/hosts",
+        "a.ts",
+        "/work/shop-coupon",
+    ] {
+        assert_eq!(file(outside), outside);
+    }
+}
+
+#[test]
+fn a_question_in_an_unknown_form_is_not_taken() {
+    let question = |text: &str| json!({ "question": text, "options": [{ "label": "Red" }] });
+    let place = WorkFolder::of(Path::new(TASK));
+    let is_taken = |tool: &str, input: Value| {
+        super::wanted(tool, input.as_object().unwrap(), &place).is_some()
+    };
+    assert!(is_taken(
+        "AskUserQuestion",
+        json!({ "questions": [question("a"), question("b")] })
+    ));
+    for input in [
+        json!({ "questions": [question("a"), question("a")] }),
+        json!({ "questions": [] }),
+        json!({}),
+        json!({ "questions": [{ "question": "a" }] }),
+    ] {
+        assert!(!is_taken("AskUserQuestion", input));
+    }
+    assert!(!is_taken("ExitPlanMode", json!({})));
+}

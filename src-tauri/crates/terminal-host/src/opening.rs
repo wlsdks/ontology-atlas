@@ -2,11 +2,10 @@ use std::fmt;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
+use agent_talk::Heard;
 use uuid::Uuid;
-
-use crate::asks::AsksChanged;
 
 /// In bytes: the message is one argument of Claude Code. macOS starts no program with more than 1 MiB of
 /// arguments and environment together, the person's own exports among them. Linux takes 128 KiB for any
@@ -31,9 +30,30 @@ pub struct Opening {
     pub account: Option<PathBuf>,
     /// What Claude Code is handed to say how much of the plan is used. None hands nothing over.
     pub status_line: Option<StatusLine>,
-    /// Is told when what Claude Code asks the person changed. None leaves every question to the
-    /// terminal alone.
-    pub asks: Option<AsksChanged>,
+    /// Is told what Claude Code reports of the conversation. None leaves it to the terminal alone.
+    pub talk: Option<Arc<dyn HearsTalk>>,
+}
+
+/// Holds the conversations of terminals by their ids, each as long as its terminal is held.
+pub trait HearsTalk: Send + Sync {
+    /// Before anything is said in it.
+    fn opened(&self, terminal: &str);
+
+    /// Is called on the one thread that hears every terminal, and answers when it wants to be called again
+    /// where nothing is said before. What was on its way may still come after `forgotten`.
+    fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant>;
+
+    /// The terminal and all that it drew are held no more.
+    fn forgotten(&self, terminal: &str);
+}
+
+/// What became of an answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Arrived {
+    /// Claude Code has it, and takes the first answer of the two places.
+    Sent,
+    /// The question waits here no more, or its hook took no answer.
+    NotTaken,
 }
 
 /// The status line Claude Code would draw in the opening's folder, on its account, without Atlas.
@@ -101,6 +121,18 @@ pub enum ClaudeStart {
     /// message: a refusal does not prove that `session` never got it. `session` comes first each
     /// time, so a conversation that was only out of reach is found again.
     ContinueOrSpare { session: Uuid, spare: Uuid },
+}
+
+impl ClaudeStart {
+    /// What Claude Code is given to answer, if it begins the conversation.
+    #[cfg(unix)]
+    pub(crate) fn message(&self) -> Option<&str> {
+        match self {
+            Self::First { message, .. } | Self::Continue { message, .. } => Some(message.as_str()),
+            Self::ContinueOrSpare { .. } => None,
+        }
+        .filter(|message| !message.is_empty())
+    }
 }
 
 /// Never the message, which is the person's own words.

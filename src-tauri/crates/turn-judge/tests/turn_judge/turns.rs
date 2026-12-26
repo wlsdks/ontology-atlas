@@ -2,14 +2,12 @@
 
 use serde_json::json;
 use turn_judge::{
-    Allowed, Answers, Arguments, Asked, Asking, Because, BuiltInCall, Call, HostedCall,
-    JudgedAllow, ListedAs, Mandate, Narrowing, Offered, OptionKind, Placed, Question, Refusal,
-    Request, ShownHash, TurnId, TurnStart, TurnTools, Verdict, Within, Work, judge,
+    Allowed, Arguments, Because, BuiltInCall, Call, HostedCall, JudgedAllow, ListedAs, Mandate,
+    Narrowing, Placed, Refusal, TurnId, TurnStart, TurnTools, Verdict, Within, Work, judge,
 };
 
 use crate::support::{
-    ALLOW_ONCE, ASKED, KNOWN, QUESTION, allowed, arguments, asking, atlas_write, edit, mandate,
-    mandate_within, of_a_note, placed, start,
+    KNOWN, allowed, arguments, atlas_write, edit, mandate, mandate_within, of_a_note, placed, start,
 };
 
 fn narrowed(by: impl IntoIterator<Item = Narrowing>) -> Mandate {
@@ -20,8 +18,8 @@ fn narrowed(by: impl IntoIterator<Item = Narrowing>) -> Mandate {
     mandate
 }
 
-fn proof(mandate: &Mandate, request: &Request<'_>) -> JudgedAllow {
-    let proof = match judge(Some(mandate), request, &KNOWN) {
+fn proof(mandate: &Mandate, call: &Call<'_>) -> JudgedAllow {
+    let proof = match judge(Some(mandate), call, &KNOWN) {
         Verdict::Allow(proof) => Some(proof),
         Verdict::AskPerson(_) | Verdict::Refuse(_) => None,
     };
@@ -31,14 +29,14 @@ fn proof(mandate: &Mandate, request: &Request<'_>) -> JudgedAllow {
 #[test]
 fn a_switch_to_ask_before_every_write_stales_the_proof_and_holds_the_next_write() {
     let note = of_a_note();
-    let request = asking(Call::Hosted(edit(&note)));
+    let call = Call::Hosted(edit(&note));
     let mut mandate = mandate();
-    let judged_before = proof(&mandate, &request);
+    let judged_before = proof(&mandate, &call);
     assert!(!judged_before.is_stale(&mandate));
     mandate.narrow(Narrowing::AskEveryWrite);
     assert!(judged_before.is_stale(&mandate));
     assert_eq!(
-        judge(Some(&mandate), &request, &KNOWN),
+        judge(Some(&mandate), &call, &KNOWN),
         Verdict::AskPerson(Because::AskEveryWrite)
     );
 }
@@ -55,11 +53,11 @@ fn each_narrowing_stales_an_answer_judged_before_it_and_the_same_one_again_does_
         ..start()
     });
     let nothing = Arguments::new();
-    let read = asking(Call::BuiltIn(BuiltInCall {
+    let read = Call::BuiltIn(BuiltInCall {
         tool: "list_concepts",
         listed_as: ListedAs::Reads,
         arguments: &nothing,
-    }));
+    });
     for step in steps {
         let judged_before = proof(&mandate, &read);
         mandate.narrow(step.clone());
@@ -70,11 +68,7 @@ fn each_narrowing_stales_an_answer_judged_before_it_and_the_same_one_again_does_
     }
     mandate.narrow(Narrowing::Tools(["work_status_read"].into_iter().collect()));
     assert_eq!(
-        judge(
-            Some(&mandate),
-            &asking(Call::TurnRead("work_status_read")),
-            &KNOWN
-        ),
+        judge(Some(&mandate), &Call::TurnRead("work_status_read"), &KNOWN),
         Verdict::Refuse(Refusal::NotOffered)
     );
 }
@@ -117,32 +111,16 @@ fn no_narrowing_lets_go_what_was_held() {
                 narrow.narrow(step.clone());
                 let facts = placed(place);
                 let goes = |mandate| {
-                    let verdict = judge(Some(mandate), &asking(call), &facts);
+                    let verdict = judge(Some(mandate), &call, &facts);
                     matches!(verdict, Verdict::Allow(_))
                 };
                 assert!(
                     goes(&wide) || !goes(&narrow),
-                    "{within:?} {step:?} {call:?}"
+                    "[R-TURN-4] the mandate of an open turn grew: {within:?} {step:?} {call:?}"
                 );
             }
         }
     }
-}
-
-#[test]
-fn a_kept_mandate_made_again_is_never_wider_than_it_was_or_than_the_setting() {
-    let note = of_a_note();
-    let edit = Call::Hosted(edit(&note));
-    let goes = |mandate: &Mandate| allowed(mandate, edit, &KNOWN).is_some();
-    let wide = mandate();
-    let narrow = narrowed([Narrowing::AskEveryWrite]);
-    let again = |kept: &Mandate, setting| Mandate::made_again(kept.clone(), setting);
-    assert!(goes(&again(&wide, Asking::ByTheRule)));
-    assert!(!goes(&again(&wide, Asking::EveryWrite)));
-    assert!(!goes(&again(&narrow, Asking::ByTheRule)));
-    assert_eq!(again(&narrow, Asking::ByTheRule), narrow);
-    let judged_before = proof(&wide, &asking(edit));
-    assert!(judged_before.is_stale(&again(&wide, Asking::EveryWrite)));
 }
 
 #[test]
@@ -152,10 +130,10 @@ fn a_turn_that_only_reads_changes_nothing_without_the_person() {
         work: Work::ReadOnly,
         ..start()
     });
-    let request = asking(Call::Hosted(edit(&note)));
+    let call = Call::Hosted(edit(&note));
     for mandate in [started_so, narrowed([Narrowing::ReadOnly])] {
         assert_eq!(
-            judge(Some(&mandate), &request, &KNOWN),
+            judge(Some(&mandate), &call, &KNOWN),
             Verdict::AskPerson(Because::ReadOnlyTurn)
         );
     }
@@ -170,7 +148,7 @@ fn an_organization_turn_changes_no_other_file_of_the_vault() {
             kind,
             ..edit(&given)
         };
-        match judge(Some(&mandate), &asking(Call::Hosted(call)), &KNOWN) {
+        match judge(Some(&mandate), &Call::Hosted(call), &KNOWN) {
             Verdict::Refuse(Refusal::OutsideItsPlace { file }) => Some(file),
             _ => None,
         }
@@ -217,7 +195,7 @@ fn a_fix_edits_its_worktree_and_no_vault() {
     let note = of_a_note();
     let elsewhere = |mandate: &Mandate, call, facts| {
         assert_eq!(
-            judge(Some(mandate), &asking(call), facts),
+            judge(Some(mandate), &call, facts),
             Verdict::AskPerson(Because::OutsideItsPlace)
         );
     };
@@ -227,37 +205,9 @@ fn a_fix_edits_its_worktree_and_no_vault() {
 }
 
 #[test]
-fn a_proof_answers_its_own_request_of_its_own_turn_alone() {
+fn a_proof_of_one_turn_is_stale_in_the_next() {
     let note = of_a_note();
-    let mandate = mandate();
-    let proof = proof(&mandate, &asking(Call::Hosted(edit(&note))));
-    assert_eq!(
-        proof.answers(),
-        &Answers::AProgram {
-            request: "7".to_string(),
-            option: "yes".to_string(),
-            shown: ShownHash::of(ASKED.shown, &[ALLOW_ONCE]),
-        }
-    );
-    assert!(proof.is_for("c1", QUESTION));
-    assert!(
-        !proof.is_for("c2", QUESTION),
-        "ids repeat across conversations"
-    );
-    let of = |asked, options| Question::OfAProgram { asked, options };
-    let other = Asked { id: "8", ..ASKED };
-    assert!(!proof.is_for("c1", of(other, &[ALLOW_ONCE])));
-    let changed = Asked {
-        shown: "Edit /vault/b.md",
-        ..ASKED
-    };
-    assert!(!proof.is_for("c1", of(changed, &[ALLOW_ONCE])));
-    let turned = Offered {
-        kind: OptionKind::AllowAlways,
-        ..ALLOW_ONCE
-    };
-    assert!(!proof.is_for("c1", of(ASKED, &[turned])));
-    assert!(!proof.is_for("c1", Question::OfItsOwnTurn(ASKED)));
+    let proof = proof(&mandate(), &Call::Hosted(edit(&note)));
     let next_turn = Mandate::new(TurnStart {
         turn: TurnId {
             turn: "t2".to_string(),
@@ -292,7 +242,7 @@ fn an_unoffered_tool_of_the_app_is_refused() {
         tools: TurnTools::from_iter(["work_status_read"]),
         ..start()
     });
-    let read = |tool| judge(Some(&mandate), &asking(Call::TurnRead(tool)), &KNOWN);
+    let read = |tool| judge(Some(&mandate), &Call::TurnRead(tool), &KNOWN);
     assert!(matches!(read("work_status_read"), Verdict::Allow(_)));
     assert_eq!(
         read("agent_sessions_read"),

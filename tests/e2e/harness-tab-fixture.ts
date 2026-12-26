@@ -4,7 +4,6 @@ import { askServeProgram } from "../../scripts/design/look/source-text-program.m
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
 import { answerFlatLayouts } from "./fake-layout-command";
 import { serveOpenFolderFromReads } from "./fake-open-folder";
-import { fakeOperations } from "./fake-operations";
 
 import { seedFirstRunSeen } from "./first-run-seed";
 import { pickedFolderOpens } from "./picked-folder-opens";
@@ -552,7 +551,6 @@ export async function installHarnessRuntime(
   await answerFlatLayouts(page);
   await serveOpenFolderFromReads(page);
   await serveProjectSource(page);
-  await fakeOperations(page, { agent_programs_in_app: () => ({ programs: [] }), agent_conversations: () => [] });
 }
 
 /** Opens the installed-app entry point and mounts the fixture vault through the native picker. */

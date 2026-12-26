@@ -12,8 +12,6 @@ import { AcpChatPanelKeeper } from './AcpChatPanelKeeper';
 const body = vi.hoisted(() => ({ crash: () => {}, sends: true }));
 vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('./AcpChatPanelBody', () => ({
-  HeldChatPanelBody: () => null,
-  HolderUnknown: () => null,
   AcpChatPanelBody: (props: { onOpeningRequestSent?: (nonce: number) => void }) => {
     const [broken, setBroken] = useState(false);
     const { onOpeningRequestSent } = props;

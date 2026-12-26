@@ -1,10 +1,9 @@
 #[cfg(any(test, feature = "test-hooks"))]
 use std::path::Path;
 
-use uuid::Uuid;
+use agent_talk::Order;
 
-use crate::asks::{Answer, Answered, Ask};
-use crate::{Listed, Opening, Page, Refusal, Size};
+use crate::{Arrived, Listed, Opening, Page, Refusal, Size};
 
 /// The terminals of a system Atlas runs none on.
 #[derive(Clone, Default)]
@@ -56,12 +55,8 @@ impl Terminals {
         Err(Refusal::NotSupportedHere)
     }
 
-    pub fn asks(&self) -> Vec<(String, Ask)> {
-        Vec::new()
-    }
-
-    pub fn answer(&self, _ask: Uuid, _answer: &Answer) -> Answered {
-        Answered::NotWaiting
+    pub fn answer<Noted>(&self, _order: Order<Noted>) -> Arrived {
+        Arrived::NotTaken
     }
 
     pub fn hear_usage(&self) -> Vec<String> {

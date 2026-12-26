@@ -3,9 +3,8 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, List, Operation, Subject, Text, wire};
 use turn_judge::{
     AgentRuns, Allowed, Arguments, Asking, Because, Call, Fact, HostedCall, JudgeFacts, Known,
-    Mandate, OpenedFolders, PlainCommand, Question, ReadIn, Request, Review, StartedBy, ToolName,
-    TurnId, TurnRemovals, TurnStart, TurnTools, Undo, Verdict, Within, Work, first_path, judge,
-    turns_on,
+    Mandate, OpenedFolders, PlainCommand, ReadIn, Review, StartedBy, ToolName, TurnId,
+    TurnRemovals, TurnStart, TurnTools, Undo, Verdict, Within, Work, first_path, judge, turns_on,
 };
 
 use crate::acp::session::hosted_agents::HostedAgents;
@@ -139,19 +138,16 @@ impl Fetches<AgentRequestVerdict> for HostedAgents {
             None => self.places(session, path),
         };
         let listed: Vec<&str> = asked.listed.as_slice().iter().map(Text::as_str).collect();
-        let request = Request {
-            question: Question::HeldByThePage,
-            call: Call::Hosted(HostedCall {
-                tool: asked.tool.as_ref().map(Text::as_str),
-                name_is: asked.name_is,
-                kind,
-                review: asked.review,
-                path,
-                listed: &listed,
-                arguments: &arguments,
-                atlas_server: asked.atlas_server.as_ref().map(Text::as_str),
-            }),
-        };
+        let call = Call::Hosted(HostedCall {
+            tool: asked.tool.as_ref().map(Text::as_str),
+            name_is: asked.name_is,
+            kind,
+            review: asked.review,
+            path,
+            listed: &listed,
+            arguments: &arguments,
+            atlas_server: asked.atlas_server.as_ref().map(Text::as_str),
+        });
         let named = asked.vault_path.as_named();
         let mut mandate = mandate_of(session, OpenedFolders::new(named, None), self);
         let mut facts = JudgeFacts {
@@ -162,7 +158,7 @@ impl Fetches<AgentRequestVerdict> for HostedAgents {
             ..JudgeFacts::UNREAD
         };
         // A fix works in a folder nobody opened, so the vault is looked at for a write alone.
-        if turns_on(&mandate, &request, &facts) == Some(Fact::AgentRuns) {
+        if turns_on(&mandate, &call, &facts) == Some(Fact::AgentRuns) {
             let vault = asked.vault_path.granted().map_err(Halt::Refused)?;
             let project = opened_project(named);
             mandate = mandate_of(session, OpenedFolders::new(named, project.as_deref()), self);
@@ -172,10 +168,10 @@ impl Fetches<AgentRequestVerdict> for HostedAgents {
                 AgentRuns::InAnotherFolder
             });
         }
-        if let Some(Fact::Copies(files)) = turns_on(&mandate, &request, &facts) {
+        if let Some(Fact::Copies(files)) = turns_on(&mandate, &call, &facts) {
             facts.copies = Known::Yes(copies_of(named, &files));
         }
-        Ok(judge(Some(&mandate), &request, &facts).into())
+        Ok(judge(Some(&mandate), &call, &facts).into())
     }
 }
 

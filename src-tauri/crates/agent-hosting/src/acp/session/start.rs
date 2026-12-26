@@ -3,7 +3,7 @@
 
 use super::first_run::FirstRun;
 use super::kept_allows::KeptAllows;
-use super::registry::{HeldBy, NewSession, Registered, WindowPage};
+use super::registry::{NewSession, Registered, WindowPage};
 use super::{AcpSessions, fix_scope};
 use agent_setup::agent_process;
 use agent_setup::launch::codex_config::{self, VaultServer};
@@ -31,7 +31,6 @@ pub(super) struct Asked {
     pub(super) vault_server: VaultServer,
     /// The person's setting as the program begins, which it is told of what it was allowed for good.
     pub(super) asking: Asking,
-    pub(super) held_by: HeldBy,
 }
 
 /// A registered agent whose output nobody reads yet.
@@ -292,7 +291,6 @@ pub(super) fn start(
         runtime_id: asked.runtime_id,
         key,
         page,
-        held_by: asked.held_by,
         vault_root: folder.root,
         fix: folder.fix,
         kept_allows,
