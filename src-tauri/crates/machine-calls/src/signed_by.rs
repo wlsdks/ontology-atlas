@@ -7,9 +7,8 @@
 
 use std::os::fd::AsFd;
 
-use crate::macos::code_signature::{
-    AuditToken, CodeSignature, own_signature, peer_token, signature_of,
-};
+use crate::macos::code_signature::{CodeSignature, own_signature, signature_of};
+use crate::macos::peer_token::{AuditToken, peer_token};
 
 /// The identifier Atlas is signed with. A walk or a trial names its own as it is built.
 pub const ATLAS: &str = match option_env!("ATLAS_APP_IDENTIFIER") {

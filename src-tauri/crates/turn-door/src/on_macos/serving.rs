@@ -125,7 +125,7 @@ impl Serving {
     fn is_the_agents(&self, stream: &UnixStream) -> bool {
         let root = self.turns.root_within(UNTIL_ITS_OWNER_IS_KNOWN);
         let peer = Peer::of(stream);
-        matches!((root, peer), (Some(root), Ok(peer)) if peer.descends_from(root))
+        matches!((root, peer), (Some(root), Some(peer)) if peer.descends_from(root))
     }
 
     fn refuse(&self, stream: UnixStream) {

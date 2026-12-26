@@ -8,6 +8,7 @@ mod accelerator;
 pub(crate) mod code_signature;
 pub mod disk;
 pub mod host;
+pub(crate) mod peer_token;
 pub mod peers;
 pub mod processes;
 mod program_arguments;
