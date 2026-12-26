@@ -63,6 +63,18 @@ pub(crate) struct LastTurn {
     pub(crate) ended_at: Moment,
 }
 
+/// Why the hand cannot work, or knows no pick, whatever the person picks.
+#[wire(output)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(dead_code, reason = "nothing is looked for yet")]
+pub(crate) enum HandTrouble {
+    /// The list of picked apps was written by a newer Atlas, and is left as it is.
+    PicksOfANewerAtlas,
+    PicksNotReadable,
+    /// This Atlas has no signing certificate, so Atlas Hand would not answer it.
+    AtlasNotSigned,
+}
+
 /// An agent that wants to use an app the person has not answered for.
 #[wire(output)]
 #[derive(Clone, Debug, PartialEq, Eq)]

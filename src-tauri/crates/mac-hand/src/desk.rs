@@ -31,6 +31,7 @@ impl Desk {
         let (picks, asks) = (Picks::default(), Asks::default());
         let present = HandStateSnapshot {
             is_offered: IS_OFFERED,
+            trouble: None,
             picks: picks.rows(),
             asks: asks.open(),
             at_work: at_work.now(),

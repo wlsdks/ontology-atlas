@@ -174,13 +174,17 @@ export type HandStateInput = Record<symbol, never>;
 /**
  * Each takes the place of what was told of the same thing before, or takes it away.
  */
-export type HandStateItem = { "kind": "picked", row: PickRow, } | { "kind": "unpicked", app: AppId, } | { "kind": "asks", ask: HandAsk, } | { "kind": "answered", ask: HandAskId, } | { "kind": "works", atWork: HandAtWork, } | { "kind": "left", conversation: HandConversation, app: AppId, } | { "kind": "recorded", record: HandRecord, } | { "kind": "forgotten", record: HandRecordId, };
+export type HandStateItem = { "kind": "troubled",
+/**
+ * `null` once there is none.
+ */
+trouble: HandTrouble | null, } | { "kind": "picked", row: PickRow, } | { "kind": "unpicked", app: AppId, } | { "kind": "asks", ask: HandAsk, } | { "kind": "answered", ask: HandAskId, } | { "kind": "works", atWork: HandAtWork, } | { "kind": "left", conversation: HandConversation, app: AppId, } | { "kind": "recorded", record: HandRecord, } | { "kind": "forgotten", record: HandRecordId, };
 
 export type HandStateSnapshot = {
 /**
  * `false` where there is no hand at all: not a Mac, or a build without it.
  */
-isOffered: boolean, picks: Array<PickRow>,
+isOffered: boolean, trouble: HandTrouble | null, picks: Array<PickRow>,
 /**
  * The one that came first, first.
  */
@@ -211,6 +215,11 @@ export type HandStopped = {
  * The act that was already on its way, by the part it went to.
  */
 sent: string | null, };
+
+/**
+ * Why the hand cannot work, or knows no pick, whatever the person picks.
+ */
+export type HandTrouble = "picks-of-a-newer-atlas" | "picks-not-readable" | "atlas-not-signed";
 
 export type HandUnpickInput = {
 /**
