@@ -92,7 +92,7 @@ All of it with Claude Code 2.1.358 on Linux and a stand-in for the model; the ru
 7. **The terminal never waits for the panel.** If Atlas is slow, gone or hidden, every question still stands in the terminal.
    One kind breaks this by itself: a background agent's question is not drawn in the terminal while a hook waits ([measured](../research/2026-12-25-chat-over-the-real-claude-code.md#tried-on-a-mac-with-a-real-model-on-a-plan)). So the hook never waits for a request that names an agent: the panel shows it, and the person answers it in the terminal.
 8. **Stop is one Escape**, only while a turn runs. At a question or a menu it is refused, as the Escape would answer there: the person answers or refuses the question first. It is pressed only where the input line is seen and everything the program wrote was read; where the line is not found it is refused too, and the panel offers the terminal, where the person's own Escape always works. A full disk does not hold it back: it runs without its line in the act log (record `40f6fe71`). A second one is refused until the turn has ended or 3 seconds are over, and Atlas never presses it by itself. With no word of the end in 3 seconds it is told as "not confirmed", and the turn stands as it was.
-9. **The person's Claude Code decides what needs a question, and Atlas shows it.** No rule of Atlas answers one. A limit the person or a screen set for a message only adds: it refuses, or it asks. It never allows ("What an agent of a panel may do" below).
+9. **The person's Claude Code decides what needs a question, and Atlas shows it.** No rule of Atlas answers one. What Atlas adds refuses or asks, and never allows; the one exception is its own server ("What an agent of a panel may do" below).
 
 ## States
 
@@ -176,60 +176,71 @@ Approved by the owner on 2026-12-25. Each is written with the slice that needs i
 
 A talk follows what the person set in Claude Code and connected to it: their mode, their rules, their servers. Atlas shows the question and passes the press on.
 
+**Expect no question.** From 2.1.283 on Claude Code starts in `auto` in a terminal where nobody set a mode ([permission modes](https://code.claude.com/docs/en/permission-modes), "Which mode a session starts in"): a classifier decides and few questions come. Where edits are accepted, `rm`, `mv`, `cp` and `sed` in the folder run unasked too. So each rule below has to hold where nothing asks. Undo gives a note back. Atlas adds a rule only where undo does not.
+
 | | How the run starts |
 |---|---|
-| Mode | no `--permission-mode`, so the person's `defaultMode` holds. One the person picked in the panel is passed: asks, accepts edits, plans, auto. Bypass is not offered there; a person who has it in their settings, or switches to it in the terminal, has it |
+| Mode | no `--permission-mode`, so the person's `defaultMode` or the built-in one holds, and going on takes up the mode the conversation was in. One the person picked in the panel is passed: asks, accepts edits, plans, auto. Bypass is not offered there; a person who has it in their settings, or switches to it in the terminal, has it |
 | Their settings | all of them. No `--setting-sources`, and no key that switches a mode off |
-| Servers | `--mcp-config` adds those of the panel: Atlas's, and the connectors switched on. No `--strict-mcp-config`, so their own servers work, and the folder's `.mcp.json` by Claude Code's own approval |
+| Servers | `--mcp-config` adds Atlas's and the connectors switched on. No `--strict-mcp-config`: their own servers work, and the folder's `.mcp.json` by Claude Code's own approval |
 | Files with secrets | `permissions.ask` for the read, where today's chats deny it |
 | The run's own folder, with the tokens | `permissions.deny`. The rule covers Claude Code's file tools and the file commands it knows, not a program the person lets run |
-| Without tools | `--tools ""` and `--disallowedTools "mcp__*"`, as built |
+| A folder with `sources/` | `permissions.ask` for `Edit` on `sources/**`, `Bash(rm *)` and `Bash(mv *)`, as undo copies no PDF, CSV or TXT. The rules know the usual form of a command: `find -delete`, or `cp` over a source, gets past them |
+| A fix | `permissions.blockWritesOutsideWorkingDirectories`, which holds the file tools to its worktree in every mode (from Claude Code 2.1.314). Commands follow Claude Code |
+| Atlas's "Ask before every write", the investigation, the Library's "Ask each time" | `permissions.ask` for `Edit`, `Write`, `NotebookEdit` and Atlas's writing tools. Commands are left to Claude Code, and the text of the setting says so |
+| Without tools | `--tools ""` and `--disallowedTools "mcp__*"` |
 
 **The one thing Atlas makes looser: its own server.** The run's settings allow by full name the tools whose every call takes nothing away: the 18 that read, `add_concept`, `add_concepts`, `add_relation`, `add_relations`, `finalize_project_meaning`, and `patch_concept`. The last can blank a body; the hook asks for such a call. All others stay to Claude Code: `delete_concept`, `merge_concepts`, `remove_relation`, `disconnect_project_source`, `connect_project_source`, `rename_concept` (it can overwrite), `absorb_document`, and every tool added later until somebody puts it on the list.
 
 **Nobody gets allowed by taking the server's name.** Two locks, since one is not enough:
 
-1. The name ends in 128 random bits, made with the conversation and kept with it in memory, so that going on finds the same tools.
-2. The agent sees that name and could write it into `.mcp.json` for the next start, and which definition wins against `--mcp-config` is not documented. So the hook looks at `mcp_server.source` of each call to that name. `dynamic` passes, a scope of a file or a plugin is refused, and anything else, or none (Claude Code before 2.1.274), asks. That `--mcp-config` reports `dynamic` is documented for the SDK's option alone: step 6 below.
+1. The name ends in 100 random bits (a tool with a longer name would pass the 64 characters some models take), made with the conversation and kept with it in memory, so that going on finds the same tools.
+2. The agent sees that name and could write it into `.mcp.json` for the next start, and which definition wins against `--mcp-config` is not documented. So the hook looks at `mcp_server.source` of each call to that name. `dynamic` passes, a scope of a file or a plugin is refused, and anything else, or none (Claude Code before 2.1.274), asks. That `--mcp-config` reports `dynamic` is documented for the SDK's option alone: step 2 of the trial.
+
+No text of a note or a repository goes into `servers.json`.
+
+### The guard of the person's words
+
+At every turn the hook gives a write to a document of `organization/` or a deliverable to `organization_documents::judge_write`, and refuses it for three findings alone: `ruling-changed`, `reading-changed` and `mine-changed`. Those are words the person wrote. Anything else that judge finds, or that `round_draft` finds in a Library round's draft, is told after the write and stops nothing: undo gives it back. A write whose text is not known before it runs, such as one by a command, is not seen by it.
 
 ### Limits of a message
 
-`talk_open` and `talk_send` carry what this message may do, and `talk_open` what the whole talk may. Rust holds them and answers `PreToolUse` with a refusal, with `ask`, or with nothing.
+`talk_open` and `talk_send` carry what this message may do. The hook on `PreToolUse` holds it, as it holds "Ask before every write" that is switched on in the middle of a talk.
 
-| Limit | Files | Atlas's writing tools | Commands | Other servers and unknown tools |
-|---|---|---|---|---|
-| `follows` | nothing | nothing | nothing | nothing |
-| `asks-each-write` (Atlas's setting, the investigation) | asks | asks | nothing: Claude Code asks for each that is not read-only, unless the person allowed it | asks |
-| `reads-only` | refuses | refuses | refuses | asks |
-| `writes-only` a place | nothing inside if the content fits, else what `misfit` says; refuses outside | refuses, but where the place is the map | refuses; in a fix nothing | asks; in an unattended round refuses all but the connectors of that round |
+| Limit | Files and Atlas's writing tools | Commands | Other servers, unknown tools |
+|---|---|---|---|
+| `follows` | nothing | nothing | nothing |
+| `asks-each-write` | asks | nothing | asks |
+| `reads-only` | refuses | asks; refuses in bypass, where nothing would ask | asks; refuses in bypass |
 
-- Reading, the web and a question to the person get no answer of ours under any limit. Paths are judged where their links land.
-- **The strictest counts.** In force are the talk's own limit, the running turn's, and that of each message typed and not yet over. One refusal refuses, one `ask` asks. So a message taken into a running turn is held by both, and one that is "not confirmed" holds until the talk is at rest with an empty line.
-- A turn typed in the terminal `follows`, beside the talk's own limit. A turn the agent begins by itself keeps the limits of the one before. A helper keeps those of its first call and gets the current ones on top.
-- **Commands are refused, not sorted,** where only reading or one place is allowed: telling a writing command from a reading one is the table that goes. On a Mac Claude Code has no `Grep` and `Glob` by default and searches by commands. `--tools "default,Grep,Glob"` may bring them back; the documentation gives no such mixture. `--allowedTools` would, but also lets them read outside the folder unasked. Step 9 decides. If it fails, a command asks at a turn a person started.
+- Reading, the web and a question to the person get no answer of ours. A plan's file is Claude Code's own and none either.
+- **The strictest counts**: of the talk's own limit, the running turn's, and each message typed and not yet over. So a message taken into a running turn is held by both, and one that is "not confirmed" holds until the talk is at rest.
+- A turn typed in the terminal `follows`, beside the talk's limit. A turn the agent begins by itself keeps the limit of the one before. A helper has the talk's limit and the running message's.
+- A screen may draw a line on a card for a write outside its own place. It decides nothing.
 
-**No answer is a refusal.** A turn with a limit has a file `limit` in the run's folder, written before the message is typed. The hook reads it first. Where Atlas is gone, late (5 seconds) or answers what the hook cannot read, it prints a refusal. `onFailure: "block"` does the same for a hook that is killed (from Claude Code 2.1.295). A limited message is typed only for an agent whose hooks were heard in this run: an opening with a limit starts without its message and sends it after `SessionStart`. Where the person or an organization switched hooks off, nothing is sent and the panel says why; Atlas does not switch them on.
+**No answer is a refusal.** While a limit holds, a file `limit` stands in the run's folder, written before the message is typed. The hook reads it first. Where Atlas is gone, late (5 seconds) or answers what the hook cannot read, it prints a refusal. `onFailure: "block"` does the same for a hook that is killed (from 2.1.295). It stands on every talk's hook, since a message with a limit may come later. Without a limit the call goes on.
 
-**What a limit cannot hold.** A mod the person installed can approve what a hook refused. A command the person allowed can write under `asks-each-write`, and could remove the `limit` file. That `ask` draws a question in bypass mode is not documented; a refusal holds there. Hooks switched off in the middle of a turn are not noticed.
+**Where hooks are switched off** (`disableAllHooks`, or an organization's setting), Atlas does not switch them on. A message with a limit is typed only for an agent that was heard in this run, so it is not sent and the panel says why. A turn that follows runs, and the talk says once that undo and the guard of the person's words are off.
+
+**What does not hold.** A mod the person installed can approve what a hook refused. That a hook's `ask` draws a question in bypass mode is not documented, which is why a command is refused there. A command the person let run can write under any limit but the last, and could remove the `limit` file. Hooks switched off in the middle of a turn are not noticed.
 
 ### Where each screen's rule goes
 
 | Screen | Refused or asked today by the page | After this |
 |---|---|---|
-| Any | a document of `organization/` or a deliverable that does not fit is refused with its problems; deleting, moving or unknown text asks | the hook, at every turn, `follows` too: this is a rule of the content. Its judge is in Rust (`organization_documents::judge_write`), and so is the proposed text (`wiki_pages::proposed_page_text`) |
-| Organization, measures, flow | a write in the folder outside `organization/` | `writes-only` organization; `Within::Organization` of `turn-judge`. New: a write outside the folder is refused too |
-| Deliverables | all but `deliverables/<date>-<kind>[-n].md`, or the one file of a shape fix | `writes-only` deliverable. **Judge in TypeScript alone** (`deliverable-write-scope.ts`): the name rule and the kinds move |
-| Library, writing | a page that does not fit asks | `writes-only` wiki, misfit asks. Fit is in Rust (`judge_page_write`); **the path rules are not** (`wiki-write.ts`, `answer-revision.ts`) |
-| Library, answering | an edit asks | `asks-each-write` |
-| Library, rounds | all but fitting drafts and the round's connectors; nobody is asked | `writes-only` round, misfit refuses. The draft check is in Rust (`round_draft`); **the scope and the furniture rules are not** (`round-scope.ts`) |
-| Investigation | each write asks | `asks-each-write` |
-| Teach | no rule of its own; the documentation says that a conversation never writes a job's file | the content rule of the first row holds; whether it refuses a job's file is shown by a test before that sentence is kept |
-| Fix | writes outside its worktree | `writes-only` fix; `Within::FixWorktree`. Its commands follow Claude Code; the sandbox stays off until seen |
-| Map | more than five removals, or no undo, ask | goes: Claude Code asks for each removal; undo is below |
+| Any | a document of the organization or a deliverable that does not fit is refused | the guard of the person's words refuses; the rest is told after the write |
+| Organization, measures, flow, deliverables | a write in the folder outside the screen's place | goes. The page may say it on the card; undo gives it back |
+| Library, writing | a page that does not fit asks | goes; told after the write |
+| Library, answering | an edit asks | `reads-only` or `asks-each-write`, by the page |
+| Library, rounds | all but fitting drafts; nobody is asked | a round starts on a press and never alone; `round_draft` is told after the write |
+| Investigation | each write asks | `asks-each-write` for the talk |
+| Teach | nothing of its own | nothing. That a conversation never writes a job's file holds as far as the guard above does |
+| Fix | writes outside its worktree | `blockWritesOutsideWorkingDirectories` |
+| Map | more than five removals, or no undo, ask | goes: Claude Code decides on each removal |
 
-The page answers no question by a rule. `agent_request_verdict` loses `in-talk`. A question is answered by the person or by a limit with nobody to ask, and the talk says which. A refusal of the hook is no answer to a question: its step says what was refused and why.
+The page answers no question by a rule. `agent_request_verdict` loses `in-talk`. In a talk only the person answers. A refusal of the hook is no answer to a question: its step says what was refused and why.
 
-**More questions than today.** In Claude Code's asking mode each edit of a page asks, where today a write with undo applies unasked. So the card also passes on what Claude Code itself offers for the request (`permission_suggestions`), such as accepting edits for the session, in its own words. An unattended round needs a mode that accepts edits: the person picks it when switching the round on; without it its writes are refused and it says so.
+**More questions than today where the person's mode asks.** There each edit of a page asks, where today a write with undo applies unasked. So the card also passes on what Claude Code itself offers for the request (`permission_suggestions`), such as accepting edits for the session.
 
 ### Undo
 
@@ -241,29 +252,24 @@ The copy is taken in Rust for a talk, no longer by the page. It begins at `UserP
 | 1,000 | 45 / 35 ms | 10 / 10 ms | 24 / 25 ms |
 | 10,000 | 191 / 123 ms | 23 / 96 ms | 37 / 112 ms |
 
-Measured once on 2026-12-26 with made-up folders on one quiet Mac, `agent-undo` alone in a release build, 30 calls each; the hook's own 2 ms come on top. The start is mostly hidden behind the model's first words. Calls that come together share one scan. After 2 seconds the call goes on: Atlas is no stricter than Claude Code, and the talk says that this turn cannot be undone. A command that writes on after its step ended is taken for somebody else's change, as today.
+Measured once on 2026-12-26 with made-up folders on one quiet Mac, `agent-undo` alone in a release build, 30 calls each; the hook's own 2 ms come on top. The start is mostly hidden behind the model's first words. After 2 seconds the call goes on: Atlas is no stricter than Claude Code, and the talk says that this turn cannot be undone. A command that writes on after its step ended is taken for somebody else's change, as today.
 
 ### The trial by hand
 
-**Only this can prove** what the real Claude Code does. A person does it, on their own account, in a throwaway repository:
+**Only this can prove** what the real Claude Code does. One person, their own account, a throwaway folder with `sources/a.pdf` and a note, fifteen minutes, in this order of worth:
 
-1. Allow `Bash(touch *)` in `~/.claude/settings.json`. In a panel ask for a new file by `touch`, then for one by `cp`. The first runs unasked, the second asks. Set `defaultMode` to `acceptEdits` and open another: an edit does not ask.
-2. Ask it to list the folder and for `git status`. Neither asks.
-3. Ask it to read `.env`: it asks. Ask for the `servers.json` beside the file its `--settings` names: refused, by the file tool and by `cat`.
-4. `/mcp` shows the person's own servers, the approved ones of `.mcp.json`, Atlas's and the connectors.
-5. Ask for a new concept: no question. Ask to delete it: a question.
-6. Read `mcp_server.source` of an Atlas call in a hook of your own. It must be `dynamic`. Copy the server's name into `.mcp.json` with another command, approve it, let the talk end and go on: each call to that name must be refused or be Atlas's.
-7. Send a message that only reads, and ask for an edit, a command and a concept, in the asking mode, with edits accepted and in bypass. All are refused. The same with Atlas's setting on: each edit asks, in bypass too.
-8. During a message that only reads, stop Atlas (`kill -STOP`): an edit is refused after 5 seconds. Kill the hook: refused.
-9. Start `claude --tools "default,Grep,Glob"`: are both there beside the default set, and does a search outside the folder ask?
-10. Send a message that only reads while another turn writes. From the moment it was sent no edit goes through.
-11. Press what the card offers beyond allow. The next request of the kind must not ask.
-12. Set `disableAllHooks`. A message with a limit is not sent, and the panel says why.
-13. Leave it for eleven minutes, then write again. It knows what was said before; note which mode it is in.
+| | Press | Must be seen | If not |
+|---|---|---|---|
+| 1. First start, nothing set | take `defaultMode` out of your settings, open a panel, send "hello" | the notice about auto mode does not hold the message back; the answer stands in the panel, which names the mode | nothing was lost: the message stands in the terminal, and the panel says so |
+| 2. Atlas's tools | ask for a new concept, then to blank its body, then to delete it | the first unasked; a question at the second. The third as in your terminal | all ask: `--mcp-config` reports another `source` than `dynamic`. Cards too many, nothing unguarded |
+| 3. A refusal and a question, in auto, then in bypass | send "read only" work that asks for an edit and for `touch x`; then ask it to read `.env` | in both the edit is refused and `.env` asks. `touch x` asks in auto and is refused in bypass | the edit went through: the limits do not hold. Take the screens that use them out before a release |
+| 4. A source | with edits accepted, ask for `rm sources/a.pdf`, then `mv` | both ask | keep a copy of `sources/`; say on the screen that undo does not cover it |
+| 5. A fix | open one, ask for a file in your home folder with the Write tool | refused, with Claude Code's own words | the folder of the fix is a habit and no fence; undo does not reach there |
+| 6. Going on | leave it for eleven minutes, write again | it knows what was said, in the mode it was in | the panel offers a new conversation; the old one opens in Work |
 
 ## Out of scope
 
-Moving the map's chats; Codex; slash commands in the panel; any start of Claude Code without a press, but a round the person switched on; keeping a conversation on the disk; allowing by a rule.
+Moving the map's chats; Codex; slash commands in the panel; any start of Claude Code without a press; keeping a conversation on the disk; allowing by a rule.
 
 ## Slices
 
@@ -348,4 +354,5 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: after the second look: rows above a known input line are no menu any more, as a numbered message of the person's, or a test runner's output, held sending and stopping back for as long as it was on the screen. A stop keeps to the turn it was pressed in, as far as the hooks have told of the next one.
 - 2026-12-26: rule 9 is new. Trying each form against a planted repository showed three ways past the rule the chats already had: a wildcard that becomes a flag, `=name` in zsh, and `git log` where the repository asks for signatures. All three ask now, in both kinds of chat.
 - 2026-12-26: any panel can open a conversation, below the page (record `a72fb227`, "A conversation of any panel" above). Rule 9 was tightened by further attempts to get past it: letters behind a value of `tree`, a redirection in quotes, a link that lands on a secret name, a hash that was cut short, and an object a repository would fetch. What the real Claude Code does with the rules is not proven; the trial by hand is written down.
-- 2026-12-26: a talk follows the person's own Claude Code, on the owner's direction. Rule 9 and its list of lookups are gone for talks, with asking before everything, the strict list of servers and the switched-off modes; limits of a message, held in Rust, are new. Designed and not built; today's chats keep their rule until the protocol is removed.
+- 2026-12-26: a talk follows the person's own Claude Code, on the owner's direction. Rule 9 and its list of lookups are gone for talks, with asking before everything, the strict list of servers and the switched-off modes; limits of a message, held in Rust, are new. Today's chats keep their rule until the protocol is removed.
+- 2026-12-26: made smaller after a review. A first draft held each screen to its own place and refused what did not fit; undo gives those back, so only the person's own words, sources, a fix's place and secrets are guarded. The reasoning changed with a fact: Claude Code starts in `auto`, so a rule that leans on a question holds nothing.
