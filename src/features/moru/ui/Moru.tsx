@@ -10,30 +10,27 @@ import { LiveAnnouncer } from '@/shared/ui/status/live-announcer';
 
 import { focusHim } from '../lib/focus-him';
 import { useWindowSize } from '../lib/use-window-size';
-import type { MoruSize } from '../model/body';
 import { keepPlace } from '../model/kept-place';
 import { figureImages } from '../model/figure-clips';
 import { moruFirstHideSaid, moruRestMovesPreference, moruShownPreference, useKeptPlace, writeKeptPlace } from '../model/moru-preferences';
 import type { MoruTalk } from '../model/moru-talk';
+import type { MoruSpot } from '../model/standing-spot';
 import { wordsPlace } from '../model/words-place';
 import { MoruFigure } from './MoruFigure';
 import { MoruMenu } from './MoruMenu';
 import { MoruRequestCard } from './MoruRequestCard';
 import { useDecoded } from './MoruSprite';
 import { MoruWords } from './MoruWords';
-import type { MoruSpot } from './use-moru-spot';
+import { REACH_MS, useRequestCard } from './use-request-card';
 import { useShownState } from './use-shown-state';
 
 const NEWS_STAYS_MS = 6_000;
 const HOVER_BEFORE_WORDS_MS = 500;
-/** Long enough to cross from him to his words, which lead to the concept. */
-const REACH_MS = 300;
 const LINE_TAIL = 10;
 const CARD_TAIL = 12;
 
 interface MoruProps {
   spot: MoruSpot;
-  size: MoruSize;
   talk: MoruTalk;
   /** The panel was hidden just now, so he may say once that he is the way back. */
   justHidden: boolean;
@@ -46,16 +43,16 @@ interface MoruProps {
 }
 
 /** Moru while he stands: the figure, what he says, his menu. Mounted only then, so nothing of him runs behind the panel. */
-export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onShowConcept, onAnswer, onTakenOff }: MoruProps) {
+export function Moru({ spot, talk, justHidden, onOpenTalk, onSeeAll, onShowConcept, onAnswer, onTakenOff }: MoruProps) {
   const t = useTranslations('moru');
   const window = useWindowSize();
   const restMoves = moruRestMovesPreference.use();
   const wasMoved = useKeptPlace() !== null;
+  const { feet, size, onRail } = spot;
   const { state, minutes } = useShownState(talk.facts);
   const [isMenuOpen, setMenuOpen] = useState(false);
   const [isMoving, setMoving] = useState(false);
   const [isCarried, setCarried] = useState(false);
-  const [putAwayKey, setPutAwayKey] = useState<string | null>(null);
   const noticed = useNoticed();
   useDecoded(useMemo(() => figureImages(size), [size]));
 
@@ -63,7 +60,6 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onSho
   const isQuietNews = useStays(state === 'quiet' ? talk.stepKey : null, NEWS_STAYS_MS);
   const firstHide = useFirstHide(justHidden);
 
-  const { feet, onRail } = spot;
   const place = wordsPlace(feet, size, window);
   const { doing, request } = talk;
   const doingWords = doing.concept && doing.kind !== 'any' ? t(`doing.${doing.kind}`, { name: doing.concept.name }) : t('doing.any');
@@ -79,7 +75,8 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onSho
     failed: `${t('name')}, ${stoppedWords}`,
   }[state];
 
-  const asks = state === 'waiting' && request !== null && request.key !== putAwayKey && !isMenuOpen && !isCarried ? request : null;
+  const card = useRequestCard(state === 'waiting' ? request : null, isMenuOpen || isMoving || isCarried);
+  const asks = card.isUp ? request : null;
   // Held as last drawn, not as it first came, so a card on its way out keeps its buttons.
   const heldRequest = useHeldValue(asks, asks && `${asks.key}:${asks.ask.kind}:${asks.read}`);
   const quietSays = !isMenuOpen && !isMoving && !isCarried;
@@ -111,7 +108,7 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onSho
         state={state}
         stepKey={talk.stepKey}
         name={stateWords}
-        label={state === 'quiet' ? t('doing.quietShort', { minutes }) : onRail ? t('label') : null}
+        label={state === 'quiet' ? t('doing.quietShort', { minutes }) : !onRail ? null : state === 'waiting' ? t('mark.asks') : t('label')}
         restMoves={restMoves}
         isMoving={isMoving}
         onMovingEnds={() => setMoving(false)}
@@ -119,7 +116,16 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onSho
         onPlace={(dropped) => writeKeptPlace(keepPlace(dropped, window))}
         onCarried={setCarried}
         onMenu={openMenu}
-        onNotice={(next) => (next ? noticed.begin() : noticed.leave())}
+        onNotice={(next, by) => {
+          if (next) {
+            noticed.begin();
+            card.enter(by, 'him');
+          } else {
+            noticed.leave();
+            card.leave(by);
+          }
+        }}
+        onReachedByKey={card.reachedByKey}
       />
       <MoruWords open={says !== null} place={place} tailFromEdge={LINE_TAIL} testId="moru-words" className="h-9 px-3">
         <div className="flex h-full items-center gap-2 whitespace-nowrap" onPointerEnter={noticed.stay} onPointerLeave={noticed.leave}>
@@ -148,19 +154,23 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onSho
       </MoruWords>
       <MoruWords open={asks !== null} place={place} tone="waiting" tailFromEdge={CARD_TAIL} testId="moru-request">
         {heldRequest ? (
-          <MoruRequestCard
-            key={heldRequest.key}
-            request={heldRequest}
-            onAnswer={(key, choice) => {
-              onAnswer(key, choice);
-              focusHimFromCard();
-            }}
-            onSeeAll={onSeeAll}
-            onPutAway={() => {
-              setPutAwayKey(heldRequest.key);
-              focusHimFromCard();
-            }}
-          />
+          <div
+            onPointerEnter={() => card.enter('pointer', 'card')}
+            onPointerLeave={() => card.leave('pointer')}
+            onFocus={() => card.enter('focus', 'card')}
+            onBlur={() => card.leave('focus')}
+          >
+            <MoruRequestCard
+              key={heldRequest.key}
+              request={heldRequest}
+              onAnswer={(key, choice) => {
+                onAnswer(key, choice);
+                card.fold();
+              }}
+              onSeeAll={onSeeAll}
+              onPutAway={card.fold}
+            />
+          </div>
         ) : null}
       </MoruWords>
       {isMenuOpen ? (
@@ -185,11 +195,6 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onSho
     </>
   );
 }
-
-/** A card that goes takes the focus with it; one held elsewhere, as in a field, stays there. */
-const focusHimFromCard = () => {
-  if (document.activeElement?.matches('body, [data-testid="moru-request"] *')) focusHim();
-};
 
 function Elapsed({ since }: { since: number }) {
   const t = useTranslations('agentActivity');

@@ -35,15 +35,16 @@ folder's one heartbeat file tells agents apart by name alone.
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
 Hiding the panel turns it into Moru, who stands at the foot of the rail until the person drags him
-elsewhere; that place holds across screens and restarts, and nothing moves him but the person and a
-control of the map or the window that needs the spot; what comes and goes, the panel itself or a
-concept's, does not. A press on him, or `⌘J` while no dialog is open, opens the panel while he goes to his seat in its
+elsewhere; that place and his chosen size hold across screens and restarts. Where a control of the screen
+or the window needs his spot he makes himself small before he moves: he stands at 32 there, or at most 96
+from it, and else on the rail, or where the rail has no room at the nearest clear point. The next screen
+asks again from where he was put. What comes and goes, the panel itself or a concept's, does not move him. A press on him, or `⌘J` while no dialog is open, opens the panel while he goes to his seat in its
 header. Hiding from the header sends him back; a press while he is on his way turns him round, and one in
 the panel keeps it open. Hiding ends no turn, the built-in agent's included.
 
 - He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
   waiting for an answer, done and unread, failed. The map's Chat button leaves while he
-  stands. Taken off the screen from his menu, he leaves one door in its place: his face with the word Talk
+  stands. Taken off the screen from his menu, he leaves one door in its place: his face with the word Chat
   and a dot for what waits, is unread or stopped.
 - An answer says how many concepts it changed. A turn that failed says why; only a stop of the person's own
   is said as one. A minute without a new step is said for 6 seconds, then only counted under him.
@@ -51,6 +52,12 @@ the panel keeps it open. Hiding ends no turn, the built-in agent's included.
   that the agent did not name one. **Allow once** is there only when the app read the whole request and all
   of it shows; until it is read the card says so, and after 2 seconds leads to all of it. A request about files says what it would do to which
   file and leads to the panel. The buttons take no press in the first 500 ms they are drawn, and the answer goes the way the panel's own card sends it.
+- Once that card has stood 2 seconds from when its buttons take a press, the first press, key or turn of
+  the wheel elsewhere folds it into him and still does its own work; a pointer or the focus inside holds it,
+  and it does not fold while the command is being read. Folded, he keeps his waiting look and the dot, with
+  the word Asking on the rail. The pointer resting on him for 500 ms or the Tab key brings the card back,
+  until both have left for 300 ms; Escape or its close button puts it away with the focus on him. The same
+  request never shows itself again, on another screen or after the panel showed it; a new one does.
 - His menu (right-click or `Shift+F10`) opens on the side with more room and holds opening the talk, his
   size, moving by the arrow keys, his first place once he was moved, resting movement and taking him off. Reduced motion replaces the flight with a fade. Standing
   still he asks for no animation frame.

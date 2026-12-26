@@ -6,5 +6,6 @@ export { runFlight, type RunningFlight } from './lib/flight-animation';
 export { panelMoveMs, planFlight } from './model/flight';
 export type { Point } from './model/body';
 export { moruShownPreference, moruSizeOf, moruSizePreference } from './model/moru-preferences';
+export { requestIdOf, seenRequest } from './model/seen-request';
 export type { MoruAsk, MoruRequest, MoruStop, MoruTalk } from './model/moru-talk';
 export { MoruTile } from './ui/MoruTile';

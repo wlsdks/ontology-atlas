@@ -102,7 +102,7 @@ function requestOf(key: string, wait: ChatWait, isCommandWhole: boolean | undefi
       : { kind: 'inThePanel', action: wait.ask?.action ?? 'other', ...namedIn(wait.ask) };
   const isHeldBack = wait.answer?.kind === 'openThere' && answer !== null;
   const read = isHeldBack || (ask.kind === 'command' && isCommandWhole === undefined) ? 'reading' : ask.kind !== 'command' || isCommandWhole ? 'whole' : 'notWhole';
-  return { key, ask, read };
+  return { key, openedAt: wait.since, ask, read };
 }
 
 /** The files a request names, none when it leaves one unnamed; else the agent's own words for it. */

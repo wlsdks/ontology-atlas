@@ -15,6 +15,7 @@
   },
   "mark": {
     "needsYou": "モルが返事を待っています",
+    "asks": "回答待ち",
     "answer": "モルの答えが届きました{count, plural, =0 {} other {。概念が#件変わりました}}",
     "stopped": "停止しました",
     "failed": "止まりました。{why}",

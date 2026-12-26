@@ -49,15 +49,10 @@ export function MoruRequestCard({ request, onAnswer, onSeeAll, onPutAway }: Moru
   ];
 
   return (
-    <div className="w-[312px] max-w-full px-4 pt-3.5 pb-4">
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 break-keep font-[var(--font-weight-signature)]">
-          {ask.kind === 'command' ? tPermission('commandTitle') : ask.kind === 'outsideAccess' ? tPermission('title') : t('mark.needsYou')}
-        </p>
-        <IconButton label={t('ask.putAway')} className="size-5 shrink-0" onClick={onPutAway}>
-          <X size={ICON_SIZE.md} aria-hidden />
-        </IconButton>
-      </div>
+    <div className="relative w-[312px] max-w-full px-4 pt-3.5 pb-4">
+      <p className="mr-7 break-keep font-[var(--font-weight-signature)]">
+        {ask.kind === 'command' ? tPermission('commandTitle') : ask.kind === 'outsideAccess' ? tPermission('title') : t('mark.needsYou')}
+      </p>
       {words !== null ? (
         <code ref={wordsRef} data-testid="moru-request-words" className="mt-1.5 line-clamp-2 font-mono text-body leading-body [overflow-wrap:anywhere] whitespace-pre-wrap">
           {words}
@@ -73,6 +68,10 @@ export function MoruRequestCard({ request, onAnswer, onSeeAll, onPutAway }: Moru
         : request.read === 'reading' ? <StillReading key="reading" isCommand={ask.kind === 'command'} onSeeAll={onSeeAll} />
           : request.read === 'whole' && isShownWhole ? <CardButtons key="answers" buttons={answers} />
             : <CardButtons key="whole" buttons={[{ label: t('ask.whole'), act: onSeeAll }]} />}
+      {/* Last for the Tab key, whose first stop is an answer. */}
+      <IconButton label={t('ask.putAway')} className="absolute top-3.5 right-4 size-5" onClick={onPutAway}>
+        <X size={ICON_SIZE.md} aria-hidden />
+      </IconButton>
     </div>
   );
 }

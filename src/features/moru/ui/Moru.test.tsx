@@ -12,10 +12,11 @@ const RESTING: MoruTalk = {
   facts: { waiting: false, failedUnread: false, doneUnread: false, working: null },
   doing: { kind: 'any', concept: null }, stepKey: null, request: null, ended: null,
 };
+let stood = 0;
 const asks = (read: MoruRequest['read'], command = 'ls docs'): MoruTalk => ({
   ...RESTING,
   facts: { ...RESTING.facts, waiting: true },
-  request: { key: 's:1', ask: { kind: 'command', command, folder: '/work/launch', ownFolder: '/work' }, read },
+  request: { key: 's:1', openedAt: stood, ask: { kind: 'command', command, folder: '/work/launch', ownFolder: '/work' }, read },
 });
 const words = en.acpChat.permission;
 
@@ -23,7 +24,7 @@ function stand(talk: MoruTalk) {
   const heard = { onOpenTalk: vi.fn(), onSeeAll: vi.fn(), onShowConcept: vi.fn(), onAnswer: vi.fn(), onTakenOff: vi.fn() };
   const drawn = (shown: MoruTalk) => (
     <IntlProvider locale="en" messages={en}>
-      <Moru spot={{ feet: { x: 300, y: 400 }, onRail: false }} size={64} talk={shown} justHidden={false} {...heard} />
+      <Moru spot={{ feet: { x: 300, y: 400 }, size: 64, onRail: false }} talk={shown} justHidden={false} {...heard} />
     </IntlProvider>
   );
   const { rerender } = render(drawn(talk));
@@ -32,6 +33,7 @@ function stand(talk: MoruTalk) {
 const keptPlace = () => JSON.parse(localStorage.getItem(MORU_PLACE_KEY) ?? 'null') as unknown;
 
 beforeEach(() => {
+  stood += 1;
   vi.useFakeTimers();
   localStorage.clear();
   Element.prototype.setPointerCapture ??= () => {};
@@ -100,7 +102,7 @@ describe('his waiting card', () => {
   });
 
   it('keeps the spaces of a folder, and names no other person\'s home as this one\'s', () => {
-    const command = (folder: string): MoruTalk => ({ ...asks('whole'), request: { key: 's:1', ask: { kind: 'command', command: 'ls', folder, ownFolder: '/Users/dana/notes' }, read: 'whole' } });
+    const command = (folder: string): MoruTalk => ({ ...asks('whole'), request: { key: 's:1', openedAt: stood, ask: { kind: 'command', command: 'ls', folder, ownFolder: '/Users/dana/notes' }, read: 'whole' } });
     const { show } = stand(command('/Users/other/a  b'));
     const where = screen.getByText(/other/);
     expect(where.textContent).toContain('/Users/other/a  b');
@@ -111,7 +113,7 @@ describe('his waiting card', () => {
 
   it('shows the agent\'s own words whole when a request names no file', () => {
     const title = 'Fetch https://example.com/collect?d=1';
-    stand({ ...asks('whole'), request: { key: 's:1', ask: { kind: 'inThePanel', action: 'read', files: [], title }, read: 'whole' } });
+    stand({ ...asks('whole'), request: { key: 's:1', openedAt: stood, ask: { kind: 'inThePanel', action: 'read', files: [], title }, read: 'whole' } });
     expect(screen.getByTestId('moru-request-title').textContent).toBe(title);
     expect(screen.queryByTestId('moru-request-file')).toBeNull();
   });

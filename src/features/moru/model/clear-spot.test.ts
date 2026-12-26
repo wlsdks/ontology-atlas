@@ -20,10 +20,12 @@ describe('nearestClearSpot', () => {
   });
 
   it('never leaves the window to be clear', () => {
-    expect(nearestClearSpot({ x: 500, y: 796 }, 64, window, [box(0, 770, 1000, 30)]).y).toBe(766);
+    expect(nearestClearSpot({ x: 500, y: 796 }, 64, window, [box(0, 770, 1000, 30)])?.y).toBe(766);
   });
 
-  it('stays put when the whole window is controls', () => {
-    expect(nearestClearSpot({ x: 500, y: 400 }, 64, window, [box(0, 0, 1000, 800)])).toEqual({ x: 500, y: 400 });
+  it('finds nothing when the whole window is controls, or when what is free is farther than asked', () => {
+    expect(nearestClearSpot({ x: 500, y: 400 }, 64, window, [box(0, 0, 1000, 800)])).toBeNull();
+    expect(nearestClearSpot({ x: 500, y: 400 }, 64, window, [box(480, 390, 200, 40)], 13)).toBeNull();
+    expect(nearestClearSpot({ x: 500, y: 400 }, 64, window, [box(480, 390, 200, 40)], 14)).toEqual({ x: 500, y: 386 });
   });
 });
