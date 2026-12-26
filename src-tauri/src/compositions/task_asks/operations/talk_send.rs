@@ -101,8 +101,8 @@ impl FailureCode for TalkSendFailure {
     }
 }
 
-impl From<NotTyped> for TalkSendFailure {
-    fn from(why: NotTyped) -> Self {
+impl TalkSendFailure {
+    const fn of_not_typed(why: NotTyped) -> Self {
         match why {
             NotTyped::NotHeard => Self::NotHeard,
             // A message needs no turn, so none is refused for want of one.
@@ -117,8 +117,8 @@ impl From<NotTyped> for TalkSendFailure {
     }
 }
 
-impl From<NoMessage> for TalkSendFailure {
-    fn from(why: NoMessage) -> Self {
+impl TalkSendFailure {
+    const fn of_no_message(why: NoMessage) -> Self {
         match why {
             NoMessage::Empty => Self::Empty,
             NoMessage::TooLong => Self::TooLong,
@@ -154,7 +154,8 @@ impl Performs<TalkSend> for Reads {
             let id = Uuid::parse_str(input.id.as_str()).map_err(|_| TalkSendFailure::NoId)?;
             let target = TalkSendTarget {
                 terminal: input.terminal.as_str().to_owned(),
-                message: OwnMessage::new(id, input.text.as_str())?,
+                message: OwnMessage::new(id, input.text.as_str())
+                    .map_err(TalkSendFailure::of_no_message)?,
             };
             let seen = Performs::<TalkSend>::look(self, &target)?;
             Ok((target, seen))
@@ -186,7 +187,7 @@ impl Performs<TalkSend> for Reads {
             Ok(Sent::TypedOnly) => Became::Done(TalkSent::TypedOnly),
             Ok(Sent::Known) => Became::Done(TalkSent::Known),
             Ok(Sent::NotEntered(why)) => Became::Done(TalkSent::NotEntered { why }),
-            Err(why) => Became::NotDone(why.into()),
+            Err(why) => Became::NotDone(TalkSendFailure::of_not_typed(why)),
         }
     }
 

@@ -67,8 +67,8 @@ fn each_refusal_has_a_name_in_the_answer_and_in_the_log() {
     assert_eq!(send("no terminal", &id, "a"), Err("talk-send-no-talk"));
     assert_eq!(send(&terminal, "no id", "a"), Err("talk-send-no-id"));
     assert_eq!(send(&terminal, &id, " \u{1b} "), Err("talk-send-empty"));
-    let long = "a".repeat(20_001);
-    assert_eq!(send(&terminal, &id, &long), Err("talk-send-too-long"));
+    let over = "a".repeat(20_001);
+    assert_eq!(send(&terminal, &id, &over), Err("talk-send-too-long"));
     let stopped = act(&acts, "talk_stop", &json!({ "terminal": terminal }));
     assert_eq!(one(&stopped.unwrap()), "talk-stop-not-working");
     for (shows, code) in [

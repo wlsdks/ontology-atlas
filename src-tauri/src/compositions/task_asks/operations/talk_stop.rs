@@ -60,8 +60,8 @@ impl FailureCode for TalkStopFailure {
     }
 }
 
-impl From<NotTyped> for TalkStopFailure {
-    fn from(why: NotTyped) -> Self {
+impl TalkStopFailure {
+    const fn of_not_typed(why: NotTyped) -> Self {
         match why {
             NotTyped::NotHeard | NotTyped::NotWorking => Self::NotWorking,
             NotTyped::Gone => Self::Gone,
@@ -119,7 +119,7 @@ impl Performs<TalkStop> for Reads {
     ) -> Became<(), TalkStopFailure> {
         match self.work.stop_turn(&cleared.target().terminal) {
             Ok(()) => Became::Done(()),
-            Err(why) => Became::NotDone(why.into()),
+            Err(why) => Became::NotDone(TalkStopFailure::of_not_typed(why)),
         }
     }
 
