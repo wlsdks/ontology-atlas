@@ -4,21 +4,19 @@ use std::hash::BuildHasher as _;
 use std::sync::Arc;
 
 use agent_talk::{
-    AnsweredAt, Ask, AskEnd, GivenArguments, HelperAgent, ItemKey, RightToAnswer, Said, SaidAt,
-    StepState,
+    AnsweredAt, Ask, AskEnd, HelperAgent, ItemKey, Offer, RightToAnswer, Said, SaidAt, StepState,
 };
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::Runner;
+use crate::talk::offers::Offered;
 use crate::talk::report::{By, Request};
 use crate::talk::request::AnswerForm;
-use crate::talk::steps::{brief, step};
+use crate::talk::steps::{Offers, brief, step};
 use crate::tool_words::wanted;
 
 /// Those that wait in the terminal among them. The oldest is taken for over first.
 const MOST_ASKS: usize = 64;
-/// Of the arguments of one question, as whoever judges it gets them. A note is a tenth of it.
-pub(in crate::talk) const JUDGED_BYTES: usize = 256 * 1024;
 /// Of all questions that wait. One more is told without what it asks, and stands in the terminal.
 pub(in crate::talk) const ASKED_BYTES: usize = 6 * 1024 * 1024;
 
@@ -60,6 +58,7 @@ impl Runner {
             tool_name: tool,
             tool_input: input,
             cwd,
+            permission_suggestions,
             by,
         } = request;
         if by.agent_id.is_none() {
@@ -80,11 +79,15 @@ impl Runner {
             waits
         };
         let what = Arc::new(what);
-        let arguments = arguments(&input);
+        let offered = match (self.run.offers, permission_suggestions) {
+            (Offers::ArePassedOn, Some(Value::Array(suggested))) => Offered::read(suggested),
+            _ => Offered::nothing(),
+        };
         let brief = brief(&what, || step(&tool, &input, &self.run, None));
-        let form = AnswerForm::of(input, Arc::clone(&what));
+        let form = AnswerForm::of(input, Arc::clone(&what), offered.as_written);
         let copies = if form.input.is_empty() { 1 } else { 2 };
-        let bytes = copies * what.bytes() + brief.bytes() + arguments.json.len();
+        let offers = 2 * offered.shown.iter().map(Offer::bytes).sum::<usize>();
+        let bytes = copies * what.bytes() + brief.bytes() + offers;
         if self.asks.iter().map(|open| open.bytes).sum::<usize>() + bytes > ASKED_BYTES {
             self.say(at, Said::AsksElsewhere);
             return None;
@@ -99,9 +102,9 @@ impl Runner {
             elsewhere: cwd.filter(|folder| !self.run.folder.holds(folder)),
             is_atlas: self.run.is_atlas(&tool),
             tool: tool.clone(),
-            arguments: Arc::new(arguments),
             brief,
             what,
+            offers: offered.shown,
         };
         if self.asks.len() == MOST_ASKS {
             let oldest = self.asks.first().map(|open| open.id.clone());
@@ -197,36 +200,6 @@ impl Runner {
             open.agent.as_deref() == agent && has_gone_on
         });
     }
-
-    /// The rule of the run answered the request before anybody was asked.
-    pub(in crate::talk) fn let_go_by_rule(&mut self, at: SaidAt, ask: ItemKey, request: &Request) {
-        self.works(at);
-        self.stand();
-        let Request {
-            tool_name: tool,
-            tool_input: input,
-            ..
-        } = request;
-        let of = self.step_asked_for(tool, self.hashes.hash_one(input), None);
-        if let Some(what) = wanted(tool, input, &self.run.folder) {
-            let brief = brief(&what, || step(tool, input, &self.run, None));
-            self.say(
-                at,
-                Said::LetGoByRule {
-                    ask,
-                    step: of,
-                    brief,
-                },
-            );
-        }
-    }
-}
-
-fn arguments(input: &Map<String, Value>) -> GivenArguments {
-    let mut json = serde_json::to_string(input).unwrap_or_default();
-    let is_cut = json.is_empty() || json.len() > JUDGED_BYTES;
-    json.truncate(json.floor_char_boundary(JUDGED_BYTES));
-    GivenArguments { json, is_cut }
 }
 
 pub(super) fn helper(by: &By) -> Option<HelperAgent> {

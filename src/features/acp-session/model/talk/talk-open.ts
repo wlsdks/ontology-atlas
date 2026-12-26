@@ -34,7 +34,7 @@ export function openInputOf({ id, folder, conversation, message, instructions, s
   const own = servers.find((server) => asRecord(server).name === VAULT_MCP_SERVER_NAME);
   const sourceRoot = listOf(asRecord(own).env).map(asRecord).find(({ name }) => name === 'OATLAS_REPO_ROOT')?.value;
   return {
-    id, folder, program: 'claude-code', run, conversation, message, instructions, mode: MODE[mode], model: null,
+    id, folder, program: 'claude-code', run, conversation, message, instructions, mode: MODE[mode], model: null, limit: 'follows', limitOfTalk: 'follows',
     atlasServer: own === undefined ? { kind: 'nobody' } : { kind: 'the-folder', sourceRoot: textValue(sourceRoot) },
     connectors: servers.flatMap(connectorOf),
   };

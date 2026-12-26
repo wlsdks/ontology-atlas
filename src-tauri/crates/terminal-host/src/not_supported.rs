@@ -39,6 +39,10 @@ impl Terminals {
         Err(NotTyped::Gone)
     }
 
+    pub fn hold(&self, _id: &str, _limit: agent_talk::TurnLimit) -> bool {
+        false
+    }
+
     pub fn stop(&self, _id: &str) -> Result<(), NotTyped> {
         Err(NotTyped::Gone)
     }

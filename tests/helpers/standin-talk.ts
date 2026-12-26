@@ -1,5 +1,5 @@
 import type { AnswerBecame, SendBecame, TalkOpened, TalkOpening, TalkReader, TalkWire } from '@/features/acp-session/model/talk/talk-contract';
-import type { Ended, GivenAnswer, KeptDetail, LineBody, OpenAsk, SaidToAnswer, TalkChange, TalkLine, TalkView, Wanted, Written } from '@/shared/contract/task-asks';
+import type { Ended, GivenAnswer, KeptDetail, LineBody, OpenAsk, TalkChange, TalkLine, TalkView, Wanted, Written } from '@/shared/contract/task-asks';
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 /** Claude Code in a terminal, as far as a conversation hears of it: what it is told, and what a test has it do. */
@@ -9,7 +9,7 @@ export function standinTalk() {
     sent: [] as { terminal: string; id: string; text: string }[],
     stopped: [] as string[],
     ended: [] as string[],
-    answers: [] as { ask: string; answer: GivenAnswer; by: SaidToAnswer }[],
+    answers: [] as { ask: string; answer: GivenAnswer }[],
     /** Everything in the order it came, for what must come before what. */
     order: [] as string[],
   };
@@ -45,8 +45,8 @@ export function standinTalk() {
       did.order.push('stop');
       return { kind: 'done' };
     },
-    answer: async (ask, answer, by) => {
-      did.answers.push({ ask, answer, by });
+    answer: async (ask, answer) => {
+      did.answers.push({ ask, answer });
       did.order.push(`answer:${answer.kind}`);
       return next.answer;
     },
@@ -102,7 +102,7 @@ export function standinTalk() {
       tell({ kind: 'turned', turn: turn(ended) }, { kind: 'stands', stands: ended.kind === 'failed' ? 'failed' : ended.kind === 'stopped' ? 'stopped' : 'answered' });
     },
     ask: (id: string, what: Wanted, patch: Partial<OpenAsk> = {}) => tell({ kind: 'asked', ask: askOf(id, what, patch) }, { kind: 'stands', stands: 'asks' }),
-    answersTo: (id: string) => did.answers.filter(({ ask }) => ask === id).map(({ answer, by }) => ({ kind: answer.kind, by })),
+    answersTo: (id: string) => did.answers.filter(({ ask }) => ask === id).map(({ answer }) => answer.kind),
   };
 }
 

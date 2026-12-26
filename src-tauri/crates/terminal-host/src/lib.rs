@@ -80,9 +80,7 @@ pub use opening::{
     Agent, Arrived, ClaudeStart, HearsTalk, Kind, LONGEST_FIRST_MESSAGE, Limit, Listed,
     MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State, StatusLine, Tell, Usage,
 };
-pub use ruled_run::{
-    LetsGo, Mode, ModelName, OwnSettings, RuledRun, RuledStart, RulesFor, Servers, Tools,
-};
+pub use ruled_run::{Mode, ModelName, RuledRun, RuledStart, RulesFor, Servers, Tools};
 pub use sending::{LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
 pub use sign_in::{Answered, By, Question, SignIn, SignIns, Tool, address_in_folder};
 #[cfg(unix)]

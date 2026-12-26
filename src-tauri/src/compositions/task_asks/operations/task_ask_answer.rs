@@ -1,7 +1,7 @@
 use act_door::{
     Became, Cleared, EffectOf, LineFollows, LineStands, OfferOf, Offered, Performs, Record,
 };
-use agent_talk::{AnsweredBy, Leave, Order};
+use agent_talk::{Leave, Order};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
@@ -21,23 +21,17 @@ pub(crate) struct TaskAskAnswer;
 pub(crate) struct TaskAskAnswerInput {
     /// As the list of requests has it.
     ask: Text<LONGEST_ID>,
+    /// The person's own: no rule and no setting answers here.
     answer: GivenAnswer,
-    answered_by: SaidToAnswer,
-}
-
-/// Who answers, as the page says it. That is no proof, and the act log says no more than that.
-#[wire(input)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SaidToAnswer {
-    Person,
-    /// A setting the person chose before.
-    Setting,
-    ScreenRule,
 }
 
 #[wire(input)]
 pub(crate) enum GivenAnswer {
     AllowOnce {},
+    /// With one of the question's `offers`, by its place from zero.
+    AllowAsOffered {
+        offer: u8,
+    },
     /// The agent gets the reason word for word.
     Refuse {
         reason: Text<LONGEST_WORDS>,
@@ -51,7 +45,6 @@ pub(crate) enum GivenAnswer {
 pub(crate) struct TaskAskAnswerTarget {
     ask: String,
     answer: Answer,
-    by: SaidToAnswer,
 }
 
 enum Answer {
@@ -106,30 +99,11 @@ impl Act for TaskAskAnswer {
     type Failure = TaskAskAnswerFailure;
 }
 
-impl SaidToAnswer {
-    const fn word(self) -> &'static str {
-        match self {
-            Self::Person => "person",
-            Self::Setting => "setting",
-            Self::ScreenRule => "screen-rule",
-        }
-    }
-}
-
-impl From<SaidToAnswer> for AnsweredBy {
-    fn from(said: SaidToAnswer) -> Self {
-        match said {
-            SaidToAnswer::Person => Self::Person,
-            SaidToAnswer::Setting => Self::Setting,
-            SaidToAnswer::ScreenRule => Self::ScreenRule,
-        }
-    }
-}
-
 impl From<GivenAnswer> for Answer {
     fn from(given: GivenAnswer) -> Self {
         match given {
             GivenAnswer::AllowOnce {} => Self::Allow(Leave::Once),
+            GivenAnswer::AllowAsOffered { offer } => Self::Allow(Leave::AsOffered { offer }),
             GivenAnswer::Refuse { reason } => Self::Refuse {
                 reason: reason.as_str().to_owned(),
             },
@@ -179,9 +153,9 @@ impl Reads {
     ) -> Became<(), TaskAskAnswerFailure> {
         let target = cleared.target();
         match &target.answer {
-            Answer::Refuse { reason } => self.carry_out(target, |talk| {
-                talk.refuse(&target.ask, reason.clone(), target.by.into())
-            }),
+            Answer::Refuse { reason } => {
+                self.carry_out(target, |talk| talk.refuse(&target.ask, reason.clone()))
+            }
             Answer::Allow(_) => Became::NotDone(TaskAskAnswerFailure::NotNoted),
         }
     }
@@ -199,7 +173,6 @@ impl Performs<TaskAskAnswer> for Reads {
         let target = TaskAskAnswerTarget {
             ask: input.ask.as_str().to_owned(),
             answer: input.answer.into(),
-            by: input.answered_by,
         };
         let seen = Performs::<TaskAskAnswer>::look(self, &target).map_err(Halt::Refused)?;
         Ok(Offered {
@@ -225,12 +198,12 @@ impl Performs<TaskAskAnswer> for Reads {
     fn recorded(target: &TaskAskAnswerTarget, seen: &TaskAskAnswerSeen) -> Record {
         let answer = match target.answer {
             Answer::Allow(Leave::Once) => "allow",
+            Answer::Allow(Leave::AsOffered { .. }) => "allow-as-offered",
             Answer::Allow(Leave::Choice { .. }) => "choose",
             Answer::Refuse { .. } => "refuse",
         };
         let record = seen.whose.recorded();
-        let record = record.name("asked", seen.kind).name("answer", answer);
-        record.name("saidBy", target.by.word())
+        record.name("asked", seen.kind).name("answer", answer)
     }
 
     fn perform(
@@ -242,12 +215,12 @@ impl Performs<TaskAskAnswer> for Reads {
             Answer::Allow(leave) => {
                 let noted = cleared.into_line();
                 self.carry_out(target, |talk| {
-                    talk.let_go(&target.ask, leave.clone(), target.by.into(), noted)
+                    talk.let_go(&target.ask, leave.clone(), noted)
                 })
             }
-            Answer::Refuse { reason } => self.carry_out(target, |talk| {
-                talk.refuse(&target.ask, reason.clone(), target.by.into())
-            }),
+            Answer::Refuse { reason } => {
+                self.carry_out(target, |talk| talk.refuse(&target.ask, reason.clone()))
+            }
         }
     }
 }

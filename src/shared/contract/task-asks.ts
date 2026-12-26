@@ -9,6 +9,8 @@ declare module '@/shared/lib/atlas-client/call' {
     task_talk_step: { kind: 'query'; input: TaskTalkStepInput; output: KeptDetail; code: 'task-talk-step-not-held' };
   }
   interface Acts {
+    /** Holds a panel's conversation to a limit from now on, as a setting that was switched does. */
+    talk_hold: { kind: 'act'; input: TalkHoldInput; shown: null; did: null; code: 'talk-hold-no-talk' | 'talk-hold-not-held' };
     /** Opens a conversation of a panel with an agent, in a terminal of its own. */
     talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'talk-open-cannot-go-on' | 'talk-open-connector-name-taken' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-goes-on-elsewhere' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-too-long' };
     /** Sends the person's message to the agent of a terminal, as if it was typed there. */
@@ -39,14 +41,12 @@ hears: Hears, stands: TalkStanding,
  */
 turnEndedAt: Moment | null, };
 
-export type AnswerGiven = { "kind": "allowed", by: AnsweredBy, } | { "kind": "refused", reason: string, by: AnsweredBy, } | { "kind": "chose", picked: Array<Array<string>>, by: AnsweredBy, } | { "kind": "elsewhere" } | { "kind": "unknown" };
+/**
+ * What the person answered: nobody else answers here.
+ */
+export type AnswerGiven = { "kind": "allowed" } | { "kind": "allowed-as-offered", offer: Offer, } | { "kind": "refused", reason: string, } | { "kind": "chose", picked: Array<Array<string>>, } | { "kind": "elsewhere" } | { "kind": "unknown" };
 
 export type Answerable = "here" | "elsewhere";
-
-/**
- * Whose answer a question got, as far as whoever gave it says.
- */
-export type AnsweredBy = "person" | "setting" | "screen-rule" | "rule";
 
 export type AskedOption = { label: string, description: string, };
 
@@ -115,27 +115,14 @@ export type Field = { name: string,
  */
 value: string, };
 
-export type GivenAnswer = { "kind": "allow-once", } | { "kind": "refuse", reason: string, } | { "kind": "choose", picked: Array<Array<string>>, };
-
-/**
- * All that a tool was given, for whoever judges it.
- */
-export type GivenArguments = {
-/**
- * The JSON object. Only its beginning where `is_cut`, and then it is no JSON.
- */
-json: string,
-/**
- * Nobody may let a request go by a rule whose arguments are cut.
- */
-isCut: boolean, };
+export type GivenAnswer = { "kind": "allow-once", } | { "kind": "allow-as-offered", offer: number, } | { "kind": "refuse", reason: string, } | { "kind": "choose", picked: Array<Array<string>>, };
 
 export type HandedConnector = { name: string, reached: ConnectorReached, };
 
 /**
  * How long ago it was heard says nothing: an agent may think for minutes without a word.
  */
-export type Hears = "not-yet" | "yes" | "unreadable" | "no-more";
+export type Hears = "not-yet" | "yes" | "nothing" | "unreadable" | "no-more";
 
 /**
  * An agent that works for the one of the conversation.
@@ -164,11 +151,24 @@ given: Wanted | null, returned: KeptOutput | null, };
 
 export type KeptOutput = { text: string, shows: OutputShows, };
 
+/**
+ * Where the agent keeps what it was allowed.
+ */
+export type Lasts = "this-session" | "for-the-person-here" | "for-everybody-here" | "for-the-person-everywhere";
+
 export type LineBody = { "kind": "person", text: string, written: Written, } | { "kind": "words", text: string, heard: HowHeard, } | { "kind": "step", step: Step, state: StepState,
 /**
  * `None` where only its end was heard.
  */
-startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "answer", step: ItemKey | null, helper: HelperAgent | null, asked: Brief, answer: AnswerGiven, } | { "kind": "gap", sinceAt: Moment | null, };
+startedAt: Moment | null, endedAt: Moment | null, returned: Returned,
+/**
+ * Of one that is refused, where Atlas did it and not the person.
+ */
+heldBack: WhyHeldBack | null,
+/**
+ * What does not fit in the page that it writes. To be said once it is done.
+ */
+notes: Array<WriteNote>, } | { "kind": "answer", step: ItemKey | null, helper: HelperAgent | null, asked: Brief, answer: AnswerGiven, } | { "kind": "gap", sinceAt: Moment | null, };
 
 export type LineCount = { added: Count, removed: Count, };
 
@@ -182,6 +182,11 @@ export type Millis = number;
  * in `At`.
  */
 export type Moment = string;
+
+/**
+ * What the agent itself offers beside a question: allowed so, it does not ask the same again.
+ */
+export type Offer = { "kind": "rules", rules: Array<string>, lasts: Lasts, } | { "kind": "mode", mode: string, lasts: Lasts, } | { "kind": "folders", folders: Array<string>, lasts: Lasts, };
 
 /**
  * A question that waits for the person, as it was asked.
@@ -198,9 +203,15 @@ tool: string,
 /**
  * Whether that is of the server that Atlas gave this very run.
  */
-isAtlas: boolean, arguments: GivenArguments, what: Wanted, };
+isAtlas: boolean, what: Wanted,
+/**
+ * What the agent offers beside it. The answer may take one, by its place.
+ */
+offers: Array<Offer>, };
 
 export type OutputShows = { "kind": "all" } | { "kind": "end", lines: Count, of: Count, };
+
+export type PersonsWords = "ruling" | "reading" | "mine";
 
 /**
  * Whether what a step gave back can be asked for.
@@ -219,11 +230,6 @@ mode: string | null,
  * Another one may answer by now: a change of it in the terminal is told by nothing.
  */
 model: string | null, };
-
-/**
- * Who answers, as the page says it. That is no proof, and the act log says no more than that.
- */
-export type SaidToAnswer = "person" | "setting" | "screen-rule";
 
 export type SentMessage = {
 /**
@@ -271,9 +277,19 @@ export type StepState = "runs" | "done" | "failed" | "refused" | "stopped" | "no
 
 export type StopState = "asked" | "not-told";
 
-export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "has-unheard-past" } | { "kind": "runs-with", runsWith: RunsWith, } | { "kind": "not-begun", why: WhyNotBegun, } | { "kind": "sending", message: SentMessage | null, } | { "kind": "sending-became", state: SentState, } | { "kind": "stopping", stopping: StopState | null, };
+export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "step-judged", id: ItemKey, heldBack: WhyHeldBack | null, notes: Array<WriteNote>, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "has-unheard-past" } | { "kind": "runs-with", runsWith: RunsWith, } | { "kind": "not-begun", why: WhyNotBegun, } | { "kind": "sending", message: SentMessage | null, } | { "kind": "sending-became", state: SentState, } | { "kind": "stopping", stopping: StopState | null, };
 
 export type TalkConversation = { "kind": "new", } | { "kind": "goes-on", opened: string, };
+
+export type TalkHoldInput = {
+/**
+ * One in which an agent of a panel runs.
+ */
+terminal: string,
+/**
+ * In the place of the one before, for every message from here on and for the turn that runs.
+ */
+limitOfTalk: TurnLimit, };
 
 export type TalkLine = { id: ItemKey,
 /**
@@ -283,7 +299,7 @@ export type TalkLine = { id: ItemKey,
  */
 turn: ItemKey | null, saidAt: Moment | null, body: LineBody, };
 
-export type TalkMode = "asks" | "plans";
+export type TalkMode = "the-persons" | "asks" | "accepts-edits" | "plans" | "auto";
 
 /**
  * What a panel chooses, in words of its own: it names no program, no flag and no setting of one.
@@ -297,6 +313,14 @@ id: string,
  * A folder the person opened, or for a fix one of the fix's own.
  */
 folder: AskedVault, program: TalkProgram, run: TalkRun, conversation: TalkConversation, message: string,
+/**
+ * What `message` lets the agent do. With a limit it is sent once the agent is heard, or not at all.
+ */
+limit: TurnLimit,
+/**
+ * What the conversation lets it do at most, whoever writes, until `talk_hold` says otherwise.
+ */
+limitOfTalk: TurnLimit,
 /**
  * Beside what the agent is told of itself. Atlas adds the name its server has.
  */
@@ -315,13 +339,13 @@ model?: string | null, };
  */
 export type TalkOpened = { terminal: string,
 /**
- * The name of Atlas's server in this run, which no other run has. `None` where it was handed none.
+ * The name of Atlas's server in this conversation, which no other has. `None` where it was handed none.
  */
 atlasServer: string | null, };
 
 export type TalkProgram = "claude-code";
 
-export type TalkRun = { "kind": "asks", } | { "kind": "on-a-fix", fix: string, } | { "kind": "without-tools", };
+export type TalkRun = { "kind": "in-the-folder", } | { "kind": "on-a-fix", fix: string, } | { "kind": "without-tools", };
 
 /**
  * A terminal is enough: whoever shows a conversation knows the one it goes on in.
@@ -334,7 +358,12 @@ id: string,
 /**
  * Past the limit it is refused by name, so one that is far longer still comes this far.
  */
-text: string, };
+text: string,
+/**
+ * What this message lets the agent do. The strictest holds of this, of the whole conversation's, and of
+ * each message that is still under way.
+ */
+limit: TurnLimit, };
 
 /**
  * What became of the message in the terminal. The conversation goes on telling it.
@@ -353,7 +382,11 @@ files: Count, added: Count, removed: Count,
 /**
  * How many of those steps do not say how many lines.
  */
-uncounted: Count, };
+uncounted: Count,
+/**
+ * `None` until it is known, and where nothing of it is copied, as in a fix.
+ */
+undo: TurnUndo | null, };
 
 /**
  * A conversation as it is now: every [`TalkChange`] taken in its order.
@@ -407,21 +440,17 @@ terminal: AskingTerminal, askedAt: Moment | null,
 /**
  * The whole path of the folder the agent works in, where that is not in the task's folder.
  */
-elsewhere: string | null,
-/**
- * As the agent names it.
- */
-tool: string,
-/**
- * Whether that is of the server that Atlas gave this very run.
- */
-isAtlas: boolean, arguments: GivenArguments, what: Wanted, };
+elsewhere: string | null, what: Wanted, };
 
 export type TaskAskAnswerInput = {
 /**
  * As the list of requests has it.
  */
-ask: string, answer: GivenAnswer, answeredBy: SaidToAnswer, };
+ask: string,
+/**
+ * The person's own: no rule and no setting answers here.
+ */
+answer: GivenAnswer, };
 
 export type TaskAsksInput = Record<symbol, never>;
 
@@ -470,6 +499,16 @@ export type TaskTalkStepInput = { of: TaskTalkInput,
 step: string, };
 
 /**
+ * What a message lets the agent do. The later one is the stricter.
+ */
+export type TurnLimit = "follows" | "asks-each-write" | "reads-only";
+
+/**
+ * Whether what a turn writes in the notes can be undone.
+ */
+export type TurnUndo = { "kind": "ready", turn: string, } | { "kind": "not-ready", why: WhyNoUndo, };
+
+/**
  * What an agent does, or asks to do, with all it was given: what no part here names stands among the
  * fields.
  */
@@ -488,10 +527,34 @@ file: string, before: string, after: string, everywhere: boolean, others: Array<
 file: string, text: string, others: Array<Field>, } | { "kind": "tool", name: string, fields: Array<Field>, } | { "kind": "plan", plan: string, } | { "kind": "choice", questions: Array<AskedQuestion>, };
 
 /**
+ * Why Atlas did not let a step go, before anybody was asked.
+ */
+export type WhyHeldBack = { "kind": "reads-only" } | { "kind": "persons-words",
+/**
+ * From the conversation's folder.
+ */
+file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-judged" };
+
+export type WhyNoUndo = "other-conversation" | "too-slow" | "no-copy";
+
+/**
  * Why the program that was to be the agent never ran.
  */
 export type WhyNotBegun = "no-program" | "wrapped" | "ended-at-once" | "did-not-go-on";
 
-export type WhyNotEntered = "person-typed" | "asks" | "menu-stands" | "line-not-found" | "not-there" | "gone";
+export type WhyNotEntered = "person-typed" | "asks" | "menu-stands" | "line-not-found" | "not-there" | "gone" | "nothing-holds";
+
+/**
+ * What does not fit in a page as a step writes it. It is written all the same, and can be undone.
+ */
+export type WriteNote = {
+/**
+ * The file, or the place in it.
+ */
+place: string,
+/**
+ * As `organization_judge_write` names it.
+ */
+code: string, detail: string, };
 
 export type Written = "at-the-start" | "here" | "elsewhere";

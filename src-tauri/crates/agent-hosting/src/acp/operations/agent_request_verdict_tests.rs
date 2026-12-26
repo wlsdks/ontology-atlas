@@ -1,6 +1,4 @@
-use std::collections::BTreeMap;
 use std::path::Path;
-use std::sync::Arc;
 
 use act_door::{Catalogue, CatalogueBuilder, Dispatched, Failure};
 use serde_json::{Value, json};
@@ -10,9 +8,7 @@ use crate::acp::operations::register;
 use crate::acp::session::AcpSessions;
 #[cfg(unix)]
 use crate::acp::session::fix_scope::fixture::FixFixture;
-use crate::acp::session::hosted_agents::{
-    AgentsOfTheApp, AskedInTalk, AsksOfTalks, HostedAgents, PlaceOfTalk,
-};
+use crate::acp::session::hosted_agents::{AgentsOfTheApp, HostedAgents};
 use crate::acp::test_support::MINT;
 use crate::test_folder::TestFolder;
 use granted_vault::{EnforcedScope, initialize_undo_store};
@@ -89,14 +85,15 @@ fn page(vault: &Path) -> Page {
 }
 
 fn page_of(app: Running, opened: &Path) -> Page {
-    let agents = HostedAgents::through(app, Arc::new(Waiting::default()));
+    let agents = HostedAgents::through(app);
     Page::granting_to(|catalogue| register(catalogue, &agents), opened)
 }
 
 /// The request to change `file` of `vault` by the agent's own tool, with `changed` laid over it.
 fn edit(vault: &Path, file: &str, changed: &Value) -> Value {
-    let mut request = json!({
+    let mut asked = json!({
         "sessionId": IN_THE_VAULT,
+        "vaultPath": vault,
         "tool": "Edit",
         "nameIs": "stated",
         "toolKind": "edit",
@@ -104,22 +101,11 @@ fn edit(vault: &Path, file: &str, changed: &Value) -> Value {
         "listed": [],
         "arguments": json!({ "file_path": vault.join(file) }).to_string(),
         "atlasServer": "atlas-vault",
-    });
-    let mut asked = json!({
-        "vaultPath": vault,
         "organizationFits": null,
         "removals": { "kind": "counted", "soFar": 0 },
     });
-    for (field, value) in changed.as_object().unwrap() {
-        let of_all = asked.as_object_mut().unwrap();
-        let place = if of_all.contains_key(field) {
-            of_all
-        } else {
-            request.as_object_mut().unwrap()
-        };
-        place.insert(field.clone(), value.clone());
-    }
-    asked["request"] = json!({ "kind": "in-session", "request": request });
+    let fields = asked.as_object_mut().unwrap();
+    fields.extend(changed.as_object().unwrap().clone());
     asked
 }
 
@@ -150,7 +136,7 @@ fn a_read_is_placed_by_the_session_and_goes_only_inside_its_folder() {
         json!({ "kind": "asks" })
     );
     let mut of_no_session = inside;
-    of_no_session["request"]["request"]["sessionId"] = json!("made-up");
+    of_no_session["sessionId"] = json!("made-up");
     assert_eq!(answer(&vault, &of_no_session), json!({ "kind": "asks" }));
 }
 
@@ -240,7 +226,7 @@ fn arguments_that_are_no_object_ask() {
     let vault = vault("arguments");
     for arguments in ["", "[]", "null", "{\"slug\":"] {
         let mut asked = removal(&vault, &json!({ "kind": "counted", "soFar": 0 }));
-        asked["request"]["request"]["arguments"] = json!(arguments);
+        asked["arguments"] = json!(arguments);
         assert_eq!(
             answer(&vault, &asked),
             json!({ "kind": "asks" }),
@@ -263,11 +249,7 @@ fn a_field_that_is_missing_or_unknown_is_refused() {
         "removals",
     ] {
         let mut asked = whole.clone();
-        let whole = asked.as_object_mut().unwrap();
-        if whole.remove(field).is_none() {
-            let request = whole["request"]["request"].as_object_mut();
-            request.unwrap().remove(field);
-        }
+        asked.as_object_mut().unwrap().remove(field);
         assert!(page.reply_to(ASKED, &asked).is_err(), "without {field}");
         let unknown = edit(&vault, "a.md", &json!({ field: "future" }));
         if !["arguments", "sessionId"].contains(&field) {
@@ -307,117 +289,4 @@ fn a_folder_no_longer_listed_gets_no_verdict() {
         .expect_err("a folder nobody lists");
     let told = serde_json::to_value(refused.told()).unwrap();
     assert_eq!(told["code"], "vault-root-not-granted");
-}
-
-/// The questions of one panel's agent, by their ids.
-#[derive(Default)]
-struct Waiting {
-    place: Option<Arc<PlaceOfTalk>>,
-    asks: BTreeMap<&'static str, (String, Option<Value>)>,
-}
-
-const ATLAS: &str = "atlas-vault-0f3a";
-
-impl AsksOfTalks for Waiting {
-    fn asked(&self, terminal: &str, ask: &str) -> Option<AskedInTalk> {
-        let (tool, arguments) = self.asks.get(ask).filter(|_| terminal == "one")?;
-        Some(AskedInTalk {
-            place: Arc::clone(self.place.as_ref()?),
-            atlas_server: Some(ATLAS.to_owned()),
-            tool: tool.clone(),
-            arguments: arguments
-                .as_ref()
-                .map(|all| all.as_object().unwrap().clone()),
-        })
-    }
-}
-
-#[cfg(unix)]
-fn verdicts_in_talk(
-    opened: &Path,
-    app: Running,
-    place: PlaceOfTalk,
-    asks: impl IntoIterator<Item = (&'static str, String, Option<Value>)>,
-) -> impl Fn(&str, &str) -> Value {
-    let asks = asks.into_iter();
-    let talks = Waiting {
-        place: Some(Arc::new(place)),
-        asks: asks
-            .map(|(ask, tool, given)| (ask, (tool, given)))
-            .collect(),
-    };
-    let agents = HostedAgents::through(app, Arc::new(talks));
-    let page = Page::granting_to(|catalogue| register(catalogue, &agents), opened);
-    let opened = opened.to_path_buf();
-    move |terminal, ask| {
-        let asked = json!({
-            "vaultPath": opened,
-            "request": { "kind": "in-talk", "terminal": terminal, "ask": ask },
-            "organizationFits": null,
-            "removals": { "kind": "counted", "soFar": 0 },
-        });
-        page.reply_to(ASKED, &asked).unwrap()["kind"].clone()
-    }
-}
-
-#[cfg(unix)]
-#[test]
-fn a_question_in_a_terminal_is_judged_by_where_its_agent_was_started() {
-    let vault = vault("talk");
-    std::fs::write(vault.join("a.md"), "# A\n").unwrap();
-    let edit = |file: &str| Some(json!({ "file_path": vault.join(file), "old_string": "A" }));
-    let adds = |server: &str| format!("mcp__{server}__delete_concept");
-    let slug = || Some(json!({ "slug": "capabilities/old", "confirm": true }));
-    let verdict = verdicts_in_talk(
-        &vault,
-        Running::default(),
-        PlaceOfTalk::vault(vault.to_path_buf()),
-        [
-            ("note", "Edit".into(), edit("a.md")),
-            ("outside", "Edit".into(), edit("../a.md")),
-            ("cut", "Edit".into(), None),
-            (
-                "command",
-                "Bash".into(),
-                Some(json!({ "command": "rm a.md" })),
-            ),
-            ("ours", adds(ATLAS), slug()),
-            ("of a file", adds("atlas-vault"), slug()),
-        ],
-    );
-    assert_eq!(verdict("one", "note"), "applies");
-    assert_eq!(verdict("one", "ours"), "applies");
-    for asks in ["outside", "cut", "command", "of a file", "unknown"] {
-        assert_eq!(verdict("one", asks), "asks", "{asks}");
-    }
-    assert_eq!(verdict("another", "note"), "asks");
-}
-
-#[cfg(unix)]
-#[test]
-fn a_question_of_a_fix_in_a_terminal_goes_in_its_own_worktree_alone() {
-    let fix = FixFixture::new();
-    let vault = vault("talk-of-a-fix");
-    let edit = |file: std::path::PathBuf| Some(json!({ "file_path": file }));
-    let place = PlaceOfTalk {
-        folder: fix.worktree.clone(),
-        fix: Some(fix.session()),
-    };
-    let inside = edit(fix.worktree.join("app.ts"));
-    let own_copy = edit(fix.checkout.join("app.ts"));
-    let app = Running {
-        starts: fix.starts,
-        ..Running::default()
-    };
-    let verdict = verdicts_in_talk(
-        &vault,
-        app,
-        place,
-        [
-            ("inside", "Edit".into(), inside),
-            ("own copy", "Edit".into(), own_copy),
-        ],
-    );
-    assert_eq!(verdict("one", "inside"), "edits-fix");
-    assert_eq!(verdict("one", "own copy"), "asks");
 }

@@ -20,7 +20,7 @@ use super::report::{Named, Report, ToolCall};
 use super::steps::{OfRun, returned, step};
 use crate::tool_words::wanted;
 #[cfg(test)]
-pub(super) use asks::{ASKED_BYTES, JUDGED_BYTES};
+pub(super) use asks::ASKED_BYTES;
 use asks::{OpenAsk, helper};
 pub(super) use asks::{Reply, Waits};
 use own_words::OwnWords;

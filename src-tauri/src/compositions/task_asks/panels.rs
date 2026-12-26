@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use agent_talk::SessionName;
+use agent_talk::{SessionName, TurnLimit};
 use uuid::Uuid;
 
 use super::operations::TalkOpened;
@@ -24,12 +24,14 @@ pub(crate) struct PanelTalk {
     pub(crate) id: Uuid,
     pub(crate) folder: PathBuf,
     pub(crate) run: RunKind,
+    /// The name of Atlas's server. The agent that goes on finds the same tools by it.
+    pub(crate) atlas_server: String,
     now: Mutex<Now>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum RunKind {
-    Asks,
+    InTheFolder,
     OnAFix(String),
     WithoutTools,
 }
@@ -39,6 +41,7 @@ struct Now {
     opened: Vec<(Uuid, TalkOpened)>,
     terminal: Option<String>,
     session: Option<SessionName>,
+    limit: TurnLimit,
 }
 
 fn locked<T>(one: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -79,13 +82,18 @@ impl Panels {
 }
 
 impl PanelTalk {
-    pub(crate) fn new(id: Uuid, folder: PathBuf, run: RunKind) -> Self {
+    pub(crate) fn new(id: Uuid, folder: PathBuf, run: RunKind, atlas_server: String) -> Self {
         Self {
             id,
             folder,
             run,
+            atlas_server,
             now: Mutex::default(),
         }
+    }
+
+    pub(crate) fn is_held_to(&self, limit: TurnLimit) {
+        locked(&self.now).limit = limit;
     }
 
     pub(crate) fn terminal(&self) -> Option<String> {

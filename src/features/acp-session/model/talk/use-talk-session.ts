@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
-import type { OpenAsk, SaidToAnswer, TalkChange, TalkLine, TalkView } from '@/shared/contract/task-asks';
+import type { OpenAsk, TalkChange, TalkLine, TalkView } from '@/shared/contract/task-asks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { readAskBeforeEveryWrite, useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -15,7 +15,7 @@ import { useIdleStop } from '../idle-stop';
 import type { InvestigationSendGuard } from '../investigation/guard';
 import { readReportedPlan, type ReportedPlan } from '../investigation/reported-plan';
 import { askedTarget } from '../permissions/asked-target';
-import { askPermission, isPromise, type AcpAutoDecision, type PendingPermission } from '../permissions/ask-permission';
+import { askPermission, type PendingPermission } from '../permissions/ask-permission';
 import { NATIVE_ORGANIZATION_JUDGE } from '../permissions/native-organization-judge';
 import type { AcpPermissionRequest } from '../permissions/permission-request';
 import { refuseOpenAsk } from '../permissions/refuse-open-ask';
@@ -413,7 +413,6 @@ export function useTalkSession({
     const question = new AbortController();
     questionsRef.current.set(ask.id, question);
     const picks: { current: string[][] | null } = { current: null };
-    let by: SaidToAnswer = 'setting';
     const request = requestOf(ask, { folder: vaultRoot, sessionId: session });
     const isNamed = isOfHeldTurn(bookRef.current, view, ask);
     const { mcpServers: servers } = latest.current;
@@ -427,20 +426,12 @@ export function useTalkSession({
       return askPermission(request, {
         runtimeId, vaultRoot, mcpServers: servers, acpSessionRef: { current: null }, approvalSettleMs, generationRef, statusRef, activeTurnRef, sessionIdRef, latestUserRequestRef, choicesRef,
         autoDecideRef: {
-          current: (asked) => {
-            const note = (decision: AcpAutoDecision) => {
-              if (typeof decision === 'string' || (decision !== null && typeof decision === 'object' && 'reject' in decision)) by = 'screen-rule';
-              return decision;
-            };
-            const decision = autoDecideRef.current?.(asked) ?? null;
-            return isPromise(decision) ? decision.then(note) : note(decision);
-          },
+          current: (asked) => autoDecideRef.current?.(asked) ?? null,
         },
         organizationJudge: NATIVE_ORGANIZATION_JUDGE, approvedReceiptsRef, pendingResolverRef, permissionDecisionTimerRef, openAsksRef, askChainRef,
         setPending: (next) => {
           const shown = typeof next === 'function' ? null : next;
           if (shown === null) return setPending(null);
-          by = 'person';
           if (turn === null && request.onlyPerson === 'rules') push({ kind: 'notice', id: nextEventId(), text: 'undo-not-ready' });
           setPending({
             ...shown,
@@ -477,7 +468,7 @@ export function useTalkSession({
     // A stop that came after the last look still takes the allow back.
     const answer = answerOf(isCancelled() || link().terminal() !== at ? null : chosen, picks.current);
     // Known until it is over: the whole present may come again while this is on its way.
-    const became = await wire.answer(ask.id, answer, by);
+    const became = await wire.answer(ask.id, answer);
     // Whether an answer that may have arrived did is only known by what follows, and the terminal shows it.
     if (became !== 'failed' || isOver()) return;
     questionsRef.current.delete(ask.id);
@@ -569,7 +560,7 @@ export function useTalkSession({
     const opening: TalkOpening = {
       id, folder: vaultRoot!, conversation: goesOn === null ? { kind: 'new' } : { kind: 'goes-on', opened: goesOn }, message: text,
       instructions: sessionSystemPrompt(hasVaultMcp, language, appendix, 'by-owner'), servers: [...(servers ?? []), ...(more ?? [])],
-      mode: modeRef.current, run: fixId === null ? { kind: 'asks' } : { kind: 'on-a-fix', fix: fixId },
+      mode: modeRef.current, run: fixId === null ? { kind: 'in-the-folder' } : { kind: 'on-a-fix', fix: fixId },
     };
     let opened: TalkOpened = { kind: 'unknown' };
     for (let asks = 0; opened.kind === 'unknown' && asks < OPENING_ASKS; asks += 1) opened = await link().open(opening);

@@ -14,13 +14,19 @@ pub(super) struct AnswerForm {
     /// Only for what Claude Code takes leave for with its input beside it.
     pub(super) input: Map<String, Value>,
     pub(super) what: Arc<Wanted>,
+    /// What Claude Code offered beside it, by the places the person was shown.
+    pub(super) offered: Vec<Value>,
 }
 
 impl AnswerForm {
-    pub(super) fn of(input: Map<String, Value>, what: Arc<Wanted>) -> Self {
+    pub(super) fn of(input: Map<String, Value>, what: Arc<Wanted>, offered: Vec<Value>) -> Self {
         let needs_input = matches!(*what, Wanted::Choice { .. } | Wanted::Plan { .. });
         let input = if needs_input { input } else { Map::new() };
-        Self { input, what }
+        Self {
+            input,
+            what,
+            offered,
+        }
     }
 
     /// The line the hook prints, which Claude Code reads. None where the leave does not fit.
@@ -36,7 +42,7 @@ impl AnswerForm {
     }
 
     fn allow(&self, leave: &Leave) -> Option<Value> {
-        if !self.what.fits(leave) {
+        if !self.what.fits(leave, self.offered.len()) {
             return None;
         }
         Some(match (leave, &*self.what) {
@@ -54,13 +60,13 @@ impl AnswerForm {
                     { "type": "setMode", "mode": "default", "destination": "session" }
                 ],
             }),
-            _ => plain_leave(),
+            (Leave::AsOffered { offer }, _) => {
+                let offered = self.offered.get(usize::from(*offer))?;
+                json!({ "behavior": "allow", "updatedPermissions": [offered] })
+            }
+            _ => json!({ "behavior": "allow" }),
         })
     }
-}
-
-fn plain_leave() -> Value {
-    json!({ "behavior": "allow" })
 }
 
 fn told(decision: &Value) -> String {
@@ -68,11 +74,6 @@ fn told(decision: &Value) -> String {
         "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision }
     });
     format!("{told}\n")
-}
-
-/// The line for a command that needs no word of the person's.
-pub(super) fn lets_go_once() -> String {
-    told(&plain_leave())
 }
 
 fn answers(questions: &[AskedQuestion], picked: &[Vec<String>]) -> Value {

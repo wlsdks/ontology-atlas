@@ -1,8 +1,8 @@
 //! The questions that wait, and the one answer each of them takes.
 
 use agent_talk::{
-    AnsweredAt, AnsweredBy, Answers, Ask, AskEnd, Brief, HelperAgent, ItemKey, Leave, Order,
-    RightToAnswer, SaidAt,
+    AnsweredAt, Answers, Ask, AskEnd, Brief, HelperAgent, ItemKey, Leave, Order, RightToAnswer,
+    SaidAt,
 };
 
 use super::Talk;
@@ -46,8 +46,8 @@ impl Asked {
             elsewhere: ask.elsewhere,
             tool: ask.tool,
             is_atlas: ask.is_atlas,
-            arguments: ask.arguments,
             what: ask.what,
+            offers: ask.offers,
         };
         let asked = Self {
             id,
@@ -102,19 +102,24 @@ impl Talk {
         &mut self,
         ask: &str,
         leave: Leave,
-        by: AnsweredBy,
         noted: Noted,
     ) -> Result<Order<Noted>, NotAnswered> {
         let mut shown = self.view().asks.iter();
         let shown = shown.find(|shown| shown.id.as_str() == ask);
-        if !shown.ok_or(NotAnswered::NotWaiting)?.what.fits(&leave) {
+        let shown = shown.ok_or(NotAnswered::NotWaiting)?;
+        if !shown.what.fits(&leave, shown.offers.len()) {
             return Err(NotAnswered::DoesNotFit);
         }
         let given = match &leave {
-            Leave::Once => AnswerGiven::Allowed { by },
+            Leave::Once => AnswerGiven::Allowed,
+            Leave::AsOffered { offer } => {
+                let offer = shown.offers.get(usize::from(*offer)).cloned();
+                AnswerGiven::AllowedAsOffered {
+                    offer: offer.ok_or(NotAnswered::DoesNotFit)?,
+                }
+            }
             Leave::Choice { picked } => AnswerGiven::Chose {
                 picked: picked.clone(),
-                by,
             },
         };
         let right = self.take_right(ask, given)?;
@@ -129,11 +134,9 @@ impl Talk {
         &mut self,
         ask: &str,
         reason: String,
-        by: AnsweredBy,
     ) -> Result<Order<Noted>, NotAnswered> {
         let given = AnswerGiven::Refused {
             reason: reason.clone(),
-            by,
         };
         let right = self.take_right(ask, given)?;
         Ok(Order::Refuse { right, reason })

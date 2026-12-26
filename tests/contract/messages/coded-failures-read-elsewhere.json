@@ -455,5 +455,23 @@
       }
     ],
     "why": "The opened step says by itself that nothing is held of what it gave back."
+  },
+  "talk-hold-no-talk": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_hold.rs"
+      }
+    ],
+    "why": "No panel holds one yet. The conversation is gone, and its next opening names the limit."
+  },
+  "talk-hold-not-held": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_hold.rs"
+      }
+    ],
+    "why": "No panel holds one yet. The agent has left, and the next one is held as it opens."
   }
 }

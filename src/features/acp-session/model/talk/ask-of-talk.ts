@@ -1,6 +1,5 @@
 import type { AskedQuestion, Field, OpenAsk, Wanted } from '@/shared/contract/task-asks';
 
-import { asPlainRecord } from '../adapter-json';
 import { atlasToolMode } from '../permissions/atlas-tool-policy';
 import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from '../permissions/permission-request';
 import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
@@ -54,9 +53,7 @@ export function requestOf(ask: OpenAsk, { folder, sessionId }: { folder: string;
       onlyPerson: 'choice', questions: what.questions,
     };
   }
-  const { input: drawn } = askedToolOf(what, folder);
-  const whole = ask.arguments.isCut ? null : readWhole(ask.arguments.json);
-  const rawInput = what.kind === 'tool' ? { ...drawn, ...whole } : { ...whole, ...drawn };
+  const { input: rawInput } = askedToolOf(what, folder);
   const toolName = pageToolName(ask.tool, ask.isAtlas);
   const toolKind = kindOfTool(ask.tool);
   const filePath = pathIn(rawInput, folder);
@@ -71,14 +68,6 @@ export function requestOf(ask: OpenAsk, { folder, sessionId }: { folder: string;
     options: YES_OR_NO,
     onlyPerson: what.kind === 'plan' ? 'plan' : 'rules',
   };
-}
-
-function readWhole(json: string): Record<string, unknown> | null {
-  try {
-    return asPlainRecord(JSON.parse(json));
-  } catch {
-    return null;
-  }
 }
 
 /** Whether picks answer every question asked, each with something Claude Code can read. */

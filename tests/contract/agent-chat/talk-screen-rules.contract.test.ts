@@ -69,7 +69,7 @@ describe('a screen’s own rule over the talk', () => {
   ])('refuses at once where %s', async (_, options, file) => {
     const { talk, now } = await working(options);
     await act(async () => talk.ask('a1', write(file)));
-    await waitFor(() => expect(talk.answersTo('a1')).toEqual([{ kind: 'refuse', by: 'screen-rule' }]));
+    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['refuse']));
     expect(now().pending).toBeNull();
   });
 
@@ -78,7 +78,7 @@ describe('a screen’s own rule over the talk', () => {
     const { talk } = await working({ autoDecide: () => 'organization/people/a.md' });
     await act(async () => talk.ask('a1', write('organization/people/a.md')));
     await waitFor(() => expect(document.judge).toHaveBeenCalled());
-    await waitFor(() => expect(talk.answersTo('a1').map(({ kind }) => kind)).toEqual(['refuse']));
+    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['refuse']));
   });
 
   it.each<[string, Rule, string]>([
@@ -96,7 +96,7 @@ describe('a screen’s own rule over the talk', () => {
     await waitFor(() => expect(now().pending).not.toBeNull());
     expect(talk.did.answers).toEqual([]);
     await act(async () => now().pending!.resolve(null));
-    await waitFor(() => expect(talk.answersTo('a1')).toEqual([{ kind: 'refuse', by: 'person' }]));
+    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['refuse']));
   });
 
   it('sends no investigation whose concept is another one by now', async () => {

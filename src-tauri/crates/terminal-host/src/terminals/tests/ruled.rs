@@ -1,12 +1,12 @@
 //! Claude Code as a panel has it opened: past what the person made of its name, under rules it cannot leave,
 //! with servers that nobody else reads of.
 
-use agent_talk::{AnsweredBy, SessionName, WhyNotBegun};
+use agent_talk::{SessionName, WhyNotBegun};
 use serde_json::{Map, Value, json};
-use turn_engine::{AnswerGiven, LineBody, Talk};
+use turn_engine::Talk;
 
 use super::*;
-use crate::ruled_run::{LetsGo, Mode, OwnSettings, RuledRun, RuledStart, Servers, Tools};
+use crate::ruled_run::{Mode, RuledRun, RuledStart, Servers, Tools};
 
 const SECRET: &str = "tok_secret_1";
 
@@ -76,11 +76,9 @@ fn run(message: &str) -> RuledRun {
         }),
         servers: Servers::default(),
         tools: Tools::TheUsual,
-        settings: OwnSettings::AreRead,
         mode: Mode::Asks,
         model: None,
         atlas_server: None,
-        lets_go: None,
     }
 }
 
@@ -337,139 +335,37 @@ fn a_run_goes_on_under_the_name_of_what_was_said_last_and_under_none_once_it_was
     }
 }
 
-fn asks(input: &Value, more: &Value) -> Value {
-    let mut asked = json!({ "tool_name": "Bash", "tool_input": input });
-    asked
-        .as_object_mut()
-        .unwrap()
-        .extend(more.as_object().unwrap().clone());
-    report("PermissionRequest", "s1", &asked)
-}
-
 #[test]
-fn a_plain_lookup_is_answered_by_the_rule_in_the_folder_the_agent_names_and_is_never_asked() {
+fn what_claude_code_offers_beside_a_question_can_be_taken_with_its_leave() {
     let panel = Panel::new("/bin/zsh");
-    let looks_in = Arc::new(Mutex::new(Vec::new()));
-    let noted = Arc::clone(&looks_in);
-    let lets_go: LetsGo = Arc::new(move |command: &str, folder: &Path| {
-        noted.lock().unwrap().push(folder.to_path_buf());
-        command == "ls"
+    let accepts = json!({ "type": "setMode", "mode": "acceptEdits", "destination": "session" });
+    let asked = json!({
+        "tool_name": "Write", "tool_input": { "file_path": "/work/a.md", "content": "a" },
+        "permission_suggestions": [accepts],
     });
-    let nested = panel.desk.work().join("nested");
-    panel.reports(&[asks(
-        &json!({ "command": "ls", "description": "Look" }),
-        &json!({ "cwd": nested }),
-    )]);
-    panel.open(RuledRun {
-        lets_go: Some(lets_go),
-        ..run("a")
-    });
+    panel.reports(&[report("PermissionRequest", "s1", &asked)]);
+    panel.open(run("a"));
+    let first = || {
+        let talk = panel.heard.talk.lock().unwrap();
+        talk.view().asks.first().cloned()
+    };
+    until("a question", || first().is_some(), String::new);
+    let ask = first().unwrap();
+    assert_eq!(ask.offers.len(), 1);
+    let taken = agent_talk::Leave::AsOffered { offer: 0 };
+    let order = panel
+        .heard
+        .talk
+        .lock()
+        .unwrap()
+        .let_go(ask.id.as_str(), taken, ());
+    let Ok(order) = order else { panic!("it fits") };
+    assert_eq!(panel.desk.terminals.answer(order), Arrived::Sent);
     let answer: Value = serde_json::from_str(&panel.told("answer-0")).unwrap();
     assert_eq!(
         answer["hookSpecificOutput"]["decision"],
-        json!({ "behavior": "allow" })
+        json!({ "behavior": "allow", "updatedPermissions": [accepts] })
     );
-    assert_eq!(*looks_in.lock().unwrap(), [nested]);
-    let by_rule = || {
-        let talk = panel.heard.talk.lock().unwrap();
-        let mut lines = talk.view().lines.iter();
-        talk.view().asks.is_empty()
-            && lines.any(|line| {
-                matches!(
-                    &line.body,
-                    LineBody::Answer {
-                        answer: AnswerGiven::Allowed {
-                            by: AnsweredBy::Rule
-                        },
-                        ..
-                    }
-                )
-            })
-    };
-    until("a line", by_rule, String::new);
-}
-
-#[test]
-fn whatever_the_rule_does_not_know_for_certain_goes_to_the_person() {
-    let folder = json!({ "cwd": "/work" });
-    for asked in [
-        asks(&json!({ "command": "rm -r src" }), &folder),
-        asks(
-            &json!({ "command": "ls", "run_in_background": true }),
-            &folder,
-        ),
-        asks(
-            &json!({ "command": "ls", "dangerouslyDisableSandbox": true }),
-            &folder,
-        ),
-        asks(&json!({ "command": "ls" }), &json!({})),
-        asks(&json!({ "command": "ls" }), &json!({ "cwd": "work" })),
-        asks(
-            &json!({ "command": "ls" }),
-            &json!({ "cwd": "/work", "tool_name": "Monitor" }),
-        ),
-    ] {
-        let panel = Panel::new("/bin/zsh");
-        panel.reports(std::slice::from_ref(&asked));
-        panel.open(RuledRun {
-            lets_go: Some(Arc::new(|command, _| command == "ls")),
-            ..run("a")
-        });
-        let is_asked = || panel.heard.talk.lock().unwrap().view().asks.len() == 1;
-        until("a question", is_asked, || asked.to_string());
-        assert!(!panel.home().join("answer-0").exists(), "{asked}");
-    }
-}
-
-/// `git status` and `git diff` write the index of any other run, and an index that is written runs a hook of the
-/// repository's. The rule lets both go only because no ruled run does.
-#[test]
-fn a_status_and_a_diff_of_a_ruled_run_write_no_index_and_start_no_hook() {
-    for startup in [
-        "",
-        "export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=mine",
-    ] {
-        let panel = Panel::new("/bin/zsh");
-        panel.starts_with(startup);
-        let work = panel.desk.work();
-        let git = |args: &[&str]| {
-            let git = std::process::Command::new("git")
-                .args(args)
-                .current_dir(&work)
-                .output();
-            assert!(git.unwrap().status.success(), "{args:?}");
-        };
-        git(&["init", "-q"]);
-        fs::write(work.join("a"), "one\n").unwrap();
-        git(&["add", "a"]);
-        let ran = panel.home().join("hook-ran");
-        let hook = work.join(".git/hooks/post-index-change");
-        fs::create_dir_all(hook.parent().unwrap()).unwrap();
-        fs::write(&hook, format!("#!/bin/sh\n: > '{}'\n", ran.display())).unwrap();
-        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
-        // The same text at another time, which both would write down.
-        let later = fs::File::options()
-            .write(true)
-            .open(work.join("a"))
-            .unwrap();
-        later
-            .set_modified(std::time::SystemTime::now() + Duration::from_secs(60))
-            .unwrap();
-        let index = fs::read(work.join(".git/index")).unwrap();
-        fs::write(
-            panel.home().join("runs"),
-            "git status > \"$HOME/status\"; git diff; git config user.name > \"$HOME/name\"",
-        )
-        .unwrap();
-        panel.open(run("a"));
-        panel.told("ready");
-        assert!(panel.told("status").contains("new file"));
-        assert_eq!(fs::read(work.join(".git/index")).unwrap(), index);
-        assert!(!ran.exists());
-        if !startup.is_empty() {
-            assert_eq!(panel.told("name"), "mine\n", "the person's own stays");
-        }
-    }
 }
 
 #[test]

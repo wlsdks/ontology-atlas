@@ -15,9 +15,9 @@ use turn_engine::TalkView;
 use uuid::Uuid;
 
 use super::{SETTINGS, UntilItArrived, act, until};
-use crate::acp::session::run_of_talk::{NoPlaceOfFix, PlaceOfFix};
+use crate::acp::session::fix_scope::NoFolderOfFix;
 use crate::act_crash_tests::Scene;
-use crate::compositions::task_asks::operations::{TalkOpen, TalkSend};
+use crate::compositions::task_asks::operations::{TalkHold, TalkOpen, TalkSend};
 use crate::compositions::task_asks::panel_run::OfTheApp;
 use crate::compositions::task_asks::reads::Reads;
 use crate::compositions::task_asks::talks::{HeldTalks, OfTalk, Whose};
@@ -66,7 +66,7 @@ pub(in crate::compositions::task_asks) const TOKEN: &str = "tok_secret_1";
 
 pub(super) fn nothing_of_the_app() -> OfTheApp {
     OfTheApp {
-        fix: Box::new(|_, _| Err(NoPlaceOfFix::Gone)),
+        fix: Box::new(|_, _| Err(NoFolderOfFix::Gone)),
         atlas_server: Box::new(|| None),
         token: Box::new(|_| None),
     }
@@ -110,8 +110,8 @@ impl PanelDesk {
             atlas_server: Box::new(|| Some("/Atlas/mcp".into())),
             fix: Box::new(|fix, folder| {
                 let stands = fix == "f1" && Path::new(folder).ends_with("vault");
-                let fix = stands.then(|| PlaceOfFix::standing(fix, Path::new(folder)));
-                fix.ok_or(NoPlaceOfFix::Gone)
+                let folder = stands.then(|| PathBuf::from(folder));
+                folder.ok_or(NoFolderOfFix::Gone)
             }),
             token: Box::new(|name| (name == "connector:c1:KEY").then(|| TOKEN.to_owned())),
         };
@@ -128,9 +128,9 @@ impl PanelDesk {
     pub(in crate::compositions::task_asks) fn new_talk(&self) -> Value {
         json!({
             "id": Uuid::new_v4().to_string(), "folder": self.vault(), "program": "claude-code",
-            "run": { "kind": "asks" }, "conversation": { "kind": "new" }, "message": "one",
+            "run": { "kind": "in-the-folder" }, "conversation": { "kind": "new" }, "message": "one",
             "instructions": null, "atlasServer": { "kind": "nobody" }, "connectors": [],
-            "mode": "asks", "model": null,
+            "mode": "asks", "model": null, "limit": "follows", "limitOfTalk": "follows",
         })
     }
 
@@ -146,6 +146,7 @@ impl PanelDesk {
         let mut acts = CatalogueBuilder::with_door(Door::with_log_in(self.log(), turns));
         acts.act::<TalkOpen>(self.reads.clone());
         acts.act::<TalkSend>(self.reads.clone());
+        acts.act::<TalkHold>(self.reads.clone());
         acts.build().unwrap()
     }
 
@@ -224,6 +225,21 @@ pub(crate) fn talk_open_scene(door: Door) -> Scene {
     Scene {
         catalogue,
         input,
+        flips,
+        keeps: Box::new(Mutex::new(desk)),
+    }
+}
+
+/// The file `limit` stands in the run's own folder as long as it is held to one.
+pub(crate) fn talk_hold_scene(door: Door) -> Scene {
+    let desk = PanelDesk::new();
+    let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let flips = PathBuf::from(desk.seen(0)["folder"].as_str().unwrap()).join("limit");
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<TalkHold>(desk.reads.clone());
+    Scene {
+        catalogue,
+        input: json!({ "terminal": terminal, "limitOfTalk": "reads-only" }),
         flips,
         keeps: Box::new(Mutex::new(desk)),
     }

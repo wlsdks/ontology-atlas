@@ -30,4 +30,6 @@ pub enum WhyNotEntered {
     NotThere,
     /// The agent or its terminal ended.
     Gone,
+    /// Nothing would hold the agent to the message's limit, as its hooks are switched off.
+    NothingHolds,
 }

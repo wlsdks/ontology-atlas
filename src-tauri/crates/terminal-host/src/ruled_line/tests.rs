@@ -16,11 +16,9 @@ fn run() -> RuledRun {
         rules: Arc::new(|_| Some(serde_json::Map::new())),
         servers: Servers::default(),
         tools: Tools::TheUsual,
-        settings: OwnSettings::AreRead,
         mode: Mode::Asks,
         model: None,
         atlas_server: None,
-        lets_go: None,
     }
 }
 
@@ -32,7 +30,7 @@ fn line(run: &RuledRun) -> String {
 }
 
 #[test]
-fn nothing_a_person_wrote_is_in_the_line_and_the_mode_is_always_named() {
+fn nothing_a_person_wrote_is_in_the_line() {
     let mut asked = run();
     asked.instructions = Some(HOSTILE.into());
     asked.servers.0.insert(
@@ -41,9 +39,20 @@ fn nothing_a_person_wrote_is_in_the_line_and_the_mode_is_always_named() {
     );
     let shown = line(&asked);
     assert!(!shown.contains("touch"));
-    assert!(shown.contains(" --permission-mode default "));
-    asked.mode = Mode::Plans;
-    assert!(line(&asked).contains(" --permission-mode plan "));
+}
+
+#[test]
+fn a_mode_is_named_only_where_the_person_picked_one() {
+    let with = |mode: Mode| line(&RuledRun { mode, ..run() });
+    assert!(!with(Mode::ThePersons).contains("--permission-mode"));
+    for (mode, named) in [
+        (Mode::Asks, "default"),
+        (Mode::AcceptsEdits, "acceptEdits"),
+        (Mode::Plans, "plan"),
+        (Mode::Auto, "auto"),
+    ] {
+        assert!(with(mode).contains(&format!(" --permission-mode {named} ")));
+    }
 }
 
 #[test]
@@ -63,14 +72,12 @@ fn each_choice_is_one_option_and_only_where_it_was_made() {
     chosen.start = RuledStart::GoesOn(SessionName::read("a-1").unwrap());
     chosen.model = ModelName::read("opus[1m]");
     chosen.tools = Tools::None;
-    chosen.settings = OwnSettings::AreLeftOut;
     chosen.instructions = Some("x".into());
     let shown = line(&chosen);
     for option in [
         " --resume a-1 ",
         " --model 'opus[1m]' ",
         r#" --tools "" --disallowedTools "mcp__*" "#,
-        r#" --setting-sources "" "#,
         r#" --append-system-prompt-file "$atlas_run/instructions.txt" "#,
     ] {
         assert!(shown.contains(option), "{option}");

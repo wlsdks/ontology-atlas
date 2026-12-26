@@ -12,6 +12,15 @@ pub(super) struct OfRun {
     pub(super) atlas_server: Option<String>,
     /// Until it was heard of, or is known to have never begun.
     pub(super) begins: Option<Begins>,
+    pub(super) offers: Offers,
+}
+
+/// Whether the person may answer a question with what Claude Code offers beside it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Offers {
+    ArePassedOn,
+    /// They stand in the terminal, as those of a task do.
+    AreLeftOut,
 }
 
 /// How a run was to begin whose opener is told where it never did.
@@ -173,6 +182,7 @@ mod tests {
                 folder,
                 atlas_server,
                 begins: None,
+                offers: Offers::AreLeftOut,
             }
             .is_atlas(tool)
         };
@@ -197,6 +207,7 @@ mod tests {
             folder: WorkFolder::of(std::path::Path::new("/work")),
             atlas_server: None,
             begins: None,
+            offers: Offers::AreLeftOut,
         };
         let edit = json!({
             "file_path": "/work/a", "old_string": "a", "new_string": "b", "replace_all": true

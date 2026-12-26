@@ -3,7 +3,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use super::*;
-use crate::talk::{HookDesk, OfWhat};
+use crate::talk::{HookDesk, OfWhat, Offers};
 use crate::work_folder::WorkFolder;
 
 /// What Claude Code 2.1.358 handed its status line in a throwaway home, shortened.
@@ -262,7 +262,7 @@ fn of_a_terminal() -> OfWhat {
         atlas_server: None,
         first_message: None,
         begins: None,
-        lets_go: None,
+        offers: Offers::AreLeftOut,
     }
 }
 

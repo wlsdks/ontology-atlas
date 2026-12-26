@@ -3,7 +3,7 @@
 //! rules themselves, which are made in Rust as well.
 
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use agent_talk::SessionName;
@@ -15,10 +15,6 @@ const LONGEST_MODEL_NAME: usize = 128;
 /// Makes the rules of a run, each time for the folder that is the run's own. That one is named as it was made
 /// and as it stands once links are followed. `None` where a rule cannot be written.
 pub type RulesFor = Arc<dyn Fn(&[PathBuf]) -> Option<Map<String, Value>> + Send + Sync>;
-
-/// Whether a command is a plain lookup, asked with the folder the agent runs it in. A yes answers for the
-/// person, so what is not known for certain is a no.
-pub type LetsGo = Arc<dyn Fn(&str, &Path) -> bool + Send + Sync>;
 
 #[derive(Clone)]
 pub struct RuledRun {
@@ -32,14 +28,11 @@ pub struct RuledRun {
     /// The only ones it has: those of the person's and of the folder's own files are left out.
     pub servers: Servers,
     pub tools: Tools,
-    pub settings: OwnSettings,
     pub mode: Mode,
     /// `None` for the one the person's settings name.
     pub model: Option<ModelName>,
     /// The name Atlas's own server has among `servers`.
     pub atlas_server: Option<String>,
-    /// `None` leaves every question to the person.
-    pub lets_go: Option<LetsGo>,
 }
 
 #[derive(Clone)]
@@ -60,17 +53,14 @@ pub enum Tools {
     None,
 }
 
-/// Whether the settings of the person and of the folder are read beside the rules.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OwnSettings {
-    AreRead,
-    AreLeftOut,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
+    /// The one the person's settings name, or the conversation was in.
+    ThePersons,
     Asks,
+    AcceptsEdits,
     Plans,
+    Auto,
 }
 
 /// The name of a model, of letters that no shell reads otherwise.

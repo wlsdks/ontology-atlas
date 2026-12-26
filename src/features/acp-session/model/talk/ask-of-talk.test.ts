@@ -30,15 +30,6 @@ describe('the request of a question', () => {
   it('lets no other argument take the place of what the card shows', () => {
     const others = [{ name: 'file_path', value: '/etc/hosts' }, { name: 'content', value: 'other' }];
     expect(requestFor({ ...write, others }).rawInput).toEqual({ file_path: '/work/lamps/notes/a.md', content: 'one' });
-    expect(requestFor(write, { arguments: { json: '{"file_path":"/etc/hosts","content":"other"}', isCut: false } }).rawInput).toEqual({ file_path: '/work/lamps/notes/a.md', content: 'one' });
-  });
-
-  it.each([
-    ['said to be cut', { json: '{"file_path":"notes/a.md"}', isCut: true }],
-    ['that are no arguments', { json: '{"file_path":', isCut: false }],
-  ])('shows all that the question itself says where its arguments are %s', (_, args) => {
-    expect(requestFor(write, { arguments: args }).rawInput).toEqual(requestFor(write).rawInput);
-    expect(requestFor(tool('Read', { file_path: 'notes/a.md' }), { arguments: args }).rawInput).toEqual({ file_path: 'notes/a.md' });
   });
 
   it('knows a tool of Atlas by what Rust says of it, never by the name of its server', () => {

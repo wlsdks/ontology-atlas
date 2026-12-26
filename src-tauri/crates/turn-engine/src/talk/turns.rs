@@ -72,6 +72,7 @@ impl Talk {
                 added: Count::default(),
                 removed: Count::default(),
                 uncounted: Count::default(),
+                undo: None,
             },
         });
         self.turn = Some(turn);

@@ -81,7 +81,7 @@ describe('a conversation over the talk', () => {
     let sent!: Promise<boolean>;
     await act(async () => { sent = now().send('Hello'); });
     await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
-    expect(talk.did.opened[0]).toMatchObject({ folder: ROOT, conversation: { kind: 'new' }, message: 'Hello', mode: 'as-set', run: { kind: 'asks' } });
+    expect(talk.did.opened[0]).toMatchObject({ folder: ROOT, conversation: { kind: 'new' }, message: 'Hello', mode: 'as-set', run: { kind: 'in-the-folder' } });
     await act(async () => {
       talk.begin('Hello', 'at-the-start');
       talk.add('w1', saidOf('Hi'));
@@ -263,7 +263,7 @@ describe('a turn that follows is begun as its own', () => {
     await waitFor(() => expect(now().pending).not.toBeNull());
     expect(now().pending!.origin).toBeUndefined();
     await act(async () => now().pending!.resolve(ALLOW_ONCE));
-    await waitFor(() => expect(talk.answersTo('a1')).toEqual([{ kind: 'allow-once', by: 'person' }]));
+    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['allow-once']));
   });
 
   it('and does not take the end of another turn for its own', async () => {
@@ -340,7 +340,7 @@ describe('a write', () => {
     await waitFor(() => expect(now().pending?.request.filePath).toBe('/work/lamps/notes/a.md'));
     expect(talk.did.answers).toHaveLength(0);
     await act(async () => now().pending!.resolve(ALLOW_ONCE));
-    await waitFor(() => expect(talk.answersTo('a1')).toEqual([{ kind: 'allow-once', by: 'person' }]));
+    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['allow-once']));
     expect(undo.order).toEqual(['copy', 'set-aside']);
   });
 
@@ -356,13 +356,13 @@ describe('a write', () => {
     await waitFor(() => expect(now().pending).not.toBeNull());
     expect(talk.did.answers).toEqual([]);
     await act(async () => now().pending!.resolve(ALLOW_ONCE));
-    await waitFor(() => expect(talk.answersTo('a1')).toEqual([{ kind: 'allow-once', by: 'person' }]));
+    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['allow-once']));
   });
 
   it('is refused where the screen refuses it', async () => {
     const { talk } = await working({ autoDecide: () => ({ reject: 'notes/a.md' }) });
     await asks(talk, 'a1', write());
-    await waitFor(() => expect(talk.answersTo('a1')).toEqual([{ kind: 'refuse', by: 'screen-rule' }]));
+    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['refuse']));
   });
 
   it('is refused before its terminal ends when the panel goes', async () => {
@@ -371,7 +371,7 @@ describe('a write', () => {
     await waitFor(() => expect(now().pending).not.toBeNull());
     hook.unmount();
     await waitFor(() => expect(talk.did.ended).toEqual(['terminal-1']));
-    expect(talk.answersTo('a1').map(({ kind }) => kind)).toEqual(['refuse']);
+    expect(talk.answersTo('a1')).toEqual(['refuse']);
     expect(talk.did.order.slice(-2)).toEqual(['answer:refuse', 'end']);
   });
 
@@ -380,7 +380,7 @@ describe('a write', () => {
     await asks(talk, 'a1', write());
     await waitFor(() => expect(now().pending).not.toBeNull());
     await act(async () => now().switchSession(null));
-    expect(talk.answersTo('a1').map(({ kind }) => kind)).toEqual(['refuse']);
+    expect(talk.answersTo('a1')).toEqual(['refuse']);
     expect(now().events).toEqual([]);
   });
 
@@ -393,7 +393,7 @@ describe('a write', () => {
     hook.unmount();
     judged();
     await waitFor(() => expect(talk.did.ended).toEqual(['terminal-1']));
-    expect(talk.answersTo('a1').map(({ kind }) => kind)).toEqual(['refuse']);
+    expect(talk.answersTo('a1')).toEqual(['refuse']);
   });
 
   it('is refused by Stop, before the Escape', async () => {
@@ -427,8 +427,8 @@ describe('a write', () => {
     await waitFor(() => expect(now().pending?.request.requestId).toBe('a2'));
     expect(talk.answersTo('a2')).toEqual([]);
     await act(async () => now().pending!.resolve(null));
-    await waitFor(() => expect(talk.answersTo('a2')).toEqual([{ kind: 'refuse', by: 'person' }]));
-    expect(talk.answersTo('a1')).toEqual([{ kind: 'allow-once', by: 'person' }]);
+    await waitFor(() => expect(talk.answersTo('a2')).toEqual(['refuse']));
+    expect(talk.answersTo('a1')).toEqual(['allow-once']);
   });
 
   it('is asked again where its answer was lost', async () => {
@@ -440,7 +440,7 @@ describe('a write', () => {
     await waitFor(() => expect(now().pending?.lostAnswers).toBe(1));
     talk.next.answer = 'done';
     await act(async () => now().pending!.resolve(ALLOW_ONCE));
-    await waitFor(() => expect(talk.answersTo('a1')).toEqual([{ kind: 'allow-once', by: 'person' }, { kind: 'allow-once', by: 'person' }]));
+    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['allow-once', 'allow-once']));
   });
 
   it('of a turn typed in the terminal waits for the copy that its undo needs', async () => {
@@ -464,7 +464,7 @@ it('answers a choice by its picks alone', async () => {
   await act(async () => now().pending!.choose!([[]]));
   expect(talk.did.answers).toHaveLength(0);
   await act(async () => now().pending!.choose!([['A']]));
-  await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'a1', answer: { kind: 'choose', picked: [['A']] }, by: 'person' }]));
+  await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'a1', answer: { kind: 'choose', picked: [['A']] } }]));
 });
 
 it('says a mode that lets writes pass, and stops the turn under Ask before every write', async () => {

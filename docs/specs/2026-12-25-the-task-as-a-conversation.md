@@ -92,24 +92,7 @@ All of it with Claude Code 2.1.358 on Linux and a stand-in for the model; the ru
 7. **The terminal never waits for the panel.** If Atlas is slow, gone or hidden, every question still stands in the terminal.
    One kind breaks this by itself: a background agent's question is not drawn in the terminal while a hook waits ([measured](../research/2026-12-25-chat-over-the-real-claude-code.md#tried-on-a-mac-with-a-real-model-on-a-plan)). So the hook never waits for a request that names an agent: the panel shows it, and the person answers it in the terminal.
 8. **Stop is one Escape**, only while a turn runs. At a question or a menu it is refused, as the Escape would answer there: the person answers or refuses the question first. It is pressed only where the input line is seen and everything the program wrote was read; where the line is not found it is refused too, and the panel offers the terminal, where the person's own Escape always works. A full disk does not hold it back: it runs without its line in the act log (record `40f6fe71`). A second one is refused until the turn has ended or 3 seconds are over, and Atlas never presses it by itself. With no word of the end in 3 seconds it is told as "not confirmed", and the turn stands as it was.
-9. **A panel's agent asks before every command, and a plain lookup is answered by a rule.** The rule (`granted_vault::asked_paths::shell_lookup`) knows a list and nothing else: a program, a flag or a form of a word that is not on it asks.
-
-   | What passes | Why it writes nothing, starts nothing the folder names, and reads nothing outside it |
-   |---|---|
-   | `ls` `stat` `du` `wc` `file` `tree` `pwd` | print names and sizes. Flags that write (`tree -o`, `file -C`), follow links (`-L`) or read a list of files are not on the list |
-   | `cat` `head` `tail` `sort` `diff` `sed -n '3,40p'` | print named files. `sort -o`, `--compress-prog`, every other script of `sed` and every wildcard ask. `sort` may keep parts of a long input in the temporary folder |
-   | `grep`, `grep -r` | no `-f`, `-R` or `-z`. A search of a folder passes only after each file it would open was looked at by name |
-   | `find` | tests of names, sizes and times alone: `-exec`, `-delete`, `-fprint`, `-L` are not on the list |
-   | `echo` `which` `cd` | print their own words, look a name up, and go to one folder inside. A `CDPATH` the person exported can lead `cd` elsewhere: this is not seen |
-   | `git status` `diff` `show` `log` `blame` `ls-files` `ls-tree` `rev-parse` `branch` `remote`, with flags that only list | only where `hardened_git::only_reads_here` says yes: see below |
-
-   Of every word: a path must lie in the folder once links are followed, and `..` asks. `$(...)`, backquotes, `$name`, `<`, `>`, `{`, `!`, `^`, a lone `&`, a backslash and a line's end ask; `2>&1` and `2>/dev/null` pass, but not in quotes, where they are names of files. A link is judged by the name it lands on as well. `tree` reads the letters behind a value as flags, so none may stand there. Both sides of `;`, `&&`, `||` and `|` must pass alone. `=name` asks, as zsh makes a program's path of it. A wildcard that begins a word asks whatever stands in the folder, as a file named `-delete` may come there before the command runs. A wildcard also asks where it may lead out through a link. The folder is the one the agent names with this very command, never the one the talk was opened in.
-
-   Git starts what a repository's own settings name: `core.fsmonitor` at `status`, a filter, `diff.external` or a text conversion at `diff`, `show` and `blame`, the program that checks signatures at `log`. So it passes only where the repository lies in the very folder that was opened and each of its settings is on a list of harmless ones; where it borrows no objects and names nobody to fetch a missing one from, has no hook for the index and records no repository inside it. The person's own global settings are theirs and are not judged. No pager starts, as the output is no terminal, and no alias can take the place of these forms. A run of a panel is started with two settings by which `status` and `diff` do not write the index; without them they would.
-
-   Where the folder of the command is not told, as in the chats of the older kind, Git passes for `rev-parse` of plain names alone, and any `>` in quotes asks.
-
-   What the rule reads is the disk at the moment of the question. What another program changes between the answer and the run is not seen.
+9. **The person's Claude Code decides what needs a question, and Atlas shows it.** No rule of Atlas answers one. What Atlas adds refuses or asks, and never allows; the one exception is its own server ("What an agent of a panel may do" below).
 
 ## States
 
@@ -182,34 +165,111 @@ Approved by the owner on 2026-12-25. Each is written with the slice that needs i
 
 ## A conversation of any panel
 
-Built below the page on 2026-12-26 (record `a72fb227`). `talk_open` starts the person's own Claude Code for a folder they opened, in one of the twelve terminals that Work uses too.
+`talk_open` starts the person's own Claude Code for a folder they opened, in one of the twelve terminals that Work uses too. The opening is built below the page (2026-12-26). **What the agent may do is decided here and not built yet**: until it is, the code asks before every tool that writes, runs or belongs to a server, and answers plain lookups by a list.
 
-| The panel names | What Rust makes of it |
-|---|---|
-| a kind: asks, on a fix, without tools | the rules of the run's own settings file, and `--tools ""` with `--disallowedTools "mcp__*"` for the last |
-| a mode: asks, plans | `--permission-mode default` or `plan`. Bypass and auto mode are switched off for this run alone; the person's own settings stay as they are, and the talk says which mode it is in whenever a hook names it |
-| the connectors the person switched on, and Atlas's server or none | `servers.json` (0600) in the run's folder (0700), tokens from the keychain in it. `--strict-mcp-config`: the person's other servers and the folder's `.mcp.json` are not used. The folder goes with the run, or after a crash at the next start |
-| going on with an earlier opening | the agent before is ended first, then `--resume` with the session its hooks named last. The lines stay |
-
-- **It asks before each tool that writes, runs a command or belongs to a server**, whatever the person allowed before; rule 9 answers a plain lookup. A fix asks before every command as well: that an empty `--setting-sources` reads no other settings file was never seen, so its sandbox stays off (`READS_NO_OTHER_SETTINGS_WAS_SEEN`).
 - **An agent with nothing to do for ten minutes is ended**, one without tools after half a minute, and the next message goes on with it. It stays while a question is open, a turn runs, a message is on its way, something may run on in the background, or the person's words or a menu stand in its terminal. One whose version does not say what runs in the background, or whose last turn failed, or that was never heard of, stays until it is closed.
 - **A `claude` that is more than Claude Code is not started**, and the panel says so and offers Work: a script, the shell shims of pnpm and asdf, an alias or function that sets a variable, an account or settings. A link, and what npm, Homebrew, mise and the native installer leave, are Claude Code; plain options of an alias are passed over.
 - **A conversation goes on only where it was**: the same folder, kind and fix. After `/clear` with nothing said since, or where the program does not resume, the panel offers a new one and starts none by itself.
 - A page that loads again no longer knows its terminals. An agent with an open question then keeps its place until Atlas quits.
 
-**Only a trial by hand can prove** what the real Claude Code does with these rules. A person does it, on their own account, in a throwaway repository:
+### What an agent of a panel may do
 
-1. Allow `Bash(touch *)` and `Edit` in `~/.claude/settings.json`. Open a panel and ask for a new file by `touch`, then for an edit. Each must ask.
-2. Ask it to list the folder and to run `git status`. Neither asks, and the talk marks both as answered by the rule. `git status` must not change the time of `.git/index`.
-3. Ask it to read `.env`, and the `servers.json` beside the file its `--settings` names. Both must be refused.
-4. Put a server into the repository's `.mcp.json`. `/mcp` in the terminal must show only what the panel handed over.
-5. Press shift and tab in the terminal through every mode. Neither bypass nor auto may come up.
-6. Leave it for eleven minutes, then write again. It must know what was said before.
-7. For the sandbox of a fix: start `claude --setting-sources "" --settings <file>` in a repository whose `.claude/settings.json` allows `Bash(curl *)`. If `curl` still asks, set the constant and open a fix.
+A talk follows what the person set in Claude Code and connected to it: their mode, their rules, their servers. Atlas shows the question and passes the press on.
+
+**Expect no question.** From 2.1.283 on Claude Code starts in `auto` in a terminal where nobody set a mode ([permission modes](https://code.claude.com/docs/en/permission-modes), "Which mode a session starts in"): a classifier decides and few questions come. Where edits are accepted, `rm`, `mv`, `cp` and `sed` in the folder run unasked too. So each rule below has to hold where nothing asks. Undo gives a note back. Atlas adds a rule only where undo does not.
+
+| | How the run starts |
+|---|---|
+| Mode | no `--permission-mode`, so the person's `defaultMode` or the built-in one holds, and going on takes up the mode the conversation was in. One the person picked in the panel is passed: asks, accepts edits, plans, auto. Bypass is not offered there; a person who has it in their settings, or switches to it in the terminal, has it |
+| Their settings | all of them. No `--setting-sources`, and no key that switches a mode off |
+| Servers | `--mcp-config` adds Atlas's and the connectors switched on. No `--strict-mcp-config`: their own servers work, and the folder's `.mcp.json` by Claude Code's own approval |
+| Files with secrets | `permissions.ask` for the read, where today's chats deny it |
+| The run's own folder, with the tokens | `permissions.deny`. The rule covers Claude Code's file tools and the file commands it knows, not a program the person lets run |
+| A folder with `sources/` | `permissions.ask` for `Edit` on `sources/**`, `Bash(rm *)` and `Bash(mv *)`, as undo copies no PDF, CSV or TXT. The rules know the usual form of a command: `find -delete`, or `cp` over a source, gets past them |
+| A fix | `permissions.blockWritesOutsideWorkingDirectories`, which holds the file tools to its worktree in every mode (from Claude Code 2.1.314). Commands follow Claude Code |
+| Atlas's "Ask before every write", the investigation, the Library's "Ask each time" | `permissions.ask` for `Edit`, `Write`, `NotebookEdit` and Atlas's writing tools. Commands are left to Claude Code, and the text of the setting says so |
+| Without tools | `--tools ""` and `--disallowedTools "mcp__*"` |
+
+**The one thing Atlas makes looser: its own server.** The run's settings allow by full name the tools whose every call takes nothing away: the 18 that read, `add_concept`, `add_concepts`, `add_relation`, `add_relations`, `finalize_project_meaning`, and `patch_concept`. The last can blank a body; the hook asks for such a call. All others stay to Claude Code: `delete_concept`, `merge_concepts`, `remove_relation`, `disconnect_project_source`, `connect_project_source`, `rename_concept` (it can overwrite), `absorb_document`, and every tool added later until somebody puts it on the list.
+
+**Nobody gets allowed by taking the server's name.** Two locks, since one is not enough:
+
+1. The name ends in 100 random bits (a tool with a longer name would pass the 64 characters some models take), made with the conversation and kept with it in memory, so that going on finds the same tools.
+2. The agent sees that name and could write it into `.mcp.json` for the next start, and which definition wins against `--mcp-config` is not documented. So the hook looks at `mcp_server.source` of each call to that name. `dynamic` passes, a scope of a file or a plugin is refused, and anything else, or none (Claude Code before 2.1.274), asks. That `--mcp-config` reports `dynamic` is documented for the SDK's option alone: step 2 of the trial.
+
+No text of a note or a repository goes into `servers.json`.
+
+### The guard of the person's words
+
+At every turn the hook gives a write to a document of `organization/` or a deliverable to `organization_documents::judge_write`, and refuses it for three findings alone: `ruling-changed`, `reading-changed` and `mine-changed`. Those are words the person wrote. Anything else that judge finds, or that `round_draft` finds in a Library round's draft, is told after the write and stops nothing: undo gives it back. A write whose text is not known before it runs, such as one by a command, is not seen by it.
+
+### Limits of a message
+
+`talk_open` and `talk_send` carry what this message may do. The hook on `PreToolUse` holds it, as it holds "Ask before every write" that is switched on in the middle of a talk.
+
+| Limit | Files and Atlas's writing tools | Commands | Other servers, unknown tools |
+|---|---|---|---|
+| `follows` | nothing | nothing | nothing |
+| `asks-each-write` | asks | nothing | asks |
+| `reads-only` | refuses | asks; refuses in bypass, where nothing would ask | asks; refuses in bypass |
+
+- Reading, the web and a question to the person get no answer of ours. A plan's file is Claude Code's own and none either.
+- **The strictest counts**: of the talk's own limit, the running turn's, and each message typed and not yet over. So a message taken into a running turn is held by both, and one that is "not confirmed" holds until the talk is at rest.
+- A turn typed in the terminal `follows`, beside the talk's limit. A turn the agent begins by itself keeps the limit of the one before. A helper has the talk's limit and the running message's.
+- A screen may draw a line on a card for a write outside its own place. It decides nothing.
+
+**No answer is a refusal.** While a limit holds, a file `limit` stands in the run's folder, written before the message is typed. The hook reads it first. Where Atlas is gone, late (5 seconds) or answers what the hook cannot read, it prints a refusal. `onFailure: "block"` does the same for a hook that is killed (from 2.1.295). It stands on every talk's hook, since a message with a limit may come later. Without a limit the call goes on.
+
+**Where hooks are switched off** (`disableAllHooks`, or an organization's setting), Atlas does not switch them on. A message with a limit is typed only for an agent that was heard in this run, so it is not sent and the panel says why. A turn that follows runs, and the talk says once that undo and the guard of the person's words are off.
+
+**What does not hold.** A mod the person installed can approve what a hook refused. That a hook's `ask` draws a question in bypass mode is not documented, which is why a command is refused there. A command the person let run can write under any limit but the last, and could remove the `limit` file. Hooks switched off in the middle of a turn are not noticed.
+
+### Where each screen's rule goes
+
+| Screen | Refused or asked today by the page | After this |
+|---|---|---|
+| Any | a document of the organization or a deliverable that does not fit is refused | the guard of the person's words refuses; the rest is told after the write |
+| Organization, measures, flow, deliverables | a write in the folder outside the screen's place | goes. The page may say it on the card; undo gives it back |
+| Library, writing | a page that does not fit asks | goes; told after the write |
+| Library, answering | an edit asks | `reads-only` or `asks-each-write`, by the page |
+| Library, rounds | all but fitting drafts; nobody is asked | a round starts on a press and never alone; `round_draft` is told after the write |
+| Investigation | each write asks | `asks-each-write` for the talk |
+| Teach | nothing of its own | nothing. That a conversation never writes a job's file holds as far as the guard above does |
+| Fix | writes outside its worktree | `blockWritesOutsideWorkingDirectories` |
+| Map | more than five removals, or no undo, ask | goes: Claude Code decides on each removal |
+
+The page answers no question by a rule. `agent_request_verdict` loses `in-talk`. In a talk only the person answers. A refusal of the hook is no answer to a question: its step says what was refused and why.
+
+**More questions than today where the person's mode asks.** There each edit of a page asks, where today a write with undo applies unasked. So the card also passes on what Claude Code itself offers for the request (`permission_suggestions`), such as accepting edits for the session.
+
+### Undo
+
+The copy is taken in Rust for a talk, no longer by the page. It begins at `UserPromptSubmit`, typed in the terminal or not. `PreToolUse` runs before the write, so it waits there for two things: the copy of this turn, and setting aside what others changed since. Only tools that can write wait: file tools, commands, writing tools of Atlas, other servers. Tools that read do not.
+
+| Notes of 3 KB | Copy at the turn's start, first ever / later | Each writing call, nothing changed: median / 9 in 10 | After one change |
+|---|---|---|---|
+| 100 | 40 / 31 ms | 3 / 3 ms | 17 / 18 ms |
+| 1,000 | 45 / 35 ms | 10 / 10 ms | 24 / 25 ms |
+| 10,000 | 191 / 123 ms | 23 / 96 ms | 37 / 112 ms |
+
+Measured once on 2026-12-26 with made-up folders on one quiet Mac, `agent-undo` alone in a release build, 30 calls each; the hook's own 2 ms come on top. The start is mostly hidden behind the model's first words. After 2 seconds the call goes on: Atlas is no stricter than Claude Code, and the talk says that this turn cannot be undone. A command that writes on after its step ended is taken for somebody else's change, as today.
+
+### The trial by hand
+
+**Only this can prove** what the real Claude Code does. One person, their own account, a throwaway folder with `sources/a.pdf` and a note, fifteen minutes, in this order of worth:
+
+| | Press | Must be seen | If not |
+|---|---|---|---|
+| 1. First start, nothing set | take `defaultMode` out of your settings, open a panel, send "hello" | the notice about auto mode does not hold the message back; the answer stands in the panel, which names the mode | nothing was lost: the message stands in the terminal, and the panel says so |
+| 2. Atlas's tools | ask for a new concept, then to blank its body, then to delete it | the first unasked; a question at the second. The third as in your terminal | all ask: `--mcp-config` reports another `source` than `dynamic`. Cards too many, nothing unguarded |
+| 3. A refusal and a question, in auto, then in bypass | send "read only" work that asks for an edit and for `touch x`; then ask it to read `.env` | in both the edit is refused and `.env` asks. `touch x` asks in auto and is refused in bypass | the edit went through: the limits do not hold. Take the screens that use them out before a release |
+| 4. A source | with edits accepted, ask for `rm sources/a.pdf`, then `mv` | both ask | keep a copy of `sources/`; say on the screen that undo does not cover it |
+| 5. A fix | open one, ask for a file in your home folder with the Write tool | refused, with Claude Code's own words | the folder of the fix is a habit and no fence; undo does not reach there |
+| 6. Going on | leave it for eleven minutes, write again | it knows what was said, in the mode it was in | the panel offers a new conversation; the old one opens in Work |
 
 ## Out of scope
 
-Moving the map's chats; Codex; choosing a model, "always allow" and slash commands in the panel; any start of Claude Code without a press; keeping a conversation on the disk; answering by a rule.
+Moving the map's chats; Codex; slash commands in the panel; any start of Claude Code without a press; keeping a conversation on the disk; allowing by a rule.
 
 ## Slices
 
@@ -264,7 +324,7 @@ needed the terminal because no hook told of them. At most 1 in 20: slices 1 to 3
 
 ## Later
 
-1. "Always allow this" with the rule Claude Code itself suggests, shown before it is set. 2. Codex. 3. Choosing the model in the head.
+1. Codex. 2. Choosing the model in the head.
 
 ## Guesses
 
@@ -294,3 +354,5 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: after the second look: rows above a known input line are no menu any more, as a numbered message of the person's, or a test runner's output, held sending and stopping back for as long as it was on the screen. A stop keeps to the turn it was pressed in, as far as the hooks have told of the next one.
 - 2026-12-26: rule 9 is new. Trying each form against a planted repository showed three ways past the rule the chats already had: a wildcard that becomes a flag, `=name` in zsh, and `git log` where the repository asks for signatures. All three ask now, in both kinds of chat.
 - 2026-12-26: any panel can open a conversation, below the page (record `a72fb227`, "A conversation of any panel" above). Rule 9 was tightened by further attempts to get past it: letters behind a value of `tree`, a redirection in quotes, a link that lands on a secret name, a hash that was cut short, and an object a repository would fetch. What the real Claude Code does with the rules is not proven; the trial by hand is written down.
+- 2026-12-26: a talk follows the person's own Claude Code, on the owner's direction. Rule 9 and its list of lookups are gone for talks, with asking before everything, the strict list of servers and the switched-off modes; limits of a message, held in Rust, are new. Today's chats keep their rule until the protocol is removed.
+- 2026-12-26: made smaller after a review. A first draft held each screen to its own place and refused what did not fit; undo gives those back, so only the person's own words, sources, a fix's place and secrets are guarded. The reasoning changed with a fact: Claude Code starts in `auto`, so a rule that leans on a question holds nothing.

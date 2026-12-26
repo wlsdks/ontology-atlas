@@ -8,7 +8,6 @@ use agent_talk::{Heard, Said, SaidAt};
 use terminal_host::HearsTalk;
 use turn_engine::Talk;
 
-use crate::acp::session::hosted_agents::PlaceOfTalk;
 use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 
 use super::{CAN, HeldTalk, HeldTalks, OfTalk, Whose};
@@ -25,8 +24,7 @@ type ToldOfTheEnd = Box<dyn FnOnce(bool) + Send>;
 type Ends = Arc<dyn Fn(&str, ToldOfTheEnd) + Send + Sync>;
 
 pub(super) struct OfOnePanel {
-    pub(super) place: Arc<PlaceOfTalk>,
-    pub(super) atlas_server: Option<String>,
+    pub(super) talk: Arc<PanelTalk>,
     ends_after: Duration,
     /// When its terminal was held no more.
     let_go_at: Option<Instant>,
@@ -93,12 +91,12 @@ impl HeldTalks {
         })
     }
 
-    /// The terminals of every conversation of the fix. Nothing passes in one of them any more.
+    /// The terminals of every conversation of the fix.
     pub(crate) fn of_fix(&self, fix: &str) -> Vec<String> {
         let held = self.held();
         let of_it = held.iter().filter(|(_, one)| {
             let panel = one.panel.as_ref();
-            panel.is_some_and(|panel| panel.place.ends_with_fix(fix))
+            panel.is_some_and(|panel| panel.talk.run == RunKind::OnAFix(fix.to_owned()))
         });
         of_it.map(|(of, _)| of.terminal.clone()).collect()
     }
@@ -192,20 +190,16 @@ pub(crate) struct OfPanel {
     pub(crate) talks: Arc<HeldTalks>,
     pub(crate) ends: Ends,
     pub(crate) talk: Arc<PanelTalk>,
-    pub(crate) place: Arc<PlaceOfTalk>,
-    /// Which has this name in that run alone.
-    pub(crate) atlas_server: Option<String>,
 }
 
 impl HearsTalk for OfPanel {
     fn opened(&self, terminal: &str) {
         let before = self.talk.moves_to(Some(terminal.to_owned()));
         let panel = OfOnePanel {
-            place: Arc::clone(&self.place),
-            atlas_server: self.atlas_server.clone(),
+            talk: Arc::clone(&self.talk),
             ends_after: match self.talk.run {
                 RunKind::WithoutTools => ANSWERED_ENDS_AFTER.min(self.talks.idle_ends_after),
-                RunKind::Asks | RunKind::OnAFix(_) => self.talks.idle_ends_after,
+                RunKind::InTheFolder | RunKind::OnAFix(_) => self.talks.idle_ends_after,
             },
             let_go_at: None,
         };
@@ -264,10 +258,9 @@ mod tests {
             talk: Arc::new(PanelTalk::new(
                 Uuid::new_v4(),
                 "/vault".into(),
-                RunKind::Asks,
+                RunKind::InTheFolder,
+                "atlas-vault-a".into(),
             )),
-            place: Arc::new(PlaceOfTalk::vault("/vault".into())),
-            atlas_server: None,
         }
     }
 

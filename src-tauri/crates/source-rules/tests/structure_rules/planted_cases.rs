@@ -838,24 +838,6 @@ fn a_fact_owner_reads_its_own_fact_and_no_other() {
 }
 
 #[test]
-fn the_table_of_an_agents_commands_is_no_read_until_it_starts_or_opens_something() {
-    let table = "granted_vault::asked_paths::shell_lookup::git_forms";
-    let of = |path: &str, text: &str| machine_reads::unowned_reads(&planted(path, text)).len();
-    let forms = "const FORMS: &[&str] = &[\"status\", \"--porcelain\"];";
-    assert_eq!(of(table, forms), 0);
-    assert_eq!(of("ontology_atlas::shelf", forms), 1);
-    for more in [
-        "fn f() { std::process::Command::new(\"git\").args(FORMS); }",
-        "fn f() { super::run(FORMS); }",
-        "use std::process::Command;",
-        "const RUNS: fn(&[&str]) = hardened_git::run;",
-        "const OPENS: fn(&str) = std::fs::read;",
-    ] {
-        assert_eq!(of(table, &format!("{forms} {more}")), 1, "{more}");
-    }
-}
-
-#[test]
 fn a_new_lock_thread_or_endless_queue_of_the_app_is_named_and_a_gone_one_lowers_the_list() {
     let of = |text: &str| Lists {
         waits: waits::left(&planted("ontology_atlas::shelf", text), &[]),

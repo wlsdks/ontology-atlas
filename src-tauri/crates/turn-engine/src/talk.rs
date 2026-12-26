@@ -16,8 +16,8 @@ use std::collections::VecDeque;
 use std::time::Instant;
 
 use agent_talk::{
-    AnsweredBy, Ask, AskEnd, Brief, Can, Earlier, Ended, Heard, ItemKey, Part, RunsOn, Said,
-    SaidAt, Step, StepDetail, StepState, WhyMissed, Written,
+    Ask, AskEnd, Can, Earlier, Ended, Heard, ItemKey, Offer, Part, RunsOn, Said, SaidAt, Step,
+    StepDetail, StepState, TurnUndo, WhyHeldBack, WhyMissed, WriteNote, Written,
 };
 
 use atlas_contract::Moment;
@@ -177,7 +177,10 @@ impl Talk {
             } => self.step(of, &turn, at, what, state, detail),
             Said::Asks(ask) => self.asks(ask, at),
             Said::AskOver { ask, how } => self.ask_over(&ask, how),
-            Said::LetGoByRule { ask, step, brief } => self.let_go_by_rule(ask, step, brief, at),
+            Said::HeldBack { step, why } => self.held_back(&step, why),
+            Said::Noted { step, notes } => self.noted(&step, notes),
+            Said::Undo { turn, undo } => self.undo_of(&turn, undo),
+            Said::TellsNothing => return self.tells_nothing(),
             // Of the program behind it, and nothing of the conversation.
             Said::GoesOnAs { .. } => return,
             Said::AsksElsewhere => self.asks_elsewhere = self.asked.is_empty(),
@@ -198,7 +201,10 @@ impl Talk {
     fn held_bytes(&self) -> usize {
         let early = self.messages.iter().map(Message::bytes).sum::<usize>();
         let asked = self.view().asks.iter();
-        let asked = asked.map(|ask| ask.what.bytes() + ask.arguments.json.len());
+        let asked = asked.map(|ask| {
+            let offers = ask.offers.iter().map(Offer::bytes);
+            ask.what.bytes() + offers.sum::<usize>()
+        });
         let briefs = self.asked.iter().map(Asked::bytes);
         self.rows.bytes()
             + self.details.bytes()
@@ -399,6 +405,8 @@ impl Talk {
                 started_at,
                 ended_at,
                 returned,
+                held_back: None,
+                notes: Vec::new(),
             };
             self.rows.add(at, of, Some(turn.clone()), body);
         } else {
@@ -552,20 +560,54 @@ impl Talk {
         self.rows.add(at, ask.clone(), turn, asked.over(how));
     }
 
-    fn let_go_by_rule(&mut self, ask: ItemKey, step: Option<ItemKey>, asked: Brief, at: SaidAt) {
-        if self.is_gone || self.rows.find(&ask).is_some() {
+    fn held_back(&mut self, step: &ItemKey, why: WhyHeldBack) {
+        self.judged(step, |held_back, _| *held_back = Some(why));
+    }
+
+    fn noted(&mut self, step: &ItemKey, found: Vec<WriteNote>) {
+        self.judged(step, |_, notes| *notes = found);
+    }
+
+    fn judged(
+        &mut self,
+        step: &ItemKey,
+        now: impl FnOnce(&mut Option<WhyHeldBack>, &mut Vec<WriteNote>),
+    ) {
+        let line = self.rows.find(step).and_then(|place| self.rows.line(place));
+        let Some(LineBody::Step {
+            held_back, notes, ..
+        }) = line.map(|line| &line.body)
+        else {
             return;
-        }
-        remember(&mut self.asks_over, ask.clone());
-        let body = LineBody::Answer {
-            step,
-            helper: None,
-            asked,
-            answer: AnswerGiven::Allowed {
-                by: AnsweredBy::Rule,
-            },
         };
-        self.rows.add(at, ask, self.turn.clone(), body);
+        let (mut held_back, mut notes) = (held_back.clone(), notes.clone());
+        now(&mut held_back, &mut notes);
+        let id = step.clone();
+        self.rows.show(TalkChange::StepJudged {
+            id,
+            held_back,
+            notes,
+        });
+    }
+
+    fn undo_of(&mut self, turn: &ItemKey, undo: TurnUndo) {
+        let mut turns = self.view().turns.iter();
+        if let Some(turn) = turns.find(|one| one.id == *turn) {
+            let turn = TalkTurn {
+                undo: Some(undo),
+                ..turn.clone()
+            };
+            self.rows.show(TalkChange::Turned { turn });
+        }
+    }
+
+    fn tells_nothing(&mut self) {
+        if self.view().hears == Hears::NotYet {
+            self.rows.show(TalkChange::Heard {
+                hears: Hears::Nothing,
+                last_heard_at: None,
+            });
+        }
     }
 
     fn stand(&mut self) {

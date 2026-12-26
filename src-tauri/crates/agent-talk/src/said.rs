@@ -4,7 +4,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_contract::{Moment, wire};
 
-use crate::{Brief, GivenArguments, HelperAgent, Sending, Step, Wanted, WhyNotBegun};
+use crate::{
+    Brief, HelperAgent, Offer, Sending, Step, TurnUndo, Wanted, WhyHeldBack, WhyNotBegun, WriteNote,
+};
 
 /// The runner's name for one thing of its conversation: a message, a call, a turn or a question.
 #[wire(output)]
@@ -129,12 +131,22 @@ pub enum Said {
         ask: ItemKey,
         how: AskEnd,
     },
-    /// A rule let the agent go on before anybody was asked.
-    LetGoByRule {
-        ask: ItemKey,
-        step: Option<ItemKey>,
-        brief: Brief,
+    /// Atlas did not let the step go, before anybody was asked.
+    HeldBack {
+        step: ItemKey,
+        why: WhyHeldBack,
     },
+    /// What the step writes does not fit in its page. It goes on.
+    Noted {
+        step: ItemKey,
+        notes: Vec<WriteNote>,
+    },
+    Undo {
+        turn: ItemKey,
+        undo: TurnUndo,
+    },
+    /// The agent runs and tells nothing, as where its hooks are switched off.
+    TellsNothing,
     /// Under which name another run can go on with what was said. `None` while nothing was said, as after it
     /// was cleared.
     GoesOnAs {
@@ -259,7 +271,7 @@ pub enum StepState {
     Runs,
     Done,
     Failed,
-    /// The person did not let it go.
+    /// The person, or Atlas, did not let it go.
     Refused,
     /// The person stopped it.
     Stopped,
@@ -287,8 +299,9 @@ pub struct Ask {
     /// As the agent names it.
     pub tool: String,
     pub is_atlas: bool,
-    pub arguments: Arc<GivenArguments>,
     pub what: Arc<Wanted>,
+    /// A leave can be given with one of them, by its place.
+    pub offers: Vec<Offer>,
     /// The same for the line that stays once it is over.
     pub brief: Brief,
 }

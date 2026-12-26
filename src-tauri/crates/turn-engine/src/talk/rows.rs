@@ -70,6 +70,17 @@ impl Rows {
                 self.bytes -= before.map_or(0, TalkLine::bytes);
                 self.bytes += line.bytes();
             }
+            TalkChange::StepJudged { id, .. } => {
+                let of = |view: &TalkView| {
+                    let line = view.lines.iter().rfind(|line| line.id == *id);
+                    line.map_or(0, TalkLine::bytes)
+                };
+                let before = of(&self.view);
+                self.view.take(change.clone());
+                self.bytes = self.bytes - before + of(&self.view);
+                self.changes.push(change);
+                return;
+            }
             // Nothing else changes how long a line is.
             _ => {}
         }

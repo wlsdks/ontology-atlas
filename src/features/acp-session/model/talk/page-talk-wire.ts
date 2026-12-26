@@ -9,8 +9,8 @@ import { openTalk } from './talk-open';
 /** The conversation of a panel belongs to no task. */
 const talkOf = (terminal: string) => ({ task: null, terminal });
 
-async function answer(...[ask, given, answeredBy]: Parameters<TalkWire['answer']>): Promise<AnswerBecame> {
-  const pressed = await offerAndPress('task_ask_answer', { ask, answer: given, answeredBy });
+async function answer(...[ask, given]: Parameters<TalkWire['answer']>): Promise<AnswerBecame> {
+  const pressed = await offerAndPress('task_ask_answer', { ask, answer: given });
   if (pressed.kind === 'unknown') return 'unknown';
   const became = pressed.kind === 'ok' ? pressed.value[0]! : { kind: 'not-done' as const, failure: pressed.failure };
   if (became.kind !== 'not-done') return became.kind;
@@ -18,7 +18,7 @@ async function answer(...[ask, given, answeredBy]: Parameters<TalkWire['answer']
 }
 
 async function send({ terminal, id, text }: Parameters<TalkWire['send']>[0]): Promise<SendBecame> {
-  const pressed = await offerAndPress('talk_send', { terminal, id, text });
+  const pressed = await offerAndPress('talk_send', { terminal, id, text, limit: 'follows' });
   if (pressed.kind === 'unknown') return pressed;
   if (pressed.kind === 'failed') return { kind: 'refused', code: pressed.failure.code };
   const became = pressed.value[0]!;

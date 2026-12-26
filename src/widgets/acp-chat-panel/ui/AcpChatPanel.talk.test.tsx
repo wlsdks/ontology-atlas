@@ -216,7 +216,7 @@ describe('a panel over Claude Code in a terminal', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Right' }));
     fireEvent.click(screen.getByTestId('acp-choice-send'));
     await waitFor(() => expect(box()).toHaveFocus());
-    await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'q', answer: { kind: 'choose', picked: [['Right']] }, by: 'person' }]));
+    await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'q', answer: { kind: 'choose', picked: [['Right']] } }]));
   });
 
   it('takes a plan by its own words, and says on Enter that the question comes first', async () => {
@@ -230,7 +230,7 @@ describe('a panel over Claude Code in a terminal', () => {
     expect(talk.did.sent).toEqual([]);
     expect(box().value).toBe('Wait.');
     fireEvent.click(screen.getByTestId('acp-permission-reject'));
-    await waitFor(() => expect(talk.answersTo('p')).toEqual([{ kind: 'refuse', by: 'person' }]));
+    await waitFor(() => expect(talk.answersTo('p')).toEqual(['refuse']));
   });
 
   it.each([['a permission', { kind: 'plan', plan: 'Read, then write.' }, 'acp-permission-reject'], ['a choice', CHOICE, 'acp-choice-skip']] as const)('sends no words by the second Enter of an answer to %s', async (_, what, press) => {
@@ -252,7 +252,7 @@ describe('a panel over Claude Code in a terminal', () => {
   it('shows whole what a tool is given, also where it is longer than any rule reads', async () => {
     const talk = await working();
     const text = `${'word '.repeat(60_000)}the end`;
-    await act(async () => talk.ask('c', { kind: 'tool', name: 'mcp__notes__send', fields: [{ name: 'to', value: 'everyone' }, { name: 'body', value: text }] }, { tool: 'mcp__notes__send', arguments: { json: '', isCut: true } }));
+    await act(async () => talk.ask('c', { kind: 'tool', name: 'mcp__notes__send', fields: [{ name: 'to', value: 'everyone' }, { name: 'body', value: text }] }, { tool: 'mcp__notes__send' }));
     await screen.findByTestId('acp-permission-card');
     expect(screen.getAllByTestId('acp-permission-argument').map(({ textContent }) => textContent)).toEqual(['to: everyone', `body: ${text}`]);
   });

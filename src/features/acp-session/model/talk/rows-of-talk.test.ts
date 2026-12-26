@@ -18,8 +18,8 @@ describe('the row of a line', () => {
     ['a change', changed('src/a.ts', 2, 1), { kind: 'tool', toolKind: 'edit', title: 'Edit' }],
     ['a tool of a server', did({ tool: 'mcp__maps__find', does: 'read' }), { title: 'mcp__maps__find', toolKind: 'other' }],
     ['a gap', { kind: 'gap', sinceAt: null }, { kind: 'notice', text: 'talk-gap' }],
-    ['an allow, which its row shows', { kind: 'answer', step: null, helper: null, asked: { kind: 'plan', plan: '' }, answer: { kind: 'allowed', by: 'rule' } }, null],
-    ['what was picked', { kind: 'answer', step: null, helper: null, asked: { kind: 'choice', questions: [] }, answer: { kind: 'chose', picked: [['A', 'B'], ['C']], by: 'person' } }, { kind: 'notice', text: 'talk-chose', detail: 'A, B · C' }],
+    ['an allow, which its row shows', { kind: 'answer', step: null, helper: null, asked: { kind: 'plan', plan: '' }, answer: { kind: 'allowed' } }, null],
+    ['what was picked', { kind: 'answer', step: null, helper: null, asked: { kind: 'choice', questions: [] }, answer: { kind: 'chose', picked: [['A', 'B'], ['C']] } }, { kind: 'notice', text: 'talk-chose', detail: 'A, B · C' }],
   ])('draws %s', (_, body, expected) => {
     if (expected === null) expect(row(body)).toBeNull();
     else expect(row(body)).toMatchObject({ id: 'l1', ...expected });

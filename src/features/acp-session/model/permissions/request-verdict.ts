@@ -1,4 +1,4 @@
-import type { HostedVerdict, JudgedRequest } from '@/shared/contract/acp';
+import type { HostedVerdict } from '@/shared/contract/acp';
 import { call } from '@/shared/lib/atlas-client/call';
 
 import type { ActiveTurn } from '../turns/acp-turn';
@@ -15,10 +15,20 @@ export interface JudgedIn {
   atlasServer: string | null;
 }
 
-function judgedRequestOf(request: AcpPermissionRequest, { acpSessionId, atlasServer }: JudgedIn): JudgedRequest | null {
-  if (acpSessionId === null) return null;
-  return { kind: 'in-session', request: {
+/**
+ * What Rust's rule (`src-tauri/crates/turn-judge`) says of one request, apart from the setting Ask
+ * before every write and the turn's restore point: both may change while it is asked, so the caller
+ * reads them after. No answer, whatever the reason, is a card.
+ */
+export async function requestVerdict(request: AcpPermissionRequest, { acpSessionId, vaultRoot, atlasServer }: JudgedIn, asked: {
+  /** The organization document Atlas's judge found fitting for this very request. */
+  organizationFits: string | null;
+  turn: Pick<ActiveTurn, 'removedConcepts' | 'removalsAllowed'> | null;
+} = { organizationFits: null, turn: null }): Promise<HostedVerdict> {
+  if (acpSessionId === null || vaultRoot === null) return ASKS;
+  const reply = await call('agent_request_verdict', {
     sessionId: acpSessionId,
+    vaultPath: vaultRoot,
     tool: request.toolName,
     nameIs: request.writerCorrelation?.status === 'verified' ? 'verified' : 'stated',
     toolKind: request.toolKind,
@@ -26,25 +36,6 @@ function judgedRequestOf(request: AcpPermissionRequest, { acpSessionId, atlasSer
     listed: [...(request.statedPaths ?? [])],
     arguments: JSON.stringify(request.rawInput),
     atlasServer,
-  } };
-}
-
-/**
- * What Rust's rule (`src-tauri/crates/turn-judge`) says of one request, apart from the setting Ask
- * before every write and the turn's restore point: both may change while it is asked, so the caller
- * reads them after. No answer, whatever the reason, is a card.
- */
-export async function requestVerdict(request: AcpPermissionRequest, judgedIn: JudgedIn, asked: {
-  /** The organization document Atlas's judge found fitting for this very request. */
-  organizationFits: string | null;
-  turn: Pick<ActiveTurn, 'removedConcepts' | 'removalsAllowed'> | null;
-} = { organizationFits: null, turn: null }): Promise<HostedVerdict> {
-  const { vaultRoot } = judgedIn;
-  const judged = judgedRequestOf(request, judgedIn);
-  if (judged === null || vaultRoot === null) return ASKS;
-  const reply = await call('agent_request_verdict', {
-    vaultPath: vaultRoot,
-    request: judged,
     organizationFits: asked.organizationFits,
     removals: asked.turn?.removalsAllowed ? { kind: 'rest-allowed' } : { kind: 'counted', soFar: asked.turn?.removedConcepts.length ?? 0 },
   });

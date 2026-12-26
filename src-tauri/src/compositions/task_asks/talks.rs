@@ -4,16 +4,14 @@
 mod of_panels;
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use act_door::{Attached, Record, StreamOwner};
-use agent_talk::{Answers, Can, Heard, ItemKey};
+use agent_talk::{Answers, Can, Heard, ItemKey, TurnLimit};
 use started_work::Talks;
 use turn_engine::{Answerable, OpenAsk, Talk, TalkChange};
 use uuid::Uuid;
-
-use crate::acp::session::hosted_agents::{AskedInTalk, AsksOfTalks};
 
 pub(crate) use of_panels::OfPanel;
 use of_panels::{IDLE_ENDS_AFTER, OfOnePanel, Pause};
@@ -153,6 +151,20 @@ impl HeldTalks {
         talks.find(|of| of.terminal == terminal).map(|of| of.whose)
     }
 
+    /// `None` where no panel's conversation is there.
+    pub(crate) fn of_a_panel(&self, terminal: &str) -> Option<Whose> {
+        self.whose(terminal).filter(|whose| *whose == Whose::Panel)
+    }
+
+    /// What the conversation is held to where another agent goes on with it.
+    pub(crate) fn hold(&self, terminal: &str, limit: TurnLimit) {
+        let held = self.held();
+        let panel = held.get(&OfTalk::new(Whose::Panel, terminal));
+        if let Some(panel) = panel.and_then(|one| one.panel.as_ref()) {
+            panel.talk.is_held_to(limit);
+        }
+    }
+
     /// The question that waits here under this id, and whose it is.
     pub(crate) fn waiting<T>(
         &self,
@@ -242,23 +254,6 @@ impl HeldTalks {
             held.standing.clone_from(&standing);
             self.tell_standing(standing);
         }
-    }
-}
-
-impl AsksOfTalks for HeldTalks {
-    fn asked(&self, terminal: &str, ask: &str) -> Option<AskedInTalk> {
-        let held = self.held();
-        let held = held.get(&OfTalk::new(Whose::Panel, terminal))?;
-        let panel = held.panel.as_ref()?;
-        let mut asks = held.talk.view().asks.iter();
-        let ask = asks.find(|open| open.id.as_str() == ask && held.talk.waits_here(ask))?;
-        let given = Some(&ask.arguments).filter(|given| !given.is_cut);
-        Some(AskedInTalk {
-            place: Arc::clone(&panel.place),
-            atlas_server: panel.atlas_server.clone(),
-            tool: ask.tool.clone(),
-            arguments: given.and_then(|given| serde_json::from_str(&given.json).ok()),
-        })
     }
 }
 

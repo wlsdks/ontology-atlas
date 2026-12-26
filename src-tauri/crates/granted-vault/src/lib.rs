@@ -19,7 +19,6 @@ use ::test_folder;
 
 #[cfg(any(test, feature = "test-hooks"))]
 mod another_writer;
-pub mod asked_paths;
 pub mod asked_vault;
 pub mod blocking;
 mod chosen_projects;

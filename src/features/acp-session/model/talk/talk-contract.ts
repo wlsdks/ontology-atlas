@@ -1,5 +1,5 @@
 import type { Acts } from '@/shared/lib/atlas-client/call';
-import type { GivenAnswer, KeptDetail, SaidToAnswer, TalkChange, TalkConversation, TalkRun, TalkSent, TalkView } from '@/shared/contract/task-asks';
+import type { GivenAnswer, KeptDetail, TalkChange, TalkConversation, TalkRun, TalkSent, TalkView } from '@/shared/contract/task-asks';
 
 /** What a panel opens a conversation with. */
 export interface TalkOpening {
@@ -43,7 +43,7 @@ export interface TalkWire {
   read: (terminal: string, reader: TalkReader) => () => void;
   send: (message: { terminal: string; id: string; text: string; says: string | null }) => Promise<SendBecame>;
   stop: (terminal: string) => Promise<StopBecame>;
-  answer: (ask: string, answer: GivenAnswer, by: SaidToAnswer) => Promise<AnswerBecame>;
+  answer: (ask: string, answer: GivenAnswer) => Promise<AnswerBecame>;
   step: (terminal: string, step: string) => Promise<KeptDetail | 'unread'>;
   end: (terminal: string) => Promise<void>;
 }
