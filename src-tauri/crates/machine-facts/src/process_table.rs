@@ -25,38 +25,47 @@ pub struct ProcessTable {
 }
 
 impl ProcessTable {
-    /// Whether a command that `agent`, or an agent program under it, started still runs. Claude Code
+    /// The commands that `agent`, or an agent program under it, started and that still run. Claude Code
     /// and Codex start each command in a session of its own (`setsid`), and it stays their child when
     /// it outlives the turn; their MCP servers and helpers stay in the agent's session, so one that
     /// starts a session for itself is no child of an agent program.
-    pub fn runs_a_command_of(&self, agent: ProcessKey) -> bool {
-        self.commands_of(agent).next().is_some()
-    }
-
-    /// The program that each of those commands runs: the first below its shells, or the command itself where
-    /// it is nothing but a shell.
-    pub fn programs_of_commands(&self, agent: ProcessKey) -> Vec<&ProcessFacts> {
+    ///
+    /// Told by the program that each command runs: the first below its shells, or the command itself where it
+    /// is nothing but a shell. A program that `is_nobodys` is passed over with what is below it, and a command
+    /// that runs nothing else is none.
+    pub fn programs_of_commands(
+        &self,
+        agent: ProcessKey,
+        is_nobodys: impl Fn(&ProcessFacts) -> bool,
+    ) -> impl Iterator<Item = &ProcessFacts> {
         self.commands_of(agent)
-            .map(|command| self.below_its_shells(command))
-            .collect()
+            .filter_map(move |command| self.below_its_shells(command, &is_nobodys))
     }
 
-    fn below_its_shells<'a>(&'a self, command: &'a ProcessFacts) -> &'a ProcessFacts {
+    fn below_its_shells<'a>(
+        &'a self,
+        command: &'a ProcessFacts,
+        is_nobodys: &impl Fn(&ProcessFacts) -> bool,
+    ) -> Option<&'a ProcessFacts> {
         let mut level = vec![command];
+        let mut runs_nobodys = false;
         // A child is listed under one parent, so no program is met twice.
         while !level.is_empty() {
-            let program = level.iter().find(|one| !SHELLS.contains(&&*one.name));
-            if let Some(program) = program {
-                return program;
+            let (shells, programs): (Vec<_>, Vec<_>) = level
+                .into_iter()
+                .partition(|one| SHELLS.contains(&&*one.name));
+            if let Some(program) = programs.iter().find(|one| !is_nobodys(one)) {
+                return Some(program);
             }
+            runs_nobodys |= !programs.is_empty();
             let is_below = |one: &&ProcessFacts| {
-                level
+                shells
                     .iter()
                     .any(|above| above.pid == one.parent && above.pid != one.pid)
             };
             level = self.listing.processes.iter().filter(is_below).collect();
         }
-        command
+        (!runs_nobodys).then_some(command)
     }
 
     fn commands_of(&self, agent: ProcessKey) -> impl Iterator<Item = &ProcessFacts> {
