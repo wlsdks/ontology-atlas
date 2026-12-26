@@ -142,7 +142,7 @@ impl Scene {
             answers: Answers::HereOrElsewhere,
         });
         Self {
-            runner: Runner::new(of_run(), None),
+            runner: Runner::new(of_run(), None, at(0)),
             page: talk.view().clone(),
             talk,
             now: Instant::now(),
@@ -778,4 +778,42 @@ fn the_mode_and_the_model_are_those_that_were_named_last() {
     let runs_with = &scene.talk.view().runs_with;
     assert_eq!(runs_with.mode.as_deref(), Some("default"));
     assert_eq!(runs_with.model.as_deref(), Some("opus"));
+}
+
+#[test]
+fn a_turn_counts_from_when_the_person_sent_what_it_answers() {
+    let started_with = |text: &str| Runner::new(of_run(), Some(text.to_owned()), at(0));
+    let since = |scene: &Scene, turn: usize| scene.talk.view().turns[turn].asked_at;
+    let answers = |scene: &mut Scene| {
+        scene.happens(15, &Hook(prompt("Say hi")));
+        scene.happens(17, &Hook(stop("Hi.")));
+    };
+
+    let mut scene = Scene::new();
+    scene.runner = started_with("Say hi");
+    answers(&mut scene);
+    assert_eq!(since(&scene, 0), at(0).moment(), "it was started with it");
+    scene.happens(20, &Hook(prompt("And now?")));
+    // Taken into the turn that runs.
+    scene.happens(21, &Hook(prompt("Quick")));
+    scene.happens(22, &Hook(tool("PreToolUse", "u1", "Bash", &count())));
+    scene.happens(23, &Hook(tool("PostToolUse", "u1", "Bash", &count())));
+    scene.happens(24, &Hook(stop("Now.")));
+    assert_eq!(since(&scene, 1), at(20).moment());
+
+    let mut scene = Scene::new();
+    scene.runner = started_with("Say hi");
+    scene.runner.typed_in_the_terminal();
+    answers(&mut scene);
+    assert_eq!(
+        since(&scene, 0),
+        None,
+        "the person answered a question first"
+    );
+
+    let mut scene = Scene::new();
+    scene.happens(17, &Hook(words("t1", "m1", 0, true, "Hi.")));
+    assert_eq!(since(&scene, 0), None, "its message was not heard");
+    scene.happens(15, &Hook(prompt("Say hi")));
+    assert_eq!(since(&scene, 0), at(15).moment(), "it came late");
 }

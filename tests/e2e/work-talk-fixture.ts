@@ -20,7 +20,7 @@ export const step = (tool: string, does: Step["does"], about: string, patch: Par
 export const stepBody = (of: Step, state: StepState, startedAt: string | null, endedAt: string | null, returned: "nothing" | "kept" = "nothing"): LineBody => ({ kind: "step", step: of, state, startedAt, endedAt, returned, heldBack: null, notes: [] });
 export const words = (text: string): LineBody => ({ kind: "words", text, heard: { kind: "whole" } });
 export const person = (text: string): LineBody => ({ kind: "person", text, written: "elsewhere" });
-export const turnOf = (id: string, startedAt: string, patch: Partial<TalkTurn> = {}): TalkTurn => ({ id, startedAt, endedAt: null, ended: null, files: 0, added: 0, removed: 0, uncounted: 0, undo: null, ...patch });
+export const turnOf = (id: string, startedAt: string, patch: Partial<TalkTurn> = {}): TalkTurn => ({ id, startedAt, askedAt: startedAt, endedAt: null, ended: null, files: 0, added: 0, removed: 0, uncounted: 0, undo: null, ...patch });
 
 const EN = {
   name: "Free shipping before the coupon",

@@ -5,10 +5,11 @@ import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-addre
 
 import type { WorkUnderWay } from './use-leave-conversation';
 
-/** The rail's own word for each screen that holds a chat. */
-type ChatScreen = 'map' | 'library' | 'projects' | 'changes' | 'organization' | 'flow' | 'measures' | 'deliverables';
+/** The rail's own word for each screen that holds a chat, and for the one that only sends to it. */
+type ChatScreen = 'forYou' | 'map' | 'library' | 'projects' | 'changes' | 'organization' | 'flow' | 'measures' | 'deliverables';
 
 const CHAT_SCREENS: ReadonlyMap<string, ChatScreen> = new Map([
+  [screenPathOf(DESTINATION_ADDRESS.forYou), 'forYou'],
   [screenPathOf(DESTINATION_ADDRESS.map), 'map'],
   [screenPathOf(DESTINATION_ADDRESS.library), 'library'],
   // A project's own page, under the rail's Domains.
@@ -33,8 +34,9 @@ export interface FolderBusy {
   look?: () => void;
 }
 
-/** The screen of a conversation, from the address its host gives for its cards. */
-export function chatScreenOf(door: AppAddress | undefined): ChatScreen | null {
+/** The screen a person knows a conversation by: the one they sent its answer from, before the one its cards stand on. */
+export function chatScreenOf({ sentFrom, askDoor }: { sentFrom?: AppAddress; askDoor?: AppAddress }): ChatScreen | null {
+  const door = sentFrom ?? askDoor;
   return door ? CHAT_SCREENS.get(screenPathOf(door)) ?? null : null;
 }
 

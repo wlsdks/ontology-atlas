@@ -464,7 +464,7 @@ export function keptHolder(key: string, vaultRoot: string | null): KeptPanel | n
 /** What a panel shows of the conversation that holds its folder; null when that one cannot be ended from it. */
 export function folderBusyOf(holder: KeptPanel | null): FolderBusy | null {
   if (!holder) return null;
-  const screen = chatScreenOf(holder.props.askDoor);
+  const screen = chatScreenOf(holder.props);
   if (!holder.busy && holder.withdraw === null) {
     if (requestWaits(holder)) {
       const stop = () => {

@@ -102,7 +102,8 @@ and the list of projects have neither yet.
 #### Past chats with Claude Code in a terminal (2026-12-26, behind the switch)
 A chat goes on while the window is closed, and the panel that opens joins it where it is, with a question that
 waits. After Atlas was closed the list of past chats is there again, and opening one shows what was said, read from
-Claude Code's own file; nothing starts until a message is sent, which goes on with that session. A chat Claude Code
+Claude Code's own file, without the "No response requested." that it puts there itself; nothing starts until a
+message is sent, which goes on with that session. A chat Claude Code
 no longer has says so in the list and offers a new one. Chats from before the terminal can be read. Undo of an
 earlier chat is there for as long as the undo store keeps it (14 days).
 

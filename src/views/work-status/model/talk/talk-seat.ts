@@ -42,7 +42,7 @@ function runningSeat(running: readonly StepLine[]): TalkSeat {
 
 function answeredSeat(turn: TalkTurn | undefined): TalkSeat {
   if (turn === undefined || turn.endedAt === null) return null;
-  const from = timeOf(turn.startedAt);
+  const from = timeOf(turn.askedAt);
   const isCounted = turn.uncounted === 0 && turn.added + turn.removed > 0;
   return { is: 'answered', at: turn.endedAt, tookMs: from === null ? null : Math.max(0, Date.parse(turn.endedAt) - from), files: turn.files, lines: isCounted ? { added: turn.added, removed: turn.removed } : null };
 }
