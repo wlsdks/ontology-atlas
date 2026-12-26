@@ -556,8 +556,11 @@ name = "atlas-hand"
 version = "0.1.0"
 dependencies = [
  "hand-rules",
+ "machine-calls",
  "quiet-hand",
  "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
