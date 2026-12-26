@@ -17,6 +17,7 @@ import { Address } from '@/shared/ui/chat-markdown/plan-text';
 import type { TalkGroup, TalkRow } from '../../../model/talk/talk-rows';
 import { AskedThing } from '../answer/AskedThing';
 import { OpenedBy, StepRows } from './StepRows';
+import { useMissingKeys } from './past-talk';
 import { CODE_CLASS, STEP_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';
 import { useShownCommand } from './use-shown-command';
@@ -113,13 +114,14 @@ const PlanRecord = memo(function PlanRecord({ became, about, plan, isBackInTermi
 export const GapClock = createContext(0);
 
 function Gap({ from, to }: { from: string | null; to: string | null }) {
+  const missing = useMissingKeys();
   const t = useTranslations('workStatus.conversation');
   const clock = useClockTime(useContext(GapClock));
   const [start, end] = [from, to].map((moment) => (moment === null ? null : clock(Date.parse(moment))));
   const time = end ?? start;
   return (
     <p data-testid="talk-gap" className="flex items-center gap-3 py-1 text-body leading-body text-[color:var(--color-text-secondary)]">
-      <span>{start && end && start !== end ? t('gap', { from: start, to: end }) : time ? t('gapAround', { time }) : t('earlier')}</span>
+      <span>{start && end && start !== end ? t(missing.gap, { from: start, to: end }) : time ? t(missing.gapAround, { time }) : t(missing.earlier)}</span>
       <span aria-hidden className="min-w-0 flex-1 border-t border-dashed border-[color:var(--color-border-strong)]" />
     </p>
   );

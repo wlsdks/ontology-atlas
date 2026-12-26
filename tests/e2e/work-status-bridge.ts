@@ -177,6 +177,8 @@ export interface OpenOptions {
   standings?: AgentStanding[];
   /** What was said to and by the agent of each terminal, as the stream `task_talk` tells it; no conversation by default. */
   talks?: Record<string, TalkView>;
+  /** By task that no agent runs, the name in `talks` of what was said in it; nothing was by default. */
+  earlierTalks?: Record<string, string>;
   /** By the line they stand before, the lines `task_talk_before` answers. */
   talkBefore?: Record<string, EarlierLines>;
   /** By step, what `task_talk_step` answers. */
@@ -216,6 +218,7 @@ interface InitArgs {
   standings: AgentStanding[];
   talks: Record<string, TalkView>;
   talkBefore: Record<string, EarlierLines>;
+  earlierTalks: Record<string, string>;
   talkSteps: Record<string, KeptDetail>;
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
@@ -255,6 +258,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     standings: options.standings ?? [],
     talks: options.talks ?? {},
     talkBefore: options.talkBefore ?? {},
+    earlierTalks: options.earlierTalks ?? {},
     talkSteps: options.talkSteps ?? {},
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
@@ -262,7 +266,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, talkSteps, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -516,6 +520,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
       task_ends: () => ({ ends: structuredClone(told.ends) }),
+      task_earlier_talk: ({ task }) => ({ terminal: earlierTalks[task] ?? null }),
       task_talk_before: ({ line }) => structuredClone(talkBefore[line]) ?? notHeld("task-talk-before-not-held"),
       task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
       build_output_read: () => structuredClone(state.buildOutput),
