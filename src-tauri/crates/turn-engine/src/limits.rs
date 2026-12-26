@@ -5,6 +5,10 @@ use std::time::Duration;
 
 /// The last words of a turn are told a moment after its end.
 pub(crate) const LAST_WORDS: Duration = Duration::from_secs(2); // not a budget: past it the words its end was told with are shown
+/// The agent says a message back that was entered, or it is told as not confirmed.
+pub(crate) const SAID_BACK_WITHIN: Duration = Duration::from_secs(3); // not a budget: the hook of a message takes a tenth of a second
+/// The same for a turn that was to stop.
+pub(crate) const STOPPED_WITHIN: Duration = Duration::from_secs(3); // not a budget: as for a message
 /// The lines a talk holds. The oldest go first.
 pub(crate) const TALK_LINES: usize = 2000; // not a budget: the largest case of the task as a conversation
 /// How many lines past that go at once, as each time every line moves.

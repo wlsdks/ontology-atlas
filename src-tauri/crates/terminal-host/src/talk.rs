@@ -2,10 +2,12 @@
 //! of `agent-talk`. A report is held in memory only until it is told on, and is in no file and no log.
 
 mod desk;
+mod drawn_line;
 mod hook;
 mod report;
 mod request;
 mod runner;
 mod steps;
 
-pub(crate) use desk::{HookDesk, HookDoor, OfWhat};
+pub(crate) use desk::{Hand, HookDesk, HookDoor, OfWhat};
+pub(crate) use drawn_line::Look;

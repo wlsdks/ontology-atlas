@@ -1,0 +1,159 @@
+//! The words in which a message to the agent of a terminal is given and answered.
+
+use std::collections::VecDeque;
+
+use uuid::Uuid;
+
+/// In characters.
+pub const LONGEST_MESSAGE: usize = 20_000;
+
+/// Its text holds no control character but the end of a line and a tab, so nothing in it ends the paste
+/// it is typed in or presses a key.
+#[derive(Clone)]
+pub struct OwnMessage {
+    pub(crate) id: Uuid,
+    pub(crate) text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoMessage {
+    Empty,
+    TooLong,
+}
+
+impl OwnMessage {
+    /// `id` is the sender's: a message of the same id is typed once.
+    pub fn new(id: Uuid, text: &str) -> Result<Self, NoMessage> {
+        let lines = text.replace("\r\n", "\n").replace('\r', "\n");
+        let kept: String = lines.chars().filter(|one| is_carried(*one)).collect();
+        let text = kept.trim();
+        if text.is_empty() {
+            return Err(NoMessage::Empty);
+        }
+        if text.chars().nth(LONGEST_MESSAGE).is_some() {
+            return Err(NoMessage::TooLong);
+        }
+        let text = text.to_owned();
+        Ok(Self { id, text })
+    }
+
+    /// Whether Claude Code would run it and not hand it to Claude: a command, or a line for the shell.
+    pub(crate) fn is_a_command(&self) -> bool {
+        self.text.starts_with(['/', '!'])
+    }
+}
+
+/// Claude Code takes the unseen ones out as well, and then may want a second Return.
+const fn is_carried(one: char) -> bool {
+    matches!(one, '\n' | '\t') || !(one.is_control() || is_unseen(one))
+}
+
+const fn is_unseen(one: char) -> bool {
+    matches!(
+        one,
+        '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{2069}' | '\u{feff}' | '\u{e0000}'..='\u{e007f}'
+    )
+}
+
+/// `text` as it reads however its lines are broken, so that what is drawn can be held against it.
+pub(crate) fn squeezed(text: &str) -> String {
+    let joins = |one: char| matches!(one, '\u{200c}' | '\u{200d}' | '\u{fe00}'..='\u{fe0f}');
+    let kept = text.chars();
+    kept.filter(|one| !one.is_whitespace() && !is_unseen(*one) && !joins(*one))
+        .collect()
+}
+
+/// What became of a message that was given to a terminal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sent {
+    /// The agent says it back in a moment.
+    Entered,
+    /// A command: it stands in the input line, and the person enters it there.
+    TypedOnly,
+    /// It was given before.
+    Known,
+    /// It may stand in the input line.
+    NotEntered(agent_talk::WhyNotEntered),
+}
+
+/// Why nothing was typed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotTyped {
+    /// No agent of this terminal was ever heard.
+    NotHeard,
+    /// The agent ended or was paused, or its terminal ended.
+    Gone,
+    /// A question of the agent waits for its answer.
+    Asks,
+    MenuStands,
+    /// Nothing on the terminal looks like the input line Atlas knows.
+    LineNotFound,
+    /// Words stand in the input line.
+    HalfTyped,
+    /// The person typed in the terminal a moment ago, and what it did is not drawn yet.
+    JustTyped,
+    /// Another message is being typed, or a stop waits for its end.
+    Busy,
+    /// To stop: no turn runs.
+    NotWorking,
+}
+
+/// The ids of the newest messages.
+#[derive(Default)]
+pub(crate) struct Given(VecDeque<Uuid>);
+
+impl Given {
+    const REMEMBERED: usize = 64;
+
+    pub(crate) fn holds(&self, id: Uuid) -> bool {
+        self.0.contains(&id)
+    }
+
+    pub(crate) fn add(&mut self, id: Uuid) {
+        if self.0.len() == Self::REMEMBERED {
+            self.0.pop_front();
+        }
+        self.0.push_back(id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(given: &str) -> Result<String, NoMessage> {
+        OwnMessage::new(Uuid::nil(), given).map(|message| message.text)
+    }
+
+    #[test]
+    fn nothing_in_a_message_can_end_its_paste_or_press_a_key() {
+        let planted = "a\x1b[201~\r/quit\r\u{9b}201~\x03\x04\u{7f}\u{85}b\tc\u{202e}\u{e0041}";
+        assert_eq!(text(planted).unwrap(), "a[201~\n/quit\n201~b\tc");
+        assert_eq!(text(" \x1b\r\n\u{200b} "), Err(NoMessage::Empty));
+        assert_eq!(
+            text(&"가".repeat(LONGEST_MESSAGE)).unwrap().chars().count(),
+            LONGEST_MESSAGE
+        );
+        assert_eq!(
+            text(&"가".repeat(LONGEST_MESSAGE + 1)),
+            Err(NoMessage::TooLong)
+        );
+    }
+
+    #[test]
+    fn a_command_is_known_by_its_first_letter_after_what_is_not_drawn() {
+        for command in ["/model", " \u{200b}/model", "\x1b!rm x"] {
+            assert!(
+                OwnMessage::new(Uuid::nil(), command)
+                    .unwrap()
+                    .is_a_command()
+            );
+        }
+        assert!(
+            !OwnMessage::new(Uuid::nil(), "see /model")
+                .unwrap()
+                .is_a_command()
+        );
+    }
+}

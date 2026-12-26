@@ -8,6 +8,6 @@ mod talk;
 
 pub use talk::{
     AnswerGiven, Answerable, EarlierLines, Hears, HowHeard, KeptDetail, KeptOutput, LineBody,
-    NotAnswered, OpenAsk, OutputShows, Returned, Talk, TalkChange, TalkLine, TalkStanding,
-    TalkTurn, TalkView,
+    NotAnswered, OpenAsk, OutputShows, Returned, SentMessage, SentState, StopState, Talk,
+    TalkChange, TalkLine, TalkStanding, TalkTurn, TalkView,
 };

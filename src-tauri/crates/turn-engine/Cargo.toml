@@ -19,5 +19,9 @@ doctest = false
 agent-talk = { path = "../agent-talk" }
 atlas-contract = { path = "../atlas-contract" }
 
+[dev-dependencies]
+# What a talk holds is counted as it is written.
+serde_json = "1.0.157"
+
 [lints]
 workspace = true

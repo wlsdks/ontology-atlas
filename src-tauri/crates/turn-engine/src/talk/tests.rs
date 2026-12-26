@@ -660,3 +660,5 @@ fn a_line_longer_than_all_goes_and_what_follows_it_is_told() {
     scene.hear(person("p2", "And now?"));
     assert_eq!(scene.lines(), ["person: And now?"]);
 }
+
+mod sending;

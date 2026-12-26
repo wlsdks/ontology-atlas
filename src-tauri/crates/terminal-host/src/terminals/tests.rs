@@ -1966,3 +1966,4 @@ fn a_plain_shell_and_a_claude_that_nobody_listens_to_are_handed_nothing() {
 }
 
 mod real_claude_code;
+mod typing;

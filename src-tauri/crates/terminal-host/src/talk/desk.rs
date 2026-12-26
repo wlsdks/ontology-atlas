@@ -4,6 +4,8 @@
 //! Whenever this end closes without an answer, a hook that asks ends and says nothing, and its question
 //! goes on standing on the terminal.
 
+mod typing;
+
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
 use std::net::Shutdown;
@@ -15,7 +17,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use agent_talk::{ItemKey, Order, SaidAt, WhyMissed};
+use agent_talk::{ItemKey, Order, SaidAt, Sending, WhyMissed};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use serde_json::{Map, Value};
 use uuid::Uuid;
@@ -23,9 +25,11 @@ use uuid::Uuid;
 use super::hook::{NOT_HEARD, SHELL, SOCKET, hooks};
 use super::report::{Report, Request};
 use super::request::AnswerForm;
-use super::runner::{Reply, Runner, Waits};
+use super::runner::{Reply, Runner, Stands, Waits};
 use crate::opening::{Arrived, HearsTalk};
 use crate::tool_words::WorkFolder;
+pub(crate) use typing::Hand;
+use typing::{LineWatch, Typing};
 
 /// Two hooks that run at once may connect in either order. The time each began at sorts them, once both
 /// are here.
@@ -143,6 +147,8 @@ impl HookDesk {
             coming: Vec::new(),
             held: Vec::new(),
             asking: Vec::new(),
+            line_watch: None,
+            looks_at_line: None,
         });
         drop(to_do);
         self.shared.wake();
@@ -173,6 +179,7 @@ struct Door {
     /// When the person last typed or clicked in the terminal, or its agent left. It answers there every
     /// question whose hook began before, and not all of those are heard by then.
     touched: Option<SaidAt>,
+    typing: Typing,
     news: News,
     end: Option<End>,
 }
@@ -182,6 +189,11 @@ struct Door {
 struct News {
     replied: Vec<(ItemKey, Reply)>,
     left_to_the_terminal: Vec<ItemKey>,
+    sending: Vec<(ItemKey, Sending)>,
+    /// To see when the words that were left in the input line are gone.
+    line_watch: Option<LineWatch>,
+    has_typed: bool,
+    is_stopped: bool,
     end: Option<End>,
 }
 
@@ -189,6 +201,13 @@ struct News {
 enum End {
     AgentLeft,
     Closed,
+}
+
+impl Door {
+    /// Something was pressed in the terminal.
+    fn touch(&mut self) {
+        self.touched = Some(SaidAt::from(SystemTime::now()));
+    }
 }
 
 /// The hooks of one terminal, which holds it as long as itself, and with it its conversation.
@@ -248,7 +267,7 @@ impl HookDoor {
     pub(crate) fn leave_to_the_terminal(&self) {
         let left = {
             let mut door = locked(&self.door);
-            door.touched = Some(SaidAt::from(SystemTime::now()));
+            door.touch();
             let left = std::mem::take(&mut door.waiting);
             let ids = left.iter().map(|one| one.id.clone());
             door.news.left_to_the_terminal.extend(ids);
@@ -472,6 +491,9 @@ struct Listening {
     held: Vec<Held>,
     /// The connection of each question that waits, to hear its hook end.
     asking: Vec<(ItemKey, UnixStream)>,
+    line_watch: Option<LineWatch>,
+    /// When the input line is looked at again, after a key of the person's.
+    looks_at_line: Option<Instant>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -487,6 +509,8 @@ impl Listening {
         self.accept();
         self.read_on(reading);
         let now = SaidAt::from(SystemTime::now());
+        self.hear_what_was_typed(now, news.sending, news.is_stopped);
+        self.watch_the_line(now, news.line_watch, news.has_typed);
         for (ask, reply) in news.replied {
             self.runner.answered(now, &ask, reply);
         }
@@ -498,6 +522,7 @@ impl Listening {
             self.runner.gone(now);
         }
         self.end_hooks_of_what_is_over();
+        self.tell_how_it_stands();
         let clock = Instant::now();
         let said = self.runner.said();
         if !said.is_empty() || self.looks_at.is_some_and(|at| at <= clock) {
@@ -642,7 +667,8 @@ impl Listening {
         let held = self.held.iter().map(|held| held.due_at(first_coming));
         let coming = self.coming.iter();
         let coming = coming.map(|one| (one.spoke + SILENT_FOR).min(one.since + REPORTED_BY));
-        held.chain(coming).chain(self.looks_at).min()
+        let looks = self.looks_at.into_iter().chain(self.looks_at_line);
+        held.chain(coming).chain(looks).min()
     }
 
     fn bytes(&self) -> usize {
