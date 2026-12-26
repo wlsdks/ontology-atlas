@@ -53,30 +53,14 @@ export function feetReach(size: MoruSize, window: WindowSize) {
   };
 }
 
-const FROM_FOOT_ON_RAIL = 84;
-const LARGE_ON_RAIL_X = 50;
-const ROOM_ON_RAIL = 46;
-const FROM_RIGHT = 32;
-const ABOVE_MAP_LINE = 8;
-const ABOVE_WINDOW_FOOT = 16;
-
-export interface RailRoom {
-  width: number;
-  lastTileBottom: number;
-  settingsTop: number;
+/** The corner of a screen that is his while nobody has put him elsewhere: how far its two edges stand in from the window. */
+export interface MoruCorner {
+  right: number;
+  top: number;
 }
 
-/** Where he stands before anyone moves him. `onRail` is also when he carries the word for the talk. Constant time. */
-export function firstPlace(
-  size: MoruSize,
-  window: WindowSize,
-  rail: RailRoom | null,
-  mapLineTop: number | null,
-): { feet: Point; onRail: boolean } {
-  if (rail && rail.settingsTop - rail.lastTileBottom >= ROOM_ON_RAIL) {
-    const x = size === 128 ? LARGE_ON_RAIL_X : Math.round(rail.width / 2);
-    return { feet: { x, y: window.height - FROM_FOOT_ON_RAIL }, onRail: true };
-  }
-  const y = mapLineTop === null ? window.height - ABOVE_WINDOW_FOOT : mapLineTop - ABOVE_MAP_LINE;
-  return { feet: clampToWindow({ x: window.width - FROM_RIGHT, y }, size, window), onRail: false };
+/** His body in that corner, right edge and head on its edges. Constant time. */
+export function placeInCorner({ right, top }: MoruCorner, size: MoruSize, window: WindowSize): Point {
+  const body = MORU_BODY[size];
+  return clampToWindow({ x: window.width - right - body.width / 2, y: top + body.height }, size, window);
 }

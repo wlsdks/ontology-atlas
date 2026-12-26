@@ -4,7 +4,6 @@ export {
   seatConversation,
   useDockForFix,
   useFixChecksUnderWay,
-  useIsFixSeated,
   useMapRequestTakesDock,
   useShownFixConversation,
   useWorkaroundsFixLoop,

@@ -1,4 +1,4 @@
-import type { useHomeWorkbenchController } from "../use-home-workbench-controller";
+import type { TalkDoors } from "@/widgets/acp-chat-panel";
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 import type { useTopologyRouteControls } from "../route-state/use-topology-route-controls";
@@ -20,7 +20,7 @@ interface Options {
   meaningEditorIntent: boolean;
   indexState: import("@/widgets/topology-index-panel/lib/index-panel-state").IndexPanelState | null;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen" | "selectedEdge">;
-  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpen" | "vaultAgentOpen">;
+  homeWorkbenchController: Pick<TalkDoors, "acpDockFrameOpen" | "vaultAgentOpen">;
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight">;
   topologyRouteControls: Pick<
     ReturnType<typeof useTopologyRouteControls>,

@@ -1,5 +1,5 @@
 import type { AcpEvent, PendingPermission } from '@/features/acp-session';
-import { segmentsBelow, TURN_SILENCE_LIMIT_MS } from '@/features/acp-session';
+import { segmentsBelow, TURN_SILENCE_LIMIT_MS, turnIdOf } from '@/features/acp-session';
 import type { FileAnswer } from '@/shared/lib/open-vault/evidence-protocol';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import type { UndoConversationChanges } from '@/shared/lib/agent-undo';
@@ -7,7 +7,7 @@ import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { groupsOfTurn } from '@/widgets/acp-chat-panel';
 import { agentMarksOf, type AgentCall, type AgentChange, type AgentMarks, type AgentTurn } from '@/widgets/ontology-map';
 
-import { turnCalls, turnIdOf, turnTools, type TurnCall } from './turn-calls';
+import { turnCalls, turnTools, type TurnCall } from './turn-calls';
 
 /** What one conversation tells of its turn, as its panel holds it. */
 export interface TurnReport {

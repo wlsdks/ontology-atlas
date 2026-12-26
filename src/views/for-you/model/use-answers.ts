@@ -36,8 +36,9 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone, onInHan
   const conversation = useUnverifiedConversation(rootPath);
   const { runs } = useWorkRunSnapshot();
   const folder = folderForAnswers(useFolderAgents(rootPath), turns);
-  const leftCommand = useLeftCommand(rootPath, conversation.dockProps.keepKey);
   const [drafts, changeDrafts] = useAnswerDrafts();
+  const hasWritten = Object.values(drafts).some((words) => words.trim() !== '');
+  const leftCommand = useLeftCommand(rootPath, conversation.dockProps.keepKey, hasWritten);
   /** Why the last press sent nothing, by its question. */
   const [refused, setRefused] = useState<{ key: string; why: SendRefusal } | null>(null);
   // The folder now says it itself, and will say when it is over.

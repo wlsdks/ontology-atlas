@@ -15,6 +15,18 @@ const sessionStarts = (page: Page) =>
       .filter((method) => method === 'session/new' || method === 'session/load').length,
   );
 
+/** Counts the agents the page ends, before the page is opened. */
+const countAgentsEnded = (page: Page) => page.addInitScript(() => {
+  const host = window as unknown as { __agentsEnded: number; __TAURI_INTERNALS__: { invoke(command: string, ...rest: unknown[]): Promise<unknown> } };
+  const { invoke } = host.__TAURI_INTERNALS__;
+  host.__agentsEnded = 0;
+  host.__TAURI_INTERNALS__.invoke = (command, ...rest) => {
+    if (command === 'acp_stop') host.__agentsEnded += 1;
+    return invoke(command, ...rest);
+  };
+});
+const agentsEnded = (page: Page) => page.evaluate(() => (window as unknown as { __agentsEnded: number }).__agentsEnded);
+
 /** The panel on screen: a conversation of another screen may still be parked. */
 const chatOnScreen = (page: Page) => page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)');
 
@@ -293,18 +305,28 @@ test('a double click on New chat leaves its question open, and picking the open 
   expect(await sessionStarts(page), 'the same agent all along').toBe(1);
 });
 
-test('a conversation at rest is not kept running after its screen is left', async ({ page }) => {
+test('a conversation at rest keeps its agent behind another screen, and gives it up to a chat opened there', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 982 });
   await seedFirstRunSeen(page);
   await installLibraryWorkHarness(page, { leftRunning: false });
+  await countAgentsEnded(page);
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/topology/?guides=off');
 
   await openMapChat(page);
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
-  await page.getByTestId('app-nav-rail-item-library').click();
-  await expect(page).toHaveURL(/\/library\//);
-  await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(0);
+  await page.getByTestId('app-nav-rail-item-git').click();
+  await expect(page).toHaveURL(/\/git\//);
+  await goToMap(page);
+  await expect(chatOnScreen(page)).toHaveAttribute('data-acp-status', 'ready');
+  expect(await sessionStarts(page), 'the same agent').toBe(1);
+  expect(await agentsEnded(page)).toBe(0);
+
+  await openLibraryChat(page);
+  await expect(chatOnScreen(page)).toHaveAttribute('data-acp-status', 'ready');
+  await expect(heldCard(page)).toHaveCount(0);
+  expect(await sessionStarts(page)).toBe(2);
+  expect(await agentsEnded(page), 'two agents never stand in one folder').toBe(1);
 });
 
 test('a conversation whose agent left a command running goes on away from its screen, and New chat asks before it ends', async ({ page }) => {
@@ -356,7 +378,7 @@ test('a conversation at rest comes back with its question, its step and its answ
 
   await page.getByTestId('app-nav-rail-item-library').click();
   await expect(page).toHaveURL(/\/library\//);
-  await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(0);
+  await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
   await expect(page).toHaveURL(/\/topology\//);
   await expect(chatOnScreen(page), 'the panel comes back open, so a press of its door would close it').toBeVisible();

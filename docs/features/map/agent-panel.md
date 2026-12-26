@@ -29,20 +29,24 @@ closed by the person, it stays closed; while Moru stands for it, also when a req
 waits. The status in the map's top row says that an agent works, and the row it opens
 leads to that conversation. While Moru stands on the map he tells of the map's own talk,
 and the status keeps to a fix's and to an agent at work outside this app, whose row is
-only read.
+only read. While his talk runs, an outside agent of the same kind as his is not shown, because the
+folder's one heartbeat file tells agents apart by name alone.
 
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
-Hiding the panel turns it into Moru, who stands at the foot of the rail until the person drags him
-elsewhere; that place holds across screens and restarts, and nothing moves him but the person and a
-control of the map or the window that needs the spot; what comes and goes, the panel itself or a
-concept's, does not. A press on him, or `⌘J` while no dialog is open, opens the panel while he goes to his seat in its
-header. Hiding from the header sends him back; a press while he is on his way turns him round, and one in
-the panel keeps it open. Hiding ends no turn, the built-in agent's included.
+Hiding the panel turns it into Moru, who stands at the map's top right, under the tool row and with its right
+end in line, until the person drags him elsewhere; that place and his chosen size hold across screens and
+restarts. Where a control of the screen or the window needs his spot he makes himself small before he moves:
+he stands at 32 there, or at most 96 from it, and else in that corner, or at the nearest clear point beside
+it. The next screen asks again from where he was put. What comes and goes, the panel itself or a concept's,
+does not move him from where he was put; in the corner he steps to the left of a concept's panel while that is
+open. A press on him, or `⌘J` while no dialog is open, opens the panel while he goes to his seat in its
+header. Hiding from the header sends him back; a press while he is on his way turns him round, and one in the
+panel keeps it open. Hiding ends no turn, the built-in agent's included.
 
 - He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
   waiting for an answer, done and unread, failed. The map's Chat button leaves while he
-  stands. Taken off the screen from his menu, he leaves one door in its place: his face with the word Talk
+  stands. Taken off the screen from his menu, he leaves one door in its place: his face with the word Chat
   and a dot for what waits, is unread or stopped.
 - An answer says how many concepts it changed. A turn that failed says why; only a stop of the person's own
   is said as one. A minute without a new step is said for 6 seconds, then only counted under him.
@@ -50,9 +54,17 @@ the panel keeps it open. Hiding ends no turn, the built-in agent's included.
   that the agent did not name one. **Allow once** is there only when the app read the whole request and all
   of it shows; until it is read the card says so, and after 2 seconds leads to all of it. A request about files says what it would do to which
   file and leads to the panel. The buttons take no press in the first 500 ms they are drawn, and the answer goes the way the panel's own card sends it.
+- Once that card has stood 2 seconds from when its buttons take a press, the first press, key or turn of
+  the wheel elsewhere folds it into him and still does its own work; a pointer or the focus inside holds it,
+  and it does not fold while the command is being read. Folded, he keeps his waiting look and the dot. The pointer resting on him for 500 ms or the Tab key brings the card back,
+  until both have left for 300 ms; Escape or its close button puts it away with the focus on him. The same
+  request never shows itself again, on another screen or after the panel showed it; a new one does.
 - His menu (right-click or `Shift+F10`) opens on the side with more room and holds opening the talk, his
   size, moving by the arrow keys, his first place once he was moved, resting movement and taking him off. Reduced motion replaces the flight with a fade. Standing
   still he asks for no animation frame.
+- The talk's code comes after the first screen's. Until it has, the map keeps its Chat button; if it does not
+  come, the next arrival or press asks for it again, and a request pressed meanwhile is given back in words when
+  the person leaves the map or opens another folder.
 - The panel slides over a map that keeps its size; the camera moves the map into the room that is left.
 
 #### Past chats with Claude Code in a terminal (2026-12-26, behind the switch)
@@ -246,10 +258,19 @@ switch there names a pressed request instead of handing it over. The rule is in
 asking.
 
 #### Work an agent has under way is not ended silently (2026-12-24, desktop app only)
-Leaving a screen with its conversation at rest ends the agent at once, unless a
-command the agent started, such as a dev server, still runs. Then the
-conversation goes on out of sight, comes back as it was, and is asked about
-again every ten minutes. **New chat**, a past chat and a request of a
+The map's talk stays where it is behind every other screen: a visit to Git and
+back finds the same panel, with its answer still being written, the unsent text
+and the place read. At rest its agent stays up for ten minutes out of sight. A
+conversation opened in the same folder, or an answer written in Needs you, ends
+it sooner, because a folder has one agent, but not while a command it started
+runs or a request waits for it: then the newcomer waits and says who holds the
+folder. The talk itself stays, and its next message starts the agent again in
+the same conversation.
+
+Leaving any other screen with its conversation at rest ends the agent at once, as
+does leaving the map with a question about other code. Where a command the agent
+started, such as a dev server, still runs, the conversation goes on out of sight,
+comes back as it was, and is asked about again every ten minutes. **New chat**, a past chat and a request of a
 mapping run ask once, **Keep this chat** or **Stop and leave**, while the agent
 works, waits for an answer or left a command running; so does picking another
 agent while the conversation rests. An open question follows that work: once

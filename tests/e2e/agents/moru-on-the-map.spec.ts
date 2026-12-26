@@ -89,6 +89,105 @@ test('two presses on Allow once send one answer', async ({ page }) => {
   expect(await allowed(page, map)).toHaveLength(1);
 });
 
+test('the card folds into him once it has stood, and comes back under the pointer, the Tab key and not by itself', async ({ page }) => {
+  const map = await openMap(page);
+  await map.send('문서를 봐 줘');
+  await hide(page);
+  await asksToRun(page, map, { command: 'ls docs' });
+  const card = page.getByTestId('moru-request');
+  const reject = card.getByRole('button', { name: words.reject });
+  await expect(card).toBeVisible();
+  // One turn of the wheel before its time and one after: the first folds nothing.
+  await page.mouse.move(700, 300);
+  await page.mouse.wheel(0, 4);
+  await expect(card).toBeVisible();
+  await expect(async () => {
+    await page.mouse.wheel(0, 4);
+    await expect(card).toHaveCount(0, { timeout: 200 });
+  }).toPass({ timeout: 6_000 });
+  await expect(page.getByTestId('moru-dot')).toBeVisible();
+
+  const at = await box(page);
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(card).toBeVisible();
+  await page.mouse.move(700, 300);
+  await expect(card).toHaveCount(0);
+
+  await him(page).focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(him(page)).toBeFocused();
+  await expect(card.getByTestId('moru-request-answers')).not.toHaveAttribute('inert');
+  await page.keyboard.press('Tab');
+  await expect(reject).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(him(page)).toBeFocused();
+  await expect(card).toHaveCount(0);
+
+  await page.keyboard.press('ControlOrMeta+j');
+  await expect(panel(page).locator('[data-waits-for-person]')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(panel(page).getByRole('button', { name: words.reject })).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+j');
+  await expect(him(page)).toBeVisible();
+  await waitFrames(page, 30);
+  await expect(card).toHaveCount(0);
+});
+
+test('nobody having put him elsewhere he stands under the tool row, his right end in line with its own, and beside a concept\'s panel', async ({ page }) => {
+  await openMap(page);
+  await hide(page);
+  await expect(him(page)).toBeVisible();
+  await waitForAnimationsDone(page.locator('body'));
+  // The hit area is 4 wider and 6 taller than his body on each side.
+  const body = async () => { const { x, y, width } = await box(page); return { right: x + width - 4, top: y + 6 }; };
+  const row = (await page.locator('[data-toolbar-right-column]').boundingBox())!;
+  expect((await body()).right).toBe(row.x + row.width);
+  expect((await body()).top).toBe(72);
+
+  await page.getByRole('treeitem', { name: /billing step 10/ }).click();
+  const inspector = page.locator('[data-fixed-surface-role="selected-node-inspector"]');
+  await expect(inspector).toBeVisible();
+  await waitForAnimationsDone(page.locator('body'));
+  await expect.poll(async () => (await inspector.boundingBox())!.x - (await body()).right).toBe(12);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await body()).right).toBe(row.x + row.width);
+});
+
+test('put on the map\'s own controls he makes himself small beside them, and stands at his size where there is room', async ({ page }) => {
+  await openMap(page);
+  await hide(page);
+  await expect(him(page)).toBeVisible();
+  const line = (await page.getByTestId('map-camera-line').boundingBox())!;
+  const put = { x: line.x + line.width / 2, y: line.y + line.height / 2 };
+  await drop(page, put);
+  await expect.poll(async () => (await page.getByTestId('moru-figure').boundingBox())!.width).toBe(32);
+  const small = await box(page);
+  expect(Math.hypot(small.x + small.width / 2 - put.x, small.y + small.height / 2 - put.y)).toBeLessThan(96);
+  await him(page).click();
+  await expect(surface(page)).toBeVisible();
+  await waitForAnimationsDone(page.locator('body'));
+  await hide(page);
+  await expect(him(page)).toBeVisible();
+  expect(await box(page)).toEqual(small);
+  await drop(page);
+  await expect.poll(async () => (await page.getByTestId('moru-figure').boundingBox())!.width).toBe(64);
+});
+
+test('he goes with the map to a screen that has no place for him', async ({ page }) => {
+  await openMap(page);
+  await hide(page);
+  await expect(him(page)).toBeVisible();
+  await page.evaluate(() => {
+    document.addEventListener('animationstart', (event) => {
+      if ((event.target as Element).matches('[data-fades-with-pane]')) document.documentElement.dataset.hisFade = event.animationName;
+    });
+  });
+  await page.getByTestId('app-nav-rail-item-git').click();
+  await expect(him(page)).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-his-fade', 'routePaneLeave');
+});
+
 test('a press on the message box while the panel comes in keeps the panel, and the words typed go into it', async ({ page }) => {
   await openMap(page);
   await hide(page);

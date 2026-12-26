@@ -264,7 +264,7 @@ test.describe('a question answered where it is read', () => {
     const record = stageOf(page).getByTestId('for-you-record');
     await expect(record).toBeEnabled();
     await expect(field(page)).toHaveValue(LONG.typed);
-    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(0);
+    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]'), 'the talk stays without its agent').toHaveCount(1);
     await record.click();
     await expect.poll(() => prompts(opened.harness, page)).toBe(2);
   });

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
-import type { useAcpRuntimeController } from "../../model/agent/use-acp-runtime-controller";
+import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
 import type { useFirstMapRun } from "../../model/agent/use-first-map-run";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
@@ -52,8 +52,8 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
   vault: ReturnType<typeof useTopologyVaultReadModel>["vault"];
   placeRoot: string | null;
   firstMapRun: ReturnType<typeof useFirstMapRun>["run"];
-  agentOpeningRequest: ReturnType<typeof useAcpRuntimeController>["agentOpeningRequest"];
-  acpRuntime: ReturnType<typeof useAcpRuntimeController>["acpRuntime"];
+  agentOpeningRequest: TalkRuntimes["agentOpeningRequest"];
+  acpRuntime: TalkRuntimes["acpRuntime"];
   acpRuntimesPending: boolean;
   orchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent" | "agentDockOpen" | "directProvider">;
   /** Any turn of the Map's conversation: a first map asked for meanwhile waits for it. */

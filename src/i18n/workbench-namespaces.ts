@@ -49,6 +49,9 @@ export const LAYOUT_NAMESPACES = [
   'workCard',
 ] as const;
 
+/** What the app's talk reads beyond the layout: its words come with its code, after the first screen (`src/app/talk/talk-piece.ts`). */
+export const TALK_NAMESPACES = ['analysisWorkbench', 'moru', 'saveTextFile', 'vaultAgentPanel'] as const;
+
 const MAP_NAMESPACES = [
   'analysisWorkbench',
   'atlasGit',
@@ -72,7 +75,6 @@ const MAP_NAMESPACES = [
   'moru',
   'projectFreshness',
   'publicQuickActions',
-  'saveTextFile',
   'summaryFreshness',
   'topologyWidgets',
   'vaultAgentPanel',
