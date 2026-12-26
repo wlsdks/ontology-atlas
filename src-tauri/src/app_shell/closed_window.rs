@@ -15,9 +15,9 @@ use tauri::{AppHandle, Manager, Runtime, WebviewUrl};
 
 use super::quit::QuitQuestion;
 use super::window::show_main_window;
-use kept_choices::Choices;
+use last_said::LastSaid;
 
-mod kept_choices;
+mod last_said;
 use crate::MAIN_WINDOW_LABEL;
 
 /// The page asks the same (`src/shared/lib/desktop-shell/stays-after-closing.ts`).
@@ -41,6 +41,9 @@ const LEAVES_FULL_SCREEN: Duration = Duration::from_millis(1500);
 const HAS_GONE: Duration = Duration::from_millis(100);
 /// The clock that a wait is counted by stands still while the Mac sleeps, so a long one is counted anew.
 const LONGEST_SLEEP: Duration = Duration::from_mins(5);
+/// The computer is busy as a person logs in, and its network is not there yet.
+#[cfg(any(target_os = "macos", test))]
+const LOGIN_SETTLES: Duration = Duration::from_mins(1);
 
 /// The file whose presence says that the person was told that Atlas stays.
 #[cfg(any(target_os = "macos", test))]
@@ -114,7 +117,7 @@ struct Standing {
     left: Option<Left>,
     /// macOS opened Atlas at login, and nobody asked for a window yet.
     is_unopened: bool,
-    kept_choices: Option<Choices>,
+    last_kept: Option<LastSaid>,
     /// WebKit's processes that served the page.
     helpers: Vec<ProcessKey>,
 }
@@ -127,11 +130,24 @@ struct Left {
 
 impl Standing {
     #[cfg(any(target_os = "macos", test))]
-    fn starts_unopened(&mut self, choices: Choices) {
+    fn remember(&mut self, last: LastSaid) {
+        self.said.ends_with_window = last.ends_with_window;
+        self.said.tells_of_waits = last.tells_of_waits;
+        self.next = last.next_at.map(time_of);
+    }
+
+    /// Says when a page is made for the next schedule, also for one that passed while the Mac was off.
+    #[cfg(any(target_os = "macos", test))]
+    fn starts_unopened(&mut self, now: SystemTime) -> Option<SystemTime> {
         self.page = Page::Gone(self.closings);
         self.is_unopened = true;
-        self.said.ends_with_window = choices.ends_with_window;
-        self.said.tells_of_waits = choices.tells_of_waits;
+        self.next.map(|next| next.max(now + LOGIN_SETTLES))
+    }
+
+    /// Whether Atlas goes on without its window. A person who has it end with the window has not seen one
+    /// yet after a start at login, so what ran unseen there ends nothing.
+    const fn stays(&self) -> bool {
+        STAYS && (self.is_unopened || !self.said.ends_with_window)
     }
 
     fn hear(&mut self, said: Said) {
@@ -150,18 +166,19 @@ impl Standing {
         self.said.kept = Kept::default();
     }
 
-    /// What the page last said the person chose, once it has read its folder.
-    fn choices(&self) -> Choices {
-        Choices {
+    /// For the next start.
+    fn last_said(&self) -> LastSaid {
+        LastSaid {
             ends_with_window: self.said.ends_with_window,
             tells_of_waits: self.said.tells_of_waits,
+            next_at: self.next.map(epoch_ms_of),
         }
     }
 
-    /// Whether they differ from what was last kept in this run. The first page's are always new.
-    fn has_new_choices(&mut self) -> bool {
-        let now = Some(self.choices());
-        std::mem::replace(&mut self.kept_choices, now) != now
+    /// Whether it differs from what was last kept in this run. What the first page says is always new.
+    fn has_news_to_keep(&mut self) -> bool {
+        let now = Some(self.last_said());
+        std::mem::replace(&mut self.last_kept, now) != now
     }
 
     /// Whether something would be cut off with the page.
@@ -213,6 +230,8 @@ impl Standing {
             self.is_wanted = true;
             return None;
         }
+        // A window that is made ends this once it stands, since what it opens on depends on it.
+        self.is_unopened &= matches!(before, Page::Gone(_));
         self.page = Page::Shown;
         matches!(before, Page::Gone(_)).then_some(before)
     }
@@ -223,7 +242,7 @@ type HasFolder<R> = fn(&AppHandle<R>) -> bool;
 
 pub(crate) struct ClosedWindow<R: Runtime = tauri::Wry> {
     standing: Mutex<Standing>,
-    /// Held while the choices are written, so that the last ones said are the ones that stay.
+    /// Held while what was said is written, so that the last word is the one that stays.
     keeping: Mutex<()>,
     has_folder: HasFolder<R>,
 }
@@ -244,18 +263,37 @@ impl<R: Runtime> ClosedWindow<R> {
 
 /// Whether closing the window leaves Atlas running.
 pub(crate) fn stays<R: Runtime>(app: &AppHandle<R>) -> bool {
-    let closed = app.state::<ClosedWindow<R>>();
-    STAYS && !closed.standing().said.ends_with_window
+    app.state::<ClosedWindow<R>>().standing().stays()
+}
+
+/// Before any page of this run speaks, what the last one of an earlier run said stands.
+#[cfg(target_os = "macos")]
+pub(crate) fn remembers(app: &AppHandle) {
+    if is_checked_run() {
+        return;
+    }
+    let app_data = app.path().app_data_dir().ok();
+    if let Some(last) = app_data.and_then(|app_data| last_said::kept(&app_data)) {
+        app.state::<ClosedWindow>().standing().remember(last);
+    }
 }
 
 /// Atlas starts with no window, as if it had been closed.
 #[cfg(target_os = "macos")]
 pub(crate) fn starts_unopened(app: &AppHandle) {
-    let choices = app.path().app_data_dir().ok();
-    let choices = choices.and_then(|app_data| kept_choices::kept(&app_data));
     let closed = app.state::<ClosedWindow>();
     let mut standing = closed.standing();
-    standing.starts_unopened(choices.unwrap_or_default());
+    let wakes = standing.starts_unopened(SystemTime::now());
+    let number = standing.closings;
+    drop(standing);
+    if let Some(at) = wakes {
+        wake_at(app, number, at);
+    }
+}
+
+/// A run that checks the app has a page of its own, which speaks for nobody.
+fn is_checked_run() -> bool {
+    std::env::var_os(crate::WEBVIEW_VERIFY_ENV).is_some()
 }
 
 /// Whether macOS opened Atlas at login, and nobody asked for a window yet.
@@ -382,19 +420,18 @@ pub(crate) fn page_said<R: Runtime>(app: &AppHandle<R>, said: Said) {
     let mut standing = closed.standing();
     standing.hear(said);
     let page = standing.page;
-    let is_news = standing.has_new_choices();
+    let is_news = standing.has_news_to_keep();
     drop(standing);
     if is_news {
-        keeps_choices(app);
+        keeps_what_was_said(app);
     }
     if let Page::Hidden(number) = page {
         goes_if_done(app, number);
     }
 }
 
-fn keeps_choices<R: Runtime>(app: &AppHandle<R>) {
-    // A run that checks the app has a page of its own, which speaks for nobody.
-    if std::env::var_os(crate::WEBVIEW_VERIFY_ENV).is_some() {
+fn keeps_what_was_said<R: Runtime>(app: &AppHandle<R>) {
+    if is_checked_run() {
         return;
     }
     let app = app.clone();
@@ -407,9 +444,9 @@ fn keeps_choices<R: Runtime>(app: &AppHandle<R>) {
             .keeping
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let choices = closed.standing().choices();
-        if let Err(error) = kept_choices::keep(&app_data, choices) {
-            log::warn!("closed window: what was chosen for it could not be kept: {error}");
+        let said = closed.standing().last_said();
+        if let Err(error) = last_said::keep(&app_data, said) {
+            log::warn!("closed window: what the page said could not be kept: {error}");
         }
     });
 }
@@ -435,7 +472,8 @@ fn lets_go<R: Runtime>(app: &AppHandle<R>, number: u64) {
         }
         standing.page = Page::Gone(number);
         let had = had_folder(standing.left.as_ref());
-        if let Some(left) = left {
+        // The first window a person opens starts as after any start, wherever an unseen page was.
+        if let Some(left) = left.filter(|_| !standing.is_unopened) {
             standing.left = Some(Left {
                 had_folder: left.had_folder || had,
                 ..left
@@ -599,26 +637,28 @@ fn makes_window(app: &AppHandle, is_seen: bool) -> bool {
     config.focus &= is_seen;
     let (left, installed, is_first) = {
         let closed = app.state::<ClosedWindow>();
-        let mut standing = closed.standing();
+        let standing = closed.standing();
         (
             standing.left.clone(),
             standing.said.installed_update.clone(),
-            std::mem::take(&mut standing.is_unopened),
+            standing.is_unopened,
         )
     };
-    // The first page of a run starts as after any start, and returns to nothing.
-    let script = if is_first {
-        String::new()
-    } else {
-        returns(had_folder(left.as_ref()), installed.as_deref())
+    let script = match (is_first, is_seen) {
+        // The first window of a run starts as after any start, and returns to nothing.
+        (true, true) => String::new(),
+        // The time that is due is of the folder that was open last, so nobody is asked which.
+        (true, false) => returns(true, None),
+        (false, _) => returns(had_folder(left.as_ref()), installed.as_deref()),
     };
     if let Some(left) = left {
         config.url = WebviewUrl::App(left.address);
     }
     let made = tauri::WebviewWindowBuilder::from_config(app, &config)
         .and_then(|new| new.initialization_script(script).build());
-    if let Err(error) = &made {
-        log::error!("closed window: it could not be opened again: {error}");
+    match &made {
+        Ok(_) => app.state::<ClosedWindow>().standing().is_unopened &= !is_seen,
+        Err(error) => log::error!("closed window: it could not be opened again: {error}"),
     }
     made.is_ok()
 }
@@ -635,8 +675,8 @@ pub(crate) fn makes_first_window(app: &AppHandle) -> tauri::Result<()> {
 /// The next window opens where this one stood, as after a start.
 fn keep_place_of_window(app: &AppHandle) {
     use tauri_plugin_window_state::AppHandleExt;
-    // The harness runs without that plugin.
-    if std::env::var_os(crate::WEBVIEW_VERIFY_ENV).is_some() {
+    // It runs without that plugin.
+    if is_checked_run() {
         return;
     }
     if let Err(error) = app.save_window_state(crate::WINDOW_STATE_FLAGS) {
@@ -647,6 +687,11 @@ fn keep_place_of_window(app: &AppHandle) {
 /// A time as the page says it, in milliseconds since 1970.
 fn time_of(epoch_ms: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_millis(epoch_ms)
+}
+
+fn epoch_ms_of(time: SystemTime) -> u64 {
+    let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
+    u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
 }
 
 #[cfg(test)]
@@ -681,25 +726,65 @@ mod tests {
     #[test]
     fn a_start_at_login_has_no_window_until_one_is_asked_for() {
         let mut standing = Standing::default();
-        let choices = Choices {
+        let last = LastSaid {
             tells_of_waits: true,
-            ..Choices::default()
+            ..LastSaid::default()
         };
-        standing.starts_unopened(choices);
+        standing.remember(last);
+        assert_eq!(standing.starts_unopened(time_of(NOON)), None, "nothing due");
         assert_ne!(standing.page, Page::Shown);
-        assert_eq!(standing.choices(), choices, "no page said them yet");
+        assert_eq!(standing.last_said(), last, "no page said it anew yet");
         assert!(standing.is_asked_for(false).is_some(), "a window is made");
         assert_eq!(standing.page, Page::Shown);
     }
 
     #[test]
-    fn a_page_s_first_choices_are_kept_and_then_only_changes() {
+    fn a_schedule_known_before_the_mac_was_off_runs_with_no_window() {
+        let minute = LOGIN_SETTLES.as_secs() * 1000;
+        for (next, wakes) in [
+            (NOON - 5 * minute, NOON + minute),
+            (NOON + 5 * minute, NOON + 5 * minute),
+        ] {
+            let mut standing = Standing::default();
+            standing.remember(LastSaid {
+                next_at: Some(next),
+                ..LastSaid::default()
+            });
+            let at = standing.starts_unopened(time_of(NOON));
+            assert_eq!(at, Some(time_of(wakes)), "{next}");
+            assert_eq!(standing.last_said().next_at, Some(next));
+        }
+    }
+
+    #[test]
+    fn what_ran_unseen_after_a_login_does_not_end_atlas_with_its_page() {
         let mut standing = Standing::default();
-        standing.starts_unopened(Choices::default());
-        assert!(standing.has_new_choices(), "the file may say otherwise");
-        assert!(!standing.has_new_choices());
+        standing.remember(LastSaid {
+            ends_with_window: true,
+            ..LastSaid::default()
+        });
+        assert!(!standing.stays());
+        standing.starts_unopened(time_of(NOON));
+        standing.close(true);
+        assert_eq!(standing.stays(), STAYS);
+        standing.is_asked_for(true);
+        assert!(!standing.stays(), "the person has the window now");
+    }
+
+    #[test]
+    fn what_a_first_page_says_is_kept_and_then_only_changes() {
+        let mut standing = Standing::default();
+        assert!(standing.has_news_to_keep(), "the file may say otherwise");
+        assert!(!standing.has_news_to_keep());
         standing.said.tells_of_waits = true;
-        assert!(standing.has_new_choices());
+        assert!(standing.has_news_to_keep());
+        standing.hear(Said {
+            tells_of_waits: true,
+            ..said(Some(NOON), false)
+        });
+        assert!(standing.has_news_to_keep(), "a time to wake at");
+        standing.forget_page();
+        assert!(!standing.has_news_to_keep(), "a page that loads keeps it");
     }
 
     /// Making a window needs a live event loop, so the ways to one at a start are pinned in code.

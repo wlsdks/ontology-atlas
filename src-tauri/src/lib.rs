@@ -588,6 +588,7 @@ pub fn run() {
         .setup(move |app| {
             #[cfg(target_os = "macos")]
             {
+                app_shell::closed_window::remembers(app.handle());
                 let is_login = app_shell::opens_with_mac::opened_at_login();
                 if starts_without_a_window() || is_login {
                     app_shell::closed_window::starts_unopened(app.handle());
