@@ -21,15 +21,15 @@ test('a page is one row that opens it, and finished reads are one line', async (
   await turn.file('w-architecture', 'Write', 'wiki/architecture.md');
   await turn.file('w-refunds', 'Edit', 'wiki/refunds.md', 'in_progress');
   const fold = page.getByTestId('acp-chat-reads-fold');
-  await expect(fold).toHaveText(/Read 5 sources · sources\/minutes\.md and 4 more\s*done/);
+  await expect(fold).toHaveText(/Read 4 sources · sources\/minutes\.md and 3 more\s*done/);
   // The failed read explains the answer, so it stays a row; the running page is named and no press yet.
   await expect(page.locator('[data-file-step="read-source"]')).toHaveCount(1);
-  await expect(page.locator('[data-file-step="change-page"]')).toContainText('wiki/refunds.md');
+  await expect(page.locator('[data-file-step="change-page"][data-tool-status="in_progress"]')).toContainText('wiki/refunds.md');
   await expect(page.getByTestId('acp-chat-open-page')).toHaveCount(1);
   await expect(page.getByTestId('acp-permission-card')).toHaveCount(0);
 
   await fold.click();
-  await expect(page.locator('[data-file-step="read-source"]')).toHaveCount(6);
+  await expect(page.locator('[data-file-step="read-source"]')).toHaveCount(5);
   await page.getByTestId('acp-chat-open-page').click();
   await expect(page).toHaveURL(/page=wiki(%2F|\/)architecture/);
 });

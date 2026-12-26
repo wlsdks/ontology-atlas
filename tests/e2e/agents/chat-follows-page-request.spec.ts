@@ -30,7 +30,7 @@ async function layOutWhenTheRequestLands(page: Page) {
   await page.addInitScript(() => {
     const insert = Node.prototype.insertBefore;
     Node.prototype.insertBefore = function <T extends Node>(child: T, before: Node | null): T {
-      const isRequest = child instanceof HTMLElement && child.textContent === 'Read 2 new sources' && child.querySelector('[data-acp-entry="user"]') !== null;
+      const isRequest = child instanceof HTMLElement && child.textContent?.startsWith('Read 2 new sources') === true && (child.dataset.acpEntry === 'user' || child.querySelector('[data-acp-entry="user"]') !== null);
       const list = isRequest ? document.querySelector<HTMLElement>('[data-testid="acp-chat-transcript"]') : null;
       if (list) {
         list.style.overflowAnchor = 'none';
