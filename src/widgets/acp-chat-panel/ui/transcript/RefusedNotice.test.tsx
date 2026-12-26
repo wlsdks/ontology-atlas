@@ -7,7 +7,7 @@ import type { AcpRefusalReason } from '@/features/acp-session';
 
 import en from '../../../../../messages/en.json';
 import ko from '../../../../../messages/ko.json';
-import { RefusedNotice } from './RefusedNotice';
+import { GuardNotice, RefusedNotice } from './RefusedNotice';
 
 const LOCALES = { en, ko };
 const said = (locale: keyof typeof LOCALES, what: string, because?: AcpRefusalReason) =>
@@ -33,4 +33,14 @@ it('names what was refused when no rule of its own says why', () => {
 
 it('drops the characters that would hide or reorder the name the agent gave', () => {
   expect(said('en', 'sources/a\u202Edm.md', { only: 'organization' })).toContain('· sources/adm.md. ');
+});
+
+it.each([['went-unguarded', '확인 없이 진행됐어요: rm a.md.'], ['not-seen-by-the-guard', 'Claude Code가 대신 물었어요: rm a.md.']] as const)('says what its check missed: %s', (missed, words) => {
+  const { container } = render(<IntlProvider locale="ko" messages={ko}><GuardNotice what={'rm a\u202E.md'} missed={missed} /></IntlProvider>);
+  expect(container.textContent).toContain(words);
+});
+
+it('says something of a written file whose problem it has no words for', () => {
+  const { container } = render(<IntlProvider locale="ko" messages={ko}><RefusedNotice what="a.md" because={{ problems: [problem('no-such-code')] }} written /></IntlProvider>);
+  expect(container.textContent).toBe('썼지만 확인이 필요해요 · a.md. 모양에 맞지 않아요.');
 });

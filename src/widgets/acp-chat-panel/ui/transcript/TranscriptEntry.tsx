@@ -23,7 +23,7 @@ import type { FileStep } from '../file-step';
 import type { AnswerFold, NoticeActions } from '../chat-panel/chat-panel-props';
 import { AnswerInReader } from './AnswerInReader';
 import { PageLink } from './PageLink';
-import { RefusedNotice } from './RefusedNotice';
+import { GuardNotice, RefusedNotice } from './RefusedNotice';
 import { SentRequest } from './SentRequest';
 import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withActInWords, withKindFallback } from '@/features/acp-session';
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
@@ -370,6 +370,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('talk.notice.left', { target })
               : event.text === 'talk-nothing-told'
                 ? t('talk.notice.nothingTold')
+              : event.text === 'went-unguarded' || event.text === 'not-seen-by-the-guard'
+                ? <GuardNotice what={event.detail ?? ''} missed={event.text} />
               : event.text === 'talk-gap'
                 ? t('talk.notice.gap')
               : event.text === 'talk-chose'

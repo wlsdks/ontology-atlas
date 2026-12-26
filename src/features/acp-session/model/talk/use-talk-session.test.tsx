@@ -636,6 +636,12 @@ describe('a step that Atlas judged', () => {
       { kind: 'tool', id: 'c1' }, { kind: 'notice', text: 'written-not-fitting', because: { problems: [{ code: 'bad-date' }, { code: 'quote-missing' }] } },
     ]);
   });
+
+  it.each(['went-unguarded', 'not-seen-by-the-guard'])('says that its own check missed a call, beside what does not fit: %s', async (code) => {
+    expect(await judged(null, [code, 'no-such-code'])).toMatchObject([
+      { kind: 'tool', id: 'c1' }, { kind: 'notice', text: code, detail: 'organization/people/a.md' }, { kind: 'notice', text: 'written-not-fitting', because: { problems: [{ code: 'no-such-code' }] } },
+    ]);
+  });
 });
 
 it('answers a choice by its picks alone', async () => {
