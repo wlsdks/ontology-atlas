@@ -1,10 +1,15 @@
 //! What came of a started task, as a stand-in for Claude Code tells it through the hooks it was handed.
 
 use std::fs;
+use std::thread;
+use std::time::Duration;
 
+use act_door::{CatalogueBuilder, Door};
 use serde_json::{Value, json};
 
-use super::{Desk, TASK, act, asked_of, one, until};
+use super::{Desk, TASK, UntilItArrived, act, asked_of, one, until};
+use crate::act_crash_tests::Scene;
+use crate::compositions::task_asks::operations::TaskEndSettle;
 
 /// It runs the person's own hooks and those it was handed, as Claude Code does, for each report the test
 /// writes down.
@@ -162,4 +167,31 @@ fn an_agent_that_leaves_in_the_middle_is_told_apart_from_one_at_rest() {
         (&came["how"], &came["told"]["kind"]),
         (&how, &json!("nothing"))
     );
+}
+
+/// The place `read` stands beside the line once the line has that the end was read.
+pub(crate) fn end_settle_scene(door: Door) -> Scene {
+    let desk = Telling::new();
+    desk.tells(&[asked("fix it"), answered("Done.")]);
+    until("the end", || desk.came().is_some());
+    let input = json!({ "task": TASK, "end": desk.came().unwrap()["id"], "settled": "read" });
+    let line = desk.home(&format!("started-work/{TASK}.json"));
+    let flips = desk.home("read");
+    let mark = flips.clone();
+    thread::spawn(move || {
+        while let Ok(kept) = fs::read_to_string(&line) {
+            if kept.contains(r#""settled":"read""#) {
+                return fs::write(&mark, "").unwrap();
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+    });
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<TaskEndSettle>(UntilItArrived(desk.0.reads.clone(), flips.clone()));
+    Scene {
+        catalogue,
+        input,
+        flips,
+        keeps: Box::new(desk),
+    }
 }

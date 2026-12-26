@@ -94,12 +94,10 @@ impl From<SettledAs> for Settled {
     }
 }
 
-impl From<NotSettled> for TaskEndSettleFailure {
-    fn from(why: NotSettled) -> Self {
-        match why {
-            NotSettled::NoSuchEnd => Self::NoSuchEnd,
-            NotSettled::NotSaved => Self::NotSaved,
-        }
+const fn why_not(why: NotSettled) -> TaskEndSettleFailure {
+    match why {
+        NotSettled::NoSuchEnd => TaskEndSettleFailure::NoSuchEnd,
+        NotSettled::NotSaved => TaskEndSettleFailure::NotSaved,
     }
 }
 
@@ -147,7 +145,7 @@ impl Performs<TaskEndSettle> for Reads {
             .settle(target.task, target.end, target.settled.into())
         {
             Ok(()) => Became::Done(()),
-            Err(why) => Became::NotDone(why.into()),
+            Err(why) => Became::NotDone(why_not(why)),
         }
     }
 }

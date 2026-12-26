@@ -7,7 +7,7 @@
     reason = "a test fails by panicking"
 )]
 
-mod ends;
+pub(crate) mod ends;
 pub(crate) mod panel;
 
 use std::fs;

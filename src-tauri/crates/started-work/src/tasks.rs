@@ -1036,6 +1036,7 @@ mod elsewhere_tests {
             repository: PathBuf::from("/"),
             message: "work".into(),
             branch: None,
+            report: ReportAsked::No,
             account: AccountId::Terminal,
             size: Size { cols: 80, rows: 24 },
         };
