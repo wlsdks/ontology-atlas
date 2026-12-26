@@ -15,13 +15,14 @@ pub(super) const NOTHING_TO_SAY: &str = "-";
 /// It speaks to a socket itself, so a report starts one program.
 pub(super) const SHELL: &str = "/bin/zsh";
 
-const TOLD: [&str; 11] = [
+const TOLD: [&str; 12] = [
     "SessionStart",
     "UserPromptSubmit",
     "MessageDisplay",
     "PreToolUse",
     "PostToolUse",
     "PostToolUseFailure",
+    "PermissionDenied",
     "Notification",
     "Stop",
     "StopFailure",
@@ -57,7 +58,8 @@ pub(super) enum IsJudged {
 /// too, and then the question is on the terminal alone.
 ///
 /// One that `judges` holds its call back wherever Atlas does not answer, as long as the file of the limits is
-/// there: until the folder was looked at, it counts as there.
+/// there: until the folder was looked at, it counts as there. It says back that it read the answer, since one
+/// that gave up before lets its call go.
 const HOOK: &str = r#"exec 2>/dev/null; trap '' PIPE; unset EPOCHREALTIME EPOCHSECONDS epochtime sysparams errnos
 atlas_quit() { (( atlas_held )) && print -r -- '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Atlas did not answer, and the limit the person set may forbid this. It was not done."}}'; exec /bin/cat >/dev/null }
 atlas_miss() { print -r -- $atlas_at >>not-heard; atlas_quit }
@@ -72,6 +74,7 @@ setopt no_multibyte; for atlas_part in "${atlas_parts[@]}"; do while [[ -n $atla
 atlas_put "${atlas_part[1,2048]}"; atlas_part=${atlas_part[2049,-1]}; done; done
 while sysread -s 2048 atlas_part; do atlas_put "$atlas_part"; done; atlas_put $'\0'
 if [[ $atlas_way = judges ]]; then IFS= read -r -t 5 -u $atlas_to atlas_answer || atlas_quit
+syswrite -o $atlas_to -- +
 case $atlas_answer in (-) ;; ('{'*'}') print -r -- "$atlas_answer" ;; (*) atlas_quit ;; esac; exit 0; fi
 [[ $atlas_way = asks ]] && IFS= read -r -u $atlas_to atlas_answer && print -r -- "$atlas_answer"; exit 0"#;
 

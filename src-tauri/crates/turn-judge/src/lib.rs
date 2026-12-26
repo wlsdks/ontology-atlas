@@ -28,9 +28,7 @@ pub use mandate::{
     Asking, Mandate, Narrowing, StartedBy, TurnId, TurnStart, TurnTools, Within, Work,
 };
 pub use opened_folders::OpenedFolders;
-pub use talk_call::{
-    AgentAsks, CallDoes, ServerFrom, TalkCall, TalkRuling, WRITES_IN_A_TALK, tools_open_in_a_talk,
-};
+pub use talk_call::{AgentAsks, CallDoes, ServerFrom, TalkCall, TalkRuling, tools_open_in_a_talk};
 pub use tool_table::Arguments;
 pub use verdict::{Allowed, Because, JudgedAllow, ReadIn, Refusal, Verdict};
 

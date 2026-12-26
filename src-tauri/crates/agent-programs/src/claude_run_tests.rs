@@ -115,7 +115,6 @@ fn has(rules: &Value, list: &str, rule: &str) -> bool {
 const ATLAS: ToolsOfAtlas<'_> = ToolsOfAtlas {
     server: "atlas-vault-abc",
     open: &["add_concept", "get_concept"],
-    writing: &["add_concept"],
 };
 
 #[test]
@@ -174,25 +173,6 @@ fn a_change_of_the_sources_asks_and_a_removal_where_there_are_some() {
     }
     assert!(!has(&of("/map/sources", false), "ask", "Bash(rm *)"));
     assert!(has(&of("/map (1)/sources", true), "ask", "Edit"));
-}
-
-#[test]
-fn the_setting_asks_for_each_write_of_claude_code_and_of_atlas() {
-    let rules = rules(&AddedRules {
-        atlas: Some(ATLAS),
-        each_write: EachWrite::Asks,
-        ..AddedRules::default()
-    });
-    for rule in [
-        "Edit",
-        "Write",
-        "NotebookEdit",
-        "mcp__atlas-vault-abc__add_concept",
-    ] {
-        assert!(has(&rules, "ask", rule), "{rule}");
-    }
-    assert!(!has(&rules, "ask", "mcp__atlas-vault-abc__get_concept"));
-    assert!(!has(&rules, "ask", "Bash"));
 }
 
 #[test]

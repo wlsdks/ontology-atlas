@@ -89,23 +89,6 @@ const OPEN_BY_WHAT_THEY_ARE_GIVEN: [&str; 9] = [
     "finalize_project_meaning",
     "patch_concept",
 ];
-/// Every tool of Atlas's server that writes.
-pub const WRITES_IN_A_TALK: [&str; 13] = [
-    "absorb_document",
-    "add_concept",
-    "add_concepts",
-    "add_relation",
-    "add_relations",
-    "connect_project_source",
-    "delete_concept",
-    "disconnect_project_source",
-    "finalize_project_meaning",
-    "merge_concepts",
-    "patch_concept",
-    "remove_relation",
-    "rename_concept",
-];
-
 const REPOSITORY: &str = "repoRoot";
 /// The tools a run of its own may use without a question, for its settings file.
 pub fn tools_open_in_a_talk() -> impl Iterator<Item = &'static str> {
@@ -113,16 +96,12 @@ pub fn tools_open_in_a_talk() -> impl Iterator<Item = &'static str> {
 }
 
 impl TalkCall<'_> {
-    /// Whether it may change a file, as far as its name tells.
-    pub fn may_write(&self) -> bool {
-        !matches!(self.does(), CallDoes::Reads | CallDoes::WritesItsPlan)
-    }
-
     fn of_atlas(&self) -> Option<&str> {
         atlas_tool(self.tool, self.atlas_server?)
     }
 
-    fn does(&self) -> CallDoes {
+    /// As far as its name tells, a tool of Atlas's server among them.
+    pub fn does(&self) -> CallDoes {
         match self.of_atlas().map(rule_of) {
             None => self.does,
             Some(Some(ToolRule::Reads)) => CallDoes::Reads,

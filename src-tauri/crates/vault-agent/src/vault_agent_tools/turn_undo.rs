@@ -30,9 +30,12 @@ struct Scan {
 impl Turn {
     fn close_group(&self, join: Join, window: AgentWindow) -> Scan {
         let began = Instant::now();
-        let closed =
-            self.store
-                .close_group(&self.conversation, &self.id, join == Join::Latest, window);
+        let closed = self.store.close_group(
+            &self.conversation,
+            &self.id,
+            join == Join::Latest,
+            window.clone(),
+        );
         if let Err(error) = &closed {
             log::warn!("a write of the agent joins the next group of its undo: {error}");
         }

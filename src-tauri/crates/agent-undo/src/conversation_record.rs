@@ -164,16 +164,51 @@ impl ConversationRecord {
             group.may_hold_others |= may_hold_others;
             return;
         }
+        self.insert(self.groups.len(), turn, files, may_hold_others, now_ms);
+    }
+
+    /// Adds `files`, found after the group `behind` and only now known to be the agent's, as a group of
+    /// their own in that place. Returns its id.
+    pub(crate) fn record_behind(
+        &mut self,
+        behind: Option<&str>,
+        turn: u32,
+        files: Vec<GroupFile>,
+        may_hold_others: bool,
+        now_ms: i64,
+    ) -> String {
+        let place = self
+            .groups
+            .iter()
+            .position(|group| Some(group.id.as_str()) == behind);
+        let place = place.map_or(0, |place| place + 1);
+        self.insert(place, turn, files, may_hold_others, now_ms)
+    }
+
+    fn insert(
+        &mut self,
+        place: usize,
+        turn: u32,
+        files: Vec<GroupFile>,
+        may_hold_others: bool,
+        now_ms: i64,
+    ) -> String {
         let id = format!("{turn}-{}", self.groups.len() + 1);
-        self.groups.push(WriteGroup {
-            id,
+        let group = WriteGroup {
+            id: id.clone(),
             turn,
             closed_at_ms: now_ms,
             undone_at_ms: None,
             undo_began_at_ms: None,
             may_hold_others,
             files,
-        });
+        };
+        self.groups.insert(place, group);
+        id
+    }
+
+    pub(crate) fn last_group(&self) -> Option<String> {
+        self.groups.last().map(|group| group.id.clone())
     }
 
     /// Drops what every other turn recorded. Answers whether anything is left.
@@ -238,7 +273,7 @@ fn changes_between(before: &VaultScan, after: &VaultScan) -> Vec<GroupFile> {
 /// One group from two in a row: each file keeps its first `before` and its last `after`, and a
 /// file the two put back where it began is no change at all. Where someone else changed the file
 /// between the two, it goes back to what they left.
-fn joined(earlier: &[GroupFile], later: Vec<GroupFile>) -> Vec<GroupFile> {
+pub(crate) fn joined(earlier: &[GroupFile], later: Vec<GroupFile>) -> Vec<GroupFile> {
     let mut by_path: BTreeMap<String, GroupFile> = earlier
         .iter()
         .map(|file| (file.path.clone(), file.clone()))

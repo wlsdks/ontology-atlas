@@ -4,11 +4,10 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use agent_undo::{AgentWindow, UndoStore};
+pub use agent_undo::CallWrites;
+use agent_undo::{AgentWindow, CallSpan, UndoStore, Until};
 use granted_vault::begin_turn;
 
-/// A disk's clock may stand a few milliseconds behind the system's.
-const CLOCK_STEP_MS: i64 = 20;
 /// A folder that takes longer to read is not read before each write as well.
 const SLOW_SCAN: Duration = Duration::from_secs(1);
 
@@ -21,22 +20,24 @@ pub struct TurnKeeper {
     open: Option<OpenTurn>,
 }
 
+/// Its calls are told apart: what is undone is what one that ended can have written. Of one that is refused
+/// nothing may ever be told, so no end proves nothing, and what stood changed then stays with the person.
 struct OpenTurn {
     store: UndoStore,
     id: String,
-    /// The calls that may write now, each since when.
-    writing: BTreeMap<String, i64>,
-    /// When the first began of those that ended since the last scan.
-    unscanned: Option<i64>,
-    /// Something began to write while the last scan ran, so its files may be in two groups.
-    joins_next: bool,
-    last_scan: Scan,
+    not_ended: BTreeMap<String, Began>,
+    /// Those that ended since the last scan.
+    ended: Vec<CallSpan>,
+    /// The last scan failed, so what it missed may belong to its group.
+    is_behind: bool,
+    /// When the last group was closed. A call that began before wrote partly into it.
+    closed_ms: Option<i64>,
+    last_scan: Duration,
 }
 
-#[derive(Clone, Copy)]
-struct Scan {
-    ended_ms: i64,
-    took: Duration,
+struct Began {
+    at_ms: i64,
+    writes: CallWrites,
 }
 
 fn milliseconds(at: SystemTime) -> i64 {
@@ -61,49 +62,60 @@ impl TurnKeeper {
     pub fn begin(&mut self) -> Result<String, String> {
         self.end();
         let (store, begun) = begin_turn(&self.root_path, &self.conversation, false)?;
+        let told = store.follow_calls(&self.conversation, &begun.turn_id);
         self.open = Some(OpenTurn {
             store,
             id: begun.turn_id.clone(),
-            writing: BTreeMap::new(),
-            unscanned: None,
-            joins_next: false,
-            last_scan: Scan {
-                ended_ms: now_ms(),
-                took: Duration::from_millis(begun.elapsed_ms),
-            },
+            not_ended: BTreeMap::new(),
+            ended: Vec::new(),
+            is_behind: false,
+            closed_ms: None,
+            last_scan: Duration::from_millis(begun.elapsed_ms),
         });
+        if let Err(error) = told {
+            self.end();
+            return Err(error.to_string());
+        }
         Ok(begun.turn_id)
     }
 
-    /// `call` still waits. Where nothing else writes, what stands changed is of somebody else, and is set apart.
-    pub fn before_a_write(&mut self, call: &str) {
+    /// `call` still waits, so what stands changed is not its own.
+    pub fn before_a_write(&mut self, call: &str, writes: CallWrites) {
         let Some(open) = &mut self.open else {
             return;
         };
-        let is_alone = open.writing.is_empty() && open.unscanned.is_none();
-        if is_alone && open.last_scan.took <= SLOW_SCAN {
+        if open.last_scan <= SLOW_SCAN {
             open.close_group(&self.conversation);
         }
-        open.writing
-            .insert(call.to_owned(), now_ms() - CLOCK_STEP_MS);
+        let began = Began {
+            at_ms: now_ms(),
+            writes,
+        };
+        open.not_ended.insert(call.to_owned(), began);
     }
 
-    pub fn writes_since(&mut self, call: &str, since: SystemTime) {
+    pub fn writes_since(&mut self, call: &str, writes: CallWrites, since: SystemTime) {
         if let Some(open) = &mut self.open {
-            let since = milliseconds(since) - CLOCK_STEP_MS;
-            open.joins_next |= since <= open.last_scan.ended_ms;
-            open.writing.insert(call.to_owned(), since);
+            let at_ms = milliseconds(since);
+            let began = Began { at_ms, writes };
+            open.not_ended.insert(call.to_owned(), began);
         }
     }
 
-    /// What waited for the person goes on now. With a second call at work nobody can tell whose a change is.
-    pub fn before_it_is_let_go(&mut self) {
-        let waited = self.open.as_mut().and_then(|open| {
-            let is_alone = open.writing.len() == 1 && open.unscanned.is_none();
-            is_alone.then(|| open.writing.pop_first()).flatten()
-        });
-        if let Some((call, _)) = waited {
-            self.before_a_write(&call);
+    /// What waited for the person goes on now.
+    pub fn before_it_is_let_go(&mut self, call: &str) {
+        let waited = self
+            .open
+            .as_mut()
+            .and_then(|open| open.not_ended.remove(call));
+        if let Some(waited) = waited {
+            self.before_a_write(call, waited.writes);
+        }
+    }
+
+    pub fn never_ran(&mut self, call: &str) {
+        if let Some(open) = &mut self.open {
+            open.not_ended.remove(call);
         }
     }
 
@@ -111,11 +123,20 @@ impl TurnKeeper {
         let Some(open) = &mut self.open else {
             return;
         };
-        let Some(since) = open.writing.remove(call) else {
+        let Some(Began { at_ms, writes }) = open.not_ended.remove(call) else {
             return;
         };
-        open.unscanned = Some(open.unscanned.map_or(since, |first| first.min(since)));
-        if open.writing.is_empty() {
+        let is_read_at_once = open.not_ended.is_empty() || open.last_scan <= SLOW_SCAN;
+        open.ended.push(CallSpan {
+            from_ms: at_ms,
+            until: if is_read_at_once {
+                Until::ThisScan
+            } else {
+                Until::EndedAt(now_ms())
+            },
+            writes,
+        });
+        if is_read_at_once {
             open.close_group(&self.conversation);
         }
     }
@@ -124,10 +145,11 @@ impl TurnKeeper {
         let Some(mut open) = self.open.take() else {
             return;
         };
+        let joins = open.joins_the_last();
         let window = open.take_window();
         let ended = open
             .store
-            .end_turn(&self.conversation, &open.id, open.joins_next, window);
+            .end_turn(&self.conversation, &open.id, joins, window);
         if let Err(error) = ended {
             log::warn!("an agent's turn was not recorded whole for its undo: {error}");
         }
@@ -142,29 +164,35 @@ impl Drop for TurnKeeper {
 
 impl OpenTurn {
     fn take_window(&mut self) -> AgentWindow {
-        let writing = self.writing.values().copied();
-        let since = writing.chain(self.unscanned.take()).min();
-        since.map_or_else(
-            || AgentWindow::QuietUntil(now_ms() - CLOCK_STEP_MS),
-            AgentWindow::Since,
-        )
+        let open = self.not_ended.values().map(|began| CallSpan {
+            from_ms: began.at_ms,
+            until: Until::NotEnded,
+            writes: began.writes.clone(),
+        });
+        let mut calls = std::mem::take(&mut self.ended);
+        calls.extend(open);
+        AgentWindow::Calls(calls)
+    }
+
+    /// Calls at once are one group.
+    fn joins_the_last(&self) -> bool {
+        let is_earlier = |call: &CallSpan| Some(call.from_ms) <= self.closed_ms;
+        self.is_behind || self.ended.iter().any(is_earlier)
     }
 
     fn close_group(&mut self, conversation: &str) {
+        let joins = self.joins_the_last();
+        // What a scan misses is on the disk still, and the store keeps the window for the next one.
         let window = self.take_window();
         let began = Instant::now();
         let closed = self
             .store
-            .close_group(conversation, &self.id, self.joins_next, window);
-        self.joins_next = closed.is_err();
-        if let (Err(_), AgentWindow::Since(since)) = (closed, window) {
-            // It is on the disk still, so the next scan finds it.
-            self.unscanned = Some(since);
+            .close_group(conversation, &self.id, joins, window);
+        self.is_behind = closed.is_err();
+        if closed.is_ok_and(|files| files > 0) {
+            self.closed_ms = Some(now_ms());
         }
-        self.last_scan = Scan {
-            ended_ms: now_ms(),
-            took: began.elapsed(),
-        };
+        self.last_scan = began.elapsed();
     }
 }
 
@@ -219,6 +247,27 @@ mod tests {
         }
     }
 
+    impl Folder {
+        fn read(&self, name: &str) -> String {
+            fs::read_to_string(self.root.join(name)).unwrap()
+        }
+
+        fn left_alone(&self, conversation: &str) -> Vec<String> {
+            let (store, _) = store_of(self.root.to_str().unwrap()).unwrap();
+            let changes = store.changes(conversation).unwrap();
+            let others = changes.changed_by_others.into_iter();
+            others.flat_map(|one| one.files).collect()
+        }
+
+        fn undoes_all(&self, conversation: &str) {
+            let root = self.root.to_str().unwrap().to_owned();
+            let undo =
+                crate::undo_commands::agent_undo_undo(root, conversation.into(), None, vec![]);
+            let undone = tauri::async_runtime::block_on(undo).unwrap();
+            assert!(undone.refused.is_empty());
+        }
+    }
+
     /// The clock of the disk goes on past the step that is allowed for.
     fn a_moment() {
         std::thread::sleep(Duration::from_millis(60));
@@ -234,7 +283,7 @@ mod tests {
         // What is gone says no time by which it could be told apart.
         fs::remove_file(folder.root.join("gone.md")).unwrap();
         a_moment();
-        keeper.before_a_write("a");
+        keeper.before_a_write("a", CallWrites::AnyFile);
         folder.write("agent.md", "written");
         keeper.ended("a");
         keeper.end();
@@ -246,10 +295,10 @@ mod tests {
         let folder = Folder::new();
         let mut keeper = folder.keeper("one");
         keeper.begin().unwrap();
-        keeper.before_a_write("a");
+        keeper.before_a_write("a", CallWrites::AnyFile);
         folder.write("theirs.md", "saved elsewhere");
         a_moment();
-        keeper.before_it_is_let_go();
+        keeper.before_it_is_let_go("a");
         folder.write("agent.md", "written");
         keeper.ended("a");
         keeper.end();
@@ -261,14 +310,14 @@ mod tests {
         let folder = Folder::new();
         let mut keeper = folder.keeper("one");
         keeper.begin().unwrap();
-        keeper.before_a_write("a");
-        keeper.before_a_write("b");
+        keeper.before_a_write("a", CallWrites::AnyFile);
+        keeper.before_a_write("b", CallWrites::AnyFile);
         folder.write("a.md", "a");
         keeper.ended("a");
         folder.write("b.md", "b");
         keeper.ended("b");
         a_moment();
-        keeper.before_a_write("c");
+        keeper.before_a_write("c", CallWrites::AnyFile);
         folder.write("c.md", "c");
         keeper.ended("c");
         keeper.end();
@@ -278,6 +327,81 @@ mod tests {
             groups,
             [vec!["c.md".to_owned()], vec!["a.md".into(), "b.md".into()]]
         );
+    }
+
+    #[test]
+    fn a_change_beside_a_call_that_never_ended_is_nobody_s_of_this_turn() {
+        let folder = Folder::new();
+        folder.write("shared.md", "as it was");
+        folder.write("gone.md", "taken away elsewhere");
+        let mut keeper = folder.keeper("one");
+        keeper.begin().unwrap();
+        keeper.before_a_write("never told of again", CallWrites::AnyFile);
+        folder.write("shared.md", "the person's");
+        fs::remove_file(folder.root.join("gone.md")).unwrap();
+        a_moment();
+        keeper.before_a_write("a", CallWrites::AnyFile);
+        folder.write("shared.md", "the agent's");
+        keeper.ended("a");
+        a_moment();
+        folder.write("theirs.md", "saved elsewhere");
+        keeper.end();
+        assert_eq!(folder.groups("one"), [["shared.md"]]);
+        assert_eq!(
+            folder.left_alone("one"),
+            ["gone.md", "shared.md", "theirs.md"]
+        );
+        folder.undoes_all("one");
+        assert_eq!(folder.read("shared.md"), "the person's");
+    }
+
+    #[test]
+    fn what_a_long_call_wrote_before_another_began_is_its_own_once_it_ends() {
+        let folder = Folder::new();
+        folder.write("shared.md", "as it was");
+        let mut keeper = folder.keeper("one");
+        keeper.begin().unwrap();
+        keeper.before_a_write("long", CallWrites::AnyFile);
+        folder.write("shared.md", "by the long one");
+        a_moment();
+        keeper.before_a_write("short", CallWrites::AnyFile);
+        folder.write("shared.md", "by the short one");
+        keeper.ended("short");
+        keeper.ended("long");
+        keeper.end();
+        assert_eq!(folder.groups("one"), [["shared.md"], ["shared.md"]]);
+        assert!(folder.left_alone("one").is_empty());
+        folder.undoes_all("one");
+        assert_eq!(folder.read("shared.md"), "as it was");
+    }
+
+    #[test]
+    fn a_call_that_was_refused_leaves_the_next_ones_groups_of_their_own() {
+        let folder = Folder::new();
+        let mut keeper = folder.keeper("one");
+        keeper.begin().unwrap();
+        keeper.before_a_write("refused", CallWrites::AnyFile);
+        keeper.never_ran("refused");
+        for call in ["a.md", "b.md"] {
+            keeper.before_a_write(call, CallWrites::AnyFile);
+            folder.write(call, "written");
+            keeper.ended(call);
+            a_moment();
+        }
+        keeper.end();
+        assert_eq!(folder.groups("one"), [["a.md"], ["b.md"]]);
+    }
+
+    #[test]
+    fn a_folder_that_is_left_with_a_call_open_makes_nothing_the_agent_s() {
+        let folder = Folder::new();
+        let mut keeper = folder.keeper("one");
+        keeper.begin().unwrap();
+        keeper.before_a_write("never told of again", CallWrites::AnyFile);
+        folder.write("theirs.md", "saved elsewhere");
+        crate::undo_commands::end_open_turns();
+        assert!(folder.groups("one").is_empty());
+        assert_eq!(folder.left_alone("one"), ["theirs.md"]);
     }
 
     #[test]

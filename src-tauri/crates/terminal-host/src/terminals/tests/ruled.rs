@@ -415,7 +415,7 @@ impl JudgesCalls for LeavesAll {
         Judged {
             goes: Goes::AsClaudeCodeFinds,
             notes: Vec::new(),
-            may_write: false,
+            may_write: crate::judging::MayWrite::Nothing,
         }
     }
 

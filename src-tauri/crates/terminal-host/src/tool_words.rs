@@ -77,10 +77,17 @@ fn leave(tool: &str, mut input: Map<String, Value>, place: &WorkFolder) -> Wante
             text: text(&mut input, "content").unwrap_or_default(),
             others: fields(input),
         },
-        _ => Wanted::Tool {
-            name: tool.to_owned(),
-            fields: fields(input),
-        },
+        _ => {
+            if tool == "NotebookEdit"
+                && let Some(Value::String(file)) = input.get_mut("notebook_path")
+            {
+                *file = place.name(file);
+            }
+            Wanted::Tool {
+                name: tool.to_owned(),
+                fields: fields(input),
+            }
+        }
     }
 }
 
