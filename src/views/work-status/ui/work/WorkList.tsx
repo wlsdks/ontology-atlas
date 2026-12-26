@@ -7,6 +7,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
+import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import type { Monitor } from '../../model/monitor-view';
 import type { DeskState } from '../../model/work/work-desk';
@@ -30,6 +31,8 @@ export interface WorkListProps {
   list: WorkRows;
   /** The row whose content is shown beside the list; `null` while the box is. */
   chosen: string | null;
+  /** What the conversation beside the list says of its row. */
+  chosenStands?: RowStanding | null;
   isNewShown: boolean;
   /** The task whose stage offers Continue itself. */
   continuesThere: string | null;
@@ -59,7 +62,7 @@ export interface WorkListProps {
 }
 
 /** The tasks, who waits first; then the agents started elsewhere, folded, and this computer. */
-export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, isUsable = true, notice, diskShort, chooseRepository, onNew, onChoose, onContinue, onPutBack, onGone, onElsewhere, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, chosenStands = null, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, isUsable = true, notice, diskShort, chooseRepository, onNew, onChoose, onContinue, onPutBack, onGone, onElsewhere, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const pane = useRef<HTMLDivElement>(null);
@@ -109,6 +112,7 @@ export function WorkList({ monitor, list, chosen, isNewShown, continuesThere, st
                   stayedListed={state.refusal?.task === row.key && state.refusal.why.is === 'lineStays'}
                   endedAtMs={state.endedAtMs[row.key] ?? null}
                   spell={spellOf(row)}
+                  stands={row.key === chosen ? chosenStands : null}
                   changes={row.kind === 'task' ? changesOf(row.task) : null}
                   continuesThere={row.key === continuesThere}
                   nowMs={nowMs}

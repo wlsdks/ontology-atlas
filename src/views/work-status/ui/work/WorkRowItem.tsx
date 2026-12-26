@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 
+import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { isAnsweredUnseen } from '../../model/work/task-asks';
 import { hasEnded } from '../../model/work/work-desk';
@@ -32,6 +33,8 @@ export interface WorkRowItemProps {
   stayedListed: boolean;
   endedAtMs: number | null;
   spell: TaskSpell;
+  /** What its open conversation says, ahead of what is read elsewhere. */
+  stands: RowStanding | null;
   /** What its task changed, told once its agent has finished. */
   changes: TaskChangesRead | null;
   /** The stage beside the list offers Continue for it already. */
@@ -44,18 +47,19 @@ export interface WorkRowItemProps {
 }
 
 /** A task of the list, or an agent started elsewhere that waits: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue }: WorkRowItemProps) {
+export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, stands, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const { session } = row;
   const task = row.kind === 'task' ? row.task : null;
   const { asks } = useSyncExternalStore(pageAsks.subscribe, pageAsks.read, pageAsks.read);
   const ask = asks.find((one) => one.task === task?.id && !isAnsweredUnseen(one, session?.agent.goesOn === true, sessionsReadAtMs)) ?? null;
   const isWaitListed = waitsForPerson(session);
-  const waits = isWaitListed || ask !== null;
+  const waits = stands ? stands.is === 'waits' : isWaitListed || ask !== null;
   const canGoOn = task !== null && !waits && !continuesThere && hasEnded(task) && task.canContinue && !runsElsewhere(task, session);
   const isUnseen = task !== null && !hasEnded(task) && spell.doing === 'rests' && !spell.isReopened && session?.agent.state === 'finished';
-  const glyph = waits ? 'waits' : glyphOf(task, session, spell);
-  const askedAtMs = isWaitListed ? session.agent.ask!.sinceMs : ask?.askedAt ? Date.parse(ask.askedAt) : null;
+  const glyph = waits ? 'waits' : glyphOf(task, session, spell, stands);
+  const heardAskedAt = stands?.is === 'waits' ? stands.ask?.askedAt : null;
+  const askedAtMs = !waits ? null : heardAskedAt ? Date.parse(heardAskedAt) : isWaitListed ? session.agent.ask!.sinceMs : ask?.askedAt ? Date.parse(ask.askedAt) : null;
   const line = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
     const element = line.current;
@@ -88,7 +92,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         <span className={cn('col-start-2 -col-end-1 min-w-0', canGoOn && 'pr-14')}>
           {isAskedInFull ? <Asked session={session!} /> : (
             <span className="flex items-center gap-2">
-              <span className="min-w-0 flex-1"><TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} nowMs={nowMs} /></span>
+              <span className="min-w-0 flex-1"><TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} /></span>
               {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' ? <Lines sum={changes.total} /> : null}
             </span>
           )}
