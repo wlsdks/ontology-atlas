@@ -555,6 +555,22 @@ describe('what a message lets the agent do', () => {
     expect(talk.did.held).toEqual([]);
   });
 
+  it('sends no investigation whose map changed since it was asked', async () => {
+    const { talk, now } = await panel();
+    const guard = { runtimeId: 'claude-acp', revalidate: async () => false };
+    await act(async () => { expect(await now().sendInvestigation('Why?', guard)).toBe(false); });
+    expect(talk.did.opened).toEqual([]);
+    expect(now().status).toBe('ready');
+    await act(async () => { void now().send('Write it down'); });
+    await waitFor(() => expect(talk.did.opened).toMatchObject([{ limitOfTalk: 'follows', keepsAsking: false }]));
+  });
+
+  it('opens the talk of a job with the job’s own instructions, on its own list', async () => {
+    const { talk, now } = await panel({ job: 'jobs/refunds.md', systemPromptAppendix: 'Ask, do not guess.' });
+    await act(async () => { void now().send('May we refund?'); });
+    await waitFor(() => expect(talk.did.opened).toMatchObject([{ panel: { kind: 'of-a-job', job: 'jobs/refunds.md' }, instructions: expect.stringContaining('Ask, do not guess.') }]));
+  });
+
   it('shows the first message once while it waits to be held to it', async () => {
     const { talk, now } = await panel({ turnReadOnly: () => true });
     await act(async () => { void now().send('Only look'); });
@@ -666,6 +682,7 @@ describe('a step that Atlas judged', () => {
     const { now } = await panel({ fixId: 'atlas/fix-1' }, talk);
     await act(async () => { void now().send('Fix it'); });
     await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
+    expect(talk.did.opened[0]!.run, 'which holds it to the worktree').toEqual({ kind: 'on-a-fix', fix: 'atlas/fix-1' });
     expect(notices(now().events).filter((text) => text === 'fix-commands-ask')).toHaveLength(times);
   });
 
