@@ -50,6 +50,18 @@ it('gives a question asked beside the talk back to what asked it', () => {
   expect(saidOf()).toEqual(['Who refunds?']);
 });
 
+it('gives the question back though the talk’s panel stands beside the next screen, whose conversation is another', () => {
+  const asked = { key: 'question:2', label: 'Who refunds?', goesOn: true, refuse: vi.fn(), reports: {} } as unknown as AskedBeside;
+  const screens = createTalkScreens();
+  const { rerender } = render(<Shell screens={screens} folder="/work" isOnMap asked={asked} />);
+  act(() => held.ask({ text: 'You are asked to look', nonce: 31_003 }));
+  screens.seat();
+  rerender(<Shell screens={screens} folder="/work" isOnMap={false} />);
+  expect(asked.refuse).toHaveBeenCalledExactlyOnceWith(31_003);
+  expect(saidOf()).toEqual(['Who refunds?']);
+  expect(held.request).toBeNull();
+});
+
 it('is left to the talk once its panel is drawn', () => {
   const screens = createTalkScreens();
   const { rerender } = render(<Shell screens={screens} folder="/work" isOnMap />);

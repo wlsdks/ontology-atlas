@@ -10,10 +10,11 @@ import { LiveAnnouncer } from '@/shared/ui/status/live-announcer';
 
 import { focusHim } from '../lib/focus-him';
 import { useWindowSize } from '../lib/use-window-size';
-import { keepPlace } from '../model/kept-place';
+import { placeOfDrop, type MoruCorner } from '../model/kept-place';
 import { figureImages } from '../model/figure-clips';
 import { moruFirstHideSaid, moruRestMovesPreference, moruShownPreference, useKeptPlace, writeKeptPlace } from '../model/moru-preferences';
 import type { MoruTalk } from '../model/moru-talk';
+import { requestIdOf } from '../model/seen-request';
 import type { MoruSpot } from '../model/standing-spot';
 import { wordsPlace } from '../model/words-place';
 import { MoruFigure } from './MoruFigure';
@@ -31,9 +32,12 @@ const CARD_TAIL = 12;
 
 interface MoruProps {
   spot: MoruSpot;
+  corner: MoruCorner;
   talk: MoruTalk;
   /** The panel was hidden just now, so he may say once that he is the way back. */
   justHidden: boolean;
+  /** The screen itself lists what waits, so his card, which would lie over that, does not come. */
+  isListedHere?: boolean;
   onOpenTalk: () => void;
   /** Opens the talk that holds the request on his card. */
   onSeeAll: () => void;
@@ -43,7 +47,7 @@ interface MoruProps {
 }
 
 /** Moru while he stands: the figure, what he says, his menu. Mounted only then, so nothing of him runs behind the panel. */
-export function Moru({ spot, talk, justHidden, onOpenTalk, onSeeAll, onShowConcept, onAnswer, onTakenOff }: MoruProps) {
+export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onOpenTalk, onSeeAll, onShowConcept, onAnswer, onTakenOff }: MoruProps) {
   const t = useTranslations('moru');
   const window = useWindowSize();
   const restMoves = moruRestMovesPreference.use();
@@ -75,7 +79,7 @@ export function Moru({ spot, talk, justHidden, onOpenTalk, onSeeAll, onShowConce
     failed: `${t('name')}, ${stoppedWords}`,
   }[state];
 
-  const card = useRequestCard(state === 'waiting' ? request : null, isMenuOpen || isMoving || isCarried);
+  const card = useRequestCard(state === 'waiting' ? request : null, isListedHere || isMenuOpen || isMoving || isCarried);
   const asks = card.isUp ? request : null;
   // Held as last drawn, not as it first came, so a card on its way out keeps its buttons.
   const heldRequest = useHeldValue(asks, asks && `${asks.key}:${asks.ask.kind}:${asks.read}`);
@@ -113,7 +117,7 @@ export function Moru({ spot, talk, justHidden, onOpenTalk, onSeeAll, onShowConce
         isMoving={isMoving}
         onMovingEnds={() => setMoving(false)}
         onPress={onOpenTalk}
-        onPlace={(dropped) => writeKeptPlace(keepPlace(dropped, window))}
+        onPlace={(dropped) => writeKeptPlace(placeOfDrop(dropped, corner, size, window))}
         onCarried={setCarried}
         onMenu={openMenu}
         onNotice={(next, by) => {
@@ -161,7 +165,7 @@ export function Moru({ spot, talk, justHidden, onOpenTalk, onSeeAll, onShowConce
             onBlur={() => card.leave('focus')}
           >
             <MoruRequestCard
-              key={heldRequest.key}
+              key={requestIdOf(heldRequest)}
               request={heldRequest}
               onAnswer={(key, choice) => {
                 onAnswer(key, choice);

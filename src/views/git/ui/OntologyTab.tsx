@@ -11,6 +11,7 @@ export function OntologyTab(props: {
   lastFetchMs: number | null;
   standing: string;
   onWritten: () => void;
+  listSeat: HTMLElement | null;
   unreadable: (reason: string | null, retry: () => void) => ReactNode;
 }) {
   const graph = useOntologyGraph();

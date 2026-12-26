@@ -47,6 +47,14 @@ describe('the flight', () => {
     expect(speedBefore(1)).toBeLessThan(0.1);
   });
 
+  it('is one straight step between a page’s bar and the panel’s head, after the panel on its way in', () => {
+    const down = open({ x: 1035, y: 44 });
+    expect(cellsOf(down)).toEqual(['blink:0']);
+    expect([down.pointAt(60).y, down.pointAt(240).y, down.durationMs, panelMoveMs(down, 'seat')]).toEqual([44, 106, 240, 260]);
+    expect(down.pointAt(150).x).toBe(1035);
+    expect(hide(seat, { x: 1035, y: 44 }).durationMs).toBe(180);
+  });
+
   it('is drawn whole up to 1,600 px and leaves out the middle beyond', () => {
     expect(open({ x: 32, y: 1000 }, { x: 1251, y: 106 }).leavesOutTheMiddle).toBe(false);
     const far = open({ x: 32, y: 1216 }, { x: 1923, y: 106 });
@@ -64,10 +72,10 @@ describe('the flight', () => {
     expect(back.cellAt(0)).toMatchObject({ clip: 'glide', flipped: true });
   });
 
-  it('opens with two starting cells, then strokes, then faces the person', () => {
+  it('opens with two starting cells, then strokes, then faces the person and rests', () => {
     const cells = cellsOf(open());
     expect(cells.slice(0, 5)).toEqual(['glide:2', 'glide:4', 'glide:6', 'glide:7', 'glide:5']);
-    expect(cells.slice(-2)).toEqual(['galumph-left:3', 'face:0']);
+    expect(cells.slice(-2)).toEqual(['galumph-left:3', 'blink:0']);
   });
 
   it('hides facing the person first and lands in the two landing cells', () => {

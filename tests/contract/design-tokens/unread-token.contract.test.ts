@@ -6,7 +6,7 @@ import { blankComments } from "../../../scripts/quality/source-language/inventor
 
 /**
  * Blocks a design token nothing reads: `undeclared-token-ref` is the other direction. A reader is a
- * `var()` in a stylesheet, the token's name in `src` code outside a test, a Tailwind utility, or a
+ * `var()` in a stylesheet, the token's name in `src` code outside a test, a Tailwind utility or variant, or a
  * name the code composes from a prefix and a quoted key. A comment or a test reads nothing.
  */
 
@@ -60,8 +60,10 @@ function unreadTokens(css: string, modules: string, code: string): string[] {
     const camel = tail.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
     return /^\d+$/.test(tail) || quoted.has(tail) || quoted.has(camel) || quoted.has(tail.replace(/\d+$/, ""));
   });
+  const containers = new Set(names(`${css}\n${code}`, /@(?:min-|max-)?([a-z][a-z0-9]*)(?:\/[a-z-]+)?:/g));
   const utility = (token: string) => {
     const [, namespace, rest] = /^--([a-z]+)-(.+)$/.exec(token) ?? [];
+    if (namespace === "container") return containers.has(rest!);
     return (UTILITY_STEMS[namespace ?? ""] ?? []).some((stem) => words.has(`${stem}-${rest}`));
   };
   const reached = (token: string) => read.has(token) || composed(token) || utility(token);

@@ -11,6 +11,7 @@ import { boardAnswer } from "../../helpers/work-status-answers";
 import { fakeOperations } from "../fake-operations";
 import { HARNESS_SOURCE_ROOT, installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
+import { expectHarnessListFirst } from "../pages-fold/narrow-page";
 import { innerScrollers, listScroller } from "./harness-pane-scroll";
 import { main, row } from "../work-status-bridge";
 import en from "../../../messages/en/harnessConflicts.json" with { type: "json" };
@@ -368,4 +369,9 @@ test.describe("harness conflicts", () => {
       }
     });
   }
+
+  test("beside the agent panel its pairs stand first, and a press opens one", async ({ page }) => {
+    await open(page, read({ pairs: [COLLIDING] }));
+    await expectHarnessListFirst(page, page.getByTestId("harness-conflicts-pane"), page.getByTestId("harness-conflicts-pair"), "Conflicts1");
+  });
 });

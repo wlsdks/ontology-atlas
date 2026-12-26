@@ -7,6 +7,7 @@ import { talkOffer } from '@/tests/helpers/talk-offer';
 import en from '../../../../messages/en.json';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { requestIdOf, seenRequest } from '@/features/moru';
 import { moruTold } from './moru-told';
 import { useMoru } from './use-moru';
 
@@ -66,6 +67,17 @@ describe('a request that waits', () => {
 
   it.each([['docs', null], ['~/docs', null], ['/work/docs', '/work/docs'], ['C:\\work', 'C:\\work']])('takes the folder %s as %s', (cwd, folder) => {
     expect(asks({ answer: { kind: 'command', command: 'ls', cwd } })?.ask).toMatchObject({ folder });
+  });
+
+  it('is seen only where the panel draws the talk it is of', () => {
+    asks({});
+    const id = requestIdOf({ key: 's:1', openedAt: 1 });
+    onScreen(viewOf({ isPanelOpen: true, own: FIX }));
+    onScreen(viewOf({ isPanelOpen: true }, true));
+    onScreen(viewOf({ isPanelOpen: true }), false);
+    expect(seenRequest.is(id)).toBe(false);
+    onScreen(viewOf({ isPanelOpen: true }));
+    expect(seenRequest.is(id)).toBe(true);
   });
 
   it('names a file only when its target is one', () => {

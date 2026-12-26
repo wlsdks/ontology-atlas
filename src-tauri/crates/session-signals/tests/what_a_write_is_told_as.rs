@@ -99,6 +99,20 @@ fn a_settings_folder_in_which_no_session_ever_ran_is_named_and_the_others_are_wa
 }
 
 #[test]
+fn the_first_sessions_folder_of_a_settings_folder_is_told_and_nothing_else_in_it_is() {
+    let root = tempdir().expect("a folder");
+    let own = root.path().join("own");
+    fs::create_dir(&own).expect("a settings folder");
+    let (watch, told) = watch(&[&own]);
+    assert_eq!(watch.unwatched(), std::slice::from_ref(&own));
+    fs::write(own.join("history.jsonl"), "{}").expect("another file");
+    fs::create_dir(own.join("projects")).expect("another folder");
+    fs::create_dir(own.join("sessions")).expect("the folder of the sessions");
+    let first = told.recv_timeout(PATIENCE).expect("a signal in time");
+    assert_eq!(first, Signal::FolderReplaced { settings: own });
+}
+
+#[test]
 fn a_sessions_folder_that_is_taken_away_is_told_as_replaced() {
     let root = tempdir().expect("a folder");
     let own = settings_folder(&root, "own");

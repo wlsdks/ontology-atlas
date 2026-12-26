@@ -1,3 +1,4 @@
+import type { FirstWordsContent } from '@/shared/ui/agent-dock/first-words';
 import type { ReactNode } from 'react';
 import type { useTranslations } from 'use-intl';
 
@@ -133,6 +134,14 @@ export type WriteCheck =
 
 export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId' | 'error'>;
 
+/** What only the app's one talk has: it stands open with no agent started, until the person goes into it. */
+export interface FolderTalk {
+  isAsleep: boolean;
+  /** The person went in, by the message box or a first question. */
+  enter: () => void;
+  words: FirstWordsContent;
+}
+
 export interface AcpChatPanelProps {
   runtimeId: string;
   runtimeLabel: string;
@@ -225,6 +234,9 @@ export interface AcpChatPanelProps {
   /** The caller holds this in a ref: rendering on every hover turns a large graph sticky. */
   onHoverSlug?: (slug: string | null) => void;
   onTurnActivityChange?: (activity: AcpTurnActivity | null) => void;
+  folderTalk?: FolderTalk | null;
+  /** It stands under the title of the app's talk, whose head it then draws. */
+  isInAppTalk?: boolean;
   /** Who stands for the panel in its header, on a screen where the panel folds into it. */
   dockHost?: AgentDockHost | null;
   /** The session as it stands on every change, for a host that follows the calls themselves; null once the panel is gone. */

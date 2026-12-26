@@ -62,6 +62,9 @@ foot of the window and its parts give way to these:
 
 Before the first job the panel holds one field and nothing else.
 
+On a page under 840px (the agent panel beside it) the open case stays with its rules under it, and the
+title bar's **Cases** button brings the list. Rules stand beside a case from a page of 1216px.
+
 ## Teaching a job
 
 - **One field.** The page asks which job to teach. A sentence is enough.

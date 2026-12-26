@@ -62,6 +62,14 @@ pub(crate) fn runs_beside_the_shell(
     (is_the_shell && edits_a_line).then_some(false)
 }
 
+pub(crate) fn programs_in(
+    computer: &impl Processes,
+    side: &AtlasSide,
+    root: ProcessKey,
+) -> Vec<u32> {
+    computer.on_terminal(terminal_of(side, root))
+}
+
 const fn terminal_of(side: &AtlasSide, root: ProcessKey) -> SessionTerminal {
     SessionTerminal {
         device: side.device,

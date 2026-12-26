@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import type { FocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { FOLDED_AWAY, type FoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useSlidingIndicator } from '@/shared/motion/use-sliding-indicator';
 import { RowDisclosure } from '@/shared/ui';
@@ -26,7 +27,10 @@ import { FOCUS_RING } from './teach-parts';
 export const rowKey = (id: number) => `row:${id}`;
 
 /** Every case of the job, with the field for real work over them. The open one runs into the page beside it. */
-export function CaseList({ folder, work, agent, fieldStands, isSettled, change, focus, onRun, onEnter, onTalk }: {
+export function CaseList({ folder, work, agent, fieldStands, isSettled, change, focus, onRun, onEnter, onTalk, id, list }: {
+  id: string;
+  /** On a narrow page, whether the cases stand where the open one would. */
+  list: FoldedList;
   folder: TeachFolder;
   work: JobWork;
   agent: TeachAgent;
@@ -81,7 +85,7 @@ export function CaseList({ folder, work, agent, fieldStands, isSettled, change, 
   );
   const Fold = work.earlierOpen ? ChevronDown : ChevronRight;
   return (
-    <div className="flex w-75 flex-none flex-col bg-[color:var(--color-frame)] xl:w-90 min-[100rem]:w-100" data-testid="teach-list">
+    <div id={id} onClickCapture={list.onClickCapture} className={cn('flex w-75 flex-none flex-col bg-[color:var(--color-frame)] @max-fold/page:w-full @wide/page:w-90 @min-[1536px]/page:w-100', !list.isShown && FOLDED_AWAY)} data-testid="teach-list">
       <div className="flex-none px-3 pt-3">
         {fieldStands ? null : (
           <button

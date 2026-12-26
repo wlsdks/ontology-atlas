@@ -156,7 +156,7 @@ function landingRunners() {
  */
 export function clearLanded(git, branch, log) {
   if (git.try('rev-parse', '--verify', '--quiet', `refs/heads/${branch}`).status !== 0) return;
-  git.try('fetch', '--quiet', 'origin', 'main');
+  git.try('fetch', '--quiet', '--no-write-fetch-head', 'origin', 'main');
   const plan = prunePlanFor(git, branch);
   if (plan.refused) return void log(`kept ${plan.refused}`);
   const landed = plan.actions.map((action) => action.branch);

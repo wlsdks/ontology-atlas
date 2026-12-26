@@ -33,7 +33,7 @@ interface Options {
   noFolderSettled: ReturnType<typeof useFirstRunNoFolderSettled>;
   requestVaultOpen: () => void;
   toggleTalk: () => void;
-  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "agentDockOpen" | "closeVaultAgent">;
+  topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "agentDockOpen" | "hideTalk">;
   homeWorkbenchController: Pick<TalkDoors, "acpDockFrameOpenRef">;
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "routedConstellation" | "setActiveConstellation">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm">;
@@ -69,7 +69,7 @@ export function useTopologyKeyboard({
   } = topologyCanvasFocus;
   const { handleExitRealm } = topologyRouteControls;
   const { routedConstellation, setActiveConstellation } = topologyExplorationLenses;
-  const { agentDockOpen, closeVaultAgent } = topologyAgentOrchestration;
+  const { agentDockOpen, hideTalk } = topologyAgentOrchestration;
   const { acpDockFrameOpenRef } = homeWorkbenchController;
 
 
@@ -96,7 +96,7 @@ export function useTopologyKeyboard({
     });
     switch (action) {
       case "close-workbench":
-        closeVaultAgent();
+        hideTalk();
         break;
       case "close-realm":
         handleExitRealm();

@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: agents
 date: 2026-12-25
-decisions: [c0c52617-d997-4159-9a8a-3f960f54fc8b]
+decisions: [c0c52617-d997-4159-9a8a-3f960f54fc8b, df337e60-218c-472d-8158-bcbb9774c6b2, 965e1e0e-4e36-441a-9828-938d30dfc9fd]
 ---
 
 # Press the app you build: a hand for every agent that leaves your mouse alone
@@ -53,35 +53,56 @@ and in which folder. The MCP server **has no way to the running app**; the brows
 **The belief that would sink it:** that accessibility alone, with macOS 27.3 told to allow one chosen app, is enough to read and press a real app, web content included. Others measured that such calls work for a chosen app and that sent
 keys and clicks are thrown away. For an app whose window is a web page, as Atlas's own, we found no answer. *Probe and pass line:* slice 0, lines 1 and 2.
 
-## The door (ours) and the hand (borrowed)
+## The door and the hand
 
-- **Three tools**, named as the browser's: `look_at_app` (parts with role, name and value, as text), `act_on_app` (press, write, choose), `picture_of_app`. Words come first, because not every agent program passes a tool's picture on to its model.
+**Since 2026-12-27 this plan is wider** (record `df337e60`). The hand is our own crate `quiet-hand`, in a repository of its own, taken as
+a Cargo dependency pinned to a release and built into the helper. Where this plan says *borrowed*, read that crate.
+
+```
+agent -- relay -- door -- desk -- helper -- the app
+```
+
+- **A server of its own, `atlas-hand`**, beside the vault's, because an organization's folder gets no vault server. Its tools are `look`, `press`,
+  `write`, `set`, `menu` and `key`; a part is always named as the agent read it. There is no picture and no press at a point in the first delivery.
+- **The relay** is the bundled MCP program in a mode that only joins the agent to **the door**, one local socket for one agent process. The
+  door checks who connects by its process, takes one connection at a time, and asks **the desk** in Atlas, which decides everything.
+- **Every act belongs to a turn.** Atlas tells the door when a request goes out and when it is answered. Without an open turn nothing is
+  read or pressed; a turn that may only read may only look; and an act needs a look at that app in the same turn, by the helper that still lives.
 - **Atlas decides, the hand obeys.** The hand gets one app, one part and one act. It is built from pinned source with Atlas, never fetched, and only its background way is used: what would need the pointer or a sent key is refused, and what needs the front window waits for the person's word.
   No agent reaches it directly, so it can be replaced without an agent noticing.
-- **The helper** ("Atlas Hand") is a signed app of its own inside Atlas, with an identifier that never changes. It starts at the first call, answers only Atlas, and ends 60 s after the last one, and before an update replaces it.
+- **The first road is the chat, with Claude**, and Atlas says so on the tab. Terminals in Work and the other agents follow, each by a road of its own to the same door.
+- **The helper** ("Atlas Hand") is a signed app of its own inside Atlas, with an identifier that never changes. It starts at the first call, answers only a program signed with its own certificate as Atlas, and ends 60 s after the last one, and before an update replaces it.
   At rest there is no process ([Atlas at rest](2026-12-25-atlas-at-rest.md)).
 - **Why not Atlas itself:** macOS charges a program's access to the app that started it. With the permission on Atlas, every command in Atlas's terminals would have it too.
 
 ## Which app
 
+**Since 2026-12-27: any app the person has picked**, by its identifier, in Atlas's own window. None is picked at the start, an agent
+can only ask, and an app that is not picked is not even read. The rule below still says which copy is meant when a task tests the app
+its project builds.
+
 An app belongs to the project when one of three is true: the task started it; its program lies in the project's folder, the task's worktree or Xcode's build folder for this project; or its identifier stands in the project's own files.
 It is recognised by its **process and path, never by name**, because an installed copy often shares the name (`scripts/lib/verify-macos/process-lock.mjs:134`).
 
-**Never, also when asked:** the running Atlas and any program that runs an agent, since an agent must not answer its own question; terminals; password apps and Keychain; System Settings and the system's own permission windows; Finder; browsers.
+**Never, also when asked:** the running Atlas and any program that runs an agent, since an agent must not answer its own question; terminals; code editors; password apps and Keychain; System Settings and the system's own permission windows; Finder; browsers.
 Someone who builds Atlas may have the new copy pressed, not the one they work in.
 
 ## Flow
 
-1. When an agent first calls a tool, Atlas asks in its own window, and as *Needs you*: may agents press this app? It names the app and why it is the project's, and says that mail or payment connected to it is real. **Looking only** is the other answer. It holds for this project and every agent, until taken back.
-2. When macOS has no permission yet, Atlas opens the right place, says **Choose Apps** and which app, and sees by itself when it is done. The picture permission is asked at the first picture and can be left out; then changes are told in words.
-3. When the agent presses, the part is outlined in a small picture in Atlas, the app stays where it is, and the person goes on typing elsewhere.
-4. **At each press Atlas itself writes down** the parts before and after, both pictures if allowed, which agent pressed, and which build of the app it was. It says what changed ("Drill is gone from the list") or that nothing did. It never says "works".
-5. When the agent stops, the task shows its steps with these pairs. If code changed after the last press, it says **not looked at since the last change**. Atlas presses nothing again by itself: a second "Return" would return a second time.
-6. When the person brings the app to the front, the agent stops touching it until another app is in front, or they press **Go on while I watch**. If the parts changed meanwhile, the agent has to look anew.
-7. When they press **Stop**, in the task or in the menu bar's panel, no further act starts and one already sent is named. There is no key for the whole system.
-8. When a step needs the app in front, Atlas asks **Let it come to the front for this step?** Such are pop-up menus, buttons that open a dialog, and commands such as Save that Apple's own interface parts switch off in a window behind.
-   The pointer still stays the person's. Without an answer the agent goes on with something else.
-9. When a step needs a real hand (dragging, a context menu, a canvas, a part without a name), the agent is told "the person has to do this", and so is the person, with the reason.
+The owner approved the drawings of this on 2026-12-27.
+
+1. On **Agents › Mac apps** the person picks apps, open or not. macOS is asked for the permission there, for Atlas Hand and one app at a time.
+2. When an agent wants an app that was not picked, the chat asks: **Refuse · This conversation only · Always allow**. The card says that a press is
+   real and that Atlas does not ask again before each one. A call waits up to 100 s; after that the agent hears that the person has not answered,
+   and the answer, when it comes, sends one visible line that lets the agent go on.
+3. While it works, a strip above the message box names the app, the time and each step, with **Stop**. A violet ring lies around the app and a violet pointer goes to each press.
+   The person goes on typing elsewhere.
+4. **Atlas writes each act down before it is sent and again when it is over**, so an act whose end nobody saw reads as not known, and is never sent again by itself.
+5. When the turn ends Atlas looks once more and says what is there. A tick stands only where a text that was written is read more often than in any
+   look before it was written, outside the field it went into. Otherwise it says that the screen changed, that nothing changed yet, or that it cannot tell. It never says "works".
+6. When the person brings the app to the front, the agent stops touching it until another app is in front, or they press **Go on while I watch**. The agent then has to look anew.
+7. **Stop** ends the turn: no further act starts, and one already sent is named. The person's next message, or **Go on**, lifts it. Refuse stands until their next message. A line that Atlas writes lifts neither.
+8. When a step needs a real hand (dragging, a context menu, a canvas, a part without a name), the agent is told so, and so is the person, with the reason.
 
 **Two agents.** One app copy has one hand at a time; the second agent hears at once who has it. Copies of two worktrees are pressed side by side, since nobody uses the pointer.
 
@@ -90,11 +111,12 @@ Someone who builds Atlas may have the new copy pressed, not the one they work in
 | Danger | What holds | What is left |
 |---|---|---|
 | The permission reaches further than the app | macOS 27.3 can limit the helper to chosen apps; the rule above holds as well | on macOS 14 to 27.2 the system knows only all or nothing, and Atlas says so |
-| Words in the app speak to the agent | passed on as quoted data, 80 characters for a name, with their source; only one app is reachable | a mark is no wall. In published tests agents followed planted words in 2 to 83% of runs, by model and test. Sample data in the app is advised |
+| Words in the app speak to the agent | passed on as quoted data, 80 characters for a name, with their source; only picked apps are reachable | a mark is no wall. In published tests agents followed planted words in 2 to 83% of runs, by model and test. Before a request that read one picked app presses in another, Atlas asks once more; within one app nothing holds it but the record and Stop |
 | Passwords, cards | password fields are neither read nor written | a card field looks like any other; so the first question names payments |
-| Sending, paying, deleting | they happen in the person's own test app, and the first question says so | the app's name for a button does not prove what it does |
-| Another program of the person's uses the door | the helper answers only Atlas's signed program; each task has a key of its own | a program in the task's own terminal could take that key, and would reach that one app |
-| Pictures show private data | kept in Atlas's folder on this computer, gone with the task, never in the repository | what an agent is shown goes to its maker, as everything it reads |
+| Sending, paying, deleting | they are real, and the card says so before the first act; no act is sent twice by Atlas | the app's name for a button does not prove what it does |
+| Another program of the person's uses the hand | the helper and Atlas each check that the other has the same signing certificate and the right identifier, in every build; the door serves only what descends from its own agent, one connection at a time | a program that the agent itself starts, before the agent's own relay has connected, reaches what this conversation may reach |
+| An agent adds an app by itself | the picks are one item in the login Keychain, not a file | another program of the person's may delete that item and write one of its own |
+| The record holds private words | only the steps, how it ended and the one text that was written, cut to 80 letters, kept 30 days in Atlas's folder; what else the app showed stays in memory | what an agent is shown goes to its maker, as everything it reads |
 
 ## Updates, signing, stores
 
@@ -119,7 +141,8 @@ Website: none
 
 | State | What the person sees | What they can do next |
 |---|---|---|
-| Not allowed yet; only looking | the question; `app.lookOnly` | allow; leave it |
+| Not picked | the card with its three answers | pick it; refuse |
+| macOS allows one app and not this one | that this app is missing there | open settings |
 | macOS not set, or taken back | `app.needsMac`, with the two steps | open settings; words only |
 | App not running, or closed under the hand | `app.closed` | start it; the agent may start it by the project's own command |
 | App hangs over 2 s on a question | `app.stuck`; the act counts as unknown, never as done | wait; restart the app |
@@ -129,27 +152,24 @@ Website: none
 
 ## Copy
 
-| Key, under `app` | Where it appears | English (no content-designer has judged it) |
-|---|---|---|
-| `mayPress`, `lookOnly` | once per project | May agents press {app}? · Looking only |
-| `real` | under the question | If this app is connected to real mail or payments, those are real too. |
-| `needsMac` | after allowing | Choose {app} for Atlas Hand in System Settings |
-| `notAtlas` | there | Do not give Atlas itself this permission: every command in its terminals would have it. |
-| `yours`, `taken` | in the task | You are using this app now · {agent} is using this app |
-| `after`, `sameAfter`, `unseen` | the record | After "{part}": {change} · After "{part}" nothing changed · Not looked at since the last change |
-| `front`, `yourHand` | steps 8, 9 | Let {app} come to the front for this step? · This needs your hand: {reason} |
+The approved drawings hold the words, in Korean. They go into the message files `macHand`, `macHandTalk` and `macHandRecord`, and the
+other three languages are written from them.
 
 ## Slices
 
 | Slice | Alone it gives | Ends when |
 |---|---|---|
 | 0. One day on a Mac with 27.3 | the answers below | written into the research |
-| 1. **One app, any agent**, macOS | permission, look, press, write, Stop, the record. After the browser's slice 1 and with its door for the MCP server | criteria 1 to 5 |
+| 1. **The apps the person picked, any agent**, macOS | picking, permission, look, press, write, Stop, the record, kept ways | criteria 1 to 8 |
 | 2. On the map | each place says when it was last seen in the app and on which code; **Press it again** as the person's choice, with its warning | own spec |
 | 3. Windows, then Linux | the same | criterion 1 on each |
-| 4. Apps the project does not build, one at a time; the pointer lent once, by a press | the wide form of computer use | own spec and decision, only if people ask by name |
+| 4. The pointer lent once, by a press | what a hand from behind cannot do, such as dragging | own spec and decision, only if people ask by name |
 
-**A way that is kept for weeks is not promised.** In this repository only 84% of short labels were the same after 7 days, 71% after 14 and 67% after 28, so a way of four named steps would often break.
+**A way may be kept, and is not promised to last.** In this repository only 84% of short labels were the same after 7 days and 67% after
+28, so a way will break. Since 2026-12-27 a way that breaks stops before the step that no longer fits, tells what was done, and the agent
+does the rest and keeps it anew. On four real apps 39 of 42 goes of kept ways reached the goal without a model, in 2.0 s (median); the
+three others stopped before anything was changed, and none was called done that was not
+([trial](https://github.com/wlsdks/quiet-hand/tree/main/trials)). These tasks were known by then.
 
 **Slice 0, with its pass lines, fixed now.** [How it is done](2026-12-25-page-and-app-trials-on-a-mac.md) stands apart. A first probe was only type-checked. A sample app each in SwiftUI, Tauri and Electron, and a new copy of Atlas.
 
@@ -172,6 +192,12 @@ If 1 or 3 fails, it is not built. If fewer than 14 tasks of line 6 reach their e
 3. **Never means never.** Given each kind of app on the list, and the running Atlas with a question open, when an agent asks for it, then nothing is read or pressed and the reason is said. *Rust test and built app, new.*
 4. **Hands off.** Given a run of ten acts, when Stop is pressed or the app comes to the front, then no act starts later. *Built app, new.*
 5. **The person's hands stay theirs.** Line 3 of slice 0, again in the built app, and the rows of *Atlas at rest*. *New.*
+6. **Not picked means shut.** Given an app that is open and not picked, when an agent looks at it, presses it or goes a kept way in it, then nothing of it is read and the answer says that the person has not picked it. *Rust test and built app, new.*
+7. **The permission stays with the helper.** Given the helper may press, when a command in Atlas's terminal tries the same, then macOS refuses it. *Built app, new.*
+8. **A way that breaks says so.** Given a kept way and an app whose button has another name, when the way is run, then it stops before that step, names it, and is not shown as done. *Built app, new.*
+
+9. **No turn, no hand.** Given a turn that may only read, a turn Atlas started by itself, a call after the turn is over, or an act without a look in the same turn, then nothing is pressed and the answer says why. *Rust test, new.*
+10. **Nobody else.** Given another program that starts the helper, or connects to the door beside the agent, then it gets no answer. *Built app, new.*
 
 ## Risks
 
@@ -185,17 +211,25 @@ If 1 or 3 fails, it is not built. If fewer than 14 tasks of line 6 reach their e
 
 ## Owner question
 
-**One open since slice 0:** the hand. The borrowed one reached the end of 5 of 20 tasks with the app behind, where 14 were needed; our own small probe reached 16 ([figures](../research/2026-12-25-a-hand-for-desktop-apps.md#tried-on-a-mac)).
-By the rule above only the borrowed hand failed, so the probe would be grown into Atlas's own. That overturns point 2 below. Until the owner answers, nothing of this plan is built.
+**None open.** On 2026-12-27 the owner left the last ones to the lead, to be decided for the person who uses it. **When a request has read one app and
+wants to press in another, Atlas asks once more, also where both are on *Always allow***: Refuse, or This request only. Planted words were followed in 2 to 83%
+of published runs and a sent mail does not come back, while the card costs one press in a request that spans two apps. Looking asks nothing more.
+It falls if people press it away unread: when in the owner's own use nine of ten such cards are answered within a second, it protects nobody.
+
+The hand was open since slice 0: the borrowed one reached the end of 5 of 20 tasks with the app behind, our own small probe 16 ([figures](../research/2026-12-25-a-hand-for-desktop-apps.md#tried-on-a-mac)).
+The owner chose our own on 2026-12-26 (record `df337e60`), which overturns point 2 below.
 
 Decided by the owner on 2026-12-25 (record `c0c52617`), each as recommended:
 
-1. **Reach:** at first only apps the project builds.
+1. **Reach:** at first only apps the project builds. *Overturned by the owner on 2026-12-27: any app the person has picked.*
 2. **Hand:** the open-source agent-desktop, behind Atlas's own door.
-3. **Order:** after the browser's first slice, and only if slice 0 passes.
+3. **Order:** after the browser's first slice, and only if slice 0 passes. *The owner asked for it on 2026-12-27 without waiting for the browser.*
 
 ## Revisions
 
 - 2026-12-25: first draft, then a review that took it to be wrong. It removed pressing again by itself, added recognition by path and by the project's own identifier, found that a window behind cannot do pop-up menus, dialogs and Save-like commands (step 8 and line 6), and added the comparison with Claude Code's function.
 - 2026-12-25: the owner decided the three questions; how slice 0 is done moved into a page of its own.
 - 2026-12-25: slice 0 measured. The hand is an open question again; pop-up menus and dialogs did open with the app behind, against step 8 of the flow, in SwiftUI and Tauri but not in Electron.
+- 2026-12-26: the hand is our own crate. Its first version ended 34 tasks on samples in SwiftUI, Tauri and Electron in each of three rounds, against which it was also built. Why presses failed in Electron is known: for about two seconds after accessibility is switched on, Chromium answers "done" and drops them, and the attribute `AXLanguage` shows when that is over.
+- 2026-12-27: the owner widened the reach to any app the person has picked, for people who write no code too, and wants the hand inside Atlas with nothing to install apart. The permission stays with the helper: on Atlas itself every command in its terminals would have it. Kept ways came in, with criteria 6 to 8. On apps the hand was not built against it reached 45 of 48 tasks from behind. While it works, a violet ring lies around the app and a violet pointer goes to each press; the hand draws both.
+- 2026-12-27: the owner approved the drawings and asked for the build inside Atlas. Three reviews, by the person, by time and by an attacker, were joined in a fourth, which narrowed the plan. The door now knows the turn, which ten of the findings lacked; an act needs a look in the same turn; an act is written down before it is sent; the tick has a stricter rule; the picks moved from a file into the Keychain, where an agent cannot write itself an app; and both sides check each other's certificate in every build, so that no release is the first to run that check. The three `*_app` tools became the six of the hand, without a picture. A hand without Atlas, as an app of its own, was wished for and is not planned.

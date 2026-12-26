@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { CircleHelp } from "lucide-react";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { cn } from "@/shared/lib/cn";
@@ -10,13 +10,17 @@ import { controlClass } from '@/shared/ui/control-class';
  * sound only where the button's distance from the window edge holds at every width and locale;
  * where it does not, use one hint per definition rather than a breakpoint-conditional anchor. A
  * self-placing panel needs JS or CSS anchor positioning proven in WebKit, the app's WebView,
- * while the gates run Chromium.
+ * while the gates run Chromium. A panel past the page's right edge is moved back by what it lacks, so a page
+ * beside the agent panel keeps it whole.
  */
 const HINT_ALIGN = {
   right: 'right-0',
   left: 'left-0 right-auto',
   center: 'left-1/2 right-auto -translate-x-1/2',
 } as const;
+
+/** What stays free between a panel and the page's edge. */
+const PAGE_MARGIN = 16;
 
 interface InfoHintProps {
   label: string;
@@ -40,6 +44,15 @@ export function InfoHint({
    * the pointer leaves.
    */
   const [dismissed, setDismissed] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const keepOnPage = () => {
+    const panel = panelRef.current;
+    const page = panel?.closest<HTMLElement>('[data-app-shell-pane]');
+    if (!panel || !page) return;
+    panel.style.transform = '';
+    const past = panel.getBoundingClientRect().right - (page.getBoundingClientRect().right - PAGE_MARGIN);
+    if (past > 0) panel.style.transform = `translateX(${-past}px)`;
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape" || dismissed) return;
     // Only the panel closes; a surrounding dialog keeps its own Escape for the next press.
@@ -51,6 +64,8 @@ export function InfoHint({
       className={cn("group relative inline-flex", className)}
       data-dismissed={dismissed ? "true" : undefined}
       onKeyDown={onKeyDown}
+      onPointerEnter={keepOnPage}
+      onFocus={keepOnPage}
       onBlur={() => setDismissed(false)}
       onMouseLeave={() => setDismissed(false)}
     >
@@ -63,6 +78,7 @@ export function InfoHint({
         <CircleHelp size={ICON_SIZE.md} aria-hidden="true" />
       </button>
       <div
+        ref={panelRef}
         id={tooltipId}
         role="tooltip"
         className={cn(

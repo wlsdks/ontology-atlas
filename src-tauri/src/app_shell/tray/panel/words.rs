@@ -1,6 +1,7 @@
 //! What the panel says, in every language of the app. How long something lasts is a [`Length`], which the
 //! panel works out anew each minute.
 
+pub(super) mod asked;
 #[cfg(test)]
 mod tests;
 

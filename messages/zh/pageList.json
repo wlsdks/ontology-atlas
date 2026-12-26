@@ -1,0 +1,14 @@
+{
+  "files": "文件",
+  "commits": "提交",
+  "hooks": "钩子",
+  "agents": "智能体",
+  "cases": "事例",
+  "waiting": "待处理",
+  "proposals": "提案",
+  "kept": "已保留",
+  "conflicts": "冲突",
+  "experiments": "实验记录",
+  "show": "保持对话打开并显示列表",
+  "hide": "关闭列表"
+}
