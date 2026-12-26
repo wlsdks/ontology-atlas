@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::git_forms::{GIT_LISTS, GIT_READS};
 use super::{
-    GREP, Word, argument_reads, is_count_flag, may_match, ordinary_name, secret_word_in_file_name,
+    GREP, Word, argument_reads, begins_with_a_wildcard, is_count_flag, may_match, ordinary_name, secret_word_in_file_name,
     stage_reads,
 };
 
@@ -215,6 +215,9 @@ fn searches(roots: &[PathBuf], base: &Path, arguments: &[Word]) -> bool {
     }
     let mut places = search.places.iter();
     places.all(|word| {
+        if begins_with_a_wildcard(word) {
+            return false;
+        }
         if argument_reads(roots, base, &word.text, word.expands, word.home, false) {
             return true;
         }

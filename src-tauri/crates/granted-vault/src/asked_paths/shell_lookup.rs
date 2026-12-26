@@ -24,6 +24,7 @@ const READ_ONLY_PROGRAMS: &[Program] = &[
         name: "ls",
         short: "1aAlhRtrSdFpGgoni",
         long: &["--color"],
+        flags_do_no_harm: true,
         ..LOOKS
     },
     Program {
@@ -50,18 +51,21 @@ const READ_ONLY_PROGRAMS: &[Program] = &[
     Program {
         name: "wc",
         short: "lwcm",
+        flags_do_no_harm: true,
         ..LOOKS
     },
     Program {
         name: "stat",
         short: "fxs",
         valued: "f",
+        flags_do_no_harm: true,
         ..LOOKS
     },
     Program {
         name: "du",
         short: "shcakd",
         valued: "d",
+        flags_do_no_harm: true,
         ..LOOKS
     },
     Program {
@@ -173,6 +177,7 @@ const LOOKS: Program = Program {
     long: &[],
     numeric: false,
     prints_text: false,
+    flags_do_no_harm: false,
 };
 
 const PRINTS: Program = Program {
@@ -192,6 +197,9 @@ struct Program {
     numeric: bool,
     /// Prints file text, so a wildcard or a folder would hand it the secret files in it.
     prints_text: bool,
+    /// None of all the flags it knows, on this list or not, writes, deletes or starts anything. So a file
+    /// that is named like one may stand in the folder.
+    flags_do_no_harm: bool,
 }
 
 /// Git subcommands that read history or trees without the index, a diff driver or a hook, each
@@ -497,6 +505,7 @@ fn stage_reads(roots: &[PathBuf], base: &Path, stage: &[Word]) -> bool {
     arguments.iter().all(|word| {
         if !word.text.starts_with('-') {
             return !(program.prints_text && word.expands)
+                && (program.flags_do_no_harm || !begins_with_a_wildcard(word))
                 && argument_reads(
                     roots,
                     base,
@@ -599,9 +608,6 @@ fn argument_reads(
     {
         return false;
     }
-    if expands && may_become_a_flag(base, text) {
-        return false;
-    }
     let path = if Path::new(text).is_absolute() {
         PathBuf::from(text)
     } else {
@@ -610,22 +616,10 @@ fn argument_reads(
     path_reads(roots, &path, expands, folder_allowed)
 }
 
-/// A file may be named `-delete`, and the shell puts its name where `*` stands.
-fn may_become_a_flag(base: &Path, pattern: &str) -> bool {
-    let first = pattern.split('/').next().unwrap_or_default();
-    if !is_wildcard(first) || pattern.starts_with('/') {
-        return false;
-    }
-    let Ok(entries) = std::fs::read_dir(base) else {
-        return true;
-    };
-    let mut names = entries.map(|entry| entry.map(|entry| entry.file_name()));
-    names.any(|name| {
-        name.is_ok_and(|name| {
-            let name = name.to_string_lossy();
-            name.starts_with('-') && may_match(first, &name)
-        })
-    })
+/// The shell puts names of files in its place, and a file may be named `-delete`. Which names stand there
+/// as the command runs is not known as it is judged.
+fn begins_with_a_wildcard(word: &Word) -> bool {
+    word.expands && word.text.starts_with(['*', '?', '['])
 }
 
 /// Inside a root after `..` and links resolve, with every name below it ordinary. A name the

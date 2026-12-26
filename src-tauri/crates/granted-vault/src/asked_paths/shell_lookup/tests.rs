@@ -408,18 +408,47 @@ fn a_word_the_shell_may_make_a_program_a_home_or_other_names_of_asks() {
     }
 }
 
+/// A file named `-delete` may come between the answer and the run, so no look at the folder tells.
 #[test]
-fn a_wildcard_that_may_become_a_flag_asks() {
+fn a_wildcard_that_begins_a_word_asks_but_of_programs_whose_flags_do_no_harm() {
     let project = Project::new("flag-names");
-    assert!(project.claude_code_reads("ls *"));
-    std::fs::write(project.code.join("-delete"), "").unwrap();
-    for command in ["find *", "ls *", "wc -l [-]*", "git log *", "find ?delete"] {
-        assert!(!project.claude_code_reads(command), "{command} should ask");
+    let everywhere = |command: &str| {
         let in_code = project.passes(&project.code, command, PlainCommands::ThatNeverStartAnother);
-        assert!(!in_code, "{command} should ask");
+        [project.claude_code_reads(command), in_code]
+    };
+    for command in [
+        "find *",
+        "find ?delete",
+        "find [-]*",
+        "tree *",
+        "file *",
+        "git log *",
+        "git ls-files *",
+        "grep foo *",
+    ] {
+        assert_eq!(everywhere(command), [false; 2], "{command} should ask");
     }
-    for command in ["ls s*", "ls ./*", "ls <P>/src/a*"] {
-        assert!(project.claude_code_reads(command), "{command} should pass");
+    std::fs::write(project.code.join("-delete"), "").unwrap();
+    for command in ["ls *", "wc -l [-]*", "stat *", "du -sh *", "find s*", "file ./*"] {
+        assert_eq!(everywhere(command), [true; 2], "{command} should pass");
+    }
+}
+
+/// As after a `cd` that the person let through: the agent names the folder it is in by then.
+#[test]
+fn git_asks_in_a_repository_within_the_folder_though_the_agent_moved_there() {
+    let project = Project::new("nested-git");
+    let nested = project.code.join("src/vendored");
+    for folder in [".git/objects", ".git/refs"] {
+        std::fs::create_dir_all(nested.join(folder)).unwrap();
+    }
+    std::fs::write(nested.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    let passes = PlainCommands::ThatClaudeCodeRunsUnasked;
+    for config in ["", "[log]\n\tshowSignature = true\n[gpg]\n\tprogram = ./x\n"] {
+        std::fs::write(nested.join(".git/config"), config).unwrap();
+        assert!(!project.passes(&nested, "git log", passes));
+        assert!(!project.passes(&nested, "cd . && git log", passes));
+        assert!(project.passes(&nested, "ls", passes));
     }
 }
 
