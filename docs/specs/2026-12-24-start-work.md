@@ -361,13 +361,26 @@ Built below the page. No screen shows it yet, and Start asks for no report until
   `Not checked:`, each once, outside a code block. They stay English in every language, and what stands under them is in the
   person's. `None` says that there is nothing; a heading that is missing is told as not said. A name in backticks that looks
   like a path is a file, and `[[slug]]` a concept. **Anything else is told as what the agent said**, never put under a heading.
+- **What a line names is offered only as a name of the repository.** A path with a hidden or an empty part, `..` or `$` is no
+  file, and what is no slug is no concept. An example set in by four spaces, as Markdown sets code, is no report.
+- **Only the task's own conversations count**, the ones Continue opens. What is said in another that the person opened in the
+  task's terminal, by `/resume` or `/clear`, is not kept; the turn that ran until then ends without a word of how.
 - **How it ended is a fact of the hooks**, not of the words: at rest, with or without something it left running, or before its
   end: stopped by the person, failed, left, or not heard because Atlas was closed. An agent may rest because it asks something.
-- **A report stands until the next report.** Plain words after it do not push it out; it then says that the agent went on.
+- **A report stands until the next report.** Plain words after it do not push it out; it then says that the agent went on, and
+  how the newest turn ended (`lastEnded`). A report the person put away stands for nobody: the next end takes its place as a
+  new one, whatever it says.
+- **Turns are counted on the line**, not ordered by their times, since a clock may be set back.
 - **An end has an id**, also after a restart. Read and put away belong to that id, so what came since is new.
 - **What Git shows beside it** is `started_work_changes`: the files, and now `landed`, whether the commits made in the task are in
-  the main branch. A squash or a rebase makes other commits, so it reads as not seen. Landed says nothing about done.
-- **Kept on the task's line**, at most 2,000 characters, masked. A build that does not know the fields keeps them, and an end in
+  the main branch, never by a branch that only began at one of them. A squash or a rebase makes other commits, so it reads as not seen. Landed says nothing about done.
+- **Kept on the task's line**, at most 2,000 characters, masked before it is cut. The mask reads the whole text from one
+  heading to the next, with what nobody sees taken out. A private key, a login, a token's shape and a word that reads as drawn
+  by chance go by themselves. A word for a secret, in four languages, opens a window of a few words, over a bracket, a
+  particle and a line's end: what stands behind a `:`, a `=` or an arrow goes, and else what has a digit or a symbol, and near
+  the name what is quoted or has a capital inside. Files, versions, counts, dates and options stay. It is a list and cannot
+  know every secret: "the password is sunflower" is kept.
+- **A line that was taken off stays off**, also where another Atlas took it off while the agent worked here. A build that does not know the fields keeps them, and an end in
   a form of a later build is left as it stands.
 
 ## Revisions
@@ -464,3 +477,7 @@ Built below the page. No screen shows it yet, and Start asks for no report until
   read inside macOS's sandbox alone.
 - 2026-12-26: what came of a task is read, kept and told below the page ("What came of a task"). The line per started work holds
   one thing more than was approved on 2026-12-24, the end; the owner allowed it on 2026-12-26, masked, at most 2,000 characters, on this computer alone.
+- 2026-12-26: an independent security review of what came of a task was mended. The mask is a window behind a secret's name in place
+  of one shape after another. Of 169 written forms of a secret 111 were kept readable before and none after, while one form more, a name with a space after each letter, still shows; of 269 sentences
+  of this repository none was changed before and two are now. The forms were written by whoever wrote the mask: of those
+  written before it was run on them, 8 in 107 still showed at the first try, so the next unknown form may show too.
