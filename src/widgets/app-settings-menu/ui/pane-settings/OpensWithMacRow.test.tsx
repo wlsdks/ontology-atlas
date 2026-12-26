@@ -8,9 +8,9 @@ import { OpensWithMacRow } from './OpensWithMacRow';
 const mac = vi.hoisted(() => ({ state: 'off', asked: [] as unknown[] }));
 
 vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({
-  nativeInvoke: () => async (command: string, args?: { isOn: boolean }) => {
-    mac.asked.push(args ? [command, args.isOn] : command);
-    if (args && mac.state !== 'turnedOffInSettings') mac.state = args.isOn ? 'on' : 'off';
+  nativeInvoke: () => async (command: string, args: { isOn?: boolean }) => {
+    mac.asked.push([command, args.isOn]);
+    if (args.isOn !== undefined && mac.state !== 'turnedOffInSettings') mac.state = args.isOn ? 'on' : 'off';
     return mac.state;
   },
 }));
@@ -30,7 +30,7 @@ describe('opening with the Mac', () => {
     expect(chosen()).toBe('Off');
     fireEvent.click(screen.getByRole('radio', { name: 'On' }));
     await waitFor(() => expect(chosen()).toBe('On'));
-    expect(mac.asked).toEqual(['opens_with_mac', ['opens_with_mac_set', true]]);
+    expect(mac.asked).toEqual([['opens_with_mac', undefined], ['opens_with_mac', true]]);
     mac.state = 'turnedOffInSettings';
     fireEvent.focus(window);
     await screen.findByText(/turned off in System Settings/);

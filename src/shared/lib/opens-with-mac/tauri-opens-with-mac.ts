@@ -9,14 +9,14 @@ export type OpensWithMac = 'on' | 'off' | 'turnedOffInSettings' | 'notHere';
 /** `null` until macOS answered. */
 export function useOpensWithMac(): readonly [OpensWithMac | null, (isOn: boolean) => void] {
   const [state, setState] = useState<OpensWithMac | null>(null);
-  const ask = useCallback((command: string, args?: { isOn: boolean }) => {
-    void nativeInvoke()?.<OpensWithMac>(command, args).then(setState, (error: unknown) => reportWebviewError('unhandledrejection', error));
+  const ask = useCallback((isOn?: boolean) => {
+    void nativeInvoke()?.<OpensWithMac>('opens_with_mac', { isOn }).then(setState, (error: unknown) => reportWebviewError('unhandledrejection', error));
   }, []);
   useEffect(() => {
-    const read = () => ask('opens_with_mac');
+    const read = () => ask();
     read();
     window.addEventListener('focus', read);
     return () => window.removeEventListener('focus', read);
   }, [ask]);
-  return [state, useCallback((isOn: boolean) => ask('opens_with_mac_set', { isOn }), [ask])];
+  return [state, ask];
 }

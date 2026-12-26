@@ -53,19 +53,19 @@ fn state() -> OpensWithMac {
     OpensWithMac::NotHere
 }
 
-#[tauri::command(async)]
-pub(crate) fn opens_with_mac() -> OpensWithMac {
-    actor_kit::blocking::in_place(state)
-}
-
-/// Turns it on or off and says how it stands then. Where the person turned it off in System Settings, only
+/// Says how it stands, once it is turned on or off where `is_on` says so. Where the person turned it off in System Settings, only
 /// they can turn it on, so that page opens.
 #[tauri::command(async)]
-pub(crate) fn opens_with_mac_set(app: AppHandle, is_on: bool) -> OpensWithMac {
-    actor_kit::blocking::in_place(|| turned(app, is_on))
+pub(crate) fn opens_with_mac(app: AppHandle, is_on: Option<bool>) -> OpensWithMac {
+    actor_kit::blocking::in_place(|| {
+        if let Some(is_on) = is_on {
+            turns(app, is_on);
+        }
+        state()
+    })
 }
 
-fn turned(app: AppHandle, is_on: bool) -> OpensWithMac {
+fn turns(app: AppHandle, is_on: bool) {
     #[cfg(target_os = "macos")]
     match state() {
         OpensWithMac::NotHere => {}
@@ -81,7 +81,6 @@ fn turned(app: AppHandle, is_on: bool) -> OpensWithMac {
     }
     #[cfg(not(target_os = "macos"))]
     let _ = (app, is_on);
-    state()
 }
 
 /// `true` the first time alone.

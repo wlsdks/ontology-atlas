@@ -715,7 +715,6 @@ pub fn run() {
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
             app_shell::opens_with_mac::opens_with_mac,
-            app_shell::opens_with_mac::opens_with_mac_set,
             app_shell::update_offer::update_required_system_version,
             app_shell::update_install::update_install_target,
             app_shell::update_install::update_download_package,
