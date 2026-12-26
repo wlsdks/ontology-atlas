@@ -9,7 +9,7 @@ import type {
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
-import type { AgentStanding, EarlierLines, GivenAnswer, KeptDetail, TalkChange, TalkView, TaskAsk, TaskAsksItem, TaskTalkItem } from "../../src/shared/contract/task-asks";
+import type { AgentStanding, EarlierLines, GivenAnswer, KeptDetail, SettledAs, TalkChange, TalkView, TaskAsk, TaskAsksItem, TaskEnd, TaskTalkItem } from "../../src/shared/contract/task-asks";
 import type { StartedWorkChangesOutput, StartedWorkFileOutput } from "../../src/shared/contract/work-changes";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
@@ -165,6 +165,8 @@ export interface OpenOptions {
   tasks?: StartedTask[];
   /** What each task changed, as `started_work_changes` answers it; no file by default. */
   changes?: StartedWorkChangesOutput;
+  /** What came of each task, as `task_ends` answers it; nothing by default. */
+  ends?: TaskEnd[];
   /** What `started_work_file` answers, by path; a path without an answer is never answered. */
   files?: Record<string, StartedWorkFileOutput>;
   /** What each terminal's program wrote before the page listened, by terminal. */
@@ -207,6 +209,7 @@ interface InitArgs {
   sessionsRead: AgentSessionsReadStatus;
   tasks: StartedTask[];
   changes: StartedWorkChangesOutput;
+  ends: TaskEnd[];
   files: Record<string, StartedWorkFileOutput>;
   output: Record<string, string>;
   asks: TaskAsk[];
@@ -245,6 +248,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     sessionsRead: options.sessionsRead ?? "read",
     tasks: options.tasks ?? [],
     changes: options.changes ?? noChanges(options.tasks ?? []),
+    ends: options.ends ?? [],
     files: options.files ?? {},
     output: options.output ?? {},
     asks: options.asks ?? [],
@@ -258,7 +262,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, files, output, asks: firstAsks, standings, talks, talkBefore, talkSteps, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, talkSteps, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -462,6 +466,19 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       const { open } = streams[name] as { open: (input: unknown, tell: object) => unknown };
       return open(asked.input, { snapshot: (body: unknown) => send("snapshot", body), item: (body: unknown) => send("item", body), end: () => asked.frames!.onmessage({ kind: "end" }) }) ?? null;
     };
+    let settling: { task: string; end: string; settled: SettledAs } | null = null;
+    acts.task_end_settle = {
+      offer: (given) => {
+        settling = given;
+        return { shown: null };
+      },
+      press: () => {
+        const held = told.ends.find(({ task, came }) => task === settling!.task && came.id === settling!.end);
+        if (!held) return [{ kind: "not-done", failure: { code: "task-end-settle-no-such-end", class: "changed", retry: { kind: "never" } } }];
+        held.came.settled = settling!.settled;
+        return [{ kind: "done", did: null }];
+      },
+    };
     acts.task_ask_answer = {
       offer: (given) => {
         calls.answers.push(given);
@@ -498,6 +515,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
 
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
+      task_ends: () => ({ ends: structuredClone(told.ends) }),
       task_talk_before: ({ line }) => structuredClone(talkBefore[line]) ?? notHeld("task-talk-before-not-held"),
       task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
       build_output_read: () => structuredClone(state.buildOutput),
@@ -563,15 +581,17 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     };
 
     /** What the Work screen asks while it only stands there: a spec that starts or ends a task needs an answer of its own. */
-    const told = { changes, files };
+    const told = { changes, files, ends };
     target.__workStatusTold = (next: Partial<typeof told>) => { Object.assign(told, next); };
+    const reportRequest = "When the work is over, end your last message with these four headings, in English exactly as here: `Did:`, `Decided:`, `Left out:`, `Not checked:`. Under each write a short list in the language of this message: what you did, what you decided for me, what I asked for that you left out and why, and what you did not check. Write `- None` where there is nothing. Put the name of a file in backticks.";
     const startedWork: Record<string, (args: Args) => unknown> = {
       started_work_list: () => ({ is: "done", value: structuredClone(tasks) }),
       started_work_lost: () => ({ is: "done", value: [] }),
       started_work_changes: () => structuredClone(told.changes),
       started_work_file: ({ path }) => structuredClone(told.files[String(path)]) ?? new Promise(() => undefined),
-      started_work_preview: ({ branch }) => ({
+      started_work_preview: ({ branch, message }) => ({
         is: "would", branch: branch ?? "new-task", folder: `${root}-worktrees/new-task`, leftOut: "nothing", problem: null,
+        reportRequest: /^\s*(\/|$)/.test(String(message)) ? null : reportRequest,
         from: { name: "origin/main", isRemote: true, commit: "a".repeat(40), committedAt: Date.now() - 3_600_000, fetchedAt: Date.now() - 60_000 },
       }),
       terminal_attach: ({ id, output: channel }) => {
@@ -750,7 +770,7 @@ export const setSessions = (page: Page, next: AgentSessionRow[]) =>
   page.evaluate((rows) => (window as unknown as { __workStatusSessions: (rows: unknown[]) => void }).__workStatusSessions(rows), next);
 
 /** What the reads of changes and of files answer from now on. */
-export const setTold = (page: Page, next: { changes?: StartedWorkChangesOutput; files?: Record<string, StartedWorkFileOutput> }) =>
+export const setTold = (page: Page, next: { changes?: StartedWorkChangesOutput; files?: Record<string, StartedWorkFileOutput>; ends?: TaskEnd[] }) =>
   page.evaluate((answers) => (window as unknown as { __workStatusTold: (answers: unknown) => void }).__workStatusTold(answers), next);
 
 /** How a message or a stop handed over ends; `never`: it stays under way. */

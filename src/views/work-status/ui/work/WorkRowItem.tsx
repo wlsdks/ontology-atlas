@@ -9,7 +9,10 @@ import { isAnsweredUnseen } from '../../model/work/task-asks';
 import { hasEnded } from '../../model/work/work-desk';
 import { useAskQuestion } from '../ask/ask-words';
 import type { ListRow } from '../sessions/list-layout';
+import { useRoundAge } from '../sessions/use-age';
 import { pageAsks } from './answer/page-asks';
+import { useRowWords } from './came/use-came-words';
+import type { RowCame } from './came/what-came';
 import { WaitAge } from './head/WaitingMark';
 import { Lines } from './Lines';
 import { askedCommandOf, glyphOf } from './row-line';
@@ -35,6 +38,8 @@ export interface WorkRowItemProps {
   spell: TaskSpell;
   /** What its open conversation says, ahead of what is read elsewhere. */
   stands: RowStanding | null;
+  /** What came of it when its agent last rested; `null` where something else comes first. */
+  came: RowCame | null;
   /** What its task changed, told once its agent has finished. */
   changes: TaskChangesRead | null;
   /** The stage beside the list offers Continue for it already. */
@@ -47,7 +52,7 @@ export interface WorkRowItemProps {
 }
 
 /** A task of the list, or an agent started elsewhere that waits: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, stands, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue }: WorkRowItemProps) {
+export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, stands, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const { session } = row;
   const task = row.kind === 'task' ? row.task : null;
@@ -56,8 +61,10 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
   const isWaitListed = waitsForPerson(session);
   const waits = stands ? stands.is === 'waits' : isWaitListed || ask !== null;
   const canGoOn = task !== null && !waits && !continuesThere && hasEnded(task) && task.canContinue && !runsElsewhere(task, session);
-  const isUnseen = task !== null && !hasEnded(task) && spell.doing === 'rests' && !spell.isReopened && session?.agent.state === 'finished';
-  const glyph = waits ? 'waits' : glyphOf(task, session, spell, stands);
+  const cameWords = useRowWords(came?.says ?? null, nowMs);
+  const isUnread = came?.isUnread === true;
+  const isUnseen = came ? isUnread : task !== null && !hasEnded(task) && spell.doing === 'rests' && !spell.isReopened && session?.agent.state === 'finished';
+  const glyph = waits ? 'waits' : (came?.glyph ?? glyphOf(task, session, spell, stands));
   const heardAskedAt = stands?.is === 'waits' ? stands.ask?.askedAt : null;
   const askedAtMs = !waits ? null : heardAskedAt ? Date.parse(heardAskedAt) : isWaitListed ? session.agent.ask!.sinceMs : ask?.askedAt ? Date.parse(ask.askedAt) : null;
   const line = useRef<HTMLLIElement>(null);
@@ -76,6 +83,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
       data-kind={row.kind}
       data-state={session?.agent.state}
       data-waits={waits || undefined}
+      data-unread={isUnread || undefined}
       className={cn('relative overflow-hidden transition-colors', chosen ? 'bg-[color:var(--color-overlay-3)]' : waits ? 'bg-[color:var(--color-amber-source-a06)] hover:bg-[color:var(--color-overlay-2)]' : 'hover:bg-[color:var(--color-overlay-2)]')}
     >
       <button
@@ -86,14 +94,14 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         onClick={onChoose}
         className={cn('grid min-h-12 w-full grid-cols-[0.875rem_minmax(0,1fr)_auto] content-start items-center gap-x-2.25 px-4 py-1.25 text-left', FOCUS_CLASS)}
       >
-        <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} /> : null}</span>
-        <span className={cn('truncate text-body-lg leading-body-lg', (chosen || waits) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
-        <span className="max-w-22 truncate text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : repository}</span>
+        <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>
+        <span className={cn('truncate text-body-lg leading-body-lg', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
+        <span className="max-w-22 truncate text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : repository}</span>
         <span className={cn('col-start-2 -col-end-1 min-w-0', canGoOn && 'pr-14')}>
           {isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-2">
-              <span className="min-w-0 flex-1"><TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} /></span>
-              {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' ? <Lines sum={changes.total} /> : null}
+              <span className="min-w-0 flex-1">{cameWords !== null ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
+              {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}
             </span>
           )}
         </span>
@@ -103,6 +111,15 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
       ) : null}
     </li>
   );
+}
+
+function RowAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
+  return useRoundAge(sinceMs, nowMs);
+}
+
+/** What came of the task, in the place and height of what its agent does. */
+function CameState({ says, isRed, isStrong }: { says: string; isRed: boolean; isStrong: boolean }) {
+  return <span data-testid="work-task-state" title={says} className={cn('block h-4 truncate text-label leading-label tabular-nums', isRed ? 'text-[color:var(--workshop-act-text)]' : isStrong ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>{says}</span>;
 }
 
 /** What a waiting agent asks: its whole command, the agent's own note of one that would not fit, or its question where no command is known. */

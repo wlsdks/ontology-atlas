@@ -17,6 +17,8 @@ import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { useLowDisk } from '../resources/use-low-disk';
 import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
+import { useRowWords } from './came/use-came-words';
+import { WhatCameBlock } from './came/WhatCameBlock';
 import { DiskShortLine } from './DiskShortLine';
 import { ElsewhereStage } from './ElsewhereStage';
 import { OpenFile } from './file/OpenFile';
@@ -37,7 +39,9 @@ import { useAgentTalk, useRowStanding } from './talk/use-agent-talk';
 import { TaskBox } from './TaskBox';
 import { TaskStage } from './TaskStage';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
+import { cameInRow } from './row-line';
 import { useTaskChanges } from './use-task-changes';
+import { useTaskEnds } from './use-task-ends';
 import { WorkList } from './WorkList';
 import { pageAsks } from './answer/page-asks';
 import { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
@@ -64,6 +68,7 @@ export interface UnusableFolder {
 /** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. */
 export default function WorkScreen({ monitor, notice, chooseRepository, onChooseFolder, unusable }: { monitor: Monitor; notice: ReactNode; chooseRepository: ReactNode; onChooseFolder: () => void; unusable?: UnusableFolder }) {
   const t = useTranslations('workStatus.startWork');
+  const tool = useTranslations('workStatus.tool');
   const placeWords = usePlaceWords();
   const desk = workDesk;
   const state = useSyncExternalStore(desk.subscribe, desk.read, desk.read);
@@ -163,6 +168,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const changesOf = useTaskChanges(monitor, work.rows, task);
   const { docs } = useOpenFolderManifest();
   const titles = useMemo(() => new Map(docs.map(({ slug, title }) => [slug, title])), [docs]);
+  const titleOf = (note: string) => titles.get(note) || note;
   const taskName = (id: string) => {
     const row = work.rows.find(({ key }) => key === id);
     return row ? nameOf(row) : null;
@@ -170,7 +176,6 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const { open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null);
   const plainInSight = task && stands.result ? shownPlainOf(task, state.shown)?.id : null;
   const ends = task ? plainTerminalsOf(task).filter(({ id }) => id !== plainInSight && !state.seenEnds.has(id)).map(programStateOf) : [];
-  const marks = useResultMarks(ends, task && changesOf(task), taskName);
   const showsMarks = !stands.result;
   const agentId = task && agentTerminalOf(task)?.id;
   const inSight = [agentId, plainInSight].filter((id) => id != null);
@@ -188,6 +193,16 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
     // Of the open task its conversation tells it first.
     return (row.key === task?.id ? heardStanding : null) ?? rowStandingApart(standings[agentTerminalOf(row.task)?.id ?? ''], openAsks);
   };
+  const { ends: cameOfTasks, settle } = useTaskEnds(state.tasks ?? [], standings);
+  const cameOf = (row: WorkRow) => {
+    if (row.kind !== 'task') return null;
+    const rowStands = standsOf(row);
+    const waits = rowStands ? rowStands.is === 'waits' : waitsForPerson(row.session) || openAsks.some((ask) => ask.task === row.key);
+    return cameInRow(row.task, cameOfTasks.get(row.key), { session: row.session, spell: spellOf(row), stands: rowStands, waits, isStopping: state.stopping.has(row.key) });
+  };
+  const cameHere = shown ? cameOf(shown) : null;
+  const unreadWords = useRowWords(cameHere?.isUnread ? cameHere.says : null, nowMs);
+  const marks = useResultMarks(unreadWords, ends, task && changesOf(task), taskName);
   const isInTalk = agentTalk.place === 'talk';
   const heardHere = agentTalk.offer === 'both' ? agentId : null;
   useEffect(() => {
@@ -231,6 +246,9 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
 
   const lost = task && lostPlaceOf(task);
   const takesOffBelow = task !== null && lost !== null && offersTakeOff(placeWords(task, lost));
+
+  const end = task && cameOfTasks.get(task.id);
+  const came = end ? <WhatCameBlock end={end} agentName={tool('claudeCode')} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
 
   if (unusable && !projects && !state.tasks?.length) return state.tasks === null ? unusable.unknown : unusable.withoutTasks;
   const columns = (
@@ -290,6 +308,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
             state={state}
             spellOf={spellOf}
             standsOf={standsOf}
+            cameOf={cameOf}
             repositoryOf={repositoryOf}
             changesOf={changesOf}
             nameOf={nameOf}
@@ -326,7 +345,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
                 <TaskBox boxKey={NEW_TASK} repositoryPath={monitor.root} projects={projects} unusable={unusable?.says} word={t('start')} presses={presses > 0 ? presses + 1 : Number(work.rows.length === 0)} desk={desk} state={state} nowMs={nowMs} />
               </section>
             ) : null}
-            {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} task={task} name={nameOf(shown!)} desk={desk} state={state} onLeave={leave} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={(note) => titles.get(note) || note} nowMs={nowMs} /> : null}
+            {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} came={came} task={task} name={nameOf(shown!)} desk={desk} state={state} onLeave={leave} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
           </div>
         </div>
       </div>
