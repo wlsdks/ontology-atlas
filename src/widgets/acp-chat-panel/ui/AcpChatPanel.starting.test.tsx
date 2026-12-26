@@ -452,7 +452,7 @@ it('shows only live agent-reported plan counts and labels denominator changes',a
  emit({jsonrpc:'2.0',method:'session/update',params:{update:{sessionUpdate:'plan',entries:[entry('completed'),entry(),entry()]}}});
  await waitFor(()=>expect(screen.getByTestId('acp-turn-progress')).toHaveTextContent('"done":1,"total":3'));
  emit({jsonrpc:'2.0',method:'session/update',params:{update:{sessionUpdate:'plan',entries:[entry('completed'),entry('completed')]}}});
- await waitFor(()=>expect(screen.getByTestId('acp-turn-progress')).toHaveTextContent('continuation.replanned'));
+ await waitFor(()=>expect(screen.getByTestId('acp-turn-progress')).toHaveTextContent('reportedPlan.replanned'));
  expect(screen.getByTestId('acp-turn-progress')).toHaveTextContent('"done":2,"total":2');
 });
 

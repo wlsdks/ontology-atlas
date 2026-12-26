@@ -1,4 +1,4 @@
-import type { GrayAreaNode, GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaNode, GrayAreaSnapshot } from './tauri-gray-area';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 
 export interface GrayAreaCandidate {

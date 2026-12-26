@@ -118,7 +118,7 @@
     "read": [
       {
         "file": "src/widgets/vault-agent-panel/model/approval-outcome.ts",
-        "sentence": "grayArea.sourceAccessRequired"
+        "sentence": "vaultAgentPanel.approval.codeFolderNotAllowed"
       }
     ],
     "why": "The held call was refused before it was sent, so the row counts as not written. The card says the app may not read the connected folder; asking the agent again would be refused again."

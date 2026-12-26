@@ -73,7 +73,7 @@ function MapScreen({ folder, investigates, opensBuiltIn }: { folder: string; inv
     acpRuntimeController: {
       chatMounted: hidden !== true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
       agentOpeningRequest: request, setAgentOpeningRequest: setRequest, acpRuntime: tool, acpRuntimes: TOOLS,
-      chooseAcpRuntime: (id: string) => setTool(TOOLS.find((one) => one.id === id)!), setAcpPresentationVisible: noop, investigationBasis: investigates ? { vaultPath: folder, sourceRoot: '/code' } : null,
+      chooseAcpRuntime: (id: string) => setTool(TOOLS.find((one) => one.id === id)!), setAcpPresentationVisible: noop, questionBasis: investigates ? { vaultPath: folder, sourceRoot: '/code' } : null,
     },
     homeWorkbenchController: { acpDockFrameOpen: !hidden, acpChatOpen: !hidden },
     topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleAcpMapIntent: noop },

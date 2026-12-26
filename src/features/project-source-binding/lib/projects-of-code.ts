@@ -1,7 +1,7 @@
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 
-import { askedProjectSource } from './project-source-scope';
+import { askedProjectSource } from '@/shared/lib/project-source/project-source-scope';
 
 /**
  * The projects a code folder may belong to, out of `projectSlugs`: the one whose documents name

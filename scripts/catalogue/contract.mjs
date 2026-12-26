@@ -67,7 +67,14 @@ function foldersWrittenBy(root, { operations }) {
 /** The domain whose generated file holds the operations of `domain`: itself, or the one whose test asks for its list. */
 export function writerOf(root, domain) {
   const others = existsSync(path.join(root, domain.operations, 'generated_types_tests.rs')) ? [] : domains(root);
-  return others.find((other) => foldersWrittenBy(root, other).slice(1).includes(domain.operations)) ?? domain;
+  return others.find((other) => foldersWrittenBy(root, other).slice(1).includes(domain.operations)) ?? featureOver(root, domain) ?? domain;
+}
+
+/** The feature of the app whose one file hands on the operations of the crate of its name. */
+function featureOver(root, { id, crate, contract }) {
+  const file = path.join(root, `${APP}/features/${id.replaceAll('-', '_')}.rs`);
+  if (contract || !existsSync(file)) return undefined;
+  return readFileSync(file, 'utf8').includes(`::${crate.replaceAll('-', '_')}::operations;`) ? feature(id) : undefined;
 }
 
 /** The words of a union of words: `'a' | 'b'`, `'a'` alone, or none in `never`. */

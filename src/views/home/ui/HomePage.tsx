@@ -1,7 +1,7 @@
 import { shouldSuppressGlobalShortcuts } from "../lib/keyboard/blocking-surface";
 import type { VaultAgentPrefill } from "../model/agent/agent-chat-door";
-import { useGrayAreaAsk } from "../model/gray-area/use-gray-area-ask";
-import { useTopologyGrayArea } from "../model/gray-area/use-topology-gray-area";
+import { useMapFeatures } from "../model/map-features/use-map-features";
+import { usePanelQuestion } from "../model/map-features/use-panel-question";
 import { useMapAnalysisChip } from "../model/map-readouts/use-map-analysis-chip";
 import { useFirstMapRun } from "../model/agent/use-first-map-run";
 import { useTopologyAgentActivity } from "../model/agent/use-topology-agent-activity";
@@ -463,14 +463,13 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   // The legend reports whether the coverage fact stands; when it does not, the folder popover carries it.
   const [coverageShown, setCoverageShown] = useState(true);
   const navigate = useNavigate({ from: "/$locale" });
-  const grayAreaAsk = useGrayAreaAsk(gitVaultPath, acpRuntimeController.setInvestigationBasis);
-  const grayArea = useTopologyGrayArea({
+  const panelQuestion = usePanelQuestion(gitVaultPath, acpRuntimeController.setQuestionBasis);
+  const mapFeatures = useMapFeatures({
     docs: topologyVaultReadModel.vault.manifest?.docs ?? [],
     nodes: topologyVaultReadModel.ontologyInsight?.nodes ?? [],
     selectedSlug: topologyVaultReadModel.selectedOntologyNode?.id ?? null,
     memberSlugs: topologyExplorationLenses.routedConstellation?.memberSlugs ?? null,
     vaultPath: gitVaultPath,
-    vaultHandle: topologyVaultReadModel.vault.handle,
     vaultLoaded: topologyVaultReadModel.vault.status === 'loaded',
     memberSetName: topologyExplorationLenses.routedConstellation?.name ?? null,
     routeState, setRouteState,
@@ -479,22 +478,23 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     scopeSearchOpen: ontologySearchOpen,
     runtime: acpRuntimeController.acpRuntime,
     busy: Boolean(topologyAgentActivity.acpLiveWork),
-    run: grayAreaAsk.run,
+    asked: panelQuestion,
     onOpenChat: openCodingAgent,
-    onEdit: (slug) => { askToWrite(slug); void navigate(docsVaultAddress({ slug })); },
+    onWrite: (slug) => { askToWrite(slug); void navigate(docsVaultAddress({ slug })); },
     onAddRelation: (sourceId, targetId) => topologyAuthoring.openMeaningEditor({ sourceId, targetId }),
-    onClosed: grayAreaAsk.forget,
-    onAnalyze: ({ text, shown, snapshot, projectUid, sourceRoot, guard, label, finding, answer }) => {
-      if (!gitVaultPath) return;
+    onClosed: panelQuestion.forget,
+    onAsk: (feature, { text, shown, label, title, refused, about, sourceRoot, stands, record }) => {
+      const runtimeId = acpRuntimeController.acpRuntime?.id;
+      if (!gitVaultPath || !runtimeId) return;
       const nonce = Date.now();
-      const basis = { nonce, vaultPath: gitVaultPath, text, snapshot, projectUid, sourceRoot, label, answer };
-      grayAreaAsk.begin(basis, finding);
-      acpRuntimeController.setInvestigationBasis(basis);
-      acpRuntimeController.setAgentOpeningRequest({ text, shown, nonce, scopeKey: JSON.stringify([gitVaultPath, 'meaning']), investigation: guard });
+      const basis = { nonce, vaultPath: gitVaultPath, text, sourceRoot, label, title, refused, record };
+      panelQuestion.begin(basis, { feature, about });
+      acpRuntimeController.setQuestionBasis(basis);
+      acpRuntimeController.setAgentOpeningRequest({ text, shown, nonce, scopeKey: JSON.stringify([gitVaultPath, 'meaning']), investigation: { runtimeId, revalidate: stands } });
     },
-    onPrepare: agentChatUsesRuntime || directProvider ? (text,subject,basis) => {
-      if(basis&&gitVaultPath)acpRuntimeController.setInvestigationBasis({nonce:Date.now(),vaultPath:gitVaultPath,text,...basis,label:subject});
-      setVaultAgentPrefill({text,nonce:Date.now(),context:{label:subject,vaultPath:gitVaultPath}}); openVaultAgent();
+    onDraft: agentChatUsesRuntime || directProvider ? ({ text, label, title, sourceRoot }) => {
+      if (sourceRoot !== null && gitVaultPath) acpRuntimeController.setQuestionBasis({ nonce: Date.now(), vaultPath: gitVaultPath, text, sourceRoot, label, title, refused: null, record: null });
+      setVaultAgentPrefill({ text, nonce: Date.now(), context: { label, title, vaultPath: gitVaultPath } }); openVaultAgent();
     } : undefined,
   });
   const topologyNavigationActions = useTopologyNavigationActions({
@@ -568,7 +568,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   useTopologyAssetPreload({ preloadedImageUrlsRef, selectedSlug, topologyGraphProjection });
   const topologyTurnCapture = useTopologyTurnCapture({
-    topologyVaultReadModel, investigationBasis: acpRuntimeController.investigationBasis,
+    topologyVaultReadModel, questionBasis: acpRuntimeController.questionBasis,
   });
   const mapRelationCaptions = useMapRelationCaptions({
     agentDockOpen: acpDockFrameOpen, topologyPreferences, topologyVaultReadModel,
@@ -615,7 +615,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             projectSourceReadiness={projectSourceReadiness}
             mapAnalysis={mapAnalysis}
             coverageHidden={!coverageShown}
-            grayAreaAction={grayArea.action}
+            featureActions={mapFeatures.actions}
             selectedDocumentAddress={datasheetModel?.documentAddress ?? null}
             routeState={routeState}
             setRouteState={setRouteState}
@@ -741,8 +741,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         <TitleBarDragStrip place="map" />
         <TopologyInspectorSurfaces
           topologyKeyboard={topologyKeyboard}
-          grayAreaOpen={grayArea.open}
-          grayAreaAction={grayArea.action}
+          featurePanelOpen={mapFeatures.open}
+          featureActions={mapFeatures.actions}
           projectsError={projectsError}
           heldProjectsError={heldProjectsError}
           renderProjects={renderProjects}
@@ -779,16 +779,16 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           setDocsDrawerOpen={setDocsDrawerOpen}
           topologyPreferences={topologyPreferences}
           topologyAuthoring={topologyAuthoring}
-          topologyNavigationActions={{ handleSelect: (id, options) => { grayArea.scopeChosen(id); topologyNavigationActions.handleSelect(id, options); } }}
+          topologyNavigationActions={{ handleSelect: (id, options) => { mapFeatures.scopeChosen(id); topologyNavigationActions.handleSelect(id, options); } }}
           topologyRouteControls={topologyRouteControls}
           onAskAgent={agentChatUsesRuntime || directProvider ? topologyAgentOrchestration.askAgentAboutMissingName : undefined}
         />
       </div>
-      {grayArea.inspector}
+      {mapFeatures.panel}
       <TopologyAgentDock
         firstMapReports={firstMap.reports}
-        grayAreaAsk={grayAreaAsk}
-        grayAreaOpen={grayArea.open}
+        panelQuestion={panelQuestion}
+        panelOpen={mapFeatures.open}
         vaultAgentPrefill={vaultAgentPrefill}
         chatSuggestions={chatSuggestions}
         routeState={routeState}

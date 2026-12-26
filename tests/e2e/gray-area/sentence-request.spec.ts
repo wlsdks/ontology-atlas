@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/features/gray-area/model/tauri-gray-area';
 import { waitForAnimationsDone } from '../settle';
 import evidence from './fixtures/storefront-evidence.json' with { type: 'json' };
 import { checkGrayArea, folderFiles, grayAreaPanel, installGrayAreaHarness, openChangedPage } from './harness';

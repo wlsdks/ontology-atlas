@@ -59,7 +59,7 @@ const dock = {
   acpRuntimeController: {
     chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
     agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: { id: 'claude-acp', label: 'Claude' }, acpRuntimes: [],
-    chooseAcpRuntime: noop, setAcpPresentationVisible: noop, investigationBasis: null,
+    chooseAcpRuntime: noop, setAcpPresentationVisible: noop, questionBasis: null,
   },
   homeWorkbenchController: { acpDockFrameOpen: true, acpChatOpen: true },
   topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleAcpMapIntent: noop },

@@ -1,5 +1,5 @@
 import type { RecordedAnalysis } from '@/shared/contract/vault';
-import type { GrayAreaSnapshot, GrayAreaWitness } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaSnapshot, GrayAreaWitness } from './tauri-gray-area';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import type { GrayAreaCandidate } from './candidates';
 

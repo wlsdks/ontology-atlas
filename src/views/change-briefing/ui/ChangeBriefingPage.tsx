@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, FolderGit2, RefreshCw, Settings2 } from 'lucide-react';
 import type { VaultDoc } from '@/entities/docs-vault';
-import { useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useLocalVaultActions, useLocalVaultState, useReviewMark, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { projectSlugsOfDocs } from '@/features/project-source-binding';
 import type { SchedulesRunnerValue } from '@/features/library-rounds';
-import { cutHistories, useReviewMark } from '@/features/vault-ontology';
+import { cutHistories } from '@/features/vault-ontology';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { Link } from '@/shared/ui/routing/link';
 import type { WhichLook } from '@/shared/contract/git-history';

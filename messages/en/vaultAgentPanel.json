@@ -103,7 +103,8 @@
     "callFailed": "No longer waiting to be applied. Ask the agent again.",
     "unconfirmed": "{count, plural, one {# change may or may not be written.} other {# changes may or may not be written.}}",
     "rowNotWritten": "Not written",
-    "rowUnconfirmed": "Maybe written"
+    "rowUnconfirmed": "Maybe written",
+    "codeFolderNotAllowed": "This app needs permission to read the connected code folder."
   },
   "construction": {
     "action": "Build from code",

@@ -23,7 +23,7 @@ function mapOpenedWith(agentActivityStatus: AgentActivityStatus) {
   const vault = { status: 'loaded', handle: {}, manifest: null, refresh, agentConfigStatus: null, agentActivityStatus };
   const options = {
     topologyVaultReadModel: { vault, gitVaultPath: '/folder', ontologyInsight: null, heldGraph: null, selectedOntologyNode: null },
-    acpRuntimeController: { acpRuntimeId: 'codex-acp', investigationBasis: null },
+    acpRuntimeController: { acpRuntimeId: 'codex-acp', questionBasis: null },
     topologyAuthoring: { agentServer: { launch: null }, acpTurnActivityFrame: null, setAcpTurnActivityFrame: vi.fn() },
   } as unknown as Options;
   return renderHook(() => useTopologyAgentActivity(options)).result.current;

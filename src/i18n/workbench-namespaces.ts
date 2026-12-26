@@ -20,7 +20,6 @@ export const LAYOUT_NAMESPACES = [
   'featuresMisc',
   'firstRun',
   'firstRunStarter',
-  'grayArea',
   'kinds',
   'leaveQuestion',
   'library',
