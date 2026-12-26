@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { TalkView } from '@/shared/contract/task-asks';
 
 import failures from '../../../../messages/en/failures.json';
-import talkBox from '../messages/en/talkBox.json';
+import talkBox from '../../../../messages/en/talkBox.json';
 import type { BoxNotice, TalkBoxState } from '../model/talk-boxes';
 import { MessagesUnderWay } from './MessagesUnderWay';
 import { TalkBox } from './TalkBox';

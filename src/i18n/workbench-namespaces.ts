@@ -101,7 +101,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/teach': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta', 'teachAi'],
   '/$locale/_app/today': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/topology': MAP_NAMESPACES,
-  '/$locale/_app/work-status': ['atlasGit', 'codeFolder', 'metadata', 'previewStage', 'terminal', 'vaultWidgets', 'workStatus'],
+  '/$locale/_app/work-status': ['atlasGit', 'codeFolder', 'metadata', 'previewStage', 'talkBox', 'terminal', 'vaultWidgets', 'workStatus'],
 } as const satisfies Record<string, readonly string[]>;
 
 /** The layout's namespaces and those of every screen among the matched routes. */

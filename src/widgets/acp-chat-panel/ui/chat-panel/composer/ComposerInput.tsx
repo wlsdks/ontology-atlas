@@ -1,6 +1,7 @@
 import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from 'react';
 
 import type { AcpSlashCommand } from '@/features/acp-session';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { ComposerText } from '@/shared/ui/agent-dock/chat-composer';
 
 import type { ChatT } from '../chat-panel-props';
@@ -44,7 +45,7 @@ export function ComposerInput({
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       const step = e.key === 'ArrowDown' ? 1 : -1;
       slash.setActive((previous) => (previous + step + slash.matches.length) % slash.matches.length);
-    } else if (e.key === 'Enter' && !e.shiftKey) {
+    } else if (e.key === 'Enter' && !e.shiftKey && !isImeComposing(e)) {
       slash.choose(slash.matches[slash.activeIndex]?.name ?? slash.matches[0].name);
     } else if (e.key === 'Escape') {
       slash.setDismissed(true);
