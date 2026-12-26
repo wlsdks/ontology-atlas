@@ -1,0 +1,408 @@
+use std::sync::Arc;
+
+use agent_talk::{Brief, Ended, Helper, ItemKey, Step, StepState, Wanted, Written};
+use atlas_contract::{Count, Moment, wire};
+
+use crate::limits::{LINE_BYTES_AT_ONCE, LINES_AT_ONCE, TALK_TURNS};
+
+/// A conversation as it is now: every [`TalkChange`] taken in its order.
+#[wire(output)]
+#[derive(Clone, PartialEq, Eq)]
+pub struct TalkView {
+    pub hears: Hears,
+    pub last_heard_at: Option<Moment>,
+    pub stands: TalkStanding,
+    /// The last is the one that is open, or was last.
+    pub turns: Vec<TalkTurn>,
+    /// Whether something was said before that was never heard here.
+    pub has_unheard_past: bool,
+    /// How many earlier lines were heard and are held no more.
+    pub let_go: Count,
+    /// How many of those that are held come before these, and can be asked for.
+    pub earlier: Count,
+    /// In the order they were said.
+    pub lines: Vec<TalkLine>,
+    /// The question that came first, first.
+    pub asks: Vec<OpenAsk>,
+}
+
+/// How long ago it was heard says nothing: an agent may think for minutes without a word.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hears {
+    NotYet,
+    Yes,
+    /// The agent told something in a form Atlas does not know, so more may be missing.
+    Unreadable,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TalkStanding {
+    /// No turn was heard of yet.
+    NoTurn,
+    Works,
+    Asks,
+    /// The agent asks for something that only its own place can answer.
+    AsksElsewhere,
+    Answered,
+    Stopped,
+    /// The last turn is over and nothing told how.
+    Unknown,
+    /// The agent is gone.
+    Ended,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TalkTurn {
+    pub id: ItemKey,
+    pub started_at: Option<Moment>,
+    pub ended_at: Option<Moment>,
+    pub ended: Option<Ended>,
+    /// What its steps say they changed. Git may count otherwise.
+    pub files: Count,
+    pub added: Count,
+    pub removed: Count,
+    /// How many of those steps do not say how many lines.
+    pub uncounted: Count,
+}
+
+#[wire(output)]
+#[derive(Clone, PartialEq, Eq)]
+pub struct TalkLine {
+    pub id: ItemKey,
+    pub turn: Option<ItemKey>,
+    pub said_at: Option<Moment>,
+    pub body: LineBody,
+}
+
+#[wire(output)]
+#[derive(Clone, PartialEq, Eq)]
+pub enum LineBody {
+    /// Of no turn while it waits for the agent.
+    Person {
+        text: String,
+        written: Written,
+    },
+    Words {
+        text: String,
+        heard: HowHeard,
+    },
+    Step {
+        step: Step,
+        state: StepState,
+        ended_at: Option<Moment>,
+        returned: Returned,
+    },
+    /// A question that is over, where it was asked.
+    Answer {
+        step: Option<ItemKey>,
+        helper: Option<Helper>,
+        asked: Brief,
+        answer: AnswerGiven,
+    },
+    /// Something was said or done after `since_at` and before this line, and was not heard.
+    Gap {
+        since_at: Option<Moment>,
+    },
+}
+
+/// How much of a message was heard, whose text is Markdown.
+#[wire(output)]
+#[derive(Clone, PartialEq, Eq)]
+pub enum HowHeard {
+    Growing,
+    Whole,
+    /// Its turn is over. After the text a part is missing, or was never said.
+    NotWhole {
+        /// What was heard behind each missing part.
+        behind: Vec<String>,
+    },
+}
+
+#[wire(output)]
+#[derive(Clone, PartialEq, Eq)]
+pub enum AnswerGiven {
+    Allowed,
+    Refused {
+        reason: String,
+    },
+    Chose {
+        picked: Vec<Vec<String>>,
+    },
+    /// Where the agent itself asks. Which answer is not known.
+    Elsewhere,
+    /// An answer was sent, and nothing tells whether it arrived.
+    Unknown,
+}
+
+/// Whether what a step gave back can be asked for.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Returned {
+    /// It has not ended, or nothing was told.
+    Nothing,
+    Kept,
+    /// Newer ones took its place.
+    LetGo,
+}
+
+/// A question that waits for the person, as it was asked.
+#[wire(output)]
+#[derive(Clone, PartialEq, Eq)]
+pub struct OpenAsk {
+    pub id: ItemKey,
+    pub asked_at: Option<Moment>,
+    pub answerable: Answerable,
+    pub step: Option<ItemKey>,
+    pub helper: Option<Helper>,
+    /// The whole path of the folder the agent works in, where that is not in the conversation's.
+    pub elsewhere: Option<String>,
+    pub what: Arc<Wanted>,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Answerable {
+    Here,
+    /// Only where the agent itself asks.
+    Elsewhere,
+}
+
+#[wire(output)]
+#[derive(Clone, PartialEq, Eq)]
+pub enum TalkChange {
+    /// The line stands right before that of the id `before`, or is the last. Where a reader has no such
+    /// line, this one is among the earlier ones.
+    Added {
+        before: Option<ItemKey>,
+        line: TalkLine,
+    },
+    /// These words follow those of the line.
+    Grew {
+        id: ItemKey,
+        text: String,
+    },
+    /// The line of the same id is this now, in the same place.
+    Became {
+        line: TalkLine,
+    },
+    StepBecame {
+        id: ItemKey,
+        state: StepState,
+        ended_at: Option<Moment>,
+        returned: Returned,
+    },
+    /// The first `many` of all lines are held no more, the earlier ones first.
+    LetGo {
+        many: Count,
+    },
+    /// Takes the place of the turn of the same id, or stands where it started.
+    Turned {
+        turn: TalkTurn,
+    },
+    Asked {
+        ask: OpenAsk,
+    },
+    AskOver {
+        id: ItemKey,
+    },
+    Stands {
+        stands: TalkStanding,
+    },
+    Heard {
+        hears: Hears,
+        last_heard_at: Option<Moment>,
+    },
+    HasUnheardPast,
+}
+
+impl TalkView {
+    pub(super) fn new() -> Self {
+        Self {
+            hears: Hears::NotYet,
+            last_heard_at: None,
+            stands: TalkStanding::NoTurn,
+            turns: Vec::new(),
+            has_unheard_past: false,
+            let_go: Count::default(),
+            earlier: Count::default(),
+            lines: Vec::new(),
+            asks: Vec::new(),
+        }
+    }
+
+    pub fn take(&mut self, change: TalkChange) {
+        match change {
+            TalkChange::Added { before, line } => {
+                let place = before.map_or(Some(self.lines.len()), |id| self.place(&id));
+                match place {
+                    Some(place) => self.lines.insert(place, line),
+                    None => self.earlier = more(self.earlier, 1),
+                }
+            }
+            TalkChange::Grew { id, text: more } => {
+                if let Some(LineBody::Words { text, .. }) = self.body(&id) {
+                    text.push_str(&more);
+                }
+            }
+            TalkChange::Became { line: now } => {
+                if let Some(place) = self.place(&now.id)
+                    && let Some(line) = self.lines.get_mut(place)
+                {
+                    *line = now;
+                }
+            }
+            TalkChange::StepBecame {
+                id,
+                state: now,
+                ended_at: at,
+                returned: gave,
+            } => {
+                if let Some(LineBody::Step {
+                    state,
+                    ended_at,
+                    returned,
+                    ..
+                }) = self.body(&id)
+                {
+                    (*state, *ended_at, *returned) = (now, at, gave);
+                }
+            }
+            TalkChange::LetGo { many } => {
+                let (many, earlier) = (many.get(), self.earlier.get());
+                self.let_go = more(self.let_go, many);
+                self.earlier = Count::of(earlier.saturating_sub(many));
+                let here = index(many.saturating_sub(earlier));
+                self.lines.drain(..here.min(self.lines.len()));
+            }
+            TalkChange::Turned { turn } => self.turned(turn),
+            TalkChange::Asked { ask } => self.asks.push(ask),
+            TalkChange::AskOver { id } => self.asks.retain(|ask| ask.id != id),
+            TalkChange::Stands { stands } => self.stands = stands,
+            TalkChange::Heard {
+                hears,
+                last_heard_at,
+            } => (self.hears, self.last_heard_at) = (hears, last_heard_at),
+            TalkChange::HasUnheardPast => self.has_unheard_past = true,
+        }
+    }
+
+    fn turned(&mut self, now: TalkTurn) {
+        if let Some(turn) = self.turns.iter_mut().rfind(|turn| turn.id == now.id) {
+            *turn = now;
+            return;
+        }
+        let mut turns = self.turns.iter();
+        let before = turns.rposition(|turn| turn.started_at <= now.started_at);
+        self.turns.insert(before.map_or(0, |place| place + 1), now);
+        if self.turns.len() > TALK_TURNS {
+            self.turns.remove(0);
+        }
+    }
+
+    /// From the newest, as nearly every change is of one of the last lines.
+    fn place(&self, id: &ItemKey) -> Option<usize> {
+        self.lines.iter().rposition(|line| line.id == *id)
+    }
+
+    fn body(&mut self, id: &ItemKey) -> Option<&mut LineBody> {
+        let place = self.place(id)?;
+        self.lines.get_mut(place).map(|line| &mut line.body)
+    }
+
+    /// Leaves as many of the newest lines as one snapshot tells, with the turns they are of. The rest
+    /// count as earlier.
+    pub fn keep_newest(&mut self) {
+        let over = self.lines.len() - fitting(self.lines.iter().rev());
+        if over == 0 {
+            return;
+        }
+        self.lines.drain(..over);
+        self.earlier = more(self.earlier, over as u64);
+        self.turns = turns_of(&self.lines, &self.turns);
+    }
+
+    /// The newest of the lines before that of `id`. `None` where that is not held.
+    pub fn before(&self, id: &str) -> Option<EarlierLines> {
+        let end = self.lines.iter().rposition(|line| line.id.as_str() == id)?;
+        let lines = self.lines.get(..end)?;
+        let from = end - fitting(lines.iter().rev());
+        let lines = lines.get(from..)?.to_vec();
+        Some(EarlierLines {
+            turns: turns_of(&lines, &self.turns),
+            earlier: Count::of(from as u64),
+            lines,
+        })
+    }
+}
+
+/// Part of a conversation, before what a reader has.
+#[wire(output)]
+#[derive(Clone, PartialEq, Eq)]
+pub struct EarlierLines {
+    pub lines: Vec<TalkLine>,
+    pub turns: Vec<TalkTurn>,
+    /// How many are held before these.
+    pub earlier: Count,
+}
+
+/// How many of `lines` go at once. The first goes however long it is.
+fn fitting<'a>(lines: impl Iterator<Item = &'a TalkLine>) -> usize {
+    let mut bytes = 0;
+    let fits = lines.take(LINES_AT_ONCE).take_while(|line| {
+        let is_first = bytes == 0;
+        bytes += line.bytes();
+        is_first || bytes <= LINE_BYTES_AT_ONCE
+    });
+    fits.count()
+}
+
+/// The last turn as well, which says how the conversation stands.
+fn turns_of(lines: &[TalkLine], turns: &[TalkTurn]) -> Vec<TalkTurn> {
+    let is_of_a_line = |turn: &TalkTurn| {
+        lines
+            .iter()
+            .any(|line| line.turn.as_ref() == Some(&turn.id))
+    };
+    let first = turns.iter().position(is_of_a_line);
+    let first = first.unwrap_or_else(|| turns.len().saturating_sub(1));
+    turns.get(first..).unwrap_or_default().to_vec()
+}
+
+impl TalkLine {
+    /// About as many as it is written in.
+    fn bytes(&self) -> usize {
+        const NAMES_AND_TIMES: usize = 300;
+        let texts = match &self.body {
+            LineBody::Person { text, .. } => text.len(),
+            LineBody::Words { text, heard } => {
+                let behind = match heard {
+                    HowHeard::NotWhole { behind } => behind.iter().map(String::len).sum(),
+                    HowHeard::Growing | HowHeard::Whole => 0,
+                };
+                text.len() + behind
+            }
+            LineBody::Step { step, .. } => step.bytes(),
+            LineBody::Answer { asked, answer, .. } => {
+                let said = match answer {
+                    AnswerGiven::Refused { reason } => reason.len(),
+                    AnswerGiven::Chose { picked } => picked.iter().flatten().map(String::len).sum(),
+                    AnswerGiven::Allowed | AnswerGiven::Elsewhere | AnswerGiven::Unknown => 0,
+                };
+                said + asked.bytes()
+            }
+            LineBody::Gap { .. } => 0,
+        };
+        NAMES_AND_TIMES + texts
+    }
+}
+
+fn more(count: Count, by: u64) -> Count {
+    Count::of(count.get().saturating_add(by))
+}
+
+fn index(place: u64) -> usize {
+    usize::try_from(place).unwrap_or(usize::MAX)
+}

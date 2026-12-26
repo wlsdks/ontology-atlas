@@ -3,10 +3,9 @@
 use std::path::Path;
 
 use agent_accounts::Account;
-use terminal_host::asks::AsksChanged;
 use terminal_host::{
     ClaudeStart, Kind, Listed, MOST_TERMINALS, Opening, Program, Refusal as HostRefusal, Size,
-    State, StatusLine, Terminals,
+    State, StatusLine, TellTalk, Terminals,
 };
 use uuid::Uuid;
 
@@ -23,11 +22,11 @@ pub(crate) struct At<'a> {
     pub(crate) account: Option<&'a Account>,
 }
 
-/// Whom Claude Code tells how much of the plan is used, and what it asks.
+/// Whom Claude Code tells how much of the plan is used, and what it says.
 #[derive(Default)]
 pub(crate) struct Told {
     pub(crate) status_line: Option<StatusLine>,
-    pub(crate) asks: Option<AsksChanged>,
+    pub(crate) talk: Option<TellTalk>,
 }
 
 /// What Claude Code is started for.
@@ -131,7 +130,7 @@ fn open(
         program,
         account: place.account.map(|account| account.folder.clone().into()),
         status_line: told.status_line,
-        asks: told.asks,
+        talk: told.talk,
     };
     host.open(opening).map_err(|refusal| match refusal {
         HostRefusal::TooMany => UnopenedAgent::TooManyTerminals {

@@ -1,0 +1,577 @@
+use std::sync::Arc;
+use std::time::Instant;
+
+use agent_talk::{
+    AnsweredAt, Answers, AskedQuestion, Brief, Does, Ended, LastWords, Leave, LineCount, Order,
+    PartPlace, RightToAnswer, Wanted,
+};
+use atlas_contract::Count;
+
+use super::*;
+
+/// A talk whose agent says one word a second, and a reader who only ever took the changes.
+struct Scene {
+    talk: Talk,
+    begins: Instant,
+    clock: u64,
+    reader: TalkView,
+}
+
+const fn can() -> Can {
+    Can {
+        answers: Answers::HereOrElsewhere,
+    }
+}
+
+fn key(name: &str) -> ItemKey {
+    ItemKey::new(name)
+}
+
+fn scene() -> Scene {
+    let talk = Talk::new(can());
+    let reader = talk.view().clone();
+    let mut scene = Scene {
+        talk,
+        begins: a_moment(),
+        clock: 0,
+        reader,
+    };
+    scene.hear(Said::Open(Earlier::Nothing));
+    scene
+}
+
+impl Scene {
+    fn hear(&mut self, said: Said) {
+        self.clock += 1;
+        self.hear_at(self.clock, said);
+    }
+
+    fn hear_at(&mut self, second: u64, said: Said) {
+        let at = SaidAt::epoch_micros(second * 1_000_000);
+        self.talk.hear(Heard { at, said }, self.begins);
+        self.read_on();
+    }
+
+    fn read_on(&mut self) {
+        for change in self.talk.changes() {
+            self.reader.take(change);
+        }
+        assert!(
+            self.reader == *self.talk.view(),
+            "a reader saw another talk"
+        );
+    }
+
+    fn last_words_never_come(&mut self) {
+        let until = self
+            .talk
+            .waits_until()
+            .expect("it waits for the last words");
+        self.talk.pass_time(until);
+        self.read_on();
+    }
+
+    /// The lines as text a test can compare. Only a test prints them.
+    fn lines(&self) -> Vec<String> {
+        let lines = self.talk.view().lines.iter();
+        lines.map(|line| shown(&line.body)).collect()
+    }
+
+    fn stands(&self) -> TalkStanding {
+        self.talk.view().stands
+    }
+
+    fn turn(&mut self, turn: &str) {
+        self.hear(works(turn));
+    }
+}
+
+fn shown(body: &LineBody) -> String {
+    match body {
+        LineBody::Person { text, .. } => format!("person: {text}"),
+        LineBody::Words { text, heard } => match heard {
+            HowHeard::Growing => format!("agent…: {text}"),
+            HowHeard::Whole => format!("agent: {text}"),
+            HowHeard::NotWhole { behind } => format!("agent?: {text} | {}", behind.join(" | ")),
+        },
+        LineBody::Step { step, state, .. } => format!("step: {} {state:?}", step.tool),
+        LineBody::Answer { answer, .. } => match answer {
+            AnswerGiven::Allowed => "allowed".into(),
+            AnswerGiven::Refused { reason } => format!("refused: {reason}"),
+            AnswerGiven::Chose { picked } => format!("chose: {picked:?}"),
+            AnswerGiven::Elsewhere => "answered elsewhere".into(),
+            AnswerGiven::Unknown => "answer unknown".into(),
+        },
+        LineBody::Gap { .. } => "gap".into(),
+    }
+}
+
+fn works(turn: &str) -> Said {
+    Said::Works { turn: key(turn) }
+}
+
+fn person(of: &str, text: &str) -> Said {
+    Said::Person {
+        of: key(of),
+        turn: Some(key(of)),
+        text: text.into(),
+        written: Written::Elsewhere,
+    }
+}
+
+fn words(turn: &str, of: &str, number: u32, place: PartPlace, text: &str) -> Said {
+    Said::Words {
+        of: key(of),
+        turn: key(turn),
+        part: Part { number, place },
+        text: text.into(),
+    }
+}
+
+fn change(tool: &str, file: &str, lines: Option<(u64, u64)>) -> Step {
+    Step {
+        tool: tool.into(),
+        does: Does::Change,
+        files: vec![file.into()],
+        command: None,
+        description: None,
+        changed: lines.map(|(added, removed)| LineCount {
+            added: Count::of(added),
+            removed: Count::of(removed),
+        }),
+        helper: None,
+    }
+}
+
+fn step(turn: &str, of: &str, what: Option<Step>, state: StepState) -> Said {
+    Said::Step {
+        of: key(of),
+        turn: key(turn),
+        what,
+        state,
+        detail: StepDetail {
+            given: None,
+            returned: is_told(state).then(|| "out".to_owned()),
+        },
+    }
+}
+
+fn rests(turn: &str, reads: &str) -> Said {
+    Said::Rests {
+        turn: key(turn),
+        how: Ended::Whole,
+        last: LastWords::Read(reads.into()),
+        runs_on: RunsOn::Nothing,
+    }
+}
+
+fn asks(id: &str) -> Said {
+    Said::Asks(Ask {
+        answered: AnsweredAt::Here(RightToAnswer::of(key(id))),
+        step: Some(key("s1")),
+        helper: None,
+        elsewhere: None,
+        what: Arc::new(Wanted::Plan { plan: "1.".into() }),
+        brief: Brief::Plan { plan: "1.".into() },
+    })
+}
+
+fn over(ask: &str, how: AskEnd) -> Said {
+    Said::AskOver { ask: key(ask), how }
+}
+
+struct Noted;
+
+#[expect(clippy::disallowed_methods, reason = "any moment, held still")]
+fn a_moment() -> Instant {
+    Instant::now()
+}
+
+#[test]
+fn a_word_said_twice_changes_nothing() {
+    let said: [fn() -> Said; 9] = [
+        || works("t1"),
+        || person("t1", "Count them"),
+        || words("t1", "m1", 0, PartPlace::Within, "One "),
+        || words("t1", "m1", 1, PartPlace::Last, "moment."),
+        || {
+            step(
+                "t1",
+                "s1",
+                Some(change("Write", "a", Some((3, 1)))),
+                StepState::Runs,
+            )
+        },
+        || asks("a1"),
+        || over("a1", AskEnd::Elsewhere),
+        || step("t1", "s1", None, StepState::Done),
+        || rests("t1", "One moment."),
+    ];
+    let mut once = scene();
+    let mut twice = scene();
+    for (second, word) in (2..).zip(said) {
+        once.hear_at(second, word());
+        twice.hear_at(second, word());
+        let before = twice.talk.view().clone();
+        twice.hear_at(second, word());
+        assert!(before == *twice.talk.view(), "word {second} said twice");
+    }
+    assert_eq!(once.lines(), twice.lines());
+    assert_eq!(
+        once.lines(),
+        [
+            "person: Count them",
+            "agent: One moment.",
+            "step: Write Done",
+            "answered elsewhere",
+        ]
+    );
+    assert_eq!(once.stands(), TalkStanding::Answered);
+}
+
+#[test]
+fn parts_stand_in_their_order_and_a_missing_one_is_shown_as_missing() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(words("t1", "m1", 0, PartPlace::Within, "a"));
+    scene.hear(words("t1", "m1", 2, PartPlace::Within, "c"));
+    assert_eq!(scene.lines(), ["agent…: a"]);
+    scene.hear(words("t1", "m1", 4, PartPlace::Last, "e"));
+    scene.hear(Said::Rests {
+        turn: key("t1"),
+        how: Ended::NotTold,
+        last: LastWords::NotTold,
+        runs_on: RunsOn::Nothing,
+    });
+    assert_eq!(scene.lines(), ["agent?: a | c | e"]);
+    scene.hear(words("t1", "m1", 1, PartPlace::Within, "b"));
+    assert_eq!(scene.lines(), ["agent?: abc | e"]);
+    scene.hear(words("t1", "m1", 3, PartPlace::Within, "d"));
+    assert_eq!(scene.lines(), ["agent: abcde"]);
+}
+
+#[test]
+fn a_lost_end_never_reads_as_finished() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(step(
+        "t1",
+        "s1",
+        Some(change("Write", "a", None)),
+        StepState::Runs,
+    ));
+    scene.hear(works("t2"));
+    scene.hear(words("t2", "m2", 0, PartPlace::Within, "Then"));
+    let first = &scene.talk.view().turns[0];
+    assert_eq!(first.ended, Some(Ended::NotTold));
+    assert_eq!(scene.stands(), TalkStanding::Works);
+    scene.hear(Said::Gone);
+    assert_eq!(scene.stands(), TalkStanding::Ended);
+    assert_eq!(scene.lines(), ["step: Write NotTold", "agent?: Then | "]);
+    let last = scene.talk.view().turns.last().expect("a turn");
+    assert_eq!(last.ended, Some(Ended::NotTold));
+}
+
+#[test]
+fn the_last_words_may_come_after_the_end_and_stand_once() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(words("t1", "m1", 0, PartPlace::Within, "Three.\n"));
+    scene.hear(rests("t1", "Three.\nWritten."));
+    assert_eq!(scene.stands(), TalkStanding::Works);
+    scene.hear(words("t1", "m1", 1, PartPlace::Last, "Written."));
+    assert_eq!(scene.lines(), ["agent: Three.\nWritten."]);
+    assert_eq!(scene.stands(), TalkStanding::Answered);
+}
+
+#[test]
+fn last_words_that_never_come_read_as_the_end_told_them() {
+    for begun in [None, Some("Three.\n")] {
+        let mut scene = scene();
+        scene.turn("t1");
+        if let Some(begun) = begun {
+            scene.hear(words("t1", "m1", 0, PartPlace::Within, begun));
+        }
+        scene.hear(rests("t1", "Three.\nWritten."));
+        scene.last_words_never_come();
+        assert_eq!(scene.lines(), ["agent: Three.\nWritten."]);
+        assert_eq!(scene.stands(), TalkStanding::Answered);
+        scene.hear(words("t1", "m1", 1, PartPlace::Last, "Written."));
+        assert_eq!(scene.lines(), ["agent: Three.\nWritten."], "{begun:?}");
+    }
+}
+
+#[test]
+fn a_line_heard_late_stands_where_it_was_said() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear_at(10, words("t1", "m1", 0, PartPlace::Last, "Three."));
+    scene.hear_at(5, person("t1", "How many?"));
+    scene.hear_at(
+        8,
+        step("t1", "s1", Some(change("Edit", "a", None)), StepState::Done),
+    );
+    assert_eq!(
+        scene.lines(),
+        ["person: How many?", "step: Edit Done", "agent: Three."]
+    );
+}
+
+#[test]
+fn a_lost_report_leaves_one_gap_that_what_was_missed_may_fill() {
+    let missed = |of: &str| Said::Missed {
+        of: key(of),
+        why: WhyMissed::Lost,
+    };
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(missed("t1"));
+    scene.hear(missed("x"));
+    assert_eq!(scene.lines(), ["gap"]);
+    scene.hear(person("t1", "How many?"));
+    assert_eq!(scene.lines(), ["person: How many?"]);
+    assert_eq!(scene.talk.view().hears, Hears::Yes);
+    scene.hear(Said::Missed {
+        of: key("y"),
+        why: WhyMissed::Unreadable,
+    });
+    scene.turn("t2");
+    assert_eq!(scene.talk.view().hears, Hears::Unreadable);
+    scene.hear(Said::Open(Earlier::NotHeard));
+    assert_eq!(scene.talk.view().hears, Hears::Yes);
+}
+
+#[test]
+fn an_answer_is_taken_once_and_stays_where_it_was_asked() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(asks("a1"));
+    assert_eq!(scene.stands(), TalkStanding::Asks);
+    let wrong = Leave::Choice { picked: vec![] };
+    let refused = scene.talk.let_go("a1", wrong, Noted).err();
+    assert_eq!(refused, Some(NotAnswered::DoesNotFit));
+    let order = scene.talk.let_go("a1", Leave::Once, Noted);
+    let Ok(Order::LetGo { right, .. }) = order else {
+        panic!("the leave was not taken");
+    };
+    assert_eq!(right.ask().as_str(), "a1");
+    let again = scene.talk.let_go("a1", Leave::Once, Noted).err();
+    assert_eq!(again, Some(NotAnswered::NotWaiting));
+    let refusal = scene.talk.refuse::<Noted>("a1", "no".into()).err();
+    assert_eq!(refusal, Some(NotAnswered::NotWaiting));
+    scene.read_on();
+    assert_eq!(scene.stands(), TalkStanding::Works);
+    scene.hear(words("t1", "m1", 0, PartPlace::Last, "Going on."));
+    scene.hear(over("a1", AskEnd::Answered));
+    assert_eq!(scene.lines(), ["allowed", "agent: Going on."]);
+    scene.hear(asks("a1"));
+    assert!(scene.talk.view().asks.is_empty());
+}
+
+#[test]
+fn a_question_answered_elsewhere_never_says_how() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(asks("a1"));
+    let sent = scene.talk.refuse::<Noted>("a1", "no".into());
+    assert!(sent.is_ok());
+    scene.hear(over("a1", AskEnd::Elsewhere));
+    scene.hear(asks("a2"));
+    scene.hear(rests("t1", ""));
+    assert_eq!(scene.lines(), ["answered elsewhere", "answered elsewhere"]);
+    scene.turn("t2");
+    scene.hear(asks("a3"));
+    let sent = scene.talk.refuse::<Noted>("a3", "no".into());
+    assert!(sent.is_ok());
+    scene.hear(over("a3", AskEnd::Unknown));
+    assert_eq!(
+        scene.lines().last().map(String::as_str),
+        Some("answer unknown")
+    );
+}
+
+#[test]
+fn a_question_that_only_the_agents_place_can_answer_takes_none_here() {
+    let mut scene = scene();
+    scene.turn("t1");
+    let Said::Asks(ask) = asks("a1") else {
+        return;
+    };
+    scene.hear(Said::Asks(Ask {
+        answered: AnsweredAt::Elsewhere(key("a1")),
+        ..ask
+    }));
+    assert_eq!(scene.stands(), TalkStanding::AsksElsewhere);
+    let answer = scene.talk.let_go("a1", Leave::Once, Noted).err();
+    assert_eq!(answer, Some(NotAnswered::NotWaiting));
+}
+
+#[test]
+fn a_turn_counts_what_its_finished_changes_say() {
+    let mut scene = scene();
+    scene.turn("t1");
+    let all = [
+        ("s1", change("Edit", "a", Some((3, 1))), StepState::Done),
+        ("s2", change("Edit", "a", Some((2, 0))), StepState::Done),
+        ("s3", change("Notebook", "b", None), StepState::Done),
+        ("s4", change("Edit", "c", Some((9, 9))), StepState::Failed),
+    ];
+    for (of, what, state) in all {
+        scene.hear(step("t1", of, Some(what), StepState::Runs));
+        scene.hear(step("t1", of, None, state));
+    }
+    let turn = &scene.talk.view().turns[0];
+    let counts = [turn.files, turn.added, turn.removed, turn.uncounted].map(Count::get);
+    assert_eq!(counts, [2, 5, 1, 1]);
+}
+
+#[test]
+fn the_oldest_lines_go_and_their_number_stays() {
+    use crate::limits::{TALK_LINES, TALK_LINES_LET_GO};
+    let mut scene = scene();
+    for number in 0..TALK_LINES + TALK_LINES_LET_GO {
+        let of = format!("t{number}");
+        scene.hear(person(&of, &of));
+    }
+    let view = scene.talk.view();
+    assert_eq!(view.lines.len(), TALK_LINES);
+    assert_eq!(view.let_go.get(), TALK_LINES_LET_GO as u64);
+    scene.hear_at(2, person("late", "late"));
+    assert_eq!(scene.talk.view().lines.len(), TALK_LINES);
+}
+
+#[test]
+fn a_choice_takes_a_pick_for_each_question() {
+    let question = AskedQuestion {
+        text: "Which?".into(),
+        takes_several: false,
+        options: Vec::new(),
+    };
+    let questions = vec![question];
+    let mut scene = scene();
+    scene.turn("t1");
+    let Said::Asks(ask) = asks("a1") else {
+        return;
+    };
+    scene.hear(Said::Asks(Ask {
+        what: Arc::new(Wanted::Choice {
+            questions: questions.clone(),
+        }),
+        brief: Brief::Choice { questions },
+        ..ask
+    }));
+    let once = scene.talk.let_go("a1", Leave::Once, Noted).err();
+    assert_eq!(once, Some(NotAnswered::DoesNotFit));
+    let picked = vec![vec!["Red".to_owned()]];
+    assert!(
+        scene
+            .talk
+            .let_go("a1", Leave::Choice { picked }, Noted)
+            .is_ok()
+    );
+    scene.hear(over("a1", AskEnd::Answered));
+    assert_eq!(scene.lines(), [r#"chose: [["Red"]]"#]);
+}
+
+#[test]
+fn it_waits_only_for_last_words() {
+    let mut scene = scene();
+    scene.turn("t1");
+    assert!(scene.talk.waits_until().is_none());
+    scene.hear(rests("t1", "Done."));
+    assert!(scene.talk.waits_until().is_some());
+    scene.talk.pass_time(scene.begins);
+    assert_eq!(scene.stands(), TalkStanding::Works);
+}
+
+#[test]
+fn an_end_heard_after_the_next_turn_began_still_tells_how() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.turn("t2");
+    scene.hear_at(2, rests("t1", ""));
+    assert_eq!(scene.talk.view().turns[0].ended, Some(Ended::Whole));
+    assert_eq!(scene.stands(), TalkStanding::Works);
+}
+
+#[test]
+fn a_page_is_told_the_newest_lines_and_asks_for_those_before() {
+    let mut scene = scene();
+    for number in 0..500 {
+        let of = format!("t{number}");
+        scene.hear(person(&of, &of));
+        scene.hear(works(&of));
+    }
+    let mut page = scene.talk.view().clone();
+    page.keep_newest();
+    assert_eq!((page.lines.len(), page.earlier.get()), (200, 300));
+    assert_eq!(page.turns.len(), 200);
+    let first = page.lines[0].id.as_str();
+    let before = scene.talk.view().before(first).expect("it is held");
+    assert_eq!((before.lines.len(), before.earlier.get()), (200, 100));
+    assert_eq!(before.lines[199].id.as_str(), "t299");
+    assert_eq!(before.turns[0].id.as_str(), "t100");
+    // What changes among the lines it has not is counted and shown nowhere.
+    scene.hear_at(3, person("late", "late"));
+    scene.talk.changes();
+    page.take(TalkChange::Added {
+        before: Some(key("t1")),
+        line: page.lines[0].clone(),
+    });
+    assert_eq!((page.lines.len(), page.earlier.get()), (200, 301));
+    let many = Count::of(302);
+    page.take(TalkChange::LetGo { many });
+    assert_eq!((page.lines.len(), page.earlier.get()), (199, 0));
+}
+
+#[test]
+fn what_a_step_gave_back_is_kept_within_a_bound_and_says_what_it_lacks() {
+    use crate::limits::{STEP_DETAIL_BYTES, STEP_OUTPUT_BYTES};
+    let ended = |of: &str, returned: String| Said::Step {
+        of: key(of),
+        turn: key("t1"),
+        what: Some(change("Edit", "a", None)),
+        state: StepState::Done,
+        detail: StepDetail {
+            given: None,
+            returned: Some(returned),
+        },
+    };
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(ended("s0", "short".into()));
+    let output = |talk: &Talk, of: &str| talk.detail(of).and_then(|kept| kept.returned.clone());
+    let short = output(&scene.talk, "s0").expect("kept");
+    assert!(short.shows == OutputShows::All && short.text == "short");
+    for number in 1..=STEP_DETAIL_BYTES / STEP_OUTPUT_BYTES {
+        let long = "한글 line\n".repeat(STEP_OUTPUT_BYTES / 10);
+        scene.hear(ended(&format!("s{number}"), long));
+    }
+    let long = output(&scene.talk, "s2").expect("kept");
+    assert!(long.text.len() <= STEP_OUTPUT_BYTES && long.text.ends_with("line\n"));
+    let OutputShows::End { lines, of } = long.shows else {
+        panic!("it reads as whole");
+    };
+    assert_eq!(lines.get(), long.text.lines().count() as u64);
+    assert!(lines < of);
+    assert!(scene.talk.detail("s0").is_none());
+    let first = &scene.talk.view().lines[0].body;
+    let returned = Returned::LetGo;
+    assert!(matches!(first, LineBody::Step { returned: now, .. } if *now == returned));
+}
+
+#[test]
+fn a_page_hears_of_the_last_report_once_a_second() {
+    let mut scene = scene();
+    scene.turn("t1");
+    for part in 0..100 {
+        let at = SaidAt::epoch_micros(5_000_000 + u64::from(part));
+        let said = words("t1", "m1", part, PartPlace::Within, "a");
+        scene.talk.hear(Heard { at, said }, scene.begins);
+    }
+    let changes = scene.talk.changes();
+    let heard = changes
+        .iter()
+        .filter(|one| matches!(one, TalkChange::Heard { .. }));
+    assert_eq!(heard.count(), 1);
+}

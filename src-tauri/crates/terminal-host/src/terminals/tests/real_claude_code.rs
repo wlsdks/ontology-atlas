@@ -168,20 +168,28 @@ impl Model {
     }
 }
 
+fn refuse(ask: &Question, reason: &str) -> Order<()> {
+    Order::Refuse {
+        right: RightToAnswer::of(ask.id.clone()),
+        reason: reason.into(),
+    }
+}
+
 struct Talk {
     desk: Desk,
     screen: Screen,
+    questions: Arc<Questions>,
     id: String,
     model: Model,
 }
 
 impl Talk {
-    fn begin(asks: AsksChanged) -> Self {
-        Self::begin_in("default", "RUN-A", asks)
+    fn begin(tell: impl FnOnce(&Arc<Questions>) -> TellTalk) -> Self {
+        Self::begin_in("default", "RUN-A", tell)
     }
 
     /// Starts in the permission mode `mode`, with `message`.
-    fn begin_in(mode: &str, message: &str, asks: AsksChanged) -> Self {
+    fn begin_in(mode: &str, message: &str, tell: impl FnOnce(&Arc<Questions>) -> TellTalk) -> Self {
         let mut desk = Desk::with("/bin/zsh");
         let model = Model::default();
         let found = std::env::split_paths(&std::env::var_os("PATH").unwrap())
@@ -210,7 +218,8 @@ impl Talk {
             "export ANTHROPIC_BASE_URL={} ANTHROPIC_API_KEY={key} CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_AUTOUPDATER=1",
             model.start()
         ));
-        desk.asks = Some(asks);
+        let questions = Arc::new(Questions::default());
+        desk.talk = Some(tell(&questions));
         let id = desk.open(Program::Claude(ClaudeStart::First {
             session: Uuid::new_v4(),
             message: message.into(),
@@ -219,17 +228,18 @@ impl Talk {
         Self {
             desk,
             screen,
+            questions,
             id,
             model,
         }
     }
 
-    fn ask(&self) -> Ask {
+    fn ask(&self) -> Question {
         let shown = || self.screen.text();
-        until("an ask", || !self.desk.terminals.asks().is_empty(), shown);
+        until("an ask", || !self.questions.all().is_empty(), shown);
         // The question is on the terminal too, and takes no key in its first moments.
         thread::sleep(Duration::from_millis(1500));
-        self.desk.terminals.asks().remove(0).1
+        self.questions.all().remove(0)
     }
 
     fn say(&self, word: &str) {
@@ -265,56 +275,44 @@ impl Talk {
 #[test]
 #[ignore = "runs the installed Claude Code"]
 fn one_press_is_one_answer_wherever_it_is_given() {
-    let talk = Talk::begin(Arc::new(|| {}));
-    let answer = |ask: &Ask, answer: &Answer| talk.desk.terminals.answer(ask.id, answer);
+    let talk = Talk::begin(Questions::tell);
+    let answer = |order: Order<()>| talk.desk.terminals.answer(order);
     // Here.
     let ask = talk.ask();
-    assert!(matches!(&ask.what, Asked::Leave { tool, .. } if tool == "Bash"));
+    assert!(matches!(&*ask.what, Wanted::Command { .. }));
     assert_eq!(talk.ran("a"), 0);
-    assert_eq!(answer(&ask, &Answer::AllowOnce), Answered::Sent);
+    assert_eq!(answer(allow(&ask.id)), Arrived::Sent);
     talk.wait_for_results(1);
     assert_eq!(talk.ran("a"), 1);
     // In the terminal, and then here.
     talk.say("RUN-B");
     let ask = talk.ask();
     talk.desk.terminals.write(&talk.id, "1").unwrap();
-    assert_eq!(
-        answer(
-            &ask,
-            &Answer::Refuse {
-                reason: String::new()
-            }
-        ),
-        Answered::NotWaiting
-    );
+    assert_eq!(answer(refuse(&ask, "")), Arrived::NotTaken);
     talk.wait_for_results(2);
     assert_eq!(talk.ran("b"), 1);
     // A refusal with its reason, and a choice in the person's own words.
     talk.say("RUN-A");
     let reason = "파일은 그대로 두세요";
-    assert_eq!(
-        answer(
-            &talk.ask(),
-            &Answer::Refuse {
-                reason: reason.into()
-            }
-        ),
-        Answered::Sent
-    );
+    assert_eq!(answer(refuse(&talk.ask(), reason)), Arrived::Sent);
     assert!(talk.wait_for_results(3).contains(reason));
     assert_eq!(talk.ran("a"), 1);
     talk.say("CHOOSE");
     let own = "초록, not red";
-    let choose = Answer::Choose {
-        picked: vec![vec![own.into()]],
+    let choose = Order::LetGo {
+        right: RightToAnswer::of(talk.ask().id),
+        leave: Leave::Choice {
+            picked: vec![vec![own.into()]],
+        },
+        noted: (),
     };
-    assert_eq!(answer(&talk.ask(), &choose), Answered::Sent);
+    assert_eq!(answer(choose), Arrived::Sent);
     assert!(talk.wait_for_results(4).contains(own));
     // Escape in the terminal ends the turn, and the request with it.
     talk.say("RUN-A");
     talk.ask();
     talk.desk.terminals.write(&talk.id, "\x1b").unwrap();
-    assert!(talk.desk.terminals.asks().is_empty());
+    until("no ask", || talk.questions.all().is_empty(), String::new);
     thread::sleep(Duration::from_secs(1));
     assert_eq!(talk.ran("a"), 1);
 }
@@ -323,12 +321,13 @@ fn one_press_is_one_answer_wherever_it_is_given() {
 #[ignore = "runs the installed Claude Code"]
 fn the_terminal_answers_while_atlas_hangs() {
     // Whoever is told of a request never comes back.
-    let talk = Talk::begin(Arc::new(|| {
-        loop {
-            thread::park();
-        }
-    }));
-    talk.ask();
+    let talk = Talk::begin(|_| {
+        Arc::new(|_, _, _| {
+            loop {
+                thread::park();
+            }
+        })
+    });
     talk.screen.wait_for("Yes");
     talk.desk.terminals.write(&talk.id, "1").unwrap_or_default();
     talk.wait_for_results(1);
@@ -338,7 +337,7 @@ fn the_terminal_answers_while_atlas_hangs() {
 #[test]
 #[ignore = "runs the installed Claude Code"]
 fn a_plan_that_is_allowed_lets_no_step_of_it_through_unasked() {
-    let talk = Talk::begin_in("acceptEdits", "HELLO", Arc::new(|| {}));
+    let talk = Talk::begin_in("acceptEdits", "HELLO", Questions::tell);
     talk.screen.wait_for("said");
     talk.screen.wait_for("accept edits on");
     // Claude Code offers another mode for good here, which Escape declines.
@@ -351,9 +350,9 @@ fn a_plan_that_is_allowed_lets_no_step_of_it_through_unasked() {
     thread::sleep(Duration::from_secs(1));
     talk.say("PLAN-A");
     let ask = talk.ask();
-    assert!(matches!(&ask.what, Asked::Plan { plan } if plan == "Run it."));
-    let allowed = talk.desk.terminals.answer(ask.id, &Answer::AllowOnce);
-    assert_eq!(allowed, Answered::Sent);
+    assert!(matches!(&*ask.what, Wanted::Plan { plan } if plan == "Run it."));
+    let allowed = talk.desk.terminals.answer(allow(&ask.id));
+    assert_eq!(allowed, Arrived::Sent);
     talk.wait_for_results(2);
     // Accepting edits lets this one through.
     talk.say("WRITE-C");
@@ -364,17 +363,14 @@ fn a_plan_that_is_allowed_lets_no_step_of_it_through_unasked() {
 #[test]
 #[ignore = "runs the installed Claude Code"]
 fn a_click_in_the_terminal_answers_there_and_here_no_more() {
-    let talk = Talk::begin(Arc::new(|| {}));
+    let talk = Talk::begin(Questions::tell);
     let ask = talk.ask();
     talk.desk
         .terminals
         .write(&talk.id, "\x1b[<35;8;9M")
         .unwrap();
-    assert_eq!(talk.desk.terminals.asks().len(), 1);
+    assert_eq!(talk.questions.all().len(), 1);
     talk.desk.terminals.write(&talk.id, "\x1b[<0;8;9M").unwrap();
-    let refused = Answer::Refuse {
-        reason: String::new(),
-    };
-    let answered = talk.desk.terminals.answer(ask.id, &refused);
-    assert_eq!(answered, Answered::NotWaiting);
+    let answered = talk.desk.terminals.answer(refuse(&ask, ""));
+    assert_eq!(answered, Arrived::NotTaken);
 }

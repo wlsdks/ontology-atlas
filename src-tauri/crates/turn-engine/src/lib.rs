@@ -9,6 +9,7 @@ mod actor;
 mod conversation;
 mod limits;
 mod protocol;
+pub mod talk;
 
 pub use actor::{
     AllowTaken, CallMay, ConversationHandle, Delivery, FromProgram, Gone, Held, HeldIn, Host,

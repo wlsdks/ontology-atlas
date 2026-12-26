@@ -1,8 +1,11 @@
 use std::convert::Infallible;
+use std::sync::Arc;
 
 use act_door::{Attached, Opens};
-use atlas_contract::{Operation, Stream, wire};
-use started_work::{AskId, TaskAsk};
+use agent_talk::{ItemKey, Wanted};
+use atlas_contract::{Moment, Operation, Stream, wire};
+use turn_engine::talk::OpenAsk;
+use uuid::Uuid;
 
 use crate::compositions::task_asks::reads::Reads;
 
@@ -10,6 +13,29 @@ pub(crate) struct TaskAsks;
 
 #[wire(input)]
 pub(crate) struct TaskAsksInput {}
+
+/// The id the task has in the list of started work.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AskingTask(String);
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AskingTerminal(String);
+
+/// One request of a task's agent that waits for the person.
+#[wire(output)]
+#[derive(Clone)]
+pub(crate) struct TaskAsk {
+    id: ItemKey,
+    task: AskingTask,
+    /// The terminal the same question stands on.
+    terminal: AskingTerminal,
+    asked_at: Option<Moment>,
+    /// The whole path of the folder the agent works in, where that is not in the task's folder.
+    elsewhere: Option<String>,
+    what: Arc<Wanted>,
+}
 
 #[wire(output)]
 #[derive(Clone, Default)]
@@ -25,8 +51,31 @@ pub(crate) enum TaskAsksItem {
     },
     /// It was answered, here or on its terminal, or its agent waits no more.
     Went {
-        id: AskId,
+        id: ItemKey,
     },
+}
+
+impl AskingTask {
+    pub(crate) fn of(task: Uuid) -> Self {
+        Self(task.to_string())
+    }
+
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TaskAsk {
+    pub(crate) fn of(task: Uuid, terminal: &str, ask: &OpenAsk) -> Self {
+        Self {
+            id: ask.id.clone(),
+            task: AskingTask::of(task),
+            terminal: AskingTerminal(terminal.to_owned()),
+            asked_at: ask.asked_at,
+            elsewhere: ask.elsewhere.clone(),
+            what: Arc::clone(&ask.what),
+        }
+    }
 }
 
 impl Operation for TaskAsks {
@@ -51,7 +100,7 @@ impl Stream for TaskAsks {
 
 impl Opens<TaskAsks> for Reads {
     fn open(&self, _: TaskAsksInput) -> Result<Attached<TaskAsks>, Infallible> {
-        Ok(self.told.owner.attach())
+        Ok(self.talks.attach_asks())
     }
 }
 

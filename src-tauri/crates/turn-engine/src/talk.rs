@@ -1,0 +1,415 @@
+//! The one fold of a conversation, whatever runs its agent: what a runner says goes in, and the lines, the
+//! questions and the turns come out. It names no wire and no program, reads no clock and holds no file.
+
+mod answers;
+mod details;
+mod message;
+mod rows;
+mod turns;
+mod view;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::VecDeque;
+use std::time::Instant;
+
+use agent_talk::{
+    Ask, AskEnd, Can, Earlier, Heard, ItemKey, Part, RunsOn, Said, SaidAt, Step, StepDetail,
+    StepState, WhyMissed, Written,
+};
+
+use atlas_contract::Moment;
+
+pub use answers::NotAnswered;
+pub use details::{KeptDetail, KeptOutput, OutputShows};
+pub use view::{
+    AnswerGiven, Answerable, EarlierLines, Hears, HowHeard, LineBody, OpenAsk, Returned,
+    TalkChange, TalkLine, TalkStanding, TalkTurn, TalkView,
+};
+
+use crate::limits::REMEMBERED_AS_OVER;
+use answers::{Asked, Whose};
+use details::Details;
+use message::Message;
+use rows::Rows;
+use turns::{Ending, OverTurn};
+
+pub struct Talk {
+    can: Can,
+    rows: Rows,
+    details: Details,
+    /// Those that are not whole.
+    messages: Vec<Message>,
+    turn: Option<ItemKey>,
+    /// A turn whose end came before its last words. Another may be open beside it.
+    ending: Option<Ending>,
+    turns_over: VecDeque<OverTurn>,
+    asked: Vec<Asked>,
+    /// A question that is over stays over, whoever says it again.
+    asks_over: VecDeque<ItemKey>,
+    asks_elsewhere: bool,
+    is_gone: bool,
+    heard_at: Option<SaidAt>,
+}
+
+impl Talk {
+    pub fn new(can: Can) -> Self {
+        Self {
+            can,
+            rows: Rows::new(),
+            details: Details::default(),
+            messages: Vec::new(),
+            turn: None,
+            ending: None,
+            turns_over: VecDeque::new(),
+            asked: Vec::new(),
+            asks_over: VecDeque::new(),
+            asks_elsewhere: false,
+            is_gone: false,
+            heard_at: None,
+        }
+    }
+
+    pub const fn view(&self) -> &TalkView {
+        self.rows.view()
+    }
+
+    /// Every change since they were last taken, in order.
+    pub fn changes(&mut self) -> Vec<TalkChange> {
+        self.rows.changes()
+    }
+
+    /// When it wants to be told the time, where nothing is heard before.
+    pub fn waits_until(&self) -> Option<Instant> {
+        self.ending.as_ref().map(|ending| ending.until)
+    }
+
+    pub fn pass_time(&mut self, now: Instant) {
+        if self
+            .ending
+            .as_ref()
+            .is_some_and(|ending| ending.until <= now)
+        {
+            self.settle_without_last_words();
+            self.stand();
+        }
+    }
+
+    pub fn hear(&mut self, Heard { at, said }: Heard, now: Instant) {
+        let is_unreadable = matches!(
+            said,
+            Said::Missed {
+                why: WhyMissed::Unreadable,
+                ..
+            }
+        );
+        let begins = matches!(said, Said::Open(_));
+        match said {
+            Said::Open(earlier) => self.open(earlier),
+            Said::Works { turn } => self.work(turn, at),
+            Said::Rests {
+                turn,
+                how,
+                last,
+                runs_on,
+            } => self.rest(turn, at, how, last, runs_on, now),
+            Said::Person {
+                of,
+                turn,
+                text,
+                written,
+            } => self.person(of, turn, at, text, written),
+            Said::Words {
+                of,
+                turn,
+                part,
+                text,
+            } => self.words(&of, &turn, at, part, text),
+            Said::Step {
+                of,
+                turn,
+                what,
+                state,
+                detail,
+            } => self.step(of, &turn, at, what, state, detail),
+            Said::Asks(ask) => self.asks(ask, at),
+            Said::AskOver { ask, how } => self.ask_over(&ask, how),
+            Said::AsksElsewhere => self.asks_elsewhere = self.asked.is_empty(),
+            Said::Missed { of, .. } => self.missed(of, at),
+            Said::Gone => self.gone(at),
+        }
+        self.heard(at, is_unreadable, begins);
+        self.stand();
+    }
+
+    fn heard(&mut self, at: SaidAt, is_unreadable: bool, begins: bool) {
+        self.heard_at = self.heard_at.max(Some(at));
+        let hears = match self.view().hears {
+            _ if is_unreadable => Hears::Unreadable,
+            Hears::Unreadable if !begins => Hears::Unreadable,
+            _ => Hears::Yes,
+        };
+        let last_heard_at = self.heard_at.and_then(SaidAt::moment);
+        let second = |at: Option<Moment>| at.map(|at| at.epoch_ms() / 1_000);
+        // Reports come by the hundred, and a page needs the time to the second.
+        let is_later = second(last_heard_at) != second(self.view().last_heard_at);
+        if hears != self.view().hears || is_later {
+            self.rows.show(TalkChange::Heard {
+                hears,
+                last_heard_at,
+            });
+        }
+    }
+
+    fn open(&mut self, earlier: Earlier) {
+        self.is_gone = false;
+        let holds_nothing = self.view().lines.is_empty() && !self.view().has_unheard_past;
+        if earlier == Earlier::NotHeard && holds_nothing {
+            self.rows.show(TalkChange::HasUnheardPast);
+        }
+    }
+
+    fn person(
+        &mut self,
+        of: ItemKey,
+        turn: Option<ItemKey>,
+        at: SaidAt,
+        text: String,
+        written: Written,
+    ) {
+        let body = LineBody::Person { text, written };
+        let Some(place) = self.rows.find(&of) else {
+            return self.rows.add(at, of, turn, body);
+        };
+        let is_better_known = self.rows.line(place).is_some_and(|line| match line.body {
+            LineBody::Gap { .. } => true,
+            LineBody::Person { .. } => line.turn.is_none() && turn.is_some(),
+            _ => false,
+        });
+        if is_better_known {
+            self.rows.became(place, turn, body);
+        }
+    }
+
+    fn words(&mut self, of: &ItemKey, turn: &ItemKey, at: SaidAt, part: Part, text: String) {
+        let known = self.rows.find(of);
+        if known.is_none() {
+            if self.was_read_at_the_end(turn, &text) {
+                return;
+            }
+            // Said after the end of its turn, it was still said by that turn.
+            let at = self.over(turn).map_or(at, |over| at.min(over.at));
+            let body = LineBody::Words {
+                text: String::new(),
+                heard: HowHeard::Growing,
+            };
+            self.rows.add(at, of.clone(), Some(turn.clone()), body);
+            self.messages.push(Message::new(of.clone()));
+        }
+        let place = known.or_else(|| self.rows.find(of));
+        let message = self.messages.iter_mut().find(|message| message.id == *of);
+        let (Some(place), Some(message)) = (place, message) else {
+            return;
+        };
+        let more = message.hear(part, text);
+        let (is_whole, behind) = (message.is_whole(), message.behind());
+        if !more.is_empty() {
+            self.rows.show(TalkChange::Grew {
+                id: of.clone(),
+                text: more,
+            });
+        }
+        if is_whole {
+            self.heard_so(place, HowHeard::Whole);
+        } else if self.over(turn).is_some() && !self.is_ending(turn) {
+            self.heard_so(place, HowHeard::NotWhole { behind });
+        }
+        self.settle_with_last_words();
+    }
+
+    /// Nothing of a message that is whole is waited for any more.
+    fn heard_so(&mut self, place: usize, heard: HowHeard) {
+        let Some(line) = self.rows.line(place) else {
+            return;
+        };
+        let LineBody::Words {
+            text,
+            heard: before,
+        } = &line.body
+        else {
+            return;
+        };
+        if *before == heard {
+            return;
+        }
+        let (turn, text) = (line.turn.clone(), text.clone());
+        if heard == HowHeard::Whole {
+            let id = &line.id;
+            self.messages.retain(|message| message.id != *id);
+        }
+        self.rows
+            .became(place, turn, LineBody::Words { text, heard });
+    }
+
+    fn step(
+        &mut self,
+        of: ItemKey,
+        turn: &ItemKey,
+        at: SaidAt,
+        what: Option<Step>,
+        state: StepState,
+        detail: StepDetail,
+    ) {
+        let ended_at = is_told(state).then(|| at.moment()).flatten();
+        let known = self.rows.find(&of);
+        let before = known.map(|place| self.rows.line(place).map(|line| &line.body));
+        let is_better_known = match before.flatten() {
+            Some(LineBody::Step { state: before, .. }) => match before {
+                StepState::Runs => state != StepState::Runs,
+                StepState::NotTold => is_told(state),
+                _ => false,
+            },
+            _ => false,
+        };
+        let added = what.filter(|_| known.is_none());
+        if !is_better_known && added.is_none() {
+            return;
+        }
+        let let_go = self.details.keep(&of, detail);
+        let returned = self.details.returned(&of);
+        if let Some(step) = added {
+            let body = LineBody::Step {
+                step,
+                state,
+                ended_at,
+                returned,
+            };
+            self.rows.add(at, of, Some(turn.clone()), body);
+        } else {
+            self.rows.show(TalkChange::StepBecame {
+                id: of,
+                state,
+                ended_at,
+                returned,
+            });
+        }
+        for id in let_go {
+            self.output_let_go(id);
+        }
+        self.count_changes(turn);
+    }
+
+    fn output_let_go(&mut self, id: ItemKey) {
+        let line = self.rows.find(&id).and_then(|place| self.rows.line(place));
+        if let Some(LineBody::Step {
+            state, ended_at, ..
+        }) = line.map(|line| &line.body)
+        {
+            let (state, ended_at) = (*state, *ended_at);
+            self.rows.show(TalkChange::StepBecame {
+                id,
+                state,
+                ended_at,
+                returned: Returned::LetGo,
+            });
+        }
+    }
+
+    /// All that the step was given and gave back, as far as it is kept.
+    pub fn detail(&self, step: &str) -> Option<&KeptDetail> {
+        self.details.of(step)
+    }
+
+    fn missed(&mut self, of: ItemKey, at: SaidAt) {
+        if self.rows.find(&of).is_none() {
+            let since_at = self.heard_at.and_then(SaidAt::moment);
+            self.rows.add(at, of, None, LineBody::Gap { since_at });
+        }
+    }
+
+    fn gone(&mut self, at: SaidAt) {
+        self.is_gone = true;
+        self.settle_without_last_words();
+        if let Some(turn) = self.turn.take() {
+            self.end(&turn, at, agent_talk::Ended::NotTold, None, RunsOn::Nothing);
+        }
+        // What it had left running ended with it.
+        for place in self.rows.places() {
+            self.end_of_step_not_told(place);
+        }
+        self.close_asks(Whose::Everyones);
+    }
+
+    fn end_of_step_not_told(&mut self, place: usize) {
+        let Some(line) = self.rows.line(place) else {
+            return;
+        };
+        if let LineBody::Step {
+            state: StepState::Runs,
+            returned,
+            ..
+        } = &line.body
+        {
+            let (id, returned) = (line.id.clone(), *returned);
+            self.rows.show(TalkChange::StepBecame {
+                id,
+                state: StepState::NotTold,
+                ended_at: None,
+                returned,
+            });
+        }
+    }
+
+    fn asks(&mut self, ask: Ask, at: SaidAt) {
+        let id = ask.answered.ask();
+        let is_known = self.asked.iter().any(|asked| asked.id == *id);
+        if self.is_gone || is_known || self.asks_over.contains(id) {
+            return;
+        }
+        self.asks_elsewhere = false;
+        let (asked, shown) = Asked::of(ask, at, self.turn.clone());
+        self.asked.push(asked);
+        self.rows.show(TalkChange::Asked { ask: shown });
+    }
+
+    fn ask_over(&mut self, ask: &ItemKey, how: AskEnd) {
+        remember(&mut self.asks_over, ask.clone());
+        let Some(place) = self.asked.iter().position(|asked| asked.id == *ask) else {
+            return;
+        };
+        let asked = self.asked.remove(place);
+        self.rows.show(TalkChange::AskOver { id: ask.clone() });
+        let (at, turn) = (asked.at, asked.turn.clone());
+        self.rows.add(at, ask.clone(), turn, asked.over(how));
+    }
+
+    fn stand(&mut self) {
+        let waits_here = self.asked.iter().any(Asked::waits_here);
+        let waits_elsewhere = self.asks_elsewhere || self.asked.iter().any(Asked::waits_elsewhere);
+        let is_busy = self.turn.is_some() || self.ending.is_some();
+        let stands = match self.view().turns.last() {
+            _ if self.is_gone => TalkStanding::Ended,
+            _ if waits_here => TalkStanding::Asks,
+            _ if waits_elsewhere => TalkStanding::AsksElsewhere,
+            _ if is_busy => TalkStanding::Works,
+            None => TalkStanding::NoTurn,
+            Some(turn) => turns::standing_after(turn),
+        };
+        if stands != self.view().stands {
+            self.rows.show(TalkChange::Stands { stands });
+        }
+    }
+}
+
+/// Whether the agent, or the person, told how it ended.
+const fn is_told(state: StepState) -> bool {
+    !matches!(state, StepState::Runs | StepState::NotTold)
+}
+
+fn remember<T>(kept: &mut VecDeque<T>, one: T) {
+    if kept.len() == REMEMBERED_AS_OVER {
+        kept.pop_front();
+    }
+    kept.push_back(one);
+}

@@ -20,12 +20,13 @@ use act_door::{
 use agent_accounts::Accounts;
 use atlas_contract::Budget;
 use serde_json::{Value, json};
-use started_work::{BaseLine, OwnStatusLine, Settings, Size, StartedWork, TaskAsk};
+use started_work::{BaseLine, OwnStatusLine, Settings, Size, StartedWork};
 use terminal_host::{SignIns, Terminals};
 use uuid::Uuid;
 
 use super::operations::{
-    TaskAskAnswer, TaskAskAnswerFailure, TaskAskAnswerInput, TaskAskAnswerSeen, TaskAskAnswerTarget,
+    TaskAsk, TaskAskAnswer, TaskAskAnswerFailure, TaskAskAnswerInput, TaskAskAnswerSeen,
+    TaskAskAnswerTarget,
 };
 use super::reads::Reads;
 use crate::act_crash_tests::Scene;
@@ -153,7 +154,7 @@ impl Desk {
     }
 
     pub(crate) fn asks(&self) -> Vec<TaskAsk> {
-        self.reads.work.asks()
+        self.reads.talks.asks()
     }
 
     /// The id of the request whose command is `command`.

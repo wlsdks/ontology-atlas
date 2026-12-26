@@ -24,6 +24,7 @@ doctest = false
 actor-kit = { path = "../actor-kit" }
 agent-programs = { path = "../agent-programs" }
 agent-protocol = { path = "../agent-protocol" }
+agent-talk = { path = "../agent-talk" }
 atlas-contract = { path = "../atlas-contract" }
 iso-time = { path = "../iso-time" }
 serde = { version = "1", features = ["derive"] }

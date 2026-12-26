@@ -1,7 +1,10 @@
 use std::fs;
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 
 use super::*;
+use crate::talk::{HookDesk, OfWhat};
+use crate::tool_words::WorkFolder;
 
 /// What Claude Code 2.1.358 handed its status line in a throwaway home, shortened.
 fn data(limits: &str, answered: bool, talk: &Path) -> String {
@@ -12,6 +15,9 @@ fn data(limits: &str, answered: bool, talk: &Path) -> String {
 }
 
 const BOTH: &str = r#","rate_limits":{"five_hour":{"used_percentage":43.5,"resets_at":1798172547},"seven_day":{"used_percentage":12,"resets_at":1798465347},"later":{"used_percentage":7}}"#;
+
+type Opens = fn(&Path) -> io::Result<crate::talk::HookDoor>;
+const NOBODY_LISTENS: Option<Opens> = None;
 
 struct Drawn {
     folder: TempDir,
@@ -160,7 +166,8 @@ fn only_the_person_reads_the_folder_and_only_what_a_crash_left_is_cleared() {
         own: None,
         tell: std::sync::Arc::new(|_| {}),
     };
-    let (held, (_, file)) = HandedOver::new(Some(&line), None, None, Path::new("/home")).unwrap();
+    let (held, (_, file)) =
+        HandedOver::new(Some(&line), NOBODY_LISTENS, None, Path::new("/home")).unwrap();
     let file = std::path::PathBuf::from(&file);
     let folder = file.parent().unwrap();
     let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
@@ -231,6 +238,14 @@ fn what_no_plan_can_say_is_not_told() {
     }
 }
 
+fn of_a_terminal() -> OfWhat {
+    OfWhat {
+        terminal: "t".into(),
+        work: WorkFolder::of(Path::new("/work")),
+        first_message: None,
+    }
+}
+
 #[test]
 fn whoever_types_never_waits_for_the_figures_to_be_told() {
     let (tells, told) = std::sync::mpsc::channel::<()>();
@@ -246,7 +261,9 @@ fn whoever_types_never_waits_for_the_figures_to_be_told() {
     let home = tempfile::tempdir().unwrap();
     let (held, (_, file)) = HandedOver::new(
         Some(&line),
-        Some(std::sync::Arc::new(|| {})),
+        Some(|folder: &Path| {
+            HookDesk::new()?.open(folder, of_a_terminal(), Arc::new(|_, _, _| None))
+        }),
         None,
         home.path(),
     )
@@ -256,8 +273,7 @@ fn whoever_types_never_waits_for_the_figures_to_be_told() {
         scope.spawn(|| held.hear());
         told.recv().unwrap();
         // It is being told now.
-        held.leave_asks_to_the_terminal();
-        assert!(held.asks().is_empty());
+        held.hooks().unwrap().leave_to_the_terminal();
         goes_on.send(()).unwrap();
     });
     goes_on.send(()).unwrap();

@@ -1,32 +1,13 @@
-#![cfg_attr(
-    unix,
-    expect(clippy::disallowed_methods, reason = "a test plants a link")
-)]
-
-use std::time::SystemTime;
-
 use serde_json::json;
 
 use super::*;
 
 const TASK: &str = "/work/shop-coupon";
 
-fn told(tool: &str, input: &Value, works_in: Option<&str>) -> Value {
-    let ask = Ask {
-        id: Uuid::nil(),
-        asked_at: SystemTime::UNIX_EPOCH,
-        folder: works_in.map(ToOwned::to_owned),
-        what: Asked::Leave {
-            tool: tool.into(),
-            input: input.as_object().unwrap().clone(),
-        },
-    };
-    let shown = shown(ask, Uuid::nil(), "t".into(), Path::new(TASK));
-    serde_json::to_value(shown).unwrap()
-}
-
 fn wanted(tool: &str, input: &Value) -> Value {
-    told(tool, input, Some(TASK))["what"].clone()
+    let place = WorkFolder::of(Path::new(TASK));
+    let wanted = super::wanted(tool, input.as_object().unwrap(), &place);
+    serde_json::to_value(wanted.unwrap()).unwrap()
 }
 
 #[test]
@@ -113,17 +94,6 @@ fn a_file_is_named_from_the_task_s_folder_and_whole_outside_it() {
     }
 }
 
-#[test]
-fn only_a_folder_outside_the_task_s_is_named() {
-    let elsewhere = |works_in: Option<&str>| {
-        told("Bash", &json!({ "command": "a" }), works_in)["elsewhere"].clone()
-    };
-    assert_eq!(elsewhere(Some(TASK)), Value::Null);
-    assert_eq!(elsewhere(Some("/work/shop-coupon/src")), Value::Null);
-    assert_eq!(elsewhere(None), Value::Null);
-    assert_eq!(elsewhere(Some("/work/shop")), "/work/shop");
-}
-
 #[cfg(unix)]
 #[test]
 fn a_folder_reached_by_a_link_is_the_same_folder() {
@@ -132,16 +102,36 @@ fn a_folder_reached_by_a_link_is_the_same_folder() {
     let link = place.path().join("link");
     std::fs::create_dir(&real).unwrap();
     std::os::unix::fs::symlink(&real, &link).unwrap();
-    let folder = Folder::of(&link);
-    assert!(folder.inside(real.to_str().unwrap()).is_some());
+    let folder = WorkFolder::of(&link);
+    assert!(folder.holds(real.to_str().unwrap()));
     assert_eq!(folder.name(real.join("a").to_str().unwrap()), "a");
 }
 
 #[test]
 fn a_korean_name_is_one_name_however_it_is_spelled() {
-    let folder = Folder::of(Path::new("/work/\u{ac00}\u{ac8c}"));
-    assert_eq!(
-        folder.name("/work/\u{1100}\u{1161}\u{1100}\u{1166}/a.ts"),
-        "a.ts"
-    );
+    let folder = WorkFolder::of(Path::new("/work/\u{ac00}\u{ac8c}"));
+    let decomposed = "/work/\u{1100}\u{1161}\u{1100}\u{1166}/a.ts";
+    assert_eq!(folder.name(decomposed), "a.ts");
+}
+
+#[test]
+fn a_question_in_an_unknown_form_is_not_taken() {
+    let question = |text: &str| json!({ "question": text, "options": [{ "label": "Red" }] });
+    let place = WorkFolder::of(Path::new(TASK));
+    let is_taken = |tool: &str, input: Value| {
+        super::wanted(tool, input.as_object().unwrap(), &place).is_some()
+    };
+    assert!(is_taken(
+        "AskUserQuestion",
+        json!({ "questions": [question("a"), question("b")] })
+    ));
+    for input in [
+        json!({ "questions": [question("a"), question("a")] }),
+        json!({ "questions": [] }),
+        json!({}),
+        json!({ "questions": [{ "question": "a" }] }),
+    ] {
+        assert!(!is_taken("AskUserQuestion", input));
+    }
+    assert!(!is_taken("ExitPlanMode", json!({})));
 }

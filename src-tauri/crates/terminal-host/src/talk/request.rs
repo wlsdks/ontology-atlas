@@ -1,0 +1,68 @@
+//! What a request for leave asks, and its answer in the form Claude Code reads (2.1.358;
+//! <https://code.claude.com/docs/en/hooks>).
+
+use std::sync::Arc;
+
+use agent_talk::{AskedQuestion, Leave, Order, Wanted};
+use serde_json::{Map, Value, json};
+
+/// What Claude is told where the person gave no reason.
+const NO_REASON: &str = "The person refused this.";
+
+/// A request whose hook waits: with leave for some of them goes all they came with.
+pub(super) struct AnswerForm {
+    pub(super) input: Map<String, Value>,
+    pub(super) what: Arc<Wanted>,
+}
+
+impl AnswerForm {
+    /// The line the hook prints, which Claude Code reads. None where the leave does not fit.
+    pub(super) fn line<Noted>(&self, order: &Order<Noted>) -> Option<String> {
+        let decision = match order {
+            Order::Refuse { reason, .. } => {
+                let reason = Some(reason.trim()).filter(|reason| !reason.is_empty());
+                json!({ "behavior": "deny", "message": reason.unwrap_or(NO_REASON) })
+            }
+            Order::LetGo { leave, .. } => self.allow(leave)?,
+        };
+        let told = json!({
+            "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision }
+        });
+        Some(format!("{told}\n"))
+    }
+
+    fn allow(&self, leave: &Leave) -> Option<Value> {
+        if !self.what.fits(leave) {
+            return None;
+        }
+        Some(match (leave, &*self.what) {
+            (Leave::Choice { picked }, Wanted::Choice { questions }) => {
+                let mut input = self.input.clone();
+                input.insert("answers".into(), answers(questions, picked));
+                json!({ "behavior": "allow", "updatedInput": input })
+            }
+            // Claude Code takes leave for these two only with their input beside it. Without the mode it
+            // goes back to the one before the plan, which may let every edit through unasked.
+            (_, Wanted::Plan { .. }) => json!({
+                "behavior": "allow",
+                "updatedInput": self.input,
+                "updatedPermissions": [
+                    { "type": "setMode", "mode": "default", "destination": "session" }
+                ],
+            }),
+            _ => json!({ "behavior": "allow" }),
+        })
+    }
+}
+
+fn answers(questions: &[AskedQuestion], picked: &[Vec<String>]) -> Value {
+    let answers = questions.iter().zip(picked);
+    let answers = answers.map(|(question, picked)| (question.text.clone(), picked.join(", ")));
+    answers
+        .map(|(question, picked)| (question, picked.into()))
+        .collect::<Map<_, _>>()
+        .into()
+}
+
+#[cfg(test)]
+mod tests;
