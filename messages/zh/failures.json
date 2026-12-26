@@ -275,5 +275,6 @@
   "talk-open-not-supported-here": "没有启动。Atlas 的终端仅支持 macOS 和 Linux。",
   "talk-open-did-not-start": "终端没有打开。请再试一次。",
   "talk-open-cannot-go-on": "Claude Code 无法继续这段对话。请开始新对话。",
-  "talk-open-goes-on-elsewhere": "因 Atlas 的故障没有启动：这段对话属于另一个文件夹。"
+  "talk-open-goes-on-elsewhere": "因 Atlas 的故障没有启动：这段对话属于另一个文件夹。",
+  "talk-open-runs-elsewhere": "这段对话正在另一个终端中打开。请结束那一处，或者仍在这里继续。"
 }

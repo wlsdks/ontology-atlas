@@ -54,9 +54,9 @@ export const pageTalkWire: TalkWire = {
     const reply = await call('panel_talks', of);
     return reply.kind === 'ok' ? { talks: reply.value.talks, isWhole: reply.value.unreadable === 0 } : { talks: [], isWhole: false };
   },
-  show: async (of, id) => {
-    const reply = await call('panel_talk', { of, id });
-    return reply.kind === 'ok' ? { terminal: reply.value.terminal } : 'lost';
+  show: async (of, panel, id) => {
+    const reply = await call('panel_talk', { of, panel, id });
+    return reply.kind === 'ok' ? reply.value : 'lost';
   },
   before: async (terminal, line) => {
     const reply = await call('task_talk_before', { of: talkOf(terminal), line });

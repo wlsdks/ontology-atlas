@@ -6,11 +6,12 @@
 //! link is described by its own target text. Nothing here opens a file the probe was not asked
 //! about by name.
 
+use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use crate::literal_path::literal_path;
+use crate::literal_path::{literal_path, plain_path};
 use crate::modified_time::ModifiedTime;
 use crate::plain_file;
 use crate::real_paths::real_path;
@@ -166,6 +167,17 @@ impl ProbeFolder {
             file.take(tail).read_to_end(&mut ends.tail)?;
         }
         Ok(ends)
+    }
+
+    /// The regular file at `relative`, open for reading. A link anywhere below the folder is refused, also one
+    /// that was put there a moment ago: what is judged is where the open file is.
+    pub fn open_file(&self, relative: &str) -> io::Result<File> {
+        let file = plain_file::open_read(&self.at(relative))?;
+        let is_there = plain_file::facts_of(&file)?.regular
+            && plain_path(&plain_file::path_of(&file)?) == plain_path(&self.at(relative));
+        is_there
+            .then_some(file)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "not a file of this folder"))
     }
 
     /// Whether `relative` is kept in the cloud and not on this disk, so that listing or reading it

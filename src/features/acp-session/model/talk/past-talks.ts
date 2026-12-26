@@ -15,13 +15,19 @@ export function createOpenTalks() {
 
 export const openTalks = createOpenTalks();
 
+const jobOf = ({ panel }: ListedTalk) => (panel.kind === 'of-a-job' ? panel.job : null);
+
+/** Without those of other jobs, which only their own panel takes up. */
+export const forPanelOf = (job: string | null, { talks, isWhole }: TalksHere): TalksHere => ({
+  talks: talks.filter((talk) => jobOf(talk) === null || jobOf(talk) === job), isWhole,
+});
+
 /**
  * The conversation a panel shows by itself. One of a job is taken up by that job alone, and one that cannot go on
  * is only ever picked.
  */
 export function latestOf({ talks }: TalksHere, job: string | null, isOpen: (id: string) => boolean): string | null {
-  const isIts = ({ panel }: ListedTalk) => (panel.kind === 'of-a-job' ? panel.job : null) === job;
-  return talks.find((talk) => talk.goesOn === 'may-go-on' && isIts(talk) && !isOpen(talk.id))?.id ?? null;
+  return talks.find((talk) => talk.goesOn === 'may-go-on' && jobOf(talk) === job && !isOpen(talk.id))?.id ?? null;
 }
 
 export const summariesOf = ({ talks }: TalksHere, folder: string): AcpSessionSummary[] =>

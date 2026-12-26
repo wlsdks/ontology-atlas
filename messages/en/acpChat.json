@@ -440,6 +440,11 @@
       "title": "Claude Code cannot go on with this conversation",
       "hint": "A new conversation does not know what is said here."
     },
+    "talkElsewhere": {
+      "title": "This conversation is open in another terminal",
+      "hint": "Two at once write into one conversation, and their answers mix. End it there first, or go on here anyway.",
+      "goOn": "Go on here anyway"
+    },
     "talkOpen": {
       "title": "Claude Code did not start"
     },
@@ -455,6 +460,7 @@
   },
   "notice": {
     "turnFailed": "The answer failed before it finished. What you see is everything that arrived.",
+    "turnCutOff": "The answer was cut off before it finished. What you see is everything that arrived.",
     "gateOff": "In this conversation Atlas cannot ask you before a file outside this folder is accessed. The agent follows the settings you gave it directly.",
     "replayCutShort": "Only part of this conversation came back. The agent starts again from here and does not remember what is above.",
     "profileModeMoved": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits.",
@@ -735,6 +741,7 @@
       "chose": "You chose: {picked}",
       "left": "This question was answered in the terminal or went back to it: {target}. If it changed a file, undo may not cover that.",
       "nothingTold": "Claude Code tells Atlas nothing here, so in this conversation Atlas can neither undo changes nor guard the parts only you write.",
+      "notKept": "Atlas could not write down where this conversation is, so after Atlas restarts it is not in your past chats. It stays in Claude Code.",
       "written": "Written, but it needs a look · {detail}. {reason}.",
       "mayNotHaveArrived": "Atlas does not know whether its answer reached Claude Code in time for this: {target}. Look at what became of it.",
       "notSeen": "Atlas could not read this call, so Claude Code asked instead: {target}. If it changed a file, undo may not cover that.",

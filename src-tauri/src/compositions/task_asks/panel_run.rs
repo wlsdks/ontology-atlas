@@ -9,7 +9,7 @@ use crate::claude_run::{
     AddedRules, Sources, ToolsOfAtlas, Writes, follows_the_person, has_no_tool,
     refuses_to_read_below,
 };
-use agent_talk::TurnLimit;
+use agent_talk::{SessionName, TurnLimit};
 use atlas_contract::Text;
 use confined_files::verbatim;
 use serde_json::{Map, Value, json};
@@ -37,6 +37,8 @@ const OF_ATLAS: &str = "atlas-vault";
 type FindToken = dyn Fn(&str) -> Option<String> + Send + Sync;
 type FindLines = dyn Fn(&RunKind, &Path, LinesFor) -> Option<PathBuf> + Send + Sync;
 type FindAdapterTalks = dyn Fn(&Path) -> Vec<(Uuid, PathBuf)> + Send + Sync;
+type KeepsConversation = dyn Fn(&Path, &Path) -> bool + Send + Sync;
+type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
@@ -51,6 +53,10 @@ pub(crate) struct OfTheApp {
     pub(crate) lines: Arc<FindLines>,
     /// What the adapter of the chat protocol kept of a folder before a terminal ran there: each with its file.
     pub(crate) adapter_talks: Box<FindAdapterTalks>,
+    /// Whether a file is where Claude Code keeps what is said in a folder.
+    pub(crate) keeps_conversation: Box<KeepsConversation>,
+    /// Whether an agent has the conversation open now, as far as Claude Code's own list says.
+    pub(crate) runs_now: Box<RunsElsewhere>,
 }
 
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
@@ -270,7 +276,7 @@ fn model(asked: &TalkOpenInput) -> Result<Option<ModelName>, TalkOpenFailure> {
 #[derive(Clone, Copy)]
 pub(crate) struct OfOpening {
     pub(crate) id: Uuid,
-    /// The first opening of its conversation.
+    /// By which the panel knows its conversation, and finds its undo.
     pub(crate) conversation: Uuid,
 }
 

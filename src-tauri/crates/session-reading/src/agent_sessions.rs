@@ -26,6 +26,7 @@ mod held_list;
 mod homes;
 #[cfg(target_os = "macos")]
 mod list_choice;
+mod of_one;
 mod pace;
 pub(super) mod parse;
 pub(super) mod session_facts;
@@ -61,10 +62,11 @@ use held_list::{HeldList, ListRead};
 #[cfg(target_os = "macos")]
 pub use homes::config_homes;
 #[cfg(unix)]
-pub use homes::{conversations_in, holds_conversation};
+pub use homes::{conversations_in, holds_conversation, keeps_conversation};
 #[cfg(target_os = "macos")]
 pub use list_choice::ListChoice;
 use machine_facts::AgentTool;
+pub use of_one::runs_now;
 use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
 use parse::{ListedSession, SessionState};
 use session_facts::SessionFacts;
@@ -874,14 +876,15 @@ pub(crate) fn joined<'a>(
 ) -> Vec<(&'a ListedSession, String)> {
     listed
         .into_iter()
-        .filter_map(|entry| {
-            let (_, process_start) = sessions.iter().find(|(pid, _)| *pid == entry.pid)?;
-            if (*process_start)? > entry.started_at_ms / 1000 + START_SLACK_SECONDS {
-                return None;
-            }
-            Some((entry, worktree_of(&entry.folder, worktrees)?))
-        })
+        .filter(|entry| still_runs(entry, sessions))
+        .filter_map(|entry| Some((entry, worktree_of(&entry.folder, worktrees)?)))
         .collect()
+}
+
+fn still_runs(entry: &ListedSession, sessions: &[SeenSession]) -> bool {
+    let mut sessions = sessions.iter();
+    let start = sessions.find_map(|(pid, start)| (*pid == entry.pid).then_some(*start)?);
+    start.is_some_and(|start| start <= entry.started_at_ms / 1000 + START_SLACK_SECONDS)
 }
 
 /// The deepest listed worktree `folder` lies in. O(worktrees).

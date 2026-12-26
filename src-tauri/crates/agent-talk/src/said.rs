@@ -1,7 +1,7 @@
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use atlas_contract::{Moment, wire};
 
@@ -90,6 +90,12 @@ impl From<SystemTime> for SaidAt {
     fn from(time: SystemTime) -> Self {
         let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
         Self::epoch_micros(u64::try_from(since.as_micros()).unwrap_or(u64::MAX))
+    }
+}
+
+impl From<SaidAt> for SystemTime {
+    fn from(at: SaidAt) -> Self {
+        UNIX_EPOCH + Duration::from_micros(at.epoch_micros)
     }
 }
 

@@ -24,6 +24,7 @@
   "documentsCtaStatic": "시작하기",
   "recentForget": "목록에서 제거",
   "recentForgetArmed": "한 번 더 누르면 에이전트 되돌리기 기록과 함께 제거",
+  "recentForgetArmedWithChats": "한 번 더 누르면 에이전트 되돌리기 기록, 지난 대화 목록과 함께 제거",
   "recentForgetMapsStay": "{names} 지도는 목록에 남지만, Atlas를 다시 켜면 코드 폴더를 다시 고를 때까지 코드를 읽지 못해요.",
   "recentForgetCodeToo": "Atlas를 다시 켜면 {names} 코드를 읽지 못해요. 목록의 다른 지도는 이 코드를 쓰지 않아요.",
   "recentForgetChecking": "함께 사라지는 것을 확인하는 중…",

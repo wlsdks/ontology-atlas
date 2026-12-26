@@ -23,7 +23,7 @@ const CLAUDE_HINT_KEY: Readonly<Record<SignInHolder, string>> = {
 };
 
 /** Troubles whose own hint says whether New chat is the way. */
-const SAYS_THE_WAY_ON: ReadonlySet<string> = new Set(['mode', 'modeInNewChat', 'keptAllows', 'talkGone', 'talkOpen', 'talkLost']);
+const SAYS_THE_WAY_ON: ReadonlySet<string> = new Set(['mode', 'modeInNewChat', 'keptAllows', 'talkGone', 'talkElsewhere', 'talkOpen', 'talkLost']);
 
 export function troubleTitleKeyOf({ trouble, authTool }: Pick<TroubleOnCard, 'trouble' | 'authTool'>): string {
   if (trouble?.kind === 'auth' && authTool === 'claude') return 'trouble.auth.titleClaude';
@@ -41,7 +41,7 @@ export function troubleHintKeysOf({
   if (kind === 'limit') return [canChooseAnotherTool ? 'trouble.limit.hint' : 'trouble.limit.hintOnlyTool'];
   if (kind === 'auth' && isInTerminal) return ['trouble.auth.hintTerminal'];
   // Why it did not open has a sentence of its own.
-  if (kind === 'talkOpen' || kind === 'talkGone') return [...(areWordsBack ? ['trouble.wordsBack'] : []), ...(kind === 'talkGone' ? ['trouble.talkGone.hint'] : [])];
+  if (kind === 'talkOpen' || kind === 'talkGone' || kind === 'talkElsewhere') return [...(areWordsBack ? ['trouble.wordsBack'] : []), ...(kind === 'talkOpen' ? [] : [`trouble.${kind}.hint`])];
   if (kind === 'auth' && authTool === 'claude') {
     const kept = failedAgain ? 'trouble.auth.keptAgain' : 'trouble.auth.kept';
     return [signInHolder ? CLAUDE_HINT_KEY[signInHolder] : 'trouble.auth.hint', kept];

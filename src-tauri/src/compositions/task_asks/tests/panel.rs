@@ -26,7 +26,7 @@ use crate::test_folder::TestFolder;
 use crate::workarounds::CommandsHere;
 
 const STAND_IN: &str = r#"#!/usr/bin/env node
-use strict; use JSON::PP; use IPC::Open2; use Time::HiRes qw(sleep);
+use strict; use Cwd; use JSON::PP; use IPC::Open2; use Time::HiRes qw(sleep);
 my $home = $ENV{HOME};
 my $n = 0; $n++ until mkdir "$home/run-$n";
 my $own = "$home/run-$n";
@@ -43,10 +43,12 @@ exit 1 if $after{"--resume"} && -e "$home/resumes-nothing";
 my $session = $after{"--resume"} // $after{"--session-id"};
 my $hooks = decode_json(held($settings))->{hooks};
 my $answers = 0;
-mkdir "$home/kept";
+my $place = getcwd(); $place =~ s/[^A-Za-z0-9]/-/g;
+my $kept = "$home/.claude";
+for my $part ("", "/projects", "/$place") { $kept .= $part; mkdir $kept }
 sub keep {
   my ($kind, $text) = @_;
-  my $file = "$home/kept/$session.jsonl";
+  my $file = "$kept/$session.jsonl";
   my @kept = split /\n/, held($file) // "";
   open(my $out, ">>", $file) or die;
   print $out encode_json({ type => $kind, uuid => "w-" . @kept, parentUuid => @kept ? "w-" . $#kept : undef,
@@ -56,7 +58,7 @@ sub keep {
 sub hook {
   my (%report) = @_;
   $session = $report{session_id} //= $session;
-  $report{transcript_path} = "$home/kept/$session.jsonl";
+  $report{transcript_path} = "$kept/$session.jsonl";
   keep("user", $report{prompt}) if $report{prompt};
   keep("assistant", $report{last_assistant_message}) if $report{last_assistant_message};
   my $hook = $hooks->{$report{hook_event_name}}[0]{hooks}[0];
@@ -86,6 +88,8 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         token: Box::new(|_| None),
         lines: Arc::new(|_, _, _| None),
         adapter_talks: Box::new(|_| Vec::new()),
+        keeps_conversation: Box::new(|_, _| false),
+        runs_now: Box::new(|_| false),
     }
 }
 
@@ -164,6 +168,15 @@ impl PanelDesk {
                         .collect()
                 }
             }),
+            keeps_conversation: Box::new({
+                let root = root.to_path_buf();
+                move |file, _| file.starts_with(&root)
+            }),
+            // A test writes down which conversation runs in another terminal.
+            runs_now: Box::new({
+                let runs = root.join("runs-elsewhere");
+                move |session| fs::read_to_string(&runs).is_ok_and(|one| one == session.as_str())
+            }),
         };
         let mut reads = Reads::of(work, app);
         reads.talks = Arc::new(HeldTalks::ending_idle_after(idle));
@@ -187,9 +200,26 @@ impl PanelDesk {
 
     pub(in crate::compositions::task_asks) fn going_on(&self, with: &Value) -> Value {
         let mut next = self.new_talk();
-        next["conversation"] = json!({ "kind": "goes-on", "opened": with["id"] });
+        next["conversation"] = json!({
+            "kind": "goes-on", "opened": with["id"], "shownIn": null, "alsoElsewhere": false,
+        });
         next["message"] = json!("two");
         next
+    }
+
+    /// From the page that shows it in `terminal`.
+    pub(in crate::compositions::task_asks) fn going_on_in(
+        &self,
+        with: &Value,
+        terminal: &Value,
+    ) -> Value {
+        let mut next = self.going_on(with);
+        next["conversation"]["shownIn"] = terminal.clone();
+        next
+    }
+
+    pub(in crate::compositions::task_asks) fn runs_elsewhere(&self, session: &str) {
+        fs::write(self.root.join("runs-elsewhere"), session).unwrap();
     }
 
     pub(in crate::compositions::task_asks) fn acts(&self) -> Catalogue {

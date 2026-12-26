@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import { cn } from '@/shared/lib/cn';
 import type { ArmedPress } from '@/shared/ui/controls/armed-chip';
 import { IconButton } from '@/shared/ui/controls/controls';
@@ -10,7 +11,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 function useQuestion({ armed, asking }: ArmedPress): string | null {
   const t = useTranslations('settingsFolder');
   if (!armed) return null;
-  return asking ? t('recentForgetChecking') : t('recentForgetArmed');
+  return asking ? t('recentForgetChecking') : t(IS_CLAUDE_IN_TERMINAL ? 'recentForgetArmedWithChats' : 'recentForgetArmed');
 }
 
 /** Takes the row's folder off the list, asking as Settings does (`ForgetFolderQuestion`); the one button stays, so focus does too. */

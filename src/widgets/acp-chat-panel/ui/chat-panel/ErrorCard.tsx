@@ -37,7 +37,7 @@ interface ErrorCardProps {
   failedAgain: boolean;
   begun: boolean;
   /** What a conversation in the terminal offers beside Try again; `null` for any other. */
-  talk?: { areWordsBack: boolean; onNewChat: () => void; onOpenTerminal: (() => void) | null } | null;
+  talk?: { areWordsBack: boolean; onNewChat: () => void; onHereToo: () => void; onOpenTerminal: (() => void) | null } | null;
   retryDisabled: boolean;
   onRetry: () => void;
   showDoctor: boolean;
@@ -107,6 +107,8 @@ export function ErrorCard({
             </Link>
           ) : trouble?.kind === 'talkGone' && talk ? (
             <Chip key="new" size="lg" tone="accent" data-testid="acp-chat-error-new" onClick={talk.onNewChat} className={RETRY_CHIP_CLASS}>{t('newChat')}</Chip>
+          ) : trouble?.kind === 'talkElsewhere' && talk ? (
+            <Chip key="here-too" size="lg" tone="accent" data-testid="acp-chat-error-here-too" disabled={retryDisabled} onClick={() => { talk.onHereToo(); onRetry(); }} className={RETRY_CHIP_CLASS}>{t('trouble.talkElsewhere.goOn')}</Chip>
           ) : signInHolder === 'atlas' ? [door, retryChip] : [retryChip, door]}
 
           {trouble?.kind === 'auth' && talk?.onOpenTerminal ? <OpenTerminal onPress={talk.onOpenTerminal} /> : null}

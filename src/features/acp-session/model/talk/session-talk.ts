@@ -16,4 +16,8 @@ export interface SessionTalk {
   heard: { subscribe: (listener: () => void) => () => void; read: () => { talk: TalkView | null } };
   /** Sends what the person wrote while a turn runs; Claude Code takes it up after that. `false`: it did not go, and stays with whoever wrote it. */
   queue: (text: string) => Promise<boolean>;
+  /** The conversation of the list that stands here now. It is another than the one opened once that was cleared. */
+  shows: string | null;
+  /** The person was told that the conversation runs in another terminal too, and wants it here as well. */
+  goOnHereToo: () => void;
 }

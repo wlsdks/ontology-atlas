@@ -1,10 +1,10 @@
 import { isWorkRow, nextEventId, type AcpEvent } from '../conversation/acp-events';
 
 /**
- * Why an answer is not whole: the person or the app stopped its turn, the turn failed, or the agent
- * ended it over a refusal, as Codex does with every one.
+ * Why an answer is not whole: the person or the app stopped its turn, the turn failed, the agent
+ * ended it over a refusal, as Codex does with every one, or the agent was gone before its end was told.
  */
-export type EndedEarly = 'stopped' | 'failed' | 'refused';
+export type EndedEarly = 'stopped' | 'failed' | 'refused' | 'cut-off';
 
 /** A request by its words and which of its repeats it is: a conversation told again gives its rows new ids. */
 interface EndedRequest {
@@ -17,7 +17,7 @@ interface EndedRequest {
 
 const endedIn = new Map<string, EndedRequest[]>();
 
-const MARKS: ReadonlySet<string> = new Set(['turn-stopped', 'turn-stopped-before-answer', 'turn-failed', 'turn-ended-on-refusal']);
+const MARKS: ReadonlySet<string> = new Set(['turn-stopped', 'turn-stopped-before-answer', 'turn-failed', 'turn-ended-on-refusal', 'turn-cut-off']);
 
 const isMark = (event: AcpEvent | undefined) => event?.kind === 'notice' && MARKS.has(event.text);
 
@@ -44,7 +44,7 @@ export function howLastTurnEnded(sessionId: string | null, events: readonly AcpE
 export const lastTurnEndedEarly = (sessionId: string | null, events: readonly AcpEvent[]): boolean => howLastTurnEnded(sessionId, events) !== null;
 
 function markOf(how: EndedEarly, answered: boolean): AcpEvent {
-  const text = how === 'failed' ? 'turn-failed' : how === 'refused' ? 'turn-ended-on-refusal' : answered ? 'turn-stopped' : 'turn-stopped-before-answer';
+  const text = how === 'failed' ? 'turn-failed' : how === 'refused' ? 'turn-ended-on-refusal' : how === 'cut-off' ? 'turn-cut-off' : answered ? 'turn-stopped' : 'turn-stopped-before-answer';
   return { kind: 'notice', id: nextEventId(), text };
 }
 

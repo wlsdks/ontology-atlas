@@ -144,9 +144,9 @@ impl Calls {
     }
 
     /// That it ended proves that it ran, whatever was said of it.
-    pub(super) fn ended(&mut self, call: &str) -> Option<CallSpan> {
+    pub(super) fn ended(&mut self, call: &str, at_ms: i64) -> Option<CallSpan> {
         let began = self.not_ended.remove(call)?;
-        let span = self.span(call, &began, Until::ThisScan);
+        let span = self.span(call, &began, Until::EndedAt(at_ms));
         self.use_an_answer(call);
         Some(span)
     }

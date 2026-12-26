@@ -440,6 +440,11 @@
       "title": "Claude Code 无法继续这段对话",
       "hint": "新对话不知道这里说过的内容。"
     },
+    "talkElsewhere": {
+      "title": "这段对话正在另一个终端中打开",
+      "hint": "两处同时继续，会把回答混在同一段对话里。请先结束那一处，或者仍在这里继续。",
+      "goOn": "仍在这里继续"
+    },
     "talkOpen": {
       "title": "Claude Code 没有启动"
     },
@@ -455,6 +460,7 @@
   },
   "notice": {
     "turnFailed": "回答在完成前失败了。这里是收到的全部内容。",
+    "turnCutOff": "回答在完成前中断了。这里是收到的全部内容。",
     "gateOff": "在此对话中，Atlas 无法在访问此文件夹之外的文件前征求你的同意。智能体会直接按你给它的设置执行。",
     "replayCutShort": "这段对话只恢复了一部分。智能体从这里重新开始，不记得上面的内容。",
     "profileModeMoved": "智能体把此对话切换到了本地配置的权限配置文件“{mode}”。Atlas 尚未确认它是否会在编辑文件前请求批准。",
@@ -735,6 +741,7 @@
       "chose": "你的选择：{picked}",
       "left": "这个问题已在终端中回答，或已回到终端：{target}。如果文件被修改，撤销可能不包含它。",
       "nothingTold": "Claude Code 没有向 Atlas 传来任何消息，所以在这段对话中，Atlas 既不能撤销改动，也不能保护只由你书写的部分。",
+      "notKept": "Atlas 没能记下这段对话在哪里，重启 Atlas 后它不会出现在过往对话中。对话仍保存在 Claude Code 中。",
       "written": "已写入，但需要检查 · {detail}。{reason}。",
       "mayNotHaveArrived": "不确定 Atlas 的答复是否及时到达 Claude Code：{target}。请查看实际结果。",
       "notSeen": "Atlas 无法读取此调用，因此改由 Claude Code 询问：{target}。如果文件被修改，撤销可能不包含它。",

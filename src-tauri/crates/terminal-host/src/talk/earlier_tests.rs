@@ -30,7 +30,8 @@ impl Planted {
     }
 
     fn file(&self) -> PathBuf {
-        self.folder.path().join(format!("{SESSION}.jsonl"))
+        let folder = self.folder.path().join("projects/-work");
+        folder.join(format!("{SESSION}.jsonl"))
     }
 
     /// Behind the last one, as Claude Code writes them.
@@ -82,6 +83,7 @@ impl Planted {
     }
 
     fn write(&self) {
+        std::fs::create_dir_all(self.file().parent().unwrap()).unwrap();
         std::fs::write(self.file(), self.lines.join("\n")).unwrap();
     }
 
@@ -95,7 +97,7 @@ impl Planted {
         };
         let answers = Answers::HereOrElsewhere;
         let mut talk = Talk::new(Can { answers });
-        for heard in of.read() {
+        for heard in of.read().0 {
             talk.hear(heard, Instant::now());
         }
         talk.view().clone()
@@ -244,4 +246,25 @@ fn only_the_file_of_the_conversation_itself_is_opened() {
     std::os::unix::fs::symlink(&other, &file).unwrap();
     assert!(!is_there(&file));
     assert!(!is_there(Path::new(&format!("{SESSION}.jsonl"))));
+    // Its folder is a link, though the file in it is none.
+    std::fs::remove_file(&file).unwrap();
+    let project = file.parent().unwrap();
+    let real = planted.folder.path().join("elsewhere");
+    std::fs::rename(project, &real).unwrap();
+    std::fs::write(real.join(file.file_name().unwrap()), "").unwrap();
+    std::os::unix::fs::symlink(&real, project).unwrap();
+    assert!(file.is_file() && !is_there(&file));
+}
+
+#[test]
+fn a_word_of_another_conversation_in_the_file_is_left_out() {
+    let mut planted = Planted::new();
+    planted.asks("p1", "one").says("a1", "first");
+    planted.asks("p2", "planted");
+    planted.write();
+    let text = std::fs::read_to_string(planted.file()).unwrap();
+    let (before, last) = text.rsplit_once('\n').unwrap();
+    let other = last.replace(SESSION, "another");
+    std::fs::write(planted.file(), format!("{before}\n{other}")).unwrap();
+    assert_eq!(shown(&planted.read()), ["person: one", "agent: first"]);
 }

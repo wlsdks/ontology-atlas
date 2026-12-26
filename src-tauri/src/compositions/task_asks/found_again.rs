@@ -5,13 +5,14 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 
-use agent_talk::{KeptSession, SessionName};
+use agent_talk::{Earlier, Heard, KeptSession, Said, SaidAt, SessionName};
 use started_work::kept_words;
-use terminal_host::EarlierTalk;
+use terminal_host::{EarlierTalk, FileState};
 use uuid::Uuid;
 
 use super::kept_talks::{self, KeptPanel, KeptTalk, epoch_ms};
-use super::panels::{LinesFor, PanelTalk, RunKind};
+use super::panel_run::OfTheApp;
+use super::panels::{LineStands, LinesFor, PanelTalk, RunKind};
 use super::reads::Reads;
 
 /// The name every chat of the protocol had for Atlas's server.
@@ -29,6 +30,7 @@ pub(crate) enum GoesOn {
 
 pub(crate) struct FoundTalk {
     pub(crate) line: KeptTalk,
+    pub(crate) line_stands: LineStands,
     /// Where what was said is held now.
     pub(crate) terminal: Option<String>,
     pub(crate) goes_on: GoesOn,
@@ -41,17 +43,26 @@ pub(crate) struct FoundTalks {
     pub(crate) unreadable: usize,
 }
 
-fn earlier<'a>(
-    session: &'a KeptSession,
-    file: &'a Path,
-    folder: &'a Path,
-    atlas_server: &'a str,
-) -> EarlierTalk<'a> {
-    EarlierTalk {
-        file,
-        session: &session.name,
-        folder,
-        atlas_server,
+impl OfTheApp {
+    /// `None` where no file is named, or one that is not where Claude Code keeps those of `folder`.
+    fn earlier<'a>(
+        &self,
+        session: &'a KeptSession,
+        folder: &'a Path,
+        atlas_server: &'a str,
+    ) -> Option<EarlierTalk<'a>> {
+        let file = session.file.as_deref()?;
+        (self.keeps_conversation)(file, folder).then_some(EarlierTalk {
+            file,
+            session: &session.name,
+            folder,
+            atlas_server,
+        })
+    }
+
+    pub(crate) fn state_of_file(&self, talk: &PanelTalk) -> Option<FileState> {
+        let session = talk.session()?;
+        self.earlier(&session, &talk.folder, "")?.file_state()
     }
 }
 
@@ -66,12 +77,16 @@ impl Reads {
                 continue;
             }
             let terminal = talk.terminal().filter(|of| self.talks.holds(of));
-            if terminal.is_none() && talk.session().is_none() {
+            let line = talk.line();
+            // Nothing was said since it was cleared.
+            let is_empty = line.words.is_empty() && line.session().is_none();
+            if is_empty || terminal.is_none() && line.session().is_none() {
                 continue;
             }
-            known.insert(talk.id);
+            known.insert(line.id);
             talks.push(FoundTalk {
-                line: talk.line(),
+                line,
+                line_stands: talk.line_stands(),
                 terminal,
                 goes_on: self.goes_on(&talk),
             });
@@ -80,13 +95,14 @@ impl Reads {
             if !known.insert(line.id) {
                 continue;
             }
-            let goes_on = if is_missing(line.session().as_ref(), folder) {
+            let goes_on = if self.is_missing(line.session().as_ref(), folder) {
                 GoesOn::Gone
             } else {
                 GoesOn::MayGoOn
             };
             talks.push(FoundTalk {
                 line,
+                line_stands: LineStands::AsItShould,
                 terminal: None,
                 goes_on,
             });
@@ -95,7 +111,8 @@ impl Reads {
         let of_the_adapter = of_the_adapter.filter(|(id, _)| known.insert(*id));
         talks.extend(of_the_adapter.filter_map(|(id, file)| {
             Some(FoundTalk {
-                line: line_of_the_adapter(&session_of(id, file)?, folder)?,
+                line: self.line_of_the_adapter(&session_of(id, file)?, folder)?,
+                line_stands: LineStands::AsItShould,
                 terminal: None,
                 goes_on: GoesOn::OnlyRead,
             })
@@ -117,8 +134,46 @@ impl Reads {
 
     /// Where an agent runs, it has the conversation whatever its file does.
     pub(crate) fn is_gone(&self, talk: &PanelTalk) -> bool {
-        let runs = talk.terminal().is_some_and(|of| self.talks.is_heard(&of));
-        !runs && is_missing(talk.session().as_ref(), &talk.folder)
+        !self.runs_here(talk) && self.is_missing(talk.session().as_ref(), &talk.folder)
+    }
+
+    pub(crate) fn runs_here(&self, talk: &PanelTalk) -> bool {
+        talk.terminal().is_some_and(|of| self.talks.is_heard(&of))
+    }
+
+    /// One whose file was never named may still be there.
+    fn is_missing(&self, session: Option<&KeptSession>, folder: &Path) -> bool {
+        session
+            .filter(|session| session.file.is_some())
+            .is_some_and(|session| {
+                let earlier = self.app.earlier(session, folder, "");
+                !earlier.is_some_and(|earlier| earlier.is_there())
+            })
+    }
+
+    /// Whether what is held of it is no more what its file says: nobody here runs it, and it went on elsewhere.
+    fn went_on_elsewhere(&self, talk: &PanelTalk) -> bool {
+        !self.runs_here(talk) && talk.went_on_since(self.app.state_of_file(talk))
+    }
+
+    /// Reads it again where it went on elsewhere since, before an agent goes on with it here.
+    pub(crate) fn bring_up_to_date(&self, talk: &Arc<PanelTalk>) {
+        if self.went_on_elsewhere(talk)
+            && let Some(session) = talk.session()
+        {
+            self.read_again(talk, &session);
+        }
+    }
+
+    fn read_again(&self, talk: &Arc<PanelTalk>, session: &KeptSession) -> String {
+        let earlier = self.app.earlier(session, &talk.folder, &talk.atlas_server);
+        let (read, state) =
+            earlier.map_or_else(|| (nothing_heard(), None), |earlier| earlier.read());
+        // No terminal has such a name, and each reading has its own: a page may still show the one before.
+        let terminal = format!("earlier-{}", Uuid::new_v4());
+        self.talks.bring_back(talk, &terminal, read);
+        talk.is_as_its_file(state);
+        terminal
     }
 
     /// One whose line is kept, though nobody opened it since Atlas began.
@@ -135,12 +190,18 @@ impl Reads {
         let line = kept_talks::read(&lines, id)?;
         let lines = self.app.lines_of(&run, folder);
         let talk = PanelTalk::kept(folder.to_path_buf(), run, line, lines);
-        Some(self.panels.remember(&Arc::new(talk)))
+        Some(self.remembers(&Arc::new(talk)))
     }
 
     /// The terminal under which the conversation is held, with what was said before read from Claude Code's own
     /// file where nobody holds it. `None` where the folder has no such conversation.
-    pub(crate) fn bring_back(&self, folder: &Path, run: RunKind, id: Uuid) -> Option<String> {
+    pub(crate) fn bring_back(
+        &self,
+        folder: &Path,
+        run: RunKind,
+        id: Uuid,
+        panel: &KeptPanel,
+    ) -> Option<String> {
         let _one_at_a_time = self
             .brings_back
             .lock()
@@ -154,17 +215,15 @@ impl Reads {
             Some(talk) => talk,
             None => self.talk_of_the_adapter(folder, run, &of_the_adapter()?)?,
         };
-        if let Some(terminal) = talk.terminal().filter(|of| self.talks.holds(of)) {
+        if !talk.line().panel.is_for(panel) {
+            return None;
+        }
+        let held = talk.terminal().filter(|of| self.talks.holds(of));
+        if let Some(terminal) = held.filter(|_| !self.went_on_elsewhere(&talk)) {
             return Some(terminal);
         }
-        let session = talk.line().session().or_else(of_the_adapter)?;
-        let nowhere = PathBuf::new();
-        let file = session.file.as_ref().unwrap_or(&nowhere);
-        let read = earlier(&session, file, folder, &talk.atlas_server).read();
-        // No terminal has such a name.
-        let terminal = format!("earlier-{id}");
-        self.talks.bring_back(&talk, &terminal, read);
-        Some(terminal)
+        let session = talk.session().or_else(of_the_adapter)?;
+        Some(self.read_again(&talk, &session))
     }
 
     fn talk_of_the_adapter(
@@ -173,18 +232,35 @@ impl Reads {
         run: RunKind,
         session: &KeptSession,
     ) -> Option<Arc<PanelTalk>> {
-        let line = line_of_the_adapter(session, folder)?;
+        let line = self.line_of_the_adapter(session, folder)?;
         let talk = PanelTalk::new(folder.to_path_buf(), run, line, Box::new(|_| None));
-        Some(self.panels.remember(&Arc::new(talk)))
+        Some(self.remembers(&Arc::new(talk)))
+    }
+
+    /// It names no session, so nothing goes on with it. `None` for a file in which nobody said a word.
+    fn line_of_the_adapter(&self, session: &KeptSession, folder: &Path) -> Option<KeptTalk> {
+        let id = session.name.as_str().parse().ok()?;
+        let earlier = self.app.earlier(session, folder, SERVER_OF_THE_ADAPTER)?;
+        let (text, at) = earlier.began()?;
+        let mut line = KeptTalk::new(
+            id,
+            kept_words(&text),
+            KeptPanel::OfTheFolder,
+            SERVER_OF_THE_ADAPTER.to_owned(),
+        );
+        line.started_at = at.moment()?.epoch_ms();
+        let changed = std::fs::metadata(earlier.file).and_then(|found| found.modified());
+        line.last_at = changed.map_or(line.started_at, epoch_ms);
+        Some(line)
     }
 }
 
-/// One whose file was never named may still be there.
-fn is_missing(session: Option<&KeptSession>, folder: &Path) -> bool {
-    session.is_some_and(|session| {
-        let file = session.file.as_deref();
-        file.is_some_and(|file| !earlier(session, file, folder, "").is_there())
-    })
+/// What stands where nothing of it can be read.
+fn nothing_heard() -> Vec<Heard> {
+    vec![Heard {
+        at: SaidAt::epoch_micros(0),
+        said: Said::Open(Earlier::NotHeard),
+    }]
 }
 
 fn session_of(id: Uuid, file: PathBuf) -> Option<KeptSession> {
@@ -192,21 +268,4 @@ fn session_of(id: Uuid, file: PathBuf) -> Option<KeptSession> {
         name: SessionName::read(&id.to_string())?,
         file: Some(file),
     })
-}
-
-/// It names no session, so nothing goes on with it. `None` for a file in which nobody said a word.
-fn line_of_the_adapter(session: &KeptSession, folder: &Path) -> Option<KeptTalk> {
-    let id = session.name.as_str().parse().ok()?;
-    let file = session.file.as_deref()?;
-    let (text, at) = earlier(session, file, folder, SERVER_OF_THE_ADAPTER).began()?;
-    let mut line = KeptTalk::new(
-        id,
-        kept_words(&text),
-        KeptPanel::OfTheFolder,
-        SERVER_OF_THE_ADAPTER.to_owned(),
-    );
-    line.started_at = at.moment()?.epoch_ms();
-    let changed = std::fs::metadata(file).and_then(|found| found.modified());
-    line.last_at = changed.map_or(line.started_at, epoch_ms);
-    Some(line)
 }

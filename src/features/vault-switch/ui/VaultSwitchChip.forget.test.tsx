@@ -6,6 +6,8 @@ import { FoldersNotForgotten } from '@/entities/vault-session';
 import enMessages from '../../../../messages/en.json';
 import { VaultSwitchChip } from './VaultSwitchChip';
 
+const at = vi.hoisted(() => ({ isInTerminal: false }));
+vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ get IS_CLAUDE_IN_TERMINAL() { return at.isInTerminal; } }));
 const toast = vi.hoisted(() => ({ show: vi.fn(), dismiss: vi.fn() }));
 const vault = vi.hoisted(() => ({
   example: false, status: 'loaded', handle: { kind: 'directory', name: 'shop' } as { kind: string; name: string; rootPath?: string }, manifest: { docs: [] }, recentVaults: [] as unknown[],
@@ -47,11 +49,21 @@ async function pressForget() {
 
 let clock = Date.parse('2026-12-24T00:00:00Z');
 beforeEach(() => {
+  at.isInTerminal = false;
   vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
   toast.show.mockReset();
   vault.forgetRecent.mockReset();
   vault.tellRemovals.mockReset().mockResolvedValue({ removals: [{ maps: [], codeFolders: [], unchecked: false }], unlisted: 0, undoLeft: false });
   vault.handle = { kind: 'directory', name: 'shop' };
+});
+
+it('says that the list of past chats goes with the folder where a panel runs Claude Code itself', async () => {
+  at.isInTerminal = true;
+  vault.recentVaults = [atlas];
+  render(<IntlProvider locale="en" messages={enMessages} timeZone="UTC"><VaultSwitchChip place="map" /></IntlProvider>);
+  fireEvent.click(screen.getByTestId('vault-switch-chip'));
+  await act(async () => { fireEvent.click(screen.getByTestId('recent-vault-forget')); });
+  expect(screen.getByTestId('recent-vault-forget-question')).toHaveTextContent(enMessages.settingsFolder.recentForgetArmedWithChats);
 });
 
 describe('a folder the switcher could not take off the list', () => {

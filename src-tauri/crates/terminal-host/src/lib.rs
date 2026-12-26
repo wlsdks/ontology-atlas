@@ -79,7 +79,7 @@ pub use judging::{
     AskedOf, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, LeftText, MayWrite,
 };
 #[cfg(not(unix))]
-pub use not_supported::{EarlierTalk, Terminals};
+pub use not_supported::{EarlierTalk, FileState, Terminals};
 pub use opening::{
     Agent, Arrived, ClaudeStart, HearsTalk, Kind, LONGEST_FIRST_MESSAGE, Limit, Listed,
     MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State, StatusLine, Tell, Usage,
@@ -88,7 +88,7 @@ pub use ruled_run::{Mode, ModelName, RuledRun, RuledStart, RulesFor, Servers, Se
 pub use sending::{LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
 pub use sign_in::{Answered, By, Question, SignIn, SignIns, Tool, address_in_folder};
 #[cfg(unix)]
-pub use talk::EarlierTalk;
+pub use talk::{EarlierTalk, FileState};
 #[cfg(unix)]
 pub use terminals::Terminals;
 
