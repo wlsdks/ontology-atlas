@@ -117,11 +117,7 @@ impl Fetch for PanelTalks {
 }
 
 impl Fetches<PanelTalks> for Reads {
-    fn fetch(
-        &self,
-        of: TalksOf,
-        budget: &Budget,
-    ) -> Result<PanelTalksOutput, Halt<Infallible>> {
+    fn fetch(&self, of: TalksOf, budget: &Budget) -> Result<PanelTalksOutput, Halt<Infallible>> {
         let run = of.run();
         let Ok(place) = self.app.place_of(&of.folder, &run) else {
             return Ok(PanelTalksOutput::default());

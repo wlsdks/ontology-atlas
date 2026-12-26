@@ -48,8 +48,7 @@ impl FailureCode for PanelTalkFailure {
 
 impl Operation for PanelTalk {
     const NAME: &'static str = "panel_talk";
-    const SUMMARY: &'static str =
-        "Where a conversation of a panel is told, its earlier words read from its program's own file.";
+    const SUMMARY: &'static str = "Where a conversation of a panel is told, its earlier words read from its program's own file.";
 }
 
 impl Fetch for PanelTalk {
