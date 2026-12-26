@@ -206,11 +206,53 @@ pub(crate) fn hooks_off<'a>(folder: &Folder<'a>) -> Option<&'a str> {
 /// - `auto` and `bypassPermissions` take effect only from User or managed since v2.1.257; a
 ///   Project-only `bypassPermissions` gives Manual (`permission-modes`, "Which mode a session starts
 ///   in"). An ignored value leaves the lower files to decide, and Manual when none does.
-/// - Unset: Auto, the terminal's built-in since v2.1.283.
+/// - Unset: [`BUILT_IN`], for a new session; [`built_in_of`] says it for one that a known version ran.
 /// - `disableAutoMode: "disable"` in any file, at the top level or under `permissions`, turns an
 ///   Auto start into Manual (`settings-reference`, `disableAutoMode`).
 /// - An unknown word, or a value of another type, decides nothing; its line says so.
 pub(crate) fn start_mode(folder: &Folder) -> Answer {
+    let Start {
+        mode,
+        source,
+        mut marks,
+    } = start_of(folder, BUILT_IN);
+    let skips = matches!(
+        mode,
+        Mode::Auto | Mode::AcceptEdits | Mode::BypassPermissions
+    );
+    let mut resolved = Resolved::new(mode_word(mode), source, skips);
+    let (warning, warning_marks) = bypass_warning(folder);
+    resolved.bypass_warning = Some(warning);
+    marks.extend(warning_marks);
+    Answer { resolved, marks }
+}
+
+/// What a terminal starts in where no file decides it, since v2.1.283.
+const BUILT_IN: Mode = Mode::Auto;
+
+/// The same for the version `ran`, and Manual where the documented default may be that: before v2.1.283, and
+/// from v2.1.285 through v2.1.325 for an organisation under HIPAA, which no file here tells
+/// (`permission-modes`, "Which mode a session starts in", read 2026-12-27).
+pub(super) fn built_in_of(ran: Option<&str>) -> Mode {
+    match ran.and_then(numbers_of) {
+        Some([2, 1, 285..=325]) | None => Mode::Manual,
+        Some(version) if version < [2, 1, 283] => Mode::Manual,
+        Some(_) => BUILT_IN,
+    }
+}
+
+fn numbers_of(version: &str) -> Option<[u32; 3]> {
+    let numbers: Result<Vec<u32>, _> = version.split('.').map(str::parse).collect();
+    numbers.ok()?.try_into().ok()
+}
+
+pub(super) struct Start {
+    pub(super) mode: Mode,
+    source: Option<Source>,
+    pub(super) marks: Vec<Mark>,
+}
+
+pub(super) fn start_of(folder: &Folder, built_in: Mode) -> Start {
     let mut marks = Vec::new();
     let mut winner: Option<(Mode, Source)> = None;
     let mut ignored_by: Option<Source> = None;
@@ -246,25 +288,20 @@ pub(crate) fn start_mode(folder: &Folder) -> Answer {
     let (mode, source) = match (winner, ignored_by) {
         (Some((mode, source)), _) => (mode, Some(source)),
         (None, Some(source)) => (Mode::Manual, Some(source)),
-        (None, None) => (Mode::Auto, None),
+        (None, None) => (built_in, None),
     };
     let disabled_by = folder
         .in_order(PRECEDENCE)
         .find(|slot| slot.fields.is_some_and(SkipFields::disables_auto));
-    let (mode, source, unset) = match (mode, disabled_by) {
-        (Mode::Auto, Some(slot)) => (Mode::Manual, Some(Source::of(slot)), false),
-        (mode, _) => (mode, source.clone(), source.is_none()),
+    let (mode, source) = match (mode, disabled_by) {
+        (Mode::Auto, Some(slot)) => (Mode::Manual, Some(Source::of(slot))),
+        (mode, _) => (mode, source),
     };
-    let skips = matches!(
+    Start {
         mode,
-        Mode::Auto | Mode::AcceptEdits | Mode::BypassPermissions
-    );
-    let mut resolved = Resolved::new(mode_word(mode), source, skips);
-    resolved.unset = unset;
-    let (warning, warning_marks) = bypass_warning(folder);
-    resolved.bypass_warning = Some(warning);
-    marks.extend(warning_marks);
-    Answer { resolved, marks }
+        source,
+        marks,
+    }
 }
 
 /// C2 `skipDangerousModePermissionPrompt`: skipped when User, Local or managed says `true`;

@@ -8,7 +8,7 @@ use std::path::Path;
 use serde::Deserialize;
 use started_work::OwnStatusLine;
 
-use super::open::{OpenFailure, read_settings_below};
+use super::open::{OpenFailure, SettingsBytes, read_settings_below};
 use super::paths::{Platform, local_checkout};
 use super::{CLAUDE_HOME_FILE, git};
 
@@ -27,7 +27,11 @@ struct Entry {
 
 /// None for a file, or an entry, that is not there.
 fn command_in(base: &Path, relative: &[&str]) -> Result<Option<String>, ()> {
-    let read = match read_settings_below(base, relative) {
+    command_of(read_settings_below(base, relative))
+}
+
+fn command_of(read: Result<SettingsBytes, OpenFailure>) -> Result<Option<String>, ()> {
+    let read = match read {
         Ok(read) => read,
         Err(OpenFailure::Missing) => return Ok(None),
         Err(_) => return Err(()),
@@ -37,14 +41,17 @@ fn command_in(base: &Path, relative: &[&str]) -> Result<Option<String>, ()> {
 }
 
 /// A person may keep this file elsewhere and link it here, so its last link is followed.
-fn command_of_the_person(folder: &Path) -> Result<Option<String>, ()> {
+pub(super) fn settings_of_the_person(folder: &Path) -> Result<SettingsBytes, OpenFailure> {
     let file = folder.join(CLAUDE_HOME_FILE);
     let Ok(real) = confined_files::verbatim::canonicalize(&file) else {
         // A link to nothing is there all the same.
-        return command_in(folder, &[CLAUDE_HOME_FILE]);
+        return read_settings_below(folder, &[CLAUDE_HOME_FILE]);
     };
-    let name = real.file_name().and_then(OsStr::to_str).ok_or(())?;
-    command_in(real.parent().ok_or(())?, &[name])
+    let name = real.file_name().and_then(OsStr::to_str);
+    let (Some(base), Some(name)) = (real.parent(), name) else {
+        return Err(OpenFailure::NotAFile);
+    };
+    read_settings_below(base, &[name])
 }
 
 fn read(home: &Path, folder: &Path, account: Option<&Path>) -> Result<Option<String>, ()> {
@@ -57,8 +64,8 @@ fn read(home: &Path, folder: &Path, account: Option<&Path>) -> Result<Option<Str
         return Ok(Some(command));
     }
     match account {
-        Some(account) => command_of_the_person(account),
-        None => command_of_the_person(&home.join(".claude")),
+        Some(account) => command_of(settings_of_the_person(account)),
+        None => command_of(settings_of_the_person(&home.join(".claude"))),
     }
 }
 

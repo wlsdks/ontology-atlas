@@ -49,6 +49,16 @@ pub(super) fn began(beginning: &[u8], session: &SessionName) -> Option<(String, 
     })
 }
 
+pub(super) fn ran_last(end: &[u8]) -> Option<String> {
+    #[derive(Deserialize)]
+    struct WrittenBy {
+        version: String,
+    }
+
+    let mut lines = end.rsplit(|byte| *byte == b'\n');
+    lines.find_map(|line| Some(serde_json::from_slice::<WrittenBy>(line).ok()?.version))
+}
+
 pub(super) fn said_before(record: &Record<'_>) -> Vec<Heard> {
     let lines = Lines::of(record);
     let mut said = Telling::new(record);

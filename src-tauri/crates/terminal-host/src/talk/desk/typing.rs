@@ -38,6 +38,9 @@ const DRAWN_WITHIN: Duration = Duration::from_millis(500);
 const TOLD_WITHIN: Duration = Duration::from_millis(1500);
 /// A second Escape waits so long for the first: two at once open another menu.
 const STOPS_WITHIN: Duration = Duration::from_secs(3);
+/// The menu of a question that was answered from here is drawn away by then. A panel ends the agent of a turn
+/// that still runs five seconds after its Stop, so it is less.
+const ANSWERED_GOES_WITHIN: Duration = Duration::from_secs(3);
 
 const PASTE: (&str, &str) = ("\x1b[200~", "\x1b[201~");
 const RETURN: &str = "\r";
@@ -62,9 +65,15 @@ pub(super) struct Typing {
     given: Given,
     is_sending: bool,
     stopped_at: Option<Instant>,
+    /// When Atlas answered the last question. A key of the person's may open a menu of its own.
+    answered_at: Option<Instant>,
 }
 
 impl Typing {
+    pub(super) fn is_answered_from_here(&mut self) {
+        self.answered_at = Some(Instant::now());
+    }
+
     pub(super) fn is_heard_no_more(&mut self) {
         self.stands = Stands::NotHeard;
         self.running = None;
@@ -231,6 +240,7 @@ impl HookDoor {
         if is_of_the_person || is_a_move(text) {
             door.typing.keys += 1;
             door.typing.last_key = Some(Instant::now());
+            door.typing.answered_at = None;
             door.news.has_typed = true;
             self.shared.wake();
         }
@@ -478,11 +488,37 @@ impl HookDoor {
         self.shared.wake();
     }
 
+    /// Waits while the menu of a question that was answered from here still stands, and is over at once with any
+    /// other. Whether the turn still runs after that.
+    fn outlasts_an_answer(&self, hand: &Hand<'_>, drawn: &mut Drawn) -> bool {
+        while matches!(drawn.look(), Look::Menu) {
+            {
+                let door = locked(&self.door);
+                let goes_yet = door
+                    .typing
+                    .answered_at
+                    .is_some_and(|at| at.elapsed() < ANSWERED_GOES_WITHIN);
+                if !goes_yet || door.may_be_asked() {
+                    return true;
+                }
+                if door.typing.stands == Stands::Rests {
+                    return false;
+                }
+            }
+            thread::sleep(LOOK_GAP);
+            hand.read_on(drawn);
+        }
+        true
+    }
+
     /// Has the running turn end. A question or a menu would take the Escape, so it is pressed only where the
     /// input line is seen. The person's own Escape in the terminal always works.
     pub(crate) fn stop(&self, hand: &Hand<'_>) -> Result<(), NotTyped> {
         let pressed_in = locked(&self.door).typing.running.clone();
         let mut drawn = hand.drawn();
+        if pressed_in.is_some() && !self.outlasts_an_answer(hand, &mut drawn) {
+            return Ok(());
+        }
         let may_stop = |door: &Door| match door.holds_back(hand) {
             None | Some(NotTyped::JustTyped)
                 if door.typing.stands == Stands::Works && door.typing.running != pressed_in =>

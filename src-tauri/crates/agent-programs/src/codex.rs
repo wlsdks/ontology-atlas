@@ -172,6 +172,10 @@ impl TalkProgram for Codex {
         record::began(beginning, session)
     }
 
+    fn ran_last(&self, _: &[u8]) -> Option<String> {
+        None
+    }
+
     fn said_before(&self, record: &Record<'_>) -> Vec<Heard> {
         record::said_before(record)
     }

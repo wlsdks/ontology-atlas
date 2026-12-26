@@ -39,6 +39,10 @@ impl EarlierTalk<'_> {
         None
     }
 
+    pub fn ran_last(&self) -> Option<String> {
+        None
+    }
+
     pub fn read(&self) -> (Vec<Heard>, Option<FileState>) {
         (Vec::new(), None)
     }

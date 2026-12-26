@@ -1,10 +1,12 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import type { KeptDetail, LineBody, StepState } from '@/shared/contract/task-asks';
 import { changed, did, lineOf, ran, readOf, saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 import type { AcpEvent } from '../conversation/acp-events';
-import { planEntriesOf, readsDetail, rowOf, withRow } from './rows-of-talk';
+import { failureOfStep, planEntriesOf, readsDetail, REFUSED_WITHOUT_A_REASON, rowOf, withRow } from './rows-of-talk';
 
 const row = (body: LineBody, detail: KeptDetail | null = null) => rowOf(lineOf('l1', body), { folder: '/work/lamps', detail });
 
@@ -53,4 +55,19 @@ it('puts a row in its own place, else before the one that follows it', () => {
   expect(withRow(rows, { kind: 'agent', id: 'b', text: 'b' }, 'c').map(({ id }) => id)).toEqual(['a', 'b', 'c']);
   expect(withRow(rows, { kind: 'agent', id: 'd', text: 'd' }).map(({ id }) => id)).toEqual(['a', 'c', 'd']);
   expect(withRow(rows, { kind: 'agent', id: 'a', text: 'A' })[0]).toMatchObject({ text: 'A' });
+});
+
+describe('why a step failed', () => {
+  const returned = (text: string): KeptDetail => ({ given: null, returned: { text, shows: { kind: 'all' } } });
+
+  it('is the first line of what it gave back, but not what Atlas told the agent of the person\'s refusal', () => {
+    const line = lineOf('c1', ran('ls'));
+    expect(failureOfStep(line, returned('\nNo such folder.\nmore'))).toMatchObject({ detail: 'No such folder.' });
+    expect(failureOfStep(line, returned('The person refused this.'))).toBeNull();
+  });
+
+  it.each(['claude', 'codex'])('knows the words Atlas refuses with to %s', (program) => {
+    const answers = readFileSync(`src-tauri/crates/agent-programs/src/${program}/answer.rs`, 'utf8');
+    expect(answers).toContain(`const NO_REASON: &str = "${REFUSED_WITHOUT_A_REASON}";`);
+  });
 });

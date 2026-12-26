@@ -9,6 +9,7 @@ use std::time::Duration;
 use act_door::{Catalogue, CatalogueBuilder, Door};
 use agent_accounts::Accounts;
 use agent_programs::CODEX_WITH_HOOKS;
+use agent_talk::program::Mode;
 use serde_json::{Value, json};
 use started_work::StartedWork;
 use terminal_host::{SignIns, State, Terminals};
@@ -58,7 +59,7 @@ sub keep {
   my @kept = split /\n/, held($file) // "";
   open(my $out, ">>", $file) or die;
   print $out encode_json({ type => $kind, uuid => "w-" . @kept, parentUuid => @kept ? "w-" . $#kept : undef,
-    timestamp => "2026-12-26T01:00:00.000Z", sessionId => $session, isSidechain => JSON::PP::false,
+    timestamp => "2026-12-26T01:00:00.000Z", sessionId => $session, version => "2.1.358", isSidechain => JSON::PP::false,
     message => { role => $kind, content => [{ type => "text", text => $text }], stop_reason => "end_turn" } }) . "\n";
 }
 sub hook {
@@ -98,6 +99,7 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         conversation_of_task: Box::new(|_, _, _| None),
         keeps_conversation: Box::new(|_, _| false),
         runs_now: Box::new(|_| false),
+        own_mode: Box::new(|_, _, _| Mode::Asks),
         runs_under: Box::new(|_| LeftRunning::Nothing {}),
     }
 }
@@ -183,6 +185,18 @@ impl PanelDesk {
             keeps_conversation: Box::new({
                 let root = root.to_path_buf();
                 move |file, _| file.starts_with(&root)
+            }),
+            own_mode: Box::new({
+                let home = home.join(".claude");
+                move |_, account, ran| {
+                    assert_eq!(account, home, "the account that keeps the conversation");
+                    assert_eq!(ran, Some("2.1.358"), "as the file of the conversation says");
+                    match fs::read_to_string(home.join("own-mode")).as_deref() {
+                        Ok("auto") => Mode::Auto,
+                        Ok("plan") => Mode::Plans,
+                        _ => Mode::Asks,
+                    }
+                }
             }),
             // A test writes down which conversation runs in another terminal.
             runs_now: Box::new({
