@@ -310,7 +310,12 @@ export async function sendTurn(
       setStatusTracked('ready');
     }
   } catch (error) {
-    if (generationRef.current !== generation || statusRef.current === 'exited') return true;
+    const isLeft = generationRef.current !== generation || statusRef.current === 'exited';
+    if (isLeft && error instanceof NotSent) {
+      session.takeBackRequest?.(userEventId);
+      return false;
+    }
+    if (isLeft) return true;
     if (error instanceof NotSent) {
       finishTurn('cancelled', error.why);
       // Above an error, the row of a request whose words nobody else keeps is what names it.

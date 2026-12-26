@@ -16,10 +16,12 @@ export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuse
   const opening = new Map<string, string>();
   const ended = new Set<string>();
   let gate: (() => Promise<boolean>) | null = null;
+  const asked: string[] = [];
   let asksToOpen = 0;
   let isWorking = false;
   let queued = 0;
   const takes = (text: string) => {
+    asked.push(text);
     onAsked(text);
     if (isWorking) {
       queued += 1;
@@ -85,9 +87,17 @@ export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuse
   };
   return {
     talk, wire, finish,
+    /** Every message it was given, in order. */
+    asked,
     get isWorking() { return isWorking; },
     /** How often a terminal was asked for, whether or not one opened. */
     get asksToOpen() { return asksToOpen; },
+    /** The program ends by itself, in a turn or at rest. */
+    dies() {
+      isWorking = false;
+      queued = 0;
+      talk.tell({ kind: 'stands', stands: 'ended' });
+    },
     /** Lets a terminal open only once `mayStart` says whether it does. */
     hold(mayStart: () => Promise<boolean>) { gate = mayStart; },
   };

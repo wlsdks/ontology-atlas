@@ -461,6 +461,7 @@ export function AcpChatPanelBody({
     setNextStepsDismissed,
     onTypedRequestChange,
     onTypedRequestSettled,
+    isBoxElsewhere,
     handedRequests: isBoxElsewhere ? undefined : handedRequests,
     dropHandedRequests,
   });

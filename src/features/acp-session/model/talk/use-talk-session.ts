@@ -156,7 +156,7 @@ export function useTalkSession({
   /** Lines of before are drawn: what followed from them was done then. */
   const isTakingUpRef = useRef(false);
   const takingUpRef = useRef<string | null>(null);
-  const startingRef = useRef<{ generation: number; starts: Promise<void> } | null>(null);
+  const startingRef = useRef<{ runtimeId: string; generation: number; starts: Promise<void> } | null>(null);
   const holdingRef = useRef<Promise<void> | null>(null);
   /** That of the last message: a turn Claude Code begins by itself keeps the limit of the one before. */
   const turnLimitRef = useRef<TurnLimit>('follows');
@@ -396,8 +396,9 @@ export function useTalkSession({
       const row = rowOf(line, { folder: vaultRoot, detail, evidence: activeTurnRef.current?.observer !== null });
       const shown = eventsRef.current.find((event) => event.id === line.id);
       // Its end may have been drawn while its beginning was still read.
-      if (row && (isOver || shown?.kind !== 'tool' || !TERMINAL_TOOL_STATES.has(shown.status))) updateEvents((previous) => withRow(previous, row));
-      then(row);
+      const drawn = row?.kind === 'tool' && shown?.kind === 'tool' && shown.replayed ? { ...row, replayed: true as const } : row;
+      if (drawn && (isOver || shown?.kind !== 'tool' || !TERMINAL_TOOL_STATES.has(shown.status))) updateEvents((previous) => withRow(previous, drawn));
+      then(drawn);
     });
     detailsRef.current.set(line.id, reading);
     void reading.finally(() => {
@@ -472,7 +473,10 @@ export function useTalkSession({
     const isOver = row.kind === 'tool' && TERMINAL_TOOL_STATES.has(row.status);
     const known = shown?.kind === 'tool' ? shown.rawInput : undefined;
     // What was read of the call stays; a line alone tells less of it.
-    const drawn = row.kind === 'tool' && needsDetail && known !== undefined ? { ...row, rawInput: known, ...(isOver && shown?.kind === 'tool' ? { status: shown.status } : {}) } : row;
+    const told = row.kind === 'tool' && needsDetail && known !== undefined ? { ...row, rawInput: known, ...(isOver && shown?.kind === 'tool' ? { status: shown.status } : {}) } : row;
+    const isRunning = view.turns.some(({ id, ended }) => id === line.turn && ended === null);
+    const isHistory = shown?.kind === 'tool' ? shown.replayed === true : isTakingUpRef.current && !isRunning;
+    const drawn = told.kind === 'tool' && isHistory ? { ...told, replayed: true as const } : told;
     updateEvents((rows) => withNotices(withRow(rows, drawn, before), row.id, noticesOfStep(line)));
     if (isOver && line.body.kind === 'step' && line.body.step.does === 'run') noteCommandLeft(line.id);
     if (isTakingUpRef.current && line.turn !== view.turns.at(-1)?.id) {
@@ -810,11 +814,11 @@ export function useTalkSession({
   }, [latest, link, push, readPast, restingMode, setStatusTracked, takeUp, vaultRoot]);
   const start = useCallback((): Promise<void> => {
     const generation = generationRef.current;
-    if (startingRef.current?.generation === generation) return startingRef.current.starts;
+    if (startingRef.current?.runtimeId === runtimeId && startingRef.current.generation === generation) return startingRef.current.starts;
     const starts = startNow().finally(() => { if (startingRef.current?.starts === starts) startingRef.current = null; });
-    startingRef.current = { generation, starts };
+    startingRef.current = { runtimeId, generation, starts };
     return starts;
-  }, [startNow]);
+  }, [runtimeId, startNow]);
 
   const leftRunning = useCallback(async (): Promise<boolean | null> => {
     if (link().terminal() === null) return false;
@@ -831,6 +835,7 @@ export function useTalkSession({
     setReportedPlan(null);
     noteTurnUpdate(null);
     const hadTerminal = link().terminal() !== null || openingRef.current !== null;
+    abandonOpeningRef.current?.();
     const endedWork = await running;
     // One that was still opening is ended as soon as it is there.
     if (openingRef.current) await openingRef.current;
@@ -845,7 +850,8 @@ export function useTalkSession({
     return stopping;
   }, [leftRunning, stopNow]);
 
-  const leaveFor = useCallback(async (next: string | null, asked?: boolean) => {
+  /** `undefined` leaves it to the panel which conversation comes next. */
+  const leaveFor = useCallback(async (next: string | null | undefined, asked?: boolean) => {
     setStatusTracked('starting');
     await stop(asked);
     if (sessionIdRef.current !== null) openTalks.leave(sessionIdRef.current);
@@ -953,11 +959,12 @@ export function useTalkSession({
     }
   }, [endTerminal, setChoices]);
 
-  const rest = useCallback(async () => {
+  const rest = useCallback(async (running: boolean | null) => {
     if (activeTurnRef.current || openAsksRef.current > 0) return;
     await endTerminal();
+    if (running !== false) latest.current.onWorkEnded?.(running === true);
     restingMode();
-  }, [endTerminal, restingMode]);
+  }, [endTerminal, latest, restingMode]);
   const { stays, look } = useIdleStop({
     isIdle: putAway && terminal !== null && (status === 'ready' || status === 'error') && pending === null, leftAtRest, whatRuns: leftRunning, wasTold: useCallback(() => false, []), end: rest,
   });
@@ -980,9 +987,18 @@ export function useTalkSession({
   }, [askBeforeEveryWrite, asksEachWrite, holdLimit]);
 
   const stopRef = useRef(NOTHING);
+  const leaveRef = useRef(NOTHING);
   useLayoutEffect(() => {
     stopRef.current = () => void stop();
-  }, [stop]);
+    leaveRef.current = () => void leaveFor(undefined);
+  }, [leaveFor, stop]);
+  // A conversation is of one folder, one tool and one fix: a panel that stays while one of them changes leaves it.
+  const placeRef = useRef({ runtimeId, vaultRoot, fixId });
+  useEffect(() => {
+    const before = placeRef.current;
+    placeRef.current = { runtimeId, vaultRoot, fixId };
+    if (before.runtimeId !== runtimeId || before.vaultRoot !== vaultRoot || before.fixId !== fixId) leaveRef.current();
+  }, [fixId, runtimeId, vaultRoot]);
   useEffect(() => {
     disposedRef.current = false;
     return () => {
