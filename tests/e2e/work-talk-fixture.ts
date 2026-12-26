@@ -15,7 +15,7 @@ const MINUTE = 60_000;
 const at = (ms: number) => new Date(ms).toISOString();
 
 export const step = (tool: string, does: Step["does"], about: string, patch: Partial<Step> = {}): Step => ({
-  tool, does, files: does === "change" || does === "read" ? [about] : [], command: does === "run" ? about : null, description: null, changed: null, helper: null, ...patch,
+  tool, does, files: does === "change" || does === "read" ? [about] : [], command: does === "run" ? about : null, description: null, changed: null, helper: null, isCut: false, ...patch,
 });
 export const stepBody = (of: Step, state: StepState, startedAt: string | null, endedAt: string | null, returned: "nothing" | "kept" = "nothing"): LineBody => ({ kind: "step", step: of, state, startedAt, endedAt, returned });
 export const words = (text: string): LineBody => ({ kind: "words", text, heard: { kind: "whole" } });

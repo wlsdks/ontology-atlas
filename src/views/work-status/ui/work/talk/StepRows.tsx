@@ -54,7 +54,7 @@ function StepRow({ of, line, isAlone, onPress }: { of: TalkOf; line: StepLine; i
     </>
   );
   const box = 'min-h-6 py-0.5';
-  const hasMore = returned === 'kept';
+  const hasMore = returned === 'kept' || step.isCut;
   if (!hasMore) return <div data-testid="talk-step" className={cn(STEP_CLASS, box)}>{parts}</div>;
   return (
     <div data-testid="talk-step">

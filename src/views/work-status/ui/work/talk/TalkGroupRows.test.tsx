@@ -38,7 +38,7 @@ it('spells out a character that would turn a name or a command round, wherever o
     did({ tool: 'Edit', does: 'change', files: [hidden] }),
     ran(`open ${hidden}`),
     did({ tool: hidden, does: 'other' }),
-    { kind: 'answer', step: null, helper: null, asked: { kind: 'leave', step: { tool: 'Bash', does: 'run', files: [], command: `rm ${hidden}`, description: null, changed: null, helper: null } }, answer: { kind: 'refused', reason: hidden } },
+    { kind: 'answer', step: null, helper: null, asked: { kind: 'leave', step: { tool: 'Bash', does: 'run', files: [], command: `rm ${hidden}`, description: null, changed: null, helper: null, isCut: false } }, answer: { kind: 'refused', reason: hidden } },
     { kind: 'answer', step: null, helper: null, asked: { kind: 'choice', questions: [{ text: hidden, takesSeveral: false, options: [] }] }, answer: { kind: 'chose', picked: [[hidden]] } },
   );
   for (const row of screen.getAllByTestId('talk-steps')) fireEvent.click(row.querySelector('button')!);
@@ -57,4 +57,14 @@ it('shows the whole command in the opened row, where the row holds a part of it'
   fireEvent.click(screen.getByTestId('talk-steps').querySelector('button')!);
   expect((await screen.findByTestId('talk-given')).textContent).toBe(`echo ${SPELLED}one two three`);
   expect(screen.getByTestId('talk-output').textContent).toBe('one');
+});
+
+it('opens a step whose command is cut though it gave nothing back', async () => {
+  const [whole, part] = ['echo one two three', 'echo one'];
+  vi.stubGlobal('__TAURI_INTERNALS__', { invoke: invokeOf({
+    task_talk_step: () => ({ given: { kind: 'command', command: whole, description: null, inBackground: false, limitMs: null, others: [] }, returned: null }),
+  }) });
+  show(did({ command: part, isCut: true }));
+  fireEvent.click(screen.getByTestId('talk-steps').querySelector('button')!);
+  expect((await screen.findByTestId('talk-given')).textContent).toBe(whole);
 });

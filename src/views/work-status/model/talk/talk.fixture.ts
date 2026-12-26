@@ -11,7 +11,7 @@ export const lineOf = (id: string, body: LineBody, turn: string | null = 'one'):
 export const saidOf = (text: string): LineBody => ({ kind: 'words', text, heard: { kind: 'whole' } });
 export const askedOf = (text: string): LineBody => ({ kind: 'person', text, written: 'elsewhere' });
 export const did = (step: Partial<Step>, state: StepState = 'done', from: number | null = 0, to: number | null = 1): LineBody => ({
-  kind: 'step', step: { tool: 'Bash', does: 'run', files: [], command: null, description: null, changed: null, helper: null, ...step },
+  kind: 'step', step: { tool: 'Bash', does: 'run', files: [], command: null, description: null, changed: null, helper: null, isCut: false, ...step },
   state, startedAt: from === null ? null : momentAt(from), endedAt: state === 'runs' || to === null ? null : momentAt(to), returned: 'nothing',
 });
 export const changed = (file: string, added: number, removed: number, state: StepState = 'done') => did({ tool: 'Edit', does: 'change', files: [file], changed: { added, removed } }, state);
