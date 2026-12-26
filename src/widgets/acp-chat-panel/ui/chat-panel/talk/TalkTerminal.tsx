@@ -20,7 +20,7 @@ export function TalkTerminal({ t, terminal, needs, isTurnedTo, onBack }: { t: Ch
       </div>
       <div className="isolate flex min-h-0 flex-1 flex-col overflow-hidden rounded-card">
         <SilentSuspense>
-          <PanelTerminal id={terminal} isTurnedTo={isTurnedTo} name={t('talk.terminal.label')} onLeave={onBack} />
+          <PanelTerminal key={terminal} id={terminal} isTurnedTo={isTurnedTo} name={t('talk.terminal.label')} onLeave={onBack} />
         </SilentSuspense>
       </div>
     </div>
