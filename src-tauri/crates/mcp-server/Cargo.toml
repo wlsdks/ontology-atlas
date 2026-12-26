@@ -76,6 +76,10 @@ uuid = { version = "1", default-features = false, features = ["v4"] }
 # Hidden characters in a question shown to a person are spelled out, by Unicode category.
 regex = { version = "1", default-features = false, features = ["std", "unicode-gencat"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# Whether the process that serves the relay's socket is the app, which started the agent above it.
+machine-calls = { path = "../machine-calls" }
+
 [features]
 # Pause points and answers only a test build has: `__test_*` tools exercise cancellation, panics
 # and a call that waits off the queue. The release build never enables it; the crate's own tests
