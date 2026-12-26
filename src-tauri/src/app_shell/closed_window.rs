@@ -119,6 +119,7 @@ struct Standing {
     is_unopened: bool,
     /// Atlas ends once no agent works. The number tells one such plan from the next.
     leaves: Option<u64>,
+    #[cfg(target_os = "macos")]
     plans: u64,
     last_kept: Option<LastSaid>,
     /// WebKit's processes that served the page.
