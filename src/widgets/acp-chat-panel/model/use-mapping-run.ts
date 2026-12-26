@@ -217,6 +217,10 @@ export function useMappingRun({
   const [drivenRunId, setDrivenRunId] = useState<number | null>(null);
   const driving = run !== null && run.id === drivenRunId && isMappingActive(run);
   const [wakes, setWakes] = useState(0);
+  const wakeCount = useRef(0);
+  const wake = useCallback(() => setWakes((wakeCount.current += 1)), []);
+  // The first wake that knows how the new conversation stands: an effect of an earlier draw still says how the last one ended.
+  const opensAtWake = useRef(0);
   const phase = useRef<DriverPhase>('idle');
   const ownRequest = useRef<{ text: string } | null>(null);
   // The conversation the running request went out in, so its line can open it later.
@@ -248,8 +252,9 @@ export function useMappingRun({
     await liveRef.current.session.newConversation();
     if (life.current !== lifeAtStart || phase.current !== 'switching') return;
     phase.current = 'awaitingSend';
-    setWakes((count) => count + 1);
-  }, [liveRef]);
+    wake();
+    opensAtWake.current = wakeCount.current;
+  }, [liveRef, wake]);
 
   /** Ends a request that never reached the agent; the run's figures stay as they were. */
   const endWithoutTurn = useCallback((outcome: RequestOutcome) => {
@@ -309,8 +314,8 @@ export function useMappingRun({
 
   const endRequest = useCallback((kind: TurnEnd['kind']) => {
     closeTurn(kind);
-    if (phase.current === 'settling') setWakes((count) => count + 1);
-  }, [closeTurn]);
+    if (phase.current === 'settling') wake();
+  }, [closeTurn, wake]);
 
   const completeRequest = useCallback(async (completion: AcpTurnCompletion) => {
     endRequest(completion.outcome);
@@ -404,7 +409,7 @@ export function useMappingRun({
       if (sessionGone || status === 'idle') closeTurn(status === 'idle' ? 'cancelled' : 'failed');
       return;
     }
-    if (phase.current !== 'awaitingSend') return;
+    if (phase.current !== 'awaitingSend' || wakes < opensAtWake.current) return;
     if (sessionGone) {
       endWithoutTurn({ kind: 'failed', usageLimit: port.usageLimited() });
       return;
@@ -436,12 +441,12 @@ export function useMappingRun({
     const goAt = Math.min(stillFrom + MAPPING_FOLDER_STILL_MS, requestEndedAt.current + MAPPING_FOLDER_WAIT_MS);
     const waitMs = goAt - Date.now();
     if (waitMs > 0) {
-      const timer = pollAgain(() => setWakes((count) => count + 1), waitMs);
+      const timer = pollAgain(() => wake(), waitMs);
       return () => timer();
     }
     void concludeRequest();
     return undefined;
-  }, [concludeRequest, folder, folderFiles, status, wakes]);
+  }, [concludeRequest, folder, folderFiles, status, wake, wakes]);
 
   const reportedAt = useRef(Number.NEGATIVE_INFINITY);
   const reportedAsking = useRef(false);

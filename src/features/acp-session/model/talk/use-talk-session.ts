@@ -205,7 +205,8 @@ export function useTalkSession({
   const stoppingRef = useRef<Promise<void> | null>(null);
   const reopenRef = useRef<(() => Promise<void>) | null>(null);
   const askRef = useRef<(view: TalkView, ask: OpenAsk, lostAnswers: number) => void>(NOTHING);
-  const clientRef = useRef<TurnClient | null>(null);
+  const promptRef = useRef<TurnClient['prompt'] | null>(null);
+  const clientRef = useRef<TurnClient>({ prompt: (session, blocks) => promptRef.current!(session, blocks) });
   const takeRef = useRef<(view: TalkView, change: TalkChange | null) => void>(NOTHING);
   const link = useCallback((): TalkLink => (linkRef.current ??= createTalkLink(wire, { onHeard: (view, change) => takeRef.current(view, change) })), [wire]);
 
@@ -1115,7 +1116,7 @@ export function useTalkSession({
     turnReadOnlyRef.current = turnReadOnly;
     turnOutlivesScreenRef.current = turnOutlivesScreen;
     onToolSettledRef.current = onToolSettled;
-    clientRef.current = { prompt };
+    promptRef.current = prompt;
   }, [answerAsk, onToolSettled, prompt, reopen, take, turnOutlivesScreen, turnReadOnly]);
   useEffect(() => {
     void holdLimit();

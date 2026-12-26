@@ -103,6 +103,19 @@ describe('a conversation over the talk', () => {
     expect(now().events.map((event) => [event.kind, 'text' in event ? event.text : ''])).toEqual([['user', 'Hello'], ['agent', 'Hi there']]);
   });
 
+  it('sends a request though the screen is drawn again while what it starts from is read', async () => {
+    const talk = standinTalk();
+    let isRead!: () => void;
+    const captureTaskBaseline = () => new Promise<null>((resolve) => { isRead = () => resolve(null); });
+    const { result, rerender } = renderHook((turnReadOnly: () => boolean) =>
+      useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, captureTaskBaseline, turnReadOnly } as unknown as UseAcpSessionOptions, talk.wire), { initialProps: () => false });
+    await act(async () => result.current.start());
+    await act(async () => { void result.current.send('Map the code'); });
+    rerender(() => false);
+    await act(async () => isRead());
+    await waitFor(() => expect(talk.did.opened.map(({ message }) => message)).toEqual(['Map the code']));
+  });
+
   it('is ready where the panel was taken away and put back before the end of the last one was over', async () => {
     const talk = standinTalk();
     const { result } = renderHook(() => {
