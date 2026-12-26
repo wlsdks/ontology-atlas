@@ -92,7 +92,7 @@ pub(super) async fn pass_lines<R: Runtime>(
                 watch.read(&line);
                 event(line)
             }
-            Ok(Some(Line::TooLong { .. })) => AcpStreamEvent::Notice {
+            Ok(Some(Line::TooLong)) => AcpStreamEvent::Notice {
                 message: format!("dropped-line:acp line exceeded {MAX_LINE_BYTES} bytes"),
             },
             Ok(None) => return,

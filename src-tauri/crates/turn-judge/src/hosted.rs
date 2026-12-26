@@ -42,7 +42,7 @@ impl Review {
 }
 
 /// The tool of the Atlas server a machine name names, without the server.
-pub fn atlas_tool<'a>(tool: &'a str, server: &str) -> Option<&'a str> {
+fn atlas_tool<'a>(tool: &'a str, server: &str) -> Option<&'a str> {
     let named = tool.strip_prefix("mcp__")?;
     let named = named.strip_prefix(server).filter(|_| !server.is_empty())?;
     let tool = named.strip_prefix("__")?;

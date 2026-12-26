@@ -90,7 +90,7 @@ impl AcpSessions {
                     exchange.holder
                 };
                 Ok(match holder {
-                    Holder::Page | Holder::App => Ending::default(),
+                    Holder::Page => Ending::default(),
                     Holder::Orphaned => Ending::one(session_id, handle.key),
                 })
             }

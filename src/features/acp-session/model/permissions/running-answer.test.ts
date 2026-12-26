@@ -140,7 +140,10 @@ describe('a press on Running', () => {
     const respond = runningResponder(pending, { isOpen: () => true, send: (answered, optionId) => answered.resolve(optionId) });
     respond('allow_once');
     respond('reject_once');
-    expect(() => respond('allow_always' as never)).toThrow();
+    expect(
+      () => respond('allow_always' as never),
+      '[R-TURN-8] a lasting allow was chosen for the person: only the person chooses one',
+    ).toThrow();
     expect(resolve.mock.calls.flat()).toEqual(['allow-1', 'reject-1']);
     expect(chatWaits.respond('s-1:7', 'allow_always' as never)).toBe('answeredThere');
   });

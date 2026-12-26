@@ -10,7 +10,7 @@ import { waitFor } from '@/tests/helpers/wait-for';
 
 /**
  * What a person sees when a pinned adapter does what it did when it was recorded
- * (`turn-engine/tests/goldens/README.md`, "Real programs").
+ * (`tests/fixtures/agent-protocol/README.md`, "Real programs").
  */
 
 interface Message { id?: unknown; method?: string; params?: Record<string, unknown>; result?: unknown }
@@ -102,7 +102,7 @@ import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-p
 
 import { useAcpSession, type UseAcpSessionOptions } from './use-acp-session';
 
-const PROGRAMS = 'src-tauri/crates/turn-engine/tests/goldens/programs';
+const PROGRAMS = 'tests/fixtures/agent-protocol/programs';
 const RECORDINGS = `${PROGRAMS}/claude-agent-acp-0.119.2`;
 const CODEX_RECORDINGS = `${PROGRAMS}/codex-acp-2.18.0`;
 const ROOT = '/work/lamps';

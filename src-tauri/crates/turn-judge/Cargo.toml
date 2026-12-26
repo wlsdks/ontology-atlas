@@ -23,8 +23,6 @@ atlas-contract = { path = "../atlas-contract" }
 # The names no agent writes unasked, and how a name is compared.
 confined-files = { path = "../confined-files" }
 serde_json = "1.0.157"
-# What was shown is bound to its answer by its hash.
-sha2 = { version = "0.11.1", default-features = false }
 
 [dev-dependencies]
 # Names the trait a proof must not have.

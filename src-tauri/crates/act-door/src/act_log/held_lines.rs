@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
-use super::{BegunBy, FORMAT, Receipt, SEEN, UNKNOWN, Unended};
+use super::{FORMAT, Receipt, SEEN, UNKNOWN, Unended};
 use crate::door::OfferId;
 
 type Change<'a> = (&'a str, u64);
@@ -72,18 +72,14 @@ impl<'a> HeldLines<'a> {
         receipts
     }
 
-    /// The newest lines that fit in `bytes`, of which those a judge began take at most `judged`, and
-    /// before them each older one that has no ending or that a newer Atlas wrote. O(lines).
-    pub(super) fn cut_to(&self, bytes: usize, judged: usize) -> Vec<u8> {
+    /// The newest lines that fit in `bytes`, and before them each older one that has no ending or that a
+    /// newer Atlas wrote. O(lines).
+    pub(super) fn cut_to(&self, bytes: usize) -> Vec<u8> {
         let ended = self.ended();
-        let of_a_judge = self.begun_by_a_judge();
-        let (mut left, mut left_of_judged) = (bytes, judged);
+        let mut left = bytes;
         let mut kept = Vec::with_capacity(self.0.len());
         for line in self.0.iter().rev() {
-            let size = line.text.len() + 1;
-            let is_judged = line.change().is_some_and(|of| of_a_judge.contains(&of));
-            let fits = takes(&mut left_of_judged, if is_judged { size } else { 0 })
-                && takes(&mut left, size);
+            let fits = takes(&mut left, line.text.len() + 1);
             if fits || line.is_unended(&ended) || line.is_of_a_newer_atlas() {
                 kept.push(line.text);
             }
@@ -92,15 +88,6 @@ impl<'a> HeldLines<'a> {
         let mut text = kept.join(&b'\n');
         text.push(b'\n');
         text
-    }
-
-    fn begun_by_a_judge(&self) -> HashSet<Change<'_>> {
-        let judge = BegunBy::Proof.word();
-        let lines = self.0.iter();
-        lines
-            .filter(|line| line.says("by").and_then(Value::as_str) == judge)
-            .filter_map(HeldLine::change)
-            .collect()
     }
 
     fn ended(&self) -> HashSet<Change<'_>> {

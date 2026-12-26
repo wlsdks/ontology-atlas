@@ -15,15 +15,6 @@ pub type OfferOf<A, P> = Result<
     Halt<<A as Act>::Failure>,
 >;
 
-/// An act that a proof may begin, with nobody there to press.
-pub trait PerformsProven<A: Act>: Performs<A> {
-    /// Good for one change. Whoever decides makes one, and nothing that crosses to a caller does.
-    type Proof;
-
-    /// The one change it allows. It names all of the change, so no caller's word reaches it.
-    fn proven(&self, proof: Self::Proof) -> (Self::Target, Self::Seen);
-}
-
 /// What makes the change of one target of the act `A`, given how its line stands.
 pub type EffectOf<A, P, Line> = fn(
     &P,

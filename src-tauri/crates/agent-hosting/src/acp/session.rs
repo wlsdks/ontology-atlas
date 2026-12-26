@@ -5,7 +5,6 @@
 mod ending;
 mod first_run;
 pub mod fix_scope;
-pub mod held_program;
 pub mod hosted_agents;
 mod kept_allows;
 pub(crate) mod placement;
@@ -65,7 +64,6 @@ pub fn acp_start(
             } else {
                 Asking::ByTheRule
             },
-            held_by: registry::HeldBy::Page,
         };
         let started = start::start(app, &sessions, page, asked)?;
         Ok(stream::tell_page(app, started, on_event))
@@ -91,7 +89,6 @@ pub async fn acp_send(
     session_id: String,
     line: String,
 ) -> Result<(), String> {
-    sessions.is_of_a_page(&session_id)?;
     // Connector tokens become values only here; the resolved line then waits in this session's
     // queue, in memory, for at most `SEND_DEADLINE`. Ordinary lines pass after one substring
     // check, and a Keychain read may wait on a prompt.
@@ -103,7 +100,6 @@ pub async fn acp_send(
 #[tauri::command(async)]
 pub fn acp_stop(sessions: State<'_, AcpSessions>, session_id: String) -> Result<(), String> {
     actor_kit::blocking::in_place(|| {
-        sessions.is_of_a_page(&session_id)?;
         // Distinguishes a stop the screen asked for from the child exiting on its own after stdin closes.
         log::info!("acp session {session_id} stop requested by the screen");
         sessions.stop(&session_id, agent_process::terminate_tree)

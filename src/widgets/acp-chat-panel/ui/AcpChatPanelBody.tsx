@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, useHeldSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
+import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
@@ -105,8 +105,6 @@ export interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   onWorkEnded?: (known: boolean) => void;
   /** Hears the agent program start and end, and why it stays once its screen was left at rest. */
   onAgentUpChange?: (up: boolean, staysFor: StaysFor | null) => void;
-  /** Hears once what the agent of a chat taken back after a reload is on: the request its turn answers, or null at rest. */
-  onAttached?: (answering: string | null) => void;
   /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */
   onOpeningRequestStuck?: (nonce: number | null) => void;
   /** What the person typed while the agent starts, until it goes out or back to the composer; `takeBack` drops it. */
@@ -130,16 +128,6 @@ const NO_FIGURES: MappingFiguresReader = { widest: async () => null, project: as
 
 const folderNameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder;
 
-/** A screen whose own rules decide writes, and a fix, are not of these: no rule of a screen reaches the app. */
-export type HeldChatPanelBodyProps = Omit<AcpChatPanelBodyProps, 'autoDecide' | 'fixId' | 'useSession'>;
-
-export { HolderUnknown } from './chat-panel/HolderUnknown';
-
-/** The panel of a conversation that the app holds. */
-export function HeldChatPanelBody(props: HeldChatPanelBodyProps) {
-  return <AcpChatPanelBody {...props} useSession={useHeldSession} />;
-}
-
 export function AcpChatPanelBody({
   runtimeId,
   runtimeLabel,
@@ -157,7 +145,6 @@ export function AcpChatPanelBody({
   leftAtRest,
   onWorkEnded,
   onAgentUpChange,
-  onAttached,
   runtimes = [],
   onRuntimeChange,
   directAnswerers = [],
@@ -244,7 +231,6 @@ export function AcpChatPanelBody({
     status: sessionStatus,
     resting,
     lastTurnUpdateAt,
-    turnStartedAt = null,
     sessionId,
     agentPid,
     staysFor,
@@ -579,13 +565,6 @@ export function AcpChatPanelBody({
   // The person may be in another app or screen while the agent waits on this card. The app's own list
   // reads what the card asks and where it stands; a notification still names only the agent and folder.
   const asked = lastUserEventIndex >= 0 ? events[lastUserEventIndex] : null;
-  const askedText = asked?.kind === 'user' ? asked.text : '';
-  const hasBegun = useRef(false);
-  useEffect(() => {
-    hasBegun.current ||= sessionStatus !== 'idle';
-    if (!hasBegun.current || sessionStatus === 'starting') return;
-    onAttached?.(sessionStatus === 'thinking' ? askedText : null);
-  }, [askedText, onAttached, sessionStatus]);
   const askedAs = asked?.kind === 'user' && asked.id === pending?.origin?.turn?.userEventId ? asked.shown : undefined;
   const askSummary = pending ? askSummaryOf(pending, vaultRoot, askedAs) : null;
   // Running answers in place only what its row shows whole, through the card's own answer; the
@@ -618,7 +597,7 @@ export function AcpChatPanelBody({
   const clockPhase = turnClockPhaseOf(busy, awaitingAnswer);
   const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
   const { turnElapsedLabel, turnTookLabel, turnNowMs } = useTurnClock({
-    clockPhase, turnStartedAt, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
+    clockPhase, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
   });
 
   const canType = status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting' || asksOwnSignIn;
