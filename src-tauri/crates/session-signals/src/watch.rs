@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use confined_files::verbatim::canonicalize;
 use notify::event::ModifyKind;
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 
@@ -30,16 +29,23 @@ pub struct Watch {
 /// The settings folders by where their `sessions` really lies, which two of them can share.
 type Places = BTreeMap<PathBuf, Vec<PathBuf>>;
 
+/// Where a folder really lies, behind every link, or nothing for one that is not there.
+pub type LiesAt<'a> = &'a dyn Fn(&Path) -> Option<PathBuf>;
+
 impl Watch {
-    /// Watches the `sessions` folder of each of `settings`. A link is followed now, and not again when
-    /// it is pointed elsewhere.
-    pub fn on(settings: &[PathBuf], tell: impl Fn(Signal) + Send + 'static) -> Self {
+    /// Watches the `sessions` folder of each of `settings`, where `lies_at` says it lies: a link is
+    /// followed now, and not again when it is pointed elsewhere.
+    pub fn on(
+        settings: &[PathBuf],
+        lies_at: LiesAt<'_>,
+        tell: impl Fn(Signal) + Send + 'static,
+    ) -> Self {
         let mut places = Places::new();
         let mut unwatched = Vec::new();
         for folder in settings {
-            match canonicalize(folder.join("sessions")) {
-                Ok(sessions) => places.entry(sessions).or_default().push(folder.clone()),
-                Err(_) => unwatched.push(folder.clone()),
+            match lies_at(&folder.join("sessions")) {
+                Some(sessions) => places.entry(sessions).or_default().push(folder.clone()),
+                None => unwatched.push(folder.clone()),
             }
         }
         let wanted = places.clone();
@@ -71,9 +77,9 @@ impl Watch {
     }
 
     /// Whether one of those has its `sessions` folder now, so that a new `Watch` may be told of it.
-    pub fn could_watch_more(&self) -> bool {
+    pub fn could_watch_more(&self, lies_at: LiesAt<'_>) -> bool {
         let mut unwatched = self.unwatched.iter();
-        unwatched.any(|settings| canonicalize(settings.join("sessions")).is_ok())
+        unwatched.any(|settings| lies_at(&settings.join("sessions")).is_some())
     }
 }
 

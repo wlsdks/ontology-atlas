@@ -10,6 +10,8 @@ publish = false
 [package.metadata.atlas]
 kind = "foundation"
 domain = "shared"
+# Changes the environment of a test program, and no shipped program links it.
+stands_on = ["ctor", "rustix", "tempfile"]
 
 [lib]
 doctest = false

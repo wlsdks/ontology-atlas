@@ -10,6 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "repository"
+stands_on = ["confined-files", "hardened-git"]
 
 [lib]
 doctest = false

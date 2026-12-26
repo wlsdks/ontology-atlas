@@ -12,7 +12,9 @@ use std::collections::BTreeMap;
 pub(super) struct Unit<'a> {
     pub kind: Kind,
     pub session8: &'a str,
-    pub started_at_ms: u64,
+    /// When its session began, also for a subagent run: a kept note is read as a session starts, so
+    /// this and not the run's own start says which side of a Keep, and which week, it stands on.
+    pub session_began_at_ms: u64,
     pub changed_at_ms: u64,
     /// `None` when any of its files left the figure unknown: such a unit raises nothing.
     pub figure: Option<f64>,
@@ -58,29 +60,44 @@ fn own_context(row: &SessionRow) -> f64 {
         .fold(0.0, f64::max)
 }
 
+/// When each session began: its earliest file, a subagent run being a file of its session.
+/// O(rows log rows).
+pub(super) fn session_starts<'a>(rows: &[&'a SessionRow]) -> BTreeMap<&'a str, u64> {
+    let mut starts: BTreeMap<&str, u64> = BTreeMap::new();
+    for row in rows {
+        let start = starts
+            .entry(row.session8.as_str())
+            .or_insert(row.started_at_ms);
+        *start = (*start).min(row.started_at_ms);
+    }
+    starts
+}
+
 pub(super) fn units<'a>(rows: &[&'a SessionRow], kind: Kind) -> Vec<Unit<'a>> {
+    let starts = session_starts(rows);
+    let unit = |members: &[&'a SessionRow]| unit(kind, members, &starts);
     match kind {
         Kind::LongSession => rows
             .iter()
             .filter(|row| !row.subagent)
-            .map(|row| unit(kind, &[*row]))
+            .map(|row| unit(&[*row]))
             .collect(),
         Kind::WideSubagent => rows
             .iter()
             .filter(|row| row.subagent && !row.teammate)
-            .map(|row| unit(kind, &[*row]))
+            .map(|row| unit(&[*row]))
             .collect(),
         _ => {
             let mut groups: BTreeMap<&str, Vec<&SessionRow>> = BTreeMap::new();
             for row in rows {
                 groups.entry(row.session8.as_str()).or_default().push(row);
             }
-            groups.values().map(|members| unit(kind, members)).collect()
+            groups.values().map(|members| unit(members)).collect()
         }
     }
 }
 
-fn unit<'a>(kind: Kind, members: &[&'a SessionRow]) -> Unit<'a> {
+fn unit<'a>(kind: Kind, members: &[&'a SessionRow], starts: &BTreeMap<&str, u64>) -> Unit<'a> {
     let mut figure = Some(0.0);
     let mut count: usize = 0;
     let mut cost = 0.0;
@@ -105,14 +122,11 @@ fn unit<'a>(kind: Kind, members: &[&'a SessionRow]) -> Unit<'a> {
         );
     }
     let main = members.iter().find(|row| !row.subagent);
+    let session8 = members.first().map_or("", |row| row.session8.as_str());
     Unit {
         kind,
-        session8: members.first().map_or("", |row| row.session8.as_str()),
-        started_at_ms: members
-            .iter()
-            .map(|row| row.started_at_ms)
-            .min()
-            .unwrap_or(0),
+        session8,
+        session_began_at_ms: starts.get(session8).copied().unwrap_or(0),
         changed_at_ms: members
             .iter()
             .map(|row| row.changed_at_ms)

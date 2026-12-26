@@ -20,6 +20,7 @@ const GENERATED = [
   { matches: /^src\/(?:shared\/contract\/[\w-]+|features\/[\w-]+\/contract)\.ts$/, script: 'scripts/catalogue/check.mjs --write-only' },
   { matches: /^src\/app\/(?:app-)?route-tree\.gen\.ts$/, by: 'pnpm build:app' },
   { matches: /^(?:NOTICE\.md|public\/third-party-licenses\.txt)$/, by: 'pnpm notice:build' },
+  { matches: /^docs\/\.generated\/crates-and-routes\.md$/, by: 'ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary the_register' },
   { matches: /(?:^|\/)pnpm-lock\.yaml$/, by: 'pnpm install --lockfile-only' },
   { matches: /(?:^|\/)Cargo\.lock$/, by: 'git checkout --theirs on it, then cargo metadata' },
 ];

@@ -10,6 +10,9 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "vault"
+# The map's model is made of the rows the folder Rust holds and is what every view is placed from, so one
+# request reaches its picture without the graph crossing to the WebView and back.
+stands_on = ["map-layout", "open-folder"]
 
 [lib]
 doctest = false

@@ -10,6 +10,12 @@ publish = false
 [package.metadata.atlas]
 kind = "service"
 domain = "conversations"
+stands_on = [
+  "actor-kit",
+  "tokio",
+  # A turn's mandate is held with the turn, and an allow is checked as its line is written.
+  "turn-judge",
+]
 
 [lib]
 doctest = false

@@ -23,9 +23,13 @@ fn settings_folder(root: &TempDir, name: &str) -> PathBuf {
 fn watch(settings: &[&Path]) -> (Watch, Receiver<Signal>) {
     let (tell, told) = channel();
     let settings: Vec<PathBuf> = settings.iter().map(|path| path.to_path_buf()).collect();
-    let watch = Watch::on(&settings, move |signal| {
-        tell.send(signal).ok();
-    });
+    let watch = Watch::on(
+        &settings,
+        &|folder| fs::canonicalize(folder).ok(),
+        move |signal| {
+            tell.send(signal).ok();
+        },
+    );
     (watch, told)
 }
 

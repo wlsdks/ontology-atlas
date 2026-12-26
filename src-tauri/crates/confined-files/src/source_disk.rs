@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use crate::change_times::moves_change_time;
 use crate::literal_path::literal_path;
-use crate::os_error::OsErrorCode;
+use crate::os_error::{OsErrorCode, is_a_refused_name};
 use crate::plain_file::{FileFacts, facts_at, facts_of};
 #[cfg(all(unix, not(target_vendor = "apple")))]
 use crate::plain_file::{open_read, path_of};
@@ -91,7 +91,7 @@ fn says_nothing_is_there(error: &std::io::Error) -> bool {
     matches!(
         OsErrorCode::of(error),
         OsErrorCode::NotFound | OsErrorCode::NotADirectory | OsErrorCode::TooManyLinks
-    )
+    ) || is_a_refused_name(error)
 }
 
 fn kind_of(file_type: std::fs::FileType) -> EntryKind {

@@ -185,15 +185,8 @@ fn regular_file_stamp(path: &Path) -> Option<(Stamp, Option<u64>)> {
 /// Whether a file's stamp can stand for its content on the volume holding `root`: only on file
 /// systems known to move the change time on every write. Everywhere else nothing may be skipped on
 /// its stamp alone.
-#[cfg(unix)]
 pub(crate) fn stamps_are_trusted(root: &Path) -> bool {
     confined_files::moves_change_time(root)
-}
-
-#[cfg(windows)]
-pub(crate) fn stamps_are_trusted(root: &Path) -> bool {
-    windows::file_system_name(root)
-        .is_some_and(|name| confined_files::moves_change_time_by_name(&name))
 }
 
 #[cfg(windows)]
@@ -205,7 +198,7 @@ mod windows {
     use windows_sys::Win32::Storage::FileSystem::{
         BY_HANDLE_FILE_INFORMATION, FILE_BASIC_INFO, FILE_FLAG_BACKUP_SEMANTICS,
         FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FileBasicInfo,
-        GetFileInformationByHandle, GetFileInformationByHandleEx, GetVolumeInformationByHandleW,
+        GetFileInformationByHandle, GetFileInformationByHandleEx,
     };
 
     /// 100-nanosecond ticks from 1601-01-01 to 1970-01-01.
@@ -248,35 +241,6 @@ mod windows {
         // SAFETY: the handle stays open for the call, and `info` is the structure it fills.
         let read = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &raw mut info) };
         (read != 0).then_some(u64::from(info.dwVolumeSerialNumber))
-    }
-
-    /// The name of the file system holding `path` ("NTFS", "ReFS", "exFAT", "FAT32"…).
-    pub(super) fn file_system_name(path: &Path) -> Option<String> {
-        let folder = open_attributes(path)?;
-        let mut name = [0u16; 64];
-        let length = u32::try_from(name.len()).unwrap_or(0);
-        // SAFETY: the handle stays open for the call; only the file-system name is requested,
-        // into `name` of `length` UTF-16 units, and every other out pointer is null.
-        let read = unsafe {
-            GetVolumeInformationByHandleW(
-                folder.as_raw_handle(),
-                std::ptr::null_mut(),
-                0,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                name.as_mut_ptr(),
-                length,
-            )
-        };
-        if read == 0 {
-            return None;
-        }
-        let end = name
-            .iter()
-            .position(|&unit| unit == 0)
-            .unwrap_or(name.len());
-        Some(String::from_utf16_lossy(name.get(..end)?))
     }
 }
 

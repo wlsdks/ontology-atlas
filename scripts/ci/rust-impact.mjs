@@ -62,7 +62,7 @@ const EVERY_CRATE = [
   /^rust-toolchain\.toml$/,
   /^\.cargo\//,
   /^src-tauri\/\.cargo\//,
-  /^src-tauri\/(?:clippy|rustfmt|\.rustfmt)\.toml$/,
+  /^src-tauri\/(?:\.?clippy|rustfmt|\.rustfmt)\.toml$/,
   /^src-tauri\/Cargo\.(?:toml|lock)$/,
   /^\.github\/workflows\/windows-beta-check\.yml$/,
   /^\.github\/actions\/install-cargo-nextest\//,
@@ -359,7 +359,7 @@ export function cratesOfPath(file, graph) {
       return { every: `${file} is in no workspace crate` };
     }
     // The boundary test holds every crate's manifest and clippy ban list against its family.
-    if (/^src-tauri\/crates\/[^/]+\/(?:Cargo|clippy)\.toml$/.test(file)) {
+    if (/^src-tauri\/crates\/[^/]+\/(?:Cargo|\.?clippy)\.toml$/.test(file)) {
       return { crates: [...new Set([owner.name, BOUNDARY_PACKAGE])] };
     }
     return { crates: [owner.name] };
