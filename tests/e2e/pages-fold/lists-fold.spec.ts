@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
-import { fakeOperations } from "../fake-operations";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
 import { installLibraryWorkHarness } from "../library-work-harness";
@@ -11,7 +10,7 @@ import { openFolderFromFirstRun } from "../open-folder";
 import { FIXTURE_OVERVIEW, stubOrganizationBridge } from "../organization/organization-bridge";
 import { done, requests, say, standInForJobs, TEMPLATE } from "../organization/taught-jobs-stand-in";
 import { openUnknowns } from "../unknowns/unknowns-screen-harness";
-import { expectHarnessListFirst, expectPressable, giveRoomBack, narrowPageTo, NARROWEST_PAGE, pastThePage } from "./narrow-page";
+import { answerCommands, expectHarnessListFirst, expectPressable, giveRoomBack, narrowPageTo, NARROWEST_PAGE, pastThePage } from "./narrow-page";
 
 /** Harness, Needs you, Agents and Teach beside the agent's panel: what is chosen stays with its act; its list is one press away and comes back as it was left. */
 
@@ -45,9 +44,9 @@ const account = (id: string, name: string, address: string, opensNewTasks: boole
   usage: { is: "figures", fiveHour: { percent: five, resetsAt: Date.now() + 7_500_000 }, weekly: { percent: week, resetsAt: Date.now() + 300_000_000 }, readAt: Date.now() },
 });
 /** Two Claude accounts with their figures, as Rust answers them. */
-const answerAccounts = (page: Page) => fakeOperations(page, {
-  agent_accounts_list: () => ({ is: "done", value: { accounts: [account("computer", "Home", "sam@home.example", true, 43, 12), account("work", "Work", "samantha.long-name@work.example", false, 100, 88)], chosen: null } }),
-  agent_sign_in: () => ({ is: "program", path: "/bin/claude", version: "2.1.358", signIn: { is: "signedIn", address: "sam@home.example" }, before: null, sameAs: null }),
+const answerAccounts = (page: Page) => answerCommands(page, {
+  agent_accounts_list: { is: "done", value: { accounts: [account("computer", "Home", "sam@home.example", true, 43, 12), account("work", "Work", "samantha.long-name@work.example", false, 100, 88)], chosen: null } },
+  agent_sign_in: { is: "program", path: "/bin/claude", version: "2.1.358", signIn: { is: "signedIn", address: "sam@home.example" }, before: null, sameAs: null },
 });
 const agentCli = (id: string, label: string, extra: Record<string, unknown> = {}) => ({
   id, label, description: "A local agent", verified: true, isolated: true, icon: null, brandInk: null, website: "https://example.com", license: null, launchKind: "npx",
@@ -96,8 +95,8 @@ test("the Harness starts Experiments with its records, and a press opens one", a
 
 test("Needs you keeps the item and its answers, and the button carries what has stopped", async ({ page }) => {
   const harness = await installLibraryWorkHarness(page, {});
-  await fakeOperations(page, {
-    for_you_rows: () => ({
+  await answerCommands(page, {
+    for_you_rows: ({
       kept: [],
       documents: [],
       questions: Array.from({ length: 40 }, (_, at) => ({ slug: `capabilities/c-${at}`, line: 8, statement: `Is part ${at} cached per region?`, name: `Part ${at}`, domain: null })),

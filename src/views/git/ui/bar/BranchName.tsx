@@ -7,9 +7,8 @@ import { Tooltip } from "@/shared/ui/hints/tooltip";
 
 /** Characters of a long branch name's end that never give way, as the file list keeps them. */
 const NAME_END = 14;
-/** The same on a page that keeps the name on the bar's row, and how far the whole name goes down there. */
+/** The same on a page that keeps the name on the bar's row, where nothing but this end may be left. */
 const NAME_END_FOLDED = 10;
-const LEAST_FOLDED_PX = 48;
 
 /** The bar's space between the title and what stands on its line: the crumbs' gap and the meta's margin. */
 const TITLE_GAP_PX = 12;
@@ -67,7 +66,8 @@ function fit(name: HTMLElement | null, folds: boolean) {
   if (!name || !row) return;
   const room = roomIn(row, name, folds);
   if (folds) {
-    name.style.maxWidth = room === null ? "" : `${Math.max(LEAST_FOLDED_PX, wholeCharacters(name, room))}px`;
+    const kept = name.querySelector("[data-name-end]")?.getBoundingClientRect().width ?? 0;
+    name.style.maxWidth = room === null ? "" : `${Math.max(Math.ceil(kept), wholeCharacters(name, room))}px`;
     return;
   }
   const least = name.nextElementSibling ? LEAST_BESIDE_AN_AGENT_PX : LEAST_SHOWN_PX;

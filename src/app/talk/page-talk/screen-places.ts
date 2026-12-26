@@ -5,9 +5,9 @@ import { keepsRoute } from '@/shared/lib/navigation/nav-destination';
 /**
  * The pages the app's talk stands beside: each folds for the width the panel leaves it. A page that docks a
  * conversation of its own (the Library, a project, an organization's, Teach) or shows an agent's terminal
- * (Work) is not one, so he is not there either. Nor is Git until its title bar keeps Push at 540.
+ * (Work) is not one, so he is not there either.
  */
-const PAGES = ['forYou', 'changes', 'architecture', 'agents'] as const satisfies readonly DestinationId[];
+const PAGES = ['forYou', 'changes', 'git', 'architecture', 'agents'] as const satisfies readonly DestinationId[];
 const PAGE_PATHS = [...PAGES.map((page) => screenPathOf(DESTINATION_ADDRESS[page])), screenPathOf({ to: '/$locale/docs/' })];
 const MAP_PATHS = [screenPathOf(DESTINATION_ADDRESS.map), '/'];
 

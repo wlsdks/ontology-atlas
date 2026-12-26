@@ -6,7 +6,7 @@ import { agentTurnFolder, openAgentTurnMap } from './agent-turn-on-map';
 
 /** The app's one talk and Moru on the pages beside the map: one address, one conversation, and the page folds for the panel. */
 
-const PAGES = ['forYou', 'changes', 'architecture', 'agents'] as const;
+const PAGES = ['forYou', 'changes', 'git', 'architecture', 'agents'] as const;
 const WIDTH = 1040;
 
 const openMap = (page: Page) => openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'en', width: WIDTH, height: 720 });

@@ -1,22 +1,30 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { PAGE_RIGHT_ROOM_VAR } from "../../../src/shared/lib/overlays/right-dock-reserve";
+import { PAGE_RIGHT_ROOM_VAR, TITLE_BAR_END_ROOM_VAR } from "../../../src/shared/lib/overlays/right-dock-reserve";
 import { SMALLEST_WINDOW } from "../page-fit";
 
 /** The page of the smallest window with the agent's panel beside it, and of a 1280 window with it. */
 export const NARROWEST_PAGE = 540;
 const RAIL = 64;
+const ROOMS = "the rooms of a narrow page";
 
-/** The smallest window with a page this wide in it, as the panel beside it leaves one; no panel is needed. */
-export async function narrowPageTo(page: Page, width: number, window: { width: number; height: number } = SMALLEST_WINDOW): Promise<void> {
+/**
+ * The smallest window with a page this wide in it, as the panel beside it leaves one. Moru is then in the panel, so
+ * the title bar keeps no room for him unless `endRoom` says so. A sheet, since the app writes its own rooms late.
+ */
+export async function narrowPageTo(page: Page, width: number, window: { width: number; height: number } = SMALLEST_WINDOW, endRoom = 0): Promise<void> {
   await page.setViewportSize(window);
-  await page.evaluate(([name, room]) => document.documentElement.style.setProperty(name!, `${room}px`), [PAGE_RIGHT_ROOM_VAR, String(window.width - RAIL - width)]);
+  await giveRoomBack(page);
+  const rooms = `${PAGE_RIGHT_ROOM_VAR}: ${window.width - RAIL - width}px !important; ${TITLE_BAR_END_ROOM_VAR}: ${endRoom}px !important;`;
+  await page.addStyleTag({ content: `:root { ${rooms} } /* ${ROOMS} */` });
   await expect.poll(() => page.getByTestId("app-shell-body-slot").evaluate((pane) => pane.clientWidth)).toBe(width);
 }
 
 /** As if the panel was hidden again. */
 export async function giveRoomBack(page: Page): Promise<void> {
-  await page.evaluate((name) => document.documentElement.style.removeProperty(name), PAGE_RIGHT_ROOM_VAR);
+  await page.evaluate((rooms) => {
+    for (const sheet of document.querySelectorAll("style")) if (sheet.textContent?.includes(rooms)) sheet.remove();
+  }, ROOMS);
 }
 
 /** Whole in the window, and nothing lies over it: a press would reach it. */
@@ -59,4 +67,13 @@ export async function expectHarnessListFirst(page: Page, content: Locator, row: 
   await expect(list).toBeVisible();
   await giveRoomBack(page);
   await expect(content).toBeVisible();
+}
+
+/** Answers commands of the app in the page, over the stand-in installed before this. */
+export async function answerCommands(page: Page, answers: Record<string, unknown>): Promise<void> {
+  await page.addInitScript((given) => {
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: unknown): Promise<unknown> } }).__TAURI_INTERNALS__;
+    const below = internals.invoke.bind(internals);
+    internals.invoke = (command, args) => (Object.hasOwn(given, command) ? Promise.resolve(structuredClone(given[command])) : below(command, args));
+  }, answers);
 }

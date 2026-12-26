@@ -110,7 +110,10 @@ screen and back finds the same line being read, also in an open past commit.
 On a page under 840px (the agent panel beside it) the lines and the commit
 row stay, and the title bar's **Files** or **Commits** button brings the list
 in their place; a press on a row brings the lines back. The branch is cut in
-its middle, never away. The Ontology tab folds the same way.
+its middle, never away. Where Fetch, Pull and Push do not fit beside it, one
+**Remote** button holds the three and keeps the two counts, commits to pull and
+unpushed commits; its menu says what each press does or waits for, and an answer
+stands on the line under the tabs. The Ontology tab folds the same way.
 
 A document's row leads with its name on the map, in the reader's language, and
 its file name stands beside it.
