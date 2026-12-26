@@ -34,7 +34,7 @@ const FEATURES = `${APP}/features.rs`;
 const MAIN_THREAD = 'tests/contract/desktop/command-main-thread.contract.test.ts';
 const LISTS = 'src-tauri/shrinking-lists.toml';
 const MANIFEST = 'src-tauri/Cargo.toml';
-const REGISTER = 'docs/ARCHITECTURE.md';
+const REGISTER = 'docs/.generated/crates-and-routes.md';
 /** Budget Q36, which test T4 holds. */
 const SUMMARY_BYTES = 160;
 
@@ -213,7 +213,15 @@ function firstOfComposition(root, at) {
 /** The app's line for a crate of its own. */
 const dependencyLine = (id) => `${id} = { path = "crates/${id}" }`;
 const withDependency = (id) => (text) => afterLast(text, /^[\w-]+ = \{ path = "crates\/[^}]*\}$/gm, [dependencyLine(id)]);
-const NEEDS = ['act-door', 'atlas-contract'];
+/** What an operation's crate stands on, by the rule `family_boundary.rs` holds. */
+const DOOR = 'act-door';
+
+const LINTS = 'src-tauri/crates/source-rules/tests';
+/** The lint file of a service crate, as `clippy_for` of `family_boundary.rs` puts it together. */
+function serviceLints(read) {
+  const [types, methods] = read(`${LINTS}/family_clippy.toml`).split(']\n\ndisallowed-methods');
+  return `${types}${read(`${LINTS}/service_clippy_types_extra.toml`)}]\n\ndisallowed-methods${methods.replace(/\]\n$/, '')}${read(`${LINTS}/service_clippy_extra.toml`)}]\n`;
+}
 
 const firstOfCrate = (belongsTo) => (root, at) => {
   const first = firstOfAny(root, at, registeredByCrate(at));
@@ -221,23 +229,11 @@ const firstOfCrate = (belongsTo) => (root, at) => {
   const folder = `src-tauri/crates/${at.id}`;
   first.creates.push(
     { path: `${folder}/Cargo.toml`, text: template('Cargo.toml.txt') },
-    { path: `${folder}/clippy.toml`, text: inRoot(root)('src-tauri/crates/source-rules/tests/family_clippy.toml') },
+    { path: `${folder}/clippy.toml`, text: serviceLints(inRoot(root)) },
     { path: `${at.folder}/lib.rs`, text: template('lib.rs') },
   );
   const member = `  "crates/${at.id}",`;
-  const row = `    ("${at.id}", &[${NEEDS.map((name) => `"${name}"`).join(', ')}]),`;
-  first.edits.push(
-    { path: MANIFEST, lines: [member, dependencyLine(at.id)], into: (text) => withDependency(at.id)(afterLast(text, /^ {2}"crates\/[\w-]+",$/gm, [member])) },
-    {
-      path: FAMILY,
-      lines: [`const FAMILY: [(&str, &[&str]); <one more>] = [`, row],
-      into: (text) => {
-        const changed = text.replace(/(const FAMILY: \[\(&str, &\[&str\]\); )(\d+)(\] = \[)/, (_, before, count, after) => `${before}${Number(count) + 1}${after}\n${row}`);
-        if (changed === text) throw new Error(`${FAMILY} has no FAMILY list`);
-        return changed;
-      },
-    },
-  );
+  first.edits.push({ path: MANIFEST, lines: [member, dependencyLine(at.id)], into: (text) => withDependency(at.id)(afterLast(text, /^ {2}"crates\/[\w-]+",$/gm, [member])) });
   return { ...first, generated: ['src-tauri/Cargo.lock', REGISTER], isNewCrate: true };
 };
 
@@ -265,11 +261,9 @@ const firstOfService = (manifest) => (root, at) => {
   const lines = ['mod operations;', 'mod reads;', 'pub use operations::register;', 'pub use reads::Reads;'];
   first.edits.push({ path: `${at.folder}/lib.rs`, lines, into: (text) => `${text.trimEnd()}\n\n${lines.slice(0, 2).join('\n')}\n\n${lines.slice(2).join('\n')}\n` });
   if (!new RegExp(`^${at.id}\\s*=`, 'm').test(read(MANIFEST))) first.edits.push({ path: MANIFEST, lines: [dependencyLine(at.id)], into: withDependency(at.id) });
-  const row = new RegExp(`(\\(\\s*"${at.id}",\\s*&\\[)([^\\]]*)(\\])`);
-  const [, , listed] = row.exec(read(FAMILY)) ?? [];
-  if (listed === undefined) throw new Error(`${FAMILY} has no row for \`${at.id}\`: a service crate is on its FAMILY list`);
-  const allowed = NEEDS.filter((name) => !listed.includes(`"${name}"`)).map((name) => `"${name}"`);
-  if (allowed.length > 0) first.edits.push({ path: FAMILY, lines: [allowed.join(', ')], into: (text) => text.replace(row, (_, head, names, end) => `${head}${[names.trim().replace(/,$/, ''), ...allowed].filter(Boolean).join(', ')}${end}`) });
+  const stated = /^stands_on = \[([^\]]*)\]/m.exec(read(manifest))?.[1];
+  if (stated === undefined) throw new Error(`${manifest} has no \`stands_on\`: a service crate states what it stands on`);
+  if (!stated.includes(`"${DOOR}"`)) first.edits.push({ path: manifest, lines: [`"${DOOR}"`], into: (text) => text.replace(/^stands_on = \[(\s*)(\]?)/m, (_, space, end) => `stands_on = [${space}"${DOOR}"${end || `,${space || ' '}`}`) });
   return { ...first, generated: ['src-tauri/Cargo.lock'] };
 };
 

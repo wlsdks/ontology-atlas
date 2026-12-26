@@ -83,7 +83,7 @@ transport calls the dispatcher and checks nothing itself".
 | dropped files | 20,000 files, depth 8 (today, `source-library/src/library/dropped.rs:24-28`) | paths come from the OS, never from the page | become one fetch's input; the caps become limits |
 
 A line from an agent program is not an input in this sense: it is read by the adapter under its
-own ceiling (16 MiB a line today, `acp/session/agent_process.rs:56`) and judged by the turn
+own ceiling (16 MiB a line today, `LONGEST_LINE_BYTES` of `agent-protocol`) and judged by the turn
 engine.
 
 ### 2.3 Input types carry their limits

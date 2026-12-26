@@ -10,6 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "service"
 domain = "belongs-to"
+stands_on = ["act-door"]
 
 [lib]
 doctest = false

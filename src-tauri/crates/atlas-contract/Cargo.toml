@@ -10,6 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "foundation"
 domain = "shared"
+stands_on = []
 
 [features]
 # The TypeScript copy of the contract (`tests/generated_types.rs`); only test builds ask for it, so

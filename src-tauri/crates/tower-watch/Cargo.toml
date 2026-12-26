@@ -10,6 +10,8 @@ publish = false
 [package.metadata.atlas]
 kind = "service"
 domain = "hosted-sessions"
+# It is handed the lists and the folders of the person, and reads neither itself.
+stands_on = ["actor-kit", "session-signals", "tokio"]
 
 [lib]
 doctest = false

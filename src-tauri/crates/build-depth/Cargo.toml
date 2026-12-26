@@ -10,6 +10,13 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "connected-source"
+stands_on = [
+  "confined-files",
+  "repository-survey",
+  "source-reads",
+  "source-scan",
+  "vault-document",
+]
 
 [lib]
 doctest = false

@@ -79,6 +79,10 @@ impl Surroundings for Claude {
         }])
     }
 
+    fn lies_at(&self, folder: &Path) -> Option<PathBuf> {
+        std::fs::canonicalize(folder).ok()
+    }
+
     fn chosen(&self) -> Vec<PathBuf> {
         self.chosen.borrow().clone()
     }

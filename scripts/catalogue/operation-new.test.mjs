@@ -119,6 +119,7 @@ describe('the scaffold', () => {
     once('src-tauri/src/lib.rs', '\n    trial_facts::register(catalogue, &trial_facts::Reads);\n}');
     assert.match(read('src/shared/lib/atlas-client/call.ts'), /^export interface Operations extends .*, TrialFactsOperations \{\}$/m);
     once('src-tauri/crates/trial-facts/Cargo.toml', 'domain = "machine"');
+    assert.equal(read('src-tauri/crates/trial-facts/clippy.toml'), readFileSync(path.join(ROOT, 'src-tauri/crates/machine-facts/clippy.toml'), 'utf8'));
     once('src-tauri/crates/trial-facts/src/operations.rs', '\n    pub register for Reads;\n    fetch shelf_notes::ShelfNotes;\n}');
     assert.ok(domains(root).some(({ id }) => id === 'trial-facts'));
     const second = { domain: 'trial-facts', kind: 'query', name: 'trial_rows' };
@@ -161,7 +162,7 @@ describe('the scaffold', () => {
     for (const line of ['\nact-door = {', '\nserde = {', '\n[dev-dependencies]\n', '\n\n[lints]\n']) once(manifest, line);
     const root = 'src-tauri/crates/desk-care/src/lib.rs';
     for (const line of ['\nmod owner;', '\nmod operations;', '\npub use operations::register;', '\npub use reads::Reads;']) once(root, line);
-    once('src-tauri/crates/source-rules/tests/family_boundary.rs', '&["actor-kit", "serde", "act-door", "atlas-contract"]');
+    once(manifest, '\nstands_on = ["act-door", "actor-kit"]\n');
     once('src-tauri/Cargo.toml', '\ndesk-care = { path = "crates/desk-care" }');
     once('src-tauri/src/lib.rs', '\n    desk_care::register(catalogue, &desk_care::Reads);\n}');
   });

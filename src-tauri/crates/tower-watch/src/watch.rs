@@ -33,6 +33,8 @@ pub trait Surroundings: Send + Sync + 'static {
     fn may_ask(&self) -> Result<(), NotAsked>;
     /// Asks for the list of each of them, unless the person has that off.
     fn lists(&self) -> Result<Vec<ToldHome>, NotAsked>;
+    /// Where a folder really lies, behind every link, or nothing for one that is not there.
+    fn lies_at(&self, folder: &Path) -> Option<PathBuf>;
     /// The folders the person chose, for documents and for code.
     fn chosen(&self) -> Vec<PathBuf>;
     /// Every worktree of the repository `folder` is the top of, its main checkout first; empty for any
@@ -185,14 +187,20 @@ impl Watched {
     fn on(settings: Vec<PathBuf>, heard: Heard, around: Arc<impl Surroundings>) -> Self {
         let is_outdated = Arc::new(AtomicBool::new(false));
         let outdated = Arc::clone(&is_outdated);
-        let watch = Watch::on(&settings, move |signal| match signal {
-            Signal::Changed { process, .. } => heard.session(process, around.now()),
-            Signal::FolderReplaced { .. } => {
-                outdated.store(true, Ordering::Relaxed);
-                heard.anything(around.now());
-            }
-            Signal::SomeMissed => heard.anything(around.now()),
-        });
+        let places = Arc::clone(&around);
+        let watch =
+            Watch::on(
+                &settings,
+                &|folder| places.lies_at(folder),
+                move |signal| match signal {
+                    Signal::Changed { process, .. } => heard.session(process, around.now()),
+                    Signal::FolderReplaced { .. } => {
+                        outdated.store(true, Ordering::Relaxed);
+                        heard.anything(around.now());
+                    }
+                    Signal::SomeMissed => heard.anything(around.now()),
+                },
+            );
         Self {
             settings,
             watch,
@@ -200,10 +208,12 @@ impl Watched {
         }
     }
 
-    fn holds_for(&self, settings: &[PathBuf]) -> bool {
+    fn holds_for(&self, settings: &[PathBuf], around: &impl Surroundings) -> bool {
         self.settings == settings
             && !self.is_outdated.load(Ordering::Relaxed)
-            && !self.watch.could_watch_more()
+            && !self
+                .watch
+                .could_watch_more(&|folder| around.lies_at(folder))
     }
 }
 
@@ -220,7 +230,7 @@ impl<S: Surroundings> Source for Lists<S> {
         let held = self.watched.take();
         // Before the lists are asked for, so that no change falls between the two.
         let watched = held
-            .filter(|watched| watched.holds_for(&settings))
+            .filter(|watched| watched.holds_for(&settings, &*self.around))
             .unwrap_or_else(|| Watched::on(settings, self.heard.clone(), Arc::clone(&self.around)));
         self.watched = Some(watched);
         if let Err(why) = self.around.may_ask() {
