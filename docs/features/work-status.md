@@ -146,9 +146,11 @@ terminals on the right, under
 - **End, and quit.** The menu at the task's name holds its branch, Rename and
   End. End stops the task's programs and asks while one runs; the
   folder and the branch stay. Quitting with terminals open asks first.
-- **Come back.** After Atlas was closed the row says **Stopped**, and
-  **Continue** opens Claude Code again in its folder; the words promise the
-  earlier conversation only where one is known. A folder that is not at its place
+- **Come back.** After Atlas was closed the row says **Stopped**. The stage shows
+  what was said in the task, to read, at its end; under it stand that the task is
+  not running, **Continue**, which opens Claude Code again in its folder, and the
+  folder and branch. Where nothing was said or its file is gone, the stage says so
+  beside Continue. A folder that is not at its place
   may have been moved or deleted, which Git cannot tell apart: the path is shown
   to put it back at, and the branch that holds the commits. A task Atlas could not
   keep says on its stage that the next start will not list it, and a note it cannot

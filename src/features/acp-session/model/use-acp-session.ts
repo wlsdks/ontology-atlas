@@ -18,6 +18,7 @@ import { rememberModel, rememberSeenMode } from './session-choices/remembered-ch
 import type { ReportedPlan } from './investigation/reported-plan';
 import { readAdapterNotice } from './connection/adapter-notice';
 import { openSession } from './connection/open-session';
+import { sessionsInHand } from './connection/sessions-in-hand';
 import { AGENT_EXITED, ALLOWS_UNKNOWN, isDiagnosticStderr, isSameTrouble, MODE_FAILED, NEW_CHAT_MODE_FAILED } from './trouble/acp-trouble';
 import { withoutErrorEcho } from './trouble/error-echo';
 import type { HeldSession, SendRequest, StaysFor, UseAcpSessionOptions } from './held-session';
@@ -102,6 +103,7 @@ export function useAcpSession({
   standsApart = false,
   putAway = false,
   leftAtRest = false,
+  isFolderWanted = false,
   onWorkEnded,
   rememberChoices = false,
   fixId = null,
@@ -190,6 +192,7 @@ export function useAcpSession({
   const resumeLatestRef = useRef(resumeLatest);
   const resumeFirstRef = useRef(resumeFirst);
   const standsApartRef = useLatestRef(standsApart);
+  const [ownHand] = useState(() => ({}));
   useEffect(() => {
     resumeLatestRef.current = resumeLatest;
     resumeFirstRef.current = resumeFirst;
@@ -734,6 +737,7 @@ export function useAcpSession({
         resumeLatestRef,
         resumeFirstRef,
         standsApartRef,
+        panel: ownHand,
         freshRequestedRef,
         disposedRef,
         systemPromptAppendixRef,
@@ -821,6 +825,7 @@ export function useAcpSession({
   }, [
     eventsRef,
     standsApartRef,
+    ownHand,
     agentRests,
     applyUpdate,
     askUser,
@@ -1198,14 +1203,14 @@ export function useAcpSession({
     await stop(false, running);
   }, [stop]);
 
-  const idleWhilePutAway = putAway && (status === 'ready' || status === 'error') && pending === null;
+  const isAtRest = (status === 'ready' || status === 'error') && pending === null;
   // A request just closed still counts as open for a moment, and `stopIdleChain` ends no agent that has one.
   const whatRuns = useCallback((): Promise<boolean | null> => {
     const ask = async (): Promise<boolean | null> => (openAsksRef.current > 0 ? askChainRef.current.then(ask, ask) : leftRunning());
     return ask();
   }, [leftRunning]);
   const wasToldRunning = useCallback(() => agentRef.current.wasTold, []);
-  const { stays, look } = useIdleStop({ isIdle: idleWhilePutAway, leftAtRest, whatRuns, wasTold: wasToldRunning, end: stopIdleChain });
+  const { stays, look } = useIdleStop({ isIdle: isAtRest && (putAway || isFolderWanted), leftAtRest, onlyLooks: !putAway, whatRuns, wasTold: wasToldRunning, end: stopIdleChain });
   const gaveWayConnecting = putAway && leftAtRest && status === 'starting';
   useEffect(() => {
     if (!gaveWayConnecting) return;
@@ -1216,9 +1221,22 @@ export function useAcpSession({
   const staysFor = useMemo<StaysFor | null>(() => stays && {
     work: stays,
     commands,
-    end: () => void stop(true),
+    end: () => {
+      const session = sessionIdRef.current;
+      if (!putAway) resumeIdRef.current = session;
+      void stop(true);
+      // On show, the next message starts it again.
+      if (!putAway) setResting({ session });
+    },
     look,
-  }, [commands, look, stays, stop]);
+  }, [commands, look, putAway, setResting, stays, stop]);
+
+  const isInHand = !putAway || status === 'starting' || status === 'thinking';
+  useEffect(() => {
+    if (!isInHand) sessionsInHand.letGo(ownHand);
+    else if (sessionId !== null) sessionsInHand.take(ownHand, sessionId);
+  }, [isInHand, ownHand, sessionId]);
+  useEffect(() => () => sessionsInHand.letGo(ownHand), [ownHand]);
 
   // Updated in an effect: a ref write during render warns and can leave a mismatch where a render is discarded.
   useEffect(() => {

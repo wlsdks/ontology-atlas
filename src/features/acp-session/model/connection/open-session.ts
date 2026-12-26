@@ -15,6 +15,7 @@ import type { AcpSessionSummary } from '../session-summaries';
 import { MODE_FAILED, NEW_CHAT_MODE_FAILED } from '../trouble/acp-trouble';
 import { withEndedEarlyMarks } from '../turns/ended-early';
 import { withToldWork } from '../turns/told-work';
+import { sessionsInHand } from './sessions-in-hand';
 import { createSessionReplay, type SessionReplay } from '../session-updates/session-replay';
 
 export interface SessionOpening {
@@ -33,6 +34,8 @@ export interface SessionOpening {
   /** Opened instead of the latest while the agent lists it; one it then cannot load leaves a blank one. */
   resumeFirstRef: RefObject<string | null>;
   standsApartRef: RefObject<boolean>;
+  /** Whose conversation it becomes, in `sessionsInHand`. */
+  panel: object;
   freshRequestedRef: RefObject<boolean>;
   disposedRef: RefObject<boolean>;
   systemPromptAppendixRef: RefObject<string | null>;
@@ -113,6 +116,7 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
     resumeLatestRef,
     resumeFirstRef,
     standsApartRef,
+    panel,
     freshRequestedRef,
     disposedRef,
     systemPromptAppendixRef,
@@ -138,12 +142,13 @@ export async function openSession(opening: SessionOpening): Promise<OpenedSessio
       const ordered = orderSessionsByRecency(known);
       if (!disposedRef.current) setSessions(ordered);
       const asked = ordered.find((candidate) => candidate.sessionId === resumeFirstRef.current);
-      resumeIdRef.current = (asked ?? latestSession(ordered.filter(({ sessionId }) => !doesStandApart(sessionId))))?.sessionId ?? null;
+      resumeIdRef.current = (asked ?? latestSession(ordered.filter(({ sessionId }) => !doesStandApart(sessionId) && !sessionsInHand.isOfAnother(panel, sessionId))))?.sessionId ?? null;
     }
   }
   let isLoaded = false;
   let session: { sessionId: string; choices: AcpSessionChoices } | null = null;
   const resumeId = resumeIdRef.current;
+  if (resumeId && !isStale()) sessionsInHand.take(panel, resumeId);
   const replay = resumeId ? createSessionReplay(resumeId, shownSessionIdRef.current === resumeId) : null;
   replayRef.current = replay;
   if (resumeId && replay) {

@@ -118,7 +118,7 @@ export async function installAgentTurnPlayer(
       if (command === 'agent_undo_tracks') return Promise.resolve((args.paths as unknown[]).map(() => true));
       if (command === 'agent_undo_close_group') return Promise.resolve(0);
       if (command === 'agent_undo_end_turn') return Promise.resolve(null);
-      if (command === 'agent_undo_changes') return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false });
+      if (command === 'agent_undo_changes') return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false, cutShort: null, changedByOthers: [], cannotTell: [] });
       return inner(command, args);
     };
   }, { streams: options.streams, holdBeforeSeq: options.holdBeforeSeq, ask: options.askBeforeEveryWrite ?? false });
