@@ -361,7 +361,7 @@ describe('Changed this conversation', () => {
   describe('files nobody can tell who changed', () => {
     type CannotTell = UndoConversationChanges['cannotTell'][number];
     const unsure = (over: Partial<CannotTell> = {}): CannotTell => ({
-      id: 'u-1', turn: 1, path: 'wiki/plan.md', change: 'modified', heldBack: null, undone: false,
+      id: 'u-1', turn: 1, path: 'wiki/plan.md', change: 'modified', heldBack: null, undone: false, why: 'since-a-command',
       before: { kind: 'text', text: 'one\ntwo\n' }, after: { kind: 'text', text: 'one\nthree\n' }, ...over,
     });
     const openRow = async () => fireEvent.click(within(await screen.findByTestId('agent-undo-cannot-tell-file')).getByRole('button'));

@@ -2,6 +2,7 @@
 //! (`permission_suggestions`; <https://code.claude.com/docs/en/hooks>, "PermissionRequest input"). One that is
 //! taken goes back to it as it came.
 
+use agent_talk::program::OfferMade;
 use agent_talk::{Lasts, Offer};
 use serde_json::Value;
 
@@ -12,28 +13,13 @@ const LONGEST_TEXT: usize = 512;
 /// The modes that Atlas passes on. One in which nothing asks is set in Claude Code itself alone.
 const MODES: [&str; 3] = ["acceptEdits", "auto", "default"];
 
-pub(super) struct Offered {
-    pub(super) shown: Vec<Offer>,
-    /// Each of the shown as Claude Code wrote it.
-    pub(super) as_written: Vec<Value>,
-}
-
-impl Offered {
-    pub(super) const fn nothing() -> Self {
-        Self {
-            shown: Vec::new(),
-            as_written: Vec::new(),
-        }
-    }
-
-    /// Leaves out what is of a form it does not know, or is longer than anybody reads.
-    pub(super) fn read(suggested: Vec<Value>) -> Self {
-        let known = suggested
-            .into_iter()
-            .filter_map(|one| Some((offer(&one)?, one)));
-        let (shown, as_written) = known.take(MOST_OFFERS).unzip();
-        Self { shown, as_written }
-    }
+/// Leaves out what is of a form it does not know, or is longer than anybody reads.
+pub(super) fn offers(suggested: Vec<Value>) -> Vec<OfferMade> {
+    let known = suggested.into_iter().filter_map(|as_written| {
+        let shown = offer(&as_written)?;
+        Some(OfferMade { shown, as_written })
+    });
+    known.take(MOST_OFFERS).collect()
 }
 
 fn offer(written: &Value) -> Option<Offer> {
@@ -107,8 +93,11 @@ mod tests {
             "type": "addDirectories", "directories": ["/b"], "destination": "userSettings",
         });
         let written = vec![rules("npm test *", "allow"), mode, folders];
-        let offered = Offered::read(written.clone());
-        let is_as_said = offered.shown
+        let (shown, as_written): (Vec<Offer>, Vec<Value>) = offers(written.clone())
+            .into_iter()
+            .map(|one| (one.shown, one.as_written))
+            .unzip();
+        let is_as_said = shown
             == [
                 Offer::Rules {
                     rules: vec!["Bash(npm test *)".into(), "Edit".into()],
@@ -124,7 +113,7 @@ mod tests {
                 },
             ];
         assert!(is_as_said);
-        assert_eq!(offered.as_written, written);
+        assert_eq!(as_written, written);
     }
 
     #[test]
@@ -141,10 +130,7 @@ mod tests {
             json!({ "type": "removeRules", "behavior": "allow", "destination": "session" }),
             json!("acceptEdits"),
         ] {
-            assert!(
-                Offered::read(vec![written.clone()]).shown.is_empty(),
-                "{written}"
-            );
+            assert!(offers(vec![written.clone()]).is_empty(), "{written}");
         }
     }
 }

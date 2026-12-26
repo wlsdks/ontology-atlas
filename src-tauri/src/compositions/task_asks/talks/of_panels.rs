@@ -21,7 +21,7 @@ const MOST_LET_GO: usize = 12;
 /// Is told whether the agent was ended.
 type ToldOfTheEnd = Box<dyn FnOnce(bool) + Send>;
 /// Ends the agent of a terminal unless the person is at it, without a wait: whoever asks hears every terminal.
-type Ends = Arc<dyn Fn(&str, ToldOfTheEnd) + Send + Sync>;
+pub(crate) type Ends = Arc<dyn Fn(&str, ToldOfTheEnd) + Send + Sync>;
 
 pub(super) struct OfOnePanel {
     pub(super) talk: Arc<PanelTalk>,

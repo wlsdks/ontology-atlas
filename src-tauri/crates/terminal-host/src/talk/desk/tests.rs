@@ -4,6 +4,7 @@ use std::os::fd::OwnedFd;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::{Child, Command, Stdio};
 
+use agent_programs::ClaudeCode;
 use agent_talk::{Answers, Can, Heard, Leave, Said, Wanted};
 use serde_json::json;
 use tempfile::TempDir;
@@ -106,6 +107,7 @@ impl Desk {
 
 fn open(desk: &HookDesk, folder: &Path, talk: &Arc<Mutex<Talk>>) -> HookDoor {
     let of = OfWhat {
+        program: &ClaudeCode,
         terminal: "one".into(),
         work: WorkFolder::of(Path::new("/work")),
         atlas_server: None,
@@ -142,7 +144,7 @@ fn hook_in(folder: &Path, reported: &str) -> Child {
     let event: Option<Value> = serde_json::from_str(reported).ok();
     let event = event.and_then(|report| report["hook_event_name"].as_str().map(str::to_owned));
     let event = event.unwrap_or_else(|| "PermissionRequest".into());
-    let entry = hooks(folder, IsJudged::No).unwrap()[&event][0]["hooks"][0].take();
+    let entry = hooks(&ClaudeCode, folder, IsJudged::No).unwrap()[&event][0]["hooks"][0].take();
     let arguments = entry["args"].as_array().unwrap().iter();
     // Claude Code's runtime gives a program a socket as its input, which Linux opens by no name.
     let (input, mut reports) = UnixStream::pair().unwrap();
@@ -463,7 +465,7 @@ fn connections_that_say_nothing_hold_no_report_back_for_longer_than_a_second() {
 
 /// The hook with `named` in its environment, and whether all of the report was read.
 fn hook_with(folder: &Path, reported: &str, named: &[(&str, &str)]) -> (String, io::Result<()>) {
-    let mut entry = hooks(folder, IsJudged::No).unwrap()["Stop"][0]["hooks"][0].take();
+    let mut entry = hooks(&ClaudeCode, folder, IsJudged::No).unwrap()["Stop"][0]["hooks"][0].take();
     let arguments: Vec<String> = serde_json::from_value(entry["args"].take()).unwrap();
     let (input, mut reports) = UnixStream::pair().unwrap();
     let child = Command::new(entry["command"].as_str().unwrap())
@@ -502,7 +504,7 @@ fn no_name_in_the_environment_silences_a_hook() {
 #[test]
 fn a_hook_whose_modules_do_not_load_notes_what_it_missed() {
     let folder = folder();
-    let whole = hooks(folder.path(), IsJudged::No)
+    let whole = hooks(&ClaudeCode, folder.path(), IsJudged::No)
         .unwrap()
         .get("Stop")
         .cloned()
@@ -541,7 +543,7 @@ fn reports_of_all_terminals_are_held_within_one_number() {
     const MIB: usize = 1024 * 1024;
     let is_let_go = |held: usize| {
         let (hook, mut writes) = UnixStream::pair().unwrap();
-        let mut coming = Coming::new(hook).unwrap();
+        let mut coming = Coming::new(&ClaudeCode, hook).unwrap();
         let room = vec![0; READ_AT_ONCE];
         let mut reading = Reading { room, held };
         writes.write_all(b"says 1.000000\n12345").unwrap();
@@ -603,6 +605,7 @@ fn a_fault_at_one_terminal_leaves_every_other_heard() {
     let desk = Desk::new();
     let beside = folder();
     let of = OfWhat {
+        program: &ClaudeCode,
         terminal: "two".into(),
         work: WorkFolder::of(Path::new("/work")),
         atlas_server: None,
@@ -674,6 +677,7 @@ fn faulting(desk: &Desk, many: usize, faults: fn(&Said) -> bool) -> Faulting {
     let folder = folder();
     let heard = Desk::new();
     let of = OfWhat {
+        program: &ClaudeCode,
         terminal: "two".into(),
         work: WorkFolder::of(Path::new("/work")),
         atlas_server: None,

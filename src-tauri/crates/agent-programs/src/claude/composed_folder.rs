@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use icu_normalizer::ComposingNormalizerBorrowed;
 
 /// None for one that is no text.
-pub(crate) fn composed(folder: &Path) -> Option<String> {
+pub(super) fn composed(folder: &Path) -> Option<String> {
     let plain: PathBuf = folder.components().collect();
     let text = plain.to_str()?;
     Some(
@@ -16,7 +16,7 @@ pub(crate) fn composed(folder: &Path) -> Option<String> {
     )
 }
 
-pub(crate) fn is_the_same(one: &str, other: &OsStr) -> bool {
+pub(super) fn is_the_same(one: &str, other: &OsStr) -> bool {
     composed(Path::new(one)) == composed(Path::new(other))
 }
 

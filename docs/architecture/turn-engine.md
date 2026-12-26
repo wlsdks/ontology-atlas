@@ -96,13 +96,16 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
 - **A panel's agent follows the person's own settings; Atlas judges a call before it runs.** The hook on `PreToolUse`
   asks `JudgesCalls`, which `task_asks/panel_judge.rs` makes of three parts: the pure ruling (`turn-judge`,
   `talk_call.rs`), the guard of the person's words (`vault-screens`, `agent_write.rs`) and the undo of a turn
-  (`vault-archives`, `turn_keeper.rs`). What nobody limits is left to the agent. Most refusals are told by no hook, so a
-  change is the turn's only where a call that ended made it for certain; `agent-undo`'s `Whose` has a third answer
-  beside that and "somebody else's", and every doubt is that one.
+  (`task_asks/panel_keeps.rs` over `vault-archives`, `turn_keeper.rs`). What nobody limits is left to the agent. A
+  change is the turn's only where a tool's own word or a receipt of Atlas's server names its text before and after;
+  `agent-undo`'s `Whose` has a third answer beside that and "somebody else's", and every doubt is that one. No time
+  decides.
 - **A limit holds before the message it is for is typed** (`talk/desk/limits.rs`). While one holds, a file stands in the
   run's folder and a hook that gets no answer refuses. A message with a limit goes only to an agent that was heard.
 - **An agent that has nothing to do gives its terminal back** (`task_asks/talks/of_panels.rs`). `Talk::is_at_rest` says
   so, and what is not known counts as no. The end and a message exclude each other: one that is being ended takes none.
+  Right before the end the processes under the terminal's shell are looked at (`talk_left_running`): a command that runs
+  keeps the terminal, and so does a listing that fails.
 - **A judge gets the arguments as they were given, or is told that they are cut.** Past 256 KiB they are, and then no rule
   lets the request go.
 - **The right to answer is a value without a copy** (`RightToAnswer`). The first answer takes it, whether it came from the
@@ -113,8 +116,8 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
 - **A report carries the time its hook began.** The runner holds one for 50 ms and tells them in the order of those
   times, as two hooks that run at once may connect in either order. One that comes later still is placed by its time.
 - **One owner types for Atlas** (`talk/desk/typing.rs`). It pastes a message only into an input line it sees empty, and
-  presses Enter only where the whole message is seen there, alone. `talk/drawn_line.rs` alone reads what is drawn, and
-  what it does not know it calls not found. The last look and Enter, or the Escape of a stop, share the lock under
+  presses Enter only where the whole message is seen there, alone. The program's own file in
+  `agent-programs` alone reads what is drawn, and what it does not know it calls not found. The last look and Enter, or the Escape of a stop, share the lock under
   which the program's output is read and the person's keys pass, and nothing goes while output waits unread, so only
   what the program had not written yet can come between.
 - **What a program draws can neither fault nor hold Atlas** (`talk/drawn_screen.rs`). The held output is copied under

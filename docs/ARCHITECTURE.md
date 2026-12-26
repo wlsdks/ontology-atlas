@@ -487,6 +487,8 @@ the last one. Each close says when a tool that may write began (`AgentWindow`):
 a file the disk saw change before that joins no group and is named in the record
 as changed by others. One last changed before the scan before (it moved in with
 its folder, which leaves its own time alone) is the agent's while a tool worked.
+A turn of the terminal's agent is told of call by call (`ToldTurn`) and goes by no
+time: a file is the turn's where its texts are what a tool replaced and left.
 Before the app allows any tool that may write, with no other at work, it closes
 once more, so words another program saved until then are what an undo returns to;
 a folder whose last scan took over a second is not read this extra time. A group

@@ -1,4 +1,4 @@
-//! A run of Claude Code whose rules, tools and servers Atlas names, as a panel opens one. Whoever opens it
+//! A run of an agent whose rules, tools and servers Atlas names, as a panel opens one. Whoever opens it
 //! says what it may do; no line of a shell, no flag and no text of a settings file comes from there but the
 //! rules themselves, which are made in Rust as well.
 
@@ -6,24 +6,35 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+#[cfg(unix)]
+use agent_talk::program::RuledWords;
+use agent_talk::program::{Attaches, Mode, ModelName, Settings, TalkProgram, Tools};
 use agent_talk::{SessionName, TurnLimit};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
+#[cfg(unix)]
+use crate::hand_over::files_of;
 use crate::judging::JudgesCalls;
-
-const LONGEST_MODEL_NAME: usize = 128;
 
 /// Makes the rules of a run, each time for the folder that is the run's own. That one is named as it was made
 /// and as it stands once links are followed. `None` where a rule cannot be written.
 pub type RulesFor = Arc<dyn Fn(&[PathBuf]) -> Option<Map<String, Value>> + Send + Sync>;
 
 #[derive(Clone)]
+pub enum RuledStart {
+    /// A conversation that begins under this id.
+    Anew(Uuid),
+    GoesOn(SessionName),
+}
+
+#[derive(Clone)]
 pub struct RuledRun {
+    pub program: &'static dyn TalkProgram,
     pub start: RuledStart,
-    /// What Claude Code is given to answer. It is not empty.
+    /// What the program is given to answer. It is not empty.
     pub message: String,
-    /// Beside what Claude Code tells its model of itself.
+    /// Beside what the program tells its model of itself.
     pub instructions: Option<String>,
     /// What stands in its settings file, which goes over the person's own.
     pub rules: RulesFor,
@@ -42,11 +53,24 @@ pub struct RuledRun {
     pub message_id: Uuid,
     /// What all of the conversation is held to beside `rules`.
     pub limit_of_talk: TurnLimit,
-    /// Is asked before each call. `None` leaves every call to `rules` and to Claude Code.
+    /// Is asked before each call. `None` leaves every call to `rules` and to the program.
     pub judge: Option<Arc<dyn JudgesCalls>>,
 }
 
 impl RuledRun {
+    #[cfg(unix)]
+    pub(crate) fn words<'a>(&'a self, starts: &'a str) -> RuledWords<'a> {
+        RuledWords {
+            starts,
+            mode: self.mode,
+            model: self.model.as_ref(),
+            settings: self.settings,
+            tools: self.tools,
+            attaches: self.attaches,
+            files: files_of(self),
+        }
+    }
+
     /// Whether the message is handed over only once the hooks are heard, which alone hold a limit: a run whose
     /// hooks are switched off would start on it with nothing to hold it.
     #[cfg(unix)]
@@ -55,66 +79,10 @@ impl RuledRun {
     }
 }
 
-#[derive(Clone)]
-pub enum RuledStart {
-    /// A conversation that begins under this id.
-    Anew(Uuid),
-    GoesOn(SessionName),
-}
-
-/// The servers of a run as Claude Code reads them, by their names. A token may stand in it, so it can be
+/// The servers of a run as its program reads them, by their names. A token may stand in it, so it can be
 /// printed by nothing.
 #[derive(Clone, Default)]
 pub struct Servers(pub Map<String, Value>);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Settings {
-    /// Under the rules of the run stand the person's own and those of the folder.
-    ThePersons,
-    /// No other file is read: neither can let something go that the rules hold.
-    TheRulesAlone,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Tools {
-    TheUsual,
-    None,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Attaches {
-    /// Each file that an `@path` in the message names, before any call is judged.
-    WhatIsNamed,
-    Nothing,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
-    /// The one the person's settings name, or the conversation was in.
-    ThePersons,
-    Asks,
-    AcceptsEdits,
-    Plans,
-    Auto,
-}
-
-/// The name of a model, of letters that no shell reads otherwise.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ModelName(String);
-
-impl ModelName {
-    pub fn read(name: &str) -> Option<Self> {
-        let is_plain = |letter: u8| letter.is_ascii_alphanumeric() || b"-_.:/@[]".contains(&letter);
-        let begins_well = name.bytes().next()?.is_ascii_alphanumeric();
-        (begins_well && name.len() <= LONGEST_MODEL_NAME && name.bytes().all(is_plain))
-            .then(|| Self(name.to_owned()))
-    }
-
-    #[cfg(unix)]
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
-    }
-}
 
 /// Never the message, the instructions or a server.
 impl fmt::Debug for RuledRun {
@@ -123,25 +91,5 @@ impl fmt::Debug for RuledRun {
             RuledStart::Anew(_) => "Ruled(Anew)",
             RuledStart::GoesOn(_) => "Ruled(GoesOn)",
         })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_model_is_named_by_nothing_a_shell_would_read_otherwise() {
-        for name in [
-            "opus",
-            "claude-opus-5-6",
-            "opus[1m]",
-            "us.anthropic.claude-1:0",
-        ] {
-            assert!(ModelName::read(name).is_some(), "{name}");
-        }
-        for name in ["", "-p", "a b", "a'b", "a\"b", "$(id)", "a;b", "a\nb", "한"] {
-            assert!(ModelName::read(name).is_none(), "{name}");
-        }
     }
 }

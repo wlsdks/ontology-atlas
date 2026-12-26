@@ -1,11 +1,13 @@
 use std::path::Path;
 
+use agent_talk::program::TalkProgram;
 use agent_talk::{Heard, Order, SaidAt, SessionName};
 
 use crate::{Arrived, Listed, NotTyped, Opening, OwnMessage, Page, Refusal, Sent, Size};
 
 /// No conversation was held here, so none has a file.
 pub struct EarlierTalk<'a> {
+    pub program: &'static dyn TalkProgram,
     pub file: &'a Path,
     pub session: &'a SessionName,
     pub folder: &'a Path,
@@ -87,7 +89,16 @@ impl Terminals {
         Err(Refusal::NotSupportedHere)
     }
 
-    pub fn end_unless_in_use(&self, _id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+    pub fn shell_of(&self, _id: &str) -> Option<machine_calls::process_key::ProcessKey> {
+        None
+    }
+
+    pub fn end_unless_in_use(
+        &self,
+        _id: &str,
+        _is_needed: impl FnOnce() -> bool + Send + 'static,
+        ended: impl FnOnce(bool) + Send + 'static,
+    ) {
         ended(true);
     }
 

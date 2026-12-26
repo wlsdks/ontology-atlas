@@ -46,7 +46,7 @@ impl OwnMessage {
         Self { limit, ..self }
     }
 
-    /// Whether Claude Code would run it and not hand it to Claude: a command, or a line for the shell.
+    /// Whether the agent would run it and not hand it to its model: a command, or a line for the shell.
     pub(crate) fn is_a_command(&self) -> bool {
         self.text.starts_with(['/', '!'])
     }
@@ -66,7 +66,7 @@ impl OwnMessage {
     }
 }
 
-/// Claude Code takes the unseen ones out as well, and then may want a second Return.
+/// An agent may take the unseen ones out as well, and then may want a second Return.
 const fn is_carried(one: char) -> bool {
     matches!(one, '\n' | '\t') || !(one.is_control() || is_unseen(one))
 }

@@ -2,6 +2,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use agent_talk::TurnLimit;
+use agent_talk::program::TalkProgram;
 
 use crate::judging::JudgesCalls;
 use crate::ruled_run::{RuledRun, RuledStart};
@@ -10,24 +11,26 @@ use crate::work_folder::WorkFolder;
 
 /// Of which run the hooks report.
 pub(crate) struct OfWhat {
+    pub(crate) program: &'static dyn TalkProgram,
     /// The id of its terminal.
     pub(crate) terminal: String,
     pub(crate) work: WorkFolder,
     /// The name of Atlas's own server in this run, if it was handed one.
     pub(crate) atlas_server: Option<String>,
-    /// The message Claude Code is started with.
+    /// The message the agent is started with.
     pub(crate) first_message: Option<String>,
     /// Of a [`RuledRun`](crate::RuledRun) alone, whose opener is told where it never began.
     pub(crate) begins: Option<Begins>,
     pub(crate) offers: Offers,
     pub(crate) limit_of_talk: TurnLimit,
-    /// Is asked before each call. `None` leaves every call to Claude Code.
+    /// Is asked before each call. `None` leaves every call to the program.
     pub(crate) judge: Option<Arc<dyn JudgesCalls>>,
 }
 
 impl OfWhat {
     pub(crate) fn ruled(terminal: &str, folder: &Path, run: &RuledRun) -> Self {
         Self {
+            program: run.program,
             terminal: terminal.to_owned(),
             work: WorkFolder::of(folder),
             atlas_server: run.atlas_server.clone(),

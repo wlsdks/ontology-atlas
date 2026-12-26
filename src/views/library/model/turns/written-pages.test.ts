@@ -14,7 +14,7 @@ type CannotTell = UndoConversationChanges["cannotTell"][number];
 const group = (turn: number, path: string, more: Partial<Group> = {}, file: Partial<Group["files"][number]> = {}): Group =>
   ({ id: `${turn}-${path}-${file.change ?? ""}`, turn, undone: false, undoUnfinished: false, files: [{ path, change: "modified", heldBack: null, ...file }], ...more }) as Group;
 const byCommand = (turn: number, path: string, more: Partial<CannotTell> = {}): CannotTell =>
-  ({ id: `c${turn}-${path}`, turn, undone: false, path, change: "modified", heldBack: null, before: { kind: "no-file" }, after: { kind: "no-file" }, ...more });
+  ({ id: `c${turn}-${path}`, turn, undone: false, path, change: "modified", heldBack: null, why: "since-a-command", before: { kind: "no-file" }, after: { kind: "no-file" }, ...more });
 const changesOf = (groups: Group[], cannotTell: CannotTell[] = []) => ({ groups, unrecorded: false, cutShort: null, cannotTell, changedByOthers: [] }) as unknown as UndoConversationChanges;
 
 const AT_THE_BEGIN: RequestStart = { groups: new Set(), cannotTell: new Set(), unrecorded: false };

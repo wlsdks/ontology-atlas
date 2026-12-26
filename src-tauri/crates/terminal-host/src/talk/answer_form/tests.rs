@@ -1,16 +1,21 @@
 use std::path::Path;
 
-use agent_talk::{ItemKey, RightToAnswer};
+use agent_programs::ClaudeCode;
+use agent_talk::{ItemKey, Leave, RightToAnswer};
+use serde_json::json;
 
 use super::*;
-use crate::tool_words::wanted;
+use crate::talk::steps::wanted;
 use crate::work_folder::WorkFolder;
+
+/// What Claude is told where the person gave no reason.
+const NO_REASON: &str = "The person refused this.";
 
 fn request(tool: &str, input: &Value) -> AnswerForm {
     let input = input.as_object().unwrap().clone();
     let place = WorkFolder::of(Path::new("/work"));
     AnswerForm {
-        what: Arc::new(wanted(tool, &input, &place).unwrap()),
+        what: Arc::new(wanted(&ClaudeCode, tool, &input, &place).unwrap()),
         input,
         offered: Vec::new(),
     }
@@ -45,7 +50,7 @@ fn refuse(reason: &str) -> Order<()> {
 }
 
 fn decision(request: &AnswerForm, order: &Order<()>) -> Option<Value> {
-    let line = request.line(order)?;
+    let line = request.line(&ClaudeCode, order)?;
     assert_eq!(line.matches('\n').count(), 1, "the hook reads one line");
     let told: Value = serde_json::from_str(&line).unwrap();
     assert_eq!(
@@ -77,7 +82,7 @@ fn leave_is_given_as_asked_and_a_refusal_carries_the_reason_whole() {
         json!({ "behavior": "deny", "message": "use \"파일\"\nnot this" })
     );
     assert_eq!(refused(" \n")["message"], NO_REASON);
-    assert!(request.line(&picked(&[&["Red"]])).is_none());
+    assert!(request.line(&ClaudeCode, &picked(&[&["Red"]])).is_none());
 }
 
 #[test]
@@ -88,7 +93,7 @@ fn what_claude_code_offered_goes_back_to_it_as_it_came() {
     );
     let accepts = json!({ "type": "setMode", "mode": "acceptEdits", "destination": "session" });
     request.offered = vec![json!({ "type": "addRules" }), accepts.clone()];
-    let with = |offer| request.line(&let_go(Leave::AsOffered { offer }));
+    let with = |offer| request.line(&ClaudeCode, &let_go(Leave::AsOffered { offer }));
     let told: Value = serde_json::from_str(&with(1).unwrap()).unwrap();
     assert_eq!(
         told["hookSpecificOutput"]["decision"],
@@ -105,8 +110,8 @@ fn a_choice_is_answered_with_all_it_came_with() {
     let mut input = choice();
     input["answers"] = json!({ "Which colour?": "내 답, own", "Which sizes?": "S, L" });
     assert_eq!(told["updatedInput"], input);
-    assert!(request.line(&picked(&[&["Red"]])).is_none());
-    assert!(request.line(&let_go(Leave::Once)).is_none());
+    assert!(request.line(&ClaudeCode, &picked(&[&["Red"]])).is_none());
+    assert!(request.line(&ClaudeCode, &let_go(Leave::Once)).is_none());
     assert_eq!(decision(&request, &refuse("")).unwrap()["behavior"], "deny");
 }
 

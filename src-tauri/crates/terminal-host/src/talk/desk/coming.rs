@@ -4,10 +4,10 @@ use std::io::{self, Read as _};
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant, SystemTime};
 
+use agent_talk::program::{TalkProgram, ToolCall};
 use agent_talk::{SaidAt, WhyMissed};
 
 use super::Told;
-use crate::talk::report::{ToolCall, call_in};
 
 /// A hook has its report as it connects, so one that is silent has none.
 const SILENT_FOR: Duration = Duration::from_secs(1);
@@ -25,6 +25,7 @@ pub(super) const HELD_FOR_ONE: usize = 256;
 
 /// A report that is on its way.
 pub(super) struct Coming {
+    program: &'static dyn TalkProgram,
     pub(super) connection: UnixStream,
     since: Instant,
     /// When a byte of it last came.
@@ -75,10 +76,14 @@ pub(super) enum Progress {
 }
 
 impl Coming {
-    pub(super) fn new(connection: UnixStream) -> io::Result<Self> {
+    pub(super) fn new(
+        program: &'static dyn TalkProgram,
+        connection: UnixStream,
+    ) -> io::Result<Self> {
         connection.set_nonblocking(true)?;
         let since = Instant::now();
         Ok(Self {
+            program,
             connection,
             since,
             spoke: since,
@@ -143,7 +148,7 @@ impl Coming {
     fn come(&mut self) -> Come {
         let written = std::mem::take(&mut self.written);
         if let Some(head) = self.too_long.take() {
-            return Come::NotSeen(call_in(&head, &written).map(Box::new));
+            return Come::NotSeen(self.program.call_cut_off(&head, &written).map(Box::new));
         }
         let is_asked = self.head.is_some_and(|head| head.way == Way::Asks);
         match self.connection.try_clone() {

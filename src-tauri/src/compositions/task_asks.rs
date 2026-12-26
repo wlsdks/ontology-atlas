@@ -8,6 +8,7 @@ mod found_again_tests;
 mod kept_talks;
 pub(crate) mod operations;
 mod panel_judge;
+mod panel_keeps;
 pub(crate) mod panel_run;
 mod panels;
 pub(crate) mod reads;

@@ -114,6 +114,11 @@ impl Talk {
         is_over && self.left_running == Some(RunsOn::Nothing) && self.waited.until().is_none()
     }
 
+    /// Whether something goes on that its agent left running, as far as the agent said. `None` until it did.
+    pub const fn left_running(&self) -> Option<RunsOn> {
+        self.left_running
+    }
+
     /// When it wants to be told the time, where nothing is heard before.
     pub fn waits_until(&self) -> Option<Instant> {
         let ending = self.ending.as_ref().map(|ending| ending.until);

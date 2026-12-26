@@ -1,7 +1,7 @@
 #![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
@@ -103,10 +103,11 @@ fn a_token_is_in_the_servers_file_alone_and_goes_with_the_run() {
     assert_eq!(servers["web"]["headers"]["Authorization"], TOKEN);
     let name = told["atlasServer"].as_str().unwrap();
     assert!(name.starts_with("atlas-vault-") && name.len() == "atlas-vault-".len() + 20);
-    assert_eq!(
-        servers[name]["env"],
-        json!({ "OATLAS_VAULT": desk.vault() })
-    );
+    let env = &servers[name]["env"];
+    assert_eq!(env["OATLAS_VAULT"], json!(desk.vault()));
+    let receipts = env["OATLAS_WRITE_RECEIPTS"].as_str().unwrap();
+    assert!(!Path::new(receipts).starts_with(desk.vault()));
+    assert_eq!(env.as_object().unwrap().len(), 2);
     let instructions = seen["instructions"].as_str().unwrap();
     assert!(instructions.starts_with("Be brief.\n\n") && instructions.contains(name));
 
@@ -535,7 +536,7 @@ fn an_agent_is_not_ended_while_the_person_s_words_stand_in_its_terminal() {
     let desk = PanelDesk::ending_idle_after(Duration::from_millis(300));
     fs::write(
         desk.vault().with_file_name("home").join("bin/claude"),
-        terminal_host::CLAUDE_WITH_A_LINE,
+        agent_programs::CLAUDE_WITH_A_LINE,
     )
     .unwrap();
     let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
@@ -631,4 +632,46 @@ fn a_page_that_goes_while_a_run_opens_leaves_none_behind() {
     let round = opens(json!({ "kind": "of-a-round", "mayChange": "pages" }));
     until("the end", || !desk.runs(&round));
     assert!(desk.runs(&shown));
+}
+
+#[test]
+fn an_agent_is_not_ended_while_a_command_it_started_runs_or_nobody_can_tell() {
+    let desk = PanelDesk::ending_idle_after(Duration::from_millis(300));
+    let left = |terminal: &str| serde_json::to_value(desk.reads.left_running(terminal)).unwrap();
+    desk.left_running(Some("vite"));
+    let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let id = terminal.as_str().unwrap();
+    desk.waits("an answer", &terminal, is_answered);
+    for (named, told) in [
+        ("vite", json!({ "kind": "commands", "names": ["vite"] })),
+        ("", json!({ "kind": "not-known" })),
+    ] {
+        desk.left_running(Some(named));
+        thread::sleep(Duration::from_millis(900));
+        assert!(desk.runs(&terminal), "{told}");
+        assert_eq!(left(id), told);
+    }
+    desk.left_running(None);
+    until("the end", || !desk.runs(&terminal));
+    assert_eq!(left(id), json!({ "kind": "nothing" }));
+}
+
+#[test]
+fn what_only_the_agent_says_goes_on_is_told_as_not_known() {
+    let desk = PanelDesk::new();
+    let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let id = terminal.as_str().unwrap();
+    desk.waits("an answer", &terminal, is_answered);
+    assert_eq!(desk.reads.left_running(id), LeftRunning::Nothing {});
+    let helper = json!([{ "id": "h", "type": "subagent", "status": "running" }]);
+    desk.reports(
+        0,
+        &[
+            json!({ "hook_event_name": "UserPromptSubmit", "prompt": "more" }),
+            json!({ "hook_event_name": "Stop", "background_tasks": helper }),
+        ],
+    );
+    until("it says so", || {
+        desk.reads.left_running(id) == LeftRunning::NotKnown {}
+    });
 }

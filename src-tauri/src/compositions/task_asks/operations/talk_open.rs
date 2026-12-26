@@ -11,6 +11,7 @@ use started_work::kept_words;
 use terminal_host::{Refusal, RuledStart, Size};
 use uuid::Uuid;
 
+use super::LeftRunning;
 use crate::acp::session::fix_scope::PlaceOfFix;
 use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
@@ -18,7 +19,7 @@ use crate::compositions::task_asks::panel_run::{
 };
 use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 use crate::compositions::task_asks::reads::Reads;
-use crate::compositions::task_asks::talks::{Ceiling, OfPanel, Whose};
+use crate::compositions::task_asks::talks::{Ceiling, Ends, OfPanel, Whose};
 use crate::compositions::task_asks::unseen::end_unseen;
 use crate::vault::AskedVault;
 use crate::workarounds::CommandsHere;
@@ -437,6 +438,22 @@ impl Reads {
         is_there.then_some(()).ok_or(TalkOpenFailure::CannotGoOn)
     }
 
+    /// Not while the person is at the terminal, nor while something the agent started may run there.
+    fn ends_at_rest(&self, run: &TalkRun) -> Ends {
+        let reads = self.clone();
+        let has_tools = !matches!(run, TalkRun::WithoutTools {});
+        Arc::new(move |terminal, ended| {
+            let is_needed = {
+                let (reads, terminal) = (reads.clone(), terminal.to_owned());
+                move || {
+                    let left = has_tools.then(|| reads.left_running(&terminal));
+                    left.is_some_and(|left| left != LeftRunning::Nothing {})
+                }
+            };
+            reads.work.end_unless_in_use(terminal, is_needed, ended);
+        })
+    }
+
     fn open(&self, target: &TalkOpenTarget, folder: &Path) -> Result<TalkOpened, TalkOpenFailure> {
         let TalkOpenTarget { id, asked } = target;
         let pages_gone = self.pages.gone();
@@ -503,10 +520,7 @@ impl Reads {
         let atlas_server = run.atlas_server.clone();
         let hears = Arc::new(OfPanel {
             talks: Arc::clone(&self.talks),
-            ends: {
-                let work = self.work.clone();
-                Arc::new(move |terminal, ended| work.end_unless_in_use(terminal, ended))
-            },
+            ends: self.ends_at_rest(&asked.run),
             talk: Arc::clone(&talk),
             state_of_file: {
                 let app = Arc::clone(&self.app);

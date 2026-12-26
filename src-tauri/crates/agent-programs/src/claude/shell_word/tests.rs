@@ -1,3 +1,9 @@
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "these tests run a real shell in a throwaway home"
+)]
+
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;

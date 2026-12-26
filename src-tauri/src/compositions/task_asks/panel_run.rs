@@ -12,6 +12,7 @@ use crate::claude_run::{
 use agent_talk::{SessionName, TurnLimit};
 use atlas_contract::Text;
 use confined_files::verbatim;
+use machine_calls::process_key::ProcessKey;
 use serde_json::{Map, Value, json};
 use terminal_host::{
     Attaches, JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, Servers,
@@ -21,14 +22,15 @@ use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
 
 use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
+use crate::turn_keeper::{RECEIPTS_VARIABLE, ReceiptsFile};
 use crate::vault::{AskedVault, GrantedSource, opened_project};
 use crate::workarounds::CommandsHere;
 
 use super::operations::{
     AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector,
-    RoundChanges, TalkMode, TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
+    LeftRunning, RoundChanges, TalkMode, TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
 };
-use super::panel_judge::JudgeOfPanel;
+use super::panel_judge::{JudgeOfPanel, NotesOf};
 use super::panels::{Lines, LinesFor, RunKind};
 use super::service_tool::as_tools_are_named;
 
@@ -40,6 +42,7 @@ type FindLines = dyn Fn(&RunKind, &Path, LinesFor) -> Option<PathBuf> + Send + S
 type FindAdapterTalks = dyn Fn(&Path) -> Vec<(Uuid, PathBuf)> + Send + Sync;
 type KeepsConversation = dyn Fn(&Path, &Path) -> bool + Send + Sync;
 type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
+type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
@@ -58,6 +61,8 @@ pub(crate) struct OfTheApp {
     pub(crate) keeps_conversation: Box<KeepsConversation>,
     /// Whether an agent has the conversation open now, as far as Claude Code's own list says.
     pub(crate) runs_now: Box<RunsElsewhere>,
+    /// What an agent under the shell of its terminal started that still runs. It waits for one look.
+    pub(crate) runs_under: Box<LooksUnder>,
 }
 
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
@@ -122,6 +127,7 @@ impl OfTheApp {
         &self,
         asked: &TalkOpenInput,
         atlas_server: &str,
+        receipts: Option<&Path>,
     ) -> Result<Map<String, Value>, TalkOpenFailure> {
         let mut servers = Map::new();
         for one in asked.connectors.as_slice() {
@@ -135,6 +141,9 @@ impl OfTheApp {
         let mut variables = Map::from_iter([("OATLAS_VAULT".to_owned(), json!(folder))]);
         if let Some(code) = connected_code(asked) {
             variables.insert("OATLAS_REPO_ROOT".into(), json!(code));
+        }
+        if let Some(receipts) = receipts {
+            variables.insert(RECEIPTS_VARIABLE.into(), json!(receipts));
         }
         let server = json!({
             "type": "stdio", "command": program, "args": [], "env": variables,
@@ -291,7 +300,13 @@ pub(crate) fn prepare(
     name_of_atlas_server: &str,
     of: OfOpening,
 ) -> Result<RuledRun, TalkOpenFailure> {
-    let servers = app.servers(asked, name_of_atlas_server)?;
+    let receipts = matches!(asked.run, TalkRun::InTheFolder {}).then(ReceiptsFile::create);
+    let receipts = receipts.transpose().unwrap_or_else(|error| {
+        log::warn!("what the tools of the map write is asked about in an undo: {error}");
+        None
+    });
+    let receipts_file = receipts.as_ref().map(ReceiptsFile::path);
+    let servers = app.servers(asked, name_of_atlas_server, receipts_file)?;
     let atlas_server = match asked.atlas_server {
         AtlasServerFor::Nobody {} => None,
         AtlasServerFor::TheFolder { .. } => Some(name_of_atlas_server.to_owned()),
@@ -316,9 +331,10 @@ pub(crate) fn prepare(
         place,
         connected_code(asked).as_deref(),
         atlas_server.as_deref(),
-        of.conversation,
+        NotesOf::of(asked, of.conversation, receipts),
     );
     Ok(RuledRun {
+        program: &agent_programs::ClaudeCode,
         start,
         message: asked.message.as_str().to_owned(),
         instructions: (!instructions.is_empty()).then(|| instructions.join("\n\n")),

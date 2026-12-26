@@ -6,9 +6,10 @@ use std::num::NonZeroU16;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 
+use agent_talk::program::{InputLine, Look, TalkProgram};
 use vt100::Parser;
 
-use super::drawn_line::{Look, look};
+use super::drawn_line::input_line;
 use crate::Size;
 use crate::history::History;
 
@@ -27,6 +28,8 @@ pub(super) type Clock = fn() -> Instant;
 
 pub(crate) struct Drawn {
     /// None once it faulted, or for a screen too large to be read.
+    /// `None` in a plain shell, where nobody knows an input line.
+    program: Option<&'static dyn TalkProgram>,
     parser: Option<Parser>,
     strainer: Strainer,
     unread: Vec<u8>,
@@ -39,18 +42,19 @@ pub(crate) struct Drawn {
 }
 
 impl Drawn {
-    #[cfg(test)]
-    pub(super) fn of(history: &History, size: Size) -> Self {
-        Self::by(Instant::now, history, size)
-    }
-
     /// Copies what is held, and reads nothing of it.
-    pub(super) fn by(clock: Clock, history: &History, size: Size) -> Self {
+    pub(super) fn by(
+        clock: Clock,
+        program: Option<&'static dyn TalkProgram>,
+        history: &History,
+        size: Size,
+    ) -> Self {
         let at_least_one = |cells: u16| NonZeroU16::new(cells).unwrap_or(NonZeroU16::MIN);
         let (rows, cols) = (at_least_one(size.rows), at_least_one(size.cols));
         let is_read = rows.get().max(cols.get()) <= LONGEST_SIDE
             && u32::from(rows.get()) * u32::from(cols.get()) <= MOST_CELLS;
         Self {
+            program,
             parser: is_read.then(|| Parser::new(rows, cols, 0)),
             strainer: Strainer::default(),
             unread: history.replay(),
@@ -64,7 +68,7 @@ impl Drawn {
     /// Copies what was drawn since.
     pub(crate) fn take(&mut self, history: &History, size: Size) {
         if size != self.size || !history.holds_from(self.up_to) {
-            *self = Self::by(self.clock, history, size);
+            *self = Self::by(self.clock, self.program, history, size);
         } else if self.up_to < history.end() {
             self.unread.drain(..self.read);
             self.read = 0;
@@ -105,13 +109,19 @@ impl Drawn {
     }
 
     pub(crate) fn look(&self) -> Look {
-        self.seen(look).unwrap_or(Look::NotFound)
+        self.input_line().map_or(Look::NotFound, |line| line.look)
+    }
+
+    /// How many rows below the input line look like a list to choose from.
+    pub(super) fn listed(&self) -> Option<usize> {
+        self.input_line().map(|line| line.listed)
     }
 
     /// `None` for what was not read to its end, or cannot be.
-    pub(super) fn seen<T>(&self, see: impl FnOnce(&vt100::Screen) -> T) -> Option<T> {
+    fn input_line(&self) -> Option<InputLine> {
         let screen = self.whole()?.screen();
-        catch_unwind(AssertUnwindSafe(|| see(screen))).ok()
+        let program = self.program?;
+        catch_unwind(AssertUnwindSafe(|| input_line(program, screen))).ok()
     }
 }
 

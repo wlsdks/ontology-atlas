@@ -1,15 +1,18 @@
 use std::sync::Arc;
 
+use agent_programs::ClaudeCode;
+use agent_talk::program::{Attaches, Mode, ModelName, Settings, Tools};
 use agent_talk::{SessionName, TurnLimit};
 use uuid::Uuid;
 
 use super::*;
-use crate::ruled_run::{ModelName, Servers, Settings};
+use crate::ruled_run::Servers;
 
 const HOSTILE: &str = "\"; touch /tmp/x; $(id) `id` 'q'";
 
 fn run() -> RuledRun {
     RuledRun {
+        program: &ClaudeCode,
         start: RuledStart::Anew(Uuid::nil()),
         message: HOSTILE.into(),
         instructions: None,

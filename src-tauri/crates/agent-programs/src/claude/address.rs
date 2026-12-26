@@ -5,6 +5,8 @@ use std::path::Path;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
+use super::composed_folder::is_the_same;
+
 /// An address is no longer than this, whatever a tool says.
 const LONGEST_ADDRESS: usize = 320;
 
@@ -23,11 +25,9 @@ struct Used {
 /// folder: a script by its name may have named another one.
 pub fn address_in_folder(told: &str, folder: &Path) -> Option<String> {
     let used = first_object::<Used>(told)?.config_directory?;
-    #[cfg(unix)]
-    let is_the_same = crate::composed_folder::is_the_same(&used, folder.as_os_str());
-    #[cfg(not(unix))]
-    let is_the_same = Path::new(&used) == folder;
-    is_the_same.then(|| address_in(told)).flatten()
+    is_the_same(&used, folder.as_os_str())
+        .then(|| address_in(told))
+        .flatten()
 }
 
 /// None where the tool names no address, or something that only looks like one.

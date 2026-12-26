@@ -1,4 +1,4 @@
-//! What Atlas itself types into the input line of Claude Code, and nothing else of Atlas does: a message in
+//! What Atlas itself types into the input line of the agent, and nothing else of Atlas does: a message in
 //! a paste, the Return behind it, and the Escape that stops a turn.
 //!
 //! A Return at the wrong place chooses something, as in a menu or at the question whether to trust the
@@ -12,6 +12,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
+use agent_talk::program::{Look, TalkProgram};
 use agent_talk::{ItemKey, SaidAt, Sending, TurnLimit, WhyNotEntered};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
@@ -21,7 +22,7 @@ use crate::control_sequences::{is_a_move, is_of_the_person};
 use crate::flow::{Flow, Life};
 use crate::pseudo_terminal::AtlasSide;
 use crate::sending::{Given, NotTyped, OwnMessage, Sent};
-use crate::talk::drawn_line::{Look, reads_as, rows_of_a_list};
+use crate::talk::drawn_line::reads_as;
 use crate::talk::drawn_screen::{CAUGHT_UP_WITHIN, Clock, Drawn, READ_WITHIN};
 use crate::{Agent, Size};
 
@@ -72,6 +73,7 @@ impl Typing {
 
 /// One terminal, for whoever types into it and looks at what became of that.
 pub(crate) struct Hand<'a> {
+    pub(crate) program: Option<&'static dyn TalkProgram>,
     pub(crate) carried: &'a Carried,
     pub(crate) terminal: &'a Weak<AtlasSide>,
     pub(crate) size: &'a Mutex<Size>,
@@ -89,7 +91,7 @@ impl Hand<'_> {
 
     pub(in crate::talk) fn drawn_by(&self, clock: Clock) -> Drawn {
         let size = self.size();
-        let mut drawn = Drawn::by(clock, self.carried.flow().history(), size);
+        let mut drawn = Drawn::by(clock, self.program, self.carried.flow().history(), size);
         drawn.read(READ_WITHIN);
         drawn
     }
@@ -323,7 +325,7 @@ impl HookDoor {
         let mut listed = 0;
         let is_free = |drawn: &Drawn| {
             empty_line(&drawn.look())?;
-            listed = drawn.seen(rows_of_a_list).unwrap_or_default();
+            listed = drawn.listed().unwrap_or_default();
             let takes_it = drawn.takes_pastes();
             takes_it.then_some(()).ok_or(NotTyped::LineNotFound)
         };
@@ -407,8 +409,8 @@ impl HookDoor {
             door.keeps_from_entering(hand, keys).map_or(Ok(()), Err)?;
             let may_be_asked = door.may_be_asked();
             let entered = hand.type_where(drawn, Typed::Key(RETURN), |drawn| {
-                let stands = matches!(drawn.look(), Look::Words(words) if reads_as(&words, &message.text))
-                    && drawn.seen(rows_of_a_list).is_some_and(|now| now <= listed);
+                let stands = matches!(drawn.look(), Look::Words(words) if reads_as(self.program, &words, &message.text))
+                    && drawn.listed().is_some_and(|now| now <= listed);
                 if !stands {
                     stands_since = None;
                     return Err(NotTyped::LineNotFound);
@@ -425,7 +427,7 @@ impl HookDoor {
                 return Ok(());
             }
             if Instant::now() >= until {
-                let is_listed = drawn.seen(rows_of_a_list).is_some_and(|now| now > listed);
+                let is_listed = drawn.listed().is_some_and(|now| now > listed);
                 return Err(match drawn.look() {
                     Look::EmptyLine | Look::Words(_) if is_listed => WhyNotEntered::MenuStands,
                     look => why_not_there(&look),
@@ -548,10 +550,11 @@ mod tests {
 
     use super::*;
     use crate::pseudo_terminal::{Start, start};
+    use crate::talk::desk::limits::Limits;
 
     #[test]
     fn a_fault_while_a_message_is_typed_locks_no_later_one_out() {
-        let door = Mutex::new(Door::default());
+        let door = Mutex::new(Door::with(Limits::default()));
         locked(&door).typing.is_sending = true;
         let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let _sending = IsSending(&door);
@@ -582,6 +585,7 @@ mod tests {
         let (carried, _listener) = Carried::new(None).unwrap();
         let side = Arc::new(started.atlas_side);
         let hand = Hand {
+            program: None,
             carried: &carried,
             terminal: &Arc::downgrade(&side),
             size: &Mutex::new(Size { cols: 80, rows: 24 }),

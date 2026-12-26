@@ -20,7 +20,7 @@ and passes on what the person writes and answers. Nothing else runs, and the ter
 | Use the plan without the agent protocol | here: no Agent SDK, no adapter, no sign-in of Atlas's |
 | Turn the terminal Atlas already offers into a chat panel | here, in Work first |
 | Move the chats on the map to it | slice 4. Until the panel can do all that they do, those chats stay as they are |
-| Codex in the same panel | later. OpenAI lets local and open-source apps use a person's plan, so nothing presses |
+| Codex in the same panel | after Claude Code, over the terminal too: "Codex" below |
 
 ## Person and moment
 
@@ -169,6 +169,7 @@ Approved by the owner on 2026-12-25. Each is written with the slice that needs i
 `talk_open` starts the person's own Claude Code for a folder they opened, in one of the twelve terminals that Work uses too. Both the opening and what the agent may do are built below the page (2026-12-26). What the real Claude Code does with it is not proven: "The trial by hand" below.
 
 - **An agent with nothing to do for ten minutes is ended**, one without tools after half a minute, and the next message goes on with it. It stays while a question is open, a turn runs, a message is on its way, something may run on in the background, or the person's words or a menu stand in its terminal. One whose version does not say what runs in the background, or whose last turn failed, or that was never heard of, stays until it is closed.
+- **What the agent started is asked of the computer, not of the agent alone.** `talk_left_running` looks at the processes under the terminal's shell and names each command that still runs by its program or script, such as `vite`. Atlas asks the same before it ends an agent that has nothing to do, on the same ten minutes and no clock of its own: while a command runs, or where the processes cannot be listed, the terminal stays. A helper of the agent is no command, so what only the agent says goes on is told as not known. A program that a command put behind itself with `&` and left is under no agent any more, so it is not found. That Claude Code starts each command in a session of its own is known from the chats, and was not looked at again in a terminal.
 - **A `claude` that is more than Claude Code is not started**, and the panel says so and offers Work: a script, the shell shims of pnpm and asdf, an alias or function that sets a variable, an account or settings. A link, and what npm, Homebrew, mise and the native installer leave, are Claude Code; plain options of an alias are passed over.
 - **A conversation goes on only where it was**: the same folder, kind and fix. After `/clear` with nothing said since, or where the program does not resume, the panel offers a new one and starts none by itself.
 - **It outlives the window.** The talk goes on in Rust. A page that opens asks `panel_talks` for the folder's conversations and `panel_talk` for where one is told, and joins by the snapshot and the numbered changes; a question that waits is there again. `panel_talks` starts nothing.
@@ -264,21 +265,53 @@ The copy is taken in Rust for a talk, no longer by the page. It begins at `UserP
 | 1,000 | 45 / 35 ms | 10 / 10 ms | 24 / 25 ms |
 | 10,000 | 191 / 123 ms | 23 / 96 ms | 37 / 112 ms |
 
-Measured once on 2026-12-26 with made-up folders on one quiet Mac, `agent-undo` alone in a release build, 30 calls each; the hook's own 2 ms come on top. The start is mostly hidden behind the model's first words. After 2 seconds the call goes on: Atlas is no stricter than Claude Code, and the talk says that this turn cannot be undone. A command that writes on after its step ended is taken for somebody else's change, as today.
+Measured once on 2026-12-26 with made-up folders on one quiet Mac, `agent-undo` alone in a release build, 30 calls each; the hook's own 2 ms come on top. The start is mostly hidden behind the model's first words. After 2 seconds the call goes on: Atlas is no stricter than Claude Code, and the talk says that this turn cannot be undone.
 
-**Undo knows three kinds of file.** Each file a scan finds changed is held against the calls of the turn: one that names its file (Edit, Write, NotebookEdit) can have written no other and nothing but its own text there, and any other call what changed while it ran.
+**One press takes back what is proven by its text, and nothing else.** A file is the agent's where both of its ends are known: what stood before is what a tool replaced, and what stands now is what it left, through as many writes as there were. No time of a disk or a clock is asked.
 
 | Kind | When | Undo |
 |---|---|---|
-| The agent's | a call that ended ran for certain as the file changed, the folder was read before it, and a tool that names its file left there exactly the text it was given | gives it back with the turn |
-| Somebody else's | no call can have run then | leaves it and names it (`changedByOthers`) |
-| Cannot tell | every doubt | leaves it and lists it apart (`cannotTell`), with both texts and a press of its own |
+| The agent's | a tool that ended says so of both texts | gives it back with the turn |
+| Somebody else's | nothing of the agent's that may change it was let go in this turn before a look found it | leaves it and names it (`changedByOthers`) |
+| Cannot tell | everything else | leaves it and lists it apart (`cannotTell`), with both texts, why, and a press of its own |
 
-A doubt is: a call nothing told an end of, by Interrupt, Stop, a refusal nobody heard or a new message while a helper's command runs (that call goes on into the next turn); the time in which one of several calls waited for the person; a call that ended though its question was never seen answered; a file taken away where its folder does not show that this was within one call; a call before which the folder was not read, as where reading takes over a second; whatever changed in a turn that Atlas lost; a file that holds another text than Edit or Write was to leave, or one whose text nobody could work out; and a write over what the agent left, as by a formatter hook of the person's. An edit that Undo finds in its way after the turn joins the list at that press. The name of an entry holds both texts: once either is another, a press on the earlier one gives nothing back.
+Atlas looks at the folder before a call that may write goes, and after it ended. Where the texts come from:
 
-**The order is what was recorded, never how fast it was heard.** A call runs from the moment before Atlas answers its hook to the moment Claude Code reports its end, by that report's own time, however late Atlas hears it. A file changed when the disk says; one that is gone or came with its folder says no time of its own, and has that of its folder as the latest it can be. A file is the agent's only where its change is later than the one and earlier than the other: the same millisecond is a doubt.
+| Tool | What it replaced | What it left |
+|---|---|---|
+| Write | `originalFile` of its answer; none for `create` | its `content` |
+| Edit | `originalFile` | worked out from that and what it was given |
+| NotebookEdit | `original_file` | `updated_file` |
+| A tool of Atlas for the map | its receipt | its receipt |
+| A command, a tool of another server, a hook of the person's | nobody says | nobody says |
 
-Two things are heard and prove little. A refusal, here or by `PermissionDenied`, is taken back by an end: a call that ended ran. A question names no call: it is of the one given the same; where a hook of the person's rewrote that, of the one call of its tool that did not end; else of any of them. The first key in the terminal answers it, and before it goes on Atlas sets apart what was saved meanwhile. What the person saves in Atlas itself is known by its text and is never given back, whatever runs: an agent that writes over it is taken back to it.
+The forms are those of Claude Code's [reference](https://code.claude.com/docs/en/agent-sdk/typescript). Where the person saved between the look and the write, the tool says which text it wrote over: Atlas keeps a copy, goes back to that text and calls what came before it theirs. A tool that does not say has the text that stood as its hook ran. One that says there was a text and not which (above about 10 MB), or tells it with other line ends than another text that stood there, leaves a doubt.
+
+**A receipt** is a line that Atlas's own server leaves for each file it wrote, with the hashes of its text before and after, in a file that only this run is given (`OATLAS_WRITE_RECEIPTS`). The agent is told nothing of it and reads no token more; without the variable the server writes none. A receipt proves only what the disk holds still. Whoever forges one is a program of the same account, which could write the note as well.
+
+`why` says what kind of doubt it is:
+
+| `why` | The file |
+|---|---|
+| `since-a-command` | changed while a command of the turn ran, or after one, which may have left something running |
+| `over-the-agents` | was written by a tool of the agent, and holds another text than it left: a formatter, the person, anybody |
+| `tool-without-proof` | may have been written by a tool that says nothing of what it writes, or did not end |
+| `not-heard` | changed in a turn of which Atlas did not hear everything |
+| `null` | was listed by an earlier Atlas |
+
+A doubt is proven later where the call that made it ends later; then it goes to the turn. A program that a command left running is known of in the next turn where Claude Code says that something runs on. What the person saves in Atlas itself is known by its text and is never given back, whatever runs. An edit that Undo finds in its way after the turn joins the list at that press. The name of an entry holds both texts: once either is another, a press on the earlier one gives nothing back.
+
+**What it costs.** Whatever a command changed needs the second press: of eight turns in the tests of a panel that had files under the first press, four keep it (Write, Edit, the first map) and four lose it, all of them commands. How often that is in real turns is not counted.
+
+**What does not hold.**
+- A Write puts its text over words that were saved after Claude Code read the file. Those words are lost by the Write itself. Where its answer does not name them, Undo goes back to the text before them.
+- A file is given back to the text of the last look, or to the one a tool names. What stood for a moment between two looks, and no tool names, has no copy.
+- What the person saves after a command stands in the list, though it is theirs.
+- What a command that an earlier turn started with `&` writes later is called somebody else's, where Claude Code does not say that it runs on. It is not taken back either way.
+- `sources/` has no undo behind a command: undo copies Markdown and the two binding files, no PDF, CSV or TXT.
+- A run on a fix is apart: its whole worktree is the agent's.
+
+**Tried and dropped: whose a file is by time.** Until 2026-12-26 a change was laid to a call by the time the disk gave the file and the times at which the hooks ran. It took three rules more with each review and still took back a person's words by one press: exFAT and HFS+ keep a time of whole seconds, a folder moved in later brings the times of its files, and the wait for the judge of another hook is told by nobody. Those cases stand as tests of the rule by text (`no_time_of_a_disk_makes_a_change_the_agent_s`, `what_the_person_saved_under_a_write_is_what_the_press_goes_back_to`).
 
 ### The trial by hand
 
@@ -293,9 +326,69 @@ Two things are heard and prove little. A refusal, here or by `PermissionDenied`,
 | 5. A fix | open one, ask for a file in your home folder with the Write tool | refused, with Claude Code's own words | the folder of the fix is a habit and no fence; undo does not reach there |
 | 6. Going on | leave it for eleven minutes, write again | it knows what was said, in the mode it was in | the panel offers a new conversation; the old one opens in Work |
 
+## Codex
+
+The person's own Codex runs in the same terminals and is drawn by the same panel, without the protocol. Nothing of it is built but the seam (slice 1).
+**Known** below is read in Codex's own source at `rust-v0.180.0` (Apache-2.0) or in its `--help`. **Inferred** follows from that and was never run.
+
+### Rules
+
+1. **Whole messages are enough.** Codex tells no words while it writes them. The panel then says what is under way (idle, working, blocked), and the terminal is one press away. No word is read off the screen.
+2. **A changed limit may start Codex again**, between two turns only, and the panel says so. Never during a turn.
+3. **The person trusts Atlas's hooks in Codex itself.** Atlas never passes the flag that goes past that question, and never hands over the hash of a hook to stand for a yes. The panel says that "Trust all" also trusts a repository's hooks, points to "Review hooks", and says that an update of Atlas can change its script without a new question.
+4. **So the script stays readable in a minute**, and a contract test pins its text: no change of it goes unnoticed by us.
+5. A person who does not trust the hooks still gets their Codex in the terminal. The panel says why it hears nothing.
+
+### The seam
+
+`TalkProgram` is all the host asks of a program: its words stand in `agent-talk`, each program answers in its file of `agent-programs`, and the composition hands the program in. `terminal-host` names none, which T13 holds. The host keeps the terminal, the shell's part of the line, the socket, the order of what comes, and every file it opens.
+
+| The host asks | Claude Code | Codex (known, not built) |
+|---|---|---|
+| how it is called, begun and gone on with | `--session-id`, `--resume` | `codex`, `codex resume <id>`. No option names a new conversation: its id comes with the first report, so the one Atlas chose is passed over |
+| what a run is handed | a settings file with rules, servers, hooks and a status line | hooks and servers by `-c`. It has no status line of ours, so no figures of the plan come this way |
+| which hooks, and how long each may wait | thirteen | the same names but for words, failed calls and notices |
+| what a report says | in neutral words | fewer of the same words. What it never says is never told |
+| what was said before, from a file | the session's file, once it is opened | the same over its own file, which is also where finished messages come from |
+| the answer to a question | allow, refuse, change what it is given, take an offer | allow or refuse. There is no answer for a leave it cannot take, and the question stays in the terminal |
+| the word before a call | let go, ask, refuse | refuse alone. Where a program cannot be told to ask, the host refuses |
+| what a call does and writes | by the tool's fields | `Bash` and `apply_patch`, which may write many files |
+| what stands in the input line | `❯` between two rules | `›` and another paste mark |
+| who is signed in | `auth status` | `login status` (built, as today) |
+
+### Limits
+
+Known: Codex takes no `ask` from a hook before a call, and no hook tells of a file it reads through its shell. So its own sandbox holds what a hook holds in Claude Code.
+
+| Limit | How Codex is started | Beside it |
+|---|---|---|
+| `follows` | as the person set it | nothing |
+| `asks-each-write` | `-s read-only -a on-request` | each request goes to the person; other servers are held before the call |
+| `reads-only` | `-s read-only -a never` | other servers are held before the call |
+
+### What is lost, and what is gained
+
+Lost against the Codex chat of today: words as they are written, a change of mode while it runs, "always allow" from the panel, chats of before, choices as buttons, and Windows. Gained: the person's own sign-in, settings, skills and slash commands; the same conversation in `codex resume`; the system's sandbox; an undo that tells whose a change is; and no adapter to keep up with.
+
+### What only the owner's own Codex can prove
+
+| Inferred | If it is not so |
+|---|---|
+| Hooks given by `-c` load, and one yes lasts to the next start | the question comes at every start, and the panel is not worth opening |
+| The input line is drawn as its source reads | Atlas types nothing, and says it could not read the screen |
+| A write outside the sandbox comes as a request, and the person's own rules let nothing past `read-only` | the two limits do not hold, and the screens that use them stay with Claude Code |
+| Escape ends a hook that waits | Stop has to answer the question first |
+| `resume` takes another sandbox than the conversation had | a changed limit begins a new conversation |
+
+And whether whole messages feel like a conversation. The form of its session file is its own and may change with any version.
+
+### Slices of Codex
+
+1 the seam, with Claude Code alone. 2 start, trust, and falling back to the terminal. 3 reports, the session file, going on. 4 sending and Stop. 5 questions and limits. 6 undo of patches. 7 the page; then the Codex chat of today goes.
+
 ## Out of scope
 
-Moving the map's chats; Codex; slash commands in the panel; any start of Claude Code without a press; keeping a conversation on the disk; allowing by a rule.
+Moving the map's chats; slash commands in the panel; any start of Claude Code without a press; keeping a conversation on the disk; allowing by a rule.
 
 ## Slices
 
@@ -350,7 +443,7 @@ needed the terminal because no hook told of them. At most 1 in 20: slices 1 to 3
 
 ## Later
 
-1. Codex. 2. Choosing the model in the head.
+Choosing the model in the head.
 
 ## Guesses
 
@@ -392,3 +485,6 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: a file whose time the disk did not tell was laid to a call that had waited for the person, and to one that ended before it was read; whose a file is goes by recorded times alone now ("Undo").
 - 2026-12-26: "Run now" of a round goes over a talk that no screen shows and no list has. Rust holds it: it reads the folder, calls the connectors of that round, and writes drafts that fit the wiki (and sources, for a round of a service). Everything else is refused, since nobody is there to ask. The clock starts none of them. The page still puts back a page that is no draft after the pass, and the ledger is as before.
 - 2026-12-26: a wiki page written over a talk of the Library is judged after the turn and not before the write, since the permissions are the person's own there. A page that does not fit, that Atlas could not check, or that was an answer the person had saved stands on a card over the message box until it is mended or taken back; the card says so where no undo reaches it.
+- 2026-12-26: Codex comes over the terminal as well ("Codex" above): whole messages are enough, a changed limit may start it again between two turns, and the person trusts Atlas's hooks in Codex itself. Read in its source and never run: what is known and what is inferred stand apart. Slice 1 is the seam alone.
+- 2026-12-26: whose a file is goes by its text and no longer by any time ("Undo"). A third review lost words by one press where a disk keeps coarse times, where a folder was moved in, and where another hook thought for seconds. The first press takes back what a tool proves, commands moved to the second one, and Atlas's own server leaves receipts for the run.
+- 2026-12-26: what an agent of a panel left running is read from the processes and named (`talk_left_running`), and its terminal stays as long. The agent alone said "something" or "nothing" before.

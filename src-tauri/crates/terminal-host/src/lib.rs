@@ -1,14 +1,15 @@
 //! The terminals Atlas runs for the person. Each holds one program in a pseudo-terminal: their own
-//! login shell, or a shell with one fixed line that starts Claude Code. Beside them it asks such a
+//! login shell, or a shell with one fixed line that starts an agent. Beside them it asks such a
 //! tool who is signed in ([`SignIns`]).
 //!
-//! A Claude Code it starts can report its conversation ([`Opening::talk`]), and the person then answers
+//! It names no agent program: whoever opens one hands it in as a `TalkProgram` of `agent-talk`. An agent it
+//! starts can report its conversation ([`Opening::talk`]), and the person then answers
 //! what it asks from Atlas or on the terminal ([`Terminals::answer`]).
 //!
 //! Nothing a program draws or a person types is logged or written to a file: a terminal's last
 //! output is held in memory only, and read as terminal control sequences and, to send
-//! a message or a stop, for where the input line is and what stands in it (`talk::drawn_line`)
-//! (`.claude/rules/surface-exceptions-workshop.md`, the thirteenth exception).
+//! a message or a stop, for where the input line is and what stands in it (`talk::drawn_line`): the
+//! thirteenth exception of the workshop's surfaces.
 //!
 //! macOS and Linux: elsewhere every call answers [`Refusal::NotSupportedHere`].
 
@@ -21,15 +22,13 @@
 )]
 mod account;
 #[cfg(unix)]
+mod agent_line;
+#[cfg(unix)]
 mod agent_marks;
 #[cfg(unix)]
 mod beside_shell;
 #[cfg(unix)]
 mod carrier;
-#[cfg(unix)]
-mod claude_line;
-#[cfg(unix)]
-mod composed_folder;
 #[cfg(unix)]
 mod control_sequences;
 #[cfg(unix)]
@@ -46,8 +45,6 @@ mod judging;
 #[cfg(not(unix))]
 mod not_supported;
 mod opening;
-#[cfg(unix)]
-mod own_claude;
 #[cfg(unix)]
 #[expect(
     unsafe_code,
@@ -71,29 +68,21 @@ mod talk;
 #[cfg(unix)]
 mod terminals;
 #[cfg(unix)]
-mod tool_words;
-#[cfg(unix)]
 mod work_folder;
 
-pub use judging::{
-    AskedOf, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, LeftText, MayWrite,
-};
+pub use agent_talk::program::{Attaches, Mode, ModelName, Settings, SignIn, Tools};
+pub use judging::{CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, LeftText, MayWrite, Stands};
 #[cfg(not(unix))]
 pub use not_supported::{EarlierTalk, FileState, Terminals};
 pub use opening::{
-    Agent, Arrived, ClaudeStart, HearsTalk, Kind, LONGEST_FIRST_MESSAGE, Limit, Listed,
-    MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State, StatusLine, Tell, Usage,
+    AccountFolder, Agent, Arrived, HearsTalk, Kind, LONGEST_FIRST_MESSAGE, Limit, Listed,
+    MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State, StatusLine, TalkStart, Tell,
+    Usage,
 };
-pub use ruled_run::{
-    Attaches, Mode, ModelName, RuledRun, RuledStart, RulesFor, Servers, Settings, Tools,
-};
+pub use ruled_run::{RuledRun, RuledStart, RulesFor, Servers};
 pub use sending::{LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
-pub use sign_in::{Answered, By, Question, SignIn, SignIns, Tool, address_in_folder};
+pub use sign_in::{Answered, By, Question, SignIns};
 #[cfg(unix)]
 pub use talk::{EarlierTalk, FileState};
 #[cfg(unix)]
 pub use terminals::Terminals;
-
-/// A stand-in for Claude Code with an input line, whose drawing is made up. Perl runs it.
-#[cfg(any(test, feature = "test-hooks"))]
-pub const CLAUDE_WITH_A_LINE: &str = include_str!("terminals/tests/claude_with_a_line.pl");

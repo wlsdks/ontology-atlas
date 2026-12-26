@@ -78,6 +78,7 @@ fn base_line(read: &dyn Fn(&[&str]) -> Option<String>) -> Option<crate::git::Bas
 }
 
 const SETTINGS: Settings = Settings {
+    program: &agent_programs::ClaudeCode,
     is_granted: |_| true,
     environment: || std::env::vars_os().collect(),
     base_line,
@@ -1088,7 +1089,13 @@ fn a_full_house_refuses_a_start_and_one_that_fills_meanwhile_keeps_the_folder() 
         .map(|_| {
             let folder = &desk.root;
             let account = None;
-            terminals::open_shell(&desk.work.host, At { folder, account }, SIZE).unwrap()
+            terminals::open_shell(
+                &agent_programs::ClaudeCode,
+                &desk.work.host,
+                At { folder, account },
+                SIZE,
+            )
+            .unwrap()
         })
         .collect();
     let before = desk.all_there_is();

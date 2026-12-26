@@ -115,7 +115,7 @@ pub(crate) fn terminals_list(
         id: terminal.id,
         kind: match terminal.kind {
             Kind::Shell => "shell",
-            Kind::Claude => "claude",
+            Kind::Agent => "claude",
         },
         state: match terminal.state {
             Life::Running => "running",

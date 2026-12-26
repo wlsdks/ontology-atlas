@@ -6,10 +6,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use agent_talk::WhyNotEntered;
+use agent_talk::program::Look;
 
 use super::Terminal;
 use crate::sending::{NotTyped, OwnMessage, Sent};
-use crate::talk::{HookDoor, Look};
+use crate::talk::HookDoor;
 
 /// The first hook runs before the input line is drawn, and may wait for hooks of the person's own.
 const STANDS_FOR: Duration = Duration::from_secs(5);

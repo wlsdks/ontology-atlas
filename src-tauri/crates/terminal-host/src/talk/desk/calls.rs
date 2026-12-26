@@ -7,8 +7,8 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
-use std::time::SystemTime;
 
+use agent_talk::program::{Report, TalkProgram, ToolCall};
 use agent_talk::{PersonsWords, RunsOn, SaidAt, TurnLimit, WhyHeldBack, WriteNote};
 use uuid::Uuid;
 
@@ -18,8 +18,6 @@ use super::reading_back::{Answered, Answers};
 use super::{Listening, Tells, Way, locked};
 use crate::judging::{CallToJudge, Goes, Judged, JudgesCalls, MayWrite};
 use crate::talk::hook::NOTHING_TO_SAY;
-use crate::talk::report::{Report, ServerOfTool, ToolCall, call_in, is_idle, left_running};
-use crate::talk::request::told_before_a_call;
 
 /// What is made of the calls of one run as they come, before anything is told of them.
 pub(super) struct Calls {
@@ -41,13 +39,18 @@ enum ToJudge {
 }
 
 impl Calls {
-    pub(super) fn start(judge: Arc<dyn JudgesCalls>, tells: Tells) -> io::Result<Self> {
+    pub(super) fn start(
+        program: &'static dyn TalkProgram,
+        judge: Arc<dyn JudgesCalls>,
+        tells: Tells,
+    ) -> io::Result<Self> {
         let turns = judge.keeps_turns();
         let keeper = turns.map(|turns| Keeper::start(turns, tells.clone()));
         let keeper = keeper.transpose()?;
         let (calls, coming) = channel();
         let answers = Answers::start(keeper.clone(), tells)?;
         let judging = Judging {
+            program,
             judge,
             keeper: keeper.clone(),
             answers,
@@ -64,6 +67,7 @@ impl Calls {
 }
 
 struct Judging {
+    program: &'static dyn TalkProgram,
     judge: Arc<dyn JudgesCalls>,
     keeper: Option<Keeper>,
     answers: Answers,
@@ -92,7 +96,7 @@ impl Judging {
             ToJudge::NotSeen(tool) => tool,
         };
         let call = match &tool {
-            Some(tool) => tool.tool_use_id.clone(),
+            Some(tool) => tool.id.clone(),
             // Nothing ever tells that it ended.
             None => Uuid::new_v4().to_string(),
         };
@@ -100,23 +104,26 @@ impl Judging {
             None => CallOf::TheTalk,
             Some(_) => CallOf::AHelper,
         };
-        let since = SystemTime::now();
-        let is_held_back = matches!(judged.goes, Goes::No(_));
+        let asks = self.program.has_a_call_asked();
+        let goes = held_back_unless_asked(judged.goes, asks.as_deref());
+        let is_held_back = matches!(goes, Goes::No(_));
         let may_write = Some(judged.may_write).filter(|writes| *writes != MayWrite::Nothing);
         if let (Some(keeper), Some(writes)) = (&self.keeper, &may_write)
             && !is_held_back
         {
             keeper.before_a_write(at, call.clone(), of, writes.clone());
         }
-        let line = line_for(&judged.goes);
+        if let (Some(keeper), None) = (&self.keeper, &may_write) {
+            keeper.writes_nothing(call.clone());
+        }
+        let line = line_for(self.program, &goes, asks);
         self.answers.give(Answered {
             at,
             call,
             is_named: tool.is_some(),
             of,
-            since,
             limit,
-            goes: judged.goes,
+            goes,
             notes: judged.notes,
             may_write,
             hook,
@@ -126,21 +133,21 @@ impl Judging {
 
     fn found_of(&self, tool: &ToolCall, limit: TurnLimit) -> Judged {
         let to_judge = CallToJudge {
-            tool: &tool.tool_name,
-            input: &tool.tool_input,
-            server_from: tool.mcp_server.as_ref().and_then(ServerOfTool::from),
-            mode: tool.permission_mode.as_deref(),
-            folder: tool.cwd.as_deref(),
+            tool: &tool.tool,
+            input: &tool.input,
+            server_from: tool.server_from.as_deref(),
+            mode: tool.mode.as_deref(),
+            folder: tool.folder.as_deref(),
         };
         let judged = catch_unwind(AssertUnwindSafe(|| self.judge.judge(&to_judge, limit)));
         judged.unwrap_or_else(|_| Judged {
             goes: if limit == TurnLimit::Follows {
-                Goes::AsClaudeCodeFinds
+                Goes::AsTheProgramFinds
             } else {
                 Goes::No(WhyHeldBack::NotJudged)
             },
             notes: Vec::new(),
-            may_write: MayWrite::AnyFile,
+            may_write: MayWrite::WhatACommandChanges,
         })
     }
 }
@@ -165,21 +172,33 @@ fn not_seen(limit: TurnLimit) -> Judged {
             Goes::OnlyAsked
         },
         notes: vec![of_the_guard(NOT_SEEN_BY_THE_GUARD)],
-        may_write: MayWrite::AnyFile,
+        may_write: MayWrite::WhatACommandChanges,
     }
 }
 
-fn line_for(goes: &Goes) -> String {
+/// Not every program can be told to ask the person about a call. Where it cannot, the call is refused.
+fn held_back_unless_asked(goes: Goes, asks: Option<&str>) -> Goes {
+    match goes {
+        Goes::OnlyAsked if asks.is_none() => Goes::No(WhyHeldBack::NotJudged),
+        goes => goes,
+    }
+}
+
+fn line_for(program: &dyn TalkProgram, goes: &Goes, asks: Option<String>) -> String {
+    let refused = |why: &WhyHeldBack| program.refuses_a_call(&for_the_agent(why));
     let line = match goes {
-        Goes::AsClaudeCodeFinds => NOTHING_TO_SAY.to_owned(),
-        Goes::Unasked => told_before_a_call("allow", None),
-        Goes::OnlyAsked => told_before_a_call("ask", None),
-        Goes::No(why) => told_before_a_call("deny", Some(for_the_agent(why))),
+        Goes::AsTheProgramFinds => NOTHING_TO_SAY.to_owned(),
+        Goes::Unasked => {
+            let goes = program.lets_a_call_go();
+            goes.unwrap_or_else(|| NOTHING_TO_SAY.to_owned())
+        }
+        Goes::OnlyAsked => asks.unwrap_or_else(|| refused(&WhyHeldBack::NotJudged)),
+        Goes::No(why) => refused(why),
     };
     format!("{line}\n")
 }
 
-/// Claude reads it, and nobody else.
+/// The agent reads it, and nobody else.
 fn for_the_agent(why: &WhyHeldBack) -> String {
     match why {
         WhyHeldBack::ReadsOnly => {
@@ -219,12 +238,15 @@ impl Listening {
     pub(super) fn arrived(&self, head: Head, what: Come, hook: &UnixStream) -> Come {
         let is_judged = head.way == Way::Judges;
         let what = match what {
-            Come::Report(written) => match Report::read(&written) {
+            Come::Report(written) => match self.program.report(&written) {
                 Some(report) => {
                     self.hear_at_once(head, report, hook);
                     return Come::Report(written);
                 }
-                None if is_judged => Come::NotSeen(call_in(&written, &written).map(Box::new)),
+                None if is_judged => {
+                    let call = self.program.call_cut_off(&written, &written);
+                    Come::NotSeen(call.map(Box::new))
+                }
                 None => return Come::Report(written),
             },
             what => what,
@@ -262,42 +284,56 @@ impl Listening {
             }
         };
         match report {
-            Report::UserPromptSubmit { prompt } => {
-                door.limits.prompt(&prompt);
+            Report::Prompt { text } => {
+                door.limits.prompt(&text);
                 if let Some(keeper) = keeper {
                     keeper.prompt(at);
                 }
             }
-            Report::PreToolUse(tool) if way == Way::Judges => {
+            Report::CallBegins(tool) if way == Way::Judges => {
                 drop(door);
                 return self.have_judged(at, ToJudge::Seen(Box::new(tool)), hook);
             }
-            Report::PermissionDenied(tool) => {
+            Report::CallRefused(tool) => {
                 if let Some(keeper) = keeper {
-                    keeper.never_ran(tool.tool_use_id);
+                    keeper.never_ran(tool.id);
                 }
                 return;
             }
-            Report::PostToolUse(tool) | Report::PostToolUseFailure(tool) => {
+            Report::CallEnded(tool, _) => {
                 if tool.by.agent_id.is_none() {
                     door.limits.call_ended();
                 }
                 if let Some(keeper) = keeper {
-                    keeper.ended(tool.tool_use_id, at);
+                    keeper.ended(Box::new(tool));
                 }
             }
-            Report::Stop {
-                background_tasks, ..
-            } => rests(left_running(background_tasks.as_deref())),
-            Report::StopFailure { .. } => rests(RunsOn::MayBe),
-            Report::Interrupt {} => rests(RunsOn::Nothing),
-            // It waits for a message, so its turn ended and nothing told how.
-            Report::Notification { notification_type } if is_idle(notification_type.as_deref()) => {
-                rests(RunsOn::MayBe);
-            }
+            Report::Rests { left_running, .. } => rests(left_running),
+            Report::Interrupted => rests(RunsOn::Nothing),
+            Report::WaitsForAMessage => rests(RunsOn::MayBe),
             _ => return,
         }
         // Where it cannot be taken away a hook that hears nothing refuses more than it has to.
         let _ = door.mark_limits(&self.folder);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use agent_programs::ClaudeCode;
+
+    use super::*;
+
+    #[test]
+    fn a_call_that_must_be_asked_about_is_refused_where_the_program_cannot_be_told_to_ask() {
+        let goes = held_back_unless_asked(Goes::OnlyAsked, None);
+        assert_eq!(goes, Goes::No(WhyHeldBack::NotJudged));
+        let refused = line_for(&ClaudeCode, &goes, None);
+        assert!(refused.contains(r#""deny""#), "{refused}");
+        assert_eq!(line_for(&ClaudeCode, &Goes::OnlyAsked, None), refused);
+        let asks = ClaudeCode.has_a_call_asked();
+        let asked = held_back_unless_asked(Goes::OnlyAsked, asks.as_deref());
+        assert_eq!(asked, Goes::OnlyAsked);
+        assert!(line_for(&ClaudeCode, &asked, asks).contains(r#""ask""#));
     }
 }

@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use agent_programs::ClaudeCode;
 use serde_json::json;
 
 use super::*;
@@ -8,7 +9,7 @@ const TASK: &str = "/work/shop-coupon";
 
 fn wanted(tool: &str, input: &Value) -> Value {
     let place = WorkFolder::of(Path::new(TASK));
-    let wanted = super::wanted(tool, input.as_object().unwrap(), &place);
+    let wanted = super::wanted(&ClaudeCode, tool, input.as_object().unwrap(), &place);
     serde_json::to_value(wanted.unwrap()).unwrap()
 }
 
@@ -107,7 +108,12 @@ fn a_notebook_is_named_by_where_it_is_written() {
     let place = WorkFolder::of(&work);
     let named = |file: &str| {
         let input = json!({ "notebook_path": work.join(file), "new_source": "x" });
-        let told = super::wanted("NotebookEdit", input.as_object().unwrap(), &place);
+        let told = super::wanted(
+            &ClaudeCode,
+            "NotebookEdit",
+            input.as_object().unwrap(),
+            &place,
+        );
         let told = serde_json::to_value(told.unwrap()).unwrap();
         let mut fields = told["fields"].as_array().unwrap().iter();
         let path = fields.find(|field| field["name"] == "notebook_path");
@@ -125,7 +131,7 @@ fn a_question_in_an_unknown_form_is_not_taken() {
     let question = |text: &str| json!({ "question": text, "options": [{ "label": "Red" }] });
     let place = WorkFolder::of(Path::new(TASK));
     let is_taken = |tool: &str, input: Value| {
-        super::wanted(tool, input.as_object().unwrap(), &place).is_some()
+        super::wanted(&ClaudeCode, tool, input.as_object().unwrap(), &place).is_some()
     };
     assert!(is_taken(
         "AskUserQuestion",

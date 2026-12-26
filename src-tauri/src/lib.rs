@@ -204,6 +204,19 @@ fn what_panels_ask_of<R: tauri::Runtime>(
                 session_reading::agent_sessions::runs_now(&running, session.as_str())
             }
         }),
+        runs_under: Box::new({
+            let app = app.clone();
+            move |shell| {
+                use compositions::task_asks::operations::{LOOKS_FOR, LeftRunning};
+                use work_status::running::{Running, RunsStill};
+
+                match Running::of(&app).commands_under(shell, LOOKS_FOR) {
+                    RunsStill::Commands(names) => LeftRunning::Commands { names },
+                    RunsStill::Nothing => LeftRunning::Nothing {},
+                    RunsStill::NotKnown => LeftRunning::NotKnown {},
+                }
+            }
+        }),
     }
 }
 
@@ -1210,6 +1223,7 @@ fn withheld_for(name: PrivateName) -> Withheld {
 
 /// What a start of work asks the app.
 const STARTED_WORK: started_work::Settings = started_work::Settings {
+    program: &agent_programs::ClaudeCode,
     is_granted: |folder| vault::GrantedSource::named(&folder.to_string_lossy()).is_ok(),
     environment: environment_before_hardening,
     base_line: |read| {
