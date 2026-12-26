@@ -30,7 +30,6 @@ pub(crate) struct HandStateSnapshot {
 
 /// Each takes the place of what was told of the same thing before, or takes it away.
 #[wire(output)]
-#[expect(dead_code, reason = "nothing changes the state yet")]
 pub(crate) enum HandStateItem {
     Troubled {
         /// `null` once there is none.

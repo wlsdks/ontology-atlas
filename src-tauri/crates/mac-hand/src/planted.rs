@@ -1,0 +1,320 @@
+//! The parts a desk stands on, planted: no app is read, no program is started and no Keychain is asked.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use hand_rules::names::{AppCopy, AppPicked, BundleId};
+use hand_rules::seen::{ActSeen, AsAsked, LookSeen, Outcome, PartSeen};
+use hand_rules::shut::Declares;
+use hand_rules::wire::{AskOf, Permission, ToldOf};
+use serde_json::Value;
+use turn_door::{
+    AnswersTurn as _, AskedBy, Cancelled, ConversationKey, Reach, Road, ToolCall, Turn,
+};
+use uuid::Uuid;
+
+use crate::Desk;
+use crate::atlas_hand::{Asked, Hand, Life};
+use crate::desk::Parts;
+use crate::picks::{NotRead, Picks};
+use crate::picks_item::{NotWritten, PicksItem};
+use crate::system_calls::Computer;
+use crate::system_calls::installed_apps::InstalledApp;
+
+mod to_crash;
+#[cfg(test)]
+mod tried;
+
+pub use to_crash::{ToCrash, to_crash};
+#[cfg(test)]
+pub(crate) use tried::{PlantedDesk, acts};
+
+pub(crate) const NOTES: &str = "com.apple.notes";
+
+pub(crate) fn installed(id: &str, name: &str) -> InstalledApp {
+    InstalledApp {
+        copy: AppCopy {
+            id: BundleId::parse(id).expect("an identifier"),
+            path: format!("/Applications/{name}.app").into(),
+        },
+        name: name.into(),
+        also_named: Vec::new(),
+        declares: Declares::default(),
+        is_running: false,
+    }
+}
+
+/// A new turn of the conversation `number`.
+pub(crate) fn turn(number: u128, by: AskedBy) -> Turn {
+    Turn {
+        of: ConversationKey {
+            road: Road::Chat,
+            id: Uuid::from_u128(number),
+        },
+        id: Uuid::new_v4(),
+        by,
+        may: Reach::Act,
+    }
+}
+
+pub(crate) fn picked(app: &InstalledApp) -> AppPicked {
+    AppPicked {
+        app: app.copy.clone(),
+        name: app.name.clone(),
+        at_ms: 0,
+    }
+}
+
+/// A computer with these apps and no other.
+#[derive(Clone, Default)]
+pub(crate) struct PlantedMac {
+    pub(crate) apps: Arc<Mutex<Vec<InstalledApp>>>,
+    pub(crate) opened: Arc<Mutex<Vec<PathBuf>>>,
+}
+
+impl PlantedMac {
+    pub(crate) fn with(apps: &[InstalledApp]) -> Self {
+        let mac = Self::default();
+        *locked(&mac.apps) = apps.to_vec();
+        mac
+    }
+}
+
+impl Computer for PlantedMac {
+    fn apps(&self) -> Vec<InstalledApp> {
+        locked(&self.apps).clone()
+    }
+
+    fn icon(&self, _: &Path) -> Option<Vec<u8>> {
+        Some(b"png".to_vec())
+    }
+
+    fn open_behind(&self, app: &Path) -> bool {
+        locked(&self.opened).push(app.to_path_buf());
+        true
+    }
+}
+
+/// The item in memory. `place` is a file that is there while something is picked.
+#[derive(Clone, Default)]
+pub(crate) struct PlantedItem {
+    pub(crate) text: Arc<Mutex<Option<String>>>,
+    pub(crate) takes_nothing: Arc<AtomicBool>,
+    place: Option<PathBuf>,
+}
+
+impl PlantedItem {
+    pub(crate) fn with(picked: impl IntoIterator<Item = AppPicked>) -> Self {
+        let mut picks = Picks::default();
+        picked.into_iter().for_each(|one| picks.add(one));
+        let item = Self::default();
+        *locked(&item.text) = picks.text();
+        item
+    }
+}
+
+impl PicksItem for PlantedItem {
+    fn text(&self) -> Result<Option<String>, NotRead> {
+        Ok(locked(&self.text).clone())
+    }
+
+    fn write(&self, text: &str) -> Result<(), NotWritten> {
+        if self.takes_nothing.load(Ordering::SeqCst) {
+            return Err(NotWritten);
+        }
+        if let Some(place) = &self.place {
+            let is_empty = Picks::read(Some(text)).is_ok_and(|picks| picks.all().is_empty());
+            flip(place, !is_empty);
+        }
+        *locked(&self.text) = Some(text.to_owned());
+        Ok(())
+    }
+}
+
+fn flip(place: &Path, is_there: bool) {
+    if is_there {
+        std::fs::write(place, "").expect("the place takes a file");
+    } else {
+        let _ = std::fs::remove_file(place);
+    }
+}
+
+/// What a planted helper does with an ask.
+pub(crate) enum Does {
+    Tells(ToldOf),
+    /// It ends, and has sent nothing back.
+    #[cfg(test)]
+    Dies,
+    /// Its answer comes with [`PlantedHand::tells`].
+    #[cfg(test)]
+    Waits,
+}
+
+type Script = dyn Fn(&AskOf) -> Does + Send + Sync;
+
+/// A helper that keeps every line it was sent.
+#[derive(Clone)]
+pub(crate) struct PlantedHand {
+    script: Arc<Script>,
+    state: Arc<Mutex<Planted>>,
+}
+
+#[derive(Default)]
+struct Planted {
+    lives: u64,
+    is_alive: bool,
+    next: u64,
+    lines: Vec<AskOf>,
+    waiting: HashMap<u64, SyncSender<ToldOf>>,
+    in_front: HashMap<BundleId, bool>,
+}
+
+impl PlantedHand {
+    pub(crate) fn that(script: impl Fn(&AskOf) -> Does + Send + Sync + 'static) -> Self {
+        Self {
+            script: Arc::new(script),
+            state: Arc::default(),
+        }
+    }
+
+    pub(crate) fn dies(&self) {
+        let mut state = locked(&self.state);
+        state.is_alive = false;
+        state.waiting.clear();
+    }
+}
+
+impl Hand for PlantedHand {
+    fn wake(&self) -> Option<Life> {
+        let mut state = locked(&self.state);
+        if !state.is_alive {
+            state.lives += 1;
+            state.is_alive = true;
+        }
+        Some(Life(state.lives))
+    }
+
+    fn living(&self) -> Option<Life> {
+        let state = locked(&self.state);
+        state.is_alive.then_some(Life(state.lives))
+    }
+
+    fn send(&self, to: Life, what: AskOf) -> Option<Asked> {
+        if self.living() != Some(to) {
+            return None;
+        }
+        let (tells, told) = sync_channel(1);
+        let id = {
+            let mut state = locked(&self.state);
+            state.lines.push(what.clone());
+            state.next += 1;
+            state.next
+        };
+        match (self.script)(&what) {
+            Does::Tells(answer) => tells.send(answer).expect("it is heard"),
+            #[cfg(test)]
+            Does::Dies => self.dies(),
+            #[cfg(test)]
+            Does::Waits => {
+                locked(&self.state).waiting.insert(id, tells);
+            }
+        }
+        Some(Asked::of(id, told))
+    }
+
+    fn end(&self, _: Life) {
+        self.dies();
+    }
+
+    fn is_in_front(&self, app: &BundleId) -> Option<bool> {
+        locked(&self.state).in_front.get(app).copied()
+    }
+}
+
+pub(crate) fn part(id: u32, name: &str) -> PartSeen {
+    PartSeen {
+        id,
+        depth: 1,
+        role: "Button".into(),
+        name: name.into(),
+        value: None,
+        whole: true,
+    }
+}
+
+pub(crate) fn look(names: &[&str]) -> LookSeen {
+    LookSeen {
+        parts: (1..).zip(names).map(|(id, name)| part(id, name)).collect(),
+        cut_short: false,
+        covered: false,
+    }
+}
+
+pub(crate) fn changed(outcome: Outcome) -> ToldOf {
+    let after = look(&["Send", "Sent"]);
+    ToldOf::Act {
+        text: "changed: 2 Button \"Sent\"".into(),
+        seen: ActSeen {
+            outcome,
+            as_asked: AsAsked::NoEnd,
+            part: Some(1),
+            new: vec![part(2, "Sent")],
+            after: Some(after),
+            still_changing: false,
+            came_forward: false,
+            took_ms: 1,
+        },
+    }
+}
+
+/// A helper macOS allows everything, in an app where each press changes something.
+pub(crate) fn as_asked(what: &AskOf) -> Does {
+    Does::Tells(match what {
+        AskOf::Permission { .. } => ToldOf::Permission {
+            is: Permission::Allowed,
+        },
+        AskOf::Look { .. } => ToldOf::Look {
+            text: "1 Button \"Send\"".into(),
+            look: look(&["Send"]),
+        },
+        AskOf::Act { .. } => changed(Outcome::Changed),
+        AskOf::Stop {} => ToldOf::Stopped { sent: None },
+    })
+}
+
+/// Its record is in the folder `records`, and what a turn leaves to do is done in place.
+pub(crate) fn desk_over(
+    mac: PlantedMac,
+    item: PlantedItem,
+    hand: PlantedHand,
+    records: &Path,
+    hold: Duration,
+) -> Desk {
+    Desk::over(Parts {
+        is_offered: true,
+        computer: Box::new(mac),
+        item: Box::new(item),
+        hand: Box::new(hand),
+        trouble: None,
+        records: Some(records.to_path_buf()),
+        later: None,
+        hold,
+    })
+}
+
+/// What the agent is told for a call.
+pub(crate) fn told(desk: &Desk, turn: &Turn, name: &str, arguments: Value) -> String {
+    let call = ToolCall {
+        name: name.into(),
+        arguments,
+    };
+    desk.call(turn, call, &Cancelled::default()).text
+}
+
+pub(crate) fn locked<T>(held: &Mutex<T>) -> MutexGuard<'_, T> {
+    held.lock().unwrap_or_else(PoisonError::into_inner)
+}

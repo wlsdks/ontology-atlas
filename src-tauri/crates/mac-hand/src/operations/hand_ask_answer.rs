@@ -2,9 +2,12 @@ use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
+use hand_rules::names::AppPicked;
 
 use crate::Desk;
-use crate::state::AppId;
+use crate::asks::Ask;
+use crate::desk::now_ms;
+use crate::state::AppName;
 
 pub(crate) struct HandAskAnswer;
 
@@ -28,6 +31,14 @@ pub(crate) enum HandAnswer {
 }
 
 impl HandAnswer {
+    const fn fits(self, ask: &Ask) -> bool {
+        match self {
+            Self::Refuse => true,
+            Self::ThisRequest => ask.also_read.is_some(),
+            Self::ThisConversation | Self::Always => ask.also_read.is_none(),
+        }
+    }
+
     /// For the act log.
     const fn as_str(self) -> &'static str {
         match self {
@@ -54,24 +65,32 @@ pub(crate) struct AskToAnswer {
 
 /// The app that was asked for.
 #[derive(PartialEq)]
-pub(crate) struct AskSeen(AppId);
+pub(crate) struct AskSeen(AppName);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HandAskAnswerFailure {
-    NotWaiting,
+    NobodyWaits,
+    /// The question whether this request may also act in an app is no question whether to allow it.
+    AnswerDoesNotFit,
+    /// The Keychain did not take the pick.
+    PickNotKept,
 }
 
 #[lists_codes]
 impl FailureCode for HandAskAnswerFailure {
     fn code(&self) -> &'static str {
         match self {
-            Self::NotWaiting => "hand-ask-not-waiting",
+            Self::NobodyWaits => "hand-ask-not-waiting",
+            Self::AnswerDoesNotFit => "hand-answer-not-fitting",
+            Self::PickNotKept => "hand-picks-not-kept",
         }
     }
 
     fn class(&self) -> FailureClass {
         match self {
-            Self::NotWaiting => FailureClass::Changed,
+            Self::NobodyWaits => FailureClass::Changed,
+            Self::AnswerDoesNotFit => FailureClass::Invalid,
+            Self::PickNotKept => FailureClass::Outside,
         }
     }
 }
@@ -86,6 +105,39 @@ impl Act for HandAskAnswer {
     type Shown = ();
     type Did = GoesOn;
     type Failure = HandAskAnswerFailure;
+}
+
+impl Desk {
+    fn is_answered(&self, id: &str, answer: HandAnswer) -> Result<GoesOn, HandAskAnswerFailure> {
+        let not_waiting = HandAskAnswerFailure::NobodyWaits;
+        let ask = self.board().asks.find(id).cloned().ok_or(not_waiting)?;
+        if matches!(answer, HandAnswer::Always) {
+            let picked = AppPicked {
+                app: ask.app.clone(),
+                name: ask.name.clone(),
+                at_ms: now_ms(),
+            };
+            let kept = self.pick(picked);
+            kept.map_err(|_| HandAskAnswerFailure::PickNotKept)?;
+        }
+        let mut board = self.board();
+        // A stop that came first has taken it away.
+        board.asks.find(id).ok_or(not_waiting)?;
+        let talk = board.talk(ask.of);
+        match answer {
+            HandAnswer::Refuse => talk.refuse(ask.app.id.clone(), ask.refusal()),
+            HandAnswer::ThisRequest => talk.may_act_beside(ask.app.id.clone()),
+            HandAnswer::ThisConversation => talk.grant(ask.app.clone()),
+            HandAnswer::Always => {}
+        }
+        let is_over = !talk.has_open_turn();
+        board.close_asks(|one| one.id == ask.id);
+        board.waits_no_more(ask.of, |work| work.app.copy.id == ask.app.id);
+        self.has_changed();
+        Ok(GoesOn {
+            send: is_over && !matches!(answer, HandAnswer::Refuse),
+        })
+    }
 }
 
 impl Performs<HandAskAnswer> for Desk {
@@ -105,22 +157,30 @@ impl Performs<HandAskAnswer> for Desk {
     }
 
     fn look(&self, target: &AskToAnswer) -> Result<AskSeen, HandAskAnswerFailure> {
-        let ask = self.asks().find(&target.ask);
-        let ask = ask.ok_or(HandAskAnswerFailure::NotWaiting)?;
-        Ok(AskSeen(ask.app.id.clone()))
+        let board = self.board();
+        let ask = board.asks.find(&target.ask);
+        let ask = ask.ok_or(HandAskAnswerFailure::NobodyWaits)?;
+        if !target.answer.fits(ask) {
+            return Err(HandAskAnswerFailure::AnswerDoesNotFit);
+        }
+        Ok(AskSeen(ask.told().app))
     }
 
     fn recorded(target: &AskToAnswer, seen: &AskSeen) -> Record {
         Record::default()
-            .name("app", seen.0.as_str())
+            .name("app", seen.0.id.as_str())
+            .name("name", &seen.0.name)
             .name("answer", target.answer.as_str())
     }
 
-    /// Nobody asks yet.
     fn perform(
         &self,
-        _: Cleared<'_, AskToAnswer, AskSeen>,
+        cleared: Cleared<'_, AskToAnswer, AskSeen>,
     ) -> Became<GoesOn, HandAskAnswerFailure> {
-        Became::NotDone(HandAskAnswerFailure::NotWaiting)
+        let AskToAnswer { ask, answer } = cleared.target();
+        match self.is_answered(ask, *answer) {
+            Ok(goes_on) => Became::Done(goes_on),
+            Err(why) => Became::NotDone(why),
+        }
     }
 }

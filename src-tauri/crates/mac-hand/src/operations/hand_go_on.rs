@@ -4,6 +4,7 @@ use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
 use super::hand_ask_answer::GoesOn;
 use super::hand_stop::{NotAtWork, WorkSeen, work_seen};
 use crate::Desk;
+use crate::state::HandWaits;
 
 pub(crate) struct HandGoOn;
 
@@ -31,6 +32,33 @@ impl Act for HandGoOn {
     type Failure = NotAtWork;
 }
 
+impl Desk {
+    fn goes_on(&self, target: &WorkToGoOn) -> Option<GoesOn> {
+        let mut held = self.board();
+        let board = &mut *held;
+        let (of, talk) = board.talk_named(&target.conversation)?;
+        talk.go_on();
+        let send = !talk.has_open_turn();
+        let mut apps = Vec::new();
+        for work in board.works.all_mut().filter(|work| work.of == of) {
+            if let Some(run) = &mut work.run {
+                run.goes_on();
+            }
+            apps.push(work.app.copy.id.clone());
+        }
+        if target.while_in_front {
+            let talk = board.talk(of);
+            for app in apps {
+                talk.may_act_in_front(app);
+            }
+        }
+        // A question still waits for its own answer.
+        board.waits_no_more(of, |work| work.waits != HandWaits::Person);
+        self.has_changed();
+        Some(GoesOn { send })
+    }
+}
+
 impl Performs<HandGoOn> for Desk {
     type Target = WorkToGoOn;
     type Seen = WorkSeen;
@@ -56,8 +84,8 @@ impl Performs<HandGoOn> for Desk {
         seen.recorded().number("while_in_front", front)
     }
 
-    /// Nothing is under way yet.
-    fn perform(&self, _: Cleared<'_, WorkToGoOn, WorkSeen>) -> Became<GoesOn, NotAtWork> {
-        Became::NotDone(NotAtWork::Nothing)
+    fn perform(&self, cleared: Cleared<'_, WorkToGoOn, WorkSeen>) -> Became<GoesOn, NotAtWork> {
+        self.goes_on(cleared.target())
+            .map_or(Became::NotDone(NotAtWork::Nothing), Became::Done)
     }
 }

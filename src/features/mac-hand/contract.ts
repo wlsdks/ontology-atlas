@@ -10,17 +10,17 @@ declare module '@/shared/lib/atlas-client/call' {
   }
   interface Acts {
     /** Answers an agent that wants to use an app of this Mac. */
-    hand_ask_answer: { kind: 'act'; input: HandAskAnswerInput; shown: null; did: GoesOn; code: 'hand-ask-not-waiting' };
+    hand_ask_answer: { kind: 'act'; input: HandAskAnswerInput; shown: null; did: GoesOn; code: 'hand-answer-not-fitting' | 'hand-ask-not-waiting' | 'hand-picks-not-kept' };
     /** Lets an agent that waits or was stopped go on in its app. */
     hand_go_on: { kind: 'act'; input: HandGoOnInput; shown: null; did: GoesOn; code: 'hand-not-at-work' };
     /** Puts Atlas Hand in the list of System Settings, where the person switches it on. */
     hand_permission_ask: { kind: 'act'; input: HandPermissionAskInput; shown: null; did: null; code: 'hand-helper-not-there' | 'hand-not-offered' };
     /** Lets agents look at and press one app of this Mac from now on. */
-    hand_pick: { kind: 'act'; input: HandPickInput; shown: null; did: PickRow; code: 'hand-app-not-found' };
+    hand_pick: { kind: 'act'; input: HandPickInput; shown: null; did: PickRow; code: 'hand-app-not-found' | 'hand-app-shut' | 'hand-picks-not-kept' | 'hand-several-copies' };
     /** Lets no further act of a conversation start in any app. */
     hand_stop: { kind: 'act'; input: HandStopInput; shown: null; did: HandStopped; code: 'hand-not-at-work' };
     /** Takes one app off the list, so no agent looks at it or presses it. */
-    hand_unpick: { kind: 'act'; input: HandUnpickInput; shown: null; did: null; code: 'hand-app-not-picked' };
+    hand_unpick: { kind: 'act'; input: HandUnpickInput; shown: null; did: null; code: 'hand-app-not-picked' | 'hand-picks-not-kept' };
   }
   interface Streams {
     /** Which Mac apps are picked, what an agent asks for, does and did in them. */

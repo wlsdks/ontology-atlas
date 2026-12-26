@@ -1,25 +1,42 @@
 //! The desk that decides every call of the hand. An agent's call arrives through `turn-door`, is held to
 //! what the person picked and answered, and only then goes to the helper, which alone holds the
-//! permission of macOS. Until its parts are filled nothing is picked, and every answer is empty.
+//! permission of macOS.
 #![deny(unsafe_code)]
 #![deny(unreachable_pub)]
 
+mod agent_words;
 mod app_list;
 mod asks;
 mod at_work;
 mod atlas_hand;
+mod board;
 mod calls;
+mod conversation;
 mod desk;
 pub mod operations;
 mod permission;
 mod picks;
+mod picks_item;
+#[cfg(any(test, feature = "test-hooks"))]
+pub mod planted;
+mod presses;
+mod record_file;
 mod records;
+mod run;
 mod state;
+#[cfg_attr(
+    target_os = "macos",
+    expect(
+        unsafe_code,
+        reason = "AppKit takes and hands over pointers in some of its calls"
+    )
+)]
 mod system_calls;
+mod turns;
 
 pub use desk::Desk;
 pub use hand_rules::names::SERVER;
-pub use system_calls::installed_apps::InstalledApp;
+pub use picks_item::PICKS_STAND_IN;
 
 /// Only on macOS, and only in a build made with `ATLAS_MAC_HAND=1`, until the first delivery is whole.
 pub const IS_OFFERED: bool = cfg!(target_os = "macos") && is_on(option_env!("ATLAS_MAC_HAND"));

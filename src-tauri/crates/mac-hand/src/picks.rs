@@ -1,63 +1,135 @@
-use hand_rules::names::AppPicked;
+use confined_files::{FormatStanding, format_standing};
+use hand_rules::names::{AppCopy, AppPicked, BundleId};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-use crate::permission::known;
-use crate::state::{AppId, AppName, PickRow};
+use crate::state::HandTrouble;
 
-/// The apps the person picked.
+const FORMAT: u32 = 1;
+const FORMAT_FIELD: &str = "v";
+
+/// The apps the person picked, the oldest first; at most one copy of each.
 #[derive(Debug, Default)]
 pub(crate) struct Picks(Vec<AppPicked>);
 
+/// The text of the one item they are kept in.
+#[derive(Serialize, Deserialize)]
+struct Kept {
+    v: u32,
+    picks: Vec<AppPicked>,
+}
+
+/// Why nothing counts as picked, and nothing is written either.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NotRead {
+    Newer,
+    /// The Keychain did not hand it over, or it is not what Atlas wrote.
+    Unreadable,
+}
+
+impl From<NotRead> for HandTrouble {
+    fn from(why: NotRead) -> Self {
+        match why {
+            NotRead::Newer => Self::PicksOfANewerAtlas,
+            NotRead::Unreadable => Self::PicksNotReadable,
+        }
+    }
+}
+
 impl Picks {
-    pub(crate) fn rows(&self) -> Vec<PickRow> {
-        self.0.iter().map(row_of).collect()
+    /// Of the item's text; without an item nothing is picked yet.
+    pub(crate) fn read(text: Option<&str>) -> Result<Self, NotRead> {
+        let Some(text) = text else {
+            return Ok(Self::default());
+        };
+        let whole: Value = serde_json::from_str(text).map_err(|_| NotRead::Unreadable)?;
+        if format_standing(&whole, FORMAT_FIELD, FORMAT) == FormatStanding::Newer {
+            return Err(NotRead::Newer);
+        }
+        let kept: Kept = serde_json::from_value(whole).map_err(|_| NotRead::Unreadable)?;
+        Ok(Self(kept.picks))
+    }
+
+    pub(crate) fn text(&self) -> Option<String> {
+        let kept = Kept {
+            v: FORMAT,
+            picks: self.0.clone(),
+        };
+        serde_json::to_string(&kept).ok()
+    }
+
+    pub(crate) fn all(&self) -> &[AppPicked] {
+        &self.0
     }
 
     pub(crate) fn find(&self, id: &str) -> Option<&AppPicked> {
         self.0.iter().find(|picked| picked.app.id.as_str() == id)
     }
-}
 
-fn row_of(picked: &AppPicked) -> PickRow {
-    let AppName { id, name } = AppName::from(picked);
-    PickRow {
-        id,
-        name,
-        permission: known(),
-        last: None,
+    /// Whether it is this very copy: another at another place was not picked.
+    pub(crate) fn has(&self, app: &AppCopy) -> bool {
+        self.0.iter().any(|picked| picked.app == *app)
     }
-}
 
-/// Whether `id` is of an app in `picks`.
-pub(crate) fn is_picked(picks: &Picks, id: &AppId) -> bool {
-    picks.find(id.as_str()).is_some()
-}
+    /// In the place of an earlier copy, which may be gone.
+    pub(crate) fn add(&mut self, new: AppPicked) {
+        match self.0.iter_mut().find(|one| one.app.id == new.app.id) {
+            Some(one) => *one = new,
+            None => self.0.push(new),
+        }
+    }
 
-#[cfg(test)]
-pub(crate) fn picked(id: &str, name: &str) -> Picks {
-    use hand_rules::names::{AppCopy, BundleId};
+    pub(crate) fn keep(&mut self, is_there: impl Fn(&AppPicked) -> bool) {
+        self.0.retain(is_there);
+    }
 
-    Picks(vec![AppPicked {
-        app: AppCopy {
-            id: BundleId::parse(id).expect("an identifier"),
-            path: format!("/Applications/{name}.app").into(),
-        },
-        name: name.into(),
-        at_ms: 0,
-    }])
+    pub(crate) fn remove(&mut self, id: &BundleId) {
+        self.0.retain(|picked| picked.app.id != *id);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::state::HandPermission;
+    use crate::planted::installed;
+
+    fn picked(id: &str, name: &str) -> AppPicked {
+        AppPicked {
+            app: installed(id, name).copy,
+            name: name.into(),
+            at_ms: 0,
+        }
+    }
 
     #[test]
-    fn an_app_is_found_by_its_identifier_and_its_permission_is_not_guessed() {
-        let picks = picked("com.apple.Reminders", "미리 알림");
-        assert!(picks.find("com.apple.reminders").is_some());
-        assert!(picks.find("미리 알림").is_none());
-        let rows = picks.rows();
-        assert_eq!(rows[0].permission, HandPermission::Unknown);
-        assert_eq!(rows[0].name, "미리 알림");
+    fn what_was_picked_reads_back_as_it_was_kept() {
+        let mut picks = Picks::default();
+        picks.add(picked("com.apple.reminders", "미리 알림"));
+        picks.add(picked("com.apple.Notes", "메모"));
+        let read = Picks::read(picks.text().as_deref()).expect("reads");
+        assert_eq!(read.all(), picks.all());
+        assert!(read.find("com.apple.notes").is_some());
+        assert!(read.find("메모").is_none());
+        assert!(Picks::read(None).expect("no item").all().is_empty());
+    }
+
+    #[test]
+    fn a_copy_at_another_place_is_not_picked_until_it_takes_the_place_of_the_first() {
+        let mut picks = Picks::default();
+        picks.add(picked("com.apple.notes", "메모"));
+        let mut moved = picked("com.apple.notes", "메모");
+        moved.app.path = "/Users/a/메모.app".into();
+        assert!(!picks.has(&moved.app));
+        picks.add(moved.clone());
+        assert_eq!(picks.all(), [moved]);
+    }
+
+    #[test]
+    fn an_item_of_a_newer_atlas_or_of_nobody_is_no_list_of_picks() {
+        let newer = r#"{"v":2,"picks":{}}"#;
+        assert_eq!(Picks::read(Some(newer)).err(), Some(NotRead::Newer));
+        for text in ["", "[]", r#"{"v":1}"#, r#"{"picks":[]}"#] {
+            assert_eq!(Picks::read(Some(text)).err(), Some(NotRead::Unreadable));
+        }
     }
 }

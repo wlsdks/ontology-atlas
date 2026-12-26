@@ -5,7 +5,11 @@ use atlas_contract::{Millis, Moment, wire};
 use hand_rules::ending as rules;
 use hand_rules::names::{AppPicked, BundleId};
 use hand_rules::shut;
+use hand_rules::wire::Permission;
 use turn_door::ConversationKey;
+use uuid::Uuid;
+
+use crate::system_calls::installed_apps::InstalledApp;
 
 /// The bundle identifier of an app.
 #[wire(output)]
@@ -36,7 +40,6 @@ pub(crate) struct AppName {
 /// What macOS lets the helper do in one app.
 #[wire(output)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[expect(dead_code, reason = "no helper answers for a permission yet")]
 pub(crate) enum HandPermission {
     Allowed,
     /// Other apps are allowed, and this one is not yet.
@@ -66,7 +69,6 @@ pub(crate) struct LastTurn {
 /// Why the hand cannot work, or knows no pick, whatever the person picks.
 #[wire(output)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[expect(dead_code, reason = "nothing is looked for yet")]
 pub(crate) enum HandTrouble {
     /// The list of picked apps was written by a newer Atlas, and is left as it is.
     PicksOfANewerAtlas,
@@ -91,7 +93,6 @@ pub(crate) struct HandAsk {
 /// What a call of the hand is held for.
 #[wire(output)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[expect(dead_code, reason = "no call of an agent is held yet")]
 pub(crate) enum HandWaits {
     Nothing,
     Person,
@@ -254,21 +255,46 @@ impl From<&AppPicked> for AppName {
     }
 }
 
+impl From<&InstalledApp> for AppName {
+    fn from(app: &InstalledApp) -> Self {
+        Self {
+            id: AppId::from(&app.copy.id),
+            name: app.name.clone(),
+        }
+    }
+}
+
+impl From<Uuid> for HandAskId {
+    fn from(id: Uuid) -> Self {
+        Self(id.to_string())
+    }
+}
+
+impl From<Uuid> for HandRecordId {
+    fn from(id: Uuid) -> Self {
+        Self(id.to_string())
+    }
+}
+
+impl From<Permission> for HandPermission {
+    fn from(is: Permission) -> Self {
+        match is {
+            Permission::Allowed => Self::Allowed,
+            Permission::ThisAppNot => Self::ThisAppNot,
+            Permission::Off => Self::Off,
+        }
+    }
+}
+
+/// A clock set past the year 9999 reads as 1970.
+pub(crate) fn moment(at_ms: i64) -> Moment {
+    let at = Moment::at_epoch_ms(at_ms).or_else(|| Moment::at_epoch_ms(0));
+    at.expect("1970 can be written")
+}
+
 impl From<&ConversationKey> for HandConversation {
     fn from(key: &ConversationKey) -> Self {
         Self(key.id.to_string())
-    }
-}
-
-impl HandConversation {
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl HandAskId {
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
     }
 }
 
@@ -402,7 +428,7 @@ mod tests {
             id: Uuid::nil(),
         };
         assert_eq!(
-            HandConversation::from(&key).as_str(),
+            HandConversation::from(&key).0,
             "00000000-0000-0000-0000-000000000000"
         );
     }

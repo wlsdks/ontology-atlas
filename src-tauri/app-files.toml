@@ -308,6 +308,24 @@ kind = "scratch"
 
 [[file]]
 place = "app-data"
+path = "hand/record.jsonl"
+owner = "mac_hand::record_file"
+written_by = ["RecordFile::open", "RecordFile::add"]
+kind = "record"
+format = 1
+format_field = "v"
+cap = "cut past 1 MiB to 768 KiB, and 30 days"
+newer_case = "a_newer_hand_record_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+path = "hand/record.lock"
+owner = "mac_hand::record_file"
+written_by = ["RecordFile::open"]
+kind = "scratch"
+
+[[file]]
+place = "app-data"
 base = "app_local_data_dir"
 path = "public-pr-copies/copies.json"
 owner = "git_history::briefing::prs::cache::confined"
