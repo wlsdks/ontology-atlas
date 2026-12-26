@@ -95,6 +95,7 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         token: Box::new(|_| None),
         lines: Arc::new(|_, _, _| None),
         adapter_talks: Box::new(|_| Vec::new()),
+        conversation_of_task: Box::new(|_, _, _| None),
         keeps_conversation: Box::new(|_, _| false),
         runs_now: Box::new(|_| false),
         runs_under: Box::new(|_| LeftRunning::Nothing {}),
@@ -176,6 +177,7 @@ impl PanelDesk {
                         .collect()
                 }
             }),
+            conversation_of_task: Box::new(|_, _, _| None),
             keeps_conversation: Box::new({
                 let root = root.to_path_buf();
                 move |file, _| file.starts_with(&root)

@@ -2,8 +2,10 @@
 //! longer: never on the disk, in a log or in a notice.
 
 mod of_panels;
+mod of_tasks;
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -12,11 +14,13 @@ use act_door::Follower;
 use act_door::{Attached, Record, StreamOwner};
 use agent_talk::{Answers, Can, Heard, ItemKey, TurnLimit};
 use started_work::Talks;
+use terminal_host::FileState;
 use turn_engine::{Answerable, OpenAsk, Talk, TalkChange};
 use uuid::Uuid;
 
 pub(crate) use of_panels::{Ceiling, Ends, OfPanel};
 use of_panels::{IDLE_ENDS_AFTER, OfOnePanel, Pause};
+pub(crate) use of_tasks::OfTasks;
 
 use super::operations::{
     AgentStanding, AskingTerminal, TaskAsk, TaskAsks, TaskAsksItem, TaskAsksSnapshot, TaskTalk,
@@ -78,6 +82,12 @@ struct HeldTalk {
     talk: Talk,
     /// `None` for one of a task.
     panel: Option<OfOnePanel>,
+    /// Where the agent of a task works.
+    task_folder: Option<PathBuf>,
+    /// When its terminal was held no more, or it was read from its file and never had one.
+    let_go_at: Option<Instant>,
+    /// Of a task's, which was read from its file before an agent goes on with it.
+    read_from: Option<FileState>,
     pause: Pause,
     told: StreamOwner<TaskTalk>,
     /// Those on the list of every task's questions.
@@ -97,6 +107,9 @@ impl HeldTalk {
         Self {
             standing,
             panel,
+            task_folder: None,
+            let_go_at: None,
+            read_from: None,
             pause: Pause::default(),
             talk,
             told,
@@ -201,8 +214,9 @@ impl HeldTalks {
         Some(taken)
     }
 
-    fn begin(&self, of: OfTalk) {
-        let one = HeldTalk::new(&of, Talk::new(CAN), None);
+    fn begin(&self, of: OfTalk, folder: &Path) {
+        let mut one = HeldTalk::new(&of, Talk::new(CAN), None);
+        one.task_folder = Some(folder.to_path_buf());
         let standing = one.standing.clone();
         // Told under the lock, as every change after it is.
         let mut held = self.held();
@@ -270,8 +284,8 @@ impl HeldTalks {
 }
 
 impl Talks for HeldTalks {
-    fn opened(&self, task: Uuid, terminal: &str) {
-        self.begin(OfTalk::new(Whose::Task(task), terminal));
+    fn opened(&self, task: Uuid, terminal: &str, folder: &Path) {
+        self.begin(OfTalk::new(Whose::Task(task), terminal), folder);
     }
 
     fn hear(&self, task: Uuid, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {

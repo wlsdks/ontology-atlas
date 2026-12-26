@@ -9,6 +9,8 @@ declare module '@/shared/lib/atlas-client/call' {
     panel_talks: { kind: 'fetch'; input: TalksOf; output: PanelTalksOutput; code: never };
     /** Which commands the agent of a panel started that still run and would end with its terminal. */
     talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
+    /** Where the conversation of a task without an agent is told, read from its program's own file. */
+    task_earlier_talk: { kind: 'fetch'; input: TaskEarlierTalkInput; output: TaskEarlierTalkOutput; code: never };
     /** The lines of a task's conversation before one, the newest of them. */
     task_talk_before: { kind: 'query'; input: TaskTalkBeforeInput; output: EarlierLines; code: 'task-talk-before-not-held' };
     /** What one step of a task's agent was given and gave back. */
@@ -605,6 +607,18 @@ asks: Array<TaskAsk>,
  * Of every terminal whose agent can be heard, the one opened first first.
  */
 standings: Array<AgentStanding>, };
+
+/**
+ * As the list of started work has it.
+ */
+export type TaskEarlierTalkInput = { task: string, };
+
+export type TaskEarlierTalkOutput = {
+/**
+ * Under which `task_talk` tells it, a name that no terminal has. `None` where its program keeps it no more,
+ * or nothing was said yet.
+ */
+terminal: string | null, };
 
 export type TaskTalkBeforeInput = { of: TaskTalkInput,
 /**

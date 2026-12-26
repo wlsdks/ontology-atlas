@@ -10,7 +10,8 @@ use turn_engine::{Hears, LineBody, TalkStanding, TalkView};
 use uuid::Uuid;
 
 use super::*;
-use crate::compositions::task_asks::tests::panel::{PanelDesk, TOKEN};
+use crate::compositions::task_asks::panel_run::OfTheApp;
+use crate::compositions::task_asks::tests::panel::{PanelDesk, TOKEN, nothing_of_the_app};
 use crate::compositions::task_asks::tests::{act, asked_of, one, until};
 use crate::compositions::task_asks::unseen::Ceilings;
 use crate::vault::EnforcedScope;
@@ -627,9 +628,12 @@ fn a_page_that_goes_while_a_run_opens_leaves_none_behind() {
     let mut desk = that_waits_for_ever(PanelDesk::new());
     let pages = desk.reads.pages.clone();
     // The opening asks for Atlas's own server, and the page goes at that moment.
-    Arc::get_mut(&mut desk.reads.app).unwrap().atlas_server = Box::new(move || {
-        pages.one_goes();
-        Some("/Atlas/mcp".into())
+    desk.reads.app = Arc::new(OfTheApp {
+        atlas_server: Box::new(move || {
+            pages.one_goes();
+            Some("/Atlas/mcp".into())
+        }),
+        ..nothing_of_the_app()
     });
     let opens = |run: Value| {
         let mut asked = desk.new_talk();

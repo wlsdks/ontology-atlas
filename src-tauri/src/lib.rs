@@ -189,6 +189,12 @@ fn what_panels_ask_of<R: tauri::Runtime>(
                 })
             }
         }),
+        conversation_of_task: Box::new(|home, folder, session| {
+            use session_reading::agent_sessions::{config_homes, conversation_file};
+
+            let homes = home.map_or_else(config_homes, |home| vec![home.to_path_buf()]);
+            conversation_file(&homes, folder, session)
+        }),
         keeps_conversation: Box::new({
             let app = app.clone();
             move |file, folder| {

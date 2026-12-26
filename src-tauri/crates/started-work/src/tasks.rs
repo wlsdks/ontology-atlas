@@ -93,8 +93,8 @@ pub struct Ask {
 
 /// What the agents of the tasks say, one conversation for each terminal, held for whoever shows them.
 pub trait Talks: Send + Sync {
-    /// As [`HearsTalk`] has them, for a terminal of `task`.
-    fn opened(&self, task: Uuid, terminal: &str);
+    /// As [`HearsTalk`] has them, for a terminal of `task`, whose agent works in `folder`.
+    fn opened(&self, task: Uuid, terminal: &str, folder: &Path);
     fn hear(&self, task: Uuid, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant>;
 
     fn forgotten(&self, task: Uuid, terminal: &str);
@@ -105,12 +105,13 @@ pub trait Talks: Send + Sync {
 
 struct OfTask {
     task: Uuid,
+    folder: PathBuf,
     talks: Arc<dyn Talks>,
 }
 
 impl HearsTalk for OfTask {
     fn opened(&self, terminal: &str) {
-        self.talks.opened(self.task, terminal);
+        self.talks.opened(self.task, terminal, &self.folder);
     }
 
     fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {
@@ -262,9 +263,14 @@ impl StartedWork {
         let _ = self.talks.set(talks);
     }
 
-    fn talk_of(&self, task: Uuid) -> Option<Arc<dyn HearsTalk>> {
+    fn talk_of(&self, task: Uuid, folder: &Path) -> Option<Arc<dyn HearsTalk>> {
         let talks = Arc::clone(self.talks.get()?);
-        Some(Arc::new(OfTask { task, talks }))
+        let folder = folder.to_path_buf();
+        Some(Arc::new(OfTask {
+            task,
+            folder,
+            talks,
+        }))
     }
 
     /// Has the agent that asked carry the order out. A leave needs the proof that its line is on the
@@ -591,7 +597,7 @@ impl StartedWork {
             way.conversation.start(session, message),
             Told {
                 status_line,
-                talk: self.talk_of(id),
+                talk: self.talk_of(id, &folder),
             },
         )?;
         let mut held = self.held();

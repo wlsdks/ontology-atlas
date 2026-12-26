@@ -153,8 +153,19 @@ Approved by the owner on 2026-12-25. Each is written with the slice that needs i
 1. Thirteenth exception, `hosted-agent-terminal`, "Read from the agent: nothing": becomes "what Claude Code reports through the hooks of this run, held in memory while the task
    is open, never in a log or a notice, and never sent anywhere; of a panel's conversation the session's id and its file's place are saved, as the kept line, and nothing of what was said
    beyond the masked beginning".
-2. The same exception, new row: "for Continue, the text of this task's own conversation file, read when the conversation opens and held in the same way". Without it the panel begins with `earlier`.
+2. The same exception, new row: "for Continue, the text of this task's own conversation file, read when the conversation opens and held in the same way". Done on 2026-12-27 (*The earlier talk of a task*). Without it the panel begins with `earlier`.
 3. `docs/DESIGN-SYSTEM.md`, Work: "the agent's terminal is the page" becomes "the agent's conversation or its terminal is the page".
+
+### The earlier talk of a task
+
+Atlas keeps nothing of what was said in a task. It reads it from the conversation's own file, through the reader of the panels, at two moments:
+
+| When | Which file | Under which name `task_talk` tells it |
+|---|---|---|
+| the person opens a task without an agent (`task_earlier_talk`) | that of the session Continue goes on with, looked for in the config home of the task's account, or in those Atlas knows for the terminal's own | `earlier-…`, a name that no terminal has; `null` where the file is gone or holds no word |
+| an agent goes on with a task (`SessionStart` with `resume`) | the one its hook names (`transcript_path`) | its terminal, the earlier words before its own |
+
+The file is read again only where its length or time changed. Of what is held without a terminal the newest 12 stay, those of the panels counted in. Where the file cannot be read, the panel says that the earlier conversation is not here. Pictures are not read. Until the page asks for `task_earlier_talk`, the words come with Continue alone.
 
 ## Mistakes and edge cases
 
@@ -622,3 +633,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-27: Stop at Claude Code's question whether the folder is trusted answered that nothing was to be stopped, and the page called the agent silent for nine minutes, while it waited for the person. What a program asks before it begins is told now ("The first question of its program"), Stop ends it there, and a talk that never began stands on no list.
 - 2026-12-27: a panel can open Codex, below the page (slice 7 of Codex). **"Between two turns only" was too weak for a stricter limit:** the turn that runs would go on writing unasked, so it ends at once; a looser limit waits for the end of the turn. A message with another limit is no refusal any more. Codex is told no word of the panel's, by its options, and what cannot be held to its run is refused by name.
 - 2026-12-27: a security review of Codex found two gaps, both mended before its switch goes on. A delete through Atlas's server went without a question where the person's Codex asks nobody, since it was left to a question that never comes. And the words and the address of a connector, which stand in an option, could carry a key into the list of processes.
+- 2026-12-27: a task's earlier talk comes back too, from its own file, before Continue and with it (rule change 2, the rest of slice 3). A task keeps no place of a file: before Continue it is worked out from the session, and with Continue the hook names it. So a config home that only the person's shell names is found with Continue alone.

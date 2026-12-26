@@ -41,6 +41,7 @@ const OF_ATLAS: &str = "atlas-vault";
 type FindToken = dyn Fn(&str) -> Option<String> + Send + Sync;
 type FindLines = dyn Fn(&RunKind, &Path, LinesFor) -> Option<PathBuf> + Send + Sync;
 type FindAdapterTalks = dyn Fn(&Path) -> Vec<(Uuid, PathBuf)> + Send + Sync;
+type FindOfTask = dyn Fn(Option<&Path>, &Path, Uuid) -> Option<PathBuf> + Send + Sync;
 type KeepsConversation = dyn Fn(&Path, &Path) -> bool + Send + Sync;
 type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
 type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
@@ -58,6 +59,8 @@ pub(crate) struct OfTheApp {
     pub(crate) lines: Arc<FindLines>,
     /// What the adapter of the chat protocol kept of a folder before a terminal ran there: each with its file.
     pub(crate) adapter_talks: Box<FindAdapterTalks>,
+    /// The file of a task's conversation, by the config home of its account and the folder it works in.
+    pub(crate) conversation_of_task: Box<FindOfTask>,
     /// Whether a file is where Claude Code keeps what is said in a folder. Codex names its files by the session.
     pub(crate) keeps_conversation: Box<KeepsConversation>,
     /// Whether an agent has the conversation open now, as far as Claude Code's own list says. Codex has none.
