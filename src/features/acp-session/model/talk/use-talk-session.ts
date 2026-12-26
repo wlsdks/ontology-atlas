@@ -780,7 +780,8 @@ export function useTalkSession({
     if (statusRef.current === 'starting') return;
     setRetriedError(error);
     await reopen();
-  }, [error, reopen]);
+    if (sessionIdRef.current !== null) markEndedEarly(sessionIdRef.current);
+  }, [error, markEndedEarly, reopen]);
   const restOn = useCallback((next: string): Promise<void> | null => {
     if (activeTurnRef.current || openAsksRef.current > 0 || sessionIdRef.current === next) return null;
     updateEvents(() => []);

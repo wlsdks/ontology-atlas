@@ -238,6 +238,10 @@ it('says that a program ended in the middle of an answer, though the turn is tol
   expect(now().status).toBe('error');
   expect(now().error).toBe(AGENT_EXITED);
   expect(now().isUp).toBe(false);
+  expect(notices(now().events)).toEqual([]);
+  await act(async () => now().retry());
+  expect(now().status).toBe('ready');
+  expect(notices(now().events)).toEqual(['turn-failed']);
 });
 
 describe('a turn that follows is begun as its own', () => {
