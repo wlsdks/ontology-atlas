@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { TalkChange, TalkView } from '@/shared/contract/task-asks';
 
-import { lineOf, momentAt, ran, saidOf, talkOf, turnOf } from './talk-fixture';
+import { lineOf, momentAt, ran, saidOf, talkOf, turnOf } from './talk.fixture';
 import { taken, withEarlier } from './talk-view';
 
 const after = (view: TalkView, ...changes: TalkChange[]) => changes.reduce(taken, view);

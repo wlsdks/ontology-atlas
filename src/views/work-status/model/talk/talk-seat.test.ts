@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { FailedBy } from '@/shared/contract/task-asks';
 
-import { lineOf, momentAt, ran, START, talkOf, turnOf } from './talk-fixture';
+import { lineOf, momentAt, ran, START, talkOf, turnOf } from './talk.fixture';
 import { seatOf } from './talk-seat';
 
 const LIMIT = 90_000;

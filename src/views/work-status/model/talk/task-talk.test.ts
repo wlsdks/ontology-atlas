@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { EarlierLines, TalkChange, TalkView } from '@/shared/contract/task-asks';
 
-import { lineOf, saidOf, talkOf } from './talk-fixture';
+import { lineOf, saidOf, talkOf } from './talk.fixture';
 import { talkOffer } from './talk-place';
 import { createTaskTalk } from './task-talk';
 

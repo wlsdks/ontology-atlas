@@ -6,7 +6,7 @@ import type { LineBody } from '@/shared/contract/task-asks';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../../messages/en.json';
-import { did, lineOf, ran, saidOf, talkOf, turnOf } from '../../../model/talk/talk-fixture';
+import { did, lineOf, ran, saidOf, talkOf, turnOf } from '../../../model/talk/talk.fixture';
 import { createTalkGroups } from '../../../model/talk/talk-rows';
 import { TalkGroupRows, useTalkMarkdown } from './TalkGroupRows';
 import { TalkSeat } from './TalkSeat';
