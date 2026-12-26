@@ -17,6 +17,15 @@ describe('toolPickerOptions', () => {
     ]);
   });
 
+  it('names the agent alone for a model without a name, and holds its models while a turn runs', () => {
+    const models = [{ id: 'the-persons', name: '' }, { id: 'opus', name: 'Opus' }];
+    expect(toolPickerOptions({ runtimes, runtimeId: 'claude', runtimeLabel: 'Claude', models, isModelHeld: true })).toEqual([
+      { value: 'model:the-persons', label: 'Claude', disabled: true },
+      { value: 'model:opus', label: 'Claude · Opus', disabled: true },
+      { value: 'runtime:codex', label: 'Codex' },
+    ]);
+  });
+
   it('lists each agent once when no models are known', () => {
     expect(toolPickerOptions({ runtimes, runtimeId: 'claude', runtimeLabel: 'Claude', models: [] }).map((o) => o.value)).toEqual([
       'runtime:claude',

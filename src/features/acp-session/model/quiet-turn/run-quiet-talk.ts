@@ -7,7 +7,7 @@ import type { QuietTurnReports, QuietTurnRequest } from './run-quiet-turn';
 
 const openingOf = (folder: string, message: string): TalkOpening => ({
   id: crypto.randomUUID(), folder, message, conversation: { kind: 'new' }, run: { kind: 'without-tools' }, panel: { kind: 'of-the-folder' },
-  instructions: '', servers: [], mode: 'the-persons', limit: 'follows', limitOfTalk: 'follows', keepsAsking: false,
+  instructions: '', servers: [], mode: 'the-persons', model: null, limit: 'follows', limitOfTalk: 'follows', keepsAsking: false,
 });
 
 const usesATool = ({ lines, asks }: TalkView): boolean => asks.length > 0 || lines.some(({ body }) => body.kind === 'step');

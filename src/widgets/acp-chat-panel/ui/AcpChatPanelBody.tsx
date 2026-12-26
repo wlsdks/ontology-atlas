@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
+import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, isPlainStartFailure, readAcpTrouble, runningAnswerOf, runningResponder, slashQuery, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
 import { ANSWER_FIRST, isAnswerFirst, MessagesUnderWay } from '@/features/talk-box';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
@@ -72,7 +72,7 @@ import { useHeldRequest } from './chat-panel/composer/use-held-request';
 import { useOpeningRequest } from './chat-panel/composer/use-opening-request';
 import { usePermissionReview } from './chat-panel/permission/use-permission-review';
 import { panelNameOf } from '../model/panel-engine';
-import { NeedsTerminalNotice, TalkNotice } from './chat-panel/talk/TalkNotice';
+import { CommandsNotice, NeedsTerminalNotice, TalkNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
@@ -597,7 +597,7 @@ export function AcpChatPanelBody({
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
   const toolPicker = answererPicker({
     value: toolPickerValue,
-    codingAgents: toolPickerOptions({ runtimes: runtimes.map(({ id, label }) => ({ id, label: panelNameOf(id, label) })), runtimeId, runtimeLabel, models: choices.models }),
+    codingAgents: toolPickerOptions({ runtimes: runtimes.map(({ id, label }) => ({ id, label: panelNameOf(id, label) })), runtimeId, runtimeLabel, models: choices.models, isModelHeld: talk !== null && busy }),
     direct: onChooseDirect ? directAnswerers : [],
     // A running turn keeps this dock; another tool keeps its own conversation, as before.
     blocked: { codingAgents: false, direct: busy },
@@ -872,7 +872,7 @@ export function AcpChatPanelBody({
   /** Its first words stay through the start: only a download, or a request on its way, has more to say. */
   const saysFirstWords = isUnbegun && !seatedRequestWaiting && !openingWaiting && waitingLead === null && download === null && !connectStopped && !folderBusy;
   /** Tried once: a second failure has the full card, with its cause and the check. */
-  const isStartFailed = isUnbegun && error !== null && !failedAgain && talk === null;
+  const isStartFailed = isUnbegun && error !== null && !failedAgain && (talk === null || isPlainStartFailure(error));
   const isStartSaid = useSeenStarting(isUnbegun && connecting);
   const footSays = !isUnbegun || download !== null || folderBusy ? null
     : isStartFailed && draftPresent ? t('folderTalk.foot.unsent')
@@ -1185,6 +1185,7 @@ export function AcpChatPanelBody({
           strayKey={strayKey}
         />
 
+        {talk !== null && shownTerminal === null && slashQuery(draft) !== null ? <CommandsNotice t={t} onOpenTerminal={talk.terminal === null ? null : showTerminal} /> : null}
         {awayNeeds ? <NeedsTerminalNotice t={t} needs={awayNeeds} onOpenTerminal={underWay.openTerminal} /> : null}
         {talkNotice ? <TalkNotice notice={talkNotice} onOpenTerminal={underWay.openTerminal} /> : null}
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}

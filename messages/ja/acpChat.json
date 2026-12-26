@@ -798,6 +798,10 @@
         "for-everybody-here": "このフォルダで作業する全員",
         "for-the-person-everywhere": "すべてのフォルダで自分に"
       }
+    },
+    "commands": {
+      "open": "Claude Codeのコマンド一覧は、ターミナルでだけ見られます。",
+      "later": "Claude Codeのコマンド一覧は、ターミナルでだけ見られます。ターミナルは次のメッセージを送ると開きます。"
     }
   }
 }

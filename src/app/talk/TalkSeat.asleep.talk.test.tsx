@@ -89,4 +89,21 @@ it('says why no terminal opened, with the words of that first message back in th
   await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'error'));
   expect(box()).toHaveValue('Which rule broke?');
   expect(claude.asked).toEqual([]);
+  expect(screen.getByTestId('talk-start-failed')).toHaveTextContent('folderTalk.failed.start');
+  expect(screen.queryByTestId('acp-chat-error')).toBeNull();
+  fireEvent.click(screen.getByTestId('talk-start-again'));
+  await waitFor(() => expect(screen.queryByTestId('talk-start-failed')).toBeNull());
+  await act(async () => {});
+  if (claude.asksToOpen === 1) fireEvent.click(screen.getByTestId('acp-chat-send'));
+  await waitFor(() => expect(screen.getByTestId('acp-chat-error'), 'a second time it says all').toHaveAttribute('data-trouble', 'talkOpen'));
+});
+
+it('says the cause at once where trying again would change nothing', async () => {
+  claude = newClaude({ refuses: () => 'talk-open-no-such-model' });
+  await openApp();
+  act(() => box().focus());
+  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+  fireEvent.change(box(), { target: { value: 'Which rule broke?' } });
+  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  expect(await screen.findByTestId('acp-chat-error')).toHaveAttribute('data-trouble', 'talkOpen');
 });

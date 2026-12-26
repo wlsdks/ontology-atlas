@@ -798,6 +798,10 @@
         "for-everybody-here": "For everyone who works in this folder",
         "for-the-person-everywhere": "For you, in every folder"
       }
+    },
+    "commands": {
+      "open": "Claude Code shows its list of commands only in its terminal.",
+      "later": "Claude Code shows its list of commands only in its terminal, which opens with your next message."
     }
   }
 }

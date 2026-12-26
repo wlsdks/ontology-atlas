@@ -25,6 +25,14 @@ export function openRefusalOf(raw: string): { is: 'refused'; code: string } | { 
   return why.startsWith(NOT_BEGUN) ? { is: 'not-begun', why: why.slice(NOT_BEGUN.length) } : { is: 'refused', code: why };
 }
 
+const PLAIN_START_FAILURES: ReadonlySet<string> = new Set([
+  'unknown', 'talk-open-did-not-start', `${NOT_BEGUN}ended-at-once`, `${NOT_BEGUN}not-heard`,
+]);
+
+/** The agent did not come up, and trying again is all there is to do; any other refusal has to say its cause. */
+export const isPlainStartFailure = (raw: string): boolean =>
+  raw.trim().startsWith(OPEN_FAILED) && PLAIN_START_FAILURES.has(raw.trim().slice(OPEN_FAILED.length));
+
 /** The error of a conversation Atlas can no longer follow. */
 export const TALK_LOST = 'talk-lost';
 

@@ -15,6 +15,8 @@ export interface TalkOpening {
   servers: readonly unknown[];
   /** `the-persons`: what the person's own settings of Claude Code say. */
   mode: 'the-persons' | 'plan';
+  /** For this conversation alone. `null`: what the person's own settings say, or what it ran with before. */
+  model: string | null;
   run: TalkRun;
   /** What `message` lets Claude Code do. */
   limit: TurnLimit;

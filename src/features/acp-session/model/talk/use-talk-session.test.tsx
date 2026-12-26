@@ -32,6 +32,7 @@ vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key:
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
 import type { UseAcpSessionOptions } from '../use-acp-session';
+import { forgetRememberedChoices } from '../session-choices/remembered-choices';
 import { AGENT_EXITED } from '../trouble/acp-trouble';
 import { ALLOW_ONCE } from './ask-of-talk';
 import { openTalks } from './past-talks';
@@ -70,6 +71,7 @@ const notices = (events: Rows) => events.flatMap((event) => (event.kind === 'not
 const users = (events: Rows) => events.filter(({ kind }) => kind === 'user');
 
 beforeEach(() => {
+  forgetRememberedChoices();
   Object.assign(undo, { copies: 0, told: [] });
   writeAskBeforeEveryWrite(false);
 });
@@ -766,6 +768,59 @@ it('takes another mode by going on in a new terminal', async () => {
   expect(talk.did.opened[1]).toMatchObject({ mode: 'plan', conversation: { kind: 'goes-on' } });
 });
 
+describe('choosing the model', () => {
+  const modelOf = (talk: StandinTalk) => talk.did.opened.at(-1)!.model;
+  const offers = (choices: ReturnType<typeof useTalkSession>['choices']) => choices.models.map(({ id }) => id);
+
+  it('names none until one is chosen, and then goes on with it in a new terminal, typing nothing', async () => {
+    const { talk, now, sent } = await working();
+    expect(modelOf(talk)).toBeNull();
+    await act(async () => { talk.finish(); await sent; });
+    await act(async () => now().chooseModel('opus'));
+    expect(now().choices.currentModelId).toBe('opus');
+    expect([talk.did.ended, talk.did.sent]).toEqual([['terminal-1'], []]);
+    await act(async () => { void now().send('Go on'); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(2));
+    expect(talk.did.opened[1]).toMatchObject({ model: 'opus', conversation: { kind: 'goes-on' } });
+    expect(offers(now().choices), 'it keeps a chosen one as it goes on').not.toContain('the-persons');
+  });
+
+  it('is not taken while a turn runs, nor for a name nobody offers', async () => {
+    const { talk, now, sent } = await working();
+    await act(async () => now().chooseModel('opus'));
+    expect([now().choices.currentModelId, talk.did.ended]).toEqual(['the-persons', []]);
+    await act(async () => { talk.finish(); await sent; });
+    await act(async () => now().chooseModel('something-else'));
+    expect(now().choices.currentModelId).toBe('the-persons');
+  });
+
+  it('is kept for the next conversation of the folder, and not put on one of before', async () => {
+    const talk = standinTalk();
+    const first = await panel({}, talk);
+    await act(async () => first.now().chooseModel('haiku'));
+    await act(async () => first.now().switchSession(null));
+    expect(first.now().choices.currentModelId).toBe('haiku');
+    first.hook.unmount();
+    talk.keep('c-6', {});
+    const { now } = await panel({ resumeLatest: true }, talk);
+    await waitFor(() => expect(now()).toMatchObject({ status: 'ready', sessionId: 'c-6' }));
+    expect(now().choices.currentModelId).toBe('the-persons');
+  });
+
+  it('is no longer said to be the chosen one once another was picked in the terminal', async () => {
+    const { talk, now } = await working();
+    await act(async () => { talk.finish(); });
+    await act(async () => now().chooseModel('opus'));
+    await act(async () => { void now().send('Go on'); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(2));
+    const runsOn = (model: string) => act(async () => talk.tell({ kind: 'runs-with', runsWith: { mode: null, model } }));
+    await runsOn('claude-opus-5');
+    expect(now().choices.currentModelId).toBe('opus');
+    await runsOn('claude-haiku-5');
+    expect(now().choices.currentModelId).toBe('the-persons');
+  });
+});
+
 it('tells who waits that a step ended, and how', async () => {
   const onToolSettled = vi.fn();
   const { talk, now } = await working({ onToolSettled });
@@ -842,6 +897,22 @@ describe('a conversation of before', () => {
     await waitFor(() => expect(talk.did.opened).toMatchObject([{ panel: { kind: 'of-a-job', job: 'jobs/refunds.md' } }]));
   });
 
+  it('whose agent runs is ended where the panel leaves it while it is taken up', async () => {
+    const talk = standinTalk();
+    talk.keep('c-7', { stands: 'works', turns: [turnOf('turn-1', { ended: null })] }, { terminal: 'terminal-of-before' });
+    let goOn = () => {};
+    const waits = new Promise<void>((resolve) => { goOn = resolve; });
+    const { show } = talk.wire;
+    talk.wire.show = async (...of) => { await waits; return show(...of); };
+    const hook = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseAcpSessionOptions, talk.wire));
+    await act(async () => { void hook.result.current.start(); });
+    expect(hook.result.current.talk!.isRejoining).toBe(true);
+    await act(async () => { void hook.result.current.switchSession(null); });
+    await act(async () => goOn());
+    await waitFor(() => expect(talk.did.ended).toEqual(['terminal-of-before']));
+    expect(hook.result.current.talk!.isRejoining).toBe(false);
+  });
+
   it('is taken up once where the panel was put back at once', async () => {
     const talk = standinTalk();
     talk.keep('c-5', { lines: [one.line], turns: [one.turn] });
@@ -897,22 +968,6 @@ describe('a conversation of before', () => {
     await waitFor(() => expect(now().talk.shows).toBe('c-8'));
     expect(openTalks.isOpen('c-8')).toBe(true);
     expect(now().sessions.map(({ sessionId }) => sessionId)).toEqual([first, 'c-8']);
-  it('whose agent runs is ended where the panel leaves it while it is taken up', async () => {
-    const talk = standinTalk();
-    talk.keep('c-7', { stands: 'works', turns: [turnOf('turn-1', { ended: null })] }, { terminal: 'terminal-of-before' });
-    let goOn = () => {};
-    const waits = new Promise<void>((resolve) => { goOn = resolve; });
-    const { show } = talk.wire;
-    talk.wire.show = async (...of) => { await waits; return show(...of); };
-    const hook = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseAcpSessionOptions, talk.wire));
-    await act(async () => { void hook.result.current.start(); });
-    expect(hook.result.current.talk!.isRejoining).toBe(true);
-    await act(async () => { void hook.result.current.switchSession(null); });
-    await act(async () => goOn());
-    await waitFor(() => expect(talk.did.ended).toEqual(['terminal-of-before']));
-    expect(hook.result.current.talk!.isRejoining).toBe(false);
-  });
-
     await act(async () => now().switchSession(first));
     expect(now()).toMatchObject({ sessionId: first, talk: { shows: first } });
     expect(talk.did.shown).toEqual([first]);
