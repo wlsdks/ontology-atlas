@@ -22,7 +22,7 @@ use self::rows::{Item, Picture, Shown};
 use self::words::Language;
 use super::closed_window::Kept;
 use super::control_tower;
-use super::deep_link::{OwnPage, keep_own_page, keep_session};
+use super::deep_link::{keep_session, keep_session_setting};
 use super::quit::ask_to_quit;
 use super::quit_when_done;
 use super::system_calls::macos::panel::{PressTarget, when_pressed};
@@ -176,7 +176,12 @@ fn answers_to(app: &AppHandle, ask: Ask) {
         }
         Ask::ReadAgain => control_tower::looks_again(app),
         Ask::Window => show_main_window(app),
-        Ask::SessionStatus => show_page(app, OwnPage::SessionStatus),
+        Ask::SessionStatus => {
+            show_main_window(app);
+            if let Err(error) = keep_session_setting(app) {
+                log::warn!("menu bar: the page was not told, and looks when it next asks: {error}");
+            }
+        }
         Ask::Stay => quit_when_done::is_taken_back(app),
         Ask::Quit => ask_to_quit(app),
     }
@@ -265,14 +270,6 @@ fn picture(picture: Picture) -> tauri::image::Image<'static> {
         Picture::Working => tauri::include_image!("icons/menu-bar/working.png"),
         Picture::Quiet => tauri::include_image!("icons/menu-bar/quiet.png"),
         Picture::NothingKnown => tauri::include_image!("icons/menu-bar/nothing-known.png"),
-    }
-}
-
-/// Brings the window forward and has the page go there by its own router.
-fn show_page(app: &AppHandle, page: OwnPage) {
-    show_main_window(app);
-    if let Err(error) = keep_own_page(app, page) {
-        log::warn!("menu bar: the page was not told, and finds the address when it asks: {error}");
     }
 }
 

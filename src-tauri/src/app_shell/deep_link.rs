@@ -142,7 +142,7 @@ pub(crate) fn follow_deep_links<R: Runtime>(
 }
 
 /// Where the page is to go, as text without the language: the connector form of a pressed link, or a
-/// screen or a session of the menu bar. Only the last press is kept.
+/// setting or a session from the menu bar. Only the last press is kept.
 #[derive(Default)]
 pub(crate) struct WaitingInstallLink(Mutex<Option<String>>);
 
@@ -155,37 +155,15 @@ pub(crate) fn keep_install_link<R: Runtime>(
     keep_address(app, format!("/mcp/?tab=connectors&{INSTALL_KEY}={payload}"))
 }
 
-/// Where the menu bar's menu leads. No link from outside names one.
+/// Has the page show the setting that has session lists read, over the screen on show.
 #[cfg(target_os = "macos")]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum OwnPage {
-    NeedsYou,
-    Work,
-    /// The setting that has session lists read, over the screen on show.
-    SessionStatus,
-}
-
-/// Has the page go to one of its own screens, as [`keep_install_link`] does for the form.
-#[cfg(target_os = "macos")]
-pub(crate) fn keep_own_page<R: Runtime>(app: &AppHandle<R>, page: OwnPage) -> tauri::Result<()> {
-    let address = match page {
-        OwnPage::NeedsYou => "/for-you/",
-        OwnPage::Work => "/work-status/",
-        OwnPage::SessionStatus => "setting:workshop-read-sessions",
-    };
-    keep_address(app, address.to_string())
+pub(crate) fn keep_session_setting<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    keep_address(app, "setting:workshop-read-sessions".to_string())
 }
 
 /// Has the page open the project at `folder` and show the session of `process` there. The two are the
 /// page's to forget once it has: they stand in no address. A folder the person did not choose is refused.
 #[cfg(target_os = "macos")]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the menu bar's panel calls it, which lands beside this"
-    )
-)]
 pub(crate) fn keep_session<R: Runtime>(
     app: &AppHandle<R>,
     folder: &Path,
@@ -608,23 +586,12 @@ mod tests {
         assert_eq!(taken_by_the_page(&window), None);
     }
 
-    /// Each has to be a screen of the page, whose files name its routes.
+    /// It has to be a setting of the page, whose catalog names its id.
     #[cfg(target_os = "macos")]
     #[test]
-    fn a_line_of_the_menu_bar_hands_over_a_screen_the_page_has() {
+    fn the_panel_hands_over_a_setting_the_page_has() {
         let window = mock_window();
-        for (page, address) in [
-            (OwnPage::NeedsYou, "/for-you/"),
-            (OwnPage::Work, "/work-status/"),
-        ] {
-            keep_own_page(window.app_handle(), page).unwrap();
-            assert_eq!(taken_by_the_page(&window).as_deref(), Some(address));
-            let routes =
-                Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/app/routes/$locale/_app");
-            let screen = routes.join(format!("{}.tsx", address.trim_matches('/')));
-            assert!(screen.is_file(), "{}", screen.display());
-        }
-        keep_own_page(window.app_handle(), OwnPage::SessionStatus).unwrap();
+        keep_session_setting(window.app_handle()).unwrap();
         let taken = taken_by_the_page(&window).expect("a setting");
         let id = taken
             .strip_prefix("setting:")
@@ -641,7 +608,7 @@ mod tests {
         let shop = std::path::PathBuf::from("/code/the shop: two");
         let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&shop));
         let window = mock_window();
-        keep_own_page(window.app_handle(), OwnPage::Work).unwrap();
+        keep_session_setting(window.app_handle()).unwrap();
         keep_session(window.app_handle(), &shop, 7).unwrap();
         keep_session(window.app_handle(), &shop, 8).unwrap();
         assert_eq!(

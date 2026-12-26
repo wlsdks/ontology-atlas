@@ -161,9 +161,9 @@ it('lets a later press take the place of a session still on its way', async () =
   const router = await open();
   await press(BLOG);
   await waitFor(() => expect(vault.openAt).toHaveBeenCalled());
-  await press('/for-you/');
+  await press('/mcp/?tab=connectors&install=e31');
   await act(async () => land({ opened: true }));
-  expect(router.state.location.pathname).toBe('/ko/for-you/');
+  expect(router.state.location.pathname).toBe('/ko/mcp/');
   expect(arrivingSession.read()).toBeNull();
 });
 
