@@ -1,6 +1,7 @@
 import type { TalkChange, TalkView } from '@/shared/contract/task-asks';
 import { taken } from '@/shared/lib/agent-chat/talk/talk-view';
 
+import { TALK_LOST } from '../trouble/acp-trouble';
 import { turnSince, type TurnBecame } from './standing-of-talk';
 import type { TalkOpened, TalkOpening, TalkWire } from './talk-contract';
 
@@ -91,7 +92,7 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
           tell();
           const left = waiting;
           waiting = null;
-          left?.resolve({ kind: 'failed', error: 'talk-lost' });
+          left?.resolve({ kind: 'failed', error: TALK_LOST });
         },
       });
       return opened;

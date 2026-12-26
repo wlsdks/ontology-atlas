@@ -37,7 +37,7 @@ export interface AcpPermissionRequest {
    * No rule lets it pass, only the person: `cut`, not all of what the tool was given was told; `plan` and
    * `choice`, a question that is for the person alone. A rule may still refuse one that was cut.
    */
-  onlyPerson?: 'cut' | 'plan' | 'choice';
+  onlyPerson?: 'cut' | 'again' | 'plan' | 'choice';
   /** What a choice asks. */
   questions?: readonly AskedQuestion[];
 }

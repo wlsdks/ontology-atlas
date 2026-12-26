@@ -16,10 +16,10 @@ import type { TalkBoxHandle } from './use-talk-box';
 const HELPED_IN_TERMINAL = ['talk-send-half-typed', 'talk-send-line-not-found', 'talk-send-menu-stands', 'talk-send-no-talk', 'talk-send-not-heard', 'talk-stop-menu-stands', 'talk-stop-no-talk'];
 const KNOWN = /^talk-(send|stop)-/;
 
-const needsTerminal = (notice: BoxNotice): boolean =>
+export const needsTerminal = (notice: BoxNotice): boolean =>
   notice.is === 'stop-not-told' || (notice.is === 'refused' && (HELPED_IN_TERMINAL.includes(notice.code) || !KNOWN.test(notice.code)));
 
-function useNoticeWords(): (notice: BoxNotice) => string {
+export function useNoticeWords(): (notice: BoxNotice) => string {
   const t = useTranslations('talkBox');
   const sentenceOf = useFailureSentence();
   return (notice) => {

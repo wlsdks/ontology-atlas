@@ -7,6 +7,10 @@ export { vaultChatSuggestions, type ChatSuggestionSourceState } from "./model/ch
 export type { ChatSuggestion } from "./model/chat-suggestions/chat-suggestions";
 export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, subjectSuggestions } from "./model/chat-suggestions/chat-suggestions";
 export { useAcpSession, type UseSession } from "./model/use-acp-session";
+export { useTalkSession } from './model/talk/use-talk-session';
+export { pageTalkWire } from './model/talk/page-talk-wire';
+export { CANNOT_GO_ON, type TalkWire } from './model/talk/talk-contract';
+export type { SessionTalk } from './model/talk/session-talk';
 export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
 export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/quiet-turn/run-quiet-turn";
 export { canTakeQuietTurn } from "./model/quiet-turn/quiet-session";
@@ -22,7 +26,7 @@ export { ANALYSIS_FINDINGS_INSTRUCTION, analysisGraphFromInsight, requestsAnalys
 export type { AnalysisCaptureContext, AnalysisSaveState } from './model/analysis-capture/analysis-capture';
 export { useAnalysisCapture } from './model/analysis-capture/use-analysis-capture';
 export { TURN_SILENCE_LIMIT_MS, turnLiveness } from "./model/turn-liveness";
-export { asksForSignIn, readAcpTrouble } from "./model/trouble/acp-trouble";
+export { asksForSignIn, openRefusalOf, readAcpTrouble } from "./model/trouble/acp-trouble";
 export { failedRequest } from "./model/trouble/failed-request";
 export type { FailedRequest } from "./model/trouble/failed-request";
 export { matchSlashCommands, slashQuery } from "./model/session-choices/slash-commands";

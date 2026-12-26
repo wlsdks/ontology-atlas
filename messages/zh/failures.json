@@ -260,5 +260,19 @@
   "talk-stop-busy": "尚未停止。请稍后再试。",
   "talk-stop-menu-stands": "没有停止。终端中有菜单打开。请先关闭它。",
   "talk-stop-no-talk": "没有停止。Atlas 已不再保留这段对话。请在终端中停止。",
-  "talk-stop-not-working": "没有可停止的内容。Claude Code 已经完成。请写下一条消息。"
+  "talk-stop-not-working": "没有可停止的内容。Claude Code 已经完成。请写下一条消息。",
+  "talk-open-no-id": "因 Atlas 的故障没有启动。请再试一次。",
+  "talk-open-no-folder": "没有启动。此文件夹已不在 Atlas 中打开。请重新打开。",
+  "talk-open-no-message": "没有可发送的内容。请先写消息。",
+  "talk-open-too-long": "没有启动。消息太长。请缩短后再发送。",
+  "talk-open-no-such-model": "没有启动。Claude Code 没有这个名称的模型。请选择其他模型。",
+  "talk-open-connector-name-taken": "没有启动。有两个已连接的工具同名。请在“智能体”中重命名其中一个。",
+  "talk-open-connector-secret-missing": "没有启动。缺少某个已连接工具的密钥。请在“智能体”中重新输入。",
+  "talk-open-no-atlas-server": "没有启动。此 Atlas 缺少读取地图的部分。请重新安装 Atlas。",
+  "talk-open-fix-gone": "没有启动。此修复已被放弃。请从地图重新开始。",
+  "talk-open-no-room": "没有启动。打开的终端太多。请在“工作”中结束一个，然后再发送。",
+  "talk-open-not-supported-here": "没有启动。Atlas 的终端仅支持 macOS 和 Linux。",
+  "talk-open-did-not-start": "终端没有打开。请再试一次。",
+  "talk-open-cannot-go-on": "Claude Code 无法继续这段对话。请开始新对话。",
+  "talk-open-goes-on-elsewhere": "因 Atlas 的故障没有启动：这段对话属于另一个文件夹。"
 }

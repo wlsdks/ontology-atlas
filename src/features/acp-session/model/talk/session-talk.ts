@@ -12,6 +12,6 @@ export interface SessionTalk {
   turnMessage: string | null;
   /** Follows the conversation, for the box that writes to it. */
   heard: { subscribe: (listener: () => void) => () => void; read: () => { talk: TalkView | null } };
-  /** Sends what the person wrote while a turn runs; Claude Code takes it up after that. */
-  queue: (text: string) => Promise<void>;
+  /** Sends what the person wrote while a turn runs; Claude Code takes it up after that. `false`: it did not go, and stays with whoever wrote it. */
+  queue: (text: string) => Promise<boolean>;
 }

@@ -362,6 +362,14 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('notice.undoNotReady')
               : event.text === 'unstated-change'
                 ? t('notice.unstatedChange')
+              : event.text === 'question-left'
+                ? t('talk.notice.left', { target })
+              : event.text === 'talk-gap'
+                ? t('talk.notice.gap')
+              : event.text === 'talk-chose'
+                ? t('talk.notice.chose', { picked: event.detail ?? '' })
+              : event.text === 'talk-unheard-past'
+                ? t('talk.notice.unheardPast')
               : event.text === 'replay-cut-short'
                 ? t('notice.replayCutShort')
                 : t(event.text === 'not-reopened' ? 'trouble.notReopened' : 'notice.gateOff')}

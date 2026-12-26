@@ -95,6 +95,7 @@ export function useTalkSession({
   const [talkView, setTalkView] = useState<TalkView | null>(null);
   const [turnMessage, setTurnMessage] = useState<string | null>(null);
   const [isLongUnheard, setIsLongUnheard] = useState(false);
+  const [isTypedOnly, setIsTypedOnly] = useState(false);
   const [sessions, setSessions] = useState<ReturnType<typeof pastTalks.listed>>([]);
 
   const listenersRef = useRef(new Set<() => void>());
@@ -138,6 +139,8 @@ export function useTalkSession({
   const startingPointRef = useRef<Promise<void> | null>(null);
   /** A command was allowed that goes on after its turn. */
   const mayRunOnRef = useRef(false);
+  /** The last message that was not sent is with whoever wrote it again, and may stand in no terminal. */
+  const areWordsBackRef = useRef(false);
   const openingRef = useRef<Promise<unknown> | null>(null);
   const reopenRef = useRef<(() => Promise<void>) | null>(null);
   const askRef = useRef<(view: TalkView, ask: OpenAsk, lostAnswers: number) => void>(NOTHING);
@@ -369,6 +372,7 @@ export function useTalkSession({
   const takeLine = useCallback((view: TalkView, line: TalkLine, before: string | null) => {
     if (vaultRoot === null) return;
     if (line.body.kind === 'person') {
+      setIsTypedOnly(false);
       if (ownLinesRef.current.has(line.id) || eventsRef.current.some(({ id }) => id === line.id)) return;
       const { text, written } = line.body;
       const sent = written === 'elsewhere' ? -1 : Math.max(unheardRef.current.findIndex((one) => one.text.trim() === text.trim()), unheardRef.current.length > 0 ? 0 : -1);
@@ -412,7 +416,7 @@ export function useTalkSession({
     let by: SaidToAnswer = 'setting';
     const read = requestOf(ask, { folder: vaultRoot, sessionId: session });
     // An answer that was lost once is given by nobody but the person.
-    const request: AcpPermissionRequest = lostAnswers > 0 && !read.onlyPerson ? { ...read, onlyPerson: 'cut' } : read;
+    const request: AcpPermissionRequest = lostAnswers > 0 && !read.onlyPerson ? { ...read, onlyPerson: 'again' } : read;
     const { mcpServers: servers } = latest.current;
     const isOver = () => question.signal.aborted;
     const [generation, turn] = [generationRef.current, activeTurnRef.current];
@@ -553,7 +557,10 @@ export function useTalkSession({
       mode: TALK_MODE[modeRef.current], run: fixId === null ? { kind: 'asks' } : { kind: 'on-a-fix', fix: fixId },
     });
     // Nothing went out, so the words go back; one that cannot go on begins no other conversation unasked.
-    if (opened.kind === 'refused') throw new NotSent(openFailure(opened.why));
+    if (opened.kind === 'refused') {
+      areWordsBackRef.current = true;
+      throw new NotSent(openFailure(opened.why));
+    }
     if (opened.kind === 'unknown') throw new Error(openFailure('unknown'));
     goesOnRef.current = id;
     setTerminal(opened.terminal);
@@ -584,8 +591,11 @@ export function useTalkSession({
       const became = await wire.send({ terminal: link().terminal()!, id, text, says });
       if (became.kind === 'refused' || became.kind === 'not-entered') {
         unheardRef.current = unheardRef.current.filter((one) => one !== sent);
+        setTurnMessage(null);
+        areWordsBackRef.current = became.kind === 'refused';
         throw new NotSent();
       }
+      if (became.kind === 'typed-only') setIsTypedOnly(true);
     }
     if (generationRef.current !== generation) return { stopReason: 'cancelled' };
     const became = await link().untilOver(since);
@@ -598,6 +608,7 @@ export function useTalkSession({
     }
     if (became.kind === 'not-begun') {
       goesOnRef.current = goneOnFrom;
+      areWordsBackRef.current = true;
       throw new NotSent(became.error);
     }
     if (became.kind === 'failed') throw new Error(became.error);
@@ -684,24 +695,29 @@ export function useTalkSession({
     return leaveFor(next);
   }, [leaveFor, updateEvents]);
 
-  const sendInternal = useCallback(async (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor, takes?: () => boolean): Promise<boolean> => {
+  const sendInternal = useCallback(async (text: string, guard?: InvestigationSendGuard, shown?: string, author?: RequestAuthor, takes?: () => boolean, giveBack?: (to?: 'box') => void): Promise<boolean> => {
     if (statusRef.current === 'starting' || statusRef.current === 'idle') return false;
     setError(null);
+    areWordsBackRef.current = false;
     try {
-      return await sendTurn(text, guard, turnSession, shown, author, takes);
+      const isSent = await sendTurn(text, guard, turnSession, shown, author, takes);
+      if (!isSent && areWordsBackRef.current) giveBack?.('box');
+      return isSent;
     } finally {
       link().resume();
     }
   }, [link, turnSession]);
-  const send = useCallback((text: string, shown?: string, author?: RequestAuthor, takes?: () => boolean) => sendInternal(text, undefined, shown, author, takes), [sendInternal]);
+  const send = useCallback((text: string, shown?: string, author?: RequestAuthor, takes?: () => boolean, giveBack?: (to?: 'box') => void) => sendInternal(text, undefined, shown, author, takes, giveBack), [sendInternal]);
   const sendInvestigation = useCallback((text: string, guard: InvestigationSendGuard, shown?: string) => sendInternal(text, guard, shown), [sendInternal]);
-  const queue = useCallback(async (text: string) => {
+  const queue = useCallback(async (text: string): Promise<boolean> => {
     const at = link().terminal();
-    if (at === null || text.trim() === '') return;
+    if (at === null) return false;
     const sent = { text, hasRow: false };
     unheardRef.current.push(sent);
     const became = await wire.send({ terminal: at, id: crypto.randomUUID(), text, says: text });
     if (became.kind === 'refused' || became.kind === 'not-entered') unheardRef.current = unheardRef.current.filter((one) => one !== sent);
+    if (became.kind === 'typed-only') setIsTypedOnly(true);
+    return became.kind !== 'refused';
   }, [link, wire]);
 
   /** Claude Code takes another mode from its start only, so at rest it ends, and goes on in that one at the next message. */
@@ -771,9 +787,9 @@ export function useTalkSession({
   }), []);
   const talk = useMemo<SessionTalk>(() => ({
     terminal,
-    needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'first' : null) : needsTerminalOf(talkView, isLongUnheard),
+    needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'first' : null) : needsTerminalOf(talkView, isLongUnheard) ?? (isTypedOnly && talkView.stands !== 'ended' ? 'typed' : null),
     view: talkView, turnMessage, heard, queue,
-  }), [heard, isLongUnheard, queue, talkView, terminal, turnMessage]);
+  }), [heard, isLongUnheard, isTypedOnly, queue, talkView, terminal, turnMessage]);
   const shownChoices = useMemo(() => (askBeforeEveryWrite ? askingChoices(choices) : choices), [askBeforeEveryWrite, choices]);
 
   return {

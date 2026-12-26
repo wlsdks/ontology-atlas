@@ -47,14 +47,22 @@ function Trouble({ onOpenTerminal, children }: { onOpenTerminal: () => void; chi
 }
 
 /** What was written here and not said back yet, at the end of the conversation. */
-export function MessagesUnderWay({ box, view }: { box: TalkBoxHandle; view: Pick<TalkView, 'sending' | 'stands'> }) {
+export function MessagesUnderWay({ box, view, rowOf = null }: {
+  box: Pick<TalkBoxHandle, 'state' | 'openTerminal'>;
+  view: Pick<TalkView, 'sending' | 'stands'>;
+  /** The message whose row the conversation draws already; only what went wrong with it is said here. */
+  rowOf?: string | null;
+}) {
   const t = useTranslations('talkBox');
   const isQueued = isTurnOpen(view);
-  return underWayOf(box.state, view.sending).map(({ id, text, is }) => (
+  const shown = underWayOf(box.state, view.sending).filter(({ id, is }) => id !== rowOf || is.kind !== 'going');
+  return shown.map(({ id, text, is }) => (
     <div key={id} data-testid="talk-under-way" data-is={is.kind} className="flex flex-col gap-3">
-      <ChatUserBubble className={cn(is.kind !== 'not-told' && 'opacity-60')}>
-        <span className="line-clamp-12 wrap-anywhere">{spelledOutInProse(text)}</span>
-      </ChatUserBubble>
+      {id === rowOf ? null : (
+        <ChatUserBubble className={cn(is.kind !== 'not-told' && 'opacity-60')}>
+          <span className="line-clamp-12 wrap-anywhere">{spelledOutInProse(text)}</span>
+        </ChatUserBubble>
+      )}
       {is.kind === 'going' && isQueued ? <QueuedMark /> : null}
       {is.kind === 'not-told' ? <Trouble onOpenTerminal={box.openTerminal}>{t('notConfirmed')}</Trouble> : null}
       {is.kind === 'not-entered' ? <Trouble onOpenTerminal={box.openTerminal}>{t(`why.${is.why}`)} {t('mayStand')}</Trouble> : null}

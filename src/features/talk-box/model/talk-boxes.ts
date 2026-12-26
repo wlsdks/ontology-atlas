@@ -75,6 +75,17 @@ function heardOf(state: TalkBoxState, { sending, stands }: Heard, isFirst: boole
   return { ...state, draft, outgoing, left, returned, notice };
 }
 
+function afterSending(id: string, text: string, became: SendBecame): Partial<TalkBoxState> {
+  switch (became.kind) {
+    case 'refused': return { notice: { is: 'refused', what: 'send', code: became.code } };
+    case 'typed-only': return {};
+    case 'not-entered': return { left: { id, text, why: became.why, isSeen: false } };
+    case 'entered':
+    case 'known': return { outgoing: { id, text, is: 'taken' } };
+    case 'unknown': return { outgoing: { id, text, is: 'not-told' } };
+  }
+}
+
 /** The boxes of every conversation, by what each belongs to. They hold what is not sent for as long as the app runs, and nothing on the disk. */
 export function createTalkBoxes({ send, stop, newId, hold }: TalkBoxesParts) {
   let boxes: Readonly<Record<string, TalkBoxState>> = {};
@@ -112,21 +123,34 @@ export function createTalkBoxes({ send, stop, newId, hold }: TalkBoxesParts) {
       const now = read(key);
       // The conversation showed it meanwhile, and tells the rest.
       if (now.outgoing?.id !== id) return became.kind;
-      switch (became.kind) {
-        case 'refused': set(key, { outgoing: null, draft: together(text, now.draft), notice: { is: 'refused', what: 'send', code: became.code } }); break;
-        case 'typed-only': set(key, { outgoing: null }); break;
-        case 'not-entered': set(key, { outgoing: null, left: { id, text, why: became.why, isSeen: false } }); break;
-        case 'entered':
-        case 'known': set(key, { outgoing: { id, text, is: 'taken' } }); break;
-        case 'unknown': set(key, { outgoing: { id, text, is: 'not-told' } }); break;
-      }
+      set(key, { outgoing: null, ...(became.kind === 'refused' ? { draft: together(text, now.draft) } : {}), ...afterSending(id, text, became) });
       return became.kind;
     },
-    async stop(key: string, terminal: string) {
-      if (read(key).isStopping) return;
+    /** Sends a message of another box, which keeps its own words: one that is refused stays with whoever wrote it. */
+    async post(key: string, message: { terminal: string; id: string; text: string }): Promise<SendBecame> {
+      const { id, text } = message;
+      if (read(key).outgoing?.is === 'asking') {
+        const code = 'talk-send-busy';
+        set(key, { notice: { is: 'refused', what: 'send', code } });
+        return { kind: 'refused', code };
+      }
+      set(key, { notice: null, outgoing: { id, text, is: 'asking' } });
+      const became = await send(message);
+      if (read(key).outgoing?.id === id) set(key, { outgoing: null, ...afterSending(id, text, became) });
+      return became;
+    },
+    /** Hands over what came back, for a box that is drawn elsewhere. */
+    takeWords(key: string): string {
+      const { draft } = read(key);
+      if (draft !== '') set(key, { draft: '' });
+      return draft;
+    },
+    async stop(key: string, terminal: string): Promise<StopBecame> {
+      if (read(key).isStopping) return { kind: 'unknown' };
       set(key, { isStopping: true, notice: null });
       const became = await stop(terminal);
       set(key, { isStopping: false, notice: became.kind === 'done' ? read(key).notice : became.kind === 'refused' ? { is: 'refused', what: 'stop', code: became.code } : { is: 'stop-not-told' } });
+      return became;
     },
     /** Follows the conversation the box writes to, until what it returns is called. */
     follow(key: string, talk: { subscribe: (listener: () => void) => () => void; read: () => { talk: Heard | null } }) {

@@ -120,7 +120,7 @@ export interface UseAcpSessionOptions {
  * `giveBack`: the agent turned out to rest, so whoever wrote the request keeps it for the next one. Only
  * the app can end an agent under a request; one that the page holds itself is looked at before `take`.
  */
-type SendRequest = (text: string, shown?: string, author?: RequestAuthor, take?: () => boolean, giveBack?: () => void) => Promise<boolean>;
+type SendRequest = (text: string, shown?: string, author?: RequestAuthor, take?: () => boolean, giveBack?: (to?: 'box') => void) => Promise<boolean>;
 
 /**
  * Why the agent of a conversation left at rest stays: a command it started runs, or `perhaps` one

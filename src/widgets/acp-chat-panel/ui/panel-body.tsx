@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { panelEngineOf } from '../model/panel-engine';
+import { usePanelTalk } from '../model/use-panel-talk';
 import type { AcpChatPanelBodyProps } from './AcpChatPanelBody';
 
 type ChatPanelBody = typeof import('./AcpChatPanelBody').AcpChatPanelBody;
@@ -43,5 +45,7 @@ export function usePanelBody(needed: boolean): BodyLoad | null {
 /** Drawn inside an error boundary, so a module that failed to load shows the panel's failure. */
 export function PanelBody({ load, ...props }: { load: BodyLoad } & AcpChatPanelBodyProps) {
   if ('failure' in load) throw load.failure;
-  return <load.body {...props} />;
+  // Another carrier is another conversation, and each holds its own state.
+  const engine = panelEngineOf(props.runtimeId);
+  return engine === 'talk' ? <load.body key={engine} {...props} useSession={usePanelTalk} /> : <load.body key={engine} {...props} />;
 }

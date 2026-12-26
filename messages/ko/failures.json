@@ -260,5 +260,19 @@
   "talk-stop-busy": "아직 중지하지 않았어요. 잠시 뒤에 다시 눌러 주세요.",
   "talk-stop-menu-stands": "중지하지 않았어요. 터미널에 메뉴가 열려 있어요. 먼저 닫아 주세요.",
   "talk-stop-no-talk": "중지하지 않았어요. Atlas가 이 대화를 더는 갖고 있지 않아요. 터미널에서 중지해 주세요.",
-  "talk-stop-not-working": "중지할 것이 없어요. Claude Code가 이미 끝냈어요. 다음 메시지를 써 주세요."
+  "talk-stop-not-working": "중지할 것이 없어요. Claude Code가 이미 끝냈어요. 다음 메시지를 써 주세요.",
+  "talk-open-no-id": "Atlas의 잘못으로 시작하지 못했어요. 다시 시도해 주세요.",
+  "talk-open-no-folder": "시작하지 못했어요. 이 폴더가 더는 Atlas에 열려 있지 않아요. 폴더를 다시 열어 주세요.",
+  "talk-open-no-message": "보낼 내용이 없어요. 메시지를 먼저 써 주세요.",
+  "talk-open-too-long": "시작하지 못했어요. 메시지가 너무 길어요. 줄여서 다시 보내 주세요.",
+  "talk-open-no-such-model": "시작하지 못했어요. Claude Code에 이 이름의 모델이 없어요. 다른 모델을 골라 주세요.",
+  "talk-open-connector-name-taken": "시작하지 못했어요. 연결한 도구 두 개의 이름이 같아요. 에이전트 화면에서 하나의 이름을 바꿔 주세요.",
+  "talk-open-connector-secret-missing": "시작하지 못했어요. 연결한 도구의 키가 없어요. 에이전트 화면에서 다시 입력해 주세요.",
+  "talk-open-no-atlas-server": "시작하지 못했어요. 이 Atlas에 지도를 읽는 부분이 없어요. Atlas를 다시 설치해 주세요.",
+  "talk-open-fix-gone": "시작하지 못했어요. 이 고치기는 이미 버려졌어요. 지도에서 다시 시작해 주세요.",
+  "talk-open-no-room": "시작하지 못했어요. 열린 터미널이 너무 많아요. 작업 화면에서 하나를 끝낸 뒤 다시 보내 주세요.",
+  "talk-open-not-supported-here": "시작하지 못했어요. Atlas의 터미널은 macOS와 Linux에서만 쓸 수 있어요.",
+  "talk-open-did-not-start": "터미널이 열리지 않았어요. 다시 시도해 주세요.",
+  "talk-open-cannot-go-on": "Claude Code가 이 대화를 이어 갈 수 없어요. 새 대화를 시작해 주세요.",
+  "talk-open-goes-on-elsewhere": "Atlas의 잘못으로 시작하지 못했어요. 이 대화는 다른 폴더의 것이에요."
 }

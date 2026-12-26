@@ -7,9 +7,11 @@ import {
   ontologyChangeHeadline,
   OntologyChangeReview,
 } from '@/features/ontology-change-review';
+import { OpenTerminal } from '@/features/talk-box';
 import { buildOntologyChangeSet, useRelationVocabulary, type OntologyChangeSet } from '@/entities/knowledge-graph';
 
 import { cn } from '@/shared/lib/cn';
+import { PlanText } from '@/shared/ui/chat-markdown/plan-text';
 import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { PendingPermission } from '@/features/acp-session';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
@@ -42,6 +44,7 @@ export function AcpPermissionCard({
   taskReview,
   onRequestCorrection,
   onDefer,
+  onOpenTerminal,
 }: {
   pending: PendingPermission;
   /** The check of the wiki page this write would leave; null where no check will come. */
@@ -49,6 +52,8 @@ export function AcpPermissionCard({
   taskReview?: TaskMeaningReviewController;
   onRequestCorrection?: () => void;
   onDefer?: () => void;
+  /** Shows the terminal the request came from, for what the card cannot show whole. */
+  onOpenTerminal?: () => void;
   vaultPath?: string | null;
   changeSet?: OntologyChangeSet | null;
   activeItemIndex?: number;
@@ -58,7 +63,9 @@ export function AcpPermissionCard({
   const tChange = useTranslations('ontologyChangeReview');
   const relationName = useRelationVocabulary();
   const asksEveryWrite = useAskBeforeEveryWrite();
+  const tTalk = useTranslations('acpChat.talk');
   const { request, resolve } = pending;
+  const plan = request.onlyPerson === 'plan' && typeof request.rawInput.plan === 'string' ? request.rawInput.plan : null;
   const { lostAnswers = 0 } = pending;
   const reviewStateKey = `${lostAnswers}:${typeof request.requestId}:${String(request.requestId)}:${request.toolCallId ?? ''}`;
   const review = useTaskReviewState(reviewStateKey);
@@ -124,7 +131,7 @@ export function AcpPermissionCard({
   const answeredMessageKey = answeredKey({ answered, failed, targetName, ontologyWrite });
   const answeredText = answeredMessageKey === null ? '' : t(answeredMessageKey, { name: targetName ?? '' });
 
-  const titleText = headline
+  const titleText = plan !== null ? tTalk('plan.title') : headline
     ? tChange(`headline.${headline.key}`, {
         ...headline.values,
         ...(headline.fieldKey
@@ -132,7 +139,7 @@ export function AcpPermissionCard({
           : {}),
       })
     : t(permissionTitleKey({ ontologyWrite, serverConsent, locality, intent, statedOnly, command, unstatedFiles }));
-  const bodyText = t(
+  const bodyText = plan !== null ? tTalk('plan.body') : t(
     permissionBodyKey({
       ontologyWrite,
       executionBlocked: taskReview?.executionBlocked,
@@ -222,6 +229,8 @@ export function AcpPermissionCard({
                 canDefer={Boolean(onDefer)}
                 allowEffect={allowEffectText}
               />
+            ) : plan !== null ? (
+              <PlanText plan={spelledOut(plan)} source={<p className="whitespace-pre-wrap wrap-anywhere text-body leading-prose text-[color:var(--color-text-primary)]">{spelledOut(plan)}</p>} />
             ) : changeSet ? (
               <OntologyChangeReview changeSet={changeSet} activeItemIndex={activeItemIndex} onActiveItemChange={onActiveItemChange} />
             ) : askedSentence ? (
@@ -315,6 +324,13 @@ export function AcpPermissionCard({
           >
             {t(commandShown ? 'commandGoesOn' : 'changeGoesOn')}
           </p>
+        ) : null}
+
+        {request.onlyPerson === 'cut' ? (
+          <div data-testid="acp-permission-cut" className="flex shrink-0 items-center gap-2 text-label leading-label text-[color:var(--color-status-warning)]">
+            <p className="min-w-0 flex-1 break-keep">{tTalk('cut')}</p>
+            {onOpenTerminal ? <OpenTerminal onPress={onOpenTerminal} /> : null}
+          </div>
         ) : null}
 
         <PermissionDecisions

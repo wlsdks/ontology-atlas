@@ -392,7 +392,8 @@
       "kept": "This chat is kept.",
       "keptAgain": "This chat is kept; if it keeps failing, press \"New chat\" below.",
       "hintCodex": "Codex uses the sign-in from your terminal, and that sign-in is no longer valid. Sign in again once in a terminal with the command under \"Details\" (codex login), then press \"Try again\" below.",
-      "hintOther": "This agent's sign-in is no longer valid. Sign in to it again where you set it up, usually a terminal, then press \"Try again\" below."
+      "hintOther": "This agent's sign-in is no longer valid. Sign in to it again where you set it up, usually a terminal, then press \"Try again\" below.",
+      "hintTerminal": "Sign in again in the terminal: type /login there."
     },
     "install": {
       "title": "An interrupted download left broken files",
@@ -424,7 +425,19 @@
       "kept": "What it had done so far is kept."
     },
     "again": "If it keeps failing, press \"New chat\" below.",
-    "notReopened": "The earlier chat could not be reopened. The agent starts again from here and does not remember it."
+    "notReopened": "The earlier chat could not be reopened. The agent starts again from here and does not remember it.",
+    "talkGone": {
+      "title": "Claude Code cannot go on with this conversation",
+      "hint": "A new conversation does not know what is said here."
+    },
+    "talkOpen": {
+      "title": "Claude Code did not start"
+    },
+    "wordsBack": "Your message is back in the box.",
+    "talkLost": {
+      "title": "Atlas lost sight of this conversation",
+      "hint": "Press \"Try again\". The conversation goes on with your next message."
+    }
   },
   "conversationDoor": {
     "open": "Conversation",
@@ -666,5 +679,43 @@
   "reportedPlan": {
     "tasks": "Agent-reported tasks: {done} of {total}. This is task status, not verified ontology coverage.",
     "replanned": "The agent changed its reported task total to {total}. Earlier task counts do not measure this revised plan or ontology completeness."
+  },
+  "talk": {
+    "terminal": {
+      "first": "Claude Code asks its first question here. Answer it, and the conversation goes on.",
+      "asks": "Claude Code asks something here that only its terminal shows.",
+      "unread": "This conversation shows only in the terminal.",
+      "noMore": "Nothing more is heard from this terminal, so the conversation goes on only here.",
+      "opened": "The same Claude Code in its terminal.",
+      "back": "Back to the conversation",
+      "label": "Terminal of Claude Code",
+      "open": "Open the terminal",
+      "typed": "Your message stands in the terminal. Press Enter there to send it."
+    },
+    "choice": {
+      "title": "It asks you to choose",
+      "titleMany": "It asks {count} questions",
+      "several": "Pick one or more",
+      "own": "Something else",
+      "ownField": "Write your own answer",
+      "send": "Send answer",
+      "skip": "Do not answer"
+    },
+    "plan": {
+      "title": "It has a plan and waits for your word",
+      "body": "It still asks before anything that needs your permission."
+    },
+    "cut": "This request is too long to show in full, so no rule may answer it. Look at the terminal before you allow it.",
+    "notice": {
+      "gap": "Something is missing here. Look in the terminal.",
+      "unheardPast": "The oldest part of this conversation is not here.",
+      "chose": "You chose: {picked}",
+      "left": "This question was answered in the terminal or went back to it: {target}. If it changed a file, undo may not cover that."
+    },
+    "notBegun": {
+      "no-program": "Claude Code was not found on this computer. Install it, then try again.",
+      "wrapped": "Another program starts in place of Claude Code here, so Atlas did not hand it your message.",
+      "ended-at-once": "Claude Code ended as soon as it began. Try again, or start it once in a terminal."
+    }
   }
 }

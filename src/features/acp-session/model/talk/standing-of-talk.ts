@@ -1,6 +1,6 @@
 import type { FailedBy, GivenAnswer, TalkTurn, TalkView, WhyNotBegun } from '@/shared/contract/task-asks';
 
-import { AGENT_EXITED } from '../trouble/acp-trouble';
+import { AGENT_EXITED, NOT_BEGUN, OPEN_FAILED } from '../trouble/acp-trouble';
 import { ALLOW_ONCE, CHOSEN } from './ask-of-talk';
 import { CANNOT_GO_ON } from './talk-contract';
 
@@ -20,12 +20,10 @@ const WORDS_OF_FAILURE: Readonly<Record<FailedBy, string>> = {
 };
 export const wordsOfFailure = (by: FailedBy): string => WORDS_OF_FAILURE[by];
 
-/** The error of a conversation that could not open; `readAcpTrouble` knows it by this beginning. */
-export const OPEN_FAILED = 'talk-open:';
 export const openFailure = (why: string): string => `${OPEN_FAILED}${why}`;
 
 /** The error of a terminal in which no agent came to run. */
-export const notBegunFailure = (why: WhyNotBegun): string => openFailure(why === 'did-not-go-on' ? CANNOT_GO_ON : `not-begun-${why}`);
+export const notBegunFailure = (why: WhyNotBegun): string => openFailure(why === 'did-not-go-on' ? CANNOT_GO_ON : `${NOT_BEGUN}${why}`);
 
 /** `not-begun`: no agent ran, so what it was to be told went to nobody. */
 export type TurnBecame = { kind: 'goes-on' } | { kind: 'not-begun'; error: string } | { kind: 'over'; stopReason: 'end_turn' | 'cancelled' | 'not_told' } | { kind: 'failed'; error: string };
@@ -46,8 +44,8 @@ export function turnSince({ turns, stands, notBegun, hears }: Pick<TalkView, 'tu
   }
 }
 
-/** What only the terminal can ask: its first questions, or one whose answer the page cannot give. */
-export type NeedsTerminal = 'first' | 'asks' | 'unread' | 'no-more' | null;
+/** What only the terminal can do: its first questions, one whose answer the page cannot give, or a message that waits for Enter there. */
+export type NeedsTerminal = 'first' | 'asks' | 'unread' | 'no-more' | 'typed' | null;
 
 export function needsTerminalOf({ hears, stands, asks, notBegun }: Pick<TalkView, 'hears' | 'stands' | 'asks' | 'notBegun'>, isLongUnheard: boolean): NeedsTerminal {
   if (stands === 'ended' || notBegun !== null) return null;

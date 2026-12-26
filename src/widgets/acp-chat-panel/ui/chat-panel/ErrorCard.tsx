@@ -3,7 +3,9 @@ import { RotateCcw } from 'lucide-react';
 
 import { Link } from '@/shared/ui/routing/link';
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
-import type { AuthRepair, readAcpTrouble } from '@/features/acp-session';
+import { openRefusalOf, type AuthRepair, type readAcpTrouble } from '@/features/acp-session';
+import { OpenTerminal } from '@/features/talk-box';
+import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import type { useAgentDoctor } from '@/features/acp-doctor';
 import { Chip } from '@/shared/ui';
 import { CHAT_ERROR_ACTIONS_CLASS, CHAT_ERROR_RAW_CLASS, ChatErrorCard, ChatErrorDetails } from '@/shared/ui/agent-dock/chat-error-card';
@@ -34,6 +36,8 @@ interface ErrorCardProps {
   canChooseAnotherTool: boolean;
   failedAgain: boolean;
   begun: boolean;
+  /** What a conversation in the terminal offers beside Try again; `null` for any other. */
+  talk?: { areWordsBack: boolean; onNewChat: () => void; onOpenTerminal: (() => void) | null } | null;
   retryDisabled: boolean;
   onRetry: () => void;
   showDoctor: boolean;
@@ -50,6 +54,7 @@ export function ErrorCard({
   canChooseAnotherTool,
   failedAgain,
   begun,
+  talk = null,
   retryDisabled,
   onRetry,
   showDoctor,
@@ -57,9 +62,12 @@ export function ErrorCard({
 }: ErrorCardProps) {
   const [pointerOnCard, setPointerOnCard] = useState(false);
   const [focusOnCard, setFocusOnCard] = useState(false);
-  const claudeSignsIn = trouble?.kind === 'auth' && authRepair.tool === 'claude';
+  const sentenceOf = useFailureSentence();
+  const claudeSignsIn = talk === null && trouble?.kind === 'auth' && authRepair.tool === 'claude';
   const signInHolder = useSignInHolder(runtimeId, claudeSignsIn, pointerOnCard || focusOnCard);
-  const hintKeys = troubleHintKeysOf({ trouble, canChooseAnotherTool, authTool: authRepair.tool, signInHolder, failedAgain, begun });
+  const hintKeys = troubleHintKeysOf({ trouble, canChooseAnotherTool, authTool: authRepair.tool, signInHolder, failedAgain, begun, isInTerminal: talk !== null, areWordsBack: talk?.areWordsBack });
+  const refusal = trouble?.kind === 'talkOpen' ? openRefusalOf(error) : null;
+  const refusalText = refusal === null ? null : refusal.is === 'refused' ? sentenceOf(refusal.code, '').sentence : t(`talk.notBegun.${refusal.why}`);
   const retryChip = (
     <Chip
       key="retry"
@@ -86,7 +94,7 @@ export function ErrorCard({
         testId="acp-chat-error"
         data-trouble={trouble?.kind}
         title={t(troubleTitleKeyOf({ trouble, authTool: authRepair.tool }))}
-        hint={hintKeys.map((key) => t(key)).join(' ')}
+        hint={[refusalText, ...hintKeys.map((key) => t(key))].filter(Boolean).join(' ')}
       >
         <div className={CHAT_ERROR_ACTIONS_CLASS}>
           {trouble?.kind === 'launch' ? (
@@ -97,8 +105,11 @@ export function ErrorCard({
             >
               {t('trouble.launch.door')}
             </Link>
+          ) : trouble?.kind === 'talkGone' && talk ? (
+            <Chip key="new" size="lg" tone="accent" data-testid="acp-chat-error-new" onClick={talk.onNewChat} className={RETRY_CHIP_CLASS}>{t('newChat')}</Chip>
           ) : signInHolder === 'atlas' ? [door, retryChip] : [retryChip, door]}
 
+          {trouble?.kind === 'auth' && talk?.onOpenTerminal ? <OpenTerminal onPress={talk.onOpenTerminal} /> : null}
           {showDoctor ? doctor.scanButton : null}
         </div>
         {showDoctor && doctor.resetNote ? (
@@ -108,7 +119,7 @@ export function ErrorCard({
         ) : null}
         {showDoctor ? <div className="min-w-0">{doctor.result}</div> : null}
         <ChatErrorDetails summary={t('trouble.details')} summaryTestId="acp-chat-error-details">
-          {trouble?.kind === 'auth' && authRepair.command ? (
+          {talk === null && trouble?.kind === 'auth' && authRepair.command ? (
             <p
               data-testid="acp-chat-auth-repair"
               className="mt-1.5 whitespace-pre-wrap break-all rounded-chip bg-[color:var(--color-overlay-1)] px-2 py-1.5 font-mono text-caption leading-caption text-[color:var(--color-text-tertiary)]"
