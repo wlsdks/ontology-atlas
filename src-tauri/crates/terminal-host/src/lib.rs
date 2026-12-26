@@ -75,7 +75,9 @@ mod tool_words;
 #[cfg(unix)]
 mod work_folder;
 
-pub use judging::{AskedOf, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
+pub use judging::{
+    AskedOf, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, LeftText, MayWrite,
+};
 #[cfg(not(unix))]
 pub use not_supported::Terminals;
 pub use opening::{

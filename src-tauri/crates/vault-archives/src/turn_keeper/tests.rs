@@ -459,3 +459,45 @@ fn a_turn_that_ends_as_its_thread_faults_is_recorded_and_locks_nobody_out() {
     assert!(faults.is_err());
     assert_eq!(folder.doubts("one"), ["half.md"]);
 }
+
+#[test]
+fn what_the_person_saves_in_atlas_while_a_command_runs_is_never_given_back() {
+    let folder = Folder::new();
+    folder.write("shared.md", "before");
+    let mut keeper = folder.keeper("one");
+    keeper.begin(&[]).unwrap();
+    keeper.before_a_write("a", CallWrites::AnyFile);
+    let (store, _) = store_of(folder.root.to_str().unwrap()).unwrap();
+    let saves = |name: &str| {
+        let saved = store.person_write(name, || fs::write(folder.root.join(name), "the person's"));
+        saved.unwrap();
+    };
+    saves("theirs.md");
+    saves("shared.md");
+    folder.write("shared.md", "the person's, and the agent's");
+    folder.write("agent.md", "written");
+    keeper.ended("a");
+    keeper.end();
+    assert_eq!(folder.groups("one"), [["agent.md", "shared.md"]]);
+    folder.undoes_all("one");
+    assert_eq!(folder.read("theirs.md"), "the person's");
+    assert_eq!(folder.read("shared.md"), "the person's");
+}
+
+#[test]
+fn a_question_nobody_could_read_never_tells_that_a_call_did_not_run() {
+    for answer in [None, Some("refused")] {
+        let folder = Folder::new();
+        let mut keeper = folder.keeper("one");
+        keeper.begin(&[]).unwrap();
+        keeper.before_a_write("a", CallWrites::AnyFile);
+        keeper.is_asked("unread", AskedOf::NotKnown);
+        if answer.is_some() {
+            keeper.is_refused("unread");
+        }
+        folder.write("a.md", "written");
+        keeper.end();
+        assert!(folder.groups("one").is_empty());
+        assert_eq!(folder.doubts("one"), ["a.md"], "{answer:?}");
+    }
+}

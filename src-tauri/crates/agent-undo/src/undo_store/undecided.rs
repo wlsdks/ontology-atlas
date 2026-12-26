@@ -23,7 +23,7 @@ impl Settled {
                 when,
                 otherwise: before,
             } = &one.change;
-            let whose = match window.whose_after_all(&file.path, *when) {
+            let whose = match window.whose_after_all(file, *when) {
                 Verdict::Is(Whose::Others) => before.whose(),
                 Verdict::Is(whose) => whose,
                 Verdict::WaitsForAnEnd { otherwise } => {

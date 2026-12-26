@@ -2,6 +2,7 @@
 
 use confined_files::folded_name;
 
+use crate::content_store::content_hash;
 use crate::conversation_record::GroupFile;
 use crate::vault_scan::{FileVersion, VaultScan};
 
@@ -58,8 +59,48 @@ pub enum Until {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CallWrites {
     AnyFile,
-    /// By its path below the folder.
-    OneFile(String),
+    OneFile {
+        /// Below the folder.
+        path: String,
+        leaves: Leaves,
+    },
+}
+
+/// What stands in the file of a call once it wrote.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Leaves {
+    Text {
+        hash: String,
+    },
+    /// Nobody could work it out, so nobody can tell whether somebody else wrote over it.
+    NotKnown,
+}
+
+impl Leaves {
+    pub fn text(text: &str) -> Self {
+        let hash = content_hash(text.as_bytes());
+        Self::Text { hash }
+    }
+}
+
+impl CallWrites {
+    fn is_for(&self, path: &str) -> bool {
+        match self {
+            Self::AnyFile => true,
+            Self::OneFile { path: its, .. } => folded_name(its) == folded_name(path),
+        }
+    }
+
+    /// A command says nothing of what it writes, so what it changed is taken as it is.
+    fn can_have_left(&self, file: &GroupFile) -> bool {
+        match self {
+            Self::AnyFile => true,
+            Self::OneFile { leaves, .. } => match leaves {
+                Leaves::Text { hash } => file.after.as_ref() == Some(hash),
+                Leaves::NotKnown => false,
+            },
+        }
+    }
 }
 
 /// Whose a changed file is. Undo gives back the first by itself, leaves the second, and asks the person
@@ -136,11 +177,7 @@ impl CallSpan {
         }
     }
 
-    fn can_have_made(&self, path: &str, when: ChangedWhen) -> CanHaveMade {
-        let is_its_file = match &self.writes {
-            CallWrites::AnyFile => true,
-            CallWrites::OneFile(file) => folded_name(file) == folded_name(path),
-        };
+    fn can_have_made(&self, file: &GroupFile, when: ChangedWhen) -> CanHaveMade {
         let until_ms = match self.until {
             Until::EndedAt(at) => at,
             Until::ThisScan | Until::NotEnded | Until::NeverTold => i64::MAX,
@@ -149,7 +186,7 @@ impl CallSpan {
             Some(at) => (self.from_ms.saturating_sub(CLOCK_STEP_MS)..=until_ms).contains(&at),
             None => self.from_ms < when.seen_ms && until_ms >= when.last_scan_ms,
         };
-        if !(is_its_file && may_have_run) {
+        if !(self.writes.is_for(&file.path) && may_have_run) {
             return CanHaveMade::No;
         }
         match self.until {
@@ -160,7 +197,10 @@ impl CallSpan {
                     Some(at) => at >= self.surely_from_ms.saturating_sub(CLOCK_STEP_MS),
                     None => until_ms >= when.seen_ms,
                 };
-                if ran_throughout && self.found_the_folder_as_read(when) {
+                if ran_throughout
+                    && self.found_the_folder_as_read(when)
+                    && self.writes.can_have_left(file)
+                {
                     CanHaveMade::Surely
                 } else {
                     CanHaveMade::Perhaps
@@ -184,11 +224,11 @@ impl CallSpan {
     }
 }
 
-fn verdict(calls: &[CallSpan], path: &str, when: ChangedWhen) -> Verdict {
+fn verdict(calls: &[CallSpan], file: &GroupFile, when: ChangedWhen) -> Verdict {
     let mut otherwise = LeftOver::Others;
     let mut waits = false;
     for call in calls {
-        match call.can_have_made(path, when) {
+        match call.can_have_made(file, when) {
             CanHaveMade::No => {}
             CanHaveMade::Surely => return Verdict::Is(Whose::TheAgents),
             CanHaveMade::Perhaps => otherwise = LeftOver::CannotTell,
@@ -285,9 +325,9 @@ impl AgentWindow {
     }
 
     /// Of a change that waited for a call to end when it was found.
-    pub(crate) fn whose_after_all(&self, path: &str, when: ChangedWhen) -> Verdict {
+    pub(crate) fn whose_after_all(&self, file: &GroupFile, when: ChangedWhen) -> Verdict {
         match self {
-            Self::Calls(calls) => verdict(calls, path, when),
+            Self::Calls(calls) => verdict(calls, file, when),
             Self::Unknown | Self::QuietUntil(_) | Self::Since(_) => Verdict::Is(Whose::CannotTell),
         }
     }
@@ -330,7 +370,7 @@ impl AgentWindow {
                     when.disk_says
                         .is_none_or(|changed_ms| changed_ms >= *began_ms),
                 ),
-                Self::Calls(calls) => verdict(calls, &file.path, when),
+                Self::Calls(calls) => verdict(calls, &file, when),
             };
             match verdict {
                 Verdict::Is(Whose::TheAgents) => split.agents.push(file),
@@ -375,8 +415,34 @@ mod tests {
         }
     }
 
+    fn holds(text: &str) -> GroupFile {
+        GroupFile {
+            path: "a.md".into(),
+            before: None,
+            after: Some(content_hash(text.as_bytes())),
+            before_mode: None,
+        }
+    }
+
     fn whose(call: CallSpan, when: ChangedWhen) -> Verdict {
-        AgentWindow::Calls(vec![call]).whose_after_all("a.md", when)
+        AgentWindow::Calls(vec![call]).whose_after_all(&holds("a"), when)
+    }
+
+    #[test]
+    fn a_call_that_names_its_text_made_that_text_and_no_other() {
+        let of = |path: &str, leaves| {
+            let writes = CallWrites::OneFile {
+                path: path.into(),
+                leaves,
+            };
+            let ended = call(100, Until::ThisScan);
+            whose(CallSpan { writes, ..ended }, at(600))
+        };
+        let is = Verdict::Is;
+        assert_eq!(of("a.md", Leaves::text("a")), is(Whose::TheAgents));
+        assert_eq!(of("a.md", Leaves::text("b")), is(Whose::CannotTell));
+        assert_eq!(of("a.md", Leaves::NotKnown), is(Whose::CannotTell));
+        assert_eq!(of("b.md", Leaves::text("a")), is(Whose::Others));
     }
 
     #[test]
@@ -385,7 +451,7 @@ mod tests {
             AgentWindow::Calls(vec![call(100, Until::ThisScan), call(120, Until::NotEnded)]);
         let next = AgentWindow::Calls(vec![call(500, Until::ThisScan)]);
         let window = failed.after_the_scan(200).joined(next);
-        let whose = |at_ms| window.whose_after_all("a.md", at(at_ms));
+        let whose = |at_ms| window.whose_after_all(&holds("a"), at(at_ms));
         assert_eq!(whose(150), Verdict::Is(Whose::TheAgents));
         assert_eq!(whose(300), Verdict::Is(Whose::Others), "between the two");
         assert_eq!(whose(600), Verdict::Is(Whose::TheAgents));
@@ -449,7 +515,7 @@ mod tests {
         ] {
             let window = left.at_the_end();
             assert_eq!(
-                window.whose_after_all("a.md", at(600)),
+                window.whose_after_all(&holds("a"), at(600)),
                 Verdict::Is(Whose::CannotTell)
             );
         }

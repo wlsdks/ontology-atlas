@@ -6,13 +6,17 @@ use std::time::SystemTime;
 
 use agent_talk::{PersonsWords, TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote};
 use confined_files::{is_within, segments_below, where_it_leads};
-use terminal_host::{AskedOf, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
+use terminal_host::{
+    AskedOf, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, LeftText, MayWrite,
+};
 use turn_judge::{CallDoes, OpenedFolders, TalkCall, TalkRuling};
 use uuid::Uuid;
 
 use crate::claude_calls::{asks, does, removes_or_moves, server_from, text_after, written_file};
 use crate::organization::agent_write::{AgentWrite, judge_agent_write};
-use crate::turn_keeper::{self, CallWrites, OPEN_ELSEWHERE, TurnKeeper};
+use crate::turn_keeper::{
+    self, CallWrites, Leaves, OPEN_ELSEWHERE, TextThere, TurnKeeper, text_there,
+};
 
 use super::operations::{TalkOpenInput, TalkRun};
 
@@ -98,7 +102,12 @@ impl JudgeOfPanel {
             || (does == CallDoes::Runs && removes_or_moves(call.input))
     }
 
-    fn may_write(&self, does: CallDoes, file: Option<WrittenFile>) -> MayWrite {
+    fn may_write(
+        &self,
+        call: &CallToJudge<'_>,
+        does: CallDoes,
+        file: Option<WrittenFile>,
+    ) -> MayWrite {
         if matches!(does, CallDoes::Reads | CallDoes::WritesItsPlan) {
             return MayWrite::Nothing;
         }
@@ -107,10 +116,13 @@ impl JudgeOfPanel {
         let vault = vault.and_then(|notes| where_it_leads(Path::new(&notes.folder)));
         match lands.zip(vault) {
             None => MayWrite::AnyFile,
-            Some((lands, vault)) => segments_below(&vault, &lands)
-                .map_or(MayWrite::Nothing, |names| {
-                    MayWrite::OneFile(names.join("/"))
-                }),
+            Some((lands, vault)) => {
+                segments_below(&vault, &lands).map_or(MayWrite::Nothing, |names| {
+                    let path = names.join("/");
+                    let text = left_in(&vault, &path, call);
+                    MayWrite::OneFile { path, text }
+                })
+            }
         }
     }
 
@@ -149,6 +161,16 @@ impl JudgeOfPanel {
 }
 
 const SOURCES: &str = "sources";
+
+/// What the call leaves in its file, by what stands there now.
+fn left_in(vault: &Path, path: &str, call: &CallToJudge<'_>) -> Option<LeftText> {
+    let now = match text_there(vault, path) {
+        TextThere::NoFile | TextThere::NotRead => None,
+        TextThere::Text(text) => Some(text),
+    };
+    let left = text_after(call.tool, call.input, now.as_deref())?;
+    Some(LeftText(left.into()))
+}
 
 /// The one file a call is given to write.
 struct WrittenFile {
@@ -210,7 +232,7 @@ impl JudgesCalls for JudgeOfPanel {
                 return Judged {
                     goes: Goes::No(why),
                     notes: Vec::new(),
-                    may_write: self.may_write(does, file),
+                    may_write: self.may_write(call, does, file),
                 };
             }
         };
@@ -220,7 +242,7 @@ impl JudgesCalls for JudgeOfPanel {
                 .goes
                 .unwrap_or_else(|| with_the_sources_asked_for(goes)),
             notes: guarded.notes,
-            may_write: self.may_write(does, file),
+            may_write: self.may_write(call, does, file),
         }
     }
 
@@ -237,7 +259,13 @@ fn kept(writes: &MayWrite) -> Option<CallWrites> {
     match writes {
         MayWrite::Nothing => None,
         MayWrite::AnyFile => Some(CallWrites::AnyFile),
-        MayWrite::OneFile(file) => Some(CallWrites::OneFile(file.clone())),
+        MayWrite::OneFile { path, text } => {
+            let text = text.as_ref();
+            Some(CallWrites::OneFile {
+                path: path.clone(),
+                leaves: text.map_or(Leaves::NotKnown, |LeftText(text)| Leaves::text(text)),
+            })
+        }
     }
 }
 
