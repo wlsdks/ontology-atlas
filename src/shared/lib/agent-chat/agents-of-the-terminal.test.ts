@@ -32,7 +32,7 @@ describe('the agents a talk can open with, their adapters still in use', () => {
   const told = (options = { asks: true, isAfresh: false, inTerminal: { claude: false, codex: false } }) => agentsOfTheTerminal(found, options);
 
   it('calls a Codex that is signed out one that needs a sign-in', async () => {
-    vi.spyOn(agentAccountsLink, 'whoIsSignedIn').mockResolvedValue(says({ is: 'signedOut' }));
+    vi.spyOn(agentAccountsLink, 'whoIsSignedIn').mockResolvedValue({ ...says({ is: 'signedOut' }), before: null, sameAs: null });
     expect((await told()).map(({ state }) => state)).toEqual(['ready', 'login-needed']);
   });
 
