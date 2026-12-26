@@ -6,7 +6,7 @@ use std::time::Duration;
 use atlas_contract::{Budget, FailureCode, Fetch, Fetches, Halt};
 use serde_json::{Value, json};
 
-use super::gray_area_evidence::GrayAreaEvidence;
+use super::gray_area_evidence::{GrayAreaEvidence, evidence_of};
 use super::gray_area_scope::GrayAreaScope;
 use super::gray_area_standing::GrayAreaStanding;
 use crate::evidence::EvidenceBasis;
@@ -39,6 +39,27 @@ pub(crate) fn evidence(vault: &Path, uids: &[&str], binding_digest: &str) -> Val
         "vaultPath": vault.to_string_lossy(), "projectSlug": "project", "selectedUids": uids,
         "expectedBindingDigest": binding_digest,
     }))
+}
+
+/// [`evidence`] of a check that finds what `read` gives, whatever else happens while it does.
+#[cfg(unix)]
+pub(crate) fn evidence_while(
+    vault: &Path,
+    uids: &[&str],
+    binding_digest: &str,
+    read: impl FnOnce() -> crate::evidence::CheckEvidence,
+) -> Value {
+    let input = serde_json::from_value(json!({
+        "vaultPath": vault.to_string_lossy(), "projectSlug": "project", "selectedUids": uids,
+        "expectedBindingDigest": binding_digest,
+    }));
+    let budget = Budget::of(Duration::from_mins(1));
+    let input = input.expect("an input");
+    match evidence_of(&input, &budget, |_, _, _, _| Ok(read())) {
+        Ok(read) => serde_json::to_value(read).expect("a reply"),
+        Err(Halt::Refused(why)) => json!({"refused": why.code()}),
+        Err(Halt::Late) => json!({"refused": "late"}),
+    }
 }
 
 /// `basis` goes back as it was answered.

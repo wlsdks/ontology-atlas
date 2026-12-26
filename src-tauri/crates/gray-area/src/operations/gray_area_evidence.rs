@@ -8,7 +8,7 @@ use crate::left_out::{CheckedVault, LeftOut};
 use crate::reads::Reads;
 use crate::scope::vault_digest;
 use crate::stop::GrayAreaStop as Stop;
-use crate::{read_evidence, same_folder};
+use crate::{Asked, LONGEST_CHECK, read_evidence, same_folder, seen_files, still_stands};
 
 pub(crate) struct GrayAreaEvidence;
 
@@ -46,8 +46,7 @@ impl Operation for GrayAreaEvidence {
 }
 
 impl Fetch for GrayAreaEvidence {
-    /// The reader program is started twice and stops itself after a minute each time.
-    const DEADLINE: Duration = Duration::from_mins(5);
+    const DEADLINE: Duration = LONGEST_CHECK;
     type Input = GrayAreaEvidenceInput;
     type Output = EvidenceRead;
     type Failure = VaultRefused;
@@ -61,17 +60,48 @@ impl Fetches<GrayAreaEvidence> for Reads {
     fn fetch(
         &self,
         input: GrayAreaEvidenceInput,
-        _: &Budget,
+        budget: &Budget,
     ) -> Result<EvidenceRead, Halt<VaultRefused>> {
-        let vault = input.vault_path.granted().map_err(Halt::Refused)?;
-        Ok(evidence_of(&vault, &input).unwrap_or_else(|why| EvidenceRead::Stopped {
-            why,
-            left_out: Vec::new(),
-        }))
+        evidence_of(&input, budget, read_evidence)
     }
 }
 
-fn evidence_of(vault: &GrantedVault, input: &GrayAreaEvidenceInput) -> Result<EvidenceRead, Stop> {
+/// Reads with `read`, then opens the vault anew by its name: a grant taken back, or another folder
+/// put in its place meanwhile, ends the check.
+pub(super) fn evidence_of(
+    input: &GrayAreaEvidenceInput,
+    budget: &Budget,
+    read: impl FnOnce(&GrantedVault, &CheckedVault<'_>, Asked, &Budget) -> Result<CheckEvidence, Stop>,
+) -> Result<EvidenceRead, Halt<VaultRefused>> {
+    let stopped = |why, left_out: &[LeftOut]| EvidenceRead::Stopped {
+        why,
+        left_out: left_out.to_vec(),
+    };
+    let vault = input.vault_path.granted().map_err(Halt::Refused)?;
+    let (asked, checked) = match begun(&vault, input) {
+        Ok(begun) => begun,
+        Err(why) => return Ok(stopped(why, &[])),
+    };
+    let evidence = match read(&vault, &checked, asked, budget) {
+        Ok(evidence) => evidence,
+        Err(why) => return Ok(stopped(why, checked.left_out())),
+    };
+    let again = input.vault_path.granted().map_err(Halt::Refused)?;
+    let seen = seen_files(&evidence.witnesses);
+    let stands = still_stands(&again, &evidence.basis, &seen, budget);
+    Ok(match stands {
+        Ok(true) => EvidenceRead::Read {
+            evidence: Box::new(evidence),
+        },
+        Ok(false) => stopped(Stop::ChangedDuringRead, checked.left_out()),
+        Err(why) => stopped(why, checked.left_out()),
+    })
+}
+
+fn begun<'v>(
+    vault: &'v GrantedVault,
+    input: &GrayAreaEvidenceInput,
+) -> Result<(Asked, CheckedVault<'v>), Stop> {
     let binding = resolve_binding(vault, input.project_slug.as_str())?;
     same_folder(&binding)?;
     if binding.binding_digest != input.expected_binding_digest.as_str() {
@@ -79,23 +109,12 @@ fn evidence_of(vault: &GrantedVault, input: &GrayAreaEvidenceInput) -> Result<Ev
     }
     // Taken before the notes may be copied, so words saved in between never pass as the ones read.
     let body_digest = vault_digest(vault)?;
-    let checked = CheckedVault::of(vault)?;
     let uids = input.selected_uids.as_slice().iter();
-    let read = read_evidence(
-        vault,
-        &checked,
-        input.project_slug.as_str().to_string(),
-        uids.map(|uid| uid.as_str().to_string()).collect(),
+    let asked = Asked {
+        project_slug: input.project_slug.as_str().to_string(),
+        selected_uids: uids.map(|uid| uid.as_str().to_string()).collect(),
         binding,
         body_digest,
-    );
-    Ok(match read {
-        Ok(evidence) => EvidenceRead::Read {
-            evidence: Box::new(evidence),
-        },
-        Err(why) => EvidenceRead::Stopped {
-            why,
-            left_out: checked.left_out().to_vec(),
-        },
-    })
+    };
+    Ok((asked, CheckedVault::of(vault)?))
 }

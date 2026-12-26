@@ -39,7 +39,7 @@ mod stop;
 )]
 mod system_calls;
 
-use atlas_contract::{Count, Moment};
+use atlas_contract::{Budget, Count, Moment};
 use changed_code::read_drift;
 use documents::ReadDocument;
 use evidence::{
@@ -57,6 +57,7 @@ use scope::{
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
+use std::time::Duration;
 use stop::GrayAreaStop as Stop;
 
 const MAX_FILES: usize = 2000;
@@ -256,6 +257,22 @@ fn source_folders(nodes: &[Value], scope: &[String]) -> Result<Vec<String>, Stop
     Ok(folders.into_iter().collect())
 }
 
+/// What a check goes by, taken before it reads anything.
+struct Asked {
+    project_slug: String,
+    selected_uids: Vec<String>,
+    binding: BoundSource,
+    body_digest: String,
+}
+
+/// Both histories and the commits behind them, each as long as one read of Git may take. Later than
+/// that the dates are unread, and the answer goes without them.
+const LONGEST_DATES: Duration = Duration::from_mins(6);
+/// The program twice, the dates, and the walks of both folders, with room to wait for a turn.
+const LONGEST_CHECK: Duration = Duration::from_mins(10);
+const _: () =
+    assert!(2 * rpc::LONGEST.as_secs() + LONGEST_DATES.as_secs() < LONGEST_CHECK.as_secs());
+
 #[expect(
     clippy::too_many_lines,
     reason = "kept whole until the function-size follow-up splits it"
@@ -263,12 +280,17 @@ fn source_folders(nodes: &[Value], scope: &[String]) -> Result<Vec<String>, Stop
 fn read_evidence(
     vault: &GrantedVault,
     checked: &CheckedVault<'_>,
-    project_slug: String,
-    selected_uids: Vec<String>,
-    binding: BoundSource,
-    body_digest: String,
+    asked: Asked,
+    budget: &Budget,
 ) -> Result<CheckEvidence, Stop> {
-    let mut reader = EvidenceReader::start(checked.folder(), &scope::SourceObservation::empty())?;
+    let Asked {
+        project_slug,
+        selected_uids,
+        binding,
+        body_digest,
+    } = asked;
+    let nothing = scope::SourceObservation::empty();
+    let mut reader = EvidenceReader::start(checked.folder(), &nothing, budget)?;
     let graph = reader.call(
         "compile_ontology",
         &json!({"nodesLimit":500,"edgesLimit":500}),
@@ -292,7 +314,7 @@ fn read_evidence(
     let source_root = binding.granted()?;
     let source = observe_scoped_source(&source_root, &source_folders)?;
     let imports_available = !source.limited;
-    let mut reader = EvidenceReader::start(checked.folder(), &source)?;
+    let mut reader = EvidenceReader::start(checked.folder(), &source, budget)?;
     let import_result = if imports_available {
         reader
             .call("infer_imports", &json!({"maxFiles":MAX_FILES,"sourceFolders":source_folders,"ignore":source.ignored_names,"reconcile":false,"reviewMode":"full","allowLargeResponse":true}))
@@ -374,7 +396,12 @@ fn read_evidence(
         .iter()
         .map(|path| source_witness(&source_root, &source, path))
         .collect();
-    let drift = read_drift(&vault.to_string_lossy(), &binding, &documents);
+    let drift = read_drift(
+        &vault.to_string_lossy(),
+        &binding,
+        &documents,
+        &budget.share(LONGEST_DATES),
+    );
     let nodes = documents
         .into_iter()
         .chain(beside)
@@ -390,9 +417,6 @@ fn read_evidence(
         body_digest,
         binding_digest: binding.binding_digest,
     };
-    if !still_stands(vault, &basis, &seen_files(&witnesses))? {
-        return Err(Stop::ChangedDuringRead);
-    }
     let mut limits = vec![
         "static_imports_only",
         "implementation_parent_folders_only_other_callers_unmeasured",
@@ -476,6 +500,7 @@ fn still_stands(
     vault: &GrantedVault,
     basis: &EvidenceBasis,
     seen: &[SeenFile<'_>],
+    budget: &Budget,
 ) -> Result<bool, Stop> {
     let binding = resolve_binding(vault, &basis.project_slug)?;
     if binding.source_id != basis.source_id.0
@@ -488,6 +513,7 @@ fn still_stands(
     if basis.source_roots.is_empty() {
         return Ok(false);
     }
+    budget.left()?;
     let source_root = binding.granted()?;
     let source = observe_scoped_source(&source_root, &basis.source_roots)?;
     if source.fingerprint != basis.source_fingerprint {

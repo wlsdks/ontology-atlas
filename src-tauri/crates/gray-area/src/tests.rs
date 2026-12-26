@@ -1,5 +1,5 @@
 use super::*;
-use crate::operations::asked_tests::{evidence, scope, standing};
+use crate::operations::asked_tests::{evidence, evidence_while, scope, standing};
 use crate::scope::observe_source;
 use std::fs;
 use std::path::PathBuf;
@@ -105,6 +105,10 @@ fn a_scope_without_code_is_told_from_one_that_is_too_large() {
     );
 }
 
+fn minutes(count: u64) -> Budget {
+    Budget::of(Duration::from_mins(count))
+}
+
 struct Fixture {
     root: test_folder::TestFolder,
     vault: PathBuf,
@@ -157,8 +161,42 @@ impl Fixture {
             _grants: grants,
         }
     }
+    /// A read that failed is no change, though the page hears the same of both.
     fn current(&self) -> bool {
-        standing(&self.vault, &self.basis, &[]) == json!(true)
+        let vault = granted_vault::GrantedVault::at(&self.vault);
+        let stands = still_stands(&vault, &self.basis, &[], &minutes(1)).expect("read whole");
+        assert_eq!(standing(&self.vault, &self.basis, &[]), json!(stands));
+        stands
+    }
+    /// A check that found nothing but what the fixture holds.
+    fn found(&self) -> CheckEvidence {
+        CheckEvidence {
+            snapshot_id: SnapshotId("sha256:found".into()),
+            measured_at: Moment::parse("2026-12-26T00:00:00Z").unwrap(),
+            basis: self.basis.clone(),
+            nodes: Vec::new(),
+            edges: Vec::new(),
+            imports: Vec::new(),
+            drift: Vec::new(),
+            recorded_reads: Vec::new(),
+            witnesses: Vec::new(),
+            left_out: Vec::new(),
+            coverage: GrayAreaCoverage {
+                files_scanned: Count::of(0),
+                inventory_files: Count::of(0),
+                source_folders: Vec::new(),
+                max_files: Count::of(0),
+                imports_available: true,
+                imports_limited: false,
+                unresolved_imports: Count::of(0),
+                unsupported: Vec::new(),
+                reads_limited: false,
+                recorded_reads_total: Count::of(0),
+                dates: evidence::DatesRead::Compared,
+                undated: Count::of(0),
+                limits: Vec::new(),
+            },
+        }
     }
 }
 #[test]
@@ -176,6 +214,48 @@ fn a_body_only_same_size_same_mtime_edit_invalidates_the_snapshot() {
         .set_times(fs::FileTimes::new().set_modified(time))
         .unwrap();
     assert!(!f.current());
+}
+#[test]
+fn a_grant_taken_back_while_a_check_reads_ends_it() {
+    let f = shop();
+    let vault = granted_vault::GrantedVault::at(&f.vault);
+    let basis = EvidenceBasis {
+        body_digest: vault_digest(&vault).unwrap(),
+        ..f.basis.clone()
+    };
+    let asked = |revoked: bool| {
+        evidence_while(&f.vault, &[UID_COUPON], &f.basis.binding_digest, || {
+            if revoked {
+                std::mem::forget(granted_vault::EnforcedScope::granting(&[]));
+            }
+            CheckEvidence {
+                basis: basis.clone(),
+                ..f.found()
+            }
+        })
+    };
+    assert_eq!(asked(false)["kind"], "read");
+    assert_eq!(asked(true), json!({"refused": "vault-root-not-granted"}));
+}
+#[test]
+fn the_files_a_check_showed_are_read_again_only_inside_the_code_folder() {
+    let f = Fixture::new();
+    let digest_of = |at: &Path| sha256_of(&fs::read_to_string(at).unwrap());
+    let stands = |path: &str, sha: &str| standing(&f.vault, &f.basis, &[(path, sha)]);
+    let shown = digest_of(&f.code.join("src/a.ts"));
+    assert_eq!(stands("src/a.ts", &shown), json!(true));
+    assert_eq!(stands("src/a.ts", "another"), json!(false));
+
+    let outside = f.root.join("outside.ts");
+    fs::write(&outside, "export const outside = 1;\n").unwrap();
+    let digest = digest_of(&outside);
+    for path in [
+        "../outside.ts",
+        "src/../../outside.ts",
+        outside.to_str().unwrap(),
+    ] {
+        assert_eq!(stands(path, &digest), json!(false), "{path}");
+    }
 }
 #[test]
 fn source_content_and_new_scan_limit_invalidate_without_a_git_timestamp() {
@@ -686,7 +766,16 @@ impl PickedNotes {
     }
 
     fn drift(&self) -> changed_code::Drift {
-        read_drift(&self.vault.to_string_lossy(), &self.shop, &self.documents)
+        self.drift_within(&minutes(1))
+    }
+
+    fn drift_within(&self, budget: &Budget) -> changed_code::Drift {
+        read_drift(
+            &self.vault.to_string_lossy(),
+            &self.shop,
+            &self.documents,
+            budget,
+        )
     }
 }
 
@@ -721,8 +810,18 @@ fn dates_that_cannot_be_read_are_said_to_be_unread() {
 
     fs::write(Path::new(&shop.path_text()).join(".git/config"), "[core\n").unwrap();
     assert_eq!(picked.drift().dates, evidence::DatesRead::Unread);
-    let refused = document_recheck::code_dates(&shop, &[]);
+    let refused = document_recheck::code_dates(&shop, &[], &minutes(1));
     assert!(refused.is_err_and(|why| why.starts_with("git-repo-missing: fatal: ")));
+}
+
+#[test]
+fn dates_later_than_their_share_are_unread_and_a_late_reader_is_not_started() {
+    let spent = Budget::of(Duration::ZERO);
+    let late = PickedNotes::new().drift_within(&spent);
+    assert_eq!(late.dates, evidence::DatesRead::Unread);
+    let nothing = scope::SourceObservation::empty();
+    let started = EvidenceReader::start(Path::new("/"), &nothing, &spent);
+    assert_eq!(started.err(), Some(Stop::ReaderTimeout));
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! The code that changed after its document: which concepts it holds for, the commit behind it, and
 //! the lines themselves. Dates and lines are Git's; whether the document is wrong is not said.
 
-use atlas_contract::wire;
+use atlas_contract::{Budget, wire};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
@@ -11,7 +11,7 @@ use super::evidence::{DatesRead, GrayAreaDrift, GrayAreaNode};
 use super::scope::excerpt_source_path;
 use super::string;
 use document_recheck::{
-    RecheckDiffRequest, code_dates, git_recheck_causes, git_recheck_diffs, note_dates,
+    RecheckDiffRequest, causes_across, code_dates, git_recheck_diffs, note_dates,
 };
 use git_calls::repo::find_repo_root;
 use git_calls::runner::lone_local_git_read;
@@ -71,11 +71,13 @@ pub(super) struct Drift {
 }
 
 /// One row for each concept whose code moved after its document and that no person has said still
-/// holds since. O(documents) after one walk of each history.
+/// holds since. O(documents) after one walk of each history. Dates that `budget` ends before they are
+/// read are unread, and the check still answers.
 pub(super) fn read_drift(
     vault: &str,
     connected: &BoundSource,
     documents: &[ReadDocument],
+    budget: &Budget,
 ) -> Drift {
     let without = |dates| Drift {
         rows: Vec::new(),
@@ -86,7 +88,7 @@ pub(super) fn read_drift(
         .iter()
         .map(|read| document_file(&read.node))
         .collect();
-    let written = match note_dates(vault, &files) {
+    let written = match note_dates(vault, &files, budget) {
         Ok(Some(dates)) => dates,
         Ok(None) => return without(DatesRead::DocumentsWithoutHistory),
         Err(_) => return without(DatesRead::Unread),
@@ -96,7 +98,7 @@ pub(super) fn read_drift(
         .filter_map(|read| Some((read, read.node.code()?)))
         .collect();
     let code: Vec<String> = named.iter().map(|(_, path)| (*path).to_string()).collect();
-    let moved = match code_dates(connected, &code) {
+    let moved = match code_dates(connected, &code, budget) {
         Ok(Some(dates)) => dates,
         Ok(None) => return without(DatesRead::CodeWithoutHistory),
         Err(_) => return without(DatesRead::Unread),
@@ -124,7 +126,7 @@ pub(super) fn read_drift(
             })
         })
         .collect();
-    name_commits(vault, &mut rows);
+    name_commits(vault, &mut rows, budget);
     Drift {
         rows,
         dates: DatesRead::Compared,
@@ -138,12 +140,12 @@ fn document_file(node: &GrayAreaNode) -> String {
 
 /// Adds the subject of each change's commit, in one read. The lines are [`read_change`]'s, since
 /// Git's reader looks for secrets in everything between the two commits, for each one.
-fn name_commits(vault: &str, rows: &mut [GrayAreaDrift]) {
-    let commits = rows
+fn name_commits(vault: &str, rows: &mut [GrayAreaDrift], budget: &Budget) {
+    let commits: Vec<String> = rows
         .iter()
         .map(|row| row.source_commit.clone().unwrap_or_default())
         .collect();
-    let causes = git_recheck_causes(vault.to_string(), commits)
+    let causes = causes_across(vault, &commits, budget)
         .ok()
         .and_then(|causes| serde_json::to_value(causes).ok())
         .unwrap_or_default();

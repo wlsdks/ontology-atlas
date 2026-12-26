@@ -1,6 +1,6 @@
 //! Why a check gave no answer.
 
-use atlas_contract::wire;
+use atlas_contract::{Late, wire};
 
 /// What stood in the way of a check. The page says each in a sentence of its own.
 #[wire(output)]
@@ -40,6 +40,13 @@ pub(crate) enum GrayAreaStop {
     ReaderBoundaryUnavailable,
     /// A folder was refused for a reason the check has no word for; the app log holds it.
     Unexplained,
+}
+
+/// Its caller has heard by then that the time is up, so nobody reads which word this is.
+impl From<Late> for GrayAreaStop {
+    fn from(Late: Late) -> Self {
+        Self::ReaderTimeout
+    }
 }
 
 /// Reads the code `granted-vault` refuses a connected folder or one of its files with.

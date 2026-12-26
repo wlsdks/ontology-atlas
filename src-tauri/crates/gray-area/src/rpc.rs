@@ -1,3 +1,4 @@
+use atlas_contract::Budget;
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
@@ -9,6 +10,9 @@ use std::time::{Duration, Instant};
 use crate::stop::GrayAreaStop as Stop;
 
 const MAX_RPC_LINE: u64 = 8 * 1024 * 1024;
+/// The program is ended after this, whatever it was asked.
+pub(crate) const LONGEST: Duration = Duration::from_mins(1);
+
 pub(crate) struct EvidenceReader {
     child: Child,
     input: ChildStdin,
@@ -22,7 +26,9 @@ impl EvidenceReader {
     pub(crate) fn start(
         vault: &Path,
         snapshot: &crate::scope::SourceObservation,
+        budget: &Budget,
     ) -> Result<Self, Stop> {
+        let longest = budget.at_most(LONGEST)?;
         let binary = machine_calls::bundled_server::resolve_bundled_binary()
             .map_err(|_| Stop::ReaderUnavailable)?;
         let input_namespace = InputNamespace::new()?;
@@ -72,7 +78,7 @@ impl EvidenceReader {
             input,
             replies,
             reader: Some(reader),
-            deadline: Instant::now() + Duration::from_secs(60),
+            deadline: Instant::now() + longest,
             next_id: 1,
             input_namespace,
         };

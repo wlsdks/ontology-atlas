@@ -218,7 +218,8 @@ pub fn past_the_vault(files: &[File]) -> Vec<String> {
         .collect()
 }
 
-/// A file of the app other than the root that names a library of `areas`.
+/// A file of the app other than the root that names a library of `areas`. A feature that is a crate is
+/// named by the feature's own file alone.
 pub fn past_the_root(files: &[File], areas: &BTreeSet<String>) -> Vec<String> {
     let of_the_app = files
         .iter()
@@ -231,7 +232,9 @@ pub fn past_the_root(files: &[File], areas: &BTreeSet<String>) -> Vec<String> {
                 paths.any(|path| matches!(&path[..], [root, _, ..] if root == *library))
                     || hides(file, library)
             };
-            areas.iter().filter(names).map(|library| {
+            let is_its_own = |library: &&String| file.place == format!("src/features/{library}.rs");
+            let others = areas.iter().filter(move |library| !is_its_own(library));
+            others.filter(names).map(|library| {
                 format!(
                     "[T24] `{}` names `{library}`: the root of the app alone names a crate cut from it: \
                      ask through what a `use` line of `src/lib.rs` lends, or have the root pass it in",

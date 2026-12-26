@@ -15,7 +15,7 @@ fn the_walk_names_the_newest_commit_beside_its_time() {
     let first = scratch.git(&["rev-parse", "HEAD"]);
     scratch.commit("other.md", "unrelated");
     let wanted = [repo_path("pay.md")];
-    let last = last_changes(&scratch.work, &wanted).unwrap();
+    let last = last_changes(&hardened_repository(&scratch.work), &wanted).unwrap();
     let newest = last[0].as_ref().expect("pay.md is dated");
     assert_eq!(newest.commit.as_str(), first);
     assert!(!newest.committed_at.is_empty());
@@ -31,7 +31,7 @@ fn a_path_written_as_pathspec_magic_hides_no_other_path() {
         std::fs::create_dir_all(scratch.work.join("src")).unwrap();
         scratch.commit("src/pay.ts", "pay");
         let wanted = [repo_path("src/pay.ts"), repo_path(planted)];
-        let last = last_changes(&scratch.work, &wanted).unwrap();
+        let last = last_changes(&hardened_repository(&scratch.work), &wanted).unwrap();
         assert!(
             last[0].is_some(),
             "{planted}: src/pay.ts keeps its change date"
@@ -140,7 +140,7 @@ fn the_desktop_walk_dates_documents_by_their_bytes_as_the_shared_cases_say() {
             },
             repo_path(&case.code),
         ];
-        let last = last_changes(&case.root, &wanted).unwrap();
+        let last = last_changes(&hardened_repository(&case.root), &wanted).unwrap();
         let hash = |index: usize| {
             last[index]
                 .as_ref()
@@ -177,9 +177,10 @@ fn a_vault_git_cannot_name_dates_no_document_rather_than_the_repository_tops() {
     let _scope = granted_vault::EnforcedScope::granting(std::slice::from_ref(&vault));
 
     let places = EvidencePlaces::of(&vault.to_string_lossy()).unwrap();
-    let notes = note_changes(&places, &["domains/sample.md".into()]).unwrap();
+    let budget = Budget::of(std::time::Duration::from_mins(1));
+    let notes = note_changes(&places, &["domains/sample.md".into()], budget).unwrap();
     assert!(notes.is_empty(), "{notes:?}");
-    let code = code_changes(places.repo_root, &["one.md".into()]).unwrap();
+    let code = code_changes(places.repo_root, &["one.md".into()], budget).unwrap();
     let dated: Vec<(&str, bool)> = code
         .iter()
         .map(|row| (row.path.as_str(), row.last_changed_at.is_some()))

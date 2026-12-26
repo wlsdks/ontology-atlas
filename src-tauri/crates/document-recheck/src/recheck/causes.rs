@@ -9,9 +9,11 @@
 use serde::Serialize;
 use std::collections::HashSet;
 use std::path::Path;
+use std::time::Duration;
 
 use super::{CodeRoots, is_commit_name};
-use crate::runner::run_git;
+use crate::runner::{LocalReadFailure, local_git_read};
+use atlas_contract::{Budget, Halt};
 use shown_changes::withheld::RENAMES;
 
 /// Commits one call names at most: a screen asks once for the causes of every stale concept.
@@ -20,6 +22,8 @@ pub(super) const CAUSES_MAX: usize = 512;
 const MOVES_MAX: usize = 8;
 /// Parts the fields of a record; a subject never holds a NUL, which parts the records.
 const FIELD: char = '\u{1f}';
+
+const LONGEST_READ: Duration = Duration::from_mins(2);
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -37,24 +41,40 @@ pub fn git_recheck_causes(
     vault_path: String,
     commits: Vec<String>,
 ) -> Result<Vec<RecheckCause>, String> {
-    actor_kit::blocking::in_place(|| {
-        let code = CodeRoots::of(&vault_path)?;
-        let mut causes = commit_causes(&code.around, &commits)?;
-        for folder in code.sources.reached_folders() {
-            let missing: Vec<String> = commits
-                .iter()
-                .filter(|commit| !causes.iter().any(|cause| cause.commit == **commit))
-                .cloned()
-                .collect();
-            causes.extend(commit_causes(folder, &missing)?);
-        }
-        Ok(causes)
-    })
+    let budget = Budget::of(LONGEST_READ);
+    actor_kit::blocking::in_place(|| causes_across(&vault_path, &commits, &budget))
+}
+
+/// [`git_recheck_causes`] for a caller whose answer has a deadline: a Git still running then is ended.
+pub fn causes_across(
+    vault_path: &str,
+    commits: &[String],
+    budget: &Budget,
+) -> Result<Vec<RecheckCause>, String> {
+    let code = CodeRoots::of(vault_path)?;
+    let mut causes = causes_within(&code.around, commits, budget)?;
+    for folder in code.sources.reached_folders() {
+        let missing: Vec<String> = commits
+            .iter()
+            .filter(|commit| !causes.iter().any(|cause| cause.commit == **commit))
+            .cloned()
+            .collect();
+        causes.extend(causes_within(folder, &missing, budget)?);
+    }
+    Ok(causes)
 }
 
 pub(super) fn commit_causes(
     repo_root: &Path,
     commits: &[String],
+) -> Result<Vec<RecheckCause>, String> {
+    causes_within(repo_root, commits, &Budget::of(LONGEST_READ))
+}
+
+fn causes_within(
+    repo_root: &Path,
+    commits: &[String],
+    budget: &Budget,
 ) -> Result<Vec<RecheckCause>, String> {
     let mut seen = HashSet::new();
     let named: Vec<&str> = commits
@@ -74,11 +94,13 @@ pub(super) fn commit_causes(
         "--format=%H%x1f%cI%x1f%s",
     ];
     args.extend(named);
-    let out = run_git(repo_root, &args)?;
-    if !out.success {
-        return Ok(Vec::new());
-    }
-    Ok(out.stdout.split('\0').filter_map(parse_cause).collect())
+    let printed = match local_git_read(repo_root, &args, budget) {
+        Ok(printed) => printed,
+        Err(halt) if LocalReadFailure::is_refusal(&halt) => return Ok(Vec::new()),
+        Err(Halt::Late) => return Err("git-read-timeout".into()),
+        Err(Halt::Refused(_)) => return Err("git-command-failed".into()),
+    };
+    Ok(printed.split('\0').filter_map(parse_cause).collect())
 }
 
 /// What `git` prints for these arguments; an error when it answered none of it or not all.

@@ -99,6 +99,7 @@ impl<'a> Opened<'a> {
             self.vault.to_str().unwrap(),
             &BoundSource::at(self.code),
             &[document(self.vault)],
+            &Budget::of(std::time::Duration::from_mins(1)),
         )
     }
 

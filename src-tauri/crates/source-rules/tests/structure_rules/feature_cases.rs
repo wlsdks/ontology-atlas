@@ -63,9 +63,25 @@ fn a_feature_names_no_other() {
 fn a_feature_that_is_a_crate_names_that_crate_alone() {
     let own = "pub(super) use ::lamp::operations; use ::lamp::reads::Reads;";
     assert_eq!(lamp("wording", own), Vec::<String>::new());
+    for other in ["use vault_edit::Save;", "use ::vault_edit::Save;"] {
+        only(
+            &lamp("wording", other),
+            "[T18] `ontology_atlas::features::lamp::wording` uses `vault_edit`",
+        );
+    }
+}
+
+#[test]
+fn a_feature_that_is_a_crate_says_what_it_reads_and_one_that_is_gone_says_nothing() {
+    let own = "pub(super) use ::lamp::operations;";
     only(
-        &lamp("wording", "use vault_edit::Save;"),
-        "[T18] `ontology_atlas::features::lamp::wording` uses `vault_edit`",
+        &told("wording", own, &[]),
+        "[T8] the feature `lamp` is a crate, and nothing says what it reads",
+    );
+    let gone = [("lamp", "a shelf"), ("clock", "the tower")];
+    only(
+        &told("wording", own, &gone),
+        "[T8] `REACHES_ELSEWHERE` names `clock`, which is no feature",
     );
 }
 

@@ -77,7 +77,7 @@ impl Fetches<GrayAreaStanding> for Reads {
     fn fetch(
         &self,
         input: GrayAreaStandingInput,
-        _: &Budget,
+        budget: &Budget,
     ) -> Result<bool, Halt<VaultRefused>> {
         let vault = input.vault_path.granted().map_err(Halt::Refused)?;
         let seen: Vec<SeenFile<'_>> = input
@@ -90,6 +90,6 @@ impl Fetches<GrayAreaStanding> for Reads {
             })
             .collect();
         // What can no longer be read is not what was read.
-        Ok(still_stands(&vault, &input.basis.into(), &seen).unwrap_or(false))
+        Ok(still_stands(&vault, &input.basis.into(), &seen, budget).unwrap_or(false))
     }
 }

@@ -25,8 +25,12 @@ const MAY_USE: [(&str, &str); 6] = [
     ("vault::VaultRefused", "to say why it was not read"),
 ];
 /// The features that reach a disk other than through `VaultFiles`, each with what it reads there. Such
-/// a read has its section in `.claude/rules/surface-exceptions.md` too.
-pub const REACHES_ELSEWHERE: [(&str, &str); 0] = [];
+/// a read has its row in `.claude/rules/surfaces.md`, or its section in `surface-exceptions.md`. A
+/// feature that is a crate is always one, since no rule here reads the crate.
+pub const REACHES_ELSEWHERE: [(&str, &str); 1] = [(
+    "gray_area",
+    "the code folder a person connected and chose, by its source grant, and the Git history of both",
+)];
 /// What opens a file or asks a disk about one, by a path.
 const ASKS_A_DISK: [&str; 10] = [
     "canonicalize",
@@ -77,12 +81,15 @@ pub fn offences(
     };
     let (fetches, acts) = (of_kind("fetch"), of_kind("act"));
     let mut offences = BTreeSet::new();
+    let mut read = BTreeSet::new();
     for module in modules {
         let shown = &module.path;
         let place: Vec<&str> = shown.split("::").collect();
         let [_, FEATURES, own, ..] = place.as_slice() else {
             continue;
         };
+        read.insert(*own);
+        let is_told = elsewhere.iter().any(|(feature, _)| feature == own);
         let paths = words::of(module).paths;
         for path in &paths {
             match in_the_app(&place, path).as_deref() {
@@ -94,15 +101,18 @@ pub fn offences(
                 None if path.len() == 1 => offences.extend(whole_folder(shown, path)),
                 _ => {
                     if let [first, _, ..] = path.as_slice()
-                        && first != own
                         && crates.contains(first)
                     {
-                        offences.extend(not_listed(shown, &[first.as_str()]));
+                        if first != own {
+                            offences.extend(not_listed(shown, &[first.as_str()]));
+                        } else if !is_told {
+                            offences.insert(crate_not_told(own));
+                        }
                     }
                 }
             }
         }
-        if !elsewhere.iter().any(|(feature, _)| feature == own) {
+        if !is_told {
             offences.extend(disk_by_itself(shown, &paths));
         }
         // A fetch or an act may stand on modules of its own, below its file.
@@ -127,7 +137,24 @@ pub fn offences(
             offences.extend(wait(shown, &paths, &(&named(&fetches) | &named(&acts))));
         }
     }
+    let gone = elsewhere
+        .iter()
+        .filter(|(feature, _)| !read.contains(feature));
+    offences.extend(gone.map(|(feature, _)| {
+        format!(
+            "[T8] `REACHES_ELSEWHERE` names `{feature}`, which is no feature: take its line out"
+        )
+    }));
     offences.into_iter().collect()
+}
+
+/// A feature that is a crate reads with paths of its own, and no rule here looks inside.
+fn crate_not_told(own: &str) -> String {
+    format!(
+        "[T8] the feature `{own}` is a crate, and nothing says what it reads outside the open folder: \
+         list it in `REACHES_ELSEWHERE` of `structure_rules/feature_folders.rs`, and give what it reads \
+         a row in `.claude/rules/surfaces.md`"
+    )
 }
 
 fn is_module(name: &str) -> bool {
