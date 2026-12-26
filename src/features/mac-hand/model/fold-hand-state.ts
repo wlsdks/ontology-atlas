@@ -1,7 +1,7 @@
 import type { HandAtWork, HandStateItem, HandStateSnapshot } from '../contract';
 
 /** Why the hand cannot be used at all, though this build has it. */
-export type HandTrouble = 'picks-of-a-newer-atlas' | 'picks-not-readable' | 'atlas-not-signed';
+type HandTrouble = 'picks-of-a-newer-atlas' | 'picks-not-readable' | 'atlas-not-signed';
 
 /** The contract does not tell the trouble yet: with it there, this type and `Told` are the generated ones. */
 export type HandState = HandStateSnapshot & { trouble?: HandTrouble | null };
