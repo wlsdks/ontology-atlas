@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 
 import { quarantinedBrowserSpecs, readQuarantine } from '../lib/ci/quarantine.mjs';
 
-const CI_MAX_FAILURES = 5;
+const CI_MAX_FAILURES = 0;
 
 function* specsIn(suite) {
   yield* suite.specs ?? [];
