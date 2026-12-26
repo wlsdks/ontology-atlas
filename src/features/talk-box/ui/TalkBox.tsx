@@ -19,6 +19,8 @@ const KNOWN = /^talk-(send|stop)-/;
 
 export const ANSWER_FIRST: BoxNotice = { is: 'refused', what: 'send', code: 'talk-send-agent-asks' };
 
+export const isAnswerFirst = (notice: BoxNotice | null): boolean => notice?.is === 'refused' && notice.code === 'talk-send-agent-asks';
+
 export const needsTerminal = (notice: BoxNotice): boolean =>
   notice.is === 'stop-not-told' || (notice.is === 'refused' && (HELPED_IN_TERMINAL.includes(notice.code) || !KNOWN.test(notice.code)));
 

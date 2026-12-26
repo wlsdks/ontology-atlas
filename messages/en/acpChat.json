@@ -21,6 +21,7 @@
     "ready": "Ready",
     "thinking": "Working",
     "awaiting": "Waiting for approval",
+    "asked": "Waiting for your answer",
     "error": "Problem",
     "exited": "Ended",
     "stopped": "Stopped"
@@ -663,7 +664,8 @@
   "connection": {
     "label": "Connection of this conversation",
     "badge": "Coding agent",
-    "note": "Runs in {runtime} on this computer. What it reads goes to {runtime}'s provider; Atlas's log does not cover it."
+    "note": "Runs in {runtime} on this computer. What it reads goes to {runtime}'s provider; Atlas's log does not cover it.",
+    "noteTalk": "Runs on the Claude Code installed on this computer. What it reads goes to Anthropic; Atlas's log does not cover it."
   },
   "leaving": {
     "title": "End this conversation's work?",
@@ -684,9 +686,16 @@
     "replanned": "The agent changed its reported task total to {total}. Earlier task counts do not measure this revised plan or ontology completeness."
   },
   "talk": {
+    "away": {
+      "first": "Claude Code asks its first question in the terminal. Answer it, and the conversation goes on.",
+      "asks": "Claude Code has a question. Answer it in the terminal. It waits until you do.",
+      "unread": "This conversation shows only in the terminal.",
+      "noMore": "Nothing more is heard from this terminal, so the conversation goes on only there.",
+      "typed": "Your message stands in the terminal. Press Enter there to send it."
+    },
     "terminal": {
       "first": "Claude Code asks its first question here. Answer it, and the conversation goes on.",
-      "asks": "Claude Code asks something here that only its terminal shows.",
+      "asks": "Claude Code has a question. Answer it in the terminal below. It waits until you do.",
       "unread": "This conversation shows only in the terminal.",
       "noMore": "Nothing more is heard from this terminal, so the conversation goes on only here.",
       "opened": "The same Claude Code in its terminal.",
@@ -706,7 +715,7 @@
     },
     "plan": {
       "title": "It has a plan and waits for your word",
-      "body": "It still asks before anything that needs your permission.",
+      "body": "If you go ahead, it still asks before anything that needs your permission.",
       "go": "Go ahead",
       "keep": "Keep planning"
     },

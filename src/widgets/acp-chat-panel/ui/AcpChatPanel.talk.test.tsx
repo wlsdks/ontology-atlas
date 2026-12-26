@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { bootSession, bridge, emit, permissionRequest, replyTo, resetPanelHarness, sendTurn, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
@@ -20,8 +20,9 @@ const CHOICE = { kind: 'choice', questions: [{ text: 'Which one?', takesSeveral:
 const at = vi.hoisted(() => ({ isInTerminal: true, talk: null as StandinTalk | null, asked: null as Acts['talk_send']['input'] | null, stopped: '' }));
 
 vi.mock('../model/panel-engine', async (original) => {
-  const { panelEngineOf } = await original<typeof import('../model/panel-engine')>();
-  return { panelEngineOf: (runtimeId: string) => panelEngineOf(runtimeId, at.isInTerminal) };
+  const { panelEngineOf, panelNameOf } = await original<typeof import('../model/panel-engine')>();
+  const engineOf = (runtimeId: string) => panelEngineOf(runtimeId, at.isInTerminal);
+  return { panelEngineOf: engineOf, panelNameOf: (runtimeId: string, label: string) => panelNameOf(runtimeId, label, engineOf(runtimeId)) };
 });
 vi.mock('@/features/acp-session/model/talk/page-talk-wire', () => ({
   pageTalkWire: new Proxy({}, { get: (_, act: keyof StandinTalk['wire']) => (...given: never[]) => (at.talk!.wire[act] as (...all: never[]) => unknown)(...given), ownKeys: () => ['open', 'read', 'send', 'stop', 'answer', 'step', 'end'], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) }),
@@ -96,7 +97,7 @@ async function working(text = 'Tidy the notes.') {
 function drawn(): string {
   const panel = screen.getByTestId('acp-chat-panel').cloneNode(true) as HTMLElement;
   panel.querySelectorAll('[data-testid="acp-turn-elapsed"], [data-testid="acp-turn-took"], [data-testid="acp-chat-model"], [data-testid="acp-chat-mode"]').forEach((time) => time.remove());
-  return panel.outerHTML.replace(/ (?:id|for|name|aria-[a-z]+|data-[a-z-]*id|style)="[^"]*"/g, '').replaceAll('><', '>\n<');
+  return panel.outerHTML.replace(/ (?:id|for|name|aria-[a-z]+|data-[a-z-]*id|style)="[^"]*"/g, '').replace(/connection\.note[^<]*/, 'connection.note').replaceAll('><', '>\n<');
 }
 
 describe('a panel over Claude Code in a terminal', () => {
@@ -269,5 +270,53 @@ describe('a panel over Claude Code in a terminal', () => {
     expect(await screen.findByTestId('acp-chat-terminal')).toHaveAttribute('data-needs', 'asks');
     await act(async () => talk.tell({ kind: 'stands', stands: 'works' }));
     expect(screen.queryByTestId('acp-chat-terminal')).toBeNull();
+  });
+
+  it('offers the terminal again after going back while Claude Code still asks there', async () => {
+    const talk = await working();
+    await act(async () => talk.tell({ kind: 'stands', stands: 'asks-elsewhere' }));
+    expect(await screen.findByText('talk.terminal.asks')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('acp-chat-terminal-back'));
+    expect(screen.queryByTestId('acp-chat-terminal')).toBeNull();
+    expect(screen.getByTestId('acp-chat-needs-terminal')).toHaveTextContent('talk.away.asks');
+    talk.next.send = { kind: 'refused', code: 'talk-send-agent-asks' };
+    say('And the rest.');
+    await waitFor(() => expect(box().value).toBe('And the rest.'));
+    expect(screen.queryByTestId('acp-chat-talk-notice'), 'it is said once').toBeNull();
+    fireEvent.click(within(screen.getByTestId('acp-chat-needs-terminal')).getByRole('button'));
+    expect(screen.getByTestId('acp-chat-terminal')).toBeInTheDocument();
+    expect(screen.queryByTestId('acp-chat-needs-terminal')).toBeNull();
+  });
+
+  it('shows every message that waits, also while another is refused', async () => {
+    const talk = await working();
+    for (const text of ['And the rest.', 'Then the map.']) {
+      say(text);
+      await waitFor(() => expect(talk.did.sent.at(-1)?.text).toBe(text));
+      await act(async () => talk.waits(text));
+    }
+    talk.next.send = { kind: 'refused', code: 'talk-send-menu-stands' };
+    say('One more.');
+    await waitFor(() => expect(box().value).toBe('One more.'));
+    expect(screen.getAllByTestId('talk-under-way').map((row) => row.textContent)).toEqual(['And the rest.next', 'Then the map.next']);
+    await act(async () => { talk.finish(); talk.goOn(); });
+    await waitFor(() => expect(screen.queryByTestId('talk-under-way')).toBeNull());
+    expect(screen.getAllByText('And the rest.')).toHaveLength(1);
+    expect(screen.getAllByText('Then the map.')).toHaveLength(1);
+  });
+
+  it.each<[string, Parameters<StandinTalk['ask']>[1], string]>([['a plan', { kind: 'plan', plan: 'Read.' }, 'status.asked'], ['a choice', CHOICE, 'status.asked'], ['a write', { kind: 'write', file: '/vault/a.md', text: 'x', others: [] }, 'status.awaiting']])('says of %s what it waits for', async (_, what, words) => {
+    const talk = await working();
+    await act(async () => talk.ask('p', what));
+    expect(await screen.findByText(words)).toBeInTheDocument();
+  });
+
+  it('is named by the program the person installed, never by the adapter', async () => {
+    const talk = standinTalk();
+    at.talk = talk;
+    render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot="/vault" mcpServers={[]} runtimes={[{ id: 'claude-acp', label: 'Claude Agent' }, { id: 'codex-acp', label: 'Codex' }] as never} resumeLatest={false} />);
+    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    expect(screen.getByTestId('acp-chat-panel')).toHaveTextContent('Claude Code');
+    expect(screen.getByTestId('acp-chat-panel')).not.toHaveTextContent('Claude Agent');
   });
 });

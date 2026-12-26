@@ -250,7 +250,7 @@
   "talk-send-half-typed": "没有发送。终端里有未发送的内容。请先发送或清除。",
   "talk-send-just-typed": "你刚刚在终端中输入了内容，所以没有发送。请稍后再试。",
   "talk-send-line-not-found": "没有发送。Atlas 无法读取终端画面。请在终端中写这条消息。",
-  "talk-send-menu-stands": "没有发送。终端中有菜单打开。请先关闭它。",
+  "talk-send-menu-stands": "没有发送。请关闭终端中打开的菜单，然后重新发送。",
   "talk-send-no-id": "由于 Atlas 出错，没有发送。请重新发送。",
   "talk-send-no-talk": "没有发送。Atlas 已找不到这段对话。请在终端中写。",
   "talk-send-not-heard": "没有发送。还无法确定 Claude Code 是否已开始。请查看终端里是否有待回答的问题。",

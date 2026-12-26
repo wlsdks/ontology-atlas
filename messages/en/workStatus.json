@@ -557,7 +557,7 @@
     "everywhere": "Every place in the file with this text changes.",
     "lastBreakGoes": "The line break at the end goes too, so the next line joins this one.",
     "lastBreakComes": "A line break comes at the end too.",
-    "planAsks": "It still asks before anything that needs your permission.",
+    "planAsks": "If you go ahead, it still asks before anything that needs your permission.",
     "moreLines": "{count, plural, one {# more line below} other {# more lines below}}",
     "goesOn": "It goes on below",
     "denySend": "Deny and send",

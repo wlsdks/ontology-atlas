@@ -21,6 +21,7 @@
     "ready": "就绪",
     "thinking": "工作中",
     "awaiting": "等待批准",
+    "asked": "正在等你回答",
     "error": "出错",
     "exited": "已结束",
     "stopped": "已停止"
@@ -663,7 +664,8 @@
   "connection": {
     "label": "这段对话的连接",
     "badge": "编程智能体",
-    "note": "在这台电脑上的 {runtime} 中运行。读取的内容会发送给 {runtime} 的提供方，Atlas 的记录不包括这些。"
+    "note": "在这台电脑上的 {runtime} 中运行。读取的内容会发送给 {runtime} 的提供方，Atlas 的记录不包括这些。",
+    "noteTalk": "在这台电脑上安装的 Claude Code 中运行。读取的内容会发送给 Anthropic，Atlas 的记录不包括这些。"
   },
   "leaving": {
     "title": "要结束这个对话的工作吗？",
@@ -684,9 +686,16 @@
     "replanned": "智能体报告的任务总数变为 {total} 项。此前的计数不代表修订后的计划或本体完整性。"
   },
   "talk": {
+    "away": {
+      "first": "Claude Code 的第一个问题显示在终端里。回答后，对话会继续。",
+      "asks": "Claude Code 正在提问。请在终端里回答。它会一直等你回答。",
+      "unread": "这段对话只能在终端中查看。",
+      "noMore": "再也收不到这个终端的消息，对话只能在终端里继续。",
+      "typed": "消息已写在终端里。请在那里按 Enter 发送。"
+    },
     "terminal": {
       "first": "Claude Code 的第一个问题显示在这里。回答后，对话会继续。",
-      "asks": "Claude Code 正在询问只有终端才显示的内容。",
+      "asks": "Claude Code 正在提问。请在下面的终端里回答。它会一直等你回答。",
       "unread": "这段对话只能在终端中查看。",
       "noMore": "再也收不到这个终端的消息，对话只能在这里继续。",
       "opened": "正在终端中查看同一个 Claude Code。",
@@ -705,7 +714,7 @@
       "skip": "不回答"
     },
     "plan": {
-      "title": "它做好了计划，正在等你回复",
+      "title": "计划做好了。要就这样进行吗？",
       "body": "继续之后，需要许可的操作仍会逐一询问。",
       "go": "就这样进行",
       "keep": "继续完善计划"

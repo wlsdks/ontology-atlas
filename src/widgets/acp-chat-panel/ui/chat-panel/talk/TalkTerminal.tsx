@@ -8,13 +8,13 @@ import type { ChatT } from '../chat-panel-props';
 
 const PanelTerminal = lazy(() => import('./PanelTerminal'));
 
-const LINE_KEY = { first: 'first', asks: 'asks', unread: 'unread', 'no-more': 'noMore', typed: 'typed' } as const;
+export const LINE_KEY = { first: 'first', asks: 'asks', unread: 'unread', 'no-more': 'noMore', typed: 'typed' } as const;
 
 /** Stands over the conversation while only Claude Code's own terminal can go on, with one line that says why. */
 export function TalkTerminal({ t, terminal, needs, isTurnedTo, onBack }: { t: ChatT; terminal: string; needs: SessionTalk['needs']; isTurnedTo: boolean; onBack: () => void }) {
   return (
     <div data-testid="acp-chat-terminal" data-needs={needs ?? undefined} className="absolute inset-0 z-20 flex flex-col gap-2 bg-[color:var(--color-panel)]">
-      <div className="flex shrink-0 items-start gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <p role="status" className="min-w-0 flex-1 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">{t(`talk.terminal.${needs === null ? 'opened' : LINE_KEY[needs]}`)}</p>
         <Button size="xs" variant="outline" data-testid="acp-chat-terminal-back" className="flex-none" onClick={onBack}>{t('talk.terminal.back')}</Button>
       </div>

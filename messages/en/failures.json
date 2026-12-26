@@ -250,7 +250,7 @@
   "talk-send-half-typed": "Not sent. You have unsent text in the terminal. Send or clear it first.",
   "talk-send-just-typed": "Not sent, because you just typed in the terminal. Send it again in a moment.",
   "talk-send-line-not-found": "Not sent. Atlas could not read the terminal screen. Write this message there.",
-  "talk-send-menu-stands": "Not sent. A menu is open in the terminal. Close it first.",
+  "talk-send-menu-stands": "Not sent. Close the menu open in the terminal, then send again.",
   "talk-send-no-id": "Not sent, because of a fault in Atlas. Send it again.",
   "talk-send-no-talk": "Not sent. Atlas can no longer find this conversation. Write in the terminal.",
   "talk-send-not-heard": "Not sent. Atlas cannot tell yet whether Claude Code has started. Check the terminal for a question.",

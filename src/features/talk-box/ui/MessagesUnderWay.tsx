@@ -46,16 +46,21 @@ function Trouble({ onOpenTerminal, children }: { onOpenTerminal: () => void; chi
   );
 }
 
+const NONE: readonly never[] = [];
+
 /** What was written here and not said back yet, at the end of the conversation. */
-export function MessagesUnderWay({ box, view, rowOf = null }: {
+export function MessagesUnderWay({ box, view, rowOf = null, waiting = NONE }: {
   box: Pick<TalkBoxHandle, 'state' | 'openTerminal'>;
   view: Pick<TalkView, 'sending' | 'stands'>;
   /** The message whose row the conversation draws already; only what went wrong with it is said here. */
   rowOf?: string | null;
+  /** What the agent has and takes up once its turn is over, first first, where the conversation has no row for it. */
+  waiting?: readonly { id: string; text: string }[];
 }) {
   const t = useTranslations('talkBox');
   const isQueued = isTurnOpen(view);
-  const shown = underWayOf(box.state, view.sending).filter(({ id, is }) => id !== rowOf || is.kind !== 'going');
+  const going = underWayOf(box.state, view.sending).filter(({ id, is }) => id !== rowOf || is.kind !== 'going');
+  const shown: UnderWay[] = [...waiting.filter(({ id }) => going.every((one) => one.id !== id)).map((one) => ({ ...one, is: { kind: 'going' as const } })), ...going];
   return shown.map(({ id, text, is }) => (
     <div key={id} data-testid="talk-under-way" data-is={is.kind} className="flex flex-col gap-3">
       {id === rowOf ? null : (

@@ -5,7 +5,7 @@ import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
-import { ANSWER_FIRST, MessagesUnderWay } from '@/features/talk-box';
+import { ANSWER_FIRST, isAnswerFirst, MessagesUnderWay } from '@/features/talk-box';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
@@ -71,7 +71,8 @@ import { toolPickerOptions, toolPickerValueOf } from './chat-panel/composer/tool
 import { useHeldRequest } from './chat-panel/composer/use-held-request';
 import { useOpeningRequest } from './chat-panel/composer/use-opening-request';
 import { usePermissionReview } from './chat-panel/permission/use-permission-review';
-import { TalkNotice } from './chat-panel/talk/TalkNotice';
+import { panelNameOf } from '../model/panel-engine';
+import { NeedsTerminalNotice, TalkNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
@@ -139,7 +140,7 @@ const folderNameOf = (folder: string) => folder.split(/[\\/]/).filter(Boolean).a
 
 export function AcpChatPanelBody({
   runtimeId,
-  runtimeLabel,
+  runtimeLabel: adapterLabel,
   vaultRoot,
   beforeComposer = null,
   emptyNote = null,
@@ -212,6 +213,7 @@ export function AcpChatPanelBody({
   onTurnEnded,
   useSession = useAcpSession,
 }: AcpChatPanelBodyProps) {
+  const runtimeLabel = panelNameOf(runtimeId, adapterLabel);
   const t = useTranslations('acpChat');
   const reducedMotion = usePrefersReducedMotion();
   const runTurnStartRef = useRef<MappingRunDriver['observeTurnStart'] | null>(null);
@@ -541,7 +543,10 @@ export function AcpChatPanelBody({
   const holdsBeforeReturned = heldRequest !== null && box.isReturned;
   const [isEnterRefused, setIsEnterRefused] = useState(false);
   if (isEnterRefused && pending === null) setIsEnterRefused(false);
-  const talkNotice = isEnterRefused ? ANSWER_FIRST : underWay.state.notice;
+  const awayNeeds = shownTerminal === null ? talk?.needs ?? null : null;
+  const lastNotice = isEnterRefused ? ANSWER_FIRST : underWay.state.notice;
+  // The line that offers the terminal says it already.
+  const talkNotice = awayNeeds !== null && isAnswerFirst(lastNotice) ? null : lastNotice;
   const submit = useCallback(() => {
     if (talk !== null && pending !== null && draft.trim() !== '') return setIsEnterRefused(true);
     if (holdsBeforeReturned || goingRequest || (sessionStatus === 'thinking' && (!queues || pending !== null))) return;
@@ -566,7 +571,7 @@ export function AcpChatPanelBody({
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
   const toolPicker = answererPicker({
     value: toolPickerValue,
-    codingAgents: toolPickerOptions({ runtimes, runtimeId, runtimeLabel, models: choices.models }),
+    codingAgents: toolPickerOptions({ runtimes: runtimes.map(({ id, label }) => ({ id, label: panelNameOf(id, label) })), runtimeId, runtimeLabel, models: choices.models }),
     direct: onChooseDirect ? directAnswerers : [],
     // A running turn keeps this dock; another tool keeps its own conversation, as before.
     blocked: { codingAgents: false, direct: busy },
@@ -775,7 +780,8 @@ export function AcpChatPanelBody({
       requestComposerFocus();
     });
   };
-  const footerStatus = asksOwnSignIn ? null : awaitingAnswer || talk?.needs === 'asks' || talk?.needs === 'first' ? 'awaiting' : displayStatus;
+  const isQuestion = pending ? pending.request.onlyPerson === 'plan' || pending.request.onlyPerson === 'choice' : talk?.needs === 'asks' || talk?.needs === 'first';
+  const footerStatus = asksOwnSignIn ? null : isQuestion ? 'asked' : awaitingAnswer ? 'awaiting' : displayStatus;
 
   const presentation = usePresentation({
     presentationIntent,
@@ -868,7 +874,7 @@ export function AcpChatPanelBody({
         label={t('connection.label')}
         name={runtimeLabel}
         badge={t('connection.badge')}
-        note={t('connection.note', { runtime: runtimeLabel })}
+        note={talk ? t('connection.noteTalk') : t('connection.note', { runtime: runtimeLabel })}
       />
 
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -962,7 +968,7 @@ export function AcpChatPanelBody({
             ) : null}
           </TurnTail>
         ) : null}
-        {talk ? <MessagesUnderWay box={underWay} view={talk.view ?? NOTHING_SENT} rowOf={talk.turnMessage} /> : null}
+        {talk ? <MessagesUnderWay box={underWay} view={talk.view ?? NOTHING_SENT} rowOf={talk.turnMessage} waiting={talk.waiting} /> : null}
         {/* Under what the conversation already holds, for a stopped agent that comes back keeps its lines. */}
         {folderWork ? (
           <FolderHeldState t={t} busy={folderWork} openingLead={openingLead} heldLead={waitingLead} onTakeBack={takeBackHeld} />
@@ -1104,6 +1110,7 @@ export function AcpChatPanelBody({
           strayKey={strayKey}
         />
 
+        {awayNeeds ? <NeedsTerminalNotice t={t} needs={awayNeeds} onOpenTerminal={underWay.openTerminal} /> : null}
         {talkNotice ? <TalkNotice notice={talkNotice} onOpenTerminal={underWay.openTerminal} /> : null}
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}
         <TurnProgressLine t={t} activity={runningActivity} plan={reportedPlan} />

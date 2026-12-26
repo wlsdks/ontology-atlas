@@ -36,7 +36,7 @@ export type ChatT = ReturnType<typeof useTranslations<'acpChat'>>;
 
 export type SessionState = ReturnType<typeof useAcpSession>;
 
-export type FooterStatus = Exclude<SessionState['status'], 'idle'> | 'stopped' | 'awaiting';
+export type FooterStatus = Exclude<SessionState['status'], 'idle'> | 'stopped' | 'awaiting' | 'asked';
 
 /** A single ACP relation proposal that can be drawn on the map. Home resolves the vault slug into a real node id. */
 export interface AcpOntologyRelationPreview {
