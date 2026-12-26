@@ -96,6 +96,8 @@ function afterSending(sent: { id: string; text: string; sentAtMs: number }, beca
     case 'entered':
     case 'known': return { outgoing: isLineGone ? null : { ...sent, is: 'taken' } };
     case 'unknown': return { outgoing: { ...sent, is: 'not-told' } };
+    // Nothing was typed, and whoever sent it opens the conversation again.
+    case 'needs-new-start': return {};
   }
 }
 
@@ -135,7 +137,9 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
       const id = newId();
       const sentAtMs = clock();
       set(key, { draft: '', notice: null, outgoing: { id, text, is: 'asking', sentAtMs }, left: left?.isGone ? null : left });
-      const became = await send({ terminal, id, text, limit: 'follows' });
+      const answered = await send({ terminal, id, text, limit: 'follows' });
+      // This box opens nothing, so the words come back to it.
+      const became: SendBecame = answered.kind === 'needs-new-start' ? { kind: 'refused', code: answered.kind } : answered;
       const now = read(key);
       // The task has another terminal by now, whose conversation tells nothing of this one.
       const isLineGone = heardIn.has(key) && heardIn.get(key) !== terminal;

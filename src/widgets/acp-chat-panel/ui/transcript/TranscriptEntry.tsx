@@ -366,6 +366,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('notice.turnCutOff')
               : event.text === 'talk-not-kept'
                 ? t('talk.notice.notKept', { program: programName })
+              : event.text === 'talk-began-again'
+                ? t('talk.notice.beganAgain', { program: programName })
               : event.text === 'turn-ended-on-refusal'
                 ? t('endedOnRefusal')
               : event.text === 'undo-not-ready'
