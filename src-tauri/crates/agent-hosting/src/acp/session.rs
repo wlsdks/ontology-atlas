@@ -12,7 +12,6 @@ mod registry;
 mod requests;
 mod runtime_removal;
 mod send;
-pub(crate) mod shell_lookup;
 mod start;
 mod stream;
 #[cfg(any(test, feature = "test-hooks"))]

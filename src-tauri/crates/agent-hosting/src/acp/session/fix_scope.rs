@@ -12,9 +12,9 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
-use super::placement::{
-    comparable_name, may_reach_another_computer, ordinary_name, resolve_for_comparison,
-    secret_word_in_file_name,
+use granted_vault::asked_paths::{
+    comparable_name, is_hidden_or_control, may_reach_another_computer, ordinary_name,
+    resolve_for_comparison, secret_word_in_file_name,
 };
 use workarounds::fix_worktree::{
     FixStarts, WORKTREE_GONE, check_worktree, common_dir, located, verified_admin,
@@ -116,15 +116,7 @@ pub(super) fn agent_start_where(
                     "settingSources": [],
                     "settings": {
                         "permissions": agent_setup::isolation::isolated_claude_permissions(),
-                        "sandbox": {
-                            "enabled": true,
-                            "failIfUnavailable": true,
-                            "autoAllowBashIfSandboxed": true,
-                            "allowUnsandboxedCommands": false,
-                            "excludedCommands": [],
-                            "network": { "allowedDomains": [], "strictAllowlist": true },
-                            "filesystem": { "allowWrite": [], "denyWrite": closed },
-                        },
+                        "sandbox": agent_programs::claude_run::sandbox(&closed),
                     },
                 } } })),
                 mode: "default".to_string(),
@@ -265,7 +257,7 @@ pub(crate) fn inside_fix_roots(roots: &[PathBuf], file_path: Option<&str>) -> bo
     let Some(text) = file_path else {
         return false;
     };
-    if text != text.trim() || text.chars().any(super::placement::is_hidden_or_control) {
+    if text != text.trim() || text.chars().any(is_hidden_or_control) {
         return false;
     }
     let raw = Path::new(text);

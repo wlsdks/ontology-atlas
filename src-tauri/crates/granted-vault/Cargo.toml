@@ -36,6 +36,7 @@ confined-files = { path = "../confined-files" }
 folder-answers = { path = "../folder-answers" }
 folder-projects = { path = "../folder-projects" }
 machine-calls = { path = "../machine-calls" }
+name-match = { path = "../name-match" }
 project-source = { path = "../project-source" }
 raw-source-text = { path = "../raw-source-text" }
 turn-judge = { path = "../turn-judge" }
