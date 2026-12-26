@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
-import { waitForMapStill } from "../../settle";
+import { waitForMapSettled, waitForMapStill } from "../../settle";
 // The `window.__atlasMap` type is declared in exactly one place — two copies raise TS2717.
 import "../../atlas-map-probe";
 
@@ -127,9 +127,7 @@ test.describe("camera transition spec", () => {
     await openMapOnApp(page, "/ko/topology/?guides=off&e2e=1");
     const canvas = page.getByTestId("ontology-map-canvas");
     await canvas.waitFor({ state: "visible", timeout: 20_000 });
-    await expect
-      .poll(() => page.evaluate(() => Boolean(window.__atlasMap)), { timeout: 15_000 })
-      .toBe(true);
+    await waitForMapSettled(page);
     await canvas.focus();
   });
 
