@@ -17,6 +17,13 @@ pub struct EarlierTalk<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FileState(());
 
+#[cfg(feature = "test-hooks")]
+impl FileState {
+    pub fn fixture_of(_: &std::fs::File) -> Self {
+        Self(())
+    }
+}
+
 impl EarlierTalk<'_> {
     pub fn file_state(&self) -> Option<FileState> {
         None
