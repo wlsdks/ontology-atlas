@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::Instant;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use agent_talk::TurnLimit;
@@ -16,9 +16,10 @@ use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
     OfOpening, check, kind_of, name_of_atlas_server, prepare,
 };
-use crate::compositions::task_asks::panels::PanelTalk;
+use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 use crate::compositions::task_asks::reads::Reads;
-use crate::compositions::task_asks::talks::{OfPanel, Whose};
+use crate::compositions::task_asks::talks::{Ceiling, OfPanel, Whose};
+use crate::compositions::task_asks::unseen::end_unseen;
 use crate::vault::AskedVault;
 use crate::workarounds::CommandsHere;
 
@@ -511,6 +512,13 @@ impl Reads {
                 let app = Arc::clone(&self.app);
                 Arc::new(move |talk| app.state_of_file(talk))
             },
+            ceiling: self.ceilings.of(&asked.run).map(|most| {
+                let work = self.work.clone();
+                Ceiling {
+                    at: Instant::now() + most,
+                    ends: Arc::new(move |terminal| end_unseen(&work, terminal)),
+                }
+            }),
         });
         let opened = self.work.open_for_a_panel(folder, UNSEEN, run, hears);
         let terminal = opened.map_err(|why| {
@@ -520,9 +528,8 @@ impl Reads {
         if let Some(before) = before {
             self.talks.went_on_from(&before);
         }
-        if let Some(most) = self.ceilings.of(&asked.run) {
-            let is_left = self.pages.gone() != pages_gone;
-            self.ends_after(terminal.clone(), if is_left { Duration::ZERO } else { most });
+        if self.pages.gone() != pages_gone && talk.run == RunKind::OnNoList {
+            end_unseen(&self.work, &terminal);
         }
         let told = TalkOpened {
             terminal,

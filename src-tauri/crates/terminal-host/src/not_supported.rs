@@ -91,6 +91,10 @@ impl Terminals {
         ended(true);
     }
 
+    pub fn end_unseen(&self, _id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+        ended(true);
+    }
+
     pub fn runs_a_program(&self, _id: &str) -> Result<Option<bool>, Refusal> {
         Err(Refusal::NotSupportedHere)
     }

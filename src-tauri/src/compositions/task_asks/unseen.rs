@@ -5,6 +5,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use started_work::StartedWork;
+
 use super::operations::TalkRun;
 use super::reads::Reads;
 
@@ -32,6 +34,10 @@ impl Pages {
     pub(super) fn gone(&self) -> usize {
         self.0.load(Ordering::SeqCst)
     }
+
+    pub(super) fn one_goes(&self) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
 }
 
 impl Ceilings {
@@ -45,28 +51,21 @@ impl Ceilings {
     }
 }
 
+/// Whatever stands in its terminal, for nobody is there to see it.
+pub(super) fn end_unseen(work: &StartedWork, terminal: &str) {
+    work.end_unseen(terminal, |has_ended| {
+        if !has_ended {
+            log::warn!("a run that nobody sees could not be ended");
+        }
+    });
+}
+
 impl Reads {
     /// Its window was closed, or another page begins, which knows nothing of the runs this one waited for.
     pub(crate) fn page_is_gone(&self) {
-        self.pages.0.fetch_add(1, Ordering::SeqCst);
+        self.pages.one_goes();
         for terminal in self.talks.on_no_list() {
-            self.ends_after(terminal, Duration::ZERO);
-        }
-    }
-
-    /// Ends the run on a thread of its own, also where a question or words stand in its terminal: nobody sees them.
-    pub(super) fn ends_after(&self, terminal: String, most: Duration) {
-        let work = self.work.clone();
-        let ends = std::thread::Builder::new()
-            .name("unseen run".into())
-            .spawn(move || {
-                std::thread::sleep(most);
-                if !work.end_agent_of_a_panel(&terminal) {
-                    log::warn!("a run that nobody sees could not be ended");
-                }
-            });
-        if let Err(why) = ends {
-            log::warn!("nothing ends a run that nobody sees: {why}");
+            end_unseen(&self.work, &terminal);
         }
     }
 }

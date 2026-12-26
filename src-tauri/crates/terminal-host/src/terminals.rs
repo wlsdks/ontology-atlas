@@ -434,6 +434,15 @@ impl Terminals {
     /// stand in its input line, or something is open there that an end would close. `ended` is told whether it
     /// did, later and on a thread of its own, so whoever hears every terminal can ask for it.
     pub fn end_unless_in_use(&self, id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+        self.end_later(id, WhereInUse::Spared, ended);
+    }
+
+    /// The same whatever stands in the terminal, for one that nobody sees.
+    pub fn end_unseen(&self, id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+        self.end_later(id, WhereInUse::EndedToo, ended);
+    }
+
+    fn end_later(&self, id: &str, in_use: WhereInUse, ended: impl FnOnce(bool) + Send + 'static) {
         let Ok(terminal) = self.find(id) else {
             return ended(true);
         };
@@ -450,7 +459,8 @@ impl Terminals {
         let began = thread::Builder::new().name("idle terminal".into()).spawn({
             let tell = tell.clone();
             move || {
-                let is_in_use = !terminal.has_ended()
+                let is_in_use = in_use == WhereInUse::Spared
+                    && !terminal.has_ended()
                     && matches!(terminal.hand().drawn().look(), Look::Words(_) | Look::Menu);
                 if !is_in_use {
                     end_these(&[terminal]);
@@ -623,6 +633,13 @@ pub(crate) fn login_name(shell: &Path) -> OsString {
 
 /// The end rule for `terminals` together: what runs in them is listed, each terminal is closed, and
 /// each program is told to end. Returns how many still run, or None when nobody can say.
+/// What becomes of a terminal that the person is at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WhereInUse {
+    Spared,
+    EndedToo,
+}
+
 fn end_these(terminals: &[Arc<Terminal>]) -> Option<usize> {
     let running: Vec<&Arc<Terminal>> = terminals.iter().filter(|one| !one.has_ended()).collect();
     if running.is_empty() {

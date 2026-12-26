@@ -256,6 +256,14 @@ pub(crate) struct OfPanel {
     pub(crate) ends: Ends,
     pub(crate) talk: Arc<PanelTalk>,
     pub(crate) state_of_file: StateOfFile,
+    /// Of a run that nobody sees.
+    pub(crate) ceiling: Option<Ceiling>,
+}
+
+/// Ends the run whatever it does and whatever stands in its terminal.
+pub(crate) struct Ceiling {
+    pub(crate) at: Instant,
+    pub(crate) ends: Arc<dyn Fn(&str) + Send + Sync>,
 }
 
 impl OfPanel {
@@ -308,7 +316,14 @@ impl HearsTalk for OfPanel {
             // It looks again by then, where the person was at the terminal.
             return Some(now + self.talks.idle_ends_after);
         }
-        again_at
+        let Some(ceiling) = &self.ceiling else {
+            return again_at;
+        };
+        if ceiling.at <= now {
+            (ceiling.ends)(terminal);
+            return Some(now + self.talks.idle_ends_after);
+        }
+        Some(again_at.map_or(ceiling.at, |at| at.min(ceiling.at)))
     }
 
     fn forgotten(&self, terminal: &str) {
@@ -340,6 +355,7 @@ mod tests {
             talks: Arc::clone(talks),
             ends: Arc::new(ends),
             state_of_file: Arc::new(|_| None),
+            ceiling: None,
             talk: Arc::new(PanelTalk::new(
                 "/vault".into(),
                 RunKind::InTheFolder,

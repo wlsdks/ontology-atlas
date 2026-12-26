@@ -134,7 +134,7 @@ fn a_link_carries_no_write_to_a_place_it_was_not_judged_for() {
     assert!(!round.writes("notes/link.md", PAGE));
 }
 
-const COPY: &str = "---\nsource_url: https://service.example/1\n---\n\n# One\n";
+const COPY: &str = "---\nsource_url: service-page-1\n---\n\n# One\n";
 
 #[test]
 fn a_round_of_a_service_writes_over_what_a_service_wrote_and_nothing_else() {

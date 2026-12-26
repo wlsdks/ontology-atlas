@@ -12,7 +12,6 @@ use crate::claude_run::{
 use agent_talk::{SessionName, TurnLimit};
 use atlas_contract::Text;
 use confined_files::verbatim;
-use connected_code::harness_source::connected_code_folder;
 use serde_json::{Map, Value, json};
 use terminal_host::{
     Attaches, JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, Servers,
@@ -182,7 +181,7 @@ fn connected_code(asked: &TalkOpenInput) -> Option<String> {
     let bound = || {
         // The brief of a round names files of the code, wherever the map is bound to it.
         let is_a_round = matches!(asked.run, TalkRun::OfARound { .. });
-        let code = is_a_round.then(|| connected_code_folder(Path::new(folder)));
+        let code = is_a_round.then(|| crate::connected_code_folder(Path::new(folder)));
         Some(code??.to_string_lossy().into_owned())
     };
     named.or_else(bound).or_else(|| opened_project(folder))

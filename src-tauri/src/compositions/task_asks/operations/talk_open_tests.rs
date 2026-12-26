@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use turn_engine::{Hears, LineBody, TalkStanding, TalkView};
 use uuid::Uuid;
 
@@ -559,9 +559,11 @@ fn an_agent_is_not_ended_while_the_person_s_words_stand_in_its_terminal() {
 }
 
 fn unseen(desk: &PanelDesk, run: &Value) -> Value {
-    let mut asked = desk.new_talk();
-    asked["run"] = run.clone();
-    desk.opens(&asked).unwrap()["terminal"].clone()
+    let asked = desk.new_talk();
+    let run = Map::from_iter([("run".to_owned(), run.clone())]);
+    let asked: Map<_, _> = asked.as_object().unwrap().clone().into_iter().chain(run).collect();
+    let told = desk.opens(&Value::Object(asked)).unwrap();
+    told.get("terminal").cloned().unwrap()
 }
 
 /// It says nothing and asks nothing, so nothing but an end from here ends it.
@@ -606,6 +608,27 @@ fn a_page_that_goes_leaves_no_run_behind_that_no_panel_shows() {
     let round = unseen(&desk, &json!({ "kind": "of-a-round", "mayChange": "pages" }));
     assert!(desk.runs(&round));
     desk.reads.page_is_gone();
+    until("the end", || !desk.runs(&round));
+    assert!(desk.runs(&shown));
+}
+
+#[test]
+fn a_page_that_goes_while_a_run_opens_leaves_none_behind() {
+    let mut desk = that_waits_for_ever(PanelDesk::new());
+    let pages = desk.reads.pages.clone();
+    // The opening asks for Atlas's own server, and the page goes at that moment.
+    Arc::get_mut(&mut desk.reads.app).unwrap().atlas_server = Box::new(move || {
+        pages.one_goes();
+        Some("/Atlas/mcp".into())
+    });
+    let opens = |run: Value| {
+        let mut asked = desk.new_talk();
+        asked["atlasServer"] = json!({ "kind": "the-folder", "sourceRoot": null });
+        asked["run"] = run;
+        desk.opens(&asked).unwrap()["terminal"].clone()
+    };
+    let shown = opens(json!({ "kind": "in-the-folder" }));
+    let round = opens(json!({ "kind": "of-a-round", "mayChange": "pages" }));
     until("the end", || !desk.runs(&round));
     assert!(desk.runs(&shown));
 }
