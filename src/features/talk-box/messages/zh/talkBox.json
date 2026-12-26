@@ -1,0 +1,24 @@
+{
+  "label": "给 Claude Code 发消息",
+  "hint": "Enter 发送 · ⇧Enter 换行",
+  "send": "发送",
+  "sendWhenAnswered": "请先回答问题",
+  "stop": "停止",
+  "stopping": "正在停止",
+  "openTerminal": "打开终端",
+  "next": "排队中",
+  "notConfirmed": "无法确定是否送达。再次发送前请查看终端。",
+  "notSent": "没有发送。请先查看终端。",
+  "notStopped": "没有停止。请查看终端。",
+  "stopNotConfirmed": "无法确定是否已停止。请查看终端。",
+  "mayStand": "内容可能还留在终端里。请在那里发送或清除。",
+  "isBack": "内容已放回输入框。",
+  "why": {
+    "person-typed": "其间你在终端中输入了内容，所以没有发送。",
+    "asks": "Claude Code 开始提问，所以没有发送。",
+    "menu-stands": "终端中打开了菜单，所以没有发送。",
+    "line-not-found": "在终端中找不到输入行，所以没有发送。",
+    "not-there": "终端中没有显示完整的消息，所以没有发送。",
+    "gone": "Claude Code 已结束或已暂停，所以没有发送。"
+  }
+}

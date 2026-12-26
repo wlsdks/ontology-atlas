@@ -1,5 +1,5 @@
 import { ArrowUp, Square } from 'lucide-react';
-import type { KeyboardEvent, ReactNode, RefObject } from 'react';
+import type { KeyboardEvent, MouseEventHandler, ReactNode, RefObject } from 'react';
 
 import { COMPOSER_MIN_ROWS } from '@/shared/lib/agent-chat/composer-growth';
 import { firstPress } from '@/shared/lib/first-press';
@@ -98,7 +98,7 @@ export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label,
   );
 }
 
-export function ComposerStop({ label, testId, isDisabled = false, onStop }: { label: string; testId: string; isDisabled?: boolean; onStop: () => void }) {
+export function ComposerStop({ label, testId, isDisabled = false, onStop }: { label: string; testId: string; isDisabled?: boolean; onStop: MouseEventHandler<HTMLButtonElement> }) {
   return (
     <Chip size="md" tone="secondary" data-testid={testId} disabled={isDisabled} onClick={onStop}>
       <Square size={ICON_SIZE.sm} aria-hidden />

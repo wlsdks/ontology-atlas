@@ -17,7 +17,7 @@ export interface MessageBox {
 
 export const EMPTY_BOX: MessageBox = { draft: '', request: null, aside: '', isReturned: false };
 
-const together = (...parts: string[]) => parts.filter((part) => part.trim() !== '').join('\n\n');
+export const together = (...parts: string[]) => parts.filter((part) => part.trim() !== '').join('\n\n');
 
 /** What the person wrote into a request: their lines, less the line of the request they wrote on to. */
 function wordsAddedTo(lead: string, draft: string): string {

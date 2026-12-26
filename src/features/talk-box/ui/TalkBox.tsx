@@ -1,0 +1,108 @@
+import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useTranslations } from 'use-intl';
+
+import type { TalkView } from '@/shared/contract/task-asks';
+import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
+import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
+import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
+import { ComposerHint, ComposerSend, ComposerStop, ComposerText } from '@/shared/ui/agent-dock/chat-composer';
+
+import type { BoxNotice } from '../model/talk-boxes';
+import { OpenTerminal } from './OpenTerminal';
+import type { TalkBoxHandle } from './use-talk-box';
+
+/** Refusals that nothing but a look in the terminal helps. */
+const HELPED_IN_TERMINAL = ['talk-send-half-typed', 'talk-send-line-not-found', 'talk-send-menu-stands', 'talk-send-no-talk', 'talk-send-not-heard', 'talk-stop-menu-stands', 'talk-stop-no-talk'];
+const KNOWN = /^talk-(send|stop)-/;
+
+const needsTerminal = (notice: BoxNotice): boolean =>
+  notice.is === 'stop-not-told' || (notice.is === 'refused' && (HELPED_IN_TERMINAL.includes(notice.code) || !KNOWN.test(notice.code)));
+
+function useNoticeWords(): (notice: BoxNotice) => string {
+  const t = useTranslations('talkBox');
+  const sentenceOf = useFailureSentence();
+  return (notice) => {
+    switch (notice.is) {
+      case 'returned': return `${t(`why.${notice.why}`)} ${t('isBack')}`;
+      case 'stop-not-told': return t('stopNotConfirmed');
+      case 'refused': return sentenceOf(notice.code, t(notice.what === 'send' ? 'notSent' : 'notStopped')).sentence;
+    }
+  };
+}
+
+export interface TalkBoxProps {
+  box: TalkBoxHandle;
+  view: Pick<TalkView, 'stands' | 'stopping'>;
+  /** A question of the agent waits for the person here, so neither Send nor Stop acts. */
+  isAsked: boolean;
+  inputRef: RefObject<HTMLTextAreaElement | null>;
+  /** The box grows to a share of its height. */
+  panelRef: RefObject<HTMLElement | null>;
+}
+
+/** Where the person writes to the agent of a terminal, and stops it. */
+export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, panelRef }: TalkBoxProps) {
+  const t = useTranslations('talkBox');
+  const wordsOf = useNoticeWords();
+  const mirrorRef = useRef<HTMLTextAreaElement>(null);
+  const [isFocused, setIsFocused] = useState(false);
+  const { draft, isStopping: isStopSent, notice: ownNotice } = box.state;
+  useComposerSizing({ draft, inputRef, mirrorRef, panelRef, composerFocusRequest: 0 });
+
+  const isHeld = isAsked || stands === 'asks' || stands === 'asks-elsewhere';
+  const isWorking = stands === 'works';
+  const isStopping = isStopSent || stopping === 'asked';
+  const isEmpty = draft.trim() === '';
+  const notice = ownNotice ?? (stopping === 'not-told' ? { is: 'stop-not-told' as const } : null);
+
+  const send = () => {
+    if (isEmpty || isHeld) return;
+    box.send();
+    inputRef.current?.focus({ preventScroll: true });
+  };
+  const stop = () => {
+    if (isStopping || isHeld) return;
+    box.stop();
+    inputRef.current?.focus({ preventScroll: true });
+  };
+  const takesKey = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    if (event.key !== 'Escape') return false;
+    if (isImeComposing(event)) return true;
+    if (!isWorking || isHeld || event.defaultPrevented) return false;
+    event.preventDefault();
+    if (!event.repeat) stop();
+    return true;
+  };
+
+  return (
+    <div data-testid="talk-box" className={CHAT_COMPOSER_CARD_CLASS}>
+      {isFocused && draft === '' ? <ComposerHint testId="talk-box-hint">{t('hint')}</ComposerHint> : null}
+      <ComposerText
+        inputRef={inputRef}
+        mirrorRef={mirrorRef}
+        mirrorTestId="talk-box-mirror"
+        testId="talk-box-text"
+        label={t('label')}
+        placeholder={t('label')}
+        text={draft}
+        onWrite={box.write}
+        isFocused={isFocused}
+        onFocusChange={setIsFocused}
+        takesKey={takesKey}
+        onSubmit={send}
+      />
+      <div className="mt-2 flex min-w-0 items-center justify-end gap-2">
+        <div role="status" className="flex min-w-0 flex-1 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
+          {notice ? <p data-testid="talk-box-notice" className="min-w-0 break-keep">{wordsOf(notice)}</p> : null}
+          {notice && needsTerminal(notice) ? <OpenTerminal onPress={box.openTerminal} /> : null}
+        </div>
+        <span className="flex flex-none items-center gap-1">
+          {/* A second press of the click that sent stands over Stop as the turn begins. */}
+          {isWorking ? <ComposerStop label={t(isStopping ? 'stopping' : 'stop')} testId="talk-box-stop" isDisabled={isStopping || isHeld} onStop={({ detail }) => { if (detail <= 1) stop(); }} /> : null}
+          {isWorking && isEmpty ? null : <ComposerSend label={t('send')} hint={t(isHeld ? 'sendWhenAnswered' : 'send')} testId="talk-box-send" isDisabled={isEmpty || isHeld} onSend={send} />}
+        </span>
+      </div>
+    </div>
+  );
+}
