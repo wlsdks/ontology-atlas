@@ -57,7 +57,7 @@ const onlyAnswers: Rule = { turnReadOnly: () => true };
 
 beforeEach(() => {
   rule.verdict = APPLIES;
-  document.judge.mockReset();
+  document.judge.mockReset().mockResolvedValue({ refused: [] });
 });
 afterEach(() => {
   cleanup();
@@ -77,7 +77,7 @@ describe('a screen’s own rule over the talk', () => {
   });
 
   it('refuses a document of the organization that does not fit, before any screen’s rule', async () => {
-    document.judge.mockResolvedValue({ ok: false, problems: [{ code: 'mine-changed', detail: '' }] });
+    document.judge.mockResolvedValue({ refused: [{ code: 'mine-changed', detail: '' }] });
     const { talk } = await working({ autoDecide: () => 'organization/people/a.md' });
     await act(async () => talk.ask('a1', write('organization/people/a.md')));
     await waitFor(() => expect(document.judge).toHaveBeenCalled());
