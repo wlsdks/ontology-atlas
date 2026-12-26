@@ -817,8 +817,9 @@ export async function installDesktopRailRuntime(
       const calls: { command: string; at: number; view?: number; asks?: string; args?: { relativePath?: string } }[] = [];
       (window as unknown as { __nativeCalls: typeof calls }).__nativeCalls = calls;
 
-      /** What the page told Rust about quitting: whether words are held, and each answer. */
+      /** What the page told Rust about quitting: each change in whether words are held, and each answer. The same message carries what a closed window needs, so it also comes with neither. */
       const quitMessages: unknown[] = [];
+      let toldHeld = false;
       (window as unknown as { __quitMessages: unknown[] }).__quitMessages = quitMessages;
 
       const relative = (value: unknown): string =>
@@ -1579,8 +1580,11 @@ export async function installDesktopRailRuntime(
           case "work_status_set_agent_sessions_read":
             return slow(null);
           case "quit_words_held":
+            if (args.held !== toldHeld) quitMessages.push(args.held);
+            toldHeld = args.held === true;
+            return slow(null);
           case "quit_question_answered":
-            quitMessages.push(args.held ?? args.answer);
+            quitMessages.push(args.answer);
             return slow(null);
           default:
             return null;
