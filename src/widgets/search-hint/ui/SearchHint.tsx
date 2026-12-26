@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 import { ChevronDown, ListTree, Map as MapIcon, Search } from 'lucide-react';
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { cn } from '@/shared/lib/cn';
 import { ChromeDivider, ChromeGroup, ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
@@ -47,9 +48,6 @@ interface Props {
   mapHasNoConcepts?: boolean;
 }
 
-const subscribe = () => () => {};
-const getIsMac = () => /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const getIsMacServer = () => false;
 const ARRANGE_FEEDBACK_MS = 950;
 
 /**
@@ -80,7 +78,6 @@ export function SearchHint({
 }: Props) {
   const t = useTranslations('searchWidgets.hint');
   const tControls = useTranslations('topology.controls');
-  const isMac = useSyncExternalStore(subscribe, getIsMac, getIsMacServer);
   const currentView = useMapView();
   const view3d = currentView === 'neural';
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
@@ -147,7 +144,7 @@ export function SearchHint({
                 onClick={onOpenSearch}
                 data-testid="topology-concept-search"
                 icon={<Search aria-hidden />}
-                kbd={isMac ? '⌘K' : 'CtrlK'}
+                kbd={`${commandKey()}K`}
                 // The cap stands at the field's end; the field widens with the window from `xl` while the toolbar
                 // folds nothing, unless a panel crowds the bar.
                 className={cn(

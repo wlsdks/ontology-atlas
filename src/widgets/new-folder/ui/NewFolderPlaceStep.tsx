@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent, type KeyboardEvent } from '
 import { FolderOpen, House } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useRovingRadioGroup } from '@/shared/lib/keyboard/use-roving-radio-group';
@@ -26,10 +27,6 @@ const PLACE_ROW = {
   home: { Icon: House, testId: 'first-run-just-start' },
   choose: { Icon: FolderOpen, testId: 'first-run-create' },
 } as const;
-
-function applePlatform(): boolean {
-  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
-}
 
 /**
  * FDE's and Empty's creation step: one sentence on what is made, the files it writes (unless the
@@ -188,7 +185,7 @@ export function NewFolderPlaceStep({
       <Button type="submit" busy={busy} busyLabel={t(flow.scaffolding && !flow.homeBusy ? 'scaffolding' : 'homeBusy')} disabled={problem !== null} data-testid="new-folder-create" className="w-full justify-center gap-2">
         {createLabel}
         <kbd className="inline-grid h-5 min-w-5 place-items-center rounded-micro border border-current px-1 font-mono text-caption leading-caption opacity-70">
-          {applePlatform() ? '⌘↩' : 'Ctrl ↩'}
+          {commandKey()}↩
         </kbd>
       </Button>
     </form>

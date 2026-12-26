@@ -7,7 +7,7 @@
     "openTreeAriaLabel": "打开文档列表",
     "openTreeTitle": "文档列表",
     "title": "本体",
-    "paletteTooltip": "搜索 · 命令 · 标签（⌘K）",
+    "paletteTooltip": "搜索 · 命令 · 标签（{commandKey}K）",
     "paletteAriaLabel": "打开面板（搜索 · 命令 · 标签）",
     "contractToggleLabel": "文件夹检查",
     "contractToggleHide": "关闭文件夹检查",
