@@ -744,7 +744,7 @@ describe('vault server: says it is plugged in only when it is', () => {
     ]);
     const meta = params._meta as { systemPrompt?: { append?: string } } | undefined;
     const append = meta?.systemPrompt?.append ?? '';
-    expect(append).toContain('atlas-vault');
+    expect(append).toContain("Atlas's own MCP server");
     // The language of the screen travels with it, since a turn started by a button is English text.
     expect(append).toContain('Answer in Korean');
     /*
@@ -792,7 +792,7 @@ describe('vault server: says it is plugged in only when it is', () => {
     const call = bridge.sent.find((m) => m.method === 'session/new');
     const params = call?.params as Record<string, unknown>;
     const meta = params._meta as { systemPrompt?: { append?: string } } | undefined;
-    expect(meta?.systemPrompt?.append).not.toContain('atlas-vault');
+    expect(meta?.systemPrompt?.append).not.toContain("Atlas's own MCP server");
     expect(meta?.systemPrompt?.append).not.toContain('follow the construction card');
     // The remaining rules (write the why, do not leave the folder) stay as they are.
     expect(meta?.systemPrompt?.append).toContain('`why`');
@@ -840,7 +840,7 @@ describe('vault server: says it is plugged in only when it is', () => {
       },
     ]);
     const meta = params._meta as { systemPrompt?: { append?: string } } | undefined;
-    expect(meta?.systemPrompt?.append).not.toContain('atlas-vault');
+    expect(meta?.systemPrompt?.append).not.toContain("Atlas's own MCP server");
 
     await act(async () => {
       await result.current.stop();
@@ -873,7 +873,7 @@ describe('vault server: says it is plugged in only when it is', () => {
       'linear',
     ]);
     const meta = params._meta as { systemPrompt?: { append?: string } } | undefined;
-    expect(meta?.systemPrompt?.append).toContain('atlas-vault');
+    expect(meta?.systemPrompt?.append).toContain("Atlas's own MCP server");
 
     await act(async () => {
       await result.current.stop();

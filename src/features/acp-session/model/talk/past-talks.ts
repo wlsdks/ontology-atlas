@@ -11,6 +11,7 @@ export interface PastTalk {
   id: string;
   /** Its last opening, by which it goes on. */
   opened: string;
+  lastTurn: string | null;
   folder: string;
   runtimeId: string;
   events: readonly AcpEvent[];

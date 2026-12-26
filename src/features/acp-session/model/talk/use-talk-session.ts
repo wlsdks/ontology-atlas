@@ -36,11 +36,11 @@ import type { StaysFor, UseAcpSessionOptions, UseSession } from '../use-acp-sess
 import { endedReceipt } from '../work-receipts/work-receipt';
 import { answersAll, CHOSEN, REFUSE, requestOf } from './ask-of-talk';
 import { pastTalks } from './past-talks';
-import { isPlanStep, planEntriesOf, readsDetail, rowOf, withRow } from './rows-of-talk';
+import { isPlanStep, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withRow } from './rows-of-talk';
 import type { SessionTalk } from './session-talk';
 import { answerOf, needsTerminalOf, openFailure, turnSince } from './standing-of-talk';
 import { createTalkLink, type TalkLink } from './talk-link';
-import type { TalkOpening, TalkWire } from './talk-contract';
+import type { TalkWire } from './talk-contract';
 
 /** After this long without a word, Claude Code most likely asks its first question, which only its terminal shows. */
 export const LONG_UNHEARD_MS = 6_000;
@@ -180,9 +180,9 @@ export function useTalkSession({
   const keepPast = useCallback(() => {
     const [id, opened] = [sessionIdRef.current, goesOnRef.current];
     if (id === null || opened === null || vaultRoot === null) return;
-    pastTalks.keep({ id, opened, folder: vaultRoot, runtimeId, events: eventsRef.current, updatedAt: new Date().toISOString(), standsApart: latest.current.standsApart });
+    pastTalks.keep({ id, opened, lastTurn: link().lastTurn(), folder: vaultRoot, runtimeId, events: eventsRef.current, updatedAt: new Date().toISOString(), standsApart: latest.current.standsApart });
     setSessions(pastTalks.listed(vaultRoot, runtimeId));
-  }, [eventsRef, latest, runtimeId, vaultRoot]);
+  }, [eventsRef, latest, link, runtimeId, vaultRoot]);
 
   const finishTurn = useCallback((outcome: AcpTurnCompletion['outcome'], stopReason: string | null) => {
     const active = activeTurnRef.current;
@@ -415,7 +415,9 @@ export function useTalkSession({
     const request: AcpPermissionRequest = lostAnswers > 0 && !read.onlyPerson ? { ...read, onlyPerson: 'cut' } : read;
     const { mcpServers: servers } = latest.current;
     const isOver = () => question.signal.aborted;
-    const isCancelled = () => activeTurnRef.current?.cancelRequested === true;
+    const [generation, turn] = [generationRef.current, activeTurnRef.current];
+    // Stop, another conversation or a turn that is over: nobody is left who could let it pass.
+    const isCancelled = () => generationRef.current !== generation || activeTurnRef.current !== turn || turn?.cancelRequested === true;
     const decide = async (): Promise<string | null> => {
       await startingPointRef.current;
       if (isCancelled()) return null;
@@ -488,6 +490,7 @@ export function useTalkSession({
   }, [approvalSettleMs, beginUnsentTurn, emitWorkReceipt, latest, link, push, rememberChoices, runtimeId, setApprovedOntologyWriteTracked, vaultRoot, wire]);
   const take = useCallback((view: TalkView, change: TalkChange | null) => {
     noteMode(view);
+    if (view.hasUnheardPast && !eventsRef.current.some(({ id }) => id === UNHEARD_PAST.id)) updateEvents((rows) => [UNHEARD_PAST, ...rows]);
     const askCame = (ask: OpenAsk) => {
       if (ask.answerable === 'here' && !questionsRef.current.has(ask.id)) askRef.current(view, ask, 0);
     };
@@ -518,16 +521,17 @@ export function useTalkSession({
     }
     if (change?.kind === 'heard' || change?.kind === 'sending-became') noteTurnUpdate(statusRef.current === 'thinking' ? Date.now() : null);
     const active = activeTurnRef.current;
-    if (active?.own && turnSince(view, ownSinceRef.current).kind !== 'goes-on') {
-      const became = turnSince(view, ownSinceRef.current);
+    const became = turnSince(view, ownSinceRef.current);
+    if (active?.own && became.kind !== 'goes-on') {
       void Promise.allSettled(detailsRef.current.values()).then(() => {
         if (activeTurnRef.current !== active) return;
         if (became.kind === 'over' && became.stopReason === 'end_turn') endOwnTurn(turnSession);
         else {
-          finishTurn(became.kind === 'failed' ? 'failed' : 'cancelled', became.kind === 'over' ? became.stopReason : null);
+          const error = became.kind === 'over' ? null : became.error;
+          finishTurn(error === null ? 'cancelled' : 'failed', became.kind === 'over' ? became.stopReason : null);
           noteTurnUpdate(null);
-          if (became.kind === 'failed') failTurn(became.error);
-          setStatusTracked(became.kind === 'failed' ? 'error' : 'ready');
+          if (error !== null) failTurn(error);
+          setStatusTracked(error === null ? 'ready' : 'error');
         }
       });
     }
@@ -535,7 +539,7 @@ export function useTalkSession({
     if (view.stands === 'ended' && activeTurnRef.current === null) void endTerminal().then(restingMode);
     if (change?.kind !== 'grew') setTalkView((previous) => (previous && previous.hears === view.hears && previous.stands === view.stands && previous.sending === view.sending && previous.stopping === view.stopping && previous.asks === view.asks ? previous : view));
     listenersRef.current.forEach((listener) => listener());
-  }, [endTerminal, failTurn, finishTurn, noteMode, noteTurnUpdate, restingMode, setStatusTracked, takeLine, turnSession]);
+  }, [endTerminal, eventsRef, failTurn, finishTurn, noteMode, noteTurnUpdate, restingMode, setStatusTracked, takeLine, turnSession, updateEvents]);
 
   const open = useCallback(async (text: string): Promise<void> => {
     const { mcpServers: servers, readMoreServers: readMore, systemPromptAppendix: appendix, locale: language } = latest.current;
@@ -554,7 +558,7 @@ export function useTalkSession({
     goesOnRef.current = id;
     setTerminal(opened.terminal);
     setIsLongUnheard(false);
-  }, [fixId, latest, link, push, vaultRoot]);
+  }, [fixId, latest, link, vaultRoot]);
 
   const prompt = useCallback<TurnClient['prompt']>(async (_session, blocks) => {
     const text = blocks.map((block) => block.text).join('\n\n');
@@ -564,6 +568,7 @@ export function useTalkSession({
     const sent = { text, hasRow: true };
     unheardRef.current.push(sent);
     const since = link().lastTurn();
+    const goneOnFrom = goesOnRef.current;
     if (link().terminal() === null) {
       const opening = open(text);
       openingRef.current = opening.catch(NOTHING);
@@ -586,9 +591,18 @@ export function useTalkSession({
     const became = await link().untilOver(since);
     // A step's end may still be on its way to its row, and whoever reads the turn reads the rows.
     await Promise.allSettled(detailsRef.current.values());
+    if (generationRef.current !== generation) return { stopReason: 'cancelled' };
+    if (link().isOver()) {
+      await endTerminal();
+      restingMode();
+    }
+    if (became.kind === 'not-begun') {
+      goesOnRef.current = goneOnFrom;
+      throw new NotSent(became.error);
+    }
     if (became.kind === 'failed') throw new Error(became.error);
     return { stopReason: became.stopReason };
-  }, [eventsRef, link, open, wire]);
+  }, [endTerminal, eventsRef, link, open, restingMode, wire]);
 
   const start = useCallback(async () => {
     if (vaultRoot === null || disposedRef.current || latest.current.folderHeld || statusRef.current !== 'idle') return;
@@ -602,12 +616,13 @@ export function useTalkSession({
       if (!past) pastTalks.hold(id);
       sessionIdRef.current = id;
       goesOnRef.current = past?.opened ?? null;
+      link().takesUp(past?.lastTurn ?? null);
       if (past) updateEvents(() => withEndedEarlyMarks(id, past.events));
       else if (first !== null && !wantsLatest) push({ kind: 'notice', id: nextEventId(), text: 'not-reopened' });
       setSessions(pastTalks.listed(vaultRoot, runtimeId));
     }
     setStatusTracked('ready');
-  }, [latest, push, runtimeId, setStatusTracked, updateEvents, vaultRoot]);
+  }, [latest, link, push, runtimeId, setStatusTracked, updateEvents, vaultRoot]);
 
   const leftRunning = useCallback(async (): Promise<boolean | null> => {
     if (link().terminal() === null) return false;

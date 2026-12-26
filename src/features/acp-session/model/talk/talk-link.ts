@@ -22,6 +22,7 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
   let close: (() => void) | null = null;
   let waiting: { since: string | null; resolve: (became: OverTurn) => void } | null = null;
   let isHeld = false;
+  let lastTurn: string | null = null;
   let untold: (TalkView | TalkChange)[] = [];
 
   const settle = () => {
@@ -41,6 +42,7 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
       view = change === null ? (next as TalkView) : taken(view!, change);
       onHeard(view, change);
       settle();
+      lastTurn = view?.turns.at(-1)?.id ?? lastTurn;
     }
   };
   const forget = () => {
@@ -58,7 +60,13 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
   return {
     terminal: () => terminal,
     view: () => view,
-    lastTurn: () => view?.turns.at(-1)?.id ?? null,
+    /** Also after its terminal ended: the one that goes on tells the same turns first. */
+    lastTurn: () => lastTurn,
+    /** Another conversation begins here, or one goes on whose last turn was `turn`. */
+    takesUp(turn: string | null) {
+      lastTurn = turn;
+    },
+    isOver: () => view !== null && (view.stands === 'ended' || view.notBegun !== null),
     async open(opening: TalkOpening): Promise<TalkOpened> {
       const opened = await wire.open(opening);
       if (opened.kind !== 'opened') return opened;

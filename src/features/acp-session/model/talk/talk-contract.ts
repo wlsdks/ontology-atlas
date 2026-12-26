@@ -1,13 +1,12 @@
 import type { Acts } from '@/shared/lib/atlas-client/call';
-import type { GivenAnswer, KeptDetail, SaidToAnswer, TalkChange, TalkMode, TalkRun, TalkSent, TalkView } from '@/shared/contract/task-asks';
+import type { GivenAnswer, KeptDetail, SaidToAnswer, TalkChange, TalkConversation, TalkMode, TalkRun, TalkSent, TalkView } from '@/shared/contract/task-asks';
 
 /** What a panel opens a conversation with. */
 export interface TalkOpening {
   /** The page's own, a UUID: the same one opens once. */
   id: string;
   folder: string;
-  /** `opened` is the id of the last opening of the conversation that goes on. */
-  conversation: { kind: 'new' } | { kind: 'goes-on'; opened: string };
+  conversation: TalkConversation;
   message: string;
   instructions: string;
   /** As every panel lists them for its agent: Atlas's own by its name, and the connectors. */
@@ -16,8 +15,10 @@ export interface TalkOpening {
   run: TalkRun;
 }
 
-export const CANNOT_GO_ON = 'talk-open-cannot-go-on';
-export type OpenRefusal = Acts['talk_open']['code'] | typeof CANNOT_GO_ON;
+export type OpenRefusal = Acts['talk_open']['code'];
+
+/** Claude Code cannot go on with the conversation, so only a new one helps. */
+export const CANNOT_GO_ON = 'talk-open-cannot-go-on' satisfies OpenRefusal;
 
 export type TalkOpened =
   | { kind: 'opened'; terminal: string }

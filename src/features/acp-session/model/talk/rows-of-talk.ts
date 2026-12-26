@@ -76,6 +76,9 @@ export function rowOf({ id, body }: TalkLine, read: RowsRead): AcpEvent | null {
   }
 }
 
+/** Says that the oldest lines are gone, above all that are here. */
+export const UNHEARD_PAST: AcpEvent = { kind: 'notice', id: 'talk-unheard-past', text: 'talk-unheard-past' };
+
 /** `rows` with `row` in the place of the one it changed, before the row `before`, or at the end. */
 export function withRow(rows: readonly AcpEvent[], row: AcpEvent, before: string | null = null): AcpEvent[] {
   const at = rows.findLastIndex(({ id }) => id === row.id);

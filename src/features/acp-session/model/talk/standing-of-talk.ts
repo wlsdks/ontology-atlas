@@ -1,7 +1,8 @@
-import type { FailedBy, GivenAnswer, TalkTurn, TalkView } from '@/shared/contract/task-asks';
+import type { FailedBy, GivenAnswer, TalkTurn, TalkView, WhyNotBegun } from '@/shared/contract/task-asks';
 
 import { AGENT_EXITED } from '../trouble/acp-trouble';
 import { ALLOW_ONCE, CHOSEN } from './ask-of-talk';
+import { CANNOT_GO_ON } from './talk-contract';
 
 /** In words the panel's own reading of a trouble knows (`readAcpTrouble`), which also stand under Details. */
 const WORDS_OF_FAILURE: Readonly<Record<FailedBy, string>> = {
@@ -23,11 +24,15 @@ export const wordsOfFailure = (by: FailedBy): string => WORDS_OF_FAILURE[by];
 export const OPEN_FAILED = 'talk-open:';
 export const openFailure = (why: string): string => `${OPEN_FAILED}${why}`;
 
-export type TurnBecame = { kind: 'goes-on' } | { kind: 'over'; stopReason: 'end_turn' | 'cancelled' | 'not_told' } | { kind: 'failed'; error: string };
+/** The error of a terminal in which no agent came to run. */
+export const notBegunFailure = (why: WhyNotBegun): string => openFailure(why === 'did-not-go-on' ? CANNOT_GO_ON : `not-begun-${why}`);
+
+/** `not-begun`: no agent ran, so what it was to be told went to nobody. */
+export type TurnBecame = { kind: 'goes-on' } | { kind: 'not-begun'; error: string } | { kind: 'over'; stopReason: 'end_turn' | 'cancelled' | 'not_told' } | { kind: 'failed'; error: string };
 
 /** How the turn that began after `since` stands. `null` for `since`: nothing had been said before it. */
-export function turnSince({ turns, stands, notBegun }: Pick<TalkView, 'turns' | 'stands' | 'notBegun'>, since: string | null): TurnBecame {
-  if (notBegun !== null) return { kind: 'failed', error: openFailure(`not-begun-${notBegun}`) };
+export function turnSince({ turns, stands, notBegun, hears }: Pick<TalkView, 'turns' | 'stands' | 'notBegun' | 'hears'>, since: string | null): TurnBecame {
+  if (notBegun !== null) return { kind: 'not-begun', error: notBegunFailure(notBegun) };
   const last = turns.at(-1);
   const own: TalkTurn | null = last && last.id !== since ? last : null;
   const { ended } = own ?? {};
@@ -36,16 +41,18 @@ export function turnSince({ turns, stands, notBegun }: Pick<TalkView, 'turns' | 
     case 'stopped': return { kind: 'over', stopReason: 'cancelled' };
     case 'failed': return { kind: 'failed', error: wordsOfFailure(ended.by) };
     case 'not-told': return { kind: 'over', stopReason: 'not_told' };
-    case undefined: return stands === 'ended' ? { kind: 'failed', error: AGENT_EXITED } : { kind: 'goes-on' };
+    // Its terminal shows how it goes on, and nothing else ever will.
+    case undefined: return hears === 'no-more' ? { kind: 'over', stopReason: 'not_told' } : stands === 'ended' ? { kind: 'failed', error: AGENT_EXITED } : { kind: 'goes-on' };
   }
 }
 
 /** What only the terminal can ask: its first questions, or one whose answer the page cannot give. */
-export type NeedsTerminal = 'first' | 'asks' | 'unread' | null;
+export type NeedsTerminal = 'first' | 'asks' | 'unread' | 'no-more' | null;
 
 export function needsTerminalOf({ hears, stands, asks, notBegun }: Pick<TalkView, 'hears' | 'stands' | 'asks' | 'notBegun'>, isLongUnheard: boolean): NeedsTerminal {
   if (stands === 'ended' || notBegun !== null) return null;
   if (hears === 'unreadable') return 'unread';
+  if (hears === 'no-more') return 'no-more';
   if (hears === 'not-yet') return isLongUnheard ? 'first' : null;
   return stands === 'asks-elsewhere' || asks.some(({ answerable }) => answerable === 'elsewhere') ? 'asks' : null;
 }
