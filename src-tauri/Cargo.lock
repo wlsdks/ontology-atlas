@@ -3914,6 +3914,8 @@ dependencies = [
  "futures-util",
  "libc",
  "machine-calls",
+ "objc2-core-foundation",
+ "objc2-security",
  "rustix",
  "tempfile",
  "tokio",
