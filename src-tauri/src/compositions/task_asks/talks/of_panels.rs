@@ -89,6 +89,28 @@ impl HeldTalks {
         })
     }
 
+    /// Whether the agent has nothing to do. No message goes to it then until it ended or [did not](Self::stays).
+    pub(crate) fn begins_to_leave(&self, terminal: &str) -> bool {
+        let mut held = self.held();
+        let mut talks = held.iter_mut();
+        let of = talks.find(|(of, _)| of.terminal == terminal);
+        of.is_some_and(|(_, one)| {
+            let is_idle = one.talk.is_at_rest() && one.pause.messages_on_their_way == 0;
+            one.pause.is_ending |= is_idle;
+            is_idle
+        })
+    }
+
+    pub(crate) fn stays(&self, terminal: &str) {
+        let of = {
+            let held = self.held();
+            held.keys().find(|of| of.terminal == terminal).cloned()
+        };
+        if let Some(of) = of {
+            self.did_not_end(&of);
+        }
+    }
+
     /// A message with this limit is on its way to the agent of the terminal.
     pub(crate) fn takes_message(&self, terminal: &str, limit: TurnLimit) {
         let held = self.held();

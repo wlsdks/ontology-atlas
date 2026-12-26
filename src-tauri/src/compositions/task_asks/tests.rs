@@ -81,7 +81,7 @@ for my $out (@asked) {
 
 pub(crate) struct Desk {
     root: TestFolder,
-    host: Terminals,
+    pub(super) host: Terminals,
     pub(crate) reads: Reads,
 }
 

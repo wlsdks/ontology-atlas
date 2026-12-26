@@ -168,6 +168,29 @@ pub(crate) fn agent_node_serves(
         .map(|agent| agent.id.clone())
 }
 
+/// The program of an agent that Atlas installed. One the person installed is never this.
+#[derive(Debug, PartialEq, Eq)]
+pub struct InstalledByAtlas {
+    pub command: String,
+    /// Its files are in one of these, as the system names them.
+    pub folders: Vec<PathBuf>,
+}
+
+impl InstalledByAtlas {
+    /// `None` where Atlas installed none.
+    pub fn find(runtime_id: &str, app_data: &Path) -> Option<Self> {
+        let name = package_name(runtime_id)?;
+        let packages = module_folders(&cli::managed_cli_prefix(app_data)).map(|one| one.join(name));
+        let folders: Vec<_> = packages
+            .iter()
+            .filter_map(|package| package.canonicalize().ok())
+            .collect();
+        (!folders.is_empty()).then_some(())?;
+        let command = listed_agent(runtime_id)?.command()?.to_owned();
+        Some(Self { command, folders })
+    }
+}
+
 fn package_name(runtime_id: &str) -> Option<&'static str> {
     let package = cli::installable_package(runtime_id)?;
     Some(package.rsplit_once('@').map_or(package, |(name, _)| name))

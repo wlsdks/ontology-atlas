@@ -19,6 +19,9 @@ pub(crate) mod panel_run;
 mod panels;
 mod program_of_talk;
 pub(crate) mod reads;
+pub(crate) mod removal;
+#[cfg(all(test, target_os = "macos"))]
+mod removal_tests;
 mod round_judge;
 mod service_tool;
 mod talks;

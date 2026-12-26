@@ -187,7 +187,10 @@ the folder by its last two names; while any agent is being installed it deletes 
 that agent. It ends idle chats and a waiting browser sign-in itself, with every process that
 sign-in started, waits for a chat that is just looking for its programs, and no install, chat or
 sign-in begins until it is over
-(`src-tauri/crates/agent-setup/src/install/clearing.rs`). What it did, a Node.js that stayed included, stands in the row's
+(`src-tauri/crates/agent-setup/src/install/clearing.rs`). An agent in one of Atlas's terminals, of a panel, a fix, a round
+or a started task, counts as such a chat where a program Atlas installed runs in that terminal; while its terminal still
+starts, it counts as well, since what it will run on is not known yet, and words of the person's in its input line keep it as work
+does. One on the person's own `claude` or `codex` goes on, and so does what they start themselves in a plain terminal. What it did, a Node.js that stayed included, stands in the row's
 place until the person leaves the page, and the connection check made before it goes, also when Remove stopped partway. Deleting the app deletes none of this, except on Windows
 when Delete the application data is ticked in the uninstaller. Installing Atlas again brings Remove back, because it reads what is on the disk.
 

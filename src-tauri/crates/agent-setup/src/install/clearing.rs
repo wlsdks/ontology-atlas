@@ -46,7 +46,13 @@ pub struct BusyChat {
 }
 
 /// Finds the app's conversations.
-pub struct ChatsOfTheApp(pub for<'a> fn(&'a tauri::AppHandle) -> &'a dyn Chats);
+pub struct ChatsOfTheApp(pub for<'a> fn(&'a tauri::AppHandle) -> Box<dyn Chats + 'a>);
+
+impl ChatsOfTheApp {
+    fn find(app: &tauri::AppHandle) -> Box<dyn Chats + '_> {
+        (app.state::<Self>().inner().0)(app)
+    }
+}
 
 /// What the page is told about a press that did not finish.
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
@@ -84,9 +90,9 @@ struct Users<'a> {
 }
 
 impl<'a> Users<'a> {
-    fn of(app: &'a tauri::AppHandle) -> Self {
+    fn of(app: &'a tauri::AppHandle, chats: &'a dyn Chats) -> Self {
         Self {
-            chats: (app.state::<ChatsOfTheApp>().inner().0)(app),
+            chats,
             setups: app.state::<SetupJobs>().inner(),
             fetches: app.state::<AdapterFetches>().inner(),
         }
@@ -156,8 +162,9 @@ pub fn acp_reset_connection(
         let ctx = doctor_context(&app, &runtime_id).map_err(failed)?;
         let chats_ended = match isolation::isolation_for(&runtime_id) {
             Some(spec) => {
+                let chats = ChatsOfTheApp::find(&app);
                 let ((), chats_ended) = once_nothing_runs(
-                    Users::of(&app),
+                    Users::of(&app, chats.as_ref()),
                     &runtime_id,
                     &spec.dir(&ctx.app_data_dir),
                     || doctor::reset_connection(&ctx.borrow(), PASSWORD_DIALOG_TIME),
@@ -185,8 +192,9 @@ pub fn acp_setup_remove(app: tauri::AppHandle, runtime_id: String) -> Result<Rem
             detail: format!("app-data-dir-unavailable:{err}"),
         })?;
         let (home, path_env) = (home_dir(), std::env::var_os("PATH"));
+        let chats = ChatsOfTheApp::find(&app);
         let (node_kept, chats_ended) = once_nothing_runs(
-            Users::of(&app),
+            Users::of(&app, chats.as_ref()),
             &runtime_id,
             &agent_folder(&app_data, &runtime_id),
             || {

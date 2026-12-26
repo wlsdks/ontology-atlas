@@ -642,6 +642,62 @@ fn remove_takes_what_an_unfinished_install_left() {
     assert!(!computer.atlas_installed());
 }
 
+/// Nor is it told as one that Atlas installed, on which a conversation would have to end.
+#[test]
+fn no_program_of_the_person_s_is_deleted_by_remove() {
+    for (runtime, command, package) in [
+        ("claude-acp", "claude", "@anthropic-ai/claude-code"),
+        ("codex-acp", "codex", "@openai/codex"),
+    ] {
+        let computer = Computer::new();
+        let app = &computer.app_data;
+        let theirs = [
+            computer.home.join(".local/bin").join(command),
+            computer
+                .home
+                .join(".local/lib/node_modules")
+                .join(package)
+                .join("cli.js"),
+            computer.home.join(format!(".{command}/sign-in")),
+        ];
+        for file in &theirs {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, b"theirs").unwrap();
+        }
+        let remove = || {
+            computer.with_probe(|probe, path_env| {
+                let wait = std::time::Duration::from_secs(3);
+                remove::remove_setup(
+                    runtime,
+                    Some(&computer.home),
+                    Some(path_env),
+                    app,
+                    probe,
+                    wait,
+                )
+            })
+        };
+        assert_eq!(remove::InstalledByAtlas::find(runtime, app), None);
+        let installed = npm_modules(app).join(package);
+        std::fs::create_dir_all(&installed).unwrap();
+        let found = remove::InstalledByAtlas::find(runtime, app).unwrap();
+        assert_eq!(found.command, command);
+        assert_eq!(found.folders, [installed.canonicalize().unwrap()]);
+        // Remove is refused whole for an agent whose sign-in is only the person's.
+        let is_removed = agent_programs::signs_in_atlas(runtime);
+        assert_eq!(remove().is_ok(), is_removed);
+        assert_eq!(installed.exists(), !is_removed);
+        for file in &theirs {
+            assert_eq!(
+                std::fs::read(file).unwrap(),
+                b"theirs",
+                "{}",
+                file.display()
+            );
+        }
+    }
+}
+
 /// Acceptance 5: Remove deletes the app's folders and its sign-in, and leaves the terminal's
 /// Claude Code and its login as they were.
 #[test]
