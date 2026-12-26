@@ -263,6 +263,26 @@ fn a_task_without_a_commit_of_its_own_did_not_land() {
     assert_eq!(changes.landed, Landed::NotSeen, "main's commits are main's");
 }
 
+/// The log of the second branch begins at the task's own commit, which is no start of the task.
+#[test]
+fn a_task_that_went_on_in_a_second_branch_did_not_land_by_that() {
+    let mut shop = Shop::new();
+    let folder = shop.start("task");
+    commits(&folder, "mine.ts");
+    git(&folder, &["switch", "-q", "-c", "second"]);
+    let worktree = Worktree {
+        folder: folder.clone(),
+        began_at: None,
+    };
+    shop.ask("task", Ok(worktree));
+    let changes = shop.changes("task");
+    assert_eq!(changes.landed, Landed::NotSeen);
+    assert_eq!(names(&changes), ["mine.ts"]);
+
+    lands(&shop, &folder, "second", Lands::ByMergeCommit);
+    assert_eq!(shop.changes("task").landed, Landed::Whole);
+}
+
 #[test]
 fn main_s_commits_that_a_rebase_copied_are_not_the_tasks() {
     let mut shop = Shop::new();

@@ -102,9 +102,14 @@ impl BaseKey {
         };
         let created = of_the_branch.last();
         let created = created.filter(|(_, why)| why.starts_with("branch: Created"));
+        // The log of a second branch begins at what the task made in its first, and that is no start.
+        let is_made_here = |commit: &String| {
+            let mut rows = here.iter().chain(&of_the_branch);
+            rows.any(|(made, why)| made == commit && is_made(why))
+        };
         let mut start = None;
         for known in [self.began_at.as_ref(), created.map(|(commit, _)| commit)] {
-            if let Some(commit) = known.filter(|_| start.is_none())
+            if let Some(commit) = known.filter(|commit| start.is_none() && !is_made_here(commit))
                 && is_there(git, folder, commit)?
             {
                 start = Some(commit.clone());
