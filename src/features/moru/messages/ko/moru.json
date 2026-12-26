@@ -1,0 +1,45 @@
+{
+  "name": "모루",
+  "label": "대화",
+  "runs": "모루는 이 컴퓨터에 설치된 Claude Code로 실행돼요. 읽은 내용은 내 Claude Code가 연결된 서비스로 전송되고, Atlas의 기록에는 남지 않아요.",
+  "hide": "숨기기",
+  "openTalk": "대화 열기",
+  "firstHide": "모루는 여기 있어요. 누르면 대화가 다시 열려요.",
+  "resting": "모루, 쉬는 중",
+  "doing": {
+    "any": "모루가 작업 중이에요",
+    "reading": "{name} 읽는 중",
+    "changing": "{name} 고치는 중",
+    "quiet": "{minutes}분째 새 단계가 없어요"
+  },
+  "mark": {
+    "needsYou": "모루가 답을 기다려요",
+    "answer": "모루의 답이 왔어요",
+    "stopped": "중지됨"
+  },
+  "answeredThere": "이미 답한 요청이에요.",
+  "menu": {
+    "label": "모루",
+    "size": {
+      "label": "크기",
+      "small": "작게",
+      "medium": "보통",
+      "large": "크게"
+    },
+    "moveHim": "자리 옮기기",
+    "firstPlace": "처음 자리로",
+    "restMoves": "쉴 때 움직이기",
+    "off": "모루를 화면에서 빼기",
+    "moving": "화살표 키로 옮기고 Shift를 함께 누르면 더 멀리 가요. Enter를 누르면 내려놓고, Esc를 누르면 원래 자리로 돌아가요."
+  },
+  "off": {
+    "said": "모루를 화면에서 뺐어요. 도구 모음에 있는 얼굴을 누르면 대화가 열려요.",
+    "back": "모루 다시 꺼내기"
+  },
+  "ask": {
+    "where": "{folder} 폴더에서 실행. 폴더 밖에도 닿을 수 있어요",
+    "whereUnsaid": "이 폴더 밖에도 닿을 수 있어요",
+    "whole": "패널에서 전체 보기",
+    "putAway": "이 카드 치우기"
+  }
+}

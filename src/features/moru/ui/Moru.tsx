@@ -1,0 +1,219 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
+import { commandKey } from '@/shared/lib/keyboard/command-key';
+import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
+import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
+import { holdFor } from '@/shared/lib/scheduling/delays';
+import { LiveAnnouncer } from '@/shared/ui/status/live-announcer';
+import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
+
+import { useWindowSize } from '../lib/use-window-size';
+import { MORU_BODY, type MoruSize, type Point } from '../model/body';
+import { keepPlace } from '../model/kept-place';
+import { figureImages } from '../model/figure-clips';
+import { moruFirstHideSaid, moruRestMovesPreference, moruShownPreference, writeKeptPlace } from '../model/moru-preferences';
+import type { MoruTalk } from '../model/moru-talk';
+import { wordsPlace } from '../model/words-place';
+import { MoruFigure } from './MoruFigure';
+import { MoruMenu } from './MoruMenu';
+import { MoruRequestCard } from './MoruRequestCard';
+import { useDecoded } from './MoruSprite';
+import { MoruWords } from './MoruWords';
+import type { MoruSpot } from './use-moru-spot';
+import { useShownState } from './use-shown-state';
+
+const NEWS_STAYS_MS = 6_000;
+const HOVER_BEFORE_WORDS_MS = 500;
+/** Long enough to cross from him to his words, which lead to the concept. */
+const REACH_MS = 300;
+const LINE_TAIL = 10;
+const CARD_TAIL = 12;
+
+interface MoruProps {
+  spot: MoruSpot;
+  size: MoruSize;
+  talk: MoruTalk;
+  /** The panel was hidden just now, so he may say once that he is the way back. */
+  justHidden: boolean;
+  onOpenTalk: () => void;
+  onShowConcept: (id: string) => void;
+  onAnswer: (key: string, choice: 'allow_once' | 'reject_once') => void;
+  onTakenOff: () => void;
+}
+
+/** Moru while he stands: the figure, what he says, his menu. Mounted only then, so nothing of him runs behind the panel. */
+export function Moru({ spot, size, talk, justHidden, onOpenTalk, onShowConcept, onAnswer, onTakenOff }: MoruProps) {
+  const t = useTranslations('moru');
+  const window = useWindowSize();
+  const restMoves = moruRestMovesPreference.use();
+  const { state, minutes } = useShownState(talk.facts);
+  const [menuAt, setMenuAt] = useState<Point | null>(null);
+  const [isMoving, setMoving] = useState(false);
+  const [putAwayKey, setPutAwayKey] = useState<string | null>(null);
+  const noticed = useNoticed();
+  useDecoded(useMemo(() => figureImages(size), [size]));
+
+  const news = useStays(state === 'done' || state === 'failed' ? talk.endedKey : null, NEWS_STAYS_MS);
+  const firstHide = useFirstHide(justHidden);
+
+  const { feet, onRail } = spot;
+  const place = wordsPlace(feet, size, window);
+  const { doing, request } = talk;
+  const doingWords = doing.concept && doing.kind !== 'any' ? t(`doing.${doing.kind}`, { name: doing.concept.name }) : t('doing.any');
+  const stateWords = {
+    resting: t('resting'),
+    working: doing.concept ? `${t('name')}, ${doingWords}` : doingWords,
+    quiet: `${t('name')}, ${t('doing.quiet', { minutes })}`,
+    waiting: t('mark.needsYou'),
+    done: t('mark.answer'),
+    failed: `${t('name')}, ${t('mark.stopped')}`,
+  }[state];
+
+  const asks = state === 'waiting' && request !== null && request.key !== putAwayKey && menuAt === null ? request : null;
+  const heldRequest = useHeldValue(asks, asks?.key);
+  const quietSays = menuAt === null && !isMoving;
+  const isHovered = quietSays && noticed.isNear;
+  const says: 'firstHide' | 'quiet' | 'news' | 'doing' | 'open' | null = !quietSays || state === 'waiting' ? null
+    : state === 'quiet' ? 'quiet'
+      : news ? 'news'
+        : firstHide ? 'firstHide'
+          : state === 'working' && isHovered ? 'doing'
+            : state === 'resting' && noticed.isLong ? 'open' : null;
+  const heldSays = useHeldValue(says);
+
+  const openMenu = (byKey: boolean) => {
+    noticed.end();
+    setMenuAt({ x: feet.x + (byKey ? 0 : MORU_BODY[size].width / 2), y: feet.y - MORU_BODY[size].height });
+  };
+  const closeMenu = useCallback((returnsFocus: boolean) => {
+    setMenuAt(null);
+    if (returnsFocus) focusHim();
+  }, []);
+
+  return (
+    <>
+      <LiveAnnouncer message={isMoving ? t('menu.moving') : state === 'waiting' ? t('mark.needsYou') : ''} />
+      <MoruFigure
+        feet={feet}
+        size={size}
+        window={window}
+        state={state}
+        stepKey={talk.stepKey}
+        name={stateWords}
+        label={onRail ? t('label') : null}
+        restMoves={restMoves}
+        isMoving={isMoving}
+        onMovingEnds={() => setMoving(false)}
+        onPress={onOpenTalk}
+        onPlace={(dropped) => writeKeptPlace(keepPlace(dropped, window))}
+        onMenu={openMenu}
+        onNotice={(next) => (next ? noticed.begin() : noticed.leave())}
+      />
+      <MoruWords open={says !== null} place={place} tailFromEdge={LINE_TAIL} testId="moru-words" className="h-9 px-3">
+        <div className="flex h-full items-center gap-2 whitespace-nowrap" onPointerEnter={noticed.stay} onPointerLeave={noticed.leave}>
+          {heldSays === 'doing' ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              disabled={!doing.concept}
+              className="flex min-w-0 items-center gap-2 enabled:hover:text-[color:var(--color-text-primary)]"
+              onClick={() => doing.concept && onShowConcept(doing.concept.id)}
+            >
+              <span className="min-w-0 truncate">{doingWords}</span>
+              {talk.facts.working ? <Elapsed since={talk.facts.working.startedAt} /> : null}
+            </button>
+          ) : heldSays === 'open' ? (
+            <>
+              {t('openTalk')}
+              <span className="font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">{commandKey()}J</span>
+            </>
+          ) : (
+            <span className="min-w-0 truncate">
+              {heldSays === 'quiet' ? t('doing.quiet', { minutes }) : heldSays === 'news' ? (state === 'failed' ? t('mark.stopped') : t('mark.answer')) : heldSays === 'firstHide' ? t('firstHide') : null}
+            </span>
+          )}
+        </div>
+      </MoruWords>
+      <MoruWords open={asks !== null} place={place} tone="waiting" tailFromEdge={CARD_TAIL} testId="moru-request">
+        {heldRequest ? (
+          <MoruRequestCard
+            key={heldRequest.key}
+            request={heldRequest}
+            onAnswer={onAnswer}
+            onSeeAll={onOpenTalk}
+            onPutAway={() => setPutAwayKey(heldRequest.key)}
+          />
+        ) : null}
+      </MoruWords>
+      {menuAt ? (
+        <MoruMenu
+          at={menuAt}
+          onOpenTalk={onOpenTalk}
+          onMove={() => {
+            setMoving(true);
+            focusHim();
+          }}
+          onFirstPlace={() => {
+            writeKeptPlace(null);
+            focusHim();
+          }}
+          onOff={() => {
+            moruShownPreference.write(false);
+            onTakenOff();
+          }}
+          onClose={closeMenu}
+        />
+      ) : null}
+    </>
+  );
+}
+
+const focusHim = () => focusWithoutTooltip(document.querySelector<HTMLElement>('[data-testid="moru"]'), { preventScroll: true });
+
+function Elapsed({ since }: { since: number }) {
+  const t = useTranslations('agentActivity');
+  const { hours, minutes, seconds } = elapsedParts(useVisibleClock(1_000) - since);
+  return (
+    <span className="shrink-0 tabular-nums text-[color:var(--color-text-tertiary)]">
+      {hours > 0 ? t('elapsedHours', { hours, minutes }) : minutes > 0 ? t('elapsedMinutes', { minutes, seconds }) : t('elapsedSeconds', { seconds })}
+    </span>
+  );
+}
+
+/** Whether the pointer or the keyboard is on him or his words, and whether it has stayed. */
+function useNoticed() {
+  const [near, setNear] = useState<'no' | 'near' | 'leaving'>('no');
+  const [isLong, setLong] = useState(false);
+  useEffect(() => {
+    if (near === 'near') return holdFor(() => setLong(true), HOVER_BEFORE_WORDS_MS);
+    if (near === 'leaving') return holdFor(() => { setNear('no'); setLong(false); }, REACH_MS);
+    return undefined;
+  }, [near]);
+  const begin = useCallback(() => setNear('near'), []);
+  const leave = useCallback(() => setNear((was) => (was === 'no' ? 'no' : 'leaving')), []);
+  const end = useCallback(() => { setNear('no'); setLong(false); }, []);
+  return { isNear: near !== 'no', isLong: near !== 'no' && isLong, begin, leave, stay: begin, end };
+}
+
+/** True for `ms` after `key` is first seen; a key seen before says nothing again. */
+function useStays(key: string | null, ms: number): boolean {
+  const [over, setOver] = useState<string | null>(null);
+  useEffect(() => {
+    if (key === null) return;
+    return holdFor(() => setOver(key), ms);
+  }, [key, ms]);
+  return key !== null && over !== key;
+}
+
+/** Said once on this computer, the first time he stands after the panel was put away. */
+function useFirstHide(justHidden: boolean): boolean {
+  const [says, setSays] = useState(() => justHidden && !moruFirstHideSaid.read());
+  useEffect(() => {
+    if (!says) return;
+    moruFirstHideSaid.write(true);
+    return holdFor(() => setSays(false), NEWS_STAYS_MS);
+  }, [says]);
+  return says;
+}

@@ -120,5 +120,6 @@ perf.data*
 !assets/brand/moru/**
 !public/gateway/*.webp
 !public/brand/*.png
+!public/brand/moru-figure/*.png
 !src-tauri/icons/**
 !public/demo/*

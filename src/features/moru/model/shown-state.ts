@@ -3,8 +3,8 @@ export interface TalkFacts {
   waiting: boolean;
   failedUnread: boolean;
   doneUnread: boolean;
-  /** Null while no turn runs. `newestStepAt` is the last thing the agent was seen to do. */
-  working: { startedAt: number; newestStepAt: number } | null;
+  /** Null while no turn runs. `newestStepAt` is the last thing the agent was seen to do, null where its steps are not told. */
+  working: { startedAt: number; newestStepAt: number | null } | null;
 }
 
 export type MoruState = 'waiting' | 'failed' | 'done' | 'quiet' | 'working' | 'resting';
@@ -17,7 +17,8 @@ export function shownState(facts: TalkFacts, nowMs: number): MoruState {
   if (facts.failedUnread) return 'failed';
   if (facts.doneUnread) return 'done';
   if (!facts.working) return 'resting';
-  return quietMinutes(facts.working.newestStepAt, nowMs) > 0 ? 'quiet' : 'working';
+  const { newestStepAt } = facts.working;
+  return newestStepAt !== null && quietMinutes(newestStepAt, nowMs) > 0 ? 'quiet' : 'working';
 }
 
 /** Whole minutes since the newest step. */

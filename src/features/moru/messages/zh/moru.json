@@ -1,0 +1,45 @@
+{
+  "name": "Moru",
+  "label": "对话",
+  "runs": "Moru 在这台电脑上安装的 Claude Code 中运行。读取的内容会发送给你的 Claude Code 所连接的服务，Atlas 的记录不包括这些。",
+  "hide": "隐藏",
+  "openTalk": "打开对话",
+  "firstHide": "Moru 在这里。点一下，对话会再次打开。",
+  "resting": "Moru，休息中",
+  "doing": {
+    "any": "Moru 正在工作",
+    "reading": "正在读取 {name}",
+    "changing": "正在修改 {name}",
+    "quiet": "已经 {minutes} 分钟没有新步骤"
+  },
+  "mark": {
+    "needsYou": "Moru 在等你回答",
+    "answer": "Moru 有回答了",
+    "stopped": "已停止"
+  },
+  "answeredThere": "这个请求已经回答过了。",
+  "menu": {
+    "label": "Moru",
+    "size": {
+      "label": "大小",
+      "small": "小",
+      "medium": "中",
+      "large": "大"
+    },
+    "moveHim": "移动位置",
+    "firstPlace": "回到最初的位置",
+    "restMoves": "休息时也会动",
+    "off": "让 Moru 离开屏幕",
+    "moving": "用方向键移动，同时按 Shift 可移动得更远。按 Enter 放下，按 Esc 回到原处。"
+  },
+  "off": {
+    "said": "Moru 已离开屏幕。点工具栏里的脸就能打开对话。",
+    "back": "让 Moru 回来"
+  },
+  "ask": {
+    "where": "在 {folder} 文件夹中运行，也可能触及文件夹之外",
+    "whereUnsaid": "也可能触及此文件夹之外",
+    "whole": "在面板中查看全部",
+    "putAway": "收起这张卡片"
+  }
+}
