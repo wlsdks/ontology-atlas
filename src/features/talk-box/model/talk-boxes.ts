@@ -91,6 +91,8 @@ function heardOf(state: TalkBoxState, { sending, stands, lines }: Heard, isFirst
 /** The boxes of every conversation, by what each belongs to. They hold what is not sent for as long as the app runs, and nothing on the disk. */
 export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBoxesParts) {
   let boxes: Readonly<Record<string, TalkBoxState>> = {};
+  /** By box, the terminal whose conversation was heard last. */
+  const heardIn = new Map<string, string>();
   const listeners = new Set<() => void>();
   const read = (key: string): TalkBoxState => boxes[key] ?? EMPTY;
   const set = (key: string, change: Partial<TalkBoxState>) => {
@@ -124,14 +126,16 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
       set(key, { draft: '', notice: null, outgoing: { id, text, is: 'asking', sentAtMs }, left: left?.isGone ? null : left });
       const became = await send({ terminal, id, text });
       const now = read(key);
+      // The task has another terminal by now, whose conversation tells nothing of this one.
+      const isLineGone = heardIn.has(key) && heardIn.get(key) !== terminal;
       // The conversation showed it meanwhile, and tells the rest.
       if (now.outgoing?.id !== id) return became.kind;
       switch (became.kind) {
         case 'refused': set(key, { outgoing: null, draft: together(text, now.draft), notice: { is: 'refused', what: 'send', code: became.code } }); break;
         case 'typed-only': set(key, { outgoing: null }); break;
-        case 'not-entered': set(key, { outgoing: null, left: { id, text, why: became.why, sentAtMs, isSeen: false, isGone: false } }); break;
+        case 'not-entered': set(key, { outgoing: null, left: { id, text, why: became.why, sentAtMs, isSeen: false, isGone: isLineGone } }); break;
         case 'entered':
-        case 'known': set(key, { outgoing: { id, text, is: 'taken', sentAtMs } }); break;
+        case 'known': set(key, { outgoing: isLineGone ? null : { id, text, is: 'taken', sentAtMs } }); break;
         case 'unknown': set(key, { outgoing: { id, text, is: 'not-told', sentAtMs } }); break;
       }
       return became.kind;
@@ -142,8 +146,9 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
       const became = await stop(terminal);
       set(key, { isStopping: false, notice: became.kind === 'done' ? read(key).notice : became.kind === 'refused' ? { is: 'refused', what: 'stop', code: became.code } : { is: 'stop-not-told' } });
     },
-    /** Follows the conversation the box writes to, until what it returns is called. */
-    follow(key: string, talk: { subscribe: (listener: () => void) => () => void; read: () => { talk: Heard | null } }) {
+    /** Follows the conversation the box writes to, in `terminal`, until what it returns is called. */
+    follow(key: string, terminal: string, talk: { subscribe: (listener: () => void) => () => void; read: () => { talk: Heard | null } }) {
+      heardIn.set(key, terminal);
       let before: Heard | null = null;
       const hear = () => {
         const now = talk.read().talk;
@@ -159,6 +164,7 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
     },
     /** What the box belonged to is gone for good. */
     forget(key: string) {
+      heardIn.delete(key);
       if (!(key in boxes)) return;
       set(key, EMPTY);
       boxes = Object.fromEntries(Object.entries(boxes).filter(([each]) => each !== key));

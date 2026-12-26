@@ -5,6 +5,7 @@ import type { TalkView } from '@/shared/contract/task-asks';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
 import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import type { StrayKey } from '@/shared/lib/keyboard/stray-key';
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
 import { ComposerHint, ComposerSend, ComposerStop, ComposerText } from '@/shared/ui/agent-dock/chat-composer';
 
@@ -41,10 +42,12 @@ export interface TalkBoxProps {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   /** The box grows to a share of its height. */
   panelRef: RefObject<HTMLElement | null>;
+  /** Knows an Enter or Escape that was meant for what had the keyboard before the box. */
+  strayKey: StrayKey;
 }
 
 /** Where the person writes to the agent of a terminal, and stops it. */
-export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, panelRef }: TalkBoxProps) {
+export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, panelRef, strayKey }: TalkBoxProps) {
   const t = useTranslations('talkBox');
   const wordsOf = useNoticeWords();
   const mirrorRef = useRef<HTMLTextAreaElement>(null);
@@ -72,8 +75,14 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
     inputRef.current?.focus({ preventScroll: true });
   };
   const takesKey = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-    if (event.key !== 'Escape') return false;
+    const isEnter = event.key === 'Enter' && !event.shiftKey;
+    if (event.key !== 'Escape' && !isEnter) return false;
     if (isImeComposing(event)) return true;
+    if (strayKey.takes(event)) {
+      event.preventDefault();
+      return true;
+    }
+    if (isEnter) return false;
     if (!isWorking || isHeld || event.defaultPrevented) return false;
     event.preventDefault();
     if (!event.repeat) stop();
