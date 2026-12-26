@@ -19,7 +19,7 @@ export function standinTalk() {
     order: [] as string[],
   };
   const next = {
-    open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, isListWhole: true, before: new Map<string, EarlierLines>(), isHeld: 'now' as TalkHeld | 'not-held' | Promise<TalkHeld | 'not-held'>, limit: 'follows' as TurnLimit, send: { kind: 'entered' } as SendBecame | Promise<SendBecame>, step: new Map<string, KeptDetail>(),
+    open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, isListWhole: true, before: new Map<string, EarlierLines>(), isHeld: { kind: 'now' } as TalkHeld | 'not-held' | Promise<TalkHeld | 'not-held'>, limit: 'follows' as TurnLimit, send: { kind: 'entered' } as SendBecame | Promise<SendBecame>, step: new Map<string, KeptDetail>(),
     leftRunning: { kind: 'nothing' } as LeftRunning,
     /** What the next terminal begins with. */
     begins: {} as Partial<TalkView>,

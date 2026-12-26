@@ -143,8 +143,13 @@ fn another_limit_begins_the_same_talk_anew_and_a_stricter_one_ends_the_turn_at_o
     });
     let hold =
         json!({ "terminal": terminal, "limitOfTalk": "asks-each-write", "keepsAsking": false });
+    desk.left_running(Some("vite"));
     let answered = act(&desk.acts(), "talk_hold", &hold).unwrap();
-    assert_eq!(answered[0]["did"], "from-its-next-start");
+    let ended = json!({ "kind": "commands", "names": ["vite"] });
+    assert_eq!(
+        answered[0]["did"],
+        json!({ "kind": "from-its-next-start", "ended": ended })
+    );
     desk.waits("its end", &terminal, |view| {
         view.stands == TalkStanding::Ended
     });

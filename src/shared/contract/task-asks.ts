@@ -450,7 +450,11 @@ alsoElsewhere: boolean, };
 
 export type TalkGoesOn = "may-go-on" | "gone" | "only-read";
 
-export type TalkHeld = "now" | "from-its-next-start";
+export type TalkHeld = { "kind": "now", } | { "kind": "from-its-next-start",
+/**
+ * What the agent had started that ended with it. Nobody can ask for it later.
+ */
+ended: LeftRunning, };
 
 export type TalkHoldInput = {
 /**

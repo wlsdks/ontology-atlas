@@ -464,7 +464,7 @@ Known: Codex takes no `ask` from a hook before a call, and no hook tells of a fi
 
 | What changes | While Codex rests | While a turn runs |
 |---|---|---|
-| the talk's limit, stricter (`talk_hold`) | Codex is ended at once, since what is written in its terminal would go under less. The next message goes on under the new limit. The answer is `from-its-next-start` | the same, **with the turn**: nothing is written unasked |
+| the talk's limit, stricter (`talk_hold`) | Codex is ended at once, since what is written in its terminal would go under less. The next message goes on under the new limit. The answer is `from-its-next-start`, with what the agent had left running and ended with it | the same, **with the turn**: nothing is written unasked |
 | the talk's limit, looser | nothing yet: it is held to more. The next message starts it anew | the turn ends under the stricter one |
 | the limit of one message (`talk_send`) | nothing is typed and nothing is told of it. The answer is `needs-new-start`, and the panel opens the conversation with that very message (`talk_open` with `goes-on`) | refused by name (`talk-send-other-limit-in-turn`), as it would cut the turn off. The words stay in the box |
 
@@ -638,3 +638,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-27: an independent review found that a connector's key could still stand in the list of processes: many a service puts it in the path of its address, with nothing beside it that names it. An address now goes only where each part of its path is plainly a word, so a harmless one with an identifier is refused too. A secret that is a common word, or stands in the name of the host, is not told. Codex reads no settings file from the run's folder (its own are the person's, the project's and the organization's), so the option stays the only way for an address.
 - 2026-12-27: a round over a service reads one thing as well as a list: `issue_read`, `slack_read_channel` and `asana_get_task` were refused, so a round over GitHub could list the issues and read none. The name of the service, or a word that names what is read, may stand before the word that reads. A word that can be a verb there, as `file`, `message` or `pull`, still refuses.
 - 2026-12-27: under an approval policy of `never` a call went unasked where Atlas was gone or silent for 5 seconds, a delete of a concept among them. The hook reads from the report itself that nobody is asked, and refuses there. While Atlas answers, nothing changes.
+- 2026-12-27: a new start of Codex ends what its agent had left running, as `pnpm dev`, and the panel only said that Codex started again. It now says that work was ended, as it does for Stop.

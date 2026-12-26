@@ -335,13 +335,32 @@ export function useTalkSession({
 
   const limitOfTalk = useCallback((): TurnLimit =>
     (readAskBeforeEveryWrite() || latest.current.asksEachWrite || investigatesRef.current ? 'asks-each-write' : 'follows'), [latest]);
+  const leftRunning = useCallback(async (): Promise<boolean | null> => {
+    const at = link().terminal();
+    if (at === null) return false;
+    const left = await wire.leftRunning(at);
+    // One that ended meanwhile took its commands with it.
+    if (link().terminal() !== at) return false;
+    if (left.kind === 'not-known') return null;
+    setCommands(left.kind === 'commands' ? left.names : NO_COMMANDS);
+    return left.kind === 'commands';
+  }, [link, wire]);
+  /** Ends the agent so that the next message starts it anew, and says what that ends with it. */
+  const endForNewStart = useCallback(async () => {
+    const generation = generationRef.current;
+    const endedWork = await leftRunning();
+    await endTerminal();
+    // A stop that came meanwhile says it itself.
+    if (endedWork !== false && generationRef.current === generation) latest.current.onWorkEnded?.(endedWork === true);
+  }, [endTerminal, latest, leftRunning]);
+
   /** Without a word that a stricter limit holds, only an agent that begins with it can be trusted to keep it. */
   const beginAgainUnder = useCallback(async () => {
     if (readAskBeforeEveryWrite()) push({ kind: 'notice', id: nextEventId(), text: 'allow-taken-back' });
     if (activeTurnRef.current?.isPrompted) return reopenRef.current?.();
-    await endTerminal();
+    await endForNewStart();
     restingMode();
-  }, [endTerminal, push, restingMode]);
+  }, [endForNewStart, push, restingMode]);
   const holdLimit = useCallback((): true | Promise<boolean> => {
     const isAsWished = () => heldLimitRef.current === limitOfTalk() && keptAskingRef.current === investigatesRef.current;
     if (link().terminal() === null || isAsWished()) return true;
@@ -349,8 +368,9 @@ export function useTalkSession({
       for (let at = link().terminal(); at !== null && !isAsWished(); at = link().terminal()) {
         const [limit, keepsAsking] = [limitOfTalk(), investigatesRef.current];
         const isHeld = await wire.hold(at, limit, keepsAsking);
+        if (isHeld !== 'not-held' && isHeld.kind === 'from-its-next-start' && isHeld.ended.kind !== 'nothing') latest.current.onWorkEnded?.(isHeld.ended.kind === 'commands');
         if (link().terminal() !== at) continue;
-        if (isHeld === 'now') [heldLimitRef.current, keptAskingRef.current] = [limit, keepsAsking];
+        if (isHeld !== 'not-held' && isHeld.kind === 'now') [heldLimitRef.current, keptAskingRef.current] = [limit, keepsAsking];
         // The stricter one stands meanwhile, and the next message asks again.
         else if (isHeld === 'not-held' && limit === 'follows') return;
         else await beginAgainUnder();
@@ -358,7 +378,7 @@ export function useTalkSession({
     };
     holdingRef.current ??= hold().finally(() => { holdingRef.current = null; });
     return holdingRef.current.then(() => true);
-  }, [beginAgainUnder, limitOfTalk, link, wire]);
+  }, [beginAgainUnder, latest, limitOfTalk, link, wire]);
   const limitOfMessage = useCallback((start: AcpTurnStart, isReadOnly: boolean): TurnLimit =>
     (isReadOnly ? 'reads-only' : latest.current.turnAsksEachWrite?.(start) === true ? 'asks-each-write' : 'follows'), [latest]);
 
@@ -746,7 +766,7 @@ export function useTalkSession({
       }
       if (became.kind === 'typed-only') setIsTypedOnly(true);
       if (became.kind === 'needs-new-start') {
-        await endTerminal();
+        await endForNewStart();
         if (generationRef.current !== generation) return { stopReason: 'cancelled' };
         setTurnMessage(null);
         if (turn?.cancelRequested) {
@@ -817,7 +837,7 @@ export function useTalkSession({
     }
     if (became.kind === 'failed') throw new Error(became.error);
     return { stopReason: became.stopReason };
-  }, [endTerminal, eventsRef, followTurnUndo, limitOfMessage, limitOfTalk, link, open, restingMode, updateEvents, wire]);
+  }, [endForNewStart, endTerminal, eventsRef, followTurnUndo, limitOfMessage, limitOfTalk, link, open, restingMode, updateEvents, wire]);
 
   /** Ends those that run in the folder and that no panel has open, so that no second agent begins beside one. */
   const endUnseen = useCallback(async (unseen: ReturnType<typeof unseenOf>) => {
@@ -923,16 +943,6 @@ export function useTalkSession({
     return kept !== null && unseenOf(all, kept, openTalks.isOpen).length === 0;
   }, [fixId, latest, program, vaultRoot, wire]);
 
-  const leftRunning = useCallback(async (): Promise<boolean | null> => {
-    const at = link().terminal();
-    if (at === null) return false;
-    const left = await wire.leftRunning(at);
-    // One that ended meanwhile took its commands with it.
-    if (link().terminal() !== at) return false;
-    if (left.kind === 'not-known') return null;
-    setCommands(left.kind === 'commands' ? left.names : NO_COMMANDS);
-    return left.kind === 'commands';
-  }, [link, wire]);
   const commandRuns = useCallback(async () => await leftRunning() === true, [leftRunning]);
 
   const stopNow = useCallback(async (asked: boolean, running: boolean | null | Promise<boolean | null>) => {
