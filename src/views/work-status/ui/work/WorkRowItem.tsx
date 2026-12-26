@@ -54,7 +54,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
   const { asks } = useSyncExternalStore(pageAsks.subscribe, pageAsks.read, pageAsks.read);
   const ask = asks.find((one) => one.task === task?.id && !isAnsweredUnseen(one, session?.agent.goesOn === true, sessionsReadAtMs)) ?? null;
   const isWaitListed = waitsForPerson(session);
-  const stands = asksSinceDone(heard, isWaitListed, sessionsReadAtMs) ? null : heard;
+  const stands = asksSinceDone(heard, isWaitListed, sessionsReadAtMs, nowMs) ? null : heard;
   const waits = stands ? stands.is === 'waits' : isWaitListed || ask !== null;
   const canGoOn = task !== null && !waits && !continuesThere && hasEnded(task) && task.canContinue && !runsElsewhere(task, session);
   const isUnseen = task !== null && !hasEnded(task) && spell.doing === 'rests' && !spell.isReopened && session?.agent.state === 'finished';

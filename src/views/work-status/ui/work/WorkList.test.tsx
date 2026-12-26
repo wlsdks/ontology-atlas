@@ -204,14 +204,15 @@ describe('the row of the open task', () => {
     expect(said()[1]).toMatch(words);
   });
 
-  it('says that its agent asks once a list read well after its answer still does', () => {
-    const doneAtMs = nowMs - 120_000;
-    const row = [taskRow(waiting(1, { ...outside, waitsFor: 'answer', question: null }))];
-    drawList(row, null, null, {}, { chosen: startedTask.id, stands: { is: 'done', atMs: doneAtMs }, readAtMs: doneAtMs + 5_000 });
-    expect(said()).toEqual(['done', 'finished 2 min ago']);
-    cleanup();
-    drawList(row, null, null, {}, { chosen: startedTask.id, stands: { is: 'done', atMs: doneAtMs }, readAtMs: doneAtMs + 30_000 });
-    expect(said()).toEqual(['waits', 'Answer in Claude Code']);
+  it.each([
+    ['just after the answer', 5_000, 2_000, ['done', 'finished 5 s ago']],
+    ['later, by a list from before the answer', 120_000, -3_000, ['done', 'finished 2 min ago']],
+    ['later, by a list that has not changed since', 120_000, 2_000, ['waits', 'Answer in Claude Code']],
+  ])('tells a wait that is listed %s', (_when, sinceDone, listedAfter, row) => {
+    const atMs = nowMs - sinceDone;
+    const session = waiting(1, { ...outside, waitsFor: 'answer', question: null });
+    drawList([taskRow(session)], null, null, {}, { chosen: startedTask.id, stands: { is: 'done', atMs }, readAtMs: atMs + listedAfter });
+    expect(said()).toEqual(row);
   });
 
   it('says it of a row that is not open too', () => {
