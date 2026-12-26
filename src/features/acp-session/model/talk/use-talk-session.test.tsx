@@ -638,6 +638,16 @@ describe('a step that Atlas judged', () => {
     expect(await judged(heldBack)).toMatchObject([{ kind: 'tool', id: 'c1' }, { kind: 'notice', text: 'auto-refused', ...notice }]);
   });
 
+  it('names a tool of Atlas by its own name, without that of its server', async () => {
+    const { talk, now } = await working();
+    await act(async () => talk.add('c1', stepOf({ command: null, files: [], description: null, tool: 'mcp__atlas-vault-x7__add_concepts', isAtlas: true, does: 'other' }, 'runs')));
+    await act(async () => talk.tell(
+      { kind: 'step-became', id: 'c1', state: 'refused', startedAt: null, endedAt: null, returned: 'nothing' },
+      { kind: 'step-judged', id: 'c1', heldBack: { kind: 'reads-only' }, notes: [] },
+    ));
+    expect(now().events.at(-1)).toMatchObject({ kind: 'notice', text: 'auto-refused', detail: 'add_concepts' });
+  });
+
   it('says what does not fit in what it wrote', async () => {
     expect(await judged(null, ['bad-date', 'quote-missing'])).toMatchObject([
       { kind: 'tool', id: 'c1' }, { kind: 'notice', text: 'written-not-fitting', because: { problems: [{ code: 'bad-date' }, { code: 'quote-missing' }] } },

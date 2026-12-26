@@ -498,7 +498,7 @@ export function useTalkSession({
       const origin = originOf();
       return askThePerson({
         card: { request, origin, ...(lostAnswers > 0 ? { lostAnswers } : {}), ...(latest.current.isOutsidePlace?.(request) === true ? { isOutsidePlace: true as const } : {}) },
-        offer: offerShownOf(ask, stricter(limitOfTalk(), turnLimitRef.current)),
+        offer: offerShownOf(ask, stricter(limitOfTalk(), turnLimitRef.current), fixId !== null),
         slots: refusals, isOver: question.signal, settleMs: approvalSettleMs,
         onPressed: ({ kind }) => {
           const isAllowed = kind === 'allow-once' || kind === 'allow-as-offered';
@@ -529,7 +529,7 @@ export function useTalkSession({
     if (became !== 'failed' || question.signal.aborted) return;
     questionsRef.current.delete(ask.id);
     if (link().terminal() === at && link().view()?.asks.some(({ id }) => id === ask.id)) askRef.current(link().view()!, ask, lostAnswers + 1);
-  }, [approvalSettleMs, latest, limitOfTalk, link, noteDecision, push, refusals, setApprovedOntologyWriteTracked, vaultRoot, wire]);
+  }, [approvalSettleMs, fixId, latest, limitOfTalk, link, noteDecision, push, refusals, setApprovedOntologyWriteTracked, vaultRoot, wire]);
   const noteHowTurnsEnded = useCallback(({ turns, lines }: TalkView) => {
     const session = sessionIdRef.current!;
     for (const { id, ended } of turns) {

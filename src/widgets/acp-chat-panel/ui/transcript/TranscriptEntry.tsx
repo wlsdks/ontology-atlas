@@ -339,9 +339,9 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         : event.text === 'auto-allowed'
           ? t('notice.autoAllowed', { detail: event.detail ?? '' })
           : event.text === 'auto-refused'
-            ? <RefusedNotice what={event.detail ?? ''} because={event.because} />
+            ? <RefusedNotice what={target} because={event.because} />
           : event.text === 'written-not-fitting'
-            ? <RefusedNotice what={event.detail ?? ''} because={event.because} written />
+            ? <RefusedNotice what={target} because={event.because} written />
           : event.text === 'talk-no-undo'
             ? <UndoUnavailableNotice reason={event.detail ?? ''} asksFirst={false} />
             : event.text === 'applied-without-review'
@@ -371,7 +371,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               : event.text === 'talk-nothing-told'
                 ? t('talk.notice.nothingTold')
               : event.text === 'answer-may-not-have-arrived' || event.text === 'not-seen-by-the-guard'
-                ? <GuardNotice what={event.detail ?? ''} code={event.text} />
+                ? <GuardNotice what={target} code={event.text} />
               : event.text === 'step-failed'
                 ? <FailureNotice reason={event.detail ?? ''} />
               : event.text === 'talk-gap'

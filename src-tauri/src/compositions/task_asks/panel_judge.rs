@@ -85,8 +85,6 @@ impl JudgeOfPanel {
         }
     }
 
-    /// Whether it may take away a source that quotes are checked against. They may have come since the run began,
-    /// so they are looked for at each call.
     /// What a fix may do without a question, and what it asks for where no sandbox holds its commands.
     fn goes_of_the_fix(
         &self,
@@ -104,6 +102,8 @@ impl JudgeOfPanel {
             .then_some(Goes::Unasked)
     }
 
+    /// Whether it may take away a source that quotes are checked against. They may have come since the run began,
+    /// so they are looked for at each call.
     fn may_change_the_sources(
         &self,
         call: &CallToJudge<'_>,
