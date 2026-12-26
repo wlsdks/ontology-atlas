@@ -19,15 +19,7 @@ pub(crate) enum GrayAreaStop {
     SourceNotGranted,
     SourceMissing,
     SourceUnavailable,
-    #[cfg_attr(
-        not(unix),
-        expect(dead_code, reason = "a check reads code only on Unix")
-    )]
     SourceFilenameUnsupported,
-    #[cfg_attr(
-        not(unix),
-        expect(dead_code, reason = "a check reads code only on Unix")
-    )]
     SourceChangedDuringRead,
     /// The person chose another folder than the connected one.
     SourceSelectionMismatch,
