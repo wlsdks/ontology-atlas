@@ -258,6 +258,7 @@
   "talk-stop-agent-asks": "중지하지 않았어요. Claude Code의 질문에 먼저 답해 주세요.",
   "talk-stop-agent-gone": "중지할 것이 없어요. Claude Code가 끝났거나 멈춰 있어요. 이어서 하려면 작업을 계속해 주세요.",
   "talk-stop-busy": "아직 중지하지 않았어요. 잠시 뒤에 다시 눌러 주세요.",
+  "talk-stop-line-not-found": "중지하지 않았어요. 터미널에서 입력줄을 찾지 못했어요. 터미널에서 Escape를 눌러 주세요.",
   "talk-stop-menu-stands": "중지하지 않았어요. 터미널에 메뉴가 열려 있어요. 먼저 닫아 주세요.",
   "talk-stop-no-talk": "중지하지 않았어요. Atlas가 이 대화를 더는 갖고 있지 않아요. 터미널에서 중지해 주세요.",
   "talk-stop-not-working": "중지할 것이 없어요. Claude Code가 이미 끝냈어요. 다음 메시지를 써 주세요."

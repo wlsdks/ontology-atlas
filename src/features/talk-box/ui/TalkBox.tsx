@@ -13,7 +13,7 @@ import { OpenTerminal } from './OpenTerminal';
 import type { TalkBoxHandle } from './use-talk-box';
 
 /** Refusals that nothing but a look in the terminal helps. */
-const HELPED_IN_TERMINAL = ['talk-send-half-typed', 'talk-send-line-not-found', 'talk-send-menu-stands', 'talk-send-no-talk', 'talk-send-not-heard', 'talk-stop-menu-stands', 'talk-stop-no-talk'];
+const HELPED_IN_TERMINAL = ['talk-send-half-typed', 'talk-send-line-not-found', 'talk-send-menu-stands', 'talk-send-no-talk', 'talk-send-not-heard', 'talk-stop-line-not-found', 'talk-stop-menu-stands', 'talk-stop-no-talk'];
 const KNOWN = /^talk-(send|stop)-/;
 
 const needsTerminal = (notice: BoxNotice): boolean =>

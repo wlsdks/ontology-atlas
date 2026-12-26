@@ -93,7 +93,7 @@ it('says every refusal in its own sentence, with the way to the terminal where o
     cleanup();
     return isOffered ? [code] : [];
   });
-  expect(offers.toSorted()).toEqual(['talk-send-half-typed', 'talk-send-line-not-found', 'talk-send-menu-stands', 'talk-send-no-talk', 'talk-send-not-heard', 'talk-stop-menu-stands', 'talk-stop-no-talk']);
+  expect(offers.toSorted()).toEqual(['talk-send-half-typed', 'talk-send-line-not-found', 'talk-send-menu-stands', 'talk-send-no-talk', 'talk-send-not-heard', 'talk-stop-line-not-found', 'talk-stop-menu-stands', 'talk-stop-no-talk']);
 });
 
 it('says that a stop was not confirmed, whether Atlas or the page lost its answer', () => {

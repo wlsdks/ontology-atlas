@@ -258,6 +258,7 @@
   "talk-stop-agent-asks": "没有停止。请先回答 Claude Code 的问题。",
   "talk-stop-agent-gone": "没有可停止的内容。Claude Code 已结束或已暂停。要继续，请继续任务。",
   "talk-stop-busy": "尚未停止。请稍后再试。",
+  "talk-stop-line-not-found": "没有停止。在终端中没有找到输入行。请在终端中按 Escape。",
   "talk-stop-menu-stands": "没有停止。终端中有菜单打开。请先关闭它。",
   "talk-stop-no-talk": "没有停止。Atlas 已不再保留这段对话。请在终端中停止。",
   "talk-stop-not-working": "没有可停止的内容。Claude Code 已经完成。请写下一条消息。"

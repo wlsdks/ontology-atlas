@@ -12,6 +12,7 @@ use std::net::Shutdown;
 use std::os::fd::AsFd as _;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -53,6 +54,8 @@ const MOST_ASKS: usize = 16;
 const READ_AT_ONCE: usize = 64 * 1024;
 const LONGEST_MISSED: u64 = 64 * 1024;
 const AFTER_A_FAILURE: Duration = Duration::from_millis(200);
+/// A terminal that faults its reader once more is heard no longer.
+const MOST_FAULTS: usize = 8;
 
 /// Of which run the hooks report.
 pub(crate) struct OfWhat {
@@ -149,6 +152,7 @@ impl HookDesk {
             asking: Vec::new(),
             line_watch: None,
             looks_at_line: None,
+            faults: 0,
         });
         drop(to_do);
         self.shared.wake();
@@ -494,6 +498,8 @@ struct Listening {
     line_watch: Option<LineWatch>,
     /// When the input line is looked at again, after a key of the person's.
     looks_at_line: Option<Instant>,
+    /// How often hearing it was cut off by a fault of Atlas.
+    faults: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -503,6 +509,26 @@ enum Stays {
 }
 
 impl Listening {
+    /// A fault ends the hearing of this moment, and of no other terminal. What was lost shows as a gap.
+    fn hear_whatever_comes(&mut self, reading: &mut Reading) -> Stays {
+        if let Ok(stays) = catch_unwind(AssertUnwindSafe(|| self.hear(reading))) {
+            return stays;
+        }
+        self.faults += 1;
+        self.held.push(Held {
+            at: SaidAt::from(SystemTime::now()),
+            since: Instant::now(),
+            what: Come::Missed(WhyMissed::Lost),
+        });
+        if self.faults <= MOST_FAULTS {
+            return Stays::Yes;
+        }
+        let mut door = locked(&self.door);
+        door.typing.is_heard_no_more();
+        door.waiting.clear();
+        Stays::No
+    }
+
     /// Takes in what is there now, without a wait, and tells what is due.
     fn hear(&mut self, reading: &mut Reading) -> Stays {
         let news = std::mem::take(&mut locked(&self.door).news);
@@ -701,7 +727,17 @@ fn read_missed(file: &Path) -> String {
     times
 }
 
+/// Says that nobody hears any more, whatever ended the thread, so the next terminal starts another.
+struct IsHeard<'a>(&'a Shared);
+
+impl Drop for IsHeard<'_> {
+    fn drop(&mut self) {
+        self.0.to_do().is_heard = false;
+    }
+}
+
 fn listen(shared: &Shared) {
+    let _is_heard = IsHeard(shared);
     let mut doors: Vec<Listening> = Vec::new();
     let mut reading = Reading {
         room: vec![0; READ_AT_ONCE],
@@ -717,7 +753,7 @@ fn listen(shared: &Shared) {
             doors.append(&mut to_do.opened);
         }
         reading.held = doors.iter().map(Listening::bytes).sum();
-        doors.retain_mut(|door| door.hear(&mut reading) == Stays::Yes);
+        doors.retain_mut(|door| door.hear_whatever_comes(&mut reading) == Stays::Yes);
         let now = Instant::now();
         let next = doors.iter().filter_map(Listening::next).min();
         let wait = next.map(|next| next.saturating_duration_since(now));

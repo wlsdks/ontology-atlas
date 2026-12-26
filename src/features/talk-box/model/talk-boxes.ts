@@ -50,7 +50,7 @@ export interface TalkBoxesParts {
 const EMPTY: TalkBoxState = { draft: '', outgoing: null, left: null, returned: null, notice: null, isStopping: false };
 
 /** Refusals that tell of the moment, and say nothing once the agent does something else. */
-const OF_THE_MOMENT = ['agent-asks', 'menu-stands', 'busy', 'just-typed', 'not-working'];
+const OF_THE_MOMENT = ['agent-asks', 'menu-stands', 'busy', 'just-typed', 'not-working', 'talk-stop-line-not-found'];
 const isOfTheMoment = (notice: BoxNotice | null): boolean => notice?.is === 'refused' && OF_THE_MOMENT.some((why) => notice.code.endsWith(why));
 
 type Heard = Pick<TalkView, 'sending' | 'stands'>;

@@ -258,6 +258,7 @@
   "talk-stop-agent-asks": "Not stopped. Answer Claude Code's question first.",
   "talk-stop-agent-gone": "Nothing was stopped. Claude Code has ended or is paused. Continue the task to go on.",
   "talk-stop-busy": "Not stopped yet. Try again in a moment.",
+  "talk-stop-line-not-found": "Not stopped. The input line was not found in the terminal. Press Escape there.",
   "talk-stop-menu-stands": "Not stopped. A menu is open in the terminal. Close it first.",
   "talk-stop-no-talk": "Not stopped. Atlas no longer holds this conversation. Stop it in the terminal.",
   "talk-stop-not-working": "Nothing was stopped. Claude Code had already finished. Write the next message."

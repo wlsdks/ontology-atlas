@@ -7,6 +7,7 @@
 use std::fs;
 
 use act_door::{Attachment, Opens};
+use confined_files::fault_points::{Fault, FaultRun};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -84,4 +85,27 @@ fn each_refusal_has_a_name_in_the_answer_and_in_the_log() {
         let log = fs::read_to_string(desk.log().join("acts.log")).unwrap();
         assert!(log.contains(code) && !log.contains("s3cret"), "{log}");
     }
+}
+
+/// The disk is full from the first operation of the act log on.
+#[test]
+fn a_full_disk_holds_no_stop_back_and_sends_no_message() {
+    let desk = Desk::with_a_line();
+    let acts = desk.acts();
+    let terminal = desk.terminal();
+    let give = |text: &str| {
+        let id = Uuid::new_v4().to_string();
+        let input = json!({ "terminal": terminal, "id": id, "text": text });
+        act(&acts, "talk_send", &input).map(|ended| one(&ended))
+    };
+    assert!(give("WORKS").is_ok());
+    until("work", || standing(&desk)["stands"] == "works");
+    {
+        let _full = FaultRun::under(&desk.log(), 0, Fault::DiskFull);
+        let sent = give("while it works");
+        assert_eq!(sent.as_deref(), Ok("cannot-record"));
+        let stopped = act(&acts, "talk_stop", &json!({ "terminal": terminal }));
+        assert_eq!(one(&stopped.unwrap()), "done");
+    }
+    until("the stop", || standing(&desk)["stands"] == "stopped");
 }
