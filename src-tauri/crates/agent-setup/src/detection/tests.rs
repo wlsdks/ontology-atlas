@@ -47,7 +47,7 @@ fn detects_a_runtime_that_lives_only_under_nvm() {
     assert_eq!(
         claude.adapter_package.as_deref(),
         Some(npx_package("claude-acp")),
-        "detection must return the package pinned in the registry"
+        "detection must return the pinned package"
     );
 
     let codex = out.iter().find(|r| r.id == "codex-acp").unwrap();
@@ -216,12 +216,12 @@ fn we_only_ask_about_runtimes_we_measured() {
     let mut files: HashSet<PathBuf> = HashSet::new();
     files.insert(test_bin("npx"));
     for (id, _) in LOGIN_PROBE {
-        let cli = registry()
+        let cli = listed_agents()
             .iter()
             .find(|a| &a.id == id)
-            .and_then(|a| a.cli.clone())
+            .and_then(|a| a.command())
             .unwrap();
-        files.insert(test_bin(&cli));
+        files.insert(test_bin(cli));
     }
     files.insert(test_bin("gemini"));
     let path_env = test_path_env();
@@ -261,10 +261,10 @@ fn login_probe_gets_the_same_path_we_launch_with() {
     let seen: RefCell<Vec<String>> = RefCell::new(Vec::new());
     let mut files: HashSet<PathBuf> = HashSet::new();
     for (id, _) in LOGIN_PROBE {
-        let cli = registry()
+        let cli = listed_agents()
             .iter()
             .find(|a| &a.id == id)
-            .and_then(|a| a.cli.clone())
+            .and_then(|a| a.command())
             .unwrap();
         files.insert(PathBuf::from(format!("/nvm/bin/{cli}")));
     }
@@ -291,7 +291,7 @@ fn login_probe_gets_the_same_path_we_launch_with() {
     );
 }
 
-/// Without a known CLI name, never "ready". No count is pinned; the registry grows.
+/// Without a known CLI name, never "ready". No count is pinned; the list grows.
 #[test]
 fn we_do_not_call_a_runtime_ready_when_we_never_checked_for_it() {
     let mut files: HashSet<PathBuf> = HashSet::new();
@@ -308,8 +308,8 @@ fn we_do_not_call_a_runtime_ready_when_we_never_checked_for_it() {
     let out = detect_runtimes(None, Some(path_env.as_os_str()), &probe, None, None);
 
     for status in &out {
-        let agent = registry().iter().find(|a| a.id == status.id).unwrap();
-        if agent.cli.is_none() {
+        let agent = listed_agents().iter().find(|a| a.id == status.id).unwrap();
+        if agent.command().is_none() {
             // A launch reason such as `binary-missing` is fine; only "ready" is wrong.
             assert_ne!(
                 status.state, "ready",

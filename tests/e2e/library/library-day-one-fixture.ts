@@ -23,12 +23,12 @@ export const DAY_ONE_BINARY_BASE64: Record<string, string> = {
 };
 
 /**
- * The real `acp_detect_runtimes` reports a state per registry agent, so an empty machine answers
- * `cli-missing` rows rather than `[]`. Rows come from `src-tauri/crates/agent-setup/src/acp-registry.json`.
+ * The real `acp_detect_runtimes` reports a state per listed agent, so an empty machine answers
+ * `cli-missing` rows rather than `[]`. Rows come from `src-tauri/crates/agent-setup/src/listed-agents.json`.
  */
 export function dayOneRuntimes(): unknown[] {
   const snapshot = JSON.parse(
-    readFileSync(path.resolve(import.meta.dirname, "../../../src-tauri/crates/agent-setup/src/acp-registry.json"), "utf8"),
+    readFileSync(path.resolve(import.meta.dirname, "../../../src-tauri/crates/agent-setup/src/listed-agents.json"), "utf8"),
   ) as {
     agents: Array<{
       id: string;
@@ -39,8 +39,7 @@ export function dayOneRuntimes(): unknown[] {
       verified: boolean;
       icon: string | null;
       brandInk: string | null;
-      cli: string | null;
-      launch: { kind: string };
+      launch?: { kind: string };
     }>;
   };
   return snapshot.agents.map((agent) => ({
@@ -52,7 +51,7 @@ export function dayOneRuntimes(): unknown[] {
     verified: agent.verified,
     icon: agent.icon,
     brandInk: agent.brandInk,
-    launchKind: agent.launch.kind,
+    launchKind: agent.launch?.kind ?? "npx",
     // Nothing installed: every row is the state a person can act on by installing it.
     state: "cli-missing",
     cliPath: null,

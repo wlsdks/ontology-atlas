@@ -32,8 +32,8 @@ pub mod doctor;
 pub mod install;
 pub mod isolation;
 pub mod launch;
+pub(crate) mod listed_agents;
 pub mod not_cleared;
-pub(crate) mod registry;
 pub mod runtime;
 #[cfg(test)]
 mod test_support;

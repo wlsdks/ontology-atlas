@@ -1,7 +1,4 @@
 {
-  "source": "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
-  "registryVersion": "1.0.0",
-  "npmDependencyCutoff": "2026-12-24T14:01:31.496Z",
   "agents": [
     {
       "id": "claude-acp",
@@ -11,13 +8,7 @@
       "license": "proprietary",
       "verified": true,
       "icon": "/acp-icons/claude-acp.svg",
-      "brandInk": "#D97757",
-      "cli": "claude",
-      "launch": {
-        "kind": "npx",
-        "package": "@agentclientprotocol/claude-agent-acp@0.119.2",
-        "args": []
-      }
+      "brandInk": "#D97757"
     },
     {
       "id": "codex-acp",
@@ -27,13 +18,7 @@
       "license": "Apache-2.0",
       "verified": true,
       "icon": "/acp-icons/codex-acp.svg",
-      "brandInk": null,
-      "cli": "codex",
-      "launch": {
-        "kind": "npx",
-        "package": "@agentclientprotocol/codex-acp@2.18.0",
-        "args": []
-      }
+      "brandInk": null
     },
     {
       "id": "amp-acp",
@@ -47,8 +32,7 @@
       "cli": "amp",
       "launch": {
         "kind": "binary",
-        "command": "amp-acp",
-        "args": []
+        "command": "amp-acp"
       }
     },
     {
@@ -63,10 +47,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@augmentcode/auggie@1.3.1",
-        "args": [
-          "--acp"
-        ]
+        "package": "@augmentcode/auggie@1.3.1"
       }
     },
     {
@@ -81,10 +62,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "autohand",
-        "args": [
-          "--acp"
-        ]
+        "command": "autohand"
       }
     },
     {
@@ -99,10 +77,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@ibm/bob@2.2.0",
-        "args": [
-          "acp"
-        ]
+        "package": "@ibm/bob@2.2.0"
       }
     },
     {
@@ -117,10 +92,7 @@
       "cli": "cline",
       "launch": {
         "kind": "npx",
-        "package": "cline@3.0.77",
-        "args": [
-          "--acp"
-        ]
+        "package": "cline@3.0.77"
       }
     },
     {
@@ -135,10 +107,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@tencent-ai/codebuddy-code@2.191.6",
-        "args": [
-          "--acp"
-        ]
+        "package": "@tencent-ai/codebuddy-code@2.191.6"
       }
     },
     {
@@ -153,11 +122,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "coco-1.0.73+180523.e6179a031de9-darwin-arm64/cortex",
-        "args": [
-          "acp",
-          "serve"
-        ]
+        "command": "coco-1.0.73+180523.e6179a031de9-darwin-arm64/cortex"
       }
     },
     {
@@ -172,8 +137,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "corust-agent-acp",
-        "args": []
+        "command": "corust-agent-acp"
       }
     },
     {
@@ -188,10 +152,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "crow-cli",
-        "args": [
-          "acp"
-        ]
+        "command": "crow-cli"
       }
     },
     {
@@ -206,10 +167,7 @@
       "cli": "cursor-agent",
       "launch": {
         "kind": "binary",
-        "command": "dist-package/cursor-agent",
-        "args": [
-          "acp"
-        ]
+        "command": "dist-package/cursor-agent"
       }
     },
     {
@@ -224,8 +182,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "deepagents-acp@0.1.7",
-        "args": []
+        "package": "deepagents-acp@0.1.7"
       }
     },
     {
@@ -240,10 +197,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "bin/devin",
-        "args": [
-          "acp"
-        ]
+        "command": "bin/devin"
       }
     },
     {
@@ -258,10 +212,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "dimcode@0.5.50",
-        "args": [
-          "acp"
-        ]
+        "package": "dimcode@0.5.50"
       }
     },
     {
@@ -276,10 +227,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "dirac-cli@0.6.8",
-        "args": [
-          "--acp"
-        ]
+        "package": "dirac-cli@0.6.8"
       }
     },
     {
@@ -294,12 +242,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "droid@1.41.0",
-        "args": [
-          "exec",
-          "--output-format",
-          "acp-daemon"
-        ]
+        "package": "droid@1.41.0"
       }
     },
     {
@@ -314,10 +257,7 @@
       "cli": null,
       "launch": {
         "kind": "uvx",
-        "package": "fast-agent-acp==0.10.66",
-        "args": [
-          "-x"
-        ]
+        "package": "fast-agent-acp==0.10.66"
       }
     },
     {
@@ -332,10 +272,7 @@
       "cli": "gemini",
       "launch": {
         "kind": "npx",
-        "package": "@google/gemini-cli@0.74.1",
-        "args": [
-          "--acp"
-        ]
+        "package": "@google/gemini-cli@0.74.1"
       }
     },
     {
@@ -350,10 +287,7 @@
       "cli": "copilot",
       "launch": {
         "kind": "npx",
-        "package": "@github/copilot@1.0.129",
-        "args": [
-          "--acp"
-        ]
+        "package": "@github/copilot@1.0.129"
       }
     },
     {
@@ -368,10 +302,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "duo-darwin-arm64",
-        "args": [
-          "acp"
-        ]
+        "command": "duo-darwin-arm64"
       }
     },
     {
@@ -386,8 +317,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "glm-acp-agent@1.21.1",
-        "args": []
+        "package": "glm-acp-agent@1.21.1"
       }
     },
     {
@@ -402,11 +332,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "antigravity",
-        "args": [
-          "acp",
-          "--process-per-session"
-        ]
+        "command": "antigravity"
       }
     },
     {
@@ -421,10 +347,7 @@
       "cli": "goose",
       "launch": {
         "kind": "binary",
-        "command": "goose",
-        "args": [
-          "acp"
-        ]
+        "command": "goose"
       }
     },
     {
@@ -439,11 +362,7 @@
       "cli": "grok",
       "launch": {
         "kind": "npx",
-        "package": "@xai-official/grok@1.0.119",
-        "args": [
-          "agent",
-          "stdio"
-        ]
+        "package": "@xai-official/grok@1.0.119"
       }
     },
     {
@@ -458,11 +377,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "harn",
-        "args": [
-          "serve",
-          "acp"
-        ]
+        "command": "harn"
       }
     },
     {
@@ -477,10 +392,7 @@
       "cli": "junie",
       "launch": {
         "kind": "binary",
-        "command": "Applications/junie.app/Contents/MacOS/junie",
-        "args": [
-          "--acp=true"
-        ]
+        "command": "Applications/junie.app/Contents/MacOS/junie"
       }
     },
     {
@@ -495,10 +407,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@kilocode/cli@7.8.32",
-        "args": [
-          "acp"
-        ]
+        "package": "@kilocode/cli@7.8.32"
       }
     },
     {
@@ -513,11 +422,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "bin/kimchi",
-        "args": [
-          "--mode",
-          "acp"
-        ]
+        "command": "bin/kimchi"
       }
     },
     {
@@ -532,10 +437,7 @@
       "cli": "kimi",
       "launch": {
         "kind": "binary",
-        "command": "kimi",
-        "args": [
-          "acp"
-        ]
+        "command": "kimi"
       }
     },
     {
@@ -550,10 +452,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@moonshot-ai/kimi-code@2.11.0",
-        "args": [
-          "acp"
-        ]
+        "package": "@moonshot-ai/kimi-code@2.11.0"
       }
     },
     {
@@ -568,10 +467,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "kirocli/bin/kiro-cli",
-        "args": [
-          "acp"
-        ]
+        "command": "kirocli/bin/kiro-cli"
       }
     },
     {
@@ -586,10 +482,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@minimax-ai/code-acp@0.9.2",
-        "args": [
-          "acp"
-        ]
+        "package": "@minimax-ai/code-acp@0.9.2"
       }
     },
     {
@@ -604,10 +497,7 @@
       "cli": null,
       "launch": {
         "kind": "uvx",
-        "package": "minion-code@0.1.44",
-        "args": [
-          "acp"
-        ]
+        "package": "minion-code@0.1.44"
       }
     },
     {
@@ -622,8 +512,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "vibe-acp",
-        "args": []
+        "command": "vibe-acp"
       }
     },
     {
@@ -638,10 +527,7 @@
       "cli": "muse",
       "launch": {
         "kind": "binary",
-        "command": "muse",
-        "args": [
-          "acp"
-        ]
+        "command": "muse"
       }
     },
     {
@@ -656,10 +542,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@compass-ai/nova@1.1.71",
-        "args": [
-          "acp"
-        ]
+        "package": "@compass-ai/nova@1.1.71"
       }
     },
     {
@@ -674,10 +557,7 @@
       "cli": "opencode",
       "launch": {
         "kind": "binary",
-        "command": "opencode",
-        "args": [
-          "acp"
-        ]
+        "command": "opencode"
       }
     },
     {
@@ -692,10 +572,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "opencode",
-        "args": [
-          "acp"
-        ]
+        "command": "opencode"
       }
     },
     {
@@ -710,8 +587,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "pi-acp@0.0.36",
-        "args": []
+        "package": "pi-acp@0.0.36"
       }
     },
     {
@@ -726,10 +602,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "pool-darwin-arm64",
-        "args": [
-          "acp"
-        ]
+        "command": "pool-darwin-arm64"
       }
     },
     {
@@ -744,10 +617,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@qoder-ai/qodercli@1.2.4",
-        "args": [
-          "--acp"
-        ]
+        "package": "@qoder-ai/qodercli@1.2.4"
       }
     },
     {
@@ -762,10 +632,7 @@
       "cli": "qwen",
       "launch": {
         "kind": "npx",
-        "package": "@qwen-code/qwen-code@0.31.1",
-        "args": [
-          "--acp"
-        ]
+        "package": "@qwen-code/qwen-code@0.31.1"
       }
     },
     {
@@ -780,8 +647,7 @@
       "cli": null,
       "launch": {
         "kind": "npx",
-        "package": "@smbcloud/sigit@1.7.12",
-        "args": []
+        "package": "@smbcloud/sigit@1.7.12"
       }
     },
     {
@@ -796,10 +662,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "stakpak",
-        "args": [
-          "acp"
-        ]
+        "command": "stakpak"
       }
     },
     {
@@ -814,10 +677,7 @@
       "cli": null,
       "launch": {
         "kind": "binary",
-        "command": "vtcode",
-        "args": [
-          "acp"
-        ]
+        "command": "vtcode"
       }
     }
   ]

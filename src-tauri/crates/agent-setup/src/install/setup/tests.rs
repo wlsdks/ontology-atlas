@@ -662,9 +662,13 @@ fn remove_deletes_the_app_folders_and_leaves_a_terminal_claude() {
     }
     std::fs::create_dir_all(cli::managed_cli_bin_dir(app)).unwrap();
     std::fs::write(cli::managed_cli_bin_dir(app).join("claude"), b"").unwrap();
+    let undo_copy = app.join("agent-undo/turn/note.md");
+    std::fs::create_dir_all(undo_copy.parent().unwrap()).unwrap();
+    std::fs::write(&undo_copy, b"as it was").unwrap();
 
     computer.remove().unwrap();
 
+    assert_eq!(std::fs::read(&undo_copy).unwrap(), b"as it was");
     assert!(!node::managed_node_root(app).exists());
     assert!(!cli::managed_cli_prefix(app).exists());
     assert!(!sign_in.exists());
@@ -837,15 +841,8 @@ fn a_sign_in_the_keychain_keeps_fails_remove_and_keeps_the_programs() {
 #[test]
 fn every_pinned_package_has_a_measured_size_on_each_shipped_platform() {
     let cli_package = cli::installable_package("claude-acp").unwrap();
-    let crate::registry::RegistryLaunch::Npx {
-        package: adapter, ..
-    } = &crate::registry::registry_agent("claude-acp")
-        .unwrap()
-        .launch
-    else {
-        panic!("claude-acp launches through npx");
-    };
-    for package in [cli_package, adapter.as_str()] {
+    let adapter = crate::test_support::npx_package("claude-acp");
+    for package in [cli_package, adapter] {
         for platform in ["darwin-arm64", "darwin-x64", "win-x64", "linux-x64"] {
             assert!(
                 PACKAGE_SIZES

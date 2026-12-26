@@ -9,8 +9,8 @@ use std::time::Duration;
 use crate::detection::command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
 use crate::install::node::older::Stays;
 use crate::install::{cli, node};
+use crate::listed_agents::{Launch, listed_agent, listed_agents};
 use crate::not_cleared::Why;
-use crate::registry::{RegistryLaunch, registry, registry_agent};
 
 /// Why Node.js, or an older copy of it, stayed.
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
@@ -97,7 +97,7 @@ fn remove_cli(runtime_id: &str, app_data: &Path) -> Result<(), Why> {
     for modules in module_folders(&prefix) {
         remove_folder(&modules.join(name))?;
     }
-    if let Some(bin_name) = registry_agent(runtime_id).and_then(|agent| agent.cli.as_deref()) {
+    if let Some(bin_name) = listed_agent(runtime_id).and_then(|agent| agent.command()) {
         for dir in [prefix.join("bin"), prefix.clone()] {
             for suffix in ["", ".cmd", ".ps1"] {
                 let shim = dir.join(format!("{bin_name}{suffix}"));
@@ -148,7 +148,7 @@ pub(crate) fn agent_node_serves(
 ) -> Option<String> {
     let prefix = cli::managed_cli_prefix(app_data);
     if let Some(package) = another_package(&prefix, package_name(runtime_id).unwrap_or_default()) {
-        let agent = registry()
+        let agent = listed_agents()
             .iter()
             .find(|agent| package_name(&agent.id) == Some(package.as_str()));
         return Some(agent.map_or(package, |agent| agent.id.clone()));
@@ -158,12 +158,12 @@ pub(crate) fn agent_node_serves(
     if found("node") && found("npx") {
         return None;
     }
-    registry()
+    listed_agents()
         .iter()
         .find(|agent| {
             agent.id != runtime_id
-                && matches!(agent.launch, RegistryLaunch::Npx { .. })
-                && agent.cli.as_deref().is_some_and(found)
+                && matches!(agent.launch(), Some(Launch::Npx { .. }))
+                && agent.command().is_some_and(found)
         })
         .map(|agent| agent.id.clone())
 }

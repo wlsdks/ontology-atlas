@@ -39,7 +39,7 @@ its two paths: a conversation inside the app (Agents), or MCP from the agent's o
 terminal (MCP).
 
 **Agents** is one page (`src/views/agents/ui/chat/AgentsBoard.tsx`): a block for each agent a chat opens for, Claude and
-Codex first, with its accounts as rows and the Atlas chat below them. Every other agent of the registry is listed too, none folded
+Codex first, with its accounts as rows and the Atlas chat below them. Every other agent of `listed-agents.json` is listed too, none folded
 away (`OtherAgents.tsx`): those whose program is on this computer on one plate, the rest as cells under it, then a cell for an
 agent the list does not hold. An agent Atlas also writes MCP config for carries
 that tool's name, except Claude's: the block reads "Claude" and its chat "Claude Agent", while "Claude Code" names only the

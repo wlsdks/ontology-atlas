@@ -49,7 +49,7 @@ pub struct FixAgentStart {
     pub(crate) mode: String,
 }
 
-/// `agent_start` for the agent program `runtime_id` (`acp-registry.json`) started in one of a
+/// `agent_start` for the agent program `runtime_id` started in one of a
 /// fix's folders, whose Git folders are `closed`. Its sandbox writes only
 /// in the folder it started in, never in a Git folder of the fix or the repository's: the checking
 /// conversation cannot change the fix it judges. Only the two pinned adapters whose sandboxes Atlas read are started

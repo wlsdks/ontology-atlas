@@ -10,7 +10,7 @@ import {
   type AgentUsage,
   type LimitLevel,
 } from '@/entities/agent-usage';
-import registry from '@/src-tauri/crates/agent-setup/src/acp-registry.json';
+import listed from '@/src-tauri/crates/agent-setup/src/listed-agents.json';
 import { cn } from '@/shared/lib/cn';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { Tooltip } from '@/shared/ui/hints/tooltip';
@@ -20,11 +20,11 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { AgentUsagePanel } from './AgentUsagePanel';
 
 /**
- * The name the conversation shows, else the registry's, else a known product name; never the
- * runtime id, which is an identifier and not a name. The mark is the registry's bundled one.
+ * The name the conversation shows, else the listed one, else a known product name; never the
+ * runtime id, which is an identifier and not a name. The mark is the one listed for it.
  */
 function agentOf(usage: AgentUsage): { name: string | null; icon: string | null } {
-  const entry = registry.agents.find((agent) => agent.id === usage.runtimeId);
+  const entry = listed.agents.find((agent) => agent.id === usage.runtimeId);
   return { name: agentProductName(usage.runtimeId, usage.agentName), icon: entry?.icon ?? null };
 }
 
