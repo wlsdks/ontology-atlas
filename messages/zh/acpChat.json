@@ -756,7 +756,6 @@
         "for-everybody-here": "对在此文件夹中工作的所有人",
         "for-the-person-everywhere": "对你，在所有文件夹中"
       }
-    },
-    "keepsAsking": "后台命令可能仍在运行，所以此对话会继续询问。"
+    }
   }
 }

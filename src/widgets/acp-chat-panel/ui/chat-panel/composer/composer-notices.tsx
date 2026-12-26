@@ -39,14 +39,6 @@ export function TurnSilentNotice({ t, minutes }: { t: ChatT; minutes: number }) 
   );
 }
 
-export function KeepsAskingLine({ t }: { t: ChatT }) {
-  return (
-    <p data-testid="acp-chat-keeps-asking" role="status" className="mt-2 text-label leading-prose text-[color:var(--color-text-tertiary)]">
-      {t('talk.keepsAsking')}
-    </p>
-  );
-}
-
 /** A command goes on though the conversation rests. It ends only with its agent, which the Stop starts again. */
 export function CommandLeftLine({ t, commands, onStop }: { t: ChatT; commands: readonly string[]; onStop: () => void }) {
   return (

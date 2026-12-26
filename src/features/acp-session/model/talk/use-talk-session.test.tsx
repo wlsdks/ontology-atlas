@@ -534,18 +534,16 @@ describe('what a message lets the agent do', () => {
     expect(talk.did.ended).toEqual([]);
   });
 
-  it('is let go by a new terminal at the next message where this one began under it, and not while a turn runs', async () => {
+  it('is let go in the terminal that began under it, with no new one', async () => {
     writeAskBeforeEveryWrite(true);
     const { talk, now, sent } = await working();
     await act(async () => writeAskBeforeEveryWrite(false));
-    expect(talk.did.ended).toEqual([]);
+    await waitFor(() => expect(talk.did.held).toEqual([{ terminal: 'terminal-1', limitOfTalk: 'follows' }]));
     await act(async () => { talk.finish(); await sent; });
-    expect(talk.did.ended).toEqual([]);
     await act(async () => { void now().send('Go on'); });
-    await waitFor(() => expect(talk.did.opened).toHaveLength(2));
-    expect(talk.did.ended).toEqual(['terminal-1']);
-    expect(talk.did.opened[1]).toMatchObject({ limitOfTalk: 'follows', conversation: { kind: 'goes-on' }, message: 'Go on' });
-    expect(users(now().events)).toHaveLength(2);
+    await waitFor(() => expect(talk.did.sent).toHaveLength(1));
+    expect(talk.did.ended).toEqual([]);
+    expect(talk.did.opened).toHaveLength(1);
   });
 
   it('asks before each write from an investigation on, for the whole conversation', async () => {

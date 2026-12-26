@@ -238,25 +238,6 @@ describe('a panel over Claude Code in a terminal', () => {
     await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'a1', answer: { kind: 'allow-as-offered', offer: 0 } }]));
   });
 
-  it('says beside the mode that it goes on asking once the setting is off, for as long as a command may run in its terminal', async () => {
-    writeAskBeforeEveryWrite(true);
-    const talk = await working();
-    await act(async () => talk.ask('a1', { kind: 'command', command: 'pnpm dev', description: null, inBackground: true, limitMs: null, others: [] }));
-    fireEvent.click(await screen.findByTestId('acp-permission-allow'));
-    await waitFor(() => expect(talk.did.answers).toHaveLength(1));
-    expect(screen.queryByTestId('acp-chat-keeps-asking')).toBeNull();
-    await act(async () => writeAskBeforeEveryWrite(false));
-    expect(await screen.findByTestId('acp-chat-keeps-asking')).toHaveTextContent('talk.keepsAsking');
-    await act(async () => talk.finish());
-    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
-    say('Go on');
-    await waitFor(() => expect(talk.did.sent).toHaveLength(1));
-    expect(talk.did.ended).toEqual([]);
-    expect(screen.getByTestId('acp-chat-keeps-asking')).toBeInTheDocument();
-    await act(async () => writeAskBeforeEveryWrite(true));
-    await waitFor(() => expect(screen.queryByTestId('acp-chat-keeps-asking')).toBeNull());
-  });
-
   it('takes a plan by its own words, and says on Enter that the question comes first', async () => {
     const talk = await working();
     await act(async () => talk.ask('p', { kind: 'plan', plan: 'Read, then write.' }));

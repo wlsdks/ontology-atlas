@@ -756,7 +756,6 @@
         "for-everybody-here": "このフォルダで作業する全員",
         "for-the-person-everywhere": "すべてのフォルダで自分に"
       }
-    },
-    "keepsAsking": "バックグラウンドのコマンドが実行中かもしれないため、この会話は確認を続けます。"
+    }
   }
 }

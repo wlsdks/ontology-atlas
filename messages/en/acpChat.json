@@ -756,7 +756,6 @@
         "for-everybody-here": "For everyone who works in this folder",
         "for-the-person-everywhere": "For you, in every folder"
       }
-    },
-    "keepsAsking": "This conversation keeps asking, as a background command may still run."
+    }
   }
 }
