@@ -214,6 +214,12 @@ No text of a note or a repository goes into `servers.json`.
 
 At every turn the hook gives a write to a document of `organization/` or a deliverable to `organization_documents::judge_write`, and refuses it for three findings alone: `ruling-changed`, `reading-changed` and `mine-changed`. Those are words the person wrote. Anything else that judge finds, or that `round_draft` finds in a Library round's draft, is told after the write and stops nothing: undo gives it back. An edit of such a document whose outcome cannot be worked out asks, as does one of a document that cannot be read. A write by a command is not seen by it.
 
+### The first question of its program
+
+Before it begins, a program may ask the person something that no hook tells of: Claude Code whether the folder is trusted, Codex that and whether its new hooks may run. Rust sees it on the drawn screen, where a menu stands and nothing was heard yet, and tells it as `asksFirst` of the conversation (`task_talk`, change `asks-first`): `trusts-the-folder`, `lets-hooks-run`, or `another` for one it does not know, as of a sign-in. It is `null` again once that is answered, the program is heard, or it ended. `hears` stays `not-yet` meanwhile, so nobody calls the agent silent.
+
+No Escape stops it there, since an Escape would answer. Stop ends the terminal (`terminal_end`), and the talk is as before it was opened: one that began then is on no list, and one that went on keeps its lines and can go on again. The message that waited goes back into the box.
+
 ### Limits of a message
 
 `talk_open` and `talk_send` carry what this message may do. The hook on `PreToolUse` holds it, as it holds "Ask before every write", from the start of a talk or from its middle alike, for every server but the reading tools of Atlas.
@@ -597,3 +603,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-27: a message and a stop go to Codex (slice 4 of Codex). An Escape is pressed only where Codex itself says that it stops the turn, as its keys can be changed. A last word with `$` gets a space behind it as one with `@` does, in both programs.
 - 2026-12-27: Codex's questions stand on the card and its limits hold from the start (slice 5 of Codex). **"Each request goes to the person" was half true:** where a rule asks for a person, a yes on the card is followed by Codex's own question, and a model may answer for them unless Atlas names the person.
 - 2026-12-27: a patch of Codex can be undone (slice 6 of Codex), file by file. A review of the undo found two texts of a person's that were in no list, though Atlas held them: one that a look had found, and one saved under a Write that left the text of before. Changes of one file are no longer joined over a text that a look found ("Undo").
+- 2026-12-27: Stop at Claude Code's question whether the folder is trusted answered that nothing was to be stopped, and the page called the agent silent for nine minutes, while it waited for the person. What a program asks before it begins is told now ("The first question of its program"), Stop ends it there, and a talk that never began stands on no list.

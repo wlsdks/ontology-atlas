@@ -24,6 +24,13 @@ impl DrawnRow<'_> {
     }
 }
 
+/// All that is drawn, with one space for each gap: a narrow screen breaks a sentence anywhere between two words.
+pub fn in_one_line(rows: &[DrawnRow<'_>]) -> String {
+    let rows: Vec<String> = rows.iter().map(DrawnRow::text).collect();
+    let words: Vec<&str> = rows.iter().flat_map(|row| row.split_whitespace()).collect();
+    words.join(" ")
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub enum Look {
     /// Its placeholder may be drawn there.

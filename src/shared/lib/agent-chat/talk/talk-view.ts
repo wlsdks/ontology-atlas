@@ -48,6 +48,7 @@ export function taken(view: TalkView, change: TalkChange): TalkView {
     case 'ask-over': return { ...view, asks: view.asks.filter(({ id }) => id !== change.id) };
     case 'stands': return { ...view, stands: change.stands };
     case 'heard': return { ...view, hears: change.hears, lastHeardAt: change.lastHeardAt };
+    case 'asks-first': return { ...view, asksFirst: change.asks };
     case 'has-unheard-past': return { ...view, hasUnheardPast: true };
     case 'runs-with': return { ...view, runsWith: change.runsWith };
     case 'not-begun': return { ...view, notBegun: change.why };

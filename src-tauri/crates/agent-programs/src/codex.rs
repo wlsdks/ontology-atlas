@@ -23,7 +23,7 @@ use agent_talk::program::{
     HookLine, HookWay, InputLine, IsJudged, Named, OnAccount, Record, Report, RuledWords,
     SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells, ToHandOver, ToolCall, ToolGiven,
 };
-use agent_talk::{Heard, SaidAt, SessionName, Step, Wanted};
+use agent_talk::{FirstQuestion, Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value, json};
 
 use crate::shell_word::ShellWord;
@@ -210,6 +210,10 @@ impl TalkProgram for Codex {
 
     fn input_line(&self, rows: &[DrawnRow<'_>]) -> InputLine {
         drawn_line::input_line(rows)
+    }
+
+    fn first_question(&self, rows: &[DrawnRow<'_>]) -> FirstQuestion {
+        drawn_line::first_question(rows)
     }
 
     fn is_a_mark_for(&self, words: &str, message: &str) -> bool {

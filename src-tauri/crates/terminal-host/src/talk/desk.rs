@@ -27,7 +27,9 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use agent_talk::program::{IsJudged, Report, Request, TalkProgram};
-use agent_talk::{ItemKey, Order, SaidAt, Sending, TurnUndo, WhyHeldBack, WhyMissed, WriteNote};
+use agent_talk::{
+    FirstQuestion, ItemKey, Order, SaidAt, Sending, TurnUndo, WhyHeldBack, WhyMissed, WriteNote,
+};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use serde_json::{Map, Value};
 use uuid::Uuid;
@@ -239,6 +241,7 @@ enum Told {
     Undo(TurnUndo),
     /// Its agent stands at its input line, and no hook told a thing.
     Nothing,
+    AsksFirst(Option<FirstQuestion>),
 }
 
 /// For another thread, to have the one that hears every terminal tell it.
@@ -627,6 +630,7 @@ impl Listening {
                 }) => self.runner.judged(at, &call, held_back, notes),
                 Come::Told(Told::Undo(undo)) => self.runner.undo(at, undo),
                 Come::Told(Told::Nothing) => self.runner.tells_nothing(at),
+                Come::Told(Told::AsksFirst(asks)) => self.runner.asks_first(at, asks),
                 Come::Missed(why) => self.runner.missed(at, why),
             }
         }

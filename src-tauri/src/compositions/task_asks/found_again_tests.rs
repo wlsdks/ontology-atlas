@@ -8,7 +8,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use agent_talk::TurnLimit;
+use agent_talk::{FirstQuestion, TurnLimit};
 use atlas_contract::{Budget, Fetches};
 use serde_json::{Value, json};
 use turn_engine::{LineBody, TalkStanding, TalkView};
@@ -219,6 +219,53 @@ fn the_list_has_what_runs_now_under_its_terminal_and_the_job_of_each() {
     its_own["panel"] = of_a_job["panel"].clone();
     desk.opens(&its_own).unwrap();
     assert_eq!(desk.shows(&of, &json!(Uuid::nil())), None);
+}
+
+/// The panel ends it there where the person presses Stop.
+#[test]
+fn a_talk_that_ends_at_the_first_question_is_as_it_was_before_it_was_opened() {
+    let desk = PanelDesk::new();
+    let of = desk.of(None);
+    let waits_first = |terminal: &Value| {
+        desk.waits("the first question", terminal, |view| {
+            view.asks_first == Some(FirstQuestion::TrustsTheFolder)
+        });
+    };
+    let ends = |terminal: &Value| {
+        desk.host.end(terminal.as_str().unwrap()).unwrap();
+        desk.waits("its end", terminal, |view| {
+            view.stands == TalkStanding::Ended && view.asks_first.is_none()
+        });
+    };
+    desk.knows_the_folder(false);
+    let never_begun = desk.new_talk();
+    let terminal = desk.opens(&never_begun).unwrap()["terminal"].clone();
+    waits_first(&terminal);
+    assert_eq!(desk.list(&of).len(), 1, "it runs");
+    ends(&terminal);
+    assert_eq!(desk.list(&of), [json!(null); 0]);
+    let refused = desk.opens(&desk.going_on(&never_begun));
+    assert_eq!(refused, Err("talk-open-cannot-go-on".to_owned()));
+
+    desk.knows_the_folder(true);
+    let first = desk.new_talk();
+    desk.said(&first);
+    let before = desk.list(&of);
+    desk.knows_the_folder(false);
+    let terminal = desk.opens(&desk.going_on(&first)).unwrap()["terminal"].clone();
+    waits_first(&terminal);
+    ends(&terminal);
+    let after = desk.list(&of);
+    for field in ["id", "words", "goesOn", "lastAt", "plans"] {
+        assert_eq!(before[0][field], after[0][field], "{field}");
+    }
+    assert_eq!(after[0]["runs"], false);
+    desk.view(&terminal, |view| assert_eq!(view.turns.len(), 1));
+    desk.knows_the_folder(true);
+    let again = desk.opens(&desk.going_on_in(&first, &terminal)).unwrap();
+    desk.waits("the second answer", &again["terminal"], |view| {
+        view.turns.len() == 2 && view.stands == TalkStanding::Answered
+    });
 }
 
 #[test]

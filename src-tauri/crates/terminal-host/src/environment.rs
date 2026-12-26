@@ -10,7 +10,7 @@ const SYSTEM_PATH: &str = if cfg!(target_os = "macos") {
     "/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"
 };
 
-/// Where Claude Code's own installer puts it. Not every shell's files name this folder, and the
+/// Where an agent's own installer may put it. Not every shell's files name this folder, and the
 /// installer only advises to add it.
 const OF_THE_INSTALLER: &str = ".local/bin";
 
