@@ -37,7 +37,7 @@ impl Folder {
         fs::write(self.root.join(name), text).unwrap();
     }
 
-    fn remove(&self, name: &str) {
+    pub(super) fn remove(&self, name: &str) {
         fs::remove_file(self.root.join(name)).unwrap();
     }
 
@@ -111,11 +111,13 @@ pub(super) fn receipt(path: &str, before: Option<&str>, after: Option<&str>) -> 
 }
 
 fn given(path: &str) -> CallMay {
-    CallMay::ChangeFile { path: path.into() }
+    CallMay::ChangeFiles {
+        paths: vec![path.into()],
+    }
 }
 
 /// A command, or whatever else says nothing of the files it changes.
-fn runs(keeper: &mut TurnKeeper, call: &str, changes: impl FnOnce()) {
+pub(super) fn runs(keeper: &mut TurnKeeper, call: &str, changes: impl FnOnce()) {
     keeper.before_a_write(call, CallMay::RunACommand);
     changes();
     keeper.ended(call, None, Receipts::default());
@@ -123,7 +125,9 @@ fn runs(keeper: &mut TurnKeeper, call: &str, changes: impl FnOnce()) {
 
 /// A file tool that says which text it wrote over.
 fn writes(folder: &Folder, keeper: &mut TurnKeeper, path: &str, after: &str) {
-    let may = CallMay::ChangeFile { path: path.into() };
+    let may = CallMay::ChangeFiles {
+        paths: vec![path.into()],
+    };
     keeper.before_a_write(path, may);
     let before = fs::read_to_string(folder.root.join(path)).ok();
     folder.write(path, after);
@@ -135,7 +139,7 @@ fn said_to_have_written(keeper: &mut TurnKeeper, path: &str, before: Option<&str
         path,
         before,
         before_is: BeforeIs::AsItStood,
-        after,
+        after: Some(after),
     };
     keeper.ended(path, Some(&rewrote), Receipts::default());
 }
@@ -191,8 +195,8 @@ fn what_the_person_saved_under_a_write_is_what_the_press_goes_back_to() {
     begins(&mut keeper);
     keeper.before_a_write(
         "a",
-        CallMay::ChangeFile {
-            path: "note.md".into(),
+        CallMay::ChangeFiles {
+            paths: vec!["note.md".into()],
         },
     );
     // The judge of another hook thinks for a while, and nobody tells of it.
@@ -202,7 +206,7 @@ fn what_the_person_saved_under_a_write_is_what_the_press_goes_back_to() {
         path: "note.md",
         before: Some("the person's"),
         before_is: BeforeIs::AsItStood,
-        after: "the agent's",
+        after: Some("the agent's"),
     };
     keeper.ended("a", Some(&rewrote), Receipts::default());
     keeper.end();
@@ -230,14 +234,16 @@ fn a_file_is_asked_about_where_no_tool_says_what_stands_there() {
     let folder = Folder::new();
     let mut keeper = folder.keeper("one");
     begins(&mut keeper);
-    let of = |path: &str| CallMay::ChangeFile { path: path.into() };
+    let of = |path: &str| CallMay::ChangeFiles {
+        paths: vec![path.into()],
+    };
     keeper.before_a_write("formatted", of("formatted.md"));
     folder.write("formatted.md", "the agent's, formatted");
     let rewrote = Rewrote {
         path: "formatted.md",
         before: None,
         before_is: BeforeIs::AsItStood,
-        after: "the agent's",
+        after: Some("the agent's"),
     };
     keeper.ended("formatted", Some(&rewrote), Receipts::default());
     keeper.before_a_write("silent", of("silent.md"));
@@ -389,8 +395,8 @@ fn a_folder_that_is_left_with_a_call_open_leaves_a_doubt() {
     let folder = Folder::new();
     let mut keeper = folder.keeper("one");
     begins(&mut keeper);
-    let of = CallMay::ChangeFile {
-        path: "a.md".into(),
+    let of = CallMay::ChangeFiles {
+        paths: vec!["a.md".into()],
     };
     keeper.before_a_write("never told of again", of);
     folder.write("either.md", "saved elsewhere, or by a call nobody told of");
@@ -501,8 +507,8 @@ fn what_the_person_saves_in_atlas_while_a_tool_writes_is_never_given_back() {
     begins(&mut keeper);
     keeper.before_a_write(
         "a",
-        CallMay::ChangeFile {
-            path: "shared.md".into(),
+        CallMay::ChangeFiles {
+            paths: vec!["shared.md".into()],
         },
     );
     let (store, _) = store_of(folder.root.to_str().unwrap()).unwrap();
@@ -517,7 +523,7 @@ fn what_the_person_saves_in_atlas_while_a_tool_writes_is_never_given_back() {
         path: "shared.md",
         before: Some("the person's"),
         before_is: BeforeIs::AsItStood,
-        after: "the person's, and the agent's",
+        after: Some("the person's, and the agent's"),
     };
     keeper.ended("a", Some(&rewrote), Receipts::default());
     keeper.end();
@@ -562,7 +568,7 @@ fn two_calls_at_once_on_one_file_are_given_back_whole_whichever_ends_first() {
                 path: "note.md",
                 before: Some(before),
                 before_is: BeforeIs::AsItStood,
-                after,
+                after: Some(after),
             };
             keeper.ended(call, Some(&rewrote), Receipts::default());
         }
@@ -639,7 +645,7 @@ fn a_person_s_text_is_listed_where_a_tool_wrote_the_text_of_before_over_it() {
         path: "note.md",
         before: Some("the person's"),
         before_is: BeforeIs::AsItStood,
-        after: "1",
+        after: Some("1"),
     };
     keeper.ended("a", Some(&rewrote), Receipts::default());
     keeper.end();
@@ -662,7 +668,7 @@ fn what_a_helper_wrote_before_the_turn_is_nobody_s_change_in_it() {
         path: "note.md",
         before: Some("1"),
         before_is: BeforeIs::AsItStood,
-        after: "2",
+        after: Some("2"),
     };
     keeper.ended("helper", Some(&rewrote), Receipts::default());
     keeper.end();
@@ -690,8 +696,7 @@ fn words_that_a_command_took_away_again_are_listed_whatever_the_doubt_about_them
         keeper.ended("second", None, Receipts::default());
         runs(&mut keeper, "third", || folder.remove("scratch.md"));
         keeper.end();
-        assert!(folder.doubts("one").is_empty(), "{why:?}");
-        assert_eq!(folder.left_alone("one"), ["note.md"], "{why:?}");
+        assert_eq!(folder.doubts("one"), ["note.md"], "{why:?}");
     }
 }
 
@@ -736,7 +741,7 @@ fn a_person_s_text_between_two_calls_that_left_the_same_is_listed_whichever_ends
                 path: "note.md",
                 before: Some(before),
                 before_is: BeforeIs::AsItStood,
-                after: "2",
+                after: Some("2"),
             };
             keeper.ended(call, Some(&rewrote), Receipts::default());
         }

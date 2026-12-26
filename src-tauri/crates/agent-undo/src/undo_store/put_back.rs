@@ -88,7 +88,7 @@ impl UndoStore {
         }
         let _ = content.flush();
         for (turn, file) in edited {
-            record.note_cannot_tell(turn, file, WhyCannotTell::OverTheAgents, now_ms());
+            record.note_in_the_way(turn, file, WhyCannotTell::OverTheAgents, now_ms());
         }
         record.updated_at_ms = now_ms();
         // Written when an undo stopped too: the groups already back are undone, whatever came after.

@@ -3,8 +3,9 @@ use std::borrow::Cow;
 use serde_json::{Map, Value};
 use turn_judge::{AgentAsks, CallDoes, ServerFrom};
 
+use super::patch;
 use super::step::{PATCH, plain};
-use crate::calls::ReadsCalls;
+use crate::calls::{FilesOfACall, ReadsCalls, TextOf};
 
 /// By its hooks (`rust-v0.180.0`, `codex-rs/core/src/tools`).
 #[derive(Debug, Clone, Copy)]
@@ -42,6 +43,21 @@ impl ReadsCalls for CallsOfCodex {
             | "wait_for_environment" => CallDoes::Reads,
             _ => CallDoes::NotKnown,
         }
+    }
+
+    fn files(
+        &self,
+        tool: &str,
+        input: &Map<String, Value>,
+        now: &dyn Fn(&str) -> TextOf,
+    ) -> FilesOfACall {
+        if tool != PATCH {
+            return FilesOfACall::None;
+        }
+        let given = input.get("command").and_then(Value::as_str);
+        given
+            .and_then(|given| patch::leaves(given, now))
+            .map_or(FilesOfACall::NotTold, FilesOfACall::These)
     }
 
     /// It does not say. Atlas gives its own a name that no other has.

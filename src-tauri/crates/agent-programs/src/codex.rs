@@ -7,6 +7,7 @@ mod calls;
 mod drawn_line;
 mod handed;
 mod kept;
+mod patch;
 mod record;
 mod report;
 mod step;

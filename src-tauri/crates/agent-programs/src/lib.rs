@@ -16,7 +16,7 @@ mod on_a_line;
 mod shell_word;
 mod tool;
 
-pub use calls::{CallsOfClaudeCode, ReadsCalls};
+pub use calls::{CallsOfClaudeCode, FileLeft, FilesOfACall, Over, ReadsCalls, TextOf};
 pub use claude::{ClaudeCode, address_in_folder};
 pub use codex::{CallsOfCodex, Codex};
 pub use tool::Tool;

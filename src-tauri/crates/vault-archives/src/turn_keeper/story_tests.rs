@@ -95,7 +95,7 @@ impl Story {
             1 => (Kind::MapTool, CallMay::ChangeWithReceipts),
             _ => {
                 let path = "n.md".to_owned();
-                (Kind::FileTool, CallMay::ChangeFile { path })
+                (Kind::FileTool, CallMay::ChangeFiles { paths: vec![path] })
             }
         };
         let name = format!("{kind:?} {number}");
@@ -125,7 +125,7 @@ impl Story {
             path: "n.md",
             before: Some(&before),
             before_is: BeforeIs::AsItStood,
-            after: &after,
+            after: Some(&after),
         };
         let (rewrote, receipts) = match ended.kind {
             Kind::FileTool => (Some(&rewrote), Receipts::default()),

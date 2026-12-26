@@ -219,6 +219,8 @@ impl Judged {
                     before: since.clone(),
                     ..file.clone()
                 };
+                let after = since;
+                self.not_the_agents(GroupFile { after, ..file }, before_it);
                 match since_is {
                     BeforeIs::AsItStood => self.agents.push(of_the_agent),
                     BeforeIs::ItsWordsAlone => {
@@ -226,8 +228,6 @@ impl Judged {
                         self.cannot_tell.push((of_the_agent, why));
                     }
                 }
-                let after = since;
-                self.not_the_agents(GroupFile { after, ..file }, before_it);
             }
             Whose::Not(_) if file.before == file.after => {
                 if hides_somebodys {

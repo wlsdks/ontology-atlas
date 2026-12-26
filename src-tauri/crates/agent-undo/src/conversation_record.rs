@@ -195,8 +195,38 @@ impl ConversationRecord {
             .any(|group| group.files.iter().any(|file| file.path == path))
     }
 
-    /// Goes on from what stands of the same file, so that the person sees one change and not its steps.
+    /// As a look found it. The text it replaced was found by a look too, so it may be somebody's, and it is told by
+    /// itself: joined to the change before it, that text would stand in no list.
     pub(crate) fn note_cannot_tell(
+        &mut self,
+        turn: u32,
+        file: GroupFile,
+        why: WhyCannotTell,
+        now_ms: i64,
+    ) {
+        let takes_back = |known: &GroupFile| {
+            known.path == file.path && known.before == file.after && known.after == file.before
+        };
+        let mut is_taken_back = false;
+        // What a command changes back and forth is told once at most.
+        self.cannot_tell.retain(|doubt| {
+            let mut files = doubt.files.iter().filter(|_| doubt.stands_in(turn));
+            let is_it_taken_back = files.clone().any(takes_back);
+            is_taken_back |= is_it_taken_back;
+            let is_told_already = files.any(|known| {
+                known.path == file.path && known.before == file.before && known.after == file.after
+            });
+            !(is_it_taken_back || is_told_already)
+        });
+        // A file that came and went leaves nothing to decide on.
+        let is_gone_again = is_taken_back && file.after.is_none();
+        if !is_gone_again || why == WhyCannotTell::OverTheAgents {
+            self.note_not_told_yet(turn, file, why, now_ms);
+        }
+    }
+
+    /// As the person pressed undo on what stood before it, so what they see is one change back to that.
+    pub(crate) fn note_in_the_way(
         &mut self,
         turn: u32,
         file: GroupFile,
@@ -212,11 +242,8 @@ impl ConversationRecord {
         let earlier = earlier.map(|place| self.cannot_tell.remove(place));
         let earlier = earlier.map_or_default(|standing| standing.files);
         let path = file.path.clone();
-        let is_a_new_file_gone_again = file.after.is_none();
         let one_change = joined(&earlier, vec![file]);
-        if one_change.is_empty()
-            && (why == WhyCannotTell::OverTheAgents || !is_a_new_file_gone_again)
-        {
+        if one_change.is_empty() {
             // The text of before is back, and what stood in between is gone, whoever wrote it.
             self.note_changed_by_others(turn, BTreeSet::from([path]));
         }
