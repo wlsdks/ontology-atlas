@@ -513,6 +513,7 @@ The core spec's table of transports (5.8, "Doors") stays; one row is new and two
 | Transport | Who | Identity taken from | Test that can fail |
 |---|---|---|---|
 | Page | the person | the window that sent the call. Atlas has one window kind today. The framework can restrict app commands per window at build time and leaves them open to every window by default (SOURCE systems S17); a second window kind must use that before it ships | a folder never granted is refused |
+| **Menu bar panel**, built (macOS) | the person | the app's own buttons, drawn with no page: `transports/panel.rs` holds the panel's mint and a catalogue of `task_ask_answer` alone | any other act is unknown there; another file that names the mint is refused |
 | Run | the supervisor of an allowed run | the run mint (below), which the root hands to `standing-work` alone | code without the mint cannot build a caller (compile-fail) |
 | **Turn socket** (new) | an agent in a turn, through its conversation's tool server | the socket's peer process (M5), by process key: a descendant of that conversation's agent, or the tool server the engine started for that conversation | a peer that is not under the agent is refused, with the right token or without; a request naming another conversation is refused |
 | **Turn, in process** (new) | an agent in a turn whose runner is the API runner: there is no agent process, and the engine itself makes the tool calls | the conversation that made the call; the turn mint is used inside the engine's one transport module, which serves both this call and the turn socket | a call for another conversation, or from code outside that module, cannot build a caller (compile-fail) |
@@ -520,12 +521,12 @@ The core spec's table of transports (5.8, "Doors") stays; one row is new and two
 | the others (notice socket, keeper sockets, deep link, second launch, dropped file, harness, updater, watched folder) | as in core spec 5.8 | unchanged | unchanged |
 
 **How a caller is made.** Transports live in three crates, so a private constructor alone cannot
-hold invariant I3. `act-door` therefore makes three *mints*, once: one for the page transport, one for
-the turn socket, one for runs. Only a mint can make a `Caller`, and each makes only its own kind:
+hold invariant I3. `act-door` therefore makes *mints*, each once: one for the page transport, one for
+the menu bar panel, one for the turn socket, one for runs; the first two are built. Only a mint can make a `Caller`, and each makes only its own kind:
 the page mint from a window, the turn mint from a verified peer and its conversation, the run mint
-from a run's id. The root takes the three and hands each to one transport module. A second call for mints
-fails. A test reads the code's structure: the function that returns the mints is named in the root
-and nowhere else.
+from a run's id. Each transport module takes its own, and a second taking
+fails. A test reads the code's structure: a mint is named in its transport and nowhere else
+(`person-mints-taken-once.contract.test.ts`).
 
 **Why a peer check and not a token alone.** On macOS a program of the same person can read another
 program's environment, so a token handed to the tool server could be read and replayed (core spec

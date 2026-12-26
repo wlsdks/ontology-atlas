@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+
+import { shippedRust, withoutComments } from '../../helpers/shipped-rust';
+
+/**
+ * Two transports may say that a call is the person's: the page's, and the menu bar panel's, whose
+ * buttons the app draws itself. Each takes a mint of its own, given once for each process, so code
+ * that ran earlier could take it and call as the person. The crate that defines a mint names it;
+ * any other shipped file but the one below is refused, whatever it calls it.
+ */
+const TAKES_IT = {
+  PageMint: 'src/transports/page.rs',
+  PanelMint: 'src/transports/panel.rs',
+} as const;
+type Mint = keyof typeof TAKES_IT;
+const MINTS = Object.keys(TAKES_IT) as Mint[];
+const DEFINES_IT = ['crates/act-door/src/caller.rs', 'crates/act-door/src/lib.rs'];
+
+/** What is wrong with who names or takes a mint in `files`. */
+function offences(files: ReadonlyMap<string, string>): string[] {
+  const found: string[] = [];
+  for (const mint of MINTS) {
+    let taken = 0;
+    const takes = new RegExp(`\\b${mint}\\s*::\\s*take\\b`, 'g');
+    for (const [file, source] of files) {
+      const code = withoutComments(source);
+      if (!new RegExp(`\\b${mint}\\b`).test(code)) continue;
+      const takenHere = [...code.matchAll(takes)].length;
+      if (file === TAKES_IT[mint]) taken += takenHere;
+      else if (!DEFINES_IT.includes(file) || takenHere > 0) found.push(`${file} names ${mint}`);
+    }
+    if (taken !== 1) found.push(`${TAKES_IT[mint]} takes ${mint} ${taken} times`);
+  }
+  return found.sort();
+}
+
+describe('the mints that make the person\'s caller', () => {
+  const files = shippedRust();
+
+  it('are each named by one transport alone, which takes it once', () => {
+    expect(files.size, 'no Rust file read').toBeGreaterThan(500);
+    for (const file of [...Object.values(TAKES_IT), ...DEFINES_IT]) expect(files.has(file), `${file} was not read`).toBe(true);
+    expect(offences(files), 'only the page and the panel say a call is the person\'s: take a caller from your own transport').toEqual([]);
+  });
+
+  it.each(MINTS.flatMap((mint) => [
+    ['another module of the app', mint, 'src/app_shell/tray.rs', `let mint = act_door::${mint}::take();`],
+    ['a crate that links act-door', mint, 'crates/vault-edit/src/lib.rs', `use act_door::${mint};\nfn f() { ${mint}::take(); }`],
+    ['a file that renames it', mint, 'src/app_shell/tray.rs', `use act_door::${mint} as Mint;\nfn f() { Mint::take(); }`],
+    ['the crate that defines it', mint, 'crates/act-door/src/lib.rs', `pub use caller::${mint};\nfn f() { ${mint}::take(); }`],
+    ['the other transport', mint, TAKES_IT[mint === 'PageMint' ? 'PanelMint' : 'PageMint'], `${files.get(TAKES_IT[mint === 'PageMint' ? 'PanelMint' : 'PageMint'])}\nuse act_door::${mint};`],
+  ] as const))('refuses %s that takes %s', (_, mint, file, source) => {
+    expect(offences(new Map([...files, [file, source]]))).toContain(`${file} names ${mint}`);
+  });
+
+  it.each(MINTS)('refuses a transport that takes %s a second time, or never', (mint) => {
+    const own = files.get(TAKES_IT[mint]);
+    expect(offences(new Map([...files, [TAKES_IT[mint], `${own}\nfn again() { ${mint}::take(); }`]]))).toEqual([`${TAKES_IT[mint]} takes ${mint} 2 times`]);
+    expect(offences(new Map([...files, [TAKES_IT[mint], '']]))).toEqual([`${TAKES_IT[mint]} takes ${mint} 0 times`]);
+  });
+});

@@ -31,3 +31,9 @@ act_door::operations! {
     query task_talk_before::TaskTalkBefore;
     query task_talk_step::TaskTalkStep;
 }
+
+/// Adds the answer to a request and nothing else, for the menu bar panel.
+#[cfg(target_os = "macos")]
+pub(crate) fn answers_alone(catalogue: &mut act_door::CatalogueBuilder, reads: &Reads) {
+    catalogue.act::<task_ask_answer::TaskAskAnswer>(reads.clone());
+}
