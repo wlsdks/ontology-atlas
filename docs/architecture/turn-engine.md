@@ -96,7 +96,8 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
 - **A panel's agent follows the person's own settings; Atlas judges a call before it runs.** The hook on `PreToolUse`
   asks `JudgesCalls`, which `task_asks/panel_judge.rs` makes of three parts: the pure ruling (`turn-judge`,
   `talk_call.rs`), the guard of the person's words (`vault-screens`, `agent_write.rs`) and the undo of a turn
-  (`vault-archives`, `turn_keeper.rs`). What nobody limits is left to the agent.
+  (`vault-archives`, `turn_keeper.rs`). What nobody limits is left to the agent. Most refusals are told by no hook, so a
+  change is the turn's only where a call that ended can have made it (`agent-undo`, `AgentWindow::Calls`).
 - **A limit holds before the message it is for is typed** (`talk/desk/limits.rs`). While one holds, a file stands in the
   run's folder and a hook that gets no answer refuses. A message with a limit goes only to an agent that was heard.
 - **An agent that has nothing to do gives its terminal back** (`task_asks/talks/of_panels.rs`). `Talk::is_at_rest` says

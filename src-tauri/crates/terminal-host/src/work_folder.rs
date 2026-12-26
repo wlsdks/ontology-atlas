@@ -2,10 +2,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use confined_files::{composed_name, real_path, resolve_path};
-
-/// As many links as a path may lead through before it counts as one that leads nowhere.
-const MOST_LINKS: usize = 40;
+use confined_files::{composed_name, where_it_leads};
 
 /// The folder of an agent's work under each name it goes by: as Git has it, and as the disk says it. Names are
 /// compared composed, as one Korean name is spelled in two ways.
@@ -76,37 +73,6 @@ impl WorkFolder {
             _ => file.to_owned(),
         }
     }
-}
-
-/// Through every link, of which the last may lead to what is not there yet: a write would make it there.
-fn where_it_leads(path: &Path) -> Option<PathBuf> {
-    let mut path = path.to_path_buf();
-    for _ in 0..MOST_LINKS {
-        let mut missing = Vec::new();
-        let mut there = path.as_path();
-        let real = loop {
-            if let Ok(real) = real_path(there) {
-                break real;
-            }
-            if there.is_symlink() {
-                let link = std::fs::read_link(there).ok()?;
-                let parent = real_path(there.parent()?).ok()?;
-                break parent.join(link);
-            }
-            missing.push(there.file_name()?.to_owned());
-            there = there.parent()?;
-        };
-        let is_a_link = there.is_symlink() && real_path(there).is_err();
-        let whole = missing
-            .iter()
-            .rev()
-            .fold(real, |path, name| path.join(name));
-        if !is_a_link {
-            return Some(whole);
-        }
-        path = resolve_path(Path::new("/"), &whole);
-    }
-    None
 }
 
 fn composed(path: &str) -> PathBuf {

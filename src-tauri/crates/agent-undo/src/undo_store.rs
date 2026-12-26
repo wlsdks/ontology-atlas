@@ -7,8 +7,9 @@
 //! the app meanwhile. One turn is open per vault at a time, so the writes of two conversations are
 //! never told apart by guesswork: a second turn is refused and runs asking for each write.
 //!
-//! A writer the app does not see (a sync client, `git pull`, another editor) is counted as the
-//! turn's while the turn is open; that is the store's known limit, not a guess it makes.
+//! A writer the app does not see (a sync client, `git pull`, another editor) is told apart by when it
+//! wrote: outside the calls of the agent that ended, a change is somebody else's. One made while such a
+//! call ran is counted as the turn's; that is the store's known limit, not a guess it makes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -37,6 +38,7 @@ mod put_back;
 mod records;
 mod removal;
 mod state;
+mod undecided;
 
 pub use answers::{
     ChangedFile, ChangedGroup, ConversationChanges, FileChange, RefusedFile, RefusedGroup,
@@ -47,8 +49,9 @@ pub use removal::{EveryMark, MarkedBy, MarkedStore};
 use removal::{Removal, delete_store};
 use state::{
     Guard, NotedWrite, OpenTurn, PersonVersion, PersonWriteRunning, Rescanned, ScanRunning,
-    StateCell, VaultState, known_under, lock, now_ms, states,
+    StateCell, Undecided, VaultState, known_under, lock, now_ms, states,
 };
+use undecided::Settled;
 
 /// How long a conversation's record is kept after its last change. A count would not do: a mapping
 /// run spreads one job over up to a hundred conversations, so the oldest of a running job would go
@@ -460,6 +463,7 @@ impl UndoStore {
             let cost = rescanned.cost;
             Self::commit_scan(&mut state, rescanned);
             state.unrecorded = None;
+            state.undecided.clear();
             self.save_scan(&state)?;
             RecordedRoot::write(&self.dir, &self.root)?;
             // A record is written only once a group is: a turn that writes nothing leaves none.
@@ -476,6 +480,7 @@ impl UndoStore {
                 turn: turns + 1,
                 id,
                 writes_through_app,
+                is_told_by_calls: false,
             });
             return Ok(TurnBegun {
                 turn_id: id.to_string(),
@@ -493,6 +498,17 @@ impl UndoStore {
             || matches!(RecordedRoot::read(&self.dir)?, RecordedRoot::Newer)
         {
             return Err(UndoError::WrittenByNewerAtlas);
+        }
+        Ok(())
+    }
+
+    /// From now on each window of the turn names its calls ([`AgentWindow::Calls`]).
+    pub fn follow_calls(&self, conversation_id: &str, turn_id: &str) -> Result<(), UndoError> {
+        let cell = self.state();
+        let mut state = cell.lock();
+        Self::open_turn(&state, conversation_id, turn_id)?;
+        if let Some(open) = &mut state.open {
+            open.is_told_by_calls = true;
         }
         Ok(())
     }
@@ -546,10 +562,12 @@ impl UndoStore {
         window: AgentWindow,
     ) -> (Guard<'s>, Result<usize, UndoError>) {
         let (mut state, rescanned) = self.rescan(cell, state);
-        let window = state
-            .unrecorded
-            .map_or(window, |unrecorded| window.joined(unrecorded));
-        state.unrecorded = Some(window);
+        let seen_ms = now_ms();
+        let window = match state.unrecorded.take() {
+            Some(unrecorded) => unrecorded.joined(window),
+            None => window,
+        };
+        state.unrecorded = Some(window.clone().after_the_scan(seen_ms));
         let recorded = rescanned.and_then(|rescanned| {
             let record = self.read_record(&open.conversation_id)?;
             let earlier = record
@@ -558,8 +576,12 @@ impl UndoStore {
             let mut changed =
                 without_person_writes(rescanned.changed.clone(), &state.person_writes);
             changed.retain(|file| !below_any(&file.path, &earlier));
-            let (changed, by_others) = window.split(changed, &rescanned.next, state.scan_began_ms);
-            let count = changed.len();
+            let found = window.split(changed, &rescanned.next, state.scan_began_ms, seen_ms);
+            let mut settled = Settled::of(&state.undecided, &window);
+            let mut by_others = found.others;
+            by_others.append(&mut settled.others);
+            let count = found.agents.len() + settled.agents.len();
+            let mut last_group = record.as_ref().and_then(ConversationRecord::last_group);
             if count > 0 || !by_others.is_empty() || !rescanned.unseen.is_subset(&earlier) {
                 let mut record =
                     record.unwrap_or_else(|| ConversationRecord::new(&open.conversation_id));
@@ -567,10 +589,22 @@ impl UndoStore {
                 record.note_not_seen(open.turn, &rescanned.unseen);
                 record.note_changed_by_others(open.turn, by_others);
                 let now = now_ms();
-                record.record(open.turn, changed, join_latest, window.is_long(now), now);
+                let is_long = window.is_long(now);
+                settled.record_in(&mut record, open.turn, is_long, now);
+                record.record(open.turn, found.agents, join_latest, is_long, now);
+                last_group = record.last_group();
                 record.updated_at_ms = now_ms();
                 self.write_record(&record)?;
             }
+            state.undecided = settled.left;
+            let undecided = found.not_known_yet.into_iter();
+            state
+                .undecided
+                .extend(undecided.map(|(file, when)| Undecided {
+                    file,
+                    when,
+                    behind: last_group.clone(),
+                }));
             if rescanned.cost.unstable_files == 0 {
                 state.unrecorded = None;
             }
@@ -590,6 +624,11 @@ impl UndoStore {
         join_latest: bool,
         window: AgentWindow,
     ) -> (Guard<'s>, Result<(), UndoError>) {
+        let window = if open.is_told_by_calls {
+            window.at_the_end()
+        } else {
+            window
+        };
         let (mut state, closed) = self.close_group_locked(cell, state, &open, join_latest, window);
         if let Err(error) = closed {
             state.unclosed = Some(open);

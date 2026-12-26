@@ -8,7 +8,7 @@ use agent_talk::{
 };
 use serde_json::Value;
 
-use super::Runner;
+use super::{OpenStep, Runner};
 use crate::talk::offers::Offered;
 use crate::talk::report::{By, Request};
 use crate::talk::request::AnswerForm;
@@ -58,6 +58,7 @@ impl Runner {
             tool_name: tool,
             tool_input: input,
             cwd,
+            mcp_server,
             permission_suggestions,
             by,
         } = request;
@@ -83,7 +84,9 @@ impl Runner {
             (Offers::ArePassedOn, Some(Value::Array(suggested))) => Offered::read(suggested),
             _ => Offered::nothing(),
         };
-        let brief = brief(&what, || step(&tool, &input, &self.run, None));
+        let brief = brief(&what, || {
+            step(&tool, &input, mcp_server.as_ref(), &self.run, None)
+        });
         let form = AnswerForm::of(input, Arc::clone(&what), offered.as_written);
         let copies = if form.input.is_empty() { 1 } else { 2 };
         let offers = 2 * offered.shown.iter().map(Offer::bytes).sum::<usize>();
@@ -100,7 +103,7 @@ impl Runner {
             step: of.clone(),
             helper: helper(&by),
             elsewhere: cwd.filter(|folder| !self.run.folder.holds(folder)),
-            is_atlas: self.run.is_atlas(&tool),
+            is_atlas: self.run.is_atlas(&tool, mcp_server.as_ref()),
             tool: tool.clone(),
             brief,
             what,
@@ -169,10 +172,27 @@ impl Runner {
         }
     }
 
-    fn step_asked_for(&self, tool: &str, given: u64, agent: Option<&str>) -> Option<ItemKey> {
-        let mut same = self.steps.iter().filter(|step| {
+    /// Every call the question can be of: it does not say which. More than one where the same is given twice.
+    pub(in crate::talk) fn calls_asked_for(&self, request: &Request) -> Vec<String> {
+        let given = self.hashes.hash_one(&request.tool_input);
+        let agent = request.by.agent_id.as_deref();
+        let calls = self.steps_given(&request.tool_name, given, agent);
+        calls.map(|step| step.id.as_str().to_owned()).collect()
+    }
+
+    fn steps_given(
+        &self,
+        tool: &str,
+        given: u64,
+        agent: Option<&str>,
+    ) -> impl Iterator<Item = &OpenStep> {
+        self.steps.iter().filter(move |step| {
             step.tool == tool && step.given == given && step.agent.as_deref() == agent
-        });
+        })
+    }
+
+    fn step_asked_for(&self, tool: &str, given: u64, agent: Option<&str>) -> Option<ItemKey> {
+        let mut same = self.steps_given(tool, given, agent);
         let one = same.next()?;
         same.next().is_none().then(|| one.id.clone())
     }

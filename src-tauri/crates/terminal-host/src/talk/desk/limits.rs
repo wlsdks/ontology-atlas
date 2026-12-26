@@ -85,6 +85,7 @@ impl Limits {
     /// Claude Code took a message in, as it tells.
     pub(super) fn prompt(&mut self, text: &str) {
         if text.trim_start().starts_with(ITS_OWN_PROMPT) {
+            self.works = true;
             return;
         }
         let limit = self.taken(text).unwrap_or_default();
@@ -241,6 +242,16 @@ mod tests {
         limits.rests(RunsOn::MayBe);
         limits.prompt("<task-notification>done</task-notification>");
         assert_eq!(limits.now(), ReadsOnly);
+    }
+
+    #[test]
+    fn a_message_that_joins_a_turn_the_agent_began_itself_keeps_its_limit_to_the_end() {
+        let mut limits = Limits::default();
+        limits.prompt("<task-notification>done</task-notification>");
+        limits.give(&message("look", ReadsOnly));
+        limits.prompt("look");
+        limits.rests(RunsOn::Nothing);
+        assert_eq!(limits.now(), ReadsOnly, "it is worked on now, unheard");
     }
 
     #[test]

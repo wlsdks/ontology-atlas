@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime};
 use agent_talk::{SaidAt, TurnUndo, WhyNoUndo};
 
 use super::{Tells, Told};
-use crate::judging::KeepsTurns;
+use crate::judging::{KeepsTurns, MayWrite};
 
 /// So long a call waits for the copy that is made before it writes.
 const WAITS_FOR: Duration = Duration::from_secs(2);
@@ -52,9 +52,14 @@ enum Moment {
         at: SaidAt,
         call: String,
         of: CallOf,
+        writes: MayWrite,
         waits: Waits,
     },
-    IsLetGo(Waits),
+    AreLetGo {
+        calls: Vec<String>,
+        waits: Waits,
+    },
+    NeverRan(String),
     Ended(String),
     Rests {
         turn: u64,
@@ -135,7 +140,7 @@ impl Keeper {
     }
 
     /// Returns once what stands is kept, or it takes too long: then the turn has no undo.
-    pub(super) fn before_a_write(&self, at: SaidAt, call: String, of: CallOf) {
+    pub(super) fn before_a_write(&self, at: SaidAt, call: String, of: CallOf, writes: MayWrite) {
         let turn = {
             let mut now = locked(&self.turn);
             match now.copy {
@@ -151,6 +156,7 @@ impl Keeper {
             at,
             call,
             of,
+            writes,
             waits,
         });
         if is_done.recv_timeout(WAITS_FOR).is_ok() {
@@ -165,13 +171,17 @@ impl Keeper {
         }
     }
 
-    /// The person lets go a call that waited for them: what others changed meanwhile is not its own.
-    pub(super) fn before_it_is_let_go(&self) {
-        if locked(&self.turn).copy == Copy::Stands {
+    /// The person answers calls that waited for them: what others changed meanwhile is not their own.
+    pub(super) fn before_they_are_let_go(&self, calls: Vec<String>) {
+        if !calls.is_empty() && locked(&self.turn).copy == Copy::Stands {
             let (waits, is_done) = Waits::begin();
-            self.tell(Moment::IsLetGo(waits));
+            self.tell(Moment::AreLetGo { calls, waits });
             let _ = is_done.recv_timeout(WAITS_FOR);
         }
+    }
+
+    pub(super) fn never_ran(&self, call: String) {
+        self.tell(Moment::NeverRan(call));
     }
 
     pub(super) fn ended(&self, call: String) {
@@ -220,6 +230,7 @@ impl Keeps {
                 at,
                 call,
                 of,
+                writes,
                 waits,
             } => {
                 if !self.is_open {
@@ -227,19 +238,28 @@ impl Keeps {
                 }
                 if self.is_open {
                     if waits.goes_on() {
-                        self.turns.before_a_write(&call);
+                        self.turns.before_a_write(&call, &writes);
                     } else {
-                        self.turns.writes_since(&call, waits.since);
+                        self.turns.writes_since(&call, &writes, waits.since);
                     }
                     self.writing.insert(call, of);
                 }
                 let _ = waits.done.send(());
             }
-            Moment::IsLetGo(waits) => {
-                if self.is_open && waits.goes_on() {
-                    self.turns.before_it_is_let_go();
+            Moment::AreLetGo { calls, waits } => {
+                let open = calls.iter().filter(|call| self.writing.contains_key(*call));
+                for call in open {
+                    if self.is_open && waits.goes_on() {
+                        self.turns.before_it_is_let_go(call);
+                    }
                 }
                 let _ = waits.done.send(());
+            }
+            Moment::NeverRan(call) => {
+                if self.writing.remove(&call).is_some() && self.is_open {
+                    self.turns.never_ran(&call);
+                    self.end_at_rest();
+                }
             }
             Moment::Ended(call) => {
                 self.writing.remove(&call);

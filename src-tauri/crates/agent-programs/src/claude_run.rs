@@ -6,8 +6,6 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
-/// The tools by which Claude Code changes a file.
-const FILE_WRITERS: [&str; 3] = ["Edit", "Write", "NotebookEdit"];
 /// What a name in a rule may not hold: there it would stand for other names too.
 const OF_A_PATTERN: &[char] = &['*', '?', '[', ']', '{', '}', '(', ')', '!', '\\'];
 
@@ -20,9 +18,6 @@ pub struct AddedRules<'a> {
     /// The sources that quotes are checked against.
     pub sources: Option<Sources<'a>>,
     pub writes: Writes,
-    pub each_write: EachWrite,
-    /// The other servers the run is handed. Nobody knows which tool of one writes.
-    pub other_servers: &'a [&'a str],
 }
 
 pub struct ToolsOfAtlas<'a> {
@@ -30,7 +25,6 @@ pub struct ToolsOfAtlas<'a> {
     pub server: &'a str,
     /// Used without a question.
     pub open: &'a [&'a str],
-    pub writing: &'a [&'a str],
 }
 
 pub struct Sources<'a> {
@@ -46,13 +40,6 @@ pub enum Writes {
     InItsFolder,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum EachWrite {
-    #[default]
-    LeftToClaudeCode,
-    Asks,
-}
-
 /// A run follows the person's own settings, their mode among them, and asks or lets go beside them only what
 /// is named here.
 pub fn follows_the_person(added: &AddedRules<'_>) -> Map<String, Value> {
@@ -61,14 +48,6 @@ pub fn follows_the_person(added: &AddedRules<'_>) -> Map<String, Value> {
     if let Some(atlas) = &added.atlas {
         let named = |tool: &&str| format!("mcp__{}__{tool}", atlas.server);
         allow.extend(atlas.open.iter().map(named));
-        if added.each_write == EachWrite::Asks {
-            ask.extend(atlas.writing.iter().map(named));
-        }
-    }
-    if added.each_write == EachWrite::Asks {
-        ask.extend(FILE_WRITERS.map(str::to_owned));
-        let servers = added.other_servers.iter();
-        ask.extend(servers.map(|server| format!("mcp__{}", as_in_a_tool(server))));
     }
     allow.extend(added.code.iter().filter_map(|code| below("Read", code)));
     if let Some(sources) = &added.sources {
@@ -91,18 +70,6 @@ pub fn follows_the_person(added: &AddedRules<'_>) -> Map<String, Value> {
 /// A run without a tool. It is started without them as well.
 pub fn has_no_tool() -> Map<String, Value> {
     Map::from_iter([("permissions".to_owned(), json!({ "deny": ["*"] }))])
-}
-
-/// The name of a server as it stands in those of its tools.
-fn as_in_a_tool(server: &str) -> String {
-    let letters = server.chars();
-    letters
-        .map(|letter| match letter {
-            '-' | '_' => letter,
-            _ if letter.is_ascii_alphanumeric() => letter,
-            _ => '_',
-        })
-        .collect()
 }
 
 /// None for a folder whose name a rule would read as a pattern, or that is no text.
