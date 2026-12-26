@@ -1,18 +1,21 @@
 /**
- * A session pressed in the menu bar, on its way to Work. Its folder and process stand in no address: the
- * page holds them here, in memory, until the session is on show or was not found.
+ * A session pressed in the menu bar, on its way to Work. Its folders and process stand in no address: the
+ * page holds them here, in memory, until the session is on show, was not found, or Work was left.
  */
-export interface PressedSession {
-  /** The folder the person chose that opens its project. */
-  folder: string;
-  process: number;
+export interface PressedSession extends ArrivingSession {
+  /** The folders the person chose that belong to its project, the one that opens it first. */
+  folders: readonly [string, ...string[]];
+  /** Those of other projects that lie in one of them. */
+  others: readonly string[];
 }
 
 /** The same session once its project is open and Work is on show. */
 export interface ArrivingSession {
   process: number;
-  /** The repository Work has to read, where the folder open in the window is not the session's project. */
-  repository: string | null;
+  /** When it began, which tells it from a later program of the same number. */
+  startedAtMs: number;
+  /** The repository it runs in, for Work to read. */
+  repository: string;
 }
 
 /** One value, and who follows it. */
@@ -40,6 +43,10 @@ export const arrivingSession = heldForNow<ArrivingSession>();
 
 /** What Rust keeps for a pressed session (`keep_session` in `src-tauri/src/app_shell/deep_link.rs`); null for any other text. */
 export function pressedSessionOf(text: string): PressedSession | null {
-  const [, process, folder] = /^session:(\d+):(.+)$/s.exec(text) ?? [];
-  return folder === undefined ? null : { folder, process: Number(process) };
+  const [head = '', repository, ...listed] = text.split('\n');
+  const [, process, startedAtMs] = /^session:(\d+):(\d+)$/.exec(head) ?? [];
+  const end = listed.indexOf('');
+  const [opens, ...rest] = listed.slice(0, Math.max(end, 0));
+  if (process === undefined || !repository || opens === undefined) return null;
+  return { process: Number(process), startedAtMs: Number(startedAtMs), repository, folders: [opens, ...rest], others: listed.slice(end + 1) };
 }

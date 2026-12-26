@@ -8,8 +8,15 @@ import type { MonitorAddress, MonitorSession } from './monitor-view';
 /** The first list after a press may be one Rust still held; it runs the next a second after a session came or went. */
 const LISTS_SETTLE_MS = 3000;
 
+/** The clock of a program and that of its session differ by up to this, as Rust allows (`START_SLACK_SECONDS`). */
+const START_SLACK_MS = 2000;
+
 /** The session pressed in the menu bar that Work still looks for. */
 export const useArrivingSession = () => useSyncExternalStore(arrivingSession.subscribe, arrivingSession.read, arrivingSession.read);
+
+/** Whether it is that session's program, not a later one that got its number. A list may name one before its start is known. */
+const isItsProgram = ({ pid, startedAtMs }: MonitorSession['agent'], session: ArrivingSession): boolean =>
+  pid === session.process && (startedAtMs === null || startedAtMs <= session.startedAtMs + START_SLACK_MS);
 
 /** `watch` hears of each list Work gets, and draws nothing while no session is looked for; `notFound` is the one those lists did not name. */
 export function useArrivalWatch() {
@@ -35,7 +42,7 @@ export function useSelectArriving(notFound: ArrivingSession | null, sessions: re
   useEffect(() => {
     if (arriving === null) return;
     const isFree = tab === 'sessions' && selected === null;
-    const found = isFree ? sessions.find(({ agent, endedAtMs }) => endedAtMs === null && agent.pid === arriving.process) : undefined;
+    const found = isFree ? sessions.find(({ agent, endedAtMs }) => endedAtMs === null && isItsProgram(agent, arriving)) : undefined;
     if (!found && notFound !== arriving) return;
     arrivingSession.write(null);
     if (found) select(found.key);

@@ -7,8 +7,8 @@ use control_tower::ProjectId;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Projects {
     of_folders: Vec<(PathBuf, Project)>,
-    /// By a project's key, the chosen folder that opens it.
-    opened_by: BTreeMap<String, PathBuf>,
+    /// By a project's key, the chosen folders that belong to it, in the order they were given.
+    chosen_of: BTreeMap<String, Vec<PathBuf>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,23 +47,22 @@ impl Projects {
         }
         let mut projects = Self {
             of_folders: projects.into_iter().collect(),
-            opened_by: BTreeMap::new(),
+            chosen_of: BTreeMap::new(),
         };
         for folder in chosen {
             if let Some(ProjectId { key, .. }) = projects.holding(folder).cloned() {
-                let opens = projects.opened_by.entry(key);
-                opens.or_insert_with(|| folder.clone());
+                let chosen = projects.chosen_of.entry(key).or_default();
+                chosen.push(folder.clone());
             }
         }
         projects
     }
 
-    /// The first folder the person chose of those that belong to this project, where it is a
-    /// repository.
-    pub(crate) fn repository_opened_by(&self, key: &str) -> Option<&Path> {
-        let folder = self.opened_by.get(key)?;
-        self.repository_holding(folder)?;
-        Some(folder)
+    /// The folders the person chose of those that belong to this project, where it is a repository.
+    pub(crate) fn chosen_of_repository(&self, key: &str) -> Option<&[PathBuf]> {
+        let chosen = self.chosen_of.get(key)?;
+        self.repository_holding(chosen.first()?)?;
+        Some(chosen)
     }
 
     /// The project of the deepest folder that holds `folder`. O(folders).

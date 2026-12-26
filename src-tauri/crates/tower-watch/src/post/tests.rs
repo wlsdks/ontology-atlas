@@ -308,7 +308,7 @@ fn one_folder_that_cannot_be_read_hides_nothing_of_the_others() {
 
 /// Where a session of process 7 in `folder` is found, once the person chose `chosen` in that order.
 /// `/code/atlas` is a repository with a worktree beside it, `/code/shop` one without.
-fn found(chosen: &[&str], folder: &str) -> Option<(String, u32)> {
+fn found(chosen: &[&str], folder: &str) -> Option<Whereabouts> {
     let mut desk = Desk::new();
     let chosen: Vec<PathBuf> = chosen.iter().map(PathBuf::from).collect();
     let atlas = ["/code/atlas", "/code/atlas-worktrees/fix"];
@@ -348,27 +348,39 @@ fn found(chosen: &[&str], folder: &str) -> Option<(String, u32)> {
         None,
         "another run of its process"
     );
-    let Whereabouts { folder, process } = standing.whereabouts(row)?;
-    Some((folder.to_str()?.to_string(), process))
+    standing.whereabouts(row)
+}
+
+fn atlas(folders: &[&str]) -> Whereabouts {
+    Whereabouts {
+        repository: "/code/atlas".into(),
+        folders: folders.iter().map(PathBuf::from).collect(),
+        process: 7,
+        started_at_ms: 1,
+    }
 }
 
 #[test]
-fn a_session_is_found_in_the_first_chosen_folder_of_its_project() {
-    let at = |folder: &str| Some((folder.to_string(), 7));
-    let map_first = ["/code/shop", "/code/atlas/docs", "/code/atlas"];
+fn a_session_is_found_in_every_chosen_folder_of_its_repository_and_of_no_other() {
+    let fix = "/code/atlas-worktrees/fix";
+    let map_first = ["/code/shop", "/code/atlas/docs", "/code/atlas", fix];
     for session in [
         "/code/atlas/src",
         "/code/atlas/docs",
         "/code/atlas-worktrees/fix",
     ] {
-        // The repository is chosen for its code alone: the window opens the map in it.
+        // In the order they were chosen: the window opens the map, and not what was chosen for code.
         assert_eq!(
             found(&map_first, session),
-            at("/code/atlas/docs"),
+            Some(atlas(&map_first[1..])),
             "{session}"
         );
         let whole_first = ["/code/atlas", "/code/atlas/docs"];
-        assert_eq!(found(&whole_first, session), at("/code/atlas"), "{session}");
+        assert_eq!(
+            found(&whole_first, session),
+            Some(atlas(&whole_first)),
+            "{session}"
+        );
     }
 }
 
@@ -376,7 +388,7 @@ fn a_session_is_found_in_the_first_chosen_folder_of_its_project() {
 fn a_project_chosen_by_a_worktree_alone_is_found_there() {
     let worktree = "/code/atlas-worktrees/fix";
     let found = found(&[worktree], "/code/atlas/src");
-    assert_eq!(found, Some((worktree.to_string(), 7)));
+    assert_eq!(found, Some(atlas(&[worktree])));
 }
 
 #[test]

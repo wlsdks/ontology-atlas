@@ -68,7 +68,7 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   // repository; that one is offered, never read, in place of a connected folder that is gone.
   const bound = useBoundCodeFolder(native, readAttempt);
   const settled = chosen !== null || bound.settled;
-  // A session pressed in the menu bar is of the project's own repository, or names the one to read.
+  // A session pressed in the menu bar names its repository, which may not be the one connected here.
   const arriving = useArrivingSession();
   const { root: boundRoot, settled: isBoundKnown } = bound;
   useEffect(() => {

@@ -170,7 +170,7 @@ fn answers_to(app: &AppHandle, ask: Ask) {
     match ask {
         Ask::Session(lives) => {
             show_main_window(app);
-            if let Err(error) = keep_session(app, &lives.folder, lives.process) {
+            if let Err(error) = keep_session(app, &lives) {
                 log::warn!("menu bar: the session was not opened: {error}");
             }
         }

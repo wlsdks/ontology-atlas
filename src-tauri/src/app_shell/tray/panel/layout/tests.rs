@@ -27,8 +27,10 @@ fn session(agent: &str, project: &str, worktree: Option<&str>, state: State) -> 
         since_at: ago(12),
         is_in_background: false,
         lives: Some(Whereabouts {
-            folder: format!("/code/{project}").into(),
+            repository: format!("/code/{project}").into(),
+            folders: vec![format!("/code/{project}").into()],
             process: 7,
+            started_at_ms: 1,
         }),
     }
 }

@@ -6,7 +6,7 @@ import { followInstallLinks } from '@/shared/lib/navigation/tauri-install-link';
 import { requestSettingsOpen, requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { addressOfText, addressSearch } from '@/shared/lib/navigation/app-address';
 import { cancelMapNavigation } from '@/shared/lib/navigation/map-navigation-pending';
-import { pressedSession, pressedSessionOf } from '@/shared/lib/navigation/session-arrival';
+import { arrivingSession, pressedSession, pressedSessionOf } from '@/shared/lib/navigation/session-arrival';
 import { hasUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 
 /** What the menu bar's panel names in place of an address, before the id of one setting. */
@@ -39,8 +39,9 @@ export function InstallLinkArrivals() {
 
   const openLink = useEffectEvent(async (text: string) => {
     const session = pressedSessionOf(text);
-    // Any later press takes the place of a session still on its way.
+    // Any later press takes the place of a session still on its way, or looked for on Work.
     pressedSession.write(session);
+    arrivingSession.write(null);
     if (session) {
       // The guide stands outside the folder's own screens, where nobody follows it yet.
       if (!pressedSession.isFollowed()) await navigate({ to: '/$locale/work-status/' });

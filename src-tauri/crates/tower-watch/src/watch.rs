@@ -14,7 +14,7 @@ use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::timeout_at;
 
-use crate::post::{Look, NotAsked, Post, ToldHome, process_of};
+use crate::post::{Look, NotAsked, Post, ToldHome, run_of};
 use crate::projects::Projects;
 
 /// A look that takes longer has failed, and so has each one due until it returns.
@@ -60,9 +60,12 @@ pub struct Standing {
 /// Where a session is found in Atlas.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Whereabouts {
-    /// The folder the person chose that opens its project.
-    pub folder: PathBuf,
+    /// The top folder of its repository. The person may have chosen only a worktree of it.
+    pub repository: PathBuf,
+    /// The folders the person chose that belong to that repository, the one that opens it first.
+    pub folders: Vec<PathBuf>,
     pub process: u32,
+    pub started_at_ms: i64,
 }
 
 impl Standing {
@@ -79,9 +82,12 @@ impl Standing {
         let is_it = |one: &Row| one.kind == row.kind && one.agent == row.agent;
         let mut projects = self.answer.projects.iter();
         let project = projects.find(|project| project.rows.iter().any(is_it))?;
+        let (process, started_at_ms) = run_of(&row.agent)?;
         Some(Whereabouts {
-            folder: self.projects.repository_opened_by(&project.key)?.into(),
-            process: process_of(&row.agent)?,
+            repository: PathBuf::from(&project.key),
+            folders: self.projects.chosen_of_repository(&project.key)?.to_vec(),
+            process,
+            started_at_ms,
         })
     }
 
