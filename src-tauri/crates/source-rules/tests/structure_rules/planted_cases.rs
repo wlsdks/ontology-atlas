@@ -628,12 +628,12 @@ fn a_type_crosses_by_the_attribute_or_stands_on_the_list_that_shrinks() {
     for by_hand in ["impl WireOutput for Row {}", "use a::Definite as D;"] {
         for place in [
             "atlas_contract::wire",
-            "agent_protocol::ids",
+            "granted_vault::asked_vault",
             "agents_at_work::asked_repository",
         ] {
             assert!(wire_types::offences(&planted(place, by_hand)).is_empty());
         }
-        let another = wire_types::offences(&planted("agent_protocol::from_agent", by_hand));
+        let another = wire_types::offences(&planted("granted_vault::grants", by_hand));
         assert_eq!(another.len(), 1, "{another:?}");
     }
 }
@@ -647,11 +647,9 @@ fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
         lines_afterwards::offences(&planted(path, &declares)).len()
     };
     let clears = "build_output_clearing::operations::build_output_clear";
-    let ends = "agent_hosting::acp::conversations::operations::agent_end";
     let answers = "ontology_atlas::compositions::task_asks::operations::task_ask_answer";
     let adds = "ontology_atlas::notes::operations::note_add";
-    for (path, remakes, takes_away) in [(clears, 0, 1), (ends, 1, 0), (answers, 1, 0), (adds, 1, 1)]
-    {
+    for (path, remakes, takes_away) in [(clears, 0, 1), (answers, 1, 0), (adds, 1, 1)] {
         assert_eq!(of(path, "REMOVES_REMADE"), remakes, "{path}");
         assert_eq!(of(path, "ONLY_TAKES_AWAY"), takes_away, "{path}");
     }

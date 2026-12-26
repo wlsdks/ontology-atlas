@@ -5,14 +5,10 @@ use syn::{ImplItem, Item};
 
 use crate::shipped_source::Module;
 
-const DECIDED: [(&str, &str); 3] = [
+const DECIDED: [(&str, &str); 2] = [
     (
         "REMOVES_REMADE",
         "build_output_clearing::operations::build_output_clear",
-    ),
-    (
-        "ONLY_TAKES_AWAY",
-        "agent_hosting::acp::conversations::operations::agent_end",
     ),
     (
         "ONLY_TAKES_AWAY",

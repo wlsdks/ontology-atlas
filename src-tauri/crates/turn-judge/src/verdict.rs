@@ -2,7 +2,6 @@ use atlas_contract::{Why, wire};
 
 use crate::facts::Fact;
 use crate::mandate::Mandate;
-use crate::question::{Answers, Question, ShownHash};
 
 /// What becomes of one request of an agent.
 #[derive(Debug, PartialEq, Eq)]
@@ -36,14 +35,6 @@ pub enum Allowed {
     },
 }
 
-/// Whether a write that waits for its undo would go with one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WithUndo {
-    /// Or the turn's budget of removals alone would hold it.
-    Applies,
-    Waits,
-}
-
 /// Why a request waits for the person.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Because {
@@ -58,7 +49,6 @@ pub enum Because {
     /// `unknown` says why nobody can tell.
     UndoNotReady {
         unknown: Option<Why>,
-        with_undo: WithUndo,
     },
     /// The undo store does not copy every file it touches.
     NotCopied,
@@ -71,8 +61,6 @@ pub enum Because {
         target: String,
         removes: String,
     },
-    /// The request offers no allow for this one time, or several.
-    NoSingleAllow,
     Unknown {
         fact: Fact,
         why: Why,
@@ -93,21 +81,19 @@ pub enum Refusal {
     NobodyToAsk(Because),
 }
 
-/// The proof that the judge allowed one request: made by its Allow alone, for the one request it
-/// names, and good while the mandate is the one it was judged under.
+/// The proof that the judge allowed one request: made by its Allow alone, and good while the mandate is
+/// the one it was judged under.
 #[derive(Debug, PartialEq, Eq)]
 #[must_use]
 pub struct JudgedAllow {
     under: Box<Mandate>,
-    answers: Answers,
     allowed: Allowed,
 }
 
 impl JudgedAllow {
-    pub(crate) fn under(mandate: &Mandate, answers: Answers, allowed: Allowed) -> Self {
+    pub(crate) fn under(mandate: &Mandate, allowed: Allowed) -> Self {
         Self {
             under: Box::new(mandate.clone()),
-            answers,
             allowed,
         }
     }
@@ -116,30 +102,6 @@ impl JudgedAllow {
     /// with it.
     pub fn is_stale(&self, mandate: &Mandate) -> bool {
         *self.under != *mandate
-    }
-
-    /// Whether this is the request that was judged, with what was shown and offered then.
-    pub fn is_for(&self, conversation: &str, question: Question<'_>) -> bool {
-        let (judged, shown, asked, options) = match (&self.answers, question) {
-            (Answers::AProgram { request, shown, .. }, Question::OfAProgram { asked, options }) => {
-                (request, shown, asked, options)
-            }
-            (Answers::ItsOwnTurn { request, shown }, Question::OfItsOwnTurn(asked)) => {
-                (request, shown, asked, &[][..])
-            }
-            _ => return false,
-        };
-        self.under.turn().conversation == conversation
-            && judged == asked.id
-            && *shown == ShownHash::of(asked.shown, options)
-    }
-
-    pub const fn answers(&self) -> &Answers {
-        &self.answers
-    }
-
-    pub const fn allowed(&self) -> &Allowed {
-        &self.allowed
     }
 
     pub fn into_allowed(self) -> Allowed {

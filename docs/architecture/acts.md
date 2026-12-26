@@ -69,9 +69,8 @@ process the same thing.
   nothing and that nothing depends on, as a notification: there is no target to offer, nothing to verify and
   nothing to settle. It is answered at once, as a query is. What changes a file, a program, a repository
   or another computer is an act.
-  Two cues do reach an agent, because each only takes power away and must never be refused or wait:
-  `agent_turn_stop` stops the turn the person saw, and `agents_asking` tells every conversation the setting
-  Ask before every write. Each writes one cell in memory. Until S16 only the page calls the dispatcher; the slice that adds a second kind of caller gives the cue its row
+  One cue does reach an agent, because it only takes power away and must never be refused or wait:
+  `agents_asking` ends the agents a page left behind once every write is to ask. Only the page calls the dispatcher; the slice that adds a second kind of caller gives the cue its row
   in the table of section 5, and `dispatch` does not compile with a second kind of caller before that is
   decided.
 - **A run calls typed.** The typed form and the name-and-JSON form reach the same code; a test calls
@@ -139,7 +138,7 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
 
 **Not built.** The rest of this section is the plan for later slices. An act of S10 has no authority
 class, no ports of a class and no `settled`. The authority table comes with the second kind of caller
-(S16, S17 or S22), revisions with S08 if it is opened again, `settled` with S10's last part or S22, and each as an addition: an act that is
+(S17a or S22), revisions with S08 if it is opened again, `settled` with S10's last part or S22, and each as an addition: an act that is
 already written does not change.
 
 The domain crate writes *what would this touch*, *do it to a verified target*, and *how to tell
@@ -452,23 +451,11 @@ callers.
 **One decider for "does this agent need the person".** An agent in a turn reaches a write two ways:
 it asks its program's permission question before the program writes, or it calls a turn tool that
 is an act. Both are answered by the judge, from the same mandate, so the answer cannot differ by
-the road taken. Whoever answers the program's permission question, the judge or the person, answers
-it with the act `request_answer`, so an automatic Allow passes the door and leaves its line in the
-act log as a press does (Q55). "What did Atlas allow without me?" is then a read of one log.
-**An automatic Allow carries the judge's proof, and an agent can never answer its own request.**
-`turn-judge`'s `Allow` alone makes a `JudgedAllow`: a type with no public constructor, no
-`Deserialize` and no `Clone`, made in the conversation actor and never reachable from the turn
-socket. It binds the permission request it answers, not the door's request id: the conversation,
-the agent's own request number (a JSON-RPC number, which repeats across conversations, so never
-alone), the chosen option, the hash of what was shown, and the revision of the mandate it was
-judged under. The engine sends `request_answer` with it, and the door's admit takes the proof in
-place of the cell and does not ask the judge again. The door answers from the proof, never from the
-act's input, so a proof made for a read cannot answer a write. Verify checks that this request is
-still open with that hash, and that the mandate's revision is still the proof's: a proof older
-than the mandate is refused, and the request goes back to the judge (R-TURN-4). Log, do, settle and
-record run as for any act. A judged answer keeps no Q12 receipt: no caller ever sends it again, so
-busy automatic reads cannot push a person's closed receipts out early. Without the proof, an agent in a turn meets its cell for class Agent, `Never`,
-so a `request_answer` from the turn socket is refused even when a mandate names it. Opening that
+the road taken. **An agent can never answer its own request.** `turn-judge`'s `Allow` alone makes a `JudgedAllow`: a
+type with no public constructor, no `Deserialize` and no `Clone`, bound to the call and the mandate it was judged under.
+The act that answered such a request, and left a line for each automatic Allow, went with S16: an ACP chat answers from
+the page and leaves no line, until S18. For a task, `task_ask_answer` writes the person's leave before it goes (R-TURN-18).
+An agent in a turn meets its cell for class Agent, `Never`, so no call from the turn socket answers a request. Opening that
 cell would let an agent approve its own request, past Ask before every write and R-TURN-8; making
 it `Judge` would ask the judge twice for one request. A vault write in a hosted conversation is the first
 road, never an act: the agent calls the tool server's own write tool, its program asks the
@@ -476,7 +463,7 @@ permission question first because Atlas turns the write consent on for every hos
 (`acp/isolation.rs:211-212`), and the written change is recorded in `activity.jsonl` by the tool
 server's contract ([layers.md](layers.md), 7). No scope reads a mandate; the judge alone does. A card that `Asks` or `AskPerson`
 makes belongs to whoever asked: the conversation for an agent in a turn, the run for a run's task
-agent. It is answered by `request_answer` either way.
+agent.
 
 | Class | Person | Run of an allowed bot | Agent in a turn | Outside agent |
 |---|---|---|---|---|
@@ -528,7 +515,7 @@ The core spec's table of transports (5.8, "Doors") stays; one row is new and two
 | Page | the person | the window that sent the call. Atlas has one window kind today. The framework can restrict app commands per window at build time and leaves them open to every window by default (SOURCE systems S17); a second window kind must use that before it ships | a folder never granted is refused |
 | Run | the supervisor of an allowed run | the run mint (below), which the root hands to `standing-work` alone | code without the mint cannot build a caller (compile-fail) |
 | **Turn socket** (new) | an agent in a turn, through its conversation's tool server | the socket's peer process (M5), by process key: a descendant of that conversation's agent, or the tool server the engine started for that conversation | a peer that is not under the agent is refused, with the right token or without; a request naming another conversation is refused |
-| **Turn, in process** (new) | an agent in a turn whose runner is the API runner: there is no agent process, and the engine itself makes the tool calls | the conversation actor that made the call; the turn mint is used inside the engine's one transport module, which serves both this call and the turn socket | a call for another conversation, or from code outside that module, cannot build a caller (compile-fail) |
+| **Turn, in process** (new) | an agent in a turn whose runner is the API runner: there is no agent process, and the engine itself makes the tool calls | the conversation that made the call; the turn mint is used inside the engine's one transport module, which serves both this call and the turn socket | a call for another conversation, or from code outside that module, cannot build a caller (compile-fail) |
 | Tool server | an outside agent | none: it gets the vault tools only, as today (N14). There is no outside-agent mint, so no caller of that kind can exist at the dispatcher; the table's outside-agent column records the tool server's own rules and is otherwise unreachable, which is stronger than `Never` | the existing differential and consent tests |
 | the others (notice socket, keeper sockets, deep link, second launch, dropped file, harness, updater, watched folder) | as in core spec 5.8 | unchanged | unchanged |
 
@@ -573,9 +560,7 @@ not under the agent are each refused ([detail/joints.md](detail/joints.md), J12)
 
 `of` says how many targets the offer had, so that a press cut short between two of them is not read as one that ended.
 
-An act a rule began, and no press, has `"by":"rule"` on its lines, and one that a proof of the judge began
-(`Door::by_proof`) has `"by":"judge"`; a line without `by` is a person's. When a start cuts the log, the lines a judge
-began keep at most 192 KiB of the 768, so the many reads of an agent push out nothing a person did.
+An act a rule began, and no press, has `"by":"rule"` on its lines; a line without `by` is a person's.
 
 The second line also holds `after`, where the act has a fact to add that there was none of before its change:
 free space, for build output.
@@ -644,10 +629,9 @@ The plan, for what is not said above:
   again is the built exception above.
   Queries and fetches still work. If the log writer's inbox is full (Q10), the door answers `act-busy`;
   it never queues an act behind the log.
-- **An unrecorded stop** (record D7, decided by the owner on 2026-12-21). Built for `agent_end`, and for
+- **An unrecorded stop** (record D7, decided by the owner on 2026-12-21). Built for
   the refusal of a task's question (`task_ask_answer`, whose leaves are refused then, R-TURN-18), by `ONLY_TAKES_AWAY`: where the disk has no room for its line, the line follows the change as it does for
-  output that is made again, and an answer without any line says so. A turn is stopped by a cue, which needs
-  none. The rest of this item is the plan for the other acts of its list. A full
+  output that is made again, and an answer without any line says so. The rest of this item is the plan for the other acts of its list. A full
   disk is when a person most needs to end the agent that is filling it. So when the log cannot be
   written, an act that only takes something away may still run: end an agent, cancel a turn, pause a
   run, refuse a request, and a revocation that only narrows ([turn-engine.md](turn-engine.md)
@@ -726,6 +710,6 @@ learn "Atlas may have done this", which no source outside Atlas can say.
 | stop a dev server (built with a log and a lock of its own) | the act `server_stop` | S11, built |
 | `workarounds/fix_worktree.rs` removal, by Discard and by Remove | the act `fix_worktree_delete` (`workarounds/fix_worktree/deletion.rs`) | S12, built |
 | Git's commands that change a repository | the same commands, each holding a turn | S36, built |
-| `acp_stop`, `acp_send`, the permission answer in the page | `agent_end`, `agent_prompt`, `request_answer` | S16, S17 |
+| `acp_stop`, `acp_send`, the permission answer in the page | none: they go with the page's client, and a program in a terminal is stopped and answered there or by `task_ask_answer` | S18 |
 
 Each slice keeps every feature: the same press does the same thing, now through the door.

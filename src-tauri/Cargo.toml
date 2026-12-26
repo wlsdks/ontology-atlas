@@ -71,7 +71,6 @@ members = [
   "crates/test-acts",
   "crates/test-git-settings",
   "crates/agent-programs",
-  "crates/agent-protocol",
   "crates/agent-talk",
   "crates/turn-engine",
   "crates/turn-judge",
@@ -193,20 +192,19 @@ ts-rs = "12.0.1"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
 test-folder = { path = "crates/test-folder", features = ["one-build"] }
-# Conversations whose programs a test speaks for, and no keychain. No build that ships has them
+# No keychain, and a session with no program behind it. No build that ships has them
 # (`crates/agent-setup/src/isolation/keychain.rs`).
 agent-setup = { path = "crates/agent-setup", features = ["test-hooks"] }
 agent-hosting = { path = "crates/agent-hosting", features = ["test-hooks"] }
 workarounds = { path = "crates/workarounds", features = ["test-hooks"] }
 test-git-settings = { path = "crates/test-git-settings" }
-# No test names the next seven. Cargo gives a library the features its selected crates ask for, so each
+# No test names the next six. Cargo gives a library the features its selected crates ask for, so each
 # selection that asked for one more had a build of the whole app of its own. With these the app's tests
 # ask for all of them, and there is one build (`docs/improvements/checks/one-build-of-the-app.md`).
 flate2 = "1"
 once_cell = "1"
 icu_collator = { version = "=2.4.1", default-features = false, features = ["compiled_data"] }
 icu_provider = { version = "=2.4.0", default-features = false, features = ["sync"] }
-agent-protocol = { path = "crates/agent-protocol", features = ["test-hooks"] }
 hardened-git = { path = "crates/hardened-git", features = ["test-hooks"] }
 vault-index = { path = "crates/vault-index", features = ["test-hooks"] }
 tokio = { version = "1.53.3", features = ["test-util"] }
@@ -312,11 +310,8 @@ command-pool = { path = "crates/command-pool" }
 atlas-contract = { path = "crates/atlas-contract" }
 # Every listing, signal and measure of this computer's processes.
 machine-calls = { path = "crates/machine-calls" }
-# Whether what an agent asks for goes without the person.
-turn-judge = { path = "crates/turn-judge" }
-# What the check of a document tells the conversation (`src/lib.rs`).
+# The conversation of a started task, which the page draws (`src/compositions/task_asks`).
 turn-engine = { path = "crates/turn-engine" }
-agent-protocol = { path = "crates/agent-protocol" }
 agent-talk = { path = "crates/agent-talk" }
 # The one owner of which processes run, for everything that shows them.
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate

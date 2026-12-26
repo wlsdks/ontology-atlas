@@ -1,7 +1,7 @@
 [package]
 name = "turn-engine"
 version = "0.1.0"
-description = "Every conversation with an agent and its turns: the agent protocol, and the state of a conversation"
+description = "The one conversation a page draws of an agent in a terminal: its turns, their steps and what waits for the person"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -10,32 +10,14 @@ publish = false
 [package.metadata.atlas]
 kind = "service"
 domain = "conversations"
-stands_on = [
-  "actor-kit",
-  "tokio",
-  # A turn's mandate is held with the turn, and an allow is checked as its line is written.
-  "turn-judge",
-]
+stands_on = []
 
 [lib]
 doctest = false
 
 [dependencies]
-actor-kit = { path = "../actor-kit" }
-agent-programs = { path = "../agent-programs" }
-agent-protocol = { path = "../agent-protocol" }
 agent-talk = { path = "../agent-talk" }
 atlas-contract = { path = "../atlas-contract" }
-iso-time = { path = "../iso-time" }
-serde = { version = "1", features = ["derive"] }
-# `raw_value` measures a tool's answer without a copy of it.
-serde_json = { version = "1.0.157", features = ["raw_value"] }
-tokio = { version = "1.53.3", features = ["rt", "sync"] }
-turn-judge = { path = "../turn-judge" }
-
-[dev-dependencies]
-agent-protocol = { path = "../agent-protocol", features = ["test-hooks"] }
-tokio = { version = "1.53.3", features = ["test-util", "time"] }
 
 [lints]
 workspace = true

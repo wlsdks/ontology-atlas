@@ -187,7 +187,6 @@
     "contract-node:tests/contract/release/release-files.contract.test.ts": 0.568,
     "contract-node:tests/contract/release/release-preflight.contract.test.ts": 21.231,
     "contract-node:tests/contract/release/release-refreshes-download.contract.test.ts": 0.028,
-    "contract-node:tests/contract/release/release-registry-freshness.contract.test.ts": 0.011,
     "contract-node:tests/contract/routes/anchor-slug-parity.contract.test.ts": 0.266,
     "contract-node:tests/contract/routes/architecture-route-tree.contract.test.ts": 0.038,
     "contract-node:tests/contract/routes/audited-route-coverage.contract.test.ts": 0.03,

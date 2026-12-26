@@ -29,11 +29,10 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   },
 }));
 
-/** The app holds no agent program here, so the chat of the map is the page's own. */
 vi.mock('@tauri-apps/api/core', async (original) => {
   const { invokeOf } = await import('@/tests/helpers/fake-operations');
   const { writeRuleFakes } = await import('@/tests/helpers/write-rule-stand-in');
-  return { ...await original<typeof import('@tauri-apps/api/core')>(), invoke: invokeOf({ ...writeRuleFakes, agent_programs_in_app: () => ({ programs: [] }) }) };
+  return { ...await original<typeof import('@tauri-apps/api/core')>(), invoke: invokeOf(writeRuleFakes) };
 });
 
 vi.mock('use-intl', () => {

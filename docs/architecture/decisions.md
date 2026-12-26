@@ -25,7 +25,7 @@ The reasons are not repeated here. Each record points at the Why block that argu
 | **D2** | Conversations run in Rust and survive a page reload | completes core spec 3.8 | [turn-engine.md](turn-engine.md) 4, [processes.md](processes.md) 8.1 | S15 | no |
 | **D3** | A run of an allowed bot may read agent status while no screen shows, for that run's life only | amends `236a2b21`, `a4745bcf`, `37ad7ca2` | [facts.md](facts.md) 2.3 | S22 | **decided 2026-12-21: yes, bounded** |
 | **D4** | One keeper per hosted agent, for conversations as well as terminals | amends core spec 7.9 (one keeper per channel, terminals only) and `d3de3e43` | [processes.md](processes.md) 8.2, 8.3 | S21 | no, unless the walk fails |
-| **D5** | What a run and an agent may do without a press: today's scope stays | new; keeps `0b5b52b6` and the "never" list of `ed30a160` | [acts.md](acts.md) 5, [bot.md](bot.md) 4 | S17 (people), S22 (runs) | **decided 2026-12-21: today's scope stays**; widening is decided again when the bot slices are built |
+| **D5** | What a run and an agent may do without a press: today's scope stays | new; keeps `0b5b52b6` and the "never" list of `ed30a160` | [acts.md](acts.md) 5, [bot.md](bot.md) 4 | S52 (people), S22 (runs) | **decided 2026-12-21: today's scope stays**; widening is decided again when the bot slices are built |
 | **D6** | One act log in app data | amends the written exception that names `workshop-cleanup.log`; adds a line to what `local-first.md` lets Atlas keep | [acts.md](acts.md) 7, [events.md](events.md) 8 | S10 | no |
 | **D7** | A stop may run when the act log cannot be written; nothing else may | amends `ed30a160` ("logged first") | [acts.md](acts.md) 7 | S10 | **decided 2026-12-21: stop only**; extended 2026-12-22 to the narrowing and ending of revocations, never deletion, for the owner to confirm (section 2, D7). Beside it since 2026-12-25: output that is made again, whose line may follow |
 | **D8** | The turn socket: a local socket through which an agent in a turn reaches Atlas's operations | new transport; amends core spec 5.8 ("no agent can start a session") | [acts.md](acts.md) 6 | S17a | no |
@@ -53,6 +53,10 @@ because every fact an agent may read would then be written twice.
 three act families the proofs make an act's code longer than the code they replace.
 
 ### D2. Conversations run in Rust and survive a page reload
+
+**Narrowed on 2026-12-26** (decision `68d29bca`). The conversation is the person's own program in a terminal, and
+the page's client is not matched in Rust: the agent protocol leaves Atlas. What stands is that a conversation is kept
+in Rust, survives a reload, and is judged by one judge.
 
 **Decided.** One turn engine in Rust runs every conversation. A page reload no longer ends a turn or
 loses a card. Permission is decided by one judge in Rust; the page's permission code is deleted

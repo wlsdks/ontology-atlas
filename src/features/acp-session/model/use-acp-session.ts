@@ -158,6 +158,9 @@ const EMPTY_CHOICES: AcpSessionChoices = {
   droppedModeCount: 0,
 };
 
+/** A hook that holds one conversation of an agent, whatever runs the agent. */
+export type UseSession = (options: UseAcpSessionOptions) => ReturnType<typeof useAcpSession>;
+
 /**
  * One ACP session's lifetime. The screen shows only what has happened: a tool row appears after the
  * agent called it. A permission request waits for the screen; if the panel or session ends it

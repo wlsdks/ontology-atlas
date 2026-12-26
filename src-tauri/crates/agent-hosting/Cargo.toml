@@ -1,7 +1,7 @@
 [package]
 name = "agent-hosting"
 version = "0.1.0"
-description = "Speaking with the agent programs Atlas hosts: starting them, judging what they ask and holding the conversations"
+description = "Speaking with the agent programs Atlas hosts: starting them, passing on what they say and judging what they ask"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -15,18 +15,14 @@ domain = "hosted-sessions"
 doctest = false
 
 [features]
-# Conversations whose programs a test speaks for. No build that ships has it: it brings the keychain that
-# holds nothing, with which the app does not compile (`agent-setup/src/isolation/keychain.rs`).
-test-hooks = ["agent-setup/test-hooks", "dep:tempfile", "dep:test-acts", "dep:test-folder", "granted-vault/test-hooks", "machine-calls/test-hooks"]
+# A session with no program behind it, for the tests of the app. No build that ships has it.
+test-hooks = ["machine-calls/test-hooks"]
 
 # Every crate from outside the workspace came with the code from the app, at the app's version.
 [dependencies]
 act-door = { path = "../act-door" }
 actor-kit = { path = "../actor-kit" }
-agent-programs = { path = "../agent-programs" }
-agent-protocol = { path = "../agent-protocol" }
 agent-setup = { path = "../agent-setup" }
-agent-undo = { path = "../agent-undo" }
 atlas-contract = { path = "../atlas-contract" }
 command-pool = { path = "../command-pool" }
 confined-files = { path = "../confined-files" }
@@ -36,7 +32,6 @@ granted-vault = { path = "../granted-vault" }
 machine-calls = { path = "../machine-calls" }
 machine-facts = { path = "../machine-facts" }
 name-match = { path = "../name-match" }
-turn-engine = { path = "../turn-engine" }
 turn-judge = { path = "../turn-judge" }
 workarounds = { path = "../workarounds" }
 log = "0.4"
@@ -45,17 +40,11 @@ serde_json = "1.0.157"
 # The commands stand beside what they call.
 tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
 tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-thread", "sync", "time"] }
-uuid = { version = "1", features = ["v4"] }
-# What a conversation whose program a test speaks for is made in.
-tempfile = { version = "3", optional = true }
-test-acts = { path = "../test-acts", optional = true }
-test-folder = { path = "../test-folder", optional = true }
 
 [dev-dependencies]
 dunce = "1.0"
 project-source = { path = "../project-source" }
 tempfile = "3"
-test-acts = { path = "../test-acts" }
 test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
 tokio = { version = "1.53.3", features = ["test-util"] }

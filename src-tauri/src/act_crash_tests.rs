@@ -28,10 +28,6 @@ use crate::work_screen_tests::scenes::{put_back_scene, removal_scene, stop_scene
 use crate::workarounds::fix_worktree::deletion::Fixes;
 use crate::workarounds::fix_worktree::{FixStarts, start_in};
 
-mod conversations;
-
-use conversations::{answer_scene, choice_scene, end_scene, prompt_scene, start_scene};
-
 /// One thing an act can change, ready to be offered.
 pub(crate) struct Scene {
     pub(crate) catalogue: CatalogueBuilder,
@@ -47,17 +43,12 @@ type SceneBehind = fn(Door) -> Scene;
 /// Where each act has something to change. No suite can guess that, so an act that the app registers
 /// and that has no scene fails [`every_act_tells_the_truth_after_a_crash_at_each_step`] by its name.
 const SCENES: &[(&str, SceneBehind)] = &[
-    ("agent_choice", choice_scene),
-    ("agent_end", end_scene),
-    ("agent_prompt", prompt_scene),
-    ("agent_start", start_scene),
     #[cfg(target_os = "macos")]
     ("build_output_clear", clearing_scene),
     #[cfg(target_os = "macos")]
     ("build_output_rule_set", rule_scene),
     ("fix_worktree_delete", deletion_scene),
     ("projects_folder_change", change_scene),
-    ("request_answer", answer_scene),
     ("server_stop", stop_scene),
     #[cfg(target_os = "macos")]
     ("task_ask_answer", ask_answer_scene),

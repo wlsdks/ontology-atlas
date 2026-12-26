@@ -1,4 +1,4 @@
-/** The macOS app: readiness, ACP registry, performance budgets, runtime split, and the native vault bridge. */
+/** The macOS app: readiness, performance budgets, runtime split, and the native vault bridge. */
 import { readFileSync } from 'node:fs';
 
 import { docTestRules } from './rust-doc-tests.mjs';
@@ -125,17 +125,6 @@ export const rules = [
       /^scripts\/download\/stage-macos-release-assets\.(?:mjs|test\.mjs)$/,
       /^scripts\/download\/gateway-capture\/[^/]+\.mjs$/,
       /^\.github\/workflows\/deploy-pages\.yml$/,
-    ],
-  },
-  {
-    order: 330,
-    command: 'pnpm acp:registry:check',
-    // It compares with a registry others publish to, so it judges the day, not a change: main's
-    // checks ask it (`acp-registry.yml`) and so does a release. A change asks only when it is the refresh.
-    reason: 'the bundled ACP registry or its generator changed',
-    matches: [
-      /^scripts\/registry-snapshots\/build-acp-registry\.(?:mjs|test\.mjs)$/,
-      /^src-tauri\/crates\/agent-setup\/src\/acp-registry\.json$/,
     ],
   },
   {
