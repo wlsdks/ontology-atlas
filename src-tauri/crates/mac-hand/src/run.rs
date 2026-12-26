@@ -76,7 +76,6 @@ impl Run {
     }
 
     pub(crate) fn next(&self, act: &HandAct) -> HandStep {
-        let n = self.steps.last().map_or(1, |last| last.n.saturating_add(1));
         let (act, part) = match act {
             HandAct::Press { part } => (ActKind::Press, part.name.as_str()),
             HandAct::Write { part, .. } => (ActKind::Write, part.name.as_str()),
@@ -84,8 +83,16 @@ impl Run {
             HandAct::Menu { path } => (ActKind::Menu, path.last().map_or("", String::as_str)),
             HandAct::Key { key } => (ActKind::Key, key.as_str()),
         };
+        self.numbered(act, part)
+    }
+
+    pub(crate) fn next_opening(&self, app: &str) -> HandStep {
+        self.numbered(ActKind::Open, app)
+    }
+
+    fn numbered(&self, act: ActKind, part: &str) -> HandStep {
         HandStep {
-            n,
+            n: self.steps.last().map_or(1, |last| last.n.saturating_add(1)),
             act,
             part: shortened(part),
             // Until the helper took it, it may be meant for a password's field.
@@ -97,6 +104,20 @@ impl Run {
 
     pub(crate) fn sent(&mut self, step: HandStep) {
         self.steps.push(step);
+    }
+
+    /// The step of the opening, once the app was read or nobody knows whether it started.
+    pub(crate) fn was_opened(&mut self, is_read: bool) -> Option<&HandStep> {
+        let step = self
+            .steps
+            .last_mut()
+            .filter(|step| step.act == ActKind::Open)?;
+        step.became = if is_read {
+            Became::Changed
+        } else {
+            Became::Unknown
+        };
+        Some(step)
     }
 
     /// The act on its way never went out: the helper refused it, also after a stop has named it.
@@ -157,8 +178,10 @@ impl Run {
                 )
             });
         }
-        if let Some(after) = &seen.after {
-            self.saw(by, after.clone(), at_ms);
+        // Without the look an act ends with, nobody knows what the app shows now.
+        match &seen.after {
+            Some(after) => self.saw(by, after.clone(), at_ms),
+            None => self.looked = None,
         }
         self.after_last = seen.after;
     }

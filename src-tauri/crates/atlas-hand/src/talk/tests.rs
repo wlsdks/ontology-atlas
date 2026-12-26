@@ -17,6 +17,8 @@ enum Step {
     GoesOut,
     /// It is done, unless the switch has been set before it went out.
     Ends,
+    /// The app gives an error for it.
+    Fails,
 }
 
 struct Scripted {
@@ -31,13 +33,14 @@ impl Apps for Scripted {
         app.map_or(Permission::Off, |_| Permission::ThisAppNot)
     }
 
-    fn look(&mut self, _app: &AppCopy) -> Result<(String, LookSeen), Why> {
+    fn look(&mut self, _app: &AppCopy, _requirement: &str) -> Result<(String, LookSeen), Why> {
         Ok(("1 Button \"Save\"\n".to_owned(), LookSeen::default()))
     }
 
     fn act(
         &mut self,
         _app: &AppCopy,
+        _requirement: &str,
         _act: &HandAct,
         while_in_front: bool,
     ) -> Result<(String, ActSeen), Why> {
@@ -46,10 +49,15 @@ impl Apps for Scripted {
         }
         self.began.send(()).expect("the test listens");
         let mut is_out = false;
-        while let Ok(Step::GoesOut) = self.steps.recv() {
-            if !self.progress.halt().load(Ordering::SeqCst) {
-                self.progress.goes_out();
-                is_out = true;
+        loop {
+            match self.steps.recv() {
+                Ok(Step::GoesOut) if !self.progress.halt().load(Ordering::SeqCst) => {
+                    self.progress.goes_out();
+                    is_out = true;
+                }
+                Ok(Step::GoesOut) => {}
+                Ok(Step::Fails) => return Err(Why::Failed),
+                Ok(Step::Ends) | Err(_) => break,
             }
         }
         if !is_out {
@@ -139,7 +147,7 @@ impl Atlas {
         self.ask(
             id,
             &format!(
-                r#""act","app":{NOTES},"act":{{"act":"press","part":{{"name":"Save"}}}},"while_in_front":false"#
+                r#""act","app":{NOTES},"requirement":"x","act":{{"act":"press","part":{{"name":"Save"}}}},"while_in_front":false"#
             ),
         );
     }
@@ -207,7 +215,7 @@ fn each_ask_is_answered_by_its_number() {
     );
     atlas.ask(4, r#""permission","app":null"#);
     assert_eq!(atlas.next(), r#"{"id":4,"told":"permission","is":"off"}"#);
-    atlas.ask(5, &format!(r#""look","app":{NOTES}"#));
+    atlas.ask(5, &format!(r#""look","app":{NOTES},"requirement":"x""#));
     assert!(
         atlas
             .next()
@@ -233,8 +241,10 @@ fn an_app_that_stays_shut_is_refused_whatever_is_asked_of_it() {
         let app = format!(r#""app":{{"id":"{app}","path":"/x"}}"#);
         for ask in [
             format!(r#""permission",{app}"#),
-            format!(r#""look",{app}"#),
-            format!(r#""act",{app},"act":{{"act":"key","key":"enter"}},"while_in_front":true"#),
+            format!(r#""look",{app},"requirement":"x""#),
+            format!(
+                r#""act",{app},"requirement":"x","act":{{"act":"key","key":"enter"}},"while_in_front":true"#
+            ),
         ] {
             id += 1;
             atlas.ask(id, &ask);
@@ -271,6 +281,25 @@ fn a_stop_names_the_act_that_had_gone_out_and_no_act_below_it_starts() {
         atlas.next().starts_with(r#"{"id":5,"told":"act""#),
         "a later one may start"
     );
+}
+
+/// An app may do what a press asks for and give an error all the same.
+#[test]
+fn an_act_that_failed_after_it_went_out_is_not_called_refused() {
+    let mut atlas = talk(SOON);
+    atlas.press(1);
+    atlas.began();
+    atlas.step(Step::GoesOut);
+    atlas.step(Step::Fails);
+    let told = atlas.next();
+    assert!(told.starts_with(r#"{"id":1,"told":"act""#), "{told}");
+    assert!(told.contains(r#""outcome":"unknown""#), "{told}");
+    assert!(told.contains(r#""after":{"#), "it looks once more: {told}");
+
+    atlas.press(2);
+    atlas.began();
+    atlas.step(Step::Fails);
+    assert_eq!(atlas.next(), r#"{"id":2,"told":"refused","why":"failed"}"#);
 }
 
 #[test]

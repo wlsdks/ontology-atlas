@@ -6,6 +6,7 @@
     "untimed": "Atlas read it on the {app} screen itself."
   },
   "changed": {
+    "open": "Opened “{part}”",
     "press": "The screen changed after pressing “{part}”",
     "write": "The screen changed after writing “{text}”",
     "set": "The screen changed after changing “{part}”",
@@ -13,6 +14,7 @@
     "detail": "New on the screen: “{what}”"
   },
   "nothing": {
+    "open": "Opened “{part}”, but no change is seen yet",
     "press": "Pressed “{part}”, but no change is seen yet",
     "write": "Wrote “{text}”, but no change is seen yet",
     "set": "Changed “{part}”, but no change is seen yet",
@@ -31,6 +33,7 @@
     "title": "You stopped it",
     "nothing": "Nothing was pressed.",
     "sent": {
+      "open": "“{part}” had already been opened. Nothing was pressed after it.",
       "press": "“{part}” had already been pressed. Nothing was pressed after it.",
       "write": "“{text}” had already been written. Nothing was pressed after it.",
       "set": "“{part}” had already been changed. Nothing was pressed after it.",
@@ -39,6 +42,7 @@
     "after": "Nothing was pressed after it."
   },
   "upTo": {
+    "open": "It got as far as opening “{part}”.",
     "press": "It got as far as pressing “{part}”.",
     "write": "It got as far as writing “{text}”.",
     "set": "It got as far as changing “{part}”.",

@@ -71,11 +71,20 @@ pub(crate) fn act_seen(report: &Report, after: Option<&Look>, part: Option<u32>)
 /// as it was.
 pub(crate) fn not_taken(now: &str, after: Option<&Look>, part: Option<u32>) -> ActSeen {
     ActSeen {
-        outcome: Outcome::Unknown,
         as_asked: AsAsked::NotSo { now: cut(now).0 },
         part: part.filter(|id| after.is_some_and(|look| holds(look, *id))),
+        ..cannot_tell(after.map(look_seen))
+    }
+}
+
+/// Of an act that went out and whose end nobody saw.
+pub(crate) const fn cannot_tell(after: Option<LookSeen>) -> ActSeen {
+    ActSeen {
+        outcome: Outcome::Unknown,
+        as_asked: AsAsked::Unknown,
+        part: None,
         new: Vec::new(),
-        after: after.map(look_seen),
+        after,
         still_changing: false,
         came_forward: false,
         took_ms: 0,

@@ -16,6 +16,7 @@
 //! - [`command_output`]: what a program printed, within a time and a number of bytes.
 //! - [`no_console`]: a started program opens no console window on Windows.
 //! - `open_files` (Unix): how many files this program may have open.
+//! - `signed_app` (macOS): what an app's signature says it is, and whether a running program still is it.
 //! - `signed_by` (macOS): whether the program at the other end of a socket is this Atlas's other half.
 //! - `macos`: the kernel's records behind both.
 //!
@@ -53,6 +54,8 @@ pub mod resources;
 pub mod scripted;
 #[cfg(unix)]
 pub mod signal;
+#[cfg(target_os = "macos")]
+pub mod signed_app;
 #[cfg(target_os = "macos")]
 pub mod signed_by;
 pub mod terminal_profiles;

@@ -36,7 +36,9 @@ impl Answer {
 
     /// `text` as the helper told it, every line of which holds words of the app.
     pub(crate) fn with_words(mut self, app: &str, text: String) -> Self {
-        self.of_the_app = Some((app.to_owned(), text));
+        if !text.trim().is_empty() {
+            self.of_the_app = Some((app.to_owned(), text));
+        }
         self
     }
 

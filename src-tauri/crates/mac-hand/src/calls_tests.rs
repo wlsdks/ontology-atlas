@@ -3,6 +3,7 @@ use std::thread;
 
 use hand_rules::shut::Declares;
 use hand_rules::wire::{AskOf, Permission, ToldOf, Why};
+use serde_json::Value;
 use turn_door::{AskedBy, NO_TURN, Reach};
 
 use super::*;
@@ -427,7 +428,8 @@ fn a_switch_that_stays_off_is_what_the_turn_came_to() {
         !desk
             .hand
             .lines()
-            .contains(&AskOf::Look { app: notes().copy })
+            .iter()
+            .any(|line| matches!(line, AskOf::Look { .. }))
     );
 }
 
@@ -446,8 +448,8 @@ fn a_helper_that_never_answers_a_look_is_asked_twice_and_then_told_of() {
     assert_eq!(looks.count(), 2);
 }
 
-#[test]
-fn an_app_that_does_not_run_is_opened_behind_by_its_path() {
+/// Notes does not run at the first look, and runs once it was opened.
+fn with_notes_closed() -> PlantedDesk {
     let asked = std::sync::atomic::AtomicUsize::new(0);
     let hand = PlantedHand::that(move |what| match what {
         AskOf::Look { .. } if asked.fetch_add(1, Ordering::SeqCst) == 0 => {
@@ -457,7 +459,74 @@ fn an_app_that_does_not_run_is_opened_behind_by_its_path() {
         }
         _ => as_asked(what),
     });
-    let desk = with_notes(hand, Duration::ZERO);
-    assert_eq!(code(&desk.looks(&desk.turn(1), "Notes")), "looked");
+    with_notes(hand, Duration::ZERO)
+}
+
+fn steps_on_disk(desk: &PlantedDesk) -> Vec<Value> {
+    let text = std::fs::read_to_string(desk.records().join("record.jsonl")).unwrap_or_default();
+    let lines = text.lines().map(serde_json::from_str::<Value>);
+    let lines = lines.map(|line| line.expect("each line reads")["step"].take());
+    lines.filter(Value::is_object).collect()
+}
+
+#[test]
+fn an_app_is_opened_by_its_path_with_a_line_before_it_and_one_after() {
+    let desk = with_notes_closed();
+    let place = desk.records().join("record.jsonl");
+    let opens = move || {
+        let held = std::fs::read_to_string(&place).expect("a record");
+        assert!(held.ends_with("\"became\":\"sent\"}}\n"), "{held}");
+        true
+    };
+    assert!(desk.mac.opens.set(Box::new(opens)).is_ok());
+    let turn = desk.turn(1);
+    let told = desk.looks(&turn, "Notes");
+    assert_eq!(code(&told), "looked");
+    assert!(told.contains("atlas-record: "), "{told}");
     assert_eq!(*locked(&desk.mac.opened), [notes().copy.path]);
+    let last = steps_on_disk(&desk).pop().expect("a step");
+    assert_eq!(
+        last,
+        json!({ "n": 1, "act": "open", "part": "Notes", "became": "changed" })
+    );
+    desk.ends(&turn);
+    let record = desk.present()["records"][0].take();
+    assert_eq!(record["steps"][0]["act"], "open");
+    assert_eq!(
+        record["ending"],
+        json!({ "kind": "changed", "after": "Notes", "new": null })
+    );
+}
+
+#[test]
+fn a_turn_that_only_reads_opens_no_app() {
+    let desk = with_notes_closed();
+    let turn = Turn {
+        may: Reach::Look,
+        ..crate::planted::turn(1, AskedBy::App)
+    };
+    desk.desk.turn_begins(&turn);
+    let told = desk.looks(&turn, "Notes");
+    assert!(told.starts_with("not_running\nNothing was done"), "{told}");
+    assert!(locked(&desk.mac.opened).is_empty());
+    assert!(steps_on_disk(&desk).is_empty());
+}
+
+#[test]
+fn an_app_is_not_opened_when_that_cannot_be_written_down() {
+    let desk = with_notes_closed();
+    std::fs::write(desk.records(), "in its place").expect("a file");
+    let told = desk.looks(&desk.turn(1), "Notes");
+    assert!(told.contains("cannot write its record"), "{told}");
+    assert!(locked(&desk.mac.opened).is_empty());
+}
+
+#[test]
+fn an_app_that_did_not_start_leaves_a_step_nobody_can_tell_of() {
+    let desk = with_notes_closed();
+    assert!(desk.mac.opens.set(Box::new(|| false)).is_ok());
+    let told = desk.looks(&desk.turn(1), "Notes");
+    assert_eq!(code(&told), "not_running");
+    let last = steps_on_disk(&desk).pop().expect("a step");
+    assert_eq!(last["became"], "unknown");
 }
