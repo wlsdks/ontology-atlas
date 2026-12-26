@@ -6,6 +6,7 @@ import type {
 import type { WorkToTeach } from '@/shared/lib/organization/work-to-teach';
 import { takeJobRequest } from '@/shared/lib/organization/job-request';
 import { compareText } from '@/shared/lib/locale-text/text-order';
+import { holdPage } from '@/shared/lib/desktop-shell/closed-window';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { composedPath, forgetJob, keepSignature, noteJobSplit, noteJobUsed, readTaughtJobPreference } from '@/shared/lib/preferences/taught-job-preference';
 import type { HandReceipt } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
@@ -212,7 +213,9 @@ export class TeachFolder {
 
   private set(change: Partial<TeachState>): void {
     this.state = { ...this.state, ...change };
-    holdWords(`teach:${this.rootPath}`, holdsOwnWords(this.state.first) || (this.state.works ?? []).some(holdsTyped));
+    const works = this.state.works ?? [];
+    holdWords(`teach:${this.rootPath}`, holdsOwnWords(this.state.first) || works.some(holdsTyped));
+    holdPage(`teach:${this.rootPath}`, this.state.first.run !== null || works.some(holdsRunOrResult));
     for (const listener of [...this.listeners]) listener();
   }
 
@@ -990,6 +993,10 @@ const holdsWork = (work: JobWork) => work.cases.length > 0 || work.run !== null 
 /** Whether a job holds a person's words that are nowhere else yet: quitting asks about them. */
 const holdsTyped = (work: JobWork) =>
   work.jobPath === null || isTyping(work) || work.cases.some((one) => Object.keys(one.filled).length > 0 && !isCopied(work, one));
+
+/** Whether a turn is at work on it, or a result of a real case was not copied yet. */
+const holdsRunOrResult = (work: JobWork) =>
+  work.run !== null || (!work.madeUp && latestCases(work).some((one) => one.result !== null && !isCopied(work, one)));
 
 /** Without what was typed about a rule taken back: the next rule kept takes its number. */
 const withoutRule = (work: JobWork, rule: number): JobWork => ({

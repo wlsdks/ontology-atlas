@@ -315,6 +315,53 @@ jobs:
           printf '%s\n' "$report"
           grep -F '[desktop-app-verify] launched ' <<<"$report" | grep -qF 'and loaded WebView content' || { echo "The verifier exited 0 without its success line, so nothing was proven." >&2; exit 1; }
 
+  # Atlas stays in the menu bar once its window is closed, so what it costs there is held here: over the
+  # limits of docs/specs/2026-12-25-atlas-at-rest.md nothing is attested. A job of its own beside the smoke,
+  # since it only waits and reads for most of its time.
+  rest-macos:
+    name: Read what the closed macOS app costs
+    needs: build-macos
+    runs-on: macos-15
+    # budget: 840s (estimated: 2 minutes until the page has gone, 3 to settle, 5 read, the rest for the
+    # downloads and the program that reads the kernel's figures)
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master #182
+        with:
+          toolchain: 1.100.1
+
+      - name: Download the unsigned app bundle
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-files-macos
+          path: ${{ runner.temp }}/macos-unsigned
+
+      - name: Require the app bundle build-macos built
+        env:
+          UNSIGNED_SHA256SUMS: ${{ needs.build-macos.outputs.sha256sums }}
+        run: |
+          cd "$RUNNER_TEMP/macos-unsigned"
+          [[ "$UNSIGNED_SHA256SUMS" =~ ^[0-9a-f]{64}\ \ macos-unsigned\.tar$ ]] || { echo "build-macos reported no archive digest" >&2; exit 1; }
+          echo "$UNSIGNED_SHA256SUMS" | shasum -a 256 --check --strict
+          /usr/bin/tar -xf macos-unsigned.tar
+
+      - name: Close the built app's window and hold what stays to its limits
+        run: node scripts/verify-macos/verify-macos-at-rest.mjs "$RUNNER_TEMP/macos-unsigned/bundle/macos/Ontology Atlas.app"
+
   build-windows:
     name: Build unsigned Windows x64 beta
     runs-on: windows-2022
@@ -859,7 +906,7 @@ jobs:
   # the token that signs, so it checks out nothing and runs one official action.
   attest-release-files:
     name: Attest the release files
-    needs: [build-mcp-programs, build-intel-mcp-program, build-macos, build-windows, build-linux, smoke-macos, smoke-linux, bind-release-digests]
+    needs: [build-mcp-programs, build-intel-mcp-program, build-macos, build-windows, build-linux, smoke-macos, rest-macos, smoke-linux, bind-release-digests]
     runs-on: ubuntu-latest
     # budget: 30s (attest-release took 14 s in run 50382102373)
     timeout-minutes: 3

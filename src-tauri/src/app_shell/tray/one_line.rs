@@ -11,31 +11,38 @@ use tauri::tray::TrayIcon;
 
 const WIDTH: f64 = 280.0;
 const MARGIN: f64 = 14.0;
-/// Long enough to read it twice.
-const STANDS: Duration = Duration::from_secs(15);
+pub(super) const READ_TWICE: Duration = Duration::from_secs(15);
+pub(super) const GLANCED_AT: Duration = Duration::from_secs(6);
 
-/// A press anywhere else closes it sooner.
-pub(super) fn shows(app: &AppHandle, tray: &TrayIcon, text: String) -> tauri::Result<()> {
+/// A press anywhere else closes it sooner. `false` where the item is not on the screen, as when the person
+/// took it off the menu bar: macOS shows nothing beside a view without a window.
+pub(super) fn shows(
+    app: &AppHandle,
+    tray: &TrayIcon,
+    text: String,
+    stands: Duration,
+) -> tauri::Result<bool> {
     let shown = tray.with_inner_tray_icon(move |tray| {
         let mtm = MainThreadMarker::new()?;
         let button = tray.ns_status_item()?.button(mtm)?;
+        button.window()?;
         let popover = popover(&text, mtm);
         popover.showRelativeToRect_ofView_preferredEdge(button.bounds(), &button, NSRectEdge::MinY);
         Some(MainThreadBound::new(popover, mtm))
     })?;
     let Some(shown) = shown else {
-        return Ok(());
+        return Ok(false);
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(STANDS).await;
+        tokio::time::sleep(stands).await;
         let _ = app.run_on_main_thread(move || {
             if let Some(mtm) = MainThreadMarker::new() {
                 shown.get(mtm).close();
             }
         });
     });
-    Ok(())
+    Ok(true)
 }
 
 fn popover(text: &str, mtm: MainThreadMarker) -> objc2::rc::Retained<NSPopover> {

@@ -10,9 +10,8 @@ import { SETTINGS_SECTIONS } from '@/widgets/app-settings-menu/model/settings-se
 
 import { readRouteAddresses } from '../routes/read-route-addresses';
 
-// The row for closing the window is on a Mac alone, and only in a build that stays after it.
+// The row for closing the window is on a Mac alone.
 vi.hoisted(() => {
-  vi.stubEnv('ATLAS_PUBLIC_STAYS_AFTER_CLOSING', 'on');
   vi.stubGlobal('navigator', { userAgent: 'Macintosh' });
 });
 

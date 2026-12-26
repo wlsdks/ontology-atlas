@@ -16,9 +16,13 @@ const WEBVIEW_VERIFY_WINDOW_SIZE_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_WINDOW_SIZE"
 /// Set by `pnpm perf:app-open`: the app runs with no visible window, Dock icon or menu bar icon and
 /// never takes the focus, so it can be measured while a person works.
 const WEBVIEW_VERIFY_OUT_OF_SIGHT_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_OUT_OF_SIGHT";
-/// Set by `pnpm perf:app-open -- --rest`, beside the one above: no window is made, so what Atlas costs
-/// while nobody looks can be measured.
+/// Set beside the one above, so that what Atlas costs while nobody looks can be measured
+/// (`scripts/perf/lib/at-rest.mjs`): the window is made and closed again for [`CLOSED`], and never made
+/// for any other value.
 const WEBVIEW_VERIFY_AT_REST_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_AT_REST";
+const CLOSED: &str = "closed";
+/// By then a cold page has opened its folder.
+const CLOSES_AFTER: Duration = Duration::from_secs(45);
 /// Updater checks can only be measured from the installed app (`.claude/rules/testing.md`).
 const WEBVIEW_VERIFY_APP_UPDATE_ENV: &str = "ONTOLOGY_ATLAS_VERIFY_APP_UPDATE";
 /// Unit tests mock `listenInstallProgress`, so only the app shows whether `app.emit`
@@ -48,10 +52,34 @@ pub(crate) fn stays_out_of_sight() -> bool {
         && std::env::var_os(WEBVIEW_VERIFY_OUT_OF_SIGHT_ENV).is_some()
 }
 
+/// Whether this run is measured with nobody looking.
+pub(crate) fn is_measured_at_rest() -> bool {
+    stays_out_of_sight() && std::env::var_os(WEBVIEW_VERIFY_AT_REST_ENV).is_some()
+}
+
+fn closes_its_window() -> bool {
+    is_measured_at_rest()
+        && std::env::var_os(WEBVIEW_VERIFY_AT_REST_ENV).is_some_and(|it| it == CLOSED)
+}
+
 /// Whether this run makes no window. No way of opening Atlas makes one later, so it is for a measured
 /// run alone.
 pub(crate) fn starts_without_a_window() -> bool {
-    stays_out_of_sight() && std::env::var_os(WEBVIEW_VERIFY_AT_REST_ENV).is_some()
+    is_measured_at_rest() && !closes_its_window()
+}
+
+/// Closes the window as its red button does, once a measured run has had it open for a while.
+pub(crate) fn close_if_measured(window: &tauri::WebviewWindow) {
+    if !closes_its_window() {
+        return;
+    }
+    let window = window.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(CLOSES_AFTER).await;
+        if let Err(error) = window.close() {
+            log::warn!("verify: the window did not close: {error}");
+        }
+    });
 }
 
 /// Has Tauri make none of the windows its configuration names.
