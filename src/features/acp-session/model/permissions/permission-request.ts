@@ -1,3 +1,4 @@
+import type { AskedQuestion } from '@/shared/contract/task-asks';
 import { HIDDEN_OR_CONTROL_CHARACTER } from '@/shared/lib/agent-writes/hidden-character';
 
 import { asPlainRecord, asRecord } from '../adapter-json';
@@ -32,6 +33,13 @@ export interface AcpPermissionRequest {
   reviewKind: 'permission' | 'ontology-write';
   writerCorrelation?: { status: 'verified'; server: string; tool: string; toolCall: 'structured-mcp'; approval: 'structured-mcp' };
   options: Array<{ optionId: string; kind: string; name: string | null }>;
+  /**
+   * No rule lets it pass, only the person: `cut`, not all of what the tool was given was told; `plan` and
+   * `choice`, a question that is for the person alone. A rule may still refuse one that was cut.
+   */
+  onlyPerson?: 'cut' | 'plan' | 'choice';
+  /** What a choice asks. */
+  questions?: readonly AskedQuestion[];
 }
 
 /**

@@ -1,0 +1,93 @@
+import type { KeptDetail, StepState, TalkLine } from '@/shared/contract/task-asks';
+import { readRequestLine } from '@/shared/lib/agent-request/request-line';
+
+import type { AcpEvent } from '../conversation/acp-events';
+import { atlasToolMode } from '../permissions/atlas-tool-policy';
+import { toolRowOf, type ToolRow } from '../session-updates/tool-row';
+import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
+import { askedToolOf } from './ask-of-talk';
+import type { StepOfTalk } from './talk-contract';
+import { kindOfStep, pageToolName, wholePath } from './talk-tools';
+
+const STATUS_BY_STATE: Readonly<Record<StepState, string>> = {
+  runs: 'in_progress', done: 'completed', failed: 'failed', refused: 'failed', stopped: 'cancelled',
+  // Its end was not heard, so the row says neither that it was done nor that it failed.
+  'not-told': 'unknown',
+};
+
+/** The states after which a step does nothing more. */
+export const isStepOver = (state: StepState): boolean => state !== 'runs';
+
+/** The tool with which Claude Code keeps its list of what is to be done; it is drawn as the plan, not as a row. */
+export const isPlanStep = ({ tool }: { tool: string }): boolean => tool === 'TodoWrite';
+
+const TITLE_BY_KIND: Readonly<Record<string, string>> = { read: 'Read', edit: 'Edit' };
+
+/** Whether the row reads what the tool was given and gave back, which a line leaves out. */
+export function readsDetail(step: StepOfTalk): boolean {
+  return isPlanStep(step) || atlasToolMode(pageToolName(step.tool, step.isAtlas === true), VAULT_MCP_SERVER_NAME) !== null;
+}
+
+function inputOf(step: StepOfTalk, folder: string, detail: KeptDetail | null): Record<string, unknown> {
+  const { given } = detail ?? {};
+  if (given && given.kind !== 'choice') return askedToolOf(given, folder).input;
+  const [file] = step.files;
+  return { ...(step.command === null ? {} : { command: step.command }), ...(step.description === null ? {} : { description: step.description }), ...(file === undefined ? {} : { file_path: wholePath(file, folder) }) };
+}
+
+/** One step as its row. `detail` where it was read. */
+export function stepRowOf(id: string, step: StepOfTalk, state: StepState, { folder, detail = null, evidence = false }: { folder: string; detail?: KeptDetail | null; evidence?: boolean }): ToolRow {
+  const tool = pageToolName(step.tool, step.isAtlas === true);
+  const kind = kindOfStep(step.tool, step.does);
+  const [file] = step.files;
+  const title = tool.startsWith('mcp__') ? tool
+    : step.command ?? (file !== undefined ? TITLE_BY_KIND[kind] ?? tool : kind === 'think' ? step.description ?? tool : tool);
+  return toolRowOf({
+    toolCallId: id,
+    title,
+    ...(tool.startsWith('mcp__') ? { name: tool } : {}),
+    kind,
+    status: STATUS_BY_STATE[state],
+    rawInput: inputOf(step, folder, detail),
+    locations: step.files.map((path) => ({ path: wholePath(path, folder) })),
+    ...(detail?.returned ? { rawOutput: [{ type: 'text', text: detail.returned.text }] } : {}),
+    // A refused call never ran, which the row says in place of a failure.
+    ...(state === 'refused' ? { _meta: { terminal_exit: { exit_code: null } } } : {}),
+  }, evidence);
+}
+
+export interface RowsRead {
+  folder: string;
+  detail?: KeptDetail | null;
+  evidence?: boolean;
+}
+
+/** The row of one line of a talk; `null` for a line that the panel draws otherwise. */
+export function rowOf({ id, body }: TalkLine, read: RowsRead): AcpEvent | null {
+  switch (body.kind) {
+    case 'person': {
+      const { text, shown } = readRequestLine(body.text);
+      return { kind: 'user', id, text, ...(shown ? { shown } : { fromPerson: true as const }) };
+    }
+    case 'words': return body.text === '' ? null : { kind: 'agent', id, text: body.text };
+    case 'step': return isPlanStep(body.step) ? null : stepRowOf(id, body.step, body.state, read);
+    case 'gap': return { kind: 'notice', id, text: 'talk-gap' };
+    // The question had its card, and its row says how it went.
+    case 'answer': return body.answer.kind === 'chose' ? { kind: 'notice', id, text: 'talk-chose', detail: body.answer.picked.map((each) => each.join(', ')).join(' · ') } : null;
+  }
+}
+
+/** `rows` with `row` in the place of the one it changed, before the row `before`, or at the end. */
+export function withRow(rows: readonly AcpEvent[], row: AcpEvent, before: string | null = null): AcpEvent[] {
+  const at = rows.findLastIndex(({ id }) => id === row.id);
+  if (at >= 0) return rows.with(at, row);
+  const place = before === null ? -1 : rows.findLastIndex(({ id }) => id === before);
+  return place < 0 ? [...rows, row] : rows.toSpliced(place, 0, row);
+}
+
+/** The entries of Claude Code's own list, as the panel's plan reads them; `null` where they were not told. */
+export function planEntriesOf(detail: KeptDetail | null): unknown[] | null {
+  if (detail?.given?.kind !== 'tool') return null;
+  const { todos } = askedToolOf(detail.given, '').input;
+  return Array.isArray(todos) ? todos.map((todo: unknown) => ({ priority: 'medium', ...(todo as object) })) : null;
+}

@@ -103,6 +103,8 @@ export interface PermissionAskSession {
   emitWorkReceipt: (receipt: AcpWorkReceipt) => void;
   push: (event: AcpEvent) => void;
   setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
+  /** Says that a question on screen left without an answer from here, in place of the line that it was taken back. */
+  noteWithdrawn?: (request: AcpPermissionRequest) => void;
 }
 
 /** An answer, and what the conversation says of an allow. That is said only when the allow goes to the agent. */
@@ -153,6 +155,7 @@ export function askPermission(
     emitWorkReceipt,
     push,
     setApprovedOntologyWriteTracked,
+    noteWithdrawn,
   } = session;
   request = snapshotPermissionRequest(request);
   const generation = generationRef.current;
@@ -211,7 +214,8 @@ export function askPermission(
     // refusal or an ask stands; a fit only says nothing in the text is beyond correction, so the
     // write then goes the way of any other vault Markdown write, by the setting and the undo store.
     let verdict: OrganizationWriteDecision = null;
-    if (origin.turn) {
+    const isForPersonAlone = request.onlyPerson === 'plan' || request.onlyPerson === 'choice';
+    if (origin.turn && !isForPersonAlone) {
       try {
         verdict = await organizationWriteDecision(request, vaultRoot, organizationJudge);
       } catch {
@@ -221,7 +225,7 @@ export function askPermission(
     const organizationFits = verdict !== null && 'fits' in verdict ? verdict.fits : null;
     let decided: SettledDecision = verdict !== null && !('fits' in verdict) ? verdict : null;
     let pageFits: string | null = null;
-    if (origin.turn && decided === null) {
+    if (origin.turn && decided === null && !isForPersonAlone) {
       try {
         const answer = autoDecideRef.current?.(request) ?? null;
         const decision = isPromise(answer) ? await answer : answer;
@@ -232,10 +236,10 @@ export function askPermission(
         decided = { ask: true };
       }
       // A screen's rule may still refuse or ask for a fitting document, never allow it unasked.
-      if (organizationFits !== null && typeof decided === 'string') decided = null;
+      if ((organizationFits !== null || request.onlyPerson) && typeof decided === 'string') decided = null;
     }
     const judgedIn = { acpSessionId: acpSessionRef.current, vaultRoot, atlasServer: hasVaultMcpServer(mcpServers) ? VAULT_MCP_SERVER_NAME : null };
-    const ruled = decided === null && arrivalTurn !== null && allowsOnce.length > 0
+    const ruled = decided === null && arrivalTurn !== null && allowsOnce.length > 0 && !request.onlyPerson
       ? await requestVerdict(request, judgedIn, { organizationFits, turn: arrivalTurn })
       : ASKS;
     if (closed()) return REFUSED;
@@ -394,7 +398,8 @@ export function askPermission(
       refuseOpenAsk({ permissionDecisionTimerRef, pendingResolverRef, setPending });
       if (!cardShown) return;
       if (request.reviewKind === 'ontology-write') setApprovedOntologyWriteTracked(null);
-      push({ kind: 'notice', id: nextEventId(), text: 'question-withdrawn', ...askedTarget(request, vaultRoot) });
+      if (noteWithdrawn) noteWithdrawn(request);
+      else push({ kind: 'notice', id: nextEventId(), text: 'question-withdrawn', ...askedTarget(request, vaultRoot) });
     };
     withdrawn.addEventListener('abort', takeDown, { once: true });
     try {
