@@ -630,6 +630,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           if (command === "plugin:event|listen") return answer(1);
           if (command === "plugin:event|unlisten") return answer(null);
           if (command === "take_install_link") return answer(null);
+          // The shell looks back once for the chats that went on; the app holds none here.
+          if (command === "agent_conversations") return answer([]);
           // What Monitor asks when no session is on the page: this computer has Claude Code.
           if (command === "acp_detect_runtimes") return answer(["claude-acp", "codex-acp"].map(id => ({ id, cliPath: id === "claude-acp" ? "/usr/local/bin/claude" : null })));
           // This page draws no map; a layout is refused as outside the app, with the client's code.
