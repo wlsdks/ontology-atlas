@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 import { PAGE_RIGHT_ROOM_VAR, TITLE_BAR_END_ROOM_VAR } from "../../../src/shared/lib/overlays/right-dock-reserve";
 import { SMALLEST_WINDOW } from "../page-fit";
+import { waitFrames } from "../settle";
 
 /** The page of the smallest window with the agent's panel beside it, and of a 1280 window with it. */
 export const NARROWEST_PAGE = 540;
@@ -25,6 +26,8 @@ export async function giveRoomBack(page: Page): Promise<void> {
   await page.evaluate((rooms) => {
     for (const sheet of document.querySelectorAll("style")) if (sheet.textContent?.includes(rooms)) sheet.remove();
   }, ROOMS);
+  // The page reads its width once a frame: narrowed again before that, it never was wide.
+  await waitFrames(page, 3);
 }
 
 /** Whole in the window, and nothing lies over it: a press would reach it. */
