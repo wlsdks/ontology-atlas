@@ -2,6 +2,8 @@ import { Channel } from '@tauri-apps/api/core';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
+import { IS_CLAUDE_IN_TERMINAL } from './claude-in-terminal';
+
 /**
  * Tauri IPC bridge for ACP (`src-tauri/crates/agent-hosting/src/acp/`); the Rust code is the source of truth. Outside
  * Tauri, detection and start return null, send and stop are no-ops, path permissions return ask. The
@@ -67,6 +69,10 @@ export function signedInFirst<T extends Pick<AcpRuntimeStatus, 'state'>>(runtime
 const LOGIN_CHECK_REUSE_MS = 60_000;
 let lastLoginCheck: { startedAt: number; answer: Promise<AcpRuntimeStatus[]> } | null = null;
 
+/** The list names the adapter; in a terminal the person's own program runs instead. */
+const namedAsItRuns = (list: AcpRuntimeStatus[]): AcpRuntimeStatus[] =>
+  (IS_CLAUDE_IN_TERMINAL ? list.map((runtime) => (runtime.id === 'claude-acp' ? { ...runtime, label: 'Claude Code' } : runtime)) : list);
+
 /**
  * `probeLogin` launches each CLI (claude about 300ms), so it is off by default and the screen
  * corrects later. Login checks share one flight and are reused for `LOGIN_CHECK_REUSE_MS` unless
@@ -77,12 +83,13 @@ export async function detectAcpRuntimes(
 ): Promise<AcpRuntimeStatus[] | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  if (!options?.probeLogin) return invoke<AcpRuntimeStatus[]>('acp_detect_runtimes', { probeLogin: false });
+  const detect = async (probeLogin: boolean) => namedAsItRuns(await invoke<AcpRuntimeStatus[]>('acp_detect_runtimes', { probeLogin }));
+  if (!options?.probeLogin) return detect(false);
   const now = Date.now();
   if (!options.force && lastLoginCheck && now - lastLoginCheck.startedAt < LOGIN_CHECK_REUSE_MS) {
     return lastLoginCheck.answer;
   }
-  const check = { startedAt: now, answer: invoke<AcpRuntimeStatus[]>('acp_detect_runtimes', { probeLogin: true }) };
+  const check = { startedAt: now, answer: detect(true) };
   lastLoginCheck = check;
   const forget = () => {
     if (lastLoginCheck === check) lastLoginCheck = null;
