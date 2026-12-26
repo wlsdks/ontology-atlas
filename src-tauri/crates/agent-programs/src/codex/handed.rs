@@ -2,7 +2,7 @@
 //! person's own, which stay as they are.
 
 use agent_talk::program::{Handed, HookLine, HookWay, IsJudged, ToHandOver};
-use secret_text::{begins_as_token, mask_secrets};
+use secret_text::{begins_as_token, is_secret_name, mask_secrets, names_a_credential};
 use serde_json::{Map, Value, json};
 
 use super::toml_words::{key, value};
@@ -99,17 +99,69 @@ fn servers(servers: &Map<String, Value>) -> Option<String> {
 }
 
 /// Whether this may stand in an option, which every program of the computer can read. A secret in the words of a
-/// command is told as wherever Atlas masks one.
+/// command is told as wherever Atlas masks one, and an option that may be given one is enough: here a command
+/// that is held back costs less than a key that is shown.
 pub fn command_may_be_seen<'a>(words: impl IntoIterator<Item = &'a str>) -> bool {
     let words: Vec<&str> = words.into_iter().collect();
-    let line = words.join(" ");
-    let is_plain = |text: &str| mask_secrets(text) == text && !begins_as_token(text);
-    is_plain(&line) && words.into_iter().all(is_plain)
+    let is_seen = |word: &&str| {
+        let address = word.find("://").map(|at| {
+            let before = word.get(..at).unwrap_or_default();
+            let scheme = before.trim_end_matches(|letter: char| letter.is_ascii_alphabetic());
+            word.get(scheme.len()..).unwrap_or_default()
+        });
+        is_plain(word) && !may_be_given_a_secret(word) && address.is_none_or(address_may_be_seen)
+    };
+    is_plain(&words.join(" ")) && words.iter().all(is_seen)
 }
 
-/// The same of an address: a token stands in its query, in what follows `#`, or before an `@`.
+fn is_plain(text: &str) -> bool {
+    mask_secrets(text) == text && !begins_as_token(text)
+}
+
+/// `--key x`, `--bearer x`, `-W x`, and a header, whose name says little of what it holds.
+fn may_be_given_a_secret(word: &str) -> bool {
+    let Some(option) = word.strip_prefix('-') else {
+        return false;
+    };
+    let name = option.trim_start_matches('-').split('=').next();
+    let is_named = name.is_some_and(|name| names_a_credential(name) || is_secret_name(name));
+    is_named || option.starts_with(['H', 'W']) || option.starts_with("-header")
+}
+
+/// The same of an address. Many a connector has its key in the path, with nothing beside it that says so, so an
+/// address goes only where every part of its path is plainly a word.
 pub fn address_may_be_seen(address: &str) -> bool {
-    !address.contains(['?', '#', '@']) && address.split('/').all(|part| command_may_be_seen([part]))
+    let Some((_, after_scheme)) = address.split_once("://") else {
+        return false;
+    };
+    let (host, path) = after_scheme.split_once('/').unwrap_or((after_scheme, ""));
+    !address.contains(['?', '#', '@', '\\'])
+        && is_plain(host)
+        && path
+            .split('/')
+            .all(|part| part.is_empty() || is_plainly_a_word(part))
+}
+
+/// Short words of small letters, as `mcp`, `read-only`, `v1` or `authv2`, and none that names a secret, whose
+/// value would stand beside it.
+fn is_plainly_a_word(part: &str) -> bool {
+    const LONGEST_WORD: usize = 12;
+    const MOST_WORDS: usize = 3;
+    /// `mcp` and `sse` have no vowel to know them by.
+    const LONGEST_WITHOUT_A_VOWEL: usize = 4;
+    let is_word = |word: &str| {
+        let letters = word.trim_end_matches(|letter: char| letter.is_ascii_digit());
+        (1..=LONGEST_WORD).contains(&letters.len())
+            && word.len() - letters.len() <= 2
+            && letters.bytes().all(|letter| letter.is_ascii_lowercase())
+            && (letters.len() <= LONGEST_WITHOUT_A_VOWEL
+                || letters.contains(['a', 'e', 'i', 'o', 'u', 'y']))
+    };
+    let mut words = part.split(['-', '_', '.']);
+    !names_a_credential(part)
+        && !is_secret_name(part)
+        && words.clone().count() <= MOST_WORDS
+        && words.all(is_word)
 }
 
 /// A variable or a header may hold a token. Only where Atlas's own server finds its folders is known to be none.
@@ -179,6 +231,48 @@ mod tests {
                 address("http://127.0.0.1/ghp_0123456789abcdefghij0123456789abcdef/mcp"),
                 false,
             ),
+            (address("https://mcp.linear.app/mcp"), true),
+            (address("https://api.githubcopilot.com/mcp/"), true),
+            (address("https://mcp.atlassian.com/v1/mcp/authv2"), true),
+            (address("https://gitlab.com/api/v4/mcp"), true),
+            (address("https://mcp.example.com"), true),
+            (
+                address("https://mcp.zapier.com/api/mcp/s/TmpFMk1HUXdaVGd0/mcp"),
+                false,
+            ),
+            (
+                address("https://host/0123456789abcdef0123456789abcdef/sse"),
+                false,
+            ),
+            (address("https://host/qzxwvkjhgfdbnmlp/sse"), false),
+            (address("https://host/s/zkqxjvbn/mcp"), false),
+            (address("https://host/token/hunter/mcp"), false),
+            (address("https://host/key/hunter/mcp"), false),
+            (address("https://host/%68unter/mcp"), false),
+            (address("https://host\\s3cr3tkey/mcp"), false),
+            (address("mcp.example.com/mcp"), false),
+            (
+                command(json!(["mcp-remote", "https://mcp.linear.app/mcp"])),
+                true,
+            ),
+            (
+                command(json!(["mcp-remote", "https://host/s/TmpFMk1HUXdaVGd0/mcp"])),
+                false,
+            ),
+            (
+                command(json!(["--url=https://host/s/TmpFMk1HUXdaVGd0/mcp"])),
+                false,
+            ),
+            (
+                command(json!(["--port", "8080", "--read-only", "-y"])),
+                true,
+            ),
+            (command(json!(["--key", "hunter"])), false),
+            (command(json!(["--key=hunter"])), false),
+            (command(json!(["--bearer", "hunter"])), false),
+            (command(json!(["-W", "hunter"])), false),
+            (command(json!(["--header", "X-Mine: hunter"])), false),
+            (command(json!(["-H", "X-Mine: hunter"])), false),
         ] {
             let told = reached(server.as_object().unwrap());
             assert_eq!(told.is_some(), may_be_seen, "{server}");
