@@ -98,8 +98,8 @@ Atlas opens in the menu bar with no window, so a session that waits shows before
 - **How it goes off.** **Settings › General › Open when you log in**, or System Settings › General › Login
   Items. Atlas never turns it on again by itself. Turned off in System Settings, it goes on again only there,
   and the switch in Atlas opens that page.
-- **What runs.** The icon, its menu and the notice of a long wait, as with the window closed. A schedule
-  waits until the window was opened once.
+- **What runs.** The icon, its menu, the notice of a long wait and the schedules of the folder that was open
+  last, as with the window closed. One that came due while the Mac was off runs a minute after the login.
 
 ## Not yet
 
