@@ -2,6 +2,8 @@
 //! terminal host hears an agent, `turn-engine` folds what it says into one conversation for each task, and
 //! the door lets an answer through once.
 
+#[cfg(all(test, target_os = "macos"))]
+mod codex_tests;
 mod found_again;
 #[cfg(all(test, target_os = "macos"))]
 mod found_again_tests;
@@ -13,6 +15,7 @@ mod panel_judge;
 mod panel_keeps;
 pub(crate) mod panel_run;
 mod panels;
+mod program_of_talk;
 pub(crate) mod reads;
 mod round_judge;
 mod service_tool;

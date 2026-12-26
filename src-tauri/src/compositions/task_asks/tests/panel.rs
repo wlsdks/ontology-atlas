@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use act_door::{Catalogue, CatalogueBuilder, Door};
 use agent_accounts::Accounts;
+use agent_programs::CODEX_WITH_HOOKS;
 use serde_json::{Value, json};
 use started_work::StartedWork;
 use terminal_host::{SignIns, State, Terminals};
@@ -211,6 +212,63 @@ impl PanelDesk {
             "mode": "asks", "model": null, "limit": "follows", "limitOfTalk": "follows",
             "panel": { "kind": "of-the-folder" }, "keepsAsking": false,
         })
+    }
+
+    /// Where `codex` is a stand-in whose hooks the person trusts. Every run of it answers its first message, and
+    /// goes on with an input line.
+    pub(in crate::compositions::task_asks) fn of_codex(message: &str) -> (Self, Value) {
+        let desk = Self::new();
+        let home = desk.root.join("home");
+        let codex = home.join("bin/codex");
+        fs::write(&codex, CODEX_WITH_HOOKS).unwrap();
+        let may_run = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+        fs::set_permissions(&codex, may_run).unwrap();
+        fs::write(home.join("answers"), "trust").unwrap();
+        fs::write(home.join("draws"), "").unwrap();
+        desk.codex_answers("t0", message);
+        let mut asked = desk.new_talk();
+        for (field, is) in [
+            ("program", "codex"),
+            ("message", message),
+            ("mode", "the-persons"),
+        ] {
+            asked[field] = json!(is);
+        }
+        (desk, asked)
+    }
+
+    pub(in crate::compositions::task_asks) fn codex_answers(&self, turn: &str, message: &str) {
+        let report = |event: &str, field: &str, value: &str| {
+            json!({
+                "hook_event_name": event, "session_id": "0199a2f3-0000-7000-8000-000000000001",
+                "transcript_path": null, "cwd": self.vault(), "model": "gpt-5.6",
+                "turn_id": turn, field: value,
+            })
+        };
+        let keeps = |event: Value| json!({ "keeps": { "type": "event_msg", "payload": event } });
+        let content = json!([{ "type": "text", "text": message, "text_elements": [] }]);
+        let reports = [
+            report("SessionStart", "source", "startup"),
+            report("UserPromptSubmit", "prompt", message),
+            keeps(json!({ "type": "task_started", "turn_id": turn })),
+            keeps(json!({
+                "type": "item_completed", "turn_id": turn,
+                "thread_id": "0199a2f3-0000-7000-8000-000000000001",
+                "item": { "type": "UserMessage", "id": "u", "content": content },
+            })),
+            report("Stop", "last_assistant_message", "seen"),
+            keeps(json!({ "type": "task_complete", "turn_id": turn, "last_agent_message": null })),
+        ];
+        let lines: String = reports.iter().map(|one| format!("{one}\n")).collect();
+        fs::write(self.root.join("home/reports"), lines).unwrap();
+    }
+
+    /// What the latest run of the stand-in for Codex was called with. `None` where none was started since.
+    pub(in crate::compositions::task_asks) fn codex_was_called_with(&self) -> Option<Vec<String>> {
+        let seen = self.root.join("home/seen");
+        let called: Value = serde_json::from_slice(&fs::read(&seen).ok()?).unwrap();
+        fs::remove_file(seen).unwrap();
+        Some(serde_json::from_value(called["args"].clone()).unwrap())
     }
 
     pub(in crate::compositions::task_asks) fn going_on(&self, with: &Value) -> Value {

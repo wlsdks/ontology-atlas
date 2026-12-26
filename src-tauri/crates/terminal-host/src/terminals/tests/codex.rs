@@ -1,7 +1,7 @@
 //! Codex in a terminal, by a stand-in that is made up from its source (`rust-v0.180.0`) and draws, asks for
 //! trust and runs its hooks as that reads. No Codex runs here.
 
-use agent_programs::Codex;
+use agent_programs::{CODEX_WITH_HOOKS, Codex};
 use agent_talk::program::Settings;
 use agent_talk::{FirstQuestion, SessionName, TurnLimit, WhyNotBegun};
 use serde_json::{Value, json};
@@ -13,16 +13,9 @@ use crate::ruled_run::{RuledRun, RuledStart};
 
 pub(super) const SESSION: &str = "0199a2f3-0000-7000-8000-000000000001";
 
-/// Its conversations are named by itself. `trusted` in the home holds what the person said yes to, and
-/// `answers` what they pick where it asks. Of `reports` one that `keeps` a line goes to its file of the
-/// conversation, and one that `waits_for` a file waits; the others are given to their hook. TOML on one
-/// line is JSON with another sign before each value. Where the home has `draws` it goes on with an input line: a word
-/// written into `does` has it do something, and `did` tells what a key did.
-const STAND_IN: &str = include_str!("codex.pl");
-
 pub(super) fn panel(shell: &str) -> Panel {
     let panel = Panel::new(shell);
-    panel.desk.program("codex", STAND_IN);
+    panel.desk.program("codex", CODEX_WITH_HOOKS);
     panel
 }
 

@@ -83,7 +83,7 @@ pub use opening::{
     Usage,
 };
 pub use ruled_run::{RuledRun, RuledStart, RulesFor, Servers};
-pub use sending::{LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
+pub use sending::{HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
 pub use sign_in::{Answered, By, Question, SignIns};
 #[cfg(unix)]
 pub use talk::{EarlierTalk, FileState};

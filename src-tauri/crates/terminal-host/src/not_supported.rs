@@ -3,7 +3,7 @@ use std::path::Path;
 use agent_talk::program::TalkProgram;
 use agent_talk::{Heard, Order, SaidAt, SessionName};
 
-use crate::{Arrived, Listed, NotTyped, Opening, OwnMessage, Page, Refusal, Sent, Size};
+use crate::{Arrived, HeldFrom, Listed, NotTyped, Opening, OwnMessage, Page, Refusal, Sent, Size};
 
 /// No conversation was held here, so none has a file.
 pub struct EarlierTalk<'a> {
@@ -69,8 +69,8 @@ impl Terminals {
         Err(NotTyped::Gone)
     }
 
-    pub fn hold(&self, _id: &str, _limit: agent_talk::TurnLimit) -> bool {
-        false
+    pub fn hold(&self, _id: &str, _limit: agent_talk::TurnLimit) -> Option<HeldFrom> {
+        None
     }
 
     pub fn stop(&self, _id: &str) -> Result<(), NotTyped> {

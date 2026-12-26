@@ -12,7 +12,7 @@ use turn_engine::{LineBody, Talk, TalkStanding};
 
 use super::*;
 use crate::judging::{CallEnd, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
-use crate::sending::OwnMessage;
+use crate::sending::{HeldFrom, OwnMessage};
 use crate::talk::steps::{Begins, Offers};
 use crate::work_folder::WorkFolder;
 
@@ -338,12 +338,15 @@ fn a_talk_that_is_held_in_the_middle_asks_from_the_next_call_on() {
     let scene = Scene::new(ByName::default());
     scene.prompt("write");
     assert_eq!(scene.call("a", "Write"), None);
-    assert!(scene.door().hold(TurnLimit::AsksEachWrite));
+    assert_eq!(
+        scene.door().hold(TurnLimit::AsksEachWrite),
+        Some(HeldFrom::Now)
+    );
     assert_eq!(scene.call("b", "Write").as_deref(), Some("ask"));
     scene.stops();
     scene.prompt("write more");
     assert_eq!(scene.call("c", "Write").as_deref(), Some("ask"));
-    assert!(scene.door().hold(TurnLimit::Follows));
+    assert_eq!(scene.door().hold(TurnLimit::Follows), Some(HeldFrom::Now));
     assert_eq!(scene.call("d", "Write"), None);
 }
 
@@ -608,7 +611,7 @@ fn a_call_whose_report_cannot_be_read_asks_and_says_that_nobody_looked() {
         assert_eq!(decision(asked.as_ref()).as_deref(), Some("ask"));
         until("said", || scene.codes("a") == ["not-seen-by-the-guard"]);
         assert_eq!(scene.did(), ["begin", "before a"]);
-        assert!(scene.door().hold(TurnLimit::ReadsOnly));
+        assert_eq!(scene.door().hold(TurnLimit::ReadsOnly), Some(HeldFrom::Now));
         let asked = said(starts_with(
             scene.folder.path(),
             BEFORE_A_CALL,

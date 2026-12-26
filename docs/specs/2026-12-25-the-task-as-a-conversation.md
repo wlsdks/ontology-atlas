@@ -416,6 +416,8 @@ A run that Codex cannot be held to is not started, and none of these is passed o
 | rules of a settings file | it has none |
 | a server with a variable or a header that may hold a token | what stands in an option can be read by every program of the computer. Atlas's own server has paths alone, and goes |
 
+So in a panel `talk_open` takes Codex for a conversation in the opened folder alone. A fix, a run without tools, a round, or words of the panel are refused by name before anything starts (`talk-open-needs-claude-code`), and so is a connector with a variable or a header (`talk-open-connector-needs-claude-code`), before the keychain is asked. The one sentence that names Atlas's server to Claude Code is left out as well: `developer_instructions` is the only option for words of ours, and it replaces the person's. Atlas's server describes its tools itself.
+
 A person whose login shell is tcsh is not heard there: Codex has that shell read the hook, and it takes no text of several lines. The terminal works as ever.
 
 ### Questions
@@ -447,7 +449,15 @@ Known: Codex takes no `ask` from a hook before a call, and no hook tells of a fi
 | `reads-only` | `--sandbox read-only --ask-for-approval never` | a patch and Atlas's writing tools are refused by the hook, in words the agent reads |
 
 - **Under both, a tool of another server, and one Atlas does not know, is refused before the call.** The sandbox does not hold a server, and a hook cannot have Codex ask. Codex is told why.
-- **Another limit needs another start.** A message whose limit is not the one Codex runs with is not typed, in either direction, and `talk_hold` says no. The panel goes on with the conversation in a new run (`talk_open` with `goes-on`), between two turns only, and says so.
+- **Another limit is another start of the same conversation, and nothing the person has to solve.**
+
+| What changes | While Codex rests | While a turn runs |
+|---|---|---|
+| the talk's limit, stricter (`talk_hold`) | Codex is ended at once, since what is written in its terminal would go under less. The next message goes on under the new limit. The answer is `from-its-next-start` | the same, **with the turn**: nothing is written unasked |
+| the talk's limit, looser | nothing yet: it is held to more. The next message starts it anew | the turn ends under the stricter one |
+| the limit of one message (`talk_send`) | nothing is typed and nothing is told of it. The answer is `needs-new-start`, and the panel opens the conversation with that very message (`talk_open` with `goes-on`) | refused by name (`talk-send-other-limit-in-turn`), as it would cut the turn off. The words stay in the box |
+
+  Words that stand in the input line, a menu or a question come first, as they do for any message: a new start would lose them. The hooks are the same at each start, so Codex does not ask about them again.
 - In every run a call that Claude Code would be made to ask about is refused: an edit of an organization document that cannot be worked out, a write into `sources/`, and any command with `rm` or `mv` where the folder has `sources/`.
 
 What does not hold:
@@ -493,6 +503,10 @@ And whether whole messages feel like a conversation. The form of its session fil
 ### Slices of Codex
 
 1 the seam, with Claude Code alone. 2 start, trust, and falling back to the terminal. 3 reports, the session file, going on. 4 sending and Stop. 5 questions and limits. 6 undo of patches. 7 the page, with the rows of `surface-exceptions-workshop.md`, as nothing starts or reads a Codex before; then the Codex chat of today goes.
+
+### Which program a conversation is of
+
+`program` stands in the line Atlas keeps, and a line without it is Claude Code's. `panel_talks` tells it, and another program does not go on with the conversation (`talk-open-goes-on-elsewhere`). What was said is read again from Codex's own file, which is found by the session in its name, since Codex keeps the conversations of every folder in one place. **Nothing tells whether that session is open in another terminal:** Codex has no list of what runs, so the question Claude Code gets there is never asked, and both would write into one file.
 
 ## Out of scope
 
@@ -604,3 +618,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-27: Codex's questions stand on the card and its limits hold from the start (slice 5 of Codex). **"Each request goes to the person" was half true:** where a rule asks for a person, a yes on the card is followed by Codex's own question, and a model may answer for them unless Atlas names the person.
 - 2026-12-27: a patch of Codex can be undone (slice 6 of Codex), file by file. A review of the undo found two texts of a person's that were in no list, though Atlas held them: one that a look had found, and one saved under a Write that left the text of before. Changes of one file are no longer joined over a text that a look found ("Undo").
 - 2026-12-27: Stop at Claude Code's question whether the folder is trusted answered that nothing was to be stopped, and the page called the agent silent for nine minutes, while it waited for the person. What a program asks before it begins is told now ("The first question of its program"), Stop ends it there, and a talk that never began stands on no list.
+- 2026-12-27: a panel can open Codex, below the page (slice 7 of Codex). **"Between two turns only" was too weak for a stricter limit:** the turn that runs would go on writing unasked, so it ends at once; a looser limit waits for the end of the turn. A message with another limit is no refusal any more. Codex is told no word of the panel's, by its options, and what cannot be held to its run is refused by name.
