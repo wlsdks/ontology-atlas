@@ -10,7 +10,7 @@ use machine_calls::program_search::joined_without_unjoinable;
 use super::install::{cli::managed_cli_bin_dir, node::managed_node_bin_dir};
 use super::isolation::{ClaudeFolder, chatted_before, isolation_for};
 use super::launch::adapter_bin_name;
-use super::registry::{RegistryLaunch, registry};
+use super::listed_agents::{Launch, listed_agents};
 use command_lookup::{FsProbe, candidate_bin_dirs, resolve_command};
 use login_probe::login_probe_args;
 
@@ -34,7 +34,7 @@ pub struct AcpRuntimeStatus {
     pub launch_kind: String,
     /// `ready` · `login-needed` · `login-unknown` · `cli-unknown` · `cli-missing` · `node-missing`
     /// · `uvx-missing` · `binary-missing`: each needs a different action.
-    /// For `cli-unknown` the work is ours: add the executable to `UNDERLYING_CLI`.
+    /// For `cli-unknown` the work is ours: add its command to `listed-agents.json`.
     pub state: String,
     pub cli_path: Option<String>,
     /// The program is the copy Atlas installed into its own folder, which no terminal finds by name.
@@ -54,25 +54,21 @@ pub struct AcpRuntimeStatus {
 
 /// One answer for display and launch, or the UI names one program and runs another.
 /// A global adapter beats npx, which is slow on first run.
-fn resolve_program(
-    launch: &RegistryLaunch,
-    dirs: &[PathBuf],
-    probe: &FsProbe<'_>,
-) -> Option<PathBuf> {
+fn resolve_program(launch: &Launch, dirs: &[PathBuf], probe: &FsProbe<'_>) -> Option<PathBuf> {
     match launch {
-        RegistryLaunch::Npx { package, .. } => adapter_bin_name(package)
+        Launch::Npx { package } => adapter_bin_name(package)
             .and_then(|bin| resolve_command(&bin, dirs, probe))
             .or_else(|| resolve_command("npx", dirs, probe)),
-        RegistryLaunch::Uvx { .. } => resolve_command("uvx", dirs, probe),
-        RegistryLaunch::Binary { command, .. } => resolve_command(command, dirs, probe),
+        Launch::Uvx { .. } => resolve_command("uvx", dirs, probe),
+        Launch::Binary { command } => resolve_command(command, dirs, probe),
     }
 }
 
-fn launcher_missing_state(launch: &RegistryLaunch) -> &'static str {
+fn launcher_missing_state(launch: &Launch) -> &'static str {
     match launch {
-        RegistryLaunch::Npx { .. } => "node-missing",
-        RegistryLaunch::Uvx { .. } => "uvx-missing",
-        RegistryLaunch::Binary { .. } => "binary-missing",
+        Launch::Npx { .. } => "node-missing",
+        Launch::Uvx { .. } => "uvx-missing",
+        Launch::Binary { .. } => "binary-missing",
     }
 }
 
@@ -96,24 +92,24 @@ pub(crate) fn detect_runtimes(
         .to_string_lossy()
         .to_string();
 
-    registry()
+    listed_agents()
         .iter()
-        .map(|agent| {
+        .filter_map(|agent| Some((agent, agent.launch()?)))
+        .map(|(agent, launch)| {
             let cli = agent
-                .cli
-                .as_deref()
+                .command()
                 .and_then(|name| resolve_command(name, &dirs, probe));
-            let program = resolve_program(&agent.launch, &dirs, probe);
+            let program = resolve_program(&launch, &dirs, probe);
 
             // Only measured executors are asked; not asked means unknown, not signed out.
             let login_question = cli.as_deref().zip(login_probe_args(&agent.id));
             let login_ok = login_question
                 .and_then(|(path, args)| (probe.login_ok)(&agent.id, path, args, &child_path));
 
-            let state = if agent.cli.is_some() && cli.is_none() {
+            let state = if agent.command().is_some() && cli.is_none() {
                 "cli-missing"
             } else if program.is_none() {
-                launcher_missing_state(&agent.launch)
+                launcher_missing_state(&launch)
             } else if login_ok == Some(false) {
                 // Say it before the user opens a conversation and hits `Authentication required`.
                 "login-needed"
@@ -122,7 +118,7 @@ pub(crate) fn detect_runtimes(
             {
                 // Not asked here, or no answer: unknown, not signed out. The tool stays launchable.
                 "login-unknown"
-            } else if agent.cli.is_none() {
+            } else if agent.command().is_none() {
                 // We have not recorded which CLI this adapter wraps, so it cannot be verified;
                 // it still launches but must not claim ready.
                 "cli-unknown"
@@ -139,10 +135,10 @@ pub(crate) fn detect_runtimes(
                 verified: agent.verified,
                 icon: agent.icon.clone(),
                 brand_ink: agent.brand_ink.clone(),
-                launch_kind: match agent.launch {
-                    RegistryLaunch::Npx { .. } => "npx",
-                    RegistryLaunch::Uvx { .. } => "uvx",
-                    RegistryLaunch::Binary { .. } => "binary",
+                launch_kind: match launch {
+                    Launch::Npx { .. } => "npx",
+                    Launch::Uvx { .. } => "uvx",
+                    Launch::Binary { .. } => "binary",
                 }
                 .to_string(),
                 state: state.to_string(),
@@ -154,11 +150,9 @@ pub(crate) fn detect_runtimes(
                 }),
                 cli_path: cli.map(to_string_lossy),
                 adapter_path: program.map(to_string_lossy),
-                adapter_package: match &agent.launch {
-                    RegistryLaunch::Npx { package, .. } | RegistryLaunch::Uvx { package, .. } => {
-                        Some(package.clone())
-                    }
-                    RegistryLaunch::Binary { .. } => None,
+                adapter_package: match &launch {
+                    Launch::Npx { package } | Launch::Uvx { package } => Some(package.clone()),
+                    Launch::Binary { .. } => None,
                 },
                 isolated: isolation_for(&agent.id).is_some(),
                 installable: crate::install::cli::installable_package(&agent.id).is_some(),

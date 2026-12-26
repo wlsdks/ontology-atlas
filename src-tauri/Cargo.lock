@@ -128,7 +128,6 @@ dependencies = [
  "machine-calls",
  "machine-facts",
  "model-calls",
- "name-match",
  "project-source",
  "serde",
  "serde_json",
@@ -137,7 +136,6 @@ dependencies = [
  "test-folder",
  "test-git-settings",
  "tokio",
- "ts-rs",
  "turn-judge",
  "vault-index",
  "workarounds",
@@ -8060,6 +8058,7 @@ dependencies = [
  "tauri",
  "tempfile",
  "test-folder",
+ "ts-rs",
  "vault-index",
 ]
 
@@ -9109,6 +9108,7 @@ version = "0.1.0"
 dependencies = [
  "act-door",
  "actor-kit",
+ "agent-file-scan",
  "atlas-contract",
  "command-pool",
  "confined-files",
@@ -9119,6 +9119,7 @@ dependencies = [
  "log",
  "machine-calls",
  "model-calls",
+ "name-match",
  "rayon",
  "regex",
  "repository-survey",
@@ -9133,6 +9134,7 @@ dependencies = [
  "test-git-settings",
  "time",
  "tokio",
+ "turn-judge",
  "uuid",
  "vault-document",
  "vault-index",

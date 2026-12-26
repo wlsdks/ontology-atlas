@@ -31,7 +31,6 @@ git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }
 machine-calls = { path = "../machine-calls" }
 machine-facts = { path = "../machine-facts" }
-name-match = { path = "../name-match" }
 turn-judge = { path = "../turn-judge" }
 workarounds = { path = "../workarounds" }
 log = "0.4"
@@ -48,8 +47,6 @@ tempfile = "3"
 test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
 tokio = { version = "1.53.3", features = ["test-util"] }
-# Writes the TypeScript of the messages the page reads; MIT.
-ts-rs = "12.0.1"
 # A fix as a press starts it, with the words its agent begins with.
 workarounds = { path = "../workarounds", features = ["test-hooks"] }
 # The hooks every area crate asks for, so that their tests share one build of the crates below

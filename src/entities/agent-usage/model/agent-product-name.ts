@@ -1,4 +1,4 @@
-import registry from '@/src-tauri/crates/agent-setup/src/acp-registry.json';
+import bundled from '@/src-tauri/crates/agent-setup/src/listed-agents.json';
 import { agentDisplayName } from '@/shared/lib/agent-activity/agent-display-name';
 
 /**
@@ -11,7 +11,7 @@ export function agentProductName(id: string | null | undefined, label?: string |
   if (reported) return reported;
   const trimmed = id?.trim();
   if (!trimmed) return null;
-  const listed = registry.agents.find((agent) => agent.id === trimmed)?.name;
+  const listed = bundled.agents.find((agent) => agent.id === trimmed)?.name;
   if (listed) return listed;
   const known = agentDisplayName(trimmed);
   return known !== trimmed ? known : null;

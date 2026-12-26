@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
@@ -6,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAcpClient, type AcpTransport } from '@/features/acp-session/model/acp-client';
 import { toPermissionRequest } from '@/features/acp-session/model/permissions/permission-request';
 import { askPermission } from '@/features/acp-session/model/permissions/ask-permission';
+import { adapterPackage } from '@/tests/helpers/adapter-package';
 import { edit, session } from '@/tests/helpers/permission-ask-session';
 
 vi.mock('@/shared/lib/agent-undo', () => ({ isUndoReady: () => true }));
@@ -288,7 +288,7 @@ describe('auto-approve — the same one option, and never one the array lacks', 
 });
 
 /**
- * The registry version must match the re-read `src/permissions/options/*.ts` builders;
+ * The pinned version must match the re-read `src/permissions/options/*.ts` builders;
  * otherwise these arrays could pass while describing an adapter nobody runs.
  * v0.95.0 (ebfbfbdaa9c2) added clear-context entries to ExitPlanMode and 0.108.0 gated them on
  * showClearContextOnPlanAccept; 0.109.0 through 0.117.0 keep those builders (0.117.0 adds only
@@ -302,14 +302,6 @@ const TRANSCRIBED_FROM = '@agentclientprotocol/claude-agent-acp@0.119.2';
 
 describe('transcribed adapter version', () => {
   it('reads the option builders from the version the app actually launches', () => {
-    const registry = JSON.parse(
-      readFileSync(
-        join(import.meta.dirname, '..', '..', '..', 'src-tauri/crates/agent-setup/src/acp-registry.json'),
-        'utf8',
-      ),
-    ) as { agents: Array<{ id: string; launch?: { package?: string } }> };
-    expect(registry.agents.find((agent) => agent.id === 'claude-acp')?.launch?.package).toBe(
-      TRANSCRIBED_FROM,
-    );
+    expect(adapterPackage(join(import.meta.dirname, '..', '..', '..'), 'claude-acp')).toBe(TRANSCRIBED_FROM);
   });
 });

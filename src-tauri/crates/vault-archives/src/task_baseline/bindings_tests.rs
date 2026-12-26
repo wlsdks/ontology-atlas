@@ -1,6 +1,6 @@
 //! The TypeScript copy of the baseline's messages is generated from the Rust types by `ts-rs` and
 //! committed; this test fails while the two differ. Regenerate with
-//! `TASK_BASELINE_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p agent-hosting task_baseline::bindings`.
+//! `TASK_BASELINE_WRITE_BINDINGS=1 cargo test --manifest-path src-tauri/Cargo.toml -p vault-archives task_baseline::bindings`.
 
 use std::path::Path;
 
@@ -23,7 +23,7 @@ fn generated_bindings() -> String {
     let config = Config::new();
     [
         format!(
-            "// Generated from `src-tauri/crates/agent-hosting/src/acp/task_baseline.rs` by ts-rs; do not edit. Regenerate with\n// `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml -p agent-hosting task_baseline::bindings`.\n"
+            "// Generated from `src-tauri/crates/vault-archives/src/task_baseline.rs` by ts-rs; do not edit. Regenerate with\n// `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml -p vault-archives task_baseline::bindings`.\n"
         ),
         declaration::<AskedDocument>(&config),
         declaration::<BaselineDocument>(&config),
@@ -53,7 +53,7 @@ fn the_committed_typescript_bindings_match_the_rust_types() {
         .replace("\r\n", "\n");
     assert!(
         committed == generated,
-        "{BINDINGS} differs from the Rust types; run `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml -p agent-hosting task_baseline::bindings`"
+        "{BINDINGS} differs from the Rust types; run `{WRITE_ENV}=1 cargo test --manifest-path src-tauri/Cargo.toml -p vault-archives task_baseline::bindings`"
     );
 }
 

@@ -291,11 +291,10 @@ pub(crate) fn plan(inputs: &Inputs<'_>) -> Result<Plan, InstallError> {
     let unsupported = || InstallError::from(Reason::Unsupported);
     let runtime_id = inputs.runtime_id;
     // A setup for an agent whose sign-in stays in the terminal would end on a press that cannot finish.
-    if !agent_programs::signs_in_atlas(runtime_id) {
-        return Err(unsupported());
-    }
-    let agent = crate::registry::registry_agent(runtime_id).ok_or_else(unsupported)?;
-    let cli_name = agent.cli.as_deref().ok_or_else(unsupported)?;
+    let program = agent_programs::program_of(runtime_id)
+        .filter(|program| program.signs_in == agent_programs::SignsIn::InAtlas)
+        .ok_or_else(unsupported)?;
+    let cli_name = program.command;
     let package = cli::installable_package(runtime_id).ok_or_else(unsupported)?;
     let app_data = inputs.app_data;
     let managed_bin = cli::managed_cli_bin_dir(app_data);

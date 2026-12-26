@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 import { readSessionChoices, type AcpChoice } from '@/features/acp-session/model/session-choices/acp-session-choices';
 import { partitionModes } from '@/features/acp-session/model/session-choices/mode-safety';
+import { adapterPackage } from '@/tests/helpers/adapter-package';
 
 const keepGateSafeModes = (modes: AcpChoice[]): AcpChoice[] => partitionModes(modes).offered;
 
@@ -127,7 +127,7 @@ describe('work mode list: nothing that removes the gate is offered', () => {
 
 /**
  * Arrays are transcribed from the exact adapter release; asserting the version against
- * `src-tauri/crates/agent-setup/src/acp-registry.json` turns a bump red so the arrays are re-transcribed.
+ * `src-tauri/crates/agent-setup/src/launch/adapter_packages.rs` turns a bump red so the arrays are re-transcribed.
  */
 const TRANSCRIBED_FROM = {
   /**
@@ -152,19 +152,12 @@ const TRANSCRIBED_FROM = {
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..', '..');
 
-function registryLaunchPackage(id: string): string | null {
-  const registry = JSON.parse(
-    readFileSync(join(REPO_ROOT, 'src-tauri/crates/agent-setup/src/acp-registry.json'), 'utf8'),
-  ) as { agents: Array<{ id: string; launch?: { package?: string } }> };
-  return registry.agents.find((agent) => agent.id === id)?.launch?.package ?? null;
-}
-
 describe('transcribed adapter versions', () => {
   it('reads the claude modes from the version the app actually launches', () => {
-    expect(registryLaunchPackage('claude-acp')).toBe(TRANSCRIBED_FROM.claude);
+    expect(adapterPackage(REPO_ROOT, 'claude-acp')).toBe(TRANSCRIBED_FROM.claude);
   });
 
   it('reads the codex modes from the version the app actually launches', () => {
-    expect(registryLaunchPackage('codex-acp')).toBe(TRANSCRIBED_FROM.codexLaunch);
+    expect(adapterPackage(REPO_ROOT, 'codex-acp')).toBe(TRANSCRIBED_FROM.codexLaunch);
   });
 });

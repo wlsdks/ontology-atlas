@@ -33,6 +33,8 @@ log = "0.4"
 tempfile = "3"
 
 [dev-dependencies]
+# Writes the TypeScript of the messages the page reads; MIT.
+ts-rs = "12.0.1"
 test-folder = { path = "../test-folder", features = ["one-build"] }
 # The hooks every area crate asks for, so that their tests share one build of the crates below
 # (`source-rules/tests/one_build_of_the_app.rs`).

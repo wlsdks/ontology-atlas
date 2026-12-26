@@ -26,6 +26,7 @@ mod briefs;
 pub mod commands;
 pub mod count;
 pub mod fix_check;
+pub mod fix_folders;
 mod fix_start;
 pub mod fix_worktree;
 mod history;

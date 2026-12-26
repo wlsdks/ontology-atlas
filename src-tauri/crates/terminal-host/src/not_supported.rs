@@ -1,9 +1,11 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use agent_talk::program::TalkProgram;
 use agent_talk::{Heard, Order, SaidAt, SessionName};
 
-use crate::{Arrived, HeldFrom, Listed, NotTyped, Opening, OwnMessage, Page, Refusal, Sent, Size};
+use crate::{
+    Agent, Arrived, HeldFrom, Listed, NotTyped, Opening, OwnMessage, Page, Refusal, Sent, Size,
+};
 
 /// No conversation was held here, so none has a file.
 pub struct EarlierTalk<'a> {
@@ -44,6 +46,18 @@ impl EarlierTalk<'_> {
     pub fn read(&self) -> (Vec<Heard>, Option<FileState>) {
         (Vec::new(), None)
     }
+}
+
+/// No terminal starts here, so nothing is held.
+#[must_use]
+pub struct StartsOnHold(());
+
+pub struct AgentInTerminal {
+    pub terminal: String,
+    pub folder: PathBuf,
+    pub stands: Agent,
+    pub programs: Vec<PathBuf>,
+    pub has_the_person: bool,
 }
 
 /// The terminals of a system Atlas runs none on.
@@ -122,6 +136,14 @@ impl Terminals {
     }
 
     pub fn programs_in(&self, _id: &str) -> Vec<u32> {
+        Vec::new()
+    }
+
+    pub fn hold_starts_of(&self, _command: &str) -> StartsOnHold {
+        StartsOnHold(())
+    }
+
+    pub fn agents_called(&self, _command: &str) -> Vec<AgentInTerminal> {
         Vec::new()
     }
 

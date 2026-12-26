@@ -1,6 +1,6 @@
 use super::*;
-use agent_setup::install::adapter::CacheCheck;
-use agent_setup::isolation::NotRemoved;
+use crate::install::adapter::CacheCheck;
+use crate::isolation::NotRemoved;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -9,8 +9,51 @@ use std::time::Duration;
 const SOON: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
+enum StandInChats {
+    #[default]
+    None,
+    BusyIn(PathBuf),
+    Idle(Idle),
+}
+
+#[derive(Default)]
+struct Idle {
+    ended: AtomicBool,
+    cannot_end: Option<&'static str>,
+}
+
+struct HeldStandIn<'a>(Option<&'a Idle>);
+
+impl HeldChats for HeldStandIn<'_> {
+    fn has_idle_chats(&self) -> bool {
+        self.0.is_some()
+    }
+
+    fn end_idle_chats(&mut self) -> Result<(), String> {
+        let Some(idle) = self.0 else { return Ok(()) };
+        idle.ended.store(true, Ordering::SeqCst);
+        idle.cannot_end.map_or(Ok(()), |why| Err(why.to_string()))
+    }
+}
+
+impl Chats for StandInChats {
+    fn hold_for_removal<'a>(
+        &'a self,
+        _runtime_id: &str,
+    ) -> Result<Box<dyn HeldChats + 'a>, BusyChat> {
+        match self {
+            Self::None => Ok(Box::new(HeldStandIn(None))),
+            Self::BusyIn(folder) => Err(BusyChat {
+                folder: folder.clone(),
+            }),
+            Self::Idle(idle) => Ok(Box::new(HeldStandIn(Some(idle)))),
+        }
+    }
+}
+
+#[derive(Default)]
 struct App {
-    sessions: AcpSessions,
+    chats: StandInChats,
     setups: SetupJobs,
     fetches: AdapterFetches,
 }
@@ -18,7 +61,7 @@ struct App {
 impl App {
     fn users(&self) -> Users<'_> {
         Users {
-            sessions: &self.sessions,
+            chats: &self.chats,
             setups: &self.setups,
             fetches: &self.fetches,
         }
@@ -38,23 +81,48 @@ impl App {
 /// are often both called `web`, so one name would not say which.
 #[test]
 fn a_working_chat_refuses_before_the_first_deletion() {
-    let app = App::default();
     let two_names = Path::new("shop").join("web");
     for (folder, shown) in [
         ("/work/shop/web", two_names.as_path()),
         ("/shop", Path::new("shop")),
         ("/", Path::new("/")),
     ] {
-        let start = app
-            .sessions
-            .begin_start("claude-acp", PathBuf::from(folder));
+        let app = App {
+            chats: StandInChats::BusyIn(PathBuf::from(folder)),
+            ..App::default()
+        };
         assert_eq!(
             app.refusal(),
             serde_json::json!({ "code": "busy", "folder": shown, "chatsEnded": false })
         );
-        drop(start);
     }
-    assert_eq!(app.clear(|| Ok(())), Ok(((), false)));
+    assert_eq!(App::default().clear(|| Ok(())), Ok(((), false)));
+}
+
+/// An idle chat would go on with a program that is no longer there. The page says that chats ended,
+/// after a removal that failed too.
+#[test]
+fn idle_chats_end_before_the_first_deletion_and_the_page_is_told() {
+    let ending = |cannot_end| App {
+        chats: StandInChats::Idle(Idle {
+            cannot_end,
+            ..Idle::default()
+        }),
+        ..App::default()
+    };
+    let app = ending(None);
+    let StandInChats::Idle(idle) = &app.chats else {
+        unreachable!("made idle above")
+    };
+    let deleted_after_the_end = app.clear(|| Ok(idle.ended.load(Ordering::SeqCst)));
+    assert_eq!(deleted_after_the_end, Ok((true, true)));
+
+    assert_eq!(
+        ending(Some("still there")).refusal(),
+        serde_json::json!({
+            "code": "chatStillRunning", "detail": "still there", "chatsEnded": true
+        })
+    );
 }
 
 /// Whichever agent is being set up may be adding the Node.js a removal would take, and a connector
@@ -219,7 +287,7 @@ fn a_failure_keeps_its_kind() {
 #[cfg(unix)]
 #[test]
 fn a_waiting_sign_in_ends_before_the_first_deletion() {
-    use agent_setup::isolation::{SignInPress, SignInWay, sign_in_is_running};
+    use crate::isolation::{SignInPress, SignInWay, sign_in_is_running};
     let base = crate::test_folder::TestFolder::new("clear-sign-in");
     let (cli, folder) = (base.join("claude"), base.join("claude-acp"));
     test_git_settings::write_stand_in(&cli, "exec /bin/sleep 30");
@@ -271,7 +339,7 @@ fn the_sign_in_is_held_while_it_is_deleted() {
 #[cfg(unix)]
 #[test]
 fn no_question_to_claude_runs_while_its_login_is_deleted() {
-    use agent_setup::isolation::ClaudeFolder;
+    use crate::isolation::ClaudeFolder;
     let base = crate::test_folder::TestFolder::new("clear-questions");
     let (cli, folder) = (
         base.join("claude"),

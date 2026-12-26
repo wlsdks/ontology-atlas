@@ -6,21 +6,53 @@
     reason = "Tauri commands take owned arguments"
 )]
 
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 use tauri::Manager;
 
-use agent_setup::doctor;
-use agent_setup::install::adapter::AdapterFetches;
-use agent_setup::install::setup::commands::{agent_folder, home_dir, with_real_probe};
-use agent_setup::install::setup::jobs::SetupJobs;
-use agent_setup::install::setup::remove::{NodeKept, remove_setup};
-use agent_setup::isolation::{self, PASSWORD_DIALOG_TIME};
-use agent_setup::not_cleared::{KeptBy, Why};
-use agent_setup::runtime::doctor_context;
+use crate::doctor;
+use crate::install::adapter::AdapterFetches;
+use crate::install::setup::commands::{agent_folder, home_dir, with_real_probe};
+use crate::install::setup::jobs::SetupJobs;
+use crate::install::setup::remove::{NodeKept, remove_setup};
+use crate::isolation::{self, PASSWORD_DIALOG_TIME};
+use crate::not_cleared::{KeptBy, Why};
+use crate::runtime::doctor_context;
 
-use crate::acp::session::{AcpSessions, BusyChat};
+/// The conversations that run on an agent program. They stand above this crate, so the app hands them
+/// over as [`ChatsOfTheApp`].
+pub trait Chats: Sync {
+    /// Refused with a conversation of `runtime_id` that works, starts or waits for the person; nothing
+    /// ended then. Until what it answers drops, no new one starts.
+    fn hold_for_removal<'a>(
+        &'a self,
+        runtime_id: &str,
+    ) -> Result<Box<dyn HeldChats + 'a>, BusyChat>;
+}
+
+/// The idle conversations of a program that is being removed.
+pub trait HeldChats {
+    fn has_idle_chats(&self) -> bool;
+
+    /// Each one's page then says that it ended, and what was said stays.
+    fn end_idle_chats(&mut self) -> Result<(), String>;
+}
+
+/// The folder of a conversation a removal would cut off.
+#[derive(Debug, PartialEq, Eq)]
+pub struct BusyChat {
+    pub folder: PathBuf,
+}
+
+/// Finds the app's conversations.
+pub struct ChatsOfTheApp(pub for<'a> fn(&'a tauri::AppHandle) -> Box<dyn Chats + 'a>);
+
+impl ChatsOfTheApp {
+    fn find(app: &tauri::AppHandle) -> Box<dyn Chats + '_> {
+        (app.state::<Self>().inner().0)(app)
+    }
+}
 
 /// What the page is told about a press that did not finish.
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
@@ -52,15 +84,15 @@ pub struct Removed {
 /// What of the app could be using what is about to go.
 #[derive(Clone, Copy)]
 struct Users<'a> {
-    pub sessions: &'a AcpSessions,
-    pub setups: &'a SetupJobs,
-    pub fetches: &'a AdapterFetches,
+    chats: &'a dyn Chats,
+    setups: &'a SetupJobs,
+    fetches: &'a AdapterFetches,
 }
 
 impl<'a> Users<'a> {
-    fn of(app: &'a tauri::AppHandle) -> Self {
+    fn of(app: &'a tauri::AppHandle, chats: &'a dyn Chats) -> Self {
         Self {
-            sessions: app.state::<AcpSessions>().inner(),
+            chats,
             setups: app.state::<SetupJobs>().inner(),
             fetches: app.state::<AdapterFetches>().inner(),
         }
@@ -91,7 +123,7 @@ fn once_nothing_runs<T>(
             runtime_id: runtime_id.to_string(),
         })?;
     let mut hold = users
-        .sessions
+        .chats
         .hold_for_removal(runtime_id)
         .map_err(|BusyChat { folder }| Why::Busy {
             folder: shown_folder(&folder),
@@ -130,8 +162,9 @@ pub fn acp_reset_connection(
         let ctx = doctor_context(&app, &runtime_id).map_err(failed)?;
         let chats_ended = match isolation::isolation_for(&runtime_id) {
             Some(spec) => {
+                let chats = ChatsOfTheApp::find(&app);
                 let ((), chats_ended) = once_nothing_runs(
-                    Users::of(&app),
+                    Users::of(&app, chats.as_ref()),
                     &runtime_id,
                     &spec.dir(&ctx.app_data_dir),
                     || doctor::reset_connection(&ctx.borrow(), PASSWORD_DIALOG_TIME),
@@ -159,8 +192,9 @@ pub fn acp_setup_remove(app: tauri::AppHandle, runtime_id: String) -> Result<Rem
             detail: format!("app-data-dir-unavailable:{err}"),
         })?;
         let (home, path_env) = (home_dir(), std::env::var_os("PATH"));
+        let chats = ChatsOfTheApp::find(&app);
         let (node_kept, chats_ended) = once_nothing_runs(
-            Users::of(&app),
+            Users::of(&app, chats.as_ref()),
             &runtime_id,
             &agent_folder(&app_data, &runtime_id),
             || {

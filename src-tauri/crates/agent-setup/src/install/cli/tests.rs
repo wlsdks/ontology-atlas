@@ -1,5 +1,6 @@
 use super::*;
-use crate::registry::registry_agent;
+use crate::listed_agents::{Launch, listed_agent};
+use crate::test_support::npx_package;
 
 /// The shown and executed string must carry `--prefix` and a pinned version.
 #[test]
@@ -32,28 +33,22 @@ fn only_listed_runtimes_can_be_installed_for_the_user() {
     assert!(managed_install_command("gemini-acp", Path::new("/tmp/x")).is_none());
     assert!(installable_package("gemini-acp").is_none());
     for (id, _) in INSTALLABLE_CLI {
-        assert!(
-            registry_agent(id).is_some(),
-            "{id} is missing from the registry"
-        );
+        assert!(listed_agent(id).is_some(), "{id} is missing from the list");
     }
 }
 
 #[test]
 fn an_agent_that_launches_its_own_package_installs_the_same_pinned_version() {
-    use crate::registry::RegistryLaunch;
     for (id, package) in INSTALLABLE_CLI {
-        let Some(agent) = registry_agent(id) else {
+        let Some(agent) = listed_agent(id) else {
             continue;
         };
-        if let RegistryLaunch::Npx {
-            package: launched, ..
-        } = &agent.launch
+        if let Some(Launch::Npx { package: launched }) = agent.launch()
             && launched.rsplit_once('@').map(|(name, _)| name)
                 == package.rsplit_once('@').map(|(name, _)| name)
         {
             assert_eq!(
-                launched, package,
+                launched, *package,
                 "{id} installs one version and launches another"
             );
         }
@@ -63,15 +58,9 @@ fn an_agent_that_launches_its_own_package_installs_the_same_pinned_version() {
 /// A pin bumped without reading its new manifest would leave the old lowest Node.js in place.
 #[test]
 fn every_pinned_package_states_the_node_it_needs_and_atlas_s_own_is_enough() {
-    let crate::registry::RegistryLaunch::Npx {
-        package: connector, ..
-    } = &registry_agent("claude-acp").unwrap().launch
-    else {
-        panic!("claude-acp launches through npx");
-    };
     let pinned = [
         installable_package("claude-acp").unwrap(),
-        connector.as_str(),
+        npx_package("claude-acp"),
     ];
     let stated: Vec<&str> = NODE_ENGINES.iter().map(|(package, _)| *package).collect();
     assert_eq!(stated, pinned);
