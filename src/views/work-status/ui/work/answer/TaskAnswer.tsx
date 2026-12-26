@@ -8,8 +8,9 @@ import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import type { TaskAsk } from '@/shared/contract/task-asks';
 import { Button } from '@/shared/ui';
 import type { OpenTerminal } from '@/features/terminal';
+import { NO_DRAFT } from '@/shared/lib/agent-chat/choice-draft';
 
-import { isAnsweredUnseen, isFoldedNow, NO_DRAFT, wordsOf, type Outcome, type Said, type Unsent } from '../../../model/work/task-asks';
+import { isAnsweredUnseen, isFoldedNow, wordsOf, type Outcome, type Said, type Unsent } from '../../../model/work/task-asks';
 import { StateGlyph } from '../StateGlyph';
 import { AnswerCard } from './AnswerCard';
 import { firstLineOf, useTitleOf } from './asked-words';

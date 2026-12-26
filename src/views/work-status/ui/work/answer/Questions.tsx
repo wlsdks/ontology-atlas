@@ -6,8 +6,8 @@ import type { AskedQuestion } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { Checkbox, Textarea } from '@/shared/ui';
 import { RadioDot } from '@/shared/ui/fields/radio-row';
+import { ownIn, picking, writingOwn, type Draft } from '@/shared/lib/agent-chat/choice-draft';
 
-import { ownIn, picking, writingOwn, type Draft } from '../../../model/work/task-asks';
 
 const ROW = 'grid grid-cols-[1rem_minmax(0,12.5rem)_minmax(0,1fr)] items-start gap-x-2.5 rounded-chip px-2.5 data-on:bg-[color:var(--color-overlay-2)]';
 export const FIELD = 'min-w-0 max-w-(--measure-note-column) [&_textarea]:bg-[color:var(--color-canvas)]';

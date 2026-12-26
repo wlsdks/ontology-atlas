@@ -12,10 +12,10 @@ import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
 import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { chatMarkdownFrames } from '@/shared/ui/chat-markdown/chat-markdown-frames';
+import { Address } from '@/shared/ui/chat-markdown/plan-text';
 
 import type { TalkGroup, TalkRow } from '../../../model/talk/talk-rows';
 import { AskedThing } from '../answer/AskedThing';
-import { Address } from '../answer/PlanText';
 import { OpenedBy, StepRows } from './StepRows';
 import { CODE_CLASS, STEP_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';

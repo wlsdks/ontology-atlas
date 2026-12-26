@@ -5,9 +5,9 @@ import { lastBreakOf, proposedLines, spelledOut } from '@/features/acp-session';
 import type { Field, TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { ChangedLines } from '@/shared/ui/changed-lines/changed-lines';
+import { PlanText } from '@/shared/ui/chat-markdown/plan-text';
 
 import { commandSteps } from '../../../model/work/command-steps';
-import { PlanText } from './PlanText';
 
 const CODE = 'font-terminal text-terminal leading-code [font-variant-ligatures:none] [tab-size:2]';
 const TEXT = `${CODE} whitespace-pre-wrap wrap-anywhere text-[color:var(--color-text-primary)]`;

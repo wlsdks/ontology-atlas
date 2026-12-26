@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Components } from 'react-markdown';
 
+import { drawsWhole } from '@/shared/lib/agent-chat/plan-letters';
 import { cn } from '@/shared/lib/cn';
-import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
-import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 
-import { drawsWhole } from '../../../model/work/plan-letters';
+import { ChatMarkdown } from './chat-markdown';
+import { CHAT_MARKDOWN } from './chat-markdown-classes';
 
 export const Address = ({ of }: { of: string }) => <span className="wrap-anywhere text-[color:var(--color-text-tertiary)]"> ({of})</span>;
 

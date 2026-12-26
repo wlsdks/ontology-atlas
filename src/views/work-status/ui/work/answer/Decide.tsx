@@ -4,8 +4,9 @@ import { useTranslations } from 'use-intl';
 import type { GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Button, Textarea } from '@/shared/ui';
+import { answeredIn, type Draft } from '@/shared/lib/agent-chat/choice-draft';
 
-import { answeredIn, choiceOf, type Draft } from '../../../model/work/task-asks';
+import { choiceOf } from '../../../model/work/task-asks';
 import type { AnswerGuard } from '../../ask/use-answer-guard';
 import { FIELD, MOST_LETTERS } from './Questions';
 
