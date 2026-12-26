@@ -534,6 +534,7 @@
     }
   },
   "modeName": {
+    "as-set": "As set in Claude Code",
     "default": "Ask first",
     "plan": "Plan only",
     "auto": "Auto",
@@ -541,6 +542,7 @@
     "read-only": "Writes through Atlas only"
   },
   "modeHint": {
+    "as-set": "Follows your own Claude Code settings.",
     "default": "Asks you before anything that could be risky.",
     "plan": "Plans what it would do. Nothing actually runs.",
     "auto": "The agent decides whether to ask.",

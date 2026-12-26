@@ -602,7 +602,7 @@ export function AcpChatPanelBody({
   // the answer, its screen being gone, is answered only there.
   const answerableAway = turnRunsAway(parksTurns, { readOnly: activeTurnReadOnly, outlives: activeTurnOutlivesScreen });
   const writeCheck = pendingHeld && judgeWrite ? judgeWrite(pendingHeld.request) : null;
-  const isWholeInRow = pending?.request.onlyPerson === undefined || pending.request.onlyPerson === 'again';
+  const isWholeInRow = pending?.request.onlyPerson === undefined || pending.request.onlyPerson === 'rules';
   const runningAnswer = !pending ? null : !answerableAway || !isWholeInRow ? { kind: 'openThere' as const } : runningAnswerOf(pending, vaultRoot, isAllowOnceDisabled({
     hasAllowOnceOption: pending.request.options.some((option) => option.kind === 'allow_once'),
     acceptingMeaning: false,

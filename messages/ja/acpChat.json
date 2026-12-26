@@ -534,6 +534,7 @@
     }
   },
   "modeName": {
+    "as-set": "Claude Codeの設定どおり",
     "default": "先に確認",
     "plan": "計画のみ",
     "auto": "自動",
@@ -541,6 +542,7 @@
     "read-only": "Atlas経由でのみ書き込み"
   },
   "modeHint": {
+    "as-set": "ご自身のClaude Codeの設定に従います。",
     "default": "リスクのある操作の前に確認します。",
     "plan": "行う内容を計画します。実際には何も実行されません。",
     "auto": "確認するかどうかをエージェントが判断します。",

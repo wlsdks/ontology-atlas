@@ -36,9 +36,9 @@ describe('the request of a question', () => {
   it.each([
     ['said to be cut', { json: '{"file_path":"notes/a.md"}', isCut: true }],
     ['that are no arguments', { json: '{"file_path":', isCut: false }],
-  ])('leaves arguments %s to the person', (_, args) => {
-    expect(requestFor(write, { arguments: args }).onlyPerson).toBe('cut');
-    expect(requestFor(tool('Read', { file_path: 'notes/a.md' }), { arguments: args }).onlyPerson).toBe('cut');
+  ])('shows all that the question itself says where its arguments are %s', (_, args) => {
+    expect(requestFor(write, { arguments: args }).rawInput).toEqual(requestFor(write).rawInput);
+    expect(requestFor(tool('Read', { file_path: 'notes/a.md' }), { arguments: args }).rawInput).toEqual({ file_path: 'notes/a.md' });
   });
 
   it('knows a tool of Atlas by what Rust says of it, never by the name of its server', () => {

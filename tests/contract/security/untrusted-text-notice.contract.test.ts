@@ -162,7 +162,7 @@ const ROWS: readonly Row[] = [
   {
     name: 'ontology round',
     build: () => buildOntologyRoundBrief({ vaultRoot: ROOT, locale: 'en', focus: PLANTED }),
-    first: { en: "Use the tools of Atlas's own MCP server" },
+    first: { en: 'Use the connected atlas-vault MCP tools' },
   },
   {
     name: 'recheck',

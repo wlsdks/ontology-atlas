@@ -5,7 +5,7 @@ import { talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 import { AGENT_EXITED, readAcpTrouble } from '../trouble/acp-trouble';
 import { ALLOW_ONCE, CHOSEN, REFUSE } from './ask-of-talk';
-import { answerOf, needsTerminalOf, turnSince, wordsOfFailure } from './standing-of-talk';
+import { answerOf, needsTerminalOf, turnBecame, wordsOfFailure } from './standing-of-talk';
 
 describe('how a turn stands', () => {
   it.each<[string, Partial<TalkView>, object]>([
@@ -17,7 +17,8 @@ describe('how a turn stands', () => {
     ['failed', { turns: [turnOf('two', { ended: { kind: 'failed', by: 'server' } })] }, { kind: 'failed' }],
     ['lost its program', { stands: 'ended', turns: [turnOf('two')] }, { kind: 'failed', error: AGENT_EXITED }],
   ])('one that %s', (_, patch, expected) => {
-    expect(turnSince(talkOf(patch), 'one')).toMatchObject(expected);
+    const view = talkOf(patch);
+    expect(turnBecame(view, view.turns.find(({ id }) => id === 'two') ?? null)).toMatchObject(expected);
   });
 });
 

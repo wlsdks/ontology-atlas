@@ -7,7 +7,6 @@ import type { Wanted } from '@/shared/contract/task-asks';
 import { standinTalk } from '@/tests/helpers/standin-talk';
 import { waitFor } from '@/tests/helpers/wait-for';
 
-const rule = vi.hoisted(() => ({ verdict: { kind: 'applies', target: 'a.md', removes: null } as unknown }));
 const document = vi.hoisted(() => ({ judge: vi.fn() }));
 vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/shared/lib/agent-undo')>(),
@@ -17,7 +16,7 @@ vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
 }));
 vi.mock('@tauri-apps/api/core', async (importOriginal) => {
   const { invokeOf } = await import('@/tests/helpers/fake-operations');
-  return { ...await importOriginal<typeof import('@tauri-apps/api/core')>(), invoke: invokeOf({ agent_request_verdict: () => rule.verdict as HostedVerdict }) };
+  return { ...await importOriginal<typeof import('@tauri-apps/api/core')>(), invoke: invokeOf({ agent_request_verdict: () => ({ kind: 'applies', target: 'a.md', removes: null }) satisfies HostedVerdict }) };
 });
 vi.mock('@/features/acp-session/model/permissions/native-organization-judge', () => ({ NATIVE_ORGANIZATION_JUDGE: { text: async () => null, judge: document.judge } }));
 vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }));
@@ -29,11 +28,10 @@ import type { LiveLibraryFolder } from '@/views/library/lib/turns/library-folder
 import { deliverableWriteScope } from '@/views/organization/lib/deliverables/deliverable-write-scope';
 import { organizationTurnScope } from '@/widgets/acp-chat-panel';
 
-/** Each screen's own rule, with its real function, over the talk: a write it does not let through is never allowed. */
+/** Each screen's own rule, with its real function, over the talk: it may refuse a write, and lets none through. */
 
 const ROOT = '/work/lamps';
 const PAGE = 'wiki/lamps.md';
-const APPLIES: HostedVerdict = { kind: 'applies', target: 'a.md', removes: null };
 const write = (file: string): Wanted => ({ kind: 'write', file, text: 'one', others: [] });
 type Rule = Partial<UseAcpSessionOptions>;
 
@@ -56,7 +54,6 @@ const inLibrary = (writeMode: LiveLibraryFolder['writeMode'], ok: boolean, vault
 const onlyAnswers: Rule = { turnReadOnly: () => true };
 
 beforeEach(() => {
-  rule.verdict = APPLIES;
   document.judge.mockReset().mockResolvedValue({ refused: [] });
 });
 afterEach(() => {
@@ -84,31 +81,22 @@ describe('a screen’s own rule over the talk', () => {
     await waitFor(() => expect(talk.answersTo('a1').map(({ kind }) => kind)).toEqual(['refuse']));
   });
 
-  it.each<[string, Rule, string, HostedVerdict]>([
-    ['the Library asks before each page', inLibrary('ask', true), PAGE, APPLIES],
-    ['a page does not fit the wiki contract', inLibrary('auto', false), PAGE, APPLIES],
-    ['the Library has another folder open by now', inLibrary('auto', true, '/work/other'), PAGE, APPLIES],
-    ['the turn only answers', onlyAnswers, 'notes/a.md', APPLIES],
-    ['a fix writes outside its worktree', { fixId: 'fix-1' }, '/work/lamps/src/a.ts', { kind: 'asks' }],
-  ])('leaves it to the person where %s, whose refusal goes back', async (_, options, file, verdict) => {
-    rule.verdict = verdict;
+  it.each<[string, Rule, string]>([
+    ['the Library asks before each page', inLibrary('ask', true), PAGE],
+    ['a page does not fit the wiki contract', inLibrary('auto', false), PAGE],
+    ['a page fits while the Library applies them', inLibrary('auto', true), PAGE],
+    ['the Library has another folder open by now', inLibrary('auto', true, '/work/other'), PAGE],
+    ['a deliverable has the name the screen gives it', inDeliverables, 'deliverables/2026-12-26-weekly.md'],
+    ['the turn only answers', onlyAnswers, 'notes/a.md'],
+    ['a fix writes in its worktree', { fixId: 'fix-1' }, '/work/fixes/fix-1/a.ts'],
+    ['a fix writes outside its worktree', { fixId: 'fix-1' }, '/work/lamps/src/a.ts'],
+  ])('leaves it to the person where %s, whose refusal goes back', async (_, options, file) => {
     const { talk, now } = await working(options);
     await act(async () => talk.ask('a1', write(file)));
     await waitFor(() => expect(now().pending).not.toBeNull());
     expect(talk.did.answers).toEqual([]);
     await act(async () => now().pending!.resolve(null));
     await waitFor(() => expect(talk.answersTo('a1')).toEqual([{ kind: 'refuse', by: 'person' }]));
-  });
-
-  it.each<[string, Rule, string, HostedVerdict]>([
-    ['a deliverable has the name the screen gives it', inDeliverables, 'deliverables/2026-12-26-weekly.md', APPLIES],
-    ['a page fits while the Library applies them', inLibrary('auto', true), PAGE, APPLIES],
-    ['a fix writes in its worktree', { fixId: 'fix-1' }, '/work/fixes/fix-1/a.ts', { kind: 'edits-fix', target: 'a.ts' }],
-  ])('lets the write through where %s', async (_, options, file, verdict) => {
-    rule.verdict = verdict;
-    const { talk } = await working(options);
-    await act(async () => talk.ask('a1', write(file)));
-    await waitFor(() => expect(talk.answersTo('a1').map(({ kind }) => kind)).toEqual(['allow-once']));
   });
 
   it('sends no investigation whose concept is another one by now', async () => {

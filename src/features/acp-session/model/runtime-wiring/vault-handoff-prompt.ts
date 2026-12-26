@@ -19,9 +19,12 @@ const VAULT_HANDOFF_BASE = [
   'Prefer ordinary words over jargon. When a term from this product is unavoidable (concept, capability, element, relation), say it once in plain words the first time you use it in a conversation.',
   'Write only inside this folder. Reading the project\'s code around it through the tools is expected.',
 ];
+/** How the agent knows Atlas's server: by its fixed name, or, where the name is another each time, by whose it is. */
+export type NamedServer = 'by-name' | 'by-owner';
+const SERVER: Readonly<Record<NamedServer, string>> = { 'by-name': 'The `atlas-vault` MCP server', 'by-owner': 'Atlas\'s own MCP server' };
 /** Claim the vault server only when wired: insisting on absent tools sends the agent hunting. */
 const VAULT_MCP_SENTENCE =
-  'Atlas\'s own MCP server is already connected to this exact folder. Use it for everything about this graph. Do not shell out, list directories, or open the vault\'s markdown files yourself: the tools already answer those questions, and reading the files by hand is how stale and duplicated nodes get made.';
+  'is already connected to this exact folder. Use it for everything about this graph. Do not shell out, list directories, or open the vault\'s markdown files yourself: the tools already answer those questions, and reading the files by hand is how stale and duplicated nodes get made.';
 
 /**
  * Grants no write authority: each write, binding the code folder and finalizing included, follows the app's
@@ -30,9 +33,9 @@ const VAULT_MCP_SENTENCE =
 const VAULT_CONSTRUCTION_SENTENCE =
   'When the person asks you to build or rebuild this repository\'s map, follow the construction card that `connection_info` returns: cover the whole product in outline and place every ability the survey lists first, then read each capability by symbol and state the rule its returned context shows with the cite of those lines, tell them the outline in short plain sentences, then write everything in the same run, then `validate_vault`, `connect_project_source`, `finalize_project_meaning`. If you ask a question, say the default you will take and continue with it; record it under `## Uncertainty` as your choice, not theirs. When a warning names a one-call repair, make it; otherwise say why you left it.';
 
-export function vaultHandoffPrompt(hasVaultMcp: boolean, locale: string): string {
+export function vaultHandoffPrompt(hasVaultMcp: boolean, locale: string, named: NamedServer = 'by-name'): string {
   const rules = hasVaultMcp
-    ? [VAULT_HANDOFF_BASE[0], VAULT_MCP_SENTENCE, VAULT_CONSTRUCTION_SENTENCE, ...VAULT_HANDOFF_BASE.slice(1)]
+    ? [VAULT_HANDOFF_BASE[0], `${SERVER[named]} ${VAULT_MCP_SENTENCE}`, VAULT_CONSTRUCTION_SENTENCE, ...VAULT_HANDOFF_BASE.slice(1)]
     : VAULT_HANDOFF_BASE;
   return rules.map((rule) => (rule === ANSWER_LANGUAGE_SLOT ? answerLanguageSentence(locale) : rule)).join(' ');
 }
@@ -43,6 +46,6 @@ function withAppendix(handoff: string, appendix: string | null): string {
 }
 
 /** What `session/new` and `session/load` carry as the appended system prompt: the handoff, then the screen's own paragraph. */
-export function sessionSystemPrompt(hasVaultMcp: boolean, locale: string, appendix: string | null): string {
-  return withAppendix(vaultHandoffPrompt(hasVaultMcp, locale), appendix);
+export function sessionSystemPrompt(hasVaultMcp: boolean, locale: string, appendix: string | null, named: NamedServer = 'by-name'): string {
+  return withAppendix(vaultHandoffPrompt(hasVaultMcp, locale, named), appendix);
 }

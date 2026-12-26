@@ -3,6 +3,7 @@ import { compareText } from '@/shared/lib/locale-text/text-order';
 
 import type { AcpEvent } from '../conversation/acp-events';
 import type { AcpSessionSummary } from '../session-summaries';
+import type { TurnBook } from './whose-turn';
 
 const TITLE_LETTERS = 80;
 
@@ -15,6 +16,8 @@ export interface PastTalk {
   folder: string;
   runtimeId: string;
   events: readonly AcpEvent[];
+  /** The messages the talk has lines of, some of which stand in `events` by another id. */
+  heard: TurnBook['heard'];
   updatedAt: string;
   standsApart: boolean;
 }

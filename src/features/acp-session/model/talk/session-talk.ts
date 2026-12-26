@@ -10,6 +10,8 @@ export interface SessionTalk {
   view: Pick<TalkView, 'stands' | 'sending' | 'stopping'> | null;
   /** The message that began the last turn; its row already stands in the conversation. */
   turnMessage: string | null;
+  /** What was sent and no turn has taken up yet, first first. */
+  waiting: readonly { id: string; text: string }[];
   /** Follows the conversation, for the box that writes to it. */
   heard: { subscribe: (listener: () => void) => () => void; read: () => { talk: TalkView | null } };
   /** Sends what the person wrote while a turn runs; Claude Code takes it up after that. `false`: it did not go, and stays with whoever wrote it. */

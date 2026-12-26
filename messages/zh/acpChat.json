@@ -534,6 +534,7 @@
     }
   },
   "modeName": {
+    "as-set": "按 Claude Code 的设置",
     "default": "先询问",
     "plan": "仅规划",
     "auto": "自动",
@@ -541,6 +542,7 @@
     "read-only": "仅通过 Atlas 写入"
   },
   "modeHint": {
+    "as-set": "沿用你自己的 Claude Code 设置。",
     "default": "任何可能有风险的操作都会先问你。",
     "plan": "只规划要做的事，不会真正运行。",
     "auto": "由智能体决定是否询问。",

@@ -534,6 +534,7 @@
     }
   },
   "modeName": {
+    "as-set": "Claude Code 설정대로",
     "default": "물어보고 진행",
     "plan": "계획만 세우기",
     "auto": "자동",
@@ -541,6 +542,7 @@
     "read-only": "Atlas로만 쓰기"
   },
   "modeHint": {
+    "as-set": "내 Claude Code 설정을 그대로 따라요.",
     "default": "위험할 수 있는 일을 하기 전에 물어봐요.",
     "plan": "계획만 세우고 실제로는 아무것도 실행하지 않아요.",
     "auto": "물어볼지 말지를 에이전트가 정해요.",

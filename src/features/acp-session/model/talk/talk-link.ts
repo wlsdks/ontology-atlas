@@ -2,7 +2,7 @@ import type { TalkChange, TalkView } from '@/shared/contract/task-asks';
 import { taken } from '@/shared/lib/agent-chat/talk/talk-view';
 
 import { TALK_LOST } from '../trouble/acp-trouble';
-import { turnSince, type TurnBecame } from './standing-of-talk';
+import type { TurnBecame } from './standing-of-talk';
 import type { TalkOpened, TalkOpening, TalkWire } from './talk-contract';
 
 type OverTurn = Exclude<TurnBecame, { kind: 'goes-on' }>;
@@ -14,25 +14,34 @@ interface Heard {
 
 /**
  * One terminal of Claude Code and what is heard of it, one after another over the life of a conversation.
- * Once an awaited turn is over nothing more is told until `resume`, so a turn that follows at once, as a
- * queued message does, never meets the rules of the one before.
+ * Once a turn is over nothing more is told until `resume`, so a turn that follows at once, as a queued
+ * message does, never meets the rules of the one before.
  */
 export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
   let terminal: string | null = null;
   let view: TalkView | null = null;
   let close: (() => void) | null = null;
-  let waiting: { since: string | null; resolve: (became: OverTurn) => void } | null = null;
+  let waiting: { became: (view: TalkView) => TurnBecame; resolve: (became: OverTurn) => void } | null = null;
   let isHeld = false;
   let lastTurn: string | null = null;
   let untold: (TalkView | TalkChange)[] = [];
+  let isLost = false;
+  /** What was told last was the whole present, in which more than one turn may stand. */
+  let wasWhole = false;
+
+  const hold = () => {
+    if (isHeld) return;
+    isHeld = true;
+    if (wasWhole && view) untold.unshift(view);
+  };
 
   const settle = () => {
     if (!waiting || !view) return;
-    const became = turnSince(view, waiting.since);
+    const became = waiting.became(view);
     if (became.kind === 'goes-on') return;
     const { resolve } = waiting;
     waiting = null;
-    isHeld = true;
+    hold();
     resolve(became);
   };
   const tell = () => {
@@ -40,6 +49,7 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
       const next = untold.shift()!;
       const change = 'kind' in next ? next : null;
       if (change !== null && view === null) continue;
+      wasWhole = change === null;
       view = change === null ? (next as TalkView) : taken(view!, change);
       onHeard(view, change);
       settle();
@@ -53,6 +63,7 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
     view = null;
     untold = [];
     isHeld = false;
+    isLost = false;
     const left = waiting;
     waiting = null;
     left?.resolve({ kind: 'over', stopReason: 'cancelled' });
@@ -67,7 +78,7 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
     takesUp(turn: string | null) {
       lastTurn = turn;
     },
-    isOver: () => view !== null && (view.stands === 'ended' || view.notBegun !== null),
+    isOver: () => isLost || (view !== null && (view.stands === 'ended' || view.notBegun !== null)),
     async open(opening: TalkOpening): Promise<TalkOpened> {
       const opened = await wire.open(opening);
       if (opened.kind !== 'opened') return opened;
@@ -88,6 +99,7 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
         // Nothing more is heard of it, which for whoever waits is the same as its end.
         onFailed: () => {
           if (!hears()) return;
+          isLost = true;
           untold = view ? [{ ...view, stands: 'ended', asks: [] }] : [];
           tell();
           const left = waiting;
@@ -97,14 +109,17 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
       });
       return opened;
     },
-    /** Answers once the turn that began after `since` is over. */
-    untilOver(since: string | null): Promise<OverTurn> {
+    /** Answers once the turn of which `became` tells is over. */
+    untilOver(became: (view: TalkView) => TurnBecame): Promise<OverTurn> {
       return new Promise((resolve) => {
-        waiting = { since, resolve };
+        if (isLost && view === null) return resolve({ kind: 'failed', error: TALK_LOST });
+        waiting = { became, resolve };
         settle();
       });
     },
-    /** What followed the awaited turn may be told now. */
+    /** Tells nothing more until `resume`, and then the whole present again where that was told last. */
+    hold,
+    /** What followed the turn that is over may be told now. */
     resume() {
       isHeld = false;
       tell();

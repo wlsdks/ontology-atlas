@@ -1,5 +1,5 @@
 import type { Acts } from '@/shared/lib/atlas-client/call';
-import type { GivenAnswer, KeptDetail, SaidToAnswer, TalkChange, TalkConversation, TalkMode, TalkRun, TalkSent, TalkView } from '@/shared/contract/task-asks';
+import type { GivenAnswer, KeptDetail, SaidToAnswer, TalkChange, TalkConversation, TalkRun, TalkSent, TalkView } from '@/shared/contract/task-asks';
 
 /** What a panel opens a conversation with. */
 export interface TalkOpening {
@@ -11,7 +11,8 @@ export interface TalkOpening {
   instructions: string;
   /** As every panel lists them for its agent: Atlas's own by its name, and the connectors. */
   servers: readonly unknown[];
-  mode: TalkMode;
+  /** `as-set`: what the person's own settings of Claude Code say. */
+  mode: 'as-set' | 'plan';
   run: TalkRun;
 }
 

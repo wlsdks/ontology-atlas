@@ -28,12 +28,11 @@ export const notBegunFailure = (why: WhyNotBegun): string => openFailure(why ===
 /** `not-begun`: no agent ran, so what it was to be told went to nobody. */
 export type TurnBecame = { kind: 'goes-on' } | { kind: 'not-begun'; error: string } | { kind: 'over'; stopReason: 'end_turn' | 'cancelled' | 'not_told' } | { kind: 'failed'; error: string };
 
-/** How the turn that began after `since` stands. `null` for `since`: nothing had been said before it. */
-export function turnSince({ turns, stands, notBegun, hears }: Pick<TalkView, 'turns' | 'stands' | 'notBegun' | 'hears'>, since: string | null): TurnBecame {
+/** How `turn` stands. `null`: it has not begun; `not-held`: later turns took its place, and nothing tells how it ended. */
+export function turnBecame({ stands, notBegun, hears }: Pick<TalkView, 'stands' | 'notBegun' | 'hears'>, turn: TalkTurn | 'not-held' | null): TurnBecame {
   if (notBegun !== null) return { kind: 'not-begun', error: notBegunFailure(notBegun) };
-  const last = turns.at(-1);
-  const own: TalkTurn | null = last && last.id !== since ? last : null;
-  const { ended } = own ?? {};
+  if (turn === 'not-held') return { kind: 'over', stopReason: 'not_told' };
+  const { ended } = turn ?? {};
   switch (ended?.kind) {
     case 'whole': return { kind: 'over', stopReason: 'end_turn' };
     case 'stopped': return { kind: 'over', stopReason: 'cancelled' };

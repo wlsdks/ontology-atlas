@@ -34,10 +34,10 @@ export interface AcpPermissionRequest {
   writerCorrelation?: { status: 'verified'; server: string; tool: string; toolCall: 'structured-mcp'; approval: 'structured-mcp' };
   options: Array<{ optionId: string; kind: string; name: string | null }>;
   /**
-   * No rule lets it pass, only the person: `cut`, not all of what the tool was given was told; `plan` and
-   * `choice`, a question that is for the person alone. A rule may still refuse one that was cut.
+   * Nothing but the person lets it pass. `rules`: a screen's own rule may still refuse it. `plan` and `choice`:
+   * a question that is for the person alone.
    */
-  onlyPerson?: 'cut' | 'again' | 'plan' | 'choice';
+  onlyPerson?: 'rules' | 'plan' | 'choice';
   /** What a choice asks. */
   questions?: readonly AskedQuestion[];
 }

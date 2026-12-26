@@ -1,5 +1,5 @@
 import type { AnswerBecame, SendBecame, TalkOpened, TalkOpening, TalkReader, TalkWire } from '@/features/acp-session/model/talk/talk-contract';
-import type { Ended, GivenAnswer, KeptDetail, LineBody, OpenAsk, SaidToAnswer, TalkChange, TalkView, Wanted } from '@/shared/contract/task-asks';
+import type { Ended, GivenAnswer, KeptDetail, LineBody, OpenAsk, SaidToAnswer, TalkChange, TalkLine, TalkView, Wanted, Written } from '@/shared/contract/task-asks';
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 /** Claude Code in a terminal, as far as a conversation hears of it: what it is told, and what a test has it do. */
@@ -14,7 +14,7 @@ export function standinTalk() {
     order: [] as string[],
   };
   const next = {
-    open: null as TalkOpened | null, answer: 'done' as AnswerBecame, send: { kind: 'entered' } as SendBecame, step: new Map<string, KeptDetail>(),
+    open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, send: { kind: 'entered' } as SendBecame, step: new Map<string, KeptDetail>(),
     /** What the next terminal begins with. */
     begins: {} as Partial<TalkView>,
   };
@@ -24,13 +24,14 @@ export function standinTalk() {
     open: async (opening) => {
       did.opened.push(opening);
       did.order.push('open');
-      const answer = next.open ?? { kind: 'opened', terminal: `terminal-${did.opened.length}` };
+      const answer = next.open ?? { kind: 'opened', terminal: `terminal-${did.opened.length}` } as const;
       next.open = null;
       return answer;
     },
     read: (_terminal, reads) => {
       reader = reads;
-      reads.onSnapshot(talkOf({ hears: 'not-yet', ...next.begins }));
+      if (next.isLostAtOnce) reads.onFailed();
+      else reads.onSnapshot(talkOf({ hears: 'not-yet', ...next.begins }));
       return () => {
         if (reader === reads) reader = null;
       };
@@ -56,17 +57,46 @@ export function standinTalk() {
     },
   };
   const tell = (...changes: TalkChange[]) => changes.forEach((change) => reader?.onChange(change));
-  const add = (id: string, body: LineBody) => tell({ kind: 'added', before: null, line: lineOf(id, body) });
-  const turn = (ended: Ended | null) => turnOf(`turn-${turns}`, { startedAt: momentAt(turns * 60), ended });
+  let waits: TalkLine[] = [];
+  let said = 0;
+  const now = () => `turn-${turns}`;
+  const turn = (ended: Ended | null) => turnOf(now(), { startedAt: momentAt(turns * 60), ended });
+  const add = (id: string, body: LineBody, of: string | null = now()) => tell({ kind: 'added', before: null, line: lineOf(id, body, of) });
+  const works = () => {
+    turns += 1;
+    tell({ kind: 'heard', hears: 'yes', lastHeardAt: null }, { kind: 'turned', turn: turn(null) }, { kind: 'stands', stands: 'works' });
+  };
+  const person = (text: string, written: Written, of: string | null) => {
+    said += 1;
+    const line = lineOf(`person-${said}`, { kind: 'person', text, written }, of);
+    tell({ kind: 'added', before: null, line });
+    return line;
+  };
+  /** Everything that waits is of the turn that runs now, as Rust says it: line by line, after that turn began. */
+  const takeUp = () => {
+    const taken = waits;
+    waits = [];
+    for (const line of taken) tell({ kind: 'became', line: { ...line, turn: now() } });
+  };
   return {
     wire, did, next, tell, add,
     lose: () => reader?.onFailed(),
     snapshot: (talk: Partial<TalkView>) => reader?.onSnapshot(talkOf(talk)),
-    /** The message is heard, and its turn begins. */
-    begin(text: string, written: 'here' | 'at-the-start' | 'elsewhere' = 'here') {
-      turns += 1;
-      tell({ kind: 'heard', hears: 'yes', lastHeardAt: null }, { kind: 'turned', turn: turn(null) }, { kind: 'stands', stands: 'works' });
-      add(`person-${turns}`, { kind: 'person', text, written });
+    /** A message at rest: its turn begins, and then its line comes, which is of that turn. */
+    begin(text: string, written: Written = 'here') {
+      works();
+      person(text, written, now());
+    },
+    /** A message while a turn runs: its line comes at once and is of none. */
+    waits(text: string, written: Written = 'here') {
+      waits.push(person(text, written, null));
+    },
+    /** The turn that runs takes up what waits. */
+    takeUp,
+    /** A turn that nobody asked for now, or one that begins with what waits. */
+    goOn() {
+      works();
+      takeUp();
     },
     finish(ended: Ended = { kind: 'whole' }) {
       tell({ kind: 'turned', turn: turn(ended) }, { kind: 'stands', stands: ended.kind === 'failed' ? 'failed' : ended.kind === 'stopped' ? 'stopped' : 'answered' });

@@ -123,13 +123,15 @@ export function beginOwnTurn(session: TurnSendSession, said: { userEventId: stri
     text: said?.text ?? before?.start.text ?? latestUserRequestRef.current ?? '',
     startedAt: new Date().toISOString(),
   };
+  // The screen is told first: what it says of a turn may rest on that.
+  const observer = said ? observerOf(start, session) : null;
   const readOnly = said ? session.turnReadOnlyRef.current?.(start) === true : before?.readOnly === true;
   const outlivesScreen = !said || session.turnOutlivesScreenRef.current?.(start) === true;
   if (said) {
     latestUserRequestRef.current = said.text.trim();
     session.markEndedEarly(sessionId);
   }
-  activeTurnRef.current = { ...newTurn(start), own: restsAs, observer: said ? observerOf(start, session) : null, isPrompted: true, investigation: !said && before?.investigation === true, readOnly, outlivesScreen };
+  activeTurnRef.current = { ...newTurn(start), own: restsAs, observer, isPrompted: true, investigation: !said && before?.investigation === true, readOnly, outlivesScreen };
   setActiveTurnReadOnly(readOnly);
   setActiveTurnOutlivesScreen(outlivesScreen);
   setLastTurnUpdateAt(Date.now());

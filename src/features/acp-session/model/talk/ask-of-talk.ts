@@ -69,7 +69,7 @@ export function requestOf(ask: OpenAsk, { folder, sessionId }: { folder: string;
     rawInput: what.kind === 'command' && ask.elsewhere !== null ? { ...rawInput, cwd: ask.elsewhere } : rawInput,
     reviewKind: atlasToolMode(toolName, VAULT_MCP_SERVER_NAME) === 'write' ? 'ontology-write' : 'permission',
     options: YES_OR_NO,
-    ...(what.kind === 'plan' ? { onlyPerson: 'plan' as const } : whole === null ? { onlyPerson: 'cut' as const } : {}),
+    onlyPerson: what.kind === 'plan' ? 'plan' : 'rules',
   };
 }
 

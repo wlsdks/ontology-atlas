@@ -13,12 +13,9 @@ export interface JudgedIn {
   vaultRoot: string | null;
   /** The name the session gave the Atlas server; null when it has none. */
   atlasServer: string | null;
-  /** Set where the agent runs in a terminal: Atlas holds that question itself and is told only which one it is. */
-  terminal?: string;
 }
 
-function judgedRequestOf(request: AcpPermissionRequest, { acpSessionId, atlasServer, terminal }: JudgedIn): JudgedRequest | null {
-  if (terminal !== undefined) return typeof request.requestId === 'string' ? { kind: 'in-talk', terminal, ask: request.requestId } : null;
+function judgedRequestOf(request: AcpPermissionRequest, { acpSessionId, atlasServer }: JudgedIn): JudgedRequest | null {
   if (acpSessionId === null) return null;
   return { kind: 'in-session', request: {
     sessionId: acpSessionId,

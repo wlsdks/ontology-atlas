@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
-import type { OpenAsk, SaidToAnswer, TalkChange, TalkLine, TalkMode, TalkView } from '@/shared/contract/task-asks';
+import type { OpenAsk, SaidToAnswer, TalkChange, TalkLine, TalkView } from '@/shared/contract/task-asks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { readAskBeforeEveryWrite, useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -19,10 +19,9 @@ import { askPermission, isPromise, type AcpAutoDecision, type PendingPermission 
 import { NATIVE_ORGANIZATION_JUDGE } from '../permissions/native-organization-judge';
 import type { AcpPermissionRequest } from '../permissions/permission-request';
 import { refuseOpenAsk } from '../permissions/refuse-open-ask';
-import { ASKS, requestVerdict } from '../permissions/request-verdict';
 import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
 import { hasVaultMcpServer } from '../runtime-wiring/vault-mcp-server';
-import { askingChoices, isInAskingMode, type AcpSessionChoices } from '../session-choices/acp-session-choices';
+import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { modeKeepsGate } from '../session-choices/mode-safety';
 import { withoutErrorEcho } from '../trouble/error-echo';
 import { isSameTrouble, MODE_FAILED } from '../trouble/acp-trouble';
@@ -38,20 +37,32 @@ import { answersAll, CHOSEN, REFUSE, requestOf } from './ask-of-talk';
 import { pastTalks } from './past-talks';
 import { isPlanStep, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withRow } from './rows-of-talk';
 import type { SessionTalk } from './session-talk';
-import { answerOf, needsTerminalOf, openFailure, turnSince } from './standing-of-talk';
+import { answerOf, needsTerminalOf, openFailure } from './standing-of-talk';
 import { createTalkLink, type TalkLink } from './talk-link';
-import type { TalkWire } from './talk-contract';
+import type { TalkOpened, TalkOpening, TalkWire } from './talk-contract';
+import {
+  heardInTalk, heldBecame, heldFor, inNoTerminal, isOfHeldTurn, NO_TURNS, released, rowOfSaid, waitingIn, withoutSent, withSent,
+  type Said, type Sent, type TurnBook,
+} from './whose-turn';
 
 /** After this long without a word, Claude Code most likely asks its first question, which only its terminal shows. */
 export const LONG_UNHEARD_MS = 6_000;
 export const TURN_STOP_GRACE_MS = 5_000;
+/** An opening whose answer is lost may run by now. The same one again opens nothing and tells its terminal. */
+const OPENING_ASKS = 3;
 const NO_COMMANDS: readonly string[] = [];
 const NOTHING = () => {};
 
-type OpenMode = 'default' | 'plan';
-const TALK_MODE: Readonly<Record<OpenMode, TalkMode>> = { default: 'asks', plan: 'plans' };
-const isOpenMode = (mode: string | null): mode is OpenMode => mode === 'default' || mode === 'plan';
-const MODES: AcpSessionChoices['modes'] = (['default', 'plan'] as const).map((id) => ({ id, name: id, description: null }));
+const OPEN_MODES = ['as-set', 'plan'] as const satisfies readonly TalkOpening['mode'][];
+const isOpenMode = (mode: string): mode is TalkOpening['mode'] => (OPEN_MODES as readonly string[]).includes(mode);
+const listed = (id: string): AcpSessionChoices['modes'][number] => ({ id, name: id, description: null });
+const MODES: AcpSessionChoices['modes'] = OPEN_MODES.map(listed);
+/** A mode that only a report names is in the list while the conversation is in it. */
+const withCurrent = (choices: AcpSessionChoices): AcpSessionChoices => {
+  const { currentModeId: id, modes } = choices;
+  return id === null || modes.some((mode) => mode.id === id) ? choices : { ...choices, modes: [...modes, listed(id)] };
+};
+const isAsking = ({ currentModeId }: AcpSessionChoices): boolean => currentModeId === 'default' || (currentModeId !== null && isOpenMode(currentModeId));
 
 const choicesOf = (currentModeId: string, currentModelId: string | null): AcpSessionChoices => ({
   models: [], currentModelId, modes: MODES, currentModeId, unverifiedModeIds: [], droppedModeCount: 0,
@@ -59,14 +70,13 @@ const choicesOf = (currentModeId: string, currentModelId: string | null): AcpSes
 
 /**
  * A conversation with the person's own Claude Code, which runs in a terminal of Atlas: its rows come from
- * the talk Atlas hears of it, and each question is answered through that talk. The screens' rules, the
- * verdict and the undo are the ones of every conversation. The first message opens the terminal, so a
- * panel that is only looked at starts nothing.
+ * the talk Atlas hears of it, and each question is answered through that talk, by the person. The first
+ * message opens the terminal, so a panel that is only looked at starts nothing.
  */
 export function useTalkSession({
   runtimeId, vaultRoot, mcpServers, readMoreServers, approvalSettleMs = 0, onWorkReceipt, onTurnStarted, captureTaskBaseline, undoableTurns = false,
   autoDecide, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix = null, resumeLatest = false, resumeFirst = null, standsApart = false,
-  putAway = false, leftAtRest = false, onWorkEnded, rememberChoices = false, fixId = null, folderHeld = false,
+  putAway = false, leftAtRest = false, onWorkEnded, fixId = null, folderHeld = false,
 }: UseAcpSessionOptions, wire: TalkWire): ReturnType<UseSession> & { talk: SessionTalk } {
   const locale = useLocale();
   const askBeforeEveryWrite = useAskBeforeEveryWrite();
@@ -89,11 +99,12 @@ export function useTalkSession({
   const [activeTurnOutlivesScreen, setActiveTurnOutlivesScreen] = useState(false);
   const [turnStopping, setTurnStopping] = useState(false);
   const [reportedPlan, setReportedPlan] = useState<ReportedPlan | null>(null);
-  const [choices, setChoicesState] = useState(() => choicesOf('default', null));
+  const [choices, setChoicesState] = useState(() => choicesOf('as-set', null));
   const choicesRef = useRef(choices);
   const [terminal, setTerminal] = useState<string | null>(null);
   const [talkView, setTalkView] = useState<TalkView | null>(null);
   const [turnMessage, setTurnMessage] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState<SessionTalk['waiting']>([]);
   const [isLongUnheard, setIsLongUnheard] = useState(false);
   const [isTypedOnly, setIsTypedOnly] = useState(false);
   const [sessions, setSessions] = useState<ReturnType<typeof pastTalks.listed>>([]);
@@ -124,17 +135,12 @@ export function useTalkSession({
   const goesOnRef = useRef<string | null>(null);
   /** The conversation the next start shows; `undefined` leaves it to the panel's own wish. */
   const nextRef = useRef<string | null | undefined>(undefined);
-  const modeRef = useRef<OpenMode>('default');
+  const modeRef = useRef<TalkOpening['mode']>('as-set');
   const toldModeRef = useRef<string | null>(null);
-  /** What was sent and has no line yet, in the order it went; a row for it may stand already. */
-  const unheardRef = useRef<{ text: string; hasRow: boolean }[]>([]);
-  /** The lines of what was sent from here, whose rows stand under other ids. */
-  const ownLinesRef = useRef(new Set<string>());
+  const bookRef = useRef<TurnBook>(NO_TURNS);
   const questionsRef = useRef(new Map<string, AbortController>());
   const answeringRef = useRef(new Set<Promise<void>>());
   const detailsRef = useRef(new Map<string, Promise<void>>());
-  /** The turn a turn that nobody here sent goes on after. */
-  const ownSinceRef = useRef<string | null>(null);
   /** The undo of a turn nobody here sent is taken while Claude Code already works. */
   const startingPointRef = useRef<Promise<void> | null>(null);
   /** A command was allowed that goes on after its turn. */
@@ -184,7 +190,7 @@ export function useTalkSession({
   const keepPast = useCallback(() => {
     const [id, opened] = [sessionIdRef.current, goesOnRef.current];
     if (id === null || opened === null || vaultRoot === null) return;
-    pastTalks.keep({ id, opened, lastTurn: link().lastTurn(), folder: vaultRoot, runtimeId, events: eventsRef.current, updatedAt: new Date().toISOString(), standsApart: latest.current.standsApart });
+    pastTalks.keep({ id, opened, lastTurn: link().lastTurn(), folder: vaultRoot, runtimeId, events: eventsRef.current, heard: bookRef.current.heard, updatedAt: new Date().toISOString(), standsApart: latest.current.standsApart });
     setSessions(pastTalks.listed(vaultRoot, runtimeId));
   }, [eventsRef, latest, link, runtimeId, vaultRoot]);
 
@@ -192,6 +198,7 @@ export function useTalkSession({
     const active = activeTurnRef.current;
     if (!active) return;
     activeTurnRef.current = null;
+    bookRef.current = released(bookRef.current);
     lastTurnRef.current = { start: active.start, investigation: active.investigation, readOnly: active.readOnly };
     const isCutShort = active.cancelRequested || stopReason === 'session_closed';
     // One stopped in the terminal: nothing here told the person so.
@@ -242,7 +249,8 @@ export function useTalkSession({
     setTerminal(null);
     setTalkView(null);
     toldModeRef.current = null;
-    unheardRef.current = [];
+    bookRef.current = inNoTerminal(bookRef.current);
+    setWaiting([]);
     mayRunOnRef.current = false;
     questionsRef.current.clear();
     detailsRef.current.clear();
@@ -250,7 +258,7 @@ export function useTalkSession({
   }, [link]);
 
   const restingMode = useCallback(() => {
-    if (readAskBeforeEveryWrite() && !isInAskingMode(choicesRef.current)) modeRef.current = 'default';
+    if (readAskBeforeEveryWrite() && !isAsking(choicesRef.current)) modeRef.current = 'as-set';
     setChoices(choicesOf(modeRef.current, choicesRef.current.currentModelId));
   }, [setChoices]);
 
@@ -259,11 +267,11 @@ export function useTalkSession({
    * asked. At rest it goes on in a terminal that asks; a turn that runs is stopped.
    */
   const holdAskingMode = useCallback((): true | Promise<boolean> => {
-    if (!readAskBeforeEveryWrite() || isInAskingMode(choicesRef.current)) return true;
+    if (!readAskBeforeEveryWrite() || isAsking(choicesRef.current)) return true;
     const from = choicesRef.current.currentModeId ?? '';
     return endTerminal().then(() => {
       restingMode();
-      push({ kind: 'notice', id: nextEventId(), text: 'mode-set-back', from, mode: 'default' });
+      push({ kind: 'notice', id: nextEventId(), text: 'mode-set-back', from, mode: 'as-set' });
       return true;
     });
   }, [endTerminal, push, restingMode]);
@@ -295,10 +303,11 @@ export function useTalkSession({
     if (mode === null || mode === toldModeRef.current) return;
     const from = toldModeRef.current ?? modeRef.current;
     toldModeRef.current = mode;
-    if (isOpenMode(mode)) modeRef.current = mode;
+    modeRef.current = mode === 'plan' ? 'plan' : 'as-set';
     setChoices({ ...choicesRef.current, currentModeId: mode });
-    if (modeKeepsGate(mode) || from === mode) return;
     const mustStop = readAskBeforeEveryWrite() && activeTurnRef.current !== null;
+    // The first one told is what the person's own settings name: nobody moved it.
+    if (modeKeepsGate(mode) || from === mode || (from === 'as-set' && !mustStop)) return;
     push({ kind: 'notice', id: nextEventId(), text: mustStop ? 'mode-stopped' : 'mode-moved', mode, from, serverGate: false });
     if (mustStop) stopTurn();
   }, [push, setChoices, stopTurn]);
@@ -310,7 +319,7 @@ export function useTalkSession({
     setActiveTurnReadOnly, setActiveTurnOutlivesScreen, setReportedPlan, setLastTurnUpdateAt: noteTurnUpdate, failTurn, keepDiagnostic: NOTHING, push,
     takeBackRequest: (id) => updateEvents((previous) => previous.filter((event) => event.id !== id)),
     markEndedEarly, finishTurn, untilAtRest: () => Promise.resolve(), holdAskingMode, untilModeChosen: () => null,
-    isAskingNow: () => !readAskBeforeEveryWrite() || isInAskingMode(choicesRef.current), modeFailure: () => `${MODE_FAILED}default`, onPrompted: NOTHING,
+    isAskingNow: () => !readAskBeforeEveryWrite() || isAsking(choicesRef.current), modeFailure: () => `${MODE_FAILED}default`, onPrompted: NOTHING,
     setStatusTracked, setApprovedOntologyWriteTracked,
   }), [captureTaskBaseline, failTurn, finishTurn, holdAskingMode, markEndedEarly, noteTurnUpdate, onTurnStarted, push, runtimeId, setApprovedOntologyWriteTracked, setStatusTracked, undoableTurns, updateEvents, vaultRoot]);
 
@@ -359,29 +368,19 @@ export function useTalkSession({
   }, [emitWorkReceipt, eventsRef, setApprovedOntologyWriteTracked, updateEvents]);
 
   /** A turn that this conversation did not send runs: one typed in the terminal or queued, or one Claude Code began by itself. */
-  const beginUnsentTurn = useCallback((view: TalkView, said: { userEventId: string; text: string } | null) => {
-    if (activeTurnRef.current || view.stands === 'ended') return;
-    const last = view.turns.at(-1);
-    if (!last || last.ended !== null) return;
-    ownSinceRef.current = view.turns.at(-2)?.id ?? null;
+  const beginUnsentTurn = useCallback((said: Said | null) => {
     setError(null);
     if (statusRef.current === 'idle' || statusRef.current === 'exited') setStatusTracked('ready');
-    startingPointRef.current = beginOwnTurn(turnSession, said);
+    startingPointRef.current = beginOwnTurn(turnSession, said && { userEventId: rowOfSaid(said), text: said.text });
   }, [setStatusTracked, turnSession]);
-
   const takeLine = useCallback((view: TalkView, line: TalkLine, before: string | null) => {
     if (vaultRoot === null) return;
     if (line.body.kind === 'person') {
       setIsTypedOnly(false);
-      if (ownLinesRef.current.has(line.id) || eventsRef.current.some(({ id }) => id === line.id)) return;
-      const { text, written } = line.body;
-      const sent = written === 'elsewhere' ? -1 : Math.max(unheardRef.current.findIndex((one) => one.text.trim() === text.trim()), unheardRef.current.length > 0 ? 0 : -1);
-      const [own] = sent < 0 ? [] : unheardRef.current.splice(sent, 1);
-      if (own?.hasRow) {
-        ownLinesRef.current.add(line.id);
-        return;
-      }
-    } else if (before === null) beginUnsentTurn(view, null);
+      // One that no turn has taken up waits below the conversation, and has its row where a turn begins with it.
+      if (line.turn === null && view.stands !== 'ended') return;
+      if (bookRef.current.heard.get(line.id)?.sent?.row || eventsRef.current.some(({ id, kind }) => id === line.id && kind === 'user')) return;
+    }
     const row = rowOf(line, { folder: vaultRoot });
     if (line.body.kind === 'step' && isPlanStep(line.body.step)) {
       if (line.body.state !== 'runs') readDetail(line, true, NOTHING);
@@ -399,24 +398,24 @@ export function useTalkSession({
     const drawn = row.kind === 'tool' && needsDetail && known !== undefined ? { ...row, rawInput: known, ...(isOver && shown?.kind === 'tool' ? { status: shown.status } : {}) } : row;
     if (row.kind === 'tool') noteTurnUndoTool(sessionIdRef.current, row);
     updateEvents((rows) => withRow(rows, drawn, before));
-    if (row.kind === 'user') beginUnsentTurn(view, { userEventId: row.id, text: row.text });
     if (needsDetail) readDetail(line, isOver, (read) => { if (read) settleRow(read); });
     else settleRow(row);
-  }, [beginUnsentTurn, eventsRef, joinText, noteTurnUpdate, readDetail, settleRow, updateEvents, vaultRoot]);
+  }, [eventsRef, joinText, noteTurnUpdate, readDetail, settleRow, updateEvents, vaultRoot]);
 
-  /** Asks the screen's rules, then the person, and sends what they said. Anything else that happens refuses. */
+  /**
+   * Asks the person and sends what they said, unless the screen refuses. No rule and no setting of the page lets
+   * anything pass, and whatever else happens refuses.
+   */
   const answerAsk = useCallback(async (view: TalkView, ask: OpenAsk, lostAnswers: number) => {
     const session = sessionIdRef.current;
     const at = link().terminal();
     if (vaultRoot === null || session === null || at === null) return;
-    beginUnsentTurn(view, null);
     const question = new AbortController();
     questionsRef.current.set(ask.id, question);
     const picks: { current: string[][] | null } = { current: null };
     let by: SaidToAnswer = 'setting';
-    const read = requestOf(ask, { folder: vaultRoot, sessionId: session });
-    // An answer that was lost once is given by nobody but the person.
-    const request: AcpPermissionRequest = lostAnswers > 0 && !read.onlyPerson ? { ...read, onlyPerson: 'again' } : read;
+    const request = requestOf(ask, { folder: vaultRoot, sessionId: session });
+    const isNamed = isOfHeldTurn(bookRef.current, view, ask);
     const { mcpServers: servers } = latest.current;
     const isOver = () => question.signal.aborted;
     const [generation, turn] = [generationRef.current, activeTurnRef.current];
@@ -424,21 +423,9 @@ export function useTalkSession({
     const isCancelled = () => generationRef.current !== generation || activeTurnRef.current !== turn || turn?.cancelRequested === true;
     const decide = async (): Promise<string | null> => {
       await startingPointRef.current;
-      if (isCancelled()) return null;
-      const verdict = request.onlyPerson ? ASKS : await requestVerdict(request, { acpSessionId: null, vaultRoot, atlasServer: null, terminal: at }).catch(() => ASKS);
       if (isOver() || isCancelled()) return null;
-      const [allowOnce] = request.options.filter(({ kind }) => kind === 'allow_once');
-      if (allowOnce && verdict.kind === 'reads' && verdict.place === 'open-folder') {
-        const noteAllowed = (note: AcpAutoDecision | undefined) => {
-          if (typeof note === 'string') push({ kind: 'notice', id: nextEventId(), text: 'auto-allowed', detail: note });
-        };
-        const decision = autoDecideRef.current?.(request);
-        if (decision !== undefined && isPromise(decision)) void decision.then(noteAllowed, NOTHING);
-        else noteAllowed(decision);
-        return allowOnce.optionId;
-      }
       return askPermission(request, {
-        runtimeId, vaultRoot, mcpServers: servers, acpSessionRef: { current: null }, terminal: at, approvalSettleMs, generationRef, statusRef, activeTurnRef, sessionIdRef, latestUserRequestRef, choicesRef,
+        runtimeId, vaultRoot, mcpServers: servers, acpSessionRef: { current: null }, approvalSettleMs, generationRef, statusRef, activeTurnRef, sessionIdRef, latestUserRequestRef, choicesRef,
         autoDecideRef: {
           current: (asked) => {
             const note = (decision: AcpAutoDecision) => {
@@ -454,8 +441,10 @@ export function useTalkSession({
           const shown = typeof next === 'function' ? null : next;
           if (shown === null) return setPending(null);
           by = 'person';
+          if (turn === null && request.onlyPerson === 'rules') push({ kind: 'notice', id: nextEventId(), text: 'undo-not-ready' });
           setPending({
             ...shown,
+            ...(isNamed ? {} : { origin: undefined }),
             ...(lostAnswers > 0 ? { lostAnswers } : {}),
             ...(request.onlyPerson === 'choice' ? {
               choose: (picked: string[][]) => {
@@ -466,7 +455,7 @@ export function useTalkSession({
             } : {}),
           });
         },
-        writesWithoutCardNow: () => rememberChoices && !readAskBeforeEveryWrite(),
+        writesWithoutCardNow: () => false,
         asksEveryWriteNow: readAskBeforeEveryWrite,
         noteLastingAllow: NOTHING,
         noteAllowed: (allowed) => {
@@ -487,11 +476,13 @@ export function useTalkSession({
     if (isOver()) return;
     // A stop that came after the last look still takes the allow back.
     const answer = answerOf(isCancelled() || link().terminal() !== at ? null : chosen, picks.current);
-    questionsRef.current.delete(ask.id);
+    // Known until it is over: the whole present may come again while this is on its way.
     const became = await wire.answer(ask.id, answer, by);
     // Whether an answer that may have arrived did is only known by what follows, and the terminal shows it.
-    if (became === 'failed' && link().terminal() === at && link().view()?.asks.some(({ id }) => id === ask.id)) askRef.current(link().view()!, ask, lostAnswers + 1);
-  }, [approvalSettleMs, beginUnsentTurn, emitWorkReceipt, latest, link, push, rememberChoices, runtimeId, setApprovedOntologyWriteTracked, vaultRoot, wire]);
+    if (became !== 'failed' || isOver()) return;
+    questionsRef.current.delete(ask.id);
+    if (link().terminal() === at && link().view()?.asks.some(({ id }) => id === ask.id)) askRef.current(link().view()!, ask, lostAnswers + 1);
+  }, [approvalSettleMs, emitWorkReceipt, latest, link, push, runtimeId, setApprovedOntologyWriteTracked, vaultRoot, wire]);
   const take = useCallback((view: TalkView, change: TalkChange | null) => {
     noteMode(view);
     if (view.hasUnheardPast && !eventsRef.current.some(({ id }) => id === UNHEARD_PAST.id)) updateEvents((rows) => [UNHEARD_PAST, ...rows]);
@@ -499,15 +490,31 @@ export function useTalkSession({
       if (ask.answerable === 'here' && !questionsRef.current.has(ask.id)) askRef.current(view, ask, 0);
     };
     const lineOf = (id: string) => view.lines.findLast((line) => line.id === id);
+    const { book, step } = heardInTalk(bookRef.current, view, change, activeTurnRef.current !== null);
+    bookRef.current = book;
+    let hasBegun = step.is !== 'begins';
+    const begin = () => {
+      if (hasBegun || step.is !== 'begins') return;
+      hasBegun = true;
+      beginUnsentTurn(step.said);
+      if (activeTurnRef.current === null) bookRef.current = released(bookRef.current);
+    };
+    if (step.is === 'begins' && step.said === null) begin();
+    const draw = (line: TalkLine, before: string | null) => {
+      takeLine(view, line, before);
+      if (step.is === 'begins' && step.said?.line === line.id) begin();
+    };
     switch (change?.kind) {
       case undefined: {
-        for (const line of view.lines) takeLine(view, line, null);
+        for (const line of view.lines) draw(line, null);
+        begin();
         for (const [id, question] of questionsRef.current) if (!view.asks.some((ask) => ask.id === id)) { questionsRef.current.delete(id); question.abort(); }
-        view.asks.forEach(askCame);
+        // Those of a turn that follows one that is over are told again once that is finished.
+        if (step.is !== 'over') view.asks.forEach(askCame);
         break;
       }
-      case 'added': takeLine(view, change.line, change.before); break;
-      case 'became': takeLine(view, change.line, null); break;
+      case 'added': draw(change.line, change.before); break;
+      case 'became': draw(change.line, null); break;
       case 'grew':
       case 'step-became': {
         const line = lineOf(change.id);
@@ -523,10 +530,16 @@ export function useTalkSession({
       }
       default: break;
     }
+    begin();
+    if (view.stands === 'ended') for (const line of view.lines) if (line.body.kind === 'person' && line.turn === null) takeLine(view, line, null);
+    const waits = waitingIn(bookRef.current, view);
+    setWaiting((previous) => (previous.length === waits.length && previous.every(({ id }, at) => id === waits[at]!.id) ? previous : waits));
     if (change?.kind === 'heard' || change?.kind === 'sending-became') noteTurnUpdate(statusRef.current === 'thinking' ? Date.now() : null);
     const active = activeTurnRef.current;
-    const became = turnSince(view, ownSinceRef.current);
-    if (active?.own && became.kind !== 'goes-on') {
+    if (step.is === 'over' && !active) bookRef.current = released(bookRef.current);
+    if (active?.own && step.is === 'over') {
+      const { became } = step;
+      link().hold();
       void Promise.allSettled(detailsRef.current.values()).then(() => {
         if (activeTurnRef.current !== active) return;
         if (became.kind === 'over' && became.stopReason === 'end_turn') endOwnTurn(turnSession);
@@ -537,13 +550,15 @@ export function useTalkSession({
           if (error !== null) failTurn(error);
           setStatusTracked(error === null ? 'ready' : 'error');
         }
+        if (link().isOver()) void endTerminal().then(restingMode);
+        else link().resume();
       });
     }
     // At rest it ended by itself: the rows stay, and the next message goes on.
     if (view.stands === 'ended' && activeTurnRef.current === null) void endTerminal().then(restingMode);
     if (change?.kind !== 'grew') setTalkView((previous) => (previous && previous.hears === view.hears && previous.stands === view.stands && previous.sending === view.sending && previous.stopping === view.stopping && previous.asks === view.asks ? previous : view));
     listenersRef.current.forEach((listener) => listener());
-  }, [endTerminal, eventsRef, failTurn, finishTurn, noteMode, noteTurnUpdate, restingMode, setStatusTracked, takeLine, turnSession, updateEvents]);
+  }, [beginUnsentTurn, endTerminal, eventsRef, failTurn, finishTurn, link, noteMode, noteTurnUpdate, restingMode, setStatusTracked, takeLine, turnSession, updateEvents]);
 
   const open = useCallback(async (text: string): Promise<void> => {
     const { mcpServers: servers, readMoreServers: readMore, systemPromptAppendix: appendix, locale: language } = latest.current;
@@ -551,11 +566,13 @@ export function useTalkSession({
     const hasVaultMcp = hasVaultMcpServer(servers);
     const goesOn = goesOnRef.current;
     const id = crypto.randomUUID();
-    const opened = await link().open({
+    const opening: TalkOpening = {
       id, folder: vaultRoot!, conversation: goesOn === null ? { kind: 'new' } : { kind: 'goes-on', opened: goesOn }, message: text,
-      instructions: sessionSystemPrompt(hasVaultMcp, language, appendix), servers: [...(servers ?? []), ...(more ?? [])],
-      mode: TALK_MODE[modeRef.current], run: fixId === null ? { kind: 'asks' } : { kind: 'on-a-fix', fix: fixId },
-    });
+      instructions: sessionSystemPrompt(hasVaultMcp, language, appendix, 'by-owner'), servers: [...(servers ?? []), ...(more ?? [])],
+      mode: modeRef.current, run: fixId === null ? { kind: 'asks' } : { kind: 'on-a-fix', fix: fixId },
+    };
+    let opened: TalkOpened = { kind: 'unknown' };
+    for (let asks = 0; opened.kind === 'unknown' && asks < OPENING_ASKS; asks += 1) opened = await link().open(opening);
     // Nothing went out, so the words go back; one that cannot go on begins no other conversation unasked.
     if (opened.kind === 'refused') {
       areWordsBackRef.current = true;
@@ -572,9 +589,8 @@ export function useTalkSession({
     const generation = generationRef.current;
     const turn = activeTurnRef.current;
     const said = eventsRef.current.find((event) => event.id === turn?.start.userEventId);
-    const sent = { text, hasRow: true };
-    unheardRef.current.push(sent);
-    const since = link().lastTurn();
+    const sent: Sent = { id: crypto.randomUUID(), text, row: turn?.start.userEventId ?? null };
+    bookRef.current = heldFor(withSent(bookRef.current, sent), sent, link().lastTurn());
     const goneOnFrom = goesOnRef.current;
     if (link().terminal() === null) {
       const opening = open(text);
@@ -585,12 +601,12 @@ export function useTalkSession({
         openingRef.current = null;
       }
     } else {
-      const id = crypto.randomUUID();
+      const { id } = sent;
       setTurnMessage(id);
       const says = said?.kind === 'user' && said.fromPerson ? said.text : null;
       const became = await wire.send({ terminal: link().terminal()!, id, text, says });
       if (became.kind === 'refused' || became.kind === 'not-entered') {
-        unheardRef.current = unheardRef.current.filter((one) => one !== sent);
+        bookRef.current = withoutSent(bookRef.current, id);
         setTurnMessage(null);
         areWordsBackRef.current = became.kind === 'refused';
         throw new NotSent();
@@ -598,7 +614,7 @@ export function useTalkSession({
       if (became.kind === 'typed-only') setIsTypedOnly(true);
     }
     if (generationRef.current !== generation) return { stopReason: 'cancelled' };
-    const became = await link().untilOver(since);
+    const became = await link().untilOver((view) => heldBecame(bookRef.current, view));
     // A step's end may still be on its way to its row, and whoever reads the turn reads the rows.
     await Promise.allSettled(detailsRef.current.values());
     if (generationRef.current !== generation) return { stopReason: 'cancelled' };
@@ -629,6 +645,7 @@ export function useTalkSession({
       if (!past) pastTalks.hold(id);
       sessionIdRef.current = id;
       goesOnRef.current = past?.opened ?? null;
+      bookRef.current = { ...NO_TURNS, heard: past?.heard ?? NO_TURNS.heard };
       link().takesUp(past?.lastTurn ?? null);
       if (past) updateEvents(() => withEndedEarlyMarks(id, past.events));
       else if (first !== null && !wantsLatest) push({ kind: 'notice', id: nextEventId(), text: 'not-reopened' });
@@ -655,7 +672,11 @@ export function useTalkSession({
     const hadTerminal = link().terminal() !== null || openingRef.current !== null;
     const endedWork = await running;
     // One that was still opening is ended as soon as it is there.
-    if (openingRef.current) await openingRef.current;
+    if (openingRef.current) {
+      await openingRef.current;
+      // Only now is there an opening by which it can go on.
+      keepPast();
+    }
     await endTerminal();
     if (hadTerminal && endedWork !== false) latest.current.onWorkEnded?.(endedWork === true);
     setStatusTracked('idle');
@@ -676,7 +697,7 @@ export function useTalkSession({
     goesOnRef.current = null;
     latestUserRequestRef.current = null;
     lastTurnRef.current = null;
-    ownLinesRef.current.clear();
+    bookRef.current = NO_TURNS;
     setApprovedOntologyWriteTracked(null);
     setError(null);
     setRetriedError(null);
@@ -720,11 +741,21 @@ export function useTalkSession({
   const queue = useCallback(async (text: string): Promise<boolean> => {
     const at = link().terminal();
     if (at === null) return false;
-    const sent = { text, hasRow: false };
-    unheardRef.current.push(sent);
-    const became = await wire.send({ terminal: at, id: crypto.randomUUID(), text, says: text });
-    if (became.kind === 'refused' || became.kind === 'not-entered') unheardRef.current = unheardRef.current.filter((one) => one !== sent);
-    if (became.kind === 'typed-only') setIsTypedOnly(true);
+    const sent: Sent = { id: crypto.randomUUID(), text, row: null };
+    const { id } = sent;
+    bookRef.current = withSent(bookRef.current, sent);
+    const showWaiting = () => {
+      const view = link().view();
+      if (view) setWaiting(waitingIn(bookRef.current, view));
+    };
+    showWaiting();
+    const became = await wire.send({ terminal: at, id, text, says: text });
+    if (became.kind === 'refused' || became.kind === 'not-entered') bookRef.current = withoutSent(bookRef.current, id);
+    if (became.kind === 'typed-only') {
+      bookRef.current = { ...bookRef.current, unheard: bookRef.current.unheard.map((one) => (one.id === id ? { ...one, isLeftToEnter: true } : one)) };
+      setIsTypedOnly(true);
+    }
+    showWaiting();
     return became.kind !== 'refused';
   }, [link, wire]);
 
@@ -766,7 +797,7 @@ export function useTalkSession({
     clientRef.current = { prompt };
   }, [answerAsk, autoDecide, onToolSettled, prompt, reopen, take, turnOutlivesScreen, turnReadOnly]);
   useEffect(() => {
-    if (!askBeforeEveryWrite || isInAskingMode(choicesRef.current)) return;
+    if (!askBeforeEveryWrite || isAsking(choicesRef.current)) return;
     if (activeTurnRef.current) stopTurn();
     else void holdAskingMode();
   }, [askBeforeEveryWrite, holdAskingMode, stopTurn]);
@@ -796,15 +827,15 @@ export function useTalkSession({
   const talk = useMemo<SessionTalk>(() => ({
     terminal,
     needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'first' : null) : needsTerminalOf(talkView, isLongUnheard) ?? (isTypedOnly && talkView.stands !== 'ended' ? 'typed' : null),
-    view: talkView, turnMessage, heard, queue,
-  }), [heard, isLongUnheard, isTypedOnly, queue, talkView, terminal, turnMessage]);
-  const shownChoices = useMemo(() => (askBeforeEveryWrite ? askingChoices(choices) : choices), [askBeforeEveryWrite, choices]);
+    view: talkView, turnMessage, waiting, heard, queue,
+  }), [heard, isLongUnheard, isTypedOnly, queue, talkView, terminal, turnMessage, waiting]);
+  const shownChoices = useMemo(() => withCurrent(choices), [choices]);
 
   return {
     status, resting: false, sessionId, isUp: terminal !== null, agentPid: null, staysFor, lastTurnUpdateAt, events, activeTurnReadOnly, activeTurnOutlivesScreen, turnStopping, error,
     failedAgain: error !== null && retriedError !== null && isSameTrouble(retriedError, error),
     slashCommands: [], diagnostics: [], download: null, pending, approvedOntologyWrite, sessions, sessionsUnreadable: false, choices: shownChoices, reportedPlan,
-    writesWithoutCard: rememberChoices && !(askBeforeEveryWrite && isInAskingMode(choices)),
+    writesWithoutCard: false,
     chooseModel: async () => {}, chooseMode, start, send, sendInvestigation, cancel: stopTurn, stopTurn, stop, leftRunning,
     commandRuns: async () => false, commands: NO_COMMANDS, switchSession, reopen, retry, restOn, talk,
   };
