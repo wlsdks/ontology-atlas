@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Runs the page's tests as if `IS_CLAUDE_IN_TERMINAL` were on, so that the code behind it stays whole
- * while it is off. The files of `protocol-only-tests.json` test the protocol that goes with the switch.
+ * while it is off. `protocol-only-tests.json` names the tests left out:
+ * `files` have promises that no test holds over the talk yet, `goWithAcp` have none that outlive the protocol.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -12,7 +13,8 @@ const ON = 'tests/helpers/claude-in-terminal-on.ts';
 /** Fewer files means that the switch is no longer found, not that the page is whole. */
 const FEWEST_FILES = 100;
 
-const { files } = JSON.parse(readFileSync(new URL('../data/protocol-only-tests.json', import.meta.url), 'utf8'));
+const { files: unproven, goWithAcp } = JSON.parse(readFileSync(new URL('../data/protocol-only-tests.json', import.meta.url), 'utf8'));
+const files = [...unproven, ...goWithAcp];
 const gone = files.filter((file) => !existsSync(file));
 if (gone.length > 0) {
   console.error(`scripts/data/protocol-only-tests.json names files that are gone:\n${gone.join('\n')}`);

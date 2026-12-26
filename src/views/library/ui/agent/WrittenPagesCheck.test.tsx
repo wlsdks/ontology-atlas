@@ -5,9 +5,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import messages from "../../../../../messages/en.json";
 import { WrittenPagesCheck } from "./WrittenPagesCheck";
 
-const at = vi.hoisted(() => ({ canGoBack: false, diff: { untracked: false, diff: "-old\n+new", tooLarge: false } }));
-vi.mock("@/shared/lib/git/tauri-git", () => ({ gitDocumentDiff: async () => at.diff }));
-afterEach(cleanup);
+const at = vi.hoisted(() => ({ canGoBack: false, diff: { untracked: false, diff: "-old\n+new", tooLarge: false }, refusal: null as string | null, reported: vi.fn() }));
+vi.mock("@/shared/lib/git/tauri-git", () => ({ gitDocumentDiff: async () => { if (at.refusal) throw at.refusal; return at.diff; } }));
+vi.mock("@/shared/lib/failures/report-webview-error", () => ({ reportWebviewError: at.reported }));
+afterEach(() => {
+  cleanup();
+  at.refusal = null;
+  at.reported.mockClear();
+});
 
 const said = messages.library.wiki.writtenPages;
 const problem = { code: "uncited-fact", message: "A fact names no source.", line: 12 };
@@ -42,6 +47,18 @@ it.each([
   show();
   await act(async () => {});
   expect(screen.queryByText(new RegExp(said.inGit))).toBeNull();
+});
+
+it.each([
+  ["says nothing of Git in a folder that is no repository, which is no fault", "git-repo-missing", 0],
+  ["promises no earlier version where Git could not be read, and reports that", "git-command-failed", 1],
+])("%s", async (_, code, reports) => {
+  at.canGoBack = false;
+  at.refusal = code;
+  show();
+  await act(async () => {});
+  expect(screen.queryByText(new RegExp(said.inGit))).toBeNull();
+  expect(at.reported).toHaveBeenCalledTimes(reports);
 });
 
 it("points to the undo of the request where that reaches the page", () => {
