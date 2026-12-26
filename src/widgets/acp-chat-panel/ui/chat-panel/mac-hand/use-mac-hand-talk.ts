@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { recordsByTurn, stopHand, useAppInSentence, useHandState, type HandAnswer, type HandAsk, type HandAtWork, type HandRecord, type TurnOfRecords } from '@/features/mac-hand';
-import type { AcpEvent } from '@/features/acp-session';
+import { isHandTool, type AcpEvent } from '@/features/acp-session';
 import { compareText } from '@/shared/lib/locale-text/text-order';
 import { sleep } from '@/shared/lib/scheduling/sleep';
 
@@ -10,6 +10,7 @@ import type { SessionState } from '../chat-panel-props';
 
 /** Stop waits this long for the hand before it ends the turn anyway. */
 const HAND_STOPS_WITHIN_MS = 1000;
+const NO_CALLS: ReadonlySet<string> = new Set();
 const NO_RECORDS: ReadonlyMap<string, readonly HandRecord[]> = new Map();
 
 interface MacHandTalkOptions {
@@ -45,6 +46,17 @@ function turnsOf(events: readonly AcpEvent[], beganAt: ReadonlyMap<string, numbe
   return turns;
 }
 
+/** The hand's calls in the turns that show its steps or its record; one that failed keeps its row, since neither tells of it. */
+function callsToldIn(events: readonly AcpEvent[], isTold: (turnId: string) => boolean): ReadonlySet<string> {
+  const told = new Set<string>();
+  let isHere = false;
+  for (const event of events) {
+    if (event.kind === 'user') isHere = isTold(event.id);
+    else if (isHere && event.kind === 'tool' && event.status !== 'failed' && isHandTool(event.title)) told.add(event.id);
+  }
+  return told.size === 0 ? NO_CALLS : told;
+}
+
 /** What the hand asks, does and did in the conversation on screen, and the lines Atlas sends its agent after the person's answer. */
 export function useMacHandTalk({ canHave, sessionId, events, busy, status, resting, isHeld, lastUserEventId, send, reopen, onWordsBack }: MacHandTalkOptions) {
   const t = useTranslations('macHandTalk');
@@ -70,6 +82,11 @@ export function useMacHandTalk({ canHave, sessionId, events, busy, status, resti
     const own = allRecords?.filter(({ conversation }) => conversation === sessionId) ?? [];
     return own.length === 0 ? NO_RECORDS : recordsByTurn(turnsOf(events, beganAt), own);
   }, [allRecords, beganAt, events, sessionId]);
+  const turnWithSteps = steps.length > 0 ? lastUserEventId : null;
+  const toldCalls = useMemo(
+    () => (turnWithSteps === null && records.size === 0 ? NO_CALLS : callsToldIn(events, (turnId) => turnId === turnWithSteps || records.has(turnId))),
+    [events, records, turnWithSteps],
+  );
   const lastRecordOf = (app: string) => allRecords?.findLast((record) => record.conversation === sessionId && record.app.id === app)?.id;
   /** The work of a record that still waits though its turn is over: only the newest record of its app can go on. */
   const waitingOf = (record: HandRecord): HandAtWork | null =>
@@ -126,6 +143,7 @@ export function useMacHandTalk({ canHave, sessionId, events, busy, status, resti
     pick: work === null ? null : here?.picks.find(({ id }) => id === work.app.id) ?? null,
     steps,
     records,
+    toldCalls,
     waitingOf,
     onAnswered,
     onGoOn,

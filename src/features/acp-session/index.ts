@@ -70,6 +70,7 @@ export { pathsNamedBy } from "./model/permissions/permission-request";
 export {
   canonicalToolTitle,
   commandRowWords,
+  isHandTool,
   isVaultTool,
   labelWithoutRepeatedPath,
   TOOL_LOOKUPS,

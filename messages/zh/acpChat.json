@@ -290,6 +290,8 @@
     "addRelation": "添加关系",
     "readConstellation": "读取已保存的书签",
     "readSource": "读取来源",
+    "lookInApp": "查看应用画面",
+    "pressInApp": "在应用里点按",
     "readCode": "浏览代码",
     "checkPages": "检查页面",
     "deleteNode": "删除概念",

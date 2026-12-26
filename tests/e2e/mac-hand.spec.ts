@@ -141,7 +141,7 @@ test.describe("the apps agents may use", () => {
     await expect(page.getByTestId("mac-hand-permission")).toHaveCount(0);
 
     const shut = page.getByTestId("mac-hand-app-com.apple.systempreferences");
-    await expect(shut).toContainText("거기서는 에이전트가 자기 권한을 스스로 늘릴 수 있어요.");
+    await expect(shut).toContainText("거기서는 이 Mac의 설정이나 권한까지 바꿀 수 있어요.");
     await expect(shut.getByRole("button")).toHaveCount(0);
 
     await page.getByTestId("mac-hand-find").fill("메모");
@@ -246,14 +246,23 @@ test.describe("the question before an app is used", () => {
 });
 
 test("the strip shows the app at work, and its Stop ends both the hand and the turn", async ({ page }) => {
-  await openFolder(page);
+  const harness = await openFolder(page);
   const desk = await installDesk(page);
   await openChat(page);
   await request(page, "우유를 장보기 목록에 넣어 줘");
+  const rows = page.getByTestId("acp-chat-transcript").locator('[data-acp-entry="tool"]');
+  await harness.tool(page, { toolCallId: "hand-1", title: "mcp__atlas-hand__look", kind: "other", status: "completed", rawInput: {} });
+  await harness.tool(page, { toolCallId: "hand-2", title: "mcp__atlas-hand__look", kind: "other", status: "failed", rawInput: {} });
+  await expect(rows).toHaveText([/^앱 화면 보기/, /^앱 화면 보기.*실패/]);
   await desk.tell({ kind: "works", atWork: works() });
+  // The steps tell what the calls did; one that failed is told by its row alone.
+  await expect(rows).toHaveText([/^앱 화면 보기.*실패/]);
 
   const strip = page.getByTestId("mac-hand-strip");
   await expect(strip).toContainText("미리 알림에서 작업 중");
+  // The line of the empty box stood over the strip's Stop.
+  await chatOf(page).getByRole("textbox").focus();
+  await expect(page.getByTestId("acp-chat-hint")).toHaveCount(0);
   await expect(strip).toContainText(/\d+초째, 마지막 동작 \d+초 전/);
   const transcript = page.getByTestId("acp-chat-transcript");
   await expect(transcript.getByTestId("mac-hand-steps").getByRole("listitem")).toHaveText(["1‘장보기’ 누름‘장보기’가 보여요", "2‘새로운 미리 알림’ 누름화면이 바뀌었어요", "3‘우유’ 적음‘우유’가 보여요"]);

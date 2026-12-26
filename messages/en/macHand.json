@@ -45,10 +45,10 @@
     "permission-off": "Was switched off in macOS"
   },
   "shut": {
-    "terminal": "A command in a terminal can change anything on this Mac.",
+    "terminal": "There an agent could run any command or control another device.",
     "editor": "A code editor can also run commands.",
     "passwords": "This app shows saved passwords.",
-    "system-settings": "There an agent could give itself more permissions.",
+    "system-settings": "There an agent could change how this Mac works, or its own permissions.",
     "ai-app": "There an agent could put another AI to work.",
     "finder": "There an agent could move or delete any file.",
     "browser": "There an agent could press anything on every site you are signed in to.",

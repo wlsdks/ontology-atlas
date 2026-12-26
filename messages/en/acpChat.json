@@ -290,6 +290,8 @@
     "addRelation": "Add a relation",
     "readConstellation": "Read a saved bookmark",
     "readSource": "Read a source",
+    "lookInApp": "Look at an app",
+    "pressInApp": "Press in an app",
     "readCode": "Look over the code",
     "checkPages": "Check the pages",
     "deleteNode": "Delete a concept",

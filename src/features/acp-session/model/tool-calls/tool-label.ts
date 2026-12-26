@@ -3,6 +3,7 @@
  * meaning; other servers' tools show as is with only the prefix stripped, since a guess would lie.
  */
 
+import { HAND_SERVER_NAME } from '@/shared/config';
 import { ownValue } from '@/shared/lib/own-value';
 
 import { atlasCallIntent } from '@/shared/lib/agent-chat/atlas-tool-call';
@@ -57,9 +58,15 @@ const INTENT_LABEL_KEYS: Readonly<Record<string, string>> = {
   reclassify_concept: 'reclassifyNode',
 };
 
+/** The calls by which an agent uses the person's apps. */
+const HAND_PREFIX = `mcp__${HAND_SERVER_NAME}__`;
+const HAND_TOOL_KEYS: Readonly<Record<string, string>> = { look: 'lookInApp', press: 'pressInApp' };
+
+export const isHandTool = (name: string | null | undefined): boolean => name?.trim().startsWith(HAND_PREFIX) === true;
+
 /** The labels this table uses, for the contract that binds it to the server's own inventory. */
 export const VAULT_TOOL_LABEL_KEYS: readonly string[] = [
-  ...new Set([...Object.values(VAULT_TOOL_KEYS), ...Object.values(INTENT_LABEL_KEYS), 'findTools', 'askPerson', 'showPlan']),
+  ...new Set([...Object.values(VAULT_TOOL_KEYS), ...Object.values(INTENT_LABEL_KEYS), 'findTools', 'askPerson', 'showPlan', ...Object.values(HAND_TOOL_KEYS)]),
 ];
 
 export interface ToolLabel {
@@ -163,6 +170,9 @@ export function toolLabel(title: string, vaultServerName: string, rawInput?: unk
     // invented; only the name is shown (and we chose that name, so it still reads).
     return { kind: 'raw', text: bare };
   }
+
+  const ofTheHand = isHandTool(trimmed) ? ownValue(HAND_TOOL_KEYS, trimmed.slice(HAND_PREFIX.length)) : undefined;
+  if (ofTheHand) return { kind: 'known', text: ofTheHand };
 
   // Someone else's MCP tool: strip only the server prefix from `mcp__<server>__<tool>`.
   const foreign = /^mcp__[^_]+(?:_[^_]+)*?__(.+)$/.exec(trimmed);

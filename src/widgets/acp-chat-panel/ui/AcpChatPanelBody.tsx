@@ -878,7 +878,7 @@ export function AcpChatPanelBody({
   const transcriptMask = chatTranscriptMask(transcriptScrolled, jumpShown);
 
   const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds, stoppedToolIds } =
-    useTranscriptModel({ events, error, status, lastUserEventIndex, vaultRoot, stoppedRequestId: cancelledWaitTurnId, knownSlugs, onHoverSlug, answerFold });
+    useTranscriptModel({ events, error, status, lastUserEventIndex, vaultRoot, stoppedRequestId: cancelledWaitTurnId, knownSlugs, onHoverSlug, answerFold, toldCalls: macHand.toldCalls });
   const tail = turnTailOf({
     busy,
     stillWanted: isTurnStillWanted(lastUserEventId, cancelledWaitTurnId, error),
@@ -1190,7 +1190,7 @@ export function AcpChatPanelBody({
             onGoOn={macHand.onGoOn}
           />
         ) : null}
-        {composerFocused && draft.length === 0 ? (
+        {composerFocused && draft.length === 0 && macHand.work === null ? (
           <ComposerHint testId="acp-chat-hint">{t(busy && !queues ? 'composerWaits' : 'composerHint')}</ComposerHint>
         ) : null}
         {composerFocused && busy && !queues && draft.trim().length > 0 ? (

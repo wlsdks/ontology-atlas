@@ -290,6 +290,8 @@
     "addRelation": "関係を追加",
     "readConstellation": "保存したブックマークを読む",
     "readSource": "資料を読む",
+    "lookInApp": "アプリの画面を見る",
+    "pressInApp": "アプリで押す",
     "readCode": "コードを見る",
     "checkPages": "ページを検査",
     "deleteNode": "概念を削除",

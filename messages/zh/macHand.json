@@ -45,10 +45,10 @@
     "permission-off": "当时已在 macOS 中关闭"
   },
   "shut": {
-    "terminal": "终端里的命令可以更改这台 Mac 上的任何内容。",
+    "terminal": "在那里，可以运行任何命令，或操作其他设备。",
     "editor": "代码编辑器也能运行命令。",
     "passwords": "这个应用会显示已保存的密码。",
-    "system-settings": "在那里，智能体可以给自己增加权限。",
+    "system-settings": "在那里，可以更改这台 Mac 的设置，甚至权限。",
     "ai-app": "在那里，可以让其他 AI 工作。",
     "finder": "在那里，可以移动或删除任何文件。",
     "browser": "在那里，可以操作所有已登录的网站。",
