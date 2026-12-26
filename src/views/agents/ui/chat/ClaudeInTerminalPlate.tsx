@@ -1,13 +1,13 @@
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { AccountState } from '@/features/agent-accounts';
 import { CLAUDE_CODE_SETUP } from '@/shared/config/agent/claude-code-setup';
-import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { textPressClass } from '@/shared/ui/controls/text-press';
 
 import type { ChatAgentEntry } from '../../model/chat-agents';
 import { chatInTerminalOf } from '../../model/chat-in-terminal';
+import { useListCatchesUp } from '../../model/use-list-catches-up';
 import { ExternalLink } from '../agent-actions';
 import { OpenChatPress } from './detail-parts';
 import { AgentPlate, Asking, ChatRow, StateRow, type PlateHeight } from './plate';
@@ -29,12 +29,7 @@ export function ClaudeInTerminalPlate({ entry, signIn, under, height, below, row
   const { runtime, lane } = entry;
   const chat = chatInTerminalOf(signIn, lane);
 
-  /* The panel offers whom the list found, so it looks again once the person signed in or out in their terminal. */
-  const listIsAsked = lane.reason === 'checking' || lane.reason === 'detecting';
-  const listIsBehind = (chat === 'open' && lane.reason !== 'ready' && !listIsAsked) || (chat === 'signedOut' && lane.reason === 'ready');
-  useEffect(() => {
-    if (listIsBehind) announceAcpRuntimesChanged(chat === 'open' ? runtime.id : undefined);
-  }, [chat, listIsBehind, runtime.id]);
+  useListCatchesUp(entry, chat === 'open' ? 'in' : chat === 'signedOut' ? 'out' : null);
 
   const says = {
     asking: <Asking>{t('board.chat.checking')}</Asking>,

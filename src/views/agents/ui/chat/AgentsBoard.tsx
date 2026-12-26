@@ -93,7 +93,7 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
         <GuidePlate
           entry={entry}
           signIn={codex ? words.signIn(codex.signIn, null, 'codex') : null}
-          isSignedOut={codex?.signIn.is === 'signedOut'}
+          account={codex?.signIn.is === 'signedOut' ? 'out' : codex?.signIn.is === 'signedIn' || codex?.signIn.is === 'key' ? 'in' : null}
           isRefused={isCodexRefused && codex?.signIn.is === 'signedIn'}
           onAskAgain={codex ? () => accounts?.askAgain('codex') : null}
           onChecked={afresh}
