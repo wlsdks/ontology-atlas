@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { gitChangedFileCount } from "@/shared/lib/git/tauri-git";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
+import { useGitLook } from "@/shared/lib/open-vault/git-look";
 
 /**
  * How many files of the open folder's repository changed since its last commit, for the rail's Git
@@ -61,23 +62,14 @@ export function useKnownChangedFileCount(vaultPath: string | null): number | nul
 }
 
 /**
- * Reads after the first paint, again when `folderStamp` changes (the folder's files did) and when the
- * window takes focus, since a commit in a terminal changes no file. A hidden window reads nothing
- * until it is shown. Zero without an app folder.
+ * Reads after the first paint, again when `folderStamp` changes (the folder's files did) and at each
+ * look at Git (`git-look.ts`), since a commit in a terminal changes no file. A hidden window reads
+ * nothing until it is shown. Zero without an app folder.
  */
 export function useChangedFileCount(vaultPath: string | null, folderStamp: unknown): number {
+  const look = useGitLook();
   useEffect(() => {
-    if (!vaultPath) return;
-    const read = () => {
-      if (document.visibilityState === "visible") void refreshChangedFileCount(vaultPath);
-    };
-    read();
-    window.addEventListener("focus", read);
-    document.addEventListener("visibilitychange", read);
-    return () => {
-      window.removeEventListener("focus", read);
-      document.removeEventListener("visibilitychange", read);
-    };
-  }, [vaultPath, folderStamp]);
+    if (vaultPath && document.visibilityState === "visible") void refreshChangedFileCount(vaultPath);
+  }, [vaultPath, folderStamp, look]);
   return useKnownChangedFileCount(vaultPath) ?? 0;
 }
