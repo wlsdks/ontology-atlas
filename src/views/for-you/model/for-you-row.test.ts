@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 
-import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, sharedSince, waitAge, type ForYouAskRow, type ForYouSessionRow } from './for-you-row';
+import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, sharedAge, waitAge, type ForYouAskRow, type ForYouSessionRow } from './for-you-row';
 import { askRowsOf, sessionReadOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
 import { withCommandReads } from './use-whole-commands';
 
@@ -91,12 +91,12 @@ describe('For you rows', () => {
     expect(forYouHead(forYouGroups({ cutOff: [], asks: [], sessions: [], kept: [], questions: [], proposals: [] }), 0)).toMatchObject({ count: 0, longestMs: null });
   });
 
-  it('gives a group one start only when two or more rows began on one day', () => {
-    const day = (ms: number) => String(Math.floor(ms / 86_400_000));
+  it('gives a group one age only when two or more rows read the same', () => {
+    const inWholeSeconds = (since: number) => `${Math.floor(since / 1_000)} s`;
     const at = (since: number) => ask(String(since), since);
-    expect(sharedSince([at(1_000), at(5_000)], day)).toBe(1_000);
-    expect(sharedSince([at(1_000), at(90_000_000)], day)).toBeNull();
-    expect(sharedSince([at(1_000)], day)).toBeNull();
+    expect(sharedAge([at(5_100), at(5_900)], inWholeSeconds)).toBe('5 s');
+    expect(sharedAge([at(5_900), at(6_100)], inWholeSeconds)).toBeNull();
+    expect(sharedAge([at(5_100)], inWholeSeconds)).toBeNull();
   });
 
   it('says a wait in the largest whole unit', () => {

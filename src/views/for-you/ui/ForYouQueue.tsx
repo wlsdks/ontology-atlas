@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { DrawnCheck } from '@/shared/motion/status-glyphs/DrawnCheck';
@@ -8,7 +8,7 @@ import { Button, RowButton } from '@/shared/ui';
 import { AgeFigure } from '@/shared/ui/measure';
 
 import { askedAndWhy } from '../model/asked-and-why';
-import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedSince, waitAge, waitWeight, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
+import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedAge, waitAge, waitWeight, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow, type WaitWeight } from '../model/for-you-row';
 import { cutOffWords } from './cut-off-text';
 import { kindTitle, subLineOf } from './harness-text';
 import { QUESTION_GROUP, type RowMark } from '../model/answer-turn';
@@ -127,15 +127,13 @@ export function QueueGroupSection({
 }) {
   const t = useTranslations('forYou');
   const locale = useLocale();
-  const format = useFormatter();
   const label = { stopped: 'groupStopped', cutOff: 'groupCutOff', questions: 'groupQuestions', kept: 'groupKept', harness: 'groupHarness' } as const;
   const present = useRowPresence(group.rows, forYouRowKey);
   const waiting = group.rows.length + group.rest;
   const asked = waiting - answered;
   const allAnswered = waiting > 0 && asked === 0;
-  // Rows from one day say their age once, on the group's line, over the age column.
-  const shared = group.id === 'harness' ? sharedSince(group.rows, (ms) => format.dateTime(new Date(ms), { year: 'numeric', month: 'numeric', day: 'numeric' })) : null;
-  const tail = group.id === 'stopped' ? t('groupAgeStopped') : shared !== null ? t('groupAgeAll', { age: waitAge(Math.max(0, nowMs - shared), locale) }) : null;
+  const shared = group.id === 'harness' ? sharedAge(group.rows, (since) => waitAge(Math.max(0, nowMs - since), locale)) : null;
+  const tail = group.id === 'stopped' ? t('groupAgeStopped') : shared !== null ? t('groupAgeAll', { age: shared }) : null;
   if (waiting === 0 && present.length === 0) return <Folding closed />;
   return (
     <Folding closed={waiting === 0}>
