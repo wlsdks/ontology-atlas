@@ -237,7 +237,7 @@ test("counts an agent as begun once its conversation or its question is heard, w
   await openTalk(page, { talk: shopTalk("en"), more: { sessions: [] } });
   const rows = page.getByTestId("work-row");
   await expect(rows.filter({ hasText: SAID.en.name })).toContainText("Running");
-  const other = rows.first();
+  const other = rows.filter({ hasText: FIVE[0]!.name });
   await expect(other).toContainText(/Starting|Look at its terminal/);
   await askNow(page, { ...askOf("command"), id: "of-another", task: "of-another", terminal: `terminal-${FIVE[0]!.pid}` });
   await expect(other).toContainText("Running");
