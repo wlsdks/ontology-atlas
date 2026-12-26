@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 #![deny(unreachable_pub)]
 
+mod calls;
 mod claude;
 pub mod claude_calls;
 pub mod claude_run;
@@ -15,8 +16,9 @@ mod on_a_line;
 mod shell_word;
 mod tool;
 
+pub use calls::{CallsOfClaudeCode, ReadsCalls};
 pub use claude::{ClaudeCode, address_in_folder};
-pub use codex::Codex;
+pub use codex::{CallsOfCodex, Codex};
 pub use tool::Tool;
 
 /// An agent program Atlas knows.

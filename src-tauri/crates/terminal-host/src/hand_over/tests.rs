@@ -290,6 +290,7 @@ fn of_a_terminal() -> OfWhat {
         begins: None,
         offers: Offers::AreLeftOut,
         limit_of_talk: agent_talk::TurnLimit::Follows,
+        called_with: None,
         judge: None,
     }
 }

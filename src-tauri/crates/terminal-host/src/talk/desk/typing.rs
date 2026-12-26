@@ -270,6 +270,9 @@ impl HookDoor {
             return message.limit == TurnLimit::Follows;
         }
         let mut door = locked(&self.door);
+        if !door.limits.can_hold(message.limit) {
+            return false;
+        }
         door.limits.give(message);
         let holds = door.mark_limits(&self.folder).is_ok();
         if !holds {

@@ -4,7 +4,7 @@ my $home = $ENV{HOME}; my $json = JSON::PP->new->canonical;
 sub held { my ($file) = @_; open(my $in, "<", "$home/$file") or return undef; local $/; <$in> }
 sub note { my ($name, $text) = @_; open(my $out, ">", "$home/writing") or die; print $out $text; close $out; rename "$home/writing", "$home/$name" }
 my %config; for (@ARGV) { next unless /^--config=(\w+)=(.*)/s; my ($name, $value) = ($1, $2);
-  $value =~ s/("(?:[^"\\]|\\.)*")|=/defined $1 ? $1 : ":"/ge; $config{$name} = decode_json($value) }
+  $value =~ s/("(?:[^"\\]|\\.)*")|=/defined $1 ? $1 : ":"/ge; $config{$name} = JSON::PP->new->utf8->allow_nonref->decode($value) }
 note("seen", $json->encode({ args => [@ARGV], env => {%ENV}, config => \%config }));
 if (grep { $_ eq "resume" } @ARGV and -e "$home/forgot") { print "No saved session found\n"; exit 1 }
 my $hooks = $config{hooks} || {}; my $asked = $json->encode($hooks); my $runs = %$hooks && (held("trusted") // "") eq $asked;
@@ -24,6 +24,10 @@ my $n = 0; for my $line ($runs ? split(/\n/, held("reports") // "") : ()) {
   my $told = $wire->decode($line);
   if ($told->{waits_for}) { sleep 0.01 until -e "$home/$told->{waits_for}"; next }
   if ($told->{keeps}) { keep($told->{keeps}); next }
+  if (delete $told->{beside}) { next if fork; $told->{transcript_path} = $file;
+    my $pid = open2(my $out, my $in, $ENV{SHELL}, "-lc", $hooks->{$told->{hook_event_name}}[0]{hooks}[0]{command});
+    print $in $wire->encode($told); close $in; my $said = join "", <$out>; waitpid($pid, 0);
+    open(my $answer, ">", "$home/answer-beside.new"); print $answer $said; close $answer; rename "$home/answer-beside.new", "$home/answer-beside"; POSIX::_exit(0) }
   $told->{transcript_path} = $file; my $report = $wire->encode($told);
   my $hook = $hooks->{$told->{hook_event_name}}[0]{hooks}[0];
   my $pid = open2(my $out, my $in, $ENV{SHELL}, "-lc", $hook->{command});

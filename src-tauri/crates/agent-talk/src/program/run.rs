@@ -70,6 +70,8 @@ pub struct RuledWords<'a> {
     /// What it is held to beside its rules.
     pub limit: TurnLimit,
     pub attaches: Attaches,
+    /// The name of Atlas's own server in the run.
+    pub atlas_server: Option<&'a str>,
     pub files: FilesOfRun,
 }
 
@@ -91,6 +93,15 @@ pub enum HookWay {
     Asks,
     /// It holds a call until it was judged, for a few seconds at most.
     Judges,
+}
+
+/// What holds a program to a limit of the person's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldsBy {
+    /// The hooks of a run, from any moment on.
+    ItsHooks,
+    /// The words it is called with: a sandbox of its own, which stays as it is until it is called anew.
+    ItsCall,
 }
 
 /// Whether each call waits until Atlas judged it.

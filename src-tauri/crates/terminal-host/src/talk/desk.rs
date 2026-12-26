@@ -124,7 +124,7 @@ impl HookDesk {
         let hooks = hooks(of.program, folder, judging).ok_or(io::ErrorKind::InvalidFilename)?;
         let listener = UnixListener::bind(folder.join(SOCKET))?;
         listener.set_nonblocking(true)?;
-        let limits = Limits::of(of.program, of.limit_of_talk);
+        let limits = Limits::of(of.program, of.limit_of_talk, of.called_with);
         let door = Arc::new(Mutex::new(Door::with(limits)));
         locked(&door).mark_limits(folder)?;
         let tells = Tells {

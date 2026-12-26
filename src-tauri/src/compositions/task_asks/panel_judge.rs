@@ -12,8 +12,9 @@ use terminal_host::{
 use turn_judge::{CallDoes, OpenedFolders, TalkCall, TalkRuling};
 use uuid::Uuid;
 
+use crate::ReadsCalls;
 use crate::acp::session::fix_scope::{PlaceOfFix, inside_fix_roots};
-use crate::claude_calls::{asks, does, removes_or_moves, server_from, text_after, written_file};
+use crate::claude_calls::{removes_or_moves, text_after, written_file};
 use crate::organization::agent_write::{AgentWrite, judge_agent_write};
 use crate::turn_keeper::{ReceiptsFile, TextThere, text_there};
 use crate::workarounds::CommandsHere;
@@ -24,6 +25,7 @@ use super::panel_run::PlaceOfRun;
 use super::round_judge::RoundRules;
 
 pub(super) struct JudgeOfPanel {
+    calls: &'static dyn ReadsCalls,
     opened: OpenedFolders,
     /// The same and the one it runs in, where they are on the disk.
     places: Vec<PathBuf>,
@@ -60,6 +62,7 @@ impl NotesOf {
 impl JudgeOfPanel {
     /// `None` for a run that has no tool.
     pub(super) fn of(
+        calls: &'static dyn ReadsCalls,
         asked: &TalkOpenInput,
         place: &PlaceOfRun,
         code: Option<&str>,
@@ -72,6 +75,7 @@ impl JudgeOfPanel {
             return None;
         }
         Some(Self {
+            calls,
             opened: OpenedFolders::new(folder, code),
             places: [Path::new(folder), runs_in]
                 .into_iter()
@@ -79,7 +83,7 @@ impl JudgeOfPanel {
                 .filter_map(where_it_leads)
                 .collect(),
             runs_in: runs_in.to_owned(),
-            atlas_server: atlas_server.map(str::to_owned),
+            atlas_server: atlas_server.map(|server| calls.in_a_tool(server).into_owned()),
             notes,
             fix: place.fix().cloned(),
             round: match asked.run {
@@ -103,7 +107,7 @@ impl JudgeOfPanel {
             let lands = file.lands.as_deref();
             lands.is_none_or(|lands| places.any(|place| is_within(place, lands)))
         });
-        match does(call.tool, call.input, call.mode) {
+        match self.calls.does(call.tool, call.input, call.mode) {
             CallDoes::WritesItsPlan if is_ours => CallDoes::Writes,
             does => does,
         }
@@ -272,8 +276,8 @@ impl JudgesCalls for JudgeOfPanel {
             does: self.does(call, file.as_ref()),
             arguments: call.input,
             atlas_server: self.atlas_server.as_deref(),
-            server_from: server_from(call.server_from),
-            asking: asks(call.mode),
+            server_from: self.calls.server_from(call.server_from),
+            asking: self.calls.asks(call.mode),
         };
         let does = of_it.does();
         if let Some(round) = &self.round {
@@ -298,6 +302,7 @@ impl JudgesCalls for JudgeOfPanel {
                 .goes_of_the_fix(call, does, file.as_ref())
                 .unwrap_or(Goes::AsTheProgramFinds),
             TalkRuling::Goes => Goes::Unasked,
+            TalkRuling::Asks if self.calls.holds_by_itself(does) => Goes::AsTheProgramFinds,
             TalkRuling::Asks => Goes::OnlyAsked,
             TalkRuling::HeldBack(why) => {
                 return Judged {
@@ -333,3 +338,7 @@ impl JudgesCalls for JudgeOfPanel {
 #[cfg(all(test, target_os = "macos"))]
 #[path = "panel_judge_tests.rs"]
 mod tests;
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "panel_judge_codex_tests.rs"]
+mod codex_tests;

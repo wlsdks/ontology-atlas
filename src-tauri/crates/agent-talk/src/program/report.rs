@@ -110,6 +110,8 @@ pub enum WroteOver {
 pub struct Request {
     pub tool: String,
     pub input: Map<String, Value>,
+    /// What its call was given, where the question says more than that.
+    pub of_call: Option<Map<String, Value>>,
     pub folder: Option<String>,
     pub is_of_the_run: bool,
     /// What the program offers beside the question, so that it does not ask the same again.

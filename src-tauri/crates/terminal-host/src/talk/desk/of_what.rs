@@ -23,6 +23,8 @@ pub(crate) struct OfWhat {
     pub(crate) begins: Option<Begins>,
     pub(crate) offers: Offers,
     pub(crate) limit_of_talk: TurnLimit,
+    /// What its program was called with, where that holds it.
+    pub(crate) called_with: Option<TurnLimit>,
     /// Is asked before each call. `None` leaves every call to the program.
     pub(crate) judge: Option<Arc<dyn JudgesCalls>>,
 }
@@ -41,6 +43,7 @@ impl OfWhat {
             }),
             offers: Offers::ArePassedOn,
             limit_of_talk: run.limit_of_talk,
+            called_with: run.called_with(),
             judge: run.judge.clone(),
         }
     }

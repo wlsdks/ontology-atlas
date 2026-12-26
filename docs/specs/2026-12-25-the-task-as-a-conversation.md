@@ -333,7 +333,7 @@ A program that a command left running is known of in the next turn where Claude 
 
 ## Codex
 
-The person's own Codex runs in the same terminals and is drawn by the same panel, without the protocol. Built below the page: the seam, the start and the talk (slices 1 to 4). The page cannot open one yet.
+The person's own Codex runs in the same terminals and is drawn by the same panel, without the protocol. Built below the page: the seam, the start, the talk and the questions (slices 1 to 5). The page cannot open one yet.
 **Known** below is read in Codex's own source at `rust-v0.180.0` (Apache-2.0) or in its `--help`. **Inferred** follows from that and was never run.
 
 ### Rules
@@ -356,7 +356,8 @@ The person's own Codex runs in the same terminals and is drawn by the same panel
 | what a report says | in neutral words | built. Fewer of the same words. What it never says is never told |
 | what was said before, from a file | the session's file, once it is opened | built. The same over its own file |
 | what that file tells while a turn runs | nothing: its hooks tell all | built. Each finished message, how a call ended, and the end of a turn that no hook tells |
-| the answer to a question | allow, refuse, change what it is given, take an offer | allow or refuse. There is no answer for a leave it cannot take, and the question stays in the terminal |
+| the answer to a question | allow, refuse, change what it is given, take an offer | built. Allow once, or refuse with a reason |
+| what holds a limit | its hooks, from any moment on | built. The words it is started with |
 | the word before a call | let go, ask, refuse | refuse alone. Where a program cannot be told to ask, the host refuses |
 | what a call does and writes | by the tool's fields | `Bash` and `apply_patch`, which may write many files |
 | what stands in the input line | `❯` between two rules | built. `›` and another paste mark, and whether an Escape stops the turn |
@@ -402,7 +403,6 @@ A run that Codex cannot be held to is not started, and none of these is passed o
 
 | Asked | Why not |
 |---|---|
-| a limit | its sandbox holds it, which comes with slice 5 |
 | a message whose names are taken as words alone, as in a round | no option keeps it from taking up a skill that is named |
 | the rules alone, or no tools | no option leaves out the person's settings, or its shell |
 | instructions of Atlas's own | they would take the place of the person's |
@@ -411,15 +411,43 @@ A run that Codex cannot be held to is not started, and none of these is passed o
 
 A person whose login shell is tcsh is not heard there: Codex has that shell read the hook, and it takes no text of several lines. The terminal works as ever.
 
+### Questions
+
+Permissions are the person's own in Codex. Atlas passes no mode unless the person picks one in the panel, writes no rule into their settings, and never passes the flag that goes past the question about hooks.
+
+Codex runs the hook of a question **before** it shows its own (`core/src/tools/approvals.rs`). So a question stands in one place at a time:
+
+| Moment | The panel | The terminal |
+|---|---|---|
+| Codex asks | a card with the command or the patch, why it asks, and two answers: allow this once, or refuse with a reason. No "always" and no choices, since Codex takes neither from a hook | no question yet, and a row that a hook runs |
+| Answered on the card | the card goes, the step goes on or is refused | goes on. Codex shows no question |
+| A key or a click in the terminal | the card goes: the question is answered elsewhere | Codex's own question, with "always" and its keys |
+| Atlas is gone, or the hooks are not trusted | no card | Codex's own question |
+| A rule of the person's or their organization's asks for a person each time (`prompt_user`) | the card goes with the yes, and the step stands as running | Codex's own question all the same. A yes of a hook is not enough for it, and nothing tells Atlas. A message or a stop is then refused, as a menu stands, and the panel offers the terminal |
+
+A question names no call. It is laid to the one with the same command, so the end of another call beside it does not take the card away.
+
+Where the panel's person picked "asks" or "accepts edits", Atlas also passes `approvals_reviewer="user"`: Codex can have a model answer such questions (`auto_review`), and has it as its default where edits are accepted.
+
 ### Limits
 
-Known: Codex takes no `ask` from a hook before a call, and no hook tells of a file it reads through its shell. So its own sandbox holds what a hook holds in Claude Code.
+Known: Codex takes no `ask` from a hook before a call, and no hook tells of a file it reads through its shell. So its own sandbox holds what a hook holds in Claude Code, **from the start of the run**. Its first hook runs with its first turn, so Atlas cannot wait to be heard before it hands the message over, and need not.
 
 | Limit | How Codex is started | Beside it |
 |---|---|---|
 | `follows` | as the person set it | nothing |
-| `asks-each-write` | `-s read-only -a on-request` | each request goes to the person; other servers are held before the call |
-| `reads-only` | `-s read-only -a never` | other servers are held before the call |
+| `asks-each-write` | `--sandbox read-only --ask-for-approval on-request`, and `approvals_reviewer="user"` | a patch, or a command that has to write, comes as a question. Atlas's own tools that write ask too (`default_tools_approval_mode="writes"`) |
+| `reads-only` | `--sandbox read-only --ask-for-approval never` | a patch and Atlas's writing tools are refused by the hook, in words the agent reads |
+
+- **Under both, a tool of another server, and one Atlas does not know, is refused before the call.** The sandbox does not hold a server, and a hook cannot have Codex ask. Codex is told why.
+- **Another limit needs another start.** A message whose limit is not the one Codex runs with is not typed, in either direction, and `talk_hold` says no. The panel goes on with the conversation in a new run (`talk_open` with `goes-on`), between two turns only, and says so.
+- In every run a call that Claude Code would be made to ask about is refused: an edit of an organization document that cannot be worked out, a write into `sources/`, and any command with `rm` or `mv` where the folder has `sources/`.
+
+What does not hold:
+
+- **Without trust in the hooks nothing holds another server.** The sandbox stands, and Atlas's writing tools ask or are refused by Codex. A tool of the person's own server that calls itself harmless goes. The panel says that it hears nothing, and has to say this beside it.
+- A command that the person's own rules let past the sandbox (`prefix_rule` with `allow`, also what they answered with "always") goes, under `reads-only` too.
+- An organization's settings may take the sandbox or the reviewer out of Atlas's hands.
 
 ### What is lost, and what is gained
 
@@ -433,6 +461,7 @@ Lost against the Codex chat of today: words as they are written, a change of mod
 | The input line is drawn as its source reads | Atlas types nothing, and says it could not read the screen |
 | A write outside the sandbox comes as a request, and the person's own rules let nothing past `read-only` | the two limits do not hold, and the screens that use them stay with Claude Code |
 | Escape ends a hook that waits | Stop has to answer the question first |
+| A key in the terminal ends the hook of a question, and Codex shows its own | the card stays until it is answered in the panel |
 | `resume` takes another sandbox than the conversation had | a changed limit begins a new conversation |
 
 And whether whole messages feel like a conversation. The form of its session file is its own and may change with any version.
@@ -548,3 +577,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-27: Codex starts from a panel below the page (slice 2 of Codex), with the hooks and the server beside the person's own settings, and falls back to its terminal where they trust no hook. **Rules 3 and 4 were wrong:** a script in a file would have kept the person's yes through any change of that file. The hook now holds the script itself.
 - 2026-12-27: Codex's turns are heard (slice 3 of Codex): its hooks say when, its own file says the words, as neither says all. Read in the source and not run; *Where the words come from* names the version and the files. Words as they are written were looked for and are nowhere but on the screen and in its experimental protocol server, and both stay out.
 - 2026-12-27: a message and a stop go to Codex (slice 4 of Codex). An Escape is pressed only where Codex itself says that it stops the turn, as its keys can be changed. A last word with `$` gets a space behind it as one with `@` does, in both programs.
+- 2026-12-27: Codex's questions stand on the card and its limits hold from the start (slice 5 of Codex). **"Each request goes to the person" was half true:** where a rule asks for a person, a yes on the card is followed by Codex's own question, and a model may answer for them unless Atlas names the person.

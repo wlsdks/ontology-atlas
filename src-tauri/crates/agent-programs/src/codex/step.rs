@@ -89,7 +89,7 @@ pub(super) fn name_of_a_call(server: &str, tool: &str) -> String {
 }
 
 /// Codex writes `_` for each sign that is no letter and no digit.
-fn plain(name: &str) -> String {
+pub(super) fn plain(name: &str) -> String {
     let is_plain = |letter: char| letter.is_ascii_alphanumeric() || letter == '_';
     let letters = name.chars();
     letters

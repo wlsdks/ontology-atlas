@@ -1,11 +1,11 @@
 //! A message and a stop from Atlas in Codex's own terminal, against the stand-in of `codex.pl`.
 
-use agent_talk::Ended;
+use agent_talk::{Ended, TurnLimit};
 use serde_json::json;
 use turn_engine::{LineBody, SentState, StopState, TalkStanding, TalkView};
 
 use super::codex::{of_codex, panel, reported};
-use super::ruled::Panel;
+use super::ruled::{LeavesAll, Panel};
 use super::*;
 use crate::{NotTyped, OwnMessage, Sent};
 
@@ -17,6 +17,10 @@ struct Scene {
 
 impl Scene {
     fn resting() -> Self {
+        Self::of(of_codex("look"))
+    }
+
+    fn of(asked: RuledRun) -> Self {
         let panel = panel("/bin/zsh");
         fs::write(panel.home().join("answers"), "trust").unwrap();
         fs::write(panel.home().join("draws"), "").unwrap();
@@ -27,7 +31,7 @@ impl Scene {
             reported("UserPromptSubmit", &first),
             reported("Stop", &over),
         ]);
-        let id = panel.open(of_codex("look"));
+        let id = panel.open(asked);
         let screen = panel.desk.watch(&id);
         panel.told("draws-now");
         let scene = Self { panel, id, screen };
@@ -173,4 +177,29 @@ fn words_that_the_person_began_hold_a_message_back() {
     thread::sleep(Duration::from_millis(600));
     assert_eq!(scene.send("whole"), Err(NotTyped::HalfTyped));
     assert!(scene.did().is_empty());
+}
+
+/// Its sandbox stays as it was started, so the panel has to begin it again for another limit.
+#[test]
+fn a_message_with_another_limit_than_codex_runs_with_is_not_typed() {
+    let mut asked = of_codex("look");
+    asked.judge = Some(Arc::new(LeavesAll));
+    let scene = Scene::of(asked);
+    let send = |limit| {
+        let message = OwnMessage::new(Uuid::new_v4(), "go on").unwrap();
+        let sent = scene
+            .panel
+            .desk
+            .terminals
+            .send(&scene.id, &message.held_to(limit));
+        sent.unwrap()
+    };
+    let why = agent_talk::WhyNotEntered::NothingHolds;
+    for limit in [TurnLimit::AsksEachWrite, TurnLimit::ReadsOnly] {
+        assert_eq!(send(limit), Sent::NotEntered(why));
+        assert!(!scene.panel.desk.terminals.hold(&scene.id, limit));
+    }
+    assert_eq!(send(TurnLimit::Follows), Sent::Entered);
+    scene.is_said_back("go on");
+    assert_eq!(scene.did(), ["entered go on"]);
 }

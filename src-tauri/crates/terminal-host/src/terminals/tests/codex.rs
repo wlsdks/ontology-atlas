@@ -152,8 +152,10 @@ fn a_run_that_codex_cannot_be_held_to_is_not_started() {
         of(&|run| run.settings = Settings::TheRulesAlone),
         of(&|run| run.tools = crate::Tools::None),
         of(&|run| run.attaches = crate::Attaches::Nothing),
-        of(&|run| run.limit = TurnLimit::ReadsOnly),
-        of(&|run| run.limit_of_talk = TurnLimit::AsksEachWrite),
+        of(&|run| {
+            run.limit = TurnLimit::ReadsOnly;
+            run.atlas_server = Some("a'b".into());
+        }),
         of(&|run| run.instructions = Some("Be brief.".into())),
         of(&|run| run.rules = Arc::new(|_| json!({ "a": 1 }).as_object().cloned())),
         of(&|run| drop(run.servers.0.insert("a".into(), secret.clone()))),
@@ -182,6 +184,105 @@ fn a_word_that_opens_another_codex_and_a_conversation_it_forgot_are_told() {
     forgot.open(asked);
     until("why", || forgot.not_begun().is_some(), String::new);
     assert_eq!(forgot.not_begun(), Some(WhyNotBegun::DidNotGoOn));
+}
+
+/// Codex tells nothing before its first turn, so its own sandbox holds the limit and the message goes with it.
+#[test]
+fn a_limit_is_held_by_the_sandbox_codex_is_started_with() {
+    const ASKS: [&str; 5] = [
+        "--sandbox",
+        "read-only",
+        "--ask-for-approval",
+        "on-request",
+        r#"--config=approvals_reviewer="user""#,
+    ];
+    const READS: [&str; 4] = ["--sandbox", "read-only", "--ask-for-approval", "never"];
+    const WRITES_ASK: &str =
+        r#"--config=mcp_servers.atlas-k3.default_tools_approval_mode="writes""#;
+    use crate::Mode::{Asks, Auto, Plans, ThePersons};
+    use TurnLimit::{AsksEachWrite, Follows, ReadsOnly};
+    for (of_message, of_talk, mode, words) in [
+        (ReadsOnly, Follows, Auto, &READS[..]),
+        (Follows, ReadsOnly, ThePersons, &READS),
+        (Follows, AsksEachWrite, Auto, &ASKS),
+        (AsksEachWrite, Follows, Plans, &READS),
+        (ReadsOnly, Follows, Asks, &READS),
+        (Follows, Follows, Asks, &ASKS),
+        (Follows, Follows, ThePersons, &[]),
+    ] {
+        let panel = panel("/bin/zsh");
+        let mut asked = of_codex("look");
+        (asked.limit, asked.limit_of_talk, asked.mode) = (of_message, of_talk, mode);
+        asked.atlas_server = Some("atlas-k3".into());
+        panel.open(asked);
+        let seen = panel.seen();
+        let args = args(&seen);
+        assert!(
+            args.starts_with(words) && args.ends_with(&["--", "look"]),
+            "{args:?}"
+        );
+        let is_limited = of_message.max(of_talk) > Follows;
+        assert_eq!(args.contains(&WRITES_ASK), is_limited, "{args:?}");
+        let sandboxes = args.iter().filter(|one| **one == "--sandbox");
+        assert_eq!(sandboxes.count(), usize::from(!words.is_empty()));
+    }
+}
+
+#[test]
+fn a_question_of_codex_takes_yes_or_no_and_only_its_own_call_ends_it() {
+    let panel = panel("/bin/zsh");
+    fs::write(panel.home().join("answers"), "trust").unwrap();
+    let begins = |id: &str, command: &str| {
+        let call = json!({ "turn_id": "t1", "tool_name": "Bash", "tool_use_id": id, "tool_input": { "command": command } });
+        reported("PreToolUse", &call)
+    };
+    let ended = |id: &str, command: &str| {
+        let call = json!({ "turn_id": "t1", "tool_name": "Bash", "tool_use_id": id, "tool_input": { "command": command }, "tool_response": "" });
+        reported("PostToolUse", &call)
+    };
+    let asks = json!({
+        "turn_id": "t1", "tool_name": "Bash",
+        "tool_input": { "command": "touch a", "description": "Make the file" },
+    });
+    // It waits beside the other call, which ends first.
+    let mut question = reported("PermissionRequest", &asks);
+    question["beside"] = json!(true);
+    panel.reports(&[
+        reported(
+            "UserPromptSubmit",
+            &json!({ "turn_id": "t1", "prompt": "look" }),
+        ),
+        begins("c1", "touch a"),
+        begins("c2", "ls"),
+        question,
+        json!({ "waits_for": "asked" }),
+        ended("c2", "ls"),
+        json!({ "waits_for": "answered" }),
+        ended("c1", "touch a"),
+    ]);
+    panel.open(of_codex("look"));
+    let asked = || panel.heard.talk.lock().unwrap().view().asks.clone();
+    until("a question", || !asked().is_empty(), String::new);
+    fs::write(panel.home().join("asked"), "").unwrap();
+    panel.told("answer-3");
+    thread::sleep(Duration::from_millis(100));
+    let ask = asked().first().cloned().expect("it stands still");
+    assert!(ask.offers.is_empty() && ask.step.is_some());
+    let order = |leave| {
+        panel
+            .heard
+            .talk
+            .lock()
+            .unwrap()
+            .let_go(ask.id.as_str(), leave, ())
+    };
+    let Ok(order) = order(agent_talk::Leave::Once) else {
+        panic!("it fits")
+    };
+    assert_eq!(panel.desk.terminals.answer(order), crate::Arrived::Sent);
+    let answer: Value = serde_json::from_str(&panel.told("answer-beside")).unwrap();
+    let decision = &answer["hookSpecificOutput"]["decision"];
+    assert_eq!(*decision, json!({ "behavior": "allow" }));
 }
 
 /// As a task opens one: by the word, with the hooks beside it where the word is Codex itself.

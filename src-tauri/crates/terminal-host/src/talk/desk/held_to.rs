@@ -15,8 +15,7 @@ impl HookDoor {
     /// Holds the conversation to `limit` from here on, in the place of the one before. Says whether it does.
     pub(crate) fn hold(&self, limit: TurnLimit) -> bool {
         let mut door = locked(&self.door);
-        door.limits.hold(limit);
-        door.end.is_none() && door.mark_limits(&self.folder).is_ok()
+        door.limits.hold(limit) && door.end.is_none() && door.mark_limits(&self.folder).is_ok()
     }
 }
 
