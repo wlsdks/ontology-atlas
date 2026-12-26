@@ -41,11 +41,8 @@ export type AcpEvent =
       id: string;
       text: string;
       /**
-       * What `auto-allowed` allowed (the vault-relative path the screen judged), or what
-       * `applied-without-review` let through under the write rules (a file or tool name), or what
-       * `auto-refused` refused, or what `question-withdrawn` had asked to do, or what
-       * `stopped-after-allow` was allowed to do, or the file that `written-not-fitting` wrote,
-       * or what a failed step said of its failure.
+       * What `auto-refused` refused, or what `stopped-after-allow` was allowed to do, or the file that
+       * `written-not-fitting` wrote, or what a failed step said of its failure.
        */
       detail?: string;
       /** Why `auto-refused` refused, when a rule of its own did, or what does not fit in a file that was written; the screen puts it in words. */
@@ -72,7 +69,7 @@ export type AcpSessionStatus =
 let eventSeq = 0;
 export const nextEventId = () => `acp-evt-${(eventSeq += 1)}`;
 
-const WORK_NOTICES: ReadonlySet<string> = new Set(['applied-without-review', 'auto-allowed', 'stopped-after-allow']);
+const WORK_NOTICES: ReadonlySet<string> = new Set(['stopped-after-allow']);
 
 /** Whether a row shows that the agent answered or was let do something: a turn with one is not "stopped before the answer". */
 export function isWorkRow(event: { kind: AcpEvent['kind']; text?: string }): boolean {

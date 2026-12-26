@@ -296,12 +296,6 @@
     "files": "Read {count, plural, one {# file} other {# files}}",
     "andMore": "{path} and {count} more"
   },
-  "wikiRule": {
-    "writes": "Only wiki pages are saved without asking",
-    "askFirst": "Ask me first",
-    "asks": "From the next page on, you are asked before saving",
-    "writeAgain": "Save without asking"
-  },
   "sentRequest": "See what was sent",
   "firstMapRequest": "Read the code and build the first map",
   "seatedDetail": "{lines, plural, one {# instruction added by this screen} other {# instructions added by this screen}}",
@@ -423,31 +417,14 @@
   "notice": {
     "turnFailed": "The answer failed before it finished. What you see is everything that arrived.",
     "turnCutOff": "The answer was cut off before it finished. What you see is everything that arrived.",
-    "gateOff": "In this conversation Atlas cannot ask you before a file outside this folder is accessed. The agent follows the settings you gave it directly.",
-    "replayCutShort": "Only part of this conversation came back. The agent starts again from here and does not remember what is above.",
-    "profileModeMoved": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits.",
-    "profileModeMovedServerGate": "The agent moved this conversation into {mode}, a locally configured permission profile. Atlas has not verified whether it asks before file edits. Changes made through Atlas tools still follow Atlas’s write rules.",
     "modeMoved": "The agent moved this conversation {known, select, yes {from {from} to {mode}} other {into {mode}}}, a mode that accepts file edits without asking you first.",
-    "modeMovedServerGate": "The agent moved this conversation {known, select, yes {from {from} to {mode}} other {into {mode}}}, a mode that accepts file edits without asking you first. Changes made through Atlas tools still follow Atlas’s write rules.",
-    "autoAllowed": "{detail} was written without asking: it matches the wiki page format.",
     "autoRefused": "Denied without asking · {detail}. It is outside what this conversation may do.",
     "autoRefusedFor": "Denied without asking · {detail}. {reason}.",
     "onlyOrganization": "In this request the agent may write only in the organization folder",
     "onlyDeliverables": "In this request the agent may write only in the deliverables folder, in a file named by date and kind",
-    "appliedWithoutReview": "Applied without review: {target}",
-    "appliedWithoutReviewCount": "{count, plural, one {# file applied without review} other {# files applied without review}}",
-    "questionWithdrawn": "The agent took this question back: {target}. Nothing was allowed.",
     "stoppedAfterAllow": "Allowed just before the stop: {target}. It may have been written.",
     "stoppedAfterAllowRun": "Allowed just before the stop: {target}. It may have run.",
-    "modeMovedAsking": "The agent moved this conversation from {from} to {mode}.",
-    "modeMovedUnchecked": "The agent moved this conversation from {from} to {mode}. Atlas has not checked whether that mode asks before the agent writes.",
-    "allowTakenBack": "“Ask before every write” is on, so Atlas stopped the agent, which could have written without asking. It starts again with your message and then asks before every write, except commands that the project's own agent settings allow.",
-    "modeSettingBack": "“Ask before every write” is on, so Atlas is asking the agent to leave {from}.",
-    "modeSetBack": "“Ask before every write” is on, so Atlas moved the agent from {from} to {mode}, where it asks first.",
-    "modeStopped": "“Ask before every write” is on, but the agent did not leave {from}, so Atlas stopped it. Files may have been written without asking you.",
-    "modeNotSetBack": "“Ask before every write” is on, but the agent did not leave {from}. It may write without asking you.",
-    "undoNotReady": "Undo is not ready for this conversation, so each write asks first.",
-    "unstatedChange": "Atlas refused this request because it could not tell what it would change. Ask the agent to check what is there now and try again."
+    "allowTakenBack": "“Ask before every write” is on, so Atlas stopped the agent, which could have written without asking. It starts again with your message and then asks before every write, except commands that the project's own agent settings allow."
   },
   "suggest": {
     "heading": "Next steps · a press sends it to the agent",
