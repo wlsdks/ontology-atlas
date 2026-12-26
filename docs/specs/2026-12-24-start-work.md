@@ -480,4 +480,4 @@ Built below the page. No screen shows it yet, and Start asks for no report until
 - 2026-12-26: an independent security review of what came of a task was mended. The mask is a window behind a secret's name in place
   of one shape after another. Of 169 written forms of a secret 111 were kept readable before and none after, while one form more, a name with a space after each letter, still shows; of 269 sentences
   of this repository none was changed before and two are now. The forms were written by whoever wrote the mask: of those
-  written before it was run on them, 8 in 107 still showed at the first try, so the next unknown form may show too.
+  written before it was run on them, 8 in 104 still showed at the first try, so the next unknown form may show too.

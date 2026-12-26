@@ -136,24 +136,27 @@ fn what_came_of_a_task_is_told_until_the_person_put_it_away() {
 
     assert_eq!(desk.settles(&came, "read").as_deref(), Ok("done"));
     assert_eq!(desk.came().unwrap()["settled"], "read");
-    assert_eq!(desk.settles(&came, "put-away").as_deref(), Ok("done"));
-    assert_eq!(desk.came().unwrap()["settled"], "put-away");
+    assert_eq!(came["lastEnded"], json!(null), "nothing came behind it");
 
     desk.tells(&[asked("and the page?"), answered("It is fixed too.")]);
     until("a later turn", || {
-        desk.came().unwrap()["since"] == "went-on"
+        !desk.came().unwrap()["lastEnded"].is_null()
     });
-    assert_eq!(desk.came().unwrap()["id"], came["id"], "the report stands");
-    desk.tells(&[asked("again"), answered(REPORT_OF_LITTLE)]);
-    until("another report", || {
+    let behind = desk.came().unwrap();
+    assert_eq!(behind["id"], came["id"], "the report stands");
+    assert_eq!(behind["since"], "went-on");
+    assert_eq!(behind["lastEnded"]["how"], came["how"]);
+
+    assert_eq!(desk.settles(&came, "put-away").as_deref(), Ok("done"));
+    assert_eq!(desk.came().unwrap()["settled"], "put-away");
+    desk.tells(&[asked("thanks"), answered("Glad to help.")]);
+    until("words in place of a report that was put away", || {
         desk.came().unwrap()["id"] != came["id"]
     });
     let no_such = Err("task-end-settle-no-such-end");
     assert_eq!(desk.settles(&came, "read"), no_such);
     assert_eq!(desk.came().unwrap()["settled"], "not");
 }
-
-const REPORT_OF_LITTLE: &str = "Did:\n- Nothing\n\nNot checked:\n- None";
 
 #[test]
 fn an_agent_that_leaves_in_the_middle_is_told_apart_from_one_at_rest() {

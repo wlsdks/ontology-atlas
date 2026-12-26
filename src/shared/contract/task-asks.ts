@@ -176,6 +176,11 @@ given: Wanted | null, returned: KeptOutput | null, };
 export type KeptOutput = { text: string, shows: OutputShows, };
 
 /**
+ * Of a turn whose words do not stand, since a report stands before them.
+ */
+export type LastEnded = { at: Moment, how: HowItEnded, };
+
+/**
  * Where the agent keeps what it was allowed.
  */
 export type Lasts = "this-session" | "for-the-person-here" | "for-everybody-here" | "for-the-person-everywhere";
@@ -708,7 +713,12 @@ file: string, before: string, after: string, everywhere: boolean, others: Array<
  */
 file: string, text: string, others: Array<Field>, } | { "kind": "tool", name: string, fields: Array<Field>, } | { "kind": "plan", plan: string, } | { "kind": "choice", questions: Array<AskedQuestion>, };
 
-export type WhatCame = { id: EndId, at: Moment, how: HowItEnded, told: AgentTold, settled: Settled, since: Since, };
+export type WhatCame = { id: EndId, at: Moment, how: HowItEnded, told: AgentTold, settled: Settled, since: Since,
+/**
+ * How the newest turn ended, where the agent worked on behind this end. `None` where it did not,
+ * while that turn still runs, and where nothing told how it ended.
+ */
+lastEnded: LastEnded | null, };
 
 /**
  * Whether all of it is here. The agent's terminal has the rest.
