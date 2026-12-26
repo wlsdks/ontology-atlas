@@ -9,9 +9,11 @@ use granted_vault::begin_turn;
 
 mod receipts;
 #[cfg(test)]
+mod story_tests;
+#[cfg(test)]
 mod tests;
 
-pub use receipts::{RECEIPTS_VARIABLE, Receipt, ReceiptsFile};
+pub use receipts::{RECEIPTS_VARIABLE, Receipt, Receipts, ReceiptsFile};
 
 /// A folder that takes longer to read is not read before each write as well.
 const SLOW_SCAN: Duration = Duration::from_secs(1);
@@ -81,7 +83,7 @@ impl TurnKeeper {
     }
 
     pub fn may_have_written(&mut self, call: &str, may: CallMay) {
-        self.told.may_begin(call, may);
+        self.told.may_have_begun(call, may);
     }
 
     /// The agent's program or Atlas says so.
@@ -90,21 +92,21 @@ impl TurnKeeper {
     }
 
     /// `receipts` came since the last call that ended, whichever of them left them.
-    pub fn ended(
-        &mut self,
-        call: &str,
-        rewrote: Option<&Rewrote<'_>>,
-        receipts: impl IntoIterator<Item = Receipt>,
-    ) {
+    pub fn ended(&mut self, call: &str, rewrote: Option<&Rewrote<'_>>, receipts: Receipts) {
         let rewrote = rewrote.and_then(|rewrote| self.kept(rewrote));
-        let receipts = receipts.into_iter();
-        self.told.receipts(receipts.map(|receipt| Replaced {
+        self.has_receipts(receipts);
+        self.told.ended(call, rewrote);
+        self.look_if_it_is_quick();
+    }
+
+    /// They may come behind the last call that ended, or of one whose end nobody told of.
+    pub fn has_receipts(&mut self, receipts: Receipts) {
+        let written = receipts.written.into_iter().map(|receipt| Replaced {
             path: receipt.path,
             before: receipt.before,
             after: receipt.after,
-        }));
-        self.told.ended(call, rewrote);
-        self.look_if_it_is_quick();
+        });
+        self.told.receipts(written, receipts.finished_calls);
     }
 
     pub fn ended_unheard(&mut self) {

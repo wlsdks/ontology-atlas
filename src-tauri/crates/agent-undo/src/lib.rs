@@ -22,7 +22,7 @@ pub use held_back::HeldBack;
 pub use told_turn::{CallMay, LeftRunning, Replaced, ToldTurn, WhyCannotTell};
 pub use undo_error::UndoError;
 pub use undo_store::{
-    CannotTell, ChangedFile, ChangedGroup, ConversationChanges, EveryMark, FileChange,
+    CannotTell, ChangedFile, ChangedGroup, ConversationChanges, EndsTurns, EveryMark, FileChange,
     KEEP_COPY_BYTES, KEEP_RECORDS_FOR_DAYS, MarkedBy, MarkedStore, RefusedFile, RefusedGroup,
     ShownText, TurnBegun, UndoOutcome, UndoStore,
 };

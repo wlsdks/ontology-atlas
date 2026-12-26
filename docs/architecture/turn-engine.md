@@ -99,7 +99,7 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
   (`task_asks/panel_keeps.rs` over `vault-archives`, `turn_keeper.rs`). What nobody limits is left to the agent. A
   change is the turn's only where a tool's own word or a receipt of Atlas's server names its text before and after;
   `agent-undo`'s `Whose` has a third answer beside that and "somebody else's", and every doubt is that one. No time
-  decides.
+  decides, and no order of ends: a file is judged once no call that was given it can say more (`undo_store/whose.rs`).
 - **A limit holds before the message it is for is typed** (`talk/desk/limits.rs`). While one holds, a file stands in the
   run's folder and a hook that gets no answer refuses. A message with a limit goes only to an agent that was heard.
 - **An agent that has nothing to do gives its terminal back** (`task_asks/talks/of_panels.rs`). `Talk::is_at_rest` says

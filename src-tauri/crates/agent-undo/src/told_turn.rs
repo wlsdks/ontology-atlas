@@ -54,14 +54,25 @@ pub enum WhyCannotTell {
 pub struct ToldTurn {
     calls: BTreeMap<String, Call>,
     /// Since the last look, in the order in which their calls ended.
-    replaced: Vec<Replaced>,
+    writes: Vec<ToldWrite>,
+    /// Calls of Atlas's own server that it finished, and of which nobody told that they ended.
+    finished_by_the_server: usize,
     is_heard_in_part: bool,
+    is_over: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Call {
     may: CallMay,
     state: CallState,
+    began: Began,
+}
+
+/// Whether what a call wrote can stand already in the copy with which the turn begins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Began {
+    AfterTheCopy,
+    PerhapsBefore,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -71,9 +82,15 @@ enum CallState {
     SaidNothing,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ToldWrite {
+    pub(crate) replaced: Replaced,
+    pub(crate) began: Began,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Whose {
-    /// The agent's from `since` on. Where that is not what the last look found, `before_it` says who wrote it.
+    /// The agent's from `since` on. Where that is not what stood before, `before_it` says who wrote it.
     TheAgents {
         since: Option<String>,
         before_it: NotTheAgents,
@@ -89,8 +106,18 @@ pub(crate) enum NotTheAgents {
 
 impl ToldTurn {
     pub fn may_begin(&mut self, call: &str, may: CallMay) {
+        self.begins(call, may, Began::AfterTheCopy);
+    }
+
+    /// Nobody could make it wait for the copy.
+    pub fn may_have_begun(&mut self, call: &str, may: CallMay) {
+        self.begins(call, may, Began::PerhapsBefore);
+    }
+
+    fn begins(&mut self, call: &str, may: CallMay, began: Began) {
         let state = CallState::NotEnded;
-        self.calls.insert(call.to_owned(), Call { may, state });
+        let call_told = Call { may, state, began };
+        self.calls.insert(call.to_owned(), call_told);
     }
 
     /// It was refused, so it changed nothing.
@@ -100,35 +127,61 @@ impl ToldTurn {
 
     /// With what the one file that it was given held before and holds now, where that is known.
     pub fn ended(&mut self, call: &str, replaced: Option<Replaced>) {
-        let state = match replaced {
+        let Some(ended) = self.calls.get_mut(call) else {
+            self.is_heard_in_part = true;
+            return;
+        };
+        ended.state = match replaced {
             Some(_) => CallState::SaidWhatItWrote,
             None => CallState::SaidNothing,
         };
-        match self.calls.get_mut(call) {
-            Some(Call {
-                may: CallMay::ChangeWithReceipts,
-                ..
-            }) => {
-                self.calls.remove(call);
-            }
-            Some(call) => call.state = state,
-            None => self.is_heard_in_part = true,
-        }
-        self.replaced.extend(replaced);
+        let began = ended.began;
+        self.writes
+            .extend(replaced.map(|replaced| ToldWrite { replaced, began }));
+        self.settle_what_the_server_finished();
     }
 
-    /// By Atlas's own tools, in their order.
-    pub fn receipts(&mut self, receipts: impl IntoIterator<Item = Replaced>) {
-        self.replaced.extend(receipts);
+    /// By Atlas's own tools, in their order, and how many of their calls the server finished: each of those
+    /// left a receipt for all that it wrote.
+    pub fn receipts(&mut self, receipts: impl IntoIterator<Item = Replaced>, finished: usize) {
+        let mut of_the_server = self.calls.values().filter(|call| call.leaves_receipts());
+        let began = if of_the_server.all(|call| call.began == Began::AfterTheCopy) {
+            Began::AfterTheCopy
+        } else {
+            Began::PerhapsBefore
+        };
+        let receipts = receipts.into_iter();
+        self.writes
+            .extend(receipts.map(|replaced| ToldWrite { replaced, began }));
+        self.finished_by_the_server += finished;
+        self.settle_what_the_server_finished();
+    }
+
+    /// The server does not say which call it finished, so one that ended stays in doubt for as long as fewer
+    /// were finished than ended.
+    fn settle_what_the_server_finished(&mut self) {
+        let finished = &mut self.finished_by_the_server;
+        self.calls.retain(|_, call| {
+            let is_settled =
+                *finished > 0 && call.leaves_receipts() && call.state != CallState::NotEnded;
+            *finished -= usize::from(is_settled);
+            !is_settled
+        });
     }
 
     pub fn missed_something(&mut self) {
         self.is_heard_in_part = true;
     }
 
-    /// A look recorded what they prove. Kept longer, one could prove what somebody wrote again since.
+    /// Nothing more will be told of it.
+    pub(crate) fn at_its_end(mut self) -> Self {
+        self.is_over = true;
+        self
+    }
+
+    /// The store has them now. Kept longer, one could prove what somebody wrote again since.
     pub fn is_looked_at(&mut self) {
-        self.replaced.clear();
+        self.writes.clear();
     }
 
     /// What of it the next turn has to know: `goes_on` are the calls that run still.
@@ -140,6 +193,9 @@ impl ToldTurn {
                 || programs == LeftRunning::Perhaps
                     && matches!(call.may, CallMay::RunACommand | CallMay::ChangeUntold)
         });
+        for call in calls.values_mut() {
+            call.began = Began::PerhapsBefore;
+        }
         Self {
             calls,
             ..Self::default()
@@ -148,40 +204,76 @@ impl ToldTurn {
 
     /// `self` was told first, and the look for it failed.
     pub(crate) fn then(self, later: Self) -> Self {
-        let mut replaced = self.replaced;
-        replaced.extend(later.replaced);
+        let mut writes = self.writes;
+        writes.extend(later.writes);
         Self {
-            calls: later.calls,
-            replaced,
-            is_heard_in_part: self.is_heard_in_part || later.is_heard_in_part,
-        }
-    }
-
-    pub(crate) fn proves(&self, file: &GroupFile) -> bool {
-        matches!(self.whose(file), Whose::TheAgents { .. })
-    }
-
-    pub(crate) fn whose(&self, file: &GroupFile) -> Whose {
-        let path = folded_name(&file.path);
-        let writes: Vec<&Replaced> = (self.replaced.iter())
-            .filter(|one| folded_name(&one.path) == path)
-            .collect();
-        match start_of(&writes, file) {
-            Some(start) => Whose::TheAgents {
-                since: start.text,
-                before_it: if start.is_over_an_earlier_write {
-                    NotTheAgents::CannotTell(WhyCannotTell::OverTheAgents)
-                } else {
-                    self.can_be_of(None)
-                },
+            // The end of a turn that nobody told of knows none.
+            calls: if later.calls.is_empty() {
+                self.calls
+            } else {
+                later.calls
             },
-            None => Whose::Not(self.can_be_of(Some(&path))),
+            writes,
+            finished_by_the_server: later.finished_by_the_server,
+            is_heard_in_part: self.is_heard_in_part || later.is_heard_in_part,
+            is_over: later.is_over,
         }
     }
 
-    /// Whose a change is that no text proves, by the calls that can have made it. With a `file`, by those
-    /// it was given to as well.
-    fn can_be_of(&self, file: Option<&str>) -> NotTheAgents {
+    pub(crate) const fn is_the_end(&self) -> bool {
+        self.is_over
+    }
+
+    pub(crate) fn writes(&self) -> &[ToldWrite] {
+        &self.writes
+    }
+
+    /// Whether a call that may have written the file goes on: what it says of that is still to come.
+    pub(crate) fn may_say_more_of(&self, path: &str) -> bool {
+        let path = folded_name(path);
+        let mut calls = self.calls.values();
+        !self.is_over
+            && calls.any(|call| {
+                call.state == CallState::NotEnded
+                    && match &call.may {
+                        CallMay::ChangeWithReceipts => true,
+                        CallMay::ChangeFile { path: given } => folded_name(given) == path,
+                        CallMay::RunACommand | CallMay::ChangeUntold => false,
+                    }
+            })
+    }
+
+    /// Why nobody can tell yet.
+    pub(crate) fn why_it_is_open(&self, path: &str) -> WhyCannotTell {
+        match self.can_be_of(path, |_| true) {
+            NotTheAgents::CannotTell(why) => why,
+            NotTheAgents::Others => WhyCannotTell::ToolWithoutProof,
+        }
+    }
+
+    /// `writes` are those of the file, in the order in which their calls ended.
+    pub(crate) fn whose(&self, file: &GroupFile, writes: &[ToldWrite]) -> Whose {
+        let writes: Vec<&Replaced> = (writes.iter().map(|write| &write.replaced))
+            .filter(|one| one.before != one.after)
+            .collect();
+        let Some(start) = start_of(&writes, file.after.as_deref()) else {
+            return Whose::Not(self.can_be_of(&file.path, |_| true));
+        };
+        Whose::TheAgents {
+            since: start.text.map(str::to_owned),
+            before_it: if start.is_over_an_earlier_write {
+                NotTheAgents::CannotTell(WhyCannotTell::OverTheAgents)
+            } else {
+                // What the others wrote is known, and is none of it.
+                self.can_be_of(&file.path, |state| state != CallState::SaidWhatItWrote)
+            },
+        }
+    }
+
+    /// Whose a change of the file is that no text proves, by the calls that can have made it. Of those that
+    /// were given the file, the ones that `is_asked`.
+    fn can_be_of(&self, path: &str, is_asked: impl Fn(CallState) -> bool) -> NotTheAgents {
+        let path = folded_name(path);
         let mut given = BTreeSet::new();
         let mut is_since_a_command = false;
         let mut is_since_an_untold_tool = false;
@@ -191,8 +283,8 @@ impl ToldTurn {
                 CallMay::ChangeUntold | CallMay::ChangeWithReceipts => {
                     is_since_an_untold_tool = true;
                 }
-                CallMay::ChangeFile { path } => {
-                    if file == Some(folded_name(path).as_str()) {
+                CallMay::ChangeFile { path: of_the_call } => {
+                    if folded_name(of_the_call) == path && is_asked(call.state) {
                         given.insert(call.state);
                     }
                 }
@@ -213,31 +305,77 @@ impl ToldTurn {
     }
 }
 
+impl Call {
+    fn leaves_receipts(&self) -> bool {
+        self.may == CallMay::ChangeWithReceipts
+    }
+}
+
 /// The text on which the agent's part of a change began.
-struct Start {
-    text: Option<String>,
+struct Start<'a> {
+    text: Option<&'a str>,
     /// A tool wrote the file before that as well, and what it left is not that text.
     is_over_an_earlier_write: bool,
 }
 
-/// Back from what stands, through each write that left it, to the text that no tool wrote. `writes` are those
-/// of the file, in their order.
-fn start_of(writes: &[&Replaced], file: &GroupFile) -> Option<Start> {
-    let mut earlier = writes;
-    let mut stands = &file.after;
-    let mut text = None;
-    while let Some(last) = earlier.iter().rposition(|one| one.after == *stands) {
-        let (before_it, from_it) = earlier.split_at(last);
-        stands = &from_it.first()?.before;
-        text = Some(stands);
-        earlier = before_it;
-        if *stands == file.before {
-            break;
+/// Back from what stands, through each write that left it, to the text that no tool wrote. `None` where no
+/// write of a tool left what stands, or all of them together come back to it.
+fn start_of<'a>(writes: &[&'a Replaced], stands: Option<&'a str>) -> Option<Start<'a>> {
+    let start = start_of_all(writes, stands);
+    let start = start.or_else(|| start_in_their_order(writes, stands));
+    start.filter(|start| start.text != stands)
+}
+
+/// Where the writes, each of them once, lead in one line to what stands: then nobody else wrote in between,
+/// whichever of their calls ended first.
+fn start_of_all<'a>(writes: &[&'a Replaced], stands: Option<&'a str>) -> Option<Start<'a>> {
+    let mut left_less_found = BTreeMap::<Option<&str>, isize>::new();
+    for one in writes {
+        *left_less_found.entry(one.before.as_deref()).or_default() += 1;
+        *left_less_found.entry(one.after.as_deref()).or_default() -= 1;
+    }
+    left_less_found.retain(|_, more| *more != 0);
+    let start = if left_less_found.is_empty() {
+        stands
+    } else {
+        let (start, _) = left_less_found.iter().find(|(_, more)| **more == 1)?;
+        let is_one_line = left_less_found.len() == 2 && left_less_found.get(&stands) == Some(&-1);
+        is_one_line.then_some(*start)?
+    };
+    let mut reached = BTreeSet::from([start]);
+    let mut apart: Vec<&Replaced> = writes.to_vec();
+    while !apart.is_empty() {
+        let known = apart.len();
+        apart.retain(|one| {
+            let is_reached = reached.contains(&one.before.as_deref());
+            if is_reached {
+                reached.insert(one.after.as_deref());
+            }
+            !is_reached
+        });
+        if apart.len() == known {
+            return None;
         }
     }
-    Some(Start {
-        is_over_an_earlier_write: *text? != file.before && !earlier.is_empty(),
-        text: text?.clone(),
+    (!writes.is_empty()).then_some(Start {
+        text: start,
+        is_over_an_earlier_write: false,
+    })
+}
+
+fn start_in_their_order<'a>(writes: &[&'a Replaced], stands: Option<&'a str>) -> Option<Start<'a>> {
+    let mut text = None;
+    let mut is_over_an_earlier_write = false;
+    for one in writes.iter().rev() {
+        if one.after.as_deref() == text.unwrap_or(stands) {
+            text = Some(one.before.as_deref());
+        } else {
+            is_over_an_earlier_write = true;
+        }
+    }
+    text.map(|text| Start {
+        text,
+        is_over_an_earlier_write,
     })
 }
 
@@ -319,13 +457,27 @@ mod tests {
                 ("1", "3"),
                 since("person", over),
             ),
+            // Two calls at once, whose ends came the other way round.
+            (&[("2", "3"), ("1", "2")], ("1", "3"), theirs("1")),
+            (&[("person", "2"), ("2", "1")], ("1", "1"), theirs("person")),
+            (
+                &[("1", "2"), ("person", "1"), ("1", "3")],
+                ("1", "3"),
+                since("person", over),
+            ),
+            (
+                &[("person", "2"), ("2", "person")],
+                ("1", "person"),
+                doubt(WhyCannotTell::OverTheAgents),
+            ),
             (
                 &[("1", "2")],
                 ("1", "person"),
                 doubt(WhyCannotTell::OverTheAgents),
             ),
         ] {
-            let whose = edits(steps).whose(&change(before, after));
+            let told = edits(steps);
+            let whose = told.whose(&change(before, after), told.writes());
             assert_eq!(whose, is, "{steps:?} of {before} to {after}");
         }
     }
@@ -334,27 +486,35 @@ mod tests {
     fn what_no_text_proves_is_a_doubt_from_the_first_call_on_that_can_have_made_it() {
         let file = change("1", "2");
         let mut told = ToldTurn::default();
-        assert_eq!(told.whose(&file), OTHERS);
+        assert_eq!(told.whose(&file, &[]), OTHERS);
         let path = "b.md".to_owned();
         told.may_begin("other file", CallMay::ChangeFile { path });
-        assert_eq!(told.whose(&file), OTHERS);
+        assert_eq!(told.whose(&file, &[]), OTHERS);
         for (may, why) in [
             (CallMay::ChangeUntold, WhyCannotTell::ToolWithoutProof),
             (CallMay::RunACommand, WhyCannotTell::SinceACommand),
         ] {
             told.may_begin("one", may);
-            assert_eq!(told.whose(&file), doubt(why));
+            assert_eq!(told.whose(&file, &[]), doubt(why));
             told.ended("one", None);
-            assert_eq!(told.whose(&file), doubt(why), "it may go on");
+            assert_eq!(told.whose(&file, &[]), doubt(why), "it may go on");
             told.never_ran("one");
-            assert_eq!(told.whose(&file), OTHERS);
+            assert_eq!(told.whose(&file, &[]), OTHERS);
         }
         told.may_begin("map", CallMay::ChangeWithReceipts);
-        assert_eq!(told.whose(&file), doubt(WhyCannotTell::ToolWithoutProof));
+        assert_eq!(
+            told.whose(&file, &[]),
+            doubt(WhyCannotTell::ToolWithoutProof)
+        );
         told.ended("map", None);
-        assert_eq!(told.whose(&file), OTHERS);
+        assert_eq!(
+            told.whose(&file, &[]),
+            doubt(WhyCannotTell::ToolWithoutProof)
+        );
+        told.receipts([], 1);
+        assert_eq!(told.whose(&file, &[]), OTHERS);
         told.ended("never told of", None);
-        assert_eq!(told.whose(&file), doubt(WhyCannotTell::NotHeard));
+        assert_eq!(told.whose(&file, &[]), doubt(WhyCannotTell::NotHeard));
     }
 
     #[test]
@@ -363,7 +523,7 @@ mod tests {
         told.may_begin("command", CallMay::RunACommand);
         let whose = |goes_on: &[String], programs| {
             let next = told.left_to_the_next(goes_on, programs);
-            next.whose(&change("1", "2"))
+            next.whose(&change("1", "2"), next.writes())
         };
         let since_a_command = || doubt(WhyCannotTell::SinceACommand);
         assert_eq!(whose(&[], LeftRunning::Nothing), OTHERS);

@@ -285,9 +285,9 @@ Atlas looks at the folder before a call that may write goes, and after it ended.
 | A tool of Atlas for the map | its receipt | its receipt |
 | A command, a tool of another server, a hook of the person's | nobody says | nobody says |
 
-The forms are those of Claude Code's [reference](https://code.claude.com/docs/en/agent-sdk/typescript). Where the person saved between the look and the write, the tool says which text it wrote over: Atlas keeps a copy, goes back to that text and calls what came before it theirs. A tool that does not say has the text that stood as its hook ran. One that says there was a text and not which (above about 10 MB), or tells it with other line ends than another text that stood there, leaves a doubt.
+The forms are those of Claude Code's [reference](https://code.claude.com/docs/en/agent-sdk/typescript). Where the person saved between the look and the write, the tool says which text it wrote over: Atlas keeps a copy, goes back to that text and calls what came before it theirs. A tool that does not say has the text that stood as its hook ran. One that says there was a text and not which (above about 10 MB), leaves a doubt. An answer tells a text without its byte order mark and with plain line ends. Atlas takes both from what an edit left; where the ends alone were changed around it, that is a doubt.
 
-**A receipt** is a line that Atlas's own server leaves for each file it wrote, with the hashes of its text before and after, in a file that only this run is given (`OATLAS_WRITE_RECEIPTS`). The agent is told nothing of it and reads no token more; without the variable the server writes none. A receipt proves only what the disk holds still. Whoever forges one is a program of the same account, which could write the note as well.
+**A receipt** is a line that Atlas's own server leaves for each file it wrote, with the hashes of its text before and after as the write itself read and left them, in a file that only this run is given (`OATLAS_WRITE_RECEIPTS`). The agent is told nothing of it and reads no token more; without the variable the server writes none. A receipt proves only what the disk holds still. Whoever forges one is a program of the same account, which could write the note as well.
 
 `why` says what kind of doubt it is:
 
@@ -299,7 +299,11 @@ The forms are those of Claude Code's [reference](https://code.claude.com/docs/en
 | `not-heard` | changed in a turn of which Atlas did not hear everything |
 | `null` | was listed by an earlier Atlas |
 
-A doubt is proven later where the call that made it ends later; then it goes to the turn. A program that a command left running is known of in the next turn where Claude Code says that something runs on. What the person saves in Atlas itself is known by its text and is never given back, whatever runs. An edit that Undo finds in its way after the turn joins the list at that press. The name of an entry holds both texts: once either is another, a press on the earlier one gives nothing back.
+**While a call that was given a file goes on, that file stays a question.** Atlas lists the change as a doubt and asks again at each look, from the text that stood as the question came up and with every write told of since. So two helpers on one file go back in one press whichever ends first. A doubt that came up with no such call open is never proven later: the agent may leave the same text again, and it would be the person's that is lost.
+
+A failed or stopped call proves nothing. A tool of the map leaves the turn's doubts only where the server's last line says that it finished the call (`{"finished":true}`). A person's text that a tool wrote over is listed even where the tool left the text of before. A page that loads again ends no turn of an agent that runs on.
+
+A program that a command left running is known of in the next turn where Claude Code says that something runs on. What the person saves in Atlas itself is known by its text and is never given back, whatever runs. An edit that Undo finds in its way after the turn joins the list at that press. The name of an entry holds both texts: once either is another, a press on the earlier one gives nothing back.
 
 **What it costs.** Whatever a command changed needs the second press: of eight turns in the tests of a panel that had files under the first press, four keep it (Write, Edit, the first map) and four lose it, all of them commands. How often that is in real turns is not counted.
 
@@ -307,6 +311,7 @@ A doubt is proven later where the call that made it ends later; then it goes to 
 - A Write puts its text over words that were saved after Claude Code read the file. Those words are lost by the Write itself. Where its answer does not name them, Undo goes back to the text before them.
 - A file is given back to the text of the last look, or to the one a tool names. What stood for a moment between two looks, and no tool names, has no copy.
 - What the person saves after a command stands in the list, though it is theirs.
+- Where the person saved with other line ends under a tool that left plain ones, nobody sees it, and the text goes back with plain ones.
 - What a command that an earlier turn started with `&` writes later is called somebody else's, where Claude Code does not say that it runs on. It is not taken back either way.
 - `sources/` has no undo behind a command: undo copies Markdown and the two binding files, no PDF, CSV or TXT.
 - A run on a fix is apart: its whole worktree is the agent's.
@@ -486,3 +491,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: Codex comes over the terminal as well ("Codex" above): whole messages are enough, a changed limit may start it again between two turns, and the person trusts Atlas's hooks in Codex itself. Read in its source and never run: what is known and what is inferred stand apart. Slice 1 is the seam alone.
 - 2026-12-26: whose a file is goes by its text and no longer by any time ("Undo"). A third review lost words by one press where a disk keeps coarse times, where a folder was moved in, and where another hook thought for seconds. The first press takes back what a tool proves, commands moved to the second one, and Atlas's own server leaves receipts for the run.
 - 2026-12-26: what an agent of a panel left running is read from the processes and named (`talk_left_running`), and its terminal stays as long. The agent alone said "something" or "nothing" before.
+- 2026-12-27: a review of the rule by text lost a person's words where the agent left the same text again after a command, hid the rest of a turn behind a page that loaded again, and took a failed edit at its word. A file is a question now until no call may say more of it, and the server says when it finished a call ("Undo"). Turns made up at random, with calls that overlap, stand as tests (`story_tests.rs`).

@@ -23,6 +23,21 @@ pub struct Receipt {
     pub after: Option<String>,
 }
 
+/// What Atlas's own server left since the last time.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Receipts {
+    pub written: Vec<Receipt>,
+    /// How many calls it finished. Each of them left a receipt for all that it wrote.
+    pub finished_calls: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Line {
+    Wrote(Receipt),
+    Finished { finished: bool },
+}
+
 pub struct ReceiptsFile {
     path: PathBuf,
     read_until: u64,
@@ -51,20 +66,27 @@ impl ReceiptsFile {
     }
 
     /// Those that came since the last time. One that cannot be read proves nothing.
-    pub fn new_ones(&mut self) -> Vec<Receipt> {
+    pub fn new_ones(&mut self) -> Receipts {
         let Ok(written) = self.read_on() else {
-            return Vec::new();
+            return Receipts::default();
         };
         // One that is being written has no end yet.
         let Some(end) = written.iter().rposition(|byte| *byte == b'\n') else {
-            return Vec::new();
+            return Receipts::default();
         };
         let (whole, _) = written.split_at(end + 1);
         self.read_until += u64::try_from(whole.len()).unwrap_or(0);
-        let lines = whole.split(|byte| *byte == b'\n');
-        lines
-            .filter_map(|line| serde_json::from_slice(line).ok())
-            .collect()
+        let mut receipts = Receipts::default();
+        for line in whole.split(|byte| *byte == b'\n') {
+            match serde_json::from_slice(line) {
+                Ok(Line::Wrote(receipt)) => receipts.written.push(receipt),
+                Ok(Line::Finished { finished }) => {
+                    receipts.finished_calls += usize::from(finished);
+                }
+                Err(_) => {}
+            }
+        }
+        receipts
     }
 
     fn read_on(&self) -> io::Result<Vec<u8>> {
@@ -90,17 +112,18 @@ mod tests {
             .open(receipts.path())
             .unwrap();
         let mut writes = |text: &str| file.write_all(text.as_bytes()).unwrap();
-        assert!(receipts.new_ones().is_empty());
+        assert_eq!(receipts.new_ones(), Receipts::default());
         writes("{\"path\":\"a.md\",\"before\":null,\"after\":\"1\"}\nno receipt\n{\"path\":\"b");
         let made = Receipt {
             path: "a.md".into(),
             before: None,
             after: Some("1".into()),
         };
-        assert_eq!(receipts.new_ones(), [made]);
-        assert!(receipts.new_ones().is_empty());
-        writes(".md\",\"before\":\"1\",\"after\":null}\n");
-        assert_eq!(receipts.new_ones().len(), 1);
+        assert_eq!(receipts.new_ones().written, [made]);
+        assert_eq!(receipts.new_ones(), Receipts::default());
+        writes(".md\",\"before\":\"1\",\"after\":null}\n{\"finished\":true}\n");
+        let rest = receipts.new_ones();
+        assert_eq!((rest.written.len(), rest.finished_calls), (1, 1));
         let folder = receipts.path().parent().unwrap().to_owned();
         drop(receipts);
         assert!(!folder.exists());

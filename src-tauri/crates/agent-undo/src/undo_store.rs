@@ -26,9 +26,8 @@ use crate::content_store::{ContentStore, content_hash};
 use crate::conversation_record::{ConversationRecord, GroupFile, changed_files};
 use crate::cut_short_turn::{CutShortTurn, OpenTurnMark, unlisted_files};
 use crate::durable_write::{sweep_partials, write_durably};
-use crate::told_turn::WhyCannotTell;
 use crate::undo_error::UndoError;
-use crate::vault_scan::{VaultScan, below_any, current_version, scan, tracks};
+use crate::vault_scan::{Scanned, VaultScan, below_any, current_version, scan, tracks};
 
 mod answers;
 mod changes;
@@ -54,7 +53,7 @@ use state::{
     Guard, NotedWrite, OpenTurn, PersonVersion, PersonWriteRunning, Rescanned, ScanRunning,
     StateCell, VaultState, known_under, lock, now_ms, states,
 };
-use whose::Sorted;
+use whose::Judged;
 
 /// How long a conversation's record is kept after its last change. A count would not do: a mapping
 /// run spreads one job over up to a hundred conversations, so the oldest of a running job would go
@@ -85,6 +84,14 @@ struct Retention {
     keep_bytes: u64,
 }
 
+/// Whose end nobody will tell of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EndsTurns {
+    /// The page is gone. A turn that is told by its calls belongs to a run, which goes on.
+    OfAPage,
+    Every,
+}
+
 pub struct UndoStore {
     dir: PathBuf,
     root: PathBuf,
@@ -97,17 +104,18 @@ fn without_person_writes(
     changed: Vec<GroupFile>,
     person: &BTreeMap<String, NotedWrite>,
 ) -> Vec<GroupFile> {
-    changed
+    let changed = changed
         .into_iter()
-        .filter_map(|mut file| {
-            let Some(NotedWrite { version, .. }) = person.get(&file.path) else {
-                return Some(file);
-            };
-            file.before = version.as_ref().map(|version| version.hash.clone());
-            file.before_mode = version.as_ref().and_then(|version| version.mode);
-            (file.before != file.after).then_some(file)
-        })
-        .collect()
+        .map(|file| over_the_persons(file, person));
+    changed.filter(|file| file.before != file.after).collect()
+}
+
+fn over_the_persons(mut file: GroupFile, person: &BTreeMap<String, NotedWrite>) -> GroupFile {
+    if let Some(NotedWrite { version, .. }) = person.get(&file.path) {
+        file.before = version.as_ref().map(|version| version.hash.clone());
+        file.before_mode = version.as_ref().and_then(|version| version.mode);
+    }
+    file
 }
 
 /// The paths `scan` knows at `relative` or below it, found in the sorted map without visiting
@@ -283,13 +291,19 @@ impl UndoStore {
         versions
     }
 
-    /// Closes every open turn of every vault under `stores_root`: the page that opened them is gone, so no
-    /// end will come. A store whose folder left the list meanwhile goes instead; fails when one of those
+    /// Closes the open turns of every vault under `stores_root` that `ends`: no end will come of them. A store whose folder left the list meanwhile goes instead; fails when one of those
     /// could not be deleted.
-    pub fn end_open_turns(stores_root: &Path) -> Result<(), UndoError> {
+    pub fn end_open_turns(stores_root: &Path, ends: EndsTurns) -> Result<(), UndoError> {
         let mut forgotten = Ok(());
         for (dir, cell) in known_under(stores_root) {
             let mut state = cell.lock();
+            let is_kept_by_its_run = state
+                .open
+                .as_ref()
+                .is_some_and(|open| open.is_told_by_calls);
+            if ends == EndsTurns::OfAPage && is_kept_by_its_run {
+                continue;
+            }
             if matches!(state.removal, Removal::Store) {
                 state.open = None;
                 let deleted = delete_store(&dir, &cell, state);
@@ -397,13 +411,19 @@ impl UndoStore {
         std::mem::forget(running);
         // Waiters wake once the caller, holding `guard`, has committed or dropped this scan.
         cell.changed.notify_all();
-        let rescanned = scanned.map(|(next, cost)| {
+        let rescanned = scanned.map(|scanned| {
+            let Scanned {
+                next,
+                cost,
+                kept_changing,
+            } = scanned;
             let unseen: BTreeSet<String> = previous.unseen.union(&next.unseen).cloned().collect();
             Rescanned {
                 began_ms,
                 changed: changed_files(&previous, &next, &unseen),
                 unseen,
                 next,
+                kept_changing,
                 cost,
                 noted_before,
             }
@@ -482,6 +502,7 @@ impl UndoStore {
             let cost = rescanned.cost;
             Self::commit_scan(&mut state, rescanned);
             state.unrecorded = None;
+            state.open_questions.clear();
             self.save_scan(&state)?;
             RecordedRoot::write(&self.dir, &self.root)?;
             // A record is written only once a group is: a turn that writes nothing leaves none.
@@ -598,58 +619,29 @@ impl UndoStore {
             let earlier = record
                 .as_ref()
                 .map_or_default(|record| record.not_seen_in(open.turn));
-            let mut changed =
-                without_person_writes(rescanned.changed.clone(), &state.person_writes);
-            changed.retain(|file| !below_any(&file.path, &earlier));
             let now = now_ms();
-            let proves_a_doubt = |record: &ConversationRecord| match &window {
-                AgentWindow::Told(told) => record.has_doubt(open.turn, |file| told.proves(file)),
-                _ => false,
+            let judged = if let AgentWindow::Told(told) = &window {
+                self.judged_by_calls(&mut state, &rescanned, told, &earlier)
+            } else {
+                let mut changed =
+                    without_person_writes(rescanned.changed.clone(), &state.person_writes);
+                changed.retain(|file| !below_any(&file.path, &earlier));
+                let found = window.split(changed, &rescanned.next, state.scan_began_ms);
+                Judged::by_time(found, join_latest, window.is_long(now))
             };
-            let is_news = !changed.is_empty()
-                || !rescanned.unseen.is_subset(&earlier)
-                || record.as_ref().is_some_and(proves_a_doubt);
-            let record = is_news
-                .then(|| record.unwrap_or_else(|| ConversationRecord::new(&open.conversation_id)));
-            let mut count = 0;
-            if let Some(mut record) = record {
+            let count = judged.agents.len();
+            if judged.is_news() || !rescanned.unseen.is_subset(&earlier) {
+                let mut record =
+                    record.unwrap_or_else(|| ConversationRecord::new(&open.conversation_id));
                 record.turns = record.turns.max(open.turn);
                 record.note_not_seen(open.turn, &rescanned.unseen);
-                let by_others = if let AgentWindow::Told(told) = &window {
-                    let was_a_doubt = record.take_doubts(open.turn, |file| told.proves(file));
-                    let content = self.content(&mut state);
-                    let sorted = |files| Sorted::of(files, told, &content);
-                    let (was_a_doubt, found) = (sorted(was_a_doubt), sorted(changed));
-                    count = was_a_doubt.agents.len() + found.agents.len();
-                    for file in was_a_doubt.agents {
-                        record.record_what_is_proven_now(open.turn, file, now);
-                    }
-                    let others = was_a_doubt.others.into_iter().chain(found.others);
-                    // Over what the agent wrote before this look, as a formatter of the person's does.
-                    let (over_a_change, by_others): (Vec<_>, Vec<_>) =
-                        others.partition(|file| record.touched_in(open.turn, &file.path));
-                    record.record(open.turn, found.agents, false, false, now);
-                    let over_a_change = over_a_change.into_iter();
-                    let cannot_tell = (was_a_doubt.cannot_tell.into_iter())
-                        .chain(found.cannot_tell)
-                        .chain(over_a_change.map(|file| (file, WhyCannotTell::OverTheAgents)));
-                    for (file, why) in cannot_tell {
-                        record.note_cannot_tell(open.turn, file, why, now);
-                    }
-                    by_others
-                } else {
-                    let found = window.split(changed, &rescanned.next, state.scan_began_ms);
-                    count = found.agents.len();
-                    let is_long = window.is_long(now);
-                    record.record(open.turn, found.agents, join_latest, is_long, now);
-                    found.others
-                };
-                let by_others = by_others.into_iter().map(|file| file.path);
-                record.note_changed_by_others(open.turn, by_others.collect());
+                judged.note_in(&mut record, open.turn, now);
                 record.updated_at_ms = now;
                 self.write_record(&record)?;
             }
-            if rescanned.cost.unstable_files == 0 {
+            state.open_questions = judged.into_open_questions(open.turn);
+            // What is told of a file that kept changing is kept with the question about it.
+            if rescanned.cost.unstable_files == 0 || matches!(window, AgentWindow::Told(_)) {
                 state.unrecorded = None;
             }
             Self::commit_scan(&mut state, rescanned);

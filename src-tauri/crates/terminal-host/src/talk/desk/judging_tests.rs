@@ -11,7 +11,7 @@ use tempfile::TempDir;
 use turn_engine::{LineBody, Talk, TalkStanding};
 
 use super::*;
-use crate::judging::{CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
+use crate::judging::{CallEnd, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
 use crate::sending::OwnMessage;
 use crate::talk::steps::{Begins, Offers};
 use crate::work_folder::WorkFolder;
@@ -118,8 +118,12 @@ impl KeepsTurns for Kept {
         self.did(format!("never ran {call}"));
     }
 
-    fn ended(&mut self, call: &ToolCall) {
-        self.did(format!("ended {}", call.id));
+    fn ended(&mut self, call: &ToolCall, how: CallEnd) {
+        let how = match how {
+            CallEnd::Done => "ended",
+            CallEnd::FailedOrStopped => "failed",
+        };
+        self.did(format!("{how} {}", call.id));
     }
 
     fn ended_unheard(&mut self) {
