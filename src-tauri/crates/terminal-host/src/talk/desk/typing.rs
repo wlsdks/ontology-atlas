@@ -298,6 +298,10 @@ impl HookDoor {
         self.tell(&mut door, message, Sending::NotEntered { why });
     }
 
+    pub(crate) fn is_heard_within(&self) -> Duration {
+        self.program.is_heard_within()
+    }
+
     /// Whether a report of the agent was told by now.
     pub(crate) fn is_heard(&self) -> bool {
         locked(&self.door).typing.stands != Stands::NotHeard

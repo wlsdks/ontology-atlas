@@ -12,8 +12,6 @@ use super::Terminal;
 use crate::sending::{NotTyped, OwnMessage, Sent};
 use crate::talk::HookDoor;
 
-/// The first hook runs before the input line is drawn, and may wait for hooks of the person's own.
-const STANDS_FOR: Duration = Duration::from_secs(5);
 const LOOK_GAP: Duration = Duration::from_millis(100);
 /// While a question stands, as whether the folder is trusted, only the person goes on.
 const LATER_LOOK_GAP: Duration = Duration::from_secs(1);
@@ -75,7 +73,7 @@ fn until_heard(terminal: &Weak<Terminal>) -> bool {
             let look = terminal.hand().drawn().look();
             if matches!(look, Look::EmptyLine | Look::Words(_)) {
                 let line_since: Instant = *line_since.get_or_insert_with(Instant::now);
-                if line_since.elapsed() >= STANDS_FOR {
+                if line_since.elapsed() >= hooks.is_heard_within() {
                     return false;
                 }
             } else {

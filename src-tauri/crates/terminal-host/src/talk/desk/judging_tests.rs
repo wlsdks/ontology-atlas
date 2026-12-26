@@ -3,7 +3,7 @@
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use agent_programs::ClaudeCode;
+use agent_programs::{ClaudeCode, Codex};
 use agent_talk::program::ToolCall;
 use agent_talk::{Answers, Can, Heard, RunsOn, StepState, TurnLimit, WhyHeldBack, WhyNoUndo};
 use serde_json::json;
@@ -364,10 +364,12 @@ fn a_limited_call_is_refused_where_nobody_judges_it_in_time() {
 
 #[test]
 fn the_hook_of_a_call_blocks_where_it_fails_and_no_other_does() {
-    let hooks = hooks(&ClaudeCode, Path::new("/run"), IsJudged::Yes).unwrap();
-    for (event, entry) in &hooks {
-        let blocks = entry[0]["hooks"][0]["onFailure"] == "block";
-        assert_eq!(blocks, event == BEFORE_A_CALL, "{event}");
+    for program in [&ClaudeCode as &dyn TalkProgram, &Codex] {
+        let hooks = hooks(program, Path::new("/run"), IsJudged::Yes).unwrap();
+        for (event, entry) in &hooks {
+            let blocks = entry[0]["hooks"][0]["onFailure"] == "block";
+            assert_eq!(blocks, event == BEFORE_A_CALL, "{event}");
+        }
     }
 }
 

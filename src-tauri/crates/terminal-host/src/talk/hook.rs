@@ -34,7 +34,7 @@ pub(super) const SHELL: &str = "/bin/zsh";
 const HOOK: &str = r#"exec 2>/dev/null; trap '' PIPE; unset EPOCHREALTIME EPOCHSECONDS epochtime sysparams errnos
 atlas_quit() { (( atlas_held )) && print -r -- "$atlas_refusal"; exec /bin/cat >/dev/null }
 atlas_miss() { print -r -- $atlas_at >>not-heard; atlas_quit }
-atlas_way=$2; atlas_refusal=$3; atlas_held=0; [[ $atlas_way = judges ]] && atlas_held=1; cd -q -- "$1" || atlas_quit; [[ -e limit ]] || atlas_held=0; atlas_clock='%D{%s.%6.}'; atlas_at=${(%)atlas_clock}
+atlas_way=$2; atlas_refusal=$3; atlas_held=0; [[ $atlas_way = judges ]] && atlas_held=1; [[ -n $1 ]] && cd -q -- "$1" || atlas_quit; [[ -e limit ]] || atlas_held=0; atlas_clock='%D{%s.%6.}'; atlas_at=${(%)atlas_clock}
 zmodload zsh/datetime zsh/net/socket zsh/system zsh/zselect || atlas_miss; atlas_at=$EPOCHREALTIME
 atlas_put() { zselect -t 100 -w $atlas_to && syswrite -o $atlas_to -- "$1" || atlas_miss }
 atlas_parts=(); if [[ $atlas_way = asks ]]; then
@@ -70,10 +70,15 @@ pub(super) fn hooks(
     let folder = folder.to_str()?;
     let refusal = program.refuses_a_call(NOT_ANSWERED);
     let line = |way| HookLine {
-        program: SHELL,
-        arguments: ["-fc", HOOK, "atlas", folder, word(way), &refusal]
-            .map(str::to_owned)
-            .to_vec(),
+        shell: SHELL,
+        script: HOOK,
+        folder: folder.to_owned(),
+        way: word(way),
+        refusal: refusal.clone(),
     };
     Some(program.hooks(&line, judged))
 }
+
+#[cfg(test)]
+#[path = "hook_tests.rs"]
+mod tests;

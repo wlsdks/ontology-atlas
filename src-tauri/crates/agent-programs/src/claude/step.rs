@@ -5,12 +5,12 @@ use agent_talk::{Does, LineCount, Step};
 use atlas_contract::Count;
 use serde_json::{Map, Value};
 
+use crate::on_a_line::{OnALine, concepts_named};
+
 /// The names under which a tool is given the one file or folder it works on.
 const FILE_FIELDS: [&str; 3] = ["file_path", "notebook_path", "path"];
 /// Two texts whose lines make more pairs are not compared.
 const MOST_COMPARED: usize = 4_000_000;
-/// Of one text on a line. More than a person reads there, and as long as a path may be.
-const LONGEST_ON_A_LINE: usize = 4 * 1024;
 
 pub(super) fn step(given: &ToolGiven<'_>, is_atlas: bool) -> Step {
     let ToolGiven {
@@ -20,21 +20,16 @@ pub(super) fn step(given: &ToolGiven<'_>, is_atlas: bool) -> Step {
     } = *given;
     let text = |name: &str| input.get(name).and_then(Value::as_str);
     let files = FILE_FIELDS.iter().filter_map(|name| text(name));
-    let mut is_cut = false;
-    let mut short = |text: &str| {
-        let end = text.floor_char_boundary(LONGEST_ON_A_LINE);
-        is_cut |= end < text.len();
-        text.get(..end).unwrap_or_default().to_owned()
-    };
+    let mut line = OnALine::default();
     let concepts = is_atlas.then(|| concepts_named(input)).flatten();
     // The `path` of a concept is of the code it stands for, which the call leaves as it is.
     let files = match &concepts {
         Some(_) => Vec::new(),
-        None => files.map(|file| short(&places(file))).collect(),
+        None => files.map(|file| line.short(&places(file))).collect(),
     };
-    let command = text("command").map(&mut short);
+    let command = text("command").map(|text| line.short(text));
     let described = concepts.as_deref().or_else(|| text("description"));
-    let description = described.map(&mut short);
+    let description = described.map(|text| line.short(text));
     Step {
         tool: tool.to_owned(),
         is_atlas,
@@ -42,40 +37,10 @@ pub(super) fn step(given: &ToolGiven<'_>, is_atlas: bool) -> Step {
         files,
         command,
         description,
-        is_cut,
+        is_cut: line.is_cut,
         changed: (tool == "Edit").then(|| edited(input)).flatten(),
         helper: None,
     }
-}
-
-/// The concepts that a call of Atlas's tools is about, by the names the map has for them.
-fn concepts_named(input: &Map<String, Value>) -> Option<String> {
-    const LISTS: [&str; 3] = ["concepts", "patches", "relations"];
-    const NAMES: [&str; 8] = [
-        "slug",
-        "fromSlug",
-        "intoSlug",
-        "oldSlug",
-        "newSlug",
-        "from",
-        "to",
-        "projectSlug",
-    ];
-    let text = |of: &Map<String, Value>, name: &str| Some(of.get(name)?.as_str()?.to_owned());
-    let listed = LISTS.iter().filter_map(|list| input.get(*list)?.as_array());
-    let rows = [input]
-        .into_iter()
-        .chain(listed.flatten().filter_map(Value::as_object));
-    let named = rows.flat_map(|row| {
-        let names: Vec<String> = NAMES.iter().filter_map(|name| text(row, name)).collect();
-        if names.is_empty() {
-            text(row, "title").into_iter().collect()
-        } else {
-            names
-        }
-    });
-    let named: Vec<String> = named.collect();
-    (!named.is_empty()).then(|| named.join(", "))
 }
 
 /// `mcp__<server>__<tool>`

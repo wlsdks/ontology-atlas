@@ -16,6 +16,7 @@ mod tools;
 
 use std::fmt;
 use std::path::Path;
+use std::time::Duration;
 
 use serde_json::{Map, Value};
 
@@ -69,9 +70,16 @@ pub trait TalkProgram: AgentProgram {
     /// The option by which it takes the file of [`SETTINGS_OF_THE_LINE`], where that variable is set.
     fn takes_settings(&self) -> String;
 
+    /// The variable by which its hooks find the folder of their run, where what they are declared with may not
+    /// change from one run to the next.
+    fn names_the_folder_in(&self) -> Option<&'static str>;
+
     /// Its whole call for a run whose rules Atlas names, without the message. What it is handed stands in
-    /// [`RULED_FOLDER`].
-    fn ruled_call(&self, run: &RuledWords<'_>) -> String;
+    /// [`RULED_FOLDER`]. `None` where it cannot be held to all of that: it is not started then.
+    fn ruled_call(&self, run: &RuledWords<'_>) -> Option<String>;
+
+    /// How long its input line may stand before its first report, where its hooks are heard at all.
+    fn is_heard_within(&self) -> Duration;
 
     /// Which of its events are reported, how long it waits for each, and what it does with one that fails.
     fn hooks(&self, line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map<String, Value>;

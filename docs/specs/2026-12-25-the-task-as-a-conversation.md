@@ -333,15 +333,15 @@ A program that a command left running is known of in the next turn where Claude 
 
 ## Codex
 
-The person's own Codex runs in the same terminals and is drawn by the same panel, without the protocol. Nothing of it is built but the seam (slice 1).
+The person's own Codex runs in the same terminals and is drawn by the same panel, without the protocol. Built below the page: the seam and the start (slices 1 and 2). The page cannot open one yet.
 **Known** below is read in Codex's own source at `rust-v0.180.0` (Apache-2.0) or in its `--help`. **Inferred** follows from that and was never run.
 
 ### Rules
 
 1. **Whole messages are enough.** Codex tells no words while it writes them. The panel then says what is under way (idle, working, blocked), and the terminal is one press away. No word is read off the screen.
 2. **A changed limit may start Codex again**, between two turns only, and the panel says so. Never during a turn.
-3. **The person trusts Atlas's hooks in Codex itself.** Atlas never passes the flag that goes past that question, and never hands over the hash of a hook to stand for a yes. The panel says that "Trust all" also trusts a repository's hooks, points to "Review hooks", and says that an update of Atlas can change its script without a new question.
-4. **So the script stays readable in a minute**, and a contract test pins its text: no change of it goes unnoticed by us.
+3. **The person trusts Atlas's hooks in Codex itself.** Atlas never passes the flag that goes past that question, and never hands over the hash of a hook to stand for a yes. The panel says that "Trust all" also trusts a repository's hooks, points to "Review hooks", and says that an update of Atlas may ask again.
+4. **What they trust is the script itself, and it stays readable in a minute.** Codex remembers a yes by the text of the command, so that text holds the whole script and is the same in every run: the folder of the run comes by a variable (`ATLAS_RUN_FOLDER`). A script in a file would keep the yes through any change of the file, and Codex's own sandbox lets an agent write in the folder for such files. The price is a new question where an update of Atlas changes the script, so `hook_as_codex_shows_it.txt` pins it: no word of it changes unnoticed by us.
 5. A person who does not trust the hooks still gets their Codex in the terminal. The panel says why it hears nothing.
 
 ### The seam
@@ -350,16 +350,30 @@ The person's own Codex runs in the same terminals and is drawn by the same panel
 
 | The host asks | Claude Code | Codex (known, not built) |
 |---|---|---|
-| how it is called, begun and gone on with | `--session-id`, `--resume` | `codex`, `codex resume <id>`. No option names a new conversation: its id comes with the first report, so the one Atlas chose is passed over |
-| what a run is handed | a settings file with rules, servers, hooks and a status line | hooks and servers by `-c`. It has no status line of ours, so no figures of the plan come this way |
+| how it is called, begun and gone on with | `--session-id`, `--resume` | built. `codex`, `codex resume <id>`. No option names a new conversation: its id comes with the first report, so the one Atlas chose is passed over |
+| what a run is handed | a settings file with rules, servers, hooks and a status line | built. Hooks and servers by `--config`, beside the person's own. It has no status line of ours, so no figures of the plan come this way |
 | which hooks, and how long each may wait | thirteen | the same names but for words, failed calls and notices |
 | what a report says | in neutral words | fewer of the same words. What it never says is never told |
 | what was said before, from a file | the session's file, once it is opened | the same over its own file, which is also where finished messages come from |
 | the answer to a question | allow, refuse, change what it is given, take an offer | allow or refuse. There is no answer for a leave it cannot take, and the question stays in the terminal |
 | the word before a call | let go, ask, refuse | refuse alone. Where a program cannot be told to ask, the host refuses |
 | what a call does and writes | by the tool's fields | `Bash` and `apply_patch`, which may write many files |
-| what stands in the input line | `❯` between two rules | `›` and another paste mark |
+| what stands in the input line | `❯` between two rules | built. `›` and another paste mark |
 | who is signed in | `auth status` | `login status` (built, as today) |
+
+### What a run on Codex is refused for
+
+A run that Codex cannot be held to is not started, and none of these is passed over:
+
+| Asked | Why not |
+|---|---|
+| a limit | its sandbox holds it, which comes with slice 5 |
+| the rules alone, or no tools | no option leaves out the person's settings, or its shell |
+| instructions of Atlas's own | they would take the place of the person's |
+| rules of a settings file | it has none |
+| a server with a variable or a header that may hold a token | what stands in an option can be read by every program of the computer. Atlas's own server has paths alone, and goes |
+
+A person whose login shell is tcsh is not heard there: Codex has that shell read the hook, and it takes no text of several lines. The terminal works as ever.
 
 ### Limits
 
@@ -493,3 +507,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: what an agent of a panel left running is read from the processes and named (`talk_left_running`), and its terminal stays as long. The agent alone said "something" or "nothing" before.
 - 2026-12-27: a review of the rule by text lost a person's words where the agent left the same text again after a command, hid the rest of a turn behind a page that loaded again, and took a failed edit at its word. A file is a question now until no call may say more of it, and the server says when it finished a call ("Undo"). Turns made up at random, with calls that overlap, stand as tests (`story_tests.rs`).
 - 2026-12-27: a last review of the undo. Words that a command took away again, or that stood between two calls whose ends came crossed, were in no list; a reading call of the map settled a writing one; and a whole write gave a text back with plain line ends. The end of a terminal asks for a new list of the processes, as the shared one may be a second old.
+- 2026-12-27: Codex starts from a panel below the page (slice 2 of Codex), with the hooks and the server beside the person's own settings, and falls back to its terminal where they trust no hook. **Rules 3 and 4 were wrong:** a script in a file would have kept the person's yes through any change of that file. The hook now holds the script itself.
