@@ -626,6 +626,16 @@
       "seeAlso": "See also: {links}",
       "askedWhileReading": "Asked while reading {link}.",
       "previous": "Previous answer: {link}"
+    },
+    "writtenPages": {
+      "heading": "{count, plural, one {# page this request wrote needs a look} other {# pages this request wrote need a look}}",
+      "more": "{first} {count, plural, one {# more problem on the page.} other {# more problems on the page.}}",
+      "answer": "This was an answer you saved. The agent changed it.",
+      "unchecked": "Atlas could not check this page.",
+      "noUndo": "Atlas cannot take this back.",
+      "inGit": "Git has an earlier version.",
+      "open": "Open the page",
+      "undo": "Undo of this request takes all of it back."
     }
   },
   "home": {

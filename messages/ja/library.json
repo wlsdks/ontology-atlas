@@ -626,6 +626,16 @@
       "seeAlso": "関連文書：{links}",
       "askedWhileReading": "{link}を読みながらの質問です。",
       "previous": "以前の回答：{link}"
+    },
+    "writtenPages": {
+      "heading": "このリクエストで書かれたページのうち{count}件を確認してください",
+      "more": "{first}このページにはほかに{count}件の問題があります。",
+      "answer": "保存した回答ですが、エージェントが変更しました。",
+      "unchecked": "このページを確認できませんでした。",
+      "noUndo": "Atlasでは元に戻せません。",
+      "inGit": "Gitに以前の版があります。",
+      "open": "ページを開く",
+      "undo": "このリクエストの「元に戻す」を押すと、全体が元に戻ります。"
     }
   },
   "home": {

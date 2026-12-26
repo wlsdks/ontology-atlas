@@ -626,6 +626,16 @@
       "seeAlso": "함께 볼 문서: {links}",
       "askedWhileReading": "{link} 문서를 읽다가 한 질문이에요.",
       "previous": "이전 답: {link}"
+    },
+    "writtenPages": {
+      "heading": "이 요청으로 쓴 페이지 중 {count}개를 살펴봐야 해요",
+      "more": "{first} 페이지에 문제가 {count}개 더 있어요.",
+      "answer": "저장해 둔 답변인데 에이전트가 바꿨어요.",
+      "unchecked": "이 페이지를 점검하지 못했어요.",
+      "noUndo": "Atlas에서 되돌릴 수 없어요.",
+      "inGit": "Git에 이전 버전이 있어요.",
+      "open": "페이지 열기",
+      "undo": "이 요청의 ‘되돌리기’를 누르면 요청 전체가 되돌아가요."
     }
   },
   "home": {
