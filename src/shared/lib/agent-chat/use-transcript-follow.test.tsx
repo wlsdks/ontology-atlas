@@ -202,6 +202,30 @@ describe('useTranscriptFollow', () => {
     expect(scroller.scrollTop).toBe(4_200);
   });
 
+  it('keeps following when a box that grew was clamped against a taller one than it became', () => {
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    // As WebKit leaves it where a card goes and a lower row comes in its place in one drawing.
+    clientHeight = CLIENT_HEIGHT + 104;
+    scroller.scrollTop = 4_400 - 144;
+    act(() => { fireEvent.scroll(scroller); });
+    layOut(5_000);
+    expect(scroller.scrollTop).toBe(4_296);
+    layOut(5_100);
+    expect(scroller.scrollTop).toBe(4_396);
+    expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('leaves a person who drags the bar up while the box grows', () => {
+    const { scroller, layOut } = transcriptOf(5_000);
+    fireEvent.pointerDown(scroller);
+    clientHeight = CLIENT_HEIGHT + 104;
+    scroller.scrollTop = 4_000;
+    act(() => { fireEvent.scroll(scroller); });
+    layOut(5_200);
+    expect(scroller.scrollTop).toBe(4_000);
+    fireEvent.pointerUp(window);
+  });
+
   it('leaves a person who dragged the bar up where they are', () => {
     const { scroller, layOut } = transcriptOf(5_000);
     scroller.scrollTop = 4_000;
