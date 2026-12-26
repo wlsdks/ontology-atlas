@@ -594,7 +594,13 @@ impl UndoStore {
             let mut changed =
                 without_person_writes(rescanned.changed.clone(), &state.person_writes);
             changed.retain(|file| !below_any(&file.path, &earlier));
-            let found = window.split(changed, &rescanned.next, state.scan_began_ms, seen_ms);
+            let found = window.split(
+                changed,
+                &self.root,
+                &rescanned.next,
+                state.scan_began_ms,
+                seen_ms,
+            );
             let mut settled = Settled::of(&state.undecided, &window);
             let mut by_others = found.others;
             by_others.append(&mut settled.others);
