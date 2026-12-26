@@ -13,6 +13,7 @@ const STILL_THERE: f64 = 1.0;
 
 #[derive(Debug, Clone, Copy)]
 struct Stood {
+    /// Where it began to stand: a slow drift is measured from there, not from its last step.
     place: NSRect,
     since: Instant,
 }
@@ -30,13 +31,13 @@ impl Guard {
         let stood = std::mem::take(&mut self.buttons);
         let stays = |name: &Name, place: NSRect| {
             let before = stood.get(name)?;
-            is_there(before.place, place).then_some(before.since)
+            is_there(before.place, place).then_some(*before)
         };
         self.buttons = buttons
             .into_iter()
             .map(|(name, place)| {
-                let since = stays(&name, place).unwrap_or(now);
-                (name, Stood { place, since })
+                let stood = stays(&name, place).unwrap_or(Stood { place, since: now });
+                (name, stood)
             })
             .collect();
     }
@@ -122,6 +123,19 @@ mod tests {
         // Drawn again in its place, it stands as before.
         guard.stand(at(0.4), start + STANDS_FOR);
         assert!(counts(&mut guard, start + STANDS_FOR));
+    }
+
+    #[test]
+    fn a_button_that_drifts_slowly_does_not_stand() {
+        let start = Instant::now();
+        let mut guard = Guard::default();
+        let mut now = start;
+        for step in 0..60 {
+            now = start + Duration::from_millis(16) * step;
+            guard.stand(at(f64::from(step) * 0.5), now);
+            assert!(!counts(&mut guard, now), "step {step}");
+        }
+        assert!(counts(&mut guard, now + STANDS_FOR));
     }
 
     #[test]
