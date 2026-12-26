@@ -261,6 +261,7 @@ export function createHeldSession(first: HeldSessionOptions) {
       leftRunning.begins();
     }
     else if (item.kind === 'changed' && item.change.kind === 'large-answer') noteLargeAnswer(turns.current(), item.change);
+    else if (item.kind === 'changed' && item.change.kind === 'applied-unasked') cards.appliedUnasked(item.change.question);
     rememberItem(item, present.view.session, wishes);
     if (item.kind === 'not-started' || (item.kind === 'changed' && item.change.kind === 'phase')) hearPhase(present, false);
     else if (item.kind === 'changed' && item.change.kind === 'row') turns.claimRequest();

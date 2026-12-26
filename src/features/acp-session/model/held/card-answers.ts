@@ -63,7 +63,7 @@ export function createCardAnswers(now: () => AskedIn | null, receipts: WriteRece
     else void send();
   };
 
-  const pendingOf = (card: Card, { turn, generation, wishes }: AskedIn): PendingPermission => {
+  const askedOf = (card: Card, { turn, generation, wishes }: AskedIn): Pick<PendingPermission, 'request' | 'origin'> => {
     const request = shownRequest(card, hasVaultMcpServer(wishes.mcpServers) ? VAULT_MCP_SERVER_NAME : null);
     const { sessionId, vaultRoot, userEventId, text } = turn?.start ?? {};
     const origin: PendingPermission['origin'] = {
@@ -72,6 +72,11 @@ export function createCardAnswers(now: () => AskedIn | null, receipts: WriteRece
       task: text === undefined ? null : { outcome: text, nonGoals: null, structure: 'unstructured' },
       taskBaseline: turn?.taskBaseline ?? null,
     };
+    return { request, origin };
+  };
+
+  const pendingOf = (card: Card, at: AskedIn): PendingPermission => {
+    const { request, origin } = askedOf(card, at);
     const given = (option: string | null, allowsLaterRemovals = false) => answer(card, { request, origin }, option, allowsLaterRemovals);
     const once = request.options.find(({ kind, optionId }) => kind === 'allow_once' && card.allowing.includes(optionId))?.optionId ?? null;
     return {
@@ -98,7 +103,16 @@ export function createCardAnswers(now: () => AskedIn | null, receipts: WriteRece
       if (shown?.card !== card) shown = { card, pending: pendingOf(card, at) };
       return shown.pending;
     },
-    /** The write a person allowed, until its turn or its own call is over. */
+    /** The app let it go with no card. */
+    appliedUnasked(question: Card) {
+      const at = now();
+      if (at === null) return;
+      const asked = askedOf(question, at);
+      if (asked.request.reviewKind !== 'ontology-write') return;
+      receipts.applied(asked, at.wishes.runtimeId);
+      approvedWrite = asked.request;
+    },
+    /** The write to the map that was let go last, until its turn or its own call is over. */
     approvedWrite(events: readonly AcpEvent[]): AcpPermissionRequest | null {
       const call = approvedWrite?.toolCallId;
       const isOver = !now()?.turn

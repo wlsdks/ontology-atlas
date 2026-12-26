@@ -1681,3 +1681,5 @@ pass the door (S10).
     one": 131 starts in 3 s. It is an error now (turn-engine.md 2.3).
   - "No program" was read as "its end is known". A start waits now until the program before is seen gone, and is refused where it is not
     (detail/lifecycle.md 7).
+  - The page kept a work record only of a write whose card a person answered. One that applied without a card is told to it now, and
+    has its record and its mark on the map (turn-engine.md 2.4).

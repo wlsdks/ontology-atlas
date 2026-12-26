@@ -303,6 +303,10 @@ section 4). **R-TURN-9. A card is a level owned by whoever asked, answered throu
 answer arrives first wins, and the second gets `request-not-open`.** A page that was loaded again asks
 `agent_conversations` and takes back the one it held, with its open card.
 
+What went without a card because not every write asks has no level to stay in. The engine tells it once
+(`applied-unasked`), with what was judged, and the page keeps the work record of a write to the map and marks it
+there, as it does for one a person allowed.
+
 **Stopping never queues.** `agent_turn_stop`, a cue, and `agent_end` do not wait in the conversation's inbox
 behind the agent's output; [processes.md](processes.md), section 4, owns the rule. A cancelled turn
 answers each open permission request with the protocol's own `cancelled`, never with a refusal: the

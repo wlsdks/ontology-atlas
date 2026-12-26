@@ -181,7 +181,7 @@ allowing: Array<OptionId>,
  */
 toldTool: ToldTool | null, subject: Subject, does: CallDoes, because: AskBecause, };
 
-export type Change = { "kind": "session", session: SessionId, } | { "kind": "phase", phase: Phase, } | { "kind": "last-turn", outcome: TurnOutcome, } | { "kind": "row", change: RowChange, } | { "kind": "large-answer", call: ToolCallId, output: Json, } | { "kind": "card-opened", card: Card, } | { "kind": "card-closed", card: AskId, how: Closing, } | { "kind": "plan", plan: PlanProgress | null, } | { "kind": "commands", commands: Array<Command>, } | { "kind": "offers", offers: Offers, } | { "kind": "model", model: ModelId | null, } | { "kind": "mode", mode: ModeId | null, } | { "kind": "usage", usage: Usage, } | { "kind": "waits-for", waitsFor: WaitsFor, } | { "kind": "past", past: Past, };
+export type Change = { "kind": "session", session: SessionId, } | { "kind": "phase", phase: Phase, } | { "kind": "last-turn", outcome: TurnOutcome, } | { "kind": "row", change: RowChange, } | { "kind": "large-answer", call: ToolCallId, output: Json, } | { "kind": "card-opened", card: Card, } | { "kind": "applied-unasked", question: Card, } | { "kind": "card-closed", card: AskId, how: Closing, } | { "kind": "plan", plan: PlanProgress | null, } | { "kind": "commands", commands: Array<Command>, } | { "kind": "offers", offers: Offers, } | { "kind": "model", model: ModelId | null, } | { "kind": "mode", mode: ModeId | null, } | { "kind": "usage", usage: Usage, } | { "kind": "waits-for", waitsFor: WaitsFor, } | { "kind": "past", past: Past, };
 
 export type ChoiceAsked = { "kind": "model", model: string, } | { "kind": "mode", mode: string, };
 
