@@ -29,7 +29,6 @@ const FAMILY = 'src-tauri/crates/source-rules/tests/family_boundary.rs';
 const APP = 'src-tauri/src';
 const APP_ROOT = `${APP}/lib.rs`;
 const CHECKED_SAVE = '@/shared/lib/vault-folder/checked-save';
-const CLIENT = 'src/shared/lib/atlas-client/call.ts';
 const FEATURES = `${APP}/features.rs`;
 const MAIN_THREAD = 'tests/contract/desktop/command-main-thread.contract.test.ts';
 const LISTS = 'src-tauri/shrinking-lists.toml';
@@ -140,15 +139,11 @@ const templateOf = (root, at, belongsTo = '') => (file) =>
 /** An edit that adds `lines` after the last `mod` line of a file, or after its `use` lines. */
 const modulesIn = (file, lines) => ({ path: file, lines, into: (text) => afterLast(text, /^(?:pub(?:\([a-z]+\))? )?mod \w+;$/gm, lines, /^use [^;]+;$/gm) });
 
-/** What every first operation needs: its list, its reader, its generator test, and the two places that join the domains. */
+/** What every first operation needs: its list, its reader, its generator test, and its line at the app's root. The page's types join by themselves. */
 function firstOfAny(root, at, { registered, isInApp }) {
   const template = templateOf(root, at);
   const own = (text) => (isInApp ? text.replaceAll(/^( *)pub (struct|register)/gm, '$1pub(crate) $2') : text);
   const types = template('generated_types_tests.rs');
-  const map = { act: 'Acts', stream: 'Streams' }[at.kind] ?? 'Operations';
-  const type = `${pascal(at.id)}${map}`;
-  const joins = new RegExp(`^(?:// eslint-disable.*no-empty-object-type.*\\n)?(export interface ${map})(?: extends (.*))? \\{\\}$`, 'm');
-  const imported = `import type { ${type} } from '@/${CONTRACT.slice('src/'.length)}/${at.id}';`;
   return {
     creates: [
       { path: at.list, text: own(template('operations.rs')) },
@@ -159,18 +154,7 @@ function firstOfAny(root, at, { registered, isInApp }) {
         text: isInApp ? types.replace(/#!\[expect\([^]*?\)\]\n\n/, '').replace('.join("../../..")', '.join("..")') : types,
       },
     ],
-    edits: [
-      { path: APP_ROOT, lines: [registered], into: (text) => insideFunction(text, 'fn register_operations', [registered]) },
-      {
-        path: CLIENT,
-        lines: [imported, `export interface ${map} extends …, ${type} {}`],
-        into: (text) => {
-          const joined = text.replace(joins, (_, head, others) => `${head} extends ${others ? `${others}, ` : ''}${type} {}`);
-          if (joined === text) throw new Error(`${CLIENT} has no \`export interface ${map} … {}\` to join`);
-          return afterLast(joined, /^import type .*$/gm, [imported]);
-        },
-      },
-    ],
+    edits: [{ path: APP_ROOT, lines: [registered], into: (text) => insideFunction(text, 'fn register_operations', [registered]) }],
     generated: [],
   };
 }
@@ -179,7 +163,7 @@ const registeredInApp = (at) => ({ isInApp: true, registered: `    ${at.module.r
 const registeredByCrate = (at) => ({ isInApp: false, registered: `    ${snake(at.id)}::register(catalogue, &${snake(at.id)}::Reads);` });
 const APP_MODULES = ['pub(crate) mod operations;', 'pub(crate) mod reads;'];
 
-/** A feature's first operation: its module, and its one line. Its page types join the map from its own folder. */
+/** A feature's first operation: its module, and its one line. */
 function firstOfFeature(root, at) {
   const line = `    ${snake(at.id)};`;
   return {
@@ -394,7 +378,7 @@ export function plan(ask, root = ROOT) {
   if (ask.changes === 'repository') return planTurn(ask, root);
   if (ask.changes === 'file') return planSave(ask, root);
   const at = place(root, ask);
-  const first = at.first?.(root, { ...at, kind }) ?? { creates: [], edits: [], generated: [] };
+  const first = at.first?.(root, at) ?? { creates: [], edits: [], generated: [] };
   const listed = (file) => first.creates.find((one) => one.path === file)?.text ?? readFileSync(path.join(root, file), 'utf8');
   const reader = readerOf(listed(at.list), at);
   const writer = at.first ? at : writerOf(root, at);
@@ -508,12 +492,12 @@ export function nextSteps(made, ask) {
 const stepsOfAct = (ask) => [
   '`Seen` holds every fact the choice rests on, and `look` reads each again from the world, never from the target. `offer` and `look` change nothing, and `perform` waits for nothing without a deadline.',
   '`claims` names what no other change may touch meanwhile, as `Claim::repository` or `Claim::file`; left out, only two presses of this act wait for each other. `recorded` names what goes by a short name, never by a path a person keeps private.',
-  `src/: \`offer('${ask.name}', …)\` of @/shared/lib/atlas-client/act, show what it answers, then \`press\` that offer. \`unknown\` and a failure are two sentences: only a failure says that nothing was changed.${ask.feature ? '' : ` The first act of a domain that has operations joins the page's map where it is asked: \`declare module '@/shared/lib/atlas-client/call' { interface Acts extends ${pascal(ask.domain)}Acts {} }\`.`}`,
+  `src/: \`offer('${ask.name}', …)\` of @/shared/lib/atlas-client/act, show what it answers, then \`press\` that offer. \`unknown\` and a failure are two sentences: only a failure says that nothing was changed.`,
 ];
 
 const stepsOfStream = (ask) => [
   `The domain keeps one \`StreamOwner<${pascal(ask.name)}>\` for each thing told and calls \`publish(item)\`: \`fold\` takes the item into the present, and dropping the owner ends the stream.`,
-  `src/: \`openStream('${ask.name}', input, { onSnapshot, onItem, onFailed })\` of @/shared/lib/atlas-client/open-stream, and call what it returns to close it. \`onItem\` does what \`fold\` does, and \`onSnapshot\` replaces everything.${ask.feature ? '' : ` The first stream of a domain that has operations joins the page's map where it is opened: \`declare module '@/shared/lib/atlas-client/call' { interface Streams extends ${pascal(ask.domain)}Streams {} }\`.`}`,
+  `src/: \`openStream('${ask.name}', input, { onSnapshot, onItem, onFailed })\` of @/shared/lib/atlas-client/open-stream, and call what it returns to close it. \`onItem\` does what \`fold\` does, and \`onSnapshot\` replaces everything.`,
 ];
 
 const stepsOfTurn = (made, ask) => [

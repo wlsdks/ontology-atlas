@@ -88,12 +88,10 @@ function readFile(text) {
   const source = ts.createSourceFile('contract.ts', text, ts.ScriptTarget.Latest, true);
   const types = new Map();
   const operations = [];
-  // A feature's file declares its operations inside the module they join.
-  const statements = source.statements.flatMap((one) => (ts.isModuleDeclaration(one) ? [...one.body.statements] : [one]));
-  for (const statement of statements) {
+  for (const statement of source.statements) {
     if (ts.isTypeAliasDeclaration(statement)) types.set(statement.name.text, statement.type);
-    if (!ts.isInterfaceDeclaration(statement)) continue;
-    for (const member of statement.members) {
+    if (!ts.isModuleDeclaration(statement)) continue;
+    for (const member of statement.body.statements.flatMap((map) => [...map.members])) {
       const part = (name) => member.type.members.find((one) => one.name.getText() === name).type;
       const kind = part('kind').literal.text;
       operations.push({

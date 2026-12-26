@@ -1,21 +1,23 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p vault-screens --lib generated_types`.
 
-export interface OrganizationOperations {
-  /** One taught job: the words that stand in its file, and the parts of it that are not read. */
-  organization_job: { kind: 'fetch'; input: OrganizationJobInput; output: JobRules; code: 'job-missing' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** What an agent program answered to one request so far: results, questions and refused lines. */
-  organization_job_answer: { kind: 'query'; input: OrganizationJobAnswerInput; output: JobAnswer; code: 'job-run-not-known' };
-  /** The standing rules of a taught job as text to paste, with who decided each. */
-  organization_job_copy: { kind: 'fetch'; input: OrganizationJobCopyInput; output: CopiedJob; code: 'job-missing' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** The file of a taught job as it would read tied to a work of the folder, or to none; it writes nothing. */
-  organization_job_linked: { kind: 'fetch'; input: OrganizationJobLinkedInput; output: JobLinked; code: 'job-head-shape' | 'job-missing' | 'job-unreadable' | 'job-work-missing' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** The file of a taught job as it would read under another name; it writes nothing. */
-  organization_job_renamed: { kind: 'fetch'; input: OrganizationJobRenamedInput; output: JobRenamed; code: 'job-missing' | 'job-name' | 'job-name-taken' | 'job-title-shape' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** What to send to an agent program to try or do a job, with every case masked. */
-  organization_job_request: { kind: 'fetch'; input: OrganizationJobRequestInput; output: JobPrompt; code: 'job-missing' | 'job-name' | 'job-sentence' | 'job-unreadable' | 'jobs-unreadable' | 'no-cases' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** The jobs a person taught the AI in one folder, and the files that do not read as one. */
-  organization_jobs: { kind: 'fetch'; input: OrganizationJobsInput; output: JobList; code: 'job-missing' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** One taught job: the words that stand in its file, and the parts of it that are not read. */
+    organization_job: { kind: 'fetch'; input: OrganizationJobInput; output: JobRules; code: 'job-missing' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** What an agent program answered to one request so far: results, questions and refused lines. */
+    organization_job_answer: { kind: 'query'; input: OrganizationJobAnswerInput; output: JobAnswer; code: 'job-run-not-known' };
+    /** The standing rules of a taught job as text to paste, with who decided each. */
+    organization_job_copy: { kind: 'fetch'; input: OrganizationJobCopyInput; output: CopiedJob; code: 'job-missing' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** The file of a taught job as it would read tied to a work of the folder, or to none; it writes nothing. */
+    organization_job_linked: { kind: 'fetch'; input: OrganizationJobLinkedInput; output: JobLinked; code: 'job-head-shape' | 'job-missing' | 'job-unreadable' | 'job-work-missing' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** The file of a taught job as it would read under another name; it writes nothing. */
+    organization_job_renamed: { kind: 'fetch'; input: OrganizationJobRenamedInput; output: JobRenamed; code: 'job-missing' | 'job-name' | 'job-name-taken' | 'job-title-shape' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** What to send to an agent program to try or do a job, with every case masked. */
+    organization_job_request: { kind: 'fetch'; input: OrganizationJobRequestInput; output: JobPrompt; code: 'job-missing' | 'job-name' | 'job-sentence' | 'job-unreadable' | 'jobs-unreadable' | 'no-cases' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** The jobs a person taught the AI in one folder, and the files that do not read as one. */
+    organization_jobs: { kind: 'fetch'; input: OrganizationJobsInput; output: JobList; code: 'job-missing' | 'job-unreadable' | 'jobs-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  }
 }
 
 export type AboutJob = { name: string,

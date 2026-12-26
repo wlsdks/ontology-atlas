@@ -10,11 +10,13 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-const contract = (domain, operation, rest) => `// Generated from the Rust types; do not edit. Regenerate with
+const contract = (operation, rest) => `// Generated from the Rust types; do not edit. Regenerate with
 // \`ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types\`.
 
-export interface ${domain}Operations {
-${operation}}
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+${operation}  }
+}
 ${rest}`;
 
 const list = (type, name) => `use super::reads::Reads;
@@ -30,12 +32,10 @@ act_door::operations! {
 
 const FILES = {
   'src/shared/contract/shelf-facts.ts': contract(
-    'ShelfFacts',
-    "  /** The books of one shelf, in their order. */\n  shelf_books: { kind: 'fetch'; input: ShelfBooksInput; output: Array<ShelfBook> | null; code: 'shelf-gone' };\n",
+    "    /** The books of one shelf, in their order. */\n    shelf_books: { kind: 'fetch'; input: ShelfBooksInput; output: Array<ShelfBook> | null; code: 'shelf-gone' };\n",
     '\nexport type ShelfBook = { title: string, loan: Loan | null, };\n\nexport type Loan = { dueMs: number, };\n\nexport type ShelfBooksInput = { shelfPath: string, };\n',
   ),
-  'src/shared/contract/reading-room.ts': contract('ReadingRoom', "  /** The seats beside each shelf. */\n  room_seats: { kind: 'query'; input: RoomSeatsInput; output: number; code: never };\n", '\nexport type RoomSeatsInput = Record<symbol, never>;\n'),
-  'src/shared/lib/atlas-client/call.ts': "import { invoke } from '@tauri-apps/api/core';\n\nimport type { ShelfFactsOperations } from '@/shared/contract/shelf-facts';\nimport type { ReadingRoomOperations } from '@/shared/contract/reading-room';\n\nexport interface Operations extends ShelfFactsOperations, ReadingRoomOperations {}\n\n// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- no act is listed yet\nexport interface Acts {}\n\n// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- each domain adds to it\nexport interface Streams {}\n",
+  'src/shared/contract/reading-room.ts': contract("    /** The seats beside each shelf. */\n    room_seats: { kind: 'query'; input: RoomSeatsInput; output: number; code: never };\n", '\nexport type RoomSeatsInput = Record<symbol, never>;\n'),
   'src-tauri/shrinking-lists.toml': 'commands = [\n  "read_shelf_text",\n]\n\nkept_names = [\n  "read_shelf_text",\n]\n',
   'src-tauri/Cargo.toml': '[workspace]\nmembers = [\n  "crates/desk-rules",\n  "crates/desk-care",\n]\n\n[workspace.package]\nedition = "2024"\n\n[dependencies]\ndesk-rules = { path = "crates/desk-rules" }\nurl = "2"\n\n[target.\'cfg(unix)\'.dependencies.libc]\nversion = "0.2"\n',
   'src-tauri/src/lib.rs': 'mod desks;\nmod shelf_facts;\n\nfn register_operations(app: &App, catalogue: &mut CatalogueBuilder) {\n    shelf_facts::operations::register(catalogue, &shelf_facts::reads::Reads);\n}\n\nfn run() {\n    builder\n        .invoke_handler(tauri::generate_handler![\n            desks::drawers::open_drawer,\n        ]);\n}\n',
@@ -47,20 +47,7 @@ const FILES = {
   'src-tauri/src/compositions/reading_room/operations/room_seats.rs': 'const NAME: &str = "room_seats";\n',
   'src-tauri/src/compositions/reading_room/operations/generated_types_tests.rs': 'fn the_committed_typescript_matches_the_rust_types() {}\n',
   'src/features/planted-lamp/feature.ts': "export const feature: Feature<'plantedLamp'> = { id: 'plantedLamp' };\n",
-  'src/features/bookmarks/contract.ts': `// Generated from the Rust types; do not edit. Regenerate with
-// \`ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types\`.
-
-declare module '@/shared/lib/atlas-client/call' {
-  interface Operations {
-    /** The kept places. */
-    kept_places: { kind: 'query'; input: KeptPlacesInput; output: Loan; code: never };
-  }
-}
-
-export type KeptPlacesInput = Record<symbol, never>;
-
-export type Loan = { page: number, };
-`,
+  'src/features/bookmarks/contract.ts': contract("    /** The kept places. */\n    kept_places: { kind: 'query'; input: KeptPlacesInput; output: Loan; code: never };\n", '\nexport type KeptPlacesInput = Record<symbol, never>;\n\nexport type Loan = { page: number, };\n'),
   'src-tauri/src/features.rs': 'features! {\n    bookmarks;\n}\n',
   'src-tauri/src/features/bookmarks/operations.rs': 'use super::Needs;\n\nact_door::operations! {\n    pub(crate) register for Needs;\n    query kept_places::KeptPlaces;\n}\n',
   'src-tauri/src/features/bookmarks/operations/kept_places.rs': 'const NAME: &str = "kept_places";\n',

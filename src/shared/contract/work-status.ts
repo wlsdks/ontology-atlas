@@ -3,54 +3,55 @@
 
 import type { Reading } from './reading';
 
-export interface WorkStatusOperations {
-  /** How full the disk is, how much Cargo build output of the repository's worktrees could go, and how the last clear ended. */
-  build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
-  /** What Atlas cleared of build output by itself, and whether a disk runs out all the same. */
-  build_output_rule_news: { kind: 'fetch'; input: BuildOutputRuleNewsInput; output: RuleNews; code: never };
-  /** Ends a clear of build output after the folder being cleared. */
-  build_output_stop: { kind: 'cue'; input: BuildOutputStopInput; output: null; code: never };
-  /** What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes. */
-  work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null; code: never };
-  /** A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves. */
-  work_status_activity_stamps: { kind: 'fetch'; input: WorkStatusActivityStampsInput; output: { [key in string]: string } | null; code: never };
-  /** What each Claude Code session in the repository's worktrees or an open started task says of itself, and how the last read of the list went. */
-  work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null; code: never };
-  /** A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`. */
-  work_status_command_line: { kind: 'fetch'; input: WorkStatusCommandLineInput; output: CommandLineRead; code: never };
-  /** Every tracked file of the asked worktrees as one dot, laid out by folder, with the names of the folders drawn. */
-  work_status_field: { kind: 'fetch'; input: WorkStatusFieldInput; output: FieldRead | null; code: never };
-  /** The files of one field that a session opened or left uncommitted, each on its dot, as far as they changed since the answer the page holds. */
-  work_status_field_lights: { kind: 'fetch'; input: WorkStatusFieldLightsInput; output: FieldLightsRead | null; code: never };
-  /** The names of the files one dot of a field stands for, eight at most. */
-  work_status_field_names: { kind: 'fetch'; input: WorkStatusFieldNamesInput; output: Array<string> | null; code: never };
-  /** How many files changed in each drawn worktree in every ten seconds of the last hour, and when the last one did. */
-  work_status_file_pulse: { kind: 'fetch'; input: WorkStatusFilePulseInput; output: FilePulseRead | null; code: never };
-  /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts, leaves or ends in one. */
-  work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null; code: never };
-  /** Whether a command started by the agent of an Atlas conversation still runs, or null where the running programs cannot be told. */
-  work_status_left_running: { kind: 'fetch'; input: WorkStatusLeftRunningInput; output: boolean | null; code: never };
-  /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
-  work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
-  /** Whether anything changed in the worktree the open folder stands in, without reading it. */
-  work_status_open_worktree: { kind: 'fetch'; input: WorkStatusOpenWorktreeInput; output: OpenWorktree | null; code: never };
-  /** Which agent session holds which worktree of a repository, and how each worktree stands against the base branch. */
-  work_status_read: { kind: 'fetch'; input: WorkStatusReadInput; output: WorkStatusSnapshot; code: never };
-  /** The steps of the last 15 minutes that started or changed since the answer the page holds, for every session and subagent. */
-  work_status_step_trail: { kind: 'fetch'; input: WorkStatusStepTrailInput; output: StepTrailRead | null; code: never };
-}
-
-export interface WorkStatusActs {
-  /** Deletes Cargo build output that no build and no program uses, folder by folder, the longest unused first. */
-  build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: null; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
-  /** Sets under how much free space Atlas clears the build output of one repository by itself, or switches that off. */
-  build_output_rule_set: { kind: 'act'; input: BuildOutputRuleSetInput; shown: null; did: BuildOutputRuleSet; code: 'build-output-no-such-amount' | 'build-output-not-offered' | 'build-output-rule-not-written' };
-  /** Asks one development server that an agent session started to end, and says whether it did. */
-  server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
-  /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
-  work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
-  /** Makes the branches and worktrees again that one press of the cleanup removed. */
-  work_status_cleanup_put_back: { kind: 'act'; input: WorkStatusCleanupPutBackInput; shown: CleanupPutBack; did: CleanupRestored; code: 'cleanup-branch-taken' | 'cleanup-folder-taken' | 'cleanup-git-stopped' | 'cleanup-nothing-to-put-back' | 'cleanup-unsupported' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** How full the disk is, how much Cargo build output of the repository's worktrees could go, and how the last clear ended. */
+    build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
+    /** What Atlas cleared of build output by itself, and whether a disk runs out all the same. */
+    build_output_rule_news: { kind: 'fetch'; input: BuildOutputRuleNewsInput; output: RuleNews; code: never };
+    /** Ends a clear of build output after the folder being cleared. */
+    build_output_stop: { kind: 'cue'; input: BuildOutputStopInput; output: null; code: never };
+    /** What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes. */
+    work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null; code: never };
+    /** A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves. */
+    work_status_activity_stamps: { kind: 'fetch'; input: WorkStatusActivityStampsInput; output: { [key in string]: string } | null; code: never };
+    /** What each Claude Code session in the repository's worktrees or an open started task says of itself, and how the last read of the list went. */
+    work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null; code: never };
+    /** A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`. */
+    work_status_command_line: { kind: 'fetch'; input: WorkStatusCommandLineInput; output: CommandLineRead; code: never };
+    /** Every tracked file of the asked worktrees as one dot, laid out by folder, with the names of the folders drawn. */
+    work_status_field: { kind: 'fetch'; input: WorkStatusFieldInput; output: FieldRead | null; code: never };
+    /** The files of one field that a session opened or left uncommitted, each on its dot, as far as they changed since the answer the page holds. */
+    work_status_field_lights: { kind: 'fetch'; input: WorkStatusFieldLightsInput; output: FieldLightsRead | null; code: never };
+    /** The names of the files one dot of a field stands for, eight at most. */
+    work_status_field_names: { kind: 'fetch'; input: WorkStatusFieldNamesInput; output: Array<string> | null; code: never };
+    /** How many files changed in each drawn worktree in every ten seconds of the last hour, and when the last one did. */
+    work_status_file_pulse: { kind: 'fetch'; input: WorkStatusFilePulseInput; output: FilePulseRead | null; code: never };
+    /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts, leaves or ends in one. */
+    work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null; code: never };
+    /** Whether a command started by the agent of an Atlas conversation still runs, or null where the running programs cannot be told. */
+    work_status_left_running: { kind: 'fetch'; input: WorkStatusLeftRunningInput; output: boolean | null; code: never };
+    /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
+    work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
+    /** Whether anything changed in the worktree the open folder stands in, without reading it. */
+    work_status_open_worktree: { kind: 'fetch'; input: WorkStatusOpenWorktreeInput; output: OpenWorktree | null; code: never };
+    /** Which agent session holds which worktree of a repository, and how each worktree stands against the base branch. */
+    work_status_read: { kind: 'fetch'; input: WorkStatusReadInput; output: WorkStatusSnapshot; code: never };
+    /** The steps of the last 15 minutes that started or changed since the answer the page holds, for every session and subagent. */
+    work_status_step_trail: { kind: 'fetch'; input: WorkStatusStepTrailInput; output: StepTrailRead | null; code: never };
+  }
+  interface Acts {
+    /** Deletes Cargo build output that no build and no program uses, folder by folder, the longest unused first. */
+    build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: null; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
+    /** Sets under how much free space Atlas clears the build output of one repository by itself, or switches that off. */
+    build_output_rule_set: { kind: 'act'; input: BuildOutputRuleSetInput; shown: null; did: BuildOutputRuleSet; code: 'build-output-no-such-amount' | 'build-output-not-offered' | 'build-output-rule-not-written' };
+    /** Asks one development server that an agent session started to end, and says whether it did. */
+    server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
+    /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
+    work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
+    /** Makes the branches and worktrees again that one press of the cleanup removed. */
+    work_status_cleanup_put_back: { kind: 'act'; input: WorkStatusCleanupPutBackInput; shown: CleanupPutBack; did: CleanupRestored; code: 'cleanup-branch-taken' | 'cleanup-folder-taken' | 'cleanup-git-stopped' | 'cleanup-nothing-to-put-back' | 'cleanup-unsupported' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
+  }
 }
 
 export type AcpAgent = { pid: number,

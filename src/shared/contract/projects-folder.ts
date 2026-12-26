@@ -1,30 +1,31 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
-export interface ProjectsFolderOperations {
-  /** Lets Atlas open the picked folder as one, or the one project in or around it. */
-  projects_folder_as_one: { kind: 'fetch'; input: ProjectsFolderAsOneInput; output: AsOne; code: 'projects-all-gone' | 'projects-holds-the-folder' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
-  /** Every picked folder of several projects, with those that open together. */
-  projects_folder_choices: { kind: 'fetch'; input: ProjectsFolderChoicesInput; output: FolderChoices; code: never };
-  /** Looks through the folder whose projects are open, for the person to choose anew. */
-  projects_folder_choose: { kind: 'cue'; input: ProjectsFolderChooseInput; output: null; code: never };
-  /** Looks through the picked folder again, as after the person allowed it. */
-  projects_folder_look_again: { kind: 'cue'; input: ProjectsFolderLookAgainInput; output: null; code: never };
-  /** The map of one open project, drawn small. */
-  projects_folder_map: { kind: 'fetch'; input: ProjectsFolderMapInput; output: ProjectMap; code: 'projects-all-gone' | 'projects-holds-the-folder' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
-  /** The projects of a picked folder that are open together, where that is newer than the page's answer. */
-  projects_folder_opened: { kind: 'query'; input: ProjectsFolderOpenedInput; output: OpenedSeen; code: never };
-  /** Opens the projects that were chosen together with the one in front, as after a restart. */
-  projects_folder_reopen: { kind: 'cue'; input: ProjectsFolderReopenInput; output: null; code: never };
-  /** What is newer of the look through the picked folder than the answer the page has. */
-  projects_folder_seen: { kind: 'query'; input: ProjectsFolderSeenInput; output: Seen; code: never };
-  /** Ends the look through the picked folder with what it has. */
-  projects_folder_stop: { kind: 'cue'; input: ProjectsFolderStopInput; output: null; code: never };
-}
-
-export interface ProjectsFolderActs {
-  /** Opens or closes projects of the picked folder, and keeps the choice for the next time. */
-  projects_folder_change: { kind: 'act'; input: ProjectsFolderChangeInput; shown: null; did: null; code: 'projects-all-gone' | 'projects-holds-the-folder' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** Lets Atlas open the picked folder as one, or the one project in or around it. */
+    projects_folder_as_one: { kind: 'fetch'; input: ProjectsFolderAsOneInput; output: AsOne; code: 'projects-all-gone' | 'projects-holds-the-folder' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
+    /** Every picked folder of several projects, with those that open together. */
+    projects_folder_choices: { kind: 'fetch'; input: ProjectsFolderChoicesInput; output: FolderChoices; code: never };
+    /** Looks through the folder whose projects are open, for the person to choose anew. */
+    projects_folder_choose: { kind: 'cue'; input: ProjectsFolderChooseInput; output: null; code: never };
+    /** Looks through the picked folder again, as after the person allowed it. */
+    projects_folder_look_again: { kind: 'cue'; input: ProjectsFolderLookAgainInput; output: null; code: never };
+    /** The map of one open project, drawn small. */
+    projects_folder_map: { kind: 'fetch'; input: ProjectsFolderMapInput; output: ProjectMap; code: 'projects-all-gone' | 'projects-holds-the-folder' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
+    /** The projects of a picked folder that are open together, where that is newer than the page's answer. */
+    projects_folder_opened: { kind: 'query'; input: ProjectsFolderOpenedInput; output: OpenedSeen; code: never };
+    /** Opens the projects that were chosen together with the one in front, as after a restart. */
+    projects_folder_reopen: { kind: 'cue'; input: ProjectsFolderReopenInput; output: null; code: never };
+    /** What is newer of the look through the picked folder than the answer the page has. */
+    projects_folder_seen: { kind: 'query'; input: ProjectsFolderSeenInput; output: Seen; code: never };
+    /** Ends the look through the picked folder with what it has. */
+    projects_folder_stop: { kind: 'cue'; input: ProjectsFolderStopInput; output: null; code: never };
+  }
+  interface Acts {
+    /** Opens or closes projects of the picked folder, and keeps the choice for the next time. */
+    projects_folder_change: { kind: 'act'; input: ProjectsFolderChangeInput; shown: null; did: null; code: 'projects-all-gone' | 'projects-holds-the-folder' | 'projects-listed-already' | 'projects-not-chosen-before' | 'projects-not-listed' };
+  }
 }
 
 export type AsOne = {
