@@ -1,10 +1,8 @@
-import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
-import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
-import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
 import type { LeftBehind, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
 import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
@@ -183,26 +181,23 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
   }, [filePath, task, isTalkShown]);
   const focusTerminal = useCallback(() => terminal.focus(), [terminal]);
   const { of, talk, offer, choose } = agentTalk;
-  // The Enter that sent a command does not enter it too, in the terminal that opened for it.
-  const [strayEnter] = useState(createStrayKey);
-  const stopStrayEnter = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || isImeComposing(event) || !strayEnter.takes(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
+  // A command that was sent opened the terminal, and the Enter that sent it is not to enter it too.
+  const isLeftToEnter = useRef(false);
   const openToEnter = () => {
-    strayEnter.keyboardMoves();
+    isLeftToEnter.current = true;
     choose('terminal');
   };
   // Whoever turns to the terminal types in it. Where it came forward by itself, only a keyboard the conversation had goes with it.
   const stood = useRef(isTalkShown);
   useEffect(() => {
     const focused = document.activeElement;
-    if (stood.current && !isTalkShown && (offer === 'both' || offer === 'waits' || focused === document.body || focused?.closest('[data-work-talk]'))) terminal.focus();
+    const isTurnedTo = offer === 'both' || offer === 'waits';
+    if (stood.current && !isTalkShown && (isTurnedTo || focused === document.body || focused?.closest('[data-work-talk]'))) terminal.focus({ isOnPurpose: isTurnedTo && !isLeftToEnter.current });
+    isLeftToEnter.current = false;
     stood.current = isTalkShown;
   }, [isTalkShown, offer, terminal]);
   return (
-    <div data-testid="work-agent" data-terminal={id} onKeyDownCapture={stopStrayEnter} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div data-testid="work-agent" data-terminal={id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* The library stacks its own layers; none may reach above the file. Under its conversation it stays as large as it is, so the program draws nothing anew. */}
       <div inert={isTalkShown && offer === 'both'} className="isolate flex min-h-0 flex-1 flex-col" style={shift > 0 && !isTalkShown ? { transform: `translateY(${shift}px)` } : undefined}>
         <TerminalPane terminal={terminal} name={name} isEndSaid={isEndSaid} onLeave={() => (titleRef.current ? titleRef.current.focus({ preventScroll: true }) : onLeave())} />

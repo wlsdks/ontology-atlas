@@ -2,11 +2,13 @@ import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { Terminal, type IDisposable } from '@xterm/xterm';
 
 import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
+import { createStrayKey, type KeyboardMove } from '@/shared/lib/keyboard/stray-key';
 import type { TerminalLink } from '@/shared/lib/terminal-host/terminal-link';
 
 import { attachClipboard } from '../input/clipboard';
 import { attachFocusClick } from '../input/attach-focus-click';
 import { attachTerminalKeys } from '../input/attach-terminal-keys';
+import { attachStrayKey } from '../input/attach-stray-key';
 import { attachShiftEnter } from '../input/attach-shift-enter';
 import { attachTypedText, type TypedTextRule } from '../input/attach-typed-text';
 import { attachLinks } from '../input/links';
@@ -51,8 +53,11 @@ export interface OpenTerminal {
   readonly onStatus: (listener: () => void) => () => void;
   /** Draws the terminal in `host`; the answer takes it out again with its screen, scroll place and selection kept. */
   show(host: HTMLElement, handlers: TerminalPlaceHandlers): () => void;
-  /** Takes the typing focus, now or as soon as the terminal is drawn. */
-  focus(): void;
+  /**
+   * Takes the typing focus, now or as soon as the terminal is drawn. A key still held from before never reaches
+   * the program, and a second tap of Enter or Escape does so only where the person came on purpose.
+   */
+  focus(move?: KeyboardMove): void;
   /** `null` until the terminal is drawn. */
   grid(): TerminalGrid | null;
   /** Hears of each new size of the rows or their number; the answer stops it. */
@@ -124,7 +129,8 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
   let isClosed = false;
   let takeOut: (() => void) | null = null;
   let handlers: TerminalPlaceHandlers | null = null;
-  let wantsFocus = false;
+  let wantsFocus: KeyboardMove | null = null;
+  const strayKey = createStrayKey();
   const rules: IDisposable[] = [];
   let spoken = { name: '', hintId: '' };
   let typedText: TypedTextRule | null = null;
@@ -201,6 +207,7 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
   function openInPage() {
     terminal.open(holder);
     nameTextField();
+    rules.push(attachStrayKey(terminal, strayKey));
     const text = attachTypedText(terminal);
     typedText = text;
     rules.push(
@@ -228,6 +235,11 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     return height > 0 ? { rowHeight: height / terminal.rows, rows: terminal.rows, cursorRow: terminal.buffer.active.cursorY, lastRow: lastRow() } : null;
   }
 
+  function focusNow(move: KeyboardMove) {
+    strayKey.keyboardMoves(move);
+    terminal.focus();
+  }
+
   function draw(): () => void {
     const isFirstTime = !terminal.element;
     if (isFirstTime) openInPage();
@@ -244,8 +256,8 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
     const rowsObserver = new ResizeObserver(() => gridListeners.forEach((listener) => listener()));
     rowsObserver.observe(screenOf()!);
     const stopWatchingDensity = watchPixelDensity(applyLook);
-    if (wantsFocus) terminal.focus();
-    wantsFocus = false;
+    if (wantsFocus) focusNow(wantsFocus);
+    wantsFocus = null;
     return () => {
       observer.disconnect();
       rowsObserver.disconnect();
@@ -287,9 +299,9 @@ export function openTerminal(link: TerminalLink): OpenTerminal {
       return () => void statusListeners.delete(listener);
     },
     show,
-    focus() {
-      if (terminal.element?.isConnected) terminal.focus();
-      else wantsFocus = true;
+    focus(move = {}) {
+      if (terminal.element?.isConnected) focusNow(move);
+      else wantsFocus = move;
     },
     grid,
     onGrid(listener) {

@@ -1,8 +1,8 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import type { TalkLine } from "../../src/shared/contract/task-asks";
 
-import { askOf } from "./work-asks-fixture";
+import { askOf, tapOnFocus } from "./work-asks-fixture";
 import { AGENT_TERMINAL, answeredTalk, openAskOf, openTalk, person, PICTURES, SAID, shopTalk, step, stepBody, teller, words } from "./work-talk-fixture";
 import { FIVE } from "./monitor-sessions-fixture";
 import { askNow, bridgeCalls, failOnConsoleNoise, notDone, standsNow, talkEnds } from "./work-status-bridge";
@@ -406,13 +406,6 @@ test("leaves a command to the terminal, where it stands to be entered", async ({
   await expect(underWay(page)).toHaveCount(0);
 });
 
-/** Presses `keys` the moment the keyboard comes to `field`, as the second of two quick taps does. */
-const tapOnFocus = (field: Locator, keys: Record<string, number>) => field.evaluate((element, codes) => {
-  element.addEventListener("focus", () => requestAnimationFrame(() => {
-    for (const [key, keyCode] of Object.entries(codes)) document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, keyCode, bubbles: true, cancelable: true }));
-  }), { once: true });
-}, keys);
-
 test("runs no command left in the terminal by the Enter that sent it, and does by the next one", async ({ page }) => {
   await openTalk(page, { talk: answeredTalk("en") });
   await talkEnds(page, { send: { kind: "done", did: { kind: "typed-only" } } });
@@ -426,6 +419,12 @@ test("runs no command left in the terminal by the Enter that sent it, and does b
   expect(await calls(page, "terminal_write"), "a second tap and a held key").toBe(0);
   await page.keyboard.press("Enter");
   await expect.poll(() => calls(page, "terminal_write")).toBe(1);
+  await page.keyboard.press("Meta+j");
+  await expect(box(page)).toBeFocused();
+  await page.keyboard.press("Meta+j");
+  await expect(terminal(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => calls(page, "terminal_write"), "whoever turned to it means it at once").toBe(2);
 });
 
 test("sends no draft and stops no turn by a second tap of the key that answered", async ({ page }) => {
