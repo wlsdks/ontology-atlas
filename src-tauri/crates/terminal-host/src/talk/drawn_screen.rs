@@ -6,7 +6,7 @@ use std::num::NonZeroU16;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 
-use agent_talk::program::{InputLine, Look, TalkProgram};
+use agent_talk::program::{Escape, InputLine, Look, TalkProgram};
 use vt100::Parser;
 
 use super::drawn_line::input_line;
@@ -115,6 +115,11 @@ impl Drawn {
     /// How many rows below the input line look like a list to choose from.
     pub(super) fn listed(&self) -> Option<usize> {
         self.input_line().map(|line| line.listed)
+    }
+
+    pub(super) fn escape(&self) -> Escape {
+        let line = self.input_line();
+        line.map_or(Escape::NotKnown, |line| line.escape)
     }
 
     /// `None` for what was not read to its end, or cannot be.

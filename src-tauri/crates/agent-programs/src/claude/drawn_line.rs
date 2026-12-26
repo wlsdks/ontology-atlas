@@ -3,7 +3,7 @@
 //! It knows one drawing: between two rules a line that begins with `❯`, and under it lines that are
 //! indented. That is held against no recording of Claude Code yet, only against drawings made up here.
 
-use agent_talk::program::{DrawnCell, DrawnRow, InputLine, Look};
+use agent_talk::program::{DrawnCell, DrawnRow, Escape, InputLine, Look};
 
 const PROMPT: &str = "❯";
 const RULE: &str = "────────";
@@ -70,7 +70,11 @@ pub(super) fn input_line(rows: &[DrawnRow<'_>]) -> InputLine {
         None => Look::NotFound,
     };
     let listed = below.iter().filter(|text| is_of_a_list(text)).count();
-    InputLine { look, listed }
+    InputLine {
+        look,
+        escape: Escape::StopsTheTurn,
+        listed,
+    }
 }
 
 /// `None` for rows that are no input line.

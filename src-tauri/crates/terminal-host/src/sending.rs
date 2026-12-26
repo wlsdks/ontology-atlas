@@ -1,5 +1,6 @@
 //! The words in which a message to the agent of a terminal is given and answered.
 
+use std::borrow::Cow;
 use std::collections::VecDeque;
 
 use agent_talk::TurnLimit;
@@ -51,18 +52,19 @@ impl OwnMessage {
         self.text.starts_with(['/', '!'])
     }
 
-    /// As it is typed. A file is looked for by a last word that begins with `@`, and Return would take the
-    /// one that is offered: a space ends that word.
     pub(crate) fn typed(&self) -> String {
-        let mut text = self.text.replace('\n', "\r");
-        if text
-            .split_whitespace()
-            .last()
-            .is_some_and(|word| word.starts_with('@'))
-        {
-            text.push(' ');
+        self.as_drawn().replace('\n', "\r")
+    }
+
+    /// As the input line holds it. A file or a skill is looked for by a last word that begins with its sign, and
+    /// Return would take the one that is offered: a space ends that word.
+    pub(crate) fn as_drawn(&self) -> Cow<'_, str> {
+        let last = self.text.split_whitespace().last();
+        if last.is_some_and(|word| word.starts_with(['@', '$'])) {
+            Cow::Owned(format!("{} ", self.text))
+        } else {
+            Cow::Borrowed(&self.text)
         }
-        text
     }
 }
 

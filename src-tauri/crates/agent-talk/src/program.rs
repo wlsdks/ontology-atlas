@@ -23,7 +23,7 @@ use serde_json::{Map, Value};
 use crate::{Heard, SaidAt, SessionName, Step, Wanted};
 
 pub use call::{Called, ON_THE_ACCOUNT, OnAccount, SETTINGS_OF_THE_LINE, on_the_path};
-pub use drawn::{DrawnCell, DrawnRow, InputLine, Look};
+pub use drawn::{DrawnCell, DrawnRow, Escape, InputLine, Look};
 pub use record::{FollowsRecord, Record};
 pub use report::{By, Named, NamedSession, OfferMade, Report, Request, ToolCall, Wrote, WroteOver};
 pub use run::{

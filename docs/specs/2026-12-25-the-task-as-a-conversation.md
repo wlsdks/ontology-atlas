@@ -333,7 +333,7 @@ A program that a command left running is known of in the next turn where Claude 
 
 ## Codex
 
-The person's own Codex runs in the same terminals and is drawn by the same panel, without the protocol. Built below the page: the seam, the start and the talk (slices 1 to 3). The page cannot open one yet.
+The person's own Codex runs in the same terminals and is drawn by the same panel, without the protocol. Built below the page: the seam, the start and the talk (slices 1 to 4). The page cannot open one yet.
 **Known** below is read in Codex's own source at `rust-v0.180.0` (Apache-2.0) or in its `--help`. **Inferred** follows from that and was never run.
 
 ### Rules
@@ -359,7 +359,7 @@ The person's own Codex runs in the same terminals and is drawn by the same panel
 | the answer to a question | allow, refuse, change what it is given, take an offer | allow or refuse. There is no answer for a leave it cannot take, and the question stays in the terminal |
 | the word before a call | let go, ask, refuse | refuse alone. Where a program cannot be told to ask, the host refuses |
 | what a call does and writes | by the tool's fields | `Bash` and `apply_patch`, which may write many files |
-| what stands in the input line | `❯` between two rules | built. `›` and another paste mark |
+| what stands in the input line | `❯` between two rules | built. `›` and another paste mark, and whether an Escape stops the turn |
 | who is signed in | `auth status` | `login status` (built, as today) |
 
 ### Where the words come from
@@ -382,6 +382,19 @@ So a hook says that something happened, and the file is read then, every 0.4 s w
 - What the file calls failed or refused is shown so. A command in the background counts as running until the file ends it.
 
 Not known, and left out: what a later version adds to the file. Codex packs a file after seven days, and a packed one is not read: the panel says that there was more.
+
+### Sending and Stop
+
+The rules are those of Claude Code: one paste, Return only behind the whole message seen alone in the line, one Escape only while a turn runs, and no text twice. Read in `tui/src/bottom_pane/` of `rust-v0.180.0` and in the snapshots of its own tests, and not run. What Codex draws or does otherwise:
+
+| Codex | So |
+|---|---|
+| What it offers for `@` or `$` stands **above** the line, and Return takes the chosen one | a last word with either sign gets a space behind it, and with a list above the line nothing is entered |
+| The line begins with `›`, with `»` at the highest effort, with `!` for the shell, and with a dim sign where nothing can be typed | the first two are its line; words for the shell are the person's; a dim one is no line |
+| A rule may stand above and below the line, where Codex does not know the color behind it | the message ends there |
+| Escape stops a turn only if the person left it on that key, and with the keys of vi it first leaves a mode | Atlas presses it only where Codex itself says `esc to interrupt`, and never where a mode shows. Otherwise the panel offers the terminal |
+| A message sent while a turn runs goes into that turn after its next tool call. Stopped before, Codex begins a new turn with it at once | the panel shows it as waiting until Codex says it back, and Stop then ends one turn and not the one behind it |
+| A path to a picture alone becomes the picture | it is not seen as the words, so it is left in the line for the person |
 
 ### What a run on Codex is refused for
 
@@ -534,3 +547,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-27: a last review of the undo. Words that a command took away again, or that stood between two calls whose ends came crossed, were in no list; a reading call of the map settled a writing one; and a whole write gave a text back with plain line ends. The end of a terminal asks for a new list of the processes, as the shared one may be a second old.
 - 2026-12-27: Codex starts from a panel below the page (slice 2 of Codex), with the hooks and the server beside the person's own settings, and falls back to its terminal where they trust no hook. **Rules 3 and 4 were wrong:** a script in a file would have kept the person's yes through any change of that file. The hook now holds the script itself.
 - 2026-12-27: Codex's turns are heard (slice 3 of Codex): its hooks say when, its own file says the words, as neither says all. Read in the source and not run; *Where the words come from* names the version and the files. Words as they are written were looked for and are nowhere but on the screen and in its experimental protocol server, and both stay out.
+- 2026-12-27: a message and a stop go to Codex (slice 4 of Codex). An Escape is pressed only where Codex itself says that it stops the turn, as its keys can be changed. A last word with `$` gets a space behind it as one with `@` does, in both programs.

@@ -16,40 +16,9 @@ pub(super) const SESSION: &str = "0199a2f3-0000-7000-8000-000000000001";
 /// Its conversations are named by itself. `trusted` in the home holds what the person said yes to, and
 /// `answers` what they pick where it asks. Of `reports` one that `keeps` a line goes to its file of the
 /// conversation, and one that `waits_for` a file waits; the others are given to their hook. TOML on one
-/// line is JSON with another sign before each value.
-const STAND_IN: &str = r#"#!/usr/bin/env node
-use strict; use JSON::PP; use IPC::Open2; use POSIX qw(strftime); use File::Path qw(make_path); use Time::HiRes qw(sleep gettimeofday); $| = 1;
-my $home = $ENV{HOME}; my $json = JSON::PP->new->canonical;
-sub held { my ($file) = @_; open(my $in, "<", "$home/$file") or return undef; local $/; <$in> }
-sub note { my ($name, $text) = @_; open(my $out, ">", "$home/writing") or die; print $out $text; close $out; rename "$home/writing", "$home/$name" }
-my %config; for (@ARGV) { next unless /^--config=(\w+)=(.*)/s; my ($name, $value) = ($1, $2);
-  $value =~ s/("(?:[^"\\]|\\.)*")|=/defined $1 ? $1 : ":"/ge; $config{$name} = decode_json($value) }
-note("seen", $json->encode({ args => [@ARGV], env => {%ENV}, config => \%config }));
-if (grep { $_ eq "resume" } @ARGV and -e "$home/forgot") { print "No saved session found\n"; exit 1 }
-my $hooks = $config{hooks} || {}; my $asked = $json->encode($hooks); my $runs = %$hooks && (held("trusted") // "") eq $asked;
-if (%$hooks && !$runs) {
-  print "\e[2J\e[H  Hooks need review\r\n  8 hooks are new or changed.\r\n\r\n\xe2\x80\xba 1. Review hooks\r\n  2. Trust all and continue\r\n  3. Continue without trusting (hooks won't run)\r\n\r\n  enter confirm \xc2\xb7 esc skip\r\n";
-  note("asks", ""); sleep 0.01 until -e "$home/answers";
-  if (held("answers") eq "trust") { note("trusted", $asked); $runs = 1 }
-}
-print "\e[2J\e[H\xe2\x80\xba \e[2mAsk Codex to do anything\e[22m\r\n\r\n  \e[2mdefault \xc2\xb7 /work\e[22m\r\n";
-my $session = "0199a2f3-0000-7000-8000-000000000001"; my $day = "$home/.codex/sessions/2026/12/27"; make_path($day);
-my $file = "$day/rollout-2026-12-27T10-00-00-$session.jsonl"; my $wire = JSON::PP->new->utf8;
-sub keep { my ($line) = @_; my ($seconds, $micros) = gettimeofday;
-  $line->{timestamp} //= strftime("%Y-%m-%dT%H:%M:%S", gmtime $seconds) . sprintf(".%03dZ", $micros / 1000);
-  open(my $out, ">>", $file) or die; print $out $wire->encode($line) . "\n"; close $out }
-keep({ type => "session_meta", payload => { id => $session, session_id => $session, cwd => "/work" } });
-my $n = 0; for my $line ($runs ? split(/\n/, held("reports") // "") : ()) {
-  my $told = $wire->decode($line);
-  if ($told->{waits_for}) { sleep 0.01 until -e "$home/$told->{waits_for}"; next }
-  if ($told->{keeps}) { keep($told->{keeps}); next }
-  $told->{transcript_path} = $file; my $report = $wire->encode($told);
-  my $hook = $hooks->{$told->{hook_event_name}}[0]{hooks}[0];
-  my $pid = open2(my $out, my $in, $ENV{SHELL}, "-lc", $hook->{command});
-  print $in $report; close $in; my $said = join "", <$out>; waitpid($pid, 0); note("answer-" . $n++, $said);
-}
-note("ready", ""); sleep 0.01 until -e "$home/leave"; exit(held("leave") || 0);
-"#;
+/// line is JSON with another sign before each value. Where the home has `draws` it goes on with an input line: a word
+/// written into `does` has it do something, and `did` tells what a key did.
+const STAND_IN: &str = include_str!("codex.pl");
 
 pub(super) fn panel(shell: &str) -> Panel {
     let panel = Panel::new(shell);
