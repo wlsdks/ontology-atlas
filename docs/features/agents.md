@@ -354,6 +354,9 @@ and with whose key. The strip reads Agents | MCP | Models. Decision:
 
 ### MCP tab addresses
 
+On a page under 840px (the agent panel beside it) the chosen agent's file stays and the title bar's
+**Agents** button brings the list of agents.
+
 `?tab=mcp` opens the MCP tab; `?mcp=connectors` opens it on the connectors section and focuses
 Add. `/mcp/` and `/mcp/?tab=connectors` redirect in with every parameter kept, so the installed
 app's `ontology-atlas://mcp?install=…` deep link still opens the connectors dialog; with

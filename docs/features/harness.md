@@ -121,14 +121,16 @@ found) narrows every section to the files that tool reads; scripts, Git hooks an
 under every filter because they run whichever agent worked, and their groups say so
 (`harness.checks.everyTool`). A tool with nothing on a tab says so and offers every tool.
 
-**Each tab is two panes** (`HarnessPanes`; the app's window is at least 1040px wide): the list on the page gutter and
+**Each tab is two panes** (`HarnessPanes`): the list on the page gutter and
 an inspector docked to the window's right edge (`--harness-inspector-w`, 360 to 560px), both the
 window's full height under the toolbar and each scrolling on its own. The list stands where it was
 left when the person comes back to Harness. The inspector's head (what is
 selected) and foot (its decisions: Keep and Dismiss, Undo, Copy path, Ask an agent) stay in view
 while its body scrolls; a file preview fills the body and counts the lines it shows. Conflicts puts
-the selected pair's lines on the wide side. The panes have no narrower layout, since no app window
-is narrower. Nothing animates.
+the selected pair's lines on the wide side. Nothing animates. On a page under
+840px (the agent panel beside it) Context, Guardrails and Hooks show the inspector alone, and the
+title bar's **Files** or **Hooks** button brings the list in its place; Improve, Conflicts and
+Experiments keep both panes.
 
 **A section tab** (`HarnessSectionView`) is its title with an (i) listing its groups
 (`harness.loop.groupLine.*`), its lead, its problems, a summary (Context: what each tool reads at

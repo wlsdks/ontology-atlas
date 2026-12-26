@@ -107,6 +107,11 @@ other files by folder. The list and the reading follow each other. Up and Down
 move through the list, Enter goes to a file's lines, Escape comes back. Another
 screen and back finds the same line being read, also in an open past commit.
 
+On a page under 840px (the agent panel beside it) the lines and the commit
+row stay, and the title bar's **Files** or **Commits** button brings the list
+in their place; a press on a row brings the lines back. The branch is cut in
+its middle, never away. The Ontology tab folds the same way.
+
 A document's row leads with its name on the map, in the reader's language, and
 its file name stands beside it.
 
