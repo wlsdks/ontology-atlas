@@ -479,7 +479,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
           onFileAnswer={canSaveFromChat ? () => void handleFileAnswer() : null}
           filingAnswer={lastAnswer !== null && filingAnswer === lastAnswer}
           fileAnswerNote={fileAnswerNote}
-          writtenPages={pagesWithFaults.length === 0 ? null : (
+          writtenPages={pagesWithFaults.pages.length === 0 ? null : (
             <WrittenPagesCheck rootPath={nativeVaultRootPath} found={pagesWithFaults} pages={model.pagesBySlug} onOpen={(slug) => choose({ kind: "wiki", slug })} />
           )}
           noticeActions={{

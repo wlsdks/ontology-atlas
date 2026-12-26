@@ -628,14 +628,18 @@
       "previous": "较早的回答：{link}"
     },
     "writtenPages": {
-      "heading": "此请求写入的页面中有 {count} 个需要查看",
+      "heading": "此请求改动的页面中有 {count} 个需要查看",
       "more": "{first} 此页面还有 {count} 个问题。",
       "answer": "这是你保存的回答，智能体改动了它。",
+      "answerGone": "这是你保存的回答，它已不在 Wiki 中原来的位置。",
+      "gone": "它已不再是 Wiki 页面。",
       "unchecked": "无法检查此页面。",
       "noUndo": "Atlas 无法撤销这项更改。",
       "inGit": "Git 中有较早的版本。",
       "open": "打开页面",
-      "undo": "按此请求的“撤销”可撤回整个请求。"
+      "undo": "按此请求的“撤销”可撤回整个请求。",
+      "undoByItself": "可在更改列表中单独撤销此页面。",
+      "undoUnread": "无法读取哪些更改可以撤销。"
     }
   },
   "home": {

@@ -47,7 +47,7 @@ export function ChangedThisConversation({
 }) {
   const t = useTranslations('agentUndo');
   const { changes, undoing, refused, failure, undo, dismiss } = useConversationChanges(rootPath, conversationId);
-  const { start, chosen, choose } = useRequestStart(rootPath && conversationId ? `${rootPath}\n${conversationId}` : null, changes, turnRunning);
+  const { start, chosen, choose } = useRequestStart(rootPath, conversationId, changes, turnRunning);
   const groups = changes?.groups ?? [];
   // A turn whose last scan failed has changes no group lists yet; Undo all records them first.
   const unrecorded = changes?.unrecorded === true;

@@ -7,12 +7,12 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { gitDocumentDiff } from "@/shared/lib/git/tauri-git";
 import { controlClass } from "@/shared/ui";
 
-import type { PageToLookAt } from "../../model/turns/written-pages";
+import type { PagesToLookAt, PageToLookAt } from "../../model/turns/written-pages";
 
-/** The pages the last request wrote that do not fit the wiki, until each is mended or taken back. */
+/** What the last request left in the wiki that does not fit it, until each is mended or taken back. */
 export function WrittenPagesCheck({ rootPath, found, pages, onOpen }: {
   rootPath: string;
-  found: readonly PageToLookAt[];
+  found: PagesToLookAt & { isUndoUnread: boolean };
   pages: ReadonlyMap<string, { title: string }>;
   onOpen: (slug: string) => void;
 }) {
@@ -23,27 +23,27 @@ export function WrittenPagesCheck({ rootPath, found, pages, onOpen }: {
       role="status"
       className="flex w-full min-w-0 flex-col gap-2 rounded-card border border-[color:var(--color-amber-signal-a60)] bg-[color:var(--color-amber-signal-a16)] px-3 py-2.5 text-label tracking-label text-[color:var(--color-text-secondary)] [word-break:keep-all]"
     >
-      <p className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t("wiki.writtenPages.heading", { count: found.length })}</p>
+      <p className="text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t("wiki.writtenPages.heading", { count: found.pages.length })}</p>
       <ul className="flex max-h-48 list-none flex-col gap-2 overflow-y-auto">
-        {found.map((page) => (
+        {found.pages.map((page) => (
           <PageRow key={page.path} page={page} rootPath={rootPath} title={pages.get(page.slug)?.title ?? page.path} onOpen={() => onOpen(page.slug)} />
         ))}
       </ul>
-      {found.some(({ canGoBack }) => canGoBack) ? <p>{t("wiki.writtenPages.undo")}</p> : null}
+      {found.undoesAll ? <p>{t("wiki.writtenPages.undo")}</p> : found.isUndoUnread ? <p>{t("wiki.writtenPages.undoUnread")}</p> : null}
     </section>
   );
 }
 
 function PageRow({ page, rootPath, title, onOpen }: { page: PageToLookAt; rootPath: string; title: string; onOpen: () => void }) {
   const t = useTranslations("library");
-  const isInGit = useIsInGit(rootPath, page.canGoBack ? null : page.path);
+  const isInGit = useIsInGit(rootPath, page.wayBack === "none" ? page.path : null);
   const [first] = page.problems;
   const sentence = first ? describeWikiProblem(first, t).sentence : null;
   const said = [
-    page.isSavedAnswer ? t("wiki.writtenPages.answer") : null,
+    page.isSavedAnswer ? t(page.isGone ? "wiki.writtenPages.answerGone" : "wiki.writtenPages.answer") : page.isGone ? t("wiki.writtenPages.gone") : null,
     page.isUnchecked ? t("wiki.writtenPages.unchecked") : null,
     sentence !== null && page.problems.length > 1 ? t("wiki.writtenPages.more", { first: sentence, count: page.problems.length - 1 }) : sentence,
-    page.canGoBack ? null : t("wiki.writtenPages.noUndo"),
+    page.wayBack === "none" ? t("wiki.writtenPages.noUndo") : page.wayBack === "by-itself" ? t("wiki.writtenPages.undoByItself") : null,
     isInGit ? t("wiki.writtenPages.inGit") : null,
   ];
   return (
@@ -52,9 +52,9 @@ function PageRow({ page, rootPath, title, onOpen }: { page: PageToLookAt; rootPa
         <p className="truncate text-[color:var(--color-text-primary)]" title={page.path}>{title}</p>
         <p className="[overflow-wrap:anywhere]">{said.filter((line) => line !== null).join(" ")}</p>
       </div>
-      <button type="button" onClick={onOpen} className={controlClass({ shape: "chip", size: "sm", tone: "secondary", hoverInk: "strong", hoverBorder: "strong", className: "shrink-0 tracking-label" })}>
+      {page.isGone ? null : <button type="button" onClick={onOpen} className={controlClass({ shape: "chip", size: "sm", tone: "secondary", hoverInk: "strong", hoverBorder: "strong", className: "shrink-0 tracking-label" })}>
         {t("wiki.writtenPages.open")}
-      </button>
+      </button>}
     </li>
   );
 }

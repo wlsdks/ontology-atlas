@@ -474,7 +474,7 @@ export function useLibraryTurns({
         }
         endLibraryTurn(workVaultScope, generation);
         if (start.vaultRoot && panelEngineOf(start.runtimeId) === "talk") {
-          setWrittenPages({ conversation: start.sessionId, paths: pagesWrittenIn(completion, start.vaultRoot) });
+          setWrittenPages({ conversation: start.sessionId, paths: pagesWrittenIn(completion, start.vaultRoot), before: new Set(before.keys()) });
         }
         if (kind === "compile") compileTurnEnded(workVaultScope, { how: completion.outcome, stopReason: completion.stopReason });
         const page = libraryPageOf(workVaultScope, pageRef.current!);

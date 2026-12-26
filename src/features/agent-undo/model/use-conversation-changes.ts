@@ -16,6 +16,8 @@ import { undoFailure, type UndoFailure } from './undo-reason';
 
 export interface ConversationChangesState {
   changes: UndoConversationChanges | null;
+  /** The last read of them failed, so nobody knows what can be taken back. */
+  isUnread: boolean;
   /** The request being undone, by its first group's id; `all` for the whole conversation. */
   undoing: string | null;
   refused: UndoOutcome['refused'];
@@ -30,12 +32,13 @@ interface ShownChanges {
   /** The folder and conversation these answers belong to. */
   key: string | null;
   changes: UndoConversationChanges | null;
+  isUnread: boolean;
   undoing: string | null;
   refused: UndoOutcome['refused'];
   failure: UndoFailure | null;
 }
 
-const NOTHING_SHOWN: ShownChanges = { key: null, changes: null, undoing: null, refused: [], failure: null };
+const NOTHING_SHOWN: ShownChanges = { key: null, changes: null, isUnread: false, undoing: null, refused: [], failure: null };
 
 /**
  * What one conversation's turns changed, read when the panel shows it and again whenever a turn of
@@ -58,8 +61,8 @@ export function useConversationChanges(rootPath: string | null, conversationId: 
     let cancelled = false;
     const read = () => {
       void readUndoChanges(rootPath, conversationId)
-        .then((changes) => { if (!cancelled) change(key, { changes }); })
-        .catch(() => { if (!cancelled) change(key, { changes: null }); });
+        .then((changes) => { if (!cancelled) change(key, { changes, isUnread: false }); })
+        .catch(() => { if (!cancelled) change(key, { changes: null, isUnread: true }); });
     };
     read();
     const unsubscribe = subscribeToUndoChanges((moved) => { if (moved === conversationId) read(); });
@@ -76,7 +79,7 @@ export function useConversationChanges(rootPath: string | null, conversationId: 
     change(key, { undoing: groups?.[0] ?? 'all', refused: [], failure: null });
     const outcome = groups === null ? await undoAll(rootPath, conversationId) : await undoGroups(rootPath, conversationId, groups);
     change(key, {
-      ...(outcome.changes ? { changes: outcome.changes } : {}),
+      ...(outcome.changes ? { changes: outcome.changes, isUnread: false } : {}),
       refused: outcome.refused,
       failure: outcome.error ? undoFailure(failureCodeOf(outcome.error.thrown), failureDetailOf(outcome.error.thrown)) : null,
       undoing: null,
@@ -88,7 +91,7 @@ export function useConversationChanges(rootPath: string | null, conversationId: 
     if (key) change(key, { refused: [], failure: null });
   }, [change, key]);
 
-  return { changes: listed, undoing: current.undoing, refused: current.refused, failure: current.failure, undo, dismiss };
+  return { changes: listed, isUnread: current.isUnread, undoing: current.undoing, refused: current.refused, failure: current.failure, undo, dismiss };
 }
 
 async function undoAll(rootPath: string, conversationId: string): Promise<GroupsUndone> {

@@ -36,7 +36,7 @@ Records are kept for 24 days.
 const UNCITED = FITS.replace(` [[src:${SOURCE}#l1]]`, '');
 const said = enMessages.library.wiki.writtenPages;
 
-it('names after the turn the page with a fact without a source, not the one that fits, and opens it', async () => {
+it('names after the turn the page with a fact without a source, not the one that fits, opens it, and names one that is not there any more', async () => {
   const { bridge } = await openLibrary({ runtimes: ['claude-acp'], files: { [SOURCE]: 'Keep records for 24 days.\n', 'wiki/storage.md': UNCITED, 'wiki/fits.md': FITS } });
   const { claude, claude: { talk } } = bridge;
   const chat = await openConversation();
@@ -44,14 +44,17 @@ it('names after the turn the page with a fact without a source, not the one that
   press(screen.getByTestId('acp-chat-send'));
   await prompted(bridge);
   await act(async () => {
-    for (const page of ['storage', 'fits']) talk.add(page, did({ tool: 'Write', does: 'change', files: [`wiki/${page}.md`] }));
+    for (const page of ['storage', 'fits', 'removed']) talk.add(page, did({ tool: 'Write', does: 'change', files: [`wiki/${page}.md`] }));
   });
   expect(screen.queryByTestId('library-written-pages')).toBeNull();
   await act(async () => claude.finish());
 
-  const page = await screen.findByTestId('library-written-page');
-  expect(within(page).getByTitle('wiki/storage.md')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getAllByTestId('library-written-page')).toHaveLength(2));
+  const [page, removed] = screen.getAllByTestId('library-written-page');
+  expect(within(removed!).getByTitle('wiki/removed.md')).toBeInTheDocument();
+  expect(removed).toHaveTextContent(said.gone);
+  expect(within(page!).getByTitle('wiki/storage.md')).toBeInTheDocument();
   expect(page).toHaveTextContent(said.noUndo);
-  press(within(page).getByRole('button', { name: said.open }));
+  press(within(page!).getByRole('button', { name: said.open }));
   await waitFor(() => expect(document.location.search).toContain('storage'));
 });

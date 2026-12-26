@@ -475,7 +475,7 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
       case 'agent_undo_close_group': return 0;
       case 'agent_undo_end_turn': return null;
       case 'agent_undo_tracks': return (args.paths as unknown[]).map(() => true);
-      case 'agent_undo_changes': return { conversationId: args.conversationId, groups: [], unrecorded: false };
+      case 'agent_undo_changes': return { conversationId: args.conversationId, groups: [], unrecorded: false, cutShort: null, changedByOthers: [], cannotTell: [] };
       case 'vault_vectors_probe': return probe;
       case 'vault_vectors_status': return args.paused === true ? stopRunning() : vectorState;
       case 'vault_vectors_prepare': {
