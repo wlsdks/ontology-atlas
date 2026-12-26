@@ -1679,3 +1679,5 @@ pass the door (S10).
 - 2026-12-26: a review of the engine before S16's switch found four faults, each repaired with a test that failed before.
   - A file of allows that nobody can read ended every new agent and left the conversation at rest, which a screen reads as "start
     one": 131 starts in 3 s. It is an error now (turn-engine.md 2.3).
+  - "No program" was read as "its end is known". A start waits now until the program before is seen gone, and is refused where it is not
+    (detail/lifecycle.md 7).

@@ -65,6 +65,12 @@ pub struct StandIn {
     pub does_not_listen: Arc<AtomicBool>,
     /// Nobody can tell what became of it when it is asked to end.
     pub asks_fail: Arc<AtomicBool>,
+    /// Whoever ends it for good waits as long as this holds.
+    pub takes_long_to_end: Arc<AtomicBool>,
+    /// Nobody can end it, by force either.
+    pub cannot_be_ended: Arc<AtomicBool>,
+    /// It reads no line.
+    pub reads_nothing: Arc<AtomicBool>,
     /// What happens while it is asked to end.
     pub meanwhile: Arc<Mutex<Option<Meanwhile>>>,
     pub leaves: Arc<Mutex<Option<Mark>>>,
@@ -131,6 +137,9 @@ impl Programs for StandIn {
         let itself = self.clone();
         Box::pin(async move {
             itself.reached(Reach::Line);
+            if itself.reads_nothing.load(Ordering::Relaxed) {
+                return Err("acp-send-timeout".to_string());
+            }
             written.map_err(|_| "acp-gone".to_string())
         })
     }
@@ -154,6 +163,12 @@ impl Programs for StandIn {
         if how == End::Asked && self.asks_fail.load(Ordering::Relaxed) {
             return Err("failed to signal process group 1: EPERM".to_string());
         }
+        if self.cannot_be_ended.load(Ordering::Relaxed) {
+            return Err("failed to signal process group 1: EPERM".to_string());
+        }
+        until("it is gone", || {
+            how != End::ForGood || !self.takes_long_to_end.load(Ordering::Relaxed)
+        });
         let goes_on = how == End::Asked && self.does_not_listen.load(Ordering::Relaxed);
         Ok(if goes_on { Tree::StillRuns } else { Tree::Gone })
     }
@@ -197,6 +212,9 @@ impl App {
             ways: Arc::default(),
             does_not_listen: Arc::default(),
             asks_fail: Arc::default(),
+            takes_long_to_end: Arc::default(),
+            cannot_be_ended: Arc::default(),
+            reads_nothing: Arc::default(),
             meanwhile: Arc::default(),
             leaves: Arc::default(),
         };

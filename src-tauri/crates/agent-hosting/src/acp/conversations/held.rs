@@ -214,9 +214,10 @@ impl Conversations {
         // meanwhile is then counted twice, and never missed.
         let held = locked(&self.0.held);
         let starting = self.0.starting.load(Ordering::Acquire);
-        let runs =
-            |held: &&Arc<HeldConversation>| locked(&held.known).standing != Standing::NoProgram;
-        let running = held.values().filter(runs).count();
+        let may_run = |held: &&Arc<HeldConversation>| {
+            locked(&held.known).standing != Standing::NoProgram || held.went_on()
+        };
+        let running = held.values().filter(may_run).count();
         if starting + running >= MOST_AGENTS {
             return None;
         }

@@ -206,6 +206,70 @@ fn a_new_program_that_may_still_write_unasked_ends_and_the_conversation_says_why
 }
 
 #[test]
+fn no_agent_starts_while_the_one_before_it_is_being_ended() {
+    let mut app = App::new("still-ending");
+    app.programs.keeps_an_allow.store(true, Ordering::Relaxed);
+    let talk = app.opens(&app.start_asked());
+    app.programs
+        .takes_long_to_end
+        .store(true, Ordering::Relaxed);
+    app.cue("agents_asking", &json!({ "everyWrite": true }));
+    app.stands(&talk, Standing::NoProgram);
+    app.programs.keeps_an_allow.store(false, Ordering::Relaxed);
+
+    let mut again = app.start_asked();
+    again["conversation"] = json!(talk);
+    let offer = app.acts.offer("agent_start", &again).unwrap();
+    let started = || app.programs.started.load(Ordering::SeqCst);
+    std::thread::scope(|scope| {
+        let press = json!({ "act": "agent_start", "id": offer["id"] });
+        let acts = &app.acts;
+        let pressed = scope.spawn(move || acts.pressed(&press).unwrap());
+        until("the start waits for the end or is over", || {
+            locked(&app.programs.ways).len() == 2 || started() == 2
+        });
+        assert_eq!(
+            started(),
+            1,
+            "[S17] an agent started beside one still being ended"
+        );
+        app.programs
+            .takes_long_to_end
+            .store(false, Ordering::Relaxed);
+        assert_eq!(pressed.join().unwrap()[0]["kind"], "done");
+    });
+    assert_eq!(started(), 2);
+}
+
+#[test]
+fn no_agent_starts_beside_one_that_took_no_line_and_could_not_be_ended() {
+    let mut app = App::new("cannot-be-ended");
+    let talk = app.opens(&app.start_asked());
+    app.programs.reads_nothing.store(true, Ordering::Relaxed);
+    app.programs.cannot_be_ended.store(true, Ordering::Relaxed);
+    app.told("agent_prompt", &asked_for(&talk, "Go.")).unwrap();
+    app.stands(&talk, Standing::NoProgram);
+
+    let mut again = app.start_asked();
+    again["conversation"] = json!(talk);
+    assert_eq!(
+        app.act("agent_start", &again),
+        refused("agent-still-runs"),
+        "[S17] nobody knows that the one before has ended"
+    );
+    assert_eq!(app.programs.started.load(Ordering::SeqCst), 1);
+    let places: Vec<_> = (0..MOST_AGENTS)
+        .map_while(|_| app.conversations.take_a_place())
+        .collect();
+    assert_eq!(places.len(), MOST_AGENTS - 1, "[Q16] it has a place still");
+    drop(places);
+
+    app.programs.reads_nothing.store(false, Ordering::Relaxed);
+    app.programs.cannot_be_ended.store(false, Ordering::Relaxed);
+    app.opens(&again);
+}
+
+#[test]
 fn asking_before_every_write_reaches_each_turn_that_is_open() {
     let mut app = App::new("asking-each");
     let note = app.vault.join("note.md");

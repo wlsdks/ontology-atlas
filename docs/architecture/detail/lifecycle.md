@@ -199,7 +199,9 @@ answers unknown: who pressed End, or sent a request to an agent that is ending, 
 pressed (an idle chat, a screen that went, an agent an earlier page left) is asked once and never forced from the page.
 From the first request on the conversation is marked as ending. It is held until its
 program is gone, so the person's settings still reach it, but it takes no new turn, no allow without a person and no
-page that was loaded again; when its page goes, it ends for good. A child that an agent leaves behind as it exits on
+page that was loaded again; when its page goes, it ends for good. A conversation says that it has no program from the
+moment one is to end, so a start waits until that one is seen gone, and is refused with `agent-still-runs` where
+nobody can tell. A child that an agent leaves behind as it exits on
 the first request is not ended by force either, until the second or until nobody can press End. The conversations the
 page itself holds keep the one second.
 

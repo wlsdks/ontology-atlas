@@ -19,6 +19,7 @@ use super::host::{AppHost, Writer};
 use super::operations::{ConversationItem, ConversationShown, ProgramShown};
 use super::undo::UndoOfTurns;
 use crate::acp::session::held_program::{End, HeldProgram, Listener, ProgramAsked};
+use agent_setup::agent_process::Tree;
 use agent_setup::launch::codex_config::VaultServer;
 
 /// Which conversation a start is for.
@@ -41,6 +42,8 @@ pub(super) enum NotStarted {
     AlreadyRuns,
     /// As many run as may.
     NoPlace,
+    /// The one before it was to end, and nobody knows that it has.
+    OneStillRuns,
     /// The conversation says why.
     ProgramFailed,
 }
@@ -60,6 +63,9 @@ impl Conversations {
             |held: &Arc<HeldConversation>| locked(&held.known).standing != Standing::NoProgram;
         if held.as_ref().is_some_and(runs) {
             return Err(NotStarted::AlreadyRuns);
+        }
+        if let Some(held) = &held {
+            see_the_one_before_gone(needs, held)?;
         }
         let taken = self.take_a_place().ok_or(NotStarted::NoPlace)?;
         let conversation = held.unwrap_or_else(|| {
@@ -152,6 +158,24 @@ impl Conversations {
             let end = move || conversations.end_failed(&conversation);
             drop(tauri::async_runtime::spawn_blocking(end).await);
         }));
+    }
+}
+
+/// Blocks until the program before is gone. The conversation says that none runs from the moment one is to
+/// end, and nothing starts beside one whose end is not known.
+fn see_the_one_before_gone(
+    needs: &NeedsOfConversations,
+    held: &HeldConversation,
+) -> Result<(), NotStarted> {
+    let Some(before) = held.program.get() else {
+        return Ok(());
+    };
+    match before.end(needs.programs.as_ref(), End::ForGood) {
+        Ok(Tree::Gone) => Ok(()),
+        became => {
+            log::warn!("no agent starts beside one that may still run: {became:?}");
+            Err(NotStarted::OneStillRuns)
+        }
     }
 }
 

@@ -51,7 +51,7 @@ class App {
   startsWith: ConversationShown = { ...present(), program: PROGRAM };
   onPrompt: (text: string) => void = (text) => this.works(text);
   answersWith: 'done' | 'request-not-undoable' = 'done';
-  startEnds: 'done' | 'unknown' = 'done';
+  startEnds: 'done' | 'unknown' | 'agent-still-runs' = 'done';
   promptEnds: 'done' | 'prompt-not-open' = 'done';
   /** When the app tells that the agent rests, for a request that is refused because it does. */
   tellsRest: 'never' | 'before-the-refusal' | 'after-the-refusal' = 'never';
@@ -75,6 +75,7 @@ class App {
         offer: (input) => (this.started.push(input), { shown: { conversation: input.conversation ?? `talk-${this.started.length}` } }),
         press: () => {
           if (this.startEnds === 'unknown') return [{ kind: 'unknown' }];
+          if (this.startEnds !== 'done') return [refusedWith(this.startEnds)];
           this.tell?.({ kind: 'program', program: PROGRAM });
           return [{ kind: 'done', did: null }];
         },
@@ -565,6 +566,24 @@ describe('a conversation the app holds', () => {
     await session.retry();
     expect(app.ended).toHaveLength(1);
     expect(app.started).toHaveLength(2);
+  });
+
+  it('says so where the app itself could not see the last agent gone, and asks again only for the person', async () => {
+    const session = await opened();
+    app.works('Go.');
+    app.changed({ kind: 'last-turn', outcome: { kind: 'stopped' } });
+    app.phase({ kind: 'at-rest' });
+    app.startEnds = 'agent-still-runs';
+    await session.reopen();
+    await settled();
+    expect(session.read()).toMatchObject({ status: 'error', error: 'agent-still-runs', resting: false });
+    expect(app.started).toHaveLength(2);
+
+    app.startEnds = 'done';
+    await session.retry();
+    app.opens();
+    expect(session.read()).toMatchObject({ status: 'ready', error: null, events: [{ kind: 'user', text: 'Go.' }] });
+    expect(app.started[2]).toMatchObject({ conversation: 'talk-1' });
   });
 
   it('says at once that a stopped agent did not end', async () => {

@@ -20,7 +20,7 @@ export interface ConversationsActs {
   /** Sends an agent a request, which opens a turn. */
   agent_prompt: { kind: 'act'; input: AgentPromptInput; shown: null; did: PromptSent; code: 'prompt-blank' | 'prompt-conversation-gone' | 'prompt-not-open' | 'prompt-stopped' | 'prompt-turn-open' };
   /** Starts the program of an agent and opens a conversation with it in a vault. */
-  agent_start: { kind: 'act'; input: AgentStartInput; shown: AgentStartShown; did: null; code: 'agent-already-runs' | 'agent-another-conversation' | 'agent-conversation-gone' | 'agent-meta-unreadable' | 'agent-no-app' | 'agent-program-failed' | 'agent-too-many' | 'agent-vault-not-granted' };
+  agent_start: { kind: 'act'; input: AgentStartInput; shown: AgentStartShown; did: null; code: 'agent-already-runs' | 'agent-another-conversation' | 'agent-conversation-gone' | 'agent-meta-unreadable' | 'agent-no-app' | 'agent-program-failed' | 'agent-still-runs' | 'agent-too-many' | 'agent-vault-not-granted' };
   /** Answers what an agent asks before a tool call. */
   request_answer: { kind: 'act'; input: RequestAnswerInput; shown: null; did: null; code: 'request-conversation-gone' | 'request-judged-again' | 'request-not-offered' | 'request-not-open' | 'request-not-undoable' };
 }
