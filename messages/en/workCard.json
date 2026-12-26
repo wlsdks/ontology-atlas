@@ -84,10 +84,6 @@
     "filesPrepared": "Files prepared"
   },
   "mapping": {
-    "limitAhead": {
-      "fiveHour": "Your 5-hour limit is at {percent, number}%; this run may reach it.",
-      "weekly": "Your weekly limit is at {percent, number}%; this run may reach it."
-    },
     "title": "Filling in the code features missing from the map",
     "request": "Request {part, number}",
     "onMap": "<count>{mapped}</count> of {total, plural, one {# feature} other {# features}} on the map ({percent, number}%)",

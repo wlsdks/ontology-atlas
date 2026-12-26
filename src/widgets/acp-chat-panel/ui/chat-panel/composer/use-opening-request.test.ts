@@ -21,7 +21,6 @@ function mount(options: Partial<Options>) {
     liveOpeningRequest: { current: { sessionEnabled: true, openingScopeMismatch: false, runtimeId: 'claude-acp', vaultRoot: '/vault' } },
     status: 'ready',
     pending: null,
-    resting: false,
     appWritten: false,
     connectStoppedRef,
     folderHeld: false,

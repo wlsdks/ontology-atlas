@@ -31,7 +31,7 @@ import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
  * is left to the person.
  */
 
-/** What the driver needs of the panel's agent session; the panel builds it from `useAcpSession`. */
+/** What the driver needs of the conversation the panel holds. */
 export interface MappingSessionPort {
   status: string;
   /** A permission card waits for the person. */

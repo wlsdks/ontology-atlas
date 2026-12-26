@@ -4,8 +4,7 @@ import { did } from "@/shared/lib/agent-chat/talk/talk.fixture";
 import { standinTalk } from "@/tests/helpers/standin-talk";
 import { wireTo } from "@/tests/helpers/talk-through-standin";
 
-import { PASS_TIMEOUT_MS } from "./headless-turn";
-import { runRoundTalkTurn } from "./round-talk-turn";
+import { PASS_TIMEOUT_MS, runRoundTalkTurn } from "./round-talk-turn";
 
 let talk = standinTalk();
 vi.mock("@/features/acp-session/model/talk/page-talk-wire", () => ({ pageTalkWire: wireTo(() => talk.wire) }));

@@ -1,32 +1,5 @@
 import type { AcpCheck } from '@/shared/lib/agent-chat/acp-check';
-import type { SignInWay } from '@/shared/lib/agent-chat/sign-in-way';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
-
-/** Bridge to `src-tauri/crates/agent-setup/src/doctor.rs`, the source of truth: it returns ids and measured facts only, and copy comes from i18n. App-only: a browser cannot spawn processes or read the keychain (`.claude/rules/surfaces.md`). */
-
-export async function diagnoseAgent(runtimeId: string): Promise<AcpCheck[]> {
-  const invoke = nativeInvoke();
-  if (!invoke) return [];
-  return invoke<AcpCheck[]>('acp_diagnose', { runtimeId });
-}
-
-export async function repairAgentCheck(runtimeId: string, checkId: string, way?: SignInWay): Promise<AcpCheck[]> {
-  const invoke = nativeInvoke();
-  if (!invoke) return [];
-  return invoke<AcpCheck[]>('acp_repair', { runtimeId, checkId, way });
-}
-
-/** Ends the browser sign-in that waits, whoever started it; nothing happens when none does. */
-export async function stopSignIn(): Promise<void> {
-  await nativeInvoke()?.('acp_setup_stop_sign_in');
-}
-
-/** Rebuilds what the app made for the agent, a sign-in made here included; the terminal's own stays. */
-export async function resetAgentConnection(runtimeId: string): Promise<AcpCheck[]> {
-  const invoke = nativeInvoke();
-  if (!invoke) return [];
-  return invoke<AcpCheck[]>('acp_reset_connection', { runtimeId });
-}
 
 export async function agentInstallPlan(runtimeId: string): Promise<string | null> {
   const invoke = nativeInvoke();
@@ -114,15 +87,6 @@ export async function listenInstallProgress(
     // Failing to listen only loses the progress indicator; the install itself still runs.
     return () => undefined;
   }
-}
-
-/** One decimal, so the number visibly moves during a 52MB download. */
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return '';
-  if (bytes < 1024) return `${Math.round(bytes)}B`;
-  const mb = bytes / (1024 * 1024);
-  if (mb < 1) return `${(bytes / 1024).toFixed(0)}KB`;
-  return `${mb.toFixed(1)}MB`;
 }
 
 /**

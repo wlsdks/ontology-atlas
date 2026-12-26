@@ -131,7 +131,6 @@ function InstallElsewhere({ entry, finding, onFindAgain }: InstallStepProps) {
 
 function InstallByApp({ entry, install, finding, onInstall }: InstallStepProps) {
   const t = useTranslations('agents.chat');
-  const tDoctor = useTranslations('acpChat.doctor');
   const failed = install?.is === 'failed' ? install : null;
   const underWay = install?.is === 'installing' || (install?.is === 'installed' && finding);
   const needsNode = failed?.needsNode ?? false;
@@ -148,7 +147,7 @@ function InstallByApp({ entry, install, finding, onInstall }: InstallStepProps) 
         <>
           {needsNode ? <p role="alert" className="break-keep">{t('connect.needsNode')}</p> : null}
           {plan ? <EntryText testId="agents-connect-plan">{plan}</EntryText> : null}
-          <p className="break-keep">{tDoctor('installPlanNote')}</p>
+          <p className="break-keep">{t('connect.planNote')}</p>
         </>
       )}
       <div className={PRESSES}>
@@ -160,7 +159,7 @@ function InstallByApp({ entry, install, finding, onInstall }: InstallStepProps) 
         ) : (
           <>
             <Button size="sm" data-primary-action data-testid="agents-connect-install-press" disabled={plan === null} onClick={() => onInstall(needsNode)}>
-              {needsNode ? tDoctor('installNode') : failed ? t('connect.again') : tDoctor('install')}
+              {needsNode ? t('connect.getNode') : failed ? t('connect.again') : t('connect.install')}
             </Button>
             <GuideLink entry={entry} className={textPressClass()} />
           </>

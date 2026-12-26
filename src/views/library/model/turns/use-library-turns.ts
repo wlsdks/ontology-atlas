@@ -51,8 +51,6 @@ import { compileTurnBegan, compileTurnEnded } from "../../lib/compile/use-compil
 import { libraryCompileBlockedReason, libraryTransferSentence } from "../../lib/compile/compile-availability";
 import type { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import type { useAnswerRefresh } from "../../lib/questions/use-answer-refresh";
-import { panelEngineOf } from "@/widgets/acp-chat-panel";
-import { libraryAutoDecision } from "../../lib/turns/library-auto-decision";
 import { writesOutsideTheWiki, type NamedWrite } from "../../lib/turns/wiki-write";
 import { readLiveLibraryFolder } from "../../lib/turns/library-folder-mirror";
 import { writingDoor } from "../../lib/turns/writing-door";
@@ -73,7 +71,6 @@ import {
 import { useKeptDeskState } from "./kept-desk-state";
 import { checkReportCitations } from "./report-citations";
 import { turnToolEvents } from "./turn-tool-events";
-import { usePageWriteCheck } from "./use-page-write-check";
 import { pagesWrittenIn, type WrittenPages } from "./written-pages";
 import type { useLibraryWorkActivity } from "./use-library-work-activity";
 import { checkOwner, wikiCheckOutcome } from "./wiki-check-outcome";
@@ -183,9 +180,6 @@ export function useLibraryTurns({
   const [filingAnswer, setFilingAnswer] = useState<RetainedLibraryAnswer | null>(null);
   const [fileAnswerNote, setFileAnswerNote] = useState<string | null>(null);
   const consumedOpeningNonceRef = useRef<number | null>(null);
-  // A new document or source list judges the shown write again.
-  const judgedFolder = useMemo(() => ({ docs, sources: model.sources }), [docs, model.sources]);
-  const judgeWrite = usePageWriteCheck(nativeVaultRootPath, judgedFolder);
   const pendingFixRef = useRef<readonly LintFinding[]>([]);
   const handleFix = useCallback(
     (findings: readonly LintFinding[]) => {
@@ -368,19 +362,6 @@ export function useLibraryTurns({
     return release;
   }, [setCompileRunning, setTurnRunning, workVaultScope]);
 
-  // Read at each request, not from this render: a turn that outlives the page keeps this callback.
-  const autoDecide = useCallback(
-    async (request: { filePath: string | null; statedPaths?: readonly string[]; rawInput: Record<string, unknown>; toolKind: string | null; toolName: string | null; reviewKind?: string }) => {
-      if (!nativeVaultRootPath) return null;
-      // A turn that only answers was asked for no edit, and a saved answer is always reviewed apart.
-      // Atlas's own write tools come without the kind `edit`.
-      if (turnAsksEachWrite()) {
-        return request.toolKind === 'edit' || request.reviewKind === 'ontology-write' ? { ask: true as const } : null;
-      }
-      return libraryAutoDecision(request, nativeVaultRootPath, readLiveLibraryFolder);
-    },
-    [nativeVaultRootPath, turnAsksEachWrite],
-  );
   const isOutsidePlace = useCallback(
     (request: NamedWrite) => nativeVaultRootPath !== null && writesOutsideTheWiki(request, nativeVaultRootPath),
     [nativeVaultRootPath],
@@ -475,7 +456,7 @@ export function useLibraryTurns({
           if (completion.stopReason === "not_started") workRuns.closeRun(`turn:${turnRunId}`);
         }
         endLibraryTurn(workVaultScope, generation);
-        if (start.vaultRoot && panelEngineOf(start.runtimeId) === "talk") {
+        if (start.vaultRoot) {
           setWrittenPages({ conversation: start.sessionId, paths: pagesWrittenIn(completion, start.vaultRoot), before: new Set(before.keys()) });
         }
         if (kind === "compile") compileTurnEnded(workVaultScope, { how: completion.outcome, stopReason: completion.stopReason });
@@ -613,8 +594,8 @@ export function useLibraryTurns({
     deskReport, deskWorkRequest, setDeskWorkRequest, deskWorkActivity,
     reportEpochRef, invalidateDeskReport,
     filingAnswer, setFilingAnswer, fileAnswerNote,
-    setFileAnswerNote, consumedOpeningNonceRef, judgeWrite, pendingFixRef, fixedKeys,
-    handleFix, handleNewPage, handleFileAnswer, handleFileReport, autoDecide, pageBodyRef,
+    setFileAnswerNote, consumedOpeningNonceRef, pendingFixRef, fixedKeys,
+    handleFix, handleNewPage, handleFileAnswer, handleFileReport, pageBodyRef,
     candidates, findings, openFindings, openCandidates, reportHeadings,
     reportDoorCount, latestDocsRef, handleTurnStarted, hasOntology, handlePropose, handleLint,
     compileBlocked, compileTransfer, agentOnlyReason: agentOnlyReason(agent.route, t),

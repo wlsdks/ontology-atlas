@@ -1,4 +1,4 @@
-/** Claude's plate once the chat runs the person's own Claude Code in a terminal: its chat goes by the account above it. */
+/** Claude's plate, whose chat runs the person's own Claude Code in a terminal: its chat goes by the account above it. */
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,6 @@ import en from '../../../../../messages/en.json';
 import { chatAgentListOf } from '../../model/chat-agents';
 import { AgentsBoard } from './AgentsBoard';
 
-vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ IS_CLAUDE_IN_TERMINAL: true }));
 const native = vi.hoisted(() => ({ asked: [] as string[] }));
 vi.mock('@/shared/lib/desktop-shell/native-invoke', async (original) => ({
   ...(await original<typeof import('@/shared/lib/desktop-shell/native-invoke')>()),

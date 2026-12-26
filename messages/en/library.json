@@ -417,7 +417,7 @@
     "propose": "Propose as concept",
     "proposeTooltip": "The agent reads these pages and proposes one ontology concept. The write waits for your permission.",
     "logLint": "Last check {when}: {summary}",
-    "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic. Wiki pages that fit the template can be saved automatically. Saved answers always need separate review.",
+    "transfer": "The coding agent sends requests directly to its provider; Atlas does not record that traffic. It saves wiki pages at once or asks first, as your own settings of it say. Saved answers always need separate review.",
     "compileFailed": "Could not start the agent. Try again.",
     "agentMissing": "Connect a coding agent to check the wiki and write wiki pages from sources.",
     "writer": {
@@ -1038,7 +1038,7 @@
       "duration": "{seconds} s",
       "durationMinutes": "{minutes, number} min",
       "heldLine": "{name} · {checked} · no change",
-      "noAgent": "No coding agent was ready on this computer, so nothing was redrafted. Open Agent setup to sign in, then run the automation again.",
+      "noAgent": "Automations run in your own Claude Code, and it was not ready on this computer, so nothing was redrafted. Open Agent setup to sign in, then run the automation again.",
       "openAgents": "Open Agent setup",
       "failedError": "This run stopped on an error. Run it again; if it stops again, open Details to see the error.",
       "failedFolderNotRead": "Atlas had not finished reading this folder, so this run checked nothing. Run it again in a moment.",

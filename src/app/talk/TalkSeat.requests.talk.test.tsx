@@ -66,7 +66,7 @@ function MapScreen({ folder, investigates, opensBuiltIn }: { folder: string; inv
     basis: investigates ? { nonce: 1, vaultPath: folder, sourceRoot: '/code', label: '', title: '', refused: null } : null,
   });
   const runtimes = {
-    chatMounted: hidden !== true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
+    chatMounted: hidden !== true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startTalk: noop, setChatMounted: noop,
     agentOpeningRequest: request, setAgentOpeningRequest: setRequest, acpRuntime: tool, acpRuntimes: TOOLS,
     chooseAcpRuntime: (id: string) => setTool(TOOLS.find((one) => one.id === id)!), setAcpPresentationVisible: noop,
   };

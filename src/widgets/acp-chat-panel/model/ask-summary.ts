@@ -19,14 +19,12 @@ export interface AskSummary {
 }
 
 /**
- * Reads what a card asks from the request it holds. A card over the turn's removal budget asks to
- * remove; an Atlas tool's write changes the concept or file it names; any other request goes by its
+ * Reads what a card asks from the request it holds. An Atlas tool's write changes the concept or file it names; any other request goes by its
  * tool kind, and one of no known kind is `other`. `shown` is the line the conversation shows for a
  * request the app wrote.
  */
-export function askSummaryOf(pending: Pick<PendingPermission, 'request' | 'origin' | 'removals'>, vaultRoot: string | null, shown?: string): AskSummary {
+export function askSummaryOf(pending: Pick<PendingPermission, 'request' | 'origin'>, vaultRoot: string | null, shown?: string): AskSummary {
   const request = shown ?? (splitAppRequest(pending.origin?.turn?.text.trim() ?? '').lead || null);
-  if (pending.removals) return { action: 'delete', target: pending.removals.slugs.at(-1) ?? null, targetIs: 'file', cwd: null, request };
   const turnRequest = turnRequestOf(pending.request, vaultRoot);
   switch (turnRequest.action) {
     case 'ontology': {

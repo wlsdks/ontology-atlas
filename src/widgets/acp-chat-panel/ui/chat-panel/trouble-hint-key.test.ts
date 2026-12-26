@@ -6,7 +6,7 @@ import ko from '../../../../../messages/ko.json';
 import zh from '../../../../../messages/zh.json';
 import { troubleHintKeysOf, troubleTitleKeyOf } from './trouble-hint-key';
 
-const card = { canChooseAnotherTool: false, authTool: 'claude', signInHolder: null, failedAgain: false, begun: false } as const;
+const card = { canChooseAnotherTool: false, program: 'claude-code', failedAgain: false, areWordsBack: false, begun: false } as const;
 const auth = { ...card, trouble: { kind: 'auth' } };
 
 describe('troubleHintKeysOf', () => {
@@ -16,41 +16,26 @@ describe('troubleHintKeysOf', () => {
     expect(troubleHintKeysOf({ ...limit, failedAgain: true })).toEqual(['trouble.limit.hintOnlyTool']);
   });
 
-  it('tells a Claude sign-in by whose it is, and always that the chat is kept', () => {
-    expect(troubleHintKeysOf(auth)).toEqual(['trouble.auth.hint', 'trouble.auth.kept']);
-    expect(troubleHintKeysOf({ ...auth, signInHolder: 'atlas' })).toEqual(['trouble.auth.hintApp', 'trouble.auth.kept']);
-    expect(troubleHintKeysOf({ ...auth, signInHolder: 'atlas', failedAgain: true })).toEqual(['trouble.auth.hintApp', 'trouble.auth.keptAgain']);
-    expect(troubleHintKeysOf({ ...auth, signInHolder: 'computer' })).toEqual(['trouble.auth.hint', 'trouble.auth.kept']);
+  it('says how to sign in to the program that refused, and never New chat', () => {
+    expect(troubleHintKeysOf({ ...auth, failedAgain: true })).toEqual(['trouble.auth.hint']);
     expect(troubleTitleKeyOf(auth)).toBe('trouble.auth.titleClaude');
-  });
-
-  it('keeps the hint of the tool that holds any other sign-in', () => {
-    expect(troubleHintKeysOf({ ...auth, authTool: 'codex' })).toEqual(['trouble.auth.hintCodex']);
-    expect(troubleHintKeysOf({ ...auth, authTool: 'other' })).toEqual(['trouble.auth.hintOther']);
-    expect(troubleTitleKeyOf({ ...auth, authTool: 'codex' })).toBe('trouble.auth.title');
+    expect(troubleHintKeysOf({ ...auth, program: 'codex' })).toEqual(['trouble.auth.hintCodex']);
+    expect(troubleTitleKeyOf({ ...auth, program: 'codex' })).toBe('trouble.auth.title');
   });
 
   it('names New chat once a retry met the same trouble, and what a crash kept', () => {
-    expect(troubleHintKeysOf({ ...card, trouble: { kind: 'network' } })).toEqual(['trouble.network.hint']);
-    expect(troubleHintKeysOf({ ...card, trouble: { kind: 'network' }, failedAgain: true })).toEqual(['trouble.network.hint', 'trouble.again']);
     expect(troubleHintKeysOf({ ...card, trouble: { kind: 'exited' }, begun: true })).toEqual(['trouble.exited.hint', 'trouble.exited.kept']);
+    expect(troubleHintKeysOf({ ...card, trouble: { kind: 'exited' }, failedAgain: true })).toEqual(['trouble.exited.hint', 'trouble.again']);
     expect(troubleHintKeysOf({ ...card, trouble: null })).toEqual(['trouble.unknown.hint']);
   });
 
-  it('names the buttons by the words on them, in every language', () => {
-    for (const { acpChat, nav } of [en, ko, ja, zh]) {
-      const { auth: words, retry, again } = acpChat.trouble;
-      expect(words.hint).toContain(retry);
-      for (const hint of [words.hint, words.hintApp]) expect(hint).toContain(nav.settingsMenu.section.agents);
-      expect(words.keptAgain).toContain(acpChat.newChat);
+  it('names the buttons and the commands by the words on them, in every language', () => {
+    for (const { acpChat } of [en, ko, ja, zh]) {
+      const { auth: words, retry, again, exited } = acpChat.trouble;
+      expect(words.hint).toContain('/login');
+      expect(words.hintCodex).toContain('codex login');
+      for (const hint of [words.hintCodex, exited.hint]) expect(hint).toContain(retry);
       expect(again).toContain(acpChat.newChat);
-      expect(acpChat.trouble.exited.hint).toContain(retry);
-    }
-  });
-
-  it('lets a mode trouble name its own way out, however often it came back', () => {
-    for (const kind of ['mode', 'modeInNewChat']) {
-      expect(troubleHintKeysOf({ ...card, trouble: { kind }, failedAgain: true })).toEqual([`trouble.${kind}.hint`]);
     }
   });
 });

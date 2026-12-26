@@ -10,7 +10,7 @@ export interface ProposedChange {
   after: string;
   /** Every place `before` stands in the file is replaced, not one. */
   isEverywhere?: true;
-  /** The whole file is written; `before` is what the agent says stands there, checked by nobody. */
+  /** The whole file is written, and nobody says what stands there now. */
   isWholeFile?: true;
 }
 
@@ -20,48 +20,26 @@ export interface ProposedEdit {
   saysMore: boolean;
 }
 
-/** The diffs a request carries for a person to read, in ACP's own shape. */
-export function readStatedChanges(toolCall: Record<string, unknown>): ProposedChange[] {
-  const content: unknown[] = Array.isArray(toolCall.content) ? toolCall.content : [];
-  return content.flatMap((entry) => {
-    const { type, path, oldText, newText } = asRecord(entry);
-    if (type !== 'diff' || typeof newText !== 'string') return [];
-    return [{
-      path: typeof path === 'string' ? path : null,
-      before: typeof oldText === 'string' ? oldText : null,
-      after: newText,
-      ...(typeof oldText === 'string' ? {} : { isWholeFile: true as const }),
-    }];
-  });
-}
-
-/**
- * What an edit would change. The arguments the tool runs with speak first and the diff the agent
- * drew beside them only where they say nothing, so a drawing cannot hide what is written.
- */
+/** What an edit would change, read from the arguments the tool runs with. */
 export function proposedEditOf(
-  { toolKind, filePath, rawInput, statedChanges = [] }: Pick<AcpPermissionRequest, 'toolKind' | 'filePath' | 'rawInput' | 'statedChanges'>,
+  { toolKind, filePath, rawInput }: Pick<AcpPermissionRequest, 'toolKind' | 'filePath' | 'rawInput'>,
 ): ProposedEdit {
   if (permissionIntent(toolKind) !== 'edit') return { changes: [], saysMore: false };
   const listed: unknown[] = Array.isArray(rawInput.edits) ? rawInput.edits : [];
   const replaced = [rawInput, ...listed].map((entry) => readReplacement(entry, filePath));
   const { content: written } = rawInput;
-  const argued: ProposedChange[] = [
+  const changes: ProposedChange[] = [
     ...replaced.filter((change) => change !== null),
-    ...(typeof written === 'string' ? [{ path: filePath, before: drawnBefore(statedChanges, written), after: written, isWholeFile: true as const }] : []),
+    ...(typeof written === 'string' ? [{ path: filePath, before: null, after: written, isWholeFile: true as const }] : []),
   ];
   const saysMore = replaced.slice(1).includes(null)
     || (replaced[0] === null && ('old_string' in rawInput || 'new_string' in rawInput))
     || (rawInput.edits !== undefined && !Array.isArray(rawInput.edits));
-  return { changes: argued.length > 0 || saysMore ? argued : statedChanges, saysMore };
+  return { changes, saysMore };
 }
 
 function readReplacement(entry: unknown, path: string | null): ProposedChange | null {
   const { old_string: before, new_string: after, replace_all: everywhere } = asRecord(entry);
   if (typeof before !== 'string' || typeof after !== 'string') return null;
   return { path, before, after, ...(everywhere === true ? { isEverywhere: true } : {}) };
-}
-
-function drawnBefore(drawn: readonly ProposedChange[], written: string): string | null {
-  return drawn.length === 1 && drawn[0]!.after === written ? drawn[0]!.before : null;
 }

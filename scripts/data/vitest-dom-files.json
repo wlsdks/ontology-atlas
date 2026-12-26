@@ -11,7 +11,6 @@
     "src/entities/vault-session/model/vault-source/use-vault-identity-scope.test.ts",
     "src/features/acp-session/model/permissions/refuse-open-ask.test.ts",
     "src/features/acp-session/model/session-choices/remembered-choices.test.ts",
-    "src/features/acp-session/model/trouble/use-adapter-diagnostics.test.ts",
     "src/features/agent-activity/model/inbox-tab.test.ts",
     "src/features/agent-activity/model/read-at-storage.test.ts",
     "src/features/app-update/model/update-state.test.ts",

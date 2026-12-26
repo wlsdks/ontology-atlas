@@ -417,7 +417,7 @@
     "propose": "提议为概念",
     "proposeTooltip": "智能体读取这些页面并提议一个本体概念。写入前会请求许可。",
     "logLint": "上次检查 {when}：{summary}",
-    "transfer": "编码智能体直接向其服务商发送请求；Atlas 不记录这部分流量。符合模板的 Wiki 页面可以自动保存，但保存的答案始终需要单独复核。",
+    "transfer": "编码智能体直接向其服务商发送请求；Atlas 不记录这部分流量。保存 Wiki 页面时，它会按你为它做的设置直接保存或先询问。保存的答案始终需要单独复核。",
     "compileFailed": "无法启动智能体。请重试。",
     "agentMissing": "连接编码智能体后，就可以让它检查 Wiki 并生成 Wiki 页面。",
     "writer": {
@@ -1038,7 +1038,7 @@
       "duration": "{seconds} 秒",
       "durationMinutes": "{minutes, number} 分钟",
       "heldLine": "{name} · {checked} · 无变化",
-      "noAgent": "这台电脑上没有就绪的编码智能体，所以没有重写任何内容。请在智能体设置登录，然后再次运行自动化。",
+      "noAgent": "自动化只在你自己的 Claude Code 中运行，而它在这台电脑上尚未就绪，所以没有重写任何内容。请在智能体设置登录，然后再次运行自动化。",
       "openAgents": "打开智能体设置",
       "failedError": "本次运行因错误停止。请再运行一次；如果再次停止，请打开“详情”查看错误内容。",
       "failedFolderNotRead": "Atlas 尚未读完此文件夹，所以本次运行没有检查任何内容。请稍后再运行。",

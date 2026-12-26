@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildCodexConfigToml } from '@/entities/vault-session/lib/agent-mcp-config';
 import { bundledServerLaunch } from '@/shared/config/mcp/mcp-server-launch';
+import en from '@/messages/en.json';
 import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import type { LibraryBridge, LibraryRuntimeId } from '@/tests/helpers/library-bridge';
 
@@ -32,18 +33,11 @@ async function open(runtimeId: LibraryRuntimeId) {
   return page;
 }
 
-function expectProviderSession(bridge: LibraryBridge, runtimeId: LibraryRuntimeId) {
-  const { folder, servers } = bridge.agent.startedWith!;
+function expectMapTools(bridge: LibraryBridge) {
+  const { program, folder, servers } = bridge.agent.startedWith!;
+  expect(program).toBe('claude-code');
   expect(folder).toBe(bridge.root);
-  if (runtimeId === 'claude-acp') {
-    expect(servers).toEqual([{ name: 'atlas-vault', command: MCP_BINARY, args: [], env: [{ name: 'OATLAS_VAULT', value: bridge.root }] }]);
-  } else {
-    // Codex reads the folder's `.codex/config.toml` itself; a second server would run the tools twice.
-    expect(bridge.named('acp_start')[0]?.args).toMatchObject({ runtimeId, cwd: bridge.root });
-    expect(servers).toEqual([]);
-    expect(bridge.text('.codex/config.toml')).toBe(CODEX_CONFIG);
-    expect(bridge.lines('session/set_mode').some((line) => (line.params as { modeId?: string }).modeId === 'read-only')).toBe(true);
-  }
+  expect(servers).toEqual([{ name: 'atlas-vault', command: MCP_BINARY, args: [], env: [{ name: 'OATLAS_VAULT', value: bridge.root }] }]);
 }
 
 afterEach(() => vi.useRealTimers());
@@ -57,7 +51,7 @@ describe('Library agent routes', () => {
     vi.setSystemTime(new Date(clickedAt));
     press(await screen.findByTestId('library-progress-continue'));
     await prompted(page.bridge);
-    expectProviderSession(page.bridge, 'claude-acp');
+    expectMapTools(page.bridge);
     const prompt = page.bridge.requests[0]!;
     expect(prompt).toContain('created_by: agent:claude-acp');
     expect(prompt).toContain('`read_source`');
@@ -69,16 +63,27 @@ describe('Library agent routes', () => {
     expect(page.bridge.writes).toEqual([]);
   });
 
-  it('refreshes a retained answer through the Codex route read-only, writing only after the confirmation', async () => {
+  it('says that Codex cannot refresh an answer here, and sends and writes nothing', async () => {
     const page = await open('codex-acp');
     press(await screen.findByTestId('library-questions-open'));
     await screen.findByTestId('retained-answer-footer');
     page.bridge.write(SOURCE, REVISED);
     press(await screen.findByTestId('answer-refresh-start'));
+    expect(await screen.findByTestId('acp-chat-error')).toHaveTextContent(en.acpChat.talk.notBegun['needs-claude-code']);
+    expect(page.bridge.claude.asksToOpen).toBe(0);
+    expect(page.bridge.writes.map((write) => write.path)).toEqual([SOURCE]);
+    expect(page.bridge.text(ANSWER)).toBe(OLD_PAGE);
+  });
+
+  it('refreshes a retained answer with Claude Code, writing only after the confirmation', async () => {
+    const page = await open('claude-acp');
+    press(await screen.findByTestId('library-questions-open'));
+    await screen.findByTestId('retained-answer-footer');
+    page.bridge.write(SOURCE, REVISED);
+    press(await screen.findByTestId('answer-refresh-start'));
     await prompted(page.bridge);
-    const prompt = page.bridge.requests[0]!;
-    expect(prompt).toContain('Refresh one retained answer as a proposal.');
-    expectProviderSession(page.bridge, 'codex-acp');
+    expect(page.bridge.requests[0]!).toContain('Refresh one retained answer as a proposal.');
+    expect(page.bridge.agent.startedWith!.limit).toBe('asks-each-write');
 
     page.bridge.agent.answer(REFRESH_BODY);
     const use = await screen.findByTestId('answer-use-new');

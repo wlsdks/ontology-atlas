@@ -32,16 +32,12 @@ export function permissionShapeOf(request: AcpPermissionRequest, vaultPath: stri
     typeof request.rawInput.serverName === 'string';
   const targetPaths = request.filePath ? [request.filePath] : request.statedPaths ?? [];
   const statedOnly = !request.filePath && targetPaths.length > 0;
-  const drawnPaths = intent === 'edit' && targetPaths.length > 0
-    ? (request.statedChanges ?? []).flatMap(({ path }) => path ?? [])
-    : [];
-  const locality = widestPermissionLocality(vaultPath, [...targetPaths, ...drawnPaths]);
+  const locality = widestPermissionLocality(vaultPath, targetPaths);
   const command = intent === 'execute' && targetPaths.length === 0;
   const unstatedFiles = (intent === 'edit' || intent === 'delete')
     && targetPaths.length === 0
-    && !request.mayNameFiles
     && Object.keys(request.rawInput).length === 0;
-  const toolAlone = intent === 'unknown' && targetPaths.length === 0 && !request.mayNameFiles;
+  const toolAlone = intent === 'unknown' && targetPaths.length === 0;
   return { intent, serverConsent, targetPaths, statedOnly, locality, command, unstatedFiles, toolAlone };
 }
 
@@ -61,7 +57,7 @@ export function runningAnswerOf(
   const { request } = pending;
   if (request.requestId === null || request.requestId === undefined) return OPEN_THERE;
   if (!request.options.some((option) => option.kind === 'allow_once')) return OPEN_THERE;
-  if (allowDisabled || request.reviewKind !== 'permission' || pending.removals) return OPEN_THERE;
+  if (allowDisabled || request.reviewKind !== 'permission') return OPEN_THERE;
   const shape = permissionShapeOf(request, vaultRoot);
   if (shape.serverConsent) return OPEN_THERE;
   if (shape.command) {
@@ -79,7 +75,7 @@ export type RunningChoice = 'allow_once' | 'reject_once';
 
 /**
  * The option a choice from Running selects: that request's own `allow_once`, or its `reject_once`,
- * else `null`, the refusal the card's Deny also sends. Never `allow_always`.
+ * else `null`, the refusal the card's Deny also sends.
  */
 export function runningOptionOf(request: AcpPermissionRequest, choice: RunningChoice): string | null {
   if (choice === 'allow_once') {

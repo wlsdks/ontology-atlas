@@ -13,7 +13,6 @@ export const LAYOUT_NAMESPACES = [
   'agentUndo',
   'appOnly',
   'appUpdate',
-  'agentSetup',
   'edgeTypes',
   'edgeTypesPlain',
   'failures',
@@ -50,7 +49,7 @@ export const LAYOUT_NAMESPACES = [
 ] as const;
 
 /** What the app's talk reads beyond the layout: its words come with its code, after the first screen (`src/app/talk/talk-piece.ts`). */
-export const TALK_NAMESPACES = ['analysisWorkbench', 'moru', 'saveTextFile', 'vaultAgentPanel'] as const;
+export const TALK_NAMESPACES = ['agentSetup', 'analysisWorkbench', 'moru', 'saveTextFile', 'vaultAgentPanel'] as const;
 
 const MAP_NAMESPACES = [
   'analysisWorkbench',
@@ -103,7 +102,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/project/fallback': ['copyFilePath', 'editProvenance', 'metadata', 'openVaultCta', 'projectFreshness', 'projectPages', 'vaultWidgets'],
   '/$locale/_app/project/new': ['metadata', 'openVaultCta', 'projectFreshness', 'projectPages', 'vaultWidgets'],
   '/$locale/_app/projects': ['metadata', 'openVaultCta', 'projectPages'],
-  '/$locale/_app/teach': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta', 'pageList', 'teachAi'],
+  '/$locale/_app/teach': ['agentSetup', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta', 'pageList', 'teachAi'],
   '/$locale/_app/today': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
   '/$locale/_app/topology': MAP_NAMESPACES,
   '/$locale/_app/work-status': ['atlasGit', 'codeFolder', 'metadata', 'previewStage', 'vaultWidgets', 'workStatus'],

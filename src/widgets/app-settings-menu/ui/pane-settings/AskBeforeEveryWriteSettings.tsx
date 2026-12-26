@@ -1,7 +1,5 @@
 import { useTranslations } from 'use-intl';
 
-import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
-import { tellAsking } from '@/shared/lib/agent-chat/tell-asking';
 import {
   useAskBeforeEveryWrite,
   writeAskBeforeEveryWrite,
@@ -17,7 +15,7 @@ export function AskBeforeEveryWriteSettings() {
       settingId="ask-before-every-write"
       testId="app-settings-ask-before-every-write"
       label={t('askBeforeEveryWriteLabel')}
-      caption={ask ? t('askBeforeEveryWriteOnCaption') : t(IS_CLAUDE_IN_TERMINAL ? 'askBeforeEveryWriteOffCaptionTalk' : 'askBeforeEveryWriteOffCaption')}
+      caption={t(ask ? 'askBeforeEveryWriteOnCaption' : 'askBeforeEveryWriteOffCaption')}
       control={
         <SegmentSwitch
           ariaLabel={t('askBeforeEveryWriteLabel')}
@@ -26,11 +24,7 @@ export function AskBeforeEveryWriteSettings() {
             { value: true, label: t('askBeforeEveryWriteOn') },
             { value: false, label: t('askBeforeEveryWriteOff') },
           ]}
-          onChange={(next) => {
-            writeAskBeforeEveryWrite(next);
-            // An agent that a reloaded page left behind has no chat that would stop it.
-            void tellAsking();
-          }}
+          onChange={writeAskBeforeEveryWrite}
           testId="app-settings-ask-before-every-write-switch"
         />
       }

@@ -1,5 +1,3 @@
-import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
-import { IS_CODEX_IN_TERMINAL } from '@/shared/config/agent/codex-in-terminal';
 import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import { labelAsItRuns } from '@/shared/lib/agent-activity/agent-display-name';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
@@ -64,13 +62,13 @@ export function signedInFirst<T extends Pick<AcpRuntimeStatus, 'state'>>(runtime
 }
 
 /**
- * For a screen that picks who answers before anybody was asked: the person's own Claude Code is taken to answer once its
+ * For a screen that picks who answers before anybody was asked: Claude Code is taken to answer once its
  * program is found, since its terminal opens signed in or not. Else another agent, whose sign-in stands on the disk, is
  * picked first and then kept. O(n).
  */
 export function beforeAsked<T extends Pick<AcpRuntimeStatus, 'id' | 'state' | 'cliPath'>>(runtimes: readonly T[]): T[] {
   return runtimes.map((runtime) =>
-    IS_CLAUDE_IN_TERMINAL && runtime.id === CLAUDE && runtime.state === 'login-unknown' && runtime.cliPath ? { ...runtime, state: 'ready' } : runtime);
+    runtime.id === CLAUDE && runtime.state === 'login-unknown' && runtime.cliPath ? { ...runtime, state: 'ready' } : runtime);
 }
 
 const CLAUDE = AGENT_PROGRAMS.find(({ command }) => command === 'claude')!.id;
@@ -93,9 +91,7 @@ export async function detectAcpRuntimes(
   if (!invoke) return null;
   const detect = async (probeLogin: boolean) => {
     const runtimes = namedAsItRuns(await invoke<AcpRuntimeStatus[]>('acp_detect_runtimes', { probeLogin }));
-    return agentsOfTheTerminal(runtimes, {
-      asks: probeLogin, isAfresh: options?.force === true, inTerminal: { claude: IS_CLAUDE_IN_TERMINAL, codex: IS_CODEX_IN_TERMINAL },
-    });
+    return agentsOfTheTerminal(runtimes, { asks: probeLogin, isAfresh: options?.force === true });
   };
   if (!options?.probeLogin) return detect(false);
   const now = Date.now();

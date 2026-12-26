@@ -35,7 +35,7 @@ export function ClaudeInTerminalPlate({ entry, signIn, under, height, below, row
     asking: <Asking>{t('board.chat.checking')}</Asking>,
     open: t(rows === null ? 'accounts.chatSentence.plain' : 'accounts.chatSentence.same', { agent: entry.label }),
     signedOut: t('chat.guideFirst', { agent: entry.label }),
-    unconfirmed: <><span className="text-[color:var(--color-text-primary)]">{t('chat.unconfirmed')}</span> {t('chat.next.loginUnconfirmed.inTerminal')}</>,
+    unconfirmed: <><span className="text-[color:var(--color-text-primary)]">{t('chat.unconfirmed')}</span> {t('chat.next.loginUnconfirmed.body')}</>,
     toInstall: t('chat.next.installGuide.body', { agent: entry.label }),
   }[chat];
   const press = chat === 'open' || chat === 'unconfirmed' ? (

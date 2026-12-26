@@ -582,6 +582,12 @@
       "reason": "The Rust test run starts a person's compile cache, where one is installed, before it makes its own temporary folder.",
       "consumer": "scripts/ci/rust-test.mjs",
       "witness": "sccache"
+    },
+    {
+      "key": "frontend:runtime:files:src/shared/lib/agent-chat/sign-in-way.ts:src/shared/lib/agent-chat/sign-in-way.ts",
+      "reason": "Rust generates this type for a sign-in command that no page calls any more; the file leaves with that command.",
+      "consumer": "src-tauri/crates/agent-setup/src/isolation/sign_in/bindings_tests.rs",
+      "witness": "src/shared/lib/agent-chat/sign-in-way.ts"
     }
   ]
 }

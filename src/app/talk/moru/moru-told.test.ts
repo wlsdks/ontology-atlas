@@ -27,7 +27,6 @@ describe('what the talk told', () => {
   it.each([
     ['exited', null, 'exited'],
     ['error', 'usage limit reached', 'limit'],
-    ['error', 'getaddrinfo ENOTFOUND', 'network'],
     ['error', 'authentication_failed', 'signIn'],
     ['error', 'something odd', 'other'],
     ['error', null, 'notWhole'],

@@ -1,5 +1,3 @@
-import type { AcpTurnCompletion } from "@/features/acp-session";
-import { scopeNoteEffect } from "@/features/library-rounds";
 import { cutText } from "@/shared/lib/cut-text";
 
 const ANSWER_MAX_CHARS = 280;
@@ -42,31 +40,3 @@ export const lastWords = (last: string | null): Pick<AgentTurnSummary, "answer" 
   answer: last === null ? null : cutText(last.replace(/\s+/g, " ").trim(), ANSWER_MAX_CHARS),
   reply: last && last.length <= REPLY_MAX_CHARS ? last : null,
 });
-
-/** What a finished agent turn did, read from the notices the standing scope left and the agent's last words. */
-export function summarizeAgentTurn(events: AcpTurnCompletion["events"]): AgentTurnSummary {
-  const written: string[] = [];
-  const refused: string[] = [];
-  const called: string[] = [];
-  const last = [...events].reverse().find((event) => event.kind === "agent")?.text ?? null;
-  const sourceReads = new Map<string, SourceRead>();
-  for (const event of events) {
-    if (event.kind === "tool" && event.status === "completed") {
-      for (const read of sourceReadsOf(event.rawInput)) sourceReads.set(`${read.root ?? ""}\0${read.path}`, read);
-    }
-    if (event.kind !== "notice") continue;
-    if (event.text === "auto-allowed" && event.detail) {
-      const effect = scopeNoteEffect(event.detail);
-      if (effect?.effect === "write") written.push(effect.target);
-      if (effect?.effect === "call") called.push(effect.target);
-    }
-    if (event.text === "auto-refused" && event.detail) refused.push(event.detail);
-  }
-  return {
-    written: [...new Set(written)],
-    refused: [...new Set(refused)],
-    called: [...new Set(called)],
-    ...lastWords(last),
-    sourceReads: [...sourceReads.values()],
-  };
-}

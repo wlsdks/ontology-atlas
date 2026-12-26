@@ -93,13 +93,3 @@ export function endedReceipt(receipt: AcpWorkReceipt, result: 'completed' | 'fai
     ...(receipt.writerCorrelation ? { writerCorrelation: { ...receipt.writerCorrelation, terminal: result } } : {}),
   };
 }
-
-export function terminalMatchesWriter(update: Record<string, unknown>, receipt: AcpWorkReceipt): boolean {
-  const meta = update._meta && typeof update._meta === 'object' && !Array.isArray(update._meta)
-    ? update._meta as Record<string, unknown> : null;
-  if (meta?.is_mcp_tool_call !== true) return true;
-  const raw = update.rawInput && typeof update.rawInput === 'object' && !Array.isArray(update.rawInput)
-    ? update.rawInput as Record<string, unknown> : null;
-  const correlation = receipt.writerCorrelation;
-  return Boolean(correlation && raw?.server === correlation.server && raw.tool === correlation.tool);
-}

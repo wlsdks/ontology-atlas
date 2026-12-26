@@ -398,8 +398,6 @@ describe('a write', () => {
 
   it.each<[string, Partial<UseAcpSessionOptions>, Wanted?]>([
     ['the setting applies such writes', {}],
-    ['the screen would let it through', { autoDecide: () => 'notes/a.md' }],
-    ['the screen would refuse it', { autoDecide: () => ({ reject: 'notes/a.md' }) }],
     ['the turn only answers', { turnReadOnly: () => true }],
     ['it only reads', {}, { kind: 'tool', name: 'Read', fields: [] }],
   ])('is let through by nobody but the person, also where %s', async (_, options, what = write()) => {
@@ -731,7 +729,7 @@ describe('a step that Atlas judged', () => {
 });
 
 it('answers a choice by its picks alone', async () => {
-  const { talk, now } = await working({ autoDecide: () => 'anything' });
+  const { talk, now } = await working();
   await asks(talk, 'a1', { kind: 'choice', questions: [{ text: 'Which?', takesSeveral: false, options: [{ label: 'A', description: '' }] }] });
   await waitFor(() => expect(now().pending?.choose).toBeDefined());
   await act(async () => now().pending!.choose!([[]]));

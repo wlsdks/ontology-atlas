@@ -22,7 +22,7 @@ vi.mock('../use-talk-runtimes', async () => {
       const [chatMounted, setChatMounted] = useState(false);
       const [agentOpeningRequest, setAgentOpeningRequest] = useState(null);
       return {
-        chatMounted, setChatMounted, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: () => setAcpChatOpen(true),
+        chatMounted, setChatMounted, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startTalk: () => setAcpChatOpen(true),
         agentOpeningRequest, setAgentOpeningRequest, acpRuntime: claude, acpRuntimes: [claude], acpRuntimeId: claude.id, acpRuntimesPending: false,
         chooseAcpRuntime: noop, setAcpPresentationVisible: noop,
       };

@@ -1,4 +1,4 @@
-import { segmentsBelow, type AcpAutoDecision } from '@/features/acp-session';
+import { segmentsBelow } from '@/features/acp-session';
 
 import { DELIVERABLE_KINDS } from '../../model/deliverables/deliverable-kinds';
 import type { OrganizationTurnWrite } from '@/widgets/acp-chat-panel';
@@ -15,12 +15,11 @@ export function isDeliverableName(name: string): boolean {
 }
 
 /**
- * A deliverable turn's own rule: in the folder it writes only `deliverables/<date>-<kind>[-<n>].md`,
- * the names the screen makes, so every write it lets through is one the crate judges (`## Mine`
- * stays the person's, `kind:` is refused). Anything else in the folder is refused, other files under
- * `deliverables/` included; a write outside the folder is left to the app's rules.
+ * Whether a deliverable turn writes in the folder but beside `deliverables/<date>-<kind>[-<n>].md`,
+ * the names the screen makes: other files under `deliverables/` included. The card then says so, and
+ * the person answers.
  */
-export function deliverableWriteScope(
+export function isOutsideDeliverables(
   request: OrganizationTurnWrite,
   vaultRoot: string,
   /**
@@ -28,14 +27,12 @@ export function deliverableWriteScope(
    * Markdown file directly under `deliverables/` that the crate judges (not `_` or `.` first).
    */
   target: string | null = null,
-): AcpAutoDecision {
-  if (!request.filePath || (request.toolKind !== null && READING_KINDS.has(request.toolKind))) return null;
+): boolean {
+  if (!request.filePath || (request.toolKind !== null && READING_KINDS.has(request.toolKind))) return false;
   const segments = segmentsBelow(vaultRoot, request.filePath);
-  if (segments === null) return null;
-  const refusal: AcpAutoDecision = { reject: segments.join('/'), because: { only: 'deliverables' } };
-  if (segments.length !== 2 || segments[0]!.normalize('NFC').toLowerCase() !== 'deliverables') return refusal;
+  if (segments === null) return false;
+  if (segments.length !== 2 || segments[0]!.normalize('NFC').toLowerCase() !== 'deliverables') return true;
   const name = segments[1]!;
-  if (isDeliverableName(name)) return null;
-  if (target === `deliverables/${name}` && name.endsWith('.md') && name.length > 3 && !/^[_.]/.test(name)) return null;
-  return refusal;
+  const isTarget = target === `deliverables/${name}` && name.endsWith('.md') && name.length > 3 && !/^[_.]/.test(name);
+  return !isDeliverableName(name) && !isTarget;
 }

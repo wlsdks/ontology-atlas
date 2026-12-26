@@ -21,7 +21,6 @@ interface PermissionSlotProps {
   >;
   setDeferredPermission: Dispatch<SetStateAction<SessionState['pending']>>;
   taskReview: CardProps['taskReview'];
-  writeCheck: CardProps['writeCheck'];
   previewRequestKey: string | null;
   activePreviewIndex: number;
   onActiveItemChange: (requestKey: string, itemIndex: number) => void;
@@ -34,7 +33,6 @@ export function PermissionSlot({
   review,
   setDeferredPermission,
   taskReview,
-  writeCheck,
   previewRequestKey,
   activePreviewIndex,
   onActiveItemChange,
@@ -67,7 +65,6 @@ export function PermissionSlot({
           onDefer={pendingHeld.request.reviewKind === 'ontology-write' ? () => {
             if (livePendingRef.current === pendingHeld) setDeferredPermission(pendingHeld);
           } : undefined}
-          writeCheck={writeCheck}
           changeSet={pendingHeldChangeSet}
           activeItemIndex={
             (pendingHeld.request.toolCallId ?? pendingHeld.request.toolName) === previewRequestKey

@@ -9,12 +9,6 @@ export type AcpRefusalReason =
   | { problems: readonly Pick<OrganizationProblem, 'code'>[] }
   | { heldBack: 'reads-only' | 'not-of-atlas' | 'not-of-the-round' | 'not-a-read' | 'not-judged' };
 
-/** A write refused without a card: the path or tool it named, and the rule when one of its own refused it. */
-export interface AcpRefusal {
-  reject: string;
-  because?: AcpRefusalReason;
-}
-
 /** One row of the conversation, recorded only after it actually happened. */
 export type AcpEvent =
   /**
@@ -84,15 +78,4 @@ const WORK_NOTICES: ReadonlySet<string> = new Set(['applied-without-review', 'au
 export function isWorkRow(event: { kind: AcpEvent['kind']; text?: string }): boolean {
   if (event.kind === 'notice') return WORK_NOTICES.has(event.text ?? '');
   return event.kind === 'agent' || event.kind === 'tool';
-}
-
-/** Streamed agent and thought chunks join the row they continue; every other event is a new row. */
-export function appendEvent(previous: AcpEvent[], event: AcpEvent): AcpEvent[] {
-  const last = previous.at(-1);
-  if (last && (event.kind === 'agent' || event.kind === 'thought') && last.kind === event.kind) {
-    const next = previous.slice();
-    next[next.length - 1] = { ...last, text: last.text + event.text };
-    return next;
-  }
-  return [...previous, event];
 }

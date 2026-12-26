@@ -50,7 +50,7 @@ export function usePermissionReview({
   const noteDeclined = useCallback(
     (request: { toolCallId?: string | null; options: ReadonlyArray<{ optionId: string; kind: string }> }, optionId: string | null) => {
       const chosen = request.options.find((option) => option.optionId === optionId);
-      const declined = optionId === null || chosen?.kind === 'reject_once' || chosen?.kind === 'reject_always';
+      const declined = optionId === null || chosen?.kind === 'reject_once';
       const id = request.toolCallId;
       if (!id) return;
       setDeclinedIds((current) => {

@@ -10,10 +10,10 @@ path: src/features/acp-session/model/runtime-wiring/vault-mcp-server.ts
 created_by: "agent:claude-code"
 ---
 
-Hands the bundled Atlas server to a new agent session automatically, so the person's vault is already loaded the moment the conversation opens and no configuration file is ever edited.
+Hands the bundled Atlas server to a new talk automatically, so the person's vault is already loaded the moment the conversation opens and no configuration file is ever edited.
 
 ## Includes
-- Passing the bundled server in at session creation rather than asking the person to register it.
+- Passing the bundled server in when a talk opens rather than asking the person to register it.
 
 ## Excludes
 - Registering Atlas with agent hosts outside the app, which the connector setup does.

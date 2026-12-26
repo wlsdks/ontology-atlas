@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { isAllowOnceDisabled, meaningAuthority } from './allow-once-gate';
 
 describe('isAllowOnceDisabled', () => {
-  const ready = { hasAllowOnceOption: true, acceptingMeaning: false, reviewStatus: 'ready', executionBlocked: false, pageChecking: false };
+  const ready = { hasAllowOnceOption: true, acceptingMeaning: false, reviewStatus: 'ready', executionBlocked: false };
 
   it('lets a person allow once only when the option exists and the review is settled', () => {
     expect(isAllowOnceDisabled(ready)).toBe(false);
@@ -11,7 +11,6 @@ describe('isAllowOnceDisabled', () => {
     expect(isAllowOnceDisabled({ ...ready, acceptingMeaning: true })).toBe(true);
     expect(isAllowOnceDisabled({ ...ready, reviewStatus: 'loading' })).toBe(true);
     expect(isAllowOnceDisabled({ ...ready, executionBlocked: true })).toBe(true);
-    expect(isAllowOnceDisabled({ ...ready, pageChecking: true })).toBe(true);
   });
 
   it('does not wait for a review that was never started', () => {

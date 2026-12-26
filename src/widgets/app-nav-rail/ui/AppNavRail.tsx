@@ -36,7 +36,6 @@ const subscribeToRuntime = () => () => {};
 /** Prerender has no window, so the answer is **unknown** — never assume `false` (web). */
 const getServerRuntimeSnapshot = (): boolean | null => null;
 import type { NavRailContextAddresses } from "../model/shell-slot-context";
-import { AgentUsageTile } from "./AgentUsageTile";
 import { controlClass } from '@/shared/ui/control-class';
 import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { useHarnessImproveCount } from "../model/use-harness-improve-count";
@@ -353,8 +352,6 @@ export function AppNavRail({
         data-testid="app-nav-rail-utility-tier"
         className="mt-auto flex w-full shrink-0 flex-col items-center gap-1 pt-2"
       >
-        {/* Only the app runs an agent inside Atlas, so only the app has usage to show. */}
-        {desktopRuntime === true ? <AgentUsageTile /> : null}
         {desktopRuntime === true ? <HarnessImproveCount onCount={setHarnessImproveCount} /> : null}
         {/* Only the app's folders have an absolute path to keep a view mode under. */}
         {desktopRuntime === true ? <AudienceFolderBinding /> : null}
