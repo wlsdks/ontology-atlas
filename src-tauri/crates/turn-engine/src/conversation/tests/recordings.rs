@@ -358,6 +358,164 @@ fn page_showed(name: &str) -> Vec<String> {
     lines.map(as_told_here).collect()
 }
 
+/// SPIKE. Every recording again, said in the words of [`crate::talk::said`]: the fold that knows no wire
+/// draws the same rows, cards and standing, also with each word said twice.
+#[test]
+fn every_recording_says_the_same_in_words_of_our_own() {
+    use crate::talk::from_protocol::{CAN, ProtocolRunner, key};
+    use crate::talk::{Body, Page, Said, Shown, Standing as Stands, Talk};
+    let (mut recordings, mut changes, mut said_in_all, mut cuts) = (0, 0, 0, 0);
+    let mut told = String::new();
+    for (name, golden) in all_goldens() {
+        let script = Script::read(golden);
+        let mut replay = Replay::of(name, &script);
+        replay.plays(&script.rest);
+        if name.contains("killed") {
+            replay.chat.ends(ProgramEnd::ByItself);
+        }
+        recordings += 1;
+        for twice in [false, true] {
+            let (mut runner, mut talk) = (ProtocolRunner::default(), Talk::new(CAN));
+            let mut view = View::default();
+            // Someone attaches after every word, and follows from there.
+            let (mut late, mut shown): (Vec<(usize, Page)>, Vec<Shown>) = (Vec::new(), Vec::new());
+            let mut published = replay.chat.published.iter().peekable();
+            while let Some(change) = published.next() {
+                view.take(change);
+                let mut words: Vec<Said> = Vec::new();
+                runner.hear(change, &mut words);
+                changes += usize::from(!twice);
+                said_in_all += if twice { 0 } else { words.len() };
+                for said in words {
+                    if twice {
+                        let again = match &said {
+                            Said::Words {
+                                of,
+                                turn,
+                                voice,
+                                part,
+                                text,
+                            } => Some(Said::Words {
+                                of: of.clone(),
+                                turn: turn.clone(),
+                                voice: *voice,
+                                part: *part,
+                                text: text.clone(),
+                            }),
+                            Said::Call { of, now } => Some(Said::Call {
+                                of: of.clone(),
+                                now: now.clone(),
+                            }),
+                            Said::Person { of, text, to } => Some(Said::Person {
+                                of: of.clone(),
+                                text: text.clone(),
+                                to: *to,
+                            }),
+                            Said::Remark { of, says } => Some(Said::Remark {
+                                of: of.clone(),
+                                says: says.clone(),
+                            }),
+                            _ => None,
+                        };
+                        if let Some(again) = again {
+                            talk.hear(again, replay.chat.now);
+                        }
+                    }
+                    talk.hear(said, replay.chat.now);
+                    shown.extend(std::iter::from_fn(|| talk.next_shown()));
+                    late.push((shown.len(), talk.page().clone()));
+                }
+                // Of a program that ended it says so first, and then of each call.
+                let is_still_told = matches!(published.peek(), Some(Change::Row { change: RowChange::Call { patch, .. } })
+                    if patch.state == Some(CallState::Interrupted));
+                if is_still_told {
+                    continue;
+                }
+                let theirs: Vec<String> = view
+                    .rows
+                    .iter()
+                    .map(|row| {
+                        format!(
+                            "{:?} {}",
+                            key(row.id),
+                            match &row.body {
+                                RowBody::Person { request } => format!("person {}", request.text),
+                                RowBody::Agent { text } => format!("agent {text}"),
+                                RowBody::Thought { text } => format!("thought {text}"),
+                                RowBody::Call { call } => format!(
+                                    "call {} {:?} {:?} {:?} {:?} {:?}",
+                                    call.title,
+                                    call.kind,
+                                    call.state,
+                                    call.input,
+                                    call.files,
+                                    call.output
+                                ),
+                                RowBody::Remark { remark } => format!("remark {remark:?}"),
+                            }
+                        )
+                    })
+                    .collect();
+                let page = talk.page();
+                let ours: Vec<String> = page
+                    .lines
+                    .iter()
+                    .map(|line| {
+                        format!(
+                            "{:?} {}",
+                            line.of,
+                            match &line.body {
+                                Body::Person { text, .. } => format!("person {text}"),
+                                Body::Words {
+                                    voice: crate::talk::Voice::Agent,
+                                    text,
+                                    ..
+                                } => format!("agent {text}"),
+                                Body::Words { text, .. } => format!("thought {text}"),
+                                Body::Call(call) => format!(
+                                    "call {} {:?} {:?} {:?} {:?} {:?}",
+                                    call.title,
+                                    call.kind,
+                                    call.state,
+                                    call.input,
+                                    call.files,
+                                    call.output
+                                ),
+                                Body::Remark(remark) => format!("remark {remark:?}"),
+                                Body::NotHeard => "not heard".to_string(),
+                            }
+                        )
+                    })
+                    .collect();
+                let stands = match (&view.phase, view.cards.is_empty()) {
+                    (Phase::Starting, _) => continue,
+                    (Phase::AtRest | Phase::Broken { .. }, _) => {
+                        matches!(page.stands, Stands::Gone(_) | Stands::NotOpen)
+                    }
+                    (_, false) => page.stands == Stands::WaitsForPerson,
+                    (Phase::Ready | Phase::Failed { .. }, true) => {
+                        matches!(page.stands, Stands::Rests(_))
+                    }
+                    (Phase::Working { .. }, true) => page.stands == Stands::Works,
+                };
+                if ours != theirs || view.cards.len() != page.cards.len() || !stands {
+                    writeln!(told, "== {name} twice {twice} after {change:?}\n theirs {theirs:#?}\n ours {ours:#?}\n {:?} {:?} cards {} {}", view.phase, page.stands, view.cards.len(), page.cards.len()).expect("a string");
+                    break;
+                }
+            }
+            for (from, mut late) in late {
+                shown[from..].iter().for_each(|shown| late.take(shown));
+                assert_eq!(&late, talk.page(), "{name}");
+                cuts += 1;
+            }
+        }
+    }
+    println!(
+        "{recordings} recordings, {changes} changes of the conversation, {said_in_all} words of the vocabulary, {cuts} places to attach at"
+    );
+    assert!(told.is_empty(), "{told}");
+}
+
 #[test]
 fn every_recording_shows_and_sends_what_the_page_did() {
     let mut told = String::new();

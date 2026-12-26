@@ -107,7 +107,21 @@ impl CallRow {
         }
     }
 
-    pub(super) fn take(&mut self, patch: &CallPatch) {
+    /// SPIKE: a call nothing is known of yet.
+    pub(crate) const fn unknown() -> Self {
+        Self {
+            call: None,
+            title: String::new(),
+            kind: ToolKind::Other,
+            state: CallState::Pending,
+            input: None,
+            files: Vec::new(),
+            output: None,
+            told: Told::Live,
+        }
+    }
+
+    pub(crate) fn take(&mut self, patch: &CallPatch) {
         let CallPatch {
             title,
             kind,
@@ -143,6 +157,19 @@ impl CallPatch {
             files: (call.locations.as_deref().map(files)).filter(|files| *files != row.files),
             output: output.filter(|output| row.output.as_ref() != Some(output)),
         }
+    }
+
+    /// SPIKE
+    pub(crate) fn says_nothing_new(&self, row: &CallRow) -> bool {
+        fn same<T: PartialEq>(new: Option<&T>, known: Option<&T>) -> bool {
+            new.is_none() || new == known
+        }
+        same(self.title.as_ref(), Some(&row.title))
+            && same(self.kind.as_ref(), Some(&row.kind))
+            && same(self.state.as_ref(), Some(&row.state))
+            && same(self.input.as_ref(), row.input.as_ref())
+            && same(self.files.as_ref(), Some(&row.files))
+            && same(self.output.as_ref(), row.output.as_ref())
     }
 
     pub(super) fn is_empty(&self) -> bool {

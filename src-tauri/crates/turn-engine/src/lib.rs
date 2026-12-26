@@ -9,6 +9,8 @@ mod actor;
 mod conversation;
 mod limits;
 mod protocol;
+/// SPIKE of the seam between a conversation and what runs its agent.
+pub mod talk;
 
 pub use actor::{
     AllowTaken, CallMay, ConversationHandle, Delivery, FromProgram, Gone, Held, HeldIn, Host,
