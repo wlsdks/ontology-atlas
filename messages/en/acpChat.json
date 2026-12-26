@@ -770,7 +770,8 @@
       "written": "Written, but it needs a look · {detail}. {reason}.",
       "mayNotHaveArrived": "Atlas does not know whether its answer reached Claude Code in time for this: {target}. Look at what became of it.",
       "notSeen": "Atlas could not read this call, so Claude Code asked instead: {target}. If it changed a file, undo may not cover that.",
-      "stepFailed": "Reason: {reason}"
+      "stepFailed": "Reason: {reason}",
+      "unseenEnded": "Atlas ended a chat that still ran in this folder while no screen showed it: {target}. What it had done stays."
     },
     "notBegun": {
       "no-program": "Claude Code was not found on this computer. Install it, then try again.",

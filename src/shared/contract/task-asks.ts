@@ -202,6 +202,10 @@ id: PanelTalkId,
  */
 terminal: string | null,
 /**
+ * Whether an agent of it may still run there.
+ */
+runs: boolean,
+/**
  * How it began, in short and with secrets masked.
  */
 words: string, panel: ListedPanel,

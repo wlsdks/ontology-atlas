@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { inTalk, newClaude, resetPanel, talkNow, waitFor } from '@/tests/helpers/panel-over-talk';
 import type { ClaudeInTalk } from '@/tests/helpers/claude-in-talk';
-import { saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
+import { lineOf, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { TURN_STOP_GRACE_MS } from '@/features/acp-session/model/talk/use-talk-session';
 import { ToastProvider } from '@/shared/ui';
 
@@ -557,5 +557,57 @@ describe('a panel that looks for its conversation of before, whose agent still r
     await stands('ready');
     expect(keys()).toEqual([LIBRARY]);
     goOn();
+  });
+});
+
+describe('a chat of before, where Atlas was quit in the middle of a turn', () => {
+  const Shell = ({ isBehind }: { isBehind: boolean }) => (
+    <ToastProvider>
+      <AcpChatPanelKeeper />
+      <AcpChatPanel keepKey={PROJECT} isBehind={isBehind} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest />
+    </ToastProvider>
+  );
+  const asked = (n: number, text: string) => lineOf(`person-${n}`, { kind: 'person', text, written: 'at-the-start' }, `before-${n}`);
+  const whole = ['Which rules are there?', 'There are two rules.', 'Tidy them.', 'I begin with the first.'];
+  const drawn = () => seated().textContent!;
+
+  it('shows all that was said and that the last answer was cut off, and goes on as itself, also after ten minutes away', async () => {
+    const claude = newClaude();
+    claude.talk.keep('c-1', {
+      lines: [asked(1, whole[0]!), lineOf('w1', saidOf(whole[1]!), 'before-1'), asked(2, whole[2]!), lineOf('w2', saidOf(whole[3]!), 'before-2')],
+      turns: [turnOf('before-1', { ended: { kind: 'whole' } }), turnOf('before-2', { ended: { kind: 'not-told' } })],
+    });
+    const view = render(<Shell isBehind={false} />);
+    await waitFor(() => expect(drawn()).toContain(whole[3]));
+    await stands('ready');
+    for (const text of whole) expect(drawn()).toContain(text);
+    expect(drawn()).toContain('notice.turnCutOff');
+    expect(claude.asksToOpen, 'nothing starts by itself').toBe(0);
+
+    fireEvent.click(within(seated()).getByTestId('acp-chat-runtime'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Claude Code · Opus' }));
+    await settled();
+    send('Go on.');
+    await waitFor(() => expect(claude.asked).toEqual(['Go on.']));
+    const goesOn = { conversation: { kind: 'goes-on', opened: 'c-1' }, model: 'opus' };
+    expect(claude.talk.did.opened).toMatchObject([goesOn]);
+    await inTalk(() => claude.finish());
+    await stands('ready');
+
+    vi.useFakeTimers();
+    view.rerender(<Shell isBehind />);
+    await settled();
+    await act(() => vi.advanceTimersByTimeAsync(TEN_MINUTES - 1000));
+    expect(ends()).toBe(0);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await settled();
+    expect(ends()).toBe(1);
+    vi.useRealTimers();
+    view.rerender(<Shell isBehind={false} />);
+    await stands('ready');
+    for (const text of [...whole, 'Go on.']) expect(drawn()).toContain(text);
+    send('And the second.');
+    await waitFor(() => expect(claude.asked).toEqual(['Go on.', 'And the second.']));
+    expect(claude.talk.did.opened).toMatchObject([goesOn, goesOn]);
   });
 });

@@ -770,7 +770,8 @@
       "written": "已写入，但需要检查 · {detail}。{reason}。",
       "mayNotHaveArrived": "不确定 Atlas 的答复是否及时到达 Claude Code：{target}。请查看实际结果。",
       "notSeen": "Atlas 无法读取此调用，因此改由 Claude Code 询问：{target}。如果文件被修改，撤销可能不包含它。",
-      "stepFailed": "原因：{reason}"
+      "stepFailed": "原因：{reason}",
+      "unseenEnded": "Atlas 结束了一段在此文件夹中仍在运行、但没有任何界面显示的对话：{target}。它已完成的内容会保留。"
     },
     "notBegun": {
       "no-program": "在这台电脑上找不到 Claude Code。请安装后再试。",

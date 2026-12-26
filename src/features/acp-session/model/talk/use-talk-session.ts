@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
-import type { GivenAnswer, ListedTalk, OpenAsk, TalkChange, TalkLine, TalkPanel, TalkView, TurnLimit } from '@/shared/contract/task-asks';
+import type { GivenAnswer, OpenAsk, TalkChange, TalkLine, TalkPanel, TalkView, TurnLimit } from '@/shared/contract/task-asks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { preferredConversationModel, readAgentDefaults } from '@/shared/lib/preferences/agent-default-preferences';
@@ -37,7 +37,7 @@ import { endedReceipt, workReceipt } from '../work-receipts/work-receipt';
 import { requestOf } from './ask-of-talk';
 import { askThePerson, type Pressed } from './ask-the-person';
 import { offerShownOf } from './offer-shown';
-import { forPanelOf, latestOf, openTalks, summariesOf } from './past-talks';
+import { forPanelOf, latestOf, openTalks, summariesOf, unseenOf } from './past-talks';
 import { failureOfStep, FIX_COMMANDS_ASK, isPlanStep, noticesOfStep, NOT_KEPT, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
 import type { SessionTalk } from './session-talk';
 import { needsTerminalOf, openFailure } from './standing-of-talk';
@@ -237,12 +237,14 @@ export function useTalkSession({
     setError(message);
   }, [updateEvents]);
 
-  const readPast = useCallback(async (): Promise<TalksHere> => {
-    if (vaultRoot === null) return NO_TALKS;
+  /** `all` has those of other jobs too, which this panel offers to nobody. */
+  const readPast = useCallback(async (): Promise<{ here: TalksHere; all: TalksHere }> => {
+    if (vaultRoot === null) return { here: NO_TALKS, all: NO_TALKS };
     const shown = sessionIdRef.current;
-    const read = forPanelOf(latest.current.job, await wire.list({ folder: vaultRoot, fix: fixId }));
+    const all = await wire.list({ folder: vaultRoot, fix: fixId });
+    const read = forPanelOf(latest.current.job, all);
     setPast(read);
-    if (shown === null || sessionIdRef.current !== shown) return read;
+    if (shown === null || sessionIdRef.current !== shown) return { here: read, all };
     const there = shownInRef.current === null ? undefined : read.talks.find(({ terminal: at }) => at === shownInRef.current);
     const now = there ?? read.talks.find(({ id }) => id === (clearedIntoRef.current ?? shown));
     const other = there === undefined ? clearedIntoRef.current : there.id === shown ? null : there.id;
@@ -252,7 +254,7 @@ export function useTalkSession({
       setClearedInto(clearedIntoRef.current = other);
     }
     if (now?.isKept === false) updateEvents((rows) => withNotices(rows, null, [NOT_KEPT]));
-    return read;
+    return { here: read, all };
   }, [fixId, latest, updateEvents, vaultRoot, wire]);
 
   const finishTurn = useCallback((outcome: AcpTurnCompletion['outcome'], stopReason: string | null) => {
@@ -771,17 +773,29 @@ export function useTalkSession({
     return { stopReason: became.stopReason };
   }, [endTerminal, eventsRef, followTurnUndo, limitOfMessage, limitOfTalk, link, open, restingMode, wire]);
 
+  /** Ends those that run in the folder and that no panel has open, so that no second agent begins beside one. */
+  const endUnseen = useCallback(async (unseen: ReturnType<typeof unseenOf>) => {
+    const ended = await Promise.all(unseen.map(async (talk) => {
+      try {
+        const left = await wire.leftRunning(talk.terminal);
+        await wire.end(talk.terminal);
+        if (left.kind === 'commands') latest.current.onWorkEnded?.(true);
+        return [talk];
+      } catch (failure) {
+        reportWebviewError('unhandledrejection', failure);
+        return [];
+      }
+    }));
+    return ended.flat();
+  }, [latest, wire]);
+
   /** Shows what was said in `id` before, and goes on hearing it where its agent runs. `false`: the panel left meanwhile. */
-  const takeUp = useCallback(async ({ id, terminal: mayRunIn }: ListedTalk): Promise<boolean> => {
+  const takeUp = useCallback(async (id: string): Promise<boolean> => {
     takingUpRef.current = id;
     const generation = generationRef.current;
     const hasLeft = () => generationRef.current !== generation || disposedRef.current;
     const shown = await wire.show({ folder: vaultRoot!, fix: fixId }, panelOf(latest.current.job), id);
-    if (hasLeft()) {
-      // Nobody would hear or end it any more.
-      if (mayRunIn !== null && shown !== 'lost') await wire.end(shown.terminal).catch(NOTHING);
-      return false;
-    }
+    if (hasLeft()) return false;
     isTakingUpRef.current = true;
     if (shown !== 'lost') [shownInRef.current, turnLimitRef.current] = [shown.terminal, shown.limit];
     const isHeard = shown !== 'lost' && await link().join(shown.terminal);
@@ -814,13 +828,14 @@ export function useTalkSession({
     if (sessionIdRef.current === null) {
       const { resumeFirst: first, resumeLatest: wantsLatest, job: ofJob } = latest.current;
       setIsRejoining(nextRef.current != null || first !== null || wantsLatest || ofJob !== null);
-      const here = await readPast();
+      const { here, all } = await readPast();
       // Another start, or an end, came meanwhile.
       if (generationRef.current !== generation || disposedRef.current || statusRef.current !== 'idle' || sessionIdRef.current !== null) return;
       const wished = nextRef.current !== undefined ? nextRef.current : here.talks.some(({ id }) => id === first) ? first : wantsLatest || ofJob !== null ? latestOf(here, ofJob, openTalks.isOpen) : null;
       nextRef.current = undefined;
       const row = wished === null || openTalks.isOpen(wished) ? undefined : here.talks.find(({ id }) => id === wished);
-      setIsRejoining(row !== undefined && row.terminal !== null);
+      const unseen = unseenOf(all, row?.id ?? null, openTalks.isOpen);
+      setIsRejoining(row?.runs ?? false);
       const id = row?.id ?? crypto.randomUUID();
       openTalks.hold(id);
       sessionIdRef.current = id;
@@ -830,17 +845,22 @@ export function useTalkSession({
       restingMode();
       bookRef.current = NO_TURNS;
       link().takesUp(null);
+      // A start that is cut off here begins with the same one again.
+      takingUpRef.current = row?.id ?? null;
+      const endedUnseen = await endUnseen(unseen);
+      if (generationRef.current !== generation || disposedRef.current) return;
       if (row) {
         // Claude Code begins in the person's own mode as it goes on, also with one that was planning.
         modeRef.current = row.plans === true ? 'plan' : 'the-persons';
         restingMode();
-        if (!(await takeUp(row))) return;
+        if (!(await takeUp(row.id))) return;
         if (row.goesOn !== 'may-go-on') setError(openFailure(CANNOT_GO_ON));
       } else if (first !== null && !wantsLatest) push({ kind: 'notice', id: nextEventId(), text: 'not-reopened' });
+      for (const { id: ended, words } of endedUnseen) push({ kind: 'notice', id: `unseen-${ended}`, text: 'talk-unseen-ended', detail: words });
     }
     setIsRejoining(false);
     if (statusRef.current === 'idle') setStatusTracked('ready');
-  }, [latest, link, push, readPast, rememberChoices, restingMode, runtimeId, setStatusTracked, takeUp, vaultRoot]);
+  }, [endUnseen, latest, link, push, readPast, rememberChoices, restingMode, runtimeId, setStatusTracked, takeUp, vaultRoot]);
   const start = useCallback((): Promise<void> => {
     const generation = generationRef.current;
     if (startingRef.current?.runtimeId === runtimeId && startingRef.current.generation === generation) return startingRef.current.starts;

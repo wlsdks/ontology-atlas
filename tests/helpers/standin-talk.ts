@@ -3,7 +3,7 @@ import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBod
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 const listedAs = (id: string, words: string): ListedTalk =>
-  ({ id, terminal: null, words, panel: { kind: 'of-the-folder' }, keepsAsking: false, startedAt: momentAt(0), lastAt: momentAt(1), goesOn: 'may-go-on', plans: null, isKept: true });
+  ({ id, terminal: null, runs: false, words, panel: { kind: 'of-the-folder' }, keepsAsking: false, startedAt: momentAt(0), lastAt: momentAt(1), goesOn: 'may-go-on', plans: null, isKept: true });
 
 /** Claude Code in a terminal, as far as a conversation hears of it: what it is told, and what a test has it do. */
 export function standinTalk() {
@@ -74,7 +74,7 @@ export function standinTalk() {
       did.order.push('end');
       for (const [id, talk] of kept) if (talk.terminal === terminal) kept.set(id, { ...talk, shows: { ...talk.shows, stands: 'ended' } });
     },
-    list: async () => ({ talks: [...kept.values()].map(({ shows: _, ...talk }) => talk), isWhole: next.isListWhole }),
+    list: async () => ({ talks: [...kept.values()].map(({ shows, ...talk }) => ({ ...talk, runs: talk.terminal !== null && shows.stands !== 'ended' })), isWhole: next.isListWhole }),
     show: async (_of, _panel, id) => {
       did.shown.push(id);
       const talk = kept.get(id);

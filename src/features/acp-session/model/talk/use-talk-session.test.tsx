@@ -913,6 +913,86 @@ describe('a conversation of before', () => {
     expect(hook.result.current.talk!.isRejoining).toBe(false);
   });
 
+  describe('whose agent runs while no panel has it open', () => {
+    const running = (id: string, terminal: string) => [id, { stands: 'works', turns: [turnOf('turn-1', { ended: null })] }, { terminal }] satisfies Parameters<StandinTalk['keep']>;
+    const told = (events: Rows) => events.flatMap((event) => (event.kind === 'notice' && event.text === 'talk-unseen-ended' ? [event.detail] : []));
+
+    it('is ended before a panel that takes up nothing can begin its own, and named', async () => {
+      const talk = standinTalk();
+      talk.keep(...running('c-8', 'terminal-8'));
+      const { now } = await panel({}, talk);
+      await waitFor(() => expect(now().status).toBe('ready'));
+      expect(talk.did.ended).toEqual(['terminal-8']);
+      expect(told(now().events)).toEqual(['Earlier words']);
+    });
+
+    it('is not called ended where it could not be ended', async () => {
+      const talk = standinTalk();
+      talk.keep(...running('c-8', 'terminal-8'));
+      talk.wire.end = () => Promise.reject(new Error('it stays'));
+      const { now } = await panel({}, talk);
+      await waitFor(() => expect(now().status).toBe('ready'));
+      expect(told(now().events)).toEqual([]);
+    });
+
+    it('is ended where New chat came while the conversations were read', async () => {
+      const talk = standinTalk();
+      talk.keep(...running('c-8', 'terminal-8'));
+      let goOn = () => {};
+      const waits = new Promise<void>((resolve) => { goOn = resolve; });
+      const { list } = talk.wire;
+      talk.wire.list = async (of) => { await waits; return list(of); };
+      const props = { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseAcpSessionOptions;
+      const { result } = renderHook(() => useTalkSession(props, talk.wire));
+      await act(async () => { void result.current.start(); });
+      await act(async () => { void result.current.switchSession(null); });
+      await act(async () => goOn());
+      await waitFor(() => expect(result.current.status).toBe('ready'));
+      expect(talk.did.ended).toEqual(['terminal-8']);
+      expect(result.current.sessionId).not.toBe('c-8');
+    });
+
+    it('is shown before a later one at rest, and says what an end took with it', async () => {
+      const talk = standinTalk();
+      talk.keep('c-9', { lines: [one.line], turns: [one.turn] });
+      talk.keep(...running('c-8', 'terminal-8'));
+      talk.keep(...running('c-7', 'terminal-7'));
+      talk.next.leftRunning = { kind: 'commands', names: ['vite'] };
+      const onWorkEnded = vi.fn();
+      const { now } = await panel({ resumeLatest: true, onWorkEnded }, talk);
+      await waitFor(() => expect(now().sessionId).toBe('c-8'));
+      expect(now().talk!.terminal).toBe('terminal-8');
+      expect([talk.did.ended, onWorkEnded.mock.calls]).toEqual([['terminal-7'], [[true]]]);
+    });
+
+    it('is ended once where its own panel is ending it, and not told of as unseen', async () => {
+      const { talk, now, hook } = await working();
+      const at = now().talk!.terminal!;
+      talk.keep(...running('c-8', at));
+      const { end } = talk.wire;
+      let goOn = () => {};
+      const waits = new Promise<void>((resolve) => { goOn = resolve; });
+      talk.wire.end = async (terminal) => { await waits; return end(terminal); };
+      hook.unmount();
+      const next = await panel({}, talk);
+      await act(async () => goOn());
+      await waitFor(() => expect(next.now().status).toBe('ready'));
+      expect(talk.did.ended).toEqual([at]);
+      expect(told(next.now().events)).toEqual([]);
+    });
+
+    it('is left alone where a panel has its terminal open under the id of before it was cleared', async () => {
+      const talk = standinTalk();
+      const { now, hook } = await working();
+      const at = now().talk!.terminal!;
+      talk.keep(...running('cleared-into', at));
+      const other = await panel({}, talk);
+      await waitFor(() => expect(other.now().status).toBe('ready'));
+      expect(talk.did.ended).toEqual([]);
+      hook.unmount();
+    });
+  });
+
   it('is taken up once where the panel was put back at once', async () => {
     const talk = standinTalk();
     talk.keep('c-5', { lines: [one.line], turns: [one.turn] });

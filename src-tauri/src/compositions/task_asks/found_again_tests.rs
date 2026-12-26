@@ -99,8 +99,8 @@ fn a_conversation_is_found_again_after_atlas_was_closed_and_goes_on_with_its_wor
     assert_eq!(one["words"], "Fix the login");
     assert_eq!(one["keepsAsking"], true);
     assert_eq!(
-        (&one["terminal"], &one["goesOn"]),
-        (&Value::Null, &json!("may-go-on"))
+        (&one["terminal"], &one["runs"], &one["goesOn"]),
+        (&Value::Null, &json!(false), &json!("may-go-on"))
     );
 
     let held = desk.shows(&of, &one["id"]).unwrap();
@@ -112,6 +112,7 @@ fn a_conversation_is_found_again_after_atlas_was_closed_and_goes_on_with_its_wor
     let before = desk.view(&held, words);
     assert_eq!(before.len(), 2);
     assert_eq!(before[1], "answer 0");
+    assert_eq!(desk.list(&of)[0]["runs"], false, "it is held and only read");
     assert!(desk.is_empty_of_agents(), "a look starts nothing");
 
     let now = desk.said(&desk.going_on(&first));
@@ -125,6 +126,46 @@ fn a_conversation_is_found_again_after_atlas_was_closed_and_goes_on_with_its_wor
     let after = desk.view(&now, words);
     assert_eq!(after[..2], before);
     assert_eq!(after[2..], ["two", "answer 1"]);
+    assert_eq!(desk.list(&of).len(), 1, "it is the same one");
+}
+
+#[test]
+fn a_turn_that_atlas_was_closed_in_is_found_cut_off_with_all_that_was_said() {
+    let mut desk = PanelDesk::new();
+    let first = desk.new_talk();
+    let terminal = desk.said(&first);
+    desk.reports(
+        0,
+        &[json!({ "hook_event_name": "UserPromptSubmit", "prompt": "tidy" })],
+    );
+    desk.waits("the turn", &terminal, |view| {
+        view.stands == TalkStanding::Works
+    });
+    let begun = json!({
+        "type": "assistant", "uuid": "w-9", "parentUuid": "w-2", "isSidechain": false,
+        "timestamp": "2026-12-26T01:00:01.000Z", "sessionId": desk.kept_file().file_stem().unwrap().to_str(),
+        "message": { "role": "assistant", "stop_reason": "tool_use",
+            "content": [{ "type": "text", "text": "I begin" }] },
+    });
+    let mut kept = fs::read_to_string(desk.kept_file()).unwrap();
+    kept.push_str(&format!("{begun}\n"));
+    fs::write(desk.kept_file(), kept).unwrap();
+    desk.starts_again();
+
+    let of = desk.of(None);
+    let held = desk.shows(&of, &first["id"]).unwrap();
+    let all = ["one", "answer 0", "tidy", "I begin"];
+    assert_eq!(desk.view(&held, words), all);
+    let ended = desk.view(&held, |view| {
+        let ends = view.turns.iter().map(|turn| turn.ended);
+        ends.collect::<Vec<_>>()
+    });
+    assert_eq!(serde_json::to_value(ended).unwrap()[1]["kind"], "not-told");
+    assert!(desk.is_empty_of_agents(), "a look starts nothing");
+    let now = desk.said(&desk.going_on(&first));
+    let after = desk.view(&now, words);
+    assert_eq!(after[..4], all);
+    assert_eq!(after[4..], ["two", "answer 1"]);
     assert_eq!(desk.list(&of).len(), 1, "it is the same one");
 }
 
@@ -164,7 +205,10 @@ fn the_list_has_what_runs_now_under_its_terminal_and_the_job_of_each() {
     let of = desk.of(None);
     let listed = desk.list(&of);
     assert_eq!(listed.len(), 1, "what no panel shows is on no list");
-    assert_eq!(listed[0]["terminal"], terminal);
+    assert_eq!(
+        (&listed[0]["terminal"], &listed[0]["runs"]),
+        (&terminal, &json!(true))
+    );
     assert_eq!(listed[0]["panel"], of_a_job["panel"]);
     assert_eq!(desk.shows(&of, &of_a_job["id"]), None);
     let shown = desk.shows_in(&of_a_job["panel"], &of, &of_a_job["id"]);

@@ -382,6 +382,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('talk.notice.gap')
               : event.text === 'talk-chose'
                 ? t('talk.notice.chose', { picked: event.detail ?? '' })
+              : event.text === 'talk-unseen-ended'
+                ? t('talk.notice.unseenEnded', { target })
               : event.text === 'talk-unheard-past'
                 ? t('talk.notice.unheardPast')
               : event.text === 'replay-cut-short'
