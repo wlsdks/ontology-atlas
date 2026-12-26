@@ -13,7 +13,10 @@ whatever kind of agent it is. Each conversation is one actor that owns its state
 to the agent: the protocol runner to an agent program over its pipes, the API runner to a model API.
 Every request an agent makes is answered by one pure function, the *judge*, from the turn's
 *mandate*: allow, refuse, or ask the person. The page draws the conversation and sends acts; it
-holds no rule and no protocol. Words: [glossary.md](glossary.md). Numbers:
+holds no rule and no protocol. That is the target: the protocol runner is built (S16) and switched on for no
+program (`agent-hosting/src/acp/conversations/switch.rs`), so today the page still runs every conversation with
+an agent program and the built-in agent has its own loop (`vault-agent/src/llm/agent_turn`).
+Words: [glossary.md](glossary.md). Numbers:
 [quality-and-budgets.md](quality-and-budgets.md).
 
 ## 1. What was wrong on 2026-12-21

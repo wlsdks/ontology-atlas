@@ -10,6 +10,14 @@ publish = false
 [package.metadata.atlas]
 kind = "foundation"
 domain = "shared"
+stands_on = [
+  "actor-kit",
+  "confined-files",
+  # A `Turn` is what a Git command that changes a repository asks for.
+  "hardened-git",
+  "tokio",
+  "uuid",
+]
 
 [lib]
 doctest = false

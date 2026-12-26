@@ -10,6 +10,11 @@ publish = false
 [package.metadata.atlas]
 kind = "foundation"
 domain = "shared"
+stands_on = [
+  "actor-kit",
+  # Tauri started the runtime, and only it can name that one.
+  "tauri",
+]
 
 [lib]
 doctest = false

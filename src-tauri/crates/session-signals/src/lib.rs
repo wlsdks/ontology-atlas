@@ -15,4 +15,4 @@ mod turns;
 mod watch;
 
 pub use turns::{Asked, Turns};
-pub use watch::{Signal, Watch};
+pub use watch::{LiesAt, Signal, Watch};

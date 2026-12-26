@@ -1,16 +1,17 @@
 # What the app crate still holds from before the catalogue. `crates/source-rules/tests/structure_rules.rs`
 # fails for what the code has and no list names, with what to do instead, and for a line whose code is
 # gone, with the command that takes it off here. It cannot tell a line typed here from an old one, so
-# `pnpm architecture:check` compares `commands` and `area_edges` with the merge base and
-# refuses a line that joined. On the other lists a new line is the reviewer's to judge: `pnpm review:facts`
+# `pnpm architecture:check` compares `commands`, `shell_commands` and `area_edges` with the merge
+# base and refuses a line that joined. On the other lists a new line is the reviewer's to judge: `pnpm review:facts`
 # shows it.
 #
 #   commands   R1: the names `generate_handler!` in `src/lib.rs` answers, without those of
 #              `src/app_shell/`. One command may still join: a change of a repository, which takes its
 #              turn (`pnpm operation:new -- --kind=act --changes=repository` writes it)
 #   shell_commands
-#              T16: those of `src/app_shell/`, which need the window or the tray and stay. A line
-#              joins by hand
+#              T16: those of `src/app_shell/`. One joins only when its signature takes the window or
+#              the app; the others are operations that nobody declared yet, and move when their
+#              screen changes
 #   kept_names R-NAME-4: commands named with a verb first. One that moves into the catalogue keeps its
 #              name, which a new operation could not take
 #   spelled_before_the_rules

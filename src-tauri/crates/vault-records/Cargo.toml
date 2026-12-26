@@ -10,6 +10,13 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "vault"
+stands_on = [
+  # The page is told this record by the judge the agents are answered by.
+  "analysis-archive-format",
+  "confined-files",
+  # As the record above.
+  "saved-constellations",
+]
 
 [lib]
 doctest = false

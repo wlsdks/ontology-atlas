@@ -10,6 +10,11 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "hosted-sessions"
+stands_on = [
+  "confined-files",
+  # The text of a changed file is told only of a file the list has, from the commit it names.
+  "task-changes",
+]
 
 [lib]
 doctest = false
