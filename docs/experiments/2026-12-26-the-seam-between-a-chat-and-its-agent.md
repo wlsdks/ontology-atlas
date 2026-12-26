@@ -155,7 +155,7 @@ To check again at `9265febcd0`: `cargo test -p turn-engine -- --nocapture`, then
 
 ## Sources
 
-- Commit `9265febcd0`, on an unmerged branch: tests print the counts, `seam_cost` the times and memory.
+- Commit `9265febcd0`, kept by the closed pull request #5363 (`git fetch origin pull/5363/head`): tests print the counts, `seam_cost` the times and memory.
 - The builder's report: first times, code lines without blanks and comments.
 - The rerun: one test run, three `seam_cost` runs, and a test run printing every row.
 
