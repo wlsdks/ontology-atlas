@@ -16,7 +16,6 @@ use turn_engine::TalkView;
 use uuid::Uuid;
 
 use super::{SETTINGS, UntilItArrived, act, until};
-use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
 use crate::act_crash_tests::Scene;
 use crate::compositions::task_asks::folder_of_lines;
 use crate::compositions::task_asks::operations::{LeftRunning, TalkHold, TalkOpen, TalkSend};
@@ -25,6 +24,7 @@ use crate::compositions::task_asks::reads::Reads;
 use crate::compositions::task_asks::talks::{HeldTalks, OfTalk, Whose};
 use crate::test_folder::TestFolder;
 use crate::workarounds::CommandsHere;
+use crate::workarounds::fix_folders::{NoFolderOfFix, PlaceOfFix};
 
 const STAND_IN: &str = r#"#!/usr/bin/env node
 use strict; use Cwd; use JSON::PP; use IPC::Open2; use Time::HiRes qw(sleep);

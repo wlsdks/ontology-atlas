@@ -21,10 +21,10 @@ use terminal_host::{
 use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
 
-use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
 use crate::turn_keeper::{RECEIPTS_VARIABLE, ReceiptsFile};
 use crate::vault::{AskedVault, GrantedSource, opened_project};
 use crate::workarounds::CommandsHere;
+use crate::workarounds::fix_folders::{NoFolderOfFix, PlaceOfFix};
 use crate::{address_may_be_seen, command_may_be_seen};
 
 use super::operations::{

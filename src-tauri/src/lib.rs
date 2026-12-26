@@ -165,7 +165,11 @@ fn what_panels_ask_of<R: tauri::Runtime>(
     compositions::task_asks::panel_run::OfTheApp {
         fix: Box::new({
             let app = app.clone();
-            move |fix, folder| acp::session::fix_scope::place_of_fix(&app, fix, folder)
+            move |fix, folder| {
+                workarounds::fix_folders::place_of_fix(&app, fix, folder, |checkout| {
+                    vault::is_source_granted(checkout) || vault::is_vault_granted(checkout)
+                })
+            }
         }),
         atlas_server: Box::new({
             let app = app.clone();

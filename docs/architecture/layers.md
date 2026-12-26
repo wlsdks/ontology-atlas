@@ -340,7 +340,7 @@ built. The names are working names, settled as each leaves. A dash: not measured
 | `git-history` (cut from `git-review`) | what was done before and whether a folder has a history: `briefing`, `releases`, `commits`, `incoming`, `repository_history`, `enclosing`, `setup`, `status` | 6,660 | `shown-changes`, `git-calls`, `granted-vault`, `model-calls` | not measured |
 | `stopped-merge` (cut from `git-review`) | `merge_stop` | 3,940 | `git-review`, `shown-changes`, `git-calls`, `granted-vault` | not measured |
 | `source-library` (left) | `library`, `project_source` | 4,937 | `git-calls`, `granted-vault` | 8 % |
-| `workarounds` (left) | `workarounds` | 5,063 | `git-calls` | 18 % |
+| `workarounds` (left) | `workarounds`, and `fix_folders`, what an agent of a fix is held to | 5,063 | `git-calls` | 18 % |
 | `vault-agent` (left) | `vault_agent_tools`, `jev`, `agent_setup`, and of `llm` `agent_turn` and `folder_side` with the commands of a ticket and of a connection's check; the question about sources went to `git-review` | 10,865 | `git-calls`, `granted-vault`, `model-calls` | 11 % |
 | `agent-harness` (left) | `harness_improve`, `harness_scopes`, `agent_files` | 12,309 | `git-calls`, `connected-code`, `granted-vault` | 12 % |
 | `work-screen` (left) | `work_status`, `harness_conflicts`; since S41 the reading of the worktrees, the branches that collide and the one `register` | 1,905 | the six below, `git-calls`, `connected-code`, `granted-vault` | 17 %, whole |

@@ -12,7 +12,7 @@ use terminal_host::{Refusal, RuledStart, Size};
 use uuid::Uuid;
 
 use super::LeftRunning;
-use crate::acp::session::fix_scope::PlaceOfFix;
+use crate::workarounds::fix_folders::PlaceOfFix;
 use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
     OfOpening, check, kind_of, name_of_atlas_server, prepare,

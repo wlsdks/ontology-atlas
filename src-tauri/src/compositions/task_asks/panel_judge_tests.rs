@@ -14,12 +14,12 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use turn_engine::{TalkStanding, TalkView};
 
-use crate::acp::session::fix_scope::PlaceOfFix;
 use crate::compositions::task_asks::panel_run::OfTheApp;
 use crate::compositions::task_asks::tests::panel::{PanelDesk, nothing_of_the_app};
 use crate::compositions::task_asks::tests::{act, one, until};
 use crate::turn_keeper::LeftRunning;
 use crate::workarounds::CommandsHere;
+use crate::workarounds::fix_folders::PlaceOfFix;
 
 const ROLE: &str = "organization/roles/lead.md";
 const DOCUMENT: &str = "---\ntype: role\ntitle: Lead\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n\nShe decides.\n";

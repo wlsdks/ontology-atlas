@@ -31,7 +31,6 @@ git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }
 machine-calls = { path = "../machine-calls" }
 machine-facts = { path = "../machine-facts" }
-name-match = { path = "../name-match" }
 turn-judge = { path = "../turn-judge" }
 workarounds = { path = "../workarounds" }
 log = "0.4"
