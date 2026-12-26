@@ -46,7 +46,7 @@
     "moving": "Arrow keys move him, Shift moves him farther. Enter puts him down, Escape takes him back."
   },
   "off": {
-    "said": "Moru is off the screen. His face in the toolbar opens the chat.",
+    "said": "Moru is off the screen. His face, where he stood, opens the chat.",
     "back": "Bring Moru back"
   },
   "ask": {
