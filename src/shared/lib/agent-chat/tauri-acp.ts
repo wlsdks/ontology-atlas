@@ -61,6 +61,16 @@ export function signedInFirst<T extends Pick<AcpRuntimeStatus, 'state'>>(runtime
   return runtimes.toSorted((left, right) => Number(right.state === 'ready') - Number(left.state === 'ready'));
 }
 
+/**
+ * For a screen that picks who answers before anybody was asked: the person's own Claude Code is taken to answer once its
+ * program is found, since its terminal opens signed in or not. Else another agent, whose sign-in stands on the disk, is
+ * picked first and then kept. O(n).
+ */
+export function beforeAsked<T extends Pick<AcpRuntimeStatus, 'id' | 'state' | 'cliPath'>>(runtimes: readonly T[]): T[] {
+  return runtimes.map((runtime) =>
+    IS_CLAUDE_IN_TERMINAL && runtime.id === 'claude-acp' && runtime.state === 'login-unknown' && runtime.cliPath ? { ...runtime, state: 'ready' } : runtime);
+}
+
 /** One `claude auth status` launch measured 88 MB; answers are reused this long. */
 const LOGIN_CHECK_REUSE_MS = 60_000;
 let lastLoginCheck: { startedAt: number; answer: Promise<AcpRuntimeStatus[]> } | null = null;

@@ -451,6 +451,11 @@ export function createLibraryBridge(options: LibraryBridgeOptions = {}) {
         return null;
       case 'acp_prepare_adapter': asksToStart += 1; return 'ready';
       case 'acp_detect_runtimes': return runtimes;
+      case 'agent_sign_in': {
+        const state = runtimes?.find(({ id }) => id === `${String(args.tool)}-acp`)?.state;
+        const signIn = state === 'ready' ? { is: 'signedIn', address: null } : state === 'login-needed' ? { is: 'signedOut' } : { is: 'unclear' };
+        return { is: 'program', path: null, version: null, signIn, before: null, sameAs: null };
+      }
       case 'secret_status': {
         const stored = (options.storedKeys ?? []).includes(args.provider as 'anthropic');
         return { provider: args.provider, stored, last4: stored ? 'abcd' : null };
