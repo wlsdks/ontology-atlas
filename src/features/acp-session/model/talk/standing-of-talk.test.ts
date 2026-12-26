@@ -4,8 +4,7 @@ import type { FailedBy, TalkView } from '@/shared/contract/task-asks';
 import { talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 import { AGENT_EXITED, readAcpTrouble } from '../trouble/acp-trouble';
-import { ALLOW_ONCE, CHOSEN, REFUSE } from './ask-of-talk';
-import { answerOf, needsTerminalOf, turnBecame, wordsOfFailure } from './standing-of-talk';
+import { needsTerminalOf, turnBecame, wordsOfFailure } from './standing-of-talk';
 
 describe('how a turn stands', () => {
   it.each<[string, Partial<TalkView>, object]>([
@@ -35,10 +34,4 @@ it('shows the terminal for what only it can ask', () => {
   expect(needsTerminalOf(talkOf({ stands: 'asks-elsewhere' }), false)).toBe('asks');
   expect(needsTerminalOf(talkOf({ stands: 'works' }), true)).toBeNull();
   expect(needsTerminalOf(talkOf({ stands: 'ended', hears: 'unreadable' }), true)).toBeNull();
-});
-
-it('allows for the allow alone', () => {
-  expect(answerOf(ALLOW_ONCE, null)).toEqual({ kind: 'allow-once' });
-  expect(answerOf(CHOSEN, [['A']])).toEqual({ kind: 'choose', picked: [['A']] });
-  for (const other of [null, REFUSE, CHOSEN, '', 'allow_always']) expect(answerOf(other, null)).toEqual({ kind: 'refuse', reason: '' });
 });

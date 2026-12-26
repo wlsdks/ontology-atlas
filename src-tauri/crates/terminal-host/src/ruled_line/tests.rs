@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use agent_talk::SessionName;
+use agent_talk::{SessionName, TurnLimit};
 use uuid::Uuid;
 
 use super::*;
@@ -19,6 +19,10 @@ fn run() -> RuledRun {
         mode: Mode::Asks,
         model: None,
         atlas_server: None,
+        limit: TurnLimit::Follows,
+        message_id: Uuid::nil(),
+        limit_of_talk: TurnLimit::Follows,
+        judge: None,
     }
 }
 

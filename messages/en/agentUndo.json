@@ -57,6 +57,9 @@
     "notGranted": "Atlas keeps no copies for a folder you did not open in it",
     "newerStore": "a newer Atlas wrote this folder's undo store, so this Atlas keeps it as it is",
     "fileNotWritten": "a file in the folder could not be written",
-    "storeUnavailable": "the undo store in the app's data folder could not be written"
-  }
+    "storeUnavailable": "the undo store in the app's data folder could not be written",
+    "tooSlow": "copying the files took too long",
+    "noCopy": "no copy of the files could be made"
+  },
+  "talkUnavailable": "This turn cannot be undone: {reason}."
 }

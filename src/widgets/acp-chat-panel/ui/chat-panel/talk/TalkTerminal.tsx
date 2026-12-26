@@ -8,7 +8,7 @@ import type { ChatT } from '../chat-panel-props';
 
 const PanelTerminal = lazy(() => import('./PanelTerminal'));
 
-export const LINE_KEY = { first: 'first', asks: 'asks', unread: 'unread', 'no-more': 'noMore', typed: 'typed' } as const;
+export const LINE_KEY = { first: 'first', asks: 'asks', unread: 'unread', untold: 'untold', 'no-more': 'noMore', typed: 'typed' } as const;
 
 /** Stands over the conversation while only Claude Code's own terminal can go on, with one line that says why. */
 export function TalkTerminal({ t, terminal, needs, isTurnedTo, onBack }: { t: ChatT; terminal: string; needs: SessionTalk['needs']; isTurnedTo: boolean; onBack: () => void }) {

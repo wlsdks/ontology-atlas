@@ -67,7 +67,7 @@ import { windowReturns } from "@/shared/lib/desktop-shell/window-returns";
 import type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue } from "@/features/library-rounds";
 import { readVaultConnectors } from "@/features/mcp-connectors";
 import { workRuns } from "@/features/work-run";
-import { answerTurns } from "@/widgets/acp-chat-panel";
+import { answerTurns, panelEngineOf } from "@/widgets/acp-chat-panel";
 import { isWikiFurnitureSlug } from "@/shared/lib/library/wiki-page-schema";
 import { mapCheckMayStart, runMapCheck, stopMapCheck } from "@/shared/lib/automations/tauri-map-check";
 import { forgetApproval, readMachineApprovals, recordApproval, subscribeMachineApprovals, useMachineApprovals } from "@/shared/lib/connectors/machine-approvals";
@@ -354,6 +354,9 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const scan = useGuardedAcpRuntime(rootPath);
   const runtime = scan.status === "ready" ? scan.runtime : null;
   const runtimeId = runtime?.id ?? null;
+  // The person's own Claude Code starts nothing unasked: a run that may ask it waits for "Run now".
+  const agentStarts = runtimeId !== null && panelEngineOf(runtimeId) === "talk" ? "on-a-press" as const : "by-the-clock" as const;
+  const startsByTheClock = useCallback((round: ScheduleRecord) => agentStarts === "by-the-clock" || !mayAskAgent(round), [agentStarts]);
   // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
   const organizationFolder = isOrganizationFolder(vault.manifest);
   const mcpServers = useMemo(() => {
@@ -913,7 +916,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const tick = useCallback(async () => {
     if (!store || !ledger || !isOpenFolder()) return;
     const now = new Date();
-    const schedules: ScheduleRecord[] = [...(stateRef.current?.rounds ?? []), ...mapChecksRef.current];
+    const schedules: ScheduleRecord[] = [...(stateRef.current?.rounds ?? []), ...mapChecksRef.current].filter(startsByTheClock);
     const withRoom = new Set<string>();
     for (const schedule of schedules) {
       if (runningRef.current || answerHolds() || schedule.kind !== "mapCheck" || !isRoundDue(schedule, now) || !allowedNow(schedule)) continue;
@@ -963,7 +966,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       if (!round || !isRoundDue(round, new Date()) || !allowedNow(round)) continue;
       await runSchedule(round, triggerFor(round, heldFrom ?? now));
     }
-  }, [agentChecking, allowedNow, answerHolds, findSchedule, isOpenFolder, ledger, manifestRef, refresh, runSchedule, showWaiting, store]);
+  }, [agentChecking, allowedNow, answerHolds, findSchedule, isOpenFolder, ledger, manifestRef, refresh, runSchedule, showWaiting, startsByTheClock, store]);
 
   useEffect(() => {
     tickRef.current = tick;
@@ -988,11 +991,11 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     // No folder is open: none has schedules here, unless the one this page returns to has yet to open.
     const isRead = rootPath ? state !== null : restoreAttempted && !awaitsFolderRef.current;
     const times = [...(state?.rounds ?? []), ...mapChecks]
-      .filter((round) => round.enabled && allowedNow(round))
+      .filter((round) => round.enabled && startsByTheClock(round) && allowedNow(round))
       .map((round) => Date.parse(round.nextDueAt))
       .filter(Number.isFinite);
     knowForClosedWindow({ schedules: isRead ? { isRunning: running !== null, nextAt: times.length > 0 ? Math.min(...times) : null } : null });
-  }, [allowedNow, mapChecks, rootPath, running, state, restoreAttempted]);
+  }, [allowedNow, mapChecks, rootPath, running, startsByTheClock, state, restoreAttempted]);
   useEffect(() => () => knowForClosedWindow({ schedules: null }), []);
 
   // A run held by an answer starts as the answer ends, not at the next minute.
@@ -1186,6 +1189,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     ledger: history,
     running,
     agent,
+    agentStarts,
     agentLabel,
     inRepository,
     revision,
@@ -1202,7 +1206,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     refresh,
     mapCheck,
   }), [
-    agent, agentLabel, allow, changedSinceAllowed, history, inRepository, mapCheck, notAllowedHere, refresh, remove, revision,
+    agent, agentStarts, agentLabel, allow, changedSinceAllowed, history, inRepository, mapCheck, notAllowedHere, refresh, remove, revision,
     rounds, runNow, running, save, setEnabled, shownStoreStatus, state, undoRecheck, unrecorded, update,
   ]);
 }

@@ -25,8 +25,8 @@ interface MappingRunRowProps {
   run: MappingRun | null;
   /** The widest project line at rest, for the row before a press. */
   resting: MappingFigures | null;
-  /** Ask before every write is off, so the run's Markdown writes apply without a card. */
-  writesWithoutCard: boolean;
+  /** Ask before every write is off, so the run's Markdown writes apply without a card; `null` where the agent's own settings decide it. */
+  writesWithoutCard: boolean | null;
   /** The not-started row stands on one line: its title, its count, what waits for an answer, and Start. */
   collapsed: boolean;
   /** A press can start a run now: no turn of this conversation runs and the folder is free. */
@@ -264,13 +264,15 @@ export function MappingRunRow({ run, resting, writesWithoutCard, canStart, limit
               {t('mappedShort', { percent: share.percent })}
             </span>
           ) : null}
-          <span
-            data-testid="mapping-run-approval"
-            title={t(writesWithoutCard ? 'approvalAuto' : 'approvalLine')}
-            className="shrink-0 whitespace-nowrap text-label leading-label text-[color:var(--color-text-quaternary)]"
-          >
-            {t(writesWithoutCard ? 'approvalAutoShort' : 'approvalLineShort')}
-          </span>
+          {writesWithoutCard === null ? null : (
+            <span
+              data-testid="mapping-run-approval"
+              title={t(writesWithoutCard ? 'approvalAuto' : 'approvalLine')}
+              className="shrink-0 whitespace-nowrap text-label leading-label text-[color:var(--color-text-quaternary)]"
+            >
+              {t(writesWithoutCard ? 'approvalAutoShort' : 'approvalLineShort')}
+            </span>
+          )}
           {limitAhead ? (
             <span
               data-testid="mapping-run-limit"
@@ -313,8 +315,8 @@ export function MappingRunRow({ run, resting, writesWithoutCard, canStart, limit
         ) : null}
         {run ? null : (
           <p className="break-keep text-label leading-label text-[color:var(--color-text-quaternary)]">
-            <span data-testid="mapping-run-approval">{t(writesWithoutCard ? 'approvalAuto' : 'approvalLine')}</span>
-            {' '}{collapse}
+            {writesWithoutCard === null ? null : <><span data-testid="mapping-run-approval">{t(writesWithoutCard ? 'approvalAuto' : 'approvalLine')}</span>{' '}</>}
+            {collapse}
           </p>
         )}
       </div>

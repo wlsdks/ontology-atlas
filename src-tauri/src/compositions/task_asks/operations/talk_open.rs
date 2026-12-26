@@ -9,7 +9,9 @@ use atlas_contract::{
 use terminal_host::{Refusal, RuledStart, Size};
 use uuid::Uuid;
 
-use crate::compositions::task_asks::panel_run::{check, kind_of, name_of_atlas_server, prepare};
+use crate::compositions::task_asks::panel_run::{
+    OfOpening, check, kind_of, name_of_atlas_server, prepare,
+};
 use crate::compositions::task_asks::panels::PanelTalk;
 use crate::compositions::task_asks::reads::Reads;
 use crate::compositions::task_asks::talks::{OfPanel, Whose};
@@ -278,7 +280,7 @@ impl Performs<TalkOpen> for Reads {
     fn look(&self, target: &TalkOpenTarget) -> Result<TalkOpenSeen, TalkOpenFailure> {
         let asked = &target.asked;
         check(asked)?;
-        let folder = self.app.ground(asked)?.folder;
+        let folder = self.app.folder(asked)?;
         if let Some((talk, _)) = self.panels.find(target.id) {
             return Ok(TalkOpenSeen {
                 folder,
@@ -359,7 +361,14 @@ impl Reads {
         let name = earlier
             .as_ref()
             .map_or_else(name_of_atlas_server, |talk| talk.atlas_server.clone());
-        let mut run = prepare(&self.app, asked, start, &name)?;
+        let mut run = {
+            let conversation = earlier.as_ref().map_or(*id, |talk| talk.id);
+            let of = OfOpening {
+                id: *id,
+                conversation,
+            };
+            prepare(&self.app, asked, start, &name, of)?
+        };
         let before = earlier.as_ref().and_then(|talk| talk.terminal());
         if let (Some(talk), Some(terminal)) = (&earlier, &before) {
             let mut tries = 0..TRIES_TO_END;

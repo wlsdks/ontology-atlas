@@ -6,6 +6,7 @@ export {
   endUndoTurn,
   isUndoReady,
   noteAppKeptUndoTurn,
+  undoStands,
   noteUndoToolSettled,
   noteUndoToolStarted,
   subscribeToOpenUndoTurns,

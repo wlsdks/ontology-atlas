@@ -535,7 +535,7 @@
     }
   },
   "modeName": {
-    "as-set": "As set in Claude Code",
+    "the-persons": "Your settings",
     "default": "Ask first",
     "plan": "Plan only",
     "auto": "Auto",
@@ -543,7 +543,7 @@
     "read-only": "Writes through Atlas only"
   },
   "modeHint": {
-    "as-set": "Follows your own Claude Code settings.",
+    "the-persons": "As set in Claude Code",
     "default": "Asks you before anything that could be risky.",
     "plan": "Plans what it would do. Nothing actually runs.",
     "auto": "The agent decides whether to ask.",
@@ -665,7 +665,7 @@
     "label": "Connection of this conversation",
     "badge": "Coding agent",
     "note": "Runs in {runtime} on this computer. What it reads goes to {runtime}'s provider; Atlas's log does not cover it.",
-    "noteTalk": "Runs on the Claude Code installed on this computer. What it reads goes to Anthropic; Atlas's log does not cover it."
+    "noteTalk": "Runs on the Claude Code installed on this computer. What it reads goes to the provider your Claude Code uses; Atlas's log does not cover it."
   },
   "leaving": {
     "title": "End this conversation's work?",
@@ -691,7 +691,8 @@
       "asks": "Claude Code has a question. Answer it in the terminal. It waits until you do.",
       "unread": "This conversation shows only in the terminal.",
       "noMore": "Nothing more is heard from this terminal, so the conversation goes on only there.",
-      "typed": "Your message stands in the terminal. Press Enter there to send it."
+      "typed": "Your message stands in the terminal. Press Enter there to send it.",
+      "untold": "This conversation shows only in the terminal. Claude Code tells Atlas nothing here; hooks may be off in its settings."
     },
     "terminal": {
       "first": "Claude Code asks its first question here. Answer it, and the conversation goes on.",
@@ -702,7 +703,8 @@
       "back": "Back to the conversation",
       "label": "Terminal of Claude Code",
       "open": "Open the terminal",
-      "typed": "Your message stands in the terminal. Press Enter there to send it."
+      "typed": "Your message stands in the terminal. Press Enter there to send it.",
+      "untold": "This conversation shows only in the terminal. Claude Code tells Atlas nothing here; hooks may be off in its settings."
     },
     "choice": {
       "title": "It asks you to choose",
@@ -723,12 +725,33 @@
       "gap": "Something is missing here. Look in the terminal.",
       "unheardPast": "The oldest part of this conversation is not here.",
       "chose": "You chose: {picked}",
-      "left": "This question was answered in the terminal or went back to it: {target}. If it changed a file, undo may not cover that."
+      "left": "This question was answered in the terminal or went back to it: {target}. If it changed a file, undo may not cover that.",
+      "nothingTold": "Claude Code tells Atlas nothing here, so in this conversation Atlas can neither undo changes nor guard the parts only you write.",
+      "written": "Written, but it needs a look · {detail}. {reason}."
     },
     "notBegun": {
       "no-program": "Claude Code was not found on this computer. Install it, then try again.",
       "wrapped": "Another program starts in place of Claude Code here, so Atlas did not hand it your message.",
       "ended-at-once": "Claude Code ended as soon as it began. Try again, or start it once in a terminal."
+    },
+    "heldBack": {
+      "reads-only": "This request lets the agent only read",
+      "not-of-atlas": "Another server took the name of Atlas's",
+      "not-judged": "Atlas could not check it in time"
+    },
+    "outsidePlace": "This file is outside what this screen works on.",
+    "offer": {
+      "rules": "Do not ask again for this",
+      "mode": "Accept edits without asking",
+      "folders": "Allow this folder too",
+      "foldersMany": "Allow these folders too",
+      "covers": "{names} · {lasts}",
+      "lasts": {
+        "this-session": "Until this conversation ends",
+        "for-the-person-here": "For you, in this folder",
+        "for-everybody-here": "For everyone who works in this folder",
+        "for-the-person-everywhere": "For you, in every folder"
+      }
     }
   }
 }

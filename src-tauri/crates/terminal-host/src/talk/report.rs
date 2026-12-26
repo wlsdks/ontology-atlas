@@ -1,7 +1,7 @@
 //! One report of a hook as Claude Code writes it (2.1.358; <https://code.claude.com/docs/en/hooks>).
 //! What it holds beside these fields is not read.
 
-use agent_talk::SessionName;
+use agent_talk::{RunsOn, SessionName};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -107,8 +107,32 @@ pub(super) struct ToolCall {
     pub(super) tool_response: Option<Value>,
     pub(super) error: Option<String>,
     pub(super) is_interrupt: Option<bool>,
+    pub(super) permission_mode: Option<String>,
+    pub(super) cwd: Option<String>,
+    /// Of a tool that a server brought.
+    pub(super) mcp_server: Option<Value>,
     #[serde(flatten)]
     pub(super) by: By,
+}
+
+impl ToolCall {
+    /// Where its server was set up.
+    pub(super) fn server_from(&self) -> Option<&str> {
+        self.mcp_server.as_ref()?.get("source")?.as_str()
+    }
+}
+
+/// The list is there and empty when nothing goes on.
+pub(super) fn left_running(tasks: Option<&[Value]>) -> RunsOn {
+    match tasks {
+        Some([]) => RunsOn::Nothing,
+        _ => RunsOn::MayBe,
+    }
+}
+
+/// Of a notice that Claude Code waits for a message.
+pub(super) fn is_idle(kind: Option<&str>) -> bool {
+    kind == Some("idle_prompt")
 }
 
 #[derive(Deserialize)]
@@ -142,6 +166,7 @@ impl Report {
         let report: Self = serde_json::from_slice(written).ok()?;
         let folder = match &report {
             Self::PermissionRequest(request) => request.cwd.as_deref(),
+            Self::PreToolUse(tool) => tool.cwd.as_deref(),
             _ => None,
         };
         let names = report.names();

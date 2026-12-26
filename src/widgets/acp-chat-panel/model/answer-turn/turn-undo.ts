@@ -15,8 +15,9 @@ import { deadline } from '@/shared/lib/scheduling/delays';
 /** The store scans the folder to close a turn; past this the groups are read as they stand. */
 export const UNDO_CLOSE_LIMIT_MS = 10_000;
 
+const NO_UNDO: ReadonlySet<string> = new Set(['undo-unavailable', 'talk-no-undo']);
 /** Whether the turn said it has no undo behind it. */
-const saysNoUndo = (events: readonly AcpEvent[]) => events.some((event) => event.kind === 'notice' && event.text === 'undo-unavailable');
+const saysNoUndo = (events: readonly AcpEvent[]) => events.some((event) => event.kind === 'notice' && NO_UNDO.has(event.text));
 
 /**
  * Resolves once the store has recorded what the turn wrote: true, or false for a turn without an

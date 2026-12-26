@@ -18,6 +18,8 @@ doctest = false
 [dependencies]
 # The word for a fact that is known, or is not and why.
 actor-kit = { path = "../actor-kit" }
+# What a message or a conversation of a panel is held to.
+agent-talk = { path = "../agent-talk" }
 # Parts of a hosted agent's request come from the page as they are.
 atlas-contract = { path = "../atlas-contract" }
 # The names no agent writes unasked, and how a name is compared.

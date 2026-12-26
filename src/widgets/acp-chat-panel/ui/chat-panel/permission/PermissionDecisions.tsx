@@ -9,6 +9,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { meaningAuthority as readMeaningAuthority } from './allow-once-gate';
+import { PermissionOffer } from './PermissionOffer';
 import type { usePermissionAnswer } from './use-permission-answer';
 
 type PermissionOption = PendingPermission['request']['options'][number];
@@ -31,6 +32,7 @@ export function PermissionDecisions({
   rejectOnce,
   allowAlways,
   allowAlwaysDisabled,
+  offer,
   allowRestOfTurn,
   ontologyWrite,
   words,
@@ -50,6 +52,8 @@ export function PermissionDecisions({
   allowAlways: PermissionOption | undefined;
   /** The lasting grant lets this write through too, so it waits for the page's check as Allow once does. */
   allowAlwaysDisabled: boolean;
+  /** What the agent itself offers beside yes and no. */
+  offer?: PendingPermission['offer'];
   /** Offered on the card the turn's removal budget raised: it also lets the turn's later removals pass. */
   allowRestOfTurn?: () => void;
   ontologyWrite: boolean;
@@ -75,7 +79,7 @@ export function PermissionDecisions({
   return (
     <div
       data-testid="acp-permission-decisions"
-      className={cn('grid shrink-0 gap-2', (taskBound || allowAlways || allowRestOfTurn) && 'border-t border-[color:var(--color-divider)] pt-3')}
+      className={cn('grid shrink-0 gap-2', (taskBound || allowAlways || offer || allowRestOfTurn) && 'border-t border-[color:var(--color-divider)] pt-3')}
     >
       {taskBound && meaningAuthority !== 'unknown' ? (
         <p data-testid="task-review-authority-meaning" className="flex items-center justify-between gap-2 text-label leading-label">
@@ -161,6 +165,7 @@ export function PermissionDecisions({
           {t('removals.allowRest')}
         </button>
       ) : null}
+      {offer ? <PermissionOffer offer={offer} onTake={() => answerWith('always', offer.take)} /> : null}
       {allowAlways && !ontologyWrite ? (
         <div className="grid gap-1">
           <button

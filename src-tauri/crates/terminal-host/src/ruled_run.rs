@@ -6,9 +6,11 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use agent_talk::SessionName;
+use agent_talk::{SessionName, TurnLimit};
 use serde_json::{Map, Value};
 use uuid::Uuid;
+
+use crate::judging::JudgesCalls;
 
 const LONGEST_MODEL_NAME: usize = 128;
 
@@ -25,7 +27,7 @@ pub struct RuledRun {
     pub instructions: Option<String>,
     /// What stands in its settings file, which goes over the person's own.
     pub rules: RulesFor,
-    /// The only ones it has: those of the person's and of the folder's own files are left out.
+    /// Beside those of the person's and of the folder's own files.
     pub servers: Servers,
     pub tools: Tools,
     pub mode: Mode,
@@ -33,6 +35,22 @@ pub struct RuledRun {
     pub model: Option<ModelName>,
     /// The name Atlas's own server has among `servers`.
     pub atlas_server: Option<String>,
+    /// What the message is held to beside `rules`, and the id by which it is told of where it is held.
+    pub limit: TurnLimit,
+    pub message_id: Uuid,
+    /// What all of the conversation is held to beside `rules`.
+    pub limit_of_talk: TurnLimit,
+    /// Is asked before each call. `None` leaves every call to `rules` and to Claude Code.
+    pub judge: Option<Arc<dyn JudgesCalls>>,
+}
+
+impl RuledRun {
+    /// Whether the message is handed over only once the hooks are heard, which alone hold a limit: a run whose
+    /// hooks are switched off would start on it with nothing to hold it.
+    #[cfg(unix)]
+    pub(crate) fn waits_to_be_heard(&self) -> bool {
+        self.limit.max(self.limit_of_talk) > TurnLimit::Follows
+    }
 }
 
 #[derive(Clone)]

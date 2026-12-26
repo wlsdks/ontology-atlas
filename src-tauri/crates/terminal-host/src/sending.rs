@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 
+use agent_talk::TurnLimit;
 use uuid::Uuid;
 
 /// In characters.
@@ -13,6 +14,7 @@ pub const LONGEST_MESSAGE: usize = 20_000;
 pub struct OwnMessage {
     pub(crate) id: Uuid,
     pub(crate) text: String,
+    pub(crate) limit: TurnLimit,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,7 +36,14 @@ impl OwnMessage {
             return Err(NoMessage::TooLong);
         }
         let text = text.to_owned();
-        Ok(Self { id, text })
+        let limit = TurnLimit::default();
+        Ok(Self { id, text, limit })
+    }
+
+    /// The same, and all the agent does for it is held to `limit`.
+    #[must_use]
+    pub fn held_to(self, limit: TurnLimit) -> Self {
+        Self { limit, ..self }
     }
 
     /// Whether Claude Code would run it and not hand it to Claude: a command, or a line for the shell.

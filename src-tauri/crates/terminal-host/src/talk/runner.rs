@@ -3,6 +3,7 @@
 //! report can be lost, and one can be heard after a later one.
 
 mod asks;
+mod judged;
 mod own_words;
 mod sessions;
 mod stands;
@@ -16,7 +17,7 @@ use agent_talk::{
     StepDetail, StepState, WhyMissed, Written,
 };
 
-use super::report::{Named, Report, ToolCall};
+use super::report::{Named, Report, ToolCall, is_idle, left_running};
 use super::steps::{OfRun, returned, step};
 use crate::tool_words::wanted;
 #[cfg(test)]
@@ -240,11 +241,7 @@ impl Runner {
                 last_assistant_message,
                 background_tasks,
             } => {
-                // The list is there and empty when nothing goes on.
-                let left_running = match background_tasks {
-                    Some(tasks) if tasks.is_empty() => RunsOn::Nothing,
-                    _ => RunsOn::MayBe,
-                };
+                let left_running = left_running(background_tasks.as_deref());
                 self.stop(at, Ended::Whole, last_assistant_message, left_running);
             }
             Report::StopFailure { error } => {
@@ -548,7 +545,7 @@ impl Runner {
                 self.say(at, Said::AsksElsewhere);
             }
             // It waits for a message, so its turn ended and nothing told how.
-            Some("idle_prompt") if self.last_is_open() => {
+            kind if is_idle(kind) && self.last_is_open() => {
                 self.rests(at, Ended::NotTold, None, RunsOn::MayBe);
             }
             _ => {}

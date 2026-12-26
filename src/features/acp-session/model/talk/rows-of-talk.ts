@@ -78,6 +78,32 @@ export function rowOf({ id, body }: TalkLine, read: RowsRead): AcpEvent | null {
 /** Says that the oldest lines are gone, above all that are here. */
 export const UNHEARD_PAST: AcpEvent = { kind: 'notice', id: 'talk-unheard-past', text: 'talk-unheard-past' };
 
+/** Says once that Claude Code tells nothing here, so nothing of it is guarded or undone. */
+export const NOTHING_TOLD: AcpEvent = { kind: 'notice', id: 'talk-nothing-told', text: 'talk-nothing-told' };
+
+/** The lines under a step: why Atlas held it back, and what does not fit in what it wrote. */
+export function noticesOfStep({ id, body }: TalkLine): AcpEvent[] {
+  if (body.kind !== 'step') return [];
+  const { step, state, heldBack, notes } = body;
+  const target = step.files[0] ?? step.command ?? step.description ?? step.tool;
+  if (heldBack !== null) {
+    const isWords = heldBack.kind === 'persons-words';
+    return [{ kind: 'notice', id: `held:${id}`, text: 'auto-refused', detail: isWords ? heldBack.file : target, because: isWords ? { problems: [{ code: `${heldBack.words}-changed` }] } : { heldBack: heldBack.kind } }];
+  }
+  if (state !== 'done' || notes.length === 0) return [];
+  return [{ kind: 'notice', id: `notes:${id}`, text: 'written-not-fitting', detail: target, because: { problems: notes.map(({ code }) => ({ code })) } }];
+}
+
+/** `rows` with each notice once, right under the row `after`, or at the end. */
+export function withNotices(rows: AcpEvent[], after: string | null, notices: readonly AcpEvent[]): AcpEvent[] {
+  return notices.reduce((shown, notice) => {
+    const known = shown.findIndex(({ id }) => id === notice.id);
+    if (known >= 0) return JSON.stringify(shown[known]) === JSON.stringify(notice) ? shown : shown.with(known, notice);
+    const at = after === null ? -1 : shown.findLastIndex(({ id }) => id === after);
+    return at < 0 ? [...shown, notice] : shown.toSpliced(at + 1, 0, notice);
+  }, rows);
+}
+
 /** `rows` with `row` in the place of the one it changed, before the row `before`, or at the end. */
 export function withRow(rows: readonly AcpEvent[], row: AcpEvent, before: string | null = null): AcpEvent[] {
   const at = rows.findLastIndex(({ id }) => id === row.id);

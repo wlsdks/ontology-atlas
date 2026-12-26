@@ -1,0 +1,110 @@
+//! The first moments of a run whose rules Atlas names: whether its hooks are heard at all, and its first
+//! message where that waits for them.
+
+use std::sync::{Arc, Weak};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use agent_talk::WhyNotEntered;
+
+use super::Terminal;
+use crate::sending::{NotTyped, OwnMessage, Sent};
+use crate::talk::{HookDoor, Look};
+
+/// The first hook runs before the input line is drawn, and may wait for hooks of the person's own.
+const STANDS_FOR: Duration = Duration::from_secs(5);
+const LOOK_GAP: Duration = Duration::from_millis(100);
+/// While a question stands, as whether the folder is trusted, only the person goes on.
+const LATER_LOOK_GAP: Duration = Duration::from_secs(1);
+const LOOKS_OFTEN_FOR: Duration = Duration::from_secs(30);
+/// Something may stand in the way of the message for a moment, as a notice that is drawn.
+const TRIES_FOR: Duration = Duration::from_mins(1);
+
+pub(super) fn watch(terminal: &Arc<Terminal>, first: Option<OwnMessage>) -> std::io::Result<()> {
+    if let (Some(first), Some(hooks)) = (&first, terminal.hooks()) {
+        hooks.is_sent_later(first);
+    }
+    // Held weakly, so a terminal that is forgotten goes.
+    let terminal = Arc::downgrade(terminal);
+    let watches = move || {
+        let is_heard = until_heard(&terminal);
+        let Some(terminal) = terminal.upgrade() else {
+            return;
+        };
+        let Some(hooks) = terminal.hooks() else {
+            return;
+        };
+        if !is_heard && !hooks.has_ended() {
+            hooks.tells_nothing();
+        }
+        if let Some(first) = first {
+            if is_heard {
+                send(&terminal, hooks, &first);
+            } else if hooks.has_ended() {
+                hooks.is_not_sent(&first, WhyNotEntered::Gone);
+            } else {
+                hooks.is_not_sent(&first, WhyNotEntered::NothingHolds);
+            }
+        }
+    };
+    thread::Builder::new()
+        .name("agent begins".into())
+        .spawn(watches)
+        .map(drop)
+}
+
+/// No as well once it ended, or its input line stands and nothing was heard.
+fn until_heard(terminal: &Weak<Terminal>) -> bool {
+    let since = Instant::now();
+    let mut line_since = None;
+    loop {
+        {
+            let Some(terminal) = terminal.upgrade() else {
+                return false;
+            };
+            let Some(hooks) = terminal.hooks() else {
+                return false;
+            };
+            if hooks.is_heard() {
+                return true;
+            }
+            if hooks.has_ended() || terminal.has_ended() {
+                return false;
+            }
+            let look = terminal.hand().drawn().look();
+            if matches!(look, Look::EmptyLine | Look::Words(_)) {
+                let line_since: Instant = *line_since.get_or_insert_with(Instant::now);
+                if line_since.elapsed() >= STANDS_FOR {
+                    return false;
+                }
+            } else {
+                line_since = None;
+            }
+        }
+        thread::sleep(if since.elapsed() < LOOKS_OFTEN_FOR {
+            LOOK_GAP
+        } else {
+            LATER_LOOK_GAP
+        });
+    }
+}
+
+fn send(terminal: &Arc<Terminal>, hooks: &HookDoor, first: &OwnMessage) {
+    let until = Instant::now() + TRIES_FOR;
+    loop {
+        let why = match terminal.send(hooks, first) {
+            Ok(Sent::TypedOnly) => WhyNotEntered::NotThere,
+            Ok(_) => return,
+            Err(NotTyped::Gone) => WhyNotEntered::Gone,
+            Err(_) if Instant::now() < until && !hooks.has_ended() => {
+                thread::sleep(LOOK_GAP);
+                continue;
+            }
+            Err(NotTyped::Asks) => WhyNotEntered::Asks,
+            Err(NotTyped::MenuStands) => WhyNotEntered::MenuStands,
+            Err(NotTyped::HalfTyped | NotTyped::JustTyped) => WhyNotEntered::PersonTyped,
+            Err(_) => WhyNotEntered::LineNotFound,
+        };
+        return hooks.is_not_sent(first, why);
+    }
+}

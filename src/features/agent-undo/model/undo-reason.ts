@@ -1,5 +1,8 @@
 const KNOWN_REASONS = {
   'turn-open-elsewhere': 'reason.otherConversation',
+  'other-conversation': 'reason.otherConversation',
+  'too-slow': 'reason.tooSlow',
+  'no-copy': 'reason.noCopy',
   'turn-running': 'reason.turnRunning',
   'vault-too-large': 'reason.tooLarge',
   'folder-unreadable': 'reason.folderUnreadable',

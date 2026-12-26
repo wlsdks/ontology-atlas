@@ -1,34 +1,20 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { HostedVerdict } from '@/shared/contract/acp';
 import type { Wanted } from '@/shared/contract/task-asks';
 import { standinTalk } from '@/tests/helpers/standin-talk';
 import { waitFor } from '@/tests/helpers/wait-for';
 
-const document = vi.hoisted(() => ({ judge: vi.fn() }));
-vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/shared/lib/agent-undo')>(),
-  isUndoReady: () => true, isAgentUndoAvailable: () => true, isTrackedByUndo: async () => true,
-  beginUndoTurn: async () => ({ ready: true, turnId: 'undo-1' }), setAsideOthersChanges: async () => {},
-  endUndoTurn: async () => {}, noteUndoToolStarted: () => {}, noteUndoToolSettled: () => {}, closeUndoGroup: async () => {},
-}));
-vi.mock('@tauri-apps/api/core', async (importOriginal) => {
-  const { invokeOf } = await import('@/tests/helpers/fake-operations');
-  return { ...await importOriginal<typeof import('@tauri-apps/api/core')>(), invoke: invokeOf({ agent_request_verdict: () => ({ kind: 'applies', target: 'a.md', removes: null }) satisfies HostedVerdict }) };
-});
-vi.mock('@/features/acp-session/model/permissions/native-organization-judge', () => ({ NATIVE_ORGANIZATION_JUDGE: { text: async () => null, judge: document.judge } }));
 vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }));
 
 import { useTalkSession } from '@/features/acp-session';
 import type { UseAcpSessionOptions } from '@/features/acp-session/model/use-acp-session';
-import { libraryAutoDecision } from '@/views/library/lib/turns/library-auto-decision';
-import type { LiveLibraryFolder } from '@/views/library/lib/turns/library-folder-mirror';
+import { writesOutsideTheWiki } from '@/views/library/lib/turns/wiki-write';
 import { deliverableWriteScope } from '@/views/organization/lib/deliverables/deliverable-write-scope';
 import { organizationTurnScope } from '@/widgets/acp-chat-panel';
 
-/** Each screen's own rule, with its real function, over the talk: it may refuse a write, and lets none through. */
+/** Each screen's place, with its real function, over the talk: a card says that a write lies outside it, and only the person answers. */
 
 const ROOT = '/work/lamps';
 const PAGE = 'wiki/lamps.md';
@@ -46,54 +32,30 @@ async function working(options: Rule) {
   return { talk, now: () => hook.result.current };
 }
 
-const inOrganization: Rule = { autoDecide: (request) => organizationTurnScope(request, ROOT) };
-const inDeliverables: Rule = { autoDecide: (request) => deliverableWriteScope(request, ROOT) };
-const inLibrary = (writeMode: LiveLibraryFolder['writeMode'], ok: boolean, vaultRoot = ROOT): Rule => ({
-  autoDecide: (request) => libraryAutoDecision(request, ROOT, () => ({ vaultRoot, docs: [], sources: [], writeMode }), async () => ({ path: PAGE, ok, problems: [], text: 'one', before: null })),
-});
-const onlyAnswers: Rule = { turnReadOnly: () => true };
+const inOrganization: Rule = { isOutsidePlace: (request) => organizationTurnScope(request, ROOT) !== null };
+const inDeliverables: Rule = { isOutsidePlace: (request) => deliverableWriteScope(request, ROOT) !== null };
+const inLibrary: Rule = { isOutsidePlace: (request) => writesOutsideTheWiki(request, ROOT) };
 
-beforeEach(() => {
-  document.judge.mockReset().mockResolvedValue({ refused: [] });
-});
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
 });
 
-describe('a screen’s own rule over the talk', () => {
-  it.each<[string, Rule, string]>([
-    ['an organization turn writes a note', inOrganization, 'notes/a.md'],
-    ['a deliverable turn writes a note', inDeliverables, 'notes/a.md'],
-    ['a deliverable turn writes a name the screen would not give', inDeliverables, 'deliverables/notes.md'],
-  ])('refuses at once where %s', async (_, options, file) => {
-    const { talk, now } = await working(options);
-    await act(async () => talk.ask('a1', write(file)));
-    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['refuse']));
-    expect(now().pending).toBeNull();
-  });
-
-  it('refuses a document of the organization that does not fit, before any screen’s rule', async () => {
-    document.judge.mockResolvedValue({ refused: [{ code: 'mine-changed', detail: '' }] });
-    const { talk } = await working({ autoDecide: () => 'organization/people/a.md' });
-    await act(async () => talk.ask('a1', write('organization/people/a.md')));
-    await waitFor(() => expect(document.judge).toHaveBeenCalled());
-    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['refuse']));
-  });
-
-  it.each<[string, Rule, string]>([
-    ['the Library asks before each page', inLibrary('ask', true), PAGE],
-    ['a page does not fit the wiki contract', inLibrary('auto', false), PAGE],
-    ['a page fits while the Library applies them', inLibrary('auto', true), PAGE],
-    ['the Library has another folder open by now', inLibrary('auto', true, '/work/other'), PAGE],
-    ['a deliverable has the name the screen gives it', inDeliverables, 'deliverables/2026-12-26-weekly.md'],
-    ['the turn only answers', onlyAnswers, 'notes/a.md'],
-    ['a fix writes in its worktree', { fixId: 'fix-1' }, '/work/fixes/fix-1/a.ts'],
-    ['a fix writes outside its worktree', { fixId: 'fix-1' }, '/work/lamps/src/a.ts'],
-  ])('leaves it to the person where %s, whose refusal goes back', async (_, options, file) => {
+describe('a screen’s own place over the talk', () => {
+  it.each<[string, Rule, string, true | undefined]>([
+    ['an organization turn writes a document of it', inOrganization, 'organization/people/a.md', undefined],
+    ['an organization turn writes a note', inOrganization, 'notes/a.md', true],
+    ['a deliverable has the name the screen gives it', inDeliverables, 'deliverables/2026-12-26-weekly.md', undefined],
+    ['a deliverable turn writes a note', inDeliverables, 'notes/a.md', true],
+    ['the Library writes a page', inLibrary, PAGE, undefined],
+    ['the Library writes over a source', inLibrary, 'sources/a.md', true],
+    ['the Library writes outside the folder', inLibrary, '/work/other/a.md', undefined],
+    ['a screen has no place of its own', {}, 'notes/a.md', undefined],
+  ])('leaves it to the person where %s, and says where it lies', async (_, options, file, isOutside) => {
     const { talk, now } = await working(options);
     await act(async () => talk.ask('a1', write(file)));
     await waitFor(() => expect(now().pending).not.toBeNull());
+    expect(now().pending!.isOutsidePlace).toBe(isOutside);
     expect(talk.did.answers).toEqual([]);
     await act(async () => now().pending!.resolve(null));
     await waitFor(() => expect(talk.answersTo('a1')).toEqual(['refuse']));

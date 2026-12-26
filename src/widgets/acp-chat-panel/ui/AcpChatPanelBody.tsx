@@ -200,6 +200,9 @@ export function AcpChatPanelBody({
   onTurnStopChange,
   turnReadOnly,
   turnOutlivesScreen,
+  asksEachWrite,
+  turnAsksEachWrite,
+  isOutsidePlace,
   parksTurns,
   folderBusy = null,
   onTurnWorkChange,
@@ -296,6 +299,9 @@ export function AcpChatPanelBody({
     autoDecide,
     turnReadOnly,
     turnOutlivesScreen,
+    asksEachWrite,
+    turnAsksEachWrite,
+    isOutsidePlace,
     systemPromptAppendix,
     rememberChoices: true,
     fixId,
@@ -606,8 +612,8 @@ export function AcpChatPanelBody({
   // exists only for an ontology write, which Running never answers. A turn the keeper would end at
   // the answer, its screen being gone, is answered only there.
   const answerableAway = turnRunsAway(parksTurns, { readOnly: activeTurnReadOnly, outlives: activeTurnOutlivesScreen });
-  const writeCheck = pendingHeld && judgeWrite ? judgeWrite(pendingHeld.request) : null;
-  const isWholeInRow = pending?.request.onlyPerson === undefined || pending.request.onlyPerson === 'rules';
+  const writeCheck = pendingHeld && judgeWrite && talk === null ? judgeWrite(pendingHeld.request) : null;
+  const isWholeInRow = pending?.request.onlyPerson === undefined;
   const runningAnswer = !pending ? null : !answerableAway || !isWholeInRow ? { kind: 'openThere' as const } : runningAnswerOf(pending, vaultRoot, isAllowOnceDisabled({
     hasAllowOnceOption: pending.request.options.some((option) => option.kind === 'allow_once'),
     acceptingMeaning: false,
@@ -1234,7 +1240,7 @@ function MapConversationMapping({ folder, runtimeId, mapping, figuresRef, writes
   runtimeId: string;
   mapping: MappingRunDriver;
   figuresRef: RefObject<MappingFiguresReader>;
-  writesWithoutCard: boolean;
+  writesWithoutCard: boolean | null;
   canStart: boolean;
   seated: boolean;
   /** A permission card waits: the offer, which nobody can press meanwhile, leaves it the height. */

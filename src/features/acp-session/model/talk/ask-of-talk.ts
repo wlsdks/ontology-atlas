@@ -7,15 +7,12 @@ import { argumentOf, kindOfTool, pageToolName, wholePath } from './talk-tools';
 
 export const ALLOW_ONCE = 'allow-once';
 export const REFUSE = 'refuse';
-export const CHOSEN = 'chosen';
 
 const YES_OR_NO: AcpPermissionRequest['options'] = [
   { optionId: ALLOW_ONCE, kind: 'allow_once', name: null },
   { optionId: REFUSE, kind: 'reject_once', name: null },
 ];
-/** No option of a choice allows anything, so no rule can answer one. */
 const PICKS: AcpPermissionRequest['options'] = [
-  { optionId: CHOSEN, kind: 'answer', name: null },
   { optionId: REFUSE, kind: 'reject_once', name: null },
 ];
 
@@ -43,7 +40,7 @@ function pathIn(input: Record<string, unknown>, folder: string): string | null {
 
 const TITLE_BY_KIND: Readonly<Record<string, string>> = { read: 'Read', edit: 'Edit' };
 
-/** What the page's rules and its card read of a question of Claude Code's. */
+/** What the card shows of a question of Claude Code's. */
 export function requestOf(ask: OpenAsk, { folder, sessionId }: { folder: string; sessionId: string }): AcpPermissionRequest {
   const { what } = ask;
   const common = { requestId: ask.id, sessionId, toolCallId: ask.step ?? ask.id, statedPaths: [] };
@@ -66,7 +63,7 @@ export function requestOf(ask: OpenAsk, { folder, sessionId }: { folder: string;
     rawInput: what.kind === 'command' && ask.elsewhere !== null ? { ...rawInput, cwd: ask.elsewhere } : rawInput,
     reviewKind: atlasToolMode(toolName, VAULT_MCP_SERVER_NAME) === 'write' ? 'ontology-write' : 'permission',
     options: YES_OR_NO,
-    onlyPerson: what.kind === 'plan' ? 'plan' : 'rules',
+    ...(what.kind === 'plan' ? { onlyPerson: 'plan' as const } : {}),
   };
 }
 

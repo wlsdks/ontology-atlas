@@ -101,19 +101,111 @@ fn secret_files_are_denied_to_the_agent_tools_and_ordinary_ones_are_not() {
     }
 }
 
+fn rules(added: &AddedRules<'_>) -> Value {
+    Value::Object(follows_the_person(added))["permissions"].clone()
+}
+
+fn has(rules: &Value, list: &str, rule: &str) -> bool {
+    rules[list]
+        .as_array()
+        .expect("a list")
+        .contains(&json!(rule))
+}
+
+const ATLAS: ToolsOfAtlas<'_> = ToolsOfAtlas {
+    server: "atlas-vault-abc",
+    open: &["add_concept", "get_concept"],
+    writing: &["add_concept"],
+};
+
 #[test]
-fn a_run_asks_before_each_tool_that_acts_and_no_mode_takes_that_away() {
-    let settings = Value::Object(asks_before_it_acts());
+fn a_run_that_nothing_is_said_of_asks_for_secrets_alone_and_takes_no_mode_away() {
+    let settings = Value::Object(follows_the_person(&AddedRules::default()));
+    let named: Vec<_> = settings.as_object().expect("settings").keys().collect();
+    assert_eq!(named, ["permissions"]);
     let permissions = &settings["permissions"];
-    let asks = permissions["ask"].as_array().expect("a list");
-    for tool in ["Bash", "Edit", "Write", "NotebookEdit", "mcp__*"] {
-        assert!(asks.contains(&json!(tool)), "{tool}");
+    let named: Vec<_> = permissions.as_object().expect("rules").keys().collect();
+    assert_eq!(named, ["allow", "ask", "deny"]);
+    assert_eq!(permissions["ask"], json!(secret_files()));
+    assert!(has(permissions, "ask", "Read(//**/.env)"));
+    assert_eq!(
+        (&permissions["allow"], &permissions["deny"]),
+        (&json!([]), &json!([]))
+    );
+}
+
+#[test]
+fn the_tools_of_atlas_go_unasked_by_the_name_of_this_run_alone() {
+    let added = AddedRules {
+        atlas: Some(ATLAS),
+        ..AddedRules::default()
+    };
+    let open = json!([
+        "mcp__atlas-vault-abc__add_concept",
+        "mcp__atlas-vault-abc__get_concept"
+    ]);
+    assert_eq!(rules(&added)["allow"], open);
+}
+
+#[test]
+fn the_connected_code_is_read_unasked_and_not_written_and_its_secrets_ask() {
+    let code = [PathBuf::from("/work/code"), PathBuf::from("/work/[a]*")];
+    let rules = rules(&AddedRules {
+        code: &code,
+        ..AddedRules::default()
+    });
+    assert_eq!(rules["allow"], json!(["Read(//work/code/**)"]));
+    assert!(has(&rules, "ask", "Read(//**/.env)"));
+    assert!(rules.get("additionalDirectories").is_none());
+}
+
+#[test]
+fn a_change_of_the_sources_asks_and_a_removal_where_there_are_some() {
+    let of = |folder: &str, is_there| {
+        let folder = Path::new(folder);
+        rules(&AddedRules {
+            sources: Some(Sources { folder, is_there }),
+            ..AddedRules::default()
+        })
+    };
+    let there = of("/map/sources", true);
+    for rule in ["Edit(//map/sources/**)", "Bash(rm *)", "Bash(mv *)"] {
+        assert!(has(&there, "ask", rule), "{rule}");
     }
-    assert_eq!(permissions["disableBypassPermissionsMode"], "disable");
-    assert_eq!(permissions["disableAutoMode"], "disable");
-    assert!(permissions.get("allow").is_none());
-    let deny = permissions["deny"].as_array().expect("a list");
-    assert!(deny.contains(&json!("Read(//**/.env)")));
+    assert!(!has(&of("/map/sources", false), "ask", "Bash(rm *)"));
+    assert!(has(&of("/map (1)/sources", true), "ask", "Edit"));
+}
+
+#[test]
+fn the_setting_asks_for_each_write_of_claude_code_and_of_atlas() {
+    let rules = rules(&AddedRules {
+        atlas: Some(ATLAS),
+        each_write: EachWrite::Asks,
+        ..AddedRules::default()
+    });
+    for rule in [
+        "Edit",
+        "Write",
+        "NotebookEdit",
+        "mcp__atlas-vault-abc__add_concept",
+    ] {
+        assert!(has(&rules, "ask", rule), "{rule}");
+    }
+    assert!(!has(&rules, "ask", "mcp__atlas-vault-abc__get_concept"));
+    assert!(!has(&rules, "ask", "Bash"));
+}
+
+#[test]
+fn a_run_on_a_fix_writes_in_its_folder_alone() {
+    let of = |writes| {
+        rules(&AddedRules {
+            writes,
+            ..AddedRules::default()
+        })
+    };
+    let blocks = "blockWritesOutsideWorkingDirectories";
+    assert_eq!(of(Writes::InItsFolder)[blocks], true);
+    assert!(of(Writes::WhereTheyMay).get(blocks).is_none());
 }
 
 #[test]

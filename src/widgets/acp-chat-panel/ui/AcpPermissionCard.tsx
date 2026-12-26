@@ -317,6 +317,9 @@ export function AcpPermissionCard({
             ) : null}
 
             {writeCheck ? <PermissionWriteVerdict check={writeCheck} /> : null}
+            {pending.isOutsidePlace ? (
+              <p data-testid="acp-permission-outside-place" className="text-label leading-label text-[color:var(--color-text-secondary)]">{tTalk('outsidePlace')}</p>
+            ) : null}
             </div>
           </div>
         </div>
@@ -344,6 +347,7 @@ export function AcpPermissionCard({
           rejectOnce={rejectOnce}
           allowAlways={allowAlways}
           allowAlwaysDisabled={pageChecking}
+          offer={pending.offer}
           allowRestOfTurn={pending.removals?.allowRest}
           ontologyWrite={ontologyWrite}
           words={plan === null ? undefined : { allow: tTalk('plan.go'), reject: tTalk('plan.keep') }}

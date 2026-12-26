@@ -31,15 +31,17 @@ pub(crate) fn ruled_line(
         return Err(Refusal::MessageNotCarried);
     }
     let options = options(run);
+    let is_typed_later = run.waits_to_be_heard();
+    let first = if is_typed_later { "" } else { r#" -- "$1""# };
     let word_runs = what_the_word_runs();
     Ok(ClaudeLine {
         shell: line_shell(account_shell),
         line: format!(
-            r#"{BEFORE}; atlas_run=${{{SETTINGS}%/*}}; unset {SETTINGS}; set -- "${FIRST_MESSAGE}"; unset {FIRST_MESSAGE}; atlas_go=0; [ "{word_runs}" = {CLAUDE_ITSELF} ] || atlas_go={WRAPPED}; [ $atlas_go -ne 0 ] || {ON_THE_PATH} >/dev/null 2>&1 || atlas_go={NO_PROGRAM}; [ $atlas_go -eq 0 ] && {}; [ $atlas_go -eq 0 ] && {CLAUDE}{options} -- "$1"; atlas_left=$?; case $atlas_left in ({WRAPPED}|{NO_PROGRAM}) atlas_left=126 ;; esac; [ $atlas_go -eq 0 ] || atlas_left=$atlas_go; {}"#,
+            r#"{BEFORE}; atlas_run=${{{SETTINGS}%/*}}; unset {SETTINGS}; set -- "${FIRST_MESSAGE}"; unset {FIRST_MESSAGE}; atlas_go=0; [ "{word_runs}" = {CLAUDE_ITSELF} ] || atlas_go={WRAPPED}; [ $atlas_go -ne 0 ] || {ON_THE_PATH} >/dev/null 2>&1 || atlas_go={NO_PROGRAM}; [ $atlas_go -eq 0 ] && {}; [ $atlas_go -eq 0 ] && {CLAUDE}{options}{first}; atlas_left=$?; case $atlas_left in ({WRAPPED}|{NO_PROGRAM}) atlas_left=126 ;; esac; [ $atlas_go -eq 0 ] || atlas_left=$atlas_go; {}"#,
             marks.runs(),
             afterwards(marks, Then::TheEnd),
         ),
-        variable: Some((FIRST_MESSAGE, message.into())),
+        variable: (!is_typed_later).then(|| (FIRST_MESSAGE, message.into())),
     })
 }
 
@@ -68,7 +70,7 @@ fn options(run: &RuledRun) -> String {
         ));
     }
     options.push_str(&format!(
-        r#" --strict-mcp-config --mcp-config "$atlas_run/{SERVERS_FILE}" --settings="$atlas_run/settings.json""#
+        r#" --mcp-config "$atlas_run/{SERVERS_FILE}" --settings="$atlas_run/settings.json""#
     ));
     options
 }

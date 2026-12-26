@@ -5,6 +5,7 @@
 #![deny(unreachable_pub)]
 
 mod claude;
+pub mod claude_calls;
 pub mod claude_run;
 mod codex;
 

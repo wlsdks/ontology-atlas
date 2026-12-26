@@ -92,7 +92,13 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
   still runs, starts another with the session the hooks named last, and keeps the lines. A page names the opening alone.
 - **A run whose rules Atlas makes is a value** (`RuledRun` in `terminal-host`): how it starts, its rules, servers, tools
   and mode, each a type. The page chooses, `task_asks/panel_run.rs` makes the value, and one line of a shell is made of
-  it. The two settings that keep Git's reads from writing stand in that line, so no lookup is let through without them.
+  it.
+- **A panel's agent follows the person's own settings; Atlas judges a call before it runs.** The hook on `PreToolUse`
+  asks `JudgesCalls`, which `task_asks/panel_judge.rs` makes of three parts: the pure ruling (`turn-judge`,
+  `talk_call.rs`), the guard of the person's words (`vault-screens`, `agent_write.rs`) and the undo of a turn
+  (`vault-archives`, `turn_keeper.rs`). What nobody limits is left to the agent.
+- **A limit holds before the message it is for is typed** (`talk/desk/limits.rs`). While one holds, a file stands in the
+  run's folder and a hook that gets no answer refuses. A message with a limit goes only to an agent that was heard.
 - **An agent that has nothing to do gives its terminal back** (`task_asks/talks/of_panels.rs`). `Talk::is_at_rest` says
   so, and what is not known counts as no. The end and a message exclude each other: one that is being ended takes none.
 - **A judge gets the arguments as they were given, or is told that they are cut.** Past 256 KiB they are, and then no rule
