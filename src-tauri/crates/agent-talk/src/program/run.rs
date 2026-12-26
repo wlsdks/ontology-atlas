@@ -34,12 +34,15 @@ pub enum Attaches {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
-    /// The one the person's settings name, or the conversation was in.
+    /// Nothing is named: a new conversation takes the one of the person's settings, and one that goes on the
+    /// one it was in.
     ThePersons,
     Asks,
     AcceptsEdits,
     Plans,
     Auto,
+    DeniesWhatWouldAsk,
+    BypassesPermissions,
 }
 
 /// The name of a model, of letters that no shell reads otherwise.

@@ -11,7 +11,7 @@ mod tests;
 
 use super::FileStatus;
 use super::paths::Scope;
-use fields::{JsonType, Named, SkipFields, Word};
+use fields::{JsonType, Mode, Named, SkipFields, Word};
 use rules::{Answer, Folder, Ignored, Mark, Resolved, Slot, UnknownMeaning};
 use serde::Serialize;
 
@@ -202,6 +202,23 @@ fn shown_value(fields: &SkipFields, field: &str) -> Shown {
         _ => None,
     };
     value.unwrap_or_default()
+}
+
+/// The mode of a new session by `files`. `None` where none of them names one, or one names what is not known here.
+pub(super) fn mode_of_a_start(files: &[(Scope, Option<SkipFields>)]) -> Option<Mode> {
+    let slots = files.iter().map(|(scope, fields)| Slot {
+        file_id: "",
+        scope: *scope,
+        fields: fields.as_ref(),
+        disable_all_hooks: None,
+    });
+    let folder = Folder {
+        slots: slots.collect(),
+        local_untracked: true,
+    };
+    let start = rules::start_of(&folder);
+    let is_known = start.marks.iter().all(|mark| mark.unknown.is_none());
+    (is_known && !start.is_built_in()).then_some(start.mode)
 }
 
 fn slot<'a>(file: &SkipFile<'a>) -> Slot<'a> {

@@ -16,6 +16,7 @@ mod paths;
 mod picked;
 mod push_times;
 mod skip_asking;
+mod start_mode;
 mod status_line;
 #[cfg(test)]
 mod tests;
@@ -32,6 +33,7 @@ use picked::{PickOutcome, PickedFile, held_files, hold_picked, picked_id};
 use serde::Serialize;
 use skip_asking::fields::SkipFields;
 use skip_asking::{SettingsFolder, SkipAsking, SkipFile};
+pub use start_mode::{StartMode, own_start_mode};
 pub use status_line::own_status_line;
 use std::path::{Path, PathBuf};
 

@@ -23,6 +23,8 @@ pub(super) fn ruled_call(run: &RuledWords<'_>) -> String {
         Mode::AcceptsEdits => " --permission-mode acceptEdits",
         Mode::Plans => " --permission-mode plan",
         Mode::Auto => " --permission-mode auto",
+        Mode::DeniesWhatWouldAsk => " --permission-mode dontAsk",
+        Mode::BypassesPermissions => " --permission-mode bypassPermissions",
     });
     if let Some(model) = run.model {
         call.push_str(&format!(" --model '{}'", model.as_str()));

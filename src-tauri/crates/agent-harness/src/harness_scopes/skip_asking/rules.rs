@@ -211,6 +211,36 @@ pub(crate) fn hooks_off<'a>(folder: &Folder<'a>) -> Option<&'a str> {
 ///   Auto start into Manual (`settings-reference`, `disableAutoMode`).
 /// - An unknown word, or a value of another type, decides nothing; its line says so.
 pub(crate) fn start_mode(folder: &Folder) -> Answer {
+    let Start {
+        mode,
+        source,
+        mut marks,
+    } = start_of(folder);
+    let skips = matches!(
+        mode,
+        Mode::Auto | Mode::AcceptEdits | Mode::BypassPermissions
+    );
+    let mut resolved = Resolved::new(mode_word(mode), source, skips);
+    let (warning, warning_marks) = bypass_warning(folder);
+    resolved.bypass_warning = Some(warning);
+    marks.extend(warning_marks);
+    Answer { resolved, marks }
+}
+
+pub(super) struct Start {
+    pub(super) mode: Mode,
+    source: Option<Source>,
+    pub(super) marks: Vec<Mark>,
+}
+
+impl Start {
+    /// No file decides it.
+    pub(super) const fn is_built_in(&self) -> bool {
+        self.source.is_none()
+    }
+}
+
+pub(super) fn start_of(folder: &Folder) -> Start {
     let mut marks = Vec::new();
     let mut winner: Option<(Mode, Source)> = None;
     let mut ignored_by: Option<Source> = None;
@@ -251,20 +281,15 @@ pub(crate) fn start_mode(folder: &Folder) -> Answer {
     let disabled_by = folder
         .in_order(PRECEDENCE)
         .find(|slot| slot.fields.is_some_and(SkipFields::disables_auto));
-    let (mode, source, unset) = match (mode, disabled_by) {
-        (Mode::Auto, Some(slot)) => (Mode::Manual, Some(Source::of(slot)), false),
-        (mode, _) => (mode, source.clone(), source.is_none()),
+    let (mode, source) = match (mode, disabled_by) {
+        (Mode::Auto, Some(slot)) => (Mode::Manual, Some(Source::of(slot))),
+        (mode, _) => (mode, source),
     };
-    let skips = matches!(
+    Start {
         mode,
-        Mode::Auto | Mode::AcceptEdits | Mode::BypassPermissions
-    );
-    let mut resolved = Resolved::new(mode_word(mode), source, skips);
-    resolved.unset = unset;
-    let (warning, warning_marks) = bypass_warning(folder);
-    resolved.bypass_warning = Some(warning);
-    marks.extend(warning_marks);
-    Answer { resolved, marks }
+        source,
+        marks,
+    }
 }
 
 /// C2 `skipDangerousModePermissionPrompt`: skipped when User, Local or managed says `true`;

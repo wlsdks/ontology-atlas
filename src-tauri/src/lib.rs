@@ -158,6 +158,20 @@ const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open_as_text: app_shell::open_in_editor::open_as_text,
 };
 
+fn own_mode(folder: &std::path::Path, account: &std::path::Path) -> agent_talk::program::Mode {
+    use agent_talk::program::Mode;
+    use harness_scopes::StartMode;
+
+    match harness_scopes::own_start_mode(folder, account) {
+        StartMode::Asks => Mode::Asks,
+        StartMode::AcceptsEdits => Mode::AcceptsEdits,
+        StartMode::Plans => Mode::Plans,
+        StartMode::Auto => Mode::Auto,
+        StartMode::DeniesWhatWouldAsk => Mode::DeniesWhatWouldAsk,
+        StartMode::BypassesPermissions => Mode::BypassesPermissions,
+    }
+}
+
 /// What a conversation of a panel asks of the rest of the app.
 fn what_panels_ask_of<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -213,6 +227,7 @@ fn what_panels_ask_of<R: tauri::Runtime>(
                 session_reading::agent_sessions::runs_now(&running, session.as_str())
             }
         }),
+        own_mode: Box::new(own_mode),
         runs_under: Box::new({
             let app = app.clone();
             move |shell| {

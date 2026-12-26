@@ -9,6 +9,7 @@ use std::time::Duration;
 use act_door::{Catalogue, CatalogueBuilder, Door};
 use agent_accounts::Accounts;
 use agent_programs::CODEX_WITH_HOOKS;
+use agent_talk::program::Mode;
 use serde_json::{Value, json};
 use started_work::StartedWork;
 use terminal_host::{SignIns, State, Terminals};
@@ -98,6 +99,7 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         conversation_of_task: Box::new(|_, _, _| None),
         keeps_conversation: Box::new(|_, _| false),
         runs_now: Box::new(|_| false),
+        own_mode: Box::new(|_, _| Mode::Asks),
         runs_under: Box::new(|_| LeftRunning::Nothing {}),
     }
 }
@@ -183,6 +185,17 @@ impl PanelDesk {
             keeps_conversation: Box::new({
                 let root = root.to_path_buf();
                 move |file, _| file.starts_with(&root)
+            }),
+            own_mode: Box::new({
+                let home = home.join(".claude");
+                move |_, account| {
+                    assert_eq!(account, home, "the account that keeps the conversation");
+                    match fs::read_to_string(home.join("own-mode")).as_deref() {
+                        Ok("auto") => Mode::Auto,
+                        Ok("plan") => Mode::Plans,
+                        _ => Mode::Asks,
+                    }
+                }
             }),
             // A test writes down which conversation runs in another terminal.
             runs_now: Box::new({

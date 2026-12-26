@@ -70,6 +70,15 @@ pub(super) fn worktree_layout(folder: &Path) -> Option<WorktreeLayout> {
     })
 }
 
+/// The root of the checkout that holds `folder`; `None` outside a repository.
+pub(super) fn root_of(folder: &Path) -> Option<PathBuf> {
+    let output = git(folder, &["rev-parse", "--show-toplevel"])?;
+    let root = String::from_utf8(output.stdout)
+        .ok()
+        .filter(|_| output.code == Some(0))?;
+    Some(PathBuf::from(root.trim_end_matches('\n'))).filter(|root| root.is_absolute())
+}
+
 /// Asked in the folder whose Local file Claude Code reads.
 pub(super) fn local_file_git(local_checkout: &Path) -> Option<LocalFileGit> {
     let listed = git(local_checkout, &["ls-files", "--", LOCAL_SETTINGS_PATHSPEC])?;

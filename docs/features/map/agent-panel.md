@@ -107,7 +107,10 @@ no longer has says so in the list and offers a new one. Chats from before the te
 earlier chat is there for as long as the undo store keeps it (14 days).
 
 An answer that Atlas's own end cut off says so. A chat cleared in its terminal goes on as a second one in the list,
-and the first can be opened again. A chat whose agent was planning goes on in plan mode. One that Claude Code's own
+and the first can be opened again. A chat whose agent was planning goes on in plan mode. Claude Code brings that
+mode back by itself, so where the person picked their own settings Atlas names the mode those settings give in that
+folder, and the asking one where they name none or cannot be read. Where their own is plan, the picker says plan
+again once Claude Code reports it. One that Claude Code's own
 session list has open in another terminal says so when a message is sent, and **Go on here anyway** lets the next
 one go; where that list tells nothing, nothing is said. A chat of a job is offered by that job alone. Removing the
 folder from Atlas removes its list of past chats; the sessions stay with Claude Code. A chat whose line could not be
@@ -332,6 +335,9 @@ with the command and **Stop**, which ends the command and keeps the
 conversation. The question above names the command too. Commands are named by
 the agent's own calls in that conversation; one that no call matches is only
 said to run. One that is over a second after the agent came to rest is not named.
+
+Stop on a question of the agent refuses it, waits up to three seconds for its menu to leave the terminal, and then
+stops the turn. A menu that the person opened there still holds a Stop back at once.
 
 A folder has one agent. When a dock of another screen opens while a
 conversation of the same folder still writes its answer out of sight, or rests

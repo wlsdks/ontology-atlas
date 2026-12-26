@@ -62,7 +62,7 @@ A new path, or any value, needs a record.
 
 ## Reading agent settings from every scope
 
-The fourth, for Harness only:
+The fourth, for Harness, and for the mode of a chat that leaves planning:
 
 | | |
 |---|---|
@@ -70,9 +70,10 @@ The fourth, for Harness only:
 | Returned | per hook, at most 500 per file: an event name from the tool's documented list, matcher, type, and for a `command` hook its command, timeout and `async`; per file: its path, shown without control, bidirectional or format characters, and its on-disk path for Copy path only when that has no control character; status, size, modified time, `disableAllHooks` (also resolved per settings folder), `allowManagedHooksOnly`, permission-rule counts, how many hooks past 500 and how many undocumented event keys; for `config.toml` documented event names only; whether Git tracks or ignores the Local file; for Guardrails, from Claude files only: `permissions.defaultMode`, `disableAutoMode`, `skipDangerousModePermissionPrompt`, `sandbox.autoAllowBashIfSandboxed`, `sandbox.enabled`, `enableAllProjectMcpServers` and `crossSessionInbound` per file, each resolved per settings folder with its source, and the count that skips asking |
 | Never returned | `env`, `apiKeyHelper` or any other key; an `http` hook's address or headers; a `prompt` or `agent` hook's text; permission-rule text; an undocumented event key or any `[hooks.state]` header; a parse error; an unknown value of a named field past 64 characters, or its control, bidirectional or format characters, or any content of a value of another JSON type; `~/.claude/.credentials.json`, `~/.codex/auth.json` or any other file |
 | How | fixed names, never a path the page sends; one folder listing only, of the fixed terminal-profile root (`machine-calls/src/terminal_profiles.rs`): its entries' `home` folders checked without following a link, at most 16 kept, sorted, the rest counted; every component below the home, repository, system or settings folder opened without following a link, folders opened only to search them (`O_SEARCH`, `O_PATH`); a regular file of at most 1 MiB parsed into allow-listed structs; a picked file inside a Git work tree refused unless it is that repository's own settings file |
+| Of a chat | the mode alone, as `harness_scopes/start_mode.rs` resolves it for the `--permission-mode` of Claude Code; also the Local file at the repository's root, and `settings.json` in the settings folder that keeps the chat's file, its last link followed |
 | Direction | read only |
 | Gate | `no_planted_value_leaves_any_reader_result` and the `harness_scopes` tests over `tests/fixtures/harness-scope-files.json` and `tests/fixtures/harness-skip-asking.json` |
-| Record | `4923bef1` |
+| Record | `4923bef1`; of a chat `ddfca6fc` |
 
 The Local settings file stays in `DENIED_NAMES` for the second exception's
 text reads; only this reader and the twenty-third's open it. A new path, or any

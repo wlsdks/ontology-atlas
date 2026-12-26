@@ -29,7 +29,9 @@ pub(super) fn ruled_call(run: &RuledWords<'_>) -> Option<String> {
     let mut call = format!("'/usr/bin/env' 'codex'{}", run.starts);
     call.push_str(match (run.limit, run.mode) {
         (TurnLimit::ReadsOnly, _) | (_, Mode::Plans) => READS_ONLY,
-        (TurnLimit::AsksEachWrite, _) | (_, Mode::Asks) => ASKS_THE_PERSON,
+        // Codex has no mode of the last two, so each asks.
+        (TurnLimit::AsksEachWrite, _)
+        | (_, Mode::Asks | Mode::DeniesWhatWouldAsk | Mode::BypassesPermissions) => ASKS_THE_PERSON,
         (TurnLimit::Follows, Mode::ThePersons) => "",
         (TurnLimit::Follows, Mode::AcceptsEdits) => ACCEPTS_EDITS,
         (TurnLimit::Follows, Mode::Auto) => " --approve-for-me",
