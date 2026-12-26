@@ -8,10 +8,9 @@
 //! fit, makes the report [`Whole::No`].
 
 use atlas_contract::wire;
-use secret_text::MASK;
 
 use crate::branch_name::in_one_line;
-use crate::masked_words::{lines_without_secrets, without_secrets};
+use crate::masked_words::masked;
 use crate::what_came::ReportAsked;
 
 /// What Atlas adds to the first message of a task, as the box shows it.
@@ -44,7 +43,7 @@ pub(crate) fn length_of_request(message: &str, asked: ReportAsked) -> usize {
 const MOST_KEPT: usize = 2_000;
 const LONGEST_LINE: usize = 300;
 /// How much of the end of a message is looked through for a report, and of its beginning for its words.
-const READ_BYTES: usize = 64 * 1024;
+const READ_BYTES: usize = 32 * 1024;
 /// A command of Claude Code, such as `/review`, would take what stands behind it for its own.
 const COMMAND: char = '/';
 const BETWEEN: &str = "\n\n";
@@ -136,7 +135,13 @@ impl Heading {
 
     /// The heading `line` is, with what stands behind its colon.
     fn read(line: &str) -> Option<(Self, &str)> {
+        /// Set in by more, Markdown takes it for code, as an example is.
+        const MOST_BLANKS: usize = 3;
         let marks = |letter: char| matches!(letter, '*' | '_');
+        let blanks = line.len() - line.trim_start().len();
+        if blanks > MOST_BLANKS || line.starts_with('\t') {
+            return None;
+        }
         let line = line.trim_start().trim_start_matches('#').trim_start();
         // A star with a space behind it is the mark of a list.
         let line = line.trim_start_matches(marks);
@@ -209,11 +214,8 @@ fn end_of(message: &str) -> &str {
 fn first_words(message: &str) -> KeptWords {
     let read = message.get(..message.floor_char_boundary(READ_BYTES));
     let mut is_whole = read == Some(message);
-    let masked = lines_without_secrets(read.unwrap_or_default());
-    let lines: Vec<String> = masked
-        .lines()
-        .map(|line| without_secrets(line).trim_end().to_owned())
-        .collect();
+    let masked = masked(read.unwrap_or_default());
+    let lines: Vec<&str> = masked.lines().map(str::trim_end).collect();
     let masked = lines.join("\n");
     let text = cut_to(masked.trim(), MOST_KEPT);
     is_whole &= text == masked.trim();
@@ -241,6 +243,29 @@ fn cut_to(text: &str, most: usize) -> String {
     format!("{}{CUT}", kept.trim_end())
 }
 
+/// Masked from one heading to the next, so no name of a secret takes a heading for what it names.
+fn masked_apart(message: &str) -> String {
+    let mut parts = vec![String::new()];
+    for line in message.split_inclusive('\n') {
+        if Heading::read(line).is_some() {
+            parts.push(String::new());
+        }
+        if let Some(part) = parts.last_mut() {
+            part.push_str(line);
+        }
+    }
+    let mut kept = String::with_capacity(message.len());
+    for part in parts {
+        let shown = masked(&part);
+        kept.push_str(&shown);
+        // A mask may have taken the end of the line.
+        if part.ends_with('\n') && !shown.ends_with('\n') {
+            kept.push('\n');
+        }
+    }
+    kept
+}
+
 /// The lines under each heading of one report, in the order it has them.
 struct Blocks {
     under: Vec<(Heading, Vec<Entry>)>,
@@ -255,7 +280,7 @@ struct Entry {
 
 impl Blocks {
     fn last_in(message: &str) -> Option<Self> {
-        let message = lines_without_secrets(message);
+        let message = masked_apart(message);
         let lines = outside_code(&message);
         let headings: Vec<(usize, Heading, &str)> = lines
             .iter()
@@ -307,9 +332,8 @@ impl Blocks {
             .sum();
         let mut lines_of = |heading| -> Vec<String> {
             let lines = self.under(heading).iter().map(|entry| {
-                let masked = without_secrets(&entry.text);
-                let text = cut_to(&masked, LONGEST_LINE);
-                is_whole &= text == masked;
+                let text = cut_to(&entry.text, LONGEST_LINE);
+                is_whole &= text == entry.text;
                 format!("{}{text}\n", entry.mark)
             });
             lines.collect()
@@ -520,15 +544,25 @@ fn names_in(text: &str) -> Vec<Named> {
     names
 }
 
+/// `domains/orders`: a slug, which never leaves the map's folder.
 fn concept_named(name: &str) -> Option<Named> {
     let concept = name.split(['|', '#']).next().unwrap_or_default().trim();
-    let is_name = !concept.is_empty() && !concept.contains(MASK);
-    is_name.then(|| Named::Concept {
+    let is_of_a_slug = |letter: char| letter.is_alphanumeric() || "-_.".contains(letter);
+    let is_slug = concept
+        .split('/')
+        .all(|part| is_open_part(part) && part.chars().all(is_of_a_slug));
+    is_slug.then(|| Named::Concept {
         concept: concept.to_owned(),
     })
 }
 
-/// `src/app.ts`, `app.ts:12`, `./app.ts#L3`; no command, address, call or option.
+/// Of a path: none that is empty, is hidden, or leads out as `..` does.
+fn is_open_part(part: &str) -> bool {
+    !part.is_empty() && !part.starts_with('.')
+}
+
+/// `src/app.ts`, `app.ts:12`, `./app.ts#L3`; no command, address, call or option, no hidden file, as
+/// `.env`, and no path that a shell or the disk would read as another.
 fn file_named(name: &str) -> Option<Named> {
     const LONGEST_ENDING: usize = 5;
     let name = name.strip_prefix("./").unwrap_or(name);
@@ -543,7 +577,7 @@ fn file_named(name: &str) -> Option<Named> {
         Some((path, place)) if is_place(place) => path,
         _ => path,
     };
-    let is_plain = |letter: char| letter.is_alphanumeric() || "/._-+@[]()$~".contains(letter);
+    let is_plain = |letter: char| letter.is_alphanumeric() || "/._-+@[]()~".contains(letter);
     let last = path.rsplit('/').next().unwrap_or_default();
     let has_ending = last.rsplit_once('.').is_some_and(|(_, ending)| {
         (1..=LONGEST_ENDING).contains(&ending.len())
@@ -552,7 +586,7 @@ fn file_named(name: &str) -> Option<Named> {
     });
     let has_folder = path.contains('/');
     let is_in_the_repository =
-        !path.starts_with(['/', '~', '-', '@']) && path.split('/').all(|part| part != "..");
+        !path.starts_with(['~', '-', '@']) && path.split('/').all(is_open_part);
     let is_file = is_in_the_repository && path.chars().all(is_plain) && (has_ending || has_folder);
     is_file.then(|| Named::File {
         path: path.to_owned(),

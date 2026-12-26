@@ -171,6 +171,35 @@ fn a_line_names_its_files_and_concepts_and_nothing_that_only_looks_like_one() {
     assert_eq!(lines[0].names, []);
 }
 
+/// The page offers to open each of these.
+#[test]
+fn a_hidden_file_a_command_and_what_is_no_slug_are_offered_as_nothing() {
+    let read = report(
+        "Did:\n- `.env`, `.git/config`, `src/.env.ts`, `$HOME/.ssh/id_rsa`, `src/$(id)/x.ts`, \
+         `.//etc/passwd`, `src//a.ts`, `src/./a.ts`, `src/`, [[../../etc/passwd]], [[javascript:alert(1)]], \
+         [[/etc/passwd]], [[a//b]], [[a b]], [[.env]]\nLeft out:\n- `src/app/[id]/page.tsx`, [[domains/환불-정책]]",
+    );
+    let Section::Told { lines } = read.did else {
+        panic!("nothing told");
+    };
+    assert_eq!(lines[0].names, []);
+    let Section::Told { lines } = read.left_out else {
+        panic!("nothing told");
+    };
+    let path = "src/app/[id]/page.tsx".into();
+    let concept = "domains/환불-정책".into();
+    assert_eq!(
+        lines[0].names,
+        [Named::File { path }, Named::Concept { concept }]
+    );
+}
+
+#[test]
+fn an_example_that_is_set_in_by_four_spaces_is_no_report() {
+    is_words("The form is\n\n    Did:\n    - x\n    Left out:\n    - y\n\nand I did not use it.");
+    is_words("The form is\n\n\tDid:\n\t- x\n\tLeft out:\n\t- y");
+}
+
 #[test]
 fn a_secret_is_masked_and_costs_its_own_line_alone() {
     let key = "-----BEGIN PRIVATE KEY-----\nMIIabc\ndefgh\n-----END PRIVATE KEY-----";
