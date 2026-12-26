@@ -13,6 +13,9 @@ import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-re
 
 const bridge = vi.hoisted(() => ({
   starts: 0,
+  mayHaveHand: undefined as boolean | undefined,
+  /** The turn that came with each request, null where none did. */
+  handTurns: [] as unknown[],
   vaultServerAsks: undefined as boolean | undefined,
   /** Whether each program was told, as it began, that every write is to ask. */
   asksEveryWrite: [] as Array<boolean | undefined>,
@@ -72,8 +75,9 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
     });
     return 'fetched';
   },
-  startAcpSession: async (runtimeId: string, _cwd: string, options?: { vaultServerAsks?: boolean; asksEveryWrite?: boolean }) => {
+  startAcpSession: async (runtimeId: string, _cwd: string, options?: { vaultServerAsks?: boolean; asksEveryWrite?: boolean; mayHaveHand?: boolean }) => {
     bridge.starts += 1;
+    bridge.mayHaveHand = options?.mayHaveHand;
     bridge.asksEveryWrite.push(options?.asksEveryWrite);
     bridge.vaultServerAsks = options?.vaultServerAsks;
     bridge.tellsModeChanges = runtimeId === 'claude-acp';
@@ -87,9 +91,11 @@ vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
    * The handshake **is answered.** With no answer the session never stands, and then this test
    * measures "is there no response" rather than "did the lock hold".
    */
-  sendAcpLine: async (_id: string, line: string) => {
+  sendAcpLine: async (_id: string, line: string, handTurn?: unknown) => {
     const message = JSON.parse(line) as { id?: number; method?: string; params?: unknown };
     bridge.sent.push(message);
+    if (message.method === 'session/prompt') bridge.handTurns.push(handTurn ?? null);
+    else expect(handTurn).toBeUndefined();
     if (typeof message.id !== 'number') return;
     if (message.method === 'session/prompt' && bridge.holdPrompt) {
       bridge.pendingPrompt = message.id;
@@ -236,6 +242,7 @@ afterEach(async () => {
   cleanup();
   await agentsEnded();
   bridge.starts = 0;
+  bridge.handTurns = [];
   bridge.asksEveryWrite = [];
   bridge.release = null;
   bridge.listener = null;
@@ -2139,6 +2146,31 @@ describe('writes without a card — in-folder Markdown applies unasked once undo
     expect(answerOf(705)).toBeUndefined();
     await act(async () => { result.current.pending?.resolve('reject'); });
     await act(async () => { await result.current.stop(); });
+  });
+
+  it('sends each request of a chat with the hand with how far its turn may go and who wrote it', async () => {
+    const { result } = await startSession({ mayHaveHand: true, turnReadOnly: ({ text }) => text === 'Only look.' });
+    expect(bridge.mayHaveHand).toBe(true);
+    await act(async () => { await result.current.send('Open the calendar.'); });
+    await act(async () => { await result.current.send('Only look.', undefined, 'app'); });
+    expect(bridge.handTurns).toEqual([{ limit: 'follows', by: 'person' }, { limit: 'reads-only', by: 'app' }]);
+  });
+
+  it('says of a turn under Ask before every write that each use is to ask', async () => {
+    writeAskBeforeEveryWrite(true);
+    const { result } = await startSession({ mayHaveHand: true });
+    await act(async () => { await result.current.send('Open the calendar.'); });
+    expect(bridge.handTurns).toEqual([{ limit: 'asks-each-write', by: 'person' }]);
+  });
+
+  it.each([
+    ['whose screen never said it shows the hand', {}],
+    ['whose screen was left before the request went', { mayHaveHand: true, putAway: true }],
+    ['whose request is withheld', { mayHaveHand: true, isHandWithheld: () => true }],
+  ])('sends no turn for the hand in a chat %s', async (_name, options) => {
+    const { result } = await startSession(options);
+    await act(async () => { await result.current.send('Open the calendar.'); });
+    expect(bridge.handTurns).toEqual([null]);
   });
 
   it('brings every write of a read-only turn to a person, past the write rules and the screen\'s own allow', async () => {

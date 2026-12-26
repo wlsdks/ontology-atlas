@@ -3,6 +3,8 @@ import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { AcpPermissionRequest } from '../permissions/permission-request';
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { nextEventId, type AcpEvent, type AcpSessionStatus } from '../conversation/acp-events';
+import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
+import type { HandTurn } from '@/shared/lib/agent-chat/tauri-acp';
 import { withRequestLine } from '@/shared/lib/agent-request/request-line';
 import { investigationPermissionVerified, type InvestigationSendGuard } from '../investigation/guard';
 import type { ReportedPlan } from '../investigation/reported-plan';
@@ -15,7 +17,7 @@ export type RequestAuthor = 'person' | 'app';
 
 /** What a turn needs of whatever runs the agent; `prompt` answers when the turn is over. */
 export interface TurnClient {
-  prompt: (sessionId: string, blocks: Array<{ type: 'text'; text: string }>) => Promise<{ stopReason?: string }>;
+  prompt: (sessionId: string, blocks: Array<{ type: 'text'; text: string }>, handTurn: HandTurn) => Promise<{ stopReason?: string }>;
 }
 
 /** The request did not reach the agent, and whoever wrote it has its words again. A message says why, in the panel. */
@@ -290,7 +292,10 @@ export async function sendTurn(
   active.isPrompted = true;
   onPrompted();
   try {
-    const result = await client.prompt(sessionId, [{ type: 'text', text: withRequestLine(text, shown) }]);
+    const result = await client.prompt(sessionId, [{ type: 'text', text: withRequestLine(text, shown) }], {
+      limit: readOnly || guard ? 'reads-only' : readAskBeforeEveryWrite() ? 'asks-each-write' : 'follows',
+      by: author,
+    });
     // An answered prompt is not the end: where a command ended meanwhile, the agent goes straight on.
     await untilAtRest();
     if (generationRef.current !== generation || activeTurnRef.current?.start !== start) return true;

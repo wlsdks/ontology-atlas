@@ -2,6 +2,7 @@ import { Channel } from '@tauri-apps/api/core';
 import { labelAsItRuns } from '@/shared/lib/agent-activity/agent-display-name';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
+import type { TurnLimit } from '@/shared/contract/task-asks';
 
 /**
  * Tauri IPC bridge for ACP (`src-tauri/crates/agent-hosting/src/acp/`); the Rust code is the source of truth. Outside
@@ -161,11 +162,14 @@ export async function prepareAcpAdapter(
  * from opening it.
  *
  * `asksEveryWrite`: the setting, by which the program is told to ask about what a file lets it do.
+ *
+ * `mayHaveHand`: its chat shows what the agent does in the person's apps and lets them stop it. Only
+ * then may the agent get there, and only by requests sent with a `HandTurn`.
  */
 export async function startAcpSession(
   runtimeId: string,
   cwd: string,
-  { fixId = null, vaultServerAsks = false, asksEveryWrite = false }: { fixId?: string | null; vaultServerAsks?: boolean; asksEveryWrite?: boolean } = {},
+  { fixId = null, vaultServerAsks = false, asksEveryWrite = false, mayHaveHand = false }: { fixId?: string | null; vaultServerAsks?: boolean; asksEveryWrite?: boolean; mayHaveHand?: boolean } = {},
 ): Promise<string | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
@@ -173,7 +177,7 @@ export async function startAcpSession(
   const onEvent = new Channel<AcpStreamEvent>((event) => deliver(stream, event));
   let sessionId: string;
   try {
-    sessionId = await invoke<string>('acp_start', { runtimeId, cwd, fixId, vaultServerAsks, asksEveryWrite, onEvent });
+    sessionId = await invoke<string>('acp_start', { runtimeId, cwd, fixId, vaultServerAsks, asksEveryWrite, mayHaveHand, onEvent });
   } catch (error) {
     closeStream(stream);
     throw error;
@@ -183,19 +187,27 @@ export async function startAcpSession(
   return sessionId;
 }
 
+/** What Rust cannot read in a prompt's line: how far it may go, and whether the person wrote it. */
+export interface HandTurn {
+  limit: TurnLimit;
+  by: 'person' | 'app';
+}
+
 /**
  * Per session, the last send handed to Rust, settled either way. `acp_send` runs off the main
  * thread, where two sends in flight may start in either order, so each waits for the one before.
  */
 const sendQueues = new Map<string, Promise<void>>();
 
-export async function sendAcpLine(sessionId: string, line: string): Promise<void> {
+/** A prompt without `handTurn` opens no turn in which the agent could use the person's apps. */
+export async function sendAcpLine(sessionId: string, line: string, handTurn?: HandTurn): Promise<void> {
   const invoke = nativeInvoke();
   if (!invoke) return;
   const previous = sendQueues.get(sessionId);
+  const said = { sessionId, line, ...(handTurn ? { handTurn } : {}) };
   const sent = previous
-    ? previous.then(() => invoke<void>('acp_send', { sessionId, line }))
-    : invoke<void>('acp_send', { sessionId, line });
+    ? previous.then(() => invoke<void>('acp_send', said))
+    : invoke<void>('acp_send', said);
   const settled = sent.then(
     () => undefined,
     () => undefined,
