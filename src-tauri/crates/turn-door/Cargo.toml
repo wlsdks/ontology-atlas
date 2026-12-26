@@ -17,8 +17,6 @@ doctest = false
 [dependencies]
 # What a turn is held to, which says how far its calls may go.
 agent-talk = { path = "../agent-talk" }
-# A caller that is refused is told in the app's log.
-log = "0.4"
 # The process of the agent, which every caller has to descend from.
 machine-calls = { path = "../machine-calls" }
 serde = { version = "1", features = ["derive"] }
@@ -27,6 +25,8 @@ serde_json = "1.0.157"
 uuid = { version = "1", features = ["serde"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# A caller that is refused is told in the app's log.
+log = "0.4"
 # Waits for a caller and for the door's own end at once; the copy the app already links.
 rustix = { version = "1", default-features = false, features = ["std", "event"] }
 # The folder the sockets lie in, open to this account alone, which goes with the last of them.

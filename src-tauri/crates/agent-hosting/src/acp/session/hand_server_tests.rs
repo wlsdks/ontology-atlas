@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use serde_json::json;
 
 use super::file_naming;
@@ -33,6 +31,7 @@ pub(in crate::acp) use with_a_door::{Chat, turn};
 mod with_a_door {
     use std::io::{BufRead as _, BufReader, Write as _};
     use std::os::unix::net::UnixStream;
+    use std::path::Path;
     use std::sync::mpsc::{Receiver, Sender, channel};
     use std::sync::{Arc, Mutex};
 
@@ -46,7 +45,7 @@ mod with_a_door {
     use uuid::Uuid;
 
     use super::super::{HandServer, HandTurn};
-    use super::{NAME, Path, servers_named};
+    use super::{NAME, servers_named};
     use crate::acp::session::AcpSessions;
     use crate::acp::session::ending::PageGone;
     use crate::acp::session::kept_allows::KeptAllows;
