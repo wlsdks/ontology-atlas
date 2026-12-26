@@ -104,11 +104,10 @@ test("the View menu holds a folded chip's row and no other, fits the smallest wi
   await openMap(page, "en", "larger");
   await page.getByTestId("topology-index-row").nth(1).click();
   await expect(page.getByTestId("topology-trail-chip-trigger")).toBeAttached();
-  await page.keyboard.press("Escape");
   const menu = page.getByTestId("topology-view-3d-menu");
   const folded = [];
-  // The smallest window folds the history only beside an agent's chip; a narrower one needs none.
-  for (const width of [1440, 1280, 1000]) {
+  // The concept stays open: beside its panel a window of the smallest width folds the history too.
+  for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 720 });
     await toolbarStill(page);
     await page.getByTestId("topology-view-3d").click();
@@ -120,7 +119,7 @@ test("the View menu holds a folded chip's row and no other, fits the smallest wi
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
   }
-  expect(folded, "both cases were seen").toEqual([false, expect.any(Boolean), true]);
+  expect(folded, "both cases were seen").toEqual([false, true, true]);
   await page.getByTestId("topology-view-3d").click();
   await expect(menu).toBeVisible();
   expect((await menu.boundingBox())!.y + (await menu.boundingBox())!.height).toBeLessThanOrEqual(720);
