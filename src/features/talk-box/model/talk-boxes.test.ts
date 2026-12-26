@@ -29,7 +29,7 @@ function scene(first: Partial<Heard> = {}) {
   return {
     boxes, held, sent, sends, stops,
     now: () => boxes.read('task'),
-    follow: () => boxes.follow('task', source),
+    follow: (terminal = 'a') => boxes.follow('task', terminal, source),
     tell(change: Partial<Heard>) { talk = { ...talk, ...change }; listeners.forEach((listener) => listener()); },
     write: (text: string) => boxes.write('task', text),
     send: (terminal = 'a') => boxes.send('task', terminal),
@@ -200,6 +200,31 @@ it('asks for one stop at a time and says why one was not made', async () => {
   at.stops[1]!({ kind: 'unknown' });
   await second;
   expect(at.now().notice).toEqual({ is: 'stop-not-told' });
+});
+
+it('says of a message that may stand in a terminal only while the task has that terminal', async () => {
+  const at = scene();
+  const leave = at.follow();
+  at.write('Fix it');
+  const answer = at.send();
+  leave();
+  at.follow('b');
+  at.sends[0]!({ kind: 'not-entered', why: 'person-typed' });
+  await answer;
+  expect(at.now()).toMatchObject({ draft: '', left: { text: 'Fix it', isGone: true } });
+  expect(at.held.get('task')).toBe(false);
+});
+
+it('shows no message on its way that the terminal before took', async () => {
+  const at = scene();
+  const leave = at.follow();
+  at.write('Fix it');
+  const answer = at.send();
+  leave();
+  at.follow('b');
+  at.sends[0]!({ kind: 'entered' });
+  await answer;
+  expect(at.now()).toMatchObject({ draft: '', outgoing: null, left: null });
 });
 
 it('says which box holds words that end with the app, the ones left in the terminal too', async () => {

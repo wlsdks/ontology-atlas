@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { askOf, openAsking } from "./work-asks-fixture";
+import { askOf, openAsking, tapOnFocus } from "./work-asks-fixture";
 import { answersEnd, askNow, askWent, bridgeCalls, failOnConsoleNoise } from "./work-status-bridge";
 import { FOLD_RESULT, LEAVE_TERMINAL } from "./system-keys";
 
@@ -103,6 +103,23 @@ for (const { width, height } of WINDOWS) {
 
 test.describe("a request", () => {
   failOnConsoleNoise();
+
+  test("gives the agent no second tap of the key that answered, nor one still held, and every later press", async ({ page }) => {
+    await openAsking(page, { ...WINDOWS[0]!, asks: [askOf("command")] });
+    await stood(page);
+    await page.getByTestId("work-ask-reason").fill("Use Chromium 2");
+    await tapOnFocus(terminal(page), { Enter: 13, Escape: 27 });
+    await page.keyboard.down("2");
+    await page.getByTestId("work-ask-reason").press("Enter");
+    await expect(terminal(page)).toBeFocused();
+    await page.keyboard.down("2");
+    await stood(page);
+    await page.keyboard.up("2");
+    expect(await typed(page)).toBe("");
+    await page.keyboard.press("2");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => typed(page)).toBe("2\r");
+  });
 
   test("keeps half-written words over another screen, and says so when it went on in the terminal", async ({ page }) => {
     await openAsking(page, { ...WINDOWS[0]!, asks: [askOf("command")] });

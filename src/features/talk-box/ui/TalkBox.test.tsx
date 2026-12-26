@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { TalkView } from '@/shared/contract/task-asks';
+
+import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
 
 import failures from '../../../../messages/en/failures.json';
 import talkBox from '../../../../messages/en/talkBox.json';
@@ -17,7 +19,8 @@ type View = Pick<TalkView, 'stands' | 'stopping' | 'sending'>;
 
 function Shown({ box, view, isAsked }: { box: TalkBoxHandle; view: View; isAsked: boolean }) {
   const [inputRef, panelRef] = [useRef<HTMLTextAreaElement>(null), useRef<HTMLDivElement>(null)];
-  return <div ref={panelRef}><MessagesUnderWay box={box} view={view} /><TalkBox box={box} view={view} isAsked={isAsked} inputRef={inputRef} panelRef={panelRef} /></div>;
+  const [strayKey] = useState(createStrayKey);
+  return <div ref={panelRef}><MessagesUnderWay box={box} view={view} /><TalkBox box={box} view={view} isAsked={isAsked} inputRef={inputRef} panelRef={panelRef} strayKey={strayKey} /></div>;
 }
 
 function show(state: Partial<TalkBoxState> = {}, view: Partial<View> = {}, isAsked = false) {

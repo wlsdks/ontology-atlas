@@ -21,6 +21,8 @@ export interface DeskParts<Shown extends DeskTerminal> {
   runsProgram: (terminal: string) => Promise<boolean | null>;
   now: () => number;
   newId: () => string;
+  /** The task is off the list for good, and what else was kept for it can go. */
+  onForgotten?: (task: string) => void;
 }
 
 /** The list's order, and the repository it was read for. */
@@ -174,7 +176,7 @@ export const stageContinues = (task: StartedTask): boolean => hasEnded(task) && 
  * The started tasks and their terminals as this page holds them. It lives beside the page, so leaving the
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
-export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId }: DeskParts<Shown>) {
+export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, onForgotten }: DeskParts<Shown>) {
   let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
@@ -272,7 +274,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
 
   /** One press after another, so a task put back at once does not lose its line to the press before. */
   let moving: Promise<unknown> = Promise.resolve();
-  async function move(id: string, ask: (task: string) => Promise<Told<null>>) {
+  async function move(id: string, ask: (task: string) => Promise<Told<null>>): Promise<Told<null>> {
     const press = () => ask(id);
     // One that failed holds up none after it; its own caller hears of it.
     const turn = moving.then(press, press);
@@ -283,9 +285,13 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       set({ takenOffAtMs, refusal: { task: id, why: told.why } });
     }
     await refresh();
+    return told;
   }
-  /** Rust forgets the task; from here on nothing puts it back. */
-  const forget = (id: string) => move(id, link.takeOff);
+  /** Rust forgets the task; from here on nothing puts it back. It may refuse, and the task is listed again. */
+  async function forget(id: string) {
+    const told = await move(id, link.takeOff);
+    if (told.is === 'done') onForgotten?.(id);
+  }
 
   async function closeTerminal(id: string) {
     const terminal = state.tasks?.flatMap((task) => task.terminals).find((listed) => listed.id === id);

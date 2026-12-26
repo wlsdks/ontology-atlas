@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { TalkLine } from "../../src/shared/contract/task-asks";
 
-import { askOf } from "./work-asks-fixture";
+import { askOf, tapOnFocus } from "./work-asks-fixture";
 import { AGENT_TERMINAL, answeredTalk, openAskOf, openTalk, person, PICTURES, SAID, shopTalk, step, stepBody, teller, words } from "./work-talk-fixture";
 import { FIVE } from "./monitor-sessions-fixture";
 import { askNow, bridgeCalls, failOnConsoleNoise, notDone, standsNow, talkEnds } from "./work-status-bridge";
@@ -404,6 +404,51 @@ test("leaves a command to the terminal, where it stands to be entered", async ({
   await page.keyboard.press("Meta+j");
   await expect(box(page)).toHaveValue("");
   await expect(underWay(page)).toHaveCount(0);
+});
+
+test("runs no command left in the terminal by the Enter that sent it, and does by the next one", async ({ page }) => {
+  await openTalk(page, { talk: answeredTalk("en") });
+  await talkEnds(page, { send: { kind: "done", did: { kind: "typed-only" } } });
+  await box(page).fill("/model");
+  await tapOnFocus(terminal(page), { Enter: 13 });
+  await page.keyboard.down("Enter");
+  await expect(terminal(page)).toBeFocused();
+  await stood(page);
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  expect(await calls(page, "terminal_write"), "a second tap and a held key").toBe(0);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => calls(page, "terminal_write")).toBe(1);
+  await page.keyboard.press("Meta+j");
+  await expect(box(page)).toBeFocused();
+  await page.keyboard.press("Meta+j");
+  await expect(terminal(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => calls(page, "terminal_write"), "whoever turned to it means it at once").toBe(2);
+});
+
+test("sends no draft and stops no turn by a second tap of the key that answered", async ({ page }) => {
+  const now = shopTalk("en");
+  await openTalk(page, { talk: now });
+  const tell = teller(page, now);
+  await box(page).fill("And the footer.");
+  const ask = askOf("command");
+  await askNow(page, ask);
+  await stood(page);
+  const reason = talk(page).getByTestId("work-ask-reason");
+  await reason.fill("Use Chromium");
+  await tapOnFocus(box(page), { Enter: 13, Escape: 27 });
+  await reason.press("Enter");
+  await expect(box(page)).toBeFocused();
+  await page.keyboard.type(" Now.");
+  await stood(page);
+  expect([(await sent(page)).length, (await bridgeCalls(page)).stops.length]).toEqual([0, 0]);
+  await expect(box(page)).toHaveValue("And the footer. Now.");
+  await tell({ kind: "stands", stands: "works" });
+  await box(page).press("Enter");
+  await expect.poll(async () => (await sent(page)).length).toBe(1);
+  await box(page).press("Escape");
+  await expect.poll(async () => (await bridgeCalls(page)).stops.length).toBe(1);
 });
 
 test("keeps a draft with its task through another task, another screen and the terminal", async ({ page }) => {
