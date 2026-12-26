@@ -43,7 +43,11 @@ fn a_message_goes_to_the_agent_of_its_terminal_once_and_the_log_says_no_word_of_
     let stopped = act(&acts, "talk_stop", &json!({ "terminal": desk.terminal() }));
     assert_eq!(one(&stopped.unwrap()), "done");
     until("the stop", || standing(&desk)["stands"] == "stopped");
-    assert!(standing(&desk)["turnEndedAt"].is_string(), "{}", standing(&desk));
+    assert!(
+        standing(&desk)["turnEndedAt"].is_string(),
+        "{}",
+        standing(&desk)
+    );
     assert!(!standing(&desk).to_string().contains("s3cret"));
 
     let logs = fs::read_dir(desk.log()).unwrap();

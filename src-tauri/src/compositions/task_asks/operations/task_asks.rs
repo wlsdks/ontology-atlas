@@ -123,7 +123,7 @@ impl AgentStanding {
 
 impl Operation for TaskAsks {
     const NAME: &'static str = "task_asks";
-    const SUMMARY: &'static str = 
+    const SUMMARY: &'static str =
         "What the agent of each started task asks the person now, and how each stands.";
 }
 

@@ -6,7 +6,8 @@
 //! what it asks from Atlas or on the terminal ([`Terminals::answer`]).
 //!
 //! Nothing a program draws or a person types is logged or written to a file: a terminal's last
-//! output is held in memory only, and read only as terminal control sequences
+//! output is held in memory only, and read as terminal control sequences and, to send
+//! a message or a stop, for where the input line is and what stands in it (`talk::drawn_line`)
 //! (`.claude/rules/surface-exceptions-workshop.md`, the thirteenth exception).
 //!
 //! macOS and Linux: elsewhere every call answers [`Refusal::NotSupportedHere`].
