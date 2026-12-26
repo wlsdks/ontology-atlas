@@ -390,6 +390,20 @@ describe('ending and taking off', () => {
     expect(link.takeOff).toHaveBeenCalledExactlyOnceWith(startedTask.id);
   });
 
+  it('tells that a task is forgotten once Rust forgot it, also as the screen is left, and not where it stays', async () => {
+    const takeOff = vi.fn<StartedWorkLink['takeOff']>(async () => ({ is: 'refused', why: { is: 'busy' } }));
+    const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: [{ ...startedTask, terminals: [] }] }), takeOff });
+    const onForgotten = vi.fn();
+    const desk = createWorkDesk({ link, open: vi.fn(), end: vi.fn(), runsProgram: vi.fn(), now: () => 0, newId: () => 'box', onForgotten });
+    await desk.forget(startedTask.id);
+    expect(onForgotten).not.toHaveBeenCalled();
+    takeOff.mockResolvedValue({ is: 'done', value: null });
+    await desk.takeOff(startedTask.id);
+    expect(onForgotten).not.toHaveBeenCalled();
+    await desk.leave();
+    expect(onForgotten).toHaveBeenCalledExactlyOnceWith(startedTask.id);
+  });
+
   it('still says why a task stayed on the list once that task is opened', async () => {
     const why = { is: 'lineStays', reason: 'read-only' } as const;
     const { desk } = deskOver([startedTask], { takeOff: vi.fn(async () => ({ is: 'refused', why }) as const) });
