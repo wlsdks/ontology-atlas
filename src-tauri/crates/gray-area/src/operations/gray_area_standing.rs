@@ -58,8 +58,7 @@ impl From<ToldBasis> for EvidenceBasis {
 
 impl Operation for GrayAreaStanding {
     const NAME: &'static str = "gray_area_standing";
-    const SUMMARY: &'static str =
-        "Whether the documents and the code are still what a check read.";
+    const SUMMARY: &'static str = "Whether the documents and the code are still what a check read.";
 }
 
 impl Fetch for GrayAreaStanding {
