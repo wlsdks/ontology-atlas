@@ -626,7 +626,7 @@ pub fn run() {
                 install_native_tray(app)?;
             }
             #[cfg(target_os = "macos")]
-            if (!stays_out_of_sight() || starts_without_a_window())
+            if (!stays_out_of_sight() || app_shell::webview_verify::is_measured_at_rest())
                 && let Ok(data_folder) = app.path().app_data_dir()
             {
                 app_shell::control_tower::watch_from_now_on(
@@ -690,6 +690,7 @@ pub fn run() {
                     &window,
                     vault::launch::grant_launch_vault_root,
                 );
+                app_shell::webview_verify::close_if_measured(&window);
             }
 
             Ok(())

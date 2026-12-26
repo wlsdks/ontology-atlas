@@ -165,7 +165,7 @@ the plan, the ledger, the branch and the agent's own session id.
 | | Outside agent | Conversation today | After S16 to S18 (engine in the app) | After S22 (attempts resume) | After S20, S21 (keeper) |
 |---|---|---|---|---|---|
 | Page reload | runs on | an idle or waiting agent is ended (S02), and the conversation is lost | **survives**: the card is still open | survives | survives |
-| Last window closed | runs on | ends (`lib.rs:728`) | ends, after the quit question (core spec 7.7) | cut; a run resumes at the next start | the question becomes "keep or end" (core spec 7.9) |
+| Last window closed | runs on | on a Mac a turn at work goes on in the hidden page (`closed_window.rs`); elsewhere it ends | ends, after the quit question (core spec 7.7) | cut; a run resumes at the next start | the question becomes "keep or end" (core spec 7.9) |
 | Quit | runs on | ends; one still starting is refused, ended by its own start, and waited for (3 s in all) | ends | cut; resumes | survives |
 | Crash | runs on | ends; its children may be left | ends; leftovers are offered by the existing cleanup | cut; resumes | survives; reads continue from the first unacknowledged line |
 | Update (M9: 73 release tags in 30 days) | runs on | ends | ends; the offer names how many | cut; resumes | survives; the old keeper serves until its agent ends |

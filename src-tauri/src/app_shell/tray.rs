@@ -17,6 +17,7 @@ use tower_watch::Standing;
 
 use self::lines::{Item, Line, Picture, Press};
 use self::words::Language;
+use super::closed_window::Kept;
 use super::deep_link::{OwnPage, keep_own_page};
 use super::quit::ask_to_quit;
 use super::window::show_main_window;
@@ -127,14 +128,24 @@ pub(super) fn when_pointed_at(app: &AppHandle, tell: impl Fn() + Send + Sync + '
 }
 
 /// Says under the item, once, that Atlas stays. On the main thread.
-pub(super) fn says_that_atlas_stays(app: &AppHandle) {
+/// `true` when it stands there, and when there was nothing to say.
+pub(super) fn says_what_stays(app: &AppHandle, is_first: bool, kept: Kept) -> bool {
     let locale = native_tray_locale(&preferred_languages(), &APP_LOCALES);
-    let text = words::Phrase::Stays.say(Language::of(locale));
-    if let Some(tray) = app.tray_by_id(NATIVE_TRAY_ID)
-        && let Err(error) = one_line::shows(app, &tray, text)
-    {
-        log::warn!("menu bar: it was not said that Atlas stays: {error}");
-    }
+    let Some(text) = words::at_closing(is_first, kept, Language::of(locale)) else {
+        return true;
+    };
+    let stands = if is_first {
+        one_line::READ_TWICE
+    } else {
+        one_line::GLANCED_AT
+    };
+    let Some(tray) = app.tray_by_id(NATIVE_TRAY_ID) else {
+        return false;
+    };
+    one_line::shows(app, &tray, text, stands).unwrap_or_else(|error| {
+        log::warn!("menu bar: it was not said what stays: {error}");
+        false
+    })
 }
 
 /// Draws it, on the main thread. `false` while its menu stands open: one that is replaced closes under

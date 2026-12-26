@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isListedWikiPage, type LibrarySourceRow } from "@/entities/docs-vault";
 import { useLocalVault, useVaultSessionIdentityScope, VaultConflictError } from "@/entities/vault-session";
+import { holdPage } from "@/shared/lib/desktop-shell/closed-window";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
 import type { TurnErrorCode } from "@/shared/lib/llm-connection/agent-turn-protocol";
 
@@ -121,6 +122,12 @@ export function useLocalCompile({
   }, []);
 
   useEffect(() => () => stop(), [stop, vaultRoot, vaultSessionScope]);
+
+  const isUnderWay = status === "running" || status === "waiting" || status === "applying";
+  useEffect(() => {
+    holdPage("local-compile", isUnderWay);
+    return () => holdPage("local-compile", false);
+  }, [isUnderWay]);
 
   const run = useCallback(
     async (brief: string, named?: readonly string[]) => {

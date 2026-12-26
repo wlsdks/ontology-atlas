@@ -4,9 +4,10 @@
 // Usage: pnpm perf:app-open -- --files=2000 --files=20000 --shape=key [--vault=<dir>] [--walk=map]
 //          [--walk=library] [--walk=search] [--vmmap] [--visible [--shots]] [--check] [--build] [--cap=<s>] [--settle=<s>]
 //          [--idle=<s>] [--clean]
-//        pnpm perf:app-open -- --rest[=<s>] [--settle=<s>] [--check]
-// `--rest` opens no folder on screen: it starts the app with no window and one granted folder, leaves it
-// alone for 3 minutes (`--settle`) and reads what it costs over the next 10 (lib/at-rest.mjs).
+//        pnpm perf:app-open -- --rest[=<s>] [--closed] [--settle=<s>] [--check]
+// `--rest` starts the app with no window and one granted folder, or with `--closed` opens the folder and
+// closes the window, leaves it alone for 3 minutes (`--settle`) and reads what it costs over the next 10
+// (lib/at-rest.mjs).
 // `--vault=<dir>` also opens a copy of an existing folder (this repository's `docs/ontology`); alone,
 // it is the only folder opened.
 // The app is built beside the installed one (lib/perf-app.mjs: identifier
@@ -35,7 +36,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
-import { AT_REST_ENV, ensureReader, openApp, readAtRest } from './lib/at-rest.mjs';
+import { measureAtRest } from './lib/at-rest.mjs';
 import { printBudgetTable } from './lib/budgets.mjs';
 import { childrenOf, footprintCategories, footprints, MACOS_TOOL, processName, vmmapRegions, webkitHelpers } from './lib/macos-memory.mjs';
 import { ensurePerfApp, OUT_OF_SIGHT_ENV, PERF_APP_IDENTIFIER, runsOutOfSight, unregisterPerfApp } from './lib/perf-app.mjs';
@@ -66,6 +67,7 @@ if (!Number.isFinite(IDLE_S) || IDLE_S < 0) throw new Error(`--idle must be a nu
 /** Seconds the app is read at rest, or null for a run that opens folders. */
 const REST_S = options.extra.rest === undefined ? null : options.extra.rest === true ? 600 : Number(options.extra.rest);
 if (REST_S !== null && !(REST_S >= 10)) throw new Error(`--rest must be at least 10 seconds, got ${options.extra.rest}`);
+if (options.extra.closed && REST_S === null) throw new Error('--closed goes with --rest');
 const REST_SETTLE_S = process.argv.some((arg) => arg.startsWith('--settle=')) ? options.settleS : 180;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 mkdirSync(RUNS, { recursive: true });
@@ -108,7 +110,7 @@ for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]
 let broken = 0;
 const missingMarks = [];
 try {
-  if (REST_S !== null) broken += await measureAtRest(options.vaults.length ? prepareFolderVault(options.vaults[0]) : prepareVault(options.files[0], options.shapes[0]));
+  if (REST_S !== null) broken += await rest(options.vaults.length ? prepareFolderVault(options.vaults[0]) : prepareVault(options.files[0], options.shapes[0]));
   else for (const folder of options.vaults) broken += await measure(prepareFolderVault(folder));
   if (REST_S === null) for (const shape of options.shapes) for (const files of options.files) broken += await measure(prepareVault(files, shape));
 } finally {
@@ -165,30 +167,20 @@ function grant(folders) {
   writeFileSync(GRANTS, JSON.stringify(folders.map((folder) => realpathSync(folder))));
 }
 
-async function measureAtRest(vault) {
-  const { shape, files } = vault;
-  const reader = ensureReader();
-  console.log(`\n## At rest: no window, ${files.toLocaleString('en-US')} files granted · ${REST_SETTLE_S} s to settle, ${REST_S} s read`);
-  grant([vault.dir]);
-  // As the page would have left it: the person lets the session list be read.
-  writeFileSync(join(GRANTS, '..', 'session-list.json'), JSON.stringify({ format: 1, isRead: true }));
-  child = await openApp({ ...app, env: { HOME, ONTOLOGY_ATLAS_VERIFY_WEBVIEW: '1', [OUT_OF_SIGHT_ENV]: '1', [AT_REST_ENV]: '1' } });
-  const rest = await readAtRest({ reader, child, restS: REST_SETTLE_S, measureS: REST_S });
-  await quit();
-  const over = printBudgetTable({
-    command: 'perf:app-open',
-    shape,
-    files,
-    measured: {
-      'rest-processes': { value: rest.processes, note: rest.webkit.length ? `WebKit runs: ${rest.webkit.join(', ')}` : null },
-      'rest-footprint': rest.mb,
-      'rest-cpu': rest.cpuPercent,
-      'rest-wakeups': rest.wakeupsASecond,
+async function rest(vault) {
+  const over = await measureAtRest({
+    app,
+    identifier: PERF_APP_IDENTIFIER,
+    home: HOME,
+    vault,
+    state: options.extra.closed ? 'closed' : 'never-opened',
+    settleS: REST_SETTLE_S,
+    measureS: REST_S,
+    started: (running) => {
+      child = running;
     },
-    only: (row) => row.walk === 'rest',
   });
-  console.log(`\nRead over ${rest.seconds.toFixed(0)} s: ${rest.mb.toFixed(1)} MB at most, ${rest.cpuPercent.toFixed(4)}% of a core (${rest.childrenCpuPercent.toFixed(4)}% of it by programs that ended), ${rest.wakeupsASecond.toFixed(2)} wakeups a second; load ${loadavg()[0].toFixed(1)}.`);
-  console.log('The menu bar icon is not made in this run; it added 3.4 MB when it was read by itself.');
+  await quit();
   return over.length;
 }
 
