@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use agent_undo::{AgentWindow, BeforeIt, CallSpan, UndoStore, Until};
+use agent_undo::{AgentWindow, BeforeIt, CallSpan, UndoStore};
 pub use agent_undo::{CallWrites, Leaves, TextThere, text_there};
 use granted_vault::begin_turn;
 
@@ -123,17 +123,15 @@ impl TurnKeeper {
         self.calls.never_ran(call);
     }
 
-    pub fn ended(&mut self, call: &str) {
+    /// `at` is when its end was reported, which may be heard late.
+    pub fn ended(&mut self, call: &str, at: SystemTime) {
         let Some(open) = &mut self.open else {
             return;
         };
-        let Some(mut span) = self.calls.ended(call) else {
+        let Some(span) = self.calls.ended(call, milliseconds(at)) else {
             return;
         };
         let is_read_at_once = self.calls.none_may_run() || open.last_scan <= SLOW_SCAN;
-        if !is_read_at_once {
-            span.until = Until::EndedAt(now_ms());
-        }
         open.ended.push(span);
         if is_read_at_once {
             open.close_group(&self.conversation, &self.calls);

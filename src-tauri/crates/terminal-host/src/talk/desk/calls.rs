@@ -273,7 +273,7 @@ impl Listening {
                     door.limits.call_ended();
                 }
                 if let Some(keeper) = keeper {
-                    keeper.ended(tool.tool_use_id);
+                    keeper.ended(tool.tool_use_id, at);
                 }
             }
             Report::Stop {

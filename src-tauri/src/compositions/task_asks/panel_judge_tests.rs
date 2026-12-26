@@ -202,6 +202,8 @@ impl Talk {
     }
 
     fn saves(&self, name: &str, text: &str) {
+        // Not in the millisecond of what came before it: that is a doubt.
+        std::thread::sleep(std::time::Duration::from_millis(2));
         fs::write(self.desk.vault().join(name), text).unwrap();
         // Past the step of the disk's clock that is allowed for.
         std::thread::sleep(std::time::Duration::from_millis(60));
