@@ -219,6 +219,28 @@ pub(super) struct Part {
 }
 
 impl Part {
+    /// Where a pointer counts, if not all over it: the ring goes around the button of a card.
+    pub(super) fn takes(&self) -> Option<NSRect> {
+        let button = self.button.as_ref();
+        let button = button.filter(|_| matches!(self.name, Name::Of(..)));
+        button.map(|button| button.frame)
+    }
+
+    /// As it leaves a card: other words stand in its place at once, over its ground.
+    pub(super) fn without_words(&self) -> Self {
+        Self {
+            compass: None,
+            texts: vec![],
+            marks: vec![],
+            press: None,
+            button: self.button.as_ref().map(|button| Text {
+                words: String::new(),
+                ..button.clone()
+            }),
+            ..self.clone()
+        }
+    }
+
     const fn at(name: Name, frame: NSRect, shape: Shape) -> Self {
         Self {
             name,
@@ -392,7 +414,13 @@ struct Writer<'a> {
 impl<'a> Writer<'a> {
     fn two_lined(&self) -> Vec<Part> {
         let waits = self.shown.waits.iter().map(|one| self.session(one));
-        let statement = self.shown.statement.map(|one| self.statement(one));
+        let has_card = |one: &Session| self.setting.cards.of(&one.agent).is_some();
+        let has_card = self.shown.waits.iter().any(has_card);
+        // It would push the foot down under the hand, to say what the card says better.
+        let is_said =
+            |one: &Statement| !(has_card && matches!(one, Statement::Calm | Statement::Reading));
+        let statement = self.shown.statement.filter(is_said);
+        let statement = statement.map(|one| self.statement(one));
         let others = self.shown.others.iter().map(|one| self.session(one));
         waits.chain(statement).chain(others).collect()
     }

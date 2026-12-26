@@ -167,7 +167,7 @@ fn a_card_keeps_its_height_and_its_words_whatever_becomes_of_its_request() {
         (
             Became::TooLate,
             Compass::NothingKnown,
-            false,
+            true,
             Status::TooLate,
             false,
         ),
@@ -244,9 +244,52 @@ fn what_a_command_alone_does_not_say_stands_between_it_and_its_answers() {
             "/tmp/other",
         ]
     );
+    let styles = unusual.texts.iter().map(|text| text.style);
+    let styles: Vec<_> = styles.collect();
+    assert_eq!(styles, [Style::Button, Style::Button, Style::Command]);
     let (_, command) = ends(has(&card, Piece::Box(0)).unwrap().frame);
     let answers = has(&card, Piece::Allow(0)).unwrap().frame.origin.y;
     assert!(command < unusual.frame.origin.y && ends(unusual.frame).1 < answers);
+}
+
+/// The ring around a button is drawn and not pressed.
+#[test]
+fn a_pointer_counts_on_the_drawn_button_alone() {
+    let card = Open::one("ls").row();
+    for piece in [Piece::Allow(0), Piece::Deny(0), Piece::Open] {
+        let part = has(&card, piece).expect("a button");
+        let takes = part.takes().expect("a place");
+        assert_eq!(takes, part.button.as_ref().unwrap().frame);
+        assert!((takes.origin.x - RING_AROUND).abs() < 1e-9);
+        assert!((part.frame.size.height - takes.size.height - 2.0 * RING_AROUND).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn what_leaves_a_card_takes_its_words_with_it_and_answers_nothing() {
+    let card = Open::one("ls").row();
+    let leaves = has(&card, Piece::Allow(0)).unwrap().without_words();
+    assert_eq!(words(&leaves), [""]);
+    assert_eq!(leaves.press, None);
+    let compass = Piece::Compass(Compass::NeedsYou);
+    assert_eq!(has(&card, compass).unwrap().without_words().compass, None);
+}
+
+#[test]
+fn a_card_has_no_word_under_it_that_nobody_waits_or_that_lists_are_read() {
+    use crate::app_shell::tray::rows::Statement;
+    let says = |statement| {
+        let mut open = Open::one("ls").becomes(Became::Sent);
+        open.shown.statement = Some(statement);
+        let parts = open.layout().rows.parts;
+        parts.iter().any(|part| part.name == Name::Statement)
+    };
+    assert!(!says(Statement::Calm) && !says(Statement::Reading));
+    assert!(says(Statement::SwitchedOff) && says(Statement::NoFolder));
+    assert!(says(Statement::Lost {
+        some_wait: false,
+        last_read_at: None,
+    }));
 }
 
 #[test]
@@ -359,7 +402,8 @@ fn every_sentence_fits_beside_its_buttons_in_every_language() {
             Asked::InBackground,
             Asked::OutsideSandboxInBackground,
         ] {
-            fits(line, WIDE);
+            let words = line.in_(language);
+            assert!(width(&words, style_of(line)).ceil() <= WIDE, "{words}");
         }
     }
 }

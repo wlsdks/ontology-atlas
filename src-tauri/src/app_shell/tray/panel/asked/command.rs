@@ -8,7 +8,8 @@ pub(crate) const MOST_ROWS: usize = 12;
 /// More bytes than so many rows can hold, whatever the widths: nothing is measured.
 const LONGEST: usize = 8 * 1024;
 const TAB: usize = 4;
-/// A row that goes on stands this much further in than its line does.
+/// A row that goes on stands this much further in than its line does, and as much again where it begins
+/// inside a word: one broken path never reads as two.
 const FURTHER_IN: usize = 2;
 const DEEPEST: usize = 8;
 
@@ -149,7 +150,8 @@ impl Setting<'_> {
             words: std::mem::take(&mut self.words),
             is_broken,
         });
-        self.left = self.further_in;
+        let inside_word = if is_broken { FURTHER_IN } else { 0 };
+        self.left = self.further_in + columns(inside_word, self.column);
         Some(())
     }
 }

@@ -2,6 +2,7 @@
 //! view and a window whose events come to a closure, words drawn and measured, timers and watches that end
 //! when dropped. All of it runs on the main thread, which each constructor asks a marker for.
 
+use std::cell::Cell;
 use std::ptr::NonNull;
 
 use block2::RcBlock;
@@ -47,6 +48,9 @@ pub(crate) enum Touch {
 pub(crate) struct ViewActs {
     draws: Box<dyn Fn(NSRect)>,
     feels: Box<dyn Fn(Touch)>,
+    /// Where a pointer counts, if not all over the view.
+    takes: Cell<Option<NSRect>>,
+    is_pressed: Cell<bool>,
 }
 
 define_class!(
@@ -74,8 +78,9 @@ define_class!(
         }
 
         #[unsafe(method(mouseEntered:))]
-        fn mouse_entered(&self, _event: &NSEvent) {
-            self.feels(Touch::Over { is_inside: true });
+        fn mouse_entered(&self, event: &NSEvent) {
+            let is_inside = self.holds(event);
+            self.feels(Touch::Over { is_inside });
         }
 
         #[unsafe(method(mouseExited:))]
@@ -84,24 +89,36 @@ define_class!(
         }
 
         #[unsafe(method(mouseMoved:))]
-        fn mouse_moved(&self, _event: &NSEvent) {
-            self.feels(Touch::Over { is_inside: true });
+        fn mouse_moved(&self, event: &NSEvent) {
+            let is_inside = self.holds(event);
+            self.feels(Touch::Over { is_inside });
         }
 
         #[unsafe(method(mouseDown:))]
-        fn mouse_down(&self, _event: &NSEvent) {
+        fn mouse_down(&self, event: &NSEvent) {
+            let is_inside = self.holds(event);
+            self.ivars().is_pressed.set(is_inside);
+            if !is_inside {
+                return;
+            }
             self.feels(Touch::Began);
             self.feels(Touch::Held { is_inside: true });
         }
 
         #[unsafe(method(mouseDragged:))]
         fn mouse_dragged(&self, event: &NSEvent) {
+            if !self.ivars().is_pressed.get() {
+                return;
+            }
             let is_inside = self.holds(event);
             self.feels(Touch::Held { is_inside });
         }
 
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, event: &NSEvent) {
+            if !self.ivars().is_pressed.take() {
+                return;
+            }
             let is_inside = self.holds(event);
             self.feels(Touch::Held { is_inside: false });
             if is_inside {
@@ -165,9 +182,16 @@ impl PartView {
         let this = Self::alloc(mtm).set_ivars(ViewActs {
             draws: Box::new(draws),
             feels: Box::new(feels),
+            takes: Cell::new(None),
+            is_pressed: Cell::new(false),
         });
         // SAFETY: the superclass has this initializer, and its answer is the object itself.
         unsafe { msg_send![super(this), initWithFrame: frame] }
+    }
+
+    /// A pointer counts only there, in the view's own measure.
+    pub(crate) fn takes_in(&self, place: Option<NSRect>) {
+        self.ivars().takes.set(place);
     }
 
     /// The closure may take the view out of its window, so it is held until that ended.
@@ -178,7 +202,8 @@ impl PartView {
 
     fn holds(&self, event: &NSEvent) -> bool {
         let at = self.convertPoint_fromView(event.locationInWindow(), None);
-        let NSRect { origin, size } = self.bounds();
+        let takes = self.ivars().takes.get();
+        let NSRect { origin, size } = takes.unwrap_or_else(|| self.bounds());
         (origin.x..origin.x + size.width).contains(&at.x)
             && (origin.y..origin.y + size.height).contains(&at.y)
     }

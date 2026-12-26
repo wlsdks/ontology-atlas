@@ -141,8 +141,7 @@ impl Stack<'_> {
         let (compass, is_raised, is_settled) = match mood {
             Mood::Waits { .. } => (Compass::NeedsYou, true, false),
             Mood::Quiet => (Compass::Quiet, false, true),
-            Mood::NotKnown => (Compass::NothingKnown, false, true),
-            Mood::InDoubt => (Compass::NothingKnown, true, true),
+            Mood::NotKnown | Mood::InDoubt => (Compass::NothingKnown, true, true),
         };
         let bare = rect(0.0, 0.0, 0.0, 0.0);
         let ground = Shape::Ground { is_raised };
@@ -265,7 +264,7 @@ impl Stack<'_> {
         let mut line = |asked: Asked<'_>, below: &mut f64| {
             let words = writer.asked(asked);
             let place = rect(0.0, *below, WIDE, LINE);
-            texts.push(text(words.clone(), place, Style::Line, Ink::First));
+            texts.push(text(words.clone(), place, style_of(asked), Ink::First));
             *below += LINE;
             words
         };
@@ -423,6 +422,14 @@ impl Stack<'_> {
             button: Some(button),
             ..self.piece(piece, place, Shape::Bare)
         }
+    }
+}
+
+/// What lets a command reach further than the task's own folder stands out.
+const fn style_of(unusual: Asked<'_>) -> Style {
+    match unusual {
+        Asked::InBackground => Style::Line,
+        _ => Style::Button,
     }
 }
 

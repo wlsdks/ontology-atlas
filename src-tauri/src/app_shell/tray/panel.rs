@@ -28,7 +28,7 @@ use tower_watch::Whereabouts;
 pub(super) use self::asked::Earlier;
 use self::asked::{Cards, Sees};
 use self::drawing::{Palette, Wishes};
-use self::ground::{ground, wishes};
+use self::ground::{cuts_corners, ground, wishes};
 use self::guard::Guard;
 use self::keys::{Leads, leads};
 use self::layout::{Area, Group, Layout, Name, Part, Piece, Press, Setting, Shape, WIDTH, rect};
@@ -279,6 +279,8 @@ struct Panel {
     window: Retained<KeyPanel>,
     ground: Vec<Retained<NSView>>,
     rows: Scrolls,
+    /// Holds the rows, so that what is scrolled ends at the panel's own corners.
+    clip: Retained<PartView>,
     unfolded: BTreeMap<Group, Scrolls>,
     foot: Retained<PartView>,
     placed: BTreeMap<Name, Placed>,
@@ -339,7 +341,10 @@ impl Panel {
         let rows = Scrolls::new(mtm);
         let scrolled = Scrolled::watch(mtm, &rows.view, is_scrolled);
         let foot = PartView::new(mtm, NSRect::ZERO, |_| {}, |_| {});
-        whole.addSubview(&rows.view);
+        let clip = PartView::new(mtm, whole.bounds(), |_| {}, |_| {});
+        cuts_corners(&clip);
+        clip.addSubview(&rows.view);
+        whole.addSubview(&clip);
         whole.addSubview(&foot);
         window.setContentView(Some(&whole));
 
@@ -348,6 +353,7 @@ impl Panel {
             window,
             ground,
             rows,
+            clip,
             unfolded: BTreeMap::new(),
             foot,
             placed: BTreeMap::new(),
@@ -468,7 +474,7 @@ impl Panel {
             whole.addSubview_positioned_relativeTo(
                 &view,
                 NSWindowOrderingMode::Below,
-                Some(&self.rows.view),
+                Some(&self.clip),
             );
             self.ground.push(view);
         }
@@ -582,6 +588,8 @@ impl Panel {
                     match slot {
                         // The area they stand in opens over them, so nothing lies under them.
                         Slot::Under(_) => share,
+                        // Its words change at once, and only the ground below them fades.
+                        Slot::InCard if !matches!(part.shape, Shape::Ground { .. }) => 1.0,
                         Slot::Rows | Slot::Foot | Slot::InCard => motion::arrived(share),
                     }
                 });
@@ -589,6 +597,9 @@ impl Panel {
         for (name, (slot, part)) in &before {
             if !after.contains_key(name) && share < 1.0 {
                 let placed = self.has(name, *slot, part);
+                if *slot == Slot::InCard {
+                    placed.becomes(&part.without_words());
+                }
                 let stands_there = |it: Name| after.contains_key(&it);
                 if name.as_it_was().is_some_and(stands_there) {
                     // Its words stand in the other already; two on one line would be read as neither.

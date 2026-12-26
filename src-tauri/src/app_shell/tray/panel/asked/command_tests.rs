@@ -64,8 +64,23 @@ fn a_word_goes_to_the_next_row_whole_and_that_stands_further_in() {
 
 #[test]
 fn a_word_longer_than_a_row_breaks_after_a_sign_and_says_so() {
-    assert_eq!(set("ab/cd/efghijk").unwrap(), ["|0|ab/cd/↵", "|2|efghijk"]);
-    assert_eq!(set("abcdefghijklm").unwrap(), ["|0|abcdefghij↵", "|2|klm"]);
+    assert_eq!(
+        set("ab/cd/efghijk").unwrap(),
+        ["|0|ab/cd/↵", "|4|efghij↵", "|4|k"]
+    );
+    assert_eq!(set("abcdefghijklm").unwrap(), ["|0|abcdefghij↵", "|4|klm"]);
+}
+
+#[test]
+fn one_broken_path_does_not_read_as_two_paths() {
+    assert_eq!(
+        set("rm ab/cd/efghij").unwrap(),
+        ["|0|rm ", "|2|ab/cd/↵", "|4|efghij"]
+    );
+    assert_eq!(
+        set("rm ab/cd/ efghij").unwrap(),
+        ["|0|rm ab/cd/ ", "|2|efghij"]
+    );
 }
 
 #[test]
@@ -83,8 +98,9 @@ fn each_of_several_lines_has_its_number_and_an_empty_one_is_drawn() {
 fn what_takes_more_rows_than_there_are_is_not_set_at_all() {
     assert!(set("a\nb\nc\nd").is_some());
     assert_eq!(set("a\nb\nc\nd\ne"), None);
-    assert!(set(&"x".repeat(34)).is_some());
-    assert_eq!(set(&"x".repeat(35)), None);
+    // Ten letters, and six on each row that begins inside the word.
+    assert!(set(&"x".repeat(28)).is_some());
+    assert_eq!(set(&"x".repeat(29)), None);
     assert_eq!(set(&"x".repeat(LONGEST + 1)), None);
     // What stands far to the right of many spaces is no less there.
     assert_eq!(set(&format!("ls{}; rm -rf /", " ".repeat(60))), None);

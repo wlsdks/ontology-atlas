@@ -68,6 +68,7 @@ impl Placed {
     fn is_told(&self) {
         let look = self.look.borrow();
         let part = &look.part;
+        self.view.takes_in(part.takes());
         let read_as = match (&part.press, part.unfolds) {
             _ if matches!(part.name, Name::Card(_)) => ReadAs::Group,
             (Some(_), Some(is_unfolded)) => ReadAs::Disclosure { is_unfolded },

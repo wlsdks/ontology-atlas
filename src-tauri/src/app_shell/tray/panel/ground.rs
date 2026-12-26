@@ -56,12 +56,25 @@ pub(super) fn ground(
         .collect();
     for view in &views {
         view.setFrame(bounds);
-        view.setAutoresizingMask(
-            NSAutoresizingMaskOptions::ViewWidthSizable
-                | NSAutoresizingMaskOptions::ViewHeightSizable,
-        );
+        grows(view);
     }
     views
+}
+
+/// As large as the window, whose corners cut whatever it holds.
+pub(super) fn cuts_corners(view: &NSView) {
+    grows(view);
+    view.setWantsLayer(true);
+    if let Some(layer) = view.layer() {
+        layer.setCornerRadius(CORNER);
+        layer.setMasksToBounds(true);
+    }
+}
+
+fn grows(view: &NSView) {
+    view.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+    );
 }
 
 /// Where the older material stands: a square with the panel's corners, stretched in its middle.
