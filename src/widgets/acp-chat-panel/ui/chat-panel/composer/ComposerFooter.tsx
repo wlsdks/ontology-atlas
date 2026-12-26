@@ -130,6 +130,8 @@ interface ComposerFooterProps {
   onToggleHistory: () => void;
   sessionButtonStandDown: string | undefined;
   onNewChat: () => void;
+  /** The strip over the message box holds the one Stop while the hand works. */
+  isStopAbove?: boolean;
   onStop: () => void;
   onStopConnecting: () => void;
   sendDisabled: boolean;
@@ -160,6 +162,7 @@ export function ComposerFooter({
   onToggleHistory,
   sessionButtonStandDown,
   onNewChat,
+  isStopAbove = false,
   onStop,
   onStopConnecting,
   sendDisabled,
@@ -273,7 +276,7 @@ export function ComposerFooter({
           </Tooltip>
         </TooltipProvider>}
         <span data-testid="acp-chat-send-group" className="flex shrink-0 items-center gap-1">
-        {busy ? (
+        {busy && isStopAbove ? null : busy ? (
           <ComposerStop label={t('stop')} testId="acp-chat-stop" onStop={onStop} />
         ) : connecting ? (
           <ComposerStop label={t('stop')} testId="acp-chat-stop-connecting" onStop={onStopConnecting} />

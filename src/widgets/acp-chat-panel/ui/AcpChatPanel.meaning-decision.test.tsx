@@ -19,6 +19,7 @@ import { askTextCommand } from '@/tests/helpers/text-commands';
 
 const native = vi.hoisted(() => ({ answer: null as ((command: string, args: Record<string, unknown>) => Promise<unknown>) | null }));
 vi.mock('@tauri-apps/api/core', () => ({
+  Channel: class {},
   isTauri: () => true,
   invoke: (command: string, args: Record<string, unknown> = {}) => native.answer!(command, args),
 }));

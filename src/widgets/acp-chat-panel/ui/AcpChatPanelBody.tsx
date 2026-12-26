@@ -42,6 +42,8 @@ import { ChoicesRow, ComposerFooter } from './chat-panel/composer/ComposerFooter
 import { CommandLeftLine, SeatedDetailDisclosure, TurnProgressLine, TurnSilentNotice } from './chat-panel/composer/composer-notices';
 import { SlashMenu } from './chat-panel/composer/SlashMenu';
 import { ErrorCard } from './chat-panel/ErrorCard';
+import { MacHandAskSlot } from './chat-panel/mac-hand/MacHandAskSlot';
+import { useMacHandTalk } from './chat-panel/mac-hand/use-mac-hand-talk';
 import { NeedsConnecting } from './chat-panel/NeedsConnecting';
 import { HistoryPopover } from './chat-panel/HistoryPopover';
 import { LeaveConversationQuestion } from './chat-panel/LeaveConversationQuestion';
@@ -227,6 +229,7 @@ export function AcpChatPanelBody({
 }: AcpChatPanelBodyProps) {
   const runtimeLabel = panelNameOf(runtimeId, adapterLabel);
   const t = useTranslations('acpChat');
+  const tHand = useTranslations('macHandTalk');
   const reducedMotion = usePrefersReducedMotion();
   const runTurnStartRef = useRef<MappingRunDriver['observeTurnStart'] | null>(null);
   const {
@@ -619,7 +622,16 @@ export function AcpChatPanelBody({
     />
   );
 
-  const awaitingAnswer = isAwaitingAnswer(busy, pending !== null);
+  const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
+  const macHand = useMacHandTalk({
+    canHave: authRepair.tool === 'claude' && talk === null && fixId === null,
+    sessionId, events, busy, status, resting,
+    isHeld: pending !== null || folderBusy !== null || goingRequest !== null,
+    lastUserEventId, send, reopen, onWordsBack: giveWordsBack,
+  });
+  /** An open request of the agent, or an app it wants to use: either way the turn waits for the person. */
+  const waitsForPerson = pending !== null || macHand.ask !== null;
+  const awaitingAnswer = isAwaitingAnswer(busy, waitsForPerson);
   // The person may be in another app or screen while the agent waits on this card. The app's own list
   // reads what the card asks and where it stands; a notification still names only the agent and folder.
   const asked = lastUserEventIndex >= 0 ? events[lastUserEventIndex] : null;
@@ -659,8 +671,17 @@ export function AcpChatPanelBody({
   } : null, pending && runningAnswer && runningAnswer.kind !== 'openThere'
     ? runningResponder(pending, { isOpen: isOpenHere, send: answerElsewhere })
     : undefined);
+  usePublishChatWait(macHand.ask ? {
+    key: `mac-hand:${macHand.ask.id}`,
+    agent: runtimeLabel || null,
+    folderName: vaultRoot ? folderNameOf(vaultRoot) : null,
+    folderRoot: vaultRoot,
+    ask: { action: 'other', target: macHand.ask.app.name, targetIs: 'title' },
+    door: askDoor ?? null,
+    answer: { kind: 'openThere' },
+    agentPid,
+  } : null);
   const clockPhase = turnClockPhaseOf(busy, awaitingAnswer);
-  const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
   const { turnElapsedLabel, turnTookLabel, turnNowMs } = useTurnClock({
     clockPhase, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
   });
@@ -668,7 +689,7 @@ export function AcpChatPanelBody({
   const canType = (folderTalk !== null && events.length === 0 && status === 'error') || status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting' || asksOwnSignIn || (talk !== null && status === 'error');
   const canSend = status === 'ready';
 
-  const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, pending, status, limitMs: turnSilenceLimitMs });
+  const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, waitsForPerson, status, limitMs: turnSilenceLimitMs });
 
   const stoppedTurn = stoppedTurnOf({ busy, events, lastUserEventIndex, cancelledWaitTurnId });
   // The tail's box stays under a turn this panel watched run; a reopened conversation has it only for its thoughts.
@@ -702,7 +723,7 @@ export function AcpChatPanelBody({
     agent: runtimeLabel,
     session: {
       status: sessionStatus,
-      waitingForAnswer: pending !== null,
+      waitingForAnswer: waitsForPerson,
       lastTurnUpdateAt,
       work: mappingWork,
       otherRequestWaiting: waitingLead !== null || openingWaiting,
@@ -748,7 +769,7 @@ export function AcpChatPanelBody({
   const [requestList, setRequestList] = useState<RunRequestItem[] | null>(null);
   const requestLine = useRequestLine();
   const canOpenRequest = mayOpenRunRequest({ driving: mapping.driving, busy, folderBusy: folderBusy !== null, run: mapping.run });
-  const turnUnderWay = pending !== null ? 'waiting' : (busy && !turnStopping) || mapping.driving ? 'working' : null;
+  const turnUnderWay = pending !== null || awaitingAnswer ? 'waiting' : (busy && !turnStopping) || mapping.driving ? 'working' : null;
   const { leaveConversation, question, stay, leave } = useLeaveConversation({ work: turnUnderWay, leftRunning, putAway });
   /** The chat on screen is already open, so picking it only closes the list it was picked from. */
   const openPastChat = (picked: string, onLeft?: () => void) => {
@@ -791,13 +812,13 @@ export function AcpChatPanelBody({
     held: status === 'thinking' || pending !== null || mapping.driving,
     readOnly: activeTurnReadOnly,
     outlives: activeTurnOutlivesScreen || mapping.driving,
-    waiting: pending !== null,
+    waiting: waitsForPerson,
     stopping: turnStopping,
     request: mappingRequest,
     activity: () => runningActivity ?? activityNow(),
     asking: awaitingAnswer,
     // Any Stop ends the whole run, the composer's included.
-    stop: () => (mapping.driving ? mapping.stop() : stopRequestTurn()),
+    stop: () => macHand.stopFirst(() => (mapping.driving ? mapping.stop() : stopRequestTurn())),
     onTurnWorkChange, onTurnStopChange, onBusyChange,
   });
 
@@ -899,6 +920,8 @@ export function AcpChatPanelBody({
     />
   ) : null;
 
+  const keptNote = macHand.has ? tHand('note', { runtime: runtimeLabel }) : null;
+
   return (
     <section
       ref={panelRef}
@@ -914,7 +937,7 @@ export function AcpChatPanelBody({
       {isInAppTalk ? (
         <TalkHead
           label={t('connection.label')}
-          sentence={t('folderTalk.sentence', { agent: runtimeLabel })}
+          sentence={keptNote ?? t('folderTalk.sentence', { agent: runtimeLabel })}
           begun={events.length > 0 ? { name: dockHost?.name ?? null, agent: runtimeLabel, foldedAs: t('folderTalk.sent') } : null}
         />
       ) : <AgentConnectionIdentity
@@ -922,7 +945,7 @@ export function AcpChatPanelBody({
         label={t('connection.label')}
         name={runtimeLabel}
         badge={t('connection.badge')}
-        note={talk ? t('connection.noteTalk') : t('connection.note', { runtime: runtimeLabel })}
+        note={talk ? t('connection.noteTalk') : keptNote ?? t('connection.note', { runtime: runtimeLabel })}
       />}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -1007,6 +1030,9 @@ export function AcpChatPanelBody({
           answerFold={answerFold}
           foldedAnswerIds={foldedAnswerIds}
           keepPlace={transcriptFollow.keepPlace}
+          underTurn={(turnId) => macHand.records.get(turnId)?.map((record) => (
+            <MacHandRecord key={record.id} record={record} waiting={macHand.waitingOf(record)} onGoOn={macHand.onGoOn} />
+          ))}
         />
         {tailMounted ? (
           <TurnTail state={tail.kind} live={tail.kind === 'live' ? tail.heading ?? t('work.thinking') : null}>
@@ -1114,6 +1140,8 @@ export function AcpChatPanelBody({
         onActiveItemChange={(requestKey, itemIndex) => setPreviewSelection({ requestKey, itemIndex })}
       />
 
+      <MacHandAskSlot ask={pending === null ? macHand.ask : null} onAnswered={macHand.onAnswered} />
+
       {meaningTransitions.terminalSaveFailed ? <p role="status" className="px-3 text-caption text-[color:var(--color-text-secondary)]">{t('permission.taskReview.terminalSaveFailed')}</p> : null}
 
       <div className="flex max-h-2/5 shrink-0 flex-col empty:hidden">
@@ -1131,6 +1159,18 @@ export function AcpChatPanelBody({
         inert={presentationVisible ? true : undefined}
         className={CHAT_COMPOSER_CARD_CLASS}
       >
+        {macHand.work ? (
+          <MacHandStrip
+            work={macHand.work}
+            pick={macHand.pick}
+            isStopping={macHand.isStopping}
+            onStop={() => {
+              stopTurn();
+              requestComposerFocus();
+            }}
+            onGoOn={macHand.onGoOn}
+          />
+        ) : null}
         {composerFocused && draft.length === 0 ? (
           <ComposerHint testId="acp-chat-hint">{t(busy && !queues ? 'composerWaits' : 'composerHint')}</ComposerHint>
         ) : null}
@@ -1189,8 +1229,6 @@ export function AcpChatPanelBody({
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}
         <TurnProgressLine t={t} activity={runningActivity} plan={reportedPlan} />
         {commandLeft ? <CommandLeftLine t={t} commands={commands} onStop={() => void reopen(true)} /> : null}
-        <MacHandRecord />
-        <MacHandStrip />
         <ComposerFooter
           t={t}
           says={footSays}
@@ -1210,7 +1248,8 @@ export function AcpChatPanelBody({
           choicesRow={choicesRow}
           busy={busy}
           connecting={isStarting && !folderBusy?.work}
-          footerStatus={folderBusy?.work ? null : footerStatus}
+          // The strip says what runs and for how long; a second clock would run beside it.
+          footerStatus={folderBusy?.work || macHand.work ? null : footerStatus}
           downloading={download !== null}
           displayStatus={displayStatus}
           turnElapsedLabel={turnElapsedLabel}
@@ -1220,6 +1259,7 @@ export function AcpChatPanelBody({
           onToggleHistory={() => setHistoryOpen((open) => !open)}
           sessionButtonStandDown={sessionButtonStandDown}
           onNewChat={newChat}
+          isStopAbove={macHand.work !== null}
           onStop={() => {
             stopTurn();
             requestComposerFocus();

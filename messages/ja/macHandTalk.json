@@ -1,3 +1,64 @@
 {
-  "title": "Macアプリを使用中"
+  "note": "このコンピュータの{runtime}で動きます。読んだ内容は{runtime}の提供会社に送信され、AtlasにはMacアプリでしたことだけが30日間残ります。",
+  "ask": {
+    "title": "{app}を使わせますか？",
+    "who": "{agent}が、この作業に必要だと言っています。",
+    "once": "<name>この会話だけ</name>：会話が終わると、もう一度尋ねます。",
+    "always": "<name>常に許可</name>：このMacのすべてのエージェントが今後も使えます。1つの依頼の中でアプリを移るときだけ、もう一度尋ねます。",
+    "real": "押したことは本当に実行されます。送信を押せばすぐに送信され、押すたびに尋ねることはありません。",
+    "sends": "エージェントが読んだ文字は{maker}を作った会社に送信されます。",
+    "takeOff": "エージェント › Macアプリでいつでも外せます。",
+    "also": {
+      "title": "{app}も一緒に使わせますか？",
+      "who": "{agent}が{read}を読んだあと、{app}で操作しようとしています。",
+      "carries": "{read}で読んだ文字が{app}に出る可能性があります。"
+    }
+  },
+  "answer": {
+    "refuse": "拒否",
+    "always": "常に許可",
+    "this-conversation": "この会話だけ",
+    "this-request": "この依頼だけ"
+  },
+  "atWork": {
+    "title": "{app}で作業中",
+    "time": "{elapsed}経過、最後の操作は{last}前"
+  },
+  "elapsed": {
+    "seconds": "{seconds}秒",
+    "minutes": "{minutes}分{seconds}秒",
+    "hours": "{hours}時間{minutes}分"
+  },
+  "front": {
+    "title": "{app}を使用中のため待っています",
+    "detail": "ほかのアプリに移ると、エージェントが画面をもう一度見て続けます。",
+    "goOn": "使用中も続ける"
+  },
+  "permission": {
+    "title": "macOSでAtlas Handがオフになっています",
+    "missing": "macOSで{app}がまだ許可されていません",
+    "detail": "まだ何も押していません。オンにすると始まります。",
+    "begun": "オンにすると続けます。",
+    "ask": "システム設定を開く"
+  },
+  "stop": "停止",
+  "step": {
+    "press": "「{part}」を押した",
+    "write": "「{text}」を入力した",
+    "set": "「{part}」を変えた",
+    "menu": "メニュー「{part}」を押した",
+    "key": "{part}キーを押した"
+  },
+  "became": {
+    "shows": "「{what}」が見えます",
+    "changed": "画面が変わりました",
+    "nothing": "まだ変化が見えません",
+    "unknown": "確認できませんでした"
+  },
+  "sent": {
+    "allowed": "{app}を使ってかまいません。続けてください。",
+    "goOn": "続けてください。まず画面をもう一度見て、最後に押したことは繰り返さないでください。"
+  },
+  "pressFailed": "完了できませんでした。もう一度押してください。",
+  "pressUnknown": "できたかどうか、Atlasにはわかりません。今の状態を確認してください。"
 }

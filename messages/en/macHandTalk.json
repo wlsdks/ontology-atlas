@@ -1,3 +1,64 @@
 {
-  "title": "Using a Mac app"
+  "note": "Runs in {runtime} on this computer. What it reads goes to the company behind {runtime}; Atlas keeps only what it did in Mac apps, for 30 days.",
+  "ask": {
+    "title": "Let it use {app}?",
+    "who": "{agent} says it needs it for this work.",
+    "once": "<name>This chat only</name>: it asks again after this chat ends.",
+    "always": "<name>Always allow</name>: every agent on this Mac can use it from now on. It asks again only when one request moves from one app to another.",
+    "real": "Every press is real. Pressing Send sends at once, and you are not asked before each press.",
+    "sends": "What the agent reads goes to the company that makes {maker}.",
+    "takeOff": "You can remove it any time in Agents › Mac apps.",
+    "also": {
+      "title": "Let it use {app} as well?",
+      "who": "{agent} has read {read} and now wants to press in {app}.",
+      "carries": "What it read in {read} could go out through {app}."
+    }
+  },
+  "answer": {
+    "refuse": "Refuse",
+    "always": "Always allow",
+    "this-conversation": "This chat only",
+    "this-request": "This request only"
+  },
+  "atWork": {
+    "title": "Working in {app}",
+    "time": "{elapsed} so far, last action {last} ago"
+  },
+  "elapsed": {
+    "seconds": "{seconds}s",
+    "minutes": "{minutes}m {seconds}s",
+    "hours": "{hours}h {minutes}m"
+  },
+  "front": {
+    "title": "Waiting while you use {app}",
+    "detail": "When you go to another app, the agent looks at the screen again and goes on.",
+    "goOn": "Go on while I use it"
+  },
+  "permission": {
+    "title": "Atlas Hand is switched off in macOS",
+    "missing": "{app} is not allowed in macOS yet",
+    "detail": "Nothing has been pressed yet. It starts once you switch it on.",
+    "begun": "It goes on once you switch it on.",
+    "ask": "Open System Settings"
+  },
+  "stop": "Stop",
+  "step": {
+    "press": "Pressed “{part}”",
+    "write": "Wrote “{text}”",
+    "set": "Changed “{part}”",
+    "menu": "Pressed menu “{part}”",
+    "key": "Pressed the {part} key"
+  },
+  "became": {
+    "shows": "“{what}” shows",
+    "changed": "The screen changed",
+    "nothing": "No change seen yet",
+    "unknown": "Could not be checked"
+  },
+  "sent": {
+    "allowed": "You may use {app}. Please go on.",
+    "goOn": "Please go on. Look at the screen again first, and do not repeat the last press."
+  },
+  "pressFailed": "That did not go through. Press again.",
+  "pressUnknown": "Atlas cannot tell whether that went through. Check how things are now."
 }

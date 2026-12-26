@@ -1,3 +1,79 @@
 {
-  "title": "Mac 应用"
+  "tab": "Mac 应用",
+  "title": "选择智能体可以使用的应用",
+  "lede": "智能体只在窗口后面查看和点按你选择的应用。这期间，鼠标、键盘和最前面的窗口照常使用。",
+  "onlyClaude": "目前只能在与 Claude 的对话中使用。",
+  "find": "查找这台 Mac 上的应用",
+  "picked": "已选应用",
+  "open": "正在打开的应用",
+  "others": "其他应用",
+  "more": "还有 {count} 个应用。请按名称查找。",
+  "none": "这台 Mac 上没有这个名称的应用。",
+  "unread": "无法读取这台 Mac 上的应用。",
+  "again": "重新读取",
+  "add": "添加",
+  "addNamed": "添加 {app}",
+  "remove": "移除",
+  "removeNamed": "移除 {app}",
+  "today": "今天 {time}",
+  "permission": {
+    "allowed": "macOS 已允许",
+    "off": "已在 macOS 中关闭",
+    "this-app-not": "macOS 尚未允许",
+    "unknown": "尚未确认 macOS 权限",
+    "setUp": {
+      "title": "在 macOS 中打开 Atlas Hand 就完成了",
+      "detail": "Atlas Hand 是 Atlas 里的小程序，只点按你选择的应用。"
+    },
+    "gone": {
+      "title": "Atlas Hand 已在 macOS 中关闭",
+      "detail": "重新打开之前，智能体无法查看或点按任何应用。已选应用和记录都还在。"
+    },
+    "missing": {
+      "title": "macOS 尚未允许 {app}",
+      "detail": "在系统设置的 Atlas Hand 中添加 {app} 后即可使用。"
+    },
+    "keepOff": "即使列表中有 Ontology Atlas，也请保持关闭。打开后，Atlas 终端里的所有命令都能点按其他应用。",
+    "ask": "打开系统设置"
+  },
+  "last": {
+    "shown": "已在应用中看到",
+    "changed": "屏幕发生了变化",
+    "nothing-changed": "没有看到变化",
+    "cannot-tell": "无法确认",
+    "only-looked": "只查看了内容",
+    "stopped": "已停止",
+    "waits-for-front": "你在使用应用，所以等待了",
+    "permission-off": "当时已在 macOS 中关闭"
+  },
+  "shut": {
+    "terminal": "终端里的命令可以更改这台 Mac 上的任何内容。",
+    "editor": "代码编辑器也能运行命令。",
+    "passwords": "这个应用会显示已保存的密码。",
+    "system-settings": "在那里，智能体可以给自己增加权限。",
+    "ai-app": "在那里，可以让其他 AI 工作。",
+    "finder": "在那里，可以移动或删除任何文件。",
+    "browser": "在那里，可以操作所有已登录的网站。",
+    "atlas": "在那里，智能体可以给自己授权。"
+  },
+  "notes": {
+    "shut": {
+      "title": "不能选择的应用",
+      "detail": "终端、代码编辑器、密码应用、系统设置、AI 应用、Finder、浏览器等应用"
+    },
+    "real": {
+      "title": "点按是真实的",
+      "detail": "点按发送就会发送，点按删除就会删除。"
+    },
+    "words": {
+      "title": "屏幕上的文字",
+      "detail": "智能体读到的文字会发送给该 AI 的开发公司。不会读取密码栏。"
+    }
+  },
+  "yesterday": "昨天 {time}",
+  "trouble": {
+    "picks-of-a-newer-atlas": "此列表由更新版本的 Atlas 保存。更新 Atlas 后即可重新显示。",
+    "picks-not-readable": "无法读取已选应用列表。请重新启动 Atlas。",
+    "atlas-not-signed": "这个 Atlas 是未签名的构建，无法使用 Mac 应用。"
+  }
 }

@@ -1,3 +1,79 @@
 {
-  "title": "Macアプリ"
+  "tab": "Macアプリ",
+  "title": "エージェントが使うアプリを選んでください",
+  "lede": "選んだアプリだけを、ウインドウの後ろで見て押します。その間もマウス、キーボード、手前のウインドウはそのまま使えます。",
+  "onlyClaude": "今はClaudeとの会話でだけ使えます。",
+  "find": "このMacのアプリを探す",
+  "picked": "選んだアプリ",
+  "open": "今開いているアプリ",
+  "others": "ほかのアプリ",
+  "more": "ほかに{count}個あります。名前で探してください。",
+  "none": "この名前のアプリはこのMacにありません。",
+  "unread": "このMacのアプリを読み込めませんでした。",
+  "again": "もう一度読み込む",
+  "add": "追加",
+  "addNamed": "{app}を追加",
+  "remove": "外す",
+  "removeNamed": "{app}を外す",
+  "today": "今日{time}",
+  "permission": {
+    "allowed": "macOSで許可されています",
+    "off": "macOSでオフになっています",
+    "this-app-not": "macOSでまだ許可されていません",
+    "unknown": "macOSの許可をまだ確認していません",
+    "setUp": {
+      "title": "macOSでAtlas Handをオンにすれば完了です",
+      "detail": "Atlas Handは、選んだアプリだけを押す、Atlasの中の小さなプログラムです。"
+    },
+    "gone": {
+      "title": "macOSでAtlas Handがオフになりました",
+      "detail": "もう一度オンにするまで、エージェントはどのアプリも見たり押したりできません。選んだアプリと記録はそのままです。"
+    },
+    "missing": {
+      "title": "macOSで{app}がまだ許可されていません",
+      "detail": "システム設定のAtlas Handに{app}を追加すると使えます。"
+    },
+    "keepOff": "Ontology Atlasが一覧にあっても、オフのままにしてください。オンにすると、Atlasのターミナルのすべてのコマンドがほかのアプリを押せるようになります。",
+    "ask": "システム設定を開く"
+  },
+  "last": {
+    "shown": "アプリに表示されました",
+    "changed": "画面が変わりました",
+    "nothing-changed": "変化は見えませんでした",
+    "cannot-tell": "確認できませんでした",
+    "only-looked": "読んだだけです",
+    "stopped": "停止しました",
+    "waits-for-front": "アプリを使用中だったため待ちました",
+    "permission-off": "macOSでオフになっていました"
+  },
+  "shut": {
+    "terminal": "ターミナルのコマンドは、このMacの何でも変えられます。",
+    "editor": "コードエディタではコマンドも実行できます。",
+    "passwords": "保存されたパスワードが見えるアプリです。",
+    "system-settings": "そこではエージェントが自分の権限を増やせてしまいます。",
+    "ai-app": "そこではほかのAIに仕事をさせられます。",
+    "finder": "そこではどのファイルでも移動や削除ができます。",
+    "browser": "そこではログイン中のすべてのサイトを操作できます。",
+    "atlas": "そこではエージェントが自分自身に許可を出せてしまいます。"
+  },
+  "notes": {
+    "shut": {
+      "title": "選べないアプリ",
+      "detail": "ターミナル、コードエディタ、パスワードアプリ、システム設定、AIアプリ、Finder、ブラウザなどのアプリ"
+    },
+    "real": {
+      "title": "押したことは本当に実行されます",
+      "detail": "送信を押せば送信され、削除を押せば削除されます。"
+    },
+    "words": {
+      "title": "画面の文字",
+      "detail": "エージェントが読んだ文字は、そのAIを作った会社に送信されます。パスワード欄は読みません。"
+    }
+  },
+  "yesterday": "昨日{time}",
+  "trouble": {
+    "picks-of-a-newer-atlas": "この一覧は、より新しいAtlasが保存しました。Atlasをアップデートすると、また表示されます。",
+    "picks-not-readable": "選んだアプリの一覧を読み込めませんでした。Atlasを再起動してください。",
+    "atlas-not-signed": "このAtlasは署名されていないビルドのため、Macアプリを使えません。"
+  }
 }
