@@ -43,6 +43,7 @@
   },
   "stop": "Stop",
   "step": {
+    "open": "Opened “{part}”",
     "press": "Pressed “{part}”",
     "write": "Wrote “{text}”",
     "set": "Changed “{part}”",

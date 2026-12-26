@@ -6,6 +6,7 @@
     "untimed": "Atlas가 {app} 화면에서 직접 읽었어요."
   },
   "changed": {
+    "open": "‘{part}’ 앱을 열었어요",
     "press": "‘{part}’{josa} 누른 뒤 화면이 바뀌었어요",
     "write": "‘{text}’{josa} 적은 뒤 화면이 바뀌었어요",
     "set": "‘{part}’{josa} 바꾼 뒤 화면이 바뀌었어요",
@@ -13,6 +14,7 @@
     "detail": "새로 보이는 것: ‘{what}’"
   },
   "nothing": {
+    "open": "‘{part}’ 앱을 열었지만 아직 바뀐 것이 안 보여요",
     "press": "‘{part}’{josa} 눌렀지만 아직 바뀐 것이 안 보여요",
     "write": "‘{text}’{josa} 적었지만 아직 바뀐 것이 안 보여요",
     "set": "‘{part}’{josa} 바꿨지만 아직 바뀐 것이 안 보여요",
@@ -31,6 +33,7 @@
     "title": "중지했어요",
     "nothing": "누른 것은 없어요.",
     "sent": {
+      "open": "‘{part}’ 앱은 이미 열었어요. 그 뒤로 누른 것은 없어요.",
       "press": "‘{part}’{josa} 이미 눌렀어요. 그 뒤로 누른 것은 없어요.",
       "write": "‘{text}’{josa} 이미 적었어요. 그 뒤로 누른 것은 없어요.",
       "set": "‘{part}’{josa} 이미 바꿨어요. 그 뒤로 누른 것은 없어요.",
@@ -39,6 +42,7 @@
     "after": "그 뒤로 누른 것은 없어요."
   },
   "upTo": {
+    "open": "‘{part}’ 앱까지 열었어요.",
     "press": "‘{part}’까지 눌렀어요.",
     "write": "‘{text}’까지 적었어요.",
     "set": "‘{part}’까지 바꿨어요.",

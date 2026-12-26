@@ -43,6 +43,7 @@
   },
   "stop": "停止",
   "step": {
+    "open": "「{part}」を開いた",
     "press": "「{part}」を押した",
     "write": "「{text}」を入力した",
     "set": "「{part}」を変えた",

@@ -43,6 +43,7 @@
   },
   "stop": "停止",
   "step": {
+    "open": "打开了“{part}”",
     "press": "点按了“{part}”",
     "write": "写入了“{text}”",
     "set": "更改了“{part}”",
