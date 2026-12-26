@@ -91,7 +91,7 @@ describe('the scaffold', () => {
   it('writes the types of a feature whose Rust is a crate of its name with the features', () => {
     const { root } = planted();
     writeFileSync(path.join(root, 'src-tauri/src/features/desk_care.rs'), 'pub(super) use ::desk_care::operations;\n');
-    writeFileSync(path.join(root, 'src-tauri/crates/desk-care/src/operations.rs'), 'act_door::operations! {\n    pub register for Reads;\n    query desk_rows::DeskRows;\n}\n');
+    writeFileSync(path.join(root, 'src-tauri/crates/desk-care/src/operations.rs'), 'use super::reads::Reads;\n\nact_door::operations! {\n    pub register for Reads;\n    query desk_rows::DeskRows;\n}\n');
     const made = plan({ ...ASK, domain: 'desk-care' }, root);
     assert.equal(made.crate, 'desk-care');
     assert.deepEqual(made.cargo, ['test', '-p', 'ontology-atlas', '--lib', 'features::generated_types_tests']);
