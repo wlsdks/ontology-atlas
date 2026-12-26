@@ -90,6 +90,7 @@ const STILL_NAMES_ONE: &[&str] = &[
     "src-tauri/crates/agent-setup/src/isolation/current_login.rs",
     "src-tauri/crates/agent-setup/src/isolation/login_lock.rs",
     "src-tauri/crates/agent-setup/src/isolation/sign_in.rs",
+    "src-tauri/crates/agent-setup/src/launch/adapter_packages.rs",
     "src-tauri/crates/agent-setup/src/launch/runtime_environment.rs",
     "src-tauri/crates/agent-setup/src/runtime.rs",
     "src-tauri/crates/agents-at-work/src/agent_tool.rs",
