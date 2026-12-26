@@ -25,7 +25,6 @@ interface PermissionSlotProps {
   previewRequestKey: string | null;
   activePreviewIndex: number;
   onActiveItemChange: (requestKey: string, itemIndex: number) => void;
-  onOpenTerminal?: () => void;
 }
 
 export function PermissionSlot({
@@ -39,7 +38,6 @@ export function PermissionSlot({
   previewRequestKey,
   activePreviewIndex,
   onActiveItemChange,
-  onOpenTerminal,
 }: PermissionSlotProps) {
   const { pendingHeld, pendingForCard, pendingHeldChangeSet, permissionDeferred, answerHold, livePendingRef, requestCorrection } = review;
   return (
@@ -63,7 +61,6 @@ export function PermissionSlot({
         <AcpPermissionCard
           key={`${pendingHeld.request.toolCallId ?? ''}:${String(pendingHeld.request.requestId)}:${pendingHeld.lostAnswers ?? 0}`}
           vaultPath={vaultRoot}
-          onOpenTerminal={onOpenTerminal}
           pending={pendingForCard ?? pendingHeld}
           taskReview={taskReview}
           onRequestCorrection={pendingHeld.request.reviewKind === 'ontology-write' ? requestCorrection : undefined}

@@ -1,6 +1,6 @@
 import { spelledOut } from '@/shared/lib/agent-chat/spelled-out';
 
-import type { AcpPermissionRequest } from './permission-request';
+import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from './permission-request';
 
 export { spelledOut, spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 
@@ -81,19 +81,39 @@ export function commandShownOf({ rawInput }: RequestInput): readonly ShownPart[]
   return command.length > 0 ? shownParts(() => command.map(quoted).join(' ')) : null;
 }
 
+function argumentShown([name, value]: [string, unknown]): ShownArgument {
+  // A line break would let one value pass for another argument's line, so it is written as JSON.
+  const plain = typeof value === 'string' && !value.includes('\n');
+  return { name: spelledOut(name.replaceAll('\n', String.raw`\n`)), value: shownParts(() => (plain ? value : jsonOf(value))) };
+}
+
 /** What a request sends beside its command: any of it can change what runs. */
 export function otherArgumentsOf({ rawInput }: RequestInput): readonly ShownArgument[] {
   return Object.entries(rawInput).flatMap(([name, value]) => {
     if (name === 'command') return [];
     if (name === 'description' && typeof value === 'string') return [];
     if (name === 'timeout' && typeof value === 'number') return [];
-    // A line break would let one value pass for another argument's line, so it is written as JSON.
-    const plain = typeof value === 'string' && !value.includes('\n');
-    return [{
-      name: spelledOut(name.replaceAll('\n', String.raw`\n`)),
-      value: shownParts(() => (plain ? value : jsonOf(value))),
-    }];
+    return [argumentShown([name, value])];
   });
+}
+
+/** What the card says of a request in other words: its path, and the change of an edit it draws. */
+function isDrawnElsewhere(name: string, value: unknown, { rawInput, filePath }: UndrawnInput, isEditDrawn: boolean): boolean {
+  const path = PATH_ARGUMENT_KEYS.find((key) => typeof rawInput[key] === 'string' && rawInput[key].trim() !== '');
+  if (name === path) return filePath !== null && filePath.endsWith((value as string).trim());
+  if (!isEditDrawn) return false;
+  if (name === 'replace_all') return typeof value === 'boolean';
+  if (name === 'edits' || name === 'changes') return typeof value === 'object';
+  return typeof value === 'string' && ['content', 'old_string', 'new_string'].includes(name);
+}
+
+type UndrawnInput = Pick<AcpPermissionRequest, 'rawInput' | 'filePath'>;
+
+/** What a request without a command sends and its card does not say in other words. */
+export function undrawnArgumentsOf(request: UndrawnInput, isEditDrawn: boolean): readonly ShownArgument[] {
+  return Object.entries(request.rawInput)
+    .filter(([name, value]) => value !== undefined && !isDrawnElsewhere(name, value, request, isEditDrawn))
+    .map(argumentShown);
 }
 
 /** `text` without the backticks some agents put around a command. */

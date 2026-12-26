@@ -1,13 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { commandShownOf, permissionScope, permissionShapeOf, proposedEditOf, spelledOut, titleIsCommand } from '@/features/acp-session';
+import { commandShownOf, permissionScope, permissionShapeOf, proposedEditOf, spelledOut, titleIsCommand, undrawnArgumentsOf } from '@/features/acp-session';
 import {
   fieldNameKey,
   ontologyChangeHeadline,
   OntologyChangeReview,
 } from '@/features/ontology-change-review';
-import { OpenTerminal } from '@/features/talk-box';
 import { buildOntologyChangeSet, useRelationVocabulary, type OntologyChangeSet } from '@/entities/knowledge-graph';
 
 import { cn } from '@/shared/lib/cn';
@@ -17,7 +16,7 @@ import type { PendingPermission } from '@/features/acp-session';
 import type { TaskMeaningReviewController } from '../model/use-task-meaning-review';
 import type { WriteCheck } from './chat-panel/chat-panel-props';
 import { PermissionChange } from './chat-panel/permission/PermissionChange';
-import { PermissionCommand } from './chat-panel/permission/PermissionCommand';
+import { PermissionArguments, PermissionCommand } from './chat-panel/permission/PermissionCommand';
 import { PermissionDecisions } from './chat-panel/permission/PermissionDecisions';
 import { PermissionHeader } from './chat-panel/permission/PermissionHeader';
 import { PermissionWriteVerdict } from './chat-panel/permission/PermissionWriteVerdict';
@@ -44,7 +43,6 @@ export function AcpPermissionCard({
   taskReview,
   onRequestCorrection,
   onDefer,
-  onOpenTerminal,
 }: {
   pending: PendingPermission;
   /** The check of the wiki page this write would leave; null where no check will come. */
@@ -52,8 +50,6 @@ export function AcpPermissionCard({
   taskReview?: TaskMeaningReviewController;
   onRequestCorrection?: () => void;
   onDefer?: () => void;
-  /** Shows the terminal the request came from, for what the card cannot show whole. */
-  onOpenTerminal?: () => void;
   vaultPath?: string | null;
   changeSet?: OntologyChangeSet | null;
   activeItemIndex?: number;
@@ -92,6 +88,8 @@ export function AcpPermissionCard({
   const askedSentence = serverConsent ? request.title : null;
   const commandShown = ontologyWrite ? null : commandShownOf(request);
   const edit = ontologyWrite ? null : proposedEditOf(request);
+  const isEditDrawn = intent === 'edit' && !unstatedFiles && edit !== null && edit.changes.length > 0 && !edit.saysMore;
+  const sent = ontologyWrite || plan !== null || commandShown ? [] : undrawnArgumentsOf(request, isEditDrawn);
   const titleSaysMore = request.title !== null && !(commandShown && titleIsCommand(request.title, request));
   const shownTitle = commandShown && request.title !== null ? spelledOut(request.title) : request.title;
   const scope = permissionScope(request.options);
@@ -284,9 +282,14 @@ export function AcpPermissionCard({
                     {spelledOut(path)}
                   </p>
                 ))}
+                <PermissionArguments shown={sent} />
                 {intent === 'edit' && edit && !unstatedFiles ? <PermissionChange edit={edit} namedAbove={targetPaths.length === 1 ? targetPaths[0]! : null} /> : null}
               </div>
             )}
+
+            {askedSentence && !changeSet && sent.length > 0 ? (
+              <div className="grid gap-1 rounded-chip bg-[color:var(--color-overlay-1)] px-3 py-2.5"><PermissionArguments shown={sent} /></div>
+            ) : null}
 
             {(changeSet || askedSentence) && !ontologyWrite && request.filePath ? (
               <p
@@ -319,20 +322,13 @@ export function AcpPermissionCard({
         </div>
 
         {/* Keeps its line once everything is read, so scrolling to the end moves no answer. */}
-        {(commandShown || (edit && edit.changes.length > 0)) && (edge.top || edge.bottom || questionEdge.top || questionEdge.bottom) ? (
+        {(commandShown || sent.length > 0 || (edit && edit.changes.length > 0)) && (edge.top || edge.bottom || questionEdge.top || questionEdge.bottom) ? (
           <p
             data-testid="acp-permission-command-goes-on"
             className={cn('shrink-0 text-label leading-label text-[color:var(--color-status-warning)]', !edge.bottom && !questionEdge.bottom && 'invisible')}
           >
-            {t(commandShown ? 'commandGoesOn' : 'changeGoesOn')}
+            {t(commandShown ? 'commandGoesOn' : isEditDrawn ? 'changeGoesOn' : sent.length > 0 ? 'requestGoesOn' : 'changeGoesOn')}
           </p>
-        ) : null}
-
-        {request.onlyPerson === 'cut' ? (
-          <div data-testid="acp-permission-cut" className="flex shrink-0 items-center gap-2 text-label leading-label text-[color:var(--color-status-warning)]">
-            <p className="min-w-0 flex-1 break-keep">{tTalk('cut')}</p>
-            {onOpenTerminal ? <OpenTerminal onPress={onOpenTerminal} /> : null}
-          </div>
         ) : null}
 
         <PermissionDecisions

@@ -248,14 +248,19 @@ describe('a panel over Claude Code in a terminal', () => {
     await waitFor(() => expect(talk.did.sent).toHaveLength(1));
   });
 
-  it('says that a request is cut, and shows the terminal it came from', async () => {
+  it('shows whole what a tool is given, also where it is longer than any rule reads', async () => {
     const talk = await working();
-    await act(async () => talk.ask('c', { kind: 'write', file: '/vault/docs/a.md', text: 'x', others: [] }, { arguments: { json: '{"file_path":', isCut: true } }));
-    fireEvent.click((await screen.findByTestId('acp-permission-cut')).querySelector('button')!);
-    expect(await screen.findByTestId('standin-terminal')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('acp-chat-terminal-back'));
-    expect(screen.queryByTestId('acp-chat-terminal')).toBeNull();
-    expect(talk.did.answers).toEqual([]);
+    const text = `${'word '.repeat(60_000)}the end`;
+    await act(async () => talk.ask('c', { kind: 'tool', name: 'mcp__notes__send', fields: [{ name: 'to', value: 'everyone' }, { name: 'body', value: text }] }, { tool: 'mcp__notes__send', arguments: { json: '', isCut: true } }));
+    await screen.findByTestId('acp-permission-card');
+    expect(screen.getAllByTestId('acp-permission-argument').map(({ textContent }) => textContent)).toEqual(['to: everyone', `body: ${text}`]);
+  });
+
+  it('shows what a write sends beside its text', async () => {
+    const talk = await working();
+    await act(async () => talk.ask('c', { kind: 'write', file: '/vault/docs/a.md', text: 'x', others: [{ name: 'force', value: 'true' }] }));
+    await screen.findByTestId('acp-permission-card');
+    expect(screen.getAllByTestId('acp-permission-argument').map(({ textContent }) => textContent)).toEqual(['force: true']);
   });
 
   it('shows the terminal while only that can be answered, and goes back by itself', async () => {

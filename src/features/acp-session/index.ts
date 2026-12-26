@@ -63,7 +63,7 @@ export {
 } from "./model/permissions/running-answer";
 export { lastBreakOf, proposedLines } from "./model/permissions/proposed-lines";
 export { proposedEditOf, type ProposedChange, type ProposedEdit } from "./model/permissions/proposed-change";
-export { commandShownOf, otherArgumentsOf, spelledOut, spelledOutInProse, titleIsCommand, type ShownPart } from "./model/permissions/command-shown";
+export { commandShownOf, otherArgumentsOf, spelledOut, spelledOutInProse, titleIsCommand, undrawnArgumentsOf, type ShownArgument, type ShownPart } from "./model/permissions/command-shown";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
 export { organizationPathOf, problemAdvice } from "./model/permissions/organization-write-judge";
 export { foldedSegment, PATH_SEPARATOR, segmentsBelow } from "./model/permissions/path-below";

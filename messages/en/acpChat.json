@@ -64,6 +64,7 @@
     "commandBody": "Nothing runs until you allow it. A command can reach outside this folder: read it below.",
     "commandGoesOn": "The command goes on below. Scroll down to read all of it.",
     "changeGoesOn": "The change goes on below. Scroll down to read all of it.",
+    "requestGoesOn": "The request goes on below. Scroll down to read all of it.",
     "changeUntold": "The agent did not say what it would change in the file.",
     "changeWholeFile": "This replaces the whole file with the text below.",
     "changeWholeFileAgainst": "This writes the whole file. Below are the lines that differ from what the agent says is there now.",
@@ -707,7 +708,6 @@
       "go": "Go ahead",
       "keep": "Keep planning"
     },
-    "cut": "This request is too long to show in full, so no rule may answer it. Look at the terminal before you allow it.",
     "notice": {
       "gap": "Something is missing here. Look in the terminal.",
       "unheardPast": "The oldest part of this conversation is not here.",

@@ -1035,7 +1035,6 @@ export function AcpChatPanelBody({
         previewRequestKey={previewRequestKey}
         activePreviewIndex={activePreviewIndex}
         onActiveItemChange={(requestKey, itemIndex) => setPreviewSelection({ requestKey, itemIndex })}
-        onOpenTerminal={talk?.terminal ? showTerminal : undefined}
       />
 
       {meaningTransitions.terminalSaveFailed ? <p role="status" className="px-3 text-caption text-[color:var(--color-text-secondary)]">{t('permission.taskReview.terminalSaveFailed')}</p> : null}
