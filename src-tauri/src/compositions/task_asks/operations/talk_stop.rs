@@ -1,4 +1,4 @@
-use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
+use act_door::{Became, Claim, Cleared, EffectOf, LineFollows, OfferOf, Offered, Performs, Record};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
@@ -30,6 +30,8 @@ pub(crate) enum TalkStopFailure {
     /// The Escape would answer the question. It is answered, or refused, first.
     Asks,
     MenuStands,
+    /// Something may stand there that would take the Escape. The person presses it in the terminal.
+    LineNotFound,
     /// It was told to stop a moment ago, or a message is being typed.
     Busy,
     Gone,
@@ -43,6 +45,7 @@ impl FailureCode for TalkStopFailure {
             Self::NotWorking => "talk-stop-not-working",
             Self::Asks => "talk-stop-agent-asks",
             Self::MenuStands => "talk-stop-menu-stands",
+            Self::LineNotFound => "talk-stop-line-not-found",
             Self::Busy => "talk-stop-busy",
             Self::Gone => "talk-stop-agent-gone",
         }
@@ -54,6 +57,7 @@ impl FailureCode for TalkStopFailure {
             | Self::NotWorking
             | Self::Asks
             | Self::MenuStands
+            | Self::LineNotFound
             | Self::Busy
             | Self::Gone => FailureClass::Changed,
         }
@@ -67,10 +71,9 @@ impl TalkStopFailure {
             NotTyped::Gone => Self::Gone,
             NotTyped::Asks => Self::Asks,
             NotTyped::MenuStands => Self::MenuStands,
-            // A stop needs no input line, so the last three say nothing of one.
-            NotTyped::Busy | NotTyped::LineNotFound | NotTyped::HalfTyped | NotTyped::JustTyped => {
-                Self::Busy
-            }
+            NotTyped::LineNotFound => Self::LineNotFound,
+            // A stop goes whatever stands in the line, so the last two say nothing of it.
+            NotTyped::Busy | NotTyped::HalfTyped | NotTyped::JustTyped => Self::Busy,
         }
     }
 }
@@ -88,9 +91,22 @@ impl Act for TalkStop {
     type Failure = TalkStopFailure;
 }
 
+impl Reads {
+    fn stop_turn(&self, target: &TalkStopTarget) -> Became<(), TalkStopFailure> {
+        match self.work.stop_turn(&target.terminal) {
+            Ok(()) => Became::Done(()),
+            Err(why) => Became::NotDone(TalkStopFailure::of_not_typed(why)),
+        }
+    }
+}
+
 impl Performs<TalkStop> for Reads {
     type Target = TalkStopTarget;
     type Seen = TalkSeen;
+
+    /// The agent may be what fills the disk, and a stop lets it do nothing more.
+    const ONLY_TAKES_AWAY: Option<EffectOf<TalkStop, Self, LineFollows>> =
+        Some(|reads, cleared| reads.stop_turn(cleared.target()));
 
     fn offer(&self, input: TalkStopInput, _: &Budget) -> OfferOf<TalkStop, Self> {
         let terminal = input.terminal.as_str().to_owned();
@@ -116,10 +132,7 @@ impl Performs<TalkStop> for Reads {
         &self,
         cleared: Cleared<'_, TalkStopTarget, TalkSeen>,
     ) -> Became<(), TalkStopFailure> {
-        match self.work.stop_turn(&cleared.target().terminal) {
-            Ok(()) => Became::Done(()),
-            Err(why) => Became::NotDone(TalkStopFailure::of_not_typed(why)),
-        }
+        self.stop_turn(cleared.target())
     }
 
     fn claims(targets: &[(TalkStopTarget, TalkSeen)]) -> Vec<Claim> {

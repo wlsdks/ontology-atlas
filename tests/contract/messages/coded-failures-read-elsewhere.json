@@ -609,6 +609,15 @@
     ],
     "why": "No page stops yet. A stop is under way already."
   },
+  "talk-stop-line-not-found": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_stop.rs"
+      }
+    ],
+    "why": "No page stops yet. The one that does offers the terminal, where the person's own Escape works."
+  },
   "talk-stop-agent-gone": {
     "reader": "background",
     "read": [
