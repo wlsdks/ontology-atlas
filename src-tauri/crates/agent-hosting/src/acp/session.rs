@@ -10,6 +10,7 @@ mod kept_allows;
 pub(crate) mod placement;
 mod registry;
 mod requests;
+pub mod run_of_talk;
 mod runtime_removal;
 mod send;
 mod start;

@@ -25,6 +25,7 @@ use crate::terminals::{self, At, Conversation, Told};
 
 mod coming_back;
 mod folders;
+mod for_a_panel;
 mod on_an_account;
 mod who_is_signed_in;
 use coming_back::Looked;

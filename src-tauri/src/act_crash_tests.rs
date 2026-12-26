@@ -19,6 +19,7 @@ use tokio::runtime::{Builder, Runtime};
 use crate::acp::session::AcpSessions;
 use crate::compositions::projects_folder::operations::change_scene;
 #[cfg(target_os = "macos")]
+use crate::compositions::task_asks::tests::panel::talk_open_scene;
 use crate::compositions::task_asks::tests::{ask_answer_scene, talk_send_scene, talk_stop_scene};
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
@@ -50,6 +51,8 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("fix_worktree_delete", deletion_scene),
     ("projects_folder_change", change_scene),
     ("server_stop", stop_scene),
+    #[cfg(target_os = "macos")]
+    ("talk_open", talk_open_scene),
     #[cfg(target_os = "macos")]
     ("talk_send", talk_send_scene),
     #[cfg(target_os = "macos")]
@@ -90,7 +93,7 @@ fn deletion_scene(door: Door) -> Scene {
 /// folder of the person's.
 const OF_THE_DISK: [&str; 2] = ["build_output_clear", "build_output_rule_set"];
 /// Tried on a Mac alone. Their lines say nothing of what was asked or sent.
-const OF_A_TERMINAL: [&str; 3] = ["talk_send", "talk_stop", "task_ask_answer"];
+const OF_A_TERMINAL: [&str; 4] = ["talk_open", "talk_send", "talk_stop", "task_ask_answer"];
 
 const ACT: &str = "ATLAS_CRASH_ACT";
 const FOLDER: &str = "ATLAS_CRASH_FOLDER";

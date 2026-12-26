@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 
 use granted_vault::asked_paths::{
     comparable_name, is_hidden_or_control, may_reach_another_computer, ordinary_name,
@@ -107,9 +107,7 @@ pub(super) fn agent_start_where(
     }
     match runtime_id {
         "claude-acp" => {
-            let mut closed: Vec<PathBuf> =
-                folders.iter().map(|folder| folder.join(".git")).collect();
-            closed.push(common.to_path_buf());
+            let closed = git_folders(folders, common);
             Some(FixAgentStart {
                 env: Vec::new(),
                 session_meta: Some(json!({ "claudeCode": { "options": {
@@ -175,6 +173,17 @@ pub(crate) fn begin(
     fix_id: String,
     cwd: &str,
 ) -> Result<(PathBuf, FixSession), String> {
+    let (mut fix, folders, common) = found(app, fix_id, cwd)?;
+    fix.agent = agent_start(runtime_id, &folders, &common);
+    Ok((fix.folder.clone(), fix))
+}
+
+/// The fix whose folder is `cwd`, the folders it has, and the `.git` of the repository it was made from.
+pub(super) fn found<R: Runtime>(
+    app: &AppHandle<R>,
+    fix_id: String,
+    cwd: &str,
+) -> Result<(FixSession, Vec<PathBuf>, PathBuf), String> {
     let mut fix = FixSession {
         fix_id,
         fixes_root: workarounds::fix_worktree::fixes_root(app)?,
@@ -183,12 +192,16 @@ pub(crate) fn begin(
         agent: None,
     };
     let starts = app.state::<FixStarts>();
-    let folder = fix_session_folder(&fix, &starts, cwd)?;
-    fix.folder.clone_from(&folder);
+    fix.folder = fix_session_folder(&fix, &starts, cwd)?;
     let places = fix.places(&starts)?;
     let common = common_dir(&places.checkout)?;
-    fix.agent = agent_start(runtime_id, &places.folders, &common);
-    Ok((folder, fix))
+    Ok((fix, places.folders, common))
+}
+
+/// Those an agent of the fix may write nothing in.
+pub(super) fn git_folders(folders: &[PathBuf], common: &Path) -> Vec<PathBuf> {
+    let own = folders.iter().map(|folder| folder.join(".git"));
+    own.chain([common.to_path_buf()]).collect()
 }
 
 impl FixSession {

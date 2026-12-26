@@ -1,0 +1,485 @@
+#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
+
+use std::fs;
+use std::path::PathBuf;
+use std::thread;
+use std::time::Duration;
+
+use granted_vault::EnforcedScope;
+use serde_json::{Value, json};
+use turn_engine::{Hears, LineBody, TalkStanding, TalkView};
+use uuid::Uuid;
+
+use super::*;
+use crate::acp::session::hosted_agents::AsksOfTalks as _;
+use crate::compositions::task_asks::tests::panel::{PanelDesk, TOKEN};
+use crate::compositions::task_asks::tests::{act, one, until};
+
+type Change<'a> = &'a dyn Fn(&mut Value);
+
+fn is_answered(view: &TalkView) -> bool {
+    view.stands == TalkStanding::Answered
+}
+
+fn persons_words(view: &TalkView) -> Vec<String> {
+    let lines = view.lines.iter().filter_map(|line| match &line.body {
+        LineBody::Person { text, .. } => Some(text.clone()),
+        _ => None,
+    });
+    lines.collect()
+}
+
+fn args(seen: &Value) -> Vec<&str> {
+    let args = seen["args"].as_array().unwrap().iter();
+    args.map(|one| one.as_str().unwrap()).collect()
+}
+
+fn after<'a>(seen: &'a Value, option: &str) -> Option<&'a str> {
+    let args = args(seen);
+    let at = args.iter().position(|one| *one == option)?;
+    args.get(at + 1).copied()
+}
+
+fn asks_for(command: &str) -> Value {
+    json!({
+        "hook_event_name": "PermissionRequest", "tool_name": "Bash",
+        "tool_input": { "command": command },
+    })
+}
+
+#[test]
+fn a_new_conversation_asks_before_it_acts_whatever_the_person_allowed() {
+    let desk = PanelDesk::new();
+    let mut asked = desk.new_talk();
+    asked["model"] = json!("opus");
+    let told = desk.opens(&asked).unwrap();
+    let seen = desk.seen(0);
+    assert_eq!(args(&seen).last(), Some(&"one"));
+    assert_eq!(after(&seen, "--permission-mode"), Some("default"));
+    assert_eq!(after(&seen, "--model"), Some("opus"));
+    assert!(args(&seen).contains(&"--strict-mcp-config"));
+    let rules = &seen["settings"]["permissions"];
+    let is_in = |list: &str, rule: &str| rules[list].as_array().unwrap().contains(&json!(rule));
+    for tool in [
+        "Bash",
+        "Edit",
+        "Write",
+        "NotebookEdit",
+        "WebFetch",
+        "mcp__*",
+    ] {
+        assert!(is_in("ask", tool), "{tool}");
+    }
+    assert!(is_in("deny", "Read(//**/.env)"));
+    let own = PathBuf::from(seen["folder"].as_str().unwrap());
+    assert!(is_in(
+        "deny",
+        &format!("Read(/{}/**)", own.canonicalize().unwrap().display())
+    ));
+    assert_eq!(rules["disableBypassPermissionsMode"], "disable");
+    assert_eq!(seen["servers"], json!({ "mcpServers": {} }));
+    let terminal = &told["terminal"];
+    desk.waits("an answer", terminal, is_answered);
+    assert_eq!(desk.view(terminal, persons_words), ["one"]);
+}
+
+#[test]
+fn a_token_is_in_the_servers_file_alone_and_goes_with_the_run() {
+    let desk = PanelDesk::new();
+    let mut asked = desk.new_talk();
+    asked["atlasServer"] = json!({ "kind": "the-folder", "sourceRoot": null });
+    asked["instructions"] = json!("Be brief.");
+    let secret = json!({ "kind": "secret", "reference": "connector:c1:KEY" });
+    let plain = json!({ "kind": "plain", "value": "a" });
+    asked["connectors"] = json!([
+        { "name": "notes", "reached": { "kind": "by-command", "command": "npx", "args": ["-y", "notes"],
+            "env": [{ "name": "KEY", "value": secret }, { "name": "PLAIN", "value": plain }] } },
+        { "name": "web", "reached": { "kind": "over-http", "url": "https://example.com/mcp",
+            "headers": [{ "name": "Authorization", "value": secret }] } },
+    ]);
+    let told = desk.opens(&asked).unwrap();
+    let seen = desk.seen(0);
+    let servers = &seen["servers"]["mcpServers"];
+    assert_eq!(
+        servers["notes"]["env"],
+        json!({ "KEY": TOKEN, "PLAIN": "a" })
+    );
+    assert_eq!(servers["web"]["headers"]["Authorization"], TOKEN);
+    let name = told["atlasServer"].as_str().unwrap();
+    assert!(name.starts_with("atlas-vault-") && name.len() == "atlas-vault-".len() + 12);
+    assert_eq!(
+        servers[name]["env"],
+        json!({ "OATLAS_VAULT": desk.vault() })
+    );
+    let instructions = seen["instructions"].as_str().unwrap();
+    assert!(instructions.starts_with("Be brief.\n\n") && instructions.contains(name));
+
+    desk.waits("an answer", &told["terminal"], is_answered);
+    for place in ["args", "env", "settings", "instructions"] {
+        assert!(!seen[place].to_string().contains(TOKEN), "{place}");
+    }
+    let view = desk.view(&told["terminal"], |view| {
+        serde_json::to_string(view).unwrap()
+    });
+    assert!(!view.contains(TOKEN) && !told.to_string().contains(TOKEN));
+    let log: String = files_below(&desk.log())
+        .iter()
+        .map(|file| fs::read_to_string(file).unwrap())
+        .collect();
+    assert!(log.contains("notes, web"), "{log}");
+    for word in [TOKEN, "npx", "example.com", "Be brief", "\"one\""] {
+        assert!(!log.contains(word), "{word}");
+    }
+    let folder = PathBuf::from(seen["folder"].as_str().unwrap());
+    assert!(folder.join("servers.json").exists());
+    assert!(
+        desk.reads
+            .work
+            .end_agent_of_a_panel(told["terminal"].as_str().unwrap())
+    );
+    until("no folder", || !folder.exists());
+}
+
+fn files_below(folder: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(folder).unwrap().map(|one| one.unwrap().path());
+    entries
+        .flat_map(|path| {
+            if path.is_dir() {
+                files_below(&path)
+            } else {
+                vec![path]
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn what_cannot_be_opened_says_why_and_starts_nothing() {
+    let desk = PanelDesk::new();
+    let changed = |change: &dyn Fn(&mut Value)| {
+        let mut asked = desk.new_talk();
+        change(&mut asked);
+        asked
+    };
+    let connector = |name: &str| json!({ "name": name, "reached": { "kind": "by-command", "command": "x", "args": [], "env": [] } });
+    let secret = json!({ "name": "a", "reached": { "kind": "over-http", "url": "https://example.com",
+        "headers": [{ "name": "K", "value": { "kind": "secret", "reference": "connector:c1:OTHER" } }] } });
+    let cases: [(Change<'_>, &str); 11] = [
+        (&|one| one["id"] = json!("x"), "talk-open-no-id"),
+        (
+            &|one| one["folder"] = json!("/nowhere/at/all"),
+            "talk-open-no-folder",
+        ),
+        (&|one| one["message"] = json!(" \n"), "talk-open-no-message"),
+        (&|one| one["message"] = json!("a\0b"), "talk-open-too-long"),
+        (
+            &|one| one["model"] = json!("--x"),
+            "talk-open-no-such-model",
+        ),
+        (
+            &|one| one["connectors"] = json!([connector("Atlas_Vault-1")]),
+            "talk-open-connector-name-taken",
+        ),
+        (
+            &|one| one["connectors"] = json!([connector("a b"), connector("A_b")]),
+            "talk-open-connector-name-taken",
+        ),
+        (
+            &|one| one["connectors"] = json!([secret]),
+            "talk-open-connector-secret-missing",
+        ),
+        (
+            &|one| one["run"] = json!({ "kind": "on-a-fix", "fix": "f" }),
+            "talk-open-fix-gone",
+        ),
+        (
+            &|one| one["conversation"] = json!({ "kind": "goes-on", "opened": Uuid::nil() }),
+            "talk-open-cannot-go-on",
+        ),
+        (
+            &|one| one["conversation"] = json!({ "kind": "goes-on", "opened": "x" }),
+            "talk-open-cannot-go-on",
+        ),
+    ];
+    for (change, code) in cases {
+        assert_eq!(desk.opens(&changed(change)), Err(code.to_owned()));
+    }
+    assert!(desk.host.list().unwrap().is_empty());
+}
+
+#[test]
+fn a_folder_nobody_opened_is_refused_and_so_is_a_code_folder_nobody_picked() {
+    let desk = PanelDesk::new();
+    let _grants = EnforcedScope::as_the_app(&desk.vault(), &[]);
+    let looked = |folder: PathBuf, code: Option<PathBuf>| {
+        let mut asked = desk.new_talk();
+        asked["folder"] = json!(folder);
+        if let Some(code) = code {
+            asked["atlasServer"] = json!({ "kind": "the-folder", "sourceRoot": code });
+        }
+        let target = TalkOpenTarget {
+            id: Uuid::new_v4(),
+            asked: serde_json::from_value(asked).unwrap(),
+        };
+        Performs::<TalkOpen>::look(&desk.reads, &target).map(|_| ())
+    };
+    let other = desk.vault().with_file_name("other");
+    assert_eq!(looked(desk.vault(), None), Ok(()));
+    assert_eq!(looked(other.clone(), None), Err(TalkOpenFailure::NoFolder));
+    assert_eq!(
+        looked(desk.vault(), Some(other)),
+        Err(TalkOpenFailure::NoFolder)
+    );
+}
+
+#[test]
+fn one_id_opens_once() {
+    let desk = PanelDesk::new();
+    let asked = desk.new_talk();
+    let told = desk.opens(&asked).unwrap();
+    assert_eq!(desk.opens(&asked).unwrap(), told);
+    assert_eq!(desk.host.list().unwrap().len(), 1);
+}
+
+#[test]
+fn two_panels_hear_their_own_agent_alone() {
+    let desk = PanelDesk::new();
+    let open = |message: &str| {
+        let mut asked = desk.new_talk();
+        asked["message"] = json!(message);
+        let terminal = desk.opens(&asked).unwrap()["terminal"].clone();
+        desk.waits("an answer", &terminal, is_answered);
+        terminal
+    };
+    let (one, two) = (open("of the first"), open("of the second"));
+    desk.reports(1, &[asks_for("rm b")]);
+    desk.waits("a question", &two, |view| view.asks.len() == 1);
+    assert_eq!(desk.view(&one, persons_words), ["of the first"]);
+    assert_eq!(desk.view(&two, persons_words), ["of the second"]);
+    assert!(desk.view(&one, |view| view.asks.is_empty()));
+    let ask = desk.view(&two, |view| view.asks[0].id.clone());
+    let asked_of = |terminal: &Value| {
+        desk.reads
+            .talks
+            .asked(terminal.as_str().unwrap(), ask.as_str())
+    };
+    assert!(asked_of(&one).is_none() && asked_of(&two).is_some());
+}
+
+#[test]
+fn an_agent_with_nothing_to_do_ends_and_the_next_message_goes_on_with_it() {
+    let desk = PanelDesk::ending_idle_after(Duration::from_millis(300));
+    let first = desk.new_talk();
+    let before = desk.opens(&first).unwrap()["terminal"].clone();
+    until("the end", || !desk.runs(&before));
+    desk.waits("to be told", &before, |view| {
+        view.stands == TalkStanding::Ended
+    });
+    let sent = json!({ "terminal": before, "id": Uuid::new_v4().to_string(), "text": "late" });
+    let sent = act(&desk.acts(), "talk_send", &sent).unwrap();
+    assert_eq!(one(&sent), "talk-send-agent-gone");
+
+    let next = desk.going_on(&first);
+    let now = desk.opens(&next).unwrap()["terminal"].clone();
+    let (was, is) = (desk.seen(0), desk.seen(1));
+    assert_eq!(after(&is, "--resume"), after(&was, "--session-id"));
+    assert_ne!(was["folder"], is["folder"]);
+    desk.waits("the second answer", &now, |view| {
+        persons_words(view) == ["one", "two"]
+    });
+    // One goes on with the first opening as well as with the last.
+    until("the second end", || !desk.runs(&now));
+    desk.opens(&desk.going_on(&first)).unwrap();
+    desk.seen(2);
+}
+
+#[test]
+fn what_waits_for_the_person_or_still_runs_is_not_ended_however_long_it_takes() {
+    let goes_on = json!([{ "id": "b", "type": "bash", "status": "running" }]);
+    let stops = |running: &Value| json!({ "hook_event_name": "Stop", "background_tasks": running });
+    let prompt = json!({ "hook_event_name": "UserPromptSubmit", "prompt": "more" });
+    for reports in [
+        vec![asks_for("rm a")],
+        vec![prompt.clone()],
+        vec![prompt, stops(&goes_on)],
+    ] {
+        let desk = PanelDesk::ending_idle_after(Duration::from_millis(700));
+        let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+        desk.reports(0, &reports);
+        thread::sleep(Duration::from_millis(1_600));
+        assert!(desk.runs(&terminal), "{reports:?}");
+    }
+}
+
+#[test]
+fn after_a_clear_the_conversation_goes_on_as_the_one_that_was_begun_then() {
+    let desk = PanelDesk::new();
+    let first = desk.new_talk();
+    let terminal = desk.opens(&first).unwrap()["terminal"].clone();
+    desk.waits("an answer", &terminal, is_answered);
+    let clears = [
+        json!({ "hook_event_name": "SessionEnd" }),
+        json!({ "hook_event_name": "SessionStart", "source": "clear", "session_id": "s-2" }),
+    ];
+    desk.reports(0, &clears);
+    desk.told(0, "did");
+    thread::sleep(Duration::from_millis(150));
+    let refused = desk.opens(&desk.going_on(&first));
+    assert_eq!(refused, Err("talk-open-cannot-go-on".to_owned()));
+    assert!(
+        desk.runs(&terminal),
+        "what cannot be gone on with is not ended for it"
+    );
+
+    desk.reports(
+        0,
+        &[json!({ "hook_event_name": "UserPromptSubmit", "prompt": "anew" })],
+    );
+    desk.waits("the words", &terminal, |view| {
+        persons_words(view) == ["one", "anew"]
+    });
+    desk.opens(&desk.going_on(&first)).unwrap();
+    assert_eq!(after(&desk.seen(1), "--resume"), Some("s-2"));
+}
+
+#[test]
+fn an_agent_that_still_runs_is_ended_first_and_its_question_goes_unanswered() {
+    let desk = PanelDesk::new();
+    let first = desk.new_talk();
+    let before = desk.opens(&first).unwrap()["terminal"].clone();
+    desk.reports(0, &[asks_for("rm a")]);
+    desk.waits("a question", &before, |view| view.asks.len() == 1);
+    let mut next = desk.going_on(&first);
+    next["mode"] = json!("plans");
+    let now = desk.opens(&next).unwrap()["terminal"].clone();
+    assert!(!desk.runs(&before) && desk.runs(&now));
+    assert_eq!(after(&desk.seen(1), "--permission-mode"), Some("plan"));
+    assert!(!desk.has(0, "answer-0"));
+    desk.waits("the next", &now, |view| {
+        view.asks.is_empty() && view.hears == Hears::Yes && persons_words(view) == ["one", "two"]
+    });
+}
+
+#[test]
+fn a_conversation_goes_on_only_where_it_was_and_as_what_it_was() {
+    let desk = PanelDesk::new();
+    let first = desk.new_talk();
+    let terminal = desk.opens(&first).unwrap()["terminal"].clone();
+    desk.waits("an answer", &terminal, is_answered);
+    let mut elsewhere = desk.going_on(&first);
+    elsewhere["folder"] = json!(desk.vault().with_file_name("other"));
+    let mut otherwise = desk.going_on(&first);
+    otherwise["run"] = json!({ "kind": "without-tools" });
+    for asked in [elsewhere, otherwise] {
+        assert_eq!(
+            desk.opens(&asked),
+            Err("talk-open-goes-on-elsewhere".to_owned())
+        );
+    }
+    assert!(desk.runs(&terminal));
+}
+
+#[test]
+fn a_program_that_does_not_resume_says_so_and_begins_nothing_new() {
+    let desk = PanelDesk::new();
+    let first = desk.new_talk();
+    let before = desk.opens(&first).unwrap()["terminal"].clone();
+    desk.waits("an answer", &before, is_answered);
+    fs::write(
+        desk.vault().with_file_name("home").join("resumes-nothing"),
+        "",
+    )
+    .unwrap();
+    let now = desk.opens(&desk.going_on(&first)).unwrap()["terminal"].clone();
+    desk.waits("why", &now, |view| {
+        serde_json::to_value(view).unwrap()["notBegun"] == "did-not-go-on"
+    });
+    assert_eq!(
+        desk.view(&now, persons_words),
+        ["one"],
+        "what was read stays"
+    );
+    assert_eq!(desk.host.list().unwrap().len(), 2);
+}
+
+#[test]
+fn a_run_without_tools_has_none_and_a_lookup_of_another_is_answered_where_the_agent_stands() {
+    let desk = PanelDesk::new();
+    let mut quiet = desk.new_talk();
+    quiet["run"] = json!({ "kind": "without-tools" });
+    desk.opens(&quiet).unwrap();
+    let seen = desk.seen(0);
+    assert_eq!(after(&seen, "--tools"), Some(""));
+    assert_eq!(after(&seen, "--disallowedTools"), Some("mcp__*"));
+    assert!(
+        seen["settings"]["permissions"]["deny"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("*"))
+    );
+
+    let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let in_folder = |command: &str, folder: &Path| {
+        let mut asked = asks_for(command);
+        asked["cwd"] = json!(folder);
+        asked
+    };
+    desk.reports(1, &[in_folder("ls", &desk.vault())]);
+    let answer: Value = serde_json::from_str(&desk.told(1, "answer-0")).unwrap();
+    assert_eq!(
+        answer["hookSpecificOutput"]["decision"]["behavior"],
+        "allow"
+    );
+    // The person let it move elsewhere, where the same words read what nobody opened.
+    desk.reports(1, &[in_folder("ls", &desk.vault().with_file_name("other"))]);
+    desk.waits("a question", &terminal, |view| view.asks.len() == 1);
+}
+
+#[test]
+fn a_fix_that_is_discarded_takes_its_conversation_with_it() {
+    let desk = PanelDesk::new();
+    let mut first = desk.new_talk();
+    first["run"] = json!({ "kind": "on-a-fix", "fix": "f1" });
+    let of_it = desk.opens(&first).unwrap()["terminal"].clone();
+    desk.waits("an answer", &of_it, is_answered);
+    let other = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let seen = desk.seen(0);
+    let rules = &seen["settings"]["permissions"];
+    assert!(rules["ask"].as_array().unwrap().contains(&json!("Bash")));
+    assert!(
+        seen["settings"].get("sandbox").is_none(),
+        "nobody saw it hold"
+    );
+    assert_eq!(desk.reads.end_of_fix("f2"), Ok(()));
+    assert!(desk.runs(&of_it));
+    assert_eq!(desk.reads.end_of_fix("f1"), Ok(()));
+    assert!(!desk.runs(&of_it) && desk.runs(&other));
+}
+
+#[test]
+fn an_agent_is_not_ended_while_the_person_s_words_stand_in_its_terminal() {
+    let desk = PanelDesk::ending_idle_after(Duration::from_millis(300));
+    fs::write(
+        desk.vault().with_file_name("home").join("bin/claude"),
+        terminal_host::CLAUDE_WITH_A_LINE,
+    )
+    .unwrap();
+    let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let id = terminal.as_str().unwrap();
+    desk.waits("a word", &terminal, |view| view.hears == Hears::Yes);
+    desk.host.write(id, "half a sentence").unwrap();
+    thread::sleep(Duration::from_millis(100));
+    // It answers, and has nothing to do from here on.
+    fs::write(
+        desk.vault().with_file_name("home").join("does"),
+        "goes on with the next\nfinishes\n",
+    )
+    .unwrap();
+    desk.waits("an answer", &terminal, is_answered);
+    thread::sleep(Duration::from_millis(900));
+    assert!(desk.runs(&terminal));
+    desk.host
+        .write(id, &"\u{7f}".repeat("half a sentence".len()))
+        .unwrap();
+    until("the end", || !desk.runs(&terminal));
+}

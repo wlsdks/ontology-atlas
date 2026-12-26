@@ -1,17 +1,22 @@
-//! The conversation of each agent of a task, in memory as long as its terminal is held: never on the disk, in a log or in a notice.
+//! The conversation of each agent, in memory as long as its terminal is held, and those of a panel a little
+//! longer: never on the disk, in a log or in a notice.
+
+mod of_panels;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use act_door::{Attached, Record, StreamOwner};
 use agent_talk::{Answers, Can, Heard, ItemKey};
 use started_work::Talks;
-use terminal_host::HearsTalk;
 use turn_engine::{Answerable, OpenAsk, Talk, TalkChange};
 use uuid::Uuid;
 
-use crate::acp::session::hosted_agents::{AskedInTalk, AsksOfTalks, PlaceOfTalk};
+use crate::acp::session::hosted_agents::{AskedInTalk, AsksOfTalks};
+
+pub(crate) use of_panels::OfPanel;
+use of_panels::{IDLE_ENDS_AFTER, OfOnePanel, Pause};
 
 use super::operations::{
     AgentStanding, AskingTerminal, TaskAsk, TaskAsks, TaskAsksItem, TaskAsksSnapshot, TaskTalk,
@@ -65,12 +70,15 @@ pub(crate) struct HeldTalks {
     held: Mutex<BTreeMap<OfTalk, HeldTalk>>,
     /// The questions of every task, for whoever shows them all.
     asks: StreamOwner<TaskAsks>,
+    /// How long the agent of a panel may have nothing to do.
+    idle_ends_after: Duration,
 }
 
 struct HeldTalk {
     talk: Talk,
-    /// Where a panel's agent was started, and with which server of Atlas. `None` for one of a task.
-    started: Option<StartedByPanel>,
+    /// `None` for one of a task.
+    panel: Option<OfOnePanel>,
+    pause: Pause,
     told: StreamOwner<TaskTalk>,
     /// Those on the list of every task's questions.
     listed: Vec<ItemKey>,
@@ -83,13 +91,13 @@ fn standing_of(of: &OfTalk, talk: &Talk) -> Option<AgentStanding> {
 }
 
 impl HeldTalk {
-    fn new(of: &OfTalk, started: Option<StartedByPanel>) -> Self {
-        let talk = Talk::new(CAN);
+    fn new(of: &OfTalk, talk: Talk, panel: Option<OfOnePanel>) -> Self {
         let told = StreamOwner::new(newest_of(talk.view()));
         let standing = standing_of(of, &talk);
         Self {
             standing,
-            started,
+            panel,
+            pause: Pause::default(),
             talk,
             told,
             listed: Vec::new(),
@@ -99,9 +107,14 @@ impl HeldTalk {
 
 impl HeldTalks {
     pub(crate) fn new() -> Self {
+        Self::ending_idle_after(IDLE_ENDS_AFTER)
+    }
+
+    pub(crate) fn ending_idle_after(idle_ends_after: Duration) -> Self {
         Self {
             held: Mutex::default(),
             asks: StreamOwner::new(TaskAsksSnapshot::default()),
+            idle_ends_after,
         }
     }
 
@@ -164,8 +177,8 @@ impl HeldTalks {
         Some(taken)
     }
 
-    fn begin(&self, of: OfTalk, started: Option<StartedByPanel>) {
-        let one = HeldTalk::new(&of, started);
+    fn begin(&self, of: OfTalk) {
+        let one = HeldTalk::new(&of, Talk::new(CAN), None);
         let standing = one.standing.clone();
         // Told under the lock, as every change after it is.
         let mut held = self.held();
@@ -181,7 +194,8 @@ impl HeldTalks {
             one.talk.hear(heard, now);
         }
         self.tell_changes(of, one);
-        one.talk.waits_until()
+        let ends_at = one.pause_ends_at(now);
+        one.talk.waits_until().into_iter().chain(ends_at).min()
     }
 
     fn tell_standing(&self, standing: Option<AgentStanding>) {
@@ -231,27 +245,17 @@ impl HeldTalks {
     }
 }
 
-/// How a panel had its agent started.
-#[derive(Clone)]
-pub(crate) struct StartedByPanel {
-    pub(crate) place: Arc<PlaceOfTalk>,
-    pub(crate) atlas_server: Option<String>,
-}
-
 impl AsksOfTalks for HeldTalks {
     fn asked(&self, terminal: &str, ask: &str) -> Option<AskedInTalk> {
         let held = self.held();
         let held = held.get(&OfTalk::new(Whose::Panel, terminal))?;
-        let StartedByPanel {
-            place,
-            atlas_server,
-        } = held.started.clone()?;
+        let panel = held.panel.as_ref()?;
         let mut asks = held.talk.view().asks.iter();
         let ask = asks.find(|open| open.id.as_str() == ask && held.talk.waits_here(ask))?;
         let given = Some(&ask.arguments).filter(|given| !given.is_cut);
         Some(AskedInTalk {
-            place,
-            atlas_server,
+            place: Arc::clone(&panel.place),
+            atlas_server: panel.atlas_server.clone(),
             tool: ask.tool.clone(),
             arguments: given.and_then(|given| serde_json::from_str(&given.json).ok()),
         })
@@ -260,7 +264,7 @@ impl AsksOfTalks for HeldTalks {
 
 impl Talks for HeldTalks {
     fn opened(&self, task: Uuid, terminal: &str) {
-        self.begin(OfTalk::new(Whose::Task(task), terminal), None);
+        self.begin(OfTalk::new(Whose::Task(task), terminal));
     }
 
     fn hear(&self, task: Uuid, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {
@@ -273,32 +277,5 @@ impl Talks for HeldTalks {
 
     fn left_the_list(&self, task: Uuid) {
         self.forget(|of| of.whose == Whose::Task(task));
-    }
-}
-
-/// Hears the agent of a panel, whichever terminal it gets.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the opening of a panel's conversation makes it")
-)]
-pub(crate) struct OfPanel {
-    pub(crate) talks: Arc<HeldTalks>,
-    pub(crate) started: StartedByPanel,
-}
-
-impl HearsTalk for OfPanel {
-    fn opened(&self, terminal: &str) {
-        let of = OfTalk::new(Whose::Panel, terminal);
-        self.talks.begin(of, Some(self.started.clone()));
-    }
-
-    fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {
-        let of = OfTalk::new(Whose::Panel, terminal);
-        self.talks.hear_of(&of, said, now)
-    }
-
-    fn forgotten(&self, terminal: &str) {
-        self.talks
-            .forget(|of| *of == OfTalk::new(Whose::Panel, terminal));
     }
 }

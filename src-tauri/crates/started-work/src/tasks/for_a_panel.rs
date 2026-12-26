@@ -1,0 +1,50 @@
+//! The agent of a panel, which is of no task. It is in one of the same terminals and on the terminal's own
+//! account, whose plan it uses.
+
+use std::path::Path;
+use std::sync::Arc;
+use std::time::SystemTime;
+
+use confined_files::epoch_milliseconds;
+use terminal_host::{HearsTalk, Opening, Program, Refusal, RuledRun, Size};
+
+use super::StartedWork;
+use crate::terminals::At;
+
+impl StartedWork {
+    /// The new terminal's id.
+    pub fn open_for_a_panel(
+        &self,
+        folder: &Path,
+        size: Size,
+        run: RuledRun,
+        talk: Arc<dyn HearsTalk>,
+    ) -> Result<String, Refusal> {
+        let place = At {
+            folder,
+            account: None,
+        };
+        let opened_at = epoch_milliseconds(SystemTime::now());
+        self.host.open(Opening {
+            folder: folder.to_path_buf(),
+            size,
+            program: Program::Ruled(Box::new(run)),
+            account: None,
+            status_line: self.status_line(place, opened_at),
+            talk: Some(talk),
+        })
+    }
+
+    /// Ends all that runs in the terminal and waits for it, for a few seconds. Says whether nothing is left.
+    pub fn end_agent_of_a_panel(&self, terminal: &str) -> bool {
+        match self.host.end(terminal) {
+            Ok(left) => left == Some(0),
+            Err(why) => matches!(why, Refusal::Unknown | Refusal::Ended),
+        }
+    }
+
+    /// The same, unless the person is at the terminal.
+    pub fn end_unless_in_use(&self, terminal: &str) -> bool {
+        self.host.end_unless_in_use(terminal).unwrap_or(true)
+    }
+}

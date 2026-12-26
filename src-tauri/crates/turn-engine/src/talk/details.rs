@@ -35,12 +35,13 @@ pub enum OutputShows {
     },
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(super) struct Details {
     kept: VecDeque<Kept>,
     bytes: usize,
 }
 
+#[derive(Clone)]
 struct Kept {
     step: ItemKey,
     bytes: usize,

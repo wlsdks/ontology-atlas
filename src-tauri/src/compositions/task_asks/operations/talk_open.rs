@@ -1,18 +1,17 @@
-#![expect(
-    dead_code,
-    reason = "the page builds against this contract before the opening behind it stands"
-)]
-
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
+use terminal_host::{Refusal, RuledStart, Size};
 use uuid::Uuid;
 
+use crate::compositions::task_asks::panel_run::{Prepared, check, kind_of, prepare};
+use crate::compositions::task_asks::panels::PanelTalk;
 use crate::compositions::task_asks::reads::Reads;
-use crate::compositions::task_asks::talks::Whose;
+use crate::compositions::task_asks::talks::{OfPanel, Whose};
 use crate::vault::AskedVault;
 
 const LONGEST_ID: usize = 64;
@@ -23,6 +22,13 @@ const LONGEST_INSTRUCTIONS: usize = 256 * 1024;
 const LONGEST_WORD: usize = 8 * 1024;
 const MOST_WORDS: usize = 256;
 const MOST_SERVERS: usize = 64;
+/// Until the person looks at the terminal, whose view then says its own.
+const UNSEEN: Size = Size {
+    cols: 120,
+    rows: 40,
+};
+/// Each waits as long as an end does.
+const TRIES_TO_END: usize = 3;
 
 pub(crate) struct TalkOpen;
 
@@ -32,19 +38,19 @@ pub(crate) struct TalkOpenInput {
     /// The page's own, a UUID. One that comes again opens nothing and is told the same terminal.
     id: Text<LONGEST_ID>,
     /// A folder the person opened, or for a fix one of the fix's own.
-    folder: AskedVault,
-    program: TalkProgram,
-    run: TalkRun,
+    pub(crate) folder: AskedVault,
+    pub(crate) program: TalkProgram,
+    pub(crate) run: TalkRun,
     conversation: TalkConversation,
-    message: Text<LONGEST_TEXT>,
+    pub(crate) message: Text<LONGEST_TEXT>,
     /// Beside what the agent is told of itself. Atlas adds the name its server has.
-    instructions: Option<Text<LONGEST_INSTRUCTIONS>>,
-    atlas_server: AtlasServerFor,
+    pub(crate) instructions: Option<Text<LONGEST_INSTRUCTIONS>>,
+    pub(crate) atlas_server: AtlasServerFor,
     /// Only those of the connectors that the person switched on.
-    connectors: List<HandedConnector, MOST_SERVERS>,
-    mode: TalkMode,
+    pub(crate) connectors: List<HandedConnector, MOST_SERVERS>,
+    pub(crate) mode: TalkMode,
     /// `None` for the one the person's own settings name.
-    model: Option<Text<LONGEST_ID>>,
+    pub(crate) model: Option<Text<LONGEST_ID>>,
 }
 
 #[wire(input)]
@@ -84,8 +90,8 @@ pub(crate) enum AtlasServerFor {
 
 #[wire(input)]
 pub(crate) struct HandedConnector {
-    name: Text<LONGEST_ID>,
-    reached: ConnectorReached,
+    pub(crate) name: Text<LONGEST_ID>,
+    pub(crate) reached: ConnectorReached,
 }
 
 #[wire(input)]
@@ -103,8 +109,8 @@ pub(crate) enum ConnectorReached {
 
 #[wire(input)]
 pub(crate) struct ConnectorValue {
-    name: Text<LONGEST_WORD>,
-    value: ConnectorValueIs,
+    pub(crate) name: Text<LONGEST_WORD>,
+    pub(crate) value: ConnectorValueIs,
 }
 
 #[wire(input)]
@@ -143,6 +149,8 @@ pub(crate) struct TalkOpenTarget {
 #[derive(PartialEq)]
 pub(crate) struct TalkOpenSeen {
     folder: PathBuf,
+    /// The first opening of the conversation that this one is of.
+    conversation: Uuid,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -213,6 +221,20 @@ impl FailureCode for TalkOpenFailure {
     }
 }
 
+impl TalkOpenFailure {
+    const fn of_refusal(why: &Refusal) -> Self {
+        match why {
+            Refusal::NotSupportedHere => Self::NotSupportedHere,
+            Refusal::TooMany => Self::NoRoom,
+            Refusal::NoFolder => Self::NoFolder,
+            Refusal::MessageNotCarried => Self::TooLong,
+            Refusal::Unknown | Refusal::Ended | Refusal::InputFull | Refusal::NotStarted(_) => {
+                Self::DidNotStart
+            }
+        }
+    }
+}
+
 impl Operation for TalkOpen {
     const NAME: &'static str = "talk_open";
     const SUMMARY: &'static str =
@@ -243,17 +265,29 @@ impl Performs<TalkOpen> for Reads {
     }
 
     fn look(&self, target: &TalkOpenTarget) -> Result<TalkOpenSeen, TalkOpenFailure> {
-        if let TalkConversation::GoesOn { .. } = &target.asked.conversation {
-            return Err(TalkOpenFailure::CannotGoOn);
+        let asked = &target.asked;
+        check(asked)?;
+        let folder = self.app.ground(asked)?.place.folder().to_path_buf();
+        if let Some((talk, _)) = self.panels.find(target.id) {
+            return Ok(TalkOpenSeen {
+                folder,
+                conversation: talk.id,
+            });
         }
-        match &target.asked.run {
-            TalkRun::Asks {} | TalkRun::WithoutTools {} => {
-                let granted = target.asked.folder.granted();
-                let folder = granted.map_err(|_| TalkOpenFailure::NoFolder)?.into_path();
-                Ok(TalkOpenSeen { folder })
+        let conversation = match self.earlier(asked)? {
+            None => target.id,
+            Some(earlier) if earlier.folder != folder || earlier.run != kind_of(&asked.run) => {
+                return Err(TalkOpenFailure::GoesOnElsewhere);
             }
-            TalkRun::OnAFix { .. } => Err(TalkOpenFailure::FixGone),
-        }
+            Some(earlier) => {
+                earlier.session().ok_or(TalkOpenFailure::CannotGoOn)?;
+                earlier.id
+            }
+        };
+        Ok(TalkOpenSeen {
+            folder,
+            conversation,
+        })
     }
 
     /// Of a connector its name alone, and no word of the message or the instructions.
@@ -267,13 +301,89 @@ impl Performs<TalkOpen> for Reads {
 
     fn perform(
         &self,
-        _: Cleared<'_, TalkOpenTarget, TalkOpenSeen>,
+        cleared: Cleared<'_, TalkOpenTarget, TalkOpenSeen>,
     ) -> Became<TalkOpened, TalkOpenFailure> {
-        Became::NotDone(TalkOpenFailure::DidNotStart)
+        // The presses of one conversation come here one after another.
+        if let Some((_, told)) = self.panels.find(cleared.target().id) {
+            return Became::Done(told);
+        }
+        match self.open(cleared.target(), &cleared.seen().folder) {
+            Ok(told) => Became::Done(told),
+            Err(why) => Became::NotDone(why),
+        }
     }
 
     fn claims(targets: &[(TalkOpenTarget, TalkOpenSeen)]) -> Vec<Claim> {
-        let ids = targets.iter().map(|(target, _)| target.id.to_string());
-        ids.map(|id| Claim::named("talk", &id)).collect()
+        let talks = targets
+            .iter()
+            .map(|(_, seen)| seen.conversation.to_string());
+        talks.map(|id| Claim::named("talk", &id)).collect()
     }
 }
+
+impl Reads {
+    /// `None` for one that begins.
+    fn earlier(&self, asked: &TalkOpenInput) -> Result<Option<Arc<PanelTalk>>, TalkOpenFailure> {
+        let TalkConversation::GoesOn { opened } = &asked.conversation else {
+            return Ok(None);
+        };
+        let opened = Uuid::parse_str(opened.as_str());
+        let found = opened.ok().and_then(|opened| self.panels.find(opened));
+        let (talk, _) = found.ok_or(TalkOpenFailure::CannotGoOn)?;
+        Ok(Some(talk))
+    }
+
+    fn open(&self, target: &TalkOpenTarget, folder: &Path) -> Result<TalkOpened, TalkOpenFailure> {
+        let TalkOpenTarget { id, asked } = target;
+        let earlier = self.earlier(asked)?;
+        let named = |talk: &PanelTalk| talk.session().ok_or(TalkOpenFailure::CannotGoOn);
+        let start = match &earlier {
+            None => RuledStart::Anew(Uuid::new_v4()),
+            Some(talk) => RuledStart::GoesOn(named(talk)?),
+        };
+        // All that can be refused is, before the agent that runs is ended.
+        let Prepared { mut run, place } = prepare(&self.app, asked, start)?;
+        let before = earlier.as_ref().and_then(|talk| talk.terminal());
+        if let (Some(talk), Some(terminal)) = (&earlier, &before) {
+            let mut tries = 0..TRIES_TO_END;
+            if !tries.any(|_| self.work.end_agent_of_a_panel(terminal)) {
+                return Err(TalkOpenFailure::DidNotStart);
+            }
+            // It may have been cleared in the meantime.
+            run.start = RuledStart::GoesOn(named(talk)?);
+        }
+        let talk = earlier.unwrap_or_else(|| {
+            let run = kind_of(&asked.run);
+            Arc::new(PanelTalk::new(*id, folder.to_path_buf(), run))
+        });
+        let atlas_server = run.atlas_server.clone();
+        let hears = Arc::new(OfPanel {
+            talks: Arc::clone(&self.talks),
+            ends: {
+                let work = self.work.clone();
+                Arc::new(move |terminal| work.end_unless_in_use(terminal))
+            },
+            talk: Arc::clone(&talk),
+            place,
+            atlas_server: atlas_server.clone(),
+        });
+        let opened = self.work.open_for_a_panel(folder, UNSEEN, run, hears);
+        let terminal = opened.map_err(|why| {
+            self.talks.did_not_open(&talk, before.clone());
+            TalkOpenFailure::of_refusal(&why)
+        })?;
+        if let Some(before) = before {
+            self.talks.went_on_from(&before);
+        }
+        let told = TalkOpened {
+            terminal,
+            atlas_server,
+        };
+        self.panels.opened(&talk, *id, told.clone());
+        Ok(told)
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "talk_open_tests.rs"]
+mod tests;

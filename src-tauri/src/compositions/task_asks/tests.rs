@@ -7,6 +7,8 @@
     reason = "a test fails by panicking"
 )]
 
+pub(crate) mod panel;
+
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -32,7 +34,7 @@ use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 
-const SETTINGS: Settings = Settings {
+pub(super) const SETTINGS: Settings = Settings {
     is_granted: |_| true,
     environment: crate::environment_before_hardening,
     base_line: |_| {
@@ -192,7 +194,7 @@ impl Desk {
         let sign_ins = SignIns::for_account("tester", &home, shell);
         let work = StartedWork::new(SETTINGS, host.clone(), Accounts::default(), sign_ins);
         work.keep_in(&kept);
-        let reads = Reads::of(work);
+        let reads = Reads::of(work, panel::nothing_of_the_app());
         reads.work.list().unwrap();
         let size = Size { cols: 80, rows: 24 };
         let id = Uuid::parse_str(TASK).unwrap();

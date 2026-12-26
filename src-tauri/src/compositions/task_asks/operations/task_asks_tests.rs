@@ -15,7 +15,8 @@ use uuid::Uuid;
 
 use super::{TaskAsks, TaskAsksInput};
 use crate::acp::session::hosted_agents::{AsksOfTalks as _, PlaceOfTalk};
-use crate::compositions::task_asks::talks::{HeldTalks, OfPanel, StartedByPanel};
+use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
+use crate::compositions::task_asks::talks::{HeldTalks, OfPanel};
 use crate::compositions::task_asks::tests::{Desk, TASK, offer, press};
 
 /// What a page is told next.
@@ -119,10 +120,14 @@ fn what_a_panel_s_agent_says_is_in_its_own_conversation_alone() {
     let talks = Arc::new(HeldTalks::new());
     let of = |server: &str| OfPanel {
         talks: Arc::clone(&talks),
-        started: StartedByPanel {
-            place: Arc::new(PlaceOfTalk::vault("/vault".into())),
-            atlas_server: Some(server.to_owned()),
-        },
+        ends: Arc::new(|_| false),
+        talk: Arc::new(PanelTalk::new(
+            Uuid::new_v4(),
+            "/vault".into(),
+            RunKind::Asks,
+        )),
+        place: Arc::new(PlaceOfTalk::vault("/vault".into())),
+        atlas_server: Some(server.to_owned()),
     };
     let (one, two) = (of("atlas-vault-1"), of("atlas-vault-2"));
     let list = Attachment::from(talks.attach_asks());

@@ -43,7 +43,8 @@ impl fmt::Debug for SessionName {
 
 impl SessionName {
     pub fn read(name: &str) -> Option<Self> {
-        let is_plain = |letter: u8| letter.is_ascii_alphanumeric() || letter == b'-' || letter == b'_';
+        let is_plain =
+            |letter: u8| letter.is_ascii_alphanumeric() || letter == b'-' || letter == b'_';
         let begins_well = name.bytes().next()?.is_ascii_alphanumeric();
         (begins_well && name.len() <= LONGEST_SESSION_NAME && name.bytes().all(is_plain))
             .then(|| Self(name.to_owned()))
@@ -349,7 +350,9 @@ mod tests {
             assert_eq!(SessionName::read(name).unwrap().as_str(), name);
         }
         let long = "a".repeat(LONGEST_SESSION_NAME + 1);
-        for name in ["", "-p", "--resume", "a b", "a;id", "$(id)", "../a", "a\n", "\u{e9}", &long] {
+        for name in [
+            "", "-p", "--resume", "a b", "a;id", "$(id)", "../a", "a\n", "\u{e9}", &long,
+        ] {
             assert!(SessionName::read(name).is_none());
         }
     }

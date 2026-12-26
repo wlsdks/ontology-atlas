@@ -3,6 +3,8 @@
 //! the door lets an answer through once.
 
 pub(crate) mod operations;
+pub(crate) mod panel_run;
+mod panels;
 pub(crate) mod reads;
 mod talks;
 

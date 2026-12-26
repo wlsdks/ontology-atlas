@@ -641,6 +641,8 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 |---|---|
 | Does | the panel beside the map opens the person's Claude Code in a terminal of Atlas, with Atlas's tool server, and draws the fold. A write to the map is reviewed, asked and undone as today. Then Claude's adapter for the protocol leaves |
 | Needs | S50, S43, S46; slice 4 of the spec, which has its own spec first |
+| Built | the opening below the page (record `a72fb227`): `talk_open` for a vault, a fix and a turn without tools, going on after an end, and the end of an idle agent |
+| Owed | the page still sends a connector's command, as it does to the protocol's client. Rust reads `connectors.json` since S30, so the page can name the connector alone; then no command comes from a page |
 | Fails today | the chat runs on an adapter built on Anthropic's Agent SDK (record `3ba5f983`) |
 | Walk | the list of S16, with the stand-in |
 | Rollback | the adapter stays until the walk has passed |
