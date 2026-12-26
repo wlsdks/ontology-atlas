@@ -13,6 +13,8 @@ export type { TalkWire } from './model/talk/talk-contract';
 export type { SessionTalk } from './model/talk/session-talk';
 export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
 export { runQuietTalk } from "./model/quiet-turn/run-quiet-talk";
+export { runRoundTalk } from "./model/talk/run-round-talk";
+export type { RoundCall, RoundChanges } from "./model/talk/run-round-talk";
 export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/quiet-turn/run-quiet-turn";
 export { canTakeQuietTurn } from "./model/quiet-turn/quiet-session";
 export type { InvestigationSendGuard } from './model/investigation/guard';

@@ -96,6 +96,7 @@ import { summarizeAgentTurn } from "./agent-turn-summary";
 import { askRoundLibrary } from "./ask-round-library";
 import { runHeadlessTurn } from "./headless-turn";
 import { runMapCheckPass } from "./map-check-pass";
+import { runRoundTalkTurn } from "./round-talk-turn";
 import { unallowedRoundIds } from "./round-allowance";
 import { reconcileRoundDueTimes } from "./round-due-times";
 import { readStaleCandidates } from "./recheck-candidates";
@@ -494,6 +495,27 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     return { failed, ...summarizeAgentTurn(completion?.events ?? []) };
   }, []);
 
+  const talkTurn = useCallback(async (round: RoundRecord, brief: string, aborted: Promise<void>, onPageWritten: (path: string) => void) => {
+    const seat = seatRef.current;
+    const names = new Set(servicePlaces(roundPlaces(round)).map((place) => place.connectorName));
+    if (round.connectorName) names.add(round.connectorName);
+    const connectors = round.kind === "service" ? await readMoreServers() : [];
+    return runRoundTalkTurn({
+      folder: rootPath!,
+      kind: round.kind,
+      brief,
+      locale,
+      servers: [...(mcpServers ?? []), ...connectors.filter((server) => names.has((server as { name: string }).name))],
+      aborted,
+      onWritten: (path) => {
+        if (path.startsWith("wiki/")) onPageWritten(path);
+      },
+      onRead: (path) => {
+        if (seat) workRuns.observeScheduledDocument(seat.key, path, seat.counts);
+      },
+    });
+  }, [locale, mcpServers, readMoreServers, rootPath]);
+
   const readPassData = useCallback(async (observePage: (path: string) => void): Promise<PassData | null> => {
     const manifest = manifestRef.current;
     if (!manifest || !rootPath || !handle) return null;
@@ -712,7 +734,12 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         landingsRef.current = landings;
         activeRef.current = { round, claim, data, landings };
         mark("agent");
-        const result = await agentTurn(brief, aborted);
+        const result = agentStarts === "on-a-press" ? await talkTurn(round, brief, aborted, (path) => {
+          const at = `${path}\0${newId()}`;
+          data.pages.commit(path, "");
+          landings.expect(at, path);
+          landings.settled(at, "completed");
+        }) : await agentTurn(brief, aborted);
         activeRef.current = null;
         await landings.done();
         landingsRef.current = null;
@@ -895,7 +922,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         }, ended);
       }
     }
-  }, [agentReady, agentTurn, allowedNow, claimTurn, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, revisionPast, rootPath, runtimeId, store]);
+  }, [agentReady, agentStarts, agentTurn, allowedNow, claimTurn, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, revisionPast, rootPath, runtimeId, store, talkTurn]);
 
   /** An id both files use names the map check, the one of the two that can do nothing but read. */
   const findSchedule = useCallback(

@@ -25,7 +25,7 @@ export interface SourceRead {
   root: string | null;
 }
 
-function sourceReadsOf(rawInput: unknown): SourceRead[] {
+export function sourceReadsOf(rawInput: unknown): SourceRead[] {
   const input = rawInput as { sourceReads?: unknown; rootPath?: unknown } | null;
   const reads = input?.sourceReads;
   if (!Array.isArray(reads)) return [];
@@ -37,13 +37,18 @@ function sourceReadsOf(rawInput: unknown): SourceRead[] {
   });
 }
 
+/** The agent's last message, short for the ledger and whole for a reply Atlas parses. */
+export const lastWords = (last: string | null): Pick<AgentTurnSummary, "answer" | "reply"> => ({
+  answer: last === null ? null : cutText(last.replace(/\s+/g, " ").trim(), ANSWER_MAX_CHARS),
+  reply: last && last.length <= REPLY_MAX_CHARS ? last : null,
+});
+
 /** What a finished agent turn did, read from the notices the standing scope left and the agent's last words. */
 export function summarizeAgentTurn(events: AcpTurnCompletion["events"]): AgentTurnSummary {
   const written: string[] = [];
   const refused: string[] = [];
   const called: string[] = [];
   const last = [...events].reverse().find((event) => event.kind === "agent")?.text ?? null;
-  const answer = last === null ? null : cutText(last.replace(/\s+/g, " ").trim(), ANSWER_MAX_CHARS);
   const sourceReads = new Map<string, SourceRead>();
   for (const event of events) {
     if (event.kind === "tool" && event.status === "completed") {
@@ -61,8 +66,7 @@ export function summarizeAgentTurn(events: AcpTurnCompletion["events"]): AgentTu
     written: [...new Set(written)],
     refused: [...new Set(refused)],
     called: [...new Set(called)],
-    answer,
-    reply: last && last.length <= REPLY_MAX_CHARS ? last : null,
+    ...lastWords(last),
     sourceReads: [...sourceReads.values()],
   };
 }
