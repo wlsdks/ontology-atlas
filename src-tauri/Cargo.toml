@@ -198,6 +198,8 @@ agent-setup = { path = "crates/agent-setup", features = ["test-hooks"] }
 agent-hosting = { path = "crates/agent-hosting", features = ["test-hooks"] }
 workarounds = { path = "crates/workarounds", features = ["test-hooks"] }
 test-git-settings = { path = "crates/test-git-settings" }
+# The server the app brings, for the first map built in a panel's conversation.
+mcp-server = { path = "crates/mcp-server", features = ["test-hooks"] }
 # No test names the next six. Cargo gives a library the features its selected crates ask for, so each
 # selection that asked for one more had a build of the whole app of its own. With these the app's tests
 # ask for all of them, and there is one build (`docs/improvements/checks/one-build-of-the-app.md`).
@@ -314,6 +316,8 @@ machine-calls = { path = "crates/machine-calls" }
 turn-engine = { path = "crates/turn-engine" }
 agent-programs = { path = "crates/agent-programs" }
 agent-talk = { path = "crates/agent-talk" }
+# What a call of a panel's agent may do (`src/compositions/task_asks/panel_judge.rs`).
+turn-judge = { path = "crates/turn-judge" }
 # The one owner of which processes run, for everything that shows them.
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate
 # whose dependencies are all linked here; no new third-party crate.

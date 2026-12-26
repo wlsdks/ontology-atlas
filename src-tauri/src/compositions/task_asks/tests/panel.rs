@@ -64,7 +64,7 @@ until (-e "$own/leaves") {
 
 pub(in crate::compositions::task_asks) const TOKEN: &str = "tok_secret_1";
 
-pub(super) fn nothing_of_the_app() -> OfTheApp {
+pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
     OfTheApp {
         fix: Box::new(|_, _| Err(NoFolderOfFix::Gone)),
         atlas_server: Box::new(|| None),
@@ -186,6 +186,25 @@ impl PanelDesk {
         let lines: String = reports.iter().map(|one| format!("{one}\n")).collect();
         fs::write(self.own(run, "writing-reports"), lines).unwrap();
         fs::rename(self.own(run, "writing-reports"), self.own(run, "reports")).unwrap();
+    }
+
+    /// What the hook gives back to a report of the run. `None` where it says nothing.
+    pub(in crate::compositions::task_asks) fn answered(
+        &self,
+        run: usize,
+        report: Value,
+    ) -> Option<Value> {
+        self.told(run, "ready");
+        let mut numbers = 0..;
+        let next = numbers.find(|n| !self.has(run, &format!("answer-{n}")))?;
+        if self.has(run, "did") {
+            fs::remove_file(self.own(run, "did")).unwrap();
+        }
+        self.reports(run, &[report]);
+        self.told(run, "did");
+        let answer = format!("answer-{next}");
+        self.has(run, &answer)
+            .then(|| serde_json::from_str(&self.told(run, &answer)).unwrap())
     }
 
     pub(in crate::compositions::task_asks) fn view<T>(

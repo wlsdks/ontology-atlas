@@ -42,6 +42,7 @@ mod flow;
 mod hand_over;
 #[cfg(unix)]
 mod history;
+mod judging;
 #[cfg(not(unix))]
 mod not_supported;
 mod opening;
@@ -74,6 +75,7 @@ mod tool_words;
 #[cfg(unix)]
 mod work_folder;
 
+pub use judging::{CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns};
 #[cfg(not(unix))]
 pub use not_supported::Terminals;
 pub use opening::{

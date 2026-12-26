@@ -1,5 +1,9 @@
 use std::path::Path;
+use std::sync::Arc;
 
+use agent_talk::TurnLimit;
+
+use crate::judging::JudgesCalls;
 use crate::ruled_run::{RuledRun, RuledStart};
 use crate::talk::steps::{Begins, Offers};
 use crate::work_folder::WorkFolder;
@@ -16,6 +20,9 @@ pub(crate) struct OfWhat {
     /// Of a [`RuledRun`](crate::RuledRun) alone, whose opener is told where it never began.
     pub(crate) begins: Option<Begins>,
     pub(crate) offers: Offers,
+    pub(crate) limit_of_talk: TurnLimit,
+    /// Is asked before each call. `None` leaves every call to Claude Code.
+    pub(crate) judge: Option<Arc<dyn JudgesCalls>>,
 }
 
 impl OfWhat {
@@ -24,12 +31,14 @@ impl OfWhat {
             terminal: terminal.to_owned(),
             work: WorkFolder::of(folder),
             atlas_server: run.atlas_server.clone(),
-            first_message: Some(run.message.clone()),
+            first_message: (!run.waits_to_be_heard()).then(|| run.message.clone()),
             begins: Some(match run.start {
                 RuledStart::Anew(_) => Begins::Anew,
                 RuledStart::GoesOn(_) => Begins::GoesOn,
             }),
             offers: Offers::ArePassedOn,
+            limit_of_talk: run.limit_of_talk,
+            judge: run.judge.clone(),
         }
     }
 }

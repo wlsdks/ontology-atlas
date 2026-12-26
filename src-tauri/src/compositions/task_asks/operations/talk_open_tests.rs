@@ -47,7 +47,7 @@ fn asks_for(command: &str) -> Value {
 }
 
 #[test]
-fn a_new_conversation_asks_before_it_acts_whatever_the_person_allowed() {
+fn a_new_conversation_follows_the_person_and_asks_for_secrets_and_sources() {
     let desk = PanelDesk::new();
     let mut asked = desk.new_talk();
     asked["model"] = json!("opus");
@@ -56,26 +56,22 @@ fn a_new_conversation_asks_before_it_acts_whatever_the_person_allowed() {
     assert_eq!(args(&seen).last(), Some(&"one"));
     assert_eq!(after(&seen, "--permission-mode"), Some("default"));
     assert_eq!(after(&seen, "--model"), Some("opus"));
-    assert!(args(&seen).contains(&"--strict-mcp-config"));
+    assert!(!args(&seen).contains(&"--strict-mcp-config"), "theirs too");
     let rules = &seen["settings"]["permissions"];
     let is_in = |list: &str, rule: &str| rules[list].as_array().unwrap().contains(&json!(rule));
-    for tool in [
-        "Bash",
-        "Edit",
-        "Write",
-        "NotebookEdit",
-        "WebFetch",
-        "mcp__*",
-    ] {
-        assert!(is_in("ask", tool), "{tool}");
+    for tool in ["Bash", "Edit", "Write", "WebFetch", "mcp__*"] {
+        assert!(!is_in("ask", tool), "{tool}");
     }
-    assert!(is_in("deny", "Read(//**/.env)"));
+    let sources = desk.vault().canonicalize().unwrap().join("sources");
+    assert!(is_in("ask", "Read(//**/.env)"));
+    assert!(is_in("ask", &format!("Edit(/{}/**)", sources.display())));
+    assert!(!is_in("ask", "Bash(rm *)"), "there are none");
     let own = PathBuf::from(seen["folder"].as_str().unwrap());
     assert!(is_in(
         "deny",
         &format!("Read(/{}/**)", own.canonicalize().unwrap().display())
     ));
-    assert_eq!(rules["disableBypassPermissionsMode"], "disable");
+    assert_eq!(rules.get("disableBypassPermissionsMode"), None);
     assert_eq!(seen["servers"], json!({ "mcpServers": {} }));
     let terminal = &told["terminal"];
     desk.waits("an answer", terminal, is_answered);
@@ -340,14 +336,23 @@ fn an_agent_with_nothing_to_do_ends_and_the_next_message_goes_on_with_it() {
 fn what_waits_for_the_person_or_still_runs_is_not_ended_however_long_it_takes() {
     let goes_on = json!([{ "id": "b", "type": "bash", "status": "running" }]);
     let stops = |running: &Value| json!({ "hook_event_name": "Stop", "background_tasks": running });
+    let helper = json!([{ "id": "h", "type": "subagent", "status": "running" }]);
     let prompt = json!({ "hook_event_name": "UserPromptSubmit", "prompt": "more" });
-    for reports in [
-        vec![asks_for("rm a")],
-        vec![prompt.clone()],
-        vec![prompt, stops(&goes_on)],
+    let reads = json!({ "hook_event_name": "PreToolUse", "tool_name": "Read", "tool_use_id": "r",
+        "tool_input": { "file_path": "/a" } });
+    let in_the_folder = json!({ "kind": "in-the-folder" });
+    let without_tools = json!({ "kind": "without-tools" });
+    for (run, reports) in [
+        (&in_the_folder, vec![asks_for("rm a")]),
+        (&in_the_folder, vec![prompt.clone(), reads]),
+        (&in_the_folder, vec![prompt.clone(), stops(&goes_on)]),
+        (&in_the_folder, vec![prompt.clone(), stops(&helper)]),
+        (&without_tools, vec![prompt]),
     ] {
         let desk = PanelDesk::ending_idle_after(Duration::from_millis(700));
-        let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+        let mut asked = desk.new_talk();
+        asked["run"] = run.clone();
+        let terminal = desk.opens(&asked).unwrap()["terminal"].clone();
         desk.reports(0, &reports);
         thread::sleep(Duration::from_millis(1_600));
         assert!(desk.runs(&terminal), "{reports:?}");
@@ -497,7 +502,7 @@ fn a_fix_that_is_discarded_takes_its_conversation_with_it() {
     let other = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
     let seen = desk.seen(0);
     let rules = &seen["settings"]["permissions"];
-    assert!(rules["ask"].as_array().unwrap().contains(&json!("Bash")));
+    assert_eq!(rules["blockWritesOutsideWorkingDirectories"], true);
     assert!(
         seen["settings"].get("sandbox").is_none(),
         "nobody saw it hold"

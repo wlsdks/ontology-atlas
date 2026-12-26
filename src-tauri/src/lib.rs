@@ -18,7 +18,7 @@ use ::agent_setup::{connectors, detection, install, isolation, launch, runtime};
 use ::confined_files::verbatim;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_hosting::acp;
-use agent_programs::claude_run;
+use agent_programs::{claude_calls, claude_run};
 use atlas_contract::coded_error;
 use connected_code::code_reader;
 use document_recheck::KeptDates;
@@ -48,7 +48,8 @@ use std::io::Write;
 use std::sync::Arc;
 use vault_agent::{agent_setup, jev, llm, vault_agent_tools};
 use vault_archives::{
-    analysis_append as analysis_archive, meaning_transition_archive, undo_commands as agent_undo,
+    analysis_append as analysis_archive, meaning_transition_archive, turn_keeper,
+    undo_commands as agent_undo,
 };
 use vault_screens::{open_vault, organization, source_search, source_text};
 

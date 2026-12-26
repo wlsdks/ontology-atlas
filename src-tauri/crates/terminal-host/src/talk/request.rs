@@ -69,6 +69,15 @@ impl AnswerForm {
     }
 }
 
+/// What the hook of a call prints before that goes, without the end of its line.
+pub(super) fn told_before_a_call(decision: &str, reason: Option<String>) -> String {
+    let mut told = json!({ "hookEventName": "PreToolUse", "permissionDecision": decision });
+    if let (Some(told), Some(reason)) = (told.as_object_mut(), reason) {
+        told.insert("permissionDecisionReason".into(), reason.into());
+    }
+    json!({ "hookSpecificOutput": told }).to_string()
+}
+
 fn told(decision: &Value) -> String {
     let told = json!({
         "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision }

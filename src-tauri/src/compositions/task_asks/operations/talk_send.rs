@@ -159,7 +159,8 @@ impl Performs<TalkSend> for Reads {
             let target = TalkSendTarget {
                 terminal: input.terminal.as_str().to_owned(),
                 message: OwnMessage::new(id, input.text.as_str())
-                    .map_err(TalkSendFailure::of_no_message)?,
+                    .map_err(TalkSendFailure::of_no_message)?
+                    .held_to(input.limit),
                 limit: input.limit,
             };
             let seen = Performs::<TalkSend>::look(self, &target)?;
