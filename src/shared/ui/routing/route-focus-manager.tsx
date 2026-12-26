@@ -148,7 +148,7 @@ export function RouteFocusManager() {
         active !== document.documentElement &&
         (focusMovedSinceArrival ||
           main.contains(active) ||
-          active.closest('[role="dialog"][aria-modal="true"]'))
+          active.closest('[aria-modal="true"]'))
       ) {
         clearUrlFocusIntent();
         return true;
