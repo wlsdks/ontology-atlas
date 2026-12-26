@@ -7,19 +7,19 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::SystemTime;
 
-use agent_talk::{ItemKey, PersonsWords, RunsOn, SaidAt, TurnLimit, WhyHeldBack};
+use agent_talk::{PersonsWords, RunsOn, SaidAt, TurnLimit, WhyHeldBack, WriteNote};
+use uuid::Uuid;
 
+use super::coming::{Come, Head};
 use super::keeping::{CallOf, Keeper};
-use super::{Listening, Tells, Told, Way, locked, write_by};
-use crate::judging::{CallToJudge, Goes, Judged, JudgesCalls};
+use super::reading_back::{Answered, Answers};
+use super::{Listening, Tells, Way, locked};
+use crate::judging::{CallToJudge, Goes, Judged, JudgesCalls, MayWrite};
 use crate::talk::hook::NOTHING_TO_SAY;
-use crate::talk::report::{Report, ToolCall, is_idle, left_running};
+use crate::talk::report::{Report, ServerOfTool, ToolCall, call_in, is_idle, left_running};
 use crate::talk::request::told_before_a_call;
-
-/// The hook reads as soon as it wrote.
-const READ_BY: Duration = Duration::from_secs(1);
 
 /// What is made of the calls of one run as they come, before anything is told of them.
 pub(super) struct Calls {
@@ -29,9 +29,15 @@ pub(super) struct Calls {
 
 struct Call {
     at: SaidAt,
-    tool: Box<ToolCall>,
+    tool: ToJudge,
     limit: TurnLimit,
     hook: UnixStream,
+}
+
+enum ToJudge {
+    Seen(Box<ToolCall>),
+    /// Its report cannot be read, and may name it all the same.
+    NotSeen(Option<Box<ToolCall>>),
 }
 
 impl Calls {
@@ -40,10 +46,11 @@ impl Calls {
         let keeper = turns.map(|turns| Keeper::start(turns, tells.clone()));
         let keeper = keeper.transpose()?;
         let (calls, coming) = channel();
+        let answers = Answers::start(keeper.clone(), tells)?;
         let judging = Judging {
             judge,
             keeper: keeper.clone(),
-            tells,
+            answers,
         };
         thread::Builder::new()
             .name("agent calls".into())
@@ -59,7 +66,7 @@ impl Calls {
 struct Judging {
     judge: Arc<dyn JudgesCalls>,
     keeper: Option<Keeper>,
-    tells: Tells,
+    answers: Answers,
 }
 
 impl Judging {
@@ -76,57 +83,100 @@ impl Judging {
             limit,
             hook,
         } = call;
+        let judged = match &tool {
+            ToJudge::Seen(tool) => self.found_of(tool, limit),
+            ToJudge::NotSeen(_) => not_seen(limit),
+        };
+        let tool = match tool {
+            ToJudge::Seen(tool) => Some(tool),
+            ToJudge::NotSeen(tool) => tool,
+        };
+        let call = match &tool {
+            Some(tool) => tool.tool_use_id.clone(),
+            // Nothing ever tells that it ended.
+            None => Uuid::new_v4().to_string(),
+        };
+        let of = match tool.as_ref().and_then(|tool| tool.by.agent_id.as_ref()) {
+            None => CallOf::TheTalk,
+            Some(_) => CallOf::AHelper,
+        };
+        let since = SystemTime::now();
+        let is_held_back = matches!(judged.goes, Goes::No(_));
+        let may_write = Some(judged.may_write).filter(|writes| *writes != MayWrite::Nothing);
+        if let (Some(keeper), Some(writes)) = (&self.keeper, &may_write)
+            && !is_held_back
+        {
+            keeper.before_a_write(at, call.clone(), of, writes.clone());
+        }
+        let line = line_for(&judged.goes);
+        self.answers.give(Answered {
+            at,
+            call,
+            is_named: tool.is_some(),
+            of,
+            since,
+            limit,
+            goes: judged.goes,
+            notes: judged.notes,
+            may_write,
+            hook,
+            line,
+        });
+    }
+
+    fn found_of(&self, tool: &ToolCall, limit: TurnLimit) -> Judged {
         let to_judge = CallToJudge {
             tool: &tool.tool_name,
             input: &tool.tool_input,
-            server_from: tool.server_from(),
+            server_from: tool.mcp_server.as_ref().and_then(ServerOfTool::from),
             mode: tool.permission_mode.as_deref(),
             folder: tool.cwd.as_deref(),
         };
         let judged = catch_unwind(AssertUnwindSafe(|| self.judge.judge(&to_judge, limit)));
-        let judged = judged.unwrap_or_else(|_| Judged {
+        judged.unwrap_or_else(|_| Judged {
             goes: if limit == TurnLimit::Follows {
                 Goes::AsClaudeCodeFinds
             } else {
                 Goes::No(WhyHeldBack::NotJudged)
             },
             notes: Vec::new(),
-            may_write: true,
-        });
-        let is_held_back = matches!(judged.goes, Goes::No(_));
-        if judged.may_write
-            && !is_held_back
-            && let Some(keeper) = &self.keeper
-        {
-            let of = match tool.by.agent_id {
-                None => CallOf::TheTalk,
-                Some(_) => CallOf::AHelper,
-            };
-            keeper.before_a_write(at, tool.tool_use_id.clone(), of);
-        }
-        let line = match &judged.goes {
-            Goes::AsClaudeCodeFinds => NOTHING_TO_SAY.to_owned(),
-            Goes::Unasked => told_before_a_call("allow", None),
-            Goes::OnlyAsked => told_before_a_call("ask", None),
-            Goes::No(why) => told_before_a_call("deny", Some(for_the_agent(why))),
-        };
-        let line = format!("{line}\n");
-        let is_read = write_by(Instant::now() + READ_BY, &hook, line.as_bytes()).is_some();
-        let held_back = match judged.goes {
-            Goes::No(why) => Some(why),
-            // The hook refused it by itself.
-            _ if !is_read && limit > TurnLimit::Follows => Some(WhyHeldBack::NotJudged),
-            _ => None,
-        };
-        if held_back.is_some() || !judged.notes.is_empty() {
-            let told = Told::Judged {
-                call: ItemKey::new(tool.tool_use_id),
-                held_back,
-                notes: judged.notes,
-            };
-            self.tells.tell(at, told);
-        }
+            may_write: MayWrite::AnyFile,
+        })
     }
+}
+
+/// What the call was given could not be read.
+const NOT_SEEN_BY_THE_GUARD: &str = "not-seen-by-the-guard";
+
+pub(super) fn of_the_guard(code: &str) -> WriteNote {
+    WriteNote {
+        place: String::new(),
+        code: code.to_owned(),
+        detail: String::new(),
+    }
+}
+
+/// The person decides on what nobody else could look at, unless they let nothing be written.
+fn not_seen(limit: TurnLimit) -> Judged {
+    Judged {
+        goes: if limit == TurnLimit::ReadsOnly {
+            Goes::No(WhyHeldBack::NotJudged)
+        } else {
+            Goes::OnlyAsked
+        },
+        notes: vec![of_the_guard(NOT_SEEN_BY_THE_GUARD)],
+        may_write: MayWrite::AnyFile,
+    }
+}
+
+fn line_for(goes: &Goes) -> String {
+    let line = match goes {
+        Goes::AsClaudeCodeFinds => NOTHING_TO_SAY.to_owned(),
+        Goes::Unasked => told_before_a_call("allow", None),
+        Goes::OnlyAsked => told_before_a_call("ask", None),
+        Goes::No(why) => told_before_a_call("deny", Some(for_the_agent(why))),
+    };
+    format!("{line}\n")
 }
 
 /// Claude reads it, and nobody else.
@@ -156,11 +206,41 @@ fn for_the_agent(why: &WhyHeldBack) -> String {
 impl Listening {
     /// A report came in whole. What it changes holds before the next one is looked at, since the next call may
     /// be judged by it.
-    pub(super) fn arrived(&mut self, at: SaidAt, way: Way, written: &[u8], hook: &UnixStream) {
-        let Some(calls) = &self.calls else {
-            return;
+    pub(super) fn arrived(&self, head: Head, what: Come, hook: &UnixStream) -> Come {
+        let is_judged = head.way == Way::Judges;
+        let what = match what {
+            Come::Report(written) => match Report::read(&written) {
+                Some(report) => {
+                    self.hear_at_once(head, report, hook);
+                    return Come::Report(written);
+                }
+                None if is_judged => Come::NotSeen(call_in(&written, &written).map(Box::new)),
+                None => return Come::Report(written),
+            },
+            what => what,
         };
-        let Some(report) = Report::read(written) else {
+        if let Come::NotSeen(call) = &what {
+            self.have_judged(head.at, ToJudge::NotSeen(call.clone()), hook);
+        }
+        what
+    }
+
+    fn have_judged(&self, at: SaidAt, tool: ToJudge, hook: &UnixStream) {
+        if let (Some(calls), Ok(hook)) = (&self.calls, hook.try_clone()) {
+            let limit = locked(&self.door).limits.now();
+            let call = Call {
+                at,
+                tool,
+                limit,
+                hook,
+            };
+            // Its thread ends only with this.
+            let _ = calls.calls.send(call);
+        }
+    }
+
+    fn hear_at_once(&self, Head { at, way }: Head, report: Report, hook: &UnixStream) {
+        let Some(calls) = &self.calls else {
             return;
         };
         let keeper = calls.keeper();
@@ -168,7 +248,7 @@ impl Listening {
         let mut rests = |left_running| {
             door.limits.rests(left_running);
             if let Some(keeper) = keeper {
-                keeper.rests();
+                keeper.rests(left_running);
             }
         };
         match report {
@@ -179,15 +259,14 @@ impl Listening {
                 }
             }
             Report::PreToolUse(tool) if way == Way::Judges => {
-                if let Ok(hook) = hook.try_clone() {
-                    let call = Call {
-                        at,
-                        tool: Box::new(tool),
-                        limit: door.limits.now(),
-                        hook,
-                    };
-                    let _ = calls.calls.send(call);
+                drop(door);
+                return self.have_judged(at, ToJudge::Seen(Box::new(tool)), hook);
+            }
+            Report::PermissionDenied(tool) => {
+                if let Some(keeper) = keeper {
+                    keeper.never_ran(tool.tool_use_id);
                 }
+                return;
             }
             Report::PostToolUse(tool) | Report::PostToolUseFailure(tool) => {
                 if tool.by.agent_id.is_none() {

@@ -61,6 +61,8 @@
   "permission": {
     "title": "It wants to access something outside this folder",
     "body": "Nothing happens until you allow it. Check below what it wants to access.",
+    "toolTitle": "It wants to use a tool",
+    "toolBody": "Nothing happens until you allow it. The tool can reach outside this folder: read below what it was given.",
     "commandTitle": "It wants to run a command",
     "commandBody": "Nothing runs until you allow it. A command can reach outside this folder: read it below.",
     "commandGoesOn": "The command goes on below. Scroll down to read all of it.",
@@ -269,7 +271,9 @@
     "connectSource": "Connect a source",
     "disconnectSource": "Disconnect a source",
     "judgeMeaning": "Judge the recorded meaning",
-    "findTools": "Find a tool"
+    "findTools": "Find a tool",
+    "askPerson": "Ask you",
+    "showPlan": "Show the plan"
   },
   "toolKind": {
     "read": "Read",
@@ -727,7 +731,10 @@
       "chose": "You chose: {picked}",
       "left": "This question was answered in the terminal or went back to it: {target}. If it changed a file, undo may not cover that.",
       "nothingTold": "Claude Code tells Atlas nothing here, so in this conversation Atlas can neither undo changes nor guard the parts only you write.",
-      "written": "Written, but it needs a look · {detail}. {reason}."
+      "written": "Written, but it needs a look · {detail}. {reason}.",
+      "wentUnguarded": "Atlas's check did not answer in time, so this went ahead without it: {target}.",
+      "notSeen": "Atlas could not read this call, so Claude Code asked instead: {target}. If it changed a file, undo may not cover that.",
+      "stepFailed": "Reason: {reason}"
     },
     "notBegun": {
       "no-program": "Claude Code was not found on this computer. Install it, then try again.",

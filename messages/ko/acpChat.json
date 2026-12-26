@@ -61,6 +61,8 @@
   "permission": {
     "title": "이 폴더 밖에 접근하려고 해요",
     "body": "허용하기 전에는 아무 일도 일어나지 않아요. 어디에 접근하는지 아래에서 확인하세요.",
+    "toolTitle": "도구를 쓰려고 해요",
+    "toolBody": "허용하기 전에는 아무 일도 일어나지 않아요. 도구는 이 폴더 밖에도 닿을 수 있으니 무엇을 넘겼는지 아래에서 읽어 보세요.",
     "commandTitle": "명령을 실행하려고 해요",
     "commandBody": "허용하기 전에는 실행되지 않아요. 명령은 이 폴더 밖에도 닿을 수 있으니 아래에서 읽어 보세요.",
     "commandGoesOn": "명령이 아래로 이어져요. 끝까지 내려서 읽어 보세요.",
@@ -269,7 +271,9 @@
     "connectSource": "코드 폴더 연결",
     "disconnectSource": "코드 폴더 연결 끊기",
     "judgeMeaning": "기록된 의미 판정",
-    "findTools": "쓸 도구 찾기"
+    "findTools": "쓸 도구 찾기",
+    "askPerson": "나에게 묻기",
+    "showPlan": "계획 보여 주기"
   },
   "toolKind": {
     "read": "읽기",
@@ -727,7 +731,10 @@
       "chose": "고른 답: {picked}",
       "left": "이 질문은 터미널에서 답했거나 터미널로 돌아갔어요: {target}. 파일이 바뀌었다면 되돌리기에 빠져 있을 수 있어요.",
       "nothingTold": "Claude Code가 Atlas에 아무것도 알려 주지 않아, 이 대화에서는 바뀐 내용을 되돌릴 수 없고 나만 쓰는 부분도 지켜 주지 못해요.",
-      "written": "썼지만 확인이 필요해요 · {detail}. {reason}."
+      "written": "썼지만 확인이 필요해요 · {detail}. {reason}.",
+      "wentUnguarded": "Atlas가 제때 확인하지 못해서 확인 없이 진행됐어요: {target}.",
+      "notSeen": "Atlas가 이 호출을 읽지 못해서 Claude Code가 대신 물었어요: {target}. 파일이 바뀌었다면 되돌리기에 빠져 있을 수 있어요.",
+      "stepFailed": "이유: {reason}"
     },
     "notBegun": {
       "no-program": "이 컴퓨터에서 Claude Code를 찾지 못했어요. 설치한 뒤 다시 시도해 주세요.",

@@ -81,7 +81,10 @@ export const UNHEARD_PAST: AcpEvent = { kind: 'notice', id: 'talk-unheard-past',
 /** Says once that Claude Code tells nothing here, so nothing of it is guarded or undone. */
 export const NOTHING_TOLD: AcpEvent = { kind: 'notice', id: 'talk-nothing-told', text: 'talk-nothing-told' };
 
-/** The lines under a step: why Atlas held it back, and what does not fit in what it wrote. */
+/** What Atlas's own check says of a call, whatever became of it. */
+const OF_THE_GUARD: ReadonlySet<string> = new Set(['went-unguarded', 'not-seen-by-the-guard']);
+
+/** The lines under a step: why Atlas held it back, what does not fit in what it wrote, and where it was not looked at. */
 export function noticesOfStep({ id, body }: TalkLine): AcpEvent[] {
   if (body.kind !== 'step') return [];
   const { step, state, heldBack, notes } = body;
@@ -90,13 +93,24 @@ export function noticesOfStep({ id, body }: TalkLine): AcpEvent[] {
     const isWords = heldBack.kind === 'persons-words';
     return [{ kind: 'notice', id: `held:${id}`, text: 'auto-refused', detail: isWords ? heldBack.file : target, because: isWords ? { problems: [{ code: `${heldBack.words}-changed` }] } : { heldBack: heldBack.kind } }];
   }
-  if (state !== 'done' || notes.length === 0) return [];
-  return [{ kind: 'notice', id: `notes:${id}`, text: 'written-not-fitting', detail: target, because: { problems: notes.map(({ code }) => ({ code })) } }];
+  const ofGuard: AcpEvent[] = notes.filter(({ code }) => OF_THE_GUARD.has(code)).map(({ code }) => ({ kind: 'notice', id: `${code}:${id}`, text: code, detail: target }));
+  const unfitting = state === 'done' ? notes.filter(({ code }) => !OF_THE_GUARD.has(code)) : [];
+  if (unfitting.length === 0) return ofGuard;
+  return [...ofGuard, { kind: 'notice', id: `notes:${id}`, text: 'written-not-fitting', detail: target, because: { problems: unfitting.map(({ code }) => ({ code })) } }];
+}
+
+const FAILURE_LINE_CHARACTERS = 300;
+
+/** Why a step failed: the first line of what it gave back, such as the reason for which auto mode denied it. */
+export function failureOfStep({ id }: TalkLine, { returned }: KeptDetail): AcpEvent | null {
+  const reason = returned?.text.split('\n').map((each) => each.trim()).find((each) => each !== '');
+  return reason === undefined ? null : { kind: 'notice', id: `failure:${id}`, text: 'step-failed', detail: reason.slice(0, FAILURE_LINE_CHARACTERS) };
 }
 
 /** `rows` with each notice once, right under the row `after`, or at the end. */
 export function withNotices(rows: AcpEvent[], after: string | null, notices: readonly AcpEvent[]): AcpEvent[] {
-  return notices.reduce((shown, notice) => {
+  // Each is put right under `after`, so the last one goes first.
+  return (after === null ? notices : notices.toReversed()).reduce((shown, notice) => {
     const known = shown.findIndex(({ id }) => id === notice.id);
     if (known >= 0) return JSON.stringify(shown[known]) === JSON.stringify(notice) ? shown : shown.with(known, notice);
     const at = after === null ? -1 : shown.findLastIndex(({ id }) => id === after);

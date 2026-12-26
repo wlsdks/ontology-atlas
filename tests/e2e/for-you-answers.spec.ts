@@ -50,7 +50,7 @@ class Documents {
   }
 
   private changes(conversationId: unknown) {
-    return { conversationId, groups: this.groups, unrecorded: false, cutShort: null, changedByOthers: [] };
+    return { conversationId, groups: this.groups, unrecorded: false, cutShort: null, changedByOthers: [], cannotTell: [] };
   }
 
   /** What Rust answers a command with; `undefined` leaves it to the harness. */

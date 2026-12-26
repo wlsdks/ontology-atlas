@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::claude_run::{
-    AddedRules, EachWrite, Sources, ToolsOfAtlas, Writes, follows_the_person, has_no_tool,
+    AddedRules, Sources, ToolsOfAtlas, Writes, follows_the_person, has_no_tool,
     refuses_to_read_below,
 };
 use agent_talk::TurnLimit;
@@ -16,7 +16,7 @@ use serde_json::{Map, Value, json};
 use terminal_host::{
     JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, Servers, Tools,
 };
-use turn_judge::{WRITES_IN_A_TALK, tools_open_in_a_talk};
+use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
 
 use crate::acp::session::fix_scope::NoFolderOfFix;
@@ -149,15 +149,12 @@ fn rules_of(
     }
     let open: Vec<&str> = tools_open_in_a_talk().collect();
     let code = connected_code(asked).map_or_else(Vec::new, |code| names_of(&code));
-    let connectors = asked.connectors.as_slice().iter();
-    let other_servers: Vec<&str> = connectors.map(|one| one.name.as_str()).collect();
     let sources = folder.join("sources");
     let is_on_a_fix = matches!(asked.run, TalkRun::OnAFix { .. });
     follows_the_person(&AddedRules {
         atlas: atlas_server.map(|server| ToolsOfAtlas {
             server,
             open: &open,
-            writing: &WRITES_IN_A_TALK,
         }),
         code: &code,
         sources: (!is_on_a_fix).then(|| Sources {
@@ -169,27 +166,15 @@ fn rules_of(
         } else {
             Writes::WhereTheyMay
         },
-        each_write: if asks_for_each_write(asked) {
-            EachWrite::Asks
-        } else {
-            EachWrite::LeftToClaudeCode
-        },
-        other_servers: &other_servers,
     })
 }
 
-/// The rules of the run ask then, which no switched off hook takes away.
-fn asks_for_each_write(asked: &TalkOpenInput) -> bool {
-    asked.limit_of_talk == TurnLimit::AsksEachWrite
-}
-
-/// What the rules of the run do not hold already.
-fn beside_the_rules(asked: &TalkOpenInput, limit: TurnLimit) -> TurnLimit {
-    let is_held = match asked.run {
-        TalkRun::WithoutTools {} => true,
-        _ => asks_for_each_write(asked) && limit == TurnLimit::AsksEachWrite,
-    };
-    if is_held { TurnLimit::Follows } else { limit }
+/// A run without a tool does nothing that a limit is for.
+fn limit_of(asked: &TalkOpenInput, limit: TurnLimit) -> TurnLimit {
+    match asked.run {
+        TalkRun::WithoutTools {} => TurnLimit::Follows,
+        TalkRun::InTheFolder {} | TalkRun::OnAFix { .. } => limit,
+    }
 }
 
 /// What can be refused before anything is asked of the disk or the keychain.
@@ -273,6 +258,7 @@ pub(crate) fn prepare(
     let rules = rules_of(asked, &folder, atlas_server.as_deref());
     let judge = JudgeOfPanel::of(
         asked,
+        &folder,
         connected_code(asked).as_deref(),
         atlas_server.as_deref(),
         of.conversation,
@@ -293,9 +279,9 @@ pub(crate) fn prepare(
         },
         model: model(asked)?,
         atlas_server,
-        limit: beside_the_rules(asked, asked.limit),
+        limit: limit_of(asked, asked.limit),
         message_id: of.id,
-        limit_of_talk: beside_the_rules(asked, asked.limit_of_talk),
+        limit_of_talk: limit_of(asked, asked.limit_of_talk),
         judge: judge.map(|judge| Arc::new(judge) as Arc<dyn JudgesCalls>),
     })
 }

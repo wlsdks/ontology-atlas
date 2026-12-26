@@ -4,6 +4,23 @@ use super::*;
 
 const SERVER: &str = "atlas-vault-abc";
 
+/// Every tool of Atlas's server that writes.
+const WRITES_IN_A_TALK: [&str; 13] = [
+    "absorb_document",
+    "add_concept",
+    "add_concepts",
+    "add_relation",
+    "add_relations",
+    "connect_project_source",
+    "delete_concept",
+    "disconnect_project_source",
+    "finalize_project_meaning",
+    "merge_concepts",
+    "patch_concept",
+    "remove_relation",
+    "rename_concept",
+];
+
 fn ruled(tool: &str, does: CallDoes, limit: TurnLimit, asking: AgentAsks) -> TalkRuling {
     ruling(tool, does, json!({}), limit, asking, ServerFrom::TheRun)
 }

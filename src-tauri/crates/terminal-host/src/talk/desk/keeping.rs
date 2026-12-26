@@ -9,10 +9,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use agent_talk::{SaidAt, TurnUndo, WhyNoUndo};
+use agent_talk::{ItemKey, RunsOn, SaidAt, TurnUndo, WhyNoUndo};
 
 use super::{Tells, Told};
-use crate::judging::KeepsTurns;
+use crate::judging::{AskedOf, KeepsTurns, MayWrite};
 
 /// So long a call waits for the copy that is made before it writes.
 const WAITS_FOR: Duration = Duration::from_secs(2);
@@ -52,12 +52,23 @@ enum Moment {
         at: SaidAt,
         call: String,
         of: CallOf,
+        writes: MayWrite,
         waits: Waits,
     },
-    IsLetGo(Waits),
+    IsAsked {
+        question: ItemKey,
+        of: AskedOf,
+    },
+    AreLetGo {
+        questions: Vec<ItemKey>,
+        waits: Waits,
+    },
+    IsRefused(ItemKey),
+    NeverRan(String),
     Ended(String),
     Rests {
         turn: u64,
+        left_running: RunsOn,
     },
 }
 
@@ -134,8 +145,33 @@ impl Keeper {
         self.tell(Moment::Begins { turn, at });
     }
 
+    /// Of a call that may have gone on while nobody knew that it would.
+    pub(super) fn may_have_written_since(
+        &self,
+        at: SaidAt,
+        call: String,
+        of: CallOf,
+        writes: MayWrite,
+        since: SystemTime,
+    ) {
+        let turn = locked(&self.turn).number;
+        let waits = Waits {
+            since,
+            until: Instant::now(),
+            done: channel().0,
+        };
+        self.tell(Moment::Writes {
+            turn,
+            at,
+            call,
+            of,
+            writes,
+            waits,
+        });
+    }
+
     /// Returns once what stands is kept, or it takes too long: then the turn has no undo.
-    pub(super) fn before_a_write(&self, at: SaidAt, call: String, of: CallOf) {
+    pub(super) fn before_a_write(&self, at: SaidAt, call: String, of: CallOf, writes: MayWrite) {
         let turn = {
             let mut now = locked(&self.turn);
             match now.copy {
@@ -151,6 +187,7 @@ impl Keeper {
             at,
             call,
             of,
+            writes,
             waits,
         });
         if is_done.recv_timeout(WAITS_FOR).is_ok() {
@@ -165,24 +202,40 @@ impl Keeper {
         }
     }
 
-    /// The person lets go a call that waited for them: what others changed meanwhile is not its own.
-    pub(super) fn before_it_is_let_go(&self) {
-        if locked(&self.turn).copy == Copy::Stands {
-            let (waits, is_done) = Waits::begin();
-            self.tell(Moment::IsLetGo(waits));
+    /// The person answers calls that waited for them: what others changed meanwhile is not their own.
+    pub(super) fn before_they_are_let_go(&self, questions: Vec<ItemKey>) {
+        if questions.is_empty() {
+            return;
+        }
+        let stands = locked(&self.turn).copy == Copy::Stands;
+        let (waits, is_done) = Waits::begin();
+        self.tell(Moment::AreLetGo { questions, waits });
+        if stands {
             let _ = is_done.recv_timeout(WAITS_FOR);
         }
+    }
+
+    pub(super) fn is_asked(&self, question: ItemKey, of: AskedOf) {
+        self.tell(Moment::IsAsked { question, of });
+    }
+
+    pub(super) fn is_refused(&self, question: ItemKey) {
+        self.tell(Moment::IsRefused(question));
+    }
+
+    pub(super) fn never_ran(&self, call: String) {
+        self.tell(Moment::NeverRan(call));
     }
 
     pub(super) fn ended(&self, call: String) {
         self.tell(Moment::Ended(call));
     }
 
-    pub(super) fn rests(&self) {
+    pub(super) fn rests(&self, left_running: RunsOn) {
         let mut now = locked(&self.turn);
         now.works = false;
         let turn = now.number;
-        self.tell(Moment::Rests { turn });
+        self.tell(Moment::Rests { turn, left_running });
     }
 }
 
@@ -211,8 +264,11 @@ impl Keeps {
     fn hear(&mut self, moment: Moment) {
         match moment {
             Moment::Begins { turn, at } => {
+                self.writing.retain(|_, of| *of == CallOf::AHelper);
+                let still_running = std::mem::take(&mut self.writing);
                 self.end();
                 self.works = true;
+                self.writing = still_running;
                 self.begin(turn, at);
             }
             Moment::Writes {
@@ -220,6 +276,7 @@ impl Keeps {
                 at,
                 call,
                 of,
+                writes,
                 waits,
             } => {
                 if !self.is_open {
@@ -227,19 +284,31 @@ impl Keeps {
                 }
                 if self.is_open {
                     if waits.goes_on() {
-                        self.turns.before_a_write(&call);
+                        self.turns.before_a_write(&call, &writes);
                     } else {
-                        self.turns.writes_since(&call, waits.since);
+                        self.turns.writes_since(&call, &writes, waits.since);
                     }
                     self.writing.insert(call, of);
                 }
                 let _ = waits.done.send(());
             }
-            Moment::IsLetGo(waits) => {
-                if self.is_open && waits.goes_on() {
-                    self.turns.before_it_is_let_go();
+            Moment::IsAsked { question, of } => self.turns.is_asked(question.as_str(), of),
+            Moment::AreLetGo { questions, waits } => {
+                for question in &questions {
+                    if waits.goes_on() {
+                        self.turns.before_it_is_let_go(question.as_str());
+                    } else {
+                        (self.turns).is_let_go_since(question.as_str(), waits.since);
+                    }
                 }
                 let _ = waits.done.send(());
+            }
+            Moment::IsRefused(question) => self.turns.is_refused(question.as_str()),
+            Moment::NeverRan(call) => {
+                if self.writing.remove(&call).is_some() && self.is_open {
+                    self.turns.never_ran(&call);
+                    self.end_at_rest();
+                }
             }
             Moment::Ended(call) => {
                 self.writing.remove(&call);
@@ -248,10 +317,11 @@ impl Keeps {
                     self.end_at_rest();
                 }
             }
-            Moment::Rests { turn } => {
+            Moment::Rests { turn, left_running } => {
                 self.works = false;
                 // One of the conversation that was refused is told of by nothing.
-                self.writing.retain(|_, of| *of == CallOf::AHelper);
+                self.writing
+                    .retain(|_, of| *of == CallOf::AHelper && left_running == RunsOn::MayBe);
                 self.end_at_rest();
                 let mut now = locked(&self.turn);
                 if now.number == turn {
@@ -266,7 +336,8 @@ impl Keeps {
         if !is_wanted(&locked(&self.turn)) {
             return;
         }
-        let begun = self.turns.begin();
+        let still_running: Vec<String> = self.writing.keys().cloned().collect();
+        let begun = self.turns.begin(&still_running);
         let mut now = locked(&self.turn);
         let is_in_time = is_wanted(&now);
         if is_in_time {

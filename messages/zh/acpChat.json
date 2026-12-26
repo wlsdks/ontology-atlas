@@ -61,6 +61,8 @@
   "permission": {
     "title": "它想访问此文件夹之外的内容",
     "body": "在你允许之前不会有任何动作。请在下方确认它要访问的位置。",
+    "toolTitle": "它想使用一个工具",
+    "toolBody": "在你允许之前不会发生任何事。工具可能触及此文件夹之外的内容，请在下方阅读传给它的内容。",
     "commandTitle": "它想运行一条命令",
     "commandBody": "在你允许之前不会运行。命令可能触及此文件夹之外的内容，请在下方阅读它。",
     "commandGoesOn": "命令在下方还有内容。请滚动到底，读完全部内容。",
@@ -269,7 +271,9 @@
     "connectSource": "连接代码文件夹",
     "disconnectSource": "断开代码文件夹",
     "judgeMeaning": "判定已记录的语义",
-    "findTools": "查找工具"
+    "findTools": "查找工具",
+    "askPerson": "向你提问",
+    "showPlan": "显示计划"
   },
   "toolKind": {
     "read": "读取",
@@ -727,7 +731,10 @@
       "chose": "你的选择：{picked}",
       "left": "这个问题已在终端中回答，或已回到终端：{target}。如果文件被修改，撤销可能不包含它。",
       "nothingTold": "Claude Code 没有向 Atlas 传来任何消息，所以在这段对话中，Atlas 既不能撤销改动，也不能保护只由你书写的部分。",
-      "written": "已写入，但需要检查 · {detail}。{reason}。"
+      "written": "已写入，但需要检查 · {detail}。{reason}。",
+      "wentUnguarded": "Atlas 未能及时检查，此操作未经检查就继续了：{target}。",
+      "notSeen": "Atlas 无法读取此调用，因此改由 Claude Code 询问：{target}。如果文件被修改，撤销可能不包含它。",
+      "stepFailed": "原因：{reason}"
     },
     "notBegun": {
       "no-program": "在这台电脑上找不到 Claude Code。请安装后再试。",

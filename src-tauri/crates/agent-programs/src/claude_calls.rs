@@ -39,7 +39,6 @@ pub fn does(tool: &str, input: &Map<String, Value>, mode: Option<&str>) -> CallD
         | "KillShell"
         | "Agent"
         | "Task"
-        | "Skill"
         | "AskUserQuestion"
         | "EnterPlanMode"
         | "ExitPlanMode"
@@ -49,15 +48,30 @@ pub fn does(tool: &str, input: &Map<String, Value>, mode: Option<&str>) -> CallD
             CallDoes::WritesItsPlan
         }
         "Edit" | "Write" | "MultiEdit" | "NotebookEdit" => CallDoes::Writes,
-        "Bash" | "PowerShell" | "Monitor" | "REPL" => CallDoes::Runs,
+        // A skill may run commands as it is loaded, before any call of its own.
+        "Bash" | "PowerShell" | "Monitor" | "REPL" | "Skill" => CallDoes::Runs,
         _ => CallDoes::NotKnown,
     }
 }
 
 /// The file a tool that writes one is given.
 pub fn written_file<'a>(tool: &str, input: &'a Map<String, Value>) -> Option<&'a str> {
-    let writes = matches!(tool, "Edit" | "Write" | "MultiEdit");
-    input.get("file_path").filter(|_| writes)?.as_str()
+    let file = match tool {
+        "Edit" | "Write" | "MultiEdit" => "file_path",
+        "NotebookEdit" => "notebook_path",
+        _ => return None,
+    };
+    input.get(file)?.as_str()
+}
+
+/// Whether a command names `rm` or `mv`, wherever in it: one may start the other.
+pub fn removes_or_moves(input: &Map<String, Value>) -> bool {
+    let command = input.get("command").and_then(Value::as_str);
+    let is_of_a_name = |letter: char| letter.is_alphanumeric() || "/._-".contains(letter);
+    let mut words = command
+        .unwrap_or_default()
+        .split(|letter| !is_of_a_name(letter));
+    words.any(|word| matches!(word.rsplit('/').next(), Some("rm" | "mv")))
 }
 
 /// What stands in the file once the tool wrote, where `now` stands there. `None` where nobody can tell.
@@ -106,7 +120,8 @@ pub fn asks(mode: Option<&str>) -> AgentAsks {
     }
 }
 
-/// While it plans, it writes the plan as `plans/<name>.md` of its own folder.
+/// While it plans, it writes the plan as `plans/<name>.md` of its own folder. Whether a file lies in a folder
+/// the person opened, where none is a plan, is not seen here.
 fn is_a_plan(input: &Map<String, Value>) -> bool {
     let file = input.get("file_path").and_then(Value::as_str);
     let file = file.unwrap_or_default();
@@ -130,6 +145,7 @@ mod tests {
     fn a_tool_that_nobody_named_is_not_known() {
         assert_eq!(named("Write"), CallDoes::Writes);
         assert_eq!(named("Bash"), CallDoes::Runs);
+        assert_eq!(named("Skill"), CallDoes::Runs);
         assert_eq!(named("Read"), CallDoes::Reads);
         for tool in ["NewTool", "write", "mcp__other__send", ""] {
             assert_eq!(named(tool), CallDoes::NotKnown, "{tool}");

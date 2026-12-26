@@ -32,6 +32,9 @@ vi.mock('@tauri-apps/api/event', () => ({
   },
 }));
 
+const at = vi.hoisted(() => ({ isInTerminal: false }));
+vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ get IS_CLAUDE_IN_TERMINAL() { return at.isInTerminal; } }));
+
 import { listenToAcpSession, prepareAcpAdapter, sendAcpLine, startAcpSession, stopAcpSession } from './tauri-acp';
 
 type SessionChannel = { onmessage: (event: unknown) => void };
@@ -39,6 +42,7 @@ type SessionChannel = { onmessage: (event: unknown) => void };
 afterEach(() => {
   mocks.invoke.mockReset();
   mocks.isTauri.mockReturnValue(false);
+  at.isInTerminal = false;
 });
 
 describe('runtime login checks are shared between screens', () => {
@@ -47,6 +51,13 @@ describe('runtime login checks are shared between screens', () => {
     mocks.isTauri.mockReturnValue(true);
     return import('./tauri-acp');
   }
+  it.each([[false, 'Claude Agent'], [true, 'Claude Code']])('names what runs, in a terminal: %s', async (isInTerminal, name) => {
+    at.isInTerminal = isInTerminal;
+    const { detectAcpRuntimes } = await freshBridge();
+    mocks.invoke.mockResolvedValue([{ id: 'claude-acp', label: 'Claude Agent', state: 'ready' }, { id: 'codex-acp', label: 'Codex', state: 'ready' }]);
+    for (const probeLogin of [false, true]) expect((await detectAcpRuntimes({ probeLogin }))?.map(({ label }) => label)).toEqual([name, 'Codex']);
+  });
+
   const loginChecks = () =>
     mocks.invoke.mock.calls.filter(([command, args]) => command === 'acp_detect_runtimes' && args?.probeLogin).length;
 

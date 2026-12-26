@@ -13,6 +13,9 @@ describe('how a turn stands', () => {
     ['ended', { turns: [turnOf('two', { ended: { kind: 'whole' } })] }, { kind: 'over', stopReason: 'end_turn' }],
     ['was stopped', { turns: [turnOf('two', { ended: { kind: 'stopped' } })] }, { kind: 'over', stopReason: 'cancelled' }],
     ['ended untold', { turns: [turnOf('two', { ended: { kind: 'not-told' } })] }, { kind: 'over', stopReason: 'not_told' }],
+    ['ended untold, and nothing says yet what became of the agent', { stands: 'works', turns: [turnOf('two', { ended: { kind: 'not-told' } })] }, { kind: 'goes-on' }],
+    ['ended untold before another', { stands: 'works', turns: [turnOf('two', { ended: { kind: 'not-told' } }), turnOf('three')] }, { kind: 'over', stopReason: 'not_told' }],
+    ['ended untold with its program', { stands: 'ended', turns: [turnOf('two', { ended: { kind: 'not-told' } })] }, { kind: 'failed', error: AGENT_EXITED }],
     ['failed', { turns: [turnOf('two', { ended: { kind: 'failed', by: 'server' } })] }, { kind: 'failed' }],
     ['lost its program', { stands: 'ended', turns: [turnOf('two')] }, { kind: 'failed', error: AGENT_EXITED }],
   ])('one that %s', (_, patch, expected) => {

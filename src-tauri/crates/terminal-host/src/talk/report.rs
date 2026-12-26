@@ -28,6 +28,8 @@ pub(super) enum Report {
     PreToolUse(ToolCall),
     PostToolUse(ToolCall),
     PostToolUseFailure(ToolCall),
+    /// Of the mode in which Claude Code decides by itself. No other refusal is told by a hook.
+    PermissionDenied(ToolCall),
     PermissionRequest(Request),
     Notification {
         notification_type: Option<String>,
@@ -99,27 +101,88 @@ impl Named {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 pub(super) struct ToolCall {
     pub(super) tool_use_id: String,
     pub(super) tool_name: String,
     pub(super) tool_input: Map<String, Value>,
     pub(super) tool_response: Option<Value>,
     pub(super) error: Option<String>,
+    /// Of one that was denied.
+    pub(super) reason: Option<String>,
     pub(super) is_interrupt: Option<bool>,
     pub(super) permission_mode: Option<String>,
     pub(super) cwd: Option<String>,
-    /// Of a tool that a server brought.
-    pub(super) mcp_server: Option<Value>,
+    pub(super) mcp_server: Option<ServerOfTool>,
     #[serde(flatten)]
     pub(super) by: By,
 }
 
-impl ToolCall {
-    /// Where its server was set up.
-    pub(super) fn server_from(&self) -> Option<&str> {
-        self.mcp_server.as_ref()?.get("source")?.as_str()
+/// Of a tool that a server brought. A form this does not know says nothing of where it is from.
+#[derive(Clone, Deserialize)]
+#[serde(transparent)]
+pub(super) struct ServerOfTool(Value);
+
+/// Where a server is from that was handed to the run alone.
+const HANDED_TO_THE_RUN: &str = "dynamic";
+
+impl ServerOfTool {
+    /// Where it was set up.
+    pub(super) fn from(&self) -> Option<&str> {
+        self.0.get("source")?.as_str()
     }
+
+    pub(super) fn is_handed_to_the_run(&self) -> bool {
+        self.from() == Some(HANDED_TO_THE_RUN)
+    }
+}
+
+/// Of a call whose report cannot be read: what a look at its bytes still tells.
+pub(super) fn call_in(head: &[u8], tail: &[u8]) -> Option<ToolCall> {
+    let named = |name: &str| first_named(head, name).or_else(|| last_named(tail, name));
+    let agent_id = named("agent_id");
+    Some(ToolCall {
+        // It stands behind what the tool is given.
+        tool_use_id: last_named(tail, "tool_use_id").or_else(|| last_named(head, "tool_use_id"))?,
+        tool_name: named("tool_name")?,
+        tool_input: Map::new(),
+        tool_response: None,
+        error: None,
+        reason: None,
+        is_interrupt: None,
+        permission_mode: None,
+        cwd: None,
+        mcp_server: None,
+        by: By {
+            agent_type: agent_id.as_ref().and_then(|_| named("agent_type")),
+            agent_id,
+        },
+    })
+}
+
+/// In a text of JSON its quotes are escaped, so no text a tool is given can pass for a name of the report.
+fn first_named(written: &[u8], name: &str) -> Option<String> {
+    let asked = format!("\"{name}\":\"");
+    let mut places = written.windows(asked.len());
+    let place = places.position(|part| part == asked.as_bytes())?;
+    value_at(written, place + asked.len())
+}
+
+fn last_named(written: &[u8], name: &str) -> Option<String> {
+    let asked = format!("\"{name}\":\"");
+    let mut places = written.windows(asked.len());
+    let place = places.rposition(|part| part == asked.as_bytes())?;
+    value_at(written, place + asked.len())
+}
+
+fn value_at(written: &[u8], place: usize) -> Option<String> {
+    let rest = written.get(place..)?;
+    let end = rest
+        .iter()
+        .take(LONGEST_NAME + 1)
+        .position(|byte| *byte == b'"')?;
+    let value = str::from_utf8(rest.get(..end)?).ok()?;
+    (!value.contains('\\')).then(|| value.to_owned())
 }
 
 /// The list is there and empty when nothing goes on.
@@ -141,6 +204,7 @@ pub(super) struct Request {
     pub(super) tool_input: Map<String, Value>,
     /// The folder Claude Code works in.
     pub(super) cwd: Option<String>,
+    pub(super) mcp_server: Option<ServerOfTool>,
     #[serde(default)]
     pub(super) permission_suggestions: Option<Value>,
     #[serde(flatten)]
@@ -148,7 +212,7 @@ pub(super) struct Request {
 }
 
 /// Both are there only for an agent beside the main conversation.
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 pub(super) struct By {
     pub(super) agent_id: Option<String>,
     pub(super) agent_type: Option<String>,
@@ -186,7 +250,10 @@ impl Report {
                 message_id,
                 ..
             } => [Some(turn_id), Some(message_id), None, None],
-            Self::PreToolUse(tool) | Self::PostToolUse(tool) | Self::PostToolUseFailure(tool) => {
+            Self::PreToolUse(tool)
+            | Self::PostToolUse(tool)
+            | Self::PostToolUseFailure(tool)
+            | Self::PermissionDenied(tool) => {
                 let [id, name] = tool.by.names();
                 [Some(&tool.tool_use_id), Some(&tool.tool_name), id, name]
             }

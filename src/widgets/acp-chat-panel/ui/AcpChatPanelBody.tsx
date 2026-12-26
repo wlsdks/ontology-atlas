@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
+import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
 import { ANSWER_FIRST, isAnswerFirst, MessagesUnderWay } from '@/features/talk-box';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
@@ -242,6 +242,12 @@ export function AcpChatPanelBody({
     onTerminalToolObservation,
     runTurnStartRef,
   });
+  /** Kept for a second try of the same request. Once the person changes it, it is theirs. */
+  const readOnlyRequestsRef = useRef(new Set<string>());
+  const isReadOnlyTurn = useCallback<NonNullable<typeof turnReadOnly>>(
+    (turn) => readOnlyRequestsRef.current.has(turn.text) || turnReadOnly?.(turn) === true,
+    [turnReadOnly],
+  );
   const {
     status: sessionStatus,
     resting,
@@ -298,7 +304,7 @@ export function AcpChatPanelBody({
     captureTaskBaseline,
     undoableTurns: true,
     autoDecide,
-    turnReadOnly,
+    turnReadOnly: isReadOnlyTurn,
     turnOutlivesScreen,
     asksEachWrite,
     turnAsksEachWrite,
@@ -492,6 +498,7 @@ export function AcpChatPanelBody({
   const chooseSuggestion = (suggestion: ChatSuggestion, allowAppAction: boolean) => {
     if (allowAppAction && onSuggestionAction?.(suggestion)) return;
     const request = t(`suggest.${suggestion.kind}.prompt`, suggestion.params);
+    if (readsOnly(suggestion)) readOnlyRequestsRef.current.add(request);
     // A row whose slug fails the shape is read by the person before anything leaves.
     if (!isSendableSuggestion(suggestion)) {
       seat(request);

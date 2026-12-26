@@ -58,7 +58,7 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
       if (refused && command === 'agent_undo_begin_turn') return Promise.reject('turn-open-elsewhere');
       const written = [...new Set(host.__turnWrites)];
       const changes = () => ({
-        conversationId: args.conversationId, unrecorded: false, cutShort: null, changedByOthers: [],
+        conversationId: args.conversationId, unrecorded: false, cutShort: null, changedByOthers: [], cannotTell: [],
         groups: written.length ? [{ id: 'turn', turn: 1, undone: Boolean(host.__turnUndone), undoUnfinished: false, mayHoldOthers: false, files: written.map((path) => ({ path, change: 'modified', heldBack: null })) }] : [],
       });
       if (command === 'agent_undo_changes') return Promise.resolve(changes());

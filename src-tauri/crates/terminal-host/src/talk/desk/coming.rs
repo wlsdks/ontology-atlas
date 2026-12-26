@@ -7,14 +7,19 @@ use std::time::{Duration, Instant, SystemTime};
 use agent_talk::{SaidAt, WhyMissed};
 
 use super::Told;
+use crate::talk::report::{ToolCall, call_in};
 
 /// A hook has its report as it connects, so one that is silent has none.
 const SILENT_FOR: Duration = Duration::from_secs(1);
 const REPORTED_BY: Duration = Duration::from_secs(5);
 /// A file that is written whole stands in its report.
 pub(super) const LONGEST_REPORT: usize = 8 * 1024 * 1024;
-/// Of every terminal together, until they are told. One more is let go, and shows as a gap.
+/// Of every terminal together, until they are told. One more is let go, and shows as a gap or, where its
+/// hook waits, as a call that nobody saw.
 pub(super) const REPORTS_BYTES: usize = 32 * 1024 * 1024;
+/// Of a report that is too long, what may name the call it is of.
+const HEAD_OF_A_LONG_ONE: usize = 64 * 1024;
+const TAIL_OF_A_LONG_ONE: usize = 4 * 1024;
 /// What a report takes beside its text.
 pub(super) const HELD_FOR_ONE: usize = 256;
 
@@ -27,6 +32,8 @@ pub(super) struct Coming {
     pub(super) head: Option<Head>,
     /// What came after the head.
     written: Vec<u8>,
+    /// How one began whose hook waits for an answer, though it is too long to be held.
+    too_long: Option<Vec<u8>>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -48,6 +55,8 @@ pub(super) enum Come {
     Report(Vec<u8>),
     /// With the connection its answer goes to.
     Ask(Vec<u8>, UnixStream),
+    /// Of a call that was to be judged, and whose report cannot be read.
+    NotSeen(Option<Box<ToolCall>>),
     Told(Told),
     Missed(WhyMissed),
 }
@@ -73,6 +82,7 @@ impl Coming {
             spoke: since,
             head: None,
             written: Vec::new(),
+            too_long: None,
         })
     }
 
@@ -99,15 +109,39 @@ impl Coming {
                 self.written.pop();
                 return Progress::Whole(self.come());
             }
-            if self.written.len() > LONGEST_REPORT || reading.held > REPORTS_BYTES {
-                reading.held -= self.written.len().min(reading.held);
-                return Progress::Whole(Come::Missed(WhyMissed::Lost));
+            let is_too_long = self.written.len() > LONGEST_REPORT || reading.held > REPORTS_BYTES;
+            if is_too_long || self.too_long.is_some() {
+                let before = self.written.len();
+                if !self.waits_for_an_answer() {
+                    reading.held -= before.min(reading.held);
+                    return Progress::Whole(Come::Missed(WhyMissed::Lost));
+                }
+                self.keep_the_ends();
+                reading.held -= (before - self.written.len()).min(reading.held);
             }
         }
     }
 
+    fn waits_for_an_answer(&self) -> bool {
+        self.head.is_some_and(|head| head.way == Way::Judges)
+    }
+
+    /// Its hook reads the answer only once it wrote all.
+    fn keep_the_ends(&mut self) {
+        if self.too_long.is_none() {
+            let head = self.written.iter().take(HEAD_OF_A_LONG_ONE);
+            self.too_long = Some(head.copied().collect());
+        }
+        let over = self.written.len().saturating_sub(TAIL_OF_A_LONG_ONE);
+        self.written.drain(..over);
+        self.written.shrink_to(TAIL_OF_A_LONG_ONE);
+    }
+
     fn come(&mut self) -> Come {
         let written = std::mem::take(&mut self.written);
+        if let Some(head) = self.too_long.take() {
+            return Come::NotSeen(call_in(&head, &written).map(Box::new));
+        }
         let is_asked = self.head.is_some_and(|head| head.way == Way::Asks);
         match self.connection.try_clone() {
             Ok(connection) if is_asked => Come::Ask(written, connection),
@@ -124,7 +158,7 @@ impl Coming {
     }
 
     pub(super) fn bytes(&self) -> usize {
-        HELD_FOR_ONE + self.written.len()
+        HELD_FOR_ONE + self.written.len() + self.too_long.as_ref().map_or(0, Vec::len)
     }
 
     pub(super) fn at(&self) -> SaidAt {

@@ -32,6 +32,7 @@ vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key:
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
 import type { UseAcpSessionOptions } from '../use-acp-session';
+import { AGENT_EXITED } from '../trouble/acp-trouble';
 import { ALLOW_ONCE } from './ask-of-talk';
 import { pastTalks } from './past-talks';
 import { CANNOT_GO_ON } from './talk-contract';
@@ -225,6 +226,22 @@ describe('a conversation over the talk', () => {
     await act(async () => talk.begin('Hello', 'at-the-start'));
     expect(now().talk.needs).toBeNull();
   });
+});
+
+it('says that a program ended in the middle of an answer, though the turn is told over first', async () => {
+  const { talk, now, sent } = await working();
+  // As Rust tells it: the turn, then where the agent stands.
+  await act(async () => {
+    talk.tell({ kind: 'turned', turn: turnOf('turn-1', { ended: { kind: 'not-told' } }) }, { kind: 'stands', stands: 'ended' });
+    await sent;
+  });
+  expect(now().status).toBe('error');
+  expect(now().error).toBe(AGENT_EXITED);
+  expect(now().isUp).toBe(false);
+  expect(notices(now().events)).toEqual([]);
+  await act(async () => now().retry());
+  expect(now().status).toBe('ready');
+  expect(notices(now().events)).toEqual(['turn-failed']);
 });
 
 describe('a turn that follows is begun as its own', () => {
@@ -517,18 +534,16 @@ describe('what a message lets the agent do', () => {
     expect(talk.did.ended).toEqual([]);
   });
 
-  it('is let go by a new terminal at the next message where this one began under it, and not while a turn runs', async () => {
+  it('is let go in the terminal that began under it, with no new one', async () => {
     writeAskBeforeEveryWrite(true);
     const { talk, now, sent } = await working();
     await act(async () => writeAskBeforeEveryWrite(false));
-    expect(talk.did.ended).toEqual([]);
+    await waitFor(() => expect(talk.did.held).toEqual([{ terminal: 'terminal-1', limitOfTalk: 'follows' }]));
     await act(async () => { talk.finish(); await sent; });
-    expect(talk.did.ended).toEqual([]);
     await act(async () => { void now().send('Go on'); });
-    await waitFor(() => expect(talk.did.opened).toHaveLength(2));
-    expect(talk.did.ended).toEqual(['terminal-1']);
-    expect(talk.did.opened[1]).toMatchObject({ limitOfTalk: 'follows', conversation: { kind: 'goes-on' }, message: 'Go on' });
-    expect(users(now().events)).toHaveLength(2);
+    await waitFor(() => expect(talk.did.sent).toHaveLength(1));
+    expect(talk.did.ended).toEqual([]);
+    expect(talk.did.opened).toHaveLength(1);
   });
 
   it('asks before each write from an investigation on, for the whole conversation', async () => {
@@ -541,6 +556,18 @@ describe('what a message lets the agent do', () => {
     await act(async () => { void now().send('And now?'); });
     await waitFor(() => expect(talk.did.sent).toHaveLength(1));
     expect(talk.did.held).toEqual([]);
+  });
+
+  it('shows the first message once while it waits to be held to it', async () => {
+    const { talk, now } = await panel({ turnReadOnly: () => true });
+    await act(async () => { void now().send('Only look'); });
+    await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
+    const { message } = talk.did.opened[0]!;
+    await act(async () => talk.tell({ kind: 'sending', message: { id: 'm1', text: message, state: { kind: 'typing' } } }));
+    expect(now().talk.turnMessage).toBe('m1');
+    expect(users(now().events)).toHaveLength(1);
+    await act(async () => talk.tell({ kind: 'sending', message: { id: 'm1', text: message, state: { kind: 'not-entered', why: 'nothing-holds' } } }));
+    expect(now().talk.turnMessage).toBeNull();
   });
 
   it('is given back with its words where nothing would hold the first message to it', async () => {
@@ -618,6 +645,22 @@ describe('a step that Atlas judged', () => {
     expect(await judged(null, ['bad-date', 'quote-missing'])).toMatchObject([
       { kind: 'tool', id: 'c1' }, { kind: 'notice', text: 'written-not-fitting', because: { problems: [{ code: 'bad-date' }, { code: 'quote-missing' }] } },
     ]);
+  });
+
+  it.each(['went-unguarded', 'not-seen-by-the-guard'])('says that its own check missed a call, beside what does not fit: %s', async (code) => {
+    expect(await judged(null, [code, 'no-such-code'])).toMatchObject([
+      { kind: 'tool', id: 'c1' }, { kind: 'notice', text: code, detail: 'organization/people/a.md' }, { kind: 'notice', text: 'written-not-fitting', because: { problems: [{ code: 'no-such-code' }] } },
+    ]);
+  });
+
+  it('says under a failed step the first line of its reason', async () => {
+    const { talk, now } = await working();
+    await act(async () => talk.add('c1', stepOf({ command: 'curl example.test' }, 'runs')));
+    talk.next.step.set('c1', { given: null, returned: { text: '\n  Auto mode denied this.\nMore of it', shows: { kind: 'all' } } } as never);
+    await act(async () => talk.tell({ kind: 'step-became', id: 'c1', state: 'failed', startedAt: null, endedAt: null, returned: 'kept' } as never));
+    await waitFor(() => expect(now().events.slice(1)).toMatchObject([
+      { kind: 'tool', id: 'c1', status: 'failed' }, { kind: 'notice', text: 'step-failed', detail: 'Auto mode denied this.' },
+    ]));
   });
 });
 

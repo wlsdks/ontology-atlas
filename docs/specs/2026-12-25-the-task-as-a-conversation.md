@@ -211,7 +211,7 @@ At every turn the hook gives a write to a document of `organization/` or a deliv
 
 ### Limits of a message
 
-`talk_open` and `talk_send` carry what this message may do. The hook on `PreToolUse` holds it, as it holds "Ask before every write" that is switched on in the middle of a talk.
+`talk_open` and `talk_send` carry what this message may do. The hook on `PreToolUse` holds it, as it holds "Ask before every write", from the start of a talk or from its middle alike, for every server but the reading tools of Atlas.
 
 | Limit | Files and Atlas's writing tools | Commands | Other servers, unknown tools |
 |---|---|---|---|
@@ -228,7 +228,9 @@ At every turn the hook gives a write to a document of `organization/` or a deliv
 
 **Where hooks are switched off** (`disableAllHooks`, or an organization's setting), Atlas does not switch them on. A message with a limit is typed only for an agent that was heard in this run, so it is not sent and the panel says why. A turn that follows runs, and the talk says once that undo and the guard of the person's words are off.
 
-**What does not hold.** A mod the person installed can approve what a hook refused. That a hook's `ask` draws a question in bypass mode is not documented, which is why a command is refused there. A command the person let run can write under any limit but the last, and could remove the `limit` file. Hooks switched off in the middle of a turn are not noticed.
+**What does not hold.** A mod the person installed can approve what a hook refused. That a hook's `ask` draws a question in bypass mode is not documented, which is why a command is refused there. A command the person let run can write under any limit but the last, and could remove the `limit` file. Hooks switched off in the middle of a turn are not noticed. **Any program of this account** can write to the socket in the run's folder what a hook would: a forged report can lift a limit or end a turn's undo. The guard of the person's words sees the tools Claude Code brings alone: not a file server of the person's own, not a command, and not a write through a hard link to the document. `rm` and `mv` are found by their names in a command, and no shell is parsed: a source goes unasked by a script, by a name in pieces (`r''m`), by `find -delete`, or emptied by `cp /dev/null` over it. A question answered in the terminal is taken for answered at the first key pressed there: what somebody saves after that key counts as a command's own while it runs.
+
+**A call nobody could look at.** Where a report is too long or no text (half of a letter of two halves), the hook is answered `ask`, or refused under `reads-only`, and the step carries the note `not-seen-by-the-guard`. A hook says back that it read its answer. Where that does not arrive, nobody knows whether the answer did: the step carries `answer-may-not-have-arrived` if Atlas had something to say or a limit held, and is not drawn as held back. A step that was held back and then ends is so no longer. Hooks are heard beside each other, so a silent one keeps no other call waiting.
 
 ### Where each screen's rule goes
 
@@ -259,6 +261,18 @@ The copy is taken in Rust for a talk, no longer by the page. It begins at `UserP
 | 10,000 | 191 / 123 ms | 23 / 96 ms | 37 / 112 ms |
 
 Measured once on 2026-12-26 with made-up folders on one quiet Mac, `agent-undo` alone in a release build, 30 calls each; the hook's own 2 ms come on top. The start is mostly hidden behind the model's first words. After 2 seconds the call goes on: Atlas is no stricter than Claude Code, and the talk says that this turn cannot be undone. A command that writes on after its step ended is taken for somebody else's change, as today.
+
+**Undo knows three kinds of file.** Each file a scan finds changed is held against the calls of the turn: one that names its file (Edit, Write, NotebookEdit) can have written no other, and any other call what changed while it ran.
+
+| Kind | When | Undo |
+|---|---|---|
+| The agent's | a call that ended ran for certain as the file changed, and the folder was read before it | gives it back with the turn |
+| Somebody else's | no call can have run then | leaves it and names it (`changedByOthers`) |
+| Cannot tell | every doubt | leaves it and lists it apart (`cannotTell`), with both texts and a press of its own |
+
+A doubt is: a call nothing told an end of, by Interrupt, Stop, a refusal nobody heard or a new message while a helper's command runs (that call goes on into the next turn); the time in which one of several calls waited for the person; a call that ended though its question was never seen answered; a file taken away at a time the disk does not keep, unless one call ran from scan to scan; a call before which the folder was not read, as where reading takes over a second; whatever changed in a turn that Atlas lost; and a write over what the agent left, as by a formatter hook of the person's. An edit that Undo finds in its way after the turn joins the list at that press. The name of an entry holds both texts: once either is another, a press on the earlier one gives nothing back.
+
+Two things are heard and prove little. A refusal, here or by `PermissionDenied`, is taken back by an end: a call that ended ran. A question names no call: it is of the one given the same; where a hook of the person's rewrote that, of the one call of its tool that did not end; else of any of them. The first key in the terminal answers it, and before it goes on Atlas sets apart what was saved meanwhile.
 
 ### The trial by hand
 
@@ -363,3 +377,5 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: a talk follows the person's own Claude Code, on the owner's direction. Rule 9 and its list of lookups are gone for talks, with asking before everything, the strict list of servers and the switched-off modes; limits of a message, held in Rust, are new. Today's chats keep their rule until the protocol is removed.
 - 2026-12-26: made smaller after a review. A first draft held each screen to its own place and refused what did not fit; undo gives those back, so only the person's own words, sources, a fix's place and secrets are guarded. The reasoning changed with a fact: Claude Code starts in `auto`, so a rule that leans on a question holds nothing.
 - 2026-12-26: what an agent of a panel may do is built below the page. Reading the connected code is the second thing Atlas makes looser, so that a map can be built whole from the panel. Tools of Atlas that are given a folder go by the hook and not by the settings, since a rule for a tool cannot see what it is given; so binding the code the person connected already asks nothing, and binding another asks.
+- 2026-12-26: after the security review of the panels: whose a change is goes by the calls that ended ("Undo"); `sources/` is looked for at each call; "Ask before every write" has one holder, the hook; a skill counts as a command; and a call whose report cannot be read, or whose hook gave up, says so.
+- 2026-12-26: after the second security review: Undo knows a third kind of file, the one nobody can tell whose it is, and asks about each ("Undo"). A call whose hook did not say back that it was answered is told as unknown, in place of `went-unguarded`. A message that waited behind a limited one is held to its own limit once the turn before it is over.
