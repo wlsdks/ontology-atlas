@@ -1,6 +1,5 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
-import type { AcpClient } from '../acp-client';
 import type { AcpPermissionRequest } from '../permissions/permission-request';
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { nextEventId, type AcpEvent, type AcpSessionStatus } from '../conversation/acp-events';
@@ -14,6 +13,14 @@ import { startTurnUndo, turnTakesUndo } from './turn-undo';
 /** Who wrote a request: only the person's own goes back to their box when it fails. */
 export type RequestAuthor = 'person' | 'app';
 
+/** What a turn needs of whatever runs the agent; `prompt` answers when the turn is over. */
+export interface TurnClient {
+  prompt: (sessionId: string, blocks: Array<{ type: 'text'; text: string }>) => Promise<{ stopReason?: string }>;
+}
+
+/** The request did not reach the agent, and whoever wrote it has its words again. A message says why, in the panel. */
+export class NotSent extends Error {}
+
 export interface TurnSendSession {
   runtimeId: string;
   vaultRoot: string | null;
@@ -21,7 +28,7 @@ export interface TurnSendSession {
   captureTaskBaseline: ((turn: AcpTurnStart) => Promise<TaskBaselineCaptureResult>) | undefined;
   /** Each turn starts with a snapshot its writes can be undone to. */
   undoableTurns: boolean;
-  clientRef: RefObject<AcpClient | null>;
+  clientRef: RefObject<TurnClient | null>;
   sessionIdRef: RefObject<string | null>;
   activeTurnRef: RefObject<ActiveTurn | null>;
   /** The turn before, which one the agent begins by itself goes on from. */
@@ -45,6 +52,8 @@ export interface TurnSendSession {
   failTurn: (message: string) => void;
   keepDiagnostic: (line: string) => void;
   push: (event: AcpEvent) => void;
+  /** Takes the row of a request that did not go out off the screen. */
+  takeBackRequest?: (userEventId: string) => void;
   /** Puts the line under an earlier answer that ended early, before a new request takes its place as the last. */
   markEndedEarly: (sessionId: string) => void;
   finishTurn: (outcome: AcpTurnCompletion['outcome'], stopReason: string | null) => void;
@@ -56,6 +65,8 @@ export interface TurnSendSession {
   isAskingNow: () => boolean;
   /** The error of a request that was not sent because `holdAskingMode` failed. */
   modeFailure: () => string;
+  /** Whether each write of an investigation asks the person, where the agent's own mode does not say so. */
+  investigationHolds?: () => boolean;
   /** The request is about to go to the agent. */
   onPrompted: () => void;
   /** Resolves once the agent says that it rests; at once where it says nothing of its work. */
@@ -99,29 +110,38 @@ async function startingPoint(start: AcpTurnStart, takesUndo: boolean, session: T
  * The agent went on by itself, with no prompt: a command it had left in the background ended. It is a
  * turn like any other, so everything that asks whether the agent works finds it, its writes are
  * judged by the terms of the request it goes on with, and Stop ends it. No screen asked for it, so
- * it needs none to go on.
+ * it needs none to go on. `said`: a person wrote what it goes on with, somewhere this conversation did
+ * not send it from, so it is a turn of their own under the screen's rules. Answers once what it began from is read.
  */
-export function beginOwnTurn(session: TurnSendSession): void {
+export function beginOwnTurn(session: TurnSendSession, said: { userEventId: string; text: string } | null = null): Promise<void> | null {
   const { runtimeId, vaultRoot, sessionIdRef, activeTurnRef, lastTurnRef, statusRef, latestUserRequestRef, setActiveTurnReadOnly, setActiveTurnOutlivesScreen, setLastTurnUpdateAt, setStatusTracked } = session;
   const sessionId = sessionIdRef.current;
   const restsAs = statusRef.current;
-  if (!sessionId || activeTurnRef.current || (restsAs !== 'ready' && restsAs !== 'error')) return;
+  if (!sessionId || activeTurnRef.current || (restsAs !== 'ready' && restsAs !== 'error')) return null;
   const before = lastTurnRef.current?.start.sessionId === sessionId ? lastTurnRef.current : null;
   const start: AcpTurnStart = {
     runtimeId, sessionId, vaultRoot,
-    userEventId: before?.start.userEventId ?? '',
-    text: before?.start.text ?? latestUserRequestRef.current ?? '',
+    userEventId: said?.userEventId ?? before?.start.userEventId ?? '',
+    text: said?.text ?? before?.start.text ?? latestUserRequestRef.current ?? '',
     startedAt: new Date().toISOString(),
   };
-  const readOnly = before?.readOnly === true;
-  activeTurnRef.current = { ...newTurn(start), own: restsAs, isPrompted: true, investigation: before?.investigation === true, readOnly, outlivesScreen: true };
+  // The screen is told first: what it says of a turn may rest on that.
+  const observer = said ? observerOf(start, session) : null;
+  const readOnly = said ? session.turnReadOnlyRef.current?.(start) === true : before?.readOnly === true;
+  const outlivesScreen = !said || session.turnOutlivesScreenRef.current?.(start) === true;
+  if (said) {
+    latestUserRequestRef.current = said.text.trim();
+    session.markEndedEarly(sessionId);
+  }
+  activeTurnRef.current = { ...newTurn(start), own: restsAs, observer, isPrompted: true, investigation: !said && before?.investigation === true, readOnly, outlivesScreen };
   setActiveTurnReadOnly(readOnly);
-  setActiveTurnOutlivesScreen(true);
+  setActiveTurnOutlivesScreen(outlivesScreen);
   setLastTurnUpdateAt(Date.now());
   setStatusTracked('thinking');
-  void takeStartingPoint(start, session);
+  const startingPoint = takeStartingPoint(start, session);
   // The agent works already: one that left the asking mode while it rested is stopped.
   void session.holdAskingMode();
+  return startingPoint;
 }
 
 /** The agent rests again after a turn it began by itself; any other turn ends where it was sent. */
@@ -132,6 +152,15 @@ export function endOwnTurn({ activeTurnRef, finishTurn, setApprovedOntologyWrite
   setApprovedOntologyWriteTracked(null);
   setLastTurnUpdateAt(null);
   setStatusTracked(restsAs);
+}
+
+function observerOf(start: AcpTurnStart, { onTurnStarted, keepDiagnostic }: TurnSendSession): ActiveTurn['observer'] {
+  try {
+    return onTurnStarted?.(start) ?? null;
+  } catch (error) {
+    keepDiagnostic(`analysis-capture: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
 }
 
 function newTurn(start: AcpTurnStart): ActiveTurn {
@@ -159,7 +188,6 @@ export async function sendTurn(
   const {
     runtimeId,
     vaultRoot,
-    onTurnStarted,
     clientRef,
     sessionIdRef,
     activeTurnRef,
@@ -180,7 +208,6 @@ export async function sendTurn(
     setReportedPlan,
     setLastTurnUpdateAt,
     failTurn,
-    keepDiagnostic,
     push,
     markEndedEarly,
     finishTurn,
@@ -198,17 +225,14 @@ export async function sendTurn(
   if (!client || !sessionId || !text.trim() || activeTurnRef.current) return false;
   const permissionCurrent = () => !guard || (
     guard.runtimeId === runtimeId && changingModeRef.current === 0 && openAsksRef.current === 0
-    && investigationPermissionVerified(runtimeId, choicesRef.current, sessionConsentRef.current, gateOffRef.current)
+    && (session.investigationHolds?.() ?? investigationPermissionVerified(runtimeId, choicesRef.current, sessionConsentRef.current, gateOffRef.current))
   );
   if (guard && (statusRef.current !== 'ready' || !permissionCurrent())) return false;
   if (take?.() === false) return false;
   const generation = generationRef.current;
   const userEventId = nextEventId();
   const start: AcpTurnStart = { runtimeId, sessionId, vaultRoot, userEventId, text, startedAt: new Date().toISOString() };
-  let observer: ((turn: AcpTurnCompletion) => void | Promise<void>) | null = null;
-  try { observer = onTurnStarted?.(start) ?? null; } catch (error) {
-    keepDiagnostic(`analysis-capture: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  const observer = observerOf(start, session);
   const readOnly = turnReadOnlyRef.current?.(start) === true;
   const outlivesScreen = turnOutlivesScreenRef.current?.(start) === true;
   activeTurnRef.current = { ...newTurn(start), observer, investigation: Boolean(guard), readOnly, outlivesScreen };
@@ -280,6 +304,14 @@ export async function sendTurn(
     }
   } catch (error) {
     if (generationRef.current !== generation || statusRef.current === 'exited') return true;
+    if (error instanceof NotSent) {
+      finishTurn('cancelled', 'not_sent');
+      session.takeBackRequest?.(userEventId);
+      setLastTurnUpdateAt(null);
+      if (error.message) failTurn(error.message);
+      setStatusTracked(error.message ? 'error' : 'ready');
+      return false;
+    }
     finishTurn('failed', null);
     setApprovedOntologyWriteTracked(null);
     setLastTurnUpdateAt(null);

@@ -14,7 +14,7 @@ test("a half-written answer is asked about on another screen, and stays when the
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1040, height: 720 });
   await openUnknowns(page, [{ slug: "capabilities/refund", line: 9, statement: "Does a refund reissue the invoice?", state: "question", paths: [] }]);
-  await page.getByTestId("unknowns-answer").fill("Yes, as a credit note.");
+  await page.getByTestId("answer-field").fill("Yes, as a credit note.");
   await expect.poll(() => quitMessages(page)).toEqual([true]);
   await page.getByTestId("app-nav-rail").getByRole("link", { name: "Map", exact: true }).click();
   await expect(page.getByTestId("unknowns")).toBeHidden();
@@ -30,7 +30,7 @@ test("a half-written answer is asked about on another screen, and stays when the
   expect(await quitMessages(page)).toEqual([true, "shown", "stay"]);
 
   await page.goBack();
-  await expect(page.getByTestId("unknowns-answer")).toHaveValue("Yes, as a credit note.");
+  await expect(page.getByTestId("answer-field")).toHaveValue("Yes, as a credit note.");
   await emitNativeEvent(page, "quit-asked", null);
   await question.getByRole("button", { name: "Discard and quit" }).click();
   await expect.poll(() => quitMessages(page)).toEqual([true, "shown", "stay", "shown", "quit"]);

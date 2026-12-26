@@ -350,3 +350,28 @@ async fn told(next: Next) -> Option<String> {
     let next = timeout(HANG_DETECTOR, next).await;
     next.expect("it was woken").unwrap().unwrap()
 }
+
+#[test]
+fn what_is_forgotten_is_in_no_item_and_who_is_behind_is_told_the_present() {
+    let mut library = Library::new();
+    let at_the_end = library.owner.attach();
+    let behind = library.owner.attach();
+    let next = |attached: &Attached<Shelf>| {
+        let runtime = Builder::new_current_thread().build().unwrap();
+        let frame = runtime.block_on(attached.0.next()).unwrap().unwrap();
+        serde_json::from_str::<Value>(&frame).unwrap()
+    };
+    next(&at_the_end);
+    next(&behind);
+    library.put(1_000);
+    assert_eq!(next(&at_the_end)["kind"], "item");
+    let title = "short".to_owned();
+    let book = Book { number: 2, title };
+    library.owner.publish_and_forget(book).unwrap();
+    assert!(library.kept_bytes().0 < 100);
+    assert_eq!(next(&at_the_end)["kind"], "item");
+    behind.0.acknowledge(Position::at(0));
+    let now = next(&behind);
+    assert_eq!((&now["kind"], &now["at"]), (&"snapshot".into(), &2.into()));
+    assert_eq!(now["body"], library.present());
+}

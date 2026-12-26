@@ -15,10 +15,10 @@ use granted_vault::{
     store_of, stores_root, vault_path_exists_blocking, write_vault_bytes_blocking,
 };
 
-/// A reload never sends the end of a turn its page began. One the app holds `goes_on`.
-pub fn end_open_turns(goes_on: impl Fn(&str) -> bool) {
+/// A reload never sends the end of a turn its page began.
+pub fn end_open_turns() {
     if let Ok(stores) = stores_root()
-        && let Err(error) = UndoStore::end_open_turns(stores, goes_on)
+        && let Err(error) = UndoStore::end_open_turns(stores)
     {
         log::warn!("the undo store of a folder off the list could not be deleted: {error}");
     }
@@ -28,7 +28,7 @@ pub fn end_open_turns(goes_on: impl Fn(&str) -> bool) {
 /// behind no Undo after the next launch. The scan runs within the exit's bounded wait.
 pub fn end_open_turns_on_exit() {
     actor_kit::blocking::start_blocking(tauri::async_runtime::handle().inner(), || {
-        end_open_turns(|_| false);
+        end_open_turns();
     });
 }
 

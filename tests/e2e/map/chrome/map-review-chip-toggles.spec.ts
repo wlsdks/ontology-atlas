@@ -3,6 +3,7 @@ import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp, READY_AGENT } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
 import { waitForMapStill } from "../../settle";
+import { MAP_CHAT_DOOR, openMapWidth, takeMoruOff } from "../../map-chat-door";
 
 test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
@@ -13,23 +14,23 @@ test.use({ contextOptions: { reducedMotion: "no-preference" } });
 test("the agent chip states its own state, closes when pressed again, and the map regains its width", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1512, height: 900 });
+  await takeMoruOff(page);
   await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_AGENT, { replaceFixture: true });
   await openMapOnApp(page, "/ko/topology/?e2e=1&guides=off", { waitUntil: "domcontentloaded" });
   await waitForMapStill(page, { what: "camera" });
 
-  const chip = page.getByTestId("topology-vault-agent-toggle");
+  const chip = page.getByTestId(MAP_CHAT_DOOR);
   const panel = page.getByTestId("analysis-workbench");
-  const canvasWidth = () =>
-    page.evaluate(() => Math.round(document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect().width));
+  const mapWidth = () => openMapWidth(page);
   await expect(chip).toHaveAttribute("aria-expanded", "false");
   await expect(panel).toHaveCount(0);
-  const wide = await canvasWidth();
+  const wide = await mapWidth();
   expect(wide, "the map is already narrow, so the spec spins idle").toBeGreaterThan(1200);
 
   await chip.click();
   await expect(panel).toBeVisible();
   await expect(chip, "the panel is open but the chip does not report a pressed state").toHaveAttribute("aria-expanded", "true");
-  await expect.poll(canvasWidth, { message: "the open panel did not take its room from the map" }).toBeLessThan(wide - 100);
+  await expect.poll(mapWidth, { message: "the open panel did not take its room from the map" }).toBeLessThan(wide - 100);
 
   // The same press closes it: a lit control that ignores a press is not a control.
   await chip.click();
@@ -38,7 +39,7 @@ test("the agent chip states its own state, closes when pressed again, and the ma
 
   // The map gets its width back when the panel goes. The panel leaves on a transition, so the
   // width is read until it has come back rather than once on the frame the panel unmounted.
-  await expect.poll(canvasWidth, { message: "the map did not regain its width after closing" }).toBe(wide);
+  await expect.poll(mapWidth, { message: "the map did not regain its width after closing" }).toBe(wide);
 });
 
 /**
@@ -58,6 +59,6 @@ test("the corner tiles return when a concept's panel is folded and the concept s
   await expect(page.getByTestId("map-detail-panel")).toHaveCount(0);
   expect(new URL(page.url()).searchParams.get("p"), "folding the panel must not drop the selection").toBe("capability:cart");
   await expect(lane).not.toHaveAttribute("inert", "");
-  await page.getByTestId("topology-vault-agent-toggle").click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   await expect(page.getByTestId("analysis-workbench")).toBeVisible();
 });

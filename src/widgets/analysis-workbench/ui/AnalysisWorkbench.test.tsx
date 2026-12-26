@@ -43,7 +43,7 @@ describe('map dock conversation frame', () => {
     route.remove(); opener.remove();
   });
   it('puts the cursor in the message box once it takes text, and leaves it to the person after their next key', async () => {
-    const box = (disabled: boolean) => <div data-acp-composer><textarea data-testid="message-box" disabled={disabled} /></div>;
+    const box = (disabled: boolean) => <div data-message-box><textarea data-testid="message-box" disabled={disabled} /></div>;
     const frame = (conversation?: React.ReactNode) => wrapper(<AnalysisWorkbench context={context} contextLabel="Project" open conversation={conversation} onClose={() => {}} />);
     const view = render(frame());
     expect(screen.getByTestId('analysis-workbench-close')).toHaveFocus();

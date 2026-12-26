@@ -4,7 +4,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { GivenAnswer, TaskAsk, TaskAsksItem, TaskAsksSnapshot } from '@/shared/contract/task-asks';
-import type { OpenTerminal } from '@/widgets/terminal';
+import type { OpenTerminal } from '@/features/terminal';
 
 import en from '../../../../../../messages/en.json';
 import type { Sending } from '../../../model/work/task-asks';
@@ -30,10 +30,10 @@ const command = (id: string, given = 'ls'): TaskAsk => ({ id, task: 'task', term
 function Stage({ goesOn = false, isFileOpen = false, onShift }: { goesOn?: boolean; isFileOpen?: boolean; onShift?: (px: number) => void }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const view = useTaskAnswer({ task: 'task', goesOn, readAtMs: Date.parse('2026-12-25T10:01:00.000Z'), isFileOpen });
-  return <TaskAnswer view={view} terminal={terminal} titleRef={titleRef} onShift={onShift} />;
+  return <TaskAnswer view={view} terminal={terminal} focusBelow={focus} titleRef={titleRef} onShift={onShift} />;
 }
 const show = (props: Parameters<typeof Stage>[0] = {}) => render(<IntlProvider locale="en" messages={en}><Stage {...props} /></IntlProvider>);
-const asked = (...asks: TaskAsk[]) => act(() => rust.reader!.onSnapshot({ asks }));
+const asked = (...asks: TaskAsk[]) => act(() => rust.reader!.onSnapshot({ asks, standings: [] }));
 const went = (id: string) => act(() => rust.reader!.onItem({ kind: 'went', id }));
 /** A press by a hand, once the buttons have stood long enough to be read. */
 const press = async (testId: string) => {

@@ -248,7 +248,7 @@ is of 2026-12-21; every row but the last is met by the slice named, each with it
 | `server-stop.log` | log | an older Atlas wrote it and no screen ever showed it; the act log replaces it, and the file stays on disk, untouched and unread | S11 |
 | `rounds-ledger.jsonl`, `map-check-result.json`, `agent-activity.json` | log, record, scratch | Rust reads them (S28f): the newer lines of the ledger are counted, a newer check or heartbeat answers `newer`, and a screen says so. The page writes them; a write or a removal over a newer check is refused | met; the writing moves with S19 and S10 |
 | `analyses/`, `library-collections.json`, `acp-work.jsonl` | record, record, log | Rust reads them (S28g): newer records and lines are counted, a newer set file answers `newer`, and a screen says so. The page writes them; a write over a newer set file, or one that leaves out a newer line, is refused | met; the writing moves with S19 and S10 |
-| `rounds.json`, `map-check-schedule.json` | record | written and parsed by the page, each with its own version rule, against "the page reads no note" (`connectors.json` was a third until S30) | S16: S19 was built as something smaller and left them |
+| `rounds.json`, `map-check-schedule.json` | record | written and parsed by the page, each with its own version rule, against "the page reads no note" (`connectors.json` was a third until S30) | S22: S19 was built as something smaller and left them |
 
 `src-tauri/app-files.toml`, which S04 wrote from the write calls of the code, names every file; its inventory
 test fails for one it does not name.

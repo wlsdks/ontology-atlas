@@ -3,6 +3,7 @@ import type { useTranslations } from 'use-intl';
 
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import type { AgentDockHost } from '@/shared/ui/agent-dock/agent-connection-identity';
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
 import type { SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
@@ -36,7 +37,7 @@ export type ChatT = ReturnType<typeof useTranslations<'acpChat'>>;
 
 export type SessionState = ReturnType<typeof useAcpSession>;
 
-export type FooterStatus = Exclude<SessionState['status'], 'idle'> | 'stopped' | 'awaiting';
+export type FooterStatus = Exclude<SessionState['status'], 'idle'> | 'stopped' | 'awaiting' | 'asked';
 
 /** A single ACP relation proposal that can be drawn on the map. Home resolves the vault slug into a real node id. */
 export interface AcpOntologyRelationPreview {
@@ -53,6 +54,8 @@ export interface AcpTurnRequest {
   target: string | null;
   /** The request's `chatWaits` key, so a screen that shows it can take its card's place. */
   waitKey?: string | null;
+  /** Whether `target` is the file the request names, rather than the agent's words for it. */
+  namesFile?: boolean;
 }
 
 /** What the running turn is doing, in the words its transcript row uses; `asking` while a permission card waits. */
@@ -128,7 +131,7 @@ export type WriteCheck =
   | { state: 'checked'; ok: boolean; problems: ReadonlyArray<WikiTemplateProblem> }
   | { state: 'unchecked' };
 
-export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId'>;
+export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId' | 'error'>;
 
 export interface AcpChatPanelProps {
   runtimeId: string;
@@ -156,6 +159,8 @@ export interface AcpChatPanelProps {
   resumeFirst?: { readonly sessionId: string } | null;
   /** Its conversations are about one matter of their own: no panel that reopens the folder's latest takes one. */
   standsApart?: boolean;
+  /** Names that matter for as long as the folder has it: its conversation is found again by this after Atlas was closed. */
+  job?: string | null;
   putAway?: boolean;
   /** Only runtimes with a guard; with one entry there is nothing to choose. */
   runtimes?: ReadonlyArray<{ id: string; label: string }>;
@@ -220,6 +225,8 @@ export interface AcpChatPanelProps {
   /** The caller holds this in a ref: rendering on every hover turns a large graph sticky. */
   onHoverSlug?: (slug: string | null) => void;
   onTurnActivityChange?: (activity: AcpTurnActivity | null) => void;
+  /** Who stands for the panel in its header, on a screen where the panel folds into it. */
+  dockHost?: AgentDockHost | null;
   /** The session as it stands on every change, for a host that follows the calls themselves; null once the panel is gone. */
   onSessionTold?: (told: AcpSessionTold | null) => void;
   /** The exact active tool snapshot; callers must not derive a target from agent prose. */
@@ -246,6 +253,10 @@ export interface AcpChatPanelProps {
   parksTurns?: 'any' | 'chosen';
   turnReadOnly?: (turn: AcpTurnStart) => boolean;
   turnOutlivesScreen?: (turn: AcpTurnStart) => boolean;
+  /** Its writes ask in every turn; see the session's option of that name, as for the two below. */
+  asksEachWrite?: boolean;
+  turnAsksEachWrite?: (turn: AcpTurnStart) => boolean;
+  isOutsidePlace?: Parameters<typeof useAcpSession>[0]['isOutsidePlace'];
   /**
    * Another conversation holds this folder: this one starts no agent, resumes and sends nothing, and
    * offers that one's Stop until it lets go. What the person sends here waits until then.

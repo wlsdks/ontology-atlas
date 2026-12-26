@@ -1,0 +1,66 @@
+import { MORU_BODY, type MoruSize, type Point, type WindowSize } from './body';
+
+/** Where a person put him: the feet's distance to the nearer edge each way, so a corner stays a corner in any window. */
+export interface KeptPlace {
+  side: 'left' | 'right';
+  fromSide: number;
+  end: 'top' | 'bottom';
+  fromEnd: number;
+}
+
+const WINDOW_GAP = 4;
+
+/** Constant time. */
+export function keepPlace(feet: Point, window: WindowSize): KeptPlace {
+  const left = feet.x <= window.width / 2;
+  const top = feet.y <= window.height / 2;
+  return {
+    side: left ? 'left' : 'right',
+    fromSide: left ? feet.x : window.width - feet.x,
+    end: top ? 'top' : 'bottom',
+    fromEnd: top ? feet.y : window.height - feet.y,
+  };
+}
+
+/** The kept place in this window, drawn whole inside it. The kept numbers never change here, so he comes back when the window grows. Constant time. */
+export function placeInWindow(kept: KeptPlace, size: MoruSize, window: WindowSize): Point {
+  return clampToWindow(
+    {
+      x: kept.side === 'left' ? kept.fromSide : window.width - kept.fromSide,
+      y: kept.end === 'top' ? kept.fromEnd : window.height - kept.fromEnd,
+    },
+    size,
+    window,
+  );
+}
+
+export function clampToWindow(feet: Point, size: MoruSize, window: WindowSize): Point {
+  const reach = feetReach(size, window);
+  return {
+    x: Math.round(Math.max(reach.left, Math.min(reach.right, feet.x))),
+    y: Math.round(Math.max(reach.top, Math.min(reach.bottom, feet.y))),
+  };
+}
+
+/** The box his feet may stand in while his body stays `WINDOW_GAP` inside the window. */
+export function feetReach(size: MoruSize, window: WindowSize) {
+  const body = MORU_BODY[size];
+  return {
+    left: body.width / 2 + WINDOW_GAP,
+    right: window.width - body.width / 2 - WINDOW_GAP,
+    top: body.height + WINDOW_GAP,
+    bottom: window.height - WINDOW_GAP,
+  };
+}
+
+/** The corner of a screen that is his while nobody has put him elsewhere: how far its two edges stand in from the window. */
+export interface MoruCorner {
+  right: number;
+  top: number;
+}
+
+/** His body in that corner, right edge and head on its edges. Constant time. */
+export function placeInCorner({ right, top }: MoruCorner, size: MoruSize, window: WindowSize): Point {
+  const body = MORU_BODY[size];
+  return clampToWindow({ x: window.width - right - body.width / 2, y: top + body.height }, size, window);
+}

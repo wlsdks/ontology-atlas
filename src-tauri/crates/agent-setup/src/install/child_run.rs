@@ -106,7 +106,7 @@ fn pass_lines(pipe: std::process::ChildStderr, lines: &mpsc::Sender<String>) {
     loop {
         let line = match bounded.read(&mut reader) {
             Ok(Some(Line::Whole(bytes))) => String::from_utf8_lossy(&bytes).trim().to_string(),
-            Ok(Some(Line::TooLong { .. })) => continue,
+            Ok(Some(Line::TooLong)) => continue,
             Ok(None) | Err(_) => return,
         };
         if !line.is_empty() && lines.send(line).is_err() {

@@ -4,7 +4,7 @@ import { spelledOut } from '@/features/acp-session';
 import type { TaskAsk } from '@/shared/contract/task-asks';
 
 /** What the agent wants, in one line. A file in it is named whole, or not at all where its name stands beside it. */
-export function useTitleOf(): (ask: TaskAsk, isShort?: boolean) => string {
+export function useTitleOf(): (ask: Pick<TaskAsk, 'what'>, isShort?: boolean) => string {
   const t = useTranslations('workStatus.answerHere');
   const t2 = useTranslations('workStatus');
   return ({ what }, isShort = false) => {

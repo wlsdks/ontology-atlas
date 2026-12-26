@@ -58,8 +58,7 @@ Read at `076bc519c7`. Atlas already moves by itself in five places, and each has
 - **Closing the window ends Atlas** (`src-tauri/src/lib.rs`, "Closing the one window ends the app"). The owner decided on 2026-12-25, with the menu bar
   plan, that Atlas goes on in the menu bar. This loop rests on it.
 - **The door already knows a rule from a person.** `Door::by_rule` compiles only for an act that removes output which is made again
-  (`src-tauri/crates/act-door/src/door.rs`). Beside it stands `by_proof`, for a change that a judge
-  has proved. Anything else waits for a press.
+  (`src-tauri/crates/act-door/src/door.rs`). Anything else waits for a press.
 - **The easy thing people do instead:** tell an agent "update the map" or "clean this up", or run a script on a timer. The owner's own script crashed on 2026-12-25 at 00:09 and
   nobody was told ([build output](2026-12-25-build-output.md)).
 
@@ -351,6 +350,7 @@ Rules alone and no model in the first version was recommended with this plan; th
 
 ## Revisions
 
+- 2026-12-26: `Door::by_proof`, for a change a judge proved, is gone with the conversations that used it (slice S16, dropped).
 - 2026-12-25: first draft. The same evening the owner's words on being looked after without knowing became the standard: a question after 20 right acts was dropped, and
   the loop comes back by itself after it stopped.
 - 2026-12-25, 18:50: the owner asked whether the first way, Atlas having 10 entries a day read on the person's plan, had a policy question. It had one, so it was dropped for kind 4 as it stands.

@@ -31,8 +31,7 @@
  * crate-selection scripts.
  *
  * A file whose changed lines are all version fields (`[package] version`, an own crate's lockfile
- * version, a JSON `"version"`, the MCP surface's `serverVersion`, and the ACP registry snapshot's
- * pinned package versions and cutoff) selects nothing.
+ * version, a JSON `"version"` and the MCP surface's `serverVersion`) selects nothing.
  *
  * On a run of main, an earlier run of the same tree that passed every job this plan would run
  * (`scripts/desktop/find-passing-run-of-tree.mjs`) is reused and nothing runs. The hourly run reuses
@@ -71,13 +70,10 @@ const EVERY_CRATE = [
 
 /** Files whose change may be version fields alone. */
 export const VERSION_FILES =
-  /^(?:package\.json|mcp\/package\.json|src-tauri\/(?:Cargo\.toml|Cargo\.lock|tauri\.conf\.json|crates\/agent-setup\/src\/acp-registry\.json|crates\/[^/]+\/Cargo\.toml|crates\/mcp-server\/surface\/registry\.json))$/;
+  /^(?:package\.json|mcp\/package\.json|src-tauri\/(?:Cargo\.toml|Cargo\.lock|tauri\.conf\.json|crates\/[^/]+\/Cargo\.toml|crates\/mcp-server\/surface\/registry\.json))$/;
 
-const ACP_REGISTRY = 'src-tauri/crates/agent-setup/src/acp-registry.json';
 const TOML_VERSION = /^version\s*=\s*"[^"]*"\s*$/;
 const JSON_VERSION = /^\s*"(?:version|serverVersion)"\s*:\s*"[^"]*",?\s*$/;
-const REGISTRY_CUTOFF = /^\s*"npmDependencyCutoff"\s*:\s*"[^"]*",?\s*$/;
-const REGISTRY_PACKAGE = /^\s*"package"\s*:\s*"(@?[^@"\s]+)@[^"\s]+",?\s*$/;
 
 /**
  * Each file of a unified diff: whether it was added or deleted, and its hunks as
@@ -205,8 +201,6 @@ export function isVersionOnlyChange(file, diff, ownPackages, texts = {}) {
   const lock = file.endsWith('Cargo.lock');
   const toml = file.endsWith('Cargo.toml');
   if (lock && !lockfileOwnEntries(diff, ownPackages, texts)) return false;
-  const removedPackages = [];
-  const addedPackages = [];
   let changed = 0;
   for (const hunk of diff.hunks) {
     let section = null;
@@ -220,14 +214,12 @@ export function isVersionOnlyChange(file, diff, ownPackages, texts = {}) {
         if (!TOML_VERSION.test(text) || !['[package]', '[workspace.package]'].includes(section)) return false;
       } else if (lock) {
         if (!TOML_VERSION.test(text)) return false;
-      } else if (file === ACP_REGISTRY && REGISTRY_PACKAGE.test(text)) {
-        (kind === '-' ? removedPackages : addedPackages).push(REGISTRY_PACKAGE.exec(text)[1]);
-      } else if (!JSON_VERSION.test(text) && !(file === ACP_REGISTRY && REGISTRY_CUTOFF.test(text))) {
+      } else if (!JSON_VERSION.test(text)) {
         return false;
       }
     }
   }
-  return changed > 0 && removedPackages.sort().join('\n') === addedPackages.sort().join('\n');
+  return changed > 0;
 }
 
 function rustFiles(directory, skip = new Set()) {

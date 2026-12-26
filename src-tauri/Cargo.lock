@@ -116,10 +116,7 @@ version = "0.1.0"
 dependencies = [
  "act-door",
  "actor-kit",
- "agent-programs",
- "agent-protocol",
  "agent-setup",
- "agent-undo",
  "atlas-contract",
  "command-pool",
  "confined-files",
@@ -137,14 +134,11 @@ dependencies = [
  "serde_json",
  "tauri",
  "tempfile",
- "test-acts",
  "test-folder",
  "test-git-settings",
  "tokio",
  "ts-rs",
- "turn-engine",
  "turn-judge",
- "uuid",
  "vault-index",
  "workarounds",
 ]
@@ -153,21 +147,10 @@ dependencies = [
 name = "agent-programs"
 version = "0.1.0"
 dependencies = [
- "agent-protocol",
- "atlas-contract",
+ "name-match",
  "serde_json",
  "turn-judge",
-]
-
-[[package]]
-name = "agent-protocol"
-version = "0.1.0"
-dependencies = [
- "atlas-contract",
- "proptest",
- "serde",
- "serde_json",
- "whole-characters",
+ "wiki-pages",
 ]
 
 [[package]]
@@ -186,7 +169,6 @@ dependencies = [
  "log",
  "machine-calls",
  "model-calls",
- "name-match",
  "reqwest",
  "rfc3339-time",
  "rustix",
@@ -208,9 +190,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-talk"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+]
+
+[[package]]
 name = "agent-undo"
 version = "0.1.0"
 dependencies = [
+ "atlas-contract",
  "confined-files",
  "serde",
  "serde_json",
@@ -387,6 +377,12 @@ name = "arraydeque"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
+
+[[package]]
+name = "arrayvec"
+version = "0.7.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
 name = "async-broadcast"
@@ -4751,11 +4747,13 @@ dependencies = [
  "agent-accounts",
  "agent-harness",
  "agent-hosting",
- "agent-protocol",
+ "agent-programs",
  "agent-setup",
+ "agent-talk",
  "answer-format",
  "atlas-contract",
  "automations",
+ "block2",
  "changed-file",
  "command-pool",
  "confined-files",
@@ -4781,6 +4779,7 @@ dependencies = [
  "machine-facts",
  "map-layout",
  "map-model",
+ "mcp-server",
  "model-calls",
  "notify-debouncer-full",
  "objc2",
@@ -4799,6 +4798,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "session-reading",
  "shown-changes",
  "source-library",
  "started-work",
@@ -6537,6 +6537,7 @@ version = "0.1.0"
 dependencies = [
  "act-door",
  "agent-accounts",
+ "agent-talk",
  "atlas-contract",
  "confined-files",
  "hardened-git",
@@ -7241,6 +7242,9 @@ dependencies = [
 name = "terminal-host"
 version = "0.1.0"
 dependencies = [
+ "agent-talk",
+ "atlas-contract",
+ "confined-files",
  "icu_normalizer",
  "libc",
  "machine-calls",
@@ -7249,7 +7253,9 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "turn-engine",
  "uuid",
+ "vt100",
 ]
 
 [[package]]
@@ -7816,15 +7822,9 @@ dependencies = [
 name = "turn-engine"
 version = "0.1.0"
 dependencies = [
- "actor-kit",
- "agent-programs",
- "agent-protocol",
+ "agent-talk",
  "atlas-contract",
- "iso-time",
- "serde",
  "serde_json",
- "tokio",
- "turn-judge",
 ]
 
 [[package]]
@@ -7832,11 +7832,11 @@ name = "turn-judge"
 version = "0.1.0"
 dependencies = [
  "actor-kit",
+ "agent-talk",
  "atlas-contract",
  "confined-files",
  "serde",
  "serde_json",
- "sha2",
 ]
 
 [[package]]
@@ -7909,6 +7909,12 @@ name = "unicode-segmentation"
 version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
+
+[[package]]
+name = "unicode-width"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "unicode_categories"
@@ -8147,7 +8153,6 @@ dependencies = [
  "test-git-settings",
  "tokio",
  "ts-rs",
- "turn-judge",
  "uuid",
  "vault-document",
  "vault-edit",
@@ -8238,6 +8243,27 @@ checksum = "fb067e4cbd1ff067d1df46c9194b5de0e98efd2810bbc95c5d5e5f25a3231150"
 dependencies = [
  "cc",
  "libc",
+]
+
+[[package]]
+name = "vt100"
+version = "0.18.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eb05cdd19ae8707bf6a0a269972c07e6358103a7079faec749dec318a5b3dc23"
+dependencies = [
+ "itoa",
+ "unicode-width",
+ "vte",
+]
+
+[[package]]
+name = "vte"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a5924018406ce0063cd67f8e008104968b74b563ee1b85dde3ed1f7cb87d3dbd"
+dependencies = [
+ "arrayvec",
+ "memchr",
 ]
 
 [[package]]

@@ -40,10 +40,15 @@ terminals on the right, under
   none chosen, and Start waits until one is. The list puts each task under its project's name, one that waits before
   all others whichever project it is in. Over a terminal stand its project, the working copy its agent changes, and the
   project's folder. A notice names the project of the agent that waits.
+- **Opened from the menu bar.** A press on a session there opens its project first where another one is open, with
+  the question All projects asks before a conversation ends, and then Work with that session selected. A map open in
+  the same repository, or in a worktree of it, stays. Where the window cannot open the project, which was chosen for
+  its code alone or has no map, the open one stays too. Work shows the session's own repository, whatever code the
+  open map is connected to. A session that ended meanwhile leaves Work as it opens by itself.
 - **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
   `Ctrl+Shift+Alt+B` on Linux), as do their two
   buttons in the title bar. In a window under 1288 px one of them stands at a
-  time. Folded, the title bar still names who waits longest and what ended in a
+  time, and with large text neither stands by itself where it would leave the middle too narrow to read. Folded, the title bar still names who waits longest and what ended in a
   terminal. A panel never opens by itself.
 - **Wait.** A task that asks turns amber and moves first, with the whole command
   it asks about, or its question. Of a command longer than 96 characters the row
@@ -51,7 +56,42 @@ terminals on the right, under
   the request it says to answer in the terminal. A press opens its terminal.
   While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
-- **Answer here.** What the agent asks stands over the top of its terminal, whole:
+- **The conversation.** The middle shows what was said to the agent and what it
+  said, as Markdown. The steps between two texts fold to one row of each kind
+  (files changed, commands, files read, other tools), which names only what was
+  not usual, such as `1 failed`, or `1 failed, then passed` where the same command
+  went through later. A press opens the steps, a command to its whole text and
+  what it gave back, a changed file to its change, as far as those are kept. A
+  line leaves out a `cd` into the task's own folder that a command begins with. At the foot stands what the agent does now: the
+  command that runs with its age, **Working**, since when nothing was heard after
+  90 seconds, or when it finished with this turn's files. A question it asks has
+  its card there. **Open the terminal** stands there after a failure or that
+  silence. Every task's row says the same state as the foot of its conversation,
+  open or not, in the place it had; one never heard says what Claude Code's own
+  list tells. **Conversation | Terminal** after the task's name, or `⌘J`
+  (`Ctrl+Shift+J` on Linux), turns to the agent's terminal and back; it sends and
+  ends nothing, and each terminal keeps its choice until it is closed. Earlier
+  parts load on the way up. A part Atlas did not hear is said to be missing, and
+  a state it does not know is left out. Until Claude Code's first question about
+  the folder is answered, and where its conversation cannot be heard, the
+  terminal stands there with one line that says so.
+  A program that ended before a word leaves its terminal in front, which alone
+  can say why. A message the person writes brings the view back to the end. A
+  plan stays as a row that says whether it was agreed to, and opens to its text.
+- **Write and stop.** A box at the foot takes the next message: `Enter` sends it,
+  `⇧Enter` breaks a line. The message stands pale at the end until Claude Code
+  says it back, and says **Queued** while a turn has to end first. Without a word
+  back in three seconds it says that it may not have arrived, and is not put back
+  into the box. One that Atlas typed and could not enter says why;
+  once it left the terminal's input line it may have been sent there by hand, so
+  it is not put back either. A refused one returns at once with its reason. With words half-typed in
+  the terminal nothing is sent, and a button leads there. A message that begins
+  with `/` or `!` opens the terminal, typed and not entered. While a turn runs **Stop**
+  stands to the left of Send; `Escape` in the box does the same. While a question
+  waits neither acts, and `Enter` says to answer it first. What is written stays with
+  its task through other tasks, screens and the terminal, in memory only, so
+  quitting asks first.
+- **Answer here.** What the agent asks stands over the top of its terminal, or at the foot of its conversation, whole:
   a command one step a line, an edit as changed lines with a line end that alone
   changes said in words, a file's text, a plan (as its source where Markdown
   would leave a letter out), or its questions with their options and a line for
@@ -74,7 +114,7 @@ terminals on the right, under
   Atlas asks when something happened, at most every 5 seconds while files change.
   A folder it cannot read, such as during a merge, gets its reason, not a zero.
 - **What changed in a file.** A press on a file shows its changed lines over the
-  top of the agent's terminal, which keeps its size. `←` and `→` go to the file
+  top of the agent's terminal, which keeps its size, or over its conversation and not over its foot. `←` and `→` go to the file
   before and after, `Esc` closes. Typing beside it works while the agent has
   finished; Enter closes it. While the agent works, asks or its state is not
   known, turning to the terminal closes it; the file's head says so, as a button.
@@ -178,7 +218,8 @@ reads the repository the open folder lives in. When the connected folder is not
 on the disk any more, that repository is offered instead of read
 ([the rule](map/node-datasheet.md)). **Choose another code folder** in the
 header (**Choose the code folder** while none is chosen) grants a read of
-another repository for this launch and records nothing. With no ontology folder
+another repository for this launch and records nothing. Each open folder keeps its
+own choice, so the folder opened next is read by its own code. With no ontology folder
 open, **Open an ontology folder** stands before the page name on every screen
 and leads to the start screen.
 Nothing in the repository is written. With no code folder connected and no

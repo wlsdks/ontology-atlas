@@ -1,5 +1,5 @@
-//! T13 (`docs/architecture/ai-extension.md` 6): the protocol, the turn engine and the judge name no
-//! agent program, nor a field only one of them sends. The app crate, `agent-setup`, `agent-hosting` and the page still
+//! T13 (`docs/architecture/ai-extension.md` 6): the turn engine and the judge name no agent
+//! program, nor a field only one of them sends. The app crate, `agent-setup`, `agent-hosting` and the page still
 //! do in the files listed here, a list that only shrinks.
 #![expect(
     clippy::disallowed_methods,
@@ -23,7 +23,7 @@ fn offences(file: &str, source: &str) -> Vec<String> {
             let line = line.to_lowercase();
             let word = words.iter().find(|word| line.contains(word.as_str()))?;
             Some(format!(
-                "[T13] {file}:{} names `{word}`: ask the `Adapter`, and write it in the program's file of \
+                "[T13] {file}:{} names `{word}`: ask its `Program`, and write it in the program's file of \
                  `agent-programs`",
                 at + 1
             ))
@@ -58,10 +58,9 @@ fn sources(folder: &Path, endings: &[&str]) -> Vec<PathBuf> {
 }
 
 #[test]
-fn no_source_of_the_engine_the_judge_or_the_protocol_names_a_program() {
+fn no_source_of_the_engine_or_the_judge_names_a_program() {
     let mut found = Vec::new();
     for folder in [
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../agent-protocol/src"),
         concat!(env!("CARGO_MANIFEST_DIR"), "/../turn-engine/src"),
         concat!(env!("CARGO_MANIFEST_DIR"), "/../turn-judge/src"),
     ] {
@@ -145,7 +144,7 @@ fn the_app_and_the_page_name_a_program_in_the_listed_files_only() {
     found.sort_unstable();
     assert_eq!(
         found, STILL_NAMES_ONE,
-        "[R12] [R-NAME-15] a program's name is used outside its adapter: give its file in `agent-programs` a field \
+        "[R12] [R-NAME-15] a program's name is used outside its own file: give its file in `agent-programs` a field \
          and ask that; a listed file that names none any more leaves the list"
     );
 }
@@ -169,5 +168,5 @@ fn a_name_in_any_spelling_and_a_programs_own_field_are_found() {
     ] {
         assert_eq!(offences("a.rs", line).len(), 1, "{line}");
     }
-    assert!(offences("a.rs", "ask the adapter").is_empty());
+    assert!(offences("a.rs", "ask its program").is_empty());
 }

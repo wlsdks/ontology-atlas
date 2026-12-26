@@ -6,23 +6,17 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt};
 /// Generous because adapters may send a whole file in one line.
 pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 
-/// What is kept of a line that is too long: enough to tell which request it was.
-const FRONT_BYTES: usize = 4 * 1024;
-
 #[derive(Debug, PartialEq, Eq)]
 pub enum Line {
     /// Without its line end, `\r\n` included.
     Whole(Vec<u8>),
-    TooLong {
-        front: Vec<u8>,
-        bytes: usize,
-    },
+    TooLong,
 }
 
 pub struct BoundedLine {
     max: usize,
     held: Vec<u8>,
-    /// Every byte of the line so far; `held` stops at the front once this passes `max`.
+    /// Every byte of the line so far; nothing is held once this passes `max`.
     bytes: usize,
 }
 
@@ -45,10 +39,7 @@ impl BoundedLine {
         if self.bytes <= self.max {
             self.held.extend_from_slice(content);
         } else {
-            let wanted = FRONT_BYTES.saturating_sub(self.held.len());
-            self.held.extend(content.iter().take(wanted));
-            self.held.truncate(FRONT_BYTES);
-            self.held.shrink_to_fit();
+            self.held = Vec::new();
         }
         let line = newline.map(|_| self.line());
         (content.len() + usize::from(newline.is_some()), line)
@@ -63,7 +54,7 @@ impl BoundedLine {
         let mut held = std::mem::take(&mut self.held);
         let bytes = std::mem::take(&mut self.bytes);
         if bytes > self.max {
-            return Line::TooLong { front: held, bytes };
+            return Line::TooLong;
         }
         if held.last() == Some(&b'\r') {
             held.pop();
@@ -149,13 +140,11 @@ mod tests {
     #[test]
     fn a_line_without_an_end_is_never_held_whole() {
         let flood = vec![b'x'; 64 * 1024];
-        let mut reader = std::io::BufReader::new(&flood[..]);
         let mut line = BoundedLine::new(8 * 1024);
-        let Some(Line::TooLong { front, bytes }) = line.read(&mut reader).unwrap() else {
-            panic!("the line is over the bound");
-        };
-        assert_eq!((front.len(), bytes), (FRONT_BYTES, flood.len()));
-        assert!(front.capacity() <= 2 * FRONT_BYTES);
+        let (_, over) = line.take(&flood);
+        assert_eq!(over, None);
+        assert_eq!((line.held.capacity(), line.bytes), (0, flood.len()));
+        assert_eq!(line.last(), Some(Line::TooLong));
     }
 
     #[test]
@@ -164,13 +153,7 @@ mod tests {
         for capacity in [1, 8, 64] {
             assert_eq!(
                 lines(output, capacity, 10),
-                [
-                    Line::TooLong {
-                        front: b"{\"a\":\"0123456789\"}".to_vec(),
-                        bytes: 18
-                    },
-                    whole("{\"ok\":1}")
-                ]
+                [Line::TooLong, whole("{\"ok\":1}")]
             );
         }
     }

@@ -1,9 +1,9 @@
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
-import type { useAcpRuntimeController } from './use-acp-runtime-controller';
 
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import type { AnalysisCaptureContext } from "@/features/acp-session";
 import { analysisGraphFromInsight, useAnalysisCapture } from "@/features/acp-session";
+import type { QuestionBasis } from '../map-features/panel-questions';
 import { questionCaptureContext } from '../map-features/capture-context';
 import { isKeptRequest } from './kept-request';
 import { useCallback, useMemo, useState } from "react";
@@ -13,7 +13,7 @@ const everyRequestItReceives = () => true;
 const NO_DOCS: readonly never[] = [];
 
 interface Options {
-  questionBasis: ReturnType<typeof useAcpRuntimeController>['questionBasis'];
+  questionBasis: QuestionBasis | null;
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "vault" | "gitVaultPath">;
 }
 /**

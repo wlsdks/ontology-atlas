@@ -401,6 +401,8 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     await runFor(page, 1_500);
     const next = await askCommand(page, "git push origin HEAD", picture.pushFolder);
     await runUntilDrawn(page, card.getByTestId("running-ask-command").filter({ hasText: "git push origin HEAD" }));
+    // What Git says of the push comes after it, and starts the time without answers again.
+    await runUntilDrawn(page, card.getByTestId("running-ask-consequence").filter({ hasText: "3 uncommitted files" }));
     await runFor(page, 600);
     await deny(page).click();
     await expect(stage(page)).toContainText("Denied. The agent does not do this.");

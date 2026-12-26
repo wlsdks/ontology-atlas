@@ -18,6 +18,7 @@ use ::agent_setup::{connectors, detection, install, isolation, launch, runtime};
 use ::confined_files::verbatim;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_hosting::acp;
+use agent_programs::{claude_calls, claude_run};
 use atlas_contract::coded_error;
 use connected_code::code_reader;
 use document_recheck::KeptDates;
@@ -47,7 +48,8 @@ use std::io::Write;
 use std::sync::Arc;
 use vault_agent::{agent_setup, jev, llm, vault_agent_tools};
 use vault_archives::{
-    analysis_append as analysis_archive, meaning_transition_archive, undo_commands as agent_undo,
+    analysis_append as analysis_archive, meaning_transition_archive, turn_keeper,
+    undo_commands as agent_undo,
 };
 use vault_screens::{open_vault, organization, source_search, source_text};
 
@@ -153,6 +155,58 @@ const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open_as_text: app_shell::open_in_editor::open_as_text,
 };
 
+/// What a conversation of a panel asks of the rest of the app.
+fn what_panels_ask_of<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> compositions::task_asks::panel_run::OfTheApp {
+    compositions::task_asks::panel_run::OfTheApp {
+        fix: Box::new({
+            let app = app.clone();
+            move |fix, folder| acp::session::fix_scope::place_of_fix(&app, fix, folder)
+        }),
+        atlas_server: Box::new({
+            let app = app.clone();
+            move || agent_setup::program_for_agents(&app)
+        }),
+        token: Box::new(connectors::secrets::stored_token),
+        lines: Arc::new({
+            let app = app.clone();
+            move |run, folder, lines_for| {
+                let app_data = app.path().app_data_dir().ok()?;
+                compositions::task_asks::folder_of_lines(&app_data, run, folder, lines_for)
+            }
+        }),
+        adapter_talks: Box::new({
+            let app = app.clone();
+            move |folder| {
+                let app_data = app.path().app_data_dir().ok();
+                let home = app_data.and_then(|store| isolation::home_of_adapter_chats(&store));
+                home.map_or_default(|home| {
+                    session_reading::agent_sessions::conversations_in(&home, folder)
+                })
+            }
+        }),
+        keeps_conversation: Box::new({
+            let app = app.clone();
+            move |file, folder| {
+                let own = home::home_folder().map(|home| home.join(".claude"));
+                let app_data = app.path().app_data_dir().ok();
+                let of_the_adapter =
+                    app_data.and_then(|store| isolation::home_of_adapter_chats(&store));
+                let homes: Vec<_> = own.into_iter().chain(of_the_adapter).collect();
+                session_reading::agent_sessions::keeps_conversation(&homes, file, folder)
+            }
+        }),
+        runs_now: Box::new({
+            let app = app.clone();
+            move |session| {
+                let running = work_status::running::Running::of(&app);
+                session_reading::agent_sessions::runs_now(&running, session.as_str())
+            }
+        }),
+    }
+}
+
 /// Every operation the app answers: one line for each family, bound to what it reads of `app`.
 fn register_operations<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -170,13 +224,15 @@ fn register_operations<R: tauri::Runtime>(
                 .clone(),
         ),
     );
+    let reads = compositions::task_asks::reads::Reads::of(
+        app.state::<started_work::StartedWork>().inner().clone(),
+        what_panels_ask_of(app),
+    );
+    app.manage(reads.clone());
+    compositions::task_asks::operations::register(catalogue, &reads);
     acp::operations::register(
         catalogue,
         &acp::session::hosted_agents::HostedAgents::of(app),
-    );
-    acp::conversations::operations::register(
-        catalogue,
-        &acp::conversations::Conversations::of(app),
     );
     workarounds::operations::register(
         catalogue,
@@ -213,12 +269,6 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         app.state::<app_shell::projects_folder::ProjectsFolder>()
             .desk(),
-    );
-    compositions::task_asks::operations::register(
-        catalogue,
-        &compositions::task_asks::reads::Reads::of(
-            app.state::<started_work::StartedWork>().inner().clone(),
-        ),
     );
     compositions::opens_with_mac::operations::register(
         catalogue,
@@ -292,36 +342,6 @@ fn projects_folder() -> app_shell::projects_folder::ProjectsFolder {
         }),
         vault::folder_to_look_through,
     )
-}
-
-/// The conversations with agents, with what each needs of the other modules.
-fn conversations_of(app: &tauri::AppHandle) -> acp::conversations::Conversations {
-    acp::conversations::Conversations::begun_with(acp::conversations::NeedsOfConversations {
-        programs: std::sync::Arc::new(app.clone()),
-        agents: acp::session::hosted_agents::HostedAgents::of(app),
-        door: app.state::<act_door::Door>().inner().clone(),
-        check: std::sync::Arc::new(checked_document),
-        data_folder: app.path().app_data_dir().ok(),
-    })
-}
-
-fn checked_document(
-    vault: &str,
-    call: &turn_judge::HostedCall<'_>,
-) -> acp::conversations::DocumentCheck {
-    use acp::conversations::DocumentCheck;
-    use organization::agent_write::AgentWrite;
-    match organization::agent_write::check(vault, call) {
-        AgentWrite::OfNoDocument => DocumentCheck::NotOne,
-        AgentWrite::Fits(document) => DocumentCheck::Fits(document),
-        AgentWrite::Refused(problems) => {
-            let problems = agent_protocol::Json::written(&problems);
-            problems.map_or(DocumentCheck::Unread, |problems| {
-                DocumentCheck::Refused(turn_engine::RefusedBecause::Problems { problems })
-            })
-        }
-        AgentWrite::Unread => DocumentCheck::Unread,
-    }
 }
 
 fn operations_before<R: tauri::Runtime>(
@@ -548,7 +568,11 @@ pub fn run() {
         ))
         .manage(workarounds::fix_worktree::FixStarts::default())
         .manage(workarounds::fix_worktree::FixConversations::<tauri::Wry> {
-            end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
+            end_all: |app, fix_id| {
+                let talks = app.try_state::<compositions::task_asks::reads::Reads>();
+                let ended = talks.map_or(Ok(()), |talks| talks.end_of_fix(fix_id));
+                app.state::<AcpSessions>().end_fix(fix_id).and(ended)
+            },
         })
         .manage(ToolReplies(vault_agent_tools::replies_sent_in))
         .manage::<llm::InstalledFolderSide>(Arc::new(vault_agent_tools::AgentFolder::installed()))
@@ -563,9 +587,7 @@ pub fn run() {
                 app_shell::closed_window::page_loads(webview.app_handle());
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
-                let conversations = acp::conversations::Conversations::of(webview.app_handle());
-                agent_undo::end_open_turns(|session| conversations.hold(session));
-                conversations.page_gone(webview.label());
+                agent_undo::end_open_turns();
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::end_requests_of(Some(webview.label()));
@@ -610,7 +632,6 @@ pub fn run() {
                 find_repo_root(folder).ok().flatten()
             });
             work_status::build_output::watch_from_now_on(app.handle());
-            app.manage(conversations_of(app.handle()));
             if let Some(store) = app_data {
                 let accounts = agent_accounts::Accounts::of_the_app();
                 accounts.keep_in(&store.join("agent-accounts"));
@@ -675,10 +696,6 @@ pub fn run() {
                             worktrees.map(|(folder, _)| folder).collect()
                         },
                         when_switched: work_status::when_switched,
-                        open_folder: |app| {
-                            app.state::<open_vault::HeldFolders>()
-                                .folder_of(MAIN_WINDOW_LABEL)
-                        },
                         when_opened: |app, tell| {
                             app.state::<open_vault::HeldFolders>().when_changed(tell);
                         },
@@ -1314,7 +1331,6 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             app_handle
                 .state::<transports::page::PageStreams>()
                 .forget_page(&label);
-            acp::conversations::Conversations::of(app_handle).window_closed(&label);
             // No page returns under this label, so every coding agent it started ends.
             acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
             if app_shell::closed_window::stays(app_handle) && label == MAIN_WINDOW_LABEL {
@@ -1549,7 +1565,10 @@ mod startup_tests {
              clear_kept_indexes,chosen_projects,})",
             "letOk(cache)=app.path().app_cache_dir(){app.manage(PageIndexes::inside(&cache));}",
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
-             end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
+             end_all:|app,fix_id|{\
+             lettalks=app.try_state::<compositions::task_asks::reads::Reads>();\
+             letended=talks.map_or(Ok(()),|talks|talks.end_of_fix(fix_id));\
+             app.state::<AcpSessions>().end_fix(fix_id).and(ended)},})",
             "|folder|{find_repo_root(folder).ok().flatten()});",
             "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,\
              open_as_text:app_shell::open_in_editor::open_as_text,};",

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { LINUX_RELEASE, MACOS_RELEASE, WINDOWS_RELEASE } from "../../../src/views/download/model/macos-release.generated";
+import { ON_A_MAC, ON_LINUX_X64 } from "../browsers-of-each-system";
 
 /**
  * `/download` as the website serves it: one release's files, their full hashes and the commands to check
@@ -8,7 +9,6 @@ import { LINUX_RELEASE, MACOS_RELEASE, WINDOWS_RELEASE } from "../../../src/view
  * recovery promise (every row in one order whatever the guess, all of it with scripts off) are measured.
  */
 
-const LINUX_X64 = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const ROW_ORDER = ["download-row-mac", "download-row-windows", "download-row-linux", "download-row-other"];
 /** The page shows one release, so a system whose newest files are another release's has none here. */
 const RELEASE_HASHES = [MACOS_RELEASE, WINDOWS_RELEASE, LINUX_RELEASE]
@@ -36,7 +36,7 @@ const buttonOffsets = (page: Page) =>
   );
 
 test.describe("the download page", () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
+  test.use({ viewport: { width: 1440, height: 900 }, userAgent: ON_A_MAC });
 
   test("stays within 2000px at 1440×900 and marks the Download tab as the current page", async ({ page }) => {
     await page.goto("/en/download/", { waitUntil: "load" });
@@ -65,7 +65,7 @@ test.describe("the download page", () => {
   });
 
   test("keeps every row and file in place when the guess is Linux, and shows the Linux panel alone", async ({ browser }) => {
-    const context = await browser.newContext({ userAgent: LINUX_X64, viewport: { width: 1440, height: 900 } });
+    const context = await browser.newContext({ userAgent: ON_LINUX_X64, viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await page.goto("/en/download/", { waitUntil: "load" });
     await expect(page.locator("[data-this-computer]")).toHaveAttribute("data-testid", "download-row-linux");

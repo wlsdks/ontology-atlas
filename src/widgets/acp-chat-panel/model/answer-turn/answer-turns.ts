@@ -2,7 +2,7 @@ import type { AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
 import { allUndone } from '@/features/agent-undo';
 import { answerDraftKey, type AnswerOutcome, type AnswerPassage, type DocumentAnswers } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
-import { isUndoReady, subscribeToUndoChanges, type UndoChangedGroup } from '@/shared/lib/agent-undo';
+import { subscribeToUndoChanges, undoStands, type UndoChangedGroup } from '@/shared/lib/agent-undo';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
@@ -303,7 +303,7 @@ export function createAnswerTurns(answers: QuestionAnswer, keeper: TurnKeeper) {
   /** `undoable` is known once the agent has done something: the snapshot is taken before it is asked. */
   const undoableNow = (turn: Running, agentActed: boolean): Partial<AnswerTurn> => {
     const known = turns.get(turn.key)?.undoable ?? null;
-    return known === null && agentActed && turn.sessionId !== null ? { undoable: isUndoReady(turn.sessionId) } : {};
+    return known === null && agentActed && turn.sessionId !== null ? { undoable: undoStands(turn.sessionId) } : {};
   };
 
   const reportsOf = (keepKey: string): ConversationReports => {

@@ -562,9 +562,9 @@ fn a_read_that_never_returns_fails_on_time_and_every_other_read_still_answers() 
 }
 
 /// The app's log lines of this test program.
-struct AppLog(Mutex<Vec<String>>);
+pub(crate) struct AppLog(pub(crate) Mutex<Vec<String>>);
 
-static APP_LOG: AppLog = AppLog(Mutex::new(Vec::new()));
+pub(crate) static APP_LOG: AppLog = AppLog(Mutex::new(Vec::new()));
 
 impl log::Log for AppLog {
     fn enabled(&self, _: &log::Metadata<'_>) -> bool {

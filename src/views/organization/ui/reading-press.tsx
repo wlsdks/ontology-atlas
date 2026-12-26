@@ -65,6 +65,8 @@ export function ConnectAgent({ look = 'primary' }: { look?: 'primary' | 'outline
   );
 }
 
+const OPEN_DIALOG = '[aria-modal="true"]';
+
 /**
  * The presses take turns in one place. When the one a person pressed gives way to the next, the focus
  * goes to that one, also after the dialog it had opened closes.
@@ -78,7 +80,7 @@ export function usePressInPlace(press: string) {
     if (last.current === press) return;
     last.current = press;
     if (!isHeld.current) return;
-    focus.focus(() => (document.activeElement?.closest('[role="dialog"]') ? null : ref.current?.querySelector<HTMLElement>('button, a')));
+    focus.focus(() => (document.activeElement?.closest(OPEN_DIALOG) ? null : ref.current?.querySelector<HTMLElement>('button, a')));
   }, [focus, press]);
   return {
     ref,
@@ -87,7 +89,7 @@ export function usePressInPlace(press: string) {
     },
     onBlur: ({ target, relatedTarget }: FocusEvent<HTMLDivElement>) => {
       // A press that can no longer act loses the focus by itself.
-      const isTaken = target.matches(':disabled') || relatedTarget?.closest('[role="dialog"]');
+      const isTaken = target.matches(':disabled') || relatedTarget?.closest(OPEN_DIALOG);
       if (!isTaken) isHeld.current = false;
     },
   };

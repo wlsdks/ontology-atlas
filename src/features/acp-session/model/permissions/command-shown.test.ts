@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { commandShownOf, titleIsCommand } from './command-shown';
+import { commandShownOf, titleIsCommand, spelledOut, spelledOutInProse } from './command-shown';
 
 describe('titleIsCommand', () => {
   it('reads a title of thousands of backticks a fixed number of times', () => {
@@ -35,5 +35,15 @@ describe('commandShownOf', () => {
     let nested: unknown = 'x';
     for (let depth = 0; depth < 200_000; depth += 1) nested = [nested];
     expect(commandShownOf({ rawInput: { command: ['run', nested] } })).toEqual([{ kind: 'unreadable' }]);
+  });
+});
+
+describe('prose keeps an emoji of several parts', () => {
+  const family = '👨\u200D👩\u200D👧 👩🏽\u200D💻 ❤️\u200D🔥';
+
+  it('leaves the joiner inside an emoji and nowhere else', () => {
+    expect(spelledOutInProse(family)).toBe(family);
+    expect(spelledOutInProse('rm\u200Dx 👨\u200D a\u202Eb')).toBe('rm\\u{200d}x 👨\\u{200d} a\\u{202e}b');
+    expect(spelledOut('👨\u200D👩')).toBe('👨\\u{200d}👩');
   });
 });

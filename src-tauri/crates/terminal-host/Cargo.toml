@@ -19,6 +19,9 @@ doctest = false
 test-hooks = []
 
 [dependencies]
+# The words in which a conversation is told what Claude Code reports.
+agent-talk = { path = "../agent-talk" }
+atlas-contract = { path = "../atlas-contract" }
 # What a tool answers about its sign-in, and the answer as the page reads it; already in the graph.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
@@ -27,6 +30,8 @@ serde_json = "1.0.157"
 uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(unix)'.dependencies]
+# One name for a folder that is spelled in two ways.
+confined-files = { path = "../confined-files" }
 # Claude Code names its folder in composed letters, where the person's may be decomposed; already in
 # the graph.
 icu_normalizer = { version = "=2.4.0", default-features = false, features = ["compiled_data"] }
@@ -38,6 +43,10 @@ machine-calls = { path = "../machine-calls" }
 # The folder a terminal's settings file and figures are in: made for this account alone and removed
 # when it is dropped. The app already links it.
 tempfile = "3"
+# What a program drew as a screen, to see whether a message stands in the input line. MIT; it
+# brings `vte`, `arrayvec` and `unicode-width` (MIT or Apache-2.0). Written here it would be a second
+# terminal: wide letters, scrolling and inserted lines all move what is looked for.
+vt100 = "0.18"
 # The pseudo-terminal itself, as safe functions of the copy the app already links. A pty crate was
 # not taken: portable-pty 0.9 would add ten crates, second copies of nix, winreg and bitflags among
 # them, and it marks the terminal private to Atlas only after it was opened.
@@ -48,6 +57,8 @@ machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
 rustix = { version = "1", default-features = false, features = ["time"] }
 
 [dev-dependencies]
+# The conversation that what is heard becomes.
+turn-engine = { path = "../turn-engine" }
 # Outside input in random pieces.
 proptest = "1"
 

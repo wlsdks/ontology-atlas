@@ -6,7 +6,9 @@ use std::time::Duration;
 use atlas_contract::{Budget, FailureCode, Fetch, Fetches, Halt};
 use serde_json::{Value, json};
 
-use super::gray_area_evidence::{GrayAreaEvidence, evidence_of};
+use super::gray_area_evidence::GrayAreaEvidence;
+#[cfg(unix)]
+use super::gray_area_evidence::evidence_of;
 use super::gray_area_scope::GrayAreaScope;
 use super::gray_area_standing::GrayAreaStanding;
 use crate::evidence::EvidenceBasis;

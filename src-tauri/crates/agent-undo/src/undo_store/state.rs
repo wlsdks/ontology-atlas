@@ -7,7 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::removal::Removal;
-use crate::agent_window::AgentWindow;
+use crate::agent_window::{AgentWindow, Waiting};
 use crate::content_store::ContentStore;
 use crate::conversation_record::GroupFile;
 use crate::vault_scan::{ScanCost, VaultScan};
@@ -22,6 +22,16 @@ pub(super) struct OpenTurn {
     /// The agent writes through the app's own write commands (the API-key agent), so what they
     /// write while the turn is open is the agent's, not a person's.
     pub(super) writes_through_app: bool,
+    /// Whoever keeps it tells of each call, so a change that no call is told of is not the agent's.
+    pub(super) is_told_by_calls: bool,
+}
+
+/// A change that waits for a call to end.
+#[derive(Clone)]
+pub(super) struct Undecided {
+    pub(super) change: Waiting,
+    /// The group it came after.
+    pub(super) behind: Option<String>,
 }
 
 /// What a person's write left in a file: its hash and mode, or `None` for a file it removed.
@@ -53,6 +63,8 @@ pub(super) struct VaultState {
     /// When the agent may have written what the last close could not record: it failed, or a file
     /// kept changing while it was read. The next close counts from there.
     pub(super) unrecorded: Option<AgentWindow>,
+    /// Of the open turn, in the order they were found.
+    pub(super) undecided: Vec<Undecided>,
     /// Files a person wrote through the app since the last scan, while a turn was open or a scan
     /// ran.
     pub(super) person_writes: BTreeMap<String, NotedWrite>,
@@ -111,15 +123,13 @@ impl StateCell {
 
 /// Clears `scanning` when a scan panics, so no waiter waits forever. A scan that returns clears it
 /// itself, under the lock its caller keeps until the scan is committed: a second scan must start
-/// from the baseline the first one leaves.
+/// from the baseline the first one leaves. This is forgotten then, as its drop would wait for that lock.
 pub(super) struct ScanRunning<'s>(pub(super) &'s StateCell);
 
 impl Drop for ScanRunning<'_> {
     fn drop(&mut self) {
-        if std::thread::panicking() {
-            self.0.lock().scanning = false;
-            self.0.changed.notify_all();
-        }
+        self.0.lock().scanning = false;
+        self.0.changed.notify_all();
     }
 }
 

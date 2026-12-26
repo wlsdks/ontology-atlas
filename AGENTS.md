@@ -117,9 +117,9 @@ Routes are locale-prefixed: navigate with TanStack Router's typed `Link`
 (`src/shared/ui/routing/link.tsx`) and `useNavigate`. `/` is the gateway in a
 browser, the map/first-run in the app; a wiki without nodes opens `/library`.
 The app must not offer its own download. `/topology` owns map/relation review;
-an agent's Markdown write in the vault applies without a card while undo is
-ready; any other ACP write, and every write under Ask before every write, waits
-for `allow_once` or `reject_once`. Route additions/removals
+a chat's Markdown write in the vault applies without a card while undo is
+ready; its other writes, and all under Ask before every write, wait for a
+person. A terminal agent follows its own permissions. Route additions/removals
 require a decision fragment. `/ontology`, `/ontology/edit`, `/ontology/studio`,
 `/ontology/insights`, `/mcp` and `/unknowns` are redirects. Check the forbidden rule before
 reviving a retired namespace.

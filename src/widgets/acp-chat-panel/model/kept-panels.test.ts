@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AcpTurnStart } from '@/features/acp-session';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
@@ -53,61 +53,6 @@ describe('kept agent panels', () => {
     keptPanels.busyReporter('map:a')(false);
     keptPanels.dropLeft();
     expect(keys()).toEqual(['map:a']);
-  });
-
-  describe('a chat taken back after a reload', () => {
-    const MAP = 'map:/a:claude';
-    const LIBRARY = 'library:/a:claude';
-    const sayNotSent = vi.fn();
-    beforeEach(() => {
-      sayNotSent.mockClear();
-      keptPanels.sayThrough(sayNotSent);
-      keptPanels.keepLeftBehind(MAP, props('/a'));
-      keptPanels.agentReporter(MAP)(false);
-      keptPanels.busyReporter(MAP)(false);
-    });
-    const opensLibrary = () => {
-      keptPanels.seat(LIBRARY, props('/a'));
-      keptPanels.update(LIBRARY, props('/a'));
-      keptPanels.dropLeft();
-    };
-
-    it('holds the folder against a chat opened before anyone heard what its agent does', () => {
-      opensLibrary();
-      expect(keys()).toEqual([MAP, LIBRARY]);
-      expect(keptHolder(LIBRARY, '/a')?.key).toBe(MAP);
-      keptPanels.attachedReporter(MAP)('Go.');
-      keptPanels.agentReporter(MAP)(true);
-      keptPanels.busyReporter(MAP)(true);
-      keptPanels.update(LIBRARY, props('/a'));
-      expect(keys()).toEqual([MAP, LIBRARY]);
-      keptPanels.busyReporter(MAP)(false);
-      expect(leftAtRest(keptPanels.read()[0]!), 'its answer waits for the person').toBe(false);
-    });
-
-    it('is left at rest where its agent did nothing and another chat was opened meanwhile', () => {
-      opensLibrary();
-      keptPanels.attachedReporter(MAP)(null);
-      keptPanels.agentReporter(MAP)(true);
-      expect(leftAtRest(keptPanels.read()[0]!)).toBe(true);
-      keptPanels.agentReporter(MAP)(false);
-      expect(keys()).toEqual([LIBRARY]);
-    });
-
-    it('waits for no other that was taken back with it', () => {
-      const CODEX = 'map:/a:codex';
-      keptPanels.keepLeftBehind(CODEX, props('/a', { runtimeId: 'codex' }));
-      expect(keptHolder(MAP, '/a')).toBeNull();
-      expect(keptHolder(CODEX, '/a')).toBeNull();
-    });
-
-    it('says so where the person ends its turn with another tool of its dock', () => {
-      keptPanels.attachedReporter(MAP)('Go.');
-      keptPanels.busyReporter(MAP)(true);
-      keptPanels.seat('map:/a:codex', props('/a', { runtimeId: 'codex' }));
-      expect(keys()).toEqual(['map:/a:codex']);
-      expect(sayNotSent).toHaveBeenCalledWith('Go.', 'cutOff');
-    });
   });
 
   it('hands the same node back when the person returns', () => {

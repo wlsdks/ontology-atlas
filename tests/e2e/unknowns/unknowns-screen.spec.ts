@@ -20,7 +20,7 @@ for (const textSize of ["default", "larger"]) {
     if (textSize === "larger") await page.addInitScript(() => localStorage.setItem("atlas.appearance.text-size", "larger"));
     await openUnknowns(page, ROWS);
     await expect(page.getByTestId("unknowns-detail-statement")).toBeInViewport({ ratio: 1 });
-    await expect(page.getByTestId("unknowns-answer")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("answer-field")).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId("unknowns-record-answer")).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId("unknowns-check-note")).toBeInViewport({ ratio: 1 });
 

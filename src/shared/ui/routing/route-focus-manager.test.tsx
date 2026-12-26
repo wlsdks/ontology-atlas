@@ -387,6 +387,31 @@ describe('RouteFocusManager', () => {
     expect(screen.getByRole('heading', { name: '공방' })).not.toHaveFocus();
   }));
 
+  it.each(['dialog', 'alertdialog'])('leaves focus in a modal %s that opened while the screen was arriving', (role) => withArrivalTimers(async (pastArrival) => {
+    route.pathname = '/ko/topology/';
+    const view = render(
+      <>
+        <RouteFocusManager />
+        <Surface title="지도" />
+      </>,
+    );
+
+    route.pathname = '/ko/ontology/studio/';
+    view.rerender(
+      <>
+        <RouteFocusManager />
+        <Surface title="공방" />
+        <div role={role} aria-modal="true" aria-label="종료할까요?">
+          <button type="button">계속 작업</button>
+        </div>
+      </>,
+    );
+    screen.getByRole('button', { name: '계속 작업' }).focus();
+
+    await pastArrival();
+    expect(screen.getByRole('button', { name: '계속 작업' })).toHaveFocus();
+  }));
+
   // Focusing a loading placeholder drops focus to body when the real screen replaces it.
   it('waits past the loading placeholder and lands on the real destination', async () => {
     // Only the settle and deadline timers are faked, so the 120 ms settle window can be run

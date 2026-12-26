@@ -22,6 +22,7 @@ export function ConversationHeader({
   closeTestId,
   eyebrowTestId,
   actions = null,
+  folds = false,
 }: {
   caption: string;
   title: string;
@@ -33,6 +34,7 @@ export function ConversationHeader({
   closeTestId: string;
   eyebrowTestId: string;
   actions?: ReactNode;
+  folds?: boolean;
 }) {
   return (
     <header className={`relative flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-2 ${actions ? 'pr-16' : 'pr-8'}`}>
@@ -47,10 +49,10 @@ export function ConversationHeader({
       {actions ? (
         <div className="absolute right-0 top-1 flex items-center gap-1">
           {actions}
-          <CloseButton ref={closeRef} data-testid={closeTestId} label={closeLabel} onClick={onClose} />
+          <CloseButton ref={closeRef} folds={folds} data-testid={closeTestId} label={closeLabel} onClick={onClose} />
         </div>
       ) : (
-        <CloseButton ref={closeRef} data-testid={closeTestId} className="absolute right-0 top-1" label={closeLabel} onClick={onClose} />
+        <CloseButton ref={closeRef} folds={folds} data-testid={closeTestId} className="absolute right-0 top-1" label={closeLabel} onClick={onClose} />
       )}
     </header>
   );

@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { CalendarClock, Pause, Play } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
-import { checkedNothing, type ScheduleRecord } from '@/entities/library-round';
+import { checkedNothing, mayAskAgent, type ScheduleRecord } from '@/entities/library-round';
 import { selectMapCheckRow, type MapCheckRow, type RunHistory, type SchedulesRunnerValue } from '@/features/library-rounds';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -80,8 +80,9 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
   const cadence = cadenceLabel(round.cadence);
   const notHere = runner.notAllowedHere.has(round.id);
   const onHere = round.enabled && !notHere;
+  const startsOnPress = runner.agentStarts === 'on-a-press' && mayAskAgent(round);
   const allowSentenceId = `automation-allow-${round.id}`;
-  const StateIcon = running ? Play : onHere ? CalendarClock : Pause;
+  const StateIcon = running ? Play : onHere && !startsOnPress ? CalendarClock : Pause;
 
   const closeConfirm = () => {
     setConfirmRemove(false);
@@ -101,14 +102,14 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
             <StateIcon size={ICON_SIZE.sm} aria-hidden className="flex-none" />
             <span className="truncate">
               {running ? mapCheck ? t('state.running') : `${t('state.running')} · ${ledgerText(runner.running?.phase === 'agent' ? 'phaseAgent' : 'phaseChecking')}`
-                : onHere ? t('state.on') : round.enabled ? t('allowHere.state') : t('state.paused')}
+                : onHere ? t(startsOnPress ? 'state.onPress' : 'state.on') : round.enabled ? t('allowHere.state') : t('state.paused')}
             </span>
           </span>
         </div>
         <div role="gridcell" data-automation-col="cadence" className={AUTOMATION_CELL.cadence}>
           <span className="block truncate text-body text-[color:var(--color-text-secondary)]">{cadence}</span>
           <span className="mt-0.5 block break-keep text-label text-[color:var(--color-text-tertiary)]">
-            {mapCheck?.now === 'waiting' ? null : onHere ? t('nextRunAt', { time: automationDate(locale, round.nextDueAt) })
+            {mapCheck?.now === 'waiting' ? null : onHere ? startsOnPress ? t('startsOnPress') : t('nextRunAt', { time: automationDate(locale, round.nextDueAt) })
               : notHere ? (round.kind === 'recheck' ? null : t('allowHere.noNextRun')) : t('noNextRun')}
           </span>
         </div>

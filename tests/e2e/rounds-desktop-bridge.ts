@@ -2,7 +2,6 @@ import { serveProjectSource } from "../../scripts/design/look/project-source-pro
 import { answerSourceText } from "./answer-source-text";
 import { answerFlatLayouts } from "./fake-layout-command";
 import { serveOpenFolderFromReads } from "./fake-open-folder";
-import { fakeOperations } from "./fake-operations";
 import type { Page } from "@playwright/test";
 
 import { roundFingerprint, type RoundRecord } from "../../src/entities/library-round/model/round-record";
@@ -270,7 +269,6 @@ export async function installDesktopBridge(
   await serveProjectSource(page);
   await answerFlatLayouts(page);
   await serveOpenFolderFromReads(page);
-  await fakeOperations(page, { agent_programs_in_app: () => ({ programs: [] }) });
 }
 
 export async function openDocumentAutomations(page: Page) {

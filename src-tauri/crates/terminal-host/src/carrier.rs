@@ -281,8 +281,10 @@ enum Left {
     Closed,
 }
 
-/// Reads what the program drew, no more than a page may wait for.
+/// Reads what the program drew, no more than a page may wait for. What is read is held before the flow is
+/// free again, so whoever has the flow and finds nothing to read knows all that was drawn.
 fn read_from(mut terminal: &File, carried: &Carried, buffer: &mut [u8]) -> Left {
+    let mut flow = carried.flow();
     let mut filled = 0;
     let left = loop {
         let Some(room) = buffer.get_mut(filled..).filter(|room| !room.is_empty()) else {
@@ -296,9 +298,7 @@ fn read_from(mut terminal: &File, carried: &Carried, buffer: &mut [u8]) -> Left 
             Err(_) => break Left::Closed,
         }
     };
-    carried
-        .flow()
-        .drew(buffer.get(..filled).unwrap_or_default());
+    flow.drew(buffer.get(..filled).unwrap_or_default());
     left
 }
 

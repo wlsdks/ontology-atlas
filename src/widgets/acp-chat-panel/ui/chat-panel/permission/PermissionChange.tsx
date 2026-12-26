@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { proposedLines, spelledOut, type ProposedChange, type ProposedEdit } from '@/features/acp-session';
+import { spelledOut, type ProposedChange, type ProposedEdit } from '@/features/acp-session';
 import { ChangedLines } from '@/shared/ui/changed-lines/changed-lines';
+import { linesBetween } from '@/shared/ui/changed-lines/lines-between';
 
 /** Letters a row of the card holds; only the height of parts not drawn yet reads it. */
 const CARD_COLUMNS = 44;
@@ -31,7 +32,7 @@ export function PermissionChange({ edit: { changes, saysMore }, namedAbove }: { 
 }
 
 function DrawnChange({ change, labels, sameText }: { change: ProposedChange; labels: { added: string; removed: string }; sameText: string }) {
-  const lines = useMemo(() => proposedLines(change), [change]);
+  const lines = useMemo(() => linesBetween(change), [change]);
   if (lines.length === 0) return <p className={NOTE}>{sameText}</p>;
   return (
     <div className="-mx-3 [--git-code-gutter:1.5rem]">

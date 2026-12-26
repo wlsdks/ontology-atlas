@@ -28,7 +28,7 @@ number this file adds has an id that starts with `pj-` and is listed in section 
 **What runs today.** Of the client, `call`, `offer`, `press`, `offerAndPress` and `openStream` (`src/shared/lib/atlas-client/`), the generated
 types, one sentence table for failures, and the fake that the compiler checks. `useFact`, `useAct`,
 `whenKnown`, `FactView` and `treatmentOf` do not exist. The rules marked *Withdrawn with S08*
-are the plan for the day the first signal is built; streams come with S16.
+are the plan for the day the first signal is built.
 
 ## 1. What was wrong on 2026-12-21
 
@@ -759,28 +759,11 @@ invariant I4.
 be handed it. A component test of `ActLine` for the example of every act: the unsettled example
 renders no control whose action is a new request id.
 
-### R-PAGE-20. After a reload the page asks what is pending; it stores no request id
+### R-PAGE-20. Withdrawn with S16: after a reload the page asks what is pending; it stores no request id
 
-**Rule.** Pending acts and open cards live in Rust: receipts with the door (Q12), a card with the
-conversation or the run that asked. Once a page is loaded and knows its folder, whatever screen it opens
-on, the client asks the query `agent_conversations`: what this window held of that folder before the reload,
-one conversation of each program, is taken back through its stream, with its open cards, as a chat put away.
-So Running and *Needs you* have it before anyone opens the map. Until its first word is heard it holds its
-folder, so no other chat ends it unseen. The answer says how long an open turn has gone on, which the new page
-cannot know. The others of the window are ended, for no
-screen would show them. The page writes no request id, offer or card
-to `localStorage`, `sessionStorage` or IndexedDB.
-
-**Why.** `local-first.md`: the page's stores hold folder records and preferences only; "no user
-state, edits, approvals or drafts". A reload is then not a special case: it is a first ask. The
-alternatives are to keep pending work in the page's memory (today's: line 14 of section 1, the
-agent waits for ever) and to keep it in the page's storage (a new store for approvals, which that
-rule forbids).
-
-**Held by.** The existing storage contract tests (IndexedDB holds folder records only). The
-page's tests of a reload (`left-behind.test.ts`, `LeftBehindChats.test.tsx`).
-
----
+The page asked `agent_conversations` for what its window had held before the reload, and only the dropped engine held any.
+A task's conversation needs no such question: the page attaches to its stream again, and the open question is in it. The
+page still writes no request id, offer or card to `localStorage`, `sessionStorage` or IndexedDB (`local-first.md`).
 
 ## 10. Streams
 

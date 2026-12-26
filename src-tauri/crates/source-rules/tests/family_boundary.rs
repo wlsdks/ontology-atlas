@@ -1151,7 +1151,8 @@ fn passed_as(refused: &str) -> &'static str {
         lock if lock.contains("Mutex") || lock.contains("RwLock") => {
             "[R-PERS-6] a service crate may hold a lock, or hold one while it waits"
         }
-        _ => "[R-LINT-5] a service crate may wait or queue without a bound",
+        queue if queue.contains("unbounded") => "[C2] a service crate may queue without a bound",
+        _ => "[R-LINT-5] a service crate may wait without a bound",
     }
 }
 

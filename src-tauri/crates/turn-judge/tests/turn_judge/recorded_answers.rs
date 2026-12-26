@@ -5,13 +5,12 @@
 use serde_json::{Value, json};
 use turn_judge::{
     Allowed, Arguments, Because, BuiltInCall, Call, Copies, Fact, HostedCall, JudgeFacts, Known,
-    ListedAs, Mandate, Narrowing, OpenedFolders, Placed, Question, Request, Review, ToolName,
-    TurnRemovals, Undo, Verdict, WithUndo, first_path, judge, turns_on,
+    ListedAs, Mandate, Narrowing, OpenedFolders, Placed, Review, ToolName, TurnRemovals, Undo,
+    Verdict, first_path, judge, turns_on,
 };
 
 use crate::support::{
-    KNOWN, QUESTION, allowed, applies, arguments, atlas_write, edit, mandate, mandate_in,
-    of_a_note, placed,
+    KNOWN, allowed, applies, arguments, atlas_write, edit, mandate, mandate_in, of_a_note, placed,
 };
 
 fn golden(text: &str) -> Value {
@@ -41,10 +40,8 @@ fn recorded_arguments(table: &Value) -> Vec<Arguments> {
     all
 }
 
-/// Asked as the page asks, since half a million proofs would each hash what was shown.
 fn applied(mandate: &Mandate, call: Call<'_>, facts: &JudgeFacts<'_>) -> Option<Allowed> {
-    let question = Question::HeldByThePage;
-    match judge(Some(mandate), &Request { question, call }, facts) {
+    match judge(Some(mandate), &call, facts) {
         Verdict::Allow(proof) => Some(proof.into_allowed()),
         Verdict::AskPerson(_) | Verdict::Refuse(_) => None,
     }
@@ -194,21 +191,18 @@ fn patch() -> Arguments {
     arguments(&json!({ "slug": "capabilities/pay", "body": "Charges a card." }))
 }
 
-const fn patch_concept(arguments: &Arguments) -> Request<'_> {
-    Request {
-        question: QUESTION,
-        call: Call::BuiltIn(BuiltInCall {
-            tool: "patch_concept",
-            listed_as: ListedAs::Writes,
-            arguments,
-        }),
-    }
+const fn patch_concept(arguments: &Arguments) -> Call<'_> {
+    Call::BuiltIn(BuiltInCall {
+        tool: "patch_concept",
+        listed_as: ListedAs::Writes,
+        arguments,
+    })
 }
 
 #[test]
 fn the_setting_then_the_undo_copy_hold_a_write_the_rule_lets_pass() {
     let patch = patch();
-    let request = patch_concept(&patch);
+    let call = patch_concept(&patch);
     let mut asks = mandate();
     asks.narrow(Narrowing::AskEveryWrite);
     let without_undo = JudgeFacts {
@@ -217,20 +211,17 @@ fn the_setting_then_the_undo_copy_hold_a_write_the_rule_lets_pass() {
         ..KNOWN
     };
     assert_eq!(
-        judge(Some(&asks), &request, &without_undo),
+        judge(Some(&asks), &call, &without_undo),
         Verdict::AskPerson(Because::AskEveryWrite)
     );
     let mandate = mandate();
     assert_eq!(
-        judge(Some(&mandate), &request, &without_undo),
-        Verdict::AskPerson(Because::UndoNotReady {
-            unknown: None,
-            with_undo: WithUndo::Applies,
-        })
+        judge(Some(&mandate), &call, &without_undo),
+        Verdict::AskPerson(Because::UndoNotReady { unknown: None })
     );
     for held in [&asks, &mandate] {
         assert_eq!(
-            turns_on(held, &request, &without_undo),
+            turns_on(held, &call, &without_undo),
             None,
             "the store is not asked about a write that waits anyway"
         );
@@ -240,7 +231,7 @@ fn the_setting_then_the_undo_copy_hold_a_write_the_rule_lets_pass() {
         ..KNOWN
     };
     assert_eq!(
-        turns_on(&mandate, &request, &unread),
+        turns_on(&mandate, &call, &unread),
         Some(Fact::Copies(vec!["capabilities/pay.md".to_string()]))
     );
     let not_copied = JudgeFacts {
@@ -248,11 +239,11 @@ fn the_setting_then_the_undo_copy_hold_a_write_the_rule_lets_pass() {
         ..KNOWN
     };
     assert_eq!(
-        judge(Some(&mandate), &request, &not_copied),
+        judge(Some(&mandate), &call, &not_copied),
         Verdict::AskPerson(Because::NotCopied)
     );
     assert_eq!(
-        allowed(&mandate, request.call, &KNOWN),
+        allowed(&mandate, call, &KNOWN),
         Some(applies("patch_concept", None))
     );
 }
@@ -271,11 +262,8 @@ fn a_preview_the_model_asked_for_never_applies_whatever_the_setting() {
     }
 }
 
-fn removal(arguments: &Arguments) -> Request<'_> {
-    Request {
-        question: QUESTION,
-        call: Call::Hosted(atlas_write("mcp__atlas-vault__delete_concept", arguments)),
-    }
+fn removal(arguments: &Arguments) -> Call<'_> {
+    Call::Hosted(atlas_write("mcp__atlas-vault__delete_concept", arguments))
 }
 
 #[test]
@@ -287,7 +275,7 @@ fn the_sixth_removal_of_a_turn_waits_until_the_person_allows_the_rest() {
         ..KNOWN
     };
     let goes = Some(applies("delete_concept", Some("capabilities/old")));
-    let call = removal(&confirmed).call;
+    let call = removal(&confirmed);
     let fourth = after(TurnRemovals::Counted { so_far: 4 });
     assert_eq!(allowed(&mandate(), call, &fourth), goes);
     let sixth = after(TurnRemovals::Counted { so_far: 5 });
@@ -303,7 +291,7 @@ fn the_sixth_removal_of_a_turn_waits_until_the_person_allows_the_rest() {
 
     let dry_run = arguments(&json!({ "slug": "capabilities/old" }));
     assert_eq!(
-        allowed(&mandate(), removal(&dry_run).call, &sixth),
+        allowed(&mandate(), removal(&dry_run), &sixth),
         Some(applies("delete_concept", None)),
         "a dry run removes nothing"
     );
@@ -312,25 +300,22 @@ fn the_sixth_removal_of_a_turn_waits_until_the_person_allows_the_rest() {
 #[test]
 fn a_hosted_edit_waits_when_no_undo_copies_its_file() {
     let note = of_a_note();
-    let request = Request {
-        question: QUESTION,
-        call: Call::Hosted(edit(&note)),
-    };
+    let call = Call::Hosted(edit(&note));
     let unread = JudgeFacts {
         copies: JudgeFacts::UNREAD.copies,
         ..KNOWN
     };
     assert_eq!(
-        turns_on(&mandate(), &request, &unread),
+        turns_on(&mandate(), &call, &unread),
         Some(Fact::Copies(vec!["/vault/a.md".to_string()]))
     );
     let not_copied = JudgeFacts {
         copies: Known::Yes(Copies::NotEvery),
         ..KNOWN
     };
-    assert_eq!(allowed(&mandate(), request.call, &not_copied), None);
+    assert_eq!(allowed(&mandate(), call, &not_copied), None);
     assert_eq!(
-        allowed(&mandate(), request.call, &KNOWN),
+        allowed(&mandate(), call, &KNOWN),
         Some(applies("a.md", None))
     );
 }

@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui';
+import { Button, KeyMark } from '@/shared/ui';
 
 import { type ForYouCutOffRow, type ForYouKeptRow, type ForYouRow, type ForYouSessionRow } from '../model/for-you-row';
 import { CutOffStage } from './CutOffStage';
@@ -14,7 +14,7 @@ import { useRowTitle } from './ForYouQueue';
 import { ProposalStage, type ForYouKeepState } from './ProposalStage';
 import { DocumentHead } from './question/DocumentHead';
 import { QuestionStage, type QuestionStageProps } from './question/QuestionStage';
-import { FactRows, KEYED, KeyMark, SECONDARY, StageAct, StageAsk, StageCard, StageHead, StageItem, StopClock, TERTIARY, type Fact } from './stage-parts';
+import { FactRows, KEYED, SECONDARY, StageAct, StageAsk, StageCard, StageHead, StageItem, StopClock, TERTIARY, type Fact } from './stage-parts';
 
 export interface StageProps {
   row: ForYouRow;

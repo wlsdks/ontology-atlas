@@ -30,7 +30,6 @@ confined-files = { path = "../confined-files" }
 granted-vault = { path = "../granted-vault" }
 machine-calls = { path = "../machine-calls" }
 model-calls = { path = "../model-calls" }
-name-match = { path = "../name-match" }
 secret-text = { path = "../secret-text" }
 terminal-host = { path = "../terminal-host" }
 turn-judge = { path = "../turn-judge" }

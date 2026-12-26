@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import type { StartedTask, TaskTerminal } from '@/shared/lib/started-work/started-work-link';
 import { IconButton, TabBar } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
-import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
+import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 
 import { plainTerminalsOf, programStateOf, shownPlainOf, type DeskState, type ProgramState, type WorkDesk } from '../../../model/work/work-desk';
 import { HeadQuestion } from '../head/HeadQuestion';

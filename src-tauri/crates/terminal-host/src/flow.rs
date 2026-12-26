@@ -152,6 +152,10 @@ impl Flow {
         Ok(())
     }
 
+    pub(crate) const fn history(&self) -> &History {
+        &self.history
+    }
+
     pub(crate) fn resize(&mut self, size: Size) {
         self.size = Some(size);
     }

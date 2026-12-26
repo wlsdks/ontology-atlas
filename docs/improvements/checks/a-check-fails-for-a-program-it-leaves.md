@@ -63,6 +63,11 @@ The look costs nothing noticeable when no program is left: one listing of the pr
 
 If a tool leaves a helper on purpose, end the helper in the step, or take the look out of that step.
 
+A compile cache (`sccache`) is such a helper. It stays after the build that starts it and keeps working in the temporary
+folder of that moment. On 2026-12-26 a run of the Rust tests had started it, the run's folder was removed, and every new
+compile on that computer failed with "Failed to create temp dir". `pnpm rust:test` now starts the cache before it makes
+the folder. A computer without the cache is not touched.
+
 ## Where the idea came from
 
 The owner asked that everything a test starts is always cleaned up.

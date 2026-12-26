@@ -649,6 +649,13 @@ describe('permission card: speaks differently inside my project and somewhere en
     expect(screen.getAllByText(/git status/)).toHaveLength(1);
   });
 
+  it('a tool that names no file is said to be a tool, not to reach outside the folder', () => {
+    render(asked({ toolCall: { kind: 'other', title: 'Skill', rawInput: { skill: 'tidy' } } }));
+    expect(screen.getByText(KO.toolTitle)).toBeInTheDocument();
+    expect(screen.queryByText(KO.title)).toBeNull();
+    expect(screen.getByTestId('acp-permission-card').className).toContain('amber');
+  });
+
   it('a command that names a path outside the folder keeps the old warning', () => {
     render(card('execute', '/etc/hosts', [], VAULT));
     expect(screen.getByText(KO.title)).toBeInTheDocument();

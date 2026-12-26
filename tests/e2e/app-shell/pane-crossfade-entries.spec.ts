@@ -15,9 +15,12 @@ async function crossfadeRanWhile(page: Page, move: () => Promise<void>, arrived:
   return recording.tracks.crossfade.some((value) => value !== null);
 }
 
-type PaneFrame = { phase: string | null; opacity: number; screen: string | null };
+type PaneFrame = { phase: string | null; opacity: number; fade: string | null; screen: string | null };
 
-/** On every frame the crossfade runs: its phase, the pane's drawn opacity and the route on screen. */
+/**
+ * On every frame the crossfade runs: its phase, the pane's drawn opacity, the fade that runs on it and the route on
+ * screen. A slow machine draws no frame between a fade's ends, and the fade itself is there on the first.
+ */
 async function paneFramesWhile(page: Page, move: () => Promise<void>, arrived: RegExp): Promise<PaneFrame[]> {
   await page.evaluate(() => {
     const target = window as unknown as { __paneFrames: PaneFrame[]; __paneFramesStop: boolean };
@@ -30,6 +33,7 @@ async function paneFramesWhile(page: Page, move: () => Promise<void>, arrived: R
         target.__paneFrames.push({
           phase: root.getAttribute('data-route-crossfade'),
           opacity: Number(getComputedStyle(pane).opacity),
+          fade: pane.getAnimations().filter((each) => each instanceof CSSAnimation).map((each) => each.animationName)[0] ?? null,
           screen: pane.querySelector('canvas[data-surface-role="map-canvas"]') ? 'map' : location.pathname,
         });
       }
@@ -121,8 +125,8 @@ test('leaving the map, the map is gone before the next screen draws, with or wit
     const leaving = frames.filter((frame) => frame.phase === 'leaving');
     const arriving = frames.filter((frame) => frame.phase === 'arriving');
 
-    expect(leaving.some((frame) => frame.opacity > 0 && frame.opacity < 1), `${reducedMotion}: the map fades out`).toBe(true);
-    expect(arriving.some((frame) => frame.opacity > 0 && frame.opacity < 1), `${reducedMotion}: the next screen fades in`).toBe(true);
+    expect(leaving.some((frame) => frame.fade === 'routePaneLeave'), `${reducedMotion}: the map fades out`).toBe(true);
+    expect(arriving.some((frame) => frame.fade === 'routePaneArrive'), `${reducedMotion}: the next screen fades in`).toBe(true);
     expect(leaving.filter((frame) => frame.screen !== 'map' && frame.opacity > 0.05), `${reducedMotion}: no other screen shows while the map leaves`).toEqual([]);
     expect(arriving.filter((frame) => frame.screen === 'map'), `${reducedMotion}: the map is gone when the next screen arrives`).toEqual([]);
   }

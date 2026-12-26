@@ -1,13 +1,16 @@
 ---
 title: "An automatic Allow is spent once, under the terms it was judged by"
 doc_type: improvement
-status: current
+status: historical
 area: agents
 date: 2026-12-25
 result: "not measured in time; a switch to asking between the verdict and the answer lets nothing through"
 ---
 
 # An automatic Allow is spent once, under the terms it was judged by
+
+**No longer in use, but for the proof itself.** On 2026-12-26 the conversation that compared and spent it was deleted
+([migration.md](../../architecture/migration.md), S16). `turn-judge` still makes the proof.
 
 ## The problem
 

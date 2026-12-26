@@ -4,6 +4,7 @@ import en from '../../../messages/en.json' with { type: 'json' };
 import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
+import { MAP_CHAT_DOOR } from '../map-chat-door';
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
@@ -57,7 +58,7 @@ async function openMapConversation(page: Page, { permissionCommand }: { permissi
   await installLibraryWorkHarness(page, { files: { 'project.md': projectNote(96), 'sources/architecture.docx': 'Architecture evidence\n' }, listsConversations: true, permissionCommand });
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/topology/?guides=off');
-  await page.getByTestId('topology-vault-agent-toggle').click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   await expect(row(page)).toContainText(RUN_NAME);
   for (const figure of ['120 features', 'only 24 (20%)']) await expect(row(page)).toContainText(figure);

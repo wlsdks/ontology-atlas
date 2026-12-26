@@ -93,7 +93,7 @@ test("a work brought to Teach the AI takes no typed words with it, and leaves no
   await expect(page.getByTestId("teach-kept-typed")).toContainText("left as it is");
   const replace = page.getByRole("button", { name: "Replace with Refund approval" });
   // Taken back with the key, from the field it filled, and from the notice.
-  for (const undo of [() => page.keyboard.press("Meta+z"), () => page.getByRole("button", { name: "Undo", exact: true }).click()]) {
+  for (const undo of [() => page.keyboard.press("ControlOrMeta+z"), () => page.getByRole("button", { name: "Undo", exact: true }).click()]) {
     await replace.click();
     await expect(field(page)).toHaveValue(FILLED);
     await expect(field(page)).toBeFocused();

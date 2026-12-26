@@ -10,12 +10,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 
 use super::placement::{
     comparable_name, may_reach_another_computer, ordinary_name, resolve_for_comparison,
     secret_word_in_file_name,
 };
+use workarounds::CommandsHere;
 use workarounds::fix_worktree::{
     FixStarts, WORKTREE_GONE, check_worktree, common_dir, located, verified_admin,
 };
@@ -94,7 +95,12 @@ pub(crate) fn agent_start(
 }
 
 /// Whether this build's platform is one where an agent's own sandbox was run and held (macOS).
-const SANDBOX_PROVEN_HERE: bool = cfg!(target_os = "macos");
+const SANDBOX_PROVEN_HERE: bool = matches!(CommandsHere::PROVEN, CommandsHere::InASandbox);
+
+fn git_folders(folders: &[PathBuf], common: &Path) -> Vec<PathBuf> {
+    let own = folders.iter().map(|folder| folder.join(".git"));
+    own.chain([common.to_path_buf()]).collect()
+}
 
 pub(super) fn agent_start_where(
     sandbox_proven: bool,
@@ -107,9 +113,7 @@ pub(super) fn agent_start_where(
     }
     match runtime_id {
         "claude-acp" => {
-            let mut closed: Vec<PathBuf> =
-                folders.iter().map(|folder| folder.join(".git")).collect();
-            closed.push(common.to_path_buf());
+            let closed = git_folders(folders, common);
             Some(FixAgentStart {
                 env: Vec::new(),
                 session_meta: Some(json!({ "claudeCode": { "options": {
@@ -183,13 +187,7 @@ pub(crate) fn begin(
     fix_id: String,
     cwd: &str,
 ) -> Result<(PathBuf, FixSession), String> {
-    let mut fix = FixSession {
-        fix_id,
-        fixes_root: workarounds::fix_worktree::fixes_root(app)?,
-        ended: Arc::default(),
-        folder: PathBuf::new(),
-        agent: None,
-    };
+    let mut fix = without_a_folder(app, fix_id)?;
     let starts = app.state::<FixStarts>();
     let folder = fix_session_folder(&fix, &starts, cwd)?;
     fix.folder.clone_from(&folder);
@@ -197,6 +195,58 @@ pub(crate) fn begin(
     let common = common_dir(&places.checkout)?;
     fix.agent = agent_start(runtime_id, &places.folders, &common);
     Ok((folder, fix))
+}
+
+fn without_a_folder<R: Runtime>(app: &AppHandle<R>, fix_id: String) -> Result<FixSession, String> {
+    Ok(FixSession {
+        fix_id,
+        fixes_root: workarounds::fix_worktree::fixes_root(app)?,
+        ended: Arc::default(),
+        folder: PathBuf::new(),
+        agent: None,
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoFolderOfFix {
+    Gone,
+    /// The fix does not have the folder, or the person took back what it was made from.
+    NotItsFolder,
+}
+
+/// Where an agent of a fix starts, and how its commands run there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlaceOfFix {
+    pub folder: PathBuf,
+    pub commands: CommandsHere,
+    /// Git's folders of the fix and of the repository, which the sandbox closes.
+    pub git_folders: Vec<PathBuf>,
+}
+
+/// `folder` as an agent of the fix may be started in it.
+pub fn place_of_fix<R: Runtime>(
+    app: &AppHandle<R>,
+    fix_id: &str,
+    folder: &str,
+) -> Result<PlaceOfFix, NoFolderOfFix> {
+    let fix = without_a_folder(app, fix_id.to_owned());
+    let found = fix.and_then(|fix| {
+        let starts = app.state::<FixStarts>();
+        let folder = fix_session_folder(&fix, &starts, folder)?;
+        let places = fix.places(&starts)?;
+        Ok(PlaceOfFix {
+            folder,
+            commands: CommandsHere::PROVEN,
+            git_folders: git_folders(&places.folders, &common_dir(&places.checkout)?),
+        })
+    });
+    found.map_err(|why| {
+        if why == WORKTREE_GONE {
+            NoFolderOfFix::Gone
+        } else {
+            NoFolderOfFix::NotItsFolder
+        }
+    })
 }
 
 impl FixSession {
@@ -261,7 +311,7 @@ fn is_agent_config(name: &str) -> bool {
 
 /// Whether the absolute `file_path` lies inside one of `roots` once links resolve, below no
 /// `.git` entry and with no secret-looking name: the one place a fix's edits apply unasked.
-pub(crate) fn inside_fix_roots(roots: &[PathBuf], file_path: Option<&str>) -> bool {
+pub fn inside_fix_roots(roots: &[PathBuf], file_path: Option<&str>) -> bool {
     let Some(text) = file_path else {
         return false;
     };

@@ -27,6 +27,10 @@ pub mod reads;
 )]
 mod rpc;
 mod scope;
+#[cfg_attr(
+    not(unix),
+    expect(dead_code, reason = "a check reads code only on Unix")
+)]
 mod stop;
 #[cfg(unix)]
 #[expect(

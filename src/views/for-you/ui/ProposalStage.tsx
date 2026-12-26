@@ -3,11 +3,11 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import type { HarnessImproveKind, HarnessImproveProposal, HarnessImproveWriteError } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
-import { Button } from '@/shared/ui';
+import { Button, KeyMark } from '@/shared/ui';
 
 import { forYouWaitingSince, waitAge, type ForYouHarnessRow, type ForYouRow } from '../model/for-you-row';
 import { costLineOf, evidenceCountOf, evidenceFigure, formatBytes, keepRefusalOf, kindTitle, MEMORY_INDEX_FILE, problemOf, ruleOf, type ImproveT } from './harness-text';
-import { FactRows, KEYED, KeyMark, MONO, PRIMARY, QUIET_BUTTON, SECONDARY, StageAct, StageCard, StageHead, StageInset, TERTIARY, type Fact } from './stage-parts';
+import { FactRows, KEYED, MONO, PRIMARY, QUIET_BUTTON, SECONDARY, StageAct, StageCard, StageHead, StageInset, TERTIARY, type Fact } from './stage-parts';
 
 /** A Keep pressed here: which proposal is being kept, and why each refused one was not. */
 export interface ForYouKeepState {

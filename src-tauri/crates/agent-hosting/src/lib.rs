@@ -1,5 +1,5 @@
-//! Speaking with the agent programs Atlas hosts: `acp` starts them, answers what they ask and holds the
-//! conversations with them. `agent-setup` has them ready.
+//! Speaking with the agent programs Atlas hosts: `acp` starts them, passes on what they
+//! say and judges what they ask. `agent-setup` has them ready.
 #![deny(unsafe_code)]
 #![expect(
     clippy::disallowed_types,

@@ -7,6 +7,7 @@ import type { StartedTask } from "../../src/shared/lib/started-work/started-work
 import { monitorWorld, type SampleSession } from "./monitor-sessions-fixture";
 import { inAtlas, taskOf, workRows } from "./work-screen-fixture";
 import { bridgeCalls, openWorkStatus, setPulse, setTold, type OpenOptions } from "./work-status-bridge";
+import { FOLD_RESULT } from "./system-keys";
 
 const SINCE = "a".repeat(40);
 const CHANGED_AT = "2026-12-25T06:20:00.000Z";
@@ -90,7 +91,7 @@ export async function openShop(page: Page, options: Partial<OpenOptions> & { wid
     const resizes = async () => (await bridgeCalls(page)).invoked.filter(({ command }) => command === "terminal_resize").length;
     if (hasAgent) await page.getByTestId("work-agent").locator(".xterm-screen").waitFor();
     const before = await resizes();
-    await page.keyboard.press("Meta+Alt+KeyB");
+    await page.keyboard.press(FOLD_RESULT);
     // The panel narrows the terminal; a file that opens afterwards must not.
     if (hasAgent) await expect.poll(resizes).toBeGreaterThan(before);
   }

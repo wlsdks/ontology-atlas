@@ -99,13 +99,6 @@ impl CurrentText {
         }
     }
 
-    fn as_text(&self) -> Option<&str> {
-        match self {
-            Self::Text(text) => Some(text),
-            Self::Absent | Self::Unreadable(_) => None,
-        }
-    }
-
     fn as_current(&self) -> CurrentFile<'_> {
         match self {
             Self::Absent => CurrentFile::Absent,

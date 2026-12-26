@@ -90,7 +90,7 @@ pub fn mcp_bundled_server(app: tauri::AppHandle) -> BundledServer {
 }
 
 /// The program as agents are given it; `None` where this build has none.
-pub fn program_for_agents(app: &tauri::AppHandle) -> Option<PathBuf> {
+pub fn program_for_agents<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Option<PathBuf> {
     let bundled = resolve_bundled_binary().ok()?;
     is_built(&bundled)
         .then(|| path_for_agents(app, bundled).ok())
@@ -105,7 +105,10 @@ static STABLE_COPY: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(No
 /// The path written into an agent's config: the bundled program itself, except inside an
 /// AppImage, whose mount point is gone once Atlas quits.
 #[cfg(target_os = "linux")]
-fn path_for_agents(app: &tauri::AppHandle, bundled: PathBuf) -> Result<PathBuf, String> {
+fn path_for_agents<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    bundled: PathBuf,
+) -> Result<PathBuf, String> {
     use tauri::Manager;
     let appimage = runs_as_appimage(
         std::env::var_os(APPIMAGE_ENV).as_deref(),
@@ -142,7 +145,10 @@ fn path_for_agents(app: &tauri::AppHandle, bundled: PathBuf) -> Result<PathBuf, 
     reason = "the version for the other platforms can fail, and callers share one signature"
 )]
 #[cfg(not(target_os = "linux"))]
-fn path_for_agents(_app: &tauri::AppHandle, bundled: PathBuf) -> Result<PathBuf, String> {
+fn path_for_agents<R: tauri::Runtime>(
+    _app: &tauri::AppHandle<R>,
+    bundled: PathBuf,
+) -> Result<PathBuf, String> {
     Ok(bundled)
 }
 

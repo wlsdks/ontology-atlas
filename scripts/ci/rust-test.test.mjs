@@ -89,6 +89,20 @@ describe('pnpm rust:test', () => {
     assert.equal(said({ ATLAS_HEAVY_LOCK_HELD: '1' }), 'jobs \n');
   });
 
+  it('starts the compile cache before the run has a temporary folder of its own', { skip: process.platform === 'win32' }, (t) => {
+    const place = realpathSync(mkdtempSync(path.join(tmpdir(), 'atlas-rust-test-')));
+    t.after(() => rmSync(place, { recursive: true }));
+    const program = (name, text) => writeFileSync(path.join(place, name), `#!/bin/sh\n${text}\n`, { mode: 0o755 });
+    program('sccache', 'echo "cache in $TMPDIR" >> "$SAID"');
+    program('cargo', '[ "$2" = --version ] || echo "cargo in $TMPDIR" >> "$SAID"');
+    const said = path.join(place, 'said');
+    const env = { ...process.env, PATH: `${place}:${process.env.PATH}`, TMPDIR: place, SAID: said, ATLAS_HEAVY_LOCK_HELD: '1' };
+    assert.equal(spawnSync(process.execPath, ['scripts/ci/rust-test.mjs', '-p', 'x'], { env }).status, 0);
+    const [cache, cargo] = readFileSync(said, 'utf8').split('\n');
+    assert.equal(cache, `cache in ${place}`);
+    assert.match(cargo, /^cargo in .+\/atlas-rust-\w+$/);
+  });
+
   it('installs in every CI job the nextest release the repository requires', () => {
     const config = readFileSync('src-tauri/.config/nextest.toml', 'utf8');
     const required = /^nextest-version = \{ required = "([^"]+)" \}$/m.exec(config)?.[1];

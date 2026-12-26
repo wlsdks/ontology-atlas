@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { drawWorkClips } from './author-moru-work-clips.mjs';
+import { SMALL_FACES } from './moru-small-faces.mjs';
 import { NATIVE_ROWS } from './build-moru-companion.mjs';
 import { despeckle, faintMarks, holdBody, inkFringe, ivoryFringe, liftFreeInk, moruBodyAnchor, moruColor, reduceMoru } from './build-moru-sprites.mjs';
 
@@ -162,7 +163,7 @@ test('every catalogue export has complete frames, clear margins and a shared neu
   const declared = Object.fromEntries([...spec.authored, ...spec.compositions].map(c => [c.id, c]));
   assert.ok(spec.authored.length && spec.compositions.length && spec.poses.names.length, 'source inventory is empty');
   assert.deepEqual(Object.keys(manifest.clips).sort(), Object.keys(declared).sort(), 'export inventory does not match the retained sources');
-  assert.deepEqual(Object.keys(manifest.poses).sort(), [...spec.poses.names].sort(), 'static poses are missing');
+  assert.deepEqual(Object.keys(manifest.poses).sort(), [...spec.poses.names, ...Object.keys(SMALL_FACES).map(state => `compact-${state}`)].sort(), 'static poses are missing');
   for (const [name, clip] of Object.entries(manifest.clips)) {
     const source = declared[name];
     const count = source.sequence ? source.sequence.reduce((n, id) => n + declared[id].frames, 1 - source.sequence.length) : source.frames;

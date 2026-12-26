@@ -1,5 +1,4 @@
-/// Generated into `src-tauri/crates/agent-setup/src/acp-registry.json` by `scripts/registry-snapshots/build-acp-registry.mjs`
-/// and never fetched at runtime: no unrequested network traffic, and it works offline.
+/// The last snapshot, `acp-registry.json`, which nothing refreshes and the app never fetches: no unrequested network traffic, and it works offline.
 #[derive(Debug, Clone, serde::Deserialize)]
 pub(crate) struct RegistryAgent {
     pub id: String,

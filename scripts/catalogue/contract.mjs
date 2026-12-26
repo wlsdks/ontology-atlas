@@ -28,7 +28,7 @@ const partOfCrate = (crate, id, inside = []) => {
   const steps = [...inside, id].map((step) => step.replaceAll('-', '_'));
   return { id, crate, module: `crate::${steps.join('::')}::`, ...filesIn(`${CRATES}/${crate}/src/${steps.join('/')}`) };
 };
-/** The modules of a crate and the modules of those: `conversations` stands in `acp` of `agent-hosting`. */
+/** The modules of a crate and the modules of those: `operations` stands in `acp` of `agent-hosting`. */
 const partsWithin = (crate, folders) =>
   folders(`${CRATES}/${crate}/src`).flatMap((of) => [partOfCrate(crate, of), ...folders(`${CRATES}/${crate}/src/${of.replaceAll('-', '_')}`).map((id) => partOfCrate(crate, id, [of]))]);
 export const ownCrate = (id, crate = id) => ({ id, crate, module: 'crate::', ...filesIn(`${CRATES}/${crate}/src`) });

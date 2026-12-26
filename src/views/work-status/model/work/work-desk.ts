@@ -21,6 +21,8 @@ export interface DeskParts<Shown extends DeskTerminal> {
   runsProgram: (terminal: string) => Promise<boolean | null>;
   now: () => number;
   newId: () => string;
+  /** The task is off the list for good, and what else was kept for it can go. */
+  onForgotten?: (task: string) => void;
 }
 
 /** The list's order, and the repository it was read for. */
@@ -153,10 +155,12 @@ export const isOpen = (task: StartedTask): boolean => task.phase.is === 'making'
 export const isLeftOut = ({ phase, place, isKept }: StartedTask): boolean => phase.is === 'ready' && !isKept && (place === null || place.is === 'there');
 
 /** What would go with the app: every terminal, every sentence that no agent was given, and every task it could not keep. */
-export function endsWithAtlas({ tasks, boxes, takenOffAtMs }: DeskState): { terminals: number; holdsWords: boolean; notKept: number } {
+export function endsWithAtlas({ tasks, boxes, takenOffAtMs }: DeskState): { terminals: number; agents: number; holdsWords: boolean; notKept: number } {
   const listed = tasks ?? [];
+  const terminals = listed.flatMap((task) => task.terminals);
   return {
-    terminals: listed.flatMap((task) => task.terminals).filter(({ isRunning }) => isRunning).length,
+    terminals: terminals.filter(({ isRunning }) => isRunning).length,
+    agents: terminals.filter(runsAgent).length,
     notKept: listed.filter((task) => isLeftOut(task) && takenOffAtMs[task.id] === undefined).length,
     holdsWords: Object.values(boxes).some(({ text }) => text.trim() !== '') || listed.some((task) => task.unsent !== null || task.holdsMessage || task.phase.is === 'making'),
   };
@@ -172,7 +176,7 @@ export const stageContinues = (task: StartedTask): boolean => hasEnded(task) && 
  * The started tasks and their terminals as this page holds them. It lives beside the page, so leaving the
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
-export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId }: DeskParts<Shown>) {
+export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, onForgotten }: DeskParts<Shown>) {
   let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
@@ -270,7 +274,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
 
   /** One press after another, so a task put back at once does not lose its line to the press before. */
   let moving: Promise<unknown> = Promise.resolve();
-  async function move(id: string, ask: (task: string) => Promise<Told<null>>) {
+  async function move(id: string, ask: (task: string) => Promise<Told<null>>): Promise<Told<null>> {
     const press = () => ask(id);
     // One that failed holds up none after it; its own caller hears of it.
     const turn = moving.then(press, press);
@@ -281,9 +285,13 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       set({ takenOffAtMs, refusal: { task: id, why: told.why } });
     }
     await refresh();
+    return told;
   }
-  /** Rust forgets the task; from here on nothing puts it back. */
-  const forget = (id: string) => move(id, link.takeOff);
+  /** Rust forgets the task; from here on nothing puts it back. It may refuse, and the task is listed again. */
+  async function forget(id: string) {
+    const told = await move(id, link.takeOff);
+    if (told.is === 'done') onForgotten?.(id);
+  }
 
   async function closeTerminal(id: string) {
     const terminal = state.tasks?.flatMap((task) => task.terminals).find((listed) => listed.id === id);
@@ -545,6 +553,10 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       }
       if (isSame(startingSinceMs, state.startingSinceMs) && begun.size === state.begun.size && reopened === state.reopened) return;
       set({ startingSinceMs, begun, reopened });
+    },
+    /** Something of these terminals was heard, so their first question was answered, whatever Monitor reads. */
+    sawBegin(terminals: readonly string[]) {
+      if (terminals.some((id) => !state.begun.has(id))) set({ begun: new Set([...state.begun, ...terminals]) });
     },
     sawEnd(id: string) {
       if (!state.seenEnds.has(id)) set({ seenEnds: new Set(state.seenEnds).add(id) });

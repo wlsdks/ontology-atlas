@@ -29,7 +29,7 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 
 **What runs today.** Queries, fetches, cues and acts, through one dispatcher and one door. No signal, topic,
 revision or hub exists (S08, refused until a number reopens it), no observation or gap (nothing folds them),
-and no stream with a bound (S16). An act's offer is its request id, its answers are kept in memory for ten
+and two streams with a bound, both of Work's tasks (`task_asks`, `task_talk`). An act's offer is its request id, its answers are kept in memory for ten
 minutes, and after a restart a line without an ending is told in Needs you
 ([acts.md](acts.md), section 4): what this file says of receipts, `Unsettled` and an owner that settles an act
 is the plan beyond that.
@@ -75,7 +75,7 @@ levels, so a missed message can make it late and can never make it wrong.
 
 | Edge | The level that holds it | Its owner |
 |---|---|---|
-| a card was raised | the conversation's open cards | the conversation's actor in the turn engine |
+| a card was raised | the conversation's open cards | the conversation's owner in the turn engine |
 | a task agent reported | the report queue | the run's supervisor |
 | a process ended | the agent's life, with its exit proof | `agent-facts` |
 | a file changed | the worktree's dirty mark | `repository-state` |
@@ -108,10 +108,9 @@ and is never lost while both ends live.
 | Act-log line | door → the log's writer | exactly once per step, flushed before the effect (I6) | file order | "will do" and "did" share the request id | the writer's inbox is full: the door answers `act-busy`. The file cannot be written: [failure-modes.md](failure-modes.md), "Disk full" |
 | Ledger line | supervisor → the vault | exactly once per reservation | file order | a reservation names the job and its due time (core spec 8.2), so one due time cannot run twice | a failed write stops the run before anything is sent |
 
-**R-EVT-1. An exit notice is never lost: whoever tells it waits for room, and a program whose teller is
-gone counts as ended.** "Ended" is never unset for a process key. *Held by.* The engine's suite, with
-no room for more lines during an exit and with a teller that went away. A lane that is told of exits
-would send a gap on overflow instead; none is built.
+**R-EVT-1. Withdrawn with S16: an exit notice is never lost: whoever tells it waits for room, and a program whose
+teller is gone counts as ended.** It was a rule of the queue between a program's pipe and its conversation, and no such
+queue is left. A lane that is told of exits would send a gap on overflow; the first that is built brings this back.
 **R-EVT-2. A session list that fails or times out is "no list", never an empty list.** *Held by.*
 The lane's result type and a suite.
 
@@ -217,8 +216,8 @@ open; one more is refused as `atlas-defect`. An owner that is dropped ends its s
 has been told what was published, and has acknowledged a body it was reading. A `fold` that panics ends the stream
 at once: its present is not whole, and nobody is told it.
 
-**R-EVT-9. A line being written to an agent when its deadline passes is `Unsettled`, never
-"failed".** *Held by.* A suite: a send whose write passes its deadline mid-line.
+**R-EVT-9. Withdrawn with S16: a line being written to an agent when its deadline passes is `Unsettled`, never
+"failed".** No act writes a line to an agent any more, and `acp_send` answers the page alone until S18.
 
 
 ## 8. What is kept on disk, and why it is not a second store

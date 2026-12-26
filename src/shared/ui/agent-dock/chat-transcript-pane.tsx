@@ -28,6 +28,7 @@ export function ChatTranscriptPane({
   mask,
   onScrolledChange,
   onJumpToLatest,
+  logLabel,
   children,
 }: {
   listRef: RefObject<HTMLDivElement | null>;
@@ -40,6 +41,8 @@ export function ChatTranscriptPane({
   mask: string | undefined;
   onScrolledChange: (scrolled: boolean) => void;
   onJumpToLatest: () => void;
+  /** Names the area as a log that is read by its reader and not aloud, and gives it the keyboard's scrolling. */
+  logLabel?: string;
   children: ReactNode;
 }) {
   return (
@@ -50,6 +53,7 @@ export function ChatTranscriptPane({
         data-chat-scroller=""
         data-jump-band={jumpShown ? 'true' : undefined}
         inert={inert ? true : undefined}
+        {...(logLabel === undefined ? null : { role: 'log', 'aria-live': 'off', 'aria-label': logLabel, tabIndex: 0 })}
         onScroll={(event) => onScrolledChange(event.currentTarget.scrollTop > 1)}
         style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
         className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto"

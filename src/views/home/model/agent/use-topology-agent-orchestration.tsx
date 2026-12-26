@@ -1,5 +1,3 @@
-import type { useAcpRuntimeController } from "./use-acp-runtime-controller";
-import type { useHomeWorkbenchController } from "../use-home-workbench-controller";
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { useTopologyGraphProjection } from "../map-canvas/use-topology-graph-projection";
 import type { useTopologyIndexPresentation } from "../index-panel/use-topology-index-presentation";
@@ -9,10 +7,11 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { buildBusinessFlowRequest, nodeIntent, screenIntentFor, sentenceForIntent, type FirstWordsLabels, type MovedEvidence, type ScreenContextSnapshot } from "@/features/vault-agent";
 import { buildFromCodePrompt, isBuildFromCodePrompt } from "@/features/first-run-starter";
+import { moruShownPreference } from "@/features/moru";
 import { firstMapSource } from "@/shared/lib/vault-folder/project-vault-dir";
 import { consumeQueuedAgentChatIntent, subscribeAgentChatIntent, type AgentChatIntentMode } from "@/shared/lib/agent-chat/agent-chat-intent";
 import { RIGHT_DOCK_WIDTH_VAR } from "@/shared/lib/overlays/right-dock-reserve";
-import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
+import { getTauriVaultRootPath, isTauriVaultRuntime } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useAgentDockDefaultOpen } from "@/shared/lib/llm-connection/use-agent-dock-default";
 import { CODING_AGENT_ANSWERER, dockAnswererPreference, resolveDockAnswerer } from "@/shared/lib/llm-connection/dock-answerer";
 import { hostOfBaseUrl } from "@/shared/lib/llm-connection/local-endpoint";
@@ -24,12 +23,11 @@ import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useKeptConnection, useReturningConversation } from "@/widgets/vault-agent-panel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import { agentChatDoor, keyBranchYieldsToRuntime, type VaultAgentPrefill } from "./agent-chat-door";
-import type { AnswererFocusRequest } from "./answerer-focus";
+import { agentChatDoor, keyBranchYieldsToRuntime, type AnswererFocusRequest, type TalkDoors, type TalkRuntimes, type VaultAgentPrefill } from "@/widgets/acp-chat-panel";
 import { heldChatDelivery, isHeldChatRequestForOpenFolder } from "./held-chat-request";
 import { planRouteAskDockSync, type RouteAskDockRequest } from "./route-ask-dock-sync";
 import { useConversationStow } from "./use-conversation-stow";
-import { useHeldPromptGivenBack } from "./use-map-requests-given-back";
+import { useHeldPromptGivenBack } from "./use-held-prompt-given-back";
 import type { CodeReaderRoom } from "../inspector/use-code-reader-room";
 /** The coding-agent dock's picker value for a tool. */
 const RUNTIME_VALUE_PREFIX = "runtime:";
@@ -53,7 +51,7 @@ interface Options {
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "businessFlowRequestText">;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "setCreateNodeOpen">;
   homeWorkbenchController: Pick<
-    ReturnType<typeof useHomeWorkbenchController>,
+    TalkDoors,
     | "acpDockFrameOpenRef"
     | "setAcpChatOpen"
     | "setAcpDockFrameOpen"
@@ -63,7 +61,7 @@ interface Options {
     | "acpDockFrameOpen"
   >;
   acpRuntimeController: Pick<
-    ReturnType<typeof useAcpRuntimeController>,
+    TalkRuntimes,
     | "acpRuntime"
     | "acpRuntimes"
     | "chooseAcpRuntime"
@@ -362,6 +360,7 @@ export function useTopologyAgentOrchestration({
     if (keyBranchYields) openDockOn(true);
   }, [keyBranchYields, openDockOn]);
   const agentDockOpen = agentChatOpen || acpDockFrameOpen;
+  const isMoruShown = moruShownPreference.use();
   const conversationDoors = useMemo(
     () => ({ acpDockFrameOpen, vaultAgentOpen, acpChatOpen }),
     [acpDockFrameOpen, vaultAgentOpen, acpChatOpen],
@@ -380,6 +379,7 @@ export function useTopologyAgentOrchestration({
     builtInFolder: directProvider ? gitVaultPath : null,
     // While the code reader holds its room the dock is closed, and not by the person.
     isCodingDockOpen: codeReaderRoom.state === "held" ? undefined : acpDockFrameOpen,
+    staysPutAway: isMoruShown && isTauriVaultRuntime(),
     open: (agent, because) => {
       if (because === "leftOpen") conversationComesBack();
       openDockOn(agent === "coding");
@@ -476,7 +476,7 @@ export function useTopologyAgentOrchestration({
     openVaultAgent();
   }, [agentDockDefaultOpen, agentDockTouchedRef, openVaultAgent]);
   return {
-    closeVaultAgent, agentDockOpen, runtimeChatOpen, openVaultAgent, handleIndexTabExpandFromAgent,
+    closeVaultAgent, agentDockOpen, builtInAtWork, runtimeChatOpen, openVaultAgent, handleIndexTabExpandFromAgent,
     analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, askAgentAboutSelectedNode, askAgentAboutMissingName, keyChatOpen,
     vaultAgentScreenContext, askPrefill, businessFlowRequest,
     conversationReturnedOnItsOwn, conversationPutAway, openCodingAgent, chooseAnswerer, answererFocus,

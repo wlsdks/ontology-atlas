@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { installAgentCli, installManagedNode, isTerminalInstallStage, lastInstallProgress, listenInstallProgress, type AcpInstallProgress } from '@/features/acp-doctor';
 import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { holdPage } from '@/shared/lib/desktop-shell/closed-window';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
 /** `installed` lasts until detection has looked again, which is what moves the agent to the ones that are here. */
@@ -65,6 +66,8 @@ export function useAgentInstalls(watched: readonly string[], onInstalled: () => 
     async (id: string, withNode: boolean) => {
       if (own.current.has(id)) return;
       own.current.add(id);
+      // Quitting stops it, so Atlas may not quit by itself meanwhile.
+      holdPage(`install:${id}`, true);
       set(id, { is: 'installing' });
       try {
         if (withNode) await installManagedNode(id);
@@ -76,6 +79,7 @@ export function useAgentInstalls(watched: readonly string[], onInstalled: () => 
         set(id, { is: 'failed', needsNode: why === NO_NPM, why });
       } finally {
         own.current.delete(id);
+        holdPage(`install:${id}`, false);
       }
     },
     [onInstalledRef, set],

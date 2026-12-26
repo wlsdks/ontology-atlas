@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { installLibraryWorkHarness } from "../library-work-harness";
 import { openFolderFromFirstRun } from "../open-folder";
+import { MAP_CHAT_DOOR } from "../map-chat-door";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 type SignInWindow = Window & {
@@ -51,7 +52,7 @@ for (const [width, height] of [[1440, 900], [1040, 720]] as const) {
     await signedOut(page);
     await openFolderFromFirstRun(page, "ko");
     await page.goto("/ko/?guides=off&e2e=1");
-    await page.getByTestId("topology-vault-agent-toggle").click();
+    await page.getByTestId(MAP_CHAT_DOOR).click();
     const words = "결제가 실패하면 몇 번까지 다시 시도하는지 알려 줘.";
     const box = page.getByTestId("acp-chat-panel").getByRole("textbox");
     await expect(page.getByTestId("acp-chat-needs-connecting")).toBeVisible();

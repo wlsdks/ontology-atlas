@@ -9,13 +9,13 @@ import type {
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
-import type { GivenAnswer, TaskAsk, TaskAsksItem } from "../../src/shared/contract/task-asks";
+import type { AgentStanding, EarlierLines, GivenAnswer, KeptDetail, TalkChange, TalkView, TaskAsk, TaskAsksItem, TaskTalkItem } from "../../src/shared/contract/task-asks";
 import type { StartedWorkChangesOutput, StartedWorkFileOutput } from "../../src/shared/contract/work-changes";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
+import type { Became } from "../../src/shared/lib/atlas-client/act";
 import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
 
-import { fakeOperations } from "./fake-operations";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { pickedFolderOpens } from "./picked-folder-opens";
 
@@ -136,6 +136,9 @@ export interface BridgeCalls {
   invoked: Invoked[];
   /** Each answer the page gave to a request of an agent, in order. */
   answers: { ask: string; answer: GivenAnswer }[];
+  /** Each message the page handed over for an agent, and each terminal whose agent it had stopped, in order. */
+  sends: { terminal: string; id: string; text: string }[];
+  stops: string[];
   /** Animation frames the page asked for while it was hidden. */
   hiddenFrames: number;
 }
@@ -168,6 +171,14 @@ export interface OpenOptions {
   output?: Record<string, string>;
   /** What the agents of `tasks` ask from the start, as the stream `task_asks` tells it; nothing by default. */
   asks?: TaskAsk[];
+  /** How the agents that can be heard stand from the start, as the same stream tells it; none by default. */
+  standings?: AgentStanding[];
+  /** What was said to and by the agent of each terminal, as the stream `task_talk` tells it; no conversation by default. */
+  talks?: Record<string, TalkView>;
+  /** By the line they stand before, the lines `task_talk_before` answers. */
+  talkBefore?: Record<string, EarlierLines>;
+  /** By step, what `task_talk_step` answers. */
+  talkSteps?: Record<string, KeptDetail>;
   /** The repository's root, as `work_status_read` names it; `REPO_ROOT` by default. */
   root?: string;
   /** Answers for `work_status_command_line` by command; any other command is reduced by a small stand-in rule. */
@@ -199,6 +210,10 @@ interface InitArgs {
   files: Record<string, StartedWorkFileOutput>;
   output: Record<string, string>;
   asks: TaskAsk[];
+  standings: AgentStanding[];
+  talks: Record<string, TalkView>;
+  talkBefore: Record<string, EarlierLines>;
+  talkSteps: Record<string, KeptDetail>;
   root: string;
   commandLines: Record<string, CommandLineAnswer>;
   over: boolean;
@@ -233,20 +248,24 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     files: options.files ?? {},
     output: options.output ?? {},
     asks: options.asks ?? [],
+    standings: options.standings ?? [],
+    talks: options.talks ?? {},
+    talkBefore: options.talkBefore ?? {},
+    talkSteps: options.talkSteps ?? {},
     root: options.root ?? REPO_ROOT,
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, files, output, asks: firstAsks, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, files, output, asks: firstAsks, standings, talks, talkBefore, talkSteps, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
-    type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
+    type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
     const calls = {
       asks: 0, forgets: 0, stopsAsked: [] as number[], pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
       namesOn: null as boolean | null, pulseOn: null as boolean | null, loadOn: null as boolean | null, stepsOn: null as boolean | null,
-      commandLines: [] as string[], sent: [] as string[], invoked: [] as { command: string; args: string; atMs: number; hidden: boolean }[], answers: [] as { ask: string; answer: GivenAnswer }[], hiddenFrames: 0,
+      commandLines: [] as string[], sent: [] as string[], invoked: [] as { command: string; args: string; atMs: number; hidden: boolean }[], answers: [] as { ask: string; answer: GivenAnswer }[], sends: [] as { terminal: string; id: string; text: string }[], stops: [] as string[], hiddenFrames: 0,
     };
     const target = window as unknown as Record<string, unknown>;
     const hidden = () => document.visibilityState !== "visible";
@@ -405,13 +424,33 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         asksTold?.item({ kind: "came", ask });
       },
       went: takeAsk,
+      stands: (standing: AgentStanding) => {
+        standingOf[standing.terminal] = standing;
+        asksTold?.item({ kind: "stands", standing });
+      },
       endAs: (next: typeof endsAs) => { endsAs = next; },
     };
+    const standingOf: Record<string, AgentStanding> = Object.fromEntries(standings.map((standing) => [standing.terminal, standing]));
+    const talkTold: Record<string, (item: TaskTalkItem) => void> = {};
+    target.__workStatusTalk = (terminal: string, now: TalkView, changes: TalkChange[]) => {
+      talks[terminal] = now;
+      for (const change of changes) talkTold[terminal]?.({ change });
+    };
+    const notHeld = <Code extends string>(code: Code) => ({ refused: { code, class: "changed" as const, retry: { kind: "never" as const } } });
     const streams: StreamFakes = {
+      task_talk: {
+        open: ({ terminal }, tell) => {
+          const talk = talks[terminal];
+          if (!talk) return notHeld("task-talk-no-talk");
+          talkTold[terminal] = tell.item;
+          tell.snapshot({ talk: structuredClone(talk) });
+          return undefined;
+        },
+      },
       task_asks: {
         open: (_, tell) => {
           asksTold = tell;
-          tell.snapshot({ asks: structuredClone(asks) });
+          tell.snapshot({ asks: structuredClone(asks), standings: Object.values(standingOf) });
         },
       },
     };
@@ -435,6 +474,23 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         return takeAsk(ask) ? [{ kind: "done", did: null }] : [{ kind: "not-done", failure: { code: "task-ask-not-waiting", class: "changed", retry: { kind: "never" } } }];
       },
     };
+    /** How the next message and the next stop end; a message is entered and a stop asked for by default. */
+    const talkEnds: Required<TalkEnds> = { send: { kind: "done", did: { kind: "entered" } }, stop: { kind: "done", did: null } };
+    target.__workStatusTalkEnds = (next: TalkEnds) => { Object.assign(talkEnds, next); };
+    acts.talk_send = {
+      offer: (given) => {
+        calls.sends.push(given);
+        return { shown: null };
+      },
+      press: () => (talkEnds.send === "never" ? new Promise(() => {}) : [talkEnds.send]),
+    };
+    acts.talk_stop = {
+      offer: ({ terminal }) => {
+        calls.stops.push(terminal);
+        return { shown: null };
+      },
+      press: () => (talkEnds.stop === "never" ? new Promise(() => {}) : [talkEnds.stop]),
+    };
     const answerAct = (name: keyof ActFakes, asked: { ask?: string; input?: unknown; steps?: { onmessage: (step: unknown) => void } }): unknown => {
       const fake = acts[name] as { offer: (input: unknown) => object; press: (tell: (step: unknown) => void) => unknown };
       return asked.ask === "press" ? fake.press((step) => asked.steps?.onmessage(step)) : { act: name, id: `${name}-look`, ...fake.offer(asked.input) };
@@ -442,6 +498,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
 
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
+      task_talk_before: ({ line }) => structuredClone(talkBefore[line]) ?? notHeld("task-talk-before-not-held"),
+      task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
       build_output_read: () => structuredClone(state.buildOutput),
       build_output_rule_news: () => ({ isOn: false, shortFreeBytes: null, gainedBytes: 0 }),
       build_output_stop: () => {
@@ -531,7 +589,10 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
 
     /** Work status's own answer, or `undefined` for a command it leaves to the stub below. */
     const workStatusAnswer = (command: string, args: Args): Promise<unknown> | undefined => {
-      const answer = (value: unknown) => new Promise(resolve => setTimeout(() => resolve(value), 60));
+      const answer = (value: unknown) => new Promise((resolve, reject) => setTimeout(() => {
+        if (typeof value === "object" && value !== null && "refused" in value) reject(value.refused);
+        else resolve(value);
+      }, 60));
       if (Object.hasOwn(streams, command)) return answer(answerStream(command as keyof StreamFakes, args as unknown as Parameters<typeof answerStream>[1]));
       if (Object.hasOwn(startedWork, command)) return answer(startedWork[command]!(args));
       if (!command.startsWith("work_status_") && !Object.hasOwn(operations, command) && !Object.hasOwn(acts, command) && command !== "pick_source_directory") return undefined;
@@ -622,6 +683,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       target.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => undefined };
       target.__TAURI_INTERNALS__ = {
         transformCallback: () => 1,
+        // A stream that ended gives its channel back.
+        unregisterCallback: () => undefined,
         invoke(command: string, args: Args = {}) {
           record(command, args);
           const answered = workStatusAnswer(command, args);
@@ -657,7 +720,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
   }, args);
   if (options.over) return;
   await pickedFolderOpens(page);
-  await fakeOperations(page, { agent_conversations: () => [] });
 }
 
 export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
@@ -691,11 +753,22 @@ export const setSessions = (page: Page, next: AgentSessionRow[]) =>
 export const setTold = (page: Page, next: { changes?: StartedWorkChangesOutput; files?: Record<string, StartedWorkFileOutput> }) =>
   page.evaluate((answers) => (window as unknown as { __workStatusTold: (answers: unknown) => void }).__workStatusTold(answers), next);
 
-type AsksHook = { came: (ask: TaskAsk) => void; went: (id: string) => boolean; endAs: (next: "done" | "failed" | "never") => void };
+/** How a message or a stop handed over ends; `never`: it stays under way. */
+type TalkEnds = { send?: Became<"talk_send"> | "never"; stop?: Became<"talk_stop"> | "never" };
+export const talkEnds = (page: Page, next: TalkEnds) => page.evaluate((ends) => (window as unknown as { __workStatusTalkEnds: (next: TalkEnds) => void }).__workStatusTalkEnds(ends), next);
+export const notDone = <Code extends string>(code: Code) => ({ kind: "not-done" as const, failure: { code, class: "changed" as const, retry: { kind: "never" as const } } });
+
+type AsksHook = { came: (ask: TaskAsk) => void; stands: (standing: AgentStanding) => void; went: (id: string) => boolean; endAs: (next: "done" | "failed" | "never") => void };
 /** An agent asks now; the request went without an answer from the page; or how the next answers end. */
 export const askNow = (page: Page, ask: TaskAsk) => page.evaluate((each) => (window as unknown as { __workStatusAsks: AsksHook }).__workStatusAsks.came(each), ask);
+/** How the agent of a terminal stands now, told apart from its conversation. */
+export const standsNow = (page: Page, standing: AgentStanding) => page.evaluate((each) => (window as unknown as { __workStatusAsks: AsksHook }).__workStatusAsks.stands(each), standing);
 export const askWent = (page: Page, id: string) => page.evaluate((each) => (window as unknown as { __workStatusAsks: AsksHook }).__workStatusAsks.went(each), id);
 export const answersEnd = (page: Page, as: "done" | "failed" | "never") => page.evaluate((each) => (window as unknown as { __workStatusAsks: AsksHook }).__workStatusAsks.endAs(each), as);
+
+/** The conversation of a terminal is `now` after `changes`, which a page that reads it hears one by one. */
+export const talkBecame = (page: Page, terminal: string, now: TalkView, changes: TalkChange[]) =>
+  page.evaluate(([where, view, items]) => (window as unknown as { __workStatusTalk: (terminal: string, now: TalkView, changes: TalkChange[]) => void }).__workStatusTalk(where, view, items), [terminal, now, changes] as const);
 
 export const setActivity = (page: Page, next: Activity) =>
   page.evaluate((reads) => (window as unknown as { __workStatusActivity: (reads: Activity) => void }).__workStatusActivity(reads), next);
@@ -755,7 +828,8 @@ export function failOnConsoleNoise() {
   });
   test.afterEach(() => {
     // The driver's own performance note: Chromium says it where it draws a WebGL canvas without a graphics card, as CI does. The app reads pixels only when a test asks.
-    const expected = /was preloaded using link preload but not used|You have Reduced Motion enabled|GL Driver Message \(OpenGL, Performance, [^)]*\): GPU stall due to ReadPixels/;
+    // xterm says how late its idle work ran, which is how busy the computer was.
+    const expected = /task queue exceeded allotted deadline by \d+ms|was preloaded using link preload but not used|You have Reduced Motion enabled|GL Driver Message \(OpenGL, Performance, [^)]*\): GPU stall due to ReadPixels/;
     expect(noise.filter((text) => !expected.test(text)), "console errors and warnings").toEqual([]);
   });
 }

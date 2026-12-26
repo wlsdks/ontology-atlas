@@ -5,6 +5,7 @@ import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-sessi
 import { useForgetEverything } from '@/features/vault-switch';
 import { forgetRememberedChoices } from '@/features/acp-session';
 import { useUpdateAutoCheck } from '@/features/app-update';
+import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import {
   forgetMachineApprovals,
   useMachineApprovalList,
@@ -244,12 +245,13 @@ export function PrivacyPane({
             unlisted.grants === 'untold' ? t('recent.unlistedUntold') : unlisted.grants > 0 ? t('recent.unlisted', { count: unlisted.grants }) : null,
             unlisted.undoLeft ? t('recent.undoLeft') : null,
             t('recent.captionDesktop'),
+            IS_CLAUDE_IN_TERMINAL ? t('recent.captionChats') : null,
           ].filter(Boolean).join(' · ')}
           control={
             recentVaults.length > 0 || unlisted.isAny || isClearingLeft ? (
               <ArmedChip
                 label={t('recent.forgetAll')}
-                armedLabel={t('recent.forgetAllArmed')}
+                armedLabel={t(IS_CLAUDE_IN_TERMINAL ? 'recent.forgetAllArmedWithChats' : 'recent.forgetAllArmed')}
                 onConfirm={async () => {
                   const isCleared = (await forgetEverything(recentVaults)) === 'forgotten';
                   if (isCleared) forgetRememberedChoices();

@@ -33,6 +33,8 @@ impl AgentsOfTheApp for Running {
     fn starts(&self) -> &FixStarts {
         &self.starts
     }
+
+    fn end_orphans(&self) {}
 }
 
 /// The catalogue over a pool whose threads hold the grant of one vault.

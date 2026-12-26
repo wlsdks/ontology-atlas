@@ -44,7 +44,7 @@ tasks to agents.
   │      ├──────────────────────────────────────────────►  PLANNER (a conversation)         │
   │      │◄──────────────────────────────────────────────  "start task 3", "ask the person" │
   │      │                                                                                  │
-  │      │ acts, as caller "run":  worktree_add · agent_start · agent_prompt · agent_end    │
+  │      │ acts, as caller "run":  worktree_add · start, ask and end a task's agent         │
   │      ▼                                                                                  │
   └──── dispatcher and act door ────────────────────────────────────────────────────────────┘
          │                                   ▲ report (once), question
@@ -61,7 +61,7 @@ tasks to agents.
 | Part | Is | Decides | Never |
 |---|---|---|---|
 | **Supervisor** | Rust, deterministic; its transitions are pure functions in the rule crate `run-plan` | whether a proposal is allowed: depth, attempts, ceilings, the breaker, admission; when to wake the planner; what the run's state is | calls a model; guesses |
-| **Planner** | a conversation in the turn engine, with a playbook | what to propose: the plan, the next task, how to read a report | acts directly: every proposal is a turn tool call the supervisor checks |
+| **Planner** | a conversation of the turn engine, with a playbook | what to propose: the plan, the next task, how to read a report | acts directly: every proposal is a turn tool call the supervisor checks |
 | **Task agent** | a hosted agent, one per attempt | how to do its task, inside its mandate | starts another agent (depth, Q20); reports twice |
 | **Person** | | section 4 | |
 
@@ -107,7 +107,7 @@ checks.** *Held by.* The authority table.
    not, the task waits; nothing is started and no model is called. **R-BOT-6. No attempt starts
    before admission says yes.**
 4. **Attempt.** Ledger line "attempt 2 of task 3 will start", then `worktree_add` and
-   `agent_start` through the door, with a request id derived from run, task, attempt, step and try.
+   the start of the task's agent through the door, with a request id derived from run, task, attempt, step and try.
    By record D5 each of these is a card that waits for the person, until a later record widens it.
 5. **Wait.** The supervisor sleeps. It holds a lease so the task agent's status stays known (record
    D3). It wakes on three things only: a report or a question arrives in the report queue, the
@@ -182,14 +182,14 @@ update no longer cuts every attempt, M9); the files make every case correct.
 
 | Guardrail | Rule | Held by |
 |---|---|---|
-| depth | a task agent cannot start an agent | the authority table: caller "agent in a turn" has no `agent_start` ([acts.md](acts.md), section 5) |
+| depth | a task agent cannot start an agent | the authority table: caller "agent in a turn" may start no agent ([acts.md](acts.md), section 5) |
 | attempts | Q20 per task; then the breaker opens for that task | the supervisor's state machine; a scripted planner asking for one more is refused (invariant I15) |
 | the breaker | once open, no turn tool closes it | no operation exists for a run or an agent to reset it; only the person's act does |
 | width | Q20 task agents at once | admission, step 3 |
 | the computer | no start while overloaded or short of memory (Q21) | admission reads `machine-facts` |
 | spend | ceilings on turns, tokens and awake time per run, from the definition; held by the counters | the supervisor counts from the engine's observations; at a ceiling it stops starting and tells the person |
 | quiet | no model call with an empty report queue | the planner is a conversation the supervisor prompts; it has no timer |
-| one answer | a question a task agent asks is answered once; the first answer wins | the `request_answer` act's verify step |
+| one answer | a question a task agent asks is answered once; the first answer wins | the right to answer, a value without a copy ([turn-engine.md](turn-engine.md), section 2.2) |
 | reports | one per attempt; a second is refused | the report queue keys by attempt |
 
 **R-BOT-12. Once the breaker is open, no operation of a run or an agent closes it; only the
@@ -208,9 +208,9 @@ coordinator that ends its turn and is woken. Atlas needs them for the same fault
 planner could start agents without end and retry a failed start for ever, and only a check in code,
 not a prompt, makes the fourth try impossible. Our numbers are our own (Q20) and stricter on depth.
 
-**Which runner a planner uses.** Either. A planner on the API runner makes its tool calls in
-process, as the row "Turn, in process" of [acts.md](acts.md), section 6, says; a planner on the
-protocol runner makes them through the turn socket. The door sees the same caller kind in both.
+**Which agent a planner is.** Either. The built-in agent makes its tool calls in process, as the row
+"Turn, in process" of [acts.md](acts.md), section 6, says; the person's own program in a terminal makes them
+through the turn socket. The door sees the same caller kind in both.
 
 ### 2.5 Playbooks
 

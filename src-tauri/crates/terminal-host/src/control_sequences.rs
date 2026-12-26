@@ -282,6 +282,16 @@ pub(crate) fn is_of_the_person(typed: &str) -> bool {
     tokens.place == Place::Escape
 }
 
+/// Whether `typed` is an arrow or a key that moves like one, which may bring earlier words back into an
+/// input line.
+pub(crate) fn is_a_move(typed: &str) -> bool {
+    let keys = ["\x1b[", "\x1bO"].into_iter();
+    let mut rest = keys.filter_map(|start| typed.strip_prefix(start));
+    rest.next().is_some_and(|rest| {
+        rest.ends_with(['A', 'B', 'C', 'D', 'F', 'H', '~']) && !rest.starts_with(['<', '?', '>'])
+    })
+}
+
 fn is_a_key(sequence: &[u8]) -> bool {
     let [ESCAPE, kind, rest @ ..] = sequence else {
         return true;

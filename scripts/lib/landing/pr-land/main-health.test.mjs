@@ -14,11 +14,10 @@ const job = (id, name, conclusion, steps) => ({ id, name, status: 'completed', c
 
 describe('checks on main', () => {
   const now = Date.parse('2026-10-09T12:00:00Z');
-  const [browser, acp, postMerge, rust] = MAIN_RUN_CHECKS;
+  const [browser, postMerge, rust] = MAIN_RUN_CHECKS;
   const CASES = [
     ['a green run from today says nothing', browser, { conclusion: 'success', createdAt: '2026-10-08T19:17:00Z', url: 'u' }, null],
     ['a red whole run names its day and link, and that a stable release of it cannot publish', browser, { conclusion: 'failure', createdAt: '2026-10-08T19:17:00Z', url: 'https://x/1' }, /whole browser run on main failed on 2026-10-08 \(https:\/\/x\/1\), with no failing spec annotated \(open the run\); merging continues, but a stable release of that commit cannot publish/],
-    ['a green ACP check older than two days says upstream moves since then are unknown', acp, { conclusion: 'success', createdAt: '2026-10-05T19:17:00Z', url: 'u' }, /is from 2026-10-05/],
     ['a green whole run older than two days says screen defects since then are unknown', browser, { conclusion: 'success', createdAt: '2026-10-07T10:00:00Z', url: 'u' }, /the last whole browser run on main is from 2026-10-07; .*stable release cannot publish without a green whole run/],
     ['a green whole run inside two days says nothing', browser, { conclusion: 'success', createdAt: '2026-10-07T13:00:00Z', url: 'u' }, null],
     ['an unreadable run says nothing', browser, null, null],
@@ -26,7 +25,6 @@ describe('checks on main', () => {
     ['an old green post-merge run is not a stall', postMerge, { conclusion: 'success', createdAt: '2026-10-01T10:00:00Z', url: 'u' }, null],
     ['a red Rust run of a merge says nothing merges until it is repaired', rust, { conclusion: 'failure', createdAt: '2026-10-09T10:00:00Z', url: 'https://x/4' }, /post-merge Rust run on main failed on 2026-10-09 \(https:\/\/x\/4\); nothing merges until it is repaired/],
     ['an old green Rust run is not a stall: main may not have moved', rust, { conclusion: 'success', createdAt: '2026-10-01T10:00:00Z', url: 'u' }, null],
-    ['a red ACP registry check names the command that shows what moved', acp, { conclusion: 'failure', createdAt: '2026-10-08T03:41:00Z', url: 'https://x/2' }, /post-merge ACP registry check on main failed on 2026-10-08 .*`pnpm acp:registry:check`/],
   ];
   for (const [name, check, run, expected] of CASES) {
     it(name, () => {
@@ -40,9 +38,9 @@ describe('checks on main', () => {
     const calls = [];
     const finished = { conclusion: 'failure', createdAt: '2026-10-08T19:17:00Z', url: 'u', event: 'repository_dispatch' };
     const github = createGithub('owner/repo', (args) => { calls.push(args); return JSON.stringify([finished]); });
-    assert.deepEqual(github.readMainRun('acp-registry.yml', ['repository_dispatch']), finished);
-    assert.match(calls[0].join(' '), /--workflow acp-registry\.yml --event repository_dispatch --branch main/);
-    assert.equal(createGithub('owner/repo', () => undefined).readMainRun('acp-registry.yml', ['repository_dispatch']), null);
+    assert.deepEqual(github.readMainRun('checks.yml', ['repository_dispatch']), finished);
+    assert.match(calls[0].join(' '), /--workflow checks\.yml --event repository_dispatch --branch main/);
+    assert.equal(createGithub('owner/repo', () => undefined).readMainRun('checks.yml', ['repository_dispatch']), null);
   });
 
   it('reads past a cancelled run of main to the newest verdict', () => {
@@ -64,7 +62,7 @@ describe('checks on main', () => {
       : red(workflow));
     runPrLand(['71'], world.io, () => world.deps);
     const warnings = world.out.filter((line) => line.startsWith('ERROR warning:'));
-    for (const workflow of ['e2e.yml', 'acp-registry.yml', 'checks.yml', 'windows-beta-check.yml']) {
+    for (const workflow of ['e2e.yml', 'checks.yml', 'windows-beta-check.yml']) {
       assert.ok(warnings.some((line) => line.includes(`https://x/${workflow}`)), workflow);
     }
     const browser = warnings.find((line) => line.includes('https://x/e2e.yml'));
@@ -95,7 +93,7 @@ describe('checks on main', () => {
         : { conclusion: 'success', createdAt: new Date(world.deps.now()).toISOString(), url: 'u' };
     };
     const warnings = mainHealthWarnings(world.deps);
-    assert.deepEqual(asked.sort(), ['acp-registry.yml:repository_dispatch:false', 'checks.yml:repository_dispatch:false', 'codeql.yml:schedule+workflow_dispatch:false', 'dependency-audit.yml:repository_dispatch:false', 'deploy-pages.yml:repository_dispatch+workflow_dispatch:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:repository_dispatch:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
+    assert.deepEqual(asked.sort(), ['checks.yml:repository_dispatch:false', 'codeql.yml:schedule+workflow_dispatch:false', 'dependency-audit.yml:repository_dispatch:false', 'deploy-pages.yml:repository_dispatch+workflow_dispatch:false', 'e2e.yml:schedule+workflow_dispatch:true', 'windows-beta-check.yml:repository_dispatch:false', 'windows-beta-check.yml:schedule+workflow_dispatch:false']);
     assert.ok(warnings.some((line) => line.includes('https://x/browser-push')));
   });
 

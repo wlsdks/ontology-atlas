@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { FRAME_INTERVAL_BUDGET_MS, PERF_BARS } from '../motion-sampler';
+import { openMapWidth } from '../map-chat-door';
 import { waitForMapStill } from '../settle';
 import { agentTurnFolder, mcp, openAgentTurnMap } from './agent-turn-on-map';
 
@@ -31,7 +32,8 @@ const paints = (page: Page, ms: number) => page.evaluate(({ span, rest }) => new
 
 /** Zooms in on the far side of the map until `id` has left it, and says where it then lies. */
 async function zoomPast(page: Page, id: string) {
-  const box = (await page.locator('[data-testid="ontology-map-canvas"]').boundingBox())!;
+  const canvas = (await page.locator('[data-testid="ontology-map-canvas"]').boundingBox())!;
+  const box = { ...canvas, width: await openMapWidth(page) };
   const place = () => page.evaluate((wanted) => window.__atlasMap!.nodes().find((node) => node.id === wanted)!, id);
   const inside = (at: { x: number; y: number }) => at.x > 0 && at.y > 0 && at.x < box.width && at.y < box.height;
   const from = await place();

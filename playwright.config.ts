@@ -54,18 +54,15 @@ if (!process.env.CI && servesBuiltFolders) {
   if (missing.length > 0) throw new Error(`PLAYWRIGHT_STATIC=1 serves ${missing.join(' and ')}, which ${missing.length > 1 ? 'are' : 'is'} missing: run \`pnpm build\` first.`);
 }
 
-const CI_STATIC_WORKERS = 2;
-/** Measured on a 121-test sample: 1 worker 227 s, 2 119 s, 4 75 s; 6 was no faster and failed two. */
-const LOCAL_STATIC_WORKERS = 4;
+/** A Mac, 121 tests: 2 workers 119 s, 4 75 s, 6 no faster. GitHub's Linux, 58 tests: 2 126 to 165 s, 4 105 to 147 s. */
+const STATIC_WORKERS = 4;
 
 export function resolvePlaywrightWorkers(
   env: Record<string, string | undefined>,
 ): number {
-  const isCI = env.CI === 'true' || env.CI === '1';
   const requested = Number(env.PLAYWRIGHT_WORKERS);
   if (Number.isInteger(requested) && requested > 0) return requested;
-  if (env.PLAYWRIGHT_STATIC !== '1') return 1;
-  return isCI ? CI_STATIC_WORKERS : LOCAL_STATIC_WORKERS;
+  return env.PLAYWRIGHT_STATIC === '1' ? STATIC_WORKERS : 1;
 }
 
 /**
@@ -155,6 +152,15 @@ function webServers() {
   ];
 }
 
+function browserArguments(): string[] {
+  // Without it Chromium on Linux rounds each letter's width to a whole pixel, so text is wider than on a Mac.
+  if (process.platform === 'linux') return ['--font-render-hinting=none'];
+  // Chromium draws WebGL on the processor when headless; on a Mac its graphics chip does the same
+  // drawing for a third less processor time. A CI runner has no such chip to rely on.
+  if (process.platform === 'darwin' && !isCI) return ['--use-angle=metal'];
+  return [];
+}
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60_000,
@@ -164,8 +170,7 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: isCI,
   // The dev server stays sequential because Vite transforms a module on its first request. The read-only
-  // built folders have no such race: the two-CPU CI runner takes two workers and adds shards in
-  // e2e.yml instead of more, and a local machine takes four.
+  // built folders have no such race.
   workers: resolvePlaywrightWorkers(process.env),
   // CI retries absorb runner variance but remain visible in the report; true regressions fail
   // after every attempt. Local runs keep retries at zero so flakiness is exposed directly.
@@ -196,9 +201,7 @@ export default defineConfig({
      */
     actionTimeout: 15_000,
     headless: true,
-    // Chromium draws WebGL on the processor when headless; on a Mac its graphics chip does the same
-    // drawing for a third less processor time. A CI runner has no such chip to rely on.
-    ...(process.platform === 'darwin' && !isCI ? { launchOptions: { args: ['--use-angle=metal'] } } : {}),
+    launchOptions: { args: browserArguments() },
     trace: isCI ? 'on-first-retry' : 'off',
     video: 'off',
     screenshot: 'off',

@@ -32,8 +32,26 @@ export function waitsBehindDoor(
   return false;
 }
 
+const keyOfDoor = (door: AppAddress): string => `${door.to ?? ''}${paramsText(door)}${stringifySearch(addressSearch(door))}`;
+
+let askedFor: string | null = null;
+
+/** A press asks for the conversation behind `door`, so the screen opens it on arrival, a hidden one too. */
+export function askForConversation(door: AppAddress): void {
+  askedFor = keyOfDoor(door);
+}
+
+export const isConversationAskedFor = (door: AppAddress): boolean => askedFor === keyOfDoor(door);
+
+export function conversationOpened(door: AppAddress): void {
+  if (isConversationAskedFor(door)) askedFor = null;
+}
+
 /** The docks, by folder and screen, that were open when their screen was last on show; for this run of the app. */
 const leftOpen = new Set<string>();
+
+/** The docks the person closed, by the same key, until they are open again. */
+const putAway = new Set<string>();
 
 /** Why a screen opens its conversation on arrival: a card needs the person there, or they left it open. */
 export type OpensBecause = 'waits' | 'leftOpen';
@@ -44,28 +62,38 @@ export type OpensBecause = 'waits' | 'leftOpen';
  * conversation, not to a closed dock. `folderRoot` stays null until the screen can draw its
  * conversation (folder and agent known); the check runs the first time it is given for this door, so a
  * later wait or a dock the person closed is left as they have it. A screen remembers its dock by
- * giving `isOpen`, whether it is open now.
+ * giving `isOpen`, whether it is open now. With `staysPutAway`, a card opens no dock the person closed:
+ * something else on the screen holds it.
  */
-export function useOpenWhereWaiting(folderRoot: string | null, door: AppAddress, open: (because: OpensBecause) => void, isOpen: boolean | undefined): void {
+export function useOpenWhereWaiting(folderRoot: string | null, door: AppAddress, open: (because: OpensBecause) => void, isOpen: boolean | undefined, staysPutAway = false): void {
   const checked = useRef<string | null>(null);
   const openRef = useLatestRef(open);
-  const doorKey = `${door.to ?? ''}${paramsText(door)}${stringifySearch(addressSearch(door))}`;
+  const doorKey = keyOfDoor(door);
   const doorRef = useLatestRef(door);
+  const staysRef = useLatestRef(staysPutAway);
   useEffect(() => {
     if (!folderRoot) return;
     const key = `${folderRoot}\n${doorKey}`;
     if (checked.current === key) return;
     checked.current = key;
-    if (waitsBehindDoor(folderRoot, doorRef.current)) openRef.current('waits');
+    const isLeftHidden = staysRef.current && putAway.has(key) && !isConversationAskedFor(doorRef.current);
+    if (waitsBehindDoor(folderRoot, doorRef.current) && !isLeftHidden) openRef.current('waits');
     else if (leftOpen.has(key)) openRef.current('leftOpen');
-  }, [folderRoot, doorKey, doorRef, openRef]);
+  }, [folderRoot, doorKey, doorRef, openRef, staysRef]);
   const wasOpen = useRef(false);
   useEffect(() => {
     if (!folderRoot || isOpen === undefined) return;
     const key = `${folderRoot}\n${doorKey}`;
-    if (isOpen) leftOpen.add(key);
+    if (isOpen) {
+      leftOpen.add(key);
+      putAway.delete(key);
+      conversationOpened(doorRef.current);
+    }
     // A dock not opened yet since its screen came says nothing: only one that closes was closed.
-    else if (wasOpen.current) leftOpen.delete(key);
+    else if (wasOpen.current) {
+      leftOpen.delete(key);
+      putAway.add(key);
+    }
     wasOpen.current = isOpen;
-  }, [folderRoot, doorKey, isOpen]);
+  }, [folderRoot, doorKey, doorRef, isOpen]);
 }

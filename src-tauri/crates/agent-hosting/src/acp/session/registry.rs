@@ -120,21 +120,11 @@ pub(super) struct NewSession {
     pub(super) runtime_id: String,
     pub(super) key: ProcessKey,
     pub(super) page: WindowPage,
-    pub(super) held_by: HeldBy,
     /// Normalized by `acp_start`.
     pub(super) vault_root: PathBuf,
     /// Set only for a session begun for one fix.
     pub(super) fix: Option<fix_scope::FixSession>,
     pub(super) kept_allows: KeptAllows,
-}
-
-/// Who answers what the agent asks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum HeldBy {
-    /// Its conversation is gone with the page.
-    Page,
-    /// Its conversation stands in the app, which a page that reloads finds again.
-    App,
 }
 
 pub(super) struct AcpSessionHandle {
@@ -209,8 +199,6 @@ impl Exchange {
 pub(super) enum Holder {
     #[default]
     Page,
-    /// No page's coming or going ends it, but the window's end does.
-    App,
     /// The page reloaded or closed: no screen will answer the agent's next request.
     Orphaned,
 }
@@ -254,7 +242,6 @@ impl AcpSessions {
                 runtime_id: "claude-acp".to_string(),
                 key: ProcessKey::fixture(pid),
                 page: self.page_of("main"),
-                held_by: HeldBy::Page,
                 vault_root,
                 fix: None,
                 kept_allows: KeptAllows::None,
@@ -265,7 +252,7 @@ impl AcpSessions {
     }
 
     /// A session with no process behind it, working in `folder`, for the fix when there is one.
-    #[cfg(any(test, all(unix, feature = "test-hooks")))]
+    #[cfg(test)]
     pub(in crate::acp) fn run_in(
         &self,
         session_id: &str,
@@ -276,7 +263,6 @@ impl AcpSessions {
             runtime_id: "claude-acp".to_string(),
             key: ProcessKey::fixture(36),
             page: self.page_of("main"),
-            held_by: HeldBy::Page,
             vault_root: folder.to_path_buf(),
             fix,
             kept_allows: KeptAllows::None,
@@ -303,7 +289,6 @@ impl AcpSessions {
             runtime_id,
             key,
             page,
-            held_by,
             vault_root,
             fix,
             kept_allows,
@@ -315,10 +300,10 @@ impl AcpSessions {
         }
         drop(tauri::async_runtime::spawn(write_lines(stdin, queued)));
         let is_same_page = registry.generation(&page.label) == page.generation;
-        let (registered, holder) = match held_by {
-            HeldBy::App => (Registered::Held, Holder::App),
-            HeldBy::Page if is_same_page => (Registered::Held, Holder::Page),
-            HeldBy::Page => (Registered::Orphaned, Holder::Orphaned),
+        let (registered, holder) = if is_same_page {
+            (Registered::Held, Holder::Page)
+        } else {
+            (Registered::Orphaned, Holder::Orphaned)
         };
         registry.sessions.insert(
             session_id,

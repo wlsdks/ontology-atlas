@@ -17,7 +17,6 @@ import type { NoteVaultPick, NoteVaultScan } from "../../src/shared/lib/vault-fo
 import type { Analyses, SentLog } from "../../src/shared/contract/vault";
 import type { Failed } from "../../src/shared/lib/atlas-client/call";
 import type { OperationFakes } from "../helpers/fake-operations";
-import { fakeOperations } from "./fake-operations";
 import { FIXTURE_VAULT } from "./fixture-vault";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { dogfoodVaultFiles } from "./map/dogfood-vault-files";
@@ -1667,7 +1666,6 @@ export async function installDesktopRailRuntime(
   );
   await pickedFolderOpens(page);
   await serveProjectSource(page, options.goneCodeFolders);
-  await fakeOperations(page, { agent_programs_in_app: () => ({ programs: [] }), agent_conversations: () => [] });
 }
 
 interface ProposedDocument {

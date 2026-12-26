@@ -7,6 +7,8 @@ declare module '@/shared/lib/atlas-client/call' {
     agent_kept_allow: { kind: 'fetch'; input: AgentKeptAllowInput; output: KeptAllow; code: never };
     /** Whether what a hosted agent asks before a tool call goes without a card. */
     agent_request_verdict: { kind: 'fetch'; input: AgentRequestVerdictInput; output: HostedVerdict; code: 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Tells the app whether every write of an agent asks. */
+    agents_asking: { kind: 'cue'; input: AgentsAskingInput; output: null; code: never };
   }
 }
 
@@ -38,6 +40,12 @@ atlasServer?: string | null,
  * The organization document Atlas's judge found fitting, below the vault.
  */
 organizationFits?: string | null, removals: TurnRemovals, };
+
+export type AgentsAskingInput = {
+/**
+ * The person's setting "Ask before every write".
+ */
+everyWrite: boolean, };
 
 /**
  * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and

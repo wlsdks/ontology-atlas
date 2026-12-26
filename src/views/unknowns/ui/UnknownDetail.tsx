@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { OPENED_FROM_REVIEW, docsVaultAddress } from '@/entities/docs-vault';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
+import { AnswerField, answerSendKey } from '@/features/question-answer';
 import { cn } from '@/shared/lib/cn';
-import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
-import { Button, controlClass, OntologyMapKindGlyph } from '@/shared/ui';
+import { Button, controlClass, KeyMark, OntologyMapKindGlyph } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 
@@ -165,7 +165,7 @@ export function UnknownDetail({
       </div>
 
       {subject ? (
-        <AnswerField
+        <AnswerForm
           key={unknownKey(row)}
           row={row}
           subject={subject}
@@ -245,7 +245,7 @@ export function UnknownDetail({
  * make: the line struck from the uncertainty section, the answer with its stamp, and the done item
  * when nothing else stays open. The agent writes it; a contradiction keeps the line instead.
  */
-function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, blockedReason, elsewhere, unblock, focusOnMount, onAnswer }: {
+function AnswerForm({ row, subject, today, lastOpen, answer, onAnswerChange, blockedReason, elsewhere, unblock, focusOnMount, onAnswer }: {
   row: RecordedUnknown;
   subject: AnswerSubject;
   today: string;
@@ -262,10 +262,6 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
   const isEnglish = useLocale() === 'en';
   const diff = answerDiff({ slug: row.slug, statement: row.statement, answer, subject, today, lastOpen });
   const ready = diff.answer !== '' && blockedReason === null;
-  const field = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (focusOnMount) field.current?.focus({ preventScroll: true });
-  }, [focusOnMount]);
   const submit = () => {
     if (ready) onAnswer(answer, subject, today);
   };
@@ -286,32 +282,31 @@ function AnswerField({ row, subject, today, lastOpen, answer, onAnswerChange, bl
           <p id="unknowns-answer-blocked" className="min-w-0 text-body leading-body text-[color:var(--color-text-tertiary)]">{blockedReason}</p>
         </div>
       ) : null}
-      <textarea
-        ref={field}
-        data-testid="unknowns-answer"
-        aria-label={t(subject === 'run' ? 'resultLabel' : 'answerLabel')}
-        aria-describedby={diff.answer ? 'unknowns-answer-diff' : undefined}
+      <AnswerField
+        size="review"
+        label={t(subject === 'run' ? 'resultLabel' : 'answerLabel')}
         placeholder={t(subject === 'run' ? 'resultPlaceholder' : 'answerPlaceholder')}
+        describedBy={diff.answer ? 'unknowns-answer-diff' : undefined}
         value={answer}
         disabled={elsewhere !== null}
-        onChange={(event) => onAnswerChange(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' || event.shiftKey || isImeComposing(event)) return;
-          event.preventDefault();
-          submit();
-        }}
-        className="min-h-19 w-full resize-y rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-overlay-1)] px-3 py-2.5 text-body leading-body text-[color:var(--color-text-primary)] placeholder:text-[color:var(--color-text-quaternary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] disabled:cursor-not-allowed disabled:opacity-55"
+        canSend={ready}
+        focusOnMount={focusOnMount}
+        onChange={onAnswerChange}
+        onSend={submit}
       />
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {(blockedReason && unblock) || elsewhere ? null : (
           <Button
             type="submit"
             size="sm"
+            className="gap-2.5"
             data-testid="unknowns-record-answer"
             disabled={!ready}
+            aria-keyshortcuts={answerSendKey().aria}
             aria-describedby={blockedReason ? 'unknowns-answer-blocked' : undefined}
           >
             {t(subject === 'run' ? 'resultAction' : 'answerAction')}
+            <KeyMark>{answerSendKey().mark}</KeyMark>
           </Button>
         )}
         {blockedReason && !unblock ? (

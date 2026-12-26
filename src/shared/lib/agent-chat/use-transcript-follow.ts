@@ -37,7 +37,7 @@ export function useTranscriptFollow({
   scrollerRef: RefObject<HTMLElement | null>;
   contentRef: RefObject<HTMLElement | null>;
   reducedMotion: boolean;
-}): { jumpVisible: boolean; follow: () => void; restore: () => void; keepPlace: (changedPx: number) => void } {
+}): { jumpVisible: boolean; follow: () => void; restore: () => void; stay: () => void; keepPlace: (changedPx: number) => void } {
   const stateRef = useRef<FollowState>(FOLLOWING);
   const restoreRef = useRef(true);
   const reducedMotionRef = useRef(reducedMotion);
@@ -46,6 +46,7 @@ export function useTranscriptFollow({
   }, [reducedMotion]);
   const [jumpVisible, setJumpVisible] = useState(false);
   const resumeRef = useRef<(() => void) | null>(null);
+  const stayRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -53,6 +54,8 @@ export function useTranscriptFollow({
     if (!scroller || !content) return;
     let lastStepAt = 0;
     let holding = false;
+    /** A pointer is down in the box: its bar or a selection may be drawn up. */
+    let isPressed = false;
     let jumpShown = false;
     let lastClientHeight = scroller.clientHeight;
     // A wheel scrolls what the screen shows, two frames behind the layout: it can stop at the end that was.
@@ -89,7 +92,11 @@ export function useTranscriptFollow({
     const look = (box: ScrollBox, grownPx = 0) => {
       // A box that is not drawn stands at 0, and the line the reader left it on is still to come back to.
       if (box.clientHeight === 0) return;
-      stateRef.current = afterScroll(stateRef.current, box, { grownPx, tallerPx: box.clientHeight - lastClientHeight });
+      const changedPx = box.clientHeight - lastClientHeight;
+      // WebKit clamps between two changes of one drawing, against a height the box never keeps, so the change does not
+      // say how far that went. With no pointer down none of it is a drag.
+      const tallerPx = changedPx !== 0 && !isPressed ? Infinity : changedPx;
+      stateRef.current = afterScroll(stateRef.current, box, { grownPx, tallerPx });
     };
     const halt = () => {
       loop.cancel();
@@ -177,6 +184,12 @@ export function useTranscriptFollow({
       event.target?.addEventListener('touchend', onTouchEnd, { once: true, passive: true });
       event.target?.addEventListener('touchcancel', onTouchEnd, { once: true, passive: true });
     };
+    const onPointerDown = () => {
+      isPressed = true;
+    };
+    const onPointerLeft = () => {
+      isPressed = false;
+    };
     const observer = new ResizeObserver(() => {
       const box = read();
       // Shorter rows moved the end up, and the box with it. Seen here, before the next text pushes the end
@@ -199,6 +212,9 @@ export function useTranscriptFollow({
     removals.observe(content, { childList: true, subtree: true });
     observer.observe(content);
     observer.observe(scroller);
+    scroller.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerup', onPointerLeft, { passive: true });
+    window.addEventListener('pointercancel', onPointerLeft, { passive: true });
     scroller.addEventListener('scroll', onScroll, { passive: true });
     scroller.addEventListener('wheel', onWheel, { passive: false });
     scroller.addEventListener('keydown', onKeyDown);
@@ -206,6 +222,7 @@ export function useTranscriptFollow({
     scroller.addEventListener('touchstart', onTouchStart, { passive: true });
     scroller.addEventListener('touchend', onTouchEnd, { passive: true });
     scroller.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    stayRef.current = stopForIntent;
     resumeRef.current = () => {
       const box = read();
       stateRef.current = resumeFollowing(stateRef.current, box);
@@ -217,6 +234,9 @@ export function useTranscriptFollow({
       drawing.stop();
       observer.disconnect();
       removals.disconnect();
+      scroller.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerLeft);
+      window.removeEventListener('pointercancel', onPointerLeft);
       scroller.removeEventListener('scroll', onScroll);
       scroller.removeEventListener('wheel', onWheel);
       scroller.removeEventListener('keydown', onKeyDown);
@@ -225,6 +245,7 @@ export function useTranscriptFollow({
       scroller.removeEventListener('touchend', onTouchEnd);
       scroller.removeEventListener('touchcancel', onTouchEnd);
       resumeRef.current = null;
+      stayRef.current = null;
     };
   }, [contentRef, scrollerRef]);
 
@@ -235,6 +256,10 @@ export function useTranscriptFollow({
     restoreRef.current = true;
     resumeRef.current?.();
   }, []);
+  /** What the person pressed stays where it is, though it stood at the end. */
+  const stay = useCallback(() => {
+    stayRef.current?.();
+  }, []);
   /** Content above the reader changed height by `changedPx`; what they look at stays where it was. */
   const keepPlace = useCallback((changedPx: number) => {
     const scroller = scrollerRef.current;
@@ -242,5 +267,5 @@ export function useTranscriptFollow({
     scroller.scrollTop += changedPx;
     stateRef.current = afterWrite(stateRef.current, scroller.scrollTop);
   }, [scrollerRef]);
-  return { jumpVisible, follow, restore, keepPlace };
+  return { jumpVisible, follow, restore, stay, keepPlace };
 }

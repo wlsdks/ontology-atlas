@@ -41,6 +41,12 @@ impl Log {
         }
     }
 
+    /// Whoever is behind is told the present instead.
+    pub(super) fn forget(&mut self) {
+        self.kept.clear();
+        self.kept_bytes = 0;
+    }
+
     #[cfg(test)]
     pub(super) fn kept_bytes(&self) -> usize {
         self.kept_bytes

@@ -96,7 +96,7 @@ test('a citation in the chat beside the map opens over the map, and its source o
   const popover = page.getByTestId('wiki-citation-popover');
   await expect(citedLine(page)).toHaveText('Money goes back within three days.');
   // Nothing of the map or the dock stands over it.
-  expect(await popover.evaluate((panel) => {
+  await expect.poll(() => popover.evaluate((panel) => {
     const box = panel.getBoundingClientRect();
     return panel.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 12));
   })).toBe(true);

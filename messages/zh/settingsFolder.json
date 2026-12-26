@@ -24,6 +24,7 @@
   "documentsCtaStatic": "开始使用",
   "recentForget": "从列表中移除",
   "recentForgetArmed": "再按一次以移除，并删除智能体撤销记录",
+  "recentForgetArmedWithChats": "再按一次以移除，并删除智能体撤销记录和过往对话列表",
   "recentForgetMapsStay": "{names} 的地图会留在列表中，但重启 Atlas 后，在您重新选择代码文件夹之前无法读取其代码。",
   "recentForgetCodeToo": "重启 Atlas 后，将无法再读取 {names} 中的代码。列表中没有其他地图使用这些代码。",
   "recentForgetChecking": "正在检查会一并失去什么…",

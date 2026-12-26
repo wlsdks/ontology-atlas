@@ -63,6 +63,41 @@ pub(crate) struct FixBrief<'a> {
     pub(crate) worktree: &'a str,
     pub(crate) branch: &'a str,
     pub(crate) install: Install,
+    pub(crate) commands: CommandsHere,
+}
+
+/// How an agent runs the commands of a fix here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommandsHere {
+    /// The agent's own holds them, and closes Git's folders.
+    InASandbox,
+    /// No run proved a sandbox on this system, so the person is asked before each.
+    EachAsks,
+}
+
+impl CommandsHere {
+    /// Only macOS: Claude's sandbox does not run on Windows and needs bubblewrap on Linux, where a run that
+    /// requires one would not begin.
+    pub const PROVEN: Self = if cfg!(target_os = "macos") {
+        Self::InASandbox
+    } else {
+        Self::EachAsks
+    };
+
+    const fn told(self) -> &'static str {
+        match self {
+            Self::InASandbox => {
+                "Run commands, the install, tests and lint included, with your own shell from this \
+                 worktree, and use no network. Do not commit: Git's folders are closed to you, and"
+            }
+            Self::EachAsks => {
+                "Run commands, the install, tests and lint included, with your own shell from this \
+                 worktree, and use no network. No sandbox holds them on this system, so the person \
+                 is asked before each: run few, and one at a time. Do not commit and write in no \
+                 folder of Git's, which nothing closes here:"
+            }
+        }
+    }
 }
 
 /// What the checking conversation is told.
@@ -114,8 +149,10 @@ pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
         worktree,
         branch,
         install,
+        commands,
     } = brief;
     let install = install.told();
+    let commands = commands.told();
     let place = title(place);
     let (folder, worktree, branch) = (code(folder), code(worktree), code(branch));
     let mut text = format!(
@@ -149,8 +186,7 @@ pub(crate) fn fix(brief: &FixBrief<'_>) -> String {
          When your turn ends Atlas recounts the files you changed. The fix counts only when these \
          workarounds are gone, the change adds none, and a separate conversation finds that your \
          check fails on the old commit and passes on yours.\n\n\
-         Run commands, the install, tests and lint included, with your own shell from this \
-         worktree, and use no network. Do not commit: Git's folders are closed to you, and Atlas \
+         {commands} Atlas \
          commits what you changed on {branch} when your turn ends. Do not push, pull, merge, \
          fetch or use `gh`: bringing the fix into the main branch is the person's choice.\n"
     );
@@ -279,6 +315,7 @@ mod tests {
             worktree: WORKTREE,
             branch: BRANCH,
             install: PNPM,
+            commands: CommandsHere::InASandbox,
         });
         for line in 1..=3 {
             assert!(
@@ -294,6 +331,26 @@ mod tests {
         assert!(text.contains("run `pnpm install --frozen-lockfile --offline` in it"));
         assert!(text.contains("with your own shell from this worktree"));
         assert!(text.contains("Do not commit: Git's folders are closed to you"));
+    }
+
+    #[test]
+    fn the_brief_says_what_holds_the_commands_of_a_fix_here() {
+        let told = |commands| {
+            fix(&FixBrief {
+                place: "Map",
+                folder: "src/map",
+                shape: "focusLater",
+                findings: &[finding(1)],
+                worktree: WORKTREE,
+                branch: "atlas/fix-a",
+                install: PNPM,
+                commands,
+            })
+        };
+        let closed = "Git's folders are closed to you";
+        assert!(told(CommandsHere::InASandbox).contains(closed));
+        let asked = told(CommandsHere::EachAsks);
+        assert!(asked.contains("the person is asked before each") && !asked.contains(closed));
     }
 
     #[test]
@@ -320,6 +377,7 @@ mod tests {
             worktree: WORKTREE,
             branch: BRANCH,
             install: PNPM,
+            commands: CommandsHere::InASandbox,
         });
         assert!(text.contains("Canvas.tsx:30`"));
         assert!(!text.contains("Canvas.tsx:31`"));

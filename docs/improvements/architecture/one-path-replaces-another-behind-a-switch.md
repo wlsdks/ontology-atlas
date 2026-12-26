@@ -1,13 +1,16 @@
 ---
 title: "A new path stands beside the old one until a switch moves each agent over"
 doc_type: improvement
-status: current
+status: historical
 area: architecture
 date: 2026-12-25
 result: "not measured; the new path can be turned on and back for one agent program at a time, and is off for all"
 ---
 
 # A new path stands beside the old one until a switch moves each agent over
+
+**No longer in use.** On 2026-12-26 Atlas dropped the agent protocol this was built on, before the new path was on for
+anyone, and deleted it ([migration.md](../../architecture/migration.md), S16).
 
 ## The problem
 

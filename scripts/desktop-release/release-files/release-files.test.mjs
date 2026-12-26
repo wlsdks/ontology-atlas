@@ -449,13 +449,13 @@ test("preparing first asks what the release's admission would refuse, and starts
   const prepare = (env) => command("prepare-release.mjs", ["--ref=release/v9.8.7"], answers, env);
   const passed = prepare({}).calls;
   const firstStart = passed.findIndex((line) => line.startsWith("workflow run"));
-  for (const check of ["pnpm download:release-facts:check", "pnpm acp:registry:check"]) {
-    assert.ok(passed.indexOf(check) > -1 && passed.indexOf(check) < firstStart, check);
-    const refused = prepare({ STAND_IN_FAILS: check.slice("pnpm ".length) });
-    assert.equal(refused.status, 1);
-    assert.match(refused.stderr, new RegExp(`${check} failed`));
-    assert.ok(!refused.calls.some((line) => line.startsWith("workflow run")));
-  }
+  const check = "download:release-facts:check";
+  const askedAt = passed.indexOf(`pnpm ${check}`);
+  assert.ok(askedAt > -1 && askedAt < firstStart);
+  const refused = prepare({ STAND_IN_FAILS: check });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, new RegExp(`pnpm ${check} failed`));
+  assert.ok(!refused.calls.some((line) => line.startsWith("workflow run")));
   // The checks read this checkout, so another commit's files would answer for the branch.
   const elsewhere = prepare({ STAND_IN_TREE: "d".repeat(40) });
   assert.equal(elsewhere.status, 1);

@@ -39,7 +39,7 @@ export function buildFromCodePrompt(
     '',
     `Read the code and docs through this server's \`analyze_repo_structure\` and your own file read and`,
     `search tools, always with an absolute path inside ${readInside}. A read-only command on named files`,
-    `inside it (\`ls\`, \`find\`, \`cat\`, \`head\`, \`git log\`) runs too; search text with your search tool, not`,
+    `inside it (\`ls\`, \`find\`, \`cat\`, \`head\`) runs too; search text with your search tool, not`,
     '`grep -r`. Any other command, or a path outside it, stops the run until I allow it, and I may not be watching.',
     ...replyLanguageLines(locale),
     '',

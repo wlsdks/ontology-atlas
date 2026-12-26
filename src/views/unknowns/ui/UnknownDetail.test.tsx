@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { IntlProvider } from 'use-intl';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { RecordedUnknown } from '@/shared/lib/vault-folder/native-vault/tauri-recorded-unknowns';
 import enMessages from '../../../../messages/en.json';
@@ -41,6 +41,18 @@ function renderDetail(props: Partial<ComponentProps<typeof UnknownDetail>> = {},
 }
 
 describe('UnknownDetail', () => {
+  it('sends an answer with the command key and Enter, and never with Enter alone', () => {
+    const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    onTestFinished(() => platform.mockRestore());
+    const { onAnswer } = renderDetail({ answer: 'Yes, a credit note first.' });
+    const field = screen.getByLabelText('Your answer');
+    expect(fireEvent.keyDown(field, { key: 'Enter' }), 'Enter breaks the line').toBe(true);
+    expect(onAnswer).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: 'Enter', metaKey: true });
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('unknowns-record-answer')).toHaveAttribute('aria-keyshortcuts', 'Meta+Enter');
+  });
+
   it('keeps the typed answer but holds the press, and says why, while the agent works', () => {
     const { onAnswer } = renderDetail({ answer: 'Yes, a credit note first.', answerBlockedReason: 'The agent is still working.' });
     expect(screen.getByLabelText('Your answer')).toHaveValue('Yes, a credit note first.');

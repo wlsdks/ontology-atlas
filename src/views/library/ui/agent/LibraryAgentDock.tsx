@@ -54,6 +54,9 @@ export function LibraryAgentDock({
   onTurnStopChange,
   onTurnWorkChange,
   turnReadOnly,
+  asksEachWrite,
+  turnAsksEachWrite,
+  isOutsidePlace,
   turnOutlivesScreen,
   onFileAnswer = null,
   filingAnswer = false,
@@ -103,6 +106,9 @@ export function LibraryAgentDock({
   onTurnStopChange?: AcpChatPanelProps["onTurnStopChange"];
   onTurnWorkChange?: AcpChatPanelProps["onTurnWorkChange"];
   turnReadOnly?: AcpChatPanelProps["turnReadOnly"];
+  asksEachWrite?: AcpChatPanelProps["asksEachWrite"];
+  turnAsksEachWrite?: AcpChatPanelProps["turnAsksEachWrite"];
+  isOutsidePlace?: AcpChatPanelProps["isOutsidePlace"];
   turnOutlivesScreen?: AcpChatPanelProps["turnOutlivesScreen"];
   /**
    * The page owns the width: `useChatWidth` keeps the in-flight drag locally, so a second copy lags.
@@ -307,6 +313,9 @@ export function LibraryAgentDock({
     onTurnStopChange,
     onTurnWorkChange,
     turnReadOnly,
+    asksEachWrite,
+    turnAsksEachWrite,
+    isOutsidePlace,
     turnOutlivesScreen,
     knownSlugs,
     noticeActions,

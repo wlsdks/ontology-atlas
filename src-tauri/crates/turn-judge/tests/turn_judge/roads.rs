@@ -6,7 +6,7 @@ use turn_judge::{
     ReadIn, Review, Verdict, judge, turns_on,
 };
 
-use crate::support::{KNOWN, allowed, applies, arguments, asking, atlas_write, mandate, placed};
+use crate::support::{KNOWN, allowed, applies, arguments, atlas_write, mandate, placed};
 
 struct Roads {
     hosted: Option<Allowed>,
@@ -90,7 +90,7 @@ fn a_read_of_the_map_turns_on_no_fact() {
         arguments: &given,
     };
     for call in [Call::Hosted(hosted), Call::BuiltIn(built_in)] {
-        let request = asking(call);
+        let request = call;
         assert_eq!(turns_on(&mandate(), &request, &JudgeFacts::UNREAD), None);
         let verdict = judge(Some(&mandate()), &request, &JudgeFacts::UNREAD);
         assert!(matches!(verdict, Verdict::Allow(_)));

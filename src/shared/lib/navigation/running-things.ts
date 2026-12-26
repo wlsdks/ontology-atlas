@@ -8,9 +8,11 @@ export interface RunningThings {
   readonly terminals: number;
   readonly chats: number;
   readonly notKept: number;
+  /** Those of the open terminals in which an agent was started and not left; it may be at work or done. */
+  readonly agents: number;
 }
 
-const NOTHING: RunningThings = { terminals: 0, chats: 0, notKept: 0 };
+const NOTHING: RunningThings = { terminals: 0, chats: 0, notKept: 0, agents: 0 };
 let running = NOTHING;
 const listeners = new Set<() => void>();
 const readers = new Set<() => Promise<void>>();

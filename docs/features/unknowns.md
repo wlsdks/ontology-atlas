@@ -110,7 +110,9 @@ lines, the agent and three bins stood here.
 - **The detail** shows the selected line's state (and whether the last turn
   wrote it), the line, its concept and domain with **Show on the map** and
   **Open the document**, then what moves it on. A question or a run line
-  takes the answer, with its button directly under the field, and once
+  takes the answer, with its button directly under the field. Enter breaks the
+  line, Esc leaves the field, and only Command+Enter (Ctrl+Enter on Linux and
+  Windows) or the button sends, as on Needs you. Once
   something is typed what the agent is asked to write:
   the line struck from the uncertainty section, the answer as typed followed
   by "(a person's answer, DATE)" or "(a person's run, DATE)", and, when it is

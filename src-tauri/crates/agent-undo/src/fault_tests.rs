@@ -500,7 +500,7 @@ fn a_quit_during_a_turn_keeps_the_undo_of_its_last_write() {
         .close_group(CONVERSATION, &turn, false, AgentWindow::Unknown)
         .unwrap();
     place.second_write();
-    UndoStore::end_open_turns(&place.stores, |_| false).unwrap();
+    UndoStore::end_open_turns(&place.stores).unwrap();
 
     let store = place.relaunched();
     assert_eq!(store.changes(CONVERSATION).unwrap().groups.len(), 2);

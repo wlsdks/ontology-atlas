@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, installDesktopRailRuntime, storefrontSampleFiles } from '../desktop-rail-arrival-harness';
 import { openMapOnApp, READY_AGENT } from '../map/open-map-on-app';
+import { MAP_CHAT_DOOR } from '../map-chat-door';
 
 /** What a person typed in the map's chat against the request that Ask writes there. */
 
@@ -42,7 +43,7 @@ async function openChat(page: Page) {
   await expect(async () => {
     if (await composer(page).isVisible()) return;
     await page.keyboard.press('Escape');
-    await page.getByTestId('topology-vault-agent-toggle').click({ timeout: 1000 });
+    await page.getByTestId(MAP_CHAT_DOOR).click({ timeout: 1000 });
   }).toPass();
   await expect(composer(page)).toBeVisible();
 }
@@ -96,6 +97,8 @@ test('words added to a request outlive the screen and the folder, and the reques
 
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Wiki', exact: true }).click();
   await expect(page).toHaveURL(/\/library\//);
+  // The address changes before the screen, and a press on Map until then never leaves it.
+  await expect(page.getByTestId('topology-concept-search')).toHaveCount(0);
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
   // The chat was left open, so it opens again by itself.
   await expect(composer(page)).toHaveValue(ADDED);

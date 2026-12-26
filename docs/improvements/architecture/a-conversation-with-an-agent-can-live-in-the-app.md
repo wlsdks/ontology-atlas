@@ -1,13 +1,16 @@
 ---
 title: "A conversation with an agent can live in the app and not in the page"
 doc_type: improvement
-status: current
+status: historical
 area: agents
 date: 2026-12-25
 result: "not measured in time; a reload keeps the conversation and its open question. Off by default"
 ---
 
 # A conversation with an agent can live in the app and not in the page
+
+**No longer in use.** On 2026-12-26 Atlas dropped the agent protocol this was built on, before the new path was on for
+anyone, and deleted it ([migration.md](../../architecture/migration.md), S16).
 
 ## The problem
 

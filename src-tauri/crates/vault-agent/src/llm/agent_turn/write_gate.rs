@@ -5,9 +5,9 @@
 use std::time::Duration;
 
 use turn_judge::{
-    AgentRuns, Arguments, Asked, Asking, Because, BuiltInCall, Call, Fact, JudgeFacts, Known,
-    ListedAs, Mandate, Narrowing, Question, Request, StartedBy, TurnId, TurnStart, TurnTools, Undo,
-    Verdict, Work, judge, turns_on,
+    AgentRuns, Arguments, Asking, Because, BuiltInCall, Call, Fact, JudgeFacts, Known, ListedAs,
+    Mandate, Narrowing, StartedBy, TurnId, TurnStart, TurnTools, Undo, Verdict, Work, judge,
+    turns_on,
 };
 
 use super::notice::failure_code;
@@ -106,26 +106,22 @@ impl<'a> WriteGate<'a> {
         &mut self,
         mut mandate: Mandate,
         call: BuiltInCall<'_>,
-        asked: Asked<'_>,
         tell: &mut Tell<'_>,
     ) -> Option<Verdict> {
         // A preview applies whatever the setting is: never.
         if !call.is_a_preview() {
             self.obey_the_setting(&mut mandate, tell)?;
         }
-        let request = Request {
-            question: Question::OfItsOwnTurn(asked),
-            call: Call::BuiltIn(call),
-        };
+        let judged = Call::BuiltIn(call);
         let mut facts = JudgeFacts {
             agent_runs: Known::Yes(AgentRuns::InTheVault),
             undo: Known::Yes(self.undo.as_ref().map_or(Undo::NotReady, |_| Undo::Ready)),
             ..JudgeFacts::UNREAD
         };
-        if let Some(Fact::Copies(files)) = turns_on(&mandate, &request, &facts) {
+        if let Some(Fact::Copies(files)) = turns_on(&mandate, &judged, &facts) {
             facts.copies = Known::Yes(self.folder_side.copies_of(self.vault_path, &files));
         }
-        let verdict = judge(Some(&mandate), &request, &facts);
+        let verdict = judge(Some(&mandate), &judged, &facts);
         let (Verdict::Allow(proof), Some(record)) = (&verdict, self.undo.as_mut()) else {
             return Some(verdict);
         };
@@ -137,7 +133,7 @@ impl<'a> WriteGate<'a> {
             return Some(verdict);
         }
         self.landed();
-        Some(judge(Some(&mandate), &request, &facts))
+        Some(judge(Some(&mandate), &judged, &facts))
     }
 }
 
@@ -175,22 +171,14 @@ impl Gate for WriteGate<'_> {
             },
             arguments: &arguments,
         };
-        let asked = Asked {
-            id: question.call_id,
-            shown: &shown,
-        };
         if question.gate == ToolGate::Read {
-            let request = Request {
-                question: Question::OfItsOwnTurn(asked),
-                call: Call::BuiltIn(call),
-            };
-            let verdict = judge(Some(&mandate), &request, &JudgeFacts::UNREAD);
+            let verdict = judge(Some(&mandate), &Call::BuiltIn(call), &JudgeFacts::UNREAD);
             return Some(GateAnswer::Read {
                 send: matches!(verdict, Verdict::Allow(_)),
             });
         }
         let may_preview = question.previews && call.may_preview(&mandate);
-        let verdict = self.write_verdict(mandate, call, asked, tell)?;
+        let verdict = self.write_verdict(mandate, call, tell)?;
         if let Some(because) = waits_because(&verdict) {
             tell(AgentTurnEventBody::WriteWaits {
                 call_id: question.call_id.to_string(),

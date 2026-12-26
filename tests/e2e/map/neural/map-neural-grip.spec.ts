@@ -14,6 +14,7 @@ import { panGains } from "../../gesture-kit/hand-gains";
 import { MAP_AXES, readAtlasMapPose } from "../../gesture-kit/map-pose";
 import { findZone } from "../../gesture-kit/press-points";
 import { changeOver } from "../../gesture-kit/run-relations";
+import { MAP_CHAT_DOOR, openMapWidth } from "../../map-chat-door";
 
 /**
  * Over the dome a drag turns it; on the black ground outside a drag pans the map. Turning and
@@ -132,16 +133,18 @@ test("Neural: a mouse turns the dome where the cursor offers to grab and pans th
 
 // Every other size change, at the fit, at a pan's limit and under reduced motion, is judged in
 // `src/widgets/ontology-map/ui/neural-motion/window.test.tsx`; here the page's own panel and chat do it.
-test("Neural: zoomed in, turned and the panel closed, the agent chat leaves the map where it stands", async ({ page }) => {
+test("Neural: zoomed in, turned and the panel closed, the agent chat keeps the map in the middle of its room and turns or sizes nothing", async ({ page }) => {
   test.setTimeout(120_000);
   const stage = await selectedStage(page, 2);
   await stage.play(dragTrace(await findZone(stage, CANVAS, "grab"), [{ x: 360, y: 0 }], PRESS_HOLD_RELEASE));
   await closePanel(stage);
-  const canvasWidth = async () => (await page.locator(CANVAS).boundingBox())!.width;
-  const before = await canvasWidth();
-  await page.getByTestId("topology-vault-agent-toggle").click();
-  const opening = await stage.drawUntil("the chat narrows the map", async () => (await canvasWidth()) < before - 300);
-  expect(holdsStill(joinRecordings([opening, await stage.record(async () => {})]), MAP_AXES), "the chat opened").toEqual([]);
+  const before = await openMapWidth(page);
+  await page.getByTestId(MAP_CHAT_DOOR).click();
+  const opening = await stage.drawUntil("the chat narrows the map", async () => (await openMapWidth(page)) < before - 300);
+  const opened = joinRecordings([opening, await stage.record(async () => {})]);
+  expect(holdsStill(opened, MAP_AXES.filter((axis) => axis !== "x")), "the chat opened").toEqual([]);
+  const first = opened.frames[0]!.pose, last = opened.frames.at(-1)!.pose;
+  expect(Math.abs((last.x - first.x) * last.scale - (before - await openMapWidth(page)) / 2), "the map keeps the middle of the room it has").toBeLessThan(2);
 });
 
 test("Neural: turned with a concept selected, a slow drag of the window's edge keeps the concept clear of its panel on every frame and frames the map anew once", async ({ page }) => {

@@ -115,7 +115,7 @@ pub use raw_source_read::{
 };
 pub use real_paths::{
     has_no_git_entry, is_repository_top_of, is_same_folder, is_within, is_within_folding_case,
-    real_path, recorded_home_folder, remove_empty_folder,
+    real_path, recorded_home_folder, remove_empty_folder, segments_below, where_it_leads,
 };
 pub use repository_file_read::{RepositoryFile, RepositoryFileRefusal};
 pub use scan_root::{ScanRootRefused, ScanRoots, SourceRoot};

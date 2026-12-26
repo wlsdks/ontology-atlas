@@ -1,13 +1,16 @@
 ---
 title: "A stop passes everything that waits in a conversation"
 doc_type: improvement
-status: current
+status: historical
 area: agents
 date: 2026-12-25
 result: "not measured in time; reviews found 12 faults and then 6, and 10,001 random plays sent no Allow that should not have gone"
 ---
 
 # A stop passes everything that waits in a conversation
+
+**No longer in use.** On 2026-12-26 Atlas dropped the agent protocol this was built on, before the new path was on for
+anyone, and deleted it ([migration.md](../../architecture/migration.md), S16).
 
 ## The problem
 

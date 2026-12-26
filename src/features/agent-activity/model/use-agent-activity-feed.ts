@@ -83,7 +83,10 @@ export interface AgentActivityFeed {
   /** The reference time the screen computes "N minutes ago" from, so render never calls `Date.now()`. */
   nowMs: number;
   writing: boolean;
+  /** The work the status speaks of. */
   work: AgentWorkProjection;
+  /** The work the inbox lists, this app's own talk included. */
+  inboxWork: AgentWorkProjection;
   lastAt: number | null;
   /** The product name of the agent that identified itself in the last work; the raw id stays in `work.rawAgentName`. Null when unknown. */
   agentName: string | null;
@@ -107,7 +110,8 @@ export interface AgentActivityFeed {
   markReadUpTo: (at: number) => void;
 }
 
-export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null): AgentActivityFeed {
+/** `isOwnToldElsewhere`: the status leaves `liveWork` out and speaks of what the folder's files tell. */
+export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null, isOwnToldElsewhere = false): AgentActivityFeed {
   const { agentActivityLog, agentActivityStatus, agentWork, manifest, status } = useLocalVaultState('agentActivityLog', 'agentActivityStatus', 'agentWork', 'manifest', 'status');
   const locale = useLocale();
   const statusEnabled = useAgentActivityStatusEnabled();
@@ -130,9 +134,13 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
     () => deriveAgentWorkSessions(activityEntriesOf(agentActivityLog), nowMs),
     [agentActivityLog, nowMs],
   );
-  const work = useMemo(
+  const inboxWork = useMemo(
     () => deriveAgentWorkProjection(agentActivityStatus, sessions, nowMs, liveWork),
     [agentActivityStatus, liveWork, sessions, nowMs],
+  );
+  const work = useMemo(
+    () => (isOwnToldElsewhere && liveWork ? deriveAgentWorkProjection(agentActivityStatus, sessions, nowMs) : inboxWork),
+    [agentActivityStatus, inboxWork, isOwnToldElsewhere, liveWork, sessions, nowMs],
   );
   const last = sessions.at(-1) ?? null;
   const busy = Boolean(activeSession(sessions));
@@ -266,6 +274,7 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null)
     nowMs,
     writing: work.mode === 'live',
     work,
+    inboxWork,
     lastAt,
     agentName: work.agentName,
     lastNode,

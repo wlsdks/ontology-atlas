@@ -71,7 +71,7 @@ members = [
   "crates/test-acts",
   "crates/test-git-settings",
   "crates/agent-programs",
-  "crates/agent-protocol",
+  "crates/agent-talk",
   "crates/turn-engine",
   "crates/turn-judge",
   "crates/terminal-host",
@@ -192,20 +192,21 @@ ts-rs = "12.0.1"
 # The synthetic tokenizer the encoder tests write is a WordLevel one; the app reads only Unigram.
 tokenizers = { version = "=1.0.0", default-features = false, features = ["wordlevel"] }
 test-folder = { path = "crates/test-folder", features = ["one-build"] }
-# Conversations whose programs a test speaks for, and no keychain. No build that ships has them
+# No keychain, and a session with no program behind it. No build that ships has them
 # (`crates/agent-setup/src/isolation/keychain.rs`).
 agent-setup = { path = "crates/agent-setup", features = ["test-hooks"] }
 agent-hosting = { path = "crates/agent-hosting", features = ["test-hooks"] }
 workarounds = { path = "crates/workarounds", features = ["test-hooks"] }
 test-git-settings = { path = "crates/test-git-settings" }
-# No test names the next seven. Cargo gives a library the features its selected crates ask for, so each
+# The server the app brings, for the first map built in a panel's conversation.
+mcp-server = { path = "crates/mcp-server", features = ["test-hooks"] }
+# No test names the next six. Cargo gives a library the features its selected crates ask for, so each
 # selection that asked for one more had a build of the whole app of its own. With these the app's tests
 # ask for all of them, and there is one build (`docs/improvements/checks/one-build-of-the-app.md`).
 flate2 = "1"
 once_cell = "1"
 icu_collator = { version = "=2.4.1", default-features = false, features = ["compiled_data"] }
 icu_provider = { version = "=2.4.0", default-features = false, features = ["sync"] }
-agent-protocol = { path = "crates/agent-protocol", features = ["test-hooks"] }
 hardened-git = { path = "crates/hardened-git", features = ["test-hooks"] }
 vault-index = { path = "crates/vault-index", features = ["test-hooks"] }
 tokio = { version = "1.53.3", features = ["test-util"] }
@@ -311,11 +312,12 @@ command-pool = { path = "crates/command-pool" }
 atlas-contract = { path = "crates/atlas-contract" }
 # Every listing, signal and measure of this computer's processes.
 machine-calls = { path = "crates/machine-calls" }
-# Whether what an agent asks for goes without the person.
-turn-judge = { path = "crates/turn-judge" }
-# What the check of a document tells the conversation (`src/lib.rs`).
+# The conversation of a started task, which the page draws (`src/compositions/task_asks`).
 turn-engine = { path = "crates/turn-engine" }
-agent-protocol = { path = "crates/agent-protocol" }
+agent-programs = { path = "crates/agent-programs" }
+agent-talk = { path = "crates/agent-talk" }
+# What a call of a panel's agent may do (`src/compositions/task_asks/panel_judge.rs`).
+turn-judge = { path = "crates/turn-judge" }
 # The one owner of which processes run, for everything that shows them.
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate
 # whose dependencies are all linked here; no new third-party crate.
@@ -326,6 +328,8 @@ agent-accounts = { path = "crates/agent-accounts" }
 # What a person starts from a sentence: a folder and a branch with an agent in them
 # (`src/app_shell/started_work.rs`). A workspace crate whose dependencies are all linked here.
 started-work = { path = "crates/started-work" }
+# The conversations an earlier Atlas held through the adapter: `compositions/task_asks` lists them.
+session-reading = { path = "crates/session-reading" }
 task-changes = { path = "crates/task-changes" }
 # What the app asks a language model, the log of it and the keys: `lib.rs` lends the updater its GET.
 model-calls = { path = "crates/model-calls" }
@@ -429,7 +433,8 @@ tauri-plugin-notification = "2.8.1"
 # system's rewriting of typed text is turned off through `NSUserDefaults` with `NSNumber` values (`NSValue`). The
 # menu-bar item's spoken name and its times come from `NSStatusItem`, `NSAccessibility` and
 # `NSDateFormatter`, which tray-icon and tao link already, and the line under it from `NSPopover`,
-# `NSViewController` and `NSTextField`, three more features. The native file panels come from `rfd`,
+# `NSViewController` and `NSTextField`, three more features. The panel under the item is drawn with the
+# views, colours, fonts and events of the same crate. The native file panels come from `rfd`,
 # which enables its own AppKit panel features.
 [target.'cfg(target_os = "macos")'.dependencies]
 # Who waits, and the watch that keeps it true, for the menu bar.
@@ -437,12 +442,14 @@ control-tower = { path = "crates/control-tower" }
 tower-watch = { path = "crates/tower-watch" }
 # Holds the menu-bar item's one line until the main thread closes it; objc2-core-foundation links it already.
 dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
+# What a timer or a watch of AppKit calls, for the panel under the menu-bar item; objc2-app-kit links it already.
+block2 = "0.6"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityProtocols", "NSPopover", "NSViewController", "NSTextField"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityConstants", "NSAccessibilityProtocols", "NSPopover", "NSViewController", "NSTextField", "NSPanel", "NSGlassEffectView", "NSVisualEffectView", "NSScrollView", "NSScroller", "NSTrackingArea", "NSEvent", "NSApplication", "NSWorkspace", "NSScreen", "NSAppearance", "NSColor", "NSFont", "NSFontDescriptor", "NSBezierPath", "NSImage", "NSAttributedString", "NSStringDrawing", "NSGraphics", "objc2-core-foundation"] }
 # Where the windows on the screen stand (`CGWindowListCopyWindowInfo`); tao and wry already link both.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGWindow"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop", "NSError", "NSAppleEventManager", "NSAppleEventDescriptor", "objc2-core-services"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSAttributedString", "NSData", "NSEnumerator", "NSNotification", "NSOperation", "NSTimer", "NSString", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop", "NSError", "NSAppleEventManager", "NSAppleEventDescriptor", "objc2-core-services"] }
 # Opening Atlas as the person logs in (`SMAppService`), which macOS keeps in its own list.
 objc2-service-management = { version = "0.3", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"] }
 # The clock of the terminal's own tests, for the one build named under `[dev-dependencies]`.

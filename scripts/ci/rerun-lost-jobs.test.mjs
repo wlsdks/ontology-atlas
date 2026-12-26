@@ -3,10 +3,10 @@ import { test } from "node:test";
 
 import { isOutdated, lostJobs } from "./rerun-lost-jobs.mjs";
 
-const shard = (conclusion) => ({ name: `Browser suite (macOS ${conclusion})`, conclusion });
+const shard = (conclusion) => ({ name: `Browser suite (${conclusion})`, conclusion });
 
 test("a failed first attempt with a job GitHub cancelled reruns that job", () => {
-  assert.deepEqual(lostJobs({ conclusion: "failure", runAttempt: 1 }, [shard("success"), shard("cancelled")]), ["Browser suite (macOS cancelled)"]);
+  assert.deepEqual(lostJobs({ conclusion: "failure", runAttempt: 1 }, [shard("success"), shard("cancelled")]), ["Browser suite (cancelled)"]);
 });
 
 test("a run that failed only on a red job is not rerun", () => {

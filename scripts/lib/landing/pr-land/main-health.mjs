@@ -19,13 +19,6 @@ export const MAIN_RUN_CHECKS = [
     idle: 'a screen defect merged since then is unknown, and a stable release cannot publish without a green whole run on its commit',
   },
   {
-    workflow: 'acp-registry.yml',
-    events: [MAIN_EVENT],
-    name: 'post-merge ACP registry check',
-    red: 'an agent adapter moved upstream, and release admission refuses it until the registry is refreshed and reviewed (`pnpm acp:registry:check` names what moved)',
-    idle: 'an adapter that moved upstream since then is unknown until release admission',
-  },
-  {
     // It covers every merge since the last green one, or reuses the verdict of a run on the same tree.
     workflow: 'checks.yml',
     events: [MAIN_EVENT],

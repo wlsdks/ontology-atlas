@@ -19,10 +19,11 @@ const NOTHING_CHANGED = { added: 0, removed: 0 };
 /** The rows drawn in `body`, from the top; each stands at a line, a fold at its first. */
 const rowsIn = (body: HTMLElement) => [...body.querySelectorAll<HTMLElement>('[data-line]')];
 
-/** One changed file, over the top of the agent's terminal or above a stage that has none. */
-export function OpenFile({ view }: { view: OpenFileView }) {
+/** One changed file, over the top of the agent's terminal, over its conversation, or above a stage that has neither. */
+export function OpenFile({ view, isInTalk = false }: { view: OpenFileView; isInTalk?: boolean }) {
   const t = useTranslations('workStatus.startWork.file');
-  const { shown, found, textRef, opened, listed, terminal } = view;
+  const { shown, found, textRef, opened, listed } = view;
+  const terminal = isInTalk ? null : view.terminal;
   const { answer, path } = shown;
   const file = answer.is === 'text' ? answer.file : null;
   const rows = file?.shows.kind === 'rows' ? file.shows.rows : null;
@@ -72,7 +73,7 @@ export function OpenFile({ view }: { view: OpenFileView }) {
     if (!boxRef.current?.contains(document.activeElement)) textRef.current?.focus({ preventScroll: true });
   };
   return (
-    <div data-open-file onClick={holdKeyboard} onKeyDown={view.onKeyDown} className={cn('flex min-h-0 flex-none flex-col', terminal ? 'pointer-events-none absolute inset-x-0 top-0 z-1 bg-[color:var(--color-canvas)] pb-2.5' : 'max-h-[calc(100%-14.5rem)]')}>
+    <div data-open-file onClick={holdKeyboard} onKeyDown={view.onKeyDown} className={cn('flex min-h-0 flex-none flex-col', isInTalk ? 'h-full' : terminal ? 'pointer-events-none absolute inset-x-0 top-0 z-1 bg-[color:var(--color-canvas)] pb-2.5' : 'max-h-[calc(100%-14.5rem)]')}>
       <article ref={boxRef} data-testid="work-open-file" data-path={path} style={cover ? { height: cover.height } : undefined} className="pointer-events-auto flex min-h-0 flex-col bg-[color:var(--color-elevated)]">
         <FileHead path={path} sum={sum} how={how} found={found} hasKeyboard={view.hasKeyboard} hasOthers={view.hasOthers} onAnswer={view.onAnswer} onShowNew={() => view.onReadAgain(topNow())} onClose={view.onClose} />
         <div

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { TaskAsk } from "../../src/shared/contract/task-asks";
@@ -59,7 +59,7 @@ export const askOf = (kind: keyof typeof WANTS, patch: Partial<TaskAsk> = {}): T
 const N = "\r\n";
 const [DIM, CYAN, PLAIN] = ["\x1b[90m", "\x1b[36m", "\x1b[0m"];
 /** The same question as Claude Code draws it, its cursor on the first answer, low in a terminal that is full or right at the top of a young one. */
-const screen = (isYoung: boolean) => [
+export const askingScreen = (isYoung: boolean) => [
   ...(isYoung ? [] : [...Array(30).fill(""), ...Array.from({ length: 14 }, (_, index) => `● Read src/page-${index + 1}.mjs`)]),
   "● The totals are right. The checkout page's pictures still show the old fee, so I'll take them again.", "", `${CYAN}${"─".repeat(76)}${PLAIN}`,
   ` ${CYAN}Bash command${PLAIN}`, "", "   pnpm exec playwright test tests/checkout --project=webkit --update-snapshots", `   ${DIM}Take the checkout page's pictures again in WebKit${PLAIN}`, "",
@@ -73,10 +73,17 @@ export async function openAsking(page: Page, { width, height, locale = "en", ask
   const world = monitorWorld(nowMs, samples);
   const tasks = samples.map((sample) => taskOf(nowMs, sample));
   const task = tasks[1]!;
-  await openWorkStatus(page, world.rows, world.activity, { system: "macos", width, height, locale, sessions: world.sessions, tasks, asks, changes: changesOf(task.id, SHOP), files: SHOP_TEXTS, output: { [ASKING_TERMINAL]: screen(isYoung) } });
+  await openWorkStatus(page, world.rows, world.activity, { system: "macos", width, height, locale, sessions: world.sessions, tasks, asks, changes: changesOf(task.id, SHOP), files: SHOP_TEXTS, output: { [ASKING_TERMINAL]: askingScreen(isYoung) } });
   await workRows(page).filter({ hasText: SAMPLE.name! }).getByRole("button").first().click();
   await page.getByTestId("work-agent").locator(".xterm-screen").waitFor();
   // The strip of a start stands over the page until the folder is read, and an answer that has just moved takes no press.
   await expect.poll(async () => (await page.getByTestId("work-agent").boundingBox())?.y).toBe(44);
   return task;
 }
+
+/** Presses `keys` the moment the keyboard comes to `field`, as the second of two quick taps does. */
+export const tapOnFocus = (field: Locator, keys: Record<string, number>) => field.evaluate((element, codes) => {
+  element.addEventListener("focus", () => requestAnimationFrame(() => {
+    for (const [key, keyCode] of Object.entries(codes)) document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, keyCode, bubbles: true, cancelable: true }));
+  }), { once: true });
+}, keys);

@@ -121,7 +121,7 @@ disk once. What is not measured is Windows and Linux, stated in
 | Stage | The system | The person |
 |---|---|---|
 | Today | installing restarts the app, which ends every hosted agent (VERIFIED `lib.rs:697`) | nothing warns them |
-| Engine in the app (S16) | the same, but the install button names what ends: "3 conversations will end" | a choice, with the count |
+| Planned (S52) | the same, but the install button names what ends: "3 conversations will end" | a choice, with the count |
 | Attempts resume (S22) | a run's attempts are cut and resume after the start; a conversation offers Resume through the agent's own session load | "Interrupted by the update. Resume" |
 | Keeper (S20, S21) | hosted agents run on. Each keeper keeps the code it was born with and serves until its agent ends; the new app reads every released wire number. No keeper is replaced or handed over | the rows are simply there; a transcript in the middle of a turn carries "Atlas restarted here" |
 
@@ -148,7 +148,7 @@ disk once. What is not measured is Windows and Linux, stated in
 
 On 2026-12-21 a reload ended the API runner's turns and left protocol agents running with nobody to answer
 them. Since S02 the reload ends the idle and
-the waiting ones; the engine's move (S16) makes them survive it.
+the waiting ones. A task's conversation survives it, and S52 brings that to the map's chat.
 
 ### 3.2 The page hangs or is slow
 

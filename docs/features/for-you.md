@@ -171,7 +171,7 @@ Needs input), and the waiting count stays on its tile.
   it opens Today with a toast (`ForYouUnlessOrganization`), and the website
   shows the app-only page there, as at every app address.
 - Page and rows: `src/views/for-you/` (`model/for-you-row.ts` orders the
-  groups, `model/use-for-you-sources.ts` reads each source, `model/use-whole-commands.ts` asks Rust
+  groups, `model/use-for-you-sources.ts` reads each source, `src/shared/lib/work-status/use-whole-commands.ts` asks Rust
   which commands show whole, `model/use-press-guard.ts` holds a press off the item that replaced the
   one it was meant for, `ui/AskStage.tsx` draws a request,
   `ui/question/` draws a question with its answer, `model/answer-turn.ts` says what its item shows and

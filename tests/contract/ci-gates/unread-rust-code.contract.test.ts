@@ -45,7 +45,6 @@ const FOR_TESTS: Record<string, string> = {
   'name-match: of_body': 'a document body ranked without a folder behind it',
   'ontology-graph: containment_reads': 'counts the steps of a walk, so a test holds its cost',
   'organization-documents: organization_risks': 'the risks of a folder alone, held to the recorded day',
-  'turn-engine: set_option': 'a setting a program offers, held to the recordings of real programs until the conversation actor sets one (S16)',
   'test-folder: carried_out': 'what a write carried through a Windows junction; the crate is only ever a dev-dependency',
   'test-folder: rewrite_keeping_its_time': 'an edit that the file\'s time does not show, for the tests of a remembered read',
   'test-folder: swap_in_junction': 'puts a Windows junction where a folder stood, for the tests of a path that is swapped',

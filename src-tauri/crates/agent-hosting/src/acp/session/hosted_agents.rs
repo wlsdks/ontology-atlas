@@ -5,6 +5,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use turn_judge::{Placed, PlainCommand};
 
 use super::AcpSessions;
+use super::ending::end_orphans;
 use super::placement::{place_in_session, reads_inside_project};
 use workarounds::fix_worktree::FixStarts;
 
@@ -15,6 +16,7 @@ pub struct HostedAgents(Arc<dyn AgentsOfTheApp>);
 pub trait AgentsOfTheApp: Send + Sync {
     fn sessions(&self) -> &AcpSessions;
     fn starts(&self) -> &FixStarts;
+    fn end_orphans(&self);
 }
 
 impl<R: Runtime> AgentsOfTheApp for AppHandle<R> {
@@ -25,6 +27,10 @@ impl<R: Runtime> AgentsOfTheApp for AppHandle<R> {
     fn starts(&self) -> &FixStarts {
         self.state::<FixStarts>().inner()
     }
+
+    fn end_orphans(&self) {
+        end_orphans(self);
+    }
 }
 
 impl HostedAgents {
@@ -32,13 +38,17 @@ impl HostedAgents {
         Self(Arc::new(app.clone()))
     }
 
-    #[cfg(any(test, all(unix, feature = "test-hooks")))]
+    #[cfg(test)]
     pub(in crate::acp) fn through(app: impl AgentsOfTheApp + 'static) -> Self {
         Self(Arc::new(app))
     }
 
     pub(in crate::acp) fn places(&self, session_id: &str, path: Option<&str>) -> Placed {
         place_in_session(self.0.sessions(), self.0.starts(), session_id, path)
+    }
+
+    pub(in crate::acp) fn end_orphans(&self) {
+        self.0.end_orphans();
     }
 
     /// Whether this session was started for a fix, in its own worktree.

@@ -1,18 +1,32 @@
+import { CANNOT_GO_ON, RUNS_ELSEWHERE } from '../talk/talk-contract';
+
 /** Translates adapter output into one sentence plus a next step. Only known shapes are translated: a plausible mistranslation is worse than the searchable original, which stays folded away. */
 
-type AcpTroubleKind = 'mode' | 'modeInNewChat' | 'keptAllows' | 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'tooMany' | 'stillRuns' | 'unknown';
+type AcpTroubleKind = 'mode' | 'modeInNewChat' | 'keptAllows' | 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'talkGone' | 'talkElsewhere' | 'talkOpen' | 'talkLost' | 'unknown';
 
 /** The error of a session whose process ended in the middle of an answer. */
 export const AGENT_EXITED = 'agent-exited';
-
-/** The agent was asked to end and nobody can tell that it did, so none starts beside it. */
-export const AGENT_STILL_RUNS = 'agent-still-runs';
 
 /** The error of an agent that did not take the mode Atlas needs; the mode follows. */
 export const MODE_FAILED = 'gate-mode-failed:';
 
 /** The same in a chat nothing was said in yet, while every write must ask: only the setting is left to change. */
 export const NEW_CHAT_MODE_FAILED = 'new-chat-mode-failed:';
+
+/** Before the code of why a conversation in the terminal did not open. */
+export const OPEN_FAILED = 'talk-open:';
+
+/** Before why no agent came to run in a terminal that did open. */
+export const NOT_BEGUN = 'not-begun-';
+
+/** Why a conversation in the terminal did not open: as Atlas refused it, or why no agent came to run. */
+export function openRefusalOf(raw: string): { is: 'refused'; code: string } | { is: 'not-begun'; why: string } {
+  const why = raw.trim().slice(OPEN_FAILED.length);
+  return why.startsWith(NOT_BEGUN) ? { is: 'not-begun', why: why.slice(NOT_BEGUN.length) } : { is: 'refused', code: why };
+}
+
+/** The error of a conversation Atlas can no longer follow. */
+export const TALK_LOST = 'talk-lost';
 
 /** Every write must ask, and what a file lets the agent do without asking could not be read, twice. */
 export const ALLOWS_UNKNOWN = 'kept-allows-unknown';
@@ -45,16 +59,20 @@ export function readAcpTrouble(raw: string, diagnostics: readonly string[] = [])
   // authentication). Install precedes launch: for the same ENOENT their next steps differ.
   const kind: AcpTroubleKind = detail === AGENT_EXITED
     ? 'exited'
-    : detail === 'agent-too-many'
-    ? 'tooMany'
-    : detail === AGENT_STILL_RUNS
-    ? 'stillRuns'
     : detail.startsWith(MODE_FAILED)
     ? 'mode'
     : detail.startsWith(NEW_CHAT_MODE_FAILED)
     ? 'modeInNewChat'
     : detail === ALLOWS_UNKNOWN
     ? 'keptAllows'
+    : detail === TALK_LOST
+    ? 'talkLost'
+    : detail === `${OPEN_FAILED}${CANNOT_GO_ON}`
+    ? 'talkGone'
+    : detail === `${OPEN_FAILED}${RUNS_ELSEWHERE}`
+    ? 'talkElsewhere'
+    : detail.startsWith(OPEN_FAILED)
+    ? 'talkOpen'
     : LIMIT.test(detail)
     ? 'limit'
     : AUTH.test(detail)

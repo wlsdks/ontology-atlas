@@ -14,6 +14,7 @@ use granted_vault::EnforcedScope;
 use shown_changes::test_support::Scratch;
 use test_folder::TestFolder;
 
+#[cfg(unix)]
 fn minutes(count: u64) -> atlas_contract::Budget {
     atlas_contract::Budget::of(std::time::Duration::from_mins(count))
 }

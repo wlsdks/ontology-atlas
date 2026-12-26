@@ -15,13 +15,9 @@ use crate::words;
 
 const LIST: &str = "spelled_before_the_rules";
 const TRAITS: [&str; 3] = ["WireInput", "WireOutput", "Definite"];
-/// The attribute itself, and what no attribute can say: the wire's own values, the folders a caller
-/// names, and the words of an agent, which the page gets as the agent sent them.
-const BY_HAND: [&str; 8] = [
-    "agent_protocol::ids",
-    "agent_protocol::json",
-    "agent_protocol::kinds",
-    "agent_protocol::rpc_error",
+/// The attribute itself, and what no attribute can say: the wire's own values and the folders a caller
+/// names.
+const BY_HAND: [&str; 4] = [
     "wire_shape",
     "atlas_contract",
     "granted_vault::asked_vault",

@@ -1,5 +1,5 @@
 import type { useFirstMapRun } from "../../model/agent/use-first-map-run";
-import type { useAcpRuntimeController } from "../../model/agent/use-acp-runtime-controller";
+import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
@@ -64,7 +64,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
     ReturnType<typeof useTopologyVaultReadModel>,
     "vault" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason" | "placeRoot"
   >;
-  acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntime" | "acpRuntimesPending" | "agentOpeningRequest">;
+  acpRuntimeController: Pick<TalkRuntimes, "acpRuntime" | "acpRuntimesPending" | "agentOpeningRequest">;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
     "createNodeOpen" | "canCreateNode"
@@ -192,7 +192,8 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
               variant="sparse"
             />
           ) : null}
-          {topologyRenderState.renderCanvas && mapMountTaskReady ? <TopologyMapRenderer {...props} flatKeySlot={flatKeySlot} /> : null}
+          {/* The talk panel lies over the map, so the canvas reaches under it and never changes size. */}
+          {topologyRenderState.renderCanvas && mapMountTaskReady ? <div className="absolute inset-y-0 left-0 right-[calc(-1*var(--agent-dock-reach,0px))]"><TopologyMapRenderer {...props} flatKeySlot={flatKeySlot} /></div> : null}
         </div>
         {/* A plain element: `jsx` was styled-jsx's mark, which the Vite build does not read, so React reported it as an attribute. Keyframe names were global there too. */}
         <style>{`

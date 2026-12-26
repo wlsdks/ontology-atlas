@@ -31,7 +31,7 @@ const h = vi.hoisted(() => ({
   vault: { status: 'loaded', handle: null as unknown, manifest: { docs: [], sources: [{ path: 'sources/plan.pdf' }] } as unknown, agentConfigStatus: null },
 }));
 
-vi.mock('@/widgets/acp-chat-panel', () => ({ answerTurns: { underWay: () => false, subscribe: () => () => {} } }));
+vi.mock('@/widgets/acp-chat-panel', () => ({ panelEngineOf: () => 'acp', answerTurns: { underWay: () => false, subscribe: () => () => {} } }));
 vi.mock('@/entities/vault-session', () => ({ useLocalVault: () => h.vault,
  useLocalVaultState: () => h.vault,
  useLocalVaultActions: () => h.vault, useAgentServer: () => ({ launch: { command: '/x/mcp', args: [] } }),

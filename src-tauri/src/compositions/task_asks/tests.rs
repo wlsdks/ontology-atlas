@@ -1,4 +1,4 @@
-//! A started task whose stand-in for Claude Code runs the hook it was handed, for each request the test
+//! A started task whose stand-in for Claude Code runs the hook it was handed for each report the test
 //! writes down, and notes what the hook answers.
 
 #![expect(
@@ -6,6 +6,8 @@
     clippy::unwrap_used,
     reason = "a test fails by panicking"
 )]
+
+pub(crate) mod panel;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -18,21 +20,21 @@ use act_door::{
     Became, Catalogue, CatalogueBuilder, Cleared, Dispatched, Door, OfferOf, Performs, Record,
 };
 use agent_accounts::Accounts;
-use atlas_contract::Budget;
+use atlas_contract::{Act, Budget};
 use serde_json::{Value, json};
-use started_work::{BaseLine, OwnStatusLine, Settings, Size, StartedWork, TaskAsk};
-use terminal_host::{SignIns, Terminals};
+use started_work::{BaseLine, OwnMessage, OwnStatusLine, Settings, Size, StartedWork};
+use terminal_host::{CLAUDE_WITH_A_LINE, SignIns, Terminals};
+use turn_engine::{Hears, TalkStanding};
 use uuid::Uuid;
 
-use super::operations::{
-    TaskAskAnswer, TaskAskAnswerFailure, TaskAskAnswerInput, TaskAskAnswerSeen, TaskAskAnswerTarget,
-};
+use super::operations::{TalkSend, TalkStop, TaskAsk, TaskAskAnswer};
 use super::reads::Reads;
+use super::talks::{OfTalk, Whose};
 use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 
-const SETTINGS: Settings = Settings {
+pub(super) const SETTINGS: Settings = Settings {
     is_granted: |_| true,
     environment: crate::environment_before_hardening,
     base_line: |_| {
@@ -54,10 +56,11 @@ use strict; use JSON::PP; use IPC::Open2;
 if ("@ARGV" =~ /--version/) { print "2.1.358 (Claude Code)\n"; exit 0 }
 my ($settings) = map { /^--settings=(.*)/s ? $1 : () } @ARGV;
 open(my $file, "<", $settings // die) or die;
-my $hook = decode_json(join "", <$file>)->{hooks}{PermissionRequest}[0]{hooks}[0];
+my $hooks = decode_json(join "", <$file>)->{hooks};
 open(my $requests, "<", "$ENV{HOME}/requests") or die;
 my @asked;
 for my $request (<$requests>) {
+  my $hook = $hooks->{decode_json($request)->{hook_event_name}}[0]{hooks}[0];
   my $pid = open2(my $out, my $in, $hook->{command}, @{$hook->{args}});
   print $in $request; close $in;
   push @asked, $out;
@@ -100,6 +103,63 @@ fn git(folder: &Path, args: &[&str]) {
 impl Desk {
     /// The task's agent asks for each of `tools`, given with its input.
     pub(crate) fn asking(tools: &[(&str, Value)]) -> Self {
+        let requests: Vec<Value> = tools
+            .iter()
+            .map(|(tool, input)| {
+                json!({
+                    "hook_event_name": "PermissionRequest",
+                    "tool_name": tool, "tool_input": input,
+                })
+            })
+            .collect();
+        Self::reporting(&requests)
+    }
+
+    /// The task's agent has each of `reports` told.
+    pub(crate) fn reporting(reports: &[Value]) -> Self {
+        let desk = Self::running(STAND_IN, reports);
+        let asks = reports.iter();
+        let asks = asks.filter(|report| report["hook_event_name"] == "PermissionRequest");
+        let asks = asks.count();
+        until("each request", || desk.asks().len() == asks);
+        desk
+    }
+
+    /// The task's agent takes messages, was heard and rests.
+    pub(crate) fn with_a_line() -> Self {
+        let desk = Self::running(CLAUDE_WITH_A_LINE, &[]);
+        desk.agent_did("starts");
+        let terminal = OfTalk::new(
+            Whose::Task(Uuid::parse_str(TASK).unwrap()),
+            &desk.terminal(),
+        );
+        let hears = || {
+            desk.reads
+                .talks
+                .of(&terminal, |talk| Some(talk.view().hears))
+        };
+        until("a word", || hears() == Some(Hears::Yes));
+        desk
+    }
+
+    /// Has the agent that takes messages do `word`, and waits until it did.
+    pub(crate) fn agent_does(&self, word: &str) {
+        let home = self.root.join("home");
+        fs::write(home.join("doing"), word).unwrap();
+        fs::rename(home.join("doing"), home.join("does")).unwrap();
+        self.agent_did(word);
+    }
+
+    fn agent_did(&self, word: &str) {
+        let did = self.root.join("home/did");
+        until(word, || {
+            let did = fs::read_to_string(&did).unwrap_or_default();
+            did.lines().any(|line| line == word)
+        });
+        thread::sleep(Duration::from_millis(100));
+    }
+
+    fn running(claude_code: &str, reports: &[Value]) -> Self {
         let root = TestFolder::canonical("task-asks");
         let home = root.join("home");
         let kept = home.join("started-work");
@@ -108,16 +168,14 @@ impl Desk {
         fs::write(home.join(".zshrc"), "PATH=$HOME/bin:/usr/bin:/bin\n").unwrap();
         std::os::unix::fs::symlink("/usr/bin/perl", home.join("bin/node")).unwrap();
         let claude = home.join("bin/claude");
-        fs::write(&claude, STAND_IN).unwrap();
+        fs::write(&claude, claude_code).unwrap();
         fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
-        let requests = tools.iter().map(|(tool, input)| {
-            let asked = json!({
-                "hook_event_name": "PermissionRequest", "cwd": root.join("task"),
-                "tool_name": tool, "tool_input": input,
-            });
-            format!("{asked}\n")
+        let lines = reports.iter().map(|report| {
+            let mut report = report.clone();
+            report["cwd"] = json!(root.join("task"));
+            format!("{report}\n")
         });
-        fs::write(home.join("requests"), requests.collect::<String>()).unwrap();
+        fs::write(home.join("requests"), lines.collect::<String>()).unwrap();
 
         let shop = root.join("shop");
         test_git_settings::repository(&shop, &test_git_settings::TESTER);
@@ -136,14 +194,27 @@ impl Desk {
         let sign_ins = SignIns::for_account("tester", &home, shell);
         let work = StartedWork::new(SETTINGS, host.clone(), Accounts::default(), sign_ins);
         work.keep_in(&kept);
-        let reads = Reads::of(work);
+        let reads = Reads::of(work, panel::nothing_of_the_app());
         reads.work.list().unwrap();
         let size = Size { cols: 80, rows: 24 };
         let id = Uuid::parse_str(TASK).unwrap();
         reads.work.continue_task(id, size).unwrap();
-        let desk = Self { root, host, reads };
-        until("each request", || desk.asks().len() == tools.len());
-        desk
+        Self { root, host, reads }
+    }
+
+    /// Its agent ends, and the person has the task go on with another.
+    pub(crate) fn goes_on_in_another_terminal(&self) {
+        let last = self.host.list().unwrap().pop().unwrap();
+        self.host.end(&last.id).unwrap();
+        let task = Uuid::parse_str(TASK).unwrap();
+        let size = Size { cols: 80, rows: 24 };
+        until("the next agent", || {
+            self.reads.work.continue_task(task, size).is_ok()
+        });
+    }
+
+    pub(crate) fn holds_terminal(&self, id: &str) -> bool {
+        self.host.list().unwrap().iter().any(|one| one.id == id)
     }
 
     /// The person types in the task's terminal.
@@ -153,7 +224,7 @@ impl Desk {
     }
 
     pub(crate) fn asks(&self) -> Vec<TaskAsk> {
-        self.reads.work.asks()
+        self.reads.talks.asks()
     }
 
     /// The id of the request whose command is `command`.
@@ -177,6 +248,20 @@ impl Desk {
         said["hookSpecificOutput"]["decision"].clone()
     }
 
+    pub(crate) fn has_answered(&self, n: usize) -> bool {
+        self.answer_file(n).exists()
+    }
+
+    /// The terminal its agent runs in.
+    pub(crate) fn terminal(&self) -> String {
+        self.nth_terminal(0)
+    }
+
+    /// From the one that was opened first.
+    pub(crate) fn nth_terminal(&self, n: usize) -> String {
+        self.host.list().unwrap().remove(n).id
+    }
+
     pub(crate) fn log(&self) -> PathBuf {
         self.root.join("app")
     }
@@ -185,17 +270,19 @@ impl Desk {
         let turns = act_door::Turns::shared_with_nobody();
         let mut acts = CatalogueBuilder::with_door(Door::with_log_in(self.log(), turns));
         acts.act::<TaskAskAnswer>(self.reads.clone());
+        acts.act::<TalkSend>(self.reads.clone());
+        acts.act::<TalkStop>(self.reads.clone());
         acts.build().unwrap()
     }
 }
 
-/// Asks the act, and says what it answered or the code of its refusal.
-pub(crate) fn asked(acts: &Catalogue, asked: &Value) -> Result<Value, &'static str> {
+/// Asks the act `name`, and says what it answered or the code of its refusal.
+pub(crate) fn asked_of(acts: &Catalogue, name: &str, asked: &Value) -> Result<Value, &'static str> {
     let pool = tokio::runtime::Builder::new_multi_thread()
         .enable_time()
         .build()
         .unwrap();
-    let pending = match acts.dispatch(&MINT.caller(), "task_ask_answer", asked) {
+    let pending = match acts.dispatch(&MINT.caller(), name, asked) {
         Err(failure) => return Err(failure.code()),
         Ok(Dispatched::Pending(offer)) => offer,
         Ok(Dispatched::Acting(press)) => press.telling(Box::new(|_| {})),
@@ -207,6 +294,16 @@ pub(crate) fn asked(acts: &Catalogue, asked: &Value) -> Result<Value, &'static s
     Ok(serde_json::from_str(&answer.into_string()).unwrap())
 }
 
+pub(crate) fn asked(acts: &Catalogue, asked: &Value) -> Result<Value, &'static str> {
+    asked_of(acts, "task_ask_answer", asked)
+}
+
+/// Offers the act `name` and presses it. How each target ended, or the code of the offer's refusal.
+pub(crate) fn act(acts: &Catalogue, name: &str, input: &Value) -> Result<Value, &'static str> {
+    let offered = asked_of(acts, name, &json!({ "ask": "offer", "input": input }))?;
+    asked_of(acts, name, &json!({ "ask": "press", "id": offered["id"] }))
+}
+
 pub(crate) fn offer(acts: &Catalogue, ask: &str, answer: &Value) -> Result<Value, &'static str> {
     asked(
         acts,
@@ -216,7 +313,10 @@ pub(crate) fn offer(acts: &Catalogue, ask: &str, answer: &Value) -> Result<Value
 
 /// How the one target ended: `done`, or the code of why it did not.
 pub(crate) fn press(acts: &Catalogue, offer: &Value) -> String {
-    let told = asked(acts, &json!({ "ask": "press", "id": offer["id"] })).unwrap();
+    one(&asked(acts, &json!({ "ask": "press", "id": offer["id"] })).unwrap())
+}
+
+pub(crate) fn one(told: &Value) -> String {
     let ended = [&told[0]["failure"]["code"], &told[0]["kind"]];
     ended
         .into_iter()
@@ -225,38 +325,38 @@ pub(crate) fn press(acts: &Catalogue, offer: &Value) -> String {
         .to_owned()
 }
 
-/// The act, which waits until Claude Code's hook has handed the answer on, so what became of it can be seen.
+/// The act, which waits until what it did is seen at the stand-in.
 struct UntilItArrived(Reads, PathBuf);
 
-impl Performs<TaskAskAnswer> for UntilItArrived {
-    type Target = TaskAskAnswerTarget;
-    type Seen = TaskAskAnswerSeen;
+impl<A: Act> Performs<A> for UntilItArrived
+where
+    Reads: Performs<A>,
+{
+    type Target = <Reads as Performs<A>>::Target;
+    type Seen = <Reads as Performs<A>>::Seen;
 
-    fn offer(&self, input: TaskAskAnswerInput, budget: &Budget) -> OfferOf<TaskAskAnswer, Self> {
-        let offered = Performs::<TaskAskAnswer>::offer(&self.0, input, budget)?;
+    fn offer(&self, input: A::Input, budget: &Budget) -> OfferOf<A, Self> {
+        let offered = Performs::<A>::offer(&self.0, input, budget)?;
         Ok(act_door::Offered {
             shown: offered.shown,
             targets: offered.targets,
         })
     }
 
-    fn look(
-        &self,
-        target: &TaskAskAnswerTarget,
-    ) -> Result<TaskAskAnswerSeen, TaskAskAnswerFailure> {
-        Performs::<TaskAskAnswer>::look(&self.0, target)
+    fn look(&self, target: &Self::Target) -> Result<Self::Seen, A::Failure> {
+        Performs::<A>::look(&self.0, target)
     }
 
-    fn recorded(target: &TaskAskAnswerTarget, seen: &TaskAskAnswerSeen) -> Record {
-        <Reads as Performs<TaskAskAnswer>>::recorded(target, seen)
+    fn recorded(target: &Self::Target, seen: &Self::Seen) -> Record {
+        <Reads as Performs<A>>::recorded(target, seen)
     }
 
     fn perform(
         &self,
-        cleared: Cleared<'_, TaskAskAnswerTarget, TaskAskAnswerSeen>,
-    ) -> Became<(), TaskAskAnswerFailure> {
-        let became = Performs::<TaskAskAnswer>::perform(&self.0, cleared);
-        until("the answer", || self.1.exists());
+        cleared: Cleared<'_, Self::Target, Self::Seen>,
+    ) -> Became<A::Did, A::Failure> {
+        let became = Performs::<A>::perform(&self.0, cleared);
+        until("what it did", || self.1.exists());
         became
     }
 }
@@ -269,6 +369,43 @@ pub(crate) fn ask_answer_scene(door: Door) -> Scene {
     Scene {
         catalogue,
         input: json!({ "ask": desk.id_of("one"), "answer": { "kind": "allow-once" } }),
+        flips,
+        keeps: Box::new(desk),
+    }
+}
+
+/// The stand-in writes the file `entered` as it takes a message.
+pub(crate) fn talk_send_scene(door: Door) -> Scene {
+    let desk = Desk::with_a_line();
+    let flips = desk.root.join("home/entered");
+    let input = json!({
+        "terminal": desk.terminal(), "id": Uuid::new_v4().to_string(), "text": "one", "limit": "follows",
+    });
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<TalkSend>(UntilItArrived(desk.reads.clone(), flips.clone()));
+    Scene {
+        catalogue,
+        input,
+        flips,
+        keeps: Box::new(desk),
+    }
+}
+
+/// And `escaped` as it is stopped.
+pub(crate) fn talk_stop_scene(door: Door) -> Scene {
+    let desk = Desk::with_a_line();
+    let message = OwnMessage::new(Uuid::new_v4(), "WORKS").unwrap();
+    let terminal = desk.terminal();
+    desk.reads.work.send(&terminal, &message).unwrap();
+    let of = OfTalk::new(Whose::Task(Uuid::parse_str(TASK).unwrap()), &terminal);
+    let stands = || desk.reads.talks.of(&of, |talk| Some(talk.view().stands));
+    until("work", || stands() == Some(TalkStanding::Works));
+    let flips = desk.root.join("home/escaped");
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<TalkStop>(UntilItArrived(desk.reads.clone(), flips.clone()));
+    Scene {
+        catalogue,
+        input: json!({ "terminal": terminal }),
         flips,
         keeps: Box::new(desk),
     }

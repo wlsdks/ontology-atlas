@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
-import { ArrowUp, History, Square, SquarePen } from 'lucide-react';
+import { History, SquarePen } from 'lucide-react';
 
 import { usePressingLimit } from '@/entities/agent-usage';
 import { modeCopyKey } from '@/features/acp-session';
 import { badgeClass } from '@/shared/ui/badge-class';
 import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
-import { Chip, IconButton, Select } from '@/shared/ui';
+import { IconButton, Select } from '@/shared/ui';
 import type { SelectGroup, SelectOption } from '@/shared/ui/fields/select';
-import { CHAT_SEND_BUTTON_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
+import { ComposerSend, ComposerStop } from '@/shared/ui/agent-dock/chat-composer';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Tooltip, TooltipProvider } from '@/shared/ui/hints/tooltip';
 
@@ -269,33 +269,18 @@ export function ComposerFooter({
         </TooltipProvider>
         <span data-testid="acp-chat-send-group" className="flex shrink-0 items-center gap-1">
         {busy ? (
-          <Chip size="md" tone="secondary" data-testid="acp-chat-stop" onClick={onStop}>
-            <Square size={ICON_SIZE.sm} aria-hidden />
-            {t('stop')}
-          </Chip>
+          <ComposerStop label={t('stop')} testId="acp-chat-stop" onStop={onStop} />
         ) : connecting ? (
-          <Chip size="md" tone="secondary" data-testid="acp-chat-stop-connecting" onClick={onStopConnecting}>
-            <Square size={ICON_SIZE.sm} aria-hidden />
-            {t('stop')}
-          </Chip>
+          <ComposerStop label={t('stop')} testId="acp-chat-stop-connecting" onStop={onStopConnecting} />
         ) : null}
 
-        <Tooltip
-          content={folderHeld ? t('sendWhenFree') : displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : t('send')}
-          side="top"
-        >
-          <button
-            type="button"
-            aria-label={t('send')}
-            data-testid="acp-chat-send"
-            disabled={sendDisabled}
-            // Words set aside for the request just sent stand in the box by the second press.
-            onClick={firstPress(onSend)}
-            className={CHAT_SEND_BUTTON_CLASS}
-          >
-            <ArrowUp size={ICON_SIZE.md} aria-hidden />
-          </button>
-        </Tooltip>
+        <ComposerSend
+          label={t('send')}
+          hint={folderHeld ? t('sendWhenFree') : displayStatus === 'starting' ? t('sendWhenReady') : displayStatus === 'stopped' ? t('sendWhenStopped') : t('send')}
+          testId="acp-chat-send"
+          isDisabled={sendDisabled}
+          onSend={onSend}
+        />
         </span>
       </span>
     </div>

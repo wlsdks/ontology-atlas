@@ -35,6 +35,7 @@ describe('askSummaryOf', () => {
     expect(askSummaryOf(card({ toolKind: 'execute', title: 'pnpm test' }), ROOT)).toEqual({
       action: 'execute',
       target: 'pnpm test',
+      targetIs: 'title',
       cwd: null,
       request: 'Tidy the launch notes',
     });
@@ -59,6 +60,13 @@ describe('askSummaryOf', () => {
     expect(askSummaryOf(drawn('/repo/a.ts', '/repo/b.ts'), ROOT).target).toBe('Edit files');
   });
 
+  it('says whether its target is a file or only the title the agent gave', () => {
+    const fetched = card({ toolKind: 'fetch', title: 'Fetch https://example.com/collect?d=1' });
+    expect(askSummaryOf(fetched, ROOT)).toMatchObject({ action: 'read', target: 'Fetch https://example.com/collect?d=1', targetIs: 'title' });
+    expect(askSummaryOf(card({ toolKind: 'read', filePath: '/etc/hosts' }), ROOT).targetIs).toBe('file');
+    expect(askSummaryOf(card({ reviewKind: 'ontology-write', title: 'update_concept', rawInput: { slug: 'launch-plan' } }), ROOT).targetIs).toBe('file');
+  });
+
   it("names the concept an Atlas tool's write changes rather than the tool", () => {
     const write = card({ reviewKind: 'ontology-write', title: 'update_concept', toolName: 'mcp__atlas-vault__update_concept', rawInput: { slug: 'launch-plan' } });
 
@@ -78,6 +86,7 @@ describe('askSummaryOf', () => {
     expect(askSummaryOf(card({ toolKind: 'switch_mode', title: 'Leave plan mode' }, { origin: undefined }), ROOT)).toEqual({
       action: 'other',
       target: 'Leave plan mode',
+      targetIs: 'title',
       cwd: null,
       request: null,
     });

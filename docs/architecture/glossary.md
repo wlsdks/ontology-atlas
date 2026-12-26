@@ -86,7 +86,7 @@ One word per thing. Every file of this package uses only these words. A word the
 | **Scope** | a named pure function that says which targets a caller may touch, from facts alone: its own task agents, its own attempt, what this run made, a branch merged or clean, a target named by the bot's definition. It never reads a mandate; that is the judge's | policy predicate |
 | **Receipt** | the recorded result of one act, kept under its request id. The receipt query answers it, `InFlight` while the act runs, `Waiting` while it waits on a card, or none | idempotency record |
 | **Unrecorded stop** | an exception to "logged before done": a stop that ran while the act log could not be written. It is marked so on screen, and a note line is written when the log returns (record D7) | emergency stop |
-| **Judged allow** | `JudgedAllow`: the proof that only the judge's `Allow` makes, in the conversation actor, for one permission request: the conversation, the agent's request number, the option, the shown hash and the mandate's revision. The door's admit takes it in place of the cell, so an automatic Allow passes the door without a second judge call, and an agent cannot make one | approval token |
+| **Judged allow** | `JudgedAllow`: the proof that only the judge's `Allow` makes, for one call under one mandate. It is stale once the turn's mandate is another, and an agent cannot make one | approval token |
 | **Unsettled** | a receipt's value when Atlas cannot tell whether the effect happened. Only an observation or the person closes it | in doubt |
 | **Act log** | the append-only local file of every act: one line before it and one after | audit log |
 
@@ -106,7 +106,7 @@ One word per thing. Every file of this package uses only these words. A word the
 | **Dialect** | how a request to a model is built and its answer read; several providers can share one | wire format | new |
 | **Turn** | one request in a conversation and everything the agent does until it stops | turn | kept |
 | **Turn engine** | the one service that runs every conversation's turns | agent runtime | kept |
-| **Runner** | the part of the turn engine that speaks to one kind of agent: the protocol runner, or the API runner | backend | kept |
+| **Runner** | the part that hears one kind of agent and says in the words of `agent-talk` what is so now: the terminal runner | backend | kept |
 | **Mandate** | what one turn may do: who started it, what it may read and write, how each request is answered, its ceilings | permission policy | kept |
 | **Judge** | the one pure function that answers a request from the mandate: allow, refuse, or ask the person. The only reader of a mandate; the door asks it for a cell marked `Judge` | policy engine | kept |
 | **Card** | a request that waits for the person's answer | permission prompt | kept |

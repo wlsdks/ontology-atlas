@@ -3,7 +3,7 @@
 
 use super::AcpSessions;
 use super::registry::{Holder, ProgramOfStart, Registry, Takes, Turn};
-use agent_setup::agent_process::{Tree, ask_tree, end_tree, terminate_tree, terminate_trees};
+use agent_setup::agent_process::{end_tree, terminate_tree, terminate_trees};
 use machine_calls::process_key::ProcessKey;
 use std::process::Child;
 use std::sync::PoisonError;
@@ -67,7 +67,7 @@ pub fn page_gone<R: Runtime>(app: &AppHandle<R>, window: &str, gone: PageGone) {
 }
 
 /// Every write is to ask from now on, and an agent whose page is gone has nobody who would ask or stop it.
-pub(crate) fn end_orphans<R: Runtime>(app: &AppHandle<R>) {
+pub(super) fn end_orphans<R: Runtime>(app: &AppHandle<R>) {
     match app.state::<AcpSessions>().orphans() {
         Ok(ending) => ending.run(app, "an acp session without a page".to_string()),
         Err(err) => log::warn!("acp sessions without a page kept running: {err}"),
@@ -87,18 +87,6 @@ impl AcpSessions {
         };
         terminate(key)?;
         self.forget_stopped(session_id, key)
-    }
-
-    /// Asks it to end. One that still runs stays a session of the app.
-    pub(super) fn ask_to_stop(&self, session_id: &str) -> Result<Tree, String> {
-        let Some(key) = self.key(session_id)? else {
-            return Ok(Tree::Gone);
-        };
-        let became = ask_tree(key)?;
-        if became == Tree::Gone {
-            self.forget_stopped(session_id, key)?;
-        }
-        Ok(became)
     }
 
     /// Ends an agent whose page went while it started, and forgets it. Nothing waits for `child` yet,
@@ -160,7 +148,7 @@ impl AcpSessions {
 
     /// Marks each session of `window`, a fix's included, orphaned, and answers those to end now:
     /// at a close every one; at a reload one that waits on an answer or has no prompt in flight,
-    /// since no page reattaches to it, unless the app holds its conversation. One still working on a prompt is ended when it next asks
+    /// since no page reattaches to it. One still working on a prompt is ended when it next asks
     /// (`agent_said`), and so is one whose end here fails.
     pub(super) fn orphan_window(&self, window: &str, gone: PageGone) -> Result<Ending, String> {
         let mut registry = self.map()?;
@@ -172,9 +160,6 @@ impl AcpSessions {
                 .filter(|(_, handle)| handle.window == window)
                 .filter_map(|(id, handle)| {
                     let mut exchange = handle.exchange();
-                    if exchange.holder == Holder::App && gone == PageGone::Reloaded {
-                        return None;
-                    }
                     exchange.holder = Holder::Orphaned;
                     let ends = match gone {
                         PageGone::Closed => true,

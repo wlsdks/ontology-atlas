@@ -26,6 +26,20 @@
   "cutShortFiles": "Changed before Atlas opened again, by the agent or by someone else: {paths}{more, plural, =0 {} other { and # more}}",
   "othersSetApart": "Left out of Undo: {paths}{more, plural, =0 {} other { and # more}}. Changed during this request, but not while the agent was writing.",
   "othersMayBeInside": "The agent worked on this for a while. If you saved one of these files in another editor meanwhile, Undo takes that back too.",
+  "cannotTell": {
+    "heading": "Atlas cannot tell who changed these",
+    "why": "They changed while the agent worked, by the agent or by something else. No other Undo touches them. Compare the two texts and decide for each.",
+    "legend": "− earlier text, + text now",
+    "wasNoFile": "There was no such file before.",
+    "isNoFile": "The file is gone now.",
+    "putBack": "Put back the earlier text",
+    "remove": "Remove this file",
+    "earlierLine": "Earlier line:",
+    "nowLine": "Line now:",
+    "tooLong": "Too long to compare here, so Atlas does not put it back.",
+    "notText": "Not text, so there is nothing to compare here, and Atlas does not put it back.",
+    "notKept": "Atlas kept no copy of the earlier text, so it cannot put it back."
+  },
   "editedSince": "edited since",
   "laterWrite": "changed again later",
   "letterCase": "letter case only",
@@ -57,6 +71,9 @@
     "notGranted": "Atlas keeps no copies for a folder you did not open in it",
     "newerStore": "a newer Atlas wrote this folder's undo store, so this Atlas keeps it as it is",
     "fileNotWritten": "a file in the folder could not be written",
-    "storeUnavailable": "the undo store in the app's data folder could not be written"
-  }
+    "storeUnavailable": "the undo store in the app's data folder could not be written",
+    "tooSlow": "copying the files took too long",
+    "noCopy": "no copy of the files could be made"
+  },
+  "talkUnavailable": "This turn cannot be undone: {reason}."
 }

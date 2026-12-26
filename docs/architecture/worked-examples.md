@@ -18,7 +18,7 @@ outside program makes (the tool server changes a note). The steps before are VER
 [glossary.md](glossary.md).
 
 **What runs today** is between the two: the reads are fetches and the lanes for processes and load exist, a
-reload ends an agent that waits for an answer (S02) but the card is still the page's (S16, S17), and the page
+reload ends an agent that waits for an answer (S02) but the card is still the page's, and the page
 parses the vault's notes nowhere (S28). A step that names a rule withdrawn with S07 or S08 is the plan for the
 day that slice is reopened.
 
@@ -95,21 +95,20 @@ one window does.
 
 | # | Step | Held by |
 |---|---|---|
-| 1 | The protocol runner in `turn-engine` reads the line into the wire types; the conversation actor alone changes the conversation's state | R-TURN-1, S14 |
+| 1 | The terminal runner hears the hook that waits and says the question in the words of `agent-talk`; `Talk` alone changes the conversation | R-TURN-16, S49 |
 | 2 | The request names an act the tool call would do. The door's admit step reads that act's cell for the caller kind "agent in a conversation": `Never` is refused at once, before any read and before the judge | R-TURN-6, I14 |
 | 3 | For a `Judge` cell, the judge answers from the mandate fixed when the turn began and the facts handed to it (`JudgeFacts`: the target inside the vault, undo ready, the removal budget). It has no I/O | R-TURN-4, R-TURN-5, I8 |
 | 4 | A fact the judge needs and cannot know never allows: the answer is `AskPerson` | R-TURN-7 |
-| 5 | Allowed: the judge's answer is the act `request_answer`, carrying the `JudgedAllow` proof only the judge's `Allow` makes, through the door's seven steps as in step 7, so an automatic Allow is logged as a press is. Its do step writes the line through `AgentLink`; a write past its deadline mid-line is `Unsettled`, never "failed" | I2, I6, R-TURN-3, R-EVT-9 |
-| 6 | Ask the person: the card is a level the conversation owns. Its topic's revision rises; every window draws it from the one offer shape | R-TURN-9, R-PAGE-17, I16 |
-| 7 | The person presses Allow once: one act `request_answer` with one request id passes the door's seven steps: admit, offer, verify the request is still open, log, do (write the line), settle (the agent's next line, Q46), record | R-PAGE-16, I2, I6, I5 |
-| 8 | A second window's answer gets `already-so`; no mandate can choose a lasting allow for the person | R-TURN-9, R-TURN-8 |
-| 9 | After a reload the page asks what is pending and draws the same card; it stores no request id | R-PAGE-20 |
+| 5 | Allowed: the hook that waits is answered "allow", and the act log holds a line for it as it does for a press | I2, I6, R-TURN-18 |
+| 6 | Ask the person: the question is a level the conversation owns; every place that draws it reads the same one | R-PAGE-17, I16 |
+| 7 | The person presses Allow once: one act, `task_ask_answer`, passes the door's steps: admit, offer, verify that the question still waits, log, do (answer the hook), record | R-TURN-18, R-PAGE-16, I2, I6, I5 |
+| 8 | A second answer is told that nothing waits; no mandate can choose a lasting allow for the person | R-TURN-8 |
+| 9 | After a reload the page attaches to the conversation again and draws the same card; it stores no request id | I16 |
 | 10 | The result is drawn from the conversation's fact, not from the button | R-PAGE-18 |
 
-**What leaves the code.** The page's protocol client and its permission rules
-(`src/features/acp-session/model/`, S18; R6 to 0); `acp_send(line)` (S17). The rules of
-`permission_verdict.rs` become rows of the judge's table tests (S16). **Slices.** S10 (the door),
-S14 (wire types), S15 and S16 (the engine and the judge), S17 (agent acts), S18 (deletion).
+**What leaves the code.** The page's protocol client and its permission rules (`src/features/acp-session/model/`, S18; R6
+to 0), and `acp_send(line)` with it. The rules of `permission_verdict.rs` became rows of the judge's table tests.
+**Slices.** S10 (the door), S49 (the conversation; steps 2 and 3 for a program in a terminal are S52's), S18 (deletion).
 
 ---
 

@@ -12,7 +12,7 @@ use crate::hand_over::{OPTION, decides};
 use crate::opening::{ClaudeStart, LONGEST_FIRST_MESSAGE, Refusal};
 use crate::own_claude::ON_THE_PATH;
 
-const FIRST_MESSAGE: &str = "ATLAS_FIRST";
+pub(crate) const FIRST_MESSAGE: &str = "ATLAS_FIRST";
 
 /// Which folder Claude Code keeps an account in.
 const ACCOUNT_FOLDER: &str = "CLAUDE_CONFIG_DIR";
@@ -51,7 +51,8 @@ pub(crate) fn account_variables(
 
 /// The options a startup file set hold in the line too, so an ended Claude Code must not end the
 /// shell, and Ctrl+C while it loads must not end the line.
-const BEFORE: &str = r#"set +e; [ -z "${ZSH_VERSION-}" ] || unsetopt err_return; trap : INT"#;
+pub(crate) const BEFORE: &str =
+    r#"set +e; [ -z "${ZSH_VERSION-}" ] || unsetopt err_return; trap : INT"#;
 
 /// Claude Code left with the status of a refusal. One that was paused, stopped or killed had begun.
 const REFUSED: &str = "[ $atlas_left -eq 1 ]";
@@ -143,10 +144,20 @@ pub(crate) fn claude_line(
             "{BEFORE}; {knows}; atlas_knew=$?; {}; {account}{decides}{taken}{runs}; {}; {}",
             marks.runs(),
             not_there(&knows),
-            afterwards(marks)
+            afterwards(marks, Then::TheirShell)
         ),
         variable: has_message.then_some((FIRST_MESSAGE, message.into())),
     })
+}
+
+/// What the terminal is for once Claude Code left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Then {
+    /// As when the person had started it there themselves.
+    TheirShell,
+    /// It was opened for Claude Code alone and ends with it. A pause is taken back at once, as there is no
+    /// shell to be beside it in.
+    TheEnd,
 }
 
 /// What follows Claude Code, which left with `$atlas_left`, in the same terminal. When it ends the
@@ -159,11 +170,18 @@ pub(crate) fn claude_line(
 /// `claude` stands at the top level of the line, outside every `if`, loop and `eval`: paused inside
 /// one, zsh stops the whole line with it or loses its status. `fg` stands outside a loop for bash,
 /// which leaves the loop at the second pause; here each step chooses the text of the next.
-fn afterwards(marks: &AgentMarks) -> String {
+pub(crate) fn afterwards(marks: &AgentMarks, then: Then) -> String {
     let (runs, left) = (marks.runs(), marks.left("$atlas_left"));
     let [by_key, from_outside] = PAUSED;
+    let (beside, last) = match then {
+        Then::TheirShell => (
+            r#"printf "\n%s\n" "Claude Code is paused. Type exit to go back to it: fg does not reach it from here."; SHLVL=0 "$SHELL" -l; "#,
+            r#"; SHLVL=0 "$SHELL" -l"#,
+        ),
+        Then::TheEnd => ("", ""),
+    };
     format!(
-        r#"atlas_look='{left}; if [ $atlas_left -eq {from_outside} ] || [ $atlas_left -eq {by_key} ]; then atlas_next=$atlas_back; else atlas_next=:; fi; eval "$atlas_next"'; atlas_back='printf "\n%s\n" "Claude Code is paused. Type exit to go back to it: fg does not reach it from here."; SHLVL=0 "$SHELL" -l; {runs}; fg; atlas_left=$?; [ $atlas_left -eq 127 ] && atlas_left=126; eval "$atlas_look"'; eval "$atlas_look"; SHLVL=0 "$SHELL" -l"#
+        r#"atlas_look='{left}; if [ $atlas_left -eq {from_outside} ] || [ $atlas_left -eq {by_key} ]; then atlas_next=$atlas_back; else atlas_next=:; fi; eval "$atlas_next"'; atlas_back='{beside}{runs}; fg; atlas_left=$?; [ $atlas_left -eq 127 ] && atlas_left=126; eval "$atlas_look"'; eval "$atlas_look"{last}"#
     )
 }
 
@@ -189,7 +207,11 @@ mod tests {
         let knows = "command -v claude >/dev/null 2>&1";
         let before = format!("{BEFORE}; {knows}; atlas_knew=$?; {}; ", marks.runs());
         let own = told.line.strip_prefix(&before);
-        let after = format!("{}; {}", not_there(knows), afterwards(&marks));
+        let after = format!(
+            "{}; {}",
+            not_there(knows),
+            afterwards(&marks, Then::TheirShell)
+        );
         let own = own.and_then(|own| own.strip_suffix(&after));
         let own = own.expect("it stands between the two").to_string();
         Ok((told, own))

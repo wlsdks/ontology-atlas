@@ -6,7 +6,7 @@ const asked = (toolKind: string) => turnRequestOf({ title: 'Edit a note', toolKi
 
 describe('what a waiting request is about to do', () => {
   it('names the act and the file below the folder', () => {
-    expect(asked(' Edit ')).toEqual({ action: 'edit', target: 'a.md' });
+    expect(asked(' Edit ')).toEqual({ action: 'edit', target: 'a.md', namesFile: true });
   });
 
   it('says unknown for a kind it does not know, also when every object has that name', () => {

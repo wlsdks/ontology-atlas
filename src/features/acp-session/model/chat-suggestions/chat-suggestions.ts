@@ -36,6 +36,9 @@ type SuggestionKind =
   /** A concept is picked: name what a change to it would reach. */
   | 'subjectImpact';
 
+/** Their rows say that nothing is changed, so their request may only read. */
+const READS_ONLY: ReadonlySet<SuggestionKind> = new Set(['check', 'explainSubject', 'subjectImpact']);
+
 export interface ChatSuggestion {
   kind: SuggestionKind;
   /** Values passed to `t(...)`: counts for labels, canonical slugs for requests. */
@@ -66,6 +69,8 @@ const SAFE_SLUG = /^(?:(?:domains|capabilities|elements|documents)\/)?[a-z0-9][a
 export function isSafeSlug(slug: unknown): slug is string {
   return typeof slug === 'string' && SAFE_SLUG.test(slug);
 }
+
+export const readsOnly = ({ kind }: Pick<ChatSuggestion, 'kind'>): boolean => READS_ONLY.has(kind);
 
 export function isPressableSuggestion(suggestion: ChatSuggestion): boolean {
   return suggestion.kind !== 'nothingLeft' && suggestion.kind !== 'nothingCounted';

@@ -1,58 +1,60 @@
-use std::sync::{Arc, Mutex, PoisonError};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::{fs, io};
 
-use act_door::StreamOwner;
-use started_work::{AskId, StartedWork};
+use started_work::StartedWork;
 
-use super::operations::{TaskAsks, TaskAsksItem, TaskAsksSnapshot};
+use super::panel_run::OfTheApp;
+use super::panels::{LinesFor, PanelTalk, Panels, RunKind};
+use super::talks::HeldTalks;
 
 /// What this domain's operations read.
 #[derive(Clone)]
 pub(crate) struct Reads {
     pub(crate) work: StartedWork,
-    pub(crate) told: Arc<Told>,
-}
-
-/// The one list every page is told from.
-pub(crate) struct Told {
-    pub(crate) owner: StreamOwner<TaskAsks>,
-    /// The requests on it. Held while they are compared, so two changes at once are told in order.
-    listed: Mutex<Vec<AskId>>,
+    pub(crate) talks: Arc<HeldTalks>,
+    pub(crate) panels: Arc<Panels>,
+    pub(crate) app: Arc<OfTheApp>,
+    pub(crate) brings_back: Arc<Mutex<()>>,
 }
 
 impl Reads {
-    /// The work tells it of every change from here on.
-    pub(crate) fn of(work: StartedWork) -> Self {
-        let told = Arc::new(Told {
-            owner: StreamOwner::new(TaskAsksSnapshot::default()),
-            listed: Mutex::default(),
-        });
-        let (tells, asked) = (Arc::downgrade(&told), work.clone());
-        work.tell_asks(Arc::new(move || {
-            if let Some(told) = tells.upgrade() {
-                told.look(&asked);
-            }
-        }));
-        Self { work, told }
+    /// The work tells it what every agent says that is opened from here on.
+    pub(crate) fn of(work: StartedWork, app: OfTheApp) -> Self {
+        let talks = Arc::new(HeldTalks::new());
+        work.tell_talks(Arc::<HeldTalks>::clone(&talks));
+        Self {
+            work,
+            talks,
+            panels: Arc::default(),
+            app: Arc::new(app),
+            brings_back: Arc::default(),
+        }
     }
-}
 
-impl Told {
-    fn look(&self, work: &StartedWork) {
-        let mut listed = self.listed.lock().unwrap_or_else(PoisonError::into_inner);
-        let now = work.asks();
-        // One that cannot be told is still on its terminal.
-        listed.retain(|id| {
-            let stays = now.iter().any(|ask| ask.id == *id);
-            if !stays {
-                let _ = self.owner.publish(TaskAsksItem::Went { id: id.clone() });
+    pub(crate) fn remembers(&self, talk: &Arc<PanelTalk>) -> Arc<PanelTalk> {
+        self.panels
+            .remember(talk, |terminal| self.talks.holds(terminal))
+    }
+
+    /// Ends every conversation a panel holds for the fix, whose lines go with it. `Err` where one may go on.
+    pub(crate) fn end_of_fix(&self, fix: &str) -> Result<(), String> {
+        let terminals = self.talks.of_fix(fix);
+        let ends = |terminal: &String| self.work.end_agent_of_a_panel(terminal);
+        // Each is told to end, even after one that did not.
+        let still_run = terminals.iter().filter(|terminal| !ends(terminal)).count();
+        if still_run == 0 {
+            self.panels.forget_fix(fix);
+            let run = RunKind::OnAFix(fix.to_owned());
+            let lines = (self.app.lines)(&run, Path::new(""), LinesFor::Reading);
+            match lines.map_or(Ok(()), fs::remove_dir_all) {
+                Err(why) if why.kind() != io::ErrorKind::NotFound => {
+                    Err(format!("fix-conversations-stay: {why}"))
+                }
+                _ => Ok(()),
             }
-            stays
-        });
-        for ask in now {
-            if !listed.contains(&ask.id) {
-                listed.push(ask.id.clone());
-                let _ = self.owner.publish(TaskAsksItem::Came { ask });
-            }
+        } else {
+            Err("fix-agent-still-runs".to_owned())
         }
     }
 }

@@ -69,7 +69,6 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/mcp/server-build/wait-for-server-build.mjs', runs: 'nothing' },
   { command: 'node scripts/lib/heavy-slots.mjs share', runs: 'nothing' },
   { command: 'node scripts/packaging/verify-mcp-binary.mjs', runs: 'itself' },
-  { command: 'node scripts/registry-snapshots/build-acp-registry.mjs --check', runs: 'itself' },
   { command: 'node scripts/registry-snapshots/build-mcp-catalogue.mjs --check-online', runs: 'itself' },
   { command: 'node scripts/release/stage-linux-release-assets.mjs', runs: 'nothing' },
   { command: 'node scripts/release/verify-updater-signature.mjs', runs: 'itself' },

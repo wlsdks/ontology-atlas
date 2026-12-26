@@ -7,6 +7,8 @@ import { CLAUDE_HISTORY } from '../fixtures/acp-session-load';
 import { installLibraryWorkHarness, type LibraryWorkHarness, type LibraryWorkToolCall } from './library-work-harness';
 import { openFolderFromFirstRun } from './open-folder';
 import { waitForAnimationsDone } from './settle';
+import { END_OF_TEXT } from './system-keys';
+import { MAP_CHAT_DOOR } from './map-chat-door';
 
 /**
  * A question answered from Needs you. A stand-in agent changes the document, or does not, and
@@ -48,7 +50,7 @@ class Documents {
   }
 
   private changes(conversationId: unknown) {
-    return { conversationId, groups: this.groups, unrecorded: false, cutShort: null, changedByOthers: [] };
+    return { conversationId, groups: this.groups, unrecorded: false, cutShort: null, changedByOthers: [], cannotTell: [] };
   }
 
   /** What Rust answers a command with; `undefined` leaves it to the harness. */
@@ -148,7 +150,7 @@ async function send(page: Page, { harness }: Opened, trial: AnswerTrial) {
 /** From the map's own dock, a conversation of its own, asked one thing and not answered yet. */
 async function askOnMap(page: Page, { harness }: Opened, text: string) {
   const before = await prompts(harness, page);
-  await page.getByTestId('topology-vault-agent-toggle').click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   const chat = page.getByTestId('acp-chat-panel').filter({ visible: true });
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');
   await chat.getByTestId('acp-chat-new').click();
@@ -262,7 +264,7 @@ test.describe('a question answered where it is read', () => {
     const record = stageOf(page).getByTestId('for-you-record');
     await expect(record).toBeEnabled();
     await expect(field(page)).toHaveValue(LONG.typed);
-    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(0);
+    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]'), 'the talk stays without its agent').toHaveCount(1);
     await record.click();
     await expect.poll(() => prompts(opened.harness, page)).toBe(2);
   });
@@ -318,7 +320,7 @@ test.describe('a question answered where it is read', () => {
       if (trial === SHORT) return;
       // Far more than the band holds: each half scrolls inside it, and the line being typed is in view.
       await field(page).fill(`${trial.typed} `.repeat(5));
-      await field(page).press('ControlOrMeta+ArrowDown');
+      await field(page).press(END_OF_TEXT);
       await field(page).pressSequentially('And one last line.');
       expect(await top()).toBe(start);
       const typing = await field(page).evaluate((box: HTMLTextAreaElement) => {
@@ -526,7 +528,7 @@ test.describe('a question answered where it is read', () => {
   test('cannot be sent while an agent is stopped in the map, whose request stays open', async ({ page }) => {
     const opened = await openNeedsYou(page, [LONG], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
     await page.goto('/en/topology/?guides=off');
-    await page.getByTestId('topology-vault-agent-toggle').click();
+    await page.getByTestId(MAP_CHAT_DOOR).click();
     const chat = page.getByTestId('acp-chat-panel');
     await expect(chat).toHaveAttribute('data-acp-status', 'ready');
     await chat.getByRole('textbox').fill('Run the tests.');
@@ -550,7 +552,7 @@ test.describe('a question answered where it is read', () => {
   test('keeps the question under the cursor, and answers nothing, when a request arrives above it', async ({ page }) => {
     const opened = await openNeedsYou(page, [LONG], { runtimeId: 'codex-acp', permissionCommand: 'pnpm test' });
     await page.goto('/en/topology/?guides=off');
-    await page.getByTestId('topology-vault-agent-toggle').click();
+    await page.getByTestId(MAP_CHAT_DOOR).click();
     const chat = page.getByTestId('acp-chat-panel');
     await expect(chat).toHaveAttribute('data-acp-status', 'ready');
     await chat.getByRole('textbox').fill('Run the tests.');

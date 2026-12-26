@@ -171,6 +171,15 @@ describe('displayFolderPath', () => {
   ])('shows %s as %s', (path, shown) => {
     expect(displayFolderPath(path)).toBe(shown);
   });
+
+  it.each([
+    ['/Users/dana/work', '/Users/dana/notes', '~/work'],
+    ['/Users/someoneelse/x', '/Users/dana/notes', '/Users/someoneelse/x'],
+    ['/Users/dana/work', '/Volumes/disk/notes', '/Users/dana/work'],
+    ['/Users/dana/work', null, '/Users/dana/work'],
+  ])('shows %s, beside the open folder %s, as %s', (path, own, shown) => {
+    expect(displayFolderPath(path, own)).toBe(shown);
+  });
 });
 
 describe('staleCountAge', () => {

@@ -822,7 +822,7 @@ describe("workflow security contract", () => {
   it("reruns the lost jobs of every workflow that runs on macOS, where GitHub gives up on a waiting job", () => {
     const listed = /^ {4}workflows: \[(.+)\]$/m.exec(all.find((w) => w.name === "rerun-lost-jobs.yml")!.source)![1];
     const macos = all.filter(({ source }) => /^\s+(?:- )?(?:runs-on|runner): macos-/m.test(source)).map(({ source }) => /^name: (.+)$/m.exec(source)![1]);
-    expect(macos.length, "no workflow with a macOS job was read").toBeGreaterThan(3);
+    expect(macos.length, "no workflow with a macOS job was read").toBeGreaterThan(2);
     expect(macos.filter((name) => !listed.includes(`"${name}"`))).toEqual([]);
   });
 

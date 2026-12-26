@@ -48,6 +48,7 @@ import { isAllProjectsRoute, isMapCanvasRoute, resolveActiveNavDestination, stri
 import { useInstallNotice } from "@/features/acp-doctor";
 import { VaultSwitchChip } from "@/features/vault-switch";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
+import { TalkFrame } from "../talk/TalkFrame";
 import { FeatureSeats } from "./FeatureSeats";
 import { SessionListChoice } from "./SessionListChoice";
 import { FolderGoneNotice } from "./FolderGoneNotice";
@@ -153,6 +154,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
     <ColdStartCover pathname={pathname} />
     <ShellFrame
       rail={<AppNavRailSlot />}
+      beside={<PaneNavigationContext.Provider value={paneNavigation}><TalkFrame /></PaneNavigationContext.Provider>}
       overlay={<MapNavigationOverlay />}
       busy={busy}
       placeKey={`${folderScope}:pane:${pathname}:${shownSlug ?? ''}`}

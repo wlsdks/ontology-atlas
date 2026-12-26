@@ -4,6 +4,7 @@ import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-ar
 import { openLibraryWorkScenario } from "../library-work-harness";
 import { waitForAnimationsDone, waitForBoxStill, waitForPageSettled } from "../settle";
 import { AXE_PATH } from "../axe-source-path";
+import { MAP_CHAT_DOOR } from "../map-chat-door";
 
 // The installed app's content security policy refuses the inline axe script this spec injects.
 test.use({ bypassCSP: true });
@@ -24,7 +25,7 @@ interface Opener {
   readonly name: string;
   readonly route: string;
   /** The testid of the trigger to press. */
-  readonly trigger: string;
+  readonly trigger: string | RegExp;
   /** What **must be visible** after the press. If it is not, this gate measured nothing. */
   readonly surface: string;
   /** Protocol-level installed-app work state needed before the receipt history exists. */
@@ -39,7 +40,7 @@ const OPENERS: readonly Opener[] = [
     // The agent tile opens the dock that holds the chat panel.
     name: "ACP chat panel",
     route: "/ko/topology/",
-    trigger: "topology-vault-agent-toggle",
+    trigger: MAP_CHAT_DOOR,
     surface: '[data-testid="acp-chat-panel"]',
   },
   {

@@ -4,10 +4,10 @@ import { useTranslations } from 'use-intl';
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
-import { Button } from '@/shared/ui';
+import { Button, KeyMark } from '@/shared/ui';
 
 import type { ForYouAskRow, ForYouRow, RequestChoice } from '../model/for-you-row';
-import { FactRows, KEYED, KeyMark, PRIMARY, QUIET_BUTTON, StageAct, StageCard, StageHead, STAGE_LINK, StageInset, StopClock, TERTIARY, type Fact } from './stage-parts';
+import { FactRows, KEYED, PRIMARY, QUIET_BUTTON, StageAct, StageCard, StageHead, STAGE_LINK, StageInset, StopClock, TERTIARY, type Fact } from './stage-parts';
 
 /** The answers a request takes on this page. */
 export interface RequestAnswers {
@@ -35,7 +35,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
   const decide = card && !card.isWhole ? t('decide.changes', { count: card.changes }) : card && card.files.length > 1 ? t('decide.files', { count: card.files.length }) : t(`decide.${row.action}`);
   const there = row.answer === 'there';
   const does = consequenceKeyOf(row);
-  const folder = row.cwd ? <span title={row.cwd} className="font-mono">{displayFolderPath(row.cwd)}</span> : t('ask.folderUnsaid');
+  const folder = row.cwd ? <span title={row.cwd} className="font-mono">{displayFolderPath(row.cwd, row.root ?? null)}</span> : t('ask.folderUnsaid');
   const runsIn = row.action === 'execute' ? folder : undefined;
   const facts: Fact[] = [
     ...(runsIn && !subject ? [{ id: 'folder', label: t('fact.folder'), value: runsIn }] : []),

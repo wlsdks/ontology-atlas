@@ -8,7 +8,7 @@ import { newCase, newWork, openedCase, withOneOpen, withOpened } from './job-wor
 const stopped = vi.hoisted(() => vi.fn(() => false));
 vi.mock('@/features/acp-session', () => ({ lastTurnEndedEarly: stopped }));
 
-const told = (over: Partial<AcpSessionTold>): AcpSessionTold => ({ status: 'ready', events: [], pending: null, sessionId: 's1', ...over });
+const told = (over: Partial<AcpSessionTold>): AcpSessionTold => ({ status: 'ready', events: [], pending: null, sessionId: 's1', error: null, ...over });
 const user = { kind: 'user', id: 'u', text: 'x' } as const;
 const agent = { kind: 'agent', id: 'a', text: 'y' } as const;
 const tool = { kind: 'tool', id: 't', title: 'Read', toolKind: 'read', status: 'completed' } as const;

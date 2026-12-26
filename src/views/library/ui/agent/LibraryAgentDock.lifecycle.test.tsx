@@ -246,7 +246,7 @@ describe("a dock another screen opens on its own frame", () => {
           eyebrowLabel="Test"
         >
           {(sessionEnabled) => (
-            <div data-acp-composer>
+            <div data-message-box>
               <span data-testid="session-enabled">{String(sessionEnabled)}</span>
               <textarea aria-label="message" />
             </div>

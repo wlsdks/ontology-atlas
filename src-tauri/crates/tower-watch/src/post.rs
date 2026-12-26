@@ -68,6 +68,18 @@ impl Look {
             projects: Projects::default(),
         }
     }
+
+    /// None unless every list was read.
+    pub(crate) fn sessions(&self) -> Option<Vec<(PathBuf, Doing)>> {
+        let homes = self.homes.as_ref().ok()?.iter();
+        let read: Option<Vec<_>> = homes.map(|home| home.sessions.as_ref()).collect();
+        let sessions = read?.into_iter().flatten();
+        Some(
+            sessions
+                .map(|session| (session.folder.clone(), session.doing))
+                .collect(),
+        )
+    }
 }
 
 /// The tower, when its next look is due and what was told of each session. It keeps no clock.
@@ -152,6 +164,12 @@ impl Post {
         } else {
             self.turns.changed(at);
         }
+    }
+
+    /// The person asked for a look: it waits for no rest that failed ones left.
+    pub(crate) fn pressed(&mut self, at: Instant) {
+        self.anything_changed(at);
+        self.beside = Some(at);
     }
 
     /// The person switched the lists off: a look is due now, which asks for none and lets go of all
@@ -256,7 +274,7 @@ impl Post {
             };
             let (project, place) = projects.place_of(&session.folder)?;
             Some(Agent {
-                id: AgentId(format!("{}-{}", session.process, session.started_at_ms)),
+                id: id_of(session),
                 project: project.clone(),
                 title: None,
                 place,
@@ -267,6 +285,16 @@ impl Post {
         });
         agents.collect()
     }
+}
+
+fn id_of(session: &ToldSession) -> AgentId {
+    AgentId(format!("{}-{}", session.process, session.started_at_ms))
+}
+
+/// The process of the session that [`id_of`] named so, and when it started.
+pub(crate) fn run_of(id: &str) -> Option<(u32, i64)> {
+    let (process, started_at_ms) = id.split_once('-')?;
+    Some((process.parse().ok()?, started_at_ms.parse().ok()?))
 }
 
 fn source_of(settings: &Path) -> Source {

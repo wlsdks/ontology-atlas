@@ -1,150 +1,192 @@
-//! What an agent's write would leave of a document, checked before anybody is asked about it.
+//! A write of an agent that is not asked about, judged as it is made: whether it would change the words
+//! only the person writes, and what else does not fit in the document.
 
-use confined_files::folded_name;
-use organization_documents::{Problem, WriteJudgement};
-use turn_judge::{Arguments, HostedCall, path_arguments};
+use std::ffi::OsStr;
+use std::path::{Component, Path, PathBuf};
+
+use confined_files::{composed_name, folded_name, verbatim};
+use granted_vault::{GrantedVault, may_look_at};
+use organization_documents::{DELIVERABLES_DIR, ORGANIZATION_DIR, WriteJudgement};
 
 use super::{CurrentText, judged};
-use granted_vault::GrantedVault;
 
-const ORGANIZATION_FOLDER: &str = "organization";
-/// The documents drafted from it. One is a file directly inside.
-const DELIVERABLES_FOLDER: &str = "deliverables";
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AgentWrite {
-    OfNoDocument,
-    /// Nothing in this one is beyond correction. Every other problem is set aside when it is read.
-    Fits(String),
-    Refused(Vec<Problem>),
-    /// Nobody can tell what it would leave: a removal, a move, two documents at once, or a text
-    /// that is not in the file.
-    Unread,
+    /// It lands outside both folders the person's words are in.
+    OfAnotherPlace,
+    /// What stands in the document afterwards cannot be told, nor what becomes of the person's words.
+    NotTold { file: String },
+    Judged {
+        /// Below the vault.
+        file: String,
+        judgement: WriteJudgement,
+    },
 }
 
-/// Blocks on the disk.
-pub fn check(vault: &str, call: &HostedCall<'_>) -> AgentWrite {
-    if matches!(call.kind, Some("read" | "search" | "fetch" | "think")) {
-        return AgentWrite::OfNoDocument;
-    }
-    let mut documents = documents_named(vault, call);
-    let Some(document) = documents.pop() else {
-        return AgentWrite::OfNoDocument;
+/// `text_after` tells what stands in the file once the write is done, from what stands there now.
+pub fn judge_agent_write(
+    root_path: &str,
+    file: &Path,
+    text_after: impl FnOnce(Option<&str>) -> Option<String>,
+) -> Result<AgentWrite, String> {
+    let root = GrantedVault::named(root_path)?;
+    let Some(file) = place_in_the_organization(&root, file) else {
+        return Ok(AgentWrite::OfAnotherPlace);
     };
-    if !documents.is_empty() || matches!(call.kind, Some("delete" | "move")) {
-        return AgentWrite::Unread;
-    }
-    match judgement(vault, &document, call.arguments) {
-        None => AgentWrite::Unread,
-        Some(found) if found.refused.is_empty() => AgentWrite::Fits(document),
-        Some(found) => AgentWrite::Refused(found.refused),
-    }
-}
-
-fn judgement(vault: &str, document: &str, arguments: &Arguments) -> Option<WriteJudgement> {
-    let open = GrantedVault::named(vault).ok()?.open().ok()?;
-    let current = CurrentText::read(&open, document);
-    let text = text_left(arguments, current.as_text())?;
-    Some(judged(&open, document, &text, &current))
-}
-
-fn documents_named(vault: &str, call: &HostedCall<'_>) -> Vec<String> {
-    let named = path_arguments(call.arguments).filter_map(|value| value.as_str());
-    let mut documents: Vec<String> = call
-        .path
-        .into_iter()
-        .chain(named)
-        .filter_map(|path| document_at(vault, path))
-        .collect();
-    documents.sort();
-    documents.dedup();
-    documents
-}
-
-/// The document at `path`, below the vault with `/` between its folders.
-fn document_at(vault: &str, path: &str) -> Option<String> {
-    let segments = below_the_vault(vault, path)?;
-    let (folder, inside) = segments.split_first()?;
-    let is_document = match folded_name(folder).as_str() {
-        ORGANIZATION_FOLDER => return Some(segments.join("/")),
-        DELIVERABLES_FOLDER => match inside {
-            [name] => {
-                let stem = name.strip_suffix(".md");
-                stem.is_some_and(|stem| !stem.is_empty()) && !name.starts_with(['_', '.'])
-            }
-            _ => false,
-        },
-        _ => false,
+    let vault = root.open().map_err(|error| error.to_string())?;
+    let current = CurrentText::read(&vault, &file);
+    let now = match &current {
+        CurrentText::Absent => None,
+        CurrentText::Text(text) => Some(text.as_str()),
+        CurrentText::Unreadable(_) => return Ok(AgentWrite::NotTold { file }),
     };
-    is_document.then(|| format!("{DELIVERABLES_FOLDER}/{}", inside.join("/")))
-}
-
-/// Agents on Windows name paths with `\`, and some mix the two.
-const SEPARATORS: [char; 2] = ['/', '\\'];
-
-fn is_absolute(path: &str) -> bool {
-    let has_drive = matches!(path.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
-    has_drive || path.starts_with(['/', '\\', '~'])
-}
-
-/// The folders and the file of `path`, `.` and `..` resolved. `None` outside the vault.
-fn below_the_vault<'a>(vault: &str, path: &'a str) -> Option<Vec<&'a str>> {
-    let inside = if is_absolute(path) {
-        let vault = vault.trim_end_matches(SEPARATORS);
-        let inside = path.strip_prefix(vault).filter(|_| !vault.is_empty())?;
-        let is_below = inside.is_empty() || inside.starts_with(SEPARATORS);
-        is_below.then_some(inside)?
-    } else {
-        path
+    let Some(text) = text_after(now) else {
+        return Ok(match current {
+            CurrentText::Absent => AgentWrite::OfAnotherPlace,
+            _ => AgentWrite::NotTold { file },
+        });
     };
-    let mut segments = Vec::new();
-    for segment in inside.split(SEPARATORS) {
-        match segment {
-            "" | "." => {}
-            ".." => {
-                segments.pop()?;
-            }
-            name => segments.push(name),
-        }
-    }
-    Some(segments)
+    let judgement = judged(&vault, &file, &text, &current);
+    Ok(AgentWrite::Judged { file, judgement })
 }
 
-/// What a file-writing tool asks to leave: its whole `content`, or `current` with one `old_string`
-/// replaced, every one with `replace_all`.
-fn text_left(arguments: &Arguments, current: Option<&str>) -> Option<String> {
-    let text = |name: &str| arguments.get(name)?.as_str();
-    if let Some(whole) = text("content") {
-        return Some(whole.to_string());
-    }
-    let (old, new) = (text("old_string")?, text("new_string")?);
-    let current = current?;
-    if old.is_empty() {
-        return current.is_empty().then(|| new.to_string());
-    }
-    let replaces_all = arguments
-        .get("replace_all")
-        .is_some_and(|value| value.as_bool() == Some(true));
-    let is_found = match current.matches(old).count() {
-        0 => false,
-        1 => true,
-        _ => replaces_all,
-    };
-    if !is_found {
+/// The path below the vault as the disk spells it, past every link on the way.
+fn place_in_the_organization(root: &Path, file: &Path) -> Option<String> {
+    if !may_look_at(file) {
         return None;
     }
-    // Text taken out whole takes the end of its line with it.
-    let with_its_end = format!("{old}\n");
-    let takes_its_end =
-        new.is_empty() && !old.ends_with('\n') && current.contains(with_its_end.as_str());
-    let old = if takes_its_end { &with_its_end } else { old };
-    Some(if replaces_all {
-        current.replace(old, new)
-    } else {
-        current.replacen(old, new, 1)
-    })
+    let below = resolved(file)?;
+    let below = below
+        .strip_prefix(verbatim::canonicalize(root).ok()?)
+        .ok()?;
+    let mut names = below.components().map(|part| match part {
+        Component::Normal(name) => name.to_str(),
+        _ => None,
+    });
+    let first = folded_name(names.next()??);
+    let folder = [ORGANIZATION_DIR, DELIVERABLES_DIR];
+    let folder = folder.into_iter().find(|folder| *folder == first)?;
+    let rest: Option<Vec<&str>> = names.collect();
+    Some(composed_name(&format!("{folder}/{}", rest?.join("/"))).to_string())
+}
+
+/// What is not there yet keeps its name, below what is.
+fn resolved(file: &Path) -> Option<PathBuf> {
+    let mut missing: Vec<&OsStr> = Vec::new();
+    let mut there = file;
+    loop {
+        if let Ok(real) = verbatim::canonicalize(there) {
+            return Some(
+                missing
+                    .iter()
+                    .rev()
+                    .fold(real, |path, name| path.join(name)),
+            );
+        }
+        missing.push(there.file_name()?);
+        there = there.parent()?;
+    }
 }
 
 #[cfg(test)]
-#[path = "agent_write_tests.rs"]
-mod tests;
+mod tests {
+    use granted_vault::EnforcedScope;
+
+    use super::*;
+
+    const PERSON: &str = "---\ntype: role\ntitle: Mina\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n\nShe decides.\n";
+
+    struct Folder {
+        _outside: tempfile::TempDir,
+        root: PathBuf,
+        _scope: EnforcedScope,
+    }
+
+    impl Folder {
+        fn new() -> Self {
+            let outside = tempfile::tempdir().unwrap();
+            let root = verbatim::canonicalize(outside.path())
+                .unwrap()
+                .join("vault");
+            std::fs::create_dir_all(root.join("organization/roles")).unwrap();
+            std::fs::create_dir_all(root.join("notes")).unwrap();
+            std::fs::write(root.join("organization/roles/mina.md"), PERSON).unwrap();
+            let scope = EnforcedScope::granting(std::slice::from_ref(&root));
+            Self {
+                _outside: outside,
+                root,
+                _scope: scope,
+            }
+        }
+
+        fn refused(&self, file: &Path, after: &str) -> Option<Vec<String>> {
+            let judged =
+                judge_agent_write(self.root.to_str().unwrap(), file, |_| Some(after.into()));
+            match judged.unwrap() {
+                AgentWrite::Judged { judgement, file } => {
+                    assert_eq!(file, "organization/roles/mina.md");
+                    Some(judgement.refused.into_iter().map(|one| one.code).collect())
+                }
+                AgentWrite::OfAnotherPlace => None,
+                AgentWrite::NotTold { .. } => panic!("it can be told"),
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_person_s_words_are_found_however_the_way_to_them_is_spelled() {
+        let folder = Folder::new();
+        let changed = PERSON.replace("She decides.", "He decides.");
+        std::os::unix::fs::symlink(
+            folder.root.join("organization"),
+            folder.root.parent().unwrap().join("a"),
+        )
+        .unwrap();
+        let mut ways = vec![
+            folder.root.join("organization/roles/mina.md"),
+            folder.root.join("notes/../organization/roles/mina.md"),
+            folder.root.parent().unwrap().join("a/roles/mina.md"),
+        ];
+        // A disk that takes both spellings for one file.
+        ways.extend(
+            Some(folder.root.join("Organization/Roles/MINA.md")).filter(|way| way.exists()),
+        );
+        for way in ways {
+            let codes = folder.refused(&way, &changed);
+            assert!(
+                codes.unwrap().contains(&"reading-changed".to_owned()),
+                "{}",
+                way.display()
+            );
+        }
+    }
+
+    #[test]
+    fn a_write_beside_the_organization_is_not_judged_here() {
+        let folder = Folder::new();
+        for file in ["notes/a.md", "organization.md", "new/organization/a.md"] {
+            assert_eq!(folder.refused(&folder.root.join(file), "x"), None, "{file}");
+        }
+        assert_eq!(
+            folder.refused(Path::new("/tmp/organization/a.md"), "x"),
+            None
+        );
+    }
+
+    #[test]
+    fn an_edit_nobody_can_work_out_is_told_as_one_only_where_words_may_stand() {
+        let folder = Folder::new();
+        let judge = |file: &str| {
+            let file = folder.root.join(file);
+            judge_agent_write(folder.root.to_str().unwrap(), &file, |_| None).unwrap()
+        };
+        assert!(matches!(
+            judge("organization/roles/mina.md"),
+            AgentWrite::NotTold { .. }
+        ));
+        assert!(matches!(
+            judge("organization/roles/new.md"),
+            AgentWrite::OfAnotherPlace
+        ));
+    }
+}

@@ -22,7 +22,7 @@ function fixture(files, run) {
 }
 
 const BASE = {
-  'package.json': JSON.stringify({ scripts: { knip: 'node knip.mjs', 'acp:registry:check': 'node build.mjs --check', fetcher: 'curl x' } }),
+  'package.json': JSON.stringify({ scripts: { knip: 'node knip.mjs', 'snapshot:check': 'node build.mjs --check', fetcher: 'curl x' } }),
   'tsconfig.base.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['./src/*'] } } }),
   'src/a.ts': 'export const a = 1;\n',
   'src/a.test.ts': "import { a } from '@/a';\nimport { it } from 'vitest';\nit('a', () => a);\n",
@@ -100,7 +100,7 @@ describe('stepInputs', () => {
 
   it('never caches browsers, Rust, network or commands it cannot classify', () => fixture(BASE, (root) => {
     for (const command of ['pnpm exec playwright test tests/e2e/a.spec.ts', 'pnpm mcp:build-binary && cargo clippy',
-      'pnpm acp:registry:check', 'pnpm fetcher', 'echo hi', 'pnpm knip && echo done', 'pnpm unknown-script']) {
+      'pnpm snapshot:check', 'pnpm fetcher', 'echo hi', 'pnpm knip && echo done', 'pnpm unknown-script']) {
       assert.equal(stepInputs(command, { root }).cache, false, command);
     }
     assert.equal(stepInputs('node --test scripts/ci/run-playwright-ci.test.mjs', { root }).cache, true,

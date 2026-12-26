@@ -15,10 +15,11 @@ import { readWorkStatus, type AgentSessionRow, type WorkStatusSnapshot } from '@
 import { readUntilInTime } from '@/shared/lib/work-status/late-read';
 import { useAgentSessions, type SessionListStatus } from '@/shared/lib/work-status/use-agent-sessions';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
+import { useWholeCommands } from '@/shared/lib/work-status/use-whole-commands';
 
 import { withAnsweredRows, withGoneQuestions, type ConceptLabels, type DraftedQuestion, type InHand } from './answered-rows';
 import { useFolderAnswers, type FolderAnswers } from './sent-answers';
-import { useWholeCommands, withCommandReads } from './use-whole-commands';
+import { withCommandReads } from './with-command-reads';
 import type { ForYouAskRow, ForYouKeptRow, ForYouQuestionRow, ForYouSessionRow } from './for-you-row';
 import type {
   HarnessImproveDismissed,
@@ -93,6 +94,7 @@ export function askRowsOf(waits: ReadonlyMap<string, ChatWait>, rootPath: string
           target: wait.ask.target,
           command: wait.answer?.kind === 'command' ? wait.answer.command : null,
           cwd: wait.ask.cwd ?? null,
+          root: rootPath,
           card: wait.ask.card ?? null,
           path: wait.answer?.kind === 'outsideAccess' ? wait.answer.path : null,
           answer: wait.answer?.kind === 'command' ? 'reading' as const : wait.answer?.kind === 'outsideAccess' ? 'here' as const : 'there' as const,

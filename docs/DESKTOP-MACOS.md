@@ -270,8 +270,8 @@ Prepare the version branch as soon as it contains all of `main` and its own last
 commit is pushed. This starts, on the branch, the release files, a full-set
 `checks.yml`, the Windows and Linux checks and the whole browser suite; the
 slowest takes about 40 minutes. It refuses a branch that lacks commits of
-`main`, and starts nothing until the release facts and the ACP registry pass
-the checks that admission repeats on the tag; they read your checkout, which
+`main`, and starts nothing until the release facts pass
+the check that admission repeats on the tag; it reads your checkout, which
 must hold the branch as pushed. The release then takes the files and counts those runs, because the
 merge commit holds the same Git tree. Land nothing between the preparation and
 the version branch's merge: one more merge before it changes the tree, and the
@@ -699,7 +699,6 @@ that version; a press shows the command again.
 | `check-release-credentials` or `sign-macos` fails on secrets | `pnpm desktop:release-github -- --tag=<tag>`, then `node scripts/desktop-release/apple-signing-setup.mjs verify`; set values with the commands above |
 | Admission fails: version | Align the four version files at the tagged commit; `pnpm desktop:release-tag -- --tag=<tag> --ref=<tag>` |
 | Admission fails: release facts | The previous release's facts PR has not landed; land it or `pnpm desktop:release-run -- --tag=<previous tag> --refresh-only` |
-| Admission fails: ACP registry | Refresh drift with `pnpm acp:registry` and land it |
 | Admission fails: tag not on `main`'s first-parent history | Tag the merge commit `main` holds for the change, or `main`'s head, and dispatch again |
 | Admission fails: tag lacks the newest stable release | Tag a commit after that release's, such as `main`'s head |
 | Admission fails: workflows differ from `main`'s head | A workflow change landed after the tagged commit: tag a commit after it, or `main`'s head |

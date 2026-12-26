@@ -48,9 +48,12 @@ export function wikiCheckReport(text: string | null): WorkRunOutcome {
   };
 }
 
-/** Stop ends the turn as cancelled; a closed session or an error ends it before it reported. */
+/** The ends nobody pressed Stop for, though they come as cancelled too. */
+const ENDED_BY_ITSELF = new Set<string | null>(["session_closed", "not_sent"]);
+
+/** Stop ends the turn as cancelled; a closed session, an error or a request never sent ends it before it reported. */
 export function wikiCheckOutcome(completion: Pick<AcpTurnCompletion, "outcome" | "stopReason" | "events">): WorkRunOutcome {
-  if (completion.outcome === "cancelled" && completion.stopReason !== "session_closed") return { kind: "stopped" };
+  if (completion.outcome === "cancelled" && !ENDED_BY_ITSELF.has(completion.stopReason)) return { kind: "stopped" };
   if (completion.outcome !== "completed") return { kind: "failed" };
   const lastAgentText = [...completion.events].reverse().find((event) => event.kind === "agent");
   return wikiCheckReport(lastAgentText?.kind === "agent" ? lastAgentText.text : null);

@@ -40,8 +40,6 @@ open-folder = { path = "../open-folder" }
 organization-documents = { path = "../organization-documents" }
 # The citable units, passages and outlines of a raw source.
 raw-source-text = { path = "../raw-source-text" }
-# Whether what an agent asks for writes a document (`organization/agent_write.rs`).
-turn-judge = { path = "../turn-judge" }
 vault-document = { path = "../vault-document" }
 # The editor's saves: the edits the MCP server writes with.
 vault-edit = { path = "../vault-edit" }

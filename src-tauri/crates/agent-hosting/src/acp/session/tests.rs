@@ -475,7 +475,6 @@ fn ending_a_fix_signals_every_agent_and_keeps_the_ones_that_did_not_stop() {
                     runtime_id: "claude-acp".to_string(),
                     key: ProcessKey::fixture(pid),
                     page: sessions.page_of("main"),
-                    held_by: super::registry::HeldBy::Page,
                     vault_root: fix.worktree.clone(),
                     fix: Some(fix.session()),
                     kept_allows: KeptAllows::None,
@@ -515,7 +514,6 @@ fn sessions_in_windows(rows: &[(&str, u32, &str)]) -> AcpSessions {
                     runtime_id: "claude-acp".to_string(),
                     key: ProcessKey::fixture(pid),
                     page: sessions.page_of(window),
-                    held_by: super::registry::HeldBy::Page,
                     vault_root: PathBuf::from("/vault"),
                     fix: None,
                     kept_allows: KeptAllows::None,
@@ -630,32 +628,6 @@ fn a_reload_ends_an_idle_agent_and_keeps_the_one_mid_prompt() {
         sessions.contains("mid-prompt"),
         "an agent mid-turn was ended"
     );
-}
-
-#[test]
-fn an_agent_the_app_speaks_to_outlives_a_reload_of_its_page_and_not_its_window() {
-    let sessions = AcpSessions::default();
-    let of_the_app = NewSession {
-        runtime_id: "claude-acp".to_string(),
-        key: ProcessKey::fixture(87),
-        page: sessions.page_of("main"),
-        held_by: super::registry::HeldBy::App,
-        vault_root: PathBuf::from("/vault"),
-        fix: None,
-        kept_allows: KeptAllows::None,
-    };
-    let held = sessions.insert_session("held".to_string(), of_the_app, tokio::io::sink());
-    held.unwrap();
-    assert_eq!(
-        sessions.is_of_a_page("held"),
-        Err("session-not-found".to_string()),
-        "a page wrote to it, or ended it, past the acts"
-    );
-    for (gone, ends) in [(PageGone::Reloaded, false), (PageGone::Closed, true)] {
-        let ending = sessions.orphan_window("main", gone).unwrap();
-        assert_eq!(sessions.end_each(ending, |_| Ok(())), Ok(()));
-        assert_eq!(sessions.contains("held"), !ends);
-    }
 }
 
 /// A closed window has no page to come back, so each of its agents ends at once, waiting or
@@ -779,7 +751,6 @@ fn a_start_that_raced_a_reload_is_registered_orphaned() {
             .insert_session(
                 id.to_string(),
                 NewSession {
-                    held_by: super::registry::HeldBy::Page,
                     runtime_id: "claude-acp".to_string(),
                     key: ProcessKey::fixture(pid),
                     page,
@@ -828,7 +799,6 @@ fn a_start_whose_page_went_leaves_no_agent_and_no_session() {
     let registered = sessions.insert_session(
         "started".to_string(),
         registry::NewSession {
-            held_by: super::registry::HeldBy::Page,
             runtime_id: "claude-acp".to_string(),
             key,
             page,
@@ -856,7 +826,6 @@ fn an_agent_that_starts_while_the_app_quits_is_refused_and_waited_for() {
 
     assert!(sessions.drain_keys().unwrap().is_empty());
     let session = NewSession {
-        held_by: super::registry::HeldBy::App,
         runtime_id: "claude-acp".to_string(),
         key: ProcessKey::fixture(91),
         page,
@@ -1021,7 +990,6 @@ fn a_fix_session_allows_its_own_folder_and_asks_for_everything_else() {
                 runtime_id: "claude-acp".to_string(),
                 key: ProcessKey::fixture(34),
                 page: sessions.page_of("main"),
-                held_by: super::registry::HeldBy::Page,
                 vault_root: fix.worktree.clone(),
                 fix: Some(fix.session()),
                 kept_allows: KeptAllows::None,

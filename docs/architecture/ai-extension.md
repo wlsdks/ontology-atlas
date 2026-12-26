@@ -55,7 +55,7 @@ it is follows from the trait its file implements, and the trait decides what its
 | Cue | `Cue`, given by `Gives<C>` | what its feature needs of the app, as a port | at once, on the caller's thread; it says in `NEVER_WAITS` why it may | a notification |
 | Act | `Act`, done by `Performs<A>` ([acts.md](acts.md)) | for `offer`, its input and a budget; for `look`, the target to read again; for `perform`, `Cleared`: the proof that the door looked again and wrote the line | inside the act door | stop one dev server |
 | Topic (waits with S08) | a line in `topics!` | ids only | never: it is a name for signals | `Machine` |
-| Stream | `Stream`, opened by `Opens<S>` | its owner's `StreamOwner`, found in memory: it folds each item into the present and is never slowed by a reader (Q27) | opening at once, on the caller's thread; each reader is then sent to by a task of its own | none yet; a conversation's turn items with S16 |
+| Stream | `Stream`, opened by `Opens<S>` | its owner's `StreamOwner`, found in memory: it folds each item into the present and is never slowed by a reader (Q27) | opening at once, on the caller's thread; each reader is then sent to by a task of its own | a task's conversation (`task_talk`) |
 
 A command of the app itself that needs the window or the tray is not an operation. It is a **shell
 command**: an ordinary Tauri command that only the page can call.
@@ -542,7 +542,7 @@ the catalogue itself.
 |---|---|---|
 | an operation's file | the page's types and typed names for its domain: `src/shared/contract/<domain>.ts` | a test in the domain's crate, `operations/generated_types_tests.rs`; the command at the file's head rewrites it, and `pnpm catalogue:check -- --write` rewrites them all |
 | | no second file: each operation's summary stands in the page's types, which `pnpm catalogue:find` reads; with no argument it prints the table a page would have shown ([detail/attack-answers.md](detail/attack-answers.md), section 3.2) | nothing to build |
-| | the definition of a turn tool | its input schema, from the same Rust type; how is settled by the first slice that hands an agent an operation (S16) |
+| | the definition of a turn tool | its input schema, from the same Rust type; how is settled by the first slice that hands an agent an operation (S17a) |
 | an act's `type Authority` | its row in the authority table | the test prints the row; a person or an agent commits it (I14) |
 | an adapter's file | the page's list of agent programs | a test in `agent-programs` |
 | a provider's variant and row | the keychain allow-list and the page's provider list; the outbound line stays by hand (section 5.8) | a test in `model-providers` |
@@ -592,7 +592,7 @@ to run. Each has a test.
 | Command | Writes | Then says |
 |---|---|---|
 | `pnpm operation:new -- --domain=<d> --kind=query\|fetch\|cue\|act\|stream --name=<n> --summary='<one sentence>'`, and for an act `--changes=no-way-back\|repository\|file` | the operation's file and its test file, whose two stubs fail until written; its line in the domain's `operations.rs`; the page's types. For a domain that has no operation, its list and first reader too, and for a new one (`--belongs-to=<domain of the crate register>`) a crate the app links; with `--composition`, a composition of the app crate; with `--feature`, the Rust side of a small feature ([small-features.md](small-features.md)). A run that fails puts every file back and says so. Of an act, `no-way-back` writes one that passes the door, `repository` a command that takes the repository's turn, and `file` says how a file is written | the fields, the answer, the deadline and the body; for a fetch, its `subject` and the share of a part that may be late; the two tests; for a moved command, what to take off the old handler list and the page; then `pnpm catalogue:check -- --write` and `pnpm rust:test -p <crate> <n>` |
-| planned, S17: `agent-program:new -- --id=<id>` | the adapter file with every part set to "not supported"; its test file; one list line | fill in the parts it supports; the adapter suite names the first one that is wrong |
+| planned, with no slice yet: `agent-program:new -- --id=<id>` | the adapter file with every part set to "not supported"; its test file; one list line | fill in the parts it supports; the adapter suite names the first one that is wrong |
 | planned, S23: `provider:new -- --id=<id> --dialect=<d>` | one variant with its row; two golden files (a request, an answer) | paste a real answer into the golden; run the provider suite |
 | planned, S23: `playbook:new -- --name=<n>` | one Markdown file from the template | `playbook:check <file>`, planned with it, names any operation the catalogue does not hold |
 | planned, with no slice yet: `screen:new -- --route=<r>` | the route file, the view folder, the destination row, four locale entries, the feature document | fill in the copy; a route needs a decision record (`pnpm record:new`) |

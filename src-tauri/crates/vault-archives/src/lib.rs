@@ -14,4 +14,5 @@ use ::test_folder;
 
 pub mod analysis_append;
 pub mod meaning_transition_archive;
+pub mod turn_keeper;
 pub mod undo_commands;

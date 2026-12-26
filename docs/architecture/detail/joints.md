@@ -174,7 +174,10 @@ written but not shown, or still to be built, and the slice that closes it.
 
 ### J6. The turn engine and the act door (a stop never queues)
 
-- **Deadline and bound.** Q22 for `agent_end`; Q47 for `turn_cancel`.
+The engine this proof was made for was dropped with S16. It holds for whoever writes to an agent through a pipe,
+today `acp/session.rs`, whose test an agent that never reads still passes.
+
+- **Deadline and bound.** Q22 for the end of a program; Q47 for the stop of a turn.
 - **Failure form.** `changed`: `target-gone` when the agent had already ended; `not-now`:
   `app-closing`.
 - **Unknown form.** `Unsettled(TimedOut)`: the program still runs after Q22. It is shown as "still
@@ -211,14 +214,11 @@ written but not shown, or still to be built, and the slice that closes it.
   - One shape: pass. `(Mandate, Request, JudgeFacts) -> Verdict`.
   - One word: pass. Mandate, judge, verdict, card.
   - One way: pass at the door. The door's admit step asks the judge; a test refuses a second way to
-    admit. The other road, the program's own permission question, is a gap until S16's suite asks
-    `get_concepts` on both roads (the protocol runner's permission question and the API runner's
-    turn tool) and sees one verdict, sees the judge's Allow leave one
-    `request_answer` line with no second judge call, and sees a turn-socket `request_answer`
-    refused. A vault write has only the first road.
+    admit. On the other road, the program's own permission question, `turn-judge/tests/turn_judge/roads.rs` asks
+    `get_concepts` as a hosted agent and as the built-in one and sees one verdict.
   - One failure form: pass. `Refuse(code)` of class `not-allowed`.
   - One test style: pass. A table test per rule and a counting judge.
-  - No visible joint: gap. One card, answerable once from either screen, is a page test (S17).
+  - No visible joint: gap. One card, answerable once from either screen, is a page test.
 
 ### J8. The supervisor, the counters, the ledger and the act log
 
@@ -372,9 +372,7 @@ written but not shown, or still to be built, and the slice that closes it.
 
 - **Deadline and bound.** Q11.
 - **Failure form.** An actor failed for good: its topics read `Unknown(OwnerFailed)`. A panic inside an
-  act is `Unsettled` ([acts.md](../acts.md) 4). A conversation's actor is never restarted: it ends as
-  failed, and the guard's failure path sends that conversation's `agent_end` by process key
-  ([lifecycle.md](lifecycle.md) 7), so its agent program is not left running unowned.
+  act is `Unsettled` ([acts.md](../acts.md) 4).
 - **Unknown form.** `Unknown(Restarted)` between the restart and the first read.
 - **Against an older build.** The same build. It holds only while the release profile keeps unwinding
   panics: the release profile's comment says unwinding "leaves the window standing" (`src-tauri/Cargo.toml`), and the test above asserts it.

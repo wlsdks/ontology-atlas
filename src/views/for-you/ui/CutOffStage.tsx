@@ -1,12 +1,12 @@
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui';
+import { Button, KeyMark } from '@/shared/ui';
 
 import { waitAge, type ForYouCutOffRow, type ForYouRow } from '../model/for-you-row';
 import { cutOffWhere } from '../model/for-you-row-address';
 import { cutOffWords } from './cut-off-text';
-import { FactRows, KEYED, KeyMark, QUIET_BUTTON, StageAct, StageCard, StageHead, type Fact } from './stage-parts';
+import { FactRows, KEYED, QUIET_BUTTON, StageAct, StageCard, StageHead, type Fact } from './stage-parts';
 
 /** A change Atlas has no ending for: what it was about, when, and where to look at what became of it. */
 export function CutOffStage({ row, nowMs, onOpen, onDismiss }: { row: ForYouCutOffRow; nowMs: number; onOpen: (row: ForYouRow) => void; onDismiss: (row: ForYouCutOffRow) => void }) {

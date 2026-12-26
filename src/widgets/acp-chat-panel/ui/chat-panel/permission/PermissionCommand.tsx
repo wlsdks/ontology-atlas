@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 
-import { otherArgumentsOf, type PendingPermission, type ShownPart } from '@/features/acp-session';
+import { otherArgumentsOf, type PendingPermission, type ShownArgument, type ShownPart } from '@/features/acp-session';
 
 function Shown({ parts }: { parts: readonly ShownPart[] }) {
   const t = useTranslations('acpChat.permission');
@@ -9,6 +9,20 @@ function Shown({ parts }: { parts: readonly ShownPart[] }) {
       {part.kind === 'unreadable' ? t('shown.unreadable') : t(`shown.${part.kind}`, { count: part.count })}
     </span>
   )));
+}
+
+/** What a request sends, each by its name and whole. */
+export function PermissionArguments({ shown }: { shown: readonly ShownArgument[] }) {
+  return shown.map(({ name, value }) => (
+    <p
+      key={name}
+      data-testid="acp-permission-argument"
+      className="whitespace-pre-wrap wrap-anywhere font-mono text-label leading-label text-[color:var(--color-text-primary)]"
+    >
+      <span className="text-[color:var(--color-text-secondary)]">{name}: </span>
+      <Shown parts={value} />
+    </p>
+  ));
 }
 
 /** The command a request carries, whole, and under it whatever else it sends that can change what runs. */
@@ -21,16 +35,7 @@ export function PermissionCommand({ command, request }: { command: readonly Show
       >
         <Shown parts={command} />
       </p>
-      {otherArgumentsOf(request).map(({ name, value }) => (
-        <p
-          key={name}
-          data-testid="acp-permission-argument"
-          className="whitespace-pre-wrap wrap-anywhere font-mono text-label leading-label text-[color:var(--color-text-primary)]"
-        >
-          <span className="text-[color:var(--color-text-secondary)]">{name}: </span>
-          <Shown parts={value} />
-        </p>
-      ))}
+      <PermissionArguments shown={otherArgumentsOf(request)} />
     </>
   );
 }

@@ -1,0 +1,37 @@
+import type { AgentStanding, Moment, OpenAsk, TalkStanding, TalkView, TaskAsk } from '@/shared/contract/task-asks';
+
+type RowAsk = Pick<OpenAsk, 'what' | 'askedAt'>;
+
+/** What a task's row says, as the foot of its conversation does. */
+export type RowStanding =
+  | { is: 'works' }
+  /** `ask`: `null` where nothing but the terminal tells what is asked. */
+  | { is: 'waits'; ask: RowAsk | null }
+  | { is: 'done'; atMs: number }
+  | { is: 'failed'; atMs: number | null }
+  | { is: 'stopped' };
+
+function standing(stands: TalkStanding, endedAt: Moment | null, ask: RowAsk | null): RowStanding | null {
+  const atMs = endedAt === null ? null : Date.parse(endedAt);
+  switch (stands) {
+    case 'works': return { is: 'works' };
+    case 'asks':
+    case 'asks-elsewhere': return { is: 'waits', ask };
+    case 'answered': return atMs === null ? null : { is: 'done', atMs };
+    case 'failed': return { is: 'failed', atMs };
+    case 'stopped': return { is: 'stopped' };
+    case 'no-turn':
+    case 'unknown':
+    case 'ended': return null;
+  }
+}
+
+/** `null`: the conversation says no more than the row knows by itself. */
+export const rowStandingOf = ({ stands, turns, asks }: Pick<TalkView, 'stands' | 'turns' | 'asks'>): RowStanding | null =>
+  standing(stands, turns.at(-1)?.endedAt ?? null, asks[0] ?? null);
+
+/** The same of a task whose conversation is not open. `null` where its agent was never heard. */
+export function rowStandingApart(told: AgentStanding | undefined, asks: readonly TaskAsk[]): RowStanding | null {
+  if (told?.hears !== 'yes') return null;
+  return standing(told.stands, told.turnEndedAt, asks.find(({ terminal }) => terminal === told.terminal) ?? null);
+}

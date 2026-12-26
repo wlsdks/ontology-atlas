@@ -5,6 +5,7 @@ import { IntlProvider, useTranslations } from 'use-intl';
 import { MotionProvider } from '@/app-providers/providers/MotionProvider';
 import { AppAddressFaces } from '@/app-providers/providers/AppAddressFaces';
 import { AppShell } from '@/app-providers/providers/AppShell';
+import { TalkProvider } from '@/app-providers/talk/TalkProvider';
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { TaxonomyProvider } from '@/features/taxonomy';
 import { OntologyLiveBaselineInit } from '@/features/vault-ontology';
@@ -13,13 +14,14 @@ import type { AppLocale } from '@/i18n/locales';
 import { LINUX_SHIPPED } from '@/shared/config/site/release-platforms.generated';
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { AppOnlyPage } from '@/views/app-only';
-import { AcpChatPanelKeeper, LeftBehindChats } from '@/widgets/acp-chat-panel';
+import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
 import { VaultAgentConversationKeeper } from '@/widgets/vault-agent-panel';
 
 import { BackClosesLayer } from './BackClosesLayer';
 import { BootFrameRemover } from './BootFrameRemover';
 import { LeaveQuestion } from './LeaveQuestion';
 import { LocaleDocumentChrome } from './LocaleDocumentChrome';
+import { PressedSessionArrival } from './PressedSessionArrival';
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -60,13 +62,15 @@ export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
                 <TooltipProvider delayDuration={300}>
                   <OntologyLiveBaselineInit />
                   <AcpChatPanelKeeper />
-                  <LeftBehindChats />
                   <VaultAgentConversationKeeper />
+                  <PressedSessionArrival />
                   <LeaveQuestion />
                   <BackClosesLayer />
-                  <AppShell>
-                    <Outlet />
-                  </AppShell>
+                  <TalkProvider>
+                    <AppShell>
+                      <Outlet />
+                    </AppShell>
+                  </TalkProvider>
                 </TooltipProvider>
               </LocalizedToastProvider>
             </LocalVaultProvider>
