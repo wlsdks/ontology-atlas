@@ -1113,11 +1113,9 @@ refuses and what it sets aside.
 - Everything else the crate finds (a broken shape, a link to a document not
   written yet, a quote not in its source) is set aside and does not stop the
   write, so the first document into an empty folder may link the next.
-- A write with nothing refused is then treated like any other Markdown write
-  in the folder: it applies without a card only where those do (writes may
-  apply without one, undo is ready and copies the file, not plan mode), and
-  the transcript names it as any write applied without review; otherwise the
-  card asks, and under Ask before every write it always does. A screen's own
+- A write with nothing refused is then treated like any other write in the
+  folder: the person's own settings of the program say whether it asks, and
+  under Ask before every write it always does. A screen's own
   rule may still refuse or ask, never allow it unasked.
 - A delete or a move asks for the file tools' card, as do a request that
   names two documents, text that cannot be known, and a judge that is absent
@@ -1185,10 +1183,8 @@ The empty screens say the sources are being read only while they are.
 The read-the-sources turn rings the Organization row and its card opens this
 screen. A document this page's read or repair turn writes raises no change
 toast of its own (the page counts it instead); a change made anywhere else
-keeps its toast. In the conversation, writes applied without review one after
-another, with only tool calls between them, read as one line that counts the
-files, as in every conversation of the app; the files stay listed with undo
-where the conversation lists what it changed. While any turn of the folder runs, from any screen, neither Read the
+keeps its toast. In the conversation, the files stay listed with undo where it
+lists what it changed. While any turn of the folder runs, from any screen, neither Read the
 new sources, Have them corrected nor This is right can start. When the
 turn ends completed, the page appends to `organization/_log.md`
 (`organization_log_read`) only the sources it sent that the turn's own tool

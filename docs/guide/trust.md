@@ -94,25 +94,15 @@ appear in Atlas's log.
 
 Who approves a write depends on where the agent runs:
 
-- **In the app's agent chat**, a Markdown edit in the folder and each Atlas
-  write go ahead without asking, and you can undo them. These still wait for
-  **Allow once** or **Deny**:
-  - shell commands and paths outside the folder, except reading, searching and
-    read-only commands such as `ls`, `cat`, `find` or `git log` inside the
-    project the folder belongs to; a recursive `grep` and a command that could
-    write or start another program still ask. Claude never
-    reads `.env` files, keys or other secret-looking files: its searches skip
-    them and a direct read is refused. Codex has no such block: it runs with
-    writes shut off, and can read any file your account can, so keep secrets out
-    of a project you open with it;
-  - hidden files, agent instruction files and other kinds of file;
-  - a file undo does not copy, which is also one the map and the agent do not list:
-    inside more than 12 nested folders, under `node_modules`, `out`, `build` or `dist`,
-    in a cache folder marked with `CACHEDIR.TAG`, or larger than 32 MiB;
-  - more than five removals in one turn;
-  - every write while the conversation's undo is not ready.
+- **In the app's agent chat**, Claude Code and Codex ask as your own settings of
+  each say. With Atlas's map tools they add to the map without asking, and
+  deleting or merging concepts always asks. You can undo what they wrote in the
+  folder. They read whatever your settings let them read, so keep secrets out of
+  a project you open with them. An agent on an API key or a local model writes the
+  folder's Markdown without asking, and its other writes wait for you.
 
-  With **Ask before every write** on in Settings, every write waits. Undo
+  With **Ask before every write** on in Settings, every write waits, except
+  commands that your own or the project's settings of that agent allow. Undo
   leaves out what you save through Atlas during the turn. It cannot tell
   apart a change from a program Atlas does not see, such as a sync client or
   `git pull`, so undo takes that back with the turn.

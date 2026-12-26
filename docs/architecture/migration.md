@@ -639,22 +639,21 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S52. The map's chat runs the person's own program** |
 |---|---|
-| Does | the panel beside the map opens the person's Claude Code in a terminal of Atlas, with Atlas's tool server, and draws the fold. A write to the map is reviewed, asked and undone as today. Then Claude's adapter for the protocol leaves |
+| Does | built on 2026-12-27, for Codex too: the panel beside the map opens the person's own program in a terminal of Atlas, with Atlas's tool server, and draws the fold. A write to the map is reviewed, asked and undone as today. Then Claude's adapter for the protocol leaves |
 | Needs | S50, S43, S46; slice 4 of the spec, which has its own spec first |
 | Built | the opening below the page (record `a72fb227`): `talk_open` for a vault, a fix and a turn without tools, going on after an end, and the end of an idle agent. What the agent may do: the person's own permissions, limits by message in Rust, undo begun in Rust (the spec, "What an agent of a panel may do") |
 | Owed | the page still sends a connector's command, as it does to the protocol's client. Rust reads `connectors.json` since S30, so the page can name the connector alone; then no command comes from a page |
-| Fails today | the chat runs on an adapter built on Anthropic's Agent SDK (record `3ba5f983`) |
 | Walk | the list of S16, with the stand-in |
-| Rollback | the adapter stays until the walk has passed |
-| Deletes | Claude's adapter and its download |
-| On Linux, Windows | Windows keeps the adapter until it has a terminal |
+| Rollback | revert, within the release |
+| Deletes | the adapters and their download, in Rust, next |
+| On Linux, Windows | the same; no adapter is kept for Windows |
 | Size | L |
 
 | | **S18. The page client is deleted** |
 |---|---|
-| Does | removes S16's switch, the page's protocol client and its permission rules; the hook shrinks to "open the stream, send acts" |
+| Does | the page's part is built on 2026-12-27: it removes S16's switch, the page's protocol client and its permission rules; the hook shrinks to "open the stream, send acts" |
 | Owns | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop` and `acp_fix_agent_start`, and the half of `agent_request_verdict` that is asked by session |
-| Needs | S42 to S52, and two releases with S16's switch on by default and no fallback used, counted from the one that carries S47 |
+| Owed | the commands named here, in Rust |
 | Fails today | ratchet R6 reads 0; no page file names the protocol's method names |
 | Rollback | revert, within the release |
 | Deletes | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop` and `acp_fix_agent_start`, and the half of `agent_request_verdict` that is asked by session |
@@ -1793,3 +1792,10 @@ pass the door (S10).
   - A second review of the repairs found that Stop pressed during such a start left the chat in an error, that a chat taken back
     could be ended before the page had heard of it, and that an agent that ended late kept its place. Each is repaired with a
     test that failed before; that a record can still be lost is written in turn-engine.md 2.4.
+- 2026-12-27: S52 and the page's part of S18 landed together, by the owner's decision and without the two releases of waiting that S18 asked for.
+  - Over a talk a program is held to a screen's rules only where it takes them as it starts. Codex does not, so a Library request, a check,
+    a round and a fix ask for Claude Code in words and send nothing.
+  - A talk tells no usage figures, so the usage tile and the limit notes went.
+  - The browser specs play the agent in the test's own process now, as Rust holds it. They found two faults that the page's own tests
+    had not: a request of the app was dropped when the panel was drawn again while its baseline was read, and a mapping run ended as
+    cancelled because an effect of the draw before still said that the session was stopped.
