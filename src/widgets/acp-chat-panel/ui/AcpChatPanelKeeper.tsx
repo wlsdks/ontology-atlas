@@ -8,7 +8,7 @@ import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
 import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 import { whenIdle } from '@/shared/lib/scheduling/when-idle';
 
-import { awayProps, heldProps, keptPanels, leftAtRest, onScreen } from '../model/kept-panels';
+import { drawnProps, keptPanels, leftAtRest, onScreen } from '../model/kept-panels';
 import { useSayNotSent, useSayWorkEnded } from '../model/say-not-sent';
 import { loadPanelBody, PanelBody, usePanelBody } from './panel-body';
 
@@ -21,7 +21,7 @@ function passEscapeToSeat(event: KeyboardEvent<HTMLElement>, node: HTMLElement) 
 
 export function AcpChatPanelKeeper() {
   const panels = useSyncExternalStore(keptPanels.subscribe, keptPanels.read, keptPanels.readNone);
-  // A turn outside the keeper takes or leaves the folder: `heldProps` reads it at each draw.
+  // A turn outside the keeper takes or leaves the folder: `drawnProps` reads it at each draw.
   const holds = useSyncExternalStore(folderHolds.subscribe, folderHolds.read, folderHolds.read);
   const load = usePanelBody(panels.length > 0);
   // Fetched after the first screen, so that the first chat opens without a wait.
@@ -74,7 +74,7 @@ export function AcpChatPanelKeeper() {
               {load && (
                 <PanelBody
                   load={load}
-                  {...(panel.seated ? heldProps(panel.key, panel.props) : awayProps(panel.props))}
+                  {...drawnProps(panel)}
                   draftStore={panel.props.draftStore ?? panel.drafts}
                   leftAtRest={leftAtRest(panel)}
                   onWorkEnded={sayWorkEnded}

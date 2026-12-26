@@ -1,16 +1,20 @@
-import { isGuardedRuntime, type InvestigationSendGuard } from "@/features/acp-session";
+import { isGuardedRuntime } from "@/features/acp-session";
+import type { TalkRequest, TalkRuntime, TalkRuntimes } from "@/widgets/acp-chat-panel";
 import { detectAcpRuntimes, opensAsChat, signedInFirst, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
 import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
 import { useChatWidth, useRememberedTool } from "@/widgets/acp-chat-panel";
+import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { QuestionBasis } from "../map-features/panel-questions";
-
-export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void, vaultRoot: string | null) {
-  const [acpRuntimes, setAcpRuntimes] = useState<
-    Array<{ id: string; label: string; icon: string | null; brandInk: string | null }>
-  >([]);
-  /** Until the first sign-in check answers, no agent here does not mean no agent. */
+export function useTalkRuntimes({ setAcpChatOpen, vaultRoot, visits, isOnShow }: {
+  setAcpChatOpen: (open: boolean) => void;
+  vaultRoot: string | null;
+  /** The arrivals of a screen with the talk: each looks again for who can answer, and none looks before the first. */
+  visits: number;
+  isOnShow: boolean;
+}): TalkRuntimes {
+  const [acpRuntimes, setAcpRuntimes] = useState<TalkRuntime[]>([]);
+  const knownRuntimesRef = useLatestRef(acpRuntimes);
   const [acpRuntimesPending, setAcpRuntimesPending] = useState(true);
   const [acpRuntimeId, setAcpRuntimeId] = useState<string | null>(null);
   const [acpPresentationVisible, setAcpPresentationVisibleState] = useState(false);
@@ -25,25 +29,30 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
     string | null | undefined
   >(undefined);
   const requestedAcpRuntimeRef = useRef<string | null>(null);
-  const [agentOpeningRequest, setAgentOpeningRequest] = useState<{
-    text: string;
-    /** The transcript's one line for an instruction the app wrote. */
-    shown?: string;
-    nonce: number;
-    scopeKey?: string;
-    investigation?: InvestigationSendGuard;
-  } | null>(null);
-  /** What the conversation was last asked, or given to ask, from a panel of the map. */
-  const [questionBasis, setQuestionBasis] = useState<QuestionBasis | null>(null);
+  const [agentOpeningRequest, setAgentOpeningRequest] = useState<TalkRequest | null>(null);
   const pendingAgentChatPromptRef = useRef<string | null>(null);
   const [chatMounted, setChatMounted] = useState(false);
   /** The dock calls this once its width has stopped moving, so ACP boot never competes with the reflow. */
   const startAcpSession = useCallback(() => setAcpChatOpen(true), [setAcpChatOpen]);
   const chatWidth = useChatWidth();
 
+  // What only the screen that went was waiting for goes with it.
+  const wasOnShow = useRef(false);
   useEffect(() => {
+    if (wasOnShow.current && !isOnShow) {
+      requestedAcpRuntimeRef.current = null;
+      pendingAgentChatPromptRef.current = null;
+      setPendingAgentChatRuntimeId(undefined);
+      setAcpPresentationVisible(false);
+    }
+    wasOnShow.current = isOnShow;
+  }, [isOnShow, setAcpPresentationVisible]);
+
+  useEffect(() => {
+    if (visits === 0) return undefined;
     let cancelled = false;
-    let answering: ReadonlySet<string> = new Set();
+    // A talk that stands keeps its agent through a check that gives no answer yet.
+    let answering: ReadonlySet<string> = new Set(knownRuntimesRef.current.map((runtime) => runtime.id));
     /** A sign-in check that gave no answer hides neither an agent already here nor one a press asked for. */
     const answers = (runtime: AcpRuntimeStatus, signedIn: string | null) =>
       opensAsChat(runtime) ||
@@ -74,7 +83,7 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
     };
     void detectAcpRuntimes().then((fast) => {
       // This pass asks no sign-in, so its `login-unknown` says nothing yet.
-      apply((fast ?? []).filter((runtime) => runtime.state !== "login-unknown"), null);
+      apply((fast ?? []).filter((runtime) => runtime.state !== "login-unknown" || answering.has(runtime.id)), null);
       return detectAcpRuntimes({ probeLogin: true }).then((full) => apply(full, null));
     }).finally(() => {
       if (!cancelled) setAcpRuntimesPending(false);
@@ -87,12 +96,24 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
       cancelled = true;
       stopListening();
     };
-  }, []);
+  }, [visits, knownRuntimesRef]);
+
+  const [seatedFolder, setSeatedFolder] = useState(vaultRoot);
+  let runtimeIdHere = acpRuntimeId;
+  if (seatedFolder !== vaultRoot) {
+    setSeatedFolder(vaultRoot);
+    if (seatedFolder !== null) {
+      runtimeIdHere = acpRuntimes[0]?.id ?? null;
+      setAcpRuntimeId(runtimeIdHere);
+      setAgentOpeningRequest(null);
+      setChatMounted(false);
+    }
+  }
 
   const chooseAcpRuntime = useRememberedTool({
     vaultRoot,
     runtimes: acpRuntimes,
-    runtimeId: acpRuntimeId,
+    runtimeId: runtimeIdHere,
     setRuntimeId: setAcpRuntimeId,
     held: typeof pendingAgentChatRuntimeId === "string",
   });
@@ -112,8 +133,6 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
     requestedAcpRuntimeRef,
     agentOpeningRequest,
     setAgentOpeningRequest,
-    questionBasis,
-    setQuestionBasis,
     pendingAgentChatPromptRef,
     chatMounted,
     setChatMounted,

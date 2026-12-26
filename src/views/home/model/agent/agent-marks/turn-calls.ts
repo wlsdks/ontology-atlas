@@ -100,11 +100,6 @@ function callOf(event: Pick<ToolEvent, 'id' | 'title' | 'toolKind' | 'status' | 
   return { id: event.id, status, verb: writes ? 'editing' : 'reading', slugs: [], writes: [], paths: [...new Set(paths)], editsPaths: writes };
 }
 
-/** Which request the events are on: the last thing the person sent. Null when nothing was sent. */
-export function turnIdOf(events: readonly AcpEvent[]): string | null {
-  return events.findLast((event) => event.kind === 'user')?.id ?? null;
-}
-
 /** The tool rows of the last request, in the order they started; a row told again by a loaded conversation is history. */
 export function turnTools(events: readonly AcpEvent[]): ToolEvent[] {
   const from = events.findLastIndex((event) => event.kind === 'user');

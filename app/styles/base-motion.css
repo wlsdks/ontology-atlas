@@ -9,15 +9,15 @@
    * theirs back from a frame without any (the map's chips and panels) included: a menu opened there
    * would go with the screen. The rail is outside the frame and keeps taking them.
    */
-  html[data-route-crossfade='leaving'] [data-app-shell-pane-frame] {
+  html[data-route-crossfade='leaving'] :is([data-app-shell-pane-frame], [data-app-talk], [data-fades-with-pane]) {
     animation: routePaneLeave calc(var(--motion-base) / 2) var(--motion-ease) both;
   }
 
-  html[data-route-crossfade='leaving'] :is([data-app-shell-pane-frame], [data-app-shell-pane-frame] *) {
+  html[data-route-crossfade='leaving'] :is([data-app-shell-pane-frame], [data-app-shell-pane-frame] *, [data-app-talk], [data-app-talk] *, [data-fades-with-pane] *) {
     pointer-events: none !important;
   }
 
-  html[data-route-crossfade='arriving'] [data-app-shell-pane-frame] {
+  html[data-route-crossfade='arriving'] :is([data-app-shell-pane-frame], [data-app-talk], [data-fades-with-pane]) {
     animation: routePaneArrive calc(var(--motion-base) / 2) var(--motion-ease) both;
   }
 

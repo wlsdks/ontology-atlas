@@ -1,9 +1,9 @@
 /**
- * The map's dock with the real panel, its keeper and the session over the fake agent: what the person
+ * The talk's seat with the real panel, its keeper and the session over the fake agent: what the person
  * pressed or typed while the agent starts is given back when the map goes. The map around it is not real.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -29,12 +29,14 @@ import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
 import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
 
-import { TopologyAgentDock } from './TopologyAgentDock';
+import type { TalkRuntimes } from '@/widgets/acp-chat-panel';
+import { talkOffer } from '@/tests/helpers/talk-offer';
 
-type DockProps = ComponentProps<typeof TopologyAgentDock>;
-type Request = DockProps['acpRuntimeController']['agentOpeningRequest'];
+import { TalkSeat } from './TalkSeat';
 
-const TOOLS = [{ id: 'claude-acp', label: 'Claude' }, { id: 'codex-acp', label: 'Codex' }];
+type Request = TalkRuntimes['agentOpeningRequest'];
+
+const TOOLS = [{ id: 'claude-acp', label: 'Claude' }, { id: 'codex-acp', label: 'Codex' }].map((tool) => ({ ...tool, icon: null, brandInk: null }));
 
 let ask: (request: Request) => void;
 let hideDock: (hidden: boolean | 'working') => void;
@@ -58,28 +60,18 @@ function MapScreen({ folder, investigates, opensBuiltIn }: { folder: string; inv
   // eslint-disable-next-line react-hooks/globals -- as above
   prepare = setPrepared;
   const noop = () => {};
-  const props = {
-    firstMapReports: null, vaultAgentPrefill: prepared.vaultAgentPrefill ?? null, chatSuggestions: [], routeState: { askBusinessFlow: false },
-    topologyCanvasFocus: { chatKnownSlugs: new Set(), chatKnownRelations: undefined, handleChatHoverSlug: noop },
-    topologyAuthoring: { edgePanelModel: null, selectedEdge: null, setAcpRelationPreview: noop },
-    topologyTurnCapture: { meaningAnalysisContext: null, analysisCapture: { onTurnStarted: () => null }, captureTaskBaseline: undefined },
-    topologyAgentActivity: { acpTurnStartedAtRef: { current: null }, acpMcpServers: [{ name: 'atlas-vault' }], handleAcpTurnActivityChange: noop, handleAcpWorkReceipt: noop },
-    acpRuntimeController: {
-      chatMounted: hidden !== true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
-      agentOpeningRequest: request, setAgentOpeningRequest: setRequest, acpRuntime: tool, acpRuntimes: TOOLS,
-      chooseAcpRuntime: (id: string) => setTool(TOOLS.find((one) => one.id === id)!), setAcpPresentationVisible: noop, questionBasis: investigates ? { vaultPath: folder, sourceRoot: '/code' } : null,
-    },
-    homeWorkbenchController: { acpDockFrameOpen: !hidden, acpChatOpen: !hidden },
-    topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleAcpMapIntent: noop },
-    topologyAgentOrchestration: {
-      keyChatOpen: isBuiltInOpen, closeVaultAgent: noop, vaultAgentScreenContext: null, askPrefill: prepared.askPrefill ?? null, runtimeChatOpen: !hidden, businessFlowRequest: null,
-      conversationReturnedOnItsOwn: false, conversationPutAway: false, chooseAnswerer: noop, answererFocus: null, directAnswerers: [],
-      codingAgentAnswerers: [], directProvider: null, localEndpoint: null,
-    },
-    topologyPreferences: { t: (key: string) => key, tWorkbench: (key: string) => key },
-    topologyVaultReadModel: { gitVaultPath: folder, ontologyInsight: null, vault: { handle: null, status: 'loaded' }, selectedOntologyNode: null },
-  } as unknown as DockProps;
-  return <TopologyAgentDock {...props} />;
+  const offer = talkOffer(folder, {
+    prefill: prepared.vaultAgentPrefill ?? null, askPrefill: prepared.askPrefill ?? null,
+    mcpServers: [{ name: 'atlas-vault' }] as never,
+    basis: investigates ? { nonce: 1, vaultPath: folder, sourceRoot: '/code', label: '', title: '', refused: null } : null,
+  });
+  const runtimes = {
+    chatMounted: hidden !== true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
+    agentOpeningRequest: request, setAgentOpeningRequest: setRequest, acpRuntime: tool, acpRuntimes: TOOLS,
+    chooseAcpRuntime: (id: string) => setTool(TOOLS.find((one) => one.id === id)!), setAcpPresentationVisible: noop,
+  };
+  const doors = { acpDockFrameOpen: !hidden, acpChatOpen: !hidden, vaultAgentOpen: isBuiltInOpen };
+  return <TalkSeat offer={offer} doors={doors} runtimes={runtimes} isOnShow host={null} visit={1} />;
 }
 const vault = {
   status: 'loaded', handle: null, example: false, fileHandles: new Map(),

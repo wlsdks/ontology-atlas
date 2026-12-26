@@ -132,6 +132,7 @@ test("local macOS app deploy builds without release updater signing, installs, a
     ),
   );
   assert.deepEqual(plan.build, ["pnpm", ["desktop:build:app:local"]]);
+  assert.deepEqual(plan.sign, ["pnpm", ["desktop:sign:adhoc"]]);
   assert.deepEqual(plan.copyInstalled, [
     "ditto",
     [options.builtAppPath, "/Applications/Ontology Atlas.app"],
@@ -217,6 +218,8 @@ test("local macOS app deploy can reuse an existing build and customize proof rou
   assert.equal(options.requireScreenshot, true);
   assert.equal(options.visualEvidence, false);
   assert.equal(plan.build, null);
+  assert.equal(plan.sign, null);
+  assert.deepEqual(plan.checkSeal, ["codesign", ["--verify", "--deep", "--strict", "/tmp/build/Ontology Atlas.app"]]);
   assert.deepEqual(plan.copyInstalled, [
     "ditto",
     ["/tmp/build/Ontology Atlas.app", "/tmp/Ontology Atlas.app"],

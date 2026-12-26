@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-export function useHomeWorkbenchController() {
+import type { TalkDoors } from "@/widgets/acp-chat-panel";
+
+export function useTalkDoors(): TalkDoors {
   const [vaultAgentOpen, setVaultAgentOpen] = useState(false);
   const [acpChatOpen, setAcpChatOpen] = useState(false);
   const [acpDockFrameOpen, setAcpDockFrameOpen] = useState(false);
@@ -8,14 +10,5 @@ export function useHomeWorkbenchController() {
   useLayoutEffect(() => {
     acpDockFrameOpenRef.current = acpDockFrameOpen;
   }, [acpDockFrameOpen]);
-
-  return {
-    vaultAgentOpen,
-    setVaultAgentOpen,
-    acpChatOpen,
-    setAcpChatOpen,
-    acpDockFrameOpen,
-    setAcpDockFrameOpen,
-    acpDockFrameOpenRef,
-  };
+  return { vaultAgentOpen, setVaultAgentOpen, acpChatOpen, setAcpChatOpen, acpDockFrameOpen, setAcpDockFrameOpen, acpDockFrameOpenRef };
 }

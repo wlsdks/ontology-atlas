@@ -1,37 +1,33 @@
-import { act, renderHook } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
-import en from '../../../../../messages/en.json';
+import { createTalkScreens, type AcpSessionTold, type TalkView } from '@/widgets/acp-chat-panel';
+import { talkOffer } from '@/tests/helpers/talk-offer';
+import en from '../../../../messages/en.json';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { moruTold } from './moru-told';
-import { useMoruOnMap } from './use-moru-on-map';
-
-const fix = vi.hoisted(() => ({ isSeated: false, hide: vi.fn() }));
-vi.mock('@/features/workarounds-fix', () => ({ useIsFixSeated: () => fix.isSeated, hideSeatedFix: fix.hide }));
+import { useMoru } from './use-moru';
 
 const FOLDER = '/work';
 const session = (status: AcpSessionTold['status']): AcpSessionTold => ({ status, events: [{ kind: 'user', id: '1', text: 'Look at refunds' }], pending: null, sessionId: 's', error: null });
 
-function onMap(isPanelOpen: boolean, keyChatOpen = false) {
-  const openVaultAgent = vi.fn();
-  const closeVaultAgent = vi.fn();
-  const view = renderHook((over: { isPanelOpen: boolean; keyChatOpen: boolean }) => useMoruOnMap({
-    dockWidth: 400, restoreKnown: true, vaultStatus: 'ready', folder: FOLDER, nodes: [], agentDockTouchedRef: { current: false },
-    topologyAgentActivity: { acpLiveWork: null }, isPanelOpen: over.isPanelOpen,
-    topologyAgentOrchestration: { openVaultAgent, closeVaultAgent, builtInAtWork: false, keyChatOpen: over.keyChatOpen },
-  }), {
-    initialProps: { isPanelOpen, keyChatOpen },
+const viewOf = (over: Partial<TalkView['offer']>, isBuiltInOpen = false): TalkView => ({
+  offer: talkOffer(FOLDER, { nodes: [], usesRuntime: !isBuiltInOpen, ...over }),
+  doors: { acpChatOpen: false, vaultAgentOpen: isBuiltInOpen, acpDockFrameOpen: false } as TalkView['doors'],
+  runtimes: { chatWidth: { width: 400 } } as TalkView['runtimes'],
+});
+function onScreen(view: TalkView, isOnShow = true) {
+  const screens = createTalkScreens();
+  return { screens, ...renderHook((props: { view: TalkView; isOnShow: boolean }) => useMoru({ ...props, screens }), {
+    initialProps: { view, isOnShow },
     wrapper: ({ children }) => <IntlProvider locale="en" messages={en}>{children}</IntlProvider>,
-  });
-  return { ...view, openVaultAgent, closeVaultAgent };
+  }) };
 }
+const FIX = { key: 'fix', label: '', hide: () => {}, panel: null };
 
 beforeEach(() => {
-  fix.isSeated = false;
-  fix.hide.mockClear();
   moruTold.hear(FOLDER, session('thinking'));
   moruTold.hear(FOLDER, session('ready'));
 });
@@ -39,40 +35,27 @@ afterEach(() => moruTold.markRead());
 
 describe('an end nobody read', () => {
   it('is read once the panel draws the talk it is of', () => {
-    const { result } = onMap(true);
+    const { result, screens } = onScreen(viewOf({ isPanelOpen: true }));
     expect(result.current.talk.facts.doneUnread).toBe(false);
+    expect(screens.told()).toMatchObject({ facts: { doneUnread: false }, own: { isAtWork: false, lastEndMs: expect.any(Number) } });
   });
 
-  it.each([['a fix has the seat', true, false], ['the built-in agent has the panel', false, true]])('stays unread while %s', (_, isSeated, keyChatOpen) => {
-    fix.isSeated = isSeated;
-    const { result, rerender } = onMap(true, keyChatOpen);
+  it.each([
+    ['a fix has the seat', viewOf({ isPanelOpen: true, own: FIX }), true],
+    ['the built-in agent has the panel', viewOf({ isPanelOpen: true }, true), true],
+    ['the panel is open behind another screen', viewOf({ isPanelOpen: true }), false],
+  ])('stays unread while %s', (_, view, isOnShow) => {
+    const { result, rerender } = onScreen(view, isOnShow);
     expect(result.current.talk.facts.doneUnread).toBe(true);
-    fix.isSeated = false;
-    rerender({ isPanelOpen: true, keyChatOpen: false });
+    rerender({ view: viewOf({ isPanelOpen: true }), isOnShow: true });
     expect(result.current.talk.facts.doneUnread).toBe(false);
-  });
-});
-
-describe('a press', () => {
-  it('opens the talk he stands for, not the fix seated before', () => {
-    const { result, openVaultAgent } = onMap(false);
-    act(() => result.current.press());
-    expect(fix.hide).toHaveBeenCalledOnce();
-    expect(openVaultAgent).toHaveBeenCalledOnce();
-  });
-
-  it('by the key hides a seated fix too, as the header does', () => {
-    const { result, closeVaultAgent } = onMap(true);
-    act(() => result.current.toggleByKey());
-    expect(fix.hide).toHaveBeenCalledOnce();
-    expect(closeVaultAgent).toHaveBeenCalledOnce();
   });
 });
 
 describe('a request that waits', () => {
   const asks = (over: Partial<ChatWait>) => {
     chatWaits.open('s:1', { agent: 'Claude', folderName: 'work', folderRoot: FOLDER, since: 1, door: DESTINATION_ADDRESS.map, ...over });
-    return onMap(false).result.current.talk.request;
+    return onScreen(viewOf({})).result.current.talk.request;
   };
   afterEach(() => chatWaits.reset());
 

@@ -26,7 +26,7 @@ interface MoruTalkSources {
   drawnTalk: 'coding' | 'builtIn' | null;
 }
 
-/** All Moru shows of the map's talk, from what its panel told and the requests that wait in this app. */
+/** All Moru shows of the app's talk, from what its panel told and the requests that wait in this app. */
 export function useMoruTalk({ folder, nodes, liveWork, isBuiltInAtWork, drawnTalk }: MoruTalkSources): MoruTalk {
   const told = useSyncExternalStore(moruTold.subscribe, moruTold.read, moruTold.readServer);
   const waits = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
@@ -78,7 +78,7 @@ export function useMoruTalk({ folder, nodes, liveWork, isBuiltInAtWork, drawnTal
   }, [builtInEnd, builtInSince, folder, ids, isCommandWhole, liveWork, nodes, runs, told, waiting]);
 }
 
-/** The newest request of the map's own talk; a fix's is answered beside the fix. O(waits). */
+/** The newest request of the app's own talk, whose door is the map; a fix's is answered beside the fix. O(waits). */
 function newestWaitOf(waits: ReadonlyMap<string, ChatWait>, folder: string | null) {
   let newest: { key: string; wait: ChatWait } | null = null;
   for (const [key, wait] of waits) {
@@ -102,7 +102,7 @@ function requestOf(key: string, wait: ChatWait, isCommandWhole: boolean | undefi
       : { kind: 'inThePanel', action: wait.ask?.action ?? 'other', ...namedIn(wait.ask) };
   const isHeldBack = wait.answer?.kind === 'openThere' && answer !== null;
   const read = isHeldBack || (ask.kind === 'command' && isCommandWhole === undefined) ? 'reading' : ask.kind !== 'command' || isCommandWhole ? 'whole' : 'notWhole';
-  return { key, ask, read };
+  return { key, openedAt: wait.since, ask, read };
 }
 
 /** The files a request names, none when it leaves one unnamed; else the agent's own words for it. */

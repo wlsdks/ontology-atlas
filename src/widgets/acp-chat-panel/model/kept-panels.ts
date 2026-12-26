@@ -47,6 +47,11 @@ export interface KeptPanel {
   /** Its dock's unsent words, which outlive this panel. A screen may hand its own. */
   drafts: DraftStore;
   seated: boolean;
+  /**
+   * Its seat stays drawn behind another screen (`standBehind`): it counts as away in all but this, that
+   * nothing drops the panel, and at rest its agent waits the ten minutes unless its folder is wanted.
+   */
+  stands: boolean;
   busy: boolean;
   /** Its agent program runs, so what it started may too; its session ends it (`leftAtRest`). */
   agentUp: boolean;
@@ -232,6 +237,7 @@ function holdOf(panel: KeptPanel): FolderHold[] {
  */
 function goesOnAway(panel: KeptPanel, key: string): boolean {
   if (panel.seated || panel.readOnly) return false;
+  if (panel.stands && requestWaits(panel)) return true;
   return panel.busy ? keptAway(panel) && !sameDock(panel.key, panel.props.runtimeId, key) : panel.agentUp;
 }
 
@@ -244,16 +250,31 @@ function keptAway(panel: KeptPanel): boolean {
   return panel.held || panel.withdraw !== null || mayRunAway(panel) || (panel.busy ? panel.waiting : panel.agentUp);
 }
 
+/** Whether the panel still has something to send, which its agent goes on starting for. */
+const requestWaits = (panel: KeptPanel) => keptPanels.waitingRequests(panel.key, panel.props.openingRequest ?? null).length > 0;
+
+/** Folders an answer may be sent in from a screen without a panel, by who asks. */
+const wantedFolders = new Map<symbol, { key: string; folder: string }>();
+
+/** Whether another conversation of its folder is open, at work or about to be, for which this one's agent gives way. */
+function isFolderWanted({ key, props: { vaultRoot } }: KeptPanel): boolean {
+  if (!vaultRoot) return false;
+  return panels.some((other) => other.key !== key && other.props.vaultRoot === vaultRoot
+    && (other.busy || other.withdraw !== null || (other.seated && other.props.sessionEnabled !== false)))
+    || folderHolds.read().some((hold) => hold.key !== key && hold.folder === vaultRoot)
+    || [...wantedFolders.values()].some((wanted) => wanted.key !== key && wanted.folder === vaultRoot);
+}
+
 /** Drops a panel no screen shows once nothing keeps it. */
 function dropUnkept(key: string) {
   const panel = panels.find((candidate) => candidate.key === key);
-  if (!panel || panel.seated || keptAway(panel)) return;
+  if (!panel || panel.seated || panel.stands || keptAway(panel)) return;
   panel.node.remove();
   publish(panels.filter((candidate) => candidate !== panel));
 }
 
 function prune() {
-  const kept = panels.filter((panel) => panel.seated || keptAway(panel));
+  const kept = panels.filter((panel) => panel.seated || panel.stands || keptAway(panel));
   if (kept.length === panels.length) return;
   const gone = panels.filter((panel) => !kept.includes(panel));
   for (const panel of gone) panel.node.remove();
@@ -267,7 +288,7 @@ function readsOnly(panel: KeptPanel): boolean {
 
 /** Whether the panel ends as the conversation `key` starts its session. */
 function isRival(panel: KeptPanel, key: string, props: AcpChatPanelProps): boolean {
-  return props.sessionEnabled !== false && panel.key !== key && !panel.seated && !readsOnly(panel) && !holdsFolder(panel) && !goesOnAway(panel, key)
+  return props.sessionEnabled !== false && panel.key !== key && !panel.seated && !panel.stands && !readsOnly(panel) && !holdsFolder(panel) && !goesOnAway(panel, key)
     && (panel.props.vaultRoot === props.vaultRoot || !panel.busy);
 }
 
@@ -383,14 +404,23 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
   node.className = 'contents';
   node.dataset.keptAgentPanel = key;
   return {
-    key, props, node, drafts: createChatDraftStore(dockOf(key, props.runtimeId)), seated, busy: false, agentUp: false, staysFor: null, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], carried: null,
+    key, props, node, drafts: createChatDraftStore(dockOf(key, props.runtimeId)), seated, stands: false, busy: false, agentUp: false, staysFor: null, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], carried: null,
     broke: null, round: 0,
   };
 }
 
-/** Whether its screen was left with the conversation at rest: nothing there waits to be read or sent. */
+/** Whether its agent ends without the ten minutes: its screen was left at rest, or, where it stands, its folder is wanted. */
 export function leftAtRest(panel: KeptPanel): boolean {
-  return !panel.seated && !panel.held && !panel.busy;
+  if (panel.seated || panel.held || panel.busy) return false;
+  return !panel.stands || (!requestWaits(panel) && isFolderWanted(panel));
+}
+
+/** What the panel draws from: its screen's props as the folder now stands, or those left of them once the screen is away. */
+export function drawnProps(panel: KeptPanel): AcpChatPanelProps {
+  if (panel.seated) return heldProps(panel.key, panel.props);
+  const away = awayProps(panel.props);
+  // One that still has something to send would start its agent beside the conversation that holds the folder.
+  return panel.stands && requestWaits(panel) ? heldProps(panel.key, away) : away;
 }
 
 export function awayProps(props: AcpChatPanelProps): AcpChatPanelProps {
@@ -416,6 +446,13 @@ export function folderBusyOf(holder: KeptPanel | null): FolderBusy | null {
   if (!holder) return null;
   const screen = chatScreenOf(holder.props.askDoor);
   if (!holder.busy && holder.withdraw === null) {
+    if (requestWaits(holder)) {
+      const stop = () => {
+        keptPanels.waitingRequests(holder.key, holder.props.openingRequest ?? null).forEach((waiting) => waiting.settle());
+        publish([...panels]);
+      };
+      return { work: 'working', commands: [], screen, stop };
+    }
     const { staysFor } = holder;
     return { work: staysFor?.work ?? null, commands: staysFor?.commands ?? [], screen, stop: () => staysFor?.end(), look: staysFor?.look };
   }
@@ -495,7 +532,7 @@ export const keptPanels = {
       const own = { ...found, carried: carried ?? found.carried };
       const back = !found.left ? own
         : { ...own, left: null, ...(found.withdraw ? { withdraw: null, stop: null } : { carried: found.props.openingRequest ?? carried }) };
-      publish(rest.map((panel) => (panel === found ? { ...back, props: propsFor(back, props), asks: asksOf(screenProps), picked: null, seated: true, held: false, isScreenOnShow } : panel)));
+      publish(rest.map((panel) => (panel === found ? { ...back, props: propsFor(back, props), asks: asksOf(screenProps), picked: null, seated: true, stands: false, held: false, isScreenOnShow } : panel)));
       found.left?.taken();
       return found.node;
     }
@@ -614,7 +651,28 @@ export const keptPanels = {
     const panel = panels.find((candidate) => candidate.key === key);
     if (!panel) return;
     parking?.appendChild(panel.node);
-    patch(key, { seated: false, held: panel.held || mayRunAway(panel) });
+    patch(key, { seated: false, stands: false, held: panel.held || mayRunAway(panel) });
+  },
+  /** The screen goes and the seat stays behind the next one: the panel keeps its place, its words and its scroll. */
+  standBehind(key: string) {
+    const panel = panels.find((candidate) => candidate.key === key);
+    if (!panel?.seated) return;
+    // A request left while its dock still came in had no session yet, and no screen turns one on now.
+    const props = requestWaits(panel) ? { ...panel.props, sessionEnabled: true } : panel.props;
+    patch(key, { props, seated: false, stands: true, held: panel.held || mayRunAway(panel) });
+  },
+  /**
+   * A screen is about to send through the conversation `key` without showing it: an agent at rest there
+   * ends now, or says which command keeps it. Returns what lets the folder go.
+   */
+  wantFolder(key: string, folder: string): () => void {
+    const asking = Symbol(key);
+    wantedFolders.set(asking, { key, folder });
+    publish([...panels]);
+    return () => {
+      wantedFolders.delete(asking);
+      publish([...panels]);
+    };
   },
   /**
    * Drops the panels left at rest. The keeper calls it once it has committed the panels as they now
@@ -651,7 +709,7 @@ export const keptPanels = {
         if (busy && before?.withdraw && !before.seated) patch(key, { props: { ...before.props, openingRequest: null } });
         const after = panels.find((panel) => panel.key === key);
         // Kept away only while it waited: once it runs again there, it ends as a turn left running would.
-        if (before && after && !after.seated && keptAway(before) && !keptAway(after)) {
+        if (before && after && !after.seated && !after.stands && keptAway(before) && !keptAway(after)) {
           after.node.remove();
           const next = panels.find((panel) => panel.seated && sameDock(key, after.props.runtimeId, panel.key));
           if (next) handOver(after, next.props.runtimeId, next.asks);

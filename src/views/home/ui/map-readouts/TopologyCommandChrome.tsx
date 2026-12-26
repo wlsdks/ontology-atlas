@@ -32,7 +32,7 @@ import { lazy, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { canCopyTopologyPathPacket } from "../../lib/map-canvas/topology-path-chip-state";
 import { useMapToolbarTopReserve } from "../../model/map-canvas/use-map-toolbar-top-reserve";
-import type { useMoruOnMap } from "../../model/moru/use-moru-on-map";
+import type { useMoruOfMap } from "../../model/moru/use-moru-of-map";
 import type { useTopologyAgentActivity } from "../../model/agent/use-topology-agent-activity";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
@@ -94,7 +94,7 @@ interface TopologyCommandChromeProps {
   restoreKnown: boolean;
   requestVaultOpen: () => void;
   topologyAgentActivity: Pick<ReturnType<typeof useTopologyAgentActivity>, "acpLiveWork" | "workingConversation">;
-  moru: Pick<ReturnType<typeof useMoruOnMap>, "isHere" | "isOff" | "ownTalk" | "talk" | "press" | "wasTakenOff">;
+  moru: Pick<ReturnType<typeof useMoruOfMap>, "isHere" | "isOff" | "ownTalk" | "facts" | "press" | "wasSentOff">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm" | "indexPanelCollapsedStored" | "handleChangeIndexDefaultCollapsed">;
   topologySceneControls: Pick<
@@ -582,7 +582,7 @@ export function TopologyCommandChrome({
                     // Moru tells of the map's own talk alone; a fix at work and an agent outside are the chip's.
                     toldElsewhere={moru.isHere && !isFixConversation(keptAtWork) ? moru.ownTalk : null}
                     conversation={moru.isHere ? undefined : moru.isOff ? () => (
-                      <SilentSuspense><MoruTile facts={moru.talk.facts} isTalkOpen={agentDockOpen} takesFocus={moru.wasTakenOff} onPress={moru.press} /></SilentSuspense>
+                      <SilentSuspense><MoruTile facts={moru.facts} isTalkOpen={agentDockOpen} takesFocus={moru.wasSentOff} onPress={moru.press} /></SilentSuspense>
                     ) : (form) => (
                       <ChromeSegment
                         // The press closes what it opened.

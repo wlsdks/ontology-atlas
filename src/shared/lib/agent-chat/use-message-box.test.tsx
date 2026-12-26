@@ -40,4 +40,11 @@ describe('the message box of a chat panel', () => {
     expect(hidden.result.current.box).toMatchObject({ draft: 'Find x.', aside: HALF });
     expect(createChatDraftStore(SHOP).read().box.draft).toBe(HALF);
   });
+
+  it('ends a request with the store of its screen and keeps what the person added to it', () => {
+    const { result, rerender } = renderHook((props: Parameters<typeof useMessageBox>[0]) => useMessageBox(props), { initialProps: { draftStore: createChatDraftStore(SHOP), prefillRequest: FIND_X } });
+    act(() => result.current.setDraft('Find x. And test it.'));
+    rerender({ draftStore: createChatDraftStore(SHOP), prefillRequest: null } as never);
+    expect(result.current.box).toMatchObject({ draft: 'And test it.', request: null });
+  });
 });

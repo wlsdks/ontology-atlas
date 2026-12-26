@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { StrictMode, useEffect, useRef, useState } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { useHeldPromptGivenBack } from './use-map-requests-given-back';
+import { useHeldPromptGivenBack } from './use-held-prompt-given-back';
 
 const said = vi.hoisted(() => ({ show: vi.fn() }));
 vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key }));

@@ -1,10 +1,9 @@
-import { howLastTurnEnded, readAcpTrouble } from '@/features/acp-session';
+import { howLastTurnEnded, readAcpTrouble, turnIdOf } from '@/features/acp-session';
 import type { MoruStop } from '@/features/moru';
 import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
 
-import { turnIdOf } from '../agent/agent-marks/turn-calls';
 
-/** What the map's talk told last, kept outside its panel, which is gone while Moru stands for it. */
+/** What the app's talk told last, kept outside its panel, which is gone while Moru stands for it. */
 export interface MoruTold {
   folder: string | null;
   running: { startedAt: number; newestStepAt: number } | null;

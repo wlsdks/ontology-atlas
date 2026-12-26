@@ -138,17 +138,19 @@ export function useReplacedRequest<Request extends OpeningRequest>({ vaultRoot, 
 }
 
 /** For a screen whose requests end with it: one the agent never started is given back in words. */
-export function useRequestGivenBack<Request extends OpeningRequest>({ vaultRoot, keepKey, request, nameOf, onGivenBack }: {
+export function useRequestGivenBack<Request extends OpeningRequest>({ vaultRoot, keepKey, request, nameOf, onGivenBack, isHandedOver }: {
   vaultRoot: string | null;
   keepKey: string | null;
   request: Request | null;
   nameOf: (request: Request) => string | undefined;
   /** The screen's own copy of a door's request must not send it either. */
   onGivenBack?: (nonce: number) => void;
+  /** Asked as the screen goes: what else looks after the request by then. */
+  isHandedOver?: () => boolean;
 }): void {
   const sayNotSent = useSayNotSent();
   useLeaving(vaultRoot, () => {
-    if (keepKey === null) return;
+    if (keepKey === null || isHandedOver?.()) return;
     leaveRequests({
       keepKey,
       request,

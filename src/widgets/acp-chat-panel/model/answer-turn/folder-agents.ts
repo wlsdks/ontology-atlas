@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { isMappingActive, isRunActive, isScheduledActive, isTurnActive, workRuns } from '@/features/work-run';
@@ -73,7 +73,9 @@ export function leftCommandIn(rootPath: string | null, keepKey: string): LeftCom
   return isLeftCommand(busy) ? busy : null;
 }
 
-export function useLeftCommand(rootPath: string | null, keepKey: string): LeftCommand | null {
+/** `isAnswering`: the person has written an answer to send there, so an agent at rest in the folder gives way or says why not. */
+export function useLeftCommand(rootPath: string | null, keepKey: string, isAnswering: boolean): LeftCommand | null {
+  useEffect(() => (isAnswering && rootPath ? keptPanels.wantFolder(keepKey, rootPath) : undefined), [isAnswering, keepKey, rootPath]);
   const holder = useSyncExternalStore(keptPanels.subscribe, () => keptHolder(keepKey, rootPath), () => null);
   const busy = folderBusyOf(holder);
   const left = isLeftCommand(busy) ? busy : null;

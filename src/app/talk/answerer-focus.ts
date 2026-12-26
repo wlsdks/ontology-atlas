@@ -1,11 +1,7 @@
+import type { AnswererFocusRequest } from "@/widgets/acp-chat-panel";
 import { VAULT_AGENT_PANEL_ID } from "@/shared/config/agent/agent-panel";
 import { focusWhenDrawn } from "@/shared/lib/focus-intent/focus-when-drawn";
 
-/** Which dock the picker just opened, so its picker takes focus once drawn. */
-export interface AnswererFocusRequest {
-  dock: "runtime" | "key";
-  nonce: number;
-}
 
 const PICKER_SELECTOR: Record<AnswererFocusRequest["dock"], string> = {
   key: `#${VAULT_AGENT_PANEL_ID} [data-testid="vault-agent-answerer"]`,

@@ -64,6 +64,14 @@ function starts(file) {
   }
 }
 
+/**
+ * The compile cache keeps running after the build that starts it, and works in the temporary folder it
+ * was started with. Started here, that is not the run's own, which goes with the run.
+ */
+function startCompileCache(env) {
+  spawnSync('sccache', ['--start-server'], { env, stdio: 'ignore' });
+}
+
 /** Runs `command` to its end and resolves its exit code. */
 function runToItsEnd(command, args, options) {
   return new Promise((resolve, reject) => {
@@ -107,6 +115,7 @@ async function main(argv) {
       // nextest too, and one more from here would make nextest kill its tests at once. A run that still
       // waits for its slot has nothing to clean up, so a stop ends it.
       for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => {});
+      startCompileCache(env);
       return run('cargo', nextestArgs(argv), { cwd: ROOT, stdio: 'inherit', env: withGitItself(env) });
     });
   } catch (error) {

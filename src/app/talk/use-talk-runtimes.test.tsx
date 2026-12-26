@@ -6,7 +6,7 @@ import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-cha
 import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
 import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
 
-import { useAcpRuntimeController } from './use-acp-runtime-controller';
+import { useTalkRuntimes } from './use-talk-runtimes';
 
 const claude = vi.hoisted(() => ({ state: 'ready' as string, chattedBefore: false }));
 const codex = vi.hoisted(() => ({ state: 'cli-missing' as string }));
@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 async function openMap(folder = '/vault') {
-  const map = renderHook(() => useAcpRuntimeController(() => undefined, folder));
+  const map = renderHook(() => useTalkRuntimes({ setAcpChatOpen: () => undefined, vaultRoot: folder, visits: 1, isOnShow: true }));
   await act(async () => undefined);
   return map.result;
 }
