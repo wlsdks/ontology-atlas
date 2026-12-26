@@ -7,6 +7,7 @@
     reason = "a test fails by panicking"
 )]
 
+pub(crate) mod ends;
 pub(crate) mod panel;
 
 use std::fs;
@@ -27,7 +28,7 @@ use terminal_host::{CLAUDE_WITH_A_LINE, SignIns, Terminals};
 use turn_engine::{Hears, TalkStanding};
 use uuid::Uuid;
 
-use super::operations::{TalkSend, TalkStop, TaskAsk, TaskAskAnswer};
+use super::operations::{TalkSend, TalkStop, TaskAsk, TaskAskAnswer, TaskEndSettle, TaskEnds};
 use super::reads::Reads;
 use super::talks::{OfTalk, Whose};
 use crate::act_crash_tests::Scene;
@@ -129,10 +130,7 @@ impl Desk {
     pub(crate) fn with_a_line() -> Self {
         let desk = Self::running(CLAUDE_WITH_A_LINE, &[]);
         desk.agent_did("starts");
-        let terminal = OfTalk::new(
-            Whose::Task(Uuid::parse_str(TASK).unwrap()),
-            &desk.terminal(),
-        );
+        let terminal = desk.talk_of(0);
         let hears = || {
             desk.reads
                 .talks
@@ -257,6 +255,11 @@ impl Desk {
         self.answer_file(n).exists()
     }
 
+    fn talk_of(&self, nth_terminal: usize) -> OfTalk {
+        let task = Uuid::parse_str(TASK).unwrap();
+        OfTalk::new(Whose::Task(task), &self.nth_terminal(nth_terminal))
+    }
+
     /// The terminal its agent runs in.
     pub(crate) fn terminal(&self) -> String {
         self.nth_terminal(0)
@@ -277,6 +280,8 @@ impl Desk {
         acts.act::<TaskAskAnswer>(self.reads.clone());
         acts.act::<TalkSend>(self.reads.clone());
         acts.act::<TalkStop>(self.reads.clone());
+        acts.act::<TaskEndSettle>(self.reads.clone());
+        acts.fetch::<TaskEnds>(self.reads.clone());
         acts.build().unwrap()
     }
 }

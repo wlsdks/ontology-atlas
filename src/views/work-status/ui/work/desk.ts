@@ -5,6 +5,7 @@ import { startedWorkLink } from '@/shared/lib/started-work/tauri-started-work-li
 import { endTerminal, terminalLink, terminalRunsProgram } from '@/shared/lib/terminal-host/tauri-terminal-link';
 import { openTerminal, type OpenTerminal } from '@/features/terminal';
 
+import { reportPreference } from '../../model/work/report-preference';
 import { createWorkDesk, endsWithAtlas } from '../../model/work/work-desk';
 
 /** This page's one desk: leaving Work and coming back finds every terminal as it was. */
@@ -15,6 +16,7 @@ export const workDesk = createWorkDesk<OpenTerminal>({
   runsProgram: terminalRunsProgram,
   now: Date.now,
   newId: () => crypto.randomUUID(),
+  asksReport: () => reportPreference.read() === 'ask',
   onForgotten: talkBoxes.forget,
 });
 
