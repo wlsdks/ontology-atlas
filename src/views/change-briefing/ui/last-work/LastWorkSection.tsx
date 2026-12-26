@@ -82,7 +82,7 @@ function FoundWork({ work, files, asked, onReview }: { work: FinishedWork; files
         {work.passedOver > 0 ? <span data-testid="last-work-passed-over" className="text-[color:var(--color-text-tertiary)]"> {t('passedOver', { count: work.passedOver })}</span> : null}
       </p>
     </header>
-    <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)_18.75rem] xl:grid-cols-[minmax(0,1fr)_22.5rem]">
+    <div className="grid items-start gap-6 grid-cols-[minmax(0,1fr)_18.75rem] @wide/page:grid-cols-[minmax(0,1fr)_22.5rem] @max-fold/page:grid-cols-1">
       <LastWorkFiles work={work} files={files} reading={reading} nameOf={nameOf}
         onPress={(path) => setKept(pressed(reading, path))} onShowAll={() => setKept({ ...reading, showsAllUncited: true })} />
       {chosen ? <LastWorkPane file={chosen} nameOf={nameOf} notLookedAt={files.notLookedAt.includes(chosen)} nodes={nodes} asked={asked} onReview={onReview} /> : null}
