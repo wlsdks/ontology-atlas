@@ -97,7 +97,11 @@ pub const PASSES_ON: [&str; 89] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 51] = [
+pub const NO_APP_FILE: [(&str, &str); 52] = [
+    (
+        "machine_calls::macos::inherited::replace_if_socket",
+        "/dev/null, which it points a socket Atlas was handed at; it writes no file",
+    ),
     (
         "agent_setup::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",

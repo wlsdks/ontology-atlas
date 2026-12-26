@@ -121,7 +121,7 @@ rust-version = "1.100"
 [workspace.dependencies]
 # Looks at a Mac app and presses it from behind, ours, MIT. Without its feature `hand` it is types and
 # rules alone; `atlas-hand` is the one program that ships it, and `family_boundary.rs` holds that.
-quiet-hand = { git = "https://github.com/wlsdks/quiet-hand", rev = "7bfc3f74a9c4631a94025230987e1b815ce890e8", default-features = false }
+quiet-hand = { git = "https://github.com/wlsdks/quiet-hand", rev = "09324bbe3ac413bff13df305f335ec999e0417ac", default-features = false }
 
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code
 # reports an error instead. `clippy.toml` lets tests keep using these.

@@ -34,6 +34,7 @@ mod state;
 )]
 mod system_calls;
 mod turns;
+mod written;
 
 pub use desk::Desk;
 pub use hand_rules::names::SERVER;

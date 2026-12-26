@@ -12,8 +12,8 @@ use crate::atlas_hand::{Hand, NoHand};
 use crate::board::Board;
 use crate::operations::{HandState, HandStateSnapshot};
 use crate::picks::Picks;
-use crate::picks_item::{NoItem, NotChanged, PICKS_STAND_IN, PicksItem, change, read};
-use crate::record_file::RecordFile;
+use crate::picks_item::{KeptPicks, NoItem, NotChanged, PICKS_STAND_IN, PicksItem};
+use crate::record_file::{Found, RecordFile};
 use crate::records::Records;
 use crate::state::HandTrouble;
 use crate::system_calls::installed_apps::InstalledApp;
@@ -49,12 +49,15 @@ impl Parts {
 struct Held {
     parts: Parts,
     board: Mutex<Board>,
+    /// `None` while it cannot be written: no act goes out then. Its lock is held over the disk, so nobody
+    /// takes the board's while he has it.
+    record: Mutex<Option<RecordFile>>,
     /// Something changed on the board that a call may wait for.
     changed: Condvar,
     /// The Keychain and the record are read once, by whoever needs them first.
     read: Once,
-    /// One change of the picks at a time, from its reading to its writing.
-    picking: Mutex<()>,
+    /// The picks as Atlas knows them. Its lock is held over the Keychain, so there is one change at a time.
+    picking: Mutex<KeptPicks>,
     /// The apps as they were found last.
     apps: Mutex<Option<(Instant, Arc<Vec<InstalledApp>>)>>,
     told: Arc<StreamOwner<HandState>>,
@@ -136,9 +139,10 @@ impl Desk {
         Self(Arc::new(Held {
             parts,
             board: Mutex::new(Board::telling(Arc::clone(&told))),
+            record: Mutex::new(None),
             changed: Condvar::new(),
             read: Once::new(),
-            picking: Mutex::new(()),
+            picking: Mutex::new(KeptPicks::default()),
             apps: Mutex::new(None),
             told,
         }))
@@ -154,6 +158,10 @@ impl Desk {
 
     pub(crate) fn board(&self) -> MutexGuard<'_, Board> {
         self.0.board.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn record(&self) -> MutexGuard<'_, Option<RecordFile>> {
+        self.0.record.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The board again once something changed on it, or a moment later.
@@ -184,8 +192,11 @@ impl Desk {
 
     /// Without reading what was kept: that follows as soon as it is read.
     pub(crate) fn attach(&self) -> Attached<HandState> {
-        if self.0.parts.is_offered && !self.0.read.is_completed() {
-            self.later(Self::read_what_is_kept);
+        if self.0.parts.is_offered {
+            self.later(|desk| {
+                desk.read_what_is_kept();
+                desk.trims_the_record();
+            });
         }
         self.0.told.attach()
     }
@@ -198,9 +209,15 @@ impl Desk {
     /// The first who comes reads; whoever comes meanwhile waits for it.
     pub(crate) fn read_what_is_kept(&self) {
         self.0.read.call_once(|| {
-            let picks = read(self.parts().item.as_ref());
+            let picks = {
+                let mut kept = self.picking();
+                kept.picks(self.parts().item.as_ref()).cloned()
+            };
             let picks = picks.map(|picks| self.present(picks));
-            let opened = self.open_records();
+            let found = self.open_record().map(|(file, found)| {
+                *self.record() = Some(file);
+                found
+            });
             let mut board = self.board();
             let trouble = match picks {
                 Ok(picks) => {
@@ -209,36 +226,56 @@ impl Desk {
                 }
                 Err(why) => Some(HandTrouble::from(why)),
             };
-            if let Some((file, records)) = opened {
-                board.file = Some(file);
-                board.set_records(records);
+            if let Some(found) = found {
+                board.set_records(Records::of(found.runs));
             }
             self.tell_trouble(&board, trouble);
         });
     }
 
-    pub(crate) fn open_records(&self) -> Option<(RecordFile, Records)> {
+    pub(crate) fn open_record(&self) -> Option<(RecordFile, Found)> {
         let folder = self.parts().records.as_deref()?;
-        match RecordFile::open(folder, now_ms()) {
-            Ok((file, runs)) => Some((file, Records::of(runs))),
-            Err(error) => {
-                log::warn!("the record of the hand does not open: {error}");
-                None
-            }
-        }
+        let opened = RecordFile::open(folder, now_ms());
+        opened
+            .inspect_err(|error| log::warn!("the record of the hand does not open: {error}"))
+            .ok()
     }
 
     fn tell_trouble(&self, board: &Board, of_the_picks: Option<HandTrouble>) {
         board.tell_trouble(self.parts().trouble().or(of_the_picks));
     }
 
-    /// Those whose copy still stands where it was picked. A copy elsewhere is another app.
+    /// Those whose copy still stands where it was picked, signed as it was. Any other is another app.
     fn present(&self, mut picks: Picks) -> Picks {
         if !picks.all().is_empty() {
             let apps = self.apps(Duration::ZERO);
-            picks.keep(|picked| apps.iter().any(|app| app.copy == picked.app));
+            picks.keep(|picked| {
+                apps.iter().any(|app| app.copy == picked.app)
+                    && self
+                        .parts()
+                        .computer
+                        .signature(&picked.app.path)
+                        .is_some_and(|now| {
+                            !now.requirement.is_empty() && now.requirement == picked.requirement
+                        })
+            });
         }
         picks
+    }
+
+    /// An app that was replaced since it was picked leaves the list, and is asked for like any other.
+    pub(crate) fn lets_replaced_picks_go(&self) {
+        let _one = self.picking();
+        let picks = self.board().picks.clone();
+        let picks = self.present(picks);
+        self.board().set_picks(picks);
+    }
+
+    fn picking(&self) -> MutexGuard<'_, KeptPicks> {
+        self.0
+            .picking
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The apps of this computer, as they were found at most `ago`.
@@ -261,12 +298,8 @@ impl Desk {
     /// Writes the change to the Keychain first: what it did not keep is not picked.
     pub(crate) fn change_picks(&self, edit: impl FnOnce(&mut Picks)) -> Result<(), NotChanged> {
         self.read_what_is_kept();
-        let _one = self
-            .0
-            .picking
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let changed = change(self.parts().item.as_ref(), edit);
+        let mut kept = self.picking();
+        let changed = kept.change(self.parts().item.as_ref(), edit);
         let changed = changed.map(|picks| self.present(picks));
         let mut board = self.board();
         match changed {

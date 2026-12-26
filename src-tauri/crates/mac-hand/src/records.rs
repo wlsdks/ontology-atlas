@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use atlas_contract::{Millis, Moment};
 use hand_rules::ending::{Became, Ending, HandStep};
 use uuid::Uuid;
@@ -33,11 +35,14 @@ impl Records {
         })
     }
 
-    /// Those that are past their 30 days, which the file loses at the next start.
-    pub(crate) fn forget_late(&mut self, now_ms: i64) -> Vec<HandRecordId> {
-        let is_late = |record: &mut HandRecord| now_ms - record.started_at.epoch_ms() > KEPT_FOR_MS;
+    /// Those past their 30 days, and those the file has no more.
+    pub(crate) fn forget(&mut self, gone: &HashSet<Uuid>, now_ms: i64) -> Vec<HandRecordId> {
+        let gone: HashSet<_> = gone.iter().map(|id| HandRecordId::from(*id)).collect();
+        let is_gone = |record: &mut HandRecord| {
+            now_ms - record.started_at.epoch_ms() > KEPT_FOR_MS || gone.contains(&record.id)
+        };
         self.0
-            .extract_if(.., is_late)
+            .extract_if(.., is_gone)
             .map(|record| record.id)
             .collect()
     }
@@ -140,8 +145,9 @@ mod tests {
     fn a_record_is_forgotten_past_its_thirty_days() {
         let mut records = Records::default();
         records.add(left_with(None));
-        assert!(records.forget_late(5 + KEPT_FOR_MS).is_empty());
-        assert_eq!(records.forget_late(6 + KEPT_FOR_MS).len(), 1);
+        let none = HashSet::new();
+        assert!(records.forget(&none, 5 + KEPT_FOR_MS).is_empty());
+        assert_eq!(records.forget(&none, 6 + KEPT_FOR_MS).len(), 1);
         assert!(records.all().is_empty());
     }
 }

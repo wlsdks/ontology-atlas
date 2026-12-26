@@ -14,6 +14,15 @@ pub(crate) struct InstalledApp {
     pub(crate) is_running: bool,
 }
 
+/// What the signature of an app says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Signature {
+    /// What is true of this app and its later versions and of no other, in macOS's own language.
+    pub(crate) requirement: String,
+    /// Apple, its App Store, or a developer Apple gave a Developer ID.
+    pub(crate) has_known_signer: bool,
+}
+
 impl InstalledApp {
     pub(crate) fn shut_for(&self) -> Option<ShutFor> {
         shut_for(&self.copy.id, self.declares)

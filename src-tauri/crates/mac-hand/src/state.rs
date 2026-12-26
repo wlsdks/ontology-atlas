@@ -27,7 +27,7 @@ pub(crate) struct HandAskId(String);
 
 /// The id the last line of an agent's answer names after `atlas-record: `.
 #[wire(output)]
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct HandRecordId(String);
 
 #[wire(output)]
@@ -85,6 +85,9 @@ pub(crate) struct HandAsk {
     pub(crate) conversation: HandConversation,
     pub(crate) app: AppName,
     pub(crate) agent: String,
+    /// The place of an app neither Apple nor a Developer ID has signed. Its name is then anybody's word, so
+    /// the page shows its identifier and this. `null` for one with a known signer.
+    pub(crate) unknown_signer_place: Option<String>,
     pub(crate) asked_at: Moment,
     /// Another app was read in this turn.
     pub(crate) also_read: Option<AppName>,

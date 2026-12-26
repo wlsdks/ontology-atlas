@@ -10,8 +10,7 @@ use turn_door::Reach;
 use crate::Desk;
 use crate::agent_words::Answer;
 use crate::calls::{Call, is_over};
-use crate::desk::now_ms;
-use crate::presses::began;
+use crate::written::may_act;
 
 /// An app that was opened shows its window by then.
 const SHOWS_WITHIN: Duration = Duration::from_secs(20);
@@ -41,11 +40,11 @@ impl Desk {
     fn reads(&self, call: &Call<'_>) -> Result<Option<Answer>, Answer> {
         let what = AskOf::Look {
             app: call.app.copy.clone(),
-            requirement: self.board().requirement_of(&call.app.copy),
+            requirement: call.signature.requirement.clone(),
         };
         match self.asks_again(&what) {
             Some((by, ToldOf::Look { text, look })) => {
-                self.has_read(call, by, look);
+                self.has_read(call, by, look)?;
                 Ok(Some(
                     Answer::from(Code::Looked).with_words(&call.app.name, text),
                 ))
@@ -83,38 +82,25 @@ impl Desk {
         if call.turn.may == Reach::Look {
             return Err(Answer::saying(Code::NotRunning, NOT_OPENED));
         }
-        let (of, id) = (call.turn.of, &call.app.copy.id);
-        let mut held = self.board();
-        let board = &mut *held;
-        if let Some(code) = is_over(board, call.turn, call.cancelled) {
-            return Err(code.into());
-        }
-        let work = board.works.of_mut(of, id).ok_or(Code::LookFirst)?;
-        let began = began(work);
-        let run = work.run.as_mut().ok_or(Code::LookFirst)?;
-        let step = run.next_opening(&call.app.name);
-        self.writes_before(&mut board.file, run, &began, &step)?;
-        run.sent(step);
-        work.last_act_ms = now_ms();
-        board.tell_work(of, id);
-        Ok(())
+        self.goes_out_written(
+            call,
+            |run| Ok(run.next_opening(&call.app.name)),
+            |board, _| may_act(board, call).map(|_| ()),
+        )
     }
 
     fn was_opened(&self, call: &Call<'_>, is_read: bool) {
-        let (of, id) = (call.turn.of, &call.app.copy.id);
-        let mut held = self.board();
-        let board = &mut *held;
-        let work = board.works.of_mut(of, id);
-        let Some(run) = work.and_then(|work| work.run.as_mut()) else {
-            return;
+        let id = &call.app.copy.id;
+        let step = {
+            let mut board = self.board();
+            let work = board.works.of_turn(call.turn, id);
+            let run = work.and_then(|work| work.run.as_mut());
+            let step = run.and_then(|run| Some((run.id, run.was_opened(is_read)?.clone())));
+            board.tell_work(call.turn.of, id);
+            step
         };
-        let run_id = run.id;
-        if let Some((step, file)) = run.was_opened(is_read).zip(board.file.as_mut())
-            && let Err(error) = file.step(run_id, step)
-        {
-            log::warn!("the opening of an app is not written down to its end: {error}");
-            board.file = None;
+        if let Some((run, step)) = step {
+            self.writes(|file| file.step(run, &step));
         }
-        board.tell_work(of, id);
     }
 }

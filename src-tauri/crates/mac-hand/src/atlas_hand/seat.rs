@@ -21,6 +21,7 @@ use super::{Asked, Hand, Life};
 pub(crate) const SAYS_HELLO_WITHIN: Duration = Duration::from_secs(10);
 /// One that takes nothing for so long hangs.
 const TAKES_WITHIN: Duration = Duration::from_secs(2);
+const LINES_WAITING: usize = 64;
 /// It puts the windows it moved back before it ends by itself.
 const ENDS_WITHIN: Duration = Duration::from_secs(3);
 /// The first, and once more where that one was left by an earlier build.
@@ -61,6 +62,8 @@ struct Held {
 struct Connected {
     life: Life,
     socket: UnixStream,
+    /// Written by a thread of its own, one line after the other, so that no asker waits for the socket.
+    outbox: SyncSender<Vec<u8>>,
     program: Box<dyn Program>,
     /// The number of the next ask.
     next: u64,
@@ -121,12 +124,15 @@ impl Seat {
         program: Box<dyn Program>,
     ) -> Option<Life> {
         socket.set_write_timeout(Some(TAKES_WITHIN)).ok()?;
+        let mut writes = socket.try_clone().ok()?;
+        let (outbox, lines_out) = sync_channel::<Vec<u8>>(LINES_WAITING);
         let mut held = locked(&self.held);
         held.lives += 1;
         let life = Life(held.lives);
         held.now = Some(Connected {
             life,
             socket,
+            outbox,
             program,
             // Nobody can write an answer in advance to a number they cannot guess.
             next: u64::from(Uuid::new_v4().as_fields().0),
@@ -134,6 +140,15 @@ impl Seat {
             in_front: HashMap::new(),
         });
         drop(held);
+        let (held, runtime) = (Arc::clone(&self.held), self.runtime.clone());
+        self.runtime.spawn_blocking(move || {
+            // A line cut short is none to the helper, and one after it would be none either.
+            while let Ok(line) = lines_out.recv() {
+                if writes.write_all(&line).is_err() {
+                    leave(&runtime, &held, life);
+                }
+            }
+        });
         let (held, runtime) = (Arc::clone(&self.held), self.runtime.clone());
         self.runtime.spawn_blocking(move || {
             while let Some(line) = lines.next() {
@@ -162,12 +177,8 @@ impl Hand for Seat {
         now.next += 1;
         let mut line = serde_json::to_vec(&Ask { id, what }).ok()?;
         line.push(b'\n');
-        if now.socket.write_all(&line).is_err() {
-            // A line cut short is none to the helper, so nothing went out; one after it would be none either.
-            drop(held);
-            leave(&self.runtime, &self.held, to);
-            return None;
-        }
+        // So many wait only for one that hangs.
+        now.outbox.try_send(line).ok()?;
         let (tells, told) = sync_channel(1);
         now.waiting.insert(id, tells);
         Some(Asked::of(id, told))

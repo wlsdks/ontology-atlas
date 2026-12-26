@@ -32,6 +32,13 @@ pub(crate) struct HandStopped {
 
 pub(crate) struct WorkToStop(String);
 
+/// An act that is written down, and of which nobody has told yet what became.
+struct OnItsWay {
+    /// The number the helper was asked with; none for the opening of an app.
+    asked: Option<u64>,
+    part: String,
+}
+
 /// The app the conversation works in.
 #[derive(PartialEq)]
 pub(crate) struct WorkSeen(AppName);
@@ -84,22 +91,29 @@ impl Act for HandStop {
 impl Desk {
     /// The helper starts none of the acts it was asked for before. One that went out cannot be called back.
     fn stop_hand(&self, target: &WorkToStop) -> Became<HandStopped, NotAtWork> {
-        let Some((sent, part)) = self.lets_nothing_start(&target.0) else {
+        let Some(on_its_way) = self.lets_nothing_start(&target.0) else {
             return Became::NotDone(NotAtWork::Nothing);
         };
         let stopped = self.hand().living().and_then(|life| {
             let asked = self.hand().send(life, AskOf::Stop {})?;
             answered(self.hand(), life, &asked, ANSWERS_A_STOP)
         });
-        // The helper knows whether the act it was asked for has gone out; without its word it may have.
-        let has_not_gone = matches!(stopped, Some(ToldOf::Stopped { sent: told }) if told != sent);
+        // The helper knows which act it was asked for has gone out. Without its word each one may have, and
+        // so may what Atlas does itself.
+        let may_have_gone = |act: &OnItsWay| match (&stopped, act.asked) {
+            (Some(ToldOf::Stopped { sent }), Some(asked)) => *sent == Some(asked),
+            _ => true,
+        };
         Became::Done(HandStopped {
-            sent: part.filter(|_| !has_not_gone),
+            sent: on_its_way
+                .into_iter()
+                .rfind(may_have_gone)
+                .map(|act| act.part),
         })
     }
 
-    /// The act on its way, by its number and its part. `None` for a conversation with nothing to stop.
-    fn lets_nothing_start(&self, conversation: &str) -> Option<(Option<u64>, Option<String>)> {
+    /// The acts on their way. `None` for a conversation with nothing to stop.
+    fn lets_nothing_start(&self, conversation: &str) -> Option<Vec<OnItsWay>> {
         let mut held = self.board();
         let board = &mut *held;
         let app = seen(board, conversation)?;
@@ -107,12 +121,15 @@ impl Desk {
         talk.stop(app);
         board.close_asks(|ask| ask.of == of);
         let works = board.works.all_mut().filter(|work| work.of == of);
-        let on_its_way = works.fold((None, None), |found, work| {
-            match work.run.as_mut().and_then(Run::is_stopped) {
-                Some(part) => (work.sent, Some(part)),
-                None => found,
-            }
-        });
+        let on_its_way = works
+            .filter_map(|work| {
+                let part = work.run.as_mut().and_then(Run::is_stopped)?;
+                Some(OnItsWay {
+                    asked: work.sent,
+                    part,
+                })
+            })
+            .collect();
         board.waits_no_more(of, |_| true);
         self.has_changed();
         Some(on_its_way)
