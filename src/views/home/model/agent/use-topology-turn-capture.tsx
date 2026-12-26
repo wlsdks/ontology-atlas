@@ -4,8 +4,8 @@ import type { useAcpRuntimeController } from './use-acp-runtime-controller';
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import type { AnalysisCaptureContext } from "@/features/acp-session";
 import { analysisGraphFromInsight, useAnalysisCapture } from "@/features/acp-session";
-import { investigationCaptureContext } from '../gray-area/investigation-context';
-import { isRecordedReviewRequest } from '@/widgets/analysis-workbench';
+import { questionCaptureContext } from '../map-features/capture-context';
+import { isKeptRequest } from './kept-request';
 import { useCallback, useMemo, useState } from "react";
 import { useTaskReviewBaseline } from "./use-task-review-baseline";
 
@@ -13,14 +13,14 @@ const everyRequestItReceives = () => true;
 const NO_DOCS: readonly never[] = [];
 
 interface Options {
-  investigationBasis?:ReturnType<typeof useAcpRuntimeController>['investigationBasis'];
+  questionBasis: ReturnType<typeof useAcpRuntimeController>['questionBasis'];
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight" | "vault" | "gitVaultPath">;
 }
 /**
- * What the map's conversation records around a turn: a gray-area investigation it answers, and the
+ * What the map's conversation records around a turn: a question of a panel it answers, and the
  * baseline its write review cards compare against.
  */
-export function useTopologyTurnCapture({ topologyVaultReadModel, investigationBasis }: Options) {
+export function useTopologyTurnCapture({ topologyVaultReadModel, questionBasis }: Options) {
   const { ontologyInsight, vault, gitVaultPath } = topologyVaultReadModel;
 
   const meaningAnalysisContext = useMemo<AnalysisCaptureContext>(() => {
@@ -48,17 +48,17 @@ export function useTopologyTurnCapture({ topologyVaultReadModel, investigationBa
     nodes: ontologyInsight?.nodes ?? [],
     projectSlug: meaningAnalysisContext.scope.projectSlug,
   });
-  const investigationContext = useMemo(()=>investigationCaptureContext(meaningAnalysisContext,investigationBasis,gitVaultPath,vault.manifest?.docs??[]),[investigationBasis,gitVaultPath,vault.manifest,meaningAnalysisContext]);
-  const ordinaryCapture = useAnalysisCapture(meaningAnalysisContext, isRecordedReviewRequest);
-  const investigationCapture = useAnalysisCapture(investigationContext??meaningAnalysisContext, everyRequestItReceives);
-  const [captureKind,setCaptureKind] = useState<'meaning'|'investigation'>('meaning');
+  const questionContext = useMemo(()=>questionCaptureContext(meaningAnalysisContext,questionBasis,gitVaultPath,vault.manifest?.docs??[]),[questionBasis,gitVaultPath,vault.manifest,meaningAnalysisContext]);
+  const ordinaryCapture = useAnalysisCapture(meaningAnalysisContext, isKeptRequest);
+  const questionCapture = useAnalysisCapture(questionContext??meaningAnalysisContext, everyRequestItReceives);
+  const [captureKind,setCaptureKind] = useState<'meaning'|'question'>('meaning');
   const analysisCapture = {
-    ...(captureKind==='investigation'?investigationCapture:ordinaryCapture),
+    ...(captureKind==='question'?questionCapture:ordinaryCapture),
     onTurnStarted:useCallback((start:import('@/features/acp-session').AcpTurnStart)=>{
-      const investigate=Boolean(investigationContext&&investigationBasis?.text===start.text);
-      setCaptureKind(investigate?'investigation':'meaning');
-      return (investigate?investigationCapture:ordinaryCapture).onTurnStarted(start);
-    },[investigationContext,investigationBasis,investigationCapture,ordinaryCapture]),
+      const isQuestion=Boolean(questionContext&&questionBasis?.text===start.text);
+      setCaptureKind(isQuestion?'question':'meaning');
+      return (isQuestion?questionCapture:ordinaryCapture).onTurnStarted(start);
+    },[questionContext,questionBasis,questionCapture,ordinaryCapture]),
   };
   return { meaningAnalysisContext, analysisCapture, captureTaskBaseline } as const;
 }

@@ -1,16 +1,8 @@
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 
-import type { WorkaroundsActs, WorkaroundsOperations } from '@/shared/contract/workarounds';
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { codedFailure } from '@/shared/lib/failures/failure-code';
 import { inTurn } from '@/shared/lib/git/repository/turn-wait';
-
-declare module '@/shared/lib/atlas-client/call' {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the map joins the others whole
-  interface Acts extends WorkaroundsActs {}
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the map joins the others whole
-  interface Operations extends WorkaroundsOperations {}
-}
 
 /**
  * The installed app's workarounds lens (`src-tauri/crates/workarounds/src/commands.rs`, types in

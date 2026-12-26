@@ -67,7 +67,14 @@ function foldersWrittenBy(root, { operations }) {
 /** The domain whose generated file holds the operations of `domain`: itself, or the one whose test asks for its list. */
 export function writerOf(root, domain) {
   const others = existsSync(path.join(root, domain.operations, 'generated_types_tests.rs')) ? [] : domains(root);
-  return others.find((other) => foldersWrittenBy(root, other).slice(1).includes(domain.operations)) ?? domain;
+  return others.find((other) => foldersWrittenBy(root, other).slice(1).includes(domain.operations)) ?? featureOver(root, domain) ?? domain;
+}
+
+/** The feature of the app whose one file hands on the operations of the crate of its name. */
+function featureOver(root, { id, crate, contract }) {
+  const file = path.join(root, `${APP}/features/${id.replaceAll('-', '_')}.rs`);
+  if (contract || !existsSync(file)) return undefined;
+  return readFileSync(file, 'utf8').includes(`::${crate.replaceAll('-', '_')}::operations;`) ? feature(id) : undefined;
 }
 
 /** The words of a union of words: `'a' | 'b'`, `'a'` alone, or none in `never`. */
@@ -81,12 +88,10 @@ function readFile(text) {
   const source = ts.createSourceFile('contract.ts', text, ts.ScriptTarget.Latest, true);
   const types = new Map();
   const operations = [];
-  // A feature's file declares its operations inside the module they join.
-  const statements = source.statements.flatMap((one) => (ts.isModuleDeclaration(one) ? [...one.body.statements] : [one]));
-  for (const statement of statements) {
+  for (const statement of source.statements) {
     if (ts.isTypeAliasDeclaration(statement)) types.set(statement.name.text, statement.type);
-    if (!ts.isInterfaceDeclaration(statement)) continue;
-    for (const member of statement.members) {
+    if (!ts.isModuleDeclaration(statement)) continue;
+    for (const member of statement.body.statements.flatMap((map) => [...map.members])) {
       const part = (name) => member.type.members.find((one) => one.name.getText() === name).type;
       const kind = part('kind').literal.text;
       operations.push({

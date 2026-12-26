@@ -4,7 +4,7 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 import { cn } from '@/shared/lib/cn';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaSnapshot } from '../model/tauri-gray-area';
 import { controlClass } from '@/shared/ui';
 import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 
@@ -38,12 +38,15 @@ export function checkingLabel(t: Words, checkingFor: number): string {
   return checkingFor < SAYS_HOW_LONG_AFTER_MS ? t('checking') : t('checkingFor', { elapsed: elapsedText(t, checkingFor) });
 }
 
+/** Why the dates of the documents and the code were not compared. */
+const UNCOMPARED = { 'code-without-history': 'codeWithoutHistory', 'documents-without-history': 'documentsWithoutHistory', unread: 'unread' } as const;
+
 /** What the check could not tell for want of a date; nothing where every concept had its two. */
 export function DatesNote({ coverage, className }: { coverage: GrayAreaSnapshot['coverage']; className?: string }) {
   const t = useTranslations('grayArea');
   const { dates, undated } = coverage;
   if (dates === 'compared' && undated === 0) return null;
-  return <span data-testid="gray-area-dates" className={cn('break-keep', className)}>{dates === 'compared' ? t('undated', { count: undated }) : t(`dates.${dates}`)}</span>;
+  return <span data-testid="gray-area-dates" className={cn('break-keep', className)}>{dates === 'compared' ? t('undated', { count: undated }) : t(`dates.${UNCOMPARED[dates]}`)}</span>;
 }
 
 /** A sentence of a document, its marks read as words. */

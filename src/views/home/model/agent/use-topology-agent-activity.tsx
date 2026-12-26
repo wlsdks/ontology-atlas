@@ -16,7 +16,7 @@ import { acpHeartbeatAgentName, buildAcpTurnHeartbeat, createVaultAcpHeartbeatSt
 
 interface Options {
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "agentServer" | "acpTurnActivityFrame" | "setAcpTurnActivityFrame">;
-  acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntimeId"|"investigationBasis">;
+  acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntimeId"|"questionBasis">;
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "vault" | "gitVaultPath" | "ontologyInsight" | "heldGraph" | "selectedOntologyNode">;
 }
 export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeController, topologyAuthoring }: Options) {
@@ -25,8 +25,8 @@ export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeCon
     folder: gitVaultPath, nodes: ontologyInsight?.nodes, at: heldGraph,
     heartbeat: vault.agentActivityStatus, openConcept: selectedOntologyNode?.id ?? null,
   });
-  const { acpRuntimeId,investigationBasis } = acpRuntimeController;
-  const sourceRoot=investigationBasis?.vaultPath===gitVaultPath?investigationBasis.sourceRoot:undefined;
+  const { acpRuntimeId,questionBasis } = acpRuntimeController;
+  const sourceRoot=questionBasis?.vaultPath===gitVaultPath?questionBasis.sourceRoot:undefined;
   const { agentServer, acpTurnActivityFrame, setAcpTurnActivityFrame } = topologyAuthoring;
 
   // Read from the vault folder (`.ontology-atlas/connectors.json`) so both surfaces see the same

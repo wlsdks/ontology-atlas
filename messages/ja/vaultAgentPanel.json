@@ -103,7 +103,8 @@
     "callFailed": "もう適用待ちではありません。エージェントにもう一度依頼してください。",
     "unconfirmed": "{count, plural, other {#件の変更は書き込まれたかどうか分かりません。}}",
     "rowNotWritten": "未書き込み",
-    "rowUnconfirmed": "書き込み不明"
+    "rowUnconfirmed": "書き込み不明",
+    "codeFolderNotAllowed": "接続されたコードフォルダを読み取る権限がアプリに必要です。"
   },
   "construction": {
     "action": "コードから作成",

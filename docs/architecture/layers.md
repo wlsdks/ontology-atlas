@@ -290,6 +290,8 @@ Nothing but the root names a feature, and it does so by the list alone. No featu
 folder is read: only a fetch or an act may wait on a disk or a program, and only an act changes a file, in its `perform` (T8). *Why a
 place and not a crate for each:* a small feature is mostly glue to the window, so a crate would need a port
 for it, and its manifest, its member line and its dependency line are three more places to edit and to undo.
+One that is large and needs nothing of the window is a crate of the feature's name, which its folder hands on
+(`features/gray_area.rs`).
 
 **Evidence.**
 
@@ -463,7 +465,7 @@ One table for a person or an agent, with the test that says so if it is put else
 | a pure decision (a status rule, a permission rule, a plan step) | a rule crate | the lint file: it cannot read a file or the time |
 | a new way to touch the outside | a foundation crate, with its written exception | the lint file, and the exception tests |
 | an agent program, a model provider | its file and its line of `PROGRAMS` in `agent-programs`, its row in `model-providers` | T11 to T13; `agent-programs/tests/third_program.rs` says what one costs |
-| a small feature that may leave again, with or without a Rust side | its own folders and two lines, by [small-features.md](small-features.md) | the type check, knip, T1, T8, T18, T25 and `feature-list.contract.test.ts` |
+| a small feature that may leave again, with or without a Rust side or a panel on the map | its own folders and two lines, by [small-features.md](small-features.md) | the type check, knip, T1, T8, T18, T25 and `feature-list.contract.test.ts` |
 | something of the app itself that needs the window or the tray | `app_shell/` | T16: `shell_commands` of `shrinking-lists.toml` names it |
 | a new way for a caller to reach Atlas | `transports/`, and a row in [acts.md](acts.md)'s table of transports | I3 |
 | a new domain | a new service crate from the scaffold | T20 refuses a module beside the named places |

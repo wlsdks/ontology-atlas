@@ -31,7 +31,7 @@ it('reads what the offer of an act shows and what its changes did', () => {
   const file = path.join(planted.root, 'src/shared/contract/shelf-facts.ts');
   const before = readFileSync(file, 'utf8');
   const row = "shelf_tidy: { kind: 'act'; input: null; shown: { misplaced: string }; did: { movedTo: string }; code: 'shelf-gone' };";
-  writeFileSync(file, `${before}\nexport interface ShelfFactsActs {\n  /** Puts each book back. */\n  ${row}\n}\n`);
+  writeFileSync(file, `${before}\ndeclare module '@/shared/lib/atlas-client/call' {\n  interface Acts {\n    /** Puts each book back. */\n    ${row}\n  }\n}\n`);
   const [tidy, ...others] = find(operationsOf(planted.root), ['misplaced', 'moved', 'to']);
   writeFileSync(file, before);
   assert.deepEqual([tidy.name, tidy.kind, tidy.answers, others.length], ['shelf_tidy', 'act', ['misplaced', 'movedTo'], 0]);

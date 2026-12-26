@@ -159,7 +159,6 @@ fn register_operations<R: tauri::Runtime>(
     catalogue: &mut act_door::CatalogueBuilder,
 ) {
     work_status::register(catalogue, &work_status::Owners::of(app));
-    gray_area::operations::register(catalogue, &gray_area::reads::Reads);
     document_recheck::operations::register(catalogue, &document_recheck::reads::Reads::of(app));
     git_history::operations::register(catalogue, &git_history::reads::Reads);
     git_review::operations::register(catalogue, &git_review::reads::Reads);
@@ -939,9 +938,6 @@ pub fn run() {
             library::file_hashing::hash_vault_files,
             library::page_write_judgement::wiki_judge_page_write,
             library::round_texts::read_round_texts,
-            gray_area::commands::read_gray_area_evidence,
-            gray_area::commands::preview_gray_area_scope,
-            gray_area::commands::check_gray_area_evidence,
             library::source_picker::pick_source_files,
             library::note_vault::pick_note_vault,
             library::note_vault::scan_note_vault,

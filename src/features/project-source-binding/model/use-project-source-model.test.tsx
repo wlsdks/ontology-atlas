@@ -5,12 +5,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { VaultDoc } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
+import type { ProjectSourceRuntime } from "@/shared/lib/project-source/project-source-runtime";
 import type { ProjectSourceInspection } from "@/shared/lib/vault-folder/native-vault/tauri-project-source";
 import {
   projectSlugForSource,
   projectSlugsOfDocs,
   useProjectSourceModel,
-  type ProjectSourceRuntime,
 } from "./use-project-source-model";
 
 const nodes: KnowledgeGraphNode[] = [

@@ -10,8 +10,9 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { cn } from '@/shared/lib/cn';
 
 import { projectsOfCode } from '../lib/projects-of-code';
-import { useConnectFolder } from '../model/use-connect-folder';
-import { projectNameOf, projectSlugsOfDocs, useProjectSourceModel, type ProjectSourceRuntime } from '../model/use-project-source-model';
+import type { ProjectSourceRuntime } from '@/shared/lib/project-source/project-source-runtime';
+import { useConnectFolder } from '@/shared/lib/project-source/use-connect-folder';
+import { projectNameOf, projectSlugsOfDocs, useProjectSourceModel } from '../model/use-project-source-model';
 
 /** What a stage draws to connect the project's code folder: the folder found, its press and the way to another. */
 export interface CodeFolderOffer {

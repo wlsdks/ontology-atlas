@@ -518,6 +518,7 @@ fn the_root_alone_names_a_crate_cut_from_the_app() {
     for library in &areas {
         for text in [
             format!("use {library}::commands::one;"),
+            format!("use ::{library}::commands::one;"),
             format!("use {library} as other;"),
             format!("use {library}::*;"),
             format!("fn f() {{ ::{library}::inner::one(p); }}"),
@@ -531,6 +532,12 @@ fn the_root_alone_names_a_crate_cut_from_the_app() {
             }
             assert_eq!(of("src/lib.rs", &text), NONE);
             assert_eq!(of("crates/work-screen/src/lib.rs", &text), NONE);
+            assert_eq!(of(&format!("src/features/{library}.rs"), &text), NONE);
+            let another = "src/features/lamp.rs";
+            only(
+                &of(another, &text),
+                &format!("[T24] `{another}` names `{library}`"),
+            );
         }
     }
     let lent =

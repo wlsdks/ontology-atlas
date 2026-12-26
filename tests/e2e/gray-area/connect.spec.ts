@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/features/gray-area/model/tauri-gray-area';
 import type { LibraryWorkHarness } from '../library-work-harness';
 import evidence from './fixtures/storefront-evidence.json' with { type: 'json' };
 import { folderFiles, grayAreaCalls, grayAreaPanel, installGrayAreaHarness, openGrayAreaPreview, setGrayArea } from './harness';
@@ -38,7 +38,7 @@ test('a project with no code folder is connected from the check, which then runs
   await failed.getByRole('button', { name: '연결하고 검사하기' }).click();
   await expect(page.getByTestId('gray-area-changed-source')).toBeVisible();
   expect(await boundProjects(page, work)).toEqual([['storefront', REPOSITORY]]);
-  expect(await grayAreaCalls(page, 'read_gray_area_evidence')).toBe(1);
+  expect(await grayAreaCalls(page, 'gray_area_evidence')).toBe(1);
 
   await grayAreaPanel(page).getByRole('button', { name: '닫기' }).first().click();
   await openGrayAreaPreview(page);
@@ -60,7 +60,7 @@ test('a check that failed does not cover the concept on the way back', async ({ 
 test('a smaller scope chosen in the search is checked in the panel that asked for it', async ({ page }) => {
   await installGrayAreaHarness(page, STORE);
   await openCheck(page);
-  await setGrayArea(page, { refusal: { read: 'scope_limit' } });
+  await setGrayArea(page, { refusal: { read: 'scope-limit' } });
   await page.getByRole('button', { name: '연결하고 검사하기' }).click();
   const failed = page.locator('[data-testid="gray-area-unavailable"][data-failure="scopeTooLarge"]');
   await expect(failed).toBeVisible();
@@ -70,5 +70,5 @@ test('a smaller scope chosen in the search is checked in the panel that asked fo
   await page.getByRole('option', { name: /보유 쿠폰함/ }).first().click();
   await expect(page.getByTestId('gray-area-evidence')).toBeVisible();
   await expect(page).toHaveURL(/coupon-wallet/);
-  expect(await grayAreaCalls(page, 'read_gray_area_evidence')).toBe(2);
+  expect(await grayAreaCalls(page, 'gray_area_evidence')).toBe(2);
 });

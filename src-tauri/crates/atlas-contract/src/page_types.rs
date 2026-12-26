@@ -1,5 +1,6 @@
 //! The TypeScript file of one domain: every type its operations take or answer, and a map from
-//! each operation's name to its kind, input, output and own failure codes.
+//! each operation's name to its kind, input, output and own failure codes. The rows join the page's
+//! maps of every operation, act and stream by themselves, so no shared file names a domain.
 
 use std::any::TypeId;
 use std::collections::BTreeMap;
@@ -8,13 +9,13 @@ use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::{Act, Cue, FailureCode, Fetch, Operation, Query, Stream};
 
+/// The page's module that declares `Operations`, `Acts` and `Streams`, empty.
+const CLIENT: &str = "@/shared/lib/atlas-client/call";
+
 /// What a file says so far. Each part is in name order: `ts-rs` keeps what a type depends on in a
 /// set whose order changes from one build to the next.
 pub struct PageTypes {
     config: Config,
-    operations_name: &'static str,
-    /// The page's module whose map of that name the operations join.
-    joined: Option<&'static str>,
     imports: BTreeMap<&'static str, Vec<String>>,
     seen: BTreeMap<String, TypeId>,
     declarations: BTreeMap<String, String>,
@@ -23,15 +24,10 @@ pub struct PageTypes {
     streams: BTreeMap<&'static str, String>,
 }
 
-impl PageTypes {
-    /// `operations_name` is what the page calls the map of the operations, and ends in `Operations`: the
-    /// map of the acts, which the page asks in two calls, has `Acts` there, and that of the streams
-    /// `Streams`.
-    pub fn new(operations_name: &'static str) -> Self {
+impl Default for PageTypes {
+    fn default() -> Self {
         Self {
             config: Config::new().with_large_int("number"),
-            operations_name,
-            joined: None,
             imports: BTreeMap::new(),
             seen: BTreeMap::new(),
             declarations: BTreeMap::new(),
@@ -40,16 +36,9 @@ impl PageTypes {
             streams: BTreeMap::new(),
         }
     }
+}
 
-    /// The operations join the map `operations_name` that `module` declares, so nothing else names this
-    /// file for the page to ask them.
-    pub fn joining(module: &'static str, operations_name: &'static str) -> Self {
-        Self {
-            joined: Some(module),
-            ..Self::new(operations_name)
-        }
-    }
-
+impl PageTypes {
     /// `T` is declared by the generated file `from`.
     #[must_use]
     pub fn import<T: TS + 'static>(mut self, from: &'static str) -> Self {
@@ -160,7 +149,7 @@ impl PageTypes {
             let names = names.join(", ");
             parts.push(format!("import type {{ {names} }} from '{from}';\n"));
         }
-        parts.extend(self.maps());
+        parts.extend(self.joined_rows());
         parts.extend(self.declarations.values().cloned());
         let mut text = String::new();
         for line in parts.join("\n").lines() {
@@ -170,39 +159,21 @@ impl PageTypes {
         text
     }
 
-    /// The map of the operations, that of the acts and that of the streams, each where it holds one.
-    fn maps(&self) -> Option<String> {
-        let maps = [
-            (self.operations_name.to_string(), &self.operations),
-            (self.name_ending_in("Acts"), &self.acts),
-            (self.name_ending_in("Streams"), &self.streams),
-        ];
-        let maps: Vec<String> = maps
-            .iter()
-            .filter(|(_, rows)| !rows.is_empty())
-            .map(|(name, rows)| {
-                let rows: String = rows.values().map(String::as_str).collect();
-                if self.joined.is_some() {
-                    let rows = rows.replace("\n  ", "\n    ");
-                    format!("  interface {name} {{\n  {rows}  }}\n")
-                } else {
-                    format!("export interface {name} {{\n{rows}}}\n")
-                }
-            })
-            .collect();
-        if maps.is_empty() {
-            return None;
-        }
-        Some(match self.joined {
-            None => maps.join("\n"),
-            Some(module) => format!("declare module '{module}' {{\n{}}}\n", maps.concat()),
+    /// What the file adds to the page's maps, or `None` where it holds types alone.
+    fn joined_rows(&self) -> Option<String> {
+        let maps: String = [
+            ("Operations", &self.operations),
+            ("Acts", &self.acts),
+            ("Streams", &self.streams),
+        ]
+        .into_iter()
+        .filter(|(_, rows)| !rows.is_empty())
+        .map(|(name, rows)| {
+            let rows: String = rows.values().map(String::as_str).collect();
+            format!("  interface {name} {{\n{rows}  }}\n")
         })
-    }
-
-    fn name_ending_in(&self, kind: &str) -> String {
-        let of = self.operations_name.strip_suffix("Operations");
-        let of = of.expect("the map is named for its operations");
-        format!("{of}{kind}")
+        .collect();
+        (!maps.is_empty()).then(|| format!("declare module '{CLIENT}' {{\n{maps}}}\n"))
     }
 
     fn operation<
@@ -254,7 +225,7 @@ fn row_of<Asked: Operation>(fields: &str) -> String {
         is_one_sentence(summary),
         "the summary of {name} is one sentence on one line that ends in a full stop, without `*/`: {summary:?}"
     );
-    format!("  /** {summary} */\n  {name}: {{ {fields} }};\n")
+    format!("    /** {summary} */\n    {name}: {{ {fields} }};\n")
 }
 
 /// `'log-changed' | 'log-unreadable'`, or `never` for a failure that cannot be.

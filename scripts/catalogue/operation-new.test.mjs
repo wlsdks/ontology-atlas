@@ -88,6 +88,16 @@ describe('the scaffold', () => {
     assert.deepEqual(made.generated, ['src/shared/contract/work-status.ts']);
   });
 
+  it('writes the types of a feature whose Rust is a crate of its name with the features', () => {
+    const { root } = planted();
+    writeFileSync(path.join(root, 'src-tauri/src/features/desk_care.rs'), 'pub(super) use ::desk_care::operations;\n');
+    writeFileSync(path.join(root, 'src-tauri/crates/desk-care/src/operations.rs'), 'use super::reads::Reads;\n\nact_door::operations! {\n    pub register for Reads;\n    query desk_rows::DeskRows;\n}\n');
+    const made = plan({ ...ASK, domain: 'desk-care' }, root);
+    assert.equal(made.crate, 'desk-care');
+    assert.deepEqual(made.cargo, ['test', '-p', 'ontology-atlas', '--lib', 'features::generated_types_tests']);
+    assert.deepEqual(made.generated, ['src/features/desk-care/contract.ts']);
+  });
+
   it('holds two tests that fail until they are written, by the rule', () => {
     const stubs = plan(ASK, planted().root).creates[1];
     assert.equal(stubs.path, 'src-tauri/src/shelf_facts/operations/shelf_notes_tests.rs');
@@ -111,13 +121,17 @@ describe('the scaffold', () => {
     assert.throws(() => make({}), /shelf_notes\.rs is there already$/);
   });
 
-  it('starts a new domain as a crate the app links, registers and asks by', () => {
+  it('starts a new domain as a crate the app links and registers, and adds to no file of the page', () => {
     const { root, make, once, read } = planted();
+    for (const kind of ['query', 'fetch', 'cue', 'act', 'stream']) {
+      const made = plan({ ...NEW_DOMAIN, kind, ...(kind === 'act' && { changes: 'no-way-back' }) }, root);
+      assert.deepEqual(paths(made).filter((file) => file.startsWith('src/')), [], kind);
+      assert.ok(made.generated.includes('src/shared/contract/trial-facts.ts'));
+    }
     make(NEW_DOMAIN);
     once('src-tauri/Cargo.toml', '\n  "crates/trial-facts",');
     once('src-tauri/Cargo.toml', '\ntrial-facts = { path = "crates/trial-facts" }');
     once('src-tauri/src/lib.rs', '\n    trial_facts::register(catalogue, &trial_facts::Reads);\n}');
-    assert.match(read('src/shared/lib/atlas-client/call.ts'), /^export interface Operations extends .*, TrialFactsOperations \{\}$/m);
     once('src-tauri/crates/trial-facts/Cargo.toml', 'domain = "machine"');
     assert.equal(read('src-tauri/crates/trial-facts/clippy.toml'), readFileSync(path.join(ROOT, 'src-tauri/crates/machine-facts/clippy.toml'), 'utf8'));
     once('src-tauri/crates/trial-facts/src/operations.rs', '\n    pub register for Reads;\n    fetch shelf_notes::ShelfNotes;\n}');
@@ -197,20 +211,12 @@ describe('what changes something', () => {
     once('src-tauri/src/shelf_facts/operations/shelf_clearing_tests.rs', '\nfn shelf_clearing_changes_nothing_that_changed_since_the_offer() {');
   });
 
-  it('as the first of a new domain joins the page\'s map of acts', () => {
-    const { make, read } = planted();
-    make({ ...NEW_DOMAIN, ...ACT });
-    assert.match(read('src/shared/lib/atlas-client/call.ts'), /^export interface Acts extends TrialFactsActs \{\}$/m);
-    assert.doesNotMatch(read('src/shared/lib/atlas-client/call.ts'), /no act is listed yet/);
-  });
-
-  it('that flows joins the page\'s map of streams, and says how it is published and read', () => {
-    const { root, make, once, read } = planted();
+  it('that flows says how it is published and read', () => {
+    const { root, make, once } = planted();
     const stream = { ...ASK, ...NEW_DOMAIN, kind: 'stream' };
     assert.match(nextSteps(plan(stream, root), stream), /NEVER_WAITS[\s\S]*`publish\(item\)`[\s\S]*`openStream\('shelf_notes'/);
     make({ ...NEW_DOMAIN, kind: 'stream' });
     once('src-tauri/crates/trial-facts/src/operations/shelf_notes.rs', 'impl Opens<ShelfNotes> for Reads {');
-    assert.match(read('src/shared/lib/atlas-client/call.ts'), /^export interface Streams extends TrialFactsStreams \{\}$/m);
   });
 
   it('of a repository is a command that holds its turn, in the crate that owns it', () => {

@@ -2,8 +2,9 @@ import { useTranslations } from 'use-intl';
 
 import type { VaultDoc } from '@/entities/docs-vault';
 import { topologyProjectNodeAddress } from '@/entities/project';
-import { CodeFolderNote, useCodeFolderOffer, type ProjectSourceRuntime } from '@/features/project-source-binding';
+import { CodeFolderNote, useCodeFolderOffer } from '@/features/project-source-binding';
 import { useOntologyInsight } from '@/features/vault-ontology';
+import type { ProjectSourceRuntime } from '@/shared/lib/project-source/project-source-runtime';
 import { Link } from '@/shared/ui/routing/link';
 import { buttonVariants } from '@/shared/ui';
 

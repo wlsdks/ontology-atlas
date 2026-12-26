@@ -6,6 +6,7 @@
  *   node scripts/ci/rust-test-crates.mjs --set=portable    # Linux: crates whose code is the same on every OS
  *   node scripts/ci/rust-test-crates.mjs --set=platform    # macOS and Windows: the app and every other crate
  *   node scripts/ci/rust-test-crates.mjs --set=installed   # Windows only: crates whose tests read node_modules
+ *   node scripts/ci/rust-test-crates.mjs --set=app         # Linux: the app and the crates cut from it, whose Linux branches no other job compiles
  *   node scripts/ci/rust-test-crates.mjs --set=all         # every crate, for clippy over a selection
  *
  * When `RUST_CRATES` is set (a space-separated list from `scripts/ci/rust-impact.mjs`), each set keeps
@@ -33,7 +34,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { isAreaManifest } from '../lib/area-crates.mjs';
+import { areaCrates, isAreaManifest } from '../lib/area-crates.mjs';
 
 const OS_GATE = /\bcfg(?:!|_attr)?\s*\([^\n]*?\b(?:windows|unix|target_os|target_family)\b|\bstd::os::(?:unix|windows)\b/;
 const SYSTEM_ACCESS = /\bstd::(?:fs|process)\b|\buse\s+std::\{[^}]*\b(?:fs|process)\b/;
@@ -41,7 +42,7 @@ const NEEDS_INSTALL = /\.\.\/node_modules\//;
 const TAURI = /^\s*tauri\s*=/m;
 const CRATE_BESIDE = /\bpath\s*=\s*"(\.\.\/[^"]+)"/g;
 const APP_PACKAGE = 'ontology-atlas';
-const SETS = ['portable', 'platform', 'installed', 'all'];
+const SETS = ['portable', 'platform', 'installed', 'app', 'all'];
 
 function rustFiles(directory) {
   if (!existsSync(directory)) return [];
@@ -140,6 +141,7 @@ if (import.meta.main) {
     process.exit(2);
   }
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const crates = cratesOfSet(rustTestCrates(path.join(root, 'src-tauri')), set, process.env.RUST_CRATES);
+  const sets = { ...rustTestCrates(path.join(root, 'src-tauri')), app: [APP_PACKAGE, ...areaCrates(root)] };
+  const crates = cratesOfSet(sets, set, process.env.RUST_CRATES);
   console.log(crates.map((name) => `-p ${name}`).join(' '));
 }

@@ -1,27 +1,29 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p granted-vault --lib generated_types`.
 
-export interface VaultOperations {
-  /** What agents wrote in a vault, from its activity log. */
-  vault_activity_log: { kind: 'fetch'; input: VaultRecordAsked; output: ActivityLog; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** Whether an agent says it is at work in a vault. */
-  vault_agent_heartbeat: { kind: 'fetch'; input: VaultRecordAsked; output: HeartbeatRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** The writes agents in the app asked for in a vault. */
-  vault_agent_work: { kind: 'fetch'; input: VaultRecordAsked; output: AgentWork; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** The newest answers agents gave from the map of a vault. */
-  vault_analyses: { kind: 'fetch'; input: VaultRecordAsked; output: Analyses; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** The concept sets and Library folders a person saved in a vault. */
-  vault_collections: { kind: 'fetch'; input: VaultRecordAsked; output: CollectionsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** The MCP servers a person attached to the agents of a vault. */
-  vault_connectors: { kind: 'fetch'; input: VaultRecordAsked; output: ConnectorsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** The last finished map check of a vault. */
-  vault_finished_check: { kind: 'fetch'; input: VaultRecordAsked; output: FinishedCheckRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** What taking folders off the folder list takes with it: which maps lose their code. */
-  vault_removals_told: { kind: 'fetch'; input: VaultRemovalsToldInput; output: RemovalsTold; code: 'folder-list-not-read' | 'folder-list-unreadable' };
-  /** What ran in a vault, from its rounds ledger. */
-  vault_rounds_ledger: { kind: 'fetch'; input: VaultRecordAsked; output: RoundsLedger; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
-  /** What left the computer for a model, from a vault's sent log. */
-  vault_sent_log: { kind: 'fetch'; input: VaultSentLogInput; output: SentLog; code: 'sent-log-changed' | 'sent-log-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** What agents wrote in a vault, from its activity log. */
+    vault_activity_log: { kind: 'fetch'; input: VaultRecordAsked; output: ActivityLog; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** Whether an agent says it is at work in a vault. */
+    vault_agent_heartbeat: { kind: 'fetch'; input: VaultRecordAsked; output: HeartbeatRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** The writes agents in the app asked for in a vault. */
+    vault_agent_work: { kind: 'fetch'; input: VaultRecordAsked; output: AgentWork; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** The newest answers agents gave from the map of a vault. */
+    vault_analyses: { kind: 'fetch'; input: VaultRecordAsked; output: Analyses; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** The concept sets and Library folders a person saved in a vault. */
+    vault_collections: { kind: 'fetch'; input: VaultRecordAsked; output: CollectionsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** The MCP servers a person attached to the agents of a vault. */
+    vault_connectors: { kind: 'fetch'; input: VaultRecordAsked; output: ConnectorsFile; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** The last finished map check of a vault. */
+    vault_finished_check: { kind: 'fetch'; input: VaultRecordAsked; output: FinishedCheckRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** What taking folders off the folder list takes with it: which maps lose their code. */
+    vault_removals_told: { kind: 'fetch'; input: VaultRemovalsToldInput; output: RemovalsTold; code: 'folder-list-not-read' | 'folder-list-unreadable' };
+    /** What ran in a vault, from its rounds ledger. */
+    vault_rounds_ledger: { kind: 'fetch'; input: VaultRecordAsked; output: RoundsLedger; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** What left the computer for a model, from a vault's sent log. */
+    vault_sent_log: { kind: 'fetch'; input: VaultSentLogInput; output: SentLog; code: 'sent-log-changed' | 'sent-log-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  }
 }
 
 /**

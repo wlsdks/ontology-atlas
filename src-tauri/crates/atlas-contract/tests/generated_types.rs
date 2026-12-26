@@ -20,7 +20,7 @@ const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tau
 
 #[test]
 fn the_committed_typescript_matches_the_rust_types() {
-    let types = || PageTypes::new("NoOperations");
+    let types = || PageTypes::default();
     matches_the_committed("reading.ts", &types().shared::<Reading>().text(COMMAND));
     matches_the_committed(
         "failure.ts",
@@ -57,9 +57,7 @@ fn one_name_is_never_two_types() {
     #[ts(rename = "Reading")]
     struct Another;
 
-    let _ = PageTypes::new("NoOperations")
-        .shared::<Reading>()
-        .shared::<Another>();
+    let _ = PageTypes::default().shared::<Reading>().shared::<Another>();
 }
 
 #[test]
@@ -79,7 +77,7 @@ fn a_summary_is_one_sentence() {
         type Failure = Infallible;
     }
 
-    let _ = PageTypes::new("ShelfOperations").query::<ShelfBook>();
+    let _ = PageTypes::default().query::<ShelfBook>();
 }
 
 #[test]
@@ -143,9 +141,7 @@ fn an_operation_names_its_own_codes_and_those_of_what_its_failure_holds() {
     ] {
         assert!(ShelfFailure::codes().contains(failure.code()));
     }
-    let text = PageTypes::new("ShelfOperations")
-        .query::<ShelfBook>()
-        .text(COMMAND);
+    let text = PageTypes::default().query::<ShelfBook>().text(COMMAND);
     assert!(
         text.contains("output: string; code: 'book-gone' | 'door-shut' };"),
         "{text}"
@@ -169,18 +165,14 @@ fn acts_reach_the_page_in_a_map_of_their_own() {
     }
 
     let row = "shelf_tidy: { kind: 'act'; input: boolean | null; shown: string; did: null; code: never };";
-    let own = PageTypes::new("ShelfOperations").act::<ShelfTidy>();
+    let own = PageTypes::default().act::<ShelfTidy>();
     assert_eq!(own.names(), ["shelf_tidy"]);
     let own = own.text(COMMAND);
-    assert!(own.contains("export interface ShelfActs {\n"), "{own}");
-    assert!(own.contains(row), "{own}");
-    assert!(!own.contains("ShelfOperations"), "{own}");
-    let joined = PageTypes::joining("@/client", "Operations")
-        .act::<ShelfTidy>()
-        .text(COMMAND);
-    let module =
-        "declare module '@/client' {\n  interface Acts {\n    /** Puts each book back. */\n";
-    assert!(joined.contains(module), "{joined}");
+    let joined = format!(
+        "declare module '@/shared/lib/atlas-client/call' {{\n  interface Acts {{\n    \
+         /** Puts each book back. */\n    {row}\n  }}\n}}\n"
+    );
+    assert!(own.contains(&joined), "{own}");
 }
 
 #[test]
@@ -204,11 +196,11 @@ fn streams_reach_the_page_in_a_map_of_their_own() {
         }
     }
 
-    let types = PageTypes::new("ShelfOperations").stream::<ShelfBooks>();
+    let types = PageTypes::default().stream::<ShelfBooks>();
     assert_eq!(types.names(), ["shelf_books"]);
     let text = types.text(COMMAND);
-    let row = "export interface ShelfStreams {\n  /** Each book as it is put on the shelf. */\n  \
+    let row = "  interface Streams {\n    /** Each book as it is put on the shelf. */\n    \
                shelf_books: { kind: 'stream'; input: boolean | null; snapshot: Array<string>; \
-               item: string; code: never };\n}\n";
+               item: string; code: never };\n  }\n}\n";
     assert!(text.contains(row), "{text}");
 }

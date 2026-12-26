@@ -8,7 +8,7 @@ import type { ProjectSourceInspection } from '@/shared/lib/vault-folder/native-v
 import { noteText, projectSourceProgram } from '@/tests/helpers/project-source-program';
 import en from '../../../../messages/en.json';
 import ko from '../../../../messages/ko.json';
-import type { ProjectSourceRuntime } from '../model/use-project-source-model';
+import type { ProjectSourceRuntime } from '@/shared/lib/project-source/project-source-runtime';
 import { ConnectAnotherFolder, useCodeFolderOffer } from './use-code-folder-offer';
 
 const ROOT = '/work/shop';

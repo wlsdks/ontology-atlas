@@ -9,7 +9,6 @@ import {
 } from "react";
 import {
   AlignLeft,
-  CircleHelp,
   Copy,
   FileText,
   GitBranch,
@@ -96,7 +95,7 @@ export function OntologyMapDetailPanel({
   askedEdit = null,
   onAskedEditTaken,
   onAskAgent,
-  discoveryAction,
+  featureActions = [],
   codeRow,
   codeLink = null,
   suppressPrimaryAction = false,
@@ -267,9 +266,9 @@ export function OntologyMapDetailPanel({
     ...(showInlineHandoff
       ? [{ label: labels.actionCopyHandoff, icon: <Copy size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-handoff", onSelect: () => onCopyHandoff(handoffText) }]
       : []),
-    ...(discoveryAction
-      ? [{ label: discoveryAction.label, icon: <CircleHelp size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-gray-area", onSelect: discoveryAction.onOpen }]
-      : []),
+    ...featureActions.map(({ testId, label, icons, onOpen }) => (
+      { label, icon: <icons.row size={ICON_SIZE.sm} aria-hidden />, testId: `map-detail-panel-action-${testId}`, onSelect: onOpen }
+    )),
     ...(documentAddress && !isDocument
       ? [{ label: labels.actionDocument, icon: <FileText size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-document", address: documentAddress }]
       : []),

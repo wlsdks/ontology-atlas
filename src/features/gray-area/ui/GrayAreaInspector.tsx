@@ -8,7 +8,7 @@ import { cn } from '@/shared/lib/cn';
 import { copyText } from '@/shared/lib/clipboard/copy-text';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaSnapshot } from '../model/tauri-gray-area';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { Button, CloseButton, IconButton, Surface } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -93,7 +93,7 @@ function Panel({
   const panelRef = useInspectorClearance();
   const check = useGrayAreaCheck({ shown: open, vaultPath, selection, revision, ownWrites: reviews, writing: reviewing });
   const { snapshot, stale } = check;
-  const failed = check.error !== null;
+  const failed = check.stop !== null || check.access !== null;
   const tellStands = useLatestRef(onStands);
   useEffect(() => { if (open) tellStands.current?.(!failed); }, [failed, open, tellStands]);
   const [view, setView] = useArrivalMemory<View>(vaultPath ? viewMemoryKey(selection) : null, FIRST_VIEW);
@@ -209,7 +209,7 @@ function Panel({
   let foot: ReactNode = null;
   if (!vaultPath) {
     body = <NoFolder />;
-  } else if (check.error) {
+  } else if (failed) {
     body = (
       <CheckFailed
         check={check} projectName={selection.projectName} onNarrowScope={() => onNarrowScope(check.agreedFolder())}

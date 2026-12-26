@@ -187,7 +187,7 @@ describe('what the page writes by hand of its joint with Rust', () => {
     const contract = repositoryFiles(CONTRACT).map((file) => [file, readFileSync(path.join(ROOT, file), 'utf8')] as const);
     const generated = generatedFiles([...shippedPage, ...contract], rust);
     expect(generated.size, 'no generated file read').toBeGreaterThan(0);
-    const now = wireTypes(pageProgram(ROOT, [...shippedPage.keys()]), COMMANDS, generated);
+    const now = wireTypes(pageProgram(ROOT, [...shippedPage.keys(), ...contract.map(([file]) => file)]), COMMANDS, generated);
     let committed = JSON.parse(readFileSync(path.join(ROOT, LIST), 'utf8')) as string[];
     if (process.env.ATLAS_LOWER_LISTS) {
       committed = committed.filter((line) => now.includes(line));

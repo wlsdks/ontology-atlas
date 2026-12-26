@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use confined_files::{FileStamp, ScanRoots, SourceRoot};
-use hardened_git::{GitReadError, GitRunError, RepoPath};
+use hardened_git::{GitReadError, GitRunError, RepoPath, Repository};
 use source_scan::{
     DATING_WINDOW_COMMITS, Dating, DatingCommit, WantedPath, date_paths, place_folder,
 };
@@ -13,7 +13,7 @@ pub(super) mod text;
 
 use super::repo::{find_repo_root_or_refusal, require_repo_root};
 use super::runner::hardened_repository;
-use atlas_contract::coded_error::coded;
+use atlas_contract::{Budget, coded_error::coded};
 use granted_vault::{BoundSource, GrantedVault};
 
 #[cfg(test)]
@@ -115,14 +115,20 @@ impl EvidencePlaces {
     }
 
     /// One row for each path asked, up to the cap.
-    fn changes(&self, mut wanted: Vec<WantedPath>) -> Result<Vec<PathLastChange>, String> {
+    fn changes(
+        &self,
+        mut wanted: Vec<WantedPath>,
+        budget: Budget,
+    ) -> Result<Vec<PathLastChange>, String> {
         let mut asked = HashSet::new();
         wanted.retain(|path| asked.insert(path.key.clone()));
         wanted.truncate(MAX_EVIDENCE_PATHS);
         if wanted.is_empty() {
             return Ok(Vec::new());
         }
-        let last = last_changes(&self.repo_root, &wanted)?;
+        let repository =
+            hardened_repository(&self.repo_root).stopping_when(move || budget.left().is_err());
+        let last = last_changes(&repository, &wanted)?;
         let rows = wanted.iter().zip(last);
         Ok(rows
             .map(|(path, dated)| self.last_change(path, dated.as_ref()))
@@ -148,28 +154,35 @@ pub struct LastChange {
 }
 
 /// When each note of the granted vault the page names last changed, by its path in the vault.
-/// `None` says that the vault is in no repository; one Git refuses is an error.
+/// `None` says that the vault is in no repository; one Git refuses is an error, as is a history that
+/// takes longer than `budget`: its Git is ended then.
 pub fn note_dates(
     vault_path: &str,
     notes: &[String],
+    budget: &Budget,
 ) -> Result<Option<HashMap<String, LastChange>>, String> {
     let vault_dir = GrantedVault::named_or_code(vault_path)?;
     let Some(repo_root) = find_repo_root_or_refusal(&vault_dir)? else {
         return Ok(None);
     };
-    note_changes(&EvidencePlaces::around(repo_root, &vault_dir), notes)
-        .map(dates_of)
-        .map(Some)
+    note_changes(
+        &EvidencePlaces::around(repo_root, &vault_dir),
+        notes,
+        *budget,
+    )
+    .map(dates_of)
+    .map(Some)
 }
 
 /// [`note_dates`] for the files of a connected code folder, under the grant of that folder.
 pub fn code_dates(
     connected: &BoundSource,
     files: &[String],
+    budget: &Budget,
 ) -> Result<Option<HashMap<String, LastChange>>, String> {
     let folder = connected.granted()?.into_path();
     match find_repo_root_or_refusal(&folder)? {
-        Some(top) if top == folder => code_changes(top, files).map(dates_of).map(Some),
+        Some(top) if top == folder => code_changes(top, files, *budget).map(dates_of).map(Some),
         _ => Ok(None),
     }
 }
@@ -185,18 +198,26 @@ fn dates_of(rows: Vec<PathLastChange>) -> HashMap<String, LastChange> {
 
 /// A note of a vault Git cannot name (a line break or a name that is not text) gets no row, as a
 /// name Git cannot be asked about gets none.
-fn note_changes(places: &EvidencePlaces, notes: &[String]) -> Result<Vec<PathLastChange>, String> {
+fn note_changes(
+    places: &EvidencePlaces,
+    notes: &[String],
+    budget: Budget,
+) -> Result<Vec<PathLastChange>, String> {
     let wanted = notes.iter().filter_map(|raw| places.document(raw));
-    places.changes(wanted.collect())
+    places.changes(wanted.collect(), budget)
 }
 
-fn code_changes(repo_root: PathBuf, files: &[String]) -> Result<Vec<PathLastChange>, String> {
+fn code_changes(
+    repo_root: PathBuf,
+    files: &[String],
+    budget: Budget,
+) -> Result<Vec<PathLastChange>, String> {
     let places = EvidencePlaces {
         repo_root,
         vault: None,
     };
     let wanted = files.iter().filter_map(|raw| EvidencePlaces::code(raw));
-    places.changes(wanted.collect())
+    places.changes(wanted.collect(), budget)
 }
 
 /// Paths one read of a folder looks at, in the order asked; the rest stay undated.
@@ -232,14 +253,13 @@ impl WorkingFiles {
 /// The dating commit of each wanted path, in the order asked. A branch with no commit has no
 /// history; a Git that did not answer is an error, never "nothing changed".
 fn last_changes(
-    repo_root: &Path,
+    repository: &Repository,
     wanted: &[WantedPath],
 ) -> Result<Vec<Option<DatingCommit>>, String> {
-    let repository = hardened_repository(repo_root);
     let Some(head) = repository.head().map_err(unread)? else {
         return Ok(vec![None; wanted.len()]);
     };
-    date_paths(&repository, Some(&head), wanted, DATING_WINDOW_COMMITS).map_err(unread)
+    date_paths(repository, Some(&head), wanted, DATING_WINDOW_COMMITS).map_err(unread)
 }
 
 fn unread(error: GitReadError) -> String {

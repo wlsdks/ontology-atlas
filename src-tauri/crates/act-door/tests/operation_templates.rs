@@ -14,7 +14,7 @@ mod operation_templates {
     }
 
     pub fn page_types() -> atlas_contract::page_types::PageTypes {
-        with_listed(atlas_contract::page_types::PageTypes::new("NewOperations"))
+        with_listed(atlas_contract::page_types::PageTypes::default())
     }
 }
 

@@ -32,6 +32,7 @@ import { returnFocusIfDropped } from "../../lib/keyboard/topology-focus-return";
 import { resolveNodeVaultRef } from "../../lib/authoring/topology-node-edit";
 import { type ConceptReviewTarget, useConceptReview } from "../../model/inspector/use-node-datasheet-model";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { MapFeatureAction } from "@/shared/lib/features/map-seat";
 import { closeKeepingUnsavedText } from "@/shared/lib/navigation/unsaved-text";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
@@ -47,8 +48,9 @@ const CODE_ROW_SELECTOR = '[data-testid="map-detail-panel-code"]';
 const FULL_DETAIL_TITLE_ID = "topology-full-detail-title";
 
 interface TopologyInspectorSurfacesProps {
-  grayAreaOpen?: boolean;
-  grayAreaAction?: {label:string;onOpen:()=>void};
+  /** A listed feature's panel stands where the concept's own would. */
+  featurePanelOpen?: boolean;
+  featureActions?: readonly MapFeatureAction[];
   projectsError: string | null;
   heldProjectsError: string | null;
   renderProjects: import("@/entities/project/model/project").Project[];
@@ -153,7 +155,7 @@ const NO_DOCS: readonly VaultDoc[] = [];
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
 
 export function TopologyInspectorSurfaces({
-  grayAreaOpen, grayAreaAction,
+  featurePanelOpen, featureActions,
   projectsError, heldProjectsError, renderProjects, impactMode, tEditProvenance, tSummaryFreshness,
   topologyPreferences, topologyAuthoring, topologyKeyboard, topologyNavigationActions,
   topologyInspectorState, topologyCanvasFocus, topologyVaultReadModel, topologySourceReadiness,
@@ -210,7 +212,7 @@ export function TopologyInspectorSurfaces({
   const { acpPresentationVisible } = acpRuntimeController;
   const { handleEnterRealm } = topologyRouteControls;
   const editorHolder = panelDatasheetModel && panelDatasheetModel.nodeId === meaningEditorSource?.id ? holderOf(panelDatasheetModel.groups) : null;
-  const panelShown = Boolean(!grayAreaOpen && nodePanelMounted && panelDatasheetModel);
+  const panelShown = Boolean(!featurePanelOpen && nodePanelMounted && panelDatasheetModel);
   const reviewTarget = useMemo<ConceptReviewTarget | null>(
     () => panelShown && nodeEditTarget
       ? { slug: nodeEditTarget.vaultSlug, frontmatter: nodeEditTarget.frontmatter }
@@ -435,7 +437,7 @@ export function TopologyInspectorSurfaces({
               className="col-start-1 row-start-1 flex justify-end transition-opacity duration-[var(--motion-fast)] ease-[var(--motion-ease)]"
             >
             <LeavingDetailPanel
-              discoveryAction={grayAreaAction}
+              featureActions={featureActions}
               closeButtonRef={detailCloseButtonRef}
               key={panelDatasheetModel.slug}
               open={panelOpen}

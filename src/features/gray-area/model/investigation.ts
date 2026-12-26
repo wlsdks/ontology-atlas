@@ -1,4 +1,4 @@
-import type { GrayAreaDrift, GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaDrift, GrayAreaSnapshot } from './tauri-gray-area';
 import { capabilitiesOf, type GrayAreaCandidate } from './candidates';
 import { HOW_TO_READ } from './investigation/improvement-request';
 

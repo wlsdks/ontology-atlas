@@ -23,9 +23,7 @@ mod door {
         }
 
         pub fn page_types() -> atlas_contract::page_types::PageTypes {
-            with_listed(atlas_contract::page_types::PageTypes::new(
-                "ProbeOperations",
-            ))
+            with_listed(atlas_contract::page_types::PageTypes::default())
         }
     }
     mod changes;

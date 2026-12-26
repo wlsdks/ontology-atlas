@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { docsVaultAddress } from '@/entities/docs-vault';
 import { cn } from '@/shared/lib/cn';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaSnapshot } from '../../model/tauri-gray-area';
 import { Link } from '@/shared/ui/routing/link';
 
 import { changesBehind, isChangeUnread, shownChange, withheldFiles } from '../../model/investigation';
