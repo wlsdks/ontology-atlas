@@ -10,22 +10,25 @@ import { menuRow, menuRowNote, menuRule, menuSurface } from '@/shared/ui/surface
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import type { Point } from '../model/body';
+import { CORNER_PLACES, type MoruCorner } from '../model/kept-place';
 import { MORU_SIZE_NAMES, moruRestMovesPreference, moruSizePreference } from '../model/moru-preferences';
 
 const WINDOW_GAP = 16;
 const ITEM = '[role^="menuitem"]';
+const CORNERS = Object.keys(CORNER_PLACES) as MoruCorner[];
 
 interface MoruMenuProps {
   /** Its corner when there is room below and right of it. */
   at: Point;
   onOpenTalk: () => void;
   onMove: () => void;
+  onCorner: (corner: MoruCorner) => void;
   onFirstPlace: () => void;
   onOff: () => void;
   onClose: (returnsFocus: boolean) => void;
 }
 
-export function MoruMenu({ at, onOpenTalk, onMove, onFirstPlace, onOff, onClose }: MoruMenuProps) {
+export function MoruMenu({ at, onOpenTalk, onMove, onCorner, onFirstPlace, onOff, onClose }: MoruMenuProps) {
   const t = useTranslations('moru');
   const size = moruSizePreference.use();
   const restMoves = moruRestMovesPreference.use();
@@ -101,6 +104,13 @@ export function MoruMenu({ at, onOpenTalk, onMove, onFirstPlace, onOff, onClose 
             onClick={() => moruSizePreference.write(name)}
           >
             {t(`menu.size.${name}`)}
+          </button>
+        ))}
+      </div>
+      <div role="group" aria-label={t('menu.move.label')} className="grid grid-cols-2 gap-0.5">
+        {CORNERS.map((corner) => (
+          <button key={corner} type="button" role="menuitem" tabIndex={-1} className={menuRow('map')} onClick={does(() => onCorner(corner))}>
+            {t(`menu.move.${corner}`)}
           </button>
         ))}
       </div>

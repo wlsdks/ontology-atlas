@@ -3,6 +3,7 @@
   "label": "对话",
   "runs": "Moru 在这台电脑上安装的 Claude Code 中运行。读取的内容会发送给你的 Claude Code 所连接的服务，Atlas 的记录不包括这些。",
   "hide": "隐藏",
+  "open": "打开 Moru",
   "openTalk": "打开对话",
   "firstHide": "Moru 在这里。点一下，对话会再次打开。",
   "resting": "Moru，休息中",
@@ -25,6 +26,13 @@
       "small": "小",
       "medium": "中",
       "large": "大"
+    },
+    "move": {
+      "label": "移到",
+      "topLeft": "左上",
+      "bottomLeft": "左下",
+      "topRight": "右上",
+      "bottomRight": "右下"
     },
     "moveHim": "移动位置",
     "firstPlace": "回到最初的位置",

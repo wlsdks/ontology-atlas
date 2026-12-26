@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
+import { VAULT_AGENT_PANEL_ID } from '@/shared/config/agent/agent-panel';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
@@ -38,13 +39,14 @@ interface MoruFigureProps {
   onMovingEnds: () => void;
   onPress: () => void;
   onPlace: (feet: Point) => void;
+  onCarried: (carried: boolean) => void;
   onMenu: (byKey: boolean) => void;
   onNotice: (noticed: boolean) => void;
 }
 
 /** The figure itself, and every hand on it: press, drag, menu and the arrow keys. */
 export function MoruFigure({
-  feet, size, window: view, state, stepKey, name, label, restMoves, isMoving, onMovingEnds, onPress, onPlace, onMenu, onNotice,
+  feet, size, window: view, state, stepKey, name, label, restMoves, isMoving, onMovingEnds, onPress, onPlace, onCarried, onMenu, onNotice,
 }: MoruFigureProps) {
   const [noticed, setNoticed] = useState(false);
   const [pressed, setPressed] = useState(false);
@@ -59,6 +61,7 @@ export function MoruFigure({
     grip.current = null;
     setPressed(false);
     setCarriedTo(null);
+    onCarried(false);
   };
 
   // WebKit leaves the focus where it was on a press, so the key is heard on the window.
@@ -68,6 +71,8 @@ export function MoruFigure({
     if (event.button !== 0 || event.ctrlKey) return;
     dragged.current = false;
     grip.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
+    // From the press on: a quick hand has left him by its first move.
+    event.currentTarget.setPointerCapture(event.pointerId);
     setPressed(true);
   };
   const pointerMove = (event: PointerEvent<HTMLButtonElement>) => {
@@ -76,8 +81,8 @@ export function MoruFigure({
     if (!dragged.current) {
       if (Math.hypot(event.clientX - held.x, event.clientY - held.y) <= DRAG_AFTER_PX) return;
       dragged.current = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
       onNotice(false);
+      onCarried(true);
     }
     setCarriedTo(clampToWindow({ x: event.clientX, y: event.clientY + MORU_BODY[size].height - GRIP_BELOW_HEAD }, size, view));
   };
@@ -174,6 +179,7 @@ export function MoruFigure({
         data-toast-wall="bottom"
         data-topology-camera-obstacle="none"
         aria-label={name}
+        aria-controls={VAULT_AGENT_PANEL_ID}
         aria-keyshortcuts="Meta+J"
         style={{ left: hit.left, top: hit.top, width: hit.right - hit.left, height: hit.bottom - hit.top }}
         className={cn(

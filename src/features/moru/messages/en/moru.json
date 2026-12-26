@@ -3,6 +3,7 @@
   "label": "Talk",
   "runs": "Moru runs on the Claude Code installed on this computer. What it reads goes to the provider your Claude Code uses; Atlas's log does not cover it.",
   "hide": "Hide",
+  "open": "Open Moru",
   "openTalk": "Open the talk",
   "firstHide": "Moru stays here. Click him to open the talk again.",
   "resting": "Moru, at rest",
@@ -25,6 +26,13 @@
       "small": "Small",
       "medium": "Medium",
       "large": "Large"
+    },
+    "move": {
+      "label": "Move to",
+      "topLeft": "Top left",
+      "bottomLeft": "Bottom left",
+      "topRight": "Top right",
+      "bottomRight": "Bottom right"
     },
     "moveHim": "Move him",
     "firstPlace": "Back to his first place",

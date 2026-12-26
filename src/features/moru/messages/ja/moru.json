@@ -3,6 +3,7 @@
   "label": "会話",
   "runs": "モルはこのコンピュータにインストールされたClaude Codeで動きます。読んだ内容は、あなたのClaude Codeがつながっているサービスに送られ、Atlasの記録には含まれません。",
   "hide": "隠す",
+  "open": "モルを開く",
   "openTalk": "会話を開く",
   "firstHide": "モルはここにいます。押すと会話がまた開きます。",
   "resting": "モル、休憩中",
@@ -25,6 +26,13 @@
       "small": "小",
       "medium": "中",
       "large": "大"
+    },
+    "move": {
+      "label": "移動先",
+      "topLeft": "左上",
+      "bottomLeft": "左下",
+      "topRight": "右上",
+      "bottomRight": "右下"
     },
     "moveHim": "場所を移す",
     "firstPlace": "最初の場所に戻す",

@@ -3,6 +3,7 @@
   "label": "대화",
   "runs": "모루는 이 컴퓨터에 설치된 Claude Code로 실행돼요. 읽은 내용은 내 Claude Code가 연결된 서비스로 전송되고, Atlas의 기록에는 남지 않아요.",
   "hide": "숨기기",
+  "open": "모루 열기",
   "openTalk": "대화 열기",
   "firstHide": "모루는 여기 있어요. 누르면 대화가 다시 열려요.",
   "resting": "모루, 쉬는 중",
@@ -25,6 +26,13 @@
       "small": "작게",
       "medium": "보통",
       "large": "크게"
+    },
+    "move": {
+      "label": "옮기기",
+      "topLeft": "왼쪽 위",
+      "bottomLeft": "왼쪽 아래",
+      "topRight": "오른쪽 위",
+      "bottomRight": "오른쪽 아래"
     },
     "moveHim": "자리 옮기기",
     "firstPlace": "처음 자리로",

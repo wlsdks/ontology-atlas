@@ -10,6 +10,17 @@ export interface KeptPlace {
 
 const WINDOW_GAP = 4;
 
+const FROM_CORNER = 32;
+
+/** The four places of his menu: as far from the two edges as a word for a corner promises. */
+export const CORNER_PLACES = {
+  topLeft: { side: 'left', fromSide: FROM_CORNER, end: 'top', fromEnd: FROM_CORNER },
+  topRight: { side: 'right', fromSide: FROM_CORNER, end: 'top', fromEnd: FROM_CORNER },
+  bottomLeft: { side: 'left', fromSide: FROM_CORNER, end: 'bottom', fromEnd: FROM_CORNER },
+  bottomRight: { side: 'right', fromSide: FROM_CORNER, end: 'bottom', fromEnd: FROM_CORNER },
+} as const satisfies Record<string, KeptPlace>;
+export type MoruCorner = keyof typeof CORNER_PLACES;
+
 /** Constant time. */
 export function keepPlace(feet: Point, window: WindowSize): KeptPlace {
   const left = feet.x <= window.width / 2;

@@ -26,10 +26,10 @@ export function MoruTile({ facts, onOpenTalk }: { facts: TalkFacts; onOpenTalk: 
     setOpen(true);
   };
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative flex">
       <ChromeTile
         data-testid="moru-tile"
-        title={t('openTalk')}
+        title={t('open')}
         aria-expanded={open}
         aria-haspopup="menu"
         className="relative [&>span>img]:block"

@@ -11,7 +11,7 @@ import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
 
 import { useWindowSize } from '../lib/use-window-size';
 import { MORU_BODY, type MoruSize, type Point } from '../model/body';
-import { keepPlace } from '../model/kept-place';
+import { CORNER_PLACES, keepPlace } from '../model/kept-place';
 import { figureImages } from '../model/figure-clips';
 import { moruFirstHideSaid, moruRestMovesPreference, moruShownPreference, writeKeptPlace } from '../model/moru-preferences';
 import type { MoruTalk } from '../model/moru-talk';
@@ -51,6 +51,7 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onShowConcept, 
   const { state, minutes } = useShownState(talk.facts);
   const [menuAt, setMenuAt] = useState<Point | null>(null);
   const [isMoving, setMoving] = useState(false);
+  const [isCarried, setCarried] = useState(false);
   const [putAwayKey, setPutAwayKey] = useState<string | null>(null);
   const noticed = useNoticed();
   useDecoded(useMemo(() => figureImages(size), [size]));
@@ -71,9 +72,9 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onShowConcept, 
     failed: `${t('name')}, ${t('mark.stopped')}`,
   }[state];
 
-  const asks = state === 'waiting' && request !== null && request.key !== putAwayKey && menuAt === null ? request : null;
+  const asks = state === 'waiting' && request !== null && request.key !== putAwayKey && menuAt === null && !isCarried ? request : null;
   const heldRequest = useHeldValue(asks, asks?.key);
-  const quietSays = menuAt === null && !isMoving;
+  const quietSays = menuAt === null && !isMoving && !isCarried;
   const isHovered = quietSays && noticed.isNear;
   const says: 'firstHide' | 'quiet' | 'news' | 'doing' | 'open' | null = !quietSays || state === 'waiting' ? null
     : state === 'quiet' ? 'quiet'
@@ -108,6 +109,7 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onShowConcept, 
         onMovingEnds={() => setMoving(false)}
         onPress={onOpenTalk}
         onPlace={(dropped) => writeKeptPlace(keepPlace(dropped, window))}
+        onCarried={setCarried}
         onMenu={openMenu}
         onNotice={(next) => (next ? noticed.begin() : noticed.leave())}
       />
@@ -153,6 +155,10 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onShowConcept, 
           onOpenTalk={onOpenTalk}
           onMove={() => {
             setMoving(true);
+            focusHim();
+          }}
+          onCorner={(corner) => {
+            writeKeptPlace(CORNER_PLACES[corner]);
             focusHim();
           }}
           onFirstPlace={() => {
