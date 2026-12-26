@@ -18,7 +18,7 @@ mod tool;
 
 pub use calls::{CallsOfClaudeCode, FileLeft, FilesOfACall, Over, ReadsCalls, TextOf};
 pub use claude::{ClaudeCode, address_in_folder};
-pub use codex::{CallsOfCodex, Codex};
+pub use codex::{CallsOfCodex, Codex, address_may_be_seen, command_may_be_seen};
 pub use tool::Tool;
 
 /// An agent program Atlas knows.

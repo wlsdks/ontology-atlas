@@ -271,7 +271,7 @@
   "talk-open-connector-name-taken": "Not started. Two connected tools have the same name. Rename one in Agents.",
   "talk-open-connector-secret-missing": "Not started. The key of a connected tool is missing. Enter it again in Agents.",
   "talk-open-needs-claude-code": "Not started. Codex cannot be held to what this screen allows. Choose Claude Code below the box.",
-  "talk-open-connector-needs-claude-code": "Not started. Atlas cannot give Codex a connected tool that has a key. Switch that tool off in Agents, or choose Claude Code below the box.",
+  "talk-open-connector-needs-claude-code": "Not started. Atlas cannot give Codex a connected tool that may hold a key. Switch that tool off in Agents, or choose Claude Code below the box.",
   "talk-open-no-atlas-server": "Not started. This copy of Atlas lacks the part that reads the map. Install Atlas again.",
   "talk-open-fix-gone": "Not started. This fix was discarded. Start it again from the map.",
   "talk-open-no-room": "Not started. Too many terminals are open. End one in Work, then send again.",

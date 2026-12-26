@@ -25,6 +25,7 @@ use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
 use crate::turn_keeper::{RECEIPTS_VARIABLE, ReceiptsFile};
 use crate::vault::{AskedVault, GrantedSource, opened_project};
 use crate::workarounds::CommandsHere;
+use crate::{address_may_be_seen, command_may_be_seen};
 
 use super::operations::{
     AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector,
@@ -287,8 +288,14 @@ fn codex_can_be_held(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
         return Err(TalkOpenFailure::NeedsClaudeCode);
     }
     let may_hold_a_token = |one: &HandedConnector| match &one.reached {
-        ConnectorReached::ByCommand { env, .. } => !env.as_slice().is_empty(),
-        ConnectorReached::OverHttp { headers, .. } => !headers.as_slice().is_empty(),
+        ConnectorReached::ByCommand { command, args, env } => {
+            let arguments = args.as_slice().iter().map(Text::as_str);
+            let words = std::iter::once(command.as_str()).chain(arguments);
+            !env.as_slice().is_empty() || !command_may_be_seen(words)
+        }
+        ConnectorReached::OverHttp { url, headers } => {
+            !headers.as_slice().is_empty() || !address_may_be_seen(url.as_str())
+        }
     };
     if asked.connectors.as_slice().iter().any(may_hold_a_token) {
         return Err(TalkOpenFailure::ConnectorNeedsClaudeCode);

@@ -271,7 +271,7 @@
   "talk-open-connector-name-taken": "始められませんでした。接続したツール2つの名前が同じです。エージェント画面で片方の名前を変えてください。",
   "talk-open-connector-secret-missing": "始められませんでした。接続したツールのキーがありません。エージェント画面で入力し直してください。",
   "talk-open-needs-claude-code": "始められませんでした。Codexには、この画面が許すことだけをさせることができません。入力欄の下でClaude Codeを選んでください。",
-  "talk-open-connector-needs-claude-code": "始められませんでした。キーのある接続したツールはCodexに渡せません。エージェント画面でそのツールをオフにするか、入力欄の下でClaude Codeを選んでください。",
+  "talk-open-connector-needs-claude-code": "始められませんでした。キーを含む可能性のある接続したツールはCodexに渡せません。エージェント画面でそのツールをオフにするか、入力欄の下でClaude Codeを選んでください。",
   "talk-open-no-atlas-server": "始められませんでした。このAtlasには地図を読む部分がありません。Atlasを入れ直してください。",
   "talk-open-fix-gone": "始められませんでした。この修正は破棄されています。地図からやり直してください。",
   "talk-open-no-room": "始められませんでした。開いているターミナルが多すぎます。作業画面で1つ終えてから送ってください。",

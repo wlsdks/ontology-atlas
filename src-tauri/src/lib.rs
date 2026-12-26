@@ -19,8 +19,8 @@ use ::confined_files::verbatim;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_hosting::acp;
 use agent_programs::{
-    CallsOfClaudeCode, CallsOfCodex, FilesOfACall, Over, ReadsCalls, TextOf, claude_calls,
-    claude_run,
+    CallsOfClaudeCode, CallsOfCodex, FilesOfACall, Over, ReadsCalls, TextOf, address_may_be_seen,
+    claude_calls, claude_run, command_may_be_seen,
 };
 use atlas_contract::coded_error;
 use connected_code::{code_reader, harness_source::connected_code_folder};
