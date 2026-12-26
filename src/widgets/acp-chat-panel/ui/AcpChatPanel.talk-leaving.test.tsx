@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { inTalk, newClaude, resetPanel, talkNow, waitFor } from '@/tests/helpers/panel-over-talk';
 import type { ClaudeInTalk } from '@/tests/helpers/claude-in-talk';
-import { saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
+import { saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { TURN_STOP_GRACE_MS } from '@/features/acp-session/model/talk/use-talk-session';
 import { ToastProvider } from '@/shared/ui';
 
@@ -451,7 +451,7 @@ describe('picking another tool', () => {
   }
   const pickCodex = async () => {
     fireEvent.click(screen.getByTestId('acp-chat-runtime'));
-    fireEvent.click((await screen.findAllByRole('option'))[1]!);
+    fireEvent.click((await screen.findAllByRole('option')).at(-1)!);
     await settled();
   };
 
@@ -506,5 +506,56 @@ describe('a talk that stands behind another screen and has not come up yet', () 
     fireEvent.change(libraryPanel().getByRole('textbox'), { target: { value: 'Read the notes.' } });
     fireEvent.click(libraryPanel().getByTestId('acp-chat-send'));
     await waitFor(() => expect(claude.asked).toEqual(['Read the notes.']));
+  });
+});
+
+describe('a panel that looks for its conversation of before, whose agent still runs after a reload', () => {
+  const Shell = ({ inLibrary }: { inLibrary: boolean }) => (
+    <ToastProvider>
+      <AcpChatPanelKeeper />
+      {inLibrary
+        ? <AcpChatPanel key={LIBRARY} keepKey={LIBRARY} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />
+        : <AcpChatPanel key={PROJECT} keepKey={PROJECT} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest />}
+    </ToastProvider>
+  );
+  const hold = () => {
+    let goOn = () => {};
+    const waits = new Promise<void>((resolve) => { goOn = resolve; });
+    return { waits, goOn: () => goOn() };
+  };
+
+  it.each(['reads its conversations', 'takes that one up'] as const)('holds its folder while it %s, so no second agent starts there', async (moment) => {
+    const claude = newClaude();
+    claude.talk.keep('c-1', { stands: 'works', turns: [turnOf('turn-1', { ended: null })] }, { terminal: 'terminal-of-before' });
+    const { waits, goOn } = hold();
+    const { show } = claude.wire;
+    if (moment === 'reads its conversations') claude.holdStarts();
+    else claude.wire.show = async (...of) => { await waits; return show(...of); };
+    const view = render(<Shell inLibrary={false} />);
+    await waitFor(() => expect(claude.starts).toBe(1));
+    await settled();
+    view.rerender(<Shell inLibrary />);
+    await settled();
+    expect(keptPanels.read().find(({ key }) => key === PROJECT), 'it stays until it knows').toBeDefined();
+    expect(seated()).toHaveAttribute('data-acp-status', 'starting');
+    expect(claude.starts, 'the next one starts nothing').toBe(1);
+    await act(async () => { goOn(); claude.isReady(); });
+    await settled();
+    expect(claude.talk.did.opened).toEqual([]);
+  });
+
+  it('holds nothing where no agent of before runs', async () => {
+    const claude = newClaude();
+    claude.talk.keep('c-1', { stands: 'ended' });
+    const { waits, goOn } = hold();
+    const { show } = claude.wire;
+    claude.wire.show = async (...of) => { await waits; return show(...of); };
+    const view = render(<Shell inLibrary={false} />);
+    await waitFor(() => expect(claude.starts).toBe(1));
+    await settled();
+    view.rerender(<Shell inLibrary />);
+    await stands('ready');
+    expect(keys()).toEqual([LIBRARY]);
+    goOn();
   });
 });

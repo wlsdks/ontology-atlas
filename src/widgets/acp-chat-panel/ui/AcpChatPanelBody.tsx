@@ -115,7 +115,7 @@ export interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   /** Its agent ended unasked, and a command that agent had started ended with it or, where that is not `known`, may have. */
   onWorkEnded?: (known: boolean) => void;
   /** Hears the agent program start and end, and why it stays once its screen was left at rest. */
-  onAgentUpChange?: (up: boolean, staysFor: StaysFor | null) => void;
+  onAgentUpChange?: (up: boolean, staysFor: StaysFor | null, isRejoining: boolean) => void;
   /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */
   onOpeningRequestStuck?: (nonce: number | null) => void;
   /** What the person typed while the agent starts, until it goes out or back to the composer; `takeBack` drops it. */
@@ -326,9 +326,10 @@ export function AcpChatPanelBody({
   const status = resting ? 'ready' : sessionStatus;
   useTurnEnd({ status, events, stopping: turnStopping, onTurnEnded });
   const agentUp = isUp && sessionStatus !== 'starting';
+  const isRejoining = talk?.isRejoining ?? false;
   useEffect(() => {
-    onAgentUpChange?.(agentUp, staysFor);
-  }, [agentUp, onAgentUpChange, staysFor]);
+    onAgentUpChange?.(agentUp, staysFor, isRejoining);
+  }, [agentUp, isRejoining, onAgentUpChange, staysFor]);
 
   const [connectStopped, setConnectStopped] = useState(false);
   // Mirrored so the start effects see it without re-running, which would race New chat's own start.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
-import type { GivenAnswer, OpenAsk, TalkChange, TalkLine, TalkPanel, TalkView, TurnLimit } from '@/shared/contract/task-asks';
+import type { GivenAnswer, ListedTalk, OpenAsk, TalkChange, TalkLine, TalkPanel, TalkView, TurnLimit } from '@/shared/contract/task-asks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { readAskBeforeEveryWrite, useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -129,6 +129,7 @@ export function useTalkSession({
   const changingModeRef = useRef(0);
   const openAsksRef = useRef(0);
   const askChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const [isRejoining, setIsRejoining] = useState(false);
   const sessionConsentRef = useRef(false);
   const gateOffRef = useRef(false);
   const latestUserRequestRef = useRef<string | null>(null);
@@ -741,7 +742,7 @@ export function useTalkSession({
   }, [endTerminal, eventsRef, followTurnUndo, limitOfMessage, limitOfTalk, link, open, restingMode, wire]);
 
   /** Shows what was said in `id` before, and goes on hearing it where its agent runs. `false`: the panel left meanwhile. */
-  const takeUp = useCallback(async (id: string): Promise<boolean> => {
+  const takeUp = useCallback(async ({ id, terminal: mayRunIn }: ListedTalk): Promise<boolean> => {
     takingUpRef.current = id;
     const generation = generationRef.current;
     const hasLeft = () => generationRef.current !== generation || disposedRef.current;
@@ -751,7 +752,11 @@ export function useTalkSession({
     if (shown !== 'lost') [shownInRef.current, turnLimitRef.current] = [shown.terminal, shown.limit];
     const isHeard = shown !== 'lost' && await link().join(shown.terminal);
     isTakingUpRef.current = false;
-    if (hasLeft()) return false;
+    if (hasLeft()) {
+      // Nobody would hear or end it any more.
+      if (mayRunIn !== null && shown !== 'lost') await wire.end(shown.terminal).catch(NOTHING);
+      return false;
+    }
     if (!isHeard) {
       link().forget();
       updateEvents(() => [UNHEARD_PAST]);
@@ -795,7 +800,7 @@ export function useTalkSession({
         // Claude Code begins in the person's own mode as it goes on, also with one that was planning.
         modeRef.current = row.plans === true ? 'plan' : 'the-persons';
         restingMode();
-        if (!(await takeUp(row.id))) return;
+        if (!(await takeUp(row))) return;
         if (row.goesOn !== 'may-go-on') setError(openFailure(CANNOT_GO_ON));
       } else if (first !== null && !wantsLatest) push({ kind: 'notice', id: nextEventId(), text: 'not-reopened' });
     }
@@ -808,12 +813,14 @@ export function useTalkSession({
     startingRef.current = { runtimeId, generation, starts };
     return starts;
   }, [runtimeId, startNow]);
+      setIsRejoining(nextRef.current != null || first !== null || wantsLatest || ofJob !== null);
 
   const leftRunning = useCallback(async (): Promise<boolean | null> => {
     const at = link().terminal();
     if (at === null) return false;
     const left = await wire.leftRunning(at);
     // One that ended meanwhile took its commands with it.
+      setIsRejoining(row !== undefined && row.terminal !== null);
     if (link().terminal() !== at) return false;
     if (left.kind === 'not-known') return null;
     setCommands(left.kind === 'commands' ? left.names : NO_COMMANDS);
@@ -831,6 +838,7 @@ export function useTalkSession({
     setReportedPlan(null);
     noteTurnUpdate(null);
     const hadTerminal = link().terminal() !== null || openingRef.current !== null;
+    setIsRejoining(false);
     abandonOpeningRef.current?.();
     const endedWork = await running;
     // One that was still opening is ended as soon as it is there.
@@ -858,6 +866,7 @@ export function useTalkSession({
     goesOnRef.current = null;
     shownInRef.current = null;
     isWantedHereTooRef.current = false;
+    setIsRejoining(false);
     latestUserRequestRef.current = null;
     lastTurnRef.current = null;
     investigatesRef.current = false;
@@ -1013,11 +1022,11 @@ export function useTalkSession({
     read: () => ({ talk: linkRef.current?.view() ?? null }),
   }), []);
   const talk = useMemo<SessionTalk>(() => ({
-    terminal,
+    terminal, isRejoining,
     needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'first' : null) : needsTerminalOf(talkView, isLongUnheard) ?? (isTypedOnly && talkView.stands !== 'ended' ? 'typed' : null),
     view: talkView, turnMessage, waiting, heard, queue,
     shows: clearedInto ?? sessionId, goOnHereToo: () => void (isWantedHereTooRef.current = true),
-  }), [clearedInto, sessionId, heard, isLongUnheard, isTypedOnly, queue, talkView, terminal, turnMessage, waiting]);
+  }), [clearedInto, sessionId, heard, isLongUnheard, isRejoining, isTypedOnly, queue, talkView, terminal, turnMessage, waiting]);
   const sessions = useMemo(() => summariesOf(past, vaultRoot ?? ''), [past, vaultRoot]);
   const shownChoices = useMemo(() => withCurrent(choices), [choices]);
 

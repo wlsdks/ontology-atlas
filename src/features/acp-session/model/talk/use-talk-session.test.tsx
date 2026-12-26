@@ -897,6 +897,22 @@ describe('a conversation of before', () => {
     await waitFor(() => expect(now().talk.shows).toBe('c-8'));
     expect(openTalks.isOpen('c-8')).toBe(true);
     expect(now().sessions.map(({ sessionId }) => sessionId)).toEqual([first, 'c-8']);
+  it('whose agent runs is ended where the panel leaves it while it is taken up', async () => {
+    const talk = standinTalk();
+    talk.keep('c-7', { stands: 'works', turns: [turnOf('turn-1', { ended: null })] }, { terminal: 'terminal-of-before' });
+    let goOn = () => {};
+    const waits = new Promise<void>((resolve) => { goOn = resolve; });
+    const { show } = talk.wire;
+    talk.wire.show = async (...of) => { await waits; return show(...of); };
+    const hook = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseAcpSessionOptions, talk.wire));
+    await act(async () => { void hook.result.current.start(); });
+    expect(hook.result.current.talk!.isRejoining).toBe(true);
+    await act(async () => { void hook.result.current.switchSession(null); });
+    await act(async () => goOn());
+    await waitFor(() => expect(talk.did.ended).toEqual(['terminal-of-before']));
+    expect(hook.result.current.talk!.isRejoining).toBe(false);
+  });
+
     await act(async () => now().switchSession(first));
     expect(now()).toMatchObject({ sessionId: first, talk: { shows: first } });
     expect(talk.did.shown).toEqual([first]);
