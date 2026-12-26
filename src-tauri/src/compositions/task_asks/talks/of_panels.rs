@@ -262,7 +262,7 @@ impl HearsTalk for OfPanel {
         let panel = OfOnePanel {
             talk: Arc::clone(&self.talk),
             ends_after: match self.talk.run {
-                RunKind::WithoutTools => ANSWERED_ENDS_AFTER.min(self.talks.idle_ends_after),
+                RunKind::OnNoList => ANSWERED_ENDS_AFTER.min(self.talks.idle_ends_after),
                 RunKind::InTheFolder | RunKind::OnAFix(_) => self.talks.idle_ends_after,
             },
             let_go_at: None,

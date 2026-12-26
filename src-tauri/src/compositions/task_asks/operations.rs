@@ -4,8 +4,9 @@ use super::reads::Reads;
 mod generated_types_tests;
 
 pub(crate) use talk_open::{
-    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector, TalkMode,
-    TalkOpenFailure, TalkOpenInput, TalkOpened, TalkPanel, TalkProgram, TalkRun,
+    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector,
+    RoundChanges, TalkMode, TalkOpenFailure, TalkOpenInput, TalkOpened, TalkPanel, TalkProgram,
+    TalkRun,
 };
 pub(crate) use task_asks::{
     AgentStanding, AskingTerminal, TaskAsk, TaskAsks, TaskAsksItem, TaskAsksSnapshot,

@@ -11,6 +11,7 @@ mod panel_judge;
 pub(crate) mod panel_run;
 mod panels;
 pub(crate) mod reads;
+mod round_judge;
 mod talks;
 
 pub(crate) use kept_talks::folder_of_lines;

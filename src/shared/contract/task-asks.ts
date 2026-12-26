@@ -289,6 +289,8 @@ export type PersonsWords = "ruling" | "reading" | "mine";
  */
 export type Returned = "nothing" | "kept" | "let-go";
 
+export type RoundChanges = "nothing" | "pages" | "pages-and-sources";
+
 /**
  * As the agent named each last. `None` where it never did.
  */
@@ -449,7 +451,7 @@ export type TalkPanel = { "kind": "of-the-folder", } | { "kind": "of-a-job", job
 
 export type TalkProgram = "claude-code";
 
-export type TalkRun = { "kind": "in-the-folder", } | { "kind": "on-a-fix", fix: string, } | { "kind": "without-tools", };
+export type TalkRun = { "kind": "in-the-folder", } | { "kind": "on-a-fix", fix: string, } | { "kind": "without-tools", } | { "kind": "of-a-round", mayChange: RoundChanges, };
 
 /**
  * A terminal is enough: whoever shows a conversation knows the one it goes on in.
@@ -642,7 +644,7 @@ export type WhyHeldBack = { "kind": "reads-only" } | { "kind": "persons-words",
 /**
  * From the conversation's folder.
  */
-file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-judged" };
+file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-of-the-round" } | { "kind": "not-judged" };
 
 export type WhyNoUndo = "other-conversation" | "too-slow" | "no-copy";
 

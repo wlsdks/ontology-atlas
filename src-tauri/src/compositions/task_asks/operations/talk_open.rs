@@ -82,6 +82,19 @@ pub(crate) enum TalkRun {
     OnAFix { fix: Text<LONGEST_ID> },
     /// It has no tool at all.
     WithoutTools {},
+    /// The work of a round in the folder. Nobody is asked: what the round may not do is refused, and every
+    /// connector handed to it is one the person allowed for it.
+    OfARound { may_change: RoundChanges },
+}
+
+#[wire(input)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RoundChanges {
+    Nothing,
+    /// Drafts of the wiki that fit its contract.
+    Pages,
+    /// Those, and what a connector brought, below `sources/`.
+    PagesAndSources,
 }
 
 #[wire(input)]

@@ -756,7 +756,8 @@
     "heldBack": {
       "reads-only": "이 요청에서는 읽기만 할 수 있어요",
       "not-of-atlas": "다른 서버가 Atlas 서버의 이름을 쓰고 있어요",
-      "not-judged": "Atlas가 제때 확인하지 못했어요"
+      "not-judged": "Atlas가 제때 확인하지 못했어요",
+      "not-of-the-round": "이 자동화가 할 수 있는 일이 아니에요"
     },
     "outsidePlace": "이 화면에서 다루는 파일이 아니에요.",
     "offer": {

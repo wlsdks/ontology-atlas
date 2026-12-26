@@ -18,8 +18,8 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 use vault_document::{DocumentCache, LoadedVault};
 use wiki_pages::{
-    ConceptRecord, PageFolder, PageNow, PageWriteVerdict, ToolWrite, judge_page_write,
-    wiki_page_path_of,
+    ConceptRecord, PageFolder, PageNow, PageWriteVerdict, ToolWrite, is_wiki_furniture_slug,
+    judge_page_write, round_text, wiki_page_path_of,
 };
 
 use granted_vault::GrantedVault;
@@ -131,6 +131,37 @@ pub(crate) fn judge(
 }
 
 /// A key whose value is not text is absent, and only `true` replaces every match.
+/// The one thing a page may lack: a concept it names that has gone since is not the round's to mend.
+const OF_THE_WRITER: &str = "describes-target-missing";
+
+/// Whether a round may leave `left` as `page`, where `now` stands: a draft that fits the wiki, on a page
+/// that is no saved answer, no log and no concept.
+pub fn a_round_may_leave(root_path: &str, page: &str, now: Option<&str>, left: &str) -> bool {
+    let slug = page.strip_suffix(".md").unwrap_or(page).to_lowercase();
+    let is_kept_apart = slug.starts_with("wiki/answers/")
+        || slug.starts_with("wiki/_")
+        || is_wiki_furniture_slug(&slug)
+        || now.is_some_and(|now| round_text(now, None).declares_kind);
+    if is_kept_apart {
+        return false;
+    }
+    let file = Path::new(root_path).join(page);
+    let asked = PageWriteRequest {
+        root_path: root_path.to_owned(),
+        file_path: Some(file.to_string_lossy().into_owned()),
+        tool_kind: Some("edit".into()),
+        raw_input: Map::from_iter([("content".to_owned(), left.into())]),
+        held: None,
+    };
+    let Ok(Some(verdict)) = judge(&asked) else {
+        return false;
+    };
+    let fits = verdict.ok
+        || (!verdict.problems.is_empty()
+            && verdict.problems.iter().all(|one| one.code == OF_THE_WRITER));
+    fits && round_text(left, now).problem.is_none()
+}
+
 fn tool_write(input: &Map<String, Value>) -> ToolWrite<'_> {
     let text = |key: &str| input.get(key).and_then(Value::as_str);
     ToolWrite {

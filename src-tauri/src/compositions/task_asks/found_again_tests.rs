@@ -158,6 +158,9 @@ fn the_list_has_what_runs_now_under_its_terminal_and_the_job_of_each() {
     let mut without_tools = desk.new_talk();
     without_tools["run"] = json!({ "kind": "without-tools" });
     desk.said(&without_tools);
+    let mut of_a_round = desk.new_talk();
+    of_a_round["run"] = json!({ "kind": "of-a-round", "mayChange": "pages" });
+    desk.opens(&of_a_round).unwrap();
     let of = desk.of(None);
     let listed = desk.list(&of);
     assert_eq!(listed.len(), 1, "what no panel shows is on no list");

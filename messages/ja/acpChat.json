@@ -756,7 +756,8 @@
     "heldBack": {
       "reads-only": "この依頼では読み取りしかできません",
       "not-of-atlas": "別のサーバーがAtlasのサーバーの名前を使っています",
-      "not-judged": "Atlasが時間内に確認できませんでした"
+      "not-judged": "Atlasが時間内に確認できませんでした",
+      "not-of-the-round": "この自動化に許可された作業ではありません"
     },
     "outsidePlace": "この画面で扱うファイルではありません。",
     "offer": {

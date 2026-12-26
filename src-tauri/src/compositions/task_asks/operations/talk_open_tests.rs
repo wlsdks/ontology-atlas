@@ -487,7 +487,11 @@ fn a_run_without_tools_has_none() {
     assert_eq!(after(&seen, "--disallowedTools"), Some("mcp__*"));
     assert_eq!(after(&seen, "--setting-sources"), Some(""));
     assert!(args(&seen).contains(&"--strict-mcp-config"));
-    for says in ["DISABLE_ATTACHMENTS", "DISABLE_CLAUDE_MDS", "SKIP_PROMPT_HISTORY"] {
+    for says in [
+        "DISABLE_ATTACHMENTS",
+        "DISABLE_CLAUDE_MDS",
+        "SKIP_PROMPT_HISTORY",
+    ] {
         assert_eq!(seen["env"][format!("CLAUDE_CODE_{says}")], "1", "{says}");
     }
     assert!(

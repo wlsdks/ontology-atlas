@@ -22,6 +22,7 @@ use crate::workarounds::CommandsHere;
 
 use super::operations::{TalkOpenInput, TalkRun};
 use super::panel_run::PlaceOfRun;
+use super::round_judge::RoundRules;
 
 pub(super) struct JudgeOfPanel {
     opened: OpenedFolders,
@@ -33,6 +34,7 @@ pub(super) struct JudgeOfPanel {
     /// The folder whose notes the run works on. `None` for a fix, whose folder is thrown away or taken whole.
     notes: Option<NotesOf>,
     fix: Option<PlaceOfFix>,
+    round: Option<RoundRules>,
 }
 
 struct NotesOf {
@@ -53,7 +55,7 @@ impl JudgeOfPanel {
         let runs_in = place.folder();
         let notes = match asked.run {
             TalkRun::WithoutTools {} => return None,
-            TalkRun::OnAFix { .. } => None,
+            TalkRun::OnAFix { .. } | TalkRun::OfARound { .. } => None,
             TalkRun::InTheFolder {} => Some(NotesOf {
                 folder: folder.to_owned(),
                 conversation,
@@ -70,6 +72,10 @@ impl JudgeOfPanel {
             atlas_server: atlas_server.map(str::to_owned),
             notes,
             fix: place.fix().cloned(),
+            round: match asked.run {
+                TalkRun::OfARound { may_change } => Some(RoundRules::of(folder, may_change)),
+                _ => None,
+            },
         })
     }
 
@@ -239,6 +245,15 @@ impl JudgesCalls for JudgeOfPanel {
             asking: asks(call.mode),
         };
         let does = of_it.does();
+        if let Some(round) = &self.round {
+            let ruling = of_it.ruling(TurnLimit::Follows, &self.opened);
+            let lands = file.as_ref().and_then(|file| file.lands.as_deref());
+            return Judged {
+                goes: round.goes(call, &of_it, ruling, lands),
+                notes: Vec::new(),
+                may_write: MayWrite::Nothing,
+            };
+        }
         let with_the_sources_asked_for = |goes| match goes {
             Goes::AsClaudeCodeFinds | Goes::Unasked
                 if self.may_change_the_sources(call, does, file.as_ref()) =>

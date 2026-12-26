@@ -148,7 +148,7 @@ pub(crate) fn folder_of_lines(
     lines_for: LinesFor,
 ) -> Option<PathBuf> {
     let made = match run {
-        RunKind::WithoutTools => return None,
+        RunKind::OnNoList => return None,
         RunKind::OnAFix(fix) => {
             let folder = app_data.join("fix-talks").join(sha256_hex(fix.as_bytes()));
             match lines_for {

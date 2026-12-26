@@ -25,8 +25,8 @@ use crate::vault::{AskedVault, GrantedSource, opened_project};
 use crate::workarounds::CommandsHere;
 
 use super::operations::{
-    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector, TalkMode,
-    TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
+    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector,
+    RoundChanges, TalkMode, TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
 };
 use super::panel_judge::JudgeOfPanel;
 use super::panels::{Lines, LinesFor, RunKind};
@@ -63,7 +63,7 @@ pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
     match run {
         TalkRun::InTheFolder {} => RunKind::InTheFolder,
         TalkRun::OnAFix { fix } => RunKind::OnAFix(fix.as_str().to_owned()),
-        TalkRun::WithoutTools {} => RunKind::WithoutTools,
+        TalkRun::WithoutTools {} | TalkRun::OfARound { .. } => RunKind::OnNoList,
     }
 }
 
@@ -207,7 +207,7 @@ fn rules_of(
             open: &open,
         }),
         code: &code,
-        sources: fix.is_none().then(|| Sources {
+        sources: matches!(asked.run, TalkRun::InTheFolder {}).then(|| Sources {
             folder: &sources,
             is_there: sources.is_dir(),
         }),
@@ -224,6 +224,11 @@ fn rules_of(
 fn limit_of(asked: &TalkOpenInput, limit: TurnLimit) -> TurnLimit {
     match asked.run {
         TalkRun::WithoutTools {} => TurnLimit::Follows,
+        // With a limit it hears nothing before its hooks are heard, and a call nobody judged in time is refused.
+        TalkRun::OfARound { may_change } => match may_change {
+            RoundChanges::Nothing => TurnLimit::ReadsOnly,
+            RoundChanges::Pages | RoundChanges::PagesAndSources => TurnLimit::AsksEachWrite,
+        },
         TalkRun::InTheFolder {} | TalkRun::OnAFix { .. } => limit,
     }
 }
@@ -296,7 +301,9 @@ pub(crate) fn prepare(
     };
     let tools = match asked.run {
         TalkRun::WithoutTools {} => Tools::None,
-        TalkRun::InTheFolder {} | TalkRun::OnAFix { .. } => Tools::TheUsual,
+        TalkRun::InTheFolder {} | TalkRun::OnAFix { .. } | TalkRun::OfARound { .. } => {
+            Tools::TheUsual
+        }
     };
     let own = asked
         .instructions
@@ -322,7 +329,7 @@ pub(crate) fn prepare(
         servers: Servers(servers),
         // The person's own or the repository's may let go what a fix is held to, and run hooks of theirs.
         settings: match asked.run {
-            TalkRun::InTheFolder {} => Settings::ThePersons,
+            TalkRun::InTheFolder {} | TalkRun::OfARound { .. } => Settings::ThePersons,
             TalkRun::OnAFix { .. } | TalkRun::WithoutTools {} => Settings::TheRulesAlone,
         },
         tools,
