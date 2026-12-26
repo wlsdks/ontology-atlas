@@ -49,7 +49,7 @@ import { refuseOpenAsk } from './permissions/refuse-open-ask';
 import { applySessionUpdate } from './session-updates/apply-session-update';
 import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type ActiveTurn, type PastTurn } from './turns/acp-turn';
-import { noteEndedEarly, withEndedEarlyMarks } from './turns/ended-early';
+import { earlyEnds, withEndedEarlyMarks } from './turns/ended-early';
 import { beginOwnTurn, endOwnTurn, sendTurn, type RequestAuthor, type TurnSendSession } from './turns/send-turn';
 import { commandsLeft, type ToldWork } from './turns/told-work';
 import { mayStartACommand } from './tool-calls/may-start-a-command';
@@ -315,7 +315,7 @@ export function useAcpSession({
     lastTurnRef.current = { start: active.start, investigation: active.investigation, readOnly: active.readOnly };
     const cutShort = active.cancelRequested || stopReason === 'session_closed';
     const endedEarly = cutShort ? 'stopped' : outcome === 'failed' ? 'failed' : stopReason === 'cancelled' ? 'refused' : null;
-    if (endedEarly) noteEndedEarly(active.start.sessionId, eventsRef.current, active.start.userEventId, endedEarly);
+    if (endedEarly) earlyEnds.note(active.start.sessionId, eventsRef.current, active.start.userEventId, endedEarly);
     // The panel tells of a stop the person pressed; of this one nothing else does.
     if (endedEarly === 'refused') markEndedEarly(active.start.sessionId);
     if (outcome === 'completed') setRetriedError(null);

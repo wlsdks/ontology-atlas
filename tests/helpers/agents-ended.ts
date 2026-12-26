@@ -1,5 +1,5 @@
 import { openTalks } from '@/features/acp-session/model/talk/past-talks';
-import { resetEndedEarlyForTests } from '@/features/acp-session/model/turns/ended-early';
+import { earlyEnds } from '@/features/acp-session/model/turns/ended-early';
 import { openingLedger } from '@/widgets/acp-chat-panel/model/opening-ledger';
 
 /**
@@ -10,7 +10,7 @@ import { openingLedger } from '@/widgets/acp-chat-panel/model/opening-ledger';
  */
 export async function agentsEnded(): Promise<void> {
   for (let turn = 0; turn < 10; turn += 1) await Promise.resolve();
-  resetEndedEarlyForTests();
+  earlyEnds.reset();
   openTalks.reset();
   openingLedger.reset();
 }
