@@ -31,7 +31,6 @@ vi.mock('@/widgets/acp-chat-panel/model/organization-turn/use-organization-shape
   useOrganizationShapeRefresh: () => async () => true,
 }));
 vi.mock('@/widgets/acp-chat-panel', async () => ({
-  organizationDocumentSlug: (path: string | null) => path?.replace(/^\/acme\//, '').replace(/\.md$/, '') ?? null,
   organizationDocumentWritten: (event: { rawInput: { file_path: string } }) => event.rawInput.file_path.replace(/^\/acme\//, '').replace(/\.md$/, ''),
   isOutsideOrganization: () => false,
   turnToolEvents: () => [],

@@ -37,7 +37,7 @@ export {
 export { OrganizationAgentDock } from './ui/OrganizationAgentDock';
 export { OrganizationConversationDoor } from './ui/OrganizationConversationDoor';
 export { organizationKeepKey } from './model/organization-turn/organization-conversation';
-export { organizationDocumentSlug, organizationDocumentWritten } from './model/organization-turn/documents-written';
+export { organizationDocumentWritten } from './model/organization-turn/documents-written';
 export { isOutsideOrganization, type OrganizationTurnWrite } from './model/organization-turn/organization-turn-scope';
 export { toolPathInFolder } from './model/organization-turn/tool-path';
 export { turnToolEvents } from './model/organization-turn/turn-tool-events';
