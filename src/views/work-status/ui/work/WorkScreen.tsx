@@ -32,10 +32,10 @@ import { ResultPane } from './result/ResultPane';
 import { usePanelOrder } from './result/use-panel-order';
 import type { TaskSpell } from './TaskState';
 import { TalkSwitch } from './talk/TalkSwitch';
-import { useAgentTalk } from './talk/use-agent-talk';
+import { useAgentTalk, useRowStanding } from './talk/use-agent-talk';
 import { TaskBox } from './TaskBox';
 import { TaskStage } from './TaskStage';
-import { lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
+import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { useTaskChanges } from './use-task-changes';
 import { WorkList } from './WorkList';
 import { pageAsks } from './answer/page-asks';
@@ -179,6 +179,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   // Of an agent whose list was not read just now nothing is known, so it is not known to rest.
   const agent = shown?.kind === 'task' && !reading && monitor.sessionList === 'read' ? (shown.session?.agent ?? null) : null;
   const agentTalk = useAgentTalk({ task: task?.id ?? null, terminal: agentId ?? null, isRunning: (task && agentTerminalOf(task)?.isRunning) === true, isListed: shown?.session?.agent.isListed === true });
+  const heardStanding = useRowStanding(agentTalk);
   const isInTalk = agentTalk.place === 'talk';
   const heardHere = agentTalk.offer === 'both' ? agentId : null;
   useEffect(() => {
@@ -280,6 +281,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
             continuesThere={task && stageContinues(task) ? task.id : null}
             state={state}
             spellOf={spellOf}
+            chosenStands={task && isFolderAway(task) ? null : heardStanding}
             repositoryOf={repositoryOf}
             changesOf={changesOf}
             nameOf={nameOf}

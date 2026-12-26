@@ -148,7 +148,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
       {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust && agentTalk.offer !== 'both' ? <StageStrip testId="work-trust" text={agentTalk.offer === 'first' ? ofTalk('first') : t('trust')} /> : null}
       {agentTalk.offer === 'off' ? <HooksOffStrip task={task} /> : null}
-      <AgentTerminal task={task.id} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} nowMs={nowMs} />
+      <AgentTerminal task={task.id} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} nowMs={nowMs} />
       {refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {otherConversation}
@@ -161,6 +161,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
 
 interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsReadAtMs' | 'onLeave' | 'file' | 'filePath' | 'focusFile' | 'agentTalk' | 'nowMs'> {
   task: string;
+  folder: string;
   id: string;
   terminal: OpenTerminal;
   name: string;
@@ -168,7 +169,7 @@ interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsRe
 }
 
 /** The agent's terminal, and over it its conversation, or over its top what the agent asks or the changed file that is open. */
-function AgentTerminal({ task, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, nowMs }: AgentTerminalProps) {
+function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, nowMs }: AgentTerminalProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [shift, setShift] = useState(0);
   const isTalkShown = agentTalk.place === 'talk';
@@ -205,7 +206,7 @@ function AgentTerminal({ task, id, terminal, name, isEndSaid, goesOn, sessionsRe
           {/* The conversation's own ground, so the terminal never shows for the moment it loads in. */}
           {isTalkShown ? <div aria-hidden className="absolute inset-0 bg-[color:var(--color-canvas)]" /> : null}
           <SilentSuspense>
-            <TaskConversation of={of} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} onOpenTerminal={() => choose('terminal')} nowMs={nowMs} />
+            <TaskConversation of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} onOpenTerminal={() => choose('terminal')} nowMs={nowMs} />
           </SilentSuspense>
         </>
       ) : null}

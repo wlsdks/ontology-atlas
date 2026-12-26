@@ -35,6 +35,18 @@ describe('the steps between two texts', () => {
     expect([one!.count, one!.names, one!.failed, one!.lines]).toEqual([1, ['b.ts'], 1, { added: 4, removed: 1 }]);
   });
 
+  it.each<[string, LineBody[], boolean]>([
+    ['the same command went through later', [ran('pnpm test', 'failed'), ran('ls'), ran('pnpm test')], true],
+    ['it went through before', [ran('pnpm test'), ran('pnpm test', 'failed')], false],
+    ['another one went through', [ran('pnpm test src', 'failed'), ran('pnpm test')], false],
+    ['one of two went through', [ran('a', 'failed'), ran('b', 'failed'), ran('a')], false],
+    ['it failed again', [ran('a', 'failed'), ran('a', 'failed')], false],
+    ['only the beginning of both is here', [did({ command: 'a', isCut: true }, 'failed'), did({ command: 'a', isCut: true })], false],
+    ['none failed', [ran('a'), ran('a')], false],
+  ])('tell whether what failed passed since: %s', (_, bodies, passedSince) => {
+    expect(kindsOf(...bodies)[0]!.passedSince).toBe(passedSince);
+  });
+
   it('leave out one that still runs, and keep their row when it ends', () => {
     const fold = createTalkGroups();
     const [first, second] = [lineOf('s1', ran('ls', 'runs')), lineOf('s2', ran('pwd'))];

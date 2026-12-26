@@ -875,6 +875,7 @@
     "usedTools": "{count, plural, one {# tool use} other {# tool uses}}",
     "andMore": "and {count, number} more",
     "failedCount": "{count, number} failed",
+    "failedThenPassed": "{count, number} failed, then passed",
     "ran": "Ran",
     "changed": "Changed",
     "read": "Read",

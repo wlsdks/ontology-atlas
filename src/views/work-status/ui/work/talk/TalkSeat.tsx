@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { spelledOut, TURN_SILENCE_LIMIT_MS } from '@/features/acp-session';
+import { TURN_SILENCE_LIMIT_MS } from '@/features/acp-session';
 import type { OpenAsk, TalkView } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
@@ -15,6 +15,7 @@ import { AskedThing } from '../answer/AskedThing';
 import { useTitleOf } from '../answer/asked-words';
 import { StateGlyph, type RowGlyph } from '../StateGlyph';
 import { Figures } from './StepRows';
+import { useShownCommand } from './use-shown-command';
 
 const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 /** How long a question that can be answered here may stand without its card. */
@@ -68,29 +69,30 @@ function SeatLine({ seat, nowMs, open }: { seat: Exclude<Seat, null>; nowMs: num
   const clock = useClockTime(nowMs);
   const ageWords = useAgeWords();
   const helpWords = useHelpWords();
+  const shownOf = useShownCommand();
   switch (seat.is) {
     case 'step': {
-      const about = spelledOut(seat.about);
+      const { shown, whole } = shownOf(seat.about);
       return (
         <StateLine glyph="works" end={seat.startedAtMs === null ? null : <RunningAge key={seat.startedAtMs} sinceMs={seat.startedAtMs} />}>
-          <span title={about} data-testid="talk-running" className="min-w-0 truncate pl-1 font-terminal text-terminal leading-code [font-variant-ligatures:none]">{about}</span>
+          <span title={whole} data-testid="talk-running" className="min-w-0 truncate pl-1 font-terminal text-terminal leading-code [font-variant-ligatures:none]">{shown}</span>
           {seat.more > 0 ? <span className={cn('flex-none', TERTIARY)}>{t('andMore', { count: seat.more })}</span> : null}
         </StateLine>
       );
     }
     case 'works':
-      return <StateLine glyph="works" end={seat.silentSince === null ? null : <span data-testid="talk-silent">{t('silent', { time: clock(Date.parse(seat.silentSince)) })}</span>}>{ofScreen('group.working')}</StateLine>;
+      return <StateLine glyph="works" hasButton={seat.silentSince !== null} end={seat.silentSince === null ? null : <><span data-testid="talk-silent">{t('silent', { time: clock(Date.parse(seat.silentSince)) })}</span>{open}</>}>{ofScreen('group.working')}</StateLine>;
     case 'answered':
       return (
-        <StateLine glyph="done" end={seat.files > 0 ? <>{t('turnFiles', { count: seat.files })}{seat.lines ? <Figures lines={seat.lines} /> : null}</> : null}>
+        <StateLine glyph="done" hasButton end={<>{seat.files > 0 ? <span>{t('turnFiles', { count: seat.files })}</span> : null}{seat.files > 0 && seat.lines ? <Figures lines={seat.lines} /> : null}{open}</>}>
           <span>{t('answered', { time: clock(Date.parse(seat.at)) })}</span>
           {seat.tookMs === null ? null : <span className={TERTIARY}>{t('took', { duration: ageWords(stepAgeOf(0, seat.tookMs, 'active').text) })}</span>}
         </StateLine>
       );
-    case 'stopped': return <StateLine glyph="stopped">{ofScreen('startWork.stopped')}</StateLine>;
+    case 'stopped': return <StateLine glyph="stopped" hasButton end={open}>{ofScreen('startWork.stopped')}</StateLine>;
     case 'failed':
       return (
-        <StateLine glyph="stopped" hasButton={seat.help !== null && seat.help !== 'tooLong'} end={seat.help !== null && seat.help !== 'tooLong' ? open : null}>
+        <StateLine glyph="stopped" hasButton end={open}>
           <span className="py-1.5">
             <span className="block">{seat.at === null ? ofScreen('state.failed') : t('failedAt', { time: clock(Date.parse(seat.at)) })}</span>
             {seat.help === null ? null : <span className={cn('block', TERTIARY)}>{helpWords(seat.help)}</span>}

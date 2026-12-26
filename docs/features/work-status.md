@@ -54,11 +54,16 @@ terminals on the right, under
 - **The conversation.** The middle shows what was said to the agent and what it
   said, as Markdown. The steps between two texts fold to one row of each kind
   (files changed, commands, files read, other tools), which names only what was
-  not usual, such as `1 failed`. A press opens the steps, and what a step gave
-  back where that is kept. At the foot stands what the agent does now: the
+  not usual, such as `1 failed`, or `1 failed, then passed` where the same command
+  went through later. A press opens the steps, a command to its whole text and
+  what it gave back, a changed file to its change, as far as those are kept. A
+  line leaves out a `cd` into the task's own folder that a command begins with. At the foot stands what the agent does now: the
   command that runs with its age, **Working**, since when nothing was heard after
   90 seconds, or when it finished with this turn's files. A question it asks has
-  its card there. **Conversation | Terminal** after the task's name, or `⌘J`
+  its card there. **Open the terminal** stands there after an answer, a stop, a
+  failure or that silence; after an answer and a stop only until the conversation
+  has its own box to write in. The task's row says the same state as the foot, in
+  the place it had. **Conversation | Terminal** after the task's name, or `⌘J`
   (`Ctrl+Shift+J` on Linux), turns to the agent's terminal and back; it sends and
   ends nothing, and each terminal keeps its choice until it is closed. Earlier
   parts load on the way up. A part Atlas did not hear is said to be missing, and
