@@ -14,7 +14,7 @@ date: 2026-12-21
 binary. A fifth, **area**, stands between service and program: app code cut out of the app crate whole (4.4). A crate depends only on its own kind or an earlier one, and two service crates never depend
 on each other. A test holds that rule. When this file was written, on 2026-12-21, no service crate
 existed and nothing held the inside of the app crate, whose 51 modules reached each other in cycles.
-Now `machine-facts` and `turn-engine` are service crates, and the app crate holds its named places alone
+Now `machine-facts`, `tower-watch` and `turn-engine` are service crates, and the app crate holds its named places alone
 (T20), none of which names another (R11). The crates that exist are the register in
 [ARCHITECTURE.md](../ARCHITECTURE.md); this file also names crates that do not, and says so.
 
@@ -81,8 +81,8 @@ The picture is the target. Not built, with the slice that brings each:
 `agent-keeper` (S20), `run-plan` and `standing-work` (S22), `model-providers` (S23).
 `repository-state` waits with S07 and `agent-facts` with S08, both refused; `agent-status` was not needed by
 S09. `turn-engine` holds the client that speaks the agent protocol and the state of a conversation, over
-`agent-protocol` and `agent-programs`; nothing holds a program for it yet, so the app's conversations still
-run in the page.
+`agent-protocol` and `agent-programs`; `agent-hosting` holds the programs for it (S16) behind a switch that is on
+for none, so the app's conversations still run in the page.
 
 One request, top to bottom:
 

@@ -880,6 +880,12 @@ pass the door (S10).
 
 ## Revisions
 
+- 2026-12-26: an audit read the package against the code. S16 is built and its switch is on for no program, so
+  README, `turn-engine.md`, `concurrency.md`, `processes.md` and `layers.md` now say what runs. Two things were left
+  on a slice that is called built: the round files the page still parses (`rounds.json`, `map-check-schedule.json`)
+  wait for the clock in Rust, which is S22's. And S18 deletes the page's client, which the conversations with a
+  screen's own rules (library, organization, rounds, fixes) still run on: no slice moves them yet, and one has to
+  before S18.
 - 2026-12-22: the build of wave 1 (S01, S02, S03, S25, S26, S27) and the plan of wave 2 (S04, S28)
   settled these points the entries above left open.
   - `llm-audit.jsonl`'s closing line moves from S25 to S28. The page's reader
