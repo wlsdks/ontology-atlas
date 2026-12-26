@@ -2,8 +2,10 @@
   "files": [],
   "goWithAcp": [
     "src/app/router/folder-hold-between-agents.test.tsx",
+    "src/app/talk/TalkSeat.asleep.test.tsx",
     "src/app/talk/TalkSeat.requests.test.tsx",
     "src/app/talk/a-fix-from-press-to-words.test.tsx",
+    "src/app/talk/page-talk/open-beside-a-page.test.tsx",
     "src/views/home/model/map-features/question-retry.test.tsx",
     "src/views/library/ui/agent/LibraryAgentDock.lifecycle.test.tsx",
     "src/views/library/ui/page/LibraryPage.page-writes.test.tsx",

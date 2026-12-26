@@ -70,9 +70,23 @@ it('opens no terminal while the open panel is only looked at, nor as the box is 
 it('wakes at a pressed question, which waits in the box to be sent', async () => {
   await openApp();
   nothing();
-  fireEvent.click(screen.getByTestId('talk-first-words').querySelector('button')!);
+  const questions = [...screen.getByTestId('talk-first-words').querySelectorAll('button')];
+  expect(questions.map((row) => row.textContent), 'nothing changed lately, so that is not asked about').toEqual([expect.stringContaining('review'), expect.stringContaining('oddest')]);
+  fireEvent.click(questions[0]!);
   expect(box().value).toContain('review');
   await waitFor(() => expect(claude.starts).toBe(1));
   await act(async () => {});
   expect(claude.asksToOpen).toBe(0);
+});
+
+it('says why no terminal opened, with the words of that first message back in the box', async () => {
+  claude = newClaude({ refuses: () => 'talk-open-did-not-start' });
+  await openApp();
+  act(() => box().focus());
+  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+  fireEvent.change(box(), { target: { value: 'Which rule broke?' } });
+  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'error'));
+  expect(box()).toHaveValue('Which rule broke?');
+  expect(claude.asked).toEqual([]);
 });

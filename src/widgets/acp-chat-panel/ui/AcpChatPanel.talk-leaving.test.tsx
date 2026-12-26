@@ -468,3 +468,43 @@ describe('picking another tool', () => {
     await waitFor(() => expect([ends(), keys()]).toEqual([1, ['project:/vault:codex-acp']]));
   });
 });
+
+describe('a talk that stands behind another screen and has not come up yet', () => {
+  /** The map's talk keeps its seat behind the library, as the shell draws it. */
+  const Shell = ({ inLibrary }: { inLibrary: boolean }) => (
+    <ToastProvider>
+      <AcpChatPanelKeeper />
+      <AcpChatPanel keepKey={PROJECT} isBehind={inLibrary} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />
+      {inLibrary && <AcpChatPanel keepKey={LIBRARY} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} />}
+    </ToastProvider>
+  );
+  const libraryPanel = () => within(document.querySelector<HTMLElement>(`[data-kept-agent-panel="${LIBRARY}"]`)!);
+
+  it.each([
+    ['its terminal opens', true],
+    ['it reads its conversations', false],
+  ])('is ended by the Stop of the next one while %s: what it was asked is never sent', async (_when, isOpening) => {
+    const claude = newClaude();
+    let mayOpen = (_may: boolean) => {};
+    if (isOpening) claude.hold(() => new Promise<boolean>((resolve) => { mayOpen = resolve; }));
+    else claude.holdStarts();
+    const view = render(<Shell inLibrary={false} />);
+    if (isOpening) await stands('ready');
+    else await waitFor(() => expect(claude.starts).toBe(1));
+    send('Run the checks.');
+    await settled();
+    expect(claude.asksToOpen).toBe(isOpening ? 1 : 0);
+    view.rerender(<Shell inLibrary />);
+    fireEvent.click(await waitFor(() => libraryPanel().getByTestId('acp-folder-busy-stop')));
+    await settled();
+    await act(async () => { mayOpen(true); claude.isReady(); });
+    await settled();
+    expect(claude.asked).toEqual([]);
+    expect(claude.talk.did.ended).toHaveLength(isOpening ? 1 : 0);
+    claude.hold(async () => true);
+    await waitFor(() => expect(libraryPanel().getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    fireEvent.change(libraryPanel().getByRole('textbox'), { target: { value: 'Read the notes.' } });
+    fireEvent.click(libraryPanel().getByTestId('acp-chat-send'));
+    await waitFor(() => expect(claude.asked).toEqual(['Read the notes.']));
+  });
+});
