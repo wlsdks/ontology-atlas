@@ -558,6 +558,18 @@ describe('what a message lets the agent do', () => {
     expect(talk.did.held).toEqual([]);
   });
 
+  it('shows the first message once while it waits to be held to it', async () => {
+    const { talk, now } = await panel({ turnReadOnly: () => true });
+    await act(async () => { void now().send('Only look'); });
+    await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
+    const { message } = talk.did.opened[0]!;
+    await act(async () => talk.tell({ kind: 'sending', message: { id: 'm1', text: message, state: { kind: 'typing' } } }));
+    expect(now().talk.turnMessage).toBe('m1');
+    expect(users(now().events)).toHaveLength(1);
+    await act(async () => talk.tell({ kind: 'sending', message: { id: 'm1', text: message, state: { kind: 'not-entered', why: 'nothing-holds' } } }));
+    expect(now().talk.turnMessage).toBeNull();
+  });
+
   it('is given back with its words where nothing would hold the first message to it', async () => {
     const { talk, now } = await panel({ turnReadOnly: () => true });
     let sent!: Promise<boolean>;

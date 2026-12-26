@@ -572,6 +572,9 @@ export function useTalkSession({
     if (withoutUndo.length > 0) updateEvents((rows) => withNotices(rows, null, withoutUndo));
     if (view.hears === 'nothing' && (change === null || change.kind === 'heard')) updateEvents((rows) => withNotices(rows, null, [NOTHING_TOLD]));
     if (view.stands === 'ended') for (const line of view.lines) if (line.body.kind === 'person' && line.turn === null) takeLine(view, line, null);
+    const opensWith = bookRef.current.held?.sent;
+    // The first message is typed under an id of the terminal's own once its hooks are heard; its row stands already.
+    if (view.sending && opensWith && view.sending.text === opensWith.text && bookRef.current.unheard.includes(opensWith)) setTurnMessage(view.sending.id);
     const waits = waitingIn(bookRef.current, view);
     setWaiting((previous) => (previous.length === waits.length && previous.every(({ id }, at) => id === waits[at]!.id) ? previous : waits));
     if (change?.kind === 'heard' || change?.kind === 'sending-became') noteTurnUpdate(statusRef.current === 'thinking' ? Date.now() : null);
@@ -673,6 +676,7 @@ export function useTalkSession({
     }
     if (became.kind === 'not-entered') {
       bookRef.current = withoutSent(bookRef.current, sent.id);
+      setTurnMessage(null);
       throw new NotSent();
     }
     if (became.kind === 'not-begun') {
