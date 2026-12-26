@@ -360,6 +360,16 @@ fn a_wait_whose_end_nobody_saw_is_not_called_ended_and_stands_once() {
         assert_eq!(held.waits.len(), 2);
         assert_eq!(held.others, []);
     }
+    for unplaced in [State::MayWait, State::Failed] {
+        let before = panel(vec![session("3-1", unplaced)], vec![], None);
+        let held = |statement| panel(vec![], vec![], statement).in_the_place_of(&before);
+        assert_eq!(
+            held(lost).waits[0].state,
+            unplaced,
+            "a lost list tells nothing of it"
+        );
+        assert_eq!(held(None).waits[0].state, State::WaitsNoMore);
+    }
     for unread in [
         Statement::Reading,
         Statement::SwitchedOff,

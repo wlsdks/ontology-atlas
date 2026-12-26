@@ -258,6 +258,8 @@ impl Shown {
                 .find_map(|list| Some(list.remove(list.iter().position(is_it)?)));
             if let Some(now) = now {
                 self.waits.push(now);
+            } else if self.is_lost() && matches!(old.state, State::MayWait | State::Failed) {
+                self.waits.push(old.clone());
             } else if self.is_read() {
                 self.waits.push(Session {
                     state: State::WaitsNoMore,
@@ -275,6 +277,10 @@ impl Shown {
             now.sort_by_key(|one| stood(one).unwrap_or(before.len()));
         }
         self
+    }
+
+    const fn is_lost(&self) -> bool {
+        matches!(self.statement, Some(Statement::Lost { .. }))
     }
 
     /// Whether a session that is not listed is known to wait no more. A lost list still names those
