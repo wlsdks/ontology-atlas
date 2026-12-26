@@ -417,10 +417,15 @@ export function leftAtRest(panel: KeptPanel): boolean {
   return !panel.stands || (!requestWaits(panel) && isFolderWanted(panel));
 }
 
+/** No screen shows it, and it stays only until it knows of its agent: what was to be sent went back to the person. */
+const onlyRejoins = (panel: KeptPanel) =>
+  panel.isRejoining && !panel.seated && !panel.stands && !panel.busy && !panel.held && panel.withdraw === null && panel.left === null;
+
 /** What the panel draws from: its screen's props as the folder now stands, or those left of them once the screen is away. */
 export function drawnProps(panel: KeptPanel): AcpChatPanelProps {
   if (panel.seated) return heldProps(panel.key, panel.props);
   const away = awayProps(panel.props);
+  if (onlyRejoins(panel)) return { ...away, openingRequest: null };
   // One that still has something to send would start its agent beside the conversation that holds the folder.
   return panel.stands && requestWaits(panel) ? heldProps(panel.key, away) : away;
 }
@@ -684,6 +689,7 @@ export const keptPanels = {
   dropLeft() {
     prune();
     for (const panel of panels) {
+      if (onlyRejoins(panel)) typedRequests.get(panel.key)?.takeBack();
       if (panel.withdraw && !panel.seated && panel.props.sessionEnabled === false) patch(panel.key, { props: propsFor(panel, panel.props) });
     }
   },

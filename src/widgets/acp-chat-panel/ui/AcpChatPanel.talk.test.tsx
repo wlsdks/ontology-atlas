@@ -82,7 +82,7 @@ async function working(text = 'Tidy the notes.') {
 function drawn(): string {
   const panel = screen.getByTestId('acp-chat-panel').cloneNode(true) as HTMLElement;
   panel.querySelectorAll('[data-testid="acp-turn-elapsed"], [data-testid="acp-turn-took"], [data-testid="acp-chat-model"], [data-testid="acp-chat-mode"]').forEach((time) => time.remove());
-  return panel.outerHTML.replace(/ (?:id|for|name|aria-[a-z]+|data-[a-z-]*id|style)="[^"]*"/g, '').replace(/connection\.note[^<]*/, 'connection.note').replaceAll('><', '>\n<');
+  return panel.outerHTML.replace(/ (?:id|for|name|aria-[a-z]+|data-[a-z-]*id|style)="[^"]*"/g, '').replace(/connection\.note[^<]*/, 'connection.note').replace('Claude Code · default', 'Claude Code').replaceAll('><', '>\n<');
 }
 
 describe('a panel over Claude Code in a terminal', () => {
@@ -94,7 +94,7 @@ describe('a panel over Claude Code in a terminal', () => {
       let talk: StandinTalk | null = null;
       if (isInTerminal) talk = await working();
       else {
-        await bootSession({}, { currentModeId: 'default', availableModes: [{ id: 'default', name: 'default' }, { id: 'plan', name: 'plan' }] });
+        await bootSession({}, { currentModeId: 'default', availableModes: [{ id: 'default', name: 'default' }, { id: 'plan', name: 'plan' }] }, { currentModelId: 'default', availableModels: [{ modelId: 'default', name: 'default' }, { modelId: 'opus', name: 'Opus' }] });
         await sendTurn('Tidy the notes.');
       }
       steps.push(drawn());

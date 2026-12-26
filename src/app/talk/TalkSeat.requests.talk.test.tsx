@@ -199,7 +199,7 @@ it('says that the switch ended typed words of an agent that reads another folder
   await connect();
   await runs();
   fireEvent.click(screen.getByTestId('acp-chat-runtime'));
-  fireEvent.click((await screen.findAllByRole('option'))[1]!);
+  fireEvent.click((await screen.findAllByRole('option')).at(-1)!);
   await waitFor(() => expect(toasts()).toEqual(['requestNotSent.cutOffTidy the notes']));
 });
 
@@ -253,11 +253,15 @@ it('says once that typed words were not sent when the dock goes, and shows them 
   await openMap();
   await type('Tidy the notes\nand the owners');
   await act(async () => hideDock(true));
-  await waitFor(() => expect(screen.queryByTestId('acp-chat-panel')).toBeNull());
+  await waitFor(() => expect(document.querySelector('[data-app-talk] [data-testid="acp-chat-panel"]')).toBeNull());
   await waitFor(() => expect(toasts()).toEqual(['connectStopped.bodyTidy the notes']));
   await act(async () => hideDock(false));
   await waitFor(() => expect(composer()).toHaveValue('Tidy the notes\nand the owners'));
   expect(toasts()).toHaveLength(1);
+  await connect();
+  await act(async () => {});
+  expect(composer()).toHaveValue('Tidy the notes\nand the owners');
+  expect(prompts()).toEqual([]);
 });
 
 it('gives the words typed to an agent that reads another folder back to the map’s own conversation', async () => {
