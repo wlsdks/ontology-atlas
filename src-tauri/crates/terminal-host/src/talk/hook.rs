@@ -1,0 +1,67 @@
+//! The line Claude Code runs for each report, as the settings file of one run names it.
+
+use std::path::Path;
+
+use serde_json::{Map, Value, json};
+
+/// In the folder of the terminal's own, which only this account can open.
+pub(super) const SOCKET: &str = "talk";
+/// The times of the reports that did not reach Atlas, one a line.
+pub(super) const MISSED: &str = "missed";
+/// It speaks to a socket itself, so a report starts one program.
+pub(super) const SHELL: &str = "/bin/zsh";
+
+const TOLD: [&str; 10] = [
+    "SessionStart",
+    "UserPromptSubmit",
+    "MessageDisplay",
+    "PreToolUse",
+    "PostToolUse",
+    "PostToolUseFailure",
+    "Notification",
+    "Stop",
+    "Interrupt",
+    "SessionEnd",
+];
+/// Claude Code waits for a report, and ends one of an Atlas that hangs after so many seconds.
+const TELLS_FOR: u64 = 5;
+/// Claude Code would end one that waits after ten minutes, and the person may be away for longer.
+const ASKS_FOR: u64 = 24 * 60 * 60;
+
+/// First `says` or `asks` and the time, a line; then what Claude Code wrote; then a zero byte, without
+/// which a report was cut off. A part goes out only once there is room for it, within a second, so
+/// Claude Code goes on beside an Atlas that hangs. It goes to the folder first, as `zsocket` finds no
+/// name with a Korean letter in it. It prints nothing but an answer, as Claude Code would hand that to
+/// Claude, and ends well whatever happens, or the person would be told of a hook that failed.
+///
+/// Claude Code draws the question of an agent beside the conversation only once every hook of it ended,
+/// so that one is told and never waited for. The name it is known by may stand in what a tool is given
+/// too, and then the question is on the terminal alone.
+const HOOK: &str = r#"exec 2>/dev/null; trap '' PIPE; zmodload zsh/datetime zsh/net/socket zsh/system zsh/zselect || exit 0
+atlas_at=$EPOCHREALTIME; atlas_way=$2; cd -q -- "$1" || exit 0
+atlas_miss() { print -r -- $atlas_at >>missed; exit 0 }
+atlas_put() { zselect -t 100 -w $atlas_to && syswrite -o $atlas_to -- "$1" || atlas_miss }
+atlas_all=; if [[ $atlas_way = asks ]]; then
+while sysread -s 65536 atlas_part; do atlas_all+=$atlas_part; done
+case $atlas_all in (*'"agent_id":'*) atlas_way=says ;; esac; fi
+zsocket talk || atlas_miss; atlas_to=$REPLY; atlas_put "$atlas_way $atlas_at"$'\n'
+setopt no_multibyte; while [[ -n $atlas_all ]]; do atlas_put "${atlas_all[1,2048]}"; atlas_all=${atlas_all[2049,-1]}; done
+while sysread -s 2048 atlas_part; do atlas_put "$atlas_part"; done; atlas_put $'\0'
+[[ $atlas_way = asks ]] && IFS= read -r -u $atlas_to atlas_answer && print -r -- "$atlas_answer"; exit 0"#;
+
+/// The entries of the settings file. None for a folder whose name is no text.
+pub(super) fn hooks(folder: &Path) -> Option<Map<String, Value>> {
+    let folder = folder.to_str()?;
+    let entry = |way: &str, limit: u64| {
+        // Without a matcher: one that names a tool would change how Claude Code plans.
+        json!([{ "hooks": [{
+            "type": "command",
+            "command": SHELL,
+            "args": ["-fc", HOOK, "atlas", folder, way],
+            "timeout": limit,
+        }] }])
+    };
+    let told = TOLD.map(|name| (name.to_owned(), entry("says", TELLS_FOR)));
+    let asked = ("PermissionRequest".to_owned(), entry("asks", ASKS_FOR));
+    Some(told.into_iter().chain([asked]).collect())
+}

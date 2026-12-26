@@ -18,7 +18,7 @@ pub struct Cleared<'now, Target, Seen, Line = LineStands> {
     seen: &'now Seen,
     press: OfferId,
     turn: &'now Turn,
-    _line: Line,
+    line: Line,
 }
 
 impl<'now, Target, Seen, Line> Cleared<'now, Target, Seen, Line> {
@@ -41,6 +41,11 @@ impl<'now, Target, Seen, Line> Cleared<'now, Target, Seen, Line> {
     pub fn out_of_turn<T>(self, work: impl FnOnce() -> T) -> (T, Result<Self, DoorCode>) {
         let (answer, held) = self.turn.step_aside(work);
         (answer, held.map(|()| self))
+    }
+
+    /// The proof of its line, for a change that is made where the door does not reach.
+    pub fn into_line(self) -> Line {
+        self.line
     }
 
     /// The offer that was pressed, by which a later act names what this one did.
@@ -278,7 +283,7 @@ fn look_and_perform<A: Act, P: Performs<A>, Line>(
                     seen: &now,
                     press: change.offer,
                     turn,
-                    _line: line,
+                    line,
                 },
             ),
         },

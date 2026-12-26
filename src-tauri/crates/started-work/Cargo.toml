@@ -15,6 +15,7 @@ stands_on = [
   "act-door",
   # The account a task runs on for good.
   "agent-accounts",
+  "agent-talk",
   "confined-files",
   "hardened-git",
   "machine-calls",
@@ -30,6 +31,7 @@ doctest = false
 agent-accounts = { path = "../agent-accounts" }
 # Making a folder and a branch waits for its turn, as every change of a repository does.
 act-door = { path = "../act-door" }
+agent-talk = { path = "../agent-talk" }
 atlas-contract = { path = "../atlas-contract" }
 confined-files = { path = "../confined-files" }
 hardened-git = { path = "../hardened-git" }

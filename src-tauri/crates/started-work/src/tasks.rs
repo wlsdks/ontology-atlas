@@ -3,12 +3,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
-use act_door::Turns;
+use act_door::{LineStands, Turns};
 use agent_accounts::{Account, AccountId, Accounts};
+use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
 use confined_files::epoch_milliseconds;
-use terminal_host::asks::AsksChanged;
-use terminal_host::{SignIns, Size, Terminals};
+use terminal_host::{Arrived, SignIns, Size, TellTalk, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
@@ -87,6 +87,16 @@ pub struct Ask {
     pub size: Size,
 }
 
+/// The conversations of the tasks, held for whoever shows them.
+pub trait Talks: Send + Sync {
+    /// Is called on the one thread that hears every terminal, and answers when it wants to be called
+    /// again where nothing is said before.
+    fn hear(&self, task: Uuid, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant>;
+
+    /// The task left the list.
+    fn forget(&self, task: Uuid);
+}
+
 /// The tasks of this run of Atlas and those kept from earlier ones. A clone is the same tasks.
 #[derive(Clone)]
 pub struct StartedWork {
@@ -96,8 +106,8 @@ pub struct StartedWork {
     sign_ins: SignIns,
     most_time: Duration,
     held: Arc<Shared>,
-    /// Whom a request of an agent is told to; nobody until the app listens.
-    tells_asks: Arc<OnceLock<AsksChanged>>,
+    /// Who holds what the agents say; nobody until the app listens.
+    talks: Arc<OnceLock<Arc<dyn Talks>>>,
 }
 
 #[derive(Default)]
@@ -218,24 +228,30 @@ impl StartedWork {
             sign_ins,
             most_time: MOST_TIME,
             held: Arc::default(),
-            tells_asks: Arc::default(),
+            talks: Arc::default(),
         }
     }
 
-    pub(crate) fn host(&self) -> &Terminals {
-        &self.host
+    /// Has `talks` told what every agent says that is opened from then on, once for a run of Atlas.
+    pub fn tell_talks(&self, talks: Arc<dyn Talks>) {
+        let _ = self.talks.set(talks);
     }
 
-    pub(crate) fn tells_asks(&self) -> &OnceLock<AsksChanged> {
-        &self.tells_asks
+    fn tells_of(&self, task: Uuid) -> Option<TellTalk> {
+        let talks = Arc::clone(self.talks.get()?);
+        Some(Arc::new(move |terminal, said, now| {
+            talks.hear(task, terminal, said, now)
+        }))
     }
 
-    /// The task `terminal` is one of, and its folder.
-    pub(crate) fn task_of(&self, terminal: &str) -> Option<(Uuid, PathBuf)> {
-        let held = self.held();
-        let mut tasks = held.tasks.iter();
-        let task = tasks.find(|task| task.terminals.iter().any(|one| one == terminal))?;
-        Some((task.id, task.folder.clone()))
+    /// Has the agent that asked carry the order out. A leave needs the proof that its line is on the
+    /// disk. Waits a few seconds for one that does not take it.
+    pub fn answer_ask(&self, order: Order<LineStands>) -> Arrived {
+        self.host.answer(order)
+    }
+
+    pub fn is_listed(&self, task: Uuid) -> bool {
+        self.held().find(task).is_some()
     }
 
     fn held(&self) -> MutexGuard<'_, Held> {
@@ -545,7 +561,7 @@ impl StartedWork {
             way.conversation,
             Told {
                 status_line,
-                asks: self.tells_asks.get().cloned(),
+                talk: self.tells_of(id),
             },
         )?;
         let mut held = self.held();

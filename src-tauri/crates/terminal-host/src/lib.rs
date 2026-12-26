@@ -2,8 +2,8 @@
 //! login shell, or a shell with one fixed line that starts Claude Code. Beside them it asks such a
 //! tool who is signed in ([`SignIns`]).
 //!
-//! A Claude Code it starts can report what it asks the person, who then answers it from Atlas or on the
-//! terminal ([`Terminals::asks`]).
+//! A Claude Code it starts can report its conversation ([`Opening::talk`]), and the person then answers
+//! what it asks from Atlas or on the terminal ([`Terminals::answer`]).
 //!
 //! Nothing a program draws or a person types is logged or written to a file: a terminal's last
 //! output is held in memory only, and read only as terminal control sequences
@@ -21,9 +21,6 @@
 mod account;
 #[cfg(unix)]
 mod agent_marks;
-#[cfg(unix)]
-mod ask_door;
-pub mod asks;
 #[cfg(unix)]
 mod beside_shell;
 #[cfg(unix)]
@@ -55,18 +52,20 @@ mod own_claude;
     reason = "a started program is made ready between fork and exec, which has no safe form"
 )]
 mod pseudo_terminal;
-#[cfg(unix)]
-mod request;
 mod sign_in;
 #[cfg(unix)]
+mod talk;
+#[cfg(unix)]
 mod terminals;
+mod tool_words;
 
 #[cfg(not(unix))]
 pub use not_supported::Terminals;
 pub use opening::{
-    Agent, ClaudeStart, Kind, LONGEST_FIRST_MESSAGE, Limit, Listed, MOST_TERMINALS, Opening, Page,
-    Program, Refusal, Size, State, StatusLine, Tell, Usage,
+    Agent, Arrived, ClaudeStart, Kind, LONGEST_FIRST_MESSAGE, Limit, Listed, MOST_TERMINALS,
+    Opening, Page, Program, Refusal, Size, State, StatusLine, Tell, TellTalk, Usage,
 };
 pub use sign_in::{Answered, By, Question, SignIn, SignIns, Tool, address_in_folder};
 #[cfg(unix)]
 pub use terminals::Terminals;
+pub use tool_words::WorkFolder;
