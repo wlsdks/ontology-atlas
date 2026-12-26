@@ -307,7 +307,8 @@ the build switch `ATLAS_MAC_HAND`:
 | Read | names, identifiers, icons and declared kinds of the app bundles in `/Applications`, `/System/Applications` and `~/Applications`, two folders deep, and of the apps that run in the Dock |
 | When | the tab for Mac apps on Agents shows, or an agent names an app |
 | Keep | the picks alone: one item of the login Keychain, of this Mac, with each app's identifier, place and signing requirement, which the running app has to meet before each look and act |
-| Never | an app's own files or data; a list of apps given to an agent; a pick made by an agent; a Keychain item of another program |
+| Never | an app's own files or data; a list of apps given to an agent; a pick through a tool an agent has; a Keychain item of another program |
+| Limit | another program of the person, an agent's shell too, can write over the item, and Atlas cannot always tell: until the item is out of its reach, the switch stays off in what is released |
 | Gate | the tests of `picks.rs` and `picks_item.rs` in `mac-hand` |
 | Record | `965e1e0e` |
 
