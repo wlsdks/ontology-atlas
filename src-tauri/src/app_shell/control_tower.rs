@@ -12,16 +12,42 @@ use atlas_contract::Moment;
 use futures_util::future::{Either, select};
 use tauri::{AppHandle, Manager, Wry};
 use tauri_plugin_notification::Notification;
-use tokio::sync::{Notify, oneshot};
+use tokio::sync::{Notify, oneshot, watch};
 use tokio::time::timeout_at;
-use tower_watch::{NotAsked, Surroundings, ToldHome, TowerWatch};
+use tower_watch::{NotAsked, Standing, Surroundings, ToldHome, TowerWatch};
 
 use self::long_waits::LongWaits;
-use super::closed_window::tells_of_waits;
+use super::closed_window::{leaves, tells_of_waits};
 use super::tray::{self, Appearance, Notice};
 
 /// How soon a menu that stood open is looked at again, to be drawn anew once it is closed.
 const MENU_IS_LOOKED_AT_AGAIN: Duration = Duration::from_millis(500);
+
+/// Has the menu drawn anew.
+struct DrawsAgain(Arc<Notify>);
+
+pub(super) fn draws_again(app: &AppHandle) {
+    if let Some(draws) = app.try_state::<DrawsAgain>() {
+        draws.0.notify_one();
+    }
+}
+
+/// `None` in a run that has no menu bar item.
+pub(super) fn standings(app: &AppHandle) -> Option<watch::Receiver<Standing>> {
+    let watch = app.try_state::<Arc<TowerWatch>>()?;
+    Some(watch.standings())
+}
+
+pub(super) fn looks_again(app: &AppHandle) {
+    if let Some(watch) = app.try_state::<Arc<TowerWatch>>() {
+        watch.look_again(Instant::now());
+    }
+}
+
+/// Whether the lists that say what each session does are read.
+pub(super) fn knows_sessions(app: &AppHandle) -> bool {
+    standings(app).is_some_and(|standings| standings.borrow().not_asked.is_none())
+}
 
 /// What the root hands over, so that this module names none of the others.
 pub(crate) struct Sources {
@@ -104,6 +130,8 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
     let pointed_at = Arc::clone(&draws_again);
     tray::when_pointed_at(app, move || pointed_at.notify_one());
 
+    app.manage(DrawsAgain(Arc::clone(&draws_again)));
+
     let mut standings = watch.standings();
     app.manage(watch);
     let app = app.clone();
@@ -121,7 +149,8 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources) {
                     }
                 }
             }
-            let now = tray::appearance(&standing, open_folder(&app).as_deref());
+            let open = open_folder(&app);
+            let now = tray::appearance(&standing, open.as_deref(), leaves(&app).is_some());
             let mut waits_for_the_menu = false;
             if shown.as_ref() != Some(&now) {
                 let (tells, told) = oneshot::channel();

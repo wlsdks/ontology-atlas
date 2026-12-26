@@ -20,5 +20,7 @@
   "waiting": "有未保存的文字：{name}",
   "waitingSeveral": "有未保存的文字：{name} 等另外 {count, number} 个",
   "waitingOpen": "继续写",
-  "notKept": "“工作”中的 {count} 个任务在重新打开 Atlas 后不会在列表中。文件夹和分支会保留。"
+  "notKept": "“工作”中的 {count} 个任务在重新打开 Atlas 后不会在列表中。文件夹和分支会保留。",
+  "quitWhenDone": "智能体完成后退出",
+  "whenDone": "也可以等它们完成：窗口会关闭，没有智能体在工作或等你决定时，Atlas 就会退出。不会等待你自己启动的程序。"
 }

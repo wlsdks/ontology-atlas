@@ -68,6 +68,14 @@ impl Look {
             projects: Projects::default(),
         }
     }
+
+    pub(crate) fn sessions(&self) -> Vec<(PathBuf, Doing)> {
+        let homes = self.homes.iter().flatten();
+        let sessions = homes.flat_map(|home| home.sessions.iter().flatten());
+        sessions
+            .map(|session| (session.folder.clone(), session.doing))
+            .collect()
+    }
 }
 
 /// The tower, when its next look is due and what was told of each session. It keeps no clock.

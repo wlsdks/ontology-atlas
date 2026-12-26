@@ -117,6 +117,9 @@ struct Standing {
     left: Option<Left>,
     /// macOS opened Atlas at login, and nobody asked for a window yet.
     is_unopened: bool,
+    /// Atlas ends once no agent works. The number tells one such plan from the next.
+    leaves: Option<u64>,
+    plans: u64,
     last_kept: Option<LastSaid>,
     /// WebKit's processes that served the page.
     helpers: Vec<ProcessKey>,
@@ -147,7 +150,7 @@ impl Standing {
     /// Whether Atlas goes on without its window. A person who has it end with the window has not seen one
     /// yet after a start at login, so what ran unseen there ends nothing.
     const fn stays(&self) -> bool {
-        STAYS && (self.is_unopened || !self.said.ends_with_window)
+        STAYS && (self.is_unopened || self.leaves.is_some() || !self.said.ends_with_window)
     }
 
     fn hear(&mut self, said: Said) {
@@ -223,8 +226,19 @@ impl Standing {
         Some(now + after.min(TRIED_AT_LEAST_EVERY))
     }
 
+    /// Whether the page runs nothing and holds no words. One that has not read its schedules may be about
+    /// to start one.
+    #[cfg(any(target_os = "macos", test))]
+    fn is_page_done(&self) -> bool {
+        let Kept { chats, words, .. } = self.said.kept;
+        let has_read = self.said.schedules.is_some() || self.waited;
+        // The page also counts its open terminals as held, and an agent in one may be done.
+        has_read && !self.is_busy(false) && chats == 0 && !words
+    }
+
     /// The window is asked for. `Some`: it is gone, and stood as this says.
     fn is_asked_for(&mut self, has_window: bool) -> Option<Page> {
+        self.leaves = None;
         let before = self.page;
         if matches!(before, Page::Gone(_)) && has_window {
             self.is_wanted = true;
@@ -291,6 +305,26 @@ pub(crate) fn starts_unopened(app: &AppHandle) {
     }
 }
 
+/// From now on Atlas ends once no agent works; answers the number of this plan.
+#[cfg(target_os = "macos")]
+pub(super) fn leaves_when_done(app: &AppHandle) -> u64 {
+    let closed = app.state::<ClosedWindow>();
+    let mut standing = closed.standing();
+    standing.plans += 1;
+    standing.leaves = Some(standing.plans);
+    standing.plans
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn leaves(app: &AppHandle) -> Option<u64> {
+    app.state::<ClosedWindow>().standing().leaves
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn is_page_done(app: &AppHandle) -> bool {
+    app.state::<ClosedWindow>().standing().is_page_done()
+}
+
 /// A run that checks the app has a page of its own, which speaks for nobody.
 fn is_checked_run() -> bool {
     std::env::var_os(crate::WEBVIEW_VERIFY_ENV).is_some()
@@ -328,6 +362,10 @@ pub(super) fn is_first_time(app_data: &std::path::Path, told: &str) -> bool {
 /// Under the menu bar item: that Atlas stays, the first time, and what goes on there, each time.
 #[cfg(target_os = "macos")]
 fn tells_what_stays(app: &AppHandle, kept: Kept) {
+    if leaves(app).is_some() {
+        super::tray::says_when_it_ends(app);
+        return;
+    }
     let first = app.path().app_data_dir().ok();
     let first = first.filter(|app_data| is_first_time(app_data, TOLD));
     let was_shown = super::tray::says_what_stays(app, first.is_some(), kept);
@@ -769,6 +807,25 @@ mod tests {
         assert_eq!(standing.stays(), STAYS);
         standing.is_asked_for(true);
         assert!(!standing.stays(), "the person has the window now");
+    }
+
+    #[test]
+    fn a_plan_to_end_keeps_atlas_until_then_and_the_window_ends_the_plan() {
+        let mut standing = scheduled(NOON, false);
+        standing.said.ends_with_window = true;
+        standing.leaves = Some(1);
+        assert_eq!(standing.stays(), STAYS, "it is not over with the window");
+        assert!(standing.is_page_done());
+        standing.said.kept.terminals = 1;
+        assert!(standing.is_page_done(), "an agent in it may be done");
+        standing.said.kept.chats = 1;
+        assert!(!standing.is_page_done());
+        standing.said.kept = Kept::default();
+        standing.said.schedules = None;
+        assert!(!standing.is_page_done(), "one may be about to start");
+        standing.close(true);
+        standing.is_asked_for(true);
+        assert_eq!(standing.leaves, None);
     }
 
     #[test]

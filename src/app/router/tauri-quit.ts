@@ -10,20 +10,23 @@ import { closingPreference } from '@/shared/lib/preferences/closing-preference';
 const QUIT_ASKED_EVENT = 'quit-asked';
 
 /** `shown` stops the wait after which Rust quits without an answer. */
-export type QuitAnswer = 'shown' | 'stay' | 'quit';
+export type QuitAnswer = 'shown' | 'stay' | 'whenDone' | 'quit';
 
 export function answerQuit(answer: QuitAnswer): void {
   void nativeInvoke()?.('quit_question_answered', { answer }).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
 }
 
-/** Calls `ask` each time the person asks to quit and Rust was told that ending asks. Returns the detach. */
-export function followQuitAsks(ask: () => void): () => void {
+/**
+ * Calls `ask` each time the person asks to quit and Rust was told that ending asks, with whether Rust can tell
+ * when the agents are done. Returns the detach.
+ */
+export function followQuitAsks(ask: (canEndWhenDone: boolean) => void): () => void {
   if (!nativeInvoke()) return () => undefined;
   let stopped = false;
   let unlisten: () => void = () => undefined;
   const start = async () => {
     const { listen } = await import('@tauri-apps/api/event');
-    const detach = await listen(QUIT_ASKED_EVENT, ask);
+    const detach = await listen<boolean | null>(QUIT_ASKED_EVENT, ({ payload }) => ask(payload === true));
     if (stopped) detach();
     else unlisten = detach;
   };

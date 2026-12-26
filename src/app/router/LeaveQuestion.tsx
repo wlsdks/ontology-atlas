@@ -1,5 +1,5 @@
 import { useBlocker } from '@tanstack/react-router';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { hasStoredDrafts } from '@/entities/docs-vault';
@@ -68,15 +68,23 @@ function useLastWrittenIn() {
   return field;
 }
 
-/** Rust holds a quit back only while it knows there is something to ask about, and asks here first. */
-function useQuitAsks() {
+/**
+ * Rust holds a quit back only while it knows there is something to ask about, and asks here first. Answers whether it
+ * can also quit once the agents are done.
+ */
+function useQuitAsks(): boolean {
+  const [canEndWhenDone, setCanEndWhenDone] = useState(false);
   useEffect(() => {
     const tell = () => void tellQuitAsks(endingAsks);
     tell();
     const stops = [subscribeEndingAsks(tell), followWhatRustKnows(tell)];
     return () => stops.forEach((stop) => stop());
   }, []);
-  useEffect(() => followQuitAsks(() => endAsking('quit', () => answerQuit('quit'), () => answerQuit('stay'))), []);
+  useEffect(() => followQuitAsks((canEnd) => {
+    setCanEndWhenDone(canEnd);
+    endAsking('quit', () => answerQuit('quit'), () => answerQuit('stay'));
+  }), []);
+  return canEndWhenDone;
 }
 
 /**
@@ -90,7 +98,7 @@ export function LeaveQuestion() {
   const unsaved = useSyncExternalStore(subscribeUnsavedText, hasUnsavedText, () => false);
   const closing = useSyncExternalStore(subscribeUnsavedText, askedClose, () => null);
   const ending = useSyncExternalStore(subscribeUnsavedText, askedEnding, () => null);
-  useQuitAsks();
+  const canEndWhenDone = useQuitAsks();
   const move = useBlocker({
     shouldBlockFn: asksAbout,
     withResolver: true,
@@ -129,6 +137,11 @@ export function LeaveQuestion() {
   const running = useSyncExternalStore(subscribeRunning, runningThings, nothingRunning);
   const stops = useHeldValue(ending ? running : null) ?? nothingRunning();
   const losesWords = useHeldValue(open ? (!ending || endingLosesWords() ? 'some' : 'none') : null) !== 'none';
+  const offersWhenDone = canEndWhenDone && asked === 'quit' && !losesWords && stops.agents + stops.chats > 0;
+  const quitWhenDone = () => {
+    stay();
+    answerQuit('whenDone');
+  };
   const words = (withDrafts ? WORDS_WITH_DRAFTS : WORDS)[asked];
   useEffect(() => {
     if (ending === 'quit') answerQuit('shown');
@@ -143,10 +156,12 @@ export function LeaveQuestion() {
         {stops.terminals > 0 ? <p>{t('staysOnDisk')}</p> : null}
         {stops.notKept > 0 ? <p>{t('notKept', { count: stops.notKept })}</p> : null}
         {losesWords ? <p>{t(words.body)}</p> : null}
+        {offersWhenDone ? <p>{t('whenDone')}</p> : null}
       </div>
       {/* The answer that loses nothing stands first, so the keyboard starts on it. */}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={stay}>{t(words.stay)}</Button>
+        {offersWhenDone ? <Button variant="outline" onClick={quitWhenDone}>{t('quitWhenDone')}</Button> : null}
         <Button variant="danger" data-confirm-step onClick={leave}>{t(losesWords ? words.leave : asked === 'restart' ? 'restart' : 'quit')}</Button>
       </div>
     </Dialog>

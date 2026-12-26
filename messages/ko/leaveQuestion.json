@@ -20,5 +20,7 @@
   "waiting": "저장하지 않은 글이 있어요: {name}",
   "waitingSeveral": "저장하지 않은 글이 있어요: {name} 외 {count, number}개",
   "waitingOpen": "이어서 쓰기",
-  "notKept": "작업에 있는 일 {count}개는 Atlas를 다시 켜면 목록에 없어요. 폴더와 브랜치는 남아요."
+  "notKept": "작업에 있는 일 {count}개는 Atlas를 다시 켜면 목록에 없어요. 폴더와 브랜치는 남아요.",
+  "quitWhenDone": "에이전트가 끝나면 종료",
+  "whenDone": "끝까지 기다릴 수도 있어요. 창을 닫고, 일하거나 답을 기다리는 에이전트가 없을 때 종료해요. 직접 실행한 프로그램은 기다리지 않아요."
 }

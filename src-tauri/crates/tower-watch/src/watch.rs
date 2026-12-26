@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use actor_kit::{Earlier, Known, Lane, Pace, Source};
 use atlas_contract::{Moment, Why};
-use control_tower::{Answer, Tower};
+use control_tower::{Answer, Doing, Tower};
 use session_signals::{Signal, Watch};
 use tokio::runtime::Handle;
 use tokio::sync::watch;
@@ -52,6 +52,8 @@ pub struct Standing {
     pub answer: Answer,
     /// Which project of `answer` a folder belongs to.
     pub projects: Projects,
+    /// What the last look saw each session do, by the folder it runs in; empty after one that failed.
+    pub sessions: Vec<(PathBuf, Doing)>,
 }
 
 impl Standing {
@@ -64,6 +66,7 @@ impl Standing {
             not_asked: Some(why),
             answer: Tower::default().answer(),
             projects: Projects::default(),
+            sessions: Vec::new(),
         }
     }
 }
@@ -300,6 +303,7 @@ async fn run(
         standing.answer = post.answer();
         // A look that failed was asked for, and leaves the folders as the last one had them.
         standing.not_asked = None;
+        standing.sessions = look.map_or_else(Vec::new, Look::sessions);
         if let Some(look) = look {
             standing.not_asked = look.homes.as_ref().err().copied();
             standing.projects = look.projects.clone();

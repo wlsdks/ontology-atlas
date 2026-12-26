@@ -20,5 +20,7 @@
   "waiting": "Unsaved writing: {name}",
   "waitingSeveral": "Unsaved writing: {name} and {count, number} more",
   "waitingOpen": "Go on writing",
-  "notKept": "{count, plural, one {# task in Work is} other {# tasks in Work are}} not in the list when Atlas opens again. {count, plural, one {Its folder and branch stay} other {Their folders and branches stay}}."
+  "notKept": "{count, plural, one {# task in Work is} other {# tasks in Work are}} not in the list when Atlas opens again. {count, plural, one {Its folder and branch stay} other {Their folders and branches stay}}.",
+  "quitWhenDone": "Quit when agents finish",
+  "whenDone": "You can also let them finish: the window closes, and Atlas quits once no agent works or needs you. It does not wait for programs you started yourself."
 }

@@ -18,8 +18,9 @@ export const workDesk = createWorkDesk<OpenTerminal>({
 
 // Atlas ends every terminal and forgets every sentence that no agent was given, so quitting asks first.
 workDesk.subscribe(() => {
-  const { terminals, holdsWords, notKept } = endsWithAtlas(workDesk.read());
+  const { terminals, agents, holdsWords, notKept } = endsWithAtlas(workDesk.read());
   holdRunning('terminals', terminals);
+  holdRunning('agents', agents);
   holdRunning('notKept', notKept);
   holdWords('start-work', holdsWords);
 });

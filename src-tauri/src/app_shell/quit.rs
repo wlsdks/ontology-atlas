@@ -88,7 +88,7 @@ impl Standing {
                     question.shown = true;
                 }
             }
-            QuitAnswer::Stay => self.question = None,
+            QuitAnswer::Stay | QuitAnswer::WhenDone => self.question = None,
             QuitAnswer::Quit => return true,
         }
         false
@@ -139,7 +139,7 @@ pub(crate) fn may_end_now(app: &AppHandle) -> bool {
         Press::Ask(number) => number,
     };
     show_main_window(app);
-    if let Err(error) = app.emit_to(MAIN_WINDOW_LABEL, QUIT_ASKED_EVENT, ()) {
+    if let Err(error) = app.emit_to(MAIN_WINDOW_LABEL, QUIT_ASKED_EVENT, can_end_when_done(app)) {
         log::warn!("quit: the page was not asked: {error}");
     }
     let waiting = app.clone();
@@ -154,6 +154,17 @@ pub(crate) fn may_end_now(app: &AppHandle) -> bool {
             waiting.exit(0);
         }
     });
+    false
+}
+
+/// Whether Atlas can tell when its agents are done.
+#[cfg(target_os = "macos")]
+fn can_end_when_done(app: &AppHandle) -> bool {
+    super::control_tower::knows_sessions(app)
+}
+
+#[cfg(not(target_os = "macos"))]
+const fn can_end_when_done(_: &AppHandle) -> bool {
     false
 }
 
@@ -173,11 +184,13 @@ pub(crate) fn quit_words_held<R: tauri::Runtime>(
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub(crate) enum QuitAnswer {
     /// The question is on screen, and the person takes the time they need.
     Shown,
     Stay,
+    /// Once no agent works. Only a Mac, where Atlas stays without its window, offers it.
+    WhenDone,
     Quit,
 }
 
@@ -190,6 +203,11 @@ pub(crate) fn quit_question_answered(
     let ends = quit.standing().answer(answer);
     if ends {
         app.exit(0);
+    }
+    #[cfg(target_os = "macos")]
+    if answer == QuitAnswer::WhenDone {
+        let main = app.clone();
+        let _ = app.run_on_main_thread(move || super::quit_when_done::begins(&main));
     }
 }
 
@@ -290,6 +308,7 @@ mod tests {
         standing.press(first);
         assert!(!standing.answer(QuitAnswer::Shown));
         assert!(!standing.answer(QuitAnswer::Stay), "staying ends nothing");
+        assert!(!standing.answer(QuitAnswer::WhenDone), "nor does waiting");
         assert!(!standing.unanswered(1));
         assert_eq!(standing.press(first + SAME_PRESS), Press::Ask(2));
         assert!(

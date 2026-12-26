@@ -236,3 +236,4 @@ None open. Decided by the owner on 2026-12-25 (record `a8600513`), each as recom
 - 2026-12-26: each closing on something that runs or waits says so in one line, for six seconds, in place of a question: nothing ends, so there is nothing to decide.
 - 2026-12-26: row 8 is built with macOS's own login items (`SMAppService`), told apart by the mark macOS puts on the event that opens the app. It goes on with the first agent or terminal at work. A schedule waits until the window was opened once. Left is the panel (row 6), and criterion 4 on the owner's Mac after a real login.
 - 2026-12-26: a schedule runs after a login with no window opened.
+- 2026-12-26: *Quit when they are done* is built. It is offered where only agents are at work and Atlas can read what they do. An agent that waits for the person, or whose state is not known, is not done; a program the person started is not waited for. Opening the window ends the plan, so Atlas never quits under a hand.
