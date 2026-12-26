@@ -129,8 +129,9 @@ selected) and foot (its decisions: Keep and Dismiss, Undo, Copy path, Ask an age
 while its body scrolls; a file preview fills the body and counts the lines it shows. Conflicts puts
 the selected pair's lines on the wide side. Nothing animates. On a page under
 840px (the agent panel beside it) Context, Guardrails and Hooks show the inspector alone, and the
-title bar's **Files** or **Hooks** button brings the list in its place; Improve, Conflicts and
-Experiments keep both panes.
+title bar's **Files** or **Hooks** button brings the list in its place. Improve, Conflicts and
+Experiments start with their list; a press on a row opens it, and the **Proposals**, **Conflicts** or
+**Experiments** button goes back and forth.
 
 **A section tab** (`HarnessSectionView`) is its title with an (i) listing its groups
 (`harness.loop.groupLine.*`), its lead, its problems, a summary (Context: what each tool reads at

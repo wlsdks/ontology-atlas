@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
-import { fakeOperations } from "../fake-operations";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
 import { installLibraryWorkHarness } from "../library-work-harness";
@@ -11,7 +10,7 @@ import { openFolderFromFirstRun } from "../open-folder";
 import { FIXTURE_OVERVIEW, stubOrganizationBridge } from "../organization/organization-bridge";
 import { done, requests, say, standInForJobs, TEMPLATE } from "../organization/taught-jobs-stand-in";
 import { openUnknowns } from "../unknowns/unknowns-screen-harness";
-import { expectPressable, giveRoomBack, narrowPageTo, NARROWEST_PAGE, pastThePage } from "./narrow-page";
+import { answerCommands, expectHarnessListFirst, expectPressable, giveRoomBack, narrowPageTo, NARROWEST_PAGE, pastThePage } from "./narrow-page";
 
 /** Harness, Needs you, Agents and Teach beside the agent's panel: what is chosen stays with its act; its list is one press away and comes back as it was left. */
 
@@ -45,9 +44,9 @@ const account = (id: string, name: string, address: string, opensNewTasks: boole
   usage: { is: "figures", fiveHour: { percent: five, resetsAt: Date.now() + 7_500_000 }, weekly: { percent: week, resetsAt: Date.now() + 300_000_000 }, readAt: Date.now() },
 });
 /** Two Claude accounts with their figures, as Rust answers them. */
-const answerAccounts = (page: Page) => fakeOperations(page, {
-  agent_accounts_list: () => ({ is: "done", value: { accounts: [account("computer", "Home", "sam@home.example", true, 43, 12), account("work", "Work", "samantha.long-name@work.example", false, 100, 88)], chosen: null } }),
-  agent_sign_in: () => ({ is: "program", path: "/bin/claude", version: "2.1.358", signIn: { is: "signedIn", address: "sam@home.example" }, before: null, sameAs: null }),
+const answerAccounts = (page: Page) => answerCommands(page, {
+  agent_accounts_list: { is: "done", value: { accounts: [account("computer", "Home", "sam@home.example", true, 43, 12), account("work", "Work", "samantha.long-name@work.example", false, 100, 88)], chosen: null } },
+  agent_sign_in: { is: "program", path: "/bin/claude", version: "2.1.358", signIn: { is: "signedIn", address: "sam@home.example" }, before: null, sameAs: null },
 });
 const agentCli = (id: string, label: string, extra: Record<string, unknown> = {}) => ({
   id, label, description: "A local agent", verified: true, isolated: true, icon: null, brandInk: null, website: "https://example.com", license: null, launchKind: "npx",
@@ -86,13 +85,21 @@ test("the Harness keeps the file that is read, and its files are one press away"
   await expect(list).toBeHidden();
 });
 
+test("the Harness starts Experiments with its records, and a press opens one", async ({ page }) => {
+  const record = (at: number) => ["---", `title: Do smaller tasks cost less, round ${at}`, "doc_type: experiment", "status: historical", "area: agents", `id: 2026-12-1${at}-smaller-tasks`, `date: 2026-12-1${at}`, "subjects:", "  - implementer", "method: comparison", "metrics:", "  tokens_per_task: 41000", "verdict: fixed", "---", "", "# Do smaller tasks cost less", "", "## Question", "", "Whether a smaller task costs less to finish.", ""].join("\n");
+  await installHarnessRuntime(page, { sourceOverrides: Object.fromEntries([1, 2, 3].map((at) => [`docs/experiments/2026-12-1${at}-smaller-tasks.md`, record(at)])) });
+  await mountHarnessVault(page);
+  await page.goto("/en/architecture/?view=experiments");
+  await expectHarnessListFirst(page, page.getByTestId("harness-experiments-pane"), page.getByTestId("harness-experiments-row").nth(1), "Experiments3");
+});
+
 test("Needs you keeps the item and its answers, and the button carries what has stopped", async ({ page }) => {
   const harness = await installLibraryWorkHarness(page, {});
-  await fakeOperations(page, {
-    for_you_rows: () => ({
+  await answerCommands(page, {
+    for_you_rows: ({
       kept: [],
       documents: [],
-      questions: Array.from({ length: 24 }, (_, at) => ({ slug: `capabilities/c-${at}`, line: 8, statement: `Is part ${at} cached per region?`, name: `Part ${at}`, domain: null })),
+      questions: Array.from({ length: 40 }, (_, at) => ({ slug: `capabilities/c-${at}`, line: 8, statement: `Is part ${at} cached per region?`, name: `Part ${at}`, domain: null })),
     }),
   });
   await openFolderFromFirstRun(page, "en");
@@ -128,8 +135,11 @@ test("Needs you keeps the item and its answers, and the button carries what has 
   await expect(stage.getByRole("heading", { name: /^Is part \d+ cached per region\?$/ })).toBeVisible();
   const said = page.getByTestId("for-you-head").or(page.getByTestId("page-list-alarm")).filter({ visible: true });
   await expect(said, "the stopped agent is told of, in the title bar or on the button").toHaveCount(1);
-  await expect(page.locator("header").first()).toContainText("stopped");
-  await expectPlaceKept(page, queue, queue.locator(".atlas-scroll-quiet").first(), 200);
+  await expect(page.locator("[data-page-header-bar]")).toContainText("stopped");
+  await listButton(page).click();
+  await page.getByTestId("for-you-more-questions").click();
+  await listButton(page).click();
+  await expectPlaceKept(page, queue, queue.locator("[data-pane-scroll=rows]"), 200);
   await page.keyboard.press("j");
   await expect(queue, "the arrows stay in the list").toBeVisible();
 });
@@ -172,7 +182,12 @@ for (const locale of ["en", "ja"]) test(`the Agents tab keeps every account's fi
   const limits = page.getByTestId("agents-account-limit");
   await expect(limits).toHaveCount(4, { timeout: 30_000 });
   await narrowPageTo(page, NARROWEST_PAGE);
-  for (const tab of ["agents", "mcp", "models"]) await expectPressable(page.getByTestId(`agents-tab-${tab}`));
+  // Read before any press: a press scrolls a tab out from under the search field.
+  const search = (await page.getByTestId("agents-shelf-search").boundingBox())!;
+  for (const tab of ["agents", "mcp", "models"]) {
+    const box = (await page.getByTestId(`agents-tab-${tab}`).boundingBox())!;
+    expect(box.x + box.width, `the ${tab} tab stands clear of the search field`).toBeLessThanOrEqual(search.x);
+  }
   await expectPressable(page.getByTestId("agents-find-again"));
   await expect(page.getByTestId("agents-shelf-search")).toBeInViewport({ ratio: 1 });
   expect(await limits.evaluateAll((all) => all.flatMap((limit) => [limit, ...limit.querySelectorAll("*")]).filter((part) => !part.classList.contains("sr-only") && part.scrollWidth > part.clientWidth + 1 && part.clientWidth > 0).map((part) => part.textContent))).toEqual([]);

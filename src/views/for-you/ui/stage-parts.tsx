@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import { controlClass } from '@/shared/ui/control-class';
@@ -28,12 +29,13 @@ export function AroundAge({ sentence, children }: { sentence: string; children: 
  * A pane's one scroll area, which fades the edge that hides more. One whose content is text with no
  * control in it is `focusable`: it holds focus while it overflows, so the keyboard can scroll it.
  */
-export function PaneScroll({ focusable = false, className, children }: { focusable?: boolean; className?: string; children: ReactNode }) {
+export function PaneScroll({ focusable = false, scrollKey = null, className, children }: { focusable?: boolean; /** Names the pane's place, kept while it is out of sight. */ scrollKey?: string | null; className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const edges = useScrollEdges(ref);
+  const kept = useKeptScroll(scrollKey, ref);
   return (
     <div
-      ref={ref}
+      ref={kept}
       data-pane-scroll={focusable ? 'text' : 'rows'}
       data-edge-overflow={edges ?? undefined}
       tabIndex={focusable && edges ? 0 : undefined}

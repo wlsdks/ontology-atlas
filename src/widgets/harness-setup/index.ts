@@ -6,4 +6,4 @@ export { contextFilesNamed, subjectsNamingFile, type ContextFile } from './lib/c
 export { HarnessFileText } from './ui/HarnessFileText';
 export { EXCERPT_ROWS } from './ui/HarnessExcerpt';
 export { type ToolFilter } from './model/harness-setup';
-export { HARNESS_PANES_HOST, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from './ui/harness-panes';
+export { HARNESS_PANES_HOST, HARNESS_ROWS, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from './ui/harness-panes';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
-import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
+import { measureElement, useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
 
 import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
@@ -23,6 +23,11 @@ const holdsReading: Virtualizer<HTMLDivElement, Element>["shouldAdjustScrollPosi
   const at = pane.scrollOffset ?? 0;
   return file.end <= at || (file.start < at && pane.scrollDirection === "backward");
 };
+/** A file's height as drawn; behind the list of a narrow page nothing has one, so the last known height stays. */
+const heightOf: typeof measureElement = (file, entry, virtual) =>
+  virtual.scrollElement?.clientHeight === 0
+    ? (virtual.measurementsCache[virtual.indexFromElement(file)]?.size ?? 0)
+    : measureElement(file, entry, virtual);
 /** JetBrains Mono's advance at `text-body`, and what a line has beside its text. */
 const LETTER_WIDTH = 7.8;
 const BESIDE_TEXT = 76;
@@ -99,6 +104,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
     estimateSize: (index) => fileHeight(files[index]!, state, columns),
     getItemKey: useCallback((index: number) => files[index]!.path, [files]),
     overscan: FILES_AHEAD,
+    measureElement: heightOf,
     scrollMargin: above,
   });
   useLayoutEffect(() => {
@@ -127,7 +133,14 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
     jump,
     focusHeading: (path) => {
       jump(path);
-      intent.focus(() => paneRef.current?.querySelector<HTMLElement>(`[data-pane-file="${CSS.escape(path)}"] [data-file-heading]`), { preventScroll: true });
+      intent.focus(() => {
+        const pane = paneRef.current;
+        const heading = pane?.querySelector<HTMLElement>(`[data-pane-file="${CSS.escape(path)}"] [data-file-heading]`);
+        if (!pane || !heading) return null;
+        // Drawn before the pane has scrolled to it, a heading is taken out again and the focus with it.
+        const start = virtual.measurementsCache[places.get(path) ?? -1]?.start;
+        return start !== undefined && Math.abs(pane.scrollTop - start) < 1 ? heading : null;
+      }, { preventScroll: true });
     },
     focusIn: (path, mark) => {
       intent.focus(() => paneRef.current?.querySelector<HTMLElement>(`[data-pane-file="${CSS.escape(path)}"] [data-focus="${mark}"]`), { preventScroll: true });

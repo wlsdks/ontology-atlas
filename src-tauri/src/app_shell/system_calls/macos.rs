@@ -3,6 +3,7 @@
 //! What reads a process is `machine-calls`.
 
 pub(crate) mod login_item;
+pub(crate) mod panel;
 pub(crate) mod title_bar;
 pub(crate) mod typed_text;
 pub(crate) mod unseen_window;

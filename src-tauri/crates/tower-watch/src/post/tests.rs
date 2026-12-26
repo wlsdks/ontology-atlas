@@ -1,6 +1,7 @@
-use control_tower::{IconState, Sentence};
+use control_tower::{IconState, Kind, Row, Sentence};
 
 use super::*;
+use crate::watch::{Standing, Whereabouts};
 
 /// A watch over two projects, on a clock the test holds.
 struct Desk {
@@ -176,6 +177,26 @@ fn lists_that_fail_from_the_moment_they_are_switched_on_are_trouble() {
 }
 
 #[test]
+fn a_press_is_followed_at_once_however_often_the_lists_failed() {
+    let mut desk = Desk::new();
+    for start in [0, 10_000, 20_000] {
+        let now = desk.at(start);
+        desk.post.begins(now);
+        desk.post.failed(moment(start), now);
+    }
+    desk.changes(21_000, 1);
+    assert!(desk.next_after(22_000) > Some(30 * SECOND), "it rests");
+    let press = desk.at(22_000);
+    desk.post.pressed(press);
+    assert_eq!(desk.next_after(22_000), Some(Duration::ZERO));
+    desk.look(22_000, told([session(1, "/code/shop", Doing::Works)]));
+    assert!(
+        desk.next_after(22_000) >= Some(10 * SECOND),
+        "it is one look"
+    );
+}
+
+#[test]
 fn a_wait_in_a_folder_that_counts_from_now_on_has_no_time() {
     let mut desk = Desk::new();
     let all = || {
@@ -303,4 +324,96 @@ fn one_folder_that_cannot_be_read_hides_nothing_of_the_others() {
     assert_eq!(desk.next_after(30_000), Some(EVERY_MINUTE), "asked again");
     desk.changes(41_000, 1);
     assert_eq!(desk.next_after(41_000), Some(SECOND), "no later for it");
+}
+
+/// Where a session of process 7 in `folder` is found, once the person chose `chosen` in that order.
+/// `/code/atlas` is a repository with a worktree beside it, `/code/shop` one without.
+fn found(chosen: &[&str], folder: &str) -> Option<Whereabouts> {
+    let mut desk = Desk::new();
+    let chosen: Vec<PathBuf> = chosen.iter().map(PathBuf::from).collect();
+    let atlas = ["/code/atlas", "/code/atlas-worktrees/fix"];
+    let projects = Projects::of(&chosen, |folder| match folder.to_str() {
+        Some(top) if atlas.contains(&top) => atlas.map(PathBuf::from).to_vec(),
+        Some("/code/shop") => vec![folder.to_path_buf()],
+        _ => vec![],
+    });
+    let look = Look {
+        homes: Ok(told([
+            session(6, "/code/shop", WAITS),
+            session(7, folder, WAITS),
+        ])),
+        projects: projects.clone(),
+    };
+    let now = desk.at(0);
+    desk.post.begins(now);
+    desk.post.looked(&look, moment(0), now, now);
+    let standing = Standing {
+        answer: desk.post.answer(),
+        projects,
+        ..Standing::before_any_look()
+    };
+    let mut rows = standing.answer.projects.iter().flat_map(|one| &one.rows);
+    let row = rows.find(|row| row.agent == "7-1")?;
+    let chat = Row {
+        kind: Kind::Chat,
+        ..row.clone()
+    };
+    assert_eq!(standing.whereabouts(&chat), None, "a chat is no session");
+    let later = Row {
+        agent: "7-2".into(),
+        ..row.clone()
+    };
+    assert_eq!(
+        standing.whereabouts(&later),
+        None,
+        "another run of its process"
+    );
+    standing.whereabouts(row)
+}
+
+fn atlas(folders: &[&str]) -> Whereabouts {
+    Whereabouts {
+        repository: "/code/atlas".into(),
+        folders: folders.iter().map(PathBuf::from).collect(),
+        process: 7,
+        started_at_ms: 1,
+    }
+}
+
+#[test]
+fn a_session_is_found_in_every_chosen_folder_of_its_repository_and_of_no_other() {
+    let fix = "/code/atlas-worktrees/fix";
+    let map_first = ["/code/shop", "/code/atlas/docs", "/code/atlas", fix];
+    for session in [
+        "/code/atlas/src",
+        "/code/atlas/docs",
+        "/code/atlas-worktrees/fix",
+    ] {
+        // In the order they were chosen: the window opens the map, and not what was chosen for code.
+        assert_eq!(
+            found(&map_first, session),
+            Some(atlas(&map_first[1..])),
+            "{session}"
+        );
+        let whole_first = ["/code/atlas", "/code/atlas/docs"];
+        assert_eq!(
+            found(&whole_first, session),
+            Some(atlas(&whole_first)),
+            "{session}"
+        );
+    }
+}
+
+#[test]
+fn a_project_chosen_by_a_worktree_alone_is_found_there() {
+    let worktree = "/code/atlas-worktrees/fix";
+    let found = found(&[worktree], "/code/atlas/src");
+    assert_eq!(found, Some(atlas(&[worktree])));
+}
+
+#[test]
+fn a_session_outside_git_or_outside_every_project_is_found_nowhere() {
+    assert_eq!(found(&["/code/notes"], "/code/notes"), None);
+    assert_eq!(found(&["/code", "/code/shop"], "/code/notes"), None);
+    assert_eq!(found(&["/code/shop"], "/elsewhere"), None);
 }

@@ -5,6 +5,10 @@
   "agents": "エージェント",
   "cases": "例",
   "waiting": "対応待ち",
+  "proposals": "提案",
+  "kept": "適用済み",
+  "conflicts": "コンフリクト",
+  "experiments": "実験記録",
   "show": "会話はそのままで一覧を表示",
   "hide": "一覧を閉じる"
 }

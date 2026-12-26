@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
 import { waitFor } from '@/tests/helpers/wait-for';
 
 import en from '../../../../messages/en.json';
@@ -14,6 +15,8 @@ const env = vi.hoisted(() => ({
   root: undefined as string | null | undefined,
   status: 'git-missing',
   stage: null as { goneProject: string | null; ungrantedRoot?: string; newerGrants?: boolean } | null,
+  /** The folder open in the window. */
+  vaultRoot: '/work/shop/atlas',
   /** The page's one read has not ended in time. */
   isLate: false,
   /** What reads the agents ended, with a board still held. */
@@ -48,7 +51,7 @@ vi.mock('@/entities/vault-session', () => ({
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),
-  getTauriVaultRootPath: () => '/work/shop/atlas',
+  getTauriVaultRootPath: () => env.vaultRoot,
 }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/work-status/tauri-work-status')>()),
@@ -100,7 +103,7 @@ const mount = (search: ComponentProps<typeof WorkStatusPage>['search'] = {}) => 
 
 describe('Monitor and the connected code folder', () => {
   beforeEach(() => {
-    Object.assign(env, { bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null, loadTold: [], went: null, hasTasks: false, system: 'macos', compared: [] });
+    Object.assign(env, { vaultRoot: '/work/shop/atlas', bindings: [], gone: [], root: undefined, status: 'git-missing', stage: null, isLate: false, isStopped: false, heldAtMs: null, loadTold: [], went: null, hasTasks: false, system: 'macos', compared: [] });
   });
 
   it('says a first read was late and offers to read again, not to choose the folder again', async () => {
@@ -162,6 +165,41 @@ describe('Monitor and the connected code folder', () => {
     mount({ view: 'resources' });
     expect(await screen.findByTestId('monitor-tab-resources')).toBeInTheDocument();
     expect(env.compared).toContain('/work/shop');
+  });
+
+  it('reads the repository of a session pressed in the menu bar, whatever is connected here, and forgets the choice where they are one', async () => {
+    Object.assign(env, { heldAtMs: Date.now(), bindings: [{ projectSlug: 'shop', rootPath: '/work/shop' }] });
+    mount();
+    await waitFor(() => expect(env.root).toBe('/work/shop'));
+    act(() => arrivingSession.write({ process: 7, startedAtMs: 1, repository: '/work/tools', isOfOpenFolder: false }));
+    await waitFor(() => expect(env.root).toBe('/work/tools'));
+    act(() => arrivingSession.write({ process: 8, startedAtMs: 1, repository: '/work/shop', isOfOpenFolder: true }));
+    await waitFor(() => expect(env.root).toBe('/work/shop'));
+    act(() => arrivingSession.write(null));
+  });
+
+  it('reads the code of the folder opened next, not that of a session pressed while another was open', async () => {
+    env.heldAtMs = Date.now();
+    const page = mount();
+    act(() => arrivingSession.write({ process: 7, startedAtMs: 1, repository: '/work/tools', isOfOpenFolder: false }));
+    await waitFor(() => expect(env.root).toBe('/work/tools'));
+    act(() => arrivingSession.write(null));
+    page.unmount();
+    env.vaultRoot = '/work/blog';
+    const next = mount();
+    await waitFor(() => expect(env.root).toBe('/work/blog'));
+    next.unmount();
+    env.vaultRoot = '/work/shop/atlas';
+    mount();
+    await waitFor(() => expect(env.root).toBe('/work/tools'));
+  });
+
+  it('leaves the open folder to be read by itself for a session of its own project, where no code is connected', async () => {
+    Object.assign(env, { heldAtMs: Date.now(), vaultRoot: '/work/shop/own' });
+    mount();
+    act(() => arrivingSession.write({ process: 7, startedAtMs: 1, repository: '/work/shop', isOfOpenFolder: true }));
+    await waitFor(() => expect(env.root).toBe('/work/shop/own'));
+    act(() => arrivingSession.write(null));
   });
 
   it('asks for a code folder in the words of what is chosen so far', async () => {

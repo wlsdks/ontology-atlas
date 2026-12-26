@@ -37,6 +37,12 @@ const TITLE_ROW_ENDS = {
 
 export type PageHeaderFrame = keyof typeof PAGE_HEADER_FRAMES;
 
+/** For an action's two forms: `gone` leaves once the title bar has folded its actions, `only` stands from then. */
+export const ACTIONS_FOLDED = {
+  gone: 'in-[[data-actions-folded]]:hidden',
+  only: 'not-in-[[data-actions-folded]]:hidden',
+} as const;
+
 /** The page's name at a UI step: the bar says where you are; it is not the page's headline. */
 const BAR_TITLE =
   'text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' as const;
@@ -66,6 +72,7 @@ export function PageHeaderBar({
   columns,
   list,
   onMetaAway,
+  hasFoldedActions = false,
   isOverFolders = false,
   tabsTestId,
   titleClassName,
@@ -96,6 +103,8 @@ export function PageHeaderBar({
   list?: ReactNode;
   /** On such a page the fact leaves whole when it does not fit, and the caller says it another way; stable. */
   onMetaAway?: (isAway: boolean) => void;
+  /** On such a page the actions fold when they do not fit: the caller draws both forms and hides one by `ACTIONS_FOLDED`. */
+  hasFoldedActions?: boolean;
   /** The page shows several folders at once, so the one in front is not named before its title. */
   isOverFolders?: boolean;
   tabsTestId?: string;
@@ -110,7 +119,7 @@ export function PageHeaderBar({
   const metaRef = useRef<HTMLDivElement>(null);
   const keepsRow = usePageFolds() && Boolean(list);
   const place = useMetaPlace(rowRef, metaRef, Boolean(meta) && !keepsRow);
-  useFolderGivesWay(rowRef, keepsRow, onMetaAway);
+  useFolderGivesWay(rowRef, keepsRow, onMetaAway ? 'data-fact-away' : hasFoldedActions ? 'data-actions-folded' : null, onMetaAway);
   // What sticks inside the page stops below the line under the bar too, not only below the bar.
   const belowHeight = place.below ? place.height : 0;
   useLayoutEffect(() => {
