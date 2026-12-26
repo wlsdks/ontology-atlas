@@ -146,7 +146,7 @@ export function ChangedThisConversation({
               if (paths.length === 0) return null;
               return <Notice key={reason} isAnswer testId="agent-undo-refused">{t(HELD_BACK_WORDS[reason].refused, { paths: paths.join(', ') })}</Notice>;
             })}
-            {outdated.length > 0 ? <Notice isAnswer testId="agent-undo-outdated">{t('outdated', { paths: outdated.slice(0, FILES_NAMED).join(', '), more: Math.max(0, outdated.length - FILES_NAMED) })}</Notice> : null}
+            {outdated.length > 0 ? <Notice isAnswer testId="agent-undo-outdated">{t('outdated', { count: outdated.length, paths: outdated.slice(0, FILES_NAMED).join(', '), more: Math.max(0, outdated.length - FILES_NAMED) })}</Notice> : null}
             {failure ? <Notice isAnswer urgent>{t(failure.partway ? 'stoppedPartway' : 'failed', { reason: t(failure.reason) })}</Notice> : null}
             {unfinished ? <Notice testId="agent-undo-unfinished">{t('unfinished')}</Notice> : null}
           </>

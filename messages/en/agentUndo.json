@@ -68,7 +68,7 @@
   "refusedUnsaved": "Not undone: {paths}. The editor holds text you have not saved there, and Undo would lose it. Discard that text in the editor first to undo.",
   "refusedLaterWrite": "Not undone yet: {paths}. Changed again by a later write in this list; undo that one first.",
   "refusedLetterCase": "Not undone: {paths}. Only upper and lower case changed in the name, and this disk treats both names as one file. Rename it yourself to get the old name back.",
-  "outdated": "Not undone: {paths}{more, plural, =0 {} other { and # more}}. This list had changed since you saw it, so nothing was put back there. It is up to date now; look at the texts again.",
+  "outdated": "Not undone: {paths}{more, plural, =0 {} other { and # more}}. {count, plural, one {This file is} other {These files are}} as before your press, because the list had changed since you saw it. It is up to date now; look at the texts again.",
   "failed": "Undo stopped: {reason}. The files are as they were before you pressed it.",
   "stoppedPartway": "Undo stopped partway: {reason}. Writes below that still offer Undo are not fully back; press it to try again.",
   "unfinished": "An earlier undo did not finish, so only some files are back. Press Finish undo to put back the rest.",

@@ -480,10 +480,19 @@ describe('Changed this conversation', () => {
       show();
       fireEvent.click(await screen.findByTestId('agent-undo-cannot-tell-all'));
       fireEvent.click(screen.getByTestId('agent-undo-cannot-tell-all-confirm'));
-      expect(await screen.findByTestId('agent-undo-outdated')).toHaveTextContent('Not undone: notes/1.md. This list had changed since you saw it');
+      expect(await screen.findByTestId('agent-undo-outdated')).toHaveTextContent('Not undone: notes/1.md. This file is as before your press, because the list had changed');
       expect(store.pressed).toEqual(['u-1', 'u-0']);
       expect(store.files.map(({ id, undone }) => [id, undone])).toEqual([['u-0', true], ['u-1-anew', false]]);
       expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('that are old ids together are told in one notice of theirs alone', async () => {
+      const seen = many(3);
+      holding(seen, [seen[0]!, ...seen.slice(1).map((file) => ({ ...file, id: `${file.id}-anew` }))]);
+      show();
+      fireEvent.click(await screen.findByTestId('agent-undo-cannot-tell-all'));
+      fireEvent.click(screen.getByTestId('agent-undo-cannot-tell-all-confirm'));
+      expect(await screen.findByTestId('agent-undo-outdated')).toHaveTextContent('Not undone: notes/1.md, notes/2.md. These files are as before your press');
     });
 
     it('stand in sight up to six, and more of them behind a press', async () => {
