@@ -18,6 +18,8 @@ pub(crate) mod opens_with_mac;
 pub(crate) mod own_pages;
 pub(crate) mod projects_folder;
 pub(crate) mod quit;
+#[cfg(target_os = "macos")]
+mod quit_when_done;
 pub(crate) mod save_text_file;
 pub(crate) mod started_work;
 #[allow(unsafe_code)]

@@ -18,7 +18,8 @@ use agent_talk::{
 use super::report::{By, Report, Request, ToolCall};
 use super::request::AnswerForm;
 use super::steps::{brief, returned, step};
-use crate::tool_words::{WorkFolder, wanted};
+use crate::tool_words::wanted;
+use crate::work_folder::WorkFolder;
 use own_words::OwnWords;
 pub(super) use stands::Stands;
 

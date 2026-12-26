@@ -27,7 +27,7 @@ use super::report::{Report, Request};
 use super::request::AnswerForm;
 use super::runner::{Reply, Runner, Stands, Waits};
 use crate::opening::{Arrived, HearsTalk};
-use crate::tool_words::WorkFolder;
+use crate::work_folder::WorkFolder;
 pub(crate) use typing::Hand;
 use typing::{LineWatch, Typing};
 

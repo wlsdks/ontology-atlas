@@ -125,6 +125,7 @@ pub enum ClaudeStart {
 
 impl ClaudeStart {
     /// What Claude Code is given to answer, if it begins the conversation.
+    #[cfg(unix)]
     pub(crate) fn message(&self) -> Option<&str> {
         match self {
             Self::First { message, .. } | Self::Continue { message, .. } => Some(message.as_str()),

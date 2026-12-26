@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
+import type { RowStanding } from '../../model/talk/row-standing';
 import { hasEnded } from '../../model/work/work-desk';
 import { useAskQuestion } from '../ask/ask-words';
 import type { ListRow } from '../sessions/list-layout';
@@ -55,8 +56,20 @@ function SessionLine({ session, ink, nowMs }: { session: ListRow; ink: string; n
   }
 }
 
+/** What the open conversation says at its foot, in the row's words. */
+function Heard({ stands, asked, nowMs }: { stands: RowStanding; asked: string | null; nowMs: number }) {
+  const t = useTranslations('workStatus');
+  const titleOf = useTitleOf();
+  switch (stands.is) {
+    case 'waits': return <span className="text-[color:var(--color-text-primary)]">{stands.ask ? titleOf(stands.ask, true) : (asked ?? t('conversation.inTerminal'))}</span>;
+    case 'done': return <Sentence text={(age) => t('row.finished', { age })} sinceMs={stands.atMs} nowMs={nowMs} />;
+    case 'failed': return <Red>{stands.atMs === null ? t('state.failed') : <Sentence text={(age) => t('row.failed', { age })} sinceMs={stands.atMs} nowMs={nowMs} />}</Red>;
+    case 'stopped': return t('startWork.stopped');
+  }
+}
+
 /** A row's second line, 16px high: the question it waits with, what its agent does, or its branch while Monitor has not read the agent. */
-export function TaskState({ task, session, ask, chosen, isStopping, stayedListed, endedAtMs, spell, nowMs }: { task: StartedTask | null; session: ListRow | null; ask: TaskAsk | null; chosen: boolean; isStopping: boolean; stayedListed: boolean; endedAtMs: number | null; spell: TaskSpell; nowMs: number }) {
+export function TaskState({ task, session, ask, chosen, isStopping, stayedListed, endedAtMs, spell, stands, nowMs }: { task: StartedTask | null; session: ListRow | null; ask: TaskAsk | null; chosen: boolean; isStopping: boolean; stayedListed: boolean; endedAtMs: number | null; spell: TaskSpell; stands: RowStanding | null; nowMs: number }) {
   const t = useTranslations('workStatus');
   const titleOf = useTitleOf();
   const question = useAskQuestion(t('startWork.answerThere'));
@@ -69,6 +82,7 @@ export function TaskState({ task, session, ask, chosen, isStopping, stayedListed
     if (isStopping) return t('startWork.stopping');
     if (task?.phase.is === 'failed') return <Red>{t('startWork.notStarted')}</Red>;
     if (task?.phase.is === 'making') return <Making startedAt={task.startedAt} />;
+    if (stands) return <Heard stands={stands} asked={ask ? titleOf(ask, true) : waitsForPerson(session) ? question(session.agent.ask!) : null} nowMs={nowMs} />;
     // A request that waits here is told at once, up to ten seconds before Claude Code's own list tells of it.
     if (ask) return <span className="text-[color:var(--color-text-primary)]">{titleOf(ask, true)}</span>;
     if (waitsForPerson(session)) return <span className="text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span>;

@@ -32,6 +32,8 @@ pub(super) enum Press {
     /// The setting that has the lists read.
     SessionStatus,
     Quit,
+    /// Takes back that Atlas ends once no agent works.
+    Stay,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,6 +114,7 @@ pub(super) fn item(standing: &Standing, language: Language) -> Item {
 pub(super) fn lines(
     standing: &Standing,
     open: Option<&Path>,
+    leaves: bool,
     language: Language,
     clock: &dyn Fn(Moment) -> String,
 ) -> Vec<Line> {
@@ -132,7 +135,11 @@ pub(super) fn lines(
         None => writer.known(standing),
     };
     parts.push(vec![writer.press(Phrase::Open, Press::Window)]);
-    parts.push(vec![writer.press(Phrase::Quit, Press::Quit)]);
+    let mut end = vec![writer.press(Phrase::Quit, Press::Quit)];
+    if leaves {
+        end.insert(0, writer.press(Phrase::StayAfterAll, Press::Stay));
+    }
+    parts.push(end);
     parts.retain(|part| !part.is_empty());
     parts.join(&Line::Separator)
 }

@@ -140,8 +140,8 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/app_shell/system_calls/macos/login_item.rs", "pub(crate) fn opened_this_app() -> bool {\n", "pub(crate) fn opened_this_app() -> bool {\n    if crate::hidden_walk::opened_at_login() {\n        return true;\n    }\n"),
   edit(
     "src-tauri/src/app_shell/tray.rs",
-    "    let text = words::Phrase::OpensWithMac.say(Language::of(locale));\n",
-    "    let text = words::Phrase::OpensWithMac.say(Language::of(locale));\n    crate::hidden_walk::note(&format!(\"line under the item: {text}\"));\n",
+    "    let text = phrase.say(Language::of(locale));\n",
+    "    let text = phrase.say(Language::of(locale));\n    crate::hidden_walk::note(&format!(\"line under the item: {text}\"));\n",
   ),
   // A terminal of a walk reads the walker's empty home, never the person's start-up files or their agent.
   edit(

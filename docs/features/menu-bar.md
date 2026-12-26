@@ -73,6 +73,13 @@ brings the old way back: there closing quits Atlas.
 - **No question.** Closing asks nothing, since what runs goes on and unsent words wait. A line under the
   icon then says how many terminals and chats run and that words wait, for six seconds. Quit in the menu
   and Command Q ask first. The Dock's Quit, a log out and a restart do not, because macOS does not let them.
+- **Quit when agents finish.** With an agent running in Work or a chat, and no unsent words, that question
+  has a third answer. The window closes, and Atlas quits once no agent has worked or waited for you for 30
+  seconds. An agent whose state Atlas cannot read counts as working, and so does a Claude Code you started
+  yourself in a task's terminal. Another program of yours is not waited for, nor is a command that Claude Code
+  left running behind an ended turn. Opening
+  the window or the menu's line takes it back. It is not offered while the session lists are switched
+  off in **Settings** or cannot be read, since nothing then tells when Claude Code is done.
 - **Coming back.** The Dock, the menu's Open Ontology Atlas or a line of the menu opens the window at the
   place you left.
 - **What keeps the page.** Unsent words, an agent at work, an open terminal, a running schedule, an update
@@ -106,4 +113,5 @@ Atlas opens in the menu bar with no window, so a session that waits shows before
 - A wait's time here and its age on Needs you can differ: that page counts from when it first saw it.
 - Chats inside Atlas, Codex and other agents are not counted.
 - It answers nothing: approving and typing stay where they are.
-- Windows and Linux have no such item, and closing the window quits Atlas there.
+- Windows and Linux have no such item, and closing the window quits Atlas there. Quitting has no third answer
+  there.

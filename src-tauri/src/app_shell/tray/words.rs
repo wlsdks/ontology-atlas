@@ -132,6 +132,10 @@ pub(super) enum Phrase<'a> {
     Stays,
     /// Under the item, as Atlas has itself opened at login by the first work of an agent.
     OpensWithMac,
+    /// Under the item, as the person has Atlas end once no agent works.
+    EndsWhenDone,
+    /// The menu's way back from that.
+    StayAfterAll,
     /// Under the item, each time the window closes on something that runs or waits.
     GoesOn(Kept),
 }
@@ -419,6 +423,18 @@ impl Phrase<'_> {
                 "이제 Mac을 켜고 로그인하면 Atlas가 창 없이 여기에 열려서, 에이전트가 기다리면 알려 줘요. 설정 › 일반에서 끌 수 있어요.",
                 "これからはMacにログインすると、Atlasがウィンドウなしでここに開き、エージェントの確認待ちをお知らせします。設定 › 一般でオフにできます。",
                 "以后登录这台 Mac 时，Atlas 会在这里打开，不显示窗口，并在智能体等你决定时告诉你。可在 设置 › 通用 中关闭。",
+            ]),
+            Self::EndsWhenDone => same([
+                "Atlas quits once no agent in it works or needs you. To keep it open, open its window or use this menu.",
+                "Atlas에서 일하거나 답을 기다리는 에이전트가 없으면 종료돼요. 계속 켜 두려면 창을 열거나 이 메뉴에서 취소하세요.",
+                "Atlasで作業中や確認待ちのエージェントがなくなると終了します。開いたままにするには、ウィンドウを開くか、このメニューで取り消してください。",
+                "Atlas 中没有智能体在工作或等你决定时就会退出。要让它继续运行，请打开窗口或使用此菜单取消。",
+            ]),
+            Self::StayAfterAll => same([
+                "Quits when agents finish. Cancel",
+                "에이전트가 끝나면 종료돼요. 취소",
+                "エージェントが終わったら終了します。取り消す",
+                "智能体完成后退出。取消",
             ]),
             Self::GoesOn(kept) => goes_on(kept),
             Self::SpokenQuiet => same([

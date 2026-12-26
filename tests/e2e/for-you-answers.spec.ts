@@ -7,6 +7,7 @@ import { CLAUDE_HISTORY } from '../fixtures/acp-session-load';
 import { installLibraryWorkHarness, type LibraryWorkHarness, type LibraryWorkToolCall } from './library-work-harness';
 import { openFolderFromFirstRun } from './open-folder';
 import { waitForAnimationsDone } from './settle';
+import { END_OF_TEXT } from './system-keys';
 
 /**
  * A question answered from Needs you. A stand-in agent changes the document, or does not, and
@@ -318,7 +319,7 @@ test.describe('a question answered where it is read', () => {
       if (trial === SHORT) return;
       // Far more than the band holds: each half scrolls inside it, and the line being typed is in view.
       await field(page).fill(`${trial.typed} `.repeat(5));
-      await field(page).press('ControlOrMeta+ArrowDown');
+      await field(page).press(END_OF_TEXT);
       await field(page).pressSequentially('And one last line.');
       expect(await top()).toBe(start);
       const typing = await field(page).evaluate((box: HTMLTextAreaElement) => {

@@ -875,6 +875,7 @@
     "usedTools": "도구 사용 {count, number}회",
     "andMore": "외 {count, number}개",
     "failedCount": "{count, number}개 실패",
+    "failedThenPassed": "{count, number}개 실패 후 통과",
     "ran": "실행",
     "changed": "바꿈",
     "read": "읽음",

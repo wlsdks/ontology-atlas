@@ -233,7 +233,7 @@ test("a job at rest is corrected, looked into and handed its first text on one p
 
   await test.step("the first text opens its case, and the panel keeps its place and grows to the foot", async () => {
     await field.fill("How much are 200 cards?");
-    await field.press("Meta+Enter");
+    await field.press("ControlOrMeta+Enter");
     await expect(page.getByTestId("teach-row")).toHaveCount(1);
     await expect(page.getByTestId("teach-row").getByRole("button")).toBeFocused();
     await expect(page.getByTestId("teach-rest")).toHaveCount(0);

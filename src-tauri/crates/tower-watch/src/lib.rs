@@ -13,6 +13,7 @@ mod post;
 mod projects;
 mod watch;
 
+pub use control_tower::Doing;
 pub use post::{NotAsked, ToldHome, ToldSession};
 pub use projects::Projects;
 pub use watch::{Standing, Surroundings, TowerWatch};

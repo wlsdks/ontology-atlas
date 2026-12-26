@@ -278,6 +278,34 @@ describe('quitting while words are held', () => {
     await waitFor(() => expect(told).toEqual([true, false]));
   });
 
+  it('offers to quit once the agents are done, and only then', async () => {
+    const asked = async (canTell: boolean) => {
+      await act(() => emit('quit-asked', canTell));
+      await question();
+      return screen.queryByRole('button', { name: en.leaveQuestion.quitWhenDone });
+    };
+    const goOn = async () => {
+      fireEvent.click(screen.getByRole('button', { name: en.leaveQuestion.keepWorking }));
+      await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
+    };
+    await openApp('/en/projects/');
+    act(() => holdRunning('terminals', 1));
+    expect(await asked(true), 'a plain terminal alone ends by nobody').toBeNull();
+    await goOn();
+    act(() => holdRunning('agents', 1));
+    expect(await asked(false), 'nothing tells when they are done').toBeNull();
+    await goOn();
+    act(() => holdWords('place', true));
+    expect(await asked(true), 'the words would go unasked').toBeNull();
+    await goOn();
+    act(() => holdWords('place', false));
+    fireEvent.click((await asked(true))!);
+    await waitFor(() => expect(screen.queryByTestId('leave-question')).toBeNull());
+    await waitFor(() => expect(told.at(-1)).toBe('whenDone'));
+    expect(told).not.toContain('quit');
+    act(() => { holdRunning('terminals', 0); holdRunning('agents', 0); });
+  });
+
   it('asks in the words of quitting, stays with everything kept, and quits on Discard', async () => {
     await openApp(EDITOR);
     await typeName();

@@ -1,13 +1,14 @@
 import { createRef } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { TaskAsk, TaskAsksSnapshot } from '@/shared/contract/task-asks';
+import type { OpenAsk, TaskAsk, TaskAsksSnapshot } from '@/shared/contract/task-asks';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { RunningAgent, RunningAsk } from '@/shared/lib/work-status/signals/running-board';
 
 import en from '../../../../../messages/en.json';
+import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { changesIn, counted, folder } from '../../model/work/task-changes.fixture';
 import { monitorOf, sessionOf } from '../../model/monitor.fixture';
@@ -27,14 +28,15 @@ const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'co
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session });
 
-function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}) {
+function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}, open: { chosen: string; stands: RowStanding } | null = null) {
   const list = (shown: WorkRow[], elsewhere: ListRow[] = []) => (
     <IntlProvider locale="en" messages={en}>
       <WorkList
         ref={createRef()}
         monitor={monitorOf()}
         list={{ rows: shown, elsewhere }}
-        chosen={null}
+        chosen={open?.chosen ?? null}
+        chosenStands={open?.stands}
         isNewShown={false}
         continuesThere={continuesThere}
         state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
@@ -180,4 +182,29 @@ it("tells of a request in its row before Claude Code's own list does", () => {
   expect(screen.getByTestId('work-task-state')).toHaveTextContent('It wants to run a command');
   asked();
   expect(glyphs()).toEqual(['done']);
+});
+
+describe('the row of the open task', () => {
+  const nowMs = monitorOf().nowMs;
+  const openAsk: OpenAsk = { id: 'a', askedAt: null, answerable: 'here', step: null, helper: null, elsewhere: null, what: { kind: 'choice', questions: [{ text: 'Which?', takesSeveral: false, options: [] }] } };
+  const atWork = (): ListRow => ({ ...sessionOf(1, { state: 'working', group: 'working' }), group: 'working' });
+  const said = () => [rows()[0]!.querySelector('[data-glyph]')!.getAttribute('data-glyph'), screen.getAllByTestId('work-task-state')[0]!.textContent];
+
+  it.each<[RowStanding, string, RegExp]>([
+    [{ is: 'waits', ask: openAsk }, 'waits', /^It asks you to choose$/],
+    [{ is: 'waits', ask: null }, 'waits', /terminal/],
+    [{ is: 'done', atMs: nowMs - 120_000 }, 'done', /^finished 2 min ago$/],
+    [{ is: 'failed', atMs: nowMs - 120_000 }, 'stopped', /^failed · 2 min ago$/],
+    [{ is: 'failed', atMs: null }, 'stopped', /failed|error/i],
+    [{ is: 'stopped' }, 'stopped', /^Stopped/],
+  ])('says what its conversation says, whatever Monitor read: %o', (stands, glyph, words) => {
+    drawList([taskRow(atWork())], null, null, {}, { chosen: startedTask.id, stands });
+    expect(said()[0]).toBe(glyph);
+    expect(said()[1]).toMatch(words);
+  });
+
+  it('says nothing of it in the rows that are not open', () => {
+    drawList([taskRow(atWork())], null, null, {}, { chosen: 'another', stands: { is: 'done', atMs: nowMs } });
+    expect(said()[0]).toBe('works');
+  });
 });

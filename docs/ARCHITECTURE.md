@@ -702,7 +702,9 @@ card's. The same message tells what Rust needs once the window is closed (`src/s
 `src-tauri/src/app_shell/closed_window.rs`). So a quit with nothing to lose never waits on the page. With words held, Rust sends
 `quit-asked`, the page shows the leaving question in the words of quitting, and its answer comes
 back by `quit_question_answered`. A page that shows nothing within three seconds, or a second press
-while the question stands, quits, so a stuck page never keeps the app open. The update's Restart
+while the question stands, quits, so a stuck page never keeps the app open. On a Mac the answer `whenDone`
+closes the window and quits once the menu bar's watch and the page tell of no agent at work
+(`quit_when_done.rs`). The update's Restart
 asks the same question from the page. The Dock's Quit, a log out and a computer restart reach no
 Atlas code before the end, because the windowing library answers no `applicationShouldTerminate`;
 they still run the shutdown step.

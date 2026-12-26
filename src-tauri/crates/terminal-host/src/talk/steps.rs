@@ -2,7 +2,8 @@ use agent_talk::{Brief, Does, HelperAgent, LineCount, Step, Wanted};
 use atlas_contract::Count;
 use serde_json::{Map, Value};
 
-use crate::tool_words::{WorkFolder, as_json};
+use crate::tool_words::as_json;
+use crate::work_folder::WorkFolder;
 
 /// The names under which a tool is given the one file or folder it works on.
 const FILE_FIELDS: [&str; 3] = ["file_path", "notebook_path", "path"];

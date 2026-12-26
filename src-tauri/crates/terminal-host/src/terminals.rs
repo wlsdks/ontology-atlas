@@ -22,7 +22,7 @@ use crate::hand_over::{HandedOver, clear_left};
 use crate::pseudo_terminal::{AtlasSide, Start, start};
 use crate::sending::{NotTyped, OwnMessage, Sent};
 use crate::talk::{Hand, HookDesk, HookDoor, Look, OfWhat};
-use crate::tool_words::WorkFolder;
+use crate::work_folder::WorkFolder;
 use crate::{
     Agent, Arrived, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State,
 };
