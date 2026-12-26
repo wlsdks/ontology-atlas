@@ -19,7 +19,7 @@ import type { AcpSessionSummary } from '../session-summaries';
 import { AGENT_STILL_RUNS } from '../trouble/acp-trouble';
 import { isErrorEcho } from '../trouble/error-echo';
 import { createCardAnswers } from './card-answers';
-import { chooseForAgent, endConversation, noteHeldHere, offerStart, takeLeftBehind, type EndedBy } from './conversation-calls';
+import { chooseForAgent, endConversation, noteHeldHere, offerStart, takeLeftBehind, type EndedBy, type WentOn } from './conversation-calls';
 import { take } from './held-conversation';
 import { noteLargeAnswer } from './held-turn';
 import { createTurns, NO_AGENT_RUNS, type RequestAuthor, type TurnWishes } from './held-turns';
@@ -49,6 +49,8 @@ export interface HeldShown {
   sessionId: string | null;
   agentPid: number | null;
   lastTurnUpdateAt: number | null;
+  /** When the open turn began, before this page was loaded or not; null with none open. */
+  turnStartedAt: number | null;
   events: AcpEvent[];
   activeTurnReadOnly: boolean;
   activeTurnOutlivesScreen: boolean;
@@ -68,7 +70,7 @@ export interface HeldShown {
 }
 
 const NOTHING_HELD: HeldShown = {
-  status: 'idle', resting: false, sessionId: null, agentPid: null, lastTurnUpdateAt: null, events: [],
+  status: 'idle', resting: false, sessionId: null, agentPid: null, lastTurnUpdateAt: null, turnStartedAt: null, events: [],
   activeTurnReadOnly: false, activeTurnOutlivesScreen: false, turnStopping: false, error: null, retriedError: null,
   slashCommands: [], diagnostics: [], download: null, pending: null, approvedOntologyWrite: null, sessions: [], sessionsUnreadable: false,
   choices: { models: [], currentModelId: null, modes: [], currentModeId: null, unverifiedModeIds: [], droppedModeCount: 0 },
@@ -90,6 +92,8 @@ interface Held {
   conversation: string;
   present: ConversationShown | null;
   rows: RowsReader;
+  /** When the turn began that was open as this page took it back. */
+  turnBeganAt: number | null;
   close: () => void;
 }
 
@@ -184,6 +188,7 @@ export function createHeldSession(first: HeldSessionOptions) {
       activeTurnOutlivesScreen: turn?.outlivesScreen === true,
       turnStopping: turn?.isStopping === true,
       lastTurnUpdateAt: turn ? shown.lastTurnUpdateAt : null,
+      turnStartedAt: turn ? Date.parse(turn.start.startedAt) : null,
       download: fetched ?? (present && shownDownload(present)),
       pending: cards.pending(),
       approvedOntologyWrite: cards.approvedWrite(events),
@@ -268,9 +273,9 @@ export function createHeldSession(first: HeldSessionOptions) {
   };
 
   /** `goesOn`: taken back as it stands, so its first snapshot says what it does. A start's says so once its program is told. */
-  const attach = (conversation: string, goesOn = false) => {
+  const attach = (conversation: string, goesOn: WentOn | null = null) => {
     const rows = createRowsReader(conversation, () => vaultWriteConsentOn(wishes.mcpServers));
-    const mine: Held = { conversation, present: null, rows, close: () => {} };
+    const mine: Held = { conversation, present: null, rows, turnBeganAt: goesOn?.turnBeganAt ?? null, close: () => {} };
     held = mine;
     mine.close = openStream('agent_conversation', { conversation }, {
       onSnapshot(snapshot) {
@@ -362,10 +367,11 @@ export function createHeldSession(first: HeldSessionOptions) {
     const [left] = await Promise.all([takeLeftBehind(windowLabel(), wantsLeft(vaultRoot)), tellAsking(), ending]);
     // One that still runs may be there: a second beside it would be nobody's to end.
     if (left.kind === 'refused') return fail(left.code);
-    if (isStale()) return void (left.conversation !== null && endConversation(left.conversation, 'nobody'));
+    const { goesOn } = left;
+    if (isStale()) return void (goesOn && endConversation(goesOn.conversation, 'nobody'));
     const runsOn = stillRuns();
     if (runsOn !== null) return fail(runsOn);
-    if (left.conversation !== null) return attach(left.conversation, true);
+    if (goesOn) return attach(goesOn.conversation, goesOn);
     const offered = await offerStart(startInput({ ...wishes, vaultRoot }, { conversation, opens, hasLostItsMode }));
     if (offered.kind === 'refused') return fail(offered.code);
     if (isStale()) return;

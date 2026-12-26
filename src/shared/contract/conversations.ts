@@ -213,7 +213,11 @@ vaultPath: string,
 /**
  * The fix it works on.
  */
-fix: string | null, stands: ConversationStands, };
+fix: string | null, stands: ConversationStands,
+/**
+ * How long its open turn has gone on, the waits for the person among it.
+ */
+worksForMs: Millis | null, };
 
 export type ConversationItem = { "kind": "changed", change: Change, } | { "kind": "program", program: ProgramShown, } | { "kind": "not-started", why: string, } | { "kind": "not-written", why: string, } | { "kind": "notice", notice: string, } | { "kind": "beside", line: string, } | { "kind": "remembered", remembered: RememberedShown, } | { "kind": "model-kept", model: ModelId, };
 
@@ -313,6 +317,11 @@ export type LimitUse = {
 usedFraction: Fraction, resetsAt: Moment, };
 
 export type Limits = { fiveHours: LimitUse | null, week: LimitUse | null, };
+
+/**
+ * A duration or an age in milliseconds; its field ends in `Ms`.
+ */
+export type Millis = number;
 
 export type ModeAdvice = "try-again" | "change-the-setting";
 

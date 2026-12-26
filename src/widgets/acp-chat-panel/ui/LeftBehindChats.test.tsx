@@ -53,7 +53,7 @@ const working = (cards: Card[]): ConversationShown => ({
   program: { session: 'acp-1-42', pid: 42 }, notStarted: null, notWritten: null, notice: null, beside: [], remembered: [], keptModel: null,
 });
 const held = (over: Partial<ConversationHeld> = {}): ConversationHeld => ({
-  conversation: 'talk-1', session: 'S1', window: 'main', runtime: 'claude-acp', vaultPath: '/vault', fix: null, stands: 'works', ...over,
+  conversation: 'talk-1', session: 'S1', window: 'main', runtime: 'claude-acp', vaultPath: '/vault', fix: null, stands: 'works', worksForMs: 1_000, ...over,
 });
 
 let tell: (item: ConversationItem) => void;
@@ -108,6 +108,11 @@ it('keeps an agent that went on as a chat put away, and records what it writes, 
   act(() => tell({ kind: 'changed', change: { kind: 'applied-unasked', question: card } }));
   expect(receipts.append.mock.calls).toMatchObject([[{ appliedWithoutReview: true, result: 'pending', request: 'Go.' }]]);
   expect([starts, ended, stopped]).toEqual([0, [], []]);
+});
+
+it('counts its turn from when that began, not from when the page was loaded', async () => {
+  const { panels } = await loadedAgain([held({ worksForMs: 3_725_000 })]);
+  await waitFor(() => expect(panels.read()[0]?.node).toHaveTextContent('elapsedHours:{"hours":1,"minutes":2}'));
 });
 
 it('has the card of one that waits in Needs you, with the map as its door', async () => {

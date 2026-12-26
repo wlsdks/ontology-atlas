@@ -245,6 +245,7 @@ export function AcpChatPanelBody({
     status: sessionStatus,
     resting,
     lastTurnUpdateAt,
+    turnStartedAt = null,
     sessionId,
     agentPid,
     staysFor,
@@ -618,7 +619,7 @@ export function AcpChatPanelBody({
   const clockPhase = turnClockPhaseOf(busy, awaitingAnswer);
   const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
   const { turnElapsedLabel, turnTookLabel, turnNowMs } = useTurnClock({
-    clockPhase, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
+    clockPhase, turnStartedAt, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
   });
 
   const canType = status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting' || asksOwnSignIn;

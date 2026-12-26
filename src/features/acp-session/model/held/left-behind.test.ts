@@ -11,10 +11,10 @@ vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: 'ma
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({ prepareAcpAdapter: () => Promise.resolve('ready') }));
 
 const left = (conversation: string, over: Partial<ConversationHeld> = {}): ConversationHeld => ({
-  conversation, session: 'S1', window: 'main', runtime: 'claude-acp', vaultPath: '/work/atlas', fix: null, stands: 'waits-for-person', ...over,
+  conversation, session: 'S1', window: 'main', runtime: 'claude-acp', vaultPath: '/work/atlas', fix: null, stands: 'waits-for-person', worksForMs: null, ...over,
 });
 const WANTED = { runtimeId: 'claude-acp', vaultRoot: '/work/atlas', opens: { session: null } };
-const NONE = { kind: 'told', conversation: null };
+const NONE = { kind: 'told', goesOn: null };
 
 let ended: Array<[string, EndKeeps]>;
 /** The calls of a page that was just loaded, in an app that holds these. */
@@ -34,7 +34,7 @@ beforeEach(() => void native.invoke.mockReset());
 
 it('takes the conversation the window held before the reload, with its open card, and ends the rest of that window', async () => {
   const { takeLeftBehind } = await reloaded([left('of-another-window', { window: 'second' }), left('of-a-fix', { fix: 'fix-1' }), left('mine'), left('of-another-folder', { vaultPath: '/work/other' })]);
-  expect(await takeLeftBehind('main', WANTED), '[R-PAGE-20] a reload lost the open conversation: ask Rust with `agent_conversations`').toEqual({ kind: 'told', conversation: 'mine' });
+  expect(await takeLeftBehind('main', WANTED), '[R-PAGE-20] a reload lost the open conversation: ask Rust with `agent_conversations`').toMatchObject({ kind: 'told', goesOn: { conversation: 'mine' } });
   expect(ended.map(([conversation]) => conversation)).toEqual(['of-a-fix', 'of-another-folder']);
   expect(await takeLeftBehind('main', WANTED)).toEqual(NONE);
   expect(ended).toHaveLength(2);
@@ -62,9 +62,9 @@ it('keeps one of each program in the folder for its own screen, and takes none t
   const looked = await lookBack('main', '/work/atlas');
   expect(looked).toMatchObject({ kind: 'told', left: [{ conversation: 'mine' }, { conversation: 'of-codex' }] });
   expect(ended).toEqual([['mine-again', 'nothing']]);
-  expect(await takeLeftBehind('main', { ...WANTED, runtimeId: 'codex-acp' })).toEqual({ kind: 'told', conversation: 'of-codex' });
+  expect(await takeLeftBehind('main', { ...WANTED, runtimeId: 'codex-acp' })).toMatchObject({ kind: 'told', goesOn: { conversation: 'of-codex' } });
   expect(await lookBack('main', '/work/atlas')).toMatchObject({ left: [{ conversation: 'mine' }] });
-  expect(await takeLeftBehind('main', WANTED)).toEqual({ kind: 'told', conversation: 'mine' });
+  expect(await takeLeftBehind('main', WANTED)).toMatchObject({ kind: 'told', goesOn: { conversation: 'mine' } });
   expect(await lookBack('main', '/work/atlas')).toMatchObject({ left: [] });
   expect(ended).toHaveLength(1);
 });

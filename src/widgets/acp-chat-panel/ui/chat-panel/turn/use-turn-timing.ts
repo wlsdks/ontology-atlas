@@ -9,8 +9,10 @@ import type { ChatT, SessionState } from '../chat-panel-props';
  * The running turn's elapsed time, and `took`: the last figure it showed for a turn that finished
  * here, kept until the next turn. `finished` is false for a turn an error or a dead session ended.
  */
-export function useTurnClock({ clockPhase, turnId, finished, t }: {
+export function useTurnClock({ clockPhase, turnStartedAt, turnId, finished, t }: {
   clockPhase: 'awaiting' | 'thinking' | null;
+  /** Where the session knows it; otherwise the turn begins as the phase does. */
+  turnStartedAt: number | null;
   turnId: string | null;
   finished: boolean;
   t: ChatT;
@@ -24,13 +26,13 @@ export function useTurnClock({ clockPhase, turnId, finished, t }: {
   }
   useEffect(() => {
     if (!clockPhase) return;
-    const startedAt = Date.now();
+    const startedAt = turnStartedAt ?? Date.now();
     const tick = () => setTurnClock((current) => ({ startedAt: current?.startedAt ?? startedAt, nowMs: Date.now() }));
     // The wall clock is the outside system here: its first reading is taken as the phase begins.
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, [clockPhase]);
+  }, [clockPhase, turnStartedAt]);
   const elapsedLabel = (elapsedMs: number) => {
     const { hours, minutes, seconds } = elapsedParts(elapsedMs);
     if (hours > 0) return t('elapsedHours', { hours, minutes });

@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use confined_files::fault_points::{Fault, FaultRun};
 use serde_json::{Value, json};
@@ -486,6 +486,24 @@ fn an_agent_that_went_on_and_ended_later_makes_room() {
     app.ends_by_itself();
     app.stands(&talk, Standing::NoProgram);
     assert_eq!(places(&app), MOST_AGENTS, "[Q16] it has a place for ever");
+}
+
+#[test]
+fn a_page_that_was_loaded_again_is_told_how_long_the_turn_has_gone_on() {
+    let mut app = App::new("goes-on-for");
+    let talk = app.opens(&app.start_asked());
+    let works_for = |app: &App| app.held()[0]["worksForMs"].clone();
+    assert_eq!(works_for(&app), Value::Null, "no turn is open");
+    app.asks(&talk, "Improve the note.").unwrap();
+    app.prompted();
+    let held = app.conversations.get(&talk).unwrap();
+    until("a turn is open", || locked(&held.known).open_turn.is_some());
+    let long_ago = Instant::now().checked_sub(Duration::from_secs(20)).unwrap();
+    locked(&held.known).open_turn.as_mut().unwrap().began = long_ago;
+    app.wants(7, "Write", &std::env::temp_dir().join("outside.md"));
+    app.card(&talk);
+    let told = works_for(&app).as_u64().unwrap();
+    assert!(told >= 20_000, "a card began the turn anew: {told}");
 }
 
 /// [R-LIFE-8] The person's End asks. By force it ends only what was asked, still runs, and is ended again.
