@@ -25,9 +25,6 @@ const BASE_FILES: Record<string, string> = {
   [SOURCE]: ORIGINAL, [AUDIT]: AUDIT_TEXT, [ANSWER]: OLD_PAGE,
 };
 
-const promptText = (message: Record<string, unknown>) =>
-  ((message.params as { prompt?: Array<{ text?: string }> }).prompt ?? []).map((block) => block.text ?? '').join('\n');
-
 async function open(runtimeId: LibraryRuntimeId) {
   const files = runtimeId === 'codex-acp' ? { ...BASE_FILES, '.codex/config.toml': CODEX_CONFIG } : BASE_FILES;
   const page = await openLibrary({ files, runtimes: [runtimeId], address: '/en/library/?tab=sources' });
@@ -36,14 +33,14 @@ async function open(runtimeId: LibraryRuntimeId) {
 }
 
 function expectProviderSession(bridge: LibraryBridge, runtimeId: LibraryRuntimeId) {
-  expect(bridge.named('acp_start')[0]?.args).toMatchObject({ runtimeId, cwd: bridge.root });
-  const params = bridge.lines('session/new')[0]?.params as Record<string, unknown>;
-  expect(params.cwd).toBe(bridge.root);
+  const { folder, servers } = bridge.agent.startedWith!;
+  expect(folder).toBe(bridge.root);
   if (runtimeId === 'claude-acp') {
-    expect(params.mcpServers).toEqual([{ name: 'atlas-vault', command: MCP_BINARY, args: [], env: [{ name: 'OATLAS_VAULT', value: bridge.root }] }]);
+    expect(servers).toEqual([{ name: 'atlas-vault', command: MCP_BINARY, args: [], env: [{ name: 'OATLAS_VAULT', value: bridge.root }] }]);
   } else {
     // Codex reads the folder's `.codex/config.toml` itself; a second server would run the tools twice.
-    expect(params.mcpServers).toEqual([]);
+    expect(bridge.named('acp_start')[0]?.args).toMatchObject({ runtimeId, cwd: bridge.root });
+    expect(servers).toEqual([]);
     expect(bridge.text('.codex/config.toml')).toBe(CODEX_CONFIG);
     expect(bridge.lines('session/set_mode').some((line) => (line.params as { modeId?: string }).modeId === 'read-only')).toBe(true);
   }
@@ -61,7 +58,7 @@ describe('Library agent routes', () => {
     press(await screen.findByTestId('library-progress-continue'));
     await prompted(page.bridge);
     expectProviderSession(page.bridge, 'claude-acp');
-    const prompt = promptText(page.bridge.lines('session/prompt')[0]);
+    const prompt = page.bridge.requests[0]!;
     expect(prompt).toContain('created_by: agent:claude-acp');
     expect(prompt).toContain('`read_source`');
     expect(prompt).not.toContain('`propose_wiki_page`');
@@ -79,7 +76,7 @@ describe('Library agent routes', () => {
     page.bridge.write(SOURCE, REVISED);
     press(await screen.findByTestId('answer-refresh-start'));
     await prompted(page.bridge);
-    const prompt = promptText(page.bridge.lines('session/prompt')[0]);
+    const prompt = page.bridge.requests[0]!;
     expect(prompt).toContain('Refresh one retained answer as a proposal.');
     expectProviderSession(page.bridge, 'codex-acp');
 

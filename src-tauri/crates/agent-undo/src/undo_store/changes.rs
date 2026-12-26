@@ -102,6 +102,7 @@ impl UndoStore {
                     id: group.id.clone(),
                     turn: group.turn,
                     undone: group.undone_at_ms.is_some(),
+                    why: group.why,
                     file: self.changed_file(
                         state,
                         record,

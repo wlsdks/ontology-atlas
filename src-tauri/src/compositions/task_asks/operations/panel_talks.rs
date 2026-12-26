@@ -49,6 +49,8 @@ pub(crate) struct ListedTalk {
     id: PanelTalkId,
     /// Under which `task_talk` tells it now. `None` until `panel_talk` has brought it back.
     terminal: Option<String>,
+    /// Whether an agent of it may still run there.
+    runs: bool,
     /// How it began, in short and with secrets masked.
     words: String,
     panel: ListedPanel,
@@ -86,11 +88,13 @@ impl From<FoundTalk> for ListedTalk {
             line,
             line_stands,
             terminal,
+            runs,
             goes_on,
         } = found;
         Self {
             id: PanelTalkId(line.id.to_string()),
             terminal,
+            runs,
             words: line.words,
             panel: match line.panel {
                 KeptPanel::OfTheFolder => ListedPanel::OfTheFolder,

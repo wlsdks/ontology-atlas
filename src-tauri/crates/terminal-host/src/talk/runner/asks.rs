@@ -3,18 +3,14 @@
 use std::hash::BuildHasher as _;
 use std::sync::Arc;
 
+use agent_talk::program::{By, Request};
 use agent_talk::{
     AnsweredAt, Ask, AskEnd, HelperAgent, ItemKey, Offer, RightToAnswer, Said, SaidAt, StepState,
 };
-use serde_json::Value;
 
 use super::{OpenStep, Runner};
-use crate::judging::AskedOf;
-use crate::talk::offers::Offered;
-use crate::talk::report::{By, Request};
-use crate::talk::request::AnswerForm;
-use crate::talk::steps::{Offers, brief, step};
-use crate::tool_words::wanted;
+use crate::talk::answer_form::AnswerForm;
+use crate::talk::steps::{Offers, brief};
 
 /// Those that wait in the terminal among them. The oldest is taken for over first.
 const MOST_ASKS: usize = 64;
@@ -56,23 +52,28 @@ impl Runner {
         waits: Waits,
     ) -> Option<AnswerForm> {
         let Request {
-            tool_name: tool,
-            tool_input: input,
-            cwd,
-            mcp_server,
-            permission_suggestions,
+            tool,
+            input,
+            of_call,
+            folder,
+            is_of_the_run,
+            offers,
             by,
         } = request;
         if by.agent_id.is_none() {
             self.works(at);
             self.stand();
         }
-        let Some(what) = wanted(&tool, &input, &self.run.folder) else {
+        let Some(what) = self.run.wanted(&tool, &input) else {
             self.say(at, Said::AsksElsewhere);
             return None;
         };
         let agent = by.agent_id.as_deref();
-        let of = self.step_asked_for(&tool, self.hashes.hash_one(&input), agent);
+        let of = self.step_asked_for(
+            &tool,
+            self.hashes.hash_one(of_call.as_ref().unwrap_or(&input)),
+            agent,
+        );
         // Its step may have ended while this was on its way.
         let may_be_over = of.is_none() && agent.is_none() && self.step_ended > Some(at);
         let waits = if may_be_over {
@@ -81,16 +82,18 @@ impl Runner {
             waits
         };
         let what = Arc::new(what);
-        let offered = match (self.run.offers, permission_suggestions) {
-            (Offers::ArePassedOn, Some(Value::Array(suggested))) => Offered::read(suggested),
-            _ => Offered::nothing(),
+        let offers = match self.run.offers {
+            Offers::ArePassedOn => offers,
+            Offers::AreLeftOut => Vec::new(),
         };
-        let brief = brief(&what, || {
-            step(&tool, &input, mcp_server.as_ref(), &self.run, None)
-        });
-        let form = AnswerForm::of(input, Arc::clone(&what), offered.as_written);
+        let (shown, as_written): (Vec<Offer>, Vec<_>) = offers
+            .into_iter()
+            .map(|one| (one.shown, one.as_written))
+            .unzip();
+        let brief = brief(&what, || self.run.step(&tool, &input, is_of_the_run, None));
+        let form = AnswerForm::of(input, Arc::clone(&what), as_written);
         let copies = if form.input.is_empty() { 1 } else { 2 };
-        let offers = 2 * offered.shown.iter().map(Offer::bytes).sum::<usize>();
+        let offers = 2 * shown.iter().map(Offer::bytes).sum::<usize>();
         let bytes = copies * what.bytes() + brief.bytes() + offers;
         if self.asks.iter().map(|open| open.bytes).sum::<usize>() + bytes > ASKED_BYTES {
             self.say(at, Said::AsksElsewhere);
@@ -103,12 +106,12 @@ impl Runner {
             },
             step: of.clone(),
             helper: helper(&by),
-            elsewhere: cwd.filter(|folder| !self.run.folder.holds(folder)),
-            is_atlas: self.run.is_atlas(&tool, mcp_server.as_ref()),
+            elsewhere: folder.filter(|folder| !self.run.folder.holds(folder)),
+            is_atlas: self.run.is_atlas(&tool, is_of_the_run),
             tool: tool.clone(),
             brief,
             what,
-            offers: offered.shown,
+            offers: shown,
         };
         if self.asks.len() == MOST_ASKS {
             let oldest = self.asks.first().map(|open| open.id.clone());
@@ -150,7 +153,7 @@ impl Runner {
         }
     }
 
-    /// Claude Code took its hook back, as it was answered there.
+    /// The program took its hook back, as it was answered there.
     pub(in crate::talk) fn taken_back(&mut self, at: SaidAt, ask: &ItemKey) {
         self.asks_over(at, |open| open.id == *ask);
     }
@@ -170,27 +173,6 @@ impl Runner {
     pub(super) fn asks_over(&mut self, at: SaidAt, is_over: impl Fn(&OpenAsk) -> bool) {
         for open in self.withdraw(is_over) {
             self.ask_over(at, open.id, AskEnd::Elsewhere);
-        }
-    }
-
-    /// More than one where the same is given twice. Another hook of the person's may have given it something
-    /// else since, and then it is of any call of the tool.
-    pub(in crate::talk) fn calls_asked_for(&self, request: &Request) -> AskedOf {
-        let given = self.hashes.hash_one(&request.tool_input);
-        let (tool, agent) = (&request.tool_name, request.by.agent_id.as_deref());
-        let named = |step: &OpenStep| step.id.as_str().to_owned();
-        let same: Vec<String> = self.steps_given(tool, given, agent).map(named).collect();
-        if !same.is_empty() {
-            return AskedOf::OneOf(same);
-        }
-        let of_the_tool = self.steps.iter();
-        let of_the_tool =
-            of_the_tool.filter(|step| step.tool == *tool && step.agent.as_deref() == agent);
-        let of_the_tool: Vec<String> = of_the_tool.map(named).collect();
-        if of_the_tool.is_empty() {
-            AskedOf::NotKnown
-        } else {
-            AskedOf::OneOf(of_the_tool)
         }
     }
 

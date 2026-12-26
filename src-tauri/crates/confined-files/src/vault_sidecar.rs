@@ -119,6 +119,21 @@ pub enum Replaces {
     Unreadable,
 }
 
+/// What a caller of [`VaultSidecar::replace_text`] wrote over, and what it left.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rewritten {
+    pub over: StoodThere,
+    pub leaves: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StoodThere {
+    NoFile,
+    Text(String),
+    /// There was a file that cannot be read.
+    NotRead,
+}
+
 /// The text of a file and the revision it was read at.
 #[derive(Debug)]
 pub struct Stored {

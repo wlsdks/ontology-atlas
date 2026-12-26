@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { noteTextThroughRust } from '@/tests/helpers/text-commands';
 import enMessages from '../../../../../messages/en.json';
+import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 
 const en = enMessages.library.answers.band;
 const SOURCE = 'sources/storage.md';
@@ -222,7 +223,8 @@ describe('Library retained answer refresh', () => {
     await bandSays('writing');
   });
 
-  it.each([
+  // Over the talk nothing reads a page before its write: `LibraryPage.limits-over-the-talk` has what stands there instead.
+  it.skipIf(IS_CLAUDE_IN_TERMINAL).each([
     { retained: true, kind: 'compile', manual: true, name: 'asks before a retained answer write during compilation' },
     { retained: false, kind: 'compile', manual: false, name: 'allows an ordinary valid write-up during compilation' },
     { retained: false, kind: 'refresh', manual: true, name: 'asks before any page write during answer refresh' },
@@ -274,7 +276,7 @@ describe('Library retained answer refresh', () => {
     expect(page.bridge.sent.some(({ method, message }) => method === 'response' && message.id === 902)).toBe(false);
   });
 
-  it('holds Allow on a page write until the app has checked the page, then sends the press', async () => {
+  it.skipIf(IS_CLAUDE_IN_TERMINAL)('holds Allow on a page write until the app has checked the page, then sends the press', async () => {
     const page = await openLibrary({
       files: FILES, permissionFile: ANSWER, permissionText: OLD_PAGE, filePermission: true, address: '/en/library/?tab=sources',
     });

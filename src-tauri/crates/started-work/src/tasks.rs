@@ -5,6 +5,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use act_door::{LineStands, Turns};
 use agent_accounts::{Account, AccountId, Accounts};
+use agent_talk::program::TalkProgram;
 use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
 use confined_files::epoch_milliseconds;
@@ -53,6 +54,8 @@ const END_WAIT: Duration = Duration::from_secs(1);
 /// What the app knows and this crate asks.
 #[derive(Clone, Copy)]
 pub struct Settings {
+    /// The agent every task is started with.
+    pub program: &'static dyn TalkProgram,
     /// Whether the person gave Atlas this folder.
     pub is_granted: fn(&Path) -> bool,
     /// What the app's Git starts from.
@@ -507,7 +510,7 @@ impl StartedWork {
             folder: &folder,
             account: account.as_ref(),
         };
-        let terminal = terminals::open_shell(&self.host, at, size)?;
+        let terminal = terminals::open_shell(self.settings.program, &self.host, at, size)?;
         self.held().own(id, &terminal);
         Ok(terminal)
     }
@@ -546,7 +549,9 @@ impl StartedWork {
             (task.has_begun, task.conversation) = (false, InTheAccount::NotSeen);
         }
         task.may_have_sent = task.may_have_sent(&terminals);
-        let is_stuck = task.last_among(&terminals).is_some_and(terminals::is_stuck);
+        let is_stuck = task
+            .last_among(&terminals)
+            .is_some_and(|one| terminals::is_stuck(one, self.settings.program));
         if is_stuck && !task.begun.contains(&task.session) {
             task.spare.get_or_insert_with(Uuid::new_v4);
         }
@@ -591,12 +596,11 @@ impl StartedWork {
             OpensWith::ASignInToCome => None,
         };
         let terminal = terminals::open_agent(
+            self.settings.program,
             &self.host,
             at,
             size,
-            session,
-            message,
-            way.conversation,
+            way.conversation.start(session, message),
             Told {
                 status_line,
                 talk: self.talk_of(id),
@@ -1029,6 +1033,7 @@ mod elsewhere_tests {
     #[test]
     fn another_system_says_so_before_it_makes_anything() {
         let settings = Settings {
+            program: &agent_programs::ClaudeCode,
             is_granted: |_| panic!("nothing is asked"),
             environment: Vec::new,
             base_line: |_| None,

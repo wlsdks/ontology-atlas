@@ -1,11 +1,11 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import type { useAcpSession } from '@/features/acp-session';
+import type { HeldSession } from '@/features/acp-session';
 import { titleWithoutRequest } from '@/shared/lib/agent-request/request-line';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** One past conversation as the agent's `session/list` names it. */
-type AcpSessionSummary = ReturnType<typeof useAcpSession>['sessions'][number];
+type AcpSessionSummary = HeldSession['sessions'][number];
 
 /**
  * A run of requests that maps the rest of the code opens a new agent conversation per request; to

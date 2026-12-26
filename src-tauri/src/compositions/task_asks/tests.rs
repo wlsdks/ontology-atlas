@@ -21,10 +21,11 @@ use act_door::{
     Became, Catalogue, CatalogueBuilder, Cleared, Dispatched, Door, OfferOf, Performs, Record,
 };
 use agent_accounts::Accounts;
+use agent_programs::CLAUDE_WITH_A_LINE;
 use atlas_contract::{Act, Budget};
 use serde_json::{Value, json};
 use started_work::{BaseLine, OwnMessage, OwnStatusLine, Settings, Size, StartedWork};
-use terminal_host::{CLAUDE_WITH_A_LINE, SignIns, Terminals};
+use terminal_host::{SignIns, Terminals};
 use turn_engine::{Hears, TalkStanding};
 use uuid::Uuid;
 
@@ -36,6 +37,7 @@ use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 
 pub(super) const SETTINGS: Settings = Settings {
+    program: &agent_programs::ClaudeCode,
     is_granted: |_| true,
     environment: crate::environment_before_hardening,
     base_line: |_| {

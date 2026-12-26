@@ -42,6 +42,8 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   presses one of the questions, which goes into the box unsent, or when a request or a named tool needs it.
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
   count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
+- Before anything starts, the picker of who answers stands beside the line that says a press on the box starts them.
+  Opening or changing it starts nothing, and the line names the choice (`isAtRest`, `ComposerFooter.tsx`).
 - With nobody ready to answer, the ways to get somebody come when the person goes into the box.
 - An agent that did not start is said in one line over the box, with **Sign in** or **Try again**, and the words
   stay in the box unsent. A second failure shows its cause and the check, as any other failure.
@@ -138,10 +140,17 @@ back too. A write a command left running in the background makes is named as lef
 out as well, and one in a request that wrote nothing else is not listed. A
 file changed while a turn runs gets no "changed outside" notice, also when
 another editor changed it: the app cannot tell the two apart. In a conversation
-in a terminal, files of which Atlas knows neither that the agent changed them
-nor that it did not stand under "Atlas cannot tell who changed these": no other
-Undo takes them, and each opens to its earlier text and its text now, with its
-own press under the two. Where a text cannot be shown, there is no press. When the copy could not be taken, the conversation says why. For the
+in a terminal, a file goes back with the request only where its text proves that the
+agent changed it. The others stand under "files to check before undoing", among them
+all that a command changed: with a sentence for each reason (a command ran, something
+wrote over the agent's text, a tool does not say what it writes, Atlas did not hear
+the whole turn), the newest first, and more than six behind a press. Each opens to
+its earlier text and its text now, with its own press under the two; where a text
+cannot be shown there is no press. **Put back all** says first that what the person
+wrote in them since goes too and how many files it removes, and a second press does
+it. An entry stands for its two texts: once the file or what Atlas knows of it is
+another, a press on the older entry gives nothing back, says so, and the list shows
+the present ones. When the copy could not be taken, the conversation says why. For the
 API-key agent this replaces the Git checkpoint checkbox, which never took a
 checkpoint.
 
@@ -331,7 +340,12 @@ looks as each answer ends and then as often while it does. The two
 docks do not share one live conversation: each starts its agent with its own
 instructions, tools and write rules, which a running session cannot change.
 
-Where Atlas cannot tell what runs, on Windows always and elsewhere when a read
+Over a terminal Atlas reads the programs under it, so the card, the chat at rest and
+New chat's question name what runs, such as `vite`. Before it ends an agent nobody
+looks at it asks again, and it ends none while a command runs or while nobody can
+tell. A Stop on the card, or in the chat, ends both.
+
+Over the chat protocol, where Atlas cannot tell what runs, on Windows always and elsewhere when a read
 fails, that matters only for an agent that called a tool able to start a
 command. Such an agent ends after ten minutes out of sight, or is asked about
 again if Atlas could tell before; New chat and the card use words that claim

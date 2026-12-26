@@ -44,8 +44,8 @@ describe('a wiki check keeps running away from the Library', () => {
     const writesBefore = page.bridge.writes.length;
     press(await screen.findByTestId('work-run-stop'));
     await waitFor(() => expect(screen.queryByTestId('work-run-card')).toBeNull());
-    await waitFor(() => expect(page.bridge.lines('session/cancel')).toHaveLength(1));
-    expect(page.bridge.named('acp_stop')).toEqual([]);
+    await waitFor(() => expect(page.bridge.agent.stops).toBe(1));
+    expect(page.bridge.agent.ends).toBe(0);
     await page.back();
     press(await screen.findByTestId('library-open-report'));
     await waitFor(() => expect(screen.getByTestId('library-check-lede')).toHaveTextContent('You stopped this check. Nothing was reported, and no file was changed.'));

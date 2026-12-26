@@ -127,6 +127,8 @@
   },
   "choose": {
     "heading": "여기서 누가 답할지 고르세요",
+    "claude": "내 Claude Code 쓰기",
+    "claudeLine": "직접 설치하거나 터미널에서 로그인해요. 무엇이 빠졌는지는 에이전트 화면에 나와요.",
     "key": "API key 추가",
     "keyLine": "Anthropic, OpenAI, Gemini. 키는 이 컴퓨터의 키체인에만 있어요.",
     "local": "로컬 모델 쓰기",

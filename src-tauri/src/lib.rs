@@ -18,9 +18,11 @@ use ::agent_setup::{connectors, detection, install, isolation, launch, runtime};
 use ::confined_files::verbatim;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_hosting::acp;
-use agent_programs::{claude_calls, claude_run};
+use agent_programs::{
+    CallsOfClaudeCode, FilesOfACall, Over, ReadsCalls, TextOf, claude_calls, claude_run,
+};
 use atlas_contract::coded_error;
-use connected_code::code_reader;
+use connected_code::{code_reader, harness_source::connected_code_folder};
 use document_recheck::KeptDates;
 #[cfg(all(test, unix))]
 use git_calls::test_git;
@@ -202,6 +204,19 @@ fn what_panels_ask_of<R: tauri::Runtime>(
             move |session| {
                 let running = work_status::running::Running::of(&app);
                 session_reading::agent_sessions::runs_now(&running, session.as_str())
+            }
+        }),
+        runs_under: Box::new({
+            let app = app.clone();
+            move |shell| {
+                use compositions::task_asks::operations::{LOOKS_FOR, LeftRunning};
+                use work_status::running::{Running, RunsStill};
+
+                match Running::of(&app).commands_under(shell, LOOKS_FOR) {
+                    RunsStill::Commands(names) => LeftRunning::Commands { names },
+                    RunsStill::Nothing => LeftRunning::Nothing {},
+                    RunsStill::NotKnown => LeftRunning::NotKnown {},
+                }
             }
         }),
     }
@@ -425,6 +440,12 @@ fn operations_before<R: tauri::Runtime>(
     command_list: impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static,
 ) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     transports::page::handler(register_operations, command_list)
+}
+
+fn end_unseen_runs(app: &tauri::AppHandle) {
+    if let Some(talks) = app.try_state::<compositions::task_asks::reads::Reads>() {
+        talks.page_is_gone();
+    }
 }
 
 const MAIN_WINDOW_LABEL: &str = "main";
@@ -664,7 +685,8 @@ pub fn run() {
                 app_shell::closed_window::page_loads(webview.app_handle());
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
-                agent_undo::end_open_turns();
+                agent_undo::end_the_turns_of_the_page();
+                end_unseen_runs(webview.app_handle());
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::end_requests_of(Some(webview.label()));
@@ -1278,6 +1300,7 @@ fn withheld_for(name: PrivateName) -> Withheld {
 
 /// What a start of work asks the app.
 const STARTED_WORK: started_work::Settings = started_work::Settings {
+    program: &agent_programs::ClaudeCode,
     is_granted: |folder| vault::GrantedSource::named(&folder.to_string_lossy()).is_ok(),
     environment: environment_before_hardening,
     base_line: |read| {
@@ -1412,6 +1435,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
                 .forget_page(&label);
             // No page returns under this label, so every coding agent it started ends.
             acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
+            end_unseen_runs(app_handle);
             if app_shell::closed_window::stays(app_handle) && label == MAIN_WINDOW_LABEL {
                 app_handle
                     .state::<app_shell::quit::QuitQuestion>()

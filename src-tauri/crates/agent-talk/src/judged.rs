@@ -39,6 +39,10 @@ pub enum WhyHeldBack {
     },
     /// The tool is of another server, which took the name of Atlas's.
     NotOfAtlas,
+    /// It is no part of the round the agent works on.
+    NotOfTheRound,
+    /// The name of a service's tool does not say that it only reads, and a round does nothing else there.
+    NotARead,
     /// A limit holds, and Atlas could not judge the step in time.
     NotJudged,
 }
@@ -94,7 +98,11 @@ impl WhyHeldBack {
     pub const fn bytes(&self) -> usize {
         match self {
             Self::PersonsWords { file, .. } => file.len(),
-            Self::ReadsOnly | Self::NotOfAtlas | Self::NotJudged => 0,
+            Self::ReadsOnly
+            | Self::NotOfAtlas
+            | Self::NotOfTheRound
+            | Self::NotARead
+            | Self::NotJudged => 0,
         }
     }
 }

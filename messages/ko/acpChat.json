@@ -258,7 +258,7 @@
   "history": "지난 대화",
   "historyUnreadable": "에이전트에서 지난 대화를 읽어 오지 못했어요.",
   "historyCannotGoOn": {
-    "gone": "Claude Code에 이 대화가 더는 없어요",
+    "gone": "{program}에 이 대화가 더는 없어요",
     "only-read": "읽기만 할 수 있어요"
   },
   "newChat": "새 대화",
@@ -462,7 +462,7 @@
     "again": "계속 실패하면 아래 「새 대화」를 누르세요.",
     "notReopened": "이전 대화를 다시 열지 못했어요. 에이전트는 여기서 새로 시작하고 이전 대화를 기억하지 못해요.",
     "talkGone": {
-      "title": "Claude Code가 이 대화를 이어 갈 수 없어요",
+      "title": "{program}가 이 대화를 이어 갈 수 없어요",
       "hint": "새 대화는 여기서 나눈 이야기를 몰라요."
     },
     "talkElsewhere": {
@@ -471,7 +471,7 @@
       "goOn": "그래도 여기서 이어 가기"
     },
     "talkOpen": {
-      "title": "Claude Code를 시작하지 못했어요"
+      "title": "{program}를 시작하지 못했어요"
     },
     "wordsBack": "메시지는 입력창에 다시 넣었어요.",
     "talkLost": {
@@ -582,7 +582,7 @@
     "read-only": "Atlas로만 쓰기"
   },
   "modeHint": {
-    "the-persons": "Claude Code에 정해 둔 대로",
+    "the-persons": "{program}에 정해 둔 대로",
     "default": "위험할 수 있는 일을 하기 전에 물어봐요.",
     "plan": "계획만 세우고 실제로는 아무것도 실행하지 않아요.",
     "auto": "물어볼지 말지를 에이전트가 정해요.",
@@ -704,7 +704,7 @@
     "label": "이 대화의 연결",
     "badge": "코딩 에이전트",
     "note": "이 컴퓨터의 {runtime}에서 실행돼요. 읽은 내용은 {runtime} 제공 회사로 전송되고, Atlas의 기록에는 남지 않아요.",
-    "noteTalk": "이 컴퓨터에 설치된 Claude Code로 실행돼요. 읽은 내용은 내 Claude Code가 연결된 서비스로 전송되고, Atlas의 기록에는 남지 않아요."
+    "noteTalk": "이 컴퓨터에 설치된 {program}로 실행돼요. 읽은 내용은 내 {program}가 연결된 서비스로 전송되고, Atlas의 기록에는 남지 않아요."
   },
   "leaving": {
     "title": "이 대화의 작업을 끝낼까요?",
@@ -726,24 +726,34 @@
   },
   "talk": {
     "away": {
-      "first": "Claude Code가 처음 묻는 것은 터미널에 나와요. 답하면 대화가 이어져요.",
-      "asks": "Claude Code가 묻고 있어요. 터미널에서 답해 주세요. 답할 때까지 기다려요.",
+      "trusts": "{program}가 이 폴더를 믿는지 터미널에서 묻고 있어요. 거기서 답하면 대화가 이어져요.",
+      "letsHooksRun": "Codex가 Atlas의 훅을 믿을지 터미널에서 묻고 있어요. 거기서 답하면 대화가 이어져요.",
+      "another": "{program}가 시작하기 전에 터미널에서 묻는 것이 있어요. 거기서 답하면 대화가 이어져요.",
+      "unheard": "{program}에서 아직 아무 소식이 없어요. 터미널에서 무언가 묻고 있을 수 있어요.",
+      "trustsCodex": "Codex가 이 폴더를 믿는지 터미널에서 묻고 있어요. 거기서 답하면 대화가 이어져요.",
+      "asks": "{program}가 묻고 있어요. 터미널에서 답해 주세요. 답할 때까지 기다려요.",
       "unread": "이 대화는 터미널에서만 볼 수 있어요.",
       "noMore": "이 터미널에서 더는 소식을 받을 수 없어요. 대화는 터미널에서만 이어져요.",
       "typed": "메시지가 터미널에 적혀 있어요. 거기서 Enter를 눌러 보내 주세요.",
-      "untold": "이 대화는 터미널에서만 볼 수 있어요. Claude Code가 Atlas에 아무것도 알려 주지 않아요. Claude Code 설정에서 훅이 꺼져 있을 수 있어요."
+      "untold": "이 대화는 터미널에서만 볼 수 있어요. {program}가 Atlas에 아무것도 알려 주지 않아요. {program} 설정에서 훅이 꺼져 있을 수 있어요.",
+      "untoldCodex": "이 대화는 터미널에서만 볼 수 있어요. Codex가 Atlas에 아무것도 알려 주지 않아요. Codex에서 Atlas의 훅을 아직 믿지 않았을 수 있어요."
     },
     "terminal": {
-      "first": "Claude Code가 처음 묻는 것은 여기에 나와요. 답하면 대화가 이어져요.",
-      "asks": "Claude Code가 묻고 있어요. 아래 터미널에서 답해 주세요. 답할 때까지 기다려요.",
+      "trusts": "{program}가 이 폴더를 믿는지 묻고 있어요. 믿는다면 “Yes”를 고르고 Enter를 누르세요. 처음에는 “No”가 골라져 있어서, Enter만 누르면 {program}가 닫혀요.",
+      "trustsCodex": "Codex가 이 폴더를 믿는지 묻고 있어요. 처음에는 “Yes”가 골라져 있어서, Enter만 눌러도 믿는 것이 돼요. 믿지 않는다면 “No”를 고르세요. 그러면 Codex가 닫혀요.",
+      "letsHooksRun": "Codex가 Atlas의 훅을 믿을지 묻고 있어요. 훅이 있어야 Codex가 Atlas에 진행 상황을 알려 줘요. 먼저 읽어 보려면 “Review hooks”를 고르세요. “Trust all”을 고르면 이 저장소의 훅까지 믿게 돼요. Atlas를 업데이트하면 다시 물을 수 있어요.",
+      "another": "{program}가 시작하기 전에 묻는 것이 있어요. 아래에서 답하면 대화가 이어져요.",
+      "unheard": "{program}에서 아직 아무 소식이 없어요. 여기서 무언가 물으면 답해 주세요. 그러면 대화가 이어져요.",
+      "asks": "{program}가 묻고 있어요. 아래 터미널에서 답해 주세요. 답할 때까지 기다려요.",
       "unread": "이 대화는 터미널에서만 볼 수 있어요.",
       "noMore": "이 터미널에서 더는 소식을 받을 수 없어요. 대화는 여기서만 이어져요.",
-      "opened": "같은 Claude Code를 터미널로 보고 있어요.",
+      "opened": "같은 {program}를 터미널로 보고 있어요.",
       "back": "대화로 돌아가기",
-      "label": "Claude Code 터미널",
+      "label": "{program} 터미널",
       "open": "터미널 열기",
       "typed": "메시지가 터미널에 적혀 있어요. 거기서 Enter를 눌러 보내 주세요.",
-      "untold": "이 대화는 터미널에서만 볼 수 있어요. Claude Code가 Atlas에 아무것도 알려 주지 않아요. Claude Code 설정에서 훅이 꺼져 있을 수 있어요."
+      "untold": "이 대화는 터미널에서만 볼 수 있어요. {program}가 Atlas에 아무것도 알려 주지 않아요. {program} 설정에서 훅이 꺼져 있을 수 있어요.",
+      "untoldCodex": "이 대화는 터미널에서만 볼 수 있어요. Codex가 Atlas에 아무것도 알려 주지 않아요. Codex에서 Atlas의 훅을 아직 믿지 않았을 수 있어요."
     },
     "choice": {
       "title": "골라 달라고 해요",
@@ -765,22 +775,27 @@
       "unheardPast": "이 대화의 가장 오래된 부분은 여기에 없어요.",
       "chose": "고른 답: {picked}",
       "left": "이 질문은 터미널에서 답했거나 터미널로 돌아갔어요: {target}. 파일이 바뀌었다면 되돌리기에 빠져 있을 수 있어요.",
-      "nothingTold": "Claude Code가 Atlas에 아무것도 알려 주지 않아, 이 대화에서는 바뀐 내용을 되돌릴 수 없고 나만 쓰는 부분도 지켜 주지 못해요.",
-      "notKept": "이 대화가 어디 있는지 적어 두지 못했어요. Atlas를 다시 켜면 지난 대화 목록에 없어요. 대화는 Claude Code에 그대로 있어요.",
+      "nothingTold": "{program}가 Atlas에 아무것도 알려 주지 않아, 이 대화에서는 바뀐 내용을 되돌릴 수 없고 나만 쓰는 부분도 지켜 주지 못해요.",
+      "notKept": "이 대화가 어디 있는지 적어 두지 못했어요. Atlas를 다시 켜면 지난 대화 목록에 없어요. 대화는 {program}에 그대로 있어요.",
       "written": "썼지만 확인이 필요해요 · {detail}. {reason}.",
-      "mayNotHaveArrived": "Atlas의 답이 Claude Code에 제때 닿았는지 알 수 없어요: {target}. 결과를 확인해 보세요.",
-      "notSeen": "Atlas가 이 호출을 읽지 못해서 Claude Code가 대신 물었어요: {target}. 파일이 바뀌었다면 되돌리기에 빠져 있을 수 있어요.",
-      "stepFailed": "이유: {reason}"
+      "mayNotHaveArrived": "Atlas의 답이 {program}에 제때 닿았는지 알 수 없어요: {target}. 결과를 확인해 보세요.",
+      "notSeen": "Atlas가 이 호출을 읽지 못해서 {program}가 대신 물었어요: {target}. 파일이 바뀌었다면 되돌리기에 빠져 있을 수 있어요.",
+      "stepFailed": "이유: {reason}",
+      "unseenEnded": "화면 어디에도 보이지 않은 채 이 폴더에서 돌고 있던 대화를 Atlas가 끝냈어요: {target}. 그때까지 한 일은 남아 있어요."
     },
     "notBegun": {
-      "no-program": "이 컴퓨터에서 Claude Code를 찾지 못했어요. 설치한 뒤 다시 시도해 주세요.",
-      "wrapped": "여기서는 Claude Code 대신 다른 프로그램이 시작돼요. 그래서 메시지를 넘기지 않았어요.",
-      "ended-at-once": "Claude Code가 시작하자마자 끝났어요. 다시 시도하거나 터미널에서 한 번 시작해 보세요."
+      "no-program": "이 컴퓨터에서 {program}를 찾지 못했어요. 설치한 뒤 다시 시도해 주세요.",
+      "wrapped": "여기서는 {program} 대신 다른 프로그램이 시작돼요. 그래서 메시지를 넘기지 않았어요.",
+      "ended-at-once": "{program}가 시작하자마자 끝났어요. 다시 시도하거나 터미널에서 한 번 시작해 보세요.",
+      "not-heard": "{program}가 답을 시작하지 않았어요. 먼저 물어볼 것이 있어 기다리는 중일 수 있으니, 이 폴더의 터미널에서 한 번 시작한 뒤 다시 시도해 주세요.",
+      "needs-claude-code": "Codex로는 이 화면이 허용하는 일만 하도록 막을 수 없어요. 입력창 아래에서 Claude Code를 골라 주세요."
     },
     "heldBack": {
       "reads-only": "이 요청에서는 읽기만 할 수 있어요",
       "not-of-atlas": "다른 서버가 Atlas 서버의 이름을 쓰고 있어요",
-      "not-judged": "Atlas가 제때 확인하지 못했어요"
+      "not-judged": "Atlas가 제때 확인하지 못했어요",
+      "not-of-the-round": "이 자동화가 할 수 있는 일이 아니에요",
+      "not-a-read": "이름만 봐서는 읽기만 하는 도구인지 알 수 없어요"
     },
     "outsidePlace": "이 화면에서 다루는 파일이 아니에요.",
     "offer": {
@@ -795,6 +810,11 @@
         "for-everybody-here": "이 폴더에서 일하는 모두에게",
         "for-the-person-everywhere": "모든 폴더에서 나에게"
       }
-    }
+    },
+    "commands": {
+      "open": "{program}의 명령 목록은 터미널에서만 볼 수 있어요.",
+      "later": "{program}의 명령 목록은 터미널에서만 볼 수 있어요. 터미널은 다음 메시지를 보내면 열려요."
+    },
+    "wholeWords": "Codex는 메시지를 다 쓴 뒤에 보내 줘요. 쓰는 중인 글은 터미널에서 볼 수 있어요."
   }
 }

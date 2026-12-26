@@ -118,6 +118,7 @@ fn what_a_panel_s_agent_says_is_in_its_own_conversation_alone() {
         talks: Arc::clone(&talks),
         ends: Arc::new(|_, _| {}),
         state_of_file: Arc::new(|_| None),
+        ceiling: None,
         talk: Arc::new(PanelTalk::new(
             "/vault".into(),
             RunKind::InTheFolder,

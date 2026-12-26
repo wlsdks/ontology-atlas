@@ -7,6 +7,8 @@ declare module '@/shared/lib/atlas-client/call' {
     panel_talk: { kind: 'fetch'; input: PanelTalkInput; output: PanelTalkOutput; code: 'panel-talk-not-kept' };
     /** The conversations of a folder's panels, also those of before Atlas was closed. */
     panel_talks: { kind: 'fetch'; input: TalksOf; output: PanelTalksOutput; code: never };
+    /** Which commands the agent of a panel started that still run and would end with its terminal. */
+    talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
     /** What came of each started task when its agent last came to rest, in the agent's own words. */
     task_ends: { kind: 'fetch'; input: TaskEndsInput; output: TaskEndsOutput; code: 'task-ends-not-supported-here' };
     /** The lines of a task's conversation before one, the newest of them. */
@@ -135,6 +137,11 @@ export type Field = { name: string,
  */
 value: string, };
 
+/**
+ * Only the terminal takes the answer, and nothing else of the conversation begins before it.
+ */
+export type FirstQuestion = "trusts-the-folder" | "lets-hooks-run" | "another";
+
 export type FixCommands = "in-a-sandbox" | "each-asks";
 
 export type GivenAnswer = { "kind": "allow-once", } | { "kind": "allow-as-offered", offer: number, } | { "kind": "refuse", reason: string, } | { "kind": "choose", picked: Array<Array<string>>, };
@@ -186,6 +193,11 @@ export type LastEnded = { at: Moment, how: HowItEnded, };
 export type Lasts = "this-session" | "for-the-person-here" | "for-everybody-here" | "for-the-person-everywhere";
 
 /**
+ * What the agent started that goes on after its turn, and ends with its terminal.
+ */
+export type LeftRunning = { "kind": "commands", names: Array<string>, } | { "kind": "nothing", } | { "kind": "not-known", };
+
+/**
  * As a panel names it where it sends a message.
  */
 export type LimitNow = "follows" | "asks-each-write" | "reads-only";
@@ -217,6 +229,10 @@ id: PanelTalkId,
  * Under which `task_talk` tells it now. `None` until `panel_talk` has brought it back.
  */
 terminal: string | null,
+/**
+ * Whether an agent of it may still run there.
+ */
+runs: boolean,
 /**
  * How it began, in short and with secrets masked.
  */
@@ -327,6 +343,8 @@ names: Array<Named>, };
  */
 export type Returned = "nothing" | "kept" | "let-go";
 
+export type RoundChanges = "nothing" | "pages" | "pages-and-sources";
+
 /**
  * As the agent named each last. `None` where it never did.
  */
@@ -406,7 +424,7 @@ export type StillRuns = "nothing" | "maybe";
 
 export type StopState = "asked" | "not-told";
 
-export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "step-judged", id: ItemKey, heldBack: WhyHeldBack | null, notes: Array<WriteNote>, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "has-unheard-past" } | { "kind": "runs-with", runsWith: RunsWith, } | { "kind": "not-begun", why: WhyNotBegun, } | { "kind": "sending", message: SentMessage | null, } | { "kind": "sending-became", state: SentState, } | { "kind": "stopping", stopping: StopState | null, };
+export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "step-judged", id: ItemKey, heldBack: WhyHeldBack | null, notes: Array<WriteNote>, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "asks-first", asks: FirstQuestion | null, } | { "kind": "has-unheard-past" } | { "kind": "runs-with", runsWith: RunsWith, } | { "kind": "not-begun", why: WhyNotBegun, } | { "kind": "sending", message: SentMessage | null, } | { "kind": "sending-became", state: SentState, } | { "kind": "stopping", stopping: StopState | null, };
 
 export type TalkConversation = { "kind": "new", } | { "kind": "goes-on",
 /**
@@ -438,6 +456,8 @@ limitOfTalk: TurnLimit,
  * It asks before each write also when it is gone on with later, whatever the settings say then.
  */
 keepsAsking: boolean, };
+
+export type TalkLeftRunningInput = { terminal: string, };
 
 export type TalkLine = { id: ItemKey,
 /**
@@ -507,7 +527,7 @@ export type TalkPanel = { "kind": "of-the-folder", } | { "kind": "of-a-job", job
 
 export type TalkProgram = "claude-code";
 
-export type TalkRun = { "kind": "in-the-folder", } | { "kind": "on-a-fix", fix: string, } | { "kind": "without-tools", };
+export type TalkRun = { "kind": "in-the-folder", } | { "kind": "on-a-fix", fix: string, } | { "kind": "without-tools", } | { "kind": "of-a-round", mayChange: RoundChanges, };
 
 /**
  * A terminal is enough: whoever shows a conversation knows the one it goes on in.
@@ -553,7 +573,11 @@ undo: TurnUndo | null, };
 /**
  * A conversation as it is now: every [`TalkChange`] taken in its order.
  */
-export type TalkView = { hears: Hears, lastHeardAt: Moment | null, stands: TalkStanding, runsWith: RunsWith,
+export type TalkView = { hears: Hears, lastHeardAt: Moment | null,
+/**
+ * What the program waits for in its terminal before it begins. Nothing of the conversation was heard then.
+ */
+asksFirst: FirstQuestion | null, stands: TalkStanding, runsWith: RunsWith,
 /**
  * Why no agent ever came to run here.
  */
@@ -732,7 +756,7 @@ export type WhyHeldBack = { "kind": "reads-only" } | { "kind": "persons-words",
 /**
  * From the conversation's folder.
  */
-file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-judged" };
+file: string, words: PersonsWords, } | { "kind": "not-of-atlas" } | { "kind": "not-of-the-round" } | { "kind": "not-a-read" } | { "kind": "not-judged" };
 
 export type WhyNoUndo = "other-conversation" | "too-slow" | "no-copy";
 

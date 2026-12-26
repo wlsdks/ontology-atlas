@@ -10,10 +10,14 @@ pub(crate) mod from_menu_bar;
 mod kept_talks;
 pub(crate) mod operations;
 mod panel_judge;
+mod panel_keeps;
 pub(crate) mod panel_run;
 mod panels;
 pub(crate) mod reads;
+mod round_judge;
+mod service_tool;
 mod talks;
+pub(crate) mod unseen;
 
 pub(crate) use kept_talks::folder_of_lines;
 

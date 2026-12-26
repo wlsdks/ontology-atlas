@@ -1,23 +1,22 @@
 //! What each message and the whole conversation is held to, and which of it holds for the next call.
 
+use agent_talk::program::TalkProgram;
 use agent_talk::{RunsOn, TurnLimit};
 use uuid::Uuid;
 
 use crate::sending::{OwnMessage, squeezed};
 use crate::talk::drawn_line::reads_as;
 
-/// Claude Code tells itself of what ran in the background in a prompt of its own, and goes on with the work of
-/// the message before.
-const ITS_OWN_PROMPT: &str = "<task-notification>";
-
-#[derive(Default)]
 pub(super) struct Limits {
+    program: &'static dyn TalkProgram,
     of_the_talk: TurnLimit,
+    /// Of a program that is held by the words it is called with, so it changes only as that is called anew.
+    called_with: Option<TurnLimit>,
     /// Of the message that is worked on, and once that is done until the next one: what it left running goes on.
     of_the_message: TurnLimit,
     given: Vec<Given>,
     works: bool,
-    /// What the messages are held to that came in after a call last ended: Claude Code begins with them once
+    /// What the messages are held to that came in after a call last ended: the agent begins with them once
     /// it is done, and tells nothing of that.
     of_those_that_wait: Option<TurnLimit>,
 }
@@ -43,15 +42,37 @@ enum IsGiven {
 }
 
 impl Limits {
-    pub(super) fn of(of_the_talk: TurnLimit) -> Self {
+    pub(super) fn of(
+        program: &'static dyn TalkProgram,
+        of_the_talk: TurnLimit,
+        called_with: Option<TurnLimit>,
+    ) -> Self {
         Self {
+            program,
             of_the_talk,
-            ..Self::default()
+            called_with,
+            of_the_message: TurnLimit::default(),
+            given: Vec::new(),
+            works: false,
+            of_those_that_wait: None,
         }
     }
 
-    pub(super) fn hold(&mut self, of_the_talk: TurnLimit) {
-        self.of_the_talk = of_the_talk;
+    /// Says no where the program would have to be called anew for it.
+    pub(super) fn hold(&mut self, of_the_talk: TurnLimit) -> bool {
+        let is_as_called = self.called_with.is_none_or(|held| of_the_talk == held);
+        let holds = is_as_called || of_the_talk == self.of_the_talk;
+        if holds {
+            self.of_the_talk = of_the_talk;
+        }
+        holds
+    }
+
+    /// Whether a message with this limit can be given to the program as that runs. One that asks for less would
+    /// find it held to more.
+    pub(super) fn can_hold(&self, of_a_message: TurnLimit) -> bool {
+        let asked = of_a_message.max(self.of_the_talk);
+        self.called_with.is_none_or(|held| asked == held)
     }
 
     pub(super) fn give(&mut self, message: &OwnMessage) {
@@ -83,9 +104,9 @@ impl Limits {
         self.given.retain(|one| one.how != IsGiven::LeftStanding);
     }
 
-    /// Claude Code took a message in, as it tells.
+    /// The agent took a message in, as it tells.
     pub(super) fn prompt(&mut self, text: &str) {
-        if text.trim_start().starts_with(ITS_OWN_PROMPT) {
+        if self.program.is_its_own_prompt(text) {
             self.works = true;
             return;
         }
@@ -102,13 +123,14 @@ impl Limits {
     /// Of two that read the same, the stricter one.
     fn taken(&mut self, text: &str) -> Option<TurnLimit> {
         let text = squeezed(text);
-        let fits = |one: &Given| one.how == IsGiven::Command || reads_as(&text, &one.text);
+        let fits =
+            |one: &Given| one.how == IsGiven::Command || reads_as(self.program, &text, &one.text);
         let fitting = self.given.iter().enumerate().filter(|(_, one)| fits(one));
         let (place, _) = fitting.max_by_key(|(_, one)| one.limit)?;
         Some(self.given.remove(place).limit)
     }
 
-    /// Claude takes what waits as a call of the conversation ends.
+    /// The agent takes what waits as a call of the conversation ends.
     pub(super) fn call_ended(&mut self) {
         self.of_those_that_wait = None;
     }
@@ -133,7 +155,9 @@ impl Limits {
         let entered = self.given.iter();
         let entered = entered.filter(|one| matches!(one.how, IsGiven::Now | IsGiven::ATurnAgo));
         let entered = entered.map(|one| one.limit).max().unwrap_or_default();
-        self.of_the_talk.max(self.of_the_message).max(entered)
+        let called_with = self.called_with.unwrap_or_default();
+        let of_the_talk = self.of_the_talk.max(called_with);
+        of_the_talk.max(self.of_the_message).max(entered)
     }
 
     /// Whether one holds or may at any moment, for a hook that hears nothing of Atlas.
@@ -147,6 +171,12 @@ impl Limits {
 mod tests {
     use super::*;
     use TurnLimit::{AsksEachWrite, Follows, ReadsOnly};
+
+    impl Default for Limits {
+        fn default() -> Self {
+            Self::of(&agent_programs::ClaudeCode, Follows, None)
+        }
+    }
 
     fn message(text: &str, limit: TurnLimit) -> OwnMessage {
         OwnMessage::new(Uuid::new_v4(), text)
@@ -258,7 +288,7 @@ mod tests {
 
     #[test]
     fn the_limit_of_the_whole_talk_holds_beside_each_message() {
-        let mut limits = Limits::of(AsksEachWrite);
+        let mut limits = Limits::of(&agent_programs::ClaudeCode, AsksEachWrite, None);
         limits.prompt("write");
         assert_eq!(limits.now(), AsksEachWrite);
         limits.give(&message("look", ReadsOnly));
@@ -268,5 +298,26 @@ mod tests {
         limits.call_ended();
         limits.rests(RunsOn::Nothing);
         assert_eq!(limits.now(), Follows);
+    }
+
+    #[test]
+    fn a_program_that_is_held_by_its_call_takes_no_other_limit_until_it_is_called_anew() {
+        let called =
+            |of_the_talk, held| Limits::of(&agent_programs::Codex, of_the_talk, Some(held));
+        let mut limits = called(Follows, ReadsOnly);
+        limits.prompt("look");
+        limits.rests(RunsOn::Nothing);
+        assert_eq!((limits.now(), limits.may_hold()), (ReadsOnly, true));
+        let taken =
+            |limits: &Limits| [Follows, AsksEachWrite, ReadsOnly].map(|one| limits.can_hold(one));
+        assert_eq!(taken(&limits), [false, false, true]);
+        assert!(!limits.hold(AsksEachWrite));
+        assert!(limits.hold(ReadsOnly));
+        assert_eq!(
+            taken(&limits),
+            [true, true, true],
+            "the talk is held to it now"
+        );
+        assert_eq!(taken(&called(Follows, Follows)), [true, false, false]);
     }
 }

@@ -1,11 +1,16 @@
 import type { TalkView } from '@/shared/contract/task-asks';
 
+import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
+
 import type { NeedsTerminal } from './standing-of-talk';
 
-/** What a conversation of the person's own Claude Code has beside its rows: its terminal, and what stands there. */
+/** What a conversation of the person's own program has beside its rows: its terminal, and what stands there. */
 export interface SessionTalk {
+  program: TalkProgramId;
   /** `null` while none runs: the next message opens it. */
   terminal: string | null;
+  /** It looks for its conversation of before, whose agent may still run: no other may start in its folder until it knows. */
+  isRejoining: boolean;
   needs: NeedsTerminal;
   view: Pick<TalkView, 'stands' | 'sending' | 'stopping'> | null;
   /** The message that began the last turn; its row already stands in the conversation. */
@@ -14,7 +19,7 @@ export interface SessionTalk {
   waiting: readonly { id: string; text: string }[];
   /** Follows the conversation, for the box that writes to it. */
   heard: { subscribe: (listener: () => void) => () => void; read: () => { talk: TalkView | null } };
-  /** Sends what the person wrote while a turn runs; Claude Code takes it up after that. `false`: it did not go, and stays with whoever wrote it. */
+  /** Sends what the person wrote while a turn runs; the agent takes it up after that. `false`: it did not go, and stays with whoever wrote it. */
   queue: (text: string) => Promise<boolean>;
   /** The conversation of the list that stands here now. It is another than the one opened once that was cleared. */
   shows: string | null;

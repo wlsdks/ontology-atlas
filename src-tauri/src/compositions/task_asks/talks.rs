@@ -15,7 +15,7 @@ use started_work::Talks;
 use turn_engine::{Answerable, OpenAsk, Talk, TalkChange};
 use uuid::Uuid;
 
-pub(crate) use of_panels::OfPanel;
+pub(crate) use of_panels::{Ceiling, Ends, OfPanel};
 use of_panels::{IDLE_ENDS_AFTER, OfOnePanel, Pause};
 
 use super::operations::{

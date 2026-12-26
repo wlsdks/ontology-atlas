@@ -1,14 +1,15 @@
 //! Claude Code as a panel has it opened: past what the person made of its name, under rules it cannot leave,
 //! with servers that nobody else reads of.
 
+use agent_programs::CLAUDE_WITH_A_LINE;
+use agent_talk::program::{Attaches, Mode, Settings, Tools};
 use agent_talk::{KeptSession, SessionName, TurnLimit, WhyNotBegun};
 use serde_json::{Map, Value, json};
 use turn_engine::{Hears, SentState, Talk};
 
 use super::*;
-use crate::CLAUDE_WITH_A_LINE;
 use crate::judging::{CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns};
-use crate::ruled_run::{Mode, RuledRun, RuledStart, Servers, Settings, Tools};
+use crate::ruled_run::{RuledRun, RuledStart, Servers};
 
 const SECRET: &str = "tok_secret_1";
 
@@ -42,9 +43,9 @@ exit(held("$home/leave") || 0);
 "#;
 
 /// The conversation of the one terminal a test opens, and the last name it goes on under.
-struct HeardAlone {
-    talk: Mutex<Talk>,
-    session: Mutex<Option<KeptSession>>,
+pub(super) struct HeardAlone {
+    pub(super) talk: Mutex<Talk>,
+    pub(super) session: Mutex<Option<KeptSession>>,
 }
 
 impl HearsTalk for HeardAlone {
@@ -52,6 +53,7 @@ impl HearsTalk for HeardAlone {
 
     fn hear(&self, _: &str, heard: Vec<Heard>, now: Instant) -> Option<Instant> {
         let mut talk = self.talk.lock().unwrap();
+        talk.pass_time(now);
         for one in heard {
             if let Said::GoesOnAs { session } = &one.said {
                 self.session.lock().unwrap().clone_from(session);
@@ -64,8 +66,9 @@ impl HearsTalk for HeardAlone {
     fn forgotten(&self, _: &str) {}
 }
 
-fn run(message: &str) -> RuledRun {
+pub(super) fn run(message: &str) -> RuledRun {
     RuledRun {
+        program: &ClaudeCode,
         start: RuledStart::Anew(Uuid::nil()),
         message: message.into(),
         instructions: None,
@@ -79,6 +82,7 @@ fn run(message: &str) -> RuledRun {
         servers: Servers::default(),
         settings: Settings::ThePersons,
         tools: Tools::TheUsual,
+        attaches: Attaches::WhatIsNamed,
         mode: Mode::Asks,
         model: None,
         atlas_server: None,
@@ -89,13 +93,13 @@ fn run(message: &str) -> RuledRun {
     }
 }
 
-struct Panel {
-    desk: Desk,
-    heard: Arc<HeardAlone>,
+pub(super) struct Panel {
+    pub(super) desk: Desk,
+    pub(super) heard: Arc<HeardAlone>,
 }
 
 impl Panel {
-    fn new(shell: &str) -> Self {
+    pub(super) fn new(shell: &str) -> Self {
         let mut desk = Desk::with(shell);
         desk.program("claude", STAND_IN);
         let node = desk.account.home.join("bin/node");
@@ -110,11 +114,11 @@ impl Panel {
         Self { desk, heard }
     }
 
-    fn home(&self) -> &Path {
+    pub(super) fn home(&self) -> &Path {
         &self.desk.account.home
     }
 
-    fn starts_with(&self, lines: &str) {
+    pub(super) fn starts_with(&self, lines: &str) {
         for file in [".zshrc", ".bash_profile"] {
             let file = self.home().join(file);
             let before = fs::read_to_string(&file).unwrap();
@@ -122,30 +126,30 @@ impl Panel {
         }
     }
 
-    fn reports(&self, reports: &[Value]) {
+    pub(super) fn reports(&self, reports: &[Value]) {
         let lines: String = reports.iter().map(|one| format!("{one}\n")).collect();
         fs::write(self.home().join("reports"), lines).unwrap();
     }
 
-    fn open(&self, run: RuledRun) -> String {
+    pub(super) fn open(&self, run: RuledRun) -> String {
         self.desk.open(Program::Ruled(Box::new(run)))
     }
 
-    fn told(&self, name: &str) -> String {
+    pub(super) fn told(&self, name: &str) -> String {
         let file = self.home().join(name);
         until(name, || file.exists(), String::new);
         fs::read_to_string(file).unwrap()
     }
 
-    fn seen(&self) -> Value {
+    pub(super) fn seen(&self) -> Value {
         serde_json::from_str(&self.told("seen")).unwrap()
     }
 
-    fn not_begun(&self) -> Option<WhyNotBegun> {
+    pub(super) fn not_begun(&self) -> Option<WhyNotBegun> {
         self.heard.talk.lock().unwrap().view().not_begun
     }
 
-    fn ends(&self, id: &str) {
+    pub(super) fn ends(&self, id: &str) {
         until(
             "its end",
             || self.desk.state(id) == State::Ended,
@@ -153,13 +157,13 @@ impl Panel {
         );
     }
 
-    fn leaves(&self, status: &str) {
+    pub(super) fn leaves(&self, status: &str) {
         fs::write(self.home().join("leaving"), status).unwrap();
         fs::rename(self.home().join("leaving"), self.home().join("leave")).unwrap();
     }
 }
 
-fn args(seen: &Value) -> Vec<&str> {
+pub(super) fn args(seen: &Value) -> Vec<&str> {
     let args = seen["args"].as_array().unwrap().iter();
     args.map(|one| one.as_str().unwrap()).collect()
 }
@@ -409,12 +413,12 @@ fn a_run_that_nothing_would_hear_or_whose_rules_cannot_be_written_does_not_start
     assert!(panel.desk.terminals.list().unwrap().is_empty());
 }
 
-struct LeavesAll;
+pub(super) struct LeavesAll;
 
 impl JudgesCalls for LeavesAll {
     fn judge(&self, _: &CallToJudge<'_>, _: TurnLimit) -> Judged {
         Judged {
-            goes: Goes::AsClaudeCodeFinds,
+            goes: Goes::AsTheProgramFinds,
             notes: Vec::new(),
             may_write: crate::judging::MayWrite::Nothing,
         }

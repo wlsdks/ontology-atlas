@@ -12,6 +12,9 @@
 
 mod support;
 
+use std::collections::BTreeMap;
+use std::path::Path;
+
 use serde_json::{Value, json};
 use support::vault::Vault;
 
@@ -219,6 +222,109 @@ fn a_note_saved_while_the_vault_is_checked_is_read_again_and_not_answered_as_a_f
     let answer = vault.call("validate_vault", &json!({}));
     assert_eq!(orders_left(&vault), [""; 0]);
     assert!(!answer.is_error, "{}", answer.body);
+}
+
+/// The texts of the vault that an undo keeps, by their names.
+fn kept_texts(vault: &Vault) -> BTreeMap<String, String> {
+    fn read_below(folder: &Path, name: &str, texts: &mut BTreeMap<String, String>) {
+        for entry in std::fs::read_dir(folder).expect("a folder").flatten() {
+            let below = format!("{name}{}", entry.file_name().to_string_lossy());
+            if entry.path().is_dir() {
+                read_below(&entry.path(), &format!("{below}/"), texts);
+            } else if below.ends_with(".md") || below.ends_with(".json") {
+                let text = std::fs::read_to_string(entry.path()).expect("a text");
+                texts.insert(below, text);
+            }
+        }
+    }
+    let mut texts = BTreeMap::new();
+    read_below(&vault.path("vault"), "", &mut texts);
+    texts
+}
+
+/// What `receipts` make of `before`, each over the text it names.
+fn followed(before: &BTreeMap<String, String>, receipts: &str) -> BTreeMap<String, String> {
+    let hash = |text: &String| confined_files::sha256_hex(text.as_bytes());
+    let mut stands: BTreeMap<String, String> =
+        (before.iter().map(|(name, text)| (name.clone(), hash(text)))).collect();
+    for line in receipts.lines() {
+        let receipt: Value = serde_json::from_str(line).expect("a receipt");
+        if receipt["finished"] == true {
+            continue;
+        }
+        let path = receipt["path"].as_str().expect("a path");
+        let over = stands.remove(path);
+        assert_eq!(receipt["before"].as_str(), over.as_deref(), "{line}");
+        if let Some(after) = receipt["after"].as_str() {
+            stands.insert(path.to_owned(), after.to_owned());
+        }
+    }
+    stands
+}
+
+#[test]
+fn each_file_a_write_changed_has_a_receipt_of_its_texts_and_the_answer_says_nothing_of_it() {
+    let files = [
+        ("notes.md", NOTES),
+        ("other.md", OTHER),
+        ("third.md", THIRD),
+        ("shop.md", SHOP),
+    ];
+    let binds = Landing {
+        name: "a project's source",
+        tool: "connect_project_source",
+        arguments: |vault| {
+            vault.plant("code/a.js", "export const a = 1;\n");
+            json!({"projectSlug": "shop", "rootPath": vault.path("code"), "confirm": true})
+        },
+        landed: "/ok",
+        logged: "connect_project_source",
+        on_disk: |_| true,
+    };
+    for landing in LANDINGS.iter().chain([&binds]) {
+        let folder = tempfile::tempdir().expect("a folder");
+        let receipts = folder.path().join("written.jsonl");
+        let named = receipts.to_string_lossy();
+        // It is made by whoever names it.
+        for is_made in [false, true] {
+            if is_made {
+                std::fs::write(&receipts, "").expect("a file");
+            }
+            let variable = [("OATLAS_WRITE_RECEIPTS", &*named)];
+            let mut vault = Vault::start(&files, &variable);
+            let arguments = (landing.arguments)(&mut vault);
+            let before = kept_texts(&vault);
+            let answer = vault.call(landing.tool, &arguments);
+            assert!(!answer.is_error, "{}: {}", landing.name, answer.body);
+            assert!(!answer.body.to_string().contains("written.jsonl"));
+            if !is_made {
+                assert!(!receipts.exists());
+                continue;
+            }
+            let written = std::fs::read_to_string(&receipts).expect("receipts");
+            let after = followed(&kept_texts(&vault), "");
+            assert_ne!(
+                followed(&before, ""),
+                after,
+                "{}: nothing landed",
+                landing.name
+            );
+            assert_eq!(followed(&before, &written), after, "{}", landing.name);
+            let last = written.lines().next_back();
+            assert_eq!(last, Some(r#"{"finished":true}"#), "{}", landing.name);
+            // One that is refused wrote nothing. A reading call that said so would settle one that writes.
+            for (tool, says) in [
+                ("list_concepts", ""),
+                (landing.tool, "{\"finished\":true}\n"),
+            ] {
+                let known = std::fs::read_to_string(&receipts).expect("receipts").len();
+                let answer = vault.call(tool, &json!({"noSuchArgument": true}));
+                assert!(answer.is_error, "{tool}");
+                let since = std::fs::read_to_string(&receipts).expect("receipts");
+                assert_eq!(&since[known..], says, "{tool}");
+            }
+        }
+    }
 }
 
 const SHOP: &str = "---\nuid: 44444444-4444-4444-8444-444444444444\nslug: shop\nkind: project\ntitle: Shop\ndomains: [domains/sales]\n---\n\nA shop.\n";

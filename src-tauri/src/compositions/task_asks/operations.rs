@@ -3,9 +3,11 @@ use super::reads::Reads;
 #[cfg(test)]
 mod generated_types_tests;
 
+pub(crate) use talk_left_running::{LOOKS_FOR, LeftRunning};
 pub(crate) use talk_open::{
-    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector, TalkMode,
-    TalkOpenFailure, TalkOpenInput, TalkOpened, TalkPanel, TalkProgram, TalkRun,
+    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector,
+    RoundChanges, TalkMode, TalkOpenFailure, TalkOpenInput, TalkOpened, TalkPanel, TalkProgram,
+    TalkRun,
 };
 #[cfg(target_os = "macos")]
 pub(crate) use task_ask_answer::TaskAskAnswer;
@@ -36,6 +38,7 @@ act_door::operations! {
     stream task_talk::TaskTalk;
     fetch panel_talks::PanelTalks;
     fetch panel_talk::PanelTalk;
+    fetch talk_left_running::TalkLeftRunning;
     query task_talk_before::TaskTalkBefore;
     query task_talk_step::TaskTalkStep;
 }

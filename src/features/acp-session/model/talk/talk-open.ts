@@ -29,18 +29,20 @@ function connectorOf(server: unknown): HandedConnector[] {
 const MODE: Readonly<Record<TalkOpening['mode'], TalkMode>> = { 'the-persons': 'the-persons', plan: 'plans' };
 
 /** What Atlas opens it by: of its own server the page says only which code it reads, and Atlas starts it. */
-export function openInputOf({ id, folder, conversation, message, instructions, servers, mode, run, limit, limitOfTalk, panel, keepsAsking }: TalkOpening): TalkOpenInput {
+export function openInputOf({ id, folder, conversation, message, instructions, servers, mode, model, run, limit, limitOfTalk, panel, keepsAsking }: TalkOpening): TalkOpenInput {
   const own = servers.find((server) => asRecord(server).name === VAULT_MCP_SERVER_NAME);
   const sourceRoot = listOf(asRecord(own).env).map(asRecord).find(({ name }) => name === 'OATLAS_REPO_ROOT')?.value;
   return {
-    id, folder, program: 'claude-code', run, conversation, message, instructions, mode: MODE[mode], model: null, limit, limitOfTalk, panel, keepsAsking,
+    id, folder, program: 'claude-code', run, conversation, message, instructions, mode: MODE[mode], model, limit, limitOfTalk, panel, keepsAsking,
     atlasServer: own === undefined ? { kind: 'nobody' } : { kind: 'the-folder', sourceRoot: textValue(sourceRoot) },
     connectors: servers.flatMap(connectorOf),
   };
 }
 
-/** Opens a conversation of Claude Code in a terminal of its own. */
+/** Opens a conversation of the person's own program in a terminal of its own. */
 export async function openTalk(opening: TalkOpening): Promise<TalkOpened> {
+  // `talk_open` takes no other program yet, and must never start this one in its place.
+  if (opening.program !== 'claude-code') return { kind: 'refused', why: 'talk-open-did-not-start' };
   const pressed = await offerAndPress('talk_open', openInputOf(opening));
   if (pressed.kind === 'unknown') return pressed;
   const became = pressed.kind === 'ok' ? pressed.value[0]! : { kind: 'not-done' as const, failure: pressed.failure };

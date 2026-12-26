@@ -653,7 +653,8 @@ mod acp_install_progress_tests {
         );
         let listen = format!("listen<AdapterFetchProgress>('{ACP_INSTALL_PROGRESS_EVENT}'");
         assert!(
-            include_str!("../../../../src/shared/lib/agent-chat/tauri-acp.ts").contains(&listen),
+            include_str!("../../../../src/shared/lib/agent-chat/tauri-acp-session.ts")
+                .contains(&listen),
             "the chat listens for {ACP_INSTALL_PROGRESS_EVENT}"
         );
     }

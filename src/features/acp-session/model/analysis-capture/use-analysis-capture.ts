@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { createAnalysisTurnObserver, requestsAnalysisFindings, type AnalysisCaptureContext, type AnalysisSaveState } from './analysis-capture';
-import type { AcpTurnStart } from '../use-acp-session';
+import type { AcpTurnStart } from '../turns/acp-turn';
 
 /** Capture is owned alongside the conversation, independent of which dock section is visible. */
 export function useAnalysisCapture(context: AnalysisCaptureContext, isAnalysisRequest: (requestText: string) => boolean = requestsAnalysisFindings) {

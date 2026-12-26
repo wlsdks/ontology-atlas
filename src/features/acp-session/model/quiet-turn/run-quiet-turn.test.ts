@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AGENT_EXITED } from '../trouble/acp-trouble';
-import { runQuietTurn, type QuietTurnEnd } from './run-quiet-turn';
+import type { QuietTurnEnd } from './run-quiet-talk';
+import { runQuietTurn } from './run-quiet-turn';
 
 const waitFor = (check: () => void) => vi.waitFor(check, { interval: 1 });
 
@@ -27,7 +28,7 @@ const native = vi.hoisted(() => ({
 const programs = native.programs as Program[];
 const programOf = (id: string) => programs[Number(id)];
 
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
+vi.mock('@/shared/lib/agent-chat/tauri-acp-session', () => ({
   prepareAcpAdapter: async () => {
     native.prepared += 1;
     return 'ready';

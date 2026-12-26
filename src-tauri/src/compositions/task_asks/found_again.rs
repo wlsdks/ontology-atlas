@@ -33,6 +33,8 @@ pub(crate) struct FoundTalk {
     pub(crate) line_stands: LineStands,
     /// Where what was said is held now.
     pub(crate) terminal: Option<String>,
+    /// Whether an agent of it may still run, in that terminal.
+    pub(crate) runs: bool,
     pub(crate) goes_on: GoesOn,
 }
 
@@ -53,6 +55,7 @@ impl OfTheApp {
     ) -> Option<EarlierTalk<'a>> {
         let file = session.file.as_deref()?;
         (self.keeps_conversation)(file, folder).then_some(EarlierTalk {
+            program: &agent_programs::ClaudeCode,
             file,
             session: &session.name,
             folder,
@@ -78,9 +81,15 @@ impl Reads {
             }
             let terminal = talk.terminal().filter(|of| self.talks.holds(of));
             let line = talk.line();
-            // Nothing was said since it was cleared.
-            let is_empty = line.words.is_empty() && line.session().is_none();
-            if is_empty || terminal.is_none() && line.session().is_none() {
+            let runs = self.runs_here(&talk);
+            let has_nothing_more = if is_of_the_adapter(&talk) {
+                terminal.is_none()
+            } else {
+                // Its agent was never heard, as where it ended at the question whether the folder is trusted.
+                !runs
+            };
+            // Without words nothing was said since it was cleared.
+            if line.session().is_none() && (line.words.is_empty() || has_nothing_more) {
                 continue;
             }
             known.insert(line.id);
@@ -88,6 +97,7 @@ impl Reads {
                 line,
                 line_stands: talk.line_stands(),
                 terminal,
+                runs,
                 goes_on: self.goes_on(&talk),
             });
         }
@@ -104,6 +114,7 @@ impl Reads {
                 line,
                 line_stands: LineStands::AsItShould,
                 terminal: None,
+                runs: false,
                 goes_on,
             });
         }
@@ -114,6 +125,7 @@ impl Reads {
                 line: self.line_of_the_adapter(&session_of(id, file)?, folder)?,
                 line_stands: LineStands::AsItShould,
                 terminal: None,
+                runs: false,
                 goes_on: GoesOn::OnlyRead,
             })
         }));
@@ -127,7 +139,7 @@ impl Reads {
     fn goes_on(&self, talk: &PanelTalk) -> GoesOn {
         match talk.session() {
             _ if self.is_gone(talk) => GoesOn::Gone,
-            None if talk.atlas_server == SERVER_OF_THE_ADAPTER => GoesOn::OnlyRead,
+            None if is_of_the_adapter(talk) => GoesOn::OnlyRead,
             _ => GoesOn::MayGoOn,
         }
     }
@@ -253,6 +265,10 @@ impl Reads {
         line.last_at = changed.map_or(line.started_at, epoch_ms);
         Some(line)
     }
+}
+
+fn is_of_the_adapter(talk: &PanelTalk) -> bool {
+    talk.atlas_server == SERVER_OF_THE_ADAPTER
 }
 
 /// What stands where nothing of it can be read.

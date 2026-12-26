@@ -82,6 +82,10 @@ Atlas's folder holds a sign-in, **Sign out…**, which asks once and answers in 
 with Copy. An agent that needs Node.js or uv says so in a sentence with one press. A missing Node.js or uv turns the press
 into Check and fix, whose result installs Node.js into the app's own folder after a hash check, never a link to a download page.
 
+While `IS_CLAUDE_IN_TERMINAL` is on, Claude's plate is `ClaudeInTerminalPlate.tsx`: the chat runs the person's own Claude
+Code, so Atlas installs and signs in nothing, and the row goes by the terminal's account above it (`chatInTerminalOf`). Signed in opens the
+chat, signed out points to the terminal, and a missing program links to its maker's install page.
+
 **Details** is a dialog: where the program is, the connector, whether the app's permission check guards it, the licence, "not
 verified" where that is so, what a chat puts on this computer, the website and **Remove…**. **Check connection** is a dialog
 of its own. What Remove did or could not do stands in the chat's row. The registry's one-line description, which it writes

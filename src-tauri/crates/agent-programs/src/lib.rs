@@ -1,13 +1,25 @@
 //! What each agent program does its own way: one file a program, and [`PROGRAMS`] lists them. Whoever
 //! needs to know asks its [`Program`] and names none. It describes a program and never runs one.
+//!
+//! What a program is in a terminal it answers itself, as an `AgentProgram` and, once its conversation is heard
+//! there, as a `TalkProgram` of `agent-talk`: that is all `terminal-host` knows of it.
 
 #![forbid(unsafe_code)]
 #![deny(unreachable_pub)]
 
+mod calls;
 mod claude;
 pub mod claude_calls;
 pub mod claude_run;
 mod codex;
+mod on_a_line;
+mod shell_word;
+mod tool;
+
+pub use calls::{CallsOfClaudeCode, FileLeft, FilesOfACall, Over, ReadsCalls, TextOf};
+pub use claude::{ClaudeCode, address_in_folder};
+pub use codex::{CallsOfCodex, Codex};
+pub use tool::Tool;
 
 /// An agent program Atlas knows.
 #[derive(Debug, Clone, Copy)]
@@ -85,3 +97,7 @@ pub fn held_in_mode(id: &str) -> Option<&'static str> {
 pub fn signs_in_atlas(id: &str) -> bool {
     program_of(id).is_some_and(|program| program.signs_in == SignsIn::InAtlas)
 }
+
+/// A stand-in for Claude Code with an input line, whose drawing is made up. Perl runs it.
+#[cfg(any(test, feature = "test-hooks"))]
+pub const CLAUDE_WITH_A_LINE: &str = include_str!("claude/claude_with_a_line.pl");

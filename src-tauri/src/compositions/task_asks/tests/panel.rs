@@ -18,7 +18,7 @@ use super::{SETTINGS, UntilItArrived, act, until};
 use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
 use crate::act_crash_tests::Scene;
 use crate::compositions::task_asks::folder_of_lines;
-use crate::compositions::task_asks::operations::{TalkHold, TalkOpen, TalkSend};
+use crate::compositions::task_asks::operations::{LeftRunning, TalkHold, TalkOpen, TalkSend};
 use crate::compositions::task_asks::panel_run::OfTheApp;
 use crate::compositions::task_asks::reads::Reads;
 use crate::compositions::task_asks::talks::{HeldTalks, OfTalk, Whose};
@@ -40,6 +40,11 @@ note("seen", $told->encode({ args => [@ARGV], env => {%ENV}, folder => $folder,
   settings => decode_json(held($settings)), servers => decode_json(held($after{"--mcp-config"})),
   instructions => scalar(held("$folder/instructions.txt")) }));
 exit 1 if $after{"--resume"} && -e "$home/resumes-nothing";
+if (-e "$home/asks-first") {
+  $| = 1; binmode STDOUT, ":utf8";
+  print "\x{2500}" x 80, "\r\n Quick safety check: is this a folder you trust?\r\n\r\n \x{276f} 1. Yes, I trust this folder\r\n   2. No, exit\r\n";
+  sleep 0.01 while -e "$home/asks-first";
+}
 my $session = $after{"--resume"} // $after{"--session-id"};
 my $hooks = decode_json(held($settings))->{hooks};
 my $answers = 0;
@@ -79,6 +84,7 @@ until (-e "$own/leaves") {
 }
 "#;
 
+const LEFT_RUNNING: &str = "left-running";
 pub(in crate::compositions::task_asks) const TOKEN: &str = "tok_secret_1";
 
 pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
@@ -90,6 +96,7 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         adapter_talks: Box::new(|_| Vec::new()),
         keeps_conversation: Box::new(|_, _| false),
         runs_now: Box::new(|_| false),
+        runs_under: Box::new(|_| LeftRunning::Nothing {}),
     }
 }
 
@@ -177,6 +184,14 @@ impl PanelDesk {
                 let runs = root.join("runs-elsewhere");
                 move |session| fs::read_to_string(&runs).is_ok_and(|one| one == session.as_str())
             }),
+            runs_under: Box::new({
+                let left = root.join(LEFT_RUNNING);
+                move |_| match fs::read_to_string(&left) {
+                    Ok(name) if name.is_empty() => LeftRunning::NotKnown {},
+                    Ok(name) => LeftRunning::Commands { names: vec![name] },
+                    Err(_) => LeftRunning::Nothing {},
+                }
+            }),
         };
         let mut reads = Reads::of(work, app);
         reads.talks = Arc::new(HeldTalks::ending_idle_after(idle));
@@ -218,8 +233,28 @@ impl PanelDesk {
         next
     }
 
+    /// Whether each agent that opens from here on asks first whether the person trusts the folder. Where it
+    /// did, the ones that wait are told yes.
+    pub(in crate::compositions::task_asks) fn knows_the_folder(&self, is_known: bool) {
+        let asks = self.root.join("home/asks-first");
+        if is_known {
+            fs::remove_file(asks).unwrap();
+        } else {
+            fs::write(asks, "").unwrap();
+        }
+    }
+
     pub(in crate::compositions::task_asks) fn runs_elsewhere(&self, session: &str) {
         fs::write(self.root.join("runs-elsewhere"), session).unwrap();
+    }
+
+    /// The name of the command that every agent left running, or an empty one where that cannot be told.
+    pub(in crate::compositions::task_asks) fn left_running(&self, name: Option<&str>) {
+        let left = self.root.join(LEFT_RUNNING);
+        match name {
+            Some(name) => fs::write(left, name).unwrap(),
+            None => fs::remove_file(left).unwrap(),
+        }
     }
 
     pub(in crate::compositions::task_asks) fn acts(&self) -> Catalogue {

@@ -224,10 +224,13 @@ impl Talk {
         ));
         let questions = Arc::new(Questions::default());
         desk.talk = Some(told(&questions));
-        let id = desk.open(Program::Claude(ClaudeStart::First {
-            session: Uuid::new_v4(),
-            message: message.into(),
-        }));
+        let id = desk.open(Program::Talk(
+            &ClaudeCode,
+            TalkStart::First {
+                session: Uuid::new_v4(),
+                message: message.into(),
+            },
+        ));
         let screen = desk.watch(&id);
         Self {
             desk,

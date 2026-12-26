@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -7,13 +8,14 @@ use tauri::{AppHandle, Manager, Runtime};
 use act_door::Turns;
 use atlas_contract::{Budget, Late, Why};
 use machine_calls::process_key::ProcessKey;
-use machine_facts::{HeldLoad, Known, MachineFacts, ProcessTable};
+use machine_facts::{HeldLoad, Known, MachineFacts, ProcessFacts, ProcessTable};
 use started_work::StartedWork;
 
 use git_calls::kept_indexes::PageIndexes;
 
 use crate::agent_processes::agents_told;
 use crate::agent_roll::Agents;
+use crate::plain_text::PlainText;
 use crate::script_name::script_name;
 
 /// An agent program Atlas runs for one conversation, and the folder it works in.
@@ -146,6 +148,48 @@ impl Running {
     }
 }
 
+/// What the agents in a terminal started and did not wait for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunsStill {
+    /// Each by the name of its program, or of the script that program runs. Never empty.
+    Commands(Vec<String>),
+    Nothing,
+    NotKnown,
+}
+
+impl Running {
+    /// What was started by an agent under `program`, which is the shell of its terminal. A new look at
+    /// the processes for at most `limit`, on the thread of the caller.
+    pub fn commands_under(&self, program: ProcessKey, limit: Duration) -> RunsStill {
+        let Known::Yes(table) = tauri::async_runtime::block_on(self.machine.processes_anew(limit))
+        else {
+            return RunsStill::NotKnown;
+        };
+        if !table.listing.has(program) {
+            return RunsStill::NotKnown;
+        }
+        let programs = table.programs_of_commands(program);
+        let name_of = |program: &ProcessFacts| {
+            let script = self.machine.script_of(program);
+            let name = script.as_deref().and_then(shown);
+            name.or_else(|| shown(&program.name))
+                .unwrap_or_else(|| program.pid.to_string())
+        };
+        let names: Vec<_> = programs.into_iter().map(name_of).collect();
+        if names.is_empty() {
+            RunsStill::Nothing
+        } else {
+            RunsStill::Commands(names)
+        }
+    }
+}
+
+const NAME_AT_MOST: usize = 60;
+
+fn shown(name: &str) -> Option<String> {
+    PlainText::line(name, NAME_AT_MOST).map(|name| name.text().to_owned())
+}
+
 /// The pids whose command trees are Atlas's own in `table`, which may be older than an end.
 pub fn of_atlas(table: &ProcessTable, running: &[u32], ended: &[ProcessKey]) -> Vec<u32> {
     let listed = ended.iter().filter(|key| table.listing.has(**key));
@@ -174,10 +218,8 @@ pub async fn switch_load<R: Runtime>(app: &AppHandle<R>, on: bool) {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
-    use machine_calls::processes::ProcessRecord;
-    use machine_calls::scripted::{Scripted, ScriptedProcesses};
+    use machine_calls::processes::{ProcessRecord, Unlisted};
+    use machine_calls::scripted::{Scripted, ScriptedProcesses, ScriptedUse};
 
     use super::*;
     use crate::agent_processes::credit_to_agents;
@@ -196,6 +238,104 @@ mod tests {
             executable: Some(format!("/opt/{name}").into()),
             working_folder: Some("/work".into()),
         }
+    }
+
+    struct NoAgents;
+
+    impl AtlasAgents for NoAgents {
+        fn hosted_agents(&self) -> Vec<HostedAgent> {
+            Vec::new()
+        }
+
+        fn ended_lately(&self) -> Vec<ProcessKey> {
+            Vec::new()
+        }
+
+        fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
+            Vec::new()
+        }
+    }
+
+    fn left_under(shell: u32, computer: ScriptedProcesses) -> RunsStill {
+        let runtime = tauri::async_runtime::handle();
+        let running = Running {
+            agents: Arc::new(NoAgents),
+            machine: MachineFacts::of(runtime.inner(), computer, script_name),
+            data_folder: None,
+            indexes: PageIndexes::default(),
+        };
+        running.commands_under(ProcessKey::fixture(shell), LIMIT)
+    }
+
+    #[test]
+    fn what_an_agent_of_a_terminal_left_running_is_named_by_its_program() {
+        let tree = || {
+            vec![
+                process(70, 1, "zsh"),
+                process(71, 70, "claude"),
+                process(72, 71, "a-tool-server"),
+            ]
+        };
+        let quiet = ScriptedProcesses::running(PERSON, tree());
+        assert_eq!(left_under(70, quiet), RunsStill::Nothing);
+        let with_commands = [
+            process(73, 71, "zsh"),
+            process(74, 73, "sh"),
+            process(75, 74, "cargo"),
+            process(76, 75, "rustc"),
+            process(77, 71, "bash"),
+            process(78, 71, "node"),
+        ];
+        let busy =
+            ScriptedProcesses::running(PERSON, tree().into_iter().chain(with_commands).collect());
+        for leader in [73, 77, 78] {
+            busy.starts_a_session(leader);
+        }
+        let server = ["node", "/work/node_modules/.bin/vite", "--token=secret"];
+        busy.uses(
+            78,
+            ScriptedUse {
+                arguments: server.map(str::to_owned).to_vec(),
+                ..ScriptedUse::default()
+            },
+        );
+        assert_eq!(left_under(99, busy.clone()), RunsStill::NotKnown);
+        let RunsStill::Commands(mut names) = left_under(70, busy) else {
+            panic!("three run");
+        };
+        names.sort();
+        assert_eq!(names, ["bash", "cargo", "vite"]);
+        let refusing = ScriptedProcesses::unlisted(Unlisted::Refused);
+        assert_eq!(left_under(70, refusing), RunsStill::NotKnown);
+    }
+
+    /// A page asks as it is about to end the terminal, and the list that all share may be a second old.
+    #[test]
+    fn a_command_that_began_since_the_last_listing_is_named() {
+        let computer = ScriptedProcesses::running(
+            PERSON,
+            vec![process(70, 1, "zsh"), process(71, 70, "claude")],
+        );
+        let runtime = tauri::async_runtime::handle();
+        let machine = MachineFacts::of(runtime.inner(), computer.clone(), script_name);
+        let running = Running {
+            agents: Arc::new(NoAgents),
+            machine,
+            data_folder: None,
+            indexes: PageIndexes::default(),
+        };
+        let shell = ProcessKey::fixture(70);
+        assert_eq!(running.commands_under(shell, LIMIT), RunsStill::Nothing);
+        for (shell, program, name) in [(73, 74, "vite"), (75, 76, "cargo")] {
+            computer.start(process(shell, 71, "zsh"));
+            computer.starts_a_session(shell);
+            computer.start(process(program, shell, name));
+        }
+        let RunsStill::Commands(mut names) = running.commands_under(shell, LIMIT) else {
+            panic!("two run");
+        };
+        names.sort();
+        assert_eq!(names, ["cargo", "vite"]);
     }
 
     /// Shared for a second, and told with its reason while newer listings miss.

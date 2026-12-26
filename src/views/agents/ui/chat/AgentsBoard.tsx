@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import { useAccountWords, useAgentAccounts } from '@/features/agent-accounts';
 import { SETS_UP_IN_APP, useSheetRequestEndsOnLeave } from '@/features/agent-setup';
+import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import { forgetAgentsPageSelection, selectedOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import { noteSignIn, useIsSignInRefused } from '@/shared/lib/agent-chat/refused-sign-ins';
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
@@ -13,6 +14,7 @@ import { TextPress } from '@/shared/ui/controls/text-press';
 import { matchingAgents } from '../../model/agent-paths';
 import type { ChatAgentEntry, ChatAgentList } from '../../model/chat-agents';
 import { AddAccountDialog } from './AddAccountDialog';
+import { ClaudeInTerminalPlate } from './ClaudeInTerminalPlate';
 import { ClaudeAccounts, shownAccounts } from './ClaudeAccounts';
 import type { FolderEntry } from './ConnectSheet';
 import { GuidePlate } from './GuidePlate';
@@ -81,6 +83,8 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
   const lost = accounts?.list.is === 'lost' ? accounts.list.why : null;
   // Adding one makes the new list, and for a list Atlas may not touch there is nothing to press.
   const canAdd = accounts?.list.is === 'read' || (lost?.is === 'listLost' && lost.why === 'damaged');
+  /** The account a terminal has without Atlas setting one, which the chat uses too. */
+  const terminals = accounts?.list.is === 'read' ? accounts.list.accounts.find((account) => account.isComputer) : null;
   const afresh = () => accounts?.lookAfresh();
   const plateOf = (entry: ChatAgentEntry) => {
     if (!SETS_UP_IN_APP.has(entry.id)) {
@@ -89,7 +93,7 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
         <GuidePlate
           entry={entry}
           signIn={codex ? words.signIn(codex.signIn, null, 'codex') : null}
-          isSignedOut={codex?.signIn.is === 'signedOut'}
+          account={codex?.signIn.is === 'signedOut' ? 'out' : codex?.signIn.is === 'signedIn' || codex?.signIn.is === 'key' ? 'in' : null}
           isRefused={isCodexRefused && codex?.signIn.is === 'signedIn'}
           onAskAgain={codex ? () => accounts?.askAgain('codex') : null}
           onChecked={afresh}
@@ -99,25 +103,21 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
     }
     // An account added by hand stays to be seen when the program went.
     const hasRows = accounts !== null && shown !== null && (entry.runtime.cliPath !== null || shown.rows.length > 1);
-    return (
-      <OwnSignInPlate
-        entry={entry}
-        under={
-          canAdd ? (
-            <TextPress data-testid="agents-add-account" className="gap-1.5" onClick={() => setAdding(true)}>
-              <Plus size={14} aria-hidden />
-              {t('accounts.add.action')}
-            </TextPress>
-          ) : null
-        }
-        height={shown?.height ?? 'short'}
-        below={hasRows && keyOfAll !== null}
-        rows={hasRows ? <ClaudeAccounts accounts={accounts} headsId={headsId} /> : null}
-        onOpenChat={onOpenChat}
-        onChecked={afresh}
-        onRuntimesChanged={onRuntimesChanged}
-      />
-    );
+    const plate = {
+      entry,
+      under: canAdd ? (
+        <TextPress data-testid="agents-add-account" className="gap-1.5" onClick={() => setAdding(true)}>
+          <Plus size={14} aria-hidden />
+          {t('accounts.add.action')}
+        </TextPress>
+      ) : null,
+      height: shown?.height ?? 'short',
+      below: hasRows && keyOfAll !== null,
+      rows: hasRows ? <ClaudeAccounts accounts={accounts} headsId={headsId} /> : null,
+      onOpenChat,
+    } as const;
+    if (IS_CLAUDE_IN_TERMINAL) return <ClaudeInTerminalPlate {...plate} signIn={terminals?.signIn ?? null} />;
+    return <OwnSignInPlate {...plate} onChecked={afresh} onRuntimesChanged={onRuntimesChanged} />;
   };
   return (
     <div ref={board} className={cn(BOARD, 'gap-3 @wide/page:gap-4')}>

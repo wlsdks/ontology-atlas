@@ -1,6 +1,6 @@
 import { isGuardedRuntime } from "@/features/acp-session";
 import type { TalkRequest, TalkRuntime, TalkRuntimes } from "@/widgets/acp-chat-panel";
-import { detectAcpRuntimes, opensAsChat, signedInFirst, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
+import { beforeAsked, detectAcpRuntimes, opensAsChat, signedInFirst, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
 import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
 import { useChatWidth, useRememberedTool } from "@/widgets/acp-chat-panel";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
@@ -83,7 +83,7 @@ export function useTalkRuntimes({ setAcpChatOpen, vaultRoot, visits, isOnShow }:
     };
     void detectAcpRuntimes().then((fast) => {
       // This pass asks no sign-in, so its `login-unknown` says nothing yet.
-      apply((fast ?? []).filter((runtime) => runtime.state !== "login-unknown" || answering.has(runtime.id)), null);
+      apply(beforeAsked(fast ?? []).filter((runtime) => runtime.state !== "login-unknown" || answering.has(runtime.id)), null);
       return detectAcpRuntimes({ probeLogin: true }).then((full) => apply(full, null));
     }).finally(() => {
       if (!cancelled) setAcpRuntimesPending(false);

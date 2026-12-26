@@ -23,4 +23,4 @@ pub use listing::{
 };
 pub use load::{Load, ProcessLoad, Program, Runtime, ScriptName};
 pub use owner::{HeldLoad, MachineFacts};
-pub use process_table::ProcessTable;
+pub use process_table::{ProcessTable, SHELLS};

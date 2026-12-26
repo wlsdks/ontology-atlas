@@ -147,8 +147,14 @@ dependencies = [
 name = "agent-programs"
 version = "0.1.0"
 dependencies = [
+ "agent-talk",
+ "atlas-contract",
+ "icu_normalizer",
  "name-match",
+ "serde",
  "serde_json",
+ "tempfile",
+ "toml",
  "turn-judge",
  "wiki-pages",
 ]
@@ -178,7 +184,6 @@ dependencies = [
  "sha2",
  "tauri",
  "tempfile",
- "terminal-host",
  "test-folder",
  "test-git-settings",
  "tokio",
@@ -194,6 +199,8 @@ name = "agent-talk"
 version = "0.1.0"
 dependencies = [
  "atlas-contract",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -6539,6 +6546,7 @@ version = "0.1.0"
 dependencies = [
  "act-door",
  "agent-accounts",
+ "agent-programs",
  "agent-talk",
  "atlas-contract",
  "confined-files",
@@ -7244,10 +7252,9 @@ dependencies = [
 name = "terminal-host"
 version = "0.1.0"
 dependencies = [
+ "agent-programs",
  "agent-talk",
- "atlas-contract",
  "confined-files",
- "icu_normalizer",
  "libc",
  "machine-calls",
  "proptest",
