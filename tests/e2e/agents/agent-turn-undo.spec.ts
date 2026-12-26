@@ -53,7 +53,7 @@ async function installUndoStore(page: Page) {
         internals = {
           ...value,
           invoke: (command, args = {}) => {
-            if (command === 'acp_send' && String(args.line ?? '').includes('"session/prompt"')) log.push({ command: 'prompt', args: {} });
+            if (command === 'acp_send' && String(args.line ?? '').includes('"asked"')) log.push({ command: 'prompt', args: {} });
             if (!command.startsWith('agent_undo_')) return original(command, args);
             log.push({ command, args });
             try { return Promise.resolve(answer(command, args)); } catch (error) { return Promise.reject(error); }

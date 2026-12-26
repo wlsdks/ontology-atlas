@@ -239,8 +239,8 @@ test("a job taught here opens from the start body over the one left open, and th
 
 test.describe("a reading that began without a document", () => {
   const [FIRST, SECOND] = ["sources/2026-11-25-standup.md", "sources/2026-11-26-\u1112\u116c\u110b\u1174.md"] as const;
-  const cancels = async (page: Page, harness: LibraryWorkHarness) => (await harness.snapshot(page)).calls.filter(({ method }) => method === "session/cancel").length;
-  const isAsked = (page: Page, harness: LibraryWorkHarness) => expect.poll(async () => (await harness.snapshot(page)).calls.filter(({ method }) => method === "session/prompt").length, { timeout: 30_000 }).toBe(1);
+  const cancels = async (page: Page, harness: LibraryWorkHarness) => (await harness.snapshot(page)).calls.filter(({ method }) => method === "stopped").length;
+  const isAsked = (page: Page, harness: LibraryWorkHarness) => expect.poll(async () => (await harness.snapshot(page)).calls.filter(({ method }) => method === "asked").length, { timeout: 30_000 }).toBe(1);
   const readOf = (path: string) => ({ toolCallId: `read-${path}`, title: `Read ${path}`, kind: "read", status: "completed" as const, rawInput: { file_path: path } });
   const states = (page: Page) => page.getByTestId("organization-waiting-source").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-source-state")));
 

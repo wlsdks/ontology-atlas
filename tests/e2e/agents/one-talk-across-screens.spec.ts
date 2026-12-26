@@ -44,7 +44,7 @@ test('the talk is the same one after a visit to Work: its turn, its draft and th
   expect(await isSame(page), 'the talk was built again').toBe(true);
   await expect(panel(page).getByRole('textbox')).toHaveValue('half a thought');
   expect(await scroller(page).evaluate((list) => list.scrollTop)).toBe(240);
-  expect(await sent(map, page, 'session/new') + await sent(map, page, 'session/load')).toBe(1);
+  expect(await sent(map, page, 'opened') + await sent(map, page, 'opened')).toBe(1);
 });
 
 test('a turn runs on behind Work and its answer is there on the way back, with the panel where it was', async ({ page }) => {
@@ -81,8 +81,8 @@ test('a chat opened in the Library ends the agent of the talk at rest, whose nex
   await expect(panel(page)).toContainText('Which orders are late?');
   await expect(panel(page).locator('[data-acp-entry="user"]')).toHaveCount(2);
   const { calls } = await map.harness.snapshot(page);
-  const loaded = calls.filter(({ method }) => method === 'session/load').at(-1);
-  const asked = calls.filter(({ method }) => method === 'session/prompt').map(({ params }) => (params as { params: { sessionId: string } }).params.sessionId);
+  const loaded = calls.filter(({ method }) => method === 'opened').at(-1);
+  const asked = calls.filter(({ method }) => method === 'asked').map(({ params }) => (params as { params: { sessionId: string } }).params.sessionId);
   expect(asked).toEqual([expect.any(String), expect.any(String)]);
   expect(asked[1]).toBe((loaded?.params as { params: { sessionId: string } }).params.sessionId);
   expect(asked[1], 'the same conversation').toBe(asked[0]);
@@ -90,7 +90,7 @@ test('a chat opened in the Library ends the agent of the talk at rest, whose nex
 
 test('the talk’s code comes only where it has a place, and a press before it is there opens the panel once it has', async ({ page }) => {
   await seedFirstRunSeen(page);
-  await installLibraryWorkHarness(page, { files: { ...agentTurnFolder(), ...WIKI }, listsConversations: true });
+  await installLibraryWorkHarness(page, { files: { ...agentTurnFolder(), ...WIKI } });
   await openFolderFromFirstRun(page, 'en');
   let asked = 0;
   let release = () => {};

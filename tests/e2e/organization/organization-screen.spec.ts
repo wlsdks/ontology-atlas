@@ -20,7 +20,7 @@ const WRITTEN = "organization/units/ledger-desk.md";
 
 test.describe("organization read-the-sources turn", () => {
   async function prompts(page: Page, harness: LibraryWorkHarness): Promise<string[]> {
-    const calls = (await harness.snapshot(page)).calls.filter((call) => call.method === "session/prompt");
+    const calls = (await harness.snapshot(page)).calls.filter((call) => call.method === "asked");
     return calls.map((call) => (call.params as { params?: { prompt?: Array<{ text?: string }> } }).params?.prompt?.map((block) => block.text ?? "").join("\n") ?? "");
   }
 
@@ -28,7 +28,7 @@ test.describe("organization read-the-sources turn", () => {
 
   /** The `mcpServers` every session the dock opened was given. */
   async function sessionServers(page: Page, harness: LibraryWorkHarness): Promise<unknown[][]> {
-    const calls = (await harness.snapshot(page)).calls.filter((call) => call.method === "session/new");
+    const calls = (await harness.snapshot(page)).calls.filter((call) => call.method === "opened");
     return calls.map((call) => (call.params as { params?: { mcpServers?: unknown[] } }).params?.mcpServers ?? []);
   }
 
@@ -120,7 +120,7 @@ test.describe("organization read-the-sources turn", () => {
     await expect(page.getByTestId("organization")).toHaveCount(0);
     const card = page.locator('[data-testid="work-run-card"][data-state="open"]');
     await card.getByTestId("work-run-stop").click();
-    await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === "session/cancel").length).toBe(1);
+    await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === "stopped").length).toBe(1);
     await expect(card).toHaveCount(0);
   });
 

@@ -105,7 +105,7 @@ async function startFirstMap(page: Page): Promise<LibraryWorkHarness> {
   await page.goto("/en/topology/?guides=off&e2e=1");
   await page.getByTestId("map-start-build").click();
   await expect(page.getByTestId("acp-chat-panel")).toBeVisible();
-  await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === "session/prompt").length).toBe(1);
+  await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === "asked").length).toBe(1);
   return harness;
 }
 

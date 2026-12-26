@@ -1,13 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { agentsOf } from "../agent-talks";
 import { clippedText, setTextSize, SMALLEST_WINDOW, TEXT_SIZES } from "../page-fit";
 import { waitForAnimationsDone } from "../settle";
 import {
   answers,
   askWrite,
+  writeUnasked,
   goToMap,
   harnessCalls,
-  ignoreCancel,
   logEntries,
   processes,
   rail,
@@ -56,17 +57,16 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await waitForAnimationsDone(card(page));
     const runningBox = await card(page).boundingBox();
 
-    const asked = await askWrite(page, "wiki/architecture.md", wikiPage("Architecture"));
-    await expect.poll(() => answers(page), { message: "the standing choice answers a fitting page" }).toEqual({ [asked]: "allow" });
+    await writeUnasked(page, "wiki/architecture.md", wikiPage("Architecture"));
     await expect(page.getByTestId("work-run-figures")).toContainText("1 file written");
     await harnessAnswer(page, "Wrote the architecture page.");
 
     await expect(card(page)).toHaveAttribute("data-phase", "written");
     await expect(page.getByTestId("work-run-title")).toHaveText("1 file written");
-    await expect(page.getByTestId("work-run-detail")).toHaveText("Claude Agent wrote wiki/architecture.");
+    await expect(page.getByTestId("work-run-detail")).toHaveText("Claude Code wrote wiki/architecture.");
     await waitForAnimationsDone(card(page));
     expect(await card(page).boundingBox(), "the card changed its box when the result replaced the run").toEqual(runningBox);
-    expect(await harnessCalls(page), "leaving the Library ended the agent's turn").not.toContain("acp_stop");
+    expect(await harnessCalls(page), "leaving the Library ended the agent's turn").not.toContain("ended");
     expect(await logEntries(page), "the turn's log entry").toBe(1);
 
     await page.getByTestId("work-run-open-page").click();
@@ -80,7 +80,7 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await askWrite(page, "wiki/architecture.md");
     await expect(card(page)).toHaveAttribute("data-phase", "asking");
     await expect(page.getByTestId("work-run-title")).toContainText("Waiting for permission");
-    await expect(page.getByTestId("work-run-line")).toHaveText("Claude Agent wants to change wiki/architecture");
+    await expect(page.getByTestId("work-run-line")).toHaveText("Claude Code wants to change wiki/architecture");
     await expect(rail(page).getByTestId("app-nav-rail-waiting-library")).toBeVisible();
     expect(await answers(page), "a request was answered without the person").toEqual({});
 
@@ -91,15 +91,13 @@ test.describe("a writing Library turn keeps running away from the Library", () =
   });
 
   test("Stop holds against an agent that ignores it: nothing more is allowed, and the process ends after the grace", async ({ page }) => {
-    await startWritingTurn(page, { writeMode: "auto" });
-    await askWrite(page, "wiki/architecture.md", wikiPage("Architecture"));
-    await expect.poll(async () => Object.values(await answers(page))).toEqual(["allow"]);
+    await startWritingTurn(page, { writeMode: "auto", hearsStop: () => false });
+    await writeUnasked(page, "wiki/architecture.md", wikiPage("Architecture"));
     await goToMap(page);
-    await ignoreCancel(page);
     await expect(page.getByTestId("work-run-figures")).toContainText("1 file written");
 
     await page.getByTestId("work-run-stop").click();
-    await expect(page.getByTestId("work-run-title")).toHaveText("Stopping Claude Agent");
+    await expect(page.getByTestId("work-run-title")).toHaveText("Stopping Claude Code");
     await expect(card(page)).toHaveAttribute("data-phase", "stopping");
     await expect.poll(async () => (await processes(page)).cancels, { message: "Stop asks the agent to end" }).toBe(1);
 
@@ -114,9 +112,8 @@ test.describe("a writing Library turn keeps running away from the Library", () =
   });
 
   test("Stop on a waiting turn answers its request cancelled", async ({ page }) => {
-    await startWritingTurn(page);
+    await startWritingTurn(page, { hearsStop: () => false });
     await goToMap(page);
-    await ignoreCancel(page);
     const waiting = await askWrite(page, "wiki/architecture.md");
     await page.getByTestId("work-run-review").click();
     await expect(page.getByTestId("acp-permission-card")).toBeVisible();
@@ -150,12 +147,12 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await expect(page.getByTestId("library-progress-continue")).toHaveCount(0);
     await expect(card(page)).toHaveCount(0);
 
-    await askWrite(page, "wiki/architecture.md", wikiPage("Architecture"));
+    await writeUnasked(page, "wiki/architecture.md", wikiPage("Architecture"));
     await expect.poll(() => writesTo(page, "wiki/architecture.md")).toBe(1);
     await harnessAnswer(page, "Wrote the architecture page.");
     await expect.poll(() => logEntries(page), { message: "the turn's log entry" }).toBe(1);
     await expect(page.getByTestId("library-writing")).toHaveAttribute("data-phase", "done");
-    expect((await harnessCalls(page)).filter((method) => method === "session/prompt"), "the return restarted the turn").toHaveLength(1);
+    expect((await harnessCalls(page)).filter((method) => method === "asked"), "the return restarted the turn").toHaveLength(1);
   });
 
   test("keeps one turn and one card through every tab", async ({ page }) => {
@@ -174,11 +171,11 @@ test.describe("a writing Library turn keeps running away from the Library", () =
         await rail(page).getByTestId(`app-nav-rail-item-${tab}`).click();
         await expect(rail(page).getByTestId(`app-nav-rail-item-${tab}`)).toHaveAttribute("aria-current", "page");
         written += 1;
-        await askWrite(page, `wiki/walk-${written}.md`, wikiPage(`Walk ${written}`));
+        await writeUnasked(page, `wiki/walk-${written}.md`, wikiPage(`Walk ${written}`));
         await expect(page.getByTestId("work-run-figures"), `the count on ${tab}`).toContainText(`${written} file${written === 1 ? "" : "s"} written`);
       }
     });
-    expect(await harnessCalls(page), "a move ended the turn").not.toContain("acp_stop");
+    expect(await harnessCalls(page), "a move ended the turn").not.toContain("ended");
     test.info().annotations.push({ type: "longest frame interval (ms)", description: String(Math.round(longest)) });
     // A local exported build is the instrument; dev compiles each route and CI composites in software.
     if (process.env.PLAYWRIGHT_STATIC && !process.env.CI) {
@@ -206,7 +203,7 @@ test.describe("a Library turn waiting on its card waits for the person", () => {
     expect((await processes(page)).stops, "leaving ended the waiting turn").toBe(0);
     expect(await answers(page), "a request was answered without the person").toEqual({});
     await dock.getByTestId("acp-permission-reject").click();
-    await expect.poll(() => answers(page), { message: "the card answers the request it held" }).toEqual({ [asked]: "reject" });
+    await expect.poll(() => answers(page), { message: "the card answers the request it held" }).toEqual({ [asked]: "refuse" });
 
     // The refresh ends on the Library the person came back to, which shows it as if they had stayed.
     await harnessAnswer(page, "## Summary\nThe architecture source.\n## Facts\n- Architecture evidence. [[src:sources/architecture.docx#l1]]\n## Decisions\n## Open questions\n## Not in sources\n");
@@ -216,7 +213,7 @@ test.describe("a Library turn waiting on its card waits for the person", () => {
 });
 
 async function harnessAnswer(page: Page, text: string) {
-  await page.evaluate((answer) => (window as unknown as { __atlasLibraryWorkHarness?: { answer(text: string): void } }).__atlasLibraryWorkHarness?.answer(answer), text);
+  agentsOf(page).now.answers(text);
 }
 
 /** The width of the search field's own text box, which only the browser's inner tree holds, and its placeholder's. */

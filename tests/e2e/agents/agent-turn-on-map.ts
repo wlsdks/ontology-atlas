@@ -49,15 +49,14 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
   await page.setViewportSize({ width, height });
   await seedFirstRunSeen(page);
   const harness = await installLibraryWorkHarness(page, {
-    files, listsConversations: true, writesNow: true, runtimeId: 'claude-acp', askBeforeEveryWrite: Boolean(ask),
+    files, writesNow: true, runtimeId: 'claude-acp', askBeforeEveryWrite: Boolean(ask), undo: undoRefused ? 'other-conversation' : 'ready',
     ...(ask ? { permissionKind: 'ontology-patch' as const, permissionInput: { slug: ask.slug, body: ask.body } } : {}),
   });
-  await page.addInitScript(({ byPath, refused, original }) => {
+  await page.addInitScript(({ byPath, original }) => {
     const host = window as unknown as TurnWindow;
     const { invoke } = host.__TAURI_INTERNALS__;
     host.__turnWrites = [];
     host.__TAURI_INTERNALS__.invoke = (command, args = {}) => {
-      if (refused && command === 'agent_undo_begin_turn') return Promise.reject('turn-open-elsewhere');
       const written = [...new Set(host.__turnWrites)];
       const changes = () => ({
         conversationId: args.conversationId, unrecorded: false, cutShort: null, changedByOthers: [], cannotTell: [],
@@ -81,7 +80,7 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
       }
       return invoke(command, args);
     };
-  }, { byPath: conceptByPath(files), refused: undoRefused, original: files });
+  }, { byPath: conceptByPath(files), original: files });
   await fakeOperations(page, {
     work_status_command_line: ({ command }) => ({ line: { words: [command], full: command, description: null, scriptLines: null, kind: null }, push: null, whole: true }),
   });

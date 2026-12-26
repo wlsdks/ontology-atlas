@@ -62,7 +62,7 @@ test('an explicit question report still asks before a write when the folder allo
 type Harness = Awaited<ReturnType<typeof installLibraryWorkHarness>>;
 
 const requestsSent = async (page: Page, harness: Harness) => (await harness.snapshot(page)).calls
-  .filter((call) => call.method === 'session/prompt')
+  .filter((call) => call.method === 'asked')
   .map((call) => (call.params as { params: { prompt: unknown } }).params.prompt);
 
 async function investigateWithTwoAgents(page: Page) {
@@ -82,7 +82,7 @@ async function investigateWithTwoAgents(page: Page) {
 async function pickCodex(page: Page, harness: Harness) {
   await page.getByTestId('acp-chat-runtime').click();
   await page.getByRole('option', { name: 'Codex', exact: true }).click();
-  await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === 'session/new').length).toBe(2);
+  await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === 'opened').length).toBe(2);
 }
 
 /** Picking another agent ends the turn that runs, and the agent picked sends its request once. */

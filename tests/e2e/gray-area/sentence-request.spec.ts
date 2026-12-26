@@ -24,12 +24,12 @@ const PROPOSAL = '- 쿠폰 사용\n\n쿠폰 사용의 “결제가 실패하면 
 const press = (page: Page, name: string) => grayAreaPanel(page).getByRole('button', { name, exact: true }).click();
 
 const sent = async (page: Page, work: Awaited<ReturnType<typeof installGrayAreaHarness>>) =>
-  (await work.snapshot(page)).calls.filter((call) => call.method === 'session/prompt')
+  (await work.snapshot(page)).calls.filter((call) => call.method === 'asked')
     .map((call) => (call.params as { params: { prompt: Array<{ text: string }> } }).params.prompt[0]!.text);
 
 test('asks for the sentence at one press, and the conversation shows both requests as one line, live and told again', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 949 });
-  const work = await installGrayAreaHarness(page, { ...STORE, listsConversations: true });
+  const work = await installGrayAreaHarness(page, { ...STORE });
   await checkGrayArea(page);
   await openChangedPage(page);
   const first = page.getByTestId('gray-area-changed-code').locator('span.whitespace-pre-wrap');

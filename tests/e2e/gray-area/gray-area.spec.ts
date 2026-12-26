@@ -23,7 +23,7 @@ test.use({ bypassCSP: true });
 const DOCUMENT = 'elements/retry-dispatch.md';
 const press = (page: Page, name: string) => grayAreaPanel(page).getByRole('button', { name, exact: true }).click();
 const prompts = async (page: Page, work: LibraryWorkHarness) =>
-  (await work.snapshot(page)).calls.filter((call) => call.method === 'session/prompt').length;
+  (await work.snapshot(page)).calls.filter((call) => call.method === 'asked').length;
 const title = (page: Page) => grayAreaPanel(page).getByRole('heading', { level: 2 });
 
 /** Asks the agent about the finding on screen, and waits until the agent has the question. */

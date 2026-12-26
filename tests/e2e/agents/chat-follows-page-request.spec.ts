@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { askedOf, saidOf } from '../../../src/shared/lib/agent-chat/talk/talk.fixture';
 import { FIXTURE_OVERVIEW } from '../organization/organization-bridge';
 import { openWithAgent } from '../organization/organization-screen-harness';
 
@@ -11,13 +12,10 @@ const LONG_ANSWER = [
 ].join('\n\n');
 
 const EARLIER_CONVERSATION = {
-  sessionId: 'earlier-reading',
+  id: 'earlier-reading',
   title: 'Read 4 new sources',
-  updatedAt: '2026-11-23T10:00:00.000Z',
-  told: [
-    { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'Read 4 new sources' }, messageId: 'u-1' },
-    { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: LONG_ANSWER }, messageId: 'a-1' },
-  ],
+  lastAt: '2026-11-23T10:00:00.000Z',
+  lines: [askedOf('Read 4 new sources'), saidOf(LONG_ANSWER)],
 };
 
 const transcript = (page: Page) => page.getByTestId('acp-chat-transcript');
@@ -47,7 +45,7 @@ test('a request pressed on a page is in view in the conversation it reopens, and
   await layOutWhenTheStartingRowLeaves(page);
   const overview = structuredClone(FIXTURE_OVERVIEW);
   overview.sourcesUnread = ['sources/2026-11-25-standup.md', 'sources/2026-11-26-review.md'];
-  const harness = await openWithAgent(page, overview, {}, undefined, { pastSessions: [EARLIER_CONVERSATION] });
+  const harness = await openWithAgent(page, overview, {}, undefined, { past: [EARLIER_CONVERSATION] });
 
   await page.getByTestId('organization-read-sources').click();
   const request = transcript(page).locator('[data-acp-entry="user"]').last();

@@ -22,7 +22,7 @@ async function openFolder(page: Page, root: string) {
 test("a job is taught, waits while another folder is open, and goes on after a run that failed", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedFirstRunSeen(page);
-  const harness = await installLibraryWorkHarness(page, { files: { "organization/_template.md": TEMPLATE }, runtimeIds: ["claude-acp"], listsConversations: true });
+  const harness = await installLibraryWorkHarness(page, { files: { "organization/_template.md": TEMPLATE }, runtimeIds: ["claude-acp"] });
   await stubOrganizationBridge(page, FIXTURE_OVERVIEW, {});
   const { jobs, asked } = await standInForJobs(page, harness);
   await page.goto("/en/?guides=off");
@@ -88,7 +88,7 @@ test("a job is taught, waits while another folder is open, and goes on after a r
   await test.step("a run that failed says so, and going on does what is left alone", async () => {
     await page.getByTestId("teach-go-on").click();
     await requests(page, harness).toBe(4);
-    await harness.refuse(page, "Internal error");
+    await harness.fail(page);
     await expect(page.getByTestId("teach-run-failed")).toBeVisible();
     await expect(rows.nth(0)).toHaveAttribute("data-state", "done");
     await page.getByTestId("teach-go-on").click();
@@ -176,7 +176,7 @@ test("a job at rest is corrected, looked into and handed its first text on one p
   const jobPath = "organization/rules/Quotes.md";
   const other = "organization/rules/Reports.md";
   const harness = await installLibraryWorkHarness(page, {
-    files: { "organization/_template.md": TEMPLATE, [jobPath]: '---\ntype: rules\ntitle: "Quotes"\n---\n\n# Quotes\n', [other]: '---\ntype: rules\ntitle: "Reports"\n---\n\n# Reports\n' }, runtimeIds: ["claude-acp"], listsConversations: true,
+    files: { "organization/_template.md": TEMPLATE, [jobPath]: '---\ntype: rules\ntitle: "Quotes"\n---\n\n# Quotes\n', [other]: '---\ntype: rules\ntitle: "Reports"\n---\n\n# Reports\n' }, runtimeIds: ["claude-acp"],
   });
   await stubOrganizationBridge(page, FIXTURE_OVERVIEW, {});
   const { jobs, asked } = await standInForJobs(page, harness);
@@ -212,7 +212,7 @@ test("a job at rest is corrected, looked into and handed its first text on one p
     }).toPass();
     await page.getByTestId("teach-find").click();
     await requests(page, harness).toBe(2);
-    await harness.refuse(page, "Internal error");
+    await harness.fail(page);
     await expect(page.getByTestId("teach-find")).toHaveText("Try again");
     await expect(panel).toHaveAttribute("aria-labelledby", /teach-tab-/);
   });

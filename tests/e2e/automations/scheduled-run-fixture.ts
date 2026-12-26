@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { roundFingerprint, type RoundRecord } from "../../../src/entities/library-round/model/round-record";
 import { MACHINE_APPROVALS_STORAGE_KEY, serializeApprovals } from "../../../src/shared/lib/connectors/machine-approvals-format";
+import { agentsOf } from "../agent-talks";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { CHECK_FILES } from "../library/library-check-run-fixture";
 import { installLibraryWorkHarness, type LibraryWorkHarness } from "../library-work-harness";
@@ -25,119 +26,29 @@ const REVIEW: RoundRecord = {
 /** The brief's first words tell the scheduled review's session from the wiki check's. */
 const REVIEW_BRIEF = "unattended Ontology refinement review";
 
-type Session = { id: string; prompt: string | null; reads: number; stopped: boolean; cancelled: boolean };
-type AgentTap = {
-  sessions(): Session[];
-  read(marker: string, path: string): boolean;
-  answer(marker: string, text: string): boolean;
-};
-type TapWindow = { __agentTap?: AgentTap };
+const reviewOf = (page: Page) => agentsOf(page).talks.find(({ opening }) => opening.message.includes(REVIEW_BRIEF));
 
-/**
- * Every agent session the app opens, answered here rather than by the work harness's single
- * channel: the scheduled review and the wiki check each get their own, and each prompt waits
- * until the test reads a file or answers in it. Vault files and writes stay the harness's.
- */
-async function tapAgents(page: Page) {
-  await page.addInitScript(() => {
-    type Raw = { message: unknown; index: number };
-    type Internals = {
-      invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>;
-      transformCallback: (callback: (raw: Raw) => void, once?: boolean) => number;
-    };
-    type Live = { id: string; channel: number; index: number; prompt: string | null; promptId: number | null; reads: number; stopped: boolean; cancelled: boolean };
-    const callbacks = new Map<number, (raw: Raw) => void>();
-    const sessions = new Map<string, Live>();
-    const deliver = (session: Live, line: unknown) =>
-      callbacks.get(session.channel)?.({ message: { kind: "message", line: JSON.stringify(line) }, index: session.index++ });
-    const result = (session: Live, id: number, value: unknown) => deliver(session, { jsonrpc: "2.0", id, result: value });
-    const update = (session: Live, value: Record<string, unknown>) =>
-      deliver(session, { jsonrpc: "2.0", method: "session/update", params: { sessionId: session.id, update: value } });
-    const answerLine = (session: Live, line: string) => {
-      const message = JSON.parse(line) as { id?: number; method?: string; params?: { prompt?: Array<{ text?: string }> } };
-      if (message.method === "session/cancel") {
-        session.cancelled = true;
-        if (session.promptId !== null) result(session, session.promptId, { stopReason: "cancelled" });
-        session.promptId = null;
-        return;
-      }
-      if (message.id === undefined || !message.method) return;
-      const id = message.id;
-      if (message.method === "session/prompt") {
-        session.promptId = id;
-        session.prompt = (message.params?.prompt ?? []).map((part) => part.text ?? "").join("\n");
-        return;
-      }
-      const value = message.method === "initialize" ? { protocolVersion: 1, agentCapabilities: { loadSession: false, promptCapabilities: {} } }
-        : message.method === "session/new" ? { sessionId: session.id, modes: { availableModes: [{ id: "default", name: "Default" }], currentModeId: "default" }, models: { availableModels: [], currentModelId: null } }
-          : message.method === "session/list" ? { sessions: [] } : {};
-      setTimeout(() => result(session, id, value), 0);
-    };
-    const find = (marker: string) => [...sessions.values()].find((session) => session.promptId !== null && session.prompt?.includes(marker));
-    let internals: Internals | undefined;
-    Object.defineProperty(window, "__TAURI_INTERNALS__", {
-      configurable: true,
-      get: () => internals,
-      set: (value: Internals) => {
-        const transform = value.transformCallback;
-        value.transformCallback = (callback, once) => {
-          const id = transform(callback, once);
-          callbacks.set(id, callback);
-          return id;
-        };
-        const invoke = value.invoke;
-        value.invoke = async (command, args = {}) => {
-          if (command === "acp_start") {
-            const id = `agent-${sessions.size + 1}`;
-            const channel = (args.onEvent as { id: number }).id;
-            sessions.set(id, { id, channel, index: 0, prompt: null, promptId: null, reads: 0, stopped: false, cancelled: false });
-            return id;
-          }
-          const session = sessions.get(String(args.sessionId ?? ""));
-          if (session && command === "acp_send") answerLine(session, String(args.line ?? "{}"));
-          if (session && command === "acp_stop") session.stopped = true;
-          if (session) return null;
-          return invoke(command, args);
-        };
-        internals = value;
-      },
-    });
-    (window as unknown as TapWindow).__agentTap = {
-      sessions: () => [...sessions.values()].map(({ id, prompt, reads, stopped, cancelled }) => ({ id, prompt, reads, stopped, cancelled })),
-      read: (marker, path) => {
-        const session = find(marker);
-        if (!session) return false;
-        const toolCallId = `${session.id}-read-${++session.reads}`;
-        const rawInput = { file_path: path };
-        update(session, { sessionUpdate: "tool_call", toolCallId, title: "mcp__atlas-vault__read_wiki", kind: "read", status: "pending", rawInput });
-        update(session, { sessionUpdate: "tool_call_update", toolCallId, status: "completed", rawInput, rawOutput: { text: "Page text." } });
-        return true;
-      },
-      answer: (marker, text) => {
-        const session = find(marker);
-        if (!session || session.promptId === null) return false;
-        update(session, { sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
-        result(session, session.promptId, { stopReason: "end_turn" });
-        session.promptId = null;
-        return true;
-      },
-    };
-  });
-}
-
-const agentSessions = (page: Page) =>
-  page.evaluate(() => (window as unknown as TapWindow).__agentTap?.sessions() ?? []);
+let reads = 0;
 
 /** One completed read in the scheduled review's turn. */
-export const reviewReads = (page: Page, path: string) =>
-  expect.poll(() => page.evaluate(({ marker, target }) => (window as unknown as TapWindow).__agentTap?.read(marker, target), { marker: REVIEW_BRIEF, target: path })).toBe(true);
+export async function reviewReads(page: Page, path: string): Promise<void> {
+  await expect.poll(() => reviewOf(page)?.isWorking ?? false).toBe(true);
+  reads += 1;
+  reviewOf(page)!.tool({ toolCallId: `read-${reads}`, title: "mcp__atlas-vault__read_wiki", kind: "read", status: "completed", rawInput: { path } });
+}
 
 /** The scheduled review's agent answers and ends its turn. */
-export const reviewAnswers = (page: Page, text: string) =>
-  expect.poll(() => page.evaluate(({ marker, value }) => (window as unknown as TapWindow).__agentTap?.answer(marker, value), { marker: REVIEW_BRIEF, value: text })).toBe(true);
+export async function reviewAnswers(page: Page, text: string): Promise<void> {
+  await expect.poll(() => reviewOf(page)?.isWorking ?? false).toBe(true);
+  reviewOf(page)!.answers(text);
+}
 
-export const reviewSession = async (page: Page) =>
-  (await agentSessions(page)).find((session) => session.prompt?.includes(REVIEW_BRIEF)) ?? null;
+export async function reviewSession(page: Page) {
+  const talk = reviewOf(page);
+  if (!talk) return null;
+  const was = (method: "stopped" | "ended") => agentsOf(page).calls.some((call) => call.method === method && call.params.terminal === talk.terminal);
+  return { prompt: talk.opening.message, stopped: was("ended"), cancelled: was("stopped") };
+}
 
 export const rail = (page: Page) => page.getByTestId("app-nav-rail");
 
@@ -153,7 +64,6 @@ export async function openFolderWithReview(page: Page, options: { locale?: strin
     value: serializeApprovals([["round", VAULT_ROOT, REVIEW.id, roundFingerprint(REVIEW)]]),
     offerUpdate: options.offerUpdate ?? false,
   });
-  await tapAgents(page);
   const harness = await installLibraryWorkHarness(page, {
     files: { ...CHECK_FILES, ".ontology-atlas/rounds.json": `${JSON.stringify({ v: 1, rounds: [REVIEW] }, null, 2)}\n` },
   });

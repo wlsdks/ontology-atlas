@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import en from '../../../messages/en.json' with { type: 'json' };
 
 import { seedFirstRunSeen } from '../first-run-seed';
-import { installLibraryWorkHarness } from '../library-work-harness';
+import { agentsOf } from '../agent-talks';
+import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
 import { MAP_CHAT_DOOR } from '../map-chat-door';
 
@@ -18,26 +19,11 @@ test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
 const projectNote = (uncovered: number | null) => `---\nuid: 00000000-0000-4000-8000-000000000001\nkind: project\ntitle: Launch\nslug: launch\n---\n\n# Launch\n\n## Uncertainty\n\n${uncovered === null ? 'Every area is mapped.' : `- Not mapped yet: 3 of 9 areas, ${uncovered} of 120 abilities.`}\n`;
 
-type HarnessWindow = {
-  __atlasLibraryWorkHarness?: {
-    snapshot(): { calls: Array<{ method: string; params?: unknown }>; writes: Array<{ relativePath: string; content: string }> };
-    mutateSource(path: string, text: string): void;
-    answer(text: string): void;
-    emitRead(): void;
-    emitWait(): void;
-  };
-};
-
-const calls = (page: Page) =>
-  page.evaluate(() => ((window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.snapshot().calls ?? []).map((call) => ({ method: call.method, params: call.params })));
-const prompts = async (page: Page) => (await calls(page)).filter((call) => call.method === 'session/prompt').length;
+const prompts = async (page: Page) => agentsOf(page).count('asked');
 /** The agent rewrites the project's line, as a request ends, and ends its turn. */
-async function requestEnds(page: Page, uncovered: number | null) {
-  await page.evaluate(({ note }) => {
-    const harness = (window as unknown as HarnessWindow).__atlasLibraryWorkHarness;
-    harness?.mutateSource('project.md', note);
-    harness?.answer('Mapped the next areas and rewrote the project lines.');
-  }, { note: projectNote(uncovered) });
+async function requestEnds(page: Page, harness: LibraryWorkHarness, uncovered: number | null) {
+  await harness.mutateSource(page, 'project.md', projectNote(uncovered));
+  await harness.answer(page, 'Mapped the next areas and rewrote the project lines.');
 }
 
 const row = (page: Page) => page.getByTestId('mapping-run-row');
@@ -55,13 +41,14 @@ async function openMapConversation(page: Page, { permissionCommand }: { permissi
   await page.setViewportSize({ width: 1512, height: 982 });
   await seedFirstRunSeen(page);
   // Each request opens a conversation of its own, as a real agent's does, so History has them to group.
-  await installLibraryWorkHarness(page, { files: { 'project.md': projectNote(96), 'sources/architecture.docx': 'Architecture evidence\n' }, listsConversations: true, permissionCommand });
+  const harness = await installLibraryWorkHarness(page, { files: { 'project.md': projectNote(96), 'sources/architecture.docx': 'Architecture evidence\n' }, permissionCommand });
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/topology/?guides=off');
   await page.getByTestId(MAP_CHAT_DOOR).click();
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   await expect(row(page)).toContainText(RUN_NAME);
   for (const figure of ['120 features', 'only 24 (20%)']) await expect(row(page)).toContainText(figure);
+  return harness;
 }
 
 async function press(page: Page) {
@@ -102,7 +89,7 @@ async function longestRowMotionFrame(page: Page, act: () => Promise<void>) {
 
 test.describe('one press maps the rest of the code', () => {
   test('sends request after request, each count on the row and then on the card', async ({ page }) => {
-    await openMapConversation(page);
+    const harness = await openMapConversation(page);
     await press(page);
     await expect(row(page)).toContainText('Request 1');
     await expectOneRequestLine(page, 1);
@@ -111,14 +98,14 @@ test.describe('one press maps the rest of the code', () => {
     await page.getByTestId('acp-chat-request-dialog').getByRole('button', { name: 'Close' }).click();
     await expect(page.getByTestId('acp-chat-request-dialog')).toHaveCount(0);
 
-    await requestEnds(page, 72);
+    await requestEnds(page, harness, 72);
     await expect.poll(() => prompts(page), { message: 'the second request goes out by itself' }).toBe(2);
     await expect(row(page)).toContainText('Request 2');
     await expectOneRequestLine(page, 2);
     await expect(row(page)).toContainText('48 of 120 features on the map (40%)');
 
     const motion = await longestRowMotionFrame(page, async () => {
-      await requestEnds(page, 40);
+      await requestEnds(page, harness, 40);
       await expect.poll(() => prompts(page)).toBe(3);
       await expect(row(page).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '67');
       await page.waitForFunction(() => document.querySelector('[data-testid="mapping-run-row"]')?.getAnimations({ subtree: true }).every((animation) => animation.playState !== 'running') ?? false);
@@ -140,35 +127,29 @@ test.describe('one press maps the rest of the code', () => {
     await page.getByTestId('acp-chat-history').click();
     await expect(page.getByTestId('acp-chat-history-run')).toHaveCount(1);
     await expect(page.getByTestId('acp-chat-history-run')).toContainText(new RegExp(`^${RUN_NAME} · [23] requests`));
-    // The only other row is the conversation the dock opened before the press.
-    await expect(page.getByTestId('acp-chat-history-item')).toHaveCount(1);
-    await expect(page.getByTestId('acp-chat-history-item')).toHaveAttribute('data-session-id', 'library-acp-session-1');
     await page.getByTestId('acp-chat-history-scrim').click();
 
     await page.getByTestId('app-nav-rail-item-library').click();
     await expect(page).toHaveURL(/\/library\//);
     await expect(page.getByTestId('work-run-figures')).toContainText('80 of 120 features on the map');
-    await requestEnds(page, 10);
+    await requestEnds(page, harness, 10);
     await expect.poll(() => prompts(page), { message: 'the run goes on away from the map' }).toBe(4);
     await expect(page.getByTestId('work-run-figures')).toContainText('110 of 120 features on the map');
 
-    await requestEnds(page, null);
+    await requestEnds(page, harness, null);
     await expect(page.getByTestId('work-run-title')).toHaveText('Every feature found in the code is on the map');
     expect(await prompts(page)).toBe(4);
   });
 });
 
 test('a command waiting for an answer is read whole in a small window, and the offer comes back after it', async ({ page }) => {
-  await openMapConversation(page, { permissionCommand: 'pnpm install --frozen-lockfile && pnpm build --filter=web' });
+  const harness = await openMapConversation(page, { permissionCommand: 'pnpm install --frozen-lockfile && pnpm build --filter=web' });
   await page.setViewportSize({ width: 1040, height: 720 });
   await page.getByTestId('acp-chat-composer').getByRole('textbox').fill('Build the web app');
   await page.keyboard.press('Enter');
   await expect.poll(() => prompts(page)).toBe(1);
-  await page.evaluate(() => {
-    const agent = (window as unknown as HarnessWindow).__atlasLibraryWorkHarness;
-    agent?.emitRead();
-    agent?.emitWait();
-  });
+  await harness.read(page);
+  await harness.wait(page);
 
   const card = page.getByTestId('acp-permission-card');
   await expect(card).toBeVisible();

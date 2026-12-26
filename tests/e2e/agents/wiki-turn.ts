@@ -1,7 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
 import { seedFirstRunSeen } from '../first-run-seed';
-import { installLibraryWorkHarness, type LibraryWorkHarness, type LibraryWorkToolCall } from '../library-work-harness';
+import type { AgentToolCall } from '../agent-talks';
+import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
 import { openWikiPlace } from '../library/wiki-place';
 import { openFolderFromFirstRun } from '../open-folder';
 
@@ -22,7 +23,6 @@ async function installUndoStore(page: Page): Promise<void> {
     type Written = { paths: readonly string[]; change?: string; edited?: boolean };
     type Group = { id: string; turn: number; undone: boolean; undoUnfinished: boolean; mayHoldOthers: boolean; files: { path: string; change: string; heldBack: string | null }[] };
     const groups: Group[] = [];
-    let next: Written[] = [];
     let turns = 0;
     const changes = (conversationId: unknown) => ({
       conversationId,
@@ -37,19 +37,8 @@ async function installUndoStore(page: Page): Promise<void> {
       cutShort: null, changedByOthers: [], cannotTell: [],
     });
     const answer = (command: string, args: Record<string, unknown>): unknown => {
-      if (command === 'agent_undo_begin_turn') return { turnId: String(turns + 1), cost: { files: 3, readFiles: 3, readBytes: 300, storedBytes: 300 }, elapsedMs: 1, storeBytes: 300 };
-      if (command === 'agent_undo_close_group') return 0;
       if (command === 'agent_undo_tracks') return (args.paths as unknown[]).map(() => true);
       if (command === 'agent_undo_changes') return changes(args.conversationId);
-      if (command === 'agent_undo_end_turn') {
-        if (next.length > 0) turns += 1;
-        next.forEach(({ paths, change = 'created', edited }, index) => groups.push({
-          id: `${turns}-${index + 1}`, turn: turns, undone: false, undoUnfinished: false, mayHoldOthers: false,
-          files: paths.map((path) => ({ path, change, heldBack: edited ? 'edited' : null })),
-        }));
-        next = [];
-        return null;
-      }
       if (command !== 'agent_undo_undo') throw new Error(`unknown undo command ${command}`);
       const listed = changes(args.conversationId).groups;
       const restored: string[] = [];
@@ -80,7 +69,13 @@ async function installUndoStore(page: Page): Promise<void> {
         };
       },
     });
-    (window as unknown as { __leaveGroups: (written: Written[]) => void }).__leaveGroups = (written) => { next = written; };
+    (window as unknown as { __leaveGroups: (written: Written[]) => void }).__leaveGroups = (written) => {
+      turns += 1;
+      written.forEach(({ paths, change = 'created', edited }, index) => groups.push({
+        id: `${turns}-${index + 1}`, turn: turns, undone: false, undoUnfinished: false, mayHoldOthers: false,
+        files: paths.map((path) => ({ path, change, heldBack: edited ? 'edited' : null })),
+      }));
+    };
   });
 }
 
@@ -121,7 +116,7 @@ export interface WikiTurn {
   harness: LibraryWorkHarness;
   ask(text: string): Promise<void>;
   /** One file tool call, by Claude's own tool name; a second call with the same id moves it on. */
-  file(id: string, tool: 'Read' | 'Write' | 'Edit', path: string, status?: LibraryWorkToolCall['status']): Promise<void>;
+  file(id: string, tool: 'Read' | 'Write' | 'Edit', path: string, status?: AgentToolCall['status']): Promise<void>;
   /** A page the agent asks to write, which the wiki's rule answers without a card. */
   writeUnasked(): Promise<void>;
   /** The writes the running turn will turn out to have made. */
