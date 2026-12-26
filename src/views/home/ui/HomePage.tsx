@@ -1,5 +1,4 @@
 import { shouldSuppressGlobalShortcuts } from "../lib/keyboard/blocking-surface";
-import type { VaultAgentPrefill } from "../model/agent/agent-chat-door";
 import { useMapFeatures } from "../model/map-features/use-map-features";
 import { usePanelQuestion } from "../model/map-features/use-panel-question";
 import { useMapAnalysisChip } from "../model/map-readouts/use-map-analysis-chip";
@@ -28,7 +27,6 @@ import { useTopologySourceActions } from "../model/project-source/use-topology-s
 import { useTopologySourceReadiness } from "../model/project-source/use-topology-source-readiness";
 import { useTopologyVaultReadModel } from "../model/use-topology-vault-read-model";
 import { useMapWaitsForFolder } from "../model/use-map-waits-for-folder";
-import { TopologyAgentDock } from "./map-overlays/TopologyAgentDock";
 import { TopologyCanvasSurface } from "./map-surfaces/TopologyCanvasSurface";
 import { TopologyCommandChrome } from "./map-readouts/TopologyCommandChrome";
 import { AgentWorkAnnouncer } from "./map-readouts/AgentWorkAnnouncer";
@@ -60,7 +58,9 @@ import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/s
 import { useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
 import { useTranslations } from "use-intl";
 import { lazy, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controller";
+import { useMapTalk } from "../model/agent/use-map-talk";
+import type { QuestionBasis } from "../model/map-features/panel-questions";
+import { useAppTalk, type VaultAgentPrefill } from "@/widgets/acp-chat-panel";
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
 import { useLastPlaceWrites, useMapLeftAt } from "../model/route-state/use-last-place";
@@ -70,7 +70,6 @@ import { usePlaceReplacesList } from "../model/workarounds/use-place-replaces-li
 import { useDockForFix, useMapRequestTakesDock } from "@/features/workarounds-fix";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
-import { useHomeWorkbenchController } from "../model/use-home-workbench-controller";
 import { useNodeDatasheetModel } from "../model/inspector/use-node-datasheet-model";
 import { useConceptIndex } from "../model/index-panel/use-concept-index";
 import { useTopologyGraphProjection } from "../model/map-canvas/use-topology-graph-projection";
@@ -163,8 +162,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   const heldProjectsError = useHeldValue(projectsError);
   const [routeState, setRouteState] = useHomeRouteState(search);
   useMapViewSync(routeState.mapView, setRouteState);
-  const homeWorkbenchController = useHomeWorkbenchController();
-  const { setAcpChatOpen, acpDockFrameOpen } = homeWorkbenchController;
+  const { doors: homeWorkbenchController, runtimes: acpRuntimeController } = useAppTalk();
+  const { acpDockFrameOpen } = homeWorkbenchController;
   /**
    * True only in the installed app with a key present (`null` = not known yet): a locked panel on a
    * machine without a key breaks the intent of "in view".
@@ -393,11 +392,12 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   // Names only verified runtimes right after a folder opens; unmeasured ones would read as a
   // guarantee.
   // `isGuardedRuntime` is the one decision, shared with the Agents destination.
-  const acpRuntimeController = useAcpRuntimeController(setAcpChatOpen, topologyVaultReadModel.gitVaultPath);
+  /** What the conversation was last asked, or given to ask, from a panel of the map. */
+  const [questionBasis, setQuestionBasis] = useState<QuestionBasis | null>(null);
   const { chatWidth, acpRuntime } = acpRuntimeController;
   const changedSourceConcepts = useChangedSourceConcepts(topologyVaultReadModel.ontologyInsight?.nodes);
   const chatSuggestions = useChatSuggestions(projectSourceReadiness.state, changedSourceConcepts, acpDockFrameOpen || acpRuntimeController.chatMounted);
-  const topologyAgentActivity = useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeController, topologyAuthoring });
+  const topologyAgentActivity = useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeController, questionBasis, topologyAuthoring });
   const firstMap = useFirstMapRun({
     folder: topologyVaultReadModel.placeRoot,
     project: topologyVaultReadModel.placeRoot === null ? null : firstMapSource(topologyVaultReadModel.placeRoot),
@@ -457,7 +457,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   useDockForFix(acpRuntimeController.acpRuntime && gitVaultPath ? openCodingAgent : null);
   useMapRequestTakesDock(vaultAgentPrefill?.nonce ?? null);
   useMapRequestTakesDock(topologyAgentOrchestration.askPrefill?.nonce ?? null);
-  useMapRequestTakesDock(acpRuntimeController.agentOpeningRequest?.nonce ?? null);
+  // One that waited here before is no new press.
+  const openingNonce = acpRuntimeController.agentOpeningRequest?.nonce ?? null;
+  const [nonceOnArrival] = useState(openingNonce);
+  useMapRequestTakesDock(openingNonce === nonceOnArrival ? null : openingNonce);
   const { resolvedRealmSlug } = topologyGraphProjection;
   const showingConcept = useCallback(
     (current: HomeRouteState, conceptId: string) =>
@@ -468,7 +471,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   // The legend reports whether the coverage fact stands; when it does not, the folder popover carries it.
   const [coverageShown, setCoverageShown] = useState(true);
   const navigate = useNavigate({ from: "/$locale" });
-  const panelQuestion = usePanelQuestion(gitVaultPath, acpRuntimeController.setQuestionBasis);
+  const panelQuestion = usePanelQuestion(gitVaultPath, setQuestionBasis);
   const mapFeatures = useMapFeatures({
     docs: topologyVaultReadModel.vault.manifest?.docs ?? [],
     nodes: topologyVaultReadModel.ontologyInsight?.nodes ?? [],
@@ -494,11 +497,11 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       const nonce = Date.now();
       const basis = { nonce, vaultPath: gitVaultPath, text, sourceRoot, label, title, refused, record };
       panelQuestion.begin(basis, { feature, about });
-      acpRuntimeController.setQuestionBasis(basis);
+      setQuestionBasis(basis);
       acpRuntimeController.setAgentOpeningRequest({ text, shown, nonce, scopeKey: JSON.stringify([gitVaultPath, 'meaning']), investigation: { runtimeId, revalidate: stands } });
     },
     onDraft: agentChatUsesRuntime || directProvider ? ({ text, label, title, sourceRoot }) => {
-      if (sourceRoot !== null && gitVaultPath) acpRuntimeController.setQuestionBasis({ nonce: Date.now(), vaultPath: gitVaultPath, text, sourceRoot, label, title, refused: null, record: null });
+      if (sourceRoot !== null && gitVaultPath) setQuestionBasis({ nonce: Date.now(), vaultPath: gitVaultPath, text, sourceRoot, label, title, refused: null, record: null });
       setVaultAgentPrefill({ text, nonce: Date.now(), context: { label, title, vaultPath: gitVaultPath } }); openVaultAgent();
     } : undefined,
   });
@@ -575,10 +578,16 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   useTopologyAssetPreload({ preloadedImageUrlsRef, selectedSlug, topologyGraphProjection });
   const topologyTurnCapture = useTopologyTurnCapture({
-    topologyVaultReadModel, questionBasis: acpRuntimeController.questionBasis,
+    topologyVaultReadModel, questionBasis,
   });
   const mapRelationCaptions = useMapRelationCaptions({
     agentDockOpen: acpDockFrameOpen, topologyPreferences, topologyVaultReadModel,
+  });
+
+  useMapTalk({
+    firstMapReports: firstMap.reports, panelQuestion, panelOpen: mapFeatures.open, questionBasis, host: moru.host, vaultAgentPrefill, chatSuggestions,
+    asksForPresentation: routeState.askBusinessFlow, doors: homeWorkbenchController, runtimes: acpRuntimeController,
+    topologyCanvasFocus, topologyAuthoring, topologyTurnCapture, topologyAgentActivity, topologyNavigationActions, topologyAgentOrchestration, topologyVaultReadModel,
   });
 
   return (
@@ -794,25 +803,8 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         />
       </div>
       {mapFeatures.panel}
-      <TopologyAgentDock
-        firstMapReports={firstMap.reports}
-        panelQuestion={panelQuestion}
-        panelOpen={mapFeatures.open}
-        host={moru.host}
-        vaultAgentPrefill={vaultAgentPrefill}
-        chatSuggestions={chatSuggestions}
-        routeState={routeState}
-        topologyVaultReadModel={topologyVaultReadModel}
-        topologyPreferences={topologyPreferences}
-        topologyAgentOrchestration={topologyAgentOrchestration}
-        topologyNavigationActions={topologyNavigationActions}
-        homeWorkbenchController={homeWorkbenchController}
-        acpRuntimeController={acpRuntimeController}
-        topologyAgentActivity={topologyAgentActivity}
-        topologyTurnCapture={topologyTurnCapture}
-        topologyAuthoring={topologyAuthoring}
-        topologyCanvasFocus={topologyCanvasFocus}
-      />
+      {/* The room the app's talk takes over this end of the map. */}
+      <div aria-hidden className="shrink-0" style={{ width: acpDockFrameOpen || topologyAgentOrchestration.keyChatOpen ? `${chatWidth.width}px` : 0 }} />
       {moru.isHere ? (
         <SilentSuspense>
           <MoruOnMap moruRef={moruRef} talk={moru.talk} isPanelOpen={agentDockOpen} arrival={moru.arrival} onPress={moru.press} onTakenOff={moru.takenOff} onShowConcept={(id) => topologyNavigationActions.handleSelect(id)} />

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
+import { MAP_CHAT_DOOR } from '../map-chat-door';
 
 /** The Map before its first concept: what it says of the folder, and what it shows of the agent's work. */
 
@@ -64,7 +65,7 @@ test('a code folder shows its own folders, and the agent\'s reading and its stop
 
 test('a question asked on an empty map is not called a first map', async ({ page }) => {
   await openCodeAsItIs(page);
-  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   const box = page.getByTestId('acp-chat-panel').getByRole('textbox');
   await box.fill('What is in this folder?');
   await box.press('Enter');

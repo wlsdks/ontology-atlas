@@ -9,15 +9,15 @@ import { directAnswererValue } from '@/shared/ui/agent-dock/answerer-picker';
 import type { AgentToolApproval, AgentTurn } from '@/features/vault-agent';
 import { connectionKey, conversations } from '@/widgets/vault-agent-panel/model/conversation-store';
 
-import { useMapRequestsGivenBack } from './use-map-requests-given-back';
-import { useTopologyAgentOrchestration } from './use-topology-agent-orchestration';
+import { useTalkRequestsGivenBack } from './use-talk-requests-given-back';
+import { useTopologyAgentOrchestration } from '@/views/home/model/agent/use-topology-agent-orchestration';
 
 const said = vi.hoisted(() => ({ show: vi.fn() }));
 vi.mock('use-intl', () => ({ useTranslations: () => (key: string) => key, useLocale: () => 'en' }));
 vi.mock('@/shared/ui', async (original) => ({ ...await original<typeof import('@/shared/ui')>(), useToast: () => said }));
 
 type Options = Parameters<typeof useTopologyAgentOrchestration>[0];
-type Request = Parameters<typeof useMapRequestsGivenBack>[0]['request'];
+type Request = Parameters<typeof useTalkRequestsGivenBack>[0]['request'];
 const FOLDER = '/vault';
 const told = () => said.show.mock.calls.map(([message, , , named]) => [message, named?.description]);
 
@@ -59,7 +59,7 @@ const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent
     topologyGraphProjection: { realmTitle: null, ontologyMapGraph: { nodes: [] } },
     topologyVaultReadModel: { selectedOntologyNode: null, spotlightOn: false, gitVaultPath: folder, tAgent: (key: string) => key, vaultConceptGaps: [], vault },
   } as unknown as Options);
-  useMapRequestsGivenBack({ vaultRoot: FOLDER, runtimeId: runtimeNow?.id ?? null, fixKey, request, setRequest });
+  useTalkRequestsGivenBack({ vaultRoot: FOLDER, runtimeId: runtimeNow?.id ?? null, ownKey: fixKey, request, setRequest });
   return { ...orchestration, prepared, request, frameOpen, mounted, keyOpen };
 }, { initialProps: { agent: ready, fixKey: null } as { agent: boolean; fixKey: string | null; folder?: string } });
 

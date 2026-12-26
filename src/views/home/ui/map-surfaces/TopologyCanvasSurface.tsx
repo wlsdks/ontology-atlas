@@ -1,5 +1,5 @@
 import type { useFirstMapRun } from "../../model/agent/use-first-map-run";
-import type { useAcpRuntimeController } from "../../model/agent/use-acp-runtime-controller";
+import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
@@ -64,7 +64,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
     ReturnType<typeof useTopologyVaultReadModel>,
     "vault" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason" | "placeRoot"
   >;
-  acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntime" | "acpRuntimesPending" | "agentOpeningRequest">;
+  acpRuntimeController: Pick<TalkRuntimes, "acpRuntime" | "acpRuntimesPending" | "agentOpeningRequest">;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
     "createNodeOpen" | "canCreateNode"

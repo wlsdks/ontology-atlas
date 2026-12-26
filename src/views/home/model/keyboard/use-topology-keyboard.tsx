@@ -5,7 +5,7 @@ import type { useTopologyExplorationLenses } from "../map-canvas/use-topology-ex
 import type { useTopologyGraphProjection } from "../map-canvas/use-topology-graph-projection";
 import type { useTopologyNavigationActions } from "../use-topology-navigation-actions";
 import type { useTopologyRouteControls } from "../route-state/use-topology-route-controls";
-import type { useHomeWorkbenchController } from "../use-home-workbench-controller";
+import type { TalkDoors } from "@/widgets/acp-chat-panel";
 
 import { type ProjectImpactMode } from "@/entities/project";
 import { useFirstRunNoFolderSettled } from "@/features/first-run-starter";
@@ -34,7 +34,7 @@ interface Options {
   requestVaultOpen: () => void;
   toggleTalk: () => void;
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "agentDockOpen" | "closeVaultAgent">;
-  homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpenRef">;
+  homeWorkbenchController: Pick<TalkDoors, "acpDockFrameOpenRef">;
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "routedConstellation" | "setActiveConstellation">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm">;
   topologyCanvasFocus: Pick<

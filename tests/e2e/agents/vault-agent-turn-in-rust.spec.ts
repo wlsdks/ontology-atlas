@@ -160,7 +160,7 @@ test("a turn left on another screen goes on, and its card is found from Needs yo
 
   await page.getByTestId("app-nav-rail-item-forYou").click();
   await expect(page.getByTestId("for-you")).toBeVisible();
-  await expect(page.getByTestId("vault-agent-panel")).toHaveCount(0);
+  await expect(page.getByTestId("vault-agent-panel")).toBeHidden();
   await releaseAgentTurn(page);
   const card = page.locator('[data-testid="for-you-row"][data-row-kind="ask"]');
   await expect(card).toContainText("Anthropic");

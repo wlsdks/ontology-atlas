@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import type { Point } from '@/features/moru';
 import { PANEL_MOVE_MS } from '@/shared/config/agent/agent-panel';
@@ -10,6 +10,8 @@ const REDUCED_FADE_MS = 120;
 const EASING = `cubic-bezier(${MOTION_EASE.join(', ')})`;
 
 const SURFACE = '[data-agent-dock-surface]';
+/** The talk stands beside the page, not in it. */
+const TALK = '[data-app-talk]';
 /** What stands at the map's right and goes with its edge. The tool row's end also gives half its inset back. */
 const TOOL_ROW_END = '[data-toolbar-right-column]';
 const KEEPS_TO_THE_EDGE = '[data-testid="map-camera-line"], [data-fixed-surface-role="selected-node-inspector"]';
@@ -49,12 +51,16 @@ function slide(element: HTMLElement, { from, to, durationMs, stays = false }: { 
  * `transform`, the map by its camera, and Moru, where he stands, by his own way.
  * Returns how a press says what kind it is, right before it opens or hides the panel.
  */
-export function useDockMove({ pageRef, isOpen, dockWidth, moruRef }: {
+export function useDockMove({ pageRef, isOpen: isWantedOpen, dockWidth, moruRef }: {
   pageRef: RefObject<HTMLElement | null>;
   isOpen: boolean;
   dockWidth: number;
   moruRef: RefObject<MoruInHand | null>;
 }): (press: DockPress) => void {
+  // The talk is drawn from what this page's own commit offers it, so its surface is there one commit later, before any paint.
+  const [isOpen, setOpen] = useState(isWantedOpen);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the second commit is the point
+  useLayoutEffect(() => setOpen(isWantedOpen), [isWantedOpen]);
   const reducedMotion = usePrefersReducedMotion();
   const pressRef = useRef<DockPress>('cuts');
   const before = useRef({ isOpen, dockWidth });
@@ -71,8 +77,8 @@ export function useDockMove({ pageRef, isOpen, dockWidth, moruRef }: {
     }
     const press = pressRef.current;
     pressRef.current = 'cuts';
-    const surface = page.querySelector<HTMLElement>(isOpen ? `[data-dock-frame="open"] ${SURFACE}` : `[data-agent-dock-frame] ${SURFACE}`)
-      ?? page.querySelector<HTMLElement>(SURFACE);
+    const surface = document.querySelector<HTMLElement>(isOpen ? `${TALK} [data-dock-frame="open"] ${SURFACE}` : `${TALK} [data-agent-dock-frame] ${SURFACE}`)
+      ?? document.querySelector<HTMLElement>(`${TALK} ${SURFACE}`);
     const isTurning = surface !== null && moves.get(surface)?.playState === 'running';
     const slid = surface ? slidBy(surface) : 0;
     const durationMs = moruRef.current?.go(isOpen ? 'seat' : 'place', press, seatOf(surface, slid)) ?? PANEL_MOVE_MS;

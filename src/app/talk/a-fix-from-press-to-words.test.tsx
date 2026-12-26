@@ -3,7 +3,7 @@
  * chat panel. Rust's half, from the same press to the program, is `workarounds/fix_start/tests.rs`.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { bridge, replyTo, resetPanelHarness, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
@@ -27,9 +27,12 @@ import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
 import { WorkaroundsLens } from '@/widgets/workarounds-lens';
 import { fixRecord, manyReport } from '@/widgets/workarounds-lens/model/lens.fixture';
 
-import { TopologyAgentDock } from './TopologyAgentDock';
+import { createTalkScreens, TalkContext, type AppTalk } from '@/widgets/acp-chat-panel';
+import { useMapTalk } from '@/views/home/model/agent/use-map-talk';
 
-type DockProps = ComponentProps<typeof TopologyAgentDock>;
+import { TalkFrame } from './TalkFrame';
+
+type MapSide = Parameters<typeof useMapTalk>[0];
 
 const VAULT = '/vault';
 const BRIEF = 'Remove the cause of these workarounds in Library.';
@@ -50,31 +53,33 @@ let fixes = 0;
 /** The agents started so far. */
 let agents = 0;
 
-const dock = {
-  firstMapReports: null, vaultAgentPrefill: null, chatSuggestions: [], routeState: { askBusinessFlow: false },
+const doors = { acpDockFrameOpen: true, acpChatOpen: true, vaultAgentOpen: false };
+const runtimes = {
+  chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
+  agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: { id: 'claude-acp', label: 'Claude' }, acpRuntimes: [],
+  chooseAcpRuntime: noop, setAcpPresentationVisible: noop,
+};
+const talk = { folder: VAULT, doors, runtimes, screens: createTalkScreens() } as unknown as AppTalk;
+const mapSide = {
+  firstMapReports: null, vaultAgentPrefill: null, chatSuggestions: [], asksForPresentation: false, panelOpen: false, questionBasis: null, host: null,
+  panelQuestion: { run: null, nonce: null, reports: null, refuse: noop }, doors, runtimes,
   topologyCanvasFocus: { chatKnownSlugs: new Set(), chatKnownRelations: undefined, handleChatHoverSlug: noop },
-  topologyAuthoring: { edgePanelModel: null, selectedEdge: null, setAcpRelationPreview: noop },
-  topologyTurnCapture: { meaningAnalysisContext: null, analysisCapture: { onTurnStarted: () => null }, captureTaskBaseline: undefined },
+  topologyAuthoring: { edgePanelModel: null, setAcpRelationPreview: noop },
+  topologyTurnCapture: { meaningAnalysisContext: null, analysisCapture: { state: null, setState: noop, onTurnStarted: () => null }, captureTaskBaseline: undefined },
   topologyAgentActivity: { acpTurnStartedAtRef: { current: null }, acpMcpServers: [], handleAcpTurnActivityChange: noop, handleAcpWorkReceipt: noop },
-  acpRuntimeController: {
-    chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: noop, setChatMounted: noop,
-    agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: { id: 'claude-acp', label: 'Claude' }, acpRuntimes: [],
-    chooseAcpRuntime: noop, setAcpPresentationVisible: noop, questionBasis: null,
-  },
-  homeWorkbenchController: { acpDockFrameOpen: true, acpChatOpen: true },
   topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleAcpMapIntent: noop },
   topologyAgentOrchestration: {
-    keyChatOpen: false, closeVaultAgent: noop, vaultAgentScreenContext: null, askPrefill: null, runtimeChatOpen: true, businessFlowRequest: null,
+    closeVaultAgent: noop, vaultAgentScreenContext: null, askPrefill: null, runtimeChatOpen: true, businessFlowRequest: null, agentChatUsesRuntime: true,
     conversationReturnedOnItsOwn: false, conversationPutAway: false, chooseAnswerer: noop, answererFocus: null, directAnswerers: [],
     codingAgentAnswerers: [], directProvider: null, localEndpoint: null,
   },
-  topologyPreferences: { t: (key: string) => key, tWorkbench: (key: string) => key },
   topologyVaultReadModel: { gitVaultPath: VAULT, ontologyInsight: null, vault: { handle: null, status: 'loaded' }, selectedOntologyNode: null },
-} as unknown as DockProps;
+} as unknown as MapSide;
 
 function MapWithLens() {
   const [shown, setShown] = useState(listed);
   const loop = useWorkaroundsFixLoop({ vaultRoot: VAULT, agent: 'Claude', fixes: shown, onFixesChanged: () => setShown([...listed]), onWorktreeGone: noop });
+  useMapTalk(mapSide);
   return (
     <>
       <WorkaroundsLens
@@ -99,7 +104,6 @@ function MapWithLens() {
         agent={{ name: 'Claude', provider: 'Anthropic' }}
         conceptName={(id) => id}
       />
-      <TopologyAgentDock {...dock} />
     </>
   );
 }
@@ -114,7 +118,10 @@ async function openMap() {
       <TooltipProvider>
         <FixedLocalVault vault={vault}>
           <AcpChatPanelKeeper />
-          <MapWithLens />
+          <TalkContext.Provider value={talk}>
+            <MapWithLens />
+            <TalkFrame />
+          </TalkContext.Provider>
         </FixedLocalVault>
       </TooltipProvider>
     </ToastProvider>,

@@ -17,6 +17,7 @@ installStandInFocusHandoff();
  */
 export function ShellFrame({
   rail,
+  beside,
   overlay,
   footer,
   busy = false,
@@ -24,6 +25,8 @@ export function ShellFrame({
   children,
 }: {
   rail?: ReactNode;
+  /** Stands over the pane's right end, outside the screen in it. */
+  beside?: ReactNode;
   overlay?: ReactNode;
   footer?: ReactNode;
   /** A map navigation is pending: the departing pane takes no input and is hidden from readers. */
@@ -67,6 +70,7 @@ export function ShellFrame({
               {children}
             </div>
           </div>
+          {beside}
           {overlay}
         </div>
         {footer}

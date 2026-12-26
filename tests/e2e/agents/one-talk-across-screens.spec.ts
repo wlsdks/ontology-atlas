@@ -2,7 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { agentTurnFolder, openAgentTurnMap, type AgentTurnMap } from './agent-turn-on-map';
 
-const openMap = (page: Page): Promise<AgentTurnMap> => openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'en', width: 1280, height: 800 });
+const WIKI = {
+  'sources/orders.md': '# Orders\n\nAn order ships within two days.\n',
+  'wiki/orders.md': '---\nkind: document\ntitle: Orders\n---\n\nAn order ships within two days.\n',
+};
+const openMap = (page: Page): Promise<AgentTurnMap> => openAgentTurnMap(page, { files: { ...agentTurnFolder(), ...WIKI }, locale: 'en', width: 1280, height: 800 });
 const panel = (page: Page) => page.getByTestId('acp-chat-panel');
 const LONG = Array.from({ length: 60 }, (_, index) => `Checked step ${index + 1}.`).join('\n\n');
 
@@ -51,4 +55,32 @@ test('a turn runs on behind Git and its answer is there on the way back, with th
   await expect(panel(page)).toContainText('Two orders are late.');
   expect(await isSame(page)).toBe(true);
   await expect.poll(() => panel(page).boundingBox()).toEqual(before);
+});
+
+test('a chat opened in the Library ends the agent of the talk at rest, whose next message goes on in the same conversation', async ({ page }) => {
+  const map = await openMap(page);
+  await map.send('Which orders are late?');
+  await map.harness.answer(page, 'Two orders are late.');
+  await expect(panel(page)).toHaveAttribute('data-acp-status', 'ready');
+  await mark(page);
+  await page.getByTestId('app-nav-rail-item-library').click();
+  await page.getByTestId('library-open-conversation').click();
+  await expect(page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)')).toHaveAttribute('data-acp-status', 'ready');
+
+  await backToMap(page);
+  await expect(panel(page)).toHaveCount(1);
+  await expect(panel(page)).toHaveAttribute('data-acp-status', 'ready');
+  expect(await isSame(page)).toBe(true);
+  await expect(panel(page)).toContainText('Two orders are late.');
+  await map.send('And which one first?');
+  await map.harness.answer(page, 'The older one.');
+  await expect(panel(page)).toContainText('The older one.');
+  await expect(panel(page)).toContainText('Which orders are late?');
+  await expect(panel(page).locator('[data-acp-entry="user"]')).toHaveCount(2);
+  const { calls } = await map.harness.snapshot(page);
+  const loaded = calls.filter(({ method }) => method === 'session/load').at(-1);
+  const asked = calls.filter(({ method }) => method === 'session/prompt').map(({ params }) => (params as { sessionId: string }).sessionId);
+  expect(asked).toHaveLength(2);
+  expect(asked[1]).toBe((loaded?.params as { sessionId: string }).sessionId);
+  expect(asked[1], 'the same conversation').toBe(asked[0]);
 });

@@ -1,4 +1,4 @@
-import type { useAcpRuntimeController } from "./agent/use-acp-runtime-controller";
+import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
 import type { useTopologyAgentOrchestration } from "./agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "./authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "./use-topology-canvas-focus";
@@ -34,7 +34,7 @@ interface Options {
     | "setNodePopoverDismissed"
     | "chatNodeIndex"
   >;
-  acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpPresentationVisibleRef">;
+  acpRuntimeController: Pick<TalkRuntimes, "acpPresentationVisibleRef">;
 }
 
 type SelectOptions = { preserveImpact?:boolean;keepIndexOpen?:boolean;exitPath?:boolean | 'when-complete' };

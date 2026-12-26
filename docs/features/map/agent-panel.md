@@ -240,10 +240,19 @@ switch there names a pressed request instead of handing it over. The rule is in
 asking.
 
 #### Work an agent has under way is not ended silently (2026-12-24, desktop app only)
-Leaving a screen with its conversation at rest ends the agent at once, unless a
-command the agent started, such as a dev server, still runs. Then the
-conversation goes on out of sight, comes back as it was, and is asked about
-again every ten minutes. **New chat**, a past chat and a request of a
+The map's talk stays where it is behind every other screen: a visit to Git and
+back finds the same panel, with its answer still being written, the unsent text
+and the place read. At rest its agent stays up for ten minutes out of sight. A
+conversation opened in the same folder, or an answer written in Needs you, ends
+it sooner, because a folder has one agent, but not while a command it started
+runs or a request waits for it: then the newcomer waits and says who holds the
+folder. The talk itself stays, and its next message starts the agent again in
+the same conversation.
+
+Leaving any other screen with its conversation at rest ends the agent at once, as
+does leaving the map with a question about other code. Where a command the agent
+started, such as a dev server, still runs, the conversation goes on out of sight,
+comes back as it was, and is asked about again every ten minutes. **New chat**, a past chat and a request of a
 mapping run ask once, **Keep this chat** or **Stop and leave**, while the agent
 works, waits for an answer or left a command running; so does picking another
 agent while the conversation rests. An open question follows that work: once

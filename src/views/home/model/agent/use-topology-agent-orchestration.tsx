@@ -1,5 +1,3 @@
-import type { useAcpRuntimeController } from "./use-acp-runtime-controller";
-import type { useHomeWorkbenchController } from "../use-home-workbench-controller";
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { useTopologyGraphProjection } from "../map-canvas/use-topology-graph-projection";
 import type { useTopologyIndexPresentation } from "../index-panel/use-topology-index-presentation";
@@ -25,12 +23,11 @@ import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useKeptConnection, useReturningConversation } from "@/widgets/vault-agent-panel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import { agentChatDoor, keyBranchYieldsToRuntime, type VaultAgentPrefill } from "./agent-chat-door";
-import type { AnswererFocusRequest } from "./answerer-focus";
+import { agentChatDoor, keyBranchYieldsToRuntime, type AnswererFocusRequest, type TalkDoors, type TalkRuntimes, type VaultAgentPrefill } from "@/widgets/acp-chat-panel";
 import { heldChatDelivery, isHeldChatRequestForOpenFolder } from "./held-chat-request";
 import { planRouteAskDockSync, type RouteAskDockRequest } from "./route-ask-dock-sync";
 import { useConversationStow } from "./use-conversation-stow";
-import { useHeldPromptGivenBack } from "./use-map-requests-given-back";
+import { useHeldPromptGivenBack } from "./use-held-prompt-given-back";
 import type { CodeReaderRoom } from "../inspector/use-code-reader-room";
 /** The coding-agent dock's picker value for a tool. */
 const RUNTIME_VALUE_PREFIX = "runtime:";
@@ -54,7 +51,7 @@ interface Options {
   topologyPreferences: Pick<ReturnType<typeof useTopologyPreferences>, "businessFlowRequestText">;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "setCreateNodeOpen">;
   homeWorkbenchController: Pick<
-    ReturnType<typeof useHomeWorkbenchController>,
+    TalkDoors,
     | "acpDockFrameOpenRef"
     | "setAcpChatOpen"
     | "setAcpDockFrameOpen"
@@ -64,7 +61,7 @@ interface Options {
     | "acpDockFrameOpen"
   >;
   acpRuntimeController: Pick<
-    ReturnType<typeof useAcpRuntimeController>,
+    TalkRuntimes,
     | "acpRuntime"
     | "acpRuntimes"
     | "chooseAcpRuntime"
