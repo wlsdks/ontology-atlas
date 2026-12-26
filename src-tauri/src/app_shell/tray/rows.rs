@@ -140,7 +140,7 @@ pub(super) fn item(standing: &Standing, shown: &Shown, language: Language) -> It
         }
         (None, IconState::Trouble) => {
             let unclear = count(|doing| doing == Doing::Unclear);
-            let phrase = if matches!(answer.sentence, Sentence::Lost { .. }) {
+            let phrase = if answer.gaps.iter().any(is_lost) {
                 Phrase::SpokenLost
             } else if unclear > 0 {
                 Phrase::SpokenUnclear { count: unclear }
@@ -167,10 +167,13 @@ pub(super) fn item(standing: &Standing, shown: &Shown, language: Language) -> It
     }
 }
 
+const fn is_lost(gap: &Gap) -> bool {
+    matches!(gap.missing, Missing::Lost { .. })
+}
+
 /// What there is to see where every wait of `answer` got its answer since: those agents work again.
 fn beneath(answer: &Answer) -> IconState {
     let mut rows = answer.projects.iter().flat_map(|project| &project.rows);
-    let is_lost = |gap: &Gap| matches!(gap.missing, Missing::Lost { .. });
     let is_trouble = |row: &Row| matches!(row.doing, Doing::Unclear | Doing::Failed);
     if answer.gaps.iter().any(is_lost) || rows.any(is_trouble) {
         IconState::Trouble
@@ -272,11 +275,11 @@ impl Shown {
         if !self.waits.is_empty() || !self.others.is_empty() {
             return None;
         }
-        let is_calm = matches!(answer.sentence, Sentence::Quiet | Sentence::Works { .. });
-        Some(if is_calm {
-            Statement::Calm
-        } else {
+        // An older list may still name a wait: it got its answer since, or it would stand above.
+        Some(if answer.sentence == Sentence::NotReadYet {
             Statement::Reading
+        } else {
+            Statement::Calm
         })
     }
 

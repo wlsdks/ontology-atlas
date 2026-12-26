@@ -587,7 +587,29 @@ fn a_session_that_got_its_answer_waits_no_more_in_the_panel_and_in_the_icon() {
     let shown = shown(&standing, &asking, false);
     assert_eq!(drawn(&shown.waits), [""; 0]);
     assert_eq!(drawn(&shown.works), ["shop Works >"]);
+    assert_eq!(shown.statement, Some(Statement::Calm), "all was read");
     let item = item(&standing, &shown, Language::English);
     assert_eq!(item.picture, Picture::Working);
     assert_eq!(item.spoken, "Ontology Atlas, 1 session working");
+}
+
+#[test]
+fn an_answer_beside_a_lost_list_leaves_the_icon_to_tell_of_the_list() {
+    let mut tower = tower(&[(0, &[(2, "/code/shop", Doing::WaitsForLeave)])]);
+    let other = Source::Sessions {
+        settings: "other".into(),
+    };
+    tower.ask([source(), other.clone()]);
+    tower.read(&other, Err(NotRead), at(1));
+    tower.read(&other, Err(NotRead), at(2));
+    let standing = standing(&tower);
+    let asking = Asking {
+        answered: ["2-1".to_string()].into(),
+        ..asking(vec![])
+    };
+    let shown = shown(&standing, &asking, false);
+    assert!(matches!(shown.statement, Some(Statement::Lost { .. })));
+    let item = item(&standing, &shown, Language::English);
+    assert_eq!(item.picture, Picture::Trouble);
+    assert!(!item.spoken.contains('0'), "{}", item.spoken);
 }
