@@ -214,7 +214,6 @@ export function AcpChatPanelBody({
   useSession = useAcpSession,
 }: AcpChatPanelBodyProps) {
   const t = useTranslations('acpChat');
-  const tGray = useTranslations('grayArea');
   const reducedMotion = usePrefersReducedMotion();
   const runTurnStartRef = useRef<MappingRunDriver['observeTurnStart'] | null>(null);
   const {
@@ -1080,7 +1079,7 @@ export function AcpChatPanelBody({
         />
 
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}
-        <TurnProgressLine t={t} tGray={tGray} activity={runningActivity} plan={reportedPlan} />
+        <TurnProgressLine t={t} activity={runningActivity} plan={reportedPlan} />
         {commandLeft ? <CommandLeftLine t={t} commands={commands} onStop={() => void reopen(true)} /> : null}
         <ComposerFooter
           t={t}

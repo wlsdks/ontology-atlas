@@ -109,7 +109,7 @@ export function TopologyAgentDock({
   topologyAgentOrchestration, topologyNavigationActions, homeWorkbenchController, acpRuntimeController,
   topologyAgentActivity, topologyTurnCapture, topologyAuthoring, topologyCanvasFocus
 }: TopologyAgentDockProps) {
-  const tGray=useTranslations('grayArea');
+  const tChat = useTranslations('acpChat');
   const sayNotSent=useSayNotSent();
   const fixConversation = useShownFixConversation();
   const fixChecks = useFixChecksUnderWay();
@@ -354,7 +354,7 @@ export function TopologyAgentDock({
                 returnFocusSelector={'[data-testid="topology-vault-agent-toggle"]'}
                 context={meaningAnalysisContext}
                 capture={analysisCapture}
-                conversationLabel={fixConversation?.branch ?? (checkedSubject && tGray('draftContext', { subject: checkedSubject }))}
+                conversationLabel={fixConversation?.branch ?? (checkedSubject && tChat('panelQuestion.about', { subject: checkedSubject }))}
                 contextLabel={edgePanelModel?.sentence ?? selectedOntologyNode?.display ?? selectedOntologyNode?.title ?? tWorkbench('wholeProject')}
                 contextKind={edgePanelModel ? null : selectedOntologyNode?.kind ?? null}
                 open={acpDockFrameOpen}
@@ -369,7 +369,7 @@ export function TopologyAgentDock({
                     onTurnActivityChange={handleAcpTurnActivityChange}
                   />
                 ) : acpRuntime && gitVaultPath ? <>
-                  {investigationRefused?<p role="status" className="mb-2 text-caption text-[color:var(--color-text-secondary)]">{tGray('continuation.refused')}</p>:null}
+                  {investigationRefused?<p role="status" className="mb-2 text-caption text-[color:var(--color-text-secondary)]">{tChat('panelQuestion.refused')}</p>:null}
                   {mapConversation}
                 </> : undefined}
               />

@@ -66,7 +66,6 @@
   "localFolderRequired": "Open a local ontology folder to check its connected code.",
   "prepare": "Add draft to chat",
   "draftLead": "{subject}\n{question} Explain the current evidence and unknowns without changing files.",
-  "draftContext": "Check · {subject}",
   "readGap": "Does this unknown still apply? Compare the recorded sentence with the current code.",
   "readImport": "Does this call fit the existing explanation? Start with the caller and imported function.",
   "readDrift": "Does the changed code alter the stated promise? Compare that statement and its dependent caller.",
@@ -166,14 +165,12 @@
   "moreLines": "Show all {count, number} changed lines",
   "moreDocs": "{count, plural, one {# more document leans on it} other {# more documents lean on it}}",
   "continuation": {
-    "reportedTasks": "Agent-reported tasks: {done} of {total}. This is task status, not verified ontology coverage.",
-    "replanned": "The agent changed its reported task total to {total}. Earlier task counts do not measure this revised plan or ontology completeness.",
     "busy": "The current conversation is working or waiting for your approval. Return to it before starting another analysis.",
     "partial": "It ended before its answer was finished. What it wrote so far is in the conversation. You can ask again.",
     "chooseScopeAction": "Choose scope",
-    "refused": "This check did not start. Check the selected code and the agent's permission mode, then try again.",
     "historyLimited": "Some history was not read or could not be verified. Missing matches do not mean no earlier analysis exists.",
-    "historyNewer": "{count, plural, one {# earlier analysis was} other {# earlier analyses were}} written by a newer Atlas, so a match may be missing here."
+    "historyNewer": "{count, plural, one {# earlier analysis was} other {# earlier analyses were}} written by a newer Atlas, so a match may be missing here.",
+    "refused": "This check did not start. Check the selected code and the agent's permission mode, then try again."
   },
   "elapsedSeconds": "{seconds}s",
   "elapsedMinutes": "{minutes}m {seconds}s",

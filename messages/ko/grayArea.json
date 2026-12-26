@@ -66,7 +66,6 @@
   "localFolderRequired": "연결된 코드를 검사하려면 로컬 온톨로지 폴더를 여세요.",
   "prepare": "대화에 초안 넣기",
   "draftLead": "{subject}\n{question} 수정 없이 현재 근거와 미확인된 점을 설명해 주세요.",
-  "draftContext": "검사 · {subject}",
   "readGap": "이 미확인 사항이 아직 맞나요? 기록된 문장과 지금 코드를 비교해 보세요.",
   "readImport": "이 호출은 기존 설명과 맞나요? 호출부와 가져온 함수부터 읽어보세요.",
   "readDrift": "바뀐 구현이 설명의 약속을 바꾸나요? 해당 문장과 의존하는 호출부부터 읽어보세요.",
@@ -166,14 +165,12 @@
   "moreLines": "바뀐 {count, number}줄 모두 보기",
   "moreDocs": "기대는 문서 {count, number}개 더",
   "continuation": {
-    "reportedTasks": "에이전트가 보고한 작업: {total}개 중 {done}개. 작업 상태이며, 확인된 온톨로지 분석 범위는 아니에요.",
-    "replanned": "에이전트가 보고한 전체 작업 수를 {total}개로 바꿨어요. 이전 작업 수는 바뀐 계획이나 온톨로지 완성도를 나타내지 않아요.",
     "busy": "현재 대화가 작업 중이거나 승인을 기다리고 있어요. 다른 분석을 시작하기 전에 그 대화를 확인해 주세요.",
     "partial": "답을 다 쓰기 전에 끝났어요. 여기까지 쓴 내용은 대화에 있어요. 다시 물을 수 있어요.",
     "chooseScopeAction": "범위 선택",
-    "refused": "이번 검사는 실행되지 않았어요. 선택한 코드와 에이전트의 권한 모드를 확인한 뒤 다시 실행하세요.",
     "historyLimited": "일부 기록을 읽지 못했거나 확인하지 못했어요. 연결된 결과가 없어도 이전 분석이 없었다는 뜻은 아니에요.",
-    "historyNewer": "이전 분석 {count, number}개는 더 새 버전의 Atlas가 쓴 것이라, 여기에 빠진 결과가 있을 수 있어요."
+    "historyNewer": "이전 분석 {count, number}개는 더 새 버전의 Atlas가 쓴 것이라, 여기에 빠진 결과가 있을 수 있어요.",
+    "refused": "이번 검사는 실행되지 않았어요. 선택한 코드와 에이전트의 권한 모드를 확인한 뒤 다시 실행하세요."
   },
   "elapsedSeconds": "{seconds}초",
   "elapsedMinutes": "{minutes}분 {seconds}초",

@@ -66,7 +66,6 @@
   "localFolderRequired": "请打开本地本体文件夹，以检查其连接的代码。",
   "prepare": "将草稿放入对话",
   "draftLead": "{subject}\n{question} 请说明当前的依据和未知项，不要更改文件。",
-  "draftContext": "调查 · {subject}",
   "readGap": "这个缺口是否仍然成立？将作者的陈述与当前源码对照。",
   "readImport": "这个调用符合现有说明吗？先看调用方和被导入的函数。",
   "readDrift": "代码变化是否改变了所述承诺？对照该陈述及其依赖的调用方。",
@@ -166,14 +165,12 @@
   "moreLines": "显示全部 {count, number} 行变化",
   "moreDocs": "另有 {count, number} 份文档依赖它",
   "continuation": {
-    "reportedTasks": "智能体报告的任务： {total} 项中已完成 {done} 项。这是任务状态，并非经验证的本体覆盖率。",
-    "replanned": "智能体报告的任务总数变为 {total} 项。此前的计数不代表修订后的计划或本体完整性。",
     "busy": "当前对话正在工作或等待批准。启动另一项分析前请先查看它。",
     "partial": "回答还没写完就结束了。已写的内容在对话中。可以再次提问。",
     "chooseScopeAction": "选择范围",
-    "refused": "此次调查未启动。请检查所选证据和智能体的权限模式，然后重新明确启动。",
     "historyLimited": "部分历史未读取或无法验证。没有匹配结果不代表此前未进行分析。",
-    "historyNewer": "有 {count, number} 次先前分析由较新的 Atlas 写入，这里可能缺少匹配结果。"
+    "historyNewer": "有 {count, number} 次先前分析由较新的 Atlas 写入，这里可能缺少匹配结果。",
+    "refused": "此次调查未启动。请检查所选证据和智能体的权限模式，然后重新明确启动。"
   },
   "elapsedSeconds": "{seconds} 秒",
   "elapsedMinutes": "{minutes} 分 {seconds} 秒",
