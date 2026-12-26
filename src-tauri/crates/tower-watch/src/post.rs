@@ -69,12 +69,16 @@ impl Look {
         }
     }
 
-    pub(crate) fn sessions(&self) -> Vec<(PathBuf, Doing)> {
-        let homes = self.homes.iter().flatten();
-        let sessions = homes.flat_map(|home| home.sessions.iter().flatten());
-        sessions
-            .map(|session| (session.folder.clone(), session.doing))
-            .collect()
+    /// None unless every list was read.
+    pub(crate) fn sessions(&self) -> Option<Vec<(PathBuf, Doing)>> {
+        let homes = self.homes.as_ref().ok()?.iter();
+        let read: Option<Vec<_>> = homes.map(|home| home.sessions.as_ref()).collect();
+        let sessions = read?.into_iter().flatten();
+        Some(
+            sessions
+                .map(|session| (session.folder.clone(), session.doing))
+                .collect(),
+        )
     }
 }
 

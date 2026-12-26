@@ -150,7 +150,11 @@ impl Standing {
     /// Whether Atlas goes on without its window. A person who has it end with the window has not seen one
     /// yet after a start at login, so what ran unseen there ends nothing.
     const fn stays(&self) -> bool {
-        STAYS && (self.is_unopened || self.leaves.is_some() || !self.said.ends_with_window)
+        STAYS
+            && (self.is_unopened
+                || self.leaves.is_some()
+                || self.is_wanted
+                || !self.said.ends_with_window)
     }
 
     fn hear(&mut self, said: Said) {
@@ -229,11 +233,13 @@ impl Standing {
     /// Whether the page runs nothing and holds no words. One that has not read its schedules may be about
     /// to start one.
     #[cfg(any(target_os = "macos", test))]
-    fn is_page_done(&self) -> bool {
+    fn is_page_done(&self, now: SystemTime) -> bool {
         let Kept { chats, words, .. } = self.said.kept;
         let has_read = self.said.schedules.is_some() || self.waited;
+        // One that waits for room on the computer starts within a minute of getting it.
+        let is_due = !self.waited && self.next.is_some_and(|next| next <= now);
         // The page also counts its open terminals as held, and an agent in one may be done.
-        has_read && !self.is_busy(false) && chats == 0 && !words
+        has_read && !is_due && !self.is_busy(false) && chats == 0 && !words
     }
 
     /// The window is asked for. `Some`: it is gone, and stood as this says.
@@ -322,7 +328,8 @@ pub(super) fn leaves(app: &AppHandle) -> Option<u64> {
 
 #[cfg(target_os = "macos")]
 pub(super) fn is_page_done(app: &AppHandle) -> bool {
-    app.state::<ClosedWindow>().standing().is_page_done()
+    let closed = app.state::<ClosedWindow>();
+    closed.standing().is_page_done(SystemTime::now())
 }
 
 /// A run that checks the app has a page of its own, which speaks for nobody.
@@ -812,20 +819,24 @@ mod tests {
     #[test]
     fn a_plan_to_end_keeps_atlas_until_then_and_the_window_ends_the_plan() {
         let mut standing = scheduled(NOON, false);
+        let before = time_of(NOON - 1);
         standing.said.ends_with_window = true;
         standing.leaves = Some(1);
+        assert!(!standing.is_page_done(time_of(NOON)), "one is due");
         assert_eq!(standing.stays(), STAYS, "it is not over with the window");
-        assert!(standing.is_page_done());
+        assert!(standing.is_page_done(before));
         standing.said.kept.terminals = 1;
-        assert!(standing.is_page_done(), "an agent in it may be done");
+        assert!(standing.is_page_done(before), "an agent in it may be done");
         standing.said.kept.chats = 1;
-        assert!(!standing.is_page_done());
+        assert!(!standing.is_page_done(before));
         standing.said.kept = Kept::default();
         standing.said.schedules = None;
-        assert!(!standing.is_page_done(), "one may be about to start");
+        assert!(!standing.is_page_done(before), "one may be about to start");
         standing.close(true);
         standing.is_asked_for(true);
         assert_eq!(standing.leaves, None);
+        standing.is_wanted = true;
+        assert_eq!(standing.stays(), STAYS, "the window is on its way back");
     }
 
     #[test]

@@ -52,8 +52,8 @@ pub struct Standing {
     pub answer: Answer,
     /// Which project of `answer` a folder belongs to.
     pub projects: Projects,
-    /// What the last look saw each session do, by the folder it runs in; empty after one that failed.
-    pub sessions: Vec<(PathBuf, Doing)>,
+    /// What the last look saw each session do, by the folder it runs in. None unless it read every list.
+    pub sessions: Option<Vec<(PathBuf, Doing)>>,
 }
 
 impl Standing {
@@ -66,7 +66,7 @@ impl Standing {
             not_asked: Some(why),
             answer: Tower::default().answer(),
             projects: Projects::default(),
-            sessions: Vec::new(),
+            sessions: None,
         }
     }
 }
@@ -75,6 +75,7 @@ impl Standing {
 pub struct TowerWatch {
     heard: Heard,
     tells: watch::Sender<Standing>,
+    last_began: watch::Sender<Option<Instant>>,
     may_ask: Box<dyn Fn() -> Result<(), NotAsked> + Send + Sync>,
     runs: JoinHandle<()>,
 }
@@ -106,10 +107,19 @@ impl TowerWatch {
             Lane::start(on, pace, make)
         };
         let gate = Arc::clone(&around);
-        let runs = on.spawn(run(post, lists, around, heard.clone(), tells.clone()));
+        let (last_began, _) = watch::channel(None);
+        let runs = on.spawn(run(
+            post,
+            lists,
+            around,
+            heard.clone(),
+            tells.clone(),
+            last_began.clone(),
+        ));
         Self {
             heard,
             tells,
+            last_began,
             may_ask: Box::new(move || gate.may_ask()),
             runs,
         }
@@ -118,6 +128,11 @@ impl TowerWatch {
     /// What is known now, and each time that differs.
     pub fn standings(&self) -> watch::Receiver<Standing> {
         self.tells.subscribe()
+    }
+
+    /// When the look began that the present standing is from.
+    pub fn last_look_began(&self) -> Option<Instant> {
+        *self.last_began.borrow()
     }
 
     /// Something changed that no file tells of: the person's choice to have the lists read, a folder
@@ -265,6 +280,7 @@ async fn run(
     around: Arc<impl Surroundings>,
     heard: Heard,
     tells: watch::Sender<Standing>,
+    last_began: watch::Sender<Option<Instant>>,
 ) {
     let mut news = heard.0.subscribe();
     loop {
@@ -303,12 +319,14 @@ async fn run(
         standing.answer = post.answer();
         // A look that failed was asked for, and leaves the folders as the last one had them.
         standing.not_asked = None;
-        standing.sessions = look.map_or_else(Vec::new, Look::sessions);
+        standing.sessions = look.and_then(Look::sessions);
         if let Some(look) = look {
             standing.not_asked = look.homes.as_ref().err().copied();
             standing.projects = look.projects.clone();
         }
         tell(&tells, standing);
+        // Afterwards, so that whoever reads it finds what that look saw.
+        last_began.send_replace(Some(began));
     }
 }
 

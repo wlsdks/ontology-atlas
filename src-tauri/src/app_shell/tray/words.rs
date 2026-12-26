@@ -425,10 +425,10 @@ impl Phrase<'_> {
                 "以后登录这台 Mac 时，Atlas 会在这里打开，不显示窗口，并在智能体等你决定时告诉你。可在 设置 › 通用 中关闭。",
             ]),
             Self::EndsWhenDone => same([
-                "Atlas quits here once no agent works or needs you. To keep it open, open its window or use this menu.",
-                "일하거나 답을 기다리는 에이전트가 없으면 Atlas가 종료돼요. 계속 켜 두려면 창을 열거나 이 메뉴에서 취소하세요.",
-                "作業中や確認待ちのエージェントがなくなると、Atlasは終了します。開いたままにするには、ウィンドウを開くか、このメニューで取り消してください。",
-                "没有智能体在工作或等你决定时，Atlas 就会退出。要让它继续运行，请打开窗口或使用此菜单取消。",
+                "Atlas quits once no agent in it works or needs you. To keep it open, open its window or use this menu.",
+                "Atlas에서 일하거나 답을 기다리는 에이전트가 없으면 종료돼요. 계속 켜 두려면 창을 열거나 이 메뉴에서 취소하세요.",
+                "Atlasで作業中や確認待ちのエージェントがなくなると終了します。開いたままにするには、ウィンドウを開くか、このメニューで取り消してください。",
+                "Atlas 中没有智能体在工作或等你决定时就会退出。要让它继续运行，请打开窗口或使用此菜单取消。",
             ]),
             Self::StayAfterAll => same([
                 "Quits when agents finish. Cancel",

@@ -75,10 +75,11 @@ brings the old way back: there closing quits Atlas.
   and Command Q ask first. The Dock's Quit, a log out and a restart do not, because macOS does not let them.
 - **Quit when agents finish.** With an agent running in Work or a chat, and no unsent words, that question
   has a third answer. The window closes, and Atlas quits once no agent has worked or waited for you for 30
-  seconds. An agent whose state Atlas cannot read counts as working; a program you started yourself in a
-  terminal is not waited for, nor is a command that Claude Code left running behind an ended turn. Opening
-  the window or the menu's line takes it back. It is not offered where **Settings** has the read of the
-  session lists off, since nothing then tells when Claude Code is done.
+  seconds. An agent whose state Atlas cannot read counts as working, and so does a Claude Code you started
+  yourself in a task's terminal. Another program of yours is not waited for, nor is a command that Claude Code
+  left running behind an ended turn. Opening
+  the window or the menu's line takes it back. It is not offered while the session lists are switched
+  off in **Settings** or cannot be read, since nothing then tells when Claude Code is done.
 - **Coming back.** The Dock, the menu's Open Ontology Atlas or a line of the menu opens the window at the
   place you left.
 - **What keeps the page.** Unsent words, an agent at work, an open terminal, a running schedule, an update

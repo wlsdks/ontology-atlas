@@ -44,9 +44,13 @@ pub(super) fn looks_again(app: &AppHandle) {
     }
 }
 
-/// Whether the lists that say what each session does are read.
+/// Whether the last look read every list that says what each session does.
 pub(super) fn knows_sessions(app: &AppHandle) -> bool {
-    standings(app).is_some_and(|standings| standings.borrow().not_asked.is_none())
+    standings(app).is_some_and(|standings| standings.borrow().sessions.is_some())
+}
+
+pub(super) fn last_look_began(app: &AppHandle) -> Option<Instant> {
+    app.try_state::<Arc<TowerWatch>>()?.last_look_began()
 }
 
 /// What the root hands over, so that this module names none of the others.

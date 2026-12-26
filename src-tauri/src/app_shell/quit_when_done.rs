@@ -44,23 +44,28 @@ async fn waits(app: &AppHandle, number: u64) {
         return;
     };
     let mut done_since: Option<Instant> = None;
+    let mut asked_at: Option<Instant> = None;
     while closed_window::leaves(app) == Some(number) {
         let is_done = closed_window::is_page_done(app) && {
             let tasks = started_tasks(app).await;
-            let sessions = standings.borrow_and_update().sessions.clone();
-            tasks.is_some_and(|tasks| tasks.iter().all(|task| is_task_done(task, &sessions)))
+            let standing = standings.borrow_and_update();
+            tasks.is_some_and(|tasks| are_done(&tasks, standing.sessions.as_deref()))
         };
-        if !is_done {
-            done_since = None;
-        } else if let Some(since) = done_since {
+        if is_done {
+            let since = *done_since.get_or_insert_with(Instant::now);
             if since.elapsed() >= STAYS_DONE {
-                ends(app, number);
-                return;
+                // An agent may have gone on with no notice of it, so Atlas looks once more.
+                let asked = *asked_at.get_or_insert_with(|| {
+                    control_tower::looks_again(app);
+                    Instant::now()
+                });
+                if control_tower::last_look_began(app).is_some_and(|began| began >= asked) {
+                    ends(app, number);
+                    return;
+                }
             }
         } else {
-            done_since = Some(Instant::now());
-            // A change that no notice told of is then seen before Atlas ends.
-            control_tower::looks_again(app);
+            (done_since, asked_at) = (None, None);
         }
         let _ = timeout(LOOKS_AGAIN, standings.changed()).await;
     }
@@ -89,10 +94,31 @@ async fn started_tasks(app: &AppHandle) -> Option<Vec<StartedTask>> {
     Some(tasks)
 }
 
-fn is_task_done(task: &StartedTask, sessions: &[(PathBuf, Doing)]) -> bool {
-    let is_making = matches!(task.phase, Phase::Making);
-    let runs_agent = task.terminals.iter().any(runs_an_agent);
-    !is_making && (!runs_agent || is_folder_done(&task.folder, sessions))
+fn are_done(tasks: &[StartedTask], sessions: Option<&[(PathBuf, Doing)]>) -> bool {
+    tasks
+        .iter()
+        .all(|task| is_task_done(&In::from(task), sessions))
+}
+
+/// What counts of a task here.
+struct In<'a> {
+    folder: &'a Path,
+    is_making: bool,
+    runs_terminal: bool,
+    /// One that Atlas started, and that did not leave its terminal.
+    runs_agent: bool,
+}
+
+impl<'a> From<&'a StartedTask> for In<'a> {
+    fn from(task: &'a StartedTask) -> Self {
+        let terminals = &task.terminals;
+        Self {
+            folder: &task.folder,
+            is_making: matches!(task.phase, Phase::Making),
+            runs_terminal: terminals.iter().any(|terminal| terminal.is_running),
+            runs_agent: terminals.iter().any(runs_an_agent),
+        }
+    }
 }
 
 fn runs_an_agent(terminal: &TaskTerminal) -> bool {
@@ -101,13 +127,20 @@ fn runs_an_agent(terminal: &TaskTerminal) -> bool {
         && agent.is_some_and(|agent| !matches!(agent, Agent::Ended { .. } | Agent::NotFound))
 }
 
-/// An agent that is not in the list may be at work.
-fn is_folder_done(folder: &Path, sessions: &[(PathBuf, Doing)]) -> bool {
+/// The person may have started Claude Code themselves in any of its terminals, so what is known of the
+/// folder counts for each. An agent of Atlas's own that no list names may be at work.
+fn is_task_done(task: &In<'_>, sessions: Option<&[(PathBuf, Doing)]>) -> bool {
+    if task.is_making || !task.runs_terminal {
+        return !task.is_making;
+    }
+    let Some(sessions) = sessions else {
+        return false;
+    };
     let mut here = sessions
         .iter()
-        .filter(|(lies_in, _)| lies_in.starts_with(folder))
+        .filter(|(lies_in, _)| lies_in.starts_with(task.folder))
         .peekable();
-    here.peek().is_some()
+    (here.peek().is_some() || !task.runs_agent)
         && here.all(|(_, doing)| match doing {
             Doing::Replied | Doing::Failed => true,
             Doing::Works | Doing::Unclear | Doing::WaitsForLeave | Doing::WaitsForAnswer => false,
@@ -118,36 +151,57 @@ fn is_folder_done(folder: &Path, sessions: &[(PathBuf, Doing)]) -> bool {
 mod tests {
     use super::*;
 
+    const FOLDER: &str = "/code/shop-task";
+
+    fn is_done(runs_agent: bool, doings: &[Doing]) -> bool {
+        let folder = Path::new(FOLDER);
+        let told = doings.iter().map(|doing| (folder.join("src"), *doing));
+        is_task_done(&with(runs_agent), Some(&told.collect::<Vec<_>>()))
+    }
+
+    fn with(runs_agent: bool) -> In<'static> {
+        In {
+            folder: Path::new(FOLDER),
+            is_making: false,
+            runs_terminal: true,
+            runs_agent,
+        }
+    }
+
     #[test]
-    fn a_folder_is_done_once_every_agent_known_in_it_ended_its_turn() {
-        let folder = Path::new("/code/shop-task");
-        let told = |doings: &[Doing]| -> Vec<(PathBuf, Doing)> {
-            doings
-                .iter()
-                .map(|doing| (folder.join("src"), *doing))
-                .collect()
-        };
-        assert!(is_folder_done(folder, &told(&[Doing::Replied])));
-        assert!(is_folder_done(
-            folder,
-            &told(&[Doing::Failed, Doing::Replied])
-        ));
+    fn a_task_is_done_once_every_agent_known_in_its_folder_ended_its_turn() {
+        assert!(is_done(true, &[Doing::Replied, Doing::Failed]));
         for doing in [
             Doing::Works,
             Doing::Unclear,
             Doing::WaitsForLeave,
             Doing::WaitsForAnswer,
         ] {
+            assert!(!is_done(true, &[Doing::Replied, doing]), "{doing:?}");
             assert!(
-                !is_folder_done(folder, &told(&[Doing::Replied, doing])),
-                "{doing:?}"
+                !is_done(false, &[doing]),
+                "the person started it: {doing:?}"
             );
         }
-        assert!(!is_folder_done(folder, &[]), "nobody told of it");
+    }
+
+    #[test]
+    fn an_agent_of_atlas_that_nobody_told_of_is_not_done_and_a_plain_terminal_is() {
+        assert!(!is_done(true, &[]));
+        assert!(is_done(false, &[]));
         let elsewhere = [(PathBuf::from("/code/shop-task-2"), Doing::Replied)];
-        assert!(
-            !is_folder_done(folder, &elsewhere),
-            "another folder says nothing"
-        );
+        assert!(!is_task_done(&with(true), Some(&elsewhere)));
+        assert!(!is_task_done(&with(false), None), "a list was not read");
+    }
+
+    #[test]
+    fn a_task_being_made_is_not_done_and_one_with_no_terminal_is() {
+        let no_terminal = |is_making| In {
+            is_making,
+            runs_terminal: false,
+            ..with(false)
+        };
+        assert!(!is_task_done(&no_terminal(true), Some(&[])));
+        assert!(is_task_done(&no_terminal(false), None));
     }
 }

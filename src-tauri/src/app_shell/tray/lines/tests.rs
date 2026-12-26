@@ -55,7 +55,7 @@ fn standing(tower: &Tower) -> Standing {
         not_asked: None,
         answer: tower.answer(),
         projects: Projects::of(&chosen, |folder| vec![folder.to_path_buf()]),
-        sessions: Vec::new(),
+        sessions: None,
     }
 }
 
@@ -64,7 +64,7 @@ fn not_asked(why: NotAsked) -> Standing {
         not_asked: Some(why),
         answer: Tower::default().answer(),
         projects: Projects::default(),
-        sessions: Vec::new(),
+        sessions: None,
     }
 }
 
