@@ -104,8 +104,8 @@ struct In<'a> {
     folder: &'a Path,
     is_making: bool,
     runs_terminal: bool,
-    /// One that Atlas started, and that did not leave its terminal.
-    runs_agent: bool,
+    /// Those that Atlas started, and that did not leave their terminal.
+    agents: usize,
 }
 
 impl<'a> From<&'a StartedTask> for In<'a> {
@@ -115,7 +115,10 @@ impl<'a> From<&'a StartedTask> for In<'a> {
             folder: &task.folder,
             is_making: matches!(task.phase, Phase::Making),
             runs_terminal: terminals.iter().any(|terminal| terminal.is_running),
-            runs_agent: terminals.iter().any(runs_an_agent),
+            agents: terminals
+                .iter()
+                .filter(|terminal| runs_an_agent(terminal))
+                .count(),
         }
     }
 }
@@ -127,7 +130,8 @@ fn runs_an_agent(terminal: &TaskTerminal) -> bool {
 }
 
 /// The person may have started Claude Code themselves in any of its terminals, so what is known of the
-/// folder counts for each. An agent of Atlas's own that no list names may be at work.
+/// folder counts for each. No list names an agent that asks whether to trust the folder, so each of Atlas's
+/// own has to be in one.
 fn is_task_done(task: &In<'_>, sessions: Option<&[(PathBuf, Doing)]>) -> bool {
     if task.is_making || !task.runs_terminal {
         return !task.is_making;
@@ -137,9 +141,8 @@ fn is_task_done(task: &In<'_>, sessions: Option<&[(PathBuf, Doing)]>) -> bool {
     };
     let mut here = sessions
         .iter()
-        .filter(|(lies_in, _)| lies_in.starts_with(task.folder))
-        .peekable();
-    (here.peek().is_some() || !task.runs_agent)
+        .filter(|(lies_in, _)| lies_in.starts_with(task.folder));
+    here.clone().count() >= task.agents
         && here.all(|(_, doing)| match doing {
             Doing::Replied | Doing::Failed => true,
             Doing::Works | Doing::Unclear | Doing::WaitsForLeave | Doing::WaitsForAnswer => false,
@@ -152,45 +155,47 @@ mod tests {
 
     const FOLDER: &str = "/code/shop-task";
 
-    fn is_done(runs_agent: bool, doings: &[Doing]) -> bool {
+    fn is_done(agents: usize, doings: &[Doing]) -> bool {
         let folder = Path::new(FOLDER);
         let told = doings.iter().map(|doing| (folder.join("src"), *doing));
-        is_task_done(&with(runs_agent), Some(&told.collect::<Vec<_>>()))
+        is_task_done(&with(agents), Some(&told.collect::<Vec<_>>()))
     }
 
-    fn with(runs_agent: bool) -> In<'static> {
+    fn with(agents: usize) -> In<'static> {
         In {
             folder: Path::new(FOLDER),
             is_making: false,
             runs_terminal: true,
-            runs_agent,
+            agents,
         }
     }
 
     #[test]
     fn a_task_is_done_once_every_agent_known_in_its_folder_ended_its_turn() {
-        assert!(is_done(true, &[Doing::Replied, Doing::Failed]));
+        assert!(is_done(1, &[Doing::Replied, Doing::Failed]));
         for doing in [
             Doing::Works,
             Doing::Unclear,
             Doing::WaitsForLeave,
             Doing::WaitsForAnswer,
         ] {
-            assert!(!is_done(true, &[Doing::Replied, doing]), "{doing:?}");
-            assert!(
-                !is_done(false, &[doing]),
-                "the person started it: {doing:?}"
-            );
+            assert!(!is_done(1, &[Doing::Replied, doing]), "{doing:?}");
+            assert!(!is_done(0, &[doing]), "the person started it: {doing:?}");
         }
     }
 
     #[test]
     fn an_agent_of_atlas_that_nobody_told_of_is_not_done_and_a_plain_terminal_is() {
-        assert!(!is_done(true, &[]));
-        assert!(is_done(false, &[]));
+        assert!(!is_done(1, &[]));
+        assert!(
+            !is_done(2, &[Doing::Replied]),
+            "one asks to trust the folder"
+        );
+        assert!(is_done(2, &[Doing::Replied, Doing::Replied]));
+        assert!(is_done(0, &[]));
         let elsewhere = [(PathBuf::from("/code/shop-task-2"), Doing::Replied)];
-        assert!(!is_task_done(&with(true), Some(&elsewhere)));
-        assert!(!is_task_done(&with(false), None), "a list was not read");
+        assert!(!is_task_done(&with(1), Some(&elsewhere)));
+        assert!(!is_task_done(&with(0), None), "a list was not read");
     }
 
     #[test]
@@ -198,7 +203,7 @@ mod tests {
         let no_terminal = |is_making| In {
             is_making,
             runs_terminal: false,
-            ..with(false)
+            ..with(0)
         };
         assert!(!is_task_done(&no_terminal(true), Some(&[])));
         assert!(is_task_done(&no_terminal(false), None));
