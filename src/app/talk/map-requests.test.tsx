@@ -1,7 +1,7 @@
 /** The map's own choices about a request that waits for its coding agent; the controllers around the hook are not real. */
 import { act, renderHook } from '@testing-library/react';
-import { useRef, useState } from 'react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { useRef, useState, type ReactNode } from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { writeLocalEndpoint } from '@/shared/lib/llm-connection/local-endpoint';
@@ -9,7 +9,7 @@ import { directAnswererValue } from '@/shared/ui/agent-dock/answerer-picker';
 import type { AgentToolApproval, AgentTurn } from '@/features/vault-agent';
 import { connectionKey, conversations } from '@/widgets/vault-agent-panel/model/conversation-store';
 
-import { useTalkRequestsGivenBack } from './use-talk-requests-given-back';
+import { createTalkScreens, TalkContext, useTalkRequestsGivenBack, type AppTalk } from '@/widgets/acp-chat-panel';
 import { useTopologyAgentOrchestration } from '@/views/home/model/agent/use-topology-agent-orchestration';
 
 const said = vi.hoisted(() => ({ show: vi.fn() }));
@@ -27,6 +27,11 @@ beforeEach(() => {
   conversations.reset();
 });
 
+const talk = { screens: createTalkScreens() } as unknown as AppTalk;
+const InShell = ({ children }: { children: ReactNode }) => <TalkContext.Provider value={talk}>{children}</TalkContext.Provider>;
+
+afterEach(() => vi.unstubAllGlobals());
+
 const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent, fixKey, folder = FOLDER }: { agent: boolean; fixKey: string | null; folder?: string }) => {
   const [prepared, setPrepared] = useState<{ text: string } | null>(null);
   const [request, setRequest] = useState<Request>(null);
@@ -34,6 +39,7 @@ const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent
   const [frameOpen, setFrameOpen] = useState(false);
   const [keyOpen, setKeyOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [enteredFolder, setEnteredFolder] = useState<string | null | undefined>(undefined);
   const frameOpenRef = useRef(frameOpen);
   const [vault] = useState({ handle: null });
   const [chatWidth] = useState({ width: 400 });
@@ -45,12 +51,12 @@ const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent
   const [runtimes] = useState([runtime]);
   const runtimeNow = agent ? runtime : null;
   const orchestration = useTopologyAgentOrchestration({
-    setOntologySearchOpen: noop, setVaultAgentPrefill: setPrepared, setRouteState: noop, agentDockTouchedRef, agentDockDefaultOpen: false,
+    setOntologySearchOpen: noop, setVaultAgentPrefill: setPrepared, setRouteState: noop, agentDockTouchedRef,
     routeState: { askIntent: null, askBusinessFlow }, codeReaderRoom: { state: 'none', withdraw: noop },
     topologyIndexPresentation: { handleIndexTabExpand: noop }, topologyPreferences: { businessFlowRequestText: 'Explain the main flows.' }, topologyAuthoring: { setCreateNodeOpen: noop },
     homeWorkbenchController: {
       acpDockFrameOpenRef: frameOpenRef, setAcpChatOpen: noop, setAcpDockFrameOpen: setFrameOpen, setVaultAgentOpen: setKeyOpen,
-      acpChatOpen: false, vaultAgentOpen: keyOpen, acpDockFrameOpen: frameOpen,
+      acpChatOpen: false, vaultAgentOpen: keyOpen, acpDockFrameOpen: frameOpen, enteredFolder, setEnteredFolder,
     },
     acpRuntimeController: {
       acpRuntime: runtimeNow, acpRuntimes: runtimes, chooseAcpRuntime: noop, setChatMounted: setMounted, setAgentOpeningRequest: setRequest, chatWidth,
@@ -61,7 +67,7 @@ const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent
   } as unknown as Options);
   useTalkRequestsGivenBack({ vaultRoot: FOLDER, runtimeId: runtimeNow?.id ?? null, ownKey: fixKey, request, setRequest });
   return { ...orchestration, prepared, request, frameOpen, mounted, keyOpen };
-}, { initialProps: { agent: ready, fixKey: null } as { agent: boolean; fixKey: string | null; folder?: string } });
+}, { wrapper: InShell, initialProps: { agent: ready, fixKey: null } as { agent: boolean; fixKey: string | null; folder?: string } });
 
 const send = (text: string) => act(async () => {
   requestAgentChat('claude-acp', text, FOLDER, 'send');
@@ -176,4 +182,23 @@ it('hands a request for a coding agent over once the built-in turn it waits for 
   expect(map.result.current).toMatchObject({ request: null, keyOpen: true, frameOpen: false });
   await act(async () => turn.end());
   expect(map.result.current).toMatchObject({ request: { text: 'Find the owners.' }, keyOpen: false, frameOpen: true });
+});
+
+it('stands open on arrival in the app with nobody gone in, until the person hides it, on every map after', async () => {
+  vi.stubGlobal('__TAURI_INTERNALS__', {});
+  const map = openMap(true);
+  expect(map.result.current).toMatchObject({ frameOpen: true, hasEntered: false, conversationReturnedOnItsOwn: true });
+  await act(async () => {});
+  expect(map.result.current.hasEntered).toBe(false);
+  act(() => map.result.current.hideTalk());
+  map.unmount();
+  expect(openMap(true).result.current.frameOpen).toBe(false);
+});
+
+it('keeps the person’s step into one folder’s talk from waking another’s', () => {
+  const map = openMap(true);
+  act(() => map.result.current.showTalk());
+  expect(map.result.current.hasEntered).toBe(true);
+  map.rerender({ agent: true, fixKey: null, folder: '/other' });
+  expect(map.result.current.hasEntered).toBe(false);
 });

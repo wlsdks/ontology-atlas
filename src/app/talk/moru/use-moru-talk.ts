@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { buildChatNodeIndex, type KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { AgentLiveWorkInput } from '@/features/agent-activity';
-import type { MoruAsk, MoruRequest, MoruStop, MoruTalk } from '@/features/moru';
+import { requestIdOf, seenRequest, type MoruAsk, type MoruRequest, type MoruStop, type MoruTalk } from '@/features/moru';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import type { TurnErrorCode } from '@/shared/lib/llm-connection/agent-turn-protocol';
@@ -44,6 +44,11 @@ export function useMoruTalk({ folder, nodes, liveWork, isBuiltInAtWork, drawnTal
   useEffect(() => {
     if (drawnTalk === 'builtIn' && builtInEnd) moruTold.markBuiltInRead(builtInEnd.key);
   }, [drawnTalk, builtInEnd]);
+  const askedId = waiting && requestIdOf({ key: waiting.key, openedAt: waiting.wait.since });
+  useEffect(() => {
+    // Seen in the panel, so it stands beside him folded once the panel hides.
+    if (drawnTalk === 'coding' && askedId !== null) seenRequest.mark(askedId);
+  }, [askedId, drawnTalk]);
   useEffect(() => (isBuiltInAtWork ? moruTold.builtInEnded : undefined), [isBuiltInAtWork]);
   const { runs } = useAgentMarks(folder);
   const ids = useMemo(() => (nodes ? buildChatNodeIndex(nodes) : null), [nodes]);
@@ -102,7 +107,7 @@ function requestOf(key: string, wait: ChatWait, isCommandWhole: boolean | undefi
       : { kind: 'inThePanel', action: wait.ask?.action ?? 'other', ...namedIn(wait.ask) };
   const isHeldBack = wait.answer?.kind === 'openThere' && answer !== null;
   const read = isHeldBack || (ask.kind === 'command' && isCommandWhole === undefined) ? 'reading' : ask.kind !== 'command' || isCommandWhole ? 'whole' : 'notWhole';
-  return { key, ask, read };
+  return { key, openedAt: wait.since, ask, read };
 }
 
 /** The files a request names, none when it leaves one unnamed; else the agent's own words for it. */

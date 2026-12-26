@@ -23,6 +23,7 @@ export function ConversationHeader({
   eyebrowTestId,
   actions = null,
   folds = false,
+  isPlain = false,
 }: {
   caption: string;
   title: string;
@@ -35,7 +36,20 @@ export function ConversationHeader({
   eyebrowTestId: string;
   actions?: ReactNode;
   folds?: boolean;
+  /** The title alone on one line of 22 px, as the app's talk has it. */
+  isPlain?: boolean;
 }) {
+  if (isPlain) {
+    return (
+      <header className={`relative flex h-[22px] shrink-0 items-center ${actions ? 'pr-16' : 'pr-8'}`}>
+        <h2 title={title} className="min-w-0 truncate text-body-lg font-[var(--font-weight-emphasis)] leading-body-lg">{title}</h2>
+        <div className="absolute right-0 top-1/2 flex -translate-y-1/2 items-center gap-1">
+          {actions}
+          <CloseButton ref={closeRef} folds={folds} data-testid={closeTestId} label={closeLabel} onClick={onClose} />
+        </div>
+      </header>
+    );
+  }
   return (
     <header className={`relative flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-2 ${actions ? 'pr-16' : 'pr-8'}`}>
       <div className="min-w-0 flex-1 basis-36">

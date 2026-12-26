@@ -411,7 +411,7 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
 
 /** Whether its agent ends without the ten minutes: its screen was left at rest, or, where it stands, its folder is wanted. */
 export function leftAtRest(panel: KeptPanel): boolean {
-  if (panel.seated || panel.held || panel.busy) return false;
+  if (panel.seated || panel.held || panel.busy || panel.withdraw !== null) return false;
   return !panel.stands || (!requestWaits(panel) && isFolderWanted(panel));
 }
 
@@ -446,6 +446,13 @@ export function folderBusyOf(holder: KeptPanel | null): FolderBusy | null {
   if (!holder) return null;
   const screen = chatScreenOf(holder.props.askDoor);
   if (!holder.busy && holder.withdraw === null) {
+    if (requestWaits(holder)) {
+      const stop = () => {
+        keptPanels.waitingRequests(holder.key, holder.props.openingRequest ?? null).forEach((waiting) => waiting.settle());
+        publish([...panels]);
+      };
+      return { work: 'working', commands: [], screen, stop };
+    }
     const { staysFor } = holder;
     return { work: staysFor?.work ?? null, commands: staysFor?.commands ?? [], screen, stop: () => staysFor?.end(), look: staysFor?.look };
   }

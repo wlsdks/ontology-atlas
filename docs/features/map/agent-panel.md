@@ -32,18 +32,48 @@ and the status keeps to a fix's and to an agent at work outside this app, whose 
 only read. While his talk runs, an outside agent of the same kind as his is not shown, because the
 folder's one heartbeat file tells agents apart by name alone.
 
+#### The panel stands open until it is hidden (2026-12-26, desktop app only)
+
+The talk's panel is open as the map is first drawn, without a movement and without taking the cursor.
+Hiding it (its −, `⌘J` or Escape) and opening it again are one choice for the whole app, kept over folders and
+restarts; leaving for another screen, or the code reader taking the room, writes nothing.
+
+- An open panel starts no agent. The agent starts when the person puts the cursor in the message box or
+  presses one of the questions, which goes into the box unsent, or when a request or a named tool needs it.
+- Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
+  count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
+- With nobody ready to answer, the ways to get somebody come when the person goes into the box.
+- An agent that did not start is said in one line over the box, with **Sign in** or **Try again**, and the words
+  stay in the box unsent. A second failure shows its cause and the check, as any other failure.
+- The head is the title and the sentence on where what is sent goes; once somebody has spoken, that sentence
+  folds behind **What is sent and kept**.
+
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
-Hiding the panel turns it into Moru, who stands at the foot of the rail until the person drags him
-elsewhere; that place holds across screens and restarts, and nothing moves him but the person and a
-control of the map or the window that needs the spot; what comes and goes, the panel itself or a
-concept's, does not. A press on him, or `⌘J` while no dialog is open, opens the panel while he goes to his seat in its
-header. Hiding from the header sends him back; a press while he is on his way turns him round, and one in
-the panel keeps it open. Hiding ends no turn, the built-in agent's included.
+Hiding the panel turns it into Moru, who stands in one corner of the map, under the notifications and in line
+with their right end, until the person drags him elsewhere; that place and his chosen size hold across screens
+and restarts. Where a control of the screen or the window lies on that place he stands in the corner instead,
+and the next screen asks again from where he was put. A drop within 48 of the corner is the corner, and keeps no
+place. What stands at the map's right, a concept's panel among them, starts under him, and the notifications
+over him stay. In the open panel he stands at the right on the line of its head, at 64 or his smaller size, so
+from the corner the panel comes in behind him and he does not move; from anywhere else he goes there as the
+panel opens. `⌘J` opens and hides it while no dialog is open; a press on him there hides it. A press while he is
+on his way turns him round, and one in the panel keeps it open. Hiding ends no turn, the built-in agent's
+included.
+
+He is on the pages beside the map too, with the same talk: Needs you, Review, Harness, Agents and
+Documents. There he stands on the title bar's line at the same distance from the window's edge, at 64 at the
+most, and the bar keeps 88 free at its end for him, or 128 for his door while he is off the screen. A press on
+him or `⌘J` opens the panel beside the page, which is laid out at once for the width it has left, and the
+panel stays open or hidden from screen to screen. A page tells the talk of nothing chosen on it; a concept
+named in the talk opens on the map. Between two pages he does not move; between the map and a page he goes
+with the one and comes with the other. On Needs you, which lists what waits itself, his card does not come. A page with a conversation of its own has neither him nor the panel:
+the Library, a project, Review's Unverified tab, Teach and an organization's folder. Git, Work, Automations
+and the list of projects have neither yet.
 
 - He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
   waiting for an answer, done and unread, failed. The map's Chat button leaves while he
-  stands. Taken off the screen from his menu, he leaves one door in its place: his face with the word Talk
+  stands. Taken off the screen from his menu, he leaves one door where he stood: his face with the word Chat
   and a dot for what waits, is unread or stopped.
 - An answer says how many concepts it changed. A turn that failed says why; only a stop of the person's own
   is said as one. A minute without a new step is said for 6 seconds, then only counted under him.
@@ -51,9 +81,17 @@ the panel keeps it open. Hiding ends no turn, the built-in agent's included.
   that the agent did not name one. **Allow once** is there only when the app read the whole request and all
   of it shows; until it is read the card says so, and after 2 seconds leads to all of it. A request about files says what it would do to which
   file and leads to the panel. The buttons take no press in the first 500 ms they are drawn, and the answer goes the way the panel's own card sends it.
+- Once that card has stood 2 seconds from when its buttons take a press, the first press, key or turn of
+  the wheel elsewhere folds it into him and still does its own work; a pointer or the focus inside holds it,
+  and it does not fold while the command is being read. Folded, he keeps his waiting look and the dot. The pointer resting on him for 500 ms or the Tab key brings the card back,
+  until both have left for 300 ms; Escape or its close button puts it away with the focus on him. The same
+  request never shows itself again, on another screen or after the panel showed it; a new one does.
 - His menu (right-click or `Shift+F10`) opens on the side with more room and holds opening the talk, his
   size, moving by the arrow keys, his first place once he was moved, resting movement and taking him off. Reduced motion replaces the flight with a fade. Standing
   still he asks for no animation frame.
+- The talk's code comes after the first screen's. Until it has, the map keeps its Chat button; if it does not
+  come, the next arrival or press asks for it again, and a request pressed meanwhile is given back in words when
+  the person leaves the map or opens another folder.
 - The panel slides over a map that keeps its size; the camera moves the map into the room that is left.
 
 #### Past chats with Claude Code in a terminal (2026-12-26, behind the switch)

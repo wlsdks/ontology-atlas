@@ -129,7 +129,6 @@
                                     return { width: rect.width, height: rect.height };
                                   })
                                 : [];
-                              const topologyTopRelayoutButton = document.querySelector('[data-testid="topology-auto-arrange"]');
                               const topologyTopSearchButton = document.querySelector('[data-testid="topology-concept-search"]');
                               const topologySearchActionLane =
                                 document.querySelector('[data-testid="topology-search-action-lane"]');
@@ -218,8 +217,6 @@
                                   topologyMapCanvasCount: mapCanvases.length,
                                   topologyMapCanvasSizes: mapCanvases,
                                   topologyStagePanClickCancelPx,
-                                  topologyTopRelayoutLabel:
-                                    topologyTopRelayoutButton?.textContent?.trim() || "",
                                   topologyTopSearchLabel:
                                     topologyTopSearchButton?.textContent?.trim() || "",
                                   topologySearchActionLaneVisible:
