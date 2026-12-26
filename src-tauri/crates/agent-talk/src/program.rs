@@ -110,6 +110,9 @@ pub trait TalkProgram: AgentProgram {
     /// What the person said first and when, from how a conversation's file begins.
     fn began(&self, beginning: &[u8], session: &SessionName) -> Option<(String, SaidAt)>;
 
+    /// The version that wrote last, from how a conversation's file ends. `None` where it does not say.
+    fn ran_last(&self, end: &[u8]) -> Option<String>;
+
     /// All that is known of what was said before, in the words of a conversation. It begins with
     /// [`Said::Open`](crate::Said::Open), which says whether that is all.
     fn said_before(&self, record: &Record<'_>) -> Vec<Heard>;

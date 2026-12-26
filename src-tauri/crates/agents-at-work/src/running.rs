@@ -15,6 +15,7 @@ use git_calls::kept_indexes::PageIndexes;
 
 use crate::agent_processes::agents_told;
 use crate::agent_roll::Agents;
+use crate::git_watcher::is_git_watcher;
 use crate::plain_text::PlainText;
 use crate::script_name::script_name;
 
@@ -141,7 +142,7 @@ impl Running {
             return Ok(Some(false));
         };
         match tauri::async_runtime::block_on(self.machine.processes(budget.left()?)) {
-            Known::Yes(table) => Ok(Some(table.runs_a_command_of(agent.key))),
+            Known::Yes(table) => Ok(Some(self.commands_in(&table, agent.key).next().is_some())),
             Known::AsOf(_, Why::Late) | Known::Unknown(Why::Late) => Err(Late),
             Known::AsOf(..) | Known::Unknown(_) => Ok(None),
         }
@@ -158,6 +159,18 @@ pub enum RunsStill {
 }
 
 impl Running {
+    /// The program of each command an agent under `program` started that still runs. The one place that says
+    /// what counts as one: the file watcher of Git does not, whoever started it.
+    fn commands_in<'a>(
+        &'a self,
+        table: &'a ProcessTable,
+        program: ProcessKey,
+    ) -> impl Iterator<Item = &'a ProcessFacts> {
+        table.programs_of_commands(program, |one| {
+            self.machine.is_git_watcher(one, is_git_watcher)
+        })
+    }
+
     /// What was started by an agent under `program`, which is the shell of its terminal. A new look at
     /// the processes for at most `limit`, on the thread of the caller.
     pub fn commands_under(&self, program: ProcessKey, limit: Duration) -> RunsStill {
@@ -168,14 +181,13 @@ impl Running {
         if !table.listing.has(program) {
             return RunsStill::NotKnown;
         }
-        let programs = table.programs_of_commands(program);
         let name_of = |program: &ProcessFacts| {
             let script = self.machine.script_of(program);
             let name = script.as_deref().and_then(shown);
             name.or_else(|| shown(&program.name))
                 .unwrap_or_else(|| program.pid.to_string())
         };
-        let names: Vec<_> = programs.into_iter().map(name_of).collect();
+        let names: Vec<_> = self.commands_in(&table, program).map(name_of).collect();
         if names.is_empty() {
             RunsStill::Nothing
         } else {
@@ -256,6 +268,26 @@ mod tests {
         }
     }
 
+    struct HostsTheAgent;
+
+    impl AtlasAgents for HostsTheAgent {
+        fn hosted_agents(&self) -> Vec<HostedAgent> {
+            vec![HostedAgent {
+                key: ProcessKey::fixture(71),
+                runtime_id: "claude".into(),
+                folder: "/work".into(),
+            }]
+        }
+
+        fn ended_lately(&self) -> Vec<ProcessKey> {
+            Vec::new()
+        }
+
+        fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
+            Vec::new()
+        }
+    }
+
     fn left_under(shell: u32, computer: ScriptedProcesses) -> RunsStill {
         let runtime = tauri::async_runtime::handle();
         let running = Running {
@@ -307,6 +339,100 @@ mod tests {
         assert_eq!(names, ["bash", "cargo", "vite"]);
         let refusing = ScriptedProcesses::unlisted(Unlisted::Refused);
         assert_eq!(left_under(70, refusing), RunsStill::NotKnown);
+    }
+
+    /// As Claude Code keeps it for as long as its session lives.
+    const WATCHER: &str = "git -c protocol.ext.allow=never -c core.alternateRefsCommand=true \
+         --literal-pathspecs fsmonitor--daemon run";
+
+    fn with_the_watcher_and(beside: &[(Scripted, &str)]) -> ScriptedProcesses {
+        let tree = [
+            process(70, 1, "zsh"),
+            process(71, 70, "claude"),
+            process(72, 71, "a-tool-server"),
+            process(73, 71, "sh"),
+            process(74, 73, "git"),
+            process(75, 73, "sh"),
+            process(76, 74, "git"),
+        ];
+        let beside_it = beside.iter().map(|(one, _)| one.clone());
+        let all = tree.into_iter().chain(beside_it).collect();
+        let computer = ScriptedProcesses::running(PERSON, all);
+        let own = beside
+            .iter()
+            .map(|(one, words)| (one.record.key.pid(), *words));
+        for (pid, words) in own.chain([(74, WATCHER), (76, WATCHER)]) {
+            let arguments = words.split_whitespace().map(str::to_owned).collect();
+            computer.uses(
+                pid,
+                ScriptedUse {
+                    arguments,
+                    ..ScriptedUse::default()
+                },
+            );
+        }
+        computer.starts_a_session(73);
+        computer
+    }
+
+    /// What both looks say of the agent 71 in the terminal of the shell 70.
+    fn both_looks(computer: ScriptedProcesses) -> (RunsStill, Option<bool>) {
+        let runtime = tauri::async_runtime::handle();
+        let running = Running {
+            agents: Arc::new(HostsTheAgent),
+            machine: MachineFacts::of(runtime.inner(), computer, script_name),
+            data_folder: None,
+            indexes: PageIndexes::default(),
+        };
+        let budget = Budget::of(LIMIT);
+        let Ok(left) = running.left_running(71, &budget) else {
+            panic!("it is told in time");
+        };
+        (running.commands_under(ProcessKey::fixture(70), LIMIT), left)
+    }
+
+    #[test]
+    fn the_file_watcher_of_git_is_nobodys_command() {
+        let alone = with_the_watcher_and(&[]);
+        assert_eq!(both_looks(alone.clone()), (RunsStill::Nothing, Some(false)));
+        assert!(
+            alone
+                .reads()
+                .arguments
+                .iter()
+                .all(|pid| [74, 76].contains(pid)),
+            "only Git's words are read"
+        );
+        let named = |name: &str| (RunsStill::Commands(vec![name.into()]), Some(true));
+        for (beside, name) in [
+            ((process(77, 73, "vite"), "vite"), "vite"),
+            ((process(77, 75, "vite"), "vite"), "vite"),
+            (
+                (process(77, 73, "git"), "git fetch fsmonitor--daemon"),
+                "git",
+            ),
+            (
+                (process(77, 73, "git"), "git -c fsmonitor--daemon fetch"),
+                "git",
+            ),
+        ] {
+            assert_eq!(both_looks(with_the_watcher_and(&[beside])), named(name));
+        }
+        // Nobody can tell what one runs whose words the system does not hand over.
+        let untold = with_the_watcher_and(&[(process(77, 73, "git"), "")]);
+        assert_eq!(both_looks(untold), named("git"));
+        let of_its_own = with_the_watcher_and(&[
+            (process(77, 71, "git"), WATCHER),
+            (process(78, 71, "zsh"), "zsh"),
+            (process(79, 78, "git"), "git status"),
+        ]);
+        of_its_own.starts_a_session(77);
+        assert_eq!(
+            both_looks(of_its_own.clone()),
+            (RunsStill::Nothing, Some(false))
+        );
+        of_its_own.starts_a_session(78);
+        assert_eq!(both_looks(of_its_own), named("git"));
     }
 
     /// A page asks as it is about to end the terminal, and the list that all share may be a second old.

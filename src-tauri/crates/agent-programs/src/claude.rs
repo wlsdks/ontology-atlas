@@ -163,6 +163,10 @@ impl TalkProgram for ClaudeCode {
         record::began(beginning, session)
     }
 
+    fn ran_last(&self, end: &[u8]) -> Option<String> {
+        record::ran_last(end)
+    }
+
     fn said_before(&self, record: &Record<'_>) -> Vec<Heard> {
         record::said_before(record)
     }

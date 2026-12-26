@@ -85,6 +85,13 @@ impl OfTheApp {
         })
     }
 
+    /// The version of its program that ran this conversation last.
+    pub(crate) fn ran_last(&self, talk: &PanelTalk) -> Option<String> {
+        let session = talk.session()?;
+        self.earlier(talk.program, &session, &talk.folder, "")?
+            .ran_last()
+    }
+
     pub(crate) fn state_of_file(&self, talk: &PanelTalk) -> Option<FileState> {
         let session = talk.session()?;
         self.earlier(talk.program, &session, &talk.folder, "")?
