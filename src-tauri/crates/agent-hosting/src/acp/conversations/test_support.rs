@@ -344,6 +344,7 @@ impl App {
 
     pub fn ends_by_itself(&mut self) {
         let (_, listener) = self.speaks.take().unwrap();
+        listener.has_ended.store(true, Ordering::Release);
         let ended = FromProgram::Ended(ProgramEnd::ByItself);
         assert!(block_on(listener.lines.tell(ended)).is_ok());
     }

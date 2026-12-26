@@ -234,6 +234,7 @@ fn speak(
             }
         }),
         was_asked: running.was_asked,
+        has_ended: running.has_ended,
     });
     Ok(())
 }

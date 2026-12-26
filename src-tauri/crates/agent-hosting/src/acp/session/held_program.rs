@@ -54,6 +54,8 @@ pub struct Listener {
     pub notice: Box<dyn Fn(String) + Send + Sync>,
     /// Set before Atlas ends it.
     pub was_asked: Arc<AtomicBool>,
+    /// Set once its end is seen.
+    pub has_ended: Arc<AtomicBool>,
 }
 
 /// How a program is ended, by who can still ask.
@@ -203,6 +205,7 @@ fn pass_on(app: AppHandle, started: Started, listener: Listener) {
         beside,
         notice,
         was_asked,
+        has_ended,
     } = listener;
     let lines = Arc::new(lines);
     let early = Arc::new(Mutex::new(Vec::new()));
@@ -239,6 +242,7 @@ fn pass_on(app: AppHandle, started: Started, listener: Listener) {
         said.abort();
         log_exit(&session_id, code, &early, started_at);
         let _ = app.state::<AcpSessions>().remove(&session_id);
+        has_ended.store(true, Ordering::Release);
         let how = if was_asked.load(Ordering::Acquire) {
             ProgramEnd::Asked
         } else {

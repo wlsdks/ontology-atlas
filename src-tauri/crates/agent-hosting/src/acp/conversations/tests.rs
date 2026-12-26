@@ -470,6 +470,24 @@ fn no_more_agents_start_than_may_run_and_one_that_ended_makes_room() {
     drop(places);
 }
 
+#[test]
+fn an_agent_that_went_on_and_ended_later_makes_room() {
+    let mut app = App::new("ended-later");
+    let talk = app.opens(&app.start_asked());
+    let places = |app: &App| {
+        let places = (0..MOST_AGENTS).map_while(|_| app.conversations.take_a_place());
+        places.collect::<Vec<_>>().len()
+    };
+    app.programs.does_not_listen.store(true, Ordering::Relaxed);
+    let end = json!({ "conversation": talk, "keeps": "nothing", "how": "asked" });
+    let (_, told) = app.told("agent_end", &end).unwrap();
+    assert_eq!(told["kind"], "unknown");
+    assert_eq!(places(&app), MOST_AGENTS - 1, "[Q16] it runs still");
+    app.ends_by_itself();
+    app.stands(&talk, Standing::NoProgram);
+    assert_eq!(places(&app), MOST_AGENTS, "[Q16] it has a place for ever");
+}
+
 /// [R-LIFE-8] The person's End asks. By force it ends only what was asked, still runs, and is ended again.
 #[test]
 fn an_agent_that_does_not_listen_is_told_to_run_still_and_ends_at_once_only_when_asked_again() {
