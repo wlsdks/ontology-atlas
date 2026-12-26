@@ -252,6 +252,21 @@ export function measureEdgeFitObstacle(canvas: Element, side: "left" | "right"):
     : { reach: Math.round(found.reach), top: Math.round(found.top), bottom: Math.round(found.bottom) };
 }
 
+/**
+ * How far in from the canvas's right edge the talk panel reaches, or 0. It stays when a concept's
+ * panel folds, so a fit made without that panel still leaves its room.
+ */
+export function measureTalkReach(canvas: Element): number {
+  const c = canvas.getBoundingClientRect();
+  let reach = 0;
+  for (const panel of canvas.ownerDocument.querySelectorAll('[data-dock-frame="open"]')) {
+    const box = panel.getBoundingClientRect();
+    if (!isShownObstacle(canvas, panel, box) || box.left >= c.right || box.right <= c.left) continue;
+    reach = Math.max(reach, c.right - box.left);
+  }
+  return Math.round(reach);
+}
+
 /** The side panels' widths the camera reads, and the chrome no canvas name may be drawn under. */
 export interface PanelInsets extends CanvasInsets {
   nameObstacles?: readonly Box[];

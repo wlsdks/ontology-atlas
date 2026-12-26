@@ -261,7 +261,8 @@ export function easeCameraKeyframe(
     };
   }
   const e = ease === "out" ? easeOutCubic(p) : ease === "panel" ? easeMotion(p) : easeInOutCubic(p);
-  if (viewportWidthPx !== undefined && viewportWidthPx > 0) {
+  // Beside a panel the map travels as the panel does, with no rise on the way.
+  if (ease !== "panel" && viewportWidthPx !== undefined && viewportWidthPx > 0) {
     // Pin the endpoints exactly, or rounding drift hardens into the next gesture's anchor.
     if (p <= 0) return { ...start };
     if (p >= 1) return { ...target };

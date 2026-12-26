@@ -181,6 +181,13 @@ function opticalFlowSpread(
   return { min, max, ratio: max / Math.max(min, 1e-12) };
 }
 
+describe("a move beside the talk panel", () => {
+  it("goes sideways with the panel at the scale it has", () => {
+    const start = { x: 0, y: 0, scale: 0.86 };
+    for (const ms of [40, 130, 220]) expect(easeCameraKeyframe(start, { ...start, x: 300 }, ms, 260, 1400, "panel").scale).toBeCloseTo(0.86, 9);
+  });
+});
+
 describe("van Wijk path keeps optical flow constant", () => {
   const start: CameraKeyframe = { x: 0, y: 0, scale: 0.3 };
   const target: CameraKeyframe = { x: 4000, y: 1200, scale: 2.4 };
