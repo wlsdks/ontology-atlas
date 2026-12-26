@@ -6,12 +6,14 @@ import messages from "../../../../../messages/en.json";
 import type { PageToLookAt } from "../../model/turns/written-pages";
 import { WrittenPagesCheck } from "./WrittenPagesCheck";
 
-const at = vi.hoisted(() => ({ page: {} as Partial<PageToLookAt>, list: {}, diff: { untracked: false, diff: "-old\n+new", tooLarge: false }, refusal: null as string | null, reported: vi.fn() }));
+const CHANGED = vi.hoisted(() => ({ untracked: false, diff: "-old\n+new", tooLarge: false }));
+const at = vi.hoisted(() => ({ page: {} as Partial<PageToLookAt>, list: {}, diff: CHANGED, refusal: null as string | null, reported: vi.fn() }));
 vi.mock("@/shared/lib/git/tauri-git", () => ({ gitDocumentDiff: async () => { if (at.refusal) throw at.refusal; return at.diff; } }));
 vi.mock("@/shared/lib/failures/report-webview-error", () => ({ reportWebviewError: at.reported }));
 afterEach(() => {
   cleanup();
   at.refusal = null;
+  at.diff = CHANGED;
   at.page = {};
   at.list = {};
   at.reported.mockClear();
