@@ -132,7 +132,7 @@ export function usePageTalk({ corner, listsRequests, page, isScreenOnShow }: Pag
     prefill: null, askPrefill: null, presentation: null, basis: null,
     usesRuntime: agentChatUsesRuntime, directProvider, localEndpoint: answerer.localEndpoint,
     directAnswerers: answerer.directAnswerers, codingAgentAnswerers: answerer.codingAgentAnswerers, chooseAnswerer, answererFocus,
-    returnedOnItsOwn: false, putAway: false, close, hasEntered, enter, entries,
+    returnedOnItsOwn: true, putAway: false, close, hasEntered, enter, entries,
     isLookingForAgent: acpRuntimesPending && !agentChatUsesRuntime && directProvider === null, counts,
     isPanelOpen, toggle, onPanelMoves: nothing, moru,
     nodes, liveWork: turns.liveWork, isBuiltInAtWork: answerer.builtInAtWork,
