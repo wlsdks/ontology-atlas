@@ -114,7 +114,7 @@ impl Host for AppHost {
     }
 
     fn stands(&mut self, standing: Standing) {
-        locked(&self.known).standing = standing;
+        locked(&self.known).stand(standing);
     }
 
     fn judge(&mut self, judging: Judging, found: oneshot::Sender<Says>) {

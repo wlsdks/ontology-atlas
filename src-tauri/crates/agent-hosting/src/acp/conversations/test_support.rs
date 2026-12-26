@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use act_door::{Caller, CatalogueBuilder, Dispatched, Door, Turns};
+use act_door::{Attachment, Caller, CatalogueBuilder, Dispatched, Door, Opens, Turns};
 use agent_protocol::AgentLine;
 use granted_vault::{EnforcedScope, initialize_undo_store, store_of};
 use serde_json::{Value, json};
@@ -26,6 +26,7 @@ use workarounds::fix_worktree::FixStarts;
 
 use super::facts::CheckDocument;
 use super::held::locked;
+use super::operations::AgentConversation;
 use super::{Conversations, NeedsOfConversations, operations};
 use crate::acp::session::AcpSessions;
 use crate::acp::session::held_program::{End, HeldProgram, Listener, ProgramAsked, Programs, Sent};
@@ -65,6 +66,12 @@ pub struct StandIn {
     pub does_not_listen: Arc<AtomicBool>,
     /// Nobody can tell what became of it when it is asked to end.
     pub asks_fail: Arc<AtomicBool>,
+    /// Whoever ends it for good waits as long as this holds.
+    pub takes_long_to_end: Arc<AtomicBool>,
+    /// Nobody can end it, by force either.
+    pub cannot_be_ended: Arc<AtomicBool>,
+    /// It reads no line.
+    pub reads_nothing: Arc<AtomicBool>,
     /// What happens while it is asked to end.
     pub meanwhile: Arc<Mutex<Option<Meanwhile>>>,
     pub leaves: Arc<Mutex<Option<Mark>>>,
@@ -131,6 +138,9 @@ impl Programs for StandIn {
         let itself = self.clone();
         Box::pin(async move {
             itself.reached(Reach::Line);
+            if itself.reads_nothing.load(Ordering::Relaxed) {
+                return Err("acp-send-timeout".to_string());
+            }
             written.map_err(|_| "acp-gone".to_string())
         })
     }
@@ -154,6 +164,12 @@ impl Programs for StandIn {
         if how == End::Asked && self.asks_fail.load(Ordering::Relaxed) {
             return Err("failed to signal process group 1: EPERM".to_string());
         }
+        if self.cannot_be_ended.load(Ordering::Relaxed) {
+            return Err("failed to signal process group 1: EPERM".to_string());
+        }
+        until("it is gone", || {
+            how != End::ForGood || !self.takes_long_to_end.load(Ordering::Relaxed)
+        });
         let goes_on = how == End::Asked && self.does_not_listen.load(Ordering::Relaxed);
         Ok(if goes_on { Tree::StillRuns } else { Tree::Gone })
     }
@@ -197,6 +213,9 @@ impl App {
             ways: Arc::default(),
             does_not_listen: Arc::default(),
             asks_fail: Arc::default(),
+            takes_long_to_end: Arc::default(),
+            cannot_be_ended: Arc::default(),
+            reads_nothing: Arc::default(),
             meanwhile: Arc::default(),
             leaves: Arc::default(),
         };
@@ -325,6 +344,7 @@ impl App {
 
     pub fn ends_by_itself(&mut self) {
         let (_, listener) = self.speaks.take().unwrap();
+        listener.has_ended.store(true, Ordering::Release);
         let ended = FromProgram::Ended(ProgramEnd::ByItself);
         assert!(block_on(listener.lines.tell(ended)).is_ok());
     }
@@ -429,13 +449,27 @@ impl App {
         file
     }
 
-    /// The names of those a page that was just loaded could take back.
-    pub fn listed(&self) -> Vec<Value> {
+    /// What a page that was just loaded is told of those it could take back.
+    pub fn held(&self) -> Vec<Value> {
         let Dispatched::Answered(told) = self.acts.ask("agent_conversations", &json!({})) else {
             panic!("it reads a map in memory")
         };
-        let told: Vec<Value> = serde_json::from_str(&told.into_string()).unwrap();
-        told.iter().map(|one| one["conversation"].clone()).collect()
+        serde_json::from_str(&told.into_string()).unwrap()
+    }
+
+    /// Their names.
+    pub fn listed(&self) -> Vec<Value> {
+        let held = self.held();
+        held.iter().map(|one| one["conversation"].clone()).collect()
+    }
+
+    /// What a page that opens the conversation now is told.
+    pub fn shown(&self, conversation: &str) -> Value {
+        let asked = serde_json::from_value(json!({ "conversation": conversation })).unwrap();
+        let opened = Opens::<AgentConversation>::open(&self.conversations, asked);
+        let told = Attachment::from(opened.unwrap_or_else(|_| panic!("it is held")));
+        let frame = block_on(told.next()).unwrap().unwrap();
+        serde_json::from_str::<Value>(&frame).unwrap()["body"].take()
     }
 
     /// Every line of the act log.

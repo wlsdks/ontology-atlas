@@ -197,7 +197,9 @@ impl Performs<RequestAnswer> for Conversations {
             Answer::OfTheJudge(judged) => {
                 let judged = locked(judged).take();
                 let judged = judged.ok_or(RequestAnswerFailure::NotOpen);
-                judged.map_or_else(Became::NotDone, |judged| allowed(&conversation, judged))
+                judged.map_or_else(Became::NotDone, |judged| {
+                    allowed(self, &conversation, judged)
+                })
             }
         }
     }
@@ -235,6 +237,7 @@ fn answered(
 }
 
 fn allowed(
+    conversations: &Conversations,
     conversation: &HeldConversation,
     judged: JudgedAnswer,
 ) -> Became<(), RequestAnswerFailure> {
@@ -250,7 +253,9 @@ fn allowed(
             return Became::NotDone(RequestAnswerFailure::NotUndoable);
         }
     }
-    if conversation.is_ending() {
+    // The page keeps the record of a write that nobody was asked about, so one with no page to keep it asks.
+    let has_no_record = needs_undo.is_some() && !conversations.has_a_page(conversation);
+    if conversation.is_ending() || has_no_record {
         return Became::NotDone(RequestAnswerFailure::NotOpen);
     }
     let Ok(taken) = block_on(conversation.handle.allow(judged)) else {

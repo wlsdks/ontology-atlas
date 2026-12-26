@@ -37,6 +37,11 @@ pub enum Change {
     CardOpened {
         card: Arc<Card>,
     },
+    /// What went without a card because not every write asks, once and kept by nobody, for whoever keeps
+    /// the record of the write.
+    AppliedUnasked {
+        question: Arc<Card>,
+    },
     CardClosed {
         card: AskId,
         how: Closing,
@@ -137,7 +142,7 @@ impl View {
             Change::Phase { phase } => self.phase.clone_from(phase),
             Change::LastTurn { outcome } => self.last_turn = Some(outcome.clone()),
             Change::Row { change } => self.rows.take(change),
-            Change::LargeAnswer { .. } => {}
+            Change::LargeAnswer { .. } | Change::AppliedUnasked { .. } => {}
             Change::CardOpened { card } => self.cards.push(Arc::clone(card)),
             Change::CardClosed { card, .. } => self.cards.retain(|open| open.id != *card),
             Change::Plan { plan } => self.plan = *plan,

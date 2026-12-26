@@ -2,18 +2,18 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { LoadRead } from "../../src/shared/lib/work-status/tauri-work-status";
 
-import { FOUR_PIDS, REPO_ROOT, bridgeCalls, failOnConsoleNoise, monitorFour, openMonitorFour, openWorkStatus, setLoad, setSessions } from "./work-status-bridge";
+import { FOUR_PIDS, REPO_ROOT, bridgeCalls, failOnConsoleNoise, monitorFour, openMonitorFour, openView, openWorkStatus, setLoad, setSessions } from "./work-status-bridge";
 
 /**
- * Monitor's frame, with the bridge stubbed: four tabs in the address, one selected session on each,
- * Back, and this computer in the toolbar on every tab. The address's rules are proven in
+ * Monitor's frame, with the bridge stubbed: Work and the three tabs of this computer in the address, one
+ * selected session on each, Back, and this computer in the toolbar on every tab. The address's rules are proven in
  * `src/views/work-status/model/monitor-address.test.ts`, numbers and colours in
  * `src/shared/lib/work-status/signals/session-registry.test.ts`, which figure stands when in
  * `src/views/work-status/ui/bar/computer-vitals.test.ts`.
  */
 
 const GB = 1024 ** 3;
-const TABS = ["sessions", "timeline", "resources", "worktrees"] as const;
+const TABS = ["timeline", "resources", "worktrees"] as const;
 const tab = (page: Page, key: string) => page.getByTestId(`monitor-tab-${key}`);
 const query = (page: Page) => new URL(page.url()).search;
 const historyLength = (page: Page) => page.evaluate(() => window.history.length);
@@ -25,12 +25,8 @@ test.describe("Monitor's tabs", () => {
   failOnConsoleNoise();
 
   test("pushes a tab, walks back through them, and keeps the one on show when the rail is pressed", async ({ page }) => {
-    await openMonitorFour(page);
-    await expect(tab(page, "sessions")).toHaveAttribute("aria-selected", "true");
-    await expect(tab(page, "sessions")).toContainText("4");
-    expect(query(page)).toBe("");
-
-    for (const key of ["timeline", "resources", "worktrees"]) {
+    await openMonitorFour(page, { view: "timeline" });
+    for (const key of TABS) {
       await tab(page, key).click();
       await expect(tab(page, key)).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("tabpanel")).toHaveAttribute("id", `monitor-tabpanel-${key}`);
@@ -43,9 +39,10 @@ test.describe("Monitor's tabs", () => {
     await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click();
     await expect.poll(() => new URLSearchParams(query(page)).get("view")).toBe("worktrees");
     await expect(tab(page, "worktrees")).toHaveAttribute("aria-selected", "true");
-    // Sessions needs no name in the address, and the rail's marker must not hold the tab before it.
-    await tab(page, "sessions").click();
-    await expect(tab(page, "sessions")).toHaveAttribute("aria-selected", "true");
+    // Work needs no name in the address, and the rail's marker must not hold the tab before it.
+    await page.getByTestId("monitor-to-work").click();
+    await expect(page.getByTestId("work-list")).toBeVisible();
+    expect(new URLSearchParams(query(page)).get("view")).toBeNull();
   });
 
   test("opens Work in place of Sessions on a Mac, and leads from there to the computer", async ({ page }) => {
@@ -104,20 +101,21 @@ test.describe("Monitor's tabs", () => {
     expect(query(page)).toBe("?view=worktrees");
   });
 
-  test("names the longest wait on the other tabs, opens it, and says it once", async ({ page }) => {
+  test("names the longest wait beside the tabs, opens it on Work, and says it once", async ({ page }) => {
     const four = await openMonitorFour(page);
     const pill = page.getByTestId("monitor-waiting-pill");
-    await expect(tab(page, "sessions")).toContainText("4");
-    await expect(pill, "Sessions shows the request itself").toHaveCount(0);
+    await expect(page.getByTestId("work-elsewhere")).toHaveText(/3$/);
+    await expect(page.getByTestId("work-row")).toHaveCount(1);
+    await expect(pill, "Work shows the request itself").toHaveCount(0);
     const spoken = page.getByRole("status").filter({ hasText: "Date format" });
     await expect(spoken).toHaveCount(1);
     await expect(spoken).toContainText("git push -u origin fix/date-format");
 
-    await tab(page, "worktrees").click();
+    await openView(page, "worktrees");
     await expect(pill).toContainText("Date format");
     await expect(pill).toHaveAccessibleName(/^Date format · .+ · 4 min$/);
     await pill.click();
-    await expect(tab(page, "sessions")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("work-elsewhere-stage").getByTestId("running-ask-command")).toHaveText("git push -u origin fix/date-format");
     expect(query(page)).toMatch(/^\?session=k\d+$/);
     await page.goBack();
     await expect(tab(page, "worktrees")).toHaveAttribute("aria-selected", "true");
@@ -127,8 +125,7 @@ test.describe("Monitor's tabs", () => {
   });
 
   test("keeps each session's number away from the page, and starts over for another repository", async ({ page }) => {
-    await openMonitorFour(page);
-    await tab(page, "worktrees").click();
+    await openMonitorFour(page, { view: "worktrees" });
     await expect(sessionButton(page, "chore-lint-rules")).toHaveCount(1);
     await sessionButton(page, "chore-lint-rules").click();
     const kept = query(page);
@@ -150,9 +147,9 @@ test.describe("Monitor's tabs", () => {
       internals.invoke = (command, args) => (command === "pick_source_directory" ? Promise.resolve(other) : invoke(command, args));
     }, `${REPO_ROOT}-two`);
     await page.getByTestId("work-status-choose").click();
-    await expect(tab(page, "sessions")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("work-list")).toBeVisible();
     expect(query(page)).toBe("");
-    await tab(page, "worktrees").click();
+    await openView(page, "worktrees");
     await sessionButton(page, "chore-lint-rules").click();
     expect(query(page), "a key is never given twice").not.toBe(kept);
   });
@@ -217,7 +214,7 @@ test.describe("Monitor's toolbar", () => {
       for (const width of [1512, 1040]) {
         await page.setViewportSize({ width, height: 800 });
         const right = new Set<number>();
-        for (const key of TABS.slice(1)) {
+        for (const key of TABS) {
           await tab(page, key).click();
           await expect(vitals(page).locator('[data-vital="cpu"]')).toContainText(/10\.9\s*\/\s*12/);
           await expect(vitals(page).locator('[data-vital="memory"]')).toContainText(/41\s*\/\s*64/);
@@ -256,7 +253,7 @@ test.describe("Monitor's toolbar", () => {
   }
 
   test("draws the selected tab's underline whole, on the toolbar's rule", async ({ page }) => {
-    await openMonitorFour(page);
+    await openMonitorFour(page, { view: "timeline" });
     for (const key of TABS) {
       await tab(page, key).click();
       const seen = () => tab(page, key).evaluate((button) => {
@@ -270,7 +267,7 @@ test.describe("Monitor's toolbar", () => {
   });
 
   test("stands Choose repository on the page name's line", async ({ page }) => {
-    await openMonitorFour(page);
+    await openMonitorFour(page, { view: "timeline" });
     await expect(vitals(page)).toBeVisible();
     // The bar's slash is set in the button's size and shares the name's baseline, so equal boxes are one line.
     const apart = () => page.locator("[data-page-header-crumbs]").evaluate((crumbs) => {
@@ -286,12 +283,11 @@ test.describe("Monitor's toolbar", () => {
   });
 
   test("starts the tabs on the text edge of what stands under them", async ({ page }) => {
-    await openMonitorFour(page);
-    await tab(page, "worktrees").click();
+    await openMonitorFour(page, { view: "worktrees" });
     for (const width of [1040, 1440, 2400]) {
       await page.setViewportSize({ width, height: 900 });
       const left = (selector: string) => page.locator(selector).first().evaluate((element) => element.getBoundingClientRect().left);
-      const apart = async () => Math.abs((await left("[data-testid=monitor-tab-sessions] span span")) - (await left("[data-testid=worktree-group-unfinished] h2")));
+      const apart = async () => Math.abs((await left("[data-testid=monitor-tab-timeline] span span")) - (await left("[data-testid=worktree-group-unfinished] h2")));
       await expect.poll(apart, { message: `at ${width}` }).toBeLessThanOrEqual(9);
     }
   });

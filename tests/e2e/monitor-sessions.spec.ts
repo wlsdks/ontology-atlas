@@ -5,6 +5,7 @@ import { askWrite, rail, startWritingTurn, VAULT_ROOT } from "./library/library-
 import { FIVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
 import { elsewhereRowOf, inAtlas, openElsewhere, taskOf, workRowOf, workRows } from "./work-screen-fixture";
 import {
+  PUSH_BRANCH,
   PUSH_COMMAND,
   askCommand,
   bridgeCalls,
@@ -22,8 +23,8 @@ import {
 } from "./work-status-bridge";
 
 /**
- * Who needs the person and what each agent does, with the bridge stubbed: on macOS as Work shows it,
- * on Linux as the Sessions tab's list does (criterion 1 of `docs/specs/2026-12-22-work-monitor.md`).
+ * Who needs the person and what each agent does, with the bridge stubbed, as Work shows it on macOS and
+ * Linux (criterion 1 of `docs/specs/2026-12-22-work-monitor.md`).
  * The states' rules are proven in `running-board.test.ts`, the order and what an opened session
  * shows in `src/views/work-status/ui/sessions` and `ui/work`, the answer guard's cases in
  * `src/views/work-status/ui/ask/WaitCard.test.tsx`.
@@ -35,8 +36,6 @@ import {
 const MB = 1024 ** 2;
 const GB = 1024 ** 3;
 
-const list = (page: Page) => page.getByTestId("monitor-session-list");
-const rows = (page: Page) => page.getByTestId("monitor-row");
 /** The one agent opened beside Work's list. */
 const stage = (page: Page) => page.getByTestId("work-elsewhere-stage");
 const openedRow = (page: Page) => stage(page).getByTestId("monitor-row");
@@ -116,7 +115,7 @@ test.describe("Work's agents", () => {
     await expect(stage(page).getByTestId("monitor-opened")).toBeVisible();
     await page.keyboard.press("Enter");
     const since = (await bridgeCalls(page)).invoked.slice(before).map((each) => each.command);
-    expect(since.filter((command) => !/^work_status_|^plugin:|^started_work_(list|preview)$/.test(command)), "commands besides the screen's own reads").toEqual([]);
+    expect(since.filter((command) => !/^work_status_|^plugin:|^task_asks$|^started_work_(list|preview)$/.test(command)), "commands besides the screen's own reads").toEqual([]);
     expect((await bridgeCalls(page)).stopsAsked).toEqual([]);
   });
 
@@ -239,6 +238,17 @@ test.describe("Work's agents", () => {
     await expect(opened.getByTestId("monitor-opened-step")).toContainText("cat src/kept.ts");
   });
 
+  test("draws a command whole where it fits, on a page zoomed for a large window", async ({ page }) => {
+    // 7.8 px a character: 55 fit the 442 px of the opened row's line, and would not at 1.1 times the width.
+    const command = "pnpm vitest --run --reporter=dot --bail=1 --shard=12/40";
+    const world = monitorWorld(Date.now(), withSample(FIVE, 501, { steps: [{ words: command.split(" "), startedAgoS: 5, endedAgoS: null }], files: [] }));
+    await openWorkStatus(page, world.rows, world.activity, { sessions: world.sessions, width: 2400, height: 1500 });
+    await openElsewhere(page, "First use, step by step");
+    const line = openedRow(page).getByRole("button").first().getByText(command, { exact: true });
+    await expect(line).toBeVisible();
+    expect(await line.evaluate((element) => element.scrollWidth <= element.clientWidth), "the row cuts nothing off").toBe(true);
+  });
+
   test("reads nothing while hidden, drops every command after 10 s and then stands still, and carries on when shown", async ({ page }) => {
     await page.clock.install();
     await openSessions(page, FIVE);
@@ -277,27 +287,43 @@ test.describe("Work's agents", () => {
  * The Library harness logs requests it has no stub for, so these tests leave the console alone:
  * what they prove is in the recorded invokes.
  */
-test.describe("an Atlas conversation's command is answered from the list", () => {
-  /** Opens picture D in the Library harness's folder with its conversation started, then goes to its agents, and stops the page's clock. */
+test.describe("an Atlas conversation's command is answered on Work", () => {
+  /** The program of the Library harness's first conversation, where the harness gives each a pid. */
+  const CONVERSATION_PID = 4001;
+
+  /**
+   * Opens picture D in the Library harness's folder with its conversation started, then goes to Work, and stops the page's clock.
+   * On Linux the conversation has a pid, so its request comes to the agent that stands on the list already, and Claude Code's own list is not read.
+   */
   async function openWithConversation(page: Page, system: "macos" | "linux") {
     await page.clock.install();
     const picture = pictureD(Date.now(), { asks: "atlas", root: VAULT_ROOT });
-    await installWorkStatusBridge(page, picture.rows, picture.activity, { over: true, system, root: VAULT_ROOT, sessions: picture.sessions, load: picture.load, pulse: picture.pulse });
+    const isLinux = system === "linux";
+    const shown = isLinux ? picture.rows.map((row) => ({ ...row, acpAgents: row.acpAgents.map((agent) => ({ ...agent, pid: CONVERSATION_PID })) })) : picture.rows;
+    const read = isLinux ? { sessions: [], sessionsRead: "unsupported" as const, load: { kind: "unknown", why: "no-source" } as const, pulse: null } : { sessions: picture.sessions, load: picture.load, pulse: picture.pulse };
+    await installWorkStatusBridge(page, shown, picture.activity, { over: true, system, root: VAULT_ROOT, ...read });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await startWritingTurn(page);
+    await startWritingTurn(page, isLinux ? { leftRunning: false } : {});
     await expect.poll(() => conversationSession(page)).toMatchObject({ open: true });
     await rail(page).getByTestId("app-nav-rail-item-workStatus").click();
-    if (system === "linux") await expect(rows(page)).toHaveCount(5);
-    else {
-      await expect(page.getByTestId("work-elsewhere")).toHaveText(/5$/);
-      await expect(page.getByTestId("work-box-text")).toBeVisible();
-    }
-    await pointerAway(page);
-    // Focus rests on nothing, as when the person has just looked over.
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    if (system === "linux") await expect(list(page)).toHaveAttribute("data-held", "false");
+    await expect(page.getByTestId("work-elsewhere")).toHaveText(/5$/);
+    await expect(page.getByTestId("work-box-text")).toBeVisible();
+    await lookOver(page);
     await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
     return picture;
+  }
+
+  /** Neither the pointer nor the focus rests on anything, as when the person has just looked over. */
+  async function lookOver(page: Page) {
+    await pointerAway(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  }
+
+  /** The conversation stands open beside the list before it asks anything. */
+  async function openConversation(page: Page) {
+    await openElsewhere(page, PUSH_BRANCH);
+    await runUntilDrawn(page, openedRow(page));
+    await lookOver(page);
   }
 
   /** The option ids the page sent in answer to request `id`. */
@@ -316,27 +342,16 @@ test.describe("an Atlas conversation's command is answered from the list", () =>
     }).toPass({ intervals: [10] });
   }
 
-  test("Linux: answers nothing for a press where the card arrives, and once for a press 600 ms after it came", async ({ page }) => {
+  test("Linux: answers nothing for a press where the request arrives, and once for a press 600 ms after it came", async ({ page }) => {
     const picture = await openWithConversation(page, "linux");
-    const second = await middleOf(rows(page).nth(1));
-    await page.mouse.move(second.x, second.y);
-    await expect(list(page)).toHaveAttribute("data-held", "true");
-    const before = await places(rows(page));
+    await openConversation(page);
     const asked = await askCommand(page, PUSH_COMMAND, picture.pushFolder);
-    const pill = page.getByTestId("monitor-arrival");
-    await runUntilDrawn(page, pill);
-    expect(await places(rows(page))).toEqual(before);
-    await page.mouse.click(second.x, second.y);
-    await runFor(page, 1_000);
-    expect(await answersTo(page, asked)).toEqual([]);
-
-    // The pill brings the card. A press on Allow at once, by hand or by key, answers nothing.
-    await pill.click();
+    // A press on Allow at once, by hand or by key, answers nothing.
     await runUntilDrawn(page, allow(page));
     const at = await middleOf(allow(page));
     await page.mouse.click(at.x, at.y);
     await runFor(page, 100);
-    expect(await answersTo(page, asked), "answers to a press as the card came").toEqual([]);
+    expect(await answersTo(page, asked), "answers to a press as the request came").toEqual([]);
     await deny(page).focus();
     await page.keyboard.down("Enter");
     await page.clock.runFor(400);
@@ -348,15 +363,16 @@ test.describe("an Atlas conversation's command is answered from the list", () =>
     expect(await answersTo(page, asked)).toEqual([]);
 
     await allow(page).click();
-    await expect(list(page)).toContainText("Allowed once");
+    await expect(stage(page).getByTestId("work-answered")).toContainText("Allowed once");
     await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
   });
 
   test("Linux: asks the push with what a yes does, focuses Deny, and answers that request alone, once", async ({ page }) => {
     const picture = await openWithConversation(page, "linux");
+    await openConversation(page);
     const asked = await askCommand(page, PUSH_COMMAND, picture.pushFolder);
     await runUntilDrawn(page, allow(page));
-    const card = rows(page).filter({ has: allow(page) });
+    const card = openedRow(page);
     await expect(card).toHaveAttribute("data-group", "needsYou");
     await expect(card).toContainText("Push 2 commits to origin?");
     await expect(card.getByTestId("running-ask-command")).toHaveText(PUSH_COMMAND);
@@ -377,18 +393,17 @@ test.describe("an Atlas conversation's command is answered from the list", () =>
       (button as HTMLElement).click();
       (button as HTMLElement).click();
     });
-    await expect(list(page)).toContainText("Already answered in its conversation. Nothing was sent.");
+    await expect(stage(page)).toContainText("Already answered in its conversation. Nothing was sent.");
     await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
 
     // The conversation's next request takes the card once the person leaves; denied, it says so.
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await pointerAway(page);
+    await lookOver(page);
     await runFor(page, 1_500);
     const next = await askCommand(page, "git push origin HEAD", picture.pushFolder);
-    await runUntilDrawn(page, card.getByText("git push origin HEAD"));
+    await runUntilDrawn(page, card.getByTestId("running-ask-command").filter({ hasText: "git push origin HEAD" }));
     await runFor(page, 600);
     await deny(page).click();
-    await expect(list(page)).toContainText("Denied. The agent does not do this.");
+    await expect(stage(page)).toContainText("Denied. The agent does not do this.");
     await expect.poll(() => answersTo(page, next)).toEqual([`reject-once-${next}`]);
     expect(await answersTo(page, asked), "answers sent for the first request").toEqual([`allow-once-${asked}`]);
   });

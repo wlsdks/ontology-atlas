@@ -28,7 +28,8 @@ pub use host::{
 };
 
 use crate::conversation::{
-    AlreadyRuns, Answered, Beginning, Conversation, NotChosen, NotSent, Request, TurnId,
+    AlreadyRuns, Answered, Beginning, Conversation, NextProgram, NotChosen, NotSent, Request,
+    TurnId,
 };
 use crate::limits::WAITING_COMMANDS;
 use agent_programs::Adapter;
@@ -158,8 +159,8 @@ impl ConversationHandle {
 
     /// The program keeps an allow in a file and was not told to ask about it: it ends, as where every write
     /// is to ask and it was given one in this conversation.
-    pub async fn end_for_kept_allow(&self) -> Result<(), Gone> {
-        self.tell(Command::EndForKeptAllow).await
+    pub async fn end_for_kept_allow(&self, next: NextProgram) -> Result<(), Gone> {
+        self.tell(|told| Command::EndForKeptAllow(next, told)).await
     }
 
     async fn tell<T>(

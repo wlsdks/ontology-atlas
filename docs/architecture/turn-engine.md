@@ -287,7 +287,8 @@ that the person gave the same agent in a terminal, counts the same, and so does 
 brings: Rust looks as the setting goes on and before each request (`acp/session/kept_allows.rs`; the page asks
 `agent_kept_allow`). Only a file that is not there, or is empty, allows nothing. One that cannot be read, or no
 answer from Rust, counts as an allow: the program begins anew once, and if that settles nothing the request is
-given back unsent with the reason. The mode is set back at once and not after that look. A Claude that began
+given back unsent with the reason. A conversation in the app is broken by it then (`allows-unknown`), never at
+rest: a screen that wants an agent starts one for a conversation at rest, and would do so without end. The mode is set back at once and not after that look. A Claude that began
 before the setting always counts, whatever the files say: it was told nothing, so a hook or an agent file of
 the repository could let it write. One new start for each time the setting goes on is the price.
 
@@ -303,7 +304,16 @@ same state, and both answer through the same act, `request_answer`, whose verify
 the request is still open and that the hash of what was shown matches ([acts.md](acts.md),
 section 4). **R-TURN-9. A card is a level owned by whoever asked, answered through `request_answer`; whichever
 answer arrives first wins, and the second gets `request-not-open`.** A page that was loaded again asks
-`agent_conversations` and takes back the one it held, with its open card.
+`agent_conversations` as it opens, on any screen, and takes back the one it held, with its open card.
+
+What went without a card because not every write asks has no level to stay in. The engine tells it once
+(`applied-unasked`), with what was judged, and the page keeps the work record of a write to the map and marks it
+there, as it does for one a person allowed. Between a reload and the moment the new page hears the
+conversation no page could, so a write that would go without a card waits on one (`has_a_page` in
+`conversations/held.rs`). A record can still be lost: where the page is loaded again after the write was let go and
+before it heard so, and where it fell so far behind that it is given a snapshot. The row that stays names only what
+was written, neither the arguments nor the request, so no record is made from it; one made anew would also stand
+beside an earlier one, for its origin names the page. Only a record that Rust writes as it lets the write go closes this.
 
 **Stopping never queues.** `agent_turn_stop`, a cue, and `agent_end` do not wait in the conversation's inbox
 behind the agent's output; [processes.md](processes.md), section 4, owns the rule. A cancelled turn
