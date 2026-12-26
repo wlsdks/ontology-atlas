@@ -53,7 +53,7 @@ Read on the branch `feat/panel-over-the-terminal`. No repo-inspector was named; 
 |---|---|---|---|
 | Ask Claude Code in a terminal "is it all in?" | the same answer | somebody has to think of asking; for four days nobody did | today's way |
 | A morning brief; a line that the map is behind the code; one more notice that an agent waits | a reason to open | Review answers the first, nobody was found asking for the second, three places give the third | loses |
-| Many bots with memory and a clock | work unasked | the person's plan, and trust: 5 of 21 who stopped name acting or speaking unasked and wrong | loses |
+| Many bots with memory and a clock | work unasked | the person's plan, and trust: 4 of 15 accounts of stopping name something unwanted done or trust lost | loses |
 | **Keep what was asked, and lay the end of each task against it** | nothing asked for is lost in silence | a small store, one sentence in each task's first message | **chosen** |
 
 **The belief that would sink it:** people lose things they asked for, and want them done when shown. **Its probe, running:** for three evenings from 2026-12-26 the lead keeps the owner's asks by hand, five lines an evening. Pass: on two of three evenings the owner says of a line he had lost, "do it". If it fails, the kept points and slice 3's button for leftovers are not built; the figure, the ended line, **Make this a task** and the start on a yes stay. It tests the wish, not whether an agent reports truly; the forecast tests that.
@@ -196,4 +196,4 @@ Guesses: 60 seconds, 14 days, nine points. Assumed, to prove first in slice 1: a
 ## Revisions
 
 - 2026-12-26: first draft, from the owner's messages of that day. The hidden panel became the figure, the walking figure one that stays where it is put, and acts on approval came in.
-- 2026-12-26: joined with a second plan and two researches. The reason to come back became what came of a task; a task carries numbered points; the daily line about the map, "since you last looked" and notices of other waiting agents fell; every screen moved from slice 5 to 4. Criterion 3 replaces the one about the words in Work's box, which the test of returned text covers; 4 gained the leftovers.
+- 2026-12-26: joined with a second plan and two researches. The need it answers became what came of a task (that this brings people back is not shown); a task carries numbered points; the daily line about the map, "since you last looked" and notices of other waiting agents fell; every screen moved from slice 5 to 4. Criterion 3 replaces the one about the words in Work's box, which the test of returned text covers; 4 gained the leftovers.

@@ -28,8 +28,9 @@ First: learn that something waits, read all of it, answer once. Second: what end
 - **The Mac must be awake**, as the menu bar plan keeps it on power. Asleep, the phone says when it last heard, never "nothing waits".
 - **A way to the Mac without an Atlas server:** pairing on the same Wi-Fi, or the person's own private network. A relay of ours would be
   Layer 2 and must keep all six trust promises.
-- **Notices:** as far as we know, not checked, a push to an iPhone needs a sender that holds our key, which is a server. Without one, the
-  phone knows only while the app is open there.
+- **Notices:** a push to an iPhone app needs a sender that holds our key, which is a server. The one way found without it is a web page
+  the person adds to the Home Screen, to which their own computer sends the push. Nobody here has built it yet
+  ([research](../research/2026-12-26-how-a-phone-joins-an-agent-on-the-computer.md)).
 
 ## What is new
 
