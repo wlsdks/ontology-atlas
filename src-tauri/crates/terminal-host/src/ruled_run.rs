@@ -66,6 +66,7 @@ impl RuledRun {
             model: self.model.as_ref(),
             settings: self.settings,
             tools: self.tools,
+            limit: self.limit.max(self.limit_of_talk),
             attaches: self.attaches,
             files: files_of(self),
         }

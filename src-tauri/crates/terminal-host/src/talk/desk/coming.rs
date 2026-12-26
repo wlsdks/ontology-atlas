@@ -4,7 +4,7 @@ use std::io::{self, Read as _};
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant, SystemTime};
 
-use agent_talk::program::{TalkProgram, ToolCall};
+use agent_talk::program::{Report, TalkProgram, ToolCall};
 use agent_talk::{SaidAt, WhyMissed};
 
 use super::Told;
@@ -61,6 +61,8 @@ pub(super) enum Come {
     /// Of a call that was to be judged, and whose report cannot be read.
     NotSeen(Option<Box<ToolCall>>),
     Told(Told),
+    /// Not of a hook: it stands in the program's own file.
+    Recorded(Box<Report>),
     Missed(WhyMissed),
 }
 

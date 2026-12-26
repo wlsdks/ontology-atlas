@@ -16,6 +16,7 @@ mod tools;
 
 use std::fmt;
 use std::path::Path;
+use std::time::Duration;
 
 use serde_json::{Map, Value};
 
@@ -23,7 +24,7 @@ use crate::{Heard, SaidAt, SessionName, Step, Wanted};
 
 pub use call::{Called, ON_THE_ACCOUNT, OnAccount, SETTINGS_OF_THE_LINE, on_the_path};
 pub use drawn::{DrawnCell, DrawnRow, InputLine, Look};
-pub use record::Record;
+pub use record::{FollowsRecord, Record};
 pub use report::{By, Named, NamedSession, OfferMade, Report, Request, ToolCall, Wrote, WroteOver};
 pub use run::{
     Attaches, FilesOfRun, Handed, HookLine, HookWay, IsJudged, Mode, ModelName, RULED_FOLDER,
@@ -69,9 +70,16 @@ pub trait TalkProgram: AgentProgram {
     /// The option by which it takes the file of [`SETTINGS_OF_THE_LINE`], where that variable is set.
     fn takes_settings(&self) -> String;
 
+    /// The variable by which its hooks find the folder of their run, where what they are declared with may not
+    /// change from one run to the next.
+    fn names_the_folder_in(&self) -> Option<&'static str>;
+
     /// Its whole call for a run whose rules Atlas names, without the message. What it is handed stands in
-    /// [`RULED_FOLDER`].
-    fn ruled_call(&self, run: &RuledWords<'_>) -> String;
+    /// [`RULED_FOLDER`]. `None` where it cannot be held to all of that: it is not started then.
+    fn ruled_call(&self, run: &RuledWords<'_>) -> Option<String>;
+
+    /// How long its input line may stand before its first report, where its hooks are heard at all.
+    fn is_heard_within(&self) -> Duration;
 
     /// Which of its events are reported, how long it waits for each, and what it does with one that fails.
     fn hooks(&self, line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map<String, Value>;
@@ -90,6 +98,9 @@ pub trait TalkProgram: AgentProgram {
 
     /// Whether the program wrote a prompt to itself, and goes on with the work of the message before.
     fn is_its_own_prompt(&self, text: &str) -> bool;
+
+    /// `None` where its hooks tell all that its file of the conversation does.
+    fn follows_record(&self) -> Option<Box<dyn FollowsRecord>>;
 
     /// The folder all its conversations are kept below, where `file` stands as its file of `session` would.
     fn folder_of_records<'a>(&self, file: &'a Path, session: &SessionName) -> Option<&'a Path>;

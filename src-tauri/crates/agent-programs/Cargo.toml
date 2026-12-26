@@ -37,6 +37,8 @@ wiki-pages = { path = "../wiki-pages" }
 
 [dev-dependencies]
 tempfile = "3"
+# Reads back what Codex is handed, as its own reader would.
+toml = "1.2.3"
 
 [lints]
 workspace = true

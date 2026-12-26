@@ -11,6 +11,8 @@ mod claude;
 pub mod claude_calls;
 pub mod claude_run;
 mod codex;
+mod on_a_line;
+mod shell_word;
 mod tool;
 
 pub use claude::{ClaudeCode, address_in_folder};

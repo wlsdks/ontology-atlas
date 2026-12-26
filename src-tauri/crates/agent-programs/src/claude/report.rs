@@ -311,7 +311,10 @@ impl Written {
                     _ => Earlier::Nothing,
                 },
             },
-            Self::UserPromptSubmit { prompt } => Report::Prompt { text: prompt },
+            Self::UserPromptSubmit { prompt } => Report::Prompt {
+                text: prompt,
+                turn: None,
+            },
             Self::MessageDisplay {
                 turn_id,
                 message_id,
@@ -357,14 +360,14 @@ impl Written {
             } => Report::Rests {
                 how: Ended::Whole,
                 last: last_assistant_message,
-                left_running: left_running(background_tasks.as_deref()),
+                left_running: Some(left_running(background_tasks.as_deref())),
             },
             Self::StopFailure { error } => Report::Rests {
                 how: Ended::Failed {
                     by: error.as_deref().map_or(FailedBy::Unknown, failed_by),
                 },
                 last: None,
-                left_running: RunsOn::MayBe,
+                left_running: Some(RunsOn::MayBe),
             },
             Self::Interrupt {} => Report::Interrupted,
             Self::SessionEnd {} => Report::Ends,

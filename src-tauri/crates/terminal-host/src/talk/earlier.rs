@@ -56,12 +56,7 @@ impl EarlierTalk<'_> {
     }
 
     fn open(&self) -> Option<File> {
-        if !self.file.is_absolute() {
-            return None;
-        }
-        let own = self.program.folder_of_records(self.file, self.session)?;
-        let below = self.file.strip_prefix(own).ok()?.to_str()?;
-        ProbeFolder::open(own).ok()?.open_file(below).ok()
+        opened(self.program, self.file, self.session)
     }
 
     /// What the person said first, and when. `None` where its beginning says neither.
@@ -90,6 +85,19 @@ impl EarlierTalk<'_> {
         });
         (heard, state)
     }
+}
+
+pub(crate) fn opened(
+    program: &dyn TalkProgram,
+    file: &Path,
+    session: &SessionName,
+) -> Option<File> {
+    if !file.is_absolute() {
+        return None;
+    }
+    let own = program.folder_of_records(file, session)?;
+    let below = file.strip_prefix(own).ok()?.to_str()?;
+    ProbeFolder::open(own).ok()?.open_file(below).ok()
 }
 
 /// And whether something stands before it.

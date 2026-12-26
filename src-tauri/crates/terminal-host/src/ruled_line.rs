@@ -5,11 +5,14 @@
 //! place of a rule. Where what they call by its name is more than that program, none is started and the line
 //! says so by the status it leaves with: another account or another program would open than the person knows.
 
+use std::io::ErrorKind;
 use std::path::Path;
 
 use agent_talk::program::{Called, RULED_FOLDER, on_the_path};
 
-use crate::agent_line::{AgentLine, BEFORE, FIRST_MESSAGE, Then, afterwards, line_shell};
+use crate::agent_line::{
+    AgentLine, BEFORE, FIRST_MESSAGE, Then, afterwards, line_shell, named_folder,
+};
 use crate::agent_marks::AgentMarks;
 use crate::hand_over::SETTINGS;
 use crate::opening::{LONGEST_FIRST_MESSAGE, Refusal};
@@ -37,11 +40,14 @@ pub(crate) fn ruled_line(
     };
     let is_itself = run.program.is_itself(Called::PastTheirWord);
     let on_the_path = on_the_path(run.program.command());
+    let cannot_be_held = || Refusal::NotStarted(ErrorKind::Unsupported.into());
     let call = run.program.ruled_call(&run.words(&starts));
+    let call = call.ok_or_else(cannot_be_held)?;
+    let names_the_folder = named_folder(run.program, &format!("${RULED_FOLDER}"));
     Ok(AgentLine {
         shell: line_shell(account_shell),
         line: format!(
-            r#"{BEFORE}; {RULED_FOLDER}=${{{SETTINGS}%/*}}; unset {SETTINGS}; set -- "${FIRST_MESSAGE}"; unset {FIRST_MESSAGE}; atlas_go=0; {is_itself} || atlas_go={WRAPPED}; [ $atlas_go -ne 0 ] || {on_the_path} >/dev/null 2>&1 || atlas_go={NO_PROGRAM}; [ $atlas_go -eq 0 ] && {}; [ $atlas_go -eq 0 ] && {call}{first}; atlas_left=$?; case $atlas_left in ({WRAPPED}|{NO_PROGRAM}) atlas_left=126 ;; esac; [ $atlas_go -eq 0 ] || atlas_left=$atlas_go; {}"#,
+            r#"{BEFORE}; {RULED_FOLDER}=${{{SETTINGS}%/*}}; unset {SETTINGS}; {names_the_folder}set -- "${FIRST_MESSAGE}"; unset {FIRST_MESSAGE}; atlas_go=0; {is_itself} || atlas_go={WRAPPED}; [ $atlas_go -ne 0 ] || {on_the_path} >/dev/null 2>&1 || atlas_go={NO_PROGRAM}; [ $atlas_go -eq 0 ] && {}; [ $atlas_go -eq 0 ] && {call}{first}; atlas_left=$?; case $atlas_left in ({WRAPPED}|{NO_PROGRAM}) atlas_left=126 ;; esac; [ $atlas_go -eq 0 ] || atlas_left=$atlas_go; {}"#,
             marks.runs(),
             afterwards(marks, run.program.name(), Then::TheEnd),
         ),

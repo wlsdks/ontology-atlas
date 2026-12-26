@@ -4,6 +4,8 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
+use crate::TurnLimit;
+
 const LONGEST_MODEL_NAME: usize = 128;
 
 /// In the line of a ruled run, the folder with what it is handed.
@@ -65,6 +67,8 @@ pub struct RuledWords<'a> {
     pub model: Option<&'a ModelName>,
     pub settings: Settings,
     pub tools: Tools,
+    /// What it is held to beside its rules.
+    pub limit: TurnLimit,
     pub attaches: Attaches,
     pub files: FilesOfRun,
 }
@@ -96,10 +100,16 @@ pub enum IsJudged {
     No,
 }
 
-/// The program that reports, with all it is given. The report comes on its input.
+/// The shell that reports, and what it is given: `-fc`, the script, a name for it, and then the three after
+/// it. The report comes on its input.
 pub struct HookLine {
-    pub program: &'static str,
-    pub arguments: Vec<String>,
+    pub shell: &'static str,
+    pub script: &'static str,
+    /// The folder of the run.
+    pub folder: String,
+    pub way: &'static str,
+    /// What it prints to hold a call back where Atlas does not answer.
+    pub refusal: String,
 }
 
 pub struct ToHandOver<'a> {
@@ -125,7 +135,7 @@ pub struct StatusLineOf<'a> {
 }
 
 pub struct Handed {
-    /// The file its call names.
+    /// The file its call names, in the form the program reads.
     pub settings: Vec<u8>,
     /// What [`FilesOfRun::servers`] beside it holds.
     pub servers: Option<Vec<u8>>,

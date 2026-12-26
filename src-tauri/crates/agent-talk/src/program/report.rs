@@ -11,6 +11,8 @@ pub enum Report {
     /// The person's message, or one that the program wrote itself.
     Prompt {
         text: String,
+        /// The turn it is of, by the program's own name, where its hook says it. It may be one that runs.
+        turn: Option<String>,
     },
     /// A piece of what the agent says.
     Words {
@@ -24,6 +26,12 @@ pub enum Report {
     CallEnded(ToolCall, StepState),
     /// The program refused it by itself, and it never ran.
     CallRefused(ToolCall),
+    /// The program's own file says how a call ended, which its hook may not have told.
+    CallOver {
+        id: String,
+        state: StepState,
+        returned: Option<String>,
+    },
     /// It takes leave for a call.
     Asks(Request),
     /// It asks for something that no [`Report::Asks`] tells of.
@@ -34,7 +42,13 @@ pub enum Report {
         how: Ended,
         /// All that the agent said last.
         last: Option<String>,
-        left_running: RunsOn,
+        /// `None` where no report of the program says it.
+        left_running: Option<RunsOn>,
+    },
+    /// The program's own file says that a turn ended. Its hook may have told the same, and more.
+    TurnOver {
+        turn: Option<String>,
+        how: Ended,
     },
     Interrupted,
     Ends,

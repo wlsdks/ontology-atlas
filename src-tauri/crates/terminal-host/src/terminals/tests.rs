@@ -1975,6 +1975,8 @@ fn a_plain_shell_and_a_claude_that_nobody_listens_to_are_handed_nothing() {
     screen.wait_for("[none]");
 }
 
+mod codex;
+mod codex_talk;
 mod real_claude_code;
 mod ruled;
 mod typing;

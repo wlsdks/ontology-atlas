@@ -10,6 +10,12 @@ use std::process::Command;
 
 use super::*;
 
+const CLAUDE: ShellWord = ShellWord {
+    command: "claude",
+    folder_variable: "CLAUDE_CONFIG_DIR",
+    other_settings: "*--setting*",
+};
+
 /// What `snippet` says of `claude` in a shell whose startup file holds `startup`, where the program is
 /// `script`, or one that is no script.
 fn judged(snippet: &str, shell: &str, startup: &str, script: Option<&str>) -> String {
@@ -100,7 +106,7 @@ fn only_a_claude_that_atlas_can_read_whole_is_claude_code_itself() {
     ];
     for shell in ["/bin/zsh", "/bin/bash"] {
         for (opens, startup, script) in cases {
-            let told = judged(&whose(), shell, startup, script);
+            let told = judged(&CLAUDE.whose(), shell, startup, script);
             assert_eq!(told, opens, "{shell} {startup} {script:?}");
         }
     }
@@ -116,7 +122,7 @@ fn an_alias_says_nothing_of_the_program_on_the_search_path() {
     ];
     for shell in ["/bin/zsh", "/bin/bash"] {
         for (opens, startup, script) in cases {
-            let told = judged(&what_is_on_the_path(), shell, startup, script);
+            let told = judged(&CLAUDE.what_is_on_the_path(), shell, startup, script);
             assert_eq!(told, opens, "{shell} {startup} {script:?}");
         }
     }

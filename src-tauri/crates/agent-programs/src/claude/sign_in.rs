@@ -8,8 +8,7 @@ use serde::Deserialize;
 
 use super::address::{address_in, first_object};
 use super::composed_folder::is_the_same;
-use super::shell_word::whose;
-use super::{ACCOUNT_FOLDER, COMMAND};
+use super::{ACCOUNT_FOLDER, COMMAND, WORD};
 
 /// Claude Code's own list of changes: before 2.1.317 `auth status` could end in the middle of a
 /// renewal and lose the sign-in.
@@ -28,7 +27,7 @@ pub(super) fn asks_who(on: OnAccount, tell: Tells<'_>) -> AsksWho {
             format!("command -v {COMMAND}"),
             format!(
                 "atlas_whose={}; {}",
-                whose(),
+                WORD.whose(),
                 tell("whose", "${atlas_whose}")
             ),
         ),

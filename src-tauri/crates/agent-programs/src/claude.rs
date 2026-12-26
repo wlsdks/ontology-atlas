@@ -10,30 +10,36 @@ mod handed;
 mod offers;
 mod record;
 mod report;
-mod shell_word;
 mod sign_in;
 mod status_line;
 mod step;
 mod tool_words;
 
 use std::path::Path;
+use std::time::Duration;
 
 use agent_talk::program::{
-    AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, Handed, HookLine, HookWay,
-    InputLine, IsJudged, Named, OnAccount, Record, Report, RuledWords, SETTINGS_OF_THE_LINE,
-    SignIn, SignInSaid, TalkProgram, Tells, ToHandOver, ToolCall, ToolGiven,
+    AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HookLine,
+    HookWay, InputLine, IsJudged, Named, OnAccount, Record, Report, RuledWords,
+    SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells, ToHandOver, ToolCall, ToolGiven,
 };
 use agent_talk::{Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value};
 
+use crate::shell_word::ShellWord;
 use crate::{ModeNews, OpensIn, Program, RunningTurn, SignsIn};
 
 pub use address::address_in_folder;
-use shell_word::{CLAUDE_ITSELF, what_is_on_the_path, what_the_word_runs, whose};
 
 const COMMAND: &str = "claude";
 /// Which folder Claude Code keeps an account in.
 const ACCOUNT_FOLDER: &str = "CLAUDE_CONFIG_DIR";
+const WORD: ShellWord = ShellWord {
+    command: COMMAND,
+    folder_variable: ACCOUNT_FOLDER,
+    // Of two settings files it takes the last.
+    other_settings: "*--setting*",
+};
 /// Claude Code tells itself of what ran in the background in a prompt of its own, and goes on with the work of
 /// the message before.
 const ITS_OWN_PROMPT: &str = "<task-notification>";
@@ -81,11 +87,11 @@ impl AgentProgram for ClaudeCode {
 impl TalkProgram for ClaudeCode {
     fn is_itself(&self, called: Called) -> String {
         let opens = match called {
-            Called::ByTheWord => whose(),
-            Called::OnAnAccount => what_is_on_the_path(),
-            Called::PastTheirWord => what_the_word_runs(),
+            Called::ByTheWord => WORD.whose(),
+            Called::OnAnAccount => WORD.what_is_on_the_path(),
+            Called::PastTheirWord => WORD.what_it_runs(),
         };
-        format!(r#"[ "{opens}" = {CLAUDE_ITSELF} ]"#)
+        format!(r#"[ "{opens}" = {COMMAND} ]"#)
     }
 
     fn begins(&self, session: &str) -> String {
@@ -104,8 +110,17 @@ impl TalkProgram for ClaudeCode {
         format!(r#" ${{{SETTINGS_OF_THE_LINE}:+"--settings=${SETTINGS_OF_THE_LINE}"}}"#)
     }
 
-    fn ruled_call(&self, run: &RuledWords<'_>) -> String {
-        called::ruled_call(run)
+    fn names_the_folder_in(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn ruled_call(&self, run: &RuledWords<'_>) -> Option<String> {
+        Some(called::ruled_call(run))
+    }
+
+    /// Its first hook runs before the input line is drawn, and may wait for hooks of the person's own.
+    fn is_heard_within(&self) -> Duration {
+        Duration::from_secs(5)
     }
 
     fn hooks(&self, line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map<String, Value> {
@@ -130,6 +145,10 @@ impl TalkProgram for ClaudeCode {
 
     fn is_its_own_prompt(&self, text: &str) -> bool {
         text.trim_start().starts_with(ITS_OWN_PROMPT)
+    }
+
+    fn follows_record(&self) -> Option<Box<dyn FollowsRecord>> {
+        None
     }
 
     fn folder_of_records<'a>(&self, file: &'a Path, session: &SessionName) -> Option<&'a Path> {

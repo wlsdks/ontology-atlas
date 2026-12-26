@@ -58,12 +58,12 @@ pub(super) fn handed(what: ToHandOver<'_>) -> Option<Handed> {
 
 pub(super) fn hooks(line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map<String, Value> {
     let entry = |way: HookWay, limit: u64| {
-        let HookLine { program, arguments } = line(way);
+        let of = line(way);
         // Without a matcher: one that names a tool would change how Claude Code plans.
         json!([{ "hooks": [{
             "type": "command",
-            "command": program,
-            "args": arguments,
+            "command": of.shell,
+            "args": ["-fc", of.script, "atlas", of.folder, of.way, of.refusal],
             "timeout": limit,
         }] }])
     };

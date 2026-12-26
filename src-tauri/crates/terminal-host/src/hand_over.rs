@@ -25,6 +25,7 @@ use crate::talk::HookDoor;
 const FOLDER_PREFIX: &str = "atlas-run-";
 /// That of 2.17 and before, whose crash may have left one.
 const EARLIER_PREFIX: &str = "atlas-status-line-";
+/// Named so whatever the form is in which a program reads it, as [`clear_left`] goes by the name.
 const SETTINGS_FILE: &str = "settings.json";
 /// The servers of a [`RuledRun`], with what they are reached by. It is in this folder alone.
 const SERVERS_FILE: &str = "servers.json";

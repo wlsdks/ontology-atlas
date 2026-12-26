@@ -7,6 +7,7 @@
 mod calls;
 mod coming;
 mod faults;
+mod following;
 mod held_to;
 mod keeping;
 mod limits;
@@ -39,6 +40,7 @@ use crate::opening::{Arrived, HearsTalk};
 use calls::Calls;
 use coming::{Come, Coming, HELD_FOR_ONE, Progress, Reading, Way, read_time};
 use faults::IsHeard;
+use following::Followed;
 use limits::Limits;
 pub(crate) use of_what::OfWhat;
 pub(crate) use typing::Hand;
@@ -172,6 +174,7 @@ impl HookDesk {
             line_watch: None,
             looks_at_line: None,
             calls,
+            record: None,
             faults: 0,
         });
         drop(to_do);
@@ -421,6 +424,7 @@ impl Held {
         HELD_FOR_ONE
             + match &self.what {
                 Come::Report(written) | Come::Ask(written, _) => written.len(),
+                Come::Recorded(report) => following::bytes(report),
                 Come::Told(_) | Come::Missed(_) | Come::NotSeen(_) | Come::AskNotSeen => 0,
             }
     }
@@ -446,6 +450,8 @@ struct Listening {
     looks_at_line: Option<Instant>,
     /// Of a run whose calls are judged.
     calls: Option<Calls>,
+    /// Where the program tells some of it there alone.
+    record: Option<Followed>,
     /// How often hearing it was cut off by a fault of Atlas.
     faults: usize,
 }
@@ -478,8 +484,13 @@ impl Listening {
         let left = news.left_to_the_terminal;
         self.runner.left_to_the_terminal(now, &left);
         self.hear_hooks_that_ended(now);
+        self.read_the_record(news.end);
         self.tell_what_is_due(news.end);
         if news.end.is_some() {
+            // It may be named only now.
+            self.read_the_record(news.end);
+            self.tell_what_is_due(news.end);
+            self.leaves(now);
             let left_with = locked(&self.door).left_with;
             self.runner.not_begun(now, left_with);
             self.runner.gone(now);
@@ -577,17 +588,27 @@ impl Listening {
         if !due.is_empty() || end.is_some() {
             due.extend(self.missed(clock));
         }
+        let latest = due.iter().map(|held| held.at).max();
+        let is_before = |held: &mut Held| Some(held.at) <= latest;
+        due.extend(self.held.extract_if(.., is_before));
         due.sort_by_key(|held| held.at);
         for Held { at, what, .. } in due {
             if let Come::Report(written) | Come::Ask(written, _) = &what {
-                self.runner.named(at, self.program.named(written));
+                let named = self.program.named(written);
+                self.follow(at, named.session.as_ref());
+                self.runner.named(at, named);
             }
             match what {
                 Come::Report(written) => match self.program.report(&written) {
                     Some(Report::Asks(request)) => {
                         self.runner.hear(at, Report::Asks(request));
                     }
-                    Some(report) => self.runner.hear(at, report),
+                    Some(report) => {
+                        if matches!(report, Report::Ends) {
+                            self.leaves(at);
+                        }
+                        self.runner.hear(at, report);
+                    }
                     None => self.runner.missed(at, WhyMissed::Unreadable),
                 },
                 Come::Ask(written, connection) => match self.program.report(&written) {
@@ -595,6 +616,7 @@ impl Listening {
                     Some(report) => self.runner.hear(at, report),
                     None => self.ask_not_seen(at),
                 },
+                Come::Recorded(report) => self.runner.hear(at, *report),
                 Come::AskNotSeen => self.ask_not_seen(at),
                 Come::NotSeen(Some(call)) => self.runner.hear(at, Report::CallBegins(*call)),
                 Come::NotSeen(None) => self.runner.missed(at, WhyMissed::Unreadable),
@@ -660,6 +682,7 @@ impl Listening {
         let coming = self.coming.iter();
         let coming = coming.map(Coming::over_at);
         let looks = self.looks_at.into_iter().chain(self.looks_at_line);
+        let looks = looks.chain(self.looks_at_the_record());
         held.chain(coming).chain(looks).min()
     }
 

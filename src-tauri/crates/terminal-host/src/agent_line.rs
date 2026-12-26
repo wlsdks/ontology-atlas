@@ -97,9 +97,16 @@ fn and_after(left_so: &str, mark: &str, call: &str) -> String {
 /// account no startup file may have named a folder either, whose status line Atlas did not read.
 fn decides(program: &dyn TalkProgram, called: Called) -> String {
     let is_itself = program.is_itself(called);
+    let names_the_folder = named_folder(program, &format!("${{{SETTINGS_OF_THE_LINE}%/*}}"));
     format!(
-        "{SETTINGS_OF_THE_LINE}=; {is_itself} && {SETTINGS_OF_THE_LINE}=${SETTINGS}; unset {SETTINGS}; "
+        "{SETTINGS_OF_THE_LINE}=; {is_itself} && {SETTINGS_OF_THE_LINE}=${SETTINGS}; unset {SETTINGS}; {names_the_folder}"
     )
+}
+
+/// Tells the program, and with it its hooks, the `folder` of the run, where it takes that from a variable.
+pub(crate) fn named_folder(program: &dyn TalkProgram, folder: &str) -> String {
+    let variable = program.names_the_folder_in();
+    variable.map_or_default(|variable| format!(r#"export {variable}="{folder}"; "#))
 }
 
 pub(crate) fn agent_line(
