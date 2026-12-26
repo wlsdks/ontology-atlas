@@ -79,7 +79,9 @@ function useEndingWords({ ending, steps, app, readAt }: HandRecord, waiting: Han
     case 'stopped': {
       if (ending.sent !== null) {
         const { said, words } = act(ending.sent, 'topic');
-        return { title: t('stopped.title'), detail: t(`stopped.sent.${said}`, words) };
+        const became = steps.findLast((step) => step.part === ending.sent)?.became;
+        const isKnown = became === 'changed' || became === 'nothing';
+        return { title: t('stopped.title'), detail: t(`stopped.${isKnown ? 'sent' : 'maybe'}.${said}`, words) };
       }
       const done = upTo();
       return { title: t('stopped.title'), detail: done === null ? t('stopped.nothing') : `${done} ${t('stopped.after')}` };
