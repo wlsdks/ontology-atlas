@@ -2,7 +2,7 @@ import { Channel } from '@tauri-apps/api/core';
 import { labelAsItRuns } from '@/shared/lib/agent-activity/agent-display-name';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
-import type { TurnLimit } from '@/shared/contract/task-asks';
+import type { HandTurn } from '@/shared/contract/acp';
 
 /**
  * Tauri IPC bridge for ACP (`src-tauri/crates/agent-hosting/src/acp/`); the Rust code is the source of truth. Outside
@@ -185,12 +185,6 @@ export async function startAcpSession(
   if (stream.overflowed) return refuseOverflow(sessionId, stream);
   sessionStreams.set(sessionId, stream);
   return sessionId;
-}
-
-/** What Rust cannot read in a prompt's line: how far it may go, and whether the person wrote it. */
-export interface HandTurn {
-  limit: TurnLimit;
-  by: 'person' | 'app';
 }
 
 /**

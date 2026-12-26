@@ -4,16 +4,13 @@ import type { AcpPermissionRequest } from '../permissions/permission-request';
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { nextEventId, type AcpEvent, type AcpSessionStatus } from '../conversation/acp-events';
 import { readAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
-import type { HandTurn } from '@/shared/lib/agent-chat/tauri-acp';
+import type { HandTurn, RequestAuthor } from '@/shared/contract/acp';
 import { withRequestLine } from '@/shared/lib/agent-request/request-line';
 import { investigationPermissionVerified, type InvestigationSendGuard } from '../investigation/guard';
 import type { ReportedPlan } from '../investigation/reported-plan';
 import { unavailableTaskBaseline, type TaskBaselineCaptureResult } from '../tauri-task-baseline';
 import type { AcpTurnCompletion, AcpTurnStart, ActiveTurn, PastTurn } from './acp-turn';
 import { startTurnUndo, turnTakesUndo } from './turn-undo';
-
-/** Who wrote a request: only the person's own goes back to their box when it fails. */
-export type RequestAuthor = 'person' | 'app';
 
 /** What a turn needs of whatever runs the agent; `prompt` answers when the turn is over. */
 export interface TurnClient {
@@ -183,6 +180,7 @@ export async function sendTurn(
   guard: InvestigationSendGuard | undefined,
   session: TurnSendSession,
   shown?: string,
+  /** Only the person's own goes back to their box when it fails. */
   author: RequestAuthor = guard || shown ? 'app' : 'person',
   /** From here the transcript has the request, sent or not, and nobody else need keep its words. False where they went back to the person. */
   take?: () => boolean,

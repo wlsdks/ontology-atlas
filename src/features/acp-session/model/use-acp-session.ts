@@ -9,6 +9,7 @@ import {
   startAcpSession,
   stopAcpSession,
 } from '@/shared/lib/agent-chat/tauri-acp';
+import type { RequestAuthor } from '@/shared/contract/acp';
 import { acpSessionPid } from '@/shared/lib/agent-chat/acp-session-pid';
 import { agentLeftRunning } from '@/shared/lib/work-status/agent-left-running';
 
@@ -51,7 +52,7 @@ import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn, type PastTurn } from './turns/acp-turn';
 import { noteEndedEarly, withEndedEarlyMarks } from './turns/ended-early';
 import type { SessionTalk } from './talk/session-talk';
-import { beginOwnTurn, endOwnTurn, sendTurn, type RequestAuthor, type TurnSendSession } from './turns/send-turn';
+import { beginOwnTurn, endOwnTurn, sendTurn, type TurnSendSession } from './turns/send-turn';
 import { commandsLeft, type ToldWork } from './turns/told-work';
 import { mayStartACommand } from './tool-calls/may-start-a-command';
 import { endedReceipt } from './work-receipts/work-receipt';

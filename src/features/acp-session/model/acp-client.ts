@@ -4,7 +4,7 @@
  * Never pick `allow_always` for the user (it grants the directory); what goes without asking is decided in Rust.
  */
 
-import type { HandTurn } from '@/shared/lib/agent-chat/tauri-acp';
+import type { HandTurn } from '@/shared/contract/acp';
 import { atlasToolMode } from './permissions/atlas-tool-policy';
 import {
   createMcpToolCorrelation,

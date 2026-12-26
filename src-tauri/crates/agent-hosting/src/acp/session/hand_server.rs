@@ -6,6 +6,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use agent_setup::launch::settings_file::{self, Unreadable};
 use agent_talk::TurnLimit;
+use atlas_contract::wire;
 use machine_calls::process_key::ProcessKey;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -20,10 +21,29 @@ const CLAUDE: &str = "claude-acp";
 const PROJECT_SERVERS: &str = ".mcp.json";
 
 /// What the page knows of a prompt and its line does not say.
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[wire(input)]
+#[derive(Debug, Clone, Copy)]
 pub struct HandTurn {
     limit: TurnLimit,
-    by: AskedBy,
+    by: RequestAuthor,
+}
+
+/// Who wrote a request.
+#[wire(input)]
+#[derive(Debug, Clone, Copy)]
+pub enum RequestAuthor {
+    Person,
+    /// Atlas, for a press of theirs.
+    App,
+}
+
+impl From<RequestAuthor> for AskedBy {
+    fn from(author: RequestAuthor) -> Self {
+        match author {
+            RequestAuthor::Person => Self::Person,
+            RequestAuthor::App => Self::App,
+        }
+    }
 }
 
 /// The hand of one agent process, for as long as that runs.
@@ -108,7 +128,7 @@ impl HandServer {
                 id,
             },
             id: Uuid::new_v4(),
-            by,
+            by: by.into(),
             may,
         });
         let prompt = prompt.clone();
