@@ -33,8 +33,6 @@ import type { AcpSessionSummary } from './session-summaries';
 import { agentUsage } from '@/entities/agent-usage';
 import { readAskBeforeEveryWrite, useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
-import { nativeOrganizationJudgeWrite } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import type { TaskBaselineCaptureResult } from './tauri-task-baseline';
 import { appendEvent, nextEventId, type AcpEvent, type AcpSessionStatus } from './conversation/acp-events';
 import { useDrawnEvents } from './conversation/use-drawn-events';
@@ -45,13 +43,14 @@ import {
   type AcpAutoDecision,
   type PendingPermission,
 } from './permissions/ask-permission';
-import type { OrganizationWriteJudge } from './permissions/organization-write-judge';
+import { NATIVE_ORGANIZATION_JUDGE } from './permissions/native-organization-judge';
 import { goesByAKeptAllow } from './permissions/kept-allow';
 import { refuseOpenAsk } from './permissions/refuse-open-ask';
 import { applySessionUpdate } from './session-updates/apply-session-update';
 import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn, type PastTurn } from './turns/acp-turn';
 import { noteEndedEarly, withEndedEarlyMarks } from './turns/ended-early';
+import type { SessionTalk } from './talk/session-talk';
 import { beginOwnTurn, endOwnTurn, sendTurn, type RequestAuthor, type TurnSendSession } from './turns/send-turn';
 import { commandsLeft, type ToldWork } from './turns/told-work';
 import { mayStartACommand } from './tool-calls/may-start-a-command';
@@ -138,11 +137,6 @@ export interface StaysFor {
 const NEW_AGENT = { mayHaveStartedACommand: false, wasTold: false, atWork: false, background: 0 };
 const NO_COMMANDS: readonly string[] = [];
 
-/** The crate's judge of organization documents, through the desktop bridge; without it every such write asks. */
-const NATIVE_ORGANIZATION_JUDGE: OrganizationWriteJudge = {
-  text: (vaultRoot, relativePath) => readTauriVaultText(vaultRoot, relativePath),
-  judge: (vaultRoot, relativePath, text) => nativeOrganizationJudgeWrite(vaultRoot, relativePath, text),
-};
 const BYTES_PER_MB = 1024 * 1024;
 
 export const TURN_STOP_GRACE_MS = 5_000;
@@ -1329,6 +1323,9 @@ export function useAcpSession({
     /** No agent runs and none starts until `reopen`; to the person the conversation is as ready as before. */
     resting: rest !== null,
     sessionId: rest?.session ?? sessionId,
+    /** An agent runs for this conversation now. */
+    isUp: agentPid !== null,
+    talk: null as SessionTalk | null,
     agentPid,
     staysFor,
     lastTurnUpdateAt,

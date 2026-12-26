@@ -1,10 +1,9 @@
-import type { AskedQuestion, Field, Wanted } from '@/shared/contract/task-asks';
+import type { AskedQuestion, Field, OpenAsk, Wanted } from '@/shared/contract/task-asks';
 
 import { asPlainRecord } from '../adapter-json';
 import { atlasToolMode } from '../permissions/atlas-tool-policy';
 import { PATH_ARGUMENT_KEYS, type AcpPermissionRequest } from '../permissions/permission-request';
 import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
-import type { AskOfTalk } from './talk-contract';
 import { argumentOf, kindOfTool, pageToolName, wholePath } from './talk-tools';
 
 export const ALLOW_ONCE = 'allow-once';
@@ -46,7 +45,7 @@ function pathIn(input: Record<string, unknown>, folder: string): string | null {
 const TITLE_BY_KIND: Readonly<Record<string, string>> = { read: 'Read', edit: 'Edit' };
 
 /** What the page's rules and its card read of a question of Claude Code's. */
-export function requestOf(ask: AskOfTalk, { folder, sessionId }: { folder: string; sessionId: string }): AcpPermissionRequest {
+export function requestOf(ask: OpenAsk, { folder, sessionId }: { folder: string; sessionId: string }): AcpPermissionRequest {
   const { what } = ask;
   const common = { requestId: ask.id, sessionId, toolCallId: ask.step ?? ask.id, statedPaths: [] };
   if (what.kind === 'choice') {
@@ -55,14 +54,11 @@ export function requestOf(ask: AskOfTalk, { folder, sessionId }: { folder: strin
       onlyPerson: 'choice', questions: what.questions,
     };
   }
-  const { tool, input: drawn } = askedToolOf(what, folder);
-  const { arguments: raw } = ask;
-  const whole = raw && !raw.isCut ? readWhole(raw.json) : null;
-  // A tool the table does not know may name its file under any name, so nothing but the whole of it is judged.
-  const isCut = raw?.isCut === true || (raw !== undefined && whole === null);
-  const rawInput = what.kind === 'tool' && whole ? whole : { ...whole, ...drawn };
-  const toolName = pageToolName(tool, ask.isAtlas === true);
-  const toolKind = kindOfTool(tool);
+  const { input: drawn } = askedToolOf(what, folder);
+  const whole = ask.arguments.isCut ? null : readWhole(ask.arguments.json);
+  const rawInput = what.kind === 'tool' ? { ...drawn, ...whole } : { ...whole, ...drawn };
+  const toolName = pageToolName(ask.tool, ask.isAtlas);
+  const toolKind = kindOfTool(ask.tool);
   const filePath = pathIn(rawInput, folder);
   return {
     ...common,
@@ -73,7 +69,7 @@ export function requestOf(ask: AskOfTalk, { folder, sessionId }: { folder: strin
     rawInput: what.kind === 'command' && ask.elsewhere !== null ? { ...rawInput, cwd: ask.elsewhere } : rawInput,
     reviewKind: atlasToolMode(toolName, VAULT_MCP_SERVER_NAME) === 'write' ? 'ontology-write' : 'permission',
     options: YES_OR_NO,
-    ...(what.kind === 'plan' ? { onlyPerson: 'plan' as const } : isCut ? { onlyPerson: 'cut' as const } : {}),
+    ...(what.kind === 'plan' ? { onlyPerson: 'plan' as const } : whole === null ? { onlyPerson: 'cut' as const } : {}),
   };
 }
 

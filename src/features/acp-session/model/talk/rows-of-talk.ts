@@ -1,4 +1,4 @@
-import type { KeptDetail, StepState, TalkLine } from '@/shared/contract/task-asks';
+import type { KeptDetail, Step, StepState, TalkLine } from '@/shared/contract/task-asks';
 import { readRequestLine } from '@/shared/lib/agent-request/request-line';
 
 import type { AcpEvent } from '../conversation/acp-events';
@@ -6,7 +6,6 @@ import { atlasToolMode } from '../permissions/atlas-tool-policy';
 import { toolRowOf, type ToolRow } from '../session-updates/tool-row';
 import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
 import { askedToolOf } from './ask-of-talk';
-import type { StepOfTalk } from './talk-contract';
 import { kindOfStep, pageToolName, wholePath } from './talk-tools';
 
 const STATUS_BY_STATE: Readonly<Record<StepState, string>> = {
@@ -24,11 +23,11 @@ export const isPlanStep = ({ tool }: { tool: string }): boolean => tool === 'Tod
 const TITLE_BY_KIND: Readonly<Record<string, string>> = { read: 'Read', edit: 'Edit' };
 
 /** Whether the row reads what the tool was given and gave back, which a line leaves out. */
-export function readsDetail(step: StepOfTalk): boolean {
-  return isPlanStep(step) || atlasToolMode(pageToolName(step.tool, step.isAtlas === true), VAULT_MCP_SERVER_NAME) !== null;
+export function readsDetail(step: Step): boolean {
+  return isPlanStep(step) || atlasToolMode(pageToolName(step.tool, step.isAtlas), VAULT_MCP_SERVER_NAME) !== null;
 }
 
-function inputOf(step: StepOfTalk, folder: string, detail: KeptDetail | null): Record<string, unknown> {
+function inputOf(step: Step, folder: string, detail: KeptDetail | null): Record<string, unknown> {
   const { given } = detail ?? {};
   if (given && given.kind !== 'choice') return askedToolOf(given, folder).input;
   const [file] = step.files;
@@ -36,8 +35,8 @@ function inputOf(step: StepOfTalk, folder: string, detail: KeptDetail | null): R
 }
 
 /** One step as its row. `detail` where it was read. */
-export function stepRowOf(id: string, step: StepOfTalk, state: StepState, { folder, detail = null, evidence = false }: { folder: string; detail?: KeptDetail | null; evidence?: boolean }): ToolRow {
-  const tool = pageToolName(step.tool, step.isAtlas === true);
+export function stepRowOf(id: string, step: Step, state: StepState, { folder, detail = null, evidence = false }: { folder: string; detail?: KeptDetail | null; evidence?: boolean }): ToolRow {
+  const tool = pageToolName(step.tool, step.isAtlas);
   const kind = kindOfStep(step.tool, step.does);
   const [file] = step.files;
   const title = tool.startsWith('mcp__') ? tool

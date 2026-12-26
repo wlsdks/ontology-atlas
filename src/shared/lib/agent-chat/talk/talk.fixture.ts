@@ -1,4 +1,4 @@
-import type { LineBody, Step, StepState, TalkLine, TalkTurn, TalkView } from '@/shared/contract/task-asks';
+import type { LineBody, OpenAsk, Step, StepState, TalkLine, TalkTurn, TalkView, Wanted } from '@/shared/contract/task-asks';
 
 export const START = Date.parse('2026-12-24T07:00:00.000Z');
 export const momentAt = (seconds: number) => new Date(START + seconds * 1000).toISOString();
@@ -17,3 +17,7 @@ export const did = (step: Partial<Step>, state: StepState = 'done', from: number
 export const changed = (file: string, added: number, removed: number, state: StepState = 'done') => did({ tool: 'Edit', does: 'change', files: [file], changed: { added, removed } }, state);
 export const ran = (command: string, state: StepState = 'done', from: number | null = 0, to: number | null = 1) => did({ command }, state, from, to);
 export const readOf = (file: string) => did({ tool: 'Read', does: 'read', files: [file] });
+const TOOL_OF: Readonly<Partial<Record<Wanted['kind'], string>>> = { command: 'Bash', edit: 'Edit', write: 'Write', plan: 'ExitPlanMode', choice: 'AskUserQuestion' };
+export const askOf = (id: string, what: Wanted, patch: Partial<OpenAsk> = {}): OpenAsk => ({
+  id, askedAt: null, answerable: 'here', step: `step-${id}`, helper: null, elsewhere: null, tool: what.kind === 'tool' ? what.name : TOOL_OF[what.kind]!, isAtlas: false, arguments: { json: '{}', isCut: false }, what, ...patch,
+});

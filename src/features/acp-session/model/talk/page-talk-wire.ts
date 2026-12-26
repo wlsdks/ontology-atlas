@@ -6,11 +6,11 @@ import { endTerminal } from '@/shared/lib/terminal-host/tauri-terminal-link';
 import type { AnswerBecame, SendBecame, StopBecame, TalkWire } from './talk-contract';
 import { openTalk } from './talk-open';
 
-/** The conversation of a panel belongs to no task; the contract names that as soon as it takes such a one. */
-const talkOf = (terminal: string): { task: string; terminal: string } => ({ task: null as unknown as string, terminal });
+/** The conversation of a panel belongs to no task. */
+const talkOf = (terminal: string) => ({ task: null, terminal });
 
-async function answer(ask: string, given: Parameters<TalkWire['answer']>[1]): Promise<AnswerBecame> {
-  const pressed = await offerAndPress('task_ask_answer', { ask, answer: given });
+async function answer(...[ask, given, answeredBy]: Parameters<TalkWire['answer']>): Promise<AnswerBecame> {
+  const pressed = await offerAndPress('task_ask_answer', { ask, answer: given, answeredBy });
   if (pressed.kind === 'unknown') return 'unknown';
   const became = pressed.kind === 'ok' ? pressed.value[0]! : { kind: 'not-done' as const, failure: pressed.failure };
   if (became.kind !== 'not-done') return became.kind;

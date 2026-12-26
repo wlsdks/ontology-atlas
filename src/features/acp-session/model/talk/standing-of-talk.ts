@@ -1,8 +1,7 @@
-import type { FailedBy, GivenAnswer, TalkTurn } from '@/shared/contract/task-asks';
+import type { FailedBy, GivenAnswer, TalkTurn, TalkView } from '@/shared/contract/task-asks';
 
 import { AGENT_EXITED } from '../trouble/acp-trouble';
 import { ALLOW_ONCE, CHOSEN } from './ask-of-talk';
-import type { OpenRefusal, ViewOfTalk } from './talk-contract';
 
 /** In words the panel's own reading of a trouble knows (`readAcpTrouble`), which also stand under Details. */
 const WORDS_OF_FAILURE: Readonly<Record<FailedBy, string>> = {
@@ -22,12 +21,13 @@ export const wordsOfFailure = (by: FailedBy): string => WORDS_OF_FAILURE[by];
 
 /** The error of a conversation that could not open; `readAcpTrouble` knows it by this beginning. */
 export const OPEN_FAILED = 'talk-open:';
-export const openFailure = (why: OpenRefusal | 'unknown'): string => `${OPEN_FAILED}${why}`;
+export const openFailure = (why: string): string => `${OPEN_FAILED}${why}`;
 
 export type TurnBecame = { kind: 'goes-on' } | { kind: 'over'; stopReason: 'end_turn' | 'cancelled' | 'not_told' } | { kind: 'failed'; error: string };
 
 /** How the turn that began after `since` stands. `null` for `since`: nothing had been said before it. */
-export function turnSince({ turns, stands }: Pick<ViewOfTalk, 'turns' | 'stands'>, since: string | null): TurnBecame {
+export function turnSince({ turns, stands, notBegun }: Pick<TalkView, 'turns' | 'stands' | 'notBegun'>, since: string | null): TurnBecame {
+  if (notBegun !== null) return { kind: 'failed', error: openFailure(`not-begun-${notBegun}`) };
   const last = turns.at(-1);
   const own: TalkTurn | null = last && last.id !== since ? last : null;
   const { ended } = own ?? {};
@@ -43,8 +43,8 @@ export function turnSince({ turns, stands }: Pick<ViewOfTalk, 'turns' | 'stands'
 /** What only the terminal can ask: its first questions, or one whose answer the page cannot give. */
 export type NeedsTerminal = 'first' | 'asks' | 'unread' | null;
 
-export function needsTerminalOf({ hears, stands, asks }: Pick<ViewOfTalk, 'hears' | 'stands' | 'asks'>, isLongUnheard: boolean): NeedsTerminal {
-  if (stands === 'ended') return null;
+export function needsTerminalOf({ hears, stands, asks, notBegun }: Pick<TalkView, 'hears' | 'stands' | 'asks' | 'notBegun'>, isLongUnheard: boolean): NeedsTerminal {
+  if (stands === 'ended' || notBegun !== null) return null;
   if (hears === 'unreadable') return 'unread';
   if (hears === 'not-yet') return isLongUnheard ? 'first' : null;
   return stands === 'asks-elsewhere' || asks.some(({ answerable }) => answerable === 'elsewhere') ? 'asks' : null;

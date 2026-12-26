@@ -18,7 +18,7 @@ export interface TurnClient {
   prompt: (sessionId: string, blocks: Array<{ type: 'text'; text: string }>) => Promise<{ stopReason?: string }>;
 }
 
-/** The request did not reach the agent, and whoever wrote it has its words again. */
+/** The request did not reach the agent, and whoever wrote it has its words again. A message says why, in the panel. */
 export class NotSent extends Error {}
 
 export interface TurnSendSession {
@@ -304,7 +304,8 @@ export async function sendTurn(
       finishTurn('cancelled', 'not_sent');
       session.takeBackRequest?.(userEventId);
       setLastTurnUpdateAt(null);
-      setStatusTracked('ready');
+      if (error.message) failTurn(error.message);
+      setStatusTracked(error.message ? 'error' : 'ready');
       return false;
     }
     finishTurn('failed', null);

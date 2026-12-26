@@ -6,11 +6,11 @@ import type { AcpSessionSummary } from '../session-summaries';
 
 const TITLE_LETTERS = 80;
 
-/** A conversation of this sitting. Its words stand only here; Claude Code keeps its own by `session`. */
+/** A conversation of this sitting. Its words stand only here; Claude Code keeps its own. */
 export interface PastTalk {
   id: string;
-  /** Claude Code's name for it, by which it goes on. */
-  session: string;
+  /** Its last opening, by which it goes on. */
+  opened: string;
   folder: string;
   runtimeId: string;
   events: readonly AcpEvent[];

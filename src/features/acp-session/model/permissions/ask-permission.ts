@@ -34,6 +34,8 @@ export interface PendingPermission {
   removals?: { slugs: readonly string[]; allowRest: () => void };
   /** How many answers to it did not arrive, so that it asks again. */
   lostAnswers?: number;
+  /** Answers a choice, by one list of picks for each question; one that does not fit is not taken. */
+  choose?: (picked: string[][]) => void;
   /** Passes the user's choice back to the agent. `null` is a rejection. */
   resolve: (optionId: string | null) => void;
 }
@@ -72,6 +74,8 @@ export interface PermissionAskSession {
   mcpServers: unknown[] | undefined;
   /** Atlas's id of the running agent program. */
   acpSessionRef: RefObject<string | null>;
+  /** The terminal the agent runs in, where it runs in one. */
+  terminal?: string;
   approvalSettleMs: number;
   generationRef: RefObject<number>;
   statusRef: RefObject<AcpSessionStatus>;
@@ -132,6 +136,7 @@ export function askPermission(
     vaultRoot,
     mcpServers,
     acpSessionRef,
+    terminal,
     approvalSettleMs,
     generationRef,
     statusRef,
@@ -238,7 +243,7 @@ export function askPermission(
       // A screen's rule may still refuse or ask for a fitting document, never allow it unasked.
       if ((organizationFits !== null || request.onlyPerson) && typeof decided === 'string') decided = null;
     }
-    const judgedIn = { acpSessionId: acpSessionRef.current, vaultRoot, atlasServer: hasVaultMcpServer(mcpServers) ? VAULT_MCP_SERVER_NAME : null };
+    const judgedIn = { acpSessionId: acpSessionRef.current, vaultRoot, atlasServer: hasVaultMcpServer(mcpServers) ? VAULT_MCP_SERVER_NAME : null, ...(terminal === undefined ? {} : { terminal }) };
     const ruled = decided === null && arrivalTurn !== null && allowsOnce.length > 0 && !request.onlyPerson
       ? await requestVerdict(request, judgedIn, { organizationFits, turn: arrivalTurn })
       : ASKS;

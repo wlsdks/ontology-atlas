@@ -18,8 +18,8 @@ describe('the row of a line', () => {
     ['a change', changed('src/a.ts', 2, 1), { kind: 'tool', toolKind: 'edit', title: 'Edit' }],
     ['a tool of a server', did({ tool: 'mcp__maps__find', does: 'read' }), { title: 'mcp__maps__find', toolKind: 'other' }],
     ['a gap', { kind: 'gap', sinceAt: null }, { kind: 'notice', text: 'talk-gap' }],
-    ['an allow, which its row shows', { kind: 'answer', step: null, helper: null, asked: { kind: 'plan', plan: '' }, answer: { kind: 'allowed' } }, null],
-    ['what was picked', { kind: 'answer', step: null, helper: null, asked: { kind: 'choice', questions: [] }, answer: { kind: 'chose', picked: [['A', 'B'], ['C']] } }, { kind: 'notice', text: 'talk-chose', detail: 'A, B · C' }],
+    ['an allow, which its row shows', { kind: 'answer', step: null, helper: null, asked: { kind: 'plan', plan: '' }, answer: { kind: 'allowed', by: 'rule' } }, null],
+    ['what was picked', { kind: 'answer', step: null, helper: null, asked: { kind: 'choice', questions: [] }, answer: { kind: 'chose', picked: [['A', 'B'], ['C']], by: 'person' } }, { kind: 'notice', text: 'talk-chose', detail: 'A, B · C' }],
   ])('draws %s', (_, body, expected) => {
     if (expected === null) expect(row(body)).toBeNull();
     else expect(row(body)).toMatchObject({ id: 'l1', ...expected });
@@ -33,12 +33,10 @@ describe('the row of a line', () => {
   });
 
   it('reads the whole of a call of Atlas, and of no other server of that name', () => {
-    const step = { tool: 'mcp__atlas-7f__get_concepts', does: 'read' as const, files: [], command: null, description: null, changed: null, helper: null, isCut: false };
-    expect(readsDetail({ ...step, isAtlas: true })).toBe(true);
-    expect(readsDetail({ ...step, tool: 'mcp__atlas-vault__get_concepts' })).toBe(false);
-    const body = did({ ...step });
-    const atlas = { ...body, step: { ...step, isAtlas: true } } as LineBody;
-    expect(row(atlas, { given: { kind: 'tool', name: step.tool, fields: [{ name: 'slugs', value: '["domains/a"]' }] }, returned: { text: '{"concepts":[]}', shows: { kind: 'all' } } }))
+    const step = { tool: 'mcp__atlas-7f__get_concepts', does: 'read' as const, files: [], command: null, description: null, changed: null, helper: null, isCut: false, isAtlas: true };
+    expect(readsDetail(step)).toBe(true);
+    expect(readsDetail({ ...step, tool: 'mcp__atlas-vault__get_concepts', isAtlas: false })).toBe(false);
+    expect(row(did(step), { given: { kind: 'tool', name: step.tool, fields: [{ name: 'slugs', value: '["domains/a"]' }] }, returned: { text: '{"concepts":[]}', shows: { kind: 'all' } } }))
       .toMatchObject({ title: 'mcp__atlas-vault__get_concepts', rawInput: { slugs: ['domains/a'] } });
   });
 });

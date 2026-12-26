@@ -1,14 +1,14 @@
-import type { TalkChange } from '@/shared/contract/task-asks';
+import type { TalkChange, TalkView } from '@/shared/contract/task-asks';
 import { taken } from '@/shared/lib/agent-chat/talk/talk-view';
 
 import { turnSince, type TurnBecame } from './standing-of-talk';
-import type { TalkOpened, TalkOpening, TalkWire, ViewOfTalk } from './talk-contract';
+import type { TalkOpened, TalkOpening, TalkWire } from './talk-contract';
 
 type OverTurn = Exclude<TurnBecame, { kind: 'goes-on' }>;
 
 interface Heard {
   /** `change` is already in `view`. `null`: the whole present came, at first or again after a gap. */
-  onHeard: (view: ViewOfTalk, change: TalkChange | null) => void;
+  onHeard: (view: TalkView, change: TalkChange | null) => void;
 }
 
 /**
@@ -18,11 +18,11 @@ interface Heard {
  */
 export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
   let terminal: string | null = null;
-  let view: ViewOfTalk | null = null;
+  let view: TalkView | null = null;
   let close: (() => void) | null = null;
   let waiting: { since: string | null; resolve: (became: OverTurn) => void } | null = null;
   let isHeld = false;
-  let untold: (ViewOfTalk | TalkChange)[] = [];
+  let untold: (TalkView | TalkChange)[] = [];
 
   const settle = () => {
     if (!waiting || !view) return;
@@ -38,7 +38,7 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
       const next = untold.shift()!;
       const change = 'kind' in next ? next : null;
       if (change !== null && view === null) continue;
-      view = change === null ? (next as ViewOfTalk) : taken(view!, change);
+      view = change === null ? (next as TalkView) : taken(view!, change);
       onHeard(view, change);
       settle();
     }

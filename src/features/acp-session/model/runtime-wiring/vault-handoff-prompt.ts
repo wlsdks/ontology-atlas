@@ -21,7 +21,7 @@ const VAULT_HANDOFF_BASE = [
 ];
 /** Claim the vault server only when wired: insisting on absent tools sends the agent hunting. */
 const VAULT_MCP_SENTENCE =
-  'The `atlas-vault` MCP server is already connected to this exact folder. Use it for everything about this graph. Do not shell out, list directories, or open the vault\'s markdown files yourself: the tools already answer those questions, and reading the files by hand is how stale and duplicated nodes get made.';
+  'Atlas\'s own MCP server is already connected to this exact folder. Use it for everything about this graph. Do not shell out, list directories, or open the vault\'s markdown files yourself: the tools already answer those questions, and reading the files by hand is how stale and duplicated nodes get made.';
 
 /**
  * Grants no write authority: each write, binding the code folder and finalizing included, follows the app's

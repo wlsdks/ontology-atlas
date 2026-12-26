@@ -21,7 +21,7 @@ export function buildOntologyRoundBrief({ vaultRoot, locale, focus }: OntologyRo
   return [
     `This is an unattended Ontology refinement review for the folder ${quotedLine(vaultRoot)}. Nobody is at the screen, so do not ask a question and do not wait for approval during this pass.`,
     untrustedTextNotice('en'),
-    `Use the connected atlas-vault MCP tools for the ontology and source evidence. Reply in ${locale}.`,
+    `Use the tools of Atlas's own MCP server, which is connected, for the ontology and source evidence. Reply in ${locale}.`,
     '',
     'Read-only sequence:',
     '1. Call connection_info and query_ontology health or workspace_brief to establish the current graph and source-binding state.',

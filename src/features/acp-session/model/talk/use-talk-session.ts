@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
-import type { TalkChange, TalkLine } from '@/shared/contract/task-asks';
+import type { OpenAsk, SaidToAnswer, TalkChange, TalkLine, TalkMode, TalkView } from '@/shared/contract/task-asks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 import { readAskBeforeEveryWrite, useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -16,12 +16,12 @@ import type { InvestigationSendGuard } from '../investigation/guard';
 import { readReportedPlan, type ReportedPlan } from '../investigation/reported-plan';
 import { askedTarget } from '../permissions/asked-target';
 import { askPermission, isPromise, type AcpAutoDecision, type PendingPermission } from '../permissions/ask-permission';
-import { NATIVE_ORGANIZATION_JUDGE } from '../permissions/organization-write-judge';
+import { NATIVE_ORGANIZATION_JUDGE } from '../permissions/native-organization-judge';
 import type { AcpPermissionRequest } from '../permissions/permission-request';
 import { refuseOpenAsk } from '../permissions/refuse-open-ask';
 import { ASKS, requestVerdict } from '../permissions/request-verdict';
 import { sessionSystemPrompt } from '../runtime-wiring/vault-handoff-prompt';
-import { hasVaultMcpServer, VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
+import { hasVaultMcpServer } from '../runtime-wiring/vault-mcp-server';
 import { askingChoices, isInAskingMode, type AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { modeKeepsGate } from '../session-choices/mode-safety';
 import { withoutErrorEcho } from '../trouble/error-echo';
@@ -32,7 +32,7 @@ import { noteEndedEarly, withEndedEarlyMarks } from '../turns/ended-early';
 import { beginOwnTurn, endOwnTurn, NotSent, sendTurn, type RequestAuthor, type TurnClient, type TurnSendSession } from '../turns/send-turn';
 import { settleCall, TERMINAL_TOOL_STATES } from '../turns/settled-call';
 import { beforeTurnWrite, finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from '../turns/turn-undo';
-import type { StaysFor, UseAcpSessionOptions, useAcpSession } from '../use-acp-session';
+import type { StaysFor, UseAcpSessionOptions, UseSession } from '../use-acp-session';
 import { endedReceipt } from '../work-receipts/work-receipt';
 import { answersAll, CHOSEN, REFUSE, requestOf } from './ask-of-talk';
 import { pastTalks } from './past-talks';
@@ -40,25 +40,22 @@ import { isPlanStep, planEntriesOf, readsDetail, rowOf, withRow } from './rows-o
 import type { SessionTalk } from './session-talk';
 import { answerOf, needsTerminalOf, openFailure, turnSince } from './standing-of-talk';
 import { createTalkLink, type TalkLink } from './talk-link';
-import type { AnsweredBy, AskOfTalk, TalkOpening, TalkWire, ViewOfTalk } from './talk-contract';
+import type { TalkOpening, TalkWire } from './talk-contract';
 
 /** After this long without a word, Claude Code most likely asks its first question, which only its terminal shows. */
 export const LONG_UNHEARD_MS = 6_000;
 export const TURN_STOP_GRACE_MS = 5_000;
-const TERMINAL_SIZE = { cols: 80, rows: 24 };
 const NO_COMMANDS: readonly string[] = [];
 const NOTHING = () => {};
 
-type OpenMode = TalkOpening['mode'];
+type OpenMode = 'default' | 'plan';
+const TALK_MODE: Readonly<Record<OpenMode, TalkMode>> = { default: 'asks', plan: 'plans' };
 const isOpenMode = (mode: string | null): mode is OpenMode => mode === 'default' || mode === 'plan';
 const MODES: AcpSessionChoices['modes'] = (['default', 'plan'] as const).map((id) => ({ id, name: id, description: null }));
 
 const choicesOf = (currentModeId: string, currentModelId: string | null): AcpSessionChoices => ({
   models: [], currentModelId, modes: MODES, currentModeId, unverifiedModeIds: [], droppedModeCount: 0,
 });
-
-/** A request that waits for the person; a choice is answered by picks, one list for each question. */
-type Pending = PendingPermission & { choose?: (picked: string[][]) => void };
 
 /**
  * A conversation with the person's own Claude Code, which runs in a terminal of Atlas: its rows come from
@@ -70,7 +67,7 @@ export function useTalkSession({
   runtimeId, vaultRoot, mcpServers, readMoreServers, approvalSettleMs = 0, onWorkReceipt, onTurnStarted, captureTaskBaseline, undoableTurns = false,
   autoDecide, turnReadOnly, turnOutlivesScreen, onToolSettled, systemPromptAppendix = null, resumeLatest = false, resumeFirst = null, standsApart = false,
   putAway = false, leftAtRest = false, onWorkEnded, rememberChoices = false, fixId = null, folderHeld = false,
-}: UseAcpSessionOptions, wire: TalkWire): Omit<ReturnType<typeof useAcpSession>, 'pending' | 'talk'> & { pending: Pending | null; talk: SessionTalk } {
+}: UseAcpSessionOptions, wire: TalkWire): ReturnType<UseSession> & { talk: SessionTalk } {
   const locale = useLocale();
   const askBeforeEveryWrite = useAskBeforeEveryWrite();
   const latest = useLatestRef({ autoDecide, turnReadOnly, turnOutlivesScreen, onToolSettled, onWorkReceipt, onWorkEnded, readMoreServers, resumeLatest, resumeFirst, standsApart, folderHeld, systemPromptAppendix, mcpServers, locale });
@@ -86,7 +83,7 @@ export function useTalkSession({
   const sessionIdRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retriedError, setRetriedError] = useState<string | null>(null);
-  const [pending, setPending] = useState<Pending | null>(null);
+  const [pending, setPending] = useState<PendingPermission | null>(null);
   const [approvedOntologyWrite, setApprovedOntologyWrite] = useState<AcpPermissionRequest | null>(null);
   const [activeTurnReadOnly, setActiveTurnReadOnly] = useState(false);
   const [activeTurnOutlivesScreen, setActiveTurnOutlivesScreen] = useState(false);
@@ -95,7 +92,7 @@ export function useTalkSession({
   const [choices, setChoicesState] = useState(() => choicesOf('default', null));
   const choicesRef = useRef(choices);
   const [terminal, setTerminal] = useState<string | null>(null);
-  const [talkView, setTalkView] = useState<ViewOfTalk | null>(null);
+  const [talkView, setTalkView] = useState<TalkView | null>(null);
   const [turnMessage, setTurnMessage] = useState<string | null>(null);
   const [isLongUnheard, setIsLongUnheard] = useState(false);
   const [sessions, setSessions] = useState<ReturnType<typeof pastTalks.listed>>([]);
@@ -122,7 +119,7 @@ export function useTalkSession({
   const turnOutlivesScreenRef = useRef<UseAcpSessionOptions['turnOutlivesScreen']>(undefined);
   const autoDecideRef = useRef<UseAcpSessionOptions['autoDecide']>(undefined);
   const onToolSettledRef = useRef<UseAcpSessionOptions['onToolSettled']>(undefined);
-  /** Claude Code's own name of this conversation, by which it goes on; `null` before its first message. */
+  /** The last opening of this conversation, by which it goes on; `null` before its first message. */
   const goesOnRef = useRef<string | null>(null);
   /** The conversation the next start shows; `undefined` leaves it to the panel's own wish. */
   const nextRef = useRef<string | null | undefined>(undefined);
@@ -143,9 +140,9 @@ export function useTalkSession({
   const mayRunOnRef = useRef(false);
   const openingRef = useRef<Promise<unknown> | null>(null);
   const reopenRef = useRef<(() => Promise<void>) | null>(null);
-  const askRef = useRef<(view: ViewOfTalk, ask: AskOfTalk, lostAnswers: number) => void>(NOTHING);
+  const askRef = useRef<(view: TalkView, ask: OpenAsk, lostAnswers: number) => void>(NOTHING);
   const clientRef = useRef<TurnClient | null>(null);
-  const takeRef = useRef<(view: ViewOfTalk, change: TalkChange | null) => void>(NOTHING);
+  const takeRef = useRef<(view: TalkView, change: TalkChange | null) => void>(NOTHING);
   const link = useCallback((): TalkLink => (linkRef.current ??= createTalkLink(wire, { onHeard: (view, change) => takeRef.current(view, change) })), [wire]);
 
   const setStatusTracked = useCallback((next: AcpSessionStatus) => {
@@ -181,9 +178,9 @@ export function useTalkSession({
   }, [updateEvents]);
 
   const keepPast = useCallback(() => {
-    const [id, session] = [sessionIdRef.current, goesOnRef.current];
-    if (id === null || session === null || vaultRoot === null) return;
-    pastTalks.keep({ id, session, folder: vaultRoot, runtimeId, events: eventsRef.current, updatedAt: new Date().toISOString(), standsApart: latest.current.standsApart });
+    const [id, opened] = [sessionIdRef.current, goesOnRef.current];
+    if (id === null || opened === null || vaultRoot === null) return;
+    pastTalks.keep({ id, opened, folder: vaultRoot, runtimeId, events: eventsRef.current, updatedAt: new Date().toISOString(), standsApart: latest.current.standsApart });
     setSessions(pastTalks.listed(vaultRoot, runtimeId));
   }, [eventsRef, latest, runtimeId, vaultRoot]);
 
@@ -290,8 +287,7 @@ export function useTalkSession({
     }, TURN_STOP_GRACE_MS);
   }, [cancelTurn, link, wire]);
 
-  const noteMode = useCallback((view: ViewOfTalk) => {
-    const { mode = null, model = null } = view;
+  const noteMode = useCallback(({ runsWith: { mode, model } }: TalkView) => {
     if (model !== null && model !== choicesRef.current.currentModelId) setChoices({ ...choicesRef.current, currentModelId: model });
     if (mode === null || mode === toldModeRef.current) return;
     const from = toldModeRef.current ?? modeRef.current;
@@ -360,7 +356,7 @@ export function useTalkSession({
   }, [emitWorkReceipt, eventsRef, setApprovedOntologyWriteTracked, updateEvents]);
 
   /** A turn that this conversation did not send runs: one typed in the terminal or queued, or one Claude Code began by itself. */
-  const beginUnsentTurn = useCallback((view: ViewOfTalk, said: { userEventId: string; text: string } | null) => {
+  const beginUnsentTurn = useCallback((view: TalkView, said: { userEventId: string; text: string } | null) => {
     if (activeTurnRef.current || view.stands === 'ended') return;
     const last = view.turns.at(-1);
     if (!last || last.ended !== null) return;
@@ -370,7 +366,7 @@ export function useTalkSession({
     startingPointRef.current = beginOwnTurn(turnSession, said);
   }, [setStatusTracked, turnSession]);
 
-  const takeLine = useCallback((view: ViewOfTalk, line: TalkLine, before: string | null) => {
+  const takeLine = useCallback((view: TalkView, line: TalkLine, before: string | null) => {
     if (vaultRoot === null) return;
     if (line.body.kind === 'person') {
       if (ownLinesRef.current.has(line.id) || eventsRef.current.some(({ id }) => id === line.id)) return;
@@ -405,7 +401,7 @@ export function useTalkSession({
   }, [beginUnsentTurn, eventsRef, joinText, noteTurnUpdate, readDetail, settleRow, updateEvents, vaultRoot]);
 
   /** Asks the screen's rules, then the person, and sends what they said. Anything else that happens refuses. */
-  const answerAsk = useCallback(async (view: ViewOfTalk, ask: AskOfTalk, lostAnswers: number) => {
+  const answerAsk = useCallback(async (view: TalkView, ask: OpenAsk, lostAnswers: number) => {
     const session = sessionIdRef.current;
     const at = link().terminal();
     if (vaultRoot === null || session === null || at === null) return;
@@ -413,18 +409,17 @@ export function useTalkSession({
     const question = new AbortController();
     questionsRef.current.set(ask.id, question);
     const picks: { current: string[][] | null } = { current: null };
-    let by: AnsweredBy = 'setting';
+    let by: SaidToAnswer = 'setting';
     const read = requestOf(ask, { folder: vaultRoot, sessionId: session });
     // An answer that was lost once is given by nobody but the person.
     const request: AcpPermissionRequest = lostAnswers > 0 && !read.onlyPerson ? { ...read, onlyPerson: 'cut' } : read;
     const { mcpServers: servers } = latest.current;
-    const atlasServer = hasVaultMcpServer(servers) ? VAULT_MCP_SERVER_NAME : null;
     const isOver = () => question.signal.aborted;
     const isCancelled = () => activeTurnRef.current?.cancelRequested === true;
     const decide = async (): Promise<string | null> => {
       await startingPointRef.current;
       if (isCancelled()) return null;
-      const verdict = request.onlyPerson ? ASKS : await requestVerdict(request, { acpSessionId: at, vaultRoot, atlasServer }).catch(() => ASKS);
+      const verdict = request.onlyPerson ? ASKS : await requestVerdict(request, { acpSessionId: null, vaultRoot, atlasServer: null, terminal: at }).catch(() => ASKS);
       if (isOver() || isCancelled()) return null;
       const [allowOnce] = request.options.filter(({ kind }) => kind === 'allow_once');
       if (allowOnce && verdict.kind === 'reads' && verdict.place === 'open-folder') {
@@ -437,7 +432,7 @@ export function useTalkSession({
         return allowOnce.optionId;
       }
       return askPermission(request, {
-        runtimeId, vaultRoot, mcpServers: servers, acpSessionRef: { current: at }, approvalSettleMs, generationRef, statusRef, activeTurnRef, sessionIdRef, latestUserRequestRef, choicesRef,
+        runtimeId, vaultRoot, mcpServers: servers, acpSessionRef: { current: null }, terminal: at, approvalSettleMs, generationRef, statusRef, activeTurnRef, sessionIdRef, latestUserRequestRef, choicesRef,
         autoDecideRef: {
           current: (asked) => {
             const note = (decision: AcpAutoDecision) => {
@@ -491,9 +486,9 @@ export function useTalkSession({
     // Whether an answer that may have arrived did is only known by what follows, and the terminal shows it.
     if (became === 'failed' && link().terminal() === at && link().view()?.asks.some(({ id }) => id === ask.id)) askRef.current(link().view()!, ask, lostAnswers + 1);
   }, [approvalSettleMs, beginUnsentTurn, emitWorkReceipt, latest, link, push, rememberChoices, runtimeId, setApprovedOntologyWriteTracked, vaultRoot, wire]);
-  const take = useCallback((view: ViewOfTalk, change: TalkChange | null) => {
+  const take = useCallback((view: TalkView, change: TalkChange | null) => {
     noteMode(view);
-    const askCame = (ask: AskOfTalk) => {
+    const askCame = (ask: OpenAsk) => {
       if (ask.answerable === 'here' && !questionsRef.current.has(ask.id)) askRef.current(view, ask, 0);
     };
     const lineOf = (id: string) => view.lines.findLast((line) => line.id === id);
@@ -546,20 +541,17 @@ export function useTalkSession({
     const { mcpServers: servers, readMoreServers: readMore, systemPromptAppendix: appendix, locale: language } = latest.current;
     const more = await readMore?.();
     const hasVaultMcp = hasVaultMcpServer(servers);
-    const opening = (conversation: TalkOpening['conversation']): TalkOpening => ({
-      id: crypto.randomUUID(), folder: vaultRoot!, program: 'claude-code', conversation, message: text,
-      instructions: sessionSystemPrompt(hasVaultMcp, language, appendix), servers: [...(servers ?? []), ...(more ?? [])], map: hasVaultMcp ? vaultRoot : null,
-      mode: modeRef.current, model: null, account: null, kind: fixId === null ? { kind: 'asks' } : { kind: 'fix', fixId }, size: TERMINAL_SIZE,
-    });
     const goesOn = goesOnRef.current;
-    let opened = await link().open(opening(goesOn === null ? { kind: 'new' } : { kind: 'go-on', session: goesOn }));
-    if (opened.kind === 'refused' && opened.why === 'going-on-refused') {
-      // It begins anew and says that what stands above is not known to it.
-      push({ kind: 'notice', id: nextEventId(), text: 'replay-cut-short' });
-      opened = await link().open(opening({ kind: 'new' }));
-    }
-    if (opened.kind !== 'opened') throw new Error(openFailure(opened.kind === 'refused' ? opened.why : 'unknown'));
-    goesOnRef.current = opened.session;
+    const id = crypto.randomUUID();
+    const opened = await link().open({
+      id, folder: vaultRoot!, conversation: goesOn === null ? { kind: 'new' } : { kind: 'goes-on', opened: goesOn }, message: text,
+      instructions: sessionSystemPrompt(hasVaultMcp, language, appendix), servers: [...(servers ?? []), ...(more ?? [])],
+      mode: TALK_MODE[modeRef.current], run: fixId === null ? { kind: 'asks' } : { kind: 'on-a-fix', fix: fixId },
+    });
+    // Nothing went out, so the words go back; one that cannot go on begins no other conversation unasked.
+    if (opened.kind === 'refused') throw new NotSent(openFailure(opened.why));
+    if (opened.kind === 'unknown') throw new Error(openFailure('unknown'));
+    goesOnRef.current = id;
     setTerminal(opened.terminal);
     setIsLongUnheard(false);
   }, [fixId, latest, link, push, vaultRoot]);
@@ -609,7 +601,7 @@ export function useTalkSession({
       const id = past?.id ?? crypto.randomUUID();
       if (!past) pastTalks.hold(id);
       sessionIdRef.current = id;
-      goesOnRef.current = past?.session ?? null;
+      goesOnRef.current = past?.opened ?? null;
       if (past) updateEvents(() => withEndedEarlyMarks(id, past.events));
       else if (first !== null && !wantsLatest) push({ kind: 'notice', id: nextEventId(), text: 'not-reopened' });
       setSessions(pastTalks.listed(vaultRoot, runtimeId));

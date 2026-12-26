@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Wanted } from '@/shared/contract/task-asks';
+import type { OpenAsk, Wanted } from '@/shared/contract/task-asks';
+
+import { askOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 import { answersAll, requestOf } from './ask-of-talk';
-import type { AskOfTalk } from './talk-contract';
 
 const FOLDER = '/work/lamps';
-const askOf = (what: Wanted, patch: Partial<AskOfTalk> = {}): AskOfTalk => ({ id: 'ask-1', askedAt: null, answerable: 'here', step: 'step-1', helper: null, elsewhere: null, what, ...patch });
-const requestFor = (what: Wanted, patch?: Partial<AskOfTalk>) => requestOf(askOf(what, patch), { folder: FOLDER, sessionId: 's1' });
+const requestFor = (what: Wanted, patch?: Partial<OpenAsk>) => requestOf(askOf('ask-1', what, { step: 'step-1', ...patch }), { folder: FOLDER, sessionId: 's1' });
 const tool = (name: string, fields: Record<string, string> = {}): Wanted => ({ kind: 'tool', name, fields: Object.entries(fields).map(([key, value]) => ({ name: key, value })) });
 const write: Wanted = { kind: 'write', file: 'notes/a.md', text: 'one', others: [] };
 

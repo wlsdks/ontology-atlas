@@ -1,52 +1,27 @@
-import type { GivenAnswer, KeptDetail, OpenAsk, Step, TalkChange, TalkSent, TalkView } from '@/shared/contract/task-asks';
+import type { Acts } from '@/shared/lib/atlas-client/call';
+import type { GivenAnswer, KeptDetail, SaidToAnswer, TalkChange, TalkMode, TalkRun, TalkSent, TalkView } from '@/shared/contract/task-asks';
 
-/**
- * What the talk of a panel says beyond the generated contract, whose types take its place as soon as Rust
- * writes them. Each part may be missing until then, and a missing one never lets anything pass.
- */
-export interface AskOfTalk extends OpenAsk {
-  /** The tool is one of Atlas's own server. */
-  isAtlas?: boolean;
-  /** Everything the tool was given, as JSON. */
-  arguments?: { json: string; isCut: boolean };
-}
-
-export type StepOfTalk = Step & { isAtlas?: boolean };
-
-export type ViewOfTalk = TalkView & {
-  /** The mode and the model Claude Code last named; `null` where it named none. */
-  mode?: string | null;
-  model?: string | null;
-};
-
-/** Who gave an answer. What Rust's own rule answers never passes through the page. */
-export type AnsweredBy = 'person' | 'setting' | 'screen-rule';
-
-export type OpenKind = { kind: 'asks' } | { kind: 'fix'; fixId: string } | { kind: 'no-tool' };
-
+/** What a panel opens a conversation with. */
 export interface TalkOpening {
   /** The page's own, a UUID: the same one opens once. */
   id: string;
   folder: string;
-  program: 'claude-code';
-  conversation: { kind: 'new' } | { kind: 'go-on'; session: string };
+  /** `opened` is the id of the last opening of the conversation that goes on. */
+  conversation: { kind: 'new' } | { kind: 'goes-on'; opened: string };
   message: string;
   instructions: string;
+  /** As every panel lists them for its agent: Atlas's own by its name, and the connectors. */
   servers: readonly unknown[];
-  map: string | null;
-  mode: 'default' | 'plan';
-  model: string | null;
-  account: string | null;
-  kind: OpenKind;
-  size: { cols: number; rows: number };
+  mode: TalkMode;
+  run: TalkRun;
 }
 
-export const OPEN_REFUSALS = ['not-here-yet', 'folder-not-granted', 'session-already-open', 'too-many-terminals', 'safety-not-handed-over', 'going-on-refused'] as const;
-export type OpenRefusal = (typeof OPEN_REFUSALS)[number];
+export const CANNOT_GO_ON = 'talk-open-cannot-go-on';
+export type OpenRefusal = Acts['talk_open']['code'] | typeof CANNOT_GO_ON;
 
 export type TalkOpened =
-  | { kind: 'opened'; terminal: string; session: string }
-  | { kind: 'refused'; why: OpenRefusal }
+  | { kind: 'opened'; terminal: string }
+  | { kind: 'refused'; why: OpenRefusal | (string & {}) }
   | { kind: 'unknown' };
 
 /** `gone`: it no longer waited, so nothing was sent. `unknown`: nobody can tell. */
@@ -55,7 +30,7 @@ export type SendBecame = TalkSent | { kind: 'refused'; code: string } | { kind: 
 export type StopBecame = { kind: 'done' } | { kind: 'refused'; code: string } | { kind: 'unknown' };
 
 export interface TalkReader {
-  onSnapshot: (talk: ViewOfTalk) => void;
+  onSnapshot: (talk: TalkView) => void;
   onChange: (change: TalkChange) => void;
   onFailed: () => void;
 }
@@ -66,7 +41,7 @@ export interface TalkWire {
   read: (terminal: string, reader: TalkReader) => () => void;
   send: (message: { terminal: string; id: string; text: string; says: string | null }) => Promise<SendBecame>;
   stop: (terminal: string) => Promise<StopBecame>;
-  answer: (ask: string, answer: GivenAnswer, by: AnsweredBy) => Promise<AnswerBecame>;
+  answer: (ask: string, answer: GivenAnswer, by: SaidToAnswer) => Promise<AnswerBecame>;
   step: (terminal: string, step: string) => Promise<KeptDetail | 'unread'>;
   end: (terminal: string) => Promise<void>;
 }
