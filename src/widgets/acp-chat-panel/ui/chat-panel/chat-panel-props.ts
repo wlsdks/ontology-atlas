@@ -33,7 +33,6 @@ import type { BuildStep, TurnActivityKind } from '../turn-activity';
 import type { AcpTurnEnd } from './turn/use-turn-end';
 
 export type ChatT = ReturnType<typeof useTranslations<'acpChat'>>;
-export type GrayT = ReturnType<typeof useTranslations<'grayArea'>>;
 
 export type SessionState = ReturnType<typeof useAcpSession>;
 

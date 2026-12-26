@@ -7,7 +7,7 @@
     "openTreeAriaLabel": "문서 목록 열기",
     "openTreeTitle": "문서 목록",
     "title": "온톨로지",
-    "paletteTooltip": "검색 · 명령 · 태그 (⌘K)",
+    "paletteTooltip": "검색 · 명령 · 태그 ({commandKey}K)",
     "paletteAriaLabel": "팔레트 열기 (검색 · 명령 · 태그)",
     "contractToggleLabel": "폴더 검사",
     "contractToggleHide": "폴더 검사 닫기",

@@ -1,25 +1,24 @@
-import type { VaultOperations } from '@/shared/contract/vault';
-import { call, type SharedCode } from '@/shared/lib/atlas-client/call';
+import { call, type Operations, type SharedCode } from '@/shared/lib/atlas-client/call';
 
 import { getTauriVaultRootPath } from './native-vault/tauri-vault-runtime';
 
 /** The fetches of one file of a vault, written with `RecordOf` in `src-tauri/crates/granted-vault/src/record_reads.rs`. */
 export type RecordFetch = {
-  [Name in keyof VaultOperations]: 'vault-record-unreadable' extends VaultOperations[Name]['code'] ? Name : never;
-}[keyof VaultOperations];
+  [Name in keyof Operations]: 'vault-record-unreadable' extends Operations[Name]['code'] ? Name : never;
+}[keyof Operations];
 
 /**
  * Not known what the file holds, which is no vault without the file. `gone`: the whole folder is not there.
  * `code` is the failure's own, whose sentence says why.
  */
 export type Untold = { kind: 'gone'; code: UntoldCode } | { kind: 'unreadable'; code: UntoldCode };
-type UntoldCode = VaultOperations[RecordFetch]['code'] | SharedCode;
+type UntoldCode = Operations[RecordFetch]['code'] | SharedCode;
 
 /** One file of the open folder as Rust tells it. Never rejects; a folder without a path has no file. */
 export async function toldRecord<Name extends RecordFetch>(
   name: Name,
   handle: FileSystemDirectoryHandle,
-): Promise<VaultOperations[Name]['output'] | { kind: 'absent' } | Untold> {
+): Promise<Operations[Name]['output'] | { kind: 'absent' } | Untold> {
   const vaultPath = getTauriVaultRootPath(handle);
   if (!vaultPath) return { kind: 'absent' };
   const reply = await call<RecordFetch>(name, { vaultPath });

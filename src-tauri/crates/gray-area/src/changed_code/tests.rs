@@ -1,5 +1,6 @@
 use super::*;
 use granted_vault::EnforcedScope;
+use serde_json::json;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -98,21 +99,22 @@ impl<'a> Opened<'a> {
             self.vault.to_str().unwrap(),
             &BoundSource::at(self.code),
             &[document(self.vault)],
+            &Budget::of(std::time::Duration::from_mins(1)),
         )
     }
 
-    fn rows(&self) -> Vec<Value> {
+    fn rows(&self) -> Vec<GrayAreaDrift> {
         let drift = self.drift();
         assert_eq!((drift.dates, drift.undated), (DatesRead::Compared, 0));
         drift.rows
     }
 
     /// As the page is answered.
-    fn change(&self, row: &Value) -> Value {
+    fn change(&self, row: &GrayAreaDrift) -> Value {
         let since = ChangedSince {
-            path: string(row, "path"),
-            document_commit: row["documentCommit"].as_str(),
-            document_changed_at: string(row, "documentChangedAt"),
+            path: &row.path,
+            document_commit: row.document_commit.as_deref(),
+            document_changed_at: &row.document_date,
         };
         serde_json::to_value(read_change(self.vault.to_str().unwrap(), self.code, since)).unwrap()
     }
@@ -138,8 +140,11 @@ fn a_change_after_the_document_is_told_with_its_commit_and_its_lines() {
         "docs: coupon",
     );
     let app = Opened::new(&vault, &code);
-    assert_eq!(document(&vault).row["definition"], "Cuts the spaces.");
-    assert_eq!(app.rows(), Vec::<Value>::new());
+    assert_eq!(
+        document(&vault).node.definition.as_deref(),
+        Some("Cuts the spaces.")
+    );
+    assert_eq!(app.rows(), []);
 
     commit(
         &code,
@@ -150,8 +155,8 @@ fn a_change_after_the_document_is_told_with_its_commit_and_its_lines() {
     );
     let rows = app.rows();
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0]["subject"], "feat: lower case");
-    assert_eq!(rows[0]["documentChangedAt"], "2026-11-13T00:00:00+09:00");
+    assert_eq!(rows[0].subject.as_deref(), Some("feat: lower case"));
+    assert_eq!(rows[0].document_date, "2026-11-13T00:00:00+09:00");
     assert_eq!(
         app.change(&rows[0]),
         json!({"kind":"lines","isCut":false,"parts":[{"within":"export function redeem(input: string) {","lines":[
@@ -268,7 +273,7 @@ fn a_document_beside_its_code_is_compared_from_its_own_commit() {
     let app = Opened::new(&vault, &code);
     let rows = app.rows();
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0]["subject"], "feat: lower case");
+    assert_eq!(rows[0].subject.as_deref(), Some("feat: lower case"));
     let change = app.change(&rows[0]);
     assert_eq!(change["parts"][0]["lines"].as_array().unwrap().len(), 2);
 }
@@ -285,7 +290,7 @@ fn dates_that_could_not_be_read_are_never_nothing_found() {
     let drift = app.drift();
     assert_eq!((drift.dates, drift.undated), (DatesRead::Compared, 1));
     commit(&vault, day, "coupon.md", DOCUMENT, "docs: coupon");
-    assert_eq!(app.rows(), Vec::<Value>::new());
+    assert_eq!(app.rows(), []);
 
     let objects = code.join(".git/objects");
     fs::remove_dir_all(&objects).unwrap();

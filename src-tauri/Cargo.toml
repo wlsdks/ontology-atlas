@@ -228,6 +228,8 @@ vault-screens = { path = "crates/vault-screens", features = ["typescript"] }
 # The rows and messages of an open folder, with their TypeScript declarations.
 open-folder = { path = "crates/open-folder", features = ["typescript"] }
 folder-answers = { path = "crates/folder-answers", features = ["typescript"] }
+# The operations of a feature that is a crate, for the page (`src/features/generated_types_tests.rs`).
+gray-area = { path = "crates/gray-area", features = ["typescript"] }
 # Whether a fact could be read, with its TypeScript declaration.
 atlas-contract = { path = "crates/atlas-contract", features = ["typescript"] }
 # One state of a quit for each test thread.
@@ -338,7 +340,7 @@ connected-code = { path = "crates/connected-code" }
 git-calls = { path = "crates/git-calls" }
 # What the Git screens and Changes show, and what a press does to a repository: `lib.rs` names it.
 git-review = { path = "crates/git-review" }
-# Whether the chosen documents still say what the connected code does; the root alone names it.
+# A feature that is a crate: whether the chosen documents still say what the connected code does.
 gray-area = { path = "crates/gray-area" }
 # What a change may show, whether a document still holds, what the history tells and the ways out of a
 # stopped merge: parts of the same screens.

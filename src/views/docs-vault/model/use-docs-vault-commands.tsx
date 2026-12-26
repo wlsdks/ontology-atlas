@@ -11,6 +11,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useLocalVault } from '@/entities/vault-session';
 import { buildOntologyStarterAgentVerifyPrompt } from '@/features/docs-vault-local';
@@ -87,7 +88,7 @@ export function useDocsVaultCommands({
         id: 'palette-tags',
         label: t('commands.findTags'),
         icon: '#',
-        shortcut: '⌘K #',
+        shortcut: `${commandKey()}K #`,
         opens: '#',
       },
       {

@@ -1,4 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
+import type { MapFeatureAction } from "@/shared/lib/features/map-seat";
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { docsVaultAddress } from "@/entities/docs-vault";
@@ -24,7 +26,7 @@ import { useWorkingConversation } from "@/widgets/acp-chat-panel";
 import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { SearchHint } from "@/widgets/search-hint";
-import { ChevronDown, FolderOpen, History as HistoryIcon, MessageCircle, ScanSearch } from "lucide-react";
+import { ChevronDown, FolderOpen, History as HistoryIcon, MessageCircle } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { canCopyTopologyPathPacket } from "../../lib/map-canvas/topology-path-chip-state";
@@ -64,7 +66,7 @@ interface TopologyCommandChromeProps {
   /** The code-coverage fact; the folder popover carries it while the map's corner has no room. */
   mapAnalysis: MapAnalysisChipModel | null | undefined;
   coverageHidden: boolean;
-  grayAreaAction?: {label:string;onOpen:()=>void};
+  featureActions?: readonly MapFeatureAction[];
   /** The selected concept's own document, which the Documents chip opens; without one it opens the last read. */
   selectedDocumentAddress: AppAddress | null;
   routeState: import("@/views/home/model/route-state/url-state").HomeRouteState;
@@ -142,7 +144,7 @@ interface TopologyCommandChromeProps {
 }
 
 export function TopologyCommandChrome({
-  projectSourceReadiness, mapAnalysis, coverageHidden, grayAreaAction, selectedDocumentAddress,
+  projectSourceReadiness, mapAnalysis, coverageHidden, featureActions, selectedDocumentAddress,
   routeState, setRouteState, setVaultAgentPrefill, setOntologySearchOpen, setTopologyRelayoutToken,
   growthReplaying, toast,
   expandAllActive, analysisMode, footprintTrailEntries,
@@ -342,10 +344,10 @@ export function TopologyCommandChrome({
             openFolderSegment={noFolderSettled ? (
               <ChromeSegment
                 onClick={requestVaultOpen}
-                title={t('controls.switchToMyDataTooltip')}
+                title={t('controls.switchToMyDataTooltip', { commandKey: commandKey() })}
                 data-testid="topology-switch-to-my-data"
                 icon={<FolderOpen aria-hidden className="text-[color:var(--color-indigo-accent)]" />}
-                kbd="⌘O"
+                kbd={`${commandKey()}O`}
                 tone="secondary"
               >
                 {t('controls.switchToMyDataLabel')}
@@ -424,16 +426,17 @@ export function TopologyCommandChrome({
                   openVaultAgent();
                 } : undefined}
               />
-              {routedConstellation && grayAreaAction ? (
+              {routedConstellation ? featureActions?.map(({ id, testId, label, icons, onOpen }) => (
                 <ChromeChip
+                  key={id}
                   className="pointer-events-auto shrink-0 whitespace-nowrap group-data-[toolbar-folded~=set-check-word]/map-toolbar:[&>[data-chip-label]]:hidden"
-                  onClick={grayAreaAction.onOpen}
-                  icon={<ScanSearch size={14}/>}
-                  aria-label={grayAreaAction.label}
-                  title={grayAreaAction.label}
-                  data-testid="gray-area-set-entry"
-                >{grayAreaAction.label}</ChromeChip>
-              ) : null}
+                  onClick={onOpen}
+                  icon={<icons.chip size={14}/>}
+                  aria-label={label}
+                  title={label}
+                  data-testid={`${testId}-set-entry`}
+                >{label}</ChromeChip>
+              )) : null}
               </>
             )}
             // Below `md` expanded INDEX is a full-bleed sheet, so the top chrome column is demoted

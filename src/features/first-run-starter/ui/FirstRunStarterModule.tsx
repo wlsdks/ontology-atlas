@@ -2,10 +2,10 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { ChevronRight, FolderOpen } from "lucide-react";
+import { isApplePlatform } from "@/shared/lib/keyboard/command-key";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { useTranslations } from "use-intl";
 import { BuildFromCodeDoor } from "./BuildFromCodeDoor";
@@ -29,11 +29,6 @@ export interface FirstRunStarterModuleProps {
   agentAvailable?: boolean;
   children?: ReactNode;
 }
-
-const subscribeNever = () => () => {};
-const readApplePlatform = () =>
-  /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
-const readApplePlatformOnServer = () => false;
 
 const SECONDARY_ACTION_CLASS = controlClass({
   shape: "link",
@@ -89,11 +84,6 @@ export function FirstRunStarterModule({
     selectionCollapsedRef.current = true;
     setCollapsed(true);
   }, [nodeSelected]);
-  const applePlatform = useSyncExternalStore(
-    subscribeNever,
-    readApplePlatform,
-    readApplePlatformOnServer,
-  );
 
   useEffect(() => {
     if (!visible || readVaultGuideAutoOpened()) return undefined;
@@ -214,7 +204,7 @@ export function FirstRunStarterModule({
           >
             <FolderOpen size={ICON_SIZE.md} aria-hidden />
             {t("openLabel")}
-            {applePlatform ? (
+            {isApplePlatform() ? (
               <span className="rounded-micro border border-b-2 border-[color:var(--color-keycap-edge-on-accent)] px-1.5 py-px font-mono text-caption font-[var(--font-weight-signature)]">
                 ⌘O
               </span>

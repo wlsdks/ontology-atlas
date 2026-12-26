@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import { useLocale } from 'use-intl';
 import type { VaultManifest } from '@/entities/docs-vault';
-import { useMapEvidenceStates, useOntologyInsight, useReviewMark, useToReviewCounts } from '@/features/vault-ontology';
+import { useReviewMark } from '@/entities/vault-session';
+import { useMapEvidenceStates, useOntologyInsight, useToReviewCounts } from '@/features/vault-ontology';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { useReviewQueue } from '../lib/use-review-queue';
 

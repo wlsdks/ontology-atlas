@@ -14,7 +14,7 @@ const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tau
 
 #[test]
 fn the_committed_typescript_matches_the_rust_types() {
-    let page = PageTypes::new("WorkStatusOperations").import::<Reading>("./reading");
+    let page = PageTypes::default().import::<Reading>("./reading");
     let page = with_listed(page);
     let page = session_reading::operations::with_listed(page);
     let page = worktree_files::operations::with_listed(page);

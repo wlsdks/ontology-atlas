@@ -1,11 +1,13 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p agent-hosting --lib generated_types`.
 
-export interface AcpOperations {
-  /** Whether a hosted agent would write unasked by an allow that a file keeps. */
-  agent_kept_allow: { kind: 'fetch'; input: AgentKeptAllowInput; output: KeptAllow; code: never };
-  /** Whether what a hosted agent asks before a tool call goes without a card. */
-  agent_request_verdict: { kind: 'fetch'; input: AgentRequestVerdictInput; output: HostedVerdict; code: 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** Whether a hosted agent would write unasked by an allow that a file keeps. */
+    agent_kept_allow: { kind: 'fetch'; input: AgentKeptAllowInput; output: KeptAllow; code: never };
+    /** Whether what a hosted agent asks before a tool call goes without a card. */
+    agent_request_verdict: { kind: 'fetch'; input: AgentRequestVerdictInput; output: HostedVerdict; code: 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  }
 }
 
 export type AgentKeptAllowInput = { sessionId: string, };

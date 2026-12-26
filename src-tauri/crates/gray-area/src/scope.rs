@@ -1,5 +1,8 @@
+use atlas_contract::Count;
 use confined_files::hex_digest;
-use serde_json::Value;
+
+use crate::evidence::{GrayAreaWitness, LineRange};
+use crate::stop::GrayAreaStop as Stop;
 
 use granted_vault::{GrantedSource, GrantedVault};
 use sha2::{Digest, Sha256};
@@ -10,12 +13,12 @@ pub(crate) fn digest(bytes: &[u8]) -> String {
     format!("sha256:{}", hex_digest(&Sha256::digest(bytes)))
 }
 
-pub(crate) fn vault_digest(vault: &GrantedVault) -> Result<String, String> {
+pub(crate) fn vault_digest(vault: &GrantedVault) -> Result<String, Stop> {
     let mut files = Vec::new();
     collect_markdown(vault, vault, 0, &mut files)?;
     files.sort();
     if files.len() > 500 {
-        return Err("vault_limit".into());
+        return Err(Stop::VaultLimit);
     }
     let mut hash = Sha256::new();
     let mut total = 0;
@@ -23,7 +26,7 @@ pub(crate) fn vault_digest(vault: &GrantedVault) -> Result<String, String> {
         let text = note_text(vault, &path)?;
         total += text.len();
         if total > 8 * 1024 * 1024 {
-            return Err("vault_limit".into());
+            return Err(Stop::VaultLimit);
         }
         hash.update(path.to_string_lossy().as_bytes());
         hash.update([0]);
@@ -37,8 +40,8 @@ pub(crate) fn vault_digest(vault: &GrantedVault) -> Result<String, String> {
 }
 
 /// The commit the repository around `folder` stands at, `None` outside Git.
-fn head_commit(folder: &Path) -> Result<Option<Vec<u8>>, String> {
-    let unread = |_| "git_unavailable".to_string();
+fn head_commit(folder: &Path) -> Result<Option<Vec<u8>>, Stop> {
+    let unread = |_| Stop::GitUnavailable;
     let Some(root) = git_calls::repo::find_repo_root(folder).map_err(unread)? else {
         return Ok(None);
     };
@@ -48,14 +51,11 @@ fn head_commit(folder: &Path) -> Result<Option<Vec<u8>>, String> {
 }
 
 /// One note of the vault. One gone since it was listed changed under the check.
-pub(super) fn note_text(vault: &GrantedVault, path: &Path) -> Result<String, String> {
-    vault.read_text(path).map_err(|code| {
-        match code.as_str() {
-            "source_unavailable" => "changed_during_read",
-            "unsupported_platform" => "unsupported_platform",
-            _ => "vault_unavailable",
-        }
-        .into()
+pub(super) fn note_text(vault: &GrantedVault, path: &Path) -> Result<String, Stop> {
+    vault.read_text(path).map_err(|code| match code.as_str() {
+        "source_unavailable" => Stop::ChangedDuringRead,
+        "unsupported_platform" => Stop::UnsupportedPlatform,
+        _ => Stop::VaultUnavailable,
     })
 }
 pub(super) fn collect_markdown(
@@ -63,12 +63,12 @@ pub(super) fn collect_markdown(
     dir: &Path,
     depth: usize,
     out: &mut Vec<PathBuf>,
-) -> Result<(), String> {
+) -> Result<(), Stop> {
     if depth > 12 || out.len() > 500 {
-        return Err("vault_limit".into());
+        return Err(Stop::VaultLimit);
     }
-    for item in fs::read_dir(dir).map_err(|_| "vault_unavailable")? {
-        let item = item.map_err(|_| "vault_unavailable")?;
+    for item in fs::read_dir(dir).map_err(|_| Stop::VaultUnavailable)? {
+        let item = item.map_err(|_| Stop::VaultUnavailable)?;
         let name = item.file_name();
         let name = name.to_string_lossy();
         // The vault walk's own skips, and the raw sources no note is.
@@ -77,9 +77,9 @@ pub(super) fn collect_markdown(
         {
             continue;
         }
-        let kind = item.file_type().map_err(|_| "vault_unavailable")?;
+        let kind = item.file_type().map_err(|_| Stop::VaultUnavailable)?;
         if kind.is_symlink() {
-            return Err("vault_link".into());
+            return Err(Stop::VaultLink);
         }
         if kind.is_dir() {
             collect_markdown(root, &item.path(), depth + 1, out)?;
@@ -87,7 +87,7 @@ pub(super) fn collect_markdown(
             out.push(
                 item.path()
                     .strip_prefix(root)
-                    .map_err(|_| "vault_unavailable")?
+                    .map_err(|_| Stop::VaultUnavailable)?
                     .to_path_buf(),
             );
         }
@@ -181,13 +181,13 @@ impl SourceObservation {
     }
 }
 #[cfg(all(test, unix))]
-pub(crate) fn observe_source(root: &Path) -> Result<SourceObservation, String> {
+pub(crate) fn observe_source(root: &Path) -> Result<SourceObservation, Stop> {
     observe_scoped_source(root, &[".".into()])
 }
 pub(crate) fn observe_scoped_source(
     root: &Path,
     code_roots: &[String],
-) -> Result<SourceObservation, String> {
+) -> Result<SourceObservation, Stop> {
     observe_with_exclusions(root, code_roots, Vec::new(), true, SourceLimits::default())
 }
 #[cfg(not(unix))]
@@ -197,8 +197,8 @@ fn observe_with_exclusions(
     _: Vec<PathBuf>,
     _: bool,
     _: SourceLimits,
-) -> Result<SourceObservation, String> {
-    Err("unsupported_platform".into())
+) -> Result<SourceObservation, Stop> {
+    Err(Stop::UnsupportedPlatform)
 }
 #[cfg(unix)]
 fn observe_with_exclusions(
@@ -207,7 +207,7 @@ fn observe_with_exclusions(
     excluded_roots: Vec<PathBuf>,
     include_git_revision: bool,
     limits: SourceLimits,
-) -> Result<SourceObservation, String> {
+) -> Result<SourceObservation, Stop> {
     let mut result = SourceObservation {
         fingerprint: String::new(),
         files: Vec::new(),
@@ -222,7 +222,7 @@ fn observe_with_exclusions(
         limits,
     };
     let handle = confined_files::folder_entries::open_absolute_directory_no_follow(root)
-        .map_err(|_| "source_unavailable")?;
+        .map_err(|_| Stop::SourceUnavailable)?;
     capture_directory(&handle, Path::new(""), 0, &mut result)?;
     result.entries.sort_by(|a, b| a.path.cmp(&b.path));
     result.files.sort();
@@ -230,17 +230,17 @@ fn observe_with_exclusions(
     result.ignored_names.sort();
     result.ignored_names.dedup();
     let mut hash = Sha256::new();
-    hash.update(serde_json::to_vec(code_roots).map_err(|_| "source_unavailable")?);
+    hash.update(serde_json::to_vec(code_roots).map_err(|_| Stop::SourceUnavailable)?);
     for entry in &result.entries {
-        hash.update(serde_json::to_vec(entry).map_err(|_| "source_unavailable")?);
+        hash.update(serde_json::to_vec(entry).map_err(|_| Stop::SourceUnavailable)?);
         hash.update([0]);
     }
     if include_git_revision && let Some(head) = head_commit(root)? {
         hash.update(head);
     }
-    hash.update(serde_json::to_vec(&result.excluded).map_err(|_| "source_unavailable")?);
+    hash.update(serde_json::to_vec(&result.excluded).map_err(|_| Stop::SourceUnavailable)?);
     hash.update([u8::from(result.limited)]);
-    hash.update(serde_json::to_vec(&result.ignored_names).map_err(|_| "source_unavailable")?);
+    hash.update(serde_json::to_vec(&result.ignored_names).map_err(|_| Stop::SourceUnavailable)?);
     result.fingerprint = format!("sha256:{}", hex_digest(&hash.finalize()));
     Ok(result)
 }
@@ -271,12 +271,12 @@ fn admitted_names(
     listing: impl Iterator<Item = std::io::Result<std::ffi::CString>>,
     relative: &Path,
     result: &mut SourceObservation,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, Stop> {
     let mut names = Vec::new();
     for raw in listing {
-        let raw = raw.map_err(|_| "source_unavailable")?;
+        let raw = raw.map_err(|_| Stop::SourceUnavailable)?;
         let Ok(name) = raw.to_str() else {
-            return Err("source_filename_unsupported".into());
+            return Err(Stop::SourceFilenameUnsupported);
         };
         if !result.limits.capture_text {
             if result.scanned_entries >= result.limits.entries {
@@ -338,16 +338,16 @@ fn capture_directory(
     relative: &Path,
     depth: usize,
     result: &mut SourceObservation,
-) -> Result<(), String> {
+) -> Result<(), Stop> {
     use std::io::Read;
     use std::os::unix::fs::MetadataExt;
     if depth > result.limits.depth || result.entries.len() >= result.limits.entries {
         result.limited = true;
         return Ok(());
     }
-    let meta = handle.metadata().map_err(|_| "source_unavailable")?;
-    let listing =
-        confined_files::directory_handles::entry_names(handle).map_err(|_| "source_unavailable")?;
+    let meta = handle.metadata().map_err(|_| Stop::SourceUnavailable)?;
+    let listing = confined_files::directory_handles::entry_names(handle)
+        .map_err(|_| Stop::SourceUnavailable)?;
     let mut names = admitted_names(listing, relative, result)?;
     names.sort();
     result.entries.push(SnapshotEntry {
@@ -367,9 +367,10 @@ fn capture_directory(
             result.limited = true;
             break;
         }
-        let name_c = std::ffi::CString::new(name.as_bytes()).map_err(|_| "source_unavailable")?;
+        let name_c =
+            std::ffi::CString::new(name.as_bytes()).map_err(|_| Stop::SourceUnavailable)?;
         let info = confined_files::directory_handles::entry_facts_at(handle, name_c.as_c_str())
-            .map_err(|_| "source_changed_during_read")?;
+            .map_err(|_| Stop::SourceChangedDuringRead)?;
         let kind = match info.kind {
             rustix::fs::FileType::Directory => "directory",
             rustix::fs::FileType::RegularFile => "file",
@@ -396,10 +397,10 @@ fn capture_directory(
             } else {
                 open_file_at(handle, name_c.as_c_str())
             }
-            .map_err(|_| "source_changed_during_read")?;
-            let opened = file.metadata().map_err(|_| "source_unavailable")?;
+            .map_err(|_| Stop::SourceChangedDuringRead)?;
+            let opened = file.metadata().map_err(|_| Stop::SourceUnavailable)?;
             if opened.dev() != info.device || opened.ino() != info.inode {
-                return Err("source_changed_during_read".into());
+                return Err(Stop::SourceChangedDuringRead);
             }
             if kind == "directory" {
                 capture_directory(&file, &path, depth + 1, result)?;
@@ -416,8 +417,8 @@ fn capture_directory(
                     (&file)
                         .take(result.limits.file_bytes + 1)
                         .read_to_end(&mut bytes)
-                        .map_err(|_| "source_unavailable")?;
-                    let after = file.metadata().map_err(|_| "source_unavailable")?;
+                        .map_err(|_| Stop::SourceUnavailable)?;
+                    let after = file.metadata().map_err(|_| Stop::SourceUnavailable)?;
                     if bytes.len() as u64 != opened.len()
                         || after.len() != opened.len()
                         || after.mtime() != opened.mtime()
@@ -425,7 +426,7 @@ fn capture_directory(
                         || after.ctime() != opened.ctime()
                         || after.ctime_nsec() != opened.ctime_nsec()
                     {
-                        return Err("source_changed_during_read".into());
+                        return Err(Stop::SourceChangedDuringRead);
                     }
                     result.text_bytes += bytes.len();
                     if !bytes.contains(&0) {
@@ -467,38 +468,57 @@ fn capture_directory(
     }
     Ok(())
 }
+/// The first lines of one code file, or why none are shown.
 pub(crate) fn source_witness(
     root: &GrantedSource,
     source: &SourceObservation,
     path: &str,
-) -> Value {
-    use serde_json::json;
+) -> GrayAreaWitness {
+    let refused = |reason| GrayAreaWitness::Refused {
+        path: path.into(),
+        reason,
+    };
     if !excerpt_source_path(Path::new(path)) {
-        return json!({"path":path,"status":"refused","reason":"source_path_refused"});
+        return refused("source_path_refused");
     }
     let entry = source.entries.iter().find(|e| e.path == *path);
     if !entry.is_some_and(|e| e.kind == "file" && e.size <= 256 * 1024) {
-        return json!({"path":path,"status":"refused","reason":"source_file_unavailable"});
+        return refused("source_file_unavailable");
     }
     let captured = entry
         .and_then(|e| e.text.clone())
         .or_else(|| root.read_text(Path::new(path)).ok());
     let Some(text) = captured else {
-        return json!({"path":path,"status":"refused","reason":"source_bytes_unavailable"});
+        return refused("source_bytes_unavailable");
     };
     if text.as_bytes().contains(&0) {
-        return json!({"path":path,"status":"refused","reason":"binary_source"});
+        return refused("binary_source");
     }
     if text.is_empty() || text.len() > 256 * 1024 {
-        return json!({"path":path,"status":"refused","reason":"source_file_limit"});
+        return refused("source_file_limit");
     }
     let lines: Vec<_> = text.lines().collect();
     let end = lines.len().min(80);
     let excerpt = lines.get(..end).unwrap_or_default().join("\n");
     if excerpt.len() > 8 * 1024 {
-        return json!({"path":path,"status":"refused","reason":"source_range_limit"});
+        return refused("source_range_limit");
     }
-    json!({"path":path,"status":"read","text":excerpt,"actualRange":{"startLine":1,"endLine":end},"fullFileSha256":digest(text.as_bytes()).trim_start_matches("sha256:"),"citation":format!("{path}:1-{end}"),"fileComplete":lines.len()<=80})
+    GrayAreaWitness::Read {
+        path: path.into(),
+        text: excerpt,
+        actual_range: LineRange {
+            start_line: Count::of(1),
+            end_line: Count::of(end as u64),
+        },
+        full_file_sha256: sha256_of(&text),
+        citation: format!("{path}:1-{end}"),
+        is_whole_file: lines.len() <= 80,
+    }
+}
+
+/// The digest of a file's text as the hexadecimal digits alone.
+pub(crate) fn sha256_of(text: &str) -> String {
+    hex_digest(&Sha256::digest(text.as_bytes()))
 }
 pub(crate) fn safe_source_path(path: &Path) -> bool {
     let Some(literal) = path.to_str() else {
@@ -630,7 +650,7 @@ mod tests {
         let mut result = SourceObservation::empty();
         assert_eq!(
             admitted_names(listing.into_iter(), Path::new(""), &mut result),
-            Err("source_unavailable".to_string())
+            Err(Stop::SourceUnavailable)
         );
         let whole = vec![
             Ok(std::ffi::CString::new("first.ts").unwrap()),

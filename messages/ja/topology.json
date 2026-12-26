@@ -36,7 +36,8 @@
     "mapTitle": "マップを描画できませんでした。",
     "panelTitle": "このパネルを開けませんでした。",
     "body": "画面のほかの部分はそのまま使えます。もう一度試し、繰り返す場合はウィンドウを再読み込みしてください。",
-    "retry": "再試行"
+    "retry": "再試行",
+    "close": "閉じる"
   },
   "documentTitle": "マップ",
   "srHeading": "マップ",
@@ -211,7 +212,7 @@
     "spotlightEmptyTooltip": "最近の変更はありません。文書を編集するとここに表示されます",
     "spotlightLabel": "最近",
     "switchToMyDataLabel": "オントロジーフォルダを開く",
-    "switchToMyDataTooltip": "オントロジーフォルダを開く：その概念がマップに表示されます（⌘O）",
+    "switchToMyDataTooltip": "オントロジーフォルダを開く：その概念がマップに表示されます（{commandKey}O）",
     "close": "閉じる",
     "shortcutsTooltip": "キーボードショートカット (?)",
     "documentsLabel": "文書で見る",

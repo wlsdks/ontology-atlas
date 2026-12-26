@@ -13,3 +13,10 @@ export function holdsCommandKey(event: Pick<MouseEvent, "metaKey" | "ctrlKey">):
 export function commandKey(): string {
   return isApplePlatform() ? "⌘" : "Ctrl+";
 }
+
+const NAMES_ELSEWHERE: Readonly<Record<string, string>> = { "⌘": "Ctrl", "⌥": "Alt", "⇧": "Shift" };
+
+/** What this system's keyboard prints on the key a Mac marks with `mark`. */
+export function keyName(mark: string): string {
+  return isApplePlatform() ? mark : (NAMES_ELSEWHERE[mark] ?? mark);
+}

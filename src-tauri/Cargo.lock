@@ -2961,7 +2961,6 @@ dependencies = [
  "sha2",
  "shown-changes",
  "source-scan",
- "tauri",
  "tempfile",
  "test-folder",
  "test-git-settings",

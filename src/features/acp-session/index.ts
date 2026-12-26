@@ -18,7 +18,6 @@ export type { AcpEvent, PendingPermission, StaysFor } from "./model/use-acp-sess
 export { lastTurnEndedEarly } from "./model/turns/ended-early";
 export { isWorkRow } from "./model/conversation/acp-events";
 export type { AcpRefusalReason } from "./model/conversation/acp-events";
-export { titleWithoutRequest, withRequestLine } from "./model/conversation/request-line";
 export type { AcpTurnStart, AcpTurnCompletion, AcpAutoDecision } from "./model/use-acp-session";
 export { captureTaskBaseline } from './model/tauri-task-baseline';
 export type { TaskBaselineCaptureResult, TaskBaselineSourceInspection } from './model/tauri-task-baseline';

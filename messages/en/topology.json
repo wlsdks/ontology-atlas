@@ -36,7 +36,8 @@
     "mapTitle": "The map could not be drawn.",
     "panelTitle": "This panel could not be opened.",
     "body": "The rest of the screen still works. Try again, and reload the window if it keeps happening.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "close": "Close"
   },
   "documentTitle": "Map",
   "srHeading": "Map",
@@ -211,7 +212,7 @@
     "spotlightEmptyTooltip": "Nothing changed recently. Edit a document and it shows here",
     "spotlightLabel": "Recent",
     "switchToMyDataLabel": "Open ontology folder",
-    "switchToMyDataTooltip": "Open ontology folder: the map shows its concepts (⌘O)",
+    "switchToMyDataTooltip": "Open ontology folder: the map shows its concepts ({commandKey}O)",
     "close": "Close",
     "shortcutsTooltip": "Keyboard shortcuts (?)",
     "documentsLabel": "Documents",

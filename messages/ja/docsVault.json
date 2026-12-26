@@ -7,7 +7,7 @@
     "openTreeAriaLabel": "文書一覧を開く",
     "openTreeTitle": "文書一覧",
     "title": "オントロジー",
-    "paletteTooltip": "検索・コマンド・タグ(⌘K)",
+    "paletteTooltip": "検索・コマンド・タグ（{commandKey}K）",
     "paletteAriaLabel": "パレットを開く（検索・コマンド・タグ）",
     "contractToggleLabel": "フォルダのチェック",
     "contractToggleHide": "フォルダのチェックを閉じる",
