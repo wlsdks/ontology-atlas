@@ -51,7 +51,7 @@ pub enum Standing {
 pub enum EndBecause {
     /// A stopped turn did not end in time. The conversation opens again from the agent's own session.
     StopUnanswered,
-    /// The conversation did not open, or not in a mode that asks.
+    /// The conversation did not open, or not with a program known to ask.
     NotOpened,
     /// An answer did not reach it, and it waits for one; or a request did not, whole.
     NotWritten,
@@ -61,6 +61,15 @@ pub enum EndBecause {
     NotHeard,
     /// Nobody holds the conversation any more.
     LetGo,
+}
+
+/// What another program would do about an allow this one keeps in a file, once every write is to ask.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NextProgram {
+    /// It is told to ask about it as it begins.
+    Asks,
+    /// This one was told so too, and may go by it all the same.
+    DoesTheSame,
 }
 
 /// What a program does not bring back with a conversation.

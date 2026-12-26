@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
-use act_door::{Caller, CatalogueBuilder, Dispatched, Door, Turns};
+use act_door::{Attachment, Caller, CatalogueBuilder, Dispatched, Door, Turns};
 use agent_protocol::AgentLine;
 use granted_vault::{EnforcedScope, initialize_undo_store, store_of};
 use serde_json::{Value, json};
@@ -436,6 +436,14 @@ impl App {
         };
         let told: Vec<Value> = serde_json::from_str(&told.into_string()).unwrap();
         told.iter().map(|one| one["conversation"].clone()).collect()
+    }
+
+    /// What a page that opens the conversation now is told.
+    pub fn shown(&self, conversation: &str) -> Value {
+        let held = self.conversations.get(conversation).unwrap();
+        let told = Attachment::from(held.shown.attach());
+        let frame = block_on(told.next()).unwrap().unwrap();
+        serde_json::from_str::<Value>(&frame).unwrap()["body"].take()
     }
 
     /// Every line of the act log.

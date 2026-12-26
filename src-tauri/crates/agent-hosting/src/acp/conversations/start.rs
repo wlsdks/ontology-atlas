@@ -8,7 +8,7 @@ use agent_protocol::ModeId;
 use serde_json::{Map, Value};
 use tauri::async_runtime::block_on;
 use tokio::task::JoinHandle;
-use turn_engine::{Beginning, HeldIn, HolderRemark, Standing, hold};
+use turn_engine::{Asking, Beginning, HeldIn, HolderRemark, Standing, hold};
 
 use super::Conversations;
 use super::facts::FactsOf;
@@ -67,21 +67,22 @@ impl Conversations {
             self.keep_asking(Arc::clone(&begun));
             begun
         });
+        let asking = self.asking();
         let asked = ProgramAsked {
             window: place.window.clone(),
             runtime_id: place.runtime_id.clone(),
             cwd: folder,
             fix_id: place.fix_id.clone(),
             vault_server,
-            asking: self.asking(),
+            asking,
         };
         let started = needs.programs.start(asked).map_err(|why| {
             log::warn!("an agent did not start: {why}");
             conversation.show(ConversationItem::NotStarted { why });
             NotStarted::ProgramFailed
         })?;
-        speak(needs, &conversation, started, beginning, taken)?;
-        // The setting may have gone on while it started.
+        speak(needs, &conversation, started, asking, beginning, taken)?;
+        // The setting may have gone on while it started, and a file may be one nobody can read.
         self.end_if_it_keeps_an_allow(&conversation);
         Ok(())
     }
@@ -159,15 +160,11 @@ fn speak(
     needs: &NeedsOfConversations,
     conversation: &Arc<HeldConversation>,
     started: HeldProgram,
+    asking: Asking,
     mut beginning: Beginning,
     taken: TakenPlace,
 ) -> Result<(), NotStarted> {
-    let running = RunningProgram {
-        session: started.session.clone(),
-        was_asked: Arc::default(),
-        is_ending: Arc::default(),
-        went_on: Arc::default(),
-    };
+    let running = RunningProgram::new(started.session.clone(), asking);
     if conversation.fix_id.is_some() {
         match started.fix {
             Some(fix) => {

@@ -479,7 +479,7 @@ export type ToolCallId = string;
 
 export type ToolKind = string;
 
-export type Trouble = { "kind": "refused", error: RpcError, } | { "kind": "timed-out" } | { "kind": "not-written" } | { "kind": "unnamed" } | { "kind": "program-ended" } | { "kind": "mode-not-taken",
+export type Trouble = { "kind": "refused", error: RpcError, } | { "kind": "timed-out" } | { "kind": "not-written" } | { "kind": "unnamed" } | { "kind": "program-ended" } | { "kind": "allows-unknown" } | { "kind": "mode-not-taken",
 /**
  * `None` for a program of which no mode is known to ask.
  */

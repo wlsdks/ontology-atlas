@@ -1676,3 +1676,6 @@ pass the door (S10).
   speaks with it.
   - Remove and Reconnect stand above both, as they end conversations and then delete. The lead weighed a port that the root fills
     and refused it: it would have had one real implementation, and a forgotten line of the root would have failed only at the press.
+- 2026-12-26: a review of the engine before S16's switch found four faults, each repaired with a test that failed before.
+  - A file of allows that nobody can read ended every new agent and left the conversation at rest, which a screen reads as "start
+    one": 131 starts in 3 s. It is an error now (turn-engine.md 2.3).

@@ -284,7 +284,8 @@ that the person gave the same agent in a terminal, counts the same, and so does 
 brings: Rust looks as the setting goes on and before each request (`acp/session/kept_allows.rs`; the page asks
 `agent_kept_allow`). Only a file that is not there, or is empty, allows nothing. One that cannot be read, or no
 answer from Rust, counts as an allow: the program begins anew once, and if that settles nothing the request is
-given back unsent with the reason. The mode is set back at once and not after that look. A Claude that began
+given back unsent with the reason. A conversation in the app is broken by it then (`allows-unknown`), never at
+rest: a screen that wants an agent starts one for a conversation at rest, and would do so without end. The mode is set back at once and not after that look. A Claude that began
 before the setting always counts, whatever the files say: it was told nothing, so a hook or an agent file of
 the repository could let it write. One new start for each time the setting goes on is the price.
 

@@ -8,7 +8,8 @@ use super::ProgramLines;
 use super::delivery::Taken;
 use super::host::{AllowTaken, JudgedAnswer, Says, TurnTerms, UndoTaken};
 use crate::conversation::{
-    AlreadyRuns, Answered, AskId, Beginning, NotChosen, NotSent, ProgramEnd, Request, TurnId,
+    AlreadyRuns, Answered, AskId, Beginning, NextProgram, NotChosen, NotSent, ProgramEnd, Request,
+    TurnId,
 };
 use agent_protocol::{AgentLine, CallId, ModeId, ModelId, OptionId};
 
@@ -97,7 +98,7 @@ pub(super) enum Command {
     Allow(Box<JudgedAnswer>, oneshot::Sender<Taken<AllowTaken>>),
     ChooseModel(ModelId, oneshot::Sender<Taken<Result<(), NotChosen>>>),
     ChooseMode(ModeId, oneshot::Sender<Taken<Result<(), NotChosen>>>),
-    EndForKeptAllow(oneshot::Sender<()>),
+    EndForKeptAllow(NextProgram, oneshot::Sender<()>),
     /// The ones below answer what the conversation had its host do; `None` is a host that let the
     /// question go.
     Judged(AskId, Option<Box<Says>>),

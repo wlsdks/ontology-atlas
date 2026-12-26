@@ -178,6 +178,33 @@ fn a_program_that_a_file_lets_write_is_ended_once_every_write_asks() {
     app.stands(&talk, Standing::NoProgram);
 }
 
+/// Once every write asks, a file that cannot be read counts as one that allows, for the next program too.
+#[test]
+fn a_new_program_that_may_still_write_unasked_ends_and_the_conversation_says_why() {
+    let mut app = App::new("allows-unknown");
+    app.cue("agents_asking", &json!({ "everyWrite": true }));
+    app.programs.keeps_an_allow.store(true, Ordering::Relaxed);
+    let started = app.act("agent_start", &app.start_asked()).unwrap();
+    let talk = started["shown"]["conversation"].as_str().unwrap();
+    assert_eq!(
+        app.shown(talk)["view"]["phase"],
+        json!({ "kind": "broken", "trouble": { "kind": "allows-unknown" } }),
+        "a screen that wants an agent takes one that only rests for one to start again, without end"
+    );
+    until("[R-TURN-14] the program is ended", || {
+        *locked(&app.programs.ended) == ["program-1"]
+    });
+    app.writes("the greeting", |line| line["method"] == "initialize");
+    drop(app.listeners.recv_timeout(PATIENCE).unwrap());
+
+    // The person repaired the file and tries again.
+    app.programs.keeps_an_allow.store(false, Ordering::Relaxed);
+    let mut again = app.start_asked();
+    again["conversation"] = json!(talk);
+    app.opens(&again);
+    app.asks(talk, "Go.").unwrap();
+}
+
 #[test]
 fn asking_before_every_write_reaches_each_turn_that_is_open() {
     let mut app = App::new("asking-each");

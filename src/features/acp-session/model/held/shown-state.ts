@@ -7,7 +7,7 @@ import type { ReportedPlan } from '../investigation/reported-plan';
 import type { AcpSessionChoices } from '../session-choices/acp-session-choices';
 import type { AcpSlashCommand } from '../session-choices/slash-commands';
 import type { AcpSessionSummary } from '../session-summaries';
-import { AGENT_EXITED, isDiagnosticStderr, MODE_FAILED, NEW_CHAT_MODE_FAILED } from '../trouble/acp-trouble';
+import { AGENT_EXITED, ALLOWS_UNKNOWN, isDiagnosticStderr, MODE_FAILED, NEW_CHAT_MODE_FAILED } from '../trouble/acp-trouble';
 
 export function shownStatus({ view: { phase }, notStarted }: ConversationShown): AcpSessionStatus {
   switch (phase.kind) {
@@ -34,6 +34,7 @@ function wordsOf(trouble: Trouble): string {
     case 'not-written': return 'acp-send-failed';
     case 'unnamed': return 'session/new response missing sessionId';
     case 'program-ended': return AGENT_EXITED;
+    case 'allows-unknown': return ALLOWS_UNKNOWN;
     case 'mode-not-taken': return `${trouble.advice === 'change-the-setting' ? NEW_CHAT_MODE_FAILED : MODE_FAILED}${trouble.mode ?? ''}`;
   }
 }

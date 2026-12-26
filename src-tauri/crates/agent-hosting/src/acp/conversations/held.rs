@@ -86,6 +86,10 @@ pub(super) struct ProgramNow(Mutex<Option<RunningProgram>>);
 #[derive(Clone)]
 pub(super) struct RunningProgram {
     pub(super) session: String,
+    /// The setting it was started under.
+    pub(super) asking: Asking,
+    /// It was looked at while every write was to ask, and nothing it keeps let one go.
+    pub(super) was_seen_to_ask: Arc<AtomicBool>,
     /// Set before Atlas ends it, so its end is told as asked for.
     pub(super) was_asked: Arc<AtomicBool>,
     /// Set before the first request to end it, and for good: whatever becomes of that, nobody goes on with it.
@@ -109,6 +113,17 @@ impl ProgramNow {
 }
 
 impl RunningProgram {
+    pub(super) fn new(session: String, asking: Asking) -> Self {
+        Self {
+            session,
+            asking,
+            was_seen_to_ask: Arc::default(),
+            was_asked: Arc::default(),
+            is_ending: Arc::default(),
+            went_on: Arc::default(),
+        }
+    }
+
     pub(super) fn end(&self, programs: &dyn Programs, how: End) -> Result<Tree, String> {
         self.was_asked.store(true, Ordering::Release);
         self.is_ending.store(true, Ordering::Release);
