@@ -128,7 +128,7 @@ impl<'a> Read<'a> {
             runs: Vec::new(),
             is_of_a_newer_atlas: false,
         };
-        let mut places = HashMap::new();
+        let mut places: HashMap<Uuid, usize> = HashMap::new();
         for text in held.split(|byte| *byte == b'\n') {
             let Ok(whole) = serde_json::from_slice::<Value>(text) else {
                 continue;
@@ -141,16 +141,16 @@ impl<'a> Read<'a> {
                 continue;
             };
             read.lines.push((r, text));
-            if let Says::Began(began) = says {
-                places.entry(r).or_insert(read.runs.len());
+            if let Some(run) = places.get(&r).and_then(|at| read.runs.get_mut(*at)) {
+                run.hears(says);
+            } else if let Says::Began(began) = says {
+                places.insert(r, read.runs.len());
                 read.runs.push(KeptRun {
                     id: r,
                     began,
                     steps: Vec::new(),
                     ended: None,
                 });
-            } else if let Some(run) = places.get(&r).and_then(|at| read.runs.get_mut(*at)) {
-                run.hears(says);
             }
         }
         read
@@ -187,6 +187,7 @@ impl<'a> Read<'a> {
 impl KeptRun {
     fn hears(&mut self, says: Says) {
         match says {
+            // Written again after a disk that was full; the first one stands.
             Says::Began(_) => {}
             Says::Step(step) => match self.steps.iter_mut().find(|one| one.n == step.n) {
                 Some(one) => *one = step,

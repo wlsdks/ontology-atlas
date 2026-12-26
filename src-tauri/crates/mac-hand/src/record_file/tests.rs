@@ -84,6 +84,28 @@ fn the_last_line_of_a_step_stands_for_it_and_one_that_never_went_out_is_gone() {
     assert_eq!(runs, [run]);
 }
 
+/// As a full disk leaves it: the first line of the run is written, and the step after it only at the
+/// second try.
+#[test]
+fn a_run_whose_first_line_is_there_twice_is_one_and_keeps_its_steps() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let id = Uuid::new_v4();
+    let (mut file, _) = opened(&folder, NOW);
+    file.began(id, &began(NOW)).expect("writes");
+    file.step(id, &step(1, Became::Changed)).expect("writes");
+    file.began(id, &began(NOW + 5)).expect("writes");
+    file.step(id, &step(2, Became::Sent)).expect("writes");
+    drop(file);
+    let (_, runs) = opened(&folder, NOW);
+    let run = KeptRun {
+        id,
+        began: began(NOW),
+        steps: vec![step(1, Became::Changed), step(2, Became::Sent)],
+        ended: None,
+    };
+    assert_eq!(runs, [run]);
+}
+
 #[test]
 fn a_run_goes_after_thirty_days_and_the_others_stay() {
     let folder = tempfile::tempdir().expect("a folder");
