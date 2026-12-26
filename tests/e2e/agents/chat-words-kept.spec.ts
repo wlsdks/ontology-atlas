@@ -96,6 +96,8 @@ test('words added to a request outlive the screen and the folder, and the reques
 
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Wiki', exact: true }).click();
   await expect(page).toHaveURL(/\/library\//);
+  // The address changes before the screen, and a press on Map until then never leaves it.
+  await expect(page.getByTestId('topology-concept-search')).toHaveCount(0);
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
   // The chat was left open, so it opens again by itself.
   await expect(composer(page)).toHaveValue(ADDED);

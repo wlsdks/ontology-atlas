@@ -273,7 +273,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Four shards of two workers each. More would end sooner than anyone waits for: the release they
+  # Four shards of four workers each. More would end sooner than anyone waits for: the release they
   # admit builds its macOS app for 23 to 30 minutes. `pnpm e2e:durations` balances the shards.
   suite:
     name: Browser suite (${{ matrix.shard }}/4)
