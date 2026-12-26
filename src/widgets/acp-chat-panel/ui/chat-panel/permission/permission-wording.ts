@@ -22,6 +22,7 @@ export function permissionTitleKey({
   statedOnly = false,
   command = false,
   unstatedFiles = false,
+  toolAlone = false,
 }: {
   ontologyWrite: boolean;
   serverConsent: boolean;
@@ -33,6 +34,8 @@ export function permissionTitleKey({
   command?: boolean;
   /** The request changes files and names none of them. */
   unstatedFiles?: boolean;
+  /** The request uses a tool that names no file. */
+  toolAlone?: boolean;
 }) {
   return ontologyWrite
     ? 'ontologyWriteTitle'
@@ -42,7 +45,7 @@ export function permissionTitleKey({
         ? statedOnly ? 'statedInsideFolderTitle' : 'insideFolderTitle'
         : locality === 'inside-project'
           ? PROJECT_TITLE[intent]
-          : command ? 'commandTitle' : unstatedFiles ? 'unstatedFilesTitle' : 'title';
+          : command ? 'commandTitle' : unstatedFiles ? 'unstatedFilesTitle' : toolAlone ? 'toolTitle' : 'title';
 }
 
 /**
@@ -57,6 +60,7 @@ export function permissionBodyKey({
   locality,
   command = false,
   unstatedFiles = false,
+  toolAlone = false,
 }: {
   ontologyWrite: boolean;
   executionBlocked: boolean | undefined;
@@ -66,6 +70,8 @@ export function permissionBodyKey({
   command?: boolean;
   /** The request changes files and names none of them. */
   unstatedFiles?: boolean;
+  /** The request uses a tool that names no file. */
+  toolAlone?: boolean;
 }) {
   return ontologyWrite
     ? executionBlocked
@@ -79,7 +85,7 @@ export function permissionBodyKey({
         ? 'insideFolderBody'
         : locality === 'inside-project'
           ? 'insideProjectBody'
-          : command ? 'commandBody' : unstatedFiles ? 'unstatedFilesBody' : 'body';
+          : command ? 'commandBody' : unstatedFiles ? 'unstatedFilesBody' : toolAlone ? 'toolBody' : 'body';
 }
 
 /** What the receipt says after an answer; `null` while nothing is answered. */

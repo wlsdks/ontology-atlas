@@ -82,7 +82,7 @@ export function AcpPermissionCard({
   const headlineFieldKey = headline?.fieldKey ? fieldNameKey(headline.fieldKey) : null;
   const targetName = typeof headline?.values.name === 'string' ? headline.values.name : null;
   /* `statedOnly`: the agent's own list of files, shown beside what it calls the request, since a move can write a path the list leaves out. */
-  const { intent, serverConsent, targetPaths, statedOnly, locality: placeOfRequest, command, unstatedFiles } = permissionShapeOf(request, vaultPath ?? null);
+  const { intent, serverConsent, targetPaths, statedOnly, locality: placeOfRequest, command, unstatedFiles, toolAlone } = permissionShapeOf(request, vaultPath ?? null);
   // A plan touches nothing, so it is no request to reach outside the folder.
   const locality = plan === null ? placeOfRequest : 'inside-folder';
   const askedSentence = serverConsent ? request.title : null;
@@ -138,7 +138,7 @@ export function AcpPermissionCard({
           ? { field: headlineFieldKey ? tChange(headlineFieldKey) : headline.fieldKey }
           : {}),
       })
-    : t(permissionTitleKey({ ontologyWrite, serverConsent, locality, intent, statedOnly, command, unstatedFiles }));
+    : t(permissionTitleKey({ ontologyWrite, serverConsent, locality, intent, statedOnly, command, unstatedFiles, toolAlone }));
   const bodyText = plan !== null ? tTalk('plan.body') : t(
     permissionBodyKey({
       ontologyWrite,
@@ -148,6 +148,7 @@ export function AcpPermissionCard({
       locality,
       command,
       unstatedFiles,
+      toolAlone,
     }),
   );
   const allowEffect = allowEffectOf(changeSet, targetName);
