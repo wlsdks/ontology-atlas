@@ -9,7 +9,8 @@ import { clampToWindow } from '../model/kept-place';
 import { MORU_BODY, hitBox, type MoruSize, type Point, type WindowSize } from '../model/body';
 import { FACE, HELD_CELL, LIFTED, NOTICED, PRESSED, type FigureCell } from '../model/figure-clips';
 import type { MoruState } from '../model/shown-state';
-import { MoruFace, MoruSprite } from './MoruSprite';
+import { MoruFace } from './MoruFace';
+import { MoruSprite } from './MoruSprite';
 
 const DRAG_AFTER_PX = 4;
 const KEY_STEP = 8;

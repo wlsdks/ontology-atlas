@@ -5,13 +5,13 @@ import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { buildTopologyReturnMarker } from "@/entities/knowledge-graph";
-import { MoruTile } from "@/features/moru";
 import { AgentActivityChip } from "@/features/agent-activity";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { buildConstellationAgentPrompt, useSavedConstellations } from "@/features/saved-constellations";
 import { SwitcherHeaderFactContext } from "@/features/vault-switch";
 import { isFixConversation, seatConversation } from "@/features/workarounds-fix";
 import { Link } from '@/shared/ui/routing/link';
+import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { writeMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { armMapLayoutMorph } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { VAULT_AGENT_PANEL_ID } from "@/shared/config/agent/agent-panel";
@@ -28,7 +28,7 @@ import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { SearchHint } from "@/widgets/search-hint";
 import { ChevronDown, FolderOpen, History as HistoryIcon, MessageCircle } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { lazy, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { canCopyTopologyPathPacket } from "../../lib/map-canvas/topology-path-chip-state";
 import { useMapToolbarTopReserve } from "../../model/map-canvas/use-map-toolbar-top-reserve";
@@ -59,6 +59,8 @@ import { TopologyTrailChip, type TrailOpener } from "./TopologyTrailChip";
 import { TopologyWorkaroundsChip, useKeptWorkaroundsChip } from "./TopologyWorkaroundsChip";
 import { SET_CHIP_FOLD_CLASS, useToolbarFold } from "./use-toolbar-fold";
 import type { WorkaroundsLensWiring } from "../../model/workarounds/use-workarounds-lens";
+
+const MoruTile = lazy(() => import("./MoruWhileOff").then((module) => ({ default: module.MoruTile })));
 
 /** The View menu lists this many saved concept sets; the rest wait behind Manage. */
 const VIEW_MENU_RECENT_SETS = 2;
@@ -620,7 +622,7 @@ export function TopologyCommandChrome({
                     onOpenConversation={openVaultAgent}
                     onOpenWork={keptAtWork === null ? undefined : openConversationAtWork}
                   />
-                  {moru.isOff ? <MoruTile facts={moru.talk.facts} onOpenTalk={moru.press} /> : null}
+                  {moru.isOff ? <SilentSuspense><MoruTile facts={moru.talk.facts} onOpenTalk={moru.press} /></SilentSuspense> : null}
                 </div>
               </div>
           </div>

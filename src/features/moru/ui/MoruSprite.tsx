@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 
 import { createCellPlayer, type CellPlayer } from '../lib/cell-player';
-import { ARRIVING_RUNS, faceUrl, HELD_CELL, NEW_STEP_RUN, type FigureCell, type FigureFace } from '../model/figure-clips';
+import { ARRIVING_RUNS, HELD_CELL, NEW_STEP_RUN, type FigureCell } from '../model/figure-clips';
 import { REST_RUN } from '../model/rest-life';
 import type { MoruState } from '../model/shown-state';
 import { useRestLife } from './use-rest-life';
@@ -53,10 +53,6 @@ export function MoruSprite({ state, stepKey, held, size, restMoves }: MoruSprite
       <span ref={stripRef} data-testid="moru-strip" className="block bg-no-repeat [image-rendering:pixelated]" />
     </span>
   );
-}
-
-export function MoruFace({ face }: { face: FigureFace }) {
-  return <img src={faceUrl(face)} alt="" width={32} height={32} draggable={false} className="block size-8 max-w-none [image-rendering:pixelated]" />;
 }
 
 /** Decodes what the next press may show, once, off the critical path. */

@@ -1,5 +1,5 @@
 export { Moru } from './ui/Moru';
-export { MoruFace } from './ui/MoruSprite';
+export { MoruFace } from './ui/MoruFace';
 export { MoruFlightLayer } from './ui/MoruFlightLayer';
 export { useMoruSpot } from './ui/use-moru-spot';
 export { runFlight, type RunningFlight } from './lib/flight-animation';

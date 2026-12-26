@@ -11,7 +11,7 @@ import { FACE } from '../model/figure-clips';
 import type { TalkFacts } from '../model/shown-state';
 import { moruShownPreference } from '../model/moru-preferences';
 import { MORU_DOT_INK } from './MoruFigure';
-import { MoruFace } from './MoruSprite';
+import { MoruFace } from './MoruFace';
 import { useShownState } from './use-shown-state';
 
 /** His face in the toolbar while he is off the screen: a press opens the talk, his menu brings him back. */
