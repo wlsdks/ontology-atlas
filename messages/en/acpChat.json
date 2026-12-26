@@ -736,7 +736,7 @@
       "left": "This question was answered in the terminal or went back to it: {target}. If it changed a file, undo may not cover that.",
       "nothingTold": "Claude Code tells Atlas nothing here, so in this conversation Atlas can neither undo changes nor guard the parts only you write.",
       "written": "Written, but it needs a look · {detail}. {reason}.",
-      "wentUnguarded": "Atlas's check did not answer in time, so this went ahead without it: {target}.",
+      "mayNotHaveArrived": "Atlas does not know whether its answer reached Claude Code in time for this: {target}. Look at what became of it.",
       "notSeen": "Atlas could not read this call, so Claude Code asked instead: {target}. If it changed a file, undo may not cover that.",
       "stepFailed": "Reason: {reason}"
     },

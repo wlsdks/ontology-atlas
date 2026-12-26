@@ -36,7 +36,7 @@ import { requestOf } from './ask-of-talk';
 import { askThePerson, type Pressed } from './ask-the-person';
 import { offerShownOf } from './offer-shown';
 import { latestOf, openTalks, summariesOf } from './past-talks';
-import { failureOfStep, isPlanStep, noticesOfStep, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
+import { failureOfStep, FIX_COMMANDS_ASK, isPlanStep, noticesOfStep, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
 import type { SessionTalk } from './session-talk';
 import { needsTerminalOf, openFailure } from './standing-of-talk';
 import { createTalkLink, type TalkLink } from './talk-link';
@@ -649,9 +649,10 @@ export function useTalkSession({
     goesOnRef.current = id;
     [heldLimitRef.current, keptAskingRef.current] = [opening.limitOfTalk, opening.keepsAsking];
     setTerminal(opened.terminal);
+    if (opened.fixCommands === 'each-asks') updateEvents((rows) => withNotices(rows, null, [FIX_COMMANDS_ASK]));
     setIsLongUnheard(false);
     void holdLimit();
-  }, [fixId, holdLimit, latest, limitOfTalk, link, vaultRoot]);
+  }, [fixId, holdLimit, latest, limitOfTalk, link, updateEvents, vaultRoot]);
 
   const prompt = useCallback<TurnClient['prompt']>(async (_session, blocks) => {
     const text = blocks.map((block) => block.text).join('\n\n');

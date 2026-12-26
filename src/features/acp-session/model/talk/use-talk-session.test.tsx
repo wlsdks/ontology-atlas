@@ -311,7 +311,7 @@ describe('an opening', () => {
     const shown = await panel();
     const { talk, now } = shown;
     let opened!: () => void;
-    talk.next.open = new Promise((resolve) => { opened = () => resolve({ kind: 'opened', terminal: 'terminal-1' }); });
+    talk.next.open = new Promise((resolve) => { opened = () => resolve({ kind: 'opened', terminal: 'terminal-1', fixCommands: null }); });
     await act(async () => { void now().send('Write it down'); });
     await waitFor(() => expect(talk.did.opened).toHaveLength(1));
     await act(async () => { leave(shown); });
@@ -644,10 +644,19 @@ describe('a step that Atlas judged', () => {
     ]);
   });
 
-  it.each(['went-unguarded', 'not-seen-by-the-guard'])('says that its own check missed a call, beside what does not fit: %s', async (code) => {
+  it.each(['answer-may-not-have-arrived', 'not-seen-by-the-guard'])('says that its own check missed a call, beside what does not fit: %s', async (code) => {
     expect(await judged(null, [code, 'no-such-code'])).toMatchObject([
       { kind: 'tool', id: 'c1' }, { kind: 'notice', text: code, detail: 'organization/people/a.md' }, { kind: 'notice', text: 'written-not-fitting', because: { problems: [{ code: 'no-such-code' }] } },
     ]);
+  });
+
+  it.each([['each-asks', 1], ['in-a-sandbox', 0]] as const)('says once that each command of a fix asks, where no sandbox holds them: %s', async (fixCommands, times) => {
+    const talk = standinTalk();
+    talk.next.open = { kind: 'opened', terminal: 'terminal-1', fixCommands };
+    const { now } = await panel({ fixId: 'atlas/fix-1' }, talk);
+    await act(async () => { void now().send('Fix it'); });
+    await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
+    expect(notices(now().events).filter((text) => text === 'fix-commands-ask')).toHaveLength(times);
   });
 
   it('says under a failed step the first line of its reason', async () => {

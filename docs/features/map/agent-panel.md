@@ -65,7 +65,11 @@ that worked longer than a few seconds on its files says that Undo takes such a s
 back too. A write a command left running in the background makes is named as left
 out as well, and one in a request that wrote nothing else is not listed. A
 file changed while a turn runs gets no "changed outside" notice, also when
-another editor changed it: the app cannot tell the two apart. When the copy could not be taken, the conversation says why. For the
+another editor changed it: the app cannot tell the two apart. In a conversation
+in a terminal, files of which Atlas knows neither that the agent changed them
+nor that it did not stand under "Atlas cannot tell who changed these": no other
+Undo takes them, and each opens to its earlier text and its text now, with its
+own press under the two. Where a text cannot be shown, there is no press. When the copy could not be taken, the conversation says why. For the
 API-key agent this replaces the Git checkpoint checkbox, which never took a
 checkpoint.
 

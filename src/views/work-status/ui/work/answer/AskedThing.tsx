@@ -1,10 +1,11 @@
 import { useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { lastBreakOf, proposedLines, spelledOut } from '@/features/acp-session';
+import { spelledOut } from '@/features/acp-session';
 import type { Field, TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { ChangedLines } from '@/shared/ui/changed-lines/changed-lines';
+import { lastBreakOf, linesBetween } from '@/shared/ui/changed-lines/lines-between';
 import { PlanText } from '@/shared/ui/chat-markdown/plan-text';
 
 import { commandSteps } from '../../../model/work/command-steps';
@@ -49,7 +50,7 @@ function Lines({ text, steps = false }: { text: string; steps?: boolean }) {
 
 function Edit({ before, after }: { before: string; after: string }) {
   const t = useTranslations('workStatus.startWork.file');
-  const lines = useMemo(() => proposedLines({ before, after }), [before, after]);
+  const lines = useMemo(() => linesBetween({ before, after }), [before, after]);
   const labels = useMemo(() => ({ added: t('added'), removed: t('removed') }), [t]);
   return <div className="-mx-[var(--card-pad)] [--git-code-gutter:2.25rem]"><ChangedLines lines={lines} labels={labels} columns={COLUMNS} besideTerminal /></div>;
 }

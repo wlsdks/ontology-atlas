@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 
-import { lastBreakOf, proposedLines } from './proposed-lines';
+import { lastBreakOf, linesBetween } from './lines-between';
 
 const drawn = (before: string | null, after: string) =>
-  proposedLines({ before, after }).map(({ kind, pieces }) => `${kind} ${pieces.map(({ text }) => text).join('')}`.trim());
+  linesBetween({ before, after }).map(({ kind, pieces }) => `${kind} ${pieces.map(({ text }) => text).join('')}`.trim());
 
 it('puts what goes before what comes, with three unchanged lines around and a gap between two places', () => {
   const lines = Array.from({ length: 20 }, (_, index) => `line ${index}`);

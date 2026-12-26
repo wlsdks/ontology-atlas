@@ -13,7 +13,7 @@ export interface GroupsUndone {
 /** Whether every one of these groups is already back. */
 export function allUndone(changes: UndoConversationChanges | null, groups: readonly string[]): boolean {
   if (!changes || groups.length === 0) return false;
-  const back = new Set(changes.groups.filter((group) => group.undone && !group.undoUnfinished).map((group) => group.id));
+  const back = new Set([...changes.groups.filter((group) => group.undone && !group.undoUnfinished), ...changes.cannotTell.filter((file) => file.undone)].map(({ id }) => id));
   return groups.every((id) => back.has(id));
 }
 

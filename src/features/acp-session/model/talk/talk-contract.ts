@@ -1,5 +1,5 @@
 import type { Acts } from '@/shared/lib/atlas-client/call';
-import type { EarlierLines, GivenAnswer, KeptDetail, ListedTalk, TalkChange, TalkConversation, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit } from '@/shared/contract/task-asks';
+import type { EarlierLines, FixCommands, GivenAnswer, KeptDetail, ListedTalk, TalkChange, TalkConversation, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit } from '@/shared/contract/task-asks';
 
 /** What a panel opens a conversation with. */
 export interface TalkOpening {
@@ -30,7 +30,7 @@ export type OpenRefusal = Acts['talk_open']['code'];
 export const CANNOT_GO_ON = 'talk-open-cannot-go-on' satisfies OpenRefusal;
 
 export type TalkOpened =
-  | { kind: 'opened'; terminal: string }
+  | { kind: 'opened'; terminal: string; fixCommands: FixCommands | null }
   | { kind: 'refused'; why: OpenRefusal | (string & {}) }
   | { kind: 'unknown' };
 

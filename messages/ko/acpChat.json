@@ -736,7 +736,7 @@
       "left": "이 질문은 터미널에서 답했거나 터미널로 돌아갔어요: {target}. 파일이 바뀌었다면 되돌리기에 빠져 있을 수 있어요.",
       "nothingTold": "Claude Code가 Atlas에 아무것도 알려 주지 않아, 이 대화에서는 바뀐 내용을 되돌릴 수 없고 나만 쓰는 부분도 지켜 주지 못해요.",
       "written": "썼지만 확인이 필요해요 · {detail}. {reason}.",
-      "wentUnguarded": "Atlas가 제때 확인하지 못해서 확인 없이 진행됐어요: {target}.",
+      "mayNotHaveArrived": "Atlas의 답이 Claude Code에 제때 닿았는지 알 수 없어요: {target}. 결과를 확인해 보세요.",
       "notSeen": "Atlas가 이 호출을 읽지 못해서 Claude Code가 대신 물었어요: {target}. 파일이 바뀌었다면 되돌리기에 빠져 있을 수 있어요.",
       "stepFailed": "이유: {reason}"
     },
