@@ -14,7 +14,7 @@ export const NATIVE_ROWS = {
 };
 
 /** The clips the standing figure and his flight play, each at both sizes he can stand in. */
-export const FIGURE_CLIPS = [
+const FIGURE_CLIPS = [
   'blink', 'desk-type', 'heads-up', 'await-permission', 'reply-ready', 'cut-off', 'picked-up', 'monitor-read', 'nod-off', 'glide', 'galumph-left',
 ];
 const FIGURE_FACES = ['portrait', 'working', 'waiting', 'done', 'failed'];

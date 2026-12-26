@@ -1,7 +1,6 @@
 /** One sprite pixel is one CSS pixel, so a size is also the side of its cell. */
 export type MoruSize = 32 | 64 | 128;
 
-export const MORU_SIZES: readonly MoruSize[] = [32, 64, 128];
 
 export interface Point {
   x: number;
