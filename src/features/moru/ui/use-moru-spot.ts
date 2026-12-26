@@ -1,9 +1,9 @@
-import { useCallback, useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { readPageControls } from '../lib/page-controls';
 import { useWindowSize } from '../lib/use-window-size';
 import type { MoruSize, WindowSize } from '../model/body';
-import type { KeptPlace, MoruCorner } from '../model/kept-place';
+import { placeInCorner, type KeptPlace, type MoruCorner } from '../model/kept-place';
 import { useKeptPlace } from '../model/moru-preferences';
 import { standingSpot, type MoruSpot } from '../model/standing-spot';
 
@@ -12,22 +12,32 @@ export const HIS_OWN = 'data-moru-own';
 
 /**
  * Where he is drawn on this screen. Read again when he is dropped, his size or the window changes, or
- * `arrival` does (a screen that has just been drawn); never while the page scrolls. `readAgain` is for
- * his return: what stood on the screen while the panel was open is no longer where it was.
+ * `arrival` does (a screen that has just been drawn), and each time he comes to rest; never while the
+ * page scrolls. `readAgain` is for his return: what stood on the screen while the panel was open is no
+ * longer where it was, and the rest is not back yet, so a place that was taken before stays taken.
  */
-export function useMoruSpot(chosen: MoruSize, corner: MoruCorner, arrival: string): { spot: MoruSpot | null; readAgain: () => MoruSpot | null } {
+export function useMoruSpot(chosen: MoruSize, corner: MoruCorner, arrival: string, isAtRest: boolean): { spot: MoruSpot | null; readAgain: () => MoruSpot | null } {
   const kept = useKeptPlace();
   const window = useWindowSize();
   const [spot, setSpot] = useState<MoruSpot | null>(null);
-  const readAgain = useCallback(() => {
-    const read = readSpot(kept, chosen, corner, window);
-    setSpot(read);
+  const wasTaken = useRef(false);
+  const keep = useCallback((read: MoruSpot | null) => {
+    setSpot((was) => (was && read && was.size === read.size && was.feet.x === read.feet.x && was.feet.y === read.feet.y ? was : read));
     return read;
-  }, [kept, chosen, corner, window]);
+  }, []);
+  const readAgain = useCallback(
+    () => keep(readSpot(wasTaken.current ? null : kept, chosen, corner, window)),
+    [keep, kept, chosen, corner, window],
+  );
   useLayoutEffect(() => {
+    const read = readSpot(kept, chosen, corner, window);
+    if (isAtRest) {
+      const inCorner = placeInCorner(corner, chosen, window);
+      wasTaken.current = kept !== null && read !== null && read.feet.x === inCorner.x && read.feet.y === inCorner.y;
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the place depends on where the page's own controls were laid out, known only after the commit
-    readAgain();
-  }, [readAgain, arrival]);
+    keep(read);
+  }, [keep, kept, chosen, corner, window, arrival, isAtRest]);
   return { spot, readAgain };
 }
 

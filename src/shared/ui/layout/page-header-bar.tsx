@@ -28,6 +28,13 @@ export const PAGE_HEADER_FRAMES = {
   panes: 'px-5 md:px-[max(2.5rem,min(4.5rem,calc((100%_-_var(--page-max))/2_+_2.5rem)))]',
 } as const;
 
+/** The same gutters at the title bar's end, wider while the shell stands something there (`TITLE_BAR_END_ROOM_VAR`). */
+const TITLE_ROW_ENDS = {
+  harness: 'pr-[max(var(--app-title-bar-end-room,0px),1.25rem)] md:pr-[max(var(--app-title-bar-end-room,0px),2.5rem,calc((100cqw_-_var(--page-max))/2_+_2.5rem))]',
+  page: 'pr-[max(var(--app-title-bar-end-room,0px),1.25rem)] md:pr-[max(var(--app-title-bar-end-room,0px),2.5rem,calc((100%_-_var(--page-max))/2_+_2.5rem))]',
+  panes: 'pr-[max(var(--app-title-bar-end-room,0px),1.25rem)] md:pr-[max(var(--app-title-bar-end-room,0px),2.5rem,min(4.5rem,calc((100%_-_var(--page-max))/2_+_2.5rem)))]',
+} as const satisfies Record<keyof typeof PAGE_HEADER_FRAMES, string>;
+
 export type PageHeaderFrame = keyof typeof PAGE_HEADER_FRAMES;
 
 /** The page's name at a UI step: the bar says where you are; it is not the page's headline. */
@@ -117,7 +124,7 @@ export function PageHeaderBar({
   return (
     <>
       <TitleBarFrame className={className}>
-        <div ref={rowRef} data-page-header-row style={columns ? { maxWidth: columns.from } : undefined} className={cn('flex h-full items-center gap-5 data-[folder-name-away]:[&_[data-folder-seat]_[data-chip-label]]:hidden data-[folder-name-away]:[&_[data-chip-picture]]:block data-[fact-away]:[&_[data-page-header-meta]]:hidden', PAGE_HEADER_FRAMES[frame], columns && 'pr-0 md:pr-0')}>
+        <div ref={rowRef} data-page-header-row style={columns ? { maxWidth: columns.from } : undefined} className={cn('flex h-full items-center gap-5 data-[folder-name-away]:[&_[data-folder-seat]_[data-chip-label]]:hidden data-[folder-name-away]:[&_[data-chip-picture]]:block data-[fact-away]:[&_[data-page-header-meta]]:hidden', PAGE_HEADER_FRAMES[frame], TITLE_ROW_ENDS[frame], columns && 'pr-0 md:pr-0')}>
           <div data-page-header-crumbs className={cn('flex items-baseline gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink [&_[data-open-folder-label]]:sr-only [&_[data-crumb-words]]:sr-only [&_[data-crumb-picture]]:inline-block' : 'shrink-0')}>
             {crumb ? (
               <>

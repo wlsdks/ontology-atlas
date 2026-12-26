@@ -36,6 +36,8 @@ interface MoruProps {
   talk: MoruTalk;
   /** The panel was hidden just now, so he may say once that he is the way back. */
   justHidden: boolean;
+  /** The screen itself lists what waits, so his card, which would lie over that, does not come. */
+  isListedHere?: boolean;
   onOpenTalk: () => void;
   /** Opens the talk that holds the request on his card. */
   onSeeAll: () => void;
@@ -45,7 +47,7 @@ interface MoruProps {
 }
 
 /** Moru while he stands: the figure, what he says, his menu. Mounted only then, so nothing of him runs behind the panel. */
-export function Moru({ spot, corner, talk, justHidden, onOpenTalk, onSeeAll, onShowConcept, onAnswer, onTakenOff }: MoruProps) {
+export function Moru({ spot, corner, talk, justHidden, isListedHere = false, onOpenTalk, onSeeAll, onShowConcept, onAnswer, onTakenOff }: MoruProps) {
   const t = useTranslations('moru');
   const window = useWindowSize();
   const restMoves = moruRestMovesPreference.use();
@@ -77,7 +79,7 @@ export function Moru({ spot, corner, talk, justHidden, onOpenTalk, onSeeAll, onS
     failed: `${t('name')}, ${stoppedWords}`,
   }[state];
 
-  const card = useRequestCard(state === 'waiting' ? request : null, isMenuOpen || isMoving || isCarried);
+  const card = useRequestCard(state === 'waiting' ? request : null, isListedHere || isMenuOpen || isMoving || isCarried);
   const asks = card.isUp ? request : null;
   // Held as last drawn, not as it first came, so a card on its way out keeps its buttons.
   const heldRequest = useHeldValue(asks, asks && `${asks.key}:${asks.ask.kind}:${asks.read}`);

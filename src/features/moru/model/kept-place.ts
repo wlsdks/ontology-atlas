@@ -59,6 +59,8 @@ export interface MoruCorner {
   right: number;
   /** The line his feet stand on; the largest of him hangs from the same height and stands lower. */
   line: number;
+  /** The largest of him the screen has room for. */
+  tallest?: MoruSize;
 }
 
 /** Constant time. */

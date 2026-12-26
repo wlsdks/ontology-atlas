@@ -105,6 +105,9 @@ test("Needs you keeps the item and its answers, and the button carries what has 
   await harness.read(page);
   await harness.wait(page);
   await expect(page.getByTestId("acp-permission-card")).toBeVisible();
+  // The panel would stand beside the page too, and this starts from the page's whole width.
+  await page.keyboard.press("ControlOrMeta+j");
+  await expect(chat).toBeHidden();
   await page.getByTestId("app-nav-rail-item-forYou").click();
   const queue = page.getByTestId("for-you-queue");
   const stage = page.getByTestId("for-you-stage");

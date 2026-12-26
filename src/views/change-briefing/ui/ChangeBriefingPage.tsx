@@ -11,6 +11,7 @@ import { Link } from '@/shared/ui/routing/link';
 import type { WhichLook } from '@/shared/contract/git-history';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
+import { useKeepsOwnTalk } from '@/shared/lib/agent-chat/own-talk';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
@@ -203,6 +204,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const tab = addressedTab ?? (steps.key === null ? chosenTab ?? opening : 'merged');
   const showsRecheck = hasTabs && tab === 'recheck';
   const showsUnverified = hasTabs && tab === 'unverified';
+  useKeepsOwnTalk(showsUnverified);
   const isOpening = hasTabs && tab === null;
   const mainScroll = useKeptScroll<HTMLElement>(`${identity}:review:${tab}:${mode}:${steps.key ?? ''}`, mainRef);
   /* Once opened for a folder, the Unverified tab stays mounted behind the others (`UnverifiedTab`). */

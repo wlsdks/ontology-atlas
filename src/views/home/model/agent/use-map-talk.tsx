@@ -1,6 +1,6 @@
 import { useCallback, useMemo, type ComponentProps } from "react";
 
-import { useTalkScreen, type AskedBeside, type FolderCounts, type OwnTalk, type TalkDoors, type TalkOffer, type TalkRuntimes, type VaultAgentPrefill } from "@/widgets/acp-chat-panel";
+import { useTalkScreen, type AskedBeside, type FolderCounts, type OwnTalk, type TalkDoors, type TalkRuntimes, type VaultAgentPrefill } from "@/widgets/acp-chat-panel";
 import { useMapEvidenceStates, useToReviewCounts } from "@/features/vault-ontology";
 import { useFixChecksUnderWay, useShownFixConversation } from "@/features/workarounds-fix";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
@@ -15,7 +15,7 @@ import type { useMoruOfMap } from "../moru/use-moru-of-map";
 import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 import type { useTopologyNavigationActions } from "../use-topology-navigation-actions";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
-import { followSession } from "./agent-marks/use-agent-work";
+import { tellSession } from "./tell-session";
 import type { useFirstMapRun } from "./use-first-map-run";
 import type { useTopologyAgentActivity } from "./use-topology-agent-activity";
 import type { useTopologyAgentOrchestration } from "./use-topology-agent-orchestration";
@@ -50,10 +50,6 @@ interface Options {
   >;
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "gitVaultPath" | "ontologyInsight" | "vault" | "selectedOntologyNode" | "recentChanges">;
 }
-
-const tellSession: TalkOffer["onSessionTold"] = (told, folder, runtime) => {
-  followSession({ agentId: `map:${folder}:${runtime.id}`, agentName: runtime.label, runtimeId: runtime.id, folder }, told);
-};
 
 /**
  * What the map gives the app's talk: the concept chosen on it, what its answers do to it, and the

@@ -61,6 +61,16 @@ panel opens. `⌘J` opens and hides it while no dialog is open; a press on him t
 on his way turns him round, and one in the panel keeps it open. Hiding ends no turn, the built-in agent's
 included.
 
+He is on the pages beside the map too, with the same talk: Needs you, Review, Harness, Agents and
+Documents. There he stands on the title bar's line at the same distance from the window's edge, at 64 at the
+most, and the bar keeps 88 free at its end for him, or 128 for his door while he is off the screen. A press on
+him or `⌘J` opens the panel beside the page, which is laid out at once for the width it has left, and the
+panel stays open or hidden from screen to screen. A page tells the talk of nothing chosen on it; a concept
+named in the talk opens on the map. Between two pages he does not move; between the map and a page he goes
+with the one and comes with the other. On Needs you, which lists what waits itself, his card does not come. A page with a conversation of its own has neither him nor the panel:
+the Library, a project, Review's Unverified tab, Teach and an organization's folder. Git, Work, Automations
+and the list of projects have neither yet.
+
 - He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
   waiting for an answer, done and unread, failed. The map's Chat button leaves while he
   stands. Taken off the screen from his menu, he leaves one door where he stood: his face with the word Chat

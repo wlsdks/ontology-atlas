@@ -63,7 +63,7 @@ test('he stays where he was dropped, through a turn, a concept panel, another sc
   await expect(page).toHaveURL(/billing-10/);
   expect(await box(page)).toEqual(dropped);
 
-  await page.getByTestId('app-nav-rail-item-git').click();
+  await page.getByTestId('app-nav-rail-item-library').click();
   await expect(him(page)).toHaveCount(0);
   await page.getByTestId('app-nav-rail-item-map').click();
   await expect(him(page)).toBeVisible();
@@ -158,7 +158,7 @@ test('put on one of the map\'s own controls he goes to his corner, and the panel
   const corner = await box(page);
   await drop(page);
   expect(await box(page)).not.toEqual(corner);
-  const line = (await page.getByTestId('map-camera-line').boundingBox())!;
+  const line = (await page.getByTestId('map-camera-line').getByRole('button').first().boundingBox())!;
   await drop(page, { x: line.x + line.width / 2, y: line.y + line.height / 2 });
   await expect.poll(() => box(page)).toEqual(corner);
   await him(page).click();
@@ -178,7 +178,7 @@ test('he goes with the map to a screen that has no place for him', async ({ page
       if ((event.target as Element).matches('[data-fades-with-pane]')) document.documentElement.dataset.hisFade = event.animationName;
     });
   });
-  await page.getByTestId('app-nav-rail-item-git').click();
+  await page.getByTestId('app-nav-rail-item-library').click();
   await expect(him(page)).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-his-fade', 'routePaneLeave');
 });
@@ -475,7 +475,7 @@ test('a panel the person hid stays hidden when a request waits and they come bac
   await hide(page);
   await asksToRun(page, map, { command: 'ls docs' });
   await expect(page.getByTestId('moru-request')).toBeVisible();
-  await page.getByTestId('app-nav-rail-item-git').click();
+  await page.getByTestId('app-nav-rail-item-library').click();
   await expect(him(page)).toHaveCount(0);
   await page.getByTestId('app-nav-rail-item-map').click();
   await expect(page.getByTestId('moru-request')).toBeVisible();
@@ -535,7 +535,7 @@ test.describe('on a computer that never hid the panel', () => {
   test('the talk stands open beside the map with no agent started, until it is hidden for good', async ({ page }) => {
     const map = await openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'ko', width: 1040, height: 720, isChatOpened: false });
     await expect(surface(page)).toBeVisible();
-    await expect(page.getByTestId('talk-first-words')).toBeVisible();
+    await expect(panel(page).getByTestId('talk-first-words')).toBeVisible();
     const started = async () => (await map.harness.snapshot(page)).calls.some(({ method }) => method === 'acp_start');
     expect(await started()).toBe(false);
     await panel(page).getByRole('textbox').click();

@@ -25,6 +25,9 @@ export interface TalkDoors {
   acpDockFrameOpen: boolean;
   setAcpDockFrameOpen: Dispatch<SetStateAction<boolean>>;
   acpDockFrameOpenRef: RefObject<boolean>;
+  /** The folder whose talk the person went into since it was last hidden, on whichever screen. */
+  enteredFolder: string | null | undefined;
+  setEnteredFolder: Dispatch<SetStateAction<string | null | undefined>>;
 }
 
 export interface TalkRuntime {
@@ -183,8 +186,8 @@ export interface TalkOffer {
   toggle: () => void;
   /** Hears the panel's movement as it starts, so that what stands at the screen's right goes with its edge. */
   onPanelMoves: (move: PanelMove) => void;
-  /** Moru may stand here: the screen's own controls are drawn. `arrival` changes as more of them come to stand. `corner` is his until the person puts him elsewhere. */
-  moru: { mayStand: boolean; arrival: string; corner: MoruCorner };
+  /** Moru may stand here: the screen's own controls are drawn. `arrival` changes as more of them come to stand. `corner` is his until the person puts him elsewhere. `listsRequests`: the screen shows what waits, with its answers. */
+  moru: { mayStand: boolean; arrival: string; corner: MoruCorner; listsRequests?: boolean };
   /** The concepts that what the agent does is named by. */
   nodes: readonly KnowledgeGraphNode[] | null | undefined;
   liveWork: AgentLiveWorkInput | null;

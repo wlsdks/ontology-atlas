@@ -20,6 +20,7 @@ interface MoruBesideThePanelProps {
   corner: MoruCorner;
   /** Changes when the screen's own controls have come to stand. */
   arrival: string;
+  listsRequests?: boolean;
   /** Opens or hides the panel, he himself being pressed. */
   onPress: () => void;
   onShowConcept: (id: string) => void;
@@ -27,20 +28,21 @@ interface MoruBesideThePanelProps {
 }
 
 /** Moru over the screen: standing while the panel is hidden, in its head while it is open, and on his way between the two. */
-export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival, onPress, onShowConcept, onTakenOff }: MoruBesideThePanelProps) {
+export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival, listsRequests, onPress, onShowConcept, onTakenOff }: MoruBesideThePanelProps) {
   const t = useTranslations('moru');
   const tChat = useTranslations('acpChat');
   const toast = useToast();
   const reducedMotion = usePrefersReducedMotion();
-  const size = moruSizeOf(moruSizePreference.use());
-  const { spot, readAgain } = useMoruSpot(size, corner, arrival);
+  const chosen = moruSizeOf(moruSizePreference.use());
+  const size = corner.tallest !== undefined && chosen > corner.tallest ? corner.tallest : chosen;
+  const [isFlying, setFlying] = useState(false);
+  const { spot, readAgain } = useMoruSpot(size, corner, arrival, !isPanelOpen && !isFlying);
   const window = useWindowSize();
   const seat = useMemo(() => ({ feet: placeInCorner(SEAT, seatedSize(size), window), size: seatedSize(size) }), [size, window]);
   const moverRef = useRef<HTMLDivElement | null>(null);
   const flightRef = useRef<RunningFlight | null>(null);
-  const [isFlying, setFlying] = useState(false);
   const [wasHidden, setWasHidden] = useState(false);
-  const fadesWithPage = useFadesWithPage();
+  const fadesWithPage = useFadesWithPage(isPanelOpen);
 
   useImperativeHandle(moruRef, () => ({
     go(to, press) {
@@ -97,6 +99,7 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival
             corner={corner}
             talk={talk}
             justHidden={wasHidden}
+            isListedHere={listsRequests}
             onOpenTalk={onPress}
             onSeeAll={onPress}
             onShowConcept={onShowConcept}

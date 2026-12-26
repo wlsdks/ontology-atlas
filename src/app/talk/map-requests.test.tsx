@@ -39,6 +39,7 @@ const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent
   const [frameOpen, setFrameOpen] = useState(false);
   const [keyOpen, setKeyOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [enteredFolder, setEnteredFolder] = useState<string | null | undefined>(undefined);
   const frameOpenRef = useRef(frameOpen);
   const [vault] = useState({ handle: null });
   const [chatWidth] = useState({ width: 400 });
@@ -55,7 +56,7 @@ const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent
     topologyIndexPresentation: { handleIndexTabExpand: noop }, topologyPreferences: { businessFlowRequestText: 'Explain the main flows.' }, topologyAuthoring: { setCreateNodeOpen: noop },
     homeWorkbenchController: {
       acpDockFrameOpenRef: frameOpenRef, setAcpChatOpen: noop, setAcpDockFrameOpen: setFrameOpen, setVaultAgentOpen: setKeyOpen,
-      acpChatOpen: false, vaultAgentOpen: keyOpen, acpDockFrameOpen: frameOpen,
+      acpChatOpen: false, vaultAgentOpen: keyOpen, acpDockFrameOpen: frameOpen, enteredFolder, setEnteredFolder,
     },
     acpRuntimeController: {
       acpRuntime: runtimeNow, acpRuntimes: runtimes, chooseAcpRuntime: noop, setChatMounted: setMounted, setAgentOpeningRequest: setRequest, chatWidth,
