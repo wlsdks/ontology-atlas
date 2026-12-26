@@ -234,6 +234,7 @@ export function AcpChatPanelBody({
     runtimeId,
     vaultRoot,
     sessionEnabled,
+    putAway,
     requestScopeKey,
     openingRequest,
     meaningTransitionContext,

@@ -70,6 +70,7 @@ export function standinTalk() {
     end: async (terminal) => {
       did.ended.push(terminal);
       did.order.push('end');
+      for (const [id, talk] of kept) if (talk.terminal === terminal) kept.set(id, { ...talk, shows: { ...talk.shows, stands: 'ended' } });
     },
     list: async () => ({ talks: [...kept.values()].map(({ shows: _, ...talk }) => talk), isWhole: next.isListWhole }),
     show: async (_of, _panel, id) => {

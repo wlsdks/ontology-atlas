@@ -471,6 +471,8 @@ export function useLibraryTurns({
         if (checkRunId !== null) workRuns.finish(checkRunId, wikiCheckOutcome(completion), Date.now());
         if (turnRunId !== null && start.vaultRoot) {
           workRuns.finishTurn(turnRunId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: start.vaultRoot }, Date.now());
+          // Its card tells of a turn that began.
+          if (completion.stopReason === "not_started") workRuns.closeRun(`turn:${turnRunId}`);
         }
         endLibraryTurn(workVaultScope, generation);
         if (start.vaultRoot && panelEngineOf(start.runtimeId) === "talk") {

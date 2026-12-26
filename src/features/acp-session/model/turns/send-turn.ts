@@ -19,7 +19,14 @@ export interface TurnClient {
 }
 
 /** The request did not reach the agent, and whoever wrote it has its words again. A message says why, in the panel. */
-export class NotSent extends Error {}
+export class NotSent extends Error {
+  readonly why: 'not_sent' | 'not_started';
+
+  constructor(message = '', why: 'not_sent' | 'not_started' = 'not_sent') {
+    super(message);
+    this.why = why;
+  }
+}
 
 export interface TurnSendSession {
   runtimeId: string;
@@ -305,8 +312,9 @@ export async function sendTurn(
   } catch (error) {
     if (generationRef.current !== generation || statusRef.current === 'exited') return true;
     if (error instanceof NotSent) {
-      finishTurn('cancelled', 'not_sent');
-      session.takeBackRequest?.(userEventId);
+      finishTurn('cancelled', error.why);
+      // Above an error, the row of a request whose words nobody else keeps is what names it.
+      if (take || !error.message) session.takeBackRequest?.(userEventId);
       setLastTurnUpdateAt(null);
       if (error.message) failTurn(error.message);
       setStatusTracked(error.message ? 'error' : 'ready');

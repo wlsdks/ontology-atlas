@@ -35,7 +35,7 @@ import type { UseAcpSessionOptions } from '../use-acp-session';
 import { AGENT_EXITED } from '../trouble/acp-trouble';
 import { ALLOW_ONCE } from './ask-of-talk';
 import { openTalks } from './past-talks';
-import { CANNOT_GO_ON, RUNS_ELSEWHERE } from './talk-contract';
+import { CANNOT_GO_ON, RUNS_ELSEWHERE, type TalkOpened } from './talk-contract';
 import { LONG_UNHEARD_MS, TURN_STOP_GRACE_MS, useTalkSession } from './use-talk-session';
 
 const ROOT = '/work/lamps';
@@ -166,6 +166,35 @@ describe('a conversation over the talk', () => {
     expect(notices(now().events)).toEqual(['talk-unheard-past']);
   });
 
+  it('leaves the row of a request whose words nobody keeps above the reason why no terminal opened', async () => {
+    const { talk, now } = await ended();
+    talk.next.open = { kind: 'refused', why: 'talk-open-did-not-start' };
+    await act(async () => { await now().send('A door sent this'); });
+    expect(users(now().events)).toHaveLength(2);
+    expect(now().status).toBe('error');
+  });
+
+  it('is at rest at once where Stop comes while its terminal opens, gives the words back, and ends that terminal before another', async () => {
+    const { talk, now } = await ended();
+    let opens!: (opened: TalkOpened) => void;
+    talk.next.open = new Promise((resolve) => { opens = resolve; });
+    const giveBack = vi.fn();
+    let sent!: Promise<boolean>;
+    await act(async () => { sent = now().send('Go on', undefined, undefined, () => true, giveBack); });
+    await act(async () => { now().cancel(); await sent; });
+    expect(await sent).toBe(false);
+    expect(giveBack).toHaveBeenCalledWith('box');
+    expect(now().status).toBe('ready');
+    expect(users(now().events)).toHaveLength(1);
+    const before = talk.did.ended.length;
+    await act(async () => { void now().send('Another'); });
+    expect(talk.did.opened).toHaveLength(2);
+    await act(async () => { opens({ kind: 'opened', terminal: 'late', fixCommands: null }); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(3));
+    expect(talk.did.ended.slice(before)).toEqual(['late']);
+    expect(talk.did.order.slice(-2)).toEqual(['end', 'open']);
+  });
+
   it.each([
     ['at once', (talk: StandinTalk) => { talk.next.open = { kind: 'refused', why: CANNOT_GO_ON }; }, () => {}],
     ['after its terminal opened', () => {}, (talk: StandinTalk) => talk.tell({ kind: 'not-begun', why: 'did-not-go-on' })],
@@ -173,7 +202,7 @@ describe('a conversation over the talk', () => {
     const { talk, now } = await ended();
     before(talk);
     let sent!: Promise<boolean>;
-    await act(async () => { sent = now().send('Go on'); });
+    await act(async () => { sent = now().send('Go on', undefined, undefined, () => true); });
     await waitFor(() => expect(talk.did.opened).toHaveLength(2));
     await act(async () => { after(talk); await sent; });
     expect(await sent).toBe(false);

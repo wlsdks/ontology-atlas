@@ -176,6 +176,8 @@ export function useTalkSession({
   /** The last message that was not sent is with whoever wrote it again, and may stand in no terminal. */
   const areWordsBackRef = useRef(false);
   const openingRef = useRef<Promise<unknown> | null>(null);
+  /** Leaves the terminal that is opening to itself, which ends it as soon as it is there. */
+  const abandonOpeningRef = useRef<(() => void) | null>(null);
   const stoppingRef = useRef<Promise<void> | null>(null);
   const reopenRef = useRef<(() => Promise<void>) | null>(null);
   const askRef = useRef<(view: TalkView, ask: OpenAsk, lostAnswers: number) => void>(NOTHING);
@@ -242,7 +244,7 @@ export function useTalkSession({
     const isCutShort = active.cancelRequested || stopReason === 'session_closed';
     // One stopped in the terminal: nothing here told the person so.
     const isStoppedThere = !isCutShort && stopReason === 'cancelled';
-    const endedEarly = stopReason === 'not_sent' || stopReason === 'not_told' ? null : isCutShort || isStoppedThere ? 'stopped' : outcome === 'failed' ? 'failed' : null;
+    const endedEarly = stopReason === 'not_sent' || stopReason === 'not_started' || stopReason === 'not_told' ? null : isCutShort || isStoppedThere ? 'stopped' : outcome === 'failed' ? 'failed' : null;
     if (endedEarly) noteEndedEarly(active.start.sessionId, eventsRef.current, active.start.userEventId, endedEarly);
     if (isStoppedThere) markEndedEarly(active.start.sessionId);
     if (outcome === 'completed') setRetriedError(null);
@@ -339,6 +341,7 @@ export function useTalkSession({
   const stopTurn = useCallback(() => {
     const active = activeTurnRef.current;
     if (!active || active.stopping) return;
+    if (abandonOpeningRef.current) return abandonOpeningRef.current();
     active.stopping = true;
     setTurnStopping(true);
     cancelTurn();
@@ -644,7 +647,7 @@ export function useTalkSession({
     listenersRef.current.forEach((listener) => listener());
   }, [beginUnsentTurn, endTerminal, eventsRef, failTurn, finishTurn, link, noteHowTurnsEnded, noteMode, noteTurnUpdate, restingMode, setStatusTracked, takeLine, turnSession, updateEvents]);
 
-  const open = useCallback(async (text: string, limit: TurnLimit): Promise<void> => {
+  const open = useCallback(async (text: string, limit: TurnLimit, abandoned: AbortSignal): Promise<void> => {
     const { mcpServers: servers, readMoreServers: readMore, systemPromptAppendix: appendix, locale: language } = latest.current;
     const more = await readMore?.();
     const hasVaultMcp = hasVaultMcpServer(servers);
@@ -659,11 +662,12 @@ export function useTalkSession({
     };
     let opened: TalkOpened = { kind: 'unknown' };
     for (let asks = 0; opened.kind === 'unknown' && asks < OPENING_ASKS; asks += 1) opened = await link().open(opening);
+    if (abandoned.aborted) return;
     // Nothing went out, so the words go back; one that cannot go on begins no other conversation unasked.
     if (opened.kind !== 'opened') isIdSpentRef.current = goesOn === null;
     if (opened.kind === 'refused') {
       areWordsBackRef.current = true;
-      throw new NotSent(openFailure(opened.why));
+      throw new NotSent(openFailure(opened.why), 'not_started');
     }
     if (opened.kind === 'unknown') throw new Error(openFailure('unknown'));
     goesOnRef.current ??= id;
@@ -690,12 +694,21 @@ export function useTalkSession({
     const isOpening = link().terminal() === null;
     const isLimited = limit !== 'follows' || limitOfTalk() !== 'follows';
     if (isOpening) {
-      const opening = open(text, limit);
-      openingRef.current = opening.catch(NOTHING);
-      try {
-        await opening;
-      } finally {
-        openingRef.current = null;
+      const abandoned = new AbortController();
+      const stopped = new Promise<'stopped'>((resolve) => abandoned.signal.addEventListener('abort', () => resolve('stopped')));
+      abandonOpeningRef.current = () => abandoned.abort();
+      // One the person stopped before it was there ends first.
+      const opening = openingRef.current ? openingRef.current.then(() => (abandoned.signal.aborted ? undefined : open(text, limit, abandoned.signal))) : open(text, limit, abandoned.signal);
+      const settled = opening.catch(NOTHING).then(() => (abandoned.signal.aborted ? endTerminal() : undefined)).finally(() => {
+        if (openingRef.current === settled) openingRef.current = null;
+      });
+      openingRef.current = settled;
+      const how = await Promise.race([opening, stopped]).finally(() => { abandonOpeningRef.current = null; });
+      if (how === 'stopped') {
+        bookRef.current = withoutSent(bookRef.current, sent.id);
+        isIdSpentRef.current = goneOnFrom === null;
+        areWordsBackRef.current = true;
+        throw new NotSent('', 'not_started');
       }
     } else {
       const { id } = sent;
@@ -728,7 +741,7 @@ export function useTalkSession({
       goesOnRef.current = goneOnFrom;
       isIdSpentRef.current = goneOnFrom === null;
       areWordsBackRef.current = true;
-      throw new NotSent(became.error);
+      throw new NotSent(became.error, 'not_started');
     }
     if (became.kind === 'failed') throw new Error(became.error);
     return { stopReason: became.stopReason };

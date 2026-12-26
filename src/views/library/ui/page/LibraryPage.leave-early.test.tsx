@@ -100,6 +100,13 @@ async function pick(agent: string) {
   press(await screen.findByRole('option', { name: new RegExp(agent) }));
 }
 
+/** The conversation opened again after its agent did not start: a terminal opens with the next message only, so why it did not still stands there. */
+async function openAfterFailure() {
+  if (!IS_CLAUDE_IN_TERMINAL) return void (await openConversation());
+  if (!screen.queryByTestId('acp-chat-panel')) press(await screen.findByTestId('library-open-conversation'));
+  await failureStands();
+}
+const failureStands = () => waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', IS_CLAUDE_IN_TERMINAL ? 'error' : 'ready'));
 const ready = () => waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
 /** The Library that opened again shows the request that is on its way. */
 const isOnItsWay = async () => expect(await screen.findByTestId(IS_CLAUDE_IN_TERMINAL ? 'acp-chat-request-full' : 'acp-starting-opening')).toBeVisible();
@@ -190,7 +197,7 @@ describe('a Library left before its agent has connected', () => {
     await waitFor(() => expect(screen.queryByTestId('work-run-card')).toBeNull());
     await agent.connect();
     await page.back();
-    await openConversation();
+    await openAfterFailure();
     await settle();
     expect(prompts(page)).toEqual([]);
   });
@@ -364,7 +371,7 @@ describe('a Library that stays while its agent is starting', () => {
     await agent.fail();
     await notSent(en.library.stage.compile.title);
     await agent.connect();
-    await openConversation();
+    await openAfterFailure();
     await settle();
     expect(prompts(page)).toEqual([]);
   });
@@ -536,9 +543,9 @@ describe('typed words that were not sent', () => {
     ['the agent does not start', async (agent: ReturnType<typeof holdStarts>) => {
       await agent.fail();
       await notSent(TYPED);
-    }],
-    ['the card stops them', async () => press(screen.getByTestId('work-run-stop'))],
-  ] as const)('are whole in the composer of the Library that opens after %s, and send nothing by themselves', async (_how, end) => {
+    }, failureStands],
+    ['the card stops them', async () => press(screen.getByTestId('work-run-stop')), ready],
+  ] as const)('are whole in the composer of the Library that opens after %s, and send nothing by themselves', async (_how, end, rests) => {
     const { page, agent } = await leaveEarly(() => typeRequest(LINES));
     await card();
     await end(agent);
@@ -546,7 +553,7 @@ describe('typed words that were not sent', () => {
     await agent.connect();
     await page.back();
     await waitFor(async () => expect(await composer()).toHaveValue(LINES));
-    await ready();
+    await rests();
     await settle();
     expect(prompts(page)).toEqual([]);
     expect(await composer()).toHaveValue(LINES);
