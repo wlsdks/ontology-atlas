@@ -13,6 +13,8 @@ vi.mock('@/shared/lib/llm-connection/tauri-vault-agent-tools', () => ({
   applyHeldWrite: vi.fn(async () => null),
   closeVaultAgentTools: vi.fn(async () => undefined),
 }));
+const at = vi.hoisted(() => ({ isInTerminal: false }));
+vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ get IS_CLAUDE_IN_TERMINAL() { return at.isInTerminal; } }));
 const secrets = vi.hoisted(() => ({ stored: true, listeners: new Set<() => void>() }));
 
 // The app's turn: nothing runs unless a test plays one.
@@ -423,6 +425,17 @@ describe('VaultAgentPanel', () => {
 
     rerender(panelElement({ open: false, manifest: null }));
     expect(screen.getByTestId('vault-agent-panel').style.width).toBe('0px');
+  });
+
+  it("offers the person's own Claude Code and no download where chats run in a terminal", async () => {
+    secrets.stored = false;
+    native.on = true;
+    at.isInTerminal = true;
+    onTestFinished(() => { at.isInTerminal = false; });
+    renderPanel();
+    fireEvent.click(await screen.findByTestId('vault-agent-claude-in-terminal'));
+    expect(navigation.pushed.at(-1)).toContain('/agents');
+    expect(screen.queryByTestId('agent-setup-card')).not.toBeInTheDocument();
   });
 
   it('with nothing connected it offers Claude set up by Atlas first, and folds the other ways under it', async () => {

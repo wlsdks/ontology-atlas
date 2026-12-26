@@ -14,6 +14,8 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import type { McpFacts } from '../model/agent-paths';
 import { AgentsPage } from './AgentsPage';
 
+// What Atlas sets up for a chat of Claude goes with the adapter; ClaudeInTerminal.test.tsx has the plate without it.
+vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ IS_CLAUDE_IN_TERMINAL: false }));
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const { navigateRecorder } = await import('@/tests/helpers/navigate-recorder');
   return { ...(await importOriginal<typeof import('@tanstack/react-router')>()), useNavigate: () => navigateRecorder({ push: vi.fn() }) };

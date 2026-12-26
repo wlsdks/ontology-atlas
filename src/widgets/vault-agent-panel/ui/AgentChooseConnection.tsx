@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 
 import { AgentSetupCard } from '@/features/agent-setup';
 import type { FirstWordsChip } from '@/features/vault-agent';
+import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import { AGENTS_CHAT_ADDRESS, AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
 import { selectOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
@@ -43,7 +44,7 @@ function useCodexNeedsNode(asked: boolean): boolean {
 
 /**
  * Nothing answers here yet: what can be asked, then one recommended way in, Claude set up by
- * Atlas, with the other ways (an API key, a local model, Codex) folded under it and the write
+ * Atlas or, in a terminal, by the person, with the other ways (an API key, a local model, Codex) folded under it and the write
  * promise last. When a setup pressed here ends ready, the chat opens; found ready, it waits for a press.
  * The dock stays mounted while shut, and the setup card does not: it asks `claude` about the sign-in, and
  * follows an install to a browser page nobody asked to see.
@@ -62,7 +63,20 @@ export function AgentChooseConnection({ open, chips, onPrefill }: { open: boolea
         <p id={headingId} className="sr-only">
           {t('choose.heading')}
         </p>
-        {onShow ? <AgentSetupCard runtimeId={CLAUDE} onReady={openChat} onOpenChat={openChat} opensOnRequest signsInOnAgents /> : null}
+        {IS_CLAUDE_IN_TERMINAL ? (
+          <ChatChoice
+            data-testid="vault-agent-claude-in-terminal"
+            aria-label={t('choose.claude')}
+            onChoose={() => {
+              selectOnAgentsPage(CLAUDE);
+              void navigate(AGENTS_CHAT_ADDRESS);
+            }}
+            glyph={<SquareTerminal size={ICON_SIZE.md} aria-hidden />}
+            label={t('choose.claude')}
+            detail={t('choose.claudeLine')}
+            wraps
+          />
+        ) : onShow ? <AgentSetupCard runtimeId={CLAUDE} onReady={openChat} onOpenChat={openChat} opensOnRequest signsInOnAgents /> : null}
         <Disclosure summary={tSetup('card.other')} summaryTestId="vault-agent-other-ways">
           <div className="mt-2 flex flex-col gap-2">
             <ChatChoice
