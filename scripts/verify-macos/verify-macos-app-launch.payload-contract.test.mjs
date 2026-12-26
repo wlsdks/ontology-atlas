@@ -16,6 +16,7 @@ import {
   ONTOLOGY_MAP_ENGINE,
   validateMapDocumentsEvidence,
   validateOntologyMapCanvasEvidence,
+  validateStorageIsolation,
   validateWindowStatePluginIsolation,
 } from "../lib/verify-macos/payload-contract.mjs";
 
@@ -76,6 +77,8 @@ function validPayload({ markers: markerOverrides, ...overrides } = {}) {
     ...overrides,
   };
 }
+
+const OWN_STORAGE = "[ontology-atlas-webview-storage] mode=incognito windows=1";
 
 test("payload contract · the workbench markers accept the rail in every catalogue locale, and no page without it", () => {
   const accepts = (body) => WEBVIEW_WORKBENCH_MARKERS.every((marker) => marker.test(body));
@@ -359,7 +362,7 @@ test("payload contract · a planted fixture the app did not grant is named as th
   const planted = validPayload({
     markers: { verificationFixtureVault: vault, verificationFixtureVaultError: "" },
   });
-  const isolated = "[ontology-atlas-window-verify] state_plugin=disabled";
+  const isolated = `${OWN_STORAGE}\n[ontology-atlas-window-verify] state_plugin=disabled`;
   const check = (grantLines) =>
     validateWebviewVerifyPayload(planted, {
       expectedFixtureVault: vault,
@@ -397,6 +400,14 @@ test("payload contract · measures the WebView size bounds", () => {
   );
 });
 
+test("payload contract · a checked window that keeps no storage of its own fails the run", () => {
+  assert.equal(validateStorageIsolation(OWN_STORAGE), null);
+  for (const stdout of ["", "noise", OWN_STORAGE.replace("windows=1", "windows=0")]) {
+    assert.match(validateStorageIsolation(stdout), /the person's own folder list/);
+    assert.match(validateWebviewVerifyPayload(validPayload(), { launchStdout: stdout }), /the person's own folder list/);
+  }
+});
+
 test("payload contract · window-state plugin isolation is observed, not assumed", () => {
   const disabledLine = "[ontology-atlas-window-verify] state_plugin=disabled";
   const enabledLine = "[ontology-atlas-window-verify] state_plugin=enabled";
@@ -423,19 +434,19 @@ test("payload contract · launch stdout wires the isolation verdict into the pay
   // contract) keep today's verdicts, which the other tests in this file pin.
   assert.equal(
     validateWebviewVerifyPayload(validPayload(), {
-      launchStdout: "[ontology-atlas-window-verify] state_plugin=disabled",
+      launchStdout: `${OWN_STORAGE}\n[ontology-atlas-window-verify] state_plugin=disabled`,
     }),
     null,
   );
   assert.match(
     validateWebviewVerifyPayload(validPayload(), {
-      launchStdout: "[ontology-atlas-window-verify] state_plugin=enabled",
+      launchStdout: `${OWN_STORAGE}\n[ontology-atlas-window-verify] state_plugin=enabled`,
     }),
     /state_plugin=enabled/,
   );
   // An empty capture counts as launched-with-env but unobserved — it must fail.
   assert.match(
-    validateWebviewVerifyPayload(validPayload(), { launchStdout: "" }),
+    validateWebviewVerifyPayload(validPayload(), { launchStdout: OWN_STORAGE }),
     /never reported the window-state plugin marker/,
   );
 });

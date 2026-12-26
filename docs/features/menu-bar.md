@@ -88,6 +88,19 @@ brings the old way back: there closing quits Atlas.
   release to 60 MB, 0.1% of a core and one wakeup a second, the icon's 3.4 MB aside
   ([the budget](../specs/2026-12-25-atlas-at-rest.md)).
 
+## When you log in to the Mac
+
+Atlas opens in the menu bar with no window, so a session that waits shows before you open anything.
+
+- **How it goes on.** The first time an agent or a terminal works in Atlas, Atlas enters itself in macOS's
+  list of what opens at login, once, and a line under the icon says so. macOS shows a notice of its own. It
+  does not where closing the window quits Atlas.
+- **How it goes off.** **Settings › General › Open when you log in**, or System Settings › General › Login
+  Items. Atlas never turns it on again by itself. Turned off in System Settings, it goes on again only there,
+  and the switch in Atlas opens that page.
+- **What runs.** The icon, its menu and the notice of a long wait, as with the window closed. A schedule
+  waits until the window was opened once.
+
 ## Not yet
 
 - A wait's time here and its age on Needs you can differ: that page counts from when it first saw it.

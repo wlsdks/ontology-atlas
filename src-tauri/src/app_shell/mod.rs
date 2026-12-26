@@ -14,6 +14,7 @@ pub(crate) mod deep_link;
 #[cfg(target_os = "macos")]
 pub(crate) mod open_file_limit;
 pub(crate) mod open_in_editor;
+pub(crate) mod opens_with_mac;
 pub(crate) mod own_pages;
 pub(crate) mod projects_folder;
 pub(crate) mod quit;

@@ -27,7 +27,7 @@
   "groupAnswered": "Answered",
   "groupCheck": "Questions to check",
   "groupHarness": "Claude Code memory proposals",
-  "groupAgeAll": "All from the check {age} ago",
+  "groupAgeAll": "All first proposed {age} ago",
   "groupAgeStopped": "Stopped",
   "ago": "{age} ago",
   "stoppedFor": "Stopped {age}",

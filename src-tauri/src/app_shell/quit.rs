@@ -167,6 +167,8 @@ pub(crate) fn quit_words_held<R: tauri::Runtime>(
     closed_window: Said,
 ) {
     quit.standing().holds_words = held;
+    #[cfg(target_os = "macos")]
+    super::opens_with_mac::hears_of_work(&app, closed_window.kept());
     super::closed_window::page_said(&app, closed_window);
 }
 

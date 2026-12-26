@@ -9,6 +9,7 @@ import { TEXT_SIZES, useTextSize, writeTextSize } from '@/shared/lib/preferences
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { GlyphSetPicker } from '../pane-settings/appearance-pickers';
+import { OpensWithMacRow } from '../pane-settings/OpensWithMacRow';
 import {
   SegmentSwitch,
   SettingsGroup,
@@ -77,6 +78,7 @@ export function ScreenPane({
           }
         />
       ) : null}
+      {desktop && staysAfterClosing() ? <OpensWithMacRow /> : null}
       <SettingsRow
         settingId="view-mode"
         label={t('viewModeLabel')}

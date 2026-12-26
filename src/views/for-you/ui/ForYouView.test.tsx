@@ -30,8 +30,9 @@ afterEach(async () => {
   toast.dismiss();
 });
 
-const DAY = 86_400_000;
-const NOW = 30 * DAY + 12 * 3_600_000;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const NOW = 30 * DAY + 12 * HOUR;
 
 /** Improve's proposal payload, field for field (`tauri-harness-improve.ts`). */
 function proposal(kind: HarnessImproveProposal['kind'], problem: Partial<HarnessImproveProposal['problem']>, overrides: Partial<HarnessImproveProposal> = {}): HarnessImproveProposal {
@@ -187,17 +188,22 @@ describe('For you', () => {
     ]);
     const subs = shownRows().map((row) => row.querySelector('[data-row-title]')?.nextElementSibling?.textContent);
     expect(subs).toEqual(['4 of 12 sessions grew too long', 'Waited by checking 38 times', 'Up to 4 heavy commands ran at once']);
-    // One check found all three, so the group line carries the age and the rows carry none.
     expect(screen.queryAllByTestId('for-you-age')).toEqual([]);
-    expect(screen.getByTestId('for-you-group-age')).toHaveTextContent('All from the check 7 days ago');
+    expect(screen.getByTestId('for-you-group-age')).toHaveTextContent('All first proposed 7 days ago');
     expect(within(screen.getByTestId('for-you-group-harness')).getByRole('heading', { level: 2 })).toHaveTextContent(`${enMessages.forYou.groupHarness}3`);
     expect(screen.getByTestId('for-you-head')).toHaveTextContent('3 memory proposals waiting · the oldest from 7 days ago');
   });
 
-  it('gives each proposal its own age when they came from checks on different days', () => {
+  it('gives each proposal its own age when they were first proposed on different days', () => {
     renderView({ ...calm, harness: { status: 'ready', rows: [longSession, { ...waitTurns, triggerAtMs: NOW - 2 * DAY }] } });
     expect(screen.queryByTestId('for-you-group-age')).toBeNull();
     expect(screen.getAllByTestId('for-you-age').map((age) => age.textContent)).toEqual(['7 days', '2 days']);
+  });
+
+  it('gives each proposal its own age when one day first proposed them hours apart', () => {
+    renderView({ ...calm, harness: { status: 'ready', rows: [{ ...longSession, triggerAtMs: NOW - 9 * HOUR }, { ...waitTurns, triggerAtMs: NOW - HOUR }] } });
+    expect(screen.queryByTestId('for-you-group-age')).toBeNull();
+    expect(screen.getAllByTestId('for-you-age').map((age) => age.textContent)).toEqual(['9 hours', '1 hour']);
   });
 
   it("puts a proposal's ask, its note as a new file, what keeping it does and its finding in a sentence on the stage", () => {

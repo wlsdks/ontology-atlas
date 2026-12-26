@@ -1,0 +1,80 @@
+//! What the person chose in the page and Atlas has to know before any page ran, as after a start at login.
+//! The page keeps each choice; it stands here too, as the page last said it.
+
+use std::path::{Path, PathBuf};
+
+use confined_files::{StoredError, StoredRecord, read_stored, replace_stored};
+use serde::{Deserialize, Serialize};
+
+const FORMAT: u32 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Choices {
+    pub(super) ends_with_window: bool,
+    pub(super) tells_of_waits: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+struct Kept {
+    format: u32,
+    #[serde(flatten)]
+    choices: Choices,
+}
+
+fn file_in(app_data: &Path) -> PathBuf {
+    app_data.join("closed-window.json")
+}
+
+fn stored(file: &Path) -> Result<StoredRecord<Kept>, StoredError> {
+    let read = read_stored(file, "format", FORMAT, |bytes| {
+        serde_json::from_slice(bytes)
+    });
+    read.map_err(StoredError::from)
+}
+
+/// `None` where no page ever said them, and where the file says nothing this build can read.
+pub(super) fn kept(app_data: &Path) -> Option<Choices> {
+    Some(stored(&file_in(app_data)).ok()?.own()?.choices)
+}
+
+pub(super) fn keep(app_data: &Path, choices: Choices) -> Result<(), StoredError> {
+    if kept(app_data) == Some(choices) {
+        return Ok(());
+    }
+    let file = file_in(app_data);
+    let format = FORMAT;
+    let mut record = stored(&file)?.with(Kept { format, choices })?;
+    let text = serde_json::to_vec(&*record).map_err(std::io::Error::from)?;
+    replace_stored(&file, &mut record, &text).map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_the_page_said_last_is_known_to_the_next_start() {
+        let app_data = tempfile::tempdir().unwrap();
+        assert_eq!(kept(app_data.path()), None, "no page said anything yet");
+        for tells_of_waits in [true, false, true] {
+            let choices = Choices {
+                ends_with_window: !tells_of_waits,
+                tells_of_waits,
+            };
+            keep(app_data.path(), choices).unwrap();
+            assert_eq!(kept(app_data.path()), Some(choices));
+        }
+    }
+
+    #[test]
+    fn a_newer_closed_window_file_is_kept_as_it_is() {
+        let app_data = tempfile::tempdir().unwrap();
+        let newer = r#"{"format":2,"tellsOfWaits":"at night"}"#;
+        std::fs::write(file_in(app_data.path()), newer).unwrap();
+        assert_eq!(kept(app_data.path()), None);
+        assert!(keep(app_data.path(), Choices::default()).is_err());
+        let after = std::fs::read_to_string(file_in(app_data.path())).unwrap();
+        assert_eq!(after, newer);
+    }
+}

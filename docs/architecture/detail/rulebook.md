@@ -18,7 +18,7 @@ with its reasons and what holds it; it is indexed here once, and its sentence is
 This file is written and kept by hand, and checked as section 5 says. The counts below are computed
 from its rows:
 
-278 rows: 151 enforced, 6 ratcheted, 58 planned, 17 review, 46 withdrawn
+281 rows: 151 enforced, 6 ratcheted, 61 planned, 17 review, 46 withdrawn
 
 | Area | enforced | ratcheted | planned | review | withdrawn | All |
 |---|---|---|---|---|---|---|
@@ -42,7 +42,7 @@ from its rows:
 | FACT | 4 | 0 | 1 | 0 | 6 | 11 |
 | EVT | 2 | 0 | 1 | 1 | 6 | 10 |
 | PROC | 1 | 0 | 10 | 0 | 1 | 12 |
-| TURN | 11 | 0 | 4 | 0 | 0 | 15 |
+| TURN | 11 | 0 | 7 | 0 | 0 | 18 |
 | BOT | 0 | 0 | 13 | 0 | 0 | 13 |
 | invariant | 12 | 0 | 3 | 0 | 2 | 17 |
 | concurrency | 5 | 0 | 0 | 1 | 0 | 6 |
@@ -407,6 +407,9 @@ commit.
 | R-TURN-14 | [turn-engine.md 2.3.2](../turn-engine.md) | suite: one case per row of 2.3.2's table, each with a live holder of every kind it names | "[R-TURN-14] an open turn still writes without asking: tell every live conversation" | enforced for Ask before every write in every open turn (`src-tauri/crates/agent-hosting/src/acp/conversations/tests.rs`); planned, S17 (places, End, connectors), S22 (bots) | new |
 | R-TURN-15 | [turn-engine.md 2.3.2](../turn-engine.md) | type: a writer of a removable file takes a `Listed` proof the unlisting act withdraws first; suite: unlist during a turn, then the turn writes | "[R-TURN-15] the line of hosted agent `a1` was written after its folder was unlisted: write nothing for a removed place" | planned, S17 | new |
 | R-TURN-13 | [turn-engine.md 2.3.1](../turn-engine.md) | type: the answer line's writer takes the `JudgedAllow` and the mandate's current revision; suite: narrow between verify and do | "[R-TURN-13] an answer judged under a wider mandate was written: have it judged again" | enforced (`turn-engine/src/actor/tests/taken_back.rs`) | new |
+| R-TURN-16 | [turn-engine.md 2.2](../turn-engine.md) | suite: every script said twice and the 53 recordings attached at each place; `stands_on` of `agent-talk` is empty | "[R-TURN-16] a word said twice changed a row: say what is so now, by its name" | planned, S49 | new |
+| R-TURN-17 | [turn-engine.md 2.2](../turn-engine.md) | type (`LastWords`, `RunsOn`); suite: each script with one hook removed | "[R-TURN-17] a lost hook gave `finished`: show that it was not heard" | planned, S49 | new |
+| R-TURN-18 | [turn-engine.md 2.2](../turn-engine.md) | type (the order takes `Noted`); suite: a full disk | "[R-TURN-18] a leave left before its line was on the disk: write the line first" | planned, S49 | new |
 
 ### Bots ([bot.md](../bot.md))
 
