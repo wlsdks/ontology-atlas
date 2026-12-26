@@ -34,7 +34,7 @@ export function useSlashMenu({
     const onDown = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (slashMenuRef.current?.contains(target ?? null)) return;
-      if (target?.closest?.('[data-acp-composer]')) return;
+      if (target?.closest?.('[data-message-box]')) return;
       setSlashDismissed(true);
     };
     document.addEventListener('mousedown', onDown);

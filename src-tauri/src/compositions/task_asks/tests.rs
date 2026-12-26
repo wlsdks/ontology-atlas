@@ -18,17 +18,16 @@ use act_door::{
     Became, Catalogue, CatalogueBuilder, Cleared, Dispatched, Door, OfferOf, Performs, Record,
 };
 use agent_accounts::Accounts;
-use atlas_contract::Budget;
+use atlas_contract::{Act, Budget};
 use serde_json::{Value, json};
-use started_work::{BaseLine, OwnStatusLine, Settings, Size, StartedWork};
-use terminal_host::{SignIns, Terminals};
+use started_work::{BaseLine, OwnMessage, OwnStatusLine, Settings, Size, StartedWork};
+use terminal_host::{CLAUDE_WITH_A_LINE, SignIns, Terminals};
+use turn_engine::{Hears, TalkStanding};
 use uuid::Uuid;
 
-use super::operations::{
-    TaskAsk, TaskAskAnswer, TaskAskAnswerFailure, TaskAskAnswerInput, TaskAskAnswerSeen,
-    TaskAskAnswerTarget,
-};
+use super::operations::{TalkSend, TalkStop, TaskAsk, TaskAskAnswer};
 use super::reads::Reads;
+use super::talks::InTask;
 use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
@@ -116,6 +115,46 @@ impl Desk {
 
     /// The task's agent has each of `reports` told.
     pub(crate) fn reporting(reports: &[Value]) -> Self {
+        let desk = Self::running(STAND_IN, reports);
+        let asks = reports.iter();
+        let asks = asks.filter(|report| report["hook_event_name"] == "PermissionRequest");
+        let asks = asks.count();
+        until("each request", || desk.asks().len() == asks);
+        desk
+    }
+
+    /// The task's agent takes messages, was heard and rests.
+    pub(crate) fn with_a_line() -> Self {
+        let desk = Self::running(CLAUDE_WITH_A_LINE, &[]);
+        desk.agent_did("starts");
+        let terminal = InTask::new(Uuid::parse_str(TASK).unwrap(), &desk.terminal());
+        let hears = || {
+            desk.reads
+                .talks
+                .of(&terminal, |talk| Some(talk.view().hears))
+        };
+        until("a word", || hears() == Some(Hears::Yes));
+        desk
+    }
+
+    /// Has the agent that takes messages do `word`, and waits until it did.
+    pub(crate) fn agent_does(&self, word: &str) {
+        let home = self.root.join("home");
+        fs::write(home.join("doing"), word).unwrap();
+        fs::rename(home.join("doing"), home.join("does")).unwrap();
+        self.agent_did(word);
+    }
+
+    fn agent_did(&self, word: &str) {
+        let did = self.root.join("home/did");
+        until(word, || {
+            let did = fs::read_to_string(&did).unwrap_or_default();
+            did.lines().any(|line| line == word)
+        });
+        thread::sleep(Duration::from_millis(100));
+    }
+
+    fn running(claude_code: &str, reports: &[Value]) -> Self {
         let root = TestFolder::canonical("task-asks");
         let home = root.join("home");
         let kept = home.join("started-work");
@@ -124,7 +163,7 @@ impl Desk {
         fs::write(home.join(".zshrc"), "PATH=$HOME/bin:/usr/bin:/bin\n").unwrap();
         std::os::unix::fs::symlink("/usr/bin/perl", home.join("bin/node")).unwrap();
         let claude = home.join("bin/claude");
-        fs::write(&claude, STAND_IN).unwrap();
+        fs::write(&claude, claude_code).unwrap();
         fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
         let lines = reports.iter().map(|report| {
             let mut report = report.clone();
@@ -155,12 +194,7 @@ impl Desk {
         let size = Size { cols: 80, rows: 24 };
         let id = Uuid::parse_str(TASK).unwrap();
         reads.work.continue_task(id, size).unwrap();
-        let desk = Self { root, host, reads };
-        let asks = reports.iter();
-        let asks = asks.filter(|report| report["hook_event_name"] == "PermissionRequest");
-        let asks = asks.count();
-        until("each request", || desk.asks().len() == asks);
-        desk
+        Self { root, host, reads }
     }
 
     /// Its agent ends, and the person has the task go on with another.
@@ -231,17 +265,19 @@ impl Desk {
         let turns = act_door::Turns::shared_with_nobody();
         let mut acts = CatalogueBuilder::with_door(Door::with_log_in(self.log(), turns));
         acts.act::<TaskAskAnswer>(self.reads.clone());
+        acts.act::<TalkSend>(self.reads.clone());
+        acts.act::<TalkStop>(self.reads.clone());
         acts.build().unwrap()
     }
 }
 
-/// Asks the act, and says what it answered or the code of its refusal.
-pub(crate) fn asked(acts: &Catalogue, asked: &Value) -> Result<Value, &'static str> {
+/// Asks the act `name`, and says what it answered or the code of its refusal.
+fn asked_of(acts: &Catalogue, name: &str, asked: &Value) -> Result<Value, &'static str> {
     let pool = tokio::runtime::Builder::new_multi_thread()
         .enable_time()
         .build()
         .unwrap();
-    let pending = match acts.dispatch(&MINT.caller(), "task_ask_answer", asked) {
+    let pending = match acts.dispatch(&MINT.caller(), name, asked) {
         Err(failure) => return Err(failure.code()),
         Ok(Dispatched::Pending(offer)) => offer,
         Ok(Dispatched::Acting(press)) => press.telling(Box::new(|_| {})),
@@ -253,6 +289,16 @@ pub(crate) fn asked(acts: &Catalogue, asked: &Value) -> Result<Value, &'static s
     Ok(serde_json::from_str(&answer.into_string()).unwrap())
 }
 
+pub(crate) fn asked(acts: &Catalogue, asked: &Value) -> Result<Value, &'static str> {
+    asked_of(acts, "task_ask_answer", asked)
+}
+
+/// Offers the act `name` and presses it. How each target ended, or the code of the offer's refusal.
+pub(crate) fn act(acts: &Catalogue, name: &str, input: &Value) -> Result<Value, &'static str> {
+    let offered = asked_of(acts, name, &json!({ "ask": "offer", "input": input }))?;
+    asked_of(acts, name, &json!({ "ask": "press", "id": offered["id"] }))
+}
+
 pub(crate) fn offer(acts: &Catalogue, ask: &str, answer: &Value) -> Result<Value, &'static str> {
     asked(
         acts,
@@ -262,7 +308,10 @@ pub(crate) fn offer(acts: &Catalogue, ask: &str, answer: &Value) -> Result<Value
 
 /// How the one target ended: `done`, or the code of why it did not.
 pub(crate) fn press(acts: &Catalogue, offer: &Value) -> String {
-    let told = asked(acts, &json!({ "ask": "press", "id": offer["id"] })).unwrap();
+    one(&asked(acts, &json!({ "ask": "press", "id": offer["id"] })).unwrap())
+}
+
+pub(crate) fn one(told: &Value) -> String {
     let ended = [&told[0]["failure"]["code"], &told[0]["kind"]];
     ended
         .into_iter()
@@ -271,38 +320,38 @@ pub(crate) fn press(acts: &Catalogue, offer: &Value) -> String {
         .to_owned()
 }
 
-/// The act, which waits until Claude Code's hook has handed the answer on, so what became of it can be seen.
+/// The act, which waits until what it did is seen at the stand-in.
 struct UntilItArrived(Reads, PathBuf);
 
-impl Performs<TaskAskAnswer> for UntilItArrived {
-    type Target = TaskAskAnswerTarget;
-    type Seen = TaskAskAnswerSeen;
+impl<A: Act> Performs<A> for UntilItArrived
+where
+    Reads: Performs<A>,
+{
+    type Target = <Reads as Performs<A>>::Target;
+    type Seen = <Reads as Performs<A>>::Seen;
 
-    fn offer(&self, input: TaskAskAnswerInput, budget: &Budget) -> OfferOf<TaskAskAnswer, Self> {
-        let offered = Performs::<TaskAskAnswer>::offer(&self.0, input, budget)?;
+    fn offer(&self, input: A::Input, budget: &Budget) -> OfferOf<A, Self> {
+        let offered = Performs::<A>::offer(&self.0, input, budget)?;
         Ok(act_door::Offered {
             shown: offered.shown,
             targets: offered.targets,
         })
     }
 
-    fn look(
-        &self,
-        target: &TaskAskAnswerTarget,
-    ) -> Result<TaskAskAnswerSeen, TaskAskAnswerFailure> {
-        Performs::<TaskAskAnswer>::look(&self.0, target)
+    fn look(&self, target: &Self::Target) -> Result<Self::Seen, A::Failure> {
+        Performs::<A>::look(&self.0, target)
     }
 
-    fn recorded(target: &TaskAskAnswerTarget, seen: &TaskAskAnswerSeen) -> Record {
-        <Reads as Performs<TaskAskAnswer>>::recorded(target, seen)
+    fn recorded(target: &Self::Target, seen: &Self::Seen) -> Record {
+        <Reads as Performs<A>>::recorded(target, seen)
     }
 
     fn perform(
         &self,
-        cleared: Cleared<'_, TaskAskAnswerTarget, TaskAskAnswerSeen>,
-    ) -> Became<(), TaskAskAnswerFailure> {
-        let became = Performs::<TaskAskAnswer>::perform(&self.0, cleared);
-        until("the answer", || self.1.exists());
+        cleared: Cleared<'_, Self::Target, Self::Seen>,
+    ) -> Became<A::Did, A::Failure> {
+        let became = Performs::<A>::perform(&self.0, cleared);
+        until("what it did", || self.1.exists());
         became
     }
 }
@@ -315,6 +364,43 @@ pub(crate) fn ask_answer_scene(door: Door) -> Scene {
     Scene {
         catalogue,
         input: json!({ "ask": desk.id_of("one"), "answer": { "kind": "allow-once" } }),
+        flips,
+        keeps: Box::new(desk),
+    }
+}
+
+/// The stand-in writes the file `entered` as it takes a message.
+pub(crate) fn talk_send_scene(door: Door) -> Scene {
+    let desk = Desk::with_a_line();
+    let flips = desk.root.join("home/entered");
+    let input = json!({
+        "terminal": desk.terminal(), "id": Uuid::new_v4().to_string(), "text": "one",
+    });
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<TalkSend>(UntilItArrived(desk.reads.clone(), flips.clone()));
+    Scene {
+        catalogue,
+        input,
+        flips,
+        keeps: Box::new(desk),
+    }
+}
+
+/// And `escaped` as it is stopped.
+pub(crate) fn talk_stop_scene(door: Door) -> Scene {
+    let desk = Desk::with_a_line();
+    let message = OwnMessage::new(Uuid::new_v4(), "WORKS").unwrap();
+    let terminal = desk.terminal();
+    desk.reads.work.send(&terminal, &message).unwrap();
+    let of = InTask::new(Uuid::parse_str(TASK).unwrap(), &terminal);
+    let stands = || desk.reads.talks.of(&of, |talk| Some(talk.view().stands));
+    until("work", || stands() == Some(TalkStanding::Works));
+    let flips = desk.root.join("home/escaped");
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<TalkStop>(UntilItArrived(desk.reads.clone(), flips.clone()));
+    Scene {
+        catalogue,
+        input: json!({ "terminal": terminal }),
         flips,
         keeps: Box::new(desk),
     }

@@ -126,7 +126,7 @@ a slice moves it here.
 | State | Slices | Rules still owed |
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
-| built in part | S49 (S49a built, S49b not) | |
+| built in part | S49 (S49a built, S49b built, its walk in the built app open) | |
 | not started | S50, S52, S18 | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
@@ -939,6 +939,11 @@ pass the door (S10).
 
 ## Revisions
 
+- 2026-12-26: the Rust half of S49b is built: `talk_send` and `talk_stop`, named by their terminal, the state of a message
+  in the conversation, and how every agent stands in the stream of all questions. Enter is pressed only where the whole
+  message is seen in the input line; `vt100` (MIT) draws the held output into a screen for that, while a message is on its
+  way and at no other time. The reader knows a drawing that was made up here: whether it is the real one is not proven
+  until a person records a terminal. The page's half, the box and the switch, is still owed.
 - 2026-12-26: S16, S17, S42 to S48 and S51 are dropped, and what S16 and S17 built is deleted, with the crate
   `agent-protocol`. The owner decided that the agent protocol leaves Atlas for every program, Codex included, and that no
   switch and no second path stays. The switch had been on for no program, so no person sees a difference. The entry

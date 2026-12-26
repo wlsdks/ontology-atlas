@@ -1,4 +1,4 @@
-import type { GivenAnswer, TaskAsk, TaskAsksItem, TaskAsksSnapshot } from '@/shared/contract/task-asks';
+import type { AgentStanding, GivenAnswer, TaskAsk, TaskAsksItem, TaskAsksSnapshot } from '@/shared/contract/task-asks';
 
 /** What a person has written or picked for one request. It stays through leaving the screen. */
 export interface Draft {
@@ -32,6 +32,8 @@ export type Sending = 'done' | 'gone' | 'failed' | 'unknown';
 export interface TaskAsksState {
   /** The one that came first, first. */
   asks: readonly TaskAsk[];
+  /** By terminal, how each agent stands that can be heard. */
+  standings: Readonly<Record<string, AgentStanding>>;
   /** The answer on its way, that the last one did not go through, or that nobody can tell. */
   presses: Readonly<Record<string, GivenAnswer['kind'] | 'failed' | 'unknown'>>;
   drafts: Readonly<Record<string, Draft>>;
@@ -59,7 +61,7 @@ const saidOf = (answer: GivenAnswer): Said => (answer.kind === 'allow-once' ? 'a
 
 /** The requests of every task's agent, and what the person does with them. One for the page. */
 export function createTaskAsks({ read, send }: TaskAsksParts) {
-  let state: TaskAsksState = { asks: [], presses: {}, drafts: {}, folded: {}, shown: {}, outcomes: {}, unsent: {} };
+  let state: TaskAsksState = { asks: [], standings: {}, presses: {}, drafts: {}, folded: {}, shown: {}, outcomes: {}, unsent: {} };
   const listeners = new Set<() => void>();
   /** Left Rust's list while the answer from here was still under way. */
   const left = new Set<string>();
@@ -97,12 +99,18 @@ export function createTaskAsks({ read, send }: TaskAsksParts) {
     if (!state.asks.some(({ id }) => id === ask.id)) set({ asks: [...state.asks, ask], outcomes: without(state.outcomes, ask.task) });
   };
   const open = () => read({
-    onSnapshot: ({ asks }) => {
+    onSnapshot: ({ asks, standings }) => {
+      set({ standings: Object.fromEntries(standings.map((standing) => [standing.terminal, standing])) });
       for (const { id } of state.asks) if (!asks.some((ask) => ask.id === id)) went(id);
       asks.forEach(came);
     },
-    onItem: (item) => (item.kind === 'came' ? came(item.ask) : went(item.id)),
-    onFailed: () => set({ asks: [] }),
+    onItem: (item) => {
+      if (item.kind === 'came') came(item.ask);
+      else if (item.kind === 'went') went(item.id);
+      else if (item.kind === 'stands') set({ standings: { ...state.standings, [item.standing.terminal]: item.standing } });
+      else set({ standings: without(state.standings, item.terminal) });
+    },
+    onFailed: () => set({ asks: [], standings: {} }),
   });
 
   return {

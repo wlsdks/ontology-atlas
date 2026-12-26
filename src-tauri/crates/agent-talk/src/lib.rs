@@ -9,6 +9,7 @@
 
 mod order;
 mod said;
+mod sending;
 mod step;
 mod wanted;
 
@@ -17,5 +18,6 @@ pub use said::{
     AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, Heard, ItemKey, LastWords, Part, PartPlace,
     RightToAnswer, RunsOn, Said, SaidAt, StepDetail, StepState, WhyMissed, Written,
 };
+pub use sending::{Sending, WhyNotEntered};
 pub use step::{Brief, Does, HelperAgent, LineCount, Step};
 pub use wanted::{AskedOption, AskedQuestion, Field, Wanted};

@@ -3,7 +3,7 @@ use std::path::Path;
 
 use agent_talk::Order;
 
-use crate::{Arrived, Listed, Opening, Page, Refusal, Size};
+use crate::{Arrived, Listed, NotTyped, Opening, OwnMessage, Page, Refusal, Sent, Size};
 
 /// The terminals of a system Atlas runs none on.
 #[derive(Clone, Default)]
@@ -33,6 +33,14 @@ impl Terminals {
 
     pub fn write(&self, _id: &str, _text: &str) -> Result<(), Refusal> {
         Err(Refusal::NotSupportedHere)
+    }
+
+    pub fn send(&self, _id: &str, _message: &OwnMessage) -> Result<Sent, NotTyped> {
+        Err(NotTyped::Gone)
+    }
+
+    pub fn stop(&self, _id: &str) -> Result<(), NotTyped> {
+        Err(NotTyped::Gone)
     }
 
     pub fn resize(&self, _id: &str, _size: Size) -> Result<(), Refusal> {

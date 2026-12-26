@@ -19,7 +19,7 @@ use tokio::runtime::{Builder, Runtime};
 use crate::acp::session::AcpSessions;
 use crate::compositions::projects_folder::operations::change_scene;
 #[cfg(target_os = "macos")]
-use crate::compositions::task_asks::tests::ask_answer_scene;
+use crate::compositions::task_asks::tests::{ask_answer_scene, talk_send_scene, talk_stop_scene};
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 #[cfg(target_os = "macos")]
@@ -50,6 +50,10 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("fix_worktree_delete", deletion_scene),
     ("projects_folder_change", change_scene),
     ("server_stop", stop_scene),
+    #[cfg(target_os = "macos")]
+    ("talk_send", talk_send_scene),
+    #[cfg(target_os = "macos")]
+    ("talk_stop", talk_stop_scene),
     #[cfg(target_os = "macos")]
     ("task_ask_answer", ask_answer_scene),
     ("work_status_cleanup", removal_scene),
@@ -85,8 +89,8 @@ fn deletion_scene(door: Door) -> Scene {
 /// Offered on a Mac's own disk alone, so no other system has a scene to crash. Their lines name no
 /// folder of the person's.
 const OF_THE_DISK: [&str; 2] = ["build_output_clear", "build_output_rule_set"];
-/// Atlas hosts terminals on a Mac alone. Its line says nothing of what was asked.
-const OF_A_TERMINAL: &str = "task_ask_answer";
+/// Tried on a Mac alone. Their lines say nothing of what was asked or sent.
+const OF_A_TERMINAL: [&str; 3] = ["talk_send", "talk_stop", "task_ask_answer"];
 
 const ACT: &str = "ATLAS_CRASH_ACT";
 const FOLDER: &str = "ATLAS_CRASH_FOLDER";
@@ -271,7 +275,7 @@ fn crashed(act: &str, at: usize) -> (bool, Left) {
             let this = (&json!(act), &json!(pressed.request), &json!(0));
             assert_eq!(named, this, "[T21] at {at}");
             let says_on_what = one["on"].is_string();
-            let is_unnamed = OF_THE_DISK.contains(&act) || act == OF_A_TERMINAL;
+            let is_unnamed = OF_THE_DISK.contains(&act) || OF_A_TERMINAL.contains(&act);
             assert_eq!(says_on_what, !is_unnamed, "[T21] {one}");
             if has_happened {
                 Left::CutOffAfter
@@ -299,7 +303,7 @@ fn every_act_tells_the_truth_after_a_crash_at_each_step() {
     let mut registered = NextAtlas::over(folder.to_path_buf()).acts();
     if !cfg!(target_os = "macos") {
         assert!(OF_THE_DISK.iter().all(|act| registered.remove(act)));
-        assert!(registered.remove(OF_A_TERMINAL));
+        assert!(OF_A_TERMINAL.iter().all(|act| registered.remove(act)));
     }
     let with_scene: BTreeSet<_> = SCENES.iter().map(|(act, _)| *act).collect();
     assert_eq!(

@@ -33,7 +33,7 @@ function Stage({ goesOn = false, isFileOpen = false, onShift }: { goesOn?: boole
   return <TaskAnswer view={view} terminal={terminal} focusBelow={focus} titleRef={titleRef} onShift={onShift} />;
 }
 const show = (props: Parameters<typeof Stage>[0] = {}) => render(<IntlProvider locale="en" messages={en}><Stage {...props} /></IntlProvider>);
-const asked = (...asks: TaskAsk[]) => act(() => rust.reader!.onSnapshot({ asks }));
+const asked = (...asks: TaskAsk[]) => act(() => rust.reader!.onSnapshot({ asks, standings: [] }));
 const went = (id: string) => act(() => rust.reader!.onItem({ kind: 'went', id }));
 /** A press by a hand, once the buttons have stood long enough to be read. */
 const press = async (testId: string) => {

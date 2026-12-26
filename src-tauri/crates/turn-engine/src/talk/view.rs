@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use agent_talk::{Brief, Ended, HelperAgent, ItemKey, Step, StepState, Wanted, Written};
+use agent_talk::{
+    Brief, Ended, HelperAgent, ItemKey, Step, StepState, Wanted, WhyNotEntered, Written,
+};
 use atlas_contract::{Count, Moment, wire};
 
 use crate::limits::{LINE_BYTES_AT_ONCE, LINES_AT_ONCE, TALK_TURNS};
@@ -24,6 +26,44 @@ pub struct TalkView {
     pub lines: Vec<TalkLine>,
     /// The question that came first, first.
     pub asks: Vec<OpenAsk>,
+    /// The newest message that was sent from Atlas.
+    pub sending: Option<SentMessage>,
+    /// Where the open turn was to stop.
+    pub stopping: Option<StopState>,
+}
+
+#[wire(output)]
+#[derive(Clone, PartialEq, Eq)]
+pub struct SentMessage {
+    /// As its sender named it.
+    pub id: ItemKey,
+    /// Empty once it is sent, as a line has it then.
+    pub text: String,
+    pub state: SentState,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SentState {
+    Typing,
+    /// Return was pressed behind it, and the agent has not said it back yet.
+    Entered,
+    /// The agent said it back: a line of the conversation has it.
+    Sent,
+    /// It may stand in the agent's input line still. The message goes from the view once it does not.
+    NotEntered {
+        why: WhyNotEntered,
+    },
+    /// It was entered, and nothing tells whether the agent has it.
+    NotTold,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopState {
+    Asked,
+    /// Nothing tells whether the agent heard it.
+    NotTold,
 }
 
 /// How long ago it was heard says nothing: an agent may think for minutes without a word.
@@ -220,6 +260,15 @@ pub enum TalkChange {
         last_heard_at: Option<Moment>,
     },
     HasUnheardPast,
+    Sending {
+        message: Option<SentMessage>,
+    },
+    SendingBecame {
+        state: SentState,
+    },
+    Stopping {
+        stopping: Option<StopState>,
+    },
 }
 
 impl TalkView {
@@ -234,6 +283,8 @@ impl TalkView {
             earlier: Count::default(),
             lines: Vec::new(),
             asks: Vec::new(),
+            sending: None,
+            stopping: None,
         }
     }
 
@@ -292,6 +343,16 @@ impl TalkView {
                 last_heard_at,
             } => (self.hears, self.last_heard_at) = (hears, last_heard_at),
             TalkChange::HasUnheardPast => self.has_unheard_past = true,
+            TalkChange::Sending { message } => self.sending = message,
+            TalkChange::SendingBecame { state } => {
+                if let Some(sent) = &mut self.sending {
+                    sent.state = state;
+                    if state == SentState::Sent {
+                        sent.text = String::new();
+                    }
+                }
+            }
+            TalkChange::Stopping { stopping } => self.stopping = stopping,
         }
     }
 

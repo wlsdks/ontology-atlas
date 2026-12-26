@@ -51,7 +51,7 @@ function Edit({ before, after }: { before: string; after: string }) {
   const t = useTranslations('workStatus.startWork.file');
   const lines = useMemo(() => proposedLines({ before, after }), [before, after]);
   const labels = useMemo(() => ({ added: t('added'), removed: t('removed') }), [t]);
-  return <div className="-mx-4.5 [--git-code-gutter:2.25rem]"><ChangedLines lines={lines} labels={labels} columns={COLUMNS} besideTerminal /></div>;
+  return <div className="-mx-[var(--card-pad)] [--git-code-gutter:2.25rem]"><ChangedLines lines={lines} labels={labels} columns={COLUMNS} besideTerminal /></div>;
 }
 
 function Fields({ fields, below = false }: { fields: readonly Field[]; below?: boolean }) {

@@ -17,7 +17,6 @@ import type { UnsentWords } from '../model/stray-words';
 import { useCommandLeft } from '../model/use-command-left';
 import { useLeaveConversation } from '../model/use-leave-conversation';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
-import { badgeClass } from '@/shared/ui/badge-class';
 import { Surface } from '@/shared/ui';
 
 import { useTaskMeaningReview } from '../model/use-task-meaning-review';
@@ -48,6 +47,7 @@ import { isAllowOnceDisabled } from './chat-panel/permission/allow-once-gate';
 import { PresentationSurface } from './chat-panel/PresentationSurface';
 import { TranscriptOffers } from './chat-panel/transcript-pane/TranscriptOffers';
 import { ChatTranscriptPane, chatTranscriptMask } from '@/shared/ui/agent-dock/chat-transcript-pane';
+import { ComposerHint } from '@/shared/ui/agent-dock/chat-composer';
 import { CHAT_COMPOSER_CARD_CLASS } from '@/shared/ui/agent-dock/chat-composer-card';
 import { WordsAside } from '@/shared/ui/agent-dock/words-aside';
 import { AgentConnectionIdentity } from '@/shared/ui/agent-dock/agent-connection-identity';
@@ -63,7 +63,7 @@ import { groupRunConversations, isRunRequestText, requestWithoutCount, useReques
 import { formatDate } from '@/shared/lib/locale-text/format-date';
 import type { AcpChatPanelProps, AcpTurnRequest, HeldRequest } from './chat-panel/chat-panel-props';
 import { useHistoryMenu, useSlashMenu } from './chat-panel/composer/use-composer-menus';
-import { useComposerSizing } from './chat-panel/composer/use-composer-sizing';
+import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
 import { planSubmit } from './chat-panel/composer/outgoing-request';
 import { toolPickerOptions, toolPickerValueOf } from './chat-panel/composer/tool-picker';
 import { useHeldRequest } from './chat-panel/composer/use-held-request';
@@ -1011,16 +1011,7 @@ export function AcpChatPanelBody({
         className={CHAT_COMPOSER_CARD_CLASS}
       >
         {composerFocused && draft.length === 0 ? (
-          <span
-            data-testid="acp-chat-hint"
-            className={badgeClass({
-              shape: 'micro',
-              className:
-                'pointer-events-none absolute right-3 top-3 bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-quaternary)]',
-            })}
-          >
-            {t(busy ? 'composerWaits' : 'composerHint')}
-          </span>
+          <ComposerHint testId="acp-chat-hint">{t(busy ? 'composerWaits' : 'composerHint')}</ComposerHint>
         ) : null}
         {composerFocused && busy && draft.trim().length > 0 ? (
           <p role="status" data-testid="acp-chat-send-waits" className="text-caption text-[color:var(--color-text-tertiary)]">{t('composerWaits')}</p>

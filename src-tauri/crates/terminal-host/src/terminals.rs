@@ -15,13 +15,13 @@ use crate::agent_marks::AgentMarks;
 use crate::beside_shell::{BeforeTheFirstLine, runs_beside_the_shell};
 use crate::carrier::{After, Carried, carry};
 use crate::claude_line::{account_variables, claude_line};
-use crate::control_sequences::is_of_the_person;
 use crate::end_rule::{Ending, Root, terminate};
 use crate::environment::environment;
 use crate::flow::Life;
 use crate::hand_over::{HandedOver, clear_left};
 use crate::pseudo_terminal::{AtlasSide, Start, start};
-use crate::talk::{HookDesk, HookDoor, OfWhat};
+use crate::sending::{NotTyped, OwnMessage, Sent};
+use crate::talk::{Hand, HookDesk, HookDoor, Look, OfWhat};
 use crate::work_folder::WorkFolder;
 use crate::{
     Agent, Arrived, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State,
@@ -82,6 +82,14 @@ impl Terminal {
 
     fn hooks(&self) -> Option<&HookDoor> {
         self.handed_over.as_ref()?.hooks()
+    }
+
+    const fn hand(&self) -> Hand<'_> {
+        Hand {
+            carried: &self.carried,
+            terminal: &self.side,
+            size: &self.size,
+        }
     }
 
     /// A Claude Code that was killed reports no end, and leaves its hook waiting.
@@ -303,12 +311,31 @@ impl Terminals {
     pub fn write(&self, id: &str, text: &str) -> Result<(), Refusal> {
         let terminal = self.find(id)?;
         terminal.note_a_first_line(text);
-        if is_of_the_person(text)
-            && let Some(hooks) = terminal.hooks()
-        {
-            hooks.leave_to_the_terminal();
+        let types = || terminal.carried.change(|flow| flow.type_in(text));
+        match terminal.hooks() {
+            Some(hooks) => hooks.passes(text, types),
+            None => types(),
         }
-        terminal.carried.change(|flow| flow.type_in(text))
+    }
+
+    /// Types `message` into the input line of the terminal's Claude Code and enters it once it is seen to
+    /// stand there. Waits up to two seconds for that, so not for a thread that draws.
+    pub fn send(&self, id: &str, message: &OwnMessage) -> Result<Sent, NotTyped> {
+        let terminal = self.find(id).map_err(|_| NotTyped::Gone)?;
+        let hooks = terminal.hooks().ok_or(NotTyped::NotHeard)?;
+        let later = Arc::downgrade(&terminal);
+        let is_clear = move || {
+            let terminal = later.upgrade();
+            terminal.is_some_and(|one| one.hand().drawn().look() == Look::EmptyLine)
+        };
+        hooks.send(message, &terminal.hand(), Box::new(is_clear))
+    }
+
+    /// Has the terminal's Claude Code stop its turn, by one Escape.
+    pub fn stop(&self, id: &str) -> Result<(), NotTyped> {
+        let terminal = self.find(id).map_err(|_| NotTyped::Gone)?;
+        let hooks = terminal.hooks().ok_or(NotTyped::NotHeard)?;
+        hooks.stop(&terminal.hand())
     }
 
     pub fn resize(&self, id: &str, size: Size) -> Result<(), Refusal> {

@@ -36,7 +36,7 @@ export interface AgentTalk {
   talk: TaskTalk | null;
 }
 
-/** What a heard conversation says of its task's row. A word more in it draws nothing again. */
+/** What the open conversation says of its task's row. A word more in it draws nothing again. */
 export function useRowStanding({ offer, talk }: AgentTalk): RowStanding | null {
   const subscribe = talk?.subscribe ?? NOTHING_TO_HEAR;
   const now = () => (offer === 'both' ? talk?.read().talk : null);

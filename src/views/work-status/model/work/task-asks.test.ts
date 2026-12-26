@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 
-import type { GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
+import type { AgentStanding, GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
 
 import { answeredIn, choiceOf, createTaskAsks, isAnsweredUnseen, isFoldedNow, NO_DRAFT, picking, writingOwn, type Sending, type TaskAsksParts } from './task-asks';
 
@@ -21,7 +21,7 @@ const ids = ({ asks }: ReturnType<typeof begun>) => asks.read().asks.map(({ id }
 
 it('says what was given only once Rust says that it was sent', async () => {
   const at = begun();
-  at.reader().onSnapshot({ asks: [ask('one'), ask('two', 'other')] });
+  at.reader().onSnapshot({ asks: [ask('one'), ask('two', 'other')], standings: [] });
   void at.asks.answer('one', ALLOW);
   void at.asks.answer('one', { kind: 'refuse', reason: '' });
   expect(at.send).toHaveBeenCalledTimes(1);
@@ -35,7 +35,7 @@ it('says what was given only once Rust says that it was sent', async () => {
 
 it.each([['gone', { is: 'elsewhere' }], ['unknown', undefined], ['failed', undefined]] as const)('never claims an answer that left while its press ended as %s', async (became, outcome) => {
   const at = begun();
-  at.reader().onSnapshot({ asks: [ask('one')] });
+  at.reader().onSnapshot({ asks: [ask('one')], standings: [] });
   at.asks.draft('one', { reason: 'why' });
   void at.asks.answer('one', ALLOW);
   at.reader().onItem({ kind: 'went', id: 'one' });
@@ -47,7 +47,7 @@ it.each([['gone', { is: 'elsewhere' }], ['unknown', undefined], ['failed', undef
 
 it('says neither that an answer arrived nor that it did not, where nobody can tell', async () => {
   const at = begun();
-  at.reader().onSnapshot({ asks: [ask('one')] });
+  at.reader().onSnapshot({ asks: [ask('one')], standings: [] });
   void at.asks.answer('one', ALLOW);
   await at.settle('unknown');
   expect(at.asks.read().presses).toEqual({ one: 'unknown' });
@@ -60,7 +60,7 @@ it('says neither that an answer arrived nor that it did not, where nobody can te
 
 it('keeps the request and the words of a press that did not go through, which can be pressed again', async () => {
   const at = begun();
-  at.reader().onSnapshot({ asks: [ask('one')] });
+  at.reader().onSnapshot({ asks: [ask('one')], standings: [] });
   at.asks.draft('one', { reason: 'why' });
   void at.asks.answer('one', { kind: 'refuse', reason: 'why' });
   await at.settle('failed');
@@ -71,13 +71,13 @@ it('keeps the request and the words of a press that did not go through, which ca
 
 it('holds unsent words of a request that left for the terminal, until the person has them', () => {
   const at = begun();
-  at.reader().onSnapshot({ asks: [ask('one')] });
+  at.reader().onSnapshot({ asks: [ask('one')], standings: [] });
   at.asks.draft('one', { reason: 'use the other file' });
   at.stop();
   expect(at.close).toHaveBeenCalled();
   // Another screen, and the request left meanwhile.
   at.asks.subscribe(() => {});
-  at.reader().onSnapshot({ asks: [ask('two')] });
+  at.reader().onSnapshot({ asks: [ask('two')], standings: [] });
   expect(at.asks.read().unsent.task).toMatchObject({ ask: { id: 'one' }, words: 'use the other file' });
   expect(ids(at)).toEqual(['two']);
   at.reader().onItem({ kind: 'went', id: 'two' });
@@ -116,7 +116,7 @@ it('believes the list of Claude Code only some time after it asked', () => {
 it('stands over an open file only for the requests the person had shown', () => {
   const at = begun();
   const isFolded = (isFileOpen: boolean) => isFoldedNow(at.asks.read(), 'task', at.asks.read().asks, isFileOpen);
-  at.reader().onSnapshot({ asks: [ask('one')] });
+  at.reader().onSnapshot({ asks: [ask('one')], standings: [] });
   expect([isFolded(false), isFolded(true)]).toEqual([false, true]);
   at.asks.show('task');
   expect(isFolded(true)).toBe(false);
@@ -128,4 +128,17 @@ it('stands over an open file only for the requests the person had shown', () => 
   expect([isFolded(false), isFolded(true)]).toEqual([false, true]);
   at.asks.fold('task');
   expect(isFolded(false)).toBe(true);
+});
+
+it('holds how each agent that can be heard stands, until it is heard no more', () => {
+  const at = begun();
+  const standing = (terminal: string, stands: AgentStanding['stands']): AgentStanding => ({ task: 'task', terminal, hears: 'yes', stands, turnEndedAt: null });
+  at.reader().onSnapshot({ asks: [], standings: [standing('a', 'works'), standing('b', 'works')] });
+  at.reader().onItem({ kind: 'stands', standing: standing('a', 'asks') });
+  at.reader().onItem({ kind: 'left', terminal: 'b' });
+  expect(at.asks.read().standings).toEqual({ a: standing('a', 'asks') });
+  at.reader().onSnapshot({ asks: [], standings: [standing('c', 'works')] });
+  expect(Object.keys(at.asks.read().standings)).toEqual(['c']);
+  at.reader().onFailed();
+  expect(at.asks.read().standings).toEqual({});
 });
