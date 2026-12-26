@@ -40,7 +40,7 @@ import { askThePerson, type Pressed } from './ask-the-person';
 import { offerShownOf } from './offer-shown';
 import { forPanelOf, latestOf, openTalks, summariesOf, unseenOf } from './past-talks';
 import { canOpenWith, instructionsFor, NEEDS_CLAUDE_CODE, talkProgramOf } from './program-of-talk';
-import { failureOfStep, FIX_COMMANDS_ASK, isPlanStep, noticesOfStep, NOT_KEPT, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
+import { beganAgain, failureOfStep, FIX_COMMANDS_ASK, isPlanStep, noticesOfStep, NOT_KEPT, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
 import type { SessionTalk } from './session-talk';
 import { needsTerminalOf, openFailure } from './standing-of-talk';
 import { createTalkLink, type TalkLink } from './talk-link';
@@ -350,9 +350,9 @@ export function useTalkSession({
         const [limit, keepsAsking] = [limitOfTalk(), investigatesRef.current];
         const isHeld = await wire.hold(at, limit, keepsAsking);
         if (link().terminal() !== at) continue;
-        if (isHeld) [heldLimitRef.current, keptAskingRef.current] = [limit, keepsAsking];
+        if (isHeld === 'now') [heldLimitRef.current, keptAskingRef.current] = [limit, keepsAsking];
         // The stricter one stands meanwhile, and the next message asks again.
-        else if (limit === 'follows') return;
+        else if (isHeld === 'not-held' && limit === 'follows') return;
         else await beginAgainUnder();
       }
     };
@@ -659,7 +659,7 @@ export function useTalkSession({
     if (active?.own && step.is === 'over') {
       const { became } = step;
       link().hold();
-      void Promise.allSettled(detailsRef.current.values()).then(() => {
+      void Promise.allSettled([...detailsRef.current.values(), holdingRef.current]).then(() => {
         if (activeTurnRef.current !== active) return;
         if (became.kind === 'over' && became.stopReason === 'end_turn') endOwnTurn(turnSession);
         else {
@@ -731,8 +731,33 @@ export function useTalkSession({
     const limit = turn ? limitOfMessage(turn.start, turn.readOnly) : 'follows';
     turnLimitRef.current = limit;
     followTurnUndo();
-    const isOpening = link().terminal() === null;
+    let isOpening = link().terminal() === null;
     const isLimited = limit !== 'follows' || limitOfTalk() !== 'follows';
+    if (!isOpening) {
+      const { id } = sent;
+      setTurnMessage(id);
+      const says = said?.kind === 'user' && said.fromPerson ? said.text : null;
+      const became = await wire.send({ terminal: link().terminal()!, id, text, says, limit });
+      if (became.kind === 'refused' || became.kind === 'not-entered') {
+        bookRef.current = withoutSent(bookRef.current, id);
+        setTurnMessage(null);
+        areWordsBackRef.current = became.kind === 'refused';
+        throw new NotSent();
+      }
+      if (became.kind === 'typed-only') setIsTypedOnly(true);
+      if (became.kind === 'needs-new-start') {
+        await endTerminal();
+        if (generationRef.current !== generation) return { stopReason: 'cancelled' };
+        setTurnMessage(null);
+        if (turn?.cancelRequested) {
+          areWordsBackRef.current = true;
+          throw new NotSent('', 'not_started');
+        }
+        updateEvents((rows) => withNotices(rows, null, [beganAgain(id)]));
+        bookRef.current = heldFor(withSent(bookRef.current, sent), sent, null);
+        isOpening = true;
+      }
+    }
     if (isOpening) {
       const abandoned = new AbortController();
       const stopped = new Promise<'stopped'>((resolve) => abandoned.signal.addEventListener('abort', () => resolve('stopped')));
@@ -750,18 +775,6 @@ export function useTalkSession({
         areWordsBackRef.current = true;
         throw new NotSent('', 'not_started');
       }
-    } else {
-      const { id } = sent;
-      setTurnMessage(id);
-      const says = said?.kind === 'user' && said.fromPerson ? said.text : null;
-      const became = await wire.send({ terminal: link().terminal()!, id, text, says, limit });
-      if (became.kind === 'refused' || became.kind === 'not-entered') {
-        bookRef.current = withoutSent(bookRef.current, id);
-        setTurnMessage(null);
-        areWordsBackRef.current = became.kind === 'refused';
-        throw new NotSent();
-      }
-      if (became.kind === 'typed-only') setIsTypedOnly(true);
     }
     if (generationRef.current !== generation) return { stopReason: 'cancelled' };
     const takenBack = new Promise<'taken-back'>((resolve) => {
@@ -781,6 +794,8 @@ export function useTalkSession({
       if (generationRef.current !== generation) return { stopReason: 'cancelled' };
       restingMode();
     }
+    // A stricter limit may have ended the program: that is no failure of the turn, and the limit's own answer sees to it.
+    if (became !== 'taken-back' && became.kind === 'failed') await holdingRef.current;
     // A step's end may still be on its way to its row, and whoever reads the turn reads the rows.
     await Promise.allSettled(detailsRef.current.values());
     if (generationRef.current !== generation) return { stopReason: 'cancelled' };
@@ -802,7 +817,7 @@ export function useTalkSession({
     }
     if (became.kind === 'failed') throw new Error(became.error);
     return { stopReason: became.stopReason };
-  }, [endTerminal, eventsRef, followTurnUndo, limitOfMessage, limitOfTalk, link, open, restingMode, wire]);
+  }, [endTerminal, eventsRef, followTurnUndo, limitOfMessage, limitOfTalk, link, open, restingMode, updateEvents, wire]);
 
   /** Ends those that run in the folder and that no panel has open, so that no second agent begins beside one. */
   const endUnseen = useCallback(async (unseen: ReturnType<typeof unseenOf>) => {
@@ -1025,13 +1040,14 @@ export function useTalkSession({
     };
     showWaiting();
     const became = await wire.send({ terminal: at, id, text, says: text, limit: 'follows' });
-    if (became.kind === 'refused' || became.kind === 'not-entered') bookRef.current = withoutSent(bookRef.current, id);
+    const isLeft = became.kind === 'refused' || became.kind === 'needs-new-start';
+    if (isLeft || became.kind === 'not-entered') bookRef.current = withoutSent(bookRef.current, id);
     if (became.kind === 'typed-only') {
       bookRef.current = { ...bookRef.current, unheard: bookRef.current.unheard.map((one) => (one.id === id ? { ...one, isLeftToEnter: true } : one)) };
       setIsTypedOnly(true);
     }
     showWaiting();
-    return became.kind !== 'refused';
+    return !isLeft;
   }, [link, wire]);
 
   /** Claude Code takes another mode from its start only, so at rest it ends, and goes on in that one at the next message. */

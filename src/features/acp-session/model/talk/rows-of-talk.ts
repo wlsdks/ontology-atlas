@@ -83,6 +83,9 @@ export const FIX_COMMANDS_ASK: AcpEvent = { kind: 'notice', id: 'fix-commands-as
 /** Says once that Claude Code tells nothing here, so nothing of it is guarded or undone. */
 export const NOTHING_TOLD: AcpEvent = { kind: 'notice', id: 'talk-nothing-told', text: 'talk-nothing-told' };
 
+/** Its program was started again, as it takes another limit from its start only. */
+export const beganAgain = (id: string): AcpEvent => ({ kind: 'notice', id: `talk-began-again-${id}`, text: 'talk-began-again' });
+
 /** Its line could not be written, so it is not found again after Atlas was closed. */
 export const NOT_KEPT: AcpEvent = { kind: 'notice', id: 'talk-not-kept', text: 'talk-not-kept' };
 

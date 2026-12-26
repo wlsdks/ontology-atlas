@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { LeftRunning } from '@/shared/contract/task-asks';
+import type { Became } from '@/shared/lib/atlas-client/act';
 import { invokeOf, type OperationFakes } from '@/tests/helpers/fake-operations';
 
 import { pageTalkWire } from './page-talk-wire';
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke, isTauri: () => true }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke, isTauri: () => true, Channel: class { onmessage = () => {}; } }));
 
 const answers = (talk_left_running: OperationFakes['talk_left_running']) => invoke.mockImplementation(invokeOf({ talk_left_running }));
 
@@ -23,4 +24,14 @@ describe('what an agent of a panel left running', () => {
     answers(() => Promise.reject(new Error('the bridge broke')));
     expect(await pageTalkWire.leftRunning('t-1')).toEqual({ kind: 'not-known' });
   });
+});
+
+it('tells a limit that holds now from one that ended the agent, and from no word of either', async () => {
+  const held = async (became: Became<'talk_hold'>) => {
+    invoke.mockImplementation(invokeOf({ talk_hold: { offer: () => ({ shown: null }), press: () => [became] } }));
+    return pageTalkWire.hold('t-1', 'asks-each-write', false);
+  };
+  expect(await held({ kind: 'done', did: 'now' })).toBe('now');
+  expect(await held({ kind: 'done', did: 'from-its-next-start' })).toBe('from-its-next-start');
+  expect(await held({ kind: 'unknown' })).toBe('not-held');
 });

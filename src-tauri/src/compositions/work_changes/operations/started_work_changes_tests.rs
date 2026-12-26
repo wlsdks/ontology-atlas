@@ -140,6 +140,7 @@ fn started_work_changes_joins_each_task_with_the_part_of_the_map_it_changes() {
             "task": id(1),
             "read": {
                 "kind": "read",
+                "landed": "not-seen",
                 "since": null,
                 "total": { "files": 1, "added": 1, "removed": 0, "extent": "whole" },
                 "files": [{

@@ -8,6 +8,7 @@ import { cn } from '@/shared/lib/cn';
 import { plainFileName } from '@/shared/lib/code-line-pieces';
 
 import { linesOf, MOST_FILES_OF_PART, overlapsOf, sizeOf, splitParts, sumOf, type LineSum, type Part, type ReadChanges } from '../../../model/work/changed-parts';
+import { lastNameOf, shortNamesOf } from '../../../model/work/file-names';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { ADDED_CLASS, REMOVED_CLASS, useLineFigures } from '../Lines';
 import { OverlapGlyph } from '../OverlapGlyph';
@@ -23,8 +24,6 @@ const ROW_CLASS = 'grid w-full flex-none grid-cols-[minmax(0,1fr)_2.75rem_2.75re
 const FILE_CLASS = 'min-w-0 truncate font-terminal text-code leading-code text-[color:var(--color-text-secondary)] [font-variant-ligatures:none]';
 const WORD_CLASS = 'flex-none text-[color:var(--color-text-tertiary)]';
 const SAID_CLASS = 'flex min-h-10 flex-none items-center px-4 py-2.5 text-body leading-body text-[color:var(--color-text-secondary)]';
-
-const lastOf = (path: string) => path.split('/').at(-1) ?? path;
 
 /** Added and removed on the one scale of the panel, `most` lines wide at its longest. */
 function Bar({ sum: { added, removed }, most }: { sum: LineSum; most: number }) {
@@ -83,18 +82,11 @@ function FileRow({ file, name, isNow, most, isInPart, presses }: { file: Changed
   );
 }
 
-/** A file by its last name, with its folder before it where two of the names would read the same. */
-function namesOf(files: readonly ChangedFile[]): (file: ChangedFile) => string {
-  const count = new Map<string, number>();
-  for (const { path } of files) count.set(lastOf(path), (count.get(lastOf(path)) ?? 0) + 1);
-  return ({ path }) => ((count.get(lastOf(path)) ?? 0) > 1 ? path.split('/').slice(-2).join('/') : lastOf(path));
-}
-
 /** A concept by its title, a folder by its last name, or by its whole path where two would read the same. */
 function usePlaceName(places: readonly PlaceOf[], titleOf: (note: string) => string): (of: PlaceOf) => string {
   const t = useTranslations('workStatus.startWork.pane');
   const plain = (of: PlaceOf) => {
-    if (of.kind === 'folder') return of.folder === '' ? t('top') : t('folderOf', { name: lastOf(of.folder) });
+    if (of.kind === 'folder') return of.folder === '' ? t('top') : t('folderOf', { name: lastNameOf(of.folder) });
     return of.kind === 'concept' ? titleOf(of.note) : t('folderOf', { name: titleOf(of.note) });
   };
   const count = new Map<string, number>();
@@ -108,7 +100,7 @@ function PartRow({ part, name, most, isOpen, isWhole, isJustNow, onPress, onWhol
   const files = isOpen ? part.files.slice(0, shownCount) : [];
   const hidden = isOpen ? part.files.slice(shownCount) : [];
   const deleted = hidden.filter(({ how }) => how.kind === 'deleted').length;
-  const fileName = namesOf(part.files);
+  const fileName = shortNamesOf(part.files.map(({ path }) => path));
   const Chevron = isOpen ? ChevronDown : ChevronRight;
   const list = useRef<HTMLUListElement>(null);
   const showWhole = () => {
@@ -127,7 +119,7 @@ function PartRow({ part, name, most, isOpen, isWhole, isJustNow, onPress, onWhol
       </button>
       {isOpen ? (
         <ul ref={list}>
-          {files.map((file) => <FileRow key={file.path} file={file} name={fileName(file)} isNow={isJustNow(file)} most={most} isInPart presses={presses} />)}
+          {files.map((file) => <FileRow key={file.path} file={file} name={fileName(file.path)} isNow={isJustNow(file)} most={most} isInPart presses={presses} />)}
           {hidden.length > 0 ? (
             <li>
               <button type="button" data-testid="work-files-more" onClick={showWhole} className={cn(ROW_CLASS, 'h-6 pl-8.5 text-[color:var(--color-text-tertiary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>
@@ -149,7 +141,7 @@ function OverlapLines({ read, taskName, placeName }: { read: ReadChanges; taskNa
     const [path] = paths;
     if (path === undefined) return t('part', { part: placeName(of) });
     if (paths.length > 1) return t('files', { count: paths.length });
-    return t.rich('file', { path: plainFileName(lastOf(path)), file: (inner: ReactNode) => <span className="font-terminal text-code">{inner}</span> });
+    return t.rich('file', { path: plainFileName(lastNameOf(path)), file: (inner: ReactNode) => <span className="font-terminal text-code">{inner}</span> });
   };
   const more = overlaps.length - OVERLAPS_SHOWN;
   if (overlaps.length === 0) return null;
@@ -176,7 +168,7 @@ export interface ChangedFilesProps {
   /** The title of a concept by its note. */
   titleOf: (note: string) => string;
   nowMs: number;
-  /** A terminal under the files keeps its head and twelve rows. */
+  /** With a terminal below, the files give way to what came of the task sooner. */
   isOverTerminal: boolean;
   /** `read`'s files in the order they stand in; `null` where there are none. */
   arranged: PanelOrder | null;
@@ -224,58 +216,71 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, isO
   useLayoutEffect(() => {
     if (openPath !== null) scroller.current?.querySelector(`[data-path="${CSS.escape(openPath)}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [openPath]);
+  const section = useRef<HTMLElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  // What came of the task leaves the files the height they need, up to a limit: the total's row, the list and its foot.
+  useLayoutEffect(() => {
+    const [whole, content] = [section.current, list.current];
+    if (!whole || !content) return undefined;
+    const sizes = new ResizeObserver(() => whole.style.setProperty('--files-need', `calc(${content.offsetHeight}px + 3.125rem)`));
+    sizes.observe(content);
+    return () => sizes.disconnect();
+  }, []);
   const isJustNow = (file: ChangedFile) => file === newest && nowMs - Date.parse(file.changedAt!) < JUST_NOW_MS;
   return (
-    <section data-testid="work-changes" aria-label={t('total', { count: total.files })} className={cn('flex min-h-0 flex-none flex-col', isOverTerminal ? 'max-h-[calc(100%-16.75rem)]' : 'max-h-[calc(100%-2rem)]')}>
+    <section data-testid="work-changes" aria-label={t('total', { count: total.files })} ref={section} className={cn('flex shrink-1000 flex-col', isOverTerminal ? 'min-h-[min(var(--files-need,8.5rem),8.5rem)]' : 'min-h-[min(var(--files-need,13.5rem),13.5rem)]')}>
       <div data-testid="work-changes-total" className={cn(ROW_CLASS, 'h-10')}>
         <span className="truncate text-body leading-body text-[color:var(--color-text-secondary)]">{t(total.extent === 'whole' ? 'total' : 'atLeast', { count: total.files })}</span>
         <Figures sum={total} most={null} />
       </div>
       <div ref={scroller} className="min-h-0 overflow-y-auto overscroll-contain pb-2.5">
-        <OverlapLines read={read} taskName={taskName} placeName={placeName} />
-        {order.isLong ? (
-          <>
-            {newest ? <ul data-testid="work-newest" className="pb-1.5"><FileRow file={newest} name={lastOf(newest.path)} isNow={isJustNow(newest)} most={most} presses={presses} /></ul> : null}
-            <ul>
-              {shown.map((part) => (
-                <PartRow
-                  key={part.key}
-                  part={part}
-                  name={placeName(part.of)}
-                  most={most}
-                  isOpen={part.key === chosen}
-                  isWhole={part.key === whole}
-                  isJustNow={isJustNow}
-                  presses={presses}
-                  onWhole={() => setWhole(part.key)}
-                  onPress={() => {
-                    setPressed({ key: part.key === chosen ? null : part.key });
-                    setIsUnfolded(false);
-                    setWhole(null);
-                  }}
-                />
-              ))}
+        <div ref={list}>
+          {read.landed === 'not-seen' ? null : <p data-testid="work-landed" className="px-4 pb-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t(read.landed === 'whole' ? 'landed' : 'partlyLanded')}</p>}
+          <OverlapLines read={read} taskName={taskName} placeName={placeName} />
+          {order.isLong ? (
+            <>
+              {newest ? <ul data-testid="work-newest" className="pb-1.5"><FileRow file={newest} name={lastNameOf(newest.path)} isNow={isJustNow(newest)} most={most} presses={presses} /></ul> : null}
+              <ul>
+                {shown.map((part) => (
+                  <PartRow
+                    key={part.key}
+                    part={part}
+                    name={placeName(part.of)}
+                    most={most}
+                    isOpen={part.key === chosen}
+                    isWhole={part.key === whole}
+                    isJustNow={isJustNow}
+                    presses={presses}
+                    onWhole={() => setWhole(part.key)}
+                    onPress={() => {
+                      setPressed({ key: part.key === chosen ? null : part.key });
+                      setIsUnfolded(false);
+                      setWhole(null);
+                    }}
+                  />
+                ))}
+              </ul>
+              {rest.length > 0 ? (
+                <button type="button" data-testid="work-parts-rest" onClick={() => setIsUnfolded(true)} className={cn(ROW_CLASS, 'h-7 text-body leading-body transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
+                  <span className="truncate pl-4.5 text-[color:var(--color-text-secondary)]">{t('rest', { count: rest.length })}</span>
+                  <Figures sum={restSum} most={most} />
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <ul className="grid gap-2.5">
+              {parts.map((part) => {
+                const fileName = shortNamesOf(part.files.map(({ path }) => path));
+                return (
+                  <li key={part.key} data-testid="work-part" data-part={part.key}>
+                    <p title={placeName(part.of)} className="truncate px-4 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{placeName(part.of)}</p>
+                    <ul>{part.files.map((file) => <FileRow key={file.path} file={file} name={fileName(file.path)} isNow={isJustNow(file)} most={most} presses={presses} />)}</ul>
+                  </li>
+                );
+              })}
             </ul>
-            {rest.length > 0 ? (
-              <button type="button" data-testid="work-parts-rest" onClick={() => setIsUnfolded(true)} className={cn(ROW_CLASS, 'h-7 text-body leading-body transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
-                <span className="truncate pl-4.5 text-[color:var(--color-text-secondary)]">{t('rest', { count: rest.length })}</span>
-                <Figures sum={restSum} most={most} />
-              </button>
-            ) : null}
-          </>
-        ) : (
-          <ul className="grid gap-2.5">
-            {parts.map((part) => {
-              const fileName = namesOf(part.files);
-              return (
-                <li key={part.key} data-testid="work-part" data-part={part.key}>
-                  <p title={placeName(part.of)} className="truncate px-4 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{placeName(part.of)}</p>
-                  <ul>{part.files.map((file) => <FileRow key={file.path} file={file} name={fileName(file)} isNow={isJustNow(file)} most={most} presses={presses} />)}</ul>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+          )}
+        </div>
       </div>
     </section>
   );

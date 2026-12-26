@@ -633,7 +633,7 @@
     "putBack": "放回",
     "again": "重试",
     "notHere": "目前只有 macOS 和 Linux 能从 Atlas 开始工作。在这台电脑上，请在你自己的终端里启动智能体。",
-    "reads": "在这里开始的工作在你自己的 shell 里运行。Atlas 只显示终端，不保存其中的内容。在 Atlas 中写的第一条消息，在智能体结束之前会显示在这台电脑正在运行的程序列表中。为了重启后能继续，Atlas 会在这台电脑上为每个任务保留一行：任务内容、文件夹和分支。",
+    "reads": "在这里开始的工作在你自己的 shell 里运行。Atlas 只显示终端，不保存其中的内容，只保留每个任务中智能体的最后一条消息，并隐藏能识别出的机密值。在 Atlas 中写的第一条消息，在智能体结束之前会显示在这台电脑正在运行的程序列表中。为了重启后能继续，Atlas 会在这台电脑上为每个任务保留一行：任务内容、结束情况、文件夹和分支。",
     "pane": {
       "folderOf": "{name} 文件夹",
       "rest": "其他 {count} 处",
@@ -668,7 +668,9 @@
         "no-start": "Git 已无法指出此分支的起点，因此无法得知已更改的文件",
         "unreadable": "无法读取已更改的文件",
         "late": "未能及时读取已更改的文件。Atlas 会再试一次。"
-      }
+      },
+      "landed": "它的提交已在主分支中。",
+      "partlyLanded": "它的部分提交已在主分支中。"
     },
     "leftBefore": "之前尝试开始这项工作时创建的内容没能全部清除。留下的内容在下面。",
     "fail": {
@@ -842,7 +844,65 @@
       "added": "新增",
       "removed": "删除",
       "closed": "已关闭 {name}。可以从已更改的文件列表中再次打开。"
-    }
+    },
+    "came": {
+      "putAway": "收起",
+      "open": "重新展开",
+      "report": "{agent} 的报告",
+      "words": "{agent} 最后说的话",
+      "saidNone": "称没有",
+      "notSaid": "没有说明",
+      "more": "还有 {count} 个",
+      "moreUncounted": "显示更多",
+      "head": {
+        "finished": "{age} 前结束",
+        "worked-on": "{age} 前",
+        "stopped": "{age} 前由你停止",
+        "failed": "{age} 前失败",
+        "left": "{age} 前在工作中关闭",
+        "not-heard": "没有听到结束"
+      },
+      "section": {
+        "leftOut": "没有做的事",
+        "notChecked": "没有检查的事",
+        "decided": "自行决定的事",
+        "did": "做了的事"
+      },
+      "line": {
+        "went-on": "之后它继续工作，但没有新的报告。",
+        "cut": "报告较长，这里只保留了一部分。其余内容在终端中。",
+        "no-report": "它没有给出报告。请读一读，看是否有没做的事。",
+        "stopped-early": "它在报告之前就停止了，所以不知道哪些事没有做、哪些没有检查。",
+        "not-finished": "它没有完成工作，也没有报告。",
+        "not-heard": "它工作时 Atlas 被关闭，所以不知道它是怎样结束的。文件是现在从文件夹中读取的。",
+        "words-not-heard": "没有听到它最后说的话。",
+        "may-still-run": "它启动的程序可能仍在运行。"
+      },
+      "wentOn": {
+        "finished": "之后它继续工作，{age} 前结束，没有新的报告。",
+        "stopped": "之后它继续工作，{age} 前由你停止，没有新的报告。",
+        "failed": "之后它继续工作，{age} 前失败，没有新的报告。",
+        "left": "之后它继续工作，{age} 前在工作中关闭，没有新的报告。",
+        "not-heard": "之后它继续工作，但 Atlas 已关闭，所以不知道它是怎样结束的。"
+      },
+      "row": {
+        "left-out": "{count} 件没有做",
+        "not-checked": "{count} 件没有检查",
+        "left-out-not-said": "没有说明漏了什么",
+        "not-checked-not-said": "没有说明检查了什么",
+        "some-left-out": "有没做的事",
+        "some-not-checked": "有没检查的事",
+        "some-of-both": "有没做和没检查的事",
+        "both": "{first}，{second}",
+        "nothing-missing": "称没有遗漏",
+        "neither-said": "没有说明是否有遗漏",
+        "no-report": "结束时没有报告",
+        "failed": "失败，没有报告",
+        "left": "在工作中关闭",
+        "not-heard": "Atlas 已关闭，没有听到结束"
+      }
+    },
+    "askReport": "附加一句，请它在结束时报告没有做和没有检查的事"
   },
   "conversation": {
     "view": {

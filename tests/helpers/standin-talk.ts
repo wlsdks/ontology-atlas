@@ -1,9 +1,9 @@
 import type { AnswerBecame, SendBecame, TalkOpened, TalkOpening, TalkReader, TalkWire } from '@/features/acp-session/model/talk/talk-contract';
-import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkLine, TalkView, TurnLimit, TurnUndo, Wanted, Written } from '@/shared/contract/task-asks';
+import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LeftRunning, LineBody, ListedTalk, OpenAsk, TalkChange, TalkHeld, TalkLine, TalkView, TurnLimit, TurnUndo, Wanted, Written } from '@/shared/contract/task-asks';
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 const listedAs = (id: string, words: string): ListedTalk =>
-  ({ id, terminal: null, runs: false, words, panel: { kind: 'of-the-folder' }, keepsAsking: false, startedAt: momentAt(0), lastAt: momentAt(1), goesOn: 'may-go-on', plans: null, isKept: true });
+  ({ id, program: 'claude-code', terminal: null, runs: false, words, panel: { kind: 'of-the-folder' }, keepsAsking: false, startedAt: momentAt(0), lastAt: momentAt(1), goesOn: 'may-go-on', plans: null, isKept: true });
 
 /** Claude Code in a terminal, as far as a conversation hears of it: what it is told, and what a test has it do. */
 export function standinTalk() {
@@ -19,7 +19,7 @@ export function standinTalk() {
     order: [] as string[],
   };
   const next = {
-    open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, isListWhole: true, before: new Map<string, EarlierLines>(), isHeld: true, limit: 'follows' as TurnLimit, send: { kind: 'entered' } as SendBecame, step: new Map<string, KeptDetail>(),
+    open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, isListWhole: true, before: new Map<string, EarlierLines>(), isHeld: 'now' as TalkHeld | 'not-held' | Promise<TalkHeld | 'not-held'>, limit: 'follows' as TurnLimit, send: { kind: 'entered' } as SendBecame | Promise<SendBecame>, step: new Map<string, KeptDetail>(),
     leftRunning: { kind: 'nothing' } as LeftRunning,
     /** What the next terminal begins with. */
     begins: {} as Partial<TalkView>,

@@ -781,7 +781,8 @@
       "mayNotHaveArrived": "Atlas의 답이 {program}에 제때 닿았는지 알 수 없어요: {target}. 결과를 확인해 보세요.",
       "notSeen": "Atlas가 이 호출을 읽지 못해서 {program}가 대신 물었어요: {target}. 파일이 바뀌었다면 되돌리기에 빠져 있을 수 있어요.",
       "stepFailed": "이유: {reason}",
-      "unseenEnded": "화면 어디에도 보이지 않은 채 이 폴더에서 돌고 있던 대화를 Atlas가 끝냈어요: {target}. 그때까지 한 일은 남아 있어요."
+      "unseenEnded": "화면 어디에도 보이지 않은 채 이 폴더에서 돌고 있던 대화를 Atlas가 끝냈어요: {target}. 그때까지 한 일은 남아 있어요.",
+      "beganAgain": "할 수 있는 일의 범위가 바뀌어서 {program}를 다시 시작했어요. {program}는 시작할 때만 새 범위를 받아들여요. 대화는 이어져요."
     },
     "notBegun": {
       "no-program": "이 컴퓨터에서 {program}를 찾지 못했어요. 설치한 뒤 다시 시도해 주세요.",

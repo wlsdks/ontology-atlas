@@ -70,6 +70,11 @@ export type StartPreview =
       from: StartingPoint;
       /** Whether the new folder misses files Git ignores; `unknown` when Git took too long to say. */
       leftOut: 'ignoredFiles' | 'nothing' | 'unknown';
+      /**
+       * The sentence `start` puts behind the message when `asksReport` is true. Show it as it is, and send
+       * `asksReport` only while it is shown. Null for an empty message and for a command such as `/review`.
+       */
+      reportRequest: string | null;
       problem: StartedWorkRefusal | null;
     }
   | { is: 'refused'; why: StartedWorkRefusal };
@@ -250,6 +255,8 @@ export interface StartRequest {
   message: string;
   /** The name as it stands on the screen, made exactly so or refused. Null takes the proposed one, or the next free. */
   branch: string | null;
+  /** Whether the preview's `reportRequest` is shown and goes with the message. It counts for the length. */
+  asksReport?: boolean;
   /** The account the box shows, so that no other opens. Left out, the project's own opens, else the one of new tasks. */
   account?: AccountId;
 }
