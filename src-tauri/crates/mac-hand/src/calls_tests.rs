@@ -1,0 +1,463 @@
+use std::sync::atomic::Ordering;
+use std::thread;
+
+use hand_rules::shut::Declares;
+use hand_rules::wire::{AskOf, Permission, ToldOf, Why};
+use turn_door::{AskedBy, NO_TURN, Reach};
+
+use super::*;
+use crate::planted::{
+    Does, PlantedDesk, PlantedHand, PlantedItem, as_asked, installed, locked, picked,
+};
+
+const LONG: Duration = Duration::from_secs(20);
+
+fn code(answer: &str) -> &str {
+    answer.lines().next().unwrap_or_default()
+}
+
+fn notes() -> InstalledApp {
+    installed("com.apple.notes", "Notes")
+}
+
+fn mail() -> InstalledApp {
+    installed("com.apple.mail", "Mail")
+}
+
+/// Notes is picked, and Mail is not.
+fn with_notes(hand: PlantedHand, hold: Duration) -> PlantedDesk {
+    let item = PlantedItem::with([picked(&notes())]);
+    PlantedDesk::tried(&[notes(), mail()], item, hand, hold)
+}
+
+fn desk() -> PlantedDesk {
+    with_notes(PlantedHand::that(as_asked), Duration::ZERO)
+}
+
+/// Until `is_so`, which another thread brings about.
+fn waits_until(is_so: impl Fn() -> bool) {
+    let until = Instant::now() + LONG;
+    while !is_so() {
+        assert!(Instant::now() < until, "it never came");
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn a_desk_that_is_not_offered_lends_no_tool_and_lets_no_call_through() {
+    let desk = Desk::default();
+    assert!(desk.tools().is_empty());
+    let turn = crate::planted::turn(1, AskedBy::Person);
+    desk.turn_begins(&turn);
+    let call = ToolCall {
+        name: PRESS.into(),
+        arguments: json!({ "app": "미리 알림", "part": "등록" }),
+    };
+    let answer = desk.call(&turn, call, &Cancelled::default());
+    assert!(answer.is_error);
+    assert_eq!(code(&answer.text), "not_picked");
+}
+
+#[test]
+fn the_door_and_the_desk_have_one_word_for_a_call_outside_a_turn() {
+    assert_eq!(NO_TURN, Code::NoTurn.as_str());
+    let desk = desk();
+    let turn = desk.turn(1);
+    desk.ends(&turn);
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "no_turn");
+    assert!(desk.hand.lines().is_empty());
+}
+
+#[test]
+fn an_agent_looks_presses_and_is_told_the_record_after_its_first_act() {
+    let desk = desk();
+    let names: Vec<_> = desk.desk.tools().iter().map(|tool| tool.name).collect();
+    assert_eq!(names, [LOOK, PRESS]);
+    let turn = desk.turn(1);
+    let looked = desk.looks(&turn, "Notes");
+    assert_eq!(code(&looked), "looked");
+    assert!(looked.ends_with("From the app \"Notes\":\n> 1 Button \"Send\""));
+    let pressed = desk.presses(&turn, "com.apple.Notes", "Send");
+    assert_eq!(code(&pressed), "changed");
+    assert_eq!(desk.present()["records"], json!([]));
+    desk.ends(&turn);
+    let record = desk.present()["records"][0]["id"].clone();
+    let last = format!("atlas-record: {}", record.as_str().expect("an id"));
+    assert_eq!(pressed.lines().last(), Some(last.as_str()));
+}
+
+#[test]
+fn an_app_that_stays_shut_is_shut_also_when_it_stands_among_the_picks() {
+    let says = |declares| InstalledApp {
+        declares,
+        ..installed("org.example.app", "Example")
+    };
+    let none = Declares::default();
+    let shut = [
+        installed("com.apple.Terminal", "Terminal"),
+        installed("com.microsoft.VSCode", "Code"),
+        installed("com.apple.passwords", "Passwords"),
+        installed("com.apple.systempreferences", "Settings"),
+        installed("com.openai.chat", "Chat"),
+        installed("com.apple.finder", "Finder"),
+        installed("com.apple.safari", "Safari"),
+        installed("dev.jinan.ontology-atlas", "Atlas"),
+        says(Declares {
+            opens_web_pages: true,
+            ..none
+        }),
+        says(Declares {
+            opens_scripts: true,
+            ..none
+        }),
+        says(Declares {
+            is_developer_tool: true,
+            ..none
+        }),
+    ];
+    for app in shut {
+        let hand = PlantedHand::that(as_asked);
+        let item = PlantedItem::with([picked(&app)]);
+        let desk = PlantedDesk::tried(std::slice::from_ref(&app), item, hand, Duration::ZERO);
+        let turn = desk.turn(1);
+        assert_eq!(code(&desk.looks(&turn, &app.name)), "never", "{}", app.name);
+        assert_eq!(code(&desk.presses(&turn, &app.name, "OK")), "never");
+        assert!(desk.hand.lines().is_empty());
+        assert_eq!(desk.present()["asks"], json!([]));
+        let refused = desk.does("hand_pick", &json!({ "id": app.copy.id.as_str() }));
+        assert_eq!(refused, Err("hand-app-shut".into()));
+    }
+}
+
+#[test]
+fn an_app_nobody_picked_asks_the_person_once_and_sends_no_line() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "waiting_for_person");
+    assert_eq!(
+        code(&desk.presses(&turn, "Mail", "Send")),
+        "waiting_for_person"
+    );
+    assert!(desk.hand.lines().is_empty());
+    let present = desk.present();
+    assert_eq!(present["asks"].as_array().map(Vec::len), Some(1));
+    assert_eq!(present["asks"][0]["app"]["name"], "Mail");
+    assert_eq!(present["asks"][0]["alsoRead"], json!(null));
+    assert_eq!(present["atWork"][0]["waits"], "person");
+
+    // The question outlives the turn, and the next call joins it.
+    desk.ends(&turn);
+    assert_eq!(desk.present()["atWork"][0]["isTurnOpen"], false);
+    let next = desk.turn(1);
+    assert_eq!(code(&desk.looks(&next, "Mail")), "waiting_for_person");
+    assert_eq!(desk.present()["asks"].as_array().map(Vec::len), Some(1));
+    assert_eq!(desk.present()["atWork"].as_array().map(Vec::len), Some(1));
+    assert!(
+        desk.present()["records"]
+            .as_array()
+            .is_some_and(Vec::is_empty)
+    );
+}
+
+#[test]
+fn an_unknown_app_and_two_copies_of_one_are_told_apart() {
+    let mut copy = notes();
+    copy.copy.path = "/Users/a/Notes.app".into();
+    let item = PlantedItem::with([picked(&notes())]);
+    let hand = PlantedHand::that(as_asked);
+    let desk = PlantedDesk::tried(&[notes(), copy], item, hand, Duration::ZERO);
+    let turn = desk.turn(1);
+    for called in ["Notes", "com.apple.notes"] {
+        assert_eq!(code(&desk.looks(&turn, called)), "several_copies");
+    }
+    assert_eq!(code(&desk.looks(&turn, "Nothing")), "not_picked");
+    let refused = desk.does("hand_pick", &json!({ "id": "com.apple.notes" }));
+    assert_eq!(refused, Err("hand-several-copies".into()));
+    assert!(desk.hand.lines().is_empty());
+}
+
+#[test]
+fn a_picked_copy_that_moved_is_not_picked() {
+    let desk = desk();
+    locked(&desk.mac.apps)[0].copy.path = "/Users/a/Notes.app".into();
+    let turn = desk.turn(1);
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "waiting_for_person");
+    assert_eq!(desk.present()["picks"], json!([]));
+}
+
+#[test]
+fn a_refusal_stands_until_the_person_writes_again() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Mail");
+    assert_eq!(desk.answers("refuse"), Ok(json!({ "send": false })));
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "not_picked");
+    desk.ends(&turn);
+    let by_atlas = desk.turn_by(1, AskedBy::App);
+    assert_eq!(code(&desk.looks(&by_atlas, "Mail")), "not_picked");
+    assert_eq!(desk.present()["asks"], json!([]));
+    desk.ends(&by_atlas);
+    let by_person = desk.turn(1);
+    assert_eq!(code(&desk.looks(&by_person, "Mail")), "waiting_for_person");
+    assert!(desk.hand.lines().is_empty());
+}
+
+#[test]
+fn an_answer_for_one_conversation_is_gone_with_it() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Mail");
+    assert_eq!(
+        desk.answers("this-conversation"),
+        Ok(json!({ "send": false }))
+    );
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "looked");
+    desk.ends(&turn);
+    assert_eq!(code(&desk.looks(&desk.turn(1), "Mail")), "looked");
+    assert_eq!(
+        code(&desk.looks(&desk.turn(2), "Mail")),
+        "waiting_for_person"
+    );
+    assert_eq!(desk.present()["picks"].as_array().map(Vec::len), Some(1));
+}
+
+#[test]
+fn a_call_goes_on_by_itself_once_the_person_picks_the_app_for_always() {
+    let desk = with_notes(PlantedHand::that(as_asked), LONG);
+    let turn = desk.turn(1);
+    thread::scope(|scope| {
+        let looked = scope.spawn(|| desk.looks(&turn, "Mail"));
+        waits_until(|| desk.present()["asks"][0]["id"].is_string());
+        assert_eq!(desk.answers("always"), Ok(json!({ "send": false })));
+        assert_eq!(code(&looked.join().expect("it answers")), "looked");
+    });
+    desk.ends(&turn);
+    assert_eq!(code(&desk.looks(&desk.turn(2), "Mail")), "looked");
+    assert_eq!(desk.present()["picks"][1]["permission"], "allowed");
+}
+
+#[test]
+fn an_answer_after_the_turn_says_that_the_agent_is_to_be_told() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Mail");
+    desk.ends(&turn);
+    assert_eq!(desk.answers("always"), Ok(json!({ "send": true })));
+    assert_eq!(desk.present()["atWork"], json!([]));
+    let goes_on = desk.turn_by(1, AskedBy::App);
+    assert_eq!(code(&desk.looks(&goes_on, "Mail")), "looked");
+}
+
+#[test]
+fn a_pick_the_keychain_did_not_take_is_none_and_the_question_stays() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Mail");
+    desk.item.takes_nothing.store(true, Ordering::SeqCst);
+    let refused = desk.answers("always").expect_err("it is not kept");
+    assert!(refused.contains("hand-picks-not-kept"), "{refused}");
+    assert_eq!(desk.present()["asks"].as_array().map(Vec::len), Some(1));
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "waiting_for_person");
+}
+
+#[test]
+fn a_list_of_a_newer_atlas_picks_nothing_and_the_page_says_so() {
+    let desk = desk();
+    let newer = r#"{"v":2,"picks":[]}"#.to_owned();
+    *locked(&desk.item.text) = Some(newer.clone());
+    let turn = desk.turn(1);
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "waiting_for_person");
+    assert_eq!(desk.present()["trouble"], "picks-of-a-newer-atlas");
+    assert!(desk.answers("always").is_err());
+    assert_eq!(*locked(&desk.item.text), Some(newer));
+}
+
+#[test]
+fn an_act_without_a_look_of_this_turn_by_this_helper_does_not_go_out() {
+    let desk = desk();
+    let first = desk.turn(1);
+    assert_eq!(code(&desk.presses(&first, "Notes", "Send")), "look_first");
+    desk.looks(&first, "Notes");
+    desk.ends(&first);
+    let second = desk.turn(1);
+    assert_eq!(code(&desk.presses(&second, "Notes", "Send")), "look_first");
+    desk.looks(&second, "Notes");
+    desk.hand.dies();
+    assert_eq!(code(&desk.presses(&second, "Notes", "Send")), "look_first");
+    assert_eq!(code(&desk.presses(&second, "Notes", " ")), "look_first");
+    assert_eq!(desk.hand.acts(), 0);
+}
+
+#[test]
+fn a_turn_that_only_reads_looks_and_presses_nothing() {
+    let desk = desk();
+    let turn = Turn {
+        may: Reach::Look,
+        ..desk.turn(1)
+    };
+    desk.desk.turn_begins(&turn);
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "looked");
+    assert_eq!(code(&desk.presses(&turn, "Notes", "Send")), "only_looks");
+    assert_eq!(desk.hand.acts(), 0);
+}
+
+#[test]
+fn another_conversation_waits_until_the_turn_has_let_go_of_the_app() {
+    let desk = desk();
+    let (first, second) = (desk.turn(1), desk.turn(2));
+    desk.looks(&first, "Notes");
+    assert_eq!(code(&desk.looks(&second, "Notes")), "in_use");
+    desk.ends(&first);
+    assert_eq!(code(&desk.looks(&second, "Notes")), "looked");
+}
+
+#[test]
+fn a_request_that_read_one_app_is_asked_about_before_it_acts_in_another() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    desk.does("hand_pick", &json!({ "id": "com.apple.mail" }))
+        .expect("it is picked");
+    desk.looks(&turn, "Notes");
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "looked");
+    assert_eq!(
+        code(&desk.presses(&turn, "Mail", "Send")),
+        "waiting_for_person"
+    );
+    assert_eq!(desk.present()["asks"][0]["alsoRead"]["name"], "Notes");
+    for answer in ["always", "this-conversation"] {
+        assert_eq!(desk.answers(answer), Err("hand-answer-not-fitting".into()));
+    }
+    assert_eq!(desk.answers("this-request"), Ok(json!({ "send": false })));
+    assert_eq!(code(&desk.presses(&turn, "Mail", "Send")), "changed");
+
+    // It holds for this request alone, and a no to it leaves the look free.
+    desk.ends(&turn);
+    let next = desk.turn(1);
+    desk.looks(&next, "Notes");
+    desk.looks(&next, "Mail");
+    assert_eq!(
+        code(&desk.presses(&next, "Mail", "Send")),
+        "waiting_for_person"
+    );
+    desk.answers("refuse").expect("it is refused");
+    assert_eq!(code(&desk.presses(&next, "Mail", "Send")), "only_looks");
+    assert_eq!(code(&desk.looks(&next, "Mail")), "looked");
+    assert_eq!(desk.hand.acts(), 1);
+}
+
+#[test]
+fn a_question_about_one_request_goes_with_it_and_one_about_an_app_once_it_is_picked() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Mail");
+    desk.does("hand_pick", &json!({ "id": "com.apple.mail" }))
+        .expect("it is picked");
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "looked");
+    assert_eq!(desk.present()["asks"], json!([]));
+
+    desk.looks(&turn, "Notes");
+    desk.looks(&turn, "Mail");
+    desk.presses(&turn, "Mail", "Send");
+    desk.ends(&turn);
+    assert!(desk.present()["asks"][0]["alsoRead"].is_object());
+    let by_atlas = desk.turn_by(1, AskedBy::App);
+    desk.ends(&by_atlas);
+    assert_eq!(desk.present()["asks"].as_array().map(Vec::len), Some(1));
+    desk.turn(1);
+    assert_eq!(desk.present()["asks"], json!([]));
+    assert_eq!(desk.present()["atWork"], json!([]));
+}
+
+#[test]
+fn an_ordinary_question_takes_no_answer_for_one_request() {
+    let desk = desk();
+    desk.looks(&desk.turn(1), "Mail");
+    let refused = desk.answers("this-request");
+    assert_eq!(refused, Err("hand-answer-not-fitting".into()));
+}
+
+#[test]
+fn an_app_taken_off_the_list_is_asked_for_anew_in_the_middle_of_a_turn() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Notes");
+    desk.does("hand_unpick", &json!({ "id": "com.apple.notes" }))
+        .expect("it is taken off");
+    assert_eq!(
+        code(&desk.presses(&turn, "Notes", "Send")),
+        "waiting_for_person"
+    );
+    let lines = desk.hand.lines().len();
+    desk.ends(&turn);
+    assert_eq!(desk.hand.lines().len(), lines, "not even a last look");
+}
+
+#[test]
+fn a_call_waits_for_the_switch_of_macos_and_asks_until_it_is_on() {
+    let asked = std::sync::atomic::AtomicUsize::new(0);
+    let hand = PlantedHand::that(move |what| match what {
+        AskOf::Permission { .. } if asked.fetch_add(1, Ordering::SeqCst) == 0 => {
+            Does::Tells(ToldOf::Permission {
+                is: Permission::Off,
+            })
+        }
+        _ => as_asked(what),
+    });
+    let desk = with_notes(hand, LONG);
+    assert_eq!(code(&desk.looks(&desk.turn(1), "Notes")), "looked");
+}
+
+#[test]
+fn a_switch_that_stays_off_is_what_the_turn_came_to() {
+    let hand = PlantedHand::that(|what| match what {
+        AskOf::Permission { .. } => Does::Tells(ToldOf::Permission {
+            is: Permission::Off,
+        }),
+        _ => as_asked(what),
+    });
+    let desk = with_notes(hand, Duration::ZERO);
+    let turn = desk.turn(1);
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "permission_off");
+    assert_eq!(desk.present()["picks"][0]["permission"], "off");
+    desk.ends(&turn);
+    let present = desk.present();
+    assert_eq!(present["records"][0]["ending"]["kind"], "permission-off");
+    assert_eq!(present["atWork"][0]["waits"], "permission");
+    assert!(
+        !desk
+            .hand
+            .lines()
+            .contains(&AskOf::Look { app: notes().copy })
+    );
+}
+
+#[test]
+fn a_helper_that_never_answers_a_look_is_asked_twice_and_then_told_of() {
+    let hand = PlantedHand::that(|what| match what {
+        AskOf::Look { .. } => Does::Dies,
+        _ => as_asked(what),
+    });
+    let desk = with_notes(hand, Duration::ZERO);
+    assert_eq!(code(&desk.looks(&desk.turn(1), "Notes")), "restart_atlas");
+    let looks = desk.hand.lines();
+    let looks = looks
+        .iter()
+        .filter(|line| matches!(line, AskOf::Look { .. }));
+    assert_eq!(looks.count(), 2);
+}
+
+#[test]
+fn an_app_that_does_not_run_is_opened_behind_by_its_path() {
+    let asked = std::sync::atomic::AtomicUsize::new(0);
+    let hand = PlantedHand::that(move |what| match what {
+        AskOf::Look { .. } if asked.fetch_add(1, Ordering::SeqCst) == 0 => {
+            Does::Tells(ToldOf::Refused {
+                why: Why::NotRunning,
+            })
+        }
+        _ => as_asked(what),
+    });
+    let desk = with_notes(hand, Duration::ZERO);
+    assert_eq!(code(&desk.looks(&desk.turn(1), "Notes")), "looked");
+    assert_eq!(*locked(&desk.mac.opened), [notes().copy.path]);
+}

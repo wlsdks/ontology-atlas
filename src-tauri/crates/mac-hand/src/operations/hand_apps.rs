@@ -5,7 +5,6 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Text, wire};
 
 use crate::Desk;
 use crate::app_list::{AppsFound, apps_found};
-use crate::system_calls::installed_apps::installed_apps;
 
 pub(crate) struct HandApps;
 
@@ -30,10 +29,8 @@ impl Fetch for HandApps {
 
 impl Fetches<HandApps> for Desk {
     fn fetch(&self, input: HandAppsInput, _: &Budget) -> Result<AppsFound, Halt<Infallible>> {
-        Ok(apps_found(
-            installed_apps(),
-            input.find.as_str(),
-            self.picks(),
-        ))
+        self.read_what_is_kept();
+        let apps = self.apps(Duration::ZERO);
+        Ok(apps_found(&apps, input.find.as_str(), &self.board().picks))
     }
 }

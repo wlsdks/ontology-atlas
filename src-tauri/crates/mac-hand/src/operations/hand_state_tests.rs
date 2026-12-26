@@ -49,6 +49,7 @@ fn at_work(number: u128, id: &str, waits: HandWaits) -> HandAtWork {
 fn after(items: Vec<HandStateItem>) -> HandStateSnapshot {
     let mut present = HandStateSnapshot {
         is_offered: true,
+        trouble: None,
         picks: Vec::new(),
         asks: Vec::new(),
         at_work: Vec::new(),

@@ -14,20 +14,50 @@ domain = "machine"
 [lib]
 doctest = false
 
+[features]
+# A picks item in memory in place of the Keychain, and a desk over planted parts. No build that ships has it:
+# the app does not compile in release with it (`src-tauri/src/lib.rs`).
+test-hooks = []
+
 [dependencies]
 act-door = { path = "../act-door" }
+# What a turn leaves to do once it is over runs where a quit waits for it.
+actor-kit = { path = "../actor-kit" }
 atlas-contract = { path = "../atlas-contract" }
+# The record's file, and one spelling for a name typed composed or stored decomposed.
+confined-files = { path = "../confined-files" }
 # Which apps stay shut, what is said to the helper and what a turn's acts came to.
 hand-rules = { path = "../hand-rules" }
+# The app the helper answers for, and its signature.
+machine-calls = { path = "../machine-calls" }
 # The calls of an agent, each with the turn it belongs to.
 turn-door = { path = "../turn-door" }
+# An icon crosses to the page as text; the workspace already has it. MIT OR Apache-2.0.
+base64 = "0.23"
+# The picks are one Keychain item, kept as `model-calls` keeps the keys, whose crate an area may not
+# newly stand on. MIT OR Apache-2.0.
+keyring-core = "1.1"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+# The folder of the helper's socket, which only this account can open. MIT OR Apache-2.0.
+tempfile = "3"
+# The runtime whose blocking threads read the helper's lines.
+tokio = { version = "1.53.3", features = ["rt"] }
+uuid = { version = "1", features = ["serde", "v4"] }
+
+# macOS's own calls, all in `src/system_calls/`; Tauri links each of these crates already.
+[target.'cfg(target_os = "macos")'.dependencies]
+# The login keychain, as in `model-calls`.
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "libc", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSRunningApplication", "NSWorkspace", "objc2-core-graphics"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSArray", "NSBundle", "NSData", "NSDictionary", "NSEnumerator", "NSError", "NSFileManager", "NSGeometry", "NSString", "NSURL", "NSValue"] }
 
 [dev-dependencies]
-serde_json = "1.0.157"
-tempfile = "3"
 test-acts = { path = "../test-acts" }
 tokio = { version = "1.53.3", features = ["rt-multi-thread"] }
-uuid = { version = "1", features = ["serde"] }
 # The hooks every area crate asks for, so that their tests share one build of the crates below
 # (`source-rules/tests/one_build_of_the_app.rs`).
 actor-kit = { path = "../actor-kit", features = ["test-hooks"] }

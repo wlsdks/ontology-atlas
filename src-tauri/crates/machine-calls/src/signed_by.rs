@@ -1,0 +1,201 @@
+//! Whether the program at the other end of a socket is the other half of this Atlas: Atlas Hand asks it
+//! of Atlas and Atlas of Atlas Hand, by this one function in every build.
+//!
+//! The other half has the signing certificate this program has, the identifier of its side, and the
+//! hardened runtime. A program without a certificate, signed ad hoc or not at all, has nobody it can
+//! know so, and is served by nobody. No path and no process id is asked.
+
+use std::os::fd::AsFd;
+
+use crate::macos::code_signature::{CodeSignature, own_signature, signature_of};
+use crate::macos::peer_token::{AuditToken, peer_token};
+
+/// The identifier Atlas is signed with. A walk or a trial names its own as it is built.
+pub const ATLAS: &str = match option_env!("ATLAS_APP_IDENTIFIER") {
+    Some(named) => named,
+    None => "dev.jinan.ontology-atlas",
+};
+
+/// The two programs that talk to each other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Atlas,
+    /// Its identifier is Atlas's with `.hand` behind it.
+    Hand,
+}
+
+impl Side {
+    fn is_named(self, identifier: &str) -> bool {
+        match self {
+            Self::Atlas => identifier == ATLAS,
+            Self::Hand => identifier.strip_suffix(".hand") == Some(ATLAS),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotServed {
+    /// This program has no certificate of its own.
+    OwnSignature,
+    /// The other one is gone, or is signed otherwise.
+    Stranger,
+}
+
+/// Whether this program can be known to its other half at all. Without it the real helper serves
+/// nobody, so there is no use in starting it.
+pub fn is_signed_for_the_hand() -> bool {
+    own_signature().is_some_and(|own| own.certificate.is_some() && own.is_closed_to_others)
+}
+
+/// A program that was found to be the other half.
+///
+/// A socket can be handed on: a stranger may write to it and then start the real Atlas with it, so that
+/// macOS names Atlas for bytes Atlas never wrote. Two rules close that. Whoever serves takes nothing
+/// that was sent before [`SignedPeer::of`] answered, and asks [`SignedPeer::sent_this`] after each read.
+#[derive(Debug)]
+pub struct SignedPeer(AuditToken);
+
+impl SignedPeer {
+    /// # Errors
+    /// The other end is not `side` of this same Atlas, and nothing may be told or done.
+    pub fn of(socket: &impl AsFd, side: Side) -> Result<Self, NotServed> {
+        let own = own_signature().ok_or(NotServed::OwnSignature)?;
+        let token = peer_token(socket.as_fd()).ok_or(NotServed::Stranger)?;
+        // A signature is read after the token, so it is that program's or, if it has gone, none.
+        let its = signature_of(token).ok_or(NotServed::Stranger)?;
+        judge(&own, &its, side).map(|()| Self(token))
+    }
+
+    /// Whether what was just read came from this program and from none it shares the socket with.
+    pub fn sent_this(&self, socket: &impl AsFd) -> bool {
+        peer_token(socket.as_fd()) == Some(self.0)
+    }
+
+    pub const fn pid(&self) -> u32 {
+        self.0.pid()
+    }
+}
+
+fn judge(own: &CodeSignature, its: &CodeSignature, side: Side) -> Result<(), NotServed> {
+    let Some(certificate) = &own.certificate else {
+        return Err(NotServed::OwnSignature);
+    };
+    let is_other_half = its.certificate.as_ref() == Some(certificate)
+        && its.is_closed_to_others
+        && side.is_named(&its.identifier);
+    is_other_half.then_some(()).ok_or(NotServed::Stranger)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Read as _;
+    use std::os::fd::OwnedFd;
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::process::{Command, Stdio};
+
+    use super::*;
+
+    fn signed(identifier: &str, certificate: Option<&[u8]>) -> CodeSignature {
+        CodeSignature {
+            identifier: identifier.to_owned(),
+            certificate: certificate.map(<[u8]>::to_vec),
+            is_closed_to_others: true,
+        }
+    }
+
+    #[test]
+    fn only_the_same_certificate_with_the_right_name_is_the_other_half() {
+        let atlas = signed("dev.jinan.ontology-atlas", Some(b"ours"));
+        let hand = signed("dev.jinan.ontology-atlas.hand", Some(b"ours"));
+        assert_eq!(judge(&atlas, &hand, Side::Hand), Ok(()));
+        assert_eq!(judge(&hand, &atlas, Side::Atlas), Ok(()));
+
+        let stranger = Err(NotServed::Stranger);
+        assert_eq!(judge(&hand, &hand, Side::Atlas), stranger);
+        assert_eq!(judge(&atlas, &atlas, Side::Hand), stranger);
+        for name in ["dev.jinan.ontology-atlas.walk", "dev.jinan.other.hand", ""] {
+            let named = signed(name, Some(b"ours"));
+            assert_eq!(judge(&hand, &named, Side::Atlas), stranger, "{name}");
+            assert_eq!(judge(&atlas, &named, Side::Hand), stranger, "{name}");
+        }
+        for certificate in [None, Some(&b"theirs"[..])] {
+            let other = signed("dev.jinan.ontology-atlas", certificate);
+            assert_eq!(judge(&hand, &other, Side::Atlas), stranger);
+        }
+        let open = CodeSignature {
+            is_closed_to_others: false,
+            ..atlas
+        };
+        assert_eq!(judge(&hand, &open, Side::Atlas), stranger);
+    }
+
+    #[test]
+    fn two_programs_without_a_certificate_are_not_each_others_half() {
+        let hand = signed("dev.jinan.ontology-atlas.hand", None);
+        let atlas = signed("dev.jinan.ontology-atlas", None);
+        assert_eq!(
+            judge(&hand, &atlas, Side::Atlas),
+            Err(NotServed::OwnSignature)
+        );
+    }
+
+    /// This test is signed ad hoc by its linker, which is what a local build without a certificate is.
+    #[test]
+    fn a_program_signed_ad_hoc_is_served_by_nobody() {
+        let own = own_signature().expect("a program macOS runs is signed");
+        assert_eq!(own.certificate, None);
+        assert!(!is_signed_for_the_hand());
+        let (here, _there) = UnixStream::pair().expect("a pair");
+        for side in [Side::Atlas, Side::Hand] {
+            assert_eq!(
+                SignedPeer::of(&here, side).err(),
+                Some(NotServed::OwnSignature)
+            );
+        }
+    }
+
+    /// A program of macOS stands in for one with a certificate.
+    #[test]
+    fn a_running_program_is_read_by_the_token_of_its_socket() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let place = folder.path().join("s");
+        let listener = UnixListener::bind(&place).expect("a socket");
+        let mut nc = Command::new("/usr/bin/nc")
+            .arg("-U")
+            .arg(&place)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("nc");
+        let (socket, _) = listener.accept().expect("nc connects");
+        let token = peer_token(socket.as_fd()).expect("its token");
+        assert_eq!(token.pid(), nc.id());
+        let its = signature_of(token).expect("its signature");
+        assert_eq!(its.identifier, "com.apple.nc");
+        assert!(its.certificate.is_some_and(|one| one.len() > 100));
+        nc.kill().expect("ends");
+        nc.wait().expect("ended");
+        assert_eq!(signature_of(token), None);
+    }
+
+    #[test]
+    fn a_line_another_program_wrote_into_the_socket_is_not_the_peers() {
+        let (mut here, there) = UnixStream::pair().expect("a pair");
+        let peer = SignedPeer(peer_token(here.as_fd()).expect("this test"));
+        assert_eq!(peer.pid(), std::process::id());
+        assert!(peer.sent_this(&here));
+
+        let shared = there.try_clone().expect("the same socket");
+        let mut echo = Command::new("/bin/echo")
+            .arg("press")
+            .stdout(Stdio::from(OwnedFd::from(shared)))
+            .spawn()
+            .expect("echo");
+        let mut read = [0; 6];
+        here.read_exact(&mut read).expect("the line");
+        assert_eq!(&read, b"press\n");
+        assert!(!peer.sent_this(&here));
+        echo.wait().expect("ended");
+        assert!(!peer.sent_this(&here));
+    }
+}

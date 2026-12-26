@@ -559,8 +559,11 @@ name = "atlas-hand"
 version = "0.1.0"
 dependencies = [
  "hand-rules",
+ "machine-calls",
  "quiet-hand",
  "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -3883,10 +3886,19 @@ version = "0.1.0"
 dependencies = [
  "act-door",
  "actor-kit",
+ "apple-native-keyring-store",
  "atlas-contract",
+ "base64 0.23.1",
+ "block2",
  "confined-files",
  "hand-rules",
+ "keyring-core",
+ "log",
  "machine-calls",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "serde",
  "serde_json",
  "tempfile",
  "test-acts",
@@ -3917,6 +3929,8 @@ dependencies = [
  "futures-util",
  "libc",
  "machine-calls",
+ "objc2-core-foundation",
+ "objc2-security",
  "rustix",
  "tempfile",
  "tokio",

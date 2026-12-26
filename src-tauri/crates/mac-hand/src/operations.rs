@@ -5,7 +5,7 @@ mod generated_types_tests;
 #[cfg(test)]
 mod nothing_picked_tests;
 
-pub(crate) use hand_state::{HandState, HandStateSnapshot};
+pub(crate) use hand_state::{HandState, HandStateItem, HandStateSnapshot};
 
 act_door::operations! {
     pub register for Desk;

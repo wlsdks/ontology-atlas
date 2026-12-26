@@ -1,23 +1,11 @@
-//! Which process holds the other end of a local socket, and whether another one started it. The kernel
-//! names the process by its audit token, which a later process of the same number does not have.
+//! Whether one process started the one that holds the other end of a local socket.
 
-use std::io;
-use std::mem::{MaybeUninit, size_of};
-use std::os::fd::AsRawFd as _;
+use std::os::fd::AsFd as _;
 use std::os::unix::net::UnixStream;
 
+use crate::macos::peer_token::{AuditToken, peer_token};
 use crate::macos::processes::{own_uid, record_of};
 use crate::process_key::ProcessKey;
-
-/// `audit_token_t` of `<mach/message.h>`.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct AuditToken([libc::c_uint; 8]);
-
-#[link(name = "bsm")]
-unsafe extern "C" {
-    fn audit_token_to_pid(token: AuditToken) -> libc::pid_t;
-}
 
 unsafe extern "C" {
     fn proc_pidpath_audittoken(
@@ -34,29 +22,9 @@ const LONGEST_CHAIN: usize = 32;
 pub struct Peer(AuditToken);
 
 impl Peer {
-    pub fn of(socket: &UnixStream) -> io::Result<Self> {
-        let mut token = MaybeUninit::<AuditToken>::zeroed();
-        let whole = libc::socklen_t::try_from(size_of::<AuditToken>()).unwrap_or_default();
-        let mut size = whole;
-        // SAFETY: the socket stays open through the call, and the kernel writes at most `size` bytes,
-        // which is what the token holds.
-        let status = unsafe {
-            libc::getsockopt(
-                socket.as_raw_fd(),
-                libc::SOL_LOCAL,
-                libc::LOCAL_PEERTOKEN,
-                token.as_mut_ptr().cast(),
-                &raw mut size,
-            )
-        };
-        if status != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        if size != whole {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-        // SAFETY: the kernel filled all of the token, which is plain integers.
-        Ok(Self(unsafe { token.assume_init() }))
+    /// `None` once it is gone.
+    pub fn of(socket: &UnixStream) -> Option<Self> {
+        peer_token(socket.as_fd()).map(Self)
     }
 
     /// Whether this process still runs, for this user, and `root` started it, itself or through others that
@@ -71,7 +39,7 @@ impl Peer {
 
     /// This process and those above it up to `root`.
     fn chain_to(&self, root: ProcessKey) -> Option<Vec<ProcessKey>> {
-        let mut pid = self.is_running().then(|| self.pid())??;
+        let mut pid = self.is_running().then(|| self.0.pid())?;
         let mut chain = Vec::new();
         while chain.len() < LONGEST_CHAIN {
             let record = record_of(pid, own_uid())?;
@@ -82,11 +50,6 @@ impl Peer {
             pid = record.parent;
         }
         None
-    }
-
-    fn pid(&self) -> Option<u32> {
-        // SAFETY: the function reads the token it is given by value.
-        u32::try_from(unsafe { audit_token_to_pid(self.0) }).ok()
     }
 
     /// The kernel answers only while the very process of the token runs.

@@ -282,5 +282,9 @@
   "hand-ask-not-waiting": "智能体已不再等待此回答，因此未做任何更改。",
   "hand-not-at-work": "智能体已不在应用中工作，因此未做任何更改。",
   "hand-not-offered": "此 Atlas 无法使用这台电脑上的其他应用。",
-  "hand-helper-not-there": "Atlas Hand 未能启动，因此未向 macOS 请求权限。请退出并重新打开 Atlas，然后重试。"
+  "hand-helper-not-there": "Atlas Hand 未能启动，因此未向 macOS 请求权限。请退出并重新打开 Atlas，然后重试。",
+  "hand-answer-not-fitting": "此回答与问题不符，因此未做任何更改。请重新打开问题后再回答。",
+  "hand-app-shut": "Atlas 不允许智能体使用此应用，因此未添加。",
+  "hand-several-copies": "这台 Mac 上有多个此应用的副本，因此未添加。请只保留一个，然后重试。",
+  "hand-picks-not-kept": "Mac 的钥匙串未能保存应用列表，因此未做任何更改。请解锁登录钥匙串，然后重试。"
 }
