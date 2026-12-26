@@ -16,6 +16,8 @@ pub enum Trouble {
     /// It opened a conversation without a name.
     Unnamed,
     ProgramEnded,
+    /// Every write is to ask, and what a file lets the program do without asking could not be read.
+    AllowsUnknown,
     /// The program is not known to be in the mode it needs, so nothing was sent.
     ModeNotTaken {
         /// `None` for a program of which no mode is known to ask.

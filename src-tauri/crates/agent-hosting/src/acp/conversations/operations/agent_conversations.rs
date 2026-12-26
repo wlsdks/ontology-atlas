@@ -1,10 +1,10 @@
 use std::convert::Infallible;
 
-use atlas_contract::{Answers, Operation, Query, wire};
+use atlas_contract::{Answers, Millis, Operation, Query, wire};
 use turn_engine::Standing;
 
 use crate::acp::conversations::Conversations;
-use crate::acp::conversations::held::locked;
+use crate::acp::conversations::held::{OpenTurn, locked};
 
 pub(crate) struct AgentConversations;
 
@@ -24,6 +24,8 @@ pub(crate) struct ConversationHeld {
     /// The fix it works on.
     fix: Option<String>,
     stands: ConversationStands,
+    /// How long its open turn has gone on, the waits for the person among it.
+    works_for_ms: Option<Millis>,
 }
 
 #[wire(output)]
@@ -74,6 +76,7 @@ impl Answers<AgentConversations> for Conversations {
                 vault_path: held.vault.clone(),
                 fix: held.fix_id.clone(),
                 stands: known.standing.into(),
+                works_for_ms: known.open_turn.as_ref().map(OpenTurn::lasted),
             }
         });
         Ok(held.collect())

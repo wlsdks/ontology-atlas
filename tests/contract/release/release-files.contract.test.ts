@@ -78,6 +78,8 @@ function filesProblems(source: string): string[] {
     const launch = stepsOf(builds[job] ?? {}).map((step) => step.run ?? "").find((run) => run.includes(driver)) ?? "";
     check(/(?:--require-webview-route|--route)=\/en\/topology\//.test(launch) && /--(?:webview-fixture-)?vault=/.test(launch) && launch.includes(line), `${job} attests an app whose map nobody saw render`);
   }
+  const restRuns = stepsOf(builds["rest-macos"] ?? {}).map((step) => step.run?.trim() ?? "");
+  check(restRuns.includes('node scripts/verify-macos/verify-macos-at-rest.mjs "$RUNNER_TEMP/macos-unsigned/bundle/macos/Ontology Atlas.app"'), "rest-macos attests an app nobody measured with its window closed, or by other limits");
   check(same(needsOf(attest).sort(), [...Object.keys(builds), "bind-release-digests"].sort()), "a file is attested before every build and smoke job passed");
   check(same(Object.keys(attest).sort(), ["name", "needs", "permissions", "runs-on", "steps", "timeout-minutes"]), `attest-release-files has ${Object.keys(attest).join(", ")}`);
   check(same([...writesOf(attest)].sort(), ["attestations", "id-token"]), "attest-release-files holds another write");
@@ -201,7 +203,9 @@ describe("release files built before the tag", () => {
     ["a build checks out another ref", filesProblems, "          ref: ${{ github.sha }}\n", "          ref: main\n"],
     ["a build gains a write token", filesProblems, "    runs-on: windows-2022\n", "    runs-on: windows-2022\n    permissions:\n      contents: write\n"],
     ["files are attested without the Linux smoke", filesProblems, /smoke-linux, (?=bind-release-digests\])/, ""],
-    ["files are attested without the macOS smoke", filesProblems, /smoke-macos, (?=smoke-linux, bind)/, ""],
+    ["files are attested without the macOS smoke", filesProblems, /smoke-macos, (?=rest-macos, smoke-linux, bind)/, ""],
+    ["files are attested without the reading at rest", filesProblems, /rest-macos, (?=smoke-linux, bind)/, ""],
+    ["the reading at rest is cut short", filesProblems, 'verify-macos-at-rest.mjs "$RUNNER_TEMP/macos-unsigned/bundle/macos/Ontology Atlas.app"', 'verify-macos-at-rest.mjs "$RUNNER_TEMP/macos-unsigned/bundle/macos/Ontology Atlas.app" --read=10'],
     ["the macOS smoke opens no map", filesProblems, " --require-webview-route=/en/topology/", ""],
     ["the Windows build only starts the app", filesProblems, " --route=/en/topology/) -join", ") -join"],
     ["a build job uploads another job's file", filesProblems, "          name: release-files-linux\n          path: linux-upload\n          if-no-files-found: error\n", "          name: release-files-macos\n          path: linux-upload\n          if-no-files-found: error\n"],

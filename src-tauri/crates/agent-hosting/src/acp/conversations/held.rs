@@ -2,12 +2,14 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 
 use act_door::{Door, Record, StreamOwner};
+use atlas_contract::Millis;
 use tauri::{AppHandle, Manager, Runtime};
-use turn_engine::{AskId, Asking, Card, ConversationHandle, Standing};
+use turn_engine::{AskId, Asking, Card, ConversationHandle, Standing, TurnId};
 
 use super::facts::CheckDocument;
 use super::operations::{AgentConversation, ConversationItem};
@@ -50,6 +52,8 @@ pub(super) struct HeldConversation {
     pub(super) id: String,
     /// The label of the window it was begun in, and ends with.
     pub(super) window: String,
+    /// The page of that window it was shown to last, as [`Conversations::pages_of`] counts them.
+    pub(super) page: AtomicU32,
     pub(super) runtime_id: String,
     /// The vault as it was opened.
     pub(super) vault: String,
@@ -65,6 +69,7 @@ pub(super) struct HeldConversation {
 /// What is known of a conversation without asking its task.
 pub(super) struct Known {
     pub(super) standing: Standing,
+    pub(super) open_turn: Option<OpenTurn>,
     /// The agent's own name for it, by which its undo is kept.
     pub(super) session: Option<String>,
     /// Those open now.
@@ -74,9 +79,37 @@ pub(super) struct Known {
 impl Known {
     pub(super) const NOTHING_YET: Self = Self {
         standing: Standing::NoProgram,
+        open_turn: None,
         session: None,
         cards: Vec::new(),
     };
+
+    pub(super) fn stand(&mut self, standing: Standing) {
+        let turn = match standing {
+            Standing::Works(turn) => Some(turn),
+            Standing::WaitsForPerson { turn, .. } => turn,
+            Standing::NoProgram | Standing::Starting | Standing::Rests => None,
+        };
+        let same = self.open_turn.take().filter(|open| Some(open.turn) == turn);
+        self.open_turn = same.or_else(|| {
+            turn.map(|turn| OpenTurn {
+                turn,
+                began: Instant::now(),
+            })
+        });
+        self.standing = standing;
+    }
+}
+
+pub(super) struct OpenTurn {
+    turn: TurnId,
+    pub(super) began: Instant,
+}
+
+impl OpenTurn {
+    pub(super) fn lasted(&self) -> Millis {
+        Millis::of(u64::try_from(self.began.elapsed().as_millis()).unwrap_or(u64::MAX))
+    }
 }
 
 /// The program a conversation speaks to now, or spoke to last.
@@ -86,12 +119,18 @@ pub(super) struct ProgramNow(Mutex<Option<RunningProgram>>);
 #[derive(Clone)]
 pub(super) struct RunningProgram {
     pub(super) session: String,
+    /// The setting it was started under.
+    pub(super) asking: Asking,
+    /// It was looked at while every write was to ask, and nothing it keeps let one go.
+    pub(super) was_seen_to_ask: Arc<AtomicBool>,
     /// Set before Atlas ends it, so its end is told as asked for.
     pub(super) was_asked: Arc<AtomicBool>,
     /// Set before the first request to end it, and for good: whatever becomes of that, nobody goes on with it.
     pub(super) is_ending: Arc<AtomicBool>,
     /// It was asked to end, and was not seen to.
     pub(super) went_on: Arc<AtomicBool>,
+    /// Its end was seen, whoever asked for it and however late.
+    pub(super) has_ended: Arc<AtomicBool>,
 }
 
 pub(super) fn locked<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -109,6 +148,18 @@ impl ProgramNow {
 }
 
 impl RunningProgram {
+    pub(super) fn new(session: String, asking: Asking) -> Self {
+        Self {
+            session,
+            asking,
+            was_seen_to_ask: Arc::default(),
+            was_asked: Arc::default(),
+            is_ending: Arc::default(),
+            went_on: Arc::default(),
+            has_ended: Arc::default(),
+        }
+    }
+
     pub(super) fn end(&self, programs: &dyn Programs, how: End) -> Result<Tree, String> {
         self.was_asked.store(true, Ordering::Release);
         self.is_ending.store(true, Ordering::Release);
@@ -156,6 +207,12 @@ impl HeldConversation {
         program.is_some_and(|program| program.went_on.load(Ordering::Acquire))
     }
 
+    /// It was asked to end, and nobody has seen its end yet.
+    pub(super) fn may_still_run(&self) -> bool {
+        let has_ended = |program: RunningProgram| program.has_ended.load(Ordering::Acquire);
+        self.went_on() && !self.program.get().is_some_and(has_ended)
+    }
+
     pub(super) fn program_seen(&self) -> ProgramSeen {
         ProgramSeen {
             program: self.program.get().map(|program| program.session),
@@ -199,9 +256,10 @@ impl Conversations {
         // meanwhile is then counted twice, and never missed.
         let held = locked(&self.0.held);
         let starting = self.0.starting.load(Ordering::Acquire);
-        let runs =
-            |held: &&Arc<HeldConversation>| locked(&held.known).standing != Standing::NoProgram;
-        let running = held.values().filter(runs).count();
+        let may_run = |held: &&Arc<HeldConversation>| {
+            locked(&held.known).standing != Standing::NoProgram || held.may_still_run()
+        };
+        let running = held.values().filter(may_run).count();
         if starting + running >= MOST_AGENTS {
             return None;
         }
@@ -265,6 +323,11 @@ impl Conversations {
                 .collect()
         };
         drop(gone);
+    }
+
+    /// Whether the page its window shows now was told of it, and so hears what it does.
+    pub(super) fn has_a_page(&self, conversation: &HeldConversation) -> bool {
+        conversation.page.load(Ordering::Acquire) == self.pages_of(&conversation.window)
     }
 
     /// Tells a page of a window apart from the one loaded after it.

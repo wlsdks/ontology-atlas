@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use turn_judge::Asking;
 
-use super::effect::{Effect, LogNote, Memory, Remembered};
+use super::effect::{Effect, LogNote, Memory, NextProgram, Remembered};
 use super::remark::{MovedInto, Remark};
 use super::rows::{RowChange, RowId};
 use super::trouble::{ModeAdvice, Trouble};
@@ -124,7 +124,7 @@ impl Conversation {
         self.modes.asking = asking;
         if asking == Asking::EveryWrite && self.view().phase != Phase::Starting {
             if self.modes.lasting_allow == LastingAllow::Given {
-                self.end_for_kept_allow(now);
+                self.end_for_kept_allow(NextProgram::Asks, now);
             } else {
                 self.modes.give_another_chance();
                 self.hold_asking_mode(now);

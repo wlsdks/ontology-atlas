@@ -75,8 +75,8 @@ export const HARNESS_EDITS = [
   ),
   edit(
     "src-tauri/src/lib.rs",
-    "            show_main_window(app.handle());\n            apply_verify_window_size",
-    "            hidden_walk::start(app.handle());\n            vault::hidden_walk::pick_with(hidden_walk::picked_many);\n            source_library::hidden_walk::pick_with(hidden_walk::picked_many);\n            agent_harness::hidden_walk::pick_with(hidden_walk::picked_many);\n            git_review::hidden_walk::trash_with(hidden_walk::to_trash);\n            show_main_window(app.handle());\n            apply_verify_window_size",
+    "            if !app_shell::closed_window::is_unopened(app.handle()) {\n                show_main_window(app.handle());\n            }\n            apply_verify_window_size",
+    "            hidden_walk::start(app.handle());\n            vault::hidden_walk::pick_with(hidden_walk::picked_many);\n            source_library::hidden_walk::pick_with(hidden_walk::picked_many);\n            agent_harness::hidden_walk::pick_with(hidden_walk::picked_many);\n            git_review::hidden_walk::trash_with(hidden_walk::to_trash);\n            if !app_shell::closed_window::is_unopened(app.handle()) {\n                show_main_window(app.handle());\n            }\n            apply_verify_window_size",
   ),
   edit(
     "src-tauri/src/app_shell/webview_verify.rs",
@@ -97,7 +97,7 @@ export const HARNESS_EDITS = [
     "            {\n",
   ),
   // Hidden, it follows the sessions all the same, as it does for a person.
-  edit("src-tauri/src/lib.rs", "            if (!stays_out_of_sight() || starts_without_a_window())\n                && let Ok(", "            if let Ok("),
+  edit("src-tauri/src/lib.rs", "            if (!stays_out_of_sight() || app_shell::webview_verify::is_measured_at_rest())\n                && let Ok(", "            if let Ok("),
   edit("src-tauri/src/app_shell/tray.rs", "    if let Err(error) = draw(app, now, before) {\n", "    crate::hidden_walk::menu_bar(&format!(\"{now:#?}\"));\n    if let Err(error) = draw(app, now, before) {\n"),
   edit(
     "src-tauri/src/app_shell/control_tower.rs",
@@ -105,11 +105,44 @@ export const HARNESS_EDITS = [
     "    drop(plugin);\n    crate::hidden_walk::note(&format!(\"notification: {} | {}\", notice.title, notice.body));\n    if let Err(error) = Ok::<_, &str>(()) {\n",
   ),
   edit(
-    "src-tauri/src/app_shell/closed_window.rs",
-    "        super::tray::says_that_atlas_stays(app);\n",
-    "        crate::hidden_walk::note(\"line under the item: Atlas stays\");\n",
+    "src-tauri/src/app_shell/tray.rs",
+    "    let stands = if is_first {\n",
+    "    crate::hidden_walk::note(&format!(\"line under the item: {text}\"));\n    let stands = if is_first {\n",
   ),
   edit("src-tauri/src/app_shell/tray.rs", "fn pressed(app: &AppHandle, id: &str) {\n", "pub(crate) fn pressed(app: &AppHandle, id: &str) {\n"),
+  // What opens at login is the person's own list, so a walk keeps one of its own in a file.
+  edit("src-tauri/src/app_shell/opens_with_mac.rs", "    std::env::var_os(crate::WEBVIEW_VERIFY_ENV).is_none()\n        && !super::webview_verify::stays_out_of_sight()\n", "    true\n"),
+  edit(
+    "src-tauri/src/app_shell/system_calls/macos/login_item.rs",
+    "    // SAFETY: both take no argument, and the service is held while it is asked.\n    let status = unsafe { SMAppService::mainAppService().status() };\n",
+    '    let status = match crate::hidden_walk::login_item().as_str() {\n        "on" => SMAppServiceStatus::Enabled,\n        "refused" => SMAppServiceStatus::RequiresApproval,\n        _ => SMAppServiceStatus::NotRegistered,\n    };\n',
+  ),
+  edit(
+    "src-tauri/src/app_shell/system_calls/macos/login_item.rs",
+    `    // SAFETY: none takes an argument, and an error comes back as a value.
+    let turned = unsafe {
+        let this_app = SMAppService::mainAppService();
+        if is_on {
+            this_app.registerAndReturnError()
+        } else {
+            this_app.unregisterAndReturnError()
+        }
+    };
+    turned.map_err(|error| error.localizedDescription().to_string())
+`,
+    "    crate::hidden_walk::turn_login_item(is_on)\n",
+  ),
+  edit(
+    "src-tauri/src/app_shell/system_calls/macos/login_item.rs",
+    "    // SAFETY: it takes no argument and only opens System Settings.\n    unsafe { SMAppService::openSystemSettingsLoginItems() }\n",
+    '    crate::hidden_walk::note("System Settings: login items");\n',
+  ),
+  edit("src-tauri/src/app_shell/system_calls/macos/login_item.rs", "pub(crate) fn opened_this_app() -> bool {\n", "pub(crate) fn opened_this_app() -> bool {\n    if crate::hidden_walk::opened_at_login() {\n        return true;\n    }\n"),
+  edit(
+    "src-tauri/src/app_shell/tray.rs",
+    "    let text = words::Phrase::OpensWithMac.say(Language::of(locale));\n",
+    "    let text = words::Phrase::OpensWithMac.say(Language::of(locale));\n    crate::hidden_walk::note(&format!(\"line under the item: {text}\"));\n",
+  ),
   // A terminal of a walk reads the walker's empty home, never the person's start-up files or their agent.
   edit(
     "src-tauri/crates/terminal-host/src/account.rs",

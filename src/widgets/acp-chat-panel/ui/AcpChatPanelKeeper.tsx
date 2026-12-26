@@ -22,7 +22,7 @@ function passEscapeToSeat(event: KeyboardEvent<HTMLElement>, node: HTMLElement) 
 export function AcpChatPanelKeeper() {
   const panels = useSyncExternalStore(keptPanels.subscribe, keptPanels.read, keptPanels.readNone);
   // A turn outside the keeper takes or leaves the folder: `heldProps` reads it at each draw.
-  useSyncExternalStore(folderHolds.subscribe, folderHolds.read, folderHolds.read);
+  const holds = useSyncExternalStore(folderHolds.subscribe, folderHolds.read, folderHolds.read);
   const load = usePanelBody(panels.length > 0);
   // Fetched after the first screen, so that the first chat opens without a wait.
   useEffect(() => whenIdle(() => void loadPanelBody()), []);
@@ -33,7 +33,8 @@ export function AcpChatPanelKeeper() {
   useLayoutEffect(() => {
     keptPanels.sayThrough(sayNotSent);
   });
-  const atWork = panels.filter((panel) => panel.busy).length;
+  const elsewhere = holds.filter((hold) => !panels.some((panel) => panel.key === hold.key)).length;
+  const atWork = panels.filter((panel) => panel.busy).length + elsewhere;
   useEffect(() => {
     holdRunning('chats', atWork);
     return () => holdRunning('chats', 0);
@@ -78,6 +79,7 @@ export function AcpChatPanelKeeper() {
                   leftAtRest={leftAtRest(panel)}
                   onWorkEnded={sayWorkEnded}
                   onAgentUpChange={keptPanels.agentReporter(panel.key)}
+                  onAttached={panel.isAttaching ? keptPanels.attachedReporter(panel.key) : undefined}
                   onTurnStarted={keptPanels.turnReporter(panel.key)}
                   onBusyChange={keptPanels.busyReporter(panel.key)}
                   onOpeningRequestSent={keptPanels.sentReporter(panel.key)}

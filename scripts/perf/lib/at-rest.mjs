@@ -1,14 +1,22 @@
 // What the app costs while nobody looks (docs/specs/2026-12-25-atlas-at-rest.md): it is started with
-// no window, left alone, and read from outside, its helpers and ended children with it.
+// no window, or its window is closed, then it is left alone and read from outside, its helpers and
+// ended children with it.
 import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { printBudgetTable, rowsOf } from './budgets.mjs';
 import { childrenOf, webkitHelpers } from './macos-memory.mjs';
+import { OUT_OF_SIGHT_ENV } from './perf-app.mjs';
 
-/** Starts the app with no window (`src-tauri/src/app_shell/webview_verify.rs`). */
-export const AT_REST_ENV = 'ONTOLOGY_ATLAS_VERIFY_AT_REST';
+/** `never-opened` starts the app with no window, `closed` makes it and closes it again (`src-tauri/src/app_shell/webview_verify.rs`). */
+const AT_REST_ENV = 'ONTOLOGY_ATLAS_VERIFY_AT_REST';
 const MB = 1048576;
+/** A cold page has 45 seconds in the app before its window closes, and WebKit's processes 15 after. */
+const PAGE_COMES_WITHIN_MS = 60_000;
+const PAGE_GOES_WITHIN_MS = 180_000;
 const SAMPLE_MS = 5000;
 const CARGO_ROOT = fileURLToPath(new URL('../../../src-tauri', import.meta.url));
 
@@ -17,7 +25,7 @@ const CARGO_ROOT = fileURLToPath(new URL('../../../src-tauri', import.meta.url))
  * is the terminal's to macOS, and its WebKit processes with it, so none could be told to be the app's.
  * `open` hands on the variables it was given, so it is given none of this shell's.
  */
-export async function openApp({ bundle, executable, env }) {
+async function openApp({ bundle, executable, env }) {
   const running = () => (spawnSync('/usr/bin/pgrep', ['-f', `^${executable}`], { encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean).map(Number);
   const [already] = running();
   // A second copy hands over to the first and ends.
@@ -41,7 +49,7 @@ function isRunning(pid) {
 }
 
 /** Builds the program that reads the kernel's figures, which `ps` and `top` leave out, and gives its path. */
-export function ensureReader() {
+function ensureReader() {
   const built = spawnSync('cargo', ['build', '--quiet', '-p', 'machine-calls', '--example', 'process_use'], { cwd: CARGO_ROOT, stdio: 'inherit' });
   if (built.status !== 0) throw new Error('the program that reads what a process uses did not build');
   const { target_directory: target } = JSON.parse(execFileSync('cargo', ['metadata', '--no-deps', '--format-version=1'], { cwd: CARGO_ROOT, encoding: 'utf8', maxBuffer: 1 << 26 }));
@@ -96,7 +104,7 @@ export function restFigures(samples, app) {
 }
 
 /** Lets the app settle for `restS`, then reads it every five seconds for `measureS`. */
-export async function readAtRest({ reader, child, restS, measureS }) {
+async function readAtRest({ reader, child, restS, measureS }) {
   const runs = () => child.exitCode === null;
   const until = async (end, every) => {
     while (Date.now() < end && runs()) await wait(Math.min(every, Math.max(0, end - Date.now())));
@@ -113,4 +121,57 @@ export async function readAtRest({ reader, child, restS, measureS }) {
   }
   if (!runs() || samples.length < 2) throw new Error('the app ended while it was at rest');
   return restFigures(samples, child.pid);
+}
+
+/** Whether a page of the app runs, by the processes WebKit started for it. */
+const hasPage = (reader, app) => sample(reader, app).uses.some((use) => use.webkit);
+
+/** Waits until the page of a window that closes by itself came and went. */
+async function pageCameAndWent(reader, child) {
+  const untilPage = async (isThere, withinMs) => {
+    for (const end = Date.now() + withinMs; Date.now() < end; await wait(500)) {
+      if (child.exitCode !== null) throw new Error('the app ended before its window was closed, or with it');
+      if (hasPage(reader, child.pid) === isThere) return true;
+    }
+    return false;
+  };
+  if (!(await untilPage(true, PAGE_COMES_WITHIN_MS))) throw new Error('no page was seen, so nothing was closed and nothing is proven');
+  if (!(await untilPage(false, PAGE_GOES_WITHIN_MS))) console.log(`The page still runs ${PAGE_GOES_WITHIN_MS / 1000} s after it was seen; it is read as it is.`);
+}
+
+/**
+ * Runs `app` out of sight with `HOME` in the scratch folder `home` and `vault` granted, `state` being
+ * `closed` or `never-opened`, prints the first row of the budget and gives the rows over their limit.
+ * `started` is handed the running app, so that the caller can end it whatever happens.
+ */
+export async function measureAtRest({ app, identifier, home, vault, state, settleS, measureS, started }) {
+  const reader = ensureReader();
+  console.log(`\n## At rest: ${state === 'closed' ? 'the window closed' : 'no window yet'}, ${vault.files.toLocaleString('en-US')} files · ${settleS} s to settle, ${measureS} s read`);
+  const appData = join(home, 'Library', 'Application Support', identifier);
+  mkdirSync(appData, { recursive: true });
+  // As if the person had opened the folder before and let the session list be read.
+  writeFileSync(join(appData, 'granted-vault-roots.json'), JSON.stringify([realpathSync(vault.dir)]));
+  writeFileSync(join(appData, 'session-list.json'), JSON.stringify({ format: 1, isRead: true }));
+  const env = { HOME: home, ONTOLOGY_ATLAS_VERIFY_WEBVIEW: '1', ONTOLOGY_ATLAS_VERIFY_VAULT: vault.dir, [OUT_OF_SIGHT_ENV]: '1', [AT_REST_ENV]: state };
+  const child = await openApp({ ...app, env });
+  started(child);
+  if (state === 'closed') await pageCameAndWent(reader, child);
+  const rest = await readAtRest({ reader, child, restS: settleS, measureS });
+  const figures = { 'rest-processes': rest.processes, 'rest-footprint': rest.mb, 'rest-cpu': rest.cpuPercent, 'rest-wakeups': rest.wakeupsASecond };
+  const budgeted = rowsOf('rest').map((row) => row.id);
+  const unread = Object.keys(figures).filter((id) => !Number.isFinite(figures[id]) || !budgeted.includes(id));
+  if (unread.length > 0 || budgeted.length !== Object.keys(figures).length) throw new Error(`a figure of the budget was not read or has no limit: ${unread.join(', ') || budgeted.join(', ')}`);
+  const over = printBudgetTable({
+    command: 'perf:app-open',
+    shape: vault.shape,
+    files: vault.files,
+    measured: {
+      ...figures,
+      'rest-processes': { value: rest.processes, note: rest.webkit.length ? `WebKit runs: ${rest.webkit.join(', ')}` : null },
+    },
+    only: (row) => row.walk === 'rest',
+  });
+  console.log(`\nRead over ${rest.seconds.toFixed(0)} s: ${rest.mb.toFixed(1)} MB at most, ${rest.cpuPercent.toFixed(4)}% of a core (${rest.childrenCpuPercent.toFixed(4)}% of it by programs that ended), ${rest.wakeupsASecond.toFixed(2)} wakeups a second; load ${loadavg()[0].toFixed(1)}.`);
+  console.log('The menu bar icon is not made in this run; it added 3.4 MB when it was read by itself.');
+  return over;
 }

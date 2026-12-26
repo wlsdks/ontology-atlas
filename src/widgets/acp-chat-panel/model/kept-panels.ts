@@ -50,6 +50,8 @@ export interface KeptPanel {
   busy: boolean;
   /** Its agent program runs, so what it started may too; its session ends it (`leftAtRest`). */
   agentUp: boolean;
+  /** Its agent went on while the page was loaded again, and its session has yet to hear what it does. */
+  isAttaching: boolean;
   /** Why that agent stays though its screen was left at rest; null while the session still looks. */
   staysFor: StaysFor | null;
   readOnly: boolean;
@@ -109,6 +111,7 @@ let panels: readonly KeptPanel[] = NONE;
 let parking: HTMLElement | null = null;
 const listeners = new Set<() => void>();
 const busyReporters = new Map<string, BusyReporter>();
+const attachedReporters = new Map<string, (answering: string | null) => void>();
 const agentReporters = new Map<string, (up: boolean, staysFor?: StaysFor | null) => void>();
 const sentReporters = new Map<string, (nonce: number) => void>();
 const typedReporters = new Map<string, (held: HeldRequest | null, takeBack?: () => void) => void>();
@@ -151,7 +154,7 @@ function publish(next: readonly KeptPanel[]) {
     strayWords.add(panel.key, panel.props.runtimeId, typed ? [...panel.handed, { held: typed.held, told: false }] : panel.handed);
   }
   panels = next.map(withStrayWords);
-  for (const map of [busyReporters, agentReporters, sentReporters, typedReporters, typedSettledReporters, handedDroppers, stopReporters, stuckReporters, unsentReporters, toolPickers, turnReporters, typedRequests]) {
+  for (const map of [busyReporters, attachedReporters, agentReporters, sentReporters, typedReporters, typedSettledReporters, handedDroppers, stopReporters, stuckReporters, unsentReporters, toolPickers, turnReporters, typedRequests]) {
     for (const key of map.keys()) if (!next.some((panel) => panel.key === key)) map.delete(key);
   }
   folderHolds.tell('kept-panels', panels.flatMap(holdOf));
@@ -232,7 +235,7 @@ function holdOf(panel: KeptPanel): FolderHold[] {
  */
 function goesOnAway(panel: KeptPanel, key: string): boolean {
   if (panel.seated || panel.readOnly) return false;
-  return panel.busy ? keptAway(panel) && !sameDock(panel.key, panel.props.runtimeId, key) : panel.agentUp;
+  return panel.busy ? keptAway(panel) && !sameDock(panel.key, panel.props.runtimeId, key) : panel.agentUp || panel.isAttaching;
 }
 
 /**
@@ -241,7 +244,7 @@ function goesOnAway(panel: KeptPanel, key: string): boolean {
  * ended its agent, which it does at once unless a command the agent started still runs.
  */
 function keptAway(panel: KeptPanel): boolean {
-  return panel.held || panel.withdraw !== null || mayRunAway(panel) || (panel.busy ? panel.waiting : panel.agentUp);
+  return panel.held || panel.isAttaching || panel.withdraw !== null || mayRunAway(panel) || (panel.busy ? panel.waiting : panel.agentUp);
 }
 
 /** Drops a panel no screen shows once nothing keeps it. */
@@ -383,7 +386,7 @@ function newPanel(key: string, props: AcpChatPanelProps, seated: boolean): KeptP
   node.className = 'contents';
   node.dataset.keptAgentPanel = key;
   return {
-    key, props, node, drafts: createChatDraftStore(dockOf(key, props.runtimeId)), seated, busy: false, agentUp: false, staysFor: null, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], carried: null,
+    key, props, node, drafts: createChatDraftStore(dockOf(key, props.runtimeId)), seated, busy: false, agentUp: false, isAttaching: false, staysFor: null, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, asks: asksOf(props), picked: null, held: false, isScreenOnShow: () => true, withdraw: null, left: null, handed: [], carried: null,
     broke: null, round: 0,
   };
 }
@@ -406,7 +409,7 @@ export function awayProps(props: AcpChatPanelProps): AcpChatPanelProps {
  */
 export function keptHolder(key: string, vaultRoot: string | null): KeptPanel | null {
   if (!vaultRoot) return null;
-  const started = panels.some((panel) => panel.key === key && panel.agentUp);
+  const started = panels.some((panel) => panel.key === key && (panel.agentUp || panel.isAttaching));
   return panels.find((panel) => panel.key !== key && panel.props.vaultRoot === vaultRoot
     && (holdsFolder(panel) || (key !== '' && goesOnAway(panel, key) && (panel.busy || !started)))) ?? null;
 }
@@ -521,6 +524,13 @@ export const keptPanels = {
     const panel = { ...newPanel(key, props, false), withdraw, stop: withdraw, held: true };
     parking?.appendChild(panel.node);
     publish([...rest, panel]);
+  },
+  /** Keeps a conversation that went on while the page was loaded again as one put away: a dock that seats the same key takes it over. */
+  keepLeftBehind(key: string, props: AcpChatPanelProps) {
+    if (panels.some((panel) => panel.key === key)) return;
+    const panel = { ...newPanel(key, props, false), held: true, isAttaching: true };
+    parking?.appendChild(panel.node);
+    publish([...panels, panel]);
   },
   /**
    * What a conversation has yet to send, first what it sends first. Not what already goes on from an
@@ -660,6 +670,20 @@ export const keptPanels = {
         }
       };
       busyReporters.set(key, reporter);
+    }
+    return reporter;
+  },
+  /** Hears what a chat taken back after a reload is on: the request its turn answers, or null at rest. */
+  attachedReporter(key: string) {
+    let reporter = attachedReporters.get(key);
+    if (!reporter) {
+      reporter = (answering) => {
+        const panel = panels.find((candidate) => candidate.key === key);
+        if (!panel?.isAttaching) return;
+        const works = answering !== null;
+        patch(key, { isAttaching: false, held: !panel.seated && (panel.held || works), answering: works ? { named: answering, request: null } : null });
+      };
+      attachedReporters.set(key, reporter);
     }
     return reporter;
   },
@@ -842,7 +866,7 @@ export const keptPanels = {
     } else if (request && !openingLedger.isSpent(request.nonce)) {
       panel.props.onOpeningRequestUnsent?.(request.nonce, true);
     }
-    patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, agentUp: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, held: false, withdraw: null, left: null,
+    patch(key, { broke: { nonce: request?.nonce ?? null }, busy: false, agentUp: false, isAttaching: false, readOnly: false, outlives: false, stop: null, waiting: false, waited: false, answering: null, held: false, withdraw: null, left: null,
       handed: typed && !panel.left ? [...panel.handed, { held: typed.held, told: false }] : panel.handed });
     if (panel.left && request) openingLedger.spend(request.nonce);
     prune();

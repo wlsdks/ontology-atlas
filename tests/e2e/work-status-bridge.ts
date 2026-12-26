@@ -15,6 +15,7 @@ import type { StartedTask } from "../../src/shared/lib/started-work/started-work
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
 
+import { fakeOperations } from "./fake-operations";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { pickedFolderOpens } from "./picked-folder-opens";
 
@@ -155,6 +156,8 @@ export interface OpenOptions {
   buildOutput?: BuildOutputRead;
   /** What the session list says from the first read. */
   sessions?: AgentSessionRow[];
+  /** How the read of the session list went; `read` by default, and `unsupported` is every answer on Linux. */
+  sessionsRead?: AgentSessionsReadStatus;
   /** The tasks started in Atlas, as `started_work_list` answers them; none by default. */
   tasks?: StartedTask[];
   /** What each task changed, as `started_work_changes` answers it; no file by default. */
@@ -173,9 +176,9 @@ export interface OpenOptions {
   over?: boolean;
   width?: number;
   height?: number;
-  /** The tab the page opens on; Sessions by default. */
+  /** The tab the page opens on; Work by default. */
   view?: "timeline" | "resources" | "worktrees";
-  /** Linux has the Sessions tab, a Mac has Work in its place. Figures come from `load` on both. */
+  /** macOS by default. Linux has the same Work and tabs, and says of Timeline and Resources that it reads neither. Figures come from `load` on both. */
   system?: "macos" | "linux";
   /** The page's locale; English by default. */
   locale?: "en" | "ko" | "ja" | "zh";
@@ -190,6 +193,7 @@ interface InitArgs {
   agentProcessesRead: NonNullable<OpenOptions["agentProcessesRead"]>;
   buildOutput: BuildOutputRead;
   sessions: AgentSessionRow[];
+  sessionsRead: AgentSessionsReadStatus;
   tasks: StartedTask[];
   changes: StartedWorkChangesOutput;
   files: Record<string, StartedWorkFileOutput>;
@@ -223,6 +227,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     agentProcessesRead: options.agentProcessesRead ?? { kind: "known" },
     buildOutput: options.buildOutput ?? { kind: "not-offered", why: "system" },
     sessions: options.sessions ?? [],
+    sessionsRead: options.sessionsRead ?? "read",
     tasks: options.tasks ?? [],
     changes: options.changes ?? noChanges(options.tasks ?? []),
     files: options.files ?? {},
@@ -234,10 +239,10 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, tasks, changes, files, output, asks: firstAsks, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, sessions: firstSessions, sessionsRead, tasks, changes, files, output, asks: firstAsks, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown };
-    const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: "read" as AgentSessionsReadStatus, pulse, load, buildOutput };
+    const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
     const calls = {
       asks: 0, forgets: 0, stopsAsked: [] as number[], pulseAsks: 0, pulsePauses: 0, loadSamples: 0,
       namesOn: null as boolean | null, pulseOn: null as boolean | null, loadOn: null as boolean | null, stepsOn: null as boolean | null,
@@ -650,22 +655,24 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     setTimeout(wrap, 0);
     document.addEventListener("DOMContentLoaded", wrap, { once: true });
   }, args);
-  if (!options.over) await pickedFolderOpens(page);
+  if (options.over) return;
+  await pickedFolderOpens(page);
+  await fakeOperations(page, { agent_conversations: () => [] });
 }
 
 export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
   await seedFirstRunSeen(page);
-  await installWorkStatusBridge(page, rows, activity, { system: options.view ? "macos" : "linux", ...options });
+  await installWorkStatusBridge(page, rows, activity, options);
   await page.setViewportSize({ width: options.width ?? 1920, height: options.height ?? 1080 });
   await page.goto(`/${options.locale ?? "en"}/work-status/${options.view ? `?view=${options.view}` : ""}`);
   await page.getByTestId("work-status-choose").click();
   // Tasks stand in a list before a folder is chosen too; only a folder's own Work says how busy the computer is.
-  if (options.system === "macos" && !options.view) await page.getByTestId("work-computer").waitFor();
+  if (!options.view && (options.readStatus ?? "ready") === "ready" && options.agentProcessesRead?.kind !== "unknown") await page.getByTestId("work-computer").waitFor();
   // The list holds its rows still while the pointer is in it, and the button just pressed stood where it now draws.
   await page.mouse.move(0, 0);
 }
 
-/** Goes to one of the views beside Work. On macOS Work has no tabs, so its own way there is the line of this computer. */
+/** Goes to one of the views beside Work. Work has no tabs, so its own way there is the line of this computer. */
 export async function openView(page: Page, view: "timeline" | "resources" | "worktrees") {
   const tab = page.getByTestId(`monitor-tab-${view}`);
   await tab.or(page.getByTestId("work-computer")).click();

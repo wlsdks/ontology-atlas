@@ -113,6 +113,15 @@ fn what_the_judge_says_is_written_and_told() {
         chat.remarks(),
         [&Remark::AppliedUnasked { subject: subject() }]
     );
+    let went_unasked = chat.published.iter().filter_map(|change| match change {
+        Change::AppliedUnasked { question } => Some((question.id, question.arguments.is_some())),
+        _ => None,
+    });
+    assert_eq!(
+        went_unasked.collect::<Vec<_>>(),
+        [(ask, true)],
+        "a write with no card needs a record, and a read none"
+    );
     let refusal = Refusal {
         subject: subject(),
         because: Some(RefusedBecause::OnlyFolder {

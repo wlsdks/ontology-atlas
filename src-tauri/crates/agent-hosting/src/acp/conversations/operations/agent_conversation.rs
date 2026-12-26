@@ -1,3 +1,5 @@
+use std::sync::atomic::Ordering;
+
 use act_door::{Attached, Opens};
 use agent_protocol::{ModeId, ModelId, SessionId};
 use atlas_contract::{FailureClass, FailureCode, Operation, Stream, Text, lists_codes, wire};
@@ -168,6 +170,8 @@ impl Opens<AgentConversation> for Conversations {
     ) -> Result<Attached<AgentConversation>, ConversationGone> {
         let conversation = self.get(asked.conversation.as_str());
         let conversation = conversation.ok_or(ConversationGone)?;
+        let page = self.pages_of(&conversation.window);
+        conversation.page.store(page, Ordering::Release);
         Ok(conversation.shown.attach())
     }
 }

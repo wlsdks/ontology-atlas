@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { BlankQuestion, CaseAgain, CaseResult, JobAnswer, JobAsk, JobPrompt, JobQuestion, JobRules, LinkedWork } from '@/shared/contract/organization';
+import { forClosedWindow } from '@/shared/lib/desktop-shell/closed-window';
 import { clearKeptWords, holdsKeptWords } from '@/shared/lib/navigation/kept-words';
 import { askForJob, takeJobRequest } from '@/shared/lib/organization/job-request';
 import type { JobAnswerToKeep } from '@/shared/lib/organization/taught-jobs';
@@ -1325,6 +1326,22 @@ describe('a job in use', () => {
     const later = await folder.keep(work().id, said('yes'), { decidedBy: 'Owner', typedBy: 'Manager' });
     await folder.undo(later!);
     expect(preference.signs).toBe('Manager');
+  });
+
+  it('keeps the page past its window while a run is on and until its result is copied', async () => {
+    const { folder, work, turn } = stage({ Quotes: ['Write quotes', 'Tax is in.'] });
+    await folder.arrive();
+    expect(forClosedWindow().isHeld).toBe(false);
+    folder.update(work().id, (now) => ({ ...now, field: 'a' }));
+    void folder.doField(work().id);
+    const run = await turn(0);
+    expect(forClosedWindow().isHeld).toBe(true);
+    run.say({ cases: [result(1, 'by Monday', [], [])] });
+    run.end();
+    await waitFor(() => expect(work().run).toBeNull());
+    expect(forClosedWindow().isHeld).toBe(true);
+    folder.update(work().id, (now) => withCopied(now, 1, textToCopy(now, now.cases[0]!)!));
+    expect(forClosedWindow().isHeld).toBe(false);
   });
 
   it('holds a job nothing was saved of', async () => {

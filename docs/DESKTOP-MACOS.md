@@ -305,7 +305,7 @@ pnpm desktop:release-run -- --tag=<tag> --ref=main
 
 The run builds, signs, notarizes, and install-smokes the Apple Silicon macOS app
 (Intel builds stopped after v1.5.0) after `smoke-macos` has seen the map render in the
-unsigned one, builds the Windows x64 installer and opens the map in it, and builds, smokes and
+unsigned one and `rest-macos` has read what it costs with its window closed, builds the Windows x64 installer and opens the map in it, and builds, smokes and
 signs the Linux x64 `.deb`, `.rpm` and AppImage (see Linux packages below). Each lane writes DMG filename, size, and
 SHA-256 to the step summary. The run also ships the MCP bundle and lists the
 server in the official MCP Registry (the `list-mcp-registry` job), so a
@@ -708,6 +708,7 @@ that version; a press shows the command again.
 | `take-release-files` names a mismatch | Do not rerun over it: delete the `build-release-files.yml` run it names, then dispatch the release again so it builds new files |
 | `bind-release-digests` refuses a report | A build job named a file it does not build. Read that job's log before running anything again |
 | `smoke-macos` fails | Rerun that job alone. If it fails again, read its log: "document is hidden" is about the runner's display, anything else about the app. A signed copy can be opened with `pnpm desktop:verify-app` |
+| `rest-macos` fails | The table in its log names the row over its limit. A row a little over on one run may be the runner: rerun that job alone. The same row twice is Atlas: read it on a Mac with `pnpm perf:app-open -- --rest --closed --check`, and do not raise the limit ([`atlas-at-rest`](specs/2026-12-25-atlas-at-rest.md)). "No page was seen" is about the check, not the app's cost |
 | The release builds its files although they were prepared | `find-release-files` prints why each run was passed over: another merge changed the tree, the run failed, or its files were older than three days |
 | Release slot check fails | A Release already exists for the tag; use the next version |
 | `desktop:verify-download` hits the API rate limit | Set `GITHUB_TOKEN` or `GH_TOKEN` |

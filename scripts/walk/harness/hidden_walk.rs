@@ -29,6 +29,21 @@ pub fn note(line: &str) {
     }
 }
 
+/// Whether this walk starts as macOS starts an app at login.
+pub fn opened_at_login() -> bool {
+    std::env::var_os("WALK_AT_LOGIN").is_some()
+}
+
+/// Stands for macOS's list of what opens at login, which belongs to the person: `on`, `refused` or no file.
+pub fn login_item() -> String {
+    std::fs::read_to_string(format!("{}/login-item", *DIR)).unwrap_or_default()
+}
+
+pub fn turn_login_item(is_on: bool) -> Result<(), String> {
+    note(&format!("login item: {}", if is_on { "on" } else { "off" }));
+    std::fs::write(format!("{}/login-item", *DIR), if is_on { "on" } else { "" }).map_err(|error| error.to_string())
+}
+
 /// Writes down how the menu bar item and its menu would look.
 pub fn menu_bar(looks: &str) {
     let _ = std::fs::write(format!("{}/menu-bar", *DIR), looks);

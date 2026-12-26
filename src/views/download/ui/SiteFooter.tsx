@@ -25,15 +25,11 @@ export function SiteFooter() {
         <footer className="border-t border-[color:var(--color-divider)] pt-8 text-label leading-label text-[color:var(--color-text-secondary)]">
           <GatewayReadingLinks className="mb-6" />
           <div className="grid min-w-0 gap-x-12 gap-y-6 @min-[52rem]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-            <div className="min-w-0">
+            <div className="flex min-w-0 flex-col items-start gap-3">
               <p className="flex items-center gap-2.5 text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">
                 <AtlasSymbol size={20} alt="" aria-hidden="true" className="size-5 shrink-0" />
                 Ontology Atlas
               </p>
-              {/* Nominative use; marks follow the stricter rule in docs/features/agents.md. */}
-              <p className="mt-3 max-w-[var(--measure-prose)] break-keep">{tFooter('trademarks')}</p>
-            </div>
-            <div className="flex min-w-0 flex-col items-start gap-3">
               <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[color:var(--color-text-tertiary)]">
                 <span>{tFooter('license')}</span>
                 <span aria-hidden className="text-[color:var(--color-text-quaternary)]">
@@ -71,6 +67,8 @@ export function SiteFooter() {
               </p>
               <p>{tFooter('stack')}</p>
             </div>
+            {/* Nominative use; marks follow the stricter rule in docs/features/agents.md. */}
+            <p className="min-w-0 max-w-[var(--measure-prose)] break-keep">{tFooter('trademarks')}</p>
           </div>
         </footer>
       </div>
