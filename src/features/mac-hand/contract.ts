@@ -1,0 +1,254 @@
+// Generated from the Rust types; do not edit. Regenerate with
+// `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p mac-hand --lib generated_types`.
+
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** The icon of one app of this Mac. */
+    hand_app_icon: { kind: 'fetch'; input: HandAppIconInput; output: AppIcon; code: never };
+    /** The apps of this Mac by name, and which of them an agent can never use. */
+    hand_apps: { kind: 'fetch'; input: HandAppsInput; output: AppsFound; code: never };
+  }
+  interface Acts {
+    /** Answers an agent that wants to use an app of this Mac. */
+    hand_ask_answer: { kind: 'act'; input: HandAskAnswerInput; shown: null; did: GoesOn; code: 'hand-ask-not-waiting' };
+    /** Lets an agent that waits or was stopped go on in its app. */
+    hand_go_on: { kind: 'act'; input: HandGoOnInput; shown: null; did: GoesOn; code: 'hand-not-at-work' };
+    /** Puts Atlas Hand in the list of System Settings, where the person switches it on. */
+    hand_permission_ask: { kind: 'act'; input: HandPermissionAskInput; shown: null; did: null; code: 'hand-helper-not-there' | 'hand-not-offered' };
+    /** Lets agents look at and press one app of this Mac from now on. */
+    hand_pick: { kind: 'act'; input: HandPickInput; shown: null; did: PickRow; code: 'hand-app-not-found' };
+    /** Lets no further act of a conversation start in any app. */
+    hand_stop: { kind: 'act'; input: HandStopInput; shown: null; did: HandStopped; code: 'hand-not-at-work' };
+    /** Takes one app off the list, so no agent looks at it or presses it. */
+    hand_unpick: { kind: 'act'; input: HandUnpickInput; shown: null; did: null; code: 'hand-app-not-picked' };
+  }
+  interface Streams {
+    /** Which Mac apps are picked, what an agent asks for, does and did in them. */
+    hand_state: { kind: 'stream'; input: HandStateInput; snapshot: HandStateSnapshot; item: HandStateItem; code: never };
+  }
+}
+
+export type ActKind = "press" | "write" | "set" | "menu" | "key";
+
+export type AppIcon = {
+/**
+ * 64 by 64 points in base64, or `null` for an app without one.
+ */
+png: string | null, };
+
+/**
+ * The bundle identifier of an app.
+ */
+export type AppId = string;
+
+export type AppName = { id: AppId, name: string, };
+
+export type AppRow = { id: AppId, name: string, isPicked: boolean,
+/**
+ * Why it cannot be picked. `null` for an app that can.
+ */
+shutFor: ShutFor | null, };
+
+/**
+ * The apps of this computer whose name has what the person looks for.
+ */
+export type AppsFound = {
+/**
+ * Those that run.
+ */
+open: Array<AppRow>, others: Array<AppRow>,
+/**
+ * How many more there are than these.
+ */
+more: Count, };
+
+/**
+ * How many.
+ */
+export type Count = number;
+
+/**
+ * Which `HandEnding` it was, without its words.
+ */
+export type EndingWord = "shown" | "changed" | "nothing-changed" | "cannot-tell" | "only-looked" | "stopped" | "waits-for-front" | "permission-off";
+
+/**
+ * What the page does after a press that ends a wait.
+ */
+export type GoesOn = {
+/**
+ * No turn is open, so the page sends the agent its fixed line to go on.
+ */
+send: boolean, };
+
+export type HandAnswer = "refuse" | "this-conversation" | "always";
+
+export type HandAppIconInput = {
+/**
+ * The bundle identifier of an app `hand_apps` or `hand_state` told.
+ */
+id: string, };
+
+export type HandAppsInput = {
+/**
+ * A part of a name. Every app has an empty one.
+ */
+find: string, };
+
+/**
+ * An agent that wants to use an app the person has not answered for.
+ */
+export type HandAsk = { id: HandAskId, conversation: HandConversation, app: AppName, agent: string, askedAt: Moment,
+/**
+ * Another app was read in this turn.
+ */
+alsoRead: AppName | null, };
+
+export type HandAskAnswerInput = {
+/**
+ * The id of an ask `hand_state` told.
+ */
+ask: string, answer: HandAnswer, };
+
+export type HandAskId = string;
+
+export type HandAtWork = { conversation: HandConversation, app: AppName, beganAt: Moment, lastActAt: Moment, waits: HandWaits,
+/**
+ * `false` once the agent has answered, while something still waits for the person.
+ */
+isTurnOpen: boolean, steps: Array<HandStep>, };
+
+/**
+ * The conversation an agent's call came from: its session in a chat, its terminal in Work.
+ */
+export type HandConversation = string;
+
+/**
+ * What a turn's acts in one app came to, as Atlas read it and never as the agent told it.
+ */
+export type HandEnding = { "kind": "shown", what: string, within: string | null, } | { "kind": "changed", after: string, new: string | null, } | { "kind": "nothing-changed", after: string, } | { "kind": "cannot-tell" } | { "kind": "only-looked" } | { "kind": "stopped",
+/**
+ * The act that was already on its way.
+ */
+sent: string | null, } | { "kind": "waits-for-front" } | { "kind": "permission-off" };
+
+export type HandGoOnInput = { conversation: string,
+/**
+ * The person lets it work while they are in the app themselves.
+ */
+whileInFront: boolean, };
+
+/**
+ * What macOS lets the helper do in one app.
+ */
+export type HandPermission = "allowed" | "this-app-not" | "off" | "unknown";
+
+export type HandPermissionAskInput = Record<symbol, never>;
+
+export type HandPickInput = {
+/**
+ * The bundle identifier of an app `hand_apps` told.
+ */
+id: string, };
+
+/**
+ * One turn on one app.
+ */
+export type HandRecord = { id: HandRecordId, conversation: HandConversation, app: AppName, startedAt: Moment, tookMs: Millis, steps: Array<HandStep>, ending: HandEnding,
+/**
+ * When Atlas looked for the last time.
+ */
+readAt: Moment | null,
+/**
+ * Held in memory only, so it is gone once Atlas has quit.
+ */
+seen: SeenRows | null, };
+
+/**
+ * The id the last line of an agent's answer names after `atlas-record: `.
+ */
+export type HandRecordId = string;
+
+export type HandStateInput = Record<symbol, never>;
+
+/**
+ * Each takes the place of what was told of the same thing before, or takes it away.
+ */
+export type HandStateItem = { "kind": "picked", row: PickRow, } | { "kind": "unpicked", app: AppId, } | { "kind": "asks", ask: HandAsk, } | { "kind": "answered", ask: HandAskId, } | { "kind": "works", atWork: HandAtWork, } | { "kind": "left", conversation: HandConversation, app: AppId, } | { "kind": "recorded", record: HandRecord, } | { "kind": "forgotten", record: HandRecordId, };
+
+export type HandStateSnapshot = {
+/**
+ * `false` where there is no hand at all: not a Mac, or a build without it.
+ */
+isOffered: boolean, picks: Array<PickRow>,
+/**
+ * The one that came first, first.
+ */
+asks: Array<HandAsk>, atWork: Array<HandAtWork>,
+/**
+ * The oldest first.
+ */
+records: Array<HandRecord>, };
+
+export type HandStep = { n: number, act: ActKind,
+/**
+ * The part, the menu's last word or the key.
+ */
+part: string,
+/**
+ * What was written, 80 letters.
+ */
+text: string | null, became: StepBecame,
+/**
+ * The name of the first new part that has one.
+ */
+what: string | null, };
+
+export type HandStopInput = { conversation: string, };
+
+export type HandStopped = {
+/**
+ * The act that was already on its way, by the part it went to.
+ */
+sent: string | null, };
+
+export type HandUnpickInput = {
+/**
+ * The bundle identifier of an app that is picked.
+ */
+id: string, };
+
+/**
+ * What a call of the hand is held for.
+ */
+export type HandWaits = "nothing" | "person" | "front" | "permission";
+
+export type LastTurn = { ending: EndingWord, endedAt: Moment, };
+
+/**
+ * A duration or an age in milliseconds; its field ends in `Ms`.
+ */
+export type Millis = number;
+
+/**
+ * A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends
+ * in `At`.
+ */
+export type Moment = string;
+
+export type PickRow = { id: AppId, name: string, permission: HandPermission,
+/**
+ * What the last turn on this app came to.
+ */
+last: LastTurn | null, };
+
+export type SeenRow = { text: string, isNew: boolean, };
+
+export type SeenRows = { within: string | null, rows: Array<SeenRow>, };
+
+/**
+ * Why an app cannot be picked.
+ */
+export type ShutFor = "terminal" | "editor" | "passwords" | "system-settings" | "ai-app" | "finder" | "browser" | "atlas";
+
+export type StepBecame = "sent" | "changed" | "nothing" | "unknown";

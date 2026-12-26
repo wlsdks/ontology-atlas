@@ -276,5 +276,11 @@
   "talk-open-did-not-start": "터미널이 열리지 않았어요. 다시 시도해 주세요.",
   "talk-open-cannot-go-on": "Claude Code가 이 대화를 이어 갈 수 없어요. 새 대화를 시작해 주세요.",
   "talk-open-goes-on-elsewhere": "Atlas의 잘못으로 시작하지 못했어요. 이 대화는 다른 폴더의 것이에요.",
-  "talk-open-runs-elsewhere": "이 대화가 다른 터미널에서 열려 있어요. 그쪽을 끝내거나, 그래도 여기서 이어 가세요."
+  "talk-open-runs-elsewhere": "이 대화가 다른 터미널에서 열려 있어요. 그쪽을 끝내거나, 그래도 여기서 이어 가세요.",
+  "hand-app-not-found": "이 앱이 더 이상 이 Mac에 없어서 추가하지 않았어요. 앱을 다시 설치한 뒤 시도해 주세요.",
+  "hand-app-not-picked": "이 앱은 이미 목록에 없어서 뺄 것이 없어요.",
+  "hand-ask-not-waiting": "에이전트가 더 이상 이 답을 기다리지 않아서 아무것도 바꾸지 않았어요.",
+  "hand-not-at-work": "에이전트가 더 이상 앱에서 일하고 있지 않아서 아무것도 바꾸지 않았어요.",
+  "hand-not-offered": "이 Atlas는 이 컴퓨터의 다른 앱을 쓸 수 없어요.",
+  "hand-helper-not-there": "Atlas Hand가 시작되지 않아 macOS에 권한을 요청하지 못했어요. Atlas를 끝냈다가 다시 연 뒤 시도해 주세요."
 }

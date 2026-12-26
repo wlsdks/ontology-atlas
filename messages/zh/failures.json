@@ -276,5 +276,11 @@
   "talk-open-did-not-start": "终端没有打开。请再试一次。",
   "talk-open-cannot-go-on": "Claude Code 无法继续这段对话。请开始新对话。",
   "talk-open-goes-on-elsewhere": "因 Atlas 的故障没有启动：这段对话属于另一个文件夹。",
-  "talk-open-runs-elsewhere": "这段对话正在另一个终端中打开。请结束那一处，或者仍在这里继续。"
+  "talk-open-runs-elsewhere": "这段对话正在另一个终端中打开。请结束那一处，或者仍在这里继续。",
+  "hand-app-not-found": "此应用已不在这台 Mac 上，因此未添加。请重新安装后重试。",
+  "hand-app-not-picked": "此应用已不在列表中，因此没有可移除的内容。",
+  "hand-ask-not-waiting": "智能体已不再等待此回答，因此未做任何更改。",
+  "hand-not-at-work": "智能体已不在应用中工作，因此未做任何更改。",
+  "hand-not-offered": "此 Atlas 无法使用这台电脑上的其他应用。",
+  "hand-helper-not-there": "Atlas Hand 未能启动，因此未向 macOS 请求权限。请退出并重新打开 Atlas，然后重试。"
 }

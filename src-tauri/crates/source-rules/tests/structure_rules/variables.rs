@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 55] = [
+pub const LISTED: [(&str, &str); 56] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",
@@ -38,6 +38,10 @@ pub const LISTED: [(&str, &str); 55] = [
     (
         "ATLAS_BUILD_TREE",
         "the Git tree a release was built from, kept in the binary",
+    ),
+    (
+        "ATLAS_MAC_HAND",
+        "whether a build offers the hand in other Mac apps, until its first delivery is whole",
     ),
     (
         "OPEN_FOLDER_ROWS_PRODUCER",

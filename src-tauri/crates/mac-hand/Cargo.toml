@@ -1,0 +1,36 @@
+[package]
+name = "mac-hand"
+version = "0.1.0"
+description = "The desk of Atlas's hand: which Mac apps a person picked, what an agent may do in one now, and the record of what it did"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "area"
+domain = "machine"
+
+[lib]
+doctest = false
+
+[dependencies]
+act-door = { path = "../act-door" }
+atlas-contract = { path = "../atlas-contract" }
+# Which apps stay shut, what is said to the helper and what a turn's acts came to.
+hand-rules = { path = "../hand-rules" }
+# The calls of an agent, each with the turn it belongs to.
+turn-door = { path = "../turn-door" }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+uuid = { version = "1", features = ["serde"] }
+# The hooks every area crate asks for, so that their tests share one build of the crates below
+# (`source-rules/tests/one_build_of_the_app.rs`).
+actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
+atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
+
+[lints]
+workspace = true

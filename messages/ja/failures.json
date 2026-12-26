@@ -276,5 +276,11 @@
   "talk-open-did-not-start": "ターミナルが開きませんでした。もう一度試してください。",
   "talk-open-cannot-go-on": "Claude Codeはこの会話を続けられません。新しい会話を始めてください。",
   "talk-open-goes-on-elsewhere": "Atlasの不具合で始められませんでした。この会話は別のフォルダのものです。",
-  "talk-open-runs-elsewhere": "この会話は別のターミナルで開いています。そちらを終えるか、このままここで続けてください。"
+  "talk-open-runs-elsewhere": "この会話は別のターミナルで開いています。そちらを終えるか、このままここで続けてください。",
+  "hand-app-not-found": "このアプリはこのMacにもうないため、追加しませんでした。インストールし直してから、もう一度お試しください。",
+  "hand-app-not-picked": "このアプリはすでにリストにないため、外すものがありませんでした。",
+  "hand-ask-not-waiting": "エージェントはもうこの回答を待っていないため、何も変更しませんでした。",
+  "hand-not-at-work": "エージェントはもうアプリで作業していないため、何も変更しませんでした。",
+  "hand-not-offered": "このAtlasは、このコンピュータのほかのアプリを使えません。",
+  "hand-helper-not-there": "Atlas Handが起動しなかったため、macOSに許可を求められませんでした。Atlasを終了して開き直してから、もう一度お試しください。"
 }

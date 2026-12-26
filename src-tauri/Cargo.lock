@@ -552,6 +552,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "atlas-hand"
+version = "0.1.0"
+dependencies = [
+ "hand-rules",
+ "quiet-hand",
+ "serde_json",
+]
+
+[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3031,6 +3040,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hand-rules"
+version = "0.1.0"
+dependencies = [
+ "quiet-hand",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "hardened-git"
 version = "0.1.0"
 dependencies = [
@@ -3857,6 +3875,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "mac-hand"
+version = "0.1.0"
+dependencies = [
+ "act-door",
+ "actor-kit",
+ "atlas-contract",
+ "confined-files",
+ "hand-rules",
+ "machine-calls",
+ "serde_json",
+ "turn-door",
+ "uuid",
+]
+
+[[package]]
 name = "mac-notification-sys"
 version = "0.6.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4479,11 +4512,24 @@ checksum = "d49e936b501e5c5bf01fda3a9452ff86dc3ea98ad5f283e1455153142d97518c"
 dependencies = [
  "bitflags",
  "block2",
+ "libc",
  "objc2",
  "objc2-core-foundation",
+ "objc2-core-graphics",
  "objc2-foundation",
  "objc2-quartz-core",
  "objc2-uniform-type-identifiers",
+]
+
+[[package]]
+name = "objc2-application-services"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69282c2b5bc58fba07cb9de2113619532eb551e98efe3d8d695509ef45fbd53b"
+dependencies = [
+ "bitflags",
+ "libc",
+ "objc2-core-foundation",
 ]
 
 [[package]]
@@ -4526,6 +4572,7 @@ checksum = "e022c9d066895efa1345f8e33e584b9f958da2fd4cd116792e15e07e4720a807"
 dependencies = [
  "bitflags",
  "dispatch2",
+ "libc",
  "objc2",
  "objc2-core-foundation",
  "objc2-io-surface",
@@ -4651,6 +4698,7 @@ dependencies = [
  "bitflags",
  "objc2",
  "objc2-core-foundation",
+ "objc2-core-graphics",
  "objc2-foundation",
 ]
 
@@ -4775,6 +4823,7 @@ dependencies = [
  "icu_collator",
  "icu_provider",
  "log",
+ "mac-hand",
  "machine-calls",
  "machine-facts",
  "map-layout",
@@ -4791,6 +4840,7 @@ dependencies = [
  "once_cell",
  "open-folder",
  "project-source",
+ "quiet-hand",
  "rayon",
  "reqwest",
  "rfd",
@@ -4824,6 +4874,7 @@ dependencies = [
  "tokio",
  "tower-watch",
  "ts-rs",
+ "turn-door",
  "turn-engine",
  "turn-judge",
  "unicode-segmentation",
@@ -5394,6 +5445,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "quiet-hand"
+version = "0.0.1"
+source = "git+https://github.com/wlsdks/quiet-hand?rev=7bfc3f74a9c4631a94025230987e1b815ce890e8#7bfc3f74a9c4631a94025230987e1b815ce890e8"
+dependencies = [
+ "libc",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-application-services",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -7816,6 +7884,17 @@ dependencies = [
  "quote",
  "syn 2.0.119",
  "termcolor",
+]
+
+[[package]]
+name = "turn-door"
+version = "0.1.0"
+dependencies = [
+ "agent-talk",
+ "machine-calls",
+ "serde",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]

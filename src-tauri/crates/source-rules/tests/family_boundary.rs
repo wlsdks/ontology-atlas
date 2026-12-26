@@ -51,14 +51,15 @@ use serde_json::{Value, json};
 /// own folder in the app's data, and the `site-data` program, which reads only its standard input
 /// and the font file its caller names, which only the site build and the tests run, and the one
 /// place that lists and signals processes, and the one that runs the person's shells, whose folder
-/// and program come from Rust.
-const OWNERS: [&str; 7] = [
+/// and program come from Rust, and the door, which keeps the local socket an agent calls the app by.
+const OWNERS: [&str; 8] = [
     "agent-undo",
     "confined-files",
     "hardened-git",
     "machine-calls",
     "site-data",
     "terminal-host",
+    "turn-door",
     "vault-index",
 ];
 
@@ -439,6 +440,45 @@ fn no_crate_ships_with_another_crate_s_test_hooks() {
     assert_eq!(shipped_test_hooks(&of(Some("dev"))).len(), 1);
     assert_eq!(shipped_test_hooks(&of(None)).len(), 2);
     assert_eq!(shipped_test_hooks(&of(Some("build"))).len(), 2);
+}
+
+/// Which packages ship `quiet-hand` with its feature `hand`, the part that reaches and presses an app.
+fn ships_the_hand(metadata: &Value) -> Vec<&str> {
+    let has_the_hand = |dependency: &&Value| {
+        let mut features = dependency["features"].as_array().into_iter().flatten();
+        dependency["name"] == "quiet-hand"
+            && dependency["kind"].as_str() != Some("dev")
+            && (dependency["uses_default_features"] == true
+                || features.any(|feature| feature == "hand"))
+    };
+    let packages = metadata["packages"].as_array().into_iter().flatten();
+    packages
+        .filter(|package| {
+            let mut dependencies = package["dependencies"].as_array().into_iter().flatten();
+            dependencies.any(|dependency| has_the_hand(&dependency))
+        })
+        .filter_map(|package| package["name"].as_str())
+        .collect()
+}
+
+/// macOS asks the person about the program that presses, so no other program of Atlas may be able to.
+#[test]
+fn one_program_alone_ships_what_presses_an_app() {
+    assert_eq!(ships_the_hand(&workspace_metadata()), ["atlas-hand"]);
+
+    let of = |kind: Option<&str>, defaults: bool, features: &[&str]| {
+        json!({ "packages": [{
+            "name": "app",
+            "dependencies": [{
+                "name": "quiet-hand", "kind": kind,
+                "uses_default_features": defaults, "features": features,
+            }],
+        }]})
+    };
+    assert_eq!(ships_the_hand(&of(None, false, &["hand"])), ["app"]);
+    assert_eq!(ships_the_hand(&of(None, true, &[])), ["app"]);
+    assert!(ships_the_hand(&of(None, false, &[])).is_empty());
+    assert!(ships_the_hand(&of(Some("dev"), false, &["hand"])).is_empty());
 }
 
 /// A crate of `kind` whose manifest states `stands_on`.

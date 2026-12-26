@@ -30,6 +30,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `test-acts` | foundation | shared | Offers and presses an act in a test as the page does it |
 | `test-folder` | foundation | shared | Gives a test a folder of its own, removed when the test ends, and one place for the search index its vaults build |
 | `test-git-settings` | foundation | shared | Keeps the Git settings of the person at the computer out of a test program, and lends tests what is built once |
+| `turn-door` | foundation | conversations | The local socket by which the agent of one conversation reaches tools of the running app, and the turn each of its calls belongs to |
 | `vault-document` | foundation | vault | Frontmatter, schema, documents, writes, side files, validation, Markdown tree, library and wiki of a vault |
 | `vault-index` | foundation | vault | Rebuildable full-text index of a vault's Markdown files, kept in the OS cache directory |
 | `whole-characters` | foundation | shared | JSON a JavaScript program wrote, with half of a UTF-16 pair read as U+FFFD |
@@ -46,6 +47,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `folder-answers` | rule | vault | The questions a screen asks of the folder Rust holds: what a change reaches, its health, its findings, its Library and its tree |
 | `folder-projects` | rule | vault | The projects a picked folder holds, told apart by names and Git's own small files, before any is opened |
 | `folder-views` | rule | vault | The lists a folder is read as: the map's index, its censuses, the documents tree, related notes, the wiki index and the Sources table, each made whole from the folder's rows |
+| `hand-rules` | rule | machine | What Atlas's hand may do in a Mac app: which apps stay shut, what is said between Atlas and its helper, and what a turn's acts came to |
 | `map-analysis-record` | rule | record | The map analysis record of a vault: where it is kept and how its lines are read, for the server that writes it, the app that shows it and the site-data program the browser tests ask |
 | `map-layout` | rule | vault | The Flat map's settled positions: ForceAtlas2 per domain cluster, separation and fit passes; the organization map laid out by unit; and the hex board with its route lattice |
 | `map-model` | rule | vault | What the map draws of a folder's graph: which domain holds each capability and element, the flows between domains and their order round the circle, kept in step with each saved file |
@@ -87,6 +89,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `git-review` | area | repository | What the Git screens and Changes show of a repository, and what a person's press does to one |
 | `granted-vault` | area | vault | The folders a person opened to Atlas: the grants, every read and write of a file in one, what goes with one taken off the list, and the watcher that says what changed |
 | `gray-area` | area | connected-source | Whether the documents a person chose still say what the connected code does: the evidence of one check, read and never judged |
+| `mac-hand` | area | machine | The desk of Atlas's hand: which Mac apps a person picked, what an agent may do in one now, and the record of what it did |
 | `model-calls` | area | consent-and-settings | What Atlas asks a language model and what of it leaves the computer: the HTTP client, the keys, the log of what was sent, chats, checks and embeddings |
 | `session-reading` | area | hosted-sessions | Claude Code's sessions in the worktrees of a repository: the session list, the steps out of the session files, and a command line without its secrets |
 | `shown-changes` | area | repository | What changed in a repository, and what of it a person may see |
@@ -100,6 +103,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `workarounds` | area | connected-source | The workarounds lens: the count of a repository and its last weeks, and the fixes an agent makes in worktrees of their own |
 | `worktree-cleanup` | area | hosted-sessions | The one press that removes merged worktrees and branches, and the press that puts them back |
 | `worktree-files` | area | hosted-sessions | The files of the worktrees of a repository: what each changed and left uncommitted, the field they are drawn in, and the count of what changes now |
+| `atlas-hand` | program | machine | The helper program Atlas Hand: the one that holds the permission of macOS, and looks at and presses an app when Atlas asks |
 | `mcp-server` | program | shared | The ontology-atlas-mcp program: stdio protocol loop, tool registry, answer envelope and tool handlers |
 | `ontology-atlas` | program | shell | Ontology Atlas desktop app: a Markdown map you and your AI agent keep |
 | `site-data` | program | vault | The site-data program: answers a Flat layout request, reads a source's text, searches a folder's names, and validates a vault and reads its notes for the scripts, outside the app |

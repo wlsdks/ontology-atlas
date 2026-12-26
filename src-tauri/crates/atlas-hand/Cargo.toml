@@ -1,0 +1,27 @@
+[package]
+name = "atlas-hand"
+version = "0.1.0"
+description = "The helper program Atlas Hand: the one that holds the permission of macOS, and looks at and presses an app when Atlas asks"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "program"
+domain = "machine"
+stands_on = ["quiet-hand"]
+
+[[bin]]
+name = "atlas-hand"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# What Atlas asks and is told, one line each.
+hand-rules = { path = "../hand-rules" }
+# The hand itself: no other program Atlas ships has the feature.
+quiet-hand = { workspace = true, features = ["hand"] }
+serde_json = "1.0.157"
+
+[lints]
+workspace = true

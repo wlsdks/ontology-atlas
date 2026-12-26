@@ -16,6 +16,7 @@
 use ::agent_setup::{connectors, detection, install, isolation, launch, runtime};
 #[cfg(test)]
 use ::confined_files::verbatim;
+use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_hosting::acp;
 use agent_programs::{claude_calls, claude_run};
@@ -234,6 +235,9 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         &acp::session::hosted_agents::HostedAgents::of(app),
     );
+    let desk = mac_hand::Desk::default();
+    app.manage(compositions::hand_in_talks::hand_for(&desk));
+    mac_hand::operations::register(catalogue, &desk);
     workarounds::operations::register(
         catalogue,
         &workarounds::fix_worktree::deletion::Fixes::of(app),

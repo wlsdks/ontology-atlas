@@ -276,5 +276,11 @@
   "talk-open-did-not-start": "Its terminal did not open. Try again.",
   "talk-open-cannot-go-on": "Claude Code cannot go on with this conversation. Begin a new one.",
   "talk-open-goes-on-elsewhere": "Not started, because of a fault in Atlas: this conversation belongs to another folder.",
-  "talk-open-runs-elsewhere": "This conversation is open in another terminal. End it there, or go on here anyway."
+  "talk-open-runs-elsewhere": "This conversation is open in another terminal. End it there, or go on here anyway.",
+  "hand-app-not-found": "This app is no longer on this Mac, so it was not added. Install it again, then try again.",
+  "hand-app-not-picked": "This app is no longer on the list, so there was nothing to remove.",
+  "hand-ask-not-waiting": "The agent no longer waits for this answer, so nothing was changed.",
+  "hand-not-at-work": "The agent is no longer working in an app, so nothing was changed.",
+  "hand-not-offered": "This Atlas cannot use other apps on this computer.",
+  "hand-helper-not-there": "Atlas Hand did not start, so macOS was not asked. Quit Atlas, open it again, then try again."
 }

@@ -108,11 +108,20 @@ members = [
   "crates/vault-screens",
   "crates/automations",
   "crates/changed-file",
+  "crates/hand-rules",
+  "crates/turn-door",
+  "crates/mac-hand",
+  "crates/atlas-hand",
 ]
 
 [workspace.package]
 edition = "2024"
 rust-version = "1.100"
+
+[workspace.dependencies]
+# Looks at a Mac app and presses it from behind, ours, MIT. Without its feature `hand` it is types and
+# rules alone; `atlas-hand` is the one program that ships it, and `family_boundary.rs` holds that.
+quiet-hand = { git = "https://github.com/wlsdks/quiet-hand", rev = "7bfc3f74a9c4631a94025230987e1b815ce890e8", default-features = false }
 
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code
 # reports an error instead. `clippy.toml` lets tests keep using these.
@@ -374,6 +383,9 @@ vault-screens = { path = "crates/vault-screens" }
 # The folder's automation files and the nightly check of its map; the root alone names it.
 automations = { path = "crates/automations" }
 changed-file = { path = "crates/changed-file" }
+# Which Mac apps an agent in the chat may look at and press, and the door by which its calls arrive.
+mac-hand = { path = "crates/mac-hand" }
+turn-door = { path = "crates/turn-door" }
 # The pool every project's map is made on (`compositions/projects_folder/`). Already in the graph (1.12,
 # through vault-document and candle): no new crate.
 rayon = "1"
@@ -455,6 +467,8 @@ objc2-service-management = { version = "0.3", default-features = false, features
 # The clock of the terminal's own tests, for the one build named under `[dev-dependencies]`.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 rustix = { version = "1", default-features = false, features = ["time"] }
+# As `atlas-hand` asks for it, for one build too. The app that ships has it without `hand`.
+quiet-hand = { workspace = true, features = ["hand"] }
 
 # "Show in Explorer" and its Linux equivalent: the official opener plugin's Rust function
 # `reveal_item_in_dir`, called only from commands that have already resolved the path inside
