@@ -1,13 +1,16 @@
 ---
 title: "What an agent sends has types in Rust, held to what the page makes of it"
 doc_type: improvement
-status: current
+status: historical
 area: agents
 date: 2026-12-24
 result: "not measured; the published library refused 11 of 114 recorded messages, our types read them all"
 ---
 
 # What an agent sends has types in Rust, held to what the page makes of it
+
+**No longer in use.** On 2026-12-26 Atlas dropped the agent protocol this was built on, before the new path was on for
+anyone, and deleted it ([migration.md](../../architecture/migration.md), S16).
 
 ## The problem
 
