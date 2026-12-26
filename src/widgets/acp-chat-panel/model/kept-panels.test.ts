@@ -4,6 +4,7 @@ import type { AcpTurnStart } from '@/features/acp-session';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
 import { awayProps, drawnProps, heldProps, keptAwayRuntimeId, keptHolder, keptPanels, leftAtRest } from './kept-panels';
+import { openingLedger } from './opening-ledger';
 import type { AcpChatPanelProps } from '../ui/chat-panel/chat-panel-props';
 
 const props = (vaultRoot: string, extra: Partial<AcpChatPanelProps> = {}): AcpChatPanelProps => ({
@@ -20,6 +21,7 @@ const drawn = (key: string) => heldProps(key, keptPanels.read().find((panel) => 
 
 afterEach(() => {
   keptPanels.reset();
+  openingLedger.reset();
   vi.useRealTimers();
 });
 

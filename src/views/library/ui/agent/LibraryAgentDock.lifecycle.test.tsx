@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { agentsEnded } from "@/tests/helpers/agents-ended";
 import { waitFor } from "@/tests/helpers/wait-for";
 import { IntlProvider } from "use-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -154,7 +155,7 @@ async function pastTheExitWindow() {
   );
 }
 
-afterEach(() => {
+afterEach(async () => {
   /*
    * Unmount **before** the counters are cleared. Testing Library's automatic cleanup runs after
    * this hook, so the previous case's unmount — which really does stop the session — would land
@@ -162,6 +163,7 @@ afterEach(() => {
    * adapter.
    */
   cleanup();
+  await agentsEnded();
   bridge.sent = [];
   bridge.listener = null;
   bridge.stopped = [];

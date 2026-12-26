@@ -53,4 +53,8 @@ export const openingLedger = {
     stoppedIn.delete(key);
     return stopped !== null && openingLedger.spend(stopped) ? stopped : null;
   },
+  /** For tests, whose cases use the same numbers again. The app never does, and must not forget one it sent. */
+  reset() {
+    for (const known of [spent, sent, names, failedIn, stoppedIn]) known.clear();
+  },
 };

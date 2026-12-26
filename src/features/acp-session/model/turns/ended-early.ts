@@ -76,6 +76,9 @@ export function withEndedEarlyMarks(sessionId: string, events: readonly AcpEvent
   return marked;
 }
 
+/** For tests, whose cases give the same session id again. */
+export const resetEndedEarlyForTests = (): void => endedIn.clear();
+
 /** Which request the events are on: the last thing the person sent. Null when nothing was sent. */
 export function turnIdOf(events: readonly AcpEvent[]): string | null {
   return events.findLast((event) => event.kind === 'user')?.id ?? null;

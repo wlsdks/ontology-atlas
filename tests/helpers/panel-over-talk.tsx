@@ -8,6 +8,7 @@ import { expect, vi } from 'vitest';
 
 import { AcpChatPanel } from '@/widgets/acp-chat-panel/ui/AcpChatPanel';
 import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
+import { loadPanelBody } from '@/widgets/acp-chat-panel/ui/panel-body';
 
 import { agentsEnded } from './agents-ended';
 import { claudeInTalk, type ClaudeInTalk } from './claude-in-talk';
@@ -59,6 +60,9 @@ vi.mock('@/shared/lib/agent-undo', async (original) => ({
 // A frame is the next task, not jsdom's 16 ms tick, so an answer is drawn whole at once.
 window.requestAnimationFrame = (callback) => window.setTimeout(() => callback(performance.now()), 0);
 window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+
+// Fetched by the first panel otherwise, so a file's first case alone would draw no box at once.
+await loadPanelBody();
 
 export { now as talkNow };
 
