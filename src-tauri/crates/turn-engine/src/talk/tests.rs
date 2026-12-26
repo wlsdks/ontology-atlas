@@ -710,3 +710,15 @@ fn what_the_agent_runs_with_stands_until_it_names_another() {
     assert_eq!(runs_with.mode.as_deref(), Some("plan"));
     assert_eq!(runs_with.model.as_deref(), Some("opus"));
 }
+
+#[test]
+fn an_agent_that_is_heard_no_more_asks_nothing_here_and_is_not_said_to_work_or_to_have_ended() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(asks("a1"));
+    scene.hear(Said::HeardNoMore);
+    let view = scene.talk.view();
+    assert_eq!(view.hears, Hears::NoMore);
+    assert!(view.asks.is_empty());
+    assert_eq!(view.stands, TalkStanding::Unknown);
+}

@@ -24,7 +24,7 @@ export function talkOffer(hears: Hearing, { isRunning, isListed }: { isRunning: 
     case null: return isListed ? 'waits' : 'none';
     case 'yes': return 'both';
     case 'unread': case 'wordless': return 'none';
-    case 'unreadable': return 'off';
+    case 'unreadable': case 'no-more': return 'off';
     // Claude Code lists a session only once its first question is answered.
     case 'not-yet': return !isRunning ? 'none' : isListed ? 'off' : 'first';
   }

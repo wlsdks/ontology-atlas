@@ -148,6 +148,7 @@ impl Talk {
             Said::StopAsked => return self.stop_asked(now),
             Said::Missed { of, .. } => self.missed(of, at),
             Said::Gone => self.gone(at),
+            Said::HeardNoMore => return self.heard_no_more(at),
         }
         self.settle_stop();
         self.keep_within_the_limit();
@@ -454,6 +455,19 @@ impl Talk {
         self.close_asks(Whose::Everyones);
     }
 
+    fn heard_no_more(&mut self, at: SaidAt) {
+        let had_left = self.is_gone;
+        self.gone(at);
+        self.is_gone = had_left;
+        self.settle_stop();
+        let last_heard_at = self.view().last_heard_at;
+        self.rows.show(TalkChange::Heard {
+            hears: Hears::NoMore,
+            last_heard_at,
+        });
+        self.stand();
+    }
+
     fn end_of_step_not_told(&mut self, place: usize) {
         let Some(line) = self.rows.line(place) else {
             return;
@@ -505,6 +519,7 @@ impl Talk {
         let is_busy = self.turn.is_some() || self.ending.is_some();
         let stands = match self.view().turns.last() {
             _ if self.is_gone => TalkStanding::Ended,
+            _ if self.view().hears == Hears::NoMore => TalkStanding::Unknown,
             _ if waits_here => TalkStanding::Asks,
             _ if waits_elsewhere => TalkStanding::AsksElsewhere,
             _ if is_busy => TalkStanding::Works,
