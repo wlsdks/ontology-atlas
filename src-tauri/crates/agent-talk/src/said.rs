@@ -1,3 +1,4 @@
+use std::fmt;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -7,8 +8,15 @@ use crate::{Brief, HelperAgent, Step, Wanted};
 
 /// The runner's name for one thing of its conversation: a message, a call, a turn or a question.
 #[wire(output)]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct ItemKey(String);
+
+/// It is a word of a conversation, and what is printed may reach a log.
+impl fmt::Debug for ItemKey {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("ItemKey")
+    }
+}
 
 impl ItemKey {
     pub fn new(name: impl Into<String>) -> Self {
@@ -70,7 +78,8 @@ pub enum Said {
         of: ItemKey,
         /// The turn it was taken into. `None` while it waits.
         turn: Option<ItemKey>,
-        text: String,
+        /// `None` where it is what was said before.
+        text: Option<String>,
         written: Written,
     },
     /// One part of a message of the agent. There is no word for "append".
@@ -261,4 +270,15 @@ pub enum AskEnd {
     Elsewhere,
     /// An answer was sent, and nothing tells whether it arrived.
     Unknown,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_the_agent_gave_is_printed_by_no_debug() {
+        let printed = format!("{:?}", RightToAnswer::of(ItemKey::new("s3cret")));
+        assert!(!printed.contains("s3cret"), "{printed}");
+    }
 }

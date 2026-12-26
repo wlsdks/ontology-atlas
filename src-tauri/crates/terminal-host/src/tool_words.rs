@@ -6,8 +6,13 @@ use std::path::{Component, Path, PathBuf};
 
 use agent_talk::{AskedOption, AskedQuestion, Field, Wanted};
 use atlas_contract::Millis;
-use confined_files::{composed_name, real_path};
+use confined_files::{composed_name, real_path, resolve_path};
 use serde_json::{Map, Value};
+
+/// As many links as a path may lead through before it counts as one that leads nowhere.
+const MOST_LINKS: usize = 40;
+/// A longer value is told as JSON without rows of its own, which can be a hundred times as long with them.
+const LONGEST_IN_ROWS: usize = 64 * 1024;
 
 /// None for a question or a plan in a form this does not know.
 pub(crate) fn wanted(tool: &str, input: &Map<String, Value>, place: &WorkFolder) -> Option<Wanted> {
@@ -103,12 +108,20 @@ fn number(input: &mut Map<String, Value>, name: &str) -> Option<u64> {
     Some(number)
 }
 
+pub(crate) fn as_json(value: &Value) -> String {
+    let short = value.to_string();
+    if short.len() > LONGEST_IN_ROWS {
+        return short;
+    }
+    serde_json::to_string_pretty(value).unwrap_or(short)
+}
+
 fn fields(input: Map<String, Value>) -> Vec<Field> {
     let fields = input.into_iter().map(|(name, value)| Field {
         name,
         value: match value {
             Value::String(text) => text,
-            value => serde_json::to_string_pretty(&value).unwrap_or_else(|_| value.to_string()),
+            value => as_json(&value),
         },
     });
     fields.collect()
@@ -116,41 +129,104 @@ fn fields(input: Map<String, Value>) -> Vec<Field> {
 
 /// The folder of an agent's work under each name it goes by: as Git has it, and as the disk says it. Names are
 /// compared composed, as one Korean name is spelled in two ways.
-pub struct WorkFolder(Vec<PathBuf>);
+pub struct WorkFolder {
+    folder: PathBuf,
+    names: [PathBuf; 2],
+}
+
+/// Where a path that is written as one inside the folder leads.
+enum Leads {
+    Inside(PathBuf),
+    Out(PathBuf),
+    /// A link that leads to itself, or a place that cannot be read.
+    Nowhere,
+}
 
 impl WorkFolder {
     pub fn of(folder: &Path) -> Self {
-        let real = real_path(folder).ok();
-        let names = [folder.to_path_buf()].into_iter().chain(real);
-        Self(
-            names
-                .map(|name| composed(&name.to_string_lossy()))
-                .collect(),
-        )
+        let real = where_it_leads(folder).unwrap_or_else(|| folder.to_path_buf());
+        let names = [folder, &real].map(|name| composed(&name.to_string_lossy()));
+        let folder = folder.to_path_buf();
+        Self { folder, names }
     }
 
-    /// The path inside the folder; `None` for one that leads out of it, or may.
-    fn inside(&self, path: &str) -> Option<PathBuf> {
-        let path = composed(path);
-        let climbs = path.components().any(|part| part == Component::ParentDir);
-        let mut names = self.0.iter();
-        let inside = names.find_map(|folder| path.strip_prefix(folder).ok())?;
-        (!climbs).then(|| inside.to_path_buf())
+    fn below(&self, path: &Path) -> Option<PathBuf> {
+        let mut names = self.names.iter();
+        let below = names.find_map(|folder| path.strip_prefix(folder).ok())?;
+        Some(below.to_path_buf())
+    }
+
+    /// `None` for a path that is written as one outside the folder, or climbs. Nothing of such a path is
+    /// looked up on the disk; of any other, only where its links lead.
+    fn leads(&self, path: &str) -> Option<Leads> {
+        let written = composed(path);
+        if written
+            .components()
+            .any(|part| part == Component::ParentDir)
+        {
+            return None;
+        }
+        let below = if written.is_relative() {
+            written
+        } else {
+            self.below(&written)?
+        };
+        // The name as it was given: a disk may know only one of its spellings.
+        let real = where_it_leads(&self.folder.join(path));
+        Some(match real {
+            None => Leads::Nowhere,
+            Some(real) if self.below(&composed(&real.to_string_lossy())).is_none() => {
+                Leads::Out(real)
+            }
+            Some(_) => Leads::Inside(below),
+        })
     }
 
     pub fn holds(&self, path: &str) -> bool {
-        self.inside(path).is_some()
+        Path::new(path).is_absolute() && matches!(self.leads(path), Some(Leads::Inside(_)))
     }
 
+    /// From the folder, or the whole path to where it leads outside.
     pub(crate) fn name(&self, file: &str) -> String {
-        let inside = self
-            .inside(file)
-            .filter(|name| !name.as_os_str().is_empty());
-        inside.map_or_else(
-            || file.to_owned(),
-            |name| name.to_string_lossy().into_owned(),
-        )
+        match self.leads(file) {
+            Some(Leads::Inside(name)) if !name.as_os_str().is_empty() => {
+                name.to_string_lossy().into_owned()
+            }
+            Some(Leads::Out(real)) => real.to_string_lossy().into_owned(),
+            _ => file.to_owned(),
+        }
     }
+}
+
+/// Through every link, of which the last may lead to what is not there yet: a write would make it there.
+fn where_it_leads(path: &Path) -> Option<PathBuf> {
+    let mut path = path.to_path_buf();
+    for _ in 0..MOST_LINKS {
+        let mut missing = Vec::new();
+        let mut there = path.as_path();
+        let real = loop {
+            if let Ok(real) = real_path(there) {
+                break real;
+            }
+            if there.is_symlink() {
+                let link = std::fs::read_link(there).ok()?;
+                let parent = real_path(there.parent()?).ok()?;
+                break parent.join(link);
+            }
+            missing.push(there.file_name()?.to_owned());
+            there = there.parent()?;
+        };
+        let is_a_link = there.is_symlink() && real_path(there).is_err();
+        let whole = missing
+            .iter()
+            .rev()
+            .fold(real, |path, name| path.join(name));
+        if !is_a_link {
+            return Some(whole);
+        }
+        path = resolve_path(Path::new("/"), &whole);
+    }
+    None
 }
 
 fn composed(path: &str) -> PathBuf {

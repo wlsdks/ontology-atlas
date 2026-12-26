@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use agent_talk::{Answers, Can, Leave, Order};
-use serde_json::json;
+use serde_json::{Value, json};
 use turn_engine::{AnswerGiven, HowHeard, LineBody, Talk, TalkLine, TalkStanding, TalkView};
 
 use super::*;
@@ -410,11 +410,6 @@ fn a_refusal_here_ends_its_step_and_an_escape_stops_it() {
 
 #[test]
 fn a_helper_asks_in_the_terminal_alone_and_goes_on_after_the_turn() {
-    let of_a_helper = |mut report: Value| {
-        report["agent_id"] = json!("h1");
-        report["agent_type"] = json!("Explore");
-        report
-    };
     let mut scene = Scene::play(&in_order()[..4]);
     let mut happens = |second: usize, report: Value| scene.happens(second, &Happens::Hook(report));
     happens(4, of_a_helper(tool("PreToolUse", "h-1", "Bash", &count())));
@@ -439,4 +434,159 @@ fn a_form_that_is_not_known_shows_that_something_was_missed() {
     scene.happens(2, &Happens::Hook(hook("AnotherEvent", &json!({}))));
     assert_eq!(scene.rows()[1], "gap");
     assert_eq!(scene.talk.view().hears, turn_engine::Hears::Unreadable);
+}
+
+fn of_a_helper(mut report: Value) -> Value {
+    report["agent_id"] = json!("h1");
+    report["agent_type"] = json!("Explore");
+    report
+}
+
+impl Scene {
+    fn heard(&mut self, second: usize, report: &Value) {
+        let report = Report::read(report.to_string().as_bytes()).unwrap();
+        self.runner.hear(at(second), report);
+        self.follow();
+    }
+}
+
+#[test]
+fn a_step_that_ended_takes_its_question_back() {
+    let question = |scene: &Scene| scene.talk.view().asks.len();
+    for event in ["PostToolUse", "PostToolUseFailure"] {
+        let mut scene = Scene::play(&in_order()[..6]);
+        assert_eq!(question(&scene), 1);
+        scene.heard(6, &tool(event, "u1", "Bash", &count()));
+        assert_eq!(question(&scene), 0, "{event}");
+        let rows = scene.rows();
+        assert!(rows.contains(&"answer: in the terminal".into()), "{rows:?}");
+    }
+    // Its beginning was lost, so nothing says which step it is for but the tool.
+    let mut script = in_order();
+    script.truncate(6);
+    script.remove(4);
+    let mut scene = Scene::play(&script);
+    scene.heard(
+        6,
+        &tool("PostToolUse", "u0", "Read", &json!({ "file_path": "/a" })),
+    );
+    assert_eq!(question(&scene), 1);
+    scene.heard(7, &tool("PostToolUse", "u1", "Bash", &count()));
+    assert_eq!(question(&scene), 0);
+}
+
+#[test]
+fn a_question_of_a_step_that_is_over_already_takes_no_answer_here() {
+    let mut script = in_order();
+    let question = script.remove(5);
+    script.truncate(7);
+    script.remove(5);
+    script.push(question);
+    let scene = Scene::play(&script);
+    let view = scene.talk.view();
+    assert_ne!(view.stands, TalkStanding::Asks);
+}
+
+#[test]
+fn a_question_of_a_helper_that_was_refused_in_the_terminal_goes() {
+    let asked = || {
+        let mut scene = Scene::play(&in_order()[..4]);
+        scene.heard(4, &of_a_helper(tool("PreToolUse", "h-1", "Bash", &count())));
+        scene.heard(5, &of_a_helper(asks("Bash", &count())));
+        assert_eq!(scene.talk.view().asks.len(), 1);
+        scene
+    };
+    let mut scene = asked();
+    let read = json!({ "file_path": "/work/lamps/a" });
+    scene.heard(6, &tool("PreToolUse", "u7", "Read", &read));
+    assert_eq!(scene.talk.view().asks.len(), 1, "another agent's step");
+    scene.heard(7, &of_a_helper(tool("PreToolUse", "h-2", "Read", &read)));
+    assert!(scene.talk.view().asks.is_empty());
+    let mut scene = asked();
+    scene.heard(6, &stop("I will count them.\nOne moment."));
+    assert_eq!(scene.talk.view().asks.len(), 1);
+    scene.heard(7, &prompt("Go on"));
+    assert!(scene.talk.view().asks.is_empty());
+}
+
+#[test]
+fn a_line_keeps_the_beginning_of_a_long_command_and_the_details_all_of_it() {
+    let mut scene = Scene::play(&in_order()[..4]);
+    let long = "한글 ".repeat(15_000);
+    let input = json!({ "command": long, "description": long });
+    for number in 0..300 {
+        let id = format!("l{number}");
+        scene.heard(4 + number, &tool("PreToolUse", &id, "Bash", &input));
+    }
+    let view = serde_json::to_string(scene.talk.view()).unwrap();
+    assert!(view.len() < 3 * 1024 * 1024, "{}", view.len());
+    let line = |id: &str| serde_json::to_value(scene.line(id)).unwrap()["body"]["step"].take();
+    let step = line("l299");
+    let command = step["command"].as_str().unwrap();
+    assert!(
+        long.starts_with(command) && command.len() > 4_000,
+        "{}",
+        command.len()
+    );
+    assert_eq!(step["isCut"], true);
+    let given = scene.talk.detail("l299").unwrap().given.clone().unwrap();
+    assert!(matches!(&*given, agent_talk::Wanted::Command { command, .. } if *command == long));
+}
+
+#[test]
+fn what_a_run_leaves_open_takes_no_more_than_its_part_of_the_limit() {
+    let mut scene = Scene::new();
+    let mut most = 0;
+    let mut happens = |second: usize, report: &Value| {
+        let report = Report::read(report.to_string().as_bytes()).unwrap();
+        let runner = &mut scene.runner;
+        runner.hear(at(second), report);
+        runner.said();
+        let open = [runner.steps.len(), runner.asks.len(), runner.queued.len()];
+        assert!(
+            open.iter()
+                .zip([256, 64, 256])
+                .all(|(open, most)| *open <= most),
+            "{open:?}"
+        );
+        most = most.max(runner.held_bytes());
+    };
+    // Each of a helper of its own, as one that goes on has its question over.
+    let of = |number: usize, mut report: Value| {
+        report["agent_id"] = json!(format!("h{number}"));
+        report
+    };
+    for number in 0..600 {
+        let id = format!("{number}-{}", "i".repeat(400));
+        let begun = tool("PreToolUse", &id, "Bash", &count());
+        happens(3 * number, &of(number, begun));
+        happens(3 * number + 1, &of(number, asks("Bash", &count())));
+        happens(3 * number + 2, &prompt("And then?"));
+    }
+    for number in 0..20 {
+        happens(7_000 + 2 * number, &prompt("Go on"));
+        happens(7_001 + 2 * number, &stop(&"한".repeat(100_000)));
+    }
+    assert!(most < 2 * 1024 * 1024, "{most}");
+}
+
+#[test]
+fn questions_past_the_limit_are_told_without_what_they_ask() {
+    let mut scene = Scene::play(&in_order()[..2]);
+    let long = "c".repeat(1024 * 1024);
+    for number in 0..16 {
+        let input = json!({ "command": format!("{number}{long}") });
+        scene.happens(2 + number, &Hook(asks("Bash", &input)));
+    }
+    let asks = &scene.talk.view().asks;
+    let bytes: usize = asks.iter().map(|ask| ask.what.bytes()).sum();
+    assert_eq!(asks.len(), 5);
+    assert!(bytes <= ASKED_BYTES, "{bytes}");
+}
+
+#[test]
+fn a_name_that_is_too_long_to_keep_is_a_form_that_is_not_known() {
+    let report = |id: &str| tool("PreToolUse", id, "Bash", &count()).to_string();
+    assert!(Report::read(report("u1").as_bytes()).is_some());
+    assert!(Report::read(report(&"u".repeat(513)).as_bytes()).is_none());
 }

@@ -162,6 +162,11 @@ files: Array<string>, command: string | null,
  */
 description: string | null,
 /**
+ * Whether one of these texts is only its beginning. All of it stands in what the step was given,
+ * as long as that is kept.
+ */
+isCut: boolean,
+/**
  * Counted from what the tool was given. `None` where that does not say.
  */
 changed: LineCount | null, helper: HelperAgent | null, };

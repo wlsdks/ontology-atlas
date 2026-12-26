@@ -2,6 +2,9 @@ use atlas_contract::{Millis, wire};
 
 use crate::Leave;
 
+/// What a field or an option takes beside its texts, as thousands of empty ones are not nothing.
+const HELD_FOR_ONE: usize = 64;
+
 /// What an agent does, or asks to do, with all it was given: what no part here names stands among the
 /// fields.
 #[wire(output)]
@@ -96,11 +99,13 @@ impl Wanted {
 }
 
 impl Wanted {
-    /// How long its texts are.
+    /// About as many as it is held in.
     pub fn bytes(&self) -> usize {
         let of = |fields: &[Field]| -> usize {
             let fields = fields.iter();
-            fields.map(|one| one.name.len() + one.value.len()).sum()
+            fields
+                .map(|one| HELD_FOR_ONE + one.name.len() + one.value.len())
+                .sum()
         };
         match self {
             Self::Command {
@@ -127,8 +132,8 @@ impl Wanted {
 impl AskedQuestion {
     pub(crate) fn bytes(&self) -> usize {
         let options = self.options.iter();
-        let options = options.map(|one| one.label.len() + one.description.len());
-        self.text.len() + options.sum::<usize>()
+        let options = options.map(|one| HELD_FOR_ONE + one.label.len() + one.description.len());
+        HELD_FOR_ONE + self.text.len() + options.sum::<usize>()
     }
 
     fn takes(&self, picked: &[String]) -> bool {

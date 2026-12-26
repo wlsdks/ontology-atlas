@@ -14,6 +14,9 @@ pub struct Step {
     pub command: Option<String>,
     /// The agent's own words for it.
     pub description: Option<String>,
+    /// Whether one of these texts is only its beginning. All of it stands in what the step was given,
+    /// as long as that is kept.
+    pub is_cut: bool,
     /// Counted from what the tool was given. `None` where that does not say.
     pub changed: Option<LineCount>,
     pub helper: Option<HelperAgent>,
@@ -60,7 +63,10 @@ impl Step {
     pub fn bytes(&self) -> usize {
         let texts = [&self.command, &self.description].into_iter().flatten();
         let files = self.files.iter().map(String::len).sum::<usize>();
-        self.tool.len() + files + texts.map(String::len).sum::<usize>()
+        let helper = self.helper.as_ref().map_or(0, |helper| {
+            helper.id.as_str().len() + helper.name.as_ref().map_or(0, String::len)
+        });
+        self.tool.len() + files + helper + texts.map(String::len).sum::<usize>()
     }
 }
 

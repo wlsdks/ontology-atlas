@@ -12,6 +12,10 @@ pub(super) struct Rows {
     view: TalkView,
     /// When each line of the view was said, to the microsecond.
     said: Vec<SaidAt>,
+    /// Of all lines of the view.
+    bytes: usize,
+    /// When the last line that was let go was said. Nothing of before comes back.
+    let_go_until: Option<SaidAt>,
     changes: Vec<TalkChange>,
 }
 
@@ -20,6 +24,8 @@ impl Rows {
         Self {
             view: TalkView::new(),
             said: Vec::new(),
+            bytes: 0,
+            let_go_until: None,
             changes: Vec::new(),
         }
     }
@@ -32,7 +38,22 @@ impl Rows {
         std::mem::take(&mut self.changes)
     }
 
+    pub(super) const fn bytes(&self) -> usize {
+        self.bytes
+    }
+
     pub(super) fn show(&mut self, change: TalkChange) {
+        match &change {
+            TalkChange::Added { line, .. } => self.bytes += line.bytes(),
+            TalkChange::Grew { text, .. } => self.bytes += text.len(),
+            TalkChange::Became { line } => {
+                let before = self.find(&line.id).and_then(|place| self.line(place));
+                self.bytes -= before.map_or(0, TalkLine::bytes);
+                self.bytes += line.bytes();
+            }
+            // Nothing else changes how long a line is.
+            _ => {}
+        }
         self.view.take(change.clone());
         self.changes.push(change);
     }
@@ -60,7 +81,7 @@ impl Rows {
     /// The line stands after all that was said before it, whenever it is heard.
     pub(super) fn add(&mut self, at: SaidAt, id: ItemKey, turn: Option<ItemKey>, body: LineBody) {
         let place = self.place_for(at);
-        let is_let_go = place == 0 && self.view.let_go.get() > 0;
+        let is_let_go = self.let_go_until.is_some_and(|until| at <= until);
         if is_let_go || (matches!(body, LineBody::Gap { .. }) && self.is_beside_a_gap(place)) {
             return;
         }
@@ -74,11 +95,26 @@ impl Rows {
         };
         self.show(TalkChange::Added { before, line });
         if self.view.lines.len() >= TALK_LINES + TALK_LINES_LET_GO {
-            self.said.drain(..TALK_LINES_LET_GO);
-            self.show(TalkChange::LetGo {
-                many: count(TALK_LINES_LET_GO),
-            });
+            self.let_go(TALK_LINES_LET_GO);
         }
+    }
+
+    /// As many as hold `bytes`, or all.
+    pub(super) fn let_go_oldest(&mut self, bytes: usize) {
+        let mut left = bytes;
+        let lines = self.view.lines.iter().take_while(|line| {
+            let is_needed = left > 0;
+            left = left.saturating_sub(line.bytes());
+            is_needed
+        });
+        self.let_go(lines.count());
+    }
+
+    fn let_go(&mut self, many: usize) {
+        let lines = self.view.lines.iter().take(many);
+        self.bytes -= lines.map(TalkLine::bytes).sum::<usize>();
+        self.let_go_until = self.said.drain(..many).next_back().max(self.let_go_until);
+        self.show(TalkChange::LetGo { many: count(many) });
     }
 
     pub(super) fn became(&mut self, place: usize, turn: Option<ItemKey>, body: LineBody) {

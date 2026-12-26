@@ -20,7 +20,7 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use super::hook::{MISSED, SHELL, SOCKET, hooks};
+use super::hook::{NOT_HEARD, SHELL, SOCKET, hooks};
 use super::report::{Report, Request};
 use super::request::AnswerForm;
 use super::runner::{Reply, Runner, Waits};
@@ -30,11 +30,18 @@ use crate::tool_words::WorkFolder;
 /// Two hooks that run at once may connect in either order. The time each began at sorts them, once both
 /// are here.
 const HELD_FOR_AN_EARLIER_ONE: Duration = Duration::from_millis(50);
-/// A hook has all of its report as it connects.
+/// And no longer than this for one that is on its way, however many are.
+const HELD_AT_MOST: Duration = Duration::from_secs(1);
+/// A hook has its report as it connects, so one that is silent has none.
+const SILENT_FOR: Duration = Duration::from_secs(1);
 const REPORTED_BY: Duration = Duration::from_secs(5);
 const TAKEN_BY: Duration = Duration::from_secs(5);
 /// A file that is written whole stands in its report.
 const LONGEST_REPORT: usize = 8 * 1024 * 1024;
+/// Of every terminal together, until they are told. One more is let go, and shows as a gap.
+const REPORTS_BYTES: usize = 32 * 1024 * 1024;
+/// What a report takes beside its text.
+const HELD_FOR_ONE: usize = 256;
 /// Of one terminal at once. More wait at the socket, for a second at most.
 const MOST_COMING: usize = 64;
 /// Of one terminal. Claude Code asks for a few at once at most, as for two web pages.
@@ -163,6 +170,9 @@ struct Asking {
 struct Door {
     /// Whoever takes one out answers it, so it is answered once.
     waiting: Vec<Asking>,
+    /// When the person last typed or clicked in the terminal, or its agent left. It answers there every
+    /// question whose hook began before, and not all of those are heard by then.
+    touched: Option<SaidAt>,
     news: News,
     end: Option<End>,
 }
@@ -172,7 +182,6 @@ struct Door {
 struct News {
     replied: Vec<(ItemKey, Reply)>,
     left_to_the_terminal: Vec<ItemKey>,
-    touched: Option<Instant>,
     end: Option<End>,
 }
 
@@ -237,22 +246,21 @@ impl HookDoor {
     /// The person goes on in the terminal, where Claude Code takes the answer and leaves the hook
     /// waiting: nothing here could tell that it was given. One that still reports is left as well.
     pub(crate) fn leave_to_the_terminal(&self) {
-        let (left, before) = {
+        let left = {
             let mut door = locked(&self.door);
-            if door.end.is_some() && door.waiting.is_empty() {
-                return;
-            }
+            door.touched = Some(SaidAt::from(SystemTime::now()));
             let left = std::mem::take(&mut door.waiting);
             let ids = left.iter().map(|one| one.id.clone());
             door.news.left_to_the_terminal.extend(ids);
-            (left, door.news.touched.replace(Instant::now()))
+            left
         };
+        if left.is_empty() {
+            return;
+        }
         for asking in left {
             let _ = asking.connection.shutdown(Shutdown::Both);
         }
-        if before.is_none() {
-            self.shared.wake();
-        }
+        self.shared.wake();
     }
 
     pub(crate) fn waits(&self, ask: &ItemKey) -> bool {
@@ -295,6 +303,8 @@ impl Drop for HookDoor {
 struct Coming {
     connection: UnixStream,
     since: Instant,
+    /// When a byte of it last came.
+    spoke: Instant,
     head: Option<Head>,
     /// What came after the head.
     written: Vec<u8>,
@@ -314,15 +324,44 @@ enum Way {
 
 struct Held {
     at: SaidAt,
+    /// When all of it was here.
     since: Instant,
     what: Come,
 }
 
+/// As it was written, and read only as it is told: what is read can take many times the room.
 enum Come {
-    Report(Report),
+    Report(Vec<u8>),
     /// With the connection its answer goes to.
-    Ask(Request, UnixStream),
+    Ask(Vec<u8>, UnixStream),
     Missed(WhyMissed),
+}
+
+/// What the thread reads with, and how much of all reports is held as it does.
+struct Reading {
+    room: Vec<u8>,
+    held: usize,
+}
+
+impl Held {
+    /// One that began before it may be on its way, and is waited for a second at most.
+    fn due_at(&self, first_coming: Option<SaidAt>) -> Instant {
+        let is_next = first_coming.is_none_or(|coming| self.at <= coming);
+        let holds_for = if is_next {
+            HELD_FOR_AN_EARLIER_ONE
+        } else {
+            HELD_AT_MOST
+        };
+        self.since + holds_for
+    }
+
+    fn bytes(&self) -> usize {
+        HELD_FOR_ONE
+            + match &self.what {
+                Come::Report(written) | Come::Ask(written, _) => written.len(),
+                Come::Missed(_) => 0,
+            }
+    }
 }
 
 enum Progress {
@@ -333,19 +372,25 @@ enum Progress {
 impl Coming {
     fn new(connection: UnixStream) -> io::Result<Self> {
         connection.set_nonblocking(true)?;
+        let since = Instant::now();
         Ok(Self {
             connection,
-            since: Instant::now(),
+            since,
+            spoke: since,
             head: None,
             written: Vec::new(),
         })
     }
 
-    fn read_on(&mut self, room: &mut [u8]) -> Progress {
+    fn read_on(&mut self, reading: &mut Reading) -> Progress {
         loop {
-            match (&self.connection).read(room) {
+            match (&self.connection).read(&mut reading.room) {
                 Ok(0) => return Progress::Whole(Come::Missed(WhyMissed::Lost)),
-                Ok(many) => self.written.extend(room.iter().take(many)),
+                Ok(many) => {
+                    self.spoke = Instant::now();
+                    reading.held += many;
+                    self.written.extend(reading.room.iter().take(many));
+                }
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Progress::More,
                 Err(_) => return Progress::Whole(Come::Missed(WhyMissed::Lost)),
@@ -360,7 +405,8 @@ impl Coming {
                 self.written.pop();
                 return Progress::Whole(self.come());
             }
-            if self.written.len() > LONGEST_REPORT {
+            if self.written.len() > LONGEST_REPORT || reading.held > REPORTS_BYTES {
+                reading.held -= self.written.len().min(reading.held);
                 return Progress::Whole(Come::Missed(WhyMissed::Lost));
             }
         }
@@ -369,13 +415,18 @@ impl Coming {
     fn come(&mut self) -> Come {
         let written = std::mem::take(&mut self.written);
         let is_asked = self.head.is_some_and(|head| head.way == Way::Asks);
-        match (Report::read(&written), self.connection.try_clone()) {
-            (Some(Report::PermissionRequest(request)), Ok(connection)) if is_asked => {
-                Come::Ask(request, connection)
-            }
-            (Some(report), _) => Come::Report(report),
-            (None, _) => Come::Missed(WhyMissed::Unreadable),
+        match self.connection.try_clone() {
+            Ok(connection) if is_asked => Come::Ask(written, connection),
+            _ => Come::Report(written),
         }
+    }
+
+    fn is_over(&self, now: Instant) -> bool {
+        self.spoke + SILENT_FOR <= now || self.since + REPORTED_BY <= now
+    }
+
+    fn bytes(&self) -> usize {
+        HELD_FOR_ONE + self.written.len()
     }
 
     fn at(&self) -> SaidAt {
@@ -431,24 +482,22 @@ enum Stays {
 
 impl Listening {
     /// Takes in what is there now, without a wait, and tells what is due.
-    fn hear(&mut self, room: &mut [u8]) -> Stays {
+    fn hear(&mut self, reading: &mut Reading) -> Stays {
         let news = std::mem::take(&mut locked(&self.door).news);
         self.accept();
-        self.read_on(room);
+        self.read_on(reading);
         let now = SaidAt::from(SystemTime::now());
         for (ask, reply) in news.replied {
             self.runner.answered(now, &ask, reply);
         }
-        if let Some(touched) = news.touched {
-            let left = news.left_to_the_terminal;
-            self.runner.left_to_the_terminal(now, &left);
-            self.leave_what_was_coming(touched);
-        }
+        let left = news.left_to_the_terminal;
+        self.runner.left_to_the_terminal(now, &left);
         self.hear_hooks_that_ended(now);
         self.tell_what_is_due(news.end);
         if news.end.is_some() {
             self.runner.gone(now);
         }
+        self.end_hooks_of_what_is_over();
         let clock = Instant::now();
         let said = self.runner.said();
         if !said.is_empty() || self.looks_at.is_some_and(|at| at <= clock) {
@@ -472,10 +521,10 @@ impl Listening {
         }
     }
 
-    fn read_on(&mut self, room: &mut [u8]) {
+    fn read_on(&mut self, reading: &mut Reading) {
         for mut coming in std::mem::take(&mut self.coming) {
-            let what = match coming.read_on(room) {
-                Progress::More if coming.since.elapsed() < REPORTED_BY => {
+            let what = match coming.read_on(reading) {
+                Progress::More if !coming.is_over(Instant::now()) => {
                     self.coming.push(coming);
                     continue;
                 }
@@ -484,28 +533,20 @@ impl Listening {
             };
             self.held.push(Held {
                 at: coming.at(),
-                since: coming.since,
+                since: Instant::now(),
                 what,
             });
         }
     }
 
-    /// A key in the terminal takes back what was asked before it, wherever its report is.
-    fn leave_what_was_coming(&mut self, touched: Instant) {
-        for coming in &mut self.coming {
-            if let Some(head) = &mut coming.head
-                && coming.since <= touched
-            {
-                head.way = Way::Says;
-            }
-        }
-        for held in &mut self.held {
-            if held.since <= touched {
-                let what = std::mem::replace(&mut held.what, Come::Missed(WhyMissed::Lost));
-                held.what = match what {
-                    Come::Ask(request, _) => Come::Report(Report::PermissionRequest(request)),
-                    other => other,
-                };
+    /// Its question was answered where the agent asks, so nobody may answer it here any more.
+    fn end_hooks_of_what_is_over(&mut self) {
+        for id in self.runner.withdrawn() {
+            let mut door = locked(&self.door);
+            let over = door.waiting.extract_if(.., |one| one.id == id).next();
+            drop(door);
+            if let Some(over) = over {
+                let _ = over.connection.shutdown(Shutdown::Both);
             }
         }
     }
@@ -526,15 +567,15 @@ impl Listening {
         }
     }
 
+    fn first_coming(&self) -> Option<SaidAt> {
+        let heads = self.coming.iter().filter_map(|one| one.head);
+        heads.map(|head| head.at).min()
+    }
+
     fn tell_what_is_due(&mut self, end: Option<End>) {
         let clock = Instant::now();
-        let coming = self.coming.iter().filter_map(|one| one.head);
-        let first_coming = coming.map(|head| head.at).min();
-        let is_due = |held: &mut Held| {
-            let was_held = held.since + HELD_FOR_AN_EARLIER_ONE <= clock;
-            let is_next = first_coming.is_none_or(|coming| held.at <= coming);
-            end.is_some() || (was_held && is_next)
-        };
+        let first_coming = self.first_coming();
+        let is_due = |held: &mut Held| end.is_some() || held.due_at(first_coming) <= clock;
         let mut due: Vec<Held> = self.held.extract_if(.., is_due).collect();
         if !due.is_empty() || end.is_some() {
             due.extend(self.missed(clock));
@@ -542,8 +583,15 @@ impl Listening {
         due.sort_by_key(|held| held.at);
         for Held { at, what, .. } in due {
             match what {
-                Come::Report(report) => self.runner.hear(at, report),
-                Come::Ask(request, connection) => self.ask(at, request, connection),
+                Come::Report(written) => match Report::read(&written) {
+                    Some(report) => self.runner.hear(at, report),
+                    None => self.runner.missed(at, WhyMissed::Unreadable),
+                },
+                Come::Ask(written, connection) => match Report::read(&written) {
+                    Some(Report::PermissionRequest(request)) => self.ask(at, request, connection),
+                    Some(report) => self.runner.hear(at, report),
+                    None => self.runner.missed(at, WhyMissed::Unreadable),
+                },
                 Come::Missed(why) => self.runner.missed(at, why),
             }
         }
@@ -551,7 +599,11 @@ impl Listening {
 
     fn ask(&mut self, at: SaidAt, request: Request, connection: UnixStream) {
         let id = ItemKey::new(Uuid::new_v4().to_string());
-        let is_taken = self.asking.len() < MOST_ASKS && request.by.agent_id.is_none();
+        // Held until the question stands among those that wait, so a key comes before it or after it.
+        let mut door = locked(&self.door);
+        let is_taken = self.asking.len() < MOST_ASKS
+            && request.by.agent_id.is_none()
+            && door.touched < Some(at);
         let ours = connection.try_clone().ok().filter(|_| is_taken);
         let Some(ours) = ours else {
             self.runner.ask(at, id, request, Waits::InTheTerminal);
@@ -559,7 +611,7 @@ impl Listening {
         };
         if let Some(form) = self.runner.ask(at, id.clone(), request, Waits::ForUs) {
             self.asking.push((id.clone(), ours));
-            locked(&self.door).waiting.push(Asking {
+            door.waiting.push(Asking {
                 id,
                 form,
                 connection,
@@ -569,7 +621,7 @@ impl Listening {
 
     /// What the hooks noted themselves, as they could not reach this end.
     fn missed(&self, clock: Instant) -> Vec<Held> {
-        let file = self.folder.join(MISSED);
+        let file = self.folder.join(NOT_HEARD);
         let times = read_missed(&file);
         if times.is_empty() {
             return Vec::new();
@@ -586,13 +638,17 @@ impl Listening {
 
     /// When there is something to do though nobody reports.
     fn next(&self) -> Option<Instant> {
-        let held = self.held.iter();
-        // While one is coming, a held one waits for that and not for the time.
-        let held = held.filter(|_| self.coming.is_empty());
-        let held = held.map(|held| held.since + HELD_FOR_AN_EARLIER_ONE);
+        let first_coming = self.first_coming();
+        let held = self.held.iter().map(|held| held.due_at(first_coming));
         let coming = self.coming.iter();
-        let coming = coming.map(|coming| coming.since + REPORTED_BY);
+        let coming = coming.map(|one| (one.spoke + SILENT_FOR).min(one.since + REPORTED_BY));
         held.chain(coming).chain(self.looks_at).min()
+    }
+
+    fn bytes(&self) -> usize {
+        let coming = self.coming.iter().map(Coming::bytes);
+        let held = self.held.iter().map(Held::bytes);
+        coming.chain(held).sum()
     }
 
     fn sources<'a>(&'a self, sources: &mut Vec<PollFd<'a>>) {
@@ -621,9 +677,12 @@ fn read_missed(file: &Path) -> String {
 
 fn listen(shared: &Shared) {
     let mut doors: Vec<Listening> = Vec::new();
-    let mut room = vec![0; READ_AT_ONCE];
+    let mut reading = Reading {
+        room: vec![0; READ_AT_ONCE],
+        held: 0,
+    };
     loop {
-        let _ = (&shared.woken).read(&mut room);
+        let _ = (&shared.woken).read(&mut reading.room);
         {
             let mut to_do = shared.to_do();
             if to_do.is_over {
@@ -631,7 +690,8 @@ fn listen(shared: &Shared) {
             }
             doors.append(&mut to_do.opened);
         }
-        doors.retain_mut(|door| door.hear(&mut room) == Stays::Yes);
+        reading.held = doors.iter().map(Listening::bytes).sum();
+        doors.retain_mut(|door| door.hear(&mut reading) == Stays::Yes);
         let now = Instant::now();
         let next = doors.iter().filter_map(Listening::next).min();
         let wait = next.map(|next| next.saturating_duration_since(now));
