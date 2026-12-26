@@ -41,7 +41,8 @@ impl FailureCode for HandUnpickFailure {
 
 impl Operation for HandUnpick {
     const NAME: &'static str = "hand_unpick";
-    const SUMMARY: &'static str = "Takes one app off the list, so no agent looks at it or presses it.";
+    const SUMMARY: &'static str =
+        "Takes one app off the list, so no agent looks at it or presses it.";
 }
 
 impl Act for HandUnpick {
@@ -75,10 +76,7 @@ impl Performs<HandUnpick> for Desk {
     }
 
     /// Nothing is picked yet.
-    fn perform(
-        &self,
-        _: Cleared<'_, AppToUnpick, PickSeen>,
-    ) -> Became<(), HandUnpickFailure> {
+    fn perform(&self, _: Cleared<'_, AppToUnpick, PickSeen>) -> Became<(), HandUnpickFailure> {
         Became::NotDone(HandUnpickFailure::AppNotPicked)
     }
 }

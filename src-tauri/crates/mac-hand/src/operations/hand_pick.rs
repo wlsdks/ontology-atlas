@@ -80,10 +80,7 @@ impl Performs<HandPick> for Desk {
     }
 
     /// Nothing is kept yet, so nothing is picked.
-    fn perform(
-        &self,
-        _: Cleared<'_, AppToPick, CopySeen>,
-    ) -> Became<PickRow, HandPickFailure> {
+    fn perform(&self, _: Cleared<'_, AppToPick, CopySeen>) -> Became<PickRow, HandPickFailure> {
         Became::NotDone(HandPickFailure::AppNotFound)
     }
 }

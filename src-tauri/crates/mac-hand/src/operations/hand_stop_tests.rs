@@ -20,7 +20,7 @@ use crate::state::{
 
 static MINT: LazyLock<PageMint> = LazyLock::new(|| PageMint::take().expect("the one mint"));
 
-/// A conversation whose press of "보내기" went out and has no answer yet.
+/// A conversation whose press went out and has no answer yet.
 fn pressing() -> HandAtWork {
     let at = Moment::at_epoch_ms(0).expect("a moment");
     let key = ConversationKey {

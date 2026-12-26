@@ -114,7 +114,10 @@ impl Performs<HandStop> for Desk {
         seen.recorded()
     }
 
-    fn perform(&self, cleared: Cleared<'_, WorkToStop, WorkSeen>) -> Became<HandStopped, NotAtWork> {
+    fn perform(
+        &self,
+        cleared: Cleared<'_, WorkToStop, WorkSeen>,
+    ) -> Became<HandStopped, NotAtWork> {
         self.stop_hand(cleared.target())
     }
 }
