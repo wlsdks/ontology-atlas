@@ -1,7 +1,7 @@
 ---
 title: "Away and back: Idle says who stands still, and since when"
 doc_type: spec
-status: draft
+status: current
 area: agents
 date: 2026-12-27
 decisions: []
@@ -182,3 +182,4 @@ None. Nothing here costs money, sends anything or breaks a promise. To take the 
 ## Revisions
 
 - 2026-12-27: first draft. Staying awake was planned first and dropped after the readings; a group of its own for what ended was dropped for the order Idle has already.
+- 2026-12-27: built. The pictures of the product's own drawing settle the question of *States*: the raised cards of who waits lead, and Idle, flat and below them, stays unfolded also then. A session alone names its worktree in the line, or two lines of one project would read alike. Chinese says `Earlier` in a word of its own, since the opening of its waiting sentence cannot stand alone.

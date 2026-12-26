@@ -621,67 +621,88 @@ impl<'a> Writer<'a> {
 
     fn group(&self, group: Group, sessions: &[Session], label_width: f64) -> Part {
         let label = self.label(group, sessions.len());
+        let left = TEXT_LEFT + label_width + BESIDE_LABEL;
+        let top = (ONE_LINE - LINE) / 2.0;
+        let line = Part::at(
+            Name::Group(group),
+            rect(PADDING, 0.0, ROW_WIDTH, ONE_LINE),
+            Shape::Flat,
+        );
+        let line = match sessions {
+            [only] => self.one_alone(only, line, (left, top)),
+            _ => self.several(group, sessions, line, (left, top)),
+        };
+        let spoken = read_aloud(&[&label, &line.spoken]);
+        let frame = rect(TEXT_LEFT, top, label_width, LINE);
+        let label = text(label, frame, Style::Figures, Ink::Second);
+        Part {
+            spoken,
+            texts: [label].into_iter().chain(line.texts).collect(),
+            ..line
+        }
+    }
+
+    /// It opens at once, so its line says what its row would.
+    fn one_alone(&self, only: &Session, line: Part, (left, top): (f64, f64)) -> Part {
+        let age = self.age(only, top);
+        let worktree = only.worktree.as_deref();
+        let mut texts = self.names(
+            (&only.project, Style::Line, Ink::Second),
+            (worktree, Style::Line),
+            (left, age.frame.origin.x - BESIDE_LABEL),
+            (top, LINE),
+            false,
+        );
+        let spoken = read_aloud(&[&only.project, worktree.unwrap_or_default(), &age.words]);
+        texts.push(age);
+        let opens = only.opens_in_work();
+        Part {
+            spoken,
+            texts,
+            press: opens.then(|| Press::Session(only.agent.clone())),
+            help: opens.then(|| self.say(Said::OpensInWork)),
+            ..line
+        }
+    }
+
+    fn several(
+        &self,
+        group: Group,
+        sessions: &[Session],
+        line: Part,
+        (left, top): (f64, f64),
+    ) -> Part {
         let told = named(sessions, &self.shown.waits);
         let (Named::Projects(names) | Named::Worktrees { names, .. }) = &told;
-        let holds_more = sessions.len() > 1;
-        let left = TEXT_LEFT + label_width + BESIDE_LABEL;
-        let right = if holds_more {
-            RIGHT - PADDING - 7.0 - BESIDE_LABEL
-        } else {
-            TEXT_RIGHT
-        };
-        let top = (ONE_LINE - LINE) / 2.0;
-        let unfolds = holds_more.then(|| self.setting.unfolded.contains(&group));
+        let room = RIGHT - PADDING - 7.0 - BESIDE_LABEL - left;
+        let is_unfolded = self.setting.unfolded.contains(&group);
         // Unfolded, the names stand below, but for that of a project all of them share.
-        let words = if unfolds == Some(true) {
+        let words = if is_unfolded {
             let shared = only_project(sessions).unwrap_or_default();
-            self.cut(shared, Style::Line, right - left)
+            self.cut(shared, Style::Line, room)
         } else {
-            self.as_many_as_fit(&told, right - left)
+            self.as_many_as_fit(&told, room)
         };
-        let press = match sessions {
-            [only] => only
-                .opens_in_work()
-                .then(|| Press::Session(only.agent.clone())),
-            _ => Some(Press::Fold(group)),
-        };
-        let opens = matches!(press, Some(Press::Session(_)));
-        let frame = rect(PADDING, 0.0, ROW_WIDTH, ONE_LINE);
+        let frame = rect(left, top, room, LINE);
         Part {
-            spoken: read_aloud(&[&label, &listed(names, self.setting.language)]),
-            texts: vec![
-                text(
-                    label,
-                    rect(TEXT_LEFT, top, label_width, LINE),
-                    Style::Figures,
-                    Ink::Second,
-                ),
-                text(
-                    words,
-                    rect(left, top, right - left, LINE),
-                    Style::Line,
-                    Ink::Third,
-                ),
-            ],
-            unfolds,
-            press,
-            help: opens.then(|| self.say(Said::OpensInWork)),
-            ..Part::at(Name::Group(group), frame, Shape::Flat)
+            spoken: listed(names, self.setting.language),
+            texts: vec![text(words, frame, Style::Line, Ink::Third)],
+            unfolds: Some(is_unfolded),
+            press: Some(Press::Fold(group)),
+            ..line
         }
     }
 
     fn unfolded(&self, group: Group, sessions: &[Session], top: f64) -> Area {
         let has_one_project = only_project(sessions).is_some();
         let parts = sessions.iter().zip(0_u32..).map(|(one, row)| {
-            let age = self.lasts(one).map(|lasts| self.say(Said::Age(lasts)));
-            let age = age.unwrap_or_default();
-            let age_width = self.width(&age, Style::Figures);
             let line = (UNFOLDED - LINE) / 2.0;
+            let age = self.age(one, line);
             let (first, beside) = match &one.worktree {
                 Some(worktree) if has_one_project => (worktree, None),
                 worktree => (&one.project, worktree.as_deref()),
             };
-            let right = TEXT_RIGHT - age_width - BESIDE_LABEL;
+            let right = age.frame.origin.x - BESIDE_LABEL;
             let mut texts = self.names(
                 (first, Style::Line, Ink::Second),
                 (beside, Style::Line),
@@ -689,11 +710,8 @@ impl<'a> Writer<'a> {
                 (line, LINE),
                 false,
             );
-            let spoken = read_aloud(&[first, beside.unwrap_or_default(), &age]);
-            if !age.is_empty() {
-                let frame = rect(TEXT_RIGHT - age_width, line, age_width, LINE);
-                texts.push(text(age, frame, Style::Figures, Ink::Third));
-            }
+            let spoken = read_aloud(&[first, beside.unwrap_or_default(), &age.words]);
+            texts.push(age);
             let opens = one.opens_in_work();
             let name = Name::Unfolded(group, one.agent.clone());
             let frame = rect(PADDING, f64::from(row) * UNFOLDED, ROW_WIDTH, UNFOLDED);
@@ -875,6 +893,14 @@ impl<'a> Writer<'a> {
             }
         }
         with(fits)
+    }
+
+    /// At the right end of a line, how long the session is as it is.
+    fn age(&self, one: &Session, top: f64) -> Text {
+        let words = self.say(Said::Age(self.waited(one.since_at)));
+        let width = self.width(&words, Style::Figures);
+        let frame = rect(TEXT_RIGHT - width, top, width, LINE);
+        text(words, frame, Style::Figures, Ink::Third)
     }
 
     fn waited(&self, since_at: Option<Moment>) -> Waited {

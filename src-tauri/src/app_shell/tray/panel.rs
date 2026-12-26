@@ -54,6 +54,8 @@ const LOOKS_S: f64 = 0.05;
 const AGES_ARE_LOOKED_AT_S: f64 = 5.0;
 /// A list that stays unreadable changes nothing here, so the button is pressed again after this.
 const READS_AGAIN_FOR: Duration = Duration::from_secs(5);
+/// Who stands still, and since when, is what a person who comes back looks for after who waits.
+const OPENS_WITH: [Group; 1] = [Group::Idle];
 
 /// What a press asks of the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -309,7 +311,7 @@ impl Panel {
         let room = screen.size.height - FREE_HEIGHT;
         answering::only_of(&shown);
         let cards = Cards::opens(&mut shown, &sees(&host));
-        let layout = lay_out(&shown, &cards, language, &[], room);
+        let layout = lay_out(&shown, &cards, language, &OPENS_WITH, room);
         let size = NSSize::new(WIDTH, layout.height);
         let window = KeyPanel::new(mtm, size, hears, lost_keyboard);
         window.setLevel(NSPopUpMenuWindowLevel);
@@ -364,7 +366,7 @@ impl Panel {
             _scrolled: scrolled,
             layout,
             moves: None,
-            open_groups: vec![],
+            open_groups: OPENS_WITH.to_vec(),
             focus: None,
             asked_to_read_at: None,
             language,
