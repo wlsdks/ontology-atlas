@@ -437,10 +437,22 @@ impl Terminals {
         Ok(end_these(&[self.find(id)?]))
     }
 
+    /// The shell of the terminal, under which everything in it runs. `None` where it has ended.
+    pub fn shell_of(&self, id: &str) -> Option<ProcessKey> {
+        let terminal = self.find(id).ok()?;
+        (!terminal.has_ended()).then_some(terminal.root)
+    }
+
     /// Ends the terminal of an agent that waits for a message, unless the person is at it: words of theirs
-    /// stand in its input line, or something is open there that an end would close. `ended` is told whether it
-    /// did, later and on a thread of its own, so whoever hears every terminal can ask for it.
-    pub fn end_unless_in_use(&self, id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+    /// stand in its input line, or something is open there that an end would close. Nor is it ended where
+    /// `is_needed`. `ended` is told whether it did, later and on a thread of its own on which `is_needed` is
+    /// asked as well, so whoever hears every terminal can ask for it.
+    pub fn end_unless_in_use(
+        &self,
+        id: &str,
+        is_needed: impl FnOnce() -> bool + Send + 'static,
+        ended: impl FnOnce(bool) + Send + 'static,
+    ) {
         let Ok(terminal) = self.find(id) else {
             return ended(true);
         };
@@ -458,7 +470,8 @@ impl Terminals {
             let tell = tell.clone();
             move || {
                 let is_in_use = !terminal.has_ended()
-                    && matches!(terminal.hand().drawn().look(), Look::Words(_) | Look::Menu);
+                    && (is_needed()
+                        || matches!(terminal.hand().drawn().look(), Look::Words(_) | Look::Menu));
                 if !is_in_use {
                     end_these(&[terminal]);
                 }

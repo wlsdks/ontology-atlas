@@ -557,3 +557,45 @@ fn an_agent_is_not_ended_while_the_person_s_words_stand_in_its_terminal() {
         .unwrap();
     until("the end", || !desk.runs(&terminal));
 }
+
+#[test]
+fn an_agent_is_not_ended_while_a_command_it_started_runs_or_nobody_can_tell() {
+    let desk = PanelDesk::ending_idle_after(Duration::from_millis(300));
+    let left = |terminal: &str| serde_json::to_value(desk.reads.left_running(terminal)).unwrap();
+    desk.left_running(Some("vite"));
+    let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let id = terminal.as_str().unwrap();
+    desk.waits("an answer", &terminal, is_answered);
+    for (named, told) in [
+        ("vite", json!({ "kind": "commands", "names": ["vite"] })),
+        ("", json!({ "kind": "not-known" })),
+    ] {
+        desk.left_running(Some(named));
+        thread::sleep(Duration::from_millis(900));
+        assert!(desk.runs(&terminal), "{told}");
+        assert_eq!(left(id), told);
+    }
+    desk.left_running(None);
+    until("the end", || !desk.runs(&terminal));
+    assert_eq!(left(id), json!({ "kind": "nothing" }));
+}
+
+#[test]
+fn what_only_the_agent_says_goes_on_is_told_as_not_known() {
+    let desk = PanelDesk::new();
+    let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let id = terminal.as_str().unwrap();
+    desk.waits("an answer", &terminal, is_answered);
+    assert_eq!(desk.reads.left_running(id), LeftRunning::Nothing {});
+    let helper = json!([{ "id": "h", "type": "subagent", "status": "running" }]);
+    desk.reports(
+        0,
+        &[
+            json!({ "hook_event_name": "UserPromptSubmit", "prompt": "more" }),
+            json!({ "hook_event_name": "Stop", "background_tasks": helper }),
+        ],
+    );
+    until("it says so", || {
+        desk.reads.left_running(id) == LeftRunning::NotKnown {}
+    });
+}

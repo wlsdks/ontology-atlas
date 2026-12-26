@@ -204,6 +204,19 @@ fn what_panels_ask_of<R: tauri::Runtime>(
                 session_reading::agent_sessions::runs_now(&running, session.as_str())
             }
         }),
+        runs_under: Box::new({
+            let app = app.clone();
+            move |shell| {
+                use compositions::task_asks::operations::{LOOKS_FOR, LeftRunning};
+                use work_status::running::{Running, RunsStill};
+
+                match Running::of(&app).commands_under(shell, LOOKS_FOR) {
+                    RunsStill::Commands(names) => LeftRunning::Commands { names },
+                    RunsStill::Nothing => LeftRunning::Nothing {},
+                    RunsStill::NotKnown => LeftRunning::NotKnown {},
+                }
+            }
+        }),
     }
 }
 

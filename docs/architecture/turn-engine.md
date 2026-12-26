@@ -104,6 +104,8 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
   run's folder and a hook that gets no answer refuses. A message with a limit goes only to an agent that was heard.
 - **An agent that has nothing to do gives its terminal back** (`task_asks/talks/of_panels.rs`). `Talk::is_at_rest` says
   so, and what is not known counts as no. The end and a message exclude each other: one that is being ended takes none.
+  Right before the end the processes under the terminal's shell are looked at (`talk_left_running`): a command that runs
+  keeps the terminal, and so does a listing that fails.
 - **A judge gets the arguments as they were given, or is told that they are cut.** Past 256 KiB they are, and then no rule
   lets the request go.
 - **The right to answer is a value without a copy** (`RightToAnswer`). The first answer takes it, whether it came from the

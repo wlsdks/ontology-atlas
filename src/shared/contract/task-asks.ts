@@ -7,6 +7,8 @@ declare module '@/shared/lib/atlas-client/call' {
     panel_talk: { kind: 'fetch'; input: PanelTalkInput; output: PanelTalkOutput; code: 'panel-talk-not-kept' };
     /** The conversations of a folder's panels, also those of before Atlas was closed. */
     panel_talks: { kind: 'fetch'; input: TalksOf; output: PanelTalksOutput; code: never };
+    /** Which commands the agent of a panel started that still run and would end with its terminal. */
+    talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
     /** The lines of a task's conversation before one, the newest of them. */
     task_talk_before: { kind: 'query'; input: TaskTalkBeforeInput; output: EarlierLines; code: 'task-talk-before-not-held' };
     /** What one step of a task's agent was given and gave back. */
@@ -161,6 +163,11 @@ export type KeptOutput = { text: string, shows: OutputShows, };
  * Where the agent keeps what it was allowed.
  */
 export type Lasts = "this-session" | "for-the-person-here" | "for-everybody-here" | "for-the-person-everywhere";
+
+/**
+ * What the agent started that goes on after its turn, and ends with its terminal.
+ */
+export type LeftRunning = { "kind": "commands", names: Array<string>, } | { "kind": "nothing", } | { "kind": "not-known", };
 
 /**
  * As a panel names it where it sends a message.
@@ -380,6 +387,8 @@ limitOfTalk: TurnLimit,
  * It asks before each write also when it is gone on with later, whatever the settings say then.
  */
 keepsAsking: boolean, };
+
+export type TalkLeftRunningInput = { terminal: string, };
 
 export type TalkLine = { id: ItemKey,
 /**

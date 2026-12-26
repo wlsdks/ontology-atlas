@@ -7,6 +7,7 @@ use std::time::SystemTime;
 
 use agent_talk::TurnLimit;
 use confined_files::epoch_milliseconds;
+use machine_calls::process_key::ProcessKey;
 use terminal_host::{HearsTalk, Opening, Program, Refusal, RuledRun, Size};
 
 use super::StartedWork;
@@ -49,8 +50,18 @@ impl StartedWork {
         }
     }
 
-    /// The same, unless the person is at the terminal. `ended` is told later whether it did.
-    pub fn end_unless_in_use(&self, terminal: &str, ended: impl FnOnce(bool) + Send + 'static) {
-        self.host.end_unless_in_use(terminal, ended);
+    /// The shell of the terminal. `None` where nothing runs there any more.
+    pub fn shell_of(&self, terminal: &str) -> Option<ProcessKey> {
+        self.host.shell_of(terminal)
+    }
+
+    /// The same, unless the person is at the terminal or `is_needed`. `ended` is told later whether it did.
+    pub fn end_unless_in_use(
+        &self,
+        terminal: &str,
+        is_needed: impl FnOnce() -> bool + Send + 'static,
+        ended: impl FnOnce(bool) + Send + 'static,
+    ) {
+        self.host.end_unless_in_use(terminal, is_needed, ended);
     }
 }

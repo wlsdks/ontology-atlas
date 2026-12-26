@@ -89,7 +89,16 @@ impl Terminals {
         Err(Refusal::NotSupportedHere)
     }
 
-    pub fn end_unless_in_use(&self, _id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+    pub fn shell_of(&self, _id: &str) -> Option<machine_calls::process_key::ProcessKey> {
+        None
+    }
+
+    pub fn end_unless_in_use(
+        &self,
+        _id: &str,
+        _is_needed: impl FnOnce() -> bool + Send + 'static,
+        ended: impl FnOnce(bool) + Send + 'static,
+    ) {
         ended(true);
     }
 

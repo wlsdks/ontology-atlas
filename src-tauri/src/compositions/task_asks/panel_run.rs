@@ -12,6 +12,7 @@ use crate::claude_run::{
 use agent_talk::{SessionName, TurnLimit};
 use atlas_contract::Text;
 use confined_files::verbatim;
+use machine_calls::process_key::ProcessKey;
 use serde_json::{Map, Value, json};
 use terminal_host::{
     JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, Servers, Settings,
@@ -26,8 +27,8 @@ use crate::vault::{AskedVault, GrantedSource, opened_project};
 use crate::workarounds::CommandsHere;
 
 use super::operations::{
-    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector, TalkMode,
-    TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
+    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector,
+    LeftRunning, TalkMode, TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
 };
 use super::panel_judge::{JudgeOfPanel, NotesOf};
 use super::panels::{Lines, LinesFor, RunKind};
@@ -40,6 +41,7 @@ type FindLines = dyn Fn(&RunKind, &Path, LinesFor) -> Option<PathBuf> + Send + S
 type FindAdapterTalks = dyn Fn(&Path) -> Vec<(Uuid, PathBuf)> + Send + Sync;
 type KeepsConversation = dyn Fn(&Path, &Path) -> bool + Send + Sync;
 type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
+type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
@@ -58,6 +60,8 @@ pub(crate) struct OfTheApp {
     pub(crate) keeps_conversation: Box<KeepsConversation>,
     /// Whether an agent has the conversation open now, as far as Claude Code's own list says.
     pub(crate) runs_now: Box<RunsElsewhere>,
+    /// What an agent under the shell of its terminal started that still runs. It waits for one look.
+    pub(crate) runs_under: Box<LooksUnder>,
 }
 
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {

@@ -10,6 +10,7 @@ use started_work::kept_words;
 use terminal_host::{Refusal, RuledStart, Size};
 use uuid::Uuid;
 
+use super::LeftRunning;
 use crate::acp::session::fix_scope::PlaceOfFix;
 use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
@@ -488,8 +489,18 @@ impl Reads {
         let hears = Arc::new(OfPanel {
             talks: Arc::clone(&self.talks),
             ends: {
-                let work = self.work.clone();
-                Arc::new(move |terminal, ended| work.end_unless_in_use(terminal, ended))
+                let reads = self.clone();
+                let has_tools = !matches!(asked.run, TalkRun::WithoutTools {});
+                Arc::new(move |terminal, ended| {
+                    let is_needed = {
+                        let (reads, terminal) = (reads.clone(), terminal.to_owned());
+                        move || {
+                            let left = has_tools.then(|| reads.left_running(&terminal));
+                            left.is_some_and(|left| left != LeftRunning::Nothing {})
+                        }
+                    };
+                    reads.work.end_unless_in_use(terminal, is_needed, ended);
+                })
             },
             talk: Arc::clone(&talk),
             state_of_file: {

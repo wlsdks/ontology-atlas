@@ -30,9 +30,40 @@ impl ProcessTable {
     /// it outlives the turn; their MCP servers and helpers stay in the agent's session, so one that
     /// starts a session for itself is no child of an agent program.
     pub fn runs_a_command_of(&self, agent: ProcessKey) -> bool {
+        self.commands_of(agent).next().is_some()
+    }
+
+    /// The program that each of those commands runs: the first below its shells, or the command itself where
+    /// it is nothing but a shell.
+    pub fn programs_of_commands(&self, agent: ProcessKey) -> Vec<&ProcessFacts> {
+        self.commands_of(agent)
+            .map(|command| self.below_its_shells(command))
+            .collect()
+    }
+
+    fn below_its_shells<'a>(&'a self, command: &'a ProcessFacts) -> &'a ProcessFacts {
+        let mut level = vec![command];
+        // A child is listed under one parent, so no program is met twice.
+        while !level.is_empty() {
+            let program = level.iter().find(|one| !SHELLS.contains(&&*one.name));
+            if let Some(program) = program {
+                return program;
+            }
+            let is_below = |one: &&ProcessFacts| {
+                level
+                    .iter()
+                    .any(|above| above.pid == one.parent && above.pid != one.pid)
+            };
+            level = self.listing.processes.iter().filter(is_below).collect();
+        }
+        command
+    }
+
+    fn commands_of(&self, agent: ProcessKey) -> impl Iterator<Item = &ProcessFacts> {
         let by_pid = self.listing.by_pid();
-        self.listing.has(agent)
-            && self.listing.processes.iter().any(|process| {
+        let is_listed = self.listing.has(agent);
+        self.listing.processes.iter().filter(move |process| {
+            is_listed && {
                 let parent = by_pid.get(&process.parent);
                 let is_started_by_an_agent =
                     parent.is_some_and(|parent| parent.tool.is_some() || parent.pid == agent.pid());
@@ -40,9 +71,13 @@ impl ProcessTable {
                     && process.tool.is_none()
                     && is_started_by_an_agent
                     && self_and_ancestors(process, &by_pid).any(|above| above.pid == agent.pid())
-            })
+            }
+        })
     }
 }
+
+/// The kernel names of the shells an agent runs a command in.
+pub const SHELLS: [&str; 8] = ["zsh", "bash", "sh", "fish", "dash", "ksh", "tcsh", "csh"];
 
 pub(crate) struct TableOf<P>(pub(crate) P);
 
