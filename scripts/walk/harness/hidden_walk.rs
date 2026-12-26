@@ -44,7 +44,7 @@ pub fn turn_login_item(is_on: bool) -> Result<(), String> {
     std::fs::write(format!("{}/login-item", *DIR), if is_on { "on" } else { "" }).map_err(|error| error.to_string())
 }
 
-/// Writes down how the menu bar item and its menu would look.
+/// Writes down how the menu bar item would look, and what its panel would hold.
 pub fn menu_bar(looks: &str) {
     let _ = std::fs::write(format!("{}/menu-bar", *DIR), looks);
 }
@@ -228,10 +228,14 @@ fn answer(app: &tauri::AppHandle, act: serde_json::Value) {
     let number = |name: &str| act[name].as_f64().unwrap_or_default();
     let op = text("op");
     // The menu bar is there without a window too.
-    if op == "menu-bar" {
-        let (pressed_in, id) = (app.clone(), format!("ontology-atlas-tray-{}", text("chars")));
-        let _ = app.run_on_main_thread(move || crate::app_shell::tray::pressed(&pressed_in, &id));
-        return done("1".into());
+    if op == "panel" {
+        let (stands_in, act) = (app.clone(), text("chars"));
+        let into = format!("{}/panel", *DIR);
+        let _ = app.run_on_main_thread(move || {
+            crate::app_shell::tray::panel::walk_panel::walks(&stands_in, &act, &into);
+            done("1".into());
+        });
+        return;
     }
     let Some(window) = app.get_webview_window(crate::MAIN_WINDOW_LABEL) else {
         return done("\"no window\"".into());

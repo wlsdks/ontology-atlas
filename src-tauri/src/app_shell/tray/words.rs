@@ -1,5 +1,5 @@
 //! What the menu bar says, in every language of the app. A row names its project and what the
-//! session there does; `since` is a clock time, so that it stays true while the menu stands open.
+//! session there does; `since` is a clock time, so that it stays true for as long as it stands there.
 
 #[cfg(test)]
 mod tests;
@@ -49,13 +49,6 @@ const THEIR_PLACES: &str = "the terminals or apps they run in";
 /// Everything the item says. A time is written as the system writes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Phrase<'a> {
-    Open,
-    Quit,
-    NoFolder,
-    Reading,
-    SwitchedOff,
-    Calm,
-    Scope,
     WaitsForLeave {
         since: Option<&'a str>,
     },
@@ -65,46 +58,8 @@ pub(super) enum Phrase<'a> {
     ManyWait {
         count: usize,
     },
-    Unknown,
-    UnknownBesides,
-    LastRead {
-        at: &'a str,
-    },
-    NeverRead,
-    WasWaiting {
-        at: &'a str,
-    },
-    MayWait,
-    Failed {
-        at: Option<&'a str>,
-    },
-    ManyFailed {
-        count: usize,
-    },
-    Works {
-        since: Option<&'a str>,
-    },
-    ManyWork {
-        count: usize,
-    },
-    IdleProjects {
-        count: usize,
-    },
-    /// Of an idle project in the list of those.
-    Since {
-        at: &'a str,
-    },
-    Idle {
-        since: Option<&'a str>,
-    },
-    MoreProjects {
-        count: usize,
-    },
     /// Where a session of a project that is not open in the window can be answered.
     AnswerThere {
-        count: usize,
-    },
-    SeeThere {
         count: usize,
     },
     /// Of sessions that no terminal and no app holds.
@@ -134,8 +89,6 @@ pub(super) enum Phrase<'a> {
     OpensWithMac,
     /// Under the item, as the person has Atlas end once no agent works.
     EndsWhenDone,
-    /// The menu's way back from that.
-    StayAfterAll,
     /// Under the item, each time the window closes on something that runs or waits.
     GoesOn(Kept),
 }
@@ -165,48 +118,6 @@ impl Phrase<'_> {
     )]
     fn words(self) -> [String; 4] {
         match self {
-            Self::Open => same([
-                "Open Ontology Atlas",
-                "Ontology Atlas 열기",
-                "Ontology Atlasを開く",
-                "打开 Ontology Atlas",
-            ]),
-            Self::Quit => same([
-                "Quit Ontology Atlas",
-                "Ontology Atlas 종료",
-                "Ontology Atlasを終了",
-                "退出 Ontology Atlas",
-            ]),
-            Self::NoFolder => same([
-                "Open a folder to see what needs you",
-                "폴더를 열면 내 차례가 보여요",
-                "フォルダーを開くと、確認するものが表示されます",
-                "打开一个文件夹，查看等你决定的事",
-            ]),
-            Self::Reading => same([
-                "Reading Claude Code's session list…",
-                "Claude Code 세션 목록을 읽는 중이에요",
-                "Claude Codeのセッション一覧を読み取り中",
-                "正在读取 Claude Code 会话列表",
-            ]),
-            Self::SwitchedOff => same([
-                "Turn on session status to see what needs you…",
-                "세션 상태를 켜고 내 차례 보기…",
-                "セッション状態をオンにして確認待ちを見る…",
-                "打开会话状态，查看等你决定的事…",
-            ]),
-            Self::Calm => same([
-                "No session needs you",
-                "내 차례인 세션이 없어요",
-                "確認待ちのセッションはありません",
-                "没有等你决定的会话",
-            ]),
-            Self::Scope => same([
-                "Checked: Claude Code in folders opened in Atlas",
-                "Atlas에서 연 폴더의 Claude Code만 확인했어요",
-                "Atlasで開いたフォルダーのClaude Codeだけを確認しました",
-                "只检查了在 Atlas 中打开过的文件夹里的 Claude Code",
-            ]),
             Self::WaitsForLeave { since: Some(at) } => [
                 format!("waiting for approval since {at}"),
                 format!("승인을 기다려요 ({at}부터)"),
@@ -237,116 +148,11 @@ impl Phrase<'_> {
                 format!("確認待ちのセッション{count}件"),
                 format!("{count} 个会话在等你"),
             ],
-            Self::Unknown => same([
-                "Atlas cannot tell whether a session waits for you",
-                "나를 기다리는 세션이 있는지 알 수 없어요",
-                "確認待ちのセッションがあるか分かりません",
-                "无法知道是否有会话在等你",
-            ]),
-            Self::UnknownBesides => same([
-                "Atlas cannot tell whether another session waits for you",
-                "나를 기다리는 세션이 더 있는지 알 수 없어요",
-                "ほかに確認待ちのセッションがあるか分かりません",
-                "无法知道是否还有会话在等你",
-            ]),
-            Self::LastRead { at } => [
-                format!("A Claude Code session list was last read at {at}"),
-                format!("Claude Code 세션 목록을 {at}에 마지막으로 읽었어요"),
-                format!("Claude Codeのセッション一覧を最後に読めたのは{at}です"),
-                format!("Claude Code 会话列表上次读取于 {at}"),
-            ],
-            Self::NeverRead => same([
-                "A Claude Code session list could not be read",
-                "Claude Code 세션 목록을 읽지 못했어요",
-                "Claude Codeのセッション一覧を読めませんでした",
-                "无法读取 Claude Code 会话列表",
-            ]),
-            Self::WasWaiting { at } => [
-                format!("was waiting for you at {at}"),
-                format!("{at}에는 나를 기다리고 있었어요"),
-                format!("{at}の時点では確認待ちでした"),
-                format!("{at} 时在等你"),
-            ],
-            Self::MayWait => same([
-                "may be waiting for you",
-                "나를 기다리고 있을 수도 있어요",
-                "確認待ちかもしれません",
-                "可能在等你",
-            ]),
-            Self::Failed { at: Some(at) } => [
-                format!("failed at {at}"),
-                format!("실패했어요 ({at})"),
-                format!("{at}に失敗しました"),
-                format!("{at} 失败了"),
-            ],
-            Self::Failed { at: None } => same(["failed", "실패했어요", "失敗しました", "失败了"]),
-            Self::ManyFailed { count } => [
-                format!("{count} sessions failed"),
-                format!("세션 {count}개가 실패했어요"),
-                format!("セッション{count}件が失敗しました"),
-                format!("{count} 个会话失败了"),
-            ],
-            Self::Works { since: Some(at) } => [
-                format!("working since {at}"),
-                format!("작업 중이에요 ({at}부터)"),
-                format!("{at}から作業中"),
-                format!("从 {at} 起工作中"),
-            ],
-            Self::Works { since: None } => same(["working", "작업 중이에요", "作業中", "工作中"]),
-            Self::ManyWork { count } => [
-                format!("{count} sessions working"),
-                format!("세션 {count}개가 작업 중이에요"),
-                format!("セッション{count}件が作業中"),
-                format!("{count} 个会话工作中"),
-            ],
-            Self::IdleProjects { count } => [
-                format!(
-                    "{count} {} finished or idle",
-                    of(count, "project", "projects")
-                ),
-                format!("끝났거나 쉬는 중인 프로젝트 {count}개"),
-                format!("終了または待機中のプロジェクト{count}件"),
-                format!("{count} 个项目已完成或空闲"),
-            ],
-            Self::Since { at } => [
-                format!("since {at}"),
-                format!("{at}부터"),
-                format!("{at}から"),
-                format!("从 {at} 起"),
-            ],
-            Self::Idle { since: Some(at) } => [
-                format!("finished or idle since {at}"),
-                format!("끝났거나 쉬는 중이에요 ({at}부터)"),
-                format!("{at}から終了または待機中"),
-                format!("从 {at} 起已完成或空闲"),
-            ],
-            Self::Idle { since: None } => same([
-                "finished or idle",
-                "끝났거나 쉬는 중이에요",
-                "終了または待機中",
-                "已完成或空闲",
-            ]),
-            Self::MoreProjects { count } => [
-                format!("{count} more {}", of(count, "project", "projects")),
-                format!("프로젝트 {count}개 더"),
-                format!("ほか{count}件のプロジェクト"),
-                format!("另外 {count} 个项目"),
-            ],
             Self::AnswerThere { count } => [
                 format!("Answer in {}", of(count, ITS_PLACE, THEIR_PLACES)),
                 "세션이 열린 터미널이나 앱에서 답해 주세요".into(),
                 "セッションを開いているターミナルかアプリで答えてください".into(),
                 "请在运行会话的终端或应用中回答".into(),
-            ],
-            Self::SeeThere { count } => [
-                format!(
-                    "Check {} in {}",
-                    of(count, "it", "them"),
-                    of(count, ITS_PLACE, THEIR_PLACES)
-                ),
-                "세션이 열린 터미널이나 앱에서 확인해 주세요".into(),
-                "セッションを開いているターミナルかアプリで確認してください".into(),
-                "请在运行会话的终端或应用中查看".into(),
             ],
             Self::InBackground { count } => [
                 format!(
@@ -413,10 +219,10 @@ impl Phrase<'_> {
                 "没有打开的文件夹",
             ]),
             Self::Stays => same([
-                "Atlas stays here when you close its window, and shows when a session needs you. Quit it from this menu, or choose otherwise in Settings › General.",
-                "창을 닫아도 Atlas는 여기 남아 내 차례를 알려 줘요. 끝내려면 이 메뉴에서 종료를 누르세요. 설정 › 일반에서 바꿀 수 있어요.",
-                "ウィンドウを閉じてもAtlasはここに残り、確認待ちをお知らせします。終了するにはこのメニューから選んでください。設定 › 一般で変更できます。",
-                "关闭窗口后，Atlas 会留在这里，并在有会话等你决定时告诉你。要退出，请使用此菜单；也可以在 设置 › 通用 中更改。",
+                "Atlas stays here when you close its window, and shows when a session needs you. To quit it, click the compass, then Quit. Settings › General changes this.",
+                "창을 닫아도 Atlas는 여기 남아 내 차례를 알려 줘요. 끝내려면 나침반을 누르고 종료를 누르세요. 설정 › 일반에서 바꿀 수 있어요.",
+                "ウィンドウを閉じてもAtlasはここに残り、確認待ちをお知らせします。終了するには、コンパスをクリックして「終了」を押してください。設定 › 一般で変更できます。",
+                "关闭窗口后，Atlas 会留在这里，并在有会话等你决定时告诉你。要退出，请点按指南针，再按“退出”；也可以在 设置 › 通用 中更改。",
             ]),
             Self::OpensWithMac => same([
                 "Atlas now opens here when you log in to this Mac, with no window, so you see when an agent needs you. Turn it off in Settings › General.",
@@ -425,16 +231,10 @@ impl Phrase<'_> {
                 "以后登录这台 Mac 时，Atlas 会在这里打开，不显示窗口，并在智能体等你决定时告诉你。可在 设置 › 通用 中关闭。",
             ]),
             Self::EndsWhenDone => same([
-                "Atlas quits once no agent in it works or needs you. To keep it open, open its window or use this menu.",
-                "Atlas에서 일하거나 답을 기다리는 에이전트가 없으면 종료돼요. 계속 켜 두려면 창을 열거나 이 메뉴에서 취소하세요.",
-                "Atlasで作業中や確認待ちのエージェントがなくなると終了します。開いたままにするには、ウィンドウを開くか、このメニューで取り消してください。",
-                "Atlas 中没有智能体在工作或等你决定时就会退出。要让它继续运行，请打开窗口或使用此菜单取消。",
-            ]),
-            Self::StayAfterAll => same([
-                "Quits when agents finish. Cancel",
-                "에이전트가 끝나면 종료돼요. 취소",
-                "エージェントが終わったら終了します。取り消す",
-                "智能体完成后退出。取消",
+                "Atlas quits once no agent in it works or needs you. To keep it open, open its window, or click the compass, then Cancel.",
+                "Atlas에서 일하거나 답을 기다리는 에이전트가 없으면 종료돼요. 계속 켜 두려면 창을 열거나, 나침반을 누르고 취소를 누르세요.",
+                "Atlasで作業中や確認待ちのエージェントがなくなると終了します。開いたままにするには、ウィンドウを開くか、コンパスをクリックして「取り消す」を押してください。",
+                "Atlas 中没有智能体在工作或等你决定时就会退出。要让它继续运行，请打开窗口，或点按指南针，再按“取消”。",
             ]),
             Self::GoesOn(kept) => goes_on(kept),
             Self::SpokenQuiet => same([

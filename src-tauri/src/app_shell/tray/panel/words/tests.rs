@@ -1,0 +1,61 @@
+use super::*;
+
+const EVERY: [Language; 4] = [
+    Language::English,
+    Language::Korean,
+    Language::Japanese,
+    Language::Chinese,
+];
+
+#[test]
+fn a_length_is_told_in_its_largest_part_and_never_as_one_day() {
+    let of = |minutes: i64| Length::of_ms(minutes * 60_000);
+    assert_eq!(Length::of_ms(59_999), None);
+    assert_eq!(Length::of_ms(-1), None, "a clock that was set back");
+    assert_eq!(of(1), Some(Length::Minutes(1)));
+    assert_eq!(of(59), Some(Length::Minutes(59)));
+    assert_eq!(of(60), Some(Length::Hours(1)));
+    assert_eq!(of(47 * 60 + 59), Some(Length::Hours(47)));
+    assert_eq!(of(48 * 60), Some(Length::Days(2)));
+}
+
+#[test]
+fn a_length_a_time_and_a_count_stand_in_every_language() {
+    let length = Length::Minutes(12);
+    for language in EVERY {
+        for said in [
+            Said::Waits(Wish::Leave, Some(length)),
+            Said::Waits(Wish::Answer, Some(length)),
+            Said::WaitsOutsideGit(Wish::Leave, Some(length)),
+            Said::WasWaiting(Wish::Leave, "15:12"),
+            Said::WasWaiting(Wish::Answer, "15:12"),
+            Said::Failed(Some(length)),
+            Said::LastRead("15:12"),
+            Said::Works(12),
+            Said::Idle(12),
+            Said::And("shop", 12),
+            Said::Age(length),
+        ] {
+            assert!(said.in_(language).contains("12"), "{said:?} {language:?}");
+        }
+        let and = Said::And("shop, atlas", 1).in_(language);
+        assert!(and.starts_with("shop, atlas"), "{and}");
+    }
+}
+
+#[test]
+fn leave_and_an_answer_are_told_apart() {
+    for language in EVERY {
+        for said in [
+            |wish| Said::Waits(wish, None),
+            |wish| Said::Waits(wish, Some(Length::Hours(3))),
+            |wish| Said::WaitsOutsideGit(wish, None),
+            |wish| Said::WasWaiting(wish, "15:12"),
+        ] {
+            assert_ne!(
+                said(Wish::Leave).in_(language),
+                said(Wish::Answer).in_(language)
+            );
+        }
+    }
+}
