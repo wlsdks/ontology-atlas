@@ -1,5 +1,6 @@
 import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import { IS_CODEX_IN_TERMINAL } from '@/shared/config/agent/codex-in-terminal';
+import { AGENT_PROGRAMS } from '@/shared/contract/agent-programs';
 import { labelAsItRuns } from '@/shared/lib/agent-activity/agent-display-name';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
@@ -69,8 +70,10 @@ export function signedInFirst<T extends Pick<AcpRuntimeStatus, 'state'>>(runtime
  */
 export function beforeAsked<T extends Pick<AcpRuntimeStatus, 'id' | 'state' | 'cliPath'>>(runtimes: readonly T[]): T[] {
   return runtimes.map((runtime) =>
-    IS_CLAUDE_IN_TERMINAL && runtime.id === 'claude-acp' && runtime.state === 'login-unknown' && runtime.cliPath ? { ...runtime, state: 'ready' } : runtime);
+    IS_CLAUDE_IN_TERMINAL && runtime.id === CLAUDE && runtime.state === 'login-unknown' && runtime.cliPath ? { ...runtime, state: 'ready' } : runtime);
 }
+
+const CLAUDE = AGENT_PROGRAMS.find(({ command }) => command === 'claude')!.id;
 
 /** One `claude auth status` launch measured 88 MB; answers are reused this long. */
 const LOGIN_CHECK_REUSE_MS = 60_000;
@@ -91,7 +94,7 @@ export async function detectAcpRuntimes(
   const detect = async (probeLogin: boolean) => {
     const runtimes = namedAsItRuns(await invoke<AcpRuntimeStatus[]>('acp_detect_runtimes', { probeLogin }));
     return agentsOfTheTerminal(runtimes, {
-      asks: probeLogin, isAfresh: options?.force === true, inTerminal: { 'claude-acp': IS_CLAUDE_IN_TERMINAL, 'codex-acp': IS_CODEX_IN_TERMINAL },
+      asks: probeLogin, isAfresh: options?.force === true, inTerminal: { claude: IS_CLAUDE_IN_TERMINAL, codex: IS_CODEX_IN_TERMINAL },
     });
   };
   if (!options?.probeLogin) return detect(false);
