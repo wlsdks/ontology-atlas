@@ -11,6 +11,8 @@ mod request;
 mod runner;
 mod steps;
 
+#[cfg(test)]
+pub(crate) use desk::STANDS_FOR;
 pub(crate) use desk::{Hand, HookDesk, HookDoor, OfWhat};
 pub(crate) use drawn_line::Look;
 pub(crate) use steps::Offers;

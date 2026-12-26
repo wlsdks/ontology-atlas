@@ -4,7 +4,7 @@
 # docs/research/2026-12-25-chat-over-the-real-claude-code.md. It calls nobody.
 #
 # A test writes words into $HOME/does, and reads in $HOME/did what a key did.
-use strict; use utf8; use JSON::PP; use IPC::Open2; use Encode; use Time::HiRes qw(sleep);
+use strict; use utf8; use JSON::PP; use IPC::Open2; use Encode; use Time::HiRes qw(sleep clock_gettime CLOCK_MONOTONIC);
 $| = 1; binmode(STDOUT, ":utf8");
 if ("@ARGV" =~ /--version/) { print "2.1.358 (Claude Code)\n"; exit 0 }
 my ($settings) = map { /^--settings=(.*)/s ? $1 : () } @ARGV;
@@ -87,7 +87,11 @@ while (1) {
         sleep 0.2 if $slow;
         $text = substr($text, 3) if $cuts;
         $line .= length $text > 800 || @lines > 3 ? "[Pasted text #$pastes +" . @lines . " lines]" : $text;
-        if ($opens) { draw(); sleep 0.025; $shows = "menu" }
+        if ($opens) {
+          my $before = clock_gettime(CLOCK_MONOTONIC);
+          draw(); sleep 0.025; $shows = "menu"; draw();
+          did(sprintf "a menu within %d us", 1 + 1e6 * (clock_gettime(CLOCK_MONOTONIC) - $before));
+        }
       } else { did("dropped a paste") }
     }
     elsif ($held =~ /^\e\[200~/) { last }

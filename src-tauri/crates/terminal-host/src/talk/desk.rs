@@ -42,6 +42,8 @@ use faults::IsHeard;
 use limits::Limits;
 pub(crate) use of_what::OfWhat;
 pub(crate) use typing::Hand;
+#[cfg(test)]
+pub(crate) use typing::STANDS_FOR;
 use typing::{LineWatch, Typing};
 
 /// Two hooks that run at once may connect in either order. The time each began at sorts them, once both
