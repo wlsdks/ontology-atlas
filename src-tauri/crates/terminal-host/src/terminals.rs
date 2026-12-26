@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use agent_talk::Order;
+use agent_talk::{Order, TurnLimit};
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::{KernelProcesses, Unlisted};
 use uuid::Uuid;
@@ -22,7 +22,7 @@ use crate::hand_over::{HandedOver, clear_left};
 use crate::pseudo_terminal::{AtlasSide, Start, start};
 use crate::ruled_line::ruled_line;
 use crate::sending::{NotTyped, OwnMessage, Sent};
-use crate::talk::{Hand, HookDesk, HookDoor, Look, OfWhat};
+use crate::talk::{Hand, HookDesk, HookDoor, Look, OfWhat, Offers};
 use crate::work_folder::WorkFolder;
 use crate::{
     Agent, Arrived, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State,
@@ -224,7 +224,7 @@ impl Terminals {
                         atlas_server: None,
                         first_message: start.message().map(str::to_owned),
                         begins: None,
-                        lets_go: None,
+                        offers: Offers::AreLeftOut,
                     };
                     |folder: &Path| self.hook_desk()?.open(folder, of, talk)
                 }),
@@ -358,6 +358,12 @@ impl Terminals {
             terminal.is_some_and(|one| one.hand().drawn().look() == Look::EmptyLine)
         };
         hooks.send(message, &terminal.hand(), Box::new(is_clear))
+    }
+
+    /// Holds the terminal's Claude Code to `limit`, for all it does from here on. Says whether it does.
+    pub fn hold(&self, id: &str, limit: TurnLimit) -> bool {
+        let terminal = self.find(id).ok();
+        terminal.is_some_and(|one| one.hooks().is_some_and(|hooks| hooks.hold(limit)))
     }
 
     /// Has the terminal's Claude Code stop its turn, by one Escape.

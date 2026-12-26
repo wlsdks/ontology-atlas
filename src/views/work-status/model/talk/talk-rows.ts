@@ -105,7 +105,7 @@ type AnswerBody = Extract<LineBody, { kind: 'answer' }>;
 
 /** Of a plan answered in the terminal, the step it was asked for tells the answer: it goes through only with a yes. */
 function planBecame(answer: AnswerGiven, step: StepState | undefined): 'planAllowed' | 'planKept' | 'asked' {
-  if (answer.kind === 'allowed' || step === 'done') return 'planAllowed';
+  if (answer.kind === 'allowed' || answer.kind === 'allowed-as-offered' || step === 'done') return 'planAllowed';
   return answer.kind === 'refused' || step === 'refused' ? 'planKept' : 'asked';
 }
 
@@ -119,7 +119,7 @@ function answerRows(id: string, { asked, answer, step }: AnswerBody, stateOf: Re
     return answer.kind === 'refused' ? [plan, ...said(answer.reason)] : [plan];
   }
   switch (answer.kind) {
-    case 'allowed': return [];
+    case 'allowed': case 'allowed-as-offered': return [];
     case 'chose': return asked.kind === 'choice' ? [{ kind: 'picks', id, picks: picksOf(asked.questions, answer.picked) }] : [];
     case 'refused': return [{ kind: 'record', id, said: 'refused', about, isBackInTerminal: false }, ...said(answer.reason)];
     case 'elsewhere': return [{ kind: 'record', id, said: 'asked', about, isBackInTerminal: true }];

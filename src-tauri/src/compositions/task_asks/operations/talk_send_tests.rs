@@ -32,7 +32,8 @@ fn a_message_goes_to_the_agent_of_its_terminal_once_and_the_log_says_no_word_of_
     assert_eq!(standing(&desk)["stands"], "no-turn", "{}", standing(&desk));
     let id = Uuid::new_v4().to_string();
     let give = |id: &str, text: &str| {
-        let input = json!({ "terminal": desk.terminal(), "id": id, "text": text });
+        let input =
+            json!({ "terminal": desk.terminal(), "id": id, "text": text, "limit": "follows" });
         act(&acts, "talk_send", &input)
     };
     let sent = give(&id, "s3cret WORKS").unwrap();
@@ -65,7 +66,7 @@ fn each_refusal_has_a_name_in_the_answer_and_in_the_log() {
     let desk = Desk::with_a_line();
     let acts = desk.acts();
     let send = |terminal: &str, id: &str, text: &str| {
-        let input = json!({ "terminal": terminal, "id": id, "text": text });
+        let input = json!({ "terminal": terminal, "id": id, "text": text, "limit": "follows" });
         act(&acts, "talk_send", &input).map(|ended| one(&ended))
     };
     let (terminal, id) = (desk.terminal(), Uuid::new_v4().to_string());
@@ -95,7 +96,7 @@ fn a_full_disk_holds_no_stop_back_and_sends_no_message() {
     let terminal = desk.terminal();
     let give = |text: &str| {
         let id = Uuid::new_v4().to_string();
-        let input = json!({ "terminal": terminal, "id": id, "text": text });
+        let input = json!({ "terminal": terminal, "id": id, "text": text, "limit": "follows" });
         act(&acts, "talk_send", &input).map(|ended| one(&ended))
     };
     assert!(give("WORKS").is_ok());

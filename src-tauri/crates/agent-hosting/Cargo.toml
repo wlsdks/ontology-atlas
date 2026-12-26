@@ -22,7 +22,6 @@ test-hooks = ["machine-calls/test-hooks"]
 [dependencies]
 act-door = { path = "../act-door" }
 actor-kit = { path = "../actor-kit" }
-agent-programs = { path = "../agent-programs" }
 agent-setup = { path = "../agent-setup" }
 atlas-contract = { path = "../atlas-contract" }
 command-pool = { path = "../command-pool" }
@@ -32,6 +31,7 @@ git-calls = { path = "../git-calls" }
 granted-vault = { path = "../granted-vault" }
 machine-calls = { path = "../machine-calls" }
 machine-facts = { path = "../machine-facts" }
+name-match = { path = "../name-match" }
 turn-judge = { path = "../turn-judge" }
 workarounds = { path = "../workarounds" }
 log = "0.4"

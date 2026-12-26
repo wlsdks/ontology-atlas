@@ -12,6 +12,7 @@ fn request(tool: &str, input: &Value) -> AnswerForm {
     AnswerForm {
         what: Arc::new(wanted(tool, &input, &place).unwrap()),
         input,
+        offered: Vec::new(),
     }
 }
 
@@ -77,6 +78,23 @@ fn leave_is_given_as_asked_and_a_refusal_carries_the_reason_whole() {
     );
     assert_eq!(refused(" \n")["message"], NO_REASON);
     assert!(request.line(&picked(&[&["Red"]])).is_none());
+}
+
+#[test]
+fn what_claude_code_offered_goes_back_to_it_as_it_came() {
+    let mut request = request(
+        "Edit",
+        &json!({ "file_path": "/work/a", "new_string": "b" }),
+    );
+    let accepts = json!({ "type": "setMode", "mode": "acceptEdits", "destination": "session" });
+    request.offered = vec![json!({ "type": "addRules" }), accepts.clone()];
+    let with = |offer| request.line(&let_go(Leave::AsOffered { offer }));
+    let told: Value = serde_json::from_str(&with(1).unwrap()).unwrap();
+    assert_eq!(
+        told["hookSpecificOutput"]["decision"],
+        json!({ "behavior": "allow", "updatedPermissions": [accepts] })
+    );
+    assert!(with(2).is_none());
 }
 
 #[test]

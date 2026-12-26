@@ -2,13 +2,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
+use agent_talk::TurnLimit;
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
 use terminal_host::{Refusal, RuledStart, Size};
 use uuid::Uuid;
 
-use crate::compositions::task_asks::panel_run::{Prepared, check, kind_of, prepare};
+use crate::compositions::task_asks::panel_run::{check, kind_of, name_of_atlas_server, prepare};
 use crate::compositions::task_asks::panels::PanelTalk;
 use crate::compositions::task_asks::reads::Reads;
 use crate::compositions::task_asks::talks::{OfPanel, Whose};
@@ -43,6 +44,10 @@ pub(crate) struct TalkOpenInput {
     pub(crate) run: TalkRun,
     conversation: TalkConversation,
     pub(crate) message: Text<LONGEST_TEXT>,
+    /// What `message` lets the agent do. With a limit it is sent once the agent is heard, or not at all.
+    pub(crate) limit: TurnLimit,
+    /// What the conversation lets it do at most, whoever writes, until `talk_hold` says otherwise.
+    pub(crate) limit_of_talk: TurnLimit,
     /// Beside what the agent is told of itself. Atlas adds the name its server has.
     pub(crate) instructions: Option<Text<LONGEST_INSTRUCTIONS>>,
     pub(crate) atlas_server: AtlasServerFor,
@@ -61,9 +66,9 @@ pub(crate) enum TalkProgram {
 
 #[wire(input)]
 pub(crate) enum TalkRun {
-    /// It asks before each tool that writes, runs or is of a server.
-    Asks {},
-    /// The same in the worktree of a fix, with its commands in the program's own sandbox.
+    /// With every tool, rule and server the person's own agent has there, and those named here.
+    InTheFolder {},
+    /// The same in the worktree of a fix, where its file tools write nowhere else.
     OnAFix { fix: Text<LONGEST_ID> },
     /// It has no tool at all.
     WithoutTools {},
@@ -127,9 +132,15 @@ pub(crate) enum ConnectorValueIs {
 #[wire(input)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TalkMode {
+    /// The one the person's settings name, or the agent's own where they name none. A conversation that goes on
+    /// is in the one it was in.
+    ThePersons,
     Asks,
+    AcceptsEdits,
     /// It plans first, and changes nothing until the plan is allowed.
     Plans,
+    /// The agent decides itself what is safe, and asks seldom.
+    Auto,
 }
 
 /// The conversation is read as that of any terminal, with no task.
@@ -137,7 +148,7 @@ pub(crate) enum TalkMode {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TalkOpened {
     terminal: String,
-    /// The name of Atlas's server in this run, which no other run has. `None` where it was handed none.
+    /// The name of Atlas's server in this conversation, which no other has. `None` where it was handed none.
     atlas_server: Option<String>,
 }
 
@@ -267,7 +278,7 @@ impl Performs<TalkOpen> for Reads {
     fn look(&self, target: &TalkOpenTarget) -> Result<TalkOpenSeen, TalkOpenFailure> {
         let asked = &target.asked;
         check(asked)?;
-        let folder = self.app.ground(asked)?.place.folder().to_path_buf();
+        let folder = self.app.ground(asked)?.folder;
         if let Some((talk, _)) = self.panels.find(target.id) {
             return Ok(TalkOpenSeen {
                 folder,
@@ -294,9 +305,12 @@ impl Performs<TalkOpen> for Reads {
     fn recorded(target: &TalkOpenTarget, _: &TalkOpenSeen) -> Record {
         let connectors = target.asked.connectors.as_slice().iter();
         let names: Vec<&str> = connectors.map(|one| one.name.as_str()).collect();
-        Whose::Panel
-            .recorded()
-            .name("connectors", &names.join(", "))
+        let record = Whose::Panel.recorded();
+        let record = record.name("connectors", &names.join(", "));
+        match target.asked.limit.max(target.asked.limit_of_talk) {
+            TurnLimit::Follows => record,
+            limit => record.name("limit", limit.word()),
+        }
     }
 
     fn perform(
@@ -342,7 +356,10 @@ impl Reads {
             Some(talk) => RuledStart::GoesOn(named(talk)?),
         };
         // All that can be refused is, before the agent that runs is ended.
-        let Prepared { mut run, place } = prepare(&self.app, asked, start)?;
+        let name = earlier
+            .as_ref()
+            .map_or_else(name_of_atlas_server, |talk| talk.atlas_server.clone());
+        let mut run = prepare(&self.app, asked, start, &name)?;
         let before = earlier.as_ref().and_then(|talk| talk.terminal());
         if let (Some(talk), Some(terminal)) = (&earlier, &before) {
             let mut tries = 0..TRIES_TO_END;
@@ -354,8 +371,9 @@ impl Reads {
         }
         let talk = earlier.unwrap_or_else(|| {
             let run = kind_of(&asked.run);
-            Arc::new(PanelTalk::new(*id, folder.to_path_buf(), run))
+            Arc::new(PanelTalk::new(*id, folder.to_path_buf(), run, name))
         });
+        talk.is_held_to(asked.limit_of_talk);
         let atlas_server = run.atlas_server.clone();
         let hears = Arc::new(OfPanel {
             talks: Arc::clone(&self.talks),
@@ -364,8 +382,6 @@ impl Reads {
                 Arc::new(move |terminal, ended| work.end_unless_in_use(terminal, ended))
             },
             talk: Arc::clone(&talk),
-            place,
-            atlas_server: atlas_server.clone(),
         });
         let opened = self.work.open_for_a_panel(folder, UNSEEN, run, hears);
         let terminal = opened.map_err(|why| {

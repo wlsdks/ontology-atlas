@@ -5,6 +5,7 @@ mod desk;
 mod drawn_line;
 mod drawn_screen;
 mod hook;
+mod offers;
 mod report;
 mod request;
 mod runner;
@@ -12,3 +13,4 @@ mod steps;
 
 pub(crate) use desk::{Hand, HookDesk, HookDoor, OfWhat};
 pub(crate) use drawn_line::Look;
+pub(crate) use steps::Offers;

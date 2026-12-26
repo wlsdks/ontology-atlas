@@ -1,4 +1,4 @@
-import type { AgentRequestVerdictInput, HostedVerdict, KeptAllow, RequestInSession } from '@/shared/contract/acp';
+import type { AgentRequestVerdictInput, HostedVerdict, KeptAllow } from '@/shared/contract/acp';
 
 import { atlasToolMode } from '../../src/features/acp-session/model/permissions/atlas-tool-policy';
 import { invokeOf, type OperationFakes } from './fake-operations';
@@ -8,16 +8,13 @@ export type PlacedFiles = 'in-vault' | 'hidden-in-vault' | 'code-folder' | 'fix-
 
 const LOOKS = ['read', 'search'];
 
-/** A request of a chat, beside what is asked of every request. */
-export type AskedInSession = RequestInSession & Omit<AgentRequestVerdictInput, 'request'>;
-
 /**
  * Answers `agent_request_verdict` where no app runs. It lets through what a screen's test sends as an
  * ordinary read or write, and holds a removal past the fifth as the rule does. Which requests the rule holds,
  * that number included, is tested in Rust (`src-tauri/crates/turn-judge`); a test about another held
  * one says so with `writeRule.answer`.
  */
-export function letsOrdinaryRequestsThrough(asked: AskedInSession): HostedVerdict {
+export function letsOrdinaryRequestsThrough(asked: AgentRequestVerdictInput): HostedVerdict {
   const prefix = `mcp__${asked.atlasServer}__`;
   const { placed } = writeRule;
   const { file_path: path, rootPath } = JSON.parse(asked.arguments) as { file_path?: string; rootPath?: string };
@@ -45,8 +42,8 @@ export const HOLDS = (): HostedVerdict => ({ kind: 'asks' });
 export const writeRule = {
   placed: 'in-vault' as PlacedFiles,
   /** Null is a query that fails: a folder no longer listed, a request Rust could not read, no answer in time. */
-  answer: letsOrdinaryRequestsThrough as (asked: AskedInSession) => HostedVerdict | null | Promise<HostedVerdict | null>,
-  asked: [] as AskedInSession[],
+  answer: letsOrdinaryRequestsThrough as (asked: AgentRequestVerdictInput) => HostedVerdict | null | Promise<HostedVerdict | null>,
+  asked: [] as AgentRequestVerdictInput[],
   /** What Rust finds in the files where a program keeps an allow given for good; null is a query that fails. */
   keptAllow: 'none' as KeptAllow | null | Promise<KeptAllow>,
   reset() {
@@ -59,9 +56,7 @@ export const writeRule = {
 
 /** The queries as Rust answers them, for `invokeOf` or `fakeOperations`. */
 export const writeRuleFakes: OperationFakes = {
-  agent_request_verdict: async ({ request, ...ofEvery }) => {
-    if (request.kind !== 'in-session') return HOLDS();
-    const asked = { ...request.request, ...ofEvery };
+  agent_request_verdict: async (asked) => {
     writeRule.asked.push(asked);
     return (await writeRule.answer(asked)) ?? { refused: { code: 'vault-root-not-granted', class: 'not-allowed', retry: { kind: 'never' } } };
   },

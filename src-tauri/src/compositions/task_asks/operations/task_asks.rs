@@ -2,7 +2,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 
 use act_door::{Attached, Opens};
-use agent_talk::{GivenArguments, ItemKey, Wanted};
+use agent_talk::{ItemKey, Wanted};
 use atlas_contract::{Moment, Operation, Stream, wire};
 use turn_engine::{Hears, OpenAsk, TalkStanding, TalkView};
 use uuid::Uuid;
@@ -34,11 +34,6 @@ pub(crate) struct TaskAsk {
     asked_at: Option<Moment>,
     /// The whole path of the folder the agent works in, where that is not in the task's folder.
     elsewhere: Option<String>,
-    /// As the agent names it.
-    tool: String,
-    /// Whether that is of the server that Atlas gave this very run.
-    is_atlas: bool,
-    arguments: Arc<GivenArguments>,
     what: Arc<Wanted>,
 }
 
@@ -97,9 +92,6 @@ impl TaskAsk {
             terminal: AskingTerminal::of(terminal),
             asked_at: ask.asked_at,
             elsewhere: ask.elsewhere.clone(),
-            tool: ask.tool.clone(),
-            is_atlas: ask.is_atlas,
-            arguments: Arc::clone(&ask.arguments),
             what: Arc::clone(&ask.what),
         }
     }

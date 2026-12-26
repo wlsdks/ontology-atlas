@@ -177,7 +177,7 @@ it("tells of a request in its row before Claude Code's own list does", () => {
   const asked = (...asks: TaskAsk[]) => act(() => rust.reader!.onSnapshot({ asks, standings: [] }));
   drawList([taskRow(finished)]);
   expect(glyphs()).toEqual(['done']);
-  asked({ id: 'one', task: startedTask.id, terminal: 't', askedAt: '2026-12-25T10:00:00.000Z', elsewhere: null, tool: 'Bash', isAtlas: false, arguments: { json: '{}', isCut: false }, what: { kind: 'command', command: 'ls', description: null, inBackground: false, limitMs: null, others: [] } });
+  asked({ id: 'one', task: startedTask.id, terminal: 't', askedAt: '2026-12-25T10:00:00.000Z', elsewhere: null, what: { kind: 'command', command: 'ls', description: null, inBackground: false, limitMs: null, others: [] } });
   expect(glyphs()).toEqual(['waits']);
   expect(screen.getByTestId('work-task-state')).toHaveTextContent('It wants to run a command');
   asked();
@@ -186,7 +186,7 @@ it("tells of a request in its row before Claude Code's own list does", () => {
 
 describe('the row of the open task', () => {
   const nowMs = monitorOf().nowMs;
-  const openAsk: OpenAsk = { id: 'a', askedAt: null, answerable: 'here', step: null, helper: null, elsewhere: null, tool: 'AskUserQuestion', isAtlas: false, arguments: { json: '{}', isCut: false }, what: { kind: 'choice', questions: [{ text: 'Which?', takesSeveral: false, options: [] }] } };
+  const openAsk: OpenAsk = { id: 'a', askedAt: null, answerable: 'here', step: null, helper: null, elsewhere: null, tool: 'AskUserQuestion', isAtlas: false, what: { kind: 'choice', questions: [{ text: 'Which?', takesSeveral: false, options: [] }] }, offers: [] };
   const atWork = (): ListRow => ({ ...sessionOf(1, { state: 'working', group: 'working' }), group: 'working' });
   const said = () => [rows()[0]!.querySelector('[data-glyph]')!.getAttribute('data-glyph'), screen.getAllByTestId('work-task-state')[0]!.textContent];
 

@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use agent_talk::{
-    AnsweredAt, AnsweredBy, Answers, AskedQuestion, Brief, Does, Ended, GivenArguments, LastWords,
-    Leave, LineCount, Order, PartPlace, RightToAnswer, Wanted,
+    AnsweredAt, Answers, AskedQuestion, Brief, Does, Ended, LastWords, Lasts, Leave, LineCount,
+    Order, PartPlace, RightToAnswer, Wanted,
 };
 use atlas_contract::Count;
 
@@ -96,7 +96,8 @@ fn shown(body: &LineBody) -> String {
         },
         LineBody::Step { step, state, .. } => format!("step: {} {state:?}", step.tool),
         LineBody::Answer { answer, .. } => match answer {
-            AnswerGiven::Allowed { .. } => "allowed".into(),
+            AnswerGiven::Allowed => "allowed".into(),
+            AnswerGiven::AllowedAsOffered { .. } => "allowed as offered".into(),
             AnswerGiven::Refused { reason, .. } => format!("refused: {reason}"),
             AnswerGiven::Chose { picked, .. } => format!("chose: {picked:?}"),
             AnswerGiven::Elsewhere => "answered elsewhere".into(),
@@ -175,11 +176,8 @@ fn asks(id: &str) -> Said {
         elsewhere: None,
         tool: "ExitPlanMode".into(),
         is_atlas: false,
-        arguments: Arc::new(GivenArguments {
-            json: "{}".into(),
-            is_cut: false,
-        }),
         what: Arc::new(Wanted::Plan { plan: "1.".into() }),
+        offers: Vec::new(),
         brief: Brief::Plan { plan: "1.".into() },
     })
 }
@@ -357,27 +355,16 @@ fn an_answer_is_taken_once_and_stays_where_it_was_asked() {
     scene.hear(asks("a1"));
     assert_eq!(scene.stands(), TalkStanding::Asks);
     let wrong = Leave::Choice { picked: vec![] };
-    let refused = scene
-        .talk
-        .let_go("a1", wrong, AnsweredBy::Person, Noted)
-        .err();
+    let refused = scene.talk.let_go("a1", wrong, Noted).err();
     assert_eq!(refused, Some(NotAnswered::DoesNotFit));
-    let order = scene
-        .talk
-        .let_go("a1", Leave::Once, AnsweredBy::Person, Noted);
+    let order = scene.talk.let_go("a1", Leave::Once, Noted);
     let Ok(Order::LetGo { right, .. }) = order else {
         panic!("the leave was not taken");
     };
     assert_eq!(right.ask().as_str(), "a1");
-    let again = scene
-        .talk
-        .let_go("a1", Leave::Once, AnsweredBy::Person, Noted)
-        .err();
+    let again = scene.talk.let_go("a1", Leave::Once, Noted).err();
     assert_eq!(again, Some(NotAnswered::NotWaiting));
-    let refusal = scene
-        .talk
-        .refuse::<Noted>("a1", "no".into(), AnsweredBy::Person)
-        .err();
+    let refusal = scene.talk.refuse::<Noted>("a1", "no".into()).err();
     assert_eq!(refusal, Some(NotAnswered::NotWaiting));
     scene.read_on();
     assert_eq!(scene.stands(), TalkStanding::Works);
@@ -393,9 +380,7 @@ fn a_question_answered_elsewhere_never_says_how() {
     let mut scene = scene();
     scene.turn("t1");
     scene.hear(asks("a1"));
-    let sent = scene
-        .talk
-        .refuse::<Noted>("a1", "no".into(), AnsweredBy::Person);
+    let sent = scene.talk.refuse::<Noted>("a1", "no".into());
     assert!(sent.is_ok());
     scene.hear(over("a1", AskEnd::Elsewhere));
     scene.hear(asks("a2"));
@@ -403,9 +388,7 @@ fn a_question_answered_elsewhere_never_says_how() {
     assert_eq!(scene.lines(), ["answered elsewhere", "answered elsewhere"]);
     scene.turn("t2");
     scene.hear(asks("a3"));
-    let sent = scene
-        .talk
-        .refuse::<Noted>("a3", "no".into(), AnsweredBy::Person);
+    let sent = scene.talk.refuse::<Noted>("a3", "no".into());
     assert!(sent.is_ok());
     scene.hear(over("a3", AskEnd::Unknown));
     assert_eq!(
@@ -426,10 +409,7 @@ fn a_question_that_only_the_agents_place_can_answer_takes_none_here() {
         ..ask
     }));
     assert_eq!(scene.stands(), TalkStanding::AsksElsewhere);
-    let answer = scene
-        .talk
-        .let_go("a1", Leave::Once, AnsweredBy::Person, Noted)
-        .err();
+    let answer = scene.talk.let_go("a1", Leave::Once, Noted).err();
     assert_eq!(answer, Some(NotAnswered::NotWaiting));
 }
 
@@ -487,16 +467,13 @@ fn a_choice_takes_a_pick_for_each_question() {
         brief: Brief::Choice { questions },
         ..ask
     }));
-    let once = scene
-        .talk
-        .let_go("a1", Leave::Once, AnsweredBy::Person, Noted)
-        .err();
+    let once = scene.talk.let_go("a1", Leave::Once, Noted).err();
     assert_eq!(once, Some(NotAnswered::DoesNotFit));
     let picked = vec![vec!["Red".to_owned()]];
     assert!(
         scene
             .talk
-            .let_go("a1", Leave::Choice { picked }, AnsweredBy::Person, Noted)
+            .let_go("a1", Leave::Choice { picked }, Noted)
             .is_ok()
     );
     scene.hear(over("a1", AskEnd::Answered));
@@ -621,12 +598,7 @@ fn a_refusal_that_lost_to_the_agents_own_place_does_not_stand() {
             StepState::Runs,
         ));
         scene.hear(asks("a1"));
-        assert!(
-            scene
-                .talk
-                .refuse::<Noted>("a1", "no".into(), AnsweredBy::Person)
-                .is_ok()
-        );
+        assert!(scene.talk.refuse::<Noted>("a1", "no".into()).is_ok());
         scene.hear(over("a1", AskEnd::Answered));
         scene.hear(step("t1", "s1", None, StepState::Refused));
         assert_eq!(scene.lines(), ["step: Edit Refused", "refused: no"]);
@@ -723,35 +695,113 @@ fn an_agent_that_is_heard_no_more_asks_nothing_here_and_is_not_said_to_work_or_t
     assert_eq!(view.stands, TalkStanding::Unknown);
 }
 
-fn let_go(ask: &str) -> Said {
-    let brief = Brief::Plan { plan: "1.".into() };
-    let (ask, step) = (key(ask), None);
-    Said::LetGoByRule { ask, step, brief }
+/// A question about a write, beside which the agent offers to ask less.
+fn asks_to_write(id: &str) -> Said {
+    let Said::Asks(ask) = asks(id) else {
+        unreachable!("it asks")
+    };
+    Said::Asks(Ask {
+        what: Arc::new(Wanted::Write {
+            file: "a.md".into(),
+            text: String::new(),
+            others: Vec::new(),
+        }),
+        offers: vec![accepts_edits()],
+        ..ask
+    })
+}
+
+fn accepts_edits() -> Offer {
+    Offer::Mode {
+        mode: "acceptEdits".into(),
+        lasts: Lasts::ThisSession,
+    }
 }
 
 #[test]
-fn what_a_rule_let_go_stands_as_an_answer_of_the_rule_and_was_never_asked() {
+fn a_leave_given_with_an_offer_says_which_and_none_that_was_not_made_is_taken() {
     let mut scene = scene();
     scene.turn("t1");
-    scene.hear(let_go("a1"));
-    scene.hear(let_go("a1"));
-    let view = scene.talk.view();
-    assert!(view.asks.is_empty());
-    assert_eq!(view.stands, TalkStanding::Works);
-    let [line] = &view.lines[..] else {
+    scene.hear(asks_to_write("a1"));
+    let with = |offer| Leave::AsOffered { offer };
+    let other = scene.talk.let_go("a1", with(1), Noted).err();
+    assert_eq!(other, Some(NotAnswered::DoesNotFit));
+    assert!(scene.talk.let_go("a1", with(0), Noted).is_ok());
+    scene.hear(over("a1", AskEnd::Answered));
+    let is_said = scene.talk.view().lines.iter().any(|line| {
+        let offer = accepts_edits();
+        matches!(&line.body, LineBody::Answer { answer, .. } if *answer == AnswerGiven::AllowedAsOffered { offer })
+    });
+    assert!(is_said);
+}
+
+#[test]
+fn a_step_says_why_atlas_held_it_back_and_what_does_not_fit_in_what_it_wrote() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(step(
+        "t1",
+        "s1",
+        Some(change("Write", "a.md", None)),
+        StepState::Runs,
+    ));
+    let bytes = scene.talk.rows.bytes();
+    let why = WhyHeldBack::ReadsOnly;
+    let of = key("s1");
+    scene.hear(Said::HeldBack { step: of, why });
+    let note = WriteNote {
+        place: "organization/people/kim".into(),
+        code: "quote-not-found".into(),
+        detail: "no such words".into(),
+    };
+    let notes = vec![note.clone()];
+    let of = key("s1");
+    scene.hear(Said::Noted { step: of, notes });
+    scene.read_on();
+    let [line] = &scene.reader.lines[..] else {
         panic!("one line")
     };
-    assert_eq!(line.turn, Some(key("t1")));
-    let by_rule = |body: &LineBody| match body {
-        LineBody::Answer { answer, .. } => {
-            *answer
-                == AnswerGiven::Allowed {
-                    by: AnsweredBy::Rule,
-                }
-        }
-        _ => false,
+    let LineBody::Step {
+        held_back, notes, ..
+    } = &line.body
+    else {
+        panic!("a step")
     };
-    assert!(by_rule(&line.body));
+    assert_eq!(
+        (held_back.as_ref(), &notes[..]),
+        (Some(&WhyHeldBack::ReadsOnly), &[note.clone()][..])
+    );
+    assert_eq!(scene.talk.rows.bytes(), bytes + note.bytes());
+}
+
+#[test]
+fn a_turn_says_whether_it_can_be_undone_and_keeps_it_past_its_end() {
+    let mut scene = scene();
+    scene.turn("t1");
+    let undo = TurnUndo::Ready { turn: "7".into() };
+    scene.hear(Said::Undo {
+        turn: key("t1"),
+        undo: undo.clone(),
+    });
+    scene.hear(rests("t1", "Done."));
+    scene.turn("t2");
+    let turns = &scene.talk.view().turns;
+    let undone: Vec<_> = turns.iter().map(|turn| turn.undo.clone()).collect();
+    assert_eq!(undone, [Some(undo), None]);
+}
+
+#[test]
+fn an_agent_that_tells_nothing_is_said_so_until_it_tells_something() {
+    let mut scene = Scene {
+        talk: Talk::new(can()),
+        reader: Talk::new(can()).view().clone(),
+        ..scene()
+    };
+    scene.hear(Said::TellsNothing);
+    assert_eq!(scene.talk.view().hears, Hears::Nothing);
+    scene.turn("t1");
+    scene.hear(Said::TellsNothing);
+    assert_eq!(scene.talk.view().hears, Hears::Yes);
 }
 
 #[test]

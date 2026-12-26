@@ -12,9 +12,9 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
-use granted_vault::asked_paths::{
-    comparable_name, is_hidden_or_control, may_reach_another_computer, ordinary_name,
-    resolve_for_comparison, secret_word_in_file_name,
+use super::placement::{
+    comparable_name, may_reach_another_computer, ordinary_name, resolve_for_comparison,
+    secret_word_in_file_name,
 };
 use workarounds::fix_worktree::{
     FixStarts, WORKTREE_GONE, check_worktree, common_dir, located, verified_admin,
@@ -107,14 +107,24 @@ pub(super) fn agent_start_where(
     }
     match runtime_id {
         "claude-acp" => {
-            let closed = git_folders(folders, common);
+            let mut closed: Vec<PathBuf> =
+                folders.iter().map(|folder| folder.join(".git")).collect();
+            closed.push(common.to_path_buf());
             Some(FixAgentStart {
                 env: Vec::new(),
                 session_meta: Some(json!({ "claudeCode": { "options": {
                     "settingSources": [],
                     "settings": {
                         "permissions": agent_setup::isolation::isolated_claude_permissions(),
-                        "sandbox": agent_programs::claude_run::sandbox(&closed),
+                        "sandbox": {
+                            "enabled": true,
+                            "failIfUnavailable": true,
+                            "autoAllowBashIfSandboxed": true,
+                            "allowUnsandboxedCommands": false,
+                            "excludedCommands": [],
+                            "network": { "allowedDomains": [], "strictAllowlist": true },
+                            "filesystem": { "allowWrite": [], "denyWrite": closed },
+                        },
                     },
                 } } })),
                 mode: "default".to_string(),
@@ -173,35 +183,48 @@ pub(crate) fn begin(
     fix_id: String,
     cwd: &str,
 ) -> Result<(PathBuf, FixSession), String> {
-    let (mut fix, folders, common) = found(app, fix_id, cwd)?;
-    fix.agent = agent_start(runtime_id, &folders, &common);
-    Ok((fix.folder.clone(), fix))
+    let mut fix = without_a_folder(app, fix_id)?;
+    let starts = app.state::<FixStarts>();
+    let folder = fix_session_folder(&fix, &starts, cwd)?;
+    fix.folder.clone_from(&folder);
+    let places = fix.places(&starts)?;
+    let common = common_dir(&places.checkout)?;
+    fix.agent = agent_start(runtime_id, &places.folders, &common);
+    Ok((folder, fix))
 }
 
-/// The fix whose folder is `cwd`, the folders it has, and the `.git` of the repository it was made from.
-pub(super) fn found<R: Runtime>(
-    app: &AppHandle<R>,
-    fix_id: String,
-    cwd: &str,
-) -> Result<(FixSession, Vec<PathBuf>, PathBuf), String> {
-    let mut fix = FixSession {
+fn without_a_folder<R: Runtime>(app: &AppHandle<R>, fix_id: String) -> Result<FixSession, String> {
+    Ok(FixSession {
         fix_id,
         fixes_root: workarounds::fix_worktree::fixes_root(app)?,
         ended: Arc::default(),
         folder: PathBuf::new(),
         agent: None,
-    };
-    let starts = app.state::<FixStarts>();
-    fix.folder = fix_session_folder(&fix, &starts, cwd)?;
-    let places = fix.places(&starts)?;
-    let common = common_dir(&places.checkout)?;
-    Ok((fix, places.folders, common))
+    })
 }
 
-/// Those an agent of the fix may write nothing in.
-pub(super) fn git_folders(folders: &[PathBuf], common: &Path) -> Vec<PathBuf> {
-    let own = folders.iter().map(|folder| folder.join(".git"));
-    own.chain([common.to_path_buf()]).collect()
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoFolderOfFix {
+    Gone,
+    /// The fix does not have the folder, or the person took back what it was made from.
+    NotItsFolder,
+}
+
+/// `folder` as an agent of the fix may be started in it.
+pub fn folder_of_fix<R: Runtime>(
+    app: &AppHandle<R>,
+    fix_id: &str,
+    folder: &str,
+) -> Result<PathBuf, NoFolderOfFix> {
+    let fix = without_a_folder(app, fix_id.to_owned());
+    let found = fix.and_then(|fix| fix_session_folder(&fix, &app.state::<FixStarts>(), folder));
+    found.map_err(|why| {
+        if why == WORKTREE_GONE {
+            NoFolderOfFix::Gone
+        } else {
+            NoFolderOfFix::NotItsFolder
+        }
+    })
 }
 
 impl FixSession {
@@ -270,7 +293,7 @@ pub(crate) fn inside_fix_roots(roots: &[PathBuf], file_path: Option<&str>) -> bo
     let Some(text) = file_path else {
         return false;
     };
-    if text != text.trim() || text.chars().any(is_hidden_or_control) {
+    if text != text.trim() || text.chars().any(super::placement::is_hidden_or_control) {
         return false;
     }
     let raw = Path::new(text);

@@ -117,6 +117,8 @@ pub(super) struct Request {
     pub(super) tool_input: Map<String, Value>,
     /// The folder Claude Code works in.
     pub(super) cwd: Option<String>,
+    #[serde(default)]
+    pub(super) permission_suggestions: Option<Value>,
     #[serde(flatten)]
     pub(super) by: By,
 }

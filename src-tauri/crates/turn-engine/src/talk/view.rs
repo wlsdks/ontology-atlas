@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use agent_talk::{
-    AnsweredBy, Brief, Ended, GivenArguments, HelperAgent, ItemKey, Step, StepState, Wanted,
-    WhyNotBegun, WhyNotEntered, Written,
+    Brief, Ended, HelperAgent, ItemKey, Offer, Step, StepState, TurnUndo, Wanted, WhyHeldBack,
+    WhyNotBegun, WhyNotEntered, WriteNote, Written,
 };
 use atlas_contract::{Count, Moment, wire};
 
@@ -86,6 +86,9 @@ pub enum StopState {
 pub enum Hears {
     NotYet,
     Yes,
+    /// The agent runs and tells nothing, as where its hooks are switched off. Nothing here can be undone then,
+    /// what the person wrote is not guarded, and a message with a limit is not sent.
+    Nothing,
     /// The agent told something in a form Atlas does not know, so more may be missing.
     Unreadable,
     /// Atlas gave up hearing it. It may go on in its terminal, and what it asks waits there.
@@ -123,6 +126,8 @@ pub struct TalkTurn {
     pub removed: Count,
     /// How many of those steps do not say how many lines.
     pub uncounted: Count,
+    /// `None` until it is known, and where nothing of it is copied, as in a fix.
+    pub undo: Option<TurnUndo>,
 }
 
 #[wire(output)]
@@ -156,6 +161,10 @@ pub enum LineBody {
         started_at: Option<Moment>,
         ended_at: Option<Moment>,
         returned: Returned,
+        /// Of one that is refused, where Atlas did it and not the person.
+        held_back: Option<WhyHeldBack>,
+        /// What does not fit in the page that it writes. To be said once it is done.
+        notes: Vec<WriteNote>,
     },
     /// A question that is over, where it was asked.
     Answer {
@@ -185,17 +194,18 @@ pub enum HowHeard {
 
 #[wire(output)]
 #[derive(Clone, PartialEq, Eq)]
+/// What the person answered: nobody else answers here.
 pub enum AnswerGiven {
-    Allowed {
-        by: AnsweredBy,
+    Allowed,
+    /// And the agent asks less from then on.
+    AllowedAsOffered {
+        offer: Offer,
     },
     Refused {
         reason: String,
-        by: AnsweredBy,
     },
     Chose {
         picked: Vec<Vec<String>>,
-        by: AnsweredBy,
     },
     /// Where the agent itself asks. Which answer is not known.
     Elsewhere,
@@ -229,8 +239,9 @@ pub struct OpenAsk {
     pub tool: String,
     /// Whether that is of the server that Atlas gave this very run.
     pub is_atlas: bool,
-    pub arguments: Arc<GivenArguments>,
     pub what: Arc<Wanted>,
+    /// What the agent offers beside it. The answer may take one, by its place.
+    pub offers: Vec<Offer>,
 }
 
 #[wire(output)]
@@ -265,6 +276,11 @@ pub enum TalkChange {
         started_at: Option<Moment>,
         ended_at: Option<Moment>,
         returned: Returned,
+    },
+    StepJudged {
+        id: ItemKey,
+        held_back: Option<WhyHeldBack>,
+        notes: Vec<WriteNote>,
     },
     /// The first `many` of all lines are held no more, the earlier ones first.
     LetGo {
@@ -361,6 +377,18 @@ impl TalkView {
                 }) = self.body(&id)
                 {
                     (*state, *started_at, *ended_at, *returned) = (now, from, at, gave);
+                }
+            }
+            TalkChange::StepJudged {
+                id,
+                held_back: why,
+                notes: found,
+            } => {
+                if let Some(LineBody::Step {
+                    held_back, notes, ..
+                }) = self.body(&id)
+                {
+                    (*held_back, *notes) = (why, found);
                 }
             }
             TalkChange::LetGo { many } => {
@@ -489,16 +517,21 @@ impl TalkLine {
                 };
                 text.len() + behind
             }
-            LineBody::Step { step, .. } => step.bytes(),
+            LineBody::Step {
+                step,
+                held_back,
+                notes,
+                ..
+            } => {
+                let notes = notes.iter().map(WriteNote::bytes).sum::<usize>();
+                step.bytes() + held_back.as_ref().map_or(0, WhyHeldBack::bytes) + notes
+            }
             LineBody::Answer { asked, answer, .. } => {
                 let said = match answer {
-                    AnswerGiven::Refused { reason, .. } => reason.len(),
-                    AnswerGiven::Chose { picked, .. } => {
-                        picked.iter().flatten().map(String::len).sum()
-                    }
-                    AnswerGiven::Allowed { .. } | AnswerGiven::Elsewhere | AnswerGiven::Unknown => {
-                        0
-                    }
+                    AnswerGiven::Refused { reason } => reason.len(),
+                    AnswerGiven::AllowedAsOffered { offer } => offer.bytes(),
+                    AnswerGiven::Chose { picked } => picked.iter().flatten().map(String::len).sum(),
+                    AnswerGiven::Allowed | AnswerGiven::Elsewhere | AnswerGiven::Unknown => 0,
                 };
                 said + asked.bytes()
             }

@@ -10,7 +10,6 @@ use turn_engine::{Hears, LineBody, TalkStanding, TalkView};
 use uuid::Uuid;
 
 use super::*;
-use crate::acp::session::hosted_agents::AsksOfTalks as _;
 use crate::compositions::task_asks::tests::panel::{PanelDesk, TOKEN};
 use crate::compositions::task_asks::tests::{act, asked_of, one, until};
 use crate::vault::EnforcedScope;
@@ -106,7 +105,7 @@ fn a_token_is_in_the_servers_file_alone_and_goes_with_the_run() {
     );
     assert_eq!(servers["web"]["headers"]["Authorization"], TOKEN);
     let name = told["atlasServer"].as_str().unwrap();
-    assert!(name.starts_with("atlas-vault-") && name.len() == "atlas-vault-".len() + 12);
+    assert!(name.starts_with("atlas-vault-") && name.len() == "atlas-vault-".len() + 20);
     assert_eq!(
         servers[name]["env"],
         json!({ "OATLAS_VAULT": desk.vault() })
@@ -308,13 +307,6 @@ fn two_panels_hear_their_own_agent_alone() {
     assert_eq!(desk.view(&one, persons_words), ["of the first"]);
     assert_eq!(desk.view(&two, persons_words), ["of the second"]);
     assert!(desk.view(&one, |view| view.asks.is_empty()));
-    let ask = desk.view(&two, |view| view.asks[0].id.clone());
-    let asked_of = |terminal: &Value| {
-        desk.reads
-            .talks
-            .asked(terminal.as_str().unwrap(), ask.as_str())
-    };
-    assert!(asked_of(&one).is_none() && asked_of(&two).is_some());
 }
 
 #[test]
@@ -326,7 +318,7 @@ fn an_agent_with_nothing_to_do_ends_and_the_next_message_goes_on_with_it() {
     desk.waits("to be told", &before, |view| {
         view.stands == TalkStanding::Ended
     });
-    let sent = json!({ "terminal": before, "id": Uuid::new_v4().to_string(), "text": "late" });
+    let sent = json!({ "terminal": before, "id": Uuid::new_v4().to_string(), "text": "late", "limit": "follows" });
     let sent = act(&desk.acts(), "talk_send", &sent).unwrap();
     assert_eq!(one(&sent), "talk-send-agent-gone");
 
@@ -431,6 +423,31 @@ fn a_conversation_goes_on_only_where_it_was_and_as_what_it_was() {
 }
 
 #[test]
+fn the_tools_of_atlas_keep_their_name_as_a_conversation_goes_on_and_no_two_share_one() {
+    let desk = PanelDesk::new();
+    let with_atlas = |mut asked: Value| {
+        asked["atlasServer"] = json!({ "kind": "the-folder", "sourceRoot": null });
+        let told = desk.opens(&asked).unwrap();
+        desk.waits("an answer", &told["terminal"], is_answered);
+        (asked, told["atlasServer"].clone())
+    };
+    let (first, name) = with_atlas(desk.new_talk());
+    let (_, later) = with_atlas(desk.going_on(&first));
+    let (_, other) = with_atlas(desk.new_talk());
+    assert_eq!(name, later);
+    assert_ne!(name, other);
+}
+
+#[test]
+fn a_mode_that_nobody_picked_is_not_named() {
+    let desk = PanelDesk::new();
+    let mut asked = desk.new_talk();
+    asked["mode"] = json!("the-persons");
+    desk.opens(&asked).unwrap();
+    assert_eq!(after(&desk.seen(0), "--permission-mode"), None);
+}
+
+#[test]
 fn a_program_that_does_not_resume_says_so_and_begins_nothing_new() {
     let desk = PanelDesk::new();
     let first = desk.new_talk();
@@ -454,7 +471,7 @@ fn a_program_that_does_not_resume_says_so_and_begins_nothing_new() {
 }
 
 #[test]
-fn a_run_without_tools_has_none_and_a_lookup_of_another_is_answered_where_the_agent_stands() {
+fn a_run_without_tools_has_none() {
     let desk = PanelDesk::new();
     let mut quiet = desk.new_talk();
     quiet["run"] = json!({ "kind": "without-tools" });
@@ -468,22 +485,6 @@ fn a_run_without_tools_has_none_and_a_lookup_of_another_is_answered_where_the_ag
             .unwrap()
             .contains(&json!("*"))
     );
-
-    let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
-    let in_folder = |command: &str, folder: &Path| {
-        let mut asked = asks_for(command);
-        asked["cwd"] = json!(folder);
-        asked
-    };
-    desk.reports(1, &[in_folder("ls", &desk.vault())]);
-    let answer: Value = serde_json::from_str(&desk.told(1, "answer-0")).unwrap();
-    assert_eq!(
-        answer["hookSpecificOutput"]["decision"]["behavior"],
-        "allow"
-    );
-    // The person let it move elsewhere, where the same words read what nobody opened.
-    desk.reports(1, &[in_folder("ls", &desk.vault().with_file_name("other"))]);
-    desk.waits("a question", &terminal, |view| view.asks.len() == 1);
 }
 
 #[test]

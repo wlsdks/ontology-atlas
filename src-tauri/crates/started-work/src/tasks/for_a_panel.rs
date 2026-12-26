@@ -5,6 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use agent_talk::TurnLimit;
 use confined_files::epoch_milliseconds;
 use terminal_host::{HearsTalk, Opening, Program, Refusal, RuledRun, Size};
 
@@ -33,6 +34,11 @@ impl StartedWork {
             status_line: self.status_line(place, opened_at),
             talk: Some(talk),
         })
+    }
+
+    /// Holds the agent of the terminal to `limit` from here on. Says whether it does.
+    pub fn hold(&self, terminal: &str, limit: TurnLimit) -> bool {
+        self.host.hold(terminal, limit)
     }
 
     /// Ends all that runs in the terminal and waits for it, for a few seconds. Says whether nothing is left.

@@ -25,7 +25,7 @@ const grid = { rowHeight: 18, rows: 40, cursorRow: 5, lastRow: 5 };
 const terminal = { grid: () => grid, onGrid: () => () => {}, focus } as unknown as OpenTerminal;
 const send = vi.fn<(ask: string, answer: GivenAnswer) => Promise<Sending>>();
 
-const command = (id: string, given = 'ls'): TaskAsk => ({ id, task: 'task', terminal: 't', askedAt: '2026-12-25T10:00:00.000Z', elsewhere: null, tool: 'Bash', isAtlas: false, arguments: { json: '{}', isCut: false }, what: { kind: 'command', command: given, description: null, inBackground: false, limitMs: null, others: [] } });
+const command = (id: string, given = 'ls'): TaskAsk => ({ id, task: 'task', terminal: 't', askedAt: '2026-12-25T10:00:00.000Z', elsewhere: null, what: { kind: 'command', command: given, description: null, inBackground: false, limitMs: null, others: [] } });
 
 function Stage({ goesOn = false, isFileOpen = false, onShift }: { goesOn?: boolean; isFileOpen?: boolean; onShift?: (px: number) => void }) {
   const titleRef = useRef<HTMLHeadingElement>(null);

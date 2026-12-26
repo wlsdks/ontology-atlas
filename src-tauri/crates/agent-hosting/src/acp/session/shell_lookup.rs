@@ -6,12 +6,9 @@ use confined_files::composed_name;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 
-use super::{
+use super::placement::{
     is_hidden_or_control, ordinary_name, resolve_for_comparison, secret_word_in_file_name,
 };
-
-mod claude_code;
-mod git_forms;
 
 /// Longer commands are scripts, not a look around.
 const COMMAND_MAX_CHARS: usize = 2_000;
@@ -214,60 +211,39 @@ const HARMLESS_REDIRECTS: &[&str] = &["2>/dev/null", "2>&1"];
 
 struct Word {
     text: String,
-    quotes: Quotes,
+    /// Whether any of it stood in quotes, where `2>&1` is a name and no redirection.
+    quoted: bool,
     /// A `*`, `?` or `[` outside quotes, which the shell expands against the folder.
     expands: bool,
     /// Starts with `~` outside quotes, which the shell turns into the home folder.
     home: bool,
-    /// A `>` outside quotes.
-    redirects: bool,
 }
 
-/// In quotes `2>&1` is a name and no redirection.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Quotes {
-    None,
-    Somewhere,
-}
-
-/// Which commands pass.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PlainCommands {
-    /// Those that cannot start another program, whatever the person's settings say.
-    ThatNeverStartAnother,
-    /// Beside them those that Claude Code runs without a question where nobody told it to ask
-    /// (<https://code.claude.com/docs/en/permissions#read-only-commands>), as far as they are told apart
-    /// here. Its forms of Git may start what the person's own Git settings name, as they do in any
-    /// terminal of theirs.
-    ThatClaudeCodeRunsUnasked,
-}
-
-/// `roots` are the absolute folders the agent may read; `base` is the folder the command runs in.
-pub fn is_read_only_lookup(
-    roots: &[&Path],
+/// `code_root` and `vault_root` are the absolute roots the session may read; `base` is the folder
+/// the command runs in.
+pub(crate) fn is_read_only_lookup(
+    code_root: &Path,
+    vault_root: &Path,
     base: &Path,
     command: &str,
-    passes: PlainCommands,
 ) -> bool {
     if command.chars().count() > COMMAND_MAX_CHARS
-        || command
-            .chars()
-            .any(|c| is_hidden_or_control(c) || is_unsplit_space(c))
-        || (passes == PlainCommands::ThatNeverStartAnother && command.contains(['$', '`', '\\']))
+        || command.chars().any(|c| {
+            is_hidden_or_control(c) || is_unsplit_space(c) || matches!(c, '$' | '`' | '\\')
+        })
     {
         return false;
     }
-    let roots: Option<Vec<PathBuf>> = roots
-        .iter()
-        .map(|root| resolve_for_comparison(root))
-        .collect();
-    let Some(roots) = roots else {
+    let (Some(code), Some(vault)) = (
+        resolve_for_comparison(code_root),
+        resolve_for_comparison(vault_root),
+    ) else {
         return false;
     };
-    if roots.is_empty()
-        || !roots
-            .iter()
-            .all(|root| root.is_absolute() && root.parent().is_some())
+    let roots = [code, vault];
+    if !roots
+        .iter()
+        .all(|root| root.is_absolute() && root.parent().is_some())
     {
         return false;
     }
@@ -277,37 +253,7 @@ pub fn is_read_only_lookup(
     let Some(stages) = split_stages(command) else {
         return false;
     };
-    let runs_git = |stage: &Vec<Word>| stage.first().is_some_and(|name| name.text == "git");
-    if stages.iter().any(runs_git) && !is_the_agent_s_own_repository(&roots, base) {
-        return false;
-    }
-    match passes {
-        PlainCommands::ThatNeverStartAnother => {
-            let holds_no_redirect =
-                |stage: &Vec<Word>| stage.iter().all(|word| !word.text.contains('>'));
-            stages
-                .iter()
-                .all(|stage| holds_no_redirect(stage) && stage_reads(&roots, base, stage))
-        }
-        PlainCommands::ThatClaudeCodeRunsUnasked => claude_code::all_read(&roots, base, &stages),
-    }
-}
-
-/// Whether the repository Git finds from `base` lies in a folder the agent was given, whole, and its files name
-/// nothing that a read would start.
-fn is_the_agent_s_own_repository(roots: &[PathBuf], base: &Path) -> bool {
-    let Some(base) = resolve_for_comparison(base) else {
-        return false;
-    };
-    let holds_one = |folder: &&Path| {
-        [".git", "HEAD"]
-            .iter()
-            .any(|name| std::fs::symlink_metadata(folder.join(name)).is_ok())
-    };
-    let nearest = base.ancestors().find(holds_one);
-    nearest.is_some_and(|folder| {
-        roots.iter().any(|root| root == folder) && hardened_git::only_reads_here(folder)
-    })
+    !stages.is_empty() && stages.iter().all(|stage| stage_reads(&roots, base, stage))
 }
 
 /// A space that no shell ends a word at, so that `a\u{A0}b` names one file.
@@ -331,21 +277,15 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
         if let Some(open) = quote {
             if c == open {
                 quote = None;
-                continue;
+            } else {
+                current.get_or_insert_with(empty_word).text.push(c);
             }
-            // Within double quotes the shell still reads these.
-            let is_read = matches!(c, '$' | '`')
-                || c == '\\' && matches!(chars.peek(), Some('$' | '`' | '"' | '\\'));
-            if open == '"' && is_read {
-                return None;
-            }
-            current.get_or_insert_with(empty_word).text.push(c);
             continue;
         }
         match c {
             '\'' | '"' => {
                 quote = Some(c);
-                current.get_or_insert_with(empty_word).quotes = Quotes::Somewhere;
+                current.get_or_insert_with(empty_word).quoted = true;
             }
             ' ' => finish(&mut current, &mut stages),
             '|' | ';' => {
@@ -359,7 +299,7 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
                 if chars.peek() != Some(&'&') {
                     let word = current.get_or_insert_with(empty_word);
                     // `2>&1` keeps its `&`; a lone `&` would run the command in the background.
-                    if word.text != "2>" || !word.redirects {
+                    if word.text != "2>" {
                         return None;
                     }
                     word.text.push(c);
@@ -369,7 +309,7 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
                 finish(&mut current, &mut stages);
                 stages.push(Vec::new());
             }
-            '<' | '(' | ')' | '{' | '}' | '!' | '#' | '$' | '`' | '\\' | '^' => return None,
+            '<' | '(' | ')' | '{' | '}' | '!' | '#' | '^' => return None,
             // zsh puts the whole path of a program in place of `=name`.
             '=' if current.is_none() => return None,
             // Some shells take a home folder within a word too, behind `=` or `:`.
@@ -384,9 +324,6 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
                 if matches!(c, '*' | '?' | '[') {
                     word.expands = true;
                 }
-                if c == '>' {
-                    word.redirects = true;
-                }
                 if c == '~' && word.text.is_empty() {
                     word.home = true;
                 }
@@ -398,22 +335,19 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
         return None;
     }
     finish(&mut current, &mut stages);
-    let is_harmless = |word: &Word| HARMLESS_REDIRECTS.contains(&word.text.as_str());
-    let is_a_name = |word: &Word| word.quotes == Quotes::Somewhere && is_harmless(word);
-    if stages.iter().flatten().any(is_a_name) {
-        return None;
-    }
     let stages: Vec<Vec<Word>> = stages
         .into_iter()
         .map(|stage| {
             stage
                 .into_iter()
-                .filter(|word| !is_harmless(word))
+                .filter(|word| word.quoted || !HARMLESS_REDIRECTS.contains(&word.text.as_str()))
                 .collect::<Vec<Word>>()
         })
         .collect();
     // An operator with nothing on one side (`ls |`, `; ls`) is not a command this reads.
-    if stages.iter().any(Vec::is_empty) || stages.iter().flatten().any(|word| word.redirects) {
+    if stages.iter().any(Vec::is_empty)
+        || stages.iter().flatten().any(|word| word.text.contains('>'))
+    {
         return None;
     }
     Some(stages)
@@ -422,10 +356,9 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
 fn empty_word() -> Word {
     Word {
         text: String::new(),
-        quotes: Quotes::None,
+        quoted: false,
         expands: false,
         home: false,
-        redirects: false,
     }
 }
 

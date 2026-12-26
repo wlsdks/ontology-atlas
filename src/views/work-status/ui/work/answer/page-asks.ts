@@ -6,7 +6,7 @@ import { openStream } from '@/shared/lib/atlas-client/open-stream';
 import { createTaskAsks, type Sending } from '../../../model/work/task-asks';
 
 async function send(...[ask, answer]: Parameters<Parameters<typeof createTaskAsks>[0]['send']>): Promise<Sending> {
-  const pressed = await offerAndPress('task_ask_answer', { ask, answer, answeredBy: 'person' });
+  const pressed = await offerAndPress('task_ask_answer', { ask, answer });
   if (pressed.kind === 'unknown') return 'unknown';
   const became = pressed.kind === 'ok' ? pressed.value[0]! : { kind: 'not-done' as const, failure: pressed.failure };
   if (became.kind !== 'not-done') return became.kind;

@@ -35,6 +35,10 @@ export function taken(view: TalkView, change: TalkChange): TalkView {
       const { state, startedAt, endedAt, returned } = change;
       return withBody(view, change.id, (body) => (body.kind === 'step' ? { ...body, state, startedAt, endedAt, returned } : body));
     }
+    case 'step-judged': {
+      const { heldBack, notes } = change;
+      return withBody(view, change.id, (body) => (body.kind === 'step' ? { ...body, heldBack, notes } : body));
+    }
     case 'let-go': {
       const here = Math.max(0, change.many - view.earlier);
       return { ...view, letGo: view.letGo + change.many, earlier: Math.max(0, view.earlier - change.many), lines: here > 0 ? view.lines.slice(here) : view.lines };
@@ -61,7 +65,7 @@ export function taken(view: TalkView, change: TalkChange): TalkView {
 export function isOfEarlier(view: TalkView, change: TalkChange): boolean {
   switch (change.kind) {
     case 'added': return change.before !== null && placeOf(view.lines, change.before) < 0;
-    case 'grew': case 'step-became': return placeOf(view.lines, change.id) < 0;
+    case 'grew': case 'step-became': case 'step-judged': return placeOf(view.lines, change.id) < 0;
     case 'became': return placeOf(view.lines, change.line.id) < 0;
     case 'let-go': return true;
     default: return false;

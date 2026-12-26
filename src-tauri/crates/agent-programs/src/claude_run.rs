@@ -2,7 +2,7 @@
 //! file goes over the person's own settings, and its lists are added to theirs. By Claude Code's documented
 //! order a refusal comes before a question, and a question before what somebody allowed.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
@@ -34,28 +34,6 @@ pub fn asks_before_it_acts() -> Map<String, Value> {
 /// A run without a tool. It is started without them as well.
 pub fn has_no_tool() -> Map<String, Value> {
     settings(&[], &["*".to_owned()])
-}
-
-/// A run whose commands go without a question in Claude Code's own sandbox ([`sandbox`]). It holds only
-/// where no settings file of the person's or the repository's adds to it.
-pub fn runs_in_its_sandbox(closed: &[PathBuf]) -> Map<String, Value> {
-    let mut settings = asks_before_it_acts();
-    settings.insert("sandbox".into(), sandbox(closed));
-    settings
-}
-
-/// Writes only in the folder the run starts in, never in a folder of `closed`, and reaches no other
-/// computer. It must start, or nothing runs.
-pub fn sandbox(closed: &[PathBuf]) -> Value {
-    json!({
-        "enabled": true,
-        "failIfUnavailable": true,
-        "autoAllowBashIfSandboxed": true,
-        "allowUnsandboxedCommands": false,
-        "excludedCommands": [],
-        "network": { "allowedDomains": [], "strictAllowlist": true },
-        "filesystem": { "allowWrite": [], "denyWrite": closed },
-    })
 }
 
 fn settings(ask: &[&str], deny: &[String]) -> Map<String, Value> {

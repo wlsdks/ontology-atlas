@@ -159,7 +159,7 @@ pub(crate) const INDEX_LIMIT: u64 = 256 * 1024 * 1024;
 const POINTER_LIMIT: u64 = 64 * 1024;
 
 /// The path a one-line file holds after `prefix`, read from `folder`.
-pub(crate) fn pointed_path(file: &Path, prefix: &str, folder: &Path) -> Option<PathBuf> {
+fn pointed_path(file: &Path, prefix: &str, folder: &Path) -> Option<PathBuf> {
     let text = read_whole(file, POINTER_LIMIT)?;
     let text = text.strip_prefix(prefix.as_bytes())?;
     // `git` drops every line end here, and reads no further than a zero.

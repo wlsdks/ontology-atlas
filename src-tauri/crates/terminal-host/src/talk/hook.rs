@@ -8,6 +8,8 @@ use serde_json::{Map, Value, json};
 pub(super) const SOCKET: &str = "talk";
 /// The times of the reports that did not reach Atlas, one a line.
 pub(super) const NOT_HEARD: &str = "not-heard";
+/// Is there while a tool may be held back.
+pub(super) const LIMIT: &str = "limit";
 /// It speaks to a socket itself, so a report starts one program.
 pub(super) const SHELL: &str = "/bin/zsh";
 

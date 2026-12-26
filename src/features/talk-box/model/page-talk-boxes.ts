@@ -4,7 +4,7 @@ import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { createTalkBoxes, type SendBecame, type StopBecame } from './talk-boxes';
 
 async function send(message: { terminal: string; id: string; text: string }): Promise<SendBecame> {
-  const pressed = await offerAndPress('talk_send', message);
+  const pressed = await offerAndPress('talk_send', { ...message, limit: 'follows' });
   if (pressed.kind === 'unknown') return pressed;
   if (pressed.kind === 'failed') return { kind: 'refused', code: pressed.failure.code };
   const became = pressed.value[0]!;

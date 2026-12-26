@@ -117,18 +117,6 @@ fn a_run_asks_before_each_tool_that_acts_and_no_mode_takes_that_away() {
 }
 
 #[test]
-fn a_run_in_the_sandbox_asks_for_what_the_sandbox_does_not_hold() {
-    let closed = [PathBuf::from("/shop/.git")];
-    let settings = Value::Object(runs_in_its_sandbox(&closed));
-    let sandbox = &settings["sandbox"];
-    assert_eq!(sandbox["filesystem"]["denyWrite"], json!(["/shop/.git"]));
-    assert_eq!(sandbox["allowUnsandboxedCommands"], false);
-    assert_eq!(sandbox["failIfUnavailable"], true);
-    let asked = Value::Object(asks_before_it_acts());
-    assert_eq!(settings["permissions"], asked["permissions"]);
-}
-
-#[test]
 fn a_run_without_tools_refuses_every_one() {
     let settings = Value::Object(has_no_tool());
     assert_eq!(settings["permissions"]["deny"], json!(["*"]));

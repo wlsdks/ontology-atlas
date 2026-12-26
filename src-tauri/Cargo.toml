@@ -312,6 +312,7 @@ atlas-contract = { path = "crates/atlas-contract" }
 machine-calls = { path = "crates/machine-calls" }
 # The conversation of a started task, which the page draws (`src/compositions/task_asks`).
 turn-engine = { path = "crates/turn-engine" }
+agent-programs = { path = "crates/agent-programs" }
 agent-talk = { path = "crates/agent-talk" }
 # The one owner of which processes run, for everything that shows them.
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate

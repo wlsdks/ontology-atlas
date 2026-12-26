@@ -4,13 +4,14 @@
 use std::path::Path;
 use std::time::Instant;
 
-use agent_talk::{AnsweredBy, Answers, Can, Leave, Order};
+use agent_talk::{Answers, Can, Leave, Order};
 use serde_json::{Value, json};
 use turn_engine::{
     AnswerGiven, HowHeard, LineBody, Talk, TalkChange, TalkLine, TalkStanding, TalkView,
 };
 
 use super::*;
+use crate::talk::steps::Offers;
 use crate::work_folder::WorkFolder;
 use Happens::{Allows, Hook, Types};
 
@@ -22,6 +23,7 @@ fn of_run() -> OfRun {
         folder: WorkFolder::of(Path::new(FOLDER)),
         atlas_server: Some(ATLAS.to_owned()),
         begins: None,
+        offers: Offers::AreLeftOut,
     }
 }
 
@@ -173,9 +175,7 @@ impl Scene {
                 let Some(ask) = asks.map(|ask| ask.id.as_str().to_owned()) else {
                     return;
                 };
-                if let Ok(Order::LetGo { right, .. }) =
-                    self.talk.let_go(&ask, Leave::Once, AnsweredBy::Person, ())
-                {
+                if let Ok(Order::LetGo { right, .. }) = self.talk.let_go(&ask, Leave::Once, ()) {
                     self.runner.answered(at, right.ask(), Reply::LetGo);
                 }
             }
@@ -232,7 +232,7 @@ fn row(line: &TalkLine) -> String {
         },
         LineBody::Step { step, state, .. } => format!("step: {} {state:?}", step.tool),
         LineBody::Answer { answer, .. } => match answer {
-            AnswerGiven::Allowed { .. } => "answer: allowed".into(),
+            AnswerGiven::Allowed => "answer: allowed".into(),
             AnswerGiven::Elsewhere => "answer: in the terminal".into(),
             _ => "answer: another".into(),
         },
@@ -407,9 +407,7 @@ fn a_question_names_the_one_step_it_is_for() {
 fn a_refusal_here_ends_its_step_and_an_escape_stops_it() {
     let mut scene = Scene::play(&in_order()[..6]);
     let ask = scene.talk.view().asks[0].id.as_str().to_owned();
-    let refused = scene
-        .talk
-        .refuse::<()>(&ask, "No".into(), AnsweredBy::Person);
+    let refused = scene.talk.refuse::<()>(&ask, "No".into());
     assert!(refused.is_ok());
     scene
         .runner
@@ -602,7 +600,7 @@ fn questions_past_the_limit_are_told_without_what_they_ask() {
     }
     let asks = &scene.talk.view().asks;
     let bytes: usize = asks.iter().map(|ask| ask.what.bytes()).sum();
-    assert_eq!(asks.len(), 4);
+    assert_eq!(asks.len(), 5);
     assert!(bytes <= ASKED_BYTES, "{bytes}");
 }
 
@@ -631,22 +629,6 @@ fn a_tool_is_atlas_s_by_the_name_of_this_run_and_not_by_one_a_file_can_take() {
         });
         assert_eq!(steps.next(), Some(is_atlas), "{server}");
     }
-}
-
-#[test]
-fn a_judge_gets_the_arguments_as_they_were_given_or_is_told_that_they_are_cut() {
-    let given = |content: &str| {
-        let write = json!({ "content": content, "file_path": "/work/lamps/a", "extra": [1, null] });
-        let mut scene = Scene::play(&in_order()[..3]);
-        scene.happens(3, &Happens::Hook(asks("Write", &write)));
-        let arguments = Arc::clone(&scene.talk.view().asks[0].arguments);
-        (write, arguments)
-    };
-    let (write, whole) = given("한");
-    assert!(!whole.is_cut);
-    assert_eq!(serde_json::from_str::<Value>(&whole.json).unwrap(), write);
-    let (_, cut) = given(&"한".repeat(JUDGED_BYTES / 3));
-    assert!(cut.is_cut && cut.json.len() <= JUDGED_BYTES);
 }
 
 #[test]

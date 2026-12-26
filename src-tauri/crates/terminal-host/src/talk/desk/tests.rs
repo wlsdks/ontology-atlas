@@ -4,12 +4,13 @@ use std::os::fd::OwnedFd;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::{Child, Command, Stdio};
 
-use agent_talk::{AnsweredBy, Answers, Can, Heard, Leave, Said, Wanted};
+use agent_talk::{Answers, Can, Heard, Leave, Said, Wanted};
 use serde_json::json;
 use tempfile::TempDir;
 use turn_engine::{Answerable, LineBody, OpenAsk, Talk};
 
 use super::*;
+use crate::talk::steps::Offers;
 use crate::work_folder::WorkFolder;
 
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -75,16 +76,12 @@ impl Desk {
     }
 
     fn answer(&self, ask: &OpenAsk, leave: Leave) -> Arrived {
-        let order = self
-            .talk()
-            .let_go(ask.id.as_str(), leave, AnsweredBy::Person, ());
+        let order = self.talk().let_go(ask.id.as_str(), leave, ());
         order.map_or(Arrived::NotTaken, |order| self.door().answer(order))
     }
 
     fn refuse(&self, ask: &OpenAsk, reason: &str) -> Arrived {
-        let order = self
-            .talk()
-            .refuse::<()>(ask.id.as_str(), reason.into(), AnsweredBy::Person);
+        let order = self.talk().refuse::<()>(ask.id.as_str(), reason.into());
         order.map_or(Arrived::NotTaken, |order| self.door().answer(order))
     }
 
@@ -113,7 +110,7 @@ fn open(desk: &HookDesk, folder: &Path, talk: &Arc<Mutex<Talk>>) -> HookDoor {
         atlas_server: None,
         first_message: None,
         begins: None,
-        lets_go: None,
+        offers: Offers::AreLeftOut,
     };
     let one = Arc::new(One(Arc::clone(talk)));
     desk.open(folder, of, one).unwrap()
@@ -604,7 +601,7 @@ fn a_fault_at_one_terminal_leaves_every_other_heard() {
         atlas_server: None,
         first_message: None,
         begins: None,
-        lets_go: None,
+        offers: Offers::AreLeftOut,
     };
     let faulty = desk.hooks.open(beside.path(), of, Arc::new(Faults));
     let faulty = faulty.unwrap();
@@ -673,7 +670,7 @@ fn faulting(desk: &Desk, many: usize, faults: fn(&Said) -> bool) -> Faulting {
         atlas_server: None,
         first_message: None,
         begins: None,
-        lets_go: None,
+        offers: Offers::AreLeftOut,
     };
     let talk = Arc::new(FaultsAt {
         talk: One(Arc::clone(&heard.talk)),

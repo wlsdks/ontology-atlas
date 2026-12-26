@@ -10,9 +10,9 @@ mod kept_allows;
 pub(crate) mod placement;
 mod registry;
 mod requests;
-pub mod run_of_talk;
 mod runtime_removal;
 mod send;
+pub(crate) mod shell_lookup;
 mod start;
 mod stream;
 #[cfg(any(test, feature = "test-hooks"))]

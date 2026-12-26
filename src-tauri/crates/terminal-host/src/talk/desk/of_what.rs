@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use crate::ruled_run::{LetsGo, RuledRun, RuledStart};
-use crate::talk::steps::Begins;
+use crate::ruled_run::{RuledRun, RuledStart};
+use crate::talk::steps::{Begins, Offers};
 use crate::work_folder::WorkFolder;
 
 /// Of which run the hooks report.
@@ -15,7 +15,7 @@ pub(crate) struct OfWhat {
     pub(crate) first_message: Option<String>,
     /// Of a [`RuledRun`](crate::RuledRun) alone, whose opener is told where it never began.
     pub(crate) begins: Option<Begins>,
-    pub(crate) lets_go: Option<LetsGo>,
+    pub(crate) offers: Offers,
 }
 
 impl OfWhat {
@@ -29,7 +29,7 @@ impl OfWhat {
                 RuledStart::Anew(_) => Begins::Anew,
                 RuledStart::GoesOn(_) => Begins::GoesOn,
             }),
-            lets_go: run.lets_go.clone(),
+            offers: Offers::ArePassedOn,
         }
     }
 }

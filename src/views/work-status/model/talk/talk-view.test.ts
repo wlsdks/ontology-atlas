@@ -32,6 +32,13 @@ describe('a conversation after a change', () => {
     expect(next.lines[0]!.body).toMatchObject({ state: 'failed', startedAt: momentAt(3), endedAt: momentAt(9), returned: 'kept', step: { command: 'pnpm test' } });
   });
 
+  it('says on a step what Atlas held back or found in it', () => {
+    const heldBack = { kind: 'reads-only' } as const;
+    const notes = [{ place: 'team/a.md', code: 'no-owner', detail: '' }];
+    const next = taken(talkOf({ lines: [lineOf('s', ran('ls', 'runs'))] }), { kind: 'step-judged', id: 's', heldBack, notes });
+    expect(next.lines[0]!.body).toMatchObject({ state: 'runs', heldBack, notes });
+  });
+
   it('lets go of the earlier lines first and then of the first ones here', () => {
     const next = taken(three, { kind: 'let-go', many: 3 });
     expect([next.letGo, next.earlier, ids(next)]).toEqual([3, 0, ['b', 'c']]);

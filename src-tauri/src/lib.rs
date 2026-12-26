@@ -18,6 +18,7 @@ use ::agent_setup::{connectors, detection, install, isolation, launch, runtime};
 use ::confined_files::verbatim;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_hosting::acp;
+use agent_programs::claude_run;
 use atlas_contract::coded_error;
 use connected_code::code_reader;
 use document_recheck::KeptDates;
@@ -175,7 +176,7 @@ fn register_operations<R: tauri::Runtime>(
         compositions::task_asks::panel_run::OfTheApp {
             fix: Box::new({
                 let app = app.clone();
-                move |fix, folder| acp::session::run_of_talk::PlaceOfFix::find(&app, fix, folder)
+                move |fix, folder| acp::session::fix_scope::folder_of_fix(&app, fix, folder)
             }),
             atlas_server: Box::new({
                 let app = app.clone();
@@ -188,7 +189,7 @@ fn register_operations<R: tauri::Runtime>(
     compositions::task_asks::operations::register(catalogue, &reads);
     acp::operations::register(
         catalogue,
-        &acp::session::hosted_agents::HostedAgents::of(app, Arc::clone(&reads.talks) as _),
+        &acp::session::hosted_agents::HostedAgents::of(app),
     );
     workarounds::operations::register(
         catalogue,
@@ -1525,7 +1526,10 @@ mod startup_tests {
              clear_kept_indexes,chosen_projects,})",
             "letOk(cache)=app.path().app_cache_dir(){app.manage(PageIndexes::inside(&cache));}",
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
-             end_all:|app,fix_id|app.state::<AcpSessions>().end_fix(fix_id),})",
+             end_all:|app,fix_id|{\
+             lettalks=app.try_state::<compositions::task_asks::reads::Reads>();\
+             letended=talks.map_or(Ok(()),|talks|talks.end_of_fix(fix_id));\
+             app.state::<AcpSessions>().end_fix(fix_id).and(ended)},})",
             "|folder|{find_repo_root(folder).ok().flatten()});",
             "FileBrowser{open:app_shell::open_folder_in_finder,select:app_shell::select_in_finder,\
              open_as_text:app_shell::open_in_editor::open_as_text,};",

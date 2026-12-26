@@ -307,7 +307,7 @@ pub(crate) fn act(acts: &Catalogue, name: &str, input: &Value) -> Result<Value, 
 pub(crate) fn offer(acts: &Catalogue, ask: &str, answer: &Value) -> Result<Value, &'static str> {
     asked(
         acts,
-        &json!({ "ask": "offer", "input": { "ask": ask, "answer": answer, "answeredBy": "person" } }),
+        &json!({ "ask": "offer", "input": { "ask": ask, "answer": answer } }),
     )
 }
 
@@ -368,7 +368,7 @@ pub(crate) fn ask_answer_scene(door: Door) -> Scene {
     catalogue.act::<TaskAskAnswer>(UntilItArrived(desk.reads.clone(), flips.clone()));
     Scene {
         catalogue,
-        input: json!({ "ask": desk.id_of("one"), "answer": { "kind": "allow-once" }, "answeredBy": "person" }),
+        input: json!({ "ask": desk.id_of("one"), "answer": { "kind": "allow-once" } }),
         flips,
         keeps: Box::new(desk),
     }
@@ -379,7 +379,7 @@ pub(crate) fn talk_send_scene(door: Door) -> Scene {
     let desk = Desk::with_a_line();
     let flips = desk.root.join("home/entered");
     let input = json!({
-        "terminal": desk.terminal(), "id": Uuid::new_v4().to_string(), "text": "one",
+        "terminal": desk.terminal(), "id": Uuid::new_v4().to_string(), "text": "one", "limit": "follows",
     });
     let mut catalogue = CatalogueBuilder::with_door(door);
     catalogue.act::<TalkSend>(UntilItArrived(desk.reads.clone(), flips.clone()));
