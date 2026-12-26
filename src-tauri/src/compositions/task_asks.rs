@@ -5,6 +5,8 @@
 mod found_again;
 #[cfg(all(test, target_os = "macos"))]
 mod found_again_tests;
+#[cfg(target_os = "macos")]
+pub(crate) mod from_menu_bar;
 mod kept_talks;
 pub(crate) mod operations;
 mod panel_judge;

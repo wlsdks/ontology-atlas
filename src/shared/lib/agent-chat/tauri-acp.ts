@@ -1,5 +1,8 @@
+import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import { labelAsItRuns } from '@/shared/lib/agent-activity/agent-display-name';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
+
+import { claudeOfTheTerminal } from './claude-of-the-terminal';
 
 /** The agent programs found on this computer, as Rust (`src-tauri/crates/agent-setup/src/runtime.rs`) tells them. Outside Tauri, null. */
 
@@ -74,7 +77,10 @@ export async function detectAcpRuntimes(
 ): Promise<AcpRuntimeStatus[] | null> {
   const invoke = nativeInvoke();
   if (!invoke) return null;
-  const detect = async (probeLogin: boolean) => namedAsItRuns(await invoke<AcpRuntimeStatus[]>('acp_detect_runtimes', { probeLogin }));
+  const detect = async (probeLogin: boolean) => {
+    const runtimes = namedAsItRuns(await invoke<AcpRuntimeStatus[]>('acp_detect_runtimes', { probeLogin }));
+    return IS_CLAUDE_IN_TERMINAL ? claudeOfTheTerminal(runtimes, { asks: probeLogin, isAfresh: options?.force === true }) : runtimes;
+  };
   if (!options?.probeLogin) return detect(false);
   const now = Date.now();
   if (!options.force && lastLoginCheck && now - lastLoginCheck.startedAt < LOGIN_CHECK_REUSE_MS) {

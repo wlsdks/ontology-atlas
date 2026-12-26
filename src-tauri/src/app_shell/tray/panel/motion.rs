@@ -20,6 +20,7 @@ pub(super) fn lasts(from: &Layout, to: &Layout) -> Option<Duration> {
     let places = |layout: &Layout| -> Vec<_> {
         let under = layout.unfolded.iter().flat_map(|(_, area)| &area.parts);
         let parts = layout.rows.parts.iter().chain(under);
+        let parts = parts.flat_map(|part| std::iter::once(part).chain(&part.parts));
         parts.map(|part| (part.name.clone(), part.frame)).collect()
     };
     if from.height.to_bits() != to.height.to_bits() {
