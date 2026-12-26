@@ -880,6 +880,17 @@ pass the door (S10).
 
 ## Revisions
 
+- 2026-12-26: `confined-files` stays one crate. About 70 crates stand above it, so it looked like the next cut. The
+  last 100 landed changes that touch Rust were replayed over the crate graph with each way of dividing it, by a model
+  that lies within 3 units of the builds really measured.
+  - The best division compiles 4.2 % fewer units in sum and the same 32 at the median; over the 200 changes before
+    those it gains nothing. Had the crate never changed at all, the sum would be 19 % lower.
+  - Thirteen of its modules need one another in a circle, and what changes in it moves from month to month. Dividing
+    it would also make crate-private ways to open a file public.
+  - `atlas-contract`, `machine-calls` and `hardened-git` were counted the same way: none pays for a crate either.
+  - What is left to take: `session-signals` names `confined-files` for one call, and without it the sum falls about
+    1 % in all three windows. Nothing was compiled for these figures.
+  - Falsifier: a division that takes 10 % off the sum of a later 100 changes that it was not fitted to.
 - 2026-12-26: an audit read the package against the code. S16 is built and its switch is on for no program, so
   README, `turn-engine.md`, `concurrency.md`, `processes.md` and `layers.md` now say what runs. Two things were left
   on a slice that is called built: the round files the page still parses (`rounds.json`, `map-check-schedule.json`)
