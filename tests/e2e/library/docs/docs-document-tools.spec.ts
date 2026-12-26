@@ -32,7 +32,7 @@ const saveState = (page: Page) => page.getByTestId("docs-save-state");
 async function typeDraft(page: Page) {
   await page.getByTestId("docs-edit").click();
   await expect(editor(page)).toHaveValue(/Money goes back/);
-  await editor(page).press("Meta+ArrowDown");
+  await editor(page).press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
   await editor(page).pressSequentially("A draft line nobody saved.");
   await expect(saveState(page)).toHaveText("Not saved");
   // The words are kept for the next start a moment after the last key.

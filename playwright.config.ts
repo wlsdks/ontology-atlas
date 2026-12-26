@@ -155,6 +155,15 @@ function webServers() {
   ];
 }
 
+function browserArguments(): string[] {
+  // Without it Chromium on Linux rounds each letter's width to a whole pixel, so text is wider than on a Mac.
+  if (process.platform === 'linux') return ['--font-render-hinting=none'];
+  // Chromium draws WebGL on the processor when headless; on a Mac its graphics chip does the same
+  // drawing for a third less processor time. A CI runner has no such chip to rely on.
+  if (process.platform === 'darwin' && !isCI) return ['--use-angle=metal'];
+  return [];
+}
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60_000,
@@ -196,9 +205,7 @@ export default defineConfig({
      */
     actionTimeout: 15_000,
     headless: true,
-    // Chromium draws WebGL on the processor when headless; on a Mac its graphics chip does the same
-    // drawing for a third less processor time. A CI runner has no such chip to rely on.
-    ...(process.platform === 'darwin' && !isCI ? { launchOptions: { args: ['--use-angle=metal'] } } : {}),
+    launchOptions: { args: browserArguments() },
     trace: isCI ? 'on-first-retry' : 'off',
     video: 'off',
     screenshot: 'off',
