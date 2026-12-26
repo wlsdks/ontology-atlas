@@ -27,6 +27,13 @@ export interface TalkScreens {
   /** Opens or hides the panel, and keeps what kind of press it was for the movement. */
   press: (press: PanelPress) => void;
   takePress: () => PanelPress;
+  /** Whether the talk's panel is drawn, on show or behind a screen; it looks after what is still to be sent. */
+  isSeated: () => boolean;
+  /** Told by the seat as it is drawn; the returned function, as it goes. */
+  seat: () => () => void;
+  /** Whether the talk's own piece of code has come, without which neither its panel nor Moru can be drawn. */
+  isPieceHere: () => boolean;
+  pieceCame: () => void;
   /** What the talk tells of itself, which is nothing until its own piece of code has come. */
   told: () => TalkTold;
   tell: (told: TalkTold) => void;
@@ -54,6 +61,8 @@ export function createTalkScreens(): TalkScreens {
   let openOnArrival = false;
   let pressed: PanelPress = 'cuts';
   let told = NOTHING_TOLD;
+  let seats = 0;
+  let isPieceHere = false;
   const announce = () => listeners.forEach((listener) => listener());
   return {
     subscribe(listener) {
@@ -89,6 +98,19 @@ export function createTalkScreens(): TalkScreens {
       const press = pressed;
       pressed = 'cuts';
       return press;
+    },
+    isSeated: () => seats > 0,
+    seat() {
+      seats += 1;
+      return () => {
+        seats -= 1;
+      };
+    },
+    isPieceHere: () => isPieceHere,
+    pieceCame() {
+      if (isPieceHere) return;
+      isPieceHere = true;
+      announce();
     },
     told: () => told,
     tell(next) {

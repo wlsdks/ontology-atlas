@@ -79,6 +79,26 @@ test('a talk whose code does not come says so, and one press later the first req
   expect(await prompts()).toBe(1);
 });
 
+test('a first map asked for before the talk\'s code is there is given back when the map is left, and not sent on the way back', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/TalkPiece[^/]*\.(?:tsx|js)/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const harness = await openCodeAsItIs(page);
+  await expect(page.getByTestId('topology-vault-agent-toggle'), 'a door to the talk while Moru cannot be drawn').toBeVisible();
+  await page.getByTestId('map-start-build').click();
+  await page.getByTestId('app-nav-rail-item-library').click();
+  await expect(page).toHaveURL(/\/library\//);
+  await expect(page.getByText('Read the code and build the first map')).toBeVisible();
+  release();
+  await page.getByTestId('app-nav-rail-item-map').click();
+  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  expect((await harness.snapshot(page)).calls.filter(({ method }) => method === 'session/prompt')).toEqual([]);
+  await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'ready');
+});
+
 test('a question asked on an empty map is not called a first map', async ({ page }) => {
   await openCodeAsItIs(page);
   await page.getByTestId(MAP_CHAT_DOOR).click();

@@ -9,7 +9,7 @@ import { directAnswererValue } from '@/shared/ui/agent-dock/answerer-picker';
 import type { AgentToolApproval, AgentTurn } from '@/features/vault-agent';
 import { connectionKey, conversations } from '@/widgets/vault-agent-panel/model/conversation-store';
 
-import { useTalkRequestsGivenBack } from './use-talk-requests-given-back';
+import { useTalkRequestsGivenBack } from '@/widgets/acp-chat-panel';
 import { useTopologyAgentOrchestration } from '@/views/home/model/agent/use-topology-agent-orchestration';
 
 const said = vi.hoisted(() => ({ show: vi.fn() }));

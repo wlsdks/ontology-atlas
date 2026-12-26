@@ -4,7 +4,7 @@ import { moruShownPreference } from '@/features/moru';
 import { hideSeatedFix } from '@/features/workarounds-fix';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
 import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
-import { useAppTalk, useTalkTold, type PanelMove } from '@/widgets/acp-chat-panel';
+import { useAppTalk, useIsTalkPieceHere, useTalkTold, type PanelMove } from '@/widgets/acp-chat-panel';
 
 import type { useTopologyAgentOrchestration } from '../agent/use-topology-agent-orchestration';
 import { followPanel } from './follow-panel';
@@ -24,6 +24,7 @@ export function useMoruOfMap({ isPanelOpen, restoreKnown, vaultStatus, agentDock
   const { openVaultAgent, closeVaultAgent } = topologyAgentOrchestration;
   const isShown = moruShownPreference.use();
   const isInApp = isTauriVaultRuntime();
+  const isPieceHere = useIsTalkPieceHere();
   const pageRef = useRef<HTMLElement | null>(null);
   const { facts, own: ownTalk, wasMoruSentOff } = useTalkTold();
 
@@ -44,6 +45,6 @@ export function useMoruOfMap({ isPanelOpen, restoreKnown, vaultStatus, agentDock
 
   return {
     pageRef, facts, ownTalk, wasSentOff: wasMoruSentOff, press, toggle, toggleByKey, onPanelMoves,
-    mayStand: restoreKnown, arrival: vaultStatus, isHere: isInApp && isShown && restoreKnown, isOff: isInApp && !isShown,
+    mayStand: restoreKnown, arrival: vaultStatus, isHere: isInApp && isShown && restoreKnown && isPieceHere, isOff: isInApp && !isShown,
   };
 }

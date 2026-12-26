@@ -446,6 +446,10 @@ export function folderBusyOf(holder: KeptPanel | null): FolderBusy | null {
   if (!holder) return null;
   const screen = chatScreenOf(holder.props.askDoor);
   if (!holder.busy && holder.withdraw === null) {
+    if (requestWaits(holder)) {
+      const stop = () => keptPanels.waitingRequests(holder.key, holder.props.openingRequest ?? null).forEach((waiting) => waiting.settle());
+      return { work: 'working', commands: [], screen, stop };
+    }
     const { staysFor } = holder;
     return { work: staysFor?.work ?? null, commands: staysFor?.commands ?? [], screen, stop: () => staysFor?.end(), look: staysFor?.look };
   }

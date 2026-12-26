@@ -9,12 +9,11 @@ import { useTranslations } from "use-intl";
 import type { AgentDockHost } from "@/shared/ui/agent-dock/agent-connection-identity";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { subjectSuggestions, type AcpTurnActivity } from "@/features/acp-session";
-import { agentChatDoor, hasSameValues, type TalkDoors, type TalkOffer, type TalkRuntimes } from "@/widgets/acp-chat-panel";
+import { agentChatDoor, hasSameValues, useTalkRequestsGivenBack, type TalkDoors, type TalkOffer, type TalkRuntimes } from "@/widgets/acp-chat-panel";
 import { deadline } from "@/shared/lib/scheduling/delays";
 import { createChatDraftStore } from "@/shared/lib/agent-chat/chat-drafts";
 import { directAnswererValue } from "@/shared/ui/agent-dock/answerer-picker";
 import { reportChatDraftPresence, type ChatDraftPresence } from "./chat-draft-presence";
-import { useTalkRequestsGivenBack } from "./use-talk-requests-given-back";
 import { focusAnswererPicker } from "./answerer-focus";
 import { moruTold } from "./moru/moru-told";
 
@@ -142,8 +141,8 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
     return onTurnStarted(start);
   }, [askReports, onTurnStarted]);
   useTalkRequestsGivenBack({
-    vaultRoot: folder, runtimeId: acpRuntime?.id ?? null, askedKey: questionKey, askedLabel: asked?.label, ownKey: own?.key ?? null,
-    request: agentOpeningRequest, setRequest: setAgentOpeningRequest, onAskedGivenBack: asked?.refuse,
+    vaultRoot: folder, runtimeId: acpRuntime?.id ?? null, asked, ownKey: own?.key ?? null,
+    request: agentOpeningRequest, setRequest: setAgentOpeningRequest,
   });
   /** Held through the dock's opening too, which stops the other conversations' session while its width moves. */
   const questionGoesOn = asked?.goesOn ?? false;

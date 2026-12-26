@@ -62,9 +62,20 @@ it('holds the folder for a request that still waits, and starts for it though it
   keptPanels.seat(LIBRARY, props());
   expect(leftAtRest(talk())).toBe(false);
   expect(drawnProps(talk()).sessionEnabled).not.toBe(false);
-  expect(folderBusyFor(LIBRARY, '/a')).not.toBeNull();
+  expect(folderBusyFor(LIBRARY, '/a')).toMatchObject({ work: 'working' });
   keptPanels.sentReporter(TALK)(71);
   expect(leftAtRest(talk())).toBe(true);
+});
+
+it('gives the folder up, and never sends that request, once the person stops it from the other screen', () => {
+  leaveTalk({ openingRequest: { text: 'Map the code', nonce: 72 } });
+  keptPanels.standBehind(TALK);
+  keptPanels.seat(LIBRARY, props());
+  folderBusyFor(LIBRARY, '/a')!.stop();
+  expect(keptPanels.isSpent(72)).toBe(true);
+  expect(leftAtRest(talk())).toBe(true);
+  keptPanels.agentReporter(TALK)(false);
+  expect(folderBusyFor(LIBRARY, '/a')).toBeNull();
 });
 
 it('keeps an answer that ends behind until the person opens another conversation', () => {

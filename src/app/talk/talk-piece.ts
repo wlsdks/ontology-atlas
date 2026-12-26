@@ -28,6 +28,8 @@ export function useTalkPiece({ hasPlace, isOpen, locale }: { hasPlace: boolean; 
 } {
   const [piece, setPiece] = useState<TalkPiece | null>(() => arrived);
   const [failure, setFailure] = useState<Error | null>(null);
+  // A failure is of the press it met: the next press, or the next screen that comes, tries again.
+  if (failure && !isOpen) setFailure(null);
   const isNeeded = hasPlace && piece === null && failure === null;
   useEffect(() => {
     if (!isNeeded) return undefined;

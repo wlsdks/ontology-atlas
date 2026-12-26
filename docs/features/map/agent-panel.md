@@ -61,6 +61,9 @@ the panel keeps it open. Hiding ends no turn, the built-in agent's included.
 - His menu (right-click or `Shift+F10`) opens on the side with more room and holds opening the talk, his
   size, moving by the arrow keys, his first place once he was moved, resting movement and taking him off. Reduced motion replaces the flight with a fade. Standing
   still he asks for no animation frame.
+- The talk's code comes after the first screen's. Until it has, the map keeps its Chat button; if it does not
+  come, the next arrival or press asks for it again, and a request pressed meanwhile is given back in words when
+  the person leaves the map or opens another folder.
 - The panel slides over a map that keeps its size; the camera moves the map into the room that is left.
 
 #### Past chats with Claude Code in a terminal (2026-12-26, behind the switch)
