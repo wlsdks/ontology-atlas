@@ -33,7 +33,7 @@ vi.mock('@tauri-apps/api/event', () => ({
 }));
 
 const at = vi.hoisted(() => ({ isInTerminal: false }));
-vi.mock('./claude-in-terminal', () => ({ get IS_CLAUDE_IN_TERMINAL() { return at.isInTerminal; } }));
+vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ get IS_CLAUDE_IN_TERMINAL() { return at.isInTerminal; } }));
 
 import { listenToAcpSession, prepareAcpAdapter, sendAcpLine, startAcpSession, stopAcpSession } from './tauri-acp';
 

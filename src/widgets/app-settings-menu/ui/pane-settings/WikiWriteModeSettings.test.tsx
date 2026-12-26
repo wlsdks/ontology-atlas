@@ -7,7 +7,7 @@ import { AskBeforeEveryWriteSettings } from './AskBeforeEveryWriteSettings';
 import { WikiWriteModeSettings } from './WikiWriteModeSettings';
 
 const at = vi.hoisted(() => ({ isInTerminal: false }));
-vi.mock('@/shared/lib/agent-chat/claude-in-terminal', () => ({ get IS_CLAUDE_IN_TERMINAL() { return at.isInTerminal; } }));
+vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ get IS_CLAUDE_IN_TERMINAL() { return at.isInTerminal; } }));
 
 function mount() {
   return render(

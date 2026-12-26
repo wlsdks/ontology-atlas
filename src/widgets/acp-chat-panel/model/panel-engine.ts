@@ -1,5 +1,5 @@
 import { authRepairOf } from '@/features/acp-session';
-import { IS_CLAUDE_IN_TERMINAL } from '@/shared/lib/agent-chat/claude-in-terminal';
+import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 
 export type PanelEngine = 'talk' | 'acp';
 

@@ -1,8 +1,7 @@
 import { Channel } from '@tauri-apps/api/core';
+import { labelAsItRuns } from '@/shared/lib/agent-activity/agent-display-name';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
-
-import { IS_CLAUDE_IN_TERMINAL } from './claude-in-terminal';
 
 /**
  * Tauri IPC bridge for ACP (`src-tauri/crates/agent-hosting/src/acp/`); the Rust code is the source of truth. Outside
@@ -69,9 +68,7 @@ export function signedInFirst<T extends Pick<AcpRuntimeStatus, 'state'>>(runtime
 const LOGIN_CHECK_REUSE_MS = 60_000;
 let lastLoginCheck: { startedAt: number; answer: Promise<AcpRuntimeStatus[]> } | null = null;
 
-/** The list names the adapter; in a terminal the person's own program runs instead. */
-const namedAsItRuns = (list: AcpRuntimeStatus[]): AcpRuntimeStatus[] =>
-  (IS_CLAUDE_IN_TERMINAL ? list.map((runtime) => (runtime.id === 'claude-acp' ? { ...runtime, label: 'Claude Code' } : runtime)) : list);
+const namedAsItRuns = (list: AcpRuntimeStatus[]): AcpRuntimeStatus[] => list.map((runtime) => ({ ...runtime, label: labelAsItRuns(runtime) }));
 
 /**
  * `probeLogin` launches each CLI (claude about 300ms), so it is off by default and the screen

@@ -1,4 +1,4 @@
-import { IS_CLAUDE_IN_TERMINAL } from '@/shared/lib/agent-chat/claude-in-terminal';
+import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import { ownValue } from '@/shared/lib/own-value';
 
 /**
@@ -22,3 +22,7 @@ export function agentDisplayName(raw: string | null | undefined): string | null 
   if (!trimmed) return null;
   return ownValue(KNOWN_AGENT_NAMES, trimmed.toLowerCase()) ?? trimmed;
 }
+
+/** A list of adapters names each one itself; in a terminal the person's own program runs in its place. */
+export const labelAsItRuns = ({ id, label }: { id: string; label: string }): string =>
+  (IS_CLAUDE_IN_TERMINAL && id === 'claude-acp' ? 'Claude Code' : label);

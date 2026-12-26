@@ -732,8 +732,8 @@
       "left": "この質問はターミナルで答えられたか、ターミナルに戻りました：{target}。ファイルが変わっていても、元に戻す対象に入っていないことがあります。",
       "nothingTold": "Claude CodeからAtlasに何も届かないため、この会話では変更を元に戻せず、自分だけが書く部分も保護できません。",
       "written": "書き込みましたが、確認が必要です · {detail}。{reason}。",
-      "wentUnguarded": "Atlasの確認が間に合わず、確認なしで進みました: {target}。",
-      "notSeen": "Atlasがこの呼び出しを読み取れなかったため、代わりにClaude Codeが確認しました: {target}。ファイルが変わっていても、元に戻す対象に入っていないことがあります。",
+      "wentUnguarded": "Atlasの確認が間に合わず、確認なしで進みました：{target}。",
+      "notSeen": "Atlasがこの呼び出しを読み取れなかったため、代わりにClaude Codeが確認しました：{target}。ファイルが変わっていても、元に戻す対象に入っていないことがあります。",
       "stepFailed": "理由：{reason}"
     },
     "notBegun": {

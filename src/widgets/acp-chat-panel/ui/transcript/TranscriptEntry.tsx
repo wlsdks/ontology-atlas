@@ -371,7 +371,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               : event.text === 'talk-nothing-told'
                 ? t('talk.notice.nothingTold')
               : event.text === 'went-unguarded' || event.text === 'not-seen-by-the-guard'
-                ? <GuardNotice what={event.detail ?? ''} missed={event.text} />
+                ? <GuardNotice what={event.detail ?? ''} code={event.text} />
               : event.text === 'step-failed'
                 ? <FailureNotice reason={event.detail ?? ''} />
               : event.text === 'talk-gap'
