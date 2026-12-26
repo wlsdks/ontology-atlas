@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use agent_talk::{Answers, Can, Leave, Order};
 use serde_json::json;
-use turn_engine::talk::{AnswerGiven, HowHeard, LineBody, Talk, TalkLine, TalkStanding, TalkView};
+use turn_engine::{AnswerGiven, HowHeard, LineBody, Talk, TalkLine, TalkStanding, TalkView};
 
 use super::*;
 use Happens::{Allows, Hook, Types};
@@ -434,8 +434,5 @@ fn a_form_that_is_not_known_shows_that_something_was_missed() {
     let mut scene = Scene::play(&in_order()[..2]);
     scene.happens(2, &Happens::Hook(hook("AnotherEvent", &json!({}))));
     assert_eq!(scene.rows()[1], "gap");
-    assert_eq!(
-        scene.talk.view().hears,
-        turn_engine::talk::Hears::Unreadable
-    );
+    assert_eq!(scene.talk.view().hears, turn_engine::Hears::Unreadable);
 }

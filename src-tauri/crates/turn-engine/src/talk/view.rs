@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use agent_talk::{Brief, Ended, Helper, ItemKey, Step, StepState, Wanted, Written};
+use agent_talk::{Brief, Ended, HelperAgent, ItemKey, Step, StepState, Wanted, Written};
 use atlas_contract::{Count, Moment, wire};
 
 use crate::limits::{LINE_BYTES_AT_ONCE, LINES_AT_ONCE, TALK_TURNS};
@@ -101,7 +101,7 @@ pub enum LineBody {
     /// A question that is over, where it was asked.
     Answer {
         step: Option<ItemKey>,
-        helper: Option<Helper>,
+        helper: Option<HelperAgent>,
         asked: Brief,
         answer: AnswerGiven,
     },
@@ -159,7 +159,7 @@ pub struct OpenAsk {
     pub asked_at: Option<Moment>,
     pub answerable: Answerable,
     pub step: Option<ItemKey>,
-    pub helper: Option<Helper>,
+    pub helper: Option<HelperAgent>,
     /// The whole path of the folder the agent works in, where that is not in the conversation's.
     pub elsewhere: Option<String>,
     pub what: Arc<Wanted>,

@@ -56,9 +56,9 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
     /// where a full disk has no room for the line: refused then, it could never make that room.
     const REMOVES_REMADE: Option<EffectOf<A, Self, LineFollows>> = None;
 
-    /// `Some` declares that this act only takes away what goes on by itself, as an agent that runs, and
-    /// names what does so where a full disk has no room for the line: what runs may be what fills the
-    /// disk. No rule begins such an act.
+    /// `Some` declares that this act takes away what goes on by itself, as an agent that runs, or refuses
+    /// it, and names what does only that where a full disk has no room for the line: what runs may be what
+    /// fills the disk, and a refusal lets nothing go. No rule begins such an act.
     const ONLY_TAKES_AWAY: Option<EffectOf<A, Self, LineFollows>> = None;
 
     /// Reads what would change, and changes nothing.

@@ -1,7 +1,7 @@
 use atlas_contract::{
     Answers, FailureClass, FailureCode, Operation, Query, Text, lists_codes, wire,
 };
-use turn_engine::talk::EarlierLines;
+use turn_engine::EarlierLines;
 
 use super::task_talk::TaskTalkInput;
 use crate::compositions::task_asks::reads::Reads;

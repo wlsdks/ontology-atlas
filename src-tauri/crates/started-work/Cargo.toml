@@ -15,7 +15,6 @@ stands_on = [
   "act-door",
   # The account a task runs on for good.
   "agent-accounts",
-  "agent-talk",
   "confined-files",
   "hardened-git",
   "machine-calls",

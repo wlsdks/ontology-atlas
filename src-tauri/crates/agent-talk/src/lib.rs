@@ -17,5 +17,5 @@ pub use said::{
     AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, Heard, ItemKey, LastWords, Part, PartPlace,
     RightToAnswer, RunsOn, Said, SaidAt, StepDetail, StepState, WhyMissed, Written,
 };
-pub use step::{Brief, Does, Helper, LineCount, Step};
+pub use step::{Brief, Does, HelperAgent, LineCount, Step};
 pub use wanted::{AskedOption, AskedQuestion, Field, Wanted};

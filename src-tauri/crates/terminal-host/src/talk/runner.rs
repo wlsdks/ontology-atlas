@@ -6,8 +6,9 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use agent_talk::{
-    AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, Heard, Helper, ItemKey, LastWords, Part,
-    PartPlace, RightToAnswer, RunsOn, Said, SaidAt, StepDetail, StepState, WhyMissed, Written,
+    AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, Heard, HelperAgent, ItemKey, LastWords,
+    Part, PartPlace, RightToAnswer, RunsOn, Said, SaidAt, StepDetail, StepState, WhyMissed,
+    Written,
 };
 use serde_json::{Map, Value};
 
@@ -643,8 +644,8 @@ fn failed_by(error: &str) -> FailedBy {
     }
 }
 
-fn helper(by: &By) -> Option<Helper> {
-    Some(Helper {
+fn helper(by: &By) -> Option<HelperAgent> {
+    Some(HelperAgent {
         id: ItemKey::new(by.agent_id.clone()?),
         name: by.agent_type.clone(),
     })

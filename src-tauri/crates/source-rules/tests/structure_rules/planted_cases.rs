@@ -648,8 +648,10 @@ fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
     };
     let clears = "build_output_clearing::operations::build_output_clear";
     let ends = "agent_hosting::acp::conversations::operations::agent_end";
+    let answers = "ontology_atlas::compositions::task_asks::operations::task_ask_answer";
     let adds = "ontology_atlas::notes::operations::note_add";
-    for (path, remakes, takes_away) in [(clears, 0, 1), (ends, 1, 0), (adds, 1, 1)] {
+    for (path, remakes, takes_away) in [(clears, 0, 1), (ends, 1, 0), (answers, 1, 0), (adds, 1, 1)]
+    {
         assert_eq!(of(path, "REMOVES_REMADE"), remakes, "{path}");
         assert_eq!(of(path, "ONLY_TAKES_AWAY"), takes_away, "{path}");
     }

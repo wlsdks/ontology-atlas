@@ -86,7 +86,7 @@ export type Hears = "not-yet" | "yes" | "unreadable";
 /**
  * An agent that works for the one of the conversation.
  */
-export type Helper = { id: ItemKey, name: string | null, };
+export type HelperAgent = { id: ItemKey, name: string | null, };
 
 /**
  * How much of a message was heard, whose text is Markdown.
@@ -114,7 +114,7 @@ export type LineBody = { "kind": "person", text: string, written: Written, } | {
 /**
  * `None` where only its end was heard.
  */
-startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "answer", step: ItemKey | null, helper: Helper | null, asked: Brief, answer: AnswerGiven, } | { "kind": "gap", sinceAt: Moment | null, };
+startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "answer", step: ItemKey | null, helper: HelperAgent | null, asked: Brief, answer: AnswerGiven, } | { "kind": "gap", sinceAt: Moment | null, };
 
 export type LineCount = { added: Count, removed: Count, };
 
@@ -132,7 +132,7 @@ export type Moment = string;
 /**
  * A question that waits for the person, as it was asked.
  */
-export type OpenAsk = { id: ItemKey, askedAt: Moment | null, answerable: Answerable, step: ItemKey | null, helper: Helper | null,
+export type OpenAsk = { id: ItemKey, askedAt: Moment | null, answerable: Answerable, step: ItemKey | null, helper: HelperAgent | null,
 /**
  * The whole path of the folder the agent works in, where that is not in the conversation's.
  */
@@ -164,7 +164,7 @@ description: string | null,
 /**
  * Counted from what the tool was given. `None` where that does not say.
  */
-changed: LineCount | null, helper: Helper | null, };
+changed: LineCount | null, helper: HelperAgent | null, };
 
 export type StepState = "runs" | "done" | "failed" | "refused" | "stopped" | "not-told";
 

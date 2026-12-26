@@ -3,7 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_contract::{Moment, wire};
 
-use crate::{Brief, Helper, Step, Wanted};
+use crate::{Brief, HelperAgent, Step, Wanted};
 
 /// The runner's name for one thing of its conversation: a message, a call, a turn or a question.
 #[wire(output)]
@@ -214,7 +214,7 @@ pub struct Ask {
     /// The step it asks for, where that is known for certain.
     pub step: Option<ItemKey>,
     /// Who asks, where it is not the agent of the conversation.
-    pub helper: Option<Helper>,
+    pub helper: Option<HelperAgent>,
     /// The whole path of the folder the agent works in, where that is not in the conversation's.
     pub elsewhere: Option<String>,
     pub what: Arc<Wanted>,

@@ -83,7 +83,7 @@ impl Performs<AgentEnd> for Conversations {
     type Target = AgentEndTarget;
     type Seen = ProgramSeen;
 
-    /// What the agent runs may be what fills the disk. The one act that says so.
+    /// What the agent runs may be what fills the disk.
     const ONLY_TAKES_AWAY: Option<EffectOf<AgentEnd, Self, LineFollows>> =
         Some(|conversations, cleared| conversations.ends(cleared.target()));
 

@@ -44,11 +44,12 @@ const HOOK: &str = r#"exec 2>/dev/null; trap '' PIPE; zmodload zsh/datetime zsh/
 atlas_at=$EPOCHREALTIME; atlas_way=$2; cd -q -- "$1" || exit 0
 atlas_miss() { print -r -- $atlas_at >>missed; exit 0 }
 atlas_put() { zselect -t 100 -w $atlas_to && syswrite -o $atlas_to -- "$1" || atlas_miss }
-atlas_all=; if [[ $atlas_way = asks ]]; then
-while sysread -s 65536 atlas_part; do atlas_all+=$atlas_part; done
-case $atlas_all in (*'"agent_id":'*) atlas_way=says ;; esac; fi
+atlas_parts=(); if [[ $atlas_way = asks ]]; then
+while sysread -s 65536 atlas_part; do atlas_parts+=("$atlas_part"); done
+case ${(j::)atlas_parts} in (*'"agent_id":'*) atlas_way=says ;; esac; fi
 zsocket talk || atlas_miss; atlas_to=$REPLY; atlas_put "$atlas_way $atlas_at"$'\n'
-setopt no_multibyte; while [[ -n $atlas_all ]]; do atlas_put "${atlas_all[1,2048]}"; atlas_all=${atlas_all[2049,-1]}; done
+setopt no_multibyte; for atlas_part in "${atlas_parts[@]}"; do while [[ -n $atlas_part ]]; do
+atlas_put "${atlas_part[1,2048]}"; atlas_part=${atlas_part[2049,-1]}; done; done
 while sysread -s 2048 atlas_part; do atlas_put "$atlas_part"; done; atlas_put $'\0'
 [[ $atlas_way = asks ]] && IFS= read -r -u $atlas_to atlas_answer && print -r -- "$atlas_answer"; exit 0"#;
 

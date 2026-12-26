@@ -1,7 +1,8 @@
 //! The questions that wait, and the one answer each of them takes.
 
 use agent_talk::{
-    AnsweredAt, Answers, Ask, AskEnd, Brief, Helper, ItemKey, Leave, Order, RightToAnswer, SaidAt,
+    AnsweredAt, Answers, Ask, AskEnd, Brief, HelperAgent, ItemKey, Leave, Order, RightToAnswer,
+    SaidAt,
 };
 
 use super::Talk;
@@ -25,7 +26,7 @@ pub(super) struct Asked {
     right: Option<RightToAnswer>,
     given: Option<AnswerGiven>,
     step: Option<ItemKey>,
-    helper: Option<Helper>,
+    helper: Option<HelperAgent>,
     brief: Brief,
 }
 

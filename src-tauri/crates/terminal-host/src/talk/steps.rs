@@ -1,4 +1,4 @@
-use agent_talk::{Brief, Does, Helper, LineCount, Step, Wanted};
+use agent_talk::{Brief, Does, HelperAgent, LineCount, Step, Wanted};
 use atlas_contract::Count;
 use serde_json::{Map, Value};
 
@@ -13,7 +13,7 @@ pub(super) fn step(
     tool: &str,
     input: &Map<String, Value>,
     place: &WorkFolder,
-    helper: Option<Helper>,
+    helper: Option<HelperAgent>,
 ) -> Step {
     let text = |name: &str| input.get(name).and_then(Value::as_str);
     let files = FILE_FIELDS.iter().filter_map(|name| text(name));

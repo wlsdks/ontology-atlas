@@ -13,7 +13,7 @@ use super::{TaskTalk, TaskTalkInput};
 use crate::compositions::task_asks::operations::task_talk_before::{
     TaskTalkBefore, TaskTalkBeforeInput,
 };
-use crate::compositions::task_asks::tests::{Desk, TASK};
+use crate::compositions::task_asks::tests::{Desk, TASK, until};
 
 fn told(attachment: &Attachment) -> Value {
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -92,4 +92,26 @@ fn a_page_that_comes_late_has_the_newest_lines_and_asks_for_those_before() {
     let ids: Vec<&str> = ids.map(|line| line["id"].as_str().unwrap()).collect();
     assert_eq!((ids.first(), ids.last()), (Some(&"0"), Some(&"149")));
     assert_eq!(earlier["earlier"], 0);
+}
+
+#[test]
+fn what_the_agents_own_hooks_say_reaches_the_page() {
+    let words = json!({
+        "hook_event_name": "MessageDisplay", "turn_id": "t", "message_id": "m",
+        "index": 0, "final": true, "delta": "세 개"
+    });
+    let stop = json!({
+        "hook_event_name": "Stop", "last_assistant_message": "세 개", "background_tasks": []
+    });
+    let prompt = json!({ "hook_event_name": "UserPromptSubmit", "prompt": "몇 개?" });
+    let desk = Desk::reporting(&[prompt, words, stop]);
+    let terminal = desk.terminal();
+    let present = || told(&open(&desk, &terminal).unwrap())["body"]["talk"].clone();
+    until("the answer", || present()["stands"] == "answered");
+    let talk = present();
+    let lines = talk["lines"].as_array().unwrap().iter();
+    let texts: Vec<&str> = lines
+        .map(|line| line["body"]["text"].as_str().unwrap())
+        .collect();
+    assert_eq!(texts, ["몇 개?", "세 개"]);
 }

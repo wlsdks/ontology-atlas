@@ -1,6 +1,6 @@
 use act_door::{Attached, Opens};
 use atlas_contract::{FailureClass, FailureCode, Operation, Stream, Text, lists_codes, wire};
-use turn_engine::talk::{TalkChange, TalkView};
+use turn_engine::{TalkChange, TalkView};
 use uuid::Uuid;
 
 use crate::compositions::task_asks::reads::Reads;

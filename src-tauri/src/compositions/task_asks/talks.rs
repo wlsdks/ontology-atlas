@@ -7,7 +7,7 @@ use std::time::Instant;
 use act_door::{Attached, StreamOwner};
 use agent_talk::{Answers, Can, Heard, ItemKey};
 use started_work::Talks;
-use turn_engine::talk::{Answerable, OpenAsk, Talk, TalkChange, TalkStanding};
+use turn_engine::{Answerable, OpenAsk, Talk, TalkChange, TalkStanding};
 use uuid::Uuid;
 
 use super::operations::{TaskAsk, TaskAsks, TaskAsksItem, TaskAsksSnapshot, TaskTalk, newest_of};

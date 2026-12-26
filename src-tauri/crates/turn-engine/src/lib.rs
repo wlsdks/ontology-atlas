@@ -1,7 +1,8 @@
 //! Conversations with an agent: the client that speaks the agent protocol, the state of one
 //! conversation, and the task that holds it. The app starts the program, judges a question and
 //! keeps the undo, as each conversation's [`Host`]. No command reaches one yet: those of the app still
-//! run in the page.
+//! run in the page. [`Talk`] is the one fold of what any runner says, and holds the conversations of
+//! started tasks.
 #![forbid(unsafe_code)]
 #![deny(unreachable_pub)]
 
@@ -9,7 +10,7 @@ mod actor;
 mod conversation;
 mod limits;
 mod protocol;
-pub mod talk;
+mod talk;
 
 pub use actor::{
     AllowTaken, CallMay, ConversationHandle, Delivery, FromProgram, Gone, Held, HeldIn, Host,
@@ -30,4 +31,9 @@ pub use protocol::client::{
     CallFailure, Heard, ModeMove, Notice, OpenedSession, Opening, ProtocolClient, Reply, Step,
 };
 pub use protocol::question::Question;
+pub use talk::{
+    AnswerGiven, Answerable, EarlierLines, Hears, HowHeard, KeptDetail, KeptOutput, LineBody,
+    NotAnswered, OpenAsk, OutputShows, Returned, Talk, TalkChange, TalkLine, TalkStanding,
+    TalkTurn, TalkView,
+};
 pub use turn_judge::Asking;

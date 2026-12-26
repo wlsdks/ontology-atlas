@@ -1,4 +1,4 @@
-//! A started task whose stand-in for Claude Code runs the hook it was handed, for each request the test
+//! A started task whose stand-in for Claude Code runs the hook it was handed for each report the test
 //! writes down, and notes what the hook answers.
 
 #![expect(
@@ -55,10 +55,11 @@ use strict; use JSON::PP; use IPC::Open2;
 if ("@ARGV" =~ /--version/) { print "2.1.358 (Claude Code)\n"; exit 0 }
 my ($settings) = map { /^--settings=(.*)/s ? $1 : () } @ARGV;
 open(my $file, "<", $settings // die) or die;
-my $hook = decode_json(join "", <$file>)->{hooks}{PermissionRequest}[0]{hooks}[0];
+my $hooks = decode_json(join "", <$file>)->{hooks};
 open(my $requests, "<", "$ENV{HOME}/requests") or die;
 my @asked;
 for my $request (<$requests>) {
+  my $hook = $hooks->{decode_json($request)->{hook_event_name}}[0]{hooks}[0];
   my $pid = open2(my $out, my $in, $hook->{command}, @{$hook->{args}});
   print $in $request; close $in;
   push @asked, $out;
@@ -101,6 +102,20 @@ fn git(folder: &Path, args: &[&str]) {
 impl Desk {
     /// The task's agent asks for each of `tools`, given with its input.
     pub(crate) fn asking(tools: &[(&str, Value)]) -> Self {
+        let requests: Vec<Value> = tools
+            .iter()
+            .map(|(tool, input)| {
+                json!({
+                    "hook_event_name": "PermissionRequest",
+                    "tool_name": tool, "tool_input": input,
+                })
+            })
+            .collect();
+        Self::reporting(&requests)
+    }
+
+    /// The task's agent has each of `reports` told.
+    pub(crate) fn reporting(reports: &[Value]) -> Self {
         let root = TestFolder::canonical("task-asks");
         let home = root.join("home");
         let kept = home.join("started-work");
@@ -111,14 +126,12 @@ impl Desk {
         let claude = home.join("bin/claude");
         fs::write(&claude, STAND_IN).unwrap();
         fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
-        let requests = tools.iter().map(|(tool, input)| {
-            let asked = json!({
-                "hook_event_name": "PermissionRequest", "cwd": root.join("task"),
-                "tool_name": tool, "tool_input": input,
-            });
-            format!("{asked}\n")
+        let lines = reports.iter().map(|report| {
+            let mut report = report.clone();
+            report["cwd"] = json!(root.join("task"));
+            format!("{report}\n")
         });
-        fs::write(home.join("requests"), requests.collect::<String>()).unwrap();
+        fs::write(home.join("requests"), lines.collect::<String>()).unwrap();
 
         let shop = root.join("shop");
         test_git_settings::repository(&shop, &test_git_settings::TESTER);
@@ -143,7 +156,10 @@ impl Desk {
         let id = Uuid::parse_str(TASK).unwrap();
         reads.work.continue_task(id, size).unwrap();
         let desk = Self { root, host, reads };
-        until("each request", || desk.asks().len() == tools.len());
+        let asks = reports.iter();
+        let asks = asks.filter(|report| report["hook_event_name"] == "PermissionRequest");
+        let asks = asks.count();
+        until("each request", || desk.asks().len() == asks);
         desk
     }
 
@@ -176,6 +192,15 @@ impl Desk {
         until("an answer", || file.exists());
         let said: Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
         said["hookSpecificOutput"]["decision"].clone()
+    }
+
+    pub(crate) fn has_answered(&self, n: usize) -> bool {
+        self.answer_file(n).exists()
+    }
+
+    /// The terminal its agent runs in.
+    pub(crate) fn terminal(&self) -> String {
+        self.host.list().unwrap().remove(0).id
     }
 
     pub(crate) fn log(&self) -> PathBuf {

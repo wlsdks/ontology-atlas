@@ -16,7 +16,7 @@ pub struct Step {
     pub description: Option<String>,
     /// Counted from what the tool was given. `None` where that does not say.
     pub changed: Option<LineCount>,
-    pub helper: Option<Helper>,
+    pub helper: Option<HelperAgent>,
 }
 
 #[wire(output)]
@@ -41,7 +41,7 @@ pub struct LineCount {
 /// An agent that works for the one of the conversation.
 #[wire(output)]
 #[derive(Clone, PartialEq, Eq)]
-pub struct Helper {
+pub struct HelperAgent {
     pub id: ItemKey,
     pub name: Option<String>,
 }

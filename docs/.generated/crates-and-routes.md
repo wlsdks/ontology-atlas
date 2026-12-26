@@ -13,6 +13,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `actor-kit` | foundation | shared | What long-lived and waiting work is built from: where work that waits runs and what a quit waits for, the slots that bound how much of it runs at once, the lane that reads one source for everyone who asks, and the stream that tells what one owner holds to each who attached |
 | `agent-accounts` | foundation | hosted-sessions | Which folder a person's Claude account lives in, and which account each project opens on |
 | `agent-protocol` | foundation | shared | The lines Atlas and an agent program send each other: what each says and how a line is read |
+| `agent-talk` | foundation | shared | What whoever runs an agent says of it to its conversation, and what it is told to do |
 | `agent-undo` | foundation | record | Copies of a vault's Markdown taken as an agent turn starts, so the person can put back what the turn changed without Git |
 | `answer-format` | foundation | shared | Text as agents read it from the JavaScript server: UTF-16 length and cuts, whitespace and number text |
 | `atlas-contract` | foundation | shared | The words every crate shares about an operation: its kinds, who answers them and its failure codes |
