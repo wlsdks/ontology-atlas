@@ -136,6 +136,7 @@ checks:
   vault-validate: pnpm vault:validate
   verify-linux-check-glibc-floor: node scripts/verify-linux/check-glibc-floor.mjs
   verify-linux-verify-linux-app-launch: node scripts/verify-linux/verify-linux-app-launch.mjs
+  verify-macos-verify-macos-at-rest: node scripts/verify-macos/verify-macos-at-rest.mjs
   verify-windows-verify-windows-app-launch: node scripts/verify-windows/verify-windows-app-launch.mjs
   vitest-run-project-contract-node-project-contract-node-aea76e99: vitest run --project=contract-node --project=contract-node-isolated --project=unit-node --project=unit-node-isolated --project=jsdom --project=jsdom-forks
   vitest-run-src-shared-lib-cn-test-ts: vitest run src/shared/lib/cn.test.ts
@@ -367,6 +368,9 @@ programs:
   - command: node scripts/verify-macos/verify-macos-app-launch.mjs
     checks:
       - desktop-verify-app
+  - command: node scripts/verify-macos/verify-macos-at-rest.mjs
+    checks:
+      - verify-macos-verify-macos-at-rest
   - command: node scripts/verify-windows/verify-windows-app-launch.mjs
     checks:
       - verify-windows-verify-windows-app-launch
