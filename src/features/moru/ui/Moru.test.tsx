@@ -24,7 +24,7 @@ function stand(talk: MoruTalk) {
   const heard = { onOpenTalk: vi.fn(), onSeeAll: vi.fn(), onShowConcept: vi.fn(), onAnswer: vi.fn(), onTakenOff: vi.fn() };
   const drawn = (shown: MoruTalk) => (
     <IntlProvider locale="en" messages={en}>
-      <Moru spot={{ feet: { x: 300, y: 400 }, size: 64, onRail: false }} talk={shown} justHidden={false} {...heard} />
+      <Moru spot={{ feet: { x: 300, y: 400 }, size: 64 }} talk={shown} justHidden={false} {...heard} />
     </IntlProvider>
   );
   const { rerender } = render(drawn(talk));

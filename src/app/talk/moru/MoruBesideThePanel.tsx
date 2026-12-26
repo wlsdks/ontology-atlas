@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Moru, MoruFlightLayer, moruShownPreference, moruSizeOf, moruSizePreference, panelMoveMs, planFlight, requestIdOf, runFlight, seenRequest, useMoruSpot, type MoruTalk, type RunningFlight } from '@/features/moru';
+import { Moru, MoruFlightLayer, moruShownPreference, moruSizeOf, moruSizePreference, panelMoveMs, planFlight, requestIdOf, runFlight, seenRequest, useMoruSpot, type MoruCorner, type MoruTalk, type RunningFlight } from '@/features/moru';
 import { PANEL_MOVE_MS } from '@/shared/config/agent/agent-panel';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -10,10 +10,14 @@ import { useToast } from '@/shared/ui';
 import { useFadesWithPage } from './use-fades-with-page';
 import type { MoruInHand } from './use-panel-move';
 
+/** `--motion-fast`: he is seen to come where he now stands, not to jump there. */
+const STEPS_ASIDE_MS = 120;
+
 interface MoruBesideThePanelProps {
   moruRef: RefObject<MoruInHand | null>;
   talk: MoruTalk;
   isPanelOpen: boolean;
+  corner: MoruCorner;
   /** Changes when the screen's own controls have come to stand. */
   arrival: string;
   /** Opens or hides the panel, he himself being pressed. */
@@ -23,17 +27,27 @@ interface MoruBesideThePanelProps {
 }
 
 /** Moru over the screen: standing while the panel is hidden, and on his way between his place and its header. */
-export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, arrival, onPress, onShowConcept, onTakenOff }: MoruBesideThePanelProps) {
+export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival, onPress, onShowConcept, onTakenOff }: MoruBesideThePanelProps) {
   const t = useTranslations('moru');
   const tChat = useTranslations('acpChat');
   const toast = useToast();
   const reducedMotion = usePrefersReducedMotion();
-  const { spot, readAgain } = useMoruSpot(moruSizeOf(moruSizePreference.use()), arrival);
+  const { spot, readAgain } = useMoruSpot(moruSizeOf(moruSizePreference.use()), corner, arrival);
   const moverRef = useRef<HTMLDivElement | null>(null);
   const flightRef = useRef<RunningFlight | null>(null);
   const [isFlying, setFlying] = useState(false);
   const [wasHidden, setWasHidden] = useState(false);
   const fadesWithPage = useFadesWithPage();
+  const standsRef = useRef<HTMLDivElement | null>(null);
+  const lastStood = useRef({ corner, spot });
+  useLayoutEffect(() => {
+    const { corner: before, spot: was } = lastStood.current;
+    // The new corner is read a commit after it was told.
+    if (was === spot) return;
+    lastStood.current = { corner, spot };
+    const steppedAside = before !== corner && was && spot && (was.feet.x !== spot.feet.x || was.feet.y !== spot.feet.y);
+    if (steppedAside) standsRef.current?.animate?.({ opacity: [0, 1] }, { duration: STEPS_ASIDE_MS });
+  }, [corner, spot]);
 
   useImperativeHandle(moruRef, () => ({
     go(to, press, seat) {
@@ -96,7 +110,7 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, arrival, onPres
   return (
     <>
       <MoruFlightLayer ref={moverRef} onTurnRound={onPress} />
-      <div data-fades-with-pane={fadesWithPage ? '' : undefined}>
+      <div ref={standsRef} data-fades-with-pane={fadesWithPage ? '' : undefined}>
         {spot && isStanding ? (
           <Moru
             spot={spot}

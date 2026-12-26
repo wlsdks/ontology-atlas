@@ -27,7 +27,7 @@ interface Options {
   panelQuestion: PanelQuestionSeat;
   panelOpen: boolean;
   questionBasis: QuestionBasis | null;
-  moru: Pick<ReturnType<typeof useMoruOfMap>, "toggle" | "onPanelMoves" | "mayStand" | "arrival">;
+  moru: Pick<ReturnType<typeof useMoruOfMap>, "toggle" | "onPanelMoves" | "mayStand" | "arrival" | "corner">;
   vaultAgentPrefill: VaultAgentPrefill | null;
   chatSuggestions: ChatSuggestion[];
   asksForPresentation: boolean;
@@ -73,8 +73,8 @@ export function useMapTalk({
   const { status, handle, fileHandles, manifest, open } = vault;
   const offeredVault = useMemo(() => ({ status, handle, fileHandles, manifest, open }), [status, handle, fileHandles, manifest, open]);
   const onSelect = useCallback((slug: string) => handleSelect(slug), [handleSelect]);
-  const { mayStand, arrival } = moru;
-  const standing = useMemo(() => ({ mayStand, arrival }), [mayStand, arrival]);
+  const { mayStand, arrival, corner } = moru;
+  const standing = useMemo(() => ({ mayStand, arrival, corner }), [mayStand, arrival, corner]);
   const isTurnRunning = useCallback(() => acpTurnStartedAtRef.current !== null, [acpTurnStartedAtRef]);
 
   const fix = useShownFixConversation();

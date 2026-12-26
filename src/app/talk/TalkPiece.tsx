@@ -25,6 +25,7 @@ export function TalkPiece({ view, screens, isOnShow }: { view: TalkView; screens
           moruRef={moru.moruRef}
           talk={moru.talk}
           isPanelOpen={offer.isPanelOpen}
+          corner={offer.moru.corner}
           arrival={offer.moru.arrival}
           onPress={moru.press}
           onTakenOff={moru.sentOff}

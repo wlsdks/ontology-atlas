@@ -97,7 +97,6 @@ test('the card folds into him once it has stood, and comes back under the pointe
   const card = page.getByTestId('moru-request');
   const reject = card.getByRole('button', { name: words.reject });
   await expect(card).toBeVisible();
-  await expect(page.getByTestId('moru-label')).toHaveText('답 필요');
   // One turn of the wheel before its time and one after: the first folds nothing.
   await page.mouse.move(700, 300);
   await page.mouse.wheel(0, 4);
@@ -106,7 +105,6 @@ test('the card folds into him once it has stood, and comes back under the pointe
     await page.mouse.wheel(0, 4);
     await expect(card).toHaveCount(0, { timeout: 200 });
   }).toPass({ timeout: 6_000 });
-  await expect(page.getByTestId('moru-label')).toHaveText('답 필요');
   await expect(page.getByTestId('moru-dot')).toBeVisible();
 
   const at = await box(page);
@@ -134,6 +132,26 @@ test('the card folds into him once it has stood, and comes back under the pointe
   await expect(him(page)).toBeVisible();
   await waitFrames(page, 30);
   await expect(card).toHaveCount(0);
+});
+
+test('nobody having put him elsewhere he stands under the tool row, his right end in line with its own, and beside a concept\'s panel', async ({ page }) => {
+  await openMap(page);
+  await hide(page);
+  await expect(him(page)).toBeVisible();
+  await waitForAnimationsDone(page.locator('body'));
+  // The hit area is 4 wider and 6 taller than his body on each side.
+  const body = async () => { const { x, y, width } = await box(page); return { right: x + width - 4, top: y + 6 }; };
+  const row = (await page.locator('[data-toolbar-right-column]').boundingBox())!;
+  expect((await body()).right).toBe(row.x + row.width);
+  expect((await body()).top).toBe(72);
+
+  await page.getByRole('treeitem', { name: /billing step 10/ }).click();
+  const inspector = page.locator('[data-fixed-surface-role="selected-node-inspector"]');
+  await expect(inspector).toBeVisible();
+  await waitForAnimationsDone(page.locator('body'));
+  await expect.poll(async () => (await inspector.boundingBox())!.x - (await body()).right).toBe(12);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await body()).right).toBe(row.x + row.width);
 });
 
 test('put on the map\'s own controls he makes himself small beside them, and stands at his size where there is room', async ({ page }) => {

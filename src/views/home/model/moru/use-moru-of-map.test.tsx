@@ -16,7 +16,7 @@ function onMap(isPanelOpen: boolean) {
   const openVaultAgent = vi.fn();
   const closeVaultAgent = vi.fn();
   const { result } = renderHook(() => useMoruOfMap({
-    isPanelOpen, restoreKnown: true, vaultStatus: 'ready', agentDockTouchedRef: { current: false }, topologyAgentOrchestration: { openVaultAgent, closeVaultAgent },
+    isPanelOpen, isRightTaken: false, restoreKnown: true, vaultStatus: 'ready', agentDockTouchedRef: { current: false }, topologyAgentOrchestration: { openVaultAgent, closeVaultAgent },
   }), { wrapper: ({ children }) => <TalkContext.Provider value={talk}>{children}</TalkContext.Provider> });
   screens.show({ offer: talkOffer('/work', { isPanelOpen, toggle: result.current.toggle }), doors: talk.doors, runtimes: talk.runtimes });
   return { result, openVaultAgent, closeVaultAgent };

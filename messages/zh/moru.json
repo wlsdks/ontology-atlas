@@ -15,7 +15,6 @@
   },
   "mark": {
     "needsYou": "Moru 在等你回答",
-    "asks": "等你回答",
     "answer": "Moru 有回答了{count, plural, =0 {} other {。改动了 # 个概念}}",
     "stopped": "你已停止",
     "failed": "停下来了。{why}",

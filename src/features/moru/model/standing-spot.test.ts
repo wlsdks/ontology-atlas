@@ -4,37 +4,33 @@ import { keepPlace } from './kept-place';
 import { standingSpot } from './standing-spot';
 
 const window = { width: 1040, height: 720 };
-const rail = { width: 64, lastTileBottom: 560, settingsTop: 660 };
 const box = (left: number, top: number, width: number, height: number) => ({ left, top, right: left + width, bottom: top + height });
-const ON_RAIL = { feet: { x: 32, y: 636 }, onRail: true };
 const put = { x: 1008, y: 684 };
 const kept = keepPlace(put, window);
-const screen = { window, rail, mapLineTop: null };
+const screen = { window, corner: { right: 24, top: 72 } };
 
 describe('standingSpot', () => {
+  it('is his corner, his right edge and his head on its edges, while nobody has put him elsewhere', () => {
+    expect(standingSpot(null, 64, { ...screen, controls: [] })).toEqual({ feet: { x: 990, y: 104 }, size: 64 });
+    expect(standingSpot(null, 128, { ...screen, controls: [] })).toEqual({ feet: { x: 964, y: 134 }, size: 128 });
+    expect(standingSpot(null, 32, { ...screen, controls: [] })).toEqual({ feet: { x: 1004, y: 92 }, size: 32 });
+  });
+
+  it('keeps his chosen size beside a control in the corner, and is small where that has no room within 96', () => {
+    expect(standingSpot(null, 64, { ...screen, controls: [box(900, 30, 116, 90)] })).toEqual({ feet: { x: 990, y: 156 }, size: 64 });
+    expect(standingSpot(null, 64, { ...screen, controls: [box(700, 0, 300, 720)] })).toEqual({ feet: { x: 1016, y: 92 }, size: 32 });
+  });
+
   it('is where he was put, at his chosen size, while that is clear', () => {
-    expect(standingSpot(kept, 64, { ...screen, controls: [] })).toEqual({ feet: put, size: 64, onRail: false });
+    expect(standingSpot(kept, 64, { ...screen, controls: [] })).toEqual({ feet: put, size: 64 });
   });
 
   it('makes him small before it moves him: into the gutter beside a page’s controls', () => {
-    expect(standingSpot(kept, 64, { ...screen, controls: [box(500, 0, 500, 720)] })).toEqual({ feet: { x: 1016, y: 684 }, size: 32, onRail: false });
+    expect(standingSpot(kept, 64, { ...screen, controls: [box(500, 0, 500, 720)] })).toEqual({ feet: { x: 1016, y: 684 }, size: 32 });
   });
 
-  it('is the rail, at his chosen size, once the nearest clear point is farther than 96', () => {
-    expect(standingSpot(kept, 64, { ...screen, controls: [box(928, 0, 112, 720)] })).toEqual({ feet: { x: 912, y: 684 }, size: 32, onRail: false });
-    expect(standingSpot(kept, 64, { ...screen, controls: [box(927, 0, 113, 720)] })).toEqual({ ...ON_RAIL, size: 64 });
-  });
-
-  it('is the nearest clear point, small, where the rail has no room either', () => {
-    expect(standingSpot(kept, 64, { ...screen, rail: null, controls: [box(800, 0, 240, 720)] })).toEqual({ feet: { x: 784, y: 684 }, size: 32, onRail: false });
-  });
-
-  it('keeps his chosen size beside the rail where nobody put him, and is small on it when even that has no room', () => {
-    expect(standingSpot(null, 128, { ...screen, controls: [box(70, 600, 200, 60)] })).toEqual({ feet: { x: 56, y: 596 }, size: 128, onRail: false });
-    expect(standingSpot(null, 128, { ...screen, controls: [box(70, 300, 970, 420)] })).toEqual({ ...ON_RAIL, size: 32 });
-  });
-
-  it('is bottom right at his chosen size where nobody put him and the rail has no room', () => {
-    expect(standingSpot(null, 64, { ...screen, rail: null, controls: [] })).toEqual({ feet: { x: 1008, y: 704 }, size: 64, onRail: false });
+  it('is the corner, at his chosen size, once the nearest clear point is farther than 96', () => {
+    expect(standingSpot(kept, 64, { ...screen, controls: [box(928, 200, 112, 520)] })).toEqual({ feet: { x: 912, y: 684 }, size: 32 });
+    expect(standingSpot(kept, 64, { ...screen, controls: [box(927, 200, 113, 520)] })).toEqual({ feet: { x: 990, y: 104 }, size: 64 });
   });
 });

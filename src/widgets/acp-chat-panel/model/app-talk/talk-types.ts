@@ -4,7 +4,7 @@ import type { VaultManifest } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode, KnowledgeProjectInsight } from '@/entities/knowledge-graph';
 import type { AcpTurnActivity, AnalysisCaptureContext, AnalysisSaveState, ChatSuggestion, InvestigationSendGuard } from '@/features/acp-session';
 import type { AgentLiveWorkInput } from '@/features/agent-activity';
-import type { MoruTalk } from '@/features/moru';
+import type { MoruCorner, MoruTalk } from '@/features/moru';
 import type { ScreenContextSnapshot } from '@/features/vault-agent';
 import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
@@ -166,8 +166,8 @@ export interface TalkOffer {
   toggle: () => void;
   /** Hears the panel's movement as it starts, so that what stands at the screen's right goes with its edge. */
   onPanelMoves: (move: PanelMove) => void;
-  /** Moru may stand here: the screen's own controls are drawn. `arrival` changes as more of them come to stand. */
-  moru: { mayStand: boolean; arrival: string };
+  /** Moru may stand here: the screen's own controls are drawn. `arrival` changes as more of them come to stand. `corner` is his until the person puts him elsewhere. */
+  moru: { mayStand: boolean; arrival: string; corner: MoruCorner };
   /** The concepts that what the agent does is named by. */
   nodes: readonly KnowledgeGraphNode[] | null | undefined;
   liveWork: AgentLiveWorkInput | null;

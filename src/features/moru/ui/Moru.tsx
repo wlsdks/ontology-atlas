@@ -48,7 +48,7 @@ export function Moru({ spot, talk, justHidden, onOpenTalk, onSeeAll, onShowConce
   const window = useWindowSize();
   const restMoves = moruRestMovesPreference.use();
   const wasMoved = useKeptPlace() !== null;
-  const { feet, size, onRail } = spot;
+  const { feet, size } = spot;
   const { state, minutes } = useShownState(talk.facts);
   const [isMenuOpen, setMenuOpen] = useState(false);
   const [isMoving, setMoving] = useState(false);
@@ -108,7 +108,7 @@ export function Moru({ spot, talk, justHidden, onOpenTalk, onSeeAll, onShowConce
         state={state}
         stepKey={talk.stepKey}
         name={stateWords}
-        label={state === 'quiet' ? t('doing.quietShort', { minutes }) : !onRail ? null : state === 'waiting' ? t('mark.asks') : t('label')}
+        label={state === 'quiet' ? t('doing.quietShort', { minutes }) : null}
         restMoves={restMoves}
         isMoving={isMoving}
         onMovingEnds={() => setMoving(false)}

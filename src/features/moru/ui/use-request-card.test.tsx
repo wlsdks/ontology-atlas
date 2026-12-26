@@ -16,11 +16,11 @@ const asks = (read: MoruRequest['read'] = 'whole', openedAt = asked): MoruTalk =
 });
 const none = () => {};
 
-function stand(talk: MoruTalk, onRail = true) {
+function stand(talk: MoruTalk) {
   const drawn = (shown: MoruTalk) => (
     <IntlProvider locale="en" messages={en}>
       <input aria-label="page" />
-      <Moru spot={{ feet: { x: 32, y: 636 }, size: 64, onRail }} talk={shown} justHidden={false} onOpenTalk={none} onSeeAll={none} onShowConcept={none} onAnswer={none} onTakenOff={none} />
+      <Moru spot={{ feet: { x: 32, y: 636 }, size: 64 }} talk={shown} justHidden={false} onOpenTalk={none} onSeeAll={none} onShowConcept={none} onAnswer={none} onTakenOff={none} />
     </IntlProvider>
   );
   const { rerender, unmount } = render(drawn(talk));
@@ -42,16 +42,15 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('his waiting card', () => {
-  it('stands its time, then folds into him at the first press elsewhere, and he says what he waits for', () => {
-    const { page } = stand(asks());
-    expect(screen.getByTestId('moru-label').textContent).toBe('Asking');
+  it('stands its time, then folds into him at the first press elsewhere, and he still shows that he waits', () => {
+    const { him, page } = stand(asks());
     wait(NO_PRESS_YET_MS + CARD_STAYS_MS - 200);
     fireEvent.pointerDown(page);
     expect(isUp()).toBe(true);
     wait(50);
     fireEvent.pointerDown(page);
     expect(isUp()).toBe(false);
-    expect(screen.getByTestId('moru-label').textContent).toBe('Asking');
+    expect(him.getAttribute('aria-label')).toBe(en.moru.mark.needsYou);
     expect(screen.getByTestId('moru-dot')).toBeTruthy();
   });
 
@@ -133,11 +132,5 @@ describe('his waiting card', () => {
     expect(isUp()).toBe(false);
     show(asks('whole', -1));
     expect(isUp()).toBe(true);
-  });
-
-  it('carries no word off the rail, where his name says that he waits', () => {
-    const { him } = stand(asks(), false);
-    expect(screen.queryByTestId('moru-label')).toBeNull();
-    expect(him.getAttribute('aria-label')).toBe(en.moru.mark.needsYou);
   });
 });

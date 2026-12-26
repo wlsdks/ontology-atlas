@@ -559,7 +559,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         : topologyInspectorState,
     [cardOwnsRightRail, topologyInspectorState],
   );
-  const { pageRef, ...moru } = useMoruOfMap({ isPanelOpen: agentDockOpen, restoreKnown, vaultStatus: topologyVaultReadModel.vault.status, topologyAgentOrchestration, agentDockTouchedRef });
+  const { pageRef, ...moru } = useMoruOfMap({ isPanelOpen: agentDockOpen, isRightTaken: chromeInspectorState.inspectorOwnsRightRail || topologyAuthoring.createNodeOpen, restoreKnown, vaultStatus: topologyVaultReadModel.vault.status, topologyAgentOrchestration, agentDockTouchedRef });
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
     analysisMode, localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,

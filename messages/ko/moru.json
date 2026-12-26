@@ -15,7 +15,6 @@
   },
   "mark": {
     "needsYou": "모루가 답을 기다려요",
-    "asks": "답 필요",
     "answer": "모루의 답이 왔어요{count, plural, =0 {} other {. 개념 #개가 바뀌었어요}}",
     "stopped": "중지했어요",
     "failed": "멈췄어요. {why}",

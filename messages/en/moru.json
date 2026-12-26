@@ -15,7 +15,6 @@
   },
   "mark": {
     "needsYou": "Moru needs your answer",
-    "asks": "Asking",
     "answer": "Moru has an answer{count, plural, =0 {} one {. # concept changed} other {. # concepts changed}}",
     "stopped": "You stopped it",
     "failed": "Stopped. {why}",
