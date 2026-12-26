@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -115,6 +115,16 @@ describe('a keyboard that comes to the terminal by itself', () => {
     key(target, ENTER);
     terminal.type('all');
     await typed('\rall');
+  });
+
+  it('brings a first press at once after a click on it, however soon that came', async () => {
+    render(pane());
+    const target = await field();
+    terminal.focus();
+    fireEvent.mouseDown(target);
+    key(target, { key: 'Escape', keyCode: 27 });
+    terminal.type('all');
+    await typed('\x1ball');
   });
 
   it('brings a first press at once where the person went there, and still no held key', async () => {
