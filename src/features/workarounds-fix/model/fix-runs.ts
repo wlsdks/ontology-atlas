@@ -16,6 +16,10 @@ import { checkLineOf } from './check-line';
 import { plainLine } from './plain-line';
 import type { FixDeletions } from './fix-deletions';
 
+const FIX_CONVERSATION = 'fix:';
+/** Whether a kept conversation is a fix's or its check's, by its key. */
+export const isFixConversation = (key: string | null): boolean => key?.startsWith(FIX_CONVERSATION) === true;
+
 /** Which conversation of a fix: the one that fixes, or the fresh one that runs its steps. */
 export type FixStage = 'fixing' | 'checking';
 
@@ -192,7 +196,7 @@ export function createFixRunsStore({
   const send = (fixId: string, stage: FixStage, cwd: string, text: string, seat: Seat) => {
     nonce += 1;
     const sent = now() * 1000 + nonce;
-    const key = stage === 'fixing' ? `fix:fixing:${fixId}` : `fix:checking:${fixId}:${sent}`;
+    const key = stage === 'fixing' ? `${FIX_CONVERSATION}fixing:${fixId}` : `${FIX_CONVERSATION}checking:${fixId}:${sent}`;
     const conversation: FixConversation = { fixId, stage, key, cwd, request: { text, nonce: sent, scopeKey: key } };
     const before = runOf(fixId)?.conversations[stage];
     if (before && before.key !== key) {

@@ -13,19 +13,22 @@ import type { useTopologyPreferences } from "../../model/use-topology-preference
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
-import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface, WidgetErrorFallback } from "@/shared/ui";
+import { AGENT_DOCK_INSET_SURFACE_CLASS, Surface, WidgetErrorFallback } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
-import { AcpChatPanel, AcpChatResizeHandle, dockReflowRunning, mapConversationKey, settleRequest, useSayNotSent } from "@/widgets/acp-chat-panel";
+import { AcpChatPanel, AcpChatResizeHandle, DOCK_SETTLE_FALLBACK_MS, mapConversationKey, settleRequest, useSayNotSent } from "@/widgets/acp-chat-panel";
 import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
 import { VaultAgentPanel } from "@/widgets/vault-agent-panel";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { subjectSuggestions } from "@/features/acp-session";
+import type { AgentDockHost } from "@/shared/ui/agent-dock/agent-connection-identity";
+import { deadline } from "@/shared/lib/scheduling/delays";
 import { createChatDraftStore } from "@/shared/lib/agent-chat/chat-drafts";
 import { reportChatDraftPresence, type ChatDraftPresence } from "../../model/agent/chat-draft-presence";
 import { useMapRequestsGivenBack } from "../../model/agent/use-map-requests-given-back";
 import { followSession } from "../../model/agent/agent-marks/use-agent-work";
+import { moruTold } from "../../model/moru/moru-told";
 import { focusAnswererPicker } from "../../model/agent/answerer-focus";
 import { directAnswererValue } from "@/shared/ui/agent-dock/answerer-picker";
 import type { AcpTurnActivity } from "@/features/acp-session";
@@ -34,6 +37,8 @@ import { FixConversationPanel } from "./FixConversationPanel";
 
 /** The name the map's own conversation reports its turn under. */
 const MAP_CONVERSATION = "map";
+/** The panel's way out, `--agent-panel-reflow-duration`, and a frame over it. */
+const DOCK_EXIT_MS = 280;
 
 interface TopologyAgentDockProps {
   /** What the Map's start screen hears of the turn that makes the first map. */
@@ -41,6 +46,8 @@ interface TopologyAgentDockProps {
   /** The question asked from a listed feature's panel, and whether that panel is open. */
   panelQuestion?: PanelQuestionSeat;
   panelOpen?: boolean;
+  /** Moru, whom the panel folds into; null while he is off the screen. */
+  host?: AgentDockHost | null;
   vaultAgentPrefill: VaultAgentPrefill | null;
   chatSuggestions: import("@/features/acp-session/model/chat-suggestions/chat-suggestions").ChatSuggestion[];
   routeState: import("@/views/home/model/route-state/url-state").HomeRouteState;
@@ -104,7 +111,7 @@ interface TopologyAgentDockProps {
 }
 
 export function TopologyAgentDock({
-  firstMapReports, panelQuestion, panelOpen = false, vaultAgentPrefill: incomingPrefill, chatSuggestions, routeState, topologyVaultReadModel, topologyPreferences,
+  firstMapReports, panelQuestion, panelOpen = false, host = null, vaultAgentPrefill: incomingPrefill, chatSuggestions, routeState, topologyVaultReadModel, topologyPreferences,
   topologyAgentOrchestration, topologyNavigationActions, homeWorkbenchController, acpRuntimeController,
   topologyAgentActivity, topologyTurnCapture, topologyAuthoring, topologyCanvasFocus
 }: TopologyAgentDockProps) {
@@ -167,11 +174,22 @@ export function TopologyAgentDock({
   );
   const { chatKnownSlugs, chatKnownRelations, handleChatHoverSlug } = topologyCanvasFocus;
   const keepsConversation = !(questionBasis?.vaultPath === gitVaultPath && questionBasis.sourceRoot);
-  // The frame's width transition starts the session at its end; with none running it starts now.
+  // The session starts once the panel has come in, so its boot never interrupts the motion; where nothing moves it starts now.
   const dockFrameRef = useRef<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!acpDockFrameOpen || acpChatOpen) return;
-    if (!dockReflowRunning(dockFrameRef.current)) startAcpSession();
+    const comingIn = dockFrameRef.current?.querySelector('[data-agent-dock-surface]')?.getAnimations?.()
+      .find((animation) => animation.playState === 'running' && !('animationName' in animation));
+    if (!comingIn) {
+      startAcpSession();
+      return;
+    }
+    const withdraw = deadline(startAcpSession, DOCK_SETTLE_FALLBACK_MS);
+    comingIn.addEventListener('finish', startAcpSession);
+    return () => {
+      withdraw();
+      comingIn.removeEventListener('finish', startAcpSession);
+    };
   }, [acpDockFrameOpen, acpChatOpen, startAcpSession]);
 
   /*
@@ -241,7 +259,11 @@ export function TopologyAgentDock({
     onPresentationVisibilityChange={setAcpPresentationVisible}
     onHoverSlug={handleChatHoverSlug}
     onTurnActivityChange={tellMapTurn}
-    onSessionTold={(told) => followSession({ agentId: `map:${gitVaultPath}:${acpRuntime.id}`, agentName: acpRuntime.label, runtimeId: acpRuntime.id, folder: gitVaultPath }, told)}
+    onSessionTold={(told) => {
+      followSession({ agentId: `map:${gitVaultPath}:${acpRuntime.id}`, agentName: acpRuntime.label, runtimeId: acpRuntime.id, folder: gitVaultPath }, told);
+      moruTold.hear(gitVaultPath, told);
+    }}
+    dockHost={host}
     {...(questionKey ? askReports : firstMapReports)}
     onMapIntent={handleAcpMapIntent}
     onOntologyRelationPreviewChange={setAcpRelationPreview}
@@ -291,35 +313,28 @@ export function TopologyAgentDock({
           prefillRequest={preparedRequest}
           takesFocusOnOpen={takesFocusOnOpen}
           putAway={conversationPutAway}
+          host={host}
           draftStore={draftStore}
         />
       </SilentSuspense>
     </ErrorBoundary>
-    {/* The user's own coding agent, sharing the key branch's slot; it stands beside the map, never
-       over it. */}
+    {/* The user's own coding agent, sharing the key branch's slot; it lies over
+       the map's right end and slides there (`use-dock-move.ts`). */}
     {gitVaultPath ? (
       <div
         ref={dockFrameRef}
         data-agent-dock-frame="true"
         data-right-dock={acpDockFrameOpen || chatMounted ? "chat" : undefined}
-        style={{
-          width: acpDockFrameOpen ? `${chatWidth.width}px` : "0px",
-          ...agentDockReflowStyle("width"),
-        }}
-        onTransitionEnd={(event) => {
-          if (event.target !== event.currentTarget || event.propertyName !== "width") return;
-          // Layout claims space before the session launches, so ACP boot cannot interrupt finished
-          // motion.
-          if (!acpDockFrameOpen || acpChatOpen) return;
-          startAcpSession();
-        }}
-        className="relative min-h-0 shrink-0 overflow-hidden bg-[color:var(--color-canvas)]"
+        data-dock-frame={acpDockFrameOpen ? "open" : "closed"}
+        style={{ width: acpDockFrameOpen ? `${chatWidth.width}px` : "0px" }}
+        className="relative z-20 min-h-0 shrink-0"
       >
         {runtimeChatOpen || chatMounted ? (
           <Surface
             open={acpDockFrameOpen}
             as="aside"
             motion="overlay"
+            exitMs={DOCK_EXIT_MS}
             // Mount and open are separate so the exit animation runs. A running turn stays mounted
             // behind the closed dock; an idle panel unmounts on exit.
             onExited={() => { if (acpTurnStartedAtRef.current === null) { setChatMounted(false); setSurfaceHeld(false); } }}
@@ -328,7 +343,6 @@ export function TopologyAgentDock({
             style={{
               width: `calc(${chatWidth.width}px - var(--chrome-inset))`,
             }}
-            // Only the outer frame animates, or the pinned content re-wraps every frame.
             className={`${AGENT_DOCK_INSET_SURFACE_CLASS} flex min-h-0 shrink-0 flex-col p-4`}
           >
             <AcpChatResizeHandle
@@ -350,7 +364,8 @@ export function TopologyAgentDock({
             >
               <AnalysisWorkbench
                 takesFocusOnOpen={takesFocusOnOpen}
-                returnFocusSelector={'[data-testid="topology-vault-agent-toggle"]'}
+                returnFocusSelector={'[data-testid="moru"], [data-testid="topology-vault-agent-toggle"]'}
+                fold={host && { label: host.foldLabel, onFold: () => { fixConversation?.hide(); host.onFold(); } }}
                 context={meaningAnalysisContext}
                 capture={analysisCapture}
                 conversationLabel={fixConversation?.branch ?? askedAbout?.title}

@@ -30,7 +30,7 @@ const MESSAGE_BOX = '[data-message-box] textarea:not(:disabled)';
  * save state of a recorded turn. The dock is the conversation alone:
  * `docs/records/decisions/2026-12-02-map-dock-conversation-only-df5426f8-07cc-4e89-998f-5dd7ad910c3f.md`.
  */
-export function AnalysisWorkbench({ context, contextLabel, conversationLabel = null, contextKind = null, open, conversation, onClose, capture, returnFocusSelector, takesFocusOnOpen = true }: {
+export function AnalysisWorkbench({ context, contextLabel, conversationLabel = null, contextKind = null, open, conversation, onClose, capture, returnFocusSelector, takesFocusOnOpen = true, fold = null }: {
   context: Pick<AnalysisCaptureContext, 'handle' | 'writable'>;
   contextLabel: string;
   conversationLabel?: string | null;
@@ -40,6 +40,8 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
   capture?: { state: AnalysisSaveState | null; setState: (state: AnalysisSaveState) => void };
   onClose: () => void;
   returnFocusSelector?: string;
+  /** Set where the panel folds into something that stands for it, by its close button; Escape still closes it. */
+  fold?: { label: string; onFold: () => void } | null;
   /** False when the panel comes back on its own, so focus stays where the person is. */
   takesFocusOnOpen?: boolean;
 }) {
@@ -131,8 +133,9 @@ export function AnalysisWorkbench({ context, contextLabel, conversationLabel = n
       caption={t('conversationTitle')}
       title={conversationLabel ?? contextLabel}
       subject={subjectKind ? { kind: subjectKind, label: tKinds(subjectKindMessageKey(subjectKind)) } : null}
-      closeLabel={t('closeConversation')}
-      onClose={onClose}
+      closeLabel={fold?.label ?? t('closeConversation')}
+      onClose={fold?.onFold ?? onClose}
+      folds={fold !== null}
       closeRef={closeRef}
       closeTestId="analysis-workbench-close"
       eyebrowTestId="analysis-workbench-eyebrow"

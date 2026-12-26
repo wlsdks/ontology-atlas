@@ -1,0 +1,56 @@
+import { lastTurnEndedEarly } from '@/features/acp-session';
+import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
+
+/** What the map's talk told last, kept outside its panel, which is gone while Moru stands for it. */
+export interface MoruTold {
+  folder: string | null;
+  running: { startedAt: number; newestStepAt: number } | null;
+  /** Changes with each thing the agent is seen to do. */
+  stepKey: string | null;
+  /** The newest end of a turn nobody has read. */
+  ended: { key: string; failed: boolean } | null;
+}
+
+export const NOTHING_TOLD: MoruTold = { folder: null, running: null, stepKey: null, ended: null };
+
+const stepOf = ({ sessionId, events }: AcpSessionTold): string => {
+  const last = events.at(-1);
+  if (!last) return `${sessionId}:0`;
+  return `${sessionId}:${events.length}:${last.id}:${last.kind === 'tool' ? last.status : last.text.length}`;
+};
+
+/** The talk after what its panel told; null is a panel that is gone. Linear in the last request's repeats, else constant time. */
+export function afterTold(was: MoruTold, folder: string, told: AcpSessionTold | null, nowMs: number): MoruTold {
+  const before = was.folder === folder ? was : { ...NOTHING_TOLD, folder };
+  if (told === null) return before.running ? { ...before, running: null, stepKey: null } : before;
+  if (told.status === 'thinking') {
+    const stepKey = stepOf(told);
+    if (before.running && before.stepKey === stepKey) return before;
+    return { ...before, running: { startedAt: before.running?.startedAt ?? nowMs, newestStepAt: nowMs }, stepKey, ended: null };
+  }
+  if (!before.running) return before;
+  const failed = told.status === 'error' || told.status === 'exited' || lastTurnEndedEarly(told.sessionId, told.events);
+  return { ...before, running: null, stepKey: null, ended: { key: `${told.sessionId}:${nowMs}`, failed } };
+}
+
+let told: MoruTold = NOTHING_TOLD;
+const listeners = new Set<() => void>();
+const keep = (next: MoruTold) => {
+  if (next === told) return;
+  told = next;
+  listeners.forEach((listener) => listener());
+};
+
+export const moruTold = {
+  read: () => told,
+  readServer: () => NOTHING_TOLD,
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+  hear: (folder: string, session: AcpSessionTold | null) => keep(afterTold(told, folder, session, Date.now())),
+  /** The person has the talk before them. */
+  markRead: () => keep(told.ended ? { ...told, ended: null } : told),
+};

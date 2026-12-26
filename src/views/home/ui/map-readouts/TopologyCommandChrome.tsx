@@ -5,11 +5,12 @@ import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { buildTopologyReturnMarker } from "@/entities/knowledge-graph";
+import { MoruTile } from "@/features/moru";
 import { AgentActivityChip } from "@/features/agent-activity";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { buildConstellationAgentPrompt, useSavedConstellations } from "@/features/saved-constellations";
 import { SwitcherHeaderFactContext } from "@/features/vault-switch";
-import { seatConversation } from "@/features/workarounds-fix";
+import { isFixConversation, seatConversation } from "@/features/workarounds-fix";
 import { Link } from '@/shared/ui/routing/link';
 import { writeMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { armMapLayoutMorph } from "@/shared/lib/map-canvas/map-layout-morph-store";
@@ -31,6 +32,7 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { canCopyTopologyPathPacket } from "../../lib/map-canvas/topology-path-chip-state";
 import { useMapToolbarTopReserve } from "../../model/map-canvas/use-map-toolbar-top-reserve";
+import type { useMoruOnMap } from "../../model/moru/use-moru-on-map";
 import type { useTopologyAgentActivity } from "../../model/agent/use-topology-agent-activity";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
@@ -90,6 +92,7 @@ interface TopologyCommandChromeProps {
   restoreKnown: boolean;
   requestVaultOpen: () => void;
   topologyAgentActivity: Pick<ReturnType<typeof useTopologyAgentActivity>, "acpLiveWork" | "workingConversation">;
+  moru: Pick<ReturnType<typeof useMoruOnMap>, "isHere" | "isOff" | "talk" | "press">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm" | "indexPanelCollapsedStored" | "handleChangeIndexDefaultCollapsed">;
   topologySceneControls: Pick<
@@ -152,7 +155,7 @@ export function TopologyCommandChrome({
   handleFootprintLens, handleFootprintBrush, agentDockTouchedRef, noFolderSettled, restoreKnown, requestVaultOpen,
   topologyPreferences, topologyInspectorState, topologyAuthoring, topologyCanvasFocus,
   topologyVaultReadModel, topologyGraphProjection, topologyAgentOrchestration, topologySceneControls,
-  topologyRouteControls, topologyNavigationActions, topologyAgentActivity,
+  topologyRouteControls, topologyNavigationActions, topologyAgentActivity, moru,
   topologyCreateIntent, topologyIndexPresentation, topologyExplorationLenses, workaroundsLens
 }: TopologyCommandChromeProps) {
   const { topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive } = topologyCreateIntent;
@@ -574,7 +577,9 @@ export function TopologyCommandChrome({
                   <AgentActivityChip
                     className="pointer-events-auto"
                     groupLabel={t('controls.activityGroupAriaLabel')}
-                    conversation={(form) => (
+                    // Moru tells of the map's own talk; of a fix at work nothing else on the map does.
+                    statusElsewhere={moru.isHere && !isFixConversation(keptAtWork)}
+                    conversation={moru.isHere ? undefined : (form) => (
                       <ChromeSegment
                         // The press closes what it opened.
                         onClick={() => {
@@ -615,6 +620,7 @@ export function TopologyCommandChrome({
                     onOpenConversation={openVaultAgent}
                     onOpenWork={keptAtWork === null ? undefined : openConversationAtWork}
                   />
+                  {moru.isOff ? <MoruTile facts={moru.talk.facts} onOpenTalk={moru.press} /> : null}
                 </div>
               </div>
           </div>

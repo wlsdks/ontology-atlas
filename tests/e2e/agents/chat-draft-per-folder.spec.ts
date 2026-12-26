@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { chooseDesktopFolder, installDesktopRailRuntime, storefrontFiles } from '../desktop-rail-arrival-harness';
 import { seedFirstRunSeen } from '../first-run-seed';
 import { READY_AGENT } from '../map/open-map-on-app';
+import { MAP_CHAT_DOOR } from '../map-chat-door';
 
 const SHOP = '/Users/probe/shop';
 const PAPER = '/Users/probe/paper';
@@ -21,7 +22,7 @@ async function switchTo(page: Page, folder: string) {
 }
 
 async function openChat(page: Page) {
-  if (!(await composer(page).isVisible())) await page.getByTestId('topology-vault-agent-toggle').click();
+  if (!(await composer(page).isVisible())) await page.getByTestId(MAP_CHAT_DOOR).click();
   await expect(composer(page)).toBeVisible();
 }
 

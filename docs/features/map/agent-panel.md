@@ -29,6 +29,25 @@ closed by the person, it stays closed. Then the status in the map's top row says
 that an agent works, and the row it opens leads to that conversation, a fix's
 included. For an agent at work outside this app the row is only read.
 
+#### Moru stands for the hidden panel (2026-12-26, desktop app only)
+
+Hiding the panel turns it into Moru, who stands at the foot of the rail until the person drags him
+elsewhere; that place holds across screens and restarts, and nothing moves him but the person and a
+control that needs the spot. A press on him, or `⌘J`, opens the panel while he goes to his seat in its
+header. Hiding from the header sends him back; a press while he is on his way turns him round, and one in
+the panel keeps it open. Hiding ends no turn, the built-in agent's included.
+
+- He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
+  waiting for an answer, done and unread, failed. The map's Chat button and agent status leave while he
+  stands and come back once he is taken off the screen from his menu.
+- A command or file request waiting for an answer stands beside him. **Allow once** is there only when the
+  whole request is; otherwise the card leads to the panel. The buttons take no press in their first 500 ms,
+  and the answer goes the way the panel's own card sends it.
+- His menu (right-click or `Shift+F10`) holds his size, four corners, moving by the arrow keys, his first
+  place, resting movement and taking him off. Reduced motion replaces the flight with a fade. Standing
+  still he asks for no animation frame.
+- The panel slides over a map that keeps its size; the camera moves the map into the room that is left.
+
 #### Changed this conversation (2026-11-29, desktop app only)
 Before an agent turn starts, the app copies the folder's Markdown and its two
 binding files into its own data folder (`src-tauri/crates/agent-undo`). After
@@ -380,9 +399,9 @@ allowance away at once.
 - **Continues even if the conversation disconnects** — Starting a new conversation includes the **most recently applied changes** to this folder (git history up to 5 lines, max 120 characters per line) as context. Conversation content itself is not saved — changed content remains in frontmatter and git, becoming the context for the next conversation.
 - **Summary of this conversation** (retired 2026-12-15: Changed this conversation lists each write) — The subtitle in the header changed to "N concepts · M connections in this conversation" (counting only those successfully saved). Only the text changes; the line's position and size remain the same.
 - **Same sentences even when coming from another screen** — The "Ask by Voice" button in node details and "Agent by Voice" in the `⋮` menu of insight list rows use **the same sentences created by the same code** as the buttons above. What the address (`?ask=missing-definition|missing-domain|missing-relations`) carries when coming from insights is **only the type of request**; the actual sentence is created by the arriving screen in its language. Since the address is the state, pressing back restores the same context, and closing the panel removes the request along with it.
-- **Non-overlapping** — While the panel is open, the info area of the selected node shifts inward by the panel's width (they are a pair meant to be read together). The timing and acceleration curve of this shift match exactly how the panel opens.
+- **Non-overlapping** — While the panel is open, the info area of the selected node shifts inward by the panel's width (they are a pair meant to be read together). Both slide as one movement.
 - **14-inch top chrome also yields the same width** — If there is a selected node info area, the top map tools move to the remaining center of the map excluding that area. When the agent dock opens, central/right button labels collapse into icons by density so two absolute lanes do not overlap.
-- **Map camera also reads remaining width in the same clock** — On every frame where the agent dock's width changes, the current view among full/selected node/area/path/full lens follows the new available area, confirming target and speed together on the last frame. Thus, the camera does not start separately or bounce behind the dock, and manually panned/zoomed screens are not taken away. When closing node details, it does not incorrectly leave the exiting panel's width as the final overview safe zone.
+- **Map camera also reads remaining width in the same clock** — When the agent dock opens or hides, the current view among full/selected node/area/path/full lens follows the new available area over the same time and curve as the panel. Thus, the camera does not start separately or bounce behind the dock, and manually panned/zoomed screens are not taken away. When closing node details, it does not incorrectly leave the exiting panel's width as the final overview safe zone.
 - **Work status and notifications do not open separate windows for the same fact** — The work status row opens only current agent/steps/target; the independent bell in the top-right toolbar opens only notifications and work receipts. Unread counts are overlapping badges within the bell, not increasing the square tile width. The notification panel uses `--map-panel-width` to secure a reading width up to 352px. The status row itself uses natural content width rather than short toolbar width, stopping only at 520px, so agent name and last work time are not cut off first.
 - **Start conversation directly from the agent destination** — The large "Open Conversation with this Tool" button of the prepared executor places the runtime id in the queue for the session only and navigates to `/topology`. The map consumes the queue once to open the dock only when executor detection ends and the same id is ready.
 - **Give meaning to top/bottom margins (2026-07-28)** — While keys are not yet connected, **top** means "what can be asked," **bottom** means "what is needed + buttons to do it," and **center** is where the conversation will appear (answers actually appear there upon sending). During conversation or when asking for consent, content grows from the bottom, bringing answers and clickable buttons closer. Measured at 1512×950: The two previously meaningless empty margins (top 361px · bottom 361px) were merged into one meaningful space, and during conversation, the margin reduced from 639 → 512px.

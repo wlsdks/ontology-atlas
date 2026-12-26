@@ -32,6 +32,7 @@ interface Options {
   setRouteState: (updater: Partial<import("@/views/home/model/route-state/url-state").HomeRouteState> | ((current: import("@/views/home/model/route-state/url-state").HomeRouteState) => import("@/views/home/model/route-state/url-state").HomeRouteState), options?: import("@/views/home/model/route-state/use-home-route-state").HomeRouteStateUpdateOptions | undefined) => void;
   noFolderSettled: ReturnType<typeof useFirstRunNoFolderSettled>;
   requestVaultOpen: () => void;
+  toggleTalk: () => void;
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "agentDockOpen" | "closeVaultAgent">;
   homeWorkbenchController: Pick<ReturnType<typeof useHomeWorkbenchController>, "acpDockFrameOpenRef">;
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "routedConstellation" | "setActiveConstellation">;
@@ -57,7 +58,7 @@ export function useTopologyKeyboard({
   setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
   analysisMode, localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
   topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
-  topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
+  topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration, toggleTalk,
   homeWorkbenchController
 }: Options) {
   const { canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
@@ -156,6 +157,11 @@ export function useTopologyKeyboard({
         if (agentAwaitingDecision) return;
         setOntologySearchOpen((v) => !v);
       },
+    },
+    {
+      combo: { key: "j", meta: true },
+      inFields: true,
+      onFire: toggleTalk,
     },
     {
       combo: { key: "?" },

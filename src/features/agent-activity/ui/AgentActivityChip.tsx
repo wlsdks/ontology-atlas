@@ -30,6 +30,7 @@ export function AgentActivityChip({
   suppressed = false,
   liveWork = null,
   conversationOpen = false,
+  statusElsewhere = false,
   compact = false,
   onOpenChange,
   onOpenNode,
@@ -51,6 +52,8 @@ export function AgentActivityChip({
    * turn's status leaves the toolbar. Work the panel does not show still speaks here.
    */
   conversationOpen?: boolean;
+  /** Something else on the screen tells what the agent does, so the group keeps the bell alone. */
+  statusElsewhere?: boolean;
   /**
    * The lane is in its crowded state (a docked panel beside it, or a focus). The status then
    * folds to its dot and the agent's name, as it does below `xl`.
@@ -163,7 +166,7 @@ export function AgentActivityChip({
     (feed.notificationsEnabled && feed.notifications.length > 0) || feed.workReceipts.length > 0 || feed.newerWorkLines > 0 || feed.newerHeartbeat || feed.activityLogUnreadable;
   // Only a session at work has a status; finished work is the bell's, and the surface reads as the entry.
   const sessionAtWork = feed.work.mode === 'live' || feed.work.mode === 'recent-write';
-  const showStatus = feed.showStatus && sessionAtWork && !(liveWork !== null && conversationOpen);
+  const showStatus = !statusElsewhere && feed.showStatus && sessionAtWork && !(liveWork !== null && conversationOpen);
   // While the stack has receded (during a datasheet investigation) its segments **unmount** — the
   // stack disappears by `opacity-0` alone, so leaving them makes an invisible but pressable control.
   // With nothing to say and nothing to open, they take up no space; the conversation entry stays.

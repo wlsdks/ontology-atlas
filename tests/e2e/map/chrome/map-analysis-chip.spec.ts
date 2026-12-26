@@ -5,6 +5,7 @@ import { FRAME_INTERVAL_BUDGET_MS, PERF_BARS } from "../../motion-sampler";
 import { installDesktopRailRuntime, readDesktopFile, writeDesktopFile } from "../../desktop-rail-arrival-harness";
 import { openMapOnApp } from "../open-map-on-app";
 import { waitForAnimationsDone, waitForBoxStill } from "../../settle";
+import { MAP_CHAT_DOOR } from "../../map-chat-door";
 
 test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
@@ -194,7 +195,7 @@ test.describe("the map analysis chip", () => {
         expect(covered.overlapping, `the chip overlaps a control at ${size.width}x${size.height}`).toEqual([]);
       }
 
-      await page.getByTestId("topology-vault-agent-toggle").click();
+      await page.getByTestId(MAP_CHAT_DOOR).click();
       const dock = page.getByTestId("vault-agent-panel");
       await expect(dock).toHaveAttribute("data-agent-panel-state", "open");
       await waitForBoxStill(dock);

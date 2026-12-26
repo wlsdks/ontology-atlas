@@ -11,6 +11,7 @@ import { installLibraryWorkHarness } from './library-work-harness';
 import { openFolderFromFirstRun } from './open-folder';
 import { waitForAnimationsDone } from './settle';
 import { TOAST_SHIFT_VAR } from '../../src/shared/ui/toast/toast-clearance';
+import { MAP_CHAT_DOOR } from './map-chat-door';
 
 /**
  * For you behind the desktop bridge. The documents' rows are what Rust's `for_you_rows` answers
@@ -77,7 +78,7 @@ test("an Atlas agent's ask stands first, opens its conversation, and leaves once
   const harness = await installLibraryWorkHarness(page, {});
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/topology/?guides=off');
-  await page.getByTestId('topology-vault-agent-toggle').click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   const chat = page.getByTestId('acp-chat-panel');
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');
   await chat.getByRole('textbox').fill('Write the architecture page.');
@@ -406,7 +407,7 @@ async function openStoppedAgent(page: Page, locale: 'ko' | 'en', whole = true, p
   await answerCommandRead(page, whole);
   await openFolderFromFirstRun(page, 'en');
   await page.goto(`/${locale}/topology/?guides=off`);
-  await page.getByTestId('topology-vault-agent-toggle').click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   const chat = page.getByTestId('acp-chat-panel');
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');
   await chat.getByRole('textbox').fill(locale === 'ko' ? '이 화면이 창 높이를 다 쓰게 바꾸고, 바뀐 화면의 테스트를 돌려 줘.' : 'Make this screen use the whole window, then run its tests.');

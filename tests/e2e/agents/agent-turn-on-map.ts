@@ -60,6 +60,10 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
         conversationId: args.conversationId, unrecorded: false, cutShort: null, changedByOthers: [],
         groups: written.length ? [{ id: 'turn', turn: 1, undone: Boolean(host.__turnUndone), undoUnfinished: false, mayHoldOthers: false, files: written.map((path) => ({ path, change: 'modified', heldBack: null })) }] : [],
       });
+      if (command === 'work_status_command_line') {
+        const full = String(args.command);
+        return Promise.resolve({ line: { words: [full], full, description: null, scriptLines: null, kind: 'other' }, push: null, whole: true });
+      }
       if (command === 'agent_undo_changes') return Promise.resolve(changes());
       if (command === 'agent_undo_undo') {
         host.__turnUndone = true;
@@ -81,7 +85,7 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
   }, { byPath: conceptByPath(files), refused: undoRefused, original: files });
   await openFolderFromFirstRun(page, locale);
   await page.goto(`/${locale}/?guides=off&e2e=1`);
-  await page.getByTestId('topology-vault-agent-toggle').click();
+  await page.getByTestId('moru').click();
   const panel = page.getByTestId('acp-chat-panel');
   await expect(panel).toHaveAttribute('data-acp-status', 'ready');
   await expect.poll(() => page.evaluate(() => {

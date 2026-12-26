@@ -476,7 +476,7 @@ export function useTopologyAgentOrchestration({
     openVaultAgent();
   }, [agentDockDefaultOpen, agentDockTouchedRef, openVaultAgent]);
   return {
-    closeVaultAgent, agentDockOpen, runtimeChatOpen, openVaultAgent, handleIndexTabExpandFromAgent,
+    closeVaultAgent, agentDockOpen, builtInAtWork, runtimeChatOpen, openVaultAgent, handleIndexTabExpandFromAgent,
     analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, askAgentAboutSelectedNode, askAgentAboutMissingName, keyChatOpen,
     vaultAgentScreenContext, askPrefill, businessFlowRequest,
     conversationReturnedOnItsOwn, conversationPutAway, openCodingAgent, chooseAnswerer, answererFocus,

@@ -391,7 +391,7 @@ The compass is the app identity; Moru is the pixel companion (contract `docs/des
 
 - Three separately authored grids (`full` 64, `compact` 32, `micro` 16): never derive a miniature by downscaling the master; only whole-number nearest-neighbour scaling is allowed.
 - Moru's navy, stone gray, ivory and indigo palette belongs only inside mascot rasters and brand compositions; it never becomes application tokens, status colours, control fills or data colours.
-- **Truthful motion.** The persistent presence runs one finite path only when `Agent Work Visibility` supplies verified read-like tool state and a terminal completion; pose, `data-mascot-state` and the `role=status` text share one mapping. No idle loop, inferred work or glow. `BrandWaitingMark` (pending operations) never implies progress or completion.
+- **Truthful motion.** The persistent presence runs one finite path only when `Agent Work Visibility` supplies verified read-like tool state and a terminal completion; pose, `data-mascot-state` and the `role=status` text share one mapping. No idle loop, inferred work or glow. The standing Moru (`src/features/moru/`, in the app) shows the same verified states and may make one finite resting movement at a time, which his menu turns off. `BrandWaitingMark` (pending operations) never implies progress or completion.
 
 ## Absolute rules (Don'ts)
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Cpu, KeyRound, Plug, SquareTerminal, type LucideIcon } from 'lucide-react';
 
 import { cn } from '@/shared/lib/cn';
@@ -25,6 +26,15 @@ const TILE: Record<AgentConnectionKind, { glyph: LucideIcon; className: string }
 /** The badge repeats the tile's glyph only where the glyph names the access: a key, a local server. */
 const BADGE_GLYPH: Partial<Record<AgentConnectionKind, LucideIcon>> = { key: KeyRound, local: Cpu };
 
+export interface AgentDockHost {
+  name: string;
+  face: ReactNode;
+  /** The one line under the name where the panel runs the person's own Claude Code. */
+  note: string;
+  foldLabel: string;
+  onFold: () => void;
+}
+
 export function AgentConnectionIdentity({
   kind,
   label,
@@ -33,6 +43,7 @@ export function AgentConnectionIdentity({
   badge = null,
   note,
   log = null,
+  host = null,
 }: {
   kind: AgentConnectionKind;
   /** The block's accessible name. */
@@ -44,6 +55,8 @@ export function AgentConnectionIdentity({
   /** Where what the agent reads goes, in one or two lines. */
   note: string;
   log?: { label: string; onOpen: () => void } | null;
+  /** Who stands for the panel: its face in the tile's place, a press on which folds the panel, and its name before the program's. */
+  host?: AgentDockHost | null;
 }) {
   const tile = TILE[kind];
   const Glyph = tile.glyph;
@@ -57,7 +70,19 @@ export function AgentConnectionIdentity({
     >
       {/* Keyed on the kind, so a change of connection reads as one short swap. */}
       <div key={kind} className="agent-panel-stage-swap grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1">
-        <span
+        {host ? (
+          <button
+            type="button"
+            data-testid="agent-dock-host"
+            data-agent-dock-seat=""
+            aria-label={host.foldLabel}
+            title={host.foldLabel}
+            onClick={host.onFold}
+            className="-m-0.5 flex size-8 items-center justify-center rounded-chip in-data-[moru-away]:opacity-0"
+          >
+            {host.face}
+          </button>
+        ) : <span
           aria-hidden
           data-connection-tile={kind}
           className={cn(
@@ -66,11 +91,12 @@ export function AgentConnectionIdentity({
           )}
         >
           <Glyph size={ICON_SIZE.md} aria-hidden />
-        </span>
+        </span>}
         <p className="flex min-w-0 items-baseline gap-2">
+          {host ? <span className="shrink-0 text-body font-[var(--font-weight-strong)] leading-body text-[color:var(--color-text-primary)]">{host.name}</span> : null}
           <span
             data-testid="agent-connection-name"
-            className="min-w-0 truncate text-body font-[var(--font-weight-emphasis)] leading-body text-[color:var(--color-text-primary)]"
+            className={cn('min-w-0 truncate text-body leading-body', host ? 'text-[color:var(--color-text-tertiary)]' : 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]')}
           >
             {name}
           </span>

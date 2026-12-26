@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, installDesktopRailRuntime, storefrontSampleFiles } from '../desktop-rail-arrival-harness';
 import { openMapOnApp, READY_AGENT } from '../map/open-map-on-app';
+import { MAP_CHAT_DOOR } from '../map-chat-door';
 
 /** What a person typed in the map's chat against the request that Ask writes there. */
 
@@ -42,7 +43,7 @@ async function openChat(page: Page) {
   await expect(async () => {
     if (await composer(page).isVisible()) return;
     await page.keyboard.press('Escape');
-    await page.getByTestId('topology-vault-agent-toggle').click({ timeout: 1000 });
+    await page.getByTestId(MAP_CHAT_DOOR).click({ timeout: 1000 });
   }).toPass();
   await expect(composer(page)).toBeVisible();
 }

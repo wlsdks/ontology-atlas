@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { useMoruHere } from '@/shared/lib/agent-chat/moru-here';
 import { cn } from '@/shared/lib/cn';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -122,25 +123,27 @@ function CardBox({ entry, open, others, onOpenList }: {
   const cardRef = useRef<HTMLDivElement>(null);
   const probe = useCornerSeat(open, cardRef);
   const tint = seatTintOf(entry);
+  const isMoruHere = useMoruHere();
   return (
     <div
       ref={cardRef}
       data-testid="work-run-card"
       {...{ [WORK_CARD_ATTRIBUTE]: '' }}
       data-run-kind={entry.kind}
+      data-moru-here={isMoruHere ? '' : undefined}
       data-phase={entry.run.phase}
       data-state={open ? 'open' : 'closed'}
       // A floor wall: notifications stand above the card instead of over it.
       data-toast-wall={open ? 'bottom' : undefined}
       inert={!open}
       className={cn(
-        'app-update-card pointer-events-auto fixed z-50 h-36 w-[min(25rem,calc(100vw-2rem))] overflow-clip max-sm:h-30',
+        'group/work-card app-update-card pointer-events-auto fixed z-50 h-36 w-[min(25rem,calc(100vw-2rem))] overflow-clip max-sm:h-30',
         'right-4 bottom-[var(--app-work-card-bottom-offset,var(--app-toast-bottom-offset,calc(var(--app-toast-bottom-reserve,0px)_+_16px)))]',
         'rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--color-elevated)] shadow-[var(--shadow-elevation-2)]',
       )}
     >
       <span ref={probe} aria-hidden className="pointer-events-none invisible absolute h-0 w-[var(--app-toast-right-offset,16px)]" />
-      <MoruLight tint={tint} tintKey={entry.kind === 'scheduled' ? tint : entry.run.phase} />
+      {isMoruHere ? null : <MoruLight tint={tint} tintKey={entry.kind === 'scheduled' ? tint : entry.run.phase} />}
       {layers.leaving && !reducedMotion ? (
         <EntryLayer key={`leaving-${layerOf(layers.leaving)}`} entry={layers.leaving} motion="out" others={[]} onOpenList={onOpenList} />
       ) : null}
@@ -154,6 +157,13 @@ const LIGHT_BY_TINT: Record<Exclude<SeatTint, 'running'>, string> = {
   amber: 'bg-[radial-gradient(closest-side,var(--color-amber-source-a34),var(--color-amber-source-a12)_45%,transparent)]',
 };
 const LIGHT_WHILE_RUNNING = 'bg-[radial-gradient(closest-side,var(--color-indigo-accent-a32),var(--color-indigo-accent-a12)_45%,transparent)]';
+
+/** The words beside his picture; they take its room while he stands on the screen himself. */
+const BESIDE_MORU = 'grid h-full min-w-0 flex-1 content-between group-not-data-[moru-here]/work-card:ml-[8.25rem] group-not-data-[moru-here]/work-card:max-sm:ml-[4.5rem]';
+
+function UnlessHeIsHere({ children }: { children: ReactNode }) {
+  return useMoruHere() ? null : children;
+}
 
 function MoruLight({ tint, tintKey }: { tint: SeatTint; tintKey: string }) {
   const tinted = tint === 'running' ? undefined : LIGHT_BY_TINT[tint];
@@ -269,9 +279,9 @@ function PhaseLayer({ run, motion, others, onOpenList }: LayerProps & { run: Wor
 
   return (
     <LayerFrame motion={motion}>
-      <WorkRunMoru run={run} />
+      <UnlessHeIsHere><WorkRunMoru run={run} /></UnlessHeIsHere>
       {/* Title pinned to the top and buttons to the bottom, so no state moves either row. */}
-      <div className="ml-[8.25rem] grid h-full min-w-0 flex-1 content-between max-sm:ml-[4.5rem]">
+      <div className={BESIDE_MORU}>
         {copy.figures ? (
           <p
             data-testid={testId('work-run-title')}
@@ -354,8 +364,8 @@ function ScheduledLayer({ run, motion, others, onOpenList }: LayerProps & { run:
 
   return (
     <LayerFrame motion={motion}>
-      <WorkRunMoru run={copy.moru} />
-      <div className="ml-[8.25rem] grid h-full min-w-0 flex-1 content-between max-sm:ml-[4.5rem]">
+      <UnlessHeIsHere><WorkRunMoru run={copy.moru} /></UnlessHeIsHere>
+      <div className={BESIDE_MORU}>
         {running ? (
           <p data-testid={testId('work-run-title')} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">
             {copy.title}
@@ -443,8 +453,8 @@ function MappingLayer({ entry, run, motion, others, onOpenList }: LayerProps & {
 
   return (
     <LayerFrame motion={motion}>
-      <WorkRunMoru run={copy.moru} />
-      <div className="ml-[8.25rem] grid h-full min-w-0 flex-1 content-between max-sm:ml-[4.5rem]">
+      <UnlessHeIsHere><WorkRunMoru run={copy.moru} /></UnlessHeIsHere>
+      <div className={BESIDE_MORU}>
         <p
           data-testid={testId('work-run-title')}
           className={counting ? 'truncate text-label leading-label text-[color:var(--color-text-tertiary)]' : MAPPING_ENDED_TITLE}
@@ -544,8 +554,8 @@ function MeaningLayer({ entry, run, motion, others, onOpenList }: LayerProps & {
 
   return (
     <LayerFrame motion={motion}>
-      <MeaningRunMoru phase={run.phase} />
-      <div className="ml-[8.25rem] grid h-full min-w-0 flex-1 content-between max-sm:ml-[4.5rem]">
+      <UnlessHeIsHere><MeaningRunMoru phase={run.phase} /></UnlessHeIsHere>
+      <div className={BESIDE_MORU}>
         <p
           data-testid={testId('work-run-title')}
           className={copy.lead !== null
@@ -630,8 +640,8 @@ function TurnLayer({ run, motion, others, onOpenList }: LayerProps & { run: Turn
 
   return (
     <LayerFrame motion={motion}>
-      <WorkRunMoru run={copy.moru} />
-      <div className="ml-[8.25rem] grid h-full min-w-0 flex-1 content-between max-sm:ml-[4.5rem]">
+      <UnlessHeIsHere><WorkRunMoru run={copy.moru} /></UnlessHeIsHere>
+      <div className={BESIDE_MORU}>
         {live ? (
           <p data-testid={testId('work-run-title')} className="truncate text-label leading-label text-[color:var(--color-text-tertiary)]">
             {copy.title}

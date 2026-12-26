@@ -400,14 +400,12 @@ describe('VaultAgentPanel', () => {
     codeReach.otherwise = 'none';
   });
 
-  it('reflow moves both columns together with a single width', () => {
+  it('takes and gives back its width at once: the panel slides, and no width animates', () => {
     const { rerender } = renderPanel();
     const panel = screen.getByTestId('vault-agent-panel');
     expect(panel).toHaveAttribute('data-agent-panel-state', 'open');
     expect(panel.style.width).toBe('var(--agent-panel-width)');
-    // Width is the only animated property — the map's shrink follows in the same frame.
-    expect(panel.style.transitionProperty).toBe('width');
-    expect(panel.style.transitionDuration).toBe('var(--agent-panel-reflow-duration)');
+    expect(panel.style.transitionProperty).toBe('');
 
     rerender(panelElement({ open: false, manifest: null }));
     expect(screen.getByTestId('vault-agent-panel').style.width).toBe('0px');

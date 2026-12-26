@@ -8,6 +8,7 @@ import { READY_AGENT } from "../map/open-map-on-app";
 import { FIXTURE_OVERVIEW, stubOrganizationBridge } from "../organization/organization-bridge";
 import { AGENT_RUNTIME } from "../organization/organization-screen-harness";
 import { waitForAnimationsDone, waitForMapStill, waitForPageSettled } from "../settle";
+import { MAP_CHAT_DOOR } from "../map-chat-door";
 
 /**
  * **The title band moves the window on every tab.**
@@ -223,7 +224,7 @@ test("the code map's title band moves the window between its controls, and the m
   });
 
   await test.step("with the agent dock open, its controls answer and the band beside it still moves the window", async () => {
-    await page.getByTestId("topology-vault-agent-toggle").click();
+    await page.getByTestId(MAP_CHAT_DOOR).click();
     await expect(page.locator('aside[data-agent-dock-surface="inset"]')).toHaveAttribute("data-surface-state", "entered");
     await waitForAnimationsDone(page.locator("main"));
     await expectBandMovesWindow(page, GROUND);

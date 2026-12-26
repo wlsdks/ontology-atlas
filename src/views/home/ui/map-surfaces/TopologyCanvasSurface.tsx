@@ -192,7 +192,8 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
               variant="sparse"
             />
           ) : null}
-          {topologyRenderState.renderCanvas && mapMountTaskReady ? <TopologyMapRenderer {...props} flatKeySlot={flatKeySlot} /> : null}
+          {/* The talk panel lies over the map, so the canvas reaches under it and never changes size. */}
+          {topologyRenderState.renderCanvas && mapMountTaskReady ? <div className="absolute inset-y-0 left-0 right-[calc(-1*var(--agent-dock-reach,0px))]"><TopologyMapRenderer {...props} flatKeySlot={flatKeySlot} /></div> : null}
         </div>
         {/* A plain element: `jsx` was styled-jsx's mark, which the Vite build does not read, so React reported it as an attribute. Keyframe names were global there too. */}
         <style>{`

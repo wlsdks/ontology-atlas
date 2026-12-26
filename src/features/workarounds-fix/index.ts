@@ -9,3 +9,4 @@ export {
 } from './model/use-workarounds-fix-loop';
 export type { DrawnFixConversation } from './model/use-workarounds-fix-loop';
 export type { FixDeletion, FixDeletionsShown } from './model/fix-deletions';
+export { isFixConversation } from './model/fix-runs';

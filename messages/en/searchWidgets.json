@@ -170,6 +170,7 @@
       "goTo_git": "Go to Git",
       "openSearchPalette": "Open search",
       "openSettings": "Open settings",
+      "toggleTalk": "Open or hide the talk",
       "toggleDocsDrawer": "Open or close the quick document preview",
       "addConcept": "Add a concept",
       "undoHandChange": "Undo the last change made by hand",

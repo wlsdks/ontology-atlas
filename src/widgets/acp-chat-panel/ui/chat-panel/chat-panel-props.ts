@@ -3,6 +3,7 @@ import type { useTranslations } from 'use-intl';
 
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import type { AgentDockHost } from '@/shared/ui/agent-dock/agent-connection-identity';
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
 import type { SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
@@ -220,6 +221,8 @@ export interface AcpChatPanelProps {
   /** The caller holds this in a ref: rendering on every hover turns a large graph sticky. */
   onHoverSlug?: (slug: string | null) => void;
   onTurnActivityChange?: (activity: AcpTurnActivity | null) => void;
+  /** Who stands for the panel in its header, on a screen where the panel folds into it. */
+  dockHost?: AgentDockHost | null;
   /** The session as it stands on every change, for a host that follows the calls themselves; null once the panel is gone. */
   onSessionTold?: (told: AcpSessionTold | null) => void;
   /** The exact active tool snapshot; callers must not derive a target from agent prose. */

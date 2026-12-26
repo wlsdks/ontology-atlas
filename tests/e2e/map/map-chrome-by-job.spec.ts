@@ -6,6 +6,7 @@ import { dogfoodEvidenceVault } from "../hex-board-vaults";
 import { openMapOnApp } from "./open-map-on-app";
 import { openSwitcher } from "../app-shell/app-chrome-harness";
 import { waitForAnimationsDone, waitForBoxStill } from "../settle";
+import { MAP_CHAT_DOOR, takeMoruOff } from "../map-chat-door";
 
 test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
@@ -175,6 +176,7 @@ for (const [locale, width, height] of LOCALE_WINDOWS) {
   {
     test(`map chrome in ${locale} at ${width} groups by job, says the session once and overlaps nothing`, async ({ page }) => {
       test.setTimeout(180_000);
+      await takeMoruOff(page);
       await openCrowdedMap(page, locale, width, height, "");
       await expectRestingChrome(page, `${locale} ${width} list open`, width);
 
@@ -182,7 +184,7 @@ for (const [locale, width, height] of LOCALE_WINDOWS) {
       await expect(page.getByTestId("agent-activity-bell")).toBeVisible({ timeout: 30_000 });
       await expectRestingChrome(page, `${locale} ${width} list folded`, width);
       await expect(page.getByTestId("agent-activity-status-trigger")).toBeVisible();
-      const toggle = page.getByTestId("topology-vault-agent-toggle");
+      const toggle = page.getByTestId(MAP_CHAT_DOOR);
       await expect(toggle).toHaveCount(1);
       await expect(toggle).toHaveAttribute("data-conversation-form", "caret");
       const words = await page.evaluate(() => document.body.innerText);
@@ -210,6 +212,7 @@ for (const [locale, width, height] of LOCALE_WINDOWS) {
 
 test("reads as a plain Chat entry with no session, overlapping nothing at the smallest window or a wide one", async ({ page }) => {
   test.setTimeout(180_000);
+  await takeMoruOff(page);
   await installDesktopRailRuntime(page, crowdedFolder({ session: false }), undefined, { writable: true });
   let mounted = false;
   for (const [locale, width, height] of LOCALE_WINDOWS) {
@@ -219,7 +222,7 @@ test("reads as a plain Chat entry with no session, overlapping nothing at the sm
       if (mounted) await page.goto(`/${locale}/topology/?e2e=1&guides=off`);
       else await openMapOnApp(page, `/${locale}/topology/?e2e=1&guides=off`);
       mounted = true;
-      const toggle = page.getByTestId("topology-vault-agent-toggle");
+      const toggle = page.getByTestId(MAP_CHAT_DOOR);
       await expect(toggle).toHaveAttribute("data-conversation-form", "entry", { timeout: 30_000 });
       await expect(toggle).toHaveText(locale === "ko" ? "대화" : "Chat");
       await expect(page.getByTestId("agent-activity-status-trigger")).toHaveCount(0);

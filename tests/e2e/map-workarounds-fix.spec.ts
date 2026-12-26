@@ -7,6 +7,7 @@ import { fakeOperations, type PageFakes } from "./fake-operations";
 import { answerWorkarounds, documentOfNode, endFixTurn, type FakeFix, fakeWorkarounds, listWorkaroundFixes, nodeOfDocument, serveFakeWorkarounds } from "./fake-workarounds-commands";
 import { openMapOnApp, READY_AGENT } from "./map/open-map-on-app";
 import { storefrontSampleFiles } from "./map/storefront-sample-files";
+import { MAP_CHAT_DOOR } from "./map-chat-door";
 
 /**
  * Criterion 7 of `docs/specs/2026-12-19-weeds-lens.md`, the recovery proof, with Rust's verdict as a
@@ -215,6 +216,8 @@ test("the list says which place is being fixed, and then that its fix is not mer
   await page.getByTestId("workarounds-row").first().click();
   await expect(page.getByTestId("workarounds-inspector-count")).toHaveText("37");
   await expect(mark).toHaveText("Being fixed");
+  // The turn itself starts once the panel has come in; ended before that, it would end nothing.
+  await expect(fixChat(page)).toHaveAttribute("data-acp-status", "thinking");
   await endFixTurn(page);
   await expect(mark).toHaveText("Fixed, not merged yet", { timeout: 20_000 });
   await expect(page.getByTestId("workarounds-row-fix")).toHaveCount(1);
@@ -255,7 +258,7 @@ for (const width of [1040, 1280, 1440, 1512]) {
     await page.setViewportSize({ width, height: 720 });
     await openOnPlace(page, { kind: "worktreeGone" });
     await page.keyboard.press("Escape");
-    await page.getByTestId("topology-vault-agent-toggle").click();
+    await page.getByTestId(MAP_CHAT_DOOR).click();
     await expect(page.locator('[data-agent-panel-open="true"]').first()).toBeAttached();
     const clear = () => page.evaluate(() => {
       const shown = [
