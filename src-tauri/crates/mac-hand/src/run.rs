@@ -157,8 +157,10 @@ impl Run {
                 )
             });
         }
-        if let Some(after) = &seen.after {
-            self.saw(by, after.clone(), at_ms);
+        // Without the look an act ends with, nobody knows what the app shows now.
+        match &seen.after {
+            Some(after) => self.saw(by, after.clone(), at_ms),
+            None => self.looked = None,
         }
         self.after_last = seen.after;
     }
