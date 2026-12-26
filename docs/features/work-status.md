@@ -40,6 +40,11 @@ terminals on the right, under
   none chosen, and Start waits until one is. The list puts each task under its project's name, one that waits before
   all others whichever project it is in. Over a terminal stand its project, the working copy its agent changes, and the
   project's folder. A notice names the project of the agent that waits.
+- **Opened from the menu bar.** A press on a session there opens its project first where another one is open, with
+  the question All projects asks before a conversation ends, and then Work with that session selected. A map open in
+  the same repository, or in a worktree of it, stays. Where the window cannot open the project, which was chosen for
+  its code alone or has no map, the open one stays too. Work shows the session's own repository, whatever code the
+  open map is connected to. A session that ended meanwhile leaves Work as it opens by itself.
 - **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
   `Ctrl+Shift+Alt+B` on Linux), as do their two
   buttons in the title bar. In a window under 1288 px one of them stands at a
@@ -213,7 +218,8 @@ reads the repository the open folder lives in. When the connected folder is not
 on the disk any more, that repository is offered instead of read
 ([the rule](map/node-datasheet.md)). **Choose another code folder** in the
 header (**Choose the code folder** while none is chosen) grants a read of
-another repository for this launch and records nothing. With no ontology folder
+another repository for this launch and records nothing. Each open folder keeps its
+own choice, so the folder opened next is read by its own code. With no ontology folder
 open, **Open an ontology folder** stands before the page name on every screen
 and leads to the start screen.
 Nothing in the repository is written. With no code folder connected and no

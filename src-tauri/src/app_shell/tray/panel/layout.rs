@@ -1,0 +1,795 @@
+//! Where everything in the panel stands and what it says there: numbers and words, and nothing drawn.
+//! The numbers are points from the top left corner of what holds them.
+
+#[cfg(test)]
+mod tests;
+
+use atlas_contract::Moment;
+use objc2_foundation::{NSPoint, NSRect, NSSize};
+use unicode_segmentation::UnicodeSegmentation;
+
+use super::super::rows::{Named, Session, Shown, State, Statement, named};
+use super::super::words::Language;
+use super::words::{Length, Said, Waited, listed};
+
+pub(super) const WIDTH: f64 = 392.0;
+const PADDING: f64 = 8.0;
+const ROW_WIDTH: f64 = WIDTH - 2.0 * PADDING;
+const TWO_LINES: f64 = 56.0;
+const ONE_LINE: f64 = 28.0;
+const UNFOLDED: f64 = 24.0;
+/// More scroll in their own place, so that one group never pushes the other out of sight.
+const UNFOLDED_AT_ONCE: usize = 8;
+/// Further in than the line they belong to.
+const UNFOLDED_LEFT: f64 = TEXT_LEFT + 14.0;
+const BELOW_UNFOLDED: f64 = 6.0;
+const BETWEEN_RAISED: f64 = 6.0;
+const BETWEEN_KINDS: f64 = 8.0;
+const HAIRLINE: f64 = 1.0;
+const FOOT: f64 = 33.0;
+const FOOT_BELOW_LEAVES: f64 = 30.0;
+/// Where the foot's words begin and end, and the hairline over them with one.
+const FOOT_LEFT: f64 = 18.0;
+const RIGHT: f64 = 374.0;
+/// How much wider than its word a press at the foot is, on each side.
+const AROUND_WORD: f64 = 8.0;
+/// Of a row: its compass, and the text beside it.
+const COMPASS_LEFT: f64 = 10.0;
+const COMPASS: f64 = 30.0;
+const TEXT_LEFT: f64 = 51.0;
+const TEXT_RIGHT: f64 = RIGHT - PADDING;
+const BESIDE_BUTTON: f64 = 11.0;
+const BUTTON_HEIGHT: f64 = 28.0;
+const BESIDE_BUTTON_WORD: f64 = 12.0;
+const BESIDE_PROJECT: f64 = 6.0;
+const BESIDE_LABEL: f64 = 10.0;
+const WORKTREE_AT_LEAST: f64 = 80.0;
+const NAME_LINE: f64 = 19.0;
+const LINE: f64 = 17.0;
+/// Where a row has a second line under it.
+const FIRST_LINE_TOP: f64 = (TWO_LINES - NAME_LINE - LINE) / 2.0;
+
+/// What tells one part from every other for as long as the panel stands open.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Name {
+    /// A wait that ended is another part in the same place, so that the one fades into the other.
+    Session {
+        agent: String,
+        waits_no_more: bool,
+    },
+    Statement,
+    Group(Group),
+    Unfolded(Group, String),
+    Hairline,
+    Leaves,
+    Cancel,
+    Window,
+    Quit,
+}
+
+impl Name {
+    /// The other part in the same place, of a session whose wait began or ended.
+    pub(super) fn as_it_was(&self) -> Option<Self> {
+        let Self::Session {
+            agent,
+            waits_no_more,
+        } = self
+        else {
+            return None;
+        };
+        Some(Self::Session {
+            agent: agent.clone(),
+            waits_no_more: !waits_no_more,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Group {
+    Works,
+    Idle,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Press {
+    /// That session, by its agent.
+    Session(String),
+    Fold(Group),
+    ReadAgain,
+    Window,
+    SessionStatus,
+    Stay,
+    Quit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Compass {
+    NeedsYou,
+    Trouble,
+    NothingKnown,
+    Quiet,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Style {
+    Name,
+    Worktree,
+    Line,
+    /// A line whose figures are all as wide.
+    Figures,
+    Button,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Ink {
+    First,
+    Second,
+    Third,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Text {
+    pub(super) words: String,
+    pub(super) frame: NSRect,
+    pub(super) style: Style,
+    pub(super) ink: Ink,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Shape {
+    /// A row on a ground of its own: a session that waits.
+    Raised,
+    /// Two lines on the panel itself.
+    Plain,
+    /// Something of one line, which takes a ground under the pointer.
+    Flat,
+    Hairline,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Part {
+    pub(super) name: Name,
+    pub(super) frame: NSRect,
+    pub(super) shape: Shape,
+    pub(super) compass: Option<(Compass, NSRect)>,
+    pub(super) texts: Vec<Text>,
+    pub(super) button: Option<Text>,
+    /// Whether what it holds is unfolded, where it holds something.
+    pub(super) unfolds: Option<bool>,
+    pub(super) press: Option<Press>,
+    /// Read aloud, whole.
+    pub(super) spoken: String,
+    pub(super) help: Option<String>,
+}
+
+/// Parts that scroll together where they are higher than their frame.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Area {
+    pub(super) frame: NSRect,
+    pub(super) content: f64,
+    pub(super) parts: Vec<Part>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Layout {
+    pub(super) height: f64,
+    pub(super) rows: Area,
+    /// Within the rows, each below its own line.
+    pub(super) unfolded: Vec<(Group, Area)>,
+    pub(super) foot: Area,
+}
+
+impl Layout {
+    /// Every part a key can come to, from the top.
+    pub(super) fn stops(&self) -> Vec<&Part> {
+        let mut stops = vec![];
+        for part in &self.rows.parts {
+            stops.push(part);
+            for (group, area) in &self.unfolded {
+                if part.name == Name::Group(*group) {
+                    stops.extend(&area.parts);
+                }
+            }
+        }
+        stops.extend(&self.foot.parts);
+        stops.retain(|part| part.press.is_some());
+        stops
+    }
+}
+
+/// What the layout is made with, besides what it shows.
+pub(super) struct Setting<'a> {
+    pub(super) language: Language,
+    pub(super) now: Moment,
+    pub(super) clock: &'a dyn Fn(Moment) -> String,
+    /// How wide words are, drawn on one line.
+    pub(super) width: &'a dyn Fn(&str, Style) -> f64,
+    pub(super) unfolded: &'a [Group],
+    /// How high the panel may be.
+    pub(super) room: f64,
+}
+
+pub(super) fn layout(shown: &Shown, setting: &Setting<'_>) -> Layout {
+    let writer = Writer { shown, setting };
+    let two_lined: Vec<Part> = writer.two_lined();
+    let mut parts: Vec<Part> = vec![];
+    let mut below = PADDING;
+    for mut part in two_lined {
+        if let Some(above) = parts.last() {
+            below += between(above, &part);
+        }
+        part.frame.origin.y = below;
+        below += TWO_LINES;
+        parts.push(part);
+    }
+    let mut unfolded = vec![];
+    let mut is_first = true;
+    let label_width = writer.label_width();
+    for (group, sessions) in writer.groups() {
+        if is_first {
+            below += BETWEEN_KINDS;
+            is_first = false;
+        }
+        let mut line = writer.group(group, sessions, label_width);
+        line.frame.origin.y = below;
+        below += ONE_LINE;
+        let is_unfolded = line.unfolds == Some(true);
+        parts.push(line);
+        if is_unfolded {
+            let area = writer.unfolded(group, sessions, below);
+            below += area.frame.size.height + BELOW_UNFOLDED;
+            unfolded.push((group, area));
+        }
+    }
+    let foot = writer.foot();
+    let below_rows = BETWEEN_KINDS + foot.content + PADDING;
+    let height = (below + below_rows).min(setting.room);
+    let rows = Area {
+        frame: rect(0.0, 0.0, WIDTH, height - below_rows),
+        content: below,
+        parts,
+    };
+    let foot = Area {
+        frame: rect(0.0, height - PADDING - foot.content, WIDTH, foot.content),
+        ..foot
+    };
+    Layout {
+        height,
+        rows,
+        unfolded,
+        foot,
+    }
+}
+
+fn between(above: &Part, below: &Part) -> f64 {
+    let ended = |part: &Part| {
+        matches!(
+            part.name,
+            Name::Session {
+                waits_no_more: true,
+                ..
+            }
+        )
+    };
+    if below.shape == Shape::Raised || ended(above) || ended(below) {
+        BETWEEN_RAISED
+    } else {
+        0.0
+    }
+}
+
+struct Writer<'a> {
+    shown: &'a Shown,
+    setting: &'a Setting<'a>,
+}
+
+impl<'a> Writer<'a> {
+    fn two_lined(&self) -> Vec<Part> {
+        let waits = self.shown.waits.iter().map(|one| self.session(one));
+        let statement = self.shown.statement.map(|one| self.statement(one));
+        let others = self.shown.others.iter().map(|one| self.session(one));
+        waits.chain(statement).chain(others).collect()
+    }
+
+    fn session(&self, one: &Session) -> Part {
+        let lasts = self.lasts(one);
+        let waited = match (one.since_at, lasts) {
+            (None, _) => Waited::Unseen,
+            (Some(_), None) => Waited::JustNow,
+            (Some(_), Some(lasts)) => Waited::For(lasts),
+        };
+        let is_outside_git = one.lives.is_none() && !one.is_in_background;
+        let (compass, shape, said) = match one.state {
+            State::Waits(wish) => (
+                Compass::NeedsYou,
+                Shape::Raised,
+                if one.is_in_background {
+                    Said::WaitsInBackground(wish)
+                } else if is_outside_git {
+                    Said::WaitsOutsideGit(wish, waited)
+                } else {
+                    Said::Waits(wish, waited)
+                },
+            ),
+            State::WasWaiting(wish, at) => {
+                let at = (self.setting.clock)(at);
+                let second = self.say(Said::WasWaiting(wish, &at));
+                return self.session_part(one, Compass::NothingKnown, Shape::Plain, &second, None);
+            }
+            State::MayWait => {
+                let said = if one.is_in_background {
+                    Said::MayWaitInBackground
+                } else {
+                    Said::MayWait
+                };
+                (Compass::NothingKnown, Shape::Plain, said)
+            }
+            State::Failed => (Compass::Trouble, Shape::Plain, Said::Failed(lasts)),
+            State::WaitsNoMore | State::Works | State::Idle => {
+                (Compass::Quiet, Shape::Plain, Said::WaitsNoMore)
+            }
+        };
+        let opens = matches!(one.state, State::Waits(_) | State::Failed);
+        let button = (opens && one.opens_in_work()).then_some(Said::OpenSession);
+        self.session_part(one, compass, shape, &self.say(said), button)
+    }
+
+    fn session_part(
+        &self,
+        one: &Session,
+        compass: Compass,
+        shape: Shape,
+        second: &str,
+        button: Option<Said<'_>>,
+    ) -> Part {
+        let name = Name::Session {
+            agent: one.agent.clone(),
+            waits_no_more: one.state == State::WaitsNoMore,
+        };
+        let press = button.map(|button| (button, Press::Session(one.agent.clone())));
+        let mut part = self.two_lines(name, compass, shape, Some(second), press);
+        let right = text_right(part.button.as_ref());
+        let worktree = one.worktree.as_deref();
+        let names = self.names(
+            (&one.project, Style::Name, Ink::First),
+            (worktree, Style::Worktree),
+            (TEXT_LEFT, right),
+            (FIRST_LINE_TOP, NAME_LINE),
+        );
+        part.texts.splice(0..0, names);
+        part.spoken = read_aloud(&[&one.project, worktree.unwrap_or_default(), second]);
+        part.help = part.press.is_some().then(|| self.say(Said::OpensInWork));
+        part
+    }
+
+    fn statement(&self, statement: Statement) -> Part {
+        let at;
+        let (compass, first, second, button) = match statement {
+            Statement::Calm => (Compass::Quiet, Said::Calm, Some(Said::Scope), None),
+            Statement::Lost {
+                some_wait,
+                last_read_at,
+            } => {
+                let first = if some_wait {
+                    Said::UnknownBesides
+                } else {
+                    Said::Unknown
+                };
+                let second = if let Some(last_read_at) = last_read_at {
+                    at = (self.setting.clock)(last_read_at);
+                    Said::LastRead(&at)
+                } else {
+                    Said::NeverRead
+                };
+                let again = (Said::ReadAgain, Press::ReadAgain);
+                (Compass::Trouble, first, Some(second), Some(again))
+            }
+            Statement::Reading => (Compass::NothingKnown, Said::Reading, None, None),
+            Statement::NoFolder => (
+                Compass::NothingKnown,
+                Said::NoFolder,
+                Some(Said::NoFolderWhy),
+                Some((Said::OpenFolder, Press::Window)),
+            ),
+            Statement::SwitchedOff => (
+                Compass::NothingKnown,
+                Said::SwitchedOff,
+                Some(Said::SwitchedOffWhy),
+                Some((Said::OpenSettings, Press::SessionStatus)),
+            ),
+        };
+        let second = second.map(|second| self.say(second));
+        let second = second.as_deref();
+        let name = Name::Statement;
+        let mut part = self.two_lines(name, compass, Shape::Plain, second, button);
+        let first = self.say(first);
+        let right = text_right(part.button.as_ref());
+        let top = if second.is_some() {
+            FIRST_LINE_TOP
+        } else {
+            (TWO_LINES - NAME_LINE) / 2.0
+        };
+        let whole = self.cut(&first, Style::Name, right - TEXT_LEFT);
+        part.spoken = read_aloud(&[&first, second.unwrap_or_default()]);
+        let frame = rect(TEXT_LEFT, top, right - TEXT_LEFT, NAME_LINE);
+        part.texts
+            .insert(0, text(whole, frame, Style::Name, Ink::First));
+        part
+    }
+
+    /// A row of 56 with its compass, second line and button, still without its first line.
+    fn two_lines(
+        &self,
+        name: Name,
+        compass: Compass,
+        shape: Shape,
+        second: Option<&str>,
+        press: Option<(Said<'_>, Press)>,
+    ) -> Part {
+        let (button, press) = press
+            .map(|(word, press)| {
+                let word = self.say(word);
+                let width = self.width(&word, Style::Button) + 2.0 * BESIDE_BUTTON_WORD;
+                let top = (TWO_LINES - BUTTON_HEIGHT) / 2.0;
+                let frame = rect(TEXT_RIGHT - width, top, width, BUTTON_HEIGHT);
+                (text(word, frame, Style::Button, Ink::First), press)
+            })
+            .unzip();
+        let right = text_right(button.as_ref());
+        let top = FIRST_LINE_TOP + NAME_LINE;
+        let ink = if shape == Shape::Raised {
+            Ink::First
+        } else {
+            Ink::Second
+        };
+        let second = second.map(|second| {
+            let words = self.cut(second, Style::Figures, right - TEXT_LEFT);
+            let frame = rect(TEXT_LEFT, top, right - TEXT_LEFT, LINE);
+            text(words, frame, Style::Figures, ink)
+        });
+        let compass_top = (TWO_LINES - COMPASS) / 2.0;
+        Part {
+            name,
+            frame: rect(PADDING, 0.0, ROW_WIDTH, TWO_LINES),
+            shape,
+            compass: Some((compass, rect(COMPASS_LEFT, compass_top, COMPASS, COMPASS))),
+            texts: second.into_iter().collect(),
+            button,
+            unfolds: None,
+            press,
+            spoken: String::new(),
+            help: None,
+        }
+    }
+
+    fn groups(&self) -> impl Iterator<Item = (Group, &'a [Session])> + use<'a> {
+        let groups = [
+            (Group::Works, self.shown.works.as_slice()),
+            (Group::Idle, self.shown.idle.as_slice()),
+        ];
+        groups
+            .into_iter()
+            .filter(|(_, sessions)| !sessions.is_empty())
+    }
+
+    fn label(&self, group: Group, count: usize) -> String {
+        self.say(match group {
+            Group::Works => Said::Works(count),
+            Group::Idle => Said::Idle(count),
+        })
+    }
+
+    fn label_width(&self) -> f64 {
+        let widths = self.groups().map(|(group, sessions)| {
+            self.width(&self.label(group, sessions.len()), Style::Figures)
+        });
+        widths.fold(0.0, f64::max)
+    }
+
+    fn group(&self, group: Group, sessions: &[Session], label_width: f64) -> Part {
+        let label = self.label(group, sessions.len());
+        let told = named(sessions, &self.shown.waits);
+        let (Named::Projects(names) | Named::Worktrees { names, .. }) = &told;
+        let holds_more = sessions.len() > 1;
+        let left = TEXT_LEFT + label_width + BESIDE_LABEL;
+        let right = if holds_more {
+            RIGHT - PADDING - 7.0 - BESIDE_LABEL
+        } else {
+            TEXT_RIGHT
+        };
+        let top = (ONE_LINE - LINE) / 2.0;
+        let unfolds = holds_more.then(|| self.setting.unfolded.contains(&group));
+        // Unfolded, the names stand below, but for that of a project all of them share.
+        let words = if unfolds == Some(true) {
+            let shared = only_project(sessions).unwrap_or_default();
+            self.cut(shared, Style::Line, right - left)
+        } else {
+            self.as_many_as_fit(&told, right - left)
+        };
+        let press = match sessions {
+            [only] => only
+                .opens_in_work()
+                .then(|| Press::Session(only.agent.clone())),
+            _ => Some(Press::Fold(group)),
+        };
+        let opens = matches!(press, Some(Press::Session(_)));
+        Part {
+            name: Name::Group(group),
+            frame: rect(PADDING, 0.0, ROW_WIDTH, ONE_LINE),
+            shape: Shape::Flat,
+            compass: None,
+            spoken: read_aloud(&[&label, &listed(names, self.setting.language)]),
+            texts: vec![
+                text(
+                    label,
+                    rect(TEXT_LEFT, top, label_width, LINE),
+                    Style::Figures,
+                    Ink::Second,
+                ),
+                text(
+                    words,
+                    rect(left, top, right - left, LINE),
+                    Style::Line,
+                    Ink::Third,
+                ),
+            ],
+            button: None,
+            unfolds,
+            press,
+            help: opens.then(|| self.say(Said::OpensInWork)),
+        }
+    }
+
+    fn unfolded(&self, group: Group, sessions: &[Session], top: f64) -> Area {
+        let has_one_project = only_project(sessions).is_some();
+        let parts = sessions.iter().zip(0_u32..).map(|(one, row)| {
+            let age = self.lasts(one).map(|lasts| self.say(Said::Age(lasts)));
+            let age = age.unwrap_or_default();
+            let age_width = self.width(&age, Style::Figures);
+            let line = (UNFOLDED - LINE) / 2.0;
+            let (first, beside) = match &one.worktree {
+                Some(worktree) if has_one_project => (worktree, None),
+                worktree => (&one.project, worktree.as_deref()),
+            };
+            let right = TEXT_RIGHT - age_width - BESIDE_LABEL;
+            let mut texts = self.names(
+                (first, Style::Line, Ink::Second),
+                (beside, Style::Line),
+                (UNFOLDED_LEFT, right),
+                (line, LINE),
+            );
+            let spoken = read_aloud(&[first, beside.unwrap_or_default(), &age]);
+            if !age.is_empty() {
+                let frame = rect(TEXT_RIGHT - age_width, line, age_width, LINE);
+                texts.push(text(age, frame, Style::Figures, Ink::Third));
+            }
+            let opens = one.opens_in_work();
+            Part {
+                name: Name::Unfolded(group, one.agent.clone()),
+                frame: rect(PADDING, f64::from(row) * UNFOLDED, ROW_WIDTH, UNFOLDED),
+                shape: Shape::Flat,
+                compass: None,
+                texts,
+                button: None,
+                unfolds: None,
+                press: opens.then(|| Press::Session(one.agent.clone())),
+                spoken,
+                help: opens.then(|| self.say(Said::OpensInWork)),
+            }
+        });
+        let parts: Vec<Part> = parts.collect();
+        let high = |count: usize| parts.iter().take(count).map(|one| one.frame.size.height);
+        let content = high(parts.len()).sum();
+        let more = parts.len() > UNFOLDED_AT_ONCE;
+        // Half a row more says that there are others.
+        let height = high(UNFOLDED_AT_ONCE).sum::<f64>() + if more { UNFOLDED / 2.0 } else { 0.0 };
+        Area {
+            frame: rect(0.0, top, WIDTH, height),
+            content,
+            parts,
+        }
+    }
+
+    /// Its frame is set once the height of all is known.
+    fn foot(&self) -> Area {
+        let mut parts = vec![Part {
+            frame: rect(FOOT_LEFT, 0.0, RIGHT - FOOT_LEFT, HAIRLINE),
+            shape: Shape::Hairline,
+            ..self.word(Name::Hairline, None, 0.0)
+        }];
+        let mut top = HAIRLINE;
+        let mut height = FOOT;
+        if self.shown.leaves {
+            let leaves = self.word(Name::Leaves, Some((Said::Leaves, None)), top);
+            let cancel = (Said::Cancel, Some(Press::Stay));
+            parts.extend([leaves, self.word(Name::Cancel, Some(cancel), top)]);
+            (top, height) = (top + FOOT, FOOT_BELOW_LEAVES);
+        }
+        let shift = (height - FOOT) / 2.0;
+        for (name, word, press) in [
+            (Name::Window, Said::Open, Press::Window),
+            (Name::Quit, Said::Quit, Press::Quit),
+        ] {
+            let mut word = self.word(name, Some((word, Some(press))), top);
+            word.frame.origin.y += shift;
+            parts.push(word);
+        }
+        let content = top + height;
+        Area {
+            frame: rect(0.0, 0.0, WIDTH, content),
+            content,
+            parts,
+        }
+    }
+
+    /// A word at the foot, on the left or on the right.
+    fn word(&self, name: Name, word: Option<(Said<'_>, Option<Press>)>, top: f64) -> Part {
+        let (word, press) =
+            word.map_or_else(Default::default, |(word, press)| (self.say(word), press));
+        let is_bold = name == Name::Cancel;
+        let style = if is_bold { Style::Button } else { Style::Line };
+        let width = self.width(&word, style);
+        let is_right = matches!(name, Name::Cancel | Name::Quit);
+        let left = if is_right { RIGHT - width } else { FOOT_LEFT };
+        let ink = match name {
+            Name::Cancel => Ink::First,
+            Name::Quit => Ink::Third,
+            _ => Ink::Second,
+        };
+        let line = rect(AROUND_WORD, (BUTTON_HEIGHT - LINE) / 2.0, width, LINE);
+        Part {
+            frame: rect(
+                left - AROUND_WORD,
+                top + (FOOT - BUTTON_HEIGHT) / 2.0,
+                width + 2.0 * AROUND_WORD,
+                BUTTON_HEIGHT,
+            ),
+            name,
+            shape: Shape::Flat,
+            compass: None,
+            spoken: word.clone(),
+            texts: vec![text(word, line, style, ink)],
+            button: None,
+            unfolds: None,
+            press,
+            help: None,
+        }
+    }
+
+    /// Two names on one line. The second is cut first, down to a width at which it still says something.
+    fn names(
+        &self,
+        (first, style, ink): (&str, Style, Ink),
+        (beside, beside_style): (Option<&str>, Style),
+        (left, right): (f64, f64),
+        (top, high): (f64, f64),
+    ) -> Vec<Text> {
+        let room = right - left;
+        let (first, beside) = match beside {
+            None => (self.cut(first, style, room), None),
+            Some(beside) => {
+                let left_over = room - BESIDE_PROJECT - self.width(first, style);
+                let beside = self.cut(beside, beside_style, left_over.max(WORKTREE_AT_LEAST));
+                let left_over = room - BESIDE_PROJECT - self.width(&beside, beside_style);
+                (self.cut(first, style, left_over), Some(beside))
+            }
+        };
+        let width = self.width(&first, style);
+        let beside = beside.map(|beside| {
+            let frame = rect(
+                left + width + BESIDE_PROJECT,
+                top,
+                self.width(&beside, beside_style),
+                high,
+            );
+            let ink = if ink == Ink::First {
+                Ink::Second
+            } else {
+                Ink::Third
+            };
+            text(beside, frame, beside_style, ink)
+        });
+        let first = text(first, rect(left, top, width, high), style, ink);
+        [first].into_iter().chain(beside).collect()
+    }
+
+    /// Whole names only, and how many more there are. A first name alone may be cut.
+    fn as_many_as_fit(&self, told: &Named<'_>, room: f64) -> String {
+        let (Named::Projects(names) | Named::Worktrees { names, .. }) = told;
+        let line = |count: usize, first: &str| {
+            let others = names.iter().take(count).skip(1).copied();
+            let some: Vec<&str> = [first].into_iter().chain(others).collect();
+            let listed = listed(&some, self.setting.language);
+            let left_out = names.len() - count;
+            match *told {
+                Named::Projects(_) if left_out == 0 => listed,
+                Named::Projects(_) => self.say(Said::AndProjects(&listed, left_out)),
+                Named::Worktrees { unnamed, .. } if left_out + unnamed == 0 => listed,
+                Named::Worktrees { unnamed, .. } => {
+                    self.say(Said::AndSessions(&listed, left_out + unnamed))
+                }
+            }
+        };
+        let Some(first) = names.first() else {
+            return String::new();
+        };
+        (1..=names.len())
+            .rev()
+            .map(|count| line(count, first))
+            .find(|line| self.width(line, Style::Line) <= room)
+            .unwrap_or_else(|| {
+                let beside = self.width(&line(1, ""), Style::Line);
+                line(1, &self.cut(first, Style::Line, room - beside))
+            })
+    }
+
+    /// Cut in the middle, never inside a syllable: two names mostly differ at their ends.
+    fn cut(&self, words: &str, style: Style, room: f64) -> String {
+        if self.width(words, style) <= room {
+            return words.to_string();
+        }
+        let signs: Vec<&str> = words.graphemes(true).collect();
+        let with = |kept: usize| {
+            let (start, end) = (kept - kept / 2, kept / 2);
+            let first: String = signs.iter().take(start).copied().collect();
+            let last: String = signs.iter().skip(signs.len() - end).copied().collect();
+            format!("{first}…{last}")
+        };
+        let (mut fits, mut too_long) = (0, signs.len());
+        while too_long - fits > 1 {
+            let middle = usize::midpoint(fits, too_long);
+            if self.width(&with(middle), style) <= room {
+                fits = middle;
+            } else {
+                too_long = middle;
+            }
+        }
+        with(fits)
+    }
+
+    fn lasts(&self, one: &Session) -> Option<Length> {
+        let since = one.since_at?;
+        Length::of_ms(self.setting.now.epoch_ms() - since.epoch_ms())
+    }
+
+    fn width(&self, words: &str, style: Style) -> f64 {
+        (self.setting.width)(words, style).ceil()
+    }
+
+    fn say(&self, said: Said<'_>) -> String {
+        said.in_(self.setting.language)
+    }
+}
+
+/// Where the text of a row must end.
+fn text_right(button: Option<&Text>) -> f64 {
+    button.map_or(TEXT_RIGHT, |button| button.frame.origin.x - BESIDE_BUTTON)
+}
+
+fn read_aloud(words: &[&str]) -> String {
+    let said: Vec<&str> = words
+        .iter()
+        .copied()
+        .filter(|one| !one.is_empty())
+        .collect();
+    said.join(", ")
+}
+
+const fn text(words: String, frame: NSRect, style: Style, ink: Ink) -> Text {
+    Text {
+        words,
+        frame,
+        style,
+        ink,
+    }
+}
+
+pub(super) const fn rect(x: f64, y: f64, width: f64, height: f64) -> NSRect {
+    NSRect::new(NSPoint::new(x, y), NSSize::new(width, height))
+}
+
+fn only_project(sessions: &[Session]) -> Option<&str> {
+    let project = sessions.first()?.project.as_str();
+    let is_of_it = |one: &Session| one.project == project;
+    sessions.iter().all(is_of_it).then_some(project)
+}

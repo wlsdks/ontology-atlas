@@ -22,6 +22,7 @@ import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame'
 import { closeCleanupDialog, confirmCleanup, hideCleanup, putBackRemoved, useCleanup } from '../model/cleanup-run';
 import { PLAIN_ADDRESS, searchWith } from '../model/monitor-address';
 import type { Monitor, MonitorTab } from '../model/monitor-view';
+import { useArrivingSession } from '../model/use-arriving-session';
 import { sessionListLine } from '../model/session-list-line';
 import { useKeptTab } from '../model/use-kept-tab';
 import { useMonitor, type MonitorRead } from '../model/use-monitor';
@@ -59,14 +60,22 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   const connect = useTranslations('codeFolder');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
   const vault = useLocalVaultState('handle', 'restoreAttempted');
-  const [chosen, setChosen] = useArrivalMemory<string | null>('work-status:repository', null);
   const vaultRoot = native && vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
+  const [chosen, setChosen] = useArrivalMemory<string | null>(`work-status:repository:${vaultRoot ?? ''}`, null);
   const search = useKeptTab(addressed, vaultRoot);
   const [readAttempt, setReadAttempt] = useState(0);
   // A folder picked here, then the project's connected code folder, then the open folder's own
   // repository; that one is offered, never read, in place of a connected folder that is gone.
   const bound = useBoundCodeFolder(native, readAttempt);
   const settled = chosen !== null || bound.settled;
+  // A session pressed in the menu bar names its repository, which may not be the one connected here.
+  const arriving = useArrivingSession();
+  const { root: boundRoot, goneProject, settled: isBoundKnown } = bound;
+  useEffect(() => {
+    if (arriving === null || !isBoundKnown) return;
+    const isReadUnasked = boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository;
+    setChosen(isReadUnasked ? null : arriving.repository);
+  }, [arriving, isBoundKnown, boundRoot, goneProject, setChosen]);
   const root = native && settled ? chosen ?? bound.root ?? (bound.goneProject === null ? vaultRoot : null) : null;
   const { snapshot, failure, readAtMs } = useWorkStatus(root, readAttempt);
   // The preview mounts once its words are known: never before the folder restore has answered, and a read

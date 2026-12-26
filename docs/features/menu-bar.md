@@ -9,7 +9,7 @@ routes: []
 # Menu bar
 
 On a Mac, Atlas puts a compass in the menu bar while it runs, also once its window is closed. The compass says whether a Claude Code
-session waits for you, and its menu says which. Neither needs Work open. It is the first part of
+session waits for you, and a small window under it, the panel, says which. Neither needs Work open. It is the first part of
 [the menu bar control tower](../specs/2026-12-25-menu-bar-control-tower.md).
 
 ## The icon
@@ -26,40 +26,45 @@ It has five drawings, black and clear, which macOS tints for the menu bar.
 
 The tooltip and VoiceOver say the same in words, such as "Ontology Atlas, 2 sessions need you".
 
-## The menu
+## The panel
 
-Each project has one line, in the strongest state of its sessions, in this order: those that wait, the
-longest wait first; a list that could not be read; those that waited when their list was last read;
-those that may wait; those that failed. Below a line come those that work, and one line for all that
-finished or are idle: Atlas cannot tell the two apart. Then Open Ontology Atlas and Quit Ontology Atlas.
+A press on the compass opens a small window under it. The program you work in stays in front. Escape, a
+second press, or a click anywhere else closes it. It follows the Mac's light or dark look, not the one
+chosen in Atlas, and stands on the Mac's own translucent material.
 
-- **Nobody waits.** When every list was read and nothing needs you, the menu says so first, with what
-  was checked, also while sessions work.
-- **A press.** For the repository open in the window, a line that waits opens
-  [Needs you](for-you.md) and any other opens [Work](work-status.md), without loading the page again.
-  Atlas shows no session of another project or of a folder outside Git, so such a line opens a submenu
-  instead: it says to answer in the terminal or app the session runs in. For a session that runs in
-  the background with no terminal it says to open `claude agents`.
-- **Which one.** The submenu lists the project's sessions, each with the name of its worktree once
-  one runs outside the main checkout.
-- **Times.** "Since 3:12 PM" is written as the Mac writes times, with the weekday for another day. It
-  stands only where Atlas saw the change; a session that waited already when Atlas first looked has no
-  time.
-- **Not known is not calm.** While a list cannot be read, the menu says that Atlas cannot tell and when
+| Part, from the top | Shows |
+|---|---|
+| Those that wait | a raised row each, first those that waited before Atlas looked, then the longest wait: the project, the worktree beside it, what is awaited and for how long, and **Open** |
+| What Atlas can say | nothing needs you; or it cannot tell who waits, since when, with **Read again**; or no folder is open, or session status is off, with a button that opens the place to change it |
+| Those to look at | sessions that waited when their list was last read, that may wait, or that failed |
+| Working, Idle | one line each with the number and the projects; a press unfolds the sessions in place of the names, and keeps the name of a project all of them share. Atlas cannot tell a finished session from an idle one |
+| The foot | **Open Atlas** and **Quit**; above them, once Atlas is to quit when agents finish, that sentence and **Cancel** |
+
+- **Open** brings the window to that session in [Work](work-status.md), in its own project, also when
+  another project was open. A session in the background, or in a folder outside Git, is not in Work: its
+  row has no button and says where to answer.
+- **Times** count while the panel is open. One stands only where Atlas saw the change; a session that
+  waited already when Atlas first looked says so, and stands first, since it may be the longest.
+- **Nothing jumps.** While the panel is open, a wait that ends, fails or can no longer be read keeps its
+  row and says which, and what is new joins below the others, also in an unfolded line.
+- **Not known is not calm.** While a list cannot be read, the panel says that Atlas cannot tell and when
   it last could.
-- **Length.** Past eight lines, projects that work fold into one. Nothing that needs you folds.
-- **Names.** Two projects of one name show the folders above them, as many as tell them apart.
-- **An open menu** stays as it was, and so does the icon, until you close it.
+- **Long lists** scroll: the rows inside the panel, and an unfolded line past eight sessions.
+- **Names.** Two projects of one name show the folders above them, as many as tell them apart. A long name
+  keeps both its ends.
+- **Keys and VoiceOver.** The arrows and Tab move between the rows, Return and Space press, Right and Left
+  unfold and fold. Each row is read as one sentence. With Reduce Motion nothing slides; Reduce Transparency
+  and Increase Contrast are followed.
 
 ## What it reads
 
 It asks for the session lists that Work reads, under the same switch, **Session status** (Settings ›
-Work, which the menu opens while it is off): when Atlas starts, a second after a session's file
+Work, which the panel opens while it is off): when Atlas starts, a second after a session's file
 changed, never oftener than every ten seconds, and every five minutes otherwise. It asks every minute
 while one list cannot be read, or after sessions twice changed with no file telling of it, until one
-tells again. Only sessions in folders you chose in Atlas count, in those it made for you, and in the
+tells again; **Read again** asks at once. Only sessions in folders you chose in Atlas count, in those it made for you, and in the
 worktrees of their repositories. The state is kept in memory; no session name, id or text is. Switched
-off, the menu shows no session at once.
+off, the panel shows no session at once.
 [The storage rule](../../.claude/rules/surface-exceptions-workshop.md) holds the whole account, and
 [the decision](../records/decisions/2026-12-25-session-list-read-for-the-menu-bar-96bb23b0-b84f-49ad-8559-737c159a6a5f.md)
 the reason.
@@ -71,17 +76,17 @@ under the icon says so and names Quit and the setting. **Settings › General �
 brings the old way back: there closing quits Atlas.
 
 - **No question.** Closing asks nothing, since what runs goes on and unsent words wait. A line under the
-  icon then says how many terminals and chats run and that words wait, for six seconds. Quit in the menu
+  icon then says how many terminals and chats run and that words wait, for six seconds. Quit in the panel
   and Command Q ask first. The Dock's Quit, a log out and a restart do not, because macOS does not let them.
 - **Quit when agents finish.** With an agent running in Work or a chat, and no unsent words, that question
   has a third answer. The window closes, and Atlas quits once no agent has worked or waited for you for 30
   seconds. An agent whose state Atlas cannot read counts as working, and so does a Claude Code you started
   yourself in a task's terminal. Another program of yours is not waited for, nor is a command that Claude Code
   left running behind an ended turn. Opening
-  the window or the menu's line takes it back. It is not offered while the session lists are switched
+  the window or the panel's Cancel takes it back. It is not offered while the session lists are switched
   off in **Settings** or cannot be read, since nothing then tells when Claude Code is done.
-- **Coming back.** The Dock, the menu's Open Ontology Atlas or a line of the menu opens the window at the
-  place you left.
+- **Coming back.** The Dock or the panel's Open Atlas opens the window at the place you left; Open on a
+  session's row opens it at that session.
 - **What keeps the page.** Unsent words, an agent at work, an open terminal, a running schedule, an update
   being installed, a result of [Teach the AI](teach-ai.md) not copied yet, wiki pages being written by the
   model on this computer or waiting for a yes, and a summary under way in Review. The window is hidden then,
@@ -105,7 +110,7 @@ Atlas opens in the menu bar with no window, so a session that waits shows before
 - **How it goes off.** **Settings › General › Open when you log in**, or System Settings › General › Login
   Items. Atlas never turns it on again by itself. Turned off in System Settings, it goes on again only there,
   and the switch in Atlas opens that page.
-- **What runs.** The icon, its menu, the notice of a long wait and the schedules of the folder that was open
+- **What runs.** The icon, its panel, the notice of a long wait and the schedules of the folder that was open
   last, as with the window closed. One that came due while the Mac was off runs a few minutes after the login.
 
 ## Not yet

@@ -654,7 +654,7 @@ pub(crate) fn brings_back(app: &AppHandle) -> bool {
     let closed = app.state::<ClosedWindow>();
     let has_window = app.get_webview_window(MAIN_WINDOW_LABEL).is_some();
     let before = closed.standing().is_asked_for(has_window);
-    // Its menu may have offered a way back from a plan that is over now.
+    // Its panel may have offered a way back from a plan that is over now.
     #[cfg(target_os = "macos")]
     super::control_tower::draws_again(app);
     let Some(before) = before else {
