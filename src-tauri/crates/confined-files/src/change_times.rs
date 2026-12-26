@@ -5,7 +5,8 @@
 
 /// Whether the file system macOS `statfs` (`f_fstypename`) or Windows `GetVolumeInformation` calls
 /// `name` moves the change time on every write.
-pub fn moves_change_time_by_name(name: &str) -> bool {
+#[cfg(any(target_os = "macos", windows, test))]
+fn moves_change_time_by_name(name: &str) -> bool {
     ["apfs", "hfs", "ntfs", "refs"]
         .iter()
         .any(|known| name.eq_ignore_ascii_case(known))
@@ -43,10 +44,60 @@ pub fn moves_change_time(path: &std::path::Path) -> bool {
     rustix::fs::statfs(path).is_ok_and(|info| moves_change_time_by_magic(info.f_type))
 }
 
-/// Never known here: Windows is asked through an open handle, by the index alone.
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+/// Whether the file system holding `path` moves the change time on every write.
+#[cfg(windows)]
+pub fn moves_change_time(path: &std::path::Path) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES,
+    };
+
+    std::fs::OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES)
+        // Lets a folder open.
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(crate::literal_path::literal_path(path))
+        .ok()
+        .and_then(|file| file_system_name(&file))
+        .is_some_and(|name| moves_change_time_by_name(&name))
+}
+
+/// Never known on any other system.
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 pub fn moves_change_time(_path: &std::path::Path) -> bool {
     false
+}
+
+/// The name of the file system holding the open file or folder ("NTFS", "ReFS", "exFAT", "FAT32").
+#[cfg(windows)]
+pub(crate) fn file_system_name(file: &std::fs::File) -> Option<String> {
+    use std::os::windows::io::AsRawHandle;
+    use std::ptr::null_mut;
+
+    use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationByHandleW;
+
+    let mut name = [0u16; 64];
+    let length = u32::try_from(name.len()).ok()?;
+    // SAFETY: the handle stays open for the call; only the file-system name is asked for, into
+    // `name` of `length` UTF-16 units, and every other out pointer is null.
+    let read = unsafe {
+        GetVolumeInformationByHandleW(
+            file.as_raw_handle(),
+            null_mut(),
+            0,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            name.as_mut_ptr(),
+            length,
+        )
+    };
+    if read == 0 {
+        return None;
+    }
+    let units = name.split(|&unit| unit == 0).next()?;
+    Some(String::from_utf16_lossy(units))
 }
 
 #[cfg(test)]
@@ -80,7 +131,6 @@ mod tests {
         }
     }
 
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
     fn the_volume_of_the_test_folder_is_known() {
         assert!(moves_change_time(&std::env::temp_dir()));
