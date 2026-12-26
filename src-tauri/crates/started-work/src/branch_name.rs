@@ -27,7 +27,7 @@ const GREETINGS: [&str; 14] = [
     "안녕",
     "그래",
     "응",
-    "네",
+    YES_OR_FOUR,
     "좋아",
     "지금부터",
     "지금",
@@ -39,6 +39,8 @@ const GREETINGS: [&str; 14] = [
     "ok",
 ];
 const POLITE: &str = "please";
+/// Before a word it is "four", as in "네 번째", and "yes" only before a mark.
+const YES_OR_FOUR: &str = "네";
 
 /// The last syllable of the word a Korean particle follows ends in a consonant, or does not.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -211,7 +213,9 @@ fn after_greeting(text: &str) -> Option<&str> {
     greetings.find_map(|greeting| {
         let said = text.get(..greeting.len())?;
         let after = text.get(greeting.len()..)?;
-        let stands_alone = after.chars().next().is_none_or(ends);
+        let next = after.chars().next();
+        let stands_alone = next.is_none_or(ends)
+            && !(*greeting == YES_OR_FOUR && next.is_some_and(char::is_whitespace));
         (said.eq_ignore_ascii_case(greeting) && stands_alone)
             .then(|| after.trim_start_matches(ends))
     })
