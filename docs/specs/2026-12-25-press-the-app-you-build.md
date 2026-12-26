@@ -55,8 +55,8 @@ keys and clicks are thrown away. For an app whose window is a web page, as Atlas
 
 ## The door and the hand
 
-**Since 2026-12-26 the hand is our own** (record `df337e60`): the crate `quiet-hand`, in a repository of its own, taken as a
-Cargo dependency pinned to a commit. Where this plan says *borrowed*, read that crate.
+**Since 2026-12-27 this plan is wider** (record `df337e60`). The hand is our own crate `quiet-hand`, in a repository of its own, taken as
+a Cargo dependency pinned to a release and built into the helper. Where this plan says *borrowed*, read that crate.
 
 
 - **Three tools**, named as the browser's: `look_at_app` (parts with role, name and value, as text), `act_on_app` (press, write, choose), `picture_of_app`. Words come first, because not every agent program passes a tool's picture on to its model.
@@ -68,10 +68,14 @@ Cargo dependency pinned to a commit. Where this plan says *borrowed*, read that 
 
 ## Which app
 
+**Since 2026-12-27: any app the person has picked**, by its identifier, in Atlas's own window. None is picked at the start, an agent
+can only ask, and an app that is not picked is not even read. The rule below still says which copy is meant when a task tests the app
+its project builds.
+
 An app belongs to the project when one of three is true: the task started it; its program lies in the project's folder, the task's worktree or Xcode's build folder for this project; or its identifier stands in the project's own files.
 It is recognised by its **process and path, never by name**, because an installed copy often shares the name (`scripts/lib/verify-macos/process-lock.mjs:134`).
 
-**Never, also when asked:** the running Atlas and any program that runs an agent, since an agent must not answer its own question; terminals; password apps and Keychain; System Settings and the system's own permission windows; Finder; browsers.
+**Never, also when asked:** the running Atlas and any program that runs an agent, since an agent must not answer its own question; terminals; code editors; password apps and Keychain; System Settings and the system's own permission windows; Finder; browsers.
 Someone who builds Atlas may have the new copy pressed, not the one they work in.
 
 ## Flow
@@ -148,12 +152,16 @@ Website: none
 | Slice | Alone it gives | Ends when |
 |---|---|---|
 | 0. One day on a Mac with 27.3 | the answers below | written into the research |
-| 1. **One app, any agent**, macOS | permission, look, press, write, Stop, the record. After the browser's slice 1 and with its door for the MCP server | criteria 1 to 5 |
+| 1. **The apps the person picked, any agent**, macOS | picking, permission, look, press, write, Stop, the record, kept ways | criteria 1 to 8 |
 | 2. On the map | each place says when it was last seen in the app and on which code; **Press it again** as the person's choice, with its warning | own spec |
 | 3. Windows, then Linux | the same | criterion 1 on each |
-| 4. Apps the project does not build, one at a time; the pointer lent once, by a press | the wide form of computer use | own spec and decision, only if people ask by name |
+| 4. The pointer lent once, by a press | what a hand from behind cannot do, such as dragging | own spec and decision, only if people ask by name |
 
-**A way that is kept for weeks is not promised.** In this repository only 84% of short labels were the same after 7 days, 71% after 14 and 67% after 28, so a way of four named steps would often break.
+**A way may be kept, and is not promised to last.** In this repository only 84% of short labels were the same after 7 days and 67% after
+28, so a way will break. Since 2026-12-27 a way that breaks stops before the step that no longer fits, tells what was done, and the agent
+does the rest and keeps it anew. On four real apps 39 of 42 goes of kept ways reached the goal without a model, in 2.0 s (median); the
+three others stopped before anything was changed, and none was called done that was not
+([trial](https://github.com/wlsdks/quiet-hand/tree/main/trials)). These tasks were known by then.
 
 **Slice 0, with its pass lines, fixed now.** [How it is done](2026-12-25-page-and-app-trials-on-a-mac.md) stands apart. A first probe was only type-checked. A sample app each in SwiftUI, Tauri and Electron, and a new copy of Atlas.
 
@@ -176,6 +184,9 @@ If 1 or 3 fails, it is not built. If fewer than 14 tasks of line 6 reach their e
 3. **Never means never.** Given each kind of app on the list, and the running Atlas with a question open, when an agent asks for it, then nothing is read or pressed and the reason is said. *Rust test and built app, new.*
 4. **Hands off.** Given a run of ten acts, when Stop is pressed or the app comes to the front, then no act starts later. *Built app, new.*
 5. **The person's hands stay theirs.** Line 3 of slice 0, again in the built app, and the rows of *Atlas at rest*. *New.*
+6. **Not picked means shut.** Given an app that is open and not picked, when an agent looks at it, presses it or goes a kept way in it, then nothing of it is read and the answer says that the person has not picked it. *Rust test and built app, new.*
+7. **The permission stays with the helper.** Given the helper may press, when a command in Atlas's terminal tries the same, then macOS refuses it. *Built app, new.*
+8. **A way that breaks says so.** Given a kept way and an app whose button has another name, when the way is run, then it stops before that step, names it, and is not shown as done. *Built app, new.*
 
 ## Risks
 
@@ -194,9 +205,9 @@ The owner chose our own on 2026-12-26 (record `df337e60`), which overturns point
 
 Decided by the owner on 2026-12-25 (record `c0c52617`), each as recommended:
 
-1. **Reach:** at first only apps the project builds.
+1. **Reach:** at first only apps the project builds. *Overturned by the owner on 2026-12-27: any app the person has picked.*
 2. **Hand:** the open-source agent-desktop, behind Atlas's own door.
-3. **Order:** after the browser's first slice, and only if slice 0 passes.
+3. **Order:** after the browser's first slice, and only if slice 0 passes. *The owner asked for it on 2026-12-27 without waiting for the browser.*
 
 ## Revisions
 
@@ -204,3 +215,4 @@ Decided by the owner on 2026-12-25 (record `c0c52617`), each as recommended:
 - 2026-12-25: the owner decided the three questions; how slice 0 is done moved into a page of its own.
 - 2026-12-25: slice 0 measured. The hand is an open question again; pop-up menus and dialogs did open with the app behind, against step 8 of the flow, in SwiftUI and Tauri but not in Electron.
 - 2026-12-26: the hand is our own crate. Its first version ended 34 tasks on samples in SwiftUI, Tauri and Electron in each of three rounds, against which it was also built. Why presses failed in Electron is known: for about two seconds after accessibility is switched on, Chromium answers "done" and drops them, and the attribute `AXLanguage` shows when that is over.
+- 2026-12-27: the owner widened the reach to any app the person has picked, for people who write no code too, and wants the hand inside Atlas with nothing to install apart. The permission stays with the helper: on Atlas itself every command in its terminals would have it. Kept ways came in, with criteria 6 to 8. On apps the hand was not built against it reached 45 of 48 tasks from behind. While it works, a violet ring lies around the app and a violet pointer goes to each press; the hand draws both.
