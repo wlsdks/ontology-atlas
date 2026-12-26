@@ -59,8 +59,8 @@ function tauriConfig() {
     identifier: PERF_APP_IDENTIFIER,
     productName: PERF_APP_NAME,
     build: { beforeBuildCommand: 'node --version', beforeBundleCommand: 'node --version', frontendDist: 'target/perf-frontend' },
-    // No run of the perf app measures the MCP program, so it carries the local one.
-    bundle: { createUpdaterArtifacts: false, externalBin: ['binaries/local/ontology-atlas-mcp'] },
+    // No run of the perf app measures the MCP program or the helper, so it carries the local one and none.
+    bundle: { createUpdaterArtifacts: false, externalBin: ['binaries/local/ontology-atlas-mcp'], macOS: { files: null } },
     app: { windows },
     plugins: { 'deep-link': { desktop: { schemes: ['ontology-atlas-perf'] } } },
   };
