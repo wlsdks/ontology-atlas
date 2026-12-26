@@ -36,7 +36,6 @@ pub(crate) fn begins(app: &AppHandle) {
 /// closing the window ends it.
 pub(crate) fn is_taken_back(app: &AppHandle) {
     show_main_window(app);
-    control_tower::draws_again(app);
 }
 
 async fn waits(app: &AppHandle, number: u64) {
