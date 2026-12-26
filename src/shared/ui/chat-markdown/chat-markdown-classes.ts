@@ -7,7 +7,7 @@ export const CHAT_MARKDOWN = [
   '[&_li]:mb-1 [&_ul>li]:list-disc [&_ol>li]:list-decimal [&_li]:pl-0.5 [&_ul>li::marker]:text-[color:var(--color-text-quaternary)]',
   '[&_ol>li::marker]:text-[color:var(--color-text-tertiary)] [&_ol>li::marker]:tabular-nums',
   '[&_code]:rounded-micro [&_code]:border [&_code]:border-[color:var(--color-border-soft)]',
-  '[&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-label [&_code]:text-[color:var(--color-text-tertiary)]',
+  '[&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-label [&_code]:text-[color:var(--color-text-tertiary)] [&_code]:[font-variant-ligatures:none]',
   '[&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-card [&_pre]:border',
   '[&_pre]:border-[color:var(--color-border-soft)] [&_pre]:bg-[color:var(--color-overlay-1)] [&_pre]:p-2.5',
   '[&_pre_code]:border-0 [&_pre_code]:p-0',
@@ -25,6 +25,6 @@ export const WORK_MARKDOWN = [
   '[&_ul]:my-1.5 [&_ul]:pl-[18px] [&_ol]:my-1.5 [&_ol]:pl-6',
   '[&_li]:mb-1 [&_ul>li]:list-disc [&_ol>li]:list-decimal',
   '[&_code]:rounded-micro [&_code]:border [&_code]:border-[color:var(--color-border-soft)]',
-  '[&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-caption',
+  '[&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-caption [&_code]:[font-variant-ligatures:none]',
   '[&_strong]:font-[var(--font-weight-emphasis)] [&_strong]:text-[color:var(--color-text-tertiary)]',
 ].join(' ');

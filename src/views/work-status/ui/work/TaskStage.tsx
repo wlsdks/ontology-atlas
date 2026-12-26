@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { LeftBehind, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
+import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
 
 import { agentTerminalOf, hasEnded, isLeftOut, isOpen, type DeskState, type WorkDesk } from '../../model/work/work-desk';
@@ -15,10 +16,14 @@ import { TaskAnswer, useTaskAnswer } from './answer/TaskAnswer';
 import { RestingStage } from './RestingStage';
 import type { StageLine } from './StageLines';
 import { StageStrip } from './StageStrip';
+import { HooksOffStrip } from './talk/HooksOffStrip';
+import type { AgentTalk } from './talk/use-agent-talk';
 import { TaskBox } from './TaskBox';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useAccountWords, useRefusalWords } from './use-refusal-words';
 import { useSecondsSince } from './use-seconds-since';
+
+const TaskConversation = lazy(() => import('./talk/TaskConversation'));
 
 export interface TaskStageProps {
   task: StartedTask;
@@ -49,6 +54,8 @@ export interface TaskStageProps {
   sessionsReadAtMs: number;
   /** Gives the open file the keyboard; `false` where none is drawn. */
   focusFile: () => boolean;
+  /** The conversation of its agent, and which of the two stands in the middle. */
+  agentTalk: AgentTalk;
 }
 
 /** Whether its stage is a terminal, and not words about it. */
@@ -66,9 +73,10 @@ export function TaskStage({ name, task, ...rest }: TaskStageProps) {
   );
 }
 
-function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave, file, filePath, goesOn, sessionsReadAtMs, focusFile }: TaskStageProps) {
+function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, isElsewhere, nowMs, onChooseFolder, onLeave, file, filePath, goesOn, sessionsReadAtMs, focusFile, agentTalk }: TaskStageProps) {
   const t = useTranslations('workStatus.startWork');
   const ofAccount = useTranslations('workStatus.taskAccount');
+  const ofTalk = useTranslations('workStatus.conversation');
   const tool = useTranslations('workStatus.tool');
   const wordsOf = useRefusalWords();
   const placeWords = usePlaceWords();
@@ -138,8 +146,9 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {task.conversationNotFound && !hasAnswered && !ended ? <StageStrip testId="work-not-found" text={t(isWordsLeft ? 'notFoundUnsent' : 'notFound')} lines={words} action={copy} /> : null}
       {leftBefore}
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
-      {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust ? <StageStrip testId="work-trust" text={t('trust')} /> : null}
-      <AgentTerminal task={task.id} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} />
+      {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust && agentTalk.offer !== 'both' ? <StageStrip testId="work-trust" text={agentTalk.offer === 'first' ? ofTalk('first') : t('trust')} /> : null}
+      {agentTalk.offer === 'off' ? <HooksOffStrip task={task} /> : null}
+      <AgentTerminal task={task.id} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} nowMs={nowMs} />
       {refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {otherConversation}
@@ -150,7 +159,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   );
 }
 
-interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsReadAtMs' | 'onLeave' | 'file' | 'filePath' | 'focusFile'> {
+interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsReadAtMs' | 'onLeave' | 'file' | 'filePath' | 'focusFile' | 'agentTalk' | 'nowMs'> {
   task: string;
   id: string;
   terminal: OpenTerminal;
@@ -158,23 +167,47 @@ interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsRe
   isEndSaid: boolean;
 }
 
-/** The agent's terminal, and over its top what the agent asks or the changed file that is open. */
-function AgentTerminal({ task, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile }: AgentTerminalProps) {
+/** The agent's terminal, and over it its conversation, or over its top what the agent asks or the changed file that is open. */
+function AgentTerminal({ task, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, nowMs }: AgentTerminalProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [shift, setShift] = useState(0);
-  const answer = useTaskAnswer({ task, goesOn, readAtMs: sessionsReadAtMs, isFileOpen: file !== null });
+  const isTalkShown = agentTalk.place === 'talk';
+  const [wasTalkShown, setWasTalkShown] = useState(isTalkShown);
+  if (isTalkShown && !wasTalkShown) setWasTalkShown(true);
+  const answer = useTaskAnswer({ task, goesOn, readAtMs: sessionsReadAtMs, isFileOpen: file !== null && !isTalkShown });
   useLayoutEffect(() => {
-    if (filePath !== null) pageAsks.makeRoom(task);
-  }, [filePath, task]);
+    if (filePath !== null && !isTalkShown) pageAsks.makeRoom(task);
+  }, [filePath, task, isTalkShown]);
+  const focusTerminal = useCallback(() => terminal.focus(), [terminal]);
+  // Whoever turns to the terminal types in it.
+  const stood = useRef(isTalkShown);
+  useEffect(() => {
+    if (stood.current && !isTalkShown) terminal.focus();
+    stood.current = isTalkShown;
+  }, [isTalkShown, terminal]);
+  const { of, talk, offer, choose } = agentTalk;
   return (
     <div data-testid="work-agent" data-terminal={id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-      {/* The library stacks its own layers; none may reach above the file. */}
-      <div className="isolate flex min-h-0 flex-1 flex-col" style={shift > 0 ? { transform: `translateY(${shift}px)` } : undefined}>
+      {/* The library stacks its own layers; none may reach above the file. Under its conversation it stays as large as it is, so the program draws nothing anew. */}
+      <div inert={isTalkShown && offer === 'both'} className="isolate flex min-h-0 flex-1 flex-col" style={shift > 0 && !isTalkShown ? { transform: `translateY(${shift}px)` } : undefined}>
         <TerminalPane terminal={terminal} name={name} isEndSaid={isEndSaid} onLeave={() => (titleRef.current ? titleRef.current.focus({ preventScroll: true }) : onLeave())} />
       </div>
-      {/* The card takes the file's place until it is answered; a row of it stands above the file. */}
-      {answer.shows === 'card' ? null : <div className={cn('pointer-events-none absolute inset-x-0 bottom-0 z-1', answer.shows === null ? 'top-0' : 'top-9')}>{file?.(answer.shows === 'folded')}</div>}
-      <TaskAnswer view={answer} terminal={terminal} titleRef={titleRef} onShift={setShift} isOverFile={file !== null} focusFile={focusFile} />
+      {isTalkShown ? null : (
+        <>
+          {/* The card takes the file's place until it is answered; a row of it stands above the file. */}
+          {answer.shows === 'card' ? null : <div className={cn('pointer-events-none absolute inset-x-0 bottom-0 z-1', answer.shows === null ? 'top-0' : 'top-9')}>{file?.(answer.shows === 'folded')}</div>}
+          <TaskAnswer view={answer} terminal={terminal} focusBelow={focusTerminal} titleRef={titleRef} onShift={setShift} isOverFile={file !== null} focusFile={focusFile} />
+        </>
+      )}
+      {wasTalkShown && of && talk ? (
+        <>
+          {/* The conversation's own ground, so the terminal never shows for the moment it loads in. */}
+          {isTalkShown ? <div aria-hidden className="absolute inset-0 bg-[color:var(--color-canvas)]" /> : null}
+          <SilentSuspense>
+            <TaskConversation of={of} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} onOpenTerminal={() => choose('terminal')} nowMs={nowMs} />
+          </SilentSuspense>
+        </>
+      ) : null}
     </div>
   );
 }

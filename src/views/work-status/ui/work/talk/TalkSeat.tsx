@@ -1,0 +1,136 @@
+import { useState, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { spelledOut, TURN_SILENCE_LIMIT_MS } from '@/features/acp-session';
+import type { OpenAsk, TalkView } from '@/shared/contract/task-asks';
+import { cn } from '@/shared/lib/cn';
+import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
+import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
+import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
+import { Button } from '@/shared/ui';
+
+import { seatOf, silentFrom, type FailureHelp, type TalkSeat as Seat } from '../../../model/talk/talk-seat';
+import { useAge, useAgeWords } from '../../sessions/use-age';
+import { AskedThing } from '../answer/AskedThing';
+import { useTitleOf } from '../answer/asked-words';
+import { StateGlyph, type RowGlyph } from '../StateGlyph';
+import { Figures } from './StepRows';
+
+const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
+/** How long a question that can be answered here may stand without its card. */
+const CARD_COMES_MS = 1_000;
+
+/** One line and what stands at its right end, which goes below where the column is too narrow for both. */
+function StateLine({ glyph, hasButton = false, end, children }: { glyph: RowGlyph; hasButton?: boolean; end?: ReactNode; children: ReactNode }) {
+  return (
+    <div data-testid="talk-state-line" className={cn('flex min-h-10 flex-wrap items-center gap-x-2 py-1 pl-4.5 text-body leading-body text-[color:var(--color-text-primary)] @sm:flex-nowrap', hasButton ? 'pr-2' : 'pr-4.5')}>
+      <StateGlyph glyph={glyph} />
+      <div className="flex min-w-0 flex-1 basis-[calc(100%-2rem)] items-baseline gap-x-2 @sm:basis-0">{children}</div>
+      {end ? <div className={cn('flex min-w-14 flex-none items-center justify-end gap-2 tabular-nums max-@sm:ml-auto', TERTIARY)}>{end}</div> : null}
+    </div>
+  );
+}
+
+function RunningAge({ sinceMs }: { sinceMs: number }) {
+  const t = useTranslations('workStatus.age');
+  const [nowMs] = useState(() => Date.now());
+  return <span data-testid="talk-age">{t('for', { age: useAge(sinceMs, nowMs).words })}</span>;
+}
+
+/** What only the terminal can answer: the asked thing without its answers. */
+function AskedThere({ ask, open }: { ask: OpenAsk | null; open: ReactNode }) {
+  const t = useTranslations('workStatus.conversation');
+  const title = useTitleOf();
+  // Its card comes by a way of its own, a moment before or after.
+  const [isLate, setIsLate] = useState(false);
+  const isAwaited = ask?.answerable === 'here' && !isLate;
+  useTimeout(() => setIsLate(true), isAwaited ? { after: CARD_COMES_MS } : null);
+  if (isAwaited) return <div className="min-h-10" />;
+  if (ask === null || ask.what.kind === 'choice') return <StateLine glyph="waits" hasButton end={open}>{ask === null ? t('inTerminal') : title(ask)}</StateLine>;
+  return (
+    <>
+      <StateLine glyph="waits" hasButton end={open}>{title(ask)}</StateLine>
+      <div tabIndex={0} role="region" aria-label={title(ask)} data-testid="talk-asked-there" className="atlas-scroll-quiet max-h-80 min-h-0 overflow-y-auto px-4.5 pb-3"><AskedThing what={ask.what} /></div>
+    </>
+  );
+}
+
+function useHelpWords(): (help: FailureHelp) => string {
+  const t = useTranslations('workStatus.conversation');
+  const chat = useTranslations('acpChat');
+  const words = { usageLimit: chat('trouble.limit.title'), signIn: t('signInAgain'), payment: t('checkPayment'), tooLong: t('tooLong') };
+  return (help) => words[help];
+}
+
+function SeatLine({ seat, nowMs, open }: { seat: Exclude<Seat, null>; nowMs: number; open: ReactNode }) {
+  const t = useTranslations('workStatus.conversation');
+  const ofScreen = useTranslations('workStatus');
+  const clock = useClockTime(nowMs);
+  const ageWords = useAgeWords();
+  const helpWords = useHelpWords();
+  switch (seat.is) {
+    case 'step': {
+      const about = spelledOut(seat.about);
+      return (
+        <StateLine glyph="works" end={seat.startedAtMs === null ? null : <RunningAge key={seat.startedAtMs} sinceMs={seat.startedAtMs} />}>
+          <span title={about} data-testid="talk-running" className="min-w-0 truncate pl-1 font-terminal text-terminal leading-code [font-variant-ligatures:none]">{about}</span>
+          {seat.more > 0 ? <span className={cn('flex-none', TERTIARY)}>{t('andMore', { count: seat.more })}</span> : null}
+        </StateLine>
+      );
+    }
+    case 'works':
+      return <StateLine glyph="works" end={seat.silentSince === null ? null : <span data-testid="talk-silent">{t('silent', { time: clock(Date.parse(seat.silentSince)) })}</span>}>{ofScreen('group.working')}</StateLine>;
+    case 'answered':
+      return (
+        <StateLine glyph="done" end={seat.files > 0 ? <>{t('turnFiles', { count: seat.files })}{seat.lines ? <Figures lines={seat.lines} /> : null}</> : null}>
+          <span>{t('answered', { time: clock(Date.parse(seat.at)) })}</span>
+          {seat.tookMs === null ? null : <span className={TERTIARY}>{t('took', { duration: ageWords(stepAgeOf(0, seat.tookMs, 'active').text) })}</span>}
+        </StateLine>
+      );
+    case 'stopped': return <StateLine glyph="stopped">{ofScreen('startWork.stopped')}</StateLine>;
+    case 'failed':
+      return (
+        <StateLine glyph="stopped" hasButton={seat.help !== null && seat.help !== 'tooLong'} end={seat.help !== null && seat.help !== 'tooLong' ? open : null}>
+          <span className="py-1.5">
+            <span className="block">{seat.at === null ? ofScreen('state.failed') : t('failedAt', { time: clock(Date.parse(seat.at)) })}</span>
+            {seat.help === null ? null : <span className={cn('block', TERTIARY)}>{helpWords(seat.help)}</span>}
+          </span>
+        </StateLine>
+      );
+    case 'asksThere': return <AskedThere key={seat.ask?.id ?? ''} ask={seat.ask} open={open} />;
+  }
+}
+
+/** Said when the state changes; neither the command nor its age is read out as it moves. */
+function useSaid(seat: Seat, nowMs: number): string {
+  const t = useTranslations('workStatus');
+  const clock = useClockTime(nowMs);
+  if (seat === null) return '';
+  switch (seat.is) {
+    case 'step': case 'works': return t('group.working');
+    case 'answered': return t('conversation.answered', { time: clock(Date.parse(seat.at)) });
+    case 'stopped': return t('startWork.stopped');
+    case 'failed': return seat.at === null ? t('state.failed') : t('conversation.failedAt', { time: clock(Date.parse(seat.at)) });
+    case 'asksThere': return seat.ask?.answerable === 'here' ? '' : t('conversation.inTerminal');
+  }
+}
+
+/** What the agent does now, or came to. Nothing stands here where nobody knows. */
+export function TalkSeat({ talk, nowMs, onOpenTerminal }: { talk: TalkView; nowMs: number; onOpenTerminal: () => void }) {
+  const t = useTranslations('workStatus.conversation');
+  const [silentAtMs, setSilentAtMs] = useState(0);
+  const silent = silentFrom(talk, TURN_SILENCE_LIMIT_MS);
+  useTimeout(() => setSilentAtMs(silent!), silent === null ? null : { at: silent });
+  const seat = seatOf(talk, { nowMs: Math.max(nowMs, silentAtMs), silentAfterMs: TURN_SILENCE_LIMIT_MS });
+  const said = useSaid(seat, nowMs);
+  return (
+    <>
+      <p role="status" className="sr-only">{said}</p>
+      {seat === null ? null : (
+        <div data-testid="talk-seat" data-is={seat.is} className="@container flex min-h-0 flex-col rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)]">
+          <SeatLine seat={seat} nowMs={nowMs} open={<Button size="xs" variant="outline" data-testid="talk-open-terminal" onClick={onOpenTerminal}>{t('open')}</Button>} />
+        </div>
+      )}
+    </>
+  );
+}

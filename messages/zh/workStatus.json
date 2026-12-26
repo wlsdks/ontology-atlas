@@ -843,5 +843,44 @@
       "removed": "删除",
       "closed": "已关闭 {name}。可以从已更改的文件列表中再次打开。"
     }
+  },
+  "conversation": {
+    "view": {
+      "talk": "对话",
+      "terminal": "终端",
+      "terminalHint": "在终端中查看同一个 Claude Code"
+    },
+    "first": "在这里回答后，对话就会打开。如果信任此文件夹，请选择 Yes。一开始选中的是 No，只按 Enter 会结束 Claude Code。",
+    "inTerminal": "Claude Code 正在终端中提问。",
+    "open": "打开终端",
+    "off": "这段对话只能在终端中查看。",
+    "offByHooks": "Claude Code 设置中关闭了钩子，所以这段对话只能在终端中查看。",
+    "silent": "{time} 之后没有新内容",
+    "earlier": "之前的对话不在这里。请到终端中查看。",
+    "gap": "{from} 到 {to} 的对话不在这里。请到终端中查看。",
+    "gapAround": "{time} 左右的部分对话不在这里。请到终端中查看。",
+    "answeredThere": "已回到终端",
+    "asked": "请求",
+    "refused": "已拒绝",
+    "answered": "{time} 回答完毕",
+    "took": "用时 {duration}",
+    "failedAt": "{time} 因错误停止",
+    "signInAgain": "请在终端中重新登录。",
+    "checkPayment": "请检查账户的付款状态。",
+    "tooLong": "对话过长。",
+    "turnFiles": "本次 {count, number} 个文件",
+    "changedFiles": "更改 {count, number} 个文件",
+    "ranCommands": "运行 {count, number} 条命令",
+    "readFiles": "读取 {count, number} 个文件",
+    "usedTools": "使用工具 {count, number} 次",
+    "andMore": "另有 {count, number} 个",
+    "failedCount": "{count, number} 个失败",
+    "ran": "运行",
+    "changed": "更改",
+    "read": "读取",
+    "failed": "失败",
+    "keptEnd": "只保留了最后 {count, number} 行。",
+    "keptEndCut": "只保留了结尾部分。",
+    "allWords": "显示全部"
   }
 }

@@ -1,0 +1,115 @@
+import { createContext, memo, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { Components } from 'react-markdown';
+import { useTranslations } from 'use-intl';
+
+import { spelledOut } from '@/features/acp-session';
+import { cn } from '@/shared/lib/cn';
+import { isExternalHttpUrl } from '@/shared/lib/desktop-shell/tauri-external-link';
+import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
+import { Button } from '@/shared/ui';
+import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
+import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
+import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
+import { chatMarkdownFrames } from '@/shared/ui/chat-markdown/chat-markdown-frames';
+
+import type { TalkGroup, TalkRow } from '../../../model/talk/talk-rows';
+import { Address } from '../answer/PlanText';
+import { StepRows } from './StepRows';
+import { CODE_CLASS, STEP_CLASS } from './talk-classes';
+import type { TalkOf } from './use-agent-talk';
+
+/** Tables and code have the whole column; what is read as text keeps the measure. */
+const WORDS_CLASS = '[&>:is(p,ul,ol,h1,h2,h3,h4,h5,h6,blockquote)]:max-w-(--measure-prose)';
+
+/** A link to the web leads there; a picture and any other address are there to be read, and nothing is loaded. */
+const ADDRESSES: Components = {
+  a: ({ href = '', children }) =>
+    isExternalHttpUrl(href) ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <>{children}{String(children) === href ? null : <Address of={href} />}</>,
+  img: ({ alt, src }) => <>{alt}<Address of={String(src ?? '')} /></>,
+};
+
+export function useTalkMarkdown(): Components {
+  const t = useTranslations('acpChat');
+  return useMemo(() => ({ ...chatMarkdownFrames({ copy: t('codeCopy'), copied: t('codeCopied') }), ...ADDRESSES }), [t]);
+}
+
+/** A message to the agent, wherever it was written; a long one shows its first lines and opens. */
+const Said = memo(function Said({ text }: { text: string }) {
+  const t = useTranslations('workStatus.conversation');
+  const [isWhole, setIsWhole] = useState(false);
+  const [isCut, setIsCut] = useState(false);
+  const words = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const element = words.current;
+    if (!element || isWhole) return undefined;
+    const observer = new ResizeObserver(() => setIsCut(element.scrollHeight > element.clientHeight + 1));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [isWhole, text]);
+  return (
+    <ChatUserBubble data-testid="talk-person">
+      <span ref={words} className={cn('block wrap-anywhere', !isWhole && 'line-clamp-12')}>{spelledOut(text)}</span>
+      {isCut && !isWhole ? <Button size="xs" variant="outline" data-testid="talk-all-words" className="mt-2" onClick={() => setIsWhole(true)}>{t('allWords')}</Button> : null}
+    </ChatUserBubble>
+  );
+});
+
+function Picks({ picks }: { picks: Extract<TalkRow, { kind: 'picks' }>['picks'] }) {
+  return (
+    <ChatUserBubble data-testid="talk-picks" className="grid gap-2">
+      {picks.map(({ question, answer }) => (
+        <span key={question} className="block">
+          <span className="block text-body leading-body text-[color:var(--color-text-secondary)]">{spelledOut(question)}</span>
+          <span className="block">{spelledOut(answer)}</span>
+        </span>
+      ))}
+    </ChatUserBubble>
+  );
+}
+
+function Record({ said, about, isBackInTerminal }: Extract<TalkRow, { kind: 'record' }>) {
+  const t = useTranslations('workStatus.conversation');
+  const planKept = useTranslations('workStatus.answerHere')('planKept');
+  const shown = spelledOut(about);
+  return (
+    <div data-testid="talk-record" className={cn(STEP_CLASS, 'min-h-7 py-1')}>
+      <span className="text-[color:var(--color-text-secondary)]">{said === 'planKept' ? planKept : t(said)}</span>
+      <span title={shown} className={cn(CODE_CLASS, 'truncate text-[color:var(--color-text-tertiary)]')}>{shown}</span>
+      <span className="text-[color:var(--color-text-tertiary)]">{isBackInTerminal ? t('answeredThere') : null}</span>
+    </div>
+  );
+}
+
+/** The time now, for the day a gap names. It moves without drawing any other row again. */
+export const GapClock = createContext(0);
+
+function Gap({ from, to }: { from: string | null; to: string | null }) {
+  const t = useTranslations('workStatus.conversation');
+  const clock = useClockTime(useContext(GapClock));
+  const [start, end] = [from, to].map((moment) => (moment === null ? null : clock(Date.parse(moment))));
+  const time = end ?? start;
+  return (
+    <p data-testid="talk-gap" className="flex items-center gap-3 py-1 text-body leading-body text-[color:var(--color-text-secondary)]">
+      <span>{start && end && start !== end ? t('gap', { from: start, to: end }) : time ? t('gapAround', { time }) : t('earlier')}</span>
+      <span aria-hidden className="min-w-0 flex-1 border-t border-dashed border-[color:var(--color-border-strong)]" />
+    </p>
+  );
+}
+
+/** One turn as it is drawn. It is drawn again only when something in it changed. */
+export const TalkGroupRows = memo(function TalkGroupRows({ of, group, markdown, onPress }: { of: TalkOf; group: TalkGroup; markdown: Components; onPress: () => void }) {
+  return (
+    <div data-talk-group={group.id} className="flex flex-col gap-3">
+      {group.rows.map((row) => {
+        switch (row.kind) {
+          case 'person': return <Said key={row.id} text={row.text} />;
+          case 'words': return <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, WORDS_CLASS)}><ChatMarkdown text={spelledOut(row.text)} components={markdown} /></div>;
+          case 'steps': return <StepRows key={row.id} of={of} kinds={row.kinds} onPress={onPress} />;
+          case 'picks': return <Picks key={row.id} picks={row.picks} />;
+          case 'record': return <Record key={row.id} {...row} />;
+          case 'gap': return <Gap key={row.id} from={row.from} to={row.to} />;
+        }
+      })}
+    </div>
+  );
+});

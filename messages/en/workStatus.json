@@ -843,5 +843,44 @@
       "removed": "Removed",
       "closed": "{name} is closed. Open it again from the changed files."
     }
+  },
+  "conversation": {
+    "view": {
+      "talk": "Conversation",
+      "terminal": "Terminal",
+      "terminalHint": "Shows the same Claude Code in its terminal"
+    },
+    "first": "Answer here, and the conversation opens. Choose Yes if you trust this folder. No is selected at first, so Enter alone ends Claude Code.",
+    "inTerminal": "Claude Code is asking something in the terminal.",
+    "open": "Open the terminal",
+    "off": "This conversation shows only in the terminal.",
+    "offByHooks": "This conversation shows only in the terminal, because hooks are off in your Claude Code settings.",
+    "silent": "Nothing heard since {time}",
+    "earlier": "The earlier conversation is not here. Look in the terminal.",
+    "gap": "{from} to {to} is missing here. Look in the terminal.",
+    "gapAround": "Something around {time} is missing here. Look in the terminal.",
+    "answeredThere": "went back to the terminal",
+    "asked": "Request",
+    "refused": "Denied",
+    "answered": "Finished at {time}",
+    "took": "took {duration}",
+    "failedAt": "Stopped on an error at {time}",
+    "signInAgain": "Sign in again in the terminal.",
+    "checkPayment": "Check the billing of your account.",
+    "tooLong": "The conversation is too long.",
+    "turnFiles": "{count, plural, one {# file} other {# files}} this time",
+    "changedFiles": "Changed {count, plural, one {# file} other {# files}}",
+    "ranCommands": "Ran {count, plural, one {# command} other {# commands}}",
+    "readFiles": "Read {count, plural, one {# file} other {# files}}",
+    "usedTools": "{count, plural, one {# tool use} other {# tool uses}}",
+    "andMore": "and {count, number} more",
+    "failedCount": "{count, number} failed",
+    "ran": "Ran",
+    "changed": "Changed",
+    "read": "Read",
+    "failed": "failed",
+    "keptEnd": "Only the last {count, plural, one {line is} other {# lines are}} kept.",
+    "keptEndCut": "Only the last part is kept.",
+    "allWords": "Show all"
   }
 }
