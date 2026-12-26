@@ -27,7 +27,9 @@ export function useTalkScreen(offer: TalkOffer): void {
   // A request can be pressed before the talk's panel is there to look after it.
   useTalkRequestsGivenBack({
     vaultRoot: offer.folder, runtimeId: runtimes.acpRuntime?.id ?? null, asked: offer.asked, ownKey: offer.own?.key ?? null,
-    request: runtimes.agentOpeningRequest, setRequest: runtimes.setAgentOpeningRequest, isHandedOver: screens.isSeated,
+    request: runtimes.agentOpeningRequest, setRequest: runtimes.setAgentOpeningRequest,
+    // The seat stays for the next screen, whose conversation is not the question's.
+    isHandedOver: () => offer.asked === null && screens.isSeated(),
   });
   useLayoutEffect(() => () => screens.leave(), [screens]);
   useLayoutEffect(() => {
