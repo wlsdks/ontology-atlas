@@ -214,10 +214,10 @@ jobs:
       - name: Desktop runtime doctor
         run: pnpm desktop:doctor -- --require-runtime
 
-      # Two cases in this file run `codesign` and skip themselves off macOS, so the Linux
+      # Three cases in these files run `codesign` and skip themselves off macOS, so the Linux
       # run of the checker tests does not cover them.
       - name: Checker tests that need codesign
-        run: node --test scripts/verify-macos/verify-macos-install-smoke.test.mjs
+        run: node --test scripts/verify-macos/verify-macos-install-smoke.test.mjs scripts/packaging/build-atlas-hand.test.mjs
 
       # The release's admission compares the tag with these files; here no tag exists yet.
       - name: Verify the version files agree

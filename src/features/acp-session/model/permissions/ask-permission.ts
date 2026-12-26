@@ -268,6 +268,11 @@ export function askPermission(
       resolve({ optionId: allowsOnce[0].optionId });
       return;
     }
+    if (ruled.kind === 'refuses-hand') {
+      push({ kind: 'notice', id: nextEventId(), text: 'auto-refused', detail: request.toolName ?? '', because: { heldBack: 'reads-only' } });
+      resolve(REFUSED);
+      return;
+    }
     // Asked again here: the switch or the mode may have moved while Rust answered. A plan-mode turn
     // runs nothing to apply.
     const settingAllows = !readOnlyTurn && withoutCardAtArrival && writesWithoutCardNow() && modeCopyKey(choicesRef.current.currentModeId) !== 'plan';
@@ -281,7 +286,12 @@ export function askPermission(
       });
       return;
     }
-    const verdict = settingAllows && allowsOnce.length === 1 && ruled.kind !== 'edits-fix' ? ruled : ASKS;
+    // Which app may be used was asked at that app's own question; the hand's record says what was done.
+    if (ruled.kind === 'uses-hand' && settingAllows) {
+      resolve({ optionId: allowsOnce[0].optionId, bySetting: true });
+      return;
+    }
+    const verdict = settingAllows && allowsOnce.length === 1 && ruled.kind !== 'edits-fix' && ruled.kind !== 'uses-hand' ? ruled : ASKS;
     // Without a restore point a write applied unasked could not be taken back, so the turn asks and says why once.
     const undoMissing = verdict.kind !== 'asks' && origin.turn !== null && !isUndoReady(origin.turn.sessionId);
     if (undoMissing && arrivalTurn && !arrivalTurn.undoNoticeShown) {

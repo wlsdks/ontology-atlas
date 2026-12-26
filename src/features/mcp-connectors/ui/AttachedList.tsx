@@ -11,6 +11,7 @@ import { markHidden } from '@/shared/lib/connectors/connector-hidden-character';
 import {
   INSTALL_LINK_ORIGIN,
   connectorProblems,
+  isOfName,
   type ConnectorProblem,
   type ConnectorRecord,
 } from '@/shared/lib/connectors/connector-record';
@@ -111,7 +112,7 @@ export function AttachedList({
         const isAllowed = allowedHere(connector);
         const mayTurnOn = problems.length === 0 && !awaitsKeychain && (isAllowed || isShown || !coversValue(connector));
         const collides = registeredNames.has(connector.name.trim());
-        const needsName = problems.some((problem) => problem === 'name-empty' || problem === 'name-not-unique');
+        const needsName = problems.some(isOfName);
         const rename = (
           <button
             type="button"

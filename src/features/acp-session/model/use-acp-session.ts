@@ -9,6 +9,7 @@ import {
   startAcpSession,
   stopAcpSession,
 } from '@/shared/lib/agent-chat/tauri-acp';
+import type { RequestAuthor } from '@/shared/contract/acp';
 import { acpSessionPid } from '@/shared/lib/agent-chat/acp-session-pid';
 import { agentLeftRunning } from '@/shared/lib/work-status/agent-left-running';
 
@@ -51,7 +52,7 @@ import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn, type PastTurn } from './turns/acp-turn';
 import { noteEndedEarly, withEndedEarlyMarks } from './turns/ended-early';
 import type { SessionTalk } from './talk/session-talk';
-import { beginOwnTurn, endOwnTurn, sendTurn, type RequestAuthor, type TurnSendSession } from './turns/send-turn';
+import { beginOwnTurn, endOwnTurn, sendTurn, type TurnSendSession } from './turns/send-turn';
 import { commandsLeft, type ToldWork } from './turns/told-work';
 import { mayStartACommand } from './tool-calls/may-start-a-command';
 import { endedReceipt } from './work-receipts/work-receipt';
@@ -117,6 +118,10 @@ export interface UseAcpSessionOptions {
    * sandbox when Atlas can start it that way (`acpFixAgentStart`); otherwise each asks.
    */
   fixId?: string | null;
+  /** This chat shows what the agent does in the person's apps, with a Stop. Read as an agent starts. */
+  mayHaveHand?: boolean;
+  /** Asked as a request goes: it is none of the person's own, so the agent uses none of their apps for it. */
+  isHandWithheld?: () => boolean;
   /** Another conversation holds the folder, which has one agent: until it lets go, nothing here starts one. */
   folderHeld?: boolean;
 }
@@ -190,6 +195,8 @@ export function useAcpSession({
   onWorkEnded,
   rememberChoices = false,
   fixId = null,
+  mayHaveHand = false,
+  isHandWithheld,
   folderHeld = false,
 }: UseAcpSessionOptions) {
   const locale = useLocale();
@@ -211,6 +218,7 @@ export function useAcpSession({
   const { events, eventsRef, lastTurnUpdateAt, drawText, noteTurnUpdate, updateEvents, joinText } = useDrawnEvents(putAway);
   const readMoreServersRef = useLatestRef(readMoreServers);
   const folderHeldRef = useLatestRef(folderHeld);
+  const isHandOnShowRef = useLatestRef(() => !putAway && isHandWithheld?.() !== true);
   const setStatusTracked = useCallback((next: AcpSessionStatus) => {
     drawText();
     statusRef.current = next;
@@ -661,7 +669,7 @@ export function useAcpSession({
       if (stale()) return;
       setDownload(null);
       const asksEveryWrite = readAskBeforeEveryWrite();
-      const acpSessionId = await startAcpSession(runtimeId, vaultRoot, { fixId, vaultServerAsks: vaultWriteConsentOn(mcpServers), asksEveryWrite });
+      const acpSessionId = await startAcpSession(runtimeId, vaultRoot, { fixId, vaultServerAsks: vaultWriteConsentOn(mcpServers), asksEveryWrite, mayHaveHand });
       if (!acpSessionId) throw new Error('bridge-unavailable');
       if (stale()) {
         await stopAcpSession(acpSessionId);
@@ -675,7 +683,7 @@ export function useAcpSession({
 
       let onLine: ((line: string) => void) | null = null;
       const transport: AcpTransport = {
-        send: (line) => sendAcpLine(acpSessionId, line),
+        send: (line, handTurn) => sendAcpLine(acpSessionId, line, handTurn && mayHaveHand && isHandOnShowRef.current() ? handTurn : undefined),
         subscribe: (callback) => {
           onLine = callback;
           return () => {
@@ -912,6 +920,8 @@ export function useAcpSession({
     closeOpenReceipts,
     finishTurn,
     fixId,
+    mayHaveHand,
+    isHandOnShowRef,
     folderHeldRef,
     holdAskingMode,
     keepDiagnostic,

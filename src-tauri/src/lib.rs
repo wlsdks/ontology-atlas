@@ -142,6 +142,10 @@ const _: () = assert!(!git_calls::GIT_STANDS_IN);
 #[cfg(not(any(test, debug_assertions)))]
 const _: () = assert!(!isolation::KEYCHAIN_STANDS_IN);
 
+// One that has the crate's `test-hooks` would forget with each quit which apps were picked.
+#[cfg(not(any(test, debug_assertions)))]
+const _: () = assert!(!::mac_hand::PICKS_STAND_IN);
+
 #[cfg(target_os = "macos")]
 const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open: app_shell::open_folder_in_finder,
@@ -290,6 +294,17 @@ fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTask
     }
 }
 
+/// Which app agents may use, and what they do in one.
+fn hand_desk<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> mac_hand::Desk {
+    let runtime = tauri::async_runtime::handle();
+    app.path().app_data_dir().map_or_else(
+        |_| mac_hand::Desk::default(),
+        |app_data| {
+            mac_hand::Desk::of_this_app(&app_data, runtime.inner(), env!("CARGO_PKG_VERSION"))
+        },
+    )
+}
+
 /// Every operation the app answers: one line for each family, bound to what it reads of `app`.
 fn register_operations<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -312,8 +327,11 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         &acp::session::hosted_agents::HostedAgents::of(app),
     );
-    let desk = mac_hand::Desk::default();
-    app.manage(compositions::hand_in_talks::hand_for(&desk));
+    let desk = hand_desk(app);
+    app.manage(compositions::hand_in_talks::hand_for(&desk, {
+        let app = app.clone();
+        move || agent_setup::program_for_agents(&app)
+    }));
     mac_hand::operations::register(catalogue, &desk);
     workarounds::operations::register(
         catalogue,
@@ -742,6 +760,7 @@ pub fn run() {
                     #[cfg(target_os = "macos")]
                     isolation::end_copy_at_start(&app_data);
                     terminal_host::Terminals::clear_what_a_crash_left();
+                    compositions::hand_in_talks::clear_what_a_crash_left();
                     install::setup::commands::delete_replaced_node(&app_data);
                 });
                 harness_improve::runtime::commands::install(app.handle(), store);

@@ -5,6 +5,7 @@
 mod ending;
 mod first_run;
 pub mod fix_scope;
+pub(crate) mod hand_server;
 pub mod hosted_agents;
 mod kept_allows;
 pub(crate) mod placement;
@@ -21,6 +22,7 @@ mod test_support;
 mod tests;
 
 pub use ending::{PageGone, page_gone, terminate_all_acp_sessions};
+pub use hand_server::HandTurn;
 pub use registry::{AcpSessions, HostedAgent};
 pub(crate) use runtime_removal::BusyChat;
 
@@ -45,6 +47,7 @@ pub fn acp_start(
     fix_id: Option<String>,
     vault_server_asks: bool,
     asks_every_write: bool,
+    may_have_hand: bool,
     on_event: AcpStream,
 ) -> Result<String, String> {
     actor_kit::blocking::in_place(|| {
@@ -64,6 +67,7 @@ pub fn acp_start(
             } else {
                 Asking::ByTheRule
             },
+            may_have_hand,
         };
         let started = start::start(app, &sessions, page, asked)?;
         Ok(stream::tell_page(app, started, on_event))
@@ -81,6 +85,8 @@ pub fn acp_fix_agent_start(
     Ok(sessions.fix_session(&session_id)?.and_then(|fix| fix.agent))
 }
 
+/// `hand_turn` comes beside a prompt of a chat that may have the hand, and opens its turn there.
+///
 /// The newline is appended here, or the peer waits forever. Off the main thread: an agent that
 /// stops reading holds this send for at most `SEND_DEADLINE`, never the window.
 #[tauri::command]
@@ -88,13 +94,16 @@ pub async fn acp_send(
     sessions: State<'_, AcpSessions>,
     session_id: String,
     line: String,
+    hand_turn: Option<HandTurn>,
 ) -> Result<(), String> {
     // Connector tokens become values only here; the resolved line then waits in this session's
     // queue, in memory, for at most `SEND_DEADLINE`. Ordinary lines pass after one substring
     // check, and a Keychain read may wait on a prompt.
     let line =
         command_pool::run_blocking(move || connectors::secrets::resolve_secret_refs(&line)).await?;
-    sessions.send_line(&session_id, line, SEND_DEADLINE).await
+    sessions
+        .send_line(&session_id, line, hand_turn, SEND_DEADLINE)
+        .await
 }
 
 #[tauri::command(async)]

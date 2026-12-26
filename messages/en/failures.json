@@ -282,5 +282,9 @@
   "hand-ask-not-waiting": "The agent no longer waits for this answer, so nothing was changed.",
   "hand-not-at-work": "The agent is no longer working in an app, so nothing was changed.",
   "hand-not-offered": "This Atlas cannot use other apps on this computer.",
-  "hand-helper-not-there": "Atlas Hand did not start, so macOS was not asked. Quit Atlas, open it again, then try again."
+  "hand-helper-not-there": "Atlas Hand did not start, so macOS was not asked. Quit Atlas, open it again, then try again.",
+  "hand-answer-not-fitting": "This answer does not fit the question, so nothing was changed. Open the question again and answer there.",
+  "hand-app-shut": "Atlas never lets an agent use this app, so it was not added.",
+  "hand-several-copies": "This Mac has more than one copy of this app, so it was not added. Remove the others, then try again.",
+  "hand-picks-not-kept": "The Mac's Keychain did not save the list of apps, so nothing was changed. Unlock your login keychain, then try again."
 }

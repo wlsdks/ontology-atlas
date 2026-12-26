@@ -7,6 +7,9 @@ use crate::{ConversationKey, Turn};
 
 /// The first line of the answer to a call outside a turn, which never reaches `AnswersTurn`.
 pub const NO_TURN: &str = "no_turn";
+#[cfg(target_os = "macos")]
+const NO_TURN_MEANS: &str = "No request of the person is open in this conversation, so nothing was done. \
+     Wait for what they write next.";
 
 /// One tool, as the agent is shown it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,6 +33,16 @@ pub struct ToolAnswer {
     pub is_error: bool,
 }
 
+#[cfg(target_os = "macos")]
+impl ToolAnswer {
+    pub(crate) fn outside_a_turn() -> Self {
+        Self {
+            text: format!("{NO_TURN}\n{NO_TURN_MEANS}"),
+            is_error: true,
+        }
+    }
+}
+
 /// Whether the agent has given up on a call. Every clone tells of the same call.
 #[derive(Clone, Debug, Default)]
 pub struct Cancelled(Arc<AtomicBool>);
@@ -49,8 +62,10 @@ pub trait AnswersTurn: Send + Sync {
     fn tools(&self) -> Vec<ToolSpec>;
     /// May wait as long as the tools say, and ends early once it is cancelled.
     fn call(&self, turn: &Turn, call: ToolCall, cancelled: &Cancelled) -> ToolAnswer;
-    /// Before the agent has its request, so also of a turn without a call.
+    /// Before the agent has its request, so also of a turn without a call. The agent waits for this and for
+    /// `turn_over`, so both return at once.
     fn turn_begins(&self, turn: &Turn);
+    /// A call of the turn that was on its way may still arrive after it, and is cancelled by then.
     fn turn_over(&self, turn: &Turn);
     /// Something else tried this conversation's door.
     fn refused_another(&self, of: Option<&ConversationKey>);

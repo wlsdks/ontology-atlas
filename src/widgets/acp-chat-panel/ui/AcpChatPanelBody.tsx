@@ -7,7 +7,7 @@ import { ChangedThisConversation } from '@/features/agent-undo';
 import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
 import { MacHandRecord, MacHandStrip } from '@/features/mac-hand';
 import { ANSWER_FIRST, isAnswerFirst, MessagesUnderWay } from '@/features/talk-box';
-import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
+import { folderMappingRun, isMappingActive, useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
@@ -259,6 +259,11 @@ export function AcpChatPanelBody({
     (turn) => readOnlyRequestsRef.current.has(turn.text) || turnReadOnly?.(turn) === true,
     [turnReadOnly],
   );
+  // Read as a request goes: the run that sends it is driven below, by this very session.
+  const isMapping = useCallback(() => {
+    const run = mapsTheRest && vaultRoot ? folderMappingRun(workRuns.read(), vaultRoot) : null;
+    return run !== null && isMappingActive(run);
+  }, [mapsTheRest, vaultRoot]);
   const {
     status: sessionStatus,
     resting,
@@ -324,6 +329,9 @@ export function AcpChatPanelBody({
     systemPromptAppendix,
     rememberChoices: true,
     fixId,
+    // A fix and a job being taught are held to files, whatever the person said of their apps.
+    mayHaveHand: fixId === null && job === null,
+    isHandWithheld: isMapping,
     folderHeld: folderBusy !== null,
   });
   const status = resting ? 'ready' : sessionStatus;

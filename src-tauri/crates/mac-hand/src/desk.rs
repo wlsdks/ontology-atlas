@@ -1,62 +1,284 @@
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, PoisonError};
+use std::time::{Duration, Instant, SystemTime};
 
 use act_door::{Attached, StreamOwner};
+use actor_kit::blocking::start_blocking;
+use confined_files::epoch_milliseconds;
+use hand_rules::names::{AppPicked, HOLD};
+use tokio::runtime::Handle;
 
-use crate::IS_OFFERED;
-use crate::asks::Asks;
-use crate::at_work::AtWork;
+use crate::atlas_hand::{Hand, NoHand};
+use crate::board::Board;
 use crate::operations::{HandState, HandStateSnapshot};
 use crate::picks::Picks;
+use crate::picks_item::{NoItem, NotChanged, PICKS_STAND_IN, PicksItem, change, read};
+use crate::record_file::RecordFile;
 use crate::records::Records;
+use crate::state::HandTrouble;
+use crate::system_calls::installed_apps::InstalledApp;
+use crate::system_calls::{Computer, NoComputer};
 
 /// The one desk of the app. Every clone is the same desk.
 #[derive(Clone)]
 pub struct Desk(Arc<Held>);
 
+/// What the desk stands on; a test plants each of them.
+pub(crate) struct Parts {
+    /// `false` where there is no hand at all.
+    pub(crate) is_offered: bool,
+    pub(crate) computer: Box<dyn Computer>,
+    pub(crate) item: Box<dyn PicksItem>,
+    pub(crate) hand: Box<dyn Hand>,
+    /// Why the helper cannot answer this Atlas, whatever is picked.
+    pub(crate) trouble: Option<HandTrouble>,
+    /// The folder of the record.
+    pub(crate) records: Option<PathBuf>,
+    /// Where work goes that nobody waits for. Without one it is done in place.
+    pub(crate) later: Option<Handle>,
+    pub(crate) hold: Duration,
+}
+
 struct Held {
-    picks: Picks,
-    asks: Asks,
-    at_work: AtWork,
-    told: StreamOwner<HandState>,
+    parts: Parts,
+    board: Mutex<Board>,
+    /// Something changed on the board that a call may wait for.
+    changed: Condvar,
+    /// The Keychain and the record are read once, by whoever needs them first.
+    read: Once,
+    /// One change of the picks at a time, from its reading to its writing.
+    picking: Mutex<()>,
+    /// The apps as they were found last.
+    apps: Mutex<Option<(Instant, Arc<Vec<InstalledApp>>)>>,
+    told: Arc<StreamOwner<HandState>>,
 }
 
 impl Default for Desk {
+    /// Where the hand is not offered: it lends no tool, knows no app and reads nothing.
     fn default() -> Self {
-        Self::with(AtWork::default())
+        Self::over(Parts {
+            is_offered: false,
+            computer: Box::new(NoComputer),
+            item: Box::new(NoItem),
+            hand: Box::new(NoHand),
+            trouble: None,
+            records: None,
+            later: None,
+            hold: HOLD,
+        })
     }
 }
 
 impl Desk {
-    pub(crate) fn with(at_work: AtWork) -> Self {
-        let (picks, asks) = (Picks::default(), Asks::default());
-        let present = HandStateSnapshot {
-            is_offered: IS_OFFERED,
-            picks: picks.rows(),
-            asks: asks.open(),
-            at_work: at_work.now(),
-            records: Records::default().kept(),
+    /// The desk of the running app, whose version is `build`. It reads and starts nothing before somebody
+    /// asks for it.
+    pub fn of_this_app(app_data: &Path, later: &Handle, build: &'static str) -> Self {
+        // A build whose picks are in memory is one of a test, which must not reach the person's own files.
+        if crate::IS_OFFERED && !PICKS_STAND_IN {
+            Self::on_this_mac(app_data, later, build)
+        } else {
+            Self::default()
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn on_this_mac(app_data: &Path, later: &Handle, build: &'static str) -> Self {
+        use crate::atlas_hand::seat::{Seat, Starts};
+        use crate::atlas_hand::stand_in::{NAMED, StandIn};
+        use crate::atlas_hand::start::Bundled;
+
+        let is_answered = NAMED.is_some() || machine_calls::signed_by::is_signed_for_the_hand();
+        let starts: Box<dyn Starts> = match NAMED {
+            Some(program) => Box::new(StandIn(program)),
+            None => Box::new(Bundled),
         };
+        let hand: Box<dyn Hand> = if is_answered {
+            Box::new(Seat::new(starts, build, later.clone()))
+        } else {
+            Box::new(NoHand)
+        };
+        Self::over(Parts {
+            is_offered: true,
+            computer: Box::new(crate::system_calls::ThisMac),
+            item: crate::picks_item::Keychain::open().map_or_else(
+                || Box::new(NoItem) as Box<dyn PicksItem>,
+                |item| Box::new(item),
+            ),
+            hand,
+            trouble: (!is_answered).then_some(HandTrouble::AtlasNotSigned),
+            records: Some(app_data.join("hand")),
+            later: Some(later.clone()),
+            hold: HOLD,
+        })
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn on_this_mac(_: &Path, _: &Handle, _: &'static str) -> Self {
+        Self::default()
+    }
+
+    pub(crate) fn over(parts: Parts) -> Self {
+        let told = Arc::new(StreamOwner::new(HandStateSnapshot {
+            is_offered: parts.is_offered,
+            trouble: parts.trouble,
+            picks: Vec::new(),
+            asks: Vec::new(),
+            at_work: Vec::new(),
+            records: Vec::new(),
+        }));
         Self(Arc::new(Held {
-            picks,
-            asks,
-            at_work,
-            told: StreamOwner::new(present),
+            parts,
+            board: Mutex::new(Board::telling(Arc::clone(&told))),
+            changed: Condvar::new(),
+            read: Once::new(),
+            picking: Mutex::new(()),
+            apps: Mutex::new(None),
+            told,
         }))
     }
 
-    pub(crate) fn picks(&self) -> &Picks {
-        &self.0.picks
+    pub(crate) fn parts(&self) -> &Parts {
+        &self.0.parts
     }
 
-    pub(crate) fn asks(&self) -> &Asks {
-        &self.0.asks
+    pub(crate) fn hand(&self) -> &dyn Hand {
+        self.0.parts.hand.as_ref()
     }
 
-    pub(crate) fn at_work(&self) -> &AtWork {
-        &self.0.at_work
+    pub(crate) fn board(&self) -> MutexGuard<'_, Board> {
+        self.0.board.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The board again once something changed on it, or a moment later.
+    pub(crate) fn wait<'a>(
+        &self,
+        board: MutexGuard<'a, Board>,
+        at_most: Duration,
+    ) -> MutexGuard<'a, Board> {
+        let waited = self.0.changed.wait_timeout(board, at_most);
+        waited.unwrap_or_else(PoisonError::into_inner).0
+    }
+
+    /// Whoever waits looks again.
+    pub(crate) fn has_changed(&self) {
+        self.0.changed.notify_all();
+    }
+
+    /// Runs on a thread of its own, and a quit waits for it a moment.
+    pub(crate) fn later(&self, work: impl FnOnce(&Self) + Send + 'static) {
+        match &self.0.parts.later {
+            Some(runtime) => {
+                let desk = self.clone();
+                start_blocking(runtime, move || work(&desk));
+            }
+            None => work(self),
+        }
+    }
+
+    /// Without reading what was kept: that follows as soon as it is read.
     pub(crate) fn attach(&self) -> Attached<HandState> {
+        if self.0.parts.is_offered && !self.0.read.is_completed() {
+            self.later(Self::read_what_is_kept);
+        }
         self.0.told.attach()
     }
+
+    #[cfg(test)]
+    pub(crate) fn follow(&self) -> act_door::Follower<HandState> {
+        self.0.told.follow()
+    }
+
+    /// The first who comes reads; whoever comes meanwhile waits for it.
+    pub(crate) fn read_what_is_kept(&self) {
+        self.0.read.call_once(|| {
+            let picks = read(self.parts().item.as_ref());
+            let picks = picks.map(|picks| self.present(picks));
+            let opened = self.open_records();
+            let mut board = self.board();
+            let trouble = match picks {
+                Ok(picks) => {
+                    board.set_picks(picks);
+                    None
+                }
+                Err(why) => Some(HandTrouble::from(why)),
+            };
+            if let Some((file, records)) = opened {
+                board.file = Some(file);
+                board.set_records(records);
+            }
+            self.tell_trouble(&board, trouble);
+        });
+    }
+
+    pub(crate) fn open_records(&self) -> Option<(RecordFile, Records)> {
+        let folder = self.parts().records.as_deref()?;
+        match RecordFile::open(folder, now_ms()) {
+            Ok((file, runs)) => Some((file, Records::of(runs))),
+            Err(error) => {
+                log::warn!("the record of the hand does not open: {error}");
+                None
+            }
+        }
+    }
+
+    fn tell_trouble(&self, board: &Board, of_the_picks: Option<HandTrouble>) {
+        board.tell_trouble(self.parts().trouble.or(of_the_picks));
+    }
+
+    /// Those whose copy still stands where it was picked. A copy elsewhere is another app.
+    fn present(&self, mut picks: Picks) -> Picks {
+        if !picks.all().is_empty() {
+            let apps = self.apps(Duration::ZERO);
+            picks.keep(|picked| apps.iter().any(|app| app.copy == picked.app));
+        }
+        picks
+    }
+
+    /// The apps of this computer, as they were found at most `ago`.
+    pub(crate) fn apps(&self, ago: Duration) -> Arc<Vec<InstalledApp>> {
+        let mut last = self.0.apps.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((at, apps)) = last.as_ref()
+            && at.elapsed() < ago
+        {
+            return Arc::clone(apps);
+        }
+        let apps = Arc::new(self.parts().computer.apps());
+        *last = Some((Instant::now(), Arc::clone(&apps)));
+        apps
+    }
+
+    pub(crate) fn pick(&self, picked: AppPicked) -> Result<(), NotChanged> {
+        self.change_picks(|picks| picks.add(picked))
+    }
+
+    /// Writes the change to the Keychain first: what it did not keep is not picked.
+    pub(crate) fn change_picks(&self, edit: impl FnOnce(&mut Picks)) -> Result<(), NotChanged> {
+        self.read_what_is_kept();
+        let _one = self
+            .0
+            .picking
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let changed = change(self.parts().item.as_ref(), edit);
+        let changed = changed.map(|picks| self.present(picks));
+        let mut board = self.board();
+        match changed {
+            Ok(picks) => {
+                board.set_picks(picks);
+                self.tell_trouble(&board, None);
+                self.has_changed();
+                Ok(())
+            }
+            Err(NotChanged::NotRead(why)) => {
+                board.set_picks(Picks::default());
+                self.tell_trouble(&board, Some(why.into()));
+                Err(NotChanged::NotRead(why))
+            }
+            Err(why) => Err(why),
+        }
+    }
+}
+
+pub(crate) fn now_ms() -> i64 {
+    epoch_milliseconds(SystemTime::now())
 }

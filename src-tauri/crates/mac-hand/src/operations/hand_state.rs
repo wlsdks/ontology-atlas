@@ -5,7 +5,8 @@ use atlas_contract::{Operation, Stream, wire};
 
 use crate::Desk;
 use crate::state::{
-    AppId, HandAsk, HandAskId, HandAtWork, HandConversation, HandRecord, HandRecordId, PickRow,
+    AppId, HandAsk, HandAskId, HandAtWork, HandConversation, HandRecord, HandRecordId, HandTrouble,
+    PickRow,
 };
 
 pub(crate) struct HandState;
@@ -18,6 +19,7 @@ pub(crate) struct HandStateInput {}
 pub(crate) struct HandStateSnapshot {
     /// `false` where there is no hand at all: not a Mac, or a build without it.
     pub(crate) is_offered: bool,
+    pub(crate) trouble: Option<HandTrouble>,
     pub(crate) picks: Vec<PickRow>,
     /// The one that came first, first.
     pub(crate) asks: Vec<HandAsk>,
@@ -28,8 +30,11 @@ pub(crate) struct HandStateSnapshot {
 
 /// Each takes the place of what was told of the same thing before, or takes it away.
 #[wire(output)]
-#[expect(dead_code, reason = "nothing changes the state yet")]
 pub(crate) enum HandStateItem {
+    Troubled {
+        /// `null` once there is none.
+        trouble: Option<HandTrouble>,
+    },
     Picked {
         row: PickRow,
     },
@@ -73,6 +78,7 @@ impl Stream for HandState {
 
     fn fold(present: &mut HandStateSnapshot, item: HandStateItem) {
         match item {
+            HandStateItem::Troubled { trouble } => present.trouble = trouble,
             HandStateItem::Picked { row } => {
                 put(&mut present.picks, row, |one, new| one.id == new.id);
             }

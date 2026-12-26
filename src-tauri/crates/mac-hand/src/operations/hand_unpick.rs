@@ -22,6 +22,8 @@ pub(crate) struct PickSeen(AppPicked);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HandUnpickFailure {
     AppNotPicked,
+    /// The Keychain did not take the change.
+    NotKept,
 }
 
 #[lists_codes]
@@ -29,12 +31,14 @@ impl FailureCode for HandUnpickFailure {
     fn code(&self) -> &'static str {
         match self {
             Self::AppNotPicked => "hand-app-not-picked",
+            Self::NotKept => "hand-picks-not-kept",
         }
     }
 
     fn class(&self) -> FailureClass {
         match self {
             Self::AppNotPicked => FailureClass::Changed,
+            Self::NotKept => FailureClass::Outside,
         }
     }
 }
@@ -66,17 +70,31 @@ impl Performs<HandUnpick> for Desk {
     }
 
     fn look(&self, target: &AppToUnpick) -> Result<PickSeen, HandUnpickFailure> {
-        let picked = self.picks().find(&target.0);
+        self.read_what_is_kept();
+        let board = self.board();
+        let picked = board.picks.find(&target.0);
         let picked = picked.ok_or(HandUnpickFailure::AppNotPicked)?;
         Ok(PickSeen(picked.clone()))
     }
 
-    fn recorded(target: &AppToUnpick, _: &PickSeen) -> Record {
-        Record::default().name("app", &target.0)
+    fn recorded(target: &AppToUnpick, seen: &PickSeen) -> Record {
+        Record::default()
+            .name("app", &target.0)
+            .name("name", &seen.0.name)
     }
 
-    /// Nothing is picked yet.
-    fn perform(&self, _: Cleared<'_, AppToUnpick, PickSeen>) -> Became<(), HandUnpickFailure> {
-        Became::NotDone(HandUnpickFailure::AppNotPicked)
+    /// Also in the conversations it was allowed in by itself: taken off the list it is asked for anew.
+    fn perform(
+        &self,
+        cleared: Cleared<'_, AppToUnpick, PickSeen>,
+    ) -> Became<(), HandUnpickFailure> {
+        let id = &cleared.seen().0.app.id;
+        if self.change_picks(|picks| picks.remove(id)).is_err() {
+            return Became::NotDone(HandUnpickFailure::NotKept);
+        }
+        self.board()
+            .talks()
+            .for_each(|talk| talk.take_grant_back(id));
+        Became::Done(())
     }
 }

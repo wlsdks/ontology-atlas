@@ -2,8 +2,13 @@ use std::convert::Infallible;
 use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
+use base64::Engine as _;
+use base64::prelude::BASE64_STANDARD;
 
 use crate::Desk;
+
+/// The page asks for the icons of a whole list at once, which has just been read.
+const LISTED_FOR: Duration = Duration::from_secs(60);
 
 pub(crate) struct HandAppIcon;
 
@@ -37,8 +42,15 @@ impl Fetch for HandAppIcon {
 }
 
 impl Fetches<HandAppIcon> for Desk {
-    /// No icon is read yet.
-    fn fetch(&self, _: HandAppIconInput, _: &Budget) -> Result<AppIcon, Halt<Infallible>> {
-        Ok(AppIcon { png: None })
+    /// Of the first copy, where there are several.
+    fn fetch(&self, input: HandAppIconInput, _: &Budget) -> Result<AppIcon, Halt<Infallible>> {
+        let apps = self.apps(LISTED_FOR);
+        let app = apps
+            .iter()
+            .find(|app| app.copy.id.as_str() == input.id.as_str());
+        let png = app.and_then(|app| self.parts().computer.icon(&app.copy.path));
+        Ok(AppIcon {
+            png: png.map(|png| BASE64_STANDARD.encode(png)),
+        })
     }
 }

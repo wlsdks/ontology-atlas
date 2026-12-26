@@ -17,6 +17,8 @@ mod reads;
 
 pub use reads::PlainCommand;
 
+/// The one tool of the hand that changes nothing. Any other counts as an act, also one named later.
+const LOOK: &str = "look";
 const EDIT: &str = "edit";
 const RUN: &str = "execute";
 const SWITCH_MODE: &str = "switch_mode";
@@ -34,15 +36,15 @@ impl Review {
     /// A tool of the Atlas server that no line calls a read writes.
     pub fn of(tool: Option<&str>, atlas_server: Option<&str>) -> Self {
         let tool = tool.zip(atlas_server);
-        match tool.and_then(|(tool, server)| atlas_tool(tool, server)) {
+        match tool.and_then(|(tool, server)| server_tool(tool, server)) {
             Some(tool) if !matches!(rule_of(tool), Some(ToolRule::Reads)) => Self::OntologyWrite,
             _ => Self::Permission,
         }
     }
 }
 
-/// The tool of the Atlas server a machine name names, without the server.
-pub(crate) fn atlas_tool<'a>(tool: &'a str, server: &str) -> Option<&'a str> {
+/// The tool of `server` a machine name names, without the server.
+pub(crate) fn server_tool<'a>(tool: &'a str, server: &str) -> Option<&'a str> {
     let named = tool.strip_prefix("mcp__")?;
     let named = named.strip_prefix(server).filter(|_| !server.is_empty())?;
     let tool = named.strip_prefix("__")?;
@@ -71,6 +73,15 @@ pub struct HostedCall<'a> {
     pub arguments: &'a Arguments,
     /// The name the session gave the Atlas server; `None` when it has none.
     pub atlas_server: Option<&'a str>,
+    /// The name of the server by which this session's agent uses the person's apps; `None` when Atlas
+    /// handed it none.
+    pub hand_server: Option<&'a str>,
+}
+
+/// What a call of the hand does to an app.
+pub(crate) enum HandUse {
+    Looks,
+    Acts,
 }
 
 enum Effect {
@@ -79,6 +90,14 @@ enum Effect {
 }
 
 impl HostedCall<'_> {
+    pub(crate) fn hand_use(&self) -> Option<HandUse> {
+        let tool = server_tool(self.tool?, self.hand_server?)?;
+        (!self.may_be_a_commands_words()).then_some(match tool {
+            LOOK => HandUse::Looks,
+            _ => HandUse::Acts,
+        })
+    }
+
     /// Whether it goes in one place and not in another.
     pub(crate) fn turns_on_its_place(&self) -> bool {
         const WITH_A_RULE: [Placed; 3] = [Placed::InVault, Placed::CodeFolder, Placed::FixWorktree];
@@ -170,7 +189,7 @@ impl HostedCall<'_> {
 
     /// The tool of the Atlas server the request names, without its server.
     fn atlas_tool(&self) -> Option<&str> {
-        atlas_tool(self.tool?, self.atlas_server?)
+        server_tool(self.tool?, self.atlas_server?)
     }
 
     fn atlas_write(&self, unasked: &Unasked, opened: &OpenedFolders) -> Option<Effect> {

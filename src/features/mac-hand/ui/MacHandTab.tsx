@@ -28,7 +28,7 @@ export function MacHandTab() {
   const state = useHandState();
   const hand = useHandPress();
   if (!state?.isOffered) return null;
-  const { picks, trouble = null } = state;
+  const { picks, trouble } = state;
   return (
     <div data-testid="mac-hand-tab" className={cn(PAGE_FRAME_FORM, 'flex flex-col gap-8 pb-12 md:pt-10')}>
       <header>
