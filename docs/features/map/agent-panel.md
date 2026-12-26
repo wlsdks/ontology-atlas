@@ -29,7 +29,8 @@ closed by the person, it stays closed; while Moru stands for it, also when a req
 waits. The status in the map's top row says that an agent works, and the row it opens
 leads to that conversation. While Moru stands on the map he tells of the map's own talk,
 and the status keeps to a fix's and to an agent at work outside this app, whose row is
-only read.
+only read. While his talk runs, an outside agent of the same kind as his is not shown, because the
+folder's one heartbeat file tells agents apart by name alone.
 
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
