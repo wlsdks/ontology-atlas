@@ -1,3 +1,5 @@
+use atlas_contract::wire;
+
 use crate::RightToAnswer;
 
 /// What a conversation has its runner do. What came of it is only what the runner says afterwards.
@@ -23,6 +25,19 @@ pub enum Leave {
     Once,
     /// To each question in its place what was picked, or the person's own words.
     Choice { picked: Vec<Vec<String>> },
+}
+
+/// Whose answer a question got, as far as whoever gave it says.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnsweredBy {
+    Person,
+    /// A setting the person chose before let it go.
+    Setting,
+    /// The rule of the screen that shows the conversation.
+    ScreenRule,
+    /// Atlas's own rule for a plain lookup. No page can say this of itself.
+    Rule,
 }
 
 /// What a runner can do, as data: nobody asks which program it runs.

@@ -37,6 +37,7 @@ fn an_answer_reaches_the_request_it_was_given_to_once_and_the_log_says_no_word_o
         r#""asked":"command""#,
         r#""answer":"allow""#,
         r#""answer":"refuse""#,
+        r#""saidBy":"person""#,
     ] {
         assert!(lines.contains(says), "{says} in {lines}");
     }

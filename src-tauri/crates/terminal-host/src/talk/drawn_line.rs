@@ -4,12 +4,8 @@
 //! It knows one drawing: between two rules a line that begins with `❯`, and under it lines that are
 //! indented. That is held against no recording of Claude Code yet, only against drawings made up here.
 
-use std::num::NonZeroU16;
+use vt100::{Cell, Screen};
 
-use vt100::{Cell, Parser, Screen};
-
-use crate::Size;
-use crate::history::History;
 use crate::sending::squeezed;
 
 const PROMPT: &str = "❯";
@@ -26,47 +22,6 @@ pub(crate) enum Look {
     Words(String),
     Menu,
     NotFound,
-}
-
-/// The screen of a terminal as it stands after all that was read of its program.
-pub(crate) struct Drawn {
-    parser: Parser,
-    up_to: u64,
-    size: Size,
-}
-
-impl Drawn {
-    /// O(what is held of the output).
-    pub(crate) fn of(history: &History, size: Size) -> Self {
-        let cells = |cells: u16| NonZeroU16::new(cells).unwrap_or(NonZeroU16::MIN);
-        let mut parser = Parser::new(cells(size.rows), cells(size.cols), 0);
-        parser.process(&history.replay());
-        Self {
-            parser,
-            up_to: history.end(),
-            size,
-        }
-    }
-
-    pub(crate) fn catch_up(&mut self, history: &History, size: Size) {
-        if size != self.size || !history.holds_from(self.up_to) {
-            *self = Self::of(history, size);
-            return;
-        }
-        if self.up_to < history.end() {
-            self.parser.process(&history.from(self.up_to, usize::MAX));
-            self.up_to = history.end();
-        }
-    }
-
-    /// Whether the program told the terminal to mark what is pasted, so that no letter of it is a key.
-    pub(crate) fn takes_pastes(&self) -> bool {
-        self.parser.screen().bracketed_paste()
-    }
-
-    pub(crate) fn look(&self) -> Look {
-        look(self.parser.screen())
-    }
 }
 
 /// Whether `words` are all of `message` and nothing else.
@@ -120,7 +75,17 @@ impl Row<'_> {
     }
 }
 
-fn look(screen: &Screen) -> Look {
+/// What `screen` shows, from its lowest two rules.
+pub(super) fn look(screen: &Screen) -> Look {
+    read_rows(screen).0
+}
+
+/// How many rows below the input line look like a list to choose from, as of files after a `@`.
+pub(super) fn rows_of_a_list(screen: &Screen) -> usize {
+    read_rows(screen).1
+}
+
+fn read_rows(screen: &Screen) -> (Look, usize) {
     let (rows, cols) = screen.size();
     let rows: Vec<Row<'_>> = (0..rows.get())
         .map(|row| {
@@ -143,11 +108,15 @@ fn look(screen: &Screen) -> Look {
         let inside = start + 1..end;
         input_line(texts.get(inside.clone())?, rows.get(inside)?)
     });
-    match line.filter(|_| !below.iter().any(|text| is_a_choice(text))) {
+    let listed = below.iter().filter(|text| is_of_a_list(text)).count();
+    let look = match line {
+        // What stands above the line was said before, by whoever, and may have any sign in it.
+        Some(_) if below.iter().any(|text| is_a_choice(text)) => Look::Menu,
         Some(line) => line,
-        None if texts.iter().any(|text| is_a_choice(text)) => Look::Menu,
+        None if texts.iter().any(|text| text.contains(PROMPT)) => Look::Menu,
         None => Look::NotFound,
-    }
+    };
+    (look, listed)
 }
 
 /// `None` for rows that are no input line.
@@ -174,13 +143,16 @@ fn input_line(inside: &[String], cells: &[Row<'_>]) -> Option<Look> {
     Some(Look::Words(squeezed(&words)))
 }
 
-/// `❯ 1. Yes`, with whatever frame stands before it.
+/// Whether a row below the input line is one of a menu. A status line may have the sign further on.
 fn is_a_choice(text: &str) -> bool {
-    let choice = text.split_once(PROMPT).map(|(_, after)| after.trim_start());
-    let number = choice.and_then(|choice| choice.split_once('.'));
-    number.is_some_and(|(number, _)| {
-        !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
-    })
+    let is_of_a_frame = |letter: char| letter.is_whitespace() || ('─'..='╿').contains(&letter);
+    text.trim_start_matches(is_of_a_frame).starts_with(PROMPT)
+}
+
+fn is_of_a_list(text: &str) -> bool {
+    let text = text.trim_start();
+    let mark = text.split(' ').next().unwrap_or_default();
+    matches!(mark, "+" | "*" | "◇" | "•" | "-") || text.starts_with('/')
 }
 
 #[cfg(test)]

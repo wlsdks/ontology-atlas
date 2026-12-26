@@ -2,13 +2,12 @@ use std::convert::Infallible;
 use std::sync::Arc;
 
 use act_door::{Attached, Opens};
-use agent_talk::{ItemKey, Wanted};
+use agent_talk::{GivenArguments, ItemKey, Wanted};
 use atlas_contract::{Moment, Operation, Stream, wire};
 use turn_engine::{Hears, OpenAsk, TalkStanding, TalkView};
 use uuid::Uuid;
 
 use crate::compositions::task_asks::reads::Reads;
-use crate::compositions::task_asks::talks::InTask;
 
 pub(crate) struct TaskAsks;
 
@@ -35,6 +34,11 @@ pub(crate) struct TaskAsk {
     asked_at: Option<Moment>,
     /// The whole path of the folder the agent works in, where that is not in the task's folder.
     elsewhere: Option<String>,
+    /// As the agent names it.
+    tool: String,
+    /// Whether that is of the server that Atlas gave this very run.
+    is_atlas: bool,
+    arguments: Arc<GivenArguments>,
     what: Arc<Wanted>,
 }
 
@@ -83,20 +87,19 @@ impl AskingTask {
     pub(crate) fn of(task: Uuid) -> Self {
         Self(task.to_string())
     }
-
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
-    }
 }
 
 impl TaskAsk {
-    pub(crate) fn of(of: &InTask, ask: &OpenAsk) -> Self {
+    pub(crate) fn of(task: Uuid, terminal: &str, ask: &OpenAsk) -> Self {
         Self {
             id: ask.id.clone(),
-            task: AskingTask::of(of.task),
-            terminal: AskingTerminal::of(&of.terminal),
+            task: AskingTask::of(task),
+            terminal: AskingTerminal::of(terminal),
             asked_at: ask.asked_at,
             elsewhere: ask.elsewhere.clone(),
+            tool: ask.tool.clone(),
+            is_atlas: ask.is_atlas,
+            arguments: Arc::clone(&ask.arguments),
             what: Arc::clone(&ask.what),
         }
     }
@@ -109,13 +112,13 @@ impl AskingTerminal {
 }
 
 impl AgentStanding {
-    pub(crate) fn of(of: &InTask, talk: &TalkView) -> Self {
-        let last = talk.turns.last();
+    pub(crate) fn of(task: Uuid, terminal: &str, view: &TalkView) -> Self {
+        let last = view.turns.last();
         Self {
-            task: AskingTask::of(of.task),
-            terminal: AskingTerminal::of(&of.terminal),
-            hears: talk.hears,
-            stands: talk.stands,
+            task: AskingTask::of(task),
+            terminal: AskingTerminal::of(terminal),
+            hears: view.hears,
+            stands: view.stands,
             turn_ended_at: last.and_then(|turn| turn.ended_at),
         }
     }

@@ -225,7 +225,7 @@ test("keeps a plan the person agreed to, to be read again", async ({ page }) => 
   const at = new Date().toISOString();
   await teller(page, now)(
     { kind: "added", before: null, line: line("plan-step", stepBody(step("ExitPlanMode", "other", ""), "done", at, at)) },
-    { kind: "added", before: null, line: line("plan-ask", { kind: "answer", step: "plan-step", helper: null, asked: { kind: "plan", plan: "# Move the rule\n\n1. Read `src/total.mjs`" }, answer: { kind: "allowed" } }) },
+    { kind: "added", before: null, line: line("plan-ask", { kind: "answer", step: "plan-step", helper: null, asked: { kind: "plan", plan: "# Move the rule\n\n1. Read `src/total.mjs`" }, answer: { kind: "allowed", by: "person" } }) },
   );
   const plan = page.getByTestId("talk-plan");
   await expect(plan).toContainText("Going ahead with the plan");

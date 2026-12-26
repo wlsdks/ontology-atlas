@@ -13,11 +13,11 @@ mod sending;
 mod step;
 mod wanted;
 
-pub use order::{Answers, Can, Leave, Order};
+pub use order::{AnsweredBy, Answers, Can, Leave, Order};
 pub use said::{
     AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, Heard, ItemKey, LastWords, Part, PartPlace,
     RightToAnswer, RunsOn, Said, SaidAt, StepDetail, StepState, WhyMissed, Written,
 };
 pub use sending::{Sending, WhyNotEntered};
 pub use step::{Brief, Does, HelperAgent, LineCount, Step};
-pub use wanted::{AskedOption, AskedQuestion, Field, Wanted};
+pub use wanted::{AskedOption, AskedQuestion, Field, GivenArguments, Wanted, WhyNotBegun};

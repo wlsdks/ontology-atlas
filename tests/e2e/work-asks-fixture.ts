@@ -53,7 +53,7 @@ export const ASKING_TERMINAL = `terminal-${SAMPLE.pid}`;
 const TASK = "fix-free-shipping";
 
 export const askOf = (kind: keyof typeof WANTS, patch: Partial<TaskAsk> = {}): TaskAsk => ({
-  id: `ask-${kind}`, task: TASK, terminal: ASKING_TERMINAL, askedAt: new Date().toISOString(), elsewhere: kind === "chain" ? "/Users/dana/dev/shop" : null, what: WANTS[kind], ...patch,
+  id: `ask-${kind}`, task: TASK, terminal: ASKING_TERMINAL, askedAt: new Date().toISOString(), elsewhere: kind === "chain" ? "/Users/dana/dev/shop" : null, tool: "Bash", isAtlas: false, arguments: { json: "{}", isCut: false }, what: WANTS[kind], ...patch,
 });
 
 const N = "\r\n";

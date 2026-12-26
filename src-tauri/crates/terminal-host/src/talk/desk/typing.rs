@@ -2,12 +2,13 @@
 //! a paste, the Return behind it, and the Escape that stops a turn.
 //!
 //! A Return at the wrong place chooses something, as in a menu or at the question whether to trust the
-//! folder. So it is pressed only where the message is seen to stand in the input line, whole and alone. The
-//! last look and the Return are made while nothing more can be read of the program and nothing typed:
-//! only what the program had not written by then can come between.
+//! folder, and an Escape refuses what is asked. So the one is pressed only where the message is seen to
+//! stand in the input line, whole and alone, and the other only where that line is seen. The last look and
+//! the key are made while nothing more can be read of the program and nothing typed: only what the program
+//! had not written by then can come between.
 
 use std::io::Write as _;
-use std::sync::{Mutex, PoisonError, Weak};
+use std::sync::{Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -20,7 +21,8 @@ use crate::control_sequences::{is_a_move, is_of_the_person};
 use crate::flow::{Flow, Life};
 use crate::pseudo_terminal::AtlasSide;
 use crate::sending::{Given, NotTyped, OwnMessage, Sent};
-use crate::talk::drawn_line::{Drawn, Look, reads_as};
+use crate::talk::drawn_line::{Look, reads_as, rows_of_a_list};
+use crate::talk::drawn_screen::{CAUGHT_UP_WITHIN, Clock, Drawn, READ_WITHIN};
 use crate::{Agent, Size};
 
 /// A message that is not seen in the input line by then is not entered.
@@ -37,6 +39,7 @@ const TOLD_WITHIN: Duration = Duration::from_millis(1500);
 const STOPS_WITHIN: Duration = Duration::from_secs(3);
 
 const PASTE: (&str, &str) = ("\x1b[200~", "\x1b[201~");
+const RETURN: &str = "\r";
 const ESCAPE: &str = "\x1b";
 
 /// Whether the input line is seen to hold nothing.
@@ -49,6 +52,8 @@ pub(super) struct Typing {
     keys: u64,
     last_key: Option<Instant>,
     stands: Stands,
+    /// The turn that runs.
+    running: Option<ItemKey>,
     /// A question may stand on the terminal that waits for nobody here.
     may_ask: bool,
     /// The report of a question is on its way, or one that may be.
@@ -56,6 +61,13 @@ pub(super) struct Typing {
     given: Given,
     is_sending: bool,
     stopped_at: Option<Instant>,
+}
+
+impl Typing {
+    pub(super) fn is_heard_no_more(&mut self) {
+        self.stands = Stands::NotHeard;
+        self.running = None;
+    }
 }
 
 /// One terminal, for whoever types into it and looks at what became of that.
@@ -70,39 +82,69 @@ impl Hand<'_> {
         *self.size.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Reads while nobody waits for it.
     pub(crate) fn drawn(&self) -> Drawn {
-        let size = self.size();
-        Drawn::of(self.carried.flow().history(), size)
+        self.drawn_by(Instant::now)
     }
 
-    fn type_in(&self, text: &str) -> Result<(), NotTyped> {
-        let typed = self.carried.change(|flow| flow.type_in(text));
-        typed.map_err(|_| NotTyped::Gone)
+    pub(in crate::talk) fn drawn_by(&self, clock: Clock) -> Drawn {
+        let size = self.size();
+        let mut drawn = Drawn::by(clock, self.carried.flow().history(), size);
+        drawn.read(READ_WITHIN);
+        drawn
     }
 
-    /// Presses Return at once, if all that the program drew was read, `is_right` finds it right there, and
-    /// nothing typed before is on its way.
-    fn enter_where(&self, drawn: &mut Drawn, is_right: impl FnOnce(&Drawn) -> bool) -> Pressed {
-        let Some(terminal) = self.terminal.upgrade() else {
-            return Pressed::No;
-        };
+    fn read_on(&self, drawn: &mut Drawn) {
         let size = self.size();
-        let flow = self.carried.flow();
-        drawn.catch_up(flow.history(), size);
-        if !is_right(drawn) || !flow.input().is_empty() || has_more_to_read(&terminal) {
-            return Pressed::No;
-        }
-        match (&terminal.file).write(b"\r") {
-            Ok(1) => Pressed::Yes,
-            _ => Pressed::No,
-        }
+        drawn.take(self.carried.flow().history(), size);
+        drawn.read(READ_WITHIN);
+    }
+
+    /// Types at once, if all that the program drew was read, `is_right` finds it right there, and nothing
+    /// typed before is on its way.
+    fn type_where(
+        &self,
+        drawn: &mut Drawn,
+        typed: Typed<'_>,
+        is_right: impl FnOnce(&Drawn) -> Result<(), NotTyped>,
+    ) -> Result<(), NotTyped> {
+        let terminal = self.terminal.upgrade().ok_or(NotTyped::Gone)?;
+        let size = self.size();
+        self.carried.change(|flow| {
+            drawn.take(flow.history(), size);
+            drawn.read(CAUGHT_UP_WITHIN);
+            is_right(drawn)?;
+            if !flow.input().is_empty() || has_more_to_read(&terminal) {
+                return Err(NotTyped::LineNotFound);
+            }
+            match typed {
+                Typed::Key(key) => match (&terminal.file).write(key.as_bytes()) {
+                    Ok(_) => Ok(()),
+                    Err(_) => Err(NotTyped::LineNotFound),
+                },
+                Typed::Paste(text) => {
+                    let pasted = format!("{}{text}{}", PASTE.0, PASTE.1);
+                    flow.type_in(&pasted).map_err(|_| NotTyped::Gone)
+                }
+            }
+        })
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Pressed {
-    Yes,
-    No,
+#[derive(Clone, Copy)]
+enum Typed<'a> {
+    /// Of one byte, which goes or does not.
+    Key(&'static str),
+    Paste(&'a str),
+}
+
+/// A message is being typed for as long as it is held, whatever ends that.
+struct IsSending<'a>(&'a Mutex<Door>);
+
+impl Drop for IsSending<'_> {
+    fn drop(&mut self) {
+        locked(self.0).typing.is_sending = false;
+    }
 }
 
 fn has_more_to_read(side: &AtlasSide) -> bool {
@@ -202,20 +244,29 @@ impl HookDoor {
         watch: LineWatch,
     ) -> Result<Sent, NotTyped> {
         let mut drawn = hand.drawn();
-        let keys = {
-            let mut door = locked(&self.door);
-            if door.typing.given.holds(message.id) {
-                return Ok(Sent::Known);
-            }
-            door.holds_back(hand).map_or(Ok(()), Err)?;
-            let size = hand.size();
-            drawn.catch_up(hand.carried.flow().history(), size);
+        let typed = message.typed();
+        let mut listed = 0;
+        let is_free = |drawn: &Drawn| {
             empty_line(&drawn.look())?;
-            if !drawn.takes_pastes() {
-                return Err(NotTyped::LineNotFound);
+            listed = drawn.seen(rows_of_a_list).unwrap_or_default();
+            let takes_it = drawn.takes_pastes();
+            takes_it.then_some(()).ok_or(NotTyped::LineNotFound)
+        };
+        let may_type = |door: &Door| {
+            if door.typing.given.holds(message.id) {
+                return Err(NotTyped::Busy);
             }
-            let text = message.text.replace('\n', "\r");
-            hand.type_in(&format!("{}{text}{}", PASTE.0, PASTE.1))?;
+            door.holds_back(hand).map_or(Ok(()), Err)
+        };
+        let paste = Typed::Paste(&typed);
+        let keys = {
+            let door = match self.type_once_read(hand, &mut drawn, paste, may_type, is_free) {
+                Err(_) if locked(&self.door).typing.given.holds(message.id) => {
+                    return Ok(Sent::Known);
+                }
+                door => door,
+            };
+            let mut door = door?;
             door.typing.given.add(message.id);
             if message.is_a_command() {
                 door.typing.last_key = Some(Instant::now());
@@ -226,9 +277,10 @@ impl HookDoor {
             self.tell(&mut door, message, Sending::Types { text });
             door.typing.keys
         };
-        let sent = self.enter(message, hand, &mut drawn, keys);
+        let sending = IsSending(&self.door);
+        let sent = self.enter(message, hand, &mut drawn, keys, listed);
+        drop(sending);
         let mut door = locked(&self.door);
-        door.typing.is_sending = false;
         Ok(match sent {
             Ok(()) => Sent::Entered,
             Err(why) => {
@@ -239,37 +291,70 @@ impl HookDoor {
         })
     }
 
+    /// A program may go on drawing, as beside a turn that runs, so what is not found is looked for again for
+    /// a while.
+    fn type_once_read(
+        &self,
+        hand: &Hand<'_>,
+        drawn: &mut Drawn,
+        typed: Typed<'_>,
+        may_type: impl Fn(&Door) -> Result<(), NotTyped>,
+        mut is_right: impl FnMut(&Drawn) -> Result<(), NotTyped>,
+    ) -> Result<MutexGuard<'_, Door>, NotTyped> {
+        let until = Instant::now() + DRAWN_WITHIN;
+        loop {
+            let door = locked(&self.door);
+            may_type(&door)?;
+            match hand.type_where(drawn, typed, &mut is_right) {
+                Err(NotTyped::LineNotFound) if Instant::now() < until => drop(door),
+                typed => return typed.map(|()| door),
+            }
+            thread::sleep(LOOK_GAP);
+            hand.read_on(drawn);
+        }
+    }
+
+    /// `listed`: how many rows below the line looked like a list before the message was typed.
     fn enter(
         &self,
         message: &OwnMessage,
         hand: &Hand<'_>,
         drawn: &mut Drawn,
         keys: u64,
+        listed: usize,
     ) -> Result<(), WhyNotEntered> {
         let until = Instant::now() + SEEN_WITHIN;
         let mut stands_since = None;
         loop {
             thread::sleep(LOOK_GAP);
+            hand.read_on(drawn);
             let mut door = locked(&self.door);
             door.keeps_from_entering(hand, keys).map_or(Ok(()), Err)?;
             let may_be_asked = door.may_be_asked();
-            let pressed = hand.enter_where(drawn, |drawn| {
-                let stands =
-                    matches!(drawn.look(), Look::Words(words) if reads_as(&words, &message.text));
+            let entered = hand.type_where(drawn, Typed::Key(RETURN), |drawn| {
+                let stands = matches!(drawn.look(), Look::Words(words) if reads_as(&words, &message.text))
+                    && drawn.seen(rows_of_a_list).is_some_and(|now| now <= listed);
                 if !stands {
                     stands_since = None;
-                    return false;
+                    return Err(NotTyped::LineNotFound);
                 }
                 let since: Instant = *stands_since.get_or_insert_with(Instant::now);
-                !may_be_asked && since.elapsed() >= STANDS_FOR
+                if may_be_asked || since.elapsed() < STANDS_FOR {
+                    return Err(NotTyped::Asks);
+                }
+                Ok(())
             });
-            if pressed == Pressed::Yes {
+            if entered.is_ok() {
                 door.touch();
                 self.tell(&mut door, message, Sending::Entered);
                 return Ok(());
             }
             if Instant::now() >= until {
-                return Err(why_not_there(&drawn.look()));
+                let is_listed = drawn.seen(rows_of_a_list).is_some_and(|now| now > listed);
+                return Err(match drawn.look() {
+                    Look::EmptyLine | Look::Words(_) if is_listed => WhyNotEntered::MenuStands,
+                    look => why_not_there(&look),
+                });
             }
         }
     }
@@ -280,26 +365,35 @@ impl HookDoor {
         self.shared.wake();
     }
 
-    /// Has the running turn end. A question or a menu would take the Escape, so it is not pressed there.
+    /// Has the running turn end. A question or a menu would take the Escape, so it is pressed only where the
+    /// input line is seen. The person's own Escape in the terminal always works.
     pub(crate) fn stop(&self, hand: &Hand<'_>) -> Result<(), NotTyped> {
+        let pressed_in = locked(&self.door).typing.running.clone();
         let mut drawn = hand.drawn();
-        let mut door = locked(&self.door);
-        match door.holds_back(hand) {
+        let may_stop = |door: &Door| match door.holds_back(hand) {
+            None | Some(NotTyped::JustTyped)
+                if door.typing.stands == Stands::Works && door.typing.running != pressed_in =>
+            {
+                Err(NotTyped::Busy)
+            }
             // An Escape ends the turn whatever was typed.
-            None | Some(NotTyped::JustTyped) => {}
-            Some(why) => return Err(why),
-        }
-        if door.typing.stands != Stands::Works {
-            return Err(NotTyped::NotWorking);
-        }
-        let size = hand.size();
-        drawn.catch_up(hand.carried.flow().history(), size);
-        match drawn.look() {
-            Look::Menu => return Err(NotTyped::MenuStands),
-            Look::NotFound if door.typing.may_ask => return Err(NotTyped::Asks),
-            Look::NotFound | Look::EmptyLine | Look::Words(_) => {}
-        }
-        hand.type_in(ESCAPE)?;
+            None | Some(NotTyped::JustTyped) if door.typing.stands == Stands::Works => Ok(()),
+            None | Some(NotTyped::JustTyped) => Err(NotTyped::NotWorking),
+            Some(why) => Err(why),
+        };
+        let is_seen = |drawn: &Drawn| match drawn.look() {
+            Look::EmptyLine | Look::Words(_) => Ok(()),
+            Look::Menu => Err(NotTyped::MenuStands),
+            Look::NotFound => Err(NotTyped::LineNotFound),
+        };
+        let escape = Typed::Key(ESCAPE);
+        let door = match self.type_once_read(hand, &mut drawn, escape, may_stop, is_seen) {
+            Err(NotTyped::LineNotFound) if locked(&self.door).typing.may_ask => {
+                return Err(NotTyped::Asks);
+            }
+            door => door,
+        };
+        let mut door = door?;
         door.touch();
         door.typing.stopped_at = Some(Instant::now());
         door.news.is_stopped = true;
@@ -362,6 +456,9 @@ impl Listening {
             typing.stopped_at = None;
         }
         (typing.stands, typing.may_ask, typing.ask_comes) = (stands, may_ask, ask_comes);
+        if typing.running.as_ref() != self.runner.running() {
+            typing.running = self.runner.running().cloned();
+        }
     }
 }
 
@@ -373,6 +470,18 @@ mod tests {
 
     use super::*;
     use crate::pseudo_terminal::{Start, start};
+
+    #[test]
+    fn a_fault_while_a_message_is_typed_locks_no_later_one_out() {
+        let door = Mutex::new(Door::default());
+        locked(&door).typing.is_sending = true;
+        let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _sending = IsSending(&door);
+            panic!("planted")
+        }));
+        assert!(ended.is_err());
+        assert!(!locked(&door).typing.is_sending);
+    }
 
     #[test]
     fn no_return_goes_out_while_something_is_drawn_that_nobody_read() {
@@ -400,13 +509,22 @@ mod tests {
             size: &Mutex::new(Size { cols: 80, rows: 24 }),
         };
         let mut drawn = hand.drawn();
-        assert_eq!(hand.enter_where(&mut drawn, |_| true), Pressed::No);
+        let mut presses = |is_right: Result<(), NotTyped>| {
+            hand.type_where(&mut drawn, Typed::Key(RETURN), |_| is_right)
+        };
+        let unread = Err(NotTyped::LineNotFound);
+        assert_eq!(presses(Ok(())), unread);
         std::io::Read::read(&mut &side.file, &mut [0; 64]).unwrap();
-        assert_eq!(hand.enter_where(&mut drawn, |_| false), Pressed::No);
+        assert_eq!(
+            presses(Err(NotTyped::MenuStands)),
+            Err(NotTyped::MenuStands)
+        );
         carried.flow().type_in("typed before").unwrap();
-        assert_eq!(hand.enter_where(&mut drawn, |_| true), Pressed::No);
+        assert_eq!(presses(Ok(())), unread);
+        let pasted = hand.type_where(&mut hand.drawn(), Typed::Paste("b"), |_| Ok(()));
+        assert_eq!(pasted, unread);
         carried.flow().forget_input();
-        assert_eq!(hand.enter_where(&mut drawn, |_| true), Pressed::Yes);
+        assert_eq!(presses(Ok(())), Ok(()));
         started.program.wait().unwrap();
         assert_eq!(fs::read(folder.path().join("pressed")).unwrap(), b"\r");
     }

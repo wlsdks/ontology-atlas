@@ -116,6 +116,7 @@ version = "0.1.0"
 dependencies = [
  "act-door",
  "actor-kit",
+ "agent-programs",
  "agent-setup",
  "atlas-contract",
  "command-pool",
@@ -128,7 +129,6 @@ dependencies = [
  "machine-calls",
  "machine-facts",
  "model-calls",
- "name-match",
  "project-source",
  "serde",
  "serde_json",
@@ -147,6 +147,7 @@ dependencies = [
 name = "agent-programs"
 version = "0.1.0"
 dependencies = [
+ "name-match",
  "serde_json",
 ]
 
@@ -166,7 +167,6 @@ dependencies = [
  "log",
  "machine-calls",
  "model-calls",
- "name-match",
  "reqwest",
  "rfc3339-time",
  "rustix",
@@ -2910,6 +2910,7 @@ dependencies = [
  "log",
  "machine-calls",
  "model-calls",
+ "name-match",
  "notify-debouncer-full",
  "open-folder",
  "project-source",

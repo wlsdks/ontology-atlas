@@ -6,8 +6,8 @@ use atlas_contract::{
 use started_work::{LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
 use uuid::Uuid;
 
-use super::task_asks::AskingTask;
 use crate::compositions::task_asks::reads::Reads;
+use crate::compositions::task_asks::talks::Whose;
 
 const LONGEST_ID: usize = 64;
 
@@ -31,7 +31,7 @@ pub(crate) struct TalkSendTarget {
 /// The conversation that goes on in the terminal.
 #[derive(PartialEq)]
 pub(crate) struct TalkSeen {
-    pub(super) task: AskingTask,
+    pub(super) whose: Whose,
 }
 
 /// What became of the message in the terminal. The conversation goes on telling it.
@@ -167,14 +167,14 @@ impl Performs<TalkSend> for Reads {
     }
 
     fn look(&self, target: &TalkSendTarget) -> Result<TalkSeen, TalkSendFailure> {
-        let task = self.talks.task_of(&target.terminal);
-        let task = task.map(AskingTask::of).ok_or(TalkSendFailure::NoTalk)?;
-        Ok(TalkSeen { task })
+        let whose = self.talks.whose(&target.terminal);
+        let whose = whose.ok_or(TalkSendFailure::NoTalk)?;
+        Ok(TalkSeen { whose })
     }
 
     /// Never a word of the message, nor how long it is.
     fn recorded(_: &TalkSendTarget, seen: &TalkSeen) -> Record {
-        Record::default().name("task", seen.task.as_str())
+        seen.whose.recorded()
     }
 
     fn perform(

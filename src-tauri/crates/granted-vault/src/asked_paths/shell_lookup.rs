@@ -6,9 +6,11 @@ use confined_files::composed_name;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 
-use super::placement::{
+use super::{
     is_hidden_or_control, ordinary_name, resolve_for_comparison, secret_word_in_file_name,
 };
+
+mod claude_code;
 
 /// Longer commands are scripts, not a look around.
 const COMMAND_MAX_CHARS: usize = 2_000;
@@ -277,33 +279,48 @@ struct Word {
     expands: bool,
     /// Starts with `~` outside quotes, which the shell turns into the home folder.
     home: bool,
+    /// A `>` outside quotes.
+    redirects: bool,
 }
 
-/// `code_root` and `vault_root` are the absolute roots the session may read; `base` is the folder
-/// the command runs in.
-pub(crate) fn is_read_only_lookup(
-    code_root: &Path,
-    vault_root: &Path,
+/// Which commands pass.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlainCommands {
+    /// Those that cannot start another program, whatever the person's settings say.
+    ThatNeverStartAnother,
+    /// Beside them those that Claude Code runs without a question where nobody told it to ask
+    /// (<https://code.claude.com/docs/en/permissions#read-only-commands>), as far as they are told apart
+    /// here. Its forms of Git may start what the person's own Git settings name, as they do in any
+    /// terminal of theirs.
+    ThatClaudeCodeRunsUnasked,
+}
+
+/// `roots` are the absolute folders the agent may read; `base` is the folder the command runs in.
+pub fn is_read_only_lookup(
+    roots: &[&Path],
     base: &Path,
     command: &str,
+    passes: PlainCommands,
 ) -> bool {
     if command.chars().count() > COMMAND_MAX_CHARS
-        || command.chars().any(|c| {
-            is_hidden_or_control(c) || is_unsplit_space(c) || matches!(c, '$' | '`' | '\\')
-        })
+        || command
+            .chars()
+            .any(|c| is_hidden_or_control(c) || is_unsplit_space(c))
+        || (passes == PlainCommands::ThatNeverStartAnother && command.contains(['$', '`', '\\']))
     {
         return false;
     }
-    let (Some(code), Some(vault)) = (
-        resolve_for_comparison(code_root),
-        resolve_for_comparison(vault_root),
-    ) else {
+    let roots: Option<Vec<PathBuf>> = roots
+        .iter()
+        .map(|root| resolve_for_comparison(root))
+        .collect();
+    let Some(roots) = roots else {
         return false;
     };
-    let roots = [code, vault];
-    if !roots
-        .iter()
-        .all(|root| root.is_absolute() && root.parent().is_some())
+    if roots.is_empty()
+        || !roots
+            .iter()
+            .all(|root| root.is_absolute() && root.parent().is_some())
     {
         return false;
     }
@@ -313,7 +330,12 @@ pub(crate) fn is_read_only_lookup(
     let Some(stages) = split_stages(command) else {
         return false;
     };
-    !stages.is_empty() && stages.iter().all(|stage| stage_reads(&roots, base, stage))
+    match passes {
+        PlainCommands::ThatNeverStartAnother => {
+            stages.iter().all(|stage| stage_reads(&roots, base, stage))
+        }
+        PlainCommands::ThatClaudeCodeRunsUnasked => claude_code::all_read(&roots, base, &stages),
+    }
 }
 
 /// A space that no shell ends a word at, so that `a\u{A0}b` names one file.
@@ -337,9 +359,15 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
         if let Some(open) = quote {
             if c == open {
                 quote = None;
-            } else {
-                current.get_or_insert_with(empty_word).text.push(c);
+                continue;
             }
+            // Within double quotes the shell still reads these.
+            let is_read = matches!(c, '$' | '`')
+                || c == '\\' && matches!(chars.peek(), Some('$' | '`' | '"' | '\\'));
+            if open == '"' && is_read {
+                return None;
+            }
+            current.get_or_insert_with(empty_word).text.push(c);
             continue;
         }
         match c {
@@ -359,7 +387,7 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
                 if chars.peek() != Some(&'&') {
                     let word = current.get_or_insert_with(empty_word);
                     // `2>&1` keeps its `&`; a lone `&` would run the command in the background.
-                    if word.text != "2>" {
+                    if word.text != "2>" || !word.redirects {
                         return None;
                     }
                     word.text.push(c);
@@ -369,11 +397,14 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
                 finish(&mut current, &mut stages);
                 stages.push(Vec::new());
             }
-            '<' | '(' | ')' | '{' | '}' | '!' | '#' => return None,
+            '<' | '(' | ')' | '{' | '}' | '!' | '#' | '$' | '`' | '\\' => return None,
             _ => {
                 let word = current.get_or_insert_with(empty_word);
                 if matches!(c, '*' | '?' | '[') {
                     word.expands = true;
+                }
+                if c == '>' {
+                    word.redirects = true;
                 }
                 if c == '~' && word.text.is_empty() {
                     word.home = true;
@@ -391,14 +422,14 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
         .map(|stage| {
             stage
                 .into_iter()
-                .filter(|word| !HARMLESS_REDIRECTS.contains(&word.text.as_str()))
+                .filter(|word| {
+                    !(word.redirects && HARMLESS_REDIRECTS.contains(&word.text.as_str()))
+                })
                 .collect::<Vec<Word>>()
         })
         .collect();
     // An operator with nothing on one side (`ls |`, `; ls`) is not a command this reads.
-    if stages.iter().any(Vec::is_empty)
-        || stages.iter().flatten().any(|word| word.text.contains('>'))
-    {
+    if stages.iter().any(Vec::is_empty) || stages.iter().flatten().any(|word| word.redirects) {
         return None;
     }
     Some(stages)
@@ -409,6 +440,7 @@ fn empty_word() -> Word {
         text: String::new(),
         expands: false,
         home: false,
+        redirects: false,
     }
 }
 

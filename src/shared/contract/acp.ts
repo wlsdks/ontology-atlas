@@ -15,27 +15,15 @@ declare module '@/shared/lib/atlas-client/call' {
 export type AgentKeptAllowInput = { sessionId: string, };
 
 /**
- * What a hosted agent asked, as the conversation read it. Where its files lie is read here, from the
- * session, and is no part of the question. The caller applies nothing on this answer alone: it reads
- * the setting and the undo of its turn once it has it.
+ * Where the files of a request lie is read here, from where its agent was started, and is no part of the
+ * question. The caller applies nothing on this answer alone: it reads the setting and the undo of its
+ * turn once it has it.
  */
-export type AgentRequestVerdictInput = { sessionId: string,
+export type AgentRequestVerdictInput = {
 /**
  * The vault of the conversation, as it was opened.
  */
-vaultPath: AskedVault, tool?: string | null, nameIs: ToolName, toolKind?: string | null, review: Review,
-/**
- * The files the request lists beside its arguments.
- */
-listed: Array<string>,
-/**
- * The tool's arguments, a JSON object as text.
- */
-arguments: string,
-/**
- * The name the session gave the Atlas server; null when it has none.
- */
-atlasServer?: string | null,
+vaultPath: AskedVault, request: JudgedRequest,
 /**
  * The organization document Atlas's judge found fitting, below the vault.
  */
@@ -64,12 +52,31 @@ target: string,
  */
 removes: string | null, };
 
+export type JudgedRequest = { "kind": "in-talk", terminal: string, ask: string, } | { "kind": "in-session", request: RequestInSession, };
+
 /**
  * What the page hears of the allows a file keeps: never which they are.
  */
 export type KeptAllow = "none" | "goes-unasked";
 
 export type ReadIn = "open-folder" | "code-folder";
+
+/**
+ * What an agent of a session asked, as the page read it.
+ */
+export type RequestInSession = { sessionId: string, tool?: string | null, nameIs: ToolName, toolKind?: string | null, review: Review,
+/**
+ * The files the request lists beside its arguments.
+ */
+listed: Array<string>,
+/**
+ * The tool's arguments, a JSON object as text.
+ */
+arguments: string,
+/**
+ * The name the session gave the Atlas server; null when it has none.
+ */
+atlasServer?: string | null, };
 
 export type Review = "permission" | "ontology-write";
 

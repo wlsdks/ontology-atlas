@@ -5,7 +5,7 @@ import type { AgentStanding, OpenAsk, TalkStanding, TaskAsk } from '@/shared/con
 import { momentAt, START, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { rowStandingApart, rowStandingOf } from './row-standing';
 
-const ask: OpenAsk = { id: 'a', askedAt: momentAt(3), answerable: 'here', step: null, helper: null, elsewhere: null, what: { kind: 'tool', name: 'x', fields: [] } };
+const ask: OpenAsk = { id: 'a', askedAt: momentAt(3), answerable: 'here', step: null, helper: null, elsewhere: null, tool: 'Bash', isAtlas: false, arguments: { json: '{}', isCut: false }, what: { kind: 'tool', name: 'x', fields: [] } };
 const turns = [turnOf('one', { endedAt: momentAt(1) }), turnOf('two', { endedAt: momentAt(5) })];
 
 it.each<[TalkStanding, ReturnType<typeof rowStandingOf>]>([

@@ -259,6 +259,7 @@ fn of_a_terminal() -> OfWhat {
     OfWhat {
         terminal: "t".into(),
         work: WorkFolder::of(Path::new("/work")),
+        atlas_server: None,
         first_message: None,
     }
 }

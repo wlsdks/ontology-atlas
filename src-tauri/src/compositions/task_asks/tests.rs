@@ -27,7 +27,7 @@ use uuid::Uuid;
 
 use super::operations::{TalkSend, TalkStop, TaskAsk, TaskAskAnswer};
 use super::reads::Reads;
-use super::talks::InTask;
+use super::talks::{OfTalk, Whose};
 use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
@@ -127,7 +127,10 @@ impl Desk {
     pub(crate) fn with_a_line() -> Self {
         let desk = Self::running(CLAUDE_WITH_A_LINE, &[]);
         desk.agent_did("starts");
-        let terminal = InTask::new(Uuid::parse_str(TASK).unwrap(), &desk.terminal());
+        let terminal = OfTalk::new(
+            Whose::Task(Uuid::parse_str(TASK).unwrap()),
+            &desk.terminal(),
+        );
         let hears = || {
             desk.reads
                 .talks
@@ -302,7 +305,7 @@ pub(crate) fn act(acts: &Catalogue, name: &str, input: &Value) -> Result<Value, 
 pub(crate) fn offer(acts: &Catalogue, ask: &str, answer: &Value) -> Result<Value, &'static str> {
     asked(
         acts,
-        &json!({ "ask": "offer", "input": { "ask": ask, "answer": answer } }),
+        &json!({ "ask": "offer", "input": { "ask": ask, "answer": answer, "answeredBy": "person" } }),
     )
 }
 
@@ -363,7 +366,7 @@ pub(crate) fn ask_answer_scene(door: Door) -> Scene {
     catalogue.act::<TaskAskAnswer>(UntilItArrived(desk.reads.clone(), flips.clone()));
     Scene {
         catalogue,
-        input: json!({ "ask": desk.id_of("one"), "answer": { "kind": "allow-once" } }),
+        input: json!({ "ask": desk.id_of("one"), "answer": { "kind": "allow-once" }, "answeredBy": "person" }),
         flips,
         keeps: Box::new(desk),
     }
@@ -392,7 +395,7 @@ pub(crate) fn talk_stop_scene(door: Door) -> Scene {
     let message = OwnMessage::new(Uuid::new_v4(), "WORKS").unwrap();
     let terminal = desk.terminal();
     desk.reads.work.send(&terminal, &message).unwrap();
-    let of = InTask::new(Uuid::parse_str(TASK).unwrap(), &terminal);
+    let of = OfTalk::new(Whose::Task(Uuid::parse_str(TASK).unwrap()), &terminal);
     let stands = || desk.reads.talks.of(&of, |talk| Some(talk.view().stands));
     until("work", || stands() == Some(TalkStanding::Works));
     let flips = desk.root.join("home/escaped");

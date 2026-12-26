@@ -3,6 +3,7 @@
 
 mod desk;
 mod drawn_line;
+mod drawn_screen;
 mod hook;
 mod report;
 mod request;

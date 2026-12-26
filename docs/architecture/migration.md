@@ -651,11 +651,11 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S18. The page client is deleted** |
 |---|---|
 | Does | removes S16's switch, the page's protocol client and its permission rules; the hook shrinks to "open the stream, send acts" |
-| Owns | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop`, `acp_fix_agent_start` and `agent_request_verdict` |
+| Owns | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop` and `acp_fix_agent_start`, and the half of `agent_request_verdict` that is asked by session |
 | Needs | S42 to S52, and two releases with S16's switch on by default and no fallback used, counted from the one that carries S47 |
 | Fails today | ratchet R6 reads 0; no page file names the protocol's method names |
 | Rollback | revert, within the release |
-| Deletes | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop`, `acp_fix_agent_start` and `agent_request_verdict` |
+| Deletes | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop` and `acp_fix_agent_start`, and the half of `agent_request_verdict` that is asked by session |
 | On Linux, Windows | the same on all three |
 | Size | M |
 

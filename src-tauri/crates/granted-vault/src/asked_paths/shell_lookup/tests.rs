@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::is_read_only_lookup;
+use super::{PlainCommands, is_read_only_lookup};
 
 /// A project with its vault at `atlas/`, a dot folder, secrets, Git's folder and a link that
 /// leaves it, beside a folder outside.
@@ -45,11 +45,25 @@ impl Project {
 
     fn reads(&self, command: &str) -> bool {
         let command = command.replace("<P>", &self.code.to_string_lossy());
-        is_read_only_lookup(&self.code, &self.vault, &self.vault, &command)
+        self.passes(&self.vault, &command, PlainCommands::ThatNeverStartAnother)
+    }
+
+    fn passes(&self, base: &Path, command: &str, passes: PlainCommands) -> bool {
+        is_read_only_lookup(&[&self.code, &self.vault], base, command, passes)
+    }
+
+    /// As a talk asks it, in the project's own folder.
+    fn claude_code_reads(&self, command: &str) -> bool {
+        let command = command.replace("<P>", &self.code.to_string_lossy());
+        self.passes(
+            &self.code,
+            &command,
+            PlainCommands::ThatClaudeCodeRunsUnasked,
+        )
     }
 
     fn reads_from(&self, base: &Path, command: &str) -> bool {
-        is_read_only_lookup(&self.code, &self.vault, base, command)
+        self.passes(base, command, PlainCommands::ThatNeverStartAnother)
     }
 }
 
@@ -258,4 +272,114 @@ fn a_wildcard_that_may_match_a_link_out_of_the_project_asks() {
     ] {
         assert!(project.reads(command), "{command} should pass");
     }
+}
+
+#[test]
+fn what_claude_code_runs_unasked_goes_without_a_card() {
+    let project = Project::new("as-claude-code");
+    std::fs::create_dir_all(project.code.join("src/deep")).unwrap();
+    for command in [
+        "ls",
+        "git status",
+        "git status --short --branch",
+        "git diff",
+        "git diff --stat HEAD~2 -- src/app.js",
+        "git show HEAD",
+        "git show HEAD:src/app.js",
+        "git log --oneline -20 --stat",
+        "git blame src/app.js",
+        "git branch -a",
+        "git branch --show-current && git status -s",
+        "git remote -v",
+        "grep -rn 'a => b' src",
+        "grep -rnE \"foo|bar\" src --include='*.js'",
+        "grep -rn 'foo\\|bar$' src | head -20",
+        "grep -rn password src",
+        "grep -A 3 -n foo src/app.js",
+        // Only what may be a script is opened, whatever else lies there.
+        "grep -rn foo . --include=\"*.js\"",
+        "cat src/app.js | grep -v '^$'",
+        "cd src && ls",
+        "echo \"--- src/app.js ---\" && cat src/app.js",
+        "which node",
+        "sed -n '1,40p' src/app.js",
+        "sed -n '3p;8,$p' src/app.js",
+        "diff -u src/app.js .github/ci.yml",
+    ] {
+        assert!(project.claude_code_reads(command), "{command} should pass");
+    }
+}
+
+#[test]
+fn a_lookup_that_writes_starts_a_program_or_leaves_the_folder_is_not_passed_to_claude_code() {
+    let project = Project::new("claude-code-asks");
+    std::fs::create_dir_all(project.code.join("vendored/.git")).unwrap();
+    for command in [
+        // A redirect, a substitution, and a pipe to what writes or runs.
+        "git status > out.txt",
+        "ls 2> out.txt",
+        "echo x >> src/app.js",
+        "echo $(rm -rf src)",
+        "echo `id`",
+        "echo \"$(id)\"",
+        "echo \"$HOME\"",
+        "cat <(ls)",
+        "ls | tee out.txt",
+        "ls | xargs rm",
+        "ls | sh",
+        "echo 'rm -rf src' | sh",
+        "grep -rl foo src | xargs sed -i s/a/b/",
+        // Outside the folder.
+        "ls ..",
+        "cd .. && ls",
+        "cd / && ls",
+        "cd - && ls",
+        "cd && ls",
+        "cat ../outside/notes.txt",
+        "grep -rn foo ..",
+        "grep -rn foo <P>/../outside",
+        "sed -n '1p' /etc/hosts",
+        "diff src/app.js /etc/hosts",
+        "git -C /tmp status",
+        "git diff --no-index /etc/hosts src/app.js",
+        // A search that would open a secret, or follows links.
+        "grep -rn foo .",
+        "grep -rn foo",
+        "grep -rn foo . --include='*.{js,env}'",
+        "grep -rn foo . --include='.e*'",
+        "grep -Rn foo src",
+        "grep -rn --exclude-dir='.g*' foo .",
+        "grep -rn -f /etc/passwd src",
+        "git show HEAD:.env",
+        "git show HEAD:deploy_key",
+        "git diff -- .env",
+        "sed -n '1,4p' .env",
+        // The same programs where they write or start another.
+        "sed -i s/a/b/ src/app.js",
+        "sed -n '1w out.txt' src/app.js",
+        "sed -n '1,4p' -i src/app.js",
+        "sed 's/a/id/e' src/app.js",
+        "git diff --output=x",
+        "git diff --ext-diff",
+        "git branch new",
+        "git branch -D main",
+        "git remote add x y",
+        "git status --porcelain && git push",
+        "git log --show-signature",
+        "git stash",
+        "git -c core.fsmonitor=id status",
+        // Whose settings name what runs there is not the person.
+        "cd vendored && git status",
+        "which -i node",
+        "FOO=1 git status",
+        "ls &",
+        "",
+    ] {
+        assert!(!project.claude_code_reads(command), "{command} should ask");
+    }
+    let vendored = project.code.join("vendored");
+    let passes = PlainCommands::ThatClaudeCodeRunsUnasked;
+    assert!(!project.passes(&vendored, "git status", passes));
+    assert!(project.passes(&vendored, "ls", passes));
+    assert!(!project.passes(&project.base.join("outside"), "ls", passes));
 }
