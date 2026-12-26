@@ -28,7 +28,8 @@ const payloadLine = ({ markers, ...overrides } = {}) => {
   return `[ontology-atlas-webview-verify] ${JSON.stringify(JSON.stringify(payload))}`;
 };
 const GRANT = `[ontology-atlas-verify-vault] root=${VAULT} granted=true`;
-const STATE = "[ontology-atlas-webview-storage] mode=incognito windows=1\n[ontology-atlas-window-verify] state_plugin=disabled";
+const STORAGE = "[ontology-atlas-webview-storage] mode=incognito windows=1";
+const STATE = `${STORAGE}\n[ontology-atlas-window-verify] state_plugin=disabled`;
 const ARRIVED = `[ontology-atlas-verify-route] route=${ROUTE} arrived=true attempts=3`;
 const output = (...lines) => `${lines.join("\r\n")}\r\n`;
 const problemsOf = (...lines) => launchProblems(output(...lines), { route: ROUTE, vault: VAULT });
@@ -43,7 +44,8 @@ test("each missing proof is named, so a red run says which one the app did not g
     [[GRANT, STATE, payloadLine()], /never reported arriving at \/en\/topology\//],
     [[GRANT, STATE, "[ontology-atlas-verify-route] route=/en/topology/ arrived=false attempts=20", payloadLine()], /never reported arriving/],
     [[GRANT, STATE, ARRIVED], /printed no WebView document report/],
-    [[GRANT, ARRIVED, payloadLine()], /window-state plugin marker/],
+    [[GRANT, STORAGE, ARRIVED, payloadLine()], /window-state plugin marker/],
+    [[GRANT, ARRIVED, payloadLine()], /the person's own folder list/],
     [[GRANT, STATE, ARRIVED, payloadLine({ href: "http://tauri.localhost/en/agents/" })], /reported route \/en\/agents\/, expected \/en\/topology\//],
     [[GRANT, STATE, ARRIVED, payloadLine({ href: "https://example.com/en/topology/" })], /the app's own address/],
     [[GRANT, STATE, ARRIVED, payloadLine({ readyState: "loading" })], /not complete/],
