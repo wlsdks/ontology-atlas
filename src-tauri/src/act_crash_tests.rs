@@ -104,6 +104,24 @@ const OF_A_TERMINAL: [&str; 5] = [
     "task_ask_answer",
 ];
 
+/// The hand's acts, each with an input it refuses, as there is nothing yet that it could change. One
+/// that can change something in the app that ships needs a scene, and leaves this list.
+fn refused_yet() -> [(&'static str, Value); 6] {
+    let app = json!({ "id": "com.apple.notes" });
+    let conversation = uuid::Uuid::nil();
+    [
+        ("hand_ask_answer", json!({ "ask": "1", "answer": "always" })),
+        (
+            "hand_go_on",
+            json!({ "conversation": conversation, "whileInFront": false }),
+        ),
+        ("hand_permission_ask", json!({})),
+        ("hand_pick", app.clone()),
+        ("hand_stop", json!({ "conversation": conversation })),
+        ("hand_unpick", app),
+    ]
+}
+
 const ACT: &str = "ATLAS_CRASH_ACT";
 const FOLDER: &str = "ATLAS_CRASH_FOLDER";
 /// How `confined_files::fault_points` is told where a program dies, and how it then ends.
@@ -312,7 +330,14 @@ fn crashed(act: &str, at: usize) -> (bool, Left) {
 #[test]
 fn every_act_tells_the_truth_after_a_crash_at_each_step() {
     let folder = TestFolder::canonical("crash-registry");
-    let mut registered = NextAtlas::over(folder.to_path_buf()).acts();
+    let atlas = NextAtlas::over(folder.to_path_buf());
+    let mut registered = atlas.acts();
+    for (act, input) in refused_yet() {
+        assert!(registered.remove(act), "{act} is no act of the app");
+        let offer = atlas.ask(act, &json!({ "ask": "offer", "input": input }));
+        let code = offer.expect_err("[T21] it can change something now: give it a scene");
+        assert!(code.starts_with("hand-"), "{act}: {code}");
+    }
     if !cfg!(target_os = "macos") {
         assert!(OF_THE_DISK.iter().all(|act| registered.remove(act)));
         assert!(OF_A_TERMINAL.iter().all(|act| registered.remove(act)));
