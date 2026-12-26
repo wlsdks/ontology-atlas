@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use notify::event::ModifyKind;
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
@@ -38,20 +39,32 @@ impl Watch {
     pub fn on(
         settings: &[PathBuf],
         lies_at: LiesAt<'_>,
-        tell: impl Fn(Signal) + Send + 'static,
+        tell: impl Fn(Signal) + Send + Sync + 'static,
     ) -> Self {
+        let tell = Arc::new(tell);
         let mut places = Places::new();
+        let mut wanted = Places::new();
+        let mut awaited = Places::new();
         let mut unwatched = Vec::new();
         for folder in settings {
-            match lies_at(&folder.join("sessions")) {
-                Some(sessions) => places.entry(sessions).or_default().push(folder.clone()),
-                None => unwatched.push(folder.clone()),
+            if let Some(sessions) = lies_at(&folder.join("sessions")) {
+                let sharing = places.entry(sessions.clone()).or_default();
+                sharing.push(folder.clone());
+                wanted.entry(sessions).or_default().push(folder.clone());
+            } else {
+                unwatched.push(folder.clone());
+                // Watched in its place, the settings folder tells when it gets one.
+                if let Some(settings) = lies_at(folder) {
+                    let sharing = places.entry(settings.join("sessions")).or_default();
+                    sharing.push(folder.clone());
+                    awaited.entry(settings).or_default().push(folder.clone());
+                }
             }
         }
-        let wanted = places.clone();
+        let tells = Arc::clone(&tell);
         let mut watcher = notify::recommended_watcher(move |event| {
             for signal in signals_of(&places, &event) {
-                tell(signal);
+                tells(signal);
             }
         })
         .ok();
@@ -64,14 +77,26 @@ impl Watch {
                 unwatched.extend(sharing);
             }
         }
+        for (settings, sharing) in awaited {
+            if let Some(system) = watcher.as_mut() {
+                // One that can not be watched is seen by the next look, as `could_watch_more` says.
+                let _ = system.watch(&settings, RecursiveMode::NonRecursive);
+            }
+            // It may have come before the system began to watch.
+            if lies_at(&settings.join("sessions")).is_some() {
+                for settings in sharing {
+                    tell(Signal::FolderReplaced { settings });
+                }
+            }
+        }
         Self {
             _watcher: watcher,
             unwatched,
         }
     }
 
-    /// The settings folders of which nothing will be told: most often one in which no session ever
-    /// ran, so that it has no `sessions` folder yet. Nothing tells when it gets one.
+    /// The settings folders whose sessions are not told of: most often one in which no session ever
+    /// ran, so that it has no `sessions` folder yet. That it gets one is told as `FolderReplaced`.
     pub fn unwatched(&self) -> &[PathBuf] {
         &self.unwatched
     }
