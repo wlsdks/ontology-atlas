@@ -355,7 +355,7 @@ The page asks the catalogue through one function,
 with the failure. A failure's `retry` says whether to ask again, and `late-read.ts` acts on it for a
 read asked once; for a loop, which keeps its own pace, it only names the state (answered, late or failed). Its names, inputs and answers are typed by
 files written from the Rust operations into `src/shared/contract/` and
-committed: `work-status.ts` from the app crate, `reading.ts` (known, or why not)
+committed, each of which adds its rows to the maps `Operations`, `Acts` and `Streams` of `call.ts` by itself: `work-status.ts` from the app crate, `reading.ts` (known, or why not)
 and `failure.ts` from `atlas-contract`, whose `page_types` walks each operation's types in test
 builds only and puts the operation's one-sentence summary above its name. A test fails while a file and its types differ, or while the page's
 list and the catalogue name different operations, so a renamed Rust field fails

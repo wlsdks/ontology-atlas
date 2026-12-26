@@ -1,9 +1,11 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p document-recheck --lib generated_types`.
 
-export interface DocumentRecheckOperations {
-  /** For each document of a map, the code lines it gives as its evidence and how many of them changed since it was last checked. */
-  cited_code: { kind: 'fetch'; input: CitedCodeInput; output: Array<CitedCode>; code: 'cited-code-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** For each document of a map, the code lines it gives as its evidence and how many of them changed since it was last checked. */
+    cited_code: { kind: 'fetch'; input: CitedCodeInput; output: Array<CitedCode>; code: 'cited-code-unreadable' | 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+  }
 }
 
 export type AskedDocument = {

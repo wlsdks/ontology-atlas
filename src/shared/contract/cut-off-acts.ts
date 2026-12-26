@@ -1,9 +1,11 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
-export interface CutOffActsOperations {
-  /** The changes Atlas has no ending for: it closed before it could record one. */
-  acts_cut_off: { kind: 'fetch'; input: ActsCutOffInput; output: Array<CutOffAct>; code: 'act-busy' | 'act-cut-off' | 'act-on-record' | 'another-atlas' | 'app-closing' | 'atlas-defect' | 'cannot-lock-record' | 'cannot-record' | 'deadline-passed' | 'invalid-input' | 'offer-expired' | 'target-changed' | 'unknown-operation' };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** The changes Atlas has no ending for: it closed before it could record one. */
+    acts_cut_off: { kind: 'fetch'; input: ActsCutOffInput; output: Array<CutOffAct>; code: 'act-busy' | 'act-cut-off' | 'act-on-record' | 'another-atlas' | 'app-closing' | 'atlas-defect' | 'cannot-lock-record' | 'cannot-record' | 'deadline-passed' | 'invalid-input' | 'offer-expired' | 'target-changed' | 'unknown-operation' };
+  }
 }
 
 export type ActLineId = string;

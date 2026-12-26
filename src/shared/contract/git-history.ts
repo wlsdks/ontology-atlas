@@ -1,11 +1,13 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p git-history --lib generated_types`.
 
-export interface GitHistoryOperations {
-  /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
-  last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
-  /** Where the list of changes merged since the person last looked starts, and when the remote was last asked. */
-  merged_since: { kind: 'fetch'; input: MergedSinceInput; output: MergedSinceRead; code: never };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** The newest finished work that changed code in the repository a map stands for, with each code file it changed. */
+    last_work: { kind: 'fetch'; input: LastWorkInput; output: LastWorkRead; code: never };
+    /** Where the list of changes merged since the person last looked starts, and when the remote was last asked. */
+    merged_since: { kind: 'fetch'; input: MergedSinceInput; output: MergedSinceRead; code: never };
+  }
 }
 
 /**

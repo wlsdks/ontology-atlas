@@ -1,14 +1,9 @@
-import type { ProjectsChange, ProjectsFolderActs } from '@/shared/contract/projects-folder';
+import type { ProjectsChange } from '@/shared/contract/projects-folder';
 
 import { offerAndPress } from '../atlas-client/act';
 import { call } from '../atlas-client/call';
 import { vaultRootRejectionReason } from '../vault-folder/native-vault/tauri-vault-location';
 import { getTauriInvoke } from '../vault-folder/native-vault/tauri-vault-runtime';
-
-declare module '@/shared/lib/atlas-client/call' {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- the map joins the others whole
-  interface Acts extends ProjectsFolderActs {}
-}
 
 /** What a pick led to, without anything opened: the folder looked through, or why it may not be. */
 export type PickedProjects =

@@ -136,10 +136,15 @@ transport's envelope ([joints.md](joints.md)).
 // Rewrite: pnpm catalogue:check -- --write
 export type AgentSessionsInput = { repository: RepositoryId };
 export type AgentSessions = { read: Known<null>; sessions: AgentSession[]; from: Revisions };
-export interface AgentFactsOperations {
-  agent_sessions: { kind: 'query'; input: AgentSessionsInput; output: AgentSessions; code: 'repository-not-granted' };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    agent_sessions: { kind: 'query'; input: AgentSessionsInput; output: AgentSessions; code: 'repository-not-granted' };
+  }
 }
 ```
+
+The rows of a domain join `Operations`, `Acts` and `Streams` of `call.ts` by themselves. Those maps are empty there, so a
+new domain edits no shared file of the page, and no wrapper writes `declare module` by hand.
 
 `code` holds the operation's own codes, or `never`. `call` adds those every ask can meet: `DoorCode` of
 `failure.ts` and the page's own. So a page that compares with a code the operation cannot give does
@@ -819,7 +824,7 @@ list of the files that took a `Channel` before the client had streams, which onl
 
 | Path | Holds | Written by |
 |---|---|---|
-| `src/shared/contract/<domain>.ts` | the types and the operation map of one domain | its crate's catalogue test |
+| `src/shared/contract/<domain>.ts` | the types of one domain, and its rows of the page's maps of operations, acts and streams | its crate's catalogue test |
 | `src/shared/contract/reply.ts` | `Reply`, `Failure`, `FailureClass`, `Retry`, `Known`, the reasons, `Unsettled`, `Offer`, `Receipt`, the signal frame, the door's codes | the `atlas-contract` crate's test |
 | `src/shared/lib/atlas-client/call.ts` | `call`; the one import of `invoke`; the request id | hand |
 | `src/shared/lib/atlas-client/signal-stream.ts` | the one stream, the table of questions, the lease renewal, visibility | hand |

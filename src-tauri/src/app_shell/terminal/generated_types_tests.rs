@@ -12,9 +12,7 @@ const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tau
 
 #[test]
 fn the_committed_typescript_matches_the_rust_types() {
-    let generated = PageTypes::new("TerminalOperations")
-        .shared::<Attached>()
-        .text(COMMAND);
+    let generated = PageTypes::default().shared::<Attached>().text(COMMAND);
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join(GENERATED);

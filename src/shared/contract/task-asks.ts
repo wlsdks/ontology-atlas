@@ -1,14 +1,15 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
-export interface TaskAsksActs {
-  /** Answers what the agent of a started task asks, once. */
-  task_ask_answer: { kind: 'act'; input: TaskAskAnswerInput; shown: null; did: null; code: 'task-ask-answer-does-not-fit' | 'task-ask-not-waiting' };
-}
-
-export interface TaskAsksStreams {
-  /** What the agent of each started task asks the person now. */
-  task_asks: { kind: 'stream'; input: TaskAsksInput; snapshot: TaskAsksSnapshot; item: TaskAsksItem; code: never };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Acts {
+    /** Answers what the agent of a started task asks, once. */
+    task_ask_answer: { kind: 'act'; input: TaskAskAnswerInput; shown: null; did: null; code: 'task-ask-answer-does-not-fit' | 'task-ask-not-waiting' };
+  }
+  interface Streams {
+    /** What the agent of each started task asks the person now. */
+    task_asks: { kind: 'stream'; input: TaskAsksInput; snapshot: TaskAsksSnapshot; item: TaskAsksItem; code: never };
+  }
 }
 
 export type AskId = string;
