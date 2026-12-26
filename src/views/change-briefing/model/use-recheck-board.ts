@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'use-intl';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { ownWrite, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
-import type { useReviewMark } from '@/features/vault-ontology';
+import type { useReviewMark } from '@/entities/vault-session';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { lookAtGitAgain, useGitLook } from '@/shared/lib/open-vault/git-look';
 import { holdFor } from '@/shared/lib/scheduling/delays';

@@ -6,7 +6,7 @@ import ja from '../../../../messages/ja/acpChat.json';
 import ko from '../../../../messages/ko/acpChat.json';
 import zh from '../../../../messages/zh/acpChat.json';
 
-import { withRequestLine } from '@/features/acp-session';
+import { withRequestLine } from '@/shared/lib/agent-request/request-line';
 
 import { beginsWithOpening, groupRunConversations, isRunRequestText, requestOpening, requestWithoutCount, runRequestOpenings, type HistoryRow } from './mapping-run-history';
 

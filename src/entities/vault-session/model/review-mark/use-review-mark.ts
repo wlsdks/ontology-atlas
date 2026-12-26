@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { VaultDoc } from '@/entities/docs-vault';
-import { VaultConflictError, useAskOpenFolder, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { askValidation } from '@/shared/lib/open-vault/tauri-open-vault-validation';
 import { editText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
@@ -10,7 +9,11 @@ import { CodedFailure } from '@/shared/lib/failures/failure-code';
 import { versionOf } from '@/shared/lib/vault-folder/checked-save';
 import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 import { useToast } from '@/shared/ui';
-import { reviewMoment } from './reviewed-evidence';
+import { useAskOpenFolder } from '../held-folder/use-ask-open-folder';
+import { VaultConflictError } from '../local-vault/vault-identity-guards';
+import { useLocalVaultActions, useLocalVaultState } from '../vault-provider/LocalVaultProvider';
+import { useVaultSessionIdentityScope } from '../vault-source/use-vault-identity-scope';
+import { reviewMoment } from './review-time';
 
 const REVIEW_KEYS = ['review_state', 'review_note', 'reviewed_by', 'reviewed_at', 'reviewed_digest'] as const;
 type ReviewPatch = Record<(typeof REVIEW_KEYS)[number], string | null>;

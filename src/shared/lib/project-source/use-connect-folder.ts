@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 
-import { askedProjectSource } from '../lib/project-source-scope';
-import { defaultRuntime, type ProjectSourceRuntime } from './use-project-source-model';
+import { projectSourceRuntime, type ProjectSourceRuntime } from './project-source-runtime';
+import { askedProjectSource } from './project-source-scope';
 
 interface Options {
   vaultHandle: FileSystemDirectoryHandle | null;
@@ -20,7 +20,7 @@ interface Options {
  * Connects a folder to a project the caller names, whatever its record says now: the folder given,
  * or the one then picked. It becomes the project's connection for every screen.
  */
-export function useConnectFolder({ vaultHandle, docs, nodes, pickerTitle, proposeFor = null, runtime = defaultRuntime }: Options) {
+export function useConnectFolder({ vaultHandle, docs, nodes, pickerTitle, proposeFor = null, runtime = projectSourceRuntime }: Options) {
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
   const vaultPath = vaultHandle ? runtime.rootPathOf(vaultHandle) : null;
 

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import en from '../../../../messages/en.json';
+import en from '../../../../../messages/en.json';
 import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { waitFor } from '@/tests/helpers/wait-for';

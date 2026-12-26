@@ -1,7 +1,7 @@
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import { ConnectCode } from '@/features/gray-area';
-import { useConnectFolder } from '@/features/project-source-binding';
+import { useConnectFolder } from '@/shared/lib/project-source/use-connect-folder';
 import { useTranslations } from 'use-intl';
 
 /** Connects a code folder to the very project the check reads, from inside the check. */

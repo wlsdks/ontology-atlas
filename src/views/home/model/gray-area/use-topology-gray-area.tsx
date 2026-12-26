@@ -2,8 +2,9 @@ import { resolveNodeDocument, type KnowledgeGraphNode } from '@/entities/knowled
 import type { VaultDoc } from '@/entities/docs-vault';
 import { findingKey, forgetGrayArea, GrayAreaInspector, useInvestigationHistory, type GrayAreaCandidate, type GrayAreaRun, type GrayAreaSelection } from '@/features/gray-area';
 import type { RecordedAnalysis } from '@/shared/contract/vault';
-import { withRequestLine, type InvestigationSendGuard } from '@/features/acp-session';
-import { useReviewMark } from '@/features/vault-ontology';
+import type { InvestigationSendGuard } from '@/features/acp-session';
+import { withRequestLine } from '@/shared/lib/agent-request/request-line';
+import { useReviewMark } from '@/entities/vault-session';
 import { oneLine } from '@/shared/lib/agent-request/data-block';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { focusMapCanvasWhenReady } from '@/shared/lib/map-canvas/focus-map-canvas';

@@ -8,37 +8,14 @@ import type {
   ProjectSourceView,
   ProposedProjectSource,
 } from "@/shared/lib/project-source/project-source-protocol";
-import {
-  measureTauriProjectSource,
-  pickTauriSourceDirectory,
-  proposeTauriProjectSource,
-  readTauriProjectSource,
-  type ProjectSourceQuestion,
-} from "@/shared/lib/vault-folder/native-vault/tauri-project-source";
-import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
+import type { ProjectSourceQuestion } from "@/shared/lib/vault-folder/native-vault/tauri-project-source";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-display-name";
 import { useGitLook } from "@/shared/lib/open-vault/git-look";
-import { askedProjectSource } from "../lib/project-source-scope";
+import { projectSourceRuntime, type ProjectSourceRuntime } from "@/shared/lib/project-source/project-source-runtime";
+import { askedProjectSource } from "@/shared/lib/project-source/project-source-scope";
 
 export type ProjectSourceModelError = ProjectSourceFailure | "picker_failed";
-
-/** The app's own commands; a test answers with a reading the app gave. */
-export interface ProjectSourceRuntime {
-  pickRoot(title: string): Promise<string | null>;
-  rootPathOf(handle: FileSystemDirectoryHandle): string | null;
-  read: typeof readTauriProjectSource;
-  propose: typeof proposeTauriProjectSource;
-  measure: typeof measureTauriProjectSource;
-}
-
-export const defaultRuntime: ProjectSourceRuntime = {
-  pickRoot: pickTauriSourceDirectory,
-  rootPathOf: (handle) => getTauriVaultRootPath(handle) ?? null,
-  read: readTauriProjectSource,
-  propose: proposeTauriProjectSource,
-  measure: measureTauriProjectSource,
-};
 
 function sourceActionUsesPicker(view: ProjectSourceView): boolean {
   return view.nextAction.id === "connect_source" || view.nextAction.id === "repair_source_binding";
@@ -83,7 +60,7 @@ export function useProjectSourceModel(input: {
   pickerTitle: string;
   runtime?: ProjectSourceRuntime;
 }) {
-  const runtime = input.runtime ?? defaultRuntime;
+  const runtime = input.runtime ?? projectSourceRuntime;
   const vaultPath = useMemo(
     () => input.vaultHandle ? runtime.rootPathOf(input.vaultHandle) : null,
     [input.vaultHandle, runtime],

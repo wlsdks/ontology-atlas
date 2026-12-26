@@ -14,7 +14,7 @@ vi.mock('use-intl', async (importOriginal) => ({
   useLocale: () => 'en',
 }));
 const review = vi.hoisted(() => ({ busy: false, marks: {} as Record<string, unknown>, undoing: new Set<string>(), confirm: vi.fn() }));
-vi.mock('@/features/vault-ontology', () => ({ useReviewMark: () => review }));
+vi.mock('@/entities/vault-session', () => ({ useReviewMark: () => review }));
 afterEach(clearArrivalMemory);
 /** What the hook needs beside the choice on the map. */
 const rest = { nodes: [], vaultPath: '/fixture/vault', setRouteState: () => {}, onOpen: () => {}, onEdit: () => {}, run: null, onOpenChat: () => {} };
