@@ -40,7 +40,6 @@ impl Talk {
         let role = desk.vault().join(ROLE);
         fs::create_dir_all(role.parent().unwrap()).unwrap();
         fs::write(role, DOCUMENT).unwrap();
-        crate::vault::initialize_undo_store(desk.vault().with_file_name("undo"));
         let mut asked = desk.new_talk();
         let code = desk.vault().with_file_name("other");
         asked["atlasServer"] = json!({ "kind": "the-folder", "sourceRoot": code });

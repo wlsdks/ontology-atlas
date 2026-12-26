@@ -1,9 +1,29 @@
 //! Whether a tool of a connected service only reads there, as far as its name says. Nothing else tells a round so
 //! before the call: what a server says of its own tools never reaches the hook.
 
-const READS: [&str; 17] = [
-    "browse", "count", "describe", "fetch", "find", "get", "inspect", "list", "lookup", "query",
-    "read", "retrieve", "search", "show", "status", "view", "whoami",
+/// Not `query`: one of a database may be given anything.
+const READS: [&str; 16] = [
+    "browse", "count", "describe", "fetch", "find", "get", "inspect", "list", "lookup", "read",
+    "retrieve", "search", "show", "status", "view", "whoami",
+];
+/// All that may stand before the word that reads. Of a word that is not here nobody knows what it does, and
+/// one that is also a verb, as `file` and `message` are, is not here.
+const NAMES_WHAT_IS_READ: [&str; 15] = [
+    "api",
+    "channels",
+    "conversations",
+    "databases",
+    "documents",
+    "files",
+    "issues",
+    "messages",
+    "notion",
+    "pages",
+    "projects",
+    "repositories",
+    "tables",
+    "threads",
+    "users",
 ];
 /// Any of them in a name says that the tool changes something, or that it does more than one thing.
 const CHANGES: [&str; 73] = [
@@ -81,33 +101,6 @@ const CHANGES: [&str; 73] = [
     "write",
     "zap",
 ];
-/// They change something where they are what the tool does, and name what is read after a word that reads.
-const CHANGES_OR_IS_READ: [&str; 24] = [
-    "branch",
-    "call",
-    "change",
-    "comment",
-    "commit",
-    "copy",
-    "draft",
-    "follow",
-    "fork",
-    "import",
-    "link",
-    "lock",
-    "pin",
-    "post",
-    "react",
-    "release",
-    "reply",
-    "request",
-    "run",
-    "schedule",
-    "share",
-    "star",
-    "transition",
-    "watch",
-];
 
 /// `getIssue`, `get_issue` and `get-issue` are the same words.
 fn words(name: &str) -> Vec<String> {
@@ -138,8 +131,7 @@ pub(super) fn says_that_it_only_reads(tool: &str) -> bool {
         return false;
     };
     let mut before = words.iter().take(reads_at);
-    !words.iter().any(|word| is(&CHANGES, word))
-        && !before.any(|word| is(&CHANGES_OR_IS_READ, word))
+    !words.iter().any(|word| is(&CHANGES, word)) && before.all(|word| is(&NAMES_WHAT_IS_READ, word))
 }
 
 /// The name a tool has at its own server. `None` where it is of none of `servers`.
@@ -210,6 +202,16 @@ mod tests {
             "comment_on_view",
             "resolve_and_get",
             "copy_list",
+            "drop_view",
+            "kill_query",
+            "terminate_and_list",
+            "truncate_list",
+            "grant_view",
+            "revokeView",
+            "promote_status",
+            "message_list",
+            "query",
+            "query_database",
         ] {
             assert!(!says_that_it_only_reads(other), "{other}");
         }
