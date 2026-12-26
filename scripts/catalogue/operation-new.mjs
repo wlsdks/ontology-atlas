@@ -34,7 +34,7 @@ const FEATURES = `${APP}/features.rs`;
 const MAIN_THREAD = 'tests/contract/desktop/command-main-thread.contract.test.ts';
 const LISTS = 'src-tauri/shrinking-lists.toml';
 const MANIFEST = 'src-tauri/Cargo.toml';
-const REGISTER = 'docs/ARCHITECTURE.md';
+const REGISTER = 'docs/.generated/crates-and-routes.md';
 /** Budget Q36, which test T4 holds. */
 const SUMMARY_BYTES = 160;
 

@@ -65,7 +65,7 @@ At commit `7cfd84fb46` of 2026-12-21, before any slice landed; a row that says a
 then, or corrected by a slice. The audit read `cd01eb2bc9`; where it differs, both are given. No row is kept
 current, and "today" in this package means these counts where it cites one: what a list holds now is in the
 list (`src-tauri/shrinking-lists.toml`, `tests/contract/architecture/wire-types.json`), and the crates of each
-kind are the register in [ARCHITECTURE.md](../ARCHITECTURE.md).
+kind are [the register](../.generated/crates-and-routes.md).
 
 | Id | Count | Then | Where |
 |---|---|---|---|
@@ -145,7 +145,7 @@ slice measures it first and may lower the number, never raise it without a line 
 | **Q34** | when a source counts as speaking | its last good read is younger than twice its pace (Q7), on the awake clock, and it is in no gap | the resolver, which S09 did not need |
 | **Q35** | bytes the architecture adds to the instructions every agent always loads | 0 (M11 leaves 3) | S04 |
 | **Q36** | what an agent is handed | an operation's one-line summary: at most 160 bytes. One operation's whole definition: at most 4 KiB (*proposed*; N26). All definitions under one mandate: at most 48 KiB, today's figure for the API runner (N26) | S04, S17a |
-| **Q37** | generated files one operation's change rewrites | its own domain's one, `src/shared/contract/<domain>.ts`; the first operation of a new domain also changes `Cargo.lock` and the crate register of `docs/ARCHITECTURE.md` | S04 |
+| **Q37** | generated files one operation's change rewrites | its own domain's one, `src/shared/contract/<domain>.ts`; the first operation of a new domain also changes `Cargo.lock` and the crate register `docs/.generated/crates-and-routes.md` | S04 |
 | **Q38** | withdrawn: "adding an operation rebuilds only its own domain crate and the programs that link it" is what invariant I13 makes true by construction, so a budget would count what a dependency check already refuses | | |
 | **Q39** | when a sign of work is recent, when a row reads "no new sign", when it is quiet | not this package's: `docs/specs/2026-12-21-running-tab.md`, "Working right now" (60 s, 10 min, and 2 min for a step whose programs are gone). The resolver takes them as one committed table that cites that spec | the resolver, which S09 did not need |
 | **Q40** | rest of a lane after a miss (a late, failed or panicked read) | 2 s, then doubled each time, up to one minute, on the awake clock; it never gives up (*proposed*) | S05c |

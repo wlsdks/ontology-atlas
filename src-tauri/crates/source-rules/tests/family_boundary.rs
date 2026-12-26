@@ -19,8 +19,8 @@
 //! 3. Who may depend on whom: every workspace crate states its kind and its domain under
 //!    `[package.metadata.atlas]` in its manifest, and an edge between two workspace crates goes
 //!    only where its two kinds allow (`structure_offences`). The same answer of `cargo metadata`
-//!    writes the register of crates and routes in `docs/ARCHITECTURE.md`, which a hand edit fails
-//!    (`the_register_in_the_architecture_document_is_generated`).
+//!    writes the register of crates and routes, `docs/.generated/crates-and-routes.md`, which a hand
+//!    edit fails (`the_register_of_crates_and_routes_is_generated`).
 //!
 //!    A crate of the kind `area` is code that left the app crate whole, along the edges it had there.
 //!    It has no list and no `clippy.toml`: Clippy then reads the app's own, one folder up, so what the
@@ -1847,9 +1847,9 @@ fn every_workspace_crate_states_its_kind_and_domain_and_every_edge_is_allowed() 
     );
 }
 
-/// The register's first line; it also says how to write the register again.
-const REGISTER_START: &str = "<!-- register:start: written from cargo metadata and the route trees by `ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary`; change a manifest or a route, never these lines -->";
-const REGISTER_END: &str = "<!-- register:end -->";
+/// Where the register stands: a file of its own, so a new crate or route changes no line a person wrote.
+const REGISTER: &str = "docs/.generated/crates-and-routes.md";
+const WRITE_REGISTER: &str = "ATLAS_WRITE_REGISTER=1 cargo test --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary";
 
 /// The route ids (`/$locale/_app/topology`) a committed TanStack route tree declares.
 fn route_ids(tree: &str) -> Vec<String> {
@@ -1864,7 +1864,7 @@ fn route_ids(tree: &str) -> Vec<String> {
         .collect()
 }
 
-/// A screen's route id as `docs/ARCHITECTURE.md` writes the address, with its layout folder:
+/// A screen's route id as the register writes the address, with its layout folder:
 /// `/$locale/_site/guide/$segment` is `/guide/[segment]` in `_site`. Layouts and the language
 /// redirects are not screens.
 fn route_address(id: &str) -> Option<(String, String)> {
@@ -1907,86 +1907,124 @@ fn route_rows(root: &Path) -> Vec<RouteRow> {
     routes
 }
 
-/// The register of crates and routes, from its first marker to its last.
-fn register(metadata: &Value, root: &Path) -> String {
+/// Each crate as a row of the register, by kind, and an offence for each whose manifest has no
+/// `description`, which is the sentence that says what the crate holds.
+fn crate_rows(metadata: &Value) -> (Vec<String>, Vec<String>) {
     let (placed, _) = placements(metadata);
-    let mut crates: Vec<(usize, String, String, String)> = metadata["packages"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|package| {
-            let name = package["name"].as_str()?;
-            let placement = placed.get(name)?;
-            let manifest = PathBuf::from(package["manifest_path"].as_str()?);
-            let folder = manifest.parent()?.strip_prefix(root).ok()?;
-            let rank = KINDS.iter().position(|kind| *kind == placement.kind)?;
-            Some((
-                rank,
-                name.to_string(),
-                placement.domain.clone(),
-                folder.to_string_lossy().replace('\\', "/"),
-            ))
-        })
-        .collect();
-    crates.sort();
-    assert_eq!(crates.len(), placed.len(), "a placed crate has no folder");
+    let mut offences = Vec::new();
+    let mut rows = Vec::new();
+    for package in metadata["packages"].as_array().into_iter().flatten() {
+        let name = package["name"].as_str().unwrap_or_default();
+        let Some(Placement { kind, domain }) = placed.get(name) else {
+            continue;
+        };
+        let holds = package["description"].as_str().unwrap_or_default().trim();
+        if holds.is_empty() {
+            offences.push(format!(
+                "{name} states no `description`: say in one sentence of its Cargo.toml what the crate holds"
+            ));
+        }
+        let holds = holds.replace('|', "\\|").replace('\n', " ");
+        let rank = KINDS.iter().position(|known| known == kind);
+        rows.push((
+            rank,
+            name.to_string(),
+            format!("| `{name}` | {kind} | {domain} | {holds} |\n"),
+        ));
+    }
+    rows.sort();
+    (rows.into_iter().map(|(_, _, row)| row).collect(), offences)
+}
+
+/// The text of the register of crates and routes.
+fn register(crates: &[String], root: &Path) -> String {
     let routes = route_rows(root);
     assert!(
         routes.len() > 15,
         "the route tree gave {} screens",
         routes.len()
     );
-
-    let mut text = format!("{REGISTER_START}\n\n");
-    text.push_str("Crates, by kind, from `[package.metadata.atlas]` in each manifest:\n\n");
-    text.push_str("| Crate | Kind | Domain | Folder |\n|---|---|---|---|\n");
-    for (rank, name, domain, folder) in &crates {
-        let kind = KINDS.get(*rank).copied().unwrap_or_default();
-        text.push_str(&format!("| `{name}` | {kind} | {domain} | `{folder}` |\n"));
-    }
-    text.push_str(
-        "\nRoutes, from `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-route-tree.gen.ts`):\n\n",
+    let mut text = format!(
+        "# Crates and routes\n\n\
+         <!-- Written from cargo metadata and the route trees by `{WRITE_REGISTER}`. Change a manifest or a route, never this file. -->\n\n\
+         ## Crates\n\n\
+         By kind, from `[package.metadata.atlas]` and `description` in each manifest. The app is\n\
+         `src-tauri/`; every other crate is the folder of its name in `src-tauri/crates/`.\n\n\
+         | Crate | Kind | Domain | What it holds |\n|---|---|---|---|\n"
     );
-    text.push_str("| Route | Layout | In the app | File |\n|---|---|---|---|\n");
+    text.extend(crates.iter().map(String::as_str));
+    text.push_str(
+        "\n## Routes\n\n\
+         From `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-route-tree.gen.ts`).\n\n\
+         | Route | Layout | In the app | File |\n|---|---|---|---|\n",
+    );
     for (address, layout, app, file) in &routes {
         let app = if *app { "yes" } else { "no" };
         text.push_str(&format!(
             "| `{address}` | `{layout}` | {app} | `{file}` |\n"
         ));
     }
-    text.push_str(&format!("\n{REGISTER_END}"));
     text
 }
 
-/// The register's span in the document, from its first marker to the end of its last.
-fn register_span(document: &str) -> Option<std::ops::Range<usize>> {
-    let start = document.find("<!-- register:start")?;
-    let end = start + document.get(start..)?.find(REGISTER_END)? + REGISTER_END.len();
-    Some(start..end)
+#[test]
+fn the_register_of_crates_and_routes_is_generated() {
+    let root = source_rules::checkout();
+    let metadata = workspace_metadata();
+    let (crates, offences) = crate_rows(&metadata);
+    assert_eq!(offences, Vec::<String>::new());
+    let packages = metadata["packages"].as_array().expect("packages");
+    let folder_of_its_name = |package: &Value| {
+        let manifest = PathBuf::from(package["manifest_path"].as_str()?);
+        let folder = manifest.parent()?.strip_prefix(&root).ok()?;
+        let name = package["name"].as_str()?;
+        Some(
+            folder
+                == if name == APP {
+                    Path::new("src-tauri").to_path_buf()
+                } else {
+                    Path::new("src-tauri/crates").join(name)
+                },
+        )
+    };
+    assert!(
+        packages
+            .iter()
+            .all(|package| folder_of_its_name(package) == Some(true)),
+        "a crate does not stand in the folder of its name, as the register says"
+    );
+    assert_eq!(crates.len(), packages.len(), "a crate has no row");
+
+    let expected = register(&crates, &root);
+    let path = root.join(REGISTER);
+    if std::env::var_os("ATLAS_WRITE_REGISTER").is_some() {
+        fs::write(&path, expected).expect("write the register");
+        return;
+    }
+    let found = lf_line_ends(&fs::read_to_string(&path).unwrap_or_default());
+    let differs = |(at, line): (usize, &str), other: &str| {
+        (!other.lines().any(|it| it == line)).then(|| format!("{}: {line}", at + 1))
+    };
+    let in_the_file = found.lines().enumerate();
+    let from_the_sources = expected.lines().enumerate();
+    assert!(
+        found == expected,
+        "{REGISTER} differs from cargo metadata and the route trees; change the manifest or the route, \
+         then run {WRITE_REGISTER}\n--- only in the file\n{}\n--- only generated\n{}",
+        Vec::from_iter(in_the_file.filter_map(|line| differs(line, &expected))).join("\n"),
+        Vec::from_iter(from_the_sources.filter_map(|line| differs(line, &found))).join("\n"),
+    );
 }
 
 #[test]
-fn the_register_in_the_architecture_document_is_generated() {
-    let root = source_rules::checkout();
-    let path = root.join("docs/ARCHITECTURE.md");
-    let document = lf_line_ends(&fs::read_to_string(&path).expect("docs/ARCHITECTURE.md"));
-    let span =
-        register_span(&document).expect("docs/ARCHITECTURE.md has the register's two markers");
-    let expected = register(&workspace_metadata(), &root);
-    if std::env::var_os("ATLAS_WRITE_REGISTER").is_some() {
-        let mut written = document;
-        written.replace_range(span, &expected);
-        fs::write(&path, written).expect("write docs/ARCHITECTURE.md");
-        return;
-    }
-    let found = document.get(span).unwrap_or_default();
-    assert!(
-        found == expected,
-        "the register in docs/ARCHITECTURE.md differs from cargo metadata and the route trees; \
-         change the manifest or the route, then run ATLAS_WRITE_REGISTER=1 cargo test \
-         --manifest-path src-tauri/Cargo.toml -p source-rules --test family_boundary\n\
-         --- in the document\n{found}\n--- generated\n{expected}"
-    );
+fn a_crate_that_says_nothing_of_itself_is_named() {
+    let mut told = placed_package("desk", &json!({ "kind": "rule", "domain": "vault" }), &[]);
+    let untold = json!({ "packages": [told.clone()] });
+    assert!(crate_rows(&untold).1[0].starts_with("desk states no `description`"));
+    told["description"] = json!("A desk | its lamp");
+    let (rows, offences) = crate_rows(&json!({ "packages": [told] }));
+    assert_eq!(rows, ["| `desk` | rule | vault | A desk \\| its lamp |\n"]);
+    assert_eq!(offences, Vec::<String>::new());
 }
 
 #[test]
