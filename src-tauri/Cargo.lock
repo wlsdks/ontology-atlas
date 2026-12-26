@@ -7896,9 +7896,12 @@ name = "turn-door"
 version = "0.1.0"
 dependencies = [
  "agent-talk",
+ "log",
  "machine-calls",
+ "rustix",
  "serde",
  "serde_json",
+ "tempfile",
  "uuid",
 ]
 
