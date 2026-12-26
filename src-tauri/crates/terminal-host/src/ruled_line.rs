@@ -12,7 +12,7 @@ use crate::claude_line::{BEFORE, ClaudeLine, FIRST_MESSAGE, Then, afterwards, li
 use crate::hand_over::{INSTRUCTIONS_FILE, SERVERS_FILE, SETTINGS};
 use crate::opening::{LONGEST_FIRST_MESSAGE, Refusal};
 use crate::own_claude::{CLAUDE_ITSELF, ON_THE_PATH, what_the_word_runs};
-use crate::ruled_run::{Mode, RuledRun, RuledStart, Settings, Tools};
+use crate::ruled_run::{Attaches, Mode, RuledRun, RuledStart, Settings, Tools};
 
 /// What the line leaves with where `claude` is no plain call of Claude Code.
 pub(crate) const WRAPPED: u8 = 122;
@@ -20,6 +20,7 @@ pub(crate) const WRAPPED: u8 = 122;
 pub(crate) const NO_PROGRAM: u8 = 127;
 
 const CLAUDE: &str = "'/usr/bin/env' 'claude'";
+const CLAUDE_ATTACHING_NOTHING: &str = "'/usr/bin/env' CLAUDE_CODE_DISABLE_ATTACHMENTS=1 'claude'";
 /// Without a tool it answers from the message alone and leaves nothing behind: it opens no file that an
 /// `@path` in the message names, reads no notes for the agent, and writes no record of what was said.
 const CLAUDE_ALONE: &str = "'/usr/bin/env' CLAUDE_CODE_DISABLE_ATTACHMENTS=1 CLAUDE_CODE_DISABLE_CLAUDE_MDS=1 CLAUDE_CODE_SKIP_PROMPT_HISTORY=1 'claude'";
@@ -34,9 +35,10 @@ pub(crate) fn ruled_line(
         return Err(Refusal::MessageNotCarried);
     }
     let options = options(run);
-    let claude = match run.tools {
-        Tools::TheUsual => CLAUDE,
-        Tools::None => CLAUDE_ALONE,
+    let claude = match (run.tools, run.attaches) {
+        (Tools::TheUsual, Attaches::WhatIsNamed) => CLAUDE,
+        (Tools::TheUsual, Attaches::Nothing) => CLAUDE_ATTACHING_NOTHING,
+        (Tools::None, _) => CLAUDE_ALONE,
     };
     let is_typed_later = run.waits_to_be_heard();
     let first = if is_typed_later { "" } else { r#" -- "$1""# };

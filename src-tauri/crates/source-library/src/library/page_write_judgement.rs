@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 #[cfg(test)]
 use ts_rs::TS;
-use vault_document::{DocumentCache, LoadedVault};
+use vault_document::{Document, DocumentCache, LoadedVault};
 use wiki_pages::{
     ConceptRecord, PageFolder, PageNow, PageWriteVerdict, ToolWrite, is_wiki_furniture_slug,
     judge_page_write, round_text, wiki_page_path_of,
@@ -130,7 +130,6 @@ pub(crate) fn judge(
     }
 }
 
-/// A key whose value is not text is absent, and only `true` replaces every match.
 /// The one thing a page may lack: a concept it names that has gone since is not the round's to mend.
 const OF_THE_WRITER: &str = "describes-target-missing";
 
@@ -162,6 +161,13 @@ pub fn a_round_may_leave(root_path: &str, page: &str, now: Option<&str>, left: &
     fits && round_text(left, now).problem.is_none()
 }
 
+/// Whether a source says from which address of a service it was copied.
+pub fn is_from_a_service(text: &str) -> bool {
+    let source = Document::from_text(&text.replace("\r\n", "\n"));
+    source.frontmatter().text("source_url").is_some()
+}
+
+/// A key whose value is not text is absent, and only `true` replaces every match.
 fn tool_write(input: &Map<String, Value>) -> ToolWrite<'_> {
     let text = |key: &str| input.get(key).and_then(Value::as_str);
     ToolWrite {

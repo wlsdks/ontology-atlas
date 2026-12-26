@@ -31,6 +31,7 @@ pub struct RuledRun {
     pub servers: Servers,
     pub settings: Settings,
     pub tools: Tools,
+    pub attaches: Attaches,
     pub mode: Mode,
     /// `None` for the one the person's settings name.
     pub model: Option<ModelName>,
@@ -78,6 +79,13 @@ pub enum Settings {
 pub enum Tools {
     TheUsual,
     None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Attaches {
+    /// Each file that an `@path` in the message names, before any call is judged.
+    WhatIsNamed,
+    Nothing,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

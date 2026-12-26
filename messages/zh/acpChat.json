@@ -757,7 +757,8 @@
       "reads-only": "此请求只允许读取",
       "not-of-atlas": "另一个服务器使用了 Atlas 服务器的名称",
       "not-judged": "Atlas 未能及时检查",
-      "not-of-the-round": "这不在该自动化可做的范围内"
+      "not-of-the-round": "这不在该自动化可做的范围内",
+      "not-a-read": "从名称看不出此工具只会读取"
     },
     "outsidePlace": "这个文件不在此页面处理的范围内。",
     "offer": {

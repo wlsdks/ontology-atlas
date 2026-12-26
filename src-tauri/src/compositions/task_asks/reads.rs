@@ -7,6 +7,7 @@ use started_work::StartedWork;
 use super::panel_run::OfTheApp;
 use super::panels::{LinesFor, PanelTalk, Panels, RunKind};
 use super::talks::HeldTalks;
+use super::unseen::{Ceilings, Pages};
 
 /// What this domain's operations read.
 #[derive(Clone)]
@@ -16,6 +17,8 @@ pub(crate) struct Reads {
     pub(crate) panels: Arc<Panels>,
     pub(crate) app: Arc<OfTheApp>,
     pub(crate) brings_back: Arc<Mutex<()>>,
+    pub(crate) ceilings: Ceilings,
+    pub(crate) pages: Pages,
 }
 
 impl Reads {
@@ -29,6 +32,8 @@ impl Reads {
             panels: Arc::default(),
             app: Arc::new(app),
             brings_back: Arc::default(),
+            ceilings: Ceilings::default(),
+            pages: Pages::default(),
         }
     }
 

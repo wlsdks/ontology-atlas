@@ -202,6 +202,11 @@ fn for_the_agent(why: &WhyHeldBack) -> String {
              a wiki page has to be a draft that fits the contract you were given."
                 .to_owned()
         }
+        WhyHeldBack::NotARead => {
+            "This run only reads from a service, and the name of this tool does not say that it does only that. \
+             Go on with the tools that read, and name in your answer what could not be done without this one."
+                .to_owned()
+        }
         WhyHeldBack::NotJudged => {
             "Atlas could not tell whether the person's limit lets this go, so it was not done.".to_owned()
         }

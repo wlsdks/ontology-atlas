@@ -12,6 +12,7 @@ use uuid::Uuid;
 use super::*;
 use crate::compositions::task_asks::tests::panel::{PanelDesk, TOKEN};
 use crate::compositions::task_asks::tests::{act, asked_of, one, until};
+use crate::compositions::task_asks::unseen::Ceilings;
 use crate::vault::EnforcedScope;
 
 type Change<'a> = &'a dyn Fn(&mut Value);
@@ -555,4 +556,56 @@ fn an_agent_is_not_ended_while_the_person_s_words_stand_in_its_terminal() {
         .write(id, &"\u{7f}".repeat("half a sentence".len()))
         .unwrap();
     until("the end", || !desk.runs(&terminal));
+}
+
+fn unseen(desk: &PanelDesk, run: &Value) -> Value {
+    let mut asked = desk.new_talk();
+    asked["run"] = run.clone();
+    desk.opens(&asked).unwrap()["terminal"].clone()
+}
+
+/// It says nothing and asks nothing, so nothing but an end from here ends it.
+const SILENT: &str = "#!/usr/bin/env node
+sleep 1 while 1;
+";
+
+fn that_waits_for_ever(mut desk: PanelDesk) -> PanelDesk {
+    desk.reads.ceilings = Ceilings {
+        answer: Duration::from_secs(3600),
+        round: Duration::from_secs(3600),
+    };
+    let claude = desk.vault().with_file_name("home").join("bin/claude");
+    fs::write(claude, SILENT).unwrap();
+    desk
+}
+
+#[test]
+fn a_run_that_no_panel_shows_ends_at_its_own_ceiling_whatever_it_does() {
+    let answers = json!({ "kind": "without-tools" });
+    let round = json!({ "kind": "of-a-round", "mayChange": "pages" });
+    for (ends, goes_on) in [(&answers, &round), (&round, &answers)] {
+        let mut desk = that_waits_for_ever(PanelDesk::new());
+        let ceiling = if ends == &answers {
+            &mut desk.reads.ceilings.answer
+        } else {
+            &mut desk.reads.ceilings.round
+        };
+        *ceiling = Duration::from_millis(300);
+        let shown = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+        let other = unseen(&desk, goes_on);
+        let it = unseen(&desk, ends);
+        until("the end", || !desk.runs(&it));
+        assert!(desk.runs(&shown) && desk.runs(&other));
+    }
+}
+
+#[test]
+fn a_page_that_goes_leaves_no_run_behind_that_no_panel_shows() {
+    let desk = that_waits_for_ever(PanelDesk::new());
+    let shown = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let round = unseen(&desk, &json!({ "kind": "of-a-round", "mayChange": "pages" }));
+    assert!(desk.runs(&round));
+    desk.reads.page_is_gone();
+    until("the end", || !desk.runs(&round));
+    assert!(desk.runs(&shown));
 }

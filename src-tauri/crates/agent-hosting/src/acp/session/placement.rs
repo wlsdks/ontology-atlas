@@ -4,7 +4,7 @@ use std::path::{Component, Path, PathBuf, Prefix};
 
 use turn_judge::{Placed, SECRET_FRAGMENTS, SECRET_WORDS};
 
-use granted_vault::GrantedVault;
+pub(super) use connected_code::harness_source::connected_code_folder;
 
 /// Judged by the absolute `toolCall.rawInput.file_path`, not the title, whose
 /// wording varies. No path means ask.
@@ -276,44 +276,6 @@ pub(super) fn place_in_session(
         Some(source_root) if inside_code_folder(&source_root, file_path) => Placed::CodeFolder,
         _ => Placed::Elsewhere,
     }
-}
-
-/// The code folder of the vault's one project binding, after every check a Harness read relies
-/// on (`authorized_source_root`); none when it binds more than one. Before any binding (a first map
-/// is still being drawn) it is the granted project a `<project>/atlas` vault sits in.
-pub(super) fn connected_code_folder(vault_root: &Path) -> Option<PathBuf> {
-    let vault = GrantedVault::named(&vault_root.to_string_lossy()).ok()?;
-    let projects = bound_projects(&vault);
-    match projects.as_slice() {
-        [] => granted_vault::project_root(&vault),
-        [project] => connected_code::harness_source::authorized_source_root(
-            &vault.to_string_lossy(),
-            project,
-        )
-        .ok(),
-        _ => None,
-    }
-}
-
-/// The distinct project slugs `.ontology-atlas/project-sources.json` binds; empty when it is absent
-/// or unreadable.
-fn bound_projects(vault: &GrantedVault) -> Vec<String> {
-    let Ok(text) = vault.read_text(Path::new(".ontology-atlas/project-sources.json")) else {
-        return Vec::new();
-    };
-    let Ok(data) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return Vec::new();
-    };
-    let mut projects: Vec<String> = data
-        .get("bindings")
-        .and_then(serde_json::Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|binding| Some(binding.get("projectSlug")?.as_str()?.to_string()))
-        .collect();
-    projects.sort_unstable();
-    projects.dedup();
-    projects
 }
 
 pub(super) fn reads_inside_project(

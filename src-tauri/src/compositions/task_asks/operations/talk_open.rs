@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use agent_talk::TurnLimit;
@@ -437,6 +438,7 @@ impl Reads {
 
     fn open(&self, target: &TalkOpenTarget, folder: &Path) -> Result<TalkOpened, TalkOpenFailure> {
         let TalkOpenTarget { id, asked } = target;
+        let pages_gone = self.pages.gone();
         let earlier = self.earlier(asked)?;
         let named = |talk: &PanelTalk| {
             let session = talk.session().ok_or(TalkOpenFailure::CannotGoOn)?;
@@ -517,6 +519,10 @@ impl Reads {
         })?;
         if let Some(before) = before {
             self.talks.went_on_from(&before);
+        }
+        if let Some(most) = self.ceilings.of(&asked.run) {
+            let is_left = self.pages.gone() != pages_gone;
+            self.ends_after(terminal.clone(), if is_left { Duration::ZERO } else { most });
         }
         let told = TalkOpened {
             terminal,

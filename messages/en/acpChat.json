@@ -757,7 +757,8 @@
       "reads-only": "This request lets the agent only read",
       "not-of-atlas": "Another server took the name of Atlas's",
       "not-judged": "Atlas could not check it in time",
-      "not-of-the-round": "This is not part of what the round may do"
+      "not-of-the-round": "This is not part of what the round may do",
+      "not-a-read": "The name of this tool does not say that it only reads"
     },
     "outsidePlace": "This file is outside what this screen works on.",
     "offer": {

@@ -13,7 +13,7 @@ use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 use super::{CAN, HeldTalk, HeldTalks, OfTalk, Whose};
 
 pub(super) const IDLE_ENDS_AFTER: Duration = Duration::from_mins(10);
-/// A run without tools answers once. It has this long to write down what was said, and goes on as any other.
+/// A run that no panel shows answers once. It has this long to write down what was said, and goes on as any other.
 const ANSWERED_ENDS_AFTER: Duration = Duration::from_secs(30);
 /// Of those whose terminal is held no more. A panel may still show one, and go on with it.
 const MOST_LET_GO: usize = 12;
@@ -145,10 +145,19 @@ impl HeldTalks {
 
     /// The terminals of every conversation of the fix.
     pub(crate) fn of_fix(&self, fix: &str) -> Vec<String> {
+        self.of_run(&RunKind::OnAFix(fix.to_owned()))
+    }
+
+    /// The terminals of the runs that no panel shows.
+    pub(crate) fn on_no_list(&self) -> Vec<String> {
+        self.of_run(&RunKind::OnNoList)
+    }
+
+    fn of_run(&self, run: &RunKind) -> Vec<String> {
         let held = self.held();
         let of_it = held.iter().filter(|(_, one)| {
             let panel = one.panel.as_ref();
-            panel.is_some_and(|panel| panel.talk.run == RunKind::OnAFix(fix.to_owned()))
+            panel.is_some_and(|panel| panel.talk.run == *run)
         });
         of_it.map(|(of, _)| of.terminal.clone()).collect()
     }

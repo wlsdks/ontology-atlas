@@ -73,7 +73,15 @@ impl JudgeOfPanel {
             notes,
             fix: place.fix().cloned(),
             round: match asked.run {
-                TalkRun::OfARound { may_change } => Some(RoundRules::of(folder, may_change)),
+                TalkRun::OfARound { may_change } => Some(RoundRules {
+                    vault: folder.to_owned(),
+                    may_change,
+                    code: code.map(PathBuf::from),
+                    connectors: {
+                        let handed = asked.connectors.as_slice().iter();
+                        handed.map(|one| one.name.as_str().to_owned()).collect()
+                    },
+                }),
                 _ => None,
             },
         })

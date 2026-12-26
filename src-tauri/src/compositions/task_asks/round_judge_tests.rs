@@ -20,7 +20,10 @@ struct Round {
 
 impl Round {
     fn that_may_change(what: &str) -> Self {
-        let desk = PanelDesk::new();
+        Self::in_the(PanelDesk::new(), what)
+    }
+
+    fn in_the(desk: PanelDesk, what: &str) -> Self {
         for folder in ["sources", "wiki/answers", "notes"] {
             fs::create_dir_all(desk.vault().join(folder)).unwrap();
         }
@@ -29,6 +32,8 @@ impl Round {
         let mut asked = desk.new_talk();
         asked["run"] = json!({ "kind": "of-a-round", "mayChange": what });
         asked["atlasServer"] = json!({ "kind": "the-folder", "sourceRoot": null });
+        asked["connectors"] = json!([{ "name": "Issue Tracker",
+            "reached": { "kind": "by-command", "command": "tracker", "args": [], "env": [] } }]);
         let told = desk.opens(&asked).unwrap();
         let atlas_server = told["atlasServer"].as_str().unwrap().to_owned();
         Self { desk, atlas_server }
@@ -36,10 +41,19 @@ impl Round {
 
     /// No call of a round is a question, so each one is let go or refused.
     fn goes(&self, call: Value) -> bool {
+        self.told(call).0
+    }
+
+    /// Whether it goes, and what the agent is told where it does not.
+    fn told(&self, call: Value) -> (bool, String) {
         let answer = self.desk.answered(0, call).unwrap();
         let decided = &answer["hookSpecificOutput"]["permissionDecision"];
         assert!(decided == "allow" || decided == "deny", "{decided}");
-        decided == "allow"
+        let why = &answer["hookSpecificOutput"]["permissionDecisionReason"];
+        (
+            decided == "allow",
+            why.as_str().unwrap_or_default().to_owned(),
+        )
     }
 
     fn writes(&self, file: &str, text: &str) -> bool {
@@ -120,12 +134,34 @@ fn a_link_carries_no_write_to_a_place_it_was_not_judged_for() {
     assert!(!round.writes("notes/link.md", PAGE));
 }
 
+const COPY: &str = "---\nsource_url: https://service.example/1\n---\n\n# One\n";
+
 #[test]
-fn only_a_round_of_a_service_writes_what_a_connector_brought() {
+fn a_round_of_a_service_writes_over_what_a_service_wrote_and_nothing_else() {
     let round = Round::that_may_change("pages-and-sources");
-    assert!(round.writes("sources/new.md", "From a connector"));
+    let sources = round.desk.vault().join("sources");
+    fs::create_dir_all(sources.join("team")).unwrap();
+    fs::write(sources.join("copy.md"), COPY).unwrap();
+    fs::write(sources.join("own.md"), "Mine. source_url: none\n").unwrap();
+    assert!(round.writes("sources/new.md", COPY));
+    assert!(round.writes("sources/team/new.md", COPY));
+    assert!(round.writes("sources/copy.md", "Another version"));
     assert!(round.writes("wiki/new.md", PAGE));
-    assert!(!round.writes("notes/a.md", "text"));
+    for place in [
+        "notes/a.md",
+        "sources/own.md",
+        "sources/plan.pdf",
+        "sources/new.txt",
+        "sources/run.sh",
+        "sources/.hidden.md",
+        "sources/.claude/a.md",
+        "sources/CLAUDE.md",
+        "sources/team/agents.md",
+        "sources/team/Claude.local.md",
+        "sources/GEMINI.md",
+    ] {
+        assert!(!round.writes(place, COPY), "{place}");
+    }
 }
 
 #[test]
@@ -145,6 +181,11 @@ fn a_round_reads_its_own_folder_and_runs_nothing() {
         ("Grep", json!({ "pattern": "/a|b/" })),
         ("Glob", json!({ "pattern": "wiki/**/*.md" })),
         ("TodoWrite", json!({ "todos": [] })),
+        (
+            "NotebookRead",
+            json!({ "notebook_path": vault.join("notes/a.ipynb") }),
+        ),
+        ("Agent", json!({ "description": "a", "prompt": "b" })),
     ] {
         assert!(round.goes(calls(tool, &input)), "{tool}");
     }
@@ -158,6 +199,19 @@ fn a_round_reads_its_own_folder_and_runs_nothing() {
         ("Grep", json!({ "pattern": "a", "path": vault.join("..") })),
         ("Glob", json!({ "pattern": "/etc/*" })),
         ("Glob", json!({ "pattern": "../**" })),
+        ("NotebookRead", json!({ "notebook_path": "/etc/a.ipynb" })),
+        (
+            "Read",
+            json!({ "file_path": vault.join("notes/.git/config") }),
+        ),
+        (
+            "Grep",
+            json!({ "pattern": "a", "path": vault.join(".Git") }),
+        ),
+        ("Grep", json!({ "pattern": "a", "glob": ".git/**" })),
+        ("Glob", json!({ "pattern": "{.git,wiki}/config" })),
+        ("Agent", json!({ "prompt": "b", "isolation": "worktree" })),
+        ("Task", json!({ "prompt": "b", "subagent_type": "mine" })),
         ("WebFetch", json!({ "url": "http://localhost" })),
         ("AskUserQuestion", json!({ "questions": [] })),
         ("Bash", json!({ "command": "ls" })),
@@ -169,12 +223,43 @@ fn a_round_reads_its_own_folder_and_runs_nothing() {
 }
 
 #[test]
-fn a_round_reads_the_map_and_calls_only_the_connectors_it_was_handed() {
-    let round = Round::that_may_change("pages");
+fn a_round_reads_the_code_its_map_is_bound_to_wherever_it_stands() {
+    let desk = PanelDesk::new();
+    let vault = desk.vault();
+    let code = vault.with_file_name("other");
+    let id = project_source::source_digest(&[b"folder", code.to_str().unwrap().as_bytes()]);
+    let bound = json!({ "projectSlug": "project", "sourceId": id, "rootPath": code, "kind": "folder",
+        "boundAt": "2026-12-26",
+        "receipt": { "projectSlug": "project", "sourceId": id, "sourceKind": "folder" } });
+    fs::create_dir_all(vault.join(".ontology-atlas")).unwrap();
+    fs::write(
+        vault.join(".ontology-atlas/project-sources.json"),
+        json!({ "contractVersion": 1, "bindings": [bound] }).to_string(),
+    )
+    .unwrap();
+    let round = Round::in_the(desk, "nothing");
+    let reads = |file| round.goes(calls("Read", &json!({ "file_path": file })));
+    assert!(reads(code.join("src/a.rs")));
+    assert!(!reads(code.join(".git/config")));
+    assert!(!reads(code.with_file_name("home").join("a")));
+    let seen = round.desk.seen(0);
+    let atlas = &seen["servers"]["mcpServers"][&round.atlas_server];
+    assert_eq!(atlas["env"]["OATLAS_REPO_ROOT"], json!(code));
+    assert_eq!(seen["env"]["CLAUDE_CODE_DISABLE_ATTACHMENTS"], "1");
+}
+
+#[test]
+fn a_round_reads_the_map_and_only_reads_from_the_connectors_it_was_handed() {
+    let round = Round::that_may_change("pages-and-sources");
     let atlas = round.atlas_server.clone();
     assert!(round.goes(of_server(&atlas, "list_concepts", "dynamic")));
     assert!(!round.goes(of_server(&atlas, "add_concept", "dynamic")));
     assert!(!round.goes(of_server(&atlas, "list_concepts", "user")));
-    assert!(round.goes(of_server("tracker", "search", "dynamic")));
-    assert!(!round.goes(of_server("tracker", "search", "user")));
+    assert!(round.goes(of_server("Issue_Tracker", "search", "dynamic")));
+    assert!(!round.goes(of_server("Issue_Tracker", "search", "user")));
+    assert!(!round.goes(of_server("another", "search", "dynamic")));
+    for changes in ["delete_issue", "send_message", "get_or_create", "issue"] {
+        let (goes, why) = round.told(of_server("Issue_Tracker", changes, "dynamic"));
+        assert!(!goes && why.contains("only reads"), "{changes}: {why}");
+    }
 }

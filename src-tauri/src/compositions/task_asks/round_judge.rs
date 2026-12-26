@@ -3,18 +3,19 @@
 use std::path::{Path, PathBuf};
 
 use agent_talk::WhyHeldBack;
-use confined_files::{is_within, segments_below, where_it_leads};
-use serde_json::Value;
+use confined_files::{names_agent_instructions, segments_below, where_it_leads};
+use serde_json::{Map, Value};
 use terminal_host::{CallToJudge, Goes};
 use turn_judge::{CallDoes, ServerFrom, TalkCall, TalkRuling, path_arguments};
 
 use crate::claude_calls::{text_after, written_file};
-use crate::library::page_write_judgement::a_round_may_leave;
+use crate::library::page_write_judgement::{a_round_may_leave, is_from_a_service};
 use crate::turn_keeper::{TextThere, text_there};
 
 use super::operations::RoundChanges;
+use super::service_tool::{name_at_its_server, says_that_it_only_reads};
 
-const OF_A_SERVER: &str = "mcp__";
+pub(super) const OF_A_SERVER: &str = "mcp__";
 /// They look at nothing in the folder: at the web, at what the person would say, or at a server's own files.
 const READS_OF_ANOTHER_PLACE: [&str; 7] = [
     "WebFetch",
@@ -26,17 +27,38 @@ const READS_OF_ANOTHER_PLACE: [&str; 7] = [
     "ReadMcpResourceTool",
 ];
 
+const HELPERS: [&str; 2] = ["Agent", "Task"];
+/// Any other may put it in a folder of its own, or make it one that a file of the folder describes.
+const OF_A_PLAIN_HELPER: [&str; 3] = ["description", "prompt", "model"];
+
+fn is_a_plain_helper(input: &Map<String, Value>) -> bool {
+    input
+        .keys()
+        .all(|name| OF_A_PLAIN_HELPER.contains(&name.as_str()))
+}
+
+fn is_gits_own(part: &str) -> bool {
+    part.eq_ignore_ascii_case(".git")
+}
+
+/// Whether a pattern of file names finds none above the folder it is looked for in, and none that is hidden.
+fn stays_below(pattern: &str) -> bool {
+    let parts = pattern.split(['/', '\\', ',']);
+    let mut parts = parts.map(|part| part.trim_start_matches(['{', '!']));
+    !pattern.starts_with(['/', '~', '\\'])
+        && parts.all(|part| part == "." || !part.starts_with(['.', '[', '?', '/']))
+}
+
 pub(super) struct RoundRules {
-    vault: String,
-    may_change: RoundChanges,
+    pub(super) vault: String,
+    pub(super) may_change: RoundChanges,
+    /// The folder of the code that the map is of.
+    pub(super) code: Option<PathBuf>,
+    /// As the person calls them.
+    pub(super) connectors: Vec<String>,
 }
 
 impl RoundRules {
-    pub(super) fn of(vault: &str, may_change: RoundChanges) -> Self {
-        let vault = vault.to_owned();
-        Self { vault, may_change }
-    }
-
     /// `ruling`: what is let go of Atlas's own tools. `lands`: where the file is that the call writes.
     pub(super) fn goes(
         &self,
@@ -49,9 +71,16 @@ impl RoundRules {
             TalkRuling::HeldBack(why) => return Goes::No(why),
             TalkRuling::Goes => of_it.does() == CallDoes::Reads,
             TalkRuling::Asks => false,
-            TalkRuling::LeftToTheAgent if call.tool.starts_with(OF_A_SERVER) => {
-                of_it.server_from == ServerFrom::TheRun
+            TalkRuling::LeftToTheAgent
+                if call.tool.starts_with(OF_A_SERVER)
+                    && of_it.server_from == ServerFrom::TheRun =>
+            {
+                if !self.reads_a_service(call) {
+                    return Goes::No(WhyHeldBack::NotARead);
+                }
+                true
             }
+            TalkRuling::LeftToTheAgent if call.tool.starts_with(OF_A_SERVER) => false,
             TalkRuling::LeftToTheAgent => match of_it.does() {
                 CallDoes::Reads => self.reads_the_folder(call),
                 CallDoes::Writes => lands.is_some_and(|lands| self.may_leave(call, lands)),
@@ -73,22 +102,41 @@ impl RoundRules {
         let Some(vault) = self.folder() else {
             return false;
         };
-        if READS_OF_ANOTHER_PLACE.contains(&call.tool) {
+        if READS_OF_ANOTHER_PLACE.contains(&call.tool)
+            || (HELPERS.contains(&call.tool) && !is_a_plain_helper(call.input))
+        {
             return false;
         }
         let from = call.folder.map_or(vault.as_path(), Path::new);
-        let is_below = |named: &str| {
+        let code = self.code.as_deref().and_then(where_it_leads);
+        let roots = [Some(&vault), code.as_ref()];
+        let is_read = |named: &str| {
             let lands = where_it_leads(&from.join(named));
-            !named.starts_with('~') && lands.is_some_and(|lands| is_within(&vault, &lands))
+            let below = |lands: &Path| {
+                let mut roots = roots.into_iter().flatten();
+                roots.find_map(|root| segments_below(root, lands))
+            };
+            let below = lands.as_deref().and_then(below);
+            !named.starts_with('~')
+                && below.is_some_and(|parts| !parts.iter().any(|part| is_gits_own(part)))
         };
-        let pattern = call.input.get("pattern").and_then(Value::as_str);
-        let stays = |pattern: &str| {
-            let names = pattern.split(['/', '\\', '{', ',']);
-            !pattern.starts_with(['/', '~', '\\']) && !names.into_iter().any(|name| name == "..")
-        };
-        is_below(".")
-            && path_arguments(call.input).all(|path| path.as_str().is_some_and(is_below))
-            && (call.tool != "Glob" || pattern.is_some_and(stays))
+        let notebook = call.input.get("notebook_path");
+        let mut paths = path_arguments(call.input).chain(notebook);
+        let pattern = |name: &str| call.input.get(name).map(Value::as_str);
+        let of_names = [
+            pattern("glob"),
+            (call.tool == "Glob").then(|| pattern("pattern").flatten()),
+        ];
+        is_read(".")
+            && paths.all(|path| path.as_str().is_some_and(is_read))
+            && of_names
+                .into_iter()
+                .flatten()
+                .all(|pattern| pattern.is_some_and(stays_below))
+    }
+
+    fn reads_a_service(&self, call: &CallToJudge<'_>) -> bool {
+        name_at_its_server(call.tool, &self.connectors).is_some_and(says_that_it_only_reads)
     }
 
     fn may_leave(&self, call: &CallToJudge<'_>, lands: &Path) -> bool {
@@ -116,8 +164,29 @@ impl RoundRules {
             Some("wiki") => {
                 self.may_change != RoundChanges::Nothing && self.fits(call, &place.join("/"))
             }
-            Some("sources") => self.may_change == RoundChanges::PagesAndSources && place.len() > 1,
+            Some("sources") => {
+                self.may_change == RoundChanges::PagesAndSources && self.is_a_copy(&place)
+            }
             _ => false,
+        }
+    }
+
+    /// Whether a service's document may stand there: over an earlier copy of one, or where nothing stands. Of
+    /// anything else that was there before, nothing would be left.
+    fn is_a_copy(&self, place: &[String]) -> bool {
+        let Some(stem) = place.last().and_then(|file| file.strip_suffix(".md")) else {
+            return false;
+        };
+        if place.len() < 2
+            || place.iter().any(|part| part.starts_with('.'))
+            || names_agent_instructions(stem)
+        {
+            return false;
+        }
+        match text_there(Path::new(&self.vault), &place.join("/")) {
+            TextThere::NotRead => false,
+            TextThere::NoFile => true,
+            TextThere::Text(now) => is_from_a_service(&now),
         }
     }
 

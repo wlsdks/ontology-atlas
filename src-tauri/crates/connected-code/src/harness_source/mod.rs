@@ -62,6 +62,40 @@ pub fn authorized_source_root(vault_path: &str, project_slug: &str) -> Result<Pa
         .map(granted_vault::GrantedSource::into_path)
 }
 
+/// The code folder of the vault's one project binding, after every check a Harness read relies
+/// on (`authorized_source_root`); none when it binds more than one. Before any binding (a first map
+/// is still being drawn) it is the granted project a `<project>/atlas` vault sits in.
+pub fn connected_code_folder(vault_root: &Path) -> Option<PathBuf> {
+    let vault = granted_vault::GrantedVault::named(&vault_root.to_string_lossy()).ok()?;
+    let projects = bound_projects(&vault);
+    match projects.as_slice() {
+        [] => granted_vault::project_root(&vault),
+        [project] => authorized_source_root(&vault.to_string_lossy(), project).ok(),
+        _ => None,
+    }
+}
+
+/// The distinct project slugs `.ontology-atlas/project-sources.json` binds; empty when it is absent
+/// or unreadable.
+fn bound_projects(vault: &granted_vault::GrantedVault) -> Vec<String> {
+    let Ok(text) = vault.read_text(Path::new(CONNECTIONS_RECORD)) else {
+        return Vec::new();
+    };
+    let Ok(data) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return Vec::new();
+    };
+    let mut projects: Vec<String> = data
+        .get("bindings")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|binding| Some(binding.get("projectSlug")?.as_str()?.to_string()))
+        .collect();
+    projects.sort_unstable();
+    projects.dedup();
+    projects
+}
+
 const CONNECTIONS_RECORD: &str = ".ontology-atlas/project-sources.json";
 
 /// The project the person opened around a map that has recorded no connection yet, as
