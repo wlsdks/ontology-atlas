@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ANALYSIS_FINDINGS_INSTRUCTION } from '@/features/acp-session';
-
-import { isRecordedReviewRequest } from './review-result';
+import { feature } from './feature';
 
 const DIGEST = `sha256:${'a'.repeat(64)}`;
 const CONCEPT_UID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -16,15 +14,12 @@ const investigationPacket = {
 };
 const fenced = (packet: unknown) => `\`\`\`atlas-investigation\n${JSON.stringify(packet, null, 2)}\n\`\`\``;
 
-describe('which requests the app records as a review', () => {
-  it('records a review that asks for the findings block', () => {
-    expect(isRecordedReviewRequest(`Review the meaning.\n${ANALYSIS_FINDINGS_INSTRUCTION}`)).toBe(true);
-  });
-  it('records a prepared code-check investigation sent under its lead sentence', () => {
-    expect(isRecordedReviewRequest(`Look into this question.\n\n${fenced(investigationPacket)}`)).toBe(true);
+describe('which requests keep their answer', () => {
+  it('knows a prepared code-check investigation sent under its lead sentence', () => {
+    expect(feature.map!.keepsAnswerTo!(`Look into this question.\n\n${fenced(investigationPacket)}`)).toBe(true);
   });
   it('leaves an ordinary question and a broken investigation packet in the conversation', () => {
-    expect(isRecordedReviewRequest('What does the refund capability own?')).toBe(false);
-    expect(isRecordedReviewRequest(fenced({ ...investigationPacket, contract: 'other' }))).toBe(false);
+    expect(feature.map!.keepsAnswerTo!('What does the refund capability own?')).toBe(false);
+    expect(feature.map!.keepsAnswerTo!(fenced({ ...investigationPacket, contract: 'other' }))).toBe(false);
   });
 });

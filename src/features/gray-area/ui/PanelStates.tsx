@@ -3,7 +3,7 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaSnapshot } from '../model/tauri-gray-area';
 import { NEWER_GRANTS } from '@/shared/lib/vault-folder/newer-grants';
 import { Button } from '@/shared/ui';
 

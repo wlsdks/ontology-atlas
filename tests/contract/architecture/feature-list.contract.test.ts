@@ -102,7 +102,7 @@ function named(folder: string, id: string): Named {
 function namedOutside(texts: ReadonlyMap<string, string>, { folder, id, hasShell, operations }: Named): string[] {
   const snake = folder.replaceAll('-', '_');
   const names = new RegExp([`\\bfeatures/(?:${folder}|${snake})\\b(?!-)`, `\\bfeatures::${snake}\\b`, `\\batlas\\.feature\\.${id}\\b`, ...operations.map((name) => `(['"\`])${name}\\b`)].join('|'));
-  const own = [`${FEATURES}/${folder}/`, `${RUST}/${snake}/`, `${RUST}/${snake}.rs`];
+  const own = [`${FEATURES}/${folder}/`, `${RUST}/${snake}/`, `${RUST}/${snake}.rs`, `tests/e2e/${folder}/`];
   const files = [...texts].filter(([file, text]) => ![...own, ...MAY_NAME_A_FEATURE].some((place) => file.startsWith(place)) && names.test(text));
   const isScreen = ([file, text]: [string, string]) => /^src\/(?:views|widgets)\//.test(file) && text.includes('<FeaturePart') && !names.test(text.replace(new RegExp(`from (['"])@/features/${folder}\\1`), ''));
   return (!hasShell && files.length === 1 && isScreen(files[0]!) ? [] : files).map(([file]) => file);
@@ -128,7 +128,9 @@ describe('a feature that can leave whole', () => {
       expect(namedOutside(new Map([[DESK, text]]), lamp), text).toEqual([DESK]);
     }
     expect(namedOutside(new Map([[DESK, "'@/features/planted-lamp-shade' atlas.feature.plantedLampShade.on 'lamp_flashes'"]]), lamp)).toEqual([]);
-    expect(namedOutside(new Map([[`${FEATURES}/planted-lamp/ui/Lamp.tsx`, "'atlas.feature.plantedLamp.on'"]]), lamp)).toEqual([]);
+    for (const own of [`${FEATURES}/planted-lamp/ui/Lamp.tsx`, 'tests/e2e/planted-lamp/lamp.spec.ts']) {
+      expect(namedOutside(new Map([[own, "'atlas.feature.plantedLamp.on'"]]), lamp)).toEqual([]);
+    }
   });
 
   it('is drawn by one screen, in a part that holds what it throws, and by none when it has a shell', () => {

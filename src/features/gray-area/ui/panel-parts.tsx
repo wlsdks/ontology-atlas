@@ -4,7 +4,7 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
 import { cn } from '@/shared/lib/cn';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaSnapshot } from '../model/tauri-gray-area';
 import { controlClass } from '@/shared/ui';
 import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 

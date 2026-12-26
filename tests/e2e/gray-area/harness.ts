@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/features/gray-area/model/tauri-gray-area';
 import { serveProjectSource } from '../../../scripts/design/look/project-source-program.mjs';
 import { recordFakes } from '../../helpers/record-fakes';
 import { fakeOperations } from '../fake-operations';

@@ -5,8 +5,8 @@ import { bridge, replyTo, waitFor } from '@/tests/helpers/acp-chat-panel-harness
 import { AcpChatPanel } from '@/widgets/acp-chat-panel/ui/AcpChatPanel';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel/ui/AcpChatPanelKeeper';
 
-import { askedQuestions } from './asked-questions';
-import { useGrayAreaAsk } from './use-gray-area-ask';
+import { askedQuestions } from './panel-questions';
+import { usePanelQuestion } from './use-panel-question';
 
 vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
   const isScreenOnShow = () => true;
@@ -17,12 +17,12 @@ const REQUEST = { text: 'question', nonce: 5, scopeKey: 'k', investigation: { ru
 const MANUAL = { currentModeId: 'default', availableModes: [{ id: 'default', name: 'Manual', _meta: { kind: 'standard' } }] };
 
 function Host() {
-  const ask = useGrayAreaAsk('/vault', () => {});
+  const ask = usePanelQuestion('/vault', () => {});
   return <>
     <output>{ask.run ? `${ask.run.state}, ${ask.run.onStop ? 'Stop' : 'no Stop'}` : 'none'}</output>
     <AcpChatPanelKeeper />
     <AcpChatPanel
-      keepKey="map-check:/vault" kept parksTurns="chosen" runtimeId="claude-acp" runtimeLabel="C" vaultRoot="/vault"
+      keepKey="map-question:/vault" kept parksTurns="chosen" runtimeId="claude-acp" runtimeLabel="C" vaultRoot="/vault"
       mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} openingRequest={ask.nonce === null ? null : REQUEST} requestScopeKey="k"
       onOpeningRequestRejected={ask.refuse} {...ask.reports!}
     />
@@ -33,7 +33,7 @@ const asked = (method: string) => bridge.sent.filter((message) => message.method
 
 it('follows a question whose agent needed a second start', async () => {
   render(<Host />);
-  act(() => askedQuestions.ask({ nonce: 5, vaultPath: '/vault', text: 'question', snapshot: {} as never, projectUid: 'p' }, 'finding'));
+  act(() => askedQuestions.ask({ nonce: 5, vaultPath: '/vault', text: 'question', sourceRoot: '/code', label: 'Refund', record: null }, { feature: 'lamp', about: 'finding' }));
   await waitFor(() => expect(asked('initialize')).toHaveLength(1));
   act(() => bridge.exit?.(1));
   await waitFor(() => expect(asked('initialize')).toHaveLength(2));

@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { shippedRust, withoutComments } from '../../helpers/shipped-rust';
+import { shippedRust, withoutComments } from '@/tests/helpers/shipped-rust';
 
 /**
  * Every code the native check can stop with has its own sentence, and no sentence outlives its code.

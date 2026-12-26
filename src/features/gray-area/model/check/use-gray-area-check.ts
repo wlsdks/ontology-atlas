@@ -9,7 +9,7 @@ import {
   readGrayAreaEvidence,
   type GrayAreaScopePreview,
   type GrayAreaSnapshot,
-} from '@/shared/lib/project-source/tauri-gray-area';
+} from '../tauri-gray-area';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 

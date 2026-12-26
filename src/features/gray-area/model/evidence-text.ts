@@ -1,4 +1,4 @@
-import type { GrayAreaSnapshot, GrayAreaWitness } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaSnapshot, GrayAreaWitness } from './tauri-gray-area';
 
 const DATES = {
   compared: 'yes',

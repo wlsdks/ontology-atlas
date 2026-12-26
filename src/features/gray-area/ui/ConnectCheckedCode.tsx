@@ -1,6 +1,6 @@
 import type { VaultDoc } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode } from '@/entities/knowledge-graph';
-import { ConnectCode } from '@/features/gray-area';
+import { ConnectCode } from './ConnectCode';
 import { useConnectFolder } from '@/shared/lib/project-source/use-connect-folder';
 import { useTranslations } from 'use-intl';
 

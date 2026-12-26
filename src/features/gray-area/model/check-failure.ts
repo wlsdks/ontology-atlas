@@ -1,4 +1,4 @@
-import type { GrayAreaLeftOut } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaLeftOut } from './tauri-gray-area';
 
 /** Every reason the native check stops for, and the sentence that says it. */
 const FAILURE_OF = {

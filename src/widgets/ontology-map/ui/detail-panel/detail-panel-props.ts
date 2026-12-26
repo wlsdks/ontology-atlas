@@ -1,3 +1,4 @@
+import type { MapFeatureAction } from "@/shared/lib/features/map-seat";
 import type { ConceptCodeLink } from "@/shared/lib/project-source/concept-code-link";
 import type { RefObject } from "react";
 import type { ProjectSourceView, ProposalConfidence } from "@/shared/lib/project-source/project-source-protocol";
@@ -153,7 +154,8 @@ export interface OntologyMapDetailPanelProps {
    * clicked, so two entry points cannot diverge. Without a bridge (web) it is not injected and handoff copy becomes the primary action.
    */
   onAskAgent?: () => void;
-  discoveryAction?: { label: string; onOpen: () => void };
+  /** What the listed features offer on this concept, as rows of the More menu. */
+  featureActions?: readonly MapFeatureAction[];
   /**
    * The concept's code in the app: the file its document names and how many line ranges it cites.
    * Absent where no code reader exists (web) or the document names no code.

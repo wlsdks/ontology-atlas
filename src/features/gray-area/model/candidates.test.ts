@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaSnapshot } from './tauri-gray-area';
 import { buildGrayAreaCandidates, dependentsOf, findingKey, joinedTo } from './candidates';
 import { buildGrayAreaInvestigation } from './investigation';
 

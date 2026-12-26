@@ -1,27 +1,24 @@
-import type { RecordedAnalysis } from '@/shared/contract/vault';
-import type { GrayAreaRun } from '@/features/gray-area';
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { AnswerRecord, QuestionRun } from '@/shared/lib/features/map-seat';
 import type { AcpChatPanelProps } from '@/widgets/acp-chat-panel';
 
 /** What a question was asked about, which its conversation and its saved answer are read against. */
-export interface GrayAreaBasis {
+export interface QuestionBasis {
   nonce: number;
   vaultPath: string;
   text: string;
-  snapshot: GrayAreaSnapshot;
-  projectUid: string;
-  sourceRoot?: string;
-  label?: string;
-  /** The answer a request for the sentence to change rests on. */
-  answer?: RecordedAnalysis;
+  sourceRoot: string;
+  label: string;
+  record: AnswerRecord | null;
 }
 
 export interface AskedQuestion {
-  basis: GrayAreaBasis;
-  finding: string;
+  basis: QuestionBasis;
+  /** The feature whose panel asked. */
+  feature: string;
+  about: string;
   startedAt: number;
-  state: GrayAreaRun['state'];
-  /** False once the person closed the check: its conversation keeps the answer, the panel says nothing more of it. */
+  state: QuestionRun['state'];
+  /** False once the person closed the panel: its conversation keeps the answer, the panel says nothing more of it. */
   shown: boolean;
   work: Parameters<NonNullable<AcpChatPanelProps['onTurnWorkChange']>>[0];
   /** The agent has the question: only then does an agent that fails end it. */
@@ -41,7 +38,7 @@ const brokenFolders = new Set<string>();
 const STARTS = 2;
 
 /**
- * The last question each folder's check asked. It lives outside the map, because its turn goes on
+ * The last question each folder's panel asked. It lives outside the map, because its turn goes on
  * while the person is on another screen and reports there.
  */
 export const askedQuestions = {
@@ -50,8 +47,8 @@ export const askedQuestions = {
     return () => { listeners.delete(listener); };
   },
   read: (vaultPath: string | null): AskedQuestion | null => (vaultPath === null ? null : questions.get(vaultPath) ?? null),
-  ask(basis: GrayAreaBasis, finding: string) {
-    questions.set(basis.vaultPath, { basis, finding, startedAt: Date.now(), state: 'running', shown: true, work: null, began: false, failures: brokenFolders.has(basis.vaultPath) ? 1 : 0, stop: null });
+  ask(basis: QuestionBasis, { feature, about }: Pick<AskedQuestion, 'feature' | 'about'>) {
+    questions.set(basis.vaultPath, { basis, feature, about, startedAt: Date.now(), state: 'running', shown: true, work: null, began: false, failures: brokenFolders.has(basis.vaultPath) ? 1 : 0, stop: null });
     for (const listener of listeners) listener();
   },
   /** Changes the question while it runs; a later turn of the same conversation is not the question's. */
@@ -75,7 +72,7 @@ export const askedQuestions = {
     if (now.began) askedQuestions.change(vaultPath, { state: 'broken', stop: null });
     else askedQuestions.change(vaultPath, panelGone || failures >= STARTS ? { state: 'refused', stop: null } : { failures });
   },
-  /** The person closed the check. A question under way stays, and is there when they open it again. */
+  /** The person closed the panel. A question under way stays, and is there when they open it again. */
   putAway(vaultPath: string) {
     const now = questions.get(vaultPath);
     if (!now?.shown || now.state === 'running') return;

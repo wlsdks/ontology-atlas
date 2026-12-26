@@ -3,7 +3,7 @@ import { it as test, vi } from 'vitest';
 import { openAppDisk } from '../../../../tests/helpers/app-disk';
 import { readAnalyses, serializeAnalysisRecord, type AnalysisRun } from '@/entities/analysis-record';
 import type { InvestigationPacket } from './investigation-record';
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaSnapshot } from './tauri-gray-area';
 import { buildGrayAreaInvestigation } from './investigation';
 import { improvementRequest } from './investigation/improvement-request';
 import { parseInvestigationPacket, matchInvestigationRun, latestInvestigationMatch } from './investigation-record';
