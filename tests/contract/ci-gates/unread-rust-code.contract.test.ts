@@ -29,6 +29,8 @@ const FOR_TESTS: Record<string, string> = {
   'machine-calls: before_each_listing': 'a computer that changes from one listing to the next, for the tests of a stop',
   'machine-calls: starts_a_session': 'a process that leads a session of its own, in the scripted source other crates test with',
   'machine-calls: panic_once': 'a listing that panics, in the scripted source other crates test with',
+  'machine-calls: copies_its_parent': 'a process forked and not yet the program it will be, for the tests of a terminal\'s end',
+  'machine-calls: becomes_a_program': 'that same process once it has started its program, for the tests of a terminal\'s end',
   'machine-calls: runs_on': 'which terminal a scripted process runs on, for the tests of a terminal\'s end',
   'map-layout: decode_reply': 'the page decodes a reply in TypeScript; Rust tests read their own answer back with it',
   'map-layout: title_bounds': 'the unit layout tests measure overlaps with the box the layout keeps clear',

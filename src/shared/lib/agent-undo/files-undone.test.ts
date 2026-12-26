@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const tauri = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: () => true }));
 vi.mock('@tauri-apps/api/core', () => tauri);
 
-import { filesUndone, filesUndoneIn, toldOfFilesUndone } from './files-undone';
+import { undoneFiles } from './files-undone';
 import { undoAgentChanges, type UndoOutcome } from './tauri-agent-undo';
 
 const group = (id: string, path: string) => ({ id, turn: 1, undone: true, undoUnfinished: false, mayHoldOthers: false, files: [{ path, change: 'created' as const, heldBack: null }] });
@@ -15,18 +15,18 @@ const undoes = async (restored: string[]) => {
 
 beforeEach(() => {
   vi.stubGlobal('window', globalThis);
-  filesUndone.reset();
+  undoneFiles.reset();
 });
 
 it('names what this undo put back, not what an earlier one did', async () => {
   await undoes(['2']);
-  expect(filesUndoneIn('chat')).toEqual(['b.md']);
+  expect(undoneFiles.in('chat')).toEqual(['b.md']);
 });
 
 it('keeps a file that is undone after the message about another', async () => {
   await undoes(['1']);
-  const told = { conversationId: 'chat', files: filesUndoneIn('chat') };
+  const told = { conversationId: 'chat', files: undoneFiles.in('chat') };
   await undoes(['2']);
-  toldOfFilesUndone(told);
-  expect(filesUndoneIn('chat')).toEqual(['b.md']);
+  undoneFiles.toldOf(told);
+  expect(undoneFiles.in('chat')).toEqual(['b.md']);
 });

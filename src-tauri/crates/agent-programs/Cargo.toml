@@ -10,7 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "agent-setup"
-stands_on = ["name-match", "secret-text", "turn-judge", "wiki-pages"]
+stands_on = ["name-match", "turn-judge", "wiki-pages"]
 
 [lib]
 doctest = false

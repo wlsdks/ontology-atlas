@@ -4,7 +4,7 @@ import type { CannotTell, ChangedFile, HeldBack } from '@/shared/contract/agent-
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { codedFailure, failureDetailOf } from '@/shared/lib/failures/failure-code';
 
-import { filesPutBackBy, noteFilesUndone } from './files-undone';
+import { filesPutBackBy, undoneFiles } from './files-undone';
 
 export type { CannotTell as UndoCannotTell, HeldBack as UndoHeldBack, ShownText as UndoShownText } from '@/shared/contract/agent-undo';
 
@@ -134,7 +134,7 @@ export function readUndoChanges(rootPath: string, conversationId: string): Promi
 export function undoAgentChanges(rootPath: string, conversationId: string, groupId: string | null, unsaved: readonly string[]): Promise<UndoOutcome> {
   return withinAppWriteWindow(rootPath, async () => {
     const outcome = await ask<UndoOutcome>('agent_undo_undo', { rootPath, conversationId, groupId, unsaved });
-    noteFilesUndone({ conversationId, files: filesPutBackBy(outcome) });
+    undoneFiles.note({ conversationId, files: filesPutBackBy(outcome) });
     return outcome;
   });
 }

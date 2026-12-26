@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { filesUndoneIn, noteFilesUndone, toldOfFilesUndone } from '@/shared/lib/agent-undo';
+import { undoneFiles } from '@/shared/lib/agent-undo';
 import { authRepairOf, failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, isPlainStartFailure, readAcpTrouble, runningAnswerOf, runningResponder, slashQuery, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
 import { ANSWER_FIRST, isAnswerFirst, MessagesUnderWay } from '@/features/talk-box';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
@@ -582,15 +582,15 @@ export function AcpChatPanelBody({
   const submit = useCallback(() => {
     if (talk !== null && pending !== null && draft.trim() !== '') return setIsEnterRefused(true);
     if (holdsBeforeReturned || goingRequest || (sessionStatus === 'thinking' && (!queues || pending !== null))) return;
-    const files = sessionId === null ? [] : filesUndoneIn(sessionId);
+    const files = sessionId === null ? [] : undoneFiles.in(sessionId);
     const plan = planSubmit({ draft, status: sessionStatus === 'thinking' ? 'ready' : sessionStatus, connecting, mustWait, request: seatedRequest, selected: selectedConcept, undone: files.length > 0 ? t('filesUndone', filesInLine(files)) : null });
     if (!plan) return;
     const undone = plan.tellsUndone && sessionId !== null ? { conversationId: sessionId, files } : null;
     setDraft('');
     if (sessionStatus === 'thinking') {
-      if (undone) toldOfFilesUndone(undone);
+      if (undone) undoneFiles.toldOf(undone);
       void talk?.queue(plan.text).then((went) => {
-        if (!went && undone) noteFilesUndone(undone);
+        if (!went && undone) undoneFiles.note(undone);
         if (!went) setBox((now) => giveBack(now, plan.lead, seatedRequest));
       });
       return;
