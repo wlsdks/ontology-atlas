@@ -39,8 +39,9 @@ pnpm test:run -t "specific case"     # one test block
 pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test <spec>   # e2e as CI runs it
 ```
 
-No browser spec runs before merge; the suite runs on macOS at release. A rendered
+No browser spec runs before merge; the suite runs on Linux nightly and at release. A rendered
 change runs the specs `checks:changed` maps, locally, before its pull request.
+Press keys as `ControlOrMeta` or through `tests/e2e/system-keys.ts`, never `Meta`.
 
 Without `PLAYWRIGHT_STATIC=1` the config starts `pnpm dev`, which renders
 differently from the built folders. They serve on 3110 (the app) and 3111 (the

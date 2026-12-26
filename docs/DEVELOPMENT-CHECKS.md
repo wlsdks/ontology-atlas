@@ -413,11 +413,11 @@ once across command aliases; flags and lifecycle hooks keep their semantics.
 
 Merging waits for one context, `Required checks` in `checks.yml`, which passes
 only when the impact plan and every machine it asked for succeeded. No browser spec runs before merge. The browser suite (`e2e.yml`)
-runs after merge on `macos-15`: every night on main, on a release tag when
+runs after merge on Linux: every night on main, on a release tag when
 `pnpm desktop:release-run` dispatches it, and on any branch dispatched by hand.
 A whole run (a dispatch with an empty `plan_from`) is
-titled `Browser suite: whole run` and runs every journey spec on three shards,
-the static-export and web-surface specs on a fourth runner, and the quarantined
+titled `Browser suite: whole run` and runs every journey spec on four shards,
+the static-export and web-surface specs on a fifth runner, and the quarantined
 specs on one more that never turns the run red. The measurement specs (`tests/e2e/post-merge-specs.ts`: frames, motion,
 geometry, width and locale sweeps) stay out of a whole run; they run when
 `checks:changed` or a planned dispatch maps a change to them, and all of them in
@@ -426,8 +426,8 @@ about 11 more minutes per shard). On this computer the ones that sample time or
 frames (`TIMED_SPECS`) run one at a time, the others with the run's workers. Contrast audits are no drawing measurement and
 run in every whole run. A stable release publishes
 only over a green whole run on its own commit. The author proves screens before
-merge: `pnpm checks:changed` names the mapped specs, and they run locally on
-macOS, the system the suite runs on. To run the mapped specs plus the merge smoke set
+merge: `pnpm checks:changed` names the mapped specs, and they run locally, on
+a Mac most of the time, so a screen is seen on both systems. To run the mapped specs plus the merge smoke set
 (`scripts/ci/merge-smoke-specs.mjs`) in CI, dispatch
 `gh workflow run e2e.yml --ref <branch> -f plan_from=<main sha>`.
 
@@ -538,8 +538,8 @@ shows each lane's last time and the range of its recent passes from it.
 | Checks · Check impact plan | 60 s, plus a program build | estimated from the steps it joins: 16 s to start, 2 s to plan, 23 s to fetch two stored programs; a missing layout program took 148 s to build | a missing plan is RED; the programs the machines start |
 | Checks · Planned checks i/n | 480 s | not yet measured; the lanes ran apart until 2026-12-24 (gates 143 s, MCP 83 s, one third of the tests 183 s, each after 27-66 s of start-up) | the gates, the MCP boundary, every contract, the tests a change reaches, the measurements |
 | Checks · Required checks | 10 s | 3 s | the one context `main` requires: the plan and every machine it asked for `success` |
-| Browser surfaces (macOS) | 180 s | 159 s (run 45020130503, 2026-11-22: setup 46 s, static 27 s, web 49 s) | static-export-only behaviour, the unattended gateway; every whole run, so before a stable release |
-| Browser suite (macOS x3) | 960 s | 538, 559 and 822 s per shard, 15 min end to end (run 48949183428, 2026-12-12) | rendered journeys; dispatched before a stable release and by hand, never before merge |
+| Browser surfaces | 180 s | 50 s (run 51877677126, 2026-12-26) | static-export-only behaviour, the unattended gateway; every whole run, so before a stable release |
+| Browser suite (x4) | 960 s | 563 to 785 s per shard, 15 min end to end (run 51877677126, 2026-12-26) | rendered journeys; dispatched before a stable release and by hand, never before merge |
 | **Native Rust, wall clock** | — | 15-19 min before 2026-11-29 (macOS cut at its 15-minute limit; Windows 961-1,326 s in the train runs of 2026-11-29) | — |
 | Native · portable Rust crates on Linux | 360 s | measured 2026-12-18 and 19: 85 to 144 s in four runs | the crates whose answer is the same on every OS |
 | Native · check Rust formatting | 60 s | estimated; rustfmt took 5 s inside the macOS lint job after an 11 s checkout and a 10 s toolchain install | rustfmt, beside the Rust jobs |
