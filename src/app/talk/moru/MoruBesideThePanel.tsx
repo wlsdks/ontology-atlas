@@ -1,7 +1,7 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Moru, MoruFlightLayer, MoruSeated, moruShownPreference, moruSizeOf, moruSizePreference, panelMoveMs, placeInCorner, planFlight, requestIdOf, runFlight, seatedSize, seenRequest, useMoruSpot, useWindowSize, type MoruCorner, type MoruTalk, type RunningFlight } from '@/features/moru';
+import { Moru, MoruFlightLayer, MoruSeated, moruShownPreference, moruSizeOf, moruSizePreference, panelMoveMs, placeInCorner, planFlight, runFlight, seatedSize, useMoruSpot, useWindowSize, type MoruCorner, type MoruTalk, type RunningFlight } from '@/features/moru';
 import { PANEL_MOVE_MS } from '@/shared/config/agent/agent-panel';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -79,12 +79,6 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival
     }
   }, [isStanding, wasHidden]);
   useLayoutEffect(() => () => flightRef.current?.cancel(), []);
-
-  const askedKey = talk.request && requestIdOf(talk.request);
-  useEffect(() => {
-    // Seen in the panel, so it stands beside him folded once the panel hides.
-    if (isPanelOpen && askedKey !== null) seenRequest.mark(askedKey);
-  }, [askedKey, isPanelOpen]);
 
   const answer = (key: string, choice: 'allow_once' | 'reject_once') => {
     const response = chatWaits.respond(key, choice);

@@ -14,6 +14,7 @@ import { placeOfDrop, type MoruCorner } from '../model/kept-place';
 import { figureImages } from '../model/figure-clips';
 import { moruFirstHideSaid, moruRestMovesPreference, moruShownPreference, useKeptPlace, writeKeptPlace } from '../model/moru-preferences';
 import type { MoruTalk } from '../model/moru-talk';
+import { requestIdOf } from '../model/seen-request';
 import type { MoruSpot } from '../model/standing-spot';
 import { wordsPlace } from '../model/words-place';
 import { MoruFigure } from './MoruFigure';
@@ -162,7 +163,7 @@ export function Moru({ spot, corner, talk, justHidden, onOpenTalk, onSeeAll, onS
             onBlur={() => card.leave('focus')}
           >
             <MoruRequestCard
-              key={heldRequest.key}
+              key={requestIdOf(heldRequest)}
               request={heldRequest}
               onAnswer={(key, choice) => {
                 onAnswer(key, choice);

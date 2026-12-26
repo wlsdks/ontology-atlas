@@ -492,6 +492,7 @@ export function useTopologyAgentOrchestration({
     }
     agentDockTouchedRef.current = true;
     if (builtInAtWork) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the held request arrives from another screen, not from a press here
       openDockOn(false);
       return;
     }

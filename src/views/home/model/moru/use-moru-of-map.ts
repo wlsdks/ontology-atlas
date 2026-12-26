@@ -56,7 +56,7 @@ export function useMoruOfMap({ isPanelOpen, restoreKnown, vaultStatus, agentDock
     if (rightPanelTop === null) return undefined;
     const { style } = document.documentElement;
     style.setProperty(RIGHT_PANEL_TOP_VAR, `calc(${rightPanelTop}px / var(--topology-ui-scale-factor))`);
-    return () => style.removeProperty(RIGHT_PANEL_TOP_VAR);
+    return () => void style.removeProperty(RIGHT_PANEL_TOP_VAR);
   }, [rightPanelTop]);
 
   return {
