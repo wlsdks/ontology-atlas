@@ -10,6 +10,7 @@ use tempfile::TempDir;
 use turn_engine::{Answerable, LineBody, OpenAsk, Talk};
 
 use super::*;
+use crate::work_folder::WorkFolder;
 
 const PATIENCE: Duration = Duration::from_secs(20);
 const TURN: &str = "t1";
@@ -111,6 +112,8 @@ fn open(desk: &HookDesk, folder: &Path, talk: &Arc<Mutex<Talk>>) -> HookDoor {
         work: WorkFolder::of(Path::new("/work")),
         atlas_server: None,
         first_message: None,
+        begins: None,
+        lets_go: None,
     };
     let one = Arc::new(One(Arc::clone(talk)));
     desk.open(folder, of, one).unwrap()
@@ -600,6 +603,8 @@ fn a_fault_at_one_terminal_leaves_every_other_heard() {
         work: WorkFolder::of(Path::new("/work")),
         atlas_server: None,
         first_message: None,
+        begins: None,
+        lets_go: None,
     };
     let faulty = desk.hooks.open(beside.path(), of, Arc::new(Faults));
     let faulty = faulty.unwrap();
@@ -667,6 +672,8 @@ fn faulting(desk: &Desk, many: usize, faults: fn(&Said) -> bool) -> Faulting {
         work: WorkFolder::of(Path::new("/work")),
         atlas_server: None,
         first_message: None,
+        begins: None,
+        lets_go: None,
     };
     let talk = Arc::new(FaultsAt {
         talk: One(Arc::clone(&heard.talk)),
@@ -704,7 +711,7 @@ fn an_end_that_falls_together_with_a_fault_is_still_an_end() {
     let desk = Desk::new();
     let gone = |said: &Said| matches!(said, Said::Gone);
     let left = faulting(&desk, 1, gone);
-    left.door.agent_left();
+    left.door.agent_left(None);
     until("the end", || {
         left.heard.talk().view().stands == turn_engine::TalkStanding::Ended
     });

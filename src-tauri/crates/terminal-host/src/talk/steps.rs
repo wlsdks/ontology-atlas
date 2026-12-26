@@ -10,6 +10,15 @@ pub(super) struct OfRun {
     pub(super) folder: WorkFolder,
     /// The name Atlas's server has in this run alone. `None` where the run was handed none.
     pub(super) atlas_server: Option<String>,
+    /// Until it was heard of, or is known to have never begun.
+    pub(super) begins: Option<Begins>,
+}
+
+/// How a run was to begin whose opener is told where it never did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Begins {
+    Anew,
+    GoesOn,
 }
 
 impl OfRun {
@@ -163,6 +172,7 @@ mod tests {
             OfRun {
                 folder,
                 atlas_server,
+                begins: None,
             }
             .is_atlas(tool)
         };
@@ -186,6 +196,7 @@ mod tests {
         let run = OfRun {
             folder: WorkFolder::of(std::path::Path::new("/work")),
             atlas_server: None,
+            begins: None,
         };
         let edit = json!({
             "file_path": "/work/a", "old_string": "a", "new_string": "b", "replace_all": true

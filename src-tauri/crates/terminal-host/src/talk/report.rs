@@ -1,6 +1,7 @@
 //! One report of a hook as Claude Code writes it (2.1.358; <https://code.claude.com/docs/en/hooks>).
 //! What it holds beside these fields is not read.
 
+use agent_talk::SessionName;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -48,6 +49,14 @@ pub(super) enum Report {
 pub(super) struct Named {
     pub(super) mode: Option<String>,
     pub(super) model: Option<String>,
+    pub(super) session: Option<NamedSession>,
+}
+
+/// The conversation Claude Code reports of, by its own name for it.
+pub(super) struct NamedSession {
+    pub(super) name: SessionName,
+    /// Whether this very report shows that something was said in it, so that another run can go on with it.
+    pub(super) holds_words: bool,
 }
 
 impl Named {
@@ -56,16 +65,33 @@ impl Named {
         struct Beside {
             permission_mode: Option<Value>,
             model: Option<Value>,
+            session_id: Option<Value>,
+            hook_event_name: Option<Value>,
+            source: Option<Value>,
         }
         let beside: Option<Beside> = serde_json::from_slice(written).ok();
         let name = |value: Option<Value>| match value {
             Some(Value::String(name)) if name.len() <= LONGEST_NAME => Some(name),
             _ => None,
         };
-        beside.map_or_else(Self::default, |beside| Self {
+        let Some(beside) = beside else {
+            return Self::default();
+        };
+        let event = name(beside.hook_event_name);
+        let source = name(beside.source);
+        let holds_words = match event.as_deref() {
+            Some("UserPromptSubmit") => true,
+            Some("SessionStart") => {
+                matches!(source.as_deref(), Some("resume" | "fork" | "compact"))
+            }
+            _ => false,
+        };
+        let session = name(beside.session_id).and_then(|name| SessionName::read(&name));
+        Self {
             mode: name(beside.permission_mode),
             model: name(beside.model),
-        })
+            session: session.map(|name| NamedSession { name, holds_words }),
+        }
     }
 }
 

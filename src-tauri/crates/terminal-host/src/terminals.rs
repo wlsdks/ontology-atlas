@@ -20,6 +20,7 @@ use crate::environment::environment;
 use crate::flow::Life;
 use crate::hand_over::{HandedOver, clear_left};
 use crate::pseudo_terminal::{AtlasSide, Start, start};
+use crate::ruled_line::ruled_line;
 use crate::sending::{NotTyped, OwnMessage, Sent};
 use crate::talk::{Hand, HookDesk, HookDoor, Look, OfWhat};
 use crate::work_folder::WorkFolder;
@@ -75,6 +76,10 @@ struct Terminal {
 impl Terminal {
     /// Its program ended: the last figures are told, and what it was handed is removed.
     fn finish(&self) {
+        // Both may have come at once.
+        if self.has_ended_agent() {
+            self.agent_left();
+        }
         if let Some(handed_over) = &self.handed_over {
             handed_over.finish();
         }
@@ -95,7 +100,11 @@ impl Terminal {
     /// A Claude Code that was killed reports no end, and leaves its hook waiting.
     fn agent_left(&self) {
         if let Some(hooks) = self.hooks() {
-            hooks.agent_left();
+            let status = match self.carried.flow().agent() {
+                Some(Agent::Left(status)) => Some(status),
+                _ => None,
+            };
+            hooks.agent_left(status);
         }
     }
 
@@ -214,6 +223,8 @@ impl Terminals {
                         work: WorkFolder::of(&opening.folder),
                         atlas_server: None,
                         first_message: start.message().map(str::to_owned),
+                        begins: None,
+                        lets_go: None,
                     };
                     |folder: &Path| self.hook_desk()?.open(folder, of, talk)
                 }),
@@ -221,6 +232,17 @@ impl Terminals {
                 &account.home,
             )
             .ok(),
+            // Its rules stand in what it is handed, so without that it does not start.
+            Program::Ruled(ref run) => {
+                let of = OfWhat::ruled(&id, &opening.folder, run);
+                let hear = |folder: &Path| {
+                    let talk = opening.talk.ok_or(std::io::ErrorKind::NotFound)?;
+                    self.hook_desk()?.open(folder, of, talk)
+                };
+                let line = opening.status_line.as_ref();
+                let made = HandedOver::ruled(run, line, hear, &account.home);
+                Some(made.map_err(Refusal::NotStarted)?)
+            }
         };
         let (handed_over, of_the_line) = handed_over.unzip();
         let (kind, shell, line) = match opening.program {
@@ -233,6 +255,12 @@ impl Terminals {
                     handed_over.is_some(),
                     &marks,
                 )?;
+                environment.extend(told.variable);
+                environment.extend(of_the_line);
+                (Kind::Claude, told.shell, Some(told.line))
+            }
+            Program::Ruled(run) => {
+                let told = ruled_line(&account.shell, &run, &marks)?;
                 environment.extend(told.variable);
                 environment.extend(of_the_line);
                 (Kind::Claude, told.shell, Some(told.line))
@@ -362,6 +390,18 @@ impl Terminals {
     /// not list them, so none was signalled and some may run.
     pub fn end(&self, id: &str) -> Result<Option<usize>, Refusal> {
         Ok(end_these(&[self.find(id)?]))
+    }
+
+    /// Ends the terminal of a Claude Code that waits for a message, unless the person is at it: words of theirs
+    /// stand in its input line, or something is open there that an end would close. Says whether it ended it.
+    pub fn end_unless_in_use(&self, id: &str) -> Result<bool, Refusal> {
+        let terminal = self.find(id)?;
+        let is_in_use = !terminal.has_ended()
+            && matches!(terminal.hand().drawn().look(), Look::Words(_) | Look::Menu);
+        if !is_in_use {
+            end_these(&[terminal]);
+        }
+        Ok(!is_in_use)
     }
 
     /// Whether a program runs in a plain terminal beside the person's shell: in front, behind or

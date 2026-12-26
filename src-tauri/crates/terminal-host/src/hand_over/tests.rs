@@ -261,6 +261,8 @@ fn of_a_terminal() -> OfWhat {
         work: WorkFolder::of(Path::new("/work")),
         atlas_server: None,
         first_message: None,
+        begins: None,
+        lets_go: None,
     }
 }
 

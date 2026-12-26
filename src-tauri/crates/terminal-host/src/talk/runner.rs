@@ -2,7 +2,9 @@
 //! words, never at its start or end, so the time a report was made at says which turn it is of. Every
 //! report can be lost, and one can be heard after a later one.
 
+mod asks;
 mod own_words;
+mod sessions;
 mod stands;
 
 use std::collections::VecDeque;
@@ -10,18 +12,19 @@ use std::hash::{BuildHasher as _, RandomState};
 use std::sync::Arc;
 
 use agent_talk::{
-    AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, GivenArguments, Heard, HelperAgent, ItemKey,
-    LastWords, Part, PartPlace, RightToAnswer, RunsOn, Said, SaidAt, StepDetail, StepState,
-    WhyMissed, Written,
+    Earlier, Ended, FailedBy, Heard, ItemKey, LastWords, Part, PartPlace, RunsOn, Said, SaidAt,
+    StepDetail, StepState, WhyMissed, Written,
 };
 
-use serde_json::{Map, Value};
-
-use super::report::{By, Named, Report, Request, ToolCall};
-use super::request::AnswerForm;
-use super::steps::{OfRun, brief, returned, step};
+use super::report::{Named, Report, ToolCall};
+use super::steps::{OfRun, returned, step};
 use crate::tool_words::wanted;
+#[cfg(test)]
+pub(super) use asks::{ASKED_BYTES, JUDGED_BYTES};
+use asks::{OpenAsk, helper};
+pub(super) use asks::{Reply, Waits};
 use own_words::OwnWords;
+use sessions::Session;
 pub(super) use stands::Stands;
 
 /// A report is late by a turn or two at most.
@@ -30,29 +33,7 @@ const TURNS_KNOWN: usize = 8;
 const READ_AT_THE_END: usize = 64 * 1024;
 /// A helper's may never end. The oldest is forgotten first, and its question then names no step.
 const MOST_STEPS: usize = 256;
-/// Those that wait in the terminal among them. The oldest is taken for over first.
-const MOST_ASKS: usize = 64;
 const MOST_QUEUED: usize = 256;
-/// Of the arguments of one question, as whoever judges it gets them. A note is a tenth of it.
-const JUDGED_BYTES: usize = 256 * 1024;
-/// Of all questions that wait. One more is told without what it asks, and stands in the terminal.
-pub(super) const ASKED_BYTES: usize = 6 * 1024 * 1024;
-
-/// What the hook of a request was told to print, or that it prints nothing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Reply {
-    LetGo,
-    Refused,
-    NotTaken,
-}
-
-/// Where a request can be answered, by the way it came.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Waits {
-    ForUs,
-    InTheTerminal,
-}
-
 struct OwnTurn {
     key: ItemKey,
     began: SaidAt,
@@ -86,20 +67,11 @@ struct OpenStep {
     given: u64,
 }
 
-struct OpenAsk {
-    id: ItemKey,
-    agent: Option<String>,
-    tool: String,
-    step: Option<ItemKey>,
-    waits: Waits,
-    /// What is held of it, here and for whoever shows it.
-    bytes: usize,
-}
-
 pub(super) struct Runner {
     run: OfRun,
     /// When it last named what it runs with.
     named_at: Option<SaidAt>,
+    session: Session,
     /// The words it was started with, until they were heard.
     first_message: Option<String>,
     own_words: Option<OwnWords>,
@@ -124,6 +96,7 @@ impl Runner {
         Self {
             run,
             named_at: None,
+            session: Session::default(),
             first_message,
             own_words: None,
             stands: Stands::NotHeard,
@@ -185,7 +158,13 @@ impl Runner {
     }
 
     /// What a report names beside what it tells. One that comes late names what was so before.
-    pub(super) fn named(&mut self, at: SaidAt, Named { mode, model }: Named) {
+    pub(super) fn named(&mut self, at: SaidAt, named: Named) {
+        let Named {
+            mode,
+            model,
+            session,
+        } = named;
+        self.named_session(at, session);
         if (mode.is_some() || model.is_some()) && self.named_at <= Some(at) {
             self.named_at = Some(at);
             self.say(at, Said::RunsWith { mode, model });
@@ -193,6 +172,10 @@ impl Runner {
     }
 
     pub(super) fn hear(&mut self, at: SaidAt, report: Report) {
+        // A program that refuses to begin may still say that it ends.
+        if !matches!(report, Report::SessionEnd {}) {
+            self.run.begins = None;
+        }
         self.hear_what_it_says(at, report);
         if self.gone_at < Some(at) {
             self.stand();
@@ -273,106 +256,6 @@ impl Runner {
         }
     }
 
-    /// None for a form nobody here can answer. The person is asked all the same, in the terminal.
-    pub(super) fn ask(
-        &mut self,
-        at: SaidAt,
-        id: ItemKey,
-        request: Request,
-        waits: Waits,
-    ) -> Option<AnswerForm> {
-        let Request {
-            tool_name: tool,
-            tool_input: input,
-            cwd,
-            by,
-        } = request;
-        if by.agent_id.is_none() {
-            self.works(at);
-            self.stand();
-        }
-        let Some(what) = wanted(&tool, &input, &self.run.folder) else {
-            self.say(at, Said::AsksElsewhere);
-            return None;
-        };
-        let agent = by.agent_id.as_deref();
-        let of = self.step_asked_for(&tool, self.hashes.hash_one(&input), agent);
-        // Its step may have ended while this was on its way.
-        let may_be_over = of.is_none() && agent.is_none() && self.step_ended > Some(at);
-        let waits = if may_be_over {
-            Waits::InTheTerminal
-        } else {
-            waits
-        };
-        let what = Arc::new(what);
-        let arguments = arguments(&input);
-        let brief = brief(&what, || step(&tool, &input, &self.run, None));
-        let form = AnswerForm::of(input, Arc::clone(&what));
-        let copies = if form.input.is_empty() { 1 } else { 2 };
-        let bytes = copies * what.bytes() + brief.bytes() + arguments.json.len();
-        if self.asks.iter().map(|open| open.bytes).sum::<usize>() + bytes > ASKED_BYTES {
-            self.say(at, Said::AsksElsewhere);
-            return None;
-        }
-        let ask = Ask {
-            answered: match waits {
-                Waits::ForUs => AnsweredAt::Here(RightToAnswer::of(id.clone())),
-                Waits::InTheTerminal => AnsweredAt::Elsewhere(id.clone()),
-            },
-            step: of.clone(),
-            helper: helper(&by),
-            elsewhere: cwd.filter(|folder| !self.run.folder.holds(folder)),
-            is_atlas: self.run.is_atlas(&tool),
-            tool: tool.clone(),
-            arguments: Arc::new(arguments),
-            brief,
-            what,
-        };
-        if self.asks.len() == MOST_ASKS {
-            let oldest = self.asks.first().map(|open| open.id.clone());
-            self.asks_over(at, |open| Some(&open.id) == oldest.as_ref());
-        }
-        self.asks.push(OpenAsk {
-            id,
-            agent: by.agent_id,
-            tool,
-            step: of,
-            waits,
-            bytes,
-        });
-        self.say(at, Said::Asks(ask));
-        (waits == Waits::ForUs).then_some(form)
-    }
-
-    /// The hook of `ask` ended.
-    pub(super) fn answered(&mut self, at: SaidAt, ask: &ItemKey, reply: Reply) {
-        let Some(place) = self.asks.iter().position(|open| open.id == *ask) else {
-            return;
-        };
-        let open = self.asks.remove(place);
-        let how = match reply {
-            Reply::LetGo | Reply::Refused => AskEnd::Answered,
-            Reply::NotTaken => AskEnd::Unknown,
-        };
-        self.ask_over(at, open.id, how);
-        if let Some(id) = open.step.filter(|_| reply == Reply::Refused) {
-            self.step_over(at, &id, StepState::Refused);
-        }
-    }
-
-    /// The person went on in the terminal, where these questions still stand.
-    pub(super) fn left_to_the_terminal(&mut self, at: SaidAt, asks: &[ItemKey]) {
-        self.asks_over(at, |open| asks.contains(&open.id));
-        if !asks.is_empty() {
-            self.say(at, Said::AsksElsewhere);
-        }
-    }
-
-    /// Claude Code took its hook back, as it was answered there.
-    pub(super) fn taken_back(&mut self, at: SaidAt, ask: &ItemKey) {
-        self.asks_over(at, |open| open.id == *ask);
-    }
-
     pub(super) fn gone(&mut self, at: SaidAt) {
         self.gone_at = Some(at);
         self.queued.clear();
@@ -383,32 +266,6 @@ impl Runner {
         }
         self.say(at, Said::Gone);
         self.stands = Stands::Gone;
-    }
-
-    fn ask_over(&mut self, at: SaidAt, ask: ItemKey, how: AskEnd) {
-        self.say(at, Said::AskOver { ask, how });
-    }
-
-    /// What was asked and is over, of which whoever hears of its turn needs no word.
-    fn withdraw(&mut self, is_over: impl Fn(&OpenAsk) -> bool) -> Vec<OpenAsk> {
-        let over: Vec<OpenAsk> = self.asks.extract_if(.., |open| is_over(open)).collect();
-        let waited = over.iter().filter(|open| open.waits == Waits::ForUs);
-        self.withdrawn.extend(waited.map(|open| open.id.clone()));
-        over
-    }
-
-    fn asks_over(&mut self, at: SaidAt, is_over: impl Fn(&OpenAsk) -> bool) {
-        for open in self.withdraw(is_over) {
-            self.ask_over(at, open.id, AskEnd::Elsewhere);
-        }
-    }
-
-    fn step_asked_for(&self, tool: &str, given: u64, agent: Option<&str>) -> Option<ItemKey> {
-        let mut same = self.steps.iter().filter(|step| {
-            step.tool == tool && step.given == given && step.agent.as_deref() == agent
-        });
-        let one = same.next()?;
-        same.next().is_none().then(|| one.id.clone())
     }
 
     fn step_over(&mut self, at: SaidAt, id: &ItemKey, state: StepState) {
@@ -683,30 +540,6 @@ impl Runner {
         self.say(at, step);
     }
 
-    /// Nothing tells that a question was answered in the terminal but what its agent does next: that its
-    /// step ended, or for a helper, whose turn has no end of its own, any step at all.
-    fn asks_answered_there(
-        &mut self,
-        at: SaidAt,
-        step: &ItemKey,
-        tool: &str,
-        agent: Option<&str>,
-        state: StepState,
-    ) {
-        self.asks_over(at, |open| {
-            let is_of_it = match (&open.step, open.waits) {
-                (Some(asked), _) => asked == step,
-                (None, Waits::InTheTerminal) => true,
-                (None, Waits::ForUs) => open.tool == tool,
-            };
-            let has_gone_on = match open.waits {
-                Waits::ForUs => is_of_it && state != StepState::Runs,
-                Waits::InTheTerminal => is_of_it || open.agent.is_some(),
-            };
-            open.agent.as_deref() == agent && has_gone_on
-        });
-    }
-
     fn notice(&mut self, at: SaidAt, kind: Option<&str>) {
         match kind {
             Some("permission_prompt" | "agent_needs_input" | "elicitation_dialog")
@@ -782,13 +615,6 @@ impl Runner {
     }
 }
 
-fn arguments(input: &Map<String, Value>) -> GivenArguments {
-    let mut json = serde_json::to_string(input).unwrap_or_default();
-    let is_cut = json.is_empty() || json.len() > JUDGED_BYTES;
-    json.truncate(json.floor_char_boundary(JUDGED_BYTES));
-    GivenArguments { json, is_cut }
-}
-
 fn key(of: &str, at: SaidAt) -> ItemKey {
     ItemKey::new(format!("{of}-{}", at.as_epoch_micros()))
 }
@@ -807,13 +633,6 @@ fn failed_by(error: &str) -> FailedBy {
         "cloud_credential_error" => FailedBy::CloudSignIn,
         _ => FailedBy::Unknown,
     }
-}
-
-fn helper(by: &By) -> Option<HelperAgent> {
-    Some(HelperAgent {
-        id: ItemKey::new(by.agent_id.clone()?),
-        name: by.agent_type.clone(),
-    })
 }
 
 #[cfg(test)]

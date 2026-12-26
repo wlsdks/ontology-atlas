@@ -53,6 +53,9 @@ mod own_claude;
     reason = "a started program is made ready between fork and exec, which has no safe form"
 )]
 mod pseudo_terminal;
+#[cfg(unix)]
+mod ruled_line;
+mod ruled_run;
 #[cfg_attr(
     not(unix),
     expect(
@@ -76,6 +79,9 @@ pub use not_supported::Terminals;
 pub use opening::{
     Agent, Arrived, ClaudeStart, HearsTalk, Kind, LONGEST_FIRST_MESSAGE, Limit, Listed,
     MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State, StatusLine, Tell, Usage,
+};
+pub use ruled_run::{
+    LetsGo, Mode, ModelName, OwnSettings, RuledRun, RuledStart, RulesFor, Servers, Tools,
 };
 pub use sending::{LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
 pub use sign_in::{Answered, By, Question, SignIn, SignIns, Tool, address_in_folder};

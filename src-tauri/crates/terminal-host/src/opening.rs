@@ -7,6 +7,8 @@ use std::time::{Instant, SystemTime};
 use agent_talk::Heard;
 use uuid::Uuid;
 
+use crate::ruled_run::RuledRun;
+
 /// In bytes: the message is one argument of Claude Code. macOS starts no program with more than 1 MiB of
 /// arguments and environment together, the person's own exports among them. Linux takes 128 KiB for any
 /// one of them, the name of the variable the message waits in and an ending zero included.
@@ -105,6 +107,8 @@ pub struct Size {
 pub enum Program {
     Shell,
     Claude(ClaudeStart),
+    /// On the terminal's own account, whatever the opening names.
+    Ruled(Box<RuledRun>),
 }
 
 #[derive(Clone)]
@@ -143,6 +147,7 @@ impl fmt::Debug for Program {
             Self::Claude(ClaudeStart::First { .. }) => "Claude(First)",
             Self::Claude(ClaudeStart::Continue { .. }) => "Claude(Continue)",
             Self::Claude(ClaudeStart::ContinueOrSpare { .. }) => "Claude(ContinueOrSpare)",
+            Self::Ruled(run) => return run.fmt(f),
         })
     }
 }

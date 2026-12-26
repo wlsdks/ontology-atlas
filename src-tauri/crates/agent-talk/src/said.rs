@@ -28,6 +28,32 @@ impl ItemKey {
     }
 }
 
+/// The name an agent has for the conversation it keeps itself. It stands in the line that starts the next run,
+/// so it is made of nothing that a shell or a program could take for something else.
+#[derive(Clone, PartialEq, Eq)]
+pub struct SessionName(String);
+
+const LONGEST_SESSION_NAME: usize = 128;
+
+impl fmt::Debug for SessionName {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("SessionName")
+    }
+}
+
+impl SessionName {
+    pub fn read(name: &str) -> Option<Self> {
+        let is_plain = |letter: u8| letter.is_ascii_alphanumeric() || letter == b'-' || letter == b'_';
+        let begins_well = name.bytes().next()?.is_ascii_alphanumeric();
+        (begins_well && name.len() <= LONGEST_SESSION_NAME && name.bytes().all(is_plain))
+            .then(|| Self(name.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// When a word was said where the agent runs, which may be in another order than it is heard in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SaidAt {
@@ -101,6 +127,17 @@ pub enum Said {
     AskOver {
         ask: ItemKey,
         how: AskEnd,
+    },
+    /// A rule let the agent go on before anybody was asked.
+    LetGoByRule {
+        ask: ItemKey,
+        step: Option<ItemKey>,
+        brief: Brief,
+    },
+    /// Under which name another run can go on with what was said. `None` while nothing was said, as after it
+    /// was cleared.
+    GoesOnAs {
+        session: Option<SessionName>,
     },
     /// The person is asked for something that no word here can carry.
     AsksElsewhere,
@@ -304,5 +341,16 @@ mod tests {
     fn a_name_the_agent_gave_is_printed_by_no_debug() {
         let printed = format!("{:?}", RightToAnswer::of(ItemKey::new("s3cret")));
         assert!(!printed.contains("s3cret"), "{printed}");
+    }
+
+    #[test]
+    fn a_session_is_named_by_nothing_a_shell_or_a_program_would_read_otherwise() {
+        for name in ["3f0c1c7e-6b1c-4b3e-9a53-000000000001", "session_2", "a"] {
+            assert_eq!(SessionName::read(name).unwrap().as_str(), name);
+        }
+        let long = "a".repeat(LONGEST_SESSION_NAME + 1);
+        for name in ["", "-p", "--resume", "a b", "a;id", "$(id)", "../a", "a\n", "\u{e9}", &long] {
+            assert!(SessionName::read(name).is_none());
+        }
     }
 }
