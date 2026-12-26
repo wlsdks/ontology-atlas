@@ -1,9 +1,8 @@
 use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, FailureClass, FailureCode, Halt, Operation, lists_codes, wire};
 
-use crate::permission::{ask_macos, known};
+use crate::Desk;
 use crate::state::HandPermission;
-use crate::{Desk, IS_OFFERED};
 
 pub(crate) struct HandPermissionAsk;
 
@@ -64,20 +63,22 @@ impl Performs<HandPermissionAsk> for Desk {
     }
 
     fn look(&self, _: &HelperToAllow) -> Result<PermissionSeen, HandPermissionAskFailure> {
-        IS_OFFERED
-            .then(|| PermissionSeen(known()))
+        let is = self.board().permission_at_all();
+        let is_offered = self.parts().is_offered;
+        is_offered
+            .then_some(PermissionSeen(is))
             .ok_or(HandPermissionAskFailure::NotOffered)
     }
 
     fn recorded(_: &HelperToAllow, _: &PermissionSeen) -> Record {
-        Record::default()
+        Record::default().name("name", "Atlas Hand")
     }
 
     fn perform(
         &self,
         _: Cleared<'_, HelperToAllow, PermissionSeen>,
     ) -> Became<(), HandPermissionAskFailure> {
-        if ask_macos() {
+        if self.asks_macos(None).is_some() {
             Became::Done(())
         } else {
             Became::NotDone(HandPermissionAskFailure::HelperNotThere)

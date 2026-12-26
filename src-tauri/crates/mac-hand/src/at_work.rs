@@ -1,27 +1,108 @@
-use crate::state::{HandAtWork, StepBecame};
+use hand_rules::names::BundleId;
+use turn_door::ConversationKey;
+use uuid::Uuid;
 
-/// Which conversation works in which app now.
+use crate::run::Run;
+use crate::state::{AppId, AppName, HandAtWork, HandConversation, HandWaits, moment};
+use crate::system_calls::installed_apps::InstalledApp;
+
+/// What one conversation does, or waits for, in one app.
+#[derive(Debug)]
+pub(crate) struct Work {
+    pub(crate) of: ConversationKey,
+    pub(crate) app: InstalledApp,
+    pub(crate) turn: Uuid,
+    pub(crate) began_ms: i64,
+    pub(crate) last_act_ms: i64,
+    pub(crate) waits: HandWaits,
+    pub(crate) is_turn_open: bool,
+    /// Since it has the hand in the app, which no other conversation has then.
+    pub(crate) run: Option<Run>,
+    /// A call, or the end of its turn, is under way: the next one waits for it.
+    pub(crate) is_busy: bool,
+    /// The number of the act on its way, by which the helper names it in its answer to a stop.
+    pub(crate) sent: Option<u64>,
+    /// As its turn ended; what the person writes next lifts the stop itself.
+    pub(crate) was_stopped: bool,
+}
+
 #[derive(Debug, Default)]
-pub(crate) struct AtWork(Vec<HandAtWork>);
+pub(crate) struct Works(Vec<Work>);
 
-impl AtWork {
-    pub(crate) fn now(&self) -> Vec<HandAtWork> {
-        self.0.clone()
+impl Work {
+    pub(crate) fn begin(of: ConversationKey, app: InstalledApp, turn: Uuid, at_ms: i64) -> Self {
+        Self {
+            of,
+            app,
+            turn,
+            began_ms: at_ms,
+            last_act_ms: at_ms,
+            waits: HandWaits::Nothing,
+            is_turn_open: true,
+            run: None,
+            is_busy: false,
+            sent: None,
+            was_stopped: false,
+        }
     }
 
-    pub(crate) fn of(&self, conversation: &str) -> Option<&HandAtWork> {
-        let mut all = self.0.iter();
-        all.find(|one| one.conversation.as_str() == conversation)
+    pub(crate) fn is_of(&self, of: ConversationKey, app: &BundleId) -> bool {
+        self.of == of && self.app.copy.id == *app
+    }
+
+    pub(crate) fn name(&self) -> AppName {
+        AppName::from(&self.app)
+    }
+
+    pub(crate) fn told(&self) -> HandAtWork {
+        let steps = self.run.iter().flat_map(|run| run.steps.iter());
+        HandAtWork {
+            conversation: HandConversation::from(&self.of),
+            app: self.name(),
+            began_at: moment(self.began_ms),
+            last_act_at: moment(self.last_act_ms),
+            waits: self.waits,
+            is_turn_open: self.is_turn_open,
+            steps: steps.cloned().map(Into::into).collect(),
+        }
     }
 }
 
-/// The part of the last act, if it went out and has no answer yet.
-pub(crate) fn on_its_way(work: &HandAtWork) -> Option<String> {
-    let last = work.steps.last()?;
-    (last.became == StepBecame::Sent).then(|| last.part.clone())
+impl Works {
+    pub(crate) fn of(&self, of: ConversationKey, app: &BundleId) -> Option<&Work> {
+        self.0.iter().find(|work| work.is_of(of, app))
+    }
+
+    pub(crate) fn of_mut(&mut self, of: ConversationKey, app: &BundleId) -> Option<&mut Work> {
+        self.0.iter_mut().find(|work| work.is_of(of, app))
+    }
+
+    pub(crate) fn in_conversation(&self, id: &str) -> impl Iterator<Item = &Work> {
+        self.0
+            .iter()
+            .filter(move |work| work.of.id.to_string() == id)
+    }
+
+    /// Whether another conversation has the hand in the app.
+    pub(crate) fn is_in_use(&self, by_other_than: ConversationKey, app: &BundleId) -> bool {
+        let mut works = self.0.iter();
+        works.any(|work| work.of != by_other_than && work.app.copy.id == *app && work.run.is_some())
+    }
+
+    pub(crate) fn all_mut(&mut self) -> impl Iterator<Item = &mut Work> {
+        self.0.iter_mut()
+    }
+
+    pub(crate) fn add(&mut self, work: Work) {
+        self.0.push(work);
+    }
+
+    pub(crate) fn take(&mut self, is_over: impl Fn(&Work) -> bool) -> Vec<Work> {
+        self.0.extract_if(.., |work| is_over(work)).collect()
+    }
 }
 
-#[cfg(test)]
-pub(crate) fn only(work: HandAtWork) -> AtWork {
-    AtWork(vec![work])
+/// The place of a work, as the page names what has left.
+pub(crate) fn place(work: &Work) -> (HandConversation, AppId) {
+    (HandConversation::from(&work.of), work.name().id)
 }

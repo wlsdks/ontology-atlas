@@ -1,12 +1,14 @@
+use std::time::Duration;
+
 use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
-use hand_rules::names::AppCopy;
+use hand_rules::names::{AppCopy, AppPicked};
 
 use crate::Desk;
+use crate::desk::now_ms;
 use crate::state::PickRow;
-use crate::system_calls::installed_apps::installed_apps;
 
 /// The person's consent that agents may look at and press this app.
 pub(crate) struct HandPick;
@@ -21,11 +23,19 @@ pub(crate) struct AppToPick(String);
 
 /// The copy that is picked: another at another path is not.
 #[derive(PartialEq)]
-pub(crate) struct CopySeen(AppCopy);
+pub(crate) struct CopySeen {
+    app: AppCopy,
+    name: String,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HandPickFailure {
     AppNotFound,
+    SeveralCopies,
+    /// It is one no agent may ever use.
+    AppShut,
+    /// The Keychain did not take the pick.
+    NotKept,
 }
 
 #[lists_codes]
@@ -33,12 +43,17 @@ impl FailureCode for HandPickFailure {
     fn code(&self) -> &'static str {
         match self {
             Self::AppNotFound => "hand-app-not-found",
+            Self::SeveralCopies => "hand-several-copies",
+            Self::AppShut => "hand-app-shut",
+            Self::NotKept => "hand-picks-not-kept",
         }
     }
 
     fn class(&self) -> FailureClass {
         match self {
-            Self::AppNotFound => FailureClass::Changed,
+            Self::AppNotFound | Self::SeveralCopies => FailureClass::Changed,
+            Self::AppShut => FailureClass::Invalid,
+            Self::NotKept => FailureClass::Outside,
         }
     }
 }
@@ -69,18 +84,41 @@ impl Performs<HandPick> for Desk {
     }
 
     fn look(&self, target: &AppToPick) -> Result<CopySeen, HandPickFailure> {
-        let mut apps = installed_apps().into_iter();
-        let found = apps.find(|app| app.copy.id.as_str() == target.0);
-        let found = found.ok_or(HandPickFailure::AppNotFound)?;
-        Ok(CopySeen(found.copy))
+        let apps = self.apps(Duration::ZERO);
+        let mut found = apps.iter().filter(|app| app.copy.id.as_str() == target.0);
+        let app = match (found.next(), found.next()) {
+            (Some(app), None) => app,
+            (None, _) => return Err(HandPickFailure::AppNotFound),
+            (Some(_), Some(_)) => return Err(HandPickFailure::SeveralCopies),
+        };
+        if app.shut_for().is_some() {
+            return Err(HandPickFailure::AppShut);
+        }
+        Ok(CopySeen {
+            app: app.copy.clone(),
+            name: app.name.clone(),
+        })
     }
 
-    fn recorded(target: &AppToPick, _: &CopySeen) -> Record {
-        Record::default().name("app", &target.0)
+    fn recorded(target: &AppToPick, seen: &CopySeen) -> Record {
+        Record::default()
+            .name("app", &target.0)
+            .name("name", &seen.name)
     }
 
-    /// Nothing is kept yet, so nothing is picked.
-    fn perform(&self, _: Cleared<'_, AppToPick, CopySeen>) -> Became<PickRow, HandPickFailure> {
-        Became::NotDone(HandPickFailure::AppNotFound)
+    fn perform(
+        &self,
+        cleared: Cleared<'_, AppToPick, CopySeen>,
+    ) -> Became<PickRow, HandPickFailure> {
+        let CopySeen { app, name } = cleared.seen();
+        let picked = AppPicked {
+            app: app.clone(),
+            name: name.clone(),
+            at_ms: now_ms(),
+        };
+        if self.pick(picked.clone()).is_err() {
+            return Became::NotDone(HandPickFailure::NotKept);
+        }
+        Became::Done(self.board().row_of(&picked))
     }
 }

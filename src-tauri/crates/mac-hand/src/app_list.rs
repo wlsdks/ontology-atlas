@@ -1,9 +1,11 @@
 use atlas_contract::{Count, wire};
-use hand_rules::shut::shut_for;
 
-use crate::picks::{Picks, is_picked};
+use crate::picks::Picks;
 use crate::state::{AppId, ShutFor};
 use crate::system_calls::installed_apps::InstalledApp;
+
+/// More than a person reads through; they type a part of the name instead.
+const MOST_OTHERS: usize = 60;
 
 #[wire(output)]
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,65 +28,73 @@ pub(crate) struct AppsFound {
     more: Count,
 }
 
-pub(crate) fn apps_found(installed: Vec<InstalledApp>, find: &str, picks: &Picks) -> AppsFound {
-    let wanted = find.trim().to_lowercase();
-    let mut found = AppsFound::default();
-    for app in installed {
-        if !app.name.to_lowercase().contains(&wanted) {
-            continue;
-        }
-        let id = AppId::from(&app.copy.id);
-        let row = AppRow {
-            is_picked: is_picked(picks, &id),
-            shut_for: shut_for(&app.copy.id, app.declares).map(ShutFor::from),
-            id,
-            name: app.name,
-        };
-        if app.is_running {
-            found.open.push(row);
-        } else {
-            found.others.push(row);
-        }
+/// By name. One that has several copies stands here once for each.
+pub(crate) fn apps_found(installed: &[InstalledApp], find: &str, picks: &Picks) -> AppsFound {
+    let mut those: Vec<_> = installed
+        .iter()
+        .filter(|app| app.has_in_its_name(find))
+        .collect();
+    those.sort_by_cached_key(|app| app.name.to_lowercase());
+    let row = |app: &InstalledApp| AppRow {
+        id: AppId::from(&app.copy.id),
+        name: app.name.clone(),
+        is_picked: picks.has(&app.copy),
+        shut_for: app.shut_for().map(ShutFor::from),
+    };
+    let (open, others): (Vec<_>, Vec<_>) = those.into_iter().partition(|app| app.is_running);
+    let more = others.len().saturating_sub(MOST_OTHERS);
+    AppsFound {
+        open: open.into_iter().map(row).collect(),
+        others: others.into_iter().take(MOST_OTHERS).map(row).collect(),
+        more: u64::try_from(more).map_or_else(|_| Count::default(), Count::of),
     }
-    found
 }
 
 #[cfg(test)]
 mod tests {
-    use hand_rules::names::{AppCopy, BundleId};
-    use hand_rules::shut::Declares;
+    use hand_rules::names::AppPicked;
 
     use super::*;
-    use crate::picks::picked;
-
-    fn installed(id: &str, name: &str, is_running: bool) -> InstalledApp {
-        InstalledApp {
-            copy: AppCopy {
-                id: BundleId::parse(id).expect("an identifier"),
-                path: format!("/Applications/{name}.app").into(),
-            },
-            name: name.into(),
-            declares: Declares::default(),
-            is_running,
-        }
-    }
+    use crate::planted::installed;
 
     #[test]
     fn an_app_is_found_by_its_name_and_told_whether_it_can_be_picked() {
-        let apps = vec![
-            installed("com.apple.reminders", "미리 알림", true),
-            installed("com.apple.Terminal", "Terminal", false),
-            installed("com.apple.Notes", "Notes", false),
+        let mut reminders = installed("com.apple.reminders", "미리 알림");
+        reminders.also_named = vec!["Reminders".into()];
+        reminders.is_running = true;
+        let mut picks = Picks::default();
+        picks.add(AppPicked {
+            app: reminders.copy.clone(),
+            name: reminders.name.clone(),
+            at_ms: 0,
+        });
+        let apps = [
+            reminders,
+            installed("com.apple.Terminal", "Terminal"),
+            installed("com.apple.Notes", "Notes"),
         ];
-        let picks = picked("com.apple.reminders", "미리 알림");
-        let all = apps_found(apps.clone(), " ", &picks);
-        assert_eq!((all.open.len(), all.others.len()), (1, 2));
+        let all = apps_found(&apps, " ", &picks);
         assert!(all.open[0].is_picked);
-        assert_eq!(all.others[0].shut_for, Some(ShutFor::Terminal));
+        let others = all
+            .others
+            .iter()
+            .map(|row| (row.name.as_str(), row.shut_for));
+        let expected = [("Notes", None), ("Terminal", Some(ShutFor::Terminal))];
+        assert_eq!(others.collect::<Vec<_>>(), expected);
 
-        let found = apps_found(apps, "note", &picks);
-        assert!(found.open.is_empty());
-        assert_eq!(found.others[0].name, "Notes");
-        assert_eq!(found.others[0].shut_for, None);
+        assert_eq!(apps_found(&apps, "note", &picks).others.len(), 1);
+        assert_eq!(apps_found(&apps, "remind", &picks).open.len(), 1);
+        assert_eq!(apps_found(&apps, "mail", &picks), AppsFound::default());
+    }
+
+    #[test]
+    fn a_long_list_says_how_many_more_there_are() {
+        let app = |n: usize| installed(&format!("org.example.a{n}"), &format!("App {n}"));
+        let apps: Vec<_> = (0..MOST_OTHERS + 3).map(app).collect();
+        let found = apps_found(&apps, "", &Picks::default());
+        assert_eq!(
+            (found.others.len(), found.more),
+            (MOST_OTHERS, Count::of(3))
+        );
     }
 }

@@ -22,6 +22,7 @@ use crate::compositions::projects_folder::operations::change_scene;
 use crate::compositions::task_asks::tests::panel::{talk_hold_scene, talk_open_scene};
 #[cfg(target_os = "macos")]
 use crate::compositions::task_asks::tests::{ask_answer_scene, talk_send_scene, talk_stop_scene};
+use crate::mac_hand::planted::to_crash;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 #[cfg(target_os = "macos")]
@@ -50,6 +51,15 @@ const SCENES: &[(&str, SceneBehind)] = &[
     #[cfg(target_os = "macos")]
     ("build_output_rule_set", rule_scene),
     ("fix_worktree_delete", deletion_scene),
+    ("hand_ask_answer", |door| {
+        hand_scene("hand_ask_answer", door)
+    }),
+    ("hand_permission_ask", |door| {
+        hand_scene("hand_permission_ask", door)
+    }),
+    ("hand_pick", |door| hand_scene("hand_pick", door)),
+    ("hand_stop", |door| hand_scene("hand_stop", door)),
+    ("hand_unpick", |door| hand_scene("hand_unpick", door)),
     ("projects_folder_change", change_scene),
     ("server_stop", stop_scene),
     #[cfg(target_os = "macos")]
@@ -104,22 +114,22 @@ const OF_A_TERMINAL: [&str; 5] = [
     "task_ask_answer",
 ];
 
-/// The hand's acts, each with an input it refuses, as there is nothing yet that it could change. One
-/// that can change something in the app that ships needs a scene, and leaves this list.
-fn refused_yet() -> [(&'static str, Value); 6] {
-    let app = json!({ "id": "com.apple.notes" });
-    let conversation = uuid::Uuid::nil();
-    [
-        ("hand_ask_answer", json!({ "ask": "1", "answer": "always" })),
-        (
-            "hand_go_on",
-            json!({ "conversation": conversation, "whileInFront": false }),
-        ),
-        ("hand_permission_ask", json!({})),
-        ("hand_pick", app.clone()),
-        ("hand_stop", json!({ "conversation": conversation })),
-        ("hand_unpick", app),
-    ]
+/// What an agent waits for or was stopped at is in Atlas's memory alone, so a crash leaves nothing of
+/// this act that could be compared: the next Atlas has no agent that waits.
+const OF_THE_MEMORY: [&str; 1] = ["hand_go_on"];
+
+/// One act of the hand over planted parts, which has something to change.
+fn hand_scene(act: &str, door: Door) -> Scene {
+    let folder = TestFolder::plain("hand-acts");
+    let to_crash = to_crash(act, &folder).unwrap();
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    to_crash.register(&mut catalogue);
+    Scene {
+        catalogue,
+        input: to_crash.input,
+        flips: to_crash.flips,
+        keeps: Box::new(folder),
+    }
 }
 
 const ACT: &str = "ATLAS_CRASH_ACT";
@@ -332,12 +342,7 @@ fn every_act_tells_the_truth_after_a_crash_at_each_step() {
     let folder = TestFolder::canonical("crash-registry");
     let atlas = NextAtlas::over(folder.to_path_buf());
     let mut registered = atlas.acts();
-    for (act, input) in refused_yet() {
-        assert!(registered.remove(act), "{act} is no act of the app");
-        let offer = atlas.ask(act, &json!({ "ask": "offer", "input": input }));
-        let code = offer.expect_err("[T21] it can change something now: give it a scene");
-        assert!(code.starts_with("hand-"), "{act}: {code}");
-    }
+    assert!(OF_THE_MEMORY.iter().all(|act| registered.remove(act)));
     if !cfg!(target_os = "macos") {
         assert!(OF_THE_DISK.iter().all(|act| registered.remove(act)));
         assert!(OF_A_TERMINAL.iter().all(|act| registered.remove(act)));

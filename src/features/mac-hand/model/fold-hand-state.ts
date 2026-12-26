@@ -1,11 +1,6 @@
 import type { HandAtWork, HandStateItem, HandStateSnapshot } from '../contract';
 
-/** Why the hand cannot be used at all, though this build has it. */
-type HandTrouble = 'picks-of-a-newer-atlas' | 'picks-not-readable' | 'atlas-not-signed';
-
-/** The contract does not tell the trouble yet: with it there, this type and `Told` are the generated ones. */
-export type HandState = HandStateSnapshot & { trouble?: HandTrouble | null };
-type Told = HandStateItem | { kind: 'troubled'; trouble: HandTrouble | null };
+export type HandState = HandStateSnapshot;
 
 /** The row with the same name gives up its place; a new one comes last. */
 function placed<Row>(rows: readonly Row[], row: Row, isSame: (other: Row) => boolean): Row[] {
@@ -16,7 +11,7 @@ function placed<Row>(rows: readonly Row[], row: Row, isSame: (other: Row) => boo
 const isWorkOf = (conversation: string, app: string) => (work: HandAtWork) => work.conversation === conversation && work.app.id === app;
 
 /** The present after one item, as the owner of the stream folds it. */
-export function foldHandState(state: HandState, item: Told): HandState {
+export function foldHandState(state: HandState, item: HandStateItem): HandState {
   switch (item.kind) {
     case 'picked':
       return { ...state, picks: placed(state.picks, item.row, ({ id }) => id === item.row.id) };

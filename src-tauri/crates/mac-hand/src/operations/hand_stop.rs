@@ -4,12 +4,14 @@ use act_door::{Became, Cleared, EffectOf, LineFollows, OfferOf, Offered, Perform
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
+use hand_rules::wire::{AskOf, ToldOf};
 
-use hand_rules::wire::AskOf;
-
-use crate::at_work::on_its_way;
-use crate::state::AppId;
-use crate::{Desk, atlas_hand};
+use crate::Desk;
+use crate::at_work::Work;
+use crate::atlas_hand::answered;
+use crate::board::Board;
+use crate::run::Run;
+use crate::state::AppName;
 
 /// The person waits for it, and a helper that does not answer is ended.
 const ANSWERS_A_STOP: Duration = Duration::from_secs(2);
@@ -32,17 +34,19 @@ pub(crate) struct WorkToStop(String);
 
 /// The app the conversation works in.
 #[derive(PartialEq)]
-pub(crate) struct WorkSeen(AppId);
+pub(crate) struct WorkSeen(AppName);
 
 impl WorkSeen {
     pub(super) fn recorded(&self) -> Record {
-        Record::default().name("app", self.0.as_str())
+        Record::default()
+            .name("app", self.0.id.as_str())
+            .name("name", &self.0.name)
     }
 }
 
 pub(super) fn work_seen(desk: &Desk, conversation: &str) -> Result<WorkSeen, NotAtWork> {
-    let at_work = desk.at_work().of(conversation).ok_or(NotAtWork::Nothing)?;
-    Ok(WorkSeen(at_work.app.id.clone()))
+    let app = seen(&mut desk.board(), conversation);
+    app.map(WorkSeen).ok_or(NotAtWork::Nothing)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,13 +84,46 @@ impl Act for HandStop {
 impl Desk {
     /// The helper starts none of the acts it was asked for before. One that went out cannot be called back.
     fn stop_hand(&self, target: &WorkToStop) -> Became<HandStopped, NotAtWork> {
-        let Some(work) = self.at_work().of(&target.0) else {
+        let Some((sent, part)) = self.lets_nothing_start(&target.0) else {
             return Became::NotDone(NotAtWork::Nothing);
         };
-        let sent = on_its_way(work);
-        atlas_hand::ask(&AskOf::Stop {}, ANSWERS_A_STOP);
-        Became::Done(HandStopped { sent })
+        let stopped = self.hand().living().and_then(|life| {
+            let asked = self.hand().send(life, AskOf::Stop {})?;
+            answered(self.hand(), life, &asked, ANSWERS_A_STOP)
+        });
+        // The helper knows whether the act it was asked for has gone out; without its word it may have.
+        let has_not_gone = matches!(stopped, Some(ToldOf::Stopped { sent: told }) if told != sent);
+        Became::Done(HandStopped {
+            sent: part.filter(|_| !has_not_gone),
+        })
     }
+
+    /// The act on its way, by its number and its part. `None` for a conversation with nothing to stop.
+    fn lets_nothing_start(&self, conversation: &str) -> Option<(Option<u64>, Option<String>)> {
+        let mut held = self.board();
+        let board = &mut *held;
+        let app = seen(board, conversation)?;
+        let (of, talk) = board.talk_named(conversation)?;
+        talk.stop(app);
+        board.close_asks(|ask| ask.of == of);
+        let works = board.works.all_mut().filter(|work| work.of == of);
+        let on_its_way = works.fold((None, None), |found, work| {
+            match work.run.as_mut().and_then(Run::is_stopped) {
+                Some(part) => (work.sent, Some(part)),
+                None => found,
+            }
+        });
+        board.waits_no_more(of, |_| true);
+        self.has_changed();
+        Some(on_its_way)
+    }
+}
+
+/// The app it works in or waits for, else the one it was stopped in.
+fn seen(board: &mut Board, conversation: &str) -> Option<AppName> {
+    let first = board.works.in_conversation(conversation).next();
+    let first = first.map(Work::name);
+    first.or_else(|| board.talk_named(conversation)?.1.stopped_in().cloned())
 }
 
 impl Performs<HandStop> for Desk {
