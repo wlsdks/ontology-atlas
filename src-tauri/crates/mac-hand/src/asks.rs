@@ -2,7 +2,7 @@ use hand_rules::names::{AppCopy, BundleId};
 use turn_door::{ConversationKey, Road};
 use uuid::Uuid;
 
-use crate::conversation::Refused;
+use crate::conversation::{AlsoRead, Refused};
 use crate::state::{AppId, AppName, HandAsk, HandAskId, HandConversation, moment};
 
 /// A question that waits for the person. It stays when the call that asked has stopped waiting, and the
@@ -13,9 +13,12 @@ pub(crate) struct Ask {
     pub(crate) of: ConversationKey,
     pub(crate) app: AppCopy,
     pub(crate) name: String,
+    /// What its signature said as the person was asked, which is what they allow.
+    pub(crate) requirement: String,
+    pub(crate) has_known_signer: bool,
     pub(crate) asked_ms: i64,
-    /// The app is allowed, and this request has read this other one.
-    pub(crate) also_read: Option<AppName>,
+    /// The app is allowed, and this request has read others.
+    pub(crate) also_read: Option<AlsoRead>,
 }
 
 /// The one that came first, first.
@@ -32,8 +35,10 @@ impl Ask {
                 name: self.name.clone(),
             },
             agent: agent_on(self.of.road).to_owned(),
+            unknown_signer_place: (!self.has_known_signer)
+                .then(|| self.app.path.to_string_lossy().into_owned()),
             asked_at: moment(self.asked_ms),
-            also_read: self.also_read.clone(),
+            also_read: self.also_read.as_ref().map(|read| read.last.clone()),
         }
     }
 
@@ -43,6 +48,11 @@ impl Ask {
             Some(_) => Refused::Acts,
             None => Refused::App,
         }
+    }
+
+    /// The same question, of an app that has been replaced since.
+    pub(crate) fn is_about_one_replaced_by(&self, now: &Self) -> bool {
+        self.is_the_same_as(now) && self.requirement != now.requirement
     }
 
     pub(crate) fn is_the_same_as(&self, other: &Self) -> bool {
@@ -95,13 +105,15 @@ mod tests {
     use super::*;
     use crate::planted::{installed, turn};
 
-    fn ask(conversation: u128, also_read: Option<AppName>) -> Ask {
+    fn ask(conversation: u128, also_read: Option<AlsoRead>) -> Ask {
         let app = installed("com.apple.mail", "Mail");
         Ask {
             id: Uuid::new_v4(),
             of: turn(conversation, AskedBy::Person).of,
             app: app.copy,
             name: app.name,
+            requirement: "anchor apple".into(),
+            has_known_signer: true,
             asked_ms: 0,
             also_read,
         }
@@ -118,7 +130,11 @@ mod tests {
             id: AppId::from(&installed("com.example.chat", "Chat").copy.id),
             name: "Chat".into(),
         };
-        assert!(asks.open(ask(1, Some(chat))));
+        let read = AlsoRead {
+            all: vec![chat.id.clone()],
+            last: chat,
+        };
+        assert!(asks.open(ask(1, Some(read))));
         assert_eq!(asks.find(&first.id.to_string()), Some(&first));
         assert_eq!(asks.take(|one| one.of == first.of).len(), 2);
         assert_eq!(asks.find(&first.id.to_string()), None);

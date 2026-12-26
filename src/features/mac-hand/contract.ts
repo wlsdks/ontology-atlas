@@ -16,7 +16,7 @@ declare module '@/shared/lib/atlas-client/call' {
     /** Puts Atlas Hand in the list of System Settings, where the person switches it on. */
     hand_permission_ask: { kind: 'act'; input: HandPermissionAskInput; shown: null; did: null; code: 'hand-helper-not-there' | 'hand-not-offered' };
     /** Lets agents look at and press one app of this Mac from now on. */
-    hand_pick: { kind: 'act'; input: HandPickInput; shown: null; did: PickRow; code: 'hand-app-not-found' | 'hand-app-shut' | 'hand-picks-not-kept' | 'hand-several-copies' };
+    hand_pick: { kind: 'act'; input: HandPickInput; shown: null; did: PickRow; code: 'hand-app-not-found' | 'hand-app-shut' | 'hand-app-unsigned' | 'hand-picks-not-kept' | 'hand-several-copies' };
     /** Lets no further act of a conversation start in any app. */
     hand_stop: { kind: 'act'; input: HandStopInput; shown: null; did: HandStopped; code: 'hand-not-at-work' };
     /** Takes one app off the list, so no agent looks at it or presses it. */
@@ -98,7 +98,12 @@ find: string, };
 /**
  * An agent that wants to use an app the person has not answered for.
  */
-export type HandAsk = { id: HandAskId, conversation: HandConversation, app: AppName, agent: string, askedAt: Moment,
+export type HandAsk = { id: HandAskId, conversation: HandConversation, app: AppName, agent: string,
+/**
+ * The place of an app neither Apple nor a Developer ID has signed. Its name is then anybody's word, so
+ * the page shows its identifier and this. `null` for one with a known signer.
+ */
+unknownSignerPlace: string | null, askedAt: Moment,
 /**
  * Another app was read in this turn.
  */

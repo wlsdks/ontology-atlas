@@ -11,9 +11,7 @@
   "none": "이 이름의 앱이 이 Mac에 없어요.",
   "unread": "이 Mac의 앱을 읽지 못했어요.",
   "again": "다시 읽기",
-  "add": "추가",
   "addNamed": "{app} 추가",
-  "remove": "빼기",
   "removeNamed": "{app} 빼기",
   "today": "오늘 {time}",
   "permission": {

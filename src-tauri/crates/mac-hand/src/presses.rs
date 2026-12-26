@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 
 use hand_rules::acts::HandAct;
 use hand_rules::answers::Code;
-use hand_rules::ending::HandStep;
 use hand_rules::seen::{ActSeen, AsAsked, LookSeen, Outcome};
 use hand_rules::wire::{AskOf, ToldOf, Why};
 
@@ -15,22 +14,23 @@ use crate::at_work::Work;
 use crate::atlas_hand::{Asked, Life, answered};
 use crate::calls::{Call, is_over};
 use crate::desk::now_ms;
-use crate::record_file::{Began, RecordFile};
+use crate::record_file::Began;
 use crate::run::Run;
 use crate::state::{AppName, HandPermission, HandWaits};
+use crate::written::may_act;
 
 /// A large app is read in some seconds. A helper that takes longer hangs, and is ended.
 pub(crate) const ANSWERS_WITHIN: Duration = Duration::from_secs(30);
 /// The helper tells within a quarter of a second who is in front.
 const KNOWS_THE_FRONT: Duration = Duration::from_secs(1);
 
-const NOT_WRITTEN: &str =
-    "Nothing was done: Atlas cannot write its record on the disk now, and acts only with one.";
 const A_PASSWORD: &str =
     "Nothing was done. This is a field for a password, which you never fill in.";
 const NOT_THIS_WAY: &str = "Nothing was done: this part cannot be used that way now, or it would \
                             bring the app in front of the person. Look again.";
 const NOT_TAKEN: &str = "Nothing was done: the app did not take it. Look again.";
+const NOT_THE_PICKED: &str = "Nothing was done. The app that runs now is not the one the person allowed: it was replaced or \
+     updated while it ran. They have to quit it and open it again. Do not reach it another way.";
 const SEVERAL_PARTS: &str =
     "Nothing was done: more than one part has that name. Look again, and name its number as well.";
 
@@ -51,13 +51,18 @@ impl Desk {
         })
     }
 
-    pub(crate) fn has_read(&self, call: &Call<'_>, by: Life, look: LookSeen) {
+    /// A look whose turn is over is told to nobody, and counts for no other request.
+    pub(crate) fn has_read(&self, call: &Call<'_>, by: Life, look: LookSeen) -> Result<(), Answer> {
         let mut board = self.board();
+        if let Some(code) = is_over(&mut board, call.turn, call.cancelled) {
+            return Err(code.into());
+        }
         board.talk(call.turn.of).has_read(AppName::from(&call.app));
-        let work = board.works.of_mut(call.turn.of, &call.app.copy.id);
+        let work = board.works.of_turn(call.turn, &call.app.copy.id);
         if let Some(run) = work.and_then(|work| work.run.as_mut()) {
             run.saw(by, look, now_ms());
         }
+        Ok(())
     }
 
     pub(crate) fn acts(&self, call: &Call<'_>, act: &HandAct) -> Result<Answer, Answer> {
@@ -83,66 +88,28 @@ impl Desk {
     /// Under the lock a stop takes, so none can come between the last check and the line that goes out.
     fn sends(&self, call: &Call<'_>, act: &HandAct) -> Result<Sent, Answer> {
         let (of, id) = (call.turn.of, &call.app.copy.id);
-        let mut held = self.board();
-        let board = &mut *held;
-        if let Some(code) = is_over(board, call.turn, call.cancelled) {
-            return Err(code.into());
-        }
-        if !board.may_use(of, &call.app.copy) {
-            return Err(Code::NotPicked.into());
-        }
-        let while_in_front = board.talk(of).acts_in_front(id);
-        let requirement = board.requirement_of(&call.app.copy);
-        let work = board.works.of_mut(of, id).ok_or(Code::LookFirst)?;
-        let began = began(work);
-        let run = work.run.as_mut().ok_or(Code::LookFirst)?;
-        let by = self.hand().living().filter(|life| run.has_looked(*life));
-        let by = by.ok_or(Code::LookFirst)?;
-
-        let step = run.next(act);
-        self.writes_before(&mut board.file, run, &began, &step)?;
-        let what = AskOf::Act {
-            app: call.app.copy.clone(),
-            requirement,
-            act: act.clone(),
-            while_in_front,
+        let looked_by = |run: &Run| {
+            let living = self.hand().living().filter(|life| run.has_looked(*life));
+            living.ok_or_else(|| Answer::from(Code::LookFirst))
         };
-        let Some(asked) = self.hand().send(by, what) else {
-            let _ = board.file.as_mut().map(|file| file.unsent(run.id, step.n));
-            return Err(Code::LookFirst.into());
-        };
-        run.sent(step);
-        work.sent = Some(asked.id);
-        work.last_act_ms = now_ms();
-        board.tell_work(of, id);
-        Ok(Sent { by, asked })
-    }
-
-    /// An act that is not on the disk is not done.
-    pub(crate) fn writes_before(
-        &self,
-        file: &mut Option<RecordFile>,
-        run: &mut Run,
-        began: &Began,
-        step: &HandStep,
-    ) -> Result<(), Answer> {
-        if file.is_none() {
-            *file = self.open_records().map(|(file, _)| file);
-        }
-        let not_written = || Answer::saying(Code::NothingChangedYet, NOT_WRITTEN);
-        let open = file.as_mut().ok_or_else(not_written)?;
-        let written = if run.is_kept {
-            Ok(())
-        } else {
-            open.began(run.id, began)
-        };
-        if let Err(error) = written.and_then(|()| open.step(run.id, step)) {
-            log::warn!("an act of the hand is not written down, and not done: {error}");
-            *file = None;
-            return Err(not_written());
-        }
-        run.is_kept = true;
-        Ok(())
+        self.goes_out_written(
+            call,
+            |run| looked_by(run).map(|_| run.next(act)),
+            |board, _| {
+                let by = looked_by(may_act(board, call)?)?;
+                let what = AskOf::Act {
+                    app: call.app.copy.clone(),
+                    requirement: call.signature.requirement.clone(),
+                    act: act.clone(),
+                    while_in_front: board.talk(of).acts_in_front(id),
+                };
+                let asked = self.hand().send(by, what).ok_or(Code::LookFirst)?;
+                if let Some(work) = board.works.of_turn(call.turn, id) {
+                    work.sent = Some(asked.id);
+                }
+                Ok(Sent { by, asked })
+            },
+        )
     }
 
     /// What became of the act that went out, also when the person has pressed Stop since.
@@ -153,34 +120,32 @@ impl Desk {
         by: Life,
         told: Option<&ToldOf>,
     ) -> Result<(), Answer> {
-        let (of, id) = (call.turn.of, &call.app.copy.id);
-        let mut held = self.board();
-        let board = &mut *held;
-        let work = board.works.of_mut(of, id).ok_or(Code::CannotTell)?;
-        work.sent = None;
-        let run = work.run.as_mut().ok_or(Code::CannotTell)?;
-        let file = board.file.as_mut();
-        let written = match told {
-            Some(ToldOf::Refused { .. }) => {
-                let unsent = run.was_not_sent();
-                file.zip(unsent).map(|(file, n)| file.unsent(run.id, n))
-            }
-            told => {
-                let seen = match told {
-                    Some(ToldOf::Act { seen, .. }) => Some(seen.clone()),
-                    _ => None,
-                };
-                run.became(act, by, seen, now_ms());
-                let step = run.steps.last();
-                file.zip(step).map(|(file, step)| file.step(run.id, step))
-            }
+        let id = &call.app.copy.id;
+        let (run, step) = {
+            let mut board = self.board();
+            let work = board.works.of_turn(call.turn, id).ok_or(Code::CannotTell)?;
+            work.sent = None;
+            let run = work.run.as_mut().ok_or(Code::CannotTell)?;
+            let step = match told {
+                Some(ToldOf::Refused { .. }) => run.was_not_sent().map(Err),
+                told => {
+                    let seen = match told {
+                        Some(ToldOf::Act { seen, .. }) => Some(seen.clone()),
+                        _ => None,
+                    };
+                    run.became(act, by, seen, now_ms());
+                    run.steps.last().cloned().map(Ok)
+                }
+            };
+            let run = run.id;
+            board.tell_work(call.turn.of, id);
+            (run, step)
         };
-        if let Some(Err(error)) = written {
-            // The line before it stands, and says that nobody can tell.
-            log::warn!("what became of an act of the hand is not written down: {error}");
-            board.file = None;
+        match step {
+            Some(Ok(step)) => self.writes(|file| file.step(run, &step)),
+            Some(Err(unsent)) => self.writes(|file| file.unsent(run, unsent)),
+            None => {}
         }
-        board.tell_work(of, id);
         Ok(())
     }
 
@@ -199,7 +164,8 @@ impl Desk {
                 Code::PermissionOff.into()
             }
             Why::InFront => self.waits_for_the_front(call),
-            Why::NotThePicked | Why::Gone | Why::Stopped => Code::LookFirst.into(),
+            Why::NotThePicked => Answer::saying(Code::NotPicked, NOT_THE_PICKED),
+            Why::Gone | Why::Stopped => Code::LookFirst.into(),
             Why::Ambiguous => Answer::saying(Code::LookFirst, SEVERAL_PARTS),
             Why::Secret => Answer::saying(Code::NothingChangedYet, A_PASSWORD),
             Why::NotOffered => Answer::saying(Code::NothingChangedYet, NOT_THIS_WAY),
@@ -229,7 +195,7 @@ impl Desk {
 
     fn looks_anew(&self, call: &Call<'_>, waits: HandWaits) {
         let mut board = self.board();
-        let work = board.works.of_mut(call.turn.of, &call.app.copy.id);
+        let work = board.works.of_turn(call.turn, &call.app.copy.id);
         if let Some(run) = work.and_then(|work| work.run.as_mut()) {
             run.forget_the_look();
         }

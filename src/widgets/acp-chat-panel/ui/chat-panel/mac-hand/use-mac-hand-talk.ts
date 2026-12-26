@@ -54,7 +54,10 @@ export function useMacHandTalk({ canHave, sessionId, events, busy, status, resti
   const here = has && sessionId !== null ? state : null;
   const ask: HandAsk | null = here?.asks.find(({ conversation }) => conversation === sessionId) ?? null;
   const works = here?.atWork.filter(({ conversation }) => conversation === sessionId) ?? [];
-  const work: HandAtWork | null = works.filter(({ isTurnOpen }) => isTurnOpen).toSorted((one, other) => compareText(one.lastActAt, other.lastActAt)).at(-1) ?? null;
+  const open = works.filter(({ isTurnOpen }) => isTurnOpen);
+  const work: HandAtWork | null = open.toSorted((one, other) => compareText(one.lastActAt, other.lastActAt)).at(-1) ?? null;
+  /** The apps of this turn it has acted in, the first one first. */
+  const steps = open.filter((own) => own.steps.length > 0).toSorted((one, other) => compareText(one.beganAt, other.beganAt));
 
   const [beganAt, setBeganAt] = useState<ReadonlyMap<string, number>>(new Map());
   useEffect(() => {
@@ -121,6 +124,7 @@ export function useMacHandTalk({ canHave, sessionId, events, busy, status, resti
     // The card stands in its place while it asks.
     work: ask === null ? work : null,
     pick: work === null ? null : here?.picks.find(({ id }) => id === work.app.id) ?? null,
+    steps,
     records,
     waitingOf,
     onAnswered,

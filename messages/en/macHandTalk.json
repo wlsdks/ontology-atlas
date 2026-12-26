@@ -3,6 +3,7 @@
   "ask": {
     "title": "Let it use {app}?",
     "who": "{agent} says it needs it for this work.",
+    "unknownSigner": "Atlas cannot tell who made this app. Check that it is one you installed: {id}, {place}",
     "once": "<name>This chat only</name>: it asks again after this chat ends.",
     "always": "<name>Always allow</name>: every agent on this Mac can use it from now on. It asks again only when one request moves from one app to another.",
     "real": "Every press is real. Pressing Send sends at once, and you are not asked before each press.",
@@ -22,7 +23,8 @@
   },
   "atWork": {
     "title": "Working in {app}",
-    "time": "{elapsed} so far, last action {last} ago"
+    "time": "{elapsed} so far, last action {last} ago",
+    "open": "{title}. Open the conversation"
   },
   "elapsed": {
     "seconds": "{seconds}s",

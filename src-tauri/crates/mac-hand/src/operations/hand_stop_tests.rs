@@ -1,10 +1,13 @@
 use std::fs;
 use std::path::Path;
+use std::sync::Mutex;
+use std::sync::mpsc::sync_channel;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use act_door::{Door, Turns};
 use confined_files::fault_points::{Fault, FaultRun};
+use hand_rules::acts::HandAct;
 use hand_rules::seen::Outcome;
 use hand_rules::wire::{AskOf, ToldOf, Why};
 use serde_json::{Value, json};
@@ -12,7 +15,7 @@ use test_acts::{Acts, Told};
 use turn_door::{AskedBy, Turn};
 
 use crate::planted::{
-    Does, PlantedDesk, PlantedHand, PlantedItem, acts, as_asked, changed, installed, picked,
+    Does, PlantedDesk, PlantedHand, PlantedItem, acts, as_asked, changed, installed, locked, picked,
 };
 
 const LONG: Duration = Duration::from_secs(20);
@@ -99,6 +102,43 @@ fn a_full_disk_holds_no_stop_back_and_lets_nothing_go_on() {
         );
         desk.hand.tells(changed(Outcome::Changed));
     });
+}
+
+/// The line before the act is on its way to a disk that hangs. The stop is through at once, and the act
+/// does not go out once the disk has answered.
+#[test]
+fn a_stop_waits_for_no_disk_and_the_act_behind_it_does_not_go_out() {
+    let (desk, turn) = desk_with(PlantedHand::that(as_asked));
+    let (hangs, hanging) = sync_channel(1);
+    let (answers, answer) = sync_channel::<()>(0);
+    let hangs = move || {
+        let _ = hangs.send(());
+        let _ = answer.recv();
+    };
+    let _slow = FaultRun::under(&desk.records(), 0, Fault::Meanwhile(Box::new(hangs)));
+    let told = thread::scope(|scope| {
+        // Gone with this closure, so that a failure lets the press go on.
+        let answers = answers;
+        let press = scope.spawn(|| desk.presses(&turn, "Mail", "보내기"));
+        hanging
+            .recv_timeout(LONG)
+            .expect("the line is on its way to the disk");
+        let (stopped, stops) = sync_channel(1);
+        let (desk, turn) = (&desk, &turn);
+        scope.spawn(move || stopped.send(desk.stops(turn)));
+        let sent = stops.recv_timeout(Duration::from_secs(5));
+        assert_eq!(sent, Ok(json!(null)), "the stop waited for the disk");
+        answers.send(()).expect("the disk waits");
+        press.join().expect("it answers")
+    });
+    assert!(told.starts_with("stopped_by_person\n"), "{told}");
+    assert_eq!(desk.hand.acts(), 0);
+    desk.ends(&turn);
+    let record = &desk.present()["records"][0];
+    assert_eq!(record["ending"], json!({ "kind": "stopped", "sent": null }));
+    assert_eq!(record["steps"], json!([]));
+    let text = fs::read_to_string(desk.records().join("record.jsonl")).expect("a record");
+    assert!(text.contains("\"unsent\":1"), "{text}");
 }
 
 #[test]
@@ -189,6 +229,89 @@ fn an_act_the_helper_kept_back_for_a_stop_is_no_step() {
     let record = &desk.present()["records"][0];
     assert_eq!(record["ending"], json!({ "kind": "stopped", "sent": null }));
     assert_eq!(record["steps"], json!([]));
+}
+
+/// The helper has said nothing of it, so nobody may say that it was kept back.
+#[test]
+fn a_helper_without_a_word_leaves_open_whether_the_act_went_out() {
+    let hand = PlantedHand::that(move |what| match what {
+        AskOf::Act { .. } => Does::Waits,
+        AskOf::Stop {} => Does::Dies,
+        _ => as_asked(what),
+    });
+    let (desk, turn) = desk_with(hand);
+    while_a_press_is_out(&desk, &turn, || {
+        assert_eq!(desk.stops(&turn), "보내기");
+    });
+}
+
+#[test]
+fn a_stop_over_two_apps_names_the_act_that_went_out_and_not_the_one_kept_back() {
+    let apps = [
+        installed("com.apple.mail", "Mail"),
+        installed("com.apple.notes", "Notes"),
+    ];
+    // Mail's look is the second ask and its act the third; both of Notes come after them.
+    let hand = holds_its_act(true);
+    let desk = PlantedDesk::tried(
+        &apps,
+        PlantedItem::with(apps.iter().map(picked)),
+        hand,
+        LONG,
+    );
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Mail");
+    while_a_press_is_out(&desk, &turn, || {
+        let mut board = desk.desk.board();
+        board.take_hand(&turn, &apps[1], 0);
+        let work = board.works.of_mut(turn.of, &apps[1].copy.id);
+        let work = work.expect("it has the hand");
+        work.sent = Some(9);
+        let run = work.run.as_mut().expect("a run");
+        run.sent(run.next(&HandAct::Key { key: "up".into() }));
+        drop(board);
+        assert_eq!(desk.stops(&turn), "보내기");
+        desk.hand.tells(changed(Outcome::Changed));
+    });
+}
+
+/// The helper knows nothing of an opening: Atlas asks macOS for it itself.
+#[test]
+fn an_app_that_was_being_opened_is_named_whatever_the_helper_says_of_its_acts() {
+    let notes = installed("com.apple.notes", "Notes");
+    let hand = PlantedHand::that(|what| match what {
+        AskOf::Look { .. } => Does::Tells(ToldOf::Refused {
+            why: Why::NotRunning,
+        }),
+        AskOf::Stop {} => Does::Tells(ToldOf::Stopped { sent: Some(77) }),
+        _ => as_asked(what),
+    });
+    let item = PlantedItem::with([picked(&notes)]);
+    let desk = PlantedDesk::tried(&[notes], item, hand, LONG);
+    let turn = desk.turn(1);
+    let (opens, opening) = sync_channel(0);
+    let (stopped, goes_on) = sync_channel::<()>(0);
+    let goes_on = Mutex::new(goes_on);
+    let holds = move || {
+        opens.send(()).expect("somebody waits");
+        locked(&goes_on).recv().is_ok()
+    };
+    assert!(desk.mac.opens.set(Box::new(holds)).is_ok());
+    let told = thread::scope(|scope| {
+        // Gone with this closure, so that a failure lets the look go on.
+        let stopped = stopped;
+        let look = scope.spawn(|| desk.looks(&turn, "Notes"));
+        opening.recv_timeout(LONG).expect("it is opened");
+        assert_eq!(desk.stops(&turn), "Notes");
+        stopped.send(()).expect("it waits");
+        look.join().expect("it answers")
+    });
+    assert!(told.starts_with("stopped_by_person\n"), "{told}");
+    desk.ends(&turn);
+    assert_eq!(
+        desk.present()["records"][0]["ending"],
+        json!({ "kind": "stopped", "sent": "Notes" })
+    );
 }
 
 #[test]

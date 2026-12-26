@@ -68,7 +68,7 @@ impl Desk {
         let last = last.flatten();
         let mut held = self.board();
         let board = &mut *held;
-        let Some(work) = board.works.of_mut(turn.of, app) else {
+        let Some(work) = board.works.of_turn(&turn, app) else {
             return;
         };
         let began = began(work);
@@ -77,6 +77,7 @@ impl Desk {
         // Of a turn that waits for macOS's switch the person is told, though it has come to nothing.
         let run =
             run.or_else(|| (how == HowItEnded::PermissionOff).then(|| Run::begin(work.began_ms)));
+        let mut ends_with = None;
         let still_waits = work.waits != HandWaits::Nothing && !work.was_stopped;
         if let Some(run) = run.filter(|run| {
             !run.steps.is_empty() || run.read_at_ms.is_some() || how == HowItEnded::PermissionOff
@@ -88,19 +89,9 @@ impl Desk {
                 at_ms,
                 read_at_ms: last.as_ref().map_or(run.read_at_ms, |_| Some(at_ms)),
             };
-            if let Some(file) = &mut board.file {
-                let began = if run.is_kept {
-                    Ok(())
-                } else {
-                    file.began(run.id, &began)
-                };
-                if let Err(error) = began.and_then(|()| file.ended(run.id, &ended)) {
-                    log::warn!("the end of a turn of the hand is not written down: {error}");
-                    board.file = None;
-                }
-            }
+            ends_with = Some((run.id, (!run.is_kept).then(|| began.clone()), ended.clone()));
             let record = record(run.id, &began, run.steps, ended, seen);
-            board.add_record(app, record, at_ms);
+            board.add_record(app, record);
         }
         if still_waits {
             board.tell_work(turn.of, app);
@@ -109,7 +100,15 @@ impl Desk {
                 work.of == turn.of && work.turn == turn.id && work.app.copy.id == *app
             });
         }
+        drop(held);
         self.has_changed();
+        if let Some((run, began, ended)) = ends_with {
+            self.writes(|file| {
+                began.map_or(Ok(()), |began| file.began(run, &began))?;
+                file.ended(run, &ended)
+            });
+            self.trims_the_record();
+        }
     }
 
     /// Once no call is under way. `None` where the next turn has taken over what waited.
@@ -137,15 +136,16 @@ impl Desk {
 
     /// Nothing is said of what an act came to before this. Only a turn that acted needs it.
     fn last_look(&self, turn: Turn, app: &BundleId) -> Option<(Life, LookSeen)> {
-        let (app, requirement) = {
-            let mut board = self.board();
+        let app = {
+            let board = self.board();
             let work = board.works.of(turn.of, app)?;
-            let run = work.run.as_ref()?;
-            let copy = work.app.copy.clone();
-            let has_acted = !run.steps.is_empty();
-            let may = has_acted && board.may_use(turn.of, &copy);
-            may.then(|| (copy.clone(), board.requirement_of(&copy)))?
+            let has_acted = !work.run.as_ref()?.steps.is_empty();
+            has_acted.then(|| work.app.copy.clone())?
         };
+        let requirement = self.parts().computer.signature(&app.path)?.requirement;
+        if !self.board().may_use(turn.of, &app, &requirement) {
+            return None;
+        }
         match self.asks_again(&AskOf::Look { app, requirement })? {
             (life, ToldOf::Look { look, .. }) => Some((life, look)),
             _ => None,

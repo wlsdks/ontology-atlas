@@ -1,0 +1,33 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { invokeOf } from '@/tests/helpers/fake-operations';
+
+import failures from '../../../../messages/en/failures.json';
+import macHandTalk from '../../../../messages/en/macHandTalk.json';
+import type { HandAsk } from '../contract';
+import { MacHandAsk } from './MacHandAsk';
+
+const runtime = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: runtime.invoke }));
+beforeEach(() => void runtime.invoke.mockImplementation(invokeOf({ hand_app_icon: () => ({ png: null }) })));
+afterEach(cleanup);
+
+/** Once the letter that stands for the icon is there, nothing is still on its way. */
+async function shows(unknownSignerPlace: string | null) {
+  const ask: HandAsk = { id: 'a1', conversation: 'c1', app: { id: 'com.example.notes', name: 'Notes' }, agent: 'Claude Agent', unknownSignerPlace, askedAt: '2026-12-27T00:00:00.000Z', alsoRead: null };
+  render(
+    <IntlProvider locale="en" timeZone="UTC" messages={{ macHandTalk, failures }}>
+      <MacHandAsk ask={ask} onAnswered={() => undefined} />
+    </IntlProvider>,
+  );
+  await screen.findByText('N');
+  return screen.queryByTestId('mac-hand-ask-unknown-signer');
+}
+
+it('names the identifier and the place of an app whose maker nobody vouches for, as any app can call itself Notes', async () => {
+  expect((await shows('/Users/a/Applications/Notes.app'))?.textContent).toContain('com.example.notes, /Users/a/Applications/Notes.app');
+  cleanup();
+  expect(await shows(null)).toBeNull();
+});

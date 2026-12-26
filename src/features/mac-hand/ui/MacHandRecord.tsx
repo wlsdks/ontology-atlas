@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
+import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { Button } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -45,7 +46,7 @@ function useEndingWords({ ending, steps, app, readAt }: HandRecord, waiting: Han
   /** How an act is told, and its words: a text by what was written, a key by itself, anything else by its part. */
   const told = (step: Pick<HandStep, 'act' | 'part' | 'text'>, kind: 'object' | 'topic') => {
     const said = step.act === 'write' ? (step.text === null ? 'set' : 'write') : step.act === 'menu' ? 'press' : step.act;
-    const word = said === 'write' ? step.text! : step.part;
+    const word = spelledOutInProse(said === 'write' ? step.text! : step.part);
     return { said, words: { part: word, text: word, josa: particle(word, kind) } } as const;
   };
   const act = (part: string, kind: 'object' | 'topic' = 'object') => told(steps.findLast((step) => step.part === part) ?? { act: 'press', part, text: null }, kind);
@@ -57,7 +58,8 @@ function useEndingWords({ ending, steps, app, readAt }: HandRecord, waiting: Han
   };
   switch (ending.kind) {
     case 'shown': {
-      const { what, within } = ending;
+      const what = spelledOutInProse(ending.what);
+      const within = ending.within === null ? null : spelledOutInProse(ending.within);
       const josa = particle(what, 'subject');
       return {
         title: within === null ? t('shown.alone', { what, josa }) : t('shown.within', { what, within, josa }),
@@ -66,7 +68,7 @@ function useEndingWords({ ending, steps, app, readAt }: HandRecord, waiting: Han
     }
     case 'changed': {
       const { said, words } = act(ending.after);
-      return { title: t(`changed.${said}`, words), detail: ending.new === null ? null : t('changed.detail', { what: ending.new }) };
+      return { title: t(`changed.${said}`, words), detail: ending.new === null ? null : t('changed.detail', { what: spelledOutInProse(ending.new) }) };
     }
     case 'nothing-changed': {
       const { said, words } = act(ending.after);
@@ -79,7 +81,9 @@ function useEndingWords({ ending, steps, app, readAt }: HandRecord, waiting: Han
     case 'stopped': {
       if (ending.sent !== null) {
         const { said, words } = act(ending.sent, 'topic');
-        return { title: t('stopped.title'), detail: t(`stopped.sent.${said}`, words) };
+        const became = steps.findLast((step) => step.part === ending.sent)?.became;
+        const isKnown = became === 'changed' || became === 'nothing';
+        return { title: t('stopped.title'), detail: t(`stopped.${isKnown ? 'sent' : 'maybe'}.${said}`, words) };
       }
       const done = upTo();
       return { title: t('stopped.title'), detail: done === null ? t('stopped.nothing') : `${done} ${t('stopped.after')}` };

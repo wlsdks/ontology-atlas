@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::sync::Arc;
-use std::sync::mpsc::{SyncSender, sync_channel};
 
 use hand_rules::acts::{HandAct, PartRef};
 use hand_rules::names::{AppCopy, BundleId};
@@ -11,52 +10,65 @@ use hand_rules::seen::{ActSeen, LookSeen};
 use hand_rules::wire::{Permission, Why};
 use machine_calls::process_key::StartTime;
 use machine_calls::signed_app::is_still;
-use quiet_hand::{Act, Doing, Hand, Look, Marks, Refusal, Target};
+use quiet_hand::{Act, Hand, Look, Marks, Refusal, Target};
 
-use crate::progress::Progress;
+use crate::progress::Flags;
 use crate::seen::{act_seen, look_seen, needs_a_look, not_taken, reads_as};
 use crate::talk::Apps;
 
 /// The word this program is started with to draw the marks.
 pub(crate) const MARKS: &str = "marks";
-/// More than the acts of a second: nobody waits for a mark.
-const MOST_WAITING: usize = 8;
 
 pub(crate) struct Hands {
-    by_app: HashMap<AppCopy, (Process, Hand)>,
-    progress: Arc<Progress>,
+    by_app: ByApp,
     /// The second process of this program, which draws; it is started with the first act.
     marks: Option<Marks>,
 }
 
+struct ByApp {
+    hands: HashMap<AppCopy, (Process, Hand)>,
+    flags: Flags,
+}
+
 impl Hands {
-    pub(crate) fn new(progress: Arc<Progress>) -> Self {
+    pub(crate) fn new(flags: Flags) -> Self {
+        let hands = HashMap::new();
         Self {
-            by_app: HashMap::new(),
-            progress,
+            by_app: ByApp { hands, flags },
             marks: None,
         }
     }
+}
 
+impl ByApp {
     /// The running copy is asked for anew each time: an app may have ended, and another one may run at its
     /// path or have its process id now. It is not looked at before it is known.
     fn on(&mut self, app: &AppCopy, requirement: &str) -> Result<&mut Hand, Why> {
-        if self.permission(Some(&app.id)) != Permission::Allowed {
+        if permission(&app.id) != Permission::Allowed {
             return Err(Why::PermissionOff);
         }
         let known = running_as_picked(&quiet_hand::running(), app, requirement);
-        if self.by_app.get(app).map(|(process, _)| *process) != known.ok() {
-            self.by_app.remove(app);
+        if self.hands.get(app).map(|(process, _)| *process) != known.ok() {
+            self.hands.remove(app);
         }
         let process = known?;
-        match self.by_app.entry(app.clone()) {
+        match self.hands.entry(app.clone()) {
             Entry::Occupied(known) => Ok(&mut known.into_mut().1),
             Entry::Vacant(place) => {
                 let mut hand = Hand::on(process.pid).map_err(|refusal| why(&refusal))?;
-                hand.halt = self.progress.halt();
+                hand.halt = Arc::clone(&self.flags.halt);
+                hand.sent = Arc::clone(&self.flags.sent);
                 Ok(&mut place.insert((process, hand)).1)
             }
         }
+    }
+}
+
+fn permission(app: &BundleId) -> Permission {
+    match quiet_hand::permission(app.as_str(), false) {
+        quiet_hand::Permission::Allowed => Permission::Allowed,
+        quiet_hand::Permission::OtherAppsOnly => Permission::ThisAppNot,
+        quiet_hand::Permission::None => Permission::Off,
     }
 }
 
@@ -87,22 +99,16 @@ fn running_as_picked(
 
 impl Apps for Hands {
     fn permission(&mut self, app: Option<&BundleId>) -> Permission {
-        let Some(app) = app else {
-            return if quiet_hand::permission_at_all(true) {
-                Permission::Allowed
-            } else {
-                Permission::Off
-            };
-        };
-        match quiet_hand::permission(app.as_str(), false) {
-            quiet_hand::Permission::Allowed => Permission::Allowed,
-            quiet_hand::Permission::OtherAppsOnly => Permission::ThisAppNot,
-            quiet_hand::Permission::None => Permission::Off,
+        match app {
+            Some(app) => permission(app),
+            None if quiet_hand::permission_at_all(true) => Permission::Allowed,
+            None => Permission::Off,
         }
     }
 
     fn look(&mut self, app: &AppCopy, requirement: &str) -> Result<(String, LookSeen), Why> {
         let look = self
+            .by_app
             .on(app, requirement)?
             .look()
             .map_err(|refusal| why(&refusal))?;
@@ -116,89 +122,36 @@ impl Apps for Hands {
         act: &HandAct,
         while_in_front: bool,
     ) -> Result<(String, ActSeen), Why> {
-        let progress = Arc::clone(&self.progress);
-        let mut marks = self.marks.take();
-        let hand = self.on(app, requirement);
-        let done = hand.and_then(|hand| {
-            hand.leave_front_app_alone = !while_in_front;
-            let draws = |doing| {
-                if marks.is_none() {
-                    marks = start_marks().ok();
-                }
-                if let Some(to) = marks.as_ref().and_then(Marks::teller) {
-                    let _ = to.try_send(doing);
-                }
-            };
-            told_as_it_goes(&progress, draws, |about_to| {
-                let hand = Told::new(hand, about_to);
-                acted(hand.0, act)
-            })
-        });
-        self.marks = marks;
-        done
+        let hand = self.by_app.on(app, requirement)?;
+        if self.marks.is_none() {
+            self.marks = start_marks().ok();
+        }
+        hand.marks = self.marks.as_ref().and_then(Marks::teller);
+        hand.leave_front_app_alone = !while_in_front;
+        let act = act_of(hand, act)?;
+        let done = hand.act(&act);
+        let part = |look: Option<&Look>| meant(&act, look?);
+        match done {
+            Ok(report) => {
+                let after = hand.shown();
+                let seen = act_seen(&report, after, part(after));
+                Ok((quiet_hand::report_as_text(&report), seen))
+            }
+            Err(Refusal::NotTaken { now }) => {
+                let after = hand.look().ok();
+                let seen = not_taken(&now, after.as_ref(), part(after.as_ref()));
+                Ok((String::new(), seen))
+            }
+            Err(refusal) => Err(why(&refusal)),
+        }
     }
 
     fn in_front(&mut self) -> Vec<(BundleId, bool)> {
-        let hands = self.by_app.iter();
+        let hands = self.by_app.hands.iter();
         hands
             .map(|(app, (_, hand))| (app.id.clone(), hand.in_front()))
             .collect()
     }
-}
-
-fn acted(hand: &mut Hand, act: &HandAct) -> Result<(String, ActSeen), Why> {
-    let act = act_of(hand, act)?;
-    let done = hand.act(&act);
-    let part = |look: Option<&Look>| meant(&act, look?);
-    match done {
-        Ok(report) => {
-            let after = hand.shown();
-            let seen = act_seen(&report, after, part(after));
-            Ok((quiet_hand::report_as_text(&report), seen))
-        }
-        Err(Refusal::NotTaken { now }) => {
-            let after = hand.look().ok();
-            let seen = not_taken(&now, after.as_ref(), part(after.as_ref()));
-            Ok((String::new(), seen))
-        }
-        Err(refusal) => Err(why(&refusal)),
-    }
-}
-
-/// A hand that tells its marks for one act. Dropped, also by a panic, it lets the listener end.
-struct Told<'a>(&'a mut Hand);
-
-impl<'a> Told<'a> {
-    fn new(hand: &'a mut Hand, about_to: SyncSender<Doing>) -> Self {
-        hand.marks = Some(about_to);
-        Self(hand)
-    }
-}
-
-impl Drop for Told<'_> {
-    fn drop(&mut self) {
-        self.0.marks = None;
-    }
-}
-
-/// Runs one act. The hand tells its mark right before it touches the app, which is how a stop and the
-/// answer know that the act has gone out, so all it told is heard before this returns. `work` lets go of
-/// what it is given.
-fn told_as_it_goes<Done>(
-    progress: &Progress,
-    mut draws: impl FnMut(Doing) + Send,
-    work: impl FnOnce(SyncSender<Doing>) -> Done,
-) -> Done {
-    let (tells, about_to) = sync_channel(MOST_WAITING);
-    std::thread::scope(|scope| {
-        scope.spawn(move || {
-            for doing in about_to {
-                progress.goes_out();
-                draws(doing);
-            }
-        });
-        work(tells)
-    })
 }
 
 #[expect(
@@ -382,28 +335,6 @@ mod tests {
             ..part("Send", Some(5))
         };
         assert_eq!(among(&look, &menu), Err(Why::Gone));
-    }
-
-    #[test]
-    fn an_act_that_fails_at_once_has_gone_out_by_the_time_it_is_answered() {
-        for act in 1..=200 {
-            let progress = Progress::default();
-            assert!(progress.begins(act));
-            let mut drawn = 0;
-            let failed = told_as_it_goes(
-                &progress,
-                |_| {
-                    std::thread::sleep(std::time::Duration::from_micros(50));
-                    drawn += 1;
-                },
-                |about_to| about_to.try_send(Doing { pid: 1, at: None }).is_ok(),
-            );
-            assert!(failed && progress.has_gone_out(act) && drawn == 1);
-        }
-        let progress = Progress::default();
-        assert!(progress.begins(1));
-        told_as_it_goes(&progress, |_| (), drop);
-        assert!(!progress.has_gone_out(1), "it told nothing");
     }
 
     #[test]

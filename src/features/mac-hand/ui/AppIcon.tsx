@@ -5,7 +5,8 @@ import { cn } from '@/shared/lib/cn';
 
 import type { AppName } from '../contract';
 
-const SIZE = { row: 'size-8', card: 'size-12' } as const;
+const SIZE = { rail: 'size-5', strip: 'size-6', row: 'size-8', card: 'size-12' } as const;
+const RING_SIZE = { rail: 'size-8.5', strip: 'size-10' } as const;
 
 /** By app: an icon does not change while Atlas runs, and the same app stands in many places. */
 const icons = new Map<string, Promise<string | null>>();
@@ -38,7 +39,16 @@ export function AppIcon({ app, size }: { app: AppName; size: keyof typeof SIZE }
   if (png !== null) return <img src={`data:image/png;base64,${png}`} alt="" draggable={false} className={cn('shrink-0', SIZE[size])} />;
   return (
     <span aria-hidden className={cn('grid shrink-0 place-items-center rounded-card bg-[color:var(--color-overlay-3)] text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-secondary)]', SIZE[size])}>
-      {read?.id === app.id ? [...app.name][0] : null}
+      {read?.id === app.id ? /[\p{L}\p{N}]/u.exec(app.name)?.[0] : null}
+    </span>
+  );
+}
+
+/** The app an agent works in, in the ring the hand draws round that app's window. */
+export function AppIconAtWork({ app, size }: { app: AppName; size: keyof typeof RING_SIZE }) {
+  return (
+    <span className={cn('hand-ring', RING_SIZE[size])}>
+      <AppIcon app={app} size={size} />
     </span>
   );
 }

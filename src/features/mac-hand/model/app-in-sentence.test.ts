@@ -18,6 +18,10 @@ it.each([
   expect([said.app + said.object, said.app + said.subject, said.app + said.direction]).toEqual([object, subject, direction]);
 });
 
+it.each(['ko', 'en'])('writes out a character that would turn or hide a name, in %s', (locale) => {
+  expect(appInSentence('Mail\u202Egpj', locale).app).toContain('Mail\\u{202e}gpj');
+});
+
 it('leaves a name as it is in a language without particles', () => {
   expect(appInSentence('Mail', 'en')).toEqual({ app: 'Mail', object: '', subject: '', direction: '' });
 });
