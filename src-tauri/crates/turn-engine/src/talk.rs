@@ -28,7 +28,7 @@ pub use view::{
     TalkChange, TalkLine, TalkStanding, TalkTurn, TalkView,
 };
 
-use crate::limits::REMEMBERED_AS_OVER;
+use crate::limits::{LET_GO_BEYOND, REMEMBERED_AS_OVER, TALK_BYTES};
 use answers::{Asked, Whose};
 use details::Details;
 use message::Message;
@@ -139,8 +139,27 @@ impl Talk {
             Said::Missed { of, .. } => self.missed(of, at),
             Said::Gone => self.gone(at),
         }
+        self.keep_within_the_limit();
         self.heard(at, is_unreadable, begins);
         self.stand();
+    }
+
+    fn held_bytes(&self) -> usize {
+        let early = self.messages.iter().map(Message::bytes).sum::<usize>();
+        let asked = self.view().asks.iter().map(|ask| ask.what.bytes());
+        let briefs = self.asked.iter().map(Asked::bytes);
+        self.rows.bytes() + self.details.bytes() + early + asked.chain(briefs).sum::<usize>()
+    }
+
+    /// The oldest lines go, and with a line what is early of its message.
+    fn keep_within_the_limit(&mut self) {
+        while self.held_bytes() > TALK_BYTES && !self.rows.places().is_empty() {
+            let over = self.held_bytes() - TALK_BYTES;
+            self.rows.let_go_oldest(over + LET_GO_BEYOND);
+            let rows = &self.rows;
+            self.messages
+                .retain(|message| rows.find(&message.id).is_some());
+        }
     }
 
     fn heard(&mut self, at: SaidAt, is_unreadable: bool, begins: bool) {
@@ -175,20 +194,26 @@ impl Talk {
         of: ItemKey,
         turn: Option<ItemKey>,
         at: SaidAt,
-        text: String,
+        text: Option<String>,
         written: Written,
     ) {
-        let body = LineBody::Person { text, written };
-        let Some(place) = self.rows.find(&of) else {
-            return self.rows.add(at, of, turn, body);
+        let place = self.rows.find(&of);
+        let line = place.and_then(|place| self.rows.line(place));
+        let body = match line.map(|line| (&line.body, &line.turn)) {
+            None | Some((LineBody::Gap { .. }, _)) => {
+                text.map(|text| LineBody::Person { text, written })
+            }
+            Some((before @ LineBody::Person { .. }, None)) => {
+                turn.is_some().then(|| before.clone())
+            }
+            Some(_) => None,
         };
-        let is_better_known = self.rows.line(place).is_some_and(|line| match line.body {
-            LineBody::Gap { .. } => true,
-            LineBody::Person { .. } => line.turn.is_none() && turn.is_some(),
-            _ => false,
-        });
-        if is_better_known {
-            self.rows.became(place, turn, body);
+        let Some(body) = body else {
+            return;
+        };
+        match place {
+            Some(place) => self.rows.became(place, turn, body),
+            None => self.rows.add(at, of, turn, body),
         }
     }
 
@@ -205,6 +230,9 @@ impl Talk {
                 heard: HowHeard::Growing,
             };
             self.rows.add(at, of.clone(), Some(turn.clone()), body);
+            if self.rows.find(of).is_none() {
+                return;
+            }
             self.messages.push(Message::new(of.clone()));
         }
         let place = known.or_else(|| self.rows.find(of));
@@ -273,7 +301,10 @@ impl Talk {
                 ended_at,
                 ..
             }) => {
-                let is_end_news = !begins && !is_told(*before) && *before != state;
+                // A refusal can lose to the answer in the agent's own place.
+                let ran_after_all = *before == StepState::Refused && has_run(state);
+                let is_end_news =
+                    !begins && *before != state && (ran_after_all || !is_told(*before));
                 let is_start_news = begins && started_at.is_none();
                 let (state, ended_at) = if is_end_news {
                     (state, ended_now)
@@ -288,6 +319,9 @@ impl Talk {
         let added = what.filter(|_| known.is_none());
         if !is_better_known && added.is_none() {
             return;
+        }
+        if has_run(state) {
+            self.refusal_lost(&of, state);
         }
         let let_go = self.details.keep(&of, detail);
         let returned = self.details.returned(&of);
@@ -313,6 +347,38 @@ impl Talk {
             self.output_let_go(id);
         }
         self.count_changes(turn);
+    }
+
+    /// The step a person refused ran all the same.
+    fn refusal_lost(&mut self, step: &ItemKey, state: StepState) {
+        let answer = if state == StepState::Done {
+            AnswerGiven::Elsewhere
+        } else {
+            AnswerGiven::Unknown
+        };
+        let refused = self.rows.places().rev().find_map(|place| {
+            let line = self.rows.line(place)?;
+            match &line.body {
+                LineBody::Answer {
+                    step: of,
+                    helper,
+                    asked,
+                    answer: AnswerGiven::Refused { .. },
+                } if of.as_ref() == Some(step) => {
+                    let body = LineBody::Answer {
+                        step: of.clone(),
+                        helper: helper.clone(),
+                        asked: asked.clone(),
+                        answer: answer.clone(),
+                    };
+                    Some((place, line.turn.clone(), body))
+                }
+                _ => None,
+            }
+        });
+        if let Some((place, turn, body)) = refused {
+            self.rows.became(place, turn, body);
+        }
     }
 
     fn output_let_go(&mut self, id: ItemKey) {
@@ -426,6 +492,10 @@ impl Talk {
 /// Whether the agent, or the person, told how it ended.
 const fn is_told(state: StepState) -> bool {
     !matches!(state, StepState::Runs | StepState::NotTold)
+}
+
+const fn has_run(state: StepState) -> bool {
+    matches!(state, StepState::Done | StepState::Failed)
 }
 
 fn remember<T>(kept: &mut VecDeque<T>, one: T) {

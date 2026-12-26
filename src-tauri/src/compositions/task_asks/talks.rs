@@ -120,7 +120,7 @@ impl HeldTalks {
         let mut held = self.held();
         for (_, one) in held.extract_if(.., |of, _| is_over(of)) {
             for id in one.listed {
-                let _ = self.asks.publish(TaskAsksItem::Went { id });
+                let _ = self.asks.publish_and_forget(TaskAsksItem::Went { id });
             }
         }
     }
@@ -136,7 +136,8 @@ impl HeldTalks {
                 }
                 TalkChange::AskOver { id } if held.listed.contains(id) => {
                     held.listed.retain(|listed| listed != id);
-                    let _ = self.asks.publish(TaskAsksItem::Went { id: id.clone() });
+                    let went = TaskAsksItem::Went { id: id.clone() };
+                    let _ = self.asks.publish_and_forget(went);
                 }
                 _ => {}
             }

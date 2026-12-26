@@ -44,6 +44,11 @@ pub(crate) const TALK_TURNS: usize = 500; // not a budget: more than its lines a
 pub(crate) const LINES_AT_ONCE: usize = 200; // not a budget: several screens
 /// The same in bytes, so that a snapshot leaves room for what follows it.
 pub(crate) const LINE_BYTES_AT_ONCE: usize = 96 * 1024; // Q27
+/// All that one talk holds: its lines, what is early of its messages, its questions and its steps'
+/// details. The oldest lines go first.
+pub(crate) const TALK_BYTES: usize = 14 * 1024 * 1024; // not a budget: a dozen talks hold 168 MiB at most
+/// How much more goes at once, as each time every line moves.
+pub(crate) const LET_GO_BEYOND: usize = 256 * 1024; // not a budget: a fiftieth
 /// What is kept of all that the steps of one talk were given and gave back. The oldest goes first.
 pub(crate) const STEP_DETAIL_BYTES: usize = 4 * 1024 * 1024; // not a budget: a dozen talks hold 48 MiB at most
 /// The end of an output, which tells how it went.

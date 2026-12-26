@@ -2,12 +2,14 @@ use agent_talk::{Brief, Does, HelperAgent, LineCount, Step, Wanted};
 use atlas_contract::Count;
 use serde_json::{Map, Value};
 
-use crate::tool_words::WorkFolder;
+use crate::tool_words::{WorkFolder, as_json};
 
 /// The names under which a tool is given the one file or folder it works on.
 const FILE_FIELDS: [&str; 3] = ["file_path", "notebook_path", "path"];
 /// Two texts whose lines make more pairs are not compared.
 const MOST_COMPARED: usize = 4_000_000;
+/// Of one text on a line. More than a person reads there, and as long as a path may be.
+const LONGEST_ON_A_LINE: usize = 4 * 1024;
 
 pub(super) fn step(
     tool: &str,
@@ -17,12 +19,22 @@ pub(super) fn step(
 ) -> Step {
     let text = |name: &str| input.get(name).and_then(Value::as_str);
     let files = FILE_FIELDS.iter().filter_map(|name| text(name));
+    let mut is_cut = false;
+    let mut short = |text: &str| {
+        let end = text.floor_char_boundary(LONGEST_ON_A_LINE);
+        is_cut |= end < text.len();
+        text.get(..end).unwrap_or_default().to_owned()
+    };
+    let files = files.map(|file| short(&place.name(file))).collect();
+    let command = text("command").map(&mut short);
+    let description = text("description").map(&mut short);
     Step {
         tool: tool.to_owned(),
         does: does(tool),
-        files: files.map(|file| place.name(file)).collect(),
-        command: text("command").map(str::to_owned),
-        description: text("description").map(str::to_owned),
+        files,
+        command,
+        description,
+        is_cut,
         changed: (tool == "Edit").then(|| edited(input)).flatten(),
         helper,
     }
@@ -59,7 +71,7 @@ pub(super) fn returned(response: Value) -> String {
     }
     match response {
         Value::String(text) => text,
-        other => serde_json::to_string_pretty(&other).unwrap_or_default(),
+        other => as_json(&other),
     }
 }
 

@@ -4,6 +4,10 @@
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
+/// Of a tool, an agent, a turn or a message. A longer one is a form this does not know.
+const LONGEST_NAME: usize = 512;
+const LONGEST_FOLDER: usize = 4 * 1024;
+
 #[derive(Deserialize)]
 #[serde(tag = "hook_event_name")]
 pub(super) enum Report {
@@ -68,9 +72,46 @@ pub(super) struct By {
     pub(super) agent_type: Option<String>,
 }
 
+impl By {
+    fn names(&self) -> [Option<&str>; 2] {
+        [self.agent_id.as_deref(), self.agent_type.as_deref()]
+    }
+}
+
 impl Report {
     /// None for a form this does not know, as of a newer Claude Code.
     pub(super) fn read(written: &[u8]) -> Option<Self> {
-        serde_json::from_slice(written).ok()
+        let report: Self = serde_json::from_slice(written).ok()?;
+        let folder = match &report {
+            Self::PermissionRequest(request) => request.cwd.as_deref(),
+            _ => None,
+        };
+        let names = report.names();
+        let is_known = names
+            .iter()
+            .flatten()
+            .all(|name| name.len() <= LONGEST_NAME)
+            && folder.is_none_or(|folder| folder.len() <= LONGEST_FOLDER);
+        is_known.then_some(report)
+    }
+
+    /// Those that are kept as they are.
+    fn names(&self) -> [Option<&str>; 4] {
+        match self {
+            Self::MessageDisplay {
+                turn_id,
+                message_id,
+                ..
+            } => [Some(turn_id), Some(message_id), None, None],
+            Self::PreToolUse(tool) | Self::PostToolUse(tool) | Self::PostToolUseFailure(tool) => {
+                let [id, name] = tool.by.names();
+                [Some(&tool.tool_use_id), Some(&tool.tool_name), id, name]
+            }
+            Self::PermissionRequest(request) => {
+                let [id, name] = request.by.names();
+                [Some(&request.tool_name), None, id, name]
+            }
+            _ => [None; 4],
+        }
     }
 }

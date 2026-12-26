@@ -114,7 +114,7 @@ fn person(of: &str, text: &str) -> Said {
     Said::Person {
         of: key(of),
         turn: Some(key(of)),
-        text: text.into(),
+        text: Some(text.into()),
         written: Written::Elsewhere,
     }
 }
@@ -135,6 +135,7 @@ fn change(tool: &str, file: &str, lines: Option<(u64, u64)>) -> Step {
         files: vec![file.into()],
         command: None,
         description: None,
+        is_cut: false,
         changed: lines.map(|(added, removed)| LineCount {
             added: Count::of(added),
             removed: Count::of(removed),
@@ -575,4 +576,87 @@ fn a_page_hears_of_the_last_report_once_a_second() {
         .iter()
         .filter(|one| matches!(one, TalkChange::Heard { .. }));
     assert_eq!(heard.count(), 1);
+}
+
+#[test]
+fn a_refusal_that_lost_to_the_agents_own_place_does_not_stand() {
+    for (state, answer) in [
+        (StepState::Done, "answered elsewhere"),
+        (StepState::Failed, "answer unknown"),
+    ] {
+        let mut scene = scene();
+        scene.turn("t1");
+        scene.hear(step(
+            "t1",
+            "s1",
+            Some(change("Edit", "a", Some((1, 0)))),
+            StepState::Runs,
+        ));
+        scene.hear(asks("a1"));
+        assert!(scene.talk.refuse::<Noted>("a1", "no".into()).is_ok());
+        scene.hear(over("a1", AskEnd::Answered));
+        scene.hear(step("t1", "s1", None, StepState::Refused));
+        assert_eq!(scene.lines(), ["step: Edit Refused", "refused: no"]);
+        scene.hear(step("t1", "s1", None, state));
+        let ran = format!("step: Edit {state:?}");
+        assert_eq!(scene.lines(), [ran.as_str(), answer]);
+        scene.hear(step("t1", "s1", None, StepState::Refused));
+        assert_eq!(scene.lines(), [ran.as_str(), answer]);
+    }
+}
+
+/// What a talk holds, counted from outside it.
+fn held(talk: &Talk, steps: usize) -> usize {
+    let view = serde_json::to_string(talk.view()).expect("it writes");
+    let details = (0..steps).filter_map(|step| talk.detail(&format!("s{step}")));
+    let details = details.map(|kept| {
+        let given = kept.given.as_ref().map_or(0, |given| given.bytes());
+        given + kept.returned.as_ref().map_or(0, |out| out.text.len())
+    });
+    let early = talk.messages.iter().map(Message::bytes);
+    view.len() + details.sum::<usize>() + early.sum::<usize>()
+}
+
+#[test]
+fn all_that_one_talk_holds_stays_within_one_number() {
+    use crate::limits::TALK_BYTES;
+    const MIB: usize = 1024 * 1024;
+    let mut scene = scene();
+    scene.turn("t1");
+    let given = |text: String| StepDetail {
+        given: Some(Arc::new(Wanted::Plan { plan: text })),
+        returned: Some("o".repeat(MIB / 4)),
+    };
+    let mut most = 0;
+    for number in 0..40_u32 {
+        let of = format!("p{number}");
+        scene.hear(person(&of, &"p".repeat(MIB)));
+        // Its first part never comes.
+        let early = "e".repeat(MIB);
+        scene.hear(words("t1", "m1", number + 1, PartPlace::Within, &early));
+        let mut what = change("Edit", "a", None);
+        what.command = Some("c".repeat(MIB));
+        scene.hear(Said::Step {
+            of: key(&format!("s{number}")),
+            turn: key("t1"),
+            what: Some(what),
+            state: StepState::Done,
+            detail: given("g".repeat(MIB / 2)),
+        });
+        most = most.max(held(&scene.talk, 40));
+    }
+    assert!(most <= TALK_BYTES, "{most} of {TALK_BYTES}");
+    assert!(most > TALK_BYTES / 2, "{most} of {TALK_BYTES}");
+}
+
+#[test]
+fn a_line_longer_than_all_goes_and_what_follows_it_is_told() {
+    use crate::limits::TALK_BYTES;
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(person("p1", &"p".repeat(TALK_BYTES + 1)));
+    assert_eq!(scene.lines(), [""; 0]);
+    assert_eq!(scene.talk.view().let_go.get(), 1);
+    scene.hear(person("p2", "And now?"));
+    assert_eq!(scene.lines(), ["person: And now?"]);
 }

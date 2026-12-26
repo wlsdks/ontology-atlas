@@ -3,6 +3,7 @@
 //! report can be lost, and one can be heard after a later one.
 
 use std::collections::VecDeque;
+use std::hash::{BuildHasher as _, RandomState};
 use std::sync::Arc;
 
 use agent_talk::{
@@ -10,7 +11,6 @@ use agent_talk::{
     Part, PartPlace, RightToAnswer, RunsOn, Said, SaidAt, StepDetail, StepState, WhyMissed,
     Written,
 };
-use serde_json::{Map, Value};
 
 use super::report::{By, Report, Request, ToolCall};
 use super::request::AnswerForm;
@@ -19,6 +19,15 @@ use crate::tool_words::{WorkFolder, wanted};
 
 /// A report is late by a turn or two at most.
 const TURNS_KNOWN: usize = 8;
+/// Of the last words of a turn, whose last line may come after them.
+const READ_AT_THE_END: usize = 64 * 1024;
+/// A helper's may never end. The oldest is forgotten first, and its question then names no step.
+const MOST_STEPS: usize = 256;
+/// Those that wait in the terminal among them. The oldest is taken for over first.
+const MOST_ASKS: usize = 64;
+const MOST_QUEUED: usize = 256;
+/// Of all questions that wait. One more is told without what it asks, and stands in the terminal.
+pub(super) const ASKED_BYTES: usize = 6 * 1024 * 1024;
 
 /// What the hook of a request was told to print, or that it prints nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,7 +65,6 @@ struct Over {
 struct Queued {
     key: ItemKey,
     at: SaidAt,
-    text: String,
 }
 
 /// A call that has not ended, to find which one a request is for: the request does not say.
@@ -65,14 +73,18 @@ struct OpenStep {
     turn: ItemKey,
     agent: Option<String>,
     tool: String,
-    input: Map<String, Value>,
+    /// What it was given, by its hash under this run's own key.
+    given: u64,
 }
 
 struct OpenAsk {
     id: ItemKey,
     agent: Option<String>,
+    tool: String,
     step: Option<ItemKey>,
     waits: Waits,
+    /// What is held of it, here and for whoever shows it.
+    bytes: usize,
 }
 
 pub(super) struct Runner {
@@ -85,12 +97,15 @@ pub(super) struct Runner {
     step_ended: Option<SaidAt>,
     steps: Vec<OpenStep>,
     asks: Vec<OpenAsk>,
+    /// Those that waited for us and are over, whose hooks wait still.
+    withdrawn: Vec<ItemKey>,
     gone_at: Option<SaidAt>,
+    hashes: RandomState,
     say: Vec<Heard>,
 }
 
 impl Runner {
-    pub(super) const fn new(folder: WorkFolder, first_message: Option<String>) -> Self {
+    pub(super) fn new(folder: WorkFolder, first_message: Option<String>) -> Self {
         Self {
             folder,
             first_message,
@@ -99,9 +114,31 @@ impl Runner {
             step_ended: None,
             steps: Vec::new(),
             asks: Vec::new(),
+            withdrawn: Vec::new(),
             gone_at: None,
+            hashes: RandomState::new(),
             say: Vec::new(),
         }
+    }
+
+    /// What it holds for as long as the run goes on, beside what it was told a moment ago.
+    #[cfg(test)]
+    fn held_bytes(&self) -> usize {
+        let text = |text: &Option<String>| text.as_ref().map_or(0, String::len);
+        let turns = self.turns.iter().map(|turn| {
+            let reads = turn.over.as_ref().map_or(0, |over| text(&over.reads));
+            size_of::<OwnTurn>() + turn.key.as_str().len() + text(&turn.named) + reads
+        });
+        let queued = self.queued.iter();
+        let queued = queued.map(|one| size_of::<Queued>() + one.key.as_str().len());
+        let steps = self.steps.iter().map(|step| {
+            let names = step.id.as_str().len() + step.turn.as_str().len() + step.tool.len();
+            size_of::<OpenStep>() + names + text(&step.agent)
+        });
+        let asks = self.asks.iter().map(|open| {
+            size_of::<OpenAsk>() + open.id.as_str().len() + open.tool.len() + text(&open.agent)
+        });
+        turns.chain(queued).chain(steps).chain(asks).sum()
     }
 
     /// All that is to be said since it was last taken.
@@ -109,12 +146,17 @@ impl Runner {
         std::mem::take(&mut self.say)
     }
 
+    /// Whose hooks are to end without an answer.
+    pub(super) fn withdrawn(&mut self) -> Vec<ItemKey> {
+        std::mem::take(&mut self.withdrawn)
+    }
+
     fn say(&mut self, at: SaidAt, said: Said) {
         self.say.push(Heard { at, said });
     }
 
     pub(super) fn missed(&mut self, at: SaidAt, why: WhyMissed) {
-        let of = key("missed", at);
+        let of = key("not-heard", at);
         self.say(at, Said::Missed { of, why });
     }
 
@@ -213,8 +255,24 @@ impl Runner {
             self.say(at, Said::AsksElsewhere);
             return None;
         };
-        let of = self.step_asked_for(&tool, &input, by.agent_id.as_deref());
+        let agent = by.agent_id.as_deref();
+        let of = self.step_asked_for(&tool, self.hashes.hash_one(&input), agent);
+        // Its step may have ended while this was on its way.
+        let may_be_over = of.is_none() && agent.is_none() && self.step_ended > Some(at);
+        let waits = if may_be_over {
+            Waits::InTheTerminal
+        } else {
+            waits
+        };
         let what = Arc::new(what);
+        let brief = brief(&what, || step(&tool, &input, &self.folder, None));
+        let form = AnswerForm::of(input, Arc::clone(&what));
+        let copies = if form.input.is_empty() { 1 } else { 2 };
+        let bytes = copies * what.bytes() + brief.bytes();
+        if self.asks.iter().map(|open| open.bytes).sum::<usize>() + bytes > ASKED_BYTES {
+            self.say(at, Said::AsksElsewhere);
+            return None;
+        }
         let ask = Ask {
             answered: match waits {
                 Waits::ForUs => AnsweredAt::Here(RightToAnswer::of(id.clone())),
@@ -223,17 +281,23 @@ impl Runner {
             step: of.clone(),
             helper: helper(&by),
             elsewhere: cwd.filter(|folder| !self.folder.holds(folder)),
-            brief: brief(&what, || step(&tool, &input, &self.folder, None)),
-            what: Arc::clone(&what),
+            brief,
+            what,
         };
+        if self.asks.len() == MOST_ASKS {
+            let oldest = self.asks.first().map(|open| open.id.clone());
+            self.asks_over(at, |open| Some(&open.id) == oldest.as_ref());
+        }
         self.asks.push(OpenAsk {
             id,
             agent: by.agent_id,
+            tool,
             step: of,
             waits,
+            bytes,
         });
         self.say(at, Said::Asks(ask));
-        (waits == Waits::ForUs).then_some(AnswerForm { input, what })
+        (waits == Waits::ForUs).then_some(form)
     }
 
     /// The hook of `ask` ended.
@@ -269,7 +333,7 @@ impl Runner {
         self.gone_at = Some(at);
         self.queued.clear();
         self.steps.clear();
-        self.asks.clear();
+        self.withdraw(|_| true);
         if let Some(turn) = self.turns.back_mut().filter(|turn| turn.over.is_none()) {
             turn.over = Some(Over { at, reads: None });
         }
@@ -280,21 +344,23 @@ impl Runner {
         self.say(at, Said::AskOver { ask, how });
     }
 
-    fn asks_over(&mut self, at: SaidAt, is_over: impl Fn(&OpenAsk) -> bool) {
+    /// What was asked and is over, of which whoever hears of its turn needs no word.
+    fn withdraw(&mut self, is_over: impl Fn(&OpenAsk) -> bool) -> Vec<OpenAsk> {
         let over: Vec<OpenAsk> = self.asks.extract_if(.., |open| is_over(open)).collect();
-        for open in over {
+        let waited = over.iter().filter(|open| open.waits == Waits::ForUs);
+        self.withdrawn.extend(waited.map(|open| open.id.clone()));
+        over
+    }
+
+    fn asks_over(&mut self, at: SaidAt, is_over: impl Fn(&OpenAsk) -> bool) {
+        for open in self.withdraw(is_over) {
             self.ask_over(at, open.id, AskEnd::Elsewhere);
         }
     }
 
-    fn step_asked_for(
-        &self,
-        tool: &str,
-        input: &Map<String, Value>,
-        agent: Option<&str>,
-    ) -> Option<ItemKey> {
+    fn step_asked_for(&self, tool: &str, given: u64, agent: Option<&str>) -> Option<ItemKey> {
         let mut same = self.steps.iter().filter(|step| {
-            step.tool == tool && step.input == *input && step.agent.as_deref() == agent
+            step.tool == tool && step.given == given && step.agent.as_deref() == agent
         });
         let one = same.next()?;
         same.next().is_none().then(|| one.id.clone())
@@ -344,7 +410,20 @@ impl Runner {
             self.turns.pop_front();
         }
         self.say(began, Said::Works { turn: turn.clone() });
+        // One that a helper was refused in the terminal is told by nothing else.
+        self.asks_over(began, |open| open.waits == Waits::InTheTerminal);
         turn
+    }
+
+    /// What was typed before is of `turn` now.
+    fn taken_into(&mut self, turn: &ItemKey, Queued { key, at }: Queued) {
+        let person = Said::Person {
+            of: key,
+            turn: Some(turn.clone()),
+            text: None,
+            written: Written::Elsewhere,
+        };
+        self.say(at, person);
     }
 
     fn person(&mut self, at: SaidAt, of: ItemKey, turn: Option<ItemKey>, text: String) {
@@ -357,7 +436,7 @@ impl Runner {
         let person = Said::Person {
             of,
             turn,
-            text,
+            text: Some(text),
             written,
         };
         self.say(at, person);
@@ -377,8 +456,11 @@ impl Runner {
         let turn = match self.turn_at(at) {
             Some(turn) if is_late => turn.key.clone(),
             Some(OwnTurn { over: None, .. }) => {
-                self.person(at, of.clone(), None, text.clone());
-                self.queued.push(Queued { key: of, at, text });
+                self.person(at, of.clone(), None, text);
+                if self.queued.len() == MOST_QUEUED {
+                    self.queued.remove(0);
+                }
+                self.queued.push(Queued { key: of, at });
                 return;
             }
             Some(OwnTurn {
@@ -401,8 +483,8 @@ impl Runner {
     /// Those of the queue that `is_taken` picks are of `turn`.
     fn take_queued(&mut self, turn: &ItemKey, is_taken: impl Fn(&Queued) -> bool) {
         let taken: Vec<Queued> = self.queued.extract_if(.., |one| is_taken(one)).collect();
-        for Queued { key, at, text } in taken {
-            self.person(at, key, Some(turn.clone()), text);
+        for queued in taken {
+            self.taken_into(turn, queued);
         }
     }
 
@@ -511,7 +593,7 @@ impl Runner {
         let Some(turn) = turn else {
             return;
         };
-        self.asks_in_the_terminal_over(at, &id, tool.by.agent_id.as_deref());
+        self.asks_answered_there(at, &id, &tool.tool_name, tool.by.agent_id.as_deref(), state);
         let what = step(
             &tool.tool_name,
             &tool.tool_input,
@@ -525,12 +607,15 @@ impl Runner {
         };
         self.steps.retain(|step| step.id != id);
         if state == StepState::Runs {
+            if self.steps.len() == MOST_STEPS {
+                self.steps.remove(0);
+            }
             self.steps.push(OpenStep {
                 id: id.clone(),
                 turn: turn.clone(),
                 agent: tool.by.agent_id,
                 tool: tool.tool_name,
-                input: tool.tool_input,
+                given: self.hashes.hash_one(&tool.tool_input),
             });
         } else if tool.by.agent_id.is_none() {
             self.step_ended = self.step_ended.max(Some(at));
@@ -545,12 +630,27 @@ impl Runner {
         self.say(at, step);
     }
 
-    /// Nothing tells that such a question was answered but what its agent does next.
-    fn asks_in_the_terminal_over(&mut self, at: SaidAt, step: &ItemKey, agent: Option<&str>) {
+    /// Nothing tells that a question was answered in the terminal but what its agent does next: that its
+    /// step ended, or for a helper, whose turn has no end of its own, any step at all.
+    fn asks_answered_there(
+        &mut self,
+        at: SaidAt,
+        step: &ItemKey,
+        tool: &str,
+        agent: Option<&str>,
+        state: StepState,
+    ) {
         self.asks_over(at, |open| {
-            open.waits == Waits::InTheTerminal
-                && open.agent.as_deref() == agent
-                && open.step.as_ref().is_none_or(|asked| asked == step)
+            let is_of_it = match (&open.step, open.waits) {
+                (Some(asked), _) => asked == step,
+                (None, Waits::InTheTerminal) => true,
+                (None, Waits::ForUs) => open.tool == tool,
+            };
+            let has_gone_on = match open.waits {
+                Waits::ForUs => is_of_it && state != StepState::Runs,
+                Waits::InTheTerminal => is_of_it || open.agent.is_some(),
+            };
+            open.agent.as_deref() == agent && has_gone_on
         });
     }
 
@@ -595,9 +695,14 @@ impl Runner {
         };
         let key = turn.key.clone();
         let was_open = turn.over.is_none();
+        let end_of = |reads: &String| {
+            let from = reads.len().saturating_sub(READ_AT_THE_END);
+            let end = reads.get(reads.ceil_char_boundary(from)..);
+            end.unwrap_or_default().to_owned()
+        };
         turn.over = Some(Over {
             at,
-            reads: reads.clone(),
+            reads: reads.as_ref().map(end_of),
         });
         let last = reads.map_or(LastWords::NotTold, LastWords::Read);
         self.say(
@@ -612,7 +717,7 @@ impl Runner {
         if !was_open {
             return;
         }
-        self.asks.retain(|open| open.agent.is_some());
+        self.withdraw(|open| open.agent.is_none());
         self.steps.retain(|step| step.agent.is_some());
         self.take_queued(&key, |queued| Some(queued.at) < step_ended);
         // What still waits goes out at once, and no report tells of it.

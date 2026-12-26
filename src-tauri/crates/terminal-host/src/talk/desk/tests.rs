@@ -252,7 +252,7 @@ fn a_report_goes_on_beside_an_atlas_that_hangs() {
     assert_eq!(printed(hook_in(folder.path(), &long)), "");
     let took = began.elapsed();
     assert!(took < Duration::from_secs(3), "{took:?}");
-    let noted = fs::read_to_string(folder.path().join(MISSED)).unwrap();
+    let noted = fs::read_to_string(folder.path().join(NOT_HEARD)).unwrap();
     assert_eq!(noted.lines().filter_map(read_time).count(), 1);
     assert!(!noted.contains("한글"));
 }
@@ -267,7 +267,7 @@ fn what_did_not_reach_atlas_shows_as_a_gap() {
     fs::rename(&away, &socket).unwrap();
     printed(desk.hook(&words(1, true, "two")));
     until("a gap", || desk.gaps() > 0);
-    assert!(!desk.folder.path().join(MISSED).exists());
+    assert!(!desk.folder.path().join(NOT_HEARD).exists());
 }
 
 #[test]
@@ -391,4 +391,183 @@ fn one_thread_hears_every_terminal_and_ends_with_the_desk() {
     let left = Arc::downgrade(&desk.hooks.shared);
     drop((desk, second));
     until("no thread", || left.upgrade().is_none());
+}
+
+/// A hook made by hand, whose report began at `at`.
+fn by_hand(desk: &Desk, way: &str, at: &str) -> UnixStream {
+    let mut hook = UnixStream::connect(desk.folder.path().join(SOCKET)).unwrap();
+    hook.write_all(format!("{way} {at}\n").as_bytes()).unwrap();
+    hook
+}
+
+fn report(mut hook: &UnixStream, reported: &Value) {
+    hook.write_all(format!("{reported}\0").as_bytes()).unwrap();
+}
+
+#[test]
+fn a_step_that_ended_closes_the_hook_of_its_question() {
+    let desk = Desk::new();
+    let hook = desk.hook(&leave("one"));
+    let ask = desk.asked(1).remove(0);
+    let ended = json!({
+        "hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_use_id": "u1",
+        "tool_input": { "command": "one" }, "tool_response": { "stdout": "" }
+    });
+    printed(desk.hook(&ended));
+    desk.asked(0);
+    assert_eq!(desk.refuse(&ask, "no"), Arrived::NotTaken);
+    assert_eq!(printed(hook), "");
+}
+
+#[test]
+fn a_key_takes_back_a_question_whose_hook_had_begun_and_was_not_heard_yet() {
+    let desk = Desk::new();
+    desk.door().leave_to_the_terminal();
+    let mut hook = by_hand(&desk, "asks", "1.000000");
+    report(&hook, &leave("one"));
+    assert_eq!(hook.read(&mut [0]).unwrap(), 0);
+    assert!(desk.asks_here().is_empty());
+    let later = desk.hook(&leave("two"));
+    desk.asked(1);
+    desk.door().leave_to_the_terminal();
+    printed(later);
+}
+
+#[test]
+fn connections_that_say_nothing_hold_no_report_back_for_longer_than_a_second() {
+    let desk = Desk::new();
+    let mut silent = vec![by_hand(&desk, "says", "1.000000")];
+    thread::sleep(Duration::from_millis(20));
+    printed(desk.hook(&words(0, true, "one")));
+    let began = Instant::now();
+    while desk.text() != "one" {
+        assert!(began.elapsed() < PATIENCE);
+        silent.push(by_hand(&desk, "says", "1.000000"));
+        thread::sleep(Duration::from_millis(100));
+        if began.elapsed() > Duration::from_secs(3) {
+            break;
+        }
+    }
+    let took = began.elapsed();
+    assert!(took < Duration::from_millis(1_500), "{took:?}");
+}
+
+/// The hook with `named` in its environment, and whether all of the report was read.
+fn hook_with(folder: &Path, reported: &str, named: &[(&str, &str)]) -> (String, io::Result<()>) {
+    let mut entry = hooks(folder).unwrap()["Stop"][0]["hooks"][0].take();
+    let arguments: Vec<String> = serde_json::from_value(entry["args"].take()).unwrap();
+    let (input, mut reports) = UnixStream::pair().unwrap();
+    let child = Command::new(entry["command"].as_str().unwrap())
+        .args(arguments)
+        .envs(named.iter().copied())
+        .stdin(OwnedFd::from(input))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let written = reports.write_all(reported.as_bytes());
+    drop(reports);
+    (printed(child), written)
+}
+
+#[test]
+fn no_name_in_the_environment_silences_a_hook() {
+    for name in [
+        "EPOCHREALTIME",
+        "EPOCHSECONDS",
+        "epochtime",
+        "sysparams",
+        "errnos",
+        "reply",
+        "REPLY",
+    ] {
+        let desk = Desk::new();
+        let said = words(0, true, name).to_string();
+        let (printed, _) = hook_with(desk.folder.path(), &said, &[(name, "1")]);
+        assert_eq!(printed, "");
+        until(name, || desk.text() == name);
+        assert!(!desk.folder.path().join(NOT_HEARD).exists(), "{name}");
+    }
+}
+
+#[test]
+fn a_hook_whose_modules_do_not_load_notes_what_it_missed() {
+    let folder = folder();
+    let whole = hooks(folder.path()).unwrap().get("Stop").cloned().unwrap();
+    let mut arguments: Vec<String> =
+        serde_json::from_value(whole[0]["hooks"][0]["args"].clone()).unwrap();
+    let line = arguments[1].replace("zmodload ", "zmodload zsh/nosuch ");
+    assert_ne!(line, arguments[1]);
+    arguments[1] = line;
+    let before = SaidAt::from(SystemTime::now()).as_epoch_micros();
+    let ended = Command::new(SHELL)
+        .args(arguments)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(ended.status.success());
+    let noted = fs::read_to_string(folder.path().join(NOT_HEARD)).unwrap();
+    let noted = read_time(noted.trim()).unwrap().as_epoch_micros();
+    assert!(noted.abs_diff(before) < 5_000_000, "{noted} {before}");
+}
+
+#[test]
+fn a_hook_that_gives_up_reads_its_input_to_the_end() {
+    let long = "x".repeat(4 * 1024 * 1024);
+    let nobody_listens = folder();
+    let no_folder = Path::new("/no such folder");
+    for folder in [nobody_listens.path(), no_folder] {
+        let (printed, written) = hook_with(folder, &long, &[]);
+        assert_eq!(printed, "");
+        assert!(written.is_ok(), "{written:?}");
+    }
+}
+
+#[test]
+fn reports_of_all_terminals_are_held_within_one_number() {
+    const MIB: usize = 1024 * 1024;
+    let is_let_go = |held: usize| {
+        let (hook, mut writes) = UnixStream::pair().unwrap();
+        let mut coming = Coming::new(hook).unwrap();
+        let room = vec![0; READ_AT_ONCE];
+        let mut reading = Reading { room, held };
+        writes.write_all(b"says 1.000000\n12345").unwrap();
+        matches!(coming.read_on(&mut reading), Progress::Whole(_))
+    };
+    assert!(!is_let_go(REPORTS_BYTES - 100));
+    assert!(is_let_go(REPORTS_BYTES));
+    // What two terminals hold counts for both.
+    let desk = Desk::new();
+    let other = folder();
+    let _second = open(&desk.hooks, other.path(), &desk.talk);
+    let part = vec![b'x'; 7 * MIB];
+    let sends = |place: &Path| {
+        let mut hook = UnixStream::connect(place.join(SOCKET)).unwrap();
+        hook.write_all(b"says 1.000000\n").unwrap();
+        let _ = hook.write_all(&part);
+        hook
+    };
+    thread::scope(|scope| {
+        for place in [desk.folder.path(), other.path()] {
+            for _ in 0..4 {
+                scope.spawn(|| sends(place));
+            }
+        }
+    });
+    until("a gap", || desk.gaps() > 0);
+    printed(desk.hook(&words(0, true, "after")));
+    until("the next report", || desk.text() == "after");
+}
+
+#[test]
+fn as_many_silent_connections_as_are_heard_at_once_leave_soon() {
+    let desk = Desk::new();
+    let _silent: Vec<UnixStream> = (0..MOST_COMING)
+        .map(|_| by_hand(&desk, "says", "1.000000"))
+        .collect();
+    let began = Instant::now();
+    printed(desk.hook(&words(0, true, "one")));
+    until("the words", || desk.text() == "one");
+    let took = began.elapsed();
+    assert!(took < Duration::from_millis(2_500), "{took:?}");
 }

@@ -79,6 +79,10 @@ impl Details {
         let_go
     }
 
+    pub(super) const fn bytes(&self) -> usize {
+        self.bytes
+    }
+
     pub(super) fn of(&self, step: &str) -> Option<&KeptDetail> {
         let mut kept = self.kept.iter().rev();
         let kept = kept.find(|kept| kept.step.as_str() == step);

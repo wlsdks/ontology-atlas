@@ -11,11 +11,18 @@ const NO_REASON: &str = "The person refused this.";
 
 /// A request whose hook waits: with leave for some of them goes all they came with.
 pub(super) struct AnswerForm {
+    /// Only for what Claude Code takes leave for with its input beside it.
     pub(super) input: Map<String, Value>,
     pub(super) what: Arc<Wanted>,
 }
 
 impl AnswerForm {
+    pub(super) fn of(input: Map<String, Value>, what: Arc<Wanted>) -> Self {
+        let needs_input = matches!(*what, Wanted::Choice { .. } | Wanted::Plan { .. });
+        let input = if needs_input { input } else { Map::new() };
+        Self { input, what }
+    }
+
     /// The line the hook prints, which Claude Code reads. None where the leave does not fit.
     pub(super) fn line<Noted>(&self, order: &Order<Noted>) -> Option<String> {
         let decision = match order {

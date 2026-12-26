@@ -7,7 +7,7 @@ use serde_json::{Map, Value, json};
 /// In the folder of the terminal's own, which only this account can open.
 pub(super) const SOCKET: &str = "talk";
 /// The times of the reports that did not reach Atlas, one a line.
-pub(super) const MISSED: &str = "missed";
+pub(super) const NOT_HEARD: &str = "not-heard";
 /// It speaks to a socket itself, so a report starts one program.
 pub(super) const SHELL: &str = "/bin/zsh";
 
@@ -35,14 +35,18 @@ const ASKS_FOR: u64 = 24 * 60 * 60;
 /// which a report was cut off. A part goes out only once there is room for it, within a second, so
 /// Claude Code goes on beside an Atlas that hangs. It goes to the folder first, as `zsocket` finds no
 /// name with a Korean letter in it. It prints nothing but an answer, as Claude Code would hand that to
-/// Claude, and ends well whatever happens, or the person would be told of a hook that failed.
+/// Claude, and ends well whatever happens, or the person would be told of a hook that failed. One that
+/// gives up reads its input to the end first, or Claude Code would write into a closed pipe. A name of the
+/// environment that a module would set keeps that module from loading, so those are unset.
 ///
 /// Claude Code draws the question of an agent beside the conversation only once every hook of it ended,
 /// so that one is told and never waited for. The name it is known by may stand in what a tool is given
 /// too, and then the question is on the terminal alone.
-const HOOK: &str = r#"exec 2>/dev/null; trap '' PIPE; zmodload zsh/datetime zsh/net/socket zsh/system zsh/zselect || exit 0
-atlas_at=$EPOCHREALTIME; atlas_way=$2; cd -q -- "$1" || exit 0
-atlas_miss() { print -r -- $atlas_at >>missed; exit 0 }
+const HOOK: &str = r#"exec 2>/dev/null; trap '' PIPE; unset EPOCHREALTIME EPOCHSECONDS epochtime sysparams errnos
+atlas_quit() { exec /bin/cat >/dev/null }
+atlas_miss() { print -r -- $atlas_at >>not-heard; atlas_quit }
+atlas_way=$2; cd -q -- "$1" || atlas_quit; atlas_clock='%D{%s.%6.}'; atlas_at=${(%)atlas_clock}
+zmodload zsh/datetime zsh/net/socket zsh/system zsh/zselect || atlas_miss; atlas_at=$EPOCHREALTIME
 atlas_put() { zselect -t 100 -w $atlas_to && syswrite -o $atlas_to -- "$1" || atlas_miss }
 atlas_parts=(); if [[ $atlas_way = asks ]]; then
 while sysread -s 65536 atlas_part; do atlas_parts+=("$atlas_part"); done

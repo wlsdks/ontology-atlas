@@ -38,6 +38,10 @@ impl Message {
         more
     }
 
+    pub(super) fn bytes(&self) -> usize {
+        self.early.values().map(String::len).sum()
+    }
+
     pub(super) fn is_whole(&self) -> bool {
         self.last.is_some_and(|last| self.next > last)
     }

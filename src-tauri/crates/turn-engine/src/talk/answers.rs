@@ -59,6 +59,11 @@ impl Asked {
         (asked, shown)
     }
 
+    /// What it holds beside what is shown.
+    pub(super) fn bytes(&self) -> usize {
+        self.brief.bytes()
+    }
+
     pub(super) const fn waits_here(&self) -> bool {
         self.right.is_some()
     }

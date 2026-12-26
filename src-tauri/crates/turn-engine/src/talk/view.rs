@@ -379,7 +379,7 @@ fn turns_of(lines: &[TalkLine], turns: &[TalkTurn]) -> Vec<TalkTurn> {
 
 impl TalkLine {
     /// About as many as it is written in.
-    fn bytes(&self) -> usize {
+    pub(super) fn bytes(&self) -> usize {
         const NAMES_AND_TIMES: usize = 300;
         let texts = match &self.body {
             LineBody::Person { text, .. } => text.len(),
@@ -401,7 +401,8 @@ impl TalkLine {
             }
             LineBody::Gap { .. } => 0,
         };
-        NAMES_AND_TIMES + texts
+        let turn = self.turn.as_ref().map_or(0, |turn| turn.as_str().len());
+        NAMES_AND_TIMES + self.id.as_str().len() + turn + texts
     }
 }
 
