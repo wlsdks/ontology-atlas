@@ -35,7 +35,7 @@ type Callback = (payload: unknown) => void;
 export const LIBRARY_VAULT_ROOT = '/Users/probe/Ontology Atlas/launch';
 
 const RUNTIME = {
-  id: 'claude-code', label: 'Claude Agent', description: '', website: null, license: null,
+  id: 'claude-acp', label: 'Claude Agent', description: '', website: null, license: null,
   verified: true, icon: null, brandInk: null, launchKind: 'npx', state: 'ready',
   cliPath: '/opt/homebrew/bin/claude', adapterPath: null,
   adapterPackage: '@agentclientprotocol/claude-agent-acp', isolated: true,
