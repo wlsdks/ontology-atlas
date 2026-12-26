@@ -77,7 +77,7 @@ fn shown_before(part: &Part<'_>, pins: &Pins, asked: Option<&Pins>) -> Option<Sh
             .collect();
         let count = stood.len() as f64;
         let sum = stood.iter().fold(ORIGIN, |sum, &p| shifted(sum, p));
-        (!stood.is_empty()).then(|| Point {
+        (!stood.is_empty()).then_some(Point {
             x: sum.x / count,
             y: sum.y / count,
         })?
@@ -188,12 +188,10 @@ fn crosses_at(own: Point, other: Point, at: Point, along: Point) -> Option<f64> 
     let back = -(along.x * to.x + along.y * to.y);
     // Rounding of a place just on the line.
     let nearer = over <= 1e-6 * hypot(to.x, to.y);
-    (!nearer).then(|| {
-        if back > 0.0 {
-            over / back
-        } else {
-            f64::INFINITY
-        }
+    (!nearer).then_some(if back > 0.0 {
+        over / back
+    } else {
+        f64::INFINITY
     })
 }
 
@@ -897,7 +895,7 @@ pub(super) fn beside_the_loose(
     let held: Vec<Point> = ids.iter().filter_map(|id| loose.get(id).copied()).collect();
     let count = held.len() as f64;
     let sum = held.iter().fold(ORIGIN, |sum, &p| shifted(sum, p));
-    let centre = (!held.is_empty()).then(|| Point {
+    let centre = (!held.is_empty()).then_some(Point {
         x: sum.x / count,
         y: sum.y / count,
     })?;

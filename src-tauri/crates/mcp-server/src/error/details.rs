@@ -417,6 +417,133 @@ impl ToolError {
     }
 }
 
+/// A name that is taken, in the vault or by an earlier row of the call, and how to go on from there.
+#[derive(Debug, Default, Serialize)]
+pub struct NameClashDetails {
+    #[serde(rename = "rowName", skip_serializing_if = "Option::is_none")]
+    pub row_name: Option<String>,
+    #[serde(rename = "conflictSubject")]
+    pub subject: &'static str,
+    #[serde(rename = "conflictSlug")]
+    pub slug: String,
+    #[serde(rename = "firstSeenAt", skip_serializing_if = "Option::is_none")]
+    pub first_seen_at: Option<String>,
+    #[serde(rename = "recoveryTools", skip_serializing_if = "Vec::is_empty")]
+    pub recovery_tools: Vec<&'static str>,
+    #[serde(rename = "avoidTools", skip_serializing_if = "Vec::is_empty")]
+    pub avoid_tools: Vec<&'static str>,
+    #[serde(rename = "overwriteOption", skip_serializing_if = "Option::is_none")]
+    pub overwrite_option: Option<&'static str>,
+}
+
+impl ToolError {
+    /// A name a file in the vault has already.
+    pub fn name_taken(message: impl Into<String>, details: NameClashDetails) -> Self {
+        Self {
+            details: Some(Box::new(Details::NameClash(details))),
+            ..Self::new(ErrorCode::AlreadyExists, message)
+        }
+    }
+
+    /// A name an earlier row of the same call has already.
+    pub fn name_repeated(message: impl Into<String>, details: NameClashDetails) -> Self {
+        Self {
+            details: Some(Box::new(Details::NameClash(details))),
+            ..Self::invalid(message)
+        }
+    }
+}
+
+/// The file a refused write would have changed, as it is now: the text a full read answers and the
+/// revision of exactly that text, so the write can be made again from it.
+#[derive(Debug, Serialize)]
+pub struct CurrentDetails {
+    #[serde(rename = "currentRevision")]
+    pub revision: Revision,
+    pub current: CurrentText,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CurrentText {
+    pub frontmatter: Frontmatter,
+    pub body: String,
+    #[serde(rename = "bodyInfo")]
+    pub body_info: BodyInfo,
+}
+
+impl ToolError {
+    pub fn with_current(
+        code: ErrorCode,
+        message: impl Into<String>,
+        details: CurrentDetails,
+    ) -> Self {
+        Self {
+            details: Some(Box::new(Details::Current(details))),
+            ..Self::new(code, message)
+        }
+    }
+}
+
+/// A row of a batch with a field it does not have.
+#[derive(Debug, Serialize)]
+pub struct UnknownFieldDetails {
+    #[serde(rename = "rowName")]
+    pub row_name: String,
+    #[serde(rename = "receivedField", skip_serializing_if = "Option::is_none")]
+    pub received_field: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggestion: Option<String>,
+    #[serde(rename = "unknownFields")]
+    pub unknown: Vec<UnknownField>,
+    #[serde(rename = "allowedFields")]
+    pub allowed: Vec<String>,
+    #[serde(rename = "receivedFields")]
+    pub received: Vec<String>,
+}
+
+impl ToolError {
+    /// `row_name` holds fields outside `allowed`; `received` is every field it holds, sorted.
+    pub fn unknown_fields(
+        row_name: &str,
+        unknown: Vec<UnknownField>,
+        allowed: &[&str],
+        received: Vec<String>,
+    ) -> Self {
+        let received_text = if received.is_empty() {
+            "none".to_string()
+        } else {
+            received.join(", ")
+        };
+        let allowed_text = allowed.join(", ");
+        let message = match unknown.as_slice() {
+            [only] => format!(
+                "Unknown field \"{}\" in {row_name}.{} Allowed fields: {allowed_text}. Received fields: {received_text}.",
+                only.name,
+                did_you_mean(only.suggestion.as_deref()),
+            ),
+            _ => format!(
+                "Unknown fields in {row_name}: {}. Allowed fields: {allowed_text}. Received fields: {received_text}.",
+                quoted_list(&unknown)
+            ),
+        };
+        let single = match unknown.as_slice() {
+            [only] => Some((only.name.clone(), only.suggestion.clone())),
+            _ => None,
+        };
+        Self {
+            details: Some(Box::new(Details::UnknownFields(UnknownFieldDetails {
+                row_name: row_name.to_string(),
+                received_field: single.as_ref().map(|(name, _)| name.clone()),
+                suggestion: single.and_then(|(_, suggestion)| suggestion),
+                unknown,
+                allowed: allowed.iter().map(|name| (*name).to_string()).collect(),
+                received,
+            }))),
+            ..Self::new(ErrorCode::InvalidArguments, message)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -563,132 +690,5 @@ mod tests {
                 r#""unknownArguments":[{"name":"bogus"},{"name":"limt","suggestion":"limit"}],"allowedArguments":["domain","limit"]}"#
             )
         );
-    }
-}
-
-/// A name that is taken, in the vault or by an earlier row of the call, and how to go on from there.
-#[derive(Debug, Default, Serialize)]
-pub struct NameClashDetails {
-    #[serde(rename = "rowName", skip_serializing_if = "Option::is_none")]
-    pub row_name: Option<String>,
-    #[serde(rename = "conflictSubject")]
-    pub subject: &'static str,
-    #[serde(rename = "conflictSlug")]
-    pub slug: String,
-    #[serde(rename = "firstSeenAt", skip_serializing_if = "Option::is_none")]
-    pub first_seen_at: Option<String>,
-    #[serde(rename = "recoveryTools", skip_serializing_if = "Vec::is_empty")]
-    pub recovery_tools: Vec<&'static str>,
-    #[serde(rename = "avoidTools", skip_serializing_if = "Vec::is_empty")]
-    pub avoid_tools: Vec<&'static str>,
-    #[serde(rename = "overwriteOption", skip_serializing_if = "Option::is_none")]
-    pub overwrite_option: Option<&'static str>,
-}
-
-impl ToolError {
-    /// A name a file in the vault has already.
-    pub fn name_taken(message: impl Into<String>, details: NameClashDetails) -> Self {
-        Self {
-            details: Some(Box::new(Details::NameClash(details))),
-            ..Self::new(ErrorCode::AlreadyExists, message)
-        }
-    }
-
-    /// A name an earlier row of the same call has already.
-    pub fn name_repeated(message: impl Into<String>, details: NameClashDetails) -> Self {
-        Self {
-            details: Some(Box::new(Details::NameClash(details))),
-            ..Self::invalid(message)
-        }
-    }
-}
-
-/// The file a refused write would have changed, as it is now: the text a full read answers and the
-/// revision of exactly that text, so the write can be made again from it.
-#[derive(Debug, Serialize)]
-pub struct CurrentDetails {
-    #[serde(rename = "currentRevision")]
-    pub revision: Revision,
-    pub current: CurrentText,
-}
-
-#[derive(Debug, Serialize)]
-pub struct CurrentText {
-    pub frontmatter: Frontmatter,
-    pub body: String,
-    #[serde(rename = "bodyInfo")]
-    pub body_info: BodyInfo,
-}
-
-impl ToolError {
-    pub fn with_current(
-        code: ErrorCode,
-        message: impl Into<String>,
-        details: CurrentDetails,
-    ) -> Self {
-        Self {
-            details: Some(Box::new(Details::Current(details))),
-            ..Self::new(code, message)
-        }
-    }
-}
-
-/// A row of a batch with a field it does not have.
-#[derive(Debug, Serialize)]
-pub struct UnknownFieldDetails {
-    #[serde(rename = "rowName")]
-    pub row_name: String,
-    #[serde(rename = "receivedField", skip_serializing_if = "Option::is_none")]
-    pub received_field: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub suggestion: Option<String>,
-    #[serde(rename = "unknownFields")]
-    pub unknown: Vec<UnknownField>,
-    #[serde(rename = "allowedFields")]
-    pub allowed: Vec<String>,
-    #[serde(rename = "receivedFields")]
-    pub received: Vec<String>,
-}
-
-impl ToolError {
-    /// `row_name` holds fields outside `allowed`; `received` is every field it holds, sorted.
-    pub fn unknown_fields(
-        row_name: &str,
-        unknown: Vec<UnknownField>,
-        allowed: &[&str],
-        received: Vec<String>,
-    ) -> Self {
-        let received_text = if received.is_empty() {
-            "none".to_string()
-        } else {
-            received.join(", ")
-        };
-        let allowed_text = allowed.join(", ");
-        let message = match unknown.as_slice() {
-            [only] => format!(
-                "Unknown field \"{}\" in {row_name}.{} Allowed fields: {allowed_text}. Received fields: {received_text}.",
-                only.name,
-                did_you_mean(only.suggestion.as_deref()),
-            ),
-            _ => format!(
-                "Unknown fields in {row_name}: {}. Allowed fields: {allowed_text}. Received fields: {received_text}.",
-                quoted_list(&unknown)
-            ),
-        };
-        let single = match unknown.as_slice() {
-            [only] => Some((only.name.clone(), only.suggestion.clone())),
-            _ => None,
-        };
-        Self {
-            details: Some(Box::new(Details::UnknownFields(UnknownFieldDetails {
-                row_name: row_name.to_string(),
-                received_field: single.as_ref().map(|(name, _)| name.clone()),
-                suggestion: single.and_then(|(_, suggestion)| suggestion),
-                unknown,
-                allowed: allowed.iter().map(|name| (*name).to_string()).collect(),
-                received,
-            }))),
-            ..Self::new(ErrorCode::InvalidArguments, message)
-        }
     }
 }
