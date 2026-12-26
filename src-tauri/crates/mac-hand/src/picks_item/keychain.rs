@@ -62,7 +62,7 @@ fn login_keychain() -> Result<Arc<CredentialStore>, Error> {
 mod tests {
     use hand_rules::names::AppPicked;
 
-    use super::super::{NotChanged, change, read};
+    use super::super::{KeptPicks, NotChanged, read};
     use super::*;
     use crate::planted::installed;
 
@@ -81,9 +81,13 @@ mod tests {
         const { assert!(PICKS_STAND_IN) };
         let keychain = Keychain::open().expect("a store in memory");
         assert!(read(&keychain).expect("no item yet").all().is_empty());
-        change(&keychain, |picks| picks.add(notes())).expect("picked");
+        KeptPicks::default()
+            .change(&keychain, |picks| picks.add(notes()))
+            .expect("picked");
         assert_eq!(read(&keychain).expect("reads").all(), [notes()]);
-        change(&keychain, |picks| picks.remove(&notes().app.id)).expect("removed");
+        KeptPicks::default()
+            .change(&keychain, |picks| picks.remove(&notes().app.id))
+            .expect("removed");
         assert!(read(&keychain).expect("reads").all().is_empty());
     }
 
@@ -95,7 +99,7 @@ mod tests {
             ("damaged", NotRead::Unreadable),
         ] {
             keychain.write(text).expect("planted");
-            let refused = change(&keychain, |picks| picks.add(notes()));
+            let refused = KeptPicks::default().change(&keychain, |picks| picks.add(notes()));
             assert_eq!(refused.err(), Some(NotChanged::NotRead(why)));
             assert_eq!(keychain.text().expect("reads").as_deref(), Some(text));
         }

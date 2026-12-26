@@ -12,7 +12,7 @@ use crate::atlas_hand::{Hand, NoHand};
 use crate::board::Board;
 use crate::operations::{HandState, HandStateSnapshot};
 use crate::picks::Picks;
-use crate::picks_item::{NoItem, NotChanged, PICKS_STAND_IN, PicksItem, change, read};
+use crate::picks_item::{KeptPicks, NoItem, NotChanged, PICKS_STAND_IN, PicksItem};
 use crate::record_file::{Found, RecordFile};
 use crate::records::Records;
 use crate::state::HandTrouble;
@@ -56,8 +56,8 @@ struct Held {
     changed: Condvar,
     /// The Keychain and the record are read once, by whoever needs them first.
     read: Once,
-    /// One change of the picks at a time, from its reading to its writing.
-    picking: Mutex<()>,
+    /// The picks as Atlas knows them. Its lock is held over the Keychain, so there is one change at a time.
+    picking: Mutex<KeptPicks>,
     /// The apps as they were found last.
     apps: Mutex<Option<(Instant, Arc<Vec<InstalledApp>>)>>,
     told: Arc<StreamOwner<HandState>>,
@@ -142,7 +142,7 @@ impl Desk {
             record: Mutex::new(None),
             changed: Condvar::new(),
             read: Once::new(),
-            picking: Mutex::new(()),
+            picking: Mutex::new(KeptPicks::default()),
             apps: Mutex::new(None),
             told,
         }))
@@ -209,7 +209,10 @@ impl Desk {
     /// The first who comes reads; whoever comes meanwhile waits for it.
     pub(crate) fn read_what_is_kept(&self) {
         self.0.read.call_once(|| {
-            let picks = read(self.parts().item.as_ref());
+            let picks = {
+                let mut kept = self.picking();
+                kept.picks(self.parts().item.as_ref()).cloned()
+            };
             let picks = picks.map(|picks| self.present(picks));
             let found = self.open_record().map(|(file, found)| {
                 *self.record() = Some(file);
@@ -268,7 +271,7 @@ impl Desk {
         self.board().set_picks(picks);
     }
 
-    fn picking(&self) -> MutexGuard<'_, ()> {
+    fn picking(&self) -> MutexGuard<'_, KeptPicks> {
         self.0
             .picking
             .lock()
@@ -295,8 +298,8 @@ impl Desk {
     /// Writes the change to the Keychain first: what it did not keep is not picked.
     pub(crate) fn change_picks(&self, edit: impl FnOnce(&mut Picks)) -> Result<(), NotChanged> {
         self.read_what_is_kept();
-        let _one = self.picking();
-        let changed = change(self.parts().item.as_ref(), edit);
+        let mut kept = self.picking();
+        let changed = kept.change(self.parts().item.as_ref(), edit);
         let changed = changed.map(|picks| self.present(picks));
         let mut board = self.board();
         match changed {

@@ -657,3 +657,21 @@ fn a_running_app_that_is_not_the_picked_one_has_to_be_opened_again() {
     assert!(told.contains("quit it and open it again"), "{told}");
     assert_eq!(desk.present()["asks"], json!([]));
 }
+
+/// Another program of the account can write the item without a question.
+#[test]
+fn what_another_program_writes_into_the_item_is_not_taken_over_while_atlas_runs() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "looked");
+    let planted = PlantedItem::with([picked(&notes()), picked(&mail())]);
+    let planted = locked(&planted.text).clone();
+    locked(&desk.item.text).clone_from(&planted);
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "waiting_for_person");
+    desk.does("hand_unpick", &json!({ "id": "com.apple.notes" }))
+        .expect("it is taken off");
+    let kept = locked(&desk.item.text).clone().expect("an item");
+    assert!(!kept.contains("com.apple.mail"), "{kept}");
+    assert_eq!(desk.present()["picks"], json!([]));
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "waiting_for_person");
+}
