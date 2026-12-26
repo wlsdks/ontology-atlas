@@ -140,7 +140,8 @@ impl<'a> Search<'a> {
             } else if let Some(letters) = text.strip_prefix('-').filter(|rest| !rest.is_empty()) {
                 if search.take_letters(letters)? {
                     let value = words.next()?;
-                    if value.expands || value.home {
+                    // Where the letter needs no value, the next word is a flag of its own.
+                    if value.expands || value.home || value.text.starts_with('-') {
                         return None;
                     }
                 }

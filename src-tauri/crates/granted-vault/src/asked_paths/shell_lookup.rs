@@ -24,7 +24,6 @@ const READ_ONLY_PROGRAMS: &[Program] = &[
         name: "ls",
         short: "1aAlhRtrSdFpGgoni",
         long: &["--color"],
-        flags_do_no_harm: true,
         ..LOOKS
     },
     Program {
@@ -51,21 +50,18 @@ const READ_ONLY_PROGRAMS: &[Program] = &[
     Program {
         name: "wc",
         short: "lwcm",
-        flags_do_no_harm: true,
         ..LOOKS
     },
     Program {
         name: "stat",
         short: "fxs",
         valued: "f",
-        flags_do_no_harm: true,
         ..LOOKS
     },
     Program {
         name: "du",
         short: "shcakd",
         valued: "d",
-        flags_do_no_harm: true,
         ..LOOKS
     },
     Program {
@@ -177,7 +173,6 @@ const LOOKS: Program = Program {
     long: &[],
     numeric: false,
     prints_text: false,
-    flags_do_no_harm: false,
 };
 
 const PRINTS: Program = Program {
@@ -197,9 +192,6 @@ struct Program {
     numeric: bool,
     /// Prints file text, so a wildcard or a folder would hand it the secret files in it.
     prints_text: bool,
-    /// None of all the flags it knows, on this list or not, writes, deletes or starts anything. So a file
-    /// that is named like one may stand in the folder.
-    flags_do_no_harm: bool,
 }
 
 /// Git subcommands that read history or trees without the index, a diff driver or a hook, each
@@ -284,6 +276,8 @@ const HARMLESS_REDIRECTS: &[&str] = &["2>/dev/null", "2>&1"];
 
 struct Word {
     text: String,
+    /// Whether any of it stood in quotes, where `2>&1` is a name and no redirection.
+    quoted: bool,
     /// A `*`, `?` or `[` outside quotes, which the shell expands against the folder.
     expands: bool,
     /// Starts with `~` outside quotes, which the shell turns into the home folder.
@@ -345,7 +339,10 @@ pub fn is_read_only_lookup(
     }
     match passes {
         PlainCommands::ThatNeverStartAnother => {
-            stages.iter().all(|stage| stage_reads(&roots, base, stage))
+            let reads = |stage: &Vec<Word>| {
+                stage_reads(&roots, base, stage) && (!runs_git(stage) || asks_git_for_names(stage))
+            };
+            stages.iter().all(reads)
         }
         PlainCommands::ThatClaudeCodeRunsUnasked => claude_code::all_read(&roots, base, &stages),
     }
@@ -403,7 +400,7 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
         match c {
             '\'' | '"' => {
                 quote = Some(c);
-                current.get_or_insert_with(empty_word);
+                current.get_or_insert_with(empty_word).quoted = true;
             }
             ' ' => finish(&mut current, &mut stages),
             '|' | ';' => {
@@ -462,7 +459,9 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
             stage
                 .into_iter()
                 .filter(|word| {
-                    !(word.redirects && HARMLESS_REDIRECTS.contains(&word.text.as_str()))
+                    !(word.redirects
+                        && !word.quoted
+                        && HARMLESS_REDIRECTS.contains(&word.text.as_str()))
                 })
                 .collect::<Vec<Word>>()
         })
@@ -477,6 +476,7 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
 fn empty_word() -> Word {
     Word {
         text: String::new(),
+        quoted: false,
         expands: false,
         home: false,
         redirects: false,
@@ -505,7 +505,7 @@ fn stage_reads(roots: &[PathBuf], base: &Path, stage: &[Word]) -> bool {
     arguments.iter().all(|word| {
         if !word.text.starts_with('-') {
             return !(program.prints_text && word.expands)
-                && (program.flags_do_no_harm || !begins_with_a_wildcard(word))
+                && !begins_with_a_wildcard(word)
                 && argument_reads(
                     roots,
                     base,
@@ -551,7 +551,13 @@ fn short_flags_allowed(program: &Program, flag: &str) -> bool {
             return false;
         }
         if program.valued.contains(letter) {
-            return !letters[index + letter.len_utf8()..].contains('/');
+            let value = &letters[index + letter.len_utf8()..];
+            // `tree` reads on after the value: `-L1o name` writes a file.
+            return match (program.name, letter) {
+                ("tree", 'L') => value.bytes().all(|byte| byte.is_ascii_digit()),
+                ("tree", _) => value.is_empty(),
+                _ => !value.contains('/'),
+            };
         }
     }
     true
@@ -576,6 +582,17 @@ fn git_read_arguments(arguments: &[Word]) -> Option<&[Word]> {
     // `%G?`, `%GS` and the like verify a signature, which runs the GPG program the config names.
     let verifies = rest.iter().any(|word| word.text.contains("%G"));
     (flags_allowed && !verifies).then_some(rest)
+}
+
+/// `git rev-parse` of names as they are. Who asks for this cannot say in which folder the agent's shell stands,
+/// so another repository than the one that was looked at may name what the rest would start or fetch.
+fn asks_git_for_names(stage: &[Word]) -> bool {
+    let mut words = stage.iter().map(|word| word.text.as_str()).skip(1);
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '-');
+    let is_name = |word: &str| {
+        word.starts_with('-') || word.chars().all(is_plain) && !word.contains("..")
+    };
+    words.find(|word| *word != "--no-pager") == Some("rev-parse") && words.all(is_name)
 }
 
 /// `-20` or `-n20`.
@@ -672,14 +689,16 @@ fn path_reads(roots: &[PathBuf], path: &Path, expands: bool, folder_allowed: boo
     if is_folder && !folder_allowed {
         return false;
     }
-    if !is_folder
-        && let Some(last) = names.last()
-        && secret_word_in_file_name(last)
-    {
+    // A link may land on a secret-looking name inside a root.
+    let landed = resolved.file_name().map(|name| name.to_string_lossy());
+    let mut last_names = names
+        .last()
+        .map(String::as_str)
+        .into_iter()
+        .chain(landed.as_deref());
+    if !is_folder && last_names.any(secret_word_in_file_name) {
         return false;
     }
-    // A link may land on a secret-looking name inside a root.
-
     roots
         .iter()
         .find_map(|root| resolved.strip_prefix(root).ok())
