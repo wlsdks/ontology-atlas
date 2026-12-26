@@ -54,6 +54,8 @@ export function useTranscriptFollow({
     if (!scroller || !content) return;
     let lastStepAt = 0;
     let holding = false;
+    /** A pointer is down in the box: its bar or a selection may be drawn up. */
+    let isPressed = false;
     let jumpShown = false;
     let lastClientHeight = scroller.clientHeight;
     // A wheel scrolls what the screen shows, two frames behind the layout: it can stop at the end that was.
@@ -90,7 +92,11 @@ export function useTranscriptFollow({
     const look = (box: ScrollBox, grownPx = 0) => {
       // A box that is not drawn stands at 0, and the line the reader left it on is still to come back to.
       if (box.clientHeight === 0) return;
-      stateRef.current = afterScroll(stateRef.current, box, { grownPx, tallerPx: box.clientHeight - lastClientHeight });
+      const changedPx = box.clientHeight - lastClientHeight;
+      // WebKit clamps between two changes of one drawing, against a height the box never keeps, so the change does not
+      // say how far that went. With no pointer down none of it is a drag.
+      const tallerPx = changedPx !== 0 && !isPressed ? Infinity : changedPx;
+      stateRef.current = afterScroll(stateRef.current, box, { grownPx, tallerPx });
     };
     const halt = () => {
       loop.cancel();
@@ -178,6 +184,12 @@ export function useTranscriptFollow({
       event.target?.addEventListener('touchend', onTouchEnd, { once: true, passive: true });
       event.target?.addEventListener('touchcancel', onTouchEnd, { once: true, passive: true });
     };
+    const onPointerDown = () => {
+      isPressed = true;
+    };
+    const onPointerLeft = () => {
+      isPressed = false;
+    };
     const observer = new ResizeObserver(() => {
       const box = read();
       // Shorter rows moved the end up, and the box with it. Seen here, before the next text pushes the end
@@ -200,6 +212,9 @@ export function useTranscriptFollow({
     removals.observe(content, { childList: true, subtree: true });
     observer.observe(content);
     observer.observe(scroller);
+    scroller.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerup', onPointerLeft, { passive: true });
+    window.addEventListener('pointercancel', onPointerLeft, { passive: true });
     scroller.addEventListener('scroll', onScroll, { passive: true });
     scroller.addEventListener('wheel', onWheel, { passive: false });
     scroller.addEventListener('keydown', onKeyDown);
@@ -219,6 +234,9 @@ export function useTranscriptFollow({
       drawing.stop();
       observer.disconnect();
       removals.disconnect();
+      scroller.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerLeft);
+      window.removeEventListener('pointercancel', onPointerLeft);
       scroller.removeEventListener('scroll', onScroll);
       scroller.removeEventListener('wheel', onWheel);
       scroller.removeEventListener('keydown', onKeyDown);

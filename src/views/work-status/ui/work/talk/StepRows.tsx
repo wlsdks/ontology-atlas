@@ -24,7 +24,7 @@ export function Figures({ lines }: { lines: { added: number; removed: number } }
 }
 
 /** A row that opens: its sign hangs left of the text, so the text of every row begins in one line. */
-function OpenedBy({ isOpen, label, onPress, className, children }: { isOpen: boolean; label: string; onPress: () => void; className: string; children: ReactNode }) {
+export function OpenedBy({ isOpen, label, onPress, className, children }: { isOpen: boolean; label: string; onPress: () => void; className: string; children: ReactNode }) {
   return (
     <button type="button" aria-expanded={isOpen} aria-label={label} onClick={onPress} className={cn('group/row relative', STEP_CLASS, PRESSED_CLASS, className)}>
       <ChevronRight aria-hidden size={12} className={cn('absolute -left-5 top-1/2 -mt-1.5 text-[color:var(--color-text-tertiary)] transition-transform duration-[var(--motion-fast)] group-hover/row:text-[color:var(--color-text-primary)] motion-reduce:transition-none', isOpen && 'rotate-90')} />

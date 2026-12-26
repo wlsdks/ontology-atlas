@@ -13,8 +13,9 @@ import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { chatMarkdownFrames } from '@/shared/ui/chat-markdown/chat-markdown-frames';
 
 import type { TalkGroup, TalkRow } from '../../../model/talk/talk-rows';
+import { AskedThing } from '../answer/AskedThing';
 import { Address } from '../answer/PlanText';
-import { StepRows } from './StepRows';
+import { OpenedBy, StepRows } from './StepRows';
 import { CODE_CLASS, STEP_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';
 
@@ -69,16 +70,42 @@ function Picks({ picks }: { picks: Extract<TalkRow, { kind: 'picks' }>['picks'] 
 
 function Record({ said, about, isBackInTerminal }: Extract<TalkRow, { kind: 'record' }>) {
   const t = useTranslations('workStatus.conversation');
-  const planKept = useTranslations('workStatus.answerHere')('planKept');
   const shown = spelledOut(about);
   return (
     <div data-testid="talk-record" className={cn(STEP_CLASS, 'min-h-7 py-1')}>
-      <span className="text-[color:var(--color-text-secondary)]">{said === 'planKept' ? planKept : t(said)}</span>
+      <span className="text-[color:var(--color-text-secondary)]">{t(said)}</span>
       <span title={shown} className={cn(CODE_CLASS, 'truncate text-[color:var(--color-text-tertiary)]')}>{shown}</span>
       <span className="text-[color:var(--color-text-tertiary)]">{isBackInTerminal ? t('answeredThere') : null}</span>
     </div>
   );
 }
+
+/** Its words are longer than a step's, and stay in one line. */
+const PLAN_CLASS = 'min-h-7 grid-cols-[minmax(7.5rem,auto)_minmax(0,1fr)_auto] py-1';
+
+/** A plan the person was asked about, and what became of it. It opens to the plan. */
+const PlanRecord = memo(function PlanRecord({ became, about, plan, isBackInTerminal, onPress }: Omit<Extract<TalkRow, { kind: 'plan' }>, 'kind' | 'id'> & { onPress: () => void }) {
+  const t = useTranslations('workStatus.conversation');
+  const ofCard = useTranslations('workStatus.answerHere');
+  const [isOpen, setIsOpen] = useState(false);
+  const words = became === 'asked' ? t('asked') : ofCard(became);
+  const shown = spelledOut(about);
+  const there = isBackInTerminal ? t('answeredThere') : '';
+  const parts = (
+    <>
+      <span className="text-[color:var(--color-text-secondary)] group-hover/row:text-[color:var(--color-text-primary)]">{words}</span>
+      <span title={shown} className="truncate text-[color:var(--color-text-tertiary)]">{shown}</span>
+      <span className="text-[color:var(--color-text-tertiary)]">{there}</span>
+    </>
+  );
+  if (plan.trim() === '') return <div data-testid="talk-plan" className={cn(STEP_CLASS, PLAN_CLASS)}>{parts}</div>;
+  return (
+    <div data-testid="talk-plan">
+      <OpenedBy isOpen={isOpen} label={[words, shown, there].filter(Boolean).join(', ')} className={PLAN_CLASS} onPress={() => { onPress(); setIsOpen(!isOpen); }}>{parts}</OpenedBy>
+      {isOpen ? <div data-testid="talk-plan-text" className="my-1.5 rounded-card bg-[color:var(--color-overlay-1)] px-3.5 py-2.5"><AskedThing what={{ kind: 'plan', plan }} /></div> : null}
+    </div>
+  );
+});
 
 /** The time now, for the day a gap names. It moves without drawing any other row again. */
 export const GapClock = createContext(0);
@@ -106,6 +133,7 @@ export const TalkGroupRows = memo(function TalkGroupRows({ of, group, markdown, 
           case 'words': return <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, WORDS_CLASS)}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
           case 'steps': return <StepRows key={row.id} of={of} kinds={row.kinds} onPress={onPress} />;
           case 'picks': return <Picks key={row.id} picks={row.picks} />;
+          case 'plan': return <PlanRecord key={row.id} became={row.became} about={row.about} plan={row.plan} isBackInTerminal={row.isBackInTerminal} onPress={onPress} />;
           case 'record': return <Record key={row.id} {...row} />;
           case 'gap': return <Gap key={row.id} from={row.from} to={row.to} />;
         }

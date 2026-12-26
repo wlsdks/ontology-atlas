@@ -179,13 +179,14 @@ function AgentTerminal({ task, id, terminal, name, isEndSaid, goesOn, sessionsRe
     if (filePath !== null && !isTalkShown) pageAsks.makeRoom(task);
   }, [filePath, task, isTalkShown]);
   const focusTerminal = useCallback(() => terminal.focus(), [terminal]);
-  // Whoever turns to the terminal types in it.
+  const { of, talk, offer, choose } = agentTalk;
+  // Whoever turns to the terminal types in it. Where it came forward by itself, only a keyboard the conversation had goes with it.
   const stood = useRef(isTalkShown);
   useEffect(() => {
-    if (stood.current && !isTalkShown) terminal.focus();
+    const focused = document.activeElement;
+    if (stood.current && !isTalkShown && (offer === 'both' || offer === 'waits' || focused === document.body || focused?.closest('[data-work-talk]'))) terminal.focus();
     stood.current = isTalkShown;
-  }, [isTalkShown, terminal]);
-  const { of, talk, offer, choose } = agentTalk;
+  }, [isTalkShown, offer, terminal]);
   return (
     <div data-testid="work-agent" data-terminal={id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* The library stacks its own layers; none may reach above the file. Under its conversation it stays as large as it is, so the program draws nothing anew. */}

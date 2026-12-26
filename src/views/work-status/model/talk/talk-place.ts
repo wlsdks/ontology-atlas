@@ -1,5 +1,7 @@
 import type { Hears } from '@/shared/contract/task-asks';
 
+import type { TaskTalkState } from './task-talk';
+
 export type TalkPlace = 'talk' | 'terminal';
 
 /**
@@ -8,11 +10,20 @@ export type TalkPlace = 'talk' | 'terminal';
  */
 export type TalkOffer = 'waits' | 'both' | 'first' | 'off' | 'none';
 
-export function talkOffer(hears: Hears | 'unread' | null, { isRunning, isListed }: { isRunning: boolean; isListed: boolean }): TalkOffer {
+/** `null`: not told yet. `wordless`: it is over and holds no word, so only its terminal can say why; its end alone counts as heard. */
+export type Hearing = Hears | 'unread' | 'wordless' | null;
+
+export function hearingOf({ talk, isUnread }: Pick<TaskTalkState, 'talk' | 'isUnread'>): Hearing {
+  if (isUnread) return 'unread';
+  if (talk === null) return null;
+  return talk.hears === 'yes' && talk.stands === 'ended' && talk.lines.length === 0 && talk.earlier === 0 ? 'wordless' : talk.hears;
+}
+
+export function talkOffer(hears: Hearing, { isRunning, isListed }: { isRunning: boolean; isListed: boolean }): TalkOffer {
   switch (hears) {
     case null: return isListed ? 'waits' : 'none';
     case 'yes': return 'both';
-    case 'unread': return 'none';
+    case 'unread': case 'wordless': return 'none';
     case 'unreadable': return 'off';
     // Claude Code lists a session only once its first question is answered.
     case 'not-yet': return !isRunning ? 'none' : isListed ? 'off' : 'first';

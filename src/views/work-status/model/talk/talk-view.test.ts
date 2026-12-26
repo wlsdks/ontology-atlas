@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { TalkChange, TalkView } from '@/shared/contract/task-asks';
 
-import { lineOf, momentAt, ran, saidOf, talkOf, turnOf } from './talk.fixture';
-import { taken, withEarlier } from './talk-view';
+import { askedOf, lineOf, momentAt, ran, saidOf, talkOf, turnOf } from './talk.fixture';
+import { hasSaidMore, taken, withEarlier } from './talk-view';
 
 const after = (view: TalkView, ...changes: TalkChange[]) => changes.reduce(taken, view);
 const ids = ({ lines }: TalkView) => lines.map(({ id }) => id);
@@ -45,5 +45,20 @@ describe('a conversation after a change', () => {
   it('puts earlier lines before the first and each turn once', () => {
     const next = withEarlier({ ...three, turns: [turnOf('one')] }, { lines: [lineOf('z', saidOf('Z'), 'zero')], turns: [turnOf('zero'), turnOf('one')], earlier: 1 });
     expect([ids(next), next.turns.map(({ id }) => id), next.earlier]).toEqual([['z', 'a', 'b', 'c'], ['zero', 'one'], 1]);
+  });
+});
+
+describe('whether the person said more', () => {
+  const held = { lines: [lineOf('p1', askedOf('One')), lineOf('w1', saidOf('Yes'))] };
+
+  it('is so for a message at the end, also the first of all', () => {
+    expect(hasSaidMore(held, { lines: [...held.lines, lineOf('p2', askedOf('Two'))] })).toBe(true);
+    expect(hasSaidMore({ lines: [] }, held)).toBe(true);
+  });
+
+  it('is not for the words of the agent, nor for an earlier part that came', () => {
+    expect(hasSaidMore(held, { lines: [...held.lines, lineOf('w2', saidOf('More'))] })).toBe(false);
+    expect(hasSaidMore(held, { lines: [lineOf('p0', askedOf('Zero')), ...held.lines] })).toBe(false);
+    expect(hasSaidMore({ lines: [lineOf('w1', saidOf('Yes'))] }, held)).toBe(false);
   });
 });

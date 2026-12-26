@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 import type { TalkLine } from "../../src/shared/contract/task-asks";
 
 import { askOf } from "./work-asks-fixture";
-import { answeredTalk, openAskOf, openTalk, person, PICTURES, SAID, shopTalk, teller, words } from "./work-talk-fixture";
+import { answeredTalk, openAskOf, openTalk, person, PICTURES, SAID, shopTalk, step, stepBody, teller, words } from "./work-talk-fixture";
+import { FIVE } from "./monitor-sessions-fixture";
 import { askNow, bridgeCalls, failOnConsoleNoise } from "./work-status-bridge";
 
 /**
@@ -186,3 +187,58 @@ test("keeps 36 letters' width for the middle at twice the text size", async ({ p
   await expect.poll(async () => (await page.getByTestId("work-agent").boundingBox())!.width).toBeGreaterThanOrEqual(36 * 32);
 });
 
+
+test("brings a reader back to the end when the person writes again, and not for an earlier part", async ({ page }) => {
+  const now = shopTalk("en");
+  await openTalk(page, { talk: now, height: 700 });
+  const tell = teller(page, now);
+  await scroller(page).hover();
+  await page.mouse.wheel(0, -400);
+  await expect(page.getByTestId("talk-jump")).toBeVisible();
+  await tell({ kind: "added", before: null, line: line("p3", person("One more thing: the sample mail."), "three") });
+  await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
+  await tell({ kind: "added", before: null, line: line("w9", words(Array(6).fill(SAID.en.pictures).join("\n\n")), "three") });
+  await expect.poll(() => fromEnd(page), { message: "its answer is followed" }).toBeLessThanOrEqual(1);
+
+  await page.mouse.wheel(0, -400);
+  await expect(page.getByTestId("talk-jump")).toBeVisible();
+  await page.keyboard.press("Meta+j");
+  await tell({ kind: "added", before: null, line: line("p4", person("And the footer."), "four") });
+  await page.keyboard.press("Meta+j");
+  await expect.poll(() => fromEnd(page), { message: "written in the terminal, over which the conversation was away" }).toBeLessThanOrEqual(1);
+});
+
+test("shows the terminal where a program ended before a word", async ({ page }) => {
+  const nothing = { ...shopTalk("en"), hears: "not-yet" as const, stands: "no-turn" as const, lines: [], turns: [] };
+  await openTalk(page, { talk: nothing });
+  await teller(page, nothing)({ kind: "stands", stands: "ended" }, { kind: "heard", hears: "yes", lastHeardAt: new Date().toISOString() });
+  await expect(page.getByTestId("talk-off")).toHaveCount(0);
+  await expect(talk(page)).toBeHidden();
+  await expect(page.getByTestId("talk-switch")).toHaveCount(0);
+  await expect(page.getByTestId("work-agent").locator(".xterm-screen")).toBeVisible();
+});
+
+test("keeps a plan the person agreed to, to be read again", async ({ page }) => {
+  const now = shopTalk("en");
+  await openTalk(page, { talk: now });
+  const at = new Date().toISOString();
+  await teller(page, now)(
+    { kind: "added", before: null, line: line("plan-step", stepBody(step("ExitPlanMode", "other", ""), "done", at, at)) },
+    { kind: "added", before: null, line: line("plan-ask", { kind: "answer", step: "plan-step", helper: null, asked: { kind: "plan", plan: "# Move the rule\n\n1. Read `src/total.mjs`" }, answer: { kind: "allowed" } }) },
+  );
+  const plan = page.getByTestId("talk-plan");
+  await expect(plan).toContainText("Going ahead with the plan");
+  await expect(talk(page)).not.toContainText("ExitPlanMode");
+  await plan.getByRole("button").click();
+  await expect(page.getByTestId("talk-plan-text")).toContainText("Read src/total.mjs");
+});
+
+test("counts an agent as begun once its conversation or its question is heard, whatever its own list says", async ({ page }) => {
+  await openTalk(page, { talk: shopTalk("en"), more: { sessions: [] } });
+  const rows = page.getByTestId("work-row");
+  await expect(rows.filter({ hasText: SAID.en.name })).toContainText("Running");
+  const other = rows.filter({ hasText: FIVE[0]!.name });
+  await expect(other).toContainText(/Starting|Look at its terminal/);
+  await askNow(page, { ...askOf("command"), id: "of-another", task: "of-another", terminal: `terminal-${FIVE[0]!.pid}` });
+  await expect(other).toContainText("Running");
+});

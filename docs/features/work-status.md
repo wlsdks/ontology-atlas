@@ -66,6 +66,9 @@ terminals on the right, under
   the folder is answered, and where its conversation cannot be heard, the
   terminal stands there with one line that says so. Nothing is typed here yet:
   the next message goes into the terminal.
+  A program that ended before a word leaves its terminal in front, which alone
+  can say why. A message the person writes brings the view back to the end. A
+  plan stays as a row that says whether it was agreed to, and opens to its text.
 - **Answer here.** What the agent asks stands over the top of its terminal, or at the foot of its conversation, whole:
   a command one step a line, an edit as changed lines with a line end that alone
   changes said in words, a file's text, a plan (as its source where Markdown
