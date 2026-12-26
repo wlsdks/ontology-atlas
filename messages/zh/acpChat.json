@@ -535,7 +535,7 @@
     }
   },
   "modeName": {
-    "as-set": "按 Claude Code 的设置",
+    "the-persons": "按我的设置",
     "default": "先询问",
     "plan": "仅规划",
     "auto": "自动",
@@ -543,7 +543,7 @@
     "read-only": "仅通过 Atlas 写入"
   },
   "modeHint": {
-    "as-set": "沿用你自己的 Claude Code 设置。",
+    "the-persons": "按 Claude Code 中的设置",
     "default": "任何可能有风险的操作都会先问你。",
     "plan": "只规划要做的事，不会真正运行。",
     "auto": "由智能体决定是否询问。",
@@ -665,7 +665,7 @@
     "label": "这段对话的连接",
     "badge": "编程智能体",
     "note": "在这台电脑上的 {runtime} 中运行。读取的内容会发送给 {runtime} 的提供方，Atlas 的记录不包括这些。",
-    "noteTalk": "在这台电脑上安装的 Claude Code 中运行。读取的内容会发送给 Anthropic，Atlas 的记录不包括这些。"
+    "noteTalk": "在这台电脑上安装的 Claude Code 中运行。读取的内容会发送给你的 Claude Code 所连接的服务，Atlas 的记录不包括这些。"
   },
   "leaving": {
     "title": "要结束这个对话的工作吗？",
@@ -691,7 +691,8 @@
       "asks": "Claude Code 正在提问。请在终端里回答。它会一直等你回答。",
       "unread": "这段对话只能在终端中查看。",
       "noMore": "再也收不到这个终端的消息，对话只能在终端里继续。",
-      "typed": "消息已写在终端里。请在那里按 Enter 发送。"
+      "typed": "消息已写在终端里。请在那里按 Enter 发送。",
+      "untold": "这段对话只能在终端中查看。Claude Code 没有向 Atlas 传来任何消息，可能是其设置中关闭了钩子。"
     },
     "terminal": {
       "first": "Claude Code 的第一个问题显示在这里。回答后，对话会继续。",
@@ -702,7 +703,8 @@
       "back": "返回对话",
       "label": "Claude Code 终端",
       "open": "打开终端",
-      "typed": "消息已写在终端里。请在那里按 Enter 发送。"
+      "typed": "消息已写在终端里。请在那里按 Enter 发送。",
+      "untold": "这段对话只能在终端中查看。Claude Code 没有向 Atlas 传来任何消息，可能是其设置中关闭了钩子。"
     },
     "choice": {
       "title": "它请你做选择",
@@ -723,12 +725,33 @@
       "gap": "这里缺少一部分对话。请到终端中查看。",
       "unheardPast": "这段对话最早的部分不在这里。",
       "chose": "你的选择：{picked}",
-      "left": "这个问题已在终端中回答，或已回到终端：{target}。如果文件被修改，撤销可能不包含它。"
+      "left": "这个问题已在终端中回答，或已回到终端：{target}。如果文件被修改，撤销可能不包含它。",
+      "nothingTold": "Claude Code 没有向 Atlas 传来任何消息，所以在这段对话中，Atlas 既不能撤销改动，也不能保护只由你书写的部分。",
+      "written": "已写入，但需要检查 · {detail}。{reason}。"
     },
     "notBegun": {
       "no-program": "在这台电脑上找不到 Claude Code。请安装后再试。",
       "wrapped": "这里启动的不是 Claude Code，而是另一个程序，因此没有把消息交给它。",
       "ended-at-once": "Claude Code 一启动就结束了。请再试一次，或在终端中启动一次。"
+    },
+    "heldBack": {
+      "reads-only": "此请求只允许读取",
+      "not-of-atlas": "另一个服务器使用了 Atlas 服务器的名称",
+      "not-judged": "Atlas 未能及时检查"
+    },
+    "outsidePlace": "这个文件不在此页面处理的范围内。",
+    "offer": {
+      "rules": "此项不再询问",
+      "mode": "编辑文件不再询问",
+      "folders": "也允许此文件夹",
+      "foldersMany": "也允许这些文件夹",
+      "covers": "{names} · {lasts}",
+      "lasts": {
+        "this-session": "直到此对话结束",
+        "for-the-person-here": "仅对你，在此文件夹中",
+        "for-everybody-here": "对在此文件夹中工作的所有人",
+        "for-the-person-everywhere": "对你，在所有文件夹中"
+      }
     }
   }
 }

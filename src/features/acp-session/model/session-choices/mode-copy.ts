@@ -1,6 +1,6 @@
-/** Human words for the working-mode list, `as-set` being a conversation in a terminal that follows the person's own settings; an id absent here keeps the adapter's name verbatim, since an invented line would be an unverified promise. */
+/** Human words for the working-mode list, `the-persons` being a conversation in a terminal that follows the person's own settings; an id absent here keeps the adapter's name verbatim, since an invented line would be an unverified promise. */
 
-export const MEASURED_MODE_IDS = ['as-set', 'default', 'plan', 'auto', 'dontask', 'read-only'] as const;
+export const MEASURED_MODE_IDS = ['the-persons', 'default', 'plan', 'auto', 'dontask', 'read-only'] as const;
 
 export type MeasuredModeId = (typeof MEASURED_MODE_IDS)[number];
 

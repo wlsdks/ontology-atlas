@@ -340,6 +340,10 @@ export const TranscriptEntry = memo(function TranscriptEntry({
           ? t('notice.autoAllowed', { detail: event.detail ?? '' })
           : event.text === 'auto-refused'
             ? <RefusedNotice what={event.detail ?? ''} because={event.because} />
+          : event.text === 'written-not-fitting'
+            ? <RefusedNotice what={event.detail ?? ''} because={event.because} written />
+          : event.text === 'talk-no-undo'
+            ? <UndoUnavailableNotice reason={event.detail ?? ''} asksFirst={false} />
             : event.text === 'applied-without-review'
               ? t('notice.appliedWithoutReview', { target })
               : event.text === 'question-withdrawn'
@@ -364,6 +368,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('notice.unstatedChange')
               : event.text === 'question-left'
                 ? t('talk.notice.left', { target })
+              : event.text === 'talk-nothing-told'
+                ? t('talk.notice.nothingTold')
               : event.text === 'talk-gap'
                 ? t('talk.notice.gap')
               : event.text === 'talk-chose'

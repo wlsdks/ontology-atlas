@@ -1,7 +1,6 @@
-import type { FailedBy, GivenAnswer, TalkTurn, TalkView, WhyNotBegun } from '@/shared/contract/task-asks';
+import type { FailedBy, TalkTurn, TalkView, WhyNotBegun } from '@/shared/contract/task-asks';
 
 import { AGENT_EXITED, NOT_BEGUN, OPEN_FAILED } from '../trouble/acp-trouble';
-import { ALLOW_ONCE, CHOSEN } from './ask-of-talk';
 import { CANNOT_GO_ON } from './talk-contract';
 
 /** In words the panel's own reading of a trouble knows (`readAcpTrouble`), which also stand under Details. */
@@ -39,25 +38,18 @@ export function turnBecame({ stands, notBegun, hears }: Pick<TalkView, 'stands' 
     case 'failed': return { kind: 'failed', error: wordsOfFailure(ended.by) };
     case 'not-told': return { kind: 'over', stopReason: 'not_told' };
     // Its terminal shows how it goes on, and nothing else ever will.
-    case undefined: return hears === 'no-more' ? { kind: 'over', stopReason: 'not_told' } : stands === 'ended' ? { kind: 'failed', error: AGENT_EXITED } : { kind: 'goes-on' };
+    case undefined: return hears === 'no-more' || hears === 'nothing' ? { kind: 'over', stopReason: 'not_told' } : stands === 'ended' ? { kind: 'failed', error: AGENT_EXITED } : { kind: 'goes-on' };
   }
 }
 
 /** What only the terminal can do: its first questions, one whose answer the page cannot give, or a message that waits for Enter there. */
-export type NeedsTerminal = 'first' | 'asks' | 'unread' | 'no-more' | 'typed' | null;
+export type NeedsTerminal = 'first' | 'asks' | 'unread' | 'untold' | 'no-more' | 'typed' | null;
 
 export function needsTerminalOf({ hears, stands, asks, notBegun }: Pick<TalkView, 'hears' | 'stands' | 'asks' | 'notBegun'>, isLongUnheard: boolean): NeedsTerminal {
   if (stands === 'ended' || notBegun !== null) return null;
   if (hears === 'unreadable') return 'unread';
+  if (hears === 'nothing') return 'untold';
   if (hears === 'no-more') return 'no-more';
   if (hears === 'not-yet') return isLongUnheard ? 'first' : null;
   return stands === 'asks-elsewhere' || asks.some(({ answerable }) => answerable === 'elsewhere') ? 'asks' : null;
 }
-
-/** What goes to Claude Code for the option that was taken. Only an allow of this very request allows. */
-export function answerOf(chosen: string | null, picked: string[][] | null): GivenAnswer {
-  if (chosen === ALLOW_ONCE) return { kind: 'allow-once' };
-  if (chosen === CHOSEN && picked) return { kind: 'choose', picked };
-  return { kind: 'refuse', reason: '' };
-}
-

@@ -5,7 +5,8 @@ import { TALK_LOST } from '../trouble/acp-trouble';
 import type { TurnBecame } from './standing-of-talk';
 import type { TalkOpened, TalkOpening, TalkWire } from './talk-contract';
 
-type OverTurn = Exclude<TurnBecame, { kind: 'goes-on' }>;
+type Became = TurnBecame | { kind: 'not-entered' };
+type OverTurn = Exclude<Became, { kind: 'goes-on' }>;
 
 interface Heard {
   /** `change` is already in `view`. `null`: the whole present came, at first or again after a gap. */
@@ -21,7 +22,7 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
   let terminal: string | null = null;
   let view: TalkView | null = null;
   let close: (() => void) | null = null;
-  let waiting: { became: (view: TalkView) => TurnBecame; resolve: (became: OverTurn) => void } | null = null;
+  let waiting: { became: (view: TalkView) => Became; resolve: (became: OverTurn) => void } | null = null;
   let isHeld = false;
   let lastTurn: string | null = null;
   let untold: (TalkView | TalkChange)[] = [];
@@ -110,7 +111,7 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
       return opened;
     },
     /** Answers once the turn of which `became` tells is over. */
-    untilOver(became: (view: TalkView) => TurnBecame): Promise<OverTurn> {
+    untilOver(became: (view: TalkView) => Became): Promise<OverTurn> {
       return new Promise((resolve) => {
         if (isLost && view === null) return resolve({ kind: 'failed', error: TALK_LOST });
         waiting = { became, resolve };

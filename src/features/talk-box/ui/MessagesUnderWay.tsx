@@ -37,6 +37,9 @@ export function QueuedMark() {
   return <p data-testid="talk-queued" className="self-end text-label leading-label text-[color:var(--color-text-tertiary)]">{t('next')}</p>;
 }
 
+/** Nothing of it was typed, or what was typed went with the program. */
+const LEAVES_NO_TEXT: ReadonlySet<WhyNotEntered> = new Set(['gone', 'nothing-holds']);
+
 function Trouble({ onOpenTerminal, children }: { onOpenTerminal: () => void; children: ReactNode }) {
   return (
     <div role="status" data-testid="talk-under-way-trouble" className="flex max-w-[85%] items-center gap-2 self-end text-body leading-body text-[color:var(--color-text-secondary)]">
@@ -70,7 +73,7 @@ export function MessagesUnderWay({ box, view, rowOf = null, waiting = NONE }: {
       )}
       {is.kind === 'going' && isQueued ? <QueuedMark /> : null}
       {is.kind === 'not-told' ? <Trouble onOpenTerminal={box.openTerminal}>{t('notConfirmed')}</Trouble> : null}
-      {is.kind === 'not-entered' ? <Trouble onOpenTerminal={box.openTerminal}>{t(`why.${is.why}`)}{is.why === 'gone' ? null : ` ${t('mayStand')}`}</Trouble> : null}
+      {is.kind === 'not-entered' ? <Trouble onOpenTerminal={box.openTerminal}>{t(`why.${is.why}`)}{LEAVES_NO_TEXT.has(is.why) ? null : ` ${t('mayStand')}`}</Trouble> : null}
     </div>
   ));
 }

@@ -47,7 +47,7 @@ export type TurnStep =
   | { is: 'over'; became: Exclude<TurnBecame, { kind: 'goes-on' }> };
 
 /** These say nothing of whose turn it is, and some come with every word. */
-const TELLS_NO_TURN: ReadonlySet<TalkChange['kind']> = new Set(['grew', 'step-became', 'let-go', 'ask-over', 'has-unheard-past', 'runs-with', 'sending', 'sending-became', 'stopping']);
+const TELLS_NO_TURN: ReadonlySet<TalkChange['kind']> = new Set(['grew', 'step-became', 'step-judged', 'let-go', 'ask-over', 'has-unheard-past', 'runs-with', 'sending', 'sending-became', 'stopping']);
 
 const squeezed = (text: string): string => text.replace(/\s+/g, '');
 const openTurnOf = ({ turns, stands }: TalkView): TalkTurn | null => {
@@ -101,6 +101,17 @@ export function heldBecame(book: TurnBook, view: TalkView): TurnBecame {
   if (turn !== null) return turnBecame(view, view.turns.find(({ id }) => id === turn) ?? 'not-held');
   // Another turn runs while the message waits, and its end is not the end of this one.
   return turnBecame(view, waits ? null : turnsAfter(view, held.since)[0] ?? null);
+}
+
+/**
+ * Whether the message a terminal was opened with stayed out of it. One with a limit does where nothing is heard,
+ * as nobody could hold the agent to it.
+ */
+export function openingNotEntered({ held, unheard }: TurnBook, { hears, sending }: TalkView, isLimited: boolean): { kind: 'not-entered' } | null {
+  if (held?.turn !== null) return null;
+  if (isLimited && hears === 'nothing') return { kind: 'not-entered' };
+  const isIt = sending?.state.kind === 'not-entered' && !unheard.some(({ id }) => id === sending.id && id !== held.sent?.id);
+  return isIt ? { kind: 'not-entered' } : null;
 }
 
 /** Takes in what the talk tells. `isBusy`: the page has begun a turn whose message it has not sent yet. */

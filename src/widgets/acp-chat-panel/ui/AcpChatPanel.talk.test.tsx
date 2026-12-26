@@ -25,7 +25,7 @@ vi.mock('../model/panel-engine', async (original) => {
   return { panelEngineOf: engineOf, panelNameOf: (runtimeId: string, label: string) => panelNameOf(runtimeId, label, engineOf(runtimeId)) };
 });
 vi.mock('@/features/acp-session/model/talk/page-talk-wire', () => ({
-  pageTalkWire: new Proxy({}, { get: (_, act: keyof StandinTalk['wire']) => (...given: never[]) => (at.talk!.wire[act] as (...all: never[]) => unknown)(...given), ownKeys: () => ['open', 'read', 'send', 'stop', 'answer', 'step', 'end'], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) }),
+  pageTalkWire: new Proxy({}, { get: (_, act: keyof StandinTalk['wire']) => (...given: never[]) => (at.talk!.wire[act] as (...all: never[]) => unknown)(...given), ownKeys: () => ['open', 'read', 'send', 'stop', 'answer', 'step', 'hold', 'end'], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) }),
 }));
 vi.mock('@tauri-apps/api/core', async (original) => {
   const core = await original<typeof import('@tauri-apps/api/core')>();
@@ -217,6 +217,23 @@ describe('a panel over Claude Code in a terminal', () => {
     fireEvent.click(screen.getByTestId('acp-choice-send'));
     await waitFor(() => expect(box()).toHaveFocus());
     await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'q', answer: { kind: 'choose', picked: [['Right']] } }]));
+  });
+
+  it('offers what Claude Code offers beside yes and no, and says a write outside the place of its screen', async () => {
+    const talk = standinTalk();
+    at.talk = talk;
+    render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} isOutsidePlace={() => true} judgeWrite={() => ({ state: 'checking' })} />);
+    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    say('Run it');
+    await waitFor(() => expect(talk.did.opened).toHaveLength(1));
+    await act(async () => talk.begin('Run it'));
+    await act(async () => talk.ask('a1', { kind: 'command', command: 'npm test', description: null, inBackground: false, limitMs: null, others: [] }, { offers: [{ kind: 'rules', rules: ['Bash(npm test *)'], lasts: 'for-the-person-here' }] }));
+    const offer = await screen.findByTestId('acp-permission-offer');
+    expect(offer).toHaveTextContent('rules');
+    expect(screen.getByTestId('acp-permission-outside-place')).toBeInTheDocument();
+    expect(screen.getByTestId('acp-permission-allow'), 'no check of the page holds the answer').toBeEnabled();
+    fireEvent.click(offer);
+    await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'a1', answer: { kind: 'allow-as-offered', offer: 0 } }]));
   });
 
   it('takes a plan by its own words, and says on Enter that the question comes first', async () => {

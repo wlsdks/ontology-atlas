@@ -3,10 +3,11 @@ import type { OrganizationProblem } from '@/shared/lib/vault-folder/native-vault
 import type { ToolLocation } from '../tool-calls/tool-locations';
 import type { ToolOutputEvidence } from '../tool-calls/tool-output';
 
-/** The rule that refused a write: the only folder the turn may write in, or the problems Atlas found. */
+/** The rule that refused a write: the only folder the turn may write in, the problems Atlas found, or what Atlas holds a conversation in a terminal to. */
 export type AcpRefusalReason =
   | { only: 'organization' | 'deliverables' }
-  | { problems: readonly OrganizationProblem[] };
+  | { problems: readonly Pick<OrganizationProblem, 'code'>[] }
+  | { heldBack: 'reads-only' | 'not-of-atlas' | 'not-judged' };
 
 /** A write refused without a card: the path or tool it named, and the rule when one of its own refused it. */
 export interface AcpRefusal {
@@ -49,10 +50,10 @@ export type AcpEvent =
        * What `auto-allowed` allowed (the vault-relative path the screen judged), or what
        * `applied-without-review` let through under the write rules (a file or tool name), or what
        * `auto-refused` refused, or what `question-withdrawn` had asked to do, or what
-       * `stopped-after-allow` was allowed to do.
+       * `stopped-after-allow` was allowed to do, or the file that `written-not-fitting` wrote.
        */
       detail?: string;
-      /** Why `auto-refused` refused, when a rule of its own did; the screen puts it in words. */
+      /** Why `auto-refused` refused, when a rule of its own did, or what does not fit in a file that was written; the screen puts it in words. */
       because?: AcpRefusalReason;
       /** The concept an Atlas write named by `detail` is about, when it names one. */
       concept?: string;

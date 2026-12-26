@@ -1,12 +1,13 @@
 import type { AnswerBecame, SendBecame, TalkOpened, TalkOpening, TalkReader, TalkWire } from '@/features/acp-session/model/talk/talk-contract';
-import type { Ended, GivenAnswer, KeptDetail, LineBody, OpenAsk, TalkChange, TalkLine, TalkView, Wanted, Written } from '@/shared/contract/task-asks';
+import type { Ended, GivenAnswer, KeptDetail, LineBody, OpenAsk, TalkChange, TalkLine, TalkView, TurnLimit, TurnUndo, Wanted, Written } from '@/shared/contract/task-asks';
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 /** Claude Code in a terminal, as far as a conversation hears of it: what it is told, and what a test has it do. */
 export function standinTalk() {
   const did = {
     opened: [] as TalkOpening[],
-    sent: [] as { terminal: string; id: string; text: string }[],
+    sent: [] as { terminal: string; id: string; text: string; limit: TurnLimit }[],
+    held: [] as { terminal: string; limitOfTalk: TurnLimit }[],
     stopped: [] as string[],
     ended: [] as string[],
     answers: [] as { ask: string; answer: GivenAnswer }[],
@@ -14,7 +15,7 @@ export function standinTalk() {
     order: [] as string[],
   };
   const next = {
-    open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, send: { kind: 'entered' } as SendBecame, step: new Map<string, KeptDetail>(),
+    open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, isHeld: true, send: { kind: 'entered' } as SendBecame, step: new Map<string, KeptDetail>(),
     /** What the next terminal begins with. */
     begins: {} as Partial<TalkView>,
   };
@@ -36,9 +37,13 @@ export function standinTalk() {
         if (reader === reads) reader = null;
       };
     },
-    send: async ({ terminal, id, text }) => {
-      did.sent.push({ terminal, id, text });
+    send: async ({ terminal, id, text, limit }) => {
+      did.sent.push({ terminal, id, text, limit });
       return next.send;
+    },
+    hold: async (terminal, limitOfTalk) => {
+      did.held.push({ terminal, limitOfTalk });
+      return next.isHeld;
     },
     stop: async (terminal) => {
       did.stopped.push(terminal);
@@ -82,6 +87,8 @@ export function standinTalk() {
     wire, did, next, tell, add,
     lose: () => reader?.onFailed(),
     snapshot: (talk: Partial<TalkView>) => reader?.onSnapshot(talkOf(talk)),
+    /** What Atlas says of the undo of the turn that runs. */
+    undo: (undo: TurnUndo) => tell({ kind: 'turned', turn: { ...turn(null), undo } }),
     /** A message at rest: its turn begins, and then its line comes, which is of that turn. */
     begin(text: string, written: Written = 'here') {
       works();

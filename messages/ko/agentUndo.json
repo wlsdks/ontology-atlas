@@ -57,6 +57,9 @@
     "notGranted": "직접 연 폴더가 아니라서 Atlas가 되돌릴 사본을 두지 않아요",
     "newerStore": "더 새 Atlas가 이 폴더의 되돌리기 저장소를 써서 이 Atlas는 그대로 두었어요",
     "fileNotWritten": "폴더의 파일을 쓸 수 없었어요",
-    "storeUnavailable": "앱 데이터 폴더에 되돌리기 저장소를 쓸 수 없었어요"
-  }
+    "storeUnavailable": "앱 데이터 폴더에 되돌리기 저장소를 쓸 수 없었어요",
+    "tooSlow": "파일을 복사하는 데 너무 오래 걸렸어요",
+    "noCopy": "파일의 사본을 만들지 못했어요"
+  },
+  "talkUnavailable": "이 턴은 되돌릴 수 없어요: {reason}."
 }

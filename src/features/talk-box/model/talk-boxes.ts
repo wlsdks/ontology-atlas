@@ -1,4 +1,4 @@
-import type { TalkSent, TalkView, WhyNotEntered } from '@/shared/contract/task-asks';
+import type { TalkSent, TalkView, TurnLimit, WhyNotEntered } from '@/shared/contract/task-asks';
 import { together } from '@/shared/lib/agent-chat/message-box';
 
 /** `asking`: Atlas has not answered yet. `taken`: the conversation itself is about to show it. `not-told`: nobody can tell whether it arrived. */
@@ -44,7 +44,7 @@ export type SendBecame = TalkSent | { kind: 'refused'; code: string } | { kind: 
 export type StopBecame = { kind: 'done' } | { kind: 'refused'; code: string } | { kind: 'unknown' };
 
 export interface TalkBoxesParts {
-  send: (message: { terminal: string; id: string; text: string }) => Promise<SendBecame>;
+  send: (message: { terminal: string; id: string; text: string; limit: TurnLimit }) => Promise<SendBecame>;
   stop: (terminal: string) => Promise<StopBecame>;
   newId: () => string;
   now: () => number;
@@ -135,7 +135,7 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
       const id = newId();
       const sentAtMs = clock();
       set(key, { draft: '', notice: null, outgoing: { id, text, is: 'asking', sentAtMs }, left: left?.isGone ? null : left });
-      const became = await send({ terminal, id, text });
+      const became = await send({ terminal, id, text, limit: 'follows' });
       const now = read(key);
       // The task has another terminal by now, whose conversation tells nothing of this one.
       const isLineGone = heardIn.has(key) && heardIn.get(key) !== terminal;
@@ -145,7 +145,7 @@ export function createTalkBoxes({ send, stop, newId, now: clock, hold }: TalkBox
       return became.kind;
     },
     /** Sends a message of another box, which keeps its own words: one that is refused stays with whoever wrote it. */
-    async post(key: string, message: { terminal: string; id: string; text: string }): Promise<SendBecame> {
+    async post(key: string, message: { terminal: string; id: string; text: string; limit: TurnLimit }): Promise<SendBecame> {
       const { id, text } = message;
       const { outgoing, left } = read(key);
       if (outgoing?.is === 'asking') {

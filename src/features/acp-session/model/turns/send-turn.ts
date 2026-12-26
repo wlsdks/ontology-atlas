@@ -65,6 +65,8 @@ export interface TurnSendSession {
   isAskingNow: () => boolean;
   /** The error of a request that was not sent because `holdAskingMode` failed. */
   modeFailure: () => string;
+  /** Whether each write of an investigation asks the person, where the agent's own mode does not say so. */
+  investigationHolds?: () => boolean;
   /** The request is about to go to the agent. */
   onPrompted: () => void;
   /** Resolves once the agent says that it rests; at once where it says nothing of its work. */
@@ -109,7 +111,7 @@ async function startingPoint(start: AcpTurnStart, takesUndo: boolean, session: T
  * turn like any other, so everything that asks whether the agent works finds it, its writes are
  * judged by the terms of the request it goes on with, and Stop ends it. No screen asked for it, so
  * it needs none to go on. `said`: a person wrote what it goes on with, somewhere this conversation did
- * not send it from, so it is a turn of their own under the screen's rules. Answers once its undo stands.
+ * not send it from, so it is a turn of their own under the screen's rules. Answers once what it began from is read.
  */
 export function beginOwnTurn(session: TurnSendSession, said: { userEventId: string; text: string } | null = null): Promise<void> | null {
   const { runtimeId, vaultRoot, sessionIdRef, activeTurnRef, lastTurnRef, statusRef, latestUserRequestRef, setActiveTurnReadOnly, setActiveTurnOutlivesScreen, setLastTurnUpdateAt, setStatusTracked } = session;
@@ -223,7 +225,7 @@ export async function sendTurn(
   if (!client || !sessionId || !text.trim() || activeTurnRef.current) return false;
   const permissionCurrent = () => !guard || (
     guard.runtimeId === runtimeId && changingModeRef.current === 0 && openAsksRef.current === 0
-    && investigationPermissionVerified(runtimeId, choicesRef.current, sessionConsentRef.current, gateOffRef.current)
+    && (session.investigationHolds?.() ?? investigationPermissionVerified(runtimeId, choicesRef.current, sessionConsentRef.current, gateOffRef.current))
   );
   if (guard && (statusRef.current !== 'ready' || !permissionCurrent())) return false;
   if (take?.() === false) return false;

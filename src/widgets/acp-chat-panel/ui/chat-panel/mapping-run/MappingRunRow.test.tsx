@@ -25,7 +25,7 @@ const handlers = () => ({ onStart: vi.fn(), onStop: vi.fn(), onClose: vi.fn(), o
 
 function renderRow(run: MappingRun | null, options: {
   locale?: keyof typeof CATALOGUES;
-  writesWithoutCard?: boolean;
+  writesWithoutCard?: boolean | null;
   canStart?: boolean;
   resting?: MappingFigures | null;
   collapsed?: boolean;
@@ -37,7 +37,7 @@ function renderRow(run: MappingRun | null, options: {
       <MappingRunRow
         run={run}
         resting={options.resting === undefined ? figures(96) : options.resting}
-        writesWithoutCard={options.writesWithoutCard ?? false}
+        writesWithoutCard={options.writesWithoutCard === undefined ? false : options.writesWithoutCard}
         canStart={options.canStart ?? true}
         limitAhead={options.limitAhead ?? null}
         collapsed={options.collapsed ?? false}
@@ -88,6 +88,14 @@ describe('before a press the row offers Start', () => {
   it('says what goes through by itself while writes apply without a card', () => {
     renderRow(null, { writesWithoutCard: true });
     expect(text('mapping-run-approval')).toBe(en.workCard.mapping.approvalAuto);
+  });
+
+  it('promises nothing where the agent’s own settings decide what asks', () => {
+    for (const collapsed of [false, true]) {
+      renderRow(null, { collapsed, writesWithoutCard: null });
+      expect(screen.queryByTestId('mapping-run-approval')).toBeNull();
+      cleanup();
+    }
   });
 
   it('shortened, keeps its title, its share on the map, what waits for an answer and Start on one line', () => {

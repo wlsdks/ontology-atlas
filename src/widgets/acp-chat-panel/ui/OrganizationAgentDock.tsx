@@ -23,6 +23,7 @@ export function OrganizationAgentDock({
   sentSources,
   onClose,
   autoDecide,
+  isOutsidePlace,
   onTurnStarted,
   onOpeningRequestUnsent,
   onTurnWorkChange,
@@ -47,6 +48,7 @@ export function OrganizationAgentDock({
   sentSources: readonly string[];
   onClose: () => void;
   autoDecide: AcpChatPanelProps['autoDecide'];
+  isOutsidePlace: AcpChatPanelProps['isOutsidePlace'];
   onTurnStarted: AcpChatPanelProps['onTurnStarted'];
   onOpeningRequestUnsent: AcpChatPanelProps['onOpeningRequestUnsent'];
   onTurnWorkChange: AcpChatPanelProps['onTurnWorkChange'];
@@ -85,6 +87,7 @@ export function OrganizationAgentDock({
             putAway={!open}
             openingRequest={openingRequest}
             autoDecide={autoDecide}
+            isOutsidePlace={isOutsidePlace}
             onTurnStarted={onTurnStarted}
             onOpeningRequestUnsent={onOpeningRequestUnsent}
             onTurnWorkChange={onTurnWorkChange}

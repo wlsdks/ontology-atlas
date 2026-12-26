@@ -246,6 +246,10 @@ export interface AcpChatPanelProps {
   parksTurns?: 'any' | 'chosen';
   turnReadOnly?: (turn: AcpTurnStart) => boolean;
   turnOutlivesScreen?: (turn: AcpTurnStart) => boolean;
+  /** Its writes ask in every turn; see the session's option of that name, as for the two below. */
+  asksEachWrite?: boolean;
+  turnAsksEachWrite?: (turn: AcpTurnStart) => boolean;
+  isOutsidePlace?: Parameters<typeof useAcpSession>[0]['isOutsidePlace'];
   /**
    * Another conversation holds this folder: this one starts no agent, resumes and sends nothing, and
    * offers that one's Stop until it lets go. What the person sends here waits until then.

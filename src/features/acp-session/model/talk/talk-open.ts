@@ -26,15 +26,14 @@ function connectorOf(server: unknown): HandedConnector[] {
   return reached ? [{ name, reached }] : [];
 }
 
-/** `asks` until Rust has a mode of its own for the person's settings: the stricter of the two. */
-const MODE: Readonly<Record<TalkOpening['mode'], TalkMode>> = { 'as-set': 'asks', plan: 'plans' };
+const MODE: Readonly<Record<TalkOpening['mode'], TalkMode>> = { 'the-persons': 'the-persons', plan: 'plans' };
 
 /** What Atlas opens it by: of its own server the page says only which code it reads, and Atlas starts it. */
-export function openInputOf({ id, folder, conversation, message, instructions, servers, mode, run }: TalkOpening): TalkOpenInput {
+export function openInputOf({ id, folder, conversation, message, instructions, servers, mode, run, limit, limitOfTalk }: TalkOpening): TalkOpenInput {
   const own = servers.find((server) => asRecord(server).name === VAULT_MCP_SERVER_NAME);
   const sourceRoot = listOf(asRecord(own).env).map(asRecord).find(({ name }) => name === 'OATLAS_REPO_ROOT')?.value;
   return {
-    id, folder, program: 'claude-code', run, conversation, message, instructions, mode: MODE[mode], model: null, limit: 'follows', limitOfTalk: 'follows',
+    id, folder, program: 'claude-code', run, conversation, message, instructions, mode: MODE[mode], model: null, limit, limitOfTalk,
     atlasServer: own === undefined ? { kind: 'nobody' } : { kind: 'the-folder', sourceRoot: textValue(sourceRoot) },
     connectors: servers.flatMap(connectorOf),
   };

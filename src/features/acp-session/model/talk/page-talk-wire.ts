@@ -17,8 +17,8 @@ async function answer(...[ask, given]: Parameters<TalkWire['answer']>): Promise<
   return became.failure.code === 'task-ask-not-waiting' ? 'gone' : 'failed';
 }
 
-async function send({ terminal, id, text }: Parameters<TalkWire['send']>[0]): Promise<SendBecame> {
-  const pressed = await offerAndPress('talk_send', { terminal, id, text, limit: 'follows' });
+async function send({ terminal, id, text, limit }: Parameters<TalkWire['send']>[0]): Promise<SendBecame> {
+  const pressed = await offerAndPress('talk_send', { terminal, id, text, limit });
   if (pressed.kind === 'unknown') return pressed;
   if (pressed.kind === 'failed') return { kind: 'refused', code: pressed.failure.code };
   const became = pressed.value[0]!;
@@ -41,6 +41,10 @@ export const pageTalkWire: TalkWire = {
   send,
   stop,
   answer,
+  hold: async (terminal, limitOfTalk) => {
+    const pressed = await offerAndPress('talk_hold', { terminal, limitOfTalk });
+    return pressed.kind === 'ok' && pressed.value[0]!.kind === 'done';
+  },
   step: async (terminal, step) => {
     const reply = await call('task_talk_step', { of: talkOf(terminal), step });
     return reply.kind === 'ok' ? reply.value : 'unread';

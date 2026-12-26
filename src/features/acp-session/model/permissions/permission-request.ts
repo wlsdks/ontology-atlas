@@ -33,11 +33,8 @@ export interface AcpPermissionRequest {
   reviewKind: 'permission' | 'ontology-write';
   writerCorrelation?: { status: 'verified'; server: string; tool: string; toolCall: 'structured-mcp'; approval: 'structured-mcp' };
   options: Array<{ optionId: string; kind: string; name: string | null }>;
-  /**
-   * Nothing but the person lets it pass. `rules`: a screen's own rule may still refuse it. `plan` and `choice`:
-   * a question that is for the person alone.
-   */
-  onlyPerson?: 'rules' | 'plan' | 'choice';
+  /** A question that is no permission: a plan to go ahead with, or a choice between answers. */
+  onlyPerson?: 'plan' | 'choice';
   /** What a choice asks. */
   questions?: readonly AskedQuestion[];
 }

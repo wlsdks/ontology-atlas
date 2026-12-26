@@ -20,6 +20,7 @@ export interface PastTalk {
   heard: TurnBook['heard'];
   updatedAt: string;
   standsApart: boolean;
+  investigates: boolean;
 }
 
 function titleOf(events: readonly AcpEvent[]): string | null {

@@ -2,26 +2,31 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { TalkView, Wanted } from '@/shared/contract/task-asks';
+import type { TalkView, Wanted, WhyHeldBack } from '@/shared/contract/task-asks';
 import { askOf, did as stepOf, lineOf, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { standinTalk, type StandinTalk } from '@/tests/helpers/standin-talk';
 import { waitFor } from '@/tests/helpers/wait-for';
 
-const undo = vi.hoisted(() => ({ ready: true, order: [] as string[], begins: 0, copy: null as Promise<void> | null }));
-vi.mock('@/shared/lib/agent-undo', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/shared/lib/agent-undo')>(),
-  isUndoReady: () => undo.ready,
-  isAgentUndoAvailable: () => true,
-  isTrackedByUndo: async () => true,
-  beginUndoTurn: async () => {
-    undo.begins += 1;
-    await undo.copy;
-    undo.order.push('copy');
-    return undo.ready ? { ready: true, turnId: 'undo-1' } : { ready: false, reason: 'vault-too-large' };
-  },
-  setAsideOthersChanges: async () => { undo.order.push('set-aside'); },
-  endUndoTurn: async () => {}, noteUndoToolStarted: () => {}, noteUndoToolSettled: () => {}, closeUndoGroup: async () => {},
-}));
+const undo = vi.hoisted(() => ({ copies: 0, told: [] as string[] }));
+vi.mock('@/shared/lib/agent-undo', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/shared/lib/agent-undo')>();
+  return {
+    ...real,
+    isAgentUndoAvailable: () => true,
+    beginUndoTurn: async () => {
+      undo.copies += 1;
+      return { ready: false, reason: 'store-unavailable' };
+    },
+    noteAppKeptUndoTurn: (root: string, conversation: string) => {
+      const kept = real.noteAppKeptUndoTurn(root, conversation);
+      undo.told.push(`follows ${conversation}`);
+      return {
+        opened: (isTaken: boolean) => { undo.told.push(isTaken ? 'taken' : 'none'); kept.opened(isTaken); },
+        ended: () => { undo.told.push('ended'); kept.ended(); },
+      };
+    },
+  };
+});
 vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key: string) => key }));
 
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
@@ -65,7 +70,7 @@ const notices = (events: Rows) => events.flatMap((event) => (event.kind === 'not
 const users = (events: Rows) => events.filter(({ kind }) => kind === 'user');
 
 beforeEach(() => {
-  Object.assign(undo, { ready: true, order: [], begins: 0, copy: null });
+  Object.assign(undo, { copies: 0, told: [] });
   writeAskBeforeEveryWrite(false);
 });
 afterEach(() => {
@@ -81,7 +86,7 @@ describe('a conversation over the talk', () => {
     let sent!: Promise<boolean>;
     await act(async () => { sent = now().send('Hello'); });
     await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
-    expect(talk.did.opened[0]).toMatchObject({ folder: ROOT, conversation: { kind: 'new' }, message: 'Hello', mode: 'as-set', run: { kind: 'in-the-folder' } });
+    expect(talk.did.opened[0]).toMatchObject({ folder: ROOT, conversation: { kind: 'new' }, message: 'Hello', mode: 'the-persons', limit: 'follows', limitOfTalk: 'follows', run: { kind: 'in-the-folder' } });
     await act(async () => {
       talk.begin('Hello', 'at-the-start');
       talk.add('w1', saidOf('Hi'));
@@ -334,20 +339,20 @@ it('answers a question once, also where the whole conversation comes again meanw
 });
 
 describe('a write', () => {
-  it('waits for the person, and goes on by their allow once its undo stands', async () => {
+  it('waits for the person, and goes on by their allow', async () => {
     const { talk, now } = await working();
     await asks(talk, 'a1', write());
     await waitFor(() => expect(now().pending?.request.filePath).toBe('/work/lamps/notes/a.md'));
     expect(talk.did.answers).toHaveLength(0);
     await act(async () => now().pending!.resolve(ALLOW_ONCE));
     await waitFor(() => expect(talk.answersTo('a1')).toEqual(['allow-once']));
-    expect(undo.order).toEqual(['copy', 'set-aside']);
+    expect(undo.copies, 'Atlas takes the copy, and the page none').toBe(0);
   });
 
   it.each<[string, Partial<UseAcpSessionOptions>, Wanted?]>([
     ['the setting applies such writes', {}],
     ['the screen would let it through', { autoDecide: () => 'notes/a.md' }],
-    ['the screen could not judge', { autoDecide: () => { throw new Error('gone'); } }],
+    ['the screen would refuse it', { autoDecide: () => ({ reject: 'notes/a.md' }) }],
     ['the turn only answers', { turnReadOnly: () => true }],
     ['it only reads', {}, { kind: 'tool', name: 'Read', fields: [] }],
   ])('is let through by nobody but the person, also where %s', async (_, options, what = write()) => {
@@ -357,12 +362,6 @@ describe('a write', () => {
     expect(talk.did.answers).toEqual([]);
     await act(async () => now().pending!.resolve(ALLOW_ONCE));
     await waitFor(() => expect(talk.answersTo('a1')).toEqual(['allow-once']));
-  });
-
-  it('is refused where the screen refuses it', async () => {
-    const { talk } = await working({ autoDecide: () => ({ reject: 'notes/a.md' }) });
-    await asks(talk, 'a1', write());
-    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['refuse']));
   });
 
   it('is refused before its terminal ends when the panel goes', async () => {
@@ -382,18 +381,6 @@ describe('a write', () => {
     await act(async () => now().switchSession(null));
     expect(talk.answersTo('a1')).toEqual(['refuse']);
     expect(now().events).toEqual([]);
-  });
-
-  it('is refused when the panel goes while the screen judges it', async () => {
-    let judged!: () => void;
-    const autoDecide = vi.fn(() => new Promise<null>((resolve) => { judged = () => resolve(null); }));
-    const { talk, hook } = await working({ autoDecide });
-    await asks(talk, 'a1', write());
-    await waitFor(() => expect(autoDecide).toHaveBeenCalled());
-    hook.unmount();
-    judged();
-    await waitFor(() => expect(talk.did.ended).toEqual(['terminal-1']));
-    expect(talk.answersTo('a1')).toEqual(['refuse']);
   });
 
   it('is refused by Stop, before the Escape', async () => {
@@ -443,17 +430,194 @@ describe('a write', () => {
     await waitFor(() => expect(talk.answersTo('a1')).toEqual(['allow-once', 'allow-once']));
   });
 
-  it('of a turn typed in the terminal waits for the copy that its undo needs', async () => {
-    const { talk, now, sent } = await working();
-    await act(async () => { talk.finish(); await sent; });
-    let copied!: () => void;
-    undo.copy = new Promise((resolve) => { copied = resolve; });
-    await act(async () => talk.begin('From the terminal', 'elsewhere'));
+  it('is refused where Stop comes after the press and before the answer left', async () => {
+    const { talk, now } = await working({ approvalSettleMs: 5_000 });
+    await asks(talk, 'a1', { kind: 'tool', name: 'mcp__atlas__add_concept', fields: [] }, { isAtlas: true, tool: 'mcp__atlas__add_concept' });
+    await waitFor(() => expect(now().pending?.request.reviewKind).toBe('ontology-write'));
+    await act(async () => now().pending!.resolve(ALLOW_ONCE));
+    expect(talk.did.answers).toEqual([]);
+    await act(async () => now().stopTurn());
+    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['refuse']));
+  });
+
+  it('is refused where Stop comes in the moment of the press', async () => {
+    const { talk, now } = await working();
     await asks(talk, 'a1', write());
-    await waitFor(() => expect(undo.begins).toBe(2));
-    expect(now().pending).toBeNull();
-    await act(async () => copied());
     await waitFor(() => expect(now().pending).not.toBeNull());
+    await act(async () => { now().pending!.resolve(ALLOW_ONCE); now().stopTurn(); });
+    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['refuse']));
+  });
+
+  it.each([[true], [undefined]])('says %s of the place of its screen, which decides nothing', async (isOutside) => {
+    const { talk, now } = await working({ isOutsidePlace: () => isOutside === true });
+    await asks(talk, 'a1', write());
+    await waitFor(() => expect(now().pending).not.toBeNull());
+    expect(now().pending!.isOutsidePlace).toBe(isOutside);
+    await act(async () => now().pending!.resolve(ALLOW_ONCE));
+    await waitFor(() => expect(talk.answersTo('a1')).toEqual(['allow-once']));
+  });
+
+  it('is allowed as Claude Code offers it by the place of that offer, on the press alone', async () => {
+    const { talk, now } = await working();
+    const hidden = { kind: 'mode', mode: 'bypassPermissions', lasts: 'this-session' } as const;
+    const shown = { kind: 'mode', mode: 'acceptEdits', lasts: 'this-session' } as const;
+    await asks(talk, 'a1', write(), { offers: [hidden, shown] });
+    await waitFor(() => expect(now().pending?.offer).toMatchObject(shown));
+    expect(talk.did.answers).toEqual([]);
+    await act(async () => now().pending!.offer!.take());
+    await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'a1', answer: { kind: 'allow-as-offered', offer: 1 } }]));
+  });
+});
+
+describe('what a message lets the agent do', () => {
+  type Limits = { limit: string; limitOfTalk: string };
+  it.each<[string, Partial<UseAcpSessionOptions>, Limits]>([
+    ['goes by the person’s own settings', {}, { limit: 'follows', limitOfTalk: 'follows' }],
+    ['asks before each write where the screen is set so', { asksEachWrite: true }, { limit: 'follows', limitOfTalk: 'asks-each-write' }],
+    ['asks before each write of a turn that only answers', { turnAsksEachWrite: () => true }, { limit: 'asks-each-write', limitOfTalk: 'follows' }],
+    ['only reads where the turn does', { turnReadOnly: () => true, turnAsksEachWrite: () => true }, { limit: 'reads-only', limitOfTalk: 'follows' }],
+  ])('%s, at the opening and at each message', async (_, options, limits) => {
+    const { talk, now, sent } = await working(options);
+    expect(talk.did.opened[0]).toMatchObject(limits);
+    await act(async () => { talk.finish(); await sent; });
+    await act(async () => { void now().send('And now?'); });
+    await waitFor(() => expect(talk.did.sent).toMatchObject([{ limit: limits.limit }]));
+    expect(talk.did.held).toEqual([]);
+  });
+
+  it('is held from the press of the setting on, in the middle of a turn, and let go with it', async () => {
+    const { talk } = await working();
+    await act(async () => writeAskBeforeEveryWrite(true));
+    await waitFor(() => expect(talk.did.held).toEqual([{ terminal: 'terminal-1', limitOfTalk: 'asks-each-write' }]));
+    await act(async () => writeAskBeforeEveryWrite(false));
+    await waitFor(() => expect(talk.did.held.at(-1)).toEqual({ terminal: 'terminal-1', limitOfTalk: 'follows' }));
+    expect(talk.did.ended).toEqual([]);
+  });
+
+  it('ends the terminal where nobody says that the stricter limit holds, and the next one begins with it', async () => {
+    const { talk, now, sent } = await working();
+    talk.next.isHeld = false;
+    await act(async () => writeAskBeforeEveryWrite(true));
+    await act(async () => { await sent; });
+    await waitFor(() => expect(talk.did.ended).toEqual(['terminal-1']));
+    expect(notices(now().events)).toContain('allow-taken-back');
+    await waitFor(() => expect(now().status).toBe('ready'));
+    await act(async () => { void now().send('Go on'); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(2));
+    expect(talk.did.opened[1]).toMatchObject({ limitOfTalk: 'asks-each-write', conversation: { kind: 'goes-on' } });
+  });
+
+  it('keeps the stricter one where nobody says that it was let go', async () => {
+    const { talk } = await working({ asksEachWrite: false });
+    await act(async () => writeAskBeforeEveryWrite(true));
+    await waitFor(() => expect(talk.did.held).toHaveLength(1));
+    talk.next.isHeld = false;
+    await act(async () => writeAskBeforeEveryWrite(false));
+    await waitFor(() => expect(talk.did.held).toHaveLength(2));
+    expect(talk.did.ended).toEqual([]);
+  });
+
+  it('is let go by a new terminal at the next message where this one began under it, and not while a turn runs', async () => {
+    writeAskBeforeEveryWrite(true);
+    const { talk, now, sent } = await working();
+    await act(async () => writeAskBeforeEveryWrite(false));
+    expect(talk.did.ended).toEqual([]);
+    await act(async () => { talk.finish(); await sent; });
+    expect(talk.did.ended).toEqual([]);
+    await act(async () => { void now().send('Go on'); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(2));
+    expect(talk.did.ended).toEqual(['terminal-1']);
+    expect(talk.did.opened[1]).toMatchObject({ limitOfTalk: 'follows', conversation: { kind: 'goes-on' }, message: 'Go on' });
+    expect(users(now().events)).toHaveLength(2);
+  });
+
+  it('asks before each write from an investigation on, for the whole conversation', async () => {
+    const { talk, now } = await panel();
+    const guard = { runtimeId: 'claude-acp', revalidate: async () => true };
+    await act(async () => { void now().sendInvestigation('Why?', guard); });
+    await waitFor(() => expect(talk.did.opened).toMatchObject([{ limitOfTalk: 'asks-each-write' }]));
+    await act(async () => { talk.begin('Why?', 'at-the-start'); talk.finish(); });
+    await waitFor(() => expect(now().status).toBe('ready'));
+    await act(async () => { void now().send('And now?'); });
+    await waitFor(() => expect(talk.did.sent).toHaveLength(1));
+    expect(talk.did.held).toEqual([]);
+  });
+
+  it('is given back with its words where nothing would hold the first message to it', async () => {
+    const { talk, now } = await panel({ turnReadOnly: () => true });
+    let sent!: Promise<boolean>;
+    await act(async () => { sent = now().send('Only look'); });
+    await waitFor(() => expect(now().talk.terminal).toBe('terminal-1'));
+    const { message } = talk.did.opened[0]!;
+    await act(async () => talk.tell({ kind: 'heard', hears: 'nothing', lastHeardAt: null }, { kind: 'sending', message: { id: 'm1', text: message, state: { kind: 'not-entered', why: 'nothing-holds' } } }));
+    expect(await act(async () => sent)).toBe(false);
+    expect(now().status).toBe('ready');
+    expect(now().talk.view?.sending?.state).toEqual({ kind: 'not-entered', why: 'nothing-holds' });
+    expect(users(now().events)).toEqual([]);
+    expect(notices(now().events)).toEqual(['talk-nothing-told']);
+    expect(talk.did.ended).toEqual([]);
+  });
+});
+
+describe('the undo of a turn', () => {
+  it('is followed by the name its conversation was opened with, from its message to its end', async () => {
+    const { talk, now, sent } = await working();
+    expect(talk.did.opened[0]!.id).toBe(now().sessionId);
+    expect(undo.told).toEqual([`follows ${now().sessionId}`]);
+    await act(async () => talk.undo({ kind: 'ready', turn: 'undo-1' }));
+    await act(async () => { talk.finish(); await sent; });
+    expect(undo.told.slice(1)).toEqual(['taken', 'ended']);
+    expect(notices(now().events)).toEqual([]);
+  });
+
+  it('is said once where there is none', async () => {
+    const { talk, now } = await working();
+    await act(async () => { talk.undo({ kind: 'not-ready', why: 'too-slow' }); talk.undo({ kind: 'not-ready', why: 'too-slow' }); });
+    expect(undo.told.slice(1)).toEqual(['none']);
+    expect(now().events.filter(({ kind }) => kind === 'notice')).toMatchObject([{ text: 'talk-no-undo', detail: 'too-slow' }]);
+  });
+
+  it('of a turn typed in the terminal is followed too', async () => {
+    const { talk, sent } = await working();
+    await act(async () => { talk.finish(); await sent; });
+    await act(async () => talk.begin('From the terminal', 'elsewhere'));
+    expect(undo.told.filter((said) => said.startsWith('follows'))).toHaveLength(2);
+  });
+
+  it('goes by another name where the first opening became no conversation', async () => {
+    const { talk, now } = await panel();
+    talk.next.open = { kind: 'refused', why: 'talk-open-no-program' } as never;
+    await act(async () => { await now().send('Hello'); });
+    await act(async () => { void now().send('Hello'); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(2));
+    expect(talk.did.opened[1]!.id).not.toBe(talk.did.opened[0]!.id);
+    expect(talk.did.opened[1]!.id).toBe(now().sessionId);
+  });
+});
+
+describe('a step that Atlas judged', () => {
+  const judged = async (heldBack: WhyHeldBack | null, codes: string[] = []) => {
+    const shown = await working();
+    await act(async () => shown.talk.add('c1', stepOf({ command: null, files: ['organization/people/a.md'], tool: 'Write', does: 'change' }, 'runs')));
+    const notes = codes.map((code) => ({ place: '', code, detail: '' }));
+    await act(async () => shown.talk.tell(
+      { kind: 'step-became', id: 'c1', state: heldBack ? 'refused' : 'done', startedAt: null, endedAt: null, returned: 'nothing' },
+      { kind: 'step-judged', id: 'c1', heldBack, notes },
+    ));
+    return shown.now().events.slice(1);
+  };
+
+  it.each<[WhyHeldBack, object]>([
+    [{ kind: 'reads-only' }, { detail: 'organization/people/a.md', because: { heldBack: 'reads-only' } }],
+    [{ kind: 'persons-words', file: 'organization/people/a.md', words: 'mine' }, { detail: 'organization/people/a.md', because: { problems: [{ code: 'mine-changed' }] } }],
+  ])('says under its row why it did not run: %o', async (heldBack, notice) => {
+    expect(await judged(heldBack)).toMatchObject([{ kind: 'tool', id: 'c1' }, { kind: 'notice', text: 'auto-refused', ...notice }]);
+  });
+
+  it('says what does not fit in what it wrote', async () => {
+    expect(await judged(null, ['bad-date', 'quote-missing'])).toMatchObject([
+      { kind: 'tool', id: 'c1' }, { kind: 'notice', text: 'written-not-fitting', because: { problems: [{ code: 'bad-date' }, { code: 'quote-missing' }] } },
+    ]);
   });
 });
 
@@ -467,12 +631,12 @@ it('answers a choice by its picks alone', async () => {
   await waitFor(() => expect(talk.did.answers).toEqual([{ ask: 'a1', answer: { kind: 'choose', picked: [['A']] } }]));
 });
 
-it('says a mode that lets writes pass, and stops the turn under Ask before every write', async () => {
+it('says a mode that lets writes pass where somebody moved it, and not where each write asks all the same', async () => {
   const movedTo = (mode: string): Partial<TalkView> => ({ stands: 'works', runsWith: { mode, model: null } });
   const { talk, now } = await working();
-  expect(now().choices).toMatchObject({ currentModeId: 'as-set', modes: [{ id: 'as-set' }, { id: 'plan' }] });
+  expect(now().choices).toMatchObject({ currentModeId: 'the-persons', modes: [{ id: 'the-persons' }, { id: 'plan' }] });
   await act(async () => talk.snapshot(movedTo('acceptEdits')));
-  expect(now().choices.modes.map(({ id }) => id)).toEqual(['as-set', 'plan', 'acceptEdits']);
+  expect(now().choices.modes.map(({ id }) => id)).toEqual(['the-persons', 'plan', 'acceptEdits']);
   expect(now().choices.currentModeId).toBe('acceptEdits');
   expect(notices(now().events), 'the settings of the person named it').not.toContain('mode-moved');
   await act(async () => talk.snapshot(movedTo('plan')));
@@ -481,9 +645,10 @@ it('says a mode that lets writes pass, and stops the turn under Ask before every
   cleanup();
   writeAskBeforeEveryWrite(true);
   const strict = await working();
+  await act(async () => strict.talk.snapshot(movedTo('plan')));
   await act(async () => strict.talk.snapshot(movedTo('bypassPermissions')));
-  expect(notices(strict.now().events)).toContain('mode-stopped');
-  await waitFor(() => expect(strict.talk.did.stopped).toHaveLength(1));
+  expect(notices(strict.now().events)).toEqual([]);
+  expect(strict.talk.did.stopped).toEqual([]);
 });
 
 it('takes another mode by going on in a new terminal', async () => {

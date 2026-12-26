@@ -535,7 +535,7 @@
     }
   },
   "modeName": {
-    "as-set": "Claude Code 설정대로",
+    "the-persons": "내 설정대로",
     "default": "물어보고 진행",
     "plan": "계획만 세우기",
     "auto": "자동",
@@ -543,7 +543,7 @@
     "read-only": "Atlas로만 쓰기"
   },
   "modeHint": {
-    "as-set": "내 Claude Code 설정을 그대로 따라요.",
+    "the-persons": "Claude Code에 정해 둔 대로",
     "default": "위험할 수 있는 일을 하기 전에 물어봐요.",
     "plan": "계획만 세우고 실제로는 아무것도 실행하지 않아요.",
     "auto": "물어볼지 말지를 에이전트가 정해요.",
@@ -665,7 +665,7 @@
     "label": "이 대화의 연결",
     "badge": "코딩 에이전트",
     "note": "이 컴퓨터의 {runtime}에서 실행돼요. 읽은 내용은 {runtime} 제공 회사로 전송되고, Atlas의 기록에는 남지 않아요.",
-    "noteTalk": "이 컴퓨터에 설치된 Claude Code로 실행돼요. 읽은 내용은 Anthropic으로 전송되고, Atlas의 기록에는 남지 않아요."
+    "noteTalk": "이 컴퓨터에 설치된 Claude Code로 실행돼요. 읽은 내용은 내 Claude Code가 연결된 서비스로 전송되고, Atlas의 기록에는 남지 않아요."
   },
   "leaving": {
     "title": "이 대화의 작업을 끝낼까요?",
@@ -691,7 +691,8 @@
       "asks": "Claude Code가 묻고 있어요. 터미널에서 답해 주세요. 답할 때까지 기다려요.",
       "unread": "이 대화는 터미널에서만 볼 수 있어요.",
       "noMore": "이 터미널에서 더는 소식을 받을 수 없어요. 대화는 터미널에서만 이어져요.",
-      "typed": "메시지가 터미널에 적혀 있어요. 거기서 Enter를 눌러 보내 주세요."
+      "typed": "메시지가 터미널에 적혀 있어요. 거기서 Enter를 눌러 보내 주세요.",
+      "untold": "이 대화는 터미널에서만 볼 수 있어요. Claude Code가 Atlas에 아무것도 알려 주지 않아요. Claude Code 설정에서 훅이 꺼져 있을 수 있어요."
     },
     "terminal": {
       "first": "Claude Code가 처음 묻는 것은 여기에 나와요. 답하면 대화가 이어져요.",
@@ -702,7 +703,8 @@
       "back": "대화로 돌아가기",
       "label": "Claude Code 터미널",
       "open": "터미널 열기",
-      "typed": "메시지가 터미널에 적혀 있어요. 거기서 Enter를 눌러 보내 주세요."
+      "typed": "메시지가 터미널에 적혀 있어요. 거기서 Enter를 눌러 보내 주세요.",
+      "untold": "이 대화는 터미널에서만 볼 수 있어요. Claude Code가 Atlas에 아무것도 알려 주지 않아요. Claude Code 설정에서 훅이 꺼져 있을 수 있어요."
     },
     "choice": {
       "title": "골라 달라고 해요",
@@ -723,12 +725,33 @@
       "gap": "이 사이의 대화 일부가 여기에 없어요. 터미널에서 찾아보세요.",
       "unheardPast": "이 대화의 가장 오래된 부분은 여기에 없어요.",
       "chose": "고른 답: {picked}",
-      "left": "이 질문은 터미널에서 답했거나 터미널로 돌아갔어요: {target}. 파일이 바뀌었다면 되돌리기에 빠져 있을 수 있어요."
+      "left": "이 질문은 터미널에서 답했거나 터미널로 돌아갔어요: {target}. 파일이 바뀌었다면 되돌리기에 빠져 있을 수 있어요.",
+      "nothingTold": "Claude Code가 Atlas에 아무것도 알려 주지 않아, 이 대화에서는 바뀐 내용을 되돌릴 수 없고 나만 쓰는 부분도 지켜 주지 못해요.",
+      "written": "썼지만 확인이 필요해요 · {detail}. {reason}."
     },
     "notBegun": {
       "no-program": "이 컴퓨터에서 Claude Code를 찾지 못했어요. 설치한 뒤 다시 시도해 주세요.",
       "wrapped": "여기서는 Claude Code 대신 다른 프로그램이 시작돼요. 그래서 메시지를 넘기지 않았어요.",
       "ended-at-once": "Claude Code가 시작하자마자 끝났어요. 다시 시도하거나 터미널에서 한 번 시작해 보세요."
+    },
+    "heldBack": {
+      "reads-only": "이 요청에서는 읽기만 할 수 있어요",
+      "not-of-atlas": "다른 서버가 Atlas 서버의 이름을 쓰고 있어요",
+      "not-judged": "Atlas가 제때 확인하지 못했어요"
+    },
+    "outsidePlace": "이 화면에서 다루는 파일이 아니에요.",
+    "offer": {
+      "rules": "이건 다시 묻지 않기",
+      "mode": "파일 수정은 묻지 않고 허용",
+      "folders": "이 폴더도 허용",
+      "foldersMany": "이 폴더들도 허용",
+      "covers": "{names} · {lasts}",
+      "lasts": {
+        "this-session": "이 대화가 끝날 때까지",
+        "for-the-person-here": "이 폴더에서 나에게만",
+        "for-everybody-here": "이 폴더에서 일하는 모두에게",
+        "for-the-person-everywhere": "모든 폴더에서 나에게"
+      }
     }
   }
 }

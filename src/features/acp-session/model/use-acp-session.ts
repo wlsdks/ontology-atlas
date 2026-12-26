@@ -83,6 +83,12 @@ export interface UseAcpSessionOptions {
   autoDecide?: (request: AcpPermissionRequest) => AcpAutoDecision | Promise<AcpAutoDecision>;
   /** Asked once as a turn starts; a read-only turn stays so for its whole life and none of its writes is answered without a person. */
   turnReadOnly?: (turn: AcpTurnStart) => boolean;
+  /** The screen's own setting that each write asks, for the whole conversation. Held where a conversation runs in a terminal. */
+  asksEachWrite?: boolean;
+  /** Whether each write of this turn asks, where it is not read-only. Held as `asksEachWrite` is. */
+  turnAsksEachWrite?: (turn: AcpTurnStart) => boolean;
+  /** Whether a write lies outside what the screen's work is about. A line on the card says so, and it decides nothing. */
+  isOutsidePlace?: (request: AcpPermissionRequest) => boolean;
   turnOutlivesScreen?: (turn: AcpTurnStart) => boolean;
   onToolSettled?: (toolCallId: string, status: string) => void;
   systemPromptAppendix?: string | null;
@@ -1346,7 +1352,8 @@ export function useAcpSession({
     reportedPlan,
     // The rule, not this turn's state: a turn without undo asks anyway and says so in its own line.
     // Asking holds only once the agent is in a mode that asks too.
-    writesWithoutCard: rememberChoices && !(askBeforeEveryWrite && isInAskingMode(choices) && !goesUnasked),
+    /** `null` where the agent's own settings decide it and nobody here knows them. */
+    writesWithoutCard: (rememberChoices && !(askBeforeEveryWrite && isInAskingMode(choices) && !goesUnasked)) as boolean | null,
     chooseModel,
     chooseMode,
     start,
