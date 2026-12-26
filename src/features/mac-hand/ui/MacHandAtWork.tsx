@@ -5,15 +5,24 @@ import { controlClass } from '@/shared/ui/control-class';
 import { Tooltip } from '@/shared/ui/hints/tooltip';
 
 import type { HandAtWork, PickRow } from '../contract';
+import { doorOfHandTalk, useIsHandTalkHere } from '../model/hand-talks';
 import { useHandState } from '../model/use-hand-state';
 import { useWorkTitle } from '../model/use-hand-words';
 import { AppIconAtWork } from './AppIcon';
 
-/** The app each conversation works in now, on the rail of every screen; a press opens that conversation. */
-export function MacHandAtWork({ onOpen }: { onOpen: (conversation: string) => void }) {
+interface MacHandAtWorkProps {
+  onOpen: (conversation: string) => void;
+}
+
+/** The app each conversation works in now, on the rail of every screen; a press opens that conversation. Without one the rail reads nothing of the hand. */
+export function MacHandAtWork({ onOpen }: MacHandAtWorkProps) {
+  return useIsHandTalkHere() ? <AppsAtWork onOpen={onOpen} /> : null;
+}
+
+function AppsAtWork({ onOpen }: MacHandAtWorkProps) {
   const state = useHandState();
   if (!state?.isOffered) return null;
-  const inOrder = state.atWork.filter(({ isTurnOpen }) => isTurnOpen).toSorted((one, other) => compareText(one.lastActAt, other.lastActAt));
+  const inOrder = state.atWork.filter(({ conversation, isTurnOpen }) => isTurnOpen && doorOfHandTalk(conversation) !== null).toSorted((one, other) => compareText(one.lastActAt, other.lastActAt));
   const latest = new Map(inOrder.map((work) => [work.conversation, work]));
   return [...latest.values()].map((work) => (
     <AtWork key={work.conversation} work={work} pick={state.picks.find(({ id }) => id === work.app.id) ?? null} onOpen={() => onOpen(work.conversation)} />
