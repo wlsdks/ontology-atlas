@@ -547,6 +547,7 @@ export async function installLibraryWorkHarness(
   }, read: async () => {
     if (phase !== "idle" && phase !== "written") return;
     phase = "read";
+    await agents.told();
     agents.now.tool({ toolCallId: "read-architecture", title: "mcp__atlas-vault__read_source", kind: "read", status: "pending", rawInput: { path: "sources/architecture.docx" } });
   }, wait: async () => {
     if (phase !== "read") return;
@@ -563,14 +564,14 @@ export async function installLibraryWorkHarness(
     phase = "idle";
     agents.now.answers("Work finished.");
   },
-  answer: async (_page, text) => { phase = "idle"; agents.now.answers(text); },
-  fail: async () => { phase = "idle"; agents.now.fails("server"); },
-  stream: async (_page, chunks, { perSecond, endTurn = false }) => agents.now.stream(chunks, perSecond, endTurn),
+  answer: async (_page, text) => { phase = "idle"; await agents.told(); agents.now.answers(text); },
+  fail: async () => { phase = "idle"; await agents.told(); agents.now.fails("server"); },
+  stream: async (_page, chunks, { perSecond, endTurn = false }) => { await agents.told(); return agents.now.stream(chunks, perSecond, endTurn); },
   streamed: async () => ({ ...agents.streamed }),
   mutateSource,
   writeFiles: (currentPage, files) => currentPage.evaluate((files) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.writeFiles(files), files),
-  ask: async (_page, toolCall) => void agents.now.ask(toolCall),
-  tool: async (_page, toolCall) => agents.now.tool(toolCall),
+  ask: async (_page, toolCall) => { await agents.told(); agents.now.ask(toolCall); },
+  tool: async (_page, toolCall) => { await agents.told(); agents.now.tool(toolCall); },
   emitVectorStatus: (currentPage, status) => currentPage.evaluate((status) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.emitVectorStatus(status), status),
   streamVectorStatus: (currentPage, base, { count, perSecond }) => currentPage.evaluate(
     ({ base, count, perSecond }) => (window as unknown as HarnessWindow).__atlasLibraryWorkHarness?.streamVectorStatus(base, count, perSecond),

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import type { LoadAnswer } from "../../src/shared/contract/work-status";
+import { agentsOf } from "./agent-talks";
 import { askWrite, rail, startWritingTurn, VAULT_ROOT } from "./library/library-turn-run-fixture";
 import { FIVE, monitorWorld, sessionOf, waitingSample, withSample, type SampleSession } from "./monitor-sessions-fixture";
 import { elsewhereRowOf, inAtlas, openElsewhere, taskOf, workRowOf, workRows } from "./work-screen-fixture";
@@ -9,7 +10,6 @@ import {
   PUSH_COMMAND,
   askCommand,
   bridgeCalls,
-  conversationSession,
   failOnConsoleNoise,
   installWorkStatusBridge,
   loadGroup,
@@ -304,7 +304,6 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     await installWorkStatusBridge(page, shown, picture.activity, { over: true, system, root: VAULT_ROOT, ...read });
     await page.setViewportSize({ width: 1440, height: 900 });
     await startWritingTurn(page, isLinux ? { leftRunning: false } : {});
-    await expect.poll(() => conversationSession(page)).toMatchObject({ open: true });
     await rail(page).getByTestId("app-nav-rail-item-workStatus").click();
     await expect(page.getByTestId("work-elsewhere")).toHaveText(/5$/);
     await expect(page.getByTestId("work-box-text")).toBeVisible();
@@ -326,13 +325,9 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     await lookOver(page);
   }
 
-  /** The option ids the page sent in answer to request `id`. */
-  const answersTo = async (page: Page, id: number) =>
-    (await bridgeCalls(page)).invoked
-      .filter((each) => each.command === "acp_send")
-      .map((each) => JSON.parse(String((JSON.parse(each.args) as { line?: unknown }).line ?? "{}")) as { id?: number; result?: { outcome?: { optionId?: string } } })
-      .filter((line) => line.id === id && line.result)
-      .map((line) => line.result!.outcome?.optionId ?? null);
+  /** What the page answered request `id` with. */
+  const answersTo = (page: Page, id: string) =>
+    agentsOf(page).calls.flatMap((call) => (call.method === "answered" && call.params.ask === id ? [call.params.answer.kind] : []));
 
   /** Runs the stopped clock in small steps until `locator` is drawn, and returns at its first frames. */
   async function runUntilDrawn(page: Page, locator: Locator) {
@@ -345,13 +340,13 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
   test("Linux: answers nothing for a press where the request arrives, and once for a press 600 ms after it came", async ({ page }) => {
     const picture = await openWithConversation(page, "linux");
     await openConversation(page);
-    const asked = await askCommand(page, PUSH_COMMAND, picture.pushFolder);
+    const asked = askCommand(page, PUSH_COMMAND, picture.pushFolder);
     // A press on Allow at once, by hand or by key, answers nothing.
     await runUntilDrawn(page, allow(page));
     const at = await middleOf(allow(page));
     await page.mouse.click(at.x, at.y);
     await runFor(page, 100);
-    expect(await answersTo(page, asked), "answers to a press as the request came").toEqual([]);
+    expect(answersTo(page, asked), "answers to a press as the request came").toEqual([]);
     await deny(page).focus();
     await page.keyboard.down("Enter");
     await page.clock.runFor(400);
@@ -360,17 +355,17 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     // Still held down from before: a repeat, never an answer.
     await page.keyboard.down("Enter");
     await page.keyboard.up("Enter");
-    expect(await answersTo(page, asked)).toEqual([]);
+    expect(answersTo(page, asked)).toEqual([]);
 
     await allow(page).click();
     await expect(stage(page).getByTestId("work-answered")).toContainText("Allowed once");
-    await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
+    await expect.poll(() => answersTo(page, asked)).toEqual(["allow-once"]);
   });
 
   test("Linux: asks the push with what a yes does, focuses Deny, and answers that request alone, once", async ({ page }) => {
     const picture = await openWithConversation(page, "linux");
     await openConversation(page);
-    const asked = await askCommand(page, PUSH_COMMAND, picture.pushFolder);
+    const asked = askCommand(page, PUSH_COMMAND, picture.pushFolder);
     await runUntilDrawn(page, allow(page));
     const card = openedRow(page);
     await expect(card).toHaveAttribute("data-group", "needsYou");
@@ -394,20 +389,20 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
       (button as HTMLElement).click();
     });
     await expect(stage(page)).toContainText("Already answered in its conversation. Nothing was sent.");
-    await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
+    await expect.poll(() => answersTo(page, asked)).toEqual(["allow-once"]);
 
     // The conversation's next request takes the card once the person leaves; denied, it says so.
     await lookOver(page);
     await runFor(page, 1_500);
-    const next = await askCommand(page, "git push origin HEAD", picture.pushFolder);
+    const next = askCommand(page, "git push origin HEAD", picture.pushFolder);
     await runUntilDrawn(page, card.getByTestId("running-ask-command").filter({ hasText: "git push origin HEAD" }));
     // What Git says of the push comes after it, and starts the time without answers again.
     await runUntilDrawn(page, card.getByTestId("running-ask-consequence").filter({ hasText: "3 uncommitted files" }));
     await runFor(page, 600);
     await deny(page).click();
     await expect(stage(page)).toContainText("Denied. The agent does not do this.");
-    await expect.poll(() => answersTo(page, next)).toEqual([`reject-once-${next}`]);
-    expect(await answersTo(page, asked), "answers sent for the first request").toEqual([`allow-once-${asked}`]);
+    await expect.poll(() => answersTo(page, next)).toEqual(["refuse"]);
+    expect(answersTo(page, asked), "answers sent for the first request").toEqual(["allow-once"]);
   });
 
   test("macOS: asks in the list without taking the focus, and is answered beside it with its whole command, once", async ({ page }) => {
@@ -415,7 +410,7 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     const command = `git push origin ${"HEAD:refs/heads/a-branch-with-a-long-name-".repeat(6)}`;
     const box = page.getByTestId("work-box-text");
     await box.focus();
-    const asked = await askCommand(page, command, picture.pushFolder);
+    const asked = askCommand(page, command, picture.pushFolder);
     const row = workRows(page).filter({ has: page.getByTestId("work-asked") });
     await runUntilDrawn(page, row.getByText("read in its chat"));
     // The person types on as it comes, and the row shows no part of a command it has no room for.
@@ -428,19 +423,19 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     const at = await middleOf(allow(page));
     await page.mouse.click(at.x, at.y);
     await runFor(page, 100);
-    expect(await answersTo(page, asked), "answers to a press as the card came").toEqual([]);
+    expect(answersTo(page, asked), "answers to a press as the card came").toEqual([]);
 
     await expect(stage(page).getByTestId("running-ask-command")).toHaveText(command);
     expect(await stage(page).getByTestId("running-ask-command").evaluate((box) => [box.scrollWidth - box.clientWidth, box.scrollHeight - box.clientHeight])).toEqual([0, 0]);
     await runFor(page, 1_000);
     await allow(page).click();
-    await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
+    await expect.poll(() => answersTo(page, asked)).toEqual(["allow-once"]);
     await expect(allow(page)).toHaveCount(0);
   });
 
   test("macOS: says what a yes does, drops a request its conversation answered, and opens a write there", async ({ page }) => {
     const picture = await openWithConversation(page, "macos");
-    const asked = await askCommand(page, "git push origin HEAD", picture.pushFolder);
+    const asked = askCommand(page, "git push origin HEAD", picture.pushFolder);
     const row = workRows(page).filter({ has: page.getByTestId("work-asked-command") });
     await runUntilDrawn(page, row);
     await row.getByRole("button").first().click();
@@ -452,7 +447,7 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
 
     await page.evaluate(() => document.querySelector<HTMLElement>("[data-testid=acp-permission-allow]")!.click());
     await expect(deny(page)).toHaveCount(0);
-    await expect.poll(() => answersTo(page, asked)).toEqual([`allow-once-${asked}`]);
+    await expect.poll(() => answersTo(page, asked)).toEqual(["allow-once"]);
 
     // A write shows the question and Open there, and no Allow.
     await runFor(page, 1_500);

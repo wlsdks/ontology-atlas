@@ -89,7 +89,7 @@ for (const locale of ['en', 'ko'] as const) {
     await page.getByRole('button', { name: words.grayArea.check, exact: true }).click();
     await openChangedPage(page);
     await waitForAnimationsDone(grayAreaPanel(page));
-    await page.getByRole('button', { name: words.grayArea.askBtn!.replace('{agent}', 'Claude Agent') }).click();
+    await page.getByRole('button', { name: words.grayArea.askBtn!.replace('{agent}', 'Claude Code') }).click();
     await page.getByRole('button', { name: words.grayArea.send, exact: true }).click();
     await page.getByRole('button', { name: words.grayArea.close, exact: true }).click();
     const elapsed = page.getByTestId('agent-activity-elapsed');

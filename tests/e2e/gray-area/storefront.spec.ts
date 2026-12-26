@@ -32,7 +32,7 @@ test('a capability without code shows the code of its element beside its own sen
     await grayAreaPanel(page).getByRole('button', { name: 'Back to the list' }).click();
   }
   await openChangedPage(page);
-  await grayAreaPanel(page).getByRole('button', { name: 'Ask Claude Agent' }).click();
+  await grayAreaPanel(page).getByRole('button', { name: 'Ask Claude Code' }).click();
   await grayAreaPanel(page).getByRole('button', { name: 'See the prompt' }).click();
   await expect(page.getByTestId('gray-area-exact-request')).toContainText(BROKEN_SENTENCE);
 });

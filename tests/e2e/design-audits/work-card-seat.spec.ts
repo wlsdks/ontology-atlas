@@ -192,7 +192,7 @@ async function plantMappingRun(page: Page, locale = "en") {
     const folder = runs.read().folderRoot!;
     const figures = (uncovered: number, percent: number) => ({ abilitiesUncovered: uncovered, abilitiesTotal: 1240, share: { mapped: 1240 - uncovered, total: 1240, percent } });
     const now = Date.now();
-    runs.beginMapping({ folder, folderName: "launch", project: "project", agent: "Claude Agent", figures: figures(1012, 18), startedAt: now - 130_000 });
+    runs.beginMapping({ folder, folderName: "launch", project: "project", agent: "Claude Code", figures: figures(1012, 18), startedAt: now - 130_000 });
     runs.endMappingBatch(folder, { outcome: { kind: "completed" }, figures: figures(828, 33), draft: false, at: now - 10_000 });
     runs.observeMappingWork(folder, { kind: "reading", label: null, target: "src/routes/checkout/payment-intent.ts", asking: false }, now);
     return folder;

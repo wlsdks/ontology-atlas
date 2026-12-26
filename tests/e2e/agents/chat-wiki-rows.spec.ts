@@ -11,14 +11,14 @@ async function readAll(turn: WikiTurn, prefix = 'r') {
   for (const name of SOURCES) await turn.file(`${prefix}-${name}`, 'Read', `sources/${name}.md`);
 }
 
-test('a page is one row that opens it, finished reads are one line, and the rule is said once and changed there', async ({ page }) => {
+test('a page is one row that opens it, and finished reads are one line', async ({ page }) => {
   const turn = await openWikiTurn(page);
   await turn.ask('Write the wiki from the sources.');
   await readAll(turn);
   await turn.file('r-lost', 'Read', 'sources/lost.md', 'failed');
   await expect(page.locator('[data-file-step="read-source"]')).toHaveCount(5);
 
-  await turn.writeUnasked();
+  await turn.file('w-architecture', 'Write', 'wiki/architecture.md');
   await turn.file('w-refunds', 'Edit', 'wiki/refunds.md', 'in_progress');
   const fold = page.getByTestId('acp-chat-reads-fold');
   await expect(fold).toHaveText(/Read 5 sources · sources\/minutes\.md and 4 more\s*done/);
@@ -26,15 +26,7 @@ test('a page is one row that opens it, finished reads are one line, and the rule
   await expect(page.locator('[data-file-step="read-source"]')).toHaveCount(1);
   await expect(page.locator('[data-file-step="change-page"]')).toContainText('wiki/refunds.md');
   await expect(page.getByTestId('acp-chat-open-page')).toHaveCount(1);
-  await expect(page.locator('[data-notice="auto-allowed"]')).toHaveCount(0);
   await expect(page.getByTestId('acp-permission-card')).toHaveCount(0);
-
-  const rule = page.getByTestId('acp-chat-wiki-rule');
-  await expect(rule).toHaveCount(1);
-  await expect(rule).toContainText('Only wiki pages are saved without asking');
-  await page.getByTestId('acp-chat-wiki-rule-change').click();
-  await expect(rule).toContainText('From the next page on, you are asked before saving');
-  expect(await page.evaluate(() => localStorage.getItem('library.wikiWriteMode'))).toBe('ask');
 
   await fold.click();
   await expect(page.locator('[data-file-step="read-source"]')).toHaveCount(6);

@@ -1379,15 +1379,13 @@ export async function installDesktopRailRuntime(
             for (const handlers of listeners.values()) handlers.delete(Number(args.eventId));
             callbacks.delete(Number(args.eventId));
             return Promise.resolve(null);
-          case "acp_prepare_adapter":
-            return Promise.resolve("ready");
           case "acp_detect_runtimes":
             return slow(input.runtimeResponses ? (args.probeLogin ? input.runtimeResponses.probed : input.runtimeResponses.fast) : []);
-          case "acp_start":
-            // Destination-opening tests inspect the dock before any agent session
-            // or prompt. An unresolved fixture start cannot reach a provider.
-            if (input.runtimeResponses) return new Promise(() => {});
-            return null;
+          case "panel_talks":
+            return slow({ talks: [], unreadable: 0 });
+          case "talk_open":
+            // Destination-opening tests inspect the dock before any request. An unresolved opening cannot reach a provider.
+            return new Promise(() => {});
           case "discover_mcp_connectors":
             return slow({ servers: [], problems: [] });
           case "discover_source_candidates": {
@@ -1573,6 +1571,11 @@ export async function installDesktopRailRuntime(
           // No Claude Code session is seen: Git's bar then says nothing about an agent.
           case "git_agents_here":
           // No task was started here.
+          case "agent_sign_in": {
+            // What a program says of its account is what the list that asks it says.
+            const state = (input.runtimeResponses?.probed as { id: string; state: string }[] | undefined)?.find(({ id }) => id === `${String(args.tool)}-acp`)?.state;
+            return slow(state === undefined ? { is: "noProgram" } : { is: "program", path: null, version: null, signIn: { is: state === "ready" ? "signedIn" : "signedOut", address: null }, before: null, sameAs: null });
+          }
           case "started_work_list":
           case "started_work_lost":
             return Promise.resolve({ is: "done", value: [] });

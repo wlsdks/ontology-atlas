@@ -236,15 +236,14 @@ export async function installLocalCompileHarness(
               ? { path: '/Applications/Ontology Atlas.app/Contents/MacOS/ontology-atlas-mcp', available: true, reason: null }
               : { path: null, available: false, reason: "local fixture" });
           }
-          if (command === "acp_prepare_adapter") return Promise.resolve("ready");
           if (command === "acp_detect_runtimes") return Promise.resolve(detectedRuntime ? [{
-            id: detectedRuntime, label: detectedRuntime === 'codex-acp' ? 'Codex' : 'Claude Agent',
+            id: detectedRuntime, label: detectedRuntime === 'codex-acp' ? 'Codex' : 'Claude Code',
             state: 'ready', verified: true, isolated: true, launchKind: 'npx',
             cliPath: detectedRuntime === 'codex-acp' ? '/opt/homebrew/bin/codex' : '/opt/homebrew/bin/claude',
             adapterPackage: detectedRuntime === 'codex-acp' ? '@agentclientprotocol/codex-acp@1.10.0' : '@agentclientprotocol/claude-agent-acp@0.75.1',
           }] : []);
-          if (command === "acp_start") return Promise.reject(new Error("ACP is disabled in local fixture"));
-          if (command === "acp_stop" || command === "acp_send") return Promise.resolve(null);
+          if (command === "panel_talks") return Promise.resolve({ talks: [], unreadable: 0 });
+          if (command === "talk_open") return Promise.reject(new Error("no agent opens in the local fixture"));
           return Promise.reject(new Error(`No local Compile stub for ${command}`));
         } catch (error) {
           return Promise.reject(error);

@@ -15,7 +15,7 @@ import { FIXTURE_OVERVIEW, stubOrganizationBridge, type OrganizationBridgeOption
  * folder the app opens holds one typed document, so its rail draws every tile and it opens on Today.
  */
 export const AGENT_RUNTIME = {
-  id: "claude-code", label: "Claude Agent", description: "", website: null, license: null, verified: true,
+  id: "claude-acp", label: "Claude Code", description: "", website: null, license: null, verified: true,
   icon: null, brandInk: null, launchKind: "npx", state: "ready", cliPath: "/opt/homebrew/bin/claude",
   adapterPath: null, adapterPackage: "@agentclientprotocol/claude-agent-acp", isolated: true,
 };

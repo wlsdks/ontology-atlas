@@ -35,7 +35,7 @@ test('asks for the sentence at one press, and the conversation shows both reques
   const first = page.getByTestId('gray-area-changed-code').locator('span.whitespace-pre-wrap');
   await expect(first.first()).not.toHaveText(/^\s*$/);
 
-  await press(page, 'Claude Agent에게 묻기');
+  await press(page, 'Claude Code에게 묻기');
   await press(page, '보내기');
   await expect.poll(async () => (await sent(page, work)).length).toBe(1);
   await work.answer(page, ANSWER);
@@ -83,7 +83,7 @@ test('the conversation suggests about the chosen concept by its own name, whatev
   const work = await installGrayAreaHarness(page, STORE);
   await checkGrayArea(page);
   await openChangedPage(page);
-  await press(page, 'Claude Agent에게 묻기');
+  await press(page, 'Claude Code에게 묻기');
   await press(page, '보내기');
   await expect.poll(async () => (await sent(page, work)).length).toBe(1);
   await work.answer(page, ANSWER);

@@ -102,7 +102,7 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await expect.poll(async () => (await processes(page)).cancels, { message: "Stop asks the agent to end" }).toBe(1);
 
     const later = await askWrite(page, "wiki/later.md", wikiPage("Later"));
-    await expect.poll(async () => (await answers(page))[later], { message: "a request after Stop is answered cancelled, write mode auto or not" }).toBe("cancelled");
+    await expect.poll(async () => (await answers(page))[later], { message: "a request after Stop is refused, write mode auto or not" }).toBe("refuse");
     await expect(card(page)).toHaveAttribute("data-phase", "stopping");
 
     await expect.poll(async () => (await processes(page)).stops, { message: "the process ends after the grace", timeout: 15_000 }).toBe(1);
@@ -111,7 +111,7 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     expect(await writesTo(page, "wiki/later.md"), "a write after Stop reached the folder").toBe(0);
   });
 
-  test("Stop on a waiting turn answers its request cancelled", async ({ page }) => {
+  test("Stop on a waiting turn refuses its request", async ({ page }) => {
     await startWritingTurn(page, { hearsStop: () => false });
     await goToMap(page);
     const waiting = await askWrite(page, "wiki/architecture.md");
@@ -119,7 +119,7 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await expect(page.getByTestId("acp-permission-card")).toBeVisible();
 
     await page.getByTestId("acp-chat-stop").click();
-    await expect.poll(async () => (await answers(page))[waiting], { message: "the waiting request is answered cancelled" }).toBe("cancelled");
+    await expect.poll(async () => (await answers(page))[waiting], { message: "the waiting request is refused" }).toBe("refuse");
     await expect(page.getByTestId("acp-permission-card")).toHaveCount(0);
     await expect.poll(async () => (await processes(page)).stops, { message: "the process ends after the grace", timeout: 15_000 }).toBe(1);
     expect(await writesTo(page, "wiki/architecture.md")).toBe(0);
@@ -135,7 +135,9 @@ test.describe("a writing Library turn keeps running away from the Library", () =
     await page.getByTestId("acp-folder-busy-stop").click();
     await expect.poll(async () => (await processes(page)).cancels, { message: "Stop from the waiting dock reaches the agent" }).toBe(1);
     await expect(page.getByTestId("acp-folder-busy")).toHaveCount(0);
-    await expect.poll(async () => (await processes(page)).starts, { message: "the map's conversation starts once the turn has ended" }).toBe(2);
+    await page.getByTestId("acp-chat-panel").filter({ visible: true }).getByRole("textbox").fill("What is here?");
+    await page.getByTestId("acp-chat-send").filter({ visible: true }).click();
+    await expect.poll(async () => (await processes(page)).starts, { message: "the map's conversation starts with its first message" }).toBe(2);
   });
 
   test("returning to the Library mid-turn brings the conversation back, keeps the doors closed, and logs once", async ({ page }) => {

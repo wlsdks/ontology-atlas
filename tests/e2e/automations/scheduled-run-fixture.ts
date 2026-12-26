@@ -34,7 +34,7 @@ let reads = 0;
 export async function reviewReads(page: Page, path: string): Promise<void> {
   await expect.poll(() => reviewOf(page)?.isWorking ?? false).toBe(true);
   reads += 1;
-  reviewOf(page)!.tool({ toolCallId: `read-${reads}`, title: "mcp__atlas-vault__read_wiki", kind: "read", status: "completed", rawInput: { path } });
+  reviewOf(page)!.tool({ toolCallId: `read-${reads}`, title: "Read", kind: "read", status: "completed", rawInput: { file_path: `${VAULT_ROOT}/${path}` } });
 }
 
 /** The scheduled review's agent answers and ends its turn. */

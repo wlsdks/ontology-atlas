@@ -22,7 +22,7 @@ const VAULT: Record<string, string> = {
 /** One ready, verified, config-isolated runtime — the only kind in-app chat may open. */
 const RUNTIME = {
   id: "claude-code",
-  label: "Claude Agent",
+  label: "Claude Code",
   description: "",
   website: null,
   license: null,
@@ -45,8 +45,8 @@ const RUNTIME = {
  * commands the walk calls are answered from a map, which exercises the real handle, the
  * real walk, and the real library model.
  *
- * Everything downstream of the dock stays with installed-app measurement: the adapter
- * launch, the turn, and the writes. `acp_start` is deliberately left unanswered, so a
+ * Everything downstream of the dock stays with installed-app measurement: the agent's
+ * start, the turn, and the writes. `talk_open` is deliberately left unanswered, so a
  * failure there cannot be mistaken for the dock appearing.
  */
 async function installDesktopBridge(page: Page) {
@@ -106,8 +106,6 @@ async function installDesktopBridge(page: Page) {
               relativePath,
               sha256: null,
             }));
-          case "acp_prepare_adapter":
-            return Promise.resolve("ready");
           case "acp_detect_runtimes":
             return [runtime];
           case "mcp_bundled_server":

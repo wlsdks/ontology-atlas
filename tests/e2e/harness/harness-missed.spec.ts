@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+import { installAgentTalks } from "../agent-talks";
 import { HARNESS_SOURCE_ROOT, HARNESS_VAULT_ROOT, installHarnessRuntime, mountHarnessVault } from "../harness-tab-fixture";
 import { waitForAnimationsDone } from "../settle";
 
@@ -19,12 +20,10 @@ const runtime = (id: string, label: string, state: string) => ({
   id, label, state, verified: true, isolated: true, icon: null, brandInk: null, description: "", website: null, license: null,
   launchKind: "npx", cliPath: "/fixture/cli", adapterPath: null, adapterPackage: null, installable: true,
 });
-const BOTH = [runtime("claude-acp", "Claude Agent", "ready"), runtime("codex-acp", "Codex", "ready")];
+const BOTH = [runtime("claude-acp", "Claude Code", "ready"), runtime("codex-acp", "Codex", "ready")];
 
-type Calls = { command: string; args: Record<string, unknown> }[];
-
-/** The fixture folder with `runtimes` on the computer, recording every command the page asks the app for. */
-async function install(page: Page, runtimes: unknown[], options: Parameters<typeof installHarnessRuntime>[1] = {}) {
+/** The fixture folder with `runtimes` on the computer; answers with the agents the page opens. */
+async function install(page: Page, runtimes: typeof BOTH, options: Parameters<typeof installHarnessRuntime>[1] = {}) {
   await installHarnessRuntime(page, {
     ...options,
     sourceOverrides: {
@@ -36,29 +35,22 @@ async function install(page: Page, runtimes: unknown[], options: Parameters<type
   });
   await page.addInitScript((detected) => {
     const host = window as unknown as {
-      __calls: { command: string; args: Record<string, unknown> }[];
-      __runtimes: unknown[];
+      __runtimes: { id: string; state: string }[];
       __TAURI_INTERNALS__: { invoke(command: string, args?: Record<string, unknown>): Promise<unknown> };
     };
-    host.__calls = [];
     host.__runtimes = detected;
     const inner = host.__TAURI_INTERNALS__.invoke.bind(host.__TAURI_INTERNALS__);
     host.__TAURI_INTERNALS__.invoke = (command, args = {}) => {
-      if (command.startsWith("acp_")) host.__calls.push({ command, args });
-      return command === "acp_detect_runtimes" ? Promise.resolve(host.__runtimes) : inner(command, args);
+      if (command === "acp_detect_runtimes") return Promise.resolve(host.__runtimes);
+      if (command !== "agent_sign_in") return inner(command, args);
+      const found = host.__runtimes.find(({ id }) => id === `${String(args.tool)}-acp`);
+      return Promise.resolve(found
+        ? { is: "program", path: null, version: null, signIn: { is: found.state === "ready" ? "signedIn" : "signedOut", address: null }, before: null, sameAs: null }
+        : { is: "noProgram" });
     };
   }, runtimes);
+  return installAgentTalks(page);
 }
-
-/**
- * Reads that start no session and say nothing to an agent: detection, and the setup plan, which asks
- * detection's question of one agent. The map's closed key panel reads Claude's plan for its setup card.
- */
-const READS: ReadonlySet<string> = new Set(["acp_detect_runtimes", "acp_setup_plan"]);
-
-/** Every command that would start an agent or say something to one. */
-const agentCalls = async (page: Page) =>
-  (await page.evaluate(() => (window as unknown as { __calls: Calls }).__calls)).filter(({ command }) => !READS.has(command));
 
 const missed = (page: Page) => page.getByTestId("checks-missed");
 const stage = (page: Page, id: string) => page.locator(`[role=tab][data-checks-stage="${id}"]`);
@@ -75,7 +67,7 @@ test.describe("harness checks, the request for what they missed", () => {
   test("starts the agent the button names on the press, and none before it", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 900 });
     const pages = Object.fromEntries(readdirSync(PAGES).map((name) => [`repeated-fixes/${name}`, readFileSync(path.join(PAGES, name), "utf8")]));
-    await install(page, BOTH, { vaultOverrides: pages });
+    const agents = await install(page, BOTH, { vaultOverrides: pages });
     // The person's own default, and the second tool on the computer: the first one must not take it.
     await page.addInitScript(() =>
       localStorage.setItem("ontology-atlas:agent-defaults:v1", JSON.stringify({ conversation: { runtime: "codex-acp", model: "automatic" }, automations: { runtime: "automatic" } })),
@@ -103,26 +95,25 @@ test.describe("harness checks, the request for what they missed", () => {
     await expect(request).toContainText(HARNESS_SOURCE_ROOT);
     await expect(request).toContainText("2026-11-19부터");
     await expect(request).toContainText('found_by: "Codex"');
-    expect(await agentCalls(page), "opening, selecting and reading the request starts no agent").toEqual([]);
+    expect(agents.calls, "opening, selecting and reading the request starts no agent").toEqual([]);
 
     await page.reload();
     await openAfterMerge(page);
-    expect(await agentCalls(page), "a reload starts none either").toEqual([]);
+    expect(agents.calls, "a reload starts none either").toEqual([]);
 
     await button.press("Enter");
     const panel = page.getByTestId("acp-chat-panel");
     await expect(panel).toHaveAttribute("aria-label", /Codex/, { timeout: 30_000 });
-    await expect.poll(async () => (await agentCalls(page)).map(({ args }) => args.runtimeId).filter(Boolean)).not.toEqual([]);
-    const reached = new Set((await agentCalls(page)).map(({ args }) => args.runtimeId).filter(Boolean));
-    expect([...reached], "no other agent is started").toEqual(["codex-acp"]);
+    await expect.poll(() => agents.asked, "the request goes out").toHaveLength(1);
+    expect(agents.talks.map(({ opening }) => opening.program), "no other agent is started").toEqual(["codex"]);
   });
 
   test("names the agent that is left when the named one is gone, and sends nothing to it", async ({ page }) => {
     await page.setViewportSize({ width: 1512, height: 900 });
-    await install(page, BOTH);
+    const agents = await install(page, BOTH);
     await mountHarnessVault(page);
     await openAfterMerge(page);
-    await expect(missed(page)).toContainText("Claude Agent");
+    await expect(missed(page)).toContainText("Claude Code");
     /* Detection is remembered for a minute; a later look finds the first tool signed out. */
     await page.clock.install();
     await page.clock.fastForward(61_000);
@@ -133,7 +124,7 @@ test.describe("harness checks, the request for what they missed", () => {
     await page.getByTestId("checks-missed-send").click();
     await expect(missed(page)).toContainText("Codex");
     await expect(missed(page)).toBeVisible();
-    expect(await agentCalls(page)).toEqual([]);
+    expect(agents.calls).toEqual([]);
   });
 
   for (const locale of ["ko", "en"] as const) {

@@ -32,7 +32,7 @@ for (const [width, height] of [[1040, 720], [2560, 1440]] as const) {
       return { above: box.top >= 0, below: box.bottom <= innerHeight };
     });
     expect(frame).toEqual({ above: true, below: true });
-    for (const name of ['Show on the map', 'Edit', 'Still right', 'Ask Claude Agent']) {
+    for (const name of ['Show on the map', 'Edit', 'Still right', 'Ask Claude Code']) {
       await expectReachable(panel.getByRole('button', { name, exact: true }));
     }
   });

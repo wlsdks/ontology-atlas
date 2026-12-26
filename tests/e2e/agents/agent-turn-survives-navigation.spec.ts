@@ -203,6 +203,7 @@ test('the report an agent writes by itself once its command ends goes before wha
 
   isRunning.now = false;
   harness.agents.now.begins();
+  harness.agents.now.says('The tests ended.');
   await expect(heldCard(page)).toContainText('The conversation on Map is working in this folder.');
   expect([await sessionStarts(page), await prompts(page)], 'nothing begins beside the report').toEqual([1, 1]);
   await harness.answer(page, 'All of them pass.');

@@ -224,7 +224,7 @@ test.describe('a question answered where it is read', () => {
     await field(page).fill(LONG.typed);
     const record = stageOf(page).getByTestId('for-you-record');
     await expect(record).toBeDisabled();
-    await expect(record).toHaveAccessibleDescription('A command that the conversation on Map started is still running. You can send when it ends or when you press Stop. Your text stays.');
+    await expect(record).toHaveAccessibleDescription('A command that the conversation on Map started is still running. You can send when it ends or when you press Stop. Your text stays. pnpm dev');
     await field(page).press('ControlOrMeta+Enter');
     expect(await prompts(opened.harness, page), 'only the map asked something').toBe(1);
     await expect(panelTalk(page), 'the conversation stays beside it').toContainText('It is running.');
@@ -237,13 +237,13 @@ test.describe('a question answered where it is read', () => {
   });
 
   test("goes once the person has ended, from there, a command the map's agent left", async ({ page }) => {
+    const line = `node src/server.js ${Array.from({ length: 12 }, (_, at) => `--route=/shop/page-${at}`).join(' ')}`;
+    const command = `cd /Users/someone/shop && ${line}`;
     let runs = false;
-    const opened = await openNeedsYou(page, [LONG, SHORT], { leftRunning: () => runs });
+    const opened = await openNeedsYou(page, [LONG, SHORT], { leftRunning: () => runs && command });
     await leave(page);
     await askOnMap(page, opened, 'Start the dev server.');
     runs = true;
-    const line = `node src/server.js ${Array.from({ length: 12 }, (_, at) => `--route=/shop/page-${at}`).join(' ')}`;
-    const command = `cd /Users/someone/shop && ${line}`;
     await opened.harness.tool(page, { toolCallId: 'toolu_1', title: command, kind: 'execute', status: 'completed', rawInput: { command, description: 'Start the shop server', run_in_background: true } });
     await opened.harness.answer(page, 'It is running.');
     await expect(page.getByTestId('acp-chat-panel').filter({ visible: true })).toHaveAttribute('data-acp-status', 'ready');

@@ -233,7 +233,7 @@ test("a job taught here opens from the start body over the one left open, and th
     await expect(page.getByTestId("organization-waiting-source")).toHaveCount(1);
     await expect(page.getByTestId("organization-read-sources")).toBeFocused();
     expect((await page.getByTestId("organization-start-cell").boundingBox())!.height).toBe(cell.height);
-    await expect(says).toHaveText("Claude Agent reads them. What it reads is sent to its AI service, and Atlas keeps no record of that transfer.");
+    await expect(says).toHaveText("Claude Code reads them. What it reads is sent to its AI service, and Atlas keeps no record of that transfer.");
   });
 });
 
@@ -255,7 +255,7 @@ test.describe("a reading that began without a document", () => {
     await expect(page.getByTestId("organization-stop")).toBeFocused();
     await expect(says).toHaveText("Reading 2 sources");
     await harness.tool(page, readOf(SECOND));
-    await expect(says).toHaveText("Claude Agent has read 1 of 2 sources.");
+    await expect(says).toHaveText("Claude Code has read 1 of 2 sources.");
     expect(await states(page)).toEqual(["waits", "read"]);
 
     // The agent's first document is in the folder by now, and a note added reads the folder again.
@@ -264,7 +264,7 @@ test.describe("a reading that began without a document", () => {
     await page.getByTestId("organization-add-sources").click();
     await page.getByTestId("organization-note-text").fill("Refunds above 500 go to finance.");
     await page.getByTestId("organization-note-save").click();
-    await expect(says).toHaveText("Claude Agent has read 1 of 2 sources. 1 more waits and can be read after this.");
+    await expect(says).toHaveText("Claude Code has read 1 of 2 sources. 1 more waits and can be read after this.");
     expect(await states(page)).toEqual(["waits", "read", "next"]);
     await expect(screen).toHaveAttribute("data-organization-state", "sources");
     await harness.answer(page, "Done.");

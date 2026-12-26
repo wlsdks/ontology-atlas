@@ -61,9 +61,7 @@ test('an explicit question report still asks before a write when the folder allo
 
 type Harness = Awaited<ReturnType<typeof installLibraryWorkHarness>>;
 
-const requestsSent = async (page: Page, harness: Harness) => (await harness.snapshot(page)).calls
-  .filter((call) => call.method === 'asked')
-  .map((call) => (call.params as { params: { prompt: unknown } }).params.prompt);
+const requestsSent = async (_page: Page, harness: Harness) => harness.agents.asked;
 
 async function investigateWithTwoAgents(page: Page) {
   await seedFirstRunSeen(page);
@@ -79,36 +77,23 @@ async function investigateWithTwoAgents(page: Page) {
   return harness;
 }
 
-async function pickCodex(page: Page, harness: Harness) {
+async function pickCodex(page: Page) {
   await page.getByTestId('acp-chat-runtime').click();
   await page.getByRole('option', { name: 'Codex', exact: true }).click();
-  await expect.poll(async () => (await harness.snapshot(page)).calls.filter((call) => call.method === 'opened').length).toBe(2);
 }
 
-/** Picking another agent ends the turn that runs, and the agent picked sends its request once. */
-async function handReportToCodex(page: Page) {
+test('a report handed to Codex is not begun, since only Claude Code can be held to reading, and the chat says so', async ({ page }) => {
   const harness = await investigateWithTwoAgents(page);
-  await pickCodex(page, harness);
-  await expect.poll(async () => (await requestsSent(page, harness)).length).toBe(2);
-  const [first, handed] = await requestsSent(page, harness);
-  expect(handed, 'Codex is asked exactly what the first agent was asked').toEqual(first);
-  return harness;
-}
-
-test('a report handed to another runtime keeps its read-only authority', async ({ page }) => {
-  const harness = await handReportToCodex(page);
-  await harness.read(page);
-  await harness.wait(page);
-  const permission = page.getByTestId('acp-permission-card');
-  await expect(permission).toBeVisible();
-  await permission.getByRole('button', { name: 'Deny', exact: true }).click();
-  await expect(permission).toHaveCount(0);
+  await pickCodex(page);
+  await expect(page.getByTestId('acp-chat-panel')).toContainText(enMessages.acpChat.talk.notBegun['needs-claude-code']);
+  expect(harness.agents.count('ended'), 'the agent that worked on it is gone').toBe(1);
+  expect(await requestsSent(page, harness), 'Codex was asked').toHaveLength(1);
+  expect(harness.agents.talks.map(({ opening }) => opening.program)).toEqual(['claude-code']);
   expect((await harness.snapshot(page)).writes).toEqual([]);
-  expect(await requestsSent(page, harness), 'the report was handed over more than once').toHaveLength(2);
 });
 
-test('a switched-runtime report retains strict filing instead of becoming an ordinary answer', async ({ page }) => {
-  const harness = await handReportToCodex(page);
+test('a report retains strict filing instead of becoming an ordinary answer', async ({ page }) => {
+  const harness = await investigateWithTwoAgents(page);
   await harness.answer(page, 'This freeform response is not a four-section report. [[src:sources/architecture.docx#p1]]');
   // The desk saves what stands on it; the conversation offers no second save.
   await expect(page.getByTestId('library-file-answer')).toHaveCount(0);
@@ -131,7 +116,7 @@ test('editing the question leaves the old report nowhere to land, on this agent 
   await harness.answer(page, 'An old report reply. [[src:sources/architecture.docx#p1]]');
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   await nothingOffered();
-  await pickCodex(page, harness);
+  await pickCodex(page);
   // Codex could take a request now, so one sent on its own would have gone out.
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   await nothingOffered();

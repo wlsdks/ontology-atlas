@@ -55,7 +55,7 @@ test('the conversation of the map goes on beside a page, and one the person hid 
   await expect(panel(page).getByText('What does the map say?')).toBeVisible();
   await map.harness.answer(page, 'It says three things.');
   await expect(panel(page).getByText('It says three things.')).toBeVisible();
-  expect((await map.harness.snapshot(page)).calls.filter(({ method }) => method === 'acp_start')).toHaveLength(1);
+  expect(map.harness.agents.count('opened')).toBe(1);
 
   await page.getByTestId('analysis-workbench-close').click();
   await goTo(page, 'forYou');

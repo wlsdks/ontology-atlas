@@ -173,7 +173,7 @@ test("the MCP tab keeps the agent's file and its press", async ({ page }) => {
 });
 
 for (const locale of ["en", "ja"]) test(`the Agents tab keeps every account's figures and its tabs in reach (${locale})`, async ({ page }) => {
-  const runtimes = [agentCli("claude-acp", "Claude Agent"), agentCli("codex-acp", "Codex"), agentCli("other", "Other agent", { isolated: false, state: "cli-missing", cliPath: null })];
+  const runtimes = [agentCli("claude-acp", "Claude Code"), agentCli("codex-acp", "Codex"), agentCli("other", "Other agent", { isolated: false, state: "cli-missing", cliPath: null })];
   await installDesktopRailRuntime(page, {}, { fast: runtimes, probed: runtimes });
   await answerAccounts(page);
   await mountDesktopVault(page, locale);

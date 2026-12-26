@@ -79,46 +79,11 @@ async function installUndoStore(page: Page): Promise<void> {
   });
 }
 
-/** A page the wiki's rule lets through without a card. */
-const FITTING_PAGE = `---
-title: Architecture
-created_by: agent:claude
-compiled_at: 2026-09-20T00:00:00.000Z
-sources:
-  - sources/architecture.docx
-source_hash: abc123
-status: compiled
-summary: What the architecture page records and where it came from.
----
-
-## Summary
-
-The renderer is a custom canvas surface. [[src:sources/architecture.docx#p1]]
-
-## Facts
-
-- State lives in React and the URL. [[src:sources/architecture.docx#p2]]
-
-## Decisions
-
-- Another renderer needs a decision. [[src:sources/architecture.docx#p3]]
-
-## Open questions
-
-- Nothing outstanding.
-
-## Not in sources
-
-- Nothing.
-`;
-
 export interface WikiTurn {
   harness: LibraryWorkHarness;
   ask(text: string): Promise<void>;
   /** One file tool call, by Claude's own tool name; a second call with the same id moves it on. */
   file(id: string, tool: 'Read' | 'Write' | 'Edit', path: string, status?: AgentToolCall['status']): Promise<void>;
-  /** A page the agent asks to write, which the wiki's rule answers without a card. */
-  writeUnasked(): Promise<void>;
   /** The writes the running turn will turn out to have made. */
   leave(groups: readonly WrittenGroup[]): Promise<void>;
   end(text: string): Promise<void>;
@@ -131,7 +96,7 @@ export async function openWikiTurn(page: Page, options: { locale?: string; width
   await seedFirstRunSeen(page);
   await installUndoStore(page);
   const harness = await installLibraryWorkHarness(page, {
-    writeMode: 'auto', filePermission: true, permissionText: FITTING_PAGE, askBeforeEveryWrite: false, placed: 'in-vault',
+    writeMode: 'auto', askBeforeEveryWrite: false, placed: 'in-vault',
   });
   await openFolderFromFirstRun(page, locale);
   await page.goto(`/${locale}/library/?guides=off&e2e=1`);
@@ -149,11 +114,6 @@ export async function openWikiTurn(page: Page, options: { locale?: string; width
     file: (id, tool, path, status = 'completed') => harness.tool(page, {
       toolCallId: id, title: `${tool} ${path}`, kind: tool === 'Read' ? 'read' : 'edit', status, rawInput: { file_path: path },
     }),
-    async writeUnasked() {
-      await harness.read(page);
-      await harness.wait(page);
-      await harness.write(page);
-    },
     leave: (groups) => page.evaluate((written) => (window as unknown as { __leaveGroups: (written: unknown) => void }).__leaveGroups(written), groups),
     async end(text) {
       await harness.answer(page, text);

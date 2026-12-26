@@ -314,6 +314,11 @@ export class AgentTalks {
     return talk;
   }
 
+  /** Resolves once an agent was told something: a page says that it waits before its terminal has opened. */
+  async told(): Promise<void> {
+    for (let waited = 0; waited < 10_000 && !this.talks.some(({ view }) => view.stands !== "ended" && view.turns.length > 0); waited += 20) await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+
   /** The one that works, whichever it is. */
   get working(): AgentTalk | undefined { return this.talks.findLast((talk) => talk.isWorking); }
 

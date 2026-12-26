@@ -51,12 +51,14 @@ async function offerAnUpdate(page: Page, needsMacOS: string | null) {
   }, needsMacOS);
 }
 
+const VAULT_ROOT = "/Users/probe/Ontology Atlas/launch";
+
 let reads = 0;
 
 /** One completed read of `path` in the check's turn. */
 export async function readPage(page: Page, path: string): Promise<void> {
   reads += 1;
-  agentsOf(page).now.tool({ toolCallId: `read-${reads}`, title: "mcp__atlas-vault__read_wiki", kind: "read", status: "completed", rawInput: { path } });
+  agentsOf(page).now.tool({ toolCallId: `read-${reads}`, title: "Read", kind: "read", status: "completed", rawInput: { file_path: `${VAULT_ROOT}/${path}` } });
 }
 
 /** The check's turn fails before any report. */
