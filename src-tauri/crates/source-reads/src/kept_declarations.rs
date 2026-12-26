@@ -4,9 +4,8 @@
 //! scanned again.
 //!
 //! A file that had not settled (`confined_files::SETTLE_NANOSECONDS`) when it was read is not kept:
-//! a second write in the clock's grain would change no stamp. Windows gives no stamp
-//! (`confined_files::moves_change_time`), so there each call reads the file. No lock is held while a
-//! file is read or scanned.
+//! a second write in the clock's grain would change no stamp. No lock is held while a file is read
+//! or scanned.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -106,11 +105,7 @@ mod tests {
         );
         std::thread::sleep(Duration::from_millis(2_200));
         let settled = read();
-        assert_eq!(
-            Arc::ptr_eq(&settled, &read()),
-            !cfg!(windows),
-            "kept, except on Windows, where no stamp proves the bytes and each call reads the file"
-        );
+        assert!(Arc::ptr_eq(&settled, &read()), "kept");
         assert_eq!(settled.len(), 1);
         std::fs::write(&path, "def one\nend\ndef two\nend\n").expect("file");
         assert_eq!(read().len(), 2);

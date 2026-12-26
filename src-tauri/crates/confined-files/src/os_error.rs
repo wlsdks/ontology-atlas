@@ -4,6 +4,20 @@
 use std::io;
 use std::path::PathBuf;
 
+/// A name Windows refuses to spell (`a?.ts`, `https:`) names no entry there.
+#[cfg(windows)]
+pub(crate) fn is_a_refused_name(error: &io::Error) -> bool {
+    use windows_sys::Win32::Foundation::ERROR_INVALID_NAME;
+    error
+        .raw_os_error()
+        .is_some_and(|code| u32::try_from(code) == Ok(ERROR_INVALID_NAME))
+}
+
+#[cfg(unix)]
+pub(crate) fn is_a_refused_name(_: &io::Error) -> bool {
+    false
+}
+
 /// The error codes Node prints for the failures a file write meets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OsErrorCode {

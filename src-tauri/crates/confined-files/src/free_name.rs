@@ -15,18 +15,19 @@ pub(crate) fn rename_to_free_name(from: &Path, to: &Path) -> io::Result<()> {
     crate::directory_handles::move_new_at(&rustix::fs::CWD, &from, &to)
 }
 
-/// Renames `from` to `to`, or answers `AlreadyExists` and leaves both as they were. Windows is given
-/// the `\\?\` spelling, as `std::fs::rename` gives it: spelled plainly, a path of 260 characters or
-/// more is not found.
+/// Renames `from` to `to`, or answers `AlreadyExists` and leaves both as they were.
 #[cfg(windows)]
 pub(crate) fn rename_to_free_name(from: &Path, to: &Path) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
 
     use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
 
+    use crate::literal_path::verbatim_path;
+
+    // Without `\\?\` this call refuses a path over 260 characters, which `std::fs` opens.
     let null_ended = |path: &Path| -> Vec<u16> {
-        let spelled = crate::verbatim_path(path);
-        spelled.as_os_str().encode_wide().chain([0]).collect()
+        let verbatim = verbatim_path(path);
+        verbatim.as_os_str().encode_wide().chain([0]).collect()
     };
     let (from, to) = (null_ended(from), null_ended(to));
     // SAFETY: both pointers lead to UTF-16 text that ends in a zero and lives through the call. No flag
@@ -59,5 +60,20 @@ mod tests {
         rename_to_free_name(&new, &free).unwrap();
         assert_eq!(fs::read_to_string(&free).unwrap(), "mine");
         assert!(!new.exists());
+    }
+
+    #[test]
+    fn a_path_longer_than_windows_opens_by_default_is_renamed() {
+        let folder = tempfile::tempdir().unwrap();
+        let deep = folder.path().join("d".repeat(150)).join("e".repeat(150));
+        fs::create_dir_all(&deep).unwrap();
+        let [new, held, free] = ["new", "held", "free"].map(|name| deep.join(name));
+        fs::write(&new, "mine").unwrap();
+        fs::write(&held, "theirs").unwrap();
+
+        let refused = rename_to_free_name(&new, &held).unwrap_err();
+        assert_eq!(refused.kind(), io::ErrorKind::AlreadyExists);
+        rename_to_free_name(&new, &free).unwrap();
+        assert_eq!(fs::read_to_string(&free).unwrap(), "mine");
     }
 }

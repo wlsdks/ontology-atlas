@@ -1,5 +1,5 @@
 //! `rounds-ledger.jsonl`: one line for each run of a schedule and each gap the clock slept through.
-//! Until S16 of `docs/architecture/migration.md` the page writes it
+//! Until S22 of `docs/architecture/migration.md` the page writes it
 //! (`src/entities/library-round/model/round-ledger.ts`), a map check's line in
 //! `map-check-run.ts` beside it.
 

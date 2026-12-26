@@ -10,13 +10,13 @@ publish = false
 [package.metadata.atlas]
 kind = "foundation"
 domain = "hosted-sessions"
+# It is told of changed names by the system and opens no file.
+stands_on = ["notify"]
 
 [lib]
 doctest = false
 
 [dependencies]
-# Where a folder behind a link really lies: two settings folders can share one.
-confined-files = { path = "../confined-files" }
 # What tells of a change without asking for one; the copy the app's own watchers link.
 notify = "9"
 

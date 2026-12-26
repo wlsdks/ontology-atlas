@@ -10,6 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "record"
+stands_on = ["confined-files"]
 
 [lib]
 doctest = false
