@@ -1,84 +1,152 @@
 {
   "version": 1,
   "sourceRuns": [
+    51882377761,
+    51877677126,
     50407130002,
     46396810662,
-    45020130503,
-    43548609582,
-    43533614432
+    45020130503
   ],
   "files": {
     "agents/agent-auto-allowed-receipt.spec.ts": {
-      "seconds": 19.415,
+      "seconds": 29.206,
       "tests": 4
     },
     "agents/agent-dock-interaction.spec.ts": {
-      "seconds": 38.538,
-      "tests": 9
+      "seconds": 87.002,
+      "tests": 11
+    },
+    "agents/agent-marks-on-map.spec.ts": {
+      "seconds": 127.472,
+      "tests": 8
     },
     "agents/agent-turn-survives-navigation.spec.ts": {
-      "seconds": 9.267,
-      "tests": 2
+      "seconds": 158.442,
+      "tests": 12
     },
     "agents/agent-turn-undo.spec.ts": {
-      "seconds": 4.474,
+      "seconds": 9.492,
       "tests": 1
     },
     "agents/agents-page-box.spec.ts": {
-      "seconds": 11.993,
-      "tests": 5
+      "seconds": 34.247,
+      "tests": 7
+    },
+    "agents/chat-draft-per-folder.spec.ts": {
+      "seconds": 8.93,
+      "tests": 1
+    },
+    "agents/chat-follows-page-request.spec.ts": {
+      "seconds": 8.623,
+      "tests": 1
+    },
+    "agents/chat-own-sign-in.spec.ts": {
+      "seconds": 12.778,
+      "tests": 2
     },
     "agents/chat-transcript-free-scroll.spec.ts": {
-      "seconds": 51.659,
+      "seconds": 75.347,
       "tests": 4
     },
-    "agents/first-map-one-press.spec.ts": {
-      "seconds": 4.526,
-      "tests": 1
+    "agents/chat-wiki-rows.spec.ts": {
+      "seconds": 40.639,
+      "tests": 5
     },
-    "agents/mapping-run.spec.ts": {
-      "seconds": 12.013,
-      "tests": 1
-    },
-    "agents/permission-decision-paint.spec.ts": {
-      "seconds": 8.974,
+    "agents/chat-words-kept.spec.ts": {
+      "seconds": 44.802,
       "tests": 3
     },
+    "agents/conversation-door.spec.ts": {
+      "seconds": 15.119,
+      "tests": 2
+    },
+    "agents/disconnect-and-undo.spec.ts": {
+      "seconds": 6.896,
+      "tests": 1
+    },
+    "agents/first-map-one-press.spec.ts": {
+      "seconds": 5.731,
+      "tests": 1
+    },
+    "agents/map-grows.spec.ts": {
+      "seconds": 49.478,
+      "tests": 5
+    },
+    "agents/mapping-run.spec.ts": {
+      "seconds": 26.02,
+      "tests": 2
+    },
+    "agents/mcp-row-shows-what-runs.spec.ts": {
+      "seconds": 18.487,
+      "tests": 2
+    },
+    "agents/mcp-settings-change-what-runs.spec.ts": {
+      "seconds": 64.835,
+      "tests": 8
+    },
+    "agents/permission-card-in-view.spec.ts": {
+      "seconds": 60.632,
+      "tests": 12
+    },
+    "agents/permission-decision-paint.spec.ts": {
+      "seconds": 24.374,
+      "tests": 4
+    },
+    "agents/second-press-in-chat.spec.ts": {
+      "seconds": 10.886,
+      "tests": 1
+    },
+    "agents/sent-log.spec.ts": {
+      "seconds": 13.704,
+      "tests": 2
+    },
     "agents/turn-tail-steady.spec.ts": {
-      "seconds": 6.7,
+      "seconds": 11.219,
       "tests": 1
     },
     "agents/vault-agent-turn-in-rust.spec.ts": {
-      "seconds": 32.993,
-      "tests": 8
+      "seconds": 86.984,
+      "tests": 11
     },
     "app-shell/app-chrome-interaction.spec.ts": {
-      "seconds": 41.972,
-      "tests": 10
+      "seconds": 58.203,
+      "tests": 11
     },
     "app-shell/app-document-load.spec.ts": {
-      "seconds": 5.804,
+      "seconds": 7.365,
       "tests": 3
     },
     "app-shell/back-navigation.spec.ts": {
-      "seconds": 4.568,
+      "seconds": 9.824,
       "tests": 2
     },
     "app-shell/cold-start-cover.spec.ts": {
-      "seconds": 17.963,
+      "seconds": 20.179,
       "tests": 3
     },
     "app-shell/desktop-shell-rail.spec.ts": {
-      "seconds": 2.571,
+      "seconds": 6.887,
       "tests": 2
     },
+    "app-shell/escape-closes-one-layer.spec.ts": {
+      "seconds": 48.51,
+      "tests": 9
+    },
     "app-shell/focus-before-hydration.spec.ts": {
-      "seconds": 5.091,
+      "seconds": 5.922,
       "tests": 1
     },
+    "app-shell/hidden-window-stays-quiet.spec.ts": {
+      "seconds": 46.526,
+      "tests": 2
+    },
     "app-shell/pane-crossfade-entries.spec.ts": {
-      "seconds": 17.069,
-      "tests": 4
+      "seconds": 90.699,
+      "tests": 11
+    },
+    "app-shell/quit-question.spec.ts": {
+      "seconds": 7.387,
+      "tests": 1
     },
     "app-shell/rail-destinations.spec.ts": {
       "seconds": 92.652,
@@ -89,7 +157,7 @@
       "tests": 1
     },
     "app-shell/retired-destinations.spec.ts": {
-      "seconds": 3.163,
+      "seconds": 5.425,
       "tests": 1
     },
     "app-shell/route-cycle-leak.spec.ts": {
@@ -101,39 +169,39 @@
       "tests": 2
     },
     "app-shell/router-contract.spec.ts": {
-      "seconds": 14.94,
-      "tests": 3
+      "seconds": 29.771,
+      "tests": 4
     },
     "app-shell/search-answers-from-rust.spec.ts": {
-      "seconds": 49.579,
-      "tests": 14
+      "seconds": 69.709,
+      "tests": 15
     },
     "app-shell/stages-fit-window.spec.ts": {
-      "seconds": 15.931,
-      "tests": 5
+      "seconds": 41.432,
+      "tests": 7
     },
     "app-shell/title-band-moves-window.spec.ts": {
-      "seconds": 17.746,
+      "seconds": 22.238,
       "tests": 2
     },
     "app-shell/touch-target-map.spec.ts": {
-      "seconds": 3.809,
+      "seconds": 5.178,
       "tests": 1
     },
     "app-shell/web-content-security.spec.ts": {
-      "seconds": 26.278,
+      "seconds": 31.172,
       "tests": 2
     },
     "app-shell/workbench-three-budget.spec.ts": {
-      "seconds": 4.415,
+      "seconds": 9.638,
       "tests": 2
     },
     "automations/scheduled-check-background.spec.ts": {
-      "seconds": 8.37,
+      "seconds": 13.049,
       "tests": 2
     },
     "changes-releases-motion.spec.ts": {
-      "seconds": 12.855,
+      "seconds": 14.46,
       "tests": 3
     },
     "code-reader-motion.spec.ts": {
@@ -141,7 +209,7 @@
       "tests": 3
     },
     "code-reader.spec.ts": {
-      "seconds": 76.843,
+      "seconds": 154.882,
       "tests": 13
     },
     "contextual-meaning-editor.spec.ts": {
@@ -149,19 +217,23 @@
       "tests": 2
     },
     "design-audits/a11y-open-surfaces.spec.ts": {
-      "seconds": 32.594,
+      "seconds": 36.737,
       "tests": 1
     },
     "design-audits/a11y-ratchet.spec.ts": {
-      "seconds": 11.531,
+      "seconds": 37.145,
       "tests": 1
     },
     "design-audits/a11y-vault-backed.spec.ts": {
-      "seconds": 18.4,
+      "seconds": 19.731,
       "tests": 1
     },
     "design-audits/contrast-ratchet.spec.ts": {
-      "seconds": 7.615,
+      "seconds": 22.772,
+      "tests": 1
+    },
+    "design-audits/disabled-hover.spec.ts": {
+      "seconds": 2.237,
       "tests": 1
     },
     "design-audits/document-scroll-lock.spec.ts": {
@@ -169,11 +241,11 @@
       "tests": 1
     },
     "design-audits/focus-ring-contrast.spec.ts": {
-      "seconds": 2.447,
+      "seconds": 8.522,
       "tests": 1
     },
     "design-audits/hover-contrast.spec.ts": {
-      "seconds": 31.18,
+      "seconds": 79.522,
       "tests": 4
     },
     "design-audits/overflow-sweep.spec.ts": {
@@ -192,6 +264,10 @@
       "seconds": 4.86,
       "tests": 9
     },
+    "design-audits/ui-count.spec.ts": {
+      "seconds": 0.072,
+      "tests": 1
+    },
     "design-audits/work-card-meaning.spec.ts": {
       "seconds": 24.027,
       "tests": 4
@@ -201,20 +277,28 @@
       "tests": 8
     },
     "desktop-runtime-layout.spec.ts": {
-      "seconds": 1.598,
+      "seconds": 2.765,
       "tests": 5
     },
     "desktop-runtime-search.spec.ts": {
-      "seconds": 2.919,
+      "seconds": 5.123,
       "tests": 5
     },
     "first-run/example-folder.spec.ts": {
-      "seconds": 22.044,
-      "tests": 7
+      "seconds": 68.093,
+      "tests": 11
+    },
+    "for-you-answers.spec.ts": {
+      "seconds": 216.87,
+      "tests": 67
+    },
+    "for-you.spec.ts": {
+      "seconds": 145.41,
+      "tests": 85
     },
     "gateway/app-address-in-a-browser.spec.ts": {
-      "seconds": 4.591,
-      "tests": 7
+      "seconds": 5.919,
+      "tests": 8
     },
     "gateway/download-scroll-budget.spec.ts": {
       "seconds": 0,
@@ -225,99 +309,171 @@
       "tests": 2
     },
     "gateway/gateway-layout-crossing.spec.ts": {
-      "seconds": 3.314,
+      "seconds": 2.564,
       "tests": 1
     },
     "gateway/overview-legible.spec.ts": {
-      "seconds": 8.636,
+      "seconds": 14.4,
       "tests": 8
     },
     "gateway/public-surface-health.spec.ts": {
-      "seconds": 5.409,
-      "tests": 5
+      "seconds": 4.523,
+      "tests": 3
     },
     "gateway/site-prerender.spec.ts": {
-      "seconds": 25.045,
+      "seconds": 26.626,
       "tests": 8
     },
     "gateway/touch-target-contract.spec.ts": {
-      "seconds": 5.673,
+      "seconds": 5.635,
       "tests": 6
     },
     "gesture-kit/gesture-kit.spec.ts": {
-      "seconds": 0.496,
+      "seconds": 0.587,
       "tests": 29
     },
+    "git/agent-here.spec.ts": {
+      "seconds": 122.548,
+      "tests": 30
+    },
+    "git/commit-form.spec.ts": {
+      "seconds": 156.652,
+      "tests": 41
+    },
+    "git/discard.spec.ts": {
+      "seconds": 64.875,
+      "tests": 17
+    },
     "git/git-page-box.spec.ts": {
-      "seconds": 5.488,
+      "seconds": 10.063,
+      "tests": 3
+    },
+    "git/merge.spec.ts": {
+      "seconds": 170.525,
+      "tests": 39
+    },
+    "git/repository-list.spec.ts": {
+      "seconds": 103.998,
+      "tests": 24
+    },
+    "gray-area/connect.spec.ts": {
+      "seconds": 28.368,
       "tests": 3
     },
     "gray-area/gray-area.spec.ts": {
-      "seconds": 40.194,
-      "tests": 9
+      "seconds": 178.028,
+      "tests": 15
+    },
+    "gray-area/sentence-request.spec.ts": {
+      "seconds": 28.884,
+      "tests": 3
+    },
+    "gray-area/set-toolbar.spec.ts": {
+      "seconds": 38.692,
+      "tests": 2
+    },
+    "gray-area/storefront.spec.ts": {
+      "seconds": 14.595,
+      "tests": 2
     },
     "gray-area/text-scale.spec.ts": {
       "seconds": 5.319,
       "tests": 2
     },
+    "harness/harness-before-first-concept.spec.ts": {
+      "seconds": 9.695,
+      "tests": 3
+    },
     "harness/harness-conflicts.spec.ts": {
-      "seconds": 16.938,
+      "seconds": 29.643,
       "tests": 6
     },
+    "harness/harness-connect.spec.ts": {
+      "seconds": 21.022,
+      "tests": 5
+    },
     "harness/harness-improve.spec.ts": {
-      "seconds": 17.144,
-      "tests": 7
+      "seconds": 55.251,
+      "tests": 13
+    },
+    "harness/harness-missed.spec.ts": {
+      "seconds": 67.203,
+      "tests": 6
     },
     "harness/harness-tab-body.spec.ts": {
-      "seconds": 28.515,
-      "tests": 12
+      "seconds": 63.475,
+      "tests": 13
     },
     "harness/harness-tab.spec.ts": {
-      "seconds": 3.261,
-      "tests": 1
+      "seconds": 25.71,
+      "tests": 3
+    },
+    "library/answers/answer-in-the-chat.spec.ts": {
+      "seconds": 19.095,
+      "tests": 4
+    },
+    "library/answers/library-answer-rewrite.spec.ts": {
+      "seconds": 14.103,
+      "tests": 2
     },
     "library/answers/library-question-desk.spec.ts": {
       "seconds": 26.049,
       "tests": 7
     },
     "library/compile/library-incremental-compile.spec.ts": {
-      "seconds": 2.753,
+      "seconds": 5.243,
       "tests": 1
     },
     "library/compile/library-spine.spec.ts": {
-      "seconds": 15.019,
+      "seconds": 22.409,
       "tests": 6
     },
+    "library/compile/writing-list.spec.ts": {
+      "seconds": 25.833,
+      "tests": 3
+    },
     "library/docs/docs-deeplink.spec.ts": {
-      "seconds": 8.423,
+      "seconds": 12.889,
       "tests": 2
     },
     "library/docs/docs-default-address.spec.ts": {
-      "seconds": 6.903,
+      "seconds": 13.971,
       "tests": 2
     },
+    "library/docs/docs-document-tools.spec.ts": {
+      "seconds": 112.413,
+      "tests": 15
+    },
     "library/docs/docs-file-actions.spec.ts": {
-      "seconds": 5.89,
+      "seconds": 15.634,
+      "tests": 2
+    },
+    "library/docs/docs-open-question.spec.ts": {
+      "seconds": 15.122,
       "tests": 2
     },
     "library/docs/docs-rename-address.spec.ts": {
-      "seconds": 18.49,
+      "seconds": 24.448,
       "tests": 2
     },
     "library/docs/library-landing.spec.ts": {
-      "seconds": 3.931,
+      "seconds": 8.126,
       "tests": 2
     },
     "library/first-run-drop.spec.ts": {
-      "seconds": 15.399,
+      "seconds": 26.337,
       "tests": 5
     },
+    "library/import-undo.spec.ts": {
+      "seconds": 15.911,
+      "tests": 3
+    },
     "library/library-day-one.spec.ts": {
-      "seconds": 9.665,
+      "seconds": 15.506,
       "tests": 4
     },
     "library/library-ontology-scope.spec.ts": {
-      "seconds": 12.921,
+      "seconds": 21.474,
       "tests": 3
     },
     "library/library-renderer-disposal.spec.ts": {
@@ -325,39 +481,67 @@
       "tests": 1
     },
     "library/library-source-progress.spec.ts": {
-      "seconds": 7.78,
+      "seconds": 18.857,
       "tests": 3
     },
     "library/library-turn-background.spec.ts": {
-      "seconds": 32.95,
-      "tests": 7
+      "seconds": 79.42,
+      "tests": 14
     },
     "library/library.spec.ts": {
-      "seconds": 29.139,
+      "seconds": 73.817,
       "tests": 13
     },
+    "library/note-vault-import.spec.ts": {
+      "seconds": 13.061,
+      "tests": 3
+    },
     "library/source-import-motion.spec.ts": {
-      "seconds": 20.092,
+      "seconds": 31.595,
       "tests": 5
     },
+    "library/source-row-names.spec.ts": {
+      "seconds": 19.175,
+      "tests": 3
+    },
+    "library/wiki/library-wiki-citations.spec.ts": {
+      "seconds": 20.042,
+      "tests": 3
+    },
     "library/wiki/library-wiki-reader.spec.ts": {
-      "seconds": 14.916,
-      "tests": 6
+      "seconds": 53.867,
+      "tests": 7
+    },
+    "map-workarounds-fix.spec.ts": {
+      "seconds": 135.135,
+      "tests": 15
+    },
+    "map-workarounds-lens.spec.ts": {
+      "seconds": 17.31,
+      "tests": 1
     },
     "map/analysis-workbench.spec.ts": {
       "seconds": 112.985,
       "tests": 16
     },
+    "map/author-on-the-map.spec.ts": {
+      "seconds": 67.343,
+      "tests": 10
+    },
     "map/build-by-hand.spec.ts": {
-      "seconds": 16.513,
+      "seconds": 11.397,
       "tests": 1
     },
     "map/camera/camera-transition.spec.ts": {
       "seconds": 39.772,
       "tests": 4
     },
+    "map/camera/map-gives-place-back.spec.ts": {
+      "seconds": 104.967,
+      "tests": 5
+    },
     "map/camera/map-keyboard-zoom.spec.ts": {
-      "seconds": 6.601,
+      "seconds": 10.107,
       "tests": 1
     },
     "map/camera/map-pan-zoom-speed.spec.ts": {
@@ -365,20 +549,28 @@
       "tests": 4
     },
     "map/camera/map-selection-framing.spec.ts": {
-      "seconds": 51.879,
+      "seconds": 63.818,
       "tests": 7
     },
+    "map/camera/reopen-where-you-left.spec.ts": {
+      "seconds": 101.942,
+      "tests": 10
+    },
     "map/chrome/map-analysis-chip.spec.ts": {
-      "seconds": 6.264,
+      "seconds": 9.948,
       "tests": 1
     },
     "map/chrome/map-escape-from-chrome.spec.ts": {
-      "seconds": 14.055,
+      "seconds": 14.457,
       "tests": 1
     },
     "map/chrome/map-review-chip-toggles.spec.ts": {
-      "seconds": 9.605,
+      "seconds": 18.395,
       "tests": 2
+    },
+    "map/chrome/map-toolbar-fold.spec.ts": {
+      "seconds": 120.19,
+      "tests": 9
     },
     "map/chrome/map-trail.spec.ts": {
       "seconds": 29.079,
@@ -388,16 +580,20 @@
       "seconds": 9.42,
       "tests": 1
     },
+    "map/chrome/toast-clears-controls.spec.ts": {
+      "seconds": 44.641,
+      "tests": 3
+    },
     "map/create-panel-closes.spec.ts": {
-      "seconds": 9.205,
+      "seconds": 8.535,
       "tests": 1
     },
     "map/first-map-fit.spec.ts": {
-      "seconds": 12.169,
+      "seconds": 24.791,
       "tests": 3
     },
     "map/flat-graph/map-flat-graph-achromatic-rest.spec.ts": {
-      "seconds": 3.822,
+      "seconds": 4.758,
       "tests": 1
     },
     "map/flat-graph/map-flat-graph-deselect-refit.spec.ts": {
@@ -413,7 +609,7 @@
       "tests": 2
     },
     "map/flat-graph/map-flat-graph-impact.spec.ts": {
-      "seconds": 14.059,
+      "seconds": 15.842,
       "tests": 3
     },
     "map/flat-graph/map-flat-graph-motion.spec.ts": {
@@ -429,7 +625,7 @@
       "tests": 8
     },
     "map/flat-graph/map-flat-graph-stable-open.spec.ts": {
-      "seconds": 19.724,
+      "seconds": 34.661,
       "tests": 1
     },
     "map/flat-graph/map-flat-graph-star-motion.spec.ts": {
@@ -441,8 +637,12 @@
       "tests": 6
     },
     "map/flat-graph/map-save-during-drag.spec.ts": {
-      "seconds": 40.154,
+      "seconds": 31.202,
       "tests": 3
+    },
+    "map/flat-graph/map-several-projects-names.spec.ts": {
+      "seconds": 57.2,
+      "tests": 6
     },
     "map/frame-loop/map-first-open-assembly.spec.ts": {
       "seconds": 55.286,
@@ -472,6 +672,10 @@
       "seconds": 22.753,
       "tests": 2
     },
+    "map/hex-board/hex-away-and-back.spec.ts": {
+      "seconds": 33.419,
+      "tests": 2
+    },
     "map/hex-board/map-hex-board.spec.ts": {
       "seconds": 43.35,
       "tests": 5
@@ -485,7 +689,7 @@
       "tests": 6
     },
     "map/keyboard-path.spec.ts": {
-      "seconds": 25.788,
+      "seconds": 42.102,
       "tests": 6
     },
     "map/labels/map-label-collision.spec.ts": {
@@ -493,27 +697,31 @@
       "tests": 1
     },
     "map/map-accessible-recovery.spec.ts": {
-      "seconds": 9.955,
+      "seconds": 14.239,
       "tests": 1
     },
     "map/map-arrange-recovery.spec.ts": {
-      "seconds": 37.772,
+      "seconds": 36.697,
       "tests": 9
     },
+    "map/map-buffers-released.spec.ts": {
+      "seconds": 9.561,
+      "tests": 1
+    },
     "map/map-canvas-focus.spec.ts": {
-      "seconds": 20.106,
+      "seconds": 27.577,
       "tests": 4
     },
     "map/map-chrome-by-job.spec.ts": {
-      "seconds": 27.167,
+      "seconds": 51.881,
       "tests": 4
     },
     "map/map-documents-view.spec.ts": {
-      "seconds": 5.628,
+      "seconds": 13.501,
       "tests": 1
     },
     "map/map-keyboard-walk.spec.ts": {
-      "seconds": 71.915,
+      "seconds": 67.103,
       "tests": 7
     },
     "map/map-open-folder-stays-named.spec.ts": {
@@ -521,16 +729,24 @@
       "tests": 1
     },
     "map/map-smoke.spec.ts": {
-      "seconds": 11.841,
+      "seconds": 19.564,
+      "tests": 3
+    },
+    "map/map-start.spec.ts": {
+      "seconds": 14.307,
       "tests": 3
     },
     "map/neural/map-neural-cell-press.spec.ts": {
-      "seconds": 8.155,
+      "seconds": 7.959,
       "tests": 1
     },
     "map/neural/map-neural-edge-picking.spec.ts": {
       "seconds": 6.435,
       "tests": 1
+    },
+    "map/neural/map-neural-entry.spec.ts": {
+      "seconds": 24.926,
+      "tests": 2
     },
     "map/neural/map-neural-grip.spec.ts": {
       "seconds": 17.419,
@@ -548,45 +764,85 @@
       "seconds": 94.757,
       "tests": 10
     },
+    "map/neural/neural-away-and-back.spec.ts": {
+      "seconds": 43.261,
+      "tests": 4
+    },
     "map/panels/concept-panel-first-screen.spec.ts": {
       "seconds": 97.653,
       "tests": 10
     },
+    "map/panels/concept-panel-leaves-whole.spec.ts": {
+      "seconds": 8.666,
+      "tests": 1
+    },
     "map/panels/full-detail-dialog.spec.ts": {
-      "seconds": 23.109,
+      "seconds": 31.024,
       "tests": 5
     },
+    "map/panels/index-made-row.spec.ts": {
+      "seconds": 7.992,
+      "tests": 1
+    },
     "map/panels/index-no-growth.spec.ts": {
-      "seconds": 12.245,
+      "seconds": 11.683,
       "tests": 1
     },
     "map/panels/index-tree-window.spec.ts": {
-      "seconds": 1.541,
+      "seconds": 5.462,
       "tests": 1
     },
     "map/panels/map-inspector-text-zoom.spec.ts": {
-      "seconds": 7.721,
+      "seconds": 8.194,
       "tests": 1
     },
+    "map/panels/panel-ways-back.spec.ts": {
+      "seconds": 22.899,
+      "tests": 3
+    },
     "map/questions-after-a-save.spec.ts": {
-      "seconds": 6.274,
+      "seconds": 9.927,
+      "tests": 2
+    },
+    "map/return-to-the-map.spec.ts": {
+      "seconds": 47.517,
       "tests": 2
     },
     "map/selection/map-constellation-region.spec.ts": {
-      "seconds": 4.902,
+      "seconds": 11.49,
       "tests": 1
     },
     "map/selection/map-double-click-expand.spec.ts": {
-      "seconds": 4.324,
-      "tests": 1
+      "seconds": 19.428,
+      "tests": 2
     },
     "map/selection/map-focus-dangling.spec.ts": {
-      "seconds": 7.143,
+      "seconds": 12.756,
       "tests": 1
     },
     "map/transient-surface-contract.spec.ts": {
-      "seconds": 98.108,
+      "seconds": 137.113,
       "tests": 2
+    },
+    "monitor-resources.spec.ts": {
+      "seconds": 211.56,
+      "tests": 55
+    },
+    "monitor-sessions.spec.ts": {
+      "seconds": 66.669,
+      "tests": 12
+    },
+    "monitor-states.spec.ts": {
+      "seconds": 136.746,
+      "tests": 31
+    },
+    "monitor-tabs.spec.ts": {
+      "seconds": 46.638,
+      "tests": 14
+    },
+    "monitor-timeline.spec.ts": {
+      "seconds": 64.308,
+      "tests": 9
     },
     "motion-sampler.spec.ts": {
       "seconds": 8.427,
@@ -596,60 +852,108 @@
       "seconds": 24.908,
       "tests": 4
     },
+    "organization/organization-by-work.spec.ts": {
+      "seconds": 63.274,
+      "tests": 10
+    },
+    "organization/organization-close-promise.spec.ts": {
+      "seconds": 10.605,
+      "tests": 3
+    },
     "organization/organization-folder-door.spec.ts": {
-      "seconds": 18.188,
-      "tests": 6
+      "seconds": 31.744,
+      "tests": 7
     },
     "organization/organization-map.spec.ts": {
-      "seconds": 39.195,
-      "tests": 2
+      "seconds": 83.986,
+      "tests": 8
+    },
+    "organization/organization-question-ends.spec.ts": {
+      "seconds": 63.329,
+      "tests": 11
     },
     "organization/organization-screen.spec.ts": {
-      "seconds": 15.321,
+      "seconds": 51.785,
+      "tests": 11
+    },
+    "organization/organization-start.spec.ts": {
+      "seconds": 65.351,
+      "tests": 8
+    },
+    "organization/teach-from-work.spec.ts": {
+      "seconds": 19.288,
+      "tests": 3
+    },
+    "organization/teach-job.spec.ts": {
+      "seconds": 12.888,
+      "tests": 2
+    },
+    "projects-folder/all-projects.spec.ts": {
+      "seconds": 30.66,
+      "tests": 6
+    },
+    "projects-folder/choose-projects.spec.ts": {
+      "seconds": 78.371,
+      "tests": 28
+    },
+    "projects-folder/nothing-lost.spec.ts": {
+      "seconds": 15.334,
+      "tests": 2
+    },
+    "projects-folder/work-by-project.spec.ts": {
+      "seconds": 24.629,
       "tests": 5
     },
     "projects/briefing-file-workspace.spec.ts": {
-      "seconds": 21.615,
-      "tests": 10
+      "seconds": 48.991,
+      "tests": 9
     },
     "projects/changes-reading-layout.spec.ts": {
-      "seconds": 34.816,
+      "seconds": 66.175,
       "tests": 9
     },
     "projects/ix-projects-agents-git.spec.ts": {
-      "seconds": 24.869,
-      "tests": 8
+      "seconds": 27.82,
+      "tests": 5
     },
     "projects/project-brief-page.spec.ts": {
       "seconds": 49.415,
       "tests": 9
     },
     "projects/project-discard.spec.ts": {
-      "seconds": 1.981,
+      "seconds": 4.764,
       "tests": 1
     },
     "projects/user-journey-a.spec.ts": {
-      "seconds": 7.636,
+      "seconds": 10.362,
       "tests": 1
     },
     "recheck-still-true.spec.ts": {
-      "seconds": 9.322,
-      "tests": 4
+      "seconds": 75.951,
+      "tests": 16
+    },
+    "review-last-work.spec.ts": {
+      "seconds": 25.916,
+      "tests": 5
     },
     "settings/settings-reading.spec.ts": {
       "seconds": 5.749,
       "tests": 8
     },
     "settings/text-zoom-layout.spec.ts": {
-      "seconds": 4.105,
+      "seconds": 20.7,
       "tests": 5
     },
+    "settle.spec.ts": {
+      "seconds": 0.941,
+      "tests": 1
+    },
     "site/download-files.spec.ts": {
-      "seconds": 7.739,
+      "seconds": 9.862,
       "tests": 7
     },
     "site/website-page-fit.spec.ts": {
-      "seconds": 7.464,
+      "seconds": 19.715,
       "tests": 5
     },
     "typography/cjk-font-fallback.spec.ts": {
@@ -660,28 +964,32 @@
       "seconds": 25.545,
       "tests": 4
     },
-    "unknowns/unknowns-screen.spec.ts": {
-      "seconds": 1.796,
+    "unknowns/unknowns-question-ends.spec.ts": {
+      "seconds": 6.273,
       "tests": 1
     },
+    "unknowns/unknowns-screen.spec.ts": {
+      "seconds": 8.756,
+      "tests": 2
+    },
     "vault-session/app-runtime-fake.spec.ts": {
-      "seconds": 4.94,
-      "tests": 9
+      "seconds": 8.899,
+      "tests": 8
     },
     "vault-session/docs-vanished-folder.spec.ts": {
-      "seconds": 1.916,
+      "seconds": 2.449,
       "tests": 1
     },
     "vault-session/door-map-stage.spec.ts": {
-      "seconds": 5.752,
-      "tests": 4
+      "seconds": 15.795,
+      "tests": 5
     },
     "vault-session/folder-chooser-layout.spec.ts": {
-      "seconds": 13.058,
-      "tests": 3
+      "seconds": 21.022,
+      "tests": 4
     },
     "vault-session/idb-transaction-lifetime.spec.ts": {
-      "seconds": 0.408,
+      "seconds": 0.843,
       "tests": 3
     },
     "vault-session/local-vault-route-identity.spec.ts": {
@@ -689,44 +997,52 @@
       "tests": 2
     },
     "vault-session/not-utf8-writes.spec.ts": {
-      "seconds": 3.61,
+      "seconds": 5.613,
       "tests": 1
     },
-    "vault-session/vault-launch-chooser.spec.ts": {
-      "seconds": 8.892,
+    "vault-session/renamed-outside.spec.ts": {
+      "seconds": 7.174,
       "tests": 2
+    },
+    "vault-session/vault-launch-chooser.spec.ts": {
+      "seconds": 22.895,
+      "tests": 3
     },
     "vault-session/vault-progressive-open.spec.ts": {
-      "seconds": 8.4,
-      "tests": 2
-    },
-    "map/map-start.spec.ts": {
-      "seconds": 11.152,
+      "seconds": 10.31,
       "tests": 2
     },
     "vault-session/vault-switch-release.spec.ts": {
       "seconds": 57.622,
       "tests": 1
     },
+    "vault-session/words-of-a-gone-document.spec.ts": {
+      "seconds": 29.419,
+      "tests": 6
+    },
+    "vault-session/words-of-a-gone-project.spec.ts": {
+      "seconds": 16.74,
+      "tests": 3
+    },
     "visual-ready.spec.ts": {
-      "seconds": 0.495,
+      "seconds": 0.729,
       "tests": 2
     },
     "web-surface-smoke.spec.ts": {
       "seconds": 37.359,
       "tests": 14
     },
-    "work-status-load.spec.ts": {
-      "seconds": 19.742,
-      "tests": 1
+    "work-asks.spec.ts": {
+      "seconds": 54.785,
+      "tests": 13
     },
-    "work-status-pulse.spec.ts": {
-      "seconds": 41.883,
-      "tests": 6
+    "work-open-file.spec.ts": {
+      "seconds": 111.313,
+      "tests": 16
     },
-    "work-status-rooms.spec.ts": {
-      "seconds": 44.032,
-      "tests": 11
+    "work-screen.spec.ts": {
+      "seconds": 7.473,
+      "tests": 3
     }
   }
 }

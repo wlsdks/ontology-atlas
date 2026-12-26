@@ -14,11 +14,10 @@
 # - `pnpm pr:land` and every agent session's start (`pnpm main:health`) name the
 #   failing specs of the newest whole run on main or a release tag while it is red (`scripts/lib/landing/pr-land/main-health.mjs`).
 #
-# The specs run on `macos-15`, the system the app ships on and authors run specs on, so a red run
-# reproduces locally. The built folders are built once on Linux, the source text program once on
-# macOS, and both are downloaded. A free account runs five macOS jobs at once: three shards and the
-# surfaces, which take about 80 s, so the macOS lint and test of a whole Rust run find two. The
-# quarantined specs take one of them when any are listed.
+# The specs run in Chromium with a stand-in for the app, so they need no Mac, and a Linux runner is
+# there at once: from 2026-12-22 to 26, 86 of 234 macOS browser jobs were cancelled without ever
+# getting one. Authors run the same specs on a Mac before a merge, so both systems are seen. The
+# built folders and the source text program are built once and downloaded.
 #
 # A whole run runs the journeys alone. The measurement specs (`tests/e2e/post-merge-specs.ts`)
 # measure in Chromium what the Mac app draws in WebKit, so `playwright.config.ts` leaves them out
@@ -133,16 +132,15 @@ jobs:
           retention-days: 1
 
   # The browser specs fake the app's runtime, and the fake answers a source's text and the Flat map's
-  # layout from the app's own Rust code through the `site-data` program. It is built once on macOS,
-  # beside the Linux build and before a shard or the built-folder surface holds a runner, so they only
-  # download it. A cache made on a branch or a tag serves later runs of that ref; only a run
+  # layout from the app's own Rust code through the `site-data` program. It is built once, beside the
+  # folders and before a shard or the built-folder surface holds a runner, so they only download it. A cache made on a branch or a tag serves later runs of that ref; only a run
   # dispatched on main leaves one every ref restores.
   site-data:
-    name: Source text program (macOS)
+    name: Source text program
     needs: changes
     if: ${{ needs.changes.outputs.playwright != 'skip' || needs.changes.outputs.static == 'true' }}
-    runs-on: macos-15
-    # budget: 120s (not yet measured on a runner: a cold build took 45 CPU seconds on an M5 Pro)
+    runs-on: ubuntu-24.04
+    # budget: 120s (110 s cold, 16 s from the cache, runs 51876823324 and 51877677126, 2026-12-26)
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -181,19 +179,19 @@ jobs:
       - name: Hand the program to the browser jobs
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: site-data-macos
+          name: site-data-program
           path: src-tauri/target/debug/site-data
           if-no-files-found: error
           retention-days: 1
 
   # The two surfaces that name their own spec file, one after the other on one runner: each is a
-  # single spec, and a runner of its own each would take a sixth macOS slot from the shards.
+  # single spec, shorter than the start of a runner of its own.
   surfaces:
-    name: Browser surfaces (macOS)
+    name: Browser surfaces
     needs: [changes, build, site-data]
     if: ${{ !cancelled() }}
-    runs-on: macos-15
-    # budget: 180s (159 s in run 45020130503, 2026-11-22; the cold path adds the bounded
+    runs-on: ubuntu-24.04
+    # budget: 180s (50 s in run 51877677126, 2026-12-26; the cold path adds the bounded
     # browser install, whose 12-minute worst case ci-bounded-network.contract.test.ts owns).
     # The built-folder specs land on the map, so the job also waits for `site-data`, which runs
     # beside `build`: 27 s on a hit, 82 s on a miss (run 49423808432), against 43-58 s for `build`.
@@ -238,7 +236,7 @@ jobs:
         if: env.STATIC == 'true'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: site-data-macos
+          name: site-data-program
           path: src-tauri/target/debug
 
       # An artifact keeps no file mode, and the fake refuses a program older than its sources.
@@ -275,18 +273,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Three shards of two workers each: a macos-15 runner has three cores, and the free account runs
-  # five macOS jobs at once. Four shards and the surfaces filled all five: on 2026-12-12 (to 07:50
-  # UTC) 29 of 31 waits over a minute for a macOS runner fell inside a whole run, up to 402 s for a
-  # pull request, and the run's own shards waited up to 710 s. Six whole runs spent 38.5
-  # shard-minutes on average, so three shards take about 13 minutes; the release they admit
-  # builds its macOS app for 23 to 30. `pnpm e2e:durations` balances the shards.
+  # Four shards of four workers each. More would end sooner than anyone waits for: the release they
+  # admit builds its macOS app for 23 to 30 minutes. `pnpm e2e:durations` balances the shards.
   suite:
-    name: Browser suite (macOS ${{ matrix.shard }}/3)
+    name: Browser suite (${{ matrix.shard }}/4)
     needs: [changes, build, site-data]
     if: ${{ !cancelled() }}
-    runs-on: macos-15
-    # budget: 960s (measured 538, 559 and 822 s, run 48949183428, 2026-12-12; the cold path adds the
+    runs-on: ubuntu-24.04
+    # budget: 960s (measured 467 to 554 s, run 51891972654, 2026-12-26; the cold path adds the
     # bounded browser install, whose 12-minute worst case ci-bounded-network.contract.test.ts owns).
     # A run dispatched with `measure` adds about 11 minutes to each shard, predicted from the 8 it
     # added to each of four.
@@ -294,7 +288,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
       ACTIVE: ${{ needs.changes.outputs.playwright != 'skip' }}
       CI_IMPACT_PLAN: ${{ needs.changes.outputs.plan }}
@@ -333,7 +327,7 @@ jobs:
         if: env.ACTIVE == 'true'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: site-data-macos
+          name: site-data-program
           path: src-tauri/target/debug
 
       # An artifact keeps no file mode, and the fake refuses a program older than its sources.
@@ -345,9 +339,9 @@ jobs:
         if: env.ACTIVE == 'true'
         uses: ./.github/actions/setup-playwright
 
-      - name: Run browser evidence (shard ${{ matrix.shard }}/3)
+      - name: Run browser evidence (shard ${{ matrix.shard }}/4)
         if: env.ACTIVE == 'true'
-        run: node scripts/ci/run-ci-lane.mjs --lane=e2e --shard=${{ matrix.shard }}/3
+        run: node scripts/ci/run-ci-lane.mjs --lane=e2e --shard=${{ matrix.shard }}/4
         env:
           CI: true
 
@@ -382,7 +376,7 @@ jobs:
     name: Quarantined specs
     needs: [changes, build, site-data]
     if: ${{ !cancelled() && needs.changes.outputs.playwright == 'full' && needs.changes.outputs.quarantined != '0' && needs.build.result == 'success' && needs.site-data.result == 'success' }}
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     continue-on-error: true
     # budget: 600s (not yet measured: the registry was empty in the first run; the cold path adds
     # the bounded browser install, whose 12-minute worst case ci-bounded-network.contract.test.ts owns)
@@ -406,7 +400,7 @@ jobs:
       - name: Download the source text program
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: site-data-macos
+          name: site-data-program
           path: src-tauri/target/debug
 
       # An artifact keeps no file mode, and the fake refuses a program older than its sources.

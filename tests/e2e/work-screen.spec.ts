@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { FIVE, monitorWorld, withSample } from "./monitor-sessions-fixture";
 import { inAtlas, stoppedTaskOf, taskOf, workRowOf, workRows } from "./work-screen-fixture";
 import { bridgeCalls, failOnConsoleNoise, openWorkStatus } from "./work-status-bridge";
+import { FOLD_LIST, FOLD_RESULT } from "./system-keys";
 
 /**
  * Work in the smallest window, 1040 x 720, with the bridge stubbed: what only a drawn page can show.
@@ -75,7 +76,7 @@ test.describe("Work at 1040 x 720", () => {
     await workRows(page).first().getByRole("button").first().click();
     await expect(page.getByTestId("work-list")).toBeVisible();
     await expect(page.getByTestId("work-result")).toHaveCount(0);
-    await page.keyboard.press("Meta+Alt+KeyB");
+    await page.keyboard.press(FOLD_RESULT);
     await expect(page.getByTestId("work-result")).toBeVisible();
     await expect(page.getByTestId("work-list")).toHaveCount(0);
     await expectInWindow(page.getByTestId("work-result"), "the result");
@@ -101,7 +102,7 @@ test.describe("Work at 1440 x 900", () => {
     await page.keyboard.press("Control+KeyB");
     await expect.poll(async () => (await typed()).length).toBe(before + 1);
     await expect(page.getByTestId("work-list")).toBeVisible();
-    await page.keyboard.press("Meta+KeyB");
+    await page.keyboard.press(FOLD_LIST);
     await expect(page.getByTestId("work-list")).toHaveCount(0);
     expect((await typed()).length, "a panel's key is not typed").toBe(before + 1);
   });
