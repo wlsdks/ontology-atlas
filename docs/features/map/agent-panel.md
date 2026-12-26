@@ -157,6 +157,11 @@ the present ones. When the copy could not be taken, the conversation says why. F
 API-key agent this replaces the Git checkpoint checkbox, which never took a
 checkpoint.
 
+The agent is told what the person undid: their next message in that conversation ends with one line that names the
+files, five at most and how many more. The line stands in the message on screen, goes once, and never as a message
+of its own; a `/command` and a request the app wrote go without it, and it waits for the message after. An undo is
+not remembered over a restart of the app for this, and the assistant that uses an own key is not told.
+
 #### The API-key agent uses the bundled MCP server (2026-11-29, desktop app only)
 A conversation with an API key or a local model needs no coding agent. Its tools
 are the bundled MCP server's, the one Claude Code and Codex run: the
@@ -326,7 +331,7 @@ A chat at rest whose agent left a command running says so above its buttons,
 with the command and **Stop**, which ends the command and keeps the
 conversation. The question above names the command too. Commands are named by
 the agent's own calls in that conversation; one that no call matches is only
-said to run.
+said to run. One that is over a second after the agent came to rest is not named.
 
 A folder has one agent. When a dock of another screen opens while a
 conversation of the same folder still writes its answer out of sight, or rests
@@ -339,7 +344,8 @@ wait the same way. Needs you holds an answer for the same reason, keeps its
 text, and has the same **Stop**; a question asked in the map's panel of open
 findings says that it waits. While one of these is on screen, Atlas looks
 every five seconds whether the command still runs, and the chat that left it
-looks as each answer ends and then as often while it does. The two
+looks as each answer ends and then as often while it does, and at once when the
+window is seen again. The two
 docks do not share one live conversation: each starts its agent with its own
 instructions, tools and write rules, which a running session cannot change.
 
