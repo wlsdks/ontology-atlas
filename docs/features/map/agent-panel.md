@@ -326,7 +326,7 @@ A chat at rest whose agent left a command running says so above its buttons,
 with the command and **Stop**, which ends the command and keeps the
 conversation. The question above names the command too. Commands are named by
 the agent's own calls in that conversation; one that no call matches is only
-said to run.
+said to run. One that is over a second after the agent came to rest is not named.
 
 A folder has one agent. When a dock of another screen opens while a
 conversation of the same folder still writes its answer out of sight, or rests
@@ -339,7 +339,8 @@ wait the same way. Needs you holds an answer for the same reason, keeps its
 text, and has the same **Stop**; a question asked in the map's panel of open
 findings says that it waits. While one of these is on screen, Atlas looks
 every five seconds whether the command still runs, and the chat that left it
-looks as each answer ends and then as often while it does. The two
+looks as each answer ends and then as often while it does, and at once when the
+window is seen again. The two
 docks do not share one live conversation: each starts its agent with its own
 instructions, tools and write rules, which a running session cannot change.
 

@@ -290,7 +290,7 @@ describe('the chat at rest beside a command it left', () => {
   it('names it until it has ended', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { claude } = await atRestBeside(SERVER);
-    expect(line()).toHaveTextContent('commandLeft');
+    await waitFor(() => expect(line()).toHaveTextContent('commandLeft'));
     expect(line()).toHaveTextContent('vite');
     runs(claude, 'nothing');
     await lookAgain();
@@ -304,7 +304,7 @@ describe('the chat at rest beside a command it left', () => {
 
   it('ends it at a press of Stop, and goes on in the same conversation', async () => {
     const { claude, talk } = await atRestBeside(SERVER);
-    fireEvent.click(screen.getByTestId('acp-command-left-stop'));
+    fireEvent.click(await screen.findByTestId('acp-command-left-stop'));
     runs(claude, 'nothing');
     await waitFor(() => expect(ends()).toBe(1));
     await stands('ready');
