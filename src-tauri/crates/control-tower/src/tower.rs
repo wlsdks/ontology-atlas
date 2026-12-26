@@ -74,7 +74,7 @@ pub struct Agent {
     pub doing: Doing,
     /// It runs in no window or terminal.
     pub is_in_background: bool,
-    /// Its project did not count at the reading before, so it may have done this for hours.
+    /// It ran at the reading before, which did not count its project: it may have done this for hours.
     pub is_from_before: bool,
 }
 
