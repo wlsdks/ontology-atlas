@@ -31,4 +31,4 @@ pub use git::{BaseLine, FindBase};
 pub use tasks::{
     Ask, OwnStatusLine, Settings, Standing, StartedWork, Talks, TaskFolder, TaskFolders, signed_in,
 };
-pub use terminal_host::{Arrived, Size};
+pub use terminal_host::{Arrived, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size};

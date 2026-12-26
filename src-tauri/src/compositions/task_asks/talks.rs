@@ -10,7 +10,10 @@ use started_work::Talks;
 use turn_engine::{Answerable, OpenAsk, Talk, TalkChange};
 use uuid::Uuid;
 
-use super::operations::{TaskAsk, TaskAsks, TaskAsksItem, TaskAsksSnapshot, TaskTalk, newest_of};
+use super::operations::{
+    AgentStanding, AskingTerminal, TaskAsk, TaskAsks, TaskAsksItem, TaskAsksSnapshot, TaskTalk,
+    newest_of,
+};
 
 /// Any question of Claude Code can be answered in its terminal too.
 const CAN: Can = Can {
@@ -42,13 +45,17 @@ struct HeldTalk {
     told: StreamOwner<TaskTalk>,
     /// Those on the list of every task's questions.
     listed: Vec<ItemKey>,
+    /// As it was told last.
+    standing: AgentStanding,
 }
 
 impl HeldTalk {
-    fn new() -> Self {
+    fn new(of: &InTask) -> Self {
         let talk = Talk::new(CAN);
         let told = StreamOwner::new(newest_of(talk.view()));
+        let standing = AgentStanding::of(of, talk.view());
         Self {
+            standing,
             talk,
             told,
             listed: Vec::new(),
@@ -92,6 +99,13 @@ impl HeldTalks {
         read(&self.held().get(of)?.talk)
     }
 
+    /// Whose conversation goes on in this terminal. `None` where none does.
+    pub(crate) fn task_of(&self, terminal: &str) -> Option<Uuid> {
+        let held = self.held();
+        let mut talks = held.keys();
+        talks.find(|of| of.terminal == terminal).map(|of| of.task)
+    }
+
     /// The question that waits here under this id, and whose it is.
     pub(crate) fn waiting<T>(
         &self,
@@ -118,7 +132,9 @@ impl HeldTalks {
 
     fn forget(&self, is_over: impl Fn(&InTask) -> bool) {
         let mut held = self.held();
-        for (_, one) in held.extract_if(.., |of, _| is_over(of)) {
+        for (of, one) in held.extract_if(.., |of, _| is_over(of)) {
+            let terminal = AskingTerminal::of(&of.terminal);
+            let _ = self.asks.publish(TaskAsksItem::Left { terminal });
             for id in one.listed {
                 let _ = self.asks.publish_and_forget(TaskAsksItem::Went { id });
             }
@@ -143,13 +159,23 @@ impl HeldTalks {
             }
             let _ = held.told.publish(change.into());
         }
+        let standing = AgentStanding::of(of, held.talk.view());
+        if standing != held.standing {
+            held.standing = standing.clone();
+            let _ = self.asks.publish(TaskAsksItem::Stands { standing });
+        }
     }
 }
 
 impl Talks for HeldTalks {
     fn opened(&self, task: Uuid, terminal: &str) {
         let of = InTask::new(task, terminal);
-        self.held().insert(of, HeldTalk::new());
+        let one = HeldTalk::new(&of);
+        let standing = one.standing.clone();
+        // Told under the lock, as every change after it is.
+        let mut held = self.held();
+        held.insert(of, one);
+        let _ = self.asks.publish(TaskAsksItem::Stands { standing });
     }
 
     fn hear(&self, task: Uuid, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {

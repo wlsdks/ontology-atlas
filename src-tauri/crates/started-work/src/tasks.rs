@@ -8,7 +8,7 @@ use agent_accounts::{Account, AccountId, Accounts};
 use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
 use confined_files::epoch_milliseconds;
-use terminal_host::{Arrived, HearsTalk, SignIns, Size, Terminals};
+use terminal_host::{Arrived, HearsTalk, NotTyped, OwnMessage, Sent, SignIns, Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
@@ -267,6 +267,16 @@ impl StartedWork {
     /// disk. Waits a few seconds for one that does not take it.
     pub fn answer_ask(&self, order: Order<LineStands>) -> Arrived {
         self.host.answer(order)
+    }
+
+    /// To the agent of the terminal, once it is seen to stand in its input line. Waits up to two seconds.
+    pub fn send(&self, terminal: &str, message: &OwnMessage) -> Result<Sent, NotTyped> {
+        self.host.send(terminal, message)
+    }
+
+    /// Has the terminal's agent stop its turn, by one Escape. The agent goes on.
+    pub fn stop_turn(&self, terminal: &str) -> Result<(), NotTyped> {
+        self.host.stop(terminal)
     }
 
     fn held(&self) -> MutexGuard<'_, Held> {

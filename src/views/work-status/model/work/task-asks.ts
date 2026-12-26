@@ -101,7 +101,10 @@ export function createTaskAsks({ read, send }: TaskAsksParts) {
       for (const { id } of state.asks) if (!asks.some((ask) => ask.id === id)) went(id);
       asks.forEach(came);
     },
-    onItem: (item) => (item.kind === 'came' ? came(item.ask) : went(item.id)),
+    onItem: (item) => {
+      if (item.kind === 'came') came(item.ask);
+      else if (item.kind === 'went') went(item.id);
+    },
     onFailed: () => set({ asks: [] }),
   });
 

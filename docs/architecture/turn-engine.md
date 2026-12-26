@@ -13,7 +13,7 @@ draws it. A *runner* hears the program and says what is so now; one fold, `Talk`
 the conversation; the page draws that and sends what the person decides. Whether a request goes without the person is
 answered by one pure function, the *judge* (`turn-judge`), from the turn's *mandate*: allow, refuse, or ask.
 
-**What runs today.** Work's tasks are such conversations (S49a). Every other chat still speaks the agent protocol (ACP)
+**What runs today.** Work's tasks are such conversations (S49). Every other chat still speaks the agent protocol (ACP)
 from the page (`src/features/acp-session/model/acp-client.ts`) over the pipes of `agent-hosting`, and the built-in
 agent has its own loop (`vault-agent/src/llm/agent_turn`). Both ask the same judge. **ACP leaves Atlas** for every
 program, with nothing of it kept as a fallback (decision `68d29bca`): the engine that spoke it in Rust, never switched on,
@@ -67,7 +67,7 @@ that waits for something of its own brings them back.
 
 | Runner | Speaks to | Through | Where |
 |---|---|---|---|
-| terminal runner | the person's own, unmodified Claude Code in Atlas's terminal | in: the hooks that this run's settings file names, one line each. Out: the answer of a hook that waits, or a pasted message and Enter. Atlas watches this program and does not drive it: the person can type there too | `terminal-host/src/talk/` hears it and answers its questions; sending a message waits for S49b |
+| terminal runner | the person's own, unmodified Claude Code in Atlas's terminal | in: the hooks that this run's settings file names, one line each. Out: the answer of a hook that waits, or a pasted message and Enter. Atlas watches this program and does not drive it: the person can type there too | `terminal-host/src/talk/` hears it, answers its questions, sends a message and stops a turn |
 
 The built-in agent's loop (`vault-agent/src/llm/agent_turn/rounds.rs`) speaks to a model provider and is not under the
 fold: its conversation stands in a store of the page. It joins when a scheduled job runs on that agent.
@@ -89,6 +89,13 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
   program it is. Built of these: who else may answer.
 - **A report carries the time its hook began.** The runner holds one for 50 ms and tells them in the order of those
   times, as two hooks that run at once may connect in either order. One that comes later still is placed by its time.
+- **One owner types for Atlas** (`talk/desk/typing.rs`). It pastes a message only into an input line it sees empty, and
+  presses Enter only where the whole message is seen there, alone. `talk/drawn_line.rs` alone reads what is drawn, and
+  what it does not know it calls not found. The last look and Enter share the lock under which the program's output is
+  read and the person's keys pass, so only what the program had not written yet can come between.
+- **A message has a state, and the fold holds it**: typing, entered, sent, not entered (and why), or not told. It is sent
+  once the program says it back; three seconds without that are "not told", and a word that comes later still counts. A
+  stop is asked until its turn ends, however that ended.
 - **"Answered" is said only once the last words stand.** They are waited for two seconds, and then taken from the
   report of the stop. A turn whose stop was not heard stands as unknown.
 
