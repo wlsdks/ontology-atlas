@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Ended, TalkView, Wanted, WhyHeldBack } from '@/shared/contract/task-asks';
 import { askOf, did as stepOf, lineOf, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
+import { agentsEnded } from '@/tests/helpers/agents-ended';
 import { standinTalk, type StandinTalk } from '@/tests/helpers/standin-talk';
 import { waitFor } from '@/tests/helpers/wait-for';
 
@@ -75,8 +76,9 @@ beforeEach(() => {
   Object.assign(undo, { copies: 0, told: [] });
   writeAskBeforeEveryWrite(false);
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await agentsEnded();
   vi.useRealTimers();
 });
 
