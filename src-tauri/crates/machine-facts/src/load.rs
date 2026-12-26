@@ -37,6 +37,10 @@ use spent::{Since, Spent, Totals};
 /// outlives the call.
 pub type ScriptName = fn(Runtime, &mut dyn FnMut(&mut [u8]) -> Option<usize>) -> Option<String>;
 
+/// Tells whether a program is the file watcher of Git. It gets the arguments as [`ScriptName`] does, and only
+/// the answer outlives the call.
+pub type TellsGitWatcher = fn(&mut dyn FnMut(&mut [u8]) -> Option<usize>) -> bool;
+
 /// What the person's processes, and the computer, spent at one moment.
 pub struct Load {
     /// The listing the figures are of.
