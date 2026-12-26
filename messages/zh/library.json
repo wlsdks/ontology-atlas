@@ -629,7 +629,7 @@
     },
     "writtenPages": {
       "heading": "此请求写入的页面中有 {count} 个需要查看",
-      "more": "{first}此页面还有 {count} 个问题。",
+      "more": "{first} 此页面还有 {count} 个问题。",
       "answer": "这是你保存的回答，智能体改动了它。",
       "unchecked": "无法检查此页面。",
       "noUndo": "Atlas 无法撤销这项更改。",

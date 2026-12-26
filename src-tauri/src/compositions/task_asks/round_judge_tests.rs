@@ -158,7 +158,7 @@ fn a_round_reads_its_own_folder_and_runs_nothing() {
         ("Grep", json!({ "pattern": "a", "path": vault.join("..") })),
         ("Glob", json!({ "pattern": "/etc/*" })),
         ("Glob", json!({ "pattern": "../**" })),
-        ("WebFetch", json!({ "url": "https://example.com" })),
+        ("WebFetch", json!({ "url": "http://localhost" })),
         ("AskUserQuestion", json!({ "questions": [] })),
         ("Bash", json!({ "command": "ls" })),
         ("Skill", json!({ "skill": "a" })),
