@@ -736,7 +736,7 @@
       "untoldCodex": "这段对话只能在终端中查看。Codex 没有向 Atlas 传来任何消息，可能是 Codex 尚未信任 Atlas 的钩子。"
     },
     "terminal": {
-      "first": "{program} 的第一个问题显示在这里。回答后，对话会继续。",
+      "first": "{program} 的第一个问题显示在这里。如果它询问你是否信任此文件夹，请选择“Yes”再按 Enter。一开始选中的是“No”，直接按 Enter 会关闭 {program}。",
       "asks": "{program} 正在提问。请在下面的终端里回答。它会一直等你回答。",
       "unread": "这段对话只能在终端中查看。",
       "noMore": "再也收不到这个终端的消息，对话只能在这里继续。",

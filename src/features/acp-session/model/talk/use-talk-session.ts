@@ -203,6 +203,8 @@ export function useTalkSession({
   const openingRef = useRef<Promise<unknown> | null>(null);
   /** Leaves the terminal that is opening to itself, which ends it as soon as it is there. */
   const abandonOpeningRef = useRef<(() => void) | null>(null);
+  /** Takes the first message back while no word of its program came; `false` once one did. */
+  const takeBackUnheardRef = useRef<(() => boolean) | null>(null);
   const stoppingRef = useRef<Promise<void> | null>(null);
   const reopenRef = useRef<(() => Promise<void>) | null>(null);
   const askRef = useRef<(view: TalkView, ask: OpenAsk, lostAnswers: number) => void>(NOTHING);
@@ -371,6 +373,8 @@ export function useTalkSession({
     const active = activeTurnRef.current;
     if (!active || active.stopping) return;
     if (abandonOpeningRef.current) return abandonOpeningRef.current();
+    // It may stand at its first question, which an Escape or an Enter would answer for the person.
+    if (takeBackUnheardRef.current?.()) return;
     active.stopping = true;
     setTurnStopping(true);
     cancelTurn();
@@ -760,7 +764,23 @@ export function useTalkSession({
       if (became.kind === 'typed-only') setIsTypedOnly(true);
     }
     if (generationRef.current !== generation) return { stopReason: 'cancelled' };
-    const became = await link().untilOver((view) => (isOpening ? openingNotEntered(bookRef.current, view, isLimited) : null) ?? heldBecame(bookRef.current, view));
+    const takenBack = new Promise<'taken-back'>((resolve) => {
+      takeBackUnheardRef.current = !isOpening ? null : () => {
+        const view = link().view();
+        if (view !== null && view.hears !== 'not-yet') return false;
+        resolve('taken-back');
+        return true;
+      };
+    });
+    const became = await Promise.race([
+      takenBack,
+      link().untilOver((view) => (isOpening ? openingNotEntered(bookRef.current, view, isLimited) : null) ?? heldBecame(bookRef.current, view)),
+    ]).finally(() => { takeBackUnheardRef.current = null; });
+    if (became === 'taken-back') {
+      await endTerminal();
+      if (generationRef.current !== generation) return { stopReason: 'cancelled' };
+      restingMode();
+    }
     // A step's end may still be on its way to its row, and whoever reads the turn reads the rows.
     await Promise.allSettled(detailsRef.current.values());
     if (generationRef.current !== generation) return { stopReason: 'cancelled' };
@@ -768,16 +788,17 @@ export function useTalkSession({
       await endTerminal();
       restingMode();
     }
-    if (became.kind === 'not-entered') {
+    if (became !== 'taken-back' && became.kind === 'not-entered') {
       bookRef.current = withoutSent(bookRef.current, sent.id);
       setTurnMessage(null);
       throw new NotSent();
     }
-    if (became.kind === 'not-begun') {
+    if (became === 'taken-back' || became.kind === 'not-begun') {
+      bookRef.current = withoutSent(bookRef.current, sent.id);
       goesOnRef.current = goneOnFrom;
       isIdSpentRef.current = goneOnFrom === null;
       areWordsBackRef.current = true;
-      throw new NotSent(became.error, 'not_started');
+      throw new NotSent(became === 'taken-back' ? '' : became.error, 'not_started');
     }
     if (became.kind === 'failed') throw new Error(became.error);
     return { stopReason: became.stopReason };
