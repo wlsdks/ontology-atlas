@@ -165,7 +165,7 @@ Approved by the owner on 2026-12-25. Each is written with the slice that needs i
 
 ## A conversation of any panel
 
-`talk_open` starts the person's own Claude Code for a folder they opened, in one of the twelve terminals that Work uses too. The opening is built below the page (2026-12-26). **What the agent may do is decided here and not built yet**: until it is, the code asks before every tool that writes, runs or belongs to a server, and answers plain lookups by a list.
+`talk_open` starts the person's own Claude Code for a folder they opened, in one of the twelve terminals that Work uses too. Both the opening and what the agent may do are built below the page (2026-12-26). What the real Claude Code does with it is not proven: "The trial by hand" below.
 
 - **An agent with nothing to do for ten minutes is ended**, one without tools after half a minute, and the next message goes on with it. It stays while a question is open, a turn runs, a message is on its way, something may run on in the background, or the person's words or a menu stand in its terminal. One whose version does not say what runs in the background, or whose last turn failed, or that was never heard of, stays until it is closed.
 - **A `claude` that is more than Claude Code is not started**, and the panel says so and offers Work: a script, the shell shims of pnpm and asdf, an alias or function that sets a variable, an account or settings. A link, and what npm, Homebrew, mise and the native installer leave, are Claude Code; plain options of an alias are passed over.
@@ -183,14 +183,20 @@ A talk follows what the person set in Claude Code and connected to it: their mod
 | Mode | no `--permission-mode`, so the person's `defaultMode` or the built-in one holds, and going on takes up the mode the conversation was in. One the person picked in the panel is passed: asks, accepts edits, plans, auto. Bypass is not offered there; a person who has it in their settings, or switches to it in the terminal, has it |
 | Their settings | all of them. No `--setting-sources`, and no key that switches a mode off |
 | Servers | `--mcp-config` adds Atlas's and the connectors switched on. No `--strict-mcp-config`: their own servers work, and the folder's `.mcp.json` by Claude Code's own approval |
+| The connected code folder | `permissions.allow` for `Read` on it, by each name it has. Its secrets still ask |
 | Files with secrets | `permissions.ask` for the read, where today's chats deny it |
 | The run's own folder, with the tokens | `permissions.deny`. The rule covers Claude Code's file tools and the file commands it knows, not a program the person lets run |
 | A folder with `sources/` | `permissions.ask` for `Edit` on `sources/**`, `Bash(rm *)` and `Bash(mv *)`, as undo copies no PDF, CSV or TXT. The rules know the usual form of a command: `find -delete`, or `cp` over a source, gets past them |
 | A fix | `permissions.blockWritesOutsideWorkingDirectories`, which holds the file tools to its worktree in every mode (from Claude Code 2.1.314). Commands follow Claude Code |
-| Atlas's "Ask before every write", the investigation, the Library's "Ask each time" | `permissions.ask` for `Edit`, `Write`, `NotebookEdit` and Atlas's writing tools. Commands are left to Claude Code, and the text of the setting says so |
+| Atlas's "Ask before every write", the investigation, the Library's "Ask each time" | `permissions.ask` for `Edit`, `Write`, `NotebookEdit`, Atlas's writing tools and every tool of a connector, as nobody knows which of those write. Commands are left to Claude Code, and the text of the setting says so |
 | Without tools | `--tools ""` and `--disallowedTools "mcp__*"` |
 
-**The one thing Atlas makes looser: its own server.** The run's settings allow by full name the tools whose every call takes nothing away: the 18 that read, `add_concept`, `add_concepts`, `add_relation`, `add_relations`, `finalize_project_meaning`, and `patch_concept`. The last can blank a body; the hook asks for such a call. All others stay to Claude Code: `delete_concept`, `merge_concepts`, `remove_relation`, `disconnect_project_source`, `connect_project_source`, `rename_concept` (it can overwrite), `absorb_document`, and every tool added later until somebody puts it on the list.
+**Two things Atlas makes looser, and no third.**
+
+1. **Tools of its own server.** The run's settings allow by full name the 15 whose every call takes nothing away and names no folder: eleven that read, `add_concept`, `add_concepts`, `add_relation`, `add_relations`. Nine more go unasked only by what they are given, so the hook lets them go and not the settings: `analyze_repo_structure`, `infer_imports`, `inspect_architecture`, `read_source`, `validate_vault` and `validate_wiki` inside the opened folders; `connect_project_source` for exactly the code folder the person connected already; `finalize_project_meaning`; and `patch_concept` where it blanks no body. For anything else they are given, and for every other tool of the server (`delete_concept`, `merge_concepts`, `remove_relation`, `disconnect_project_source`, `rename_concept`, `absorb_document`, and each one added later), the hook asks. With hooks switched off, all but the 15 are left to Claude Code.
+2. **Reading the connected code.** The panel stands in the map's folder, and the code the map is of may lie elsewhere. Claude Code's own `Read` asks outside the folder it works in, and building a map reads much. The person connected that folder for reading, and a chat reads it without a card since record `e48d2d0a`. It is a rule for `Read` and not `--add-dir`, which would open the folder to writing too.
+
+So a first map is built without a question of ours: a test runs the six calls of a first build against the server the app brings and counts none.
 
 **Nobody gets allowed by taking the server's name.** Two locks, since one is not enough:
 
@@ -201,7 +207,7 @@ No text of a note or a repository goes into `servers.json`.
 
 ### The guard of the person's words
 
-At every turn the hook gives a write to a document of `organization/` or a deliverable to `organization_documents::judge_write`, and refuses it for three findings alone: `ruling-changed`, `reading-changed` and `mine-changed`. Those are words the person wrote. Anything else that judge finds, or that `round_draft` finds in a Library round's draft, is told after the write and stops nothing: undo gives it back. A write whose text is not known before it runs, such as one by a command, is not seen by it.
+At every turn the hook gives a write to a document of `organization/` or a deliverable to `organization_documents::judge_write`, and refuses it for three findings alone: `ruling-changed`, `reading-changed` and `mine-changed`. Those are words the person wrote. Anything else that judge finds, or that `round_draft` finds in a Library round's draft, is told after the write and stops nothing: undo gives it back. An edit of such a document whose outcome cannot be worked out asks, as does one of a document that cannot be read. A write by a command is not seen by it.
 
 ### Limits of a message
 
@@ -356,3 +362,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: any panel can open a conversation, below the page (record `a72fb227`, "A conversation of any panel" above). Rule 9 was tightened by further attempts to get past it: letters behind a value of `tree`, a redirection in quotes, a link that lands on a secret name, a hash that was cut short, and an object a repository would fetch. What the real Claude Code does with the rules is not proven; the trial by hand is written down.
 - 2026-12-26: a talk follows the person's own Claude Code, on the owner's direction. Rule 9 and its list of lookups are gone for talks, with asking before everything, the strict list of servers and the switched-off modes; limits of a message, held in Rust, are new. Today's chats keep their rule until the protocol is removed.
 - 2026-12-26: made smaller after a review. A first draft held each screen to its own place and refused what did not fit; undo gives those back, so only the person's own words, sources, a fix's place and secrets are guarded. The reasoning changed with a fact: Claude Code starts in `auto`, so a rule that leans on a question holds nothing.
+- 2026-12-26: what an agent of a panel may do is built below the page. Reading the connected code is the second thing Atlas makes looser, so that a map can be built whole from the panel. Tools of Atlas that are given a folder go by the hook and not by the settings, since a rule for a tool cannot see what it is given; so binding the code the person connected already asks nothing, and binding another asks.
