@@ -204,8 +204,11 @@ fn shown_value(fields: &SkipFields, field: &str) -> Shown {
     value.unwrap_or_default()
 }
 
-/// The mode of a new session by `files`. `None` where none of them names one, or one names what is not known here.
-pub(super) fn mode_of_a_start(files: &[(Scope, Option<SkipFields>)]) -> Option<Mode> {
+/// The mode of a new session by `files`, for the version `ran`. `None` where one names what is not known here.
+pub(super) fn mode_of_a_start(
+    files: &[(Scope, Option<SkipFields>)],
+    ran: Option<&str>,
+) -> Option<Mode> {
     let slots = files.iter().map(|(scope, fields)| Slot {
         file_id: "",
         scope: *scope,
@@ -216,9 +219,9 @@ pub(super) fn mode_of_a_start(files: &[(Scope, Option<SkipFields>)]) -> Option<M
         slots: slots.collect(),
         local_untracked: true,
     };
-    let start = rules::start_of(&folder);
+    let start = rules::start_of(&folder, rules::built_in_of(ran));
     let is_known = start.marks.iter().all(|mark| mark.unknown.is_none());
-    (is_known && !start.is_built_in()).then_some(start.mode)
+    is_known.then_some(start.mode)
 }
 
 fn slot<'a>(file: &SkipFile<'a>) -> Slot<'a> {

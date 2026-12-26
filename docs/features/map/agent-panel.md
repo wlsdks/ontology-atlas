@@ -109,7 +109,9 @@ earlier chat is there for as long as the undo store keeps it (14 days).
 An answer that Atlas's own end cut off says so. A chat cleared in its terminal goes on as a second one in the list,
 and the first can be opened again. A chat whose agent was planning goes on in plan mode. Claude Code brings that
 mode back by itself, so where the person picked their own settings Atlas names the mode those settings give in that
-folder, and the asking one where they name none or cannot be read. Where their own is plan, the picker says plan
+folder. Where they name none it is the one Claude Code starts in by itself, auto from version 2.1.283. It is the
+asking one where they cannot be read, where the version that ran the chat is not known, and from 2.1.285 through
+2.1.325, whose start differs by organization. Where their own is plan, the picker says plan
 again once Claude Code reports it. One that Claude Code's own
 session list has open in another terminal says so when a message is sent, and **Go on here anyway** lets the next
 one go; where that list tells nothing, nothing is said. A chat of a job is offered by that job alone. Removing the

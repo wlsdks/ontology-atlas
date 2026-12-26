@@ -158,11 +158,15 @@ const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open_as_text: app_shell::open_in_editor::open_as_text,
 };
 
-fn own_mode(folder: &std::path::Path, account: &std::path::Path) -> agent_talk::program::Mode {
+fn own_mode(
+    folder: &std::path::Path,
+    account: &std::path::Path,
+    ran: Option<&str>,
+) -> agent_talk::program::Mode {
     use agent_talk::program::Mode;
     use harness_scopes::StartMode;
 
-    match harness_scopes::own_start_mode(folder, account) {
+    match harness_scopes::own_start_mode(folder, account, ran) {
         StartMode::Asks => Mode::Asks,
         StartMode::AcceptsEdits => Mode::AcceptsEdits,
         StartMode::Plans => Mode::Plans,

@@ -485,20 +485,22 @@ impl Reads {
 
     /// Claude Code brings plan mode back as a conversation goes on, so the person's own mode is named there.
     fn mode_on_the_line(&self, picked: Mode, earlier: Option<&PanelTalk>, folder: &Path) -> Mode {
-        let planned = earlier
-            .filter(|talk| talk.program == ProgramOfTalk::ClaudeCode)
-            .map(PanelTalk::line)
-            .filter(|line| line.plans == Some(true));
-        let (Mode::ThePersons, Some(line)) = (picked, planned) else {
+        let planned = earlier.filter(|talk| {
+            talk.program == ProgramOfTalk::ClaudeCode && talk.line().plans == Some(true)
+        });
+        let (Mode::ThePersons, Some(talk)) = (picked, planned) else {
             return picked;
         };
         // `<account>/projects/<folder>/<session>.jsonl`, by which the settings are those that this agent reads.
-        let file = line.session().and_then(|session| session.file);
+        let file = talk.session().and_then(|session| session.file);
         let account = file.as_deref().and_then(|file| {
             let projects = file.parent()?.parent()?;
             projects.parent().filter(|_| projects.ends_with("projects"))
         });
-        account.map_or(Mode::Asks, |account| (self.app.own_mode)(folder, account))
+        account.map_or(Mode::Asks, |account| {
+            let ran = self.app.ran_last(talk);
+            (self.app.own_mode)(folder, account, ran.as_deref())
+        })
     }
 
     fn open(&self, target: &TalkOpenTarget, folder: &Path) -> Result<TalkOpened, TalkOpenFailure> {

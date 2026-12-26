@@ -62,7 +62,12 @@ fn local_fields(folder: &Path) -> Result<Fields, ()> {
     Ok(found)
 }
 
-fn read(managed: Option<(&Path, &[&str])>, folder: &Path, account: &Path) -> Option<StartMode> {
+fn read(
+    managed: Option<(&Path, &[&str])>,
+    folder: &Path,
+    account: &Path,
+    ran: Option<&str>,
+) -> Option<StartMode> {
     let managed = managed.map_or(Ok(None), |(base, file)| {
         fields_of(read_settings_below(base, file))
     });
@@ -78,7 +83,7 @@ fn read(managed: Option<(&Path, &[&str])>, folder: &Path, account: &Path) -> Opt
             fields_of(settings_of_the_person(account)).ok()?,
         ),
     ];
-    Some(match mode_of_a_start(&files)? {
+    Some(match mode_of_a_start(&files, ran)? {
         Mode::Manual => StartMode::Asks,
         Mode::AcceptEdits => StartMode::AcceptsEdits,
         Mode::Plan => StartMode::Plans,
@@ -88,9 +93,9 @@ fn read(managed: Option<(&Path, &[&str])>, folder: &Path, account: &Path) -> Opt
     })
 }
 
-/// In `folder`, for the account whose settings stand in `account`. It asks where no file names a mode, and
-/// where one cannot be read or names what is not known here: that is never less than the person's own.
-pub fn own_start_mode(folder: &Path, account: &Path) -> StartMode {
+/// In `folder`, for the account whose settings stand in `account` and the version `ran` of Claude Code. It
+/// asks where a file cannot be read or names what is not known here: that is never less than the person's own.
+pub fn own_start_mode(folder: &Path, account: &Path, ran: Option<&str>) -> StartMode {
     let host = Host::current();
     let locations = scope_locations(host.platform);
     let managed = locations.iter().find(|one| one.base == Base::ClaudeManaged);
@@ -98,7 +103,7 @@ pub fn own_start_mode(folder: &Path, account: &Path) -> StartMode {
         .claude_managed
         .as_deref()
         .zip(managed.map(|one| one.relative));
-    read(managed, folder, account).unwrap_or(StartMode::Asks)
+    read(managed, folder, account, ran).unwrap_or(StartMode::Asks)
 }
 
 #[cfg(test)]
@@ -122,9 +127,14 @@ mod tests {
         }
 
         fn mode(&self) -> Option<StartMode> {
+            self.mode_of(Some("2.1.358"))
+        }
+
+        fn mode_of(&self, ran: Option<&str>) -> Option<StartMode> {
             let managed = self.desk.join("managed");
             let managed = Some((managed.as_path(), &["settings.json"][..]));
-            read(managed, &self.desk.join("work"), &self.desk.join("account"))
+            let (work, account) = (self.desk.join("work"), self.desk.join("account"));
+            read(managed, &work, &account, ran)
         }
 
         fn says(&self, file: &str, permissions: &str) {
@@ -136,7 +146,6 @@ mod tests {
     #[test]
     fn the_file_that_counts_most_names_the_mode() {
         let files = Files::new();
-        assert_eq!(files.mode(), None, "nobody named one");
         for (file, word, is) in [
             ("account/settings.json", "auto", StartMode::Auto),
             (
@@ -154,6 +163,30 @@ mod tests {
             files.says(file, &format!(r#"{{"defaultMode":"{word}"}}"#));
             assert_eq!(files.mode(), Some(is), "{file}");
         }
+    }
+
+    #[test]
+    fn where_no_file_names_one_it_is_the_built_in_of_the_version_that_ran() {
+        let files = Files::new();
+        for (ran, is) in [
+            (Some("2.1.282"), StartMode::Asks),
+            (Some("2.1.283"), StartMode::Auto),
+            (Some("2.1.284"), StartMode::Auto),
+            (Some("2.1.285"), StartMode::Asks),
+            (Some("2.1.325"), StartMode::Asks),
+            (Some("2.1.326"), StartMode::Auto),
+            (Some("2.2.0"), StartMode::Auto),
+            (Some("3.0.300"), StartMode::Auto),
+            (Some("2.1"), StartMode::Asks),
+            (Some("2.1.358-beta"), StartMode::Asks),
+            (None, StartMode::Asks),
+        ] {
+            assert_eq!(files.mode_of(ran), Some(is), "{ran:?}");
+        }
+        files.says("account/settings.json", r#"{"disableAutoMode":"disable"}"#);
+        assert_eq!(files.mode(), Some(StartMode::Asks), "turned off");
+        files.says("account/settings.json", r#"{"defaultMode":"auto"}"#);
+        assert_eq!(files.mode_of(None), Some(StartMode::Auto), "named");
     }
 
     #[test]

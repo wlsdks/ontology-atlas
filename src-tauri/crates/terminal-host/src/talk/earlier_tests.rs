@@ -271,3 +271,27 @@ fn a_word_of_another_conversation_in_the_file_is_left_out() {
     std::fs::write(planted.file(), format!("{before}\n{other}")).unwrap();
     assert_eq!(shown(&planted.read()), ["person: one", "agent: first"]);
 }
+
+#[test]
+fn the_version_that_wrote_last_is_told() {
+    let mut planted = Planted::new();
+    planted.asks("p1", "one");
+    let of_an_older = planted.lines[0].replace("2.1.358", "2.1.282");
+    planted.lines.insert(0, of_an_older);
+    let without_one = json!({ "type": "summary", "summary": "one" }).to_string();
+    let cut_off = r#"{"type":"user","version":"2.1."#.to_owned();
+    planted.lines.extend([without_one, cut_off]);
+    planted.write();
+    let session = SessionName::read(SESSION).unwrap();
+    let file = planted.file();
+    let of = EarlierTalk {
+        program: &ClaudeCode,
+        file: &file,
+        session: &session,
+        folder: Path::new("/work"),
+        atlas_server: "",
+    };
+    assert_eq!(of.ran_last().as_deref(), Some("2.1.358"));
+    std::fs::write(&file, "{}").unwrap();
+    assert_eq!(of.ran_last(), None);
+}
