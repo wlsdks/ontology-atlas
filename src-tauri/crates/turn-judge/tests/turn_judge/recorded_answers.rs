@@ -162,6 +162,7 @@ fn every_request_answers_what_the_page_answered() {
             listed: &[],
             arguments: &given,
             atlas_server: text("server"),
+            hand_server: None,
         };
         let facts = JudgeFacts {
             organization_fits: Known::Yes(text("fits")),

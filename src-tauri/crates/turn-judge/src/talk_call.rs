@@ -2,7 +2,7 @@
 //! that program: this only lets Atlas's own tools go where they stay in the opened folders, and holds a
 //! message, or the whole conversation, to what the person limited it to.
 
-use crate::hosted::atlas_tool;
+use crate::hosted::server_tool;
 use crate::opened_folders::OpenedFolders;
 use crate::reads_stay_inside;
 use crate::tool_table::{Arguments, ToolRule, Unasked, rule_of};
@@ -97,7 +97,7 @@ pub fn tools_open_in_a_talk() -> impl Iterator<Item = &'static str> {
 
 impl TalkCall<'_> {
     fn of_atlas(&self) -> Option<&str> {
-        atlas_tool(self.tool, self.atlas_server?)
+        server_tool(self.tool, self.atlas_server?)
     }
 
     /// As far as its name tells, a tool of Atlas's server among them.
