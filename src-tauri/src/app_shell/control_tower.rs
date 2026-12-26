@@ -59,6 +59,10 @@ impl Surroundings for Sources {
         (self.lists)(&self.data_folder)
     }
 
+    fn lies_at(&self, folder: &Path) -> Option<PathBuf> {
+        ::confined_files::verbatim::canonicalize(folder).ok()
+    }
+
     fn chosen(&self) -> Vec<PathBuf> {
         (self.chosen)()
     }

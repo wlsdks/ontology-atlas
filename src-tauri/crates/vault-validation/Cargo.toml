@@ -10,6 +10,14 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "vault"
+stands_on = [
+  "build-depth",
+  "confined-files",
+  "hardened-git",
+  "meaning-findings",
+  "source-scan",
+  "vault-document",
+]
 
 [lib]
 doctest = false

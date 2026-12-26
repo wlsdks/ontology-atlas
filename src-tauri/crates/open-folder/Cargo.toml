@@ -10,6 +10,17 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "vault"
+# The folder Rust holds keeps its graph, the names its searches read, its projects' source paths and which
+# organization documents are drawn by the rules the app and the MCP server share, so neither has a copy.
+stands_on = [
+  "confined-files",
+  "name-match",
+  "ontology-graph",
+  "organization-documents",
+  "project-source",
+  "rayon",
+  "vault-document",
+]
 
 [lib]
 doctest = false

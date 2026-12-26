@@ -10,6 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "agent-setup"
+stands_on = []
 
 [lib]
 doctest = false

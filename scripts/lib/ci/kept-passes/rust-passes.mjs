@@ -209,7 +209,7 @@ export function rustContext(step, {
       ...(step.kind === 'rust-clippy-windows' ? [WINDOWS_LINT_SCRIPT] : []),
     ], { root, checkEscapes: false });
     if (!scripts.bounded) return null;
-    const manifests = snapshot.paths.filter((path) => path.startsWith(`${CRATES}/`) && /\/(?:Cargo|clippy)\.toml$/.test(path));
+    const manifests = snapshot.paths.filter((path) => path.startsWith(`${CRATES}/`) && /\/(?:Cargo|\.?clippy)\.toml$/.test(path));
     const names = Object.keys(env).filter((name) => ENVIRONMENT.test(name) && !PLACE_ONLY.has(name)).sort();
     const shared = [
       `kind\0${step.kind}\0${step.flags}`, `prepare\0${prepare.join('\0')}`, `tools\0${versions}`,
