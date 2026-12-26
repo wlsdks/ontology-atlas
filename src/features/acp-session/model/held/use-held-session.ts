@@ -13,6 +13,9 @@ import { createHeldSession, type HeldSessionOptions } from './held-session';
 /** What a screen may ask of a conversation the app holds: the person's own chat, with no rule of the screen over its writes. */
 export type UseHeldSessionOptions = Omit<UseAcpSessionOptions, 'autoDecide' | 'onToolSettled' | 'readMoreServers' | 'fixId' | 'rememberChoices' | 'undoableTurns'>;
 
+/** What a session of the page's own gives, and when the open turn began: a page that was loaded meanwhile cannot tell. */
+type Held = Omit<ReturnType<typeof useAcpSession>, 'cancel'> & { turnStartedAt?: number | null };
+
 /** Either way to hold a conversation. */
 export type UseSession = (options: UseAcpSessionOptions) => ReturnType<typeof useHeldSession>;
 
@@ -20,7 +23,7 @@ export type UseSession = (options: UseAcpSessionOptions) => ReturnType<typeof us
  * One conversation with an agent, held by the app and only drawn here. It returns what `useAcpSession`
  * does, so a panel takes either.
  */
-export function useHeldSession(options: UseHeldSessionOptions): Omit<ReturnType<typeof useAcpSession>, 'cancel'> {
+export function useHeldSession(options: UseHeldSessionOptions): Held {
   const { runtimeId, vaultRoot, putAway = false, leftAtRest = false } = options;
   const wishes: HeldSessionOptions = {
     runtimeId, vaultRoot, putAway,

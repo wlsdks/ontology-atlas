@@ -344,6 +344,7 @@ impl App {
 
     pub fn ends_by_itself(&mut self) {
         let (_, listener) = self.speaks.take().unwrap();
+        listener.has_ended.store(true, Ordering::Release);
         let ended = FromProgram::Ended(ProgramEnd::ByItself);
         assert!(block_on(listener.lines.tell(ended)).is_ok());
     }
@@ -448,13 +449,18 @@ impl App {
         file
     }
 
-    /// The names of those a page that was just loaded could take back.
-    pub fn listed(&self) -> Vec<Value> {
+    /// What a page that was just loaded is told of those it could take back.
+    pub fn held(&self) -> Vec<Value> {
         let Dispatched::Answered(told) = self.acts.ask("agent_conversations", &json!({})) else {
             panic!("it reads a map in memory")
         };
-        let told: Vec<Value> = serde_json::from_str(&told.into_string()).unwrap();
-        told.iter().map(|one| one["conversation"].clone()).collect()
+        serde_json::from_str(&told.into_string()).unwrap()
+    }
+
+    /// Their names.
+    pub fn listed(&self) -> Vec<Value> {
+        let held = self.held();
+        held.iter().map(|one| one["conversation"].clone()).collect()
     }
 
     /// What a page that opens the conversation now is told.

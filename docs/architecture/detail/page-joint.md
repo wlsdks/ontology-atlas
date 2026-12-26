@@ -760,7 +760,9 @@ renders no control whose action is a new request id.
 conversation or the run that asked. Once a page is loaded and knows its folder, whatever screen it opens
 on, the client asks the query `agent_conversations`: what this window held of that folder before the reload,
 one conversation of each program, is taken back through its stream, with its open cards, as a chat put away.
-So Running and *Needs you* have it before anyone opens the map. The others of the window are ended, for no
+So Running and *Needs you* have it before anyone opens the map. Until its first word is heard it holds its
+folder, so no other chat ends it unseen. The answer says how long an open turn has gone on, which the new page
+cannot know. The others of the window are ended, for no
 screen would show them. The page writes no request id, offer or card
 to `localStorage`, `sessionStorage` or IndexedDB.
 

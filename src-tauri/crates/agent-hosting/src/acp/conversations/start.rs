@@ -204,7 +204,7 @@ fn speak(
         }
     }
     // Before the conversation says so itself, or a second start would find none.
-    locked(&conversation.known).standing = Standing::Starting;
+    locked(&conversation.known).stand(Standing::Starting);
     drop(taken);
     // Before the conversation is told: its first line goes to this program.
     conversation.program.set(running.clone());
@@ -234,6 +234,7 @@ fn speak(
             }
         }),
         was_asked: running.was_asked,
+        has_ended: running.has_ended,
     });
     Ok(())
 }

@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use confined_files::fault_points::{Fault, FaultRun};
 use serde_json::{Value, json};
@@ -260,6 +260,35 @@ fn no_agent_starts_while_the_one_before_it_is_being_ended() {
     assert_eq!(started(), 2);
 }
 
+/// [R-LIFE-8] An End that was offered for the agent before asks again, and reaches the one that runs.
+#[test]
+fn an_end_offered_before_a_start_ends_the_new_agent_only_once_it_is_offered_again() {
+    let mut app = App::new("end-waits-for-a-start");
+    let talk = app.opens(&app.start_asked());
+    let beside = app.opens(&app.start_asked());
+    let _speaks_beside = app.speaks.take();
+    let end = json!({ "conversation": talk, "keeps": "nothing", "how": "asked" });
+    let offered = app.acts.offer("agent_end", &end).unwrap();
+    app.programs.reads_nothing.store(true, Ordering::Relaxed);
+    app.told("agent_prompt", &asked_for(&talk, "Go.")).unwrap();
+    app.stands(&talk, Standing::NoProgram);
+    app.programs.reads_nothing.store(false, Ordering::Relaxed);
+    let mut again = app.start_asked();
+    again["conversation"] = json!(talk);
+    app.opens(&again);
+    locked(&app.programs.ended).clear();
+
+    let press = json!({ "act": "agent_end", "id": offered["id"] });
+    let ends = app.acts.pressed(&press).unwrap();
+    assert_eq!(ends[0]["failure"]["code"], "target-changed");
+    assert!(locked(&app.programs.ended).is_empty());
+    app.act("agent_end", &end).unwrap();
+    let mut ended = locked(&app.programs.ended).clone();
+    ended.dedup();
+    assert_eq!(ended, ["program-3"], "another agent was ended");
+    assert_eq!(app.listed(), [json!(beside)]);
+}
+
 #[test]
 fn no_agent_starts_beside_one_that_took_no_line_and_could_not_be_ended() {
     let mut app = App::new("cannot-be-ended");
@@ -439,6 +468,42 @@ fn no_more_agents_start_than_may_run_and_one_that_ended_makes_room() {
     app.act("agent_end", &end).unwrap();
     app.opens(&asked);
     drop(places);
+}
+
+#[test]
+fn an_agent_that_went_on_and_ended_later_makes_room() {
+    let mut app = App::new("ended-later");
+    let talk = app.opens(&app.start_asked());
+    let places = |app: &App| {
+        let places = (0..MOST_AGENTS).map_while(|_| app.conversations.take_a_place());
+        places.collect::<Vec<_>>().len()
+    };
+    app.programs.does_not_listen.store(true, Ordering::Relaxed);
+    let end = json!({ "conversation": talk, "keeps": "nothing", "how": "asked" });
+    let (_, told) = app.told("agent_end", &end).unwrap();
+    assert_eq!(told["kind"], "unknown");
+    assert_eq!(places(&app), MOST_AGENTS - 1, "[Q16] it runs still");
+    app.ends_by_itself();
+    app.stands(&talk, Standing::NoProgram);
+    assert_eq!(places(&app), MOST_AGENTS, "[Q16] it has a place for ever");
+}
+
+#[test]
+fn a_page_that_was_loaded_again_is_told_how_long_the_turn_has_gone_on() {
+    let mut app = App::new("goes-on-for");
+    let talk = app.opens(&app.start_asked());
+    let works_for = |app: &App| app.held()[0]["worksForMs"].clone();
+    assert_eq!(works_for(&app), Value::Null, "no turn is open");
+    app.asks(&talk, "Improve the note.").unwrap();
+    app.prompted();
+    let held = app.conversations.get(&talk).unwrap();
+    until("a turn is open", || locked(&held.known).open_turn.is_some());
+    let long_ago = Instant::now().checked_sub(Duration::from_secs(20)).unwrap();
+    locked(&held.known).open_turn.as_mut().unwrap().began = long_ago;
+    app.wants(7, "Write", &std::env::temp_dir().join("outside.md"));
+    app.card(&talk);
+    let told = works_for(&app).as_u64().unwrap();
+    assert!(told >= 20_000, "a card began the turn anew: {told}");
 }
 
 /// [R-LIFE-8] The person's End asks. By force it ends only what was asked, still runs, and is ended again.

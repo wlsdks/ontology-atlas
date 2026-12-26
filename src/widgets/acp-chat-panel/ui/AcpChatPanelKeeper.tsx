@@ -78,6 +78,7 @@ export function AcpChatPanelKeeper() {
                   leftAtRest={leftAtRest(panel)}
                   onWorkEnded={sayWorkEnded}
                   onAgentUpChange={keptPanels.agentReporter(panel.key)}
+                  onAttached={panel.isAttaching ? keptPanels.attachedReporter(panel.key) : undefined}
                   onTurnStarted={keptPanels.turnReporter(panel.key)}
                   onBusyChange={keptPanels.busyReporter(panel.key)}
                   onOpeningRequestSent={keptPanels.sentReporter(panel.key)}

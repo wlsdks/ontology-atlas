@@ -310,7 +310,10 @@ What went without a card because not every write asks has no level to stay in. T
 (`applied-unasked`), with what was judged, and the page keeps the work record of a write to the map and marks it
 there, as it does for one a person allowed. Between a reload and the moment the new page hears the
 conversation no page could, so a write that would go without a card waits on one (`has_a_page` in
-`conversations/held.rs`).
+`conversations/held.rs`). A record can still be lost: where the page is loaded again after the write was let go and
+before it heard so, and where it fell so far behind that it is given a snapshot. The row that stays names only what
+was written, neither the arguments nor the request, so no record is made from it; one made anew would also stand
+beside an earlier one, for its origin names the page. Only a record that Rust writes as it lets the write go closes this.
 
 **Stopping never queues.** `agent_turn_stop`, a cue, and `agent_end` do not wait in the conversation's inbox
 behind the agent's output; [processes.md](processes.md), section 4, owns the rule. A cancelled turn

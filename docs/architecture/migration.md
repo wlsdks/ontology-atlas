@@ -1785,3 +1785,6 @@ pass the door (S10).
     has its record and its mark on the map (turn-engine.md 2.4).
   - After a reload an agent worked on with no screen until its chat was opened. The page looks back once as it opens and keeps
     it as a chat put away, and no write goes without a card while no page hears the conversation (detail/page-joint.md 9).
+  - A second review of the repairs found that Stop pressed during such a start left the chat in an error, that a chat taken back
+    could be ended before the page had heard of it, and that an agent that ended late kept its place. Each is repaired with a
+    test that failed before; that a record can still be lost is written in turn-engine.md 2.4.

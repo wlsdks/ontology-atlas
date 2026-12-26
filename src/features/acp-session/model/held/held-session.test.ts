@@ -45,6 +45,8 @@ class App {
   listens = true;
   /** Nobody can tell that it ended, even when it was ended at once. */
   runsOn = false;
+  /** A start came between the offer of an end and its press, and gave the conversation another agent. */
+  startsBeforeTheEnd = false;
   prompts: string[] = [];
   answers: RequestAnswerInput[] = [];
   stopped: number[] = [];
@@ -84,6 +86,10 @@ class App {
         offer: ({ conversation, keeps, how }) => ((ending = [conversation, keeps]), (way = how), { shown: null }),
         press: () => {
           this.ways.push(way);
+          if (this.startsBeforeTheEnd) {
+            this.startsBeforeTheEnd = false;
+            return [refusedWith('target-changed')];
+          }
           if (this.runsOn || (way === 'asked' && !this.listens)) return [{ kind: 'unknown' }];
           this.ended.push(ending);
           this.phase({ kind: 'at-rest' });
@@ -600,6 +606,17 @@ describe('a conversation the app holds', () => {
     app.opens();
     expect(session.read()).toMatchObject({ status: 'ready', error: null, events: [{ kind: 'user', text: 'Go.' }] });
     expect(app.started[2]).toMatchObject({ conversation: 'talk-1' });
+  });
+
+  it('ends the agent that a start gave the chat while Stop waited, and starts again when asked', async () => {
+    const session = await opened();
+    app.startsBeforeTheEnd = true;
+    await session.stop();
+    expect(app.ways).toEqual(['asked', 'asked']);
+    expect(app.ended).toEqual([['talk-1', 'nothing']]);
+    expect(session.read()).toMatchObject({ status: 'idle', error: null });
+    await session.start();
+    expect(app.started).toHaveLength(2);
   });
 
   it('says at once that a stopped agent did not end', async () => {

@@ -197,12 +197,12 @@ export const rail = (page: Page) => page.getByTestId("app-nav-rail");
 /** Opens the folder, presses Write wiki pages in the Library and waits for the agent to receive it. */
 export async function startWritingTurn(
   page: Page,
-  options: { locale?: string; writeMode?: "ask" | "auto" } = {},
+  options: { locale?: string; writeMode?: "ask" | "auto"; leftRunning?: boolean } = {},
 ): Promise<LibraryWorkHarness> {
   await seedFirstRunSeen(page);
   await tapBridge(page);
   const harness = await installLibraryWorkHarness(page, {
-    files: TURN_FILES, writeMode: options.writeMode ?? "ask",
+    files: TURN_FILES, writeMode: options.writeMode ?? "ask", leftRunning: options.leftRunning,
     ...(options.writeMode === "auto" ? { askBeforeEveryWrite: false, placed: "in-vault" } : {}),
   });
   await openFolderFromFirstRun(page, options.locale ?? "en");
