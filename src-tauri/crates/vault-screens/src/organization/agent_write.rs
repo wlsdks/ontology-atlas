@@ -96,7 +96,7 @@ mod tests {
     const PERSON: &str = "---\ntype: role\ntitle: Mina\nsummary: S.\nclaims: []\n---\n\n## Summary\n\n## Open questions\n\n## My reading\n\nShe decides.\n";
 
     struct Folder {
-        outside: tempfile::TempDir,
+        _outside: tempfile::TempDir,
         root: PathBuf,
         _scope: EnforcedScope,
     }
@@ -112,7 +112,7 @@ mod tests {
             std::fs::write(root.join("organization/roles/mina.md"), PERSON).unwrap();
             let scope = EnforcedScope::granting(std::slice::from_ref(&root));
             Self {
-                outside,
+                _outside: outside,
                 root,
                 _scope: scope,
             }
@@ -139,13 +139,13 @@ mod tests {
         let changed = PERSON.replace("She decides.", "He decides.");
         std::os::unix::fs::symlink(
             folder.root.join("organization"),
-            folder.outside.path().join("a"),
+            folder.root.parent().unwrap().join("a"),
         )
         .unwrap();
         let mut ways = vec![
             folder.root.join("organization/roles/mina.md"),
             folder.root.join("notes/../organization/roles/mina.md"),
-            folder.outside.path().join("a/roles/mina.md"),
+            folder.root.parent().unwrap().join("a/roles/mina.md"),
         ];
         // A disk that takes both spellings for one file.
         ways.extend(
