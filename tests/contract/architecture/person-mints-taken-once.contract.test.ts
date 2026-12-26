@@ -16,6 +16,12 @@ type Mint = keyof typeof TAKES_IT;
 const MINTS = Object.keys(TAKES_IT) as Mint[];
 const DEFINES_IT = ['crates/act-door/src/caller.rs', 'crates/act-door/src/lib.rs'];
 
+/**
+ * On the page a caller is made as a call of the window arrives. The panel's `answer` is a function of
+ * the app, so who may name what holds it is a list too: the root, which hands it to the panel.
+ */
+const NAMES_THE_PANEL = ['src/transports/panel.rs', 'src/lib.rs'];
+
 /** What is wrong with who names or takes a mint in `files`. */
 function offences(files: ReadonlyMap<string, string>): string[] {
   const found: string[] = [];
@@ -30,6 +36,11 @@ function offences(files: ReadonlyMap<string, string>): string[] {
       else if (!DEFINES_IT.includes(file) || takenHere > 0) found.push(`${file} names ${mint}`);
     }
     if (taken !== 1) found.push(`${TAKES_IT[mint]} takes ${mint} ${taken} times`);
+  }
+  for (const [file, source] of files) {
+    if (!NAMES_THE_PANEL.includes(file) && /\bPanelTransport\b|\btransports::panel\b/.test(withoutComments(source))) {
+      found.push(`${file} can answer as the person`);
+    }
   }
   return found.sort();
 }
@@ -51,6 +62,13 @@ describe('the mints that make the person\'s caller', () => {
     ['the other transport', mint, TAKES_IT[mint === 'PageMint' ? 'PanelMint' : 'PageMint'], `${files.get(TAKES_IT[mint === 'PageMint' ? 'PanelMint' : 'PageMint'])}\nuse act_door::${mint};`],
   ] as const))('refuses %s that takes %s', (_, mint, file, source) => {
     expect(offences(new Map([...files, [file, source]]))).toContain(`${file} names ${mint}`);
+  });
+
+  it.each([
+    ['names it', 'use crate::transports::panel::PanelTransport;'],
+    ['takes its module', 'use crate::transports::panel as answers;'],
+  ])('refuses a file beside the root that %s', (_, source) => {
+    expect(offences(new Map([...files, ['src/app_shell/notices.rs', source]]))).toEqual(['src/app_shell/notices.rs can answer as the person']);
   });
 
   it.each(MINTS)('refuses a transport that takes %s a second time, or never', (mint) => {
