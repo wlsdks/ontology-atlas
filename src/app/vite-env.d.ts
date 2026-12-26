@@ -9,8 +9,6 @@ interface ImportMetaEnv {
   readonly ATLAS_PUBLIC_RELEASE_VERSION?: string;
   /** Comma-separated absolute paths of a vault to open first, for the maintainer's own build. */
   readonly ATLAS_PUBLIC_DOGFOOD_VAULT_PATHS?: string;
-  /** `on` where Atlas stays in the menu bar once its window is closed; no release sets it yet. */
-  readonly ATLAS_PUBLIC_STAYS_AFTER_CLOSING?: string;
   /** The website's search-console verification codes, set by the deploy workflow. */
   readonly ATLAS_PUBLIC_GOOGLE_SITE_VERIFICATION?: string;
   readonly ATLAS_PUBLIC_BING_SITE_VERIFICATION?: string;

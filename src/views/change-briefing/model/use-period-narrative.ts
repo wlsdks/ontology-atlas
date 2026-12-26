@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
+import { holdPage } from '@/shared/lib/desktop-shell/closed-window';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { analyseSourceBriefing, sourceModelCapacity, type SourceModelCapacity } from '@/shared/lib/llm-connection/source-briefing';
 import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
@@ -11,7 +12,7 @@ import { executePeriod, executionCoverage, freshExecution, type PeriodExecution,
 const activeJobs = new Map<string, { controller: AbortController; done: Promise<void>; memoryKey: string }>();
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-const notify = () => listeners.forEach(listener => listener());
+const notify = () => { holdPage('period-summary', activeJobs.size > 0); listeners.forEach(listener => listener()); };
 
 export interface StoredPeriodRun {
   id: string; epoch: string; key: string; period: string; head: string; capacity: SourceModelCapacity;

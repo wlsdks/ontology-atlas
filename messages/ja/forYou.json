@@ -27,7 +27,7 @@
   "groupAnswered": "答えた質問",
   "groupCheck": "確認する質問",
   "groupHarness": "Claude Codeのメモリの提案",
-  "groupAgeAll": "すべて{age}前のチェックから",
+  "groupAgeAll": "すべて{age}前に初めて提案",
   "groupAgeStopped": "停止から",
   "ago": "{age}前",
   "stoppedFor": "停止から{age}",

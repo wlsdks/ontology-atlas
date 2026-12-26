@@ -3,6 +3,8 @@ export type { AcpMapIntent } from '@/features/acp-session';
 export { CHAT_OPENED_WIKI } from './ui/chat-markdown/ChatLink';
 export type { AcpChatPanelProps, AcpOntologyRelationPreview, AcpSessionTold, AnswerFold, WriteCheck } from './ui/chat-panel/chat-panel-props';
 export { AcpChatPanelKeeper } from './ui/AcpChatPanelKeeper';
+export { LeftBehindChats } from './ui/LeftBehindChats';
+export { mapConversationKey } from './model/map-conversation';
 export { useIsHeldBack } from './ui/KeptPanelSeat';
 export { LeftCommands } from './ui/LeftCommands';
 export { useScreenWords } from './model/folder-busy';

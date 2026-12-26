@@ -50,6 +50,7 @@ vi.mock('../desk', async () => {
       grid: () => ({ rowHeight: 18, rows: 46, cursorRow: held.cursorRow, lastRow: 45 }),
       onGrid: () => () => undefined,
       onEnter: (listener: () => void) => { held.heard.push(listener); return () => void held.heard.splice(held.heard.indexOf(listener), 1); },
+      status: () => ({ hasEnded: false }), onStatus: () => undefined,
       onMovedAlone: (_rows: () => number, listener: () => void) => { held.moves.push(listener); return () => void held.moves.splice(held.moves.indexOf(listener), 1); },
     };
   };

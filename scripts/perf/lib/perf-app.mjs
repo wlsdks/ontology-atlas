@@ -71,14 +71,16 @@ export function runsOutOfSight() {
   return readFileSync(join(ROOT, 'src-tauri', 'src', 'app_shell', 'webview_verify.rs'), 'utf8').includes(`"${OUT_OF_SIGHT_ENV}"`);
 }
 
+const hasRustEdits = () => spawnSync('git', ['status', '--porcelain', '--', 'src-tauri'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim() !== '';
+
 /** The built bundle and its executable, built when missing, stale, or `rebuild`. */
 export function ensurePerfApp({ reportDir, rebuild = false }) {
   const perfBuildStamp = ensurePerfBuild();
   const source = probeSource(reportDir);
   const probe = createHash('sha256').update(source).update(JSON.stringify(tauriConfig())).digest('hex').slice(0, 12);
-  const want = { commit: perfBuildStamp.commit, dirty: perfBuildStamp.dirty, reportDir, probe };
+  const want = { commit: perfBuildStamp.commit, dirty: perfBuildStamp.dirty || hasRustEdits(), reportDir, probe };
   const have = existsSync(STAMP) ? JSON.parse(readFileSync(STAMP, 'utf8')) : null;
-  if (rebuild || !existsSync(BUNDLE) || !have || have.commit !== want.commit || have.reportDir !== reportDir || have.probe !== probe || want.dirty) {
+  if (rebuild || !existsSync(BUNDLE) || !have || have.commit !== want.commit || have.reportDir !== reportDir || have.probe !== probe || have.dirty || want.dirty) {
     const pages = injectProbe(source);
     console.log(`[perf-app] probe added to ${pages} pages`);
     // Tauri embeds frontendDist in the executable; removing it forces the relink that re-embeds.

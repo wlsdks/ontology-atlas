@@ -48,7 +48,7 @@ vi.mock('./desk', async () => {
     continueTask: async () => ({ is: 'refused', why: { is: 'folderGone' } }),
     takeOff: async () => ({ is: 'refused', why: { is: 'lineStays', reason: 'read-only' } }),
   });
-  return { workDesk: createWorkDesk({ link, open: (id) => ({ library: { cols: 1, rows: 1 }, focus: () => focusOf.get(id)?.(), close: vi.fn(), onEnter: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box' }) };
+  return { workDesk: createWorkDesk({ link, open: (id) => ({ library: { cols: 1, rows: 1 }, focus: () => focusOf.get(id)?.(), close: vi.fn(), onEnter: vi.fn(), status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box' }) };
 });
 
 afterEach(() => {

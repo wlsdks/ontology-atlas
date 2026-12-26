@@ -25,7 +25,7 @@ export interface TurnWishes {
 
 /** What a turn is of, as it stands when it is asked. */
 interface TurnsIn {
-  held: { conversation: string; present: ConversationShown | null; rows: RowsReader } | null;
+  held: { conversation: string; present: ConversationShown | null; rows: RowsReader; turnBeganAt: number | null } | null;
   /** Of the page's hold on the conversation: a step begun under an earlier one is late. */
   generation: number;
   isStarting: boolean;
@@ -100,7 +100,7 @@ export function createTurns(now: () => TurnsIn, tell: TurnsTell) {
     const asked = rows().findLast(({ body }) => body.kind === 'person');
     const request = asked?.body.kind === 'person' ? asked.body.request.text : '';
     const start = {
-      runtimeId, vaultRoot, sessionId, startedAt: new Date().toISOString(),
+      runtimeId, vaultRoot, sessionId, startedAt: new Date((past === null ? held?.turnBeganAt : null) ?? Date.now()).toISOString(),
       userEventId: before?.start.userEventId ?? (asked && held ? held.rows.nameOf(asked.id) : ''),
       text: before?.start.text ?? request,
     };

@@ -102,8 +102,10 @@ S31 and S33 to S35 come before S06, and S36 and S37 after S10 (section 3, "The a
 features"). S06 stands alone; S07 and S08 are refused until a number reopens them (their entries), and
 S09 does not wait for them. S22 and S23 wait for a person who would use
 a bot, named with what they do today; the structure is complete without them.
-S42 to S48 bring the conversations of every other screen to the engine, and S18 waits for them. S42 comes first,
-S43 beside S44, S45 beside S48, then S46 and S47.
+S49 to S51 come first of what is left of the engine: one fold for every kind of agent, used by the chat of a task and
+then by the protocol's chats. S42 to S48 then bring the conversations of every other screen to that fold: S42 first,
+S43 beside S44, S45 beside S48, then S46 and S47. S52 moves the map's chat onto the person's own program, and S18 waits
+for all of them.
 S38 to S41 cut the app crate into its own crates and run beside every other track; each needs the one before it.
 
 The three middle tracks can run in parallel after S04, by different people or agents, with the
@@ -126,7 +128,7 @@ a slice moves it here.
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S16, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
 | built in part | S17 | S17: R-EVT-9, R-TURN-14, R-TURN-15, I6 |
-| not started | S42, S43, S44, S45, S46, S47, S48, S18 | |
+| not started | S49 (S49a, S49b), S50, S51, S42, S43, S44, S45, S46, S47, S48, S52, S18 | S49: R-TURN-16, R-TURN-17, R-TURN-18 |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
 | dropped | S13, S24, S32 | |
@@ -590,10 +592,45 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | On Linux, Windows | Linux: `SO_PEERPIDFD` on 6.5 and later, else `SO_PEERCRED` with the start time. Windows: not offered until the pipe's peer check and job membership exist; the conversation's header says "This agent cannot use Atlas's tools on Windows yet" |
 | Size | M |
 
+| | **S49. One fold for every kind of agent, first in Work** |
+|---|---|
+| Does | the foundation crate `agent-talk`, the fold `Talk` in `turn-engine` and the terminal runner in `terminal-host` (turn-engine.md 2.2). **S49a:** a task's conversation is read and its questions are answered in the panel. **S49b:** the panel sends, stops and switches to the terminal. These are slice 2 of [the task as a conversation](../specs/2026-12-25-the-task-as-a-conversation.md) |
+| Needs | slice 1 of that spec (built) |
+| Fails today | a program that Atlas only watches has no conversation: given to the engine as it is, its second message is refused and an unanswered Stop ends the person's own program |
+| Also | hooks have a way in of their own: `ask_door.rs` hears 16 at once and takes a thread for each, against Q17. A lost hook, removed one at a time from every script, gives no false claim |
+| Walk | a task: read, answer, refuse with a reason, answer in the terminal first, send, send while it works, Stop, switch and back; leave and come back; with the stand-in, never a signed-in program |
+| Rollback | Terminal is the only view of a task, by a switch |
+| Deletes | the way `started-work` keeps a waiting question beside the fold |
+| On Linux, Windows | Linux the same; Windows has no terminal of a task |
+| Size | L |
+
+| | **S50. A task's conversation comes back** |
+|---|---|
+| Does | on Continue the runner reads the program's own conversation file and says `Before`, which replaces what was heard; pictures |
+| Needs | S49 |
+| Fails today | a continued task begins with no earlier talk |
+| Walk | end a task and continue it; a file cut short, one in a form that is not known |
+| Rollback | the panel begins with the line `earlier` |
+| Deletes | nothing |
+| On Linux, Windows | as S49 |
+| Size | M |
+
+| | **S51. The protocol's chats go through the fold** |
+|---|---|
+| Does | today's `Conversation` becomes the protocol runner; the turn, the cards and the judge move above the seam |
+| Needs | S49 |
+| Fails today | files of `turn-engine` that name `agent_protocol`: 29 of 38, target 0 outside the runners |
+| Also | all 53 recordings give the same rows, cards and standing when attached at each of 2,054 places |
+| Walk | the list of S16 |
+| Rollback | the switch `conversations-in-app`, or a revert |
+| Deletes | the second fold |
+| On Linux, Windows | the same on all three |
+| Size | L |
+
 | | **S42. A conversation comes back to its own seat** |
 |---|---|
-| Does | a start names its seat, which is the panel's `keepKey`, and a page that loaded again takes back only a conversation of that seat. The panels of For you, Unknowns, Project and Teach's job talk, which have no rule of their own, move to the engine |
-| Needs | S16 switched on |
+| Does | the fold holds its seat: a start names it, which is the panel's `keepKey`, and a page that loaded again takes back only a conversation of that seat. The panels of For you, Unknowns, Project and Teach's job talk, which have no rule of their own, move to the engine |
+| Needs | S16 switched on, S51 |
 | Fails today | two conversations of one program and one vault: the second seat that starts gets the first's (`held/conversation-calls.ts`) |
 | Walk | the map's chat at work, a reload on Unknowns, back to the map; a job talk left and opened again |
 | Rollback | the switch `conversations-in-app`, or a revert |
@@ -603,7 +640,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S43. A screen's rule is data the judge reads** |
 |---|---|
-| Does | `turn-judge` holds `ScreenRule`, one case for each screen that has a rule and one file for each case, which answers: leaves it to the rest, asks, refuses, or allows. The page names a case for a turn and never composes one; a fix's case is set by the app and refused from a page. It is asked after Atlas's own check of documents and before every general rule, reads included. First cases: the organization, the deliverables, a fix |
+| Does | `turn-judge` holds `ScreenRule`, one case for each screen that has a rule and one file for each case, which answers: leaves it to the rest, asks, refuses, or allows. The page names a case for a turn and never composes one; a fix's case is set by the app and refused from a page. The rule reads `Wanted` of `agent-talk`, so it holds for every runner. It is asked after Atlas's own check of documents and before every general rule, reads included. First cases: the organization, the deliverables, a fix |
 | Needs | S42 |
 | Fails today | a deliverables turn that writes `deliverables/notes.md` or `wiki/x.md` is refused with no page running |
 | Walk | read the sources, find a measure, draft a deliverable and rewrite one; leave for Organization in the middle of a draft |
@@ -658,7 +695,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S48. What the engine's page side borrows moves out** |
 |---|---|
-| Does | files move and nothing else changes: the words of the cards, the types of a conversation and the notice of an adapter leave the folders S18 deletes |
+| Does | files move and nothing else changes: the words of the cards, the types of a conversation, which become those of `agent-talk`, and the notice of an adapter leave the folders S18 deletes |
 | Needs | S43 |
 | Fails today | a contract test: `held/` and `index.ts` of `src/features/acp-session` import nothing S18 deletes |
 | Walk | none |
@@ -667,11 +704,22 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | On Linux, Windows | the same on all three |
 | Size | S |
 
+| | **S52. The map's chat runs the person's own program** |
+|---|---|
+| Does | the panel beside the map opens the person's Claude Code in a terminal of Atlas, with Atlas's tool server, and draws the fold. A write to the map is reviewed, asked and undone as today. Then Claude's adapter for the protocol leaves |
+| Needs | S50, S43, S46; slice 4 of the spec, which has its own spec first |
+| Fails today | the chat runs on an adapter built on Anthropic's Agent SDK (record `3ba5f983`) |
+| Walk | the list of S16, with the stand-in |
+| Rollback | the adapter stays until the walk has passed |
+| Deletes | Claude's adapter and its download |
+| On Linux, Windows | Windows keeps the adapter until it has a terminal |
+| Size | L |
+
 | | **S18. The page client is deleted** |
 |---|---|
 | Does | removes S16's switch, the page's protocol client and its permission rules; the hook shrinks to "open the stream, send acts" |
 | Owns | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop`, `acp_fix_agent_start` and `agent_request_verdict` |
-| Needs | S42 to S48, and two releases with S16's switch on by default and no fallback used, counted from the one that carries S47 |
+| Needs | S42 to S52, and two releases with S16's switch on by default and no fallback used, counted from the one that carries S47 |
 | Fails today | ratchet R6 reads 0; no page file names the protocol's method names |
 | Rollback | revert, within the release |
 | Deletes | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop`, `acp_fix_agent_start` and `agent_request_verdict` |
@@ -958,6 +1006,10 @@ pass the door (S10).
 
 ## Revisions
 
+- 2026-12-26: S49 to S52 are planned and come before S42. The seam between a conversation and its runner was built twice and
+  measured (decision `0dfee3d5`). Of a task with 9 true rows, the terminal posing as a program of the protocol
+  showed 4 and the fold 9; with one hook lost, 5 of 17 runs claimed something false, against none. turn-engine.md 2.2 had said
+  that a `Runner` trait was there; it was not.
 - 2026-12-26: S42 to S48 are planned. S18 deletes a client that nine kinds of panel still use, and named folders the
   cards still read.
   - One road goes away with them: today a round's rule that answers with a text allows a request before the judge and
@@ -1776,3 +1828,15 @@ pass the door (S10).
   speaks with it.
   - Remove and Reconnect stand above both, as they end conversations and then delete. The lead weighed a port that the root fills
     and refused it: it would have had one real implementation, and a forgotten line of the root would have failed only at the press.
+- 2026-12-26: a review of the engine before S16's switch found four faults, each repaired with a test that failed before.
+  - A file of allows that nobody can read ended every new agent and left the conversation at rest, which a screen reads as "start
+    one": 131 starts in 3 s. It is an error now (turn-engine.md 2.3).
+  - "No program" was read as "its end is known". A start waits now until the program before is seen gone, and is refused where it is not
+    (detail/lifecycle.md 7).
+  - The page kept a work record only of a write whose card a person answered. One that applied without a card is told to it now, and
+    has its record and its mark on the map (turn-engine.md 2.4).
+  - After a reload an agent worked on with no screen until its chat was opened. The page looks back once as it opens and keeps
+    it as a chat put away, and no write goes without a card while no page hears the conversation (detail/page-joint.md 9).
+  - A second review of the repairs found that Stop pressed during such a start left the chat in an error, that a chat taken back
+    could be ended before the page had heard of it, and that an agent that ended late kept its place. Each is repaired with a
+    test that failed before; that a record can still be lost is written in turn-engine.md 2.4.

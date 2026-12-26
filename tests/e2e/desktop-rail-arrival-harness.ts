@@ -1667,7 +1667,7 @@ export async function installDesktopRailRuntime(
   );
   await pickedFolderOpens(page);
   await serveProjectSource(page, options.goneCodeFolders);
-  await fakeOperations(page, { agent_programs_in_app: () => ({ programs: [] }) });
+  await fakeOperations(page, { agent_programs_in_app: () => ({ programs: [] }), agent_conversations: () => [] });
 }
 
 interface ProposedDocument {

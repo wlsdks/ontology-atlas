@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod tests;
 
+use crate::app_shell::closed_window::Kept;
+
 /// The languages of the app, in the order in which each phrase gives its words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Language {
@@ -128,6 +130,18 @@ pub(super) enum Phrase<'a> {
     SpokenQuiet,
     /// Under the item, the first time the window closes.
     Stays,
+    /// Under the item, as Atlas has itself opened at login by the first work of an agent.
+    OpensWithMac,
+    /// Under the item, each time the window closes on something that runs or waits.
+    GoesOn(Kept),
+}
+
+/// What is said under the item as the window closes, or nothing.
+pub(super) fn at_closing(is_first: bool, kept: Kept, language: Language) -> Option<String> {
+    let goes_on = (kept != Kept::default()).then(|| Phrase::GoesOn(kept).say(language));
+    let stays = is_first.then(|| Phrase::Stays.say(language));
+    let said: Vec<String> = goes_on.into_iter().chain(stays).collect();
+    (!said.is_empty()).then(|| said.join("\n\n"))
 }
 
 impl Phrase<'_> {
@@ -400,6 +414,13 @@ impl Phrase<'_> {
                 "ウィンドウを閉じてもAtlasはここに残り、確認待ちをお知らせします。終了するにはこのメニューから選んでください。設定 › 一般で変更できます。",
                 "关闭窗口后，Atlas 会留在这里，并在有会话等你决定时告诉你。要退出，请使用此菜单；也可以在 设置 › 通用 中更改。",
             ]),
+            Self::OpensWithMac => same([
+                "Atlas now opens here when you log in to this Mac, with no window, so you see when an agent needs you. Turn it off in Settings › General.",
+                "이제 Mac을 켜고 로그인하면 Atlas가 창 없이 여기에 열려서, 에이전트가 기다리면 알려 줘요. 설정 › 일반에서 끌 수 있어요.",
+                "これからはMacにログインすると、Atlasがウィンドウなしでここに開き、エージェントの確認待ちをお知らせします。設定 › 一般でオフにできます。",
+                "以后登录这台 Mac 时，Atlas 会在这里打开，不显示窗口，并在智能体等你决定时告诉你。可在 设置 › 通用 中关闭。",
+            ]),
+            Self::GoesOn(kept) => goes_on(kept),
             Self::SpokenQuiet => same([
                 "no session needs you",
                 "내 차례인 세션 없음",
@@ -408,6 +429,66 @@ impl Phrase<'_> {
             ]),
         }
     }
+}
+
+fn goes_on(kept: Kept) -> [String; 4] {
+    let Kept {
+        terminals, chats, ..
+    } = kept;
+    let keep = of(terminals + chats, "keeps", "keep");
+    [
+        said(
+            kept,
+            format!("{terminals} {}", of(terminals, "terminal", "terminals")),
+            format!("{chats} {}", of(chats, "chat", "chats")),
+            |a, b| format!("{a} and {b}"),
+            |all| format!("{all} {keep} running."),
+            "Text you did not save or send waits here until you quit.",
+        ),
+        said(
+            kept,
+            format!("터미널 {terminals}개"),
+            format!("대화 {chats}개"),
+            |a, b| format!("{a}와 {b}"),
+            |all| format!("{all}가 계속 돌고 있어요."),
+            "저장하거나 보내지 않은 글은 종료할 때까지 남아 있어요.",
+        ),
+        said(
+            kept,
+            format!("ターミナル{terminals}個"),
+            format!("会話{chats}件"),
+            |a, b| format!("{a}と{b}"),
+            |all| format!("{all}が動き続けています。"),
+            "保存も送信もしていない文章は、終了するまで残ります。",
+        ),
+        said(
+            kept,
+            format!("{terminals} 个终端"),
+            format!("{chats} 个对话"),
+            |a, b| format!("{a}和 {b}"),
+            |all| format!("{all}仍在运行。"),
+            "未保存或未发送的文字会保留到你退出为止。",
+        ),
+    ]
+}
+
+fn said(
+    kept: Kept,
+    terminals: String,
+    chats: String,
+    both: impl Fn(&str, &str) -> String,
+    runs: impl Fn(&str) -> String,
+    waits: &str,
+) -> String {
+    let running = match (kept.terminals, kept.chats) {
+        (0, 0) => None,
+        (_, 0) => Some(runs(&terminals)),
+        (0, _) => Some(runs(&chats)),
+        _ => Some(runs(&both(&terminals, &chats))),
+    };
+    let waits = kept.words.then(|| waits.to_string());
+    let lines: Vec<String> = running.into_iter().chain(waits).collect();
+    lines.join("\n")
 }
 
 fn same(words: [&str; 4]) -> [String; 4] {

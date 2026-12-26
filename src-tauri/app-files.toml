@@ -494,6 +494,25 @@ cap = "empty: that it is there says it all"
 newer_case = "a_newer_told_file_is_kept_as_it_is"
 
 [[file]]
+place = "app-data"
+path = "opens-with-the-mac-decided"
+owner = "ontology_atlas::app_shell::closed_window"
+written_by = ["is_first_time"]
+kind = "record"
+cap = "empty: that it is there says it all"
+newer_case = "a_newer_decided_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
+path = "closed-window.json"
+owner = "ontology_atlas::app_shell::closed_window::kept_choices"
+written_by = ["keep"]
+kind = "record"
+format = 1
+cap = "one, two answers of yes or no"
+newer_case = "a_newer_closed_window_file_is_kept_as_it_is"
+
+[[file]]
 place = "vault"
 path = ".gitignore"
 owner = "confined_files::vault_sidecar"

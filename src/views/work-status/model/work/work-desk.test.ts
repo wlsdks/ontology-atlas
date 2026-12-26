@@ -12,10 +12,13 @@ const endedClaude: TaskTerminal = { ...claude, agent: { is: 'ended', status: 0 }
 function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}) {
   const listed = { tasks };
   const link = scriptedStartedWork({ list: vi.fn(async () => ({ is: 'done' as const, value: listed.tasks })), ...calls });
-  const opened = new Map<string, { focus: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn>; library: { cols: number; rows: number }; enter: () => void }>();
+  const opened = new Map<string, { focus: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn>; library: { cols: number; rows: number }; enter: () => void; finish: () => void }>();
   const open = vi.fn((id: string) => {
     const heard: (() => void)[] = [];
-    const terminal = { focus: vi.fn(), close: vi.fn(), library: { cols: 90, rows: 29 }, onEnter: (listener: () => void) => heard.push(listener), enter: () => heard.forEach((listener) => listener()) };
+    const told: (() => void)[] = [];
+    let hasEnded = false;
+    const terminal = { focus: vi.fn(), close: vi.fn(), library: { cols: 90, rows: 29 }, onEnter: (listener: () => void) => heard.push(listener), enter: () => heard.forEach((listener) => listener()),
+      status: () => ({ hasEnded }), onStatus: (listener: () => void) => told.push(listener), finish: () => { hasEnded = true; told.forEach((listener) => listener()); } };
     opened.set(id, terminal);
     return terminal;
   });
@@ -29,6 +32,15 @@ function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}) {
 }
 
 describe('the desk', () => {
+  it('asks for the list as a program ends, with nobody looking, so what still runs is counted right', async () => {
+    const { desk, opened, listed } = deskOver([{ ...startedTask, terminals: [shell] }]);
+    await desk.refresh();
+    expect(endsWithAtlas(desk.read()).terminals).toBe(1);
+    listed.tasks = [{ ...startedTask, terminals: [{ ...shell, isRunning: false }] }];
+    opened.get('s1')!.finish();
+    await vi.waitFor(() => expect(endsWithAtlas(desk.read()).terminals).toBe(0));
+  });
+
   it('opens every listed terminal once, shown or not, and closes one that is gone', async () => {
     const { desk, open, opened, listed } = deskOver([{ ...startedTask, terminals: [claude, shell] }]);
     await desk.refresh();

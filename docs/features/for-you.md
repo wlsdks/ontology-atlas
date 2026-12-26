@@ -44,9 +44,10 @@ Needs input), and the waiting count stays on its tile.
   each titled by its kind with one fact under it, a number with its noun).
   Rows wrap rather than truncate. A right-aligned age column draws a
   week-old row strongest and a row under a day faintest; a stopped agent is
-  always the strongest, under a "Stopped" label on its group's line. When
-  every proposal came from a check on one day, the group's line says that age
-  once and the rows carry none. Questions carry no age; the group draws three
+  always the strongest, under a "Stopped" label on its group's line. A
+  proposal's age counts from the check that first made it, not the latest
+  one. When every proposal reads the same age, the group's line says once how
+  long ago they were first proposed and the rows carry none. Questions carry no age; the group draws three
   of them, then forty more at each press. With no agent stopped and Claude
   Code sessions working, the queue's foot says how many work.
 - Move with J and K, Up and Down, or a click. The selected row opens into a grey sheet that fills

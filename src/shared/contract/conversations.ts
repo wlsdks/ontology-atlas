@@ -20,7 +20,7 @@ export interface ConversationsActs {
   /** Sends an agent a request, which opens a turn. */
   agent_prompt: { kind: 'act'; input: AgentPromptInput; shown: null; did: PromptSent; code: 'prompt-blank' | 'prompt-conversation-gone' | 'prompt-not-open' | 'prompt-stopped' | 'prompt-turn-open' };
   /** Starts the program of an agent and opens a conversation with it in a vault. */
-  agent_start: { kind: 'act'; input: AgentStartInput; shown: AgentStartShown; did: null; code: 'agent-already-runs' | 'agent-another-conversation' | 'agent-conversation-gone' | 'agent-meta-unreadable' | 'agent-no-app' | 'agent-program-failed' | 'agent-too-many' | 'agent-vault-not-granted' };
+  agent_start: { kind: 'act'; input: AgentStartInput; shown: AgentStartShown; did: null; code: 'agent-already-runs' | 'agent-another-conversation' | 'agent-conversation-gone' | 'agent-meta-unreadable' | 'agent-no-app' | 'agent-program-failed' | 'agent-still-runs' | 'agent-too-many' | 'agent-vault-not-granted' };
   /** Answers what an agent asks before a tool call. */
   request_answer: { kind: 'act'; input: RequestAnswerInput; shown: null; did: null; code: 'request-conversation-gone' | 'request-judged-again' | 'request-not-offered' | 'request-not-open' | 'request-not-undoable' };
 }
@@ -181,7 +181,7 @@ allowing: Array<OptionId>,
  */
 toldTool: ToldTool | null, subject: Subject, does: CallDoes, because: AskBecause, };
 
-export type Change = { "kind": "session", session: SessionId, } | { "kind": "phase", phase: Phase, } | { "kind": "last-turn", outcome: TurnOutcome, } | { "kind": "row", change: RowChange, } | { "kind": "large-answer", call: ToolCallId, output: Json, } | { "kind": "card-opened", card: Card, } | { "kind": "card-closed", card: AskId, how: Closing, } | { "kind": "plan", plan: PlanProgress | null, } | { "kind": "commands", commands: Array<Command>, } | { "kind": "offers", offers: Offers, } | { "kind": "model", model: ModelId | null, } | { "kind": "mode", mode: ModeId | null, } | { "kind": "usage", usage: Usage, } | { "kind": "waits-for", waitsFor: WaitsFor, } | { "kind": "past", past: Past, };
+export type Change = { "kind": "session", session: SessionId, } | { "kind": "phase", phase: Phase, } | { "kind": "last-turn", outcome: TurnOutcome, } | { "kind": "row", change: RowChange, } | { "kind": "large-answer", call: ToolCallId, output: Json, } | { "kind": "card-opened", card: Card, } | { "kind": "applied-unasked", question: Card, } | { "kind": "card-closed", card: AskId, how: Closing, } | { "kind": "plan", plan: PlanProgress | null, } | { "kind": "commands", commands: Array<Command>, } | { "kind": "offers", offers: Offers, } | { "kind": "model", model: ModelId | null, } | { "kind": "mode", mode: ModeId | null, } | { "kind": "usage", usage: Usage, } | { "kind": "waits-for", waitsFor: WaitsFor, } | { "kind": "past", past: Past, };
 
 export type ChoiceAsked = { "kind": "model", model: string, } | { "kind": "mode", mode: string, };
 
@@ -213,7 +213,11 @@ vaultPath: string,
 /**
  * The fix it works on.
  */
-fix: string | null, stands: ConversationStands, };
+fix: string | null, stands: ConversationStands,
+/**
+ * How long its open turn has gone on, the waits for the person among it.
+ */
+worksForMs: Millis | null, };
 
 export type ConversationItem = { "kind": "changed", change: Change, } | { "kind": "program", program: ProgramShown, } | { "kind": "not-started", why: string, } | { "kind": "not-written", why: string, } | { "kind": "notice", notice: string, } | { "kind": "beside", line: string, } | { "kind": "remembered", remembered: RememberedShown, } | { "kind": "model-kept", model: ModelId, };
 
@@ -313,6 +317,11 @@ export type LimitUse = {
 usedFraction: Fraction, resetsAt: Moment, };
 
 export type Limits = { fiveHours: LimitUse | null, week: LimitUse | null, };
+
+/**
+ * A duration or an age in milliseconds; its field ends in `Ms`.
+ */
+export type Millis = number;
 
 export type ModeAdvice = "try-again" | "change-the-setting";
 
@@ -479,7 +488,7 @@ export type ToolCallId = string;
 
 export type ToolKind = string;
 
-export type Trouble = { "kind": "refused", error: RpcError, } | { "kind": "timed-out" } | { "kind": "not-written" } | { "kind": "unnamed" } | { "kind": "program-ended" } | { "kind": "mode-not-taken",
+export type Trouble = { "kind": "refused", error: RpcError, } | { "kind": "timed-out" } | { "kind": "not-written" } | { "kind": "unnamed" } | { "kind": "program-ended" } | { "kind": "allows-unknown" } | { "kind": "mode-not-taken",
 /**
  * `None` for a program of which no mode is known to ask.
  */

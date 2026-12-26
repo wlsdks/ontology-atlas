@@ -49,16 +49,16 @@ engine is built on, and the method the protocol runner's move repeats.
   │   │ conversation  │─────────────►│ JUDGE   │───────►│ card (kept as a level │     │
   │   │ state: a fold │◄─────────────│ (pure)  │        │ until answered)       │     │
   │   │ of items      │   verdict    └────▲────┘        └──────────────────────┘     │
-  │   └───────┬───────┘                   │ mandate                                  │
-  │           │ Runner trait                                                         │
-  │   ┌───────▼────────┐        ┌────────────────┐                                   │
-  │   │ protocol runner│        │ API runner     │                                   │
-  │   └───────┬────────┘        └───────┬────────┘                                   │
-  └───────────┼─────────────────────────┼────────────────────────────────────────────┘
-              │ AgentLink (port)        │ Outbound (port)        observations ──► agent-facts
-       holder, later a keeper     the one logged send
-              │                         │
-        agent program              model provider
+  │   └───▲───────┬───┘                   │ mandate                                  │
+  └───────┼───────┼──────────────────────────────────────────────────────────────────┘
+     Said │       │ Order       the words of `agent-talk`; no wire above this line ──► agent-facts
+     ┌────┴───────▼───┬─────────────────────────┬───────────────────────┐
+     │ protocol runner│ terminal runner         │ API runner            │
+     └────────┬───────┴─────────┬───────────────┴───────────┬───────────┘
+              │ AgentLink (port)│ hooks in, a paste out     │ Outbound (port)
+       holder, later a keeper   the person's own terminal   the one logged send
+              │                 │                           │
+        agent program     unmodified Claude Code      model provider
 ```
 
 ### 2.1 One actor per conversation
@@ -75,12 +75,42 @@ It publishes two things. A **stream**, `conversation { id }`, for whoever draws 
 the state of an Atlas conversation without reading any file. The engine is the strongest source the
 resolver has.
 
-### 2.2 Two runners behind one trait
+### 2.2 Three runners under one fold
 
 | Runner | Speaks to | Through | Today |
 |---|---|---|---|
 | protocol runner | an agent program, in the agent protocol (JSON-RPC lines) | the `AgentLink` port: send a line, receive lines, the agent's process key. Implemented first by the holder in the app process, later by a keeper ([processes.md](processes.md)) | the page's `acp-client.ts` and its folders |
+| terminal runner | the person's own, unmodified Claude Code in Atlas's terminal | in: the hooks that this run's settings file names, one line each. Out: the answer of a hook that waits, or a pasted message and Enter. Atlas watches this program and does not drive it: the person can type there too | `terminal-host/src/ask_door.rs` and `started-work/src/asks.rs` answer its questions; nothing reads its words yet |
 | API runner | a model provider | the `Outbound` port, the one logged send. There is no agent process, so the runner makes the model's tool calls itself, through the in-process turn transport ([acts.md](acts.md), section 6): the same dispatcher, caller and mandate as a tool server's call on the turn socket | `vault-agent/src/llm/agent_turn/rounds.rs`, already Rust |
+
+**What is there on 2026-12-26, and what is decided.** The engine has one runner, and the seam is not cut: its only
+trait is `Host`, and 29 of its 38 shipped source files name `agent_protocol`. Decision `0dfee3d5` cuts it below what is drawn
+in most engines: a runner owns *how its program is driven* (opening, modes, sessions, retries), and the conversation is
+one fold, `Talk`, of what runners say. Both sides speak `agent-talk`, a foundation crate that stands on nothing.
+S49 to S52 of [migration.md](migration.md) build it.
+
+- **R-TURN-16. A runner says what is so now, of a thing with a name; the fold names no wire.** There is no word for
+  "append" or "next": a part of a message is said by its place, a call by what it is now. So a word said twice, late or
+  out of order changes nothing that is known better.
+- **R-TURN-17. What was not heard is shown as not heard, never as nothing happened.** Whoever says a turn ended must
+  say what it knows of the last words (`LastWords`), and whether a call may run on (`RunsOn`). The compiler asks for both.
+- **R-TURN-18. The line of a leave is on the disk before the leave reaches the agent.** The order that carries an answer
+  takes the proof (`Noted`) that only the writer of the act log makes. A full disk lets nothing go; a refusal needs no line.
+- **The right to answer is a value without a copy** (`RightToAnswer`). The first answer takes it, whether it came from the
+  panel, the menu bar or the terminal; the second is told that nothing waits.
+- **What a runner can do is data** (`Can`): whether a second message waits, whether an unanswered Stop ends the program
+  (never the person's own), who else may answer, how fine the words come, who holds the mode. No screen asks which
+  program it is.
+
+| What | Who holds the truth | When two disagree |
+|---|---|---|
+| what was said | the program's own conversation file | the file replaces what was heard |
+| what is open, waiting or working | the fold, in memory | the page only draws it |
+| what was allowed, and what came of it | the act log | a leave with no outcome reads as unknown |
+
+It is a Rust type and no versioned protocol: runner and fold are one program and ship together. A written
+schema comes when a runner outlives the app (S20) or ships apart. There is no broker, no event store and no retry of a
+message: one process has nobody to broker for, Claude Code's own file is already the log, and a second send may run twice.
 
 A new kind of agent is a new runner or, far more often, a new adapter for the protocol runner
 ([ai-extension.md](ai-extension.md), section 2.5). The runner knows the wire; it knows no rule and
@@ -287,7 +317,8 @@ that the person gave the same agent in a terminal, counts the same, and so does 
 brings: Rust looks as the setting goes on and before each request (`acp/session/kept_allows.rs`; the page asks
 `agent_kept_allow`). Only a file that is not there, or is empty, allows nothing. One that cannot be read, or no
 answer from Rust, counts as an allow: the program begins anew once, and if that settles nothing the request is
-given back unsent with the reason. The mode is set back at once and not after that look. A Claude that began
+given back unsent with the reason. A conversation in the app is broken by it then (`allows-unknown`), never at
+rest: a screen that wants an agent starts one for a conversation at rest, and would do so without end. The mode is set back at once and not after that look. A Claude that began
 before the setting always counts, whatever the files say: it was told nothing, so a hook or an agent file of
 the repository could let it write. One new start for each time the setting goes on is the price.
 
@@ -303,7 +334,16 @@ same state, and both answer through the same act, `request_answer`, whose verify
 the request is still open and that the hash of what was shown matches ([acts.md](acts.md),
 section 4). **R-TURN-9. A card is a level owned by whoever asked, answered through `request_answer`; whichever
 answer arrives first wins, and the second gets `request-not-open`.** A page that was loaded again asks
-`agent_conversations` and takes back the one it held, with its open card.
+`agent_conversations` as it opens, on any screen, and takes back the one it held, with its open card.
+
+What went without a card because not every write asks has no level to stay in. The engine tells it once
+(`applied-unasked`), with what was judged, and the page keeps the work record of a write to the map and marks it
+there, as it does for one a person allowed. Between a reload and the moment the new page hears the
+conversation no page could, so a write that would go without a card waits on one (`has_a_page` in
+`conversations/held.rs`). A record can still be lost: where the page is loaded again after the write was let go and
+before it heard so, and where it fell so far behind that it is given a snapshot. The row that stays names only what
+was written, neither the arguments nor the request, so no record is made from it; one made anew would also stand
+beside an earlier one, for its origin names the page. Only a record that Rust writes as it lets the write go closes this.
 
 **Stopping never queues.** `agent_turn_stop`, a cue, and `agent_end` do not wait in the conversation's inbox
 behind the agent's output; [processes.md](processes.md), section 4, owns the rule. A cancelled turn

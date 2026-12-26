@@ -35,5 +35,10 @@
   "closing": {
     "stay": "留在菜单栏",
     "quit": "退出 Atlas"
-  }
+  },
+  "opensWithMacLabel": "登录 Mac 时打开",
+  "opensWithMacCaption": "不显示窗口，在菜单栏中打开，并在有会话等你决定时告诉你。安排的事在你打开一次窗口后才会运行。",
+  "opensWithMacTurnedOff": "已在系统设置中关闭。按「开」即可前往该设置。",
+  "opensWithMacRefused": "macOS 未能更改。请查看 系统设置 › 通用 › 登录项。",
+  "opensWithMacKeywords": "登录 启动 自动 菜单栏　login startup launch menu bar"
 }

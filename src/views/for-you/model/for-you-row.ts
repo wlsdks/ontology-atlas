@@ -221,16 +221,15 @@ export function forYouHead(all: ForYouGroups, nowMs: number, isAnswered: (row: F
   };
 }
 
-/**
- * The start a group's rows share when two or more began on one calendar day (`dayOf` names the
- * day in the page's time zone), so the group says the age once; `null` when any row differs.
- */
-export function sharedSince(rows: readonly ForYouRow[], dayOf: (ms: number) => string): number | null {
+/** The age two or more rows all read, so their group says it once; `null` when any differs. */
+export function sharedAge(rows: readonly ForYouRow[], ageOf: (since: number) => string): string | null {
   if (rows.length < 2) return null;
-  const starts = rows.map(forYouWaitingSince);
-  if (starts.some((since) => since === null)) return null;
-  const days = new Set((starts as number[]).map(dayOf));
-  return days.size === 1 ? Math.min(...(starts as number[])) : null;
+  const ages = new Set(rows.map((row) => {
+    const since = forYouWaitingSince(row);
+    return since === null ? null : ageOf(since);
+  }));
+  const [age = null] = ages;
+  return ages.size === 1 ? age : null;
 }
 
 const MINUTE_MS = 60_000;
