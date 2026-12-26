@@ -74,16 +74,16 @@ test.describe('the vault switcher', () => {
       await installDesktopRailRuntime(page);
       await mountDesktopVault(page);
       await openSwitcher(page);
+      // Looked at from inside the page: a slow machine can end the exit before an answer from outside it.
+      await page.evaluate(() => {
+        const seen = window as unknown as { __frameAfterEscape: Promise<boolean> };
+        seen.__frameAfterEscape = new Promise((resolve) => {
+          document.addEventListener('keydown', () => requestAnimationFrame(() =>
+            resolve(document.querySelector('[data-testid="vault-switch-popover"]') !== null)), { once: true, capture: true });
+        });
+      });
       await page.keyboard.press('Escape');
-      // The exit is a window, not a single frame.
-      const present = await page.evaluate(
-        () =>
-          new Promise<boolean>((resolve) => {
-            requestAnimationFrame(() =>
-              resolve(document.querySelector('[data-testid="vault-switch-popover"]') !== null),
-            );
-          }),
-      );
+      const present = await page.evaluate(() => (window as unknown as { __frameAfterEscape: Promise<boolean> }).__frameAfterEscape);
       expect(present, 'the popover hard-cut out on Escape').toBe(true);
       await expect(page.getByTestId('vault-switch-popover')).toHaveCount(0);
       await expect(page.getByTestId('vault-switch-chip')).toBeFocused();
