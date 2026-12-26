@@ -216,13 +216,20 @@ const withDependency = (id) => (text) => afterLast(text, /^[\w-]+ = \{ path = "c
 /** What an operation's crate stands on, by the rule `family_boundary.rs` holds. */
 const DOOR = 'act-door';
 
+const LINTS = 'src-tauri/crates/source-rules/tests';
+/** The lint file of a service crate, as `clippy_for` of `family_boundary.rs` puts it together. */
+function serviceLints(read) {
+  const [types, methods] = read(`${LINTS}/family_clippy.toml`).split(']\n\ndisallowed-methods');
+  return `${types}${read(`${LINTS}/service_clippy_types_extra.toml`)}]\n\ndisallowed-methods${methods.replace(/\]\n$/, '')}${read(`${LINTS}/service_clippy_extra.toml`)}]\n`;
+}
+
 const firstOfCrate = (belongsTo) => (root, at) => {
   const first = firstOfAny(root, at, registeredByCrate(at));
   const template = templateOf(root, at, belongsTo);
   const folder = `src-tauri/crates/${at.id}`;
   first.creates.push(
     { path: `${folder}/Cargo.toml`, text: template('Cargo.toml.txt') },
-    { path: `${folder}/clippy.toml`, text: inRoot(root)('src-tauri/crates/source-rules/tests/family_clippy.toml') },
+    { path: `${folder}/clippy.toml`, text: serviceLints(inRoot(root)) },
     { path: `${at.folder}/lib.rs`, text: template('lib.rs') },
   );
   const member = `  "crates/${at.id}",`;
