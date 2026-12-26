@@ -212,7 +212,7 @@
     "spotlightEmptyTooltip": "最近の変更はありません。文書を編集するとここに表示されます",
     "spotlightLabel": "最近",
     "switchToMyDataLabel": "オントロジーフォルダを開く",
-    "switchToMyDataTooltip": "オントロジーフォルダを開く：その概念がマップに表示されます（⌘O）",
+    "switchToMyDataTooltip": "オントロジーフォルダを開く：その概念がマップに表示されます（{commandKey}O）",
     "close": "閉じる",
     "shortcutsTooltip": "キーボードショートカット (?)",
     "documentsLabel": "文書で見る",

@@ -212,7 +212,7 @@
     "spotlightEmptyTooltip": "Nothing changed recently. Edit a document and it shows here",
     "spotlightLabel": "Recent",
     "switchToMyDataLabel": "Open ontology folder",
-    "switchToMyDataTooltip": "Open ontology folder: the map shows its concepts (⌘O)",
+    "switchToMyDataTooltip": "Open ontology folder: the map shows its concepts ({commandKey}O)",
     "close": "Close",
     "shortcutsTooltip": "Keyboard shortcuts (?)",
     "documentsLabel": "Documents",
