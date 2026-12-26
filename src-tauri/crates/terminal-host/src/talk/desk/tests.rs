@@ -571,3 +571,52 @@ fn as_many_silent_connections_as_are_heard_at_once_leave_soon() {
     let took = began.elapsed();
     assert!(took < Duration::from_millis(2_500), "{took:?}");
 }
+
+/// Faults as often as it is told anything.
+struct Faults;
+
+impl HearsTalk for Faults {
+    fn opened(&self, _: &str) {}
+
+    fn hear(&self, _: &str, _: Vec<Heard>, _: Instant) -> Option<Instant> {
+        panic!("planted")
+    }
+
+    fn forgotten(&self, _: &str) {}
+}
+
+#[test]
+fn a_fault_at_one_terminal_leaves_every_other_heard() {
+    let desk = Desk::new();
+    let beside = folder();
+    let of = OfWhat {
+        terminal: "two".into(),
+        work: WorkFolder::of(Path::new("/work")),
+        first_message: None,
+    };
+    let faulty = desk.hooks.open(beside.path(), of, Arc::new(Faults));
+    let faulty = faulty.unwrap();
+    let one = json!({ "hook_event_name": "SessionStart", "source": "startup" });
+    printed(hook_in(beside.path(), &one.to_string()));
+    until("its end", || !beside_is_heard(beside.path()));
+    printed(desk.hook(&words(0, true, "still heard")));
+    until("the words", || desk.text() == "still heard");
+    assert!(desk.hooks.shared.to_do().is_heard);
+    assert_eq!(locked(&faulty.door).waiting.len(), 0);
+}
+
+fn beside_is_heard(folder: &Path) -> bool {
+    UnixStream::connect(folder.join(SOCKET)).is_ok()
+}
+
+#[test]
+fn a_thread_that_ends_by_a_fault_is_started_again_for_the_next_terminal() {
+    let shared = HookDesk::new().unwrap().shared.clone();
+    shared.to_do().is_heard = true;
+    let ended = catch_unwind(AssertUnwindSafe(|| {
+        let _is_heard = IsHeard(&shared);
+        panic!("planted")
+    }));
+    assert!(ended.is_err());
+    assert!(!shared.to_do().is_heard);
+}

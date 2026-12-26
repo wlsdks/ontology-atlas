@@ -12,7 +12,7 @@ declare module '@/shared/lib/atlas-client/call' {
     /** Sends the person's message to the agent of a terminal, as if it was typed there. */
     talk_send: { kind: 'act'; input: TalkSendInput; shown: null; did: TalkSent; code: 'talk-send-agent-asks' | 'talk-send-agent-gone' | 'talk-send-busy' | 'talk-send-empty' | 'talk-send-half-typed' | 'talk-send-just-typed' | 'talk-send-line-not-found' | 'talk-send-menu-stands' | 'talk-send-no-id' | 'talk-send-no-talk' | 'talk-send-not-heard' | 'talk-send-too-long' };
     /** Has the agent of a terminal stop its turn, by one Escape. */
-    talk_stop: { kind: 'act'; input: TalkStopInput; shown: null; did: null; code: 'talk-stop-agent-asks' | 'talk-stop-agent-gone' | 'talk-stop-busy' | 'talk-stop-menu-stands' | 'talk-stop-no-talk' | 'talk-stop-not-working' };
+    talk_stop: { kind: 'act'; input: TalkStopInput; shown: null; did: null; code: 'talk-stop-agent-asks' | 'talk-stop-agent-gone' | 'talk-stop-busy' | 'talk-stop-line-not-found' | 'talk-stop-menu-stands' | 'talk-stop-no-talk' | 'talk-stop-not-working' };
     /** Answers what the agent of a started task asks, once. */
     task_ask_answer: { kind: 'act'; input: TaskAskAnswerInput; shown: null; did: null; code: 'task-ask-answer-does-not-fit' | 'task-ask-leave-not-noted' | 'task-ask-not-waiting' };
   }

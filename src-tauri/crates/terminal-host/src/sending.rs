@@ -26,7 +26,7 @@ impl OwnMessage {
     pub fn new(id: Uuid, text: &str) -> Result<Self, NoMessage> {
         let lines = text.replace("\r\n", "\n").replace('\r', "\n");
         let kept: String = lines.chars().filter(|one| is_carried(*one)).collect();
-        let text = kept.trim();
+        let text = kept.trim_end().trim_start_matches(is_drawn_as_nothing);
         if text.is_empty() {
             return Err(NoMessage::Empty);
         }
@@ -41,6 +41,20 @@ impl OwnMessage {
     pub(crate) fn is_a_command(&self) -> bool {
         self.text.starts_with(['/', '!'])
     }
+
+    /// As it is typed. A file is looked for by a last word that begins with `@`, and Return would take the
+    /// one that is offered: a space ends that word.
+    pub(crate) fn typed(&self) -> String {
+        let mut text = self.text.replace('\n', "\r");
+        if text
+            .split_whitespace()
+            .last()
+            .is_some_and(|word| word.starts_with('@'))
+        {
+            text.push(' ');
+        }
+        text
+    }
 }
 
 /// Claude Code takes the unseen ones out as well, and then may want a second Return.
@@ -51,14 +65,29 @@ const fn is_carried(one: char) -> bool {
 const fn is_unseen(one: char) -> bool {
     matches!(
         one,
-        '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}'
+        '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}'
             | '\u{2060}'..='\u{2069}' | '\u{feff}' | '\u{e0000}'..='\u{e007f}'
     )
 }
 
+/// In front of a message it would hide what the message begins with.
+fn is_drawn_as_nothing(one: char) -> bool {
+    one.is_whitespace()
+        || is_unseen(one)
+        || joins(one)
+        || matches!(
+            one,
+            '\u{34f}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180b}'
+                ..='\u{180f}' | '\u{2800}' | '\u{3164}' | '\u{ffa0}'
+        )
+}
+
+const fn joins(one: char) -> bool {
+    matches!(one, '\u{200c}' | '\u{200d}' | '\u{fe00}'..='\u{fe0f}')
+}
+
 /// `text` as it reads however its lines are broken, so that what is drawn can be held against it.
 pub(crate) fn squeezed(text: &str) -> String {
-    let joins = |one: char| matches!(one, '\u{200c}' | '\u{200d}' | '\u{fe00}'..='\u{fe0f}');
     let kept = text.chars();
     kept.filter(|one| !one.is_whitespace() && !is_unseen(*one) && !joins(*one))
         .collect()
@@ -142,8 +171,31 @@ mod tests {
     }
 
     #[test]
+    fn what_is_not_drawn_is_taken_off_the_front_and_kept_within() {
+        assert_eq!(text("\u{ad}\u{fe0f}\u{2800}see").unwrap(), "see");
+        assert_eq!(text("a\u{200d}b").unwrap(), "a\u{200d}b");
+        assert_eq!(text("\u{3164}\u{180e} "), Err(NoMessage::Empty));
+    }
+
+    #[test]
+    fn a_last_word_that_names_a_file_is_ended_by_a_space() {
+        let typed = |text| OwnMessage::new(Uuid::nil(), text).unwrap().typed();
+        assert_eq!(typed("see @src/app"), "see @src/app ");
+        assert_eq!(typed("one\n@a"), "one\r@a ");
+        assert_eq!(typed("@a is it"), "@a is it");
+        assert_eq!(typed("me@x"), "me@x");
+    }
+
+    #[test]
     fn a_command_is_known_by_its_first_letter_after_what_is_not_drawn() {
-        for command in ["/model", " \u{200b}/model", "\x1b!rm x"] {
+        for command in [
+            "/model",
+            " \u{200b}/model",
+            "\x1b!rm x",
+            "\u{ad}/model",
+            "\u{61c}\u{180e}!rm x",
+            "\u{3164} \u{200d}/model",
+        ] {
             assert!(
                 OwnMessage::new(Uuid::nil(), command)
                     .unwrap()

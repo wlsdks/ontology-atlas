@@ -238,6 +238,7 @@ fn nothing_is_typed_where_a_return_would_choose() {
     for (shows, why) in [
         ("menu", NotTyped::MenuStands),
         ("trust", NotTyped::MenuStands),
+        ("choices", NotTyped::MenuStands),
         ("new look", NotTyped::LineNotFound),
     ] {
         scene.does(shows);
@@ -471,6 +472,35 @@ fn a_stop_goes_to_no_menu_that_the_person_opened() {
     scene.types("/model\r");
     assert_eq!(scene.stop(), Err(NotTyped::MenuStands));
     assert_eq!(scene.keys(), ["entered WORKS", "opened a menu"]);
+}
+
+#[test]
+fn a_stop_goes_nowhere_that_the_line_is_not_seen_and_the_person_s_own_escape_does() {
+    let scene = Scene::working();
+    // What was said before stands under the sign of a menu.
+    scene.does("forgets");
+    for (shows, why) in [
+        ("choices", NotTyped::MenuStands),
+        ("new look", NotTyped::LineNotFound),
+    ] {
+        scene.does(shows);
+        assert_eq!(scene.stop(), Err(why), "{shows}");
+    }
+    assert_eq!(scene.keys(), ["entered WORKS"]);
+    scene.types("\x1b");
+    scene.until("the stop", |talk| talk.stands == TalkStanding::Stopped);
+}
+
+#[test]
+fn a_last_word_that_names_a_file_chooses_none_of_those_that_are_offered() {
+    let scene = Scene::resting();
+    assert_eq!(scene.send("see @src/app"), Ok(Sent::Entered));
+    scene.until_state(Some(SentState::Sent));
+    assert_eq!(scene.keys(), ["entered see @src/app"]);
+    scene.does("offers files always");
+    let entered = scene.send("see it");
+    assert_eq!(entered, Ok(Sent::NotEntered(WhyNotEntered::MenuStands)));
+    assert_eq!(scene.keys(), ["entered see @src/app"]);
 }
 
 /// Prints how long the way from the press to the words said back takes with the stand-in.

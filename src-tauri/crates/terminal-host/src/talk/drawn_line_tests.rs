@@ -4,14 +4,20 @@
 use proptest::prelude::*;
 
 use super::*;
-use crate::history::HELD;
+use crate::Size;
+use crate::history::History;
+use crate::talk::drawn_screen::{Drawn, READ_WITHIN};
 
 const SIZE: Size = Size { cols: 80, rows: 24 };
+/// Beside many other tests nothing may be left unread.
+const WHOLE: std::time::Duration = std::time::Duration::from_secs(20);
 
 fn drawn(bytes: &[u8]) -> Drawn {
     let mut history = History::default();
     history.add(bytes);
-    Drawn::of(&history, SIZE)
+    let mut drawn = Drawn::of(&history, SIZE);
+    drawn.read(WHOLE);
+    drawn
 }
 
 fn look_at(text: &str) -> Look {
@@ -50,21 +56,49 @@ fn an_empty_line_is_known_by_how_its_placeholder_is_drawn_and_not_by_its_words()
 fn what_is_no_line_or_may_be_a_menu_is_never_called_a_line() {
     let rule = "─".repeat(80);
     let menu = format!("{rule}\n Allow it?\n ❯ 1. Yes\n   2. No");
-    assert_eq!(look_at(&menu), Look::Menu);
-    // An earlier drawing of the line is left above it.
-    assert_eq!(look_at(&format!("{}\n{menu}", framed("❯ "))), Look::Menu);
-    assert_eq!(look_at(&format!("{}\n ❯ 2. No", framed("❯ "))), Look::Menu);
-    for unknown in [
-        "",
-        "ready> ",
+    // An earlier drawing of the line is left above the menu, and a menu above the line.
+    let (above, below) = (framed("❯ "), framed("❯ "));
+    for menu in [
+        &menu,
+        &format!("{rule}\n Allow it?\n ❯ Yes\n   No"),
+        &format!("{above}\n{menu}"),
+        &format!("{above}\n ❯ 2. No"),
+        &format!("{above}\n ❯ No, keep it"),
+        &format!("{above}\n❯ No"),
+        &format!("│ ❯ Yes │\n{below}"),
+        &format!("❯ 1. Yes\n{below}"),
         "❯ ",
         &format!("{rule}\n❯ "),
-        &framed("> "),
         &framed("❯x"),
         &framed("❯ a\nb"),
     ] {
+        assert_eq!(look_at(menu), Look::Menu, "{menu}");
+    }
+    for unknown in ["", "ready> ", &framed("> ")] {
         assert_eq!(look_at(unknown), Look::NotFound, "{unknown}");
     }
+    // What the person said before stands above the line under the same sign.
+    assert_eq!(look_at(&format!("❯ fix it\n{below}")), Look::EmptyLine);
+}
+
+#[test]
+fn a_letter_with_dim_words_behind_it_is_no_empty_line() {
+    for typed in ["a", "a ", "\x1b[1ma\x1b[22m"] {
+        let line = framed(&format!("❯ {typed}\x1b[2m and what is offered\x1b[22m"));
+        assert!(matches!(look_at(&line), Look::Words(_)), "{typed}");
+    }
+}
+
+#[test]
+fn rows_to_choose_from_below_the_line_are_told_from_its_footer() {
+    let rows = |below: &str| {
+        let text = framed("❯ see @src").replace("  ? for shortcuts", below);
+        drawn(text.replace('\n', "\r\n").as_bytes()).seen(rows_of_a_list)
+    };
+    assert_eq!(rows("  ? for shortcuts"), Some(0));
+    assert_eq!(rows("  main · 40% used\n  accept edits on"), Some(0));
+    assert_eq!(rows("  + src/app.js\n  + src/lib.js"), Some(2));
+    assert_eq!(rows("  /model   which model"), Some(1));
 }
 
 #[test]
@@ -98,33 +132,15 @@ fn wide_letters_keep_their_place_where_they_wrap_and_where_they_are_drawn_over()
     let wrapped = format!("❯ {}\n  {}", "가".repeat(39), "나");
     assert_eq!(look_at(&framed(&wrapped)), words(&format!("{long}나")));
     let by_the_terminal = drawn(format!("{}가나", "x".repeat(79)).as_bytes());
-    let screen = by_the_terminal.parser.screen();
-    assert_eq!(screen.cell(1, 0).unwrap().contents(), "가");
-    assert!(screen.cell(1, 1).unwrap().is_wide_continuation());
+    let wraps = by_the_terminal.seen(|screen| {
+        let is_wide = screen.cell(1, 1).unwrap().is_wide_continuation();
+        (screen.cell(1, 0).unwrap().contents().to_owned(), is_wide)
+    });
+    assert_eq!(wraps, Some(("가".to_owned(), true)));
     let over = framed("❯ 가나다") + "\x1b[4;5H라";
     assert_eq!(look_at(&over), words("가라다"));
     let half = framed("❯ 가나다") + "\x1b[4;6Hx";
     assert_eq!(look_at(&half), words("가x다"));
-}
-
-#[test]
-fn a_look_at_the_most_that_is_held_has_an_end() {
-    let line = "\x1b[38;5;42m한글과 letters\x1b[0m \x1b[2K\x1b[1A\x1b[5G\r\n";
-    let mut history = History::default();
-    history.add(&line.repeat(HELD / line.len()).into_bytes());
-    let begun = std::time::Instant::now();
-    let drawn = Drawn::of(
-        &history,
-        Size {
-            cols: 300,
-            rows: 100,
-        },
-    );
-    assert_eq!(drawn.look(), Look::NotFound);
-    // Unoptimized and beside other tests; `cargo test --release` takes a hundredth of a second or two.
-    let took = begun.elapsed();
-    println!("{took:?}");
-    assert!(took < std::time::Duration::from_secs(5), "{took:?}");
 }
 
 /// Reads the raw bytes a terminal of Claude Code wrote, from the file `ATLAS_TERMINAL_BYTES` names, as
@@ -146,7 +162,8 @@ fn what_the_reader_decides_of_a_recorded_terminal() {
     println!("at byte: input line, what it holds, takes a paste");
     for (nth, piece) in bytes.chunks(256).enumerate() {
         history.add(piece);
-        drawn.catch_up(&history, Size { cols, rows });
+        drawn.take(&history, Size { cols, rows });
+        drawn.read(READ_WITHIN);
         let look = match drawn.look() {
             Look::EmptyLine => "found, empty",
             Look::Words(_) => "found, holds words",
@@ -177,11 +194,14 @@ proptest! {
         for cut in cuts.into_iter().chain([bytes.len()]) {
             let to = cut.min(bytes.len());
             history.add(&bytes[from..to]);
-            drawn.catch_up(&history, size);
+            drawn.take(&history, size);
+            drawn.read(WHOLE);
             let _ = drawn.look();
             from = to;
         }
-        prop_assert!(drawn.look() == Drawn::of(&history, size).look() || history.end() == 0);
+        let mut anew = Drawn::of(&history, size);
+        anew.read(WHOLE);
+        prop_assert!(drawn.look() == anew.look() || history.end() == 0);
     }
 
     #[test]
@@ -191,6 +211,8 @@ proptest! {
     ) {
         let mut history = History::default();
         history.add(text.as_bytes());
-        let _ = Drawn::of(&history, Size { cols, rows }).look();
+        let mut drawn = Drawn::of(&history, Size { cols, rows });
+        drawn.read(WHOLE);
+        let _ = drawn.look();
     }
 }

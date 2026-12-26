@@ -11,7 +11,9 @@ my ($settings) = map { /^--settings=(.*)/s ? $1 : () } @ARGV;
 open(my $file, "<", $settings) or die;
 my $hooks = decode_json(join "", <$file>)->{hooks};
 my ($line, $shows, $busy, $ghost, $pastes, @queue, @said) = ("", "line", 0, "Try something", 0);
-my ($loses, $deaf, $slow, $cuts, $opens) = ("", 0, 0, 0, 0);
+my ($loses, $deaf, $slow, $cuts, $opens, $offers) = ("", 0, 0, 0, 0, "files");
+# Files are offered for a last word that begins with @, and with "always" for any other as well.
+sub offered { $offers eq "always" || $line =~ /(^|\s)@\S*$/ }
 sub did { open(my $log, ">>:utf8", "$ENV{HOME}/did"); print $log "$_[0]\n"; close $log }
 sub hook {
   my ($name, %fields) = @_;
@@ -27,6 +29,7 @@ sub draw {
   print "$_\r\n" for @said;
   if ($shows eq "trust") { print "─" x 80, "\r\n Do you trust this folder?\r\n\r\n ❯ 1. No, exit\r\n   2. Yes\r\n"; return }
   if ($shows eq "menu") { print "─" x 80, "\r\n Select model\r\n\r\n ❯ 1. Default\r\n   2. Other\r\n\r\n Enter to confirm\r\n"; return }
+  if ($shows eq "choices") { print "─" x 80, "\r\n Go on?\r\n\r\n ❯ Yes\r\n   No, keep it\r\n"; return }
   if ($shows eq "new look") { print "╔", "═" x 70, "╗\r\n║ $line\r\n╚", "═" x 70, "╝\r\n"; return }
   my $cursor = length $line ? "\e[7m \e[27m" : "\e[7mT\e[27m\e[2mry something\e[22m";
   my ($drawn, $col) = ("", 2);
@@ -36,28 +39,31 @@ sub draw {
     $drawn .= $letter; $col += $wide;
   }
   print "─" x 80, "\r\n❯\x{a0}$drawn$cursor\r\n", "─" x 80, "\r\n  \e[2m? for shortcuts\e[22m\r\n";
+  print "  + src/app.js\r\n  + src/lib.js\r\n" if length $line && offered();
 }
 sub enter {
   my $text = $line; $line = "";
   if ($text =~ m{^/model}) { $shows = "menu"; did("opened a menu"); return }
-  $text =~ s/\r/\n/g; did("entered $text"); open(my $mark, ">", "$ENV{HOME}/entered"); push @said, "❯ $text";
+  $text =~ s/\r/\n/g; $text =~ s/\s+$//; did("entered $text"); open(my $mark, ">", "$ENV{HOME}/entered"); push @said, "❯ $text";
   if (!$busy && $text =~ /WORKS/) { $busy = 1 }
   hook("UserPromptSubmit", prompt => $text);
   hook("Stop", last_assistant_message => "", background_tasks => []) unless $busy;
 }
 sub does {
   my ($word) = @_;
-  if ($word =~ /^(line|menu|trust|new look)$/) { $shows = $1; }
+  if ($word =~ /^(line|menu|trust|choices|new look)$/) { $shows = $1; }
   elsif ($word =~ /^loses (.*)/) { $loses = $1 }
   elsif ($word eq "deaf") { $deaf = 1 }
   elsif ($word eq "takes no pastes") { print "\e[?2004l" }
   elsif ($word eq "cuts a paste") { $cuts = 1 }
   elsif ($word eq "opens a menu behind words") { $opens = 1 }
+  elsif ($word eq "offers files always") { $offers = "always" }
   elsif ($word eq "slow") { $slow = 1 }
   elsif ($word eq "asks") { $shows = "menu"; hook("PermissionRequest", tool_name => "Bash", tool_input => { command => "one" }) }
   elsif ($word eq "starts") { $shows = "line"; hook("SessionStart", source => "startup") }
   elsif ($word eq "finishes") { $busy = 0; hook("Stop", last_assistant_message => "", background_tasks => []) }
   elsif ($word eq "clears") { $line = "" }
+  elsif ($word eq "forgets") { @said = () }
   elsif ($word eq "leaves") { exit 0 }
   did($word);
 }
@@ -91,6 +97,7 @@ while (1) {
     elsif ($held =~ s/^\r//) {
       if ($shows ne "line") { did("chose in the $shows"); $shows = "line" }
       elsif ($deaf) { did("a return was lost") }
+      elsif (length $line && offered()) { did("chose a file") }
       elsif (length $line) { enter() }
     }
     elsif ($held =~ s/^\x7f//) { chop $line }
