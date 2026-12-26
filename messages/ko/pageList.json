@@ -5,6 +5,10 @@
   "agents": "에이전트",
   "cases": "사례",
   "waiting": "기다리는 일",
+  "proposals": "제안",
+  "kept": "적용함",
+  "conflicts": "충돌",
+  "experiments": "실험 기록",
   "show": "대화는 그대로 두고 목록 보기",
   "hide": "목록 닫기"
 }

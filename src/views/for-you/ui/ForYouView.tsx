@@ -456,6 +456,8 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
   const list = useFoldedList(true, '[data-row-key]');
   const { showContent } = list;
   const queueId = useId();
+  // The queue's place while the item stands over it; a new visit starts at the top.
+  const [visit] = useState(() => crypto.randomUUID());
   const [shown, setShown] = useState({ stopped: GROUP_PAGE, cutOff: GROUP_PAGE, questions: QUESTIONS_FIRST, kept: QUESTIONS_FIRST, harness: GROUP_PAGE });
   const [selected, setSelected] = useState<{ key: string; index: number } | null>(initialKey);
   // Rows that arrive above the open one in its group never push it out of the queue, and one that holds
@@ -739,7 +741,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
           >
             {/* The queue keeps its width while its column closes over it, so no line rewraps on the way out. */}
             <div className="flex h-full w-[calc(var(--for-you-gutter)_+_var(--for-you-queue))] flex-col @max-fold/page:w-full">
-              <PaneScroll className="flex flex-1 scroll-py-8 flex-col pt-5 pl-[calc(var(--for-you-gutter)_-_0.75rem)] *:flex-none">
+              <PaneScroll scrollKey={`for-you:queue:${visit}`} className="flex flex-1 scroll-py-8 flex-col pt-5 pl-[calc(var(--for-you-gutter)_-_0.75rem)] *:flex-none @max-fold/page:pr-7">
                 {notRead ? <div className="pr-8 pb-7 pl-3">{notRead}</div> : null}
                 {drawn.map((group) => (
                   <QueueGroupSection

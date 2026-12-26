@@ -38,3 +38,25 @@ export async function pastThePage(page: Page): Promise<string[]> {
       .map((element) => `${element.tagName} ${element.getAttribute("data-testid") ?? ""} ${element.textContent?.trim().slice(0, 40)}`);
   });
 }
+
+/** A Harness list that stands first on a narrow page: a press on its row opens it, its button goes back, and room brings both. */
+export async function expectHarnessListFirst(page: Page, content: Locator, row: Locator, button: string): Promise<void> {
+  const list = page.locator("[data-harness-pane=list]");
+  const toggle = page.getByTestId("page-list-button");
+  await expect(content).toBeVisible({ timeout: 30_000 });
+  await expect(toggle).toBeHidden();
+  await narrowPageTo(page, NARROWEST_PAGE);
+  await expect(list).toBeVisible();
+  await expect(content).toBeHidden();
+  await expect(toggle).toHaveText(button);
+  expect(await pastThePage(page)).toEqual([]);
+  await expectPressable(row);
+  await row.click();
+  await expect(content).toBeVisible();
+  await expect(list).toBeHidden();
+  expect(await pastThePage(page)).toEqual([]);
+  await toggle.click();
+  await expect(list).toBeVisible();
+  await giveRoomBack(page);
+  await expect(content).toBeVisible();
+}

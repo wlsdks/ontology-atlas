@@ -13,7 +13,7 @@ import { markOf } from '../agent-actions';
  * dots at the edge. The narrower values hold on a narrower page; all stand on the same text edge as the page's tabs.
  */
 export const COLUMNS =
-  'grid grid-cols-[9.5rem_10.75rem_minmax(0,1fr)_minmax(0,1fr)_1rem] gap-x-6 px-6 @max-[40rem]/page:grid-cols-[8.5rem_7rem_minmax(0,1fr)_minmax(0,1fr)_1rem] @max-[40rem]/page:gap-x-3 @wide/page:grid-cols-[13rem_14.5rem_minmax(0,1fr)_minmax(0,1fr)_1.5rem] @wide/page:gap-x-10';
+  'grid grid-cols-[9.5rem_10.75rem_minmax(0,1fr)_minmax(0,1fr)_1rem] gap-x-6 px-6 @max-[40rem]/page:grid-cols-[9rem_6.5rem_minmax(0,1fr)_minmax(0,1fr)_1rem] @max-[40rem]/page:gap-x-3 @wide/page:grid-cols-[13rem_14.5rem_minmax(0,1fr)_minmax(0,1fr)_1.5rem] @wide/page:gap-x-10';
 /** `dense` is a plate of many accounts, `short` one no row of which has a figure. */
 const ROW_HEIGHT = { tall: 'min-h-22 @wide/page:min-h-26', dense: 'min-h-22', short: 'min-h-16 @wide/page:min-h-18' } as const;
 /** The same height for the line itself, while a sentence stands under it. */
@@ -96,7 +96,7 @@ export function RowSays({ children, press }: { children?: ReactNode; press?: Rea
 export function StateRow({ title, says, press, menu, tall = false, ...data }: { title: ReactNode; says?: ReactNode; press?: ReactNode; menu?: ReactNode; tall?: boolean; [data: `data-${string}`]: string }) {
   return (
     <PlateRow first height={tall ? 'tall' : 'short'} {...data}>
-      <p className="min-w-0 break-keep text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{title}</p>
+      <p className="min-w-0 break-keep @max-fold/page:[overflow-wrap:anywhere] text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{title}</p>
       <RowSays press={press}>{says}</RowSays>
       <div className="justify-self-end">{menu}</div>
     </PlateRow>

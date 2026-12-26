@@ -242,7 +242,7 @@ function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, mark, onSelect }: 
       onClick={onSelect}
       onFocus={onSelect}
       // The open row is the sheet's own surface running left into the queue, so it has no right edge.
-      className={cn('grid items-start gap-x-3 rounded-l-card rounded-r-none py-2.5 pr-8 pl-3', isDocument ? 'grid-cols-[1.25rem_minmax(0,1fr)]' : 'grid-cols-[1.25rem_minmax(0,1fr)_auto]', selected && 'bg-[color:var(--color-elevated)]')}
+      className={cn('grid items-start gap-x-3 rounded-l-card rounded-r-none @max-fold/page:rounded-r-card py-2.5 pr-8 pl-3', isDocument ? 'grid-cols-[1.25rem_minmax(0,1fr)]' : 'grid-cols-[1.25rem_minmax(0,1fr)_auto]', selected && 'bg-[color:var(--color-elevated)]')}
     >
       <span className="mt-px grid size-5 place-items-center"><RowGlyph kind={row.kind} /></span>
       <span className="flex min-w-0 flex-col">

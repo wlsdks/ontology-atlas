@@ -1,8 +1,11 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { declaresAny, heldList, type HarnessExperiments } from '@/features/harness-report';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useFoldedList } from '@/shared/lib/navigation/use-folded-list';
+import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { cn } from '@/shared/lib/cn';
 import { isExternalHttpUrl } from '@/shared/lib/desktop-shell/tauri-external-link';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
@@ -10,7 +13,7 @@ import type { ExperimentRecord, ExperimentRecords, ExperimentText, RecordNotRead
 import { holdFor } from '@/shared/lib/scheduling/delays';
 import { Button, controlClass, EmptyState, InfoHint, RowButton, Select } from '@/shared/ui';
 import { StateDot } from '@/shared/ui/measure';
-import { EXCERPT_ROWS, HarnessFileText, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout, type ContextFile } from '@/widgets/harness-setup';
+import { EXCERPT_ROWS, HARNESS_ROWS, HarnessFileText, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout, type ContextFile } from '@/widgets/harness-setup';
 
 import { recordsTesting, subjectOptions } from '../../lib/experiments-list';
 
@@ -106,6 +109,7 @@ function RecordRow({ record, subject, active, onSelect, t }: { record: Experimen
         hoverSurface="lift"
         aria-current={active ? 'true' : undefined}
         data-testid="harness-experiments-row"
+        data-shows-row=""
         data-file={record.file}
         className="items-start"
         onClick={onSelect}
@@ -335,6 +339,8 @@ function textFailureReason(code: string, th: ReturnType<typeof useTranslations<'
 }
 
 export interface HarnessExperimentsViewProps {
+  /** In the title bar: where the press that brings the list stands on a narrow page. */
+  listSeat: HTMLElement | null;
   /** The open folder's path: the chosen record waits there for the person's return. */
   vaultRoot: string | null;
   experiments: HarnessExperiments;
@@ -352,10 +358,12 @@ export interface HarnessExperimentsViewProps {
  * selected one in the inspector. Atlas reads the files and changes none; numbers and verdicts are
  * shown as written, never summed or judged. A failed read keeps the last list under a line saying so.
  */
-export function HarnessExperimentsView({ vaultRoot, experiments, subject, onSubject, contextFiles, onOpenInContext, onRetry }: HarnessExperimentsViewProps) {
+export function HarnessExperimentsView({ vaultRoot, experiments, subject, onSubject, contextFiles, onOpenInContext, onRetry, listSeat }: HarnessExperimentsViewProps) {
   const t = useTranslations('harnessExperiments');
   const th = useTranslations('harness');
   const format = useFormatter();
+  // The list stands first: what is open here was chosen by the page, not by the person.
+  const folded = useFoldedList(false, HARNESS_ROWS, true);
   const idPrefix = useId();
   const { state, readText } = experiments;
   const held = heldList(state);
@@ -417,8 +425,9 @@ export function HarnessExperimentsView({ vaultRoot, experiments, subject, onSubj
 
   return (
     <section data-testid="harness-experiments" aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
-      <HarnessPanes columns={selected ? 'inspector' : 'single'}>
-        <HarnessListPane className="gap-6" scrollKey={vaultRoot && `${vaultRoot}:experiments`}>
+      {listSeat && selected ? createPortal(<PageListButton list={folded} controls={`${idPrefix}-list`} name="experiments" count={filtered.length} />, listSeat) : null}
+      <HarnessPanes columns={selected ? 'inspector' : 'single'} list={folded}>
+        <HarnessListPane id={`${idPrefix}-list`} className="gap-6" scrollKey={vaultRoot && `${vaultRoot}:experiments`}>
           <div className="flex flex-col gap-4">
             <header className="flex flex-col gap-1.5">
               <h2 id={titleId} data-testid="harness-experiments-title" className={TITLE}>

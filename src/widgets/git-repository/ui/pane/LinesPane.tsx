@@ -127,7 +127,14 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ti
     jump,
     focusHeading: (path) => {
       jump(path);
-      intent.focus(() => paneRef.current?.querySelector<HTMLElement>(`[data-pane-file="${CSS.escape(path)}"] [data-file-heading]`), { preventScroll: true });
+      intent.focus(() => {
+        const pane = paneRef.current;
+        const heading = pane?.querySelector<HTMLElement>(`[data-pane-file="${CSS.escape(path)}"] [data-file-heading]`);
+        if (!pane || !heading) return null;
+        // Drawn before the pane has scrolled to it, a heading is taken out again and the focus with it.
+        const [view, at] = [pane.getBoundingClientRect(), heading.getBoundingClientRect().top];
+        return at >= view.top && at <= view.bottom ? heading : null;
+      }, { preventScroll: true });
     },
     focusIn: (path, mark) => {
       intent.focus(() => paneRef.current?.querySelector<HTMLElement>(`[data-pane-file="${CSS.escape(path)}"] [data-focus="${mark}"]`), { preventScroll: true });
