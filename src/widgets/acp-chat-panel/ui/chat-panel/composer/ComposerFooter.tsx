@@ -198,7 +198,7 @@ export function ComposerFooter({
         data-testid="acp-chat-pickers"
         className="-m-0.5 flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden p-0.5"
       >
-        {isAtRest && toolIsPicker ? picker : null}
+        {isAtRest && says !== null && toolIsPicker ? picker : null}
         {says !== null ? (
           <span data-testid="acp-chat-says" aria-live="polite" className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{says}</span>
         ) : toolIsPicker ? (
