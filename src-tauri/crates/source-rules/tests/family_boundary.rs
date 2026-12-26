@@ -599,6 +599,47 @@ fn every_family_crate_carries_the_shared_clippy_file() {
     assert!(offences.is_empty(), "{}", offences.join("\n"));
 }
 
+/// The lint files that hide the one a crate is to read, among those `exists` answers for: Clippy takes
+/// the nearest above a crate, and `.clippy.toml` before `clippy.toml`.
+fn hiding_lint_files(crates: &[&str], exists: impl Fn(&str) -> bool) -> Vec<String> {
+    let above = ["crates/clippy.toml", "crates/.clippy.toml", ".clippy.toml"].map(String::from);
+    let beside = crates
+        .iter()
+        .map(|name| format!("crates/{name}/.clippy.toml"));
+    let hiding = above.into_iter().chain(beside).filter(|file| exists(file));
+    hiding
+        .map(|file| {
+            format!(
+                "[R-LINT-1] src-tauri/{file} hides the lint file crates are to read: remove it; a family \
+                 crate keeps its own `clippy.toml`, and an area crate reads src-tauri/clippy.toml"
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn no_lint_file_hides_the_one_a_crate_is_to_read() {
+    let metadata = workspace_metadata();
+    let packages = metadata["packages"].as_array().expect("packages");
+    let names = packages
+        .iter()
+        .filter_map(|package| package["name"].as_str());
+    let crates: Vec<&str> = names.filter(|name| *name != APP).collect();
+    let in_the_app = crates_folder().join("..");
+    let found = hiding_lint_files(&crates, |file| in_the_app.join(file).exists());
+    assert!(found.is_empty(), "{}", found.join("\n"));
+
+    for stray in [
+        "crates/clippy.toml",
+        ".clippy.toml",
+        "crates/desk/.clippy.toml",
+    ] {
+        let found = hiding_lint_files(&["desk"], |file| file == stray);
+        assert_eq!(found.len(), 1, "{stray}");
+        assert!(found[0].contains(stray), "{found:?}");
+    }
+}
+
 /// An area crate with a lint file of its own no longer reads the app's.
 fn area_offence(name: &str, has_a_lint_file: bool) -> Option<String> {
     has_a_lint_file.then(|| {

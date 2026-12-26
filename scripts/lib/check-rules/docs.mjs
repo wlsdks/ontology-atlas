@@ -50,8 +50,8 @@ export const rules = [
     reason: 'the crate and route register, a crate manifest or a route tree changed — the register must be regenerated and every edge allowed by its kinds',
     matches: [
       /^docs\/\.generated\/crates-and-routes\.md$/,
-      /^src-tauri\/Cargo\.toml$/,
-      /^src-tauri\/crates\/[^/]+\/(?:Cargo|clippy)\.toml$/,
+      /^src-tauri\/(?:Cargo|\.clippy)\.toml$/,
+      /^src-tauri\/crates\/(?:[^/]+\/)?(?:Cargo|\.?clippy)\.toml$/,
       /^src-tauri\/crates\/source-rules\/(?:src\/lib\.rs|tests\/(?:family_boundary\.rs|[a-z_]*clippy[a-z_]*\.toml))$/,
       /^src\/app\/(?:app-)?route-tree\.gen\.ts$/,
     ],
