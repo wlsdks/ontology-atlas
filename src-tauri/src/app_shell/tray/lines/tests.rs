@@ -55,6 +55,7 @@ fn standing(tower: &Tower) -> Standing {
         not_asked: None,
         answer: tower.answer(),
         projects: Projects::of(&chosen, |folder| vec![folder.to_path_buf()]),
+        sessions: None,
     }
 }
 
@@ -63,6 +64,7 @@ fn not_asked(why: NotAsked) -> Standing {
         not_asked: Some(why),
         answer: Tower::default().answer(),
         projects: Projects::default(),
+        sessions: None,
     }
 }
 
@@ -83,7 +85,13 @@ fn drawn(lines: &[Line], depth: usize) -> String {
 
 /// Without the two lasting lines, which every menu must end in.
 fn menu(standing: &Standing, open: &str) -> String {
-    let every = lines(standing, Some(Path::new(open)), Language::English, &clock);
+    let every = lines(
+        standing,
+        Some(Path::new(open)),
+        false,
+        Language::English,
+        &clock,
+    );
     let lasting = "Open Ontology Atlas > Window\n--\nQuit Ontology Atlas > Quit\n";
     let text = drawn(&every, 0);
     let known = text.strip_suffix(lasting).expect("the two lasting lines");
@@ -353,7 +361,7 @@ fn eight_rows_stand_and_the_rest_of_what_works_folds_but_no_wait_does() {
             .map(|(folder, number)| (number, folder.as_str(), doing))
             .collect();
         let tower = tower(&[(0, &sessions)]);
-        let every = lines(&standing(&tower), None, Language::English, &clock);
+        let every = lines(&standing(&tower), None, false, Language::English, &clock);
         let mut parts = every.split(|line| *line == Line::Separator);
         let first = parts.next().expect("what needs the person, or calm");
         let known = if doing == Doing::Works {
@@ -427,4 +435,24 @@ fn a_notice_of_two_waits_counts_them() {
     let notice = notice.expect("sessions wait there");
     assert_eq!(notice.title, "shop: 2 sessions waiting for you");
     assert_eq!(notice.body, "Answer in the terminals or apps they run in");
+}
+
+#[test]
+fn a_plan_to_end_once_no_agent_works_can_be_taken_back_beside_quit() {
+    let last_of = |leaves| {
+        let standing = standing(&tower(&[]));
+        let every = lines(&standing, None, leaves, Language::English, &|_| {
+            String::new()
+        });
+        let presses = every.into_iter().filter_map(|line| match line {
+            Line::Press(_, press) => Some(press),
+            _ => None,
+        });
+        presses
+            .skip_while(|press| *press != Press::Window)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(last_of(false).last(), Some(&Press::Quit));
+    assert!(!last_of(false).contains(&Press::Stay));
+    assert!(last_of(true).ends_with(&[Press::Stay, Press::Quit]));
 }

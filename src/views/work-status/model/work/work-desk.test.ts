@@ -431,13 +431,13 @@ describe('ending and taking off', () => {
   it('counts what quitting would end: open terminals, sentences no agent was given, and works it could not keep', async () => {
     const { desk, listed } = deskOver([{ ...startedTask, terminals: [claude, shell, { ...endedClaude, id: 't0', isRunning: false }] }]);
     await desk.refresh();
-    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 2, holdsWords: false, notKept: 0 });
+    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 2, agents: 1, holdsWords: false, notKept: 0 });
     listed.tasks = [making];
     await desk.refresh();
-    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 0, holdsWords: true, notKept: 0 });
+    expect(endsWithAtlas(desk.read())).toEqual({ terminals: 0, agents: 0, holdsWords: true, notKept: 0 });
     listed.tasks = [{ ...startedTask, terminals: [], canContinue: true, holdsMessage: true }];
     await desk.refresh();
-    expect(endsWithAtlas(desk.read()), 'a refused start holds its message in memory alone').toEqual({ terminals: 0, holdsWords: true, notKept: 0 });
+    expect(endsWithAtlas(desk.read()), 'a refused start holds its message in memory alone').toEqual({ terminals: 0, agents: 0, holdsWords: true, notKept: 0 });
     listed.tasks = [{ ...startedTask, terminals: [], isKept: false }];
     await desk.refresh();
     expect(endsWithAtlas(desk.read()).notKept).toBe(1);

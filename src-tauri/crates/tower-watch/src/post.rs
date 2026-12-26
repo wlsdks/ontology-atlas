@@ -68,6 +68,18 @@ impl Look {
             projects: Projects::default(),
         }
     }
+
+    /// None unless every list was read.
+    pub(crate) fn sessions(&self) -> Option<Vec<(PathBuf, Doing)>> {
+        let homes = self.homes.as_ref().ok()?.iter();
+        let read: Option<Vec<_>> = homes.map(|home| home.sessions.as_ref()).collect();
+        let sessions = read?.into_iter().flatten();
+        Some(
+            sessions
+                .map(|session| (session.folder.clone(), session.doing))
+                .collect(),
+        )
+    }
 }
 
 /// The tower, when its next look is due and what was told of each session. It keeps no clock.

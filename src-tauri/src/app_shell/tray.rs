@@ -20,6 +20,7 @@ use self::words::Language;
 use super::closed_window::Kept;
 use super::deep_link::{OwnPage, keep_own_page};
 use super::quit::ask_to_quit;
+use super::quit_when_done;
 use super::window::show_main_window;
 use crate::{APP_LOCALES, DEFAULT_APP_LOCALE};
 
@@ -29,6 +30,7 @@ const NATIVE_TRAY_NEEDS_YOU_ID: &str = "ontology-atlas-tray-needs-you";
 const NATIVE_TRAY_WORK_ID: &str = "ontology-atlas-tray-work";
 const NATIVE_TRAY_SESSION_STATUS_ID: &str = "ontology-atlas-tray-session-status";
 const NATIVE_TRAY_QUIT_ID: &str = "ontology-atlas-tray-quit";
+const NATIVE_TRAY_STAY_ID: &str = "ontology-atlas-tray-stay";
 
 /// The item and its whole menu as they are to look.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,14 +65,14 @@ fn preferred_languages() -> Vec<String> {
         .collect()
 }
 
-/// `open` is the folder the window holds.
-pub(crate) fn appearance(standing: &Standing, open: Option<&Path>) -> Appearance {
+/// `open` is the folder the window holds; `leaves`: Atlas ends once no agent works.
+pub(crate) fn appearance(standing: &Standing, open: Option<&Path>, leaves: bool) -> Appearance {
     let locale = native_tray_locale(&preferred_languages(), &APP_LOCALES);
     let language = Language::of(locale);
     let clock = clock::Clock::now();
     Appearance {
         item: lines::item(standing, language),
-        lines: lines::lines(standing, open, language, &|at| clock.write(at)),
+        lines: lines::lines(standing, open, leaves, language, &|at| clock.write(at)),
     }
 }
 
@@ -92,7 +94,7 @@ pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
 /// Puts the item there, with its two lasting lines until something is known. It keeps nothing alive
 /// after quit, and gives the page no permission for the menu bar.
 pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
-    let nothing_yet = appearance(&Standing::before_any_look(), None);
+    let nothing_yet = appearance(&Standing::before_any_look(), None, false);
     TrayIconBuilder::with_id(NATIVE_TRAY_ID)
         .icon_templated(picture(nothing_yet.item.picture))
         .tooltip(&nothing_yet.item.spoken)
@@ -111,6 +113,7 @@ fn pressed(app: &AppHandle, id: &str) {
         NATIVE_TRAY_WORK_ID => show_page(app, OwnPage::Work),
         NATIVE_TRAY_SESSION_STATUS_ID => show_page(app, OwnPage::SessionStatus),
         NATIVE_TRAY_QUIT_ID => ask_to_quit(app),
+        NATIVE_TRAY_STAY_ID => quit_when_done::is_taken_back(app),
         _ => {}
     }
 }
@@ -149,16 +152,24 @@ pub(super) fn says_what_stays(app: &AppHandle, is_first: bool, kept: Kept) -> bo
 }
 
 pub(super) fn says_it_opens_with_mac<R: Runtime>(app: &AppHandle<R>) {
+    says(app, words::Phrase::OpensWithMac);
+}
+
+pub(super) fn says_when_it_ends(app: &AppHandle) {
+    says(app, words::Phrase::EndsWhenDone);
+}
+
+fn says<R: Runtime>(app: &AppHandle<R>, phrase: words::Phrase<'_>) {
     let locale = native_tray_locale(&preferred_languages(), &APP_LOCALES);
-    let text = words::Phrase::OpensWithMac.say(Language::of(locale));
+    let text = phrase.say(Language::of(locale));
     let Some(tray) = app.tray_by_id(NATIVE_TRAY_ID) else {
         return;
     };
     match one_line::shows(app, &tray, text, one_line::READ_TWICE) {
         Ok(true) => {}
-        Ok(false) => log::warn!("menu bar: no room to say that Atlas opens with the Mac"),
+        Ok(false) => log::warn!("menu bar: no room for a line under the item"),
         Err(error) => {
-            log::warn!("menu bar: it was not said that Atlas opens with the Mac: {error}");
+            log::warn!("menu bar: a line under the item was not said: {error}");
         }
     }
 }
@@ -236,6 +247,7 @@ fn drawn(app: &AppHandle, line: &Line) -> tauri::Result<Box<dyn IsMenuItem<Wry>>
                 Press::Work => NATIVE_TRAY_WORK_ID,
                 Press::SessionStatus => NATIVE_TRAY_SESSION_STATUS_ID,
                 Press::Quit => NATIVE_TRAY_QUIT_ID,
+                Press::Stay => NATIVE_TRAY_STAY_ID,
             };
             Box::new(MenuItem::with_id(app, id, plain(text), true, None::<&str>)?)
         }

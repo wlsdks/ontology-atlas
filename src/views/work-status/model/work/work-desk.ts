@@ -153,10 +153,12 @@ export const isOpen = (task: StartedTask): boolean => task.phase.is === 'making'
 export const isLeftOut = ({ phase, place, isKept }: StartedTask): boolean => phase.is === 'ready' && !isKept && (place === null || place.is === 'there');
 
 /** What would go with the app: every terminal, every sentence that no agent was given, and every task it could not keep. */
-export function endsWithAtlas({ tasks, boxes, takenOffAtMs }: DeskState): { terminals: number; holdsWords: boolean; notKept: number } {
+export function endsWithAtlas({ tasks, boxes, takenOffAtMs }: DeskState): { terminals: number; agents: number; holdsWords: boolean; notKept: number } {
   const listed = tasks ?? [];
+  const terminals = listed.flatMap((task) => task.terminals);
   return {
-    terminals: listed.flatMap((task) => task.terminals).filter(({ isRunning }) => isRunning).length,
+    terminals: terminals.filter(({ isRunning }) => isRunning).length,
+    agents: terminals.filter(runsAgent).length,
     notKept: listed.filter((task) => isLeftOut(task) && takenOffAtMs[task.id] === undefined).length,
     holdsWords: Object.values(boxes).some(({ text }) => text.trim() !== '') || listed.some((task) => task.unsent !== null || task.holdsMessage || task.phase.is === 'making'),
   };
