@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 
-import type { Point } from '@/features/moru';
 import { PANEL_MOVE_MS } from '@/shared/config/agent/agent-panel';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { keepSlide, slideX, slidBy, slideOf } from '@/shared/motion/slide';
@@ -11,14 +10,11 @@ const REDUCED_FADE_MS = 120;
 const SURFACE = '[data-agent-dock-surface]';
 /** The talk stands beside the page, not in it. */
 const TALK = '[data-app-talk]';
-/** Where he sits from the panel's corner while its header is still loading. */
-const SEAT_IN_PANEL: Point = { x: 31, y: 94 };
-const FEET_UNDER_FACE = 11;
 
 /** The figure's part of the movement; null while he is off the screen or not loaded. */
 export interface MoruInHand {
   /** Starts his way and returns how long the panel moves with him. */
-  go: (to: 'seat' | 'place', press: PanelPress, seat: Point) => number;
+  go: (to: 'seat' | 'place', press: PanelPress) => number;
 }
 
 /**
@@ -58,7 +54,7 @@ export function usePanelMove({ screens, isOnShow, isOpen, width, moruRef, onMove
       ?? document.querySelector<HTMLElement>(`${TALK} ${SURFACE}`);
     const isTurning = surface !== null && slideOf(surface)?.playState === 'running';
     const slid = surface ? slidBy(surface) : 0;
-    const durationMs = moruRef.current?.go(isOpen ? 'seat' : 'place', press, seatOf(surface, slid)) ?? PANEL_MOVE_MS;
+    const durationMs = moruRef.current?.go(isOpen ? 'seat' : 'place', press) ?? PANEL_MOVE_MS;
     if (press === 'stands' && isOpen) {
       latestOnMoves.current({ kind: 'opens', takesFromRight: width, durationMs: 0, isSeen: false });
       return;
@@ -73,13 +69,4 @@ export function usePanelMove({ screens, isOnShow, isOpen, width, moruRef, onMove
     }
     slideX(surface, { from: isTurning ? slid : isOpen ? width : 0, to: isOpen ? 0 : width, durationMs, shows: isOpen ? 'throughout' : 'untilItsEnd' });
   }, [isOnShow, isOpen, width, moruRef, screens, reducedMotion]);
-}
-
-/** The header face's feet at the panel's rest, whatever part of its way the panel is on. */
-function seatOf(surface: HTMLElement | null, slid: number): Point {
-  if (!surface) return { x: window.innerWidth - SEAT_IN_PANEL.x, y: SEAT_IN_PANEL.y };
-  const face = surface.querySelector('[data-agent-dock-seat]')?.getBoundingClientRect();
-  if (face && face.width > 0) return { x: Math.round(face.left - slid + face.width / 2), y: Math.round(face.top + face.height / 2 + FEET_UNDER_FACE) };
-  const panel = surface.getBoundingClientRect();
-  return { x: Math.round(panel.left - slid + SEAT_IN_PANEL.x), y: Math.round(panel.top + SEAT_IN_PANEL.y) };
 }

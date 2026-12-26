@@ -58,9 +58,9 @@ export function AgentConnectionBlock({
       />
     );
   }
-  return <AgentConnectionIdentity host={host} label={tChat('connection.label')} {...identity} />;
+  return <AgentConnectionIdentity label={tChat('connection.label')} {...identity} />;
 
-  function identityOf(): Omit<ComponentProps<typeof AgentConnectionIdentity>, 'label' | 'host'> {
+  function identityOf(): Omit<ComponentProps<typeof AgentConnectionIdentity>, 'label'> {
     switch (connection.kind) {
       case 'none':
         return { kind: 'none', name: t('connection.noneName'), note: t('connection.noneNote') };

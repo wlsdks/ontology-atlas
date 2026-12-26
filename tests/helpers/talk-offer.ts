@@ -10,7 +10,7 @@ export const talkOffer = (folder: string | null, over: Partial<TalkOffer> = {}):
   prefill: null, askPrefill: null, presentation: null, basis: null, usesRuntime: true, directProvider: null, localEndpoint: null,
   directAnswerers: [], codingAgentAnswerers: [], chooseAnswerer: noop, answererFocus: null, returnedOnItsOwn: false, putAway: false, close: noop,
   hasEntered: true, enter: noop, entries: 0, isLookingForAgent: false, counts: null,
-  isPanelOpen: false, toggle: noop, onPanelMoves: noop, moru: { mayStand: false, arrival: '', corner: { right: 24, top: 72 } }, nodes: null, liveWork: null, isBuiltInAtWork: false,
+  isPanelOpen: false, toggle: noop, onPanelMoves: noop, moru: { mayStand: false, arrival: '', corner: { right: 24, line: 106 } }, nodes: null, liveWork: null, isBuiltInAtWork: false,
   onSelect: noop, onHoverSlug: noop, onSuggestionAction: () => false, onMapIntent: noop, onRelationPreview: noop,
   mcpServers: [], tellTurn: noop, isTurnRunning: () => false, onWorkReceipt: noop, onSessionTold: noop,
   captureTaskBaseline: undefined, captureContext: null as unknown as TalkOffer['captureContext'], captureState: null, setCaptureState: noop, onTurnStarted: () => null,

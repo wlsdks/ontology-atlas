@@ -919,9 +919,8 @@ export function AcpChatPanelBody({
         kind="program"
         label={t('connection.label')}
         name={runtimeLabel}
-        badge={dockHost ? null : t('connection.badge')}
-        host={dockHost}
-        note={talk ? dockHost?.note ?? t('connection.noteTalk') : t('connection.note', { runtime: runtimeLabel })}
+        badge={t('connection.badge')}
+        note={talk ? t('connection.noteTalk') : t('connection.note', { runtime: runtimeLabel })}
       />}
 
       <div className="relative flex min-h-0 flex-1 flex-col">

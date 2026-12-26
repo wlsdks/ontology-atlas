@@ -50,19 +50,20 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
-Hiding the panel turns it into Moru, who stands at the map's top right, under the tool row and with its right
-end in line, until the person drags him elsewhere; that place and his chosen size hold across screens and
-restarts. Where a control of the screen or the window needs his spot he makes himself small before he moves:
-he stands at 32 there, or at most 96 from it, and else in that corner, or at the nearest clear point beside
-it. The next screen asks again from where he was put. What comes and goes, the panel itself or a concept's,
-does not move him from where he was put; in the corner he steps to the left of a concept's panel while that is
-open. A press on him, or `⌘J` while no dialog is open, opens the panel while he goes to his seat in its
-header. Hiding from the header sends him back; a press while he is on his way turns him round, and one in the
-panel keeps it open. Hiding ends no turn, the built-in agent's included.
+Hiding the panel turns it into Moru, who stands in one corner of the map, under the notifications and in line
+with their right end, until the person drags him elsewhere; that place and his chosen size hold across screens
+and restarts. Where a control of the screen or the window lies on that place he stands in the corner instead,
+and the next screen asks again from where he was put. A drop within 48 of the corner is the corner, and keeps no
+place. What stands at the map's right, a concept's panel among them, starts under him, and the notifications
+over him stay. In the open panel he stands at the right on the line of its head, at 64 or his smaller size, so
+from the corner the panel comes in behind him and he does not move; from anywhere else he goes there as the
+panel opens. `⌘J` opens and hides it while no dialog is open; a press on him there hides it. A press while he is
+on his way turns him round, and one in the panel keeps it open. Hiding ends no turn, the built-in agent's
+included.
 
 - He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
   waiting for an answer, done and unread, failed. The map's Chat button leaves while he
-  stands. Taken off the screen from his menu, he leaves one door in its place: his face with the word Chat
+  stands. Taken off the screen from his menu, he leaves one door where he stood: his face with the word Chat
   and a dot for what waits, is unread or stopped.
 - An answer says how many concepts it changed. A turn that failed says why; only a stop of the person's own
   is said as one. A minute without a new step is said for 6 seconds, then only counted under him.

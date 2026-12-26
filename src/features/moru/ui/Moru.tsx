@@ -10,7 +10,7 @@ import { LiveAnnouncer } from '@/shared/ui/status/live-announcer';
 
 import { focusHim } from '../lib/focus-him';
 import { useWindowSize } from '../lib/use-window-size';
-import { keepPlace } from '../model/kept-place';
+import { placeOfDrop, type MoruCorner } from '../model/kept-place';
 import { figureImages } from '../model/figure-clips';
 import { moruFirstHideSaid, moruRestMovesPreference, moruShownPreference, useKeptPlace, writeKeptPlace } from '../model/moru-preferences';
 import type { MoruTalk } from '../model/moru-talk';
@@ -31,6 +31,7 @@ const CARD_TAIL = 12;
 
 interface MoruProps {
   spot: MoruSpot;
+  corner: MoruCorner;
   talk: MoruTalk;
   /** The panel was hidden just now, so he may say once that he is the way back. */
   justHidden: boolean;
@@ -43,7 +44,7 @@ interface MoruProps {
 }
 
 /** Moru while he stands: the figure, what he says, his menu. Mounted only then, so nothing of him runs behind the panel. */
-export function Moru({ spot, talk, justHidden, onOpenTalk, onSeeAll, onShowConcept, onAnswer, onTakenOff }: MoruProps) {
+export function Moru({ spot, corner, talk, justHidden, onOpenTalk, onSeeAll, onShowConcept, onAnswer, onTakenOff }: MoruProps) {
   const t = useTranslations('moru');
   const window = useWindowSize();
   const restMoves = moruRestMovesPreference.use();
@@ -113,7 +114,7 @@ export function Moru({ spot, talk, justHidden, onOpenTalk, onSeeAll, onShowConce
         isMoving={isMoving}
         onMovingEnds={() => setMoving(false)}
         onPress={onOpenTalk}
-        onPlace={(dropped) => writeKeptPlace(keepPlace(dropped, window))}
+        onPlace={(dropped) => writeKeptPlace(placeOfDrop(dropped, corner, size, window))}
         onCarried={setCarried}
         onMenu={openMenu}
         onNotice={(next, by) => {

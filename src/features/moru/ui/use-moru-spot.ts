@@ -11,7 +11,7 @@ import { standingSpot, type MoruSpot } from '../model/standing-spot';
 export const HIS_OWN = 'data-moru-own';
 
 /**
- * Where he is drawn on this screen. Read again when he is dropped, his size, his corner or the window changes, or
+ * Where he is drawn on this screen. Read again when he is dropped, his size or the window changes, or
  * `arrival` does (a screen that has just been drawn); never while the page scrolls. `readAgain` is for
  * his return: what stood on the screen while the panel was open is no longer where it was.
  */
