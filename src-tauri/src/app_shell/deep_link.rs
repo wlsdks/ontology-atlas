@@ -171,22 +171,30 @@ pub(crate) fn keep_session<R: Runtime>(
     lives: &Whereabouts,
 ) -> tauri::Result<()> {
     let who = format!("session:{}:{}", lives.process, lives.started_at_ms);
-    keep_place(app, &who, &lives.repository, |folder| {
+    let chosen = crate::vault::chosen_folders();
+    keep_place(app, &who, &lives.repository, chosen, |folder| {
         lives.folders.iter().any(|one| one == folder)
     })
 }
 
 /// The same for a started task, by its id. Its project is each chosen folder that lies in its repository
-/// or holds it.
+/// or holds it, and its own opens before one around it.
 #[cfg(target_os = "macos")]
 pub(crate) fn keep_task<R: Runtime>(
     app: &AppHandle<R>,
     id: &str,
     repository: &Path,
 ) -> tauri::Result<()> {
-    keep_place(app, &format!("task:{id}"), repository, |folder| {
+    let chosen = own_first(crate::vault::chosen_folders(), repository);
+    keep_place(app, &format!("task:{id}"), repository, chosen, |folder| {
         folder.starts_with(repository) || repository.starts_with(folder)
     })
+}
+
+#[cfg(target_os = "macos")]
+fn own_first(mut chosen: Vec<PathBuf>, repository: &Path) -> Vec<PathBuf> {
+    chosen.sort_by_key(|folder| !folder.starts_with(repository));
+    chosen
 }
 
 #[cfg(target_os = "macos")]
@@ -194,16 +202,12 @@ fn keep_place<R: Runtime>(
     app: &AppHandle<R>,
     who: &str,
     repository: &Path,
+    chosen: Vec<PathBuf>,
     is_its: impl Fn(&Path) -> bool,
 ) -> tauri::Result<()> {
     // Work reads no folder that was not granted, as the repository of a worktree chosen alone is not.
     let is_read = crate::vault::is_source_granted(repository);
-    let told = told_place(
-        who,
-        is_read.then_some(repository),
-        crate::vault::chosen_folders(),
-        is_its,
-    );
+    let told = told_place(who, is_read.then_some(repository), chosen, is_its);
     keep_address(app, told?)
 }
 
@@ -277,6 +281,18 @@ mod tests {
             "task:7\n/code/shop/docs\n/code/shop/docs\n\n/code/shop/docs/other"
         );
         assert!(told_place("task:7", Some(repository), chosen(), |_| false).is_err());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_folder_of_the_repository_opens_before_one_around_it() {
+        let chosen = ["/code", "/code/shop/docs", "/code/atlas", "/code/shop"];
+        let chosen = chosen.map(PathBuf::from).to_vec();
+        let ordered = ["/code/shop/docs", "/code/shop", "/code", "/code/atlas"];
+        assert_eq!(
+            own_first(chosen, Path::new("/code/shop")),
+            ordered.map(PathBuf::from)
+        );
     }
 
     /// Every word written in this file. A second spelling the door accepts has to be written
