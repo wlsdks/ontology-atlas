@@ -524,7 +524,7 @@ fn drawn(session: &Session, words: &Words, width: &dyn Fn(&str, Style) -> f64) -
     let outside = match &words.elsewhere {
         None => None,
         Some(folder) => {
-            let rows = rows_of(&on_one_line(folder), &room(OUTSIDE_WIDTH, OUTSIDE_ROWS));
+            let rows = rows_of(&spelled_out(folder), &room(OUTSIDE_WIDTH, OUTSIDE_ROWS));
             let Some(rows) = rows else {
                 return other;
             };
