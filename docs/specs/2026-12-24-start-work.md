@@ -350,7 +350,8 @@ file on this computer and keeps nothing. Only slice 4b waits for the answer.
 
 ## What came of a task
 
-Built below the page. No screen shows it yet, and Start asks for no report until the box shows the sentence.
+Shown in the result panel, in the task's row and, while that panel is folded, in the title bar. Start asks for a report while the
+box shows the sentence.
 
 - **Heard, not asked for again.** A task's agent tells its last message through the hook Atlas already hands it, beside the
   person's own hooks. Atlas changes no setting of theirs.
@@ -481,3 +482,7 @@ Built below the page. No screen shows it yet, and Start asks for no report until
   of one shape after another. Of 169 written forms of a secret 111 were kept readable before and none after, while one form more, a name with a space after each letter, still shows; of 269 sentences
   of this repository none was changed before and two are now. The forms were written by whoever wrote the mask: of those
   written before it was run on them, 8 in 104 still showed at the first try, so the next unknown form may show too.
+- 2026-12-26: what came of a task is on the screen, from the designer's value sheet. The page asks for the ends as Work opens, as
+  the tasks on the list change, and as the stream of the tasks' agents tells another state, with no clock of its own. An end is read
+  once its block stood for a second in the window in front, not when its row is chosen, because the panel may be folded. A file named by
+  its last name alone can be pressed where one changed path ends in it.

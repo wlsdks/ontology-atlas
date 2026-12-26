@@ -55,7 +55,7 @@ vi.mock('../desk', async () => {
     };
   };
   return { workDesk: createWorkDesk({ link, open, end: async () => undefined, runsProgram: async () => null, // Before every answer of this file, so the Enter of one test unsettles no other.
-    now: () => 1, newId: () => 'box' }) };
+    now: () => 1, newId: () => 'box', asksReport: () => true }) };
 });
 
 const files = changesIn([{ of: folder('src'), files: [counted('src/a.ts', 9, 0), counted('src/b.ts', 5, 1), counted('src/c.ts', 1, 0)] }]);

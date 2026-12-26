@@ -19,11 +19,21 @@ export interface Age {
 
 /** The time since `sinceMs`: seconds in the first minute, then whole minutes. It moves on its own while the page is shown. */
 export function useAge(sinceMs: number, nowMs: number): Age {
-  const words = useAgeWords();
+  const { text, at } = useStepAge(sinceMs, nowMs);
+  return { words: useAgeWords()(text), underOneSecond: at - sinceMs < 1000 };
+}
+
+/** The same in one unit, such as "2 h", where only about when it was matters. */
+export function useRoundAge(sinceMs: number, nowMs: number): string {
+  const { text } = useStepAge(sinceMs, nowMs);
+  return useAgeWords()(text.key === 'age.hours' ? { ...text, values: { ...text.values, minutes: 0 } } : text);
+}
+
+function useStepAge(sinceMs: number, nowMs: number): { text: StepAgeText; at: number } {
   const visible = usePageVisible();
   const [tickMs, setTickMs] = useState(0);
   const at = Math.max(nowMs, tickMs);
   const age = stepAgeOf(sinceMs, at, 'active');
   useTimeout(() => setTickMs(Date.now()), visible ? { at: age.nextChangeAtMs } : null);
-  return { words: words(age.text), underOneSecond: at - sinceMs < 1000 };
+  return { text: age.text, at };
 }
