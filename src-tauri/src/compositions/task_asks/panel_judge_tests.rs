@@ -821,3 +821,56 @@ fn what_a_call_wrote_that_could_not_be_read_is_asked_about_and_its_question_is_t
     assert!(talk.changed().is_empty() && talk.left_alone().is_empty());
     assert_eq!(talk.doubts(), ["agent.md"]);
 }
+
+#[test]
+fn a_call_that_failed_wrote_nothing_that_it_was_judged_to() {
+    let talk = Talk::opened(|_| {});
+    let note = talk.desk.vault().join("note.md");
+    fs::write(&note, "one\n").unwrap();
+    talk.prompts("write");
+    let input = json!({ "file_path": note, "old_string": "one", "new_string": "two" });
+    let mut call = calls("Edit", &input);
+    talk.judged(call.clone());
+    // The person makes the same edit, so the tool finds no text to replace.
+    talk.saves("note.md", "two\n");
+    call["hook_event_name"] = json!("PostToolUseFailure");
+    call["error"] = json!("String to replace not found in file.");
+    talk.desk.answered(0, call);
+    talk.stops();
+    assert!(talk.changed().is_empty());
+    assert_eq!(talk.doubts(), ["note.md"]);
+}
+
+#[test]
+fn a_text_goes_back_with_the_ends_of_its_lines_or_is_asked_about() {
+    let edited = "one\r\nthree\r\nmine\r\n";
+    let saved = "one\r\ntwo\r\nmine\r\n";
+    for (stood, saved, told, after, given_back) in [
+        ("one\ntwo\n", saved, "one\ntwo\nmine\n", edited, Some(saved)),
+        // The person changed the ends of the lines alone, or whoever wrote after the tool did.
+        ("one\ntwo\nmine\n", saved, "one\ntwo\nmine\n", edited, None),
+        (
+            "\u{feff}one\ntwo\n",
+            "\u{feff}one\ntwo\nmine\n",
+            "one\ntwo\nmine\n",
+            "\u{feff}one\nthree\nmine\n",
+            Some("\u{feff}one\ntwo\nmine\n"),
+        ),
+    ] {
+        let talk = Talk::opened(|_| {});
+        let note = talk.desk.vault().join("note.md");
+        fs::write(&note, stood).unwrap();
+        talk.prompts("write");
+        let input = json!({ "file_path": note, "old_string": "two", "new_string": "three" });
+        let call = calls("Edit", &input);
+        talk.judged(call.clone());
+        talk.saves("note.md", saved);
+        talk.saves("note.md", after);
+        talk.ends_with(&call, json!({ "originalFile": told }));
+        talk.stops();
+        assert_eq!(talk.doubts().is_empty(), given_back.is_some(), "{saved:?}");
+        talk.undoes();
+        let stands = fs::read_to_string(note).unwrap();
+        assert_eq!(stands, given_back.unwrap_or(after));
+    }
+}

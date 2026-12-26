@@ -48,12 +48,12 @@ impl AgentWindow {
     /// Of a turn that is told by its calls, at an end that nobody may have told of.
     pub(crate) fn of_a_told_turn(self) -> ToldTurn {
         match self {
-            Self::Told(told) => told,
-            Self::QuietUntil(_) => ToldTurn::default(),
+            Self::Told(told) => told.at_its_end(),
+            Self::QuietUntil(_) => ToldTurn::default().at_its_end(),
             Self::Unknown | Self::Since(_) => {
                 let mut told = ToldTurn::default();
                 told.missed_something();
-                told
+                told.at_its_end()
             }
         }
     }

@@ -13,7 +13,7 @@ use agent_talk::program::ToolCall;
 use agent_talk::{RunsOn, SaidAt, TurnUndo, WhyNoUndo};
 
 use super::{Tells, Told};
-use crate::judging::{KeepsTurns, MayWrite};
+use crate::judging::{CallEnd, KeepsTurns, MayWrite};
 
 /// So long a call waits for the copy that is made before it writes.
 const WAITS_FOR: Duration = Duration::from_secs(2);
@@ -58,7 +58,7 @@ enum Moment {
     },
     WritesNothing(String),
     NeverRan(String),
-    Ended(Box<ToolCall>),
+    Ended(Box<ToolCall>, CallEnd),
     Rests {
         turn: u64,
         left_running: RunsOn,
@@ -196,8 +196,8 @@ impl Keeper {
         self.tell(Moment::WritesNothing(call));
     }
 
-    pub(super) fn ended(&self, call: Box<ToolCall>) {
-        self.tell(Moment::Ended(call));
+    pub(super) fn ended(&self, call: Box<ToolCall>, how: CallEnd) {
+        self.tell(Moment::Ended(call, how));
     }
 
     pub(super) fn rests(&self, left_running: RunsOn) {
@@ -275,12 +275,12 @@ impl Keeps {
             Moment::WritesNothing(call) => {
                 self.writes_nothing.insert(call);
             }
-            Moment::Ended(call) => {
+            Moment::Ended(call, how) => {
                 let is_heard_of = self.writing.remove(&call.id).is_some();
                 let writes_nothing = self.writes_nothing.remove(&call.id);
                 if self.is_open && !writes_nothing {
                     if is_heard_of {
-                        self.turns.ended(&call);
+                        self.turns.ended(&call, how);
                     } else {
                         self.turns.ended_unheard();
                     }

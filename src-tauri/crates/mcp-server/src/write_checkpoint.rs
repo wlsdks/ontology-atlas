@@ -27,7 +27,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use confined_files::{
     AbsorbedFile, AbsorbedPlace, ApplyOptions, ConfinedPath, PlanEntry, PlannedOperation,
-    Reservations, SlugError, VaultRoot, WritablePath, WriteError, WriteErrorClass,
+    Reservations, Rewritten, SlugError, VaultRoot, WritablePath, WriteError, WriteErrorClass,
     apply_all_or_nothing,
 };
 
@@ -41,7 +41,7 @@ use crate::dispatch::CallContext;
 use crate::error::{ErrorCode, ToolError};
 use crate::served_versions::{BytesDigest, digest_of};
 use crate::tools;
-use crate::write_receipts::Receipts;
+use crate::write_receipts::{BindingFile, EachWrite, Receipts};
 use crate::write_tool::WriteTool;
 
 /// The refusal a write gets in read-only mode, whatever it carries.
@@ -267,6 +267,7 @@ impl<'a> Permit<'a> {
         apply_all_or_nothing(plan, &options).map_err(|error| {
             // Files a rollback could not put back hold this call's content: they landed.
             if let WriteError::Inconsistent { unrecovered, .. } = &error {
+                self.lacks_a_receipt();
                 self.note_landed(
                     outcomes
                         .iter()
@@ -296,9 +297,20 @@ impl<'a> Permit<'a> {
     }
 
     /// Once nothing more is written, and before the answer.
-    pub(crate) fn leave_receipts(&mut self) {
-        if let Some(receipts) = self.receipts.take() {
-            receipts.leave();
+    pub(crate) fn leave_receipts(&mut self) -> EachWrite {
+        let receipts = self.receipts.take();
+        receipts.map_or(EachWrite::HasAReceipt, Receipts::leave)
+    }
+
+    pub(crate) fn lacks_a_receipt(&self) {
+        if let Some(receipts) = &self.receipts {
+            receipts.lack_one();
+        }
+    }
+
+    pub(crate) fn wrote_binding(&self, binding: BindingFile, wrote: &Rewritten) {
+        if let Some(receipts) = &self.receipts {
+            receipts.wrote_binding(binding, wrote);
         }
     }
 

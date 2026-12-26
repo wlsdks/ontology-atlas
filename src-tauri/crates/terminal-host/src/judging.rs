@@ -83,6 +83,14 @@ pub trait JudgesCalls: Send + Sync {
 }
 
 /// Told in order. No call of it is made while another runs.
+/// As the program tells it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallEnd {
+    Done,
+    /// What it wrote until then, if anything, nobody says.
+    FailedOrStopped,
+}
+
 pub trait KeepsTurns: Send {
     /// Before anything is written. The name the undo of the turn has. `still_running` are the calls of
     /// helpers that began in the turn before, and `left_running` says whether it left a program behind.
@@ -97,7 +105,7 @@ pub trait KeepsTurns: Send {
     fn may_have_written(&mut self, call: &str, writes: &MayWrite);
     /// The program or Atlas refused `call`, as far as was said.
     fn never_ran(&mut self, call: &str);
-    fn ended(&mut self, call: &ToolCall);
+    fn ended(&mut self, call: &ToolCall, how: CallEnd);
     /// A call ended of which nothing was told before it ran.
     fn ended_unheard(&mut self);
     fn end(&mut self);

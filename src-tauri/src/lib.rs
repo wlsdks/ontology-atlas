@@ -606,7 +606,7 @@ pub fn run() {
                 app_shell::closed_window::page_loads(webview.app_handle());
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
-                agent_undo::end_open_turns();
+                agent_undo::end_the_turns_of_the_page();
                 end_unseen_runs(webview.app_handle());
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.

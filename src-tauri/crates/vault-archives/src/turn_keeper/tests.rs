@@ -7,14 +7,14 @@ use granted_vault::{EnforcedScope, initialize_undo_store, store_of};
 
 use super::*;
 
-struct Folder {
+pub(super) struct Folder {
     _outside: tempfile::TempDir,
     root: PathBuf,
     _scope: EnforcedScope,
 }
 
 impl Folder {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let outside = tempfile::tempdir().expect("a temporary folder");
         let base = confined_files::verbatim::canonicalize(outside.path()).unwrap();
         let root = base.join("vault");
@@ -28,12 +28,12 @@ impl Folder {
         }
     }
 
-    fn keeper(&self, conversation: &str) -> TurnKeeper {
+    pub(super) fn keeper(&self, conversation: &str) -> TurnKeeper {
         let root = self.root.to_str().unwrap().to_owned();
         TurnKeeper::new(root, conversation.to_owned())
     }
 
-    fn write(&self, name: &str, text: &str) {
+    pub(super) fn write(&self, name: &str, text: &str) {
         fs::write(self.root.join(name), text).unwrap();
     }
 
@@ -54,7 +54,7 @@ impl Folder {
 }
 
 impl Folder {
-    fn read(&self, name: &str) -> String {
+    pub(super) fn read(&self, name: &str) -> String {
         fs::read_to_string(self.root.join(name)).unwrap()
     }
 
@@ -65,7 +65,7 @@ impl Folder {
         others.flat_map(|one| one.files).collect()
     }
 
-    fn changes(&self, conversation: &str) -> agent_undo::ConversationChanges {
+    pub(super) fn changes(&self, conversation: &str) -> agent_undo::ConversationChanges {
         let (store, _) = store_of(self.root.to_str().unwrap()).unwrap();
         store.changes(conversation).unwrap()
     }
@@ -78,7 +78,7 @@ impl Folder {
         files
     }
 
-    fn undoes(&self, conversation: &str, id: Option<String>) -> agent_undo::UndoOutcome {
+    pub(super) fn undoes(&self, conversation: &str, id: Option<String>) -> agent_undo::UndoOutcome {
         let root = self.root.to_str().unwrap().to_owned();
         let undo = crate::undo_commands::agent_undo_undo(root, conversation.into(), id, vec![]);
         tauri::async_runtime::block_on(undo).unwrap()
@@ -90,15 +90,35 @@ impl Folder {
     }
 }
 
-fn begins(keeper: &mut TurnKeeper) -> String {
+pub(super) fn begins(keeper: &mut TurnKeeper) -> String {
     keeper.begin(&[], LeftRunning::Nothing).unwrap()
+}
+
+fn of_a_finished_call(written: impl IntoIterator<Item = Receipt>) -> Receipts {
+    Receipts {
+        written: written.into_iter().collect(),
+        finished_calls: 1,
+    }
+}
+
+pub(super) fn receipt(path: &str, before: Option<&str>, after: Option<&str>) -> Receipt {
+    let hash = |text: &str| confined_files::sha256_hex(text.as_bytes());
+    Receipt {
+        path: path.into(),
+        before: before.map(hash),
+        after: after.map(hash),
+    }
+}
+
+fn given(path: &str) -> CallMay {
+    CallMay::ChangeFile { path: path.into() }
 }
 
 /// A command, or whatever else says nothing of the files it changes.
 fn runs(keeper: &mut TurnKeeper, call: &str, changes: impl FnOnce()) {
     keeper.before_a_write(call, CallMay::RunACommand);
     changes();
-    keeper.ended(call, None, []);
+    keeper.ended(call, None, Receipts::default());
 }
 
 /// A file tool that says which text it wrote over.
@@ -116,7 +136,7 @@ fn said_to_have_written(keeper: &mut TurnKeeper, path: &str, before: Option<&str
         before,
         after,
     };
-    keeper.ended(path, Some(&rewrote), []);
+    keeper.ended(path, Some(&rewrote), Receipts::default());
 }
 
 impl Folder {
@@ -182,7 +202,7 @@ fn what_the_person_saved_under_a_write_is_what_the_press_goes_back_to() {
         before: Some("the person's"),
         after: "the agent's",
     };
-    keeper.ended("a", Some(&rewrote), []);
+    keeper.ended("a", Some(&rewrote), Receipts::default());
     keeper.end();
     assert_eq!(folder.left_alone("one"), ["note.md"]);
     folder.undoes_all("one");
@@ -216,13 +236,13 @@ fn a_file_is_asked_about_where_no_tool_says_what_stands_there() {
         before: None,
         after: "the agent's",
     };
-    keeper.ended("formatted", Some(&rewrote), []);
+    keeper.ended("formatted", Some(&rewrote), Receipts::default());
     keeper.before_a_write("silent", of("silent.md"));
     folder.write("silent.md", "written");
-    keeper.ended("silent", None, []);
+    keeper.ended("silent", None, Receipts::default());
     keeper.before_a_write("other", CallMay::ChangeUntold);
     folder.write("other.md", "written");
-    keeper.ended("other", None, []);
+    keeper.ended("other", None, Receipts::default());
     keeper.end();
     assert!(folder.groups("one").is_empty() && folder.left_alone("one").is_empty());
     let whys = [
@@ -247,12 +267,13 @@ fn a_receipt_proves_what_its_tool_wrote_and_nothing_that_was_saved_beside_it() {
     // The look of another call came between the write and its receipt.
     runs(&mut keeper, "another", || {});
     assert_eq!(folder.doubts("one"), ["old.md", "theirs.md"]);
+    assert!(folder.groups("one").is_empty());
     let receipt = Receipt {
         path: "old.md".into(),
         before: hash("as it was"),
         after: hash("by the map"),
     };
-    keeper.ended("map", None, [receipt]);
+    keeper.ended("map", None, of_a_finished_call([receipt]));
     keeper.end();
     assert_eq!(folder.groups("one"), [["old.md"]]);
     assert_eq!(folder.doubts("one"), ["theirs.md"]);
@@ -274,7 +295,7 @@ fn a_receipt_over_a_text_that_no_look_found_gives_nothing_back_by_itself() {
         before: hash("the person's, seen by nobody"),
         after: hash("by the map, over the person's"),
     };
-    keeper.ended("map", None, [receipt]);
+    keeper.ended("map", None, of_a_finished_call([receipt]));
     keeper.end();
     assert!(folder.groups("one").is_empty());
     assert_eq!(folder.doubts("one"), ["note.md"]);
@@ -300,7 +321,7 @@ fn no_time_of_a_disk_makes_a_change_the_agent_s() {
     folder.write("coarse.md", "the person's");
     set("coarse.md", during);
     fs::rename(&elsewhere, folder.root.join("moved")).unwrap();
-    keeper.ended("command", None, []);
+    keeper.ended("command", None, Receipts::default());
     // A disk that keeps whole seconds says the second in which the call ran.
     folder.write("later.md", "the person's");
     set("later.md", during);
@@ -349,7 +370,7 @@ fn a_call_that_goes_on_into_the_next_turn_is_known_there() {
         .unwrap();
     assert_eq!(folder.doubts("one"), ["before.md"]);
     folder.write("after.md", "written");
-    keeper.ended("a helper's", None, []);
+    keeper.ended("a helper's", None, Receipts::default());
     keeper.begin(&[], LeftRunning::Perhaps).unwrap();
     folder.write("left-running.md", "written");
     begins(&mut keeper);
@@ -370,7 +391,7 @@ fn a_folder_that_is_left_with_a_call_open_leaves_a_doubt() {
     };
     keeper.before_a_write("never told of again", of);
     folder.write("either.md", "saved elsewhere, or by a call nobody told of");
-    crate::undo_commands::end_open_turns();
+    crate::undo_commands::end_open_turns(agent_undo::EndsTurns::Every);
     assert!(folder.groups("one").is_empty());
     assert_eq!(folder.doubts("one"), ["either.md"]);
 }
@@ -494,10 +515,150 @@ fn what_the_person_saves_in_atlas_while_a_tool_writes_is_never_given_back() {
         before: Some("the person's"),
         after: "the person's, and the agent's",
     };
-    keeper.ended("a", Some(&rewrote), []);
+    keeper.ended("a", Some(&rewrote), Receipts::default());
     keeper.end();
     assert_eq!(folder.groups("one"), [["shared.md"]]);
     folder.undoes_all("one");
     assert_eq!(folder.read("theirs.md"), "the person's");
     assert_eq!(folder.read("shared.md"), "the person's");
+}
+
+#[test]
+fn a_text_that_the_agent_writes_back_is_still_the_person_s() {
+    let folder = Folder::new();
+    folder.write("note.md", "as it was");
+    let mut keeper = folder.keeper("one");
+    begins(&mut keeper);
+    runs(&mut keeper, "command", || {});
+    folder.write("note.md", "the person's");
+    writes(&folder, &mut keeper, "note.md", "the agent's");
+    writes(&folder, &mut keeper, "note.md", "the person's");
+    keeper.end();
+    assert_eq!(folder.doubts("one"), ["note.md"]);
+    folder.undoes_all("one");
+    assert_eq!(folder.read("note.md"), "the person's");
+}
+
+#[test]
+fn two_calls_at_once_on_one_file_are_given_back_whole_whichever_ends_first() {
+    for first in ["h1", "h2"] {
+        let folder = Folder::new();
+        folder.write("note.md", "1");
+        let mut keeper = folder.keeper("one");
+        begins(&mut keeper);
+        for call in ["h1", "h2"] {
+            keeper.before_a_write(call, given("note.md"));
+        }
+        folder.write("note.md", "2");
+        folder.write("note.md", "3");
+        let mut ends = [("h1", "1", "2"), ("h2", "2", "3")];
+        ends.sort_by_key(|(call, ..)| *call != first);
+        for (call, before, after) in ends {
+            let rewrote = Rewrote {
+                path: "note.md",
+                before: Some(before),
+                after,
+            };
+            keeper.ended(call, Some(&rewrote), Receipts::default());
+        }
+        keeper.end();
+        assert!(folder.doubts("one").is_empty() && folder.left_alone("one").is_empty());
+        folder.undoes_all("one");
+        assert_eq!(folder.read("note.md"), "1", "{first} ends first");
+    }
+}
+
+#[test]
+fn a_call_of_the_map_that_its_server_did_not_finish_stays_in_doubt() {
+    for (finished_calls, doubts, others) in [
+        (0, &["note.md", "theirs.md"][..], &[][..]),
+        (1, &[], &["note.md", "theirs.md"]),
+    ] {
+        let folder = Folder::new();
+        folder.write("note.md", "1");
+        let mut keeper = folder.keeper("one");
+        begins(&mut keeper);
+        keeper.before_a_write("map", CallMay::ChangeWithReceipts);
+        folder.write("note.md", "2");
+        let receipts = Receipts {
+            finished_calls,
+            ..Receipts::default()
+        };
+        keeper.ended("map", None, receipts);
+        folder.write("theirs.md", "saved elsewhere");
+        keeper.end();
+        assert_eq!(folder.doubts("one"), doubts);
+        assert_eq!(folder.left_alone("one"), others);
+    }
+}
+
+#[test]
+fn a_receipt_that_comes_as_the_turn_ends_proves_as_much() {
+    let folder = Folder::new();
+    folder.write("note.md", "1");
+    let mut keeper = folder.keeper("one");
+    begins(&mut keeper);
+    keeper.before_a_write("map", CallMay::ChangeWithReceipts);
+    folder.write("note.md", "2");
+    keeper.has_receipts(of_a_finished_call([receipt(
+        "note.md",
+        Some("1"),
+        Some("2"),
+    )]));
+    keeper.end();
+    assert_eq!(folder.groups("one"), [["note.md"]]);
+}
+
+#[test]
+fn a_page_that_loads_again_ends_no_turn_of_an_agent_that_runs_on() {
+    let folder = Folder::new();
+    folder.write("note.md", "1");
+    let mut keeper = folder.keeper("one");
+    begins(&mut keeper);
+    crate::undo_commands::end_the_turns_of_the_page();
+    writes(&folder, &mut keeper, "note.md", "2");
+    keeper.end();
+    assert_eq!(folder.groups("one"), [["note.md"]]);
+}
+
+#[test]
+fn a_person_s_text_is_listed_where_a_tool_wrote_the_text_of_before_over_it() {
+    let folder = Folder::new();
+    folder.write("note.md", "1");
+    let mut keeper = folder.keeper("one");
+    begins(&mut keeper);
+    keeper.before_a_write("a", given("note.md"));
+    folder.write("note.md", "the person's");
+    folder.write("note.md", "1");
+    let rewrote = Rewrote {
+        path: "note.md",
+        before: Some("the person's"),
+        after: "1",
+    };
+    keeper.ended("a", Some(&rewrote), Receipts::default());
+    keeper.end();
+    assert_eq!(folder.left_alone("one"), ["note.md"]);
+    folder.undoes_all("one");
+    assert_eq!(folder.read("note.md"), "the person's");
+}
+
+#[test]
+fn what_a_helper_wrote_before_the_turn_is_nobody_s_change_in_it() {
+    let folder = Folder::new();
+    folder.write("note.md", "1");
+    let mut keeper = folder.keeper("one");
+    begins(&mut keeper);
+    keeper.before_a_write("helper", given("note.md"));
+    folder.write("note.md", "2");
+    let goes_on = ["helper".to_owned()];
+    keeper.begin(&goes_on, LeftRunning::Nothing).unwrap();
+    let rewrote = Rewrote {
+        path: "note.md",
+        before: Some("1"),
+        after: "2",
+    };
+    keeper.ended("helper", Some(&rewrote), Receipts::default());
+    keeper.end();
+    assert!(folder.groups("one").is_empty() && folder.left_alone("one").is_empty());
+    assert_eq!(folder.doubts("one"), ["note.md"]);
 }

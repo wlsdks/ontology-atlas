@@ -52,6 +52,7 @@ use crate::tools::kept_survey::kept_survey;
 use crate::tools::project_meaning_context::{meaning_inventory, project_meaning_context};
 use crate::tools::vault_validation_report::build_report;
 use crate::write_checkpoint::{Permit, UnaskedVault};
+use crate::write_receipts::BindingFile;
 
 const RECEIPT_CONTRACT: &str = "projectMeaningReceipt:v1";
 const TOOL: &str = "finalize_project_meaning";
@@ -732,9 +733,11 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             clippy::disallowed_methods,
             reason = "`call` holds this write's Permit"
         )]
-        write_source_binding(vault, &measured.binding(&slug), false).map_err(|failure| {
-            unfinished.answer(&binding_failure(TOOL, failure), &Stopped::AtBinding)
-        })?;
+        let wrote =
+            write_source_binding(vault, &measured.binding(&slug), false).map_err(|failure| {
+                unfinished.answer(&binding_failure(TOOL, failure), &Stopped::AtBinding)
+            })?;
+        permit.wrote_binding(BindingFile::Sources, &wrote);
     }
     let source_fingerprint = remeasured
         .as_ref()
@@ -747,7 +750,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         clippy::disallowed_methods,
         reason = "`call` holds this write's Permit"
     )]
-    let receipt = finalize_meaning_receipt(
+    let (receipt, wrote) = finalize_meaning_receipt(
         vault,
         &ReceiptSubject {
             project_slug: &slug,
@@ -763,6 +766,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         };
         unfinished.answer(&ToolError::failed(failure.0), &stopped)
     })?;
+    permit.wrote_binding(BindingFile::Meaning, &wrote);
 
     let assessment = if remeasured.is_some() {
         // The vault as the writes left it; the documents the answers were judged with, which hold

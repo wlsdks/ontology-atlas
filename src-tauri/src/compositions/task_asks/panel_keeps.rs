@@ -3,15 +3,19 @@
 //! tools. A change that neither says is asked about.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use agent_talk::program::{ToolCall, WroteOver};
 use agent_talk::{RunsOn, WhyNoUndo};
-use terminal_host::{KeepsTurns, LeftText, MayWrite, Stands};
+use terminal_host::{CallEnd, KeepsTurns, LeftText, MayWrite, Stands};
 
 use crate::claude_calls::text_after;
-use crate::turn_keeper::{CallMay, LeftRunning, OPEN_ELSEWHERE, ReceiptsFile, Rewrote, TurnKeeper};
+use crate::turn_keeper::{
+    CallMay, LeftRunning, OPEN_ELSEWHERE, ReceiptsFile, Rewrote, TextThere, TurnKeeper, text_there,
+};
 
 pub(super) struct Keeps {
+    folder: PathBuf,
     keeper: TurnKeeper,
     receipts: Option<ReceiptsFile>,
     /// What each call that writes one file was judged to do, until it ends.
@@ -31,6 +35,7 @@ impl Keeps {
         receipts: Option<ReceiptsFile>,
     ) -> Self {
         Self {
+            folder: PathBuf::from(&folder),
             keeper: TurnKeeper::new(folder, conversation),
             receipts,
             judged: BTreeMap::new(),
@@ -70,23 +75,50 @@ struct Texts {
 
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
-/// Some tools tell of a text without its byte order mark and with other ends of its lines.
-fn is_the_same_as_told(on_the_disk: &str, told: &str) -> bool {
-    let plain = |text: &str| {
-        text.trim_start_matches(BYTE_ORDER_MARK)
-            .replace("\r\n", "\n")
-    };
-    on_the_disk == told || plain(on_the_disk) == plain(told)
+fn plain(text: &str) -> String {
+    text.trim_start_matches(BYTE_ORDER_MARK)
+        .replace("\r\n", "\n")
 }
 
-fn is_told_as_it_is(on_the_disk: &str) -> bool {
-    !on_the_disk.starts_with(BYTE_ORDER_MARK) && !on_the_disk.contains('\r')
+/// How the lines of a text end and whether it has a byte order mark, which some tools leave out.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Form {
+    is_marked: bool,
+    line_end: &'static str,
+}
+
+impl Form {
+    const PLAIN: Self = Self {
+        is_marked: false,
+        line_end: "\n",
+    };
+
+    /// `None` where its lines end in more than one way.
+    fn of(text: &str) -> Option<Self> {
+        let is_marked = text.starts_with(BYTE_ORDER_MARK);
+        ["\n", "\r\n"]
+            .map(|line_end| Self {
+                is_marked,
+                line_end,
+            })
+            .into_iter()
+            .find(|form| form.gives(text) == text)
+    }
+
+    fn gives(self, text: &str) -> String {
+        let lines = plain(text).replace('\n', self.line_end);
+        if self.is_marked {
+            format!("{BYTE_ORDER_MARK}{lines}")
+        } else {
+            lines
+        }
+    }
 }
 
 /// The tool says which text it wrote over, which may be another than was judged: somebody saved in between.
-/// `None` where nobody can tell the whole of both texts.
-fn texts(judged: &JudgedWrite, call: &ToolCall) -> Option<Texts> {
-    let as_judged = || {
+/// `None` where nobody can tell the whole of both texts. `stands` is what is in the file now.
+fn texts(judged: &JudgedWrite, call: &ToolCall, stands: &TextThere) -> Option<Texts> {
+    let Some(wrote) = &call.wrote else {
         let before = match &judged.stands {
             Stands::NoFile => None,
             Stands::Text(LeftText(text)) => Some(text.to_string()),
@@ -94,27 +126,39 @@ fn texts(judged: &JudgedWrite, call: &ToolCall) -> Option<Texts> {
         };
         let LeftText(after) = judged.leaves.as_ref()?;
         let after = after.to_string();
-        Some(Texts { before, after })
+        return Some(Texts { before, after });
     };
-    let Some(wrote) = &call.wrote else {
-        return as_judged();
+    let after_an_edit = |now: Option<&str>| text_after(&call.tool, &call.input, now);
+    // An edit leaves the ends of the lines as they were, so what it left has them still.
+    let left_in = |told: &str| match stands {
+        TextThere::Text(stands) if wrote.leaves.is_none() => {
+            let left = after_an_edit(Some(&plain(told)))?;
+            (plain(stands) == left).then(|| Form::of(stands))?
+        }
+        _ => None,
     };
     let before = match (&wrote.over, &judged.stands) {
         (WroteOver::NotSaid, _) | (WroteOver::Text(_), Stands::NotRead) => return None,
         (WroteOver::NoFile, _) => None,
         (WroteOver::Text(told), Stands::Text(LeftText(text))) => {
-            if is_the_same_as_told(text, told) {
-                Some(text.to_string())
-            } else if is_told_as_it_is(text) {
-                Some(told.clone())
+            let (known, left_in) = (Form::of(text), left_in(told));
+            if plain(text) == plain(told) {
+                // Somebody changed the ends alone, before the tool or after it.
+                let is_kept = known.is_none() || left_in.is_none_or(|left| Some(left) == known);
+                Some(is_kept.then(|| text.to_string())?)
             } else {
-                return None;
+                let form = left_in.or_else(|| known.filter(|known| *known == Form::PLAIN))?;
+                Some(form.gives(told))
             }
         }
-        (WroteOver::Text(told), Stands::NoFile) => Some(told.clone()),
+        (WroteOver::Text(told), Stands::NoFile) => {
+            Some(left_in(told).map_or_else(|| told.clone(), |form| form.gives(told)))
+        }
     };
-    let given = || text_after(&call.tool, &call.input, before.as_deref());
-    let after = wrote.leaves.clone().or_else(given)?;
+    let after = match &wrote.leaves {
+        Some(leaves) => leaves.clone(),
+        None => after_an_edit(before.as_deref())?,
+    };
     Some(Texts { before, after })
 }
 
@@ -124,6 +168,7 @@ impl KeepsTurns for Keeps {
         still_running: &[String],
         left_running: RunsOn,
     ) -> Result<String, WhyNoUndo> {
+        self.end();
         self.judged.retain(|call, _| still_running.contains(call));
         let left_running = match left_running {
             RunsOn::Nothing => LeftRunning::Nothing,
@@ -157,10 +202,13 @@ impl KeepsTurns for Keeps {
         self.keeper.never_ran(call);
     }
 
-    fn ended(&mut self, call: &ToolCall) {
+    fn ended(&mut self, call: &ToolCall, how: CallEnd) {
         let judged = self.judged.remove(&call.id);
-        let judged = judged.as_ref();
-        let texts = judged.and_then(|judged| Some((judged, texts(judged, call)?)));
+        let judged = judged.as_ref().filter(|_| how == CallEnd::Done);
+        let texts = judged.and_then(|judged| {
+            let stands = text_there(&self.folder, &judged.path);
+            Some((judged, texts(judged, call, &stands)?))
+        });
         let rewrote = texts.as_ref().map(|(judged, texts)| Rewrote {
             path: &judged.path,
             before: texts.before.as_deref(),
@@ -176,6 +224,9 @@ impl KeepsTurns for Keeps {
     }
 
     fn end(&mut self) {
+        if let Some(receipts) = &mut self.receipts {
+            self.keeper.has_receipts(receipts.new_ones());
+        }
         self.keeper.end();
     }
 }

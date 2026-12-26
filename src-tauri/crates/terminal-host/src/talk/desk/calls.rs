@@ -9,14 +9,14 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 
 use agent_talk::program::{Report, TalkProgram, ToolCall};
-use agent_talk::{PersonsWords, RunsOn, SaidAt, TurnLimit, WhyHeldBack, WriteNote};
+use agent_talk::{PersonsWords, RunsOn, SaidAt, StepState, TurnLimit, WhyHeldBack, WriteNote};
 use uuid::Uuid;
 
 use super::coming::{Come, Head};
 use super::keeping::{CallOf, Keeper};
 use super::reading_back::{Answered, Answers};
 use super::{Listening, Tells, Way, locked};
-use crate::judging::{CallToJudge, Goes, Judged, JudgesCalls, MayWrite};
+use crate::judging::{CallEnd, CallToJudge, Goes, Judged, JudgesCalls, MayWrite};
 use crate::talk::hook::NOTHING_TO_SAY;
 
 /// What is made of the calls of one run as they come, before anything is told of them.
@@ -300,12 +300,16 @@ impl Listening {
                 }
                 return;
             }
-            Report::CallEnded(tool, _) => {
+            Report::CallEnded(tool, state) => {
                 if tool.by.agent_id.is_none() {
                     door.limits.call_ended();
                 }
                 if let Some(keeper) = keeper {
-                    keeper.ended(Box::new(tool));
+                    let how = match state {
+                        StepState::Done => CallEnd::Done,
+                        _ => CallEnd::FailedOrStopped,
+                    };
+                    keeper.ended(Box::new(tool), how);
                 }
             }
             Report::Rests { left_running, .. } => rests(left_running),

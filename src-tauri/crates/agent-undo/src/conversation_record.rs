@@ -211,17 +211,41 @@ impl ConversationRecord {
         let earlier = self.cannot_tell.iter().rposition(goes_on);
         let earlier = earlier.map(|place| self.cannot_tell.remove(place));
         let earlier = earlier.map_or_default(|standing| standing.files);
-        for file in joined(&earlier, vec![file]) {
-            self.cannot_tell.push(WriteGroup {
-                id: id_of_a_doubt(turn, &file),
-                turn,
-                closed_at_ms: now_ms,
-                undone_at_ms: None,
-                undo_began_at_ms: None,
-                may_hold_others: false,
-                why: Some(why),
-                files: vec![file],
-            });
+        let path = file.path.clone();
+        let one_change = joined(&earlier, vec![file]);
+        if one_change.is_empty() && why == WhyCannotTell::OverTheAgents {
+            // The text of before is back, and what stood in between is gone by a tool of the agent.
+            self.note_changed_by_others(turn, BTreeSet::from([path]));
+        }
+        for file in one_change {
+            self.note_not_told_yet(turn, file, why, now_ms);
+        }
+    }
+
+    /// A doubt by itself, which [`Self::withdraw_doubt`] takes out again by [`id_of_a_doubt`].
+    pub(crate) fn note_not_told_yet(
+        &mut self,
+        turn: u32,
+        file: GroupFile,
+        why: WhyCannotTell,
+        now_ms: i64,
+    ) {
+        self.cannot_tell.push(WriteGroup {
+            id: id_of_a_doubt(turn, &file),
+            turn,
+            closed_at_ms: now_ms,
+            undone_at_ms: None,
+            undo_began_at_ms: None,
+            may_hold_others: false,
+            why: Some(why),
+            files: vec![file],
+        });
+    }
+
+    pub(crate) fn withdraw_doubt(&mut self, id: &str) {
+        let last = self.cannot_tell.iter().rposition(|doubt| doubt.id == id);
+        if let Some(place) = last {
+            self.cannot_tell.remove(place);
         }
     }
 
@@ -249,49 +273,8 @@ impl ConversationRecord {
             group.may_hold_others |= may_hold_others;
             return;
         }
-        self.insert(self.groups.len(), turn, files, may_hold_others, now_ms);
-    }
-
-    /// Adds a change that was a doubt so far, in front of the group of its turn that goes on from it.
-    pub(crate) fn record_what_is_proven_now(&mut self, turn: u32, file: GroupFile, now_ms: i64) {
-        let goes_on = |group: &WriteGroup| {
-            let mut files = group.files.iter();
-            group.turn == turn
-                && files.any(|later| later.path == file.path && later.before == file.after)
-        };
-        let place = self.groups.iter().position(goes_on);
-        let place = place.unwrap_or(self.groups.len());
-        self.insert(place, turn, vec![file], false, now_ms);
-    }
-
-    pub(crate) fn has_doubt(&self, turn: u32, is_it: impl Fn(&GroupFile) -> bool) -> bool {
-        let mut doubts = self.cannot_tell.iter();
-        doubts.any(|doubt| doubt.stands_in(turn) && doubt.files.iter().all(&is_it))
-    }
-
-    /// Takes the doubts of `turn` out that still stand and that `is_it` says so of.
-    pub(crate) fn take_doubts(
-        &mut self,
-        turn: u32,
-        is_it: impl Fn(&GroupFile) -> bool,
-    ) -> Vec<GroupFile> {
-        let is_taken =
-            |doubt: &mut WriteGroup| doubt.stands_in(turn) && doubt.files.iter().all(&is_it);
-        let taken = self.cannot_tell.extract_if(.., is_taken);
-        taken.flat_map(|doubt| doubt.files).collect()
-    }
-
-    fn insert(
-        &mut self,
-        place: usize,
-        turn: u32,
-        files: Vec<GroupFile>,
-        may_hold_others: bool,
-        now_ms: i64,
-    ) {
-        let id = format!("{turn}-{}", self.groups.len() + 1);
-        let group = WriteGroup {
-            id,
+        self.groups.push(WriteGroup {
+            id: format!("{turn}-{}", self.groups.len() + 1),
             turn,
             closed_at_ms: now_ms,
             undone_at_ms: None,
@@ -299,8 +282,7 @@ impl ConversationRecord {
             may_hold_others,
             why: None,
             files,
-        };
-        self.groups.insert(place, group);
+        });
     }
 
     /// Drops what every other turn recorded. Answers whether anything is left.
@@ -326,7 +308,7 @@ impl ConversationRecord {
 }
 
 /// It names the two texts, so a press that saw others finds nothing.
-fn id_of_a_doubt(turn: u32, file: &GroupFile) -> String {
+pub(crate) fn id_of_a_doubt(turn: u32, file: &GroupFile) -> String {
     let side = |hash: &Option<String>| hash.clone().unwrap_or_default();
     let (before, after) = (side(&file.before), side(&file.after));
     let named = format!("{}\n{before}\n{after}", file.path);
