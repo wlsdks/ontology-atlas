@@ -89,7 +89,8 @@
   "state": {
     "on": "予約済み",
     "paused": "一時停止中",
-    "running": "実行中"
+    "running": "実行中",
+    "onPress": "手動で実行"
   },
   "outcome": {
     "none": "新規",
@@ -302,10 +303,10 @@
     "preview": {
       "title": "実行すると起きること",
       "checkSourcesReview": "Atlasが開いている間{cadence}、Atlasが各ウィキページを引用した資料と照合し、資料が変わったページを実行履歴に残します。ファイルは変わりません。",
-      "checkSourcesDraft": "Atlasが開いている間{cadence}、Atlasが各ウィキページを引用した資料と照合します。資料が変わっていれば、エージェントが1回実行して更新したページを下書きとして書きます。オントロジーは変えません。",
-      "importDraft": "Atlasが開いている間{cadence}、エージェントが{service}を読み、新しい文書や変わった文書を1回あたり最大{limit, plural, other {#件}}までsources/にコピーし、それをもとにウィキページを下書きとして書きます。オントロジーは変えません。",
-      "reviewOntology": "Atlasが開いている間{cadence}、エージェントがオントロジーとコードを読み、小さな改善を1つ実行履歴に提案します。ファイルは変わりません。提案はマップで自分で適用します。",
-      "recheckMark": "Atlasが開いている間{cadence}、エージェントが文書より後にコードが変わった概念を最大{limit, plural, other {#件}}まで読み直します。まだ正しい概念にはAtlasがevidence_checkedを記録し、チェックアウト中のブランチにその文書をコミットします。プッシュはしません。実行履歴でワンクリックすればこの実行を元に戻せます。",
+      "checkSourcesDraft": "{starts, select, press {「今すぐ実行」を押すと} other {Atlasが開いている間{cadence}}}、Atlasが各ウィキページを引用した資料と照合します。資料が変わっていれば、エージェントが1回実行して更新したページを下書きとして書きます。オントロジーは変えません。",
+      "importDraft": "{starts, select, press {「今すぐ実行」を押すと} other {Atlasが開いている間{cadence}}}、エージェントが{service}を読み、新しい文書や変わった文書を1回あたり最大{limit, plural, other {#件}}までsources/にコピーし、それをもとにウィキページを下書きとして書きます。オントロジーは変えません。",
+      "reviewOntology": "{starts, select, press {「今すぐ実行」を押すと} other {Atlasが開いている間{cadence}}}、エージェントがオントロジーとコードを読み、小さな改善を1つ実行履歴に提案します。ファイルは変わりません。提案はマップで自分で適用します。",
+      "recheckMark": "{starts, select, press {「今すぐ実行」を押すと} other {Atlasが開いている間{cadence}}}、エージェントが文書より後にコードが変わった概念を最大{limit, plural, other {#件}}まで読み直します。まだ正しい概念にはAtlasがevidence_checkedを記録し、チェックアウト中のブランチにその文書をコミットします。プッシュはしません。実行履歴でワンクリックすればこの実行を元に戻せます。",
       "checkMapReview": "Atlasが開いている間{cadence}、決まったルールですべての概念を自分のファイルとGitに照らして比べ、新しく見つかったものを「レビュー」の「レビューするもの」に載せます。エージェントもAIも実行せず、このコンピューターの外に出るものもありません。文書は変わりません。",
       "checkSourcesNothing": "保存した回答はWikiで個別にレビューするため、この自動化で確認するページはありません。別のフォルダを選んでください。"
     },
@@ -315,7 +316,9 @@
     "lastFailed": "前回の実行は失敗しました。理由は実行履歴にあります。",
     "kindChanges": "この自動化が行う内容が変わります。保存すると、このコンピュータで許可されます。",
     "otherServices": "ほかに読むサービス",
-    "importName": "{service}から取り込む"
+    "importName": "{service}から取り込む",
+    "startsOnPress": "お使いのClaude Codeは、依頼したときだけ動きます。設定した時刻になっても自動では始まりません。",
+    "costOnPress": "「今すぐ実行」を押すたびにエージェントを1回実行します。"
   },
   "mapCheck": {
     "defaultName": "毎晩マップを点検",
@@ -588,5 +591,6 @@
     },
     "onlyInGit": "Gitリポジトリでのみ使えます"
   },
-  "noAgentShort": "エージェントなし"
+  "noAgentShort": "エージェントなし",
+  "startsOnPress": "「今すぐ実行」を押したときだけ始まります"
 }

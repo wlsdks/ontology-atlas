@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEven
 import { useLocale, useTranslations } from 'use-intl';
 
 import { DEFAULT_RECHECK_LIMIT, DEFAULT_SERVICE_ROUND_LIMIT, roundWidens, type ScheduleRecord, turnsPerDay } from '@/entities/library-round';
-import { RECHECK_MAX_SENT_BYTES, type AgentReadiness } from '@/features/library-rounds';
+import { RECHECK_MAX_SENT_BYTES, type AgentReadiness, type RoundsRunnerValue } from '@/features/library-rounds';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -63,6 +63,7 @@ export interface AutomationBuilderProps {
   startsOn?: Chain;
   allowedHere: boolean;
   agent: AgentReadiness;
+  agentStarts: RoundsRunnerValue['agentStarts'];
   inRepository: boolean | null;
   services: ServiceList;
   folders: readonly string[];
@@ -83,7 +84,7 @@ const WARNING_INK = 'text-[color:var(--color-amber-source-a90)]';
 const insetFor = (slot: ChainSlot): InsetView => ({ slot, mode: slot === 'then' ? 'palette' : 'settings' });
 
 export function AutomationBuilder({
-  lane, round, startsOn, allowedHere, agent, inRepository, services, folders, existingNames, running, anyRunning, lastFailed, onSave, onClose, onShowHistory,
+  lane, round, startsOn, allowedHere, agent, agentStarts, inRepository, services, folders, existingNames, running, anyRunning, lastFailed, onSave, onClose, onShowHistory,
 }: AutomationBuilderProps) {
   const t = useTranslations('automations');
   const tRounds = useTranslations('library.rounds');
@@ -167,7 +168,8 @@ export function AutomationBuilder({
   };
   // Saving a new source check starts its first run at once, unless another run holds the turn.
   const firstRun = round === null && record?.kind === 'consistency' ? tRounds(anyRunning ? 'sheet.readbackQueued' : 'sheet.readbackNow') : '';
-  const cost = costLine(chain, perDay, settings, locale, t, tRounds);
+  const startsOnPress = agentStarts === 'on-a-press' && chainNeedsAgent(chain);
+  const cost = startsOnPress && chain.do !== 'checkSources' ? { text: t('builder.costOnPress'), alarming: false } : costLine(chain, perDay, settings, locale, t, tRounds);
 
   return (
     <section aria-labelledby={titleId} data-testid="automation-builder" data-chain-valid={problem === null} onKeyDown={cancelOnEscape}
@@ -205,6 +207,7 @@ export function AutomationBuilder({
               <p key={previewKey} role="status" className="motion-swap-in mt-1.5 max-w-prose text-body-lg leading-body-lg text-[color:var(--color-text-primary)] break-keep">
                 {t(`builder.preview.${checksNothing ? 'checkSourcesNothing' : previewKey}`, {
                   cadence: cadenceLabel(cadence),
+                  starts: startsOnPress ? 'press' : 'clock',
                   service: serviceNames,
                   limit: chain.do === 'recheckConcepts' ? recheckLimitOf(settings) ?? DEFAULT_RECHECK_LIMIT : settings.serviceLimit ?? DEFAULT_SERVICE_ROUND_LIMIT,
                 })}
@@ -212,6 +215,7 @@ export function AutomationBuilder({
               </p>
               <p data-testid="automation-cost" data-cost-tone={cost.alarming ? 'alarming' : 'quiet'}
                 className={cn('mt-2 text-label leading-label', cost.alarming ? WARNING_INK : 'text-[color:var(--color-text-tertiary)]')}>{cost.text}</p>
+              {startsOnPress ? <p data-testid="automation-starts-on-press" className="mt-2 text-body leading-body text-[color:var(--color-text-secondary)]">{t('builder.startsOnPress')}</p> : null}
               {kindChanges ? <p data-testid="automation-kind-changes" className={cn('mt-2 text-body leading-body', WARNING_INK)}>{t('builder.kindChanges')}</p> : null}
               {widened ? <p data-testid="automation-widens" className={cn('mt-2 text-body leading-body', WARNING_INK)}>{t('editWidens')}</p> : null}
             </div>

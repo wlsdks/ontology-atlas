@@ -42,6 +42,7 @@ type Session = {
 const h = vi.hoisted(() => ({
   /** Turns whose requests were all decided; a page write is decided by the Rust program, in real time. */
   turnsDecided: 0,
+  engine: 'acp' as 'acp' | 'talk',
   store: null as unknown,
   ledger: null as unknown,
   mapCheckStore: null as unknown,
@@ -71,6 +72,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('@/widgets/acp-chat-panel', () => ({
+  panelEngineOf: () => h.engine,
   answerTurns: {
     underWay: (rootPath: string) => h.answers.folders.has(rootPath),
     subscribe: (listener: () => void) => {
@@ -212,6 +214,7 @@ function memoryFile(text: string | null = null) {
 
 beforeEach(() => {
   h.turnsDecided = 0;
+  h.engine = 'acp';
   h.ledger = memoryRoundLedger();
   h.mapCheckStore = createMapCheckStore(memoryFile());
   h.finishedCheck = memoryFinishedCheck(memoryFile());
@@ -816,6 +819,27 @@ describe('the clock, the lock and the folder', () => {
     await advance(60_000);
     await settle();
     expect(lines().map((line) => [line.roundId, line.outcome])).toEqual([['mark', 'held'], ['redraft', 'held'], ['r', 'reviewed']]);
+  });
+
+  it('starts nothing that may ask the person’s own Claude Code but by Run now, and runs the others', async () => {
+    h.engine = 'talk';
+    h.runtimes = [READY_CLAUDE];
+    const review = at('r', { nextDueAt: '2026-09-28T02:00:00.000Z' });
+    const mark = at('mark', { kind: 'consistency', onStale: 'mark' });
+    h.store = createMemoryRoundStore(JSON.stringify({ v: 1, rounds: [review, mark] }));
+    for (const round of [review, mark]) allowHere(round);
+    h.session = scriptedSession([], []);
+    const { result } = renderHook(() => useRoundsRunner(), { wrapper });
+    await settle();
+    await advance(120_000);
+    await settle();
+    expect(result.current.agent).toBe('ready');
+    expect(result.current.agentStarts).toBe('on-a-press');
+    expect(lines().map((line) => line.roundId)).toEqual(['mark']);
+    await act(async () => result.current.runNow('r'));
+    await advance(60_000);
+    await settle();
+    expect(lines().map((line) => [line.roundId, line.outcome, line.trigger])).toContainEqual(['r', 'reviewed', 'manual']);
   });
 
   it('runs no recheck while the history cannot be read, and runs the due one once it can', async () => {
