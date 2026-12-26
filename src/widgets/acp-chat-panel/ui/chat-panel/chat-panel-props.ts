@@ -8,6 +8,7 @@ import type { AgentDockHost } from '@/shared/ui/agent-dock/agent-connection-iden
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
 import type { SelectedConcept } from '@/shared/lib/agent-request/selected-concept';
+import type { FilesUndone } from '@/shared/lib/agent-undo';
 import type { SeatedRequest } from '@/shared/lib/agent-chat/message-box';
 import type { DraftStore } from '@/shared/lib/agent-chat/use-message-box';
 
@@ -21,10 +22,11 @@ import type {
   AcpTurnStart,
   AcpTurnToolActivity,
   ChatSuggestion,
+  HeldSession,
   InvestigationSendGuard,
   KnownRelations,
   TaskBaselineCaptureResult,
-  useAcpSession,
+  UseAcpSessionOptions,
 } from '@/features/acp-session';
 import type { WikiTemplateProblem } from '@/features/library';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
@@ -36,7 +38,7 @@ import type { AcpTurnEnd } from './turn/use-turn-end';
 
 export type ChatT = ReturnType<typeof useTranslations<'acpChat'>>;
 
-export type SessionState = ReturnType<typeof useAcpSession>;
+export type SessionState = HeldSession;
 
 export type FooterStatus = Exclude<SessionState['status'], 'idle'> | 'stopped' | 'awaiting' | 'asked';
 
@@ -97,6 +99,8 @@ export interface HeldRequest {
   lead: string;
   /** The app's request it was written from; null for the person's own words. */
   request: SeatedRequest | null;
+  /** The files its text tells the agent of as undone. */
+  undone?: FilesUndone | null;
   runtimeId: string;
   vaultRoot: string | null;
 }
@@ -151,6 +155,8 @@ export interface AcpChatPanelProps {
    * the app. It is data, not a callback: a parked panel keeps the door of the screen it left.
    */
   askDoor?: AppAddress;
+  /** The screen the running answer was sent from, where that is not the one that seats the conversation. */
+  sentFrom?: AppAddress;
   mcpServers?: unknown[];
   /** False renders the scaffold without starting the ACP process. */
   sessionEnabled?: boolean;
@@ -268,7 +274,7 @@ export interface AcpChatPanelProps {
   /** Its writes ask in every turn; see the session's option of that name, as for the two below. */
   asksEachWrite?: boolean;
   turnAsksEachWrite?: (turn: AcpTurnStart) => boolean;
-  isOutsidePlace?: Parameters<typeof useAcpSession>[0]['isOutsidePlace'];
+  isOutsidePlace?: UseAcpSessionOptions['isOutsidePlace'];
   /**
    * Another conversation holds this folder: this one starts no agent, resumes and sends nothing, and
    * offers that one's Stop until it lets go. What the person sends here waits until then.

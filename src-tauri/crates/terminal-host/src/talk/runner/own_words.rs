@@ -1,6 +1,7 @@
-//! The message that was sent from Atlas, from its first letter in the terminal to where Claude Code says it
+//! The message that was sent from Atlas, from its first letter in the terminal to where the agent says it
 //! back.
 
+use agent_talk::program::TalkProgram;
 use agent_talk::{ItemKey, Said, SaidAt, Sending};
 
 use super::Runner;
@@ -15,8 +16,8 @@ pub(super) struct OwnWords {
 }
 
 impl OwnWords {
-    pub(super) fn reads(&self, prompt: &str) -> bool {
-        reads_as(&squeezed(prompt), &self.text)
+    pub(super) fn reads(&self, program: &dyn TalkProgram, prompt: &str) -> bool {
+        reads_as(program, &squeezed(prompt), &self.text)
     }
 }
 

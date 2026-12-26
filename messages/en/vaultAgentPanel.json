@@ -127,6 +127,8 @@
   },
   "choose": {
     "heading": "Choose who answers here",
+    "claude": "Use your Claude Code",
+    "claudeLine": "Install it or sign in in a terminal. The Agents page shows what is missing.",
     "key": "Add an API key",
     "keyLine": "Anthropic, OpenAI or Gemini. The key stays in this computer's keychain.",
     "local": "Use a local model",

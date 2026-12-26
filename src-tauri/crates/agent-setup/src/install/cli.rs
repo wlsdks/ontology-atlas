@@ -1,12 +1,11 @@
 use std::path::{Path, PathBuf};
 
-use crate::registry::registry_agent;
+use crate::listed_agents::listed_agent;
 
 /// Only CLIs meeting all four conditions of `.claude/rules/surfaces.md`
 /// ("Installing an agent tool for the user"): version pinned and installed under the
 /// app's own prefix, never global npm or the system PATH.
-/// An agent whose registry launch is its own npm package installs that same pinned package,
-/// so the session later runs exactly what was installed.
+/// An agent listed as started from its own npm package installs that same version of it.
 const INSTALLABLE_CLI: &[(&str, &str)] = &[
     ("claude-acp", "@anthropic-ai/claude-code@2.1.237"),
     ("codex-acp", "@openai/codex@0.148.0"),
@@ -153,7 +152,7 @@ impl AgentPackage {
             system: System::HERE,
             prefix: managed_cli_prefix(app_data_dir),
             name: package.rsplit_once('@').map_or(package, |(name, _)| name),
-            program: registry_agent(runtime_id)?.cli.as_deref()?,
+            program: listed_agent(runtime_id)?.command()?,
         })
     }
 

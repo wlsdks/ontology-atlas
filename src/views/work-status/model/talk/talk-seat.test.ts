@@ -30,6 +30,12 @@ describe('the foot of a conversation', () => {
     expect(seat({ stands: 'answered', turns: [{ ...turn, uncounted: 1 }] })).toMatchObject({ files: 2, lines: null });
   });
 
+  it('says how long the person waited, not how long Atlas heard of it, and nothing where nobody knows', () => {
+    const turn = turnOf('one', { startedAt: momentAt(15), endedAt: momentAt(17), ended: { kind: 'whole' } });
+    expect(seat({ stands: 'answered', turns: [turn] })).toMatchObject({ tookMs: 17_000 });
+    expect(seat({ stands: 'answered', turns: [{ ...turn, askedAt: null }] })).toMatchObject({ at: momentAt(17), tookMs: null });
+  });
+
   it.each<[FailedBy, string | null]>([['rate-limit', 'usageLimit'], ['cloud-sign-in', 'signIn'], ['account-on-hold', 'payment'], ['too-long', 'tooLong'], ['server', null], ['unknown', null]])('says of %s only what a person can act on', (by, help) => {
     expect(seat({ stands: 'failed', turns: [turnOf('one', { endedAt: momentAt(5), ended: { kind: 'failed', by } })] })).toEqual({ is: 'failed', at: momentAt(5), help });
   });

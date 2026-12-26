@@ -1,6 +1,8 @@
 //! What was found of a call before it went, and whether its turn can be undone.
 
-use agent_talk::{ItemKey, Said, SaidAt, StepState, TurnUndo, WhyHeldBack, WriteNote};
+use agent_talk::{
+    FirstQuestion, ItemKey, Said, SaidAt, StepState, TurnUndo, WhyHeldBack, WriteNote,
+};
 
 use super::{Runner, Stands};
 
@@ -28,6 +30,13 @@ impl Runner {
     pub(in crate::talk) fn undo(&mut self, at: SaidAt, undo: TurnUndo) {
         if let Some(turn) = self.turn_at(at).map(|turn| turn.key.clone()) {
             self.say(at, Said::Undo { turn, undo });
+        }
+    }
+
+    /// What its screen shows before any hook tells a thing.
+    pub(in crate::talk) fn asks_first(&mut self, at: SaidAt, asks: Option<FirstQuestion>) {
+        if self.stands == Stands::NotHeard {
+            self.say(at, Said::AsksFirst(asks));
         }
     }
 

@@ -10,6 +10,10 @@ const SYSTEM_PATH: &str = if cfg!(target_os = "macos") {
     "/usr/local/bin:/usr/bin:/bin:/usr/local/sbin:/usr/sbin:/sbin"
 };
 
+/// Where an agent's own installer may put it. Not every shell's files name this folder, and the
+/// installer only advises to add it.
+const OF_THE_INSTALLER: &str = ".local/bin";
+
 /// Read by programs to know which terminal they run in.
 const TERMINAL_NAME: &str = "Ontology_Atlas";
 
@@ -51,6 +55,12 @@ const OF_THE_LOGIN: &[&str] = &[
     "DBUS_SESSION_BUS_ADDRESS",
 ];
 
+/// The installer's folder stands last, so it only answers for what no other folder has.
+fn search_path(home: &Path) -> OsString {
+    let folders = std::env::split_paths(SYSTEM_PATH).chain([home.join(OF_THE_INSTALLER)]);
+    std::env::join_paths(folders).unwrap_or_else(|_| SYSTEM_PATH.into())
+}
+
 /// The whole environment a terminal's shell starts with. `held` answers what Atlas itself has.
 pub(crate) fn environment(
     account: &Account,
@@ -62,7 +72,7 @@ pub(crate) fn environment(
         ("USER", account.name.clone()),
         ("LOGNAME", account.name.clone()),
         ("SHELL", account.shell.clone().into()),
-        ("PATH", SYSTEM_PATH.into()),
+        ("PATH", search_path(&account.home)),
         ("PWD", folder.into()),
         ("TERM", "xterm-256color".into()),
         ("COLORTERM", "truecolor".into()),
@@ -129,5 +139,22 @@ mod tests {
         );
         assert!(variables.contains(&("SHELL", "/opt/fish".into())));
         assert!(variables.contains(&("SSH_AUTH_SOCK", "/agent".into())));
+    }
+
+    #[test]
+    fn a_program_the_installer_put_in_the_home_folder_is_found_last() {
+        let path_of = |home: &str| {
+            let account = Account {
+                name: "sam".into(),
+                home: home.into(),
+                shell: "/opt/fish".into(),
+            };
+            let variables = environment(&account, Path::new("/work"), |_| None);
+            let path = variables.into_iter().find(|(name, _)| *name == "PATH");
+            path.unwrap().1
+        };
+        let after_the_systems = format!("{SYSTEM_PATH}:/Users/sam/.local/bin");
+        assert_eq!(path_of("/Users/sam"), *after_the_systems);
+        assert_eq!(path_of("/Volumes/a:b"), SYSTEM_PATH);
     }
 }

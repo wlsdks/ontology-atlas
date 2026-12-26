@@ -79,7 +79,7 @@ impl Carried {
 
 /// What a terminal's thread does once something ended.
 pub(crate) struct After<Agent, Program> {
-    /// Claude Code left the person in the shell. Called for each output from then on.
+    /// The agent left the person in the shell. Called for each output from then on.
     pub(crate) the_agent: Agent,
     /// Before the end is told.
     pub(crate) the_program: Program,
@@ -325,7 +325,7 @@ mod tests {
     use crate::Size;
     use crate::pseudo_terminal::{Start, start};
 
-    /// How Claude Code stands when `close` comes before anything of `line` was read.
+    /// How the agent stands when `close` comes before anything of `line` was read.
     fn unread(
         line: impl FnOnce(&AgentMarks) -> String,
         close: impl FnOnce(&Carried, &Listener, AtlasSide, Child),

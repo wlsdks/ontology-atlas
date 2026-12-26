@@ -1,6 +1,5 @@
 use super::*;
 use crate::launch::npx_cache::npx_launch_package;
-use crate::registry::snapshot;
 use crate::test_support::{empty_dirs, npx_package, probe_with, test_bin, test_path_env};
 use std::collections::HashSet;
 
@@ -31,7 +30,7 @@ fn launch_prefers_an_installed_adapter_and_falls_back_to_pinned_npx() {
         )
         .unwrap();
         assert_eq!(launch.program, test_bin("npx"));
-        let cutoff = snapshot().npm_dependency_cutoff.as_deref().unwrap();
+        let cutoff = adapter_packages::DEPENDENCY_CUTOFF;
         assert_eq!(
             launch.args,
             vec![

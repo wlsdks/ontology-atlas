@@ -13,13 +13,10 @@ use crate::load::attribute::{ToolGroup, group_for, is_gradle_daemon_folder};
 use agents_at_work::computer::{Computer, this_computer};
 use agents_at_work::worktrees_listed::deepest_worktree;
 use machine_calls::process_key::ProcessKey;
-use machine_facts::{Birth, Listing, ProcessFacts, self_and_ancestors};
+use machine_facts::{Birth, Listing, ProcessFacts, SHELLS, self_and_ancestors};
 
 /// launchd, which no signal of Atlas may name.
 const LAUNCHD_PID: u32 = 1;
-
-/// The kernel names of the shells an agent runs a command in.
-const SHELLS: [&str; 8] = ["zsh", "bash", "sh", "fish", "dash", "ksh", "tcsh", "csh"];
 
 /// One dev server that may be stopped, with every fact its offer rests on.
 #[derive(Clone, PartialEq, Eq)]

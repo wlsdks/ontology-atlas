@@ -1,5 +1,6 @@
 #![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -94,10 +95,10 @@ fn a_question_that_went_is_in_nothing_a_reader_is_told() {
         },
         &|| talks.forgotten(task, "one"),
     ];
-    talks.opened(task, "two");
+    talks.opened(task, "two", Path::new("/task"));
     talks.hear(task, "two", asks("a1", "stays"), Instant::now());
     for end in ends {
-        talks.opened(task, "one");
+        talks.opened(task, "one", Path::new("/task"));
         let page = Attachment::from(talks.attach_asks());
         let first = told(&page);
         assert_eq!(first["kind"], "snapshot");
@@ -118,6 +119,7 @@ fn what_a_panel_s_agent_says_is_in_its_own_conversation_alone() {
         talks: Arc::clone(&talks),
         ends: Arc::new(|_, _| {}),
         state_of_file: Arc::new(|_| None),
+        ceiling: None,
         talk: Arc::new(PanelTalk::new(
             "/vault".into(),
             RunKind::InTheFolder,
@@ -141,7 +143,7 @@ fn what_a_panel_s_agent_says_is_in_its_own_conversation_alone() {
             Instant::now(),
         );
     }
-    talks.opened(Uuid::nil(), "a task's");
+    talks.opened(Uuid::nil(), "a task's", Path::new("/task"));
     let next = told(&list);
     assert_eq!(next["body"]["standing"]["terminal"], "a task's", "{next}");
 

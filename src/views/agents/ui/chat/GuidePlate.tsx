@@ -3,11 +3,13 @@ import { useTranslations } from 'use-intl';
 
 import { authRepairOf } from '@/features/acp-session';
 import type { SignInWords } from '@/features/agent-accounts';
+import { IS_CODEX_IN_TERMINAL } from '@/shared/config/agent/codex-in-terminal';
 import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { TextPress, textPressClass } from '@/shared/ui/controls/text-press';
 
 import type { ChatAgentEntry } from '../../model/chat-agents';
+import { useListCatchesUp } from '../../model/use-list-catches-up';
 import { ExternalLink } from '../agent-actions';
 import { CheckDialog, DetailsDialog } from './AgentDialogs';
 import { OpenChatPress, useCheckOf } from './detail-parts';
@@ -16,13 +18,13 @@ import { RowMenu } from './RowMenu';
 
 /**
  * An agent that installs and signs in by its own guide or a terminal: its chats use the sign-in its program has. `signIn` is what
- * that program just said, and `isSignedOut` whether that was "nobody"; without it the list's own detection speaks. `isRefused`:
+ * that program just said, and `account` whether that was somebody (`in`) or nobody (`out`); without it the list's own detection speaks. `isRefused`:
  * the last chat was refused with that sign-in, whatever the program says of it.
  */
-export function GuidePlate({ entry, signIn, isSignedOut, isRefused, onAskAgain, onChecked, onOpenChat }: {
+export function GuidePlate({ entry, signIn, account, isRefused, onAskAgain, onChecked, onOpenChat }: {
   entry: ChatAgentEntry;
   signIn: SignInWords | null;
-  isSignedOut: boolean;
+  account: 'in' | 'out' | null;
   isRefused: boolean;
   /** Asks its program once more who is signed in; null where that is not asked. */
   onAskAgain: (() => void) | null;
@@ -32,6 +34,8 @@ export function GuidePlate({ entry, signIn, isSignedOut, isRefused, onAskAgain, 
   const t = useTranslations('agents');
   const { runtime, lane } = entry;
   const doctor = useCheckOf(entry);
+  useListCatchesUp(entry, account);
+  const isSignedOut = account === 'out';
   const [reading, setReading] = useState<'details' | 'check' | null>(null);
   const check = () => {
     setReading('check');
@@ -70,7 +74,7 @@ export function GuidePlate({ entry, signIn, isSignedOut, isRefused, onAskAgain, 
     return lane.reason === 'ready' ? t('chat.signedIn') : t(`board.chat.${lane.reason}`);
   })();
   const chat = (() => {
-    if (chatIsSignedOut) return t('chat.guideFirst', { agent: entry.label });
+    if (chatIsSignedOut || (isSignedOut && lane.action === 'chat')) return t('chat.guideFirst', { agent: entry.label });
     if (asking) return <Asking>{t(`board.chat.${lane.reason}`)}</Asking>;
     if (lane.action === 'check') return t(lane.reason === 'needsNode' ? 'chat.next.needsNode.body' : 'chat.next.needsUv.body');
     return lane.reason === 'loginUnconfirmed' ? t('chat.next.loginUnconfirmed.body') : t('accounts.chatSentence.same', { agent: entry.label });
@@ -107,14 +111,15 @@ export function GuidePlate({ entry, signIn, isSignedOut, isRefused, onAskAgain, 
         data-chat-reason={lane.reason}
         says={chat}
         press={
-          lane.action === 'chat' ? (
+          lane.action === 'chat' && !isSignedOut ? (
             <OpenChatPress entry={entry} onOpenChat={onOpenChat} />
           ) : lane.action === 'check' ? (
             <TextPress lead data-testid={`app-settings-runtime-check-${runtime.id}`} onClick={check}>{t('board.chatAction.check')}</TextPress>
           ) : null
         }
         menu={
-          <RowMenu
+          // Both look into the adapter, which a chat in a terminal does not use.
+          runtime.id === 'codex-acp' && IS_CODEX_IN_TERMINAL ? null : <RowMenu
             label={t('chat.more', { agent: entry.label })}
             testId="agents-chat-menu"
             items={[

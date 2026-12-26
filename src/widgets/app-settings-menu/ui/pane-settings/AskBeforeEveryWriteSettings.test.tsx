@@ -9,6 +9,7 @@ import { invokeOf } from '@/tests/helpers/fake-operations';
 import enMessages from '../../../../../messages/en.json';
 import { AskBeforeEveryWriteSettings } from './AskBeforeEveryWriteSettings';
 
+vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ IS_CLAUDE_IN_TERMINAL: false }));
 const told = vi.hoisted(() => [] as boolean[]);
 vi.mock('@tauri-apps/api/core', async (original) => ({
   ...await original<typeof import('@tauri-apps/api/core')>(),

@@ -24,6 +24,7 @@ use crate::compositions::work_changes::reads::Reads;
 use crate::test_folder::TestFolder;
 
 const SETTINGS: Settings = Settings {
+    program: &agent_programs::ClaudeCode,
     is_granted: |folder| !folder.ends_with("not-granted"),
     environment: crate::environment_before_hardening,
     base_line: |_| {

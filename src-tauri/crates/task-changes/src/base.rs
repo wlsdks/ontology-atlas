@@ -17,6 +17,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use crate::answer::Landed;
 use crate::git::{Git, NoAnswer, text};
 
 /// The most rows of a log that are looked through.
@@ -37,6 +38,7 @@ pub(crate) struct Bases {
     /// First those the branch has, then those it had before it was rewritten. Empty when nothing says where the branch began.
     pub(crate) commits: Vec<String>,
     pub(crate) may_hide_own_work: bool,
+    pub(crate) landed: Landed,
 }
 
 /// What the logs of the worktree and of its branch say.
@@ -59,6 +61,7 @@ impl BaseKey {
             return Ok(Bases {
                 commits: Vec::new(),
                 may_hide_own_work: false,
+                landed: Landed::NotSeen,
             });
         }
         let mut walk = Walk::new(git, folder, &self.head, &of_main, &made)?;
@@ -87,6 +90,7 @@ impl BaseKey {
         Ok(Bases {
             commits,
             may_hide_own_work,
+            landed: walk.landed(&self.head),
         })
     }
 
@@ -98,9 +102,14 @@ impl BaseKey {
         };
         let created = of_the_branch.last();
         let created = created.filter(|(_, why)| why.starts_with("branch: Created"));
+        // The log of a second branch begins at what the task made in its first, and that is no start.
+        let is_made_here = |commit: &String| {
+            let mut rows = here.iter().chain(&of_the_branch);
+            rows.any(|(made, why)| made == commit && is_made(why))
+        };
         let mut start = None;
         for known in [self.began_at.as_ref(), created.map(|(commit, _)| commit)] {
-            if let Some(commit) = known.filter(|_| start.is_none())
+            if let Some(commit) = known.filter(|commit| start.is_none() && !is_made_here(commit))
                 && is_there(git, folder, commit)?
             {
                 start = Some(commit.clone());
@@ -170,6 +179,21 @@ impl<'a> Walk<'a> {
             open.extend(parents.iter().rev().cloned());
         }
         Ok(found)
+    }
+}
+
+impl Walk<'_> {
+    /// What an amend left behind counts for nothing: the branch has it no more.
+    fn landed(&self, head: &str) -> Landed {
+        let is_in_main = |commit: &String| !self.not_landed.contains_key(commit);
+        match (
+            self.made.here.iter().any(is_in_main),
+            self.not_landed.contains_key(head),
+        ) {
+            (false, _) => Landed::NotSeen,
+            (true, true) => Landed::Partly,
+            (true, false) => Landed::Whole,
+        }
     }
 }
 

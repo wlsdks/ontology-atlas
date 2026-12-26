@@ -4,12 +4,13 @@ use std::io::Write as _;
 use std::os::unix::net::UnixStream;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use agent_programs::CLAUDE_WITH_A_LINE;
 use agent_talk::{Answers, Can, WhyNotEntered};
 use turn_engine::{LineBody, SentState, StopState, TalkStanding, TalkView};
 
 use super::*;
 use crate::talk::STANDS_FOR;
-use crate::{CLAUDE_WITH_A_LINE, NotTyped, OwnMessage, Sent};
+use crate::{NotTyped, OwnMessage, Sent};
 
 struct Folded(Mutex<turn_engine::Talk>);
 
@@ -55,7 +56,7 @@ impl Scene {
         let answers = Answers::HereOrElsewhere;
         let talk = Arc::new(Folded(Mutex::new(turn_engine::Talk::new(Can { answers }))));
         desk.talk = Some(Arc::<Folded>::clone(&talk));
-        let id = desk.open(Program::Claude(a_start()));
+        let id = desk.open(Program::Talk(&ClaudeCode, a_start()));
         let screen = desk.watch(&id);
         let scene = Self {
             desk,
@@ -131,6 +132,17 @@ impl Scene {
 
     fn send(&self, text: &str) -> Result<Sent, NotTyped> {
         self.desk.terminals.send(&self.id, &Self::message(text))
+    }
+
+    fn refuses_a_question(&self) {
+        self.does("asks");
+        self.until("a question", |talk| talk.stands == TalkStanding::Asks);
+        let ask = self.view().asks[0].id.clone();
+        let refusal: Order<()> = Order::Refuse {
+            right: RightToAnswer::of(ask),
+            reason: String::new(),
+        };
+        assert_eq!(self.desk.terminals.answer(refusal), Arrived::Sent);
     }
 
     fn stop(&self) -> Result<(), NotTyped> {
@@ -311,6 +323,48 @@ fn a_question_whose_report_is_on_its_way_holds_a_message_back() {
     thread::sleep(Duration::from_millis(100));
     assert_eq!(scene.send("hello"), Err(NotTyped::Asks));
     assert_eq!(scene.keys(), [""; 0]);
+}
+
+/// The answer is heard before the menu it answered is drawn away.
+#[test]
+fn a_stop_waits_for_the_menu_that_was_answered_from_here() {
+    let scene = Scene::working();
+    scene.refuses_a_question();
+    thread::scope(|scope| {
+        let stopped = scope.spawn(|| scene.stop());
+        thread::sleep(Duration::from_millis(700));
+        assert_eq!(scene.keys(), ["entered WORKS"]);
+        scene.does("line");
+        assert_eq!(stopped.join().unwrap(), Ok(()));
+    });
+    scene.until("the stop", |talk| talk.stands == TalkStanding::Stopped);
+    assert_eq!(scene.keys(), ["entered WORKS", "escape"]);
+}
+
+#[test]
+fn a_stop_is_done_where_the_turn_ends_by_the_answer_itself() {
+    let scene = Scene::working();
+    scene.refuses_a_question();
+    thread::scope(|scope| {
+        let stopped = scope.spawn(|| scene.stop());
+        scene.does("finishes");
+        assert_eq!(stopped.join().unwrap(), Ok(()));
+    });
+    assert_eq!(scene.keys(), ["entered WORKS"]);
+}
+
+#[test]
+fn a_stop_says_that_a_menu_stands_where_it_outlasts_its_answer_or_is_the_person_s_own() {
+    let scene = Scene::working();
+    scene.refuses_a_question();
+    assert_eq!(scene.stop(), Err(NotTyped::MenuStands));
+    scene.refuses_a_question();
+    scene.does("line");
+    scene.types("/model\r");
+    let begun = Instant::now();
+    assert_eq!(scene.stop(), Err(NotTyped::MenuStands));
+    assert!(begun.elapsed() < Duration::from_secs(1));
+    assert_eq!(scene.keys(), ["entered WORKS", "opened a menu"]);
 }
 
 /// Its answer may have been the Return.

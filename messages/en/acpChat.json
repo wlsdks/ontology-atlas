@@ -254,11 +254,12 @@
   "composerPlaceholderSubject": "Ask about {subject}, or give it a task",
   "startingSuggestions": "Good first requests",
   "composerHint": "Enter to send · ⇧Enter for a new line",
+  "filesUndone": "I undid your changes to {files}{more, plural, =0 {} one { and # more file} other { and # more files}}. Look at them again before you rely on them.",
   "composerWaits": "You can send this when the answer ends",
   "history": "Past chats",
   "historyUnreadable": "Could not read past chats from the agent.",
   "historyCannotGoOn": {
-    "gone": "Claude Code no longer has this chat",
+    "gone": "{program} no longer has this chat",
     "only-read": "Can only be read"
   },
   "newChat": "New chat",
@@ -462,7 +463,7 @@
     "again": "If it keeps failing, press \"New chat\" below.",
     "notReopened": "The earlier chat could not be reopened. The agent starts again from here and does not remember it.",
     "talkGone": {
-      "title": "Claude Code cannot go on with this conversation",
+      "title": "{program} cannot go on with this conversation",
       "hint": "A new conversation does not know what is said here."
     },
     "talkElsewhere": {
@@ -471,7 +472,7 @@
       "goOn": "Go on here anyway"
     },
     "talkOpen": {
-      "title": "Claude Code did not start"
+      "title": "{program} did not start"
     },
     "wordsBack": "Your message is back in the box.",
     "talkLost": {
@@ -582,7 +583,7 @@
     "read-only": "Writes through Atlas only"
   },
   "modeHint": {
-    "the-persons": "As set in Claude Code",
+    "the-persons": "As set in {program}",
     "default": "Asks you before anything that could be risky.",
     "plan": "Plans what it would do. Nothing actually runs.",
     "auto": "The agent decides whether to ask.",
@@ -704,7 +705,7 @@
     "label": "Connection of this conversation",
     "badge": "Coding agent",
     "note": "Runs in {runtime} on this computer. What it reads goes to {runtime}'s provider; Atlas's log does not cover it.",
-    "noteTalk": "Runs on the Claude Code installed on this computer. What it reads goes to the provider your Claude Code uses; Atlas's log does not cover it."
+    "noteTalk": "Runs on the {program} installed on this computer. What it reads goes to the provider your {program} uses; Atlas's log does not cover it."
   },
   "leaving": {
     "title": "End this conversation's work?",
@@ -726,24 +727,34 @@
   },
   "talk": {
     "away": {
-      "first": "Claude Code asks its first question in the terminal. Answer it, and the conversation goes on.",
-      "asks": "Claude Code has a question. Answer it in the terminal. It waits until you do.",
+      "trusts": "{program} asks in the terminal whether you trust this folder. Answer it there, and the conversation goes on.",
+      "letsHooksRun": "Codex asks in the terminal whether you trust Atlas's hooks. Answer it there, and the conversation goes on.",
+      "another": "{program} asks something in the terminal before it begins. Answer it there, and the conversation goes on.",
+      "unheard": "Nothing is heard from {program} yet. It may be asking something in the terminal.",
+      "trustsCodex": "Codex asks in the terminal whether you trust this folder. Answer it there, and the conversation goes on.",
+      "asks": "{program} has a question. Answer it in the terminal. It waits until you do.",
       "unread": "This conversation shows only in the terminal.",
       "noMore": "Nothing more is heard from this terminal, so the conversation goes on only there.",
       "typed": "Your message stands in the terminal. Press Enter there to send it.",
-      "untold": "This conversation shows only in the terminal. Claude Code tells Atlas nothing here; hooks may be off in its settings."
+      "untold": "This conversation shows only in the terminal. {program} tells Atlas nothing here; hooks may be off in its settings.",
+      "untoldCodex": "This conversation shows only in the terminal, because Codex tells Atlas nothing here. Atlas's hooks may not be trusted in Codex."
     },
     "terminal": {
-      "first": "Claude Code asks its first question here. Answer it, and the conversation goes on.",
-      "asks": "Claude Code has a question. Answer it in the terminal below. It waits until you do.",
+      "trusts": "{program} asks whether you trust this folder. If you do, choose “Yes” and press Enter. “No” is selected at first, so Enter alone closes {program}.",
+      "trustsCodex": "Codex asks whether you trust this folder. “Yes” is selected at first, so Enter alone trusts it. If you do not, choose “No”, and Codex closes.",
+      "letsHooksRun": "Codex asks whether you trust Atlas's hooks: with them it tells Atlas what to show. Choose “Review hooks” to read them first. “Trust all” also trusts the hooks of this repository. After an update of Atlas, Codex may ask again.",
+      "another": "{program} asks something before it begins. Answer it below, and the conversation goes on.",
+      "unheard": "Nothing is heard from {program} yet. If it asks something here, answer it, and the conversation goes on.",
+      "asks": "{program} has a question. Answer it in the terminal below. It waits until you do.",
       "unread": "This conversation shows only in the terminal.",
       "noMore": "Nothing more is heard from this terminal, so the conversation goes on only here.",
-      "opened": "The same Claude Code in its terminal.",
+      "opened": "The same {program} in its terminal.",
       "back": "Back to the conversation",
-      "label": "Terminal of Claude Code",
+      "label": "Terminal of {program}",
       "open": "Open the terminal",
       "typed": "Your message stands in the terminal. Press Enter there to send it.",
-      "untold": "This conversation shows only in the terminal. Claude Code tells Atlas nothing here; hooks may be off in its settings."
+      "untold": "This conversation shows only in the terminal. {program} tells Atlas nothing here; hooks may be off in its settings.",
+      "untoldCodex": "This conversation shows only in the terminal, because Codex tells Atlas nothing here. Atlas's hooks may not be trusted in Codex."
     },
     "choice": {
       "title": "It asks you to choose",
@@ -765,22 +776,28 @@
       "unheardPast": "The oldest part of this conversation is not here.",
       "chose": "You chose: {picked}",
       "left": "This question was answered in the terminal or went back to it: {target}. If it changed a file, undo may not cover that.",
-      "nothingTold": "Claude Code tells Atlas nothing here, so in this conversation Atlas can neither undo changes nor guard the parts only you write.",
-      "notKept": "Atlas could not write down where this conversation is, so after Atlas restarts it is not in your past chats. It stays in Claude Code.",
+      "nothingTold": "{program} tells Atlas nothing here, so in this conversation Atlas can neither undo changes nor guard the parts only you write.",
+      "notKept": "Atlas could not write down where this conversation is, so after Atlas restarts it is not in your past chats. It stays in {program}.",
       "written": "Written, but it needs a look · {detail}. {reason}.",
-      "mayNotHaveArrived": "Atlas does not know whether its answer reached Claude Code in time for this: {target}. Look at what became of it.",
-      "notSeen": "Atlas could not read this call, so Claude Code asked instead: {target}. If it changed a file, undo may not cover that.",
-      "stepFailed": "Reason: {reason}"
+      "mayNotHaveArrived": "Atlas does not know whether its answer reached {program} in time for this: {target}. Look at what became of it.",
+      "notSeen": "Atlas could not read this call, so {program} asked instead: {target}. If it changed a file, undo may not cover that.",
+      "stepFailed": "Reason: {reason}",
+      "unseenEnded": "Atlas ended a chat that still ran in this folder while no screen showed it: {target}. What it had done stays.",
+      "beganAgain": "{program} started again, because what it may do has changed and it takes that only from its start. The conversation goes on."
     },
     "notBegun": {
-      "no-program": "Claude Code was not found on this computer. Install it, then try again.",
-      "wrapped": "Another program starts in place of Claude Code here, so Atlas did not hand it your message.",
-      "ended-at-once": "Claude Code ended as soon as it began. Try again, or start it once in a terminal."
+      "no-program": "{program} was not found on this computer. Install it, then try again.",
+      "wrapped": "Another program starts in place of {program} here, so Atlas did not hand it your message.",
+      "ended-at-once": "{program} ended as soon as it began. Try again, or start it once in a terminal.",
+      "not-heard": "{program} did not begin to answer. It may be waiting on a question of its own: start it once in a terminal in this folder, then try again.",
+      "needs-claude-code": "Codex cannot be held to what this screen allows. Choose Claude Code below the box."
     },
     "heldBack": {
       "reads-only": "This request lets the agent only read",
       "not-of-atlas": "Another server took the name of Atlas's",
-      "not-judged": "Atlas could not check it in time"
+      "not-judged": "Atlas could not check it in time",
+      "not-of-the-round": "This is not part of what the round may do",
+      "not-a-read": "The name of this tool does not say that it only reads"
     },
     "outsidePlace": "This file is outside what this screen works on.",
     "offer": {
@@ -795,6 +812,11 @@
         "for-everybody-here": "For everyone who works in this folder",
         "for-the-person-everywhere": "For you, in every folder"
       }
-    }
+    },
+    "commands": {
+      "open": "{program} shows its list of commands only in its terminal.",
+      "later": "{program} shows its list of commands only in its terminal, which opens with your next message."
+    },
+    "wholeWords": "Codex sends its words once each message is finished. The terminal shows them as they are written."
   }
 }

@@ -254,11 +254,12 @@
   "composerPlaceholderSubject": "询问 {subject}，或交给它一项任务",
   "startingSuggestions": "不错的首批请求",
   "composerHint": "Enter 发送 · ⇧Enter 换行",
+  "filesUndone": "你对以下文件的更改已被我撤销：{files}{more, plural, =0 {} other {，另有 # 个文件}}。使用前请先查看它们现在的状态。",
   "composerWaits": "回答结束后可以发送",
   "history": "历史对话",
   "historyUnreadable": "无法从代理读取历史对话。",
   "historyCannotGoOn": {
-    "gone": "Claude Code 已不再保留此对话",
+    "gone": "{program} 已不再保留此对话",
     "only-read": "仅可查看"
   },
   "newChat": "新对话",
@@ -462,7 +463,7 @@
     "again": "如果一直失败，请点击下方的“新对话”。",
     "notReopened": "无法重新打开之前的对话。智能体从这里重新开始，不记得之前的内容。",
     "talkGone": {
-      "title": "Claude Code 无法继续这段对话",
+      "title": "{program} 无法继续这段对话",
       "hint": "新对话不知道这里说过的内容。"
     },
     "talkElsewhere": {
@@ -471,7 +472,7 @@
       "goOn": "仍在这里继续"
     },
     "talkOpen": {
-      "title": "Claude Code 没有启动"
+      "title": "{program} 没有启动"
     },
     "wordsBack": "消息已放回输入框。",
     "talkLost": {
@@ -582,7 +583,7 @@
     "read-only": "仅通过 Atlas 写入"
   },
   "modeHint": {
-    "the-persons": "按 Claude Code 中的设置",
+    "the-persons": "按 {program} 中的设置",
     "default": "任何可能有风险的操作都会先问你。",
     "plan": "只规划要做的事，不会真正运行。",
     "auto": "由智能体决定是否询问。",
@@ -704,7 +705,7 @@
     "label": "这段对话的连接",
     "badge": "编程智能体",
     "note": "在这台电脑上的 {runtime} 中运行。读取的内容会发送给 {runtime} 的提供方，Atlas 的记录不包括这些。",
-    "noteTalk": "在这台电脑上安装的 Claude Code 中运行。读取的内容会发送给你的 Claude Code 所连接的服务，Atlas 的记录不包括这些。"
+    "noteTalk": "在这台电脑上安装的 {program} 中运行。读取的内容会发送给你的 {program} 所连接的服务，Atlas 的记录不包括这些。"
   },
   "leaving": {
     "title": "要结束这个对话的工作吗？",
@@ -726,24 +727,34 @@
   },
   "talk": {
     "away": {
-      "first": "Claude Code 的第一个问题显示在终端里。回答后，对话会继续。",
-      "asks": "Claude Code 正在提问。请在终端里回答。它会一直等你回答。",
+      "trusts": "{program} 正在终端里询问你是否信任此文件夹。在那里回答后，对话会继续。",
+      "letsHooksRun": "Codex 正在终端里询问你是否信任 Atlas 的钩子。在那里回答后，对话会继续。",
+      "another": "{program} 在开始前在终端里提了一个问题。在那里回答后，对话会继续。",
+      "unheard": "还没有收到 {program} 的任何消息。它可能正在终端里提问。",
+      "trustsCodex": "Codex 正在终端里询问你是否信任此文件夹。在那里回答后，对话会继续。",
+      "asks": "{program} 正在提问。请在终端里回答。它会一直等你回答。",
       "unread": "这段对话只能在终端中查看。",
       "noMore": "再也收不到这个终端的消息，对话只能在终端里继续。",
       "typed": "消息已写在终端里。请在那里按 Enter 发送。",
-      "untold": "这段对话只能在终端中查看。Claude Code 没有向 Atlas 传来任何消息，可能是其设置中关闭了钩子。"
+      "untold": "这段对话只能在终端中查看。{program} 没有向 Atlas 传来任何消息，可能是其设置中关闭了钩子。",
+      "untoldCodex": "这段对话只能在终端中查看。Codex 没有向 Atlas 传来任何消息，可能是 Codex 尚未信任 Atlas 的钩子。"
     },
     "terminal": {
-      "first": "Claude Code 的第一个问题显示在这里。回答后，对话会继续。",
-      "asks": "Claude Code 正在提问。请在下面的终端里回答。它会一直等你回答。",
+      "trusts": "{program} 正在询问你是否信任此文件夹。如果信任，请选择“Yes”再按 Enter。一开始选中的是“No”，直接按 Enter 会关闭 {program}。",
+      "trustsCodex": "Codex 正在询问你是否信任此文件夹。一开始选中的是“Yes”，直接按 Enter 就表示信任。如果不信任，请选择“No”，Codex 会关闭。",
+      "letsHooksRun": "Codex 正在询问你是否信任 Atlas 的钩子。有了钩子，Codex 才会把进展告诉 Atlas。想先阅读内容，请选择“Review hooks”。选择“Trust all”也会信任此仓库的钩子。更新 Atlas 后，Codex 可能会再次询问。",
+      "another": "{program} 在开始前有一个问题。请在下面回答，然后对话会继续。",
+      "unheard": "还没有收到 {program} 的任何消息。如果它在这里提问，请回答，然后对话会继续。",
+      "asks": "{program} 正在提问。请在下面的终端里回答。它会一直等你回答。",
       "unread": "这段对话只能在终端中查看。",
       "noMore": "再也收不到这个终端的消息，对话只能在这里继续。",
-      "opened": "正在终端中查看同一个 Claude Code。",
+      "opened": "正在终端中查看同一个 {program}。",
       "back": "返回对话",
-      "label": "Claude Code 终端",
+      "label": "{program} 终端",
       "open": "打开终端",
       "typed": "消息已写在终端里。请在那里按 Enter 发送。",
-      "untold": "这段对话只能在终端中查看。Claude Code 没有向 Atlas 传来任何消息，可能是其设置中关闭了钩子。"
+      "untold": "这段对话只能在终端中查看。{program} 没有向 Atlas 传来任何消息，可能是其设置中关闭了钩子。",
+      "untoldCodex": "这段对话只能在终端中查看。Codex 没有向 Atlas 传来任何消息，可能是 Codex 尚未信任 Atlas 的钩子。"
     },
     "choice": {
       "title": "它请你做选择",
@@ -765,22 +776,28 @@
       "unheardPast": "这段对话最早的部分不在这里。",
       "chose": "你的选择：{picked}",
       "left": "这个问题已在终端中回答，或已回到终端：{target}。如果文件被修改，撤销可能不包含它。",
-      "nothingTold": "Claude Code 没有向 Atlas 传来任何消息，所以在这段对话中，Atlas 既不能撤销改动，也不能保护只由你书写的部分。",
-      "notKept": "Atlas 没能记下这段对话在哪里，重启 Atlas 后它不会出现在过往对话中。对话仍保存在 Claude Code 中。",
+      "nothingTold": "{program} 没有向 Atlas 传来任何消息，所以在这段对话中，Atlas 既不能撤销改动，也不能保护只由你书写的部分。",
+      "notKept": "Atlas 没能记下这段对话在哪里，重启 Atlas 后它不会出现在过往对话中。对话仍保存在 {program} 中。",
       "written": "已写入，但需要检查 · {detail}。{reason}。",
-      "mayNotHaveArrived": "不确定 Atlas 的答复是否及时到达 Claude Code：{target}。请查看实际结果。",
-      "notSeen": "Atlas 无法读取此调用，因此改由 Claude Code 询问：{target}。如果文件被修改，撤销可能不包含它。",
-      "stepFailed": "原因：{reason}"
+      "mayNotHaveArrived": "不确定 Atlas 的答复是否及时到达 {program}：{target}。请查看实际结果。",
+      "notSeen": "Atlas 无法读取此调用，因此改由 {program} 询问：{target}。如果文件被修改，撤销可能不包含它。",
+      "stepFailed": "原因：{reason}",
+      "unseenEnded": "Atlas 结束了一段在此文件夹中仍在运行、但没有任何界面显示的对话：{target}。它已完成的内容会保留。",
+      "beganAgain": "允许的范围变了，所以重新启动了 {program}。它只在启动时接受新的范围。对话会继续。"
     },
     "notBegun": {
-      "no-program": "在这台电脑上找不到 Claude Code。请安装后再试。",
-      "wrapped": "这里启动的不是 Claude Code，而是另一个程序，因此没有把消息交给它。",
-      "ended-at-once": "Claude Code 一启动就结束了。请再试一次，或在终端中启动一次。"
+      "no-program": "在这台电脑上找不到 {program}。请安装后再试。",
+      "wrapped": "这里启动的不是 {program}，而是另一个程序，因此没有把消息交给它。",
+      "ended-at-once": "{program} 一启动就结束了。请再试一次，或在终端中启动一次。",
+      "not-heard": "{program} 没有开始回答。它可能在等你先回答一个问题：请在此文件夹的终端中启动一次，然后再试。",
+      "needs-claude-code": "无法让 Codex 只做这个界面允许的事。请在输入框下方选择 Claude Code。"
     },
     "heldBack": {
       "reads-only": "此请求只允许读取",
       "not-of-atlas": "另一个服务器使用了 Atlas 服务器的名称",
-      "not-judged": "Atlas 未能及时检查"
+      "not-judged": "Atlas 未能及时检查",
+      "not-of-the-round": "这不在该自动化可做的范围内",
+      "not-a-read": "从名称看不出此工具只会读取"
     },
     "outsidePlace": "这个文件不在此页面处理的范围内。",
     "offer": {
@@ -795,6 +812,11 @@
         "for-everybody-here": "对在此文件夹中工作的所有人",
         "for-the-person-everywhere": "对你，在所有文件夹中"
       }
-    }
+    },
+    "commands": {
+      "open": "{program} 的命令列表只能在它的终端中查看。",
+      "later": "{program} 的命令列表只能在它的终端中查看。发送下一条消息后，终端就会打开。"
+    },
+    "wholeWords": "Codex 每写完一条消息才会传来。正在写的内容可以在终端中查看。"
   }
 }

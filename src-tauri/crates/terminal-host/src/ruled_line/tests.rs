@@ -1,15 +1,18 @@
 use std::sync::Arc;
 
+use agent_programs::ClaudeCode;
+use agent_talk::program::{Attaches, Mode, ModelName, Settings, Tools};
 use agent_talk::{SessionName, TurnLimit};
 use uuid::Uuid;
 
 use super::*;
-use crate::ruled_run::{ModelName, Servers, Settings};
+use crate::ruled_run::Servers;
 
 const HOSTILE: &str = "\"; touch /tmp/x; $(id) `id` 'q'";
 
 fn run() -> RuledRun {
     RuledRun {
+        program: &ClaudeCode,
         start: RuledStart::Anew(Uuid::nil()),
         message: HOSTILE.into(),
         instructions: None,
@@ -17,6 +20,7 @@ fn run() -> RuledRun {
         servers: Servers::default(),
         settings: Settings::ThePersons,
         tools: Tools::TheUsual,
+        attaches: Attaches::WhatIsNamed,
         mode: Mode::Asks,
         model: None,
         atlas_server: None,
@@ -63,6 +67,8 @@ fn a_mode_is_named_only_where_the_person_picked_one() {
         (Mode::AcceptsEdits, "acceptEdits"),
         (Mode::Plans, "plan"),
         (Mode::Auto, "auto"),
+        (Mode::DeniesWhatWouldAsk, "dontAsk"),
+        (Mode::BypassesPermissions, "bypassPermissions"),
     ] {
         assert!(with(mode).contains(&format!(" --permission-mode {named} ")));
     }
@@ -74,6 +80,8 @@ fn each_choice_is_one_option_and_only_where_it_was_made() {
     for option in [
         "--model",
         "--tools",
+        "--strict-mcp-config",
+        "CLAUDE_CODE_",
         "--disallowedTools",
         "--setting-sources",
         "--append-system-prompt-file",
@@ -81,6 +89,10 @@ fn each_choice_is_one_option_and_only_where_it_was_made() {
     ] {
         assert!(!plain.contains(option), "{option}");
     }
+    let attaches = Attaches::Nothing;
+    let of_a_round = line(&RuledRun { attaches, ..run() });
+    assert!(of_a_round.contains(" CLAUDE_CODE_DISABLE_ATTACHMENTS=1 'claude' "));
+    assert_eq!(of_a_round.matches("CLAUDE_CODE_").count(), 1);
     let mut chosen = run();
     chosen.start = RuledStart::GoesOn(SessionName::read("a-1").unwrap());
     chosen.model = ModelName::read("opus[1m]");
@@ -90,7 +102,7 @@ fn each_choice_is_one_option_and_only_where_it_was_made() {
     for option in [
         " --resume a-1 ",
         " --model 'opus[1m]' ",
-        r#" --tools "" --disallowedTools "mcp__*" "#,
+        r#" --tools "" --strict-mcp-config --disable-slash-commands --disallowedTools "mcp__*" "#,
         r#" --append-system-prompt-file "$atlas_run/instructions.txt" "#,
     ] {
         assert!(shown.contains(option), "{option}");

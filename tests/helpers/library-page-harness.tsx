@@ -24,6 +24,7 @@ import { librarySearch, type LibrarySearch } from '@/shared/lib/navigation/scree
 import { ToastProvider, TooltipProvider } from '@/shared/ui';
 import { LibraryFolderMirror, LibraryRoundsProvider } from '@/views/library';
 import { AcpChatPanelKeeper } from '@/widgets/acp-chat-panel';
+import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
 import { useMatch } from '@tanstack/react-router';
 import { detectAcpRuntimes } from '@/shared/lib/agent-chat/tauri-acp';
 import { WorkRunSeat } from '@/features/work-run/ui/WorkRunSeat';
@@ -54,6 +55,13 @@ vi.mock('@/widgets/acp-chat-panel/model/dock-settle', async (original) => ({
   ...(await original<typeof import('@/widgets/acp-chat-panel/model/dock-settle')>()),
   DOCK_SETTLE_FALLBACK_MS: 0,
 }));
+
+/* The person's own Claude Code runs in a terminal; here it is the stand-in of the bridge that is open. */
+vi.mock('@/features/acp-session/model/talk/page-talk-wire', async () => {
+  const { wireTo } = await import('./talk-through-standin');
+  return { pageTalkWire: wireTo(() => current!.claude.wire) };
+});
+vi.mock('@/features/terminal', () => ({ openTerminal: () => ({ focus: () => {}, close: () => {} }), TerminalPane: () => null }));
 
 type Runtime = {
   transformCallback: (callback: (payload: unknown) => void) => number;
@@ -214,6 +222,8 @@ export interface LibraryOptions extends LibraryBridgeOptions {
 /** Opens the Library on a folder holding `files`; storage starts empty, as a fresh profile does. */
 export async function openLibrary({ address = '/en/library/', storage = {}, firstVisit = false, vectorChoice, width, readerWidth = DESKTOP_READER_WIDTH_PX, locale = 'en', ...options }: LibraryOptions = {}): Promise<LibraryPage> {
   cleanup();
+  // A conversation that ran on in the case before is of another folder and another agent.
+  keptPanels.reset();
   // A notice outlives its page for ten seconds, and its Undo would be the first one the next case finds.
   toast.dismiss();
   setWindowWidth(width);
@@ -328,10 +338,10 @@ export async function openConversation() {
 /** Sends `question` in the open conversation and waits for the agent to take it. */
 export async function ask(bridge: LibraryBridge, question: string) {
   const chat = screen.getByTestId('acp-chat-panel');
-  const prompts = bridge.lines('session/prompt').length;
+  const prompts = bridge.requests.length;
   fireEvent.change(within(chat).getByRole('textbox'), { target: { value: question } });
   press(screen.getByTestId('acp-chat-send'));
-  await waitFor(() => expect(bridge.lines('session/prompt')).toHaveLength(prompts + 1));
+  await waitFor(() => expect(bridge.requests).toHaveLength(prompts + 1));
   await waitFor(() => expect(chat).toHaveAttribute('data-acp-status', 'thinking'));
 }
 
@@ -342,7 +352,7 @@ export function pathsUnder(bridge: LibraryBridge, folder: string) {
 
 /** Waits until the agent holds a request the page sent. */
 export async function prompted(bridge: LibraryBridge, count = 1) {
-  await waitFor(() => expect(bridge.lines('session/prompt').length).toBeGreaterThanOrEqual(count));
+  await waitFor(() => expect(bridge.requests.length).toBeGreaterThanOrEqual(count));
   await waitFor(() => expect(bridge.agent.prompting).toBe(true));
 }
 

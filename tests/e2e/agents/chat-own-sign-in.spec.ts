@@ -55,13 +55,13 @@ for (const [width, height] of [[1440, 900], [1040, 720]] as const) {
     await page.getByTestId(MAP_CHAT_DOOR).click();
     const words = "결제가 실패하면 몇 번까지 다시 시도하는지 알려 줘.";
     const box = page.getByTestId("acp-chat-panel").getByRole("textbox");
-    await expect(page.getByTestId("acp-chat-needs-connecting")).toBeVisible();
+    await expect(page.getByTestId("talk-start-failed")).toBeVisible();
     await box.fill(words);
     await expect(page.getByTestId("acp-chat-send")).toBeDisabled();
     await expect(box).toBeInViewport({ ratio: 1 });
     await test.info().attach(`chat-${width}`, { body: await page.screenshot(), contentType: "image/png" });
 
-    await page.getByTestId("connect-in-agents").click();
+    await page.getByTestId("talk-sign-in").click();
     await expect(page.getByTestId("agents-plate-claude-acp")).toBeVisible();
     for (const way of ["plan", "sso"]) await expect(page.getByTestId(`sign-in-way-${way}`)).toBeInViewport({ ratio: 1 });
     await test.info().attach(`agents-${width}`, { body: await page.screenshot(), contentType: "image/png" });

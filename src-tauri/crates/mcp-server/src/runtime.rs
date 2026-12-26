@@ -1,6 +1,7 @@
 //! What the process knows before it reads a request: which tools it exposes, and the vault it was
 //! opened for: the three modes and the vault root, named as the JavaScript server named them.
 
+use crate::write_receipts::FILE_VARIABLE;
 use std::path::PathBuf;
 
 use confined_files::ScanRoots;
@@ -118,6 +119,8 @@ pub struct Config {
     /// root, or the vault is inside that repository. A repository found only from the folder the
     /// server was started in is reported but never measured: the user never pointed at its files.
     pub repo_grounded: bool,
+    /// Where each write tool leaves its receipts ([`crate::write_receipts`]).
+    pub receipts: Option<PathBuf>,
 }
 
 /// An environment variable that is set to something: an empty one counts as unset, as it does for
@@ -194,6 +197,7 @@ impl Config {
             vault_resolution,
             repo_resolution,
             repo_grounded,
+            receipts: set_variable(&lookup, FILE_VARIABLE),
         })
     }
 
@@ -209,6 +213,7 @@ impl Config {
             repo_resolution: "OATLAS_REPO_ROOT",
             no_repository: None,
             repo_grounded: true,
+            receipts: None,
         }
     }
 

@@ -103,7 +103,7 @@ function fakedByHand(files: ReadonlyMap<string, string>, names: ReadonlySet<stri
 const OWN_CHANNELS = [
   'src/features/app-update/model/use-app-update.ts',
   'src/features/vault-agent/model/compile/run-compile-turn.ts',
-  'src/shared/lib/agent-chat/tauri-acp.ts',
+  'src/shared/lib/agent-chat/tauri-acp-session.ts',
   'src/shared/lib/library/source-text-client.ts',
   'src/shared/lib/llm-connection/tauri-agent-turn.ts',
   'src/shared/lib/open-vault/tauri-open-vault.ts',

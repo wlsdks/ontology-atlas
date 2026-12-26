@@ -1,4 +1,5 @@
-import { runQuietTurn } from '@/features/acp-session';
+import { runQuietTalk, runQuietTurn } from '@/features/acp-session';
+import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { firstJobRequest, jobCasesRequest, jobLinked, jobRenamed, keepJobAnswer, readJobAnswer, taughtJob, taughtJobs } from '@/shared/lib/organization/taught-jobs';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
@@ -18,7 +19,7 @@ const CALLS: TeachCalls = {
   undo: (rootPath, receipt) => withinAppWriteWindow(rootPath, () => nativeOrganizationUndoHandWrite(rootPath, receipt)),
   renamed: jobRenamed,
   linked: jobLinked,
-  turn: runQuietTurn,
+  turn: (...asked) => (IS_CLAUDE_IN_TERMINAL ? runQuietTalk : runQuietTurn)(...asked),
   now: () => Date.now(),
 };
 

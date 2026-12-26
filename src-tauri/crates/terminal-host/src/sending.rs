@@ -1,5 +1,6 @@
 //! The words in which a message to the agent of a terminal is given and answered.
 
+use std::borrow::Cow;
 use std::collections::VecDeque;
 
 use agent_talk::TurnLimit;
@@ -46,27 +47,28 @@ impl OwnMessage {
         Self { limit, ..self }
     }
 
-    /// Whether Claude Code would run it and not hand it to Claude: a command, or a line for the shell.
+    /// Whether the agent would run it and not hand it to its model: a command, or a line for the shell.
     pub(crate) fn is_a_command(&self) -> bool {
         self.text.starts_with(['/', '!'])
     }
 
-    /// As it is typed. A file is looked for by a last word that begins with `@`, and Return would take the
-    /// one that is offered: a space ends that word.
     pub(crate) fn typed(&self) -> String {
-        let mut text = self.text.replace('\n', "\r");
-        if text
-            .split_whitespace()
-            .last()
-            .is_some_and(|word| word.starts_with('@'))
-        {
-            text.push(' ');
+        self.as_drawn().replace('\n', "\r")
+    }
+
+    /// As the input line holds it. A file or a skill is looked for by a last word that begins with its sign, and
+    /// Return would take the one that is offered: a space ends that word.
+    pub(crate) fn as_drawn(&self) -> Cow<'_, str> {
+        let last = self.text.split_whitespace().last();
+        if last.is_some_and(|word| word.starts_with(['@', '$'])) {
+            Cow::Owned(format!("{} ", self.text))
+        } else {
+            Cow::Borrowed(&self.text)
         }
-        text
     }
 }
 
-/// Claude Code takes the unseen ones out as well, and then may want a second Return.
+/// An agent may take the unseen ones out as well, and then may want a second Return.
 const fn is_carried(one: char) -> bool {
     matches!(one, '\n' | '\t') || !(one.is_control() || is_unseen(one))
 }
@@ -111,8 +113,19 @@ pub enum Sent {
     TypedOnly,
     /// It was given before.
     Known,
+    /// Nothing was typed: its limit holds only where the program is started anew with it, as one that is held by
+    /// its own sandbox. The conversation can go on so at once.
+    NeedsNewStart,
     /// It may stand in the input line.
     NotEntered(agent_talk::WhyNotEntered),
+}
+
+/// From when on the agent of a terminal is held to a limit of the whole conversation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeldFrom {
+    Now,
+    /// It can be held to so much only as it is started, and goes on under less until it is ended.
+    ItsNextStart,
 }
 
 /// Why nothing was typed.
@@ -135,6 +148,8 @@ pub enum NotTyped {
     Busy,
     /// To stop: no turn runs.
     NotWorking,
+    /// Its limit needs a new start of the program, and a turn runs that this would cut off.
+    OtherLimitInTurn,
 }
 
 /// The ids of the newest messages.

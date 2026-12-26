@@ -100,6 +100,10 @@ impl TalkCall<'_> {
         atlas_tool(self.tool, self.atlas_server?)
     }
 
+    pub fn is_of_atlas(&self) -> bool {
+        self.of_atlas().is_some()
+    }
+
     /// As far as its name tells, a tool of Atlas's server among them.
     pub fn does(&self) -> CallDoes {
         match self.of_atlas().map(rule_of) {

@@ -19,8 +19,10 @@ mod making;
 mod masked_words;
 mod place;
 mod project;
+mod report;
 mod tasks;
 mod terminals;
+mod what_came;
 
 pub use answers::{
     AccountCheck, Agent, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine,
@@ -29,7 +31,14 @@ pub use answers::{
 };
 pub use branch_name::kept_words;
 pub use git::{BaseLine, FindBase};
+pub use report::{AgentTold, Named, Report, ReportLine, Section, Whole};
 pub use tasks::{
-    Ask, OwnStatusLine, Settings, Standing, StartedWork, Talks, TaskFolder, TaskFolders, signed_in,
+    Ask, EndedTask, NotSettled, OwnStatusLine, Settings, Standing, StartedWork, Talks, TaskEnd,
+    TaskFolder, TaskFolders, signed_in,
 };
-pub use terminal_host::{Arrived, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size};
+pub use terminal_host::{
+    Arrived, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,
+};
+pub use what_came::{
+    EndId, HowItEnded, ReportAsked, Settled, Since, StillRuns, WhatCame, WhyStopped,
+};

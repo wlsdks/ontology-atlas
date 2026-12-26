@@ -27,7 +27,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use confined_files::{
     AbsorbedFile, AbsorbedPlace, ApplyOptions, ConfinedPath, PlanEntry, PlannedOperation,
-    Reservations, SlugError, VaultRoot, WritablePath, WriteError, WriteErrorClass,
+    Reservations, Rewritten, SlugError, VaultRoot, WritablePath, WriteError, WriteErrorClass,
     apply_all_or_nothing,
 };
 
@@ -41,6 +41,7 @@ use crate::dispatch::CallContext;
 use crate::error::{ErrorCode, ToolError};
 use crate::served_versions::{BytesDigest, digest_of};
 use crate::tools;
+use crate::write_receipts::{BindingFile, EachWrite, Receipts};
 use crate::write_tool::WriteTool;
 
 /// The refusal a write gets in read-only mode, whatever it carries.
@@ -119,6 +120,7 @@ pub struct Permit<'a> {
     /// Every file a plan of this call left changed, in the order they landed: what the audit line of
     /// a call that fails after one of them names (`dispatch`).
     landed: Mutex<Vec<ConfinedPath>>,
+    receipts: Option<Receipts>,
     /// Held until the permit is dropped, which `dispatch` does after the audit lines are written.
     _write_lock: MutexGuard<'a, ()>,
 }
@@ -156,11 +158,14 @@ impl<'a> Permit<'a> {
         let approval = consent::ask_before_writing(context, tool, arguments)?;
         // After the question, which can take minutes: nothing else waits behind a person's answer.
         let write_lock = context.lock_writes();
+        let vault = open_vault(context)?;
+        let receipts = context.config().receipts.as_deref();
         Ok(Self {
             context,
             tool,
             is_preview: tool.previews(arguments),
-            vault: open_vault(context)?,
+            receipts: receipts.map(|file| Receipts::of_a_call(file, &vault)),
+            vault,
             approval,
             landed: Mutex::new(Vec::new()),
             _write_lock: write_lock,
@@ -257,9 +262,12 @@ impl<'a> Permit<'a> {
             after_check: Some(&crate::planted_edits::after_check),
             ..options
         };
+        let receipts = self.receipts.as_ref();
+        let receipts = receipts.map(|receipts| (receipts, receipts.of_plan(&plan)));
         apply_all_or_nothing(plan, &options).map_err(|error| {
             // Files a rollback could not put back hold this call's content: they landed.
             if let WriteError::Inconsistent { unrecovered, .. } = &error {
+                self.lacks_a_receipt();
                 self.note_landed(
                     outcomes
                         .iter()
@@ -270,6 +278,9 @@ impl<'a> Permit<'a> {
             failure_answer(&error)
         })?;
         self.note_landed(outcomes.iter().map(|(file, _)| file.clone()));
+        if let Some((receipts, of_the_plan)) = receipts {
+            receipts.landed(of_the_plan);
+        }
         #[cfg(feature = "test-hooks")]
         crate::planted_edits::after_commit(outcomes.first().map(|(file, _)| file.as_path()));
         let served = self.context.served();
@@ -283,6 +294,24 @@ impl<'a> Permit<'a> {
             }
         }
         Ok(Landed { permit: self })
+    }
+
+    /// Once nothing more is written, and before the answer.
+    pub(crate) fn leave_receipts(&mut self) -> EachWrite {
+        let receipts = self.receipts.take();
+        receipts.map_or(EachWrite::HasAReceipt, Receipts::leave)
+    }
+
+    pub(crate) fn lacks_a_receipt(&self) {
+        if let Some(receipts) = &self.receipts {
+            receipts.lack_one();
+        }
+    }
+
+    pub(crate) fn wrote_binding(&self, binding: BindingFile, wrote: &Rewritten) {
+        if let Some(receipts) = &self.receipts {
+            receipts.wrote_binding(binding, wrote);
+        }
     }
 
     fn note_landed(&self, files: impl IntoIterator<Item = ConfinedPath>) {

@@ -7,7 +7,7 @@ use atlas_contract::Count;
 use confined_files::{FileStamp, is_same_folder, real_path};
 use hardened_git::OperationInProgress;
 
-use crate::answer::{Extent, How, Kind, Lines, NotCounted, NotRead, Total};
+use crate::answer::{Extent, How, Kind, Landed, Lines, NotCounted, NotRead, Total};
 use crate::attributes::Attributes;
 use crate::base::{BaseKey, Bases};
 use crate::differences::{
@@ -61,6 +61,7 @@ pub struct Outcome {
 pub struct Changes {
     pub since: String,
     pub total: Total,
+    pub landed: Landed,
     /// The one last changed on disk first, those gone from it at the end.
     pub files: Vec<FileChange>,
 }
@@ -383,6 +384,7 @@ impl Reading<'_> {
         Ok(Changes {
             since: base.clone(),
             total: total_of(&files, past, is_whole),
+            landed: bases.landed,
             files,
         })
     }

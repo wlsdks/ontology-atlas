@@ -1,11 +1,13 @@
+import type { TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { Acts } from '@/shared/lib/atlas-client/call';
-import type { EarlierLines, FixCommands, GivenAnswer, KeptDetail, ListedTalk, TalkChange, TalkConversation, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit } from '@/shared/contract/task-asks';
+import type { EarlierLines, FixCommands, GivenAnswer, KeptDetail, LeftRunning, ListedTalk, TalkChange, TalkConversation, TalkHeld, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit } from '@/shared/contract/task-asks';
 
 /** What a panel opens a conversation with. */
 export interface TalkOpening {
   /** The page's own, a UUID: the same one opens once. */
   id: string;
   folder: string;
+  program: TalkProgramId;
   conversation: TalkConversation;
   /** On whose list it stands. */
   panel: TalkPanel;
@@ -15,6 +17,8 @@ export interface TalkOpening {
   servers: readonly unknown[];
   /** `the-persons`: what the person's own settings of Claude Code say. */
   mode: 'the-persons' | 'plan';
+  /** For this conversation alone. `null`: what the person's own settings say, or what it ran with before. */
+  model: string | null;
   run: TalkRun;
   /** What `message` lets Claude Code do. */
   limit: TurnLimit;
@@ -59,10 +63,12 @@ export interface TalkWire {
   read: (terminal: string, reader: TalkReader) => () => void;
   send: (message: { terminal: string; id: string; text: string; says: string | null; limit: TurnLimit }) => Promise<SendBecame>;
   stop: (terminal: string) => Promise<StopBecame>;
-  /** Changes the limit of the conversation in `terminal`. `false`: nobody can say that it holds. */
-  hold: (terminal: string, limitOfTalk: TurnLimit, keepsAsking: boolean) => Promise<boolean>;
+  /** Changes the limit of the conversation in `terminal`. `from-its-next-start`: its agent was ended, with the turn that ran and what it had left running. `not-held`: nobody can say that it holds. */
+  hold: (terminal: string, limitOfTalk: TurnLimit, keepsAsking: boolean) => Promise<TalkHeld | 'not-held'>;
   answer: (ask: string, answer: GivenAnswer) => Promise<AnswerBecame>;
   step: (terminal: string, step: string) => Promise<KeptDetail | 'unread'>;
+  /** Which commands of its agent run on after its turn, and end with the terminal. */
+  leftRunning: (terminal: string) => Promise<LeftRunning>;
   end: (terminal: string) => Promise<void>;
   /** Those of the folder's panels, also of before Atlas was closed. It starts nothing. */
   list: (of: TalksOf) => Promise<TalksHere>;

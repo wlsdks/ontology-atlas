@@ -220,7 +220,8 @@
     "signedIn": "Signed in",
     "next": {
       "loginUnconfirmed": {
-        "body": "Opening a chat shows at once whether you are signed in. If it stalls, Check connection finds the cause."
+        "body": "Opening a chat shows at once whether you are signed in. If it stalls, Check connection finds the cause.",
+        "inTerminal": "Opening a chat shows at once whether you are signed in."
       },
       "signInGuide": {
         "body": "Sign in as {agent}'s guide says, then press Find agents again."

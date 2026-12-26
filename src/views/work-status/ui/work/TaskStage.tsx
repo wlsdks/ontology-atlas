@@ -13,17 +13,20 @@ import { WholePath } from '../ask/FolderPath';
 import { AccountsLink } from './AccountsLink';
 import { pageAsks } from './answer/page-asks';
 import { TaskAnswer, useTaskAnswer } from './answer/TaskAnswer';
+import { RestingRow } from './RestingRow';
 import { RestingStage } from './RestingStage';
 import type { StageLine } from './StageLines';
 import { StageStrip } from './StageStrip';
 import { HooksOffStrip } from './talk/HooksOffStrip';
 import type { AgentTalk } from './talk/use-agent-talk';
+import { useEarlierTalk } from './talk/use-earlier-talk';
 import { TaskBox } from './TaskBox';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useAccountWords, useRefusalWords } from './use-refusal-words';
 import { useSecondsSince } from './use-seconds-since';
 
 const TaskConversation = lazy(() => import('./talk/TaskConversation'));
+const EarlierConversation = lazy(() => import('./talk/EarlierConversation'));
 
 export interface TaskStageProps {
   task: StartedTask;
@@ -87,6 +90,8 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const account = hasEnded(task) && !lost && !isElsewhere ? accountWords(task) : null;
   const isSaid = refusal !== null && ((lost !== null && isAboutPlace(refusal)) || (account !== null && (refusal.is === 'account' || !account.isAtFault)));
   const refused = refusal === null || isSaid ? null : wordsOf(refusal);
+  const mayHaveTalk = agent === null && task.phase.is === 'ready' && lost === null && !isElsewhere && !task.holdsMessage && task.fromEarlierRun !== 'noAgentOpened';
+  const earlier = useEarlierTalk(mayHaveTalk ? task.id : null);
   if (task.phase.is === 'failed') return <Failed task={task} phase={task.phase} refused={refused} desk={desk} state={state} nowMs={nowMs} />;
   if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
   const isAnswered = isListed || (agent !== null && state.answered.has(agent.id));
@@ -124,16 +129,32 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const otherConversation = other && otherCommand ? <StageStrip testId="work-other-conversation" text={t(other.hasBegun ? 'otherConversation' : 'otherConversationMaybe')} lines={[{ text: otherCommand }]} action={<CopyWords text={otherCommand} word={t('copyCommand')} />} /> : null;
 
   if (!agent) {
+    const goesOn = account ? tryAccount : copy || (task.canContinue && !isElsewhere) ? <span className="flex gap-2">{copy}{again(t('continue'))}</span> : null;
+    if (earlier.is === 'reads' || earlier.is === 'here') {
+      return (
+        <>
+          {leftBefore}
+          {earlier.is === 'reads' ? <div data-testid="work-earlier-reads" aria-busy className="flex-1" /> : (
+            <SilentSuspense>
+              <EarlierConversation of={earlier.of} folder={task.folder} talk={earlier.talk} name={`${name}, ${tool('claudeCode')}`} nowMs={nowMs}>
+                <RestingRow task={task} text={refused ?? account?.text ?? (isWordsLeft ? endedWords : t('rests'))} lines={words}>{goesOn}</RestingRow>
+              </EarlierConversation>
+            </SilentSuspense>
+          )}
+          {otherConversation}
+        </>
+      );
+    }
     return (
       <>
         {leftBefore}
         {refused && place ? <StageStrip testId="work-refused" text={refused} /> : null}
         <RestingStage
-          text={place?.text ?? refused ?? account?.text ?? (isElsewhere || task.fromEarlierRun === null ? (task.holdsMessage && !isElsewhere ? ofAccount('notStarted') : endedWords) : t(task.fromEarlierRun === 'noAgentOpened' ? 'neverBegan' : 'resting'))}
+          text={place?.text ?? refused ?? account?.text ?? (isElsewhere || task.fromEarlierRun === null ? (task.holdsMessage && !isElsewhere ? ofAccount('notStarted') : endedWords) : t(task.fromEarlierRun === 'noAgentOpened' ? 'neverBegan' : earlier.is === 'wordless' ? 'restingWordless' : 'resting'))}
           about={place?.lines ?? words}
           what={place ? undefined : [...(task.title && task.title !== name ? [{ text: task.title }] : []), { label: t('folder'), text: task.folder }, { label: t('branch'), text: task.branch }]}
         >
-          {place ? placeAction : account ? tryAccount : copy || (task.canContinue && !isElsewhere) ? <span className="flex gap-2">{copy}{again(t('continue'))}</span> : null}
+          {place ? placeAction : goesOn}
         </RestingStage>
         {otherConversation}
       </>

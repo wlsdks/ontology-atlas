@@ -5,13 +5,14 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
+use agent_programs::ClaudeCode;
 use agent_talk::{Heard, ItemKey, Leave, RightToAnswer, Said, Wanted};
 use machine_calls::processes::Processes;
 use tempfile::TempDir;
 
 use super::*;
 use crate::history::HELD;
-use crate::{Agent, ClaudeStart, HearsTalk, StatusLine, Usage};
+use crate::{Agent, HearsTalk, StatusLine, TalkStart, Usage};
 
 const PATIENCE: Duration = Duration::from_secs(20);
 
@@ -129,7 +130,10 @@ impl Desk {
             folder: self.work(),
             size: Size { cols: 80, rows: 24 },
             program,
-            account: self.chosen.clone(),
+            account: self.chosen.clone().map(|folder| crate::AccountFolder {
+                of: &ClaudeCode,
+                folder,
+            }),
             status_line: self.status_line.clone(),
             talk: self.talk.clone(),
         };
@@ -594,7 +598,7 @@ fn what_cannot_be_told_from_a_waiting_shell_is_not_called_a_no() {
         desk.terminals.end(&id).unwrap();
     }
     desk.program("claude", "#!/bin/bash\nexit 0\n");
-    let id = desk.open(Program::Claude(first_of("M")));
+    let id = desk.open(Program::Talk(&ClaudeCode, first_of("M")));
     let runs = || desk.terminals.runs_a_program(&id).unwrap();
     until("the end of claude", || runs() == Some(false), String::new);
     desk.terminals.write(&id, "sleep 61\r").unwrap();
@@ -768,19 +772,19 @@ fn what_cannot_start_says_so_and_takes_no_place() {
     ));
 }
 
-fn first_of(message: &str) -> ClaudeStart {
+fn first_of(message: &str) -> TalkStart {
     let (session, message) = (Uuid::nil(), message.to_string());
-    ClaudeStart::First { session, message }
+    TalkStart::First { session, message }
 }
 
-fn spare_of_none() -> ClaudeStart {
+fn spare_of_none() -> TalkStart {
     let (session, spare) = (Uuid::from_u128(1), Uuid::from_u128(2));
-    ClaudeStart::ContinueOrSpare { session, spare }
+    TalkStart::ContinueOrSpare { session, spare }
 }
 
-fn continued(session: Uuid, message: &str) -> ClaudeStart {
+fn continued(session: Uuid, message: &str) -> TalkStart {
     let message = message.to_string();
-    ClaudeStart::Continue { session, message }
+    TalkStart::Continue { session, message }
 }
 
 /// Tells how it was started, then ends.
@@ -795,7 +799,10 @@ fn claude_code_gets_the_first_message_as_one_argument_and_the_person_keeps_a_she
         desk.program("claude", STAND_IN);
         let session = Uuid::new_v4();
         let message = HOSTILE.to_string();
-        let id = desk.open(Program::Claude(ClaudeStart::First { session, message }));
+        let id = desk.open(Program::Talk(
+            &ClaudeCode,
+            TalkStart::First { session, message },
+        ));
         let screen = desk.watch(&id);
         let text = screen.wait_for("left in the environment: <0>");
         let told = format!("started with 4: <--session-id> <{session}> <--> <{HOSTILE}>");
@@ -832,11 +839,11 @@ fn claude_code_opens_on_the_chosen_account_and_so_do_the_shells_of_the_task() {
         // Letter for letter, as another spelling is another sign-in.
         let chosen = "/no such/it's \"$HOME\"//";
         desk.chosen = Some(chosen.into());
-        let first = || ClaudeStart::First {
+        let first = || TalkStart::First {
             session: Uuid::new_v4(),
             message: String::new(),
         };
-        let agent = desk.open(Program::Claude(first()));
+        let agent = desk.open(Program::Talk(&ClaudeCode, first()));
         let screen = desk.watch(&agent);
         desk.run(&agent, "claude; echo do''ne");
         let text = screen.wait_for("done");
@@ -852,10 +859,10 @@ fn claude_code_opens_on_the_chosen_account_and_so_do_the_shells_of_the_task() {
             let own = format!("{own}export CLAUDE_CONFIG_DIR=/of/the/file\n");
             fs::write(file, own).unwrap();
         }
-        let agent = desk.open(Program::Claude(first()));
+        let agent = desk.open(Program::Talk(&ClaudeCode, first()));
         desk.watch(&agent).wait_for(&named);
         desk.chosen = None;
-        let agent = desk.open(Program::Claude(first()));
+        let agent = desk.open(Program::Talk(&ClaudeCode, first()));
         desk.watch(&agent).wait_for("on </of/the/file> left <>");
     }
 }
@@ -901,7 +908,7 @@ fn a_chosen_account_opens_past_every_alias_and_function_and_the_terminal_s_own_t
             let function = "CLAUDE_CONFIG_DIR=/private command claude --mine \"$@\"\n";
             fs::write(functions.join("claude"), function).unwrap();
             desk.starts_with(way);
-            let own = desk.open(Program::Claude(a_start()));
+            let own = desk.open(Program::Talk(&ClaudeCode, a_start()));
             desk.watch(&own).wait_for("on </private> with <--mine>");
             desk.chosen = Some("/of/work".into());
             let session = Uuid::new_v4();
@@ -910,7 +917,7 @@ fn a_chosen_account_opens_past_every_alias_and_function_and_the_terminal_s_own_t
                 (continued(session, ""), "--resume"),
                 (spare_of_none(), "--resume"),
             ] {
-                let id = desk.open(Program::Claude(start));
+                let id = desk.open(Program::Talk(&ClaudeCode, start));
                 let text = desk.watch(&id).wait_for("ready> ");
                 let on_it = format!("on </of/work> with <{option}>");
                 assert!(text.contains(&on_it), "{shell} {way}: {text}");
@@ -926,7 +933,7 @@ fn a_chosen_account_whose_claude_is_only_an_alias_leaves_with_127() {
         let mut desk = Desk::with(shell);
         desk.starts_with("alias claude='echo mine'");
         desk.chosen = Some("/of/work".into());
-        let id = desk.open(Program::Claude(a_start()));
+        let id = desk.open(Program::Talk(&ClaudeCode, a_start()));
         let left = || desk.listed(&id).agent == Some(Agent::Left(127));
         until("its status", left, || format!("{:?}", desk.listed(&id)));
     }
@@ -938,13 +945,16 @@ fn an_empty_message_and_a_continued_session_start_claude_code_without_one() {
     desk.program("claude", STAND_IN);
     let session = Uuid::new_v4();
     let message = String::new();
-    let id = desk.open(Program::Claude(ClaudeStart::First { session, message }));
+    let id = desk.open(Program::Talk(
+        &ClaudeCode,
+        TalkStart::First { session, message },
+    ));
     let first = desk.watch(&id);
     first.wait_for(&format!("started with 2: <--session-id> <{session}>\r\n"));
-    let id = desk.open(Program::Claude(continued(session, "")));
+    let id = desk.open(Program::Talk(&ClaudeCode, continued(session, "")));
     let on = desk.watch(&id);
     on.wait_for(&format!("started with 2: <--resume> <{session}>\r\n"));
-    assert_eq!(desk.terminals.list().unwrap()[1].kind, Kind::Claude);
+    assert_eq!(desk.terminals.list().unwrap()[1].kind, Kind::Agent);
 }
 
 #[test]
@@ -955,7 +965,7 @@ fn a_continued_session_that_never_began_begins_with_its_message_and_only_then() 
         let refuses = format!("#!/bin/sh\n{told}[ \"$1\" != --resume ] || [ -e begun ]\n");
         desk.program("claude", &refuses);
         let session = Uuid::new_v4();
-        let id = desk.open(Program::Claude(continued(session, HOSTILE)));
+        let id = desk.open(Program::Talk(&ClaudeCode, continued(session, HOSTILE)));
         let screen = desk.watch(&id);
         desk.run(&id, "echo in''side");
         let text = screen.wait_for("inside");
@@ -966,7 +976,7 @@ fn a_continued_session_that_never_began_begins_with_its_message_and_only_then() 
             "{text}"
         );
         fs::write(desk.work().join("begun"), "").unwrap();
-        let id = desk.open(Program::Claude(continued(session, HOSTILE)));
+        let id = desk.open(Program::Talk(&ClaudeCode, continued(session, HOSTILE)));
         let screen = desk.watch(&id);
         desk.run(&id, "echo in''side");
         let text = screen.wait_for("inside");
@@ -985,7 +995,7 @@ fn a_new_beginning_is_told_while_it_runs_and_ever_after() {
             (first_of("M"), true, 1),
         ] {
             let desk = Desk::with(shell);
-            let is_first = matches!(start, ClaudeStart::First { .. });
+            let is_first = matches!(start, TalkStart::First { .. });
             let anew = refuses && !is_first;
             let test = std::process::id();
             let refusal = if refuses {
@@ -997,7 +1007,7 @@ fn a_new_beginning_is_told_while_it_runs_and_ever_after() {
                 "claude",
                 &format!("#!/bin/bash\n[ \"$1\" = --resume ] && {{ echo resum''ing; {refusal}; }}\necho at work\ntrap 'echo back' CONT\nwhile kill -0 {test} && [ ! -e leave ]; do sleep 0.02; done\nexit {status}\n"),
             );
-            let id = desk.open(Program::Claude(start));
+            let id = desk.open(Program::Talk(&ClaudeCode, start));
             let screen = desk.watch(&id);
             let how = || {
                 let listed = desk.listed(&id);
@@ -1066,8 +1076,8 @@ fn a_spare_begins_only_where_the_conversation_is_refused_early_and_never_before_
         fs::write(&refused, "").unwrap();
         let goes_on = |at: Uuid, began_anew: bool, leaves: &str, starts_of: &[(&str, Uuid)]| {
             let _ = fs::remove_file(desk.work().join("starts"));
-            let start = ClaudeStart::ContinueOrSpare { session, spare };
-            let id = desk.open(Program::Claude(start));
+            let start = TalkStart::ContinueOrSpare { session, spare };
+            let id = desk.open(Program::Talk(&ClaudeCode, start));
             let screen = desk.watch(&id);
             screen.wait_for(&format!("at {at}"));
             desk.terminals.write(&id, "\u{1a}").unwrap();
@@ -1118,7 +1128,7 @@ fn a_person_s_own_claude_that_leaves_with_one_after_a_minute_begins_nothing() {
                 "claude() {{ echo \"$1\" >> starts; SECONDS=$((SECONDS + {ran})); return 1; }}\n"
             );
             add_to_startup_files(&desk, &own);
-            let id = desk.open(Program::Claude(spare_of_none()));
+            let id = desk.open(Program::Talk(&ClaudeCode, spare_of_none()));
             let screen = desk.watch(&id);
             until(
                 "its end",
@@ -1137,7 +1147,7 @@ fn only_a_shell_that_knows_no_claude_leaves_with_127() {
         for (own, status) in [("", 127), ("claude() { return 127; }\n", 126)] {
             let desk = Desk::with(shell);
             add_to_startup_files(&desk, &format!("PATH=/usr/bin:/bin\n{own}"));
-            let id = desk.open(Program::Claude(first_of("M")));
+            let id = desk.open(Program::Talk(&ClaudeCode, first_of("M")));
             let screen = desk.watch(&id);
             until(
                 "its end",
@@ -1154,7 +1164,7 @@ fn a_claude_that_ran_and_left_with_127_is_not_told_as_missing_after_a_pause_eith
     for shell in ["/bin/zsh", "/bin/bash"] {
         let desk = Desk::with(shell);
         desk.program("claude", KNOWS_ITS_CONVERSATIONS);
-        let id = desk.open(Program::Claude(first_of("")));
+        let id = desk.open(Program::Talk(&ClaudeCode, first_of("")));
         let screen = desk.watch(&id);
         screen.wait_for("at 0");
         desk.terminals.write(&id, "\u{1a}").unwrap();
@@ -1183,10 +1193,10 @@ fn the_spare_is_reached_where_seconds_have_fractions() {
     add_to_startup_files(&desk, "typeset -F SECONDS\n");
     desk.program("claude", KNOWS_ITS_CONVERSATIONS);
     let (session, spare) = (Uuid::from_u128(1), Uuid::from_u128(2));
-    let id = desk.open(Program::Claude(ClaudeStart::ContinueOrSpare {
-        session,
-        spare,
-    }));
+    let id = desk.open(Program::Talk(
+        &ClaudeCode,
+        TalkStart::ContinueOrSpare { session, spare },
+    ));
     let screen = desk.watch(&id);
     until(
         "the spare, or its end",
@@ -1209,7 +1219,7 @@ fn a_claude_that_removes_itself_and_leaves_with_127_is_not_told_as_missing() {
         );
         // Neither shell keeps where it found a program, as after an update of it.
         add_to_startup_files(&desk, "unsetopt HASH_CMDS 2>/dev/null; set +h 2>/dev/null");
-        let id = desk.open(Program::Claude(first_of("M")));
+        let id = desk.open(Program::Talk(&ClaudeCode, first_of("M")));
         let screen = desk.watch(&id);
         let agent = || desk.listed(&id).agent;
         until(
@@ -1232,7 +1242,7 @@ fn a_claude_that_started_behind_unread_output_is_not_told_as_never_started() {
         let desk = Desk::with(shell);
         desk.program("claude", "#!/bin/bash\necho x >> starts\nsleep 60\n");
         add_to_startup_files(&desk, "head -c 655360 /dev/zero | tr '\\0' x");
-        let id = desk.open(Program::Claude(first_of("M")));
+        let id = desk.open(Program::Talk(&ClaudeCode, first_of("M")));
         desk.terminals.attach(&id, Arc::new(|_| true)).unwrap();
         until("a start", || starts(&desk).len() == 1, String::new);
         desk.terminals.end(&id).unwrap();
@@ -1245,7 +1255,7 @@ fn a_claude_that_started_behind_unread_output_is_not_told_as_never_started() {
 fn an_end_in_a_flood_of_a_startup_file_comes_in_time() {
     let desk = Desk::with("/bin/zsh");
     add_to_startup_files(&desk, "yes");
-    let id = desk.open(Program::Claude(first_of("M")));
+    let id = desk.open(Program::Talk(&ClaudeCode, first_of("M")));
     desk.terminals.attach(&id, Arc::new(|_| true)).unwrap();
     thread::sleep(Duration::from_millis(500));
     assert_eq!(desk.terminals.end(&id).unwrap(), Some(0));
@@ -1269,7 +1279,7 @@ fn only_claude_code_s_own_refusal_begins_a_continued_session_anew() {
                 "#!/bin/sh\necho \"$1\" >> starts\n[ \"$1\" = --resume ] && {{ {leaves}; }}\nexit 0\n"
             );
             desk.program("claude", &script);
-            let id = desk.open(Program::Claude(continued(Uuid::nil(), "M")));
+            let id = desk.open(Program::Talk(&ClaudeCode, continued(Uuid::nil(), "M")));
             let screen = desk.watch(&id);
             screen.wait_for("ready> ");
             assert_eq!(starts(&desk).len(), count, "{shell} {leaves}");
@@ -1288,7 +1298,7 @@ fn an_end_begins_no_session_anew() {
                 std::process::id()
             );
             desk.program("claude", &script);
-            let id = desk.open(Program::Claude(continued(Uuid::nil(), "M")));
+            let id = desk.open(Program::Talk(&ClaudeCode, continued(Uuid::nil(), "M")));
             desk.watch(&id).wait_for("up");
             desk.terminals.end(&id).unwrap();
             thread::sleep(Duration::from_millis(500));
@@ -1306,7 +1316,7 @@ fn ctrl_c_while_claude_code_loads_leaves_the_person_in_their_shell() {
                 "claude",
                 "#!/bin/sh\necho \"$1\" >> starts\necho loading\nsleep 5\n",
             );
-            let id = desk.open(Program::Claude(start));
+            let id = desk.open(Program::Talk(&ClaudeCode, start));
             let screen = desk.watch(&id);
             screen.wait_for("loading");
             desk.terminals.write(&id, "\u{3}").unwrap();
@@ -1339,7 +1349,7 @@ fn what_a_startup_file_sets_neither_ends_the_terminal_nor_shows_the_message_arou
             "#!/bin/sh\necho \"told: $4\"\nenv | grep -q WORDS && echo sho''wn\nexit 1\n",
         );
         add_to_startup_files(&desk, setting);
-        let id = desk.open(Program::Claude(first_of("WORDS")));
+        let id = desk.open(Program::Talk(&ClaudeCode, first_of("WORDS")));
         let screen = desk.watch(&id);
         let is_settled = || screen.text().contains("ready> ") || screen.ends() > 0;
         until("a settled terminal", is_settled, || screen.text());
@@ -1374,7 +1384,7 @@ fn a_line_that_a_startup_file_kept_from_running_is_told_from_one_that_ran() {
         let desk = Desk::with(shell);
         desk.program("claude", STAND_IN);
         add_to_startup_files(&desk, setting);
-        let id = desk.open(Program::Claude(first_of("M")));
+        let id = desk.open(Program::Talk(&ClaudeCode, first_of("M")));
         let screen = desk.watch(&id);
         screen.wait_for(prompt);
         assert_eq!(desk.listed(&id).agent, Some(agent), "{shell} {setting}");
@@ -1397,7 +1407,7 @@ fn ctrl_c_in_a_slow_startup_file_is_told_from_a_line_that_ran() {
         let desk = Desk::with(shell);
         desk.program("claude", STAND_IN);
         add_to_startup_files(&desk, "echo slow; sleep 2");
-        let id = desk.open(Program::Claude(first_of("M")));
+        let id = desk.open(Program::Talk(&ClaudeCode, first_of("M")));
         let screen = desk.watch(&id);
         screen.wait_for("slow");
         let is_starting = || desk.listed(&id).agent == Some(Agent::Starting);
@@ -1425,7 +1435,7 @@ fn a_paused_claude_code_comes_back_when_the_shell_beside_it_is_left() {
                 "#!/bin/sh\necho at work\nkill -{stops} $$\necho back again\nsleep 1\nexit 7\n"
             );
             desk.program("claude", &script);
-            let id = desk.open(Program::Claude(continued(Uuid::nil(), "")));
+            let id = desk.open(Program::Talk(&ClaudeCode, continued(Uuid::nil(), "")));
             let screen = desk.watch(&id);
             let agent = || desk.listed(&id).agent.unwrap();
             screen.wait_for("at work");
@@ -1461,7 +1471,7 @@ fn claude_code_can_be_paused_each_time_whichever_way_it_was_started() {
                 "claude",
                 &format!("#!/bin/bash\n[ \"$1\" = --resume ] && {refuses}\necho \"$1\" >> starts\nn=0\ntrap 'n=$((n+1)); echo back $n' CONT\necho at work\nwhile [ $n -lt 3 ]; do sleep 0.05; done\nexit 7\n"),
             );
-            let id = desk.open(Program::Claude(start));
+            let id = desk.open(Program::Talk(&ClaudeCode, start));
             let screen = desk.watch(&id);
             screen.wait_for("at work");
             for time in 1..=3 {
@@ -1506,7 +1516,7 @@ fn a_missing_claude_code_leaves_its_reason_and_a_shell() {
     for shell in ["/bin/zsh", "/bin/bash"] {
         let desk = Desk::with(shell);
         add_to_startup_files(&desk, "PATH=/usr/bin:/bin");
-        let id = desk.open(Program::Claude(continued(Uuid::nil(), "M")));
+        let id = desk.open(Program::Talk(&ClaudeCode, continued(Uuid::nil(), "M")));
         let screen = desk.watch(&id);
         screen.wait_for("command not found");
         screen.wait_for("ready> ");
@@ -1712,14 +1722,14 @@ impl Desk {
 }
 
 /// Opens Claude Code with a status line of the person's, and returns what it drew and what was told.
-fn draws(desk: &mut Desk, start: ClaudeStart) -> (String, Vec<Usage>) {
+fn draws(desk: &mut Desk, start: TalkStart) -> (String, Vec<Usage>) {
     let told = Arc::new(Mutex::new(Vec::new()));
     let hears = Arc::clone(&told);
     desk.status_line = Some(StatusLine {
         own: Some("/usr/bin/wc -c | /usr/bin/tr -d ' '; echo \"it's\" mine".into()),
         tell: Arc::new(move |usage| hears.lock().unwrap().push(usage)),
     });
-    let id = desk.open(Program::Claude(start));
+    let id = desk.open(Program::Talk(&ClaudeCode, start));
     let screen = desk.watch(&id);
     screen.wait_for("ready> ");
     desk.terminals.hear_usage();
@@ -1731,8 +1741,8 @@ fn draws(desk: &mut Desk, start: ClaudeStart) -> (String, Vec<Usage>) {
     (text, told)
 }
 
-fn a_start() -> ClaudeStart {
-    ClaudeStart::First {
+fn a_start() -> TalkStart {
+    TalkStart::First {
         session: Uuid::new_v4(),
         message: "hello".into(),
     }
@@ -1748,7 +1758,7 @@ fn claude_code_is_handed_a_line_that_tells_the_figures_and_runs_the_person_s_own
         for (start, options, last) in [
             (a_start(), 5, "hello".to_owned()),
             (
-                ClaudeStart::ContinueOrSpare { session, spare },
+                TalkStart::ContinueOrSpare { session, spare },
                 3,
                 "--settings=".into(),
             ),
@@ -1818,7 +1828,7 @@ fn a_quit_tells_the_last_figures_and_leaves_no_folder_even_of_a_claude_that_will
     let mut desk = Desk::with("/bin/zsh");
     desk.draws_as("claude");
     let stays = format!(
-        "{DRAWS_A_LINE}$SIG{{HUP}} = $SIG{{TERM}} = 'IGNORE';\nprint \"shell=\", getppid, \"=\\r\\npid=$$=\\r\\n\";\nsleep 60;\n"
+        "{DRAWS_A_LINE}$SIG{{HUP}} = $SIG{{TERM}} = 'IGNORE';\nprint \"pid=$$=\\r\\n\";\nsleep 60;\n"
     );
     desk.program("claude", &stays);
     desk.starts_with("trap '' HUP TERM");
@@ -1828,7 +1838,7 @@ fn a_quit_tells_the_last_figures_and_leaves_no_folder_even_of_a_claude_that_will
         own: None,
         tell: Arc::new(move |_| *hears.lock().unwrap() += 1),
     });
-    let id = desk.open(Program::Claude(a_start()));
+    let id = desk.open(Program::Talk(&ClaudeCode, a_start()));
     let screen = desk.watch(&id);
     let value = |name: &str| {
         let text = screen.text();
@@ -1844,9 +1854,8 @@ fn a_quit_tells_the_last_figures_and_leaves_no_folder_even_of_a_claude_that_will
     assert!(folder.exists());
     let still_run = desk.terminals.end_all();
     let is_left = folder.exists();
-    // Its shell first, which goes on to another one otherwise.
     std::process::Command::new("/bin/kill")
-        .args(["-9", &value("shell=").unwrap(), &value("pid=").unwrap()])
+        .args(["-9", &value("pid=").unwrap()])
         .status()
         .unwrap();
     assert!(still_run.is_some_and(|count| count > 0), "it ended");
@@ -1887,7 +1896,7 @@ fn a_question_of_claude_code_is_answered_here_or_in_the_terminal_once() {
     desk.program("claude", ASKS_FOR_LEAVE);
     let questions = Arc::new(Questions::default());
     desk.talk = Some(questions.told());
-    let id = desk.open(Program::Claude(a_start()));
+    let id = desk.open(Program::Talk(&ClaudeCode, a_start()));
     let screen = desk.watch(&id);
     let ask = |command: &str| {
         screen.wait_for(&format!("leave for {command}?"));
@@ -1924,7 +1933,7 @@ fn a_question_asked_as_the_terminal_ends_leaves_nothing_behind() {
     desk.program("claude", ASKS_FOR_LEAVE);
     let questions = Arc::new(Questions::default());
     desk.talk = Some(questions.told());
-    let id = desk.open(Program::Claude(a_start()));
+    let id = desk.open(Program::Talk(&ClaudeCode, a_start()));
     let screen = desk.watch(&id);
     let (ask, hook) = hook_of(&questions, &screen);
     desk.terminals.end(&id).unwrap();
@@ -1940,7 +1949,7 @@ fn the_question_of_a_claude_code_that_was_killed_goes_with_it() {
     desk.program("claude", ASKS_FOR_LEAVE);
     let questions = Arc::new(Questions::default());
     desk.talk = Some(questions.told());
-    let id = desk.open(Program::Claude(a_start()));
+    let id = desk.open(Program::Talk(&ClaudeCode, a_start()));
     let screen = desk.watch(&id);
     let (ask, hook) = hook_of(&questions, &screen);
     let claude = told_pid(&screen, "claude").to_string();
@@ -1958,13 +1967,17 @@ fn a_plain_shell_and_a_claude_that_nobody_listens_to_are_handed_nothing() {
     let desk = Desk::with("/bin/zsh");
     desk.draws_as("claude");
     desk.program("claude", ASKS_FOR_LEAVE);
-    let screen = desk.watch(&desk.open(Program::Claude(a_start())));
+    let screen = desk.watch(&desk.open(Program::Talk(&ClaudeCode, a_start())));
     screen.wait_for("not handed over");
     let (id, screen) = desk.shell();
     desk.run(&id, "echo \"[${ATLAS_SETTINGS-none}]\"");
     screen.wait_for("[none]");
 }
 
+mod codex;
+mod codex_talk;
+mod codex_typing;
+mod ending;
 mod real_claude_code;
 mod ruled;
 mod typing;

@@ -5,24 +5,16 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
+use agent_talk::program::{AgentProgram, SignIn};
+use serde::Serialize;
 
-mod address;
 #[cfg(unix)]
 mod asking;
 #[cfg(unix)]
 mod line;
 
-pub use address::address_in_folder;
 #[cfg(unix)]
 pub use asking::SignIns;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Tool {
-    Claude,
-    Codex,
-}
 
 /// Who wants a question put.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,8 +27,8 @@ pub enum By {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Question {
-    pub tool: Tool,
-    /// The folder of one account of Claude Code's, letter for letter. No path, as two paths that differ
+    pub tool: &'static dyn AgentProgram,
+    /// The folder of one account of the tool's, letter for letter. No path, as two paths that differ
     /// by a slash at the end are equal and two sign-ins. None for the terminal's own.
     pub account: Option<OsString>,
     /// Where it is asked, as a program may answer by its folder. None for the person's home.
@@ -59,30 +51,6 @@ pub enum Answered {
         version: Option<String>,
         sign_in: SignIn,
     },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "is", rename_all = "camelCase")]
-pub enum SignIn {
-    /// Codex names no address, nor does Claude Code for every way to sign in.
-    SignedIn {
-        address: Option<String>,
-    },
-    /// The tool uses this setting before any sign-in. Its value is never read. None where the tool
-    /// does not say which one.
-    Key {
-        name: Option<String>,
-    },
-    SignedOut,
-    /// A Claude Code whose question can lose a sign-in, or whose version could not be read.
-    NotAsked,
-    /// What opens names the folder of an account itself, so whose account a terminal opens is not
-    /// Atlas's to say. `address` is who the tool then said is signed in, where it was asked.
-    ShellDecides {
-        address: Option<String>,
-    },
-    /// The tool ended without an answer Atlas can read.
-    Unclear,
 }
 
 /// The sign-ins of a system Atlas runs no terminal on.
@@ -121,9 +89,5 @@ mod tests {
             "signIn": { "is": "signedIn", "address": null },
         });
         assert_eq!(written, read);
-        assert_eq!(
-            serde_json::from_str::<Tool>("\"codex\"").unwrap(),
-            Tool::Codex
-        );
     }
 }

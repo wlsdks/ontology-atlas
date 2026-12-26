@@ -4,6 +4,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TeachFolderFollower } from './folder-follower';
 import { teachFolderAt } from './open-folder';
 
+const at = vi.hoisted(() => ({ isInTerminal: false }));
+const ran = vi.hoisted(() => ({ talk: vi.fn(async (..._asked: unknown[]) => undefined), turn: vi.fn(async (..._asked: unknown[]) => undefined) }));
+vi.mock('@/shared/config/agent/claude-in-terminal', () => ({ get IS_CLAUDE_IN_TERMINAL() { return at.isInTerminal; } }));
+vi.mock('@/features/acp-session', () => ({ runQuietTalk: ran.talk, runQuietTurn: ran.turn }));
 const vault = vi.hoisted(() => ({ handle: null as string | null }));
 const undone = vi.hoisted(() => vi.fn());
 
@@ -14,7 +18,7 @@ vi.mock('@/shared/lib/organization/taught-jobs', () => {
   const ok = (value: unknown) => Promise.resolve({ kind: 'ok', value });
   const rules = (jobPath: string) => ({ jobPath, name: jobPath, rules: [], notRead: [] });
   return {
-    firstJobRequest: vi.fn(),
+    firstJobRequest: () => ok({ prompt: 'Make cases up', run: 'r' }),
     jobCasesRequest: vi.fn(),
     readJobAnswer: vi.fn(),
     taughtJobs: () => ok({ jobs: ['Quotes', 'Mail'].map((name) => ({ jobPath: name, name, lastDay: null })), notRead: [] }),
@@ -53,4 +57,20 @@ it('keeps the work of a folder while another is open, and an Undo there stays wi
   expect(undone).toHaveBeenCalledWith('/shop', kept!.receipt);
   expect(back.get().works!.map(({ drafts }) => Object.values(drafts))).toEqual(back.get().works!.map(({ id }) => (id === job.id ? ['No greeting'] : [])));
   expect(other.get()).toBe(theirs);
+});
+
+it('asks Claude Code in a terminal where the conversations run there', async () => {
+  for (const isInTerminal of [true, false]) {
+    at.isInTerminal = isInTerminal;
+    const shop = teachFolderAt(`/runs-${isInTerminal}`);
+    await shop.arrive();
+    shop.handTo('claude-acp');
+    shop.typeFirst('Write letters');
+    void shop.begin();
+    const [asked, other] = isInTerminal ? [ran.talk, ran.turn] : [ran.turn, ran.talk];
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledOnce());
+    expect(asked.mock.calls[0]![0]).toMatchObject({ folder: `/runs-${isInTerminal}`, prompt: 'Make cases up' });
+    expect(other).not.toHaveBeenCalled();
+    ran.talk.mockClear();
+  }
 });

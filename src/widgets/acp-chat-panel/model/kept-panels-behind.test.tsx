@@ -1,7 +1,8 @@
 /** The rule for a talk whose seat stays drawn behind another screen: one agent at a time in a folder, and nothing said is lost. */
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { drawnProps, folderBusyFor, keptPanels, leftAtRest } from './kept-panels';
+import { leftCommandIn } from './answer-turn/folder-agents';
+import { drawnProps, folderBusyFor, isAwaitedOnShow, keptPanels, leftAtRest } from './kept-panels';
 import type { AcpChatPanelProps } from '../ui/chat-panel/chat-panel-props';
 
 const TALK = 'map:/a:claude';
@@ -112,4 +113,22 @@ it('gives its agent up to an answer the person writes on a screen without a pane
   expect(leftAtRest(talk())).toBe(true);
   letGo();
   expect(leftAtRest(talk())).toBe(false);
+});
+
+it('keeps its agent on show while an answer is written beside it, and holds that answer for a command it left', () => {
+  leaveTalk();
+  expect(isAwaitedOnShow(talk())).toBe(false);
+  const letGo = keptPanels.wantFolder('unknowns:/a', '/a');
+  expect(isAwaitedOnShow(talk()), 'it looks at what it left running').toBe(true);
+  expect(leftAtRest(talk())).toBe(false);
+  expect(leftCommandIn('/a', 'unknowns:/a')).toBeNull();
+  const end = vi.fn();
+  keptPanels.agentReporter(TALK)(true, { work: 'running', commands: ['pnpm dev'], end, look: vi.fn() });
+  const left = leftCommandIn('/a', 'unknowns:/a')!;
+  expect(left).toMatchObject({ work: 'running', commands: ['pnpm dev'] });
+  left.stop();
+  expect(end).toHaveBeenCalledOnce();
+  expect(leftCommandIn('/a', TALK), 'not against itself').toBeNull();
+  letGo();
+  expect(isAwaitedOnShow(talk())).toBe(false);
 });

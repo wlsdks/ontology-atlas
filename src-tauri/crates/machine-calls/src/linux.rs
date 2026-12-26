@@ -58,6 +58,11 @@ pub(crate) fn leads_session(pid: u32) -> bool {
     signal::pid(pid).is_ok_and(|pid| rustix::process::getsid(Some(pid)) == Ok(pid))
 }
 
+pub(crate) fn is_copy_of_its_parent(pid: u32) -> bool {
+    stat_line(pid)
+        .is_ok_and(|line| proc_stat::parse(&line).is_some_and(|stat| stat.has_started_no_program()))
+}
+
 /// A terminal starts its shell without `login` here.
 pub(crate) const fn login_parent(_pid: u32) -> Option<u32> {
     None

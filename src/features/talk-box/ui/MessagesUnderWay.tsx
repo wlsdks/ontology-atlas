@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { nameOfProgram, type TalkProgramId } from '@/shared/lib/agent-chat/talk/talk-program';
 import type { TalkView, WhyNotEntered } from '@/shared/contract/task-asks';
 import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { cn } from '@/shared/lib/cn';
@@ -52,13 +53,14 @@ function Trouble({ onOpenTerminal, children }: { onOpenTerminal: () => void; chi
 const NONE: readonly never[] = [];
 
 /** What was written here and not said back yet, at the end of the conversation. */
-export function MessagesUnderWay({ box, view, rowOf = null, waiting = NONE }: {
+export function MessagesUnderWay({ box, view, rowOf = null, waiting = NONE, program = 'claude-code' }: {
   box: Pick<TalkBoxHandle, 'state' | 'openTerminal'>;
   view: Pick<TalkView, 'sending' | 'stands'>;
   /** The message whose row the conversation draws already; only what went wrong with it is said here. */
   rowOf?: string | null;
   /** What the agent has and takes up once its turn is over, first first, where the conversation has no row for it. */
   waiting?: readonly { id: string; text: string }[];
+  program?: TalkProgramId;
 }) {
   const t = useTranslations('talkBox');
   const isQueued = isTurnOpen(view);
@@ -73,7 +75,7 @@ export function MessagesUnderWay({ box, view, rowOf = null, waiting = NONE }: {
       )}
       {is.kind === 'going' && isQueued ? <QueuedMark /> : null}
       {is.kind === 'not-told' ? <Trouble onOpenTerminal={box.openTerminal}>{t('notConfirmed')}</Trouble> : null}
-      {is.kind === 'not-entered' ? <Trouble onOpenTerminal={box.openTerminal}>{t(`why.${is.why}`)}{LEAVES_NO_TEXT.has(is.why) ? null : ` ${t('mayStand')}`}</Trouble> : null}
+      {is.kind === 'not-entered' ? <Trouble onOpenTerminal={box.openTerminal}>{t(`why.${is.why}`, { program: nameOfProgram(program) })}{LEAVES_NO_TEXT.has(is.why) ? null : ` ${t('mayStand')}`}</Trouble> : null}
     </div>
   ));
 }

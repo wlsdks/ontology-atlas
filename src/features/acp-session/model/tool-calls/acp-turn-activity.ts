@@ -3,11 +3,8 @@ import { cutText } from '@/shared/lib/cut-text';
 
 import { canonicalToolTitle } from './tool-label';
 import { readToolTargets } from './tool-targets';
-import type {
-  AcpEvent,
-  AcpSessionStatus,
-  PendingPermission,
-} from '../use-acp-session';
+import type { AcpEvent, AcpSessionStatus } from '../conversation/acp-events';
+import type { PendingPermission } from '../permissions/ask-permission';
 
 type AcpTurnActivityState = 'planning' | 'editing' | 'verifying' | 'blocked';
 

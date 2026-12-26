@@ -26,7 +26,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `session-signals` | foundation | hosted-sessions | When to ask Claude Code for its session list: as soon as a session's state changes, and hardly ever while none does |
 | `source-rules` | foundation | shared | The tests that hold rules to the source text and manifests of every crate, and to nothing they compile |
 | `started-work` | foundation | hosted-sessions | Turns a sentence into a folder and a branch beside the project, with the person's agent running there |
-| `terminal-host` | foundation | hosted-sessions | The terminals Atlas runs for the person: their shell, or Claude Code in it, each with its own output and end |
+| `terminal-host` | foundation | hosted-sessions | The terminals Atlas runs for the person: their shell, or an agent in it, each with its own output and end |
 | `test-acts` | foundation | shared | Offers and presses an act in a test as the page does it |
 | `test-folder` | foundation | shared | Gives a test a folder of its own, removed when the test ends, and one place for the search index its vaults build |
 | `test-git-settings` | foundation | shared | Keeps the Git settings of the person at the computer out of a test program, and lends tests what is built once |

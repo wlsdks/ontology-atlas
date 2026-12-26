@@ -810,7 +810,9 @@ fn only_a_file_the_scan_copies_counts_as_tracked() {
     write(root, &deep(14).replace("d0/", "e0/"), "too deep\n");
     let copies = tempfile::tempdir().unwrap();
     let content = content_store::ContentStore::open(copies.path().to_path_buf());
-    let (scanned, _) = vault_scan::scan(root, &vault_scan::VaultScan::default(), &content).unwrap();
+    let scanned = vault_scan::scan(root, &vault_scan::VaultScan::default(), &content)
+        .unwrap()
+        .next;
     let mut listed: Vec<&str> = scanned.files.keys().map(String::as_str).collect();
     listed.sort_unstable();
     assert_eq!(listed, [deep(13).as_str(), "notes/plain.md"]);
@@ -1243,7 +1245,7 @@ fn a_store_forgotten_during_a_turn_goes_when_the_app_ends_the_turn() {
     store.begin_turn("leaving", false).unwrap();
     write(&fixture.vault, "a.md", "the agent's\n");
     UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
-    UndoStore::end_open_turns(&fixture.stores).unwrap();
+    UndoStore::end_open_turns(&fixture.stores, EndsTurns::OfAPage).unwrap();
     let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
     assert!(!dir.exists());
 }
@@ -1318,7 +1320,7 @@ fn a_turn_keeps_its_undo_when_its_folder_is_removed_and_chosen_again_before_it_e
 #[test]
 fn a_turn_the_app_ends_keeps_its_undo_when_its_folder_was_chosen_again() {
     assert_the_turn_alone_outlives_the_removal(|fixture, _| {
-        UndoStore::end_open_turns(&fixture.stores).unwrap();
+        UndoStore::end_open_turns(&fixture.stores, EndsTurns::OfAPage).unwrap();
     });
 }
 
@@ -1518,7 +1520,7 @@ fn a_store_that_could_not_be_deleted_is_said_and_deleted_at_the_next_end() {
         .end_turn("leaving", &turn, false, AgentWindow::Unknown)
         .unwrap_err();
     drop(refused);
-    UndoStore::end_open_turns(&fixture.stores).unwrap();
+    UndoStore::end_open_turns(&fixture.stores, EndsTurns::OfAPage).unwrap();
     assert!(!dir.exists());
 }
 
@@ -1532,7 +1534,7 @@ fn a_store_a_reload_could_not_delete_holds_no_turn_open() {
     UndoStore::forget(&fixture.stores, &fixture.vault).unwrap();
     let dir = fixture.stores.join(vault_index::vault_key(&fixture.vault));
     let refused = FaultRun::under(&dir, 0, Fault::Fails);
-    UndoStore::end_open_turns(&fixture.stores).unwrap_err();
+    UndoStore::end_open_turns(&fixture.stores, EndsTurns::OfAPage).unwrap_err();
     drop(refused);
 
     let turn = store.begin_turn("another", false).unwrap().turn_id;

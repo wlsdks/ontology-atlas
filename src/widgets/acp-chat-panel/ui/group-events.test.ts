@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { groupEvents } from './group-events';
-import type { AcpEvent } from '@/features/acp-session/model/use-acp-session';
+import type { AcpEvent } from '@/features/acp-session/model/conversation/acp-events';
 
 const tool = (id: string, overrides: Partial<Extract<AcpEvent, { kind: 'tool' }>> = {}): AcpEvent => ({
   kind: 'tool',

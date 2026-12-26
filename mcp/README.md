@@ -369,6 +369,10 @@ This is a discovery optimization, not a permission boundary. Known or cached
 calls to omitted tools retain their normal behavior. `OATLAS_READ_ONLY=1`
 intersects the profile with the read tools (10 advertised, zero writes), and
 direct writes remain rejected. `OATLAS_WRITE_CONSENT` keeps its existing guard.
+`OATLAS_WRITE_RECEIPTS` is the app's own: it names a file in which each write
+tool leaves the hashes of what it changed and every call a line as it is done,
+for the undo of a turn. Unset, as in
+every client you set up, nothing is left, and no answer differs either way.
 The app's launcher and internal local conversation are unchanged. Smaller tool
 inputs do not establish better construction. See the
 [measured construction protocol](../docs/benchmark/CONSTRUCTION.md).

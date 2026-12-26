@@ -7,7 +7,8 @@ use act_door::Turns;
 use agent_accounts::{AccountId, Accounts, Chosen, Refusal as AccountRefusal};
 use serde::Serialize;
 use started_work::{
-    Ask, EndAnswer, LostLine, Preview, Refusal, Size, StartAnswer, StartedTask, StartedWork,
+    Ask, EndAnswer, LostLine, Preview, Refusal, ReportAsked, Size, StartAnswer, StartedTask,
+    StartedWork,
 };
 use tauri::State;
 use uuid::Uuid;
@@ -37,15 +38,21 @@ pub(crate) async fn started_work_preview(
     repository_path: String,
     message: String,
     branch: Option<String>,
+    asks_report: Option<bool>,
 ) -> Result<Preview, String> {
     let work = work.inner().clone();
-    run_blocking(move || Ok(work.preview(Path::new(&repository_path), &message, branch.as_deref())))
-        .await
+    run_blocking(move || {
+        let repository = Path::new(&repository_path);
+        let report = report_asked(asks_report);
+        Ok(work.preview(repository, &message, branch.as_deref(), report))
+    })
+    .await
 }
 
 /// Answers once the agent's terminal is open, which is after the repository's own set-up. Meanwhile
 /// `started_work_list` holds a row for it. `task` is the id of the box it was typed in. Without an
-/// `account` the task opens on the project's.
+/// `account` the task opens on the project's. `asks_report` says that the box showed the preview's
+/// `reportRequest`.
 #[tauri::command]
 #[expect(clippy::too_many_arguments, reason = "each is one the page names")]
 pub(crate) async fn started_work_start(
@@ -54,6 +61,7 @@ pub(crate) async fn started_work_start(
     repository_path: String,
     message: String,
     branch: Option<String>,
+    asks_report: Option<bool>,
     account: Option<AccountId>,
     cols: u16,
     rows: u16,
@@ -74,12 +82,21 @@ pub(crate) async fn started_work_start(
             repository,
             message,
             branch,
+            report: report_asked(asks_report),
             account,
             size: Size { cols, rows },
         };
         Ok(work.start(&Turns::of_the_app(), &ask))
     })
     .await
+}
+
+fn report_asked(asks_report: Option<bool>) -> ReportAsked {
+    if asks_report == Some(true) {
+        ReportAsked::Yes
+    } else {
+        ReportAsked::No
+    }
 }
 
 fn project_account(repository: &Path) -> Result<AccountId, AccountRefusal> {
@@ -204,7 +221,9 @@ mod tests {
         let (host, accounts) = (terminal_host::Terminals::default(), Accounts::default());
         let sign_ins = terminal_host::SignIns::default();
         let work = StartedWork::new(crate::STARTED_WORK, host, accounts, sign_ins);
-        let Preview::Would { from, folder, .. } = work.preview(&shop, "fix login", None) else {
+        let Preview::Would { from, folder, .. } =
+            work.preview(&shop, "fix login", None, ReportAsked::No)
+        else {
             panic!("it is granted")
         };
         assert_eq!((from.name.as_str(), from.is_remote), ("origin/main", true));
@@ -214,7 +233,7 @@ mod tests {
         );
         let why = Refusal::NotGranted;
         assert_eq!(
-            work.preview(&other, "fix login", None),
+            work.preview(&other, "fix login", None, ReportAsked::No),
             Preview::Refused { why }
         );
     }
