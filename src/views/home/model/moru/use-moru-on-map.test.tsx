@@ -11,7 +11,7 @@ const fix = vi.hoisted(() => ({ isSeated: false, hide: vi.fn() }));
 vi.mock('@/features/workarounds-fix', () => ({ useIsFixSeated: () => fix.isSeated, hideSeatedFix: fix.hide }));
 
 const FOLDER = '/work';
-const session = (status: AcpSessionTold['status']): AcpSessionTold => ({ status, events: [{ kind: 'user', id: '1', text: 'Look at refunds' }], pending: null, sessionId: 's' });
+const session = (status: AcpSessionTold['status']): AcpSessionTold => ({ status, events: [{ kind: 'user', id: '1', text: 'Look at refunds' }], pending: null, sessionId: 's', error: null });
 
 function onMap(isPanelOpen: boolean, keyChatOpen = false) {
   const openVaultAgent = vi.fn();

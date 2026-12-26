@@ -3,7 +3,6 @@
   "label": "对话",
   "runs": "Moru 在这台电脑上安装的 Claude Code 中运行。读取的内容会发送给你的 Claude Code 所连接的服务，Atlas 的记录不包括这些。",
   "hide": "隐藏",
-  "open": "打开 Moru",
   "openTalk": "打开对话",
   "firstHide": "Moru 在这里。点一下，对话会再次打开。",
   "resting": "Moru，休息中",
@@ -11,12 +10,25 @@
     "any": "Moru 正在工作",
     "reading": "正在读取 {name}",
     "changing": "正在修改 {name}",
-    "quiet": "已经 {minutes} 分钟没有新步骤"
+    "quiet": "已经 {minutes} 分钟没有新步骤",
+    "quietShort": "{minutes} 分钟"
   },
   "mark": {
     "needsYou": "Moru 在等你回答",
-    "answer": "Moru 有回答了",
-    "stopped": "已停止"
+    "answer": "Moru 有回答了{count, plural, =0 {} other {。改动了 # 个概念}}",
+    "stopped": "你已停止",
+    "failed": "停下来了。{why}"
+  },
+  "why": {
+    "refused": "在被拒绝的请求处结束",
+    "limit": "已达到使用上限",
+    "signIn": "无法确认登录",
+    "key": "密钥无法使用",
+    "network": "无法连接网络",
+    "timeout": "没有及时收到回答",
+    "launch": "代理未能启动",
+    "exited": "代理在回答途中退出",
+    "other": "原因在对话中"
   },
   "answeredThere": "这个请求已经回答过了。",
   "menu": {
@@ -26,13 +38,6 @@
       "small": "小",
       "medium": "中",
       "large": "大"
-    },
-    "move": {
-      "label": "移到",
-      "topLeft": "左上",
-      "bottomLeft": "左下",
-      "topRight": "右上",
-      "bottomRight": "右下"
     },
     "moveHim": "移动位置",
     "firstPlace": "回到最初的位置",

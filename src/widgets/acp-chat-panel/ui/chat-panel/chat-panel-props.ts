@@ -129,7 +129,7 @@ export type WriteCheck =
   | { state: 'checked'; ok: boolean; problems: ReadonlyArray<WikiTemplateProblem> }
   | { state: 'unchecked' };
 
-export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId'>;
+export type AcpSessionTold = Pick<SessionState, 'status' | 'events' | 'pending' | 'sessionId' | 'error'>;
 
 export interface AcpChatPanelProps {
   runtimeId: string;

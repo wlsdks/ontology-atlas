@@ -10,10 +10,10 @@ import { LiveAnnouncer } from '@/shared/ui/status/live-announcer';
 
 import { focusHim } from '../lib/focus-him';
 import { useWindowSize } from '../lib/use-window-size';
-import { MORU_BODY, type MoruSize, type Point } from '../model/body';
-import { CORNER_PLACES, keepPlace } from '../model/kept-place';
+import type { MoruSize } from '../model/body';
+import { keepPlace } from '../model/kept-place';
 import { figureImages } from '../model/figure-clips';
-import { moruFirstHideSaid, moruRestMovesPreference, moruShownPreference, writeKeptPlace } from '../model/moru-preferences';
+import { moruFirstHideSaid, moruRestMovesPreference, moruShownPreference, useKeptPlace, writeKeptPlace } from '../model/moru-preferences';
 import type { MoruTalk } from '../model/moru-talk';
 import { wordsPlace } from '../model/words-place';
 import { MoruFigure } from './MoruFigure';
@@ -50,48 +50,53 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onSho
   const t = useTranslations('moru');
   const window = useWindowSize();
   const restMoves = moruRestMovesPreference.use();
+  const wasMoved = useKeptPlace() !== null;
   const { state, minutes } = useShownState(talk.facts);
-  const [menuAt, setMenuAt] = useState<Point | null>(null);
+  const [isMenuOpen, setMenuOpen] = useState(false);
   const [isMoving, setMoving] = useState(false);
   const [isCarried, setCarried] = useState(false);
   const [putAwayKey, setPutAwayKey] = useState<string | null>(null);
   const noticed = useNoticed();
   useDecoded(useMemo(() => figureImages(size), [size]));
 
-  const news = useStays(state === 'done' || state === 'failed' ? talk.endedKey : null, NEWS_STAYS_MS);
+  const news = useStays(state === 'done' || state === 'failed' ? talk.ended?.key ?? null : null, NEWS_STAYS_MS);
+  const isQuietNews = useStays(state === 'quiet' ? talk.stepKey : null, NEWS_STAYS_MS);
   const firstHide = useFirstHide(justHidden);
 
   const { feet, onRail } = spot;
   const place = wordsPlace(feet, size, window);
   const { doing, request } = talk;
   const doingWords = doing.concept && doing.kind !== 'any' ? t(`doing.${doing.kind}`, { name: doing.concept.name }) : t('doing.any');
+  const stop = talk.ended?.stop ?? null;
+  const stoppedWords = stop === null || stop === 'stopped' ? t('mark.stopped') : t('mark.failed', { why: t(`why.${stop}`) });
+  const answerWords = t('mark.answer', { count: talk.ended?.changed ?? 0 });
   const stateWords = {
     resting: t('resting'),
     working: doing.concept ? `${t('name')}, ${doingWords}` : doingWords,
     quiet: `${t('name')}, ${t('doing.quiet', { minutes })}`,
     waiting: t('mark.needsYou'),
-    done: t('mark.answer'),
-    failed: `${t('name')}, ${t('mark.stopped')}`,
+    done: answerWords,
+    failed: `${t('name')}, ${stoppedWords}`,
   }[state];
 
-  const asks = state === 'waiting' && request !== null && request.key !== putAwayKey && menuAt === null && !isCarried ? request : null;
+  const asks = state === 'waiting' && request !== null && request.key !== putAwayKey && !isMenuOpen && !isCarried ? request : null;
   const heldRequest = useHeldValue(asks, asks?.key);
-  const quietSays = menuAt === null && !isMoving && !isCarried;
+  const quietSays = !isMenuOpen && !isMoving && !isCarried;
   const isHovered = quietSays && noticed.isNear;
   const says: 'firstHide' | 'quiet' | 'news' | 'doing' | 'open' | null = !quietSays || state === 'waiting' ? null
-    : state === 'quiet' ? 'quiet'
+    : state === 'quiet' ? (isQuietNews || isHovered ? 'quiet' : null)
       : news ? 'news'
         : firstHide ? 'firstHide'
           : state === 'working' && isHovered ? 'doing'
             : state === 'resting' && noticed.isLong ? 'open' : null;
   const heldSays = useHeldValue(says);
 
-  const openMenu = (byKey: boolean) => {
+  const openMenu = () => {
     noticed.end();
-    setMenuAt({ x: feet.x + (byKey ? 0 : MORU_BODY[size].width / 2), y: feet.y - MORU_BODY[size].height });
+    setMenuOpen(true);
   };
   const closeMenu = useCallback((returnsFocus: boolean) => {
-    setMenuAt(null);
+    setMenuOpen(false);
     if (returnsFocus) focusHim();
   }, []);
 
@@ -105,7 +110,7 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onSho
         state={state}
         stepKey={talk.stepKey}
         name={stateWords}
-        label={onRail ? t('label') : null}
+        label={state === 'quiet' ? t('doing.quietShort', { minutes }) : onRail ? t('label') : null}
         restMoves={restMoves}
         isMoving={isMoving}
         onMovingEnds={() => setMoving(false)}
@@ -135,7 +140,7 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onSho
             </>
           ) : (
             <span className="min-w-0 truncate">
-              {heldSays === 'quiet' ? t('doing.quiet', { minutes }) : heldSays === 'news' ? (state === 'failed' ? t('mark.stopped') : t('mark.answer')) : heldSays === 'firstHide' ? t('firstHide') : null}
+              {heldSays === 'quiet' ? t('doing.quiet', { minutes }) : heldSays === 'news' ? (state === 'failed' ? stoppedWords : answerWords) : heldSays === 'firstHide' ? t('firstHide') : null}
             </span>
           )}
         </div>
@@ -157,22 +162,18 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onSho
           />
         ) : null}
       </MoruWords>
-      {menuAt ? (
+      {isMenuOpen ? (
         <MoruMenu
-          at={menuAt}
+          feet={feet}
           onOpenTalk={onOpenTalk}
           onMove={() => {
             setMoving(true);
             focusHim();
           }}
-          onCorner={(corner) => {
-            writeKeptPlace(CORNER_PLACES[corner]);
-            focusHim();
-          }}
-          onFirstPlace={() => {
+          onFirstPlace={wasMoved ? () => {
             writeKeptPlace(null);
             focusHim();
-          }}
+          } : null}
           onOff={() => {
             moruShownPreference.write(false);
             onTakenOff();

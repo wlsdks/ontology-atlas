@@ -16,6 +16,8 @@ const DRAG_AFTER_PX = 4;
 const KEY_STEP = 8;
 const KEY_STEP_FAR = 64;
 const GRIP_BELOW_HEAD = 6;
+const LABEL_BELOW_FEET = 6;
+const LABEL_ROOM = 16;
 
 const DOT_FROM_FEET: Readonly<Record<MoruSize, Point>> = { 32: { x: 12, y: -19 }, 64: { x: 22, y: -29 }, 128: { x: 48, y: -56 } };
 export const MORU_DOT_INK: Partial<Record<MoruState, string>> = {
@@ -32,7 +34,7 @@ interface MoruFigureProps {
   stepKey: string | null;
   /** What a screen reader calls him: his name and what he is doing. */
   name: string;
-  /** The word under him on the rail, or null. */
+  /** The word under him, or null. */
   label: string | null;
   restMoves: boolean;
   /** The arrow keys carry him until Enter or Escape. */
@@ -41,7 +43,7 @@ interface MoruFigureProps {
   onPress: () => void;
   onPlace: (feet: Point) => void;
   onCarried: (carried: boolean) => void;
-  onMenu: (byKey: boolean) => void;
+  onMenu: () => void;
   onNotice: (noticed: boolean) => void;
 }
 
@@ -109,7 +111,7 @@ export function MoruFigure({
     };
     if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
       take();
-      onMenu(true);
+      onMenu();
       return;
     }
     if (!isMoving) return;
@@ -153,9 +155,9 @@ export function MoruFigure({
         <span
           aria-hidden
           data-testid="moru-label"
-          style={{ top: feet.y + 6 }}
+          style={{ left: feet.x, top: Math.min(feet.y + LABEL_BELOW_FEET, view.height - LABEL_ROOM) }}
           className={cn(
-            'pointer-events-none fixed left-0 z-20 w-[var(--app-nav-rail-width)] text-center text-[length:var(--app-nav-rail-label-size)] leading-caption',
+            'pointer-events-none fixed z-20 w-max -translate-x-1/2 text-center text-[length:var(--app-nav-rail-label-size)] leading-caption',
             noticed ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]',
           )}
         >
@@ -211,7 +213,7 @@ export function MoruFigure({
         onClick={click}
         onContextMenu={(event) => {
           event.preventDefault();
-          onMenu(false);
+          onMenu();
         }}
         onKeyDown={keyDown}
       />

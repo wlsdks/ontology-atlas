@@ -1,5 +1,8 @@
-import { lastTurnEndedEarly } from '@/features/acp-session';
+import { howLastTurnEnded, readAcpTrouble } from '@/features/acp-session';
+import type { MoruStop } from '@/features/moru';
 import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
+
+import { turnIdOf } from '../agent/agent-marks/turn-calls';
 
 /** What the map's talk told last, kept outside its panel, which is gone while Moru stands for it. */
 export interface MoruTold {
@@ -8,7 +11,7 @@ export interface MoruTold {
   /** Changes with each thing the agent is seen to do. */
   stepKey: string | null;
   /** The newest end of a turn nobody has read. */
-  ended: { key: string; failed: boolean } | null;
+  ended: { key: string; turnId: string | null; stop: MoruStop | null } | null;
   /** When a turn of this app's own talk last ended, read or not. */
   lastEndMs: number | null;
   /** The ends of the built-in agent's turns the person has read, by key. */
@@ -33,8 +36,18 @@ export function afterTold(was: MoruTold, folder: string, told: AcpSessionTold | 
     return { ...before, running: { startedAt: before.running?.startedAt ?? nowMs, newestStepAt: nowMs }, stepKey, ended: null };
   }
   if (!before.running) return before;
-  const failed = told.status === 'error' || told.status === 'exited' || lastTurnEndedEarly(told.sessionId, told.events);
-  return { ...before, running: null, stepKey: null, lastEndMs: nowMs, ended: { key: `${told.sessionId}:${nowMs}`, failed } };
+  return { ...before, running: null, stepKey: null, lastEndMs: nowMs, ended: { key: `${told.sessionId}:${nowMs}`, turnId: turnIdOf(told.events), stop: stopOf(told) } };
+}
+
+const TOLD_TROUBLE: Partial<Record<ReturnType<typeof readAcpTrouble>['kind'], MoruStop>> = {
+  limit: 'limit', auth: 'signIn', network: 'network', timeout: 'timeout', install: 'launch', launch: 'launch', talkOpen: 'launch', exited: 'exited',
+};
+
+function stopOf({ status, sessionId, events, error }: AcpSessionTold): MoruStop | null {
+  const how = howLastTurnEnded(sessionId, events);
+  if (how === 'stopped' || how === 'refused') return how;
+  if (error !== null) return TOLD_TROUBLE[readAcpTrouble(error).kind] ?? 'other';
+  return status === 'exited' ? 'exited' : how === 'failed' || status === 'error' ? 'other' : null;
 }
 
 let told: MoruTold = NOTHING_TOLD;

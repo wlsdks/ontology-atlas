@@ -30,7 +30,8 @@ export function readPageControls(window: WindowSize, isHis: (element: Element) =
     return found;
   };
   for (const control of document.querySelectorAll(CONTROL)) {
-    if (isHis(control) || control.closest(`[inert], [aria-hidden="true"], ${PASSING}`)) continue;
+    // A control hidden from a screen reader alone, as a tree row's arrow, is still pressed.
+    if (isHis(control) || control.closest(`[inert], ${PASSING}`) || control.parentElement?.closest('[aria-hidden="true"]')) continue;
     const box = control.getBoundingClientRect();
     if (box.width <= 1 || box.height <= 1 || !isSeen(control)) continue;
     const scroller = findScroller(control.parentElement)?.getBoundingClientRect();

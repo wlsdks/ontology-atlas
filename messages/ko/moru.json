@@ -3,7 +3,6 @@
   "label": "대화",
   "runs": "모루는 이 컴퓨터에 설치된 Claude Code로 실행돼요. 읽은 내용은 내 Claude Code가 연결된 서비스로 전송되고, Atlas의 기록에는 남지 않아요.",
   "hide": "숨기기",
-  "open": "모루 열기",
   "openTalk": "대화 열기",
   "firstHide": "모루는 여기 있어요. 누르면 대화가 다시 열려요.",
   "resting": "모루, 쉬는 중",
@@ -11,12 +10,25 @@
     "any": "모루가 작업 중이에요",
     "reading": "{name} 읽는 중",
     "changing": "{name} 고치는 중",
-    "quiet": "{minutes}분째 새 단계가 없어요"
+    "quiet": "{minutes}분째 새 단계가 없어요",
+    "quietShort": "{minutes}분째"
   },
   "mark": {
     "needsYou": "모루가 답을 기다려요",
-    "answer": "모루의 답이 왔어요",
-    "stopped": "중지됨"
+    "answer": "모루의 답이 왔어요{count, plural, =0 {} other {. 개념 #개가 바뀌었어요}}",
+    "stopped": "중지했어요",
+    "failed": "멈췄어요. {why}"
+  },
+  "why": {
+    "refused": "거절된 요청에서 끝났어요",
+    "limit": "사용 한도에 도달했어요",
+    "signIn": "로그인을 확인하지 못했어요",
+    "key": "키를 쓸 수 없었어요",
+    "network": "인터넷에 연결하지 못했어요",
+    "timeout": "제때 답이 오지 않았어요",
+    "launch": "에이전트를 시작하지 못했어요",
+    "exited": "답하는 도중에 에이전트가 꺼졌어요",
+    "other": "이유는 대화에 있어요"
   },
   "answeredThere": "이미 답한 요청이에요.",
   "menu": {
@@ -26,13 +38,6 @@
       "small": "작게",
       "medium": "보통",
       "large": "크게"
-    },
-    "move": {
-      "label": "옮기기",
-      "topLeft": "왼쪽 위",
-      "bottomLeft": "왼쪽 아래",
-      "topRight": "오른쪽 위",
-      "bottomRight": "오른쪽 아래"
     },
     "moveHim": "자리 옮기기",
     "firstPlace": "처음 자리로",

@@ -3,7 +3,6 @@
   "label": "Talk",
   "runs": "Moru runs on the Claude Code installed on this computer. What it reads goes to the provider your Claude Code uses; Atlas's log does not cover it.",
   "hide": "Hide",
-  "open": "Open Moru",
   "openTalk": "Open the talk",
   "firstHide": "Moru stays here. Click him to open the talk again.",
   "resting": "Moru, at rest",
@@ -11,12 +10,25 @@
     "any": "Moru is working",
     "reading": "Reading {name}",
     "changing": "Changing {name}",
-    "quiet": "No new step for {minutes, plural, one {# minute} other {# minutes}}"
+    "quiet": "No new step for {minutes, plural, one {# minute} other {# minutes}}",
+    "quietShort": "{minutes, plural, one {# min} other {# min}}"
   },
   "mark": {
     "needsYou": "Moru needs your answer",
-    "answer": "Moru has an answer",
-    "stopped": "Stopped"
+    "answer": "Moru has an answer{count, plural, =0 {} one {. # concept changed} other {. # concepts changed}}",
+    "stopped": "You stopped it",
+    "failed": "Stopped. {why}"
+  },
+  "why": {
+    "refused": "The agent ended on a request that was denied",
+    "limit": "The usage limit was reached",
+    "signIn": "The sign-in no longer works",
+    "key": "The key did not work",
+    "network": "There is no connection",
+    "timeout": "No answer came in time",
+    "launch": "The agent did not start",
+    "exited": "The agent quit while answering",
+    "other": "The conversation has the reason"
   },
   "answeredThere": "This was already answered.",
   "menu": {
@@ -26,13 +38,6 @@
       "small": "Small",
       "medium": "Medium",
       "large": "Large"
-    },
-    "move": {
-      "label": "Move to",
-      "topLeft": "Top left",
-      "bottomLeft": "Bottom left",
-      "topRight": "Top right",
-      "bottomRight": "Bottom right"
     },
     "moveHim": "Move him",
     "firstPlace": "Back to his first place",

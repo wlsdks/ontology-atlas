@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { noteEndedEarly } from '@/features/acp-session/model/turns/ended-early';
 import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
 import { afterTold, NOTHING_TOLD } from './moru-told';
 
 const FOLDER = '/work';
 const asked = { kind: 'user', id: '1', text: 'Look at refunds' } as const;
 const tool = (status: string) => ({ kind: 'tool', id: '2', title: 'Read', toolKind: 'read', status }) as const;
-const session = (status: AcpSessionTold['status'], events: AcpSessionTold['events'] = [asked]): AcpSessionTold => ({ status, events, pending: null, sessionId: 's' });
+const session = (status: AcpSessionTold['status'], events: AcpSessionTold['events'] = [asked], error: string | null = null): AcpSessionTold => ({ status, events, pending: null, sessionId: 's', error });
 
 describe('what the talk told', () => {
   const started = afterTold(NOTHING_TOLD, FOLDER, session('thinking'), 1000);
@@ -19,9 +20,25 @@ describe('what the talk told', () => {
   });
 
   it('leaves an unread end, answered or failed, and only after a turn it saw', () => {
-    expect(afterTold(started, FOLDER, session('ready'), 9000)).toMatchObject({ running: null, ended: { failed: false } });
-    expect(afterTold(started, FOLDER, session('exited'), 9000)).toMatchObject({ ended: { failed: true } });
+    expect(afterTold(started, FOLDER, session('ready'), 9000)).toMatchObject({ running: null, ended: { turnId: '1', stop: null } });
     expect(afterTold(NOTHING_TOLD, FOLDER, session('ready'), 9000).ended).toBeNull();
+  });
+
+  it.each([
+    ['exited', null, 'exited'],
+    ['error', 'usage limit reached', 'limit'],
+    ['error', 'getaddrinfo ENOTFOUND', 'network'],
+    ['error', 'authentication_failed', 'signIn'],
+    ['error', 'something odd', 'other'],
+  ] as const)('keeps why a turn stopped: %s, %s', (status, error, stop) => {
+    expect(afterTold(started, FOLDER, session(status, [asked], error), 9000).ended?.stop).toBe(stop);
+  });
+
+  it('tells a stop the person made from one a refusal brought', () => {
+    for (const how of ['stopped', 'refused'] as const) {
+      noteEndedEarly(how, [asked], asked.id, how);
+      expect(afterTold(started, FOLDER, { ...session('ready'), sessionId: how }, 9000).ended?.stop).toBe(how);
+    }
   });
 
   it('says nothing of an end it did not see, and nothing of another folder', () => {

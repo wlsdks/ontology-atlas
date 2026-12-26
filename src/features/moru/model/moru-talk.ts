@@ -21,6 +21,18 @@ export interface MoruDoing {
   concept: { id: string; name: string } | null;
 }
 
+/** Why a turn ended before its answer; `stopped` is the person's own doing, `other` one only the panel can tell. */
+export type MoruStop = 'stopped' | 'refused' | 'limit' | 'signIn' | 'key' | 'network' | 'timeout' | 'launch' | 'exited' | 'other';
+
+/** An end of a turn nobody has read. */
+export interface MoruEnd {
+  key: string;
+  /** Null when it answered. */
+  stop: MoruStop | null;
+  /** How many concepts it changed. */
+  changed: number;
+}
+
 /** All Moru knows of the talk behind him; the page that seats the talk fills it. */
 export interface MoruTalk {
   facts: TalkFacts;
@@ -28,6 +40,5 @@ export interface MoruTalk {
   /** Changes with each step the agent takes. */
   stepKey: string | null;
   request: MoruRequest | null;
-  /** Changes with each end of a turn nobody has read. */
-  endedKey: string | null;
+  ended: MoruEnd | null;
 }

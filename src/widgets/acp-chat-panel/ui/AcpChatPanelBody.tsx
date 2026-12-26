@@ -346,6 +346,7 @@ export function AcpChatPanelBody({
     events,
     pending,
     sessionId,
+    error,
     knownSlugs,
     observedTerminalToolIdsRef,
     emitTerminalTool,

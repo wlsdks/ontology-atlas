@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -9,40 +9,43 @@ import { controlClass } from '@/shared/ui/control-class';
 import { menuRow, menuRowNote, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
-import type { Point } from '../model/body';
-import { CORNER_PLACES, type MoruCorner } from '../model/kept-place';
+import { MORU_BODY, type Point } from '../model/body';
 import { MORU_SIZE_NAMES, moruRestMovesPreference, moruSizePreference } from '../model/moru-preferences';
 
 const WINDOW_GAP = 16;
 const ITEM = '[role^="menuitem"]';
-const CORNERS = Object.keys(CORNER_PLACES) as MoruCorner[];
+/** Clear of him at his largest, so each size he takes from here is seen. */
+const FROM_FEET = MORU_BODY[128].width / 2 + 8;
 
 interface MoruMenuProps {
-  /** Its corner when there is room below and right of it. */
-  at: Point;
+  /** His feet: the menu stands beside him, on the side with more room. */
+  feet: Point;
   onOpenTalk: () => void;
   onMove: () => void;
-  onCorner: (corner: MoruCorner) => void;
-  onFirstPlace: () => void;
+  /** Null while he stands where nobody has moved him. */
+  onFirstPlace: (() => void) | null;
   onOff: () => void;
   onClose: (returnsFocus: boolean) => void;
 }
 
-export function MoruMenu({ at, onOpenTalk, onMove, onCorner, onFirstPlace, onOff, onClose }: MoruMenuProps) {
+export function MoruMenu({ feet, onOpenTalk, onMove, onFirstPlace, onOff, onClose }: MoruMenuProps) {
   const t = useTranslations('moru');
   const size = moruSizePreference.use();
   const restMoves = moruRestMovesPreference.use();
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const [corner, setCorner] = useState(at);
-  const attach = useCallback((menu: HTMLDivElement | null) => {
-    menuRef.current = menu;
+  const [corner, setCorner] = useState(feet);
+  // His size may move him, and the menu goes with him.
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
     if (!menu) return;
+    const beside = feet.x < window.innerWidth / 2 ? feet.x + FROM_FEET : feet.x - FROM_FEET - menu.offsetWidth;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the menu's own size is known only after the commit
     setCorner({
-      x: Math.max(WINDOW_GAP, Math.min(at.x, window.innerWidth - menu.offsetWidth - WINDOW_GAP)),
-      y: Math.max(WINDOW_GAP, Math.min(at.y, window.innerHeight - menu.offsetHeight - WINDOW_GAP)),
+      x: Math.max(WINDOW_GAP, Math.min(beside, window.innerWidth - menu.offsetWidth - WINDOW_GAP)),
+      y: Math.max(WINDOW_GAP, Math.min(feet.y - MORU_BODY[64].height, window.innerHeight - menu.offsetHeight - WINDOW_GAP)),
     });
-    menu.querySelector<HTMLElement>(ITEM)?.focus({ preventScroll: true });
-  }, [at.x, at.y]);
+  }, [feet.x, feet.y]);
+  useEffect(() => menuRef.current?.querySelector<HTMLElement>(ITEM)?.focus({ preventScroll: true }), []);
 
   useEscapeLayer({ open: true, onEscape: () => onClose(true), within: [menuRef] });
   useEffect(() => {
@@ -76,7 +79,7 @@ export function MoruMenu({ at, onOpenTalk, onMove, onCorner, onFirstPlace, onOff
 
   return (
     <div
-      ref={attach}
+      ref={menuRef}
       {...transientSurface('menu')}
       data-moru-own=""
       data-testid="moru-menu"
@@ -107,19 +110,14 @@ export function MoruMenu({ at, onOpenTalk, onMove, onCorner, onFirstPlace, onOff
           </button>
         ))}
       </div>
-      <div role="group" aria-label={t('menu.move.label')} className="grid grid-cols-2 gap-0.5">
-        {CORNERS.map((corner) => (
-          <button key={corner} type="button" role="menuitem" tabIndex={-1} className={menuRow('map')} onClick={does(() => onCorner(corner))}>
-            {t(`menu.move.${corner}`)}
-          </button>
-        ))}
-      </div>
       <button type="button" role="menuitem" tabIndex={-1} className={menuRow('map')} onClick={does(onMove)}>
         {t('menu.moveHim')}
       </button>
-      <button type="button" role="menuitem" tabIndex={-1} className={menuRow('map')} onClick={does(onFirstPlace)}>
-        {t('menu.firstPlace')}
-      </button>
+      {onFirstPlace ? (
+        <button type="button" role="menuitem" tabIndex={-1} className={menuRow('map')} onClick={does(onFirstPlace)}>
+          {t('menu.firstPlace')}
+        </button>
+      ) : null}
       <button
         type="button"
         role="menuitemcheckbox"

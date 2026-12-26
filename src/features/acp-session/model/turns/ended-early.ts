@@ -4,7 +4,7 @@ import { isWorkRow, nextEventId, type AcpEvent } from '../conversation/acp-event
  * Why an answer is not whole: the person or the app stopped its turn, the turn failed, or the agent
  * ended it over a refusal, as Codex does with every one.
  */
-type EndedEarly = 'stopped' | 'failed' | 'refused';
+export type EndedEarly = 'stopped' | 'failed' | 'refused';
 
 /** A request by its words and which of its repeats it is: a conversation told again gives its rows new ids. */
 interface EndedRequest {
@@ -33,13 +33,15 @@ export function noteEndedEarly(sessionId: string, events: readonly AcpEvent[], r
   endedIn.set(sessionId, [...others, { text: asked.text, repeat, how, hasBegun }]);
 }
 
-/** Whether the turn of the last request in `events` ended before its answer did. */
-export function lastTurnEndedEarly(sessionId: string | null, events: readonly AcpEvent[]): boolean {
+/** How the turn of the last request in `events` ended before its answer did; null when it did not. */
+export function howLastTurnEnded(sessionId: string | null, events: readonly AcpEvent[]): EndedEarly | null {
   const asked = events.findLast((event) => event.kind === 'user');
-  if (sessionId === null || !asked) return false;
+  if (sessionId === null || !asked) return null;
   const repeat = events.filter((event) => event.kind === 'user' && event.text === asked.text).length - 1;
-  return (endedIn.get(sessionId) ?? []).some((request) => request.text === asked.text && request.repeat === repeat);
+  return (endedIn.get(sessionId) ?? []).find((request) => request.text === asked.text && request.repeat === repeat)?.how ?? null;
 }
+
+export const lastTurnEndedEarly = (sessionId: string | null, events: readonly AcpEvent[]): boolean => howLastTurnEnded(sessionId, events) !== null;
 
 function markOf(how: EndedEarly, answered: boolean): AcpEvent {
   const text = how === 'failed' ? 'turn-failed' : how === 'refused' ? 'turn-ended-on-refusal' : answered ? 'turn-stopped' : 'turn-stopped-before-answer';

@@ -42,13 +42,16 @@ the panel keeps it open. Hiding ends no turn, the built-in agent's included.
 
 - He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
   waiting for an answer, done and unread, failed. The map's Chat button leaves while he
-  stands and comes back once he is taken off the screen from his menu.
+  stands. Taken off the screen from his menu, he leaves one door in its place: his face with the word Talk
+  and a dot for what waits, is unread or stopped.
+- An answer says how many concepts it changed. A turn that failed says why; only a stop of the person's own
+  is said as one. A minute without a new step is said for 6 seconds, then only counted under him.
 - A request waiting for an answer stands beside him. A command names the whole folder it runs in, or says
   that the agent did not name one. **Allow once** is there only when the app read the whole request and all
   of it shows; until it is read no button is drawn. A request about files says what it would do to which
   file and leads to the panel. The buttons take no press in the first 500 ms they are drawn, and the answer goes the way the panel's own card sends it.
-- His menu (right-click or `Shift+F10`) holds his size, four corners, moving by the arrow keys, his first
-  place, resting movement and taking him off. Reduced motion replaces the flight with a fade. Standing
+- His menu (right-click or `Shift+F10`) opens on the side with more room and holds opening the talk, his
+  size, moving by the arrow keys, his first place once he was moved, resting movement and taking him off. Reduced motion replaces the flight with a fade. Standing
   still he asks for no animation frame.
 - The panel slides over a map that keeps its size; the camera moves the map into the room that is left.
 

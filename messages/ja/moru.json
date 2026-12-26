@@ -3,7 +3,6 @@
   "label": "会話",
   "runs": "モルはこのコンピュータにインストールされたClaude Codeで動きます。読んだ内容は、あなたのClaude Codeがつながっているサービスに送られ、Atlasの記録には含まれません。",
   "hide": "隠す",
-  "open": "モルを開く",
   "openTalk": "会話を開く",
   "firstHide": "モルはここにいます。押すと会話がまた開きます。",
   "resting": "モル、休憩中",
@@ -11,12 +10,25 @@
     "any": "モルが作業中です",
     "reading": "{name}を読んでいます",
     "changing": "{name}を直しています",
-    "quiet": "{minutes}分間、新しいステップがありません"
+    "quiet": "{minutes}分間、新しいステップがありません",
+    "quietShort": "{minutes}分間"
   },
   "mark": {
     "needsYou": "モルが返事を待っています",
-    "answer": "モルの答えが届きました",
-    "stopped": "停止しました"
+    "answer": "モルの答えが届きました{count, plural, =0 {} other {。概念が#件変わりました}}",
+    "stopped": "停止しました",
+    "failed": "止まりました。{why}"
+  },
+  "why": {
+    "refused": "拒否されたリクエストで終わりました",
+    "limit": "利用上限に達しました",
+    "signIn": "ログインを確認できませんでした",
+    "key": "キーを使えませんでした",
+    "network": "インターネットに接続できませんでした",
+    "timeout": "時間内に答えが届きませんでした",
+    "launch": "エージェントを開始できませんでした",
+    "exited": "答えの途中でエージェントが終了しました",
+    "other": "理由は会話にあります"
   },
   "answeredThere": "すでに答えたリクエストです。",
   "menu": {
@@ -26,13 +38,6 @@
       "small": "小",
       "medium": "中",
       "large": "大"
-    },
-    "move": {
-      "label": "移動先",
-      "topLeft": "左上",
-      "bottomLeft": "左下",
-      "topRight": "右上",
-      "bottomRight": "右下"
     },
     "moveHim": "場所を移す",
     "firstPlace": "最初の場所に戻す",

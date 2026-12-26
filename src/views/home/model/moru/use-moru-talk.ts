@@ -2,13 +2,19 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { buildChatNodeIndex, type KnowledgeGraphNode } from '@/entities/knowledge-graph';
 import type { AgentLiveWorkInput } from '@/features/agent-activity';
-import type { MoruAsk, MoruRequest, MoruTalk } from '@/features/moru';
+import type { MoruAsk, MoruRequest, MoruStop, MoruTalk } from '@/features/moru';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
+import type { TurnErrorCode } from '@/shared/lib/llm-connection/agent-turn-protocol';
 import { useWholeCommands } from '@/shared/lib/work-status/use-whole-commands';
+import { useAgentMarks } from '@/widgets/ontology-map';
 import { useBuiltInEnd } from '@/widgets/vault-agent-panel';
 
 import { moruTold } from './moru-told';
+
+const BUILT_IN_STOP: Partial<Record<TurnErrorCode, MoruStop>> = {
+  'network-failed': 'network', 'timed-out': 'timeout', 'rate-limited': 'limit', rejected: 'key', 'key-unreadable': 'key',
+};
 
 interface MoruTalkSources {
   folder: string | null;
@@ -38,20 +44,26 @@ export function useMoruTalk({ folder, nodes, liveWork, isBuiltInAtWork, drawnTal
     if (drawnTalk === 'builtIn' && builtInEnd) moruTold.markBuiltInRead(builtInEnd.key);
   }, [drawnTalk, builtInEnd]);
   useEffect(() => (isBuiltInAtWork ? moruTold.builtInEnded : undefined), [isBuiltInAtWork]);
+  const { runs } = useAgentMarks(folder);
   const ids = useMemo(() => (nodes ? buildChatNodeIndex(nodes) : null), [nodes]);
 
   return useMemo(() => {
     const isOurs = told.folder === folder;
     const running = isOurs ? told.running : null;
-    const ends = [isOurs ? told.ended : null, builtInEnd && !told.readBuiltIn.has(builtInEnd.key) ? builtInEnd : null].filter((end) => end !== null);
-    const unread = ends.find((end) => end.failed) ?? ends[0] ?? null;
+    const own = isOurs ? told.ended : null;
+    const ends: NonNullable<MoruTalk['ended']>[] = own ? [{ key: own.key, stop: own.stop, changed: runs.find((run) => run.turnId === own.turnId)?.changed.length ?? 0 }] : [];
+    if (builtInEnd && !told.readBuiltIn.has(builtInEnd.key)) {
+      const { key, status, code } = builtInEnd;
+      ends.push({ key, changed: 0, stop: status === 'done' ? null : status === 'aborted' ? 'stopped' : (code && BUILT_IN_STOP[code]) ?? 'other' });
+    }
+    const unread = ends.find((end) => end.stop !== null) ?? ends[0] ?? null;
     const id = liveWork?.targetSlug ? ids?.get(liveWork.targetSlug) ?? null : null;
     const node = id === null ? undefined : nodes?.find((candidate) => candidate.id === id);
     return {
       facts: {
         waiting: waiting !== null,
-        failedUnread: unread?.failed === true,
-        doneUnread: unread?.failed === false,
+        failedUnread: unread !== null && unread.stop !== null,
+        doneUnread: unread !== null && unread.stop === null,
         working: running ?? (builtInSince === null ? null : { startedAt: builtInSince, newestStepAt: null }),
       },
       doing: {
@@ -60,9 +72,9 @@ export function useMoruTalk({ folder, nodes, liveWork, isBuiltInAtWork, drawnTal
       },
       stepKey: isOurs ? told.stepKey : null,
       request: waiting && requestOf(waiting.key, waiting.wait, isCommandWhole),
-      endedKey: unread?.key ?? null,
+      ended: unread,
     };
-  }, [builtInEnd, builtInSince, folder, ids, isCommandWhole, liveWork, nodes, told, waiting]);
+  }, [builtInEnd, builtInSince, folder, ids, isCommandWhole, liveWork, nodes, runs, told, waiting]);
 }
 
 /** The newest request of the map's own talk; a fix's is answered beside the fix. O(waits). */

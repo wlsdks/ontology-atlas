@@ -3,14 +3,14 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
-import { MORU_PLACE_KEY } from '../model/moru-preferences';
-import type { MoruRequest, MoruTalk } from '../model/moru-talk';
+import { MORU_PLACE_KEY, writeKeptPlace } from '../model/moru-preferences';
+import type { MoruRequest, MoruStop, MoruTalk } from '../model/moru-talk';
 import { Moru } from './Moru';
 import { NO_PRESS_YET_MS } from './MoruRequestCard';
 
 const RESTING: MoruTalk = {
   facts: { waiting: false, failedUnread: false, doneUnread: false, working: null },
-  doing: { kind: 'any', concept: null }, stepKey: null, request: null, endedKey: null,
+  doing: { kind: 'any', concept: null }, stepKey: null, request: null, ended: null,
 };
 const asks = (read: MoruRequest['read'], command = 'ls docs'): MoruTalk => ({
   ...RESTING,
@@ -71,6 +71,46 @@ describe('his waiting card', () => {
   it('leaves the focus where it is', () => {
     stand(asks('whole'));
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('what he says of an end', () => {
+  const ended = (stop: MoruStop | null, changed = 0): MoruTalk => ({ ...RESTING, facts: { ...RESTING.facts, failedUnread: stop !== null, doneUnread: stop === null }, ended: { key: 'e', stop, changed } });
+  it.each([
+    ['why it failed', ended('limit'), 'Stopped. The usage limit was reached'],
+    ['a stop of the person\'s own', ended('stopped'), 'You stopped it'],
+    ['how many concepts an answer changed', ended(null, 3), 'Moru has an answer. 3 concepts changed'],
+    ['an answer that changed none', ended(null), 'Moru has an answer'],
+  ])('is %s', (_, talk, said) => {
+    stand(talk);
+    expect(screen.getByTestId('moru-words').textContent).toBe(said);
+  });
+
+  it('is three minutes without a step for six seconds, then the minutes alone under him', () => {
+    const { him } = stand({ ...RESTING, stepKey: 's', facts: { ...RESTING.facts, working: { startedAt: Date.now() - 240_000, newestStepAt: Date.now() - 180_000 } } });
+    expect(screen.getByTestId('moru-words').textContent).toBe('No new step for 3 minutes');
+    act(() => vi.advanceTimersByTime(6_000));
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.queryByTestId('moru-words')).toBeNull();
+    expect(screen.getByTestId('moru-label').textContent).toBe('3 min');
+    fireEvent.pointerEnter(him);
+    expect(screen.getByTestId('moru-words').textContent).toBe('No new step for 3 minutes');
+  });
+});
+
+describe('his menu', () => {
+  const openMenu = () => fireEvent.contextMenu(screen.getByTestId('moru'));
+
+  it('offers his first place only once he was moved', () => {
+    stand(RESTING);
+    openMenu();
+    expect([...screen.getByTestId('moru-menu').querySelectorAll('[role^="menuitem"]')].map((item) => item.textContent?.replace(/(⌘|Ctrl\+)J$/, ''))).toEqual([
+      en.moru.openTalk, en.moru.menu.size.small, en.moru.menu.size.medium, en.moru.menu.size.large, en.moru.menu.moveHim, en.moru.menu.restMoves, en.moru.menu.off,
+    ]);
+    fireEvent.keyDown(screen.getByTestId('moru-menu'), { key: 'Tab' });
+    act(() => writeKeptPlace({ side: 'left', fromSide: 200, end: 'top', fromEnd: 200 }));
+    openMenu();
+    expect(screen.getByText(en.moru.menu.firstPlace)).toBeTruthy();
   });
 });
 

@@ -581,7 +581,7 @@ export function TopologyCommandChrome({
                     groupLabel={t('controls.activityGroupAriaLabel')}
                     // Moru tells of the map's own talk alone; a fix at work and an agent outside are the chip's.
                     toldElsewhere={moru.isHere && !isFixConversation(keptAtWork) ? moru.ownTalk : null}
-                    conversation={moru.isHere ? undefined : (form) => (
+                    conversation={moru.isHere || moru.isOff ? undefined : (form) => (
                       <ChromeSegment
                         // The press closes what it opened.
                         onClick={() => {
@@ -622,7 +622,7 @@ export function TopologyCommandChrome({
                     onOpenConversation={openVaultAgent}
                     onOpenWork={keptAtWork === null ? undefined : openConversationAtWork}
                   />
-                  {moru.isOff ? <SilentSuspense><MoruTile facts={moru.talk.facts} takesFocus={moru.wasTakenOff} onOpenTalk={moru.press} /></SilentSuspense> : null}
+                  {moru.isOff ? <SilentSuspense><MoruTile facts={moru.talk.facts} isTalkOpen={agentDockOpen} takesFocus={moru.wasTakenOff} onPress={moru.press} /></SilentSuspense> : null}
                 </div>
               </div>
           </div>

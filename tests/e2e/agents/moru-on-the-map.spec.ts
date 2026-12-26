@@ -12,6 +12,8 @@ const him = (page: Page) => page.getByTestId('moru');
 const panel = (page: Page) => page.getByTestId('acp-chat-panel');
 const hide = (page: Page) => page.getByTestId('analysis-workbench-close').click();
 const box = async (page: Page) => (await him(page).boundingBox())!;
+interface Box { x: number; y: number; width: number; height: number }
+
 const surface = (page: Page) => page.locator('[data-dock-frame="open"] [data-agent-dock-surface]');
 const allowed = async (page: Page, map: AgentTurnMap) => (await map.harness.snapshot(page)).calls
   .filter(({ method, params }) => method === 'acp_send' && /optionId\W+allow/.test(JSON.stringify(params ?? '')));
@@ -286,6 +288,45 @@ test('he never stands on the window\'s own buttons, dropped there or kept there'
   await isClear();
 });
 
+test('at his largest he stands clear of every control in his first place, and beside his menu', async ({ page }) => {
+  await openMap(page);
+  await hide(page);
+  await expect(him(page)).toBeVisible();
+  const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const chooseLargest = async () => {
+    await him(page).click({ button: 'right' });
+    await page.getByRole('menuitemradio', { name: '크게' }).click();
+    const menu = (await page.getByTestId('moru-menu').boundingBox())!;
+    expect(overlaps(await box(page), menu)).toBe(false);
+    await page.keyboard.press('Escape');
+  };
+  await chooseLargest();
+  const figure = await box(page);
+  // The hit area is wider than what is drawn of him.
+  const drawn = { x: figure.x + 4, y: figure.y + 6, width: figure.width - 8, height: figure.height - 12 };
+  const covered = await page.evaluate((his) => {
+    const steps = [0.02, 0.25, 0.5, 0.75, 0.98];
+    const under = steps.flatMap((down) => steps.flatMap((right) => document.elementsFromPoint(his.x + his.width * right, his.y + his.height * down)));
+    return under.filter((element) => element.matches('button:not([data-testid="moru"]), a[href], input')).map((element) => element.outerHTML.slice(0, 160));
+  }, drawn);
+  expect(covered).toEqual([]);
+  await drop(page, { x: 1000, y: 690 });
+  await chooseLargest();
+});
+
+test('off the screen he leaves one door to the talk', async ({ page }) => {
+  await openMap(page);
+  await hide(page);
+  await him(page).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: '모루를 화면에서 빼기' }).click();
+  const door = page.getByTestId('moru-tile');
+  await expect(door).toHaveText('대화');
+  await expect(page.getByTestId('topology-vault-agent-toggle')).toHaveCount(0);
+  await door.click();
+  await expect(panel(page)).toBeVisible();
+  await expect(door).toHaveAttribute('aria-expanded', 'true');
+});
+
 test('the key for the talk does nothing under an open dialog or a card being written', async ({ page }) => {
   await openMap(page);
   await hide(page);
@@ -320,8 +361,10 @@ test('the focus comes back to him from his card and his menu, and to his face on
   await page.keyboard.press('Enter');
   await expect(him(page)).toBeFocused();
   await asksToRun(page, map, { command: 'ls src' });
-  await expect(card).toBeVisible();
-  await card.getByRole('button', { name: '이 카드 치우기' }).focus();
+  await expect(card.getByTestId('moru-request-words')).toHaveText('ls src');
+  const putAway = card.getByRole('button', { name: '이 카드 치우기' });
+  await putAway.focus();
+  await expect(putAway).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(him(page)).toBeFocused();
   await page.keyboard.press('Shift+F10');
