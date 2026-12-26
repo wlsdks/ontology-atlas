@@ -79,12 +79,13 @@ fn an_answer_holds_until_a_list_was_read_after_it() {
     let mut who = WhoAsks::default();
     who.hears(vec![request("a", "t1")]);
     who.hears(vec![]);
-    let now = Instant::now();
+    let before = Instant::now();
+    let now = before + LOOKS_AGAIN;
     assert_eq!(who.due_at(now), None, "at rest nothing is asked again");
     who.was_answered("t1".into(), now);
     let sessions = standing(&["41-1"]);
     let mut answered = |began| who.known(&sessions, Some(began), |_| vec![41]).answered;
-    assert_eq!(answered(now - LOOKS_AGAIN).len(), 1);
+    assert_eq!(answered(before).len(), 1);
     assert_eq!(answered(now + LIST_FOLLOWS_WITHIN / 2).len(), 1);
     assert_eq!(answered(now + LIST_FOLLOWS_WITHIN).len(), 0);
     assert_eq!(who.due_at(now), None);

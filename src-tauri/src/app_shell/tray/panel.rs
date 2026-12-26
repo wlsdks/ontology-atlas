@@ -2,8 +2,11 @@
 //! part of it, and here the window opens, follows what is known, answers the pointer and the keys, and
 //! closes. All of it is on the main thread.
 
+mod asked;
 mod drawing;
 mod ground;
+mod guard;
+mod keys;
 mod layout;
 mod motion;
 mod placed;
@@ -22,15 +25,22 @@ use objc2_app_kit::{
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
 use tower_watch::Whereabouts;
 
+pub(super) use self::asked::Earlier;
+use self::asked::{Cards, Sees};
 use self::drawing::{Palette, Wishes};
 use self::ground::{ground, wishes};
-use self::layout::{Area, Group, Layout, Name, Part, Press, Setting, WIDTH, rect};
+use self::guard::Guard;
+use self::keys::{Leads, leads};
+use self::layout::{Area, Group, Layout, Name, Part, Piece, Press, Setting, Shape, WIDTH, rect};
 use self::placed::{Placed, Scrolls};
+use self::words::asked::Asked;
+use super::answering;
 use super::clock::Clock;
-use super::rows::{Session, Shown};
+use super::rows::{OfTask, Session, Shown};
 use super::words::Language;
+use crate::app_shell::asks_of_tasks::{Answer, Became, Words};
 use crate::app_shell::system_calls::macos::panel::{
-    Key, KeyPanel, LooksAway, PartView, Timer, Touch, announce,
+    Key, KeyPanel, LooksAway, PartView, Scrolled, Timer, Touch, announce,
 };
 
 const BELOW_MENU_BAR: f64 = 6.0;
@@ -38,6 +48,8 @@ const FROM_SCREEN_EDGE: f64 = 8.0;
 /// Of the screen's height, what the panel leaves free.
 const FREE_HEIGHT: f64 = 24.0;
 const FRAME_S: f64 = 1.0 / 120.0;
+/// How often it is seen whether an answer arrived, or a button takes a press yet.
+const LOOKS_S: f64 = 0.05;
 /// A minute that began shows within this.
 const AGES_ARE_LOOKED_AT_S: f64 = 5.0;
 /// A list that stays unreadable changes nothing here, so the button is pressed again after this.
@@ -47,6 +59,12 @@ const READS_AGAIN_FOR: Duration = Duration::from_secs(5);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Ask {
     Session(Whereabouts),
+    Task(OfTask),
+    Answer {
+        ask: String,
+        terminal: String,
+        answer: Answer,
+    },
     ReadAgain,
     Window,
     SessionStatus,
@@ -55,6 +73,7 @@ pub(super) enum Ask {
 }
 
 type Asks = Rc<dyn Fn(Ask)>;
+type ReadsWords = Box<dyn Fn(&str) -> Option<Words>>;
 
 /// The item the panel hangs under, on the screen, and how the app is told.
 pub(super) struct Host {
@@ -62,6 +81,8 @@ pub(super) struct Host {
     pub(super) spoken: String,
     pub(super) asks: Asks,
     pub(super) closed: Box<dyn Fn()>,
+    /// Of a request that waits still, word for word.
+    pub(super) words: ReadsWords,
 }
 
 thread_local! {
@@ -83,6 +104,14 @@ pub(super) fn opens(mtm: MainThreadMarker, shown: Shown, language: Language, hos
 /// What is known has changed while the panel stands open.
 pub(super) fn follows(shown: Shown) {
     with_open(|panel| panel.follows(shown));
+}
+
+/// What became of an answer that was sent from here.
+pub(super) fn became(ask: &str, became: Became) {
+    with_open(|panel| {
+        panel.cards.became(ask, became, Instant::now());
+        panel.is_laid_out_anew();
+    });
 }
 
 pub(super) fn closes() {
@@ -170,6 +199,21 @@ fn frame_passes() {
     with_open(Panel::stands);
 }
 
+fn looks() {
+    with_open(Panel::looks);
+}
+
+fn is_scrolled() {
+    // Scrolled by the panel itself, it is held already, and looks once it is let go.
+    OPEN.with(|open| {
+        if let Ok(mut open) = open.try_borrow_mut()
+            && let Some(panel) = open.as_mut()
+        {
+            panel.stand_answers();
+        }
+    });
+}
+
 fn time_passes() {
     with_open(Panel::time_passes);
 }
@@ -179,6 +223,7 @@ fn touched(name: &Name, touch: Touch) {
     with_open(|panel| {
         if let Some(placed) = panel.placed.get(name) {
             match touch {
+                Touch::Began => panel.guard.begins(name, Instant::now()),
                 Touch::Over { is_inside } if placed.look.borrow().touched.is_over != is_inside => {
                     placed.changes(|look| look.touched.is_over = is_inside);
                 }
@@ -186,7 +231,11 @@ fn touched(name: &Name, touch: Touch) {
                     placed.changes(|look| look.touched.is_held = is_inside);
                 }
                 Touch::Over { .. } | Touch::Held { .. } => {}
-                Touch::Pressed => pressed.clone_from(&placed.look.borrow().part.press),
+                Touch::Pressed => {
+                    pressed.clone_from(&placed.look.borrow().part.press);
+                    let counts = panel.guard.ends(name);
+                    pressed.take_if(|press| matches!(press, Press::Answer { .. }) && !counts);
+                }
             }
         }
     });
@@ -199,7 +248,7 @@ fn presses(press: Press) {
     let mut asks = None;
     with_open(|panel| asks = panel.presses(press));
     if let Some((tell, ask)) = asks {
-        if ask != Ask::ReadAgain {
+        if !matches!(ask, Ask::ReadAgain | Ask::Answer { .. }) {
             closes();
         }
         tell(ask);
@@ -234,6 +283,11 @@ struct Panel {
     foot: Retained<PartView>,
     placed: BTreeMap<Name, Placed>,
     shown: Shown,
+    cards: Cards,
+    guard: Guard,
+    /// While an answer is under way, or a button takes no press yet.
+    looks: Option<Timer>,
+    _scrolled: Scrolled,
     layout: Layout,
     moves: Option<Moves>,
     open_groups: Vec<Group>,
@@ -248,10 +302,12 @@ struct Panel {
 }
 
 impl Panel {
-    fn new(mtm: MainThreadMarker, shown: Shown, language: Language, host: Host) -> Self {
+    fn new(mtm: MainThreadMarker, mut shown: Shown, language: Language, host: Host) -> Self {
         let screen = screen_of(host.item, mtm);
         let room = screen.size.height - FREE_HEIGHT;
-        let layout = lay_out(&shown, language, &[], room);
+        answering::only_of(&shown);
+        let cards = Cards::opens(&mut shown, &sees(&host));
+        let layout = lay_out(&shown, &cards, language, &[], room);
         let size = NSSize::new(WIDTH, layout.height);
         let window = KeyPanel::new(mtm, size, hears, lost_keyboard);
         window.setLevel(NSPopUpMenuWindowLevel);
@@ -281,6 +337,7 @@ impl Panel {
             whole.addSubview(view);
         }
         let rows = Scrolls::new(mtm);
+        let scrolled = Scrolled::watch(mtm, &rows.view, is_scrolled);
         let foot = PartView::new(mtm, NSRect::ZERO, |_| {}, |_| {});
         whole.addSubview(&rows.view);
         whole.addSubview(&foot);
@@ -295,6 +352,10 @@ impl Panel {
             foot,
             placed: BTreeMap::new(),
             shown,
+            cards,
+            guard: Guard::default(),
+            looks: None,
+            _scrolled: scrolled,
             layout,
             moves: None,
             open_groups: vec![],
@@ -311,7 +372,9 @@ impl Panel {
         panel
     }
 
-    fn follows(&mut self, shown: Shown) {
+    fn follows(&mut self, mut shown: Shown) {
+        self.cards
+            .follow(&mut shown, &self.shown, &sees(&self.host));
         let shown = shown.in_the_place_of(&self.shown);
         let is_new = |one: &&Session| self.shown.waits.iter().all(|old| old.agent != one.agent);
         let new: Vec<String> = shown
@@ -324,7 +387,7 @@ impl Panel {
         self.asked_to_read_at = None;
         self.is_laid_out_anew();
         for part in &self.layout.rows.parts {
-            if let Name::Session { agent, .. } = &part.name
+            if let Name::Session { agent, .. } | Name::Card(agent) = &part.name
                 && new.contains(agent)
             {
                 announce(self.mtm, &part.spoken);
@@ -342,6 +405,55 @@ impl Panel {
             self.takes_ground();
         }
         self.is_laid_out_anew();
+    }
+
+    fn looks(&mut self) {
+        if self.cards.time_passes(Instant::now()) {
+            self.is_laid_out_anew();
+        } else {
+            self.stand_answers();
+        }
+    }
+
+    /// What became of a request is said once, for those who do not see it.
+    fn tells(&mut self) {
+        for (task, status) in self.cards.news() {
+            announce(self.mtm, &Asked::Told(status, &task).in_(self.language));
+        }
+    }
+
+    /// Where the answers stand now, and which of them take a press.
+    fn stand_answers(&mut self) {
+        let now = Instant::now();
+        let is_answer =
+            |placed: &Placed| matches!(placed.look.borrow().part.press, Some(Press::Answer { .. }));
+        let answers = self.placed.iter().filter(|(_, placed)| is_answer(placed));
+        let places = answers.map(|(name, placed)| {
+            let place = placed
+                .view
+                .convertRect_toView(placed.view.visibleRect(), None);
+            (name.clone(), self.below_the_top(place))
+        });
+        self.guard.stand(places.collect(), now);
+        for (name, placed) in &self.placed {
+            let is_asleep = is_answer(placed) && !self.guard.is_awake(name, now);
+            if placed.look.borrow().touched.is_asleep != is_asleep {
+                placed.changes(|look| look.touched.is_asleep = is_asleep);
+            }
+        }
+        let is_at_rest = self.guard.all_awake(now) && !self.cards.is_under_way();
+        if is_at_rest {
+            self.looks = None;
+        } else if self.looks.is_none() {
+            self.looks = Some(Timer::every(self.mtm, LOOKS_S, looks));
+        }
+    }
+
+    /// A place in the window, measured from its top, which stays where it is while the panel grows.
+    fn below_the_top(&self, place: NSRect) -> NSRect {
+        let height = self.window.frame().size.height;
+        let top = height - place.origin.y - place.size.height;
+        rect(place.origin.x, top, place.size.width, place.size.height)
     }
 
     /// Another ground under the same rows, for another light or none that shines through.
@@ -367,7 +479,14 @@ impl Panel {
     }
 
     fn is_laid_out_anew(&mut self) {
-        let next = lay_out(&self.shown, self.language, &self.open_groups, self.room);
+        self.tells();
+        let next = lay_out(
+            &self.shown,
+            &self.cards,
+            self.language,
+            &self.open_groups,
+            self.room,
+        );
         let from = std::mem::replace(&mut self.layout, next);
         let lasts = motion::lasts(&from, &self.layout).filter(|_| !wants_no_motion());
         if let Some(lasts) = lasts {
@@ -445,6 +564,7 @@ impl Panel {
             stays
         });
         for (name, (slot, part)) in &after {
+            let is_of_new = |part: &Name| matches!(part, Name::Of(card, _) if !before.contains_key(&Name::Card(card.clone())));
             let was = before.get(name).or_else(|| before.get(&name.as_it_was()?));
             let was = was.map(|(_, part)| part.frame);
             let placed = self.has(name, *slot, part);
@@ -454,15 +574,17 @@ impl Panel {
                 part.frame,
                 share,
             ));
-            placed.view.setAlphaValue(if was.is_some() {
-                1.0
-            } else {
-                match slot {
-                    // The area they stand in opens over them, so nothing lies under them.
-                    Slot::Under(_) => share,
-                    Slot::Rows | Slot::Foot => motion::arrived(share),
-                }
-            });
+            placed
+                .view
+                .setAlphaValue(if was.is_some() || is_of_new(name) {
+                    1.0
+                } else {
+                    match slot {
+                        // The area they stand in opens over them, so nothing lies under them.
+                        Slot::Under(_) => share,
+                        Slot::Rows | Slot::Foot | Slot::InCard => motion::arrived(share),
+                    }
+                });
         }
         for (name, (slot, part)) in &before {
             if !after.contains_key(name) && share < 1.0 {
@@ -485,7 +607,31 @@ impl Panel {
         {
             statement.changes(|look| look.touched.is_busy = is_busy);
         }
+        if share >= 1.0 {
+            self.cards_are_read(to);
+        }
         self.is_focused();
+        self.stand_answers();
+    }
+
+    /// Each card's parts are read from its top, whichever came last.
+    fn cards_are_read(&self, layout: &Layout) {
+        for card in layout
+            .rows
+            .parts
+            .iter()
+            .filter(|part| part.shape == Shape::Card)
+        {
+            let held = card
+                .parts
+                .iter()
+                .filter_map(|part| self.placed.get(&part.name));
+            let read = held.filter(|placed| placed.view.isAccessibilityElement());
+            let views: Vec<_> = read.map(|placed| placed.view.clone()).collect();
+            if let Some(placed) = self.placed.get(&card.name) {
+                placed.view.is_read_as(&views);
+            }
+        }
     }
 
     /// The top edge stays under the menu bar.
@@ -509,17 +655,44 @@ impl Panel {
                 .get(&group)
                 .map_or(&self.rows.holds, |it| &it.holds),
             Slot::Foot => &self.foot,
-        };
+            Slot::InCard => match name {
+                Name::Of(card, _) => {
+                    let card = self.placed.get(&Name::Card(card.clone()));
+                    card.map_or(&self.rows.holds, |card| &card.view)
+                }
+                _ => &self.rows.holds,
+            },
+        }
+        .clone();
         self.placed.entry(name.clone()).or_insert_with(|| {
             let placed = Placed::new(mtm, part.clone(), palette, touched);
-            holds.addSubview(&placed.view);
+            if matches!(part.shape, Shape::Ground { .. }) {
+                let below = NSWindowOrderingMode::Below;
+                holds.addSubview_positioned_relativeTo(&placed.view, below, None);
+            } else {
+                holds.addSubview(&placed.view);
+            }
             placed
         })
     }
 
-    fn is_focused(&self) {
+    fn is_focused(&mut self) {
+        // An answer that is gone leaves the keyboard on its card.
+        let is_gone = |name: &&Name| {
+            let stops = self.layout.stops();
+            stops.iter().all(|stop| stop.part.name != **name)
+        };
+        if let Some(Name::Of(card, _)) = self.focus.as_ref().filter(is_gone) {
+            self.focus = Some(Name::Card(card.clone()));
+        }
         for (name, placed) in &self.placed {
-            let is_focused = self.focus.as_ref() == Some(name);
+            // The card itself lies under all it holds, so its ground draws the ring.
+            let is_focused = match (name, &self.focus) {
+                (Name::Of(card, Piece::Ground { .. }), Some(Name::Card(focused))) => {
+                    card == focused
+                }
+                (name, focus) => focus.as_ref() == Some(name),
+            };
             if placed.look.borrow().touched.is_focused != is_focused {
                 placed.changes(|look| look.touched.is_focused = is_focused);
             }
@@ -527,38 +700,43 @@ impl Panel {
     }
 
     fn hears(&mut self, key: Key) -> Option<Press> {
-        let stops = self.layout.stops();
-        let at = stops
-            .iter()
-            .position(|part| Some(&part.name) == self.focus.as_ref());
-        let next = match (key, at) {
-            (Key::Next | Key::Previous, None) => Some(0),
-            // One past the last is no stop, so nothing moves.
-            (Key::Next, Some(at)) => Some(at + 1),
-            (Key::Previous, Some(at)) => Some(at.saturating_sub(1)),
-            (Key::Press, Some(at)) => return stops.get(at)?.press.clone(),
-            (Key::Unfold | Key::Fold, Some(at)) => {
-                let part = stops.get(at)?;
-                if let Name::Unfolded(group, _) = &part.name {
-                    let line = Name::Group(*group);
-                    stops
-                        .iter()
-                        .position(|part| key == Key::Fold && part.name == line)
-                } else if part.unfolds == Some(key == Key::Fold) {
-                    return part.press.clone();
-                } else {
-                    None
-                }
+        match leads(&self.layout.stops(), self.focus.as_ref(), key)? {
+            Leads::Presses(name, press) => {
+                let counts = {
+                    self.guard.begins(&name, Instant::now());
+                    self.guard.ends(&name)
+                };
+                (counts || !matches!(press, Press::Answer { .. })).then_some(press)
             }
-            (Key::Press | Key::Unfold | Key::Fold, None) | (Key::Escape, _) => None,
-        };
-        let name = stops.get(next?)?.name.clone();
-        if let Some(placed) = self.placed.get(&name) {
-            placed.view.scrollRectToVisible(placed.view.bounds());
+            Leads::To(name) => {
+                if let Some(placed) = self.placed.get(&name) {
+                    placed.view.scrollRectToVisible(placed.view.bounds());
+                }
+                self.guard.is_reached(&name, Instant::now());
+                self.focus = Some(name);
+                self.is_focused();
+                self.stand_answers();
+                None
+            }
         }
-        self.focus = Some(name);
-        self.is_focused();
-        None
+    }
+
+    /// Whether all is seen that `answer` is about. If not, it is brought into sight.
+    fn is_seen(&self, ask: &str) -> bool {
+        let Some((card, whole)) = self
+            .layout
+            .asked_in(ask, self.layout.rows.frame.size.height)
+        else {
+            return false;
+        };
+        let seen = self.placed.get(card).map(|card| {
+            let is_seen = holds(card.view.visibleRect(), whole);
+            if !is_seen {
+                card.view.scrollRectToVisible(whole);
+            }
+            is_seen
+        });
+        seen == Some(true)
     }
 
     fn presses(&mut self, press: Press) -> Option<(Asks, Ask)> {
@@ -571,6 +749,27 @@ impl Panel {
                 }
                 self.is_laid_out_anew();
                 return None;
+            }
+            Press::Answer { ask, answer } => {
+                if answer == Answer::AllowOnce && !self.is_seen(&ask) {
+                    self.stand_answers();
+                    return None;
+                }
+                let holds = |one: &&Session| {
+                    let card = self.cards.of(&one.agent);
+                    card.is_some_and(|card| card.asks.iter().any(|one| one.id == ask))
+                };
+                let card = self.shown.waits.iter().find(holds)?;
+                let terminal = card.task.as_ref()?.terminal.clone();
+                if !self.cards.sends(&ask, answer, Instant::now()) {
+                    return None;
+                }
+                self.is_laid_out_anew();
+                Ask::Answer {
+                    ask,
+                    terminal,
+                    answer,
+                }
             }
             Press::ReadAgain if self.asked_to_read_at.is_some() => return None,
             Press::ReadAgain => {
@@ -586,7 +785,10 @@ impl Panel {
                     &self.shown.idle,
                 ];
                 let session = every.into_iter().flatten().find(|one| one.agent == agent)?;
-                Ask::Session(session.lives.clone()?)
+                match &session.task {
+                    Some(task) => Ask::Task(task.clone()),
+                    None => Ask::Session(session.lives.clone()?),
+                }
             }
             Press::Window => Ask::Window,
             Press::SessionStatus => Ask::SessionStatus,
@@ -603,6 +805,7 @@ enum Slot {
     Rows,
     Under(Group),
     Foot,
+    InCard,
 }
 
 fn area_of(layout: &Layout, group: Group) -> Option<&Area> {
@@ -617,13 +820,45 @@ fn places(layout: &Layout) -> BTreeMap<Name, (Slot, &Part)> {
         let slot = Slot::Under(*group);
         area.parts.iter().map(move |part| (slot, part))
     });
-    let every = rows.chain(under).chain(foot);
+    let cards = layout.rows.parts.iter();
+    let in_cards = cards.flat_map(|card| card.parts.iter().map(|part| (Slot::InCard, part)));
+    let every = rows.chain(in_cards).chain(under).chain(foot);
     every
         .map(|(slot, part)| (part.name.clone(), (slot, part)))
         .collect()
 }
 
-fn lay_out(shown: &Shown, language: Language, unfolded: &[Group], room: f64) -> Layout {
+fn sees(host: &Host) -> Sees<'_> {
+    Sees {
+        words: &host.words,
+        earlier: &answering::earlier,
+        width: &drawing::width,
+        now: Instant::now(),
+    }
+}
+
+fn holds(seen: NSRect, whole: NSRect) -> bool {
+    const NEARLY: f64 = 0.5;
+    let ends = |one: NSRect| {
+        (
+            one.origin.x + one.size.width,
+            one.origin.y + one.size.height,
+        )
+    };
+    let (seen_to, whole_to) = (ends(seen), ends(whole));
+    seen.origin.x <= whole.origin.x + NEARLY
+        && seen.origin.y <= whole.origin.y + NEARLY
+        && seen_to.0 >= whole_to.0 - NEARLY
+        && seen_to.1 >= whole_to.1 - NEARLY
+}
+
+fn lay_out(
+    shown: &Shown,
+    cards: &Cards,
+    language: Language,
+    unfolded: &[Group],
+    room: f64,
+) -> Layout {
     let clock = Clock::now(language);
     layout::layout(
         shown,
@@ -633,6 +868,7 @@ fn lay_out(shown: &Shown, language: Language, unfolded: &[Group], room: f64) -> 
             clock: &|at| clock.write(at),
             width: &drawing::width,
             unfolded,
+            cards,
             room,
         },
     )

@@ -55,6 +55,10 @@ pub(crate) enum Became {
     CannotTell,
 }
 
+/// Gives a request the answer the person pressed in the panel. Whoever calls it says that the person did.
+pub(crate) type AnswersForThePerson =
+    Box<dyn Fn(String, Answer) -> BoxFuture<'static, Became> + Send + Sync>;
+
 pub(crate) struct AsksOfTasks {
     /// All that wait, the first asked first, each time one came or went.
     pub(crate) follow: fn(&tauri::AppHandle) -> BoxStream<'static, Vec<Request>>,
@@ -62,5 +66,5 @@ pub(crate) struct AsksOfTasks {
     pub(crate) words: fn(&tauri::AppHandle, &str) -> Option<Words>,
     /// The programs that run in a terminal now, by their numbers.
     pub(crate) programs_in: fn(&tauri::AppHandle, &str) -> Vec<u32>,
-    pub(crate) answer: Box<dyn Fn(String, Answer) -> BoxFuture<'static, Became> + Send + Sync>,
+    pub(crate) answers_for_the_person: AnswersForThePerson,
 }

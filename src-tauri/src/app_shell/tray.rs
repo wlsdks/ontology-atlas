@@ -1,6 +1,7 @@
 //! The item in the menu bar: a compass whose drawing says whether a session waits for the person, and a
 //! panel under it that names each. `rows` holds what stands there; here the item is drawn and pressed.
 
+mod answering;
 mod clock;
 mod one_line;
 mod panel;
@@ -23,7 +24,7 @@ use self::rows::{Item, Picture, Shown};
 use self::words::Language;
 use super::closed_window::Kept;
 use super::control_tower::{self, Asking};
-use super::deep_link::{keep_session, keep_session_setting};
+use super::deep_link::{keep_session, keep_session_setting, keep_task};
 use super::quit::ask_to_quit;
 use super::quit_when_done;
 use super::system_calls::macos::panel::{PressTarget, when_pressed};
@@ -159,12 +160,13 @@ pub(crate) fn toggles(app: &AppHandle) {
         return;
     };
     is_lit(&tray, true);
-    let answers = app.clone();
+    let (answers, reads) = (app.clone(), app.clone());
     let host = Host {
         item,
         spoken: now.item.spoken,
         asks: Rc::new(move |ask| answers_to(&answers, ask)),
         closed: Box::new(move || is_lit(&tray, false)),
+        words: Box::new(move |ask| (control_tower::asks(&reads).words)(&reads, ask)),
     };
     panel::opens(mtm, now.shown, language(), host);
 }
@@ -177,6 +179,17 @@ fn answers_to(app: &AppHandle, ask: Ask) {
                 log::warn!("menu bar: the session was not opened: {error}");
             }
         }
+        Ask::Task(task) => {
+            show_main_window(app);
+            if let Err(error) = keep_task(app, &task.id, &task.repository) {
+                log::warn!("menu bar: the task was not opened: {error}");
+            }
+        }
+        Ask::Answer {
+            ask,
+            terminal,
+            answer,
+        } => answering::sends(app, ask, terminal, answer),
         Ask::ReadAgain => control_tower::looks_now(app),
         Ask::Window => show_main_window(app),
         Ask::SessionStatus => {

@@ -226,11 +226,10 @@ fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTask
     use app_shell::asks_of_tasks::{Answer, AsksOfTasks, Became, Request, Task, Words};
     use transports::panel;
 
-    let mut acts =
-        act_door::CatalogueBuilder::with_door(app.state::<act_door::Door>().inner().clone());
-    compositions::task_asks::operations::answers_alone(&mut acts, &talks_of(app));
-    let acts = acts.build().expect("one act stands beside no other");
-    let transport = Arc::new(panel::PanelTransport::of_the_app(acts));
+    let door = app.state::<act_door::Door>().inner().clone();
+    let transport = Arc::new(panel::PanelTransport::of_the_app(door, |acts| {
+        compositions::task_asks::operations::answers_alone(acts, &talks_of(app));
+    }));
     AsksOfTasks {
         follow: |app| {
             let work = app.state::<started_work::StartedWork>().inner().clone();
@@ -266,7 +265,7 @@ fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTask
             app.state::<started_work::StartedWork>()
                 .programs_in(terminal)
         },
-        answer: Box::new(move |ask, answer| {
+        answers_for_the_person: Box::new(move |ask, answer| {
             let transport = Arc::clone(&transport);
             Box::pin(async move {
                 let answer = match answer {

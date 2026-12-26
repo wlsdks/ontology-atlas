@@ -1,21 +1,13 @@
 use tower_watch::Whereabouts;
 
 use super::super::super::rows::Wish;
+use super::super::asked::tests::wide;
 use super::*;
 
 const NOW_MIN: i64 = 10_000;
 
 fn ago(minutes: i64) -> Option<Moment> {
     Moment::at_epoch_ms((NOW_MIN - minutes) * 60_000)
-}
-
-/// Seven points a letter on the first line of a row, and on the lines below about what San Francisco takes.
-fn wide(words: &str, style: Style) -> f64 {
-    let letter = match style {
-        Style::Name | Style::Worktree => 7.0,
-        Style::Line | Style::Figures | Style::Button => 5.5,
-    };
-    words.chars().map(|_| letter).sum()
 }
 
 fn session(agent: &str, project: &str, worktree: Option<&str>, state: State) -> Session {
@@ -53,17 +45,30 @@ fn waits(agent: &str) -> Session {
 }
 
 fn laid_out(shown: &Shown, unfolded: &[Group], room: f64) -> Layout {
-    layout(
-        shown,
-        &Setting {
-            language: Language::English,
-            now: ago(0).expect("a moment"),
-            clock: &|_| "15:12".into(),
-            width: &wide,
-            unfolded,
-            room,
-        },
-    )
+    lay_out(shown, &Cards::default(), unfolded, room)
+}
+
+/// With the cards of a panel that opened at 190 seconds, three minutes after the first request.
+pub(in super::super) fn laid_out_with(shown: &Shown, cards: &Cards, room: f64) -> Layout {
+    let mut setting = setting(cards, &[], room);
+    setting.now = Moment::at_epoch_ms(190_000).expect("a moment");
+    layout(shown, &setting)
+}
+
+fn lay_out(shown: &Shown, cards: &Cards, unfolded: &[Group], room: f64) -> Layout {
+    layout(shown, &setting(cards, unfolded, room))
+}
+
+fn setting<'a>(cards: &'a Cards, unfolded: &'a [Group], room: f64) -> Setting<'a> {
+    Setting {
+        language: Language::English,
+        now: ago(0).expect("a moment"),
+        clock: &|_| "15:12".into(),
+        width: &wide,
+        unfolded,
+        cards,
+        room,
+    }
 }
 
 fn said(part: &Part) -> Vec<&str> {
@@ -150,7 +155,7 @@ fn a_session_that_work_does_not_show_has_no_button_and_says_where_to_answer() {
             "Was waiting for an answer at 15:12",
         ]
     );
-    let first_stop = layout.stops().first().map(|part| part.name.clone());
+    let first_stop = layout.stops().first().map(|stop| stop.part.name.clone());
     assert_eq!(first_stop, Some(Name::Window), "none of them presses");
 }
 
@@ -214,8 +219,8 @@ fn a_line_unfolds_into_its_sessions_and_half_of_the_ninth_says_that_there_are_mo
     // Down through the unfolded rows, then on to the next line and the foot.
     let stops = layout.stops();
     assert_eq!(stops.len(), 1 + 13 + 1 + 2);
-    assert_eq!(stops[1].name, Name::Unfolded(Group::Works, "0".into()));
-    assert_eq!(stops[14].name, Name::Group(Group::Idle));
+    assert_eq!(stops[1].part.name, Name::Unfolded(Group::Works, "0".into()));
+    assert_eq!(stops[14].part.name, Name::Group(Group::Idle));
 
     let two = Shown {
         works: [&works[..1], &[session("21", "atlas", None, State::Works)]].concat(),

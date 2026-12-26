@@ -96,7 +96,8 @@ impl Setting<'_> {
     fn word(&mut self, word: &str) -> Option<()> {
         let mut rest = word;
         while !self.fits(rest) {
-            if !self.words.is_empty() {
+            let is_indent = self.words.trim().is_empty() && self.fits(&"0".repeat(DEEPEST));
+            if !self.words.is_empty() && !is_indent {
                 self.ends_row(false)?;
                 continue;
             }
@@ -126,8 +127,8 @@ impl Setting<'_> {
         let mut after_sign = None;
         for (at, letter) in word.grapheme_indices(true) {
             let end = at + letter.len();
-            let fits = word.get(..end).is_some_and(|start| self.fits(start));
-            if !fits && at > 0 {
+            let is_too_long = word.get(..end).is_none_or(|start| !self.fits(start));
+            if is_too_long && at > 0 {
                 break;
             }
             full = end;
@@ -154,19 +155,19 @@ impl Setting<'_> {
 }
 
 fn without_tabs(line: &str) -> String {
-    let mut spaced = String::with_capacity(line.len());
+    let mut written = String::with_capacity(line.len());
     let mut column = 0;
     for letter in line.graphemes(true) {
         if letter == "\t" {
             let spaces = TAB - column % TAB;
-            spaced.extend(std::iter::repeat_n(' ', spaces));
+            written.extend(std::iter::repeat_n(' ', spaces));
             column += spaces;
         } else {
-            spaced.push_str(letter);
+            written.push_str(letter);
             column += 1;
         }
     }
-    spaced
+    written
 }
 
 #[expect(clippy::cast_precision_loss, reason = "at most a few dozen columns")]

@@ -319,7 +319,7 @@ impl Shown {
 
     /// Whether a session that is not listed is known to wait no more. A lost list still names those
     /// that waited in it.
-    pub(super) const fn is_read(&self) -> bool {
+    const fn is_read(&self) -> bool {
         matches!(
             self.statement,
             None | Some(Statement::Calm | Statement::Lost { .. })

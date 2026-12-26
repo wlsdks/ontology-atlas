@@ -207,10 +207,8 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
                 shown = Some(now);
             }
             let news = async {
-                let (changes, drawn_again) =
-                    (pin!(standings.changed()), pin!(draws_again.notified()));
-                let drawn = select(changes, drawn_again);
-                match select(drawn, requests.next()).await {
+                let (standing, again) = (pin!(standings.changed()), pin!(draws_again.notified()));
+                match select(select(standing, again), requests.next()).await {
                     Either::Left((Either::Left((Err(_), _)), _)) => News::Over,
                     Either::Left(_) => News::Drawn,
                     Either::Right((Some(now), _)) => News::Asks(now),
