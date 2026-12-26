@@ -187,7 +187,7 @@ the folder by its last two names; while any agent is being installed it deletes 
 that agent. It ends idle chats and a waiting browser sign-in itself, with every process that
 sign-in started, waits for a chat that is just looking for its programs, and no install, chat or
 sign-in begins until it is over
-(`src-tauri/crates/agent-hosting/src/acp/clearing.rs`). What it did, a Node.js that stayed included, stands in the row's
+(`src-tauri/crates/agent-setup/src/install/clearing.rs`). What it did, a Node.js that stayed included, stands in the row's
 place until the person leaves the page, and the connection check made before it goes, also when Remove stopped partway. Deleting the app deletes none of this, except on Windows
 when Delete the application data is ticked in the uninstaller. Installing Atlas again brings Remove back, because it reads what is on the disk.
 

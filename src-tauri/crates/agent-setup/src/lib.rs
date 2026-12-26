@@ -1,7 +1,7 @@
 //! Having an agent program ready, before anything is said to it: which ones this computer has, installing,
 //! checking and signing one in, the folder it keeps its settings in, how it is launched and its process
 //! ended, and the servers found in the person's own agent settings with their secrets. It names no
-//! conversation: a deletion that must end one is asked for by `agent-hosting`.
+//! conversation: a deletion that must end one asks for it through `install::clearing::Chats`.
 //!
 //! GUI apps skip shell init files, so PATH is rebuilt from known locations, never by running a login
 //! shell (it would execute the user's whole config). npx adapters are pinned.

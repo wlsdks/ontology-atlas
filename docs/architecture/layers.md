@@ -350,7 +350,7 @@ built. The names are working names, settled as each leaves. A dash: not measured
 | `build-output-clearing` (from `work-screen`) | `build_output` | 2,553 | `agents-at-work`, `git-calls` | — |
 | `worktree-cleanup` (from `work-screen`) | `cleanup` | 2,204 | `agents-at-work`, `git-calls`, `connected-code`, `granted-vault` | — |
 | `computer-load` (from `work-screen`) | `load`, `process_signal`, `dev_server_stop` | 2,307 | `agents-at-work`, `git-calls` | — |
-| `agent-hosting` (left, then cut inside) | speaking with an agent program: of `acp`, `session`, `conversations`, `operations`, and `clearing`, which ends a runtime's conversations before Remove and Reconnect delete; the row below was in it when it left | 7,344 | `agent-setup`, `workarounds`, `git-calls`, `connected-code`, `granted-vault` | 15 % before the cut |
+| `agent-hosting` (left, then cut inside) | speaking with an agent program: of `acp`, `session`, `conversations`, `operations`; the row below was in it when it left | 7,344 | `agent-setup`, `workarounds`, `git-calls`, `connected-code`, `granted-vault` | 15 % before the cut |
 | `agent-setup` (cut from `agent-hosting`) | having one ready: `install`, `isolation`, `launch`, `detection`, `registry`, `doctor`, `runtime`, `agent_process`, `bounded_line`, `connectors` | 9,583 | `granted-vault`, `model-calls` | not measured |
 | `gray-area` (left) | `gray_area` | 2,186 | `document-recheck`, `git-calls`, `granted-vault` | 6 % |
 | `vault-screens` (left) | `open_vault`, `source_search`, `source_text`, `organization` | 9,480 | `document-recheck`, `git-calls`, `granted-vault` | 12 % |

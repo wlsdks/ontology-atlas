@@ -658,6 +658,9 @@ pub fn run() {
         .manage(install::adapter::AdapterFetches::default())
         .manage(install::setup::jobs::SetupJobs::default())
         .manage(AcpSessions::default())
+        .manage(install::clearing::ChatsOfTheApp(|app| {
+            app.state::<AcpSessions>().inner()
+        }))
         .manage(launch::codex_config::FindServerProgram(
             agent_setup::program_for_agents,
         ))
@@ -859,7 +862,7 @@ pub fn run() {
             runtime::acp_detect_runtimes,
             runtime::acp_diagnose,
             runtime::acp_repair,
-            acp::clearing::acp_reset_connection,
+            install::clearing::acp_reset_connection,
             app_shell::open_external_url,
             app_shell::deep_link::take_install_link,
             app_shell::covered_window::window_covered,
@@ -880,7 +883,7 @@ pub fn run() {
             install::setup::commands::acp_setup_stop,
             install::setup::commands::acp_setup_signed_in,
             install::setup::commands::acp_setup_stop_sign_in,
-            acp::clearing::acp_setup_remove,
+            install::clearing::acp_setup_remove,
             acp::session::acp_start,
             acp::session::acp_fix_agent_start,
             acp::session::acp_send,
