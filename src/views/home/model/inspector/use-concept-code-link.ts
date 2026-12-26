@@ -4,12 +4,13 @@ import { useTranslations } from "use-intl";
 import type { VaultDoc } from "@/entities/docs-vault";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import { heldFolderOf, useOpenFolderManifest } from "@/entities/vault-session";
-import { projectSlugsOfDocs, useConnectFolder } from "@/features/project-source-binding";
+import { projectSlugsOfDocs } from "@/features/project-source-binding";
 import { codeFolderOf, useCodeFolders } from "@/features/vault-ontology";
 import { failureCodeOf } from "@/shared/lib/failures/failure-code";
 import type { ConceptCodeFolder } from "@/shared/lib/open-vault/evidence-protocol";
 import type { ConceptCodeLink } from "@/shared/lib/project-source/concept-code-link";
 import { pickConceptCodeFile } from "@/shared/lib/project-source/tauri-concept-code-file";
+import { useConnectFolder } from "@/shared/lib/project-source/use-connect-folder";
 import { folderName } from "@/shared/lib/work-status/work-tracks";
 import type { TopologyNodeEditTarget } from "../../lib/authoring/topology-node-edit";
 

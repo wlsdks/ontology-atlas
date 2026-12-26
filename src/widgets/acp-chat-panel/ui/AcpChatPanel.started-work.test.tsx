@@ -337,7 +337,7 @@ describe('what the person sends in a chat that waits for the folder', () => {
 
   /** A check of the map, which goes on without a screen while the chat beside it has an agent of its own. */
   const holdFolder = async () => {
-    const key = 'map-check:/vault:claude-acp';
+    const key = 'map-question:/vault:claude-acp';
     act(() => {
       keptPanels.seat(key, { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: '/vault', resumeLatest: false, sessionEnabled: false });
     });

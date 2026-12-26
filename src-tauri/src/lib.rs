@@ -109,12 +109,12 @@ use app_shell::open_file_limit::raise_open_file_limit;
 use app_shell::title_bar::place_main_window_buttons;
 #[cfg(target_os = "macos")]
 use app_shell::tray::install_native_tray;
-#[cfg(target_os = "macos")]
-use app_shell::webview_verify::stays_out_of_sight;
 use app_shell::webview_verify::{
-    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage, make_no_window,
-    map_entry_diagnostic, starts_without_a_window, write_verify_line,
+    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage,
+    map_entry_diagnostic, write_verify_line,
 };
+#[cfg(target_os = "macos")]
+use app_shell::webview_verify::{make_no_window, starts_without_a_window, stays_out_of_sight};
 #[cfg(target_os = "macos")]
 use app_shell::window::disable_webview_frame_rate_cap;
 use app_shell::window::{
@@ -122,6 +122,7 @@ use app_shell::window::{
     fit_main_window_to_display, read_saved_window_state, schedule_show_main_window,
     show_main_window,
 };
+use compositions::opens_with_mac::reads::LoginOpening;
 use runtime::AcpInstallProgressState;
 use vault::{VaultWatcherState, WatchListeners};
 
@@ -158,7 +159,6 @@ fn register_operations<R: tauri::Runtime>(
     catalogue: &mut act_door::CatalogueBuilder,
 ) {
     work_status::register(catalogue, &work_status::Owners::of(app));
-    gray_area::operations::register(catalogue, &gray_area::reads::Reads);
     document_recheck::operations::register(catalogue, &document_recheck::reads::Reads::of(app));
     git_history::operations::register(catalogue, &git_history::reads::Reads);
     git_review::operations::register(catalogue, &git_review::reads::Reads);
@@ -220,6 +220,26 @@ fn register_operations<R: tauri::Runtime>(
             app.state::<started_work::StartedWork>().inner().clone(),
         ),
     );
+    compositions::opens_with_mac::operations::register(
+        catalogue,
+        &compositions::opens_with_mac::reads::Reads::of(login_opening),
+    );
+}
+
+#[cfg(target_os = "macos")]
+fn login_opening() -> LoginOpening {
+    use app_shell::opens_with_mac::{LoginItem, state};
+    match state() {
+        Some(LoginItem::On) => LoginOpening::On,
+        Some(LoginItem::Off) => LoginOpening::Off,
+        Some(LoginItem::TurnedOffInSettings) => LoginOpening::TurnedOffInSettings,
+        None => LoginOpening::NotHere,
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn login_opening() -> LoginOpening {
+    LoginOpening::NotHere
 }
 
 /// The conversations with agents, as Work status asks after them.
@@ -394,11 +414,11 @@ pub fn run() {
     model_calls::http::install_tls_provider();
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
     let mut context = tauri::generate_context!();
-    if starts_without_a_window() {
-        make_no_window(context.config_mut());
-    }
     let isolated_window_count =
         isolate_verify_webview_storage(context.config_mut(), verify_webview);
+    // Only once the app has launched is it known whether macOS opened it at login, with no window.
+    #[cfg(target_os = "macos")]
+    make_no_window(context.config_mut());
     if verify_webview {
         write_verify_line(&format!(
             "[ontology-atlas-webview-storage] mode=incognito windows={isolated_window_count}"
@@ -566,6 +586,19 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            {
+                let is_login = app_shell::opens_with_mac::opened_at_login();
+                if starts_without_a_window() || is_login {
+                    app_shell::closed_window::starts_unopened(app.handle());
+                } else {
+                    app_shell::closed_window::makes_first_window(app.handle())?;
+                }
+                if is_login {
+                    // Tauri's event loop takes the keyboard as it launches; this gives it back.
+                    let _ = app.handle().hide();
+                }
+            }
             if let Ok(cache) = app.path().app_cache_dir() {
                 app.manage(PageIndexes::inside(&cache));
             }
@@ -669,7 +702,9 @@ pub fn run() {
                 app.handle().package_info().version
             );
 
-            show_main_window(app.handle());
+            if !app_shell::closed_window::is_unopened(app.handle()) {
+                show_main_window(app.handle());
+            }
             apply_verify_window_size(app.handle());
 
             // The payload contract asserts this line.
@@ -705,6 +740,7 @@ pub fn run() {
             app_shell::covered_window::window_covered,
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
+            app_shell::opens_with_mac::opens_with_mac_set,
             app_shell::update_offer::update_required_system_version,
             app_shell::update_install::update_install_target,
             app_shell::update_install::update_download_package,
@@ -902,9 +938,6 @@ pub fn run() {
             library::file_hashing::hash_vault_files,
             library::page_write_judgement::wiki_judge_page_write,
             library::round_texts::read_round_texts,
-            gray_area::commands::read_gray_area_evidence,
-            gray_area::commands::preview_gray_area_scope,
-            gray_area::commands::check_gray_area_evidence,
             library::source_picker::pick_source_files,
             library::note_vault::pick_note_vault,
             library::note_vault::scan_note_vault,
@@ -1229,7 +1262,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
         {
             api.prevent_exit();
         }
-        RunEvent::Ready => {
+        RunEvent::Ready if !app_shell::closed_window::is_unopened(app_handle) => {
             show_main_window(app_handle);
             apply_verify_window_size(app_handle);
             place_main_window_buttons(app_handle);

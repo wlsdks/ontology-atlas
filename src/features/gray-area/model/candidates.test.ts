@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaSnapshot } from './tauri-gray-area';
 import { buildGrayAreaCandidates, dependentsOf, findingKey, joinedTo } from './candidates';
 import { buildGrayAreaInvestigation } from './investigation';
 
 function snapshot(): GrayAreaSnapshot {
   return {
-    contract: 'grayAreaEvidence:v1', snapshotId: 'sha256:one', measuredAt: '2026-09-28',
+    snapshotId: 'sha256:one', measuredAt: '2026-09-28',
     basis: { projectSlug: 'project', selectedUids: ['a'], sourceId: 'repo', sourceFingerprint: 'source', graphDigest: 'graph', bodyDigest: 'body', bindingDigest: 'binding' },
     nodes: [
       { uid: 'a', slug: 'capabilities/a', title: 'A', kind: 'capability', path: 'src/a.ts', body: 'A', bodyDigest: 'a' },

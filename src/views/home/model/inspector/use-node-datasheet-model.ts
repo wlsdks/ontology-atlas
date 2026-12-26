@@ -9,8 +9,8 @@ import {
   type KnowledgeGraphNode,
 } from "@/entities/knowledge-graph";
 import { docsVaultAddress } from "@/entities/docs-vault";
-import type { AgentActivityStatus } from "@/entities/vault-session";
-import { readReviewTime, useReviewStanding } from "@/features/vault-ontology";
+import { readReviewTime, type AgentActivityStatus } from "@/entities/vault-session";
+import { useReviewStanding } from "@/features/vault-ontology";
 import { computeEditAge } from "@/shared/lib/edit-provenance/edit-age";
 import type { LastEditSubjectKind } from "@/shared/lib/edit-provenance/last-edit-subject";
 import type { ReviewStanding } from "@/shared/lib/open-vault/validation-protocol";

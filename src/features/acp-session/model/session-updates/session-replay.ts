@@ -1,7 +1,7 @@
 import { ownValue } from '@/shared/lib/own-value';
 
 import { nextEventId, type AcpEvent } from '../conversation/acp-events';
-import { readRequestLine } from '../conversation/request-line';
+import { readRequestLine } from '@/shared/lib/agent-request/request-line';
 import { toolRowOf, withToolUpdate } from './tool-row';
 
 /**

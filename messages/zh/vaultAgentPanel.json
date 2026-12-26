@@ -103,7 +103,8 @@
     "callFailed": "已不再等待应用。请让智能体重新提出。",
     "unconfirmed": "{count, plural, other {无法确定 # 项修改是否已写入。}}",
     "rowNotWritten": "未写入",
-    "rowUnconfirmed": "不确定是否写入"
+    "rowUnconfirmed": "不确定是否写入",
+    "codeFolderNotAllowed": "应用需要权限才能读取所连接的代码文件夹。"
   },
   "construction": {
     "action": "从代码创建",

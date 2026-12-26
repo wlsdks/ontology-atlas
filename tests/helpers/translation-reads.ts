@@ -185,7 +185,8 @@ export interface TranslationReads {
   modules: number;
 }
 
-export function translationReads(entries: readonly string[], { headNamespaces = false } = {}): TranslationReads {
+/** `drawnElsewhere`: modules the entries import and another place draws, which that place's walk reads. */
+export function translationReads(entries: readonly string[], { headNamespaces = false, drawnElsewhere = new Set<string>() } = {}): TranslationReads {
   const visitedOwn = new Map<string, boolean>(); // file → visited as client
   const visitedNames = new Map<string, Set<string>>();
   const namespaces = new Set<string>();
@@ -198,7 +199,7 @@ export function translationReads(entries: readonly string[], { headNamespaces = 
     const client = inheritedClient || facts.client;
     const follow = (specifier: string, next: Names) => {
       const target = resolve(specifier, file);
-      if (target) stack.push({ file: target, names: next, client });
+      if (target && !drawnElsewhere.has(target)) stack.push({ file: target, names: next, client });
     };
 
     const ownWanted = names === 'all' || facts.ownCode;

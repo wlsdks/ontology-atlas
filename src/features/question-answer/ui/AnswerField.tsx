@@ -1,10 +1,11 @@
 import { useEffect, useRef, type KeyboardEvent, type Ref } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { commandKey, holdsCommandKey, isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 
 /** The key that sends an answer, for the button that does the same: `mark` to print, `aria` for `aria-keyshortcuts`. */
-export const ANSWER_SEND_KEY = { mark: '⌘↵', aria: 'Meta+Enter' } as const;
+export const answerSendKey = () => ({ mark: `${commandKey()}↵`, aria: isApplePlatform() ? 'Meta+Enter' : 'Control+Enter' });
 
 export interface AnswerFieldProps {
   value: string;
@@ -35,7 +36,7 @@ const TEXT = {
 } as const;
 const SURFACE = { page: 'bg-[color:var(--color-canvas)]', review: 'bg-[color:var(--color-overlay-1)]' } as const;
 
-const onlyCommand = (event: KeyboardEvent) => event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+const onlyCommand = (event: KeyboardEvent) => holdsCommandKey(event) && event.metaKey !== event.ctrlKey && !event.altKey && !event.shiftKey;
 
 /**
  * Where a person answers a document's question. It grows with its text, and with the column it stands
@@ -66,7 +67,7 @@ export function AnswerField({
     }
     if (event.key !== 'Enter') return;
     if (!event.repeat) enterPressedHere.current = true;
-    if (event.metaKey) {
+    if (holdsCommandKey(event)) {
       event.preventDefault();
       if (onlyCommand(event) && !event.repeat && canSend && !disabled) onSend();
     } else if (event.repeat && !enterPressedHere.current) event.preventDefault();

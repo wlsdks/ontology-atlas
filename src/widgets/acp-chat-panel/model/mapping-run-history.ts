@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { titleWithoutRequest, type useAcpSession } from '@/features/acp-session';
+import type { useAcpSession } from '@/features/acp-session';
+import { titleWithoutRequest } from '@/shared/lib/agent-request/request-line';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** One past conversation as the agent's `session/list` names it. */

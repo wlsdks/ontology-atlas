@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 
-import { titleWithoutRequest } from '@/features/acp-session';
+import { titleWithoutRequest } from '@/shared/lib/agent-request/request-line';
 import { formatDate } from '@/shared/lib/locale-text/format-date';
 import { RowButton, Surface } from '@/shared/ui';
 import { badgeClass } from '@/shared/ui/badge-class';

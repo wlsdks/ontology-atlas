@@ -10,10 +10,8 @@ use super::page_types;
 
 const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types";
 
-/// The file joins the page's one map of operations by itself, so no shared file names a feature.
 fn of_a_feature() -> PageTypes {
-    PageTypes::joining("@/shared/lib/atlas-client/call", "Operations")
-        .import::<Reading>("@/shared/contract/reading")
+    PageTypes::default().import::<Reading>("@/shared/contract/reading")
 }
 
 #[test]

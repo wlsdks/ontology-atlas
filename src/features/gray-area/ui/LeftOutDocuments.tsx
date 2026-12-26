@@ -2,7 +2,7 @@ import { useTranslations } from 'use-intl';
 
 import { docsVaultAddress } from '@/entities/docs-vault';
 import { cn } from '@/shared/lib/cn';
-import type { GrayAreaLeftOut } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaLeftOut } from '../model/tauri-gray-area';
 import { Link } from '@/shared/ui/routing/link';
 
 import { NOTE, PathText, PRIMARY, TEXT_ACT } from './panel-parts';

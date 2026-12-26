@@ -22,11 +22,18 @@ One line now stands for the operation's module, its entry and its types for the 
 gone. Git keeps both sides when two branches add a line. `pnpm conflicts:resolve` writes the page's types
 again, and joins two new sentences in a language file by their keys.
 
+The first operation of a new domain still changed one long line of the page's `call.ts`, which every
+domain shared. Since 2026-12-26 the generated file of a domain adds its own rows to the page's maps, so
+no file of the page is edited for it.
+
 ## What it saved
 
 A new read touches 3 files, from 4: two of its own and one line. Of the seven files in conflict one is
 gone, one is merged by Git and five by the tool. Each way has its own test. The whole merge of the trial
 was not repeated.
+
+`call.ts` had changed 34 times in 14 days. A new domain now adds 3 lines in 2 files by hand, from 5 in 3,
+counted by running the command on a planted domain.
 
 ## What we compared it with
 
@@ -37,6 +44,9 @@ The two lists as they were. The commits name no other way.
 Keeping both sides can bring back a line the other branch took out, or keep one twice. A test names it and
 the compiler refuses it. GitHub merges on its own server and may not follow our rule, so the second branch
 takes in `main` before it lands.
+
+Two branches that each add a domain still touch the same places of `lib.rs` and `Cargo.toml`. That merge
+was not tried.
 
 The tool that formats Rust does not see a file named only by such a line. The format check hands it those
 files.

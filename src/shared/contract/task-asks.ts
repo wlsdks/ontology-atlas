@@ -1,23 +1,23 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
-export interface TaskAsksOperations {
-  /** The lines of a task's conversation before one, the newest of them. */
-  task_talk_before: { kind: 'query'; input: TaskTalkBeforeInput; output: EarlierLines; code: 'task-talk-before-not-held' };
-  /** What one step of a task's agent was given and gave back. */
-  task_talk_step: { kind: 'query'; input: TaskTalkStepInput; output: KeptDetail; code: 'task-talk-step-not-held' };
-}
-
-export interface TaskAsksActs {
-  /** Answers what the agent of a started task asks, once. */
-  task_ask_answer: { kind: 'act'; input: TaskAskAnswerInput; shown: null; did: null; code: 'task-ask-answer-does-not-fit' | 'task-ask-leave-not-noted' | 'task-ask-not-waiting' };
-}
-
-export interface TaskAsksStreams {
-  /** What the agent of each started task asks the person now. */
-  task_asks: { kind: 'stream'; input: TaskAsksInput; snapshot: TaskAsksSnapshot; item: TaskAsksItem; code: never };
-  /** What one agent of a started task and the person say, as it goes on. */
-  task_talk: { kind: 'stream'; input: TaskTalkInput; snapshot: TaskTalkSnapshot; item: TaskTalkItem; code: 'task-talk-no-talk' };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** The lines of a task's conversation before one, the newest of them. */
+    task_talk_before: { kind: 'query'; input: TaskTalkBeforeInput; output: EarlierLines; code: 'task-talk-before-not-held' };
+    /** What one step of a task's agent was given and gave back. */
+    task_talk_step: { kind: 'query'; input: TaskTalkStepInput; output: KeptDetail; code: 'task-talk-step-not-held' };
+  }
+  interface Acts {
+    /** Answers what the agent of a started task asks, once. */
+    task_ask_answer: { kind: 'act'; input: TaskAskAnswerInput; shown: null; did: null; code: 'task-ask-answer-does-not-fit' | 'task-ask-leave-not-noted' | 'task-ask-not-waiting' };
+  }
+  interface Streams {
+    /** What the agent of each started task asks the person now. */
+    task_asks: { kind: 'stream'; input: TaskAsksInput; snapshot: TaskAsksSnapshot; item: TaskAsksItem; code: never };
+    /** What one agent of a started task and the person say, as it goes on. */
+    task_talk: { kind: 'stream'; input: TaskTalkInput; snapshot: TaskTalkSnapshot; item: TaskTalkItem; code: 'task-talk-no-talk' };
+  }
 }
 
 export type AnswerGiven = { "kind": "allowed" } | { "kind": "refused", reason: string, } | { "kind": "chose", picked: Array<Array<string>>, } | { "kind": "elsewhere" } | { "kind": "unknown" };

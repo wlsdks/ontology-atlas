@@ -1,39 +1,52 @@
 //! What a check says of each document it read: the text the reader program gave, the names a person
 //! knows it by, the sentence that defines it, and whether a person said it still holds.
 
-use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
+
+use serde_json::Value;
 use vault_document::schema::{Currentness, REVIEWED_AT_KEY, review_currentness};
 use vault_document::{LoadedDocument, lead_paragraph};
 
+use super::evidence::GrayAreaNode;
 use super::scope::digest;
+use super::stop::GrayAreaStop as Stop;
 use super::string;
 use rfc3339_time::{Timestamp, now_text};
 
 pub(super) struct ReadDocument {
-    pub row: Value,
+    pub(super) node: GrayAreaNode,
     /// `reviewed_at` as written, where the approval still describes the document.
     reviewed_at: Option<String>,
 }
 
 impl ReadDocument {
     /// One row of the reader program, with what the document's own file adds to it.
-    pub(super) fn of(row: &Value, file: Option<&LoadedDocument>) -> Result<Self, String> {
-        let frontmatter = row.get("frontmatter").ok_or("reader_unavailable")?;
+    pub(super) fn of(row: &Value, file: Option<&LoadedDocument>) -> Result<Self, Stop> {
+        let frontmatter = row.get("frontmatter").ok_or(Stop::ReaderUnavailable)?;
         let body = string(row, "body");
         let title = string(frontmatter, "title");
         let names = file.map_or_default(names_of);
         let titles: Vec<&str> = std::iter::once(title)
-            .chain(names.values().filter_map(Value::as_str))
+            .chain(names.values().map(String::as_str))
             .collect();
         let definition = lead_paragraph(body, &titles)
             .map(|paragraph| paragraph.text)
             .filter(|text| !text.is_empty());
         Ok(Self {
-            row: json!({
-                "uid":string(row,"uid"),"slug":string(row,"slug"),"title":title,"names":names,
-                "kind":string(frontmatter,"kind"),"path":frontmatter.get("path"),
-                "definition":definition,"body":body,"bodyDigest":digest(body.as_bytes()),
-            }),
+            node: GrayAreaNode {
+                uid: string(row, "uid").into(),
+                slug: string(row, "slug").into(),
+                title: title.into(),
+                names,
+                kind: string(frontmatter, "kind").into(),
+                path: frontmatter
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                definition,
+                body: body.into(),
+                body_digest: digest(body.as_bytes()),
+            },
             reviewed_at: file.and_then(standing_review),
         })
     }
@@ -46,12 +59,12 @@ impl ReadDocument {
 }
 
 /// Every `display` name, under the key it is written as.
-fn names_of(document: &LoadedDocument) -> Map<String, Value> {
+fn names_of(document: &LoadedDocument) -> BTreeMap<String, String> {
     document
         .frontmatter()
         .iter()
         .filter(|(key, _)| key.as_str() == "display" || key.as_str().starts_with("display_"))
-        .filter_map(|(key, value)| Some((key.to_string(), json!(value.as_text()?))))
+        .filter_map(|(key, value)| Some((key.to_string(), value.as_text()?.to_string())))
         .collect()
 }
 

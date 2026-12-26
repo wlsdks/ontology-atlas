@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/features/gray-area/model/tauri-gray-area';
 import evidence from './fixtures/storefront-evidence.json' with { type: 'json' };
 import { checkGrayArea, folderFiles, grayAreaCalls, grayAreaPanel, installGrayAreaHarness, openChangedPage, openGrayAreaPreview, setGrayArea } from './harness';
 
@@ -39,7 +39,7 @@ test('a capability without code shows the code of its element beside its own sen
 
 test('a concept with no code around it is told so, and can be checked again once it has', async ({ page }) => {
   await installGrayAreaHarness(page, STORE);
-  await setGrayArea(page, { refusal: { read: 'scope_no_code' } });
+  await setGrayArea(page, { refusal: { read: 'scope-no-code' } });
   await openGrayAreaPreview(page);
   await page.getByTestId('gray-area-scope-preview').getByRole('button').click();
   const refused = page.getByTestId('gray-area-unavailable');
@@ -48,5 +48,5 @@ test('a concept with no code around it is told so, and can be checked again once
   await setGrayArea(page, { refusal: {} });
   await refused.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByTestId('gray-area-changed-source')).toBeVisible();
-  expect(await grayAreaCalls(page, 'read_gray_area_evidence')).toBe(2);
+  expect(await grayAreaCalls(page, 'gray_area_evidence')).toBe(2);
 });

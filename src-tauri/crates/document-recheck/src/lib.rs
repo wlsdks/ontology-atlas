@@ -36,6 +36,6 @@ pub use evidence::{code_dates, note_dates};
 /// The dates read before. The app holds one and every [`FolderHistory`] is read through it.
 pub use kept_dates::KeptDates;
 /// The first line of each of a few commits.
-pub use recheck::causes::git_recheck_causes;
+pub use recheck::causes::causes_across;
 /// What changed in cited files since a commit, without the lines a person must not see.
 pub use recheck::{RecheckDiffRequest, git_recheck_diffs};

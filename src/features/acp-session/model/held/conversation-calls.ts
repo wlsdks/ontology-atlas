@@ -1,13 +1,6 @@
-import type { AgentChoiceInput, AgentEndInput, AgentPromptInput, AgentStartInput, ConversationHeld, ConversationsActs, ConversationsStreams, RequestAnswerInput } from '@/shared/contract/conversations';
+import type { AgentChoiceInput, AgentEndInput, AgentPromptInput, AgentStartInput, ConversationHeld, RequestAnswerInput } from '@/shared/contract/conversations';
 import { offer, offerAndPress, press } from '@/shared/lib/atlas-client/act';
 import { call, type Acts, type Sent } from '@/shared/lib/atlas-client/call';
-
-declare module '@/shared/lib/atlas-client/call' {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- adds the acts of this domain
-  interface Acts extends ConversationsActs {}
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- adds the streams of this domain
-  interface Streams extends ConversationsStreams {}
-}
 
 /** What became of a press of one target. `code` is `null` where nobody can tell whether it was carried out. */
 export type Ended<Did> = { kind: 'done'; did: Did } | { kind: 'refused'; code: string | null };

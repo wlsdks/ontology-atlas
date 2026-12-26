@@ -1,9 +1,11 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p git-review --lib generated_types`.
 
-export interface GitOperations {
-  /** What of the repository around the open folder waits for its turn to change it, and behind what. */
-  git_wait: { kind: 'fetch'; input: GitWaitInput; output: Wait; code: never };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** What of the repository around the open folder waits for its turn to change it, and behind what. */
+    git_wait: { kind: 'fetch'; input: GitWaitInput; output: Wait; code: never };
+  }
 }
 
 /**

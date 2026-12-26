@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AnswerField, type AnswerFieldProps } from './AnswerField';
+import { AnswerField, answerSendKey, type AnswerFieldProps } from './AnswerField';
 
 function open(props: Partial<AnswerFieldProps> = {}) {
   const onSend = vi.fn();
@@ -21,10 +21,21 @@ function open(props: Partial<AnswerFieldProps> = {}) {
 
 /** Whether the key keeps its own effect in the field. */
 const press = (field: HTMLElement, init: KeyboardEventInit) => fireEvent.keyDown(field, init);
-const COMMAND_ENTER = { key: 'Enter', metaKey: true };
 
-describe('AnswerField', () => {
-  it('sends once on Command plus Enter, and not again while the keys are held', () => {
+describe.each([
+  { system: 'a Mac', platform: 'MacIntel', command: { metaKey: true }, other: { ctrlKey: true }, said: { mark: '⌘↵', aria: 'Meta+Enter' } },
+  { system: 'Windows', platform: 'Win32', command: { ctrlKey: true }, other: { metaKey: true }, said: { mark: 'Ctrl+↵', aria: 'Control+Enter' } },
+])('AnswerField on $system', ({ platform, command, other, said }) => {
+  const COMMAND_ENTER = { key: 'Enter', ...command };
+
+  beforeEach(() => void vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform));
+  afterEach(() => vi.restoreAllMocks());
+
+  it('names the key that sends', () => {
+    expect(answerSendKey()).toEqual(said);
+  });
+
+  it('sends once on the command key plus Enter, and not again while the keys are held', () => {
     const { field, onSend } = open();
     expect(press(field, COMMAND_ENTER)).toBe(false);
     expect(press(field, { ...COMMAND_ENTER, repeat: true })).toBe(false);
@@ -56,9 +67,10 @@ describe('AnswerField', () => {
   });
 
   it.each([
-    ['Control', { key: 'Enter', ctrlKey: true }],
-    ['Command and Shift', { ...COMMAND_ENTER, shiftKey: true }],
-    ['Command and Option', { ...COMMAND_ENTER, altKey: true }],
+    ["the other system's key", { key: 'Enter', ...other }],
+    ['both keys', { ...COMMAND_ENTER, ...other }],
+    ['the command key and Shift', { ...COMMAND_ENTER, shiftKey: true }],
+    ['the command key and Option', { ...COMMAND_ENTER, altKey: true }],
   ])('sends nothing on Enter with %s', (_keys, init) => {
     const { field, onSend } = open();
     press(field, init);

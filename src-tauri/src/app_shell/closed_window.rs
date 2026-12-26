@@ -15,6 +15,9 @@ use tauri::{AppHandle, Manager, Runtime, WebviewUrl};
 
 use super::quit::QuitQuestion;
 use super::window::show_main_window;
+use kept_choices::Choices;
+
+mod kept_choices;
 use crate::MAIN_WINDOW_LABEL;
 
 /// The page asks the same (`src/shared/lib/desktop-shell/stays-after-closing.ts`).
@@ -60,6 +63,13 @@ pub(crate) struct Said {
     tells_of_waits: bool,
 }
 
+#[cfg(target_os = "macos")]
+impl Said {
+    pub(super) const fn kept(&self) -> Kept {
+        self.kept
+    }
+}
+
 /// What goes on or waits in the hidden page, as the question before a quit counts it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 pub(crate) struct Kept {
@@ -102,6 +112,9 @@ struct Standing {
     is_wanted: bool,
     /// Where the page was, without a folder if it had none open.
     left: Option<Left>,
+    /// macOS opened Atlas at login, and nobody asked for a window yet.
+    is_unopened: bool,
+    kept_choices: Option<Choices>,
     /// WebKit's processes that served the page.
     helpers: Vec<ProcessKey>,
 }
@@ -113,6 +126,14 @@ struct Left {
 }
 
 impl Standing {
+    #[cfg(any(target_os = "macos", test))]
+    fn starts_unopened(&mut self, choices: Choices) {
+        self.page = Page::Gone(self.closings);
+        self.is_unopened = true;
+        self.said.ends_with_window = choices.ends_with_window;
+        self.said.tells_of_waits = choices.tells_of_waits;
+    }
+
     fn hear(&mut self, said: Said) {
         if let Some(schedules) = said.schedules {
             self.next = schedules.next_at.map(time_of);
@@ -127,6 +148,20 @@ impl Standing {
         self.said.schedules = None;
         self.said.is_at_work = false;
         self.said.kept = Kept::default();
+    }
+
+    /// What the page last said the person chose, once it has read its folder.
+    fn choices(&self) -> Choices {
+        Choices {
+            ends_with_window: self.said.ends_with_window,
+            tells_of_waits: self.said.tells_of_waits,
+        }
+    }
+
+    /// Whether they differ from what was last kept in this run. The first page's are always new.
+    fn has_new_choices(&mut self) -> bool {
+        let now = Some(self.choices());
+        std::mem::replace(&mut self.kept_choices, now) != now
     }
 
     /// Whether something would be cut off with the page.
@@ -188,6 +223,8 @@ type HasFolder<R> = fn(&AppHandle<R>) -> bool;
 
 pub(crate) struct ClosedWindow<R: Runtime = tauri::Wry> {
     standing: Mutex<Standing>,
+    /// Held while the choices are written, so that the last ones said are the ones that stay.
+    keeping: Mutex<()>,
     has_folder: HasFolder<R>,
 }
 
@@ -195,6 +232,7 @@ impl<R: Runtime> ClosedWindow<R> {
     pub(crate) fn new(has_folder: HasFolder<R>) -> Self {
         Self {
             standing: Mutex::default(),
+            keeping: Mutex::default(),
             has_folder,
         }
     }
@@ -205,9 +243,24 @@ impl<R: Runtime> ClosedWindow<R> {
 }
 
 /// Whether closing the window leaves Atlas running.
-pub(crate) fn stays(app: &AppHandle) -> bool {
-    let closed = app.state::<ClosedWindow>();
+pub(crate) fn stays<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let closed = app.state::<ClosedWindow<R>>();
     STAYS && !closed.standing().said.ends_with_window
+}
+
+/// Atlas starts with no window, as if it had been closed.
+#[cfg(target_os = "macos")]
+pub(crate) fn starts_unopened(app: &AppHandle) {
+    let choices = app.path().app_data_dir().ok();
+    let choices = choices.and_then(|app_data| kept_choices::kept(&app_data));
+    let closed = app.state::<ClosedWindow>();
+    let mut standing = closed.standing();
+    standing.starts_unopened(choices.unwrap_or_default());
+}
+
+/// Whether macOS opened Atlas at login, and nobody asked for a window yet.
+pub(crate) fn is_unopened(app: &AppHandle) -> bool {
+    app.state::<ClosedWindow>().standing().is_unopened
 }
 
 /// Whether the person closed the window and did not ask for it since.
@@ -222,11 +275,11 @@ pub(crate) fn tells_of_waits(app: &AppHandle) -> bool {
     STAYS && closed.standing().said.tells_of_waits
 }
 
-/// Whether nobody was told in this folder yet. It says so once: of a folder that takes no file it says
+/// Whether the file `told` is not in this folder yet. It says so once: of a folder that takes no file it says
 /// no, so that nobody is told at every closing.
 #[cfg(any(target_os = "macos", test))]
-fn is_first_time(app_data: &std::path::Path) -> bool {
-    let told = app_data.join(TOLD);
+pub(super) fn is_first_time(app_data: &std::path::Path, told: &str) -> bool {
+    let told = app_data.join(told);
     let file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -238,7 +291,7 @@ fn is_first_time(app_data: &std::path::Path) -> bool {
 #[cfg(target_os = "macos")]
 fn tells_what_stays(app: &AppHandle, kept: Kept) {
     let first = app.path().app_data_dir().ok();
-    let first = first.filter(|app_data| is_first_time(app_data));
+    let first = first.filter(|app_data| is_first_time(app_data, TOLD));
     let was_shown = super::tray::says_what_stays(app, first.is_some(), kept);
     if let Some(app_data) = first
         && !was_shown
@@ -329,10 +382,36 @@ pub(crate) fn page_said<R: Runtime>(app: &AppHandle<R>, said: Said) {
     let mut standing = closed.standing();
     standing.hear(said);
     let page = standing.page;
+    let is_news = standing.has_new_choices();
     drop(standing);
+    if is_news {
+        keeps_choices(app);
+    }
     if let Page::Hidden(number) = page {
         goes_if_done(app, number);
     }
+}
+
+fn keeps_choices<R: Runtime>(app: &AppHandle<R>) {
+    // A run that checks the app has a page of its own, which speaks for nobody.
+    if std::env::var_os(crate::WEBVIEW_VERIFY_ENV).is_some() {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Ok(app_data) = app.path().app_data_dir() else {
+            return;
+        };
+        let closed = app.state::<ClosedWindow<R>>();
+        let _in_turn = closed
+            .keeping
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let choices = closed.standing().choices();
+        if let Err(error) = kept_choices::keep(&app_data, choices) {
+            log::warn!("closed window: what was chosen for it could not be kept: {error}");
+        }
+    });
 }
 
 fn goes_if_done<R: Runtime>(app: &AppHandle<R>, number: u64) {
@@ -518,15 +597,21 @@ fn makes_window(app: &AppHandle, is_seen: bool) -> bool {
     let mut config = config.clone();
     config.visible &= is_seen;
     config.focus &= is_seen;
-    let (left, installed) = {
+    let (left, installed, is_first) = {
         let closed = app.state::<ClosedWindow>();
-        let standing = closed.standing();
+        let mut standing = closed.standing();
         (
             standing.left.clone(),
             standing.said.installed_update.clone(),
+            std::mem::take(&mut standing.is_unopened),
         )
     };
-    let script = returns(had_folder(left.as_ref()), installed.as_deref());
+    // The first page of a run starts as after any start, and returns to nothing.
+    let script = if is_first {
+        String::new()
+    } else {
+        returns(had_folder(left.as_ref()), installed.as_deref())
+    };
     if let Some(left) = left {
         config.url = WebviewUrl::App(left.address);
     }
@@ -536,6 +621,15 @@ fn makes_window(app: &AppHandle, is_seen: bool) -> bool {
         log::error!("closed window: it could not be opened again: {error}");
     }
     made.is_ok()
+}
+
+/// Makes the window of an ordinary start as Tauri would have made it.
+#[cfg(target_os = "macos")]
+pub(crate) fn makes_first_window(app: &AppHandle) -> tauri::Result<()> {
+    for config in &app.config().app.windows {
+        tauri::WebviewWindowBuilder::from_config(app, config)?.build()?;
+    }
+    Ok(())
 }
 
 /// The next window opens where this one stood, as after a start.
@@ -585,18 +679,61 @@ mod tests {
     }
 
     #[test]
+    fn a_start_at_login_has_no_window_until_one_is_asked_for() {
+        let mut standing = Standing::default();
+        let choices = Choices {
+            tells_of_waits: true,
+            ..Choices::default()
+        };
+        standing.starts_unopened(choices);
+        assert_ne!(standing.page, Page::Shown);
+        assert_eq!(standing.choices(), choices, "no page said them yet");
+        assert!(standing.is_asked_for(false).is_some(), "a window is made");
+        assert_eq!(standing.page, Page::Shown);
+    }
+
+    #[test]
+    fn a_page_s_first_choices_are_kept_and_then_only_changes() {
+        let mut standing = Standing::default();
+        standing.starts_unopened(Choices::default());
+        assert!(standing.has_new_choices(), "the file may say otherwise");
+        assert!(!standing.has_new_choices());
+        standing.said.tells_of_waits = true;
+        assert!(standing.has_new_choices());
+    }
+
+    /// Making a window needs a live event loop, so the ways to one at a start are pinned in code.
+    #[test]
+    fn a_start_at_login_makes_no_window_and_a_checked_run_keeps_its_own_storage() {
+        let app: String = include_str!("../lib.rs").split_whitespace().collect();
+        for road in [
+            "ifstarts_without_a_window()||is_login{app_shell::closed_window::starts_unopened(app.handle());}else{app_shell::closed_window::makes_first_window(app.handle())?;}",
+            "if!app_shell::closed_window::is_unopened(app.handle()){show_main_window(app.handle());}",
+            "RunEvent::Readyif!app_shell::closed_window::is_unopened(app_handle)=>{",
+        ] {
+            assert!(app.contains(road), "{road} is gone from the app");
+        }
+        assert_eq!(app.matches("makes_first_window(").count(), 1);
+        let isolates = app.find("isolate_verify_webview_storage(context");
+        assert!(isolates.is_some() && isolates < app.find("make_no_window(context"));
+    }
+
+    #[test]
     fn a_person_is_told_once_that_atlas_stays() {
         let app_data = TestFolder::canonical("stays-told");
-        assert!(is_first_time(&app_data));
-        assert!(!is_first_time(&app_data));
-        assert!(!is_first_time(&app_data.join("gone")), "nor every time");
+        assert!(is_first_time(&app_data, TOLD));
+        assert!(!is_first_time(&app_data, TOLD));
+        assert!(
+            !is_first_time(&app_data.join("gone"), TOLD),
+            "nor every time"
+        );
     }
 
     #[test]
     fn a_newer_told_file_is_kept_as_it_is() {
         let app_data = TestFolder::canonical("stays-told-newer");
         std::fs::write(app_data.join(TOLD), "of a newer Atlas").expect("a file");
-        assert!(!is_first_time(&app_data));
+        assert!(!is_first_time(&app_data, TOLD));
         let kept = std::fs::read_to_string(app_data.join(TOLD));
         assert_eq!(kept.expect("its words"), "of a newer Atlas");
     }

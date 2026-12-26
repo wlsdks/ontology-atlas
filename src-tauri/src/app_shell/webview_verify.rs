@@ -62,8 +62,8 @@ fn closes_its_window() -> bool {
         && std::env::var_os(WEBVIEW_VERIFY_AT_REST_ENV).is_some_and(|it| it == CLOSED)
 }
 
-/// Whether this run makes no window. No way of opening Atlas makes one later, so it is for a measured
-/// run alone.
+/// Whether this measured run starts as at login, with no window.
+#[cfg(target_os = "macos")]
 pub(crate) fn starts_without_a_window() -> bool {
     is_measured_at_rest() && !closes_its_window()
 }
@@ -82,7 +82,8 @@ pub(crate) fn close_if_measured(window: &tauri::WebviewWindow) {
     });
 }
 
-/// Has Tauri make none of the windows its configuration names.
+/// Has Tauri make none of the windows its configuration names: `closed_window::makes_first_window` does.
+#[cfg(any(target_os = "macos", test))]
 pub(crate) fn make_no_window(config: &mut tauri::Config) {
     for window in &mut config.app.windows {
         window.create = false;
@@ -840,6 +841,15 @@ mod tests {
         make_no_window(&mut config);
 
         assert!(config.app.windows.iter().all(|window| !window.create));
+    }
+
+    #[test]
+    fn a_checked_run_never_opens_the_persons_own_storage() {
+        let shipped = include_str!("../../tauri.conf.json");
+        let mut config: tauri::Config = serde_json::from_str(shipped).unwrap();
+        assert_ne!(isolate_verify_webview_storage(&mut config, true), 0);
+        make_no_window(&mut config);
+        assert!(config.app.windows.iter().all(|window| window.incognito));
     }
 
     #[test]

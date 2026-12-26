@@ -1,11 +1,13 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types`.
 
-export interface WorkChangesOperations {
-  /** Which files each started task of a repository changed, and which other task changes the same part. */
-  started_work_changes: { kind: 'fetch'; input: StartedWorkChangesInput; output: StartedWorkChangesOutput; code: never };
-  /** What a started task changed in one file, line by line, or why its text is not shown. */
-  started_work_file: { kind: 'fetch'; input: StartedWorkFileInput; output: StartedWorkFileOutput; code: never };
+declare module '@/shared/lib/atlas-client/call' {
+  interface Operations {
+    /** Which files each started task of a repository changed, and which other task changes the same part. */
+    started_work_changes: { kind: 'fetch'; input: StartedWorkChangesInput; output: StartedWorkChangesOutput; code: never };
+    /** What a started task changed in one file, line by line, or why its text is not shown. */
+    started_work_file: { kind: 'fetch'; input: StartedWorkFileInput; output: StartedWorkFileOutput; code: never };
+  }
 }
 
 /**

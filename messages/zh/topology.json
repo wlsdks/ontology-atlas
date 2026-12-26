@@ -36,7 +36,8 @@
     "mapTitle": "无法绘制地图。",
     "panelTitle": "无法打开此面板。",
     "body": "界面的其余部分仍可使用。请重试，如果反复出现，请刷新窗口。",
-    "retry": "重试"
+    "retry": "重试",
+    "close": "关闭"
   },
   "documentTitle": "地图",
   "srHeading": "地图",
