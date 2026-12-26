@@ -212,7 +212,7 @@
     "spotlightEmptyTooltip": "최근에 바뀐 개념이 없어요. 문서를 고치면 여기에 표시돼요",
     "spotlightLabel": "최근 변경",
     "switchToMyDataLabel": "온톨로지 폴더 열기",
-    "switchToMyDataTooltip": "온톨로지 폴더 열기: 지도에 그 폴더의 개념이 표시돼요 (⌘O)",
+    "switchToMyDataTooltip": "온톨로지 폴더 열기: 지도에 그 폴더의 개념이 표시돼요 ({commandKey}O)",
     "close": "닫기",
     "shortcutsTooltip": "키보드 단축키 (?)",
     "documentsLabel": "문서로 보기",

@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction, ComponentProps } from 'react';
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { Link } from '@/shared/ui/routing/link';
 import { useTranslations } from 'use-intl';
 import { ArrowLeft, ClipboardCheck, Menu, PanelLeft, Plus, Search } from 'lucide-react';
@@ -135,7 +136,7 @@ export function DocsVaultHeader({
     <div className={cn("flex flex-none items-center justify-end gap-2 ml-auto w-auto flex-nowrap", hostsTreeTools && "pl-2")}>
       <DocsHeaderTile
         icon={<Search size={ICON_SIZE.lg} aria-hidden />}
-        title={t('header.paletteTooltip')}
+        title={t('header.paletteTooltip', { commandKey: commandKey() })}
         aria-label={t('header.paletteAriaLabel')}
         onClick={() => {
           setAdvancedOpen(false);

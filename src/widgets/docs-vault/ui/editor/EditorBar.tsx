@@ -1,6 +1,7 @@
 import { Columns2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { cn } from '@/shared/lib/cn';
 import { Button, IconButton } from '@/shared/ui';
 import { CopyWords } from '@/shared/ui/fields/gone-file';
@@ -53,7 +54,7 @@ export function EditorBar({ state, preview, onTogglePreview, goneText, onSave, o
         {goneText === null ? null : <CopyWords text={goneText} variant="outline" />}
         <Button size="sm" onClick={onSave} busy={saving} disabled={state === 'saved'} className="gap-2.5 pr-2.5">
           {t(goneText === null ? 'save' : 'gone.saveAsNew')}
-          <kbd aria-hidden className="rounded-micro px-1 font-mono text-caption leading-label opacity-55 ring-1 ring-current ring-inset">⌘S</kbd>
+          <kbd aria-hidden className="rounded-micro px-1 font-mono text-caption leading-label opacity-55 ring-1 ring-current ring-inset">{commandKey()}S</kbd>
         </Button>
       </div>
     </div>

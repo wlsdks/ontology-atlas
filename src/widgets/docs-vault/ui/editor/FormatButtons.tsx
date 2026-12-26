@@ -12,6 +12,7 @@ import {
   Quote,
 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { ToolbarButton } from './ToolbarButton';
 
@@ -27,12 +28,12 @@ export function FormatButtons({ onWrapSelection, onPrefixLine, onInsertLink }: F
     <div className="flex flex-none items-center gap-0.5 text-[color:var(--color-text-tertiary)]">
       <ToolbarButton
         icon={<Bold size={ICON_SIZE.md} />}
-        label={t('tbBold')}
+        label={t('tbBold', { commandKey: commandKey() })}
         onClick={() => onWrapSelection('**')}
       />
       <ToolbarButton
         icon={<Italic size={ICON_SIZE.md} />}
-        label={t('tbItalic')}
+        label={t('tbItalic', { commandKey: commandKey() })}
         onClick={() => onWrapSelection('*')}
       />
       <ToolbarButton
@@ -80,7 +81,7 @@ export function FormatButtons({ onWrapSelection, onPrefixLine, onInsertLink }: F
       <span className="mx-1 h-4 w-px bg-[color:var(--color-divider)]" />
       <ToolbarButton
         icon={<LinkIcon size={ICON_SIZE.md} />}
-        label={t('tbLink')}
+        label={t('tbLink', { commandKey: commandKey() })}
         onClick={onInsertLink}
       />
     </div>

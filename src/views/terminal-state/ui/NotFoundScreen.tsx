@@ -1,5 +1,6 @@
 import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, Map as MapIcon, Search } from 'lucide-react';
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { Link } from '@/shared/ui/routing/link';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
@@ -104,7 +105,7 @@ function NotFoundBody() {
             <Button type="button" variant="outline" onClick={openSearch} data-testid="not-found-search">
               <Search size={ICON_SIZE.md} aria-hidden />
               {t('search')}
-              <kbd className="ml-1 font-sans text-label leading-label text-[color:var(--color-text-tertiary)]">⌘K</kbd>
+              <kbd className="ml-1 font-sans text-label leading-label text-[color:var(--color-text-tertiary)]">{commandKey()}K</kbd>
             </Button>
             {previous}
           </>
