@@ -51,7 +51,7 @@ use std::io::Write;
 use std::sync::Arc;
 use vault_agent::{agent_setup, jev, llm, vault_agent_tools};
 use vault_archives::{
-    analysis_append as analysis_archive, meaning_transition_archive, turn_keeper,
+    analysis_append as analysis_archive, meaning_transition_archive, task_baseline, turn_keeper,
     undo_commands as agent_undo,
 };
 use vault_screens::{open_vault, organization, source_search, source_text};
@@ -885,7 +885,7 @@ pub fn run() {
             acp::session::acp_fix_agent_start,
             acp::session::acp_send,
             acp::session::acp_stop,
-            acp::task_baseline::acp_task_baseline_capture,
+            task_baseline::acp_task_baseline_capture,
             vault::commands::pick_vault_directory,
             app_shell::save_text_file::save_text_file,
             app_shell::concept_code_file::concept_code_file_pick,

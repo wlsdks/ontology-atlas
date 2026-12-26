@@ -137,7 +137,6 @@ dependencies = [
  "test-folder",
  "test-git-settings",
  "tokio",
- "ts-rs",
  "turn-judge",
  "vault-index",
  "workarounds",
@@ -8060,6 +8059,7 @@ dependencies = [
  "tauri",
  "tempfile",
  "test-folder",
+ "ts-rs",
  "vault-index",
 ]
 

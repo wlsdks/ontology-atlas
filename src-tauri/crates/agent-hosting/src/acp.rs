@@ -3,6 +3,5 @@
 pub mod clearing;
 pub mod operations;
 pub mod session;
-pub mod task_baseline;
 #[cfg(test)]
 mod test_support;
