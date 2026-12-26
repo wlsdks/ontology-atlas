@@ -4,7 +4,7 @@ import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
 import { useChatWidth, useRememberedTool } from "@/widgets/acp-chat-panel";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { GrayAreaBasis } from "../gray-area/asked-questions";
+import type { QuestionBasis } from "../map-features/panel-questions";
 
 export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void, vaultRoot: string | null) {
   const [acpRuntimes, setAcpRuntimes] = useState<
@@ -33,7 +33,8 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
     scopeKey?: string;
     investigation?: InvestigationSendGuard;
   } | null>(null);
-  const [investigationBasis, setInvestigationBasis] = useState<GrayAreaBasis | null>(null);
+  /** What the conversation was last asked, or given to ask, from a panel of the map. */
+  const [questionBasis, setQuestionBasis] = useState<QuestionBasis | null>(null);
   const pendingAgentChatPromptRef = useRef<string | null>(null);
   const [chatMounted, setChatMounted] = useState(false);
   /** The dock calls this once its width has stopped moving, so ACP boot never competes with the reflow. */
@@ -111,8 +112,8 @@ export function useAcpRuntimeController(setAcpChatOpen: (open: boolean) => void,
     requestedAcpRuntimeRef,
     agentOpeningRequest,
     setAgentOpeningRequest,
-    investigationBasis,
-    setInvestigationBasis,
+    questionBasis,
+    setQuestionBasis,
     pendingAgentChatPromptRef,
     chatMounted,
     setChatMounted,

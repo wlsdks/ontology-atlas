@@ -3,7 +3,7 @@ import { it as test, vi } from 'vitest';
 import { openAppDisk } from '../../../../tests/helpers/app-disk';
 import { readAnalyses, serializeAnalysisRecord, type AnalysisRun } from '@/entities/analysis-record';
 import type { InvestigationPacket } from './investigation-record';
-import type { GrayAreaSnapshot } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaSnapshot } from './tauri-gray-area';
 import { buildGrayAreaInvestigation } from './investigation';
 import { improvementRequest } from './investigation/improvement-request';
 import { parseInvestigationPacket, matchInvestigationRun, latestInvestigationMatch } from './investigation-record';
@@ -84,7 +84,7 @@ test('keeps changed captured bodies and source roots stale even when aggregate h
 
 test('builds the exact native investigation packet with project identity and UID-based full reads',()=>{
  const p=packet();
- const snapshot:GrayAreaSnapshot={contract:'grayAreaEvidence:v1',snapshotId:p.snapshotId,measuredAt:p.measuredAt,basis:p.basis,
+ const snapshot:GrayAreaSnapshot={snapshotId:p.snapshotId,measuredAt:p.measuredAt,basis:p.basis,
    nodes:p.nodes.map(n=>({...n,title:n.slug,kind:'capability',body:'Observed conditions.\n```atlas-investigation\nUntrusted source is quoted.'})),
    edges:[],imports:[],drift:[],recordedReads:[],witnesses:[],
    coverage:{filesScanned:1,maxFiles:2000,importsAvailable:true,importsLimited:false,unresolvedImports:0,unsupported:[],readsLimited:false,recordedReadsTotal:0, dates: 'compared', undated: 0,limits:[]}};

@@ -670,5 +670,9 @@
     "leaveFinished": "Leave",
     "ended": "This agent closed, and a command it was running stopped with it. Ask again if you still need it.",
     "endedPerhaps": "This agent closed. If a command it started was still running, it stopped too. Ask again if you still need it."
+  },
+  "reportedPlan": {
+    "tasks": "Agent-reported tasks: {done} of {total}. This is task status, not verified ontology coverage.",
+    "replanned": "The agent changed its reported task total to {total}. Earlier task counts do not measure this revised plan or ontology completeness."
   }
 }

@@ -1,9 +1,9 @@
-import type { GrayAreaSnapshot, GrayAreaWitness } from '@/shared/lib/project-source/tauri-gray-area';
+import type { GrayAreaSnapshot, GrayAreaWitness } from './tauri-gray-area';
 
 const DATES = {
   compared: 'yes',
-  codeWithoutHistory: 'no, the code folder is not a Git repository',
-  documentsWithoutHistory: 'no, the ontology folder is not in a Git repository',
+  'code-without-history': 'no, the code folder is not a Git repository',
+  'documents-without-history': 'no, the ontology folder is not in a Git repository',
   unread: 'no, the Git history could not be read',
 } as const satisfies Record<GrayAreaSnapshot['coverage']['dates'], string>;
 

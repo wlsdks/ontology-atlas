@@ -66,6 +66,13 @@ impl Words {
         let mut at = 0;
         while let Some(tree) = trees.get(at) {
             at = match tree {
+                // `use ::lamp::Lamp` is the path `lamp::Lamp`, which no word before it belongs to.
+                TokenTree::Ident(word)
+                    if is_keyword(word)
+                        && trees.get(at + 1).is_some_and(|next| is_punct(next, ':')) =>
+                {
+                    at + 1
+                }
                 TokenTree::Ident(_) => {
                     let after = self.path_from(&trees, at, &[]);
                     if let [TokenTree::Ident(name), mark, TokenTree::Group(group), ..] =
@@ -127,6 +134,13 @@ impl Words {
         }
         at
     }
+}
+
+/// A word that starts no path.
+fn is_keyword(word: &proc_macro2::Ident) -> bool {
+    let word = word.to_string();
+    !matches!(word.as_str(), "crate" | "self" | "super" | "Self")
+        && syn::parse_str::<syn::Ident>(&word).is_err()
 }
 
 pub fn is_punct(tree: &TokenTree, wanted: char) -> bool {

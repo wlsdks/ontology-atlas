@@ -28,7 +28,7 @@ function listOffences(list: string, idByFolder: ReadonlyMap<string, string>): st
   ];
 }
 
-/** T1 for the Rust sides: a folder has one line in the list, and a page folder of its name. */
+/** T1 for the Rust sides: a file of the folder has one line in the list, and a page folder of its name. */
 function rustListOffences(list: string, folders: readonly string[], pageFolders: ReadonlySet<string>): string[] {
   const lines = (/^features! \{\n([\s\S]*?)^\}/m.exec(list)?.[1] ?? '').split('\n').map((line) => /^ {4}(\w+);$/.exec(line)?.[1] ?? line).filter((line) => line !== '');
   return [
@@ -54,7 +54,8 @@ describe('the list of features', () => {
   });
 
   it('names the Rust side of a feature once, and none of no feature', () => {
-    const folders = readdirSync(join(ROOT, RUST), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => name);
+    // A feature that is a crate has its file here and no folder.
+    const folders = readdirSync(join(ROOT, RUST)).filter((name) => /^\w+\.rs$/.test(name) && !name.endsWith('_tests.rs')).map((name) => name.slice(0, -'.rs'.length));
     expect(rustListOffences(readFileSync(join(ROOT, RUST_LIST), 'utf8'), folders, new Set(featureFolders().keys()))).toEqual([]);
     const written = [...featureFolders().keys()].filter((folder) => existsSync(join(ROOT, FEATURES, folder, 'contract.ts')));
     expect(written.filter((folder) => !folders.includes(folder.replaceAll('-', '_'))), 'its Rust side is gone: delete its contract.ts').toEqual([]);
@@ -102,7 +103,7 @@ function named(folder: string, id: string): Named {
 function namedOutside(texts: ReadonlyMap<string, string>, { folder, id, hasShell, operations }: Named): string[] {
   const snake = folder.replaceAll('-', '_');
   const names = new RegExp([`\\bfeatures/(?:${folder}|${snake})\\b(?!-)`, `\\bfeatures::${snake}\\b`, `\\batlas\\.feature\\.${id}\\b`, ...operations.map((name) => `(['"\`])${name}\\b`)].join('|'));
-  const own = [`${FEATURES}/${folder}/`, `${RUST}/${snake}/`, `${RUST}/${snake}.rs`];
+  const own = [`${FEATURES}/${folder}/`, `${RUST}/${snake}/`, `${RUST}/${snake}.rs`, `src-tauri/crates/${folder}/`, `tests/e2e/${folder}/`];
   const files = [...texts].filter(([file, text]) => ![...own, ...MAY_NAME_A_FEATURE].some((place) => file.startsWith(place)) && names.test(text));
   const isScreen = ([file, text]: [string, string]) => /^src\/(?:views|widgets)\//.test(file) && text.includes('<FeaturePart') && !names.test(text.replace(new RegExp(`from (['"])@/features/${folder}\\1`), ''));
   return (!hasShell && files.length === 1 && isScreen(files[0]!) ? [] : files).map(([file]) => file);
@@ -128,7 +129,9 @@ describe('a feature that can leave whole', () => {
       expect(namedOutside(new Map([[DESK, text]]), lamp), text).toEqual([DESK]);
     }
     expect(namedOutside(new Map([[DESK, "'@/features/planted-lamp-shade' atlas.feature.plantedLampShade.on 'lamp_flashes'"]]), lamp)).toEqual([]);
-    expect(namedOutside(new Map([[`${FEATURES}/planted-lamp/ui/Lamp.tsx`, "'atlas.feature.plantedLamp.on'"]]), lamp)).toEqual([]);
+    for (const own of [`${FEATURES}/planted-lamp/ui/Lamp.tsx`, 'src-tauri/crates/planted-lamp/src/operations/lamp_flash.rs', 'tests/e2e/planted-lamp/lamp.spec.ts']) {
+      expect(namedOutside(new Map([[own, "'atlas.feature.plantedLamp.on'"]]), lamp)).toEqual([]);
+    }
   });
 
   it('is drawn by one screen, in a part that holds what it throws, and by none when it has a shell', () => {

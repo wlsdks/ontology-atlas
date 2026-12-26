@@ -88,6 +88,16 @@ describe('the scaffold', () => {
     assert.deepEqual(made.generated, ['src/shared/contract/work-status.ts']);
   });
 
+  it('writes the types of a feature whose Rust is a crate of its name with the features', () => {
+    const { root } = planted();
+    writeFileSync(path.join(root, 'src-tauri/src/features/desk_care.rs'), 'pub(super) use ::desk_care::operations;\n');
+    writeFileSync(path.join(root, 'src-tauri/crates/desk-care/src/operations.rs'), 'use super::reads::Reads;\n\nact_door::operations! {\n    pub register for Reads;\n    query desk_rows::DeskRows;\n}\n');
+    const made = plan({ ...ASK, domain: 'desk-care' }, root);
+    assert.equal(made.crate, 'desk-care');
+    assert.deepEqual(made.cargo, ['test', '-p', 'ontology-atlas', '--lib', 'features::generated_types_tests']);
+    assert.deepEqual(made.generated, ['src/features/desk-care/contract.ts']);
+  });
+
   it('holds two tests that fail until they are written, by the rule', () => {
     const stubs = plan(ASK, planted().root).creates[1];
     assert.equal(stubs.path, 'src-tauri/src/shelf_facts/operations/shelf_notes_tests.rs');

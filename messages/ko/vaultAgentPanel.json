@@ -103,7 +103,8 @@
     "callFailed": "더 이상 적용을 기다리지 않아요. 에이전트에게 다시 요청해 주세요.",
     "unconfirmed": "{count, plural, other {변경 #개는 써졌는지 알 수 없어요.}}",
     "rowNotWritten": "써지지 않음",
-    "rowUnconfirmed": "써졌는지 모름"
+    "rowUnconfirmed": "써졌는지 모름",
+    "codeFolderNotAllowed": "연결된 코드 폴더를 읽으려면 이 앱에 접근 권한을 허용해야 해요."
   },
   "construction": {
     "action": "코드에서 만들기",

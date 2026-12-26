@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -116,9 +117,10 @@ test('the installed crates run only in a job that installs the JavaScript depend
 
 test('the Linux job checks, lints and tests each crate cut from the app beside it', () => {
   const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
-  const lines = workflow.split('\n').filter((line) => /\bcargo (?:check|clippy|nextest run) .*-p ontology-atlas\b/.test(line));
+  const lines = workflow.split('\n').filter((line) => /\bcargo (?:check|clippy|nextest run) .*rust-test-crates\.mjs --set=app\)/.test(line));
   assert.equal(lines.length, 3, 'the check, the lint and the Linux-only tests of the app');
+  const named = execFileSync(process.execPath, ['scripts/ci/rust-test-crates.mjs', '--set=app'], { encoding: 'utf8', env: { ...process.env, RUST_CRATES: undefined } });
   const areas = areaCrates(process.cwd());
   assert.ok(areas.length > 0);
-  for (const line of lines) assert.deepEqual(areas.filter((name) => !line.includes(` -p ${name} `)), [], `name these in: ${line.trim()}`);
+  assert.equal(named.trim(), ['ontology-atlas', ...areas].map((name) => `-p ${name}`).join(' '));
 });

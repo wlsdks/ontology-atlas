@@ -5,7 +5,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { LeftCommands } from '../../LeftCommands';
 import { BUILD_STEPS, type TurnActivity, type TurnWrites } from '../../turn-activity';
-import type { ChatT, GrayT, SessionState } from '../chat-panel-props';
+import type { ChatT, SessionState } from '../chat-panel-props';
 
 export function SeatedDetailDisclosure({ t, detail }: { t: ChatT; detail: string }) {
   return (
@@ -68,9 +68,8 @@ function writtenLine(t: ChatT, { concepts, relations }: TurnWrites): string | nu
  * How far a turn with countable progress has come, and what it has written so far. A first map's
  * step outranks the plan the agent reports; a turn with neither draws nothing.
  */
-export function TurnProgressLine({ t, tGray, activity, plan }: {
+export function TurnProgressLine({ t, activity, plan }: {
   t: ChatT;
-  tGray: GrayT;
   activity: Pick<TurnActivity, 'buildStep' | 'written'> | null;
   plan: SessionState['reportedPlan'];
 }) {
@@ -90,8 +89,8 @@ export function TurnProgressLine({ t, tGray, activity, plan }: {
       ) : plan ? (
         // The sentence ends with what the count does not mean, so it wraps rather than losing that.
         <span className="min-w-0">
-          {tGray('continuation.reportedTasks', { done: plan.done, total: plan.total })}
-          {plan.replanned ? ` ${tGray('continuation.replanned', { total: plan.total })}` : ''}
+          {t('reportedPlan.tasks', { done: plan.done, total: plan.total })}
+          {plan.replanned ? ` ${t('reportedPlan.replanned', { total: plan.total })}` : ''}
         </span>
       ) : null}
       {wrote ? <span className="ml-auto shrink-0 tabular-nums text-[color:var(--color-text-tertiary)]">{wrote}</span> : null}

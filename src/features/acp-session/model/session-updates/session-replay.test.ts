@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AcpEvent } from '../conversation/acp-events';
-import { withRequestLine } from '../conversation/request-line';
+import { withRequestLine } from '@/shared/lib/agent-request/request-line';
 import { CLAUDE_HISTORY, CODEX_HISTORY } from '@/tests/fixtures/acp-session-load';
 import { createSessionReplay, isToldUpdate } from './session-replay';
 

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleHelp, FolderPlus } from "lucide-react";
+import { commandKey } from "@/shared/lib/keyboard/command-key";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useScreenEscape } from "@/shared/lib/overlays/escape-layers";
 import { Link } from '@/shared/ui/routing/link';
@@ -28,9 +29,6 @@ import { DoorStage, type DoorPreview } from "./DoorStage";
 import { RecentSlotPlaceholder } from "./RecentSlotPlaceholder";
 import { StartedWorksLine } from "./StartedWorksLine";
 
-const subscribeNever = () => () => {};
-const readApplePlatform = () => /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
-const readApplePlatformOnServer = () => true;
 
 /** Below the folder records, past a divider: the actions are not records, so they do not wear a record's row. */
 const DOOR_ACTIONS = "mt-2 grid justify-items-start gap-3 border-t border-[color:var(--color-divider)] pt-3";
@@ -55,7 +53,6 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
   const failureSentence = useFailureSentence();
   const flow = useNewFolder();
   const { clearFailure } = flow;
-  const applePlatform = useSyncExternalStore(subscribeNever, readApplePlatform, readApplePlatformOnServer);
 
   const opening = vault.status === "opening" || vault.status === "loading";
   const busy = opening || flow.busy;
@@ -197,7 +194,7 @@ export function FirstRunPage({ onOpenExample }: { onOpenExample?: LocalVaultActi
     </p>
   ) : null;
 
-  const openKey = <DoorKey>{applePlatform ? "⌘O" : "Ctrl O"}</DoorKey>;
+  const openKey = <DoorKey>{commandKey()}O</DoorKey>;
   const browseLabel = opening && !flow.scaffolding ? t("busy") : tSwitch("choose.openAction");
   const merged = (
     <Link

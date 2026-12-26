@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { readReviewTime } from '@/entities/vault-session';
+import { reviewMoment } from '@/entities/vault-session/model/review-mark/review-time';
+
 import type { MapEvidence } from './use-map-evidence-states';
-import { afterReviews, readReviewTime, reviewMoment, standingReviews } from './reviewed-evidence';
+import { afterReviews, standingReviews } from './reviewed-evidence';
 
 const NOON = '2026-12-10T12:00:00+09:00';
 /** Three days after: no review below is of the future. */

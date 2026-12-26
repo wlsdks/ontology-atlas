@@ -8,15 +8,24 @@ export function FeaturePart({
   id,
   waiting = null,
   failed = () => null,
+  resetKey,
+  onFailed,
   children,
 }: {
   id: string;
   waiting?: ReactNode;
   failed?: (retry: () => void) => ReactNode;
+  /** Another one draws the part anew after a failure. */
+  resetKey?: string;
+  onFailed?: () => void;
   children: ReactNode;
 }) {
   return (
-    <ErrorBoundary onError={(error) => reportWebviewError('render', error, `feature ${id}`)} fallback={({ reset }) => failed(reset)}>
+    <ErrorBoundary
+      resetKey={resetKey}
+      onError={(error) => { reportWebviewError('render', error, `feature ${id}`); onFailed?.(); }}
+      fallback={({ reset }) => failed(reset)}
+    >
       <Suspense fallback={waiting}>{children}</Suspense>
     </ErrorBoundary>
   );

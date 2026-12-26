@@ -14,6 +14,10 @@ use granted_vault::EnforcedScope;
 use shown_changes::test_support::Scratch;
 use test_folder::TestFolder;
 
+fn minutes(count: u64) -> atlas_contract::Budget {
+    atlas_contract::Budget::of(std::time::Duration::from_mins(count))
+}
+
 type Dates = Result<Vec<Option<DatingCommit>>, GitReadError>;
 /// What each `git log` was started for.
 type Walks = Vec<Vec<String>>;
@@ -383,7 +387,7 @@ fn a_link_that_leaves_the_repository_says_nothing_about_the_file_it_leads_to() {
     let commit = scratch.git(&["rev-parse", "HEAD"]);
     let kept = KeptDates::default();
     let answers = || {
-        let batch = code_changes(scratch.work.clone(), &folder.code).unwrap();
+        let batch = code_changes(scratch.work.clone(), &folder.code, minutes(2)).unwrap();
         let listed: Vec<Facts> = batch
             .into_iter()
             .map(|row| facts(&PathChange::from(row)))

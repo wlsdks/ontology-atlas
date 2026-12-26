@@ -4,6 +4,8 @@ import type { ObservedRunsStore } from '@/shared/lib/agent-runs/observed-runs';
 import type { OnOffPreference } from '@/shared/lib/preferences/preference-storage/on-off-preference';
 import type { SettingsCatalogEntry, SettingsSectionId } from '@/shared/lib/settings/settings-entry';
 
+import type { MapPart } from './map-seat';
+
 /** What Settings finds a feature's row by. Its id and words start with the feature's, so no two features share one. */
 interface FeatureRow<Id extends string> extends Pick<SettingsCatalogEntry, 'available'> {
   readonly id: `${Id}.${string}`;
@@ -32,6 +34,7 @@ export interface Feature<Id extends string> {
    * imports it from `shared/lib`, as the notices do `chatWaits`, and its owner writes there.
    */
   readonly shell?: ComponentType<{ runs: ObservedRunsStore }>;
+  readonly map?: MapPart<Id>;
   /** Rows at the end of one settings section, drawn by Settings, or by a `group` that draws each under its id. */
   readonly settings?: { readonly section: SettingsSectionId } & (
     | { readonly rows: readonly OnOffRow<Id>[]; readonly group?: undefined }

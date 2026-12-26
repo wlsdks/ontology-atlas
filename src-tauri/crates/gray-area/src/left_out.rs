@@ -4,9 +4,10 @@
 
 use super::rpc::InputNamespace;
 use super::scope::{collect_markdown, note_text};
+use super::stop::GrayAreaStop as Stop;
+use atlas_contract::wire;
 use granted_vault::GrantedVault;
 use ontology_graph::{IdentityFault, compile};
-use serde::Serialize;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
@@ -14,10 +15,38 @@ use std::path::{Path, PathBuf};
 use vault_document::{DocumentCache, LoadedDocument, LoadedVault};
 
 /// One document left out, and the first fault it was left out for.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(super) struct LeftOut {
-    pub slug: String,
-    pub reason: &'static str,
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LeftOut {
+    pub(crate) slug: String,
+    pub(crate) reason: LeftOutFor,
+}
+
+/// The fault the ontology's reader names.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LeftOutFor {
+    MissingUid,
+    InvalidUid,
+    DuplicateUid,
+    InvalidMergedUids,
+    InvalidMergedUid,
+    DuplicateMergedUid,
+    PrimaryMergedUidCollision,
+}
+
+impl LeftOutFor {
+    fn of(fault: &IdentityFault) -> Self {
+        match fault {
+            IdentityFault::MissingUid { .. } => Self::MissingUid,
+            IdentityFault::InvalidUid { .. } => Self::InvalidUid,
+            IdentityFault::DuplicateUid { .. } => Self::DuplicateUid,
+            IdentityFault::InvalidMergedUids { .. } => Self::InvalidMergedUids,
+            IdentityFault::InvalidMergedUid { .. } => Self::InvalidMergedUid,
+            IdentityFault::DuplicateMergedUid { .. } => Self::DuplicateMergedUid,
+            IdentityFault::PrimaryMergedUidCollision { .. } => Self::PrimaryMergedUidCollision,
+        }
+    }
 }
 
 /// The folder the reader is started on: the vault itself, or the copy without what was left out.
@@ -29,7 +58,7 @@ pub(super) struct CheckedVault<'a> {
 }
 
 impl<'a> CheckedVault<'a> {
-    pub(super) fn of(vault: &'a GrantedVault) -> Result<Self, String> {
+    pub(super) fn of(vault: &'a GrantedVault) -> Result<Self, Stop> {
         let (documents, left_out) = without_identity(vault)?;
         let copy = if left_out.is_empty() {
             None
@@ -62,22 +91,24 @@ impl<'a> CheckedVault<'a> {
 
 /// The documents to check, and every one the compile would refuse the folder for, by slug. Leaving one out can only bring
 /// up a fault it hid, so the rest is judged again until none is left; each round drops a document.
-fn without_identity(vault: &GrantedVault) -> Result<(Vec<LoadedDocument>, Vec<LeftOut>), String> {
-    let root = vault.open().map_err(|_| "vault_unavailable")?;
+fn without_identity(vault: &GrantedVault) -> Result<(Vec<LoadedDocument>, Vec<LeftOut>), Stop> {
+    let root = vault.open().map_err(|_| Stop::VaultUnavailable)?;
     let loaded =
-        LoadedVault::load(&root, &DocumentCache::new()).map_err(|_| "vault_unavailable")?;
+        LoadedVault::load(&root, &DocumentCache::new()).map_err(|_| Stop::VaultUnavailable)?;
     let mut documents = loaded.documents().to_vec();
-    let mut left_out: BTreeMap<String, &'static str> = BTreeMap::new();
+    let mut left_out: BTreeMap<String, LeftOutFor> = BTreeMap::new();
     while let Err(error) = compile(&documents) {
         for fault in error.faults() {
             for slug in in_fault(fault) {
-                left_out.entry(slug.clone()).or_insert_with(|| fault.code());
+                left_out
+                    .entry(slug.clone())
+                    .or_insert_with(|| LeftOutFor::of(fault));
             }
         }
         let before = documents.len();
         documents.retain(|document| !left_out.contains_key(document.slug()));
         if documents.len() == before {
-            return Err("reader_refused".into());
+            return Err(Stop::ReaderRefused);
         }
     }
     let left_out = left_out
@@ -106,7 +137,7 @@ fn in_fault(fault: &IdentityFault) -> &[String] {
 struct ReadableCopy(InputNamespace);
 
 impl ReadableCopy {
-    fn without(vault: &GrantedVault, left_out: &[LeftOut]) -> Result<Self, String> {
+    fn without(vault: &GrantedVault, left_out: &[LeftOut]) -> Result<Self, Stop> {
         let copy = Self(InputNamespace::new()?);
         let mut files = Vec::new();
         collect_markdown(vault, vault, 0, &mut files)?;
@@ -122,19 +153,19 @@ impl ReadableCopy {
         Ok(copy)
     }
 
-    fn put(&self, file: &PathBuf, text: &str) -> Result<(), String> {
+    fn put(&self, file: &PathBuf, text: &str) -> Result<(), Stop> {
         let at = self.0.path.join(file);
         if let Some(folder) = at.parent() {
-            fs::create_dir_all(folder).map_err(|_| "reader_unavailable")?;
+            fs::create_dir_all(folder).map_err(|_| Stop::ReaderUnavailable)?;
         }
         let mut copied = fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(at)
-            .map_err(|_| "reader_unavailable")?;
+            .map_err(|_| Stop::ReaderUnavailable)?;
         copied
             .write_all(text.as_bytes())
-            .map_err(|_| "reader_unavailable".into())
+            .map_err(|_| Stop::ReaderUnavailable)
     }
 }
 
