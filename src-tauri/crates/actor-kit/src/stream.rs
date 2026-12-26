@@ -33,6 +33,13 @@ pub struct Attachment {
     window: Mutex<Window>,
 }
 
+/// A reader in this process, who gets the present itself: nothing is written for them.
+pub struct Follower<S: Stream> {
+    owner: Arc<Owned<S>>,
+    changed: watch::Receiver<()>,
+    told: Option<Position>,
+}
+
 /// The place of an item in its stream, or of a snapshot: the last item it holds. The first item is 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct Position(u64);
@@ -136,6 +143,34 @@ impl<S: Stream> StreamOwner<S> {
             window: Mutex::default(),
         };
         Attached(attachment, PhantomData)
+    }
+
+    pub fn follow(&self) -> Follower<S> {
+        Follower {
+            owner: Arc::<Owned<S>>::clone(&self.0),
+            changed: self.0.changed.subscribe(),
+            told: None,
+        }
+    }
+}
+
+impl<S: Stream> Follower<S> {
+    /// The present, once it is another than the one told last. `None` once the stream has ended.
+    pub async fn next(&mut self) -> Option<Arc<S::Snapshot>> {
+        loop {
+            {
+                let told = self.owner.told.lock().ok()?;
+                let newest = told.log.newest();
+                if self.told != Some(newest) {
+                    self.told = Some(newest);
+                    return Some(Arc::clone(&told.present));
+                }
+                if told.life == Life::Ended {
+                    return None;
+                }
+            }
+            self.changed.changed().await.ok()?;
+        }
     }
 }
 

@@ -132,6 +132,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const t = useTranslations('harness');
   const connect = useTranslations('codeFolder');
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
+  const [isStatusAway, setStatusAway] = useState(false);
   /* The page keeps the last pick: the read it starts unmounts the stage that made it. */
   const [grantPick, setGrantPick] = useState<string | null>(null);
   /* A lens held across the tabs and dropped on leaving Harness; not part of the address. */
@@ -308,7 +310,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
   const chip =
     door || tools.length < 2 || section === null ? null : (
       <span data-testid="harness-tool-chip" className="inline-flex items-center gap-1 text-label text-[color:var(--color-text-tertiary)]">
-        <span aria-hidden>
+        <span aria-hidden className="@max-[40rem]/page:hidden">
           {t('chip.label')}
         </span>
         <Select
@@ -348,6 +350,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
         <HarnessSectionView
           tab={tab}
           scrollScope={vaultRoot}
+          listSeat={listSeat}
           model={model}
           report={reportState.report}
           filter={filter}
@@ -445,6 +448,8 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
       <PageHeaderBar
         frame="harness"
         title={t('title')}
+        list={!door ? <span ref={setListSeat} className="contents" /> : null}
+        onMetaAway={setStatusAway}
         meta={barStatus ? <ImproveStatusStrip state={barStatus} inBar /> : null}
         tabsTestId="harness-views"
         tabs={switcher}
@@ -508,9 +513,10 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           {door ? (
             doorBody
           ) : view === 'conflicts' ? (
-            <HarnessConflictsView key={improveRoot} repoRoot={improveRoot} conflicts={conflicts} />
+            <HarnessConflictsView listSeat={listSeat} key={improveRoot} repoRoot={improveRoot} conflicts={conflicts} />
           ) : view === 'experiments' ? (
             <HarnessExperimentsView
+              listSeat={listSeat}
               vaultRoot={vaultRoot}
               experiments={experiments}
               subject={search.subject}
@@ -523,7 +529,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
               onRetry={rereadHarness}
             />
           ) : section === null && improveRoot !== null ? (
-            <HarnessImproveView key={improveRoot} repoRoot={improveRoot} improve={improve} onNoticeRendered={reportNotice} onReadAgain={rereadHarness} another={another} />
+            <HarnessImproveView listSeat={listSeat} isStatusAway={isStatusAway} key={improveRoot} repoRoot={improveRoot} improve={improve} onNoticeRendered={reportNotice} onReadAgain={rereadHarness} another={another} />
           ) : section !== null && reportState.status === 'ready' ? (
             sectionBody(section)
           ) : section !== null ? (

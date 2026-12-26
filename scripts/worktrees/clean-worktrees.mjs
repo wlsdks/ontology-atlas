@@ -42,7 +42,7 @@ export async function cleanWorktrees(argv, { cwd = process.cwd(), io = console, 
   }
   const apply = argv.includes('--apply');
   const before = freeGigabytes(main);
-  git.try('fetch', '--quiet', 'origin', 'main');
+  git.try('fetch', '--quiet', '--no-write-fetch-head', 'origin', 'main');
 
   const rows = finishedWork(git, { now, places });
   const removals = rows.filter((row) => row.path && row.remove).map((row) => (row.remove === 'worktree'

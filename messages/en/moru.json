@@ -1,7 +1,6 @@
 {
   "name": "Moru",
   "label": "Chat",
-  "runs": "Moru runs on the Claude Code installed on this computer. What it reads goes to the provider your Claude Code uses; Atlas's log does not cover it.",
   "hide": "Hide",
   "openTalk": "Open the chat",
   "firstHide": "Moru stays here. Click him to open the chat again.",
@@ -47,7 +46,7 @@
     "moving": "Arrow keys move him, Shift moves him farther. Enter puts him down, Escape takes him back."
   },
   "off": {
-    "said": "Moru is off the screen. His face in the toolbar opens the chat.",
+    "said": "Moru is off the screen. His face, where he stood, opens the chat.",
     "back": "Bring Moru back"
   },
   "ask": {

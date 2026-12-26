@@ -10,6 +10,7 @@ import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
 
 import type { Monitor } from '../../model/monitor-view';
+import { useOpenArrivingTask } from '../../model/use-arriving-session';
 import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageContinues } from '../../model/work/work-desk';
 import { rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
@@ -62,7 +63,7 @@ export interface UnusableFolder {
 }
 
 /** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. */
-export default function WorkScreen({ monitor, notice, chooseRepository, onChooseFolder, unusable }: { monitor: Monitor; notice: ReactNode; chooseRepository: ReactNode; onChooseFolder: () => void; unusable?: UnusableFolder }) {
+export default function WorkScreen({ monitor, notice, chooseRepository, onChooseFolder, unusable, isWhereArrived }: { monitor: Monitor; notice: ReactNode; chooseRepository: ReactNode; onChooseFolder: () => void; unusable?: UnusableFolder; /** The repository on show is the one to look in for what was pressed in the menu bar. */ isWhereArrived: boolean }) {
   const t = useTranslations('workStatus.startWork');
   const placeWords = usePlaceWords();
   const desk = workDesk;
@@ -142,16 +143,24 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const select = (session: ListRow | null) => {
     if ((session?.key ?? null) !== (selected?.key ?? null)) go.select(session?.key ?? null);
   };
-  const open = (row: WorkRow) => {
-    if (row.kind === 'session') return select(row.session);
+  const show = (row: Extract<WorkRow, { kind: 'task' }>) => {
     followed.current = row.session?.key ?? null;
     desk.openTask(row.key);
     // Only Monitor's own sessions have a place in the address.
     select(monitor.sessions.some(({ key }) => key === row.session?.key) ? row.session : null);
+  };
+  const open = (row: WorkRow) => {
+    if (row.kind === 'session') return select(row.session);
+    show(row);
     const agent = agentTerminalOf(row.task);
     if (agent) desk.terminal(agent.id).focus();
     file.chose(agent?.id ?? null);
   };
+
+  useOpenArrivingTask(isWhereArrived, state.isPlaced ? state.tasks : null, (id) => {
+    const row = work.rows.find(({ key }) => key === id);
+    if (row?.kind === 'task') show(row);
+  });
 
   const freeGb = useLowDisk(monitor.root, monitor.visible && unusable === undefined);
   const diskShort = (at: 'foot' | 'bar') => (freeGb === null ? null : <DiskShortLine freeGb={freeGb} at={at} onOpen={() => go.openTab('resources')} />);

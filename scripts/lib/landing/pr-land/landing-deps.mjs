@@ -15,8 +15,9 @@ export function createGit(cwd) {
   const git = makeGit(cwd);
   const lines = (text) => text.split('\n').filter(Boolean);
   return {
-    fetch: (refs) => git.try('fetch', '--quiet', 'origin', ...refs).status === 0,
-    prune: () => git.try('fetch', '--quiet', '--prune', 'origin').status === 0,
+    // `FETCH_HEAD` belongs to the person's own `git pull`, which would merge these branches too.
+    fetch: (refs) => git.try('fetch', '--quiet', '--no-write-fetch-head', 'origin', ...refs).status === 0,
+    prune: () => git.try('fetch', '--quiet', '--no-write-fetch-head', '--prune', 'origin').status === 0,
     revParse: (ref) => {
       const result = git.try('rev-parse', '--verify', '--quiet', `${ref}^{commit}`);
       return result.status === 0 ? result.stdout : null;

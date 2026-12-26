@@ -14,6 +14,7 @@ import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-displa
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { useClaimShellKey } from '@/shared/lib/keyboard/shell-key-claims';
+import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
@@ -103,7 +104,12 @@ function DocsVaultContent({
   const { setOpen: setAdvancedOpen } = useAdvancedMenu();
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [sourceTreeOpen, setSourceTreeOpen] = useState(false);
-  const [docListCollapsed, setDocListCollapsedState] = useState(readStoredListCollapsed);
+  const [isListPutAway, setListPutAway] = useState(readStoredListCollapsed);
+  // A narrow page starts with its list closed and forgets a press there, so the wide page's own choice stands.
+  const folds = usePageFolds();
+  const [isListOpenedInFold, setListOpenedInFold] = useState(false);
+  if (!folds && isListOpenedInFold) setListOpenedInFold(false);
+  const docListCollapsed = folds ? !isListOpenedInFold : isListPutAway;
   const [docListToggled, setDocListToggled] = useState(false);
   const [treeToolsHost, setTreeToolsHost] = useState<HTMLDivElement | null>(null);
   const docListPresence = usePanelPresence(!docListCollapsed);
@@ -112,12 +118,16 @@ function DocsVaultContent({
   const listCollapsedStored = src.stored;
   const toggleDocListCollapsed = useCallback(() => {
     setDocListToggled(true);
-    setDocListCollapsedState((collapsed) => {
+    if (folds) {
+      setListOpenedInFold((opened) => !opened);
+      return;
+    }
+    setListPutAway((collapsed) => {
       const next = !collapsed;
       if (listCollapsedStored) storeListCollapsed(next);
       return next;
     });
-  }, [listCollapsedStored]);
+  }, [folds, listCollapsedStored]);
   const {
     handleTogglePin,
     showDesktopWelcome,
@@ -465,6 +475,7 @@ function DocsVaultContent({
           docListCollapsed={docListCollapsed}
           docListLeaving={docListLeaving}
           docListToggled={docListToggled}
+          isOpenedInFold={isListOpenedInFold}
         >
           {(placement) => (
             <DocsSidebarBody

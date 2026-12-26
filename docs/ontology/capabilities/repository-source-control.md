@@ -13,7 +13,7 @@ created_by: "agent:ontology-atlas-scripts"
 
 Shows every changed file of the whole Git repository around the open folder, and commits the files a person ticked.
 
-A commit takes each file as it was shown or none: a file that changed since then stops it (`src-tauri/crates/git-review/src/repository_commit.rs:L297-L300`), and what else is staged stays staged (`src-tauri/crates/git-review/src/repository_commit.rs:L312-L320`).
+A commit takes each file as it was shown or none: a file that changed since then stops it (`src-tauri/crates/git-review/src/repository_commit.rs:L270-L272`), and what else is staged stays staged (`src-tauri/crates/git-review/src/repository_commit.rs:L284-L299`).
 
 ## Includes
 - Changed files, their lines, and the commit history of the current branch.

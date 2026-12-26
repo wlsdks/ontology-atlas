@@ -1,12 +1,15 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useFormatter, useNow, useTranslations } from 'use-intl';
 
 import type { ConflictsAnswer, HarnessConflicts } from '@/entities/harness-conflicts';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { ConflictPair, HarnessConflictsRead, UntriedPair } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
+import { useFoldedList } from '@/shared/lib/navigation/use-folded-list';
+import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { cn } from '@/shared/lib/cn';
 import { Disclosure, InfoHint, RowButton } from '@/shared/ui';
-import { HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from '@/widgets/harness-setup';
+import { HARNESS_ROWS, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from '@/widgets/harness-setup';
 import { StateDot } from '@/shared/ui/measure';
 
 import { ComparedBranches } from './ComparedBranches';
@@ -81,6 +84,7 @@ function PairList({ pairs, selected, onSelect, labelledBy, t }: { pairs: readonl
               hoverSurface="lift"
               aria-current={active ? 'true' : undefined}
               data-testid="harness-conflicts-pair"
+              data-shows-row=""
               data-pair={pair.id}
               className="items-start justify-between gap-3"
               onClick={() => onSelect(pair.id)}
@@ -125,11 +129,13 @@ function QuietPair({ a, b, files, reason, t }: { a: string; b: string; files: re
  * reading on the wide side: the pairs in the narrow list pane, the selected pair's lines in the
  * docked pane. A failed read keeps the last list under it, named with its time.
  */
-export function HarnessConflictsView({ repoRoot, conflicts }: { repoRoot: string | null; conflicts: HarnessConflicts }) {
+export function HarnessConflictsView({ repoRoot, conflicts, listSeat }: { listSeat: HTMLElement | null; repoRoot: string | null; conflicts: HarnessConflicts }) {
   const t = useTranslations('harnessConflicts');
   const th = useTranslations('harness');
   const format = useFormatter();
   const now = useNow({ updateInterval: MINUTE_MS });
+  // The list stands first: what is open here was chosen by the page, not by the person.
+  const list = useFoldedList(false, HARNESS_ROWS, true);
   const idPrefix = useId();
   const { answer, last, again } = conflicts;
   const reading = useRevealed(answer === null);
@@ -240,8 +246,9 @@ export function HarnessConflictsView({ repoRoot, conflicts }: { repoRoot: string
 
   return (
     <section data-testid="harness-conflicts" data-state={answer.state} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
-      <HarnessPanes columns={selected ? 'reading' : 'single'}>
-        <HarnessListPane className="gap-6" scrollKey={repoRoot && `${repoRoot}:conflicts`}>
+      {listSeat && selected ? createPortal(<PageListButton list={list} controls={`${idPrefix}-list`} name="conflicts" count={live.length + quiet.length} />, listSeat) : null}
+      <HarnessPanes columns={selected ? 'reading' : 'single'} list={list}>
+        <HarnessListPane id={`${idPrefix}-list`} className="gap-6" scrollKey={repoRoot && `${repoRoot}:conflicts`}>
           <div className="flex flex-col gap-4">
             {header}
             {status}

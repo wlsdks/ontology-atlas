@@ -7,6 +7,15 @@
 
 export const RIGHT_DOCK_WIDTH_VAR = '--app-right-dock-width';
 
+/**
+ * The room the shell takes from the right of every page but the map for what stands beside it; the page
+ * then folds by the width it is left (`@max-fold/page`, `usePageFolds`).
+ */
+export const PAGE_RIGHT_ROOM_VAR = '--app-page-right-room';
+
+/** The room a page's title bar keeps free at its end for what the shell stands on it. */
+export const TITLE_BAR_END_ROOM_VAR = '--app-title-bar-end-room';
+
 function rightDockWidth(): number {
   if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
   const raw = window

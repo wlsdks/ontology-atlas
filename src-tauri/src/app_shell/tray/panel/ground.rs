@@ -10,6 +10,7 @@ use objc2_app_kit::{
     NSVisualEffectState, NSVisualEffectView, NSWorkspace,
 };
 use objc2_foundation::{MainThreadMarker, NSEdgeInsets, NSRect, NSSize};
+use objc2_quartz_core::CALayer;
 
 use super::drawing::{self, CORNER, Palette, Wishes};
 use crate::app_shell::system_calls::macos::panel::{PartView, has_glass, is_mac_dark};
@@ -56,12 +57,26 @@ pub(super) fn ground(
         .collect();
     for view in &views {
         view.setFrame(bounds);
-        view.setAutoresizingMask(
-            NSAutoresizingMaskOptions::ViewWidthSizable
-                | NSAutoresizingMaskOptions::ViewHeightSizable,
-        );
+        grows(view);
     }
     views
+}
+
+/// As large as the window, whose corners cut whatever it holds.
+pub(super) fn cuts_corners(view: &NSView) {
+    grows(view);
+    view.setWantsLayer(true);
+    let layer: Option<Retained<CALayer>> = view.layer();
+    if let Some(layer) = layer {
+        layer.setCornerRadius(CORNER);
+        layer.setMasksToBounds(true);
+    }
+}
+
+fn grows(view: &NSView) {
+    view.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+    );
 }
 
 /// Where the older material stands: a square with the panel's corners, stretched in its middle.

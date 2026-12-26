@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useFormatter, useLocale, useNow, useTranslations } from 'use-intl';
 
@@ -13,9 +14,11 @@ import {
   type HarnessImproveWriteError,
 } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useFoldedList } from '@/shared/lib/navigation/use-folded-list';
+import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { cn } from '@/shared/lib/cn';
 import { Button, Disclosure, useToast } from '@/shared/ui';
-import { HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from '@/widgets/harness-setup';
+import { HARNESS_ROWS, HarnessInspector, HarnessListPane, HarnessPanes, InspectorLayout } from '@/widgets/harness-setup';
 import { StateDot, type StateTone } from '@/shared/ui/measure';
 
 import { checkedAgoMs, formatBytes, formatMilliseconds, formatShare, nextCheckHours, repositoryName } from '../../lib/improve-format';
@@ -149,11 +152,17 @@ function resolveSelection(board: Board, chosen: BoardKey | null): BoardKey | nul
 }
 
 function ImproveBody({
+  listSeat,
+  isStatusAway,
   repoRoot,
   state,
   improve,
   onNoticeRendered,
 }: {
+  /** In the title bar: where the press that brings the list stands on a narrow page. */
+  listSeat: HTMLElement | null;
+  /** The title bar has no room for what the last check read, so the list says it. */
+  isStatusAway: boolean;
   repoRoot: string;
   state: HarnessImproveState;
   improve: HarnessImprove;
@@ -169,6 +178,9 @@ function ImproveBody({
   const [undone, setUndone] = useState<{ file: string; noteEdited: boolean } | null>(null);
 
   const column = useRef<HTMLDivElement>(null);
+  // The list stands first: what is open here was chosen by the page, not by the person.
+  const list = useFoldedList(false, HARNESS_ROWS, true);
+  const listId = useId();
   const weeklyId = useId();
   const holdFocus = useFocusAfterWrite({ column, state, busy });
 
@@ -310,13 +322,17 @@ function ImproveBody({
       </InspectorLayout>
     );
 
+  const holdsKept = waiting.length === 0 && state.kept.length > 0;
+
   return (
-    <HarnessPanes columns={empty ? 'single' : 'inspector'}>
-      <HarnessListPane ref={column} scrollKey={`${repoRoot}:improve`}>
+    <HarnessPanes columns={empty ? 'single' : 'inspector'} list={list}>
+      {listSeat && !empty ? createPortal(<PageListButton list={list} controls={listId} name={holdsKept ? 'kept' : 'proposals'} count={holdsKept ? state.kept.length : waiting.length} />, listSeat) : null}
+      <HarnessListPane id={listId} ref={column} scrollKey={`${repoRoot}:improve`}>
         <div className="flex flex-col gap-1">
           <Title t={t}>{title}</Title>
           {lead ? <p className={PROSE}>{lead}</p> : null}
         </div>
+        {isStatusAway ? <StatusStrip state={state} t={t} /> : null}
         {undone ? (
           <div role="status" data-testid="harness-improve-undone-line" className="flex flex-col gap-1 text-body text-[color:var(--color-text-secondary)]">
             <p>{t('kept.undone', { file: undone.file })}</p>
@@ -377,12 +393,18 @@ function ImproveBody({
  * painted its four facts, which lets the first check start.
  */
 export function HarnessImproveView({
+  listSeat,
+  isStatusAway,
   repoRoot,
   improve,
   onNoticeRendered = null,
   onReadAgain,
   another,
 }: {
+  /** In the title bar: where the press that brings the list stands on a narrow page. */
+  listSeat: HTMLElement | null;
+  /** The title bar has no room for what the last check read, so the list says it. */
+  isStatusAway: boolean;
   repoRoot: string;
   improve: HarnessImprove;
   onNoticeRendered?: (() => void) | null;
@@ -415,7 +437,7 @@ export function HarnessImproveView({
           </HarnessListPane>
         </HarnessPanes>
       ) : load.status === 'ready' ? (
-        <ImproveBody repoRoot={repoRoot} state={load.state} improve={improve} onNoticeRendered={onNoticeRendered} />
+        <ImproveBody listSeat={listSeat} isStatusAway={isStatusAway} repoRoot={repoRoot} state={load.state} improve={improve} onNoticeRendered={onNoticeRendered} />
       ) : null}
     </div>
   );

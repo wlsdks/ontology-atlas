@@ -1,13 +1,14 @@
 import { useRef, type ComponentPropsWithRef, type HTMLAttributes, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import type { FoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 
 /**
  * A Harness tab's body: a list pane and an inspector docked to the right edge, both the full height
  * under the toolbar, each scrolling on its own, so neither ends where its content happens to end.
- * The app's window is never narrower than 1040px, so there is no stacked layout.
+ * On a page narrower than the fold line one of the two stands, as its `list` says.
  */
 const PANES =
   'min-h-0 flex-1 flex-col grid grid-rows-[minmax(0,1fr)] gap-0' as const;
@@ -21,6 +22,14 @@ const COLUMNS = {
   reading: 'grid-cols-[var(--harness-inspector-w)_minmax(0,1fr)]',
 } as const;
 
+/** What brings the inspector on a narrow page: a row, or a press of the list that leads to one. */
+export const HARNESS_ROWS = '[data-harness-pane=list] :is([data-option-key], [data-shows-row])';
+
+const FOLDS = {
+  list: '@max-fold/page:grid-cols-1 @max-fold/page:[&>[data-harness-pane=inspector]]:hidden',
+  inspector: '@max-fold/page:grid-cols-1 @max-fold/page:[&>[data-harness-pane=list]]:hidden @max-fold/page:[&>[data-harness-pane=inspector]]:border-l-0',
+} as const;
+
 /**
  * The list pane's own inset once it scrolls at the window's edge: the left is the title bar's gutter
  * (`HARNESS_GUTTER_X` at `md`), so the body's first line starts under the folder name.
@@ -30,7 +39,7 @@ const COLUMNS = {
    hidden words, which are absolutely placed, inside the pane that scrolls: without it they stretch
    the tab panel, and whatever brings a row into view scrolls the inspector's head off the window. */
 const LIST_PANE =
-  'relative flex min-w-0 flex-col gap-5 *:shrink-0 min-h-0 overflow-y-auto pt-6 pr-8 pb-[var(--page-bottom-breath)] pl-[max(2.5rem,calc((100cqw_-_var(--page-max))/2_+_2.5rem))]' as const;
+  'relative flex min-w-0 flex-col gap-5 *:shrink-0 min-h-0 overflow-y-auto pt-6 pr-8 @max-fold/page:pr-10 pb-[var(--page-bottom-breath)] pl-[max(2.5rem,calc((100cqw_-_var(--page-max))/2_+_2.5rem))]' as const;
 
 /** Under 1040 a card after the list; from 1040 a pane docked edge to edge, ruled off from the list. */
 const INSPECTOR =
@@ -47,12 +56,13 @@ export const HARNESS_PANES_HOST =
 
 export function HarnessPanes({
   columns = 'inspector',
+  list,
   className,
   children,
   ...rest
-}: { columns?: keyof typeof COLUMNS; children: ReactNode } & HTMLAttributes<HTMLDivElement>) {
+}: { columns?: keyof typeof COLUMNS; /** Which of the two a narrow page shows; without it they never fold. */ list?: FoldedList; children: ReactNode } & HTMLAttributes<HTMLDivElement>) {
   return (
-    <div data-harness-panes={columns} className={cn(PANES, COLUMNS[columns], className)} {...rest}>
+    <div data-harness-panes={columns} className={cn(PANES, COLUMNS[columns], list && columns !== 'single' && FOLDS[list.isShown ? 'list' : 'inspector'], className)} onClickCapture={list?.onClickCapture} {...rest}>
       {children}
     </div>
   );
