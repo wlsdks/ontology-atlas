@@ -64,8 +64,9 @@ project, the task, its folder, the whole command and the agent's own note. Under
 and **Deny**.
 
 - **All of it or nothing.** Both buttons stand only under the whole command, in at most 12 lines as drawn. A
-  hook at the end of a line says that a word goes on in the next. Hidden and reversing characters are written
-  as their numbers, such as `\u{202e}`. A line under the command says so where it starts outside the task's folder,
+  hook at the end of a line says that a word goes on in the next, which then stands further in. Hidden and
+  reversing characters, spaces other than the plain one and piled-up marks are written as their numbers, such as
+  `\u{202e}`. A line under the command says so where it starts outside the task's folder,
   runs outside the sandbox or runs in the background.
 - **What keeps Open.** A longer command, one given a setting Atlas does not know, one with a letter that reads
   from right to left, and every other request: a change to a file, a tool, a plan or a choice. The row says
@@ -150,6 +151,10 @@ Atlas opens in the menu bar with no window, so a session that waits shows before
 - Chats inside Atlas, Codex and other agents are not counted.
 - Only a command of a task started in Atlas is answered here. A chat in Atlas, a session started elsewhere
   and everything you would type stay where they are.
-- A task whose terminal cannot be matched to a session of the lists stands twice: as its card, and as a row.
+- A task whose terminal cannot be matched to one session of the lists stands twice: as its card, and as a row. So
+  it is with two Claude Codes in one terminal, where nothing tells which of them asks.
+- A card names the task's folder by its last part alone, and does not say when a command starts in a subfolder of it.
+- Where the screen leaves the panel little height, the head of a tall card, with its task and folder, may be scrolled
+  out of sight as Allow once is pressed.
 - Windows and Linux have no such item, and closing the window quits Atlas there. Quitting has no third answer
   there.
