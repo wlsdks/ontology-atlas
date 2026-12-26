@@ -642,6 +642,34 @@ fn too_long(id: &str) -> Vec<u8> {
 }
 
 #[test]
+fn a_report_is_too_long_by_its_size_however_it_is_read() {
+    for more in [0, 1] {
+        for at_once in [2_048, 2 * coming::LONGEST_REPORT] {
+            let (mut hook, connection) = UnixStream::pair().unwrap();
+            let mut coming = coming::Coming::new(connection).unwrap();
+            let writes = thread::spawn(move || {
+                let report = "a".repeat(coming::LONGEST_REPORT - 1 + more);
+                write!(hook, "judges 1.000000\n{report}\0").unwrap();
+                hook
+            });
+            let mut reading = coming::Reading {
+                room: vec![0; at_once],
+                held: 0,
+            };
+            let what = loop {
+                match coming.read_on(&mut reading) {
+                    coming::Progress::More => thread::yield_now(),
+                    coming::Progress::Whole(what) => break what,
+                }
+            };
+            drop(writes.join().unwrap());
+            let is_seen = matches!(what, coming::Come::Report(_));
+            assert_eq!(is_seen, more == 0, "{more} over, {at_once} at once");
+        }
+    }
+}
+
+#[test]
 fn a_call_whose_report_cannot_be_read_asks_and_says_that_nobody_looked() {
     for report in [unreadable, too_long] {
         let scene = Scene::new(ByName::default());
