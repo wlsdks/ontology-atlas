@@ -24,6 +24,9 @@ turn-door = { path = "../turn-door" }
 
 [dev-dependencies]
 serde_json = "1.0.157"
+tempfile = "3"
+test-acts = { path = "../test-acts" }
+tokio = { version = "1.53.3", features = ["rt-multi-thread"] }
 uuid = { version = "1", features = ["serde"] }
 # The hooks every area crate asks for, so that their tests share one build of the crates below
 # (`source-rules/tests/one_build_of_the_app.rs`).

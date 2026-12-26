@@ -1,10 +1,18 @@
-use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
+use std::time::Duration;
+
+use act_door::{Became, Cleared, EffectOf, LineFollows, OfferOf, Offered, Performs, Record};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
 
-use crate::Desk;
+use hand_rules::wire::AskOf;
+
+use crate::at_work::on_its_way;
 use crate::state::AppId;
+use crate::{Desk, atlas_hand};
+
+/// The person waits for it, and a helper that does not answer is ended.
+const ANSWERS_A_STOP: Duration = Duration::from_secs(2);
 
 pub(crate) struct HandStop;
 
@@ -69,9 +77,25 @@ impl Act for HandStop {
     type Failure = NotAtWork;
 }
 
+impl Desk {
+    /// The helper starts none of the acts it was asked for before. One that went out cannot be called back.
+    fn stop_hand(&self, target: &WorkToStop) -> Became<HandStopped, NotAtWork> {
+        let Some(work) = self.at_work().of(&target.0) else {
+            return Became::NotDone(NotAtWork::Nothing);
+        };
+        let sent = on_its_way(work);
+        atlas_hand::ask(&AskOf::Stop {}, ANSWERS_A_STOP);
+        Became::Done(HandStopped { sent })
+    }
+}
+
 impl Performs<HandStop> for Desk {
     type Target = WorkToStop;
     type Seen = WorkSeen;
+
+    /// It presses in apps that hold real mail and real money, and a stop lets it press nothing more.
+    const ONLY_TAKES_AWAY: Option<EffectOf<HandStop, Self, LineFollows>> =
+        Some(|desk, cleared| desk.stop_hand(cleared.target()));
 
     fn offer(&self, input: HandStopInput, _: &Budget) -> OfferOf<HandStop, Self> {
         let target = WorkToStop(input.conversation.as_str().to_owned());
@@ -90,8 +114,11 @@ impl Performs<HandStop> for Desk {
         seen.recorded()
     }
 
-    /// Nothing is under way yet.
-    fn perform(&self, _: Cleared<'_, WorkToStop, WorkSeen>) -> Became<HandStopped, NotAtWork> {
-        Became::NotDone(NotAtWork::Nothing)
+    fn perform(&self, cleared: Cleared<'_, WorkToStop, WorkSeen>) -> Became<HandStopped, NotAtWork> {
+        self.stop_hand(cleared.target())
     }
 }
+
+#[cfg(test)]
+#[path = "hand_stop_tests.rs"]
+mod tests;

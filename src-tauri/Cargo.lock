@@ -3885,6 +3885,9 @@ dependencies = [
  "hand-rules",
  "machine-calls",
  "serde_json",
+ "tempfile",
+ "test-acts",
+ "tokio",
  "turn-door",
  "uuid",
 ]

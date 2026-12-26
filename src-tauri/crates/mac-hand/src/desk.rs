@@ -22,7 +22,13 @@ struct Held {
 
 impl Default for Desk {
     fn default() -> Self {
-        let (picks, asks, at_work) = (Picks::default(), Asks::default(), AtWork::default());
+        Self::with(AtWork::default())
+    }
+}
+
+impl Desk {
+    pub(crate) fn with(at_work: AtWork) -> Self {
+        let (picks, asks) = (Picks::default(), Asks::default());
         let present = HandStateSnapshot {
             is_offered: IS_OFFERED,
             picks: picks.rows(),
@@ -37,9 +43,7 @@ impl Default for Desk {
             told: StreamOwner::new(present),
         }))
     }
-}
 
-impl Desk {
     pub(crate) fn picks(&self) -> &Picks {
         &self.0.picks
     }
