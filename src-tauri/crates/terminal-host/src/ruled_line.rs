@@ -11,7 +11,7 @@ use std::path::Path;
 use agent_talk::program::{Called, RULED_FOLDER, on_the_path};
 
 use crate::agent_line::{
-    AgentLine, BEFORE, FIRST_MESSAGE, Then, afterwards, line_shell, named_folder,
+    AgentLine, BEFORE, FIRST_MESSAGE, Then, afterwards, line_shell, named_folder, runs_or_ends,
 };
 use crate::agent_marks::AgentMarks;
 use crate::hand_over::SETTINGS;
@@ -47,8 +47,8 @@ pub(crate) fn ruled_line(
     Ok(AgentLine {
         shell: line_shell(account_shell),
         line: format!(
-            r#"{BEFORE}; {RULED_FOLDER}=${{{SETTINGS}%/*}}; unset {SETTINGS}; {names_the_folder}set -- "${FIRST_MESSAGE}"; unset {FIRST_MESSAGE}; atlas_go=0; {is_itself} || atlas_go={WRAPPED}; [ $atlas_go -ne 0 ] || {on_the_path} >/dev/null 2>&1 || atlas_go={NO_PROGRAM}; [ $atlas_go -eq 0 ] && {}; [ $atlas_go -eq 0 ] && {call}{first}; atlas_left=$?; case $atlas_left in ({WRAPPED}|{NO_PROGRAM}) atlas_left=126 ;; esac; [ $atlas_go -eq 0 ] || atlas_left=$atlas_go; {}"#,
-            marks.runs(),
+            r#"{BEFORE}; {RULED_FOLDER}=${{{SETTINGS}%/*}}; unset {SETTINGS}; {names_the_folder}set -- "${FIRST_MESSAGE}"; unset {FIRST_MESSAGE}; atlas_go=0; {is_itself} || atlas_go={WRAPPED}; [ $atlas_go -ne 0 ] || {on_the_path} >/dev/null 2>&1 || atlas_go={NO_PROGRAM}; [ $atlas_go -ne 0 ] || {{ {}; }}; [ $atlas_go -eq 0 ] && {call}{first}; atlas_left=$?; case $atlas_left in ({WRAPPED}|{NO_PROGRAM}) atlas_left=126 ;; esac; [ $atlas_go -eq 0 ] || atlas_left=$atlas_go; {}"#,
+            runs_or_ends(marks),
             afterwards(marks, run.program.name(), Then::TheEnd),
         ),
         variable: (!is_typed_later).then(|| (FIRST_MESSAGE, message.into())),
