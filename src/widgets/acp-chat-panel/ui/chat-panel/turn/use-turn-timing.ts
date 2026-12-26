@@ -45,13 +45,13 @@ export function useTurnClock({ clockPhase, turnId, finished, t }: {
 export function useTurnSilence({
   busy,
   lastTurnUpdateAt,
-  pending,
+  waitsForPerson,
   status,
   limitMs,
 }: {
   busy: boolean;
   lastTurnUpdateAt: SessionState['lastTurnUpdateAt'];
-  pending: SessionState['pending'];
+  waitsForPerson: boolean;
   status: SessionState['status'];
   /** Unset keeps `turnLiveness`'s own limit. */
   limitMs?: number;
@@ -62,7 +62,7 @@ export function useTurnSilence({
     const id = window.setInterval(() => {
       const now = Date.now();
       setSilence(
-        turnLiveness(status, lastTurnUpdateAt, now, pending !== null, limitMs) === 'silent'
+        turnLiveness(status, lastTurnUpdateAt, now, waitsForPerson, limitMs) === 'silent'
           ? {
               basis: lastTurnUpdateAt,
               minutes: Math.max(1, Math.floor((now - lastTurnUpdateAt) / 60_000)),
@@ -71,7 +71,7 @@ export function useTurnSilence({
       );
     }, 5_000);
     return () => window.clearInterval(id);
-  }, [busy, lastTurnUpdateAt, limitMs, pending, status]);
+  }, [busy, lastTurnUpdateAt, limitMs, status, waitsForPerson]);
   const turnSilent = busy && silence !== null && silence.basis === lastTurnUpdateAt;
   const silentMinutes = silence?.minutes ?? 0;
   return { turnSilent, silentMinutes };

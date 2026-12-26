@@ -1,10 +1,11 @@
+import { Fragment, type ReactNode } from 'react';
 import type { Components } from 'react-markdown';
 
 import { cn } from '@/shared/lib/cn';
 import { CHAT_TURN_START_CLASS } from '@/shared/ui/agent-dock/chat-message';
 import { ChatToolRun } from '@/shared/ui/agent-dock/chat-tool-row';
 
-import type { groupEvents, TranscriptToolRow } from '../../group-events';
+import type { groupEvents, TranscriptItem, TranscriptToolRow } from '../../group-events';
 import { readStretches } from '../../read-stretches';
 import { AppliedRunNotice } from '../../transcript/AppliedRunNotice';
 import { ReadsFold } from '../../transcript/ReadsFold';
@@ -34,7 +35,12 @@ interface TranscriptRowsProps {
   foldedAnswerIds: ReadonlySet<string>;
   /** Moves the conversation by what changed above the reader. */
   keepPlace: (changedPx: number) => void;
+  /** What stands under one turn, by the id of the message that began it. */
+  underTurn: (turnId: string) => ReactNode;
 }
+
+/** The message that began a turn, where the item is one. */
+const turnIdOf = (item: TranscriptItem) => (item.kind === 'event' && item.event.kind === 'user' ? item.event.id : null);
 
 export function TranscriptRows({
   items,
@@ -53,8 +59,19 @@ export function TranscriptRows({
   answerFold,
   foldedAnswerIds,
   keepPlace,
+  underTurn,
 }: TranscriptRowsProps) {
-  return items.map((item, index) => {
+  let turnId: string | null = null;
+  return items.flatMap((item, index) => {
+    turnId = turnIdOf(item) ?? turnId;
+    const row = framedRow(item, index);
+    const next = items[index + 1];
+    const under = turnId !== null && (next === undefined || turnIdOf(next) !== null) ? underTurn(turnId) : null;
+    // Beside the row, not around it: what comes under a turn later must not mount its rows again.
+    return under ? [row, <Fragment key={`${turnId}-under`}>{under}</Fragment>] : [row];
+  });
+
+  function framedRow(item: TranscriptRowsProps['items'][number], index: number) {
     const turnThoughts = thoughts.byTurnEnd.get(index);
     const row = itemRow(item, index);
     // A run is framed from the start: gaining its thoughts later must not mount its folds again.
@@ -69,7 +86,7 @@ export function TranscriptRows({
         ) : null}
       </div>
     );
-  });
+  }
 
   function toolRow(row: TranscriptToolRow) {
     return (

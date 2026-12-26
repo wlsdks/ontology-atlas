@@ -66,4 +66,9 @@ describe('agents tab state', () => {
     expect(landsOnConnectors(search)).toBe(true);
     expect(screenPathOf(MCP_CONNECTORS_ADDRESS)).toBe(screenPathOf(DESTINATION_ADDRESS.agents));
   });
+
+  it('keeps the Mac apps tab in the address', () => {
+    expect(namedTabOf({ tab: 'apps' })).toBe('apps');
+    expect(withAgentsTab({ mcp: 'connectors' }, 'apps')).toEqual({ mcp: undefined, install: undefined, tab: 'apps' });
+  });
 });

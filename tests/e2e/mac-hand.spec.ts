@@ -1,0 +1,285 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import type { HandAsk, HandAtWork, HandRecord, HandStateItem, HandStateSnapshot, HandStep, PickRow } from "../../src/features/mac-hand/contract";
+import { fakeOperations, fakeStream } from "./fake-operations";
+import { seedFirstRunSeen } from "./first-run-seed";
+import { installLibraryWorkHarness, type LibraryWorkHarness } from "./library-work-harness";
+import { openWikiPlace } from "./library/wiki-place";
+import { openFolderFromFirstRun } from "./open-folder";
+
+/**
+ * The page side of the hand, over stand-ins for the desk and for the agent's program: no app is looked at or
+ * pressed. What the desk does with an answer is proven in Rust.
+ */
+
+const REMINDERS = { id: "com.apple.reminders", name: "미리 알림" };
+const NOTES = { id: "com.apple.Notes", name: "메모" };
+const MAIL = { id: "com.apple.mail", name: "Mail" };
+/** The harness names every conversation of its agent so. */
+const CONVERSATION = "library-acp-session";
+
+const nowPlus = (ms: number) => new Date(Date.now() + ms).toISOString();
+const picked = (app: typeof NOTES, row: Partial<PickRow> = {}): PickRow => ({ ...app, permission: "allowed", last: null, ...row });
+const asks = (more: Partial<HandAsk> = {}): HandAsk => ({ id: "ask-1", conversation: CONVERSATION, app: REMINDERS, agent: "Claude Agent", askedAt: nowPlus(0), alsoRead: null, ...more });
+const step = (n: number, act: HandStep["act"], part: string, more: Partial<HandStep> = {}): HandStep => ({ n, act, part, text: null, became: "changed", what: null, ...more });
+const STEPS = [
+  step(1, "press", "장보기", { what: "장보기" }),
+  step(2, "press", "새로운 미리 알림"),
+  step(3, "write", "제목", { text: "우유", what: "우유" }),
+];
+const works = (more: Partial<HandAtWork> = {}): HandAtWork => ({
+  conversation: CONVERSATION, app: REMINDERS, beganAt: nowPlus(-19_000), lastActAt: nowPlus(-3_000), waits: "nothing", isTurnOpen: true, steps: STEPS, ...more,
+});
+const records = (id: string, more: Partial<HandRecord> = {}): HandRecord => ({
+  id, conversation: CONVERSATION, app: REMINDERS, startedAt: nowPlus(0), tookMs: 21_000, steps: STEPS,
+  ending: { kind: "shown", what: "우유", within: "장보기" }, readAt: nowPlus(0), seen: null, ...more,
+});
+
+interface Desk {
+  /** What the page asked of it, in order. */
+  heard: string[];
+  /** Whether an answer finds the turn over, so the page has to say the line itself. */
+  sends: boolean;
+  tell: (item: HandStateItem) => Promise<void>;
+}
+
+/** The desk in place of Rust: its list, its questions and its answers, all kept here. */
+async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): Promise<Desk> {
+  const present: HandStateSnapshot = { isOffered: true, picks: [], asks: [], atWork: [], records: [], ...start };
+  const tell = await fakeStream(page, "hand_state", () => present);
+  const desk: Desk = { heard: [], sends: false, tell };
+  let picking = "";
+  let answered = "";
+  await fakeOperations(page, {
+    hand_app_icon: () => ({ png: null }),
+    hand_apps: ({ find }) => {
+      const has = ({ name }: { name: string }) => name.toLowerCase().includes(find.toLowerCase());
+      const free = (app: typeof NOTES) => ({ ...app, isPicked: false, shutFor: null });
+      return {
+        open: [free(REMINDERS), free(NOTES)].filter(has),
+        others: [free(MAIL), { id: "com.apple.systempreferences", name: "시스템 설정", isPicked: false, shutFor: "system-settings" as const }].filter(has),
+        more: 0,
+      };
+    },
+    hand_pick: {
+      offer: ({ id }) => {
+        picking = id;
+        return { shown: null };
+      },
+      press: async () => {
+        const row = picked([REMINDERS, NOTES, MAIL].find(({ id }) => id === picking)!, { permission: "off" });
+        present.picks.push(row);
+        desk.heard.push(`pick ${picking}`);
+        await tell({ kind: "picked", row });
+        return [{ kind: "done", did: row }];
+      },
+    },
+    hand_unpick: {
+      offer: ({ id }) => {
+        picking = id;
+        return { shown: null };
+      },
+      press: async () => {
+        present.picks = present.picks.filter(({ id }) => id !== picking);
+        desk.heard.push(`unpick ${picking}`);
+        await tell({ kind: "unpicked", app: picking });
+        return [{ kind: "done", did: null }];
+      },
+    },
+    hand_permission_ask: { offer: () => ({ shown: null }), press: () => { desk.heard.push("permission"); return [{ kind: "done", did: null }]; } },
+    hand_ask_answer: {
+      offer: ({ ask, answer }) => {
+        answered = ask;
+        desk.heard.push(`answer ${answer}`);
+        return { shown: null };
+      },
+      press: async () => {
+        await tell({ kind: "answered", ask: answered });
+        return [{ kind: "done", did: { send: desk.sends } }];
+      },
+    },
+    hand_go_on: { offer: ({ whileInFront }) => { desk.heard.push(`go on ${whileInFront}`); return { shown: null }; }, press: () => [{ kind: "done", did: { send: desk.sends } }] },
+    hand_stop: { offer: () => ({ shown: null }), press: () => { desk.heard.push("stop"); return [{ kind: "done", did: { sent: null } }]; } },
+  });
+  return desk;
+}
+
+const promptsOf = async (page: Page, harness: LibraryWorkHarness) => (await harness.snapshot(page)).calls.filter(({ method }) => method === "session/prompt");
+const chatOf = (page: Page) => page.getByTestId("acp-chat-panel");
+
+async function openFolder(page: Page): Promise<LibraryWorkHarness> {
+  await seedFirstRunSeen(page);
+  return installLibraryWorkHarness(page, { runtimeId: "claude-acp" });
+}
+
+async function openChat(page: Page): Promise<void> {
+  await openFolderFromFirstRun(page, "ko");
+  await page.goto("/ko/library/?guides=off&e2e=1");
+  await openWikiPlace(page);
+  await page.getByTestId("library-open-conversation").click();
+  await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+}
+
+async function request(page: Page, text: string): Promise<void> {
+  await chatOf(page).getByRole("textbox").fill(text);
+  await page.getByTestId("acp-chat-send").click();
+  await expect(chatOf(page)).toHaveAttribute("data-acp-status", "thinking");
+}
+
+async function openApps(page: Page, locale = "ko"): Promise<void> {
+  await openFolderFromFirstRun(page, locale);
+  await page.goto(`/${locale}/agents/?tab=apps&guides=off&e2e=1`);
+  await expect(page.getByTestId("mac-hand-tab")).toBeVisible();
+}
+
+test.describe("the apps agents may use", () => {
+  test("an app is found, picked and removed, and one that stays shut says why", async ({ page }) => {
+    await openFolder(page);
+    const desk = await installDesk(page);
+    await openApps(page);
+    await expect(page.getByTestId("mac-hand-picked")).toHaveCount(0);
+    await expect(page.getByTestId("mac-hand-permission")).toHaveCount(0);
+
+    const shut = page.getByTestId("mac-hand-app-com.apple.systempreferences");
+    await expect(shut).toContainText("거기서는 에이전트가 자기 권한을 스스로 늘릴 수 있어요.");
+    await expect(shut.getByRole("button")).toHaveCount(0);
+
+    await page.getByTestId("mac-hand-find").fill("메모");
+    await expect(shut).toHaveCount(0);
+    await page.getByRole("button", { name: "메모 추가" }).click();
+    const list = page.getByTestId("mac-hand-picked");
+    await expect(list).toContainText("메모");
+    await expect(page.getByTestId("mac-hand-open")).toHaveCount(0);
+
+    await expect(page.getByTestId("mac-hand-permission")).toContainText("macOS에서 Atlas Hand를 켜면 끝나요");
+    await page.getByTestId("mac-hand-permission-ask").click();
+    await list.getByRole("button", { name: "메모 빼기" }).click();
+    await expect(list).toHaveCount(0);
+    await expect(page.getByTestId("mac-hand-open")).toContainText("메모");
+    expect(desk.heard).toEqual(["pick com.apple.Notes", "permission", "unpick com.apple.Notes"]);
+  });
+});
+
+test.describe("the question before an app is used", () => {
+  for (const [answer, label] of [["refuse", "거절"], ["always", "계속 허용"], ["this-conversation", "이번 대화만"]] as const) {
+    test(`${answer} reaches the desk, and the turn goes on by itself`, async ({ page }) => {
+      const harness = await openFolder(page);
+      const desk = await installDesk(page);
+      await openChat(page);
+      await request(page, "우유를 장보기 목록에 넣어 줘");
+      await desk.tell({ kind: "asks", ask: asks() });
+
+      const card = page.getByRole("group", { name: "미리 알림을 쓰게 할까요?" });
+      await expect(card).toContainText("누른 것은 진짜예요. 보내기를 누르면 바로 보내지고, 누를 때마다 묻지 않아요.");
+      await expect(page.getByTestId("acp-status-words")).toContainText("승인 대기 중");
+      await card.getByRole("button", { name: label, exact: true }).click();
+      await expect(card).toHaveCount(0);
+      expect(desk.heard).toEqual([`answer ${answer}`]);
+      await harness.answer(page, "그럴게요.");
+      await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+      expect(await promptsOf(page, harness)).toHaveLength(1);
+    });
+  }
+
+  test("an answer after the turn is over is sent on as Atlas's own line, a refusal is not", async ({ page }) => {
+    const harness = await openFolder(page);
+    const desk = await installDesk(page);
+    desk.sends = true;
+    await openChat(page);
+    await request(page, "우유를 장보기 목록에 넣어 줘");
+    await desk.tell({ kind: "asks", ask: asks() });
+    await harness.answer(page, "허락을 기다릴게요.");
+    await page.getByTestId("mac-hand-ask-refuse").click();
+    await expect(page.getByTestId("mac-hand-ask")).toHaveCount(0);
+
+    await desk.tell({ kind: "asks", ask: asks({ id: "ask-2" }) });
+    await page.getByTestId("mac-hand-ask-this-conversation").click();
+    await expect(chatOf(page).getByText("미리 알림을 써도 돼요. 이어서 해 주세요.")).toBeVisible();
+    await expect(chatOf(page)).toHaveAttribute("data-acp-status", "thinking");
+    expect(await promptsOf(page, harness)).toHaveLength(2);
+  });
+
+  test("a request that moves to another app is asked about once more, for this request alone", async ({ page }) => {
+    await openFolder(page);
+    const desk = await installDesk(page);
+    await openChat(page);
+    await request(page, "메모의 회의록을 메일로 보내 줘");
+    await desk.tell({ kind: "asks", ask: asks({ app: MAIL, alsoRead: NOTES }) });
+    const card = page.getByRole("group", { name: "Mail도 함께 쓰게 할까요?" });
+    await expect(card).toContainText("Claude Agent가 메모를 읽은 뒤 Mail에서 누르려고 해요.");
+    await expect(card.getByRole("button")).toHaveText(["거절", "이번 요청만"]);
+    await card.getByRole("button", { name: "이번 요청만" }).click();
+    await expect(card).toHaveCount(0);
+    expect(desk.heard).toEqual(["answer this-request"]);
+  });
+
+  /* Found in the narrow talk beside a page: the longest answer filled its button from edge to edge. */
+  test("the answers are whole and in reach in the narrow talk of a small, short window", async ({ page }) => {
+    await page.setViewportSize({ width: 834, height: 620 });
+    await openFolder(page);
+    const desk = await installDesk(page);
+    await openApps(page, "en");
+    await page.getByTestId("moru").first().click();
+    await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+    await request(page, "Put milk on the shopping list");
+    await desk.tell({ kind: "asks", ask: asks({ app: { id: REMINDERS.id, name: "Reminders" } }) });
+    const answers = page.getByTestId("mac-hand-ask").getByRole("button");
+    await expect(answers).toHaveCount(3);
+    for (const answer of await answers.all()) {
+      await expect(answer).toBeInViewport({ ratio: 1 });
+      expect(await answer.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true);
+    }
+  });
+});
+
+test("the strip shows the app at work, and its Stop ends both the hand and the turn", async ({ page }) => {
+  await openFolder(page);
+  const desk = await installDesk(page);
+  await openChat(page);
+  await request(page, "우유를 장보기 목록에 넣어 줘");
+  await desk.tell({ kind: "works", atWork: works() });
+
+  const strip = page.getByTestId("mac-hand-strip");
+  await expect(strip).toContainText("미리 알림에서 작업 중");
+  await expect(strip).toContainText(/\d+초째, 마지막 동작 \d+초 전/);
+  await expect(page.getByTestId("mac-hand-steps").getByRole("listitem")).toHaveText(["1‘장보기’ 누름‘장보기’가 보여요", "2‘새로운 미리 알림’ 누름화면이 바뀌었어요", "3‘우유’ 적음‘우유’가 보여요"]);
+  // One Stop on screen, the strip's.
+  await expect(chatOf(page).getByRole("button", { name: "중지" })).toHaveCount(1);
+  await page.getByTestId("mac-hand-stop").click();
+  await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+  expect(desk.heard).toEqual(["stop"]);
+});
+
+test("a record stands under its own turn when a second turn follows", async ({ page }) => {
+  const harness = await openFolder(page);
+  const desk = await installDesk(page);
+  await openChat(page);
+  await request(page, "우유를 장보기 목록에 넣어 줘");
+  await harness.tool(page, { toolCallId: "hand-1", title: "press", kind: "other", status: "completed", rawInput: {}, rawOutput: "pressed\natlas-record: 7f" });
+  await desk.tell({ kind: "recorded", record: records("7f") });
+  await harness.answer(page, "넣었어요.");
+  await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+  const line = page.getByTestId("mac-hand-record");
+  await expect(line).toContainText("‘장보기’에 ‘우유’가 보여요");
+
+  await request(page, "고마워");
+  await harness.answer(page, "천만에요.");
+  await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+  await expect(line).toHaveCount(1);
+  const said = await page.getByTestId("acp-chat-transcript").innerText();
+  const places = ["넣었어요.", "‘우유’가 보여요", "고마워", "천만에요."].map((words) => said.indexOf(words));
+  expect(places).not.toContain(-1);
+  expect(places).toEqual(places.toSorted((one, other) => one - other));
+});
+
+test("without the switch there is no tab, no note and no question", async ({ page }) => {
+  await openFolder(page);
+  await installDesk(page, { isOffered: false, asks: [asks()], atWork: [works()], picks: [picked(NOTES)] });
+  await openChat(page);
+  await request(page, "안녕");
+  await expect(page.locator("[data-testid^='mac-hand']")).toHaveCount(0);
+  await expect(chatOf(page)).not.toContainText("30일");
+  await page.goto("/ko/agents/?tab=apps&guides=off&e2e=1");
+  await expect(page.getByTestId("agents-page")).toHaveAttribute("data-agents-tab", "agents");
+  await expect(page.getByTestId("agents-tab-apps")).toHaveCount(0);
+});

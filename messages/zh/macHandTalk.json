@@ -1,3 +1,64 @@
 {
-  "title": "正在使用 Mac 应用"
+  "note": "在这台电脑的 {runtime} 中运行。读取的内容会发送给 {runtime} 的提供公司，Atlas 只保留它在 Mac 应用中做过的事，保留 30 天。",
+  "ask": {
+    "title": "允许使用 {app} 吗？",
+    "who": "{agent} 说这项工作需要它。",
+    "once": "<name>仅本次对话</name>：对话结束后会再次询问。",
+    "always": "<name>始终允许</name>：这台 Mac 上的所有智能体以后都能使用。只有在一次请求中切换应用时才会再次询问。",
+    "real": "点按是真实的。点按发送就会立即发送，不会每次点按都询问。",
+    "sends": "智能体读到的文字会发送给开发 {maker} 的公司。",
+    "takeOff": "可以随时在智能体 › Mac 应用中移除。",
+    "also": {
+      "title": "也允许使用 {app} 吗？",
+      "who": "{agent} 读取 {read} 后，想在 {app} 中点按。",
+      "carries": "从 {read} 读到的文字可能会传到 {app}。"
+    }
+  },
+  "answer": {
+    "refuse": "拒绝",
+    "always": "始终允许",
+    "this-conversation": "仅本次对话",
+    "this-request": "仅本次请求"
+  },
+  "atWork": {
+    "title": "正在 {app} 中工作",
+    "time": "已进行 {elapsed}，上次操作在 {last}前"
+  },
+  "elapsed": {
+    "seconds": "{seconds} 秒",
+    "minutes": "{minutes} 分 {seconds} 秒",
+    "hours": "{hours} 小时 {minutes} 分"
+  },
+  "front": {
+    "title": "你正在使用 {app}，所以在等待",
+    "detail": "切换到其他应用后，智能体会重新查看屏幕并继续。",
+    "goOn": "我使用时也继续"
+  },
+  "permission": {
+    "title": "Atlas Hand 已在 macOS 中关闭",
+    "missing": "macOS 尚未允许 {app}",
+    "detail": "还没有点按任何内容。打开后就会开始。",
+    "begun": "打开后就会继续。",
+    "ask": "打开系统设置"
+  },
+  "stop": "停止",
+  "step": {
+    "press": "点按了“{part}”",
+    "write": "写入了“{text}”",
+    "set": "更改了“{part}”",
+    "menu": "点按了菜单“{part}”",
+    "key": "按了 {part} 键"
+  },
+  "became": {
+    "shows": "能看到“{what}”",
+    "changed": "屏幕发生了变化",
+    "nothing": "还没有看到变化",
+    "unknown": "无法确认"
+  },
+  "sent": {
+    "allowed": "可以使用 {app}。请继续。",
+    "goOn": "请继续。请先重新查看屏幕，不要重复最后一次点按。"
+  },
+  "pressFailed": "未能完成。请再点按一次。",
+  "pressUnknown": "Atlas 无法判断是否成功。请确认当前状态。"
 }

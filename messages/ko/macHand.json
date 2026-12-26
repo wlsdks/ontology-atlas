@@ -1,3 +1,79 @@
 {
-  "title": "Mac 앱"
+  "tab": "Mac 앱",
+  "title": "에이전트가 쓸 앱을 골라 주세요",
+  "lede": "고른 앱만 화면 뒤에서 보고 눌러요. 그동안 마우스와 키보드, 앞에 있는 창은 그대로 쓰면 돼요.",
+  "onlyClaude": "지금은 Claude와 나누는 대화에서만 쓸 수 있어요.",
+  "find": "이 Mac의 앱 찾기",
+  "picked": "고른 앱",
+  "open": "지금 열려 있는 앱",
+  "others": "다른 앱",
+  "more": "{count}개가 더 있어요. 이름으로 찾아 주세요.",
+  "none": "이 이름의 앱이 이 Mac에 없어요.",
+  "unread": "이 Mac의 앱을 읽지 못했어요.",
+  "again": "다시 읽기",
+  "add": "추가",
+  "addNamed": "{app} 추가",
+  "remove": "빼기",
+  "removeNamed": "{app} 빼기",
+  "today": "오늘 {time}",
+  "permission": {
+    "allowed": "macOS 권한이 켜져 있어요",
+    "off": "macOS에서 꺼져 있어요",
+    "this-app-not": "macOS에서 아직 빠져 있어요",
+    "unknown": "macOS 권한을 아직 확인하지 못했어요",
+    "setUp": {
+      "title": "macOS에서 Atlas Hand를 켜면 끝나요",
+      "detail": "Atlas Hand는 고른 앱만 누르는 Atlas 속 작은 프로그램이에요."
+    },
+    "gone": {
+      "title": "macOS에서 Atlas Hand가 꺼졌어요",
+      "detail": "다시 켤 때까지 에이전트는 어떤 앱도 보거나 누르지 못해요. 고른 앱과 기록은 그대로 있어요."
+    },
+    "missing": {
+      "title": "macOS에서 {app}{subject} 아직 빠져 있어요",
+      "detail": "시스템 설정의 Atlas Hand에 {app}{object} 추가하면 쓸 수 있어요."
+    },
+    "keepOff": "Ontology Atlas가 목록에 있어도 끈 채로 두세요. 켜면 Atlas 터미널의 모든 명령이 다른 앱을 누를 수 있어요.",
+    "ask": "시스템 설정 열기"
+  },
+  "last": {
+    "shown": "앱에 보였어요",
+    "changed": "화면이 바뀌었어요",
+    "nothing-changed": "바뀐 것이 안 보였어요",
+    "cannot-tell": "확인하지 못했어요",
+    "only-looked": "읽기만 했어요",
+    "stopped": "중지했어요",
+    "waits-for-front": "앱을 쓰고 있어서 기다렸어요",
+    "permission-off": "macOS에서 꺼져 있었어요"
+  },
+  "shut": {
+    "terminal": "터미널에서는 명령으로 이 Mac의 무엇이든 바꿀 수 있어요.",
+    "editor": "코드 편집기에서는 명령도 실행할 수 있어요.",
+    "passwords": "저장된 암호가 보이는 앱이에요.",
+    "system-settings": "거기서는 에이전트가 자기 권한을 스스로 늘릴 수 있어요.",
+    "ai-app": "거기서는 다른 AI에게 일을 시킬 수 있어요.",
+    "finder": "거기서는 어떤 파일이든 옮기거나 지울 수 있어요.",
+    "browser": "거기서는 로그인된 모든 사이트를 누를 수 있어요.",
+    "atlas": "거기서는 에이전트가 스스로에게 허락할 수 있어요."
+  },
+  "notes": {
+    "shut": {
+      "title": "고를 수 없는 앱",
+      "detail": "터미널, 코드 편집기, 암호 앱, 시스템 설정, AI 앱, Finder, 브라우저 같은 앱"
+    },
+    "real": {
+      "title": "누른 것은 진짜예요",
+      "detail": "보내기를 누르면 보내지고, 지우기를 누르면 지워져요."
+    },
+    "words": {
+      "title": "화면의 글",
+      "detail": "에이전트가 읽은 글은 그 AI를 만든 회사로 전송돼요. 비밀번호 칸은 읽지 않아요."
+    }
+  },
+  "yesterday": "어제 {time}",
+  "trouble": {
+    "picks-of-a-newer-atlas": "이 목록은 더 새로운 Atlas가 저장했어요. Atlas를 업데이트하면 다시 보여요.",
+    "picks-not-readable": "고른 앱 목록을 읽지 못했어요. Atlas를 다시 시작해 주세요.",
+    "atlas-not-signed": "이 Atlas는 서명되지 않은 빌드라 Mac 앱을 쓸 수 없어요."
+  }
 }

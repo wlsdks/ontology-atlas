@@ -1,0 +1,26 @@
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
+
+import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
+import { josa } from '@/shared/lib/locale-text/ko-josa';
+
+/** The particles a sentence may need after a name; empty in a language that has none. */
+export function useParticle() {
+  const locale = useLocale();
+  return (word: string, kind: Parameters<typeof josa>[1]) => (locale === 'ko' ? josa(word, kind) : '');
+}
+
+/** A clock time as the reader writes it: `오후 2:14`, `2:14 PM`. */
+export function useTimeOfDay() {
+  const format = useFormatter();
+  return (moment: string) => format.dateTime(new Date(moment), { hour: 'numeric', minute: '2-digit' });
+}
+
+/** `19초`, `3분 20초`. */
+export function useElapsed() {
+  const t = useTranslations('macHandTalk.elapsed');
+  return (ms: number) => {
+    const { hours, minutes, seconds } = elapsedParts(Math.max(0, ms));
+    if (hours > 0) return t('hours', { hours, minutes });
+    return minutes > 0 ? t('minutes', { minutes, seconds }) : t('seconds', { seconds });
+  };
+}

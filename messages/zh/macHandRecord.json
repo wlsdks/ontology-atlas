@@ -1,3 +1,59 @@
 {
-  "title": "智能体在此应用中所做的操作"
+  "shown": {
+    "within": "在“{within}”中能看到“{what}”",
+    "alone": "能看到“{what}”",
+    "detail": "Atlas 直接在 {app} 的屏幕上读到。{time}",
+    "untimed": "Atlas 直接在 {app} 的屏幕上读到。"
+  },
+  "changed": {
+    "press": "点按“{part}”后，屏幕发生了变化",
+    "write": "写入“{text}”后，屏幕发生了变化",
+    "set": "更改“{part}”后，屏幕发生了变化",
+    "key": "按 {part} 键后，屏幕发生了变化",
+    "detail": "新出现的内容：“{what}”"
+  },
+  "nothing": {
+    "press": "点按了“{part}”，但还没有看到变化",
+    "write": "写入了“{text}”，但还没有看到变化",
+    "set": "更改了“{part}”，但还没有看到变化",
+    "key": "按了 {part} 键，但还没有看到变化",
+    "detail": "Atlas 在 {time} 重新读取了屏幕。"
+  },
+  "cannotTell": {
+    "title": "Atlas 无法判断是否成功",
+    "detail": "无法用文字确认变化的内容。请直接在 {app} 中查看。"
+  },
+  "onlyLooked": {
+    "title": "只查看了内容",
+    "detail": "没有在 {app} 中点按任何内容。"
+  },
+  "stopped": {
+    "title": "已停止",
+    "nothing": "没有点按任何内容。",
+    "sent": {
+      "press": "“{part}”已经点按。之后没有点按任何内容。",
+      "write": "“{text}”已经写入。之后没有点按任何内容。",
+      "set": "“{part}”已经更改。之后没有点按任何内容。",
+      "key": "{part} 键已经按下。之后没有点按任何内容。"
+    },
+    "after": "之后没有点按任何内容。"
+  },
+  "upTo": {
+    "press": "做到了点按“{part}”。",
+    "write": "做到了写入“{text}”。",
+    "set": "做到了更改“{part}”。",
+    "key": "做到了按 {part} 键。"
+  },
+  "front": {
+    "waits": "你正在使用 {app}，所以在等待",
+    "waited": "你当时在使用 {app}，所以等待了",
+    "detail": "切换到其他应用后，请点按“继续”。"
+  },
+  "permission": {
+    "off": "Atlas Hand 已在 macOS 中关闭",
+    "wasOff": "Atlas Hand 当时已在 macOS 中关闭",
+    "nothing": "还没有点按任何内容。",
+    "detail": "打开后，请点按“继续”。"
+  },
+  "goOn": "继续"
 }
