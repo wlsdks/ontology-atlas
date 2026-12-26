@@ -437,7 +437,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       task_asks: {
         open: (_, tell) => {
           asksTold = tell;
-          tell.snapshot({ asks: structuredClone(asks) });
+          tell.snapshot({ asks: structuredClone(asks), standings: [] });
         },
       },
     };

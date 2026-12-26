@@ -62,3 +62,16 @@ describe('whether the person said more', () => {
     expect(hasSaidMore({ lines: [lineOf('w1', saidOf('Yes'))] }, held)).toBe(false);
   });
 });
+
+it('keeps the conversation while a message is on its way and a turn is stopped', () => {
+  const before = talkOf({ lines: [lineOf('a', saidOf('hello'))] });
+  const after = (...changes: TalkChange[]) => changes.reduce(taken, before);
+  const typed: TalkChange = { kind: 'sending', message: { id: 'm', text: 'go on', state: { kind: 'typing' } } };
+  const entered: TalkChange = { kind: 'sending-became', state: { kind: 'entered' } };
+
+  expect(after(typed, entered)).toEqual({ ...before, sending: { id: 'm', text: 'go on', state: { kind: 'entered' } } });
+  expect(after(typed, { kind: 'sending-became', state: { kind: 'sent' } }).sending).toEqual({ id: 'm', text: '', state: { kind: 'sent' } });
+  expect(after(typed, { kind: 'sending', message: null })).toEqual(before);
+  expect(after(entered)).toEqual(before);
+  expect(after({ kind: 'stopping', stopping: 'asked' }).stopping).toBe('asked');
+});
