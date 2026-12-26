@@ -213,9 +213,10 @@ describe('the pre-push hook', { concurrency: 4 }, () => {
     assert.ok(inputs, 'the hook names no FAMILY_BOUNDARY_INPUTS');
     const hookPattern = new RegExp(inputs);
     const tracked = execFileSync('git', ['ls-files', 'src-tauri', 'docs', 'src/app'], { encoding: 'utf8' }).trim().split('\n');
-    const samples = [...tracked, 'src-tauri/Cargo.lock', 'src-tauri/crates/probe/Cargo.toml', 'src/app/app-route-tree.gen.ts'];
+    const samples = [...tracked, 'src-tauri/Cargo.lock', 'src-tauri/crates/probe/Cargo.toml', 'src-tauri/crates/clippy.toml', 'src-tauri/crates/probe/.clippy.toml', 'src/app/app-route-tree.gen.ts'];
     const selected = samples.filter((path) => rule.matches.some((pattern) => pattern.test(path)));
     assert.ok(selected.length > 20, `the rule matched only ${selected.length} tracked paths`);
+    assert.ok(selected.includes('src-tauri/crates/clippy.toml') && selected.includes('src-tauri/crates/probe/.clippy.toml'), 'a stray lint file starts no check');
     assert.deepEqual(samples.filter((path) => hookPattern.test(path)), selected);
   });
 

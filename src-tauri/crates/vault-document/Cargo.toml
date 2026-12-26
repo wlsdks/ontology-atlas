@@ -10,6 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "foundation"
 domain = "vault"
+stands_on = ["confined-files", "rayon"]
 
 [lib]
 doctest = false

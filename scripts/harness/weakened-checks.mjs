@@ -12,6 +12,8 @@ const SILENCED = /eslint-disable|@ts-(?:ignore|expect-error|nocheck)|#!?\[(?:cfg
 const ALLOWED_LIST = /(?:exceptions?|baseline|quarantine|known-differences)[^/]*\.json$|^tests\/contract\/ratchet-raises\//;
 /** Lists of names, one to a line, that only shrink: which name joined matters, not how many lines. */
 const LIST_OF_NAMES = /^(?:tests\/contract\/architecture\/wire-types\.json|src-tauri\/shrinking-lists\.toml)$/;
+/** A crate states in its manifest what it stands on; `family_boundary.rs` holds the statement to its dependencies. */
+const CRATE_MANIFEST = /^src-tauri\/crates\/[^/]+\/Cargo\.toml$/;
 const EXPECTATION = /\bexpect\(|\bassert|\b[A-Z_]*(?:MAX|MIN|LIMIT|BUDGET|TOLERANCE)[A-Z_]*\b/;
 const NUMBER = /(?<![\w.])-?\d[\d_]*(?:\.\d+)?/g;
 const GATE = /^(?:tests\/contract\/|\.githooks\/|\.github\/workflows\/|scripts\/lib\/check-rules\/|eslint\.config\.mjs$)/;
@@ -49,6 +51,12 @@ function listedNames(text) {
   return names;
 }
 
+/** The names a crate's manifest states under `stands_on`, whose comments may hold a bracket or a quote. */
+function standsOn(manifest) {
+  const list = /^stands_on = \[([^\]]*)\]/m.exec(manifest.replace(/^\s*#.*$/gm, ''))?.[1] ?? '';
+  return new Set([...list.matchAll(/"([^"]+)"/g)].map((match) => match[1]));
+}
+
 const countOf = (lines, pattern) => lines.filter((line) => pattern.test(line)).length;
 const times = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
@@ -74,6 +82,11 @@ export function weakenedChecks(files) {
       const joined = [...now].filter((name) => !was.has(name));
       if (before === null) lines.push(`${path}: a new list of ${times(now.size, 'allowed case')}`);
       else if (joined.length > 0) lines.push(`${path}: new on a list that only shrinks: ${joined.join(', ')}`);
+    }
+    if (CRATE_MANIFEST.test(path) && after) {
+      const was = standsOn(before ?? '');
+      const joined = [...standsOn(after)].filter((name) => !was.has(name));
+      if (joined.length > 0) lines.push(`${path}: the crate now stands on ${joined.join(', ')}`);
     }
     if (ALLOWED_LIST.test(path) && after && diff.added.length > diff.removed.length) {
       lines.push(`${path}: the list of allowed cases grew by ${times(diff.added.length - diff.removed.length, 'line')}`);

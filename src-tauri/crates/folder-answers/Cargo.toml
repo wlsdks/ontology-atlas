@@ -10,6 +10,24 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "vault"
+# Every question a screen asks of the folder Rust holds joins that folder to the rule that answers it.
+# The app and the faked runtime of the tests both ask here, so neither joins them itself.
+stands_on = [
+  "confined-files",
+  "folder-views",
+  "meaning-findings",
+  # A saved answer asks for a review when a source holds a word of its question: the desk's own
+  # words, looked for in the lines the source reader (`raw-source-text`) cites.
+  "name-match",
+  "ontology-graph",
+  "open-folder",
+  # A picked folder is an organization's by the document types that crate names, not by a copy.
+  "organization-documents",
+  "raw-source-text",
+  "vault-document",
+  "vault-validation",
+  "wiki-pages",
+]
 
 [lib]
 doctest = false

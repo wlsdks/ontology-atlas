@@ -10,6 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "harness"
+stands_on = ["vault-document"]
 
 [lib]
 doctest = false
