@@ -11,9 +11,7 @@
   "none": "No app on this Mac has this name.",
   "unread": "The apps on this Mac could not be read.",
   "again": "Read again",
-  "add": "Add",
   "addNamed": "Add {app}",
-  "remove": "Remove",
   "removeNamed": "Remove {app}",
   "today": "Today {time}",
   "permission": {

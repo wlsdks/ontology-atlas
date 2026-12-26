@@ -1,3 +1,4 @@
+import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 
 const ENDS_IN_HANGUL = /[\uAC00-\uD7A3]$/;
@@ -16,9 +17,9 @@ export interface AppInSentence {
  * letters. So the Korean word for an app stands after it and takes the particle, unless the name already ends in it.
  */
 export function appInSentence(name: string, locale: string): AppInSentence {
-  if (locale !== 'ko') return { app: name, object: '', subject: '', direction: '' };
+  if (locale !== 'ko') return { app: spelledOutInProse(name), object: '', subject: '', direction: '' };
   // macOS may hand over a name with its syllables taken apart.
-  const app = name.normalize('NFC').trim();
+  const app = spelledOutInProse(name.normalize('NFC').trim());
   const isKorean = ENDS_IN_HANGUL.test(app);
   const read = isKorean ? app : '앱';
   return {

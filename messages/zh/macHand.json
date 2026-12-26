@@ -11,9 +11,7 @@
   "none": "这台 Mac 上没有这个名称的应用。",
   "unread": "无法读取这台 Mac 上的应用。",
   "again": "重新读取",
-  "add": "添加",
   "addNamed": "添加 {app}",
-  "remove": "移除",
   "removeNamed": "移除 {app}",
   "today": "今天 {time}",
   "permission": {

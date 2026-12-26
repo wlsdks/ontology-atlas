@@ -23,7 +23,8 @@
   },
   "atWork": {
     "title": "{app}에서 작업 중",
-    "time": "{elapsed}째, 마지막 동작 {last} 전"
+    "time": "{elapsed}째, 마지막 동작 {last} 전",
+    "open": "{title}, 대화 열기"
   },
   "elapsed": {
     "seconds": "{seconds}초",

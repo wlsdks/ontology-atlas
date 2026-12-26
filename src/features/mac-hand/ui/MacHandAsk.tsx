@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { cn } from '@/shared/lib/cn';
+import { spelledOut } from '@/shared/lib/agent-chat/spelled-out';
 import { firstPress } from '@/shared/lib/first-press';
 import { Button } from '@/shared/ui';
 
@@ -55,13 +56,13 @@ export function MacHandAsk({ ask, onAnswered }: { ask: HandAsk; onAnswered: (ans
       </div>
       {/* In a short window this scrolls, and the answers stay in reach. */}
       <ul className="atlas-scroll-quiet flex min-h-12 flex-col gap-2 overflow-y-auto border-t border-[color:var(--color-divider)] pt-4 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
+        {unknownSignerPlace === null ? null : (
+          <li data-testid="mac-hand-ask-unknown-signer" className="wrap-anywhere text-[color:var(--color-text-primary)]">{t('ask.unknownSigner', { id: spelledOut(app.id), place: spelledOut(unknownSignerPlace) })}</li>
+        )}
         {read ? (
           <li>{t('ask.also.carries', { app: said.app, read: read.app, josa: said.direction })}</li>
         ) : (
           <>
-            {unknownSignerPlace === null ? null : (
-              <li data-testid="mac-hand-ask-unknown-signer" className="wrap-anywhere text-[color:var(--color-text-primary)]">{t('ask.unknownSigner', { id: app.id, place: unknownSignerPlace })}</li>
-            )}
             <li>{t.rich('ask.once', { name })}</li>
             <li>{t.rich('ask.always', { name })}</li>
             <li>{t('ask.real')}</li>

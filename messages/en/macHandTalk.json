@@ -23,7 +23,8 @@
   },
   "atWork": {
     "title": "Working in {app}",
-    "time": "{elapsed} so far, last action {last} ago"
+    "time": "{elapsed} so far, last action {last} ago",
+    "open": "{title}. Open the conversation"
   },
   "elapsed": {
     "seconds": "{seconds}s",
