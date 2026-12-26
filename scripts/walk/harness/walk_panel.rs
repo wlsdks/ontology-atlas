@@ -30,10 +30,20 @@ pub(crate) fn walks(app: &AppHandle, act: &str, into: &str) {
         "press" => {
             let press = OPEN.with_borrow(|open| {
                 let stops = open.as_ref()?.layout.stops();
-                let stop = stops.into_iter().find(|part| part.spoken.contains(with))?;
+                let stop = stops.into_iter().find(|part| {
+                    let button = part.button.as_ref().map(|button| button.words.as_str());
+                    part.spoken.contains(with) || button == Some(with)
+                })?;
                 stop.press.clone()
             });
-            press.map(presses);
+            let Some(press) = press else {
+                let _ = std::fs::write(
+                    into,
+                    format!("panel: nothing to press is called \"{with}\"\n{}", told()),
+                );
+                return;
+            };
+            presses(press);
         }
         "shot" => shoots(with),
         _ => {}
@@ -89,10 +99,12 @@ fn shoots(file: &str) {
         let bounds = view.bounds();
         // SAFETY: AppKit's own calls on a view of the main thread, each with arguments of its types.
         unsafe {
-            let bitmap: *mut AnyObject = msg_send![&*view, bitmapImageRepForCachingDisplayInRect: bounds];
+            let bitmap: *mut AnyObject =
+                msg_send![&*view, bitmapImageRepForCachingDisplayInRect: bounds];
             let _: () = msg_send![&*view, cacheDisplayInRect: bounds, toBitmapImageRep: bitmap];
             let none: *mut AnyObject = msg_send![class!(NSDictionary), dictionary];
-            let png: *mut AnyObject = msg_send![bitmap, representationUsingType: 4usize, properties: none];
+            let png: *mut AnyObject =
+                msg_send![bitmap, representationUsingType: 4usize, properties: none];
             let _: bool = msg_send![png, writeToFile: &*NSString::from_str(file), atomically: true];
         }
     });
