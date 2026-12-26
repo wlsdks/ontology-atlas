@@ -41,6 +41,11 @@ impl FileState {
             changed_at: found.modified().ok()?,
         })
     }
+
+    #[cfg(feature = "test-hooks")]
+    pub fn fixture_of(file: &File) -> Self {
+        Self::of(file).expect("a file of a test")
+    }
 }
 
 impl EarlierTalk<'_> {

@@ -63,7 +63,7 @@ export interface TalkWire {
   read: (terminal: string, reader: TalkReader) => () => void;
   send: (message: { terminal: string; id: string; text: string; says: string | null; limit: TurnLimit }) => Promise<SendBecame>;
   stop: (terminal: string) => Promise<StopBecame>;
-  /** Changes the limit of the conversation in `terminal`. `from-its-next-start`: its agent was ended, with the turn that ran. `not-held`: nobody can say that it holds. */
+  /** Changes the limit of the conversation in `terminal`. `from-its-next-start`: its agent was ended, with the turn that ran and what it had left running. `not-held`: nobody can say that it holds. */
   hold: (terminal: string, limitOfTalk: TurnLimit, keepsAsking: boolean) => Promise<TalkHeld | 'not-held'>;
   answer: (ask: string, answer: GivenAnswer) => Promise<AnswerBecame>;
   step: (terminal: string, step: string) => Promise<KeptDetail | 'unread'>;

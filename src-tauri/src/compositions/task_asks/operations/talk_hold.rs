@@ -5,6 +5,7 @@ use atlas_contract::{
 };
 use started_work::HeldFrom;
 
+use super::talk_left_running::LeftRunning;
 use super::talk_send::{TalkSeen, claim_of};
 use crate::compositions::task_asks::reads::Reads;
 
@@ -29,12 +30,15 @@ pub(crate) struct TalkHoldTarget {
 }
 
 #[wire(output)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TalkHeld {
-    Now,
+    Now {},
     /// Only a new start holds its program to so much, so the agent was ended, with the turn that ran. The next
     /// message goes on with the conversation through `talk_open`.
-    FromItsNextStart,
+    FromItsNextStart {
+        /// What the agent had started that ended with it. Nobody can ask for it later.
+        ended: LeftRunning,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,19 +115,24 @@ impl Performs<TalkHold> for Reads {
         self.talks
             .hold(&target.terminal, target.limit_of_talk, target.keeps_asking);
         match self.work.hold(&target.terminal, target.limit_of_talk) {
-            Some(HeldFrom::Now) => Became::Done(TalkHeld::Now),
+            Some(HeldFrom::Now) => Became::Done(TalkHeld::Now {}),
             // It would go on under less until then, whatever the person writes in its terminal.
-            Some(HeldFrom::ItsNextStart) if self.ends_agent(&target.terminal) => {
-                Became::Done(TalkHeld::FromItsNextStart)
+            Some(HeldFrom::ItsNextStart) => {
+                let ended = self.left_running(&target.terminal);
+                if self.ends_agent(&target.terminal) {
+                    Became::Done(TalkHeld::FromItsNextStart { ended })
+                } else {
+                    Became::NotDone(TalkHoldFailure::NotHeld)
+                }
             }
-            Some(HeldFrom::ItsNextStart) | None => Became::NotDone(TalkHoldFailure::NotHeld),
+            None => Became::NotDone(TalkHoldFailure::NotHeld),
         }
     }
 
     fn word(did: &TalkHeld) -> &'static str {
         match did {
-            TalkHeld::Now => "done",
-            TalkHeld::FromItsNextStart => "ended",
+            TalkHeld::Now {} => "done",
+            TalkHeld::FromItsNextStart { .. } => "ended",
         }
     }
 

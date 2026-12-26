@@ -14,6 +14,8 @@ const FOLDER_PREFIX: &str = "atlas-receipts-";
 const FILE: &str = "written.jsonl";
 /// Locked as long as the run is there. A file of its own, as a lock may keep the server from writing.
 const IN_USE: &str = "in-use";
+/// The name it has until it is locked, so no one ever finds it unlocked while its run is there.
+const NOT_LOCKED_YET: &str = "in-use-soon";
 const MOST_AT_ONCE: u64 = 16 * 1024 * 1024;
 
 /// What one of Atlas's own tools did to a file, by the hashes of the texts. `None` is no file.
@@ -49,7 +51,7 @@ pub struct ReceiptsFile {
 }
 
 /// Removes what a crash of Atlas left. A folder without its lock may be just begun, so it stays.
-fn clear_left(temporary: &Path) {
+fn clear_left(temporary: &Path, remove: impl Fn(&Path) -> io::Result<()>) {
     let entries = fs::read_dir(temporary).into_iter().flatten().flatten();
     for entry in entries {
         let is_ours = entry
@@ -60,12 +62,26 @@ fn clear_left(temporary: &Path) {
         if !is_ours || !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
             continue;
         }
-        let is_left =
-            File::open(entry.path().join(IN_USE)).is_ok_and(|in_use| in_use.try_lock().is_ok());
-        if is_left && let Err(error) = fs::remove_dir_all(entry.path()) {
+        let Ok(in_use) = File::open(entry.path().join(IN_USE)) else {
+            continue;
+        };
+        // Held until the folder is gone, so two that clear at once do not both remove it.
+        if in_use.try_lock().is_ok()
+            && let Err(error) = remove(&entry.path())
+        {
             log::warn!("the receipts of a run that ended stay for now: {error}");
         }
     }
+}
+
+/// `before_it_has_its_name` is the moment in which another start of Atlas may look.
+fn marked_in_use(folder: &Path, before_it_has_its_name: impl FnOnce()) -> io::Result<File> {
+    let unnamed = folder.join(NOT_LOCKED_YET);
+    let in_use = File::create_new(&unnamed)?;
+    in_use.lock()?;
+    before_it_has_its_name();
+    fs::rename(unnamed, folder.join(IN_USE))?;
+    Ok(in_use)
 }
 
 impl ReceiptsFile {
@@ -75,12 +91,11 @@ impl ReceiptsFile {
     }
 
     fn create_in(temporary: &Path) -> io::Result<Self> {
-        clear_left(temporary);
+        clear_left(temporary, |folder| fs::remove_dir_all(folder));
         let folder = tempfile::Builder::new()
             .prefix(FOLDER_PREFIX)
             .tempdir_in(temporary)?;
-        let in_use = File::create_new(folder.path().join(IN_USE))?;
-        in_use.lock()?;
+        let in_use = marked_in_use(folder.path(), || {})?;
         let path = folder.path().join(FILE);
         OpenOptions::new()
             .write(true)
@@ -160,6 +175,36 @@ mod tests {
         let folder = receipts.path().parent().unwrap().to_owned();
         drop(receipts);
         assert!(!folder.exists());
+    }
+
+    #[test]
+    fn a_run_that_begins_is_never_taken_for_one_that_was_left() {
+        let temporary = tempfile::tempdir().unwrap();
+        let begins = temporary.path().join("atlas-receipts-begins");
+        fs::create_dir(&begins).unwrap();
+        let clears = || clear_left(temporary.path(), |folder| fs::remove_dir_all(folder));
+        let in_use = marked_in_use(&begins, clears).unwrap();
+        clears();
+        assert!(begins.join(IN_USE).exists());
+        drop(in_use);
+        clears();
+        assert!(!begins.exists());
+    }
+
+    #[test]
+    fn what_was_left_is_locked_while_it_is_removed() {
+        let temporary = tempfile::tempdir().unwrap();
+        let left = temporary.path().join("atlas-receipts-left");
+        fs::create_dir(&left).unwrap();
+        fs::write(left.join(IN_USE), "").unwrap();
+        let removed = std::cell::Cell::new(0);
+        clear_left(temporary.path(), |folder| {
+            removed.set(removed.get() + 1);
+            assert!(File::open(folder.join(IN_USE))?.try_lock().is_err());
+            clear_left(temporary.path(), |_| panic!("removed twice at once"));
+            fs::remove_dir_all(folder)
+        });
+        assert!(removed.get() == 1 && !left.exists());
     }
 
     #[test]

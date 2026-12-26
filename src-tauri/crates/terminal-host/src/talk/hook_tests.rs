@@ -1,7 +1,10 @@
 use std::fs;
+use std::io::Write as _;
+use std::os::unix::net::UnixListener;
 use std::process::{Command, Stdio};
 
 use agent_programs::Codex;
+use serde_json::json;
 
 use super::*;
 
@@ -32,6 +35,48 @@ fn shown(folder: &str) -> String {
 fn a_person_trusts_a_text_that_no_run_changes_and_no_change_of_it_goes_unseen() {
     assert_eq!(shown("/one"), AS_CODEX_SHOWS_IT);
     assert_eq!(shown("/another"), AS_CODEX_SHOWS_IT);
+}
+
+/// What the hook of a call says where Atlas does not answer.
+fn unanswered(folder: &Path, report: &Value) -> String {
+    let hooks = hooks(&Codex, folder, IsJudged::Yes).unwrap();
+    let command = hooks["PreToolUse"][0]["hooks"][0]["command"].as_str();
+    let mut hook = Command::new("/bin/sh")
+        .args(["-c", command.unwrap()])
+        .env("ATLAS_RUN_FOLDER", folder)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = hook.stdin.take().unwrap();
+    input.write_all(report.to_string().as_bytes()).unwrap();
+    drop(input);
+    let done = hook.wait_with_output().unwrap();
+    assert!(done.status.success());
+    String::from_utf8(done.stdout).unwrap()
+}
+
+#[test]
+fn a_call_that_codex_asks_nobody_about_is_refused_where_atlas_is_gone_or_hangs() {
+    let gone = tempfile::tempdir().unwrap();
+    let hangs = tempfile::tempdir().unwrap();
+    let _silent = UnixListener::bind(hangs.path().join(SOCKET)).unwrap();
+    let call = |mode: &str| {
+        let text = "x".repeat(200_000);
+        json!({ "tool_name": "mcp__atlas__delete_concept", "tool_input": { "slug": text },
+            "permission_mode": mode, "tool_use_id": "a" })
+    };
+    for folder in [gone.path(), hangs.path()] {
+        let refused = unanswered(folder, &call("bypassPermissions"));
+        assert!(refused.contains("deny"), "{refused:?}");
+        assert_eq!(
+            unanswered(folder, &call("default")),
+            "",
+            "Codex asks itself"
+        );
+        fs::write(folder.join(LIMIT), "").unwrap();
+        assert!(unanswered(folder, &call("default")).contains("deny"));
+    }
 }
 
 /// As where the variable of the folder did not come through: `cd` would stay where the agent works.

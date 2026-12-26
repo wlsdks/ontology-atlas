@@ -6,24 +6,48 @@ const READS: [&str; 16] = [
     "browse", "count", "describe", "fetch", "find", "get", "inspect", "list", "lookup", "read",
     "retrieve", "search", "show", "status", "view", "whoami",
 ];
-/// All that may stand before the word that reads. Of a word that is not here nobody knows what it does, and
-/// one that is also a verb, as `file` and `message` are, is not here.
-const NAMES_WHAT_IS_READ: [&str; 15] = [
+/// What may stand before the word that reads, beside the name of the service. Of a word that is not here nobody
+/// knows what it does, and one that is a verb in the name of a tool, as `file`, `message` or `pull`, is not here.
+const NAMES_WHAT_IS_READ: [&str; 28] = [
+    "actions",
     "api",
+    "channel",
     "channels",
+    "conversation",
     "conversations",
+    "custom",
+    "database",
     "databases",
     "documents",
     "files",
+    "issue",
     "issues",
     "messages",
-    "notion",
+    "page",
     "pages",
+    "project",
     "projects",
+    "properties",
     "repositories",
+    "repository",
+    "ruleset",
     "tables",
+    "task",
+    "tasks",
     "threads",
+    "user",
     "users",
+];
+/// Services whose tools begin with their name, whatever the person calls the connector.
+const SERVICES: [&str; 8] = [
+    "asana",
+    "confluence",
+    "figma",
+    "github",
+    "jira",
+    "linear",
+    "notion",
+    "slack",
 ];
 /// Any of them in a name says that the tool changes something, or that it does more than one thing.
 const CHANGES: [&str; 73] = [
@@ -123,28 +147,67 @@ fn words(name: &str) -> Vec<String> {
     words
 }
 
-/// A name that says nothing of it, or two things, does not.
-pub(super) fn says_that_it_only_reads(tool: &str) -> bool {
-    let words = words(tool);
-    let is = |known: &[&str], word: &String| known.contains(&word.as_str());
-    let Some(reads_at) = words.iter().position(|word| is(&READS, word)) else {
-        return false;
-    };
-    let mut before = words.iter().take(reads_at);
-    !words.iter().any(|word| is(&CHANGES, word)) && before.all(|word| is(&NAMES_WHAT_IS_READ, word))
+/// Whether these words name nothing but what is read.
+fn name_what_is_read(mut words: &[String]) -> bool {
+    loop {
+        words = match words {
+            [] => return true,
+            [pull, request, rest @ ..] if pull == "pull" && request.starts_with("request") => rest,
+            [word, rest @ ..] if NAMES_WHAT_IS_READ.contains(&word.as_str()) => rest,
+            _ => return false,
+        };
+    }
 }
 
-/// The name a tool has at its own server. `None` where it is of none of `servers`.
-pub(super) fn name_at_its_server<'a>(tool: &'a str, servers: &[String]) -> Option<&'a str> {
-    let of_a_server = tool.strip_prefix(super::round_judge::OF_A_SERVER)?;
-    let alike = as_tools_are_named(of_a_server);
-    let names = servers.iter().filter_map(|server| {
-        let server = as_tools_are_named(server);
-        let rest = alike.strip_prefix(&server)?.strip_prefix("__")?;
-        of_a_server.get(of_a_server.len().checked_sub(rest.len())?..)
+/// `words` without the name of its service in front.
+fn after_its_service<'a>(words: &'a [String], server: &str) -> &'a [String] {
+    if let [first, rest @ ..] = words
+        && SERVICES.contains(&first.as_str())
+    {
+        return rest;
+    }
+    let server = as_tools_are_named(server).replace('_', "");
+    let mut ends = 1..=words.len();
+    let named = ends.find(|end| {
+        words
+            .get(..*end)
+            .is_some_and(|words| words.concat() == server)
     });
-    // One server may be called as another and more.
-    names.min_by_key(|name| name.len())
+    named.and_then(|end| words.get(end..)).unwrap_or(words)
+}
+
+/// A tool of a connected service, by the name it has there.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct ServiceTool<'a> {
+    name: &'a str,
+    /// As the person calls it.
+    server: &'a str,
+}
+
+impl<'a> ServiceTool<'a> {
+    /// `None` where `tool` is of none of `servers`.
+    pub(super) fn of(tool: &'a str, servers: &'a [String]) -> Option<Self> {
+        let of_a_server = tool.strip_prefix(super::round_judge::OF_A_SERVER)?;
+        let alike = as_tools_are_named(of_a_server);
+        let tools = servers.iter().filter_map(|server| {
+            let as_named = as_tools_are_named(server);
+            let rest = alike.strip_prefix(&as_named)?.strip_prefix("__")?;
+            let name = of_a_server.get(of_a_server.len().checked_sub(rest.len())?..)?;
+            Some(Self { name, server })
+        });
+        // One server may be called as another and more.
+        tools.min_by_key(|tool| tool.name.len())
+    }
+
+    /// A name that says nothing of it, or two things, does not.
+    pub(super) fn says_that_it_only_reads(&self) -> bool {
+        let words = words(self.name);
+        let is = |known: &[&str], word: &String| known.contains(&word.as_str());
+        let own = after_its_service(&words, self.server);
+        let reads_at = own.iter().position(|word| is(&READS, word));
+        let before = reads_at.and_then(|at| own.get(..at));
+        !words.iter().any(|word| is(&CHANGES, word)) && before.is_some_and(name_what_is_read)
+    }
 }
 
 /// As a tool of the server is called: two names that differ in nothing else are one there.
@@ -161,6 +224,10 @@ pub(super) fn as_tools_are_named(server: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn reads_at(server: &str, name: &str) -> bool {
+        ServiceTool { name, server }.says_that_it_only_reads()
+    }
 
     #[test]
     fn a_tool_reads_only_where_its_name_says_so_and_says_nothing_else() {
@@ -180,7 +247,33 @@ mod tests {
             "get_post",
             "get_commit",
         ] {
-            assert!(says_that_it_only_reads(reads), "{reads}");
+            assert!(reads_at("Tracker", reads), "{reads}");
+        }
+        // Of the servers that Atlas offers, each by the name of its own list of tools.
+        for reads in [
+            "issue_read",
+            "pull_request_read",
+            "repository_ruleset_read",
+            "custom_properties_read",
+            "projects_get",
+            "projects_list",
+            "actions_get",
+            "actions_list",
+            "get_job_logs",
+            "list_issues",
+            "search_code",
+        ] {
+            assert!(reads_at("GitHub", reads), "{reads}");
+        }
+        for (service, reads) in [
+            ("Slack", "slack_list_channels"),
+            ("Our Slack", "slack_read_channel"),
+            ("linear", "linear_list_issues"),
+            ("Asana", "asana_get_task"),
+            ("Ticket Desk", "ticket_desk_list"),
+            ("Ticket Desk", "ticketdesk_search"),
+        ] {
+            assert!(reads_at(service, reads), "{reads}");
         }
         for other in [
             "delete_issue",
@@ -213,14 +306,34 @@ mod tests {
             "query",
             "query_database",
         ] {
-            assert!(!says_that_it_only_reads(other), "{other}");
+            assert!(!reads_at("Tracker", other), "{other}");
         }
+        for changes in [
+            "issue_write",
+            "sub_issue_write",
+            "label_write",
+            "projects_write",
+            "actions_run_trigger",
+            "pull_request_review_write",
+            "assign_copilot_to_issue",
+            "request_copilot_review",
+            "pull_view",
+            "request_list",
+            "issue_refund_status",
+            "fork_repository",
+            "star_repository",
+            "github_drop_view",
+            "ticket_desk_drop_view",
+        ] {
+            assert!(!reads_at("GitHub", changes), "{changes}");
+        }
+        assert!(!reads_at("Ticket Desk", "desk_list"), "a part of a name");
     }
 
     #[test]
     fn a_tool_has_the_name_it_has_at_a_server_that_was_handed_over() {
         let servers = ["Issue Tracker".to_owned(), "issue_tracker__get".to_owned()];
-        let name = |tool: &str| name_at_its_server(tool, &servers).map(str::to_owned);
+        let name = |tool: &str| ServiceTool::of(tool, &servers).map(|tool| tool.name.to_owned());
         assert_eq!(
             name("mcp__Issue_Tracker__search").as_deref(),
             Some("search")

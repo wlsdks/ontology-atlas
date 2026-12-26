@@ -31,7 +31,8 @@ it('tells a limit that holds now from one that ended the agent, and from no word
     invoke.mockImplementation(invokeOf({ talk_hold: { offer: () => ({ shown: null }), press: () => [became] } }));
     return pageTalkWire.hold('t-1', 'asks-each-write', false);
   };
-  expect(await held({ kind: 'done', did: 'now' })).toBe('now');
-  expect(await held({ kind: 'done', did: 'from-its-next-start' })).toBe('from-its-next-start');
+  expect(await held({ kind: 'done', did: { kind: 'now' } })).toEqual({ kind: 'now' });
+  const began = { kind: 'from-its-next-start', ended: { kind: 'commands', names: ['vite'] } } as const;
+  expect(await held({ kind: 'done', did: began })).toEqual(began);
   expect(await held({ kind: 'unknown' })).toBe('not-held');
 });

@@ -1,10 +1,12 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { LeftRunning } from '@/shared/contract/task-asks';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { standinTalk } from '@/tests/helpers/standin-talk';
 
 import type { UseAcpSessionOptions } from '../held-session';
+import type { TalkWire } from './talk-contract';
 import { openInputOf } from './talk-open';
 import { useTalkSession } from './use-talk-session';
 
@@ -62,8 +64,8 @@ describe('a conversation with Codex', () => {
   });
 
   /** One whose first turn is over, at rest. */
-  async function atRest() {
-    const { talk, now } = await codex();
+  async function atRest(options: Parameters<typeof codex>[0] = {}) {
+    const { talk, now } = await codex(options);
     let first!: Promise<boolean>;
     await act(async () => { first = now().send('Write it down'); });
     await waitFor(() => expect(talk.did.opened).toHaveLength(1));
@@ -89,6 +91,28 @@ describe('a conversation with Codex', () => {
     expect(now().events.filter((event) => event.kind === 'user')).toHaveLength(2);
   });
 
+  it.each([
+    ['what it left running', { kind: 'commands', names: ['pnpm dev'] }, [[true]]],
+    ['what may have run', { kind: 'not-known' }, [[false]]],
+    ['nothing where nothing ran', { kind: 'nothing' }, []],
+  ] as const)('says that another start ended %s', async (_, left, said) => {
+    const onWorkEnded = vi.fn();
+    const { talk, now } = await atRest({ onWorkEnded });
+    talk.next.leftRunning = left as unknown as LeftRunning;
+    talk.next.send = { kind: 'needs-new-start' };
+    await act(async () => { void now().send('Now look only'); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(2));
+    expect(onWorkEnded.mock.calls).toEqual(said);
+  });
+
+  it('says what a stricter limit ended with its agent, which nobody can ask about later', async () => {
+    const onWorkEnded = vi.fn();
+    const { talk } = await atRest({ onWorkEnded });
+    talk.next.isHeld = { kind: 'from-its-next-start', ended: { kind: 'commands', names: ['pnpm dev'] } };
+    await act(async () => writeAskBeforeEveryWrite(true));
+    await waitFor(() => expect(onWorkEnded.mock.calls).toEqual([[true]]));
+  });
+
   it('starts nothing again for a message that was stopped meanwhile', async () => {
     const { talk, now } = await atRest();
     let answer!: (became: { kind: 'needs-new-start' }) => void;
@@ -106,11 +130,11 @@ describe('a conversation with Codex', () => {
     const { talk, now } = await atRest();
     await act(async () => { talk.begin('Said there', 'elsewhere'); });
     expect(now().status).toBe('thinking');
-    let answer!: (held: 'from-its-next-start') => void;
+    let answer!: (held: Awaited<ReturnType<TalkWire['hold']>>) => void;
     talk.next.isHeld = new Promise((resolve) => { answer = resolve; });
     await act(async () => writeAskBeforeEveryWrite(true));
     await act(async () => { talk.tell({ kind: 'stands', stands: 'ended' }); });
-    await act(async () => { answer('from-its-next-start'); });
+    await act(async () => { answer({ kind: 'from-its-next-start', ended: { kind: 'nothing' } }); });
     await waitFor(() => expect(now().status).toBe('ready'));
     expect(now().error).toBeNull();
   });
@@ -140,11 +164,11 @@ describe('a conversation with Codex', () => {
     await act(async () => { void now().send('Write it down'); });
     await waitFor(() => expect(talk.did.opened).toHaveLength(1));
     await act(async () => { talk.begin('Write it down', 'at-the-start'); });
-    let answer!: (held: 'from-its-next-start') => void;
+    let answer!: (held: Awaited<ReturnType<TalkWire['hold']>>) => void;
     talk.next.isHeld = new Promise((resolve) => { answer = resolve; });
     await act(async () => writeAskBeforeEveryWrite(true));
     if (isToldFirst) await act(async () => { talk.tell({ kind: 'stands', stands: 'ended' }); });
-    await act(async () => { answer('from-its-next-start'); });
+    await act(async () => { answer({ kind: 'from-its-next-start', ended: { kind: 'nothing' } }); });
     await waitFor(() => expect(now().status).toBe('ready'));
     expect(now().error).toBeNull();
     expect(noticesOf(now)).toContain('allow-taken-back');
