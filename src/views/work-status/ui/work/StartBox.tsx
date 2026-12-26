@@ -6,13 +6,14 @@ import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
 import type { StartingPoint, StartPreview } from '@/shared/lib/started-work/started-work-link';
-import { Button, Textarea } from '@/shared/ui';
+import { Button, Checkbox, Textarea } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
 import { Input } from '@/shared/ui/fields/input';
 import { Select } from '@/shared/ui/fields/select';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { watchDroppedFiles } from '@/features/terminal';
 
+import { reportPreference } from '../../model/work/report-preference';
 import type { TaskProject } from '../../model/work/task-projects';
 import type { StartBox as Box } from '../../model/work/work-desk';
 import { WholePath } from '../ask/FolderPath';
@@ -60,6 +61,9 @@ export function StartBox({ box, nowMs, choice = null, word, presses, unusable, o
   const lacksProject = choice !== null && choice.chosen === null;
   const would = unusable === undefined && !lacksProject && preview?.is === 'would' ? preview : null;
 
+  const asksReport = reportPreference.use() === 'ask';
+  const request = isEmpty ? null : (would?.reportRequest ?? null);
+
   useEffect(() => {
     const element = field.current;
     if (presses === 0 || !element) return;
@@ -67,7 +71,7 @@ export function StartBox({ box, nowMs, choice = null, word, presses, unusable, o
     element.setSelectionRange(element.value.length, element.value.length);
   }, [presses]);
 
-  const asked = useDebounced(JSON.stringify([text, branch, choice?.chosen?.path]), PAUSE_MS);
+  const asked = useDebounced(JSON.stringify([text, branch, choice?.chosen?.path, asksReport]), PAUSE_MS);
   useEffect(() => {
     void onPreview();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a pause in typing asks, not a new function of the parent
@@ -167,6 +171,13 @@ export function StartBox({ box, nowMs, choice = null, word, presses, unusable, o
         {says ?? (choice?.chosen ? t('keepsIn', { project: choice.chosen.name }) : t('keeps'))}
       </p>
       {unusable === undefined && refusal?.is === 'account' ? <div className="px-4.5 pt-1"><AccountsLink /></div> : null}
+      {request === null ? null : (
+        // It takes no height, so the box in the middle of the screen stays where it is as this comes.
+        <div className="h-0">
+          <Checkbox tone="quiet" data-testid="work-box-report" checked={asksReport} disabled={isStarting} onChange={(event) => reportPreference.write(event.target.checked ? 'ask' : 'leave')} label={t('askReport')} className="min-h-7 px-4.5 text-body leading-body text-[color:var(--color-text-secondary)]" />
+          {asksReport ? <p data-testid="work-box-report-request" lang="en" className="select-text pb-4 pl-10.5 pr-4.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{request}</p> : null}
+        </div>
+      )}
     </div>
   );
 }

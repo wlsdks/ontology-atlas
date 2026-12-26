@@ -16,6 +16,7 @@ import type { ListRow } from '../sessions/list-layout';
 import { StateWord } from '../sessions/StateWord';
 import { useFrozen } from '../sessions/use-frozen';
 import { useRowGlide } from '../sessions/use-row-glide';
+import type { RowCame } from './came/what-came';
 import { ComputerLine } from './ComputerLine';
 import { TakenOffRow } from './TakenOffRow';
 import { lostPlaceOf } from './use-place-words';
@@ -33,6 +34,8 @@ export interface WorkListProps {
   chosen: string | null;
   /** What the conversation beside the list says of its row. */
   standsOf: (row: WorkRow) => RowStanding | null;
+  /** What came of a task, for its row. */
+  cameOf: (row: WorkRow) => RowCame | null;
   isNewShown: boolean;
   /** The task whose stage offers Continue itself. */
   continuesThere: string | null;
@@ -62,7 +65,7 @@ export interface WorkListProps {
 }
 
 /** The tasks, who waits first; then the agents started elsewhere, folded, and this computer. */
-export function WorkList({ monitor, list, chosen, standsOf, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, isUsable = true, notice, diskShort, chooseRepository, onNew, onChoose, onContinue, onPutBack, onGone, onElsewhere, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, isUsable = true, notice, diskShort, chooseRepository, onNew, onChoose, onContinue, onPutBack, onGone, onElsewhere, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const pane = useRef<HTMLDivElement>(null);
@@ -113,6 +116,7 @@ export function WorkList({ monitor, list, chosen, standsOf, isNewShown, continue
                   endedAtMs={state.endedAtMs[row.key] ?? null}
                   spell={spellOf(row)}
                   stands={standsOf(row)}
+                  came={cameOf(row)}
                   changes={row.kind === 'task' ? changesOf(row.task) : null}
                   continuesThere={row.key === continuesThere}
                   nowMs={nowMs}

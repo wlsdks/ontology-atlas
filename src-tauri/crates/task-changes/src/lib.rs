@@ -28,8 +28,8 @@ mod read;
 mod unchanged;
 
 pub use answer::{
-    ChangedFile, Extent, How, Kind, Lines, NotCounted, NotRead, Place, PlaceOf, SharedWith, Shares,
-    TaskChanges, TaskId, TaskRead, Total,
+    ChangedFile, Extent, How, Kind, Landed, Lines, NotCounted, NotRead, Place, PlaceOf, SharedWith,
+    Shares, TaskChanges, TaskId, TaskRead, Total,
 };
 pub use filters::Filters;
 pub use git::{Git, Limits, NoAnswer};

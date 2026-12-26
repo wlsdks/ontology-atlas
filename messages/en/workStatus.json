@@ -633,7 +633,7 @@
     "putBack": "Put back",
     "again": "Try again",
     "notHere": "Starting work from Atlas needs macOS or Linux for now. On this computer, start your agent in your own terminal.",
-    "reads": "Work you start here runs in your own shell. Atlas shows the terminal and saves nothing that is written in it. The first message you type in Atlas shows in this computer's list of running programs until the agent ends. To go on after a restart, Atlas keeps one line per task on this computer: what it was, its folder and its branch.",
+    "reads": "Work you start here runs in your own shell. Atlas shows the terminal and saves nothing that is written in it, except the agent's last message about each task, with secrets hidden where Atlas can tell them. The first message you type in Atlas shows in this computer's list of running programs until the agent ends. To go on after a restart, Atlas keeps one line per task on this computer: what it was, how it ended, its folder and its branch.",
     "pane": {
       "folderOf": "{name} folder",
       "rest": "{count, plural, one {# other place} other {# other places}}",
@@ -668,7 +668,9 @@
         "no-start": "Git no longer says where this branch began, so its changed files are not known",
         "unreadable": "The changed files could not be read",
         "late": "The changed files were not read in time. Atlas tries again."
-      }
+      },
+      "landed": "Its commits are in the main branch.",
+      "partlyLanded": "Some of its commits are in the main branch."
     },
     "leftBefore": "An earlier try to start this could not be cleared away. What is left is below.",
     "fail": {
@@ -842,7 +844,65 @@
       "added": "Added",
       "removed": "Removed",
       "closed": "{name} is closed. Open it again from the changed files."
-    }
+    },
+    "came": {
+      "putAway": "Put away",
+      "open": "Show again",
+      "report": "{agent}’s report",
+      "words": "{agent}’s last words",
+      "saidNone": "says none",
+      "notSaid": "not said",
+      "more": "{count} more",
+      "moreUncounted": "Show more",
+      "head": {
+        "finished": "Finished {age} ago",
+        "worked-on": "{age} ago",
+        "stopped": "You stopped it {age} ago",
+        "failed": "Failed {age} ago",
+        "left": "Closed {age} ago while working",
+        "not-heard": "End not heard"
+      },
+      "section": {
+        "leftOut": "Left out",
+        "notChecked": "Not checked",
+        "decided": "Decided",
+        "did": "Did"
+      },
+      "line": {
+        "went-on": "It worked on after this and gave no new report.",
+        "cut": "Only part of this long report is kept. The terminal has the rest.",
+        "no-report": "It gave no report. Read whether anything was left out.",
+        "stopped-early": "It stopped before a report, so what was left out or not checked is unknown.",
+        "not-finished": "It did not finish and gave no report.",
+        "not-heard": "Atlas was closed while it worked, so how it ended is unknown. The files are read from the folder now.",
+        "words-not-heard": "Its last words were not heard.",
+        "may-still-run": "Something it started may still be running."
+      },
+      "wentOn": {
+        "finished": "It worked on after this and finished {age} ago. It gave no new report.",
+        "stopped": "It worked on after this until you stopped it {age} ago. It gave no new report.",
+        "failed": "It worked on after this and failed {age} ago. It gave no new report.",
+        "left": "It worked on after this and was closed {age} ago while working. It gave no new report.",
+        "not-heard": "It worked on after this, but Atlas was closed, so how it ended is unknown."
+      },
+      "row": {
+        "left-out": "{count} left out",
+        "not-checked": "{count} not checked",
+        "left-out-not-said": "does not say what it left out",
+        "not-checked-not-said": "does not say what it checked",
+        "some-left-out": "some left out",
+        "some-not-checked": "some not checked",
+        "some-of-both": "some left out, some not checked",
+        "both": "{first}, {second}",
+        "nothing-missing": "says nothing is missing",
+        "neither-said": "does not say what is missing",
+        "no-report": "ended without a report",
+        "failed": "failed, no report",
+        "left": "closed while working",
+        "not-heard": "Atlas closed, end not heard"
+      }
+    },
+    "askReport": "Ask it to report what it left out and did not check"
   },
   "conversation": {
     "view": {

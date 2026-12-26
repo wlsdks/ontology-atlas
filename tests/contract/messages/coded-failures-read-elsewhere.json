@@ -456,6 +456,33 @@
     ],
     "why": "The opened step says by itself that nothing is held of what it gave back."
   },
+  "task-ends-not-supported-here": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/task_ends.rs"
+      }
+    ],
+    "why": "No screen shows an end yet. Where Atlas starts no work there is no task to show one for."
+  },
+  "task-end-settle-no-such-end": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/task_end_settle.rs"
+      }
+    ],
+    "why": "No screen settles an end yet. Something later came of the task, and the next read shows that."
+  },
+  "task-end-settle-not-saved": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/task_end_settle.rs"
+      }
+    ],
+    "why": "No screen settles an end yet. The end stays as it was. The screen that settles it needs a sentence of its own."
+  },
   "talk-hold-no-talk": {
     "reader": "background",
     "read": [

@@ -20,6 +20,7 @@ pub enum TaskRead {
         /// branch it has taken in since.
         since: String,
         total: Total,
+        landed: Landed,
         /// The one last changed on disk first, those gone from it at the end. At most 2,000 of them.
         files: Vec<ChangedFile>,
         /// In order of the files.
@@ -28,6 +29,19 @@ pub enum TaskRead {
     NotRead {
         why: NotRead,
     },
+}
+
+/// Whether the commits made in the task are in the main branch, here or as last fetched. Files that wait
+/// for a commit are in none.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Landed {
+    /// None is, or none was made. Work that came in as another commit, as a squash or a rebase brings it,
+    /// is not seen either.
+    NotSeen,
+    /// Some are, and the branch has others.
+    Partly,
+    Whole,
 }
 
 /// Why nothing is told of one task. The others stand.

@@ -21,6 +21,7 @@ use super::*;
 use crate::answers::{Agent, Left, SetUpEnd, StartingPoint};
 
 mod coming_back;
+mod ends;
 mod folders;
 mod on_an_account;
 
@@ -207,6 +208,7 @@ impl Desk {
             repository: self.at("shop"),
             message: message.into(),
             branch: None,
+            report: ReportAsked::No,
             account: AccountId::Terminal,
             size: SIZE,
         }
@@ -737,7 +739,7 @@ fn a_repository_of_any_shape_gets_its_folder_beside_the_main_checkout() {
 
     git(&shop, &["checkout", "-q", "--detach"]);
     git(&shop, &["branch", "-D", "main"]);
-    let Preview::Would { from, .. } = desk.work.preview(&shop, "x", None) else {
+    let Preview::Would { from, .. } = desk.work.preview(&shop, "x", None, ReportAsked::No) else {
         panic!("a detached HEAD is a place to begin")
     };
     assert!(
@@ -794,7 +796,9 @@ fn a_repository_atlas_cannot_begin_in_is_refused_before_anything_is_made() {
         let StartAnswer::Refused { why } = desk.work.start(&Turns::of_the_app(), &ask) else {
             panic!("{name}")
         };
-        let preview = desk.work.preview(&desk.at(name), "work", None);
+        let preview = desk
+            .work
+            .preview(&desk.at(name), "work", None, ReportAsked::No);
         assert_eq!(preview, Preview::Refused { why: why.clone() });
         why
     };
@@ -906,7 +910,9 @@ fn a_second_press_makes_nothing_and_another_sentence_gets_a_name_of_its_own() {
         || desk.work.list().unwrap().len() == 2,
         || "the second row".into(),
     );
-    let Preview::Would { branch, .. } = desk.work.preview(&desk.at("shop"), "fix login", None)
+    let Preview::Would { branch, .. } =
+        desk.work
+            .preview(&desk.at("shop"), "fix login", None, ReportAsked::No)
     else {
         panic!("it would")
     };
@@ -1139,15 +1145,19 @@ fn a_preview_says_what_start_does_and_writes_nothing() {
         ],
     );
     let before = desk.all_there_is();
-    let preview = |work: &StartedWork, message: &str, branch: Option<&str>| match work
-        .preview(&shop, message, branch)
-    {
+    let preview = |work: &StartedWork, message: &str, branch: Option<&str>| match work.preview(
+        &shop,
+        message,
+        branch,
+        ReportAsked::No,
+    ) {
         Preview::Would {
             branch,
             folder,
             from,
             left_out,
             problem,
+            ..
         } => (branch, folder, from, left_out, problem),
         Preview::Refused { why } => panic!("{why:?}"),
     };
@@ -1405,7 +1415,7 @@ fn a_folder_that_only_names_a_repository_starts_nothing_in_it() {
         let StartAnswer::Refused { why } = answer else {
             panic!("{name}: {answer:?}")
         };
-        let preview = work.preview(&repository, "from a bait", None);
+        let preview = work.preview(&repository, "from a bait", None, ReportAsked::No);
         assert_eq!(preview, Preview::Refused { why: why.clone() }, "{name}");
         told.push((name, why));
     }
@@ -1438,7 +1448,9 @@ fn a_place_inside_another_checkout_is_refused_unless_it_is_ignored_there() {
         let why = Refusal::InsideAnother {
             repository: shop.clone(),
         };
-        let preview = desk.work.preview(&shop.join(name), "work inside", None);
+        let preview = desk
+            .work
+            .preview(&shop.join(name), "work inside", None, ReportAsked::No);
         assert_eq!(preview, Preview::Refused { why: why.clone() }, "{name}");
         let answer = desk.work.start(&Turns::of_the_app(), &ask(name));
         assert_eq!(answer, StartAnswer::Refused { why }, "{name}");
