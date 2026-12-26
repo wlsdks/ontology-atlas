@@ -39,7 +39,7 @@ test('reads no code before the press, then shows the sentence beside the code th
   await installGrayAreaHarness(page);
   await openGrayAreaPreview(page);
   await expect(page.getByTestId('gray-area-scope-preview')).toContainText(CONNECTED_CODE);
-  expect(await grayAreaCalls(page, 'read_gray_area_evidence')).toBe(0);
+  expect(await grayAreaCalls(page, 'gray_area_evidence')).toBe(0);
   await press(page, 'Check');
   await expect(title(page)).toHaveText('4 parts to look at again in Retry dispatch');
   const row = page.getByTestId('gray-area-changed-source').first();
@@ -161,7 +161,7 @@ test('Edit opens the document in its editor, and Back returns to its page in the
     await expect(page.getByTestId('gray-area-changed-code')).toBeVisible();
     await expect(title(page)).toHaveText('Retry dispatch');
   }
-  expect(await grayAreaCalls(page, 'read_gray_area_evidence'), 'nothing was written, so nothing is read again').toBe(1);
+  expect(await grayAreaCalls(page, 'gray_area_evidence'), 'nothing was written, so nothing is read again').toBe(1);
 });
 
 test('Still right writes the review once, takes the row off, and Undo brings both back', async ({ page }) => {
@@ -194,11 +194,11 @@ test('Undo brings the row back before its write is read back, and asks for no ne
   const rows = page.getByTestId('gray-area-changed-source');
   for (const _time of ['first', 'second']) {
     await openChangedPage(page);
-    const read = (await grayAreaCalls(page, 'read_gray_area_evidence')) + 1;
+    const read = (await grayAreaCalls(page, 'gray_area_evidence')) + 1;
     await press(page, 'Still right');
     await expect(rows).toHaveCount(0);
     // The review was read back, so what the panel holds names the row no more.
-    await expect.poll(() => grayAreaCalls(page, 'read_gray_area_evidence')).toBeGreaterThanOrEqual(read);
+    await expect.poll(() => grayAreaCalls(page, 'gray_area_evidence')).toBeGreaterThanOrEqual(read);
     await waitFrames(page);
     await setGrayArea(page, { held: true });
     await expect.poll(async () => (await work.snapshot(page)).files[DOCUMENT]).toMatch(/^reviewed_at: /m);
@@ -229,7 +229,7 @@ test('leaving the map and coming back finds the panel as it was left', async ({ 
   await openChangedPage(page);
   await away();
   await expect(page.getByTestId('gray-area-changed-code')).toBeVisible();
-  expect(await grayAreaCalls(page, 'read_gray_area_evidence')).toBe(1);
+  expect(await grayAreaCalls(page, 'gray_area_evidence')).toBe(1);
   await page.keyboard.press('Escape');
   await press(page, 'Show 1 hidden suggestion');
   await expect(title(page)).toHaveText('4 parts to look at again in Retry dispatch');

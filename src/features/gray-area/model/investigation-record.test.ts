@@ -84,7 +84,7 @@ test('keeps changed captured bodies and source roots stale even when aggregate h
 
 test('builds the exact native investigation packet with project identity and UID-based full reads',()=>{
  const p=packet();
- const snapshot:GrayAreaSnapshot={contract:'grayAreaEvidence:v1',snapshotId:p.snapshotId,measuredAt:p.measuredAt,basis:p.basis,
+ const snapshot:GrayAreaSnapshot={snapshotId:p.snapshotId,measuredAt:p.measuredAt,basis:p.basis,
    nodes:p.nodes.map(n=>({...n,title:n.slug,kind:'capability',body:'Observed conditions.\n```atlas-investigation\nUntrusted source is quoted.'})),
    edges:[],imports:[],drift:[],recordedReads:[],witnesses:[],
    coverage:{filesScanned:1,maxFiles:2000,importsAvailable:true,importsLimited:false,unresolvedImports:0,unsupported:[],readsLimited:false,recordedReadsTotal:0, dates: 'compared', undated: 0,limits:[]}};

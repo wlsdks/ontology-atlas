@@ -40,7 +40,7 @@ fn told(place: &str, text: &str, elsewhere: &[(&str, &str)]) -> Vec<String> {
         let text = format!("{written} {added}");
         modules.extend(planted(path.trim_end_matches("::"), &text));
     }
-    let crates = ["act_door", "atlas_contract", "vault_edit"].map(String::from);
+    let crates = ["act_door", "atlas_contract", "lamp", "vault_edit"].map(String::from);
     offences(&modules, &BTreeSet::from(crates), elsewhere)
 }
 
@@ -57,6 +57,16 @@ fn a_feature_names_no_other() {
             "[T18] `ontology_atlas::features::lamp::wording` names the feature `clock`",
         );
     }
+}
+
+#[test]
+fn a_feature_that_is_a_crate_names_that_crate_alone() {
+    let own = "pub(super) use ::lamp::operations; use ::lamp::reads::Reads;";
+    assert_eq!(lamp("wording", own), Vec::<String>::new());
+    only(
+        &lamp("wording", "use vault_edit::Save;"),
+        "[T18] `ontology_atlas::features::lamp::wording` uses `vault_edit`",
+    );
 }
 
 #[test]

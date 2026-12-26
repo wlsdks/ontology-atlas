@@ -16,8 +16,8 @@
 use test_git_settings as _;
 
 mod changed_code;
-pub mod commands;
 mod documents;
+mod evidence;
 mod left_out;
 pub mod operations;
 pub mod reads;
@@ -27,6 +27,7 @@ pub mod reads;
 )]
 mod rpc;
 mod scope;
+mod stop;
 #[cfg(unix)]
 #[expect(
     clippy::disallowed_types,
@@ -38,53 +39,34 @@ mod scope;
 )]
 mod system_calls;
 
+use atlas_contract::{Count, Moment};
 use changed_code::read_drift;
 use documents::ReadDocument;
+use evidence::{
+    CheckEvidence, EvidenceBasis, GrayAreaCoverage, GrayAreaEdge, GrayAreaImport, GrayAreaWitness,
+    RecordedRead, SnapshotId, SourceId,
+};
 use git_calls::repo::verify_identity;
 use granted_vault::{BoundSource, GrantedVault, resolve_binding};
 use left_out::CheckedVault;
 use rpc::EvidenceReader;
 use scope::{
-    digest, excerpt_source_path, observe_scoped_source, safe_source_path, source_witness,
-    vault_digest,
+    digest, excerpt_source_path, observe_scoped_source, safe_source_path, sha256_of,
+    source_witness, vault_digest,
 };
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
+use stop::GrayAreaStop as Stop;
 
 const MAX_FILES: usize = 2000;
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EvidenceBasis {
-    project_slug: String,
-    selected_uids: Vec<String>,
-    source_id: String,
-    source_fingerprint: String,
-    source_roots: Vec<String>,
-    graph_digest: String,
-    body_digest: String,
-    binding_digest: String,
-}
-
-/// The granted ontology folder. Whatever the system says of one it cannot open is not the code's.
-fn opened_vault(vault_path: &str) -> Result<GrantedVault, String> {
-    GrantedVault::named(vault_path).map_err(|code| {
-        if code == "vault-root-not-granted" {
-            code
-        } else {
-            "vault_unavailable".into()
-        }
-    })
-}
-
 /// Whether the code folder is still what it was connected as, told apart from Git not answering.
-fn same_folder(binding: &BoundSource) -> Result<(), String> {
+fn same_folder(binding: &BoundSource) -> Result<(), Stop> {
     verify_identity(binding).map_err(|code| {
         if code == "binding_identity_changed" {
-            code
+            Stop::BindingIdentityChanged
         } else {
-            "git_unavailable".into()
+            Stop::GitUnavailable
         }
     })
 }
@@ -94,19 +76,19 @@ fn string<'a>(row: &'a Value, key: &str) -> &'a str {
 }
 /// A list the reader program always sends. One that is not there is another program's answer, not
 /// an empty list.
-fn rows(value: &Value, key: &str) -> Result<Vec<Value>, String> {
+fn rows(value: &Value, key: &str) -> Result<Vec<Value>, Stop> {
     let list = value.get(key).and_then(Value::as_array).cloned();
-    list.ok_or_else(|| "reader_unavailable".into())
+    list.ok_or(Stop::ReaderUnavailable)
 }
 
 /// What the documents themselves call unknown: the rows about `scope`, how many the folder has, and
 /// whether the program sent fewer.
-fn recorded_reads(growth: &Value, scope: &[String]) -> Result<(Vec<Value>, u64, bool), String> {
+fn recorded_reads(growth: &Value, scope: &[String]) -> Result<(Vec<Value>, u64, bool), Stop> {
     let sent = rows(growth, "nextReads")?;
     let total = growth
         .pointer("/summary/nextReads")
         .and_then(Value::as_u64)
-        .ok_or("reader_unavailable")?;
+        .ok_or(Stop::ReaderUnavailable)?;
     let is_cut = total > sent.len() as u64;
     let about_scope = |row: &Value| scope.iter().any(|slug| slug == string(row, "slug"));
     Ok((
@@ -129,16 +111,16 @@ fn selected_scope(
     edges: &[Value],
     project: &str,
     uids: &[String],
-) -> Result<(Vec<String>, HashSet<String>), String> {
+) -> Result<(Vec<String>, HashSet<String>), Stop> {
     if uids.len() > MOST_CHOSEN {
-        return Err("scope_limit".into());
+        return Err(Stop::ScopeLimit);
     }
     if uids.is_empty()
         || !nodes
             .iter()
             .any(|n| string(n, "slug") == project && string(n, "kind") == "project")
     {
-        return Err("scope_invalid".into());
+        return Err(Stop::ScopeInvalid);
     }
     let mut contained = HashSet::from([project.to_string()]);
     loop {
@@ -165,10 +147,10 @@ fn selected_scope(
     for uid in uids {
         let matches: Vec<_> = nodes.iter().filter(|n| string(n, "uid") == uid).collect();
         let [node] = matches.as_slice() else {
-            return Err("scope_invalid".into());
+            return Err(Stop::ScopeInvalid);
         };
         if !contained.contains(string(node, "slug")) {
-            return Err("scope_invalid".into());
+            return Err(Stop::ScopeInvalid);
         }
         scope.insert(string(node, "slug").to_string());
     }
@@ -219,7 +201,7 @@ fn selected_scope(
     let mut result: Vec<_> = scope.into_iter().collect();
     result.sort();
     if result.len() > MOST_DOCUMENTS {
-        return Err("scope_limit".into());
+        return Err(Stop::ScopeLimit);
     }
     Ok((result, contained))
 }
@@ -248,7 +230,7 @@ fn capabilities_around(nodes: &[Value], edges: &[Value], scope: &[String]) -> Ve
 }
 
 /// The folders of the code that the documents of `scope` name, inside the code folder.
-fn source_folders(nodes: &[Value], scope: &[String]) -> Result<Vec<String>, String> {
+fn source_folders(nodes: &[Value], scope: &[String]) -> Result<Vec<String>, Stop> {
     let folders: BTreeSet<String> = nodes
         .iter()
         .filter(|node| scope.iter().any(|slug| slug == string(node, "slug")))
@@ -266,10 +248,10 @@ fn source_folders(nodes: &[Value], scope: &[String]) -> Result<Vec<String>, Stri
         })
         .collect();
     if folders.is_empty() {
-        return Err("scope_no_code".into());
+        return Err(Stop::ScopeNoCode);
     }
     if folders.len() > MOST_FOLDERS {
-        return Err("scope_limit".into());
+        return Err(Stop::ScopeLimit);
     }
     Ok(folders.into_iter().collect())
 }
@@ -279,13 +261,13 @@ fn source_folders(nodes: &[Value], scope: &[String]) -> Result<Vec<String>, Stri
     reason = "kept whole until the function-size follow-up splits it"
 )]
 fn read_evidence(
-    vault_path: &str,
+    vault: &GrantedVault,
     checked: &CheckedVault<'_>,
     project_slug: String,
     selected_uids: Vec<String>,
     binding: BoundSource,
     body_digest: String,
-) -> Result<Value, String> {
+) -> Result<CheckEvidence, Stop> {
     let mut reader = EvidenceReader::start(checked.folder(), &scope::SourceObservation::empty())?;
     let graph = reader.call(
         "compile_ontology",
@@ -300,7 +282,7 @@ fn read_evidence(
             .and_then(Value::as_bool)
             == Some(true)
     {
-        return Err("graph_limit".into());
+        return Err(Stop::GraphLimit);
     }
     let nodes = rows(&graph, "nodes")?;
     let edges = rows(&graph, "edges")?;
@@ -315,7 +297,7 @@ fn read_evidence(
         reader
             .call("infer_imports", &json!({"maxFiles":MAX_FILES,"sourceFolders":source_folders,"ignore":source.ignored_names,"reconcile":false,"reviewMode":"full","allowLargeResponse":true}))
             // This one reads code, so its refusal is about the code folder, not the ontology.
-            .map_err(|code| if code == "reader_refused" { "source_unavailable".into() } else { code })?
+            .map_err(|code| if code == Stop::ReaderRefused { Stop::SourceUnavailable } else { code })?
     } else {
         json!({"edges":[],"unresolved":[],"filesScanned":0})
     };
@@ -325,7 +307,7 @@ fn read_evidence(
             .and_then(Value::as_str)
             != Some("confinedSourceReads:v1")
     {
-        return Err("reader_boundary_unavailable".into());
+        return Err(Stop::ReaderBoundaryUnavailable);
     }
     let imports = rows(&import_result, "edges")?;
     let unresolved = rows(&import_result, "unresolved")?.len();
@@ -353,7 +335,7 @@ fn read_evidence(
     scope.sort();
     scope.dedup();
     if scope.len() > MOST_DOCUMENTS {
-        return Err("scope_limit".into());
+        return Err(Stop::ScopeLimit);
     }
     let around = capabilities_around(&nodes, &edges, &scope);
     let read: Vec<&String> = scope.iter().chain(&around).collect();
@@ -362,10 +344,10 @@ fn read_evidence(
         let result = reader.call("get_concepts", &json!({"slugs":chunk,"body":"full"}))?;
         for row in rows(&result, "concepts")? {
             if row.pointer("/bodyInfo/truncated").and_then(Value::as_bool) == Some(true) {
-                return Err("vault_limit".into());
+                return Err(Stop::VaultLimit);
             }
             if row.get("ok").and_then(Value::as_bool) == Some(false) || row.get("body").is_none() {
-                return Err("scope_changed".into());
+                return Err(Stop::ScopeChanged);
             }
             documents.push(ReadDocument::of(
                 &row,
@@ -381,35 +363,35 @@ fn read_evidence(
     let (recorded_reads, reads_total, reads_limited) = recorded_reads(&growth, &scope)?;
     let mut source_paths: Vec<String> = documents
         .iter()
-        .map(|read| string(&read.row, "path").to_string())
-        .filter(|p| !p.is_empty())
+        .filter_map(|read| read.node.code())
+        .map(str::to_string)
         .collect();
     source_paths.sort();
     source_paths.dedup();
-    let witnesses_limited = source_paths.len() > 16;
-    source_paths.truncate(16);
-    let witnesses: Vec<Value> = source_paths
+    let witnesses_limited = source_paths.len() > MOST_WITNESSES;
+    source_paths.truncate(MOST_WITNESSES);
+    let witnesses: Vec<GrayAreaWitness> = source_paths
         .iter()
         .map(|path| source_witness(&source_root, &source, path))
         .collect();
-    let drift = read_drift(vault_path, &binding, &documents);
-    let documents: Vec<Value> = documents
+    let drift = read_drift(&vault.to_string_lossy(), &binding, &documents);
+    let nodes = documents
         .into_iter()
         .chain(beside)
-        .map(|read| read.row)
+        .map(|read| read.node)
         .collect();
     let basis = EvidenceBasis {
         project_slug,
         selected_uids,
-        source_id: binding.source_id,
+        source_id: SourceId(binding.source_id),
         source_fingerprint: source.fingerprint,
         source_roots: source_folders.clone(),
         graph_digest: string(&graph, "graphHash").into(),
         body_digest,
         binding_digest: binding.binding_digest,
     };
-    if !check_basis(vault_path, &basis, &witnesses)? {
-        return Err("changed_during_read".into());
+    if !still_stands(vault, &basis, &seen_files(&witnesses))? {
+        return Err(Stop::ChangedDuringRead);
     }
     let mut limits = vec![
         "static_imports_only",
@@ -427,14 +409,36 @@ fn read_evidence(
     let files_scanned = import_result
         .get("filesScanned")
         .and_then(Value::as_u64)
-        .ok_or("reader_unavailable")?;
-    let mut identity = serde_json::to_vec(&basis).map_err(|_| "reader_unavailable")?;
-    identity.extend(serde_json::to_vec(&witnesses).map_err(|_| "reader_unavailable")?);
-    Ok(json!({
-        "contract":"grayAreaEvidence:v1","leftOut":checked.left_out(),"snapshotId":digest(&identity),"measuredAt":rfc3339_time::now_text(),"basis":basis,
-        "nodes":documents,"edges":edges,"imports":imports,"drift":drift.rows,"recordedReads":recorded_reads,"witnesses":witnesses,
-        "coverage":{"filesScanned":files_scanned,"inventoryFiles":source.files.len(),"sourceFolders":source_folders,"maxFiles":MAX_FILES,"importsAvailable":imports_available,"importsLimited":imports_limited(files_scanned, source.files.len()),"unresolvedImports":unresolved,"unsupported":["runtime dispatch","unsupported languages"],"readsLimited":reads_limited,"recordedReadsTotal":reads_total,"dates":drift.dates,"undated":drift.undated,"limits":limits}
-    }))
+        .ok_or(Stop::ReaderUnavailable)?;
+    let mut identity = serde_json::to_vec(&basis).map_err(|_| Stop::ReaderUnavailable)?;
+    identity.extend(serde_json::to_vec(&witnesses).map_err(|_| Stop::ReaderUnavailable)?);
+    Ok(CheckEvidence {
+        snapshot_id: SnapshotId(digest(&identity)),
+        measured_at: Moment::parse(&rfc3339_time::now_text()).ok_or(Stop::Unexplained)?,
+        basis,
+        nodes,
+        edges: edges.iter().map(GrayAreaEdge::of).collect(),
+        imports: imports.iter().map(GrayAreaImport::of).collect(),
+        drift: drift.rows,
+        recorded_reads: recorded_reads.iter().map(RecordedRead::of).collect(),
+        witnesses,
+        left_out: checked.left_out().to_vec(),
+        coverage: GrayAreaCoverage {
+            files_scanned: Count::of(files_scanned),
+            inventory_files: Count::of(source.files.len() as u64),
+            source_folders,
+            max_files: Count::of(MAX_FILES as u64),
+            imports_available,
+            imports_limited: imports_limited(files_scanned, source.files.len()),
+            unresolved_imports: Count::of(unresolved as u64),
+            unsupported: vec!["runtime dispatch", "unsupported languages"],
+            reads_limited,
+            recorded_reads_total: Count::of(reads_total),
+            dates: drift.dates,
+            undated: Count::of(drift.undated as u64),
+            limits,
+        },
+    })
 }
 
 /// Whether the import scan left files out: it stopped at the cap while the inventory holds more
@@ -443,19 +447,40 @@ fn imports_limited(files_scanned: u64, inventory_files: usize) -> bool {
     files_scanned >= MAX_FILES as u64 && inventory_files > MAX_FILES
 }
 
-fn check_basis(
-    vault_path: &str,
+/// The most code files one check shows lines of.
+const MOST_WITNESSES: usize = 16;
+
+/// A code file whose lines were shown, and the digest of its whole text.
+struct SeenFile<'a> {
+    path: &'a str,
+    sha256: &'a str,
+}
+
+fn seen_files(witnesses: &[GrayAreaWitness]) -> Vec<SeenFile<'_>> {
+    let read = witnesses.iter().filter_map(|witness| match witness {
+        GrayAreaWitness::Read {
+            path,
+            full_file_sha256,
+            ..
+        } => Some(SeenFile {
+            path,
+            sha256: full_file_sha256,
+        }),
+        GrayAreaWitness::Refused { .. } => None,
+    });
+    read.collect()
+}
+
+/// Whether the documents, the connection and the code are all what they were at the check.
+fn still_stands(
+    vault: &GrantedVault,
     basis: &EvidenceBasis,
-    witnesses: &[Value],
-) -> Result<bool, String> {
-    if witnesses.len() > 16 {
-        return Ok(false);
-    }
-    let vault = opened_vault(vault_path)?;
-    let binding = resolve_binding(&vault, &basis.project_slug)?;
-    if binding.source_id != basis.source_id
+    seen: &[SeenFile<'_>],
+) -> Result<bool, Stop> {
+    let binding = resolve_binding(vault, &basis.project_slug)?;
+    if binding.source_id != basis.source_id.0
         || binding.binding_digest != basis.binding_digest
-        || vault_digest(&vault)? != basis.body_digest
+        || vault_digest(vault)? != basis.body_digest
     {
         return Ok(false);
     }
@@ -468,16 +493,14 @@ fn check_basis(
     if source.fingerprint != basis.source_fingerprint {
         return Ok(false);
     }
-    for witness in witnesses.iter().filter(|w| string(w, "status") == "read") {
-        let path = string(witness, "path");
-        if !excerpt_source_path(Path::new(path)) {
+    for file in seen {
+        if !excerpt_source_path(Path::new(file.path)) {
             return Ok(false);
         }
-        let text = source_root.read_text(Path::new(path))?;
+        let text = source_root.read_text(Path::new(file.path))?;
         if text.as_bytes().contains(&0)
             || text.len() > 256 * 1024
-            || digest(text.as_bytes()).trim_start_matches("sha256:")
-                != string(witness, "fullFileSha256")
+            || sha256_of(&text) != file.sha256
         {
             return Ok(false);
         }
@@ -501,9 +524,7 @@ mod unix_tests;
 )]
 mod unsupported_platform_tests {
     use super::*;
-    use crate::commands::{
-        check_gray_area_evidence, preview_gray_area_scope, read_gray_area_evidence,
-    };
+    use crate::operations::asked_tests::{evidence, scope, standing};
     use std::fs;
 
     #[test]
@@ -530,41 +551,27 @@ mod unsupported_platform_tests {
         let basis = EvidenceBasis {
             project_slug: "project".into(),
             selected_uids: vec!["node".into()],
-            source_id,
+            source_id: SourceId(source_id),
             source_fingerprint: "unmeasured".into(),
             source_roots: vec![".".into()],
             graph_digest: "unmeasured".into(),
             body_digest: "unmeasured".into(),
             binding_digest: "unmeasured".into(),
         };
-        let path = root.to_string_lossy().into_owned();
-        assert_eq!(
-            preview_gray_area_scope(path.clone(), "project".into(), None, None).unwrap_err(),
-            json!("unsupported_platform")
-        );
-        assert_eq!(
-            read_gray_area_evidence(
-                path.clone(),
-                "project".into(),
-                vec!["node".into()],
-                "unmeasured".into()
-            )
-            .unwrap_err(),
-            json!("unsupported_platform")
-        );
-        assert_eq!(
-            check_gray_area_evidence(path, basis, vec![])
-                .err()
-                .as_deref(),
-            Some("unsupported_platform")
-        );
+        for stopped in [
+            scope(&root, "project", None),
+            evidence(&root, &["node"], "unmeasured"),
+        ] {
+            assert_eq!(stopped["why"], "unsupported-platform", "{stopped}");
+        }
+        assert_eq!(standing(&root, &basis, &[]), json!(false));
         assert_eq!(
             root.read_text(Path::new("source.ts")).err().as_deref(),
             Some("unsupported_platform")
         );
         assert_eq!(
-            observe_scoped_source(&root, &[".".into()]).err().as_deref(),
-            Some("unsupported_platform")
+            observe_scoped_source(&root, &[".".into()]).err(),
+            Some(Stop::UnsupportedPlatform)
         );
         assert_eq!(fs::read(root.join("source.ts")).unwrap(), source);
         assert_eq!(

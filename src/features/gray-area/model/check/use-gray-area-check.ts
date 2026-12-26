@@ -3,12 +3,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import {
   checkGrayAreaEvidence,
-  grayAreaSourceAccessRequired,
-  previewGrayAreaScope,
   readGrayAreaChange,
   readGrayAreaEvidence,
+  readGrayAreaScope,
+  type CheckStop,
   type GrayAreaScopePreview,
   type GrayAreaSnapshot,
+  type GrayAreaSourceAccess,
 } from '../tauri-gray-area';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
@@ -86,7 +87,10 @@ function carryChanges(next: GrayAreaSnapshot, before: GrayAreaSnapshot | undefin
 export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWrites, writing }: Options) {
   const [kept, setKept] = useArrivalMemory<Kept | null>(vaultPath ? checkMemoryKey(selection) : null, null);
   const [scope, setScope] = useState<GrayAreaScopePreview | null>(kept?.scope ?? null);
-  const [error, setError] = useState<unknown>(null);
+  /** Why there is no answer. */
+  const [stop, setStop] = useState<CheckStop | null>(null);
+  /** The connected folder, where a person has to choose it once before Atlas may read it. */
+  const [access, setAccess] = useState<GrayAreaSourceAccess | null>(null);
   const [checking, setChecking] = useState(false);
   /** How long the check under way has taken, in milliseconds. */
   const [checkingFor, setCheckingFor] = useState(0);
@@ -108,6 +112,10 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
     latest.current = next;
     setKept(next);
   }, [setKept]);
+  const shows = useCallback((next: { stop?: CheckStop; access?: GrayAreaSourceAccess }) => {
+    setStop(next.stop ?? null);
+    setAccess(next.access ?? null);
+  }, []);
   const { projectSlug, uids } = selection;
   const revisionNow = useRef(revision);
   const writesNow = useRef(ownWrites);
@@ -120,38 +128,42 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
   /** A write of this panel's own is to be read back once none is under way. */
   const owed = useRef(false);
 
-  const read = useCallback(async (from: GrayAreaScopePreview, ticket: number) => {
+  /** Reads the code and shows the result, or answers why there is none. */
+  const read = useCallback(async (from: GrayAreaScopePreview, ticket: number): Promise<CheckStop | null> => {
     const asOf = revisionNow.current;
-    const snapshot = await readGrayAreaEvidence(vaultPath!, projectSlug, uids, from.bindingDigest);
-    if (ticket !== turn.current || !snapshot) return;
+    const answer = await readGrayAreaEvidence(vaultPath!, projectSlug, uids, from.bindingDigest);
+    if (ticket !== turn.current || answer.kind === 'absent') return null;
+    if (answer.kind === 'stopped') return answer.stop;
+    const snapshot = answer.value;
     const { writes, before } = latest.current ?? { writes: writesNow.current, before: [] };
     store({ scope: from, snapshot: carryChanges(snapshot, latest.current?.snapshot), revision: asOf, writes, before });
     setStale(false);
-    setError(null);
+    shows({});
     // With the result, or the button that stands beside it is drawn at work for a moment.
     setChecking(false);
-  }, [projectSlug, store, uids, vaultPath]);
+    return null;
+  }, [projectSlug, shows, store, uids, vaultPath]);
 
   /** Shows which folder would be read, and goes straight on when `agreed` names it. */
   const open = useCallback(async (agreed: string | null) => {
     if (!vaultPath) return;
     const ticket = ++turn.current;
     if (agreed) setChecking(true);
-    try {
-      const next = await previewGrayAreaScope(vaultPath, projectSlug);
-      if (ticket !== turn.current || !next) return;
-      setScope(next);
-      setError(null);
-      if (next.sourcePath === agreed) await read(next, ticket);
-      else store(null);
-    } catch (reason) {
+    const next = await readGrayAreaScope(vaultPath, projectSlug);
+    if (ticket !== turn.current) return;
+    if (next.kind === 'read' && next.value.kind === 'ready') {
+      setScope(next.value);
+      shows({});
+      const why = next.value.sourcePath === agreed ? await read(next.value, ticket) : null;
       if (ticket !== turn.current) return;
+      if (next.value.sourcePath !== agreed || why) store(null);
+      if (why) shows({ stop: why });
+    } else if (next.kind !== 'absent') {
       store(null);
-      setError(reason);
-    } finally {
-      if (ticket === turn.current) setChecking(false);
+      shows(next.kind === 'read' ? { access: next.value as GrayAreaSourceAccess } : { stop: next.stop });
     }
-  }, [projectSlug, read, store, vaultPath]);
+    setChecking(false);
+  }, [projectSlug, read, shows, store, vaultPath]);
 
   const agreed = useRef<string | null>(kept?.scope.sourcePath ?? selection.agreed ?? null);
   useEffect(() => {
@@ -164,14 +176,11 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
     agreed.current = scope.sourcePath;
     const ticket = ++turn.current;
     setChecking(true);
-    try {
-      await read(scope, ticket);
-    } catch (reason) {
-      if (ticket === turn.current) { store(null); setError(reason); }
-    } finally {
-      if (ticket === turn.current) setChecking(false);
-    }
-  }, [read, scope, store]);
+    const why = await read(scope, ticket);
+    if (ticket !== turn.current) return;
+    if (why) { store(null); shows({ stop: why }); }
+    setChecking(false);
+  }, [read, scope, shows, store]);
   /** Checks once more; a folder the person has not agreed to yet is shown first. */
   const checkAgain = useCallback(() => open(agreed.current), [open]);
   const shownNow = useLatestRef(shown);
@@ -188,8 +197,8 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
     const from = latest.current?.scope;
     if (!from) return;
     const ticket = ++turn.current;
-    const work = read(from, ticket).catch(() => {
-      if (ticket !== turn.current) return;
+    const work = read(from, ticket).then((why) => {
+      if (!why || ticket !== turn.current) return;
       setChecking(false);
       // Another write went under this reading: both are read back once it has ended.
       if (writingNow.current) owed.current = true;
@@ -205,7 +214,7 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
     const held = latest.current;
     if (!held || !vaultPath) return null;
     const asOf = revisionNow.current;
-    const stands = await checkGrayAreaEvidence(vaultPath, held.snapshot).catch(() => false);
+    const stands = await checkGrayAreaEvidence(vaultPath, held.snapshot);
     if (stands) {
       const now = latest.current;
       if (now === held && held.revision !== asOf) store({ ...held, revision: asOf });
@@ -276,7 +285,6 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
     });
   }, [projectSlug, store, vaultPath]);
 
-  const access = grayAreaSourceAccessRequired(error);
   const selectSource = useCallback(async (dialogTitle: string) => {
     if (!vaultPath || !access) return;
     const ticket = turn.current;
@@ -295,21 +303,20 @@ export function useGrayAreaCheck({ shown, vaultPath, selection, revision, ownWri
       settled(null);
       return;
     }
-    try {
-      const next = await previewGrayAreaScope(vaultPath, projectSlug, { selectedSourcePath: picked, expectedBindingDigest: access.bindingDigest });
-      settled(null);
-      if (ticket !== turn.current) return;
-      setScope(next);
-      setError(null);
-    } catch (reason) {
-      const mismatch = reason === 'source_selection_mismatch';
-      settled(mismatch ? 'sourceSelectionMismatch' : null);
-      if (ticket === turn.current && !mismatch) setError(reason);
+    const next = await readGrayAreaScope(vaultPath, projectSlug, { sourcePath: picked, expectedBindingDigest: access.bindingDigest });
+    const mismatch = next.kind === 'stopped' && next.stop.why === 'source-selection-mismatch';
+    settled(mismatch ? 'sourceSelectionMismatch' : null);
+    if (ticket !== turn.current || mismatch || next.kind === 'absent') return;
+    if (next.kind === 'stopped') shows({ stop: next.stop });
+    else if (next.value.kind === 'needs-access') shows({ access: next.value });
+    else {
+      setScope(next.value);
+      shows({});
     }
-  }, [access, projectSlug, vaultPath]);
+  }, [access, projectSlug, shows, vaultPath]);
 
   return {
-    scope, error, access, checking, checkingFor, stale, sourceSelection,
+    scope, stop, access, checking, checkingFor, stale, sourceSelection,
     snapshot: kept?.snapshot ?? null,
     check, checkAgain, connected, agreedFolder, current, readChange, selectSource,
   };

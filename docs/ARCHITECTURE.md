@@ -911,7 +911,6 @@ desktop-only ability. The canonical roster is the bridge table in
 |---|---|---|
 | Vault absolute path | `src/shared/lib/vault-folder/native-vault/tauri-vault-handle.ts` | Returns an object shaped like a folder handle over native commands, and carries the absolute path |
 | Git | `src/shared/lib/git/tauri-git.ts` | Runs Git for the whole repository around the open folder: changes, commits, Fetch, Pull, Push and history |
-| Gray-area evidence | `src/shared/lib/project-source/tauri-gray-area.ts`, `src-tauri/crates/gray-area/src/` | Inspects the bound code root |
 | Harness source read | `src/shared/lib/project-source/tauri-agent-file-scan.ts`, `src-tauri/crates/agent-harness/src/agent_files/`, `src-tauri/crates/connected-code/src/harness_source/` | Scans the dot directories where a harness lives, in one command |
 | Harness Improve | `src/shared/lib/harness-improve/tauri-harness-improve.ts`, `src-tauri/crates/agent-harness/src/harness_improve/` | Checks the connected repository's Claude Code sessions and memory in the background, keeps numbers only, and writes a note only on Keep |
 | Keychain | `src/shared/lib/llm-connection/tauri-secrets.ts`, `src-tauri/crates/model-calls/src/secrets.rs` | Keeps API keys in the OS credential store |
@@ -931,7 +930,8 @@ not a disk observation or meaning acceptance. Native collection/recheck owns
 that evidence. Source excerpts are native reads, not an analysis tool call. The
 inspector previews that folder before an explicit inspection, then binds the
 result to source bytes, complete Markdown bytes, graph identity and the binding.
-It exposes no generic tool or command invoker and changes no ontology record.
+It exposes no generic tool or command invoker and changes no ontology record. The folder
+confirmation and these bounded reads are macOS-only.
 The MCP program refuses a whole folder when one concept's `uid` is missing, malformed
 or shared. The check judges the documents with the same compile first and, if any is
 in fault, starts that program on a private copy of the Markdown without them
@@ -941,8 +941,8 @@ names each document left out, and the inspector opens it.
 A chosen project, domain or capability brings in what it contains, so a capability that
 names no code is checked through its elements. The capabilities a changed element belongs
 to are read beside it for their sentence, not for their code. A choice whose documents name
-no code is refused as `scope_no_code`, one with too many documents or folders as
-`scope_limit`.
+no code stops as `scope-no-code`, one with too many documents or folders as
+`scope-limit`.
 
 The history of the connected code folder is read under its own source grant
 (`code_paths_last_change` in `document-recheck/src/evidence.rs`); the vault grant covers the documents
@@ -970,10 +970,11 @@ lines. Where the way back cannot tell (a name Git does not find as it was given,
 missing from this computer), every secret is followed forwards instead. The answer is
 lines, none, or `withheld`; of a withheld file the panel shows and sends nothing.
 
-`features/gray-area` owns candidate interpretation and the panel; Home owns selection,
-the map path and the conversation. **Send** in the panel sends the exact text on screen
+`features/gray-area` owns the check, candidate interpretation and the panel, and stands on the map
+through its seat (`src/shared/lib/features/map-seat.ts`); Home owns selection, the map path and the
+conversation, and names no feature. **Send** in the panel sends the exact text on screen
 once to the guarded agent, after the evidence was checked again. Home keeps that question
-by folder, outside the map (`views/home/model/gray-area/asked-questions.ts`), and seats its
+by folder, outside the map (`views/home/model/map-features/panel-questions.ts`), and seats its
 conversation under a key of its own, so it runs while the chat is closed or the person is
 on another screen. No new ACP execution mode is enforced: the text asks for an answer
 without edits, and the ordinary permissions hold. A draft for the chat is offered only

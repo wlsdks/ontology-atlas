@@ -48,4 +48,5 @@ const _: () = {
 
 features! {
     agent_attention;
+    gray_area;
 }

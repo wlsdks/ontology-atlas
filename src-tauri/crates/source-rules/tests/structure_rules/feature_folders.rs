@@ -1,7 +1,9 @@
 //! What the Rust side of a small feature may name (`docs/architecture/small-features.md`): no other
 //! feature (T18), of the app and its crates only what is listed here (T18), what waits only in a fetch
 //! or an act, what changes a file only where an act performs, and a disk only through the folder a
-//! person granted (T8). It does not see what a program reads or changes, nor what a plugin does.
+//! person granted (T8). A feature too large for a folder is a crate of the same name, which its folder
+//! alone may name and which is judged as any other crate of an area. It does not see what a program
+//! reads or changes, nor what a plugin does.
 
 use std::collections::BTreeSet;
 
@@ -92,6 +94,7 @@ pub fn offences(
                 None if path.len() == 1 => offences.extend(whole_folder(shown, path)),
                 _ => {
                     if let [first, _, ..] = path.as_slice()
+                        && first != own
                         && crates.contains(first)
                     {
                         offences.extend(not_listed(shown, &[first.as_str()]));

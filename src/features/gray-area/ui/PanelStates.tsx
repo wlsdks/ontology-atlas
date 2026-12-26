@@ -4,7 +4,6 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { GrayAreaSnapshot } from '../model/tauri-gray-area';
-import { NEWER_GRANTS } from '@/shared/lib/vault-folder/newer-grants';
 import { Button } from '@/shared/ui';
 
 import type { GrayAreaCheck, GrayAreaSelection } from '../model/check/use-gray-area-check';
@@ -89,7 +88,7 @@ function SourceAccess({ check, access }: { check: GrayAreaCheck; access: NonNull
     else if (opened.current) { opened.current = false; button.current?.focus(); }
   }, [busy]);
   return (
-    <State testId="gray-area-source-access" lead={t('sourceAccessRequired')} note={t(access.detail === NEWER_GRANTS ? 'sourceAccessNewerHint' : 'sourceAccessHint', { path: access.sourcePath })}>
+    <State testId="gray-area-source-access" lead={t('sourceAccessRequired')} note={t(access.isUntilQuit ? 'sourceAccessNewerHint' : 'sourceAccessHint', { path: access.sourcePath })}>
       <div className="space-y-2">
         <Button ref={button} size="sm" className="max-w-full" busy={busy} onClick={() => void check.selectSource(t('sourcePickerTitle'))}><span className="min-w-0 truncate">{t('selectSourceFolder')}</span></Button>
         {error ? <p role="status" className={cn(NOTE, 'break-keep')}>{t(error)}</p> : null}
@@ -116,7 +115,7 @@ export function CheckFailed({ check, projectName, onNarrowScope, connect }: {
 }) {
   const t = useTranslations('grayArea');
   if (check.access) return <SourceAccess check={check} access={check.access} />;
-  const { failure, leftOut } = checkFailure(check.error);
+  const { failure, leftOut } = checkFailure(check.stop);
   const sentence = failure === 'documents' ? null : t(`failure.${failure}`, { project: projectName });
   const connects = Boolean(connect) && endsByConnecting(failure);
   const choosesScope = endsByChoosing(failure);

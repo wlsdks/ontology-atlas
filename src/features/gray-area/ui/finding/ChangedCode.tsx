@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import type { GrayAreaChangedPart } from '@/shared/contract/gray-area';
+import type { GrayAreaChangedPart } from '../../contract';
 import type { GrayAreaLines } from '../../model/tauri-gray-area';
 import { CodeLineText } from '@/shared/ui/authored-text/code-line-text';
 

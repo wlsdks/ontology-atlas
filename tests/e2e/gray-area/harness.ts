@@ -2,6 +2,8 @@ import { expect, type Page } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { EvidenceRead, GrayAreaEvidenceInput, GrayAreaScopeInput, GrayAreaStandingInput, GrayAreaStop, ScopeRead } from '../../../src/features/gray-area/contract';
+import { answeredEvidence } from '../../../src/features/gray-area/model/answered-evidence.fixture';
 import type { GrayAreaLines, GrayAreaSnapshot } from '../../../src/features/gray-area/model/tauri-gray-area';
 import { serveProjectSource } from '../../../scripts/design/look/project-source-program.mjs';
 import { recordFakes } from '../../helpers/record-fakes';
@@ -42,8 +44,8 @@ export interface GrayAreaBridge {
   current: boolean;
   /** Reads wait until this is false again. */
   held: boolean;
-  /** What the next preview, read or saved answer is refused with. */
-  refusal: { preview?: unknown; read?: unknown; record?: unknown };
+  /** What the next preview or read stops for, and what the next saved answer is refused with. */
+  refusal: { preview?: GrayAreaStop; read?: GrayAreaStop; record?: unknown };
   /** Notes gone from the folder that the watcher has not told the page of. */
   vanished: string[];
   change: GrayAreaLines;
@@ -77,7 +79,8 @@ export interface GrayAreaHarnessOptions extends Pick<Runtimes, 'runtimeIds' | 'l
 export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnessOptions = {}): Promise<LibraryWorkHarness> {
   const { locale = 'en', concept = 'elements/retry-dispatch', files = folderFiles(FIXTURE), snapshot = evidence as unknown as GrayAreaSnapshot, change = CHANGE, sourcePath = CONNECTED_CODE, repository = null, ...runtimes } = options;
   const work = await installLibraryWorkHarness(page, { files, writesNow: true, ...runtimes });
-  await page.addInitScript(({ snapshot, change, sourcePath, repository }) => {
+  const answered = answeredEvidence(snapshot) as Extract<EvidenceRead, { kind: 'read' }>;
+  await page.addInitScript(({ evidence, change, sourcePath, repository }) => {
     type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
     const host = window as unknown as {
       __TAURI_INTERNALS__?: { invoke: Invoke };
@@ -101,47 +104,48 @@ export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnes
     };
     let read = 0;
     const release = async () => { while (gray.held) await new Promise((resolve) => setTimeout(resolve, 20)); };
-    const answers: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
-      async preview_gray_area_scope(args) {
-        if (gray.refusal.preview) throw gray.refusal.preview;
-        const { sourceId, bindingDigest } = snapshot.basis;
-        const { projectSlug } = args;
-        if (!repository) return { projectSlug, sourcePath, sourceId, bindingDigest, maxFiles: 2000 };
+    // `never`, as each answer names the input of its own command.
+    const answers: Record<string, (args: never) => Promise<unknown>> = {
+      async gray_area_scope({ projectSlug }: GrayAreaScopeInput): Promise<ScopeRead> {
+        if (gray.refusal.preview) return { kind: 'stopped', why: gray.refusal.preview };
+        const { sourceId, bindingDigest } = evidence.basis;
+        const ready = (path: string) => ({ kind: 'ready', sourcePath: path, sourceId, bindingDigest, maxFiles: 2000 }) as const;
+        if (!repository) return ready(sourcePath);
         const record = JSON.parse(host.__atlasLibraryWorkHarness?.snapshot().files['.ontology-atlas/project-sources.json'] ?? '{"bindings":[]}') as { bindings: { projectSlug: string; rootPath: string }[] };
         const bound = record.bindings.filter((binding) => binding.projectSlug === projectSlug);
-        if (bound.length !== 1) throw bound.length ? 'binding_ambiguous' : 'binding_missing';
-        return { projectSlug, sourcePath: bound[0]!.rootPath, sourceId, bindingDigest, maxFiles: 2000 };
+        if (bound.length !== 1) return { kind: 'stopped', why: bound.length ? 'binding-ambiguous' : 'binding-missing' };
+        return ready(bound[0]!.rootPath);
       },
       async inspect_project_source() {
         if (!repository) return null;
-        return { rootPath: repository, sourceId: snapshot.basis.sourceId, kind: 'git', revision: 'a'.repeat(40), fingerprint: 'b'.repeat(64), dirty: false, truncated: false, files: ['src/coupon.ts'] };
+        return { rootPath: repository, sourceId: evidence.basis.sourceId, kind: 'git', revision: 'a'.repeat(40), fingerprint: 'b'.repeat(64), dirty: false, truncated: false, files: ['src/coupon.ts'] };
       },
-      async read_gray_area_evidence(args) {
+      async gray_area_evidence({ selectedUids }: GrayAreaEvidenceInput): Promise<EvidenceRead> {
         const standing = documents();
         await release();
-        if (gray.refusal.read) throw gray.refusal.read;
-        const nodes = snapshot.nodes.filter((node) => `${node.slug}.md` in standing);
-        const uids = args.selectedUids as string[];
-        if (uids.some((uid) => !Object.values(standing).some((text) => text.includes(uid)))) throw 'scope_invalid';
+        const stopped = (why: GrayAreaStop): EvidenceRead => ({ kind: 'stopped', why, leftOut: [] });
+        if (gray.refusal.read) return stopped(gray.refusal.read);
+        const nodes = evidence.nodes.filter((node) => `${node.slug}.md` in standing);
+        if (selectedUids.some((uid) => !Object.values(standing).some((text) => text.includes(uid)))) return stopped('scope-invalid');
         const has = (slug: string) => nodes.some((node) => node.slug === slug);
         read += 1;
-        return {
-          ...snapshot, snapshotId: `${snapshot.snapshotId}-${read}`, measuredAt: new Date().toISOString(), nodes,
-          basis: { ...snapshot.basis, selectedUids: uids, bodyDigest: digestOf(standing) },
-          drift: snapshot.drift.filter((row) => has(row.slug) && !/^reviewed_at:/m.test(standing[`${row.slug}.md`]!)),
-          recordedReads: snapshot.recordedReads.filter((row) => has(row.slug)),
-        };
+        return { kind: 'read', evidence: {
+          ...evidence, snapshotId: `${evidence.snapshotId}-${read}`, measuredAt: new Date().toISOString(), nodes,
+          basis: { ...evidence.basis, selectedUids, bodyDigest: digestOf(standing) },
+          drift: evidence.drift.filter((row) => has(row.slug) && !/^reviewed_at:/m.test(standing[`${row.slug}.md`]!)),
+          recordedReads: evidence.recordedReads.filter((row) => has(row.slug)),
+        } };
       },
-      async check_gray_area_evidence(args) {
-        return gray.current && (args.basis as { bodyDigest: string }).bodyDigest === digestOf(documents());
+      async gray_area_standing({ basis }: GrayAreaStandingInput) {
+        return gray.current && basis.bodyDigest === digestOf(documents());
       },
       // The app writes these itself, beside the notes and outside the page's checked saves.
-      async append_analysis_record({ fileName, content }) {
+      async append_analysis_record({ fileName, content }: Record<string, unknown>) {
         if (gray.refusal.record) throw gray.refusal.record;
         await host.__TAURI_INTERNALS__!.invoke('write_vault_text_file', { relativePath: `${ANALYSES}/${String(fileName)}`, content, over: 'uncheckedAppRecord' });
         return { fileName, created: true };
       },
-      async write_library_collections({ content }) {
+      async write_library_collections({ content }: Record<string, unknown>) {
         await host.__TAURI_INTERNALS__!.invoke('write_vault_text_file', { relativePath: COLLECTIONS, content, over: 'uncheckedAppRecord' });
         return true;
       },
@@ -152,14 +156,14 @@ export async function installGrayAreaHarness(page: Page, options: GrayAreaHarnes
         const answer = answers[command];
         if (!answer) return invoke(command, args);
         gray.calls.push({ command, args });
-        return answer(args);
+        return answer(args as never);
       };
       return internals;
     };
     let internals = host.__TAURI_INTERNALS__;
     if (internals) internals = wrap(internals);
     Object.defineProperty(host, '__TAURI_INTERNALS__', { configurable: true, get: () => internals, set: (value) => { internals = wrap(value); } });
-  }, { snapshot, change, sourcePath, repository });
+  }, { evidence: answered.evidence, change, sourcePath, repository });
   if (repository) await serveProjectSource(page);
   await fakeOperations(page, {
     vault_analyses: async (input) => {

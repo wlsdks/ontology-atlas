@@ -2,12 +2,12 @@
 //! the lines themselves. Dates and lines are Git's; whether the document is wrong is not said.
 
 use atlas_contract::wire;
-use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
 
 use super::documents::ReadDocument;
+use super::evidence::{DatesRead, GrayAreaDrift, GrayAreaNode};
 use super::scope::excerpt_source_path;
 use super::string;
 use document_recheck::{
@@ -63,22 +63,8 @@ pub(super) struct ChangedSince<'a> {
     pub document_changed_at: &'a str,
 }
 
-/// Whether the dates of the documents and of the code could be compared. Without this an empty list
-/// of changes would read as "nothing changed".
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) enum DatesRead {
-    Compared,
-    /// The code folder is no Git repository, so nothing says when its code changed.
-    CodeWithoutHistory,
-    /// The documents are in no Git repository.
-    DocumentsWithoutHistory,
-    /// Git, or Atlas for it, could not read one of the two histories.
-    Unread,
-}
-
 pub(super) struct Drift {
-    pub rows: Vec<Value>,
+    pub rows: Vec<GrayAreaDrift>,
     pub dates: DatesRead,
     /// Concepts that name code where Git has no date for the document or for the code.
     pub undated: usize,
@@ -96,45 +82,46 @@ pub(super) fn read_drift(
         dates,
         undated: 0,
     };
-    let files = paths_of(documents, |row| Some(document_file(row)));
+    let files: Vec<String> = documents
+        .iter()
+        .map(|read| document_file(&read.node))
+        .collect();
     let written = match note_dates(vault, &files) {
         Ok(Some(dates)) => dates,
         Ok(None) => return without(DatesRead::DocumentsWithoutHistory),
         Err(_) => return without(DatesRead::Unread),
     };
-    let code = paths_of(documents, |row| {
-        let path = string(row, "path");
-        (!path.is_empty()).then(|| path.to_string())
-    });
+    let named: Vec<(&ReadDocument, &str)> = documents
+        .iter()
+        .filter_map(|read| Some((read, read.node.code()?)))
+        .collect();
+    let code: Vec<String> = named.iter().map(|(_, path)| (*path).to_string()).collect();
     let moved = match code_dates(connected, &code) {
         Ok(Some(dates)) => dates,
         Ok(None) => return without(DatesRead::CodeWithoutHistory),
         Err(_) => return without(DatesRead::Unread),
     };
-    let undated = documents
+    let undated = named
         .iter()
-        .map(|document| (&document.row, string(&document.row, "path")))
-        .filter(|(row, path)| {
-            !path.is_empty()
-                && (!written.contains_key(&document_file(row)) || !moved.contains_key(*path))
+        .filter(|(read, path)| {
+            !written.contains_key(&document_file(&read.node)) || !moved.contains_key(*path)
         })
         .count();
-    let mut rows: Vec<Value> = documents
-        .iter()
-        .filter_map(|document| {
-            let path = string(&document.row, "path");
-            let before = written.get(&document_file(&document.row))?;
+    let mut rows: Vec<GrayAreaDrift> = named
+        .into_iter()
+        .filter_map(|(read, path)| {
+            let before = written.get(&document_file(&read.node))?;
             let after = moved.get(path)?;
-            let changed_at = Timestamp::parse(&after.at)?;
-            (changed_at > Timestamp::parse(&before.at)? && !document.holds_since(&after.at)).then(
-                || {
-                    json!({
-                        "slug":string(&document.row,"slug"),"path":path,
-                        "documentChangedAt":before.at,"documentCommit":before.commit,
-                        "sourceChangedAt":after.at,"sourceCommit":after.commit,
-                    })
-                },
-            )
+            let is_later = Timestamp::parse(&after.at)? > Timestamp::parse(&before.at)?;
+            (is_later && !read.holds_since(&after.at)).then(|| GrayAreaDrift {
+                slug: read.node.slug.clone(),
+                path: path.into(),
+                document_date: before.at.clone(),
+                document_commit: before.commit.clone(),
+                source_date: after.at.clone(),
+                source_commit: after.commit.clone(),
+                subject: None,
+            })
         })
         .collect();
     name_commits(vault, &mut rows);
@@ -145,23 +132,16 @@ pub(super) fn read_drift(
     }
 }
 
-fn document_file(row: &Value) -> String {
-    format!("{}.md", string(row, "slug"))
-}
-
-fn paths_of(documents: &[ReadDocument], path: impl Fn(&Value) -> Option<String>) -> Vec<String> {
-    documents
-        .iter()
-        .filter_map(|read| path(&read.row))
-        .collect()
+fn document_file(node: &GrayAreaNode) -> String {
+    format!("{}.md", node.slug)
 }
 
 /// Adds the subject of each change's commit, in one read. The lines are [`read_change`]'s, since
 /// Git's reader looks for secrets in everything between the two commits, for each one.
-fn name_commits(vault: &str, rows: &mut [Value]) {
+fn name_commits(vault: &str, rows: &mut [GrayAreaDrift]) {
     let commits = rows
         .iter()
-        .map(|row| string(row, "sourceCommit").to_string())
+        .map(|row| row.source_commit.clone().unwrap_or_default())
         .collect();
     let causes = git_recheck_causes(vault.to_string(), commits)
         .ok()
@@ -174,10 +154,8 @@ fn name_commits(vault: &str, rows: &mut [Value]) {
         .map(|cause| (string(cause, "commit"), string(cause, "subject")))
         .collect();
     for row in rows {
-        let subject = subjects.get(string(row, "sourceCommit")).copied();
-        if let Value::Object(row) = row {
-            row.insert("subject".into(), json!(subject));
-        }
+        let subject = subjects.get(row.source_commit.as_deref().unwrap_or_default());
+        row.subject = subject.map(|subject| (*subject).to_string());
     }
 }
 

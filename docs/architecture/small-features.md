@@ -8,9 +8,10 @@ date: 2026-12-24
 
 # Small features, in and out
 
-For a feature with a setting, a stored choice, a Rust side or a part on every screen. It stands in its own
-folders, two lists hold one line each for it, and nothing else names it but the one screen that may draw it.
-`src/features/agent-attention/` is one of them; copy its shape.
+For a feature with a setting, a stored choice, a Rust side, a part on every screen or a place on the map. It
+stands in its own folders, two lists hold one line each for it, and nothing else names it but the one screen
+that may draw it. `src/features/agent-attention/` is one of them; copy its shape. `src/features/gray-area/` is
+one that stands on the map.
 
 A part of one screen with none of these is an ordinary folder that its screen imports, and needs nothing
 from this page. A new screen is not a small feature: [layers.md](layers.md), section 5, says where it goes.
@@ -55,6 +56,27 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
 3. Every key it stores starts with `atlas.feature.deskLamp.`. Keep only preferences there, since the keys are cleared.
 4. Add its line to `src/features/listed/list.ts`:
    `export { feature as deskLamp } from '../desk-lamp/feature';`
+
+**On the map**, `map` of `feature.ts` puts an action on what a person chose, a concept or a saved set, and
+opens the feature's panel at the right:
+
+```ts
+map: {
+  action: { labelKey: 'deskLamp.entry', icons: { row: Lamp, chip: Lamp }, offers: ({ documents }) => documents.length === 1 },
+  panel: lazy(() => import('./ui/LampPanel').then(({ LampPanel }) => ({ default: LampPanel }))),
+},
+```
+
+- `offers` is asked at every choice, so it reads the documents' fields and nothing else.
+- The panel gets `MapPanelProps` of `src/shared/lib/features/map-seat.ts`. Its `map` is all it reaches: the
+  concepts, the agent, and five things to do on the map. What it reads of the folder itself it takes from
+  `@/entities/vault-session`.
+- One panel stands at a time. It loads at its first press and stays mounted while the map does, so a notice it
+  gave keeps its Undo: draw and compute nothing once `open` is false and the way out has ended.
+- A question it asks the agent goes through `map.agent.ask`, and its answer comes back in `map.agent.run`.
+
+The entry in the concept's menu, the chip beside a saved set and the way back from another screen are the
+map's; a feature writes none of them.
 
 **The Rust side**, only if it needs the system, the window or a file:
 
@@ -108,9 +130,15 @@ Below, `desk-lamp` is the folder, `deskLamp` the id and `desk_lamp` the Rust mod
    `REACHES_ELSEWHERE` of the same file as `MAY_USE`, below, and has its section in
    `.claude/rules/surface-exceptions.md`. `surfaces.md` has no row for a feature: `features.rs` lists them all.
 
+**A Rust side too large for a folder** is a crate named as the feature, `src-tauri/crates/desk-lamp/`, of the
+kind `area`, and `features/desk_lamp.rs` hands its `operations` on, as `features/gray_area.rs` does. It lists
+them with `register_typed`, and names the feature `typescript` in both places of `src-tauri/Cargo.toml`. Such a
+crate is judged as any area is, not by the short list below, and has its lines in `shrinking-lists.toml` and
+`app-files.toml`.
+
 **Where it can stand** is what `Feature` in `src/shared/lib/features/feature.ts` names, and one screen. A row in
-Needs you, a tab or a layer of the map has no place there yet, because no feature on the list asked for one: the
-first that does adds it to `Feature` as `shell` and `settings` were added, and the next pays one line.
+Needs you, a tab, or a mark drawn on the map itself has no place there yet, because no feature on the list asked
+for one: the first that does adds it to `Feature` as `map` was added, and the next pays one line.
 
 **What it uses.** On the page, `src/shared/` and `src/entities/`. In Rust, Tauri, the crates it brings and the
 short list `MAY_USE` in `src-tauri/crates/source-rules/tests/structure_rules/feature_folders.rs`; a module of the app
@@ -164,7 +192,8 @@ it. A line it left in the log is still told, in the general sentence.
 
 1. Delete `src/features/desk-lamp/` and its line in `src/features/listed/list.ts`.
 2. Delete `src-tauri/src/features/desk_lamp.rs`, the folder `desk_lamp/` beside it, and its line in
-   `src-tauri/src/features.rs`.
+   `src-tauri/src/features.rs`. Of one that is a crate, delete the crate too, with its lines in
+   `src-tauri/Cargo.toml`, `shrinking-lists.toml` and `app-files.toml`.
 3. Run the checks below. They name what is left: the screen that drew it, and a crate that only it used.
 4. Correct what a person reads about it in `docs/`; no check reads prose.
 

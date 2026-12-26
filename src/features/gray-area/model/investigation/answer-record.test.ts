@@ -10,7 +10,7 @@ const hash=`sha256:${'a'.repeat(64)}`;
 const projectUid='11111111-1111-4111-8111-111111111111';
 const uid='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const statement='src/a.ts has not been read.';
-const snapshot:GrayAreaSnapshot={contract:'grayAreaEvidence:v1',snapshotId:hash,measuredAt:'2026-10-04T00:00:00.000Z',
+const snapshot:GrayAreaSnapshot={snapshotId:hash,measuredAt:'2026-10-04T00:00:00.000Z',
   basis:{projectSlug:'project',selectedUids:[uid],sourceId:'source',sourceFingerprint:hash,graphDigest:hash,bodyDigest:hash,bindingDigest:hash},
   nodes:[{uid,slug:'elements/a',title:'A',kind:'element',path:'src/a.ts',body:`## Uncertainty\n- ${statement}`,bodyDigest:hash}],
   edges:[],imports:[],drift:[],recordedReads:[{slug:'elements/a',kind:'unread-file',statement,paths:['src/a.ts'],ranges:[]}],witnesses:[],

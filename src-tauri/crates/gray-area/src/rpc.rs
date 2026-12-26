@@ -6,6 +6,8 @@ use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use crate::stop::GrayAreaStop as Stop;
+
 const MAX_RPC_LINE: u64 = 8 * 1024 * 1024;
 pub(crate) struct EvidenceReader {
     child: Child,
@@ -20,16 +22,16 @@ impl EvidenceReader {
     pub(crate) fn start(
         vault: &Path,
         snapshot: &crate::scope::SourceObservation,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, Stop> {
         let binary = machine_calls::bundled_server::resolve_bundled_binary()
-            .map_err(|_| "reader_unavailable")?;
+            .map_err(|_| Stop::ReaderUnavailable)?;
         let input_namespace = InputNamespace::new()?;
         let snapshot_file = snapshot_descriptor(&input_namespace.path, snapshot)?;
         #[cfg(not(unix))]
         let _ = &snapshot_file;
         let mut command = Command::new(&binary);
         machine_calls::no_console::hide_console(&mut command);
-        command.current_dir(binary.parent().ok_or("reader_unavailable")?);
+        command.current_dir(binary.parent().ok_or(Stop::ReaderUnavailable)?);
         command
             .env_clear()
             .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
@@ -43,11 +45,9 @@ impl EvidenceReader {
             .stderr(Stdio::null());
         #[cfg(unix)]
         crate::system_calls::pass_descriptor_as(&mut command, snapshot_file, 198);
-        let mut child = command
-            .spawn()
-            .map_err(|_| "reader_unavailable".to_string())?;
-        let input = child.stdin.take().ok_or("reader_unavailable")?;
-        let output = child.stdout.take().ok_or("reader_unavailable")?;
+        let mut child = command.spawn().map_err(|_| Stop::ReaderUnavailable)?;
+        let input = child.stdin.take().ok_or(Stop::ReaderUnavailable)?;
+        let output = child.stdout.take().ok_or(Stop::ReaderUnavailable)?;
         let (send, replies) = mpsc::channel();
         let reader = thread::spawn(move || {
             let mut stream = BufReader::new(output);
@@ -82,10 +82,10 @@ impl EvidenceReader {
             "{}",
             json!({"jsonrpc":"2.0","method":"notifications/initialized"})
         )
-        .map_err(|_| "reader_unavailable")?;
+        .map_err(|_| Stop::ReaderUnavailable)?;
         Ok(client)
     }
-    fn request(&mut self, method: &str, params: &Value) -> Result<Value, String> {
+    fn request(&mut self, method: &str, params: &Value) -> Result<Value, Stop> {
         let id = self.next_id;
         self.next_id += 1;
         writeln!(
@@ -93,36 +93,33 @@ impl EvidenceReader {
             "{}",
             json!({"jsonrpc":"2.0","id":id,"method":method,"params":params})
         )
-        .map_err(|_| "reader_unavailable")?;
-        self.input.flush().map_err(|_| "reader_unavailable")?;
+        .map_err(|_| Stop::ReaderUnavailable)?;
+        self.input.flush().map_err(|_| Stop::ReaderUnavailable)?;
         loop {
             let left = self.deadline.saturating_duration_since(Instant::now());
             let row = self
                 .replies
                 .recv_timeout(left)
-                .map_err(|_| "reader_timeout")?;
+                .map_err(|_| Stop::ReaderTimeout)?;
             if row.get("id").and_then(Value::as_u64) != Some(id) {
                 continue;
             }
             if row.get("error").is_some() {
-                return Err("reader_refused".into());
+                return Err(Stop::ReaderRefused);
             }
-            return row
-                .get("result")
-                .cloned()
-                .ok_or_else(|| "reader_unavailable".into());
+            return row.get("result").cloned().ok_or(Stop::ReaderUnavailable);
         }
     }
-    pub(crate) fn call(&mut self, name: &str, arguments: &Value) -> Result<Value, String> {
+    pub(crate) fn call(&mut self, name: &str, arguments: &Value) -> Result<Value, Stop> {
         if !matches!(
             name,
             "compile_ontology" | "get_concepts" | "infer_imports" | "query_ontology"
         ) {
-            return Err("reader_refused".into());
+            return Err(Stop::ReaderRefused);
         }
         let result = self.request("tools/call", &json!({"name":name,"arguments":arguments}))?;
         if result.get("isError").and_then(Value::as_bool) == Some(true) {
-            return Err("reader_refused".into());
+            return Err(Stop::ReaderRefused);
         }
         if let Some(value) = result.get("structuredContent") {
             return Ok(value.clone());
@@ -131,7 +128,7 @@ impl EvidenceReader {
             .pointer("/content/0/text")
             .and_then(Value::as_str)
             .and_then(|text| serde_json::from_str(text).ok())
-            .ok_or_else(|| "reader_unavailable".into())
+            .ok_or(Stop::ReaderUnavailable)
     }
 }
 impl Drop for EvidenceReader {
@@ -148,7 +145,7 @@ impl Drop for EvidenceReader {
 fn snapshot_descriptor(
     source: &Path,
     snapshot: &crate::scope::SourceObservation,
-) -> Result<std::fs::File, String> {
+) -> Result<std::fs::File, Stop> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -158,32 +155,32 @@ fn snapshot_descriptor(
             .create_new(true)
             .mode(0o600)
             .open(&path)
-            .map_err(|_| "reader_unavailable")?;
+            .map_err(|_| Stop::ReaderUnavailable)?;
         let result = (|| {
-            serde_json::to_writer(&file,&json!({"contract":"confinedSourceSnapshot:v1","rootPath":source.to_string_lossy(),"truncated":snapshot.limited,"entries":snapshot.entries,"excluded":snapshot.excluded})).map_err(|_|"reader_unavailable")?;
+            serde_json::to_writer(&file,&json!({"contract":"confinedSourceSnapshot:v1","rootPath":source.to_string_lossy(),"truncated":snapshot.limited,"entries":snapshot.entries,"excluded":snapshot.excluded})).map_err(|_|Stop::ReaderUnavailable)?;
             {
                 use std::os::unix::fs::MetadataExt;
                 let read = std::fs::OpenOptions::new()
                     .read(true)
                     .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
                     .open(&path)
-                    .map_err(|_| "reader_unavailable")?;
-                let original = file.metadata().map_err(|_| "reader_unavailable")?;
-                let opened = read.metadata().map_err(|_| "reader_unavailable")?;
+                    .map_err(|_| Stop::ReaderUnavailable)?;
+                let original = file.metadata().map_err(|_| Stop::ReaderUnavailable)?;
+                let opened = read.metadata().map_err(|_| Stop::ReaderUnavailable)?;
                 if original.dev() != opened.dev() || original.ino() != opened.ino() {
-                    return Err("reader_unavailable");
+                    return Err(Stop::ReaderUnavailable);
                 }
                 Ok(read)
             }
         })();
         let _ = std::fs::remove_file(path);
         drop(file);
-        result.map_err(String::from)
+        result
     }
     #[cfg(not(unix))]
     {
         let _ = (source, snapshot);
-        Err("unsupported_platform".into())
+        Err(Stop::UnsupportedPlatform)
     }
 }
 
@@ -192,7 +189,7 @@ pub(super) struct InputNamespace {
     pub(super) path: std::path::PathBuf,
 }
 impl InputNamespace {
-    pub(super) fn new() -> Result<Self, String> {
+    pub(super) fn new() -> Result<Self, Stop> {
         #[cfg(unix)]
         {
             static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -200,7 +197,7 @@ impl InputNamespace {
             use std::os::unix::fs::DirBuilderExt;
             let nonce = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map_err(|_| "reader_unavailable")?
+                .map_err(|_| Stop::ReaderUnavailable)?
                 .as_nanos();
             let serial = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let path = std::env::temp_dir().join(format!(
@@ -210,14 +207,14 @@ impl InputNamespace {
             std::fs::DirBuilder::new()
                 .mode(0o700)
                 .create(&path)
-                .map_err(|_| "reader_unavailable")?;
+                .map_err(|_| Stop::ReaderUnavailable)?;
             Ok(Self {
-                path: confined_files::real_path(&path).map_err(|_| "reader_unavailable")?,
+                path: confined_files::real_path(&path).map_err(|_| Stop::ReaderUnavailable)?,
             })
         }
         #[cfg(not(unix))]
         {
-            Err("unsupported_platform".into())
+            Err(Stop::UnsupportedPlatform)
         }
     }
 }
