@@ -1,4 +1,4 @@
-import type { useAcpRuntimeController } from "../../model/agent/use-acp-runtime-controller";
+import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
@@ -58,7 +58,7 @@ interface TopologyInspectorSurfacesProps {
   tEditProvenance: ReturnType<typeof useTranslations<"editProvenance">>;
   tSummaryFreshness: ReturnType<typeof useTranslations<"summaryFreshness">>;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleEnterRealm">;
-  acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpPresentationVisible">;
+  acpRuntimeController: Pick<TalkRuntimes, "acpPresentationVisible">;
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "askAgentAboutSelectedNode">;
   topologyGraphProjection: Pick<ReturnType<typeof useTopologyGraphProjection>, "canvasSelectedGraphNode" | "resolvedRealmSlug">;
   topologySourceActions: Pick<

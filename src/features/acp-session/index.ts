@@ -16,7 +16,7 @@ export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/q
 export { canTakeQuietTurn } from "./model/quiet-turn/quiet-session";
 export type { InvestigationSendGuard } from './model/investigation/guard';
 export type { AcpEvent, PendingPermission, StaysFor } from "./model/use-acp-session";
-export { howLastTurnEnded, lastTurnEndedEarly } from "./model/turns/ended-early";
+export { howLastTurnEnded, lastTurnEndedEarly, turnIdOf } from "./model/turns/ended-early";
 export { isWorkRow } from "./model/conversation/acp-events";
 export type { AcpRefusalReason } from "./model/conversation/acp-events";
 export type { AcpTurnStart, AcpTurnCompletion, AcpAutoDecision } from "./model/use-acp-session";

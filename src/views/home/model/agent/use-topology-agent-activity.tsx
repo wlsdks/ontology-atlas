@@ -1,4 +1,4 @@
-import type { useAcpRuntimeController } from "./use-acp-runtime-controller";
+import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
@@ -11,21 +11,23 @@ import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents"
 import { createVaultAcpWorkReceiptStore, type AcpWorkReceipt, type AcpWorkReceiptStore } from "@/shared/lib/meaning-transition/acp-work-receipt";
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { useCallback, useMemo, useRef } from "react";
+import type { QuestionBasis } from "../map-features/panel-questions";
 import { useAgentWorkOnScreen } from "./agent-marks/use-agent-work";
 import { acpHeartbeatAgentName, buildAcpTurnHeartbeat, createVaultAcpHeartbeatStore, type AcpHeartbeatStore } from "../../lib/agent/acp-agent-heartbeat";
 
 interface Options {
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "agentServer" | "acpTurnActivityFrame" | "setAcpTurnActivityFrame">;
-  acpRuntimeController: Pick<ReturnType<typeof useAcpRuntimeController>, "acpRuntimeId"|"questionBasis">;
+  acpRuntimeController: Pick<TalkRuntimes, "acpRuntimeId">;
+  questionBasis: QuestionBasis | null;
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "vault" | "gitVaultPath" | "ontologyInsight" | "heldGraph" | "selectedOntologyNode">;
 }
-export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeController, topologyAuthoring }: Options) {
+export function useTopologyAgentActivity({ topologyVaultReadModel, acpRuntimeController, questionBasis, topologyAuthoring }: Options) {
   const { vault, gitVaultPath, ontologyInsight, heldGraph, selectedOntologyNode } = topologyVaultReadModel;
   useAgentWorkOnScreen({
     folder: gitVaultPath, nodes: ontologyInsight?.nodes, at: heldGraph,
     heartbeat: vault.agentActivityStatus, openConcept: selectedOntologyNode?.id ?? null,
   });
-  const { acpRuntimeId,questionBasis } = acpRuntimeController;
+  const { acpRuntimeId } = acpRuntimeController;
   const sourceRoot=questionBasis?.vaultPath===gitVaultPath?questionBasis.sourceRoot:undefined;
   const { agentServer, acpTurnActivityFrame, setAcpTurnActivityFrame } = topologyAuthoring;
 
