@@ -53,6 +53,13 @@ mod own_claude;
     reason = "a started program is made ready between fork and exec, which has no safe form"
 )]
 mod pseudo_terminal;
+#[cfg_attr(
+    not(unix),
+    expect(
+        dead_code,
+        reason = "a message is made there, and no terminal takes it"
+    )
+)]
 mod sending;
 mod sign_in;
 #[cfg(unix)]
