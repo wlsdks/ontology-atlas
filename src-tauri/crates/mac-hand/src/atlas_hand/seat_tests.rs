@@ -180,6 +180,31 @@ fn a_helper_that_hangs_over_an_ask_is_ended() {
     waits_until(|| spoken.ended.load(Ordering::SeqCst) == 1);
 }
 
+/// It reads nothing any more, so its socket fills up.
+#[test]
+fn whoever_asks_a_helper_that_hangs_does_not_wait_for_it() {
+    let spoken = Spoken::of(&["2.18.0"], |_, _| {
+        thread::sleep(Duration::from_secs(3));
+        false
+    });
+    let (_runtime, seat) = seat(&spoken);
+    let life = seat.wake().expect("it starts");
+    let long = AskOf::Act {
+        app: notes(),
+        requirement: "a".repeat(256 * 1024),
+        act: hand_rules::acts::HandAct::Key { key: "up".into() },
+        while_in_front: false,
+    };
+    let began = Instant::now();
+    let asked: Vec<_> = (0..4).map(|_| seat.send(life, long.clone())).collect();
+    assert!(began.elapsed() < Duration::from_secs(1), "it waited");
+    // Each of them may have gone out, so nobody can tell.
+    for asked in asked.iter().flatten() {
+        assert_eq!(answered(&seat, life, asked, LONG), None);
+    }
+    assert_eq!(seat.living(), None);
+}
+
 #[test]
 fn a_line_that_somebody_else_wrote_ends_the_talk_unread() {
     let spoken = Spoken::of(&["2.18.0"], allows);
