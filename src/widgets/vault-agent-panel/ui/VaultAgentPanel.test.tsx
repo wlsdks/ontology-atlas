@@ -248,6 +248,20 @@ describe('VaultAgentPanel', () => {
     expect(screen.queryByTestId('vault-agent-input')).not.toBeInTheDocument();
   });
 
+  it('says the first words while nobody answers, and shows who could once the person goes in', () => {
+    const enter = vi.fn();
+    const words = { title: '모루가 이 폴더를 읽고 답하거나 고쳐요', more: null, questions: ['이 폴더에 무엇이 들어 있는지 알려 줘'] };
+    const panel = (hasEntered: boolean) => panelElement({ provider: null, takesFocusOnOpen: false, folderTalk: { words, enter, hasEntered, isLooking: false } });
+    const { rerender } = render(panel(false));
+    expect(screen.queryByTestId('agent-setup-card')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '폴더 대화' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: words.questions[0]! }));
+    expect(screen.getByTestId('vault-agent-input')).toHaveValue(words.questions[0]);
+    expect(enter).toHaveBeenCalled();
+    rerender(panel(true));
+    expect(screen.queryByTestId('talk-first-words')).not.toBeInTheDocument();
+  });
+
   it('when only the path is restored and there is no manifest, it does not open a hidden folder agent on the sample map', async () => {
     renderPanel({
       vaultPath: '/restored-but-unreadable-vault',

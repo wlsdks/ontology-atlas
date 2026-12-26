@@ -181,6 +181,7 @@
       "large": "Large change",
       "other": "No lines cited"
     },
+    "showWhole": "Show full description",
     "notSure": "Not sure, next question"
   },
   "intro": "Code changes merged into main, by day or release, and the capabilities on the map they touched.",

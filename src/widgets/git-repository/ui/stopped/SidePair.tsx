@@ -48,7 +48,7 @@ export function SidePair({ vaultPath, file, titleOf, pressOf }: {
   pressOf: (side: Side) => ReactNode;
 }) {
   return (
-    <div data-testid="git-sides" className="grid grid-cols-2 gap-5 pr-(--git-edge) pb-3 pl-6">
+    <div data-testid="git-sides" className="grid grid-cols-2 gap-5 pr-(--git-edge) pb-3 pl-6 @max-fold/page:pl-(--git-edge)">
       {(["ours", "theirs"] as const).map((side) => (
         <OneSide key={side} vaultPath={vaultPath} file={file} side={side} title={titleOf(side)} press={pressOf(side)} />
       ))}

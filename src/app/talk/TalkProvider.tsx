@@ -26,6 +26,7 @@ export function TalkProvider({ children }: { children: ReactNode }) {
       doors.setVaultAgentOpen(false);
       doors.setAcpDockFrameOpen(false);
       doors.setAcpChatOpen(false);
+      doors.setEnteredFolder(undefined);
     }
   }
   useLayoutEffect(() => screens.opened(folder), [folder, screens]);

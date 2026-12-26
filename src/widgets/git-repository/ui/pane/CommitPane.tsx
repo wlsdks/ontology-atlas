@@ -51,14 +51,14 @@ export function CommitPane({ ref, vaultPath, hash, changedMeanwhile, takesBack, 
 
   if (failedOn === hash) {
     return (
-      <div className="min-w-0 flex-1 border-l border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]">
+      <div className="min-w-0 flex-1 border-l border-[color:var(--color-border-soft)] @max-fold/page:border-l-0 bg-[color:var(--color-panel)]">
         <ListNotice live onAgain={() => setTries(tries + 1)}>
           {t("stale.commits")}
         </ListNotice>
       </div>
     );
   }
-  if (!commit) return <div className="min-w-0 flex-1 border-l border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)]" />;
+  if (!commit) return <div className="min-w-0 flex-1 border-l border-[color:var(--color-border-soft)] @max-fold/page:border-l-0 bg-[color:var(--color-panel)]" />;
   // While the next commit is read the one before stands here, and what is known of `hash` is not true of it.
   return <CommitRead key={commit.hash} ref={ref} vaultPath={vaultPath} commit={commit} changedMeanwhile={changedMeanwhile} takesBack={takesBack && commit.hash === hash} onEscape={onEscape} />;
 }

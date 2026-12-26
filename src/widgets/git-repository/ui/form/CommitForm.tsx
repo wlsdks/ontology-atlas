@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
+import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { Button, Checkbox, RowDisclosure } from "@/shared/ui";
 import { Input, Textarea } from "@/shared/ui/fields/input";
@@ -21,6 +22,8 @@ import { StillStaged } from "./StillStaged";
 type Waits = "run" | "branch" | "files" | "stale" | "name";
 
 export interface CommitFormProps {
+  /** On a narrow page the list is away and the form stands over the lines: its title and its press on one row. */
+  isOverLines: boolean;
   next: NextCommit;
   /** Its run waits for another change of the repository. */
   isWaiting: boolean;
@@ -47,9 +50,10 @@ export interface CommitFormProps {
 
 /** Where the next commit is written, and what the press came to, right under it. */
 export function CommitForm({
-  next, isWaiting, onChange, branch, isDetached, ticked, stalePaths, canPush, skipsPushHook, name, titleRef, made, onCommit, onStop, onReadAgain, onChooseFiles,
+  isOverLines, next, isWaiting, onChange, branch, isDetached, ticked, stalePaths, canPush, skipsPushHook, name, titleRef, made, onCommit, onStop, onReadAgain, onChooseFiles,
 }: CommitFormProps) {
   const t = useTranslations("atlasGit");
+  const isRow = usePageFolds() && isOverLines;
   const { title, description, run, said } = next;
   const [needsTitle, setNeedsTitle] = useState(false);
   const bodyId = useId();
@@ -145,6 +149,7 @@ export function CommitForm({
     </SentencePress>
   );
   const running = showsRun ? <CommitRunning run={run} isWaiting={isWaiting} /> : null;
+  const under = isRow ? "pt-2 pb-1" : "pt-3";
   const offersBody = description === null && !showsRun;
   return (
     <div
@@ -155,7 +160,10 @@ export function CommitForm({
         event.preventDefault();
         if (!event.repeat) press();
       }}
-      className="shrink-0 pb-3"
+      className={cn(
+        "shrink-0 pb-3",
+        isRow && "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 border-b border-[color:var(--color-divider)] px-(--git-edge) py-2 [&>*]:col-span-2",
+      )}
     >
       <Input
         ref={titleRef}
@@ -176,8 +184,9 @@ export function CommitForm({
           event.preventDefault();
           if (!event.repeat) press();
         }}
-        className="w-full"
+        className={cn("w-full", isRow && "row-start-1 [&&]:col-span-1")}
       />
+      <div className={cn(isRow && "hidden")}>
       <RowDisclosure open={description !== null} id={bodyId} className="pt-2">
         <Textarea
           ref={bodyRef}
@@ -191,16 +200,17 @@ export function CommitForm({
           onChange={(event) => write({ description: event.target.value })}
         />
       </RowDisclosure>
-      {offersBody ? <div className="mt-2 -mb-1 hidden h-7 items-center @max-[1036px]/git:flex">{addBody}</div> : null}
+      </div>
+      {offersBody && !isRow ? <div className="mt-2 -mb-1 hidden h-7 items-center @max-[1036px]/git:flex">{addBody}</div> : null}
       {/* Under 1100 the three do not fit beside each other, so the words take the row *Add description* leaves. */}
-      {showsRun && description === null ? <div className="mt-2 -mb-1 hidden h-7 items-center @max-[1036px]/git:flex">{running}</div> : null}
-      <div className="mt-3 flex h-8 items-center gap-3.5">
-        <Button size="sm" waiting={waits !== null && !(waits === "run" && !showsRun)} data-testid="git-commit" onClick={press} className="shrink-0">
-          {ticked === 0 ? t("confirmButton") : t("files.commit", { count: ticked })}
+      {showsRun && (description === null || isRow) ? <div className="mt-2 -mb-1 hidden h-7 items-center @max-[1036px]/git:flex">{running}</div> : null}
+      <div className={cn("flex items-center", isRow ? "col-start-2 row-start-1 h-10 gap-2 [&&]:col-span-1" : "mt-3 h-8 gap-3.5")}>
+        <Button size="sm" waiting={waits !== null && !(waits === "run" && !showsRun)} data-testid="git-commit" onClick={press} className={cn("shrink-0", isRow && "h-10")}>
+          {ticked === 0 ? t("confirmButton") : t(isRow && next.pushesToo && canPush ? "files.commitAndPush" : "files.commit", { count: ticked })}
         </Button>
         {showsRun ? (
-          <span className={cn("flex min-w-0 flex-1", description === null && "@max-[1036px]/git:hidden")}>{running}</span>
-        ) : canPush ? (
+          <span className={cn("flex min-w-0 flex-1", isRow ? "hidden" : description === null && "@max-[1036px]/git:hidden")}>{running}</span>
+        ) : canPush && !isRow ? (
           <Checkbox
             label={t("pushOptIn")}
             checked={next.pushesToo}
@@ -209,19 +219,20 @@ export function CommitForm({
           />
         ) : null}
         {showsRun && run.step === "commit" ? (
-          <Button size="sm" variant="outline" data-testid="git-commit-stop" onClick={onStop} className="ml-auto shrink-0">
+          <Button size="sm" variant="outline" data-testid="git-commit-stop" onClick={onStop} className={cn("ml-auto shrink-0", isRow && "h-10")}>
             {t("commit.stop")}
           </Button>
         ) : null}
-        {offersBody ? <span className="ml-auto shrink-0 @max-[1036px]/git:hidden">{addBody}</span> : null}
+        {offersBody && !isRow ? <span className="ml-auto shrink-0 @max-[1036px]/git:hidden">{addBody}</span> : null}
       </div>
       <div role="alert">
-        {hasRefusal ? <div className="flex flex-col gap-2 pt-3">{refusal}<StillStaged paths={stillStaged} /></div> : null}
+        {hasRefusal ? <div className={cn("flex flex-col gap-2", under)}>{refusal}<StillStaged paths={stillStaged} /></div> : null}
       </div>
-      <div role="status">{showsMade ? <div className="pt-3">{made}</div> : null}</div>
-      {line ? <div className="pt-3">{line}</div> : null}
-      {about ? <div className="pt-3">{about}</div> : null}
-      <RowDisclosure open={areFieldsOpen} id={nameId} className="pt-3">
+      <div role="status">{showsMade ? <div className={under}>{made}</div> : null}</div>
+      {line ? <div className={under}>{line}</div> : null}
+      {about && !isRow ? <div className={under}>{about}</div> : null}
+      <div className={cn(isRow && !name.isMissing && "hidden")}>
+      <RowDisclosure open={areFieldsOpen} id={nameId} className={under}>
         <CommitNameFields
           name={name}
           onCancel={() => {
@@ -231,6 +242,7 @@ export function CommitForm({
           onSet={() => focusIn("git-name-undo")}
         />
       </RowDisclosure>
+      </div>
     </div>
   );
 }

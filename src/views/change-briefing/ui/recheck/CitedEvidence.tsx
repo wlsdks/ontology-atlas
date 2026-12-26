@@ -11,6 +11,7 @@ import type { RowChanges } from '../../model/recheck-changes';
 import { citedCount } from '../../model/review-queue';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { ChangedFiles } from './ChangedFiles';
+import { FOLDED_QUESTION } from './folded-question';
 import { shortDate } from './recheck-copy';
 
 const COMMITS_SHOWN = 3;
@@ -40,7 +41,7 @@ export function WhatChanged({ row, board, code, isRead, isUnread }: { row: Reche
     if (count.changed > 0) return t(count.changed === count.total ? 'evidence.all' : 'evidence.some', count);
     return count.added > 0 ? t('evidence.added', count) : t('evidence.same', count);
   };
-  return <div className="mt-6 grid grid-cols-[fit-content(14rem)_minmax(0,1fr)] gap-x-6 xl:grid-cols-[fit-content(28rem)_minmax(0,1fr)] xl:gap-x-8 text-body">
+  return <div className={cn('mt-6 grid grid-cols-[fit-content(14rem)_minmax(0,1fr)] gap-x-6 @wide/page:grid-cols-[fit-content(28rem)_minmax(0,1fr)] @wide/page:gap-x-8 text-body', FOLDED_QUESTION.changed)}>
     <p data-testid="review-evidence" className="text-[color:var(--color-text-secondary)] [word-break:keep-all]">{isRead ? said() : recheck('linesReading')}</p>
     <ul className="min-w-0 space-y-1">
       {shown.map(({ commit, subject, committedAt }) => <li key={commit} data-testid="recheck-commit" className="grid grid-cols-[5rem_minmax(0,1fr)]">
@@ -72,7 +73,7 @@ export function CitedEvidence({ row, code, isRead, changes }: { row: RecheckRow;
     </>;
   };
   return <section aria-label={t('codeLabel')} data-testid="review-code" tabIndex={0}
-    className="min-h-80 flex-1 basis-0 overflow-y-auto rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] outline-offset-[-2px]">{body()}</section>;
+    className={cn('min-h-80 flex-1 basis-0 overflow-y-auto rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-panel)] outline-offset-[-2px]', FOLDED_QUESTION.code)}>{body()}</section>;
 }
 
 function Place({ place, comparedAt, opensUnchanged }: { place: CitedPlace; comparedAt: string | null; opensUnchanged: boolean }) {

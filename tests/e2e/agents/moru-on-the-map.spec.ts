@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import koMessages from '../../../messages/ko.json' with { type: 'json' };
 import { fakeOperations } from '../fake-operations';
-import { waitForAnimationsDone, waitFrames } from '../settle';
+import { waitForAnimationsDone, waitForBoxStill, waitFrames } from '../settle';
 import { agentTurnFolder, mcp, openAgentTurnMap, type AgentTurnMap } from './agent-turn-on-map';
 
 const words = koMessages.acpChat.permission;
@@ -63,7 +63,7 @@ test('he stays where he was dropped, through a turn, a concept panel, another sc
   await expect(page).toHaveURL(/billing-10/);
   expect(await box(page)).toEqual(dropped);
 
-  await page.getByTestId('app-nav-rail-item-git').click();
+  await page.getByTestId('app-nav-rail-item-library').click();
   await expect(him(page)).toHaveCount(0);
   await page.getByTestId('app-nav-rail-item-map').click();
   await expect(him(page)).toBeVisible();
@@ -134,44 +134,42 @@ test('the card folds into him once it has stood, and comes back under the pointe
   await expect(card).toHaveCount(0);
 });
 
-test('nobody having put him elsewhere he stands under the tool row, his right end in line with its own, and beside a concept\'s panel', async ({ page }) => {
+test('nobody having put him elsewhere he stands under the notifications, and a concept\'s panel starts under him', async ({ page }) => {
   await openMap(page);
   await hide(page);
   await expect(him(page)).toBeVisible();
   await waitForAnimationsDone(page.locator('body'));
   // The hit area is 4 wider and 6 taller than his body on each side.
-  const body = async () => { const { x, y, width } = await box(page); return { right: x + width - 4, top: y + 6 }; };
-  const row = (await page.locator('[data-toolbar-right-column]').boundingBox())!;
-  expect((await body()).right).toBe(row.x + row.width);
-  expect((await body()).top).toBe(72);
+  const body = async () => { const { x, y, width, height } = await box(page); return { right: x + width - 4, feet: y + height - 6 }; };
+  expect(await body()).toEqual({ right: 1016, feet: 106 });
 
   await page.getByRole('treeitem', { name: /billing step 10/ }).click();
   const inspector = page.locator('[data-fixed-surface-role="selected-node-inspector"]');
   await expect(inspector).toBeVisible();
   await waitForAnimationsDone(page.locator('body'));
-  await expect.poll(async () => (await inspector.boundingBox())!.x - (await body()).right).toBe(12);
-  await page.keyboard.press('Escape');
-  await expect.poll(async () => (await body()).right).toBe(row.x + row.width);
+  await expect.poll(async () => Math.round((await inspector.boundingBox())!.y)).toBe(106);
+  expect(await body()).toEqual({ right: 1016, feet: 106 });
 });
 
-test('put on the map\'s own controls he makes himself small beside them, and stands at his size where there is room', async ({ page }) => {
+test('put on one of the map\'s own controls he goes to his corner, and the panel opens there without moving him', async ({ page }) => {
   await openMap(page);
   await hide(page);
   await expect(him(page)).toBeVisible();
-  const line = (await page.getByTestId('map-camera-line').boundingBox())!;
-  const put = { x: line.x + line.width / 2, y: line.y + line.height / 2 };
-  await drop(page, put);
-  await expect.poll(async () => (await page.getByTestId('moru-figure').boundingBox())!.width).toBe(32);
-  const small = await box(page);
-  expect(Math.hypot(small.x + small.width / 2 - put.x, small.y + small.height / 2 - put.y)).toBeLessThan(96);
+  const corner = await box(page);
+  await drop(page);
+  expect(await box(page)).not.toEqual(corner);
+  const cameraButton = page.getByTestId('map-camera-line').getByRole('button').first();
+  // The row slides to its place as the panel leaves; dropped where it was, he would stand on nothing.
+  await waitForBoxStill(cameraButton);
+  const line = (await cameraButton.boundingBox())!;
+  await drop(page, { x: line.x + line.width / 2, y: line.y + line.height / 2 });
+  await expect.poll(() => box(page)).toEqual(corner);
   await him(page).click();
   await expect(surface(page)).toBeVisible();
-  await waitForAnimationsDone(page.locator('body'));
-  await hide(page);
+  expect(await page.getByTestId('moru-seated').boundingBox()).toEqual(corner);
+  await page.getByTestId('moru-seated').click();
   await expect(him(page)).toBeVisible();
-  expect(await box(page)).toEqual(small);
-  await drop(page);
-  await expect.poll(async () => (await page.getByTestId('moru-figure').boundingBox())!.width).toBe(64);
+  expect(await box(page)).toEqual(corner);
 });
 
 test('he goes with the map to a screen that has no place for him', async ({ page }) => {
@@ -183,7 +181,7 @@ test('he goes with the map to a screen that has no place for him', async ({ page
       if ((event.target as Element).matches('[data-fades-with-pane]')) document.documentElement.dataset.hisFade = event.animationName;
     });
   });
-  await page.getByTestId('app-nav-rail-item-git').click();
+  await page.getByTestId('app-nav-rail-item-library').click();
   await expect(him(page)).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-his-fade', 'routePaneLeave');
 });
@@ -192,6 +190,7 @@ test('a press on the message box while the panel comes in keeps the panel, and t
   await openMap(page);
   await hide(page);
   await expect(him(page)).toBeVisible();
+  await drop(page);
   await page.evaluate(() => {
     document.querySelector<HTMLElement>('[data-testid="moru"]')!.click();
     return new Promise<void>((done) => requestAnimationFrame(() => {
@@ -213,6 +212,7 @@ test('a press on him on his way turns him round', async ({ page }) => {
   await openMap(page);
   await hide(page);
   await expect(him(page)).toBeVisible();
+  await drop(page);
   await page.evaluate(() => {
     document.querySelector<HTMLElement>('[data-testid="moru"]')!.click();
     return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -319,11 +319,12 @@ test('a file request says what it would do to which file, and is answered in the
   await expect(panel(page)).toBeVisible();
 });
 
-test('a panel with a turn under way slides in too, and he lands on its face', async ({ page }) => {
+test('a panel with a turn under way slides in too, and he lands on the line of its head', async ({ page }) => {
   const map = await openMap(page);
   await map.send('주문을 살펴봐 줘');
   await hide(page);
   await expect(him(page)).toBeVisible();
+  await drop(page);
   await waitForAnimationsDone(page.locator('body'));
   const seen = await page.evaluate(async () => {
     document.querySelector<HTMLElement>('[data-testid="moru"]')!.click();
@@ -336,9 +337,8 @@ test('a panel with a turn under way slides in too, and he lands on its face', as
       const { transform } = getComputedStyle(document.querySelector('[data-testid="moru-flight"] > div')!);
       if (transform !== 'none') mover = transform;
     }
-    const seat = document.querySelector('[data-dock-frame="open"] [data-agent-dock-seat]')!.getBoundingClientRect();
     const at = new DOMMatrixReadOnly(mover);
-    return { first: lefts[0]!, last: lefts.at(-1)!, offSeat: Math.hypot(at.m41 - (seat.left + seat.width / 2), at.m42 - (seat.top + seat.height / 2 + 11)) };
+    return { first: lefts[0]!, last: lefts.at(-1)!, offSeat: Math.hypot(at.m41 - (window.innerWidth - 50), at.m42 - 106) };
   });
   expect(seen.first).toBeGreaterThan(seen.last + 200);
   expect(seen.offSeat).toBeLessThan(3);
@@ -478,7 +478,7 @@ test('a panel the person hid stays hidden when a request waits and they come bac
   await hide(page);
   await asksToRun(page, map, { command: 'ls docs' });
   await expect(page.getByTestId('moru-request')).toBeVisible();
-  await page.getByTestId('app-nav-rail-item-git').click();
+  await page.getByTestId('app-nav-rail-item-library').click();
   await expect(him(page)).toHaveCount(0);
   await page.getByTestId('app-nav-rail-item-map').click();
   await expect(page.getByTestId('moru-request')).toBeVisible();
@@ -530,4 +530,22 @@ test('with him off the screen, Escape in the panel gives the focus back to his f
   await page.keyboard.press('Escape');
   await expect(panel(page)).toBeHidden();
   await expect(door).toBeFocused();
+});
+
+test.describe('on a computer that never hid the panel', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('the talk stands open beside the map with no agent started, until it is hidden for good', async ({ page }) => {
+    const map = await openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'ko', width: 1040, height: 720, isChatOpened: false });
+    await expect(surface(page)).toBeVisible();
+    await expect(panel(page).getByTestId('talk-first-words')).toBeVisible();
+    const started = async () => (await map.harness.snapshot(page)).calls.some(({ method }) => method === 'acp_start');
+    expect(await started()).toBe(false);
+    await panel(page).getByRole('textbox').click();
+    await expect.poll(started).toBe(true);
+    await hide(page);
+    await page.reload();
+    await expect(him(page)).toBeVisible();
+    await expect(surface(page)).toHaveCount(0);
+  });
 });
