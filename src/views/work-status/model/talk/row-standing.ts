@@ -1,5 +1,7 @@
 import type { AgentStanding, Moment, OpenAsk, TalkStanding, TalkView, TaskAsk } from '@/shared/contract/task-asks';
 
+import { LISTED_WITHIN_MS } from '../work/task-asks';
+
 type RowAsk = Pick<OpenAsk, 'what' | 'askedAt'>;
 
 /** What a task's row says, as the foot of its conversation does. */
@@ -35,3 +37,10 @@ export function rowStandingApart(told: AgentStanding | undefined, asks: readonly
   if (told?.hears !== 'yes') return null;
   return standing(told.stands, told.turnEndedAt, asks.find(({ terminal }) => terminal === told.terminal) ?? null);
 }
+
+/**
+ * Whether its agent asks something after the answer it finished, as with a dialog of Claude Code's own, which no
+ * conversation tells of. `listedWaiting` is what Claude Code's list says as of `readAtMs`.
+ */
+export const asksSinceDone = (stands: RowStanding | null, listedWaiting: boolean, readAtMs: number): boolean =>
+  stands?.is === 'done' && listedWaiting && readAtMs - stands.atMs > LISTED_WITHIN_MS;

@@ -164,7 +164,7 @@ export function choiceOf(ask: TaskAsk, draft: Draft): GivenAnswer | null {
  * Longer than Claude Code's list takes to tell that it asks: Atlas reads the list anew every ten seconds and
  * can tell of an older one meanwhile, and a busy computer adds a few.
  */
-const LISTED_WITHIN_MS = 20_000;
+export const LISTED_WITHIN_MS = 20_000;
 
 /**
  * Whether Claude Code went on though the request still waits here: it was answered in a place Atlas does not

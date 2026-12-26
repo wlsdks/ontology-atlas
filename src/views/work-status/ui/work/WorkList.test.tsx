@@ -28,12 +28,12 @@ const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'co
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session });
 
-function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}, open: { chosen: string; stands: RowStanding } | null = null) {
+function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}, open: { chosen: string; stands: RowStanding; readAtMs?: number } | null = null) {
   const list = (shown: WorkRow[], elsewhere: ListRow[] = []) => (
     <IntlProvider locale="en" messages={en}>
       <WorkList
         ref={createRef()}
-        monitor={monitorOf()}
+        monitor={{ ...monitorOf(), sessionsReadAtMs: open?.readAtMs ?? 0 }}
         list={{ rows: shown, elsewhere }}
         chosen={open?.chosen ?? null}
         standsOf={() => open?.stands ?? null}
@@ -202,6 +202,16 @@ describe('the row of the open task', () => {
     drawList([taskRow(atWork())], null, null, {}, { chosen: startedTask.id, stands });
     expect(said()[0]).toBe(glyph);
     expect(said()[1]).toMatch(words);
+  });
+
+  it('says that its agent asks once a list read well after its answer still does', () => {
+    const doneAtMs = nowMs - 120_000;
+    const row = [taskRow(waiting(1, { ...outside, waitsFor: 'answer', question: null }))];
+    drawList(row, null, null, {}, { chosen: startedTask.id, stands: { is: 'done', atMs: doneAtMs }, readAtMs: doneAtMs + 5_000 });
+    expect(said()).toEqual(['done', 'finished 2 min ago']);
+    cleanup();
+    drawList(row, null, null, {}, { chosen: startedTask.id, stands: { is: 'done', atMs: doneAtMs }, readAtMs: doneAtMs + 30_000 });
+    expect(said()).toEqual(['waits', 'Answer in Claude Code']);
   });
 
   it('says it of a row that is not open too', () => {
