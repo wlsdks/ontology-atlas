@@ -39,7 +39,7 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => {
   return {
     ...await importOriginal<typeof import('@tauri-apps/api/core')>(),
     invoke: invokeOf({
-      agent_request_verdict: ({ tool }) => (tool === 'mcp__atlas-vault__get_concepts' ? { kind: 'reads', place: 'open-folder' } : { kind: 'asks' }),
+      agent_request_verdict: ({ request }) => (request.kind === 'in-session' && request.request.tool === 'mcp__atlas-vault__get_concepts' ? { kind: 'reads', place: 'open-folder' } : { kind: 'asks' }),
       agent_kept_allow: () => program.keptAllow,
     }),
   };

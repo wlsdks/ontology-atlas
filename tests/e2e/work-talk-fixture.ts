@@ -15,7 +15,7 @@ const MINUTE = 60_000;
 const at = (ms: number) => new Date(ms).toISOString();
 
 export const step = (tool: string, does: Step["does"], about: string, patch: Partial<Step> = {}): Step => ({
-  tool, does, files: does === "change" || does === "read" ? [about] : [], command: does === "run" ? about : null, description: null, changed: null, helper: null, isCut: false, ...patch,
+  tool, isAtlas: false, does, files: does === "change" || does === "read" ? [about] : [], command: does === "run" ? about : null, description: null, changed: null, helper: null, isCut: false, ...patch,
 });
 export const stepBody = (of: Step, state: StepState, startedAt: string | null, endedAt: string | null, returned: "nothing" | "kept" = "nothing"): LineBody => ({ kind: "step", step: of, state, startedAt, endedAt, returned });
 export const words = (text: string): LineBody => ({ kind: "words", text, heard: { kind: "whole" } });
@@ -163,7 +163,7 @@ export function shopTalk(locale: TalkLocale, nowMs = Date.now()): TalkView {
   add("two", "w6", words(said.pictures));
   lines.push({ id: "live", turn: "two", saidAt: at(nowMs - 72_000), body: stepBody(run(PICTURES), "runs", at(nowMs - 72_000), null) });
   return {
-    hears: "yes", lastHeardAt: at(nowMs - 72_000), stands: "works",
+    hears: "yes", lastHeardAt: at(nowMs - 72_000), stands: "works", runsWith: { mode: "default", model: null }, notBegun: null,
     turns: [turnOf("one", at(start), { endedAt: at(firstEnd), ended: { kind: "whole" }, files: 2, added: 7, removed: 1 }), turnOf("two", at(secondStart), { files: 3, added: 18, removed: 5 })],
     hasUnheardPast: false, letGo: 0, earlier: 0, lines, asks: [], sending: null, stopping: null,
   };
@@ -188,8 +188,8 @@ export function recordsTalk(locale: TalkLocale, nowMs = Date.now()): TalkView {
     ...talk,
     lines: [
       ...talk.lines.slice(0, cut + 1),
-      line("a1", { kind: "answer", step: null, helper: null, asked: { kind: "choice", questions }, answer: { kind: "chose", picked: SAID[locale].picked.map(([, picked]) => [picked!]) } }),
-      line("a2", { kind: "answer", step: null, helper: null, asked: { kind: "leave", step: step("Bash", "run", PICTURES) }, answer: { kind: "refused", reason: SAID[locale].reason } }),
+      line("a1", { kind: "answer", step: null, helper: null, asked: { kind: "choice", questions }, answer: { kind: "chose", picked: SAID[locale].picked.map(([, picked]) => [picked!]), by: "person" } }),
+      line("a2", { kind: "answer", step: null, helper: null, asked: { kind: "leave", step: step("Bash", "run", PICTURES) }, answer: { kind: "refused", reason: SAID[locale].reason, by: "person" } }),
       line("a3", { kind: "answer", step: null, helper: null, asked: { kind: "leave", step: step("Bash", "run", "git push origin fix/free-shipping") }, answer: { kind: "elsewhere" } }),
       line("g1", { kind: "gap", sinceAt: at(nowMs - 12 * MINUTE) }),
       ...talk.lines.slice(cut + 1),
@@ -197,7 +197,7 @@ export function recordsTalk(locale: TalkLocale, nowMs = Date.now()): TalkView {
   };
 }
 
-export const openAskOf = ({ id, askedAt, elsewhere, what }: TaskAsk, patch: Partial<OpenAsk> = {}): OpenAsk => ({ id, askedAt, answerable: "here", step: null, helper: null, elsewhere, what, ...patch });
+export const openAskOf = ({ id, askedAt, elsewhere, tool, isAtlas, arguments: given, what }: TaskAsk, patch: Partial<OpenAsk> = {}): OpenAsk => ({ id, askedAt, answerable: "here", step: null, helper: null, elsewhere, tool, isAtlas, arguments: given, what, ...patch });
 
 /** One conversation as Rust would tell it: each change goes to the page and into what a page that comes back is told. */
 export function teller(page: Page, first: TalkView, terminal = AGENT_TERMINAL) {

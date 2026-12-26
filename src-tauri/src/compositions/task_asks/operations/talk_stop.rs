@@ -5,7 +5,6 @@ use atlas_contract::{
 use started_work::NotTyped;
 
 use super::talk_send::{TalkSeen, claim_of};
-use super::task_asks::AskingTask;
 use crate::compositions::task_asks::reads::Reads;
 
 const LONGEST_ID: usize = 64;
@@ -119,13 +118,13 @@ impl Performs<TalkStop> for Reads {
     }
 
     fn look(&self, target: &TalkStopTarget) -> Result<TalkSeen, TalkStopFailure> {
-        let task = self.talks.task_of(&target.terminal);
-        let task = task.map(AskingTask::of).ok_or(TalkStopFailure::NoTalk)?;
-        Ok(TalkSeen { task })
+        let whose = self.talks.whose(&target.terminal);
+        let whose = whose.ok_or(TalkStopFailure::NoTalk)?;
+        Ok(TalkSeen { whose })
     }
 
     fn recorded(_: &TalkStopTarget, seen: &TalkSeen) -> Record {
-        Record::default().name("task", seen.task.as_str())
+        seen.whose.recorded()
     }
 
     fn perform(

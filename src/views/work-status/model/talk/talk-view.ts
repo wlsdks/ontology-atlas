@@ -45,6 +45,8 @@ export function taken(view: TalkView, change: TalkChange): TalkView {
     case 'stands': return { ...view, stands: change.stands };
     case 'heard': return { ...view, hears: change.hears, lastHeardAt: change.lastHeardAt };
     case 'has-unheard-past': return { ...view, hasUnheardPast: true };
+    case 'runs-with': return { ...view, runsWith: change.runsWith };
+    case 'not-begun': return { ...view, notBegun: change.why };
     case 'sending': return { ...view, sending: change.message };
     case 'sending-became': {
       if (view.sending === null) return view;

@@ -212,6 +212,7 @@ impl Terminals {
                     let of = OfWhat {
                         terminal: id.clone(),
                         work: WorkFolder::of(&opening.folder),
+                        atlas_server: None,
                         first_message: start.message().map(str::to_owned),
                     };
                     |folder: &Path| self.hook_desk()?.open(folder, of, talk)

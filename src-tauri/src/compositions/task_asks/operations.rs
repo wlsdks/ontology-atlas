@@ -12,6 +12,7 @@ pub(crate) use {talk_send::TalkSend, talk_stop::TalkStop, task_ask_answer::TaskA
 
 act_door::operations! {
     pub(crate) register for Reads;
+    act talk_open::TalkOpen;
     act talk_send::TalkSend;
     act talk_stop::TalkStop;
     act task_ask_answer::TaskAskAnswer;

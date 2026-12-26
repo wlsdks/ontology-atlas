@@ -1,5 +1,3 @@
-#![expect(clippy::indexing_slicing, reason = "a test fails by panicking")]
-
 use super::*;
 
 /// One name against one pattern part: `*` is any run of characters, `[...]` one of them and

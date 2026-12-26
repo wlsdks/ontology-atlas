@@ -62,13 +62,13 @@ describe('a question that is over', () => {
   const choice: Brief = { kind: 'choice', questions: [{ text: 'Which one?', takesSeveral: true, options: [] }] };
 
   it('shows what was picked, and a refusal with its reason in place of its step', () => {
-    expect(rowsOf(answered(choice, { kind: 'chose', picked: [['A', 'B']] }))).toMatchObject([{ kind: 'picks', picks: [{ question: 'Which one?', answer: 'A, B' }] }]);
-    const refused = rowsOf(ran('rm -rf x', 'refused'), answered(leave('rm -rf x'), { kind: 'refused', reason: 'Not that' }, 'l0'));
+    expect(rowsOf(answered(choice, { kind: 'chose', picked: [['A', 'B']], by: 'person' }))).toMatchObject([{ kind: 'picks', picks: [{ question: 'Which one?', answer: 'A, B' }] }]);
+    const refused = rowsOf(ran('rm -rf x', 'refused'), answered(leave('rm -rf x'), { kind: 'refused', reason: 'Not that', by: 'person' }, 'l0'));
     expect(refused).toMatchObject([{ kind: 'record', said: 'refused', about: 'rm -rf x' }, { kind: 'person', text: 'Not that' }]);
   });
 
   it('leaves nothing of one that was allowed, and does not part the steps around it', () => {
-    expect(kindsOf(ran('ls'), answered(leave('ls'), { kind: 'allowed' }), ran('pwd')).map(({ count }) => count)).toEqual([2]);
+    expect(kindsOf(ran('ls'), answered(leave('ls'), { kind: 'allowed', by: 'person' }), ran('pwd')).map(({ count }) => count)).toEqual([2]);
   });
 
   it('says that one went back to the terminal, and nothing where nobody knows', () => {
@@ -82,7 +82,7 @@ describe('a plan the person was asked about', () => {
   const of = (answer: AnswerGiven, state: Parameters<typeof did>[1]) => rowsOf(did({ tool: 'ExitPlanMode', does: 'other' }, state), answered(plan, answer, 'l0'));
 
   it.each([
-    ['allowed here', { kind: 'allowed' }, 'done', 'planAllowed'],
+    ['allowed here', { kind: 'allowed', by: 'person' }, 'done', 'planAllowed'],
     ['answered in the terminal, and its step went through', { kind: 'elsewhere' }, 'done', 'planAllowed'],
     ['answered in the terminal, and its step was refused', { kind: 'elsewhere' }, 'refused', 'planKept'],
   ] as const)('is told with its text and without its step: %s', (_how, answer, state, became) => {
@@ -90,7 +90,7 @@ describe('a plan the person was asked about', () => {
   });
 
   it('is told with the words it was sent back with', () => {
-    expect(of({ kind: 'refused', reason: 'Tests first.' }, 'refused')).toMatchObject([{ kind: 'plan', became: 'planKept' }, { kind: 'person', text: 'Tests first.' }]);
+    expect(of({ kind: 'refused', reason: 'Tests first.', by: 'person' }, 'refused')).toMatchObject([{ kind: 'plan', became: 'planKept' }, { kind: 'person', text: 'Tests first.' }]);
   });
 
   it('is told as asked while nobody can tell the answer', () => {

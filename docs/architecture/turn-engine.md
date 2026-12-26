@@ -82,6 +82,11 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
   say what it knows of the last words (`LastWords`), and whether a call may run on (`RunsOn`). The compiler asks for both.
 - **R-TURN-18. The line of a leave is on the disk before the leave reaches the agent.** The order that carries an answer
   takes the proof (`Noted`) that only the writer of the act log makes. A full disk lets nothing go; a refusal needs no line.
+  The line has `saidBy`: the person, a setting of theirs or the screen's own rule, as the page says it, which is no proof.
+- **A tool is Atlas's own only by the name its server got for that run.** The name has a random part, so no `.mcp.json`
+  can take it before the run begins. Rust marks each request and step with it (`isAtlas`), and a page reads no name.
+- **A judge gets the arguments as they were given, or is told that they are cut.** Past 256 KiB they are, and then no rule
+  lets the request go.
 - **The right to answer is a value without a copy** (`RightToAnswer`). The first answer takes it, whether it came from the
   panel, the menu bar or the terminal; the second is told that nothing waits.
 - **What a runner can do is data** (`Can`): whether a second message waits, whether an unanswered Stop ends the program
@@ -143,11 +148,13 @@ pub fn turns_on(mandate: &Mandate, call: &Call, facts: &JudgeFacts) -> Option<Fa
 Its caller reads a fact only once `turns_on` names it, from the same rules, so a request that is held anyway costs no
 look at the disk. Two callers ask it, and each makes a mandate for one call:
 
-- `agent_request_verdict` (`agent-hosting`), for a request of an agent the page speaks ACP with. Its mandate is the widest
-  of its session, because the page still holds the turn, its setting and its undo.
+- `agent_request_verdict` (`agent-hosting`), for a request of an agent of the page. One that waits in the conversation of
+  a panel's terminal is named by that terminal and its own id: what was asked and where the agent was started is held
+  here, and a request of a task is judged for nobody. One of an ACP session comes with what the page read, until that
+  client is gone. The mandate is the widest of the conversation, as the page holds the turn, its setting and its undo.
 - `write_gate` (`vault-agent`), for each write of the built-in agent.
 
-A hook of the person's program that waits for an answer is to ask it too (S52). The rules such a turn needs, and no
+The rules such a turn needs, and no
 caller uses today, stand in the judge with their tests: narrowing an open turn, a turn that may only read, a run's card
 slot and the offered turn tools.
 

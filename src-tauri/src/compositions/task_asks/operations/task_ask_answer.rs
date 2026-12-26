@@ -1,15 +1,15 @@
 use act_door::{
     Became, Cleared, EffectOf, LineFollows, LineStands, OfferOf, Offered, Performs, Record,
 };
-use agent_talk::{Leave, Order};
+use agent_talk::{AnsweredBy, Leave, Order};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
 use started_work::Arrived;
 use turn_engine::{NotAnswered, Talk};
 
-use super::task_asks::AskingTask;
 use crate::compositions::task_asks::reads::Reads;
+use crate::compositions::task_asks::talks::Whose;
 
 const LONGEST_ID: usize = 64;
 /// What a person writes in one answer.
@@ -22,6 +22,17 @@ pub(crate) struct TaskAskAnswerInput {
     /// As the list of requests has it.
     ask: Text<LONGEST_ID>,
     answer: GivenAnswer,
+    answered_by: SaidToAnswer,
+}
+
+/// Who answers, as the page says it. That is no proof, and the act log says no more than that.
+#[wire(input)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SaidToAnswer {
+    Person,
+    /// A setting the person chose before.
+    Setting,
+    ScreenRule,
 }
 
 #[wire(input)]
@@ -40,6 +51,7 @@ pub(crate) enum GivenAnswer {
 pub(crate) struct TaskAskAnswerTarget {
     ask: String,
     answer: Answer,
+    by: SaidToAnswer,
 }
 
 enum Answer {
@@ -50,7 +62,7 @@ enum Answer {
 /// What is asked under one id never changes, so a request that still waits is the one that was shown.
 #[derive(PartialEq)]
 pub(crate) struct TaskAskAnswerSeen {
-    task: AskingTask,
+    whose: Whose,
     kind: &'static str,
 }
 
@@ -92,6 +104,26 @@ impl Act for TaskAskAnswer {
     type Shown = ();
     type Did = ();
     type Failure = TaskAskAnswerFailure;
+}
+
+impl SaidToAnswer {
+    const fn word(self) -> &'static str {
+        match self {
+            Self::Person => "person",
+            Self::Setting => "setting",
+            Self::ScreenRule => "screen-rule",
+        }
+    }
+}
+
+impl From<SaidToAnswer> for AnsweredBy {
+    fn from(said: SaidToAnswer) -> Self {
+        match said {
+            SaidToAnswer::Person => Self::Person,
+            SaidToAnswer::Setting => Self::Setting,
+            SaidToAnswer::ScreenRule => Self::ScreenRule,
+        }
+    }
 }
 
 impl From<GivenAnswer> for Answer {
@@ -147,9 +179,9 @@ impl Reads {
     ) -> Became<(), TaskAskAnswerFailure> {
         let target = cleared.target();
         match &target.answer {
-            Answer::Refuse { reason } => {
-                self.carry_out(target, |talk| talk.refuse(&target.ask, reason.clone()))
-            }
+            Answer::Refuse { reason } => self.carry_out(target, |talk| {
+                talk.refuse(&target.ask, reason.clone(), target.by.into())
+            }),
             Answer::Allow(_) => Became::NotDone(TaskAskAnswerFailure::NotNoted),
         }
     }
@@ -167,6 +199,7 @@ impl Performs<TaskAskAnswer> for Reads {
         let target = TaskAskAnswerTarget {
             ask: input.ask.as_str().to_owned(),
             answer: input.answer.into(),
+            by: input.answered_by,
         };
         let seen = Performs::<TaskAskAnswer>::look(self, &target).map_err(Halt::Refused)?;
         Ok(Offered {
@@ -183,7 +216,7 @@ impl Performs<TaskAskAnswer> for Reads {
             .talks
             .waiting(&target.ask, |of, ask| TaskAskAnswerSeen {
                 kind: ask.what.word(),
-                task: AskingTask::of(of.task),
+                whose: of.whose,
             });
         seen.ok_or(TaskAskAnswerFailure::NotWaiting)
     }
@@ -195,8 +228,9 @@ impl Performs<TaskAskAnswer> for Reads {
             Answer::Allow(Leave::Choice { .. }) => "choose",
             Answer::Refuse { .. } => "refuse",
         };
-        let record = Record::default().name("task", seen.task.as_str());
-        record.name("asked", seen.kind).name("answer", answer)
+        let record = seen.whose.recorded();
+        let record = record.name("asked", seen.kind).name("answer", answer);
+        record.name("saidBy", target.by.word())
     }
 
     fn perform(
@@ -208,12 +242,12 @@ impl Performs<TaskAskAnswer> for Reads {
             Answer::Allow(leave) => {
                 let noted = cleared.into_line();
                 self.carry_out(target, |talk| {
-                    talk.let_go(&target.ask, leave.clone(), noted)
+                    talk.let_go(&target.ask, leave.clone(), target.by.into(), noted)
                 })
             }
-            Answer::Refuse { reason } => {
-                self.carry_out(target, |talk| talk.refuse(&target.ask, reason.clone()))
-            }
+            Answer::Refuse { reason } => self.carry_out(target, |talk| {
+                talk.refuse(&target.ask, reason.clone(), target.by.into())
+            }),
         }
     }
 }

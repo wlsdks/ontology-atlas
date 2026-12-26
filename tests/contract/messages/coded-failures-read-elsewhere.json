@@ -609,6 +609,114 @@
     ],
     "why": "No page stops yet. A stop is under way already."
   },
+  "talk-open-no-id": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. The page makes the id itself."
+  },
+  "talk-open-no-folder": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. The folder is chosen again."
+  },
+  "talk-open-no-message": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. The box does not send an empty message."
+  },
+  "talk-open-too-long": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. The message is made shorter."
+  },
+  "talk-open-no-such-model": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. The page offers names that are none."
+  },
+  "talk-open-connector-name-taken": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. The connector is renamed."
+  },
+  "talk-open-connector-secret-missing": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. The token is entered again."
+  },
+  "talk-open-no-atlas-server": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. The build has no server."
+  },
+  "talk-open-fix-gone": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. The fix was discarded."
+  },
+  "talk-open-no-room": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. A terminal is ended."
+  },
+  "talk-open-not-supported-here": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. Only macOS and Linux have terminals."
+  },
+  "talk-open-did-not-start": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/talk_open.rs"
+      }
+    ],
+    "why": "No panel opens one yet. It is tried again."
+  },
   "talk-stop-line-not-found": {
     "reader": "background",
     "read": [

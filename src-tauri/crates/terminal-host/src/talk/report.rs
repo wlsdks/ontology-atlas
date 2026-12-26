@@ -43,6 +43,32 @@ pub(super) enum Report {
     SessionEnd {},
 }
 
+/// What nearly every report names beside what it tells.
+#[derive(Default)]
+pub(super) struct Named {
+    pub(super) mode: Option<String>,
+    pub(super) model: Option<String>,
+}
+
+impl Named {
+    pub(super) fn read(written: &[u8]) -> Self {
+        #[derive(Deserialize)]
+        struct Beside {
+            permission_mode: Option<Value>,
+            model: Option<Value>,
+        }
+        let beside: Option<Beside> = serde_json::from_slice(written).ok();
+        let name = |value: Option<Value>| match value {
+            Some(Value::String(name)) if name.len() <= LONGEST_NAME => Some(name),
+            _ => None,
+        };
+        beside.map_or_else(Self::default, |beside| Self {
+            mode: name(beside.permission_mode),
+            model: name(beside.model),
+        })
+    }
+}
+
 #[derive(Deserialize)]
 pub(super) struct ToolCall {
     pub(super) tool_use_id: String,

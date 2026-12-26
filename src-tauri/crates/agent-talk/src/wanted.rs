@@ -46,6 +46,28 @@ pub enum Wanted {
     },
 }
 
+/// All that a tool was given, for whoever judges it.
+#[wire(output)]
+#[derive(Clone, PartialEq, Eq)]
+pub struct GivenArguments {
+    /// The JSON object. Only its beginning where `is_cut`, and then it is no JSON.
+    pub json: String,
+    /// Nobody may let a request go by a rule whose arguments are cut.
+    pub is_cut: bool,
+}
+
+/// Why the program that was to be the agent never ran.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhyNotBegun {
+    NoProgram,
+    /// `claude` is a script or a function of the person's, which may not hand Atlas's settings on. The
+    /// terminal of Work runs it as it is.
+    Wrapped,
+    /// It ended before it said a word.
+    EndedAtOnce,
+}
+
 /// What a tool was given under one name.
 #[wire(output)]
 #[derive(Clone, PartialEq, Eq)]

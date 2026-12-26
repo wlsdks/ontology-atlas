@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_contract::{Moment, wire};
 
-use crate::{Brief, HelperAgent, Sending, Step, Wanted};
+use crate::{Brief, GivenArguments, HelperAgent, Sending, Step, Wanted, WhyNotBegun};
 
 /// The runner's name for one thing of its conversation: a message, a call, a turn or a question.
 #[wire(output)]
@@ -104,6 +104,15 @@ pub enum Said {
     },
     /// The person is asked for something that no word here can carry.
     AsksElsewhere,
+    /// What the agent runs with, each as it names it. `None` for what it does not name now.
+    RunsWith {
+        mode: Option<String>,
+        model: Option<String>,
+    },
+    /// The program that was to be the agent never ran.
+    NotBegun {
+        why: WhyNotBegun,
+    },
     /// The message `of` was sent from Atlas.
     Sending {
         of: ItemKey,
@@ -235,6 +244,10 @@ pub struct Ask {
     pub helper: Option<HelperAgent>,
     /// The whole path of the folder the agent works in, where that is not in the conversation's.
     pub elsewhere: Option<String>,
+    /// As the agent names it.
+    pub tool: String,
+    pub is_atlas: bool,
+    pub arguments: Arc<GivenArguments>,
     pub what: Arc<Wanted>,
     /// The same for the line that stays once it is over.
     pub brief: Brief,

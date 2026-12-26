@@ -25,7 +25,7 @@ use atlas_contract::Moment;
 pub use answers::NotAnswered;
 pub use details::{KeptDetail, KeptOutput, OutputShows};
 pub use view::{
-    AnswerGiven, Answerable, EarlierLines, Hears, HowHeard, LineBody, OpenAsk, Returned,
+    AnswerGiven, Answerable, EarlierLines, Hears, HowHeard, LineBody, OpenAsk, Returned, RunsWith,
     SentMessage, SentState, StopState, TalkChange, TalkLine, TalkStanding, TalkTurn, TalkView,
 };
 
@@ -142,6 +142,8 @@ impl Talk {
             Said::Asks(ask) => self.asks(ask, at),
             Said::AskOver { ask, how } => self.ask_over(&ask, how),
             Said::AsksElsewhere => self.asks_elsewhere = self.asked.is_empty(),
+            Said::RunsWith { mode, model } => self.runs_with(mode, model),
+            Said::NotBegun { why } => self.rows.show(TalkChange::NotBegun { why }),
             Said::Sending { of, became } => return self.sending(&of, became, now),
             Said::StopAsked => return self.stop_asked(now),
             Said::Missed { of, .. } => self.missed(of, at),
@@ -155,7 +157,8 @@ impl Talk {
 
     fn held_bytes(&self) -> usize {
         let early = self.messages.iter().map(Message::bytes).sum::<usize>();
-        let asked = self.view().asks.iter().map(|ask| ask.what.bytes());
+        let asked = self.view().asks.iter();
+        let asked = asked.map(|ask| ask.what.bytes() + ask.arguments.json.len());
         let briefs = self.asked.iter().map(Asked::bytes);
         self.rows.bytes()
             + self.details.bytes()
@@ -191,6 +194,17 @@ impl Talk {
                 hears,
                 last_heard_at,
             });
+        }
+    }
+
+    fn runs_with(&mut self, mode: Option<String>, model: Option<String>) {
+        let before = &self.view().runs_with;
+        let runs_with = RunsWith {
+            mode: mode.or_else(|| before.mode.clone()),
+            model: model.or_else(|| before.model.clone()),
+        };
+        if runs_with != *before {
+            self.rows.show(TalkChange::RunsWith { runs_with });
         }
     }
 

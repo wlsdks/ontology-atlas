@@ -4,14 +4,23 @@
 use std::path::Path;
 use std::time::Instant;
 
-use agent_talk::{Answers, Can, Leave, Order};
+use agent_talk::{AnsweredBy, Answers, Can, Leave, Order};
 use serde_json::{Value, json};
 use turn_engine::{AnswerGiven, HowHeard, LineBody, Talk, TalkLine, TalkStanding, TalkView};
 
 use super::*;
+use crate::work_folder::WorkFolder;
 use Happens::{Allows, Hook, Types};
 
 const FOLDER: &str = "/work/lamps";
+const ATLAS: &str = "atlas-vault-0f3a";
+
+fn of_run() -> OfRun {
+    OfRun {
+        folder: WorkFolder::of(Path::new(FOLDER)),
+        atlas_server: Some(ATLAS.to_owned()),
+    }
+}
 
 struct Scene {
     runner: Runner,
@@ -125,7 +134,7 @@ impl Scene {
             answers: Answers::HereOrElsewhere,
         });
         Self {
-            runner: Runner::new(WorkFolder::of(Path::new(FOLDER)), None),
+            runner: Runner::new(of_run(), None),
             page: talk.view().clone(),
             talk,
             now: Instant::now(),
@@ -146,6 +155,7 @@ impl Scene {
         match happens {
             Happens::Hook(report) => {
                 let written = report.to_string();
+                self.runner.named(at, Named::read(written.as_bytes()));
                 match Report::read(written.as_bytes()) {
                     Some(Report::PermissionRequest(request)) => {
                         let id = ItemKey::new(format!("ask-{second}"));
@@ -160,7 +170,9 @@ impl Scene {
                 let Some(ask) = asks.map(|ask| ask.id.as_str().to_owned()) else {
                     return;
                 };
-                if let Ok(Order::LetGo { right, .. }) = self.talk.let_go(&ask, Leave::Once, ()) {
+                if let Ok(Order::LetGo { right, .. }) =
+                    self.talk.let_go(&ask, Leave::Once, AnsweredBy::Person, ())
+                {
                     self.runner.answered(at, right.ask(), Reply::LetGo);
                 }
             }
@@ -212,7 +224,7 @@ fn row(line: &TalkLine) -> String {
         },
         LineBody::Step { step, state, .. } => format!("step: {} {state:?}", step.tool),
         LineBody::Answer { answer, .. } => match answer {
-            AnswerGiven::Allowed => "answer: allowed".into(),
+            AnswerGiven::Allowed { .. } => "answer: allowed".into(),
             AnswerGiven::Elsewhere => "answer: in the terminal".into(),
             _ => "answer: another".into(),
         },
@@ -387,7 +399,9 @@ fn a_question_names_the_one_step_it_is_for() {
 fn a_refusal_here_ends_its_step_and_an_escape_stops_it() {
     let mut scene = Scene::play(&in_order()[..6]);
     let ask = scene.talk.view().asks[0].id.as_str().to_owned();
-    let refused = scene.talk.refuse::<()>(&ask, "No".into());
+    let refused = scene
+        .talk
+        .refuse::<()>(&ask, "No".into(), AnsweredBy::Person);
     assert!(refused.is_ok());
     scene
         .runner
@@ -580,7 +594,7 @@ fn questions_past_the_limit_are_told_without_what_they_ask() {
     }
     let asks = &scene.talk.view().asks;
     let bytes: usize = asks.iter().map(|ask| ask.what.bytes()).sum();
-    assert_eq!(asks.len(), 5);
+    assert_eq!(asks.len(), 4);
     assert!(bytes <= ASKED_BYTES, "{bytes}");
 }
 
@@ -589,4 +603,66 @@ fn a_name_that_is_too_long_to_keep_is_a_form_that_is_not_known() {
     let report = |id: &str| tool("PreToolUse", id, "Bash", &count()).to_string();
     assert!(Report::read(report("u1").as_bytes()).is_some());
     assert!(Report::read(report(&"u".repeat(513)).as_bytes()).is_none());
+}
+
+#[test]
+fn a_tool_is_atlas_s_by_the_name_of_this_run_and_not_by_one_a_file_can_take() {
+    for (server, is_atlas) in [(ATLAS, true), ("atlas-vault", false)] {
+        let named = format!("mcp__{server}__add_concept");
+        let mut scene = Scene::play(&in_order()[..3]);
+        scene.happens(
+            3,
+            &Happens::Hook(tool("PreToolUse", "u1", &named, &json!({}))),
+        );
+        scene.happens(4, &Happens::Hook(asks(&named, &json!({}))));
+        assert_eq!(scene.talk.view().asks[0].is_atlas, is_atlas, "{server}");
+        let steps = scene.talk.view().lines.iter();
+        let mut steps = steps.filter_map(|line| match &line.body {
+            LineBody::Step { step, .. } => Some(step.is_atlas),
+            _ => None,
+        });
+        assert_eq!(steps.next(), Some(is_atlas), "{server}");
+    }
+}
+
+#[test]
+fn a_judge_gets_the_arguments_as_they_were_given_or_is_told_that_they_are_cut() {
+    let given = |content: &str| {
+        let write = json!({ "content": content, "file_path": "/work/lamps/a", "extra": [1, null] });
+        let mut scene = Scene::play(&in_order()[..3]);
+        scene.happens(3, &Happens::Hook(asks("Write", &write)));
+        let arguments = Arc::clone(&scene.talk.view().asks[0].arguments);
+        (write, arguments)
+    };
+    let (write, whole) = given("한");
+    assert!(!whole.is_cut);
+    assert_eq!(serde_json::from_str::<Value>(&whole.json).unwrap(), write);
+    let (_, cut) = given(&"한".repeat(JUDGED_BYTES / 3));
+    assert!(cut.is_cut && cut.json.len() <= JUDGED_BYTES);
+}
+
+#[test]
+fn the_mode_and_the_model_are_those_that_were_named_last() {
+    let mut scene = Scene::play(&in_order()[..2]);
+    assert!(scene.talk.view().runs_with.mode.is_none());
+    let mut names = |second: usize, beside: Value| {
+        scene.happens(second, &Happens::Hook(hook("UserPromptSubmit", &beside)));
+    };
+    names(
+        3,
+        json!({ "prompt": "a", "permission_mode": "plan", "model": "opus" }),
+    );
+    names(5, json!({ "prompt": "b", "permission_mode": "default" }));
+    // Heard late, and of a form that is no name.
+    names(
+        4,
+        json!({ "prompt": "c", "permission_mode": "acceptEdits" }),
+    );
+    names(
+        6,
+        json!({ "prompt": "d", "permission_mode": 1, "model": "m".repeat(513) }),
+    );
+    let runs_with = &scene.talk.view().runs_with;
+    assert_eq!(runs_with.mode.as_deref(), Some("default"));
+    assert_eq!(runs_with.model.as_deref(), Some("opus"));
 }

@@ -27,15 +27,17 @@ export async function requestVerdict(request: AcpPermissionRequest, { acpSession
 } = { organizationFits: null, turn: null }): Promise<HostedVerdict> {
   if (acpSessionId === null || vaultRoot === null) return ASKS;
   const reply = await call('agent_request_verdict', {
-    sessionId: acpSessionId,
     vaultPath: vaultRoot,
-    tool: request.toolName,
-    nameIs: request.writerCorrelation?.status === 'verified' ? 'verified' : 'stated',
-    toolKind: request.toolKind,
-    review: request.reviewKind,
-    listed: [...(request.statedPaths ?? [])],
-    arguments: JSON.stringify(request.rawInput),
-    atlasServer,
+    request: { kind: 'in-session', request: {
+      sessionId: acpSessionId,
+      tool: request.toolName,
+      nameIs: request.writerCorrelation?.status === 'verified' ? 'verified' : 'stated',
+      toolKind: request.toolKind,
+      review: request.reviewKind,
+      listed: [...(request.statedPaths ?? [])],
+      arguments: JSON.stringify(request.rawInput),
+      atlasServer,
+    } },
     organizationFits: asked.organizationFits,
     removals: asked.turn?.removalsAllowed ? { kind: 'rest-allowed' } : { kind: 'counted', soFar: asked.turn?.removedConcepts.length ?? 0 },
   });

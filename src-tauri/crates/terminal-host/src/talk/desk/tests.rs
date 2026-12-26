@@ -3,7 +3,7 @@
 use std::os::fd::OwnedFd;
 use std::process::{Child, Command, Stdio};
 
-use agent_talk::{Answers, Can, Heard, Leave, Wanted};
+use agent_talk::{AnsweredBy, Answers, Can, Heard, Leave, Wanted};
 use serde_json::json;
 use tempfile::TempDir;
 use turn_engine::{Answerable, LineBody, OpenAsk, Talk};
@@ -73,12 +73,16 @@ impl Desk {
     }
 
     fn answer(&self, ask: &OpenAsk, leave: Leave) -> Arrived {
-        let order = self.talk().let_go(ask.id.as_str(), leave, ());
+        let order = self
+            .talk()
+            .let_go(ask.id.as_str(), leave, AnsweredBy::Person, ());
         order.map_or(Arrived::NotTaken, |order| self.door().answer(order))
     }
 
     fn refuse(&self, ask: &OpenAsk, reason: &str) -> Arrived {
-        let order = self.talk().refuse::<()>(ask.id.as_str(), reason.into());
+        let order = self
+            .talk()
+            .refuse::<()>(ask.id.as_str(), reason.into(), AnsweredBy::Person);
         order.map_or(Arrived::NotTaken, |order| self.door().answer(order))
     }
 
@@ -104,6 +108,7 @@ fn open(desk: &HookDesk, folder: &Path, talk: &Arc<Mutex<Talk>>) -> HookDoor {
     let of = OfWhat {
         terminal: "one".into(),
         work: WorkFolder::of(Path::new("/work")),
+        atlas_server: None,
         first_message: None,
     };
     let one = Arc::new(One(Arc::clone(talk)));
@@ -592,6 +597,7 @@ fn a_fault_at_one_terminal_leaves_every_other_heard() {
     let of = OfWhat {
         terminal: "two".into(),
         work: WorkFolder::of(Path::new("/work")),
+        atlas_server: None,
         first_message: None,
     };
     let faulty = desk.hooks.open(beside.path(), of, Arc::new(Faults));

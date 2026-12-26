@@ -24,9 +24,10 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use super::hook::{NOT_HEARD, SHELL, SOCKET, hooks};
-use super::report::{Report, Request};
+use super::report::{Named, Report, Request};
 use super::request::AnswerForm;
 use super::runner::{Reply, Runner, Stands, Waits};
+use super::steps::OfRun;
 use crate::opening::{Arrived, HearsTalk};
 use crate::work_folder::WorkFolder;
 pub(crate) use typing::Hand;
@@ -62,6 +63,8 @@ pub(crate) struct OfWhat {
     /// The id of its terminal.
     pub(crate) terminal: String,
     pub(crate) work: WorkFolder,
+    /// The name of Atlas's own server in this run, if it was handed one.
+    pub(crate) atlas_server: Option<String>,
     /// The message Claude Code is started with.
     pub(crate) first_message: Option<String>,
 }
@@ -139,11 +142,15 @@ impl HookDesk {
                 .spawn(move || listen(&shared))?;
             to_do.is_heard = true;
         }
+        let run = OfRun {
+            folder: of.work,
+            atlas_server: of.atlas_server,
+        };
         to_do.opened.push(Listening {
             listener,
             folder: folder.to_path_buf(),
             terminal: of.terminal,
-            runner: Runner::new(of.work, of.first_message),
+            runner: Runner::new(run, of.first_message),
             talk,
             looks_at: None,
             door: Arc::clone(&hook_door.door),
@@ -633,6 +640,9 @@ impl Listening {
         }
         due.sort_by_key(|held| held.at);
         for Held { at, what, .. } in due {
+            if let Come::Report(written) | Come::Ask(written, _) = &what {
+                self.runner.named(at, Named::read(written));
+            }
             match what {
                 Come::Report(written) => match Report::read(&written) {
                     Some(report) => self.runner.hear(at, report),

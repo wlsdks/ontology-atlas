@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use agent_talk::{
-    AnsweredAt, Answers, AskedQuestion, Brief, Does, Ended, LastWords, Leave, LineCount, Order,
-    PartPlace, RightToAnswer, Wanted,
+    AnsweredAt, AnsweredBy, Answers, AskedQuestion, Brief, Does, Ended, GivenArguments, LastWords,
+    Leave, LineCount, Order, PartPlace, RightToAnswer, Wanted,
 };
 use atlas_contract::Count;
 
@@ -96,9 +96,9 @@ fn shown(body: &LineBody) -> String {
         },
         LineBody::Step { step, state, .. } => format!("step: {} {state:?}", step.tool),
         LineBody::Answer { answer, .. } => match answer {
-            AnswerGiven::Allowed => "allowed".into(),
-            AnswerGiven::Refused { reason } => format!("refused: {reason}"),
-            AnswerGiven::Chose { picked } => format!("chose: {picked:?}"),
+            AnswerGiven::Allowed { .. } => "allowed".into(),
+            AnswerGiven::Refused { reason, .. } => format!("refused: {reason}"),
+            AnswerGiven::Chose { picked, .. } => format!("chose: {picked:?}"),
             AnswerGiven::Elsewhere => "answered elsewhere".into(),
             AnswerGiven::Unknown => "answer unknown".into(),
         },
@@ -131,6 +131,7 @@ fn words(turn: &str, of: &str, number: u32, place: PartPlace, text: &str) -> Sai
 fn change(tool: &str, file: &str, lines: Option<(u64, u64)>) -> Step {
     Step {
         tool: tool.into(),
+        is_atlas: false,
         does: Does::Change,
         files: vec![file.into()],
         command: None,
@@ -172,6 +173,12 @@ fn asks(id: &str) -> Said {
         step: Some(key("s1")),
         helper: None,
         elsewhere: None,
+        tool: "ExitPlanMode".into(),
+        is_atlas: false,
+        arguments: Arc::new(GivenArguments {
+            json: "{}".into(),
+            is_cut: false,
+        }),
         what: Arc::new(Wanted::Plan { plan: "1.".into() }),
         brief: Brief::Plan { plan: "1.".into() },
     })
@@ -350,16 +357,27 @@ fn an_answer_is_taken_once_and_stays_where_it_was_asked() {
     scene.hear(asks("a1"));
     assert_eq!(scene.stands(), TalkStanding::Asks);
     let wrong = Leave::Choice { picked: vec![] };
-    let refused = scene.talk.let_go("a1", wrong, Noted).err();
+    let refused = scene
+        .talk
+        .let_go("a1", wrong, AnsweredBy::Person, Noted)
+        .err();
     assert_eq!(refused, Some(NotAnswered::DoesNotFit));
-    let order = scene.talk.let_go("a1", Leave::Once, Noted);
+    let order = scene
+        .talk
+        .let_go("a1", Leave::Once, AnsweredBy::Person, Noted);
     let Ok(Order::LetGo { right, .. }) = order else {
         panic!("the leave was not taken");
     };
     assert_eq!(right.ask().as_str(), "a1");
-    let again = scene.talk.let_go("a1", Leave::Once, Noted).err();
+    let again = scene
+        .talk
+        .let_go("a1", Leave::Once, AnsweredBy::Person, Noted)
+        .err();
     assert_eq!(again, Some(NotAnswered::NotWaiting));
-    let refusal = scene.talk.refuse::<Noted>("a1", "no".into()).err();
+    let refusal = scene
+        .talk
+        .refuse::<Noted>("a1", "no".into(), AnsweredBy::Person)
+        .err();
     assert_eq!(refusal, Some(NotAnswered::NotWaiting));
     scene.read_on();
     assert_eq!(scene.stands(), TalkStanding::Works);
@@ -375,7 +393,9 @@ fn a_question_answered_elsewhere_never_says_how() {
     let mut scene = scene();
     scene.turn("t1");
     scene.hear(asks("a1"));
-    let sent = scene.talk.refuse::<Noted>("a1", "no".into());
+    let sent = scene
+        .talk
+        .refuse::<Noted>("a1", "no".into(), AnsweredBy::Person);
     assert!(sent.is_ok());
     scene.hear(over("a1", AskEnd::Elsewhere));
     scene.hear(asks("a2"));
@@ -383,7 +403,9 @@ fn a_question_answered_elsewhere_never_says_how() {
     assert_eq!(scene.lines(), ["answered elsewhere", "answered elsewhere"]);
     scene.turn("t2");
     scene.hear(asks("a3"));
-    let sent = scene.talk.refuse::<Noted>("a3", "no".into());
+    let sent = scene
+        .talk
+        .refuse::<Noted>("a3", "no".into(), AnsweredBy::Person);
     assert!(sent.is_ok());
     scene.hear(over("a3", AskEnd::Unknown));
     assert_eq!(
@@ -404,7 +426,10 @@ fn a_question_that_only_the_agents_place_can_answer_takes_none_here() {
         ..ask
     }));
     assert_eq!(scene.stands(), TalkStanding::AsksElsewhere);
-    let answer = scene.talk.let_go("a1", Leave::Once, Noted).err();
+    let answer = scene
+        .talk
+        .let_go("a1", Leave::Once, AnsweredBy::Person, Noted)
+        .err();
     assert_eq!(answer, Some(NotAnswered::NotWaiting));
 }
 
@@ -462,13 +487,16 @@ fn a_choice_takes_a_pick_for_each_question() {
         brief: Brief::Choice { questions },
         ..ask
     }));
-    let once = scene.talk.let_go("a1", Leave::Once, Noted).err();
+    let once = scene
+        .talk
+        .let_go("a1", Leave::Once, AnsweredBy::Person, Noted)
+        .err();
     assert_eq!(once, Some(NotAnswered::DoesNotFit));
     let picked = vec![vec!["Red".to_owned()]];
     assert!(
         scene
             .talk
-            .let_go("a1", Leave::Choice { picked }, Noted)
+            .let_go("a1", Leave::Choice { picked }, AnsweredBy::Person, Noted)
             .is_ok()
     );
     scene.hear(over("a1", AskEnd::Answered));
@@ -593,7 +621,12 @@ fn a_refusal_that_lost_to_the_agents_own_place_does_not_stand() {
             StepState::Runs,
         ));
         scene.hear(asks("a1"));
-        assert!(scene.talk.refuse::<Noted>("a1", "no".into()).is_ok());
+        assert!(
+            scene
+                .talk
+                .refuse::<Noted>("a1", "no".into(), AnsweredBy::Person)
+                .is_ok()
+        );
         scene.hear(over("a1", AskEnd::Answered));
         scene.hear(step("t1", "s1", None, StepState::Refused));
         assert_eq!(scene.lines(), ["step: Edit Refused", "refused: no"]);
@@ -662,3 +695,18 @@ fn a_line_longer_than_all_goes_and_what_follows_it_is_told() {
 }
 
 mod sending;
+
+#[test]
+fn what_the_agent_runs_with_stands_until_it_names_another() {
+    let mut scene = scene();
+    assert!(scene.talk.view().runs_with == RunsWith::default());
+    let named = |mode: Option<&str>, model: Option<&str>| {
+        let (mode, model) = (mode.map(str::to_owned), model.map(str::to_owned));
+        Said::RunsWith { mode, model }
+    };
+    scene.hear(named(Some("default"), Some("opus")));
+    scene.hear(named(Some("plan"), None));
+    let runs_with = &scene.talk.view().runs_with;
+    assert_eq!(runs_with.mode.as_deref(), Some("plan"));
+    assert_eq!(runs_with.model.as_deref(), Some("opus"));
+}

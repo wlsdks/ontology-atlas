@@ -170,9 +170,13 @@ fn register_operations<R: tauri::Runtime>(
                 .clone(),
         ),
     );
+    let reads = compositions::task_asks::reads::Reads::of(
+        app.state::<started_work::StartedWork>().inner().clone(),
+    );
+    compositions::task_asks::operations::register(catalogue, &reads);
     acp::operations::register(
         catalogue,
-        &acp::session::hosted_agents::HostedAgents::of(app),
+        &acp::session::hosted_agents::HostedAgents::of(app, Arc::clone(&reads.talks) as _),
     );
     workarounds::operations::register(
         catalogue,
@@ -209,12 +213,6 @@ fn register_operations<R: tauri::Runtime>(
         catalogue,
         app.state::<app_shell::projects_folder::ProjectsFolder>()
             .desk(),
-    );
-    compositions::task_asks::operations::register(
-        catalogue,
-        &compositions::task_asks::reads::Reads::of(
-            app.state::<started_work::StartedWork>().inner().clone(),
-        ),
     );
     compositions::opens_with_mac::operations::register(
         catalogue,

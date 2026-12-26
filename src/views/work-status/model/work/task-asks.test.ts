@@ -4,7 +4,7 @@ import type { GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
 
 import { answeredIn, choiceOf, createTaskAsks, isAnsweredUnseen, isFoldedNow, NO_DRAFT, picking, writingOwn, type Sending, type TaskAsksParts } from './task-asks';
 
-const ask = (id: string, task = 'task'): TaskAsk => ({ id, task, terminal: 't', askedAt: '1970-01-01T00:00:01.000Z', elsewhere: null, what: { kind: 'tool', name: 'a', fields: [] } });
+const ask = (id: string, task = 'task'): TaskAsk => ({ id, task, terminal: 't', askedAt: '1970-01-01T00:00:01.000Z', elsewhere: null, tool: 'Bash', isAtlas: false, arguments: { json: '{}', isCut: false }, what: { kind: 'tool', name: 'a', fields: [] } });
 const ALLOW: GivenAnswer = { kind: 'allow-once' };
 
 function begun() {

@@ -15,25 +15,33 @@ pub(super) fn place_in_session(
     session_id: &str,
     file_path: Option<&str>,
 ) -> Placed {
-    // A fix session's own rule replaces the vault's: inside the fix's folders or ask.
-    match sessions.fix_session(session_id) {
-        Ok(Some(fix)) => {
-            return match fix.roots(starts) {
-                Ok(roots) if fix_scope::inside_fix_roots(&roots, file_path) => Placed::FixWorktree,
-                _ => Placed::Elsewhere,
-            };
-        }
-        Ok(None) => {}
-        Err(_) => return Placed::Elsewhere,
-    }
-    let Ok(vault_root) = sessions.vault_root(session_id) else {
+    let (Ok(fix), Ok(folder)) = (
+        sessions.fix_session(session_id),
+        sessions.vault_root(session_id),
+    ) else {
         return Placed::Elsewhere;
     };
-    let verdict = place_in_vault(&vault_root, file_path);
+    place_in(&folder, fix.as_ref(), starts, file_path)
+}
+
+/// Of an agent that was started in `vault_root`, or for a fix, whose own rule replaces the vault's.
+pub(super) fn place_in(
+    vault_root: &Path,
+    fix: Option<&fix_scope::FixSession>,
+    starts: &workarounds::fix_worktree::FixStarts,
+    file_path: Option<&str>,
+) -> Placed {
+    if let Some(fix) = fix {
+        return match fix.roots(starts) {
+            Ok(roots) if fix_scope::inside_fix_roots(&roots, file_path) => Placed::FixWorktree,
+            _ => Placed::Elsewhere,
+        };
+    }
+    let verdict = place_in_vault(vault_root, file_path);
     if verdict != Placed::Elsewhere {
         return verdict;
     }
-    match connected_code_folder(&vault_root) {
+    match connected_code_folder(vault_root) {
         Some(source_root) if inside_code_folder(&source_root, file_path) => Placed::CodeFolder,
         _ => Placed::Elsewhere,
     }

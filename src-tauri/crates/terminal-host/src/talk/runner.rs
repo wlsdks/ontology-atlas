@@ -10,16 +10,17 @@ use std::hash::{BuildHasher as _, RandomState};
 use std::sync::Arc;
 
 use agent_talk::{
-    AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, Heard, HelperAgent, ItemKey, LastWords,
-    Part, PartPlace, RightToAnswer, RunsOn, Said, SaidAt, StepDetail, StepState, WhyMissed,
-    Written,
+    AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, GivenArguments, Heard, HelperAgent, ItemKey,
+    LastWords, Part, PartPlace, RightToAnswer, RunsOn, Said, SaidAt, StepDetail, StepState,
+    WhyMissed, Written,
 };
 
-use super::report::{By, Report, Request, ToolCall};
+use serde_json::{Map, Value};
+
+use super::report::{By, Named, Report, Request, ToolCall};
 use super::request::AnswerForm;
-use super::steps::{brief, returned, step};
+use super::steps::{OfRun, brief, returned, step};
 use crate::tool_words::wanted;
-use crate::work_folder::WorkFolder;
 use own_words::OwnWords;
 pub(super) use stands::Stands;
 
@@ -32,6 +33,8 @@ const MOST_STEPS: usize = 256;
 /// Those that wait in the terminal among them. The oldest is taken for over first.
 const MOST_ASKS: usize = 64;
 const MOST_QUEUED: usize = 256;
+/// Of the arguments of one question, as whoever judges it gets them. A note is a tenth of it.
+const JUDGED_BYTES: usize = 256 * 1024;
 /// Of all questions that wait. One more is told without what it asks, and stands in the terminal.
 pub(super) const ASKED_BYTES: usize = 6 * 1024 * 1024;
 
@@ -94,7 +97,9 @@ struct OpenAsk {
 }
 
 pub(super) struct Runner {
-    folder: WorkFolder,
+    run: OfRun,
+    /// When it last named what it runs with.
+    named_at: Option<SaidAt>,
     /// The words it was started with, until they were heard.
     first_message: Option<String>,
     own_words: Option<OwnWords>,
@@ -115,9 +120,10 @@ pub(super) struct Runner {
 }
 
 impl Runner {
-    pub(super) fn new(folder: WorkFolder, first_message: Option<String>) -> Self {
+    pub(super) fn new(run: OfRun, first_message: Option<String>) -> Self {
         Self {
-            folder,
+            run,
+            named_at: None,
             first_message,
             own_words: None,
             stands: Stands::NotHeard,
@@ -176,6 +182,14 @@ impl Runner {
     pub(super) fn missed(&mut self, at: SaidAt, why: WhyMissed) {
         let of = key("not-heard", at);
         self.say(at, Said::Missed { of, why });
+    }
+
+    /// What a report names beside what it tells. One that comes late names what was so before.
+    pub(super) fn named(&mut self, at: SaidAt, Named { mode, model }: Named) {
+        if (mode.is_some() || model.is_some()) && self.named_at <= Some(at) {
+            self.named_at = Some(at);
+            self.say(at, Said::RunsWith { mode, model });
+        }
     }
 
     pub(super) fn hear(&mut self, at: SaidAt, report: Report) {
@@ -277,7 +291,7 @@ impl Runner {
             self.works(at);
             self.stand();
         }
-        let Some(what) = wanted(&tool, &input, &self.folder) else {
+        let Some(what) = wanted(&tool, &input, &self.run.folder) else {
             self.say(at, Said::AsksElsewhere);
             return None;
         };
@@ -291,10 +305,11 @@ impl Runner {
             waits
         };
         let what = Arc::new(what);
-        let brief = brief(&what, || step(&tool, &input, &self.folder, None));
+        let arguments = arguments(&input);
+        let brief = brief(&what, || step(&tool, &input, &self.run, None));
         let form = AnswerForm::of(input, Arc::clone(&what));
         let copies = if form.input.is_empty() { 1 } else { 2 };
-        let bytes = copies * what.bytes() + brief.bytes();
+        let bytes = copies * what.bytes() + brief.bytes() + arguments.json.len();
         if self.asks.iter().map(|open| open.bytes).sum::<usize>() + bytes > ASKED_BYTES {
             self.say(at, Said::AsksElsewhere);
             return None;
@@ -306,7 +321,10 @@ impl Runner {
             },
             step: of.clone(),
             helper: helper(&by),
-            elsewhere: cwd.filter(|folder| !self.folder.holds(folder)),
+            elsewhere: cwd.filter(|folder| !self.run.folder.holds(folder)),
+            is_atlas: self.run.is_atlas(&tool),
+            tool: tool.clone(),
+            arguments: Arc::new(arguments),
             brief,
             what,
         };
@@ -632,10 +650,10 @@ impl Runner {
         let what = step(
             &tool.tool_name,
             &tool.tool_input,
-            &self.folder,
+            &self.run,
             helper(&tool.by),
         );
-        let given = wanted(&tool.tool_name, &tool.tool_input, &self.folder);
+        let given = wanted(&tool.tool_name, &tool.tool_input, &self.run.folder);
         let detail = StepDetail {
             given: given.map(Arc::new),
             returned: tool.error.or_else(|| tool.tool_response.map(returned)),
@@ -762,6 +780,13 @@ impl Runner {
             self.take_queued(&turn, |_| true);
         }
     }
+}
+
+fn arguments(input: &Map<String, Value>) -> GivenArguments {
+    let mut json = serde_json::to_string(input).unwrap_or_default();
+    let is_cut = json.is_empty() || json.len() > JUDGED_BYTES;
+    json.truncate(json.floor_char_boundary(JUDGED_BYTES));
+    GivenArguments { json, is_cut }
 }
 
 fn key(of: &str, at: SaidAt) -> ItemKey {

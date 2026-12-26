@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use agent_talk::{
-    Brief, Ended, HelperAgent, ItemKey, Step, StepState, Wanted, WhyNotEntered, Written,
+    AnsweredBy, Brief, Ended, GivenArguments, HelperAgent, ItemKey, Step, StepState, Wanted,
+    WhyNotBegun, WhyNotEntered, Written,
 };
 use atlas_contract::{Count, Moment, wire};
 
@@ -14,6 +15,9 @@ pub struct TalkView {
     pub hears: Hears,
     pub last_heard_at: Option<Moment>,
     pub stands: TalkStanding,
+    pub runs_with: RunsWith,
+    /// Why no agent ever came to run here.
+    pub not_begun: Option<WhyNotBegun>,
     /// The last is the one that is open, or was last.
     pub turns: Vec<TalkTurn>,
     /// Whether something was said before that was never heard here.
@@ -30,6 +34,16 @@ pub struct TalkView {
     pub sending: Option<SentMessage>,
     /// Where the open turn was to stop.
     pub stopping: Option<StopState>,
+}
+
+/// As the agent named each last. `None` where it never did.
+#[wire(output)]
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct RunsWith {
+    /// The mode it asks for leave in.
+    pub mode: Option<String>,
+    /// Another one may answer by now: a change of it in the terminal is told by nothing.
+    pub model: Option<String>,
 }
 
 #[wire(output)]
@@ -167,12 +181,16 @@ pub enum HowHeard {
 #[wire(output)]
 #[derive(Clone, PartialEq, Eq)]
 pub enum AnswerGiven {
-    Allowed,
+    Allowed {
+        by: AnsweredBy,
+    },
     Refused {
         reason: String,
+        by: AnsweredBy,
     },
     Chose {
         picked: Vec<Vec<String>>,
+        by: AnsweredBy,
     },
     /// Where the agent itself asks. Which answer is not known.
     Elsewhere,
@@ -202,6 +220,11 @@ pub struct OpenAsk {
     pub helper: Option<HelperAgent>,
     /// The whole path of the folder the agent works in, where that is not in the conversation's.
     pub elsewhere: Option<String>,
+    /// As the agent names it.
+    pub tool: String,
+    /// Whether that is of the server that Atlas gave this very run.
+    pub is_atlas: bool,
+    pub arguments: Arc<GivenArguments>,
     pub what: Arc<Wanted>,
 }
 
@@ -260,6 +283,12 @@ pub enum TalkChange {
         last_heard_at: Option<Moment>,
     },
     HasUnheardPast,
+    RunsWith {
+        runs_with: RunsWith,
+    },
+    NotBegun {
+        why: WhyNotBegun,
+    },
     Sending {
         message: Option<SentMessage>,
     },
@@ -277,6 +306,8 @@ impl TalkView {
             hears: Hears::NotYet,
             last_heard_at: None,
             stands: TalkStanding::NoTurn,
+            runs_with: RunsWith::default(),
+            not_begun: None,
             turns: Vec::new(),
             has_unheard_past: false,
             let_go: Count::default(),
@@ -343,6 +374,8 @@ impl TalkView {
                 last_heard_at,
             } => (self.hears, self.last_heard_at) = (hears, last_heard_at),
             TalkChange::HasUnheardPast => self.has_unheard_past = true,
+            TalkChange::RunsWith { runs_with } => self.runs_with = runs_with,
+            TalkChange::NotBegun { why } => self.not_begun = Some(why),
             TalkChange::Sending { message } => self.sending = message,
             TalkChange::SendingBecame { state } => {
                 if let Some(sent) = &mut self.sending {
@@ -454,9 +487,13 @@ impl TalkLine {
             LineBody::Step { step, .. } => step.bytes(),
             LineBody::Answer { asked, answer, .. } => {
                 let said = match answer {
-                    AnswerGiven::Refused { reason } => reason.len(),
-                    AnswerGiven::Chose { picked } => picked.iter().flatten().map(String::len).sum(),
-                    AnswerGiven::Allowed | AnswerGiven::Elsewhere | AnswerGiven::Unknown => 0,
+                    AnswerGiven::Refused { reason, .. } => reason.len(),
+                    AnswerGiven::Chose { picked, .. } => {
+                        picked.iter().flatten().map(String::len).sum()
+                    }
+                    AnswerGiven::Allowed { .. } | AnswerGiven::Elsewhere | AnswerGiven::Unknown => {
+                        0
+                    }
                 };
                 said + asked.bytes()
             }

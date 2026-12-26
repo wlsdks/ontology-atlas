@@ -28,12 +28,12 @@ const ASKS_BEFORE: [&str; 14] = [
 /// A run asks before every call of a tool that writes, runs a command or belongs to a tool server, whatever
 /// the person's own rules allow, and in every mode they can turn it to.
 pub fn asks_before_it_acts() -> Map<String, Value> {
-    settings(&ASKS_BEFORE, secret_files_refused())
+    settings(&ASKS_BEFORE, &secret_files_refused())
 }
 
 /// A run without a tool. It is started without them as well.
 pub fn has_no_tool() -> Map<String, Value> {
-    settings(&[], vec!["*".to_owned()])
+    settings(&[], &["*".to_owned()])
 }
 
 /// A run whose commands go without a question in Claude Code's own sandbox ([`sandbox`]). It holds only
@@ -58,7 +58,7 @@ pub fn sandbox(closed: &[PathBuf]) -> Value {
     })
 }
 
-fn settings(ask: &[&str], deny: Vec<String>) -> Map<String, Value> {
+fn settings(ask: &[&str], deny: &[String]) -> Map<String, Value> {
     let permissions = json!({
         "ask": ask,
         "deny": deny,

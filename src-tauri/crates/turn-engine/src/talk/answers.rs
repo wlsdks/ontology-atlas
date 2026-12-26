@@ -1,8 +1,8 @@
 //! The questions that wait, and the one answer each of them takes.
 
 use agent_talk::{
-    AnsweredAt, Answers, Ask, AskEnd, Brief, HelperAgent, ItemKey, Leave, Order, RightToAnswer,
-    SaidAt,
+    AnsweredAt, AnsweredBy, Answers, Ask, AskEnd, Brief, HelperAgent, ItemKey, Leave, Order,
+    RightToAnswer, SaidAt,
 };
 
 use super::Talk;
@@ -44,6 +44,9 @@ impl Asked {
             step: ask.step.clone(),
             helper: ask.helper.clone(),
             elsewhere: ask.elsewhere,
+            tool: ask.tool,
+            is_atlas: ask.is_atlas,
+            arguments: ask.arguments,
             what: ask.what,
         };
         let asked = Self {
@@ -99,6 +102,7 @@ impl Talk {
         &mut self,
         ask: &str,
         leave: Leave,
+        by: AnsweredBy,
         noted: Noted,
     ) -> Result<Order<Noted>, NotAnswered> {
         let mut shown = self.view().asks.iter();
@@ -107,9 +111,10 @@ impl Talk {
             return Err(NotAnswered::DoesNotFit);
         }
         let given = match &leave {
-            Leave::Once => AnswerGiven::Allowed,
+            Leave::Once => AnswerGiven::Allowed { by },
             Leave::Choice { picked } => AnswerGiven::Chose {
                 picked: picked.clone(),
+                by,
             },
         };
         let right = self.take_right(ask, given)?;
@@ -124,9 +129,11 @@ impl Talk {
         &mut self,
         ask: &str,
         reason: String,
+        by: AnsweredBy,
     ) -> Result<Order<Noted>, NotAnswered> {
         let given = AnswerGiven::Refused {
             reason: reason.clone(),
+            by,
         };
         let right = self.take_right(ask, given)?;
         Ok(Order::Refuse { right, reason })
