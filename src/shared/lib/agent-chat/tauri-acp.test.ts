@@ -58,6 +58,17 @@ describe('runtime login checks are shared between screens', () => {
     for (const probeLogin of [false, true]) expect((await detectAcpRuntimes({ probeLogin }))?.map(({ label }) => label)).toEqual([name, 'Codex']);
   });
 
+  it('takes the sign-in of the person\'s own Claude Code in a terminal, whatever the adapter\'s says', async () => {
+    at.isInTerminal = true;
+    const { detectAcpRuntimes } = await freshBridge();
+    mocks.invoke.mockImplementation(async (command: string) => (command === 'agent_sign_in'
+      ? { is: 'program', path: '/home/sam/.local/bin/claude', version: '2.1.358', signIn: { is: 'signedIn', address: null }, before: null, sameAs: null }
+      : [{ id: 'claude-acp', label: 'Claude Agent', state: 'login-needed', cliPath: '/home/sam/.local/bin/claude' }]));
+
+    expect((await detectAcpRuntimes())?.map(({ state }) => state)).toEqual(['login-unknown']);
+    expect((await detectAcpRuntimes({ probeLogin: true }))?.map(({ state }) => state)).toEqual(['ready']);
+  });
+
   const loginChecks = () =>
     mocks.invoke.mock.calls.filter(([command, args]) => command === 'acp_detect_runtimes' && args?.probeLogin).length;
 
