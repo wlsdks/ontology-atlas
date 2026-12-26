@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { Opened } from '@/shared/contract/projects-folder';
+import type { TaskEnd } from '@/shared/contract/task-asks';
 import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import type { LostLine, StartedTask, TaskAccount } from '@/shared/lib/started-work/started-work-link';
 import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
@@ -14,6 +15,8 @@ import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 import en from '../../../../../messages/en.json';
 import type { Monitor } from '../../model/monitor-view';
 import { monitorOf, sessionOf } from '../../model/monitor.fixture';
+import type { RowStanding } from '../../model/talk/row-standing';
+import { endOf } from './came/came.fixture';
 import { workDesk } from './desk';
 import WorkScreen from './WorkScreen';
 import { talkBoxes } from '@/features/talk-box';
@@ -40,6 +43,9 @@ vi.mock('@/shared/lib/work-status/tauri-build-output', async (original) => ({ ..
 const open = vi.hoisted(() => ({ projects: null as Opened | null, isOverAll: false }));
 vi.mock('@/features/projects-folder', async (original) => ({ ...(await original<object>()), useOpenChoice: () => open.projects, useIsOverAllProjects: () => open.isOverAll }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+const heard = vi.hoisted(() => ({ ends: new Map<string, TaskEnd>(), stands: null as RowStanding | null }));
+vi.mock('./use-task-ends', () => ({ useTaskEnds: () => ({ ends: heard.ends, settle: async () => true }) }));
+vi.mock('./talk/use-agent-talk', async (original) => ({ ...(await original<object>()), useRowStanding: () => heard.stands }));
 vi.mock('./desk', async () => {
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
@@ -59,6 +65,7 @@ afterEach(() => {
   unreadLines = BESIDE;
   disk.read = null;
   Object.assign(open, { projects: null, isOverAll: false });
+  Object.assign(heard, { ends: new Map(), stands: null });
 });
 
 /** One chosen session, read in the folder of `task`. */
@@ -92,6 +99,27 @@ it('follows a session chosen elsewhere to its task, and moves no view when that 
   expect(await screen.findByTestId('work-task')).toHaveAttribute('data-task', 'first');
   rerender(at(second));
   expect(screen.getByTestId('work-task')).toHaveAttribute('data-task', 'first');
+});
+
+it.each([
+  ['what came of the task', -3_000, 'done', /1 left out, 2 not checked/],
+  ['that it asks', 2_000, 'waits', /Answer in Claude Code/],
+])('says %s once its agent opened a dialog after its answer', async (_what, listedAfter, glyph, says) => {
+  const atMs = Date.now() - 120_000;
+  heard.ends = new Map([['first', { ...endOf(), task: 'first' }]]);
+  heard.stands = { is: 'done', atMs };
+  await workDesk.refresh();
+  const asking = { group: 'needsYou', state: 'waitingApproval', ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'answer', terminal: null, folder: first.folder, question: null, push: null, step: null, sinceMs: atMs } } satisfies Partial<RunningAgent>;
+  const monitor = choosing(first, asking);
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={{ ...monitor, board: { ...monitor.board, groups: [{ key: 'needsYou', agents: [monitor.selected!.agent] }] }, nowMs: Date.now(), sessionsReadAtMs: atMs + listedAfter }} notice={null} chooseRepository={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  await screen.findByTestId('work-task');
+  const row = rowOf('first');
+  expect(row.querySelector('[data-testid="work-task-state"]')).toHaveTextContent(says);
+  expect(row.querySelector('[data-glyph]')).toHaveAttribute('data-glyph', glyph);
 });
 
 it('opens the task pressed in the menu bar over the one that would open first, once', async () => {

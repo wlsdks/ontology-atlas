@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 
-import type { RowStanding } from '../../model/talk/row-standing';
+import { asksSinceDone, type RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { isAnsweredUnseen } from '../../model/work/task-asks';
 import { hasEnded } from '../../model/work/work-desk';
@@ -52,13 +52,14 @@ export interface WorkRowItemProps {
 }
 
 /** A task of the list, or an agent started elsewhere that waits: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, stands, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue }: WorkRowItemProps) {
+export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const { session } = row;
   const task = row.kind === 'task' ? row.task : null;
   const { asks } = useSyncExternalStore(pageAsks.subscribe, pageAsks.read, pageAsks.read);
   const ask = asks.find((one) => one.task === task?.id && !isAnsweredUnseen(one, session?.agent.goesOn === true, sessionsReadAtMs)) ?? null;
   const isWaitListed = waitsForPerson(session);
+  const stands = asksSinceDone(heard, isWaitListed, sessionsReadAtMs, nowMs) ? null : heard;
   const waits = stands ? stands.is === 'waits' : isWaitListed || ask !== null;
   const canGoOn = task !== null && !waits && !continuesThere && hasEnded(task) && task.canContinue && !runsElsewhere(task, session);
   const cameWords = useRowWords(came?.says ?? null, nowMs);
