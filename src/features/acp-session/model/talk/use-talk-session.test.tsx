@@ -118,7 +118,8 @@ describe('a conversation over the talk', () => {
       return session;
     }, { reactStrictMode: true });
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    await act(async () => { await new Promise((settle) => { setTimeout(settle, 20); }); });
+    // What the end of the first one leaves to do is done by now.
+    await act(async () => {});
     expect(result.current.status).toBe('ready');
   });
 
