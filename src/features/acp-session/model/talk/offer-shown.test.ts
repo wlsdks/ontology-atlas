@@ -29,3 +29,7 @@ it('offers nothing for a tool of Atlas, a plan or a choice', () => {
   expect(shownAt({ kind: 'plan', plan: 'First' }, [mode('acceptEdits')])).toBeNull();
   expect(shownAt({ kind: 'choice', questions: [] }, [rules('x')])).toBeNull();
 });
+
+it('offers nothing in a fix, whose run reads no kept settings', () => {
+  expect(offerShownOf({ ...askOf('a1', COMMAND), offers: [rules('Bash(ls)')], isAtlas: false }, 'follows', true)).toBeNull();
+});

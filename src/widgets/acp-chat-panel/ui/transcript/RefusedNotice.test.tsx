@@ -35,7 +35,7 @@ it('drops the characters that would hide or reorder the name the agent gave', ()
   expect(said('en', 'sources/a\u202Edm.md', { only: 'organization' })).toContain('· sources/adm.md. ');
 });
 
-it.each([['went-unguarded', '확인 없이 진행됐어요: rm a.md.'], ['not-seen-by-the-guard', 'Claude Code가 대신 물었어요: rm a.md.']] as const)('says what its check missed: %s', (code, words) => {
+it.each([['answer-may-not-have-arrived', '제때 닿았는지 알 수 없어요: rm a.md. 결과를 확인해 보세요.'], ['not-seen-by-the-guard', 'Claude Code가 대신 물었어요: rm a.md.']] as const)('says what its check missed: %s', (code, words) => {
   const { container } = render(<IntlProvider locale="ko" messages={ko}><GuardNotice what={'rm a\u202E.md'} code={code} /></IntlProvider>);
   expect(container.textContent).toContain(words);
 });

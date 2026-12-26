@@ -45,6 +45,7 @@ export function JobTalk({ folder, workId, job, jobPath, talk, agent, runtimeId, 
       resumeLatest={false}
       resumeFirst={resumeFirst}
       standsApart
+      job={jobPath ?? workId}
       putAway={!isShown}
       prefillRequest={prefillRequest}
       emptyNote={(

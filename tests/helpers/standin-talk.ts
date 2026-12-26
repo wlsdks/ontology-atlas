@@ -1,38 +1,49 @@
 import type { AnswerBecame, SendBecame, TalkOpened, TalkOpening, TalkReader, TalkWire } from '@/features/acp-session/model/talk/talk-contract';
-import type { Ended, GivenAnswer, KeptDetail, LineBody, OpenAsk, TalkChange, TalkLine, TalkView, TurnLimit, TurnUndo, Wanted, Written } from '@/shared/contract/task-asks';
+import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LineBody, ListedTalk, OpenAsk, TalkChange, TalkLine, TalkView, TurnLimit, TurnUndo, Wanted, Written } from '@/shared/contract/task-asks';
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
+
+const listedAs = (id: string, words: string): ListedTalk =>
+  ({ id, terminal: null, words, panel: { kind: 'of-the-folder' }, keepsAsking: false, startedAt: momentAt(0), lastAt: momentAt(1), goesOn: 'may-go-on' });
 
 /** Claude Code in a terminal, as far as a conversation hears of it: what it is told, and what a test has it do. */
 export function standinTalk() {
   const did = {
     opened: [] as TalkOpening[],
     sent: [] as { terminal: string; id: string; text: string; limit: TurnLimit }[],
-    held: [] as { terminal: string; limitOfTalk: TurnLimit }[],
+    held: [] as { terminal: string; limitOfTalk: TurnLimit; keepsAsking: boolean }[],
     stopped: [] as string[],
+    shown: [] as string[],
     ended: [] as string[],
     answers: [] as { ask: string; answer: GivenAnswer }[],
     /** Everything in the order it came, for what must come before what. */
     order: [] as string[],
   };
   const next = {
-    open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, isHeld: true, send: { kind: 'entered' } as SendBecame, step: new Map<string, KeptDetail>(),
+    open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, isListWhole: true, before: new Map<string, EarlierLines>(), isHeld: true, send: { kind: 'entered' } as SendBecame, step: new Map<string, KeptDetail>(),
     /** What the next terminal begins with. */
     begins: {} as Partial<TalkView>,
   };
+  /** The conversations of the folder, as Atlas lists them. */
+  const kept = new Map<string, ListedTalk & { shows: Partial<TalkView> }>();
   let reader: TalkReader | null = null;
   let turns = 0;
   const wire: TalkWire = {
     open: async (opening) => {
       did.opened.push(opening);
       did.order.push('open');
-      const answer = next.open ?? { kind: 'opened', terminal: `terminal-${did.opened.length}` } as const;
+      const answer = next.open ?? { kind: 'opened', terminal: `terminal-${did.opened.length}`, fixCommands: null } as const;
       next.open = null;
-      return answer;
+      const opened = await answer;
+      if (opened.kind === 'opened' && opening.conversation.kind === 'new') {
+        kept.set(opening.id, { ...listedAs(opening.id, opening.message), terminal: opened.terminal, panel: opening.panel, keepsAsking: opening.keepsAsking, shows: next.begins });
+      }
+      return opened;
     },
-    read: (_terminal, reads) => {
+    read: (terminal, reads) => {
       reader = reads;
+      const shown = [...kept.values()].find((talk) => talk.terminal === terminal);
       if (next.isLostAtOnce) reads.onFailed();
-      else reads.onSnapshot(talkOf({ hears: 'not-yet', ...next.begins }));
+      else reads.onSnapshot(talkOf({ hears: 'not-yet', ...(shown?.shows ?? next.begins) }));
       return () => {
         if (reader === reads) reader = null;
       };
@@ -41,8 +52,8 @@ export function standinTalk() {
       did.sent.push({ terminal, id, text, limit });
       return next.send;
     },
-    hold: async (terminal, limitOfTalk) => {
-      did.held.push({ terminal, limitOfTalk });
+    hold: async (terminal, limitOfTalk, keepsAsking) => {
+      did.held.push({ terminal, limitOfTalk, keepsAsking });
       return next.isHeld;
     },
     stop: async (terminal) => {
@@ -60,6 +71,16 @@ export function standinTalk() {
       did.ended.push(terminal);
       did.order.push('end');
     },
+    list: async () => ({ talks: [...kept.values()].map(({ shows: _, ...talk }) => talk), isWhole: next.isListWhole }),
+    show: async (_of, id) => {
+      did.shown.push(id);
+      const talk = kept.get(id);
+      if (!talk) return 'lost';
+      const terminal = talk.terminal ?? `earlier-${id}`;
+      kept.set(id, { ...talk, terminal });
+      return { terminal };
+    },
+    before: async (_terminal, line) => next.before.get(line) ?? 'lost',
   };
   const tell = (...changes: TalkChange[]) => changes.forEach((change) => reader?.onChange(change));
   let waits: TalkLine[] = [];
@@ -85,6 +106,9 @@ export function standinTalk() {
   };
   return {
     wire, did, next, tell, add,
+    /** A conversation of before, of which `shows` is what is told once somebody looks. */
+    keep: (id: string, shows: Partial<TalkView>, listed: Partial<ListedTalk> = {}) =>
+      void kept.set(id, { ...listedAs(id, 'Earlier words'), ...listed, shows: { hears: 'yes', stands: 'ended', ...shows } }),
     lose: () => reader?.onFailed(),
     snapshot: (talk: Partial<TalkView>) => reader?.onSnapshot(talkOf(talk)),
     /** What Atlas says of the undo of the turn that runs. */

@@ -14,7 +14,7 @@ mod undo_store;
 mod vault_scan;
 mod vault_writer;
 
-pub use agent_window::{AgentWindow, BeforeIt, CallSpan, CallWrites, Until};
+pub use agent_window::{AgentWindow, BeforeIt, CallSpan, CallWrites, Leaves, Until};
 pub use conversation_record::{ChangedByOthers, NotSeen};
 pub use cut_short_turn::CutShortTurn;
 pub use held_back::HeldBack;
@@ -24,10 +24,12 @@ pub use undo_store::{
     KEEP_COPY_BYTES, KEEP_RECORDS_FOR_DAYS, MarkedBy, MarkedStore, RefusedFile, RefusedGroup,
     ShownText, TurnBegun, UndoOutcome, UndoStore,
 };
-pub use vault_scan::{BINDING_FILES, ScanCost, tracks};
+pub use vault_scan::{BINDING_FILES, ScanCost, TextThere, text_there, tracks};
 pub use vault_writer::VaultWriter;
 
 #[cfg(test)]
 mod fault_tests;
+#[cfg(test)]
+mod generated_types_tests;
 #[cfg(test)]
 mod tests;

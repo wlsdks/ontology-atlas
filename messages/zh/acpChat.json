@@ -232,6 +232,10 @@
   "composerWaits": "回答结束后可以发送",
   "history": "历史对话",
   "historyUnreadable": "无法从代理读取历史对话。",
+  "historyCannotGoOn": {
+    "gone": "Claude Code 已不再保留此对话",
+    "only-read": "仅可查看"
+  },
   "newChat": "新对话",
   "newChatWhenReady": "智能体连接后即可开始新对话",
   "sendWhenReady": "智能体连接后立即发送",
@@ -732,7 +736,7 @@
       "left": "这个问题已在终端中回答，或已回到终端：{target}。如果文件被修改，撤销可能不包含它。",
       "nothingTold": "Claude Code 没有向 Atlas 传来任何消息，所以在这段对话中，Atlas 既不能撤销改动，也不能保护只由你书写的部分。",
       "written": "已写入，但需要检查 · {detail}。{reason}。",
-      "wentUnguarded": "Atlas 未能及时检查，此操作未经检查就继续了：{target}。",
+      "mayNotHaveArrived": "不确定 Atlas 的答复是否及时到达 Claude Code：{target}。请查看实际结果。",
       "notSeen": "Atlas 无法读取此调用，因此改由 Claude Code 询问：{target}。如果文件被修改，撤销可能不包含它。",
       "stepFailed": "原因：{reason}"
     },

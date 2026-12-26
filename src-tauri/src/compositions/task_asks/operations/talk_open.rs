@@ -6,9 +6,12 @@ use agent_talk::TurnLimit;
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, List, Operation, Text, lists_codes, wire,
 };
+use started_work::kept_words;
 use terminal_host::{Refusal, RuledStart, Size};
 use uuid::Uuid;
 
+use crate::acp::session::fix_scope::PlaceOfFix;
+use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
     OfOpening, check, kind_of, name_of_atlas_server, prepare,
 };
@@ -16,6 +19,7 @@ use crate::compositions::task_asks::panels::PanelTalk;
 use crate::compositions::task_asks::reads::Reads;
 use crate::compositions::task_asks::talks::{OfPanel, Whose};
 use crate::vault::AskedVault;
+use crate::workarounds::CommandsHere;
 
 const LONGEST_ID: usize = 64;
 /// Past the limit of a message it is refused by name, so a longer one still comes this far.
@@ -45,11 +49,15 @@ pub(crate) struct TalkOpenInput {
     pub(crate) program: TalkProgram,
     pub(crate) run: TalkRun,
     conversation: TalkConversation,
+    /// Whose list it stands on from its first opening on.
+    panel: TalkPanel,
     pub(crate) message: Text<LONGEST_TEXT>,
     /// What `message` lets the agent do. With a limit it is sent once the agent is heard, or not at all.
     pub(crate) limit: TurnLimit,
     /// What the conversation lets it do at most, whoever writes, until `talk_hold` says otherwise.
     pub(crate) limit_of_talk: TurnLimit,
+    /// It asks before each write also when it is gone on with later, whatever the settings say then.
+    keeps_asking: bool,
     /// Beside what the agent is told of itself. Atlas adds the name its server has.
     pub(crate) instructions: Option<Text<LONGEST_INSTRUCTIONS>>,
     pub(crate) atlas_server: AtlasServerFor,
@@ -77,9 +85,28 @@ pub(crate) enum TalkRun {
 }
 
 #[wire(input)]
+pub(crate) enum TalkPanel {
+    /// Any of those that show the folder's conversations.
+    OfTheFolder {},
+    /// The one of a job, whose conversation no other panel goes on with.
+    OfAJob { job: Text<LONGEST_WORD> },
+}
+
+impl TalkPanel {
+    fn kept(&self) -> KeptPanel {
+        match self {
+            Self::OfTheFolder {} => KeptPanel::OfTheFolder,
+            Self::OfAJob { job } => KeptPanel::OfAJob {
+                job: job.as_str().to_owned(),
+            },
+        }
+    }
+}
+
+#[wire(input)]
 pub(crate) enum TalkConversation {
     New {},
-    /// What was opened under this id goes on in a new run, with a mode, a model and servers of its own. The lines
+    /// What was opened under this id, now or before Atlas was closed, goes on in a new run, with a mode, a model and servers of its own. The lines
     /// read before stand in the new terminal's conversation too. Where its agent still runs, that one is ended first.
     GoesOn {
         opened: Text<LONGEST_ID>,
@@ -152,6 +179,24 @@ pub(crate) struct TalkOpened {
     terminal: String,
     /// The name of Atlas's server in this conversation, which no other has. `None` where it was handed none.
     atlas_server: Option<String>,
+    /// How a fix runs its commands here. `None` for any other conversation.
+    fix_commands: Option<FixCommands>,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FixCommands {
+    /// In the sandbox of the agent, without a question.
+    InASandbox,
+    /// None is proven on this system, so each asks.
+    EachAsks,
+}
+
+const fn commands_of(fix: &PlaceOfFix) -> FixCommands {
+    match fix.commands {
+        CommandsHere::InASandbox => FixCommands::InASandbox,
+        CommandsHere::EachAsks => FixCommands::EachAsks,
+    }
 }
 
 pub(crate) struct TalkOpenTarget {
@@ -182,8 +227,8 @@ pub(crate) enum TalkOpenFailure {
     /// Atlas's own server is not where this build has it.
     NoAtlasServer,
     FixGone,
-    /// Nobody opened it since Atlas began, nothing was said in it since it was opened or cleared, or its program
-    /// named no session. The page offers a new conversation, and starts none by itself.
+    /// No line of it is kept, nothing was said in it since it was opened or cleared, its program named no
+    /// session, or the program has it no more. The page offers a new conversation, and starts none by itself.
     CannotGoOn,
     /// It was opened in another folder, for another fix, or as another kind of run.
     GoesOnElsewhere,
@@ -280,7 +325,7 @@ impl Performs<TalkOpen> for Reads {
     fn look(&self, target: &TalkOpenTarget) -> Result<TalkOpenSeen, TalkOpenFailure> {
         let asked = &target.asked;
         check(asked)?;
-        let folder = self.app.folder(asked)?;
+        let folder = self.app.place(asked)?.folder().to_owned();
         if let Some((talk, _)) = self.panels.find(target.id) {
             return Ok(TalkOpenSeen {
                 folder,
@@ -293,7 +338,7 @@ impl Performs<TalkOpen> for Reads {
                 return Err(TalkOpenFailure::GoesOnElsewhere);
             }
             Some(earlier) => {
-                earlier.session().ok_or(TalkOpenFailure::CannotGoOn)?;
+                self.can_go_on(&earlier)?;
                 earlier.id
             }
         };
@@ -344,15 +389,27 @@ impl Reads {
             return Ok(None);
         };
         let opened = Uuid::parse_str(opened.as_str());
-        let found = opened.ok().and_then(|opened| self.panels.find(opened));
-        let (talk, _) = found.ok_or(TalkOpenFailure::CannotGoOn)?;
-        Ok(Some(talk))
+        let opened = opened.map_err(|_| TalkOpenFailure::CannotGoOn)?;
+        if let Some((talk, _)) = self.panels.find(opened) {
+            return Ok(Some(talk));
+        }
+        let place = self.app.place(asked)?;
+        let kept = self.kept_talk(place.folder(), kind_of(&asked.run), opened);
+        kept.map(Some).ok_or(TalkOpenFailure::CannotGoOn)
+    }
+
+    fn can_go_on(&self, talk: &PanelTalk) -> Result<(), TalkOpenFailure> {
+        let is_there = talk.session().is_some() && !self.is_gone(talk);
+        is_there.then_some(()).ok_or(TalkOpenFailure::CannotGoOn)
     }
 
     fn open(&self, target: &TalkOpenTarget, folder: &Path) -> Result<TalkOpened, TalkOpenFailure> {
         let TalkOpenTarget { id, asked } = target;
         let earlier = self.earlier(asked)?;
-        let named = |talk: &PanelTalk| talk.session().ok_or(TalkOpenFailure::CannotGoOn);
+        let named = |talk: &PanelTalk| {
+            let session = talk.session().ok_or(TalkOpenFailure::CannotGoOn)?;
+            Ok(session.name)
+        };
         let start = match &earlier {
             None => RuledStart::Anew(Uuid::new_v4()),
             Some(talk) => RuledStart::GoesOn(named(talk)?),
@@ -361,13 +418,14 @@ impl Reads {
         let name = earlier
             .as_ref()
             .map_or_else(name_of_atlas_server, |talk| talk.atlas_server.clone());
+        let place = self.app.place(asked)?;
         let mut run = {
             let conversation = earlier.as_ref().map_or(*id, |talk| talk.id);
             let of = OfOpening {
                 id: *id,
                 conversation,
             };
-            prepare(&self.app, asked, start, &name, of)?
+            prepare(&self.app, &place, asked, start, &name, of)?
         };
         let before = earlier.as_ref().and_then(|talk| talk.terminal());
         if let (Some(talk), Some(terminal)) = (&earlier, &before) {
@@ -380,9 +438,13 @@ impl Reads {
         }
         let talk = earlier.unwrap_or_else(|| {
             let run = kind_of(&asked.run);
-            Arc::new(PanelTalk::new(*id, folder.to_path_buf(), run, name))
+            let words = kept_words(asked.message.as_str());
+            let line = KeptTalk::new(*id, words, asked.panel.kept(), name);
+            let lines = self.app.lines_of(&run, folder);
+            Arc::new(PanelTalk::new(folder.to_path_buf(), run, line, lines))
         });
         talk.is_held_to(asked.limit_of_talk);
+        talk.keeps_asking(asked.keeps_asking);
         let atlas_server = run.atlas_server.clone();
         let hears = Arc::new(OfPanel {
             talks: Arc::clone(&self.talks),
@@ -403,6 +465,7 @@ impl Reads {
         let told = TalkOpened {
             terminal,
             atlas_server,
+            fix_commands: place.fix().map(commands_of),
         };
         self.panels.opened(&talk, *id, told.clone());
         Ok(told)

@@ -13,6 +13,7 @@ use terminal_host::HearsTalk as _;
 use uuid::Uuid;
 
 use super::{TaskAsks, TaskAsksInput};
+use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 use crate::compositions::task_asks::talks::{HeldTalks, OfPanel, OfTalk, Whose};
 use crate::compositions::task_asks::tests::{Desk, TASK, offer, press};
@@ -117,10 +118,15 @@ fn what_a_panel_s_agent_says_is_in_its_own_conversation_alone() {
         talks: Arc::clone(&talks),
         ends: Arc::new(|_, _| {}),
         talk: Arc::new(PanelTalk::new(
-            Uuid::new_v4(),
             "/vault".into(),
             RunKind::InTheFolder,
-            server.to_owned(),
+            KeptTalk::new(
+                Uuid::new_v4(),
+                "one".into(),
+                KeptPanel::OfTheFolder,
+                server.to_owned(),
+            ),
+            Box::new(|_| None),
         )),
     };
     let (one, two) = (of("atlas-vault-1"), of("atlas-vault-2"));

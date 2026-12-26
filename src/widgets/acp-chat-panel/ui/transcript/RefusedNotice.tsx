@@ -8,9 +8,9 @@ import { problemReasonKey } from '@/shared/lib/organization/problem-reason';
 const shownName = (named: string) => named.split(HIDDEN_OR_CONTROL_CHARACTER).join('');
 
 /** A call that Atlas's own check missed: it answered too late, or could not read what was asked. */
-export function GuardNotice({ what, code }: { what: string; code: 'went-unguarded' | 'not-seen-by-the-guard' }) {
+export function GuardNotice({ what, code }: { what: string; code: 'answer-may-not-have-arrived' | 'not-seen-by-the-guard' }) {
   const t = useTranslations('acpChat.talk.notice');
-  return t(code === 'went-unguarded' ? 'wentUnguarded' : 'notSeen', { target: shownName(what) });
+  return t(code === 'answer-may-not-have-arrived' ? 'mayNotHaveArrived' : 'notSeen', { target: shownName(what) });
 }
 
 export function FailureNotice({ reason }: { reason: string }) {

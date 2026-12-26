@@ -158,6 +158,12 @@ impl Runner {
         self.say(at, Said::Missed { of, why });
     }
 
+    /// A question of the agent's that nobody here can show. It stands in the terminal all the same.
+    pub(super) fn ask_not_seen(&mut self, at: SaidAt) {
+        self.missed(at, WhyMissed::Unreadable);
+        self.say(at, Said::AsksElsewhere);
+    }
+
     /// What a report names beside what it tells. One that comes late names what was so before.
     pub(super) fn named(&mut self, at: SaidAt, named: Named) {
         let Named {
@@ -603,6 +609,11 @@ impl Runner {
                 left_running,
             },
         );
+        // Nothing tells of a helper that was refused in the terminal, and none is left to wait.
+        if left_running == RunsOn::Nothing {
+            self.asks_over(at, |open| open.agent.is_some());
+            self.steps.retain(|step| step.agent.is_none());
+        }
         if !was_open {
             return;
         }

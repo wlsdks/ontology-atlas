@@ -4,7 +4,7 @@ use agent_talk::{SessionName, TurnLimit};
 use uuid::Uuid;
 
 use super::*;
-use crate::ruled_run::{ModelName, Servers};
+use crate::ruled_run::{ModelName, Servers, Settings};
 
 const HOSTILE: &str = "\"; touch /tmp/x; $(id) `id` 'q'";
 
@@ -15,6 +15,7 @@ fn run() -> RuledRun {
         instructions: None,
         rules: Arc::new(|_| Some(serde_json::Map::new())),
         servers: Servers::default(),
+        settings: Settings::ThePersons,
         tools: Tools::TheUsual,
         mode: Mode::Asks,
         model: None,
@@ -43,6 +44,14 @@ fn nothing_a_person_wrote_is_in_the_line() {
     );
     let shown = line(&asked);
     assert!(!shown.contains("touch"));
+}
+
+#[test]
+fn a_run_of_its_rules_alone_reads_no_other_settings() {
+    let settings = Settings::TheRulesAlone;
+    let alone = line(&RuledRun { settings, ..run() });
+    assert!(alone.contains(r#" --setting-sources "" "#));
+    assert!(!line(&run()).contains("--setting-sources"));
 }
 
 #[test]

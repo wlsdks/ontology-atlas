@@ -13,8 +13,8 @@ pub(crate) use task_asks::{
 pub(crate) use task_talk::{TaskTalk, newest_of};
 #[cfg(all(test, target_os = "macos"))]
 pub(crate) use {
-    talk_hold::TalkHold, talk_open::TalkOpen, talk_send::TalkSend, talk_stop::TalkStop,
-    task_ask_answer::TaskAskAnswer,
+    panel_talk::PanelTalk, panel_talks::PanelTalks, talk_hold::TalkHold, talk_open::TalkOpen,
+    talk_send::TalkSend, talk_stop::TalkStop, task_ask_answer::TaskAskAnswer,
 };
 
 act_door::operations! {
@@ -26,6 +26,8 @@ act_door::operations! {
     act task_ask_answer::TaskAskAnswer;
     stream task_asks::TaskAsks;
     stream task_talk::TaskTalk;
+    fetch panel_talks::PanelTalks;
+    fetch panel_talk::PanelTalk;
     query task_talk_before::TaskTalkBefore;
     query task_talk_step::TaskTalkStep;
 }

@@ -20,10 +20,11 @@ function isPlain(offer: Offer): boolean {
 
 /**
  * The first choice Claude Code offered beside yes and no that a card can say plainly. Under a limit that would ask
- * again all the same it promises nothing, and a rule for a tool of Atlas names a server that is gone tomorrow.
+ * again all the same it promises nothing, and a rule for a tool of Atlas names a server that is gone tomorrow. A fix
+ * reads no settings file, so nothing kept in one would hold there.
  */
-export function offerShownOf({ what, isAtlas, offers }: Pick<OpenAsk, 'what' | 'isAtlas' | 'offers'>, limit: TurnLimit): ShownOffer | null {
-  if (isAtlas || limit === 'reads-only' || what.kind === 'plan' || what.kind === 'choice') return null;
+export function offerShownOf({ what, isAtlas, offers }: Pick<OpenAsk, 'what' | 'isAtlas' | 'offers'>, limit: TurnLimit, isFix = false): ShownOffer | null {
+  if (isFix || isAtlas || limit === 'reads-only' || what.kind === 'plan' || what.kind === 'choice') return null;
   const holds = (offer: Offer) => limit === 'follows' || (what.kind === 'command' && offer.kind === 'rules');
   const at = offers.findIndex((offer) => holds(offer) && isPlain(offer));
   return at < 0 ? null : { at, offer: offers[at]! };

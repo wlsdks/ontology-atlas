@@ -200,6 +200,7 @@ dependencies = [
 name = "agent-undo"
 version = "0.1.0"
 dependencies = [
+ "atlas-contract",
  "confined-files",
  "serde",
  "serde_json",
@@ -4796,6 +4797,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "session-reading",
  "shown-changes",
  "source-library",
  "started-work",

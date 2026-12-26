@@ -1,6 +1,8 @@
 //! What whoever opens a run says of each call before it goes, and how what a turn changes is kept so that it
 //! can be undone. Each is asked on a thread of the terminal's own.
 
+use std::fmt;
+use std::sync::Arc;
 use std::time::SystemTime;
 
 use agent_talk::{TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote};
@@ -31,8 +33,22 @@ pub struct Judged {
 pub enum MayWrite {
     Nothing,
     AnyFile,
-    /// By its path below the folder.
-    OneFile(String),
+    OneFile {
+        /// Below the folder.
+        path: String,
+        /// `None` where nobody can work out what it leaves there.
+        text: Option<LeftText>,
+    },
+}
+
+/// The words of a call, which are printed nowhere.
+#[derive(Clone, PartialEq, Eq)]
+pub struct LeftText(pub Arc<str>);
+
+impl fmt::Debug for LeftText {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("LeftText")
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

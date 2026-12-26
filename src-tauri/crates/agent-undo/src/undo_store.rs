@@ -13,6 +13,7 @@
 //! the turn's; that is the store's known limit, not a guess it makes.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Instant, SystemTime};
@@ -67,6 +68,7 @@ const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 const SWEEP_AFTER_DROPPED: usize = 256;
 const CONTENT_FOLDER: &str = "content";
 const CONVERSATIONS_FOLDER: &str = "conversations";
+const TALKS_FOLDER: &str = "talks";
 const STORE_KEY_HEX: usize = 16;
 const MAX_CONVERSATION_ID_CHARS: usize = 200;
 /// How many times a turn's start scans again when the state moved during its scan.
@@ -138,6 +140,21 @@ impl UndoStore {
                 keep_bytes: KEEP_COPY_BYTES,
             },
         }
+    }
+
+    /// Where the lines about the vault's conversations stand: they go with the store.
+    pub fn talks_folder(&self) -> PathBuf {
+        self.dir.join(TALKS_FOLDER)
+    }
+
+    /// Before the first line is written: a launch deletes only a store that says whose it is.
+    pub fn make_talks_folder(&self) -> Result<PathBuf, UndoError> {
+        let folder = self.talks_folder();
+        fs::create_dir_all(&folder)?;
+        if matches!(RecordedRoot::read(&self.dir)?, RecordedRoot::Absent) {
+            RecordedRoot::write(&self.dir, &self.root)?;
+        }
+        Ok(folder)
     }
 
     #[cfg(test)]
@@ -376,7 +393,7 @@ impl UndoStore {
         });
         let mut guard = cell.wait_until(cell.lock(), |state| state.person_writes_running == 0);
         guard.scanning = false;
-        drop(running);
+        std::mem::forget(running);
         // Waiters wake once the caller, holding `guard`, has committed or dropped this scan.
         cell.changed.notify_all();
         let rescanned = scanned.map(|(next, cost)| {

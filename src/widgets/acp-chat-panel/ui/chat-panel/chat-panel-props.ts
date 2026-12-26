@@ -157,6 +157,8 @@ export interface AcpChatPanelProps {
   resumeFirst?: { readonly sessionId: string } | null;
   /** Its conversations are about one matter of their own: no panel that reopens the folder's latest takes one. */
   standsApart?: boolean;
+  /** Names that matter for as long as the folder has it: its conversation is found again by this after Atlas was closed. */
+  job?: string | null;
   putAway?: boolean;
   /** Only runtimes with a guard; with one entry there is nothing to choose. */
   runtimes?: ReadonlyArray<{ id: string; label: string }>;

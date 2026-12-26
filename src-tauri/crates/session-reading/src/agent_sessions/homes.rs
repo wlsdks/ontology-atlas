@@ -101,6 +101,23 @@ pub fn holds_conversation(home: &Path, cwd: &Path, sessions: &[Uuid]) -> bool {
     !conversations_held(&[home.to_path_buf()], cwd, sessions).is_empty()
 }
 
+/// The conversations of a working folder that the config home `home` holds, each with its file. None is opened.
+pub fn conversations_in(home: &Path, cwd: &Path) -> Vec<(Uuid, PathBuf)> {
+    let folders = project_folders(&[home.to_path_buf()], &cwd.to_string_lossy());
+    let entries = folders
+        .iter()
+        .filter_map(|folder| std::fs::read_dir(folder).ok());
+    let files = entries.flatten().filter_map(Result::ok);
+    files
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let id = name.to_str()?.strip_suffix(".jsonl")?.parse().ok()?;
+            Some((id, entry.path()))
+        })
+        .collect()
+}
+
 /// A folder that is itself no link.
 pub(crate) fn is_real_folder(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
@@ -120,6 +137,9 @@ mod tests {
         std::fs::write(project.join(format!("{one}.jsonl")), "").unwrap();
         assert!(holds_conversation(&home, cwd, &[other, one]));
         assert!(!holds_conversation(&home, cwd, &[other]));
+        std::fs::write(project.join("notes.jsonl"), "").unwrap();
+        let file = project.join(format!("{one}.jsonl"));
+        assert_eq!(conversations_in(&home, cwd), [(one, file)]);
         let homes = [home.join("no-home"), home.to_path_buf()];
         assert_eq!(conversations_held(&homes, cwd, &[other, one]), [one]);
         let elsewhere = Path::new("/code/shop-worktrees/other");

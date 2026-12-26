@@ -18,8 +18,10 @@ export {
   isTrackedByUndo,
   readUndoChanges,
   undoAgentChanges,
+  type UndoCannotTell,
   type UndoChangedGroup,
   type UndoConversationChanges,
   type UndoHeldBack,
   type UndoOutcome,
+  type UndoShownText,
 } from './tauri-agent-undo';

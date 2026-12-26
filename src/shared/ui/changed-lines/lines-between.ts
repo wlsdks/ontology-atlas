@@ -1,8 +1,13 @@
 import { alignLinesQuadratic, type AlignedRow } from '@/shared/lib/align-lines';
-import type { ChangedLine } from '@/shared/ui/changed-lines/changed-lines';
+import { spelledOut } from '@/shared/lib/agent-chat/spelled-out';
 
-import { spelledOut } from './command-shown';
-import type { ProposedChange } from './proposed-change';
+import type { ChangedLine } from './changed-lines';
+
+/** `null`: there was no text before, or none that is known. */
+interface TwoTexts {
+  before: string | null;
+  after: string;
+}
 
 /** Unchanged lines kept on each side of a changed one, as Git keeps them. */
 const LINES_AROUND = 3;
@@ -20,7 +25,7 @@ const linesOf = (text: string, { hasExactEnds, hasLastBreak }: { hasExactEnds: b
 };
 
 /** What the change does to the last line break, which no line shows by itself. */
-export function lastBreakOf({ before, after }: Pick<ProposedChange, 'before' | 'after'>): 'goes' | 'comes' | null {
+export function lastBreakOf({ before, after }: TwoTexts): 'goes' | 'comes' | null {
   if (!before || !after || endsLine(before) === endsLine(after)) return null;
   return endsLine(before) ? 'goes' : 'comes';
 }
@@ -29,8 +34,8 @@ const lineOf = (kind: 'same' | 'removed' | 'added', text: string): ChangedLine =
   // No numbers: an edit says which text it replaces, not where in the file that text stands.
   ({ kind, old: null, new: null, pieces: [{ text: spelledOut(text), marked: false }] });
 
-/** The lines a card draws for one change, a removed run before the added run that takes its place. */
-export function proposedLines({ before, after }: Pick<ProposedChange, 'before' | 'after'>): ChangedLine[] {
+/** The lines that tell one text from the other, a removed run before the added run that takes its place. */
+export function linesBetween({ before, after }: TwoTexts): ChangedLine[] {
   const how = { hasExactEnds: !endsAlike(before ?? '', after), hasLastBreak: lastBreakOf({ before, after }) !== null };
   const now = linesOf(before ?? '', how);
   const next = linesOf(after, how);

@@ -32,7 +32,7 @@ vi.mock('../model/panel-engine', async (original) => {
   return { panelEngineOf: engineOf, panelNameOf: (runtimeId: string, label: string) => panelNameOf(runtimeId, label, engineOf(runtimeId)) };
 });
 vi.mock('@/features/acp-session/model/talk/page-talk-wire', () => ({
-  pageTalkWire: new Proxy({}, { get: (_, act: keyof StandinTalk['wire']) => (...given: never[]) => (at.talk!.wire[act] as (...all: never[]) => unknown)(...given), ownKeys: () => ['open', 'read', 'send', 'stop', 'answer', 'step', 'hold', 'end'], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) }),
+  pageTalkWire: new Proxy({}, { get: (_, act: keyof StandinTalk['wire']) => (...given: never[]) => (at.talk!.wire[act] as (...all: never[]) => unknown)(...given), ownKeys: () => ['open', 'read', 'send', 'stop', 'answer', 'step', 'hold', 'end', 'list', 'show', 'before'], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) }),
 }));
 vi.mock('@tauri-apps/api/core', async (original) => {
   const core = await original<typeof import('@tauri-apps/api/core')>();
@@ -85,8 +85,7 @@ const say = (text: string) => {
   fireEvent.click(screen.getByTestId('acp-chat-send'));
 };
 
-async function openTalkPanel(props: Partial<ComponentProps<typeof AcpChatPanel>> = {}) {
-  const talk = standinTalk();
+async function openTalkPanel(props: Partial<ComponentProps<typeof AcpChatPanel>> = {}, talk = standinTalk()) {
   at.talk = talk;
   render(<AcpChatPanel runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault" mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false} {...props} />);
   await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
@@ -198,6 +197,20 @@ describe('a panel over Claude Code in a terminal', () => {
     expect(talk.did.opened).toHaveLength(2);
     fireEvent.click(screen.getByTestId('acp-chat-send'));
     await waitFor(() => expect(talk.did.opened.at(-1)?.conversation).toEqual({ kind: 'new' }));
+  });
+
+  it('says in the list which past chat Claude Code has no more, and offers a new one once it is opened', async () => {
+    const talk = standinTalk();
+    talk.keep('c-1', { hasUnheardPast: true }, { words: 'Tidy the notes', goesOn: 'gone' });
+    talk.keep('c-2', {}, { words: 'Name the domains' });
+    await openTalkPanel({}, talk);
+    fireEvent.click(screen.getByTitle('history'));
+    const rows = await screen.findAllByTestId('acp-chat-history-item');
+    expect(rows.map((row) => row.textContent?.includes('historyCannotGoOn.gone'))).toEqual([true, false]);
+    fireEvent.click(rows[0]!);
+    const card = await screen.findByTestId('acp-chat-error');
+    expect(card).toHaveAttribute('data-trouble', 'talkGone');
+    expect(talk.did.opened).toEqual([]);
   });
 
   it('queues a second message while a turn runs, and gives it back when it is refused', async () => {

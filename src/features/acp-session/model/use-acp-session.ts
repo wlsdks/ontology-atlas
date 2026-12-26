@@ -101,6 +101,8 @@ export interface UseAcpSessionOptions {
   resumeFirst?: string | null;
   /** Its conversations are never the folder's latest for another panel. */
   standsApart?: boolean;
+  /** The job whose conversation this is, by which it is found again. */
+  job?: string | null;
   /** No screen shows it, or its dock is closed: its agent ends after ten minutes at rest, never while a command it started runs. */
   putAway?: boolean;
   /** With `putAway`: it was at rest when its screen was left, so the agent need not wait the ten minutes. */

@@ -41,8 +41,8 @@ export const pageTalkWire: TalkWire = {
   send,
   stop,
   answer,
-  hold: async (terminal, limitOfTalk) => {
-    const pressed = await offerAndPress('talk_hold', { terminal, limitOfTalk });
+  hold: async (terminal, limitOfTalk, keepsAsking) => {
+    const pressed = await offerAndPress('talk_hold', { terminal, limitOfTalk, keepsAsking });
     return pressed.kind === 'ok' && pressed.value[0]!.kind === 'done';
   },
   step: async (terminal, step) => {
@@ -50,4 +50,16 @@ export const pageTalkWire: TalkWire = {
     return reply.kind === 'ok' ? reply.value : 'unread';
   },
   end: endTerminal,
+  list: async (of) => {
+    const reply = await call('panel_talks', of);
+    return reply.kind === 'ok' ? { talks: reply.value.talks, isWhole: reply.value.unreadable === 0 } : { talks: [], isWhole: false };
+  },
+  show: async (of, id) => {
+    const reply = await call('panel_talk', { of, id });
+    return reply.kind === 'ok' ? { terminal: reply.value.terminal } : 'lost';
+  },
+  before: async (terminal, line) => {
+    const reply = await call('task_talk_before', { of: talkOf(terminal), line });
+    return reply.kind === 'ok' ? reply.value : 'lost';
+  },
 };

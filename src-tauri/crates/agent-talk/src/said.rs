@@ -1,4 +1,5 @@
 use std::fmt;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -55,6 +56,14 @@ impl SessionName {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
+
+/// A conversation that another run can go on with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptSession {
+    pub name: SessionName,
+    /// Where the agent said that it keeps it.
+    pub file: Option<PathBuf>,
 }
 
 /// When a word was said where the agent runs, which may be in another order than it is heard in.
@@ -150,7 +159,7 @@ pub enum Said {
     /// Under which name another run can go on with what was said. `None` while nothing was said, as after it
     /// was cleared.
     GoesOnAs {
-        session: Option<SessionName>,
+        session: Option<KeptSession>,
     },
     /// The person is asked for something that no word here can carry.
     AsksElsewhere,

@@ -7,7 +7,7 @@ use act_door::{Claim, Turns};
 use atlas_contract::FailureCode;
 use workaround_count::FixStarted;
 
-use super::briefs::{self, FixBrief, Install};
+use super::briefs::{self, CommandsHere, FixBrief, Install};
 use super::count::{self, Concepts, CountCache};
 use super::fix_check::FixVerdicts;
 use super::fix_worktree::{self, FixStarts};
@@ -153,6 +153,7 @@ impl Task<'_> {
             worktree: &worktree.to_string_lossy(),
             branch,
             install: Install::of(worktree),
+            commands: CommandsHere::PROVEN,
         }))
     }
 }

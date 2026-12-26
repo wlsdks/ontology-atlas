@@ -1,9 +1,30 @@
-#[cfg(any(test, feature = "test-hooks"))]
 use std::path::Path;
 
-use agent_talk::Order;
+use agent_talk::{Heard, Order, SaidAt, SessionName};
 
 use crate::{Arrived, Listed, NotTyped, Opening, OwnMessage, Page, Refusal, Sent, Size};
+
+/// No conversation was held here, so none has a file.
+pub struct EarlierTalk<'a> {
+    pub file: &'a Path,
+    pub session: &'a SessionName,
+    pub folder: &'a Path,
+    pub atlas_server: &'a str,
+}
+
+impl EarlierTalk<'_> {
+    pub fn is_there(&self) -> bool {
+        false
+    }
+
+    pub fn began(&self) -> Option<(String, SaidAt)> {
+        None
+    }
+
+    pub fn read(&self) -> Vec<Heard> {
+        Vec::new()
+    }
+}
 
 /// The terminals of a system Atlas runs none on.
 #[derive(Clone, Default)]

@@ -126,8 +126,8 @@ a slice moves it here.
 | State | Slices | Rules still owed |
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
-| built in part | S49 (S49a built, S49b built, its walk in the built app open) | |
-| not started | S50, S52, S18 | |
+| built in part | S49 (S49a built, S49b built, its walk in the built app open), S50 (the panels built, Work open) | |
+| not started | S52, S18 | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
 | dropped | S13, S16, S17, S24, S32, S42, S43, S44, S45, S46, S47, S48, S51 | |
@@ -588,7 +588,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S50. A task's conversation comes back** |
 |---|---|
-| Does | on Continue the runner reads the program's own conversation file and says `Before`, which replaces what was heard; pictures |
+| Does | the program's own conversation file is read when the person opens a conversation, into a talk that no agent runs, and the next message goes on with it. **Built for the panels** (`terminal-host/src/talk/earlier.rs`, `kept_talks.rs`, `found_again.rs`); owed: Continue in Work, and pictures |
 | Needs | S49 |
 | Fails today | a continued task begins with no earlier talk |
 | Walk | end a task and continue it; a file cut short, one in a form that is not known |
@@ -941,6 +941,8 @@ pass the door (S10).
 
 ## Revisions
 
+- 2026-12-26: S50 is built for the panels. The runner was to say the earlier talk as it starts; but opening a
+  conversation starts nothing, so it is read before there is a runner. Work's Continue still begins without it.
 - 2026-12-26: the Rust half of S49b is built: `talk_send` and `talk_stop`, named by their terminal, the state of a message
   in the conversation, and how every agent stands in the stream of all questions. Enter is pressed only where the whole
   message is seen in the input line; `vt100` (MIT) draws the held output into a screen for that, while a message is on its

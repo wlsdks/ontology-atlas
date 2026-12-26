@@ -473,5 +473,14 @@
       }
     ],
     "why": "No panel holds one yet. The agent has left, and the next one is held as it opens."
+  },
+  "panel-talk-not-kept": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/panel_talk.rs"
+      }
+    ],
+    "why": "The panel opens it with one line, that its earlier words are not here."
   }
 }

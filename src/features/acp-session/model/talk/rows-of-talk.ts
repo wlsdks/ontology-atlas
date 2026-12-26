@@ -78,17 +78,21 @@ export function rowOf({ id, body }: TalkLine, read: RowsRead): AcpEvent | null {
 /** Says that the oldest lines are gone, above all that are here. */
 export const UNHEARD_PAST: AcpEvent = { kind: 'notice', id: 'talk-unheard-past', text: 'talk-unheard-past' };
 
+/** This system has no sandbox for the commands of a fix, so each asks. */
+export const FIX_COMMANDS_ASK: AcpEvent = { kind: 'notice', id: 'fix-commands-ask', text: 'fix-commands-ask' };
 /** Says once that Claude Code tells nothing here, so nothing of it is guarded or undone. */
 export const NOTHING_TOLD: AcpEvent = { kind: 'notice', id: 'talk-nothing-told', text: 'talk-nothing-told' };
 
+const OF_ATLAS = `mcp__${VAULT_MCP_SERVER_NAME}__`;
+
 /** What Atlas's own check says of a call, whatever became of it. */
-const OF_THE_GUARD: ReadonlySet<string> = new Set(['went-unguarded', 'not-seen-by-the-guard']);
+const OF_THE_GUARD: ReadonlySet<string> = new Set(['answer-may-not-have-arrived', 'not-seen-by-the-guard']);
 
 /** The lines under a step: why Atlas held it back, what does not fit in what it wrote, and where it was not looked at. */
 export function noticesOfStep({ id, body }: TalkLine): AcpEvent[] {
   if (body.kind !== 'step') return [];
   const { step, state, heldBack, notes } = body;
-  const target = step.files[0] ?? step.command ?? step.description ?? step.tool;
+  const target = step.files[0] ?? step.command ?? step.description ?? (step.isAtlas ? pageToolName(step.tool, true).slice(OF_ATLAS.length) : step.tool);
   if (heldBack !== null) {
     const isWords = heldBack.kind === 'persons-words';
     return [{ kind: 'notice', id: `held:${id}`, text: 'auto-refused', detail: isWords ? heldBack.file : target, because: isWords ? { problems: [{ code: `${heldBack.words}-changed` }] } : { heldBack: heldBack.kind } }];

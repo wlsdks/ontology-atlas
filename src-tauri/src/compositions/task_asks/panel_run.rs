@@ -14,35 +14,43 @@ use atlas_contract::Text;
 use confined_files::verbatim;
 use serde_json::{Map, Value, json};
 use terminal_host::{
-    JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, Servers, Tools,
+    JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, Servers, Settings,
+    Tools,
 };
 use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
 
-use crate::acp::session::fix_scope::NoFolderOfFix;
-use crate::vault::{GrantedSource, opened_project};
+use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
+use crate::vault::{AskedVault, GrantedSource, opened_project};
+use crate::workarounds::CommandsHere;
 
 use super::operations::{
     AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector, TalkMode,
     TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
 };
 use super::panel_judge::JudgeOfPanel;
-use super::panels::RunKind;
+use super::panels::{Lines, LinesFor, RunKind};
 
 /// No connector may have a name that begins so: what Atlas lets through unasked goes by the server's name.
 const OF_ATLAS: &str = "atlas-vault";
 
 type FindToken = dyn Fn(&str) -> Option<String> + Send + Sync;
-type FindFix = dyn Fn(&str, &str) -> Result<PathBuf, NoFolderOfFix> + Send + Sync;
+type FindLines = dyn Fn(&RunKind, &Path, LinesFor) -> Option<PathBuf> + Send + Sync;
+type FindAdapterTalks = dyn Fn(&Path) -> Vec<(Uuid, PathBuf)> + Send + Sync;
+type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
 pub(crate) struct OfTheApp {
-    /// The folder of a fix, by its id and one of its folders.
+    /// Where a fix runs, by its id and one of its folders.
     pub(crate) fix: Box<FindFix>,
     /// The program of Atlas's own server.
     pub(crate) atlas_server: Box<dyn Fn() -> Option<PathBuf> + Send + Sync>,
     /// The token of a connector, by its reference.
     pub(crate) token: Box<FindToken>,
+    /// Where the lines of a run's conversations stand. `None` where Atlas has no place to keep any.
+    pub(crate) lines: Arc<FindLines>,
+    /// What the adapter of the chat protocol kept of a folder before a terminal ran there: each with its file.
+    pub(crate) adapter_talks: Box<FindAdapterTalks>,
 }
 
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
@@ -53,18 +61,53 @@ pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
     }
 }
 
+/// Where the agent starts.
+pub(crate) enum PlaceOfRun {
+    Folder(PathBuf),
+    Fix(PlaceOfFix),
+}
+
+impl PlaceOfRun {
+    pub(crate) fn folder(&self) -> &Path {
+        match self {
+            Self::Folder(folder) | Self::Fix(PlaceOfFix { folder, .. }) => folder,
+        }
+    }
+
+    pub(super) const fn fix(&self) -> Option<&PlaceOfFix> {
+        match self {
+            Self::Folder(_) => None,
+            Self::Fix(fix) => Some(fix),
+        }
+    }
+}
+
 impl OfTheApp {
-    /// Where the agent starts.
-    pub(crate) fn folder(&self, asked: &TalkOpenInput) -> Result<PathBuf, TalkOpenFailure> {
-        if let TalkRun::OnAFix { fix } = &asked.run {
-            let found = (self.fix)(fix.as_str(), asked.folder.as_named());
-            return found.map_err(|why| match why {
+    pub(crate) fn place(&self, asked: &TalkOpenInput) -> Result<PlaceOfRun, TalkOpenFailure> {
+        self.place_of(&asked.folder, &kind_of(&asked.run))
+    }
+
+    pub(crate) fn place_of(
+        &self,
+        folder: &AskedVault,
+        run: &RunKind,
+    ) -> Result<PlaceOfRun, TalkOpenFailure> {
+        if let RunKind::OnAFix(fix) = run {
+            let found = (self.fix)(fix, folder.as_named());
+            return found.map(PlaceOfRun::Fix).map_err(|why| match why {
                 NoFolderOfFix::Gone => TalkOpenFailure::FixGone,
                 NoFolderOfFix::NotItsFolder => TalkOpenFailure::NoFolder,
             });
         }
-        let granted = asked.folder.granted();
-        Ok(granted.map_err(|_| TalkOpenFailure::NoFolder)?.into_path())
+        let granted = folder.granted();
+        let granted = granted.map_err(|_| TalkOpenFailure::NoFolder)?;
+        Ok(PlaceOfRun::Folder(granted.into_path()))
+    }
+
+    pub(crate) fn lines_of(&self, run: &RunKind, folder: &Path) -> Lines {
+        let find = Arc::clone(&self.lines);
+        let (run, folder) = (run.clone(), folder.to_path_buf());
+        Box::new(move |lines_for| find(&run, &folder, lines_for))
     }
 
     /// The servers of the run, Atlas's own as `atlas_server`.
@@ -141,7 +184,7 @@ fn names_of(folder: &str) -> Vec<PathBuf> {
 /// What the run asks and lets go beside the person's own settings.
 fn rules_of(
     asked: &TalkOpenInput,
-    folder: &Path,
+    place: &PlaceOfRun,
     atlas_server: Option<&str>,
 ) -> Map<String, Value> {
     if matches!(asked.run, TalkRun::WithoutTools {}) {
@@ -149,19 +192,21 @@ fn rules_of(
     }
     let open: Vec<&str> = tools_open_in_a_talk().collect();
     let code = connected_code(asked).map_or_else(Vec::new, |code| names_of(&code));
-    let sources = folder.join("sources");
-    let is_on_a_fix = matches!(asked.run, TalkRun::OnAFix { .. });
+    let sources = place.folder().join("sources");
+    let fix = place.fix();
+    let in_a_sandbox = fix.filter(|fix| fix.commands == CommandsHere::InASandbox);
     follows_the_person(&AddedRules {
         atlas: atlas_server.map(|server| ToolsOfAtlas {
             server,
             open: &open,
         }),
         code: &code,
-        sources: (!is_on_a_fix).then(|| Sources {
+        sources: fix.is_none().then(|| Sources {
             folder: &sources,
             is_there: sources.is_dir(),
         }),
-        writes: if is_on_a_fix {
+        sandbox_closes: in_a_sandbox.map(|fix| fix.git_folders.as_slice()),
+        writes: if fix.is_some() {
             Writes::InItsFolder
         } else {
             Writes::WhereTheyMay
@@ -232,12 +277,12 @@ pub(crate) struct OfOpening {
 /// Reads the keychain where a connector has a token.
 pub(crate) fn prepare(
     app: &OfTheApp,
+    place: &PlaceOfRun,
     asked: &TalkOpenInput,
     start: RuledStart,
     name_of_atlas_server: &str,
     of: OfOpening,
 ) -> Result<RuledRun, TalkOpenFailure> {
-    let folder = app.folder(asked)?;
     let servers = app.servers(asked, name_of_atlas_server)?;
     let atlas_server = match asked.atlas_server {
         AtlasServerFor::Nobody {} => None,
@@ -255,10 +300,10 @@ pub(crate) fn prepare(
         format!("The tools of Atlas, for the map of this folder, are those of the server `{name}`.")
     });
     let instructions: Vec<String> = own.into_iter().chain(of_atlas).collect();
-    let rules = rules_of(asked, &folder, atlas_server.as_deref());
+    let rules = rules_of(asked, place, atlas_server.as_deref());
     let judge = JudgeOfPanel::of(
         asked,
-        &folder,
+        place,
         connected_code(asked).as_deref(),
         atlas_server.as_deref(),
         of.conversation,
@@ -269,12 +314,18 @@ pub(crate) fn prepare(
         instructions: (!instructions.is_empty()).then(|| instructions.join("\n\n")),
         rules: Arc::new(move |own| closed_to(&rules, own)),
         servers: Servers(servers),
+        // The person's own or the repository's may let go what a fix is held to.
+        settings: match place {
+            PlaceOfRun::Folder(_) => Settings::ThePersons,
+            PlaceOfRun::Fix(_) => Settings::TheRulesAlone,
+        },
         tools,
         mode: match asked.mode {
+            TalkMode::Plans => Mode::Plans,
+            _ if place.fix().is_some() => Mode::Asks,
             TalkMode::ThePersons => Mode::ThePersons,
             TalkMode::Asks => Mode::Asks,
             TalkMode::AcceptsEdits => Mode::AcceptsEdits,
-            TalkMode::Plans => Mode::Plans,
             TalkMode::Auto => Mode::Auto,
         },
         model: model(asked)?,

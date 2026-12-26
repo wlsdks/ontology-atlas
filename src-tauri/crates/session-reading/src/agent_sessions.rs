@@ -61,7 +61,7 @@ use held_list::{HeldList, ListRead};
 #[cfg(target_os = "macos")]
 pub use homes::config_homes;
 #[cfg(unix)]
-pub use homes::holds_conversation;
+pub use homes::{conversations_in, holds_conversation};
 #[cfg(target_os = "macos")]
 pub use list_choice::ListChoice;
 use machine_facts::AgentTool;
