@@ -552,7 +552,7 @@ test.describe('a question answered where it is read', () => {
     await expect(stageOf(page)).toContainText('Answer the stopped agent first.');
     await field(page).press('ControlOrMeta+Enter');
     expect(await prompts(opened.harness, page)).toBe(sent);
-    expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'response')).toEqual([]);
+    expect(opened.harness.agents.count('answered')).toBe(0);
     await expect(page.locator('[data-testid="for-you-row"][data-row-kind="ask"]')).toHaveCount(1);
   });
 
@@ -581,7 +581,7 @@ test.describe('a question answered where it is read', () => {
     await expect(field(page)).toHaveValue('No separate judge.\nOne reader is enough.');
     await expect(rowOf(page, LONG)).toHaveAttribute('aria-current', 'true');
     await expect(request).toHaveCount(1);
-    expect((await opened.harness.snapshot(page)).calls.filter((call) => call.method === 'response')).toEqual([]);
+    expect(opened.harness.agents.count('answered')).toBe(0);
   });
 
   test('keeps the words of an answer it could not find while the document is checked', async ({ page }) => {

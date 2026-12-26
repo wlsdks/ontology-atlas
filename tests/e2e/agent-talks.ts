@@ -343,7 +343,10 @@ export class AgentTalks {
     const id = conversation.kind === "goes-on" ? conversation.opened : opening.id;
     const before = this.talks.findLast((talk) => talk.id === id);
     const talk = this.adds(opening, `terminal-${this.terminals}`, id);
-    if (before) talk.view = { ...before.view, stands: "no-turn", asks: [] };
+    if (before) {
+      talk.view = { ...before.view, stands: "no-turn", asks: [] };
+      for (const [step, given] of before.given) talk.given.set(step, given);
+    }
     // The program has yet to start in the terminal.
     if (opening.message !== "") setTimeout(() => { if (talk.view.stands !== "ended") talk.takes(opening.message, "at-the-start"); });
     return talk;

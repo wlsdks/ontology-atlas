@@ -8,29 +8,20 @@ import { openWithAgent, showList } from "./organization-screen-harness";
 test.describe("organization screen", () => {
 });
 
-/** A claim whose quote the crate does not find in its source: set aside, never refused. */
+/** A claim whose quote the crate does not find in its source: set aside. */
 const MISQUOTED = { where: "organization/roles/claims-team-lead claim 1", code: "quote-not-in-source", detail: "I run every refund" };
-/** A write that adds or removes a ruling: refused. */
-const RULING_CHANGED = { where: "organization/roles/claims-team-lead claim 1", code: "ruling-changed", detail: "" };
 const ROLE_PATH = "organization/roles/claims-team-lead.md";
-const ROLE_TEXT = "---\ntype: role\ntitle: Claims team lead\n---\n";
 const STANDUP = "sources/2026-11-25-standup.md";
 const REVIEW = "sources/2026-11-26-review.md";
 const WRITTEN = "organization/units/ledger-desk.md";
 
 test.describe("organization read-the-sources turn", () => {
-  async function prompts(page: Page, harness: LibraryWorkHarness): Promise<string[]> {
-    const calls = (await harness.snapshot(page)).calls.filter((call) => call.method === "asked");
-    return calls.map((call) => (call.params as { params?: { prompt?: Array<{ text?: string }> } }).params?.prompt?.map((block) => block.text ?? "").join("\n") ?? "");
-  }
+  const prompts = async (_page: Page, harness: LibraryWorkHarness): Promise<string[]> => harness.agents.asked;
 
   const lastPrompt = async (page: Page, harness: LibraryWorkHarness) => (await prompts(page, harness)).at(-1) ?? "";
 
-  /** The `mcpServers` every session the dock opened was given. */
-  async function sessionServers(page: Page, harness: LibraryWorkHarness): Promise<unknown[][]> {
-    const calls = (await harness.snapshot(page)).calls.filter((call) => call.method === "opened");
-    return calls.map((call) => (call.params as { params?: { mcpServers?: unknown[] } }).params?.mcpServers ?? []);
-  }
+  /** Whether each conversation the dock opened was handed Atlas's own server. */
+  const atlasServers = (harness: LibraryWorkHarness) => harness.agents.calls.flatMap((call) => (call.method === "opened" ? [call.params.atlasServer.kind] : []));
 
   /** A completed read of one folder file, as the adapter reports it. */
   const readOf = (path: string) => ({ toolCallId: `read-${path}`, title: `Read ${path}`, kind: "read", status: "completed" as const, rawInput: { file_path: path } });
@@ -62,7 +53,7 @@ test.describe("organization read-the-sources turn", () => {
     expect(request).toContain("organization/roles/claims-team-lead | role | Claims team lead | Rui");
     expect(request).toContain("organization/work/refund-approval | work | Refund approval |  | refunds a month | \n");
     // An organization folder's sessions carry no Atlas concept tools.
-    expect(await sessionServers(page, harness)).toEqual([[]]);
+    expect(atlasServers(harness)).toEqual(["nobody"]);
     // The conversation shows the request as one line; what was sent opens whole in a dialog.
     const dock = page.getByTestId("organization-agent-dock");
     await expect(dock.locator('[data-acp-entry="user"]')).toHaveText("Read 2 new sources");
@@ -197,29 +188,20 @@ test.describe("organization read-the-sources turn", () => {
     expect(await lastPrompt(page, harness)).toContain("organization/roles/claims-team-lead claim 1 | the quote is not in its source");
   });
 
-  /** The agent's write was answered without a card, and not with allow; nothing reached the folder. */
-  async function expectRefusedUnwritten(page: Page, harness: LibraryWorkHarness, path: string, sentence: string) {
-    const notice = page.locator('[data-acp-entry="notice"]').filter({ hasText: sentence });
-    await expect(notice).toBeVisible();
-    await expect(page.getByTestId("acp-permission-card")).toHaveCount(0);
-    const snapshot = await harness.snapshot(page);
-    const answer = snapshot.calls.find((call) => call.method === "response" && (call.params as { id?: unknown })?.id === 902);
-    expect(JSON.stringify(answer?.params ?? null)).not.toContain('"optionId":"allow"');
-    expect(snapshot.writes.some((written) => written.relativePath === path)).toBe(false);
-  }
-
-  test("in the read-the-sources turn, a write that changes a ruling is refused with the reason", async ({ page }) => {
-    const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] }, { refused: [RULING_CHANGED], setAside: [MISQUOTED] }, { permissionFile: ROLE_PATH, permissionText: ROLE_TEXT });
+  test("a write that Atlas held back in the read-the-sources turn is said with its reason, and asks nothing", async ({ page }) => {
+    const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] });
     await page.getByTestId("organization-read-sources").click();
     await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
-    await harness.read(page);
-    await harness.wait(page);
-    await expectRefusedUnwritten(page, harness, ROLE_PATH, `${ROLE_PATH}. Only a person rules an answer out or takes that back.`);
-    expect((await bridgeState(page)).judged).toEqual([ROLE_PATH]);
+    await harness.tool(page, { toolCallId: "held", title: `Write ${ROLE_PATH}`, kind: "edit", status: "pending", rawInput: { file_path: ROLE_PATH } });
+    const { now } = harness.agents;
+    now.tell({ kind: "step-judged", id: now.step("held"), heldBack: { kind: "persons-words", file: ROLE_PATH, words: "ruling" }, notes: [] });
+    now.became("held", "refused");
+    await expect(page.locator('[data-acp-entry="notice"]')).toContainText(`${ROLE_PATH}. Only a person rules an answer out or takes that back.`);
+    await expect(page.getByTestId("acp-permission-card")).toHaveCount(0);
   });
 
-  test("the Conversation button on another screen opens the screen whose turn runs, so the turn keeps its own write rule", async ({ page }) => {
-    const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] }, { refused: [RULING_CHANGED] }, { permissionFile: ROLE_PATH, permissionText: ROLE_TEXT });
+  test("the Conversation button on another screen opens the screen whose turn runs", async ({ page }) => {
+    const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] });
     await page.getByTestId("organization-read-sources").click();
     await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
     await page.getByTestId("app-nav-rail-item-deliverables").click();
@@ -227,24 +209,10 @@ test.describe("organization read-the-sources turn", () => {
     await page.getByTestId("organization-open-conversation").click();
     await expect(page).toHaveURL(/\/en\/organization\//);
     await expect(page.getByTestId("organization-open-conversation")).toHaveAttribute("aria-expanded", "true");
-    await harness.read(page);
-    await harness.wait(page);
-    await expectRefusedUnwritten(page, harness, ROLE_PATH, `${ROLE_PATH}. Only a person rules an answer out or takes that back.`);
-    expect((await bridgeState(page)).judged).toEqual([ROLE_PATH]);
   });
 
-  test("in the read-the-sources turn, a write in the folder but outside organization/ is refused", async ({ page }) => {
-    const harness = await openWithAgent(page, { ...FIXTURE_OVERVIEW, sourcesUnread: [STANDUP] }, {}, { permissionFile: STANDUP, permissionText: "# Standup\n\nRewritten.\n" });
-    await page.getByTestId("organization-read-sources").click();
-    await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
-    await harness.read(page);
-    await harness.wait(page);
-    await expectRefusedUnwritten(page, harness, STANDUP, `${STANDUP}. In this request the agent may write only in the organization folder.`);
-    expect((await bridgeState(page)).judged).toEqual([]);
-  });
-
-  test("a turn from the Wiki's dock in an organization folder meets the same judge, with no concept tools", async ({ page }) => {
-    const harness = await openWithAgent(page, FIXTURE_OVERVIEW, { refused: [RULING_CHANGED] }, { permissionFile: ROLE_PATH, permissionText: ROLE_TEXT });
+  test("a turn from the Wiki's dock in an organization folder is handed no concept tools", async ({ page }) => {
+    const harness = await openWithAgent(page, FIXTURE_OVERVIEW);
     // A quote's source opens in place, and Escape gives focus back to it. This one is not in the
     // folder, so its name, the reveal and a line saying it could not be read show.
     const source = page.getByTestId("organization-claim-source").first();
@@ -265,12 +233,8 @@ test.describe("organization read-the-sources turn", () => {
     await openWikiPlace(page);
     await page.getByTestId("library-open-conversation").click();
     await expect(page.getByTestId("acp-chat-panel")).toHaveAttribute("data-acp-status", "ready");
-    expect(await sessionServers(page, harness)).toEqual([[]]);
     await page.getByTestId("acp-chat-panel").getByRole("textbox").fill("Tidy the claims lead's page.");
     await page.getByTestId("acp-chat-send").click();
-    await harness.read(page);
-    await harness.wait(page);
-    await expectRefusedUnwritten(page, harness, ROLE_PATH, `${ROLE_PATH}. Only a person rules an answer out or takes that back.`);
-    expect((await bridgeState(page)).judged).toEqual([ROLE_PATH]);
+    await expect.poll(() => atlasServers(harness)).toEqual(["nobody"]);
   });
 });

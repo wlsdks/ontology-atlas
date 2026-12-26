@@ -5,7 +5,7 @@ import { FIRST_RUN_STARTER_DISMISSED_KEY } from "../../src/features/first-run-st
 import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from "./desktop-rail-arrival-harness";
 import { fakeOperations, type PageFakes } from "./fake-operations";
 import { answerWorkarounds, documentOfNode, endFixTurn, type FakeFix, fakeWorkarounds, listWorkaroundFixes, nodeOfDocument, serveFakeWorkarounds } from "./fake-workarounds-commands";
-import { openMapOnApp, READY_AGENT } from "./map/open-map-on-app";
+import { openMapOnApp, READY_CLAUDE } from "./map/open-map-on-app";
 import { storefrontSampleFiles } from "./map/storefront-sample-files";
 import { MAP_CHAT_DOOR } from "./map-chat-door";
 
@@ -85,7 +85,7 @@ const drawnCapabilities = (page: Page) =>
 
 /** Opens the map with an agent ready, counts, opens the lens and selects the place a fix takes on. */
 async function openOnPlace(page: Page, verdict: FixVerdict, fixCommands?: FakeFix["fixCommands"], over: Partial<FakeFix> = {}, operations: PageFakes = {}) {
-  await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_AGENT, { replaceFixture: true });
+  await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_CLAUDE, { replaceFixture: true });
   await page.addInitScript((key) => window.sessionStorage.setItem(key, "1"), FIRST_RUN_STARTER_DISMISSED_KEY);
   await serveFakeWorkarounds(page, { ...fixOf(verdict, fixCommands), ...over });
   await fakeOperations(page, operations);
@@ -201,7 +201,7 @@ test("the list says which place is being fixed, and then that its fix is not mer
   await expect(mark).toHaveText("Being fixed");
   // The turn itself starts once the panel has come in; ended before that, it would end nothing.
   await expect(fixChat(page)).toHaveAttribute("data-acp-status", "thinking");
-  endFixTurn(page);
+  await endFixTurn(page);
   await expect(mark).toHaveText("Fixed, not merged yet", { timeout: 20_000 });
   await expect(page.getByTestId("workarounds-row-fix")).toHaveCount(1);
 });
@@ -284,7 +284,7 @@ async function typeWhileItWorks(page: Page, verdict: FixVerdict) {
 for (const verdict of [NOT_COUNTED, { kind: "noCheck" }] satisfies FixVerdict[]) {
   test(`a fix's conversation keeps its place, its answer and the words being typed when its turn ends (${verdict.kind})`, async ({ page }) => {
     const chat = await typeWhileItWorks(page, verdict);
-    endFixTurn(page);
+    await endFixTurn(page);
     await expect(page.getByTestId("workarounds-result-not-counted")).toBeVisible({ timeout: 20_000 });
     await expect(chat).toContainText(ANSWER);
     await expect(chat.getByRole("textbox")).toHaveValue(FOLLOW_UP);
@@ -295,7 +295,7 @@ for (const verdict of [NOT_COUNTED, { kind: "noCheck" }] satisfies FixVerdict[])
 
 test("a fix's conversation that was closed opens again from its result, with its answer and its half sentence", async ({ page }) => {
   const chat = await typeWhileItWorks(page, NOT_COUNTED);
-  endFixTurn(page);
+  await endFixTurn(page);
   await expect(page.getByTestId("workarounds-result-not-counted")).toBeVisible({ timeout: 20_000 });
   await page.getByTestId("analysis-workbench-close").click();
   await expect(chat).toBeHidden();
@@ -307,7 +307,7 @@ test("a fix's conversation that was closed opens again from its result, with its
   // Sent, it is work on the fix again, and its end is checked again.
   await chat.getByTestId("acp-chat-send").click();
   await expect(page.getByTestId("workarounds-run-working")).toBeVisible();
-  endFixTurn(page);
+  await endFixTurn(page);
   await expect(page.getByTestId("workarounds-result-not-counted")).toBeVisible({ timeout: 20_000 });
   await expect(chat).toContainText(FOLLOW_UP);
   expect((await fakeWorkarounds(page)).prompts.map(({ cwd }) => cwd)).toEqual([WORKTREE, BASE, WORKTREE, BASE]);

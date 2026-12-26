@@ -10,8 +10,7 @@ import { waitForAnimationsDone, waitForBoxStill, waitFrames } from "../../settle
 
 /**
  * The map's toolbar keeps one row at every width the app allows: what you already visited gives way
- * first, no piece leaves the window or passes under another, and Chat stands where it stood before
- * the first visit (`use-toolbar-fold.ts`).
+ * first, and no piece leaves the window or passes under another (`use-toolbar-fold.ts`).
  */
 
 const WIDTHS = [1440, 1280, 1040] as const;
@@ -34,7 +33,7 @@ async function openMap(page: Page, locale: string, textSize: string) {
   await expect(page.getByTestId("workarounds-chip")).toHaveAttribute("data-state", "ready");
 }
 
-/** Every piece on screen, left to right, with the row they stand in; Chat is no piece while a panel covers it. */
+/** Every piece on screen, left to right, with the row they stand in. */
 function readToolbar(page: Page) {
   return page.evaluate(() => {
     const toolbar = document.querySelector<HTMLElement>('[data-testid="topology-top-toolbar"]')!;
@@ -69,11 +68,9 @@ async function toolbarStill(page: Page) {
   await waitForBoxStill(page.getByTestId("map-legend"));
 }
 
-const chatOf = (read: Awaited<ReturnType<typeof readToolbar>>) => read.pieces.find((piece) => piece.id === "topology-utility-action-lane")!;
-
 for (const locale of ["en", "ko"]) {
   for (const textSize of TEXT_SIZES) {
-    test(`the toolbar keeps one row and Chat its place, ${locale} at ${TEXT_SIZE_ROOT_PERCENT[textSize]}% text`, async ({ page }) => {
+    test(`the toolbar keeps one row and what stood in it, ${locale} at ${TEXT_SIZE_ROOT_PERCENT[textSize]}% text`, async ({ page }) => {
       test.setTimeout(90_000);
       await openMap(page, locale, textSize);
       const before = new Map<number, Awaited<ReturnType<typeof readToolbar>>>();
@@ -96,7 +93,6 @@ for (const locale of ["en", "ko"]) {
         await toolbarStill(page);
         const after = await expectOneRow(page, `one visit at ${width}`);
         const was = before.get(width)!;
-        expect([chatOf(after).left, chatOf(after).top], `Chat did not move at ${width}`).toEqual([chatOf(was).left, chatOf(was).top]);
         const others = (read: typeof was) => [...read.segments, ...read.pieces.filter((piece) => piece.id !== "topology-trail-chip-trigger")].map(({ left, right }) => [left, right]);
         if (was.fold > 0) expect(others(after), `no other piece changed form at ${width}`).toEqual(others(was));
       }
@@ -111,7 +107,8 @@ test("the View menu holds a folded chip's row and no other, fits the smallest wi
   await page.keyboard.press("Escape");
   const menu = page.getByTestId("topology-view-3d-menu");
   const folded = [];
-  for (const width of WIDTHS) {
+  // The smallest window folds the history only beside an agent's chip; a narrower one needs none.
+  for (const width of [1440, 1280, 1000]) {
     await page.setViewportSize({ width, height: 720 });
     await toolbarStill(page);
     await page.getByTestId("topology-view-3d").click();

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import type {
   FixRecord,
@@ -106,7 +106,10 @@ export async function listWorkaroundFixes(page: Page, fixes: FixRecord[]): Promi
 }
 
 /** Ends the held turn of the fixing conversation with its answer. */
-export const endFixTurn = (page: Page) => fixTalks(page).find((talk) => talk.isWorking)!.answers(FIXED);
+export async function endFixTurn(page: Page): Promise<void> {
+  await expect.poll(() => fixTalks(page).some((talk) => talk.isWorking), { message: "the fix is asked for" }).toBe(true);
+  fixTalks(page).find((talk) => talk.isWorking)!.answers(FIXED);
+}
 
 export const fakeWorkarounds = async (page: Page) => ({
   ...await page.evaluate(() => {
