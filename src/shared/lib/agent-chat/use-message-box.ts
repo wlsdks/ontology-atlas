@@ -42,7 +42,8 @@ export function useMessageBox({ draftStore, prefillRequest, split, shownAt = '' 
   if (shownAt === null) now = state.shownAt === null ? state : { ...state, shownAt };
   else if (state.shownAt !== shownAt) now = read();
   else if (state.draftStore !== draftStore) {
-    const holdsTheSame = !draftStore || ownWords(draftStore.read().box) === ownWords(state.box);
+    // A prepared request ends with the store it was written under, whatever words stand beside it.
+    const holdsTheSame = !draftStore || (state.box.request === null && ownWords(draftStore.read().box) === ownWords(state.box));
     now = holdsTheSame ? { ...state, draftStore } : read();
   }
   if (shownAt !== null && prefillRequest?.text && prefillRequest.nonce !== now.prefillNonce) {

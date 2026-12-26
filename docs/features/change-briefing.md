@@ -105,6 +105,8 @@ date. A line then says of how many concepts it cannot be told whether their code
 that `git fetch --unshallow` brings the rest. The page never says there that nothing changed, the tab shows no 0, and
 the questions that can be told are still asked.
 
+- On a page under 840px (the agent panel beside it) all of it is one column with the answers at its foot, and
+  the kinds of question stand in the settings beside them.
 - On the left: the question, what the document says above its first section without its cites and marks, its
   area, **Open document** and **Show on map**, then one sentence that counts how many of the lines it cites
   changed, with the commits that did it, three and then the rest; for a file that is gone, the commit that

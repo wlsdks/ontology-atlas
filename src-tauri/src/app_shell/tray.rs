@@ -1,42 +1,48 @@
 //! The item in the menu bar: a compass whose drawing says whether a session waits for the person, and a
-//! menu that names each. `lines` holds what stands there and `words` its words; here it is drawn.
+//! panel under it that names each. `rows` holds what stands there; here the item is drawn and pressed.
 
 mod clock;
-mod lines;
 mod one_line;
+mod panel;
+mod rows;
 mod words;
 
-use std::path::Path;
+use std::cell::RefCell;
+use std::rc::Rc;
 
+use objc2::rc::Retained;
 use objc2_app_kit::NSAccessibility as _;
-use objc2_foundation::{MainThreadMarker, NSLocale, NSRunLoop, NSString};
-use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::tray::{TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Runtime, Wry};
+use objc2_foundation::{MainThreadMarker, NSLocale, NSString};
+use tauri::tray::{MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Runtime};
 use tower_watch::Standing;
 
-use self::lines::{Item, Line, Picture, Press};
+use self::panel::{Ask, Host};
+use self::rows::{Item, Picture, Shown};
 use self::words::Language;
 use super::closed_window::Kept;
-use super::deep_link::{OwnPage, keep_own_page};
+use super::control_tower;
+use super::deep_link::{keep_session, keep_session_setting};
 use super::quit::ask_to_quit;
 use super::quit_when_done;
+use super::system_calls::macos::panel::{PressTarget, when_pressed};
 use super::window::show_main_window;
 use crate::{APP_LOCALES, DEFAULT_APP_LOCALE};
 
 const NATIVE_TRAY_ID: &str = "ontology-atlas-tray";
-const NATIVE_TRAY_OPEN_ID: &str = "ontology-atlas-tray-open";
-const NATIVE_TRAY_NEEDS_YOU_ID: &str = "ontology-atlas-tray-needs-you";
-const NATIVE_TRAY_WORK_ID: &str = "ontology-atlas-tray-work";
-const NATIVE_TRAY_SESSION_STATUS_ID: &str = "ontology-atlas-tray-session-status";
-const NATIVE_TRAY_QUIT_ID: &str = "ontology-atlas-tray-quit";
-const NATIVE_TRAY_STAY_ID: &str = "ontology-atlas-tray-stay";
 
-/// The item and its whole menu as they are to look.
+/// The item as it is to look, and what its panel holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Appearance {
     item: Item,
-    lines: Vec<Line>,
+    shown: Shown,
+}
+
+thread_local! {
+    /// What the item says now, for the panel that a press opens. On the main thread.
+    static DRAWN: RefCell<Option<Appearance>> = const { RefCell::new(None) };
+    static PRESS_WITHOUT_POINTER: RefCell<Option<Retained<PressTarget>>> =
+        const { RefCell::new(None) };
 }
 
 fn locale_for_language_tag<'a>(tag: &str, locales: &[&'a str]) -> Option<&'a str> {
@@ -65,14 +71,15 @@ fn preferred_languages() -> Vec<String> {
         .collect()
 }
 
-/// `open` is the folder the window holds; `leaves`: Atlas ends once no agent works.
-pub(crate) fn appearance(standing: &Standing, open: Option<&Path>, leaves: bool) -> Appearance {
-    let locale = native_tray_locale(&preferred_languages(), &APP_LOCALES);
-    let language = Language::of(locale);
-    let clock = clock::Clock::now();
+fn language() -> Language {
+    Language::of(native_tray_locale(&preferred_languages(), &APP_LOCALES))
+}
+
+/// `leaves`: Atlas ends once no agent works.
+pub(crate) fn appearance(standing: &Standing, leaves: bool) -> Appearance {
     Appearance {
-        item: lines::item(standing, language),
-        lines: lines::lines(standing, open, leaves, language, &|at| clock.write(at)),
+        item: rows::item(standing, language()),
+        shown: rows::shown(standing, leaves),
     }
 }
 
@@ -84,57 +91,107 @@ pub(crate) struct Notice {
 }
 
 pub(super) fn notice(standing: &Standing, project: &str) -> Option<Notice> {
-    let locale = native_tray_locale(&preferred_languages(), &APP_LOCALES);
-    let clock = clock::Clock::now();
-    lines::notice(standing, project, Language::of(locale), &|at| {
-        clock.write(at)
-    })
+    let language = language();
+    let clock = clock::Clock::now(language);
+    rows::notice(standing, project, language, &|at| clock.write(at))
 }
 
-/// Puts the item there, with its two lasting lines until something is known. It keeps nothing alive
-/// after quit, and gives the page no permission for the menu bar.
+/// Puts the item there. It keeps nothing alive after quit, and gives the page no permission for the
+/// menu bar.
 pub(crate) fn install_native_tray(app: &mut tauri::App) -> tauri::Result<()> {
-    let nothing_yet = appearance(&Standing::before_any_look(), None, false);
-    TrayIconBuilder::with_id(NATIVE_TRAY_ID)
+    let nothing_yet = appearance(&Standing::before_any_look(), false);
+    let tray = TrayIconBuilder::with_id(NATIVE_TRAY_ID)
         .icon_templated(picture(nothing_yet.item.picture))
         .tooltip(&nothing_yet.item.spoken)
-        .menu(&menu(app.handle(), &nothing_yet.lines)?)
-        .show_menu_on_left_click(true)
-        .on_menu_event(|app, event| pressed(app, event.id().0.as_str()))
+        .on_tray_icon_event(|tray, event| match event {
+            TrayIconEvent::Click {
+                button_state: MouseButtonState::Down,
+                ..
+            } => toggles(tray.app_handle()),
+            // Letting go of the button dims the item, also while its panel stands open.
+            TrayIconEvent::Click { .. } => is_lit(tray, panel::is_open()),
+            _ => {}
+        })
         .build(app)?;
+    let presses = app.handle().clone();
+    tray.with_inner_tray_icon(move |tray| {
+        let mtm = MainThreadMarker::new()?;
+        let button = tray.ns_status_item()?.button(mtm)?;
+        let target = when_pressed(mtm, &button, move || toggles(&presses));
+        PRESS_WITHOUT_POINTER.set(Some(target));
+        Some(())
+    })?;
+    DRAWN.set(Some(nothing_yet));
     Ok(())
 }
 
-/// Answers a line of the menu, and no other id: every menu of the app reports here.
-fn pressed(app: &AppHandle, id: &str) {
-    match id {
-        NATIVE_TRAY_OPEN_ID => show_main_window(app),
-        NATIVE_TRAY_NEEDS_YOU_ID => show_page(app, OwnPage::NeedsYou),
-        NATIVE_TRAY_WORK_ID => show_page(app, OwnPage::Work),
-        NATIVE_TRAY_SESSION_STATUS_ID => show_page(app, OwnPage::SessionStatus),
-        NATIVE_TRAY_QUIT_ID => ask_to_quit(app),
-        NATIVE_TRAY_STAY_ID => quit_when_done::is_taken_back(app),
-        _ => {}
+fn is_lit(tray: &TrayIcon, is_lit: bool) {
+    let lights = tray.with_inner_tray_icon(move |tray| {
+        let button = tray.ns_status_item()?.button(MainThreadMarker::new()?)?;
+        button.highlight(is_lit);
+        Some(())
+    });
+    if let Err(error) = lights {
+        log::warn!("menu bar: the item could not be lit: {error}");
     }
 }
 
-/// Has `tell` called when the pointer comes to the item, so before a click can open its menu.
-pub(super) fn when_pointed_at(app: &AppHandle, tell: impl Fn() + Send + Sync + 'static) {
-    let Some(tray) = app.tray_by_id(NATIVE_TRAY_ID) else {
+/// Opens the panel under the item, or closes the one that stands there.
+pub(crate) fn toggles(app: &AppHandle) {
+    if panel::is_open() {
+        panel::closes();
+        return;
+    }
+    let (Some(mtm), Some(tray)) = (MainThreadMarker::new(), app.tray_by_id(NATIVE_TRAY_ID)) else {
         return;
     };
-    tray.on_tray_icon_event(move |_, event| {
-        if matches!(event, TrayIconEvent::Enter { .. }) {
-            tell();
-        }
+    let place = tray.with_inner_tray_icon(|tray| {
+        let button = tray.ns_status_item()?.button(MainThreadMarker::new()?)?;
+        Some(button.window()?.frame())
     });
+    let Ok(Some(item)) = place else {
+        log::warn!("menu bar: the item stands nowhere, so its panel has no place");
+        return;
+    };
+    let Some(now) = DRAWN.with_borrow(Clone::clone) else {
+        return;
+    };
+    is_lit(&tray, true);
+    let answers = app.clone();
+    let host = Host {
+        item,
+        spoken: now.item.spoken,
+        asks: Rc::new(move |ask| answers_to(&answers, ask)),
+        closed: Box::new(move || is_lit(&tray, false)),
+    };
+    panel::opens(mtm, now.shown, language(), host);
+}
+
+fn answers_to(app: &AppHandle, ask: Ask) {
+    match ask {
+        Ask::Session(lives) => {
+            show_main_window(app);
+            if let Err(error) = keep_session(app, &lives) {
+                log::warn!("menu bar: the session was not opened: {error}");
+            }
+        }
+        Ask::ReadAgain => control_tower::looks_now(app),
+        Ask::Window => show_main_window(app),
+        Ask::SessionStatus => {
+            show_main_window(app);
+            if let Err(error) = keep_session_setting(app) {
+                log::warn!("menu bar: the page was not told, and looks when it next asks: {error}");
+            }
+        }
+        Ask::Stay => quit_when_done::is_taken_back(app),
+        Ask::Quit => ask_to_quit(app),
+    }
 }
 
 /// Says under the item, once, that Atlas stays. On the main thread.
 /// `true` when it stands there, and when there was nothing to say.
 pub(super) fn says_what_stays(app: &AppHandle, is_first: bool, kept: Kept) -> bool {
-    let locale = native_tray_locale(&preferred_languages(), &APP_LOCALES);
-    let Some(text) = words::at_closing(is_first, kept, Language::of(locale)) else {
+    let Some(text) = words::at_closing(is_first, kept, language()) else {
         return true;
     };
     let stands = if is_first {
@@ -160,8 +217,7 @@ pub(super) fn says_when_it_ends(app: &AppHandle) {
 }
 
 fn says<R: Runtime>(app: &AppHandle<R>, phrase: words::Phrase<'_>) {
-    let locale = native_tray_locale(&preferred_languages(), &APP_LOCALES);
-    let text = phrase.say(Language::of(locale));
+    let text = phrase.say(language());
     let Some(tray) = app.tray_by_id(NATIVE_TRAY_ID) else {
         return;
     };
@@ -174,22 +230,15 @@ fn says<R: Runtime>(app: &AppHandle<R>, phrase: words::Phrase<'_>) {
     }
 }
 
-/// Draws it, on the main thread. `false` while its menu stands open: one that is replaced closes under
-/// the pointer, so nothing is drawn before the person closed it.
-pub(super) fn show(app: &AppHandle, now: &Appearance, before: Option<&Appearance>) -> bool {
-    if a_menu_stands_open() {
-        return false;
-    }
-    if let Err(error) = draw(app, now, before) {
+/// Draws it, on the main thread.
+pub(super) fn show(app: &AppHandle, now: &Appearance) {
+    let before = DRAWN.replace(Some(now.clone()));
+    if let Err(error) = draw(app, now, before.as_ref()) {
         log::warn!("menu bar: what is known could not be shown: {error}");
     }
-    true
-}
-
-/// While a menu is open the main thread runs in this mode, whichever menu of the app it is.
-fn a_menu_stands_open() -> bool {
-    let mode = NSRunLoop::currentRunLoop().currentMode();
-    mode.is_some_and(|mode| mode.to_string() == "NSEventTrackingRunLoopMode")
+    if before.is_none_or(|before| before.shown != now.shown) {
+        panel::follows(now.shown.clone());
+    }
 }
 
 fn draw(app: &AppHandle, now: &Appearance, before: Option<&Appearance>) -> tauri::Result<()> {
@@ -211,9 +260,6 @@ fn draw(app: &AppHandle, now: &Appearance, before: Option<&Appearance>) -> tauri
             Some(())
         })?;
     }
-    if before.is_none_or(|before| before.lines != now.lines) {
-        tray.set_menu(Some(menu(app, &now.lines)?))?;
-    }
     Ok(())
 }
 
@@ -225,49 +271,6 @@ fn picture(picture: Picture) -> tauri::image::Image<'static> {
         Picture::Working => tauri::include_image!("icons/menu-bar/working.png"),
         Picture::Quiet => tauri::include_image!("icons/menu-bar/quiet.png"),
         Picture::NothingKnown => tauri::include_image!("icons/menu-bar/nothing-known.png"),
-    }
-}
-
-fn menu(app: &AppHandle, lines: &[Line]) -> tauri::Result<Menu<Wry>> {
-    let menu = Menu::new(app)?;
-    for line in lines {
-        menu.append(drawn(app, line)?.as_ref())?;
-    }
-    Ok(menu)
-}
-
-fn drawn(app: &AppHandle, line: &Line) -> tauri::Result<Box<dyn IsMenuItem<Wry>>> {
-    // The library takes a single `&` for the mark of a shortcut key.
-    let plain = |text: &str| text.replace('&', "&&");
-    Ok(match line {
-        Line::Press(text, press) => {
-            let id = match press {
-                Press::Window => NATIVE_TRAY_OPEN_ID,
-                Press::NeedsYou => NATIVE_TRAY_NEEDS_YOU_ID,
-                Press::Work => NATIVE_TRAY_WORK_ID,
-                Press::SessionStatus => NATIVE_TRAY_SESSION_STATUS_ID,
-                Press::Quit => NATIVE_TRAY_QUIT_ID,
-                Press::Stay => NATIVE_TRAY_STAY_ID,
-            };
-            Box::new(MenuItem::with_id(app, id, plain(text), true, None::<&str>)?)
-        }
-        Line::Aside(text) => Box::new(MenuItem::new(app, plain(text), false, None::<&str>)?),
-        Line::More(text, under) => {
-            let submenu = Submenu::new(app, plain(text), true)?;
-            for line in under {
-                submenu.append(drawn(app, line)?.as_ref())?;
-            }
-            Box::new(submenu)
-        }
-        Line::Separator => Box::new(PredefinedMenuItem::separator(app)?),
-    })
-}
-
-/// Brings the window forward and has the page go there by its own router.
-fn show_page(app: &AppHandle, page: OwnPage) {
-    show_main_window(app);
-    if let Err(error) = keep_own_page(app, page) {
-        log::warn!("menu bar: the page was not told, and finds the address when it asks: {error}");
     }
 }
 

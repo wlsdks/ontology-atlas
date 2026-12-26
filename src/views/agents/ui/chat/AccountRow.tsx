@@ -24,13 +24,13 @@ const BAR_FILL: Record<LimitLevel, string> = {
 function Gauge({ limit, words, asOf }: { limit: UsedLimit; words: LimitWords; asOf: string | null }) {
   return (
     <div data-testid="agents-account-limit" data-limit-window={limit.window} data-level={limit.level} className="grid min-w-0 gap-2">
-      <div className="flex min-w-0 items-baseline justify-between gap-3">
+      <div className="flex min-w-0 items-baseline justify-between gap-3 @max-fold/page:flex-wrap">
         <span className={cn('text-hero leading-hero font-[var(--font-weight-signature)]', asOf ? 'text-[color:var(--color-text-tertiary)]' : FIGURE_INK[limit.level])}>
           <span className="sr-only">{words.name} </span>
           {limit.percent}
           <span className="ml-px text-body-lg leading-body-lg">%</span>
         </span>
-        <span title={asOf ? words.resets : undefined} className="truncate text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{asOf ?? words.resets}</span>
+        <span title={asOf ? words.resets : undefined} className="truncate text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)] @max-fold/page:whitespace-normal">{asOf ?? words.resets}</span>
       </div>
       <span aria-hidden className="block h-2 overflow-hidden rounded-micro bg-[color:var(--color-overlay-3)]">
         <span

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
-import type { useAcpRuntimeController } from "../../model/agent/use-acp-runtime-controller";
+import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
 import type { useFirstMapRun } from "../../model/agent/use-first-map-run";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
@@ -52,10 +52,10 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
   vault: ReturnType<typeof useTopologyVaultReadModel>["vault"];
   placeRoot: string | null;
   firstMapRun: ReturnType<typeof useFirstMapRun>["run"];
-  agentOpeningRequest: ReturnType<typeof useAcpRuntimeController>["agentOpeningRequest"];
-  acpRuntime: ReturnType<typeof useAcpRuntimeController>["acpRuntime"];
+  agentOpeningRequest: TalkRuntimes["agentOpeningRequest"];
+  acpRuntime: TalkRuntimes["acpRuntime"];
   acpRuntimesPending: boolean;
-  orchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent" | "agentDockOpen" | "directProvider">;
+  orchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent" | "agentDockOpen" | "hasEntered" | "directProvider">;
   /** Any turn of the Map's conversation: a first map asked for meanwhile waits for it. */
   inAppTurnRunning: boolean;
   onCreateByHand: () => void;
@@ -70,7 +70,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
   const holds: MapStartHolds = isCode ? { kind: "code" } : documents > 0 ? { kind: "notes", count: documents } : { kind: "nothing" };
   const folders = useOutline(holds.kind === "nothing" ? null : source, isCode ? "source" : "notes");
   const organizationOffer = useOrganizationOffer(isCode ? null : contents?.shape ?? null, placeRoot);
-  const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent, agentDockOpen, directProvider } = orchestration;
+  const { analyzePrompt, agentChatUsesRuntime, sendAnalyzeToAgent, openVaultAgent, agentDockOpen, hasEntered, directProvider } = orchestration;
 
   // An API key or a local model answers in the dock instead of the card that sets Claude up.
   const dockShowsSetup = directProvider === null;
@@ -104,7 +104,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
           ? { kind: "ended", stopped: run.ended === "stopped" }
           : agent !== null
             ? { kind: "ready", agent, provider }
-            : acpRuntimesPending ? { kind: "checking" } : agentDockOpen && dockShowsSetup ? { kind: "setting-up" } : underWay ? { kind: "under-way", what: underWay } : { kind: "no-agent" };
+            : acpRuntimesPending ? { kind: "checking" } : agentDockOpen && hasEntered && dockShowsSetup ? { kind: "setting-up" } : underWay ? { kind: "under-way", what: underWay } : { kind: "no-agent" };
 
   // The picture arrives once, whole; the words above it never wait for a disk.
   return (

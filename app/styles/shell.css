@@ -106,7 +106,7 @@ body *::-webkit-scrollbar {
   overflow-wrap: break-word;
 }
 
-/* The inspector stands inward by the panel's width while the talk panel is open; `use-dock-move.ts` slides it there. */
+/* The inspector stands inward by the panel's width while the talk panel is open; `views/home/model/moru/follow-panel.ts` slides it there. */
 [data-agent-panel-open='true'] [data-fixed-surface-role='selected-node-inspector'] {
   right: calc(var(--topology-node-popover-right-inset) + var(--agent-panel-width));
 }

@@ -26,23 +26,37 @@ export function useIsHeldBack(prefix: string | null): boolean {
   );
 }
 
-export function KeptPanelSeat({ keepKey, props }: { keepKey: string; props: AcpChatPanelProps }) {
+export function KeptPanelSeat({ keepKey, props, isBehind = false, isScreenOnShow: givenOnShow }: {
+  keepKey: string;
+  props: AcpChatPanelProps;
+  /** Its seat stays drawn behind another screen, from which no one sees or reaches the panel. */
+  isBehind?: boolean;
+  /** From the screen, for a seat drawn outside it. */
+  isScreenOnShow?: () => boolean;
+}) {
   const seatRef = useRef<HTMLDivElement>(null);
   // Draws the seat again as the folder is held or let go, so `update` lets go of what ended there meanwhile.
   useFolderHolders(keepKey, props.vaultRoot);
   useSyncExternalStore(keptPanels.subscribe, () => keptPanels.isBusy(keepKey), () => false);
-  const isScreenOnShow = useIsScreenOnShow();
+  const ownOnShow = useIsScreenOnShow();
+  const isScreenOnShow = givenOnShow ?? ownOnShow;
   const latest = useRef({ props, isScreenOnShow });
   useLayoutEffect(() => {
     latest.current = { props, isScreenOnShow };
   });
   useLayoutEffect(() => {
-    // Asked through the ref: seating again moves the panel's node, which sets its scroll back to the top.
-    seatRef.current?.appendChild(keptPanels.seat(keepKey, latest.current.props, () => latest.current.isScreenOnShow()));
-    return () => keptPanels.leave(keepKey);
-  }, [keepKey]);
+    if (isBehind) {
+      keptPanels.standBehind(keepKey);
+      return;
+    }
+    // Asked through the ref, and left where it already is: moving the panel's node sets its scroll back to the top.
+    const node = keptPanels.seat(keepKey, latest.current.props, () => latest.current.isScreenOnShow());
+    if (node.parentElement !== seatRef.current) seatRef.current?.appendChild(node);
+  }, [isBehind, keepKey]);
+  useLayoutEffect(() => () => keptPanels.leave(keepKey), [keepKey]);
   useLayoutEffect(() => {
-    keptPanels.update(keepKey, props);
+    // Behind, it takes nothing new, or it would end the conversation of the screen in front.
+    if (!isBehind) keptPanels.update(keepKey, props);
   });
   return <div ref={seatRef} className="contents" data-kept-agent-seat={keepKey} />;
 }

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
+import { MAP_CHAT_DOOR } from '../map-chat-door';
 
 /** The Map before its first concept: what it says of the folder, and what it shows of the agent's work. */
 
@@ -62,9 +63,45 @@ test('a code folder shows its own folders, and the agent\'s reading and its stop
   await expect(page.getByTestId('map-start-build')).toBeEnabled();
 });
 
+test('a talk whose code does not come says so, and one press later the first request is on its way', async ({ page }) => {
+  const TALK_CODE = /\/TalkPiece[^/]*\.(?:tsx|js)/;
+  await page.route(TALK_CODE, (route) => route.abort());
+  const harness = await openCodeAsItIs(page);
+  const prompts = async () => (await harness.snapshot(page)).calls.filter(({ method }) => method === 'session/prompt').length;
+  await page.getByTestId('map-start-build').click();
+  await expect(page.getByText('This panel could not be opened.')).toBeVisible();
+  expect(await prompts()).toBe(0);
+  await page.unroute(TALK_CODE);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByTestId('acp-chat-panel')).toBeVisible();
+  await expect(page.getByTestId('acp-chat-panel').locator('[data-acp-entry="user"]')).toHaveCount(1);
+  await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'drawing');
+  expect(await prompts()).toBe(1);
+});
+
+test('a first map asked for before the talk\'s code is there is given back when the map is left, and not sent on the way back', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/TalkPiece[^/]*\.(?:tsx|js)/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const harness = await openCodeAsItIs(page);
+  await expect(page.getByTestId('topology-vault-agent-toggle'), 'a door to the talk while Moru cannot be drawn').toBeVisible();
+  await page.getByTestId('map-start-build').click();
+  await page.getByTestId('app-nav-rail-item-library').click();
+  await expect(page).toHaveURL(/\/library\//);
+  await expect(page.getByText('Read the code and build the first map')).toBeVisible();
+  release();
+  await page.getByTestId('app-nav-rail-item-map').click();
+  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  expect((await harness.snapshot(page)).calls.filter(({ method }) => method === 'session/prompt')).toEqual([]);
+  await expect(page.getByTestId('map-start')).toHaveAttribute('data-stage', 'ready');
+});
+
 test('a question asked on an empty map is not called a first map', async ({ page }) => {
   await openCodeAsItIs(page);
-  await page.getByRole('button', { name: 'Chat', exact: true }).click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   const box = page.getByTestId('acp-chat-panel').getByRole('textbox');
   await box.fill('What is in this folder?');
   await box.press('Enter');

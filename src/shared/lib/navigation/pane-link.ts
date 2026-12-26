@@ -2,7 +2,7 @@ import { createContext } from 'react';
 
 import { isMapCanvasRoute, keepsRoute } from './nav-destination';
 
-const PANE_SELECTOR = '[data-app-shell-pane]';
+const PANE_SELECTOR = '[data-app-shell-pane], [data-app-talk]';
 
 export interface PaneLinkPress {
   defaultPrevented: boolean;

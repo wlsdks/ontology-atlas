@@ -44,6 +44,7 @@ const ATLAS_BOUND: ReadonlyArray<readonly [file: string, why: string]> = [
   ["agent-dock/sign-in-ways.tsx", "the ways Claude's own sign-in takes, worded once for the setup and the check"],
   ["agent-dock/connect-in-agents.tsx", "the way to the one row that signs an agent in, worded once for every screen that needs it"],
   ["settings/setting-change.tsx", "the settings sheet's changed mark and reset, for its panes and every feature's rows"],
+  ["layout/page-list-button.tsx", "what each page's list holds and how it comes back, worded once for every page that folds"],
   ["settings/on-off-settings-row.tsx", "the settings sheet's switch, in the words of its On and Off"],
 ];
 

@@ -38,7 +38,7 @@ export function FileHeading({ file, words, tick, onRenew, press, children }: {
   const saysItBelow = isRefused || file.isSecret;
   return (
     <div className="sticky top-0 z-1 bg-[color:var(--color-panel)]">
-      <div className="flex h-14 items-center gap-3 pr-(--git-edge) pl-6">
+      <div className="flex h-14 items-center gap-3 pr-(--git-edge) pl-6 @max-fold/page:pl-(--git-edge)">
         {tick ? (
           <Checkbox
             aria-label={t("files.tick", { name: file.path })}

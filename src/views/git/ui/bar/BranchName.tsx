@@ -1,11 +1,14 @@
 import { useLayoutEffect, useRef } from "react";
 import { useTranslations } from "use-intl";
 
+import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { Tooltip } from "@/shared/ui/hints/tooltip";
 
 /** Characters of a long branch name's end that never give way, as the file list keeps them. */
 const NAME_END = 14;
+/** The same on a page that keeps the name on the bar's row, where nothing but this end may be left. */
+const NAME_END_FOLDED = 10;
 
 /** The bar's space between the title and what stands on its line: the crumbs' gap and the meta's margin. */
 const TITLE_GAP_PX = 12;
@@ -15,8 +18,8 @@ const LEAST_SHOWN_PX = 160;
 const LEAST_BESIDE_AN_AGENT_PX = 112;
 
 /** The end of a name that a cut in its middle keeps; a short name is one piece. */
-function piecesOf(name: string): [string, string] {
-  return name.length > NAME_END * 2 ? [name.slice(0, -NAME_END), name.slice(-NAME_END)] : [name, ""];
+function piecesOf(name: string, end: number): [string, string] {
+  return name.length > end * 2 ? [name.slice(0, -end), name.slice(-end)] : [name, ""];
 }
 
 /** The width of what stands after the name, the space before each part with it. */
@@ -32,7 +35,7 @@ function widthBeside(name: HTMLElement): number {
  * How wide the name may be so that the agent line, the bar's facts and its presses keep their natural
  * widths beside it. `null` before the row is laid out.
  */
-function roomIn(row: HTMLElement, name: HTMLElement): number | null {
+function roomIn(row: HTMLElement, name: HTMLElement, folds: boolean): number | null {
   const actions = row.lastElementChild;
   const title = row.querySelector("[data-page-title]");
   if (row.clientWidth === 0 || !title || !actions || actions.contains(title)) return null;
@@ -41,17 +44,32 @@ function roomIn(row: HTMLElement, name: HTMLElement): number | null {
     0,
   );
   const style = getComputedStyle(row);
-  const from = title.getBoundingClientRect().right - row.getBoundingClientRect().left + TITLE_GAP_PX;
+  // On a folded page the press for the list stands between the title and the name, which never leaves the row.
+  const start = folds ? name.getBoundingClientRect().left : title.getBoundingClientRect().right + TITLE_GAP_PX;
+  const from = start - row.getBoundingClientRect().left;
   const gap = Number.parseFloat(style.columnGap) || 0;
   const edge = Number.parseFloat(style.paddingRight) || 0;
   return row.clientWidth - from - widthBeside(name) - gap - actions.scrollWidth - cut - edge;
 }
 
+/** Of `room`, what the kept end and whole characters of the start fill: a cut inside one would leave a gap. */
+function wholeCharacters(name: HTMLElement, room: number): number {
+  const end = name.querySelector<HTMLElement>("[data-name-end]");
+  const kept = end?.getBoundingClientRect().width ?? 0;
+  const letter = kept / (end?.textContent?.length || 1);
+  return letter > 0 && room > kept ? kept + Math.floor((room - kept) / letter) * letter : room;
+}
+
 /** Cuts the name to its room, or leaves it whole for the bar to give it a line of its own. */
-function fit(name: HTMLElement | null) {
+function fit(name: HTMLElement | null, folds: boolean) {
   const row = name?.closest<HTMLElement>("[data-page-header-row]");
   if (!name || !row) return;
-  const room = roomIn(row, name);
+  const room = roomIn(row, name, folds);
+  if (folds) {
+    const kept = name.querySelector("[data-name-end]")?.getBoundingClientRect().width ?? 0;
+    name.style.maxWidth = room === null ? "" : `${Math.max(Math.ceil(kept), wholeCharacters(name, room))}px`;
+    return;
+  }
   const least = name.nextElementSibling ? LEAST_BESIDE_AN_AGENT_PX : LEAST_SHOWN_PX;
   name.style.maxWidth = room === null || room < least ? "" : `${Math.floor(room)}px`;
 }
@@ -65,23 +83,26 @@ function fit(name: HTMLElement | null) {
 export function BranchName({ status }: { status: GitStatusResult }) {
   const t = useTranslations("atlasGit");
   const ref = useRef<HTMLSpanElement>(null);
+  const folds = usePageFolds();
   const detached = status.detached === true;
   const name = detached ? (status.headShortHash ?? "") : (status.branch ?? "");
 
   // After every render: the agent line beside it comes, goes and changes its words in the same one.
-  useLayoutEffect(() => fit(ref.current));
+  useLayoutEffect(() => fit(ref.current, folds));
   useLayoutEffect(() => {
     const node = ref.current;
     const row = node?.closest<HTMLElement>("[data-page-header-row]");
     if (!node || !row || typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(() => fit(node));
+    const observer = new ResizeObserver(() => fit(node, folds));
     observer.observe(row);
     if (row.lastElementChild) observer.observe(row.lastElementChild);
+    const folder = row.querySelector("[data-folder-seat]");
+    if (folder) observer.observe(folder);
     return () => observer.disconnect();
-  }, [name]);
+  }, [name, folds]);
 
   if (!name) return null;
-  const [start, end] = piecesOf(name);
+  const [start, end] = piecesOf(name, folds ? NAME_END_FOLDED : NAME_END);
   return (
     <Tooltip
       side="bottom"
@@ -98,12 +119,12 @@ export function BranchName({ status }: { status: GitStatusResult }) {
       <span
         ref={ref}
         data-testid="git-branch"
-        className="inline-flex min-w-0 items-baseline gap-2 text-[color:var(--color-text-tertiary)]"
+        className="inline-flex min-w-0 items-baseline gap-2 @max-fold/page:overflow-hidden text-[color:var(--color-text-tertiary)]"
       >
         {end ? <span className="sr-only">{name}</span> : null}
         <span aria-hidden={end ? true : undefined} className={detached ? "font-mono text-label leading-label text-[color:var(--color-text-primary)]" : "flex min-w-0 font-mono text-label leading-label"}>
-          <span className="min-w-0 truncate">{start}</span>
-          {end ? <span className="flex-none whitespace-pre">{end}</span> : null}
+          <span data-gives-way="" className="min-w-0 truncate">{start}</span>
+          {end ? <span data-name-end="" className="flex-none whitespace-pre">{end}</span> : null}
         </span>
         {detached ? <span className="flex-none text-body leading-body">{t("bar.noBranch")}</span> : null}
       </span>

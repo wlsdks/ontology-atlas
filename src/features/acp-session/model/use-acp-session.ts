@@ -1291,6 +1291,13 @@ export function useAcpSession({
   }, [leftRunning]);
   const wasToldRunning = useCallback(() => agentRef.current.wasTold, []);
   const { stays, look } = useIdleStop({ isIdle: idleWhilePutAway, leftAtRest, whatRuns, wasTold: wasToldRunning, end: stopIdleChain });
+  const gaveWayConnecting = putAway && leftAtRest && status === 'starting';
+  useEffect(() => {
+    if (!gaveWayConnecting) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one still connecting may never come to rest, and would run on beside the agent that wants its folder
+    void stop(true);
+    setResting({ session: resumeIdRef.current });
+  }, [gaveWayConnecting, setResting, stop]);
   const staysFor = useMemo<StaysFor | null>(() => stays && {
     work: stays,
     commands,

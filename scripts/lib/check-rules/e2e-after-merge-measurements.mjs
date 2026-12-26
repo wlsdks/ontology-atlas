@@ -53,7 +53,7 @@ export const rules = [
   spec(5311, 'map/agent-built-map.spec.ts', "refitting a map an agent grows, or what the agent's reads do to the map, changed", [
     under(`${MAP}/ui/world/lifecycle`),
     /^src\/views\/home\/model\/use-topology-navigation-actions\.tsx$/,
-    /^src\/views\/home\/model\/agent\/use-acp-runtime-controller\.ts$/,
+    /^src\/app\/talk\/use-talk-runtimes\.ts$/,
     /^src\/features\/acp-session\/model\/map-presentation\/map-intent\.ts$/,
     /^src\/widgets\/acp-chat-panel\/ui\/chat-panel\/turn\/use-turn-reports\.ts$/,
   ]),

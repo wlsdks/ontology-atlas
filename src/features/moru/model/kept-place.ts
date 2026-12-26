@@ -53,30 +53,26 @@ export function feetReach(size: MoruSize, window: WindowSize) {
   };
 }
 
-const FROM_FOOT_ON_RAIL = 84;
-const LARGE_ON_RAIL_X = 50;
-const ROOM_ON_RAIL = 46;
-const FROM_RIGHT = 32;
-const ABOVE_MAP_LINE = 8;
-const ABOVE_WINDOW_FOOT = 16;
-
-export interface RailRoom {
-  width: number;
-  lastTileBottom: number;
-  settingsTop: number;
+/** The corner of a screen that is his while nobody has put him elsewhere. */
+export interface MoruCorner {
+  /** How far his right edge stands in from the window's. */
+  right: number;
+  /** The line his feet stand on; the largest of him hangs from the same height and stands lower. */
+  line: number;
+  /** The largest of him the screen has room for. */
+  tallest?: MoruSize;
 }
 
-/** Where he stands before anyone moves him. `onRail` is also when he carries the word for the talk. Constant time. */
-export function firstPlace(
-  size: MoruSize,
-  window: WindowSize,
-  rail: RailRoom | null,
-  mapLineTop: number | null,
-): { feet: Point; onRail: boolean } {
-  if (rail && rail.settingsTop - rail.lastTileBottom >= ROOM_ON_RAIL) {
-    const x = size === 128 ? LARGE_ON_RAIL_X : Math.round(rail.width / 2);
-    return { feet: { x, y: window.height - FROM_FOOT_ON_RAIL }, onRail: true };
-  }
-  const y = mapLineTop === null ? window.height - ABOVE_WINDOW_FOOT : mapLineTop - ABOVE_MAP_LINE;
-  return { feet: clampToWindow({ x: window.width - FROM_RIGHT, y }, size, window), onRail: false };
+/** Constant time. */
+export function placeInCorner({ right, line }: MoruCorner, size: MoruSize, window: WindowSize): Point {
+  const body = MORU_BODY[size];
+  return clampToWindow({ x: window.width - right - body.width / 2, y: line + Math.max(0, body.height - MORU_BODY[64].height) }, size, window);
+}
+
+/** Dropped this near his corner he is back in it, and no place is kept. */
+const NEAR_HIS_CORNER = 48;
+
+export function placeOfDrop(feet: Point, corner: MoruCorner, size: MoruSize, window: WindowSize): KeptPlace | null {
+  const his = placeInCorner(corner, size, window);
+  return Math.hypot(feet.x - his.x, feet.y - his.y) <= NEAR_HIS_CORNER ? null : keepPlace(feet, window);
 }

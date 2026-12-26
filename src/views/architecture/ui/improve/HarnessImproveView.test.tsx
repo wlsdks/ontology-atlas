@@ -47,7 +47,7 @@ function mount(state: HarnessImproveState, { now, locale = 'en' }: { now?: numbe
   const onNoticeRendered = vi.fn();
   const tree = (current: HarnessImprove) => (
     <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} timeZone="UTC" now={now === undefined ? undefined : new Date(now)}>
-      <HarnessImproveView repoRoot={REPO} improve={current} onNoticeRendered={onNoticeRendered} onReadAgain={vi.fn()} another={null} />
+      <HarnessImproveView listSeat={null} isStatusAway={false} repoRoot={REPO} improve={current} onNoticeRendered={onNoticeRendered} onReadAgain={vi.fn()} another={null} />
     </IntlProvider>
   );
   const view = render(tree(improve));
@@ -71,7 +71,7 @@ describe('a repository that cannot be read', () => {
     const onReadAgain = vi.fn();
     render(
       <IntlProvider locale="en" messages={en} timeZone="UTC">
-        <HarnessImproveView repoRoot={REPO} improve={improve} onReadAgain={onReadAgain} another={<button type="button">Another folder</button>} />
+        <HarnessImproveView listSeat={null} isStatusAway={false} repoRoot={REPO} improve={improve} onReadAgain={onReadAgain} another={<button type="button">Another folder</button>} />
       </IntlProvider>,
     );
     const failed = within(screen.getByTestId('harness-improve-failed'));

@@ -75,3 +75,8 @@ export function withEndedEarlyMarks(sessionId: string, events: readonly AcpEvent
   closeTurn();
   return marked;
 }
+
+/** Which request the events are on: the last thing the person sent. Null when nothing was sent. */
+export function turnIdOf(events: readonly AcpEvent[]): string | null {
+  return events.findLast((event) => event.kind === 'user')?.id ?? null;
+}

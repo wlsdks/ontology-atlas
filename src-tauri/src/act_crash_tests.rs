@@ -18,11 +18,12 @@ use tokio::runtime::{Builder, Runtime};
 
 use crate::acp::session::AcpSessions;
 use crate::compositions::projects_folder::operations::change_scene;
-use crate::compositions::task_asks::tests::{ask_answer_scene, talk_send_scene, talk_stop_scene};
 #[cfg(target_os = "macos")]
 use crate::compositions::task_asks::tests::{
+    ask_answer_scene,
     ends::end_settle_scene,
     panel::{talk_hold_scene, talk_open_scene},
+    talk_send_scene, talk_stop_scene,
 };
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;

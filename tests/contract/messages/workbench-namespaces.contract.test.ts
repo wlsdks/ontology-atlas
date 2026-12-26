@@ -8,7 +8,7 @@ import { namespaceFiles, pageEntries, translationReads } from '@/tests/helpers/t
 import { SETTINGS_CATALOG } from '@/widgets/app-settings-menu/model/catalog';
 
 import { FEATURE_NAMESPACES } from '@/i18n/workbench-catalog';
-import { LAYOUT_NAMESPACES, SCREEN_NAMESPACES, workbenchNamespacesFor } from '@/i18n/workbench-namespaces';
+import { LAYOUT_NAMESPACES, SCREEN_NAMESPACES, TALK_NAMESPACES, workbenchNamespacesFor } from '@/i18n/workbench-namespaces';
 
 /**
  * A screen renders inside the layout's messages plus its own, so a module that reads a namespace neither
@@ -44,6 +44,9 @@ const MAP_PANELS = new Set(globSync('src/features/*/feature.ts', { cwd: ROOT }).
   return panel ? [path.join(ROOT, path.dirname(file), `${panel}.tsx`)] : [];
 }));
 
+/** The app's talk, which its frame fetches after the first screen together with its own words. */
+const TALK_PIECE = path.join(ROOT, 'src', 'app', 'talk', 'TalkPiece.tsx');
+
 function readsOf(entry: string, drawnElsewhere = new Set<string>()) {
   const { namespaces, unreadable, modules } = translationReads([entry], { headNamespaces: true, drawnElsewhere });
   const unexplained = [...unreadable].filter((issue) => !Object.keys(NAMED_ELSEWHERE).some((file) => issue.startsWith(`${file}:`)));
@@ -65,7 +68,7 @@ function screenRoutes(): Map<string, string> {
 }
 
 describe('workbench message namespaces', () => {
-  const layout = readsOf(LAYOUT, MAP_PANELS);
+  const layout = readsOf(LAYOUT, new Set([...MAP_PANELS, TALK_PIECE]));
   const screens = screenRoutes();
 
   it('probe: the walks reach the layout and every screen', () => {
@@ -82,6 +85,13 @@ describe('workbench message namespaces', () => {
     expect([...LAYOUT_NAMESPACES].sort(), 'Edit LAYOUT_NAMESPACES in src/i18n/workbench-namespaces.ts to this list.').toEqual(own);
   });
 
+  it('the talk brings exactly what it reads beyond the layout', () => {
+    const talk = readsOf(TALK_PIECE);
+    expect(talk.unexplained).toEqual([]);
+    const own = talk.files.filter((namespace) => ![...LAYOUT_NAMESPACES, ...FEATURE_NAMESPACES].includes(namespace));
+    expect([...TALK_NAMESPACES].sort(), 'Edit TALK_NAMESPACES in src/i18n/workbench-namespaces.ts to this list.').toEqual(own);
+  });
+
   it('each screen loads exactly what it reads beyond the layout', () => {
     const listed = Object.fromEntries(Object.entries(SCREEN_NAMESPACES).map(([id, namespaces]) => [id, [...namespaces].sort()]));
     const read: Record<string, string[]> = {};
@@ -95,7 +105,7 @@ describe('workbench message namespaces', () => {
   });
 
   it('every listed namespace is a file in each locale', () => {
-    const named = new Set([...LAYOUT_NAMESPACES, ...FEATURE_NAMESPACES, ...Object.values(SCREEN_NAMESPACES).flat()]);
+    const named = new Set([...LAYOUT_NAMESPACES, ...TALK_NAMESPACES, ...FEATURE_NAMESPACES, ...Object.values(SCREEN_NAMESPACES).flat()]);
     for (const locale of ['en', 'ko', 'ja', 'zh']) {
       const files = Object.keys(JSON.parse(readFileSync(path.join(ROOT, 'messages', `${locale}.json`), 'utf8')) as object);
       expect([...named].filter((namespace) => !files.includes(namespace)), locale).toEqual([]);

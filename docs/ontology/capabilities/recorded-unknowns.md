@@ -18,7 +18,7 @@ Gathers what the folder's concept documents record under Uncertainty into the Un
 An item's state follows its form: a done task records nothing, a line ending in a question mark asks a person, an open task needs a run, any other line is not checked yet (`unknown_of`, `src-tauri/crates/vault-document/src/uncertainty_items.rs:L127-L147`).
 
 ## Includes
-- Three figures that select the list: not checked yet, needs a run, for a person.
+- Four figures that select the list: not checked yet, questions, to decide, needs a run.
 - A settle turn over at most 12 lines, and the after-turn difference computed from two reads.
 - A failed read of the folder shown as the shared failed-read stage, one sentence and one retry, never the native error text (`src/shared/ui/status/read-failed-stage.tsx`).
 

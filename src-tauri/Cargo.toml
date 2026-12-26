@@ -433,7 +433,8 @@ tauri-plugin-notification = "2.8.1"
 # system's rewriting of typed text is turned off through `NSUserDefaults` with `NSNumber` values (`NSValue`). The
 # menu-bar item's spoken name and its times come from `NSStatusItem`, `NSAccessibility` and
 # `NSDateFormatter`, which tray-icon and tao link already, and the line under it from `NSPopover`,
-# `NSViewController` and `NSTextField`, three more features. The native file panels come from `rfd`,
+# `NSViewController` and `NSTextField`, three more features. The panel under the item is drawn with the
+# views, colours, fonts and events of the same crate. The native file panels come from `rfd`,
 # which enables its own AppKit panel features.
 [target.'cfg(target_os = "macos")'.dependencies]
 # Who waits, and the watch that keeps it true, for the menu bar.
@@ -441,12 +442,14 @@ control-tower = { path = "crates/control-tower" }
 tower-watch = { path = "crates/tower-watch" }
 # Holds the menu-bar item's one line until the main thread closes it; objc2-core-foundation links it already.
 dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
+# What a timer or a watch of AppKit calls, for the panel under the menu-bar item; objc2-app-kit links it already.
+block2 = "0.6"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityProtocols", "NSPopover", "NSViewController", "NSTextField"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSResponder", "NSWindow", "NSView", "NSButton", "NSControl", "NSStatusItem", "NSStatusBarButton", "NSAccessibility", "NSAccessibilityConstants", "NSAccessibilityProtocols", "NSPopover", "NSViewController", "NSTextField", "NSPanel", "NSGlassEffectView", "NSVisualEffectView", "NSScrollView", "NSScroller", "NSTrackingArea", "NSEvent", "NSApplication", "NSWorkspace", "NSScreen", "NSAppearance", "NSColor", "NSFont", "NSFontDescriptor", "NSBezierPath", "NSImage", "NSAttributedString", "NSStringDrawing", "NSGraphics", "objc2-core-foundation"] }
 # Where the windows on the screen stand (`CGWindowListCopyWindowInfo`); tao and wry already link both.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGWindow"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop", "NSError", "NSAppleEventManager", "NSAppleEventDescriptor", "objc2-core-services"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSAttributedString", "NSData", "NSEnumerator", "NSNotification", "NSOperation", "NSTimer", "NSString", "NSDictionary", "NSArray", "NSProcessInfo", "NSGeometry", "NSLocale", "NSUserDefaults", "NSValue", "NSDate", "NSDateFormatter", "NSFormatter", "NSRunLoop", "NSError", "NSAppleEventManager", "NSAppleEventDescriptor", "objc2-core-services"] }
 # Opening Atlas as the person logs in (`SMAppService`), which macOS keeps in its own list.
 objc2-service-management = { version = "0.3", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"] }
 # The clock of the terminal's own tests, for the one build named under `[dev-dependencies]`.

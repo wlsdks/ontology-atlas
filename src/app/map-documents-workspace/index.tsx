@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { useLocalVaultState, useMapAddress } from '@/entities/vault-session';
 import { DESTINATION_ICON } from '@/shared/config/destinations';
+import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
 import { useMediaQuery } from '@/shared/lib/use-media-query';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { isOrganizationFolder, plainDocumentCount } from '@/shared/lib/vault-folder/folder-contents';
@@ -48,8 +49,9 @@ export function MapDocumentsWorkspace({ search }: { search: LibrarySearch }) {
     void navigate({ to: '/$locale/docs/', search: { ...search, ontologyView: next }, hash: true, resetScroll: false });
   };
 
-  // The title bar holds both from a tablet's width on; under it the views keep a row of their own.
-  const roomy = useMediaQuery(ROOMY);
+  // The title bar holds both on a page wider than the fold line; under it the views keep a row of their own.
+  const folds = usePageFolds();
+  const roomy = useMediaQuery(ROOMY) && !folds;
   const views = organizationFolder ? undefined : (
     <SegmentedControl<DocumentsView> value={view} onChange={selectView}
       ariaLabel={t('views')} size="lg" testId="map-documents-views"

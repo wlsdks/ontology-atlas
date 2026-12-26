@@ -61,7 +61,7 @@ function MapWithDock({ answering = null, open = false }: { answering?: 'anthropi
   const props = {
     vault: { manifest: null, handle: { name: 'shop' } }, placeRoot: '/work/shop/atlas', firstMapRun: null, agentOpeningRequest: null,
     acpRuntime: null, acpRuntimesPending: false, inAppTurnRunning: false, onCreateByHand: () => undefined, onChooseFolder: () => undefined,
-    orchestration: { analyzePrompt: 'Build', agentChatUsesRuntime: true, sendAnalyzeToAgent: () => undefined, openVaultAgent: () => { opened += 1; setDock(true); }, agentDockOpen: dock, directProvider: answering },
+    orchestration: { analyzePrompt: 'Build', agentChatUsesRuntime: true, sendAnalyzeToAgent: () => undefined, openVaultAgent: () => { opened += 1; setDock(true); }, agentDockOpen: dock, hasEntered: dock, directProvider: answering },
   } as unknown as ComponentProps<typeof MapStartSurface>;
   return (
     <IntlProvider locale="en" messages={en}>
