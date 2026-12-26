@@ -108,6 +108,8 @@ export function LimitNearNote({ t, runtimeId }: { t: ChatT; runtimeId: string })
 interface ComposerFooterProps {
   /** One line in place of who answers and the chat's buttons, while there is no conversation to act on. */
   says?: string | null;
+  /** Nothing has started, and who will answer can still be chosen beside that line. */
+  isAtRest?: boolean;
   t: ChatT;
   runtimeId: string;
   runtimeLabel: string;
@@ -140,6 +142,7 @@ interface ComposerFooterProps {
 
 export function ComposerFooter({
   says = null,
+  isAtRest = false,
   t,
   runtimeId,
   runtimeLabel,
@@ -167,6 +170,25 @@ export function ComposerFooter({
   sendDisabled,
   onSend,
 }: ComposerFooterProps) {
+  const picker = (
+    <Select
+      ariaLabel={t('runtimePicker')}
+      size="sm"
+      value={toolPickerValue}
+      placeholder={runtimeLabel}
+      onChange={onPickTool}
+      options={toolPicker}
+      groups={toolPickerGroups}
+      data-testid="acp-chat-runtime"
+      quiet
+      className={cn(
+        PICKER_MIN_WIDTH_CLASS,
+        PICKER_MAX_WIDTH_CLASS,
+        TOOL_GIVES_WAY_FIRST_CLASS,
+        busy ? 'hidden @min-[368px]/composer:block' : 'hidden @min-[320px]/composer:block',
+      )}
+    />
+  );
   return (
     <div
       data-testid="acp-chat-footer"
@@ -176,26 +198,11 @@ export function ComposerFooter({
         data-testid="acp-chat-pickers"
         className="-m-0.5 flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden p-0.5"
       >
+        {isAtRest && toolIsPicker ? picker : null}
         {says !== null ? (
           <span data-testid="acp-chat-says" aria-live="polite" className="min-w-0 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{says}</span>
         ) : toolIsPicker ? (
-          <Select
-            ariaLabel={t('runtimePicker')}
-            size="sm"
-            value={toolPickerValue}
-            placeholder={runtimeLabel}
-            onChange={onPickTool}
-            options={toolPicker}
-            groups={toolPickerGroups}
-            data-testid="acp-chat-runtime"
-            quiet
-            className={cn(
-              PICKER_MIN_WIDTH_CLASS,
-              PICKER_MAX_WIDTH_CLASS,
-              TOOL_GIVES_WAY_FIRST_CLASS,
-              busy ? 'hidden @min-[368px]/composer:block' : 'hidden @min-[320px]/composer:block',
-            )}
-          />
+          picker
         ) : (
           <span
             data-testid="acp-chat-runtime-label"

@@ -22,14 +22,16 @@ import { TalkSeat } from './TalkSeat';
 
 const noop = () => {};
 const CLAUDE = { id: 'claude-acp', label: 'Claude Code', icon: null, brandInk: null };
+const CODEX = { id: 'codex-acp', label: 'Codex', icon: null, brandInk: null };
 const MAPPED: FolderCounts = { concepts: 40, toReview: 58, changedLately: 0, latelyDays: 1 };
 
 function OpenTalk({ counts }: { counts: FolderCounts }) {
   const [hasEntered, setEntered] = useState(false);
   const [acpChatOpen, setAcpChatOpen] = useState(false);
+  const [runtime, setRuntime] = useState(CLAUDE);
   const runtimes = {
     chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: () => setAcpChatOpen(true), setChatMounted: noop,
-    agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: CLAUDE, acpRuntimes: [CLAUDE], chooseAcpRuntime: noop, setAcpPresentationVisible: noop,
+    agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: runtime, acpRuntimes: [CLAUDE, CODEX], chooseAcpRuntime: (id: string) => setRuntime(id === CODEX.id ? CODEX : CLAUDE), setAcpPresentationVisible: noop,
   };
   const offer = talkOffer('/vault', { hasEntered, enter: () => setEntered(true), counts, returnedOnItsOwn: true });
   return <TalkSeat offer={offer} doors={{ acpDockFrameOpen: true, acpChatOpen, vaultAgentOpen: false }} runtimes={runtimes} isOnShow host={null} visit={1} />;
@@ -72,6 +74,21 @@ it('goes on saying how to begin, with nothing to stop, however long the open pan
   expect(screen.getByTestId('acp-chat-says')).toHaveTextContent('folderTalk.foot.asleep');
   expect(screen.queryByTestId('acp-chat-stop-connecting')).toBeNull();
   expect(bridge.sent).toEqual([]);
+});
+
+it('lets the person choose who answers before anything starts, and says who will', async () => {
+  await openApp();
+  const says = () => screen.getByTestId('acp-chat-says');
+  expect(says()).toHaveTextContent('Claude Code');
+  fireEvent.click(screen.getByRole('combobox', { name: 'runtimePicker' }));
+  expect(says(), 'looking at the choices is no press on the box').toHaveTextContent('folderTalk.foot.asleep');
+  fireEvent.click(screen.getByRole('option', { name: 'Codex' }));
+  await waitFor(() => expect(says()).toHaveTextContent('Codex'));
+  await act(async () => {});
+  expect(says()).toHaveTextContent('folderTalk.foot.asleep');
+  expect(bridge.sent).toEqual([]);
+  act(() => box().focus());
+  await waitFor(() => expect(isAsked('initialize')).toBe(true));
 });
 
 it('puts a pressed question in the box and leaves out what counts nothing', async () => {

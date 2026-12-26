@@ -42,6 +42,8 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   presses one of the questions, which goes into the box unsent, or when a request or a named tool needs it.
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
   count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
+- Before anything starts, the picker of who answers stands beside the line that says a press on the box starts them.
+  Opening or changing it starts nothing, and the line names the choice (`isAtRest`, `ComposerFooter.tsx`).
 - With nobody ready to answer, the ways to get somebody come when the person goes into the box.
 - An agent that did not start is said in one line over the box, with **Sign in** or **Try again**, and the words
   stay in the box unsent. A second failure shows its cause and the check, as any other failure.

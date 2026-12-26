@@ -1197,6 +1197,7 @@ export function AcpChatPanelBody({
         <ComposerFooter
           t={t}
           says={footSays}
+          isAtRest={isAsleep}
           runtimeId={runtimeId}
           runtimeLabel={runtimeLabel}
           contextLabel={contextLabel}

@@ -21,14 +21,16 @@ import { TalkSeat } from './TalkSeat';
 
 const noop = () => {};
 const CLAUDE = { id: 'claude-acp', label: 'Claude Code', icon: null, brandInk: null };
+const CODEX = { id: 'codex-acp', label: 'Codex', icon: null, brandInk: null };
 const MAPPED: FolderCounts = { concepts: 40, toReview: 58, changedLately: 0, latelyDays: 1 };
 
 function OpenTalk({ counts }: { counts: FolderCounts }) {
   const [hasEntered, setEntered] = useState(false);
   const [acpChatOpen, setAcpChatOpen] = useState(false);
+  const [runtime, setRuntime] = useState(CLAUDE);
   const runtimes = {
     chatMounted: true, chatWidth: { width: 400, setWidth: noop, commitWidth: noop }, startAcpSession: () => setAcpChatOpen(true), setChatMounted: noop,
-    agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: CLAUDE, acpRuntimes: [CLAUDE], chooseAcpRuntime: noop, setAcpPresentationVisible: noop,
+    agentOpeningRequest: null, setAgentOpeningRequest: noop, acpRuntime: runtime, acpRuntimes: [CLAUDE, CODEX], chooseAcpRuntime: (id: string) => setRuntime(id === CODEX.id ? CODEX : CLAUDE), setAcpPresentationVisible: noop,
   };
   const offer = talkOffer('/vault', { hasEntered, enter: () => setEntered(true), counts, returnedOnItsOwn: true });
   return <TalkSeat offer={offer} doors={{ acpDockFrameOpen: true, acpChatOpen, vaultAgentOpen: false }} runtimes={runtimes} isOnShow host={null} visit={1} />;
@@ -52,7 +54,10 @@ const nothing = () => expect([claude.starts, claude.asksToOpen]).toEqual([0, 0])
 
 let claude: ReturnType<typeof newClaude>;
 beforeEach(() => { claude = newClaude(); });
-afterEach(resetPanel);
+afterEach(async () => {
+  vi.useRealTimers();
+  await resetPanel();
+});
 
 it('opens no terminal while the open panel is only looked at, nor as the box is entered, but with the first message', async () => {
   await openApp();
@@ -65,6 +70,30 @@ it('opens no terminal while the open panel is only looked at, nor as the box is 
   fireEvent.click(screen.getByTestId('acp-chat-send'));
   await waitFor(() => expect(claude.asked).toEqual(['Which rule broke?']));
   expect(claude.asksToOpen).toBe(1);
+});
+
+it('goes on saying how to begin, with nothing to stop, however long the open panel is only looked at', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await openApp();
+  act(() => vi.advanceTimersByTime(60_000));
+  expect(screen.getByTestId('acp-chat-says')).toHaveTextContent('folderTalk.foot.asleep');
+  expect(screen.queryByTestId('acp-chat-stop-connecting')).toBeNull();
+  nothing();
+});
+
+it('lets the person choose who answers before anything starts, and says who will', async () => {
+  await openApp();
+  const says = () => screen.getByTestId('acp-chat-says');
+  expect(says()).toHaveTextContent('Claude Code');
+  fireEvent.click(screen.getByRole('combobox', { name: 'runtimePicker' }));
+  expect(says(), 'looking at the choices is no press on the box').toHaveTextContent('folderTalk.foot.asleep');
+  fireEvent.click(screen.getByRole('option', { name: 'Codex' }));
+  await waitFor(() => expect(says()).toHaveTextContent('Codex'));
+  await act(async () => {});
+  expect(says()).toHaveTextContent('folderTalk.foot.asleep');
+  nothing();
+  act(() => box().focus());
+  await waitFor(() => expect(claude.starts).toBe(1));
 });
 
 it('wakes at a pressed question, which waits in the box to be sent', async () => {
