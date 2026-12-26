@@ -216,15 +216,19 @@ impl HeldTalks {
         }
     }
 
-    /// Keeps what was said, of the newest few.
+    /// Keeps what was said, of the newest few. Those that were only read for a task are counted apart, so that
+    /// looking through many tasks takes no conversation from a panel.
     pub(super) fn let_go(&self, of: &OfTalk) {
         let oldest = {
             let mut held = self.held();
+            let is_read = |one: &HeldTalk| one.read_from.is_some();
+            let was_read = held.get(of).is_some_and(is_read);
             if let Some(one) = held.get_mut(of) {
                 self.has_gone(of, one);
                 one.let_go_at = Some(Instant::now());
             }
-            let let_go = held.iter().filter_map(|(of, one)| {
+            let alike = held.iter().filter(|(_, one)| is_read(one) == was_read);
+            let let_go = alike.filter_map(|(of, one)| {
                 let at = one.let_go_at?;
                 Some((at, of.clone()))
             });
@@ -431,6 +435,17 @@ mod tests {
             panel.forgotten(&terminal);
         }
         assert!(!is_held("0") && is_held("1") && is_held(&MOST_LET_GO.to_string()));
+
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let stands = FileState::fixture_of(file.as_file());
+        let reads = |task| talks.hold_of_task(task, answers(), stands).unwrap();
+        let only_read: Vec<Uuid> = (0..=MOST_LET_GO).map(|_| Uuid::new_v4()).collect();
+        for task in &only_read {
+            reads(*task);
+        }
+        assert!(is_held("1"), "a panel may still show it");
+        assert_eq!(talks.read_of_task(only_read[0], stands), None);
+        assert!(talks.read_of_task(only_read[1], stands).is_some());
 
         let moves = panel(&talks, |_, _| {});
         moves.opened("before");

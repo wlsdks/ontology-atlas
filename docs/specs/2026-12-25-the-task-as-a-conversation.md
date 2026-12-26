@@ -165,7 +165,7 @@ Atlas keeps nothing of what was said in a task. It reads it from the conversatio
 | the person opens a task without an agent (`task_earlier_talk`) | that of the session Continue goes on with, looked for in the config home of the task's account, or in those Atlas knows for the terminal's own | `earlier-…`, a name that no terminal has; `null` where the file is gone or holds no word |
 | an agent goes on with a task (`SessionStart` with `resume`) | the one its hook names (`transcript_path`) | its terminal, the earlier words before its own |
 
-The file is read again only where its length or time changed. Of what is held without a terminal the newest 12 stay, those of the panels counted in. Where the file cannot be read, the panel says that the earlier conversation is not here. Pictures are not read. Work asks for `task_earlier_talk` each time a person opens a task without an agent, and only for the task on its stage; after three names that were let go of it shows the resting screen.
+The file is read again only where its length or time changed. Of what is held without a terminal the newest 12 of tasks stay, and apart from them the newest 12 of panels. Where the file cannot be read, the panel says that the earlier conversation is not here. Pictures are not read. Work asks for `task_earlier_talk` each time a person opens a task without an agent, and only for the task on its stage; after three names that were let go of it shows the resting screen.
 
 ## Mistakes and edge cases
 
@@ -639,3 +639,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-27: a round over a service reads one thing as well as a list: `issue_read`, `slack_read_channel` and `asana_get_task` were refused, so a round over GitHub could list the issues and read none. The name of the service, or a word that names what is read, may stand before the word that reads. A word that can be a verb there, as `file`, `message` or `pull`, still refuses.
 - 2026-12-27: under an approval policy of `never` a call went unasked where Atlas was gone or silent for 5 seconds, a delete of a concept among them. The hook reads from the report itself that nobody is asked, and refuses there. While Atlas answers, nothing changes.
 - 2026-12-27: a new start of Codex ends what its agent had left running, as `pnpm dev`, and the panel only said that Codex started again. It now says that work was ended, as it does for Stop.
+- 2026-12-27: the talks that are only read for a task are counted apart from those of the panels. Opening twelve stopped tasks took the conversation of a panel at rest.
