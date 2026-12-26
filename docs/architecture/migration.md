@@ -1776,3 +1776,15 @@ pass the door (S10).
   speaks with it.
   - Remove and Reconnect stand above both, as they end conversations and then delete. The lead weighed a port that the root fills
     and refused it: it would have had one real implementation, and a forgotten line of the root would have failed only at the press.
+- 2026-12-26: a review of the engine before S16's switch found four faults, each repaired with a test that failed before.
+  - A file of allows that nobody can read ended every new agent and left the conversation at rest, which a screen reads as "start
+    one": 131 starts in 3 s. It is an error now (turn-engine.md 2.3).
+  - "No program" was read as "its end is known". A start waits now until the program before is seen gone, and is refused where it is not
+    (detail/lifecycle.md 7).
+  - The page kept a work record only of a write whose card a person answered. One that applied without a card is told to it now, and
+    has its record and its mark on the map (turn-engine.md 2.4).
+  - After a reload an agent worked on with no screen until its chat was opened. The page looks back once as it opens and keeps
+    it as a chat put away, and no write goes without a card while no page hears the conversation (detail/page-joint.md 9).
+  - A second review of the repairs found that Stop pressed during such a start left the chat in an error, that a chat taken back
+    could be ended before the page had heard of it, and that an agent that ended late kept its place. Each is repaired with a
+    test that failed before; that a record can still be lost is written in turn-engine.md 2.4.

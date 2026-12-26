@@ -40,7 +40,7 @@ pub use cards::{
     Subject, ToldTool,
 };
 pub use choices::{OfferedMode, OfferedModel, Offers};
-pub use effect::{Effect, EndBecause, LogNote, Memory, Remembered, Standing};
+pub use effect::{Effect, EndBecause, LogNote, Memory, NextProgram, Remembered, Standing};
 pub use ended_early::EndedRequest;
 pub use modes::{ModesBefore, NotChosen};
 pub use opening::{AlreadyRuns, Beginning, Resume};
@@ -218,12 +218,22 @@ impl Conversation {
     }
 
     /// The program goes on by what it was allowed for good, which nothing takes back from it. It ends, and
-    /// the next one is told to ask.
-    pub(crate) fn end_for_kept_allow(&mut self, now: Instant) {
+    /// the conversation rests for the next one, or says why it has none.
+    pub(crate) fn end_for_kept_allow(&mut self, next: NextProgram, now: Instant) {
         if self.has_no_program() {
             return;
         }
         self.stop_turn(now);
+        if next == NextProgram::DoesTheSame {
+            let trouble = Trouble::AllowsUnknown;
+            let phase = Phase::Broken {
+                trouble: trouble.clone(),
+            };
+            self.end_turn(TurnOutcome::Stopped, phase);
+            self.close_every_ask();
+            self.fail_opening(trouble);
+            return self.tell_standing();
+        }
         self.add_remark(Remark::AllowTakenBack);
         // What is still opening ends with its program.
         if self.view().phase != Phase::Starting {

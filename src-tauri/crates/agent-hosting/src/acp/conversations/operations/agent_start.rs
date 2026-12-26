@@ -157,6 +157,8 @@ pub(crate) enum AgentStartFailure {
     AnotherConversation,
     ConversationGone,
     AlreadyRuns,
+    /// The one before it was to end, and nobody knows that it has.
+    OneStillRuns,
     TooMany,
     /// The conversation says why.
     ProgramFailed,
@@ -172,6 +174,7 @@ impl FailureCode for AgentStartFailure {
             Self::AnotherConversation => "agent-another-conversation",
             Self::ConversationGone => "agent-conversation-gone",
             Self::AlreadyRuns => "agent-already-runs",
+            Self::OneStillRuns => "agent-still-runs",
             Self::TooMany => "agent-too-many",
             Self::ProgramFailed => "agent-program-failed",
             Self::NoApp => "agent-no-app",
@@ -183,7 +186,7 @@ impl FailureCode for AgentStartFailure {
             Self::VaultNotGranted => FailureClass::NotAllowed,
             Self::MetaUnreadable | Self::AnotherConversation => FailureClass::Invalid,
             Self::ConversationGone => FailureClass::Changed,
-            Self::AlreadyRuns | Self::TooMany => FailureClass::NotNow,
+            Self::AlreadyRuns | Self::OneStillRuns | Self::TooMany => FailureClass::NotNow,
             Self::ProgramFailed | Self::NoApp => FailureClass::Outside,
         }
     }
@@ -416,6 +419,7 @@ impl Performs<AgentStart> for Conversations {
             Ok(()) => Became::Done(()),
             Err(NotStarted::NoApp) => Became::NotDone(AgentStartFailure::NoApp),
             Err(NotStarted::AlreadyRuns) => Became::NotDone(AgentStartFailure::AlreadyRuns),
+            Err(NotStarted::OneStillRuns) => Became::NotDone(AgentStartFailure::OneStillRuns),
             Err(NotStarted::NoPlace) => Became::NotDone(AgentStartFailure::TooMany),
             Err(NotStarted::ProgramFailed) => Became::NotDone(AgentStartFailure::ProgramFailed),
         }
