@@ -361,7 +361,7 @@ test('a conversation at rest comes back with its question, its step and its answ
   await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(0);
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
   await expect(page).toHaveURL(/\/topology\//);
-  await openMapChat(page);
+  await expect(chatOnScreen(page), 'the panel comes back open, so a press of its door would close it').toBeVisible();
 
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');
   await expect(chat.locator('[data-acp-entry="user"]')).toHaveText('Which pages went stale?');

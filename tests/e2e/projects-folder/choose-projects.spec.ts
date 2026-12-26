@@ -281,6 +281,7 @@ test.describe('a folder with nothing to choose', () => {
     folder.looks = [several([project('mine')])];
     await press(page, 'Add one by hand');
     await expect(openButton(page)).toHaveText('Open 1');
+    await expect(page.locator('div:has(> div > #projects-window-title)'), 'the list takes the keys').toBeFocused();
     await page.keyboard.press('Enter');
     await opens(page, 'mine');
   });
