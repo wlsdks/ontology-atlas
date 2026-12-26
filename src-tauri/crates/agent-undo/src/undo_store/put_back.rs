@@ -3,7 +3,7 @@
 use super::state::{VaultState, now_ms};
 use super::{RefusedFile, RefusedGroup, UndoOutcome, UndoStore};
 use crate::content_store::ContentStore;
-use crate::conversation_record::{ConversationRecord, GroupFile, WriteGroup};
+use crate::conversation_record::{ConversationRecord, GroupFile, Place, WriteGroup};
 use crate::held_back::{HeldBack, held_back};
 use crate::undo_error::UndoError;
 use crate::vault_scan::{FileVersion, current_hash, current_version};
@@ -30,7 +30,8 @@ pub(super) struct StoppedPutBack {
 
 impl UndoStore {
     /// Puts back the group `group_id` of `conversation_id`, or with `None` every group still
-    /// standing, newest first. A group is put back whole or refused whole: refused when any of its
+    /// standing, newest first, and nothing of which nobody can tell whose it is: that is given back by its
+    /// own name alone. A group is put back whole or refused whole: refused when any of its
     /// files no longer holds the bytes the turn left. Logs the store never copied (the audit and
     /// activity files) are never touched.
     pub fn undo(
@@ -54,45 +55,47 @@ impl UndoStore {
         let mut record = self
             .read_record(conversation_id)?
             .ok_or(UndoError::UnknownConversation)?;
-        let targets: Vec<usize> = match group_id {
-            Some(id) => vec![
-                record
-                    .groups
-                    .iter()
-                    .position(|group| group.id == id)
-                    .ok_or(UndoError::UnknownGroup)?,
-            ],
-            None => (0..record.groups.len()).rev().collect(),
+        let targets: Vec<Place> = match group_id {
+            Some(id) => vec![record.place_of(id).ok_or(UndoError::UnknownGroup)?],
+            None => (0..record.groups.len()).rev().map(Place::Group).collect(),
         };
         self.load_scan(&mut state);
         let content = self.content(&mut state);
         let mut restored = Vec::new();
         let mut refused = Vec::new();
+        let mut edited = Vec::new();
         let mut stopped = None;
-        for index in targets {
+        for place in targets {
             let Some(id) = record
-                .groups
-                .get(index)
+                .at(place)
                 .filter(|group| group.undone_at_ms.is_none())
                 .map(|group| group.id.clone())
             else {
                 continue;
             };
-            match self.undo_group(&state, &mut record, index, &content, writer) {
+            match self.undo_group(&state, &mut record, place, &content, writer) {
                 Ok(files) if files.is_empty() => restored.push(id),
-                Ok(files) => refused.push(RefusedGroup { id, files }),
+                Ok(files) => {
+                    edited.extend(self.edits_in_the_way(&record, place, &files, &content));
+                    refused.push(RefusedGroup { id, files });
+                }
                 Err(error) => {
                     stopped = Some(error);
                     break;
                 }
             }
         }
+        let _ = content.flush();
+        for (turn, file) in edited {
+            record.note_cannot_tell(turn, file, now_ms());
+        }
         record.updated_at_ms = now_ms();
         // Written when an undo stopped too: the groups already back are undone, whatever came after.
         let written = self.write_record(&record);
         if let Some(error) = stopped.or_else(|| written.err()) {
-            let some_files_moved =
-                !restored.is_empty() || record.groups.iter().any(WriteGroup::is_half_undone);
+            let some_files_moved = !restored.is_empty()
+                || (record.groups.iter().chain(&record.cannot_tell))
+                    .any(WriteGroup::is_half_undone);
             return Err(if some_files_moved {
                 UndoError::Partway(Box::new(error))
             } else {
@@ -107,18 +110,57 @@ impl UndoStore {
         })
     }
 
-    /// Puts back the group at `index` whole, or names the files that hold it back, which leave it as
+    /// What stands in the way of an undo and was written over what the turn left: by a formatter of the
+    /// person's, by themselves or by anybody. They decide on it by itself, once they saw both texts.
+    fn edits_in_the_way(
+        &self,
+        record: &ConversationRecord,
+        place: Place,
+        refused: &[RefusedFile],
+        content: &ContentStore,
+    ) -> Vec<(u32, GroupFile)> {
+        let Some(group) = record.at(place) else {
+            return Vec::new();
+        };
+        let edited = refused.iter().filter(|one| one.reason == HeldBack::Edited);
+        let files = edited.filter_map(|one| {
+            let left = group.files.iter().find(|file| file.path == one.path)?;
+            let version = current_version(&self.root, &one.path).ok()?;
+            if let Some((version, bytes)) = &version {
+                content.put(&version.hash, bytes).ok()?;
+            }
+            let after = version.map(|(version, _)| version.hash);
+            let doubts = record.cannot_tell.iter();
+            let mut standing = doubts
+                .filter(|doubt| doubt.undone_at_ms.is_none())
+                .flat_map(|doubt| &doubt.files)
+                .filter(|file| file.path == one.path);
+            if standing.any(|file| file.after == after) {
+                return None;
+            }
+            let file = GroupFile {
+                path: one.path.clone(),
+                before: left.after.clone(),
+                after,
+                before_mode: None,
+            };
+            Some((group.turn, file))
+        });
+        files.collect()
+    }
+
+    /// Puts back the change at `place` whole, or names the files that hold it back, which leave it as
     /// it stands. The record says the undo began before the first file moves, so an undo cut short (the
     /// app closed, the power went) is finished by the next press instead of being refused as edited.
     fn undo_group(
         &self,
         state: &VaultState,
         record: &mut ConversationRecord,
-        index: usize,
+        place: Place,
         content: &ContentStore,
         writer: &dyn VaultWriter,
     ) -> Result<Vec<RefusedFile>, UndoError> {
-        let Some(group) = record.groups.get(index).cloned() else {
+        let Some(group) = record.at(place).cloned() else {
             return Err(UndoError::UnknownGroup);
         };
         let mut refused = Vec::new();
@@ -128,7 +170,7 @@ impl UndoStore {
                     .then_some(HeldBack::Unsaved)
             };
             if let Some(reason) =
-                held_back(&self.root, state.scan.as_deref(), record, index, file)?.or_else(unsaved)
+                held_back(&self.root, state.scan.as_deref(), record, place, file)?.or_else(unsaved)
             {
                 refused.push(RefusedFile {
                     path: file.path.clone(),
@@ -151,7 +193,7 @@ impl UndoStore {
             })
             .collect::<Result<Vec<_>, _>>()?;
         let mark = |record: &mut ConversationRecord, began: Option<i64>, undone: Option<i64>| {
-            if let Some(group) = record.groups.get_mut(index) {
+            if let Some(group) = record.at_mut(place) {
                 group.undo_began_at_ms = began;
                 group.undone_at_ms = undone;
             }

@@ -58,6 +58,24 @@ export interface UndoConversationChanges {
   cutShort: { changed: string[] } | null;
   /** Files that changed during a turn while no tool of it was writing: in no group, and Undo leaves them. */
   changedByOthers: { turn: number; files: string[] }[];
+  /**
+   * Files the agent or somebody else changed during a turn, and Atlas cannot tell which: no undo of the turn
+   * takes them. Each goes back by its own `id`, passed to `undoAgentWriteNative` as a group's, once the person saw both texts.
+   */
+  cannotTell: UndoCannotTell[];
+}
+
+/** One of the two texts the person decides between. */
+export type UndoShownText = { kind: 'text'; text: string } | { kind: 'no-file' | 'too-long' | 'not-text' | 'not-kept' };
+
+export interface UndoCannotTell extends UndoChangedFile {
+  /** Another one once either text is another, so a press on what no longer stands finds nothing. */
+  id: string;
+  turn: number;
+  undone: boolean;
+  /** What giving it back leaves. */
+  before: UndoShownText;
+  after: UndoShownText;
 }
 
 export interface UndoOutcome {

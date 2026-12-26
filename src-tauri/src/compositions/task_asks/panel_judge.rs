@@ -6,13 +6,13 @@ use std::time::SystemTime;
 
 use agent_talk::{PersonsWords, TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote};
 use confined_files::{is_within, segments_below, where_it_leads};
-use terminal_host::{CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
+use terminal_host::{AskedOf, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
 use turn_judge::{CallDoes, OpenedFolders, TalkCall, TalkRuling};
 use uuid::Uuid;
 
 use crate::claude_calls::{asks, does, removes_or_moves, server_from, text_after, written_file};
 use crate::organization::agent_write::{AgentWrite, judge_agent_write};
-use crate::turn_keeper::{CallWrites, OPEN_ELSEWHERE, TurnKeeper};
+use crate::turn_keeper::{self, CallWrites, OPEN_ELSEWHERE, TurnKeeper};
 
 use super::operations::{TalkOpenInput, TalkRun};
 
@@ -242,8 +242,8 @@ fn kept(writes: &MayWrite) -> Option<CallWrites> {
 }
 
 impl KeepsTurns for Keeps {
-    fn begin(&mut self) -> Result<String, WhyNoUndo> {
-        self.0.begin().map_err(|why| {
+    fn begin(&mut self, still_running: &[String]) -> Result<String, WhyNoUndo> {
+        self.0.begin(still_running).map_err(|why| {
             if why == OPEN_ELSEWHERE {
                 return WhyNoUndo::OtherConversation;
             }
@@ -264,8 +264,24 @@ impl KeepsTurns for Keeps {
         }
     }
 
-    fn before_it_is_let_go(&mut self, call: &str) {
-        self.0.before_it_is_let_go(call);
+    fn is_asked(&mut self, question: &str, of: AskedOf) {
+        let of = match of {
+            AskedOf::OneOf(calls) => turn_keeper::AskedOf::OneOf(calls),
+            AskedOf::NotKnown => turn_keeper::AskedOf::NotKnown,
+        };
+        self.0.is_asked(question, of);
+    }
+
+    fn before_it_is_let_go(&mut self, question: &str) {
+        self.0.before_it_is_let_go(question);
+    }
+
+    fn is_let_go_since(&mut self, question: &str, since: SystemTime) {
+        self.0.is_let_go_since(question, since);
+    }
+
+    fn is_refused(&mut self, question: &str) {
+        self.0.is_refused(question);
     }
 
     fn never_ran(&mut self, call: &str) {

@@ -1,5 +1,6 @@
 //! Calls that wait until they are judged, by the hook as Claude Code runs it.
 
+use std::collections::BTreeMap;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -9,7 +10,7 @@ use tempfile::TempDir;
 use turn_engine::{LineBody, Talk};
 
 use super::*;
-use crate::judging::{CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
+use crate::judging::{AskedOf, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
 use crate::sending::OwnMessage;
 use crate::talk::steps::{Begins, Offers};
 use crate::work_folder::WorkFolder;
@@ -69,6 +70,7 @@ impl JudgesCalls for ByName {
             did: Arc::clone(&self.kept),
             begins_after: self.begins_after,
             undo: self.undo,
+            asked: BTreeMap::new(),
         }))
     }
 }
@@ -77,6 +79,8 @@ struct Kept {
     did: Arc<Mutex<Vec<String>>>,
     begins_after: Duration,
     undo: Undo,
+    /// The calls each question can be of.
+    asked: BTreeMap<String, String>,
 }
 
 impl Kept {
@@ -86,9 +90,10 @@ impl Kept {
 }
 
 impl KeepsTurns for Kept {
-    fn begin(&mut self) -> Result<String, WhyNoUndo> {
+    fn begin(&mut self, still_running: &[String]) -> Result<String, WhyNoUndo> {
         thread::sleep(self.begins_after);
-        self.did("begin".into());
+        let begins = [&["begin".to_owned()], still_running].concat();
+        self.did(begins.join(" "));
         match self.undo {
             Undo::IsKept => Ok("u1".into()),
             Undo::CannotBeKept => Err(WhyNoUndo::OtherConversation),
@@ -103,8 +108,24 @@ impl KeepsTurns for Kept {
         self.did(format!("since {call}"));
     }
 
-    fn before_it_is_let_go(&mut self, call: &str) {
-        self.did(format!("let go {call}"));
+    fn is_asked(&mut self, question: &str, of: AskedOf) {
+        let of = match of {
+            AskedOf::OneOf(calls) => calls.join(" or "),
+            AskedOf::NotKnown => "any".into(),
+        };
+        self.asked.insert(question.into(), of);
+    }
+
+    fn before_it_is_let_go(&mut self, question: &str) {
+        self.did(format!("let go {}", self.asked[question]));
+    }
+
+    fn is_let_go_since(&mut self, question: &str, _: SystemTime) {
+        self.did(format!("let go long ago {}", self.asked[question]));
+    }
+
+    fn is_refused(&mut self, question: &str) {
+        self.did(format!("refused {}", self.asked[question]));
     }
 
     fn never_ran(&mut self, call: &str) {
@@ -529,7 +550,7 @@ impl Scene {
 }
 
 #[test]
-fn the_keeper_hears_which_call_the_person_lets_go_and_which_never_ran() {
+fn the_keeper_hears_which_call_the_person_lets_go_and_which_they_refuse() {
     let scene = Scene::new(ByName::default());
     scene.prompt("write");
     let mut two = [call("a", "Write"), call("b", "Write")];
@@ -543,7 +564,7 @@ fn the_keeper_hears_which_call_the_person_lets_go_and_which_never_ran() {
     let hook = scene.asks(&two[0]);
     assert_eq!(scene.answers(false), Arrived::Sent);
     said(hook);
-    let did = ["begin", "before a", "before b", "let go b", "never ran a"];
+    let did = ["begin", "before a", "before b", "let go b", "refused a"];
     until("told", || scene.did() == did);
 }
 
@@ -643,7 +664,7 @@ fn gives_up(folder: &Path, report: &Value) -> UnixStream {
 }
 
 #[test]
-fn a_call_whose_hook_had_given_up_went_unguarded_and_is_not_held_back() {
+fn a_call_whose_hook_had_given_up_may_have_gone_without_it_and_nobody_says_more() {
     let judge = || ByName {
         judges_after: Duration::from_millis(50),
         ..ByName::default()
@@ -653,11 +674,13 @@ fn a_call_whose_hook_had_given_up_went_unguarded_and_is_not_held_back() {
     let mut guarded = call("a", "Write");
     guarded["tool_input"]["persons words"] = json!(true);
     let hook = gives_up(scene.folder.path(), &guarded);
-    until("said", || scene.codes("a") == ["went-unguarded"]);
+    until("said", || {
+        scene.codes("a") == ["answer-may-not-have-arrived"]
+    });
     assert_eq!(scene.step("a"), Some((StepState::Runs, None, 1)));
     assert_eq!(
         scene.did().last().unwrap(),
-        "before a",
+        "since a",
         "what it writes is kept"
     );
     drop(hook);
@@ -665,19 +688,98 @@ fn a_call_whose_hook_had_given_up_went_unguarded_and_is_not_held_back() {
         guarded["tool_use_id"] = json!("b");
         guarded.clone()
     }));
-    until("said", || scene.codes("b") == ["went-unguarded"]);
+    until("said", || {
+        scene.codes("b") == ["answer-may-not-have-arrived"]
+    });
     let mut cut_off = gives_up(scene.folder.path(), &{
         guarded["tool_use_id"] = json!("c");
         guarded
     });
     assert_ne!(cut_off.read(&mut [0; 4096]).unwrap(), 0, "it was answered");
     drop(cut_off);
-    until("said", || scene.codes("c") == ["went-unguarded"]);
+    until("said", || {
+        scene.codes("c") == ["answer-may-not-have-arrived"]
+    });
     let limited = Scene::held_to(TurnLimit::ReadsOnly, judge());
     limited.prompt("look");
     drop(gives_up(limited.folder.path(), &call("a", "Read")));
-    until("held back", || {
-        // The file of the limit stands, so the hook refuses it by itself.
-        limited.step("a") == Some((StepState::Refused, Some(WhyHeldBack::NotJudged), 0))
+    until("said", || {
+        limited.codes("a") == ["answer-may-not-have-arrived"]
     });
+    assert_eq!(limited.step("a"), Some((StepState::Runs, None, 1)));
+}
+
+#[test]
+fn hooks_that_are_silent_keep_no_other_call_waiting() {
+    let scene = Scene::held_to(TurnLimit::ReadsOnly, ByName::default());
+    scene.prompt("look");
+    let silent: Vec<_> = (0..4)
+        .map(|id| gives_up(scene.folder.path(), &call(&format!("silent {id}"), "Write")))
+        .collect();
+    let since = Instant::now();
+    assert_eq!(scene.call("a", "Write").as_deref(), Some("deny"));
+    assert!(since.elapsed() < Duration::from_secs(2));
+    until("held back", || {
+        scene.step("a") == Some((StepState::Refused, Some(WhyHeldBack::ReadsOnly), 0))
+    });
+    drop(silent);
+    until("said", || {
+        scene.codes("silent 3") == ["answer-may-not-have-arrived"]
+    });
+}
+
+#[test]
+fn a_call_that_ended_was_not_held_back() {
+    let scene = Scene::held_to(TurnLimit::ReadsOnly, ByName::default());
+    scene.prompt("look");
+    scene.call("a", "Write");
+    let held_back = Some((StepState::Refused, Some(WhyHeldBack::ReadsOnly), 0));
+    until("held back", || scene.step("a") == held_back);
+    let mut ended = call("a", "Write");
+    ended["hook_event_name"] = json!("PostToolUse");
+    scene.tells(&ended);
+    until("it ran", || {
+        scene.step("a") == Some((StepState::Done, None, 0))
+    });
+    assert_eq!(scene.did()[1..], ["since a", "never ran a", "ended a"]);
+}
+
+#[test]
+fn a_question_whose_call_was_given_something_else_since_is_of_any_that_can_be_it() {
+    let scene = Scene::new(ByName::default());
+    scene.prompt("write");
+    scene.call("a", "Write");
+    let mut rewritten = call("a", "Write");
+    rewritten["tool_input"] = json!({ "file_path": "/work/another" });
+    let mut asked = |lets_go: bool, tool: &str, told: &str| {
+        rewritten["tool_name"] = json!(tool);
+        let hook = scene.asks(&rewritten);
+        scene.answers(lets_go);
+        said(hook);
+        until(told, || {
+            let is_told = scene.did().last().unwrap() == told;
+            is_told && scene.talk.lock().unwrap().view().asks.is_empty()
+        });
+    };
+    asked(true, "Write", "let go a");
+    scene.call("b", "Write");
+    asked(true, "Write", "let go a or b");
+    asked(false, "Another", "refused any");
+}
+
+#[test]
+fn a_call_of_a_helper_goes_on_into_the_next_turn_unless_nothing_was_left_running() {
+    for (tasks, begins) in [(json!([{ "id": "h" }]), "begin h"), (json!([]), "begin")] {
+        let scene = Scene::new(ByName::default());
+        scene.prompt("write");
+        let mut of_a_helper = call("h", "Write");
+        of_a_helper["agent_id"] = json!("h");
+        scene.tells(&of_a_helper);
+        scene.call("of the talk", "Write");
+        scene.tells(&json!({ "hook_event_name": "Stop", "background_tasks": tasks }));
+        scene.prompt("and more");
+        until("the next turn", || {
+            scene.did().ends_with(&["end".into(), begins.into()])
+        });
+    }
 }

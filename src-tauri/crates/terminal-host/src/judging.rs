@@ -52,17 +52,31 @@ pub trait JudgesCalls: Send + Sync {
     fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>>;
 }
 
+/// The calls that a question of Claude Code's can be of: it does not say which.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AskedOf {
+    /// Never none. A single one is certain.
+    OneOf(Vec<String>),
+    NotKnown,
+}
+
 /// Told in order. No call of it is made while another runs.
 pub trait KeepsTurns: Send {
-    /// Before anything is written. The name the undo of the turn has.
-    fn begin(&mut self) -> Result<String, WhyNoUndo>;
+    /// Before anything is written. The name the undo of the turn has. `still_running` are the calls of
+    /// helpers that began in the turn before.
+    fn begin(&mut self, still_running: &[String]) -> Result<String, WhyNoUndo>;
     /// `call` may write from now on. It still waits, so what stands changed is not its own.
     fn before_a_write(&mut self, call: &str, writes: &MayWrite);
     /// The same of a call that nobody could wait for.
     fn writes_since(&mut self, call: &str, writes: &MayWrite, since: SystemTime);
-    /// The person lets `call` go, or answers it where nobody else hears how. It waits until this returns.
-    fn before_it_is_let_go(&mut self, call: &str);
-    /// It was refused. Of many a refusal is told by nothing, so one that never ends may not have run either.
+    /// The person is asked `question`, and a call waits for their answer.
+    fn is_asked(&mut self, question: &str, of: AskedOf);
+    /// The person lets it go, or answers it where nobody else hears how. Its call waits until this returns.
+    fn before_it_is_let_go(&mut self, question: &str);
+    /// The same where nobody could wait for it.
+    fn is_let_go_since(&mut self, question: &str, since: SystemTime);
+    fn is_refused(&mut self, question: &str);
+    /// Claude Code or Atlas refused `call`, as far as was said: that it ended proves that it ran.
     fn never_ran(&mut self, call: &str);
     fn ended(&mut self, call: &str);
     fn end(&mut self);

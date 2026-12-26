@@ -11,6 +11,7 @@ mod held_to;
 mod keeping;
 mod limits;
 mod of_what;
+mod reading_back;
 mod typing;
 
 use std::fs::{self, File, OpenOptions};
@@ -188,8 +189,6 @@ impl Drop for HookDesk {
 struct Asking {
     id: ItemKey,
     form: AnswerForm,
-    /// The calls it can be of.
-    calls: Vec<String>,
     /// The same connection as the one the thread listens on.
     connection: UnixStream,
 }
@@ -199,8 +198,8 @@ struct Asking {
 struct Door {
     /// Whoever takes one out answers it, so it is answered once.
     waiting: Vec<Asking>,
-    /// The calls whose question stands in the terminal alone, until the person's next key there.
-    asked_there: Vec<String>,
+    /// The questions that stand in the terminal alone, until the person's next key there.
+    asked_there: Vec<ItemKey>,
     /// When the person last typed or clicked in the terminal, or its agent left. It answers there every
     /// question whose hook began before, and not all of those are heard by then.
     touched: Option<SaidAt>,
@@ -266,8 +265,8 @@ impl Door {
         self.touched = Some(SaidAt::from(SystemTime::now()));
     }
 
-    fn is_asked_there(&mut self, calls: Vec<String>) {
-        self.asked_there.extend(calls);
+    fn is_asked_there(&mut self, question: ItemKey) {
+        self.asked_there.push(question);
         let over = self.asked_there.len().saturating_sub(MOST_ASKS);
         self.asked_there.drain(..over);
     }
@@ -313,7 +312,7 @@ impl HookDoor {
         };
         let line = asking.form.line(&order);
         if let (Order::LetGo { .. }, Some(keeper)) = (&order, &self.keeper) {
-            keeper.before_they_are_let_go(asking.calls.clone());
+            keeper.before_they_are_let_go(vec![asking.id.clone()]);
         }
         let until = Instant::now() + TAKEN_BY;
         let sent = line.and_then(|line| write_by(until, &asking.connection, line.as_bytes()));
@@ -323,14 +322,11 @@ impl HookDoor {
             None => (Reply::NotTaken, Arrived::NotTaken),
         };
         if let (Reply::Refused, Some(keeper)) = (reply, &self.keeper) {
-            asking
-                .calls
-                .iter()
-                .for_each(|call| keeper.never_ran(call.clone()));
+            keeper.is_refused(asking.id.clone());
         }
         let mut door = locked(&self.door);
         if reply == Reply::NotTaken {
-            door.is_asked_there(asking.calls);
+            door.is_asked_there(asking.id.clone());
         }
         door.news.replied.push((asking.id, reply));
         drop(door);
@@ -347,15 +343,15 @@ impl HookDoor {
     /// The person goes on in the terminal, where Claude Code takes the answer and leaves the hook
     /// waiting: nothing here could tell that it was given. One that still reports is left as well.
     pub(crate) fn leave_to_the_terminal(&self) {
-        let calls = self.leave();
+        let questions = self.leave();
         if let Some(keeper) = &self.keeper {
-            keeper.before_they_are_let_go(calls);
+            keeper.before_they_are_let_go(questions);
         }
     }
 
-    /// Returns the calls that the person may answer there with their next key.
-    fn leave(&self) -> Vec<String> {
-        let (left, mut calls) = {
+    /// Returns the questions that the person may answer there with their next key.
+    fn leave(&self) -> Vec<ItemKey> {
+        let (left, mut questions) = {
             let mut door = locked(&self.door);
             door.touch();
             let left = std::mem::take(&mut door.waiting);
@@ -364,14 +360,14 @@ impl HookDoor {
             (left, std::mem::take(&mut door.asked_there))
         };
         if left.is_empty() {
-            return calls;
+            return questions;
         }
         for asking in left {
             let _ = asking.connection.shutdown(Shutdown::Both);
-            calls.extend(asking.calls);
+            questions.push(asking.id);
         }
         self.shared.wake();
-        calls
+        questions
     }
 
     pub(crate) fn waits(&self, ask: &ItemKey) -> bool {
@@ -592,8 +588,9 @@ impl Listening {
             match what {
                 Come::Report(written) => match Report::read(&written) {
                     Some(Report::PermissionRequest(request)) => {
-                        let calls = self.runner.calls_asked_for(&request);
-                        locked(&self.door).is_asked_there(calls);
+                        let question = ItemKey::new(Uuid::new_v4().to_string());
+                        self.keeper_hears_of(&question, &request);
+                        locked(&self.door).is_asked_there(question);
                         self.runner.hear(at, Report::PermissionRequest(request));
                     }
                     Some(report) => self.runner.hear(at, report),
@@ -620,7 +617,7 @@ impl Listening {
 
     fn ask(&mut self, at: SaidAt, request: Request, connection: UnixStream) {
         let id = ItemKey::new(Uuid::new_v4().to_string());
-        let calls = self.runner.calls_asked_for(&request);
+        self.keeper_hears_of(&id, &request);
         // Held until the question stands among those that wait, so a key comes before it or after it.
         let mut door = locked(&self.door);
         let is_taken = self.asking.len() < MOST_ASKS
@@ -628,7 +625,7 @@ impl Listening {
             && door.touched < Some(at);
         let ours = connection.try_clone().ok().filter(|_| is_taken);
         let Some(ours) = ours else {
-            door.is_asked_there(calls);
+            door.is_asked_there(id.clone());
             self.runner.ask(at, id, request, Waits::InTheTerminal);
             return;
         };
@@ -637,11 +634,17 @@ impl Listening {
             door.waiting.push(Asking {
                 id,
                 form,
-                calls,
                 connection,
             });
         } else {
-            door.is_asked_there(calls);
+            door.is_asked_there(id);
+        }
+    }
+
+    /// Before anybody can answer it.
+    fn keeper_hears_of(&self, question: &ItemKey, request: &Request) {
+        if let Some(keeper) = self.calls.as_ref().and_then(Calls::keeper) {
+            keeper.is_asked(question.clone(), self.runner.calls_asked_for(request));
         }
     }
 

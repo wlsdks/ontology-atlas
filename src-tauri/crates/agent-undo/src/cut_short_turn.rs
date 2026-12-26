@@ -86,7 +86,7 @@ pub(crate) fn unlisted_files(
 ) -> BTreeSet<String> {
     let listed: BTreeMap<&String, Option<&String>> = record
         .into_iter()
-        .flat_map(|record| &record.groups)
+        .flat_map(|record| record.groups.iter().chain(&record.cannot_tell))
         .filter(|group| group.turn == turn)
         .flat_map(|group| &group.files)
         .map(|file| (&file.path, file.after.as_ref()))

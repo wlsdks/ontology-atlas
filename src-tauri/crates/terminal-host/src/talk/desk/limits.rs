@@ -17,8 +17,9 @@ pub(super) struct Limits {
     of_the_message: TurnLimit,
     given: Vec<Given>,
     works: bool,
-    /// A message came in after a call last ended, so Claude Code begins with it once it is done.
-    another_waits: bool,
+    /// What the messages are held to that came in after a call last ended: Claude Code begins with them once
+    /// it is done, and tells nothing of that.
+    of_those_that_wait: Option<TurnLimit>,
 }
 
 /// A message of Atlas's that the agent did not say back yet.
@@ -91,7 +92,7 @@ impl Limits {
         let limit = self.taken(text).unwrap_or_default();
         if self.works {
             self.of_the_message = self.of_the_message.max(limit);
-            self.another_waits = true;
+            self.of_those_that_wait = self.of_those_that_wait.max(Some(limit));
         } else {
             self.of_the_message = limit;
         }
@@ -109,13 +110,14 @@ impl Limits {
 
     /// Claude takes what waits as a call of the conversation ends.
     pub(super) fn call_ended(&mut self) {
-        self.another_waits = false;
+        self.of_those_that_wait = None;
     }
 
     pub(super) fn rests(&mut self, left_running: RunsOn) {
-        self.works = std::mem::take(&mut self.another_waits);
-        if left_running == RunsOn::Nothing && !self.works && self.given.is_empty() {
-            self.of_the_message = TurnLimit::default();
+        let of_the_next = self.of_those_that_wait.take();
+        self.works = of_the_next.is_some();
+        if left_running == RunsOn::Nothing && self.given.is_empty() {
+            self.of_the_message = of_the_next.unwrap_or_default();
         }
         for one in &mut self.given {
             one.how = match one.how {
@@ -183,11 +185,11 @@ mod tests {
         limits.rests(RunsOn::Nothing);
         assert_eq!(
             limits.now(),
-            ReadsOnly,
-            "the second is worked on now, unheard"
+            Follows,
+            "the second is worked on now, unheard, and nothing holds it"
         );
         limits.prompt("more");
-        assert_eq!(limits.now(), ReadsOnly);
+        assert_eq!(limits.now(), Follows);
         limits.call_ended();
         limits.rests(RunsOn::MayBe);
         limits.prompt("then this");

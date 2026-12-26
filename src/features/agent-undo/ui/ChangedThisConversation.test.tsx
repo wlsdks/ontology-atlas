@@ -18,7 +18,7 @@ const group = (id: string, turn: number, files: readonly (string | Group['files'
   ...over,
 });
 const listing = (groups: Group[], over: Partial<UndoConversationChanges> = {}): UndoConversationChanges =>
-  ({ conversationId: 'chat', groups, unrecorded: false, cutShort: null, changedByOthers: [], ...over });
+  ({ conversationId: 'chat', groups, unrecorded: false, cutShort: null, changedByOthers: [], cannotTell: [], ...over });
 
 const rename: UndoConversationChanges = {
   conversationId: 'chat',
@@ -36,7 +36,7 @@ const rename: UndoConversationChanges = {
     { id: '2-1', turn: 2, undone: false, undoUnfinished: false, mayHoldOthers: false, files: [{ path: 'concepts/later.md', change: 'modified', heldBack: 'edited' }] },
   ],
   unrecorded: false,
-  cutShort: null, changedByOthers: [],
+  cutShort: null, changedByOthers: [], cannotTell: [],
 };
 
 // What a request began with is kept for the app's life, so each test talks in a folder of its own.
@@ -190,7 +190,7 @@ describe('Changed this conversation', () => {
 
   it('says before the press which files Undo leaves to someone else, and that a long write may hold their words', async () => {
     tauri.invoke.mockResolvedValue(listing([group('1-1', 1, ['a.md'], { mayHoldOthers: true }), group('2-1', 2, ['b.md'])], {
-      changedByOthers: [{ turn: 1, files: ['a.md', 'mine.md'] }],
+      changedByOthers: [{ turn: 1, files: ['a.md', 'mine.md'] }], cannotTell: [],
     }));
     await showEarlier();
     const [first, ...rest] = await screen.findAllByTestId('agent-undo-others');
@@ -200,11 +200,11 @@ describe('Changed this conversation', () => {
   });
 
   it('says a turn whose last scan failed is not listed yet, and lets Undo all record and undo it', async () => {
-    let stored: UndoConversationChanges = { conversationId: 'chat', groups: [], unrecorded: true, cutShort: null, changedByOthers: [] };
+    let stored: UndoConversationChanges = { conversationId: 'chat', groups: [], unrecorded: true, cutShort: null, changedByOthers: [], cannotTell: [] };
     tauri.invoke.mockImplementation((command: string) => {
       if (command === 'agent_undo_changes') return Promise.resolve(stored);
       if (command === 'agent_undo_undo') {
-        stored = { conversationId: 'chat', groups: [{ ...rename.groups[1]!, undone: true }], unrecorded: false, cutShort: null, changedByOthers: [] };
+        stored = { conversationId: 'chat', groups: [{ ...rename.groups[1]!, undone: true }], unrecorded: false, cutShort: null, changedByOthers: [], cannotTell: [] };
         return Promise.resolve({ restored: ['2-1'], refused: [], changes: stored });
       }
       return Promise.reject(new Error(`unexpected ${command}`));

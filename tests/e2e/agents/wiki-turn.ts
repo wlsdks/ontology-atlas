@@ -34,7 +34,7 @@ async function installUndoStore(page: Page): Promise<void> {
         })),
       })),
       unrecorded: false,
-      cutShort: null, changedByOthers: [],
+      cutShort: null, changedByOthers: [], cannotTell: [],
     });
     const answer = (command: string, args: Record<string, unknown>): unknown => {
       if (command === 'agent_undo_begin_turn') return { turnId: String(turns + 1), cost: { files: 3, readFiles: 3, readBytes: 300, storedBytes: 300 }, elapsedMs: 1, storeBytes: 300 };

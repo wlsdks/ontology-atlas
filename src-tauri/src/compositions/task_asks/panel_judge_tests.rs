@@ -196,7 +196,7 @@ impl Talk {
         self.desk.answered(0, stop);
         let vault = self.desk.vault().to_str().unwrap().to_owned();
         let mut next = crate::turn_keeper::TurnKeeper::new(vault, "next".into());
-        until("the turn is closed", || next.begin().is_ok());
+        until("the turn is closed", || next.begin(&[]).is_ok());
     }
 
     fn saves(&self, name: &str, text: &str) {
@@ -211,6 +211,31 @@ impl Talk {
         let changes = store.changes(self.asked["id"].as_str().unwrap()).unwrap();
         let others = changes.changed_by_others.into_iter();
         others.flat_map(|one| one.files).collect()
+    }
+
+    /// The files Atlas asks about, as it cannot tell who changed them.
+    fn doubts(&self) -> Vec<String> {
+        let vault = self.desk.vault();
+        let (store, _) = crate::vault::store_of(vault.to_str().unwrap()).unwrap();
+        let changes = store.changes(self.asked["id"].as_str().unwrap()).unwrap();
+        let doubts = changes.cannot_tell.into_iter();
+        let mut files: Vec<String> = doubts.map(|doubt| doubt.file.path).collect();
+        files.sort();
+        files
+    }
+
+    /// The question stands in the terminal until `answers`, and somebody saves a file meanwhile.
+    fn saves_while_it_asks(&self, asks: &Value, name: &str, answers: &str) {
+        let mut asks = asks.clone();
+        asks["hook_event_name"] = json!("PermissionRequest");
+        self.desk.reports(0, &[asks]);
+        let terminal = &self.told["terminal"];
+        self.desk
+            .waits("a question", terminal, |view| !view.asks.is_empty());
+        self.saves(name, "saved elsewhere");
+        let key = self.desk.host.write(terminal.as_str().unwrap(), answers);
+        key.unwrap();
+        self.desk.told(0, "did");
     }
 }
 
@@ -234,7 +259,8 @@ fn a_call_that_no_report_follows_makes_nobody_else_s_change_the_agent_s() {
     talk.saves("later.md", "saved elsewhere");
     talk.stops();
     assert_eq!(talk.changed(), ["agent.md", "shared.md"]);
-    assert_eq!(talk.left_alone(), ["later.md", "shared.md", "theirs.md"]);
+    assert_eq!(talk.left_alone(), ["shared.md"], "no call ran yet");
+    assert_eq!(talk.doubts(), ["later.md", "shared.md", "theirs.md"]);
     let vault = talk.desk.vault();
     let (store, _) = crate::vault::store_of(vault.to_str().unwrap()).unwrap();
     let changes = store.changes(talk.asked["id"].as_str().unwrap()).unwrap();
@@ -247,21 +273,57 @@ fn what_was_saved_while_a_question_stood_in_the_terminal_is_not_the_agent_s() {
     talk.prompts("write");
     let writes = runs("write");
     talk.judged(writes.clone());
-    let mut asks = writes.clone();
-    asks["hook_event_name"] = json!("PermissionRequest");
-    talk.desk.reports(0, &[asks]);
-    let terminal = &talk.told["terminal"];
-    talk.desk
-        .waits("a question", terminal, |view| !view.asks.is_empty());
-    talk.saves("theirs.md", "saved elsewhere");
-    let key = talk.desk.host.write(terminal.as_str().unwrap(), "1");
-    key.unwrap();
-    talk.desk.told(0, "did");
+    talk.saves_while_it_asks(&writes, "theirs.md", "1");
     talk.saves("agent.md", "written");
     talk.ends(&writes);
     talk.stops();
     assert_eq!(talk.changed(), ["agent.md"]);
     assert_eq!(talk.left_alone(), ["theirs.md"]);
+}
+
+#[test]
+fn a_question_whose_call_another_hook_rewrote_still_sets_the_wait_apart() {
+    let talk = Talk::opened(|_| {});
+    talk.prompts("write");
+    let writes = runs("git status");
+    talk.judged(writes.clone());
+    talk.saves_while_it_asks(&runs("wrapped git status"), "theirs.md", "1");
+    talk.saves("agent.md", "written");
+    talk.ends(&writes);
+    talk.stops();
+    assert_eq!(talk.changed(), ["agent.md"]);
+    assert_eq!(talk.left_alone(), ["theirs.md"]);
+    assert!(talk.doubts().is_empty());
+}
+
+#[test]
+fn a_rewritten_question_that_two_calls_can_be_of_leaves_a_doubt() {
+    let talk = Talk::opened(|_| {});
+    talk.prompts("write");
+    let (one, another) = (runs("git status"), runs("write"));
+    talk.judged(one.clone());
+    talk.judged(another.clone());
+    talk.saves_while_it_asks(&runs("wrapped git status"), "either.md", "1");
+    talk.saves("agent.md", "written");
+    talk.ends(&one);
+    talk.ends(&another);
+    talk.stops();
+    assert_eq!(talk.changed(), ["agent.md"]);
+    assert_eq!(talk.doubts(), ["either.md"]);
+    assert!(talk.left_alone().is_empty());
+}
+
+#[test]
+fn what_a_command_wrote_before_it_was_stopped_is_asked_about() {
+    let talk = Talk::opened(|_| {});
+    talk.prompts("write");
+    talk.judged(runs("write"));
+    talk.saves("half.md", "written before it was stopped");
+    let stopped = json!({ "hook_event_name": "Interrupt" });
+    talk.desk.answered(0, stopped);
+    talk.stops();
+    assert!(talk.changed().is_empty() && talk.left_alone().is_empty());
+    assert_eq!(talk.doubts(), ["half.md"]);
 }
 
 #[test]
