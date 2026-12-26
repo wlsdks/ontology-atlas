@@ -30,4 +30,6 @@ pub use vault_writer::VaultWriter;
 #[cfg(test)]
 mod fault_tests;
 #[cfg(test)]
+mod generated_types_tests;
+#[cfg(test)]
 mod tests;

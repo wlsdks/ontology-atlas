@@ -1,5 +1,6 @@
 //! What the store answers the page: a begun turn, a conversation's changes and an undo.
 
+use atlas_contract::PageType;
 use serde::Serialize;
 
 use crate::conversation_record::{ChangedByOthers, NotSeen};
@@ -17,7 +18,8 @@ pub struct TurnBegun {
     pub store_bytes: u64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
 #[serde(rename_all = "camelCase")]
 pub enum FileChange {
     Created,
@@ -25,7 +27,8 @@ pub enum FileChange {
     Deleted,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
 #[serde(rename_all = "camelCase")]
 pub struct ChangedFile {
     pub path: String,
@@ -71,7 +74,8 @@ pub struct ConversationChanges {
     pub cannot_tell: Vec<CannotTell>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
 #[serde(rename_all = "camelCase")]
 pub struct CannotTell {
     /// Another one once either text is another.
@@ -86,7 +90,8 @@ pub struct CannotTell {
 }
 
 /// One of the two texts the person decides between.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum ShownText {
     NoFile,
