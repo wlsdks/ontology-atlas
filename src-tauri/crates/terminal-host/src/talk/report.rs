@@ -31,6 +31,10 @@ pub(super) enum Report {
         last_assistant_message: Option<String>,
         background_tasks: Option<Vec<Value>>,
     },
+    /// Its `last_assistant_message` is the text of the failure, and no words of the agent.
+    StopFailure {
+        error: Option<String>,
+    },
     Interrupt {},
     SessionEnd {},
 }

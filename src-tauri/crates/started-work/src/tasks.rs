@@ -87,7 +87,7 @@ pub struct Ask {
     pub size: Size,
 }
 
-/// The conversations of the tasks, held for whoever shows them.
+/// What the agents of the tasks say, one conversation for each terminal, held for whoever shows them.
 pub trait Talks: Send + Sync {
     /// Is called on the one thread that hears every terminal, and answers when it wants to be called
     /// again where nothing is said before.
@@ -250,8 +250,11 @@ impl StartedWork {
         self.host.answer(order)
     }
 
-    pub fn is_listed(&self, task: Uuid) -> bool {
-        self.held().find(task).is_some()
+    /// Whether a terminal of this name was opened in the task.
+    pub fn has_terminal(&self, task: Uuid, terminal: &str) -> bool {
+        let mut held = self.held();
+        let task = held.find(task);
+        task.is_some_and(|task| task.terminals.iter().any(|one| one == terminal))
     }
 
     fn held(&self) -> MutexGuard<'_, Held> {

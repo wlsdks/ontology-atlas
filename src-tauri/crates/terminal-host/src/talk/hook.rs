@@ -11,7 +11,7 @@ pub(super) const MISSED: &str = "missed";
 /// It speaks to a socket itself, so a report starts one program.
 pub(super) const SHELL: &str = "/bin/zsh";
 
-const TOLD: [&str; 10] = [
+const TOLD: [&str; 11] = [
     "SessionStart",
     "UserPromptSubmit",
     "MessageDisplay",
@@ -20,11 +20,14 @@ const TOLD: [&str; 10] = [
     "PostToolUseFailure",
     "Notification",
     "Stop",
+    "StopFailure",
     "Interrupt",
     "SessionEnd",
 ];
 /// Claude Code waits for a report, and ends one of an Atlas that hangs after so many seconds.
 const TELLS_FOR: u64 = 5;
+/// The longest of these is how long Claude Code may take to quit.
+const ENDS_FOR: u64 = 1;
 /// Claude Code would end one that waits after ten minutes, and the person may be away for longer.
 const ASKS_FOR: u64 = 24 * 60 * 60;
 
@@ -61,7 +64,14 @@ pub(super) fn hooks(folder: &Path) -> Option<Map<String, Value>> {
             "timeout": limit,
         }] }])
     };
-    let told = TOLD.map(|name| (name.to_owned(), entry("says", TELLS_FOR)));
+    let told = TOLD.map(|name| {
+        let limit = if name == "SessionEnd" {
+            ENDS_FOR
+        } else {
+            TELLS_FOR
+        };
+        (name.to_owned(), entry("says", limit))
+    });
     let asked = ("PermissionRequest".to_owned(), entry("asks", ASKS_FOR));
     Some(told.into_iter().chain([asked]).collect())
 }

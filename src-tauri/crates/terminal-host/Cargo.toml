@@ -58,6 +58,8 @@ machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
 rustix = { version = "1", default-features = false, features = ["time"] }
 
 [dev-dependencies]
+# The conversation that what is heard becomes.
+turn-engine = { path = "../turn-engine" }
 # Outside input in random pieces.
 proptest = "1"
 

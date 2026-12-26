@@ -183,9 +183,9 @@ impl Performs<TaskAskAnswer> for Reads {
     ) -> Result<TaskAskAnswerSeen, TaskAskAnswerFailure> {
         let seen = self
             .talks
-            .waiting(&target.ask, |task, ask| TaskAskAnswerSeen {
+            .waiting(&target.ask, |of, ask| TaskAskAnswerSeen {
                 kind: ask.what.word(),
-                task: AskingTask::of(task),
+                task: AskingTask::of(of.task),
             });
         seen.ok_or(TaskAskAnswerFailure::NotWaiting)
     }

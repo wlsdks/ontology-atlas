@@ -33,6 +33,7 @@ pub(super) const fn standing_after(turn: &TalkTurn) -> TalkStanding {
     match turn.ended {
         Some(Ended::Whole) => TalkStanding::Answered,
         Some(Ended::Stopped) => TalkStanding::Stopped,
+        Some(Ended::Failed { .. }) => TalkStanding::Failed,
         Some(Ended::NotTold) | None => TalkStanding::Unknown,
     }
 }

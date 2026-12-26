@@ -6,8 +6,8 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use agent_talk::{
-    AnsweredAt, Ask, AskEnd, Earlier, Ended, Heard, Helper, ItemKey, LastWords, Part, PartPlace,
-    RightToAnswer, RunsOn, Said, SaidAt, StepDetail, StepState, WhyMissed, Written,
+    AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, Heard, Helper, ItemKey, LastWords, Part,
+    PartPlace, RightToAnswer, RunsOn, Said, SaidAt, StepDetail, StepState, WhyMissed, Written,
 };
 use serde_json::{Map, Value};
 
@@ -37,6 +37,8 @@ pub(super) enum Waits {
 struct OwnTurn {
     key: ItemKey,
     began: SaidAt,
+    /// The latest report that is of it for certain.
+    last_at: SaidAt,
     /// What stands for a message that was not heard, for one that comes late.
     unheard: Option<ItemKey>,
     /// Claude Code's own name of it.
@@ -119,7 +121,7 @@ impl Runner {
         match report {
             Report::SessionStart { source } => {
                 let earlier = match source.as_deref() {
-                    Some("resume") => Earlier::NotHeard,
+                    Some("resume" | "fork") => Earlier::NotHeard,
                     _ => Earlier::Nothing,
                 };
                 self.say(at, Said::Open(earlier));
@@ -178,7 +180,11 @@ impl Runner {
                     Some(tasks) if tasks.is_empty() => RunsOn::Nothing,
                     _ => RunsOn::MayBe,
                 };
-                self.stop(at, last_assistant_message, runs_on);
+                self.stop(at, Ended::Whole, last_assistant_message, runs_on);
+            }
+            Report::StopFailure { error } => {
+                let by = error.as_deref().map_or(FailedBy::Unknown, failed_by);
+                self.stop(at, Ended::Failed { by }, None, RunsOn::MayBe);
             }
             Report::Interrupt {} => self.interrupt(at),
             Report::SessionEnd {} => self.gone(at),
@@ -328,6 +334,7 @@ impl Runner {
         self.turns.push_back(OwnTurn {
             key: turn.clone(),
             began,
+            last_at: began,
             unheard,
             named: None,
             over: None,
@@ -426,7 +433,9 @@ impl Runner {
             return self.turn_at(at).map(|turn| turn.key.clone());
         }
         if let Some(first) = self.queued.first() {
-            let began = first.at;
+            // Its end was not heard, and it can still come.
+            let ran = self.turns.back().map_or(first.at, |last| last.last_at);
+            let began = first.at.max(ran).min(at);
             let turn = self.begin(began, None);
             self.take_queued(&turn, |_| true);
             return Some(turn);
@@ -444,8 +453,9 @@ impl Runner {
     }
 
     fn turn_named(&mut self, at: SaidAt, named: String, words: &str) -> Option<ItemKey> {
-        let mut known = self.turns.iter().rev();
+        let mut known = self.turns.iter_mut().rev();
         if let Some(turn) = known.find(|turn| turn.named.as_ref() == Some(&named)) {
+            turn.last_at = turn.last_at.max(at);
             let (key, is_open) = (turn.key.clone(), turn.over.is_none());
             if is_open {
                 self.works(at);
@@ -464,6 +474,7 @@ impl Runner {
         let found = unnamed.find(|turn| turn.began <= at && may_be(turn));
         let (key, is_open) = if let Some(turn) = found {
             turn.named = Some(named);
+            turn.last_at = turn.last_at.max(at);
             (turn.key.clone(), turn.over.is_none())
         } else {
             let key = self.begin_unasked(at)?;
@@ -557,13 +568,13 @@ impl Runner {
         }
     }
 
-    fn stop(&mut self, at: SaidAt, reads: Option<String>, runs_on: RunsOn) {
+    fn stop(&mut self, at: SaidAt, how: Ended, reads: Option<String>, runs_on: RunsOn) {
         let is_known = self.turn_at(at).is_some_and(|turn| match &turn.over {
             None => true,
             Some(over) => at <= over.at,
         });
         if is_known || self.begin_unasked(at).is_some() {
-            self.rests(at, Ended::Whole, reads, runs_on);
+            self.rests(at, how, reads, runs_on);
         }
     }
 
@@ -614,6 +625,22 @@ impl Runner {
 
 fn key(of: &str, at: SaidAt) -> ItemKey {
     ItemKey::new(format!("{of}-{}", at.as_epoch_micros()))
+}
+
+fn failed_by(error: &str) -> FailedBy {
+    match error {
+        "rate_limit" => FailedBy::RateLimit,
+        "authentication_failed" => FailedBy::SignIn,
+        "oauth_org_not_allowed" => FailedBy::NotAllowed,
+        "account_on_hold" => FailedBy::AccountOnHold,
+        "billing_error" => FailedBy::Billing,
+        "invalid_request" => FailedBy::Request,
+        "model_not_found" => FailedBy::NoSuchModel,
+        "server_error" => FailedBy::Server,
+        "max_output_tokens" => FailedBy::TooLong,
+        "cloud_credential_error" => FailedBy::CloudSignIn,
+        _ => FailedBy::Unknown,
+    }
 }
 
 fn helper(by: &By) -> Option<Helper> {

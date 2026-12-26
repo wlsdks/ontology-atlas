@@ -8,6 +8,7 @@ use turn_engine::talk::OpenAsk;
 use uuid::Uuid;
 
 use crate::compositions::task_asks::reads::Reads;
+use crate::compositions::task_asks::talks::InTask;
 
 pub(crate) struct TaskAsks;
 
@@ -66,11 +67,11 @@ impl AskingTask {
 }
 
 impl TaskAsk {
-    pub(crate) fn of(task: Uuid, terminal: &str, ask: &OpenAsk) -> Self {
+    pub(crate) fn of(of: &InTask, ask: &OpenAsk) -> Self {
         Self {
             id: ask.id.clone(),
-            task: AskingTask::of(task),
-            terminal: AskingTerminal(terminal.to_owned()),
+            task: AskingTask::of(of.task),
+            terminal: AskingTerminal(of.terminal.clone()),
             asked_at: ask.asked_at,
             elsewhere: ask.elsewhere.clone(),
             what: Arc::clone(&ask.what),

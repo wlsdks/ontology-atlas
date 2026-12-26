@@ -261,16 +261,29 @@ impl Talk {
         state: StepState,
         detail: StepDetail,
     ) {
-        let ended_at = is_told(state).then(|| at.moment()).flatten();
         let known = self.rows.find(&of);
-        let before = known.map(|place| self.rows.line(place).map(|line| &line.body));
-        let is_better_known = match before.flatten() {
-            Some(LineBody::Step { state: before, .. }) => match before {
-                StepState::Runs => state != StepState::Runs,
-                StepState::NotTold => is_told(state),
-                _ => false,
-            },
-            _ => false,
+        let begins = state == StepState::Runs;
+        let started_now = begins.then(|| at.moment()).flatten();
+        let ended_now = is_told(state).then(|| at.moment()).flatten();
+        let line = known.and_then(|place| self.rows.line(place));
+        let (is_better_known, state, started_at, ended_at) = match line.map(|line| &line.body) {
+            Some(LineBody::Step {
+                state: before,
+                started_at,
+                ended_at,
+                ..
+            }) => {
+                let is_end_news = !begins && !is_told(*before) && *before != state;
+                let is_start_news = begins && started_at.is_none();
+                let (state, ended_at) = if is_end_news {
+                    (state, ended_now)
+                } else {
+                    (*before, *ended_at)
+                };
+                let started_at = started_at.or(started_now);
+                (is_end_news || is_start_news, state, started_at, ended_at)
+            }
+            _ => (false, state, started_now, ended_now),
         };
         let added = what.filter(|_| known.is_none());
         if !is_better_known && added.is_none() {
@@ -282,6 +295,7 @@ impl Talk {
             let body = LineBody::Step {
                 step,
                 state,
+                started_at,
                 ended_at,
                 returned,
             };
@@ -290,6 +304,7 @@ impl Talk {
             self.rows.show(TalkChange::StepBecame {
                 id: of,
                 state,
+                started_at,
                 ended_at,
                 returned,
             });
@@ -303,13 +318,17 @@ impl Talk {
     fn output_let_go(&mut self, id: ItemKey) {
         let line = self.rows.find(&id).and_then(|place| self.rows.line(place));
         if let Some(LineBody::Step {
-            state, ended_at, ..
+            state,
+            started_at,
+            ended_at,
+            ..
         }) = line.map(|line| &line.body)
         {
-            let (state, ended_at) = (*state, *ended_at);
+            let (state, started_at, ended_at) = (*state, *started_at, *ended_at);
             self.rows.show(TalkChange::StepBecame {
                 id,
                 state,
+                started_at,
                 ended_at,
                 returned: Returned::LetGo,
             });
@@ -347,14 +366,16 @@ impl Talk {
         };
         if let LineBody::Step {
             state: StepState::Runs,
+            started_at,
             returned,
             ..
         } = &line.body
         {
-            let (id, returned) = (line.id.clone(), *returned);
+            let (id, started_at, returned) = (line.id.clone(), *started_at, *returned);
             self.rows.show(TalkChange::StepBecame {
                 id,
                 state: StepState::NotTold,
+                started_at,
                 ended_at: None,
                 returned,
             });

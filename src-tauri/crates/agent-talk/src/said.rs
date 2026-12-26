@@ -151,8 +151,30 @@ pub enum RunsOn {
 pub enum Ended {
     Whole,
     Stopped,
+    /// What the agent runs on gave up on it.
+    Failed {
+        by: FailedBy,
+    },
     /// Something later shows that it ended.
     NotTold,
+}
+
+/// Why a turn failed, as far as its agent tells.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailedBy {
+    RateLimit,
+    SignIn,
+    NotAllowed,
+    AccountOnHold,
+    Billing,
+    Request,
+    NoSuchModel,
+    Server,
+    /// The answer was longer than the model may give.
+    TooLong,
+    CloudSignIn,
+    Unknown,
 }
 
 #[wire(output)]
@@ -160,7 +182,7 @@ pub enum Ended {
 pub enum Written {
     /// It was handed over as the agent was started.
     AtTheStart,
-    /// Where the agent itself takes messages.
+    /// Where the agent itself takes messages. A schedule or a helper of its own may have written it.
     Elsewhere,
 }
 

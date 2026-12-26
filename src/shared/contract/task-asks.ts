@@ -16,8 +16,8 @@ export interface TaskAsksActs {
 export interface TaskAsksStreams {
   /** What the agent of each started task asks the person now. */
   task_asks: { kind: 'stream'; input: TaskAsksInput; snapshot: TaskAsksSnapshot; item: TaskAsksItem; code: never };
-  /** What the agent of a started task and the person say, as it goes on. */
-  task_talk: { kind: 'stream'; input: TaskTalkInput; snapshot: TaskTalkSnapshot; item: TaskTalkItem; code: 'task-talk-no-task' };
+  /** What one agent of a started task and the person say, as it goes on. */
+  task_talk: { kind: 'stream'; input: TaskTalkInput; snapshot: TaskTalkSnapshot; item: TaskTalkItem; code: 'task-talk-no-talk' };
 }
 
 export type AnswerGiven = { "kind": "allowed" } | { "kind": "refused", reason: string, } | { "kind": "chose", picked: Array<Array<string>>, } | { "kind": "elsewhere" } | { "kind": "unknown" };
@@ -60,7 +60,12 @@ export type EarlierLines = { lines: Array<TalkLine>, turns: Array<TalkTurn>,
  */
 earlier: Count, };
 
-export type Ended = "whole" | "stopped" | "not-told";
+export type Ended = { "kind": "whole" } | { "kind": "stopped" } | { "kind": "failed", by: FailedBy, } | { "kind": "not-told" };
+
+/**
+ * Why a turn failed, as far as its agent tells.
+ */
+export type FailedBy = "rate-limit" | "sign-in" | "not-allowed" | "account-on-hold" | "billing" | "request" | "no-such-model" | "server" | "too-long" | "cloud-sign-in" | "unknown";
 
 /**
  * What a tool was given under one name.
@@ -105,7 +110,11 @@ given: Wanted | null, returned: KeptOutput | null, };
 
 export type KeptOutput = { text: string, shows: OutputShows, };
 
-export type LineBody = { "kind": "person", text: string, written: Written, } | { "kind": "words", text: string, heard: HowHeard, } | { "kind": "step", step: Step, state: StepState, endedAt: Moment | null, returned: Returned, } | { "kind": "answer", step: ItemKey | null, helper: Helper | null, asked: Brief, answer: AnswerGiven, } | { "kind": "gap", sinceAt: Moment | null, };
+export type LineBody = { "kind": "person", text: string, written: Written, } | { "kind": "words", text: string, heard: HowHeard, } | { "kind": "step", step: Step, state: StepState,
+/**
+ * `None` where only its end was heard.
+ */
+startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "answer", step: ItemKey | null, helper: Helper | null, asked: Brief, answer: AnswerGiven, } | { "kind": "gap", sinceAt: Moment | null, };
 
 export type LineCount = { added: Count, removed: Count, };
 
@@ -159,11 +168,11 @@ changed: LineCount | null, helper: Helper | null, };
 
 export type StepState = "runs" | "done" | "failed" | "refused" | "stopped" | "not-told";
 
-export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, endedAt: Moment | null, returned: Returned, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "has-unheard-past" };
+export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLine, } | { "kind": "grew", id: ItemKey, text: string, } | { "kind": "became", line: TalkLine, } | { "kind": "step-became", id: ItemKey, state: StepState, startedAt: Moment | null, endedAt: Moment | null, returned: Returned, } | { "kind": "let-go", many: Count, } | { "kind": "turned", turn: TalkTurn, } | { "kind": "asked", ask: OpenAsk, } | { "kind": "ask-over", id: ItemKey, } | { "kind": "stands", stands: TalkStanding, } | { "kind": "heard", hears: Hears, lastHeardAt: Moment | null, } | { "kind": "has-unheard-past" };
 
 export type TalkLine = { id: ItemKey, turn: ItemKey | null, saidAt: Moment | null, body: LineBody, };
 
-export type TalkStanding = "no-turn" | "works" | "asks" | "asks-elsewhere" | "answered" | "stopped" | "unknown" | "ended";
+export type TalkStanding = "no-turn" | "works" | "asks" | "asks-elsewhere" | "answered" | "stopped" | "failed" | "unknown" | "ended";
 
 export type TalkTurn = { id: ItemKey, startedAt: Moment | null, endedAt: Moment | null, ended: Ended | null,
 /**
@@ -233,17 +242,24 @@ export type TaskAsksSnapshot = {
  */
 asks: Array<TaskAsk>, };
 
-export type TaskTalkBeforeInput = { task: string,
+export type TaskTalkBeforeInput = { of: TaskTalkInput,
 /**
  * The id of the first line the reader has.
  */
 line: string, };
 
+/**
+ * Which conversation: each agent of a task has one of its own.
+ */
 export type TaskTalkInput = {
 /**
  * As the list of started work has it.
  */
-task: string, };
+task: string,
+/**
+ * One of the task's, that an agent runs in or ran in.
+ */
+terminal: string, };
 
 export type TaskTalkItem = { change: TalkChange, };
 
@@ -252,7 +268,7 @@ export type TaskTalkItem = { change: TalkChange, };
  */
 export type TaskTalkSnapshot = { talk: TalkView, };
 
-export type TaskTalkStepInput = { task: string,
+export type TaskTalkStepInput = { of: TaskTalkInput,
 /**
  * The id of the step's line.
  */

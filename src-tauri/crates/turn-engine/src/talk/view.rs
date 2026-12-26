@@ -47,6 +47,7 @@ pub enum TalkStanding {
     AsksElsewhere,
     Answered,
     Stopped,
+    Failed,
     /// The last turn is over and nothing told how.
     Unknown,
     /// The agent is gone.
@@ -92,6 +93,8 @@ pub enum LineBody {
     Step {
         step: Step,
         state: StepState,
+        /// `None` where only its end was heard.
+        started_at: Option<Moment>,
         ended_at: Option<Moment>,
         returned: Returned,
     },
@@ -191,6 +194,7 @@ pub enum TalkChange {
     StepBecame {
         id: ItemKey,
         state: StepState,
+        started_at: Option<Moment>,
         ended_at: Option<Moment>,
         returned: Returned,
     },
@@ -257,17 +261,19 @@ impl TalkView {
             TalkChange::StepBecame {
                 id,
                 state: now,
+                started_at: from,
                 ended_at: at,
                 returned: gave,
             } => {
                 if let Some(LineBody::Step {
                     state,
+                    started_at,
                     ended_at,
                     returned,
                     ..
                 }) = self.body(&id)
                 {
-                    (*state, *ended_at, *returned) = (now, at, gave);
+                    (*state, *started_at, *ended_at, *returned) = (now, from, at, gave);
                 }
             }
             TalkChange::LetGo { many } => {
