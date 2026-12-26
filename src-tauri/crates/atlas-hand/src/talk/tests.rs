@@ -6,6 +6,7 @@ use std::thread::JoinHandle;
 use hand_rules::seen::{AsAsked, Outcome};
 
 use super::*;
+use crate::progress::Flags;
 
 const SOON: Duration = Duration::from_secs(5);
 const NOTES: &str = r#"{"id":"com.apple.notes","path":"/x"}"#;
@@ -13,9 +14,9 @@ const NOTES: &str = r#"{"id":"com.apple.notes","path":"/x"}"#;
 /// What the scripted app does with an act, told by the test as the act runs.
 #[derive(Clone, Copy)]
 enum Step {
-    /// It is about to be touched.
+    /// It is about to be touched, unless the act was called off.
     GoesOut,
-    /// It is done, unless the switch has been set before it went out.
+    /// It is done.
     Ends,
     /// The app gives an error for it.
     Fails,
@@ -48,20 +49,20 @@ impl Apps for Scripted {
             return Err(Why::InFront);
         }
         self.began.send(()).expect("the test listens");
-        let mut is_out = false;
+        let Flags { halt, sent } = self.progress.flags();
         loop {
             match self.steps.recv() {
-                Ok(Step::GoesOut) if !self.progress.halt().load(Ordering::SeqCst) => {
-                    self.progress.goes_out();
-                    is_out = true;
+                // In the order of the hand.
+                Ok(Step::GoesOut) => {
+                    sent.store(true, Ordering::SeqCst);
+                    if halt.load(Ordering::SeqCst) {
+                        sent.store(false, Ordering::SeqCst);
+                        return Err(Why::Stopped);
+                    }
                 }
-                Ok(Step::GoesOut) => {}
                 Ok(Step::Fails) => return Err(Why::Failed),
                 Ok(Step::Ends) | Err(_) => break,
             }
-        }
-        if !is_out {
-            return Err(Why::Stopped);
         }
         let seen = ActSeen {
             outcome: Outcome::Changed,
@@ -79,6 +80,14 @@ impl Apps for Scripted {
     fn in_front(&mut self) -> Vec<(BundleId, bool)> {
         let id = BundleId::parse("com.apple.notes").expect("an identifier");
         vec![(id, self.is_in_front.load(Ordering::SeqCst))]
+    }
+}
+
+fn is_set(flag: &AtomicBool, what: &str) {
+    let began = Instant::now();
+    while !flag.load(Ordering::SeqCst) {
+        assert!(began.elapsed() < SOON, "it never came that {what}");
+        std::thread::yield_now();
     }
 }
 
@@ -160,13 +169,14 @@ impl Atlas {
         self.steps.send(step).expect("the act runs");
     }
 
+    fn goes_out(&self) {
+        self.step(Step::GoesOut);
+        is_set(&self.progress.flags().sent, "the act went out");
+    }
+
     /// The helper has heard that nothing more is to start.
     fn is_halted(&self) {
-        let began = Instant::now();
-        while !self.progress.halt().load(Ordering::SeqCst) {
-            assert!(began.elapsed() < SOON, "the act was not called off");
-            std::thread::yield_now();
-        }
+        is_set(&self.progress.flags().halt, "the act is called off");
     }
 
     fn next(&mut self) -> String {
@@ -261,7 +271,7 @@ fn a_stop_names_the_act_that_had_gone_out_and_no_act_below_it_starts() {
     let mut atlas = talk(SOON);
     atlas.press(1);
     atlas.began();
-    atlas.step(Step::GoesOut);
+    atlas.goes_out();
     atlas.press(2);
     atlas.press(3);
     atlas.ask(4, r#""stop""#);
@@ -275,7 +285,7 @@ fn a_stop_names_the_act_that_had_gone_out_and_no_act_below_it_starts() {
 
     atlas.press(5);
     atlas.began();
-    atlas.step(Step::GoesOut);
+    atlas.goes_out();
     atlas.step(Step::Ends);
     assert!(
         atlas.next().starts_with(r#"{"id":5,"told":"act""#),
@@ -310,8 +320,24 @@ fn an_act_that_had_not_gone_out_does_not_go_out_after_a_stop() {
     atlas.ask(2, r#""stop""#);
     assert_eq!(atlas.next(), r#"{"id":2,"told":"stopped","sent":null}"#);
     atlas.step(Step::GoesOut);
-    atlas.step(Step::Ends);
     assert_eq!(atlas.next(), r#"{"id":1,"told":"refused","why":"stopped"}"#);
+}
+
+/// The hand comes to its flag only after it has begun, and would still have it from the act before.
+#[test]
+fn a_stop_does_not_take_the_act_before_for_the_one_it_stops() {
+    let mut atlas = talk(SOON);
+    atlas.press(1);
+    atlas.began();
+    atlas.goes_out();
+    atlas.step(Step::Ends);
+    assert!(atlas.next().starts_with(r#"{"id":1,"told":"act""#));
+    atlas.press(2);
+    atlas.began();
+    atlas.ask(3, r#""stop""#);
+    assert_eq!(atlas.next(), r#"{"id":3,"told":"stopped","sent":null}"#);
+    atlas.step(Step::GoesOut);
+    assert_eq!(atlas.next(), r#"{"id":2,"told":"refused","why":"stopped"}"#);
 }
 
 #[test]
@@ -326,8 +352,7 @@ fn when_atlas_is_gone_the_act_under_way_ends_and_no_other_starts() {
         .expect("closed");
     atlas.is_halted();
     atlas.step(Step::GoesOut);
-    atlas.step(Step::Ends);
-    assert!(atlas.next().starts_with(r#"{"id":1,"#));
+    assert_eq!(atlas.next(), r#"{"id":1,"told":"refused","why":"stopped"}"#);
     assert_eq!(atlas.next(), r#"{"id":2,"told":"refused","why":"stopped"}"#);
     atlas.has_ended();
 }

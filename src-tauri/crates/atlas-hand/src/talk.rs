@@ -186,7 +186,7 @@ impl<Out: Write + Send + 'static> Talk<Out> {
                         Ok((text, seen)) => Ok(ToldOf::Act { text, seen }),
                         // The app may have done it and given an error for it: "refused" would say that
                         // nothing was sent.
-                        Err(_) if self.progress.has_gone_out(id) => Ok(ToldOf::Act {
+                        Err(_) if self.progress.has_gone_out() => Ok(ToldOf::Act {
                             text: String::new(),
                             seen: cannot_tell(
                                 apps.look(app, requirement).ok().map(|(_, look)| look),

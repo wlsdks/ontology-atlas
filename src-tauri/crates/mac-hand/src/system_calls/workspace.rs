@@ -273,4 +273,14 @@ mod tests {
         let side = |at: usize| u32::from_be_bytes(icon[at..at + 4].try_into().expect("four"));
         assert_eq!((side(16), side(20)), (64, 64));
     }
+
+    #[test]
+    fn an_app_of_macos_is_known_by_its_signature_and_a_folder_has_none() {
+        use crate::system_calls::{Computer as _, ThisMac};
+        let of = |place: &str| ThisMac.signature(Path::new(place));
+        let calculator = of("/System/Applications/Calculator.app").expect("it is signed");
+        assert!(calculator.has_known_signer);
+        assert!(calculator.requirement.contains("com.apple.calculator"));
+        assert_eq!(of("/System/Applications"), None);
+    }
 }

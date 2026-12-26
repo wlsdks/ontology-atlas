@@ -39,6 +39,13 @@
       "set": "“{part}” had already been changed. Nothing was pressed after it.",
       "key": "The {part} key had already been pressed. Nothing was pressed after it."
     },
+    "maybe": {
+      "open": "“{part}” may already have been opened. Nothing was pressed after it.",
+      "press": "“{part}” may already have been pressed. Nothing was pressed after it.",
+      "write": "“{text}” may already have been written. Nothing was pressed after it.",
+      "set": "“{part}” may already have been changed. Nothing was pressed after it.",
+      "key": "The {part} key may already have been pressed. Nothing was pressed after it."
+    },
     "after": "Nothing was pressed after it."
   },
   "upTo": {

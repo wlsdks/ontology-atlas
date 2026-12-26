@@ -23,7 +23,7 @@ use crate::desk::Parts;
 use crate::picks::{NotRead, Picks};
 use crate::picks_item::{NotWritten, PicksItem};
 use crate::system_calls::Computer;
-use crate::system_calls::installed_apps::InstalledApp;
+use crate::system_calls::installed_apps::{InstalledApp, Signature};
 
 mod to_crash;
 #[cfg(test)]
@@ -66,8 +66,16 @@ pub(crate) fn picked(app: &InstalledApp) -> AppPicked {
     AppPicked {
         app: app.copy.clone(),
         name: app.name.clone(),
-        requirement: String::new(),
+        requirement: signed(&app.copy.path).requirement,
         at_ms: 0,
+    }
+}
+
+/// As a developer Apple knows signs an app.
+pub(crate) fn signed(app: &Path) -> Signature {
+    Signature {
+        requirement: format!("signed as {}", app.display()),
+        has_known_signer: true,
     }
 }
 
@@ -76,6 +84,8 @@ pub(crate) fn picked(app: &InstalledApp) -> AppPicked {
 pub(crate) struct PlantedMac {
     pub(crate) apps: Arc<Mutex<Vec<InstalledApp>>>,
     pub(crate) opened: Arc<Mutex<Vec<PathBuf>>>,
+    /// By place, where it is not signed as `signed` says.
+    pub(crate) signatures: Arc<Mutex<HashMap<PathBuf, Option<Signature>>>>,
     /// What happens as an app is opened; it did not start when this says `false`.
     #[cfg(test)]
     pub(crate) opens: Arc<std::sync::OnceLock<Opens>>,
@@ -99,6 +109,11 @@ impl Computer for PlantedMac {
 
     fn icon(&self, _: &Path) -> Option<Vec<u8>> {
         Some(b"png".to_vec())
+    }
+
+    fn signature(&self, app: &Path) -> Option<Signature> {
+        let other = locked(&self.signatures).get(app).cloned();
+        other.unwrap_or_else(|| Some(signed(app)))
     }
 
     fn open_behind(&self, app: &Path) -> bool {

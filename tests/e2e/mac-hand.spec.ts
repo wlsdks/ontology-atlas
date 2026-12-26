@@ -20,7 +20,7 @@ const CONVERSATION = "library-acp-session";
 
 const nowPlus = (ms: number) => new Date(Date.now() + ms).toISOString();
 const picked = (app: typeof NOTES, row: Partial<PickRow> = {}): PickRow => ({ ...app, permission: "allowed", last: null, ...row });
-const asks = (more: Partial<HandAsk> = {}): HandAsk => ({ id: "ask-1", conversation: CONVERSATION, app: REMINDERS, agent: "Claude Agent", askedAt: nowPlus(0), alsoRead: null, ...more });
+const asks = (more: Partial<HandAsk> = {}): HandAsk => ({ id: "ask-1", conversation: CONVERSATION, app: REMINDERS, agent: "Claude Agent", unknownSignerPlace: null, askedAt: nowPlus(0), alsoRead: null, ...more });
 const step = (n: number, act: HandStep["act"], part: string, more: Partial<HandStep> = {}): HandStep => ({ n, act, part, text: null, became: "changed", what: null, ...more });
 const STEPS = [
   step(1, "press", "장보기", { what: "장보기" }),
@@ -219,11 +219,11 @@ test.describe("the question before an app is used", () => {
     const desk = await installDesk(page);
     await openChat(page);
     await request(page, "우유를 장보기 목록에 넣어 줘");
-    const ask = { ...asks({ app: { id: "net.example.notes", name: "Notes\u202Egpj" } }), unknownMaker: { place: "/Users/me/Downloads/Notes.app" } };
+    const ask = asks({ app: { id: "net.example.notes", name: "Notes\u202Egpj" }, unknownSignerPlace: "/Users/me/Downloads/Notes.app", alsoRead: NOTES });
     await desk.tell({ kind: "asks", ask });
     const card = page.getByTestId("mac-hand-ask");
-    await expect(card.getByTestId("mac-hand-ask-unknown-maker")).toHaveText("만든 곳을 확인할 수 없는 앱이에요.net.example.notes/Users/me/Downloads/Notes.app");
-    await expect(card.getByRole("heading")).toHaveText("Notes\\u{202e}gpj 앱을 쓰게 할까요?");
+    await expect(card.getByTestId("mac-hand-ask-unknown-signer")).toContainText("net.example.notes, /Users/me/Downloads/Notes.app");
+    await expect(card.getByRole("heading")).toHaveText("Notes\\u{202e}gpj 앱도 함께 쓰게 할까요?");
   });
 
   /* Found in the narrow talk beside a page: the longest answer filled its button from edge to edge. */

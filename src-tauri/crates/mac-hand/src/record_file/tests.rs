@@ -30,7 +30,8 @@ fn step(n: u32, became: Became) -> HandStep {
 }
 
 fn opened(folder: &TempDir, now_ms: i64) -> (RecordFile, Vec<KeptRun>) {
-    RecordFile::open(&folder.path().join("hand"), now_ms).expect("opens")
+    let (file, found) = RecordFile::open(&folder.path().join("hand"), now_ms).expect("opens");
+    (file, found.runs)
 }
 
 fn text(folder: &TempDir) -> String {
@@ -142,6 +143,21 @@ fn a_record_that_grew_too_long_keeps_its_newest_runs_whole() {
 }
 
 #[test]
+fn a_file_knows_when_it_holds_too_much_while_it_is_open() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let (mut file, _) = opened(&folder, NOW);
+    assert!(!file.holds_too_much(NOW + KEPT_FOR_MS * 2), "it is empty");
+    file.began(Uuid::new_v4(), &began(NOW)).expect("writes");
+    file.began(Uuid::new_v4(), &began(NOW + 5)).expect("writes");
+    assert!(!file.holds_too_much(NOW + KEPT_FOR_MS));
+    assert!(file.holds_too_much(NOW + KEPT_FOR_MS + 1));
+    drop(file);
+    let (file, runs) = opened(&folder, NOW + KEPT_FOR_MS + 1);
+    assert_eq!(runs.len(), 1);
+    assert!(!file.holds_too_much(NOW + KEPT_FOR_MS + 1));
+}
+
+#[test]
 fn a_newer_hand_record_is_kept_as_it_is() {
     let folder = tempfile::tempdir().expect("a folder");
     let id = Uuid::new_v4();
@@ -156,6 +172,7 @@ fn a_newer_hand_record_is_kept_as_it_is() {
     let (mut file, runs) = opened(&folder, NOW);
     assert!(runs.is_empty());
     file.began(id, &began(NOW)).expect("writes");
+    assert!(!file.holds_too_much(NOW + KEPT_FOR_MS * 2));
     assert!(text(&folder).starts_with(&held));
 }
 

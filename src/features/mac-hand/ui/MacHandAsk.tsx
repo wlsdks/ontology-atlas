@@ -20,20 +20,15 @@ const ANSWERS = ['refuse', 'always', 'this-conversation'] as const satisfies rea
 /** The same yes would not hold here: only this one request reads one app and presses in another. */
 const ANSWERS_ACROSS_APPS = ['refuse', 'this-request'] as const satisfies readonly HandAnswer[];
 
-/** Told only of an app signed neither by Apple nor with a Developer ID: `place` is where it stands on the disk. The contract does not have it yet. */
-interface UnknownMaker {
-  unknownMaker?: { place: string } | null;
-}
-
 const name = (words: ReactNode) => <strong className="font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{words}</strong>;
 
 /** Asks the person before an agent may use an app they have not picked, or carry what it read from one app into another. */
-export function MacHandAsk({ ask, onAnswered }: { ask: HandAsk & UnknownMaker; onAnswered: (answer: HandAnswer, send: boolean) => void }) {
+export function MacHandAsk({ ask, onAnswered }: { ask: HandAsk; onAnswered: (answer: HandAnswer, send: boolean) => void }) {
   const t = useTranslations('macHandTalk');
   const inSentence = useAppInSentence();
   const titleId = useId();
   const { press, pressing, failure } = useHandPress();
-  const { app, agent, alsoRead, unknownMaker } = ask;
+  const { app, agent, alsoRead, unknownSignerPlace } = ask;
   const said = inSentence(app);
   const read = alsoRead && inSentence(alsoRead);
   const answers = alsoRead ? ANSWERS_ACROSS_APPS : ANSWERS;
@@ -61,13 +56,9 @@ export function MacHandAsk({ ask, onAnswered }: { ask: HandAsk & UnknownMaker; o
       </div>
       {/* In a short window this scrolls, and the answers stay in reach. */}
       <ul className="atlas-scroll-quiet flex min-h-12 flex-col gap-2 overflow-y-auto border-t border-[color:var(--color-divider)] pt-4 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
-        {unknownMaker ? (
-          <li data-testid="mac-hand-ask-unknown-maker">
-            <p className="text-[color:var(--color-text-primary)]">{t('ask.unknownMaker')}</p>
-            <p className="wrap-anywhere">{spelledOut(app.id)}</p>
-            <p className="wrap-anywhere">{spelledOut(unknownMaker.place)}</p>
-          </li>
-        ) : null}
+        {unknownSignerPlace === null ? null : (
+          <li data-testid="mac-hand-ask-unknown-signer" className="wrap-anywhere text-[color:var(--color-text-primary)]">{t('ask.unknownSigner', { id: spelledOut(app.id), place: spelledOut(unknownSignerPlace) })}</li>
+        )}
         {read ? (
           <li>{t('ask.also.carries', { app: said.app, read: read.app, josa: said.direction })}</li>
         ) : (

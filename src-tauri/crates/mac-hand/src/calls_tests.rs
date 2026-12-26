@@ -346,6 +346,34 @@ fn a_request_that_read_one_app_is_asked_about_before_it_acts_in_another() {
     assert_eq!(desk.hand.acts(), 1);
 }
 
+/// The yes was for what could be carried over when it was given.
+#[test]
+fn an_app_read_after_the_yes_is_asked_about_anew_in_the_same_request() {
+    let chat = installed("com.example.chat", "Chat");
+    let apps = [notes(), mail(), chat];
+    let item = PlantedItem::with(apps.iter().map(picked));
+    let hand = PlantedHand::that(as_asked);
+    let desk = PlantedDesk::tried(&apps, item, hand, Duration::ZERO);
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Notes");
+    desk.looks(&turn, "Mail");
+    desk.presses(&turn, "Mail", "Send");
+    // Read while the question about Notes stands, which the answer to it does not cover.
+    desk.looks(&turn, "Chat");
+    desk.answers("this-request").expect("it is allowed");
+    assert_eq!(
+        code(&desk.presses(&turn, "Mail", "Send")),
+        "waiting_for_person"
+    );
+    assert_eq!(desk.present()["asks"][0]["alsoRead"]["name"], "Chat");
+    assert_eq!(desk.hand.acts(), 0);
+    desk.answers("this-request").expect("it is allowed");
+    assert_eq!(code(&desk.presses(&turn, "Mail", "Send")), "changed");
+    // Nothing new has been read since.
+    desk.looks(&turn, "Notes");
+    assert_eq!(code(&desk.presses(&turn, "Mail", "Send")), "changed");
+}
+
 #[test]
 fn a_question_about_one_request_goes_with_it_and_one_about_an_app_once_it_is_picked() {
     let desk = desk();
@@ -529,4 +557,121 @@ fn an_app_that_did_not_start_leaves_a_step_nobody_can_tell_of() {
     assert_eq!(code(&told), "not_running");
     let last = steps_on_disk(&desk).pop().expect("a step");
     assert_eq!(last["became"], "unknown");
+}
+
+fn replaces(desk: &PlantedDesk, app: &InstalledApp, by: Option<&str>) {
+    let signature = by.map(|requirement| Signature {
+        requirement: requirement.into(),
+        has_known_signer: false,
+    });
+    locked(&desk.mac.signatures).insert(app.copy.path.clone(), signature);
+}
+
+fn requirements_asked_with(desk: &PlantedDesk) -> Vec<String> {
+    let lines = desk.hand.lines().into_iter();
+    lines
+        .filter_map(|line| match line {
+            AskOf::Look { requirement, .. } | AskOf::Act { requirement, .. } => Some(requirement),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Any program of the account can put another app at the path of a picked one.
+#[test]
+fn an_app_that_was_replaced_since_it_was_picked_is_asked_for_anew() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "looked");
+    replaces(&desk, &notes(), Some("cdhash H\"00\""));
+    let told = desk.presses(&turn, "Notes", "Send");
+    assert_eq!(code(&told), "waiting_for_person");
+    let present = desk.present();
+    assert_eq!(present["picks"], json!([]));
+    assert_eq!(
+        present["asks"][0]["unknownSignerPlace"],
+        "/Applications/Notes.app"
+    );
+    assert_eq!(desk.hand.acts(), 0);
+    desk.answers("always").expect("it is allowed");
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "looked");
+    assert_eq!(
+        requirements_asked_with(&desk),
+        ["signed as /Applications/Notes.app", "cdhash H\"00\""]
+    );
+}
+
+#[test]
+fn an_app_allowed_for_one_conversation_is_held_to_its_signature_too() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Mail");
+    assert_eq!(desk.present()["asks"][0]["unknownSignerPlace"], json!(null));
+    // Replaced while the person reads the card: what they allow is what they were asked for.
+    replaces(&desk, &mail(), Some("another"));
+    desk.answers("this-conversation").expect("it is allowed");
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "waiting_for_person");
+    replaces(&desk, &mail(), Some("a third"));
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "waiting_for_person");
+    assert_eq!(desk.present()["asks"].as_array().map(Vec::len), Some(1));
+    desk.answers("this-conversation").expect("it is allowed");
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "looked");
+    assert_eq!(requirements_asked_with(&desk), ["a third"]);
+}
+
+#[test]
+fn a_pick_kept_without_a_signature_is_none() {
+    let mut old = picked(&notes());
+    old.requirement = String::new();
+    let hand = PlantedHand::that(as_asked);
+    let desk = PlantedDesk::tried(&[notes()], PlantedItem::with([old]), hand, Duration::ZERO);
+    let told = desk.looks(&desk.turn(1), "Notes");
+    assert_eq!(code(&told), "waiting_for_person");
+    assert_eq!(desk.present()["picks"], json!([]));
+    assert!(desk.hand.lines().is_empty());
+}
+
+#[test]
+fn an_app_without_a_signature_is_neither_asked_for_nor_picked() {
+    let desk = desk();
+    replaces(&desk, &mail(), None);
+    let told = desk.looks(&desk.turn(1), "Mail");
+    assert!(told.starts_with("never\nNothing was done"), "{told}");
+    assert_eq!(desk.present()["asks"], json!([]));
+    let picked = desk.does("hand_pick", &json!({ "id": "com.apple.mail" }));
+    assert_eq!(picked, Err("hand-app-unsigned".into()));
+}
+
+/// The one at the path is the picked one, and an earlier version of it still runs.
+#[test]
+fn a_running_app_that_is_not_the_picked_one_has_to_be_opened_again() {
+    let hand = PlantedHand::that(|what| match what {
+        AskOf::Look { .. } => Does::Tells(ToldOf::Refused {
+            why: Why::NotThePicked,
+        }),
+        _ => as_asked(what),
+    });
+    let desk = with_notes(hand, Duration::ZERO);
+    let told = desk.looks(&desk.turn(1), "Notes");
+    assert_eq!(code(&told), "not_picked");
+    assert!(told.contains("quit it and open it again"), "{told}");
+    assert_eq!(desk.present()["asks"], json!([]));
+}
+
+/// Another program of the account can write the item without a question.
+#[test]
+fn what_another_program_writes_into_the_item_is_not_taken_over_while_atlas_runs() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    assert_eq!(code(&desk.looks(&turn, "Notes")), "looked");
+    let planted = PlantedItem::with([picked(&notes()), picked(&mail())]);
+    let planted = locked(&planted.text).clone();
+    locked(&desk.item.text).clone_from(&planted);
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "waiting_for_person");
+    desk.does("hand_unpick", &json!({ "id": "com.apple.notes" }))
+        .expect("it is taken off");
+    let kept = locked(&desk.item.text).clone().expect("an item");
+    assert!(!kept.contains("com.apple.mail"), "{kept}");
+    assert_eq!(desk.present()["picks"], json!([]));
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "waiting_for_person");
 }

@@ -5472,8 +5472,8 @@ dependencies = [
 
 [[package]]
 name = "quiet-hand"
-version = "0.0.1"
-source = "git+https://github.com/wlsdks/quiet-hand?rev=7bfc3f74a9c4631a94025230987e1b815ce890e8#7bfc3f74a9c4631a94025230987e1b815ce890e8"
+version = "0.0.2"
+source = "git+https://github.com/wlsdks/quiet-hand?rev=09324bbe3ac413bff13df305f335ec999e0417ac#09324bbe3ac413bff13df305f335ec999e0417ac"
 dependencies = [
  "libc",
  "objc2",

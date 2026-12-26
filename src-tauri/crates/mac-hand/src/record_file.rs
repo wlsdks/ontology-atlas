@@ -18,7 +18,7 @@ const FILE: &str = "record.jsonl";
 const LOCK: &str = "record.lock";
 const FORMAT: u32 = 1;
 const FORMAT_FIELD: &str = "v";
-/// A start that finds more cuts the record to its newest `KEPT_BYTES`.
+/// One that has grown past this is cut to its newest `KEPT_BYTES`.
 const CUT_PAST_BYTES: usize = 1024 * 1024;
 const KEPT_BYTES: usize = 768 * 1024;
 pub(crate) const KEPT_FOR_MS: i64 = 30 * 24 * 60 * 60 * 1000;
@@ -70,28 +70,64 @@ pub(crate) struct KeptRun {
     pub(crate) ended: Option<Ended>,
 }
 
-pub(crate) struct RecordFile(OwnLog);
+pub(crate) struct RecordFile {
+    log: OwnLog,
+    bytes: usize,
+    oldest_ms: Option<i64>,
+    is_of_a_newer_atlas: bool,
+}
+
+/// What was in the file as it was opened.
+#[derive(Debug, Default)]
+pub(crate) struct Found {
+    /// The oldest first.
+    pub(crate) runs: Vec<KeptRun>,
+    /// Those it was too old or too long for, which are in it no more.
+    pub(crate) gone: HashSet<Uuid>,
+}
 
 impl RecordFile {
-    /// With the runs it holds, the oldest first. A file of a newer Atlas is only added to.
-    pub(crate) fn open(folder: &Path, now_ms: i64) -> io::Result<(Self, Vec<KeptRun>)> {
+    /// Without what is too much. A file of a newer Atlas is only added to.
+    pub(crate) fn open(folder: &Path, now_ms: i64) -> io::Result<(Self, Found)> {
         std::fs::create_dir_all(folder)?;
         #[cfg(unix)]
         for_this_account_alone(folder)?;
-        let mut runs = Vec::new();
+        let mut found = Found::default();
+        let mut bytes = 0;
+        let mut is_of_a_newer_atlas = false;
         let log = OwnLog::lock_and_open(&folder.join(FILE), &folder.join(LOCK), |held| {
             let read = Read::of(held);
             let kept = read.kept(held.len(), now_ms);
             let is_whole = read.is_of_a_newer_atlas || kept.len() == read.runs.len();
             let lines = (!is_whole).then(|| read.lines_of(&kept));
-            runs = read.runs;
-            runs.retain(|run| kept.contains(&run.id));
+            bytes = lines.as_ref().map_or(held.len(), Vec::len);
+            is_of_a_newer_atlas = read.is_of_a_newer_atlas;
+            let (runs, gone): (Vec<_>, Vec<_>) = read
+                .runs
+                .into_iter()
+                .partition(|run| kept.contains(&run.id));
+            found.runs = runs;
+            found.gone = gone.into_iter().map(|run| run.id).collect();
             lines
         });
-        Ok((Self(log.map_err(io::Error::other)?), runs))
+        let file = Self {
+            log: log.map_err(io::Error::other)?,
+            bytes,
+            oldest_ms: found.runs.iter().map(|run| run.began.at_ms).min(),
+            is_of_a_newer_atlas,
+        };
+        Ok((file, found))
+    }
+
+    /// Whether opening it anew would take something away.
+    pub(crate) fn holds_too_much(&self, now_ms: i64) -> bool {
+        let is_late = |at_ms| now_ms - at_ms > KEPT_FOR_MS;
+        !self.is_of_a_newer_atlas
+            && (self.bytes > CUT_PAST_BYTES || self.oldest_ms.is_some_and(is_late))
     }
 
     pub(crate) fn began(&mut self, run: Uuid, began: &Began) -> io::Result<()> {
+        self.oldest_ms.get_or_insert(began.at_ms);
         self.add(Some(FORMAT), run, Says::Began(began.clone()), Durable::Yes)
     }
 
@@ -110,7 +146,8 @@ impl RecordFile {
 
     fn add(&mut self, v: Option<u32>, r: Uuid, says: Says, durable: Durable) -> io::Result<()> {
         let line = serde_json::to_vec(&Line { v, r, says })?;
-        self.0.append(&line, durable)
+        self.bytes += line.len() + 1;
+        self.log.append(&line, durable)
     }
 }
 
