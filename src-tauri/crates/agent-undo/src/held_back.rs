@@ -3,13 +3,15 @@
 use std::fs;
 use std::path::Path;
 
+use atlas_contract::PageType;
 use serde::Serialize;
 
 use crate::conversation_record::{ConversationRecord, GroupFile, Place, WriteGroup};
 use crate::undo_error::UndoError;
 use crate::vault_scan::{VaultScan, current_hash};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
 #[serde(rename_all = "camelCase")]
 pub enum HeldBack {
     /// The file no longer holds what the turn left: someone changed it since.

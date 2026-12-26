@@ -1,7 +1,10 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
+import type { CannotTell, ChangedFile, HeldBack } from '@/shared/contract/agent-undo';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { codedFailure, failureDetailOf } from '@/shared/lib/failures/failure-code';
+
+export type { CannotTell as UndoCannotTell, HeldBack as UndoHeldBack, ShownText as UndoShownText } from '@/shared/contract/agent-undo';
 
 /** Mirrors `src-tauri/crates/agent-undo/`, which owns the contract. */
 export interface UndoScanCost {
@@ -18,21 +21,6 @@ export interface UndoTurnBegun {
   storeBytes: number;
 }
 
-export type UndoFileChange = 'created' | 'modified' | 'deleted';
-
-/**
- * Why a file keeps its group from being put back: it was edited since, a later write of the same
- * conversation changed it too, or only the letter case of its name changed and this disk opens the
- * file under both spellings.
- */
-export type UndoHeldBack = 'edited' | 'unsaved' | 'laterWrite' | 'letterCase';
-
-export interface UndoChangedFile {
-  path: string;
-  change: UndoFileChange;
-  heldBack: UndoHeldBack | null;
-}
-
 /** The files one write changed together; Undo puts all of them back or none. */
 export interface UndoChangedGroup {
   id: string;
@@ -42,7 +30,7 @@ export interface UndoChangedGroup {
   undoUnfinished: boolean;
   /** The agent was at work so long that a save another program made meanwhile may be in here too. */
   mayHoldOthers: boolean;
-  files: UndoChangedFile[];
+  files: ChangedFile[];
 }
 
 export interface UndoConversationChanges {
@@ -62,25 +50,12 @@ export interface UndoConversationChanges {
    * Files the agent or somebody else changed during a turn, and Atlas cannot tell which: no undo of the turn
    * takes them. Each goes back by its own `id`, passed to `undoAgentWriteNative` as a group's, once the person saw both texts.
    */
-  cannotTell: UndoCannotTell[];
-}
-
-/** One of the two texts the person decides between. */
-export type UndoShownText = { kind: 'text'; text: string } | { kind: 'no-file' | 'too-long' | 'not-text' | 'not-kept' };
-
-export interface UndoCannotTell extends UndoChangedFile {
-  /** Another one once either text is another, so a press on what no longer stands finds nothing. */
-  id: string;
-  turn: number;
-  undone: boolean;
-  /** What giving it back leaves. */
-  before: UndoShownText;
-  after: UndoShownText;
+  cannotTell: CannotTell[];
 }
 
 export interface UndoOutcome {
   restored: string[];
-  refused: { id: string; files: { path: string; reason: UndoHeldBack }[] }[];
+  refused: { id: string; files: { path: string; reason: HeldBack }[] }[];
   changes: UndoConversationChanges;
 }
 

@@ -67,12 +67,19 @@ pub(super) fn step(
         is_cut |= end < text.len();
         text.get(..end).unwrap_or_default().to_owned()
     };
-    let files = files.map(|file| short(&run.folder.name(file))).collect();
+    let is_atlas = run.is_atlas(tool, server);
+    let concepts = is_atlas.then(|| concepts_named(input)).flatten();
+    // The `path` of a concept is of the code it stands for, which the call leaves as it is.
+    let files = match &concepts {
+        Some(_) => Vec::new(),
+        None => files.map(|file| short(&run.folder.name(file))).collect(),
+    };
     let command = text("command").map(&mut short);
-    let description = text("description").map(&mut short);
+    let described = concepts.as_deref().or_else(|| text("description"));
+    let description = described.map(&mut short);
     Step {
         tool: tool.to_owned(),
-        is_atlas: run.is_atlas(tool, server),
+        is_atlas,
         does: does(tool),
         files,
         command,
@@ -81,6 +88,36 @@ pub(super) fn step(
         changed: (tool == "Edit").then(|| edited(input)).flatten(),
         helper,
     }
+}
+
+/// The concepts that a call of Atlas's tools is about, by the names the map has for them.
+fn concepts_named(input: &Map<String, Value>) -> Option<String> {
+    const LISTS: [&str; 3] = ["concepts", "patches", "relations"];
+    const NAMES: [&str; 8] = [
+        "slug",
+        "fromSlug",
+        "intoSlug",
+        "oldSlug",
+        "newSlug",
+        "from",
+        "to",
+        "projectSlug",
+    ];
+    let text = |of: &Map<String, Value>, name: &str| Some(of.get(name)?.as_str()?.to_owned());
+    let listed = LISTS.iter().filter_map(|list| input.get(*list)?.as_array());
+    let rows = [input]
+        .into_iter()
+        .chain(listed.flatten().filter_map(Value::as_object));
+    let named = rows.flat_map(|row| {
+        let names: Vec<String> = NAMES.iter().filter_map(|name| text(row, name)).collect();
+        if names.is_empty() {
+            text(row, "title").into_iter().collect()
+        } else {
+            names
+        }
+    });
+    let named: Vec<String> = named.collect();
+    (!named.is_empty()).then(|| named.join(", "))
 }
 
 fn does(tool: &str) -> Does {

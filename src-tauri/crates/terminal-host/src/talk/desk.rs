@@ -35,6 +35,7 @@ use super::report::{Named, Report, Request};
 use super::request::AnswerForm;
 use super::runner::{Reply, Runner, Stands, Waits};
 use super::steps::OfRun;
+use crate::judging::AskedOf;
 use crate::opening::{Arrived, HearsTalk};
 use calls::Calls;
 use coming::{Come, Coming, HELD_FOR_ONE, Progress, Reading, Way, read_time};
@@ -430,7 +431,7 @@ impl Held {
         HELD_FOR_ONE
             + match &self.what {
                 Come::Report(written) | Come::Ask(written, _) => written.len(),
-                Come::Told(_) | Come::Missed(_) | Come::NotSeen(_) => 0,
+                Come::Told(_) | Come::Missed(_) | Come::NotSeen(_) | Come::AskNotSeen => 0,
             }
     }
 }
@@ -527,6 +528,11 @@ impl Listening {
                 Progress::More => Come::Missed(WhyMissed::Lost),
                 Progress::Whole(what) => what,
             };
+            let is_asked = coming.head.is_some_and(|head| head.way == Way::Asks);
+            let what = match what {
+                Come::Missed(_) | Come::NotSeen(_) if is_asked => Come::AskNotSeen,
+                what => what,
+            };
             let what = match coming.head {
                 Some(head) => self.arrived(head, what, &coming.connection),
                 None => what,
@@ -599,8 +605,9 @@ impl Listening {
                 Come::Ask(written, connection) => match Report::read(&written) {
                     Some(Report::PermissionRequest(request)) => self.ask(at, request, connection),
                     Some(report) => self.runner.hear(at, report),
-                    None => self.runner.missed(at, WhyMissed::Unreadable),
+                    None => self.ask_not_seen(at),
                 },
+                Come::AskNotSeen => self.ask_not_seen(at),
                 Come::NotSeen(Some(call)) => self.runner.hear(at, Report::PreToolUse(*call)),
                 Come::NotSeen(None) => self.runner.missed(at, WhyMissed::Unreadable),
                 Come::Told(Told::Judged {
@@ -641,9 +648,22 @@ impl Listening {
         }
     }
 
+    fn ask_not_seen(&mut self, at: SaidAt) {
+        let question = ItemKey::new(Uuid::new_v4().to_string());
+        if let Some(keeper) = self.keeper() {
+            keeper.is_asked(question.clone(), AskedOf::NotKnown);
+        }
+        locked(&self.door).is_asked_there(question);
+        self.runner.ask_not_seen(at);
+    }
+
+    fn keeper(&self) -> Option<&keeping::Keeper> {
+        self.calls.as_ref().and_then(Calls::keeper)
+    }
+
     /// Before anybody can answer it.
     fn keeper_hears_of(&self, question: &ItemKey, request: &Request) {
-        if let Some(keeper) = self.calls.as_ref().and_then(Calls::keeper) {
+        if let Some(keeper) = self.keeper() {
             keeper.is_asked(question.clone(), self.runner.calls_asked_for(request));
         }
     }

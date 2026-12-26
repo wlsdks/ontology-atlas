@@ -27,9 +27,17 @@ enum SaidToBe {
 
 struct Question {
     of: BTreeSet<String>,
+    may_be_of: MayBeOf,
     answer: Answer,
     /// A call that ended ran from this answer on, so it is no other's.
     is_used: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MayBeOf {
+    TheseAlone,
+    /// One that nothing told of as well.
+    AnyCall,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -46,7 +54,7 @@ pub(super) struct Calls {
 
 impl Question {
     fn is_of_alone(&self, call: &str) -> bool {
-        self.of.len() == 1 && self.of.contains(call)
+        self.may_be_of == MayBeOf::TheseAlone && self.of.len() == 1 && self.of.contains(call)
     }
 }
 
@@ -83,14 +91,18 @@ impl Calls {
 
     /// One that was let go by a question of its own is asked about no second time.
     pub(super) fn is_asked(&mut self, question: &str, of: AskedOf) {
-        let mut of: BTreeSet<String> = match of {
-            AskedOf::OneOf(calls) => calls.into_iter().collect(),
-            AskedOf::NotKnown => self.not_ended.keys().cloned().collect(),
+        let (mut of, may_be_of): (BTreeSet<String>, _) = match of {
+            AskedOf::OneOf(calls) => (calls.into_iter().collect(), MayBeOf::TheseAlone),
+            AskedOf::NotKnown => {
+                let every = self.not_ended.keys().cloned().collect();
+                (every, MayBeOf::AnyCall)
+            }
         };
         of.retain(|call| !self.is_let_go_alone(call));
         if of.iter().any(|call| self.not_ended.contains_key(call)) {
             let asked = Question {
                 of,
+                may_be_of,
                 answer: Answer::NotYet,
                 is_used: false,
             };
@@ -170,7 +182,8 @@ impl Calls {
             .is_some_and(|began| began.is_said_to_be == SaidToBe::Refused);
         is_said
             || self.questions_of(call).any(|question| {
-                let is_its_own = question.is_of_alone(call) || self.is_the_last_of(question, call);
+                let is_its_own = question.may_be_of == MayBeOf::TheseAlone
+                    && self.is_the_last_of(question, call);
                 is_its_own
                     && match question.answer {
                         Answer::Refused => true,

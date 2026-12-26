@@ -68,8 +68,8 @@ impl Fetches<PanelTalk> for Reads {
         let run = input.of.run();
         let not_kept = Halt::Refused(PanelTalkFailure::NotKept);
         let found = Uuid::parse_str(input.id.as_str()).ok().and_then(|id| {
-            let folder = self.app.folder_of(&input.of.folder, &run).ok()?;
-            self.bring_back(&folder, run, id)
+            let place = self.app.place_of(&input.of.folder, &run).ok()?;
+            self.bring_back(place.folder(), run, id)
         });
         found
             .map(|terminal| PanelTalkOutput { terminal })

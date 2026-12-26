@@ -12,7 +12,7 @@ use crate::claude_line::{BEFORE, ClaudeLine, FIRST_MESSAGE, Then, afterwards, li
 use crate::hand_over::{INSTRUCTIONS_FILE, SERVERS_FILE, SETTINGS};
 use crate::opening::{LONGEST_FIRST_MESSAGE, Refusal};
 use crate::own_claude::{CLAUDE_ITSELF, ON_THE_PATH, what_the_word_runs};
-use crate::ruled_run::{Mode, RuledRun, RuledStart, Tools};
+use crate::ruled_run::{Mode, RuledRun, RuledStart, Settings, Tools};
 
 /// What the line leaves with where `claude` is no plain call of Claude Code.
 pub(crate) const WRAPPED: u8 = 122;
@@ -60,6 +60,9 @@ fn options(run: &RuledRun) -> String {
     });
     if let Some(model) = &run.model {
         options.push_str(&format!(" --model '{}'", model.as_str()));
+    }
+    if run.settings == Settings::TheRulesAlone {
+        options.push_str(r#" --setting-sources """#);
     }
     if run.tools == Tools::None {
         options.push_str(r#" --tools "" --disallowedTools "mcp__*""#);

@@ -3,8 +3,8 @@
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-pub use agent_undo::CallWrites;
 use agent_undo::{AgentWindow, BeforeIt, CallSpan, UndoStore, Until};
+pub use agent_undo::{CallWrites, Leaves, TextThere, text_there};
 use granted_vault::begin_turn;
 
 mod calls;

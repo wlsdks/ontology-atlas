@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use agent_talk::{Answers, Can, Heard, Leave, StepState, TurnLimit, WhyHeldBack, WhyNoUndo};
 use serde_json::json;
 use tempfile::TempDir;
-use turn_engine::{LineBody, Talk};
+use turn_engine::{LineBody, Talk, TalkStanding};
 
 use super::*;
 use crate::judging::{AskedOf, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, MayWrite};
@@ -644,6 +644,25 @@ fn a_call_whose_report_cannot_be_read_asks_and_says_that_nobody_looked() {
             scene.step("b") == Some((StepState::Refused, not_judged.clone(), 1))
         });
         assert_eq!(scene.call("c", "Read"), None, "the next one is judged");
+    }
+}
+
+#[test]
+fn a_question_that_cannot_be_read_is_told_as_one_of_the_terminal_and_the_key_there_lets_it_go() {
+    for report in [unreadable, too_long] {
+        let scene = Scene::new(ByName::default());
+        scene.prompt("write");
+        scene.call("a", "Write");
+        let asks = String::from_utf8(report("a")).unwrap();
+        let asks = asks.replace(BEFORE_A_CALL, "PermissionRequest");
+        let hook = starts_with(scene.folder.path(), "PermissionRequest", asks.as_bytes());
+        assert_eq!(said(hook), None);
+        until("told", || {
+            scene.talk.lock().unwrap().view().stands == TalkStanding::AsksElsewhere
+        });
+        assert_eq!(scene.did(), ["begin", "before a"], "it is no call to judge");
+        let before_the_key = scene.door().passes("1", || scene.did());
+        assert_eq!(before_the_key.last().unwrap(), "let go any");
     }
 }
 

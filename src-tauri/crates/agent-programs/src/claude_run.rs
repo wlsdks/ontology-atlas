@@ -18,6 +18,9 @@ pub struct AddedRules<'a> {
     /// The sources that quotes are checked against.
     pub sources: Option<Sources<'a>>,
     pub writes: Writes,
+    /// The folders its sandbox closes, where the run needs one: then nothing runs outside it and nothing in
+    /// it reaches a host. `None` leaves commands to the person's settings.
+    pub sandbox_closes: Option<&'a [PathBuf]>,
 }
 
 pub struct ToolsOfAtlas<'a> {
@@ -43,7 +46,11 @@ pub enum Writes {
 /// A run follows the person's own settings, their mode among them, and asks or lets go beside them only what
 /// is named here.
 pub fn follows_the_person(added: &AddedRules<'_>) -> Map<String, Value> {
-    let mut ask = secret_files();
+    // A refusal to read holds for a command in the sandbox too, and a question does not.
+    let (mut ask, deny) = match added.sandbox_closes {
+        None => (secret_files(), Vec::new()),
+        Some(_) => (Vec::new(), secret_files()),
+    };
     let mut allow = Vec::new();
     if let Some(atlas) = &added.atlas {
         let named = |tool: &&str| format!("mcp__{}__{tool}", atlas.server);
@@ -59,12 +66,29 @@ pub fn follows_the_person(added: &AddedRules<'_>) -> Map<String, Value> {
     let mut permissions = Map::from_iter([
         ("allow".to_owned(), json!(allow)),
         ("ask".to_owned(), json!(ask)),
-        ("deny".to_owned(), json!([])),
+        ("deny".to_owned(), json!(deny)),
     ]);
     if added.writes == Writes::InItsFolder {
         permissions.insert("blockWritesOutsideWorkingDirectories".into(), true.into());
     }
-    Map::from_iter([("permissions".to_owned(), permissions.into())])
+    let mut rules = Map::from_iter([("permissions".to_owned(), permissions.into())]);
+    if let Some(closed) = added.sandbox_closes {
+        rules.insert("sandbox".into(), own_sandbox(closed));
+    }
+    rules
+}
+
+/// A command runs in the sandbox without a question, or not at all.
+fn own_sandbox(closed: &[PathBuf]) -> Value {
+    json!({
+        "enabled": true,
+        "failIfUnavailable": true,
+        "autoAllowBashIfSandboxed": true,
+        "allowUnsandboxedCommands": false,
+        "excludedCommands": [],
+        "network": { "allowedDomains": [], "strictAllowlist": true },
+        "filesystem": { "allowWrite": [], "denyWrite": closed },
+    })
 }
 
 /// A run without a tool. It is started without them as well.

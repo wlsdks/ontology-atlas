@@ -123,10 +123,10 @@ impl Fetches<PanelTalks> for Reads {
         budget: &Budget,
     ) -> Result<PanelTalksOutput, Halt<Infallible>> {
         let run = of.run();
-        let Ok(folder) = self.app.folder_of(&of.folder, &run) else {
+        let Ok(place) = self.app.place_of(&of.folder, &run) else {
             return Ok(PanelTalksOutput::default());
         };
-        let found = self.talks_in(&folder, &run);
+        let found = self.talks_in(place.folder(), &run);
         budget.left()?;
         Ok(PanelTalksOutput {
             talks: found.talks.into_iter().map(Into::into).collect(),

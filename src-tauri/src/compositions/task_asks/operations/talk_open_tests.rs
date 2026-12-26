@@ -497,16 +497,22 @@ fn a_fix_that_is_discarded_takes_its_conversation_with_it() {
     let desk = PanelDesk::new();
     let mut first = desk.new_talk();
     first["run"] = json!({ "kind": "on-a-fix", "fix": "f1" });
-    let of_it = desk.opens(&first).unwrap()["terminal"].clone();
+    first["mode"] = json!("accepts-edits");
+    let told = desk.opens(&first).unwrap();
+    assert_eq!(told["fixCommands"], "in-a-sandbox");
+    let of_it = told["terminal"].clone();
     desk.waits("an answer", &of_it, is_answered);
     let other = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
     let seen = desk.seen(0);
     let rules = &seen["settings"]["permissions"];
     assert_eq!(rules["blockWritesOutsideWorkingDirectories"], true);
-    assert!(
-        seen["settings"].get("sandbox").is_none(),
-        "nobody saw it hold"
-    );
+    let sandbox = &seen["settings"]["sandbox"];
+    assert_eq!(sandbox["failIfUnavailable"], true);
+    let closed = json!([desk.vault().join(".git")]);
+    assert_eq!(sandbox["filesystem"]["denyWrite"], closed);
+    let args = seen["args"].to_string();
+    assert!(args.contains(r#""--setting-sources","""#), "{args}");
+    assert!(args.contains(r#""--permission-mode","default""#), "{args}");
     assert_eq!(desk.reads.end_of_fix("f2"), Ok(()));
     assert!(desk.runs(&of_it));
     assert_eq!(desk.reads.end_of_fix("f1"), Ok(()));

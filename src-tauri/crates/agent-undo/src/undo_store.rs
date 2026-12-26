@@ -393,7 +393,7 @@ impl UndoStore {
         });
         let mut guard = cell.wait_until(cell.lock(), |state| state.person_writes_running == 0);
         guard.scanning = false;
-        drop(running);
+        std::mem::forget(running);
         // Waiters wake once the caller, holding `guard`, has committed or dropped this scan.
         cell.changed.notify_all();
         let rescanned = scanned.map(|(next, cost)| {

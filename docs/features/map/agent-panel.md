@@ -316,7 +316,11 @@ fix, push and merge still wait for the person. The check of a fix is a second, f
 conversation briefed by Atlas in a worktree of the base commit holding the
 fix's added checks; it reports one `ATLAS-CHECK-RESULT` line, and the one
 that made the fix never judges it. Discarding the fix takes the edit
-allowance away at once.
+allowance away at once. A fix that a panel opens over the person's Claude Code
+is held the same way: its settings name the sandbox and the closed Git folders,
+no file of the person's or the repository's is read beside them, and where no
+sandbox is proven (Windows, Linux) each command asks. Its brief says which of
+the two holds here.
 
 #### Agent Panel — From What to Say First to Next Steps (2026-07-27, Desktop App Only)
 - **The map's dock is the conversation alone** (2026-12-02). The agent tile is
