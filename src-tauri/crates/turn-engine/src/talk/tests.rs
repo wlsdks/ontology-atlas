@@ -722,3 +722,68 @@ fn an_agent_that_is_heard_no_more_asks_nothing_here_and_is_not_said_to_work_or_t
     assert!(view.asks.is_empty());
     assert_eq!(view.stands, TalkStanding::Unknown);
 }
+
+fn let_go(ask: &str) -> Said {
+    let brief = Brief::Plan { plan: "1.".into() };
+    let (ask, step) = (key(ask), None);
+    Said::LetGoByRule { ask, step, brief }
+}
+
+#[test]
+fn what_a_rule_let_go_stands_as_an_answer_of_the_rule_and_was_never_asked() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(let_go("a1"));
+    scene.hear(let_go("a1"));
+    let view = scene.talk.view();
+    assert!(view.asks.is_empty());
+    assert_eq!(view.stands, TalkStanding::Works);
+    let [line] = &view.lines[..] else {
+        panic!("one line")
+    };
+    assert_eq!(line.turn, Some(key("t1")));
+    let by_rule = |body: &LineBody| match body {
+        LineBody::Answer { answer, .. } => {
+            *answer
+                == AnswerGiven::Allowed {
+                    by: AnsweredBy::Rule,
+                }
+        }
+        _ => false,
+    };
+    assert!(by_rule(&line.body));
+}
+
+#[test]
+fn an_agent_is_at_rest_only_where_nothing_waits_runs_or_may_go_on() {
+    let left = |turn: &str, how: Ended, left_running: RunsOn| Said::Rests {
+        turn: key(turn),
+        how,
+        last: LastWords::NotTold,
+        left_running,
+    };
+    let mut scene = scene();
+    assert!(!scene.talk.is_at_rest(), "nothing was heard of a turn");
+    scene.turn("t1");
+    assert!(!scene.talk.is_at_rest());
+    scene.hear(asks("a1"));
+    assert!(!scene.talk.is_at_rest());
+    scene.hear(over("a1", AskEnd::Elsewhere));
+    scene.hear(left("t1", Ended::Whole, RunsOn::Nothing));
+    assert!(scene.talk.is_at_rest());
+    scene.turn("t2");
+    scene.hear(left("t2", Ended::Whole, RunsOn::MayBe));
+    assert!(!scene.talk.is_at_rest(), "a helper may go on");
+    scene.turn("t3");
+    scene.hear(left("t3", Ended::Stopped, RunsOn::Nothing));
+    assert!(!scene.talk.is_at_rest(), "it may still, after a stop");
+    scene.turn("t4");
+    scene.hear(left("t4", Ended::Whole, RunsOn::Nothing));
+    assert!(scene.talk.is_at_rest());
+    scene.hear(Said::AsksElsewhere);
+    assert!(!scene.talk.is_at_rest());
+    scene.turn("t5");
+    scene.hear(left("t5", Ended::Whole, RunsOn::Nothing));
+    scene.hear(Said::Gone);
+    assert!(!scene.talk.is_at_rest(), "nothing is there to end");
+}

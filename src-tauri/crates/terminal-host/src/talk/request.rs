@@ -32,10 +32,7 @@ impl AnswerForm {
             }
             Order::LetGo { leave, .. } => self.allow(leave)?,
         };
-        let told = json!({
-            "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision }
-        });
-        Some(format!("{told}\n"))
+        Some(told(&decision))
     }
 
     fn allow(&self, leave: &Leave) -> Option<Value> {
@@ -57,9 +54,25 @@ impl AnswerForm {
                     { "type": "setMode", "mode": "default", "destination": "session" }
                 ],
             }),
-            _ => json!({ "behavior": "allow" }),
+            _ => plain_leave(),
         })
     }
+}
+
+fn plain_leave() -> Value {
+    json!({ "behavior": "allow" })
+}
+
+fn told(decision: &Value) -> String {
+    let told = json!({
+        "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision }
+    });
+    format!("{told}\n")
+}
+
+/// The line for a command that needs no word of the person's.
+pub(super) fn lets_go_once() -> String {
+    told(&plain_leave())
 }
 
 fn answers(questions: &[AskedQuestion], picked: &[Vec<String>]) -> Value {

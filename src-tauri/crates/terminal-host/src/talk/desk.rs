@@ -5,6 +5,8 @@
 //! goes on standing on the terminal.
 
 mod faults;
+mod lookups;
+mod of_what;
 mod typing;
 
 use std::fs::{self, File, OpenOptions};
@@ -29,8 +31,9 @@ use super::request::AnswerForm;
 use super::runner::{Reply, Runner, Stands, Waits};
 use super::steps::OfRun;
 use crate::opening::{Arrived, HearsTalk};
-use crate::work_folder::WorkFolder;
+use crate::ruled_run::LetsGo;
 use faults::IsHeard;
+pub(crate) use of_what::OfWhat;
 pub(crate) use typing::Hand;
 use typing::{LineWatch, Typing};
 
@@ -56,17 +59,6 @@ const MOST_ASKS: usize = 16;
 const READ_AT_ONCE: usize = 64 * 1024;
 const LONGEST_MISSED: u64 = 64 * 1024;
 const AFTER_A_FAILURE: Duration = Duration::from_millis(200);
-
-/// Of which run the hooks report.
-pub(crate) struct OfWhat {
-    /// The id of its terminal.
-    pub(crate) terminal: String,
-    pub(crate) work: WorkFolder,
-    /// The name of Atlas's own server in this run, if it was handed one.
-    pub(crate) atlas_server: Option<String>,
-    /// The message Claude Code is started with.
-    pub(crate) first_message: Option<String>,
-}
 
 /// Ends its thread as it is dropped.
 pub(crate) struct HookDesk {
@@ -144,6 +136,7 @@ impl HookDesk {
         let run = OfRun {
             folder: of.work,
             atlas_server: of.atlas_server,
+            begins: of.begins,
         };
         to_do.opened.push(Listening {
             listener,
@@ -151,6 +144,7 @@ impl HookDesk {
             terminal: of.terminal,
             runner: Runner::new(run, of.first_message),
             talk,
+            lets_go: of.lets_go,
             looks_at: None,
             door: Arc::clone(&hook_door.door),
             coming: Vec::new(),
@@ -192,6 +186,8 @@ struct Door {
     typing: Typing,
     news: News,
     end: Option<End>,
+    /// The status its agent left with.
+    left_with: Option<u8>,
 }
 
 /// What the thread has not taken yet.
@@ -298,7 +294,8 @@ impl HookDoor {
     }
 
     /// The program ended, whether it reported that or not. Said again, it is told once.
-    pub(crate) fn agent_left(&self) {
+    pub(crate) fn agent_left(&self, status: Option<u8>) {
+        locked(&self.door).left_with = status;
         self.end(End::AgentLeft);
     }
 
@@ -494,6 +491,7 @@ struct Listening {
     terminal: String,
     runner: Runner,
     talk: Arc<dyn HearsTalk>,
+    lets_go: Option<LetsGo>,
     /// When the conversation wants to be called again.
     looks_at: Option<Instant>,
     door: Arc<Mutex<Door>>,
@@ -531,6 +529,8 @@ impl Listening {
         self.hear_hooks_that_ended(now);
         self.tell_what_is_due(news.end);
         if news.end.is_some() {
+            let left_with = locked(&self.door).left_with;
+            self.runner.not_begun(now, left_with);
             self.runner.gone(now);
         }
         self.end_hooks_of_what_is_over();
@@ -638,6 +638,9 @@ impl Listening {
     }
 
     fn ask(&mut self, at: SaidAt, request: Request, connection: UnixStream) {
+        if self.answers_a_lookup(at, &request, &connection) {
+            return;
+        }
         let id = ItemKey::new(Uuid::new_v4().to_string());
         // Held until the question stands among those that wait, so a key comes before it or after it.
         let mut door = locked(&self.door);

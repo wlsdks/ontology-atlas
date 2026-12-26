@@ -14,7 +14,14 @@ impl Project {
     fn new(name: &str) -> Self {
         let base = crate::test_folder::TestFolder::new(&format!("shell-{name}"));
         let code = base.join("code");
-        for folder in ["src", "atlas", ".github", ".git", ".docker"] {
+        for folder in [
+            "src",
+            "atlas",
+            ".github",
+            ".git/objects",
+            ".git/refs",
+            ".docker",
+        ] {
             std::fs::create_dir_all(code.join(folder)).unwrap();
         }
         std::fs::create_dir_all(base.join("outside")).unwrap();
@@ -28,6 +35,7 @@ impl Project {
         ] {
             std::fs::write(code.join(file), "").unwrap();
         }
+        std::fs::write(code.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
         std::fs::write(base.join("outside").join("notes.txt"), "").unwrap();
         #[cfg(unix)]
         {
@@ -36,6 +44,8 @@ impl Project {
                 code.join("src").join("escape.txt"),
             )
             .unwrap();
+            std::os::unix::fs::symlink(code.join("deploy_key"), code.join("src").join("note"))
+                .unwrap();
             std::os::unix::fs::symlink(base.join("outside"), code.join("src").join("out")).unwrap();
         }
         let code = confined_files::verbatim::canonicalize(&code).unwrap();
@@ -62,6 +72,12 @@ impl Project {
         )
     }
 
+    /// In the project's own folder: as a talk asks it, and as every other chat does.
+    fn both_read(&self, command: &str) -> [bool; 2] {
+        let in_code = self.passes(&self.code, command, PlainCommands::ThatNeverStartAnother);
+        [self.claude_code_reads(command), in_code]
+    }
+
     fn reads_from(&self, base: &Path, command: &str) -> bool {
         self.passes(base, command, PlainCommands::ThatNeverStartAnother)
     }
@@ -83,13 +99,21 @@ fn a_look_around_the_project_passes() {
         "ls <P> && ls <P>/src",
         "tree -L 2 <P>",
         "cat <P>/.github/ci.yml",
-        "git log --oneline -20",
-        "git --no-pager log -n 5 --name-only --format='%h %s' HEAD~3",
+        "git --no-pager rev-parse --abbrev-ref HEAD",
+        "git rev-parse --verify feat/x",
+        "git rev-parse --short HEAD",
+        "git rev-parse 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b",
+        "git rev-parse v1-0-g5400",
+        "tree -aL2 <P>",
+        "ls <P> 2>&1",
+        "ls ./s*",
+        "ls s*",
+        "find ./* -name x",
+        "grep -n '^x=~y' <P>/src/app.js",
         "git rev-parse --show-toplevel",
         "head -20 <P>/src/app.js",
         "grep -n -A3 --ignore-case x <P>/src/app.js",
         "ls -1 <P>/src",
-        "git ls-tree -r --name-only HEAD",
     ] {
         assert!(project.reads(command), "{command} should pass");
     }
@@ -184,6 +208,46 @@ fn anything_that_writes_runs_or_leaves_the_project_asks() {
         "git log --show-signature",
         "git log --format=%G?",
         "git log --pretty='format:%h %GS'",
+        // A setting of the repository starts GPG or a way to fetch, whatever the flags.
+        "git log",
+        "git log --oneline -20",
+        "git shortlog",
+        "git ls-tree -r --name-only HEAD",
+        // A file named like a flag stands where the wildcard was.
+        "find *",
+        "find ?delete",
+        "find [-]*",
+        "tree *",
+        "file *",
+        "git rev-parse *",
+        "ls *",
+        "du [-]*",
+        // In quotes it is a name, which may be a link out of the folder.
+        "ls 2>'&1'",
+        "cat nofile 2>'&1'",
+        "ls '2>'&1",
+        "cat '2>/dev/null'",
+        "cat '2>&1'",
+        "cat \"2>&1\"",
+        // `tree` reads the letters after a value as flags of their own.
+        "tree -L1o out.txt",
+        "tree -Io zzz out.txt",
+        "tree -Po zzz out.txt",
+        // A revision that leads Git to an object it lacks, or to the index.
+        "git rev-parse :src/app.js",
+        "git rev-parse HEAD:src",
+        "git rev-parse HEAD~1",
+        "git rev-parse 'HEAD^{tree}'",
+        "git rev-parse 'HEAD@{1}'",
+        "git rev-parse a..b",
+        "git rev-parse 5400",
+        "git rev-parse --short FEED",
+        "cat <P>/src/note",
+        // Words that a shell makes the path of a program or a home folder of.
+        "cat =ls",
+        "ls =ls",
+        "cat src/a:~/x",
+        "cat ^x",
         // Not a command this reads for certain.
         "ls 'unclosed",
         "ls |",
@@ -282,6 +346,8 @@ fn what_claude_code_runs_unasked_goes_without_a_card() {
         "ls",
         "git status",
         "git status --short --branch",
+        "git --no-pager log -n 5 --name-only --format='%h %s' HEAD~3",
+        "git ls-tree -r --name-only HEAD",
         "git diff",
         "git diff --stat HEAD~2 -- src/app.js",
         "git show HEAD",
@@ -290,7 +356,7 @@ fn what_claude_code_runs_unasked_goes_without_a_card() {
         "git blame src/app.js",
         "git branch -a",
         "git branch --show-current && git status -s",
-        "git remote -v",
+        "git remote",
         "grep -rn 'a => b' src",
         "grep -rnE \"foo|bar\" src --include='*.js'",
         "grep -rn 'foo\\|bar$' src | head -20",
@@ -364,6 +430,9 @@ fn a_lookup_that_writes_starts_a_program_or_leaves_the_folder_is_not_passed_to_c
         "git branch new",
         "git branch -D main",
         "git remote add x y",
+        // An address may hold a password.
+        "git remote -v",
+        "cd src && git log",
         "git status --porcelain && git push",
         "git log --show-signature",
         "git stash",
@@ -371,6 +440,7 @@ fn a_lookup_that_writes_starts_a_program_or_leaves_the_folder_is_not_passed_to_c
         // Whose settings name what runs there is not the person.
         "cd vendored && git status",
         "which -i node",
+        "which ../outside/tool",
         "FOO=1 git status",
         "ls &",
         "",
@@ -382,4 +452,218 @@ fn a_lookup_that_writes_starts_a_program_or_leaves_the_folder_is_not_passed_to_c
     assert!(!project.passes(&vendored, "git status", passes));
     assert!(project.passes(&vendored, "ls", passes));
     assert!(!project.passes(&project.base.join("outside"), "ls", passes));
+}
+
+#[test]
+fn a_word_the_shell_may_make_a_program_a_home_or_other_names_of_asks() {
+    let project = Project::new("made-words");
+    for command in ["cat =ls", "ls =ls", "cat src/a:~/x", "cat ^x", "ls ^src"] {
+        assert!(!project.reads(command), "{command} should ask");
+        assert!(!project.claude_code_reads(command), "{command} should ask");
+    }
+    for command in ["echo 'a=b'", "grep -n '^x' src/app.js", "echo a=b"] {
+        assert!(project.claude_code_reads(command), "{command} should pass");
+    }
+}
+
+/// A file named `-delete` may come between the answer and the run, so no look at the folder tells. Of `ls` and
+/// `du` a `-L` follows links out of the folder.
+#[test]
+fn a_wildcard_that_begins_a_word_asks_whatever_stands_in_the_folder() {
+    let project = Project::new("flag-names");
+    for command in [
+        "find *",
+        "find ?delete",
+        "find [-]*",
+        "tree *",
+        "file *",
+        "git log *",
+        "git ls-files *",
+        "grep foo *",
+        "ls *",
+        "wc -l [-]*",
+        "stat *",
+        "du -sh *",
+    ] {
+        assert_eq!(
+            project.both_read(command),
+            [false; 2],
+            "{command} should ask"
+        );
+    }
+    std::fs::write(project.code.join("-delete"), "").unwrap();
+    for command in ["ls ./*", "ls s*", "find s*", "file ./*"] {
+        assert_eq!(
+            project.both_read(command),
+            [true; 2],
+            "{command} should pass"
+        );
+    }
+}
+
+#[test]
+fn a_redirection_in_quotes_is_the_name_of_a_file() {
+    let project = Project::new("quoted-names");
+    let outside = project.base.join("outside");
+    std::os::unix::fs::symlink(outside.join("notes.txt"), project.code.join("2>&1")).unwrap();
+    std::os::unix::fs::symlink(&outside, project.code.join("2>")).unwrap();
+    for command in [
+        "ls 2>'&1'",
+        "cat nofile 2>'&1'",
+        "ls '2>'&1",
+        "cat '2>/dev/null'",
+        "cat '2>&1'",
+        "cat \"2>&1\"",
+        "sed -n 1p '2>/dev/null'",
+        "diff src/app.js '2>/dev/null'",
+        "grep -n foo '2>/dev/null'",
+        "git diff '2>/dev/null'",
+    ] {
+        assert_eq!(
+            project.both_read(command),
+            [false; 2],
+            "{command} should ask"
+        );
+    }
+    assert_eq!(project.both_read("ls src 2>&1"), [true; 2]);
+}
+
+#[test]
+fn no_value_hides_a_flag_and_no_link_a_secret() {
+    let project = Project::new("hidden-flags");
+    for command in [
+        "tree -L1o out.txt",
+        "tree -Io zzz out.txt",
+        "tree -Po zzz out.txt",
+        "grep -A -f src/app.js foo",
+        "grep -C -r foo",
+        "grep -nm -r foo .",
+        "cat src/note",
+        "sed -n 1p src/note",
+        "grep -n foo src/note",
+        "grep -rn foo src/note",
+        "diff src/note src/app.js",
+    ] {
+        assert_eq!(
+            project.both_read(command),
+            [false; 2],
+            "{command} should ask"
+        );
+    }
+    for command in ["tree -aL2 src", "tree -L 2 src", "grep -A 3 foo src/app.js"] {
+        assert_eq!(
+            project.both_read(command),
+            [true; 2],
+            "{command} should pass"
+        );
+    }
+}
+
+/// Where nobody says in which folder the agent's shell stands, no look at a repository's settings holds.
+#[test]
+fn git_is_asked_for_plain_names_alone_where_the_folder_of_the_run_is_not_told() {
+    let project = Project::new("git-names");
+    let in_code = |command: &str| {
+        project.passes(&project.code, command, PlainCommands::ThatNeverStartAnother)
+    };
+    for command in [
+        "git --no-pager rev-parse --abbrev-ref HEAD",
+        "git rev-parse --verify feat/x",
+        "git rev-parse --show-toplevel",
+    ] {
+        assert!(in_code(command), "{command} should pass");
+    }
+    for command in [
+        "git log --oneline",
+        "git shortlog HEAD",
+        "git ls-tree HEAD",
+        "git rev-parse :src/app.js",
+        "git rev-parse HEAD:src",
+        "git rev-parse HEAD~1",
+        "git rev-parse 'HEAD^{tree}'",
+        "git rev-parse 'HEAD@{1}'",
+        "git rev-parse a..b",
+        "git rev-parse 5400",
+    ] {
+        assert!(!in_code(command), "{command} should ask");
+    }
+}
+
+/// A form that takes a revision may lead Git to an object that is not here, and it fetches that by what these name.
+#[test]
+fn git_asks_where_a_repository_names_whom_to_fetch_a_missing_object_from() {
+    let project = Project::new("promised");
+    let config = project.code.join(".git/config");
+    for named in [
+        "[core]\n\tdisambiguate = commit\n",
+        "[extensions]\n\tpartialClone = origin\n",
+        "[remote \"origin\"]\n\tpromisor = true\n",
+        "[remote \"origin\"]\n\tpartialclonefilter = blob:none\n",
+        "[remote \"origin\"]\n\tuploadpack = ./x\n",
+        "[remote \"origin\"]\n\treceivepack = ./x\n",
+    ] {
+        for command in [
+            "git show HEAD~1",
+            "git log",
+            "git ls-tree HEAD",
+            "git rev-parse HEAD:src",
+            "git rev-parse 5400",
+        ] {
+            std::fs::write(&config, "[remote \"origin\"]\n\turl = /x\n").unwrap();
+            assert!(project.claude_code_reads(command), "{command} should pass");
+            std::fs::write(&config, named).unwrap();
+            assert!(
+                !project.claude_code_reads(command),
+                "{command} should ask: {named}"
+            );
+        }
+    }
+}
+
+/// As after a `cd` that the person let through: the agent names the folder it is in by then.
+#[test]
+fn git_asks_in_a_repository_within_the_folder_though_the_agent_moved_there() {
+    let project = Project::new("nested-git");
+    let nested = project.code.join("src/vendored");
+    for folder in [".git/objects", ".git/refs"] {
+        std::fs::create_dir_all(nested.join(folder)).unwrap();
+    }
+    std::fs::write(nested.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    let passes = PlainCommands::ThatClaudeCodeRunsUnasked;
+    for config in [
+        "",
+        "[log]\n\tshowSignature = true\n[gpg]\n\tprogram = ./x\n",
+    ] {
+        std::fs::write(nested.join(".git/config"), config).unwrap();
+        assert!(!project.passes(&nested, "git log", passes));
+        assert!(!project.passes(&nested, "cd . && git log", passes));
+        assert!(project.passes(&nested, "ls", passes));
+    }
+}
+
+#[test]
+fn git_asks_where_its_repository_is_not_the_agent_s_or_names_what_it_would_start() {
+    let project = Project::new("whose-git");
+    let config = project.code.join(".git/config");
+    for command in [
+        "git log --oneline",
+        "git status",
+        "git diff",
+        "git rev-parse HEAD",
+    ] {
+        std::fs::write(&config, "[core]\n\tbare = false\n").unwrap();
+        assert!(project.claude_code_reads(command), "{command} should pass");
+        std::fs::write(&config, "[core]\n\tfsmonitor = ./x\n").unwrap();
+        assert!(!project.claude_code_reads(command), "{command} should ask");
+    }
+    std::fs::write(&config, "").unwrap();
+    let vault_alone = |command: &str| {
+        let passes = PlainCommands::ThatClaudeCodeRunsUnasked;
+        is_read_only_lookup(&[&project.vault], &project.vault, command, passes)
+    };
+    assert!(vault_alone("ls"));
+    assert!(
+        !vault_alone("git status"),
+        "it reads the project around the folder"
+    );
 }

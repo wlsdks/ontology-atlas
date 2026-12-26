@@ -16,7 +16,7 @@ use std::collections::VecDeque;
 use std::time::Instant;
 
 use agent_talk::{
-    Ask, AskEnd, Can, Earlier, Heard, ItemKey, Part, RunsOn, Said, SaidAt, Step, StepDetail,
+    AnsweredBy, Ask, AskEnd, Brief, Can, Earlier, Ended, Heard, ItemKey, Part, RunsOn, Said, SaidAt, Step, StepDetail,
     StepState, WhyMissed, Written,
 };
 
@@ -52,6 +52,8 @@ pub struct Talk {
     asks_over: VecDeque<ItemKey>,
     asks_elsewhere: bool,
     is_gone: bool,
+    /// Whether something of an earlier turn may go on, as far as an end told it.
+    left_running: Option<RunsOn>,
     heard_at: Option<SaidAt>,
     waited: Waited,
 }
@@ -70,6 +72,7 @@ impl Talk {
             asks_over: VecDeque::new(),
             asks_elsewhere: false,
             is_gone: false,
+            left_running: None,
             heard_at: None,
             waited: Waited::default(),
         }
@@ -82,6 +85,16 @@ impl Talk {
     /// Every change since they were last taken, in order.
     pub fn changes(&mut self) -> Vec<TalkChange> {
         self.rows.changes()
+    }
+
+    /// Whether the agent waits for a message and for nothing else, and has nothing left that goes on. What is
+    /// not known for certain counts as no.
+    pub fn is_at_rest(&self) -> bool {
+        let is_over = matches!(
+            self.view().stands,
+            TalkStanding::Answered | TalkStanding::Stopped | TalkStanding::Failed
+        );
+        is_over && self.left_running == Some(RunsOn::Nothing) && self.waited.until().is_none()
     }
 
     /// When it wants to be told the time, where nothing is heard before.
@@ -119,7 +132,13 @@ impl Talk {
                 how,
                 last,
                 left_running,
-            } => self.rest(turn, at, how, last, left_running, now),
+            } => {
+                // A stop ends the turn, and tells nothing of what an earlier one left behind.
+                if how != Ended::Stopped || self.left_running.is_none() {
+                    self.left_running = Some(left_running);
+                }
+                self.rest(turn, at, how, last, left_running, now);
+            }
             Said::Person {
                 of,
                 turn,
@@ -141,6 +160,9 @@ impl Talk {
             } => self.step(of, &turn, at, what, state, detail),
             Said::Asks(ask) => self.asks(ask, at),
             Said::AskOver { ask, how } => self.ask_over(&ask, how),
+            Said::LetGoByRule { ask, step, brief } => self.let_go_by_rule(ask, step, brief, at),
+            // Of the program behind it, and nothing of the conversation.
+            Said::GoesOnAs { .. } => return,
             Said::AsksElsewhere => self.asks_elsewhere = self.asked.is_empty(),
             Said::RunsWith { mode, model } => self.runs_with(mode, model),
             Said::NotBegun { why } => self.rows.show(TalkChange::NotBegun { why }),
@@ -446,7 +468,7 @@ impl Talk {
         self.wait_no_more();
         self.settle_without_last_words();
         if let Some(turn) = self.turn.take() {
-            self.end(&turn, at, agent_talk::Ended::NotTold, None, RunsOn::Nothing);
+            self.end(&turn, at, Ended::NotTold, None, RunsOn::Nothing);
         }
         // What it had left running ended with it.
         for place in self.rows.places() {
@@ -511,6 +533,22 @@ impl Talk {
         self.rows.show(TalkChange::AskOver { id: ask.clone() });
         let (at, turn) = (asked.at, asked.turn.clone());
         self.rows.add(at, ask.clone(), turn, asked.over(how));
+    }
+
+    fn let_go_by_rule(&mut self, ask: ItemKey, step: Option<ItemKey>, asked: Brief, at: SaidAt) {
+        if self.is_gone || self.rows.find(&ask).is_some() {
+            return;
+        }
+        remember(&mut self.asks_over, ask.clone());
+        let body = LineBody::Answer {
+            step,
+            helper: None,
+            asked,
+            answer: AnswerGiven::Allowed {
+                by: AnsweredBy::Rule,
+            },
+        };
+        self.rows.add(at, ask, self.turn.clone(), body);
     }
 
     fn stand(&mut self) {

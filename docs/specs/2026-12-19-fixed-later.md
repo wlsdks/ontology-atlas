@@ -42,7 +42,8 @@ keeps going wrong and where it is today.
 - An "Ask an agent" button there fills the conversation's box and sends nothing
   (`src/views/architecture/model/use-harness-fix-draft.ts:46`). The same channel can also send
   (`src/shared/lib/agent-chat/agent-chat-intent.ts:14`).
-- In the app's conversation `git log` with a fixed set of flags passes without asking
+- In the app's conversation `git log` asks like every other use of Git since 2026-12-26; before, a
+  fixed set of flags passed without asking
   (`src-tauri/src/acp/session/shell_lookup.rs:228-267`). `git show`, `git diff` and `git blame` ask each
   time (`shell_lookup/tests.rs:163-165`). Pages written in the open folder apply at once while undo is
   ready.

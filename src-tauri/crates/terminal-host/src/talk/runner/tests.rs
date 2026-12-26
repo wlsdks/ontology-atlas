@@ -19,6 +19,7 @@ fn of_run() -> OfRun {
     OfRun {
         folder: WorkFolder::of(Path::new(FOLDER)),
         atlas_server: Some(ATLAS.to_owned()),
+        begins: None,
     }
 }
 

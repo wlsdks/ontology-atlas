@@ -16,7 +16,7 @@ mod wanted;
 pub use order::{AnsweredBy, Answers, Can, Leave, Order};
 pub use said::{
     AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, Heard, ItemKey, LastWords, Part, PartPlace,
-    RightToAnswer, RunsOn, Said, SaidAt, StepDetail, StepState, WhyMissed, Written,
+    RightToAnswer, RunsOn, Said, SaidAt, SessionName, StepDetail, StepState, WhyMissed, Written,
 };
 pub use sending::{Sending, WhyNotEntered};
 pub use step::{Brief, Does, HelperAgent, LineCount, Step};

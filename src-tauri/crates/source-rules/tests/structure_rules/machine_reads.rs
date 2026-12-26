@@ -24,8 +24,18 @@ const LISTING_FUNCTIONS: [&str; 2] = ["listed_processes", "with_folders"];
 const OWNER_START: (&str, &str) = ("of_this_computer", "agents_at_work::running");
 /// The crate that reads a kind of fact for every other one, once it has moved there.
 const FACT_OWNERS: [(&str, &str); 1] = [("process listing", "machine_facts")];
-/// A table of what an agent may run without a question. It runs nothing, so what it names is no read.
-const NAMES_COMMANDS_ONLY: &str = "granted_vault::asked_paths::shell_lookup::claude_code";
+/// A table of what an agent may run without a question. What it names is no read as long as it is one:
+/// with a function in it, or a word for what starts a program or opens a file, it is held to the rule.
+const COMMAND_TABLE: &str = "granted_vault::asked_paths::shell_lookup::git_forms";
+const STARTS_OR_OPENS: [&str; 7] = [
+    "Command",
+    "File",
+    "confined_files",
+    "fs",
+    "git_calls",
+    "hardened_git",
+    "process",
+];
 const RAW_LISTINGS: [&str; 7] = [
     "proc_listallpids",
     "proc_listpids",
@@ -119,7 +129,7 @@ pub fn offences(modules: &[Module]) -> Vec<String> {
 /// The modules that read what a fact owner is to read for all, one line for each kind of read.
 pub fn unowned_reads(modules: &[Module]) -> BTreeSet<String> {
     let mut reads = BTreeSet::new();
-    let reading = |module: &&Module| !is_the_port(module) && module.path != NAMES_COMMANDS_ONLY;
+    let reading = |module: &&Module| !is_the_port(module) && !is_the_command_table(module);
     for module in modules.iter().filter(reading) {
         let words = words::of(module);
         let calls = Calls::of(module);
@@ -145,6 +155,15 @@ pub fn unowned_reads(modules: &[Module]) -> BTreeSet<String> {
         }
     }
     reads
+}
+
+fn is_the_command_table(module: &Module) -> bool {
+    let is_const = |item: &Item| matches!(item, Item::Const(_));
+    let words = words::of(module);
+    let mut named = words.paths.iter().flatten();
+    module.path == COMMAND_TABLE
+        && module.items.iter().all(is_const)
+        && !named.any(|part| STARTS_OR_OPENS.contains(&part.as_str()))
 }
 
 fn is_the_port(module: &Module) -> bool {

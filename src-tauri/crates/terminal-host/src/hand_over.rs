@@ -15,18 +15,22 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 
 use crate::composed_folder::composed;
 use crate::opening::{Limit, StatusLine, Tell, Usage};
 use crate::own_claude::{CLAUDE_ITSELF, what_is_on_the_path, whose};
+use crate::ruled_run::RuledRun;
 use crate::talk::HookDoor;
 
 const FOLDER_PREFIX: &str = "atlas-run-";
 /// That of 2.17 and before, whose crash may have left one.
 const EARLIER_PREFIX: &str = "atlas-status-line-";
 const SETTINGS_FILE: &str = "settings.json";
+/// The servers of a [`RuledRun`], with what they are reached by. It is in this folder alone.
+pub(crate) const SERVERS_FILE: &str = "servers.json";
+pub(crate) const INSTRUCTIONS_FILE: &str = "instructions.txt";
 const FIGURES: &str = "figures";
 const LONGEST_FIGURES: u64 = 200;
 /// No window is longer than a week, and the clocks of two computers differ.
@@ -35,7 +39,7 @@ const LONGEST_WINDOW: Duration = Duration::from_hours(8 * 24);
 const DRAWN_BY: Duration = Duration::from_secs(10);
 
 /// The line's variable for the settings file.
-const SETTINGS: &str = "ATLAS_SETTINGS";
+pub(crate) const SETTINGS: &str = "ATLAS_SETTINGS";
 
 /// Whether the file is handed over: only where Claude Code itself opens. Of two settings it takes the
 /// last, so one the person brings would be lost, and what it forbids with it. On the terminal's own
@@ -94,6 +98,13 @@ struct Held {
     _folder: TempDir,
 }
 
+/// What the folder holds beside what Atlas always puts there.
+#[derive(Default)]
+struct Contents {
+    settings: Map<String, Value>,
+    beside: Vec<(&'static str, Vec<u8>)>,
+}
+
 pub(crate) struct HandedOver {
     /// None where nobody listens to the conversation, or the socket could not be made. Beside `held`,
     /// which is locked while the figures are told and written to the disk: whoever types never waits for
@@ -118,15 +129,52 @@ impl HandedOver {
         if line.is_none() && hear.is_none() {
             return Err(io::ErrorKind::NotFound.into());
         }
-        let folder = tempfile::Builder::new()
-            .prefix(FOLDER_PREFIX)
-            .permissions(Permissions::from_mode(0o700))
-            .tempdir()?;
-        let figures = folder.path().join(FIGURES);
         let opens_in = account.map_or_else(|| home.join(".claude"), Path::to_path_buf);
-        let mut settings = Map::new();
+        Self::filled(own_folder()?, Contents::default(), line, hear, &opens_in)
+    }
+
+    /// The same for a run whose rules stand in the file. Without the rules, the servers or the hooks it must
+    /// not start, so each of them that cannot be made is an error.
+    pub(crate) fn ruled(
+        run: &RuledRun,
+        line: Option<&StatusLine>,
+        hear: impl FnOnce(&Path) -> io::Result<HookDoor>,
+        home: &Path,
+    ) -> io::Result<(Self, (&'static str, OsString))> {
+        let folder = own_folder()?;
+        let spelled = [folder.path().to_path_buf(), folder.path().canonicalize()?];
+        let rules = (run.rules)(&spelled).ok_or(io::ErrorKind::InvalidFilename)?;
+        let servers = json!({ "mcpServers": run.servers.0 });
+        let mut beside = vec![(SERVERS_FILE, serde_json::to_vec(&servers)?)];
+        if let Some(instructions) = &run.instructions {
+            beside.push((INSTRUCTIONS_FILE, instructions.clone().into_bytes()));
+        }
+        let contents = Contents {
+            settings: rules,
+            beside,
+        };
+        let opens_in = home.join(".claude");
+        let made = Self::filled(folder, contents, line, Some(hear), &opens_in)?;
+        if made.0.hooks.is_none() {
+            return Err(io::Error::other("nothing would hear the run"));
+        }
+        Ok(made)
+    }
+
+    fn filled(
+        folder: TempDir,
+        contents: Contents,
+        line: Option<&StatusLine>,
+        hear: Option<impl FnOnce(&Path) -> io::Result<HookDoor>>,
+        opens_in: &Path,
+    ) -> io::Result<(Self, (&'static str, OsString))> {
+        let Contents {
+            mut settings,
+            beside,
+        } = contents;
+        let figures = folder.path().join(FIGURES);
         if let Some(line) = line {
-            let command = command(&figures, &opens_in, line.own.as_deref());
+            let command = command(&figures, opens_in, line.own.as_deref());
             let command = command.ok_or(io::ErrorKind::InvalidFilename)?;
             let line = json!({ "type": "command", "command": command });
             settings.insert("statusLine".into(), line);
@@ -140,14 +188,13 @@ impl HandedOver {
             return Err(io::ErrorKind::NotFound.into());
         }
         let file = folder.path().join(SETTINGS_FILE);
-        let mut options = OpenOptions::new();
-        let mut opened = options
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&file)?;
+        let mut opened = new_file(&file)?;
         opened.try_lock()?;
         opened.write_all(&serde_json::to_vec(&settings)?)?;
+        // Only now: what a crash leaves without the settings is never cleared.
+        for (name, text) in beside {
+            new_file(&folder.path().join(name))?.write_all(&text)?;
+        }
         let variable = (SETTINGS, file.into_os_string());
         let handed_over = Self {
             hooks,
@@ -198,6 +245,19 @@ impl HandedOver {
         self.tell.is_none()
             || !self.has_told.load(Ordering::Relaxed) && self.since.elapsed() > DRAWN_BY
     }
+}
+
+fn own_folder() -> io::Result<TempDir> {
+    tempfile::Builder::new()
+        .prefix(FOLDER_PREFIX)
+        .permissions(Permissions::from_mode(0o700))
+        .tempdir()
+}
+
+/// For this account alone, from the moment it is there.
+fn new_file(file: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true).mode(0o600).open(file)
 }
 
 /// Removes the folders in `temporary` that a crash of Atlas left. One whose file another Atlas holds locked

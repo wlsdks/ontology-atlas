@@ -29,11 +29,21 @@ pub(crate) fn what_is_on_the_path() -> String {
 ///
 /// A new line becomes a `;`, or what follows it would look like an option.
 pub(crate) fn whose() -> String {
-    const READS: &str = r#"; atlas_alias=$(alias claude | /usr/bin/tr '\n' ';'); atlas_function=$(typeset -f claude | /usr/bin/tr '\n' ';'); case "$atlas_alias$atlas_function$([ -z "$atlas_file" ] || /usr/bin/grep -a -m 1 CLAUDE_CONFIG_DIR "$atlas_file")" in (*CLAUDE_CONFIG_DIR*) echo shell; exit ;; (*--setting*) echo theirs; exit ;; esac; [ -z "$atlas_file" ] && { [ -z "$atlas_alias" ] || printf '%s' "$atlas_alias" | /usr/bin/grep -Eqx "(alias )?claude='?(command )?claude( [-A-Za-z0-9_=.,:/@+]+)*'?;"; } && { [ -z "$atlas_function" ] || printf '%s' "$atlas_function" | /usr/bin/grep -Eqx 'claude \(\) ;?\{ ?;[[:space:]]*command claude( [-A-Za-z0-9_=.,:/@+]+)* "?\$@"?;\}\;'; } && echo claude || echo theirs)"#;
     format!(
-        r#"$(exec 2>/dev/null; [ -z "${{CLAUDE_CONFIG_DIR-}}" ] || {{ echo {OF_THE_SHELL}; exit; }}; {}{READS}"#,
-        finds_a_script()
+        r#"$(exec 2>/dev/null; [ -z "${{CLAUDE_CONFIG_DIR-}}" ] || {{ echo {OF_THE_SHELL}; exit; }}; {}"#,
+        reads_the_word()
     )
+}
+
+/// The same of a run that is started past every alias and function: an exported folder holds there too, so
+/// it is no reason against it.
+pub(crate) fn what_the_word_runs() -> String {
+    format!("$(exec 2>/dev/null; {}", reads_the_word())
+}
+
+fn reads_the_word() -> String {
+    const READS: &str = r#"; atlas_alias=$(alias claude | /usr/bin/tr '\n' ';'); atlas_function=$(typeset -f claude | /usr/bin/tr '\n' ';'); case "$atlas_alias$atlas_function$([ -z "$atlas_file" ] || /usr/bin/grep -a -m 1 CLAUDE_CONFIG_DIR "$atlas_file")" in (*CLAUDE_CONFIG_DIR*) echo shell; exit ;; (*--setting*) echo theirs; exit ;; esac; [ -z "$atlas_file" ] && { [ -z "$atlas_alias" ] || printf '%s' "$atlas_alias" | /usr/bin/grep -Eqx "(alias )?claude='?(command )?claude( [-A-Za-z0-9_=.,:/@+]+)*'?;"; } && { [ -z "$atlas_function" ] || printf '%s' "$atlas_function" | /usr/bin/grep -Eqx 'claude \(\) ;?\{ ?;[[:space:]]*command claude( [-A-Za-z0-9_=.,:/@+]+)* "?\$@"?;\}\;'; } && echo claude || echo theirs)"#;
+    format!("{}{READS}", finds_a_script())
 }
 
 /// What [`whose`] prints.
