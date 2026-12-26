@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { ANSWER_SEND_KEY, AnswerField } from '@/features/question-answer';
+import { AnswerField, answerSendKey } from '@/features/question-answer';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
@@ -238,9 +238,9 @@ export function QuestionStage({ row, answers, wide: beside, onLeaveField, onNext
   } else {
     personActs = (
       <>
-        <Button key="record" variant="primary" size="sm" className={KEYED} data-testid="for-you-record" aria-keyshortcuts={ANSWER_SEND_KEY.aria} aria-describedby={`${id}-send`} disabled={!canSend} onClick={() => answers.onSend(row)}>
+        <Button key="record" variant="primary" size="sm" className={KEYED} data-testid="for-you-record" aria-keyshortcuts={answerSendKey().aria} aria-describedby={`${id}-send`} disabled={!canSend} onClick={() => answers.onSend(row)}>
           {tAnswer('answerAction')}
-          <KeyMark>{ANSWER_SEND_KEY.mark}</KeyMark>
+          <KeyMark>{answerSendKey().mark}</KeyMark>
         </Button>
         {done}
         {leftCommand ? (

@@ -3,7 +3,7 @@ import { cutOffAddress } from '../model/for-you-row-address';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { toast } from 'sonner';
 import { IntlProvider } from 'use-intl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import type { HarnessImproveKeptRow, HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
@@ -942,6 +942,8 @@ describe('Answering a question', () => {
   });
 
   it('sends with Command+Enter alone: never by Enter twice, held, in the queue or while composing', () => {
+    const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    onTestFinished(() => platform.mockRestore());
     const onSend = vi.fn();
     renderView(reads(asked), { answers: answersOf({ draftOf: () => typed, onSend }) });
     act(() => row().focus());

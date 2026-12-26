@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IntlProvider } from 'use-intl';
 
 import messages from '../../../../messages/ko.json';
@@ -35,8 +35,11 @@ const show = (props: Shown, before = null as React.ReactNode) => render(
 );
 const answer = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Tax?' });
 const commandEnter = { key: 'Enter', metaKey: true };
+const onSystem = (platform: string) => vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
 
+beforeEach(() => void onSystem('MacIntel'));
 afterEach(cleanup);
+afterEach(() => vi.restoreAllMocks());
 
 describe('AnswerPanel', () => {
   it('takes the focus as it opens, but from nothing that has it, unless a person opened it', () => {
@@ -74,6 +77,18 @@ describe('AnswerPanel', () => {
     cleanup();
     show({ words, takesFocus: true });
     expect([answer().selectionStart, answer().selectionEnd]).toEqual([words.length, words.length]);
+  });
+
+  it('keeps on Control+Enter where the keyboard has no Command key', () => {
+    onSystem('Win32');
+    const onKeep = vi.fn(async () => null);
+    show({ onKeep, words: 'included' });
+    const [, name] = screen.getAllByRole('textbox');
+    fireEvent.change(name!, { target: { value: 'Owner' } });
+    fireEvent.keyDown(answer(), commandEnter);
+    expect(onKeep).not.toHaveBeenCalled();
+    fireEvent.keyDown(answer(), { key: 'Enter', ctrlKey: true });
+    expect(onKeep.mock.calls).toEqual([['included', OWNER]]);
   });
 
   it('keeps on Command+Enter only, with both fields filled and nothing being composed', () => {
