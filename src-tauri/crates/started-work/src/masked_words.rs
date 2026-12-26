@@ -69,6 +69,32 @@ pub(crate) fn without_secrets(text: &str) -> String {
     kept
 }
 
+/// [`mask_secrets`] over several lines, which stay lines: what `without_secrets` is then asked of each.
+/// A private key goes whole, and where its end is missing all that follows it.
+pub(crate) fn lines_without_secrets(text: &str) -> String {
+    const BEGINS: &str = "-----BEGIN ";
+    const ENDS: &str = "-----END ";
+    const KEY: &str = "PRIVATE KEY-----";
+    let mut kept = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, key)) = rest.split_once(BEGINS) {
+        kept.push_str(before);
+        let is_private = key.lines().next().is_some_and(|line| line.contains(KEY));
+        if !is_private {
+            kept.push_str(BEGINS);
+            rest = key;
+            continue;
+        }
+        kept.push_str(MASK);
+        let behind = key
+            .split_once(ENDS)
+            .and_then(|(_, end)| end.split_once(KEY));
+        rest = behind.map_or("", |(_, rest)| rest);
+    }
+    kept.push_str(rest);
+    mask_secrets(&kept)
+}
+
 /// Without what no person sees, which would part a token from its shape.
 fn visible(text: &str) -> String {
     let ignorable = CodePointSetData::new::<DefaultIgnorableCodePoint>();

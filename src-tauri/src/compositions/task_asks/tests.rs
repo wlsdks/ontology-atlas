@@ -7,6 +7,7 @@
     reason = "a test fails by panicking"
 )]
 
+mod ends;
 pub(crate) mod panel;
 
 use std::fs;
@@ -129,10 +130,7 @@ impl Desk {
     pub(crate) fn with_a_line() -> Self {
         let desk = Self::running(CLAUDE_WITH_A_LINE, &[]);
         desk.agent_did("starts");
-        let terminal = OfTalk::new(
-            Whose::Task(Uuid::parse_str(TASK).unwrap()),
-            &desk.terminal(),
-        );
+        let terminal = desk.talk_of(0);
         let hears = || {
             desk.reads
                 .talks
@@ -250,6 +248,11 @@ impl Desk {
 
     pub(crate) fn has_answered(&self, n: usize) -> bool {
         self.answer_file(n).exists()
+    }
+
+    fn talk_of(&self, nth_terminal: usize) -> OfTalk {
+        let task = Uuid::parse_str(TASK).unwrap();
+        OfTalk::new(Whose::Task(task), &self.nth_terminal(nth_terminal))
     }
 
     /// The terminal its agent runs in.

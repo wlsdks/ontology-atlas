@@ -19,6 +19,7 @@ mod making;
 mod masked_words;
 mod place;
 mod project;
+mod report;
 mod tasks;
 mod terminals;
 
