@@ -147,7 +147,7 @@ fn a_wait_shows_soon_after_claude_code_writes_it_down() {
 #[test]
 fn with_no_session_it_looks_every_five_minutes_or_when_it_is_told_to() {
     on_a_held_clock(async {
-        // Without its `sessions`: the system may tell late that one was made, and that is one look more.
+        // Without its `sessions`: that one was made may be told late, and that is one look more.
         let settings = tempfile::tempdir().unwrap();
         let claude = Claude::in_folder(settings.path());
         let watch = claude.watched();
@@ -162,24 +162,20 @@ fn with_no_session_it_looks_every_five_minutes_or_when_it_is_told_to() {
 }
 
 #[test]
-fn a_folder_that_gets_its_sessions_later_is_watched_from_then_on() {
-    on_a_held_clock(async {
+fn the_first_session_an_account_ever_runs_shows_as_soon_as_any_other() {
+    in_real_time(async {
         let settings = tempfile::tempdir().expect("a folder");
         let claude = Claude::in_folder(settings.path());
         let watch = claude.watched();
-        sleep(Duration::from_mins(1)).await;
-        assert_eq!(claude.asked(), 1);
+        let is_quiet = |answer: &Answer| answer.sentence == Sentence::Quiet;
+        assert!(until(&watch, Duration::from_secs(5), is_quiet).await);
+
+        claude.now_does(Doing::WaitsForLeave);
         let sessions = settings.path().join("sessions");
         std::fs::create_dir(&sessions).expect("its sessions");
-        sleep(Duration::from_mins(5)).await;
-        assert_eq!(claude.asked(), 2, "nothing told of the folder itself");
-
-        // The system tells of a write in its own time.
-        tokio::time::resume();
-        claude.now_does(Doing::Works);
         std::fs::write(sessions.join("7.json"), "{}").expect("a session's file");
-        let works = |answer: &Answer| answer.icon == IconState::Working;
-        assert!(until(&watch, Duration::from_secs(8), works).await);
+        let is_called = |answer: &Answer| matches!(answer.icon, IconState::NeedsYou { .. });
+        assert!(until(&watch, Duration::from_secs(12), is_called).await);
     });
 }
 
