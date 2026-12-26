@@ -15,6 +15,7 @@ import type { StartedTask } from "../../src/shared/lib/started-work/started-work
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import type { ActFakes, OperationFakes, StreamFakes } from "../helpers/fake-operations";
 
+import { fakeOperations } from "./fake-operations";
 import { seedFirstRunSeen } from "./first-run-seed";
 import { pickedFolderOpens } from "./picked-folder-opens";
 
@@ -630,8 +631,6 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           if (command === "plugin:event|listen") return answer(1);
           if (command === "plugin:event|unlisten") return answer(null);
           if (command === "take_install_link") return answer(null);
-          // The shell looks back once for the chats that went on; the app holds none here.
-          if (command === "agent_conversations") return answer([]);
           // What Monitor asks when no session is on the page: this computer has Claude Code.
           if (command === "acp_detect_runtimes") return answer(["claude-acp", "codex-acp"].map(id => ({ id, cliPath: id === "claude-acp" ? "/usr/local/bin/claude" : null })));
           // This page draws no map; a layout is refused as outside the app, with the client's code.
@@ -656,7 +655,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     setTimeout(wrap, 0);
     document.addEventListener("DOMContentLoaded", wrap, { once: true });
   }, args);
-  if (!options.over) await pickedFolderOpens(page);
+  if (options.over) return;
+  await pickedFolderOpens(page);
+  await fakeOperations(page, { agent_conversations: () => [] });
 }
 
 export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
