@@ -130,29 +130,7 @@ describe('an "Add to Atlas" link', () => {
   });
 });
 
-describe('a line pressed in the menu bar', () => {
-  it('opens its screen, and Back returns to where the person was', async () => {
-    const { router, history } = await open();
-    waiting = '/for-you/';
-    await act(() => emit('install-link-waiting'));
-
-    await waitFor(() => expect(router.state.location.pathname).toBe('/ko/for-you/'));
-    expect(screenMounts).toHaveBeenCalledTimes(1);
-    history.back();
-    await waitFor(() => expect(router.state.location.href).toBe('/ko/topology/?p=concept'));
-  });
-
-  it('pressed twice leaves one step to go back', async () => {
-    const { router, history } = await open();
-    for (const _press of [1, 2]) {
-      waiting = '/work-status/';
-      await act(() => emit('install-link-waiting'));
-      await waitFor(() => expect(router.state.location.pathname).toBe('/ko/work-status/'));
-    }
-    history.back();
-    await waitFor(() => expect(router.state.location.href).toBe('/ko/topology/?p=concept'));
-  });
-
+describe('a setting named by the menu bar', () => {
   it('opens a setting over the screen on show, in a settings sheet that was open or not', async () => {
     /** Opens and closes as `AppSettingsMenu` does. */
     function Settings() {

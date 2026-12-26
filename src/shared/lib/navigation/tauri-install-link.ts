@@ -4,7 +4,7 @@ import { deadline } from '@/shared/lib/scheduling/delays';
 
 /**
  * Rust's word that the address of a pressed "Add to Atlas" link, or of a line pressed in the menu bar's
- * menu, is waiting (`src-tauri/src/app_shell/deep_link.rs`).
+ * panel, is waiting (`src-tauri/src/app_shell/deep_link.rs`).
  */
 const INSTALL_LINK_EVENT = 'install-link-waiting';
 

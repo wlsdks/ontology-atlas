@@ -1,45 +1,70 @@
-//! A moment as the person's Mac writes it: the time alone for today, with the weekday for the days
-//! before, and with the date from about a week back, where a weekday would name two days.
+//! A moment as the person's Mac writes it, in the language of the words around it: the time alone for
+//! today, with the weekday for the days before, and with the date from about a week back, where a
+//! weekday would name two days.
 
 use atlas_contract::Moment;
 use objc2::rc::Retained;
-use objc2_foundation::{NSDate, NSDateFormatter, NSDateFormatterStyle, NSString};
+use objc2_foundation::{NSDate, NSDateFormatter, NSLocale, NSString};
+
+use super::words::Language;
 
 /// A weekday names one day for as long as this.
 const NAMED_BY_WEEKDAY_MS: i64 = 6 * 24 * 60 * 60 * 1000;
 
 pub(super) struct Clock {
-    now: Moment,
+    pub(super) now: Moment,
+    locale: Retained<NSLocale>,
+    /// Hours and minutes, of twelve hours or of twenty-four as the person set it.
+    time: &'static str,
 }
 
 impl Clock {
-    pub(super) fn now() -> Self {
+    pub(super) fn now(language: Language) -> Self {
         let now = ::confined_files::epoch_milliseconds(std::time::SystemTime::now());
+        let persons = NSLocale::currentLocale();
+        let hour = NSDateFormatter::dateFormatFromTemplate_options_locale(
+            &NSString::from_str("j"),
+            0,
+            Some(&persons),
+        );
+        let has_halves = hour.is_none_or(|hour| hour.to_string().contains('a'));
         Self {
             now: Moment::at_epoch_ms(now).expect("the clock is between the years 0 and 9999"),
+            locale: spoken_in_the_region_of(&persons, language),
+            time: if has_halves { "hmm" } else { "Hmm" },
         }
     }
 
     pub(super) fn write(&self, at: Moment) -> String {
-        let day = |at| written(at, "yyyyMMdd");
+        let day = |at| self.written(at, "yyyyMMdd");
+        let time = self.time;
         if day(at) == day(self.now) {
-            let formatter = NSDateFormatter::new();
-            formatter.setDateStyle(NSDateFormatterStyle::NoStyle);
-            formatter.setTimeStyle(NSDateFormatterStyle::ShortStyle);
-            formatter.stringFromDate(&date(at)).to_string()
+            self.written(at, time)
         } else if self.now.epoch_ms() - at.epoch_ms() < NAMED_BY_WEEKDAY_MS {
-            written(at, "EEEjmm")
+            self.written(at, &format!("EEE{time}"))
         } else {
-            written(at, "MMMdjmm")
+            self.written(at, &format!("MMMd{time}"))
         }
+    }
+
+    /// These parts, in the order and with the signs of the locale.
+    fn written(&self, at: Moment, parts: &str) -> String {
+        let formatter = NSDateFormatter::new();
+        formatter.setLocale(Some(&self.locale));
+        formatter.setLocalizedDateFormatFromTemplate(&NSString::from_str(parts));
+        formatter.stringFromDate(&date(at)).to_string()
     }
 }
 
-/// These parts, in the order and with the signs of the person's region.
-fn written(at: Moment, parts: &str) -> String {
-    let formatter = NSDateFormatter::new();
-    formatter.setLocalizedDateFormatFromTemplate(&NSString::from_str(parts));
-    formatter.stringFromDate(&date(at)).to_string()
+/// The Mac's own locale where it speaks this language, since it knows more than the two names it.
+fn spoken_in_the_region_of(persons: &Retained<NSLocale>, language: Language) -> Retained<NSLocale> {
+    let tag = language.tag();
+    if persons.languageCode().to_string() == tag {
+        return persons.clone();
+    }
+    let region = persons.regionCode().map(|region| format!("_{region}"));
+    let name = format!("{tag}{}", region.unwrap_or_default());
+    NSLocale::localeWithLocaleIdentifier(&NSString::from_str(&name))
 }
 
 #[expect(
@@ -57,7 +82,7 @@ mod tests {
     /// The words are the region's, so only what each kind adds is compared.
     #[test]
     fn a_moment_of_another_day_says_which() {
-        let clock = Clock::now();
+        let clock = Clock::now(Language::English);
         let ago = |hours: i64| {
             let at = clock.now.epoch_ms() - hours * 60 * 60 * 1000;
             Moment::at_epoch_ms(at).expect("a moment")
@@ -73,5 +98,21 @@ mod tests {
         assert_ne!(clock.write(ago(48)), clock.write(ago(72)));
         assert!(digits(&clock.write(ago(24 * 9))) > 3);
         assert_ne!(clock.write(ago(24 * 9)), clock.write(ago(24 * 16)));
+    }
+
+    #[test]
+    fn a_moment_is_written_in_the_language_around_it() {
+        let write = |language| {
+            let clock = Clock::now(language);
+            let at = clock.now.epoch_ms() - 9 * 24 * 60 * 60 * 1000;
+            clock.write(Moment::at_epoch_ms(at).expect("a moment"))
+        };
+        let has_hangul = |text: &str| text.chars().any(|sign| ('가'..='힣').contains(&sign));
+        assert!(!has_hangul(&write(Language::English)));
+        assert!(has_hangul(&write(Language::Korean)));
+        for language in [Language::Japanese, Language::Chinese] {
+            let written = write(language);
+            assert!(written.contains('月') && !has_hangul(&written), "{written}");
+        }
     }
 }

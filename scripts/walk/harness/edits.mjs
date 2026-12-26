@@ -62,7 +62,6 @@ const TRASH_OF_A_CRATE = `pub mod hidden_walk {
  */
 export const HARNESS_EDITS = [
   edit("src/app/main.tsx", "const page = readEmbeddedPage();\n", `${COPY_STAYS_IN_THE_PAGE}${DRAGS_HOLD_THEIR_BUTTON}const page = readEmbeddedPage();\n`),
-  edit("src-tauri/Cargo.toml", 'objc2 = "0.6"\n', 'objc2 = "0.6"\nblock2 = "0.6"\n'),
   edit("src-tauri/src/lib.rs", "mod transports;\n", "mod transports;\npub(crate) mod hidden_walk;\n"),
   // One computer runs several walks beside the person's own app, so none may hand over to another.
   edit(
@@ -86,8 +85,8 @@ export const HARNESS_EDITS = [
 `,
     "    true\n",
   ),
-  // The menu bar belongs to the person. What the item and its menu would show is written down, and a
-  // line of it is pressed by name.
+  // The menu bar belongs to the person. What the item would show is written down, and its panel stands on no
+  // screen: `walk_panel.rs` opens it, presses in it and takes its picture.
   edit(
     "src-tauri/src/lib.rs",
     `            if !stays_out_of_sight() {
@@ -98,7 +97,12 @@ export const HARNESS_EDITS = [
   ),
   // Hidden, it follows the sessions all the same, as it does for a person.
   edit("src-tauri/src/lib.rs", "            if (!stays_out_of_sight() || app_shell::webview_verify::is_measured_at_rest())\n                && let Ok(", "            if let Ok("),
-  edit("src-tauri/src/app_shell/tray.rs", "    if let Err(error) = draw(app, now, before) {\n", "    crate::hidden_walk::menu_bar(&format!(\"{now:#?}\"));\n    if let Err(error) = draw(app, now, before) {\n"),
+  edit("src-tauri/src/app_shell/tray.rs", "    if let Err(error) = draw(app, now, before.as_ref()) {\n", "    crate::hidden_walk::menu_bar(&format!(\"{now:#?}\"));\n    if let Err(error) = draw(app, now, before.as_ref()) {\n"),
+  edit("src-tauri/src/app_shell/tray.rs", "mod panel;\n", "pub(crate) mod panel;\n"),
+  edit("src-tauri/src/app_shell/tray/panel.rs", "mod words;\n", "pub(crate) mod walk_panel;\nmod words;\n"),
+  edit("src-tauri/src/app_shell/tray/panel.rs", "    window.makeKeyAndOrderFront(None);\n", "    drop(window);\n"),
+  // The person's own presses elsewhere are none of the walk's.
+  edit("src-tauri/src/app_shell/tray/panel.rs", "LooksAway::watch(mtm, pressed_elsewhere, closes)", "LooksAway::watch(mtm, || {}, || {})"),
   edit(
     "src-tauri/src/app_shell/control_tower.rs",
     "    let notice = plugin.builder().title(notice.title).body(notice.body);\n    if let Err(error) = notice.show() {\n",
@@ -109,7 +113,6 @@ export const HARNESS_EDITS = [
     "    let stands = if is_first {\n",
     "    crate::hidden_walk::note(&format!(\"line under the item: {text}\"));\n    let stands = if is_first {\n",
   ),
-  edit("src-tauri/src/app_shell/tray.rs", "fn pressed(app: &AppHandle, id: &str) {\n", "pub(crate) fn pressed(app: &AppHandle, id: &str) {\n"),
   // What opens at login is the person's own list, so a walk keeps one of its own in a file.
   edit("src-tauri/src/app_shell/opens_with_mac.rs", "    std::env::var_os(crate::WEBVIEW_VERIFY_ENV).is_none()\n        && !super::webview_verify::stays_out_of_sight()\n", "    true\n"),
   edit(
@@ -140,8 +143,8 @@ export const HARNESS_EDITS = [
   edit("src-tauri/src/app_shell/system_calls/macos/login_item.rs", "pub(crate) fn opened_this_app() -> bool {\n", "pub(crate) fn opened_this_app() -> bool {\n    if crate::hidden_walk::opened_at_login() {\n        return true;\n    }\n"),
   edit(
     "src-tauri/src/app_shell/tray.rs",
-    "    let text = phrase.say(Language::of(locale));\n",
-    "    let text = phrase.say(Language::of(locale));\n    crate::hidden_walk::note(&format!(\"line under the item: {text}\"));\n",
+    "    let text = phrase.say(language());\n",
+    "    let text = phrase.say(language());\n    crate::hidden_walk::note(&format!(\"line under the item: {text}\"));\n",
   ),
   // A terminal of a walk reads the walker's empty home, never the person's start-up files or their agent.
   edit(
@@ -188,9 +191,8 @@ export const HARNESS_EDITS = [
   ...editsOfFeatures(),
 ];
 
-/** The driver the edits call, copied into the build's own source. */
-const DRIVER_FROM = new URL("./hidden_walk.rs", import.meta.url);
-const DRIVER_TO = "src-tauri/src/hidden_walk.rs";
+/** The drivers the edits call, copied into the build's own source. */
+const DRIVERS = { "hidden_walk.rs": "src-tauri/src/hidden_walk.rs", "walk_panel.rs": "src-tauri/src/app_shell/tray/panel/walk_panel.rs" };
 
 /** What opens a panel or another program on the person's screen, sends them a notice, or fills their Trash; each place needs an edit above. */
 const REACHES_THE_SCREEN = /\.(?:pick_files?|pick_folders?|save_file)\(\)|\.trashItemAtURL\w*|Command::new\("(?:\/usr\/bin\/)?open"\)|\.body\([\w.]*\)[^}]{0,120}?\.show\(\)|\.request_user_attention\(/g;
@@ -241,7 +243,9 @@ export function applyPageHarness(root) {
 /** Makes the native edits, after the steps that refuse a manifest its lock file does not match. */
 export function applyNativeHarness(root) {
   makeEdits(root, editedFiles().filter((file) => !isPageFile(file)));
-  writeFileSync(path.join(root, DRIVER_TO), readFileSync(DRIVER_FROM, "utf8"));
+  for (const [from, to] of Object.entries(DRIVERS)) {
+    writeFileSync(path.join(root, to), readFileSync(new URL(from, import.meta.url), "utf8"));
+  }
 }
 
 /** Throws unless the built page in `folder` keeps what it copies to itself: a walk presses copy buttons. */

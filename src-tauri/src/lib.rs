@@ -696,10 +696,6 @@ pub fn run() {
                             worktrees.map(|(folder, _)| folder).collect()
                         },
                         when_switched: work_status::when_switched,
-                        open_folder: |app| {
-                            app.state::<open_vault::HeldFolders>()
-                                .folder_of(MAIN_WINDOW_LABEL)
-                        },
                         when_opened: |app, tell| {
                             app.state::<open_vault::HeldFolders>().when_changed(tell);
                         },

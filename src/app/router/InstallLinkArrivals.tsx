@@ -6,9 +6,10 @@ import { followInstallLinks } from '@/shared/lib/navigation/tauri-install-link';
 import { requestSettingsOpen, requestSurfacesClose } from '@/shared/lib/keyboard/surface-requests';
 import { addressOfText, addressSearch } from '@/shared/lib/navigation/app-address';
 import { cancelMapNavigation } from '@/shared/lib/navigation/map-navigation-pending';
+import { arrivingSession, pressedSession, pressedSessionOf } from '@/shared/lib/navigation/session-arrival';
 import { hasUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 
-/** What the menu bar's menu names instead of a screen, before the id of one setting. */
+/** What the menu bar's panel names in place of an address, before the id of one setting. */
 const SETTING = 'setting:';
 
 /**
@@ -16,8 +17,9 @@ const SETTING = 'setting:';
  * loaded again: the folder stays open, and what outlives a change of screen outlives this one. It
  * stands above every screen of a language, the guide's included. Any open dialog closes first: the
  * form is a dialog too. Where a form holds unsaved text, `LeaveQuestion` asks before the move and closes
- * the dialogs once the person chose to leave. A line pressed in the menu bar's menu comes the same way,
- * and names a screen without a form, or a setting, which opens over the screen on show.
+ * the dialogs once the person chose to leave. A press in the menu bar's panel comes the same way,
+ * and names a setting, which opens over the screen on show, or a session, which `PressedSessionArrival`
+ * brings the person to.
  */
 export function InstallLinkArrivals() {
   const navigate = useNavigate({ from: '/$locale' });
@@ -36,6 +38,15 @@ export function InstallLinkArrivals() {
   });
 
   const openLink = useEffectEvent(async (text: string) => {
+    const session = pressedSessionOf(text);
+    // Any later press takes the place of a session still on its way, or looked for on Work.
+    pressedSession.write(session);
+    arrivingSession.write(null);
+    if (session) {
+      // The guide stands outside the folder's own screens, where nobody follows it yet.
+      if (!pressedSession.isFollowed()) await navigate({ to: '/$locale/work-status/' });
+      return;
+    }
     if (text.startsWith(SETTING)) {
       await openSetting(text.slice(SETTING.length));
       return;
@@ -47,7 +58,7 @@ export function InstallLinkArrivals() {
     if (clearing.current) return;
     const address = addressOfText(text);
     const { install } = addressSearch(address);
-    if (!install || router.latestLocation.search.install !== install) {
+    if (router.latestLocation.search.install !== install) {
       await navigate(address);
       return;
     }

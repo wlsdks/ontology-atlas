@@ -244,11 +244,16 @@ export const STEPS = {
   },
   /** Closes the window as its red button does. */
   close: (drive) => drive.send("close").then(() => "asked"),
-  /** What the menu bar would show; with `open`, `needs-you`, `work` or `quit` that line is pressed first. */
-  menubar: async (drive, line) => {
-    if (line) await drive.send("menu-bar", { chars: line });
+  /** What the menu bar item would show, and what its panel would hold. */
+  menubar: (drive) => {
     const looks = path.join(drive.control, "menu-bar");
     return existsSync(looks) ? readFileSync(looks, "utf8") : "nothing yet";
+  },
+  /** The panel under the item: `open` (again: closes), `key:down`, `press:<words>` or `shot:<name>`, then what stands there. */
+  panel: async (drive, act) => {
+    const isShot = act.startsWith("shot:");
+    await drive.send("panel", { chars: isShot ? `shot:${path.join(drive.shots, `${act.slice(5)}.png`)}` : act });
+    return readFileSync(path.join(drive.control, "panel"), "utf8");
   },
   /** Counts the page's calls, the Git programs and the CPU of a quiet while. */
   idle: (drive, seconds) => countIdle(drive, Number(seconds || 300)),
