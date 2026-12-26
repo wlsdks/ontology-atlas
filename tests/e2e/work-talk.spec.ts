@@ -242,3 +242,37 @@ test("counts an agent as begun once its conversation or its question is heard, w
   await askNow(page, { ...askOf("command"), id: "of-another", task: "of-another", terminal: `terminal-${FIVE[0]!.pid}` });
   await expect(other).toContainText("Running");
 });
+
+test("tells one state in the open task's row and at the foot of its conversation, and leaves the row in its place", async ({ page }) => {
+  const now = shopTalk("en");
+  await openTalk(page, { talk: now });
+  const tell = teller(page, now);
+  const rows = page.getByTestId("work-row");
+  const names = () => rows.evaluateAll((each) => each.map((row) => row.getAttribute("data-glide")));
+  const row = rows.filter({ hasText: SAID.en.name });
+  const order = await names();
+  await expect(row.locator("[data-glyph]")).toHaveAttribute("data-glyph", "works");
+
+  await tell({ kind: "asked", ask: openAskOf(askOf("choice"), { answerable: "elsewhere" }) }, { kind: "stands", stands: "asks-elsewhere" });
+  await expect(row.locator("[data-glyph]")).toHaveAttribute("data-glyph", "waits");
+  await expect(row.getByTestId("work-task-state")).toHaveText(/choose|questions/);
+
+  const end = answeredTalk("en");
+  await tell({ kind: "ask-over", id: askOf("choice").id }, { kind: "turned", turn: end.turns[1]! }, { kind: "stands", stands: "answered" });
+  await expect(seat(page)).toContainText("Finished at");
+  await expect(row.locator("[data-glyph]")).toHaveAttribute("data-glyph", "done");
+  await expect(row.getByTestId("work-task-state")).toHaveText("finished 1 min ago");
+  expect(await names()).toEqual(order);
+});
+
+test("fades the words under the way back to the end, and shows code in the ink of the prose", async ({ page }) => {
+  await openTalk(page, { talk: shopTalk("en") });
+  const mask = () => scroller(page).evaluate((box) => getComputedStyle(box).maskImage);
+  expect(await mask()).toBe("none");
+  await scroller(page).hover();
+  await page.mouse.wheel(0, -500);
+  await expect(page.getByTestId("talk-jump")).toBeVisible();
+  expect(await mask()).toContain("linear-gradient");
+  const ink = (of: string) => talk(page).locator(of).first().evaluate((each) => getComputedStyle(each).color);
+  expect(await ink("pre code")).toBe(await ink("[data-testid=talk-words] p"));
+});

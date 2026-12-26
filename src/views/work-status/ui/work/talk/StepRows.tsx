@@ -10,6 +10,7 @@ import { ADDED_CLASS, REMOVED_CLASS, useLineFigures } from '../Lines';
 import { StepOutput } from './StepOutput';
 import { CODE_CLASS, PRESSED_CLASS, STEP_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';
+import { useShownCommand } from './use-shown-command';
 
 const COUNTED = { changed: 'changedFiles', ran: 'ranCommands', read: 'readFiles', used: 'usedTools' } as const;
 
@@ -38,28 +39,29 @@ function StepRow({ of, line, isAlone, onPress }: { of: TalkOf; line: StepLine; i
   const t = useTranslations('workStatus.conversation');
   const stopped = useTranslations('workStatus.startWork')('stopped');
   const { step, state, returned } = line.body;
+  const shownOf = useShownCommand();
   // Alone it was opened by the press on its own row.
   const [isOpen, setIsOpen] = useState(isAlone);
   const act = actOf(step);
   const came = cameTo(state);
   const outcome = came === null ? '' : came === 'stopped' ? stopped : t(came);
   const [name, about] = act === 'used' ? [spelledOut(step.tool), step.description ?? step.command ?? step.files.join(', ')] : [t(act), aboutStep(step)];
-  const shown = spelledOut(about);
+  const { shown, whole } = shownOf(about);
   const label = [name, shown, outcome].filter(Boolean).join(', ');
   const parts = (
     <>
       <span className="truncate text-[color:var(--color-text-tertiary)]">{name}</span>
-      <span title={shown} className={cn(CODE_CLASS, 'truncate text-[color:var(--color-text-secondary)]')}>{shown}</span>
+      <span title={whole} className={cn(CODE_CLASS, 'truncate text-[color:var(--color-text-secondary)]')}>{shown}</span>
       <span className="tabular-nums text-[color:var(--color-text-tertiary)]">{outcome || (act === 'changed' && step.changed ? <Figures lines={step.changed} /> : null)}</span>
     </>
   );
   const box = 'min-h-6 py-0.5';
-  const hasMore = returned === 'kept' || step.isCut;
+  const hasMore = returned === 'kept' || step.isCut || step.command !== null || (act === 'changed' && returned !== 'let-go');
   if (!hasMore) return <div data-testid="talk-step" className={cn(STEP_CLASS, box)}>{parts}</div>;
   return (
     <div data-testid="talk-step">
       <OpenedBy isOpen={isOpen} label={label} className={box} onPress={() => { onPress(); setIsOpen(!isOpen); }}>{parts}</OpenedBy>
-      {isOpen ? <div className="py-1.5"><StepOutput of={of} id={line.id} step={step} label={label} /></div> : null}
+      {isOpen ? <div className="py-1.5"><StepOutput of={of} id={line.id} body={line.body} label={label} /></div> : null}
     </div>
   );
 }
@@ -68,17 +70,18 @@ function StepRow({ of, line, isAlone, onPress }: { of: TalkOf; line: StepLine; i
 function KindRow({ of, kind, onPress }: { of: TalkOf; kind: StepsOfKind; onPress: () => void }) {
   const t = useTranslations('workStatus.conversation');
   const [isOpen, setIsOpen] = useState(false);
-  const { act, count, names, more, failed, lines, steps } = kind;
+  const shownOf = useShownCommand();
+  const { act, count, names, more, failed, passedSince, lines, steps } = kind;
   const words = t(COUNTED[act], { count });
-  const about = spelledOut(names.join(', '));
-  const outcome = failed > 0 ? t('failedCount', { count: failed }) : '';
+  const { shown, whole } = shownOf(names.join(', '));
+  const outcome = failed > 0 ? t(passedSince ? 'failedThenPassed' : 'failedCount', { count: failed }) : '';
   const left = more > 0 ? t('andMore', { count: more }) : '';
   return (
     <div data-testid="talk-steps" data-act={act}>
-      <OpenedBy isOpen={isOpen} label={[words, [about, left].filter(Boolean).join(' '), outcome].filter(Boolean).join(', ')} className="min-h-7 py-1" onPress={() => { onPress(); setIsOpen(!isOpen); }}>
+      <OpenedBy isOpen={isOpen} label={[words, [shown, left].filter(Boolean).join(' '), outcome].filter(Boolean).join(', ')} className="min-h-7 py-1" onPress={() => { onPress(); setIsOpen(!isOpen); }}>
         <span className="text-[color:var(--color-text-secondary)] group-hover/row:text-[color:var(--color-text-primary)]">{words}</span>
         <span className="flex min-w-0 items-baseline gap-x-1.5 text-[color:var(--color-text-tertiary)]">
-          <span title={about} className={cn(CODE_CLASS, 'truncate')}>{about}</span>
+          <span title={whole} className={cn(CODE_CLASS, 'truncate')}>{shown}</span>
           {left ? <span className="flex-none tabular-nums">{left}</span> : null}
         </span>
         <span className="flex gap-2 tabular-nums text-[color:var(--color-text-tertiary)]">{outcome}{lines ? <Figures lines={lines} /> : null}</span>

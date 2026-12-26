@@ -17,6 +17,8 @@ export interface StepsOfKind {
   /** How many `names` leaves out. */
   more: number;
   failed: number;
+  /** Every command that failed went through later, letter for letter the same. */
+  passedSince: boolean;
   /** `null` where a step did not say how many lines it changed. */
   lines: { added: number; removed: number } | null;
   steps: readonly StepLine[];
@@ -80,11 +82,17 @@ function linesOf(act: Act, steps: readonly StepLine[]): StepsOfKind['lines'] {
   return { added: counted.reduce((sum, { added }) => sum + added, 0), removed: counted.reduce((sum, { removed }) => sum + removed, 0) };
 }
 
+/** Of a cut command nobody can tell here whether another one is the same. */
+const isRunAgain = ({ body: { step } }: StepLine, later: readonly StepLine[]): boolean =>
+  step.command !== null && !step.isCut && later.some((other) => isDone(other) && !other.body.step.isCut && other.body.step.command === step.command);
+
 const kindsOf = (steps: readonly StepLine[]): StepsOfKind[] =>
   ACTS.flatMap((act) => {
     const own = steps.filter(({ body }) => actOf(body.step) === act);
     if (own.length === 0) return [];
-    return [{ act, ...named(act, own), failed: own.filter(({ body }) => body.state === 'failed').length, lines: linesOf(act, own), steps: own }];
+    const failed = own.flatMap((line, at) => (line.body.state === 'failed' ? [{ line, later: own.slice(at + 1) }] : []));
+    const passedSince = act === 'ran' && failed.length > 0 && failed.every(({ line, later }) => isRunAgain(line, later));
+    return [{ act, ...named(act, own), failed: failed.length, passedSince, lines: linesOf(act, own), steps: own }];
   });
 
 const firstLine = (text: string): string => text.split('\n').find((line) => line.trim() !== '')?.replace(/^#+\s+/, '').trim() ?? '';

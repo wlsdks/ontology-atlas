@@ -7,6 +7,8 @@ import { call } from '@/shared/lib/atlas-client/call';
 import { cn } from '@/shared/lib/cn';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 
+import type { StepBody } from '../../../model/talk/talk-rows';
+import { AskedThing } from '../answer/AskedThing';
 import { FOCUS_CLASS } from '../work-classes';
 import { CODE_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';
@@ -21,15 +23,18 @@ function useKeptWords(): (shows: OutputShows) => string | null {
 }
 
 const OUTPUT_CLASS = cn(CODE_CLASS, 'atlas-scroll-quiet max-h-80 overflow-auto rounded-card bg-[color:var(--color-overlay-1)] px-3.5 py-2.5 text-[color:var(--color-text-secondary)]', FOCUS_CLASS);
+const NOTE_CLASS = 'pb-2 text-body leading-body text-[color:var(--color-text-tertiary)]';
 
-/** The whole command and its reason, where the row above holds less than was given. */
-function wholeOf(given: KeptDetail['given'], { command, description }: Step): string | null {
-  if (given?.kind !== 'command' || (given.command === command && given.description === description)) return null;
-  return [given.description, given.command].filter(Boolean).join('\n');
-}
+type AskedChange = Extract<NonNullable<KeptDetail['given']>, { kind: 'edit' | 'write' | 'tool' }>;
 
-/** What a step was given, where its row cuts it, and what it gave back, asked for as it opens. */
-export function StepOutput({ of, id, step, label }: { of: TalkOf; id: string; step: Step; label: string }) {
+const commandOf = (given: KeptDetail['given'], { command, isCut }: Step): string | null => (isCut && given?.kind === 'command' ? given.command : command);
+
+/** The change it made or tried, or what its line holds only the beginning of. */
+const changeOf = (given: KeptDetail['given'], { does, isCut }: Step): AskedChange | null =>
+  (does === 'change' || isCut) && (given?.kind === 'edit' || given?.kind === 'write' || given?.kind === 'tool') ? given : null;
+
+/** What a step was given and what it gave back, asked for as it opens. */
+export function StepOutput({ of, id, body: { step, state, returned }, label }: { of: TalkOf; id: string; body: StepBody; label: string }) {
   const [detail, setDetail] = useState<KeptDetail | 'gone' | null>(null);
   const [isWaitShown, setIsWaitShown] = useState(false);
   const keptWords = useKeptWords();
@@ -45,14 +50,20 @@ export function StepOutput({ of, id, step, label }: { of: TalkOf; id: string; st
   }, [of, id]);
   useTimeout(() => setIsWaitShown(true), detail === null ? { after: WAIT_SHOWN_MS } : null);
   if (detail === null) return isWaitShown ? <div aria-hidden data-testid="talk-output-waits" className="h-18.5 rounded-card bg-[color:var(--color-overlay-1)]" /> : null;
-  const [output, whole] = detail === 'gone' ? [null, null] : [detail.returned, wholeOf(detail.given, step)];
-  if (output === null && whole === null) return <p data-testid="talk-output-gone" className="pb-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('earlier')}</p>;
+  const { given, returned: held } = detail === 'gone' ? { given: null, returned: null } : detail;
+  const change = changeOf(given, step);
+  // A file tool that went through tells back the whole file it was given to change.
+  const output = change && state === 'done' ? null : held;
+  const command = commandOf(given, step);
+  const isPartGone = (returned !== 'nothing' && !output && !change) || (step.isCut && !given) || (step.does === 'change' && !change && !output);
   const kept = output && keptWords(output.shows);
   return (
     <div className="grid gap-1.5">
-      {whole === null ? null : <pre tabIndex={0} aria-label={label} data-testid="talk-given" className={cn(OUTPUT_CLASS, 'whitespace-pre-wrap wrap-anywhere')}>{spelledOut(whole)}</pre>}
+      {command === null ? null : <pre tabIndex={0} aria-label={label} data-testid="talk-given" className={cn(OUTPUT_CLASS, 'whitespace-pre-wrap wrap-anywhere')}>{spelledOut(command)}</pre>}
+      {change === null ? null : <div tabIndex={0} role="region" aria-label={label} data-testid="talk-change" className={cn('atlas-scroll-quiet max-h-80 overflow-y-auto rounded-card bg-[color:var(--color-overlay-1)] px-4.5 py-2.5', FOCUS_CLASS)}><AskedThing what={change} /></div>}
       {output === null ? null : <pre tabIndex={0} aria-label={label} data-testid="talk-output" className={OUTPUT_CLASS}>{spelledOut(output.text.replace(/\n$/, ''))}</pre>}
-      {kept ? <p data-testid="talk-output-kept" className="pb-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{kept}</p> : null}
+      {kept ? <p data-testid="talk-output-kept" className={NOTE_CLASS}>{kept}</p> : null}
+      {isPartGone ? <p data-testid="talk-output-gone" className={NOTE_CLASS}>{t('earlier')}</p> : null}
     </div>
   );
 }

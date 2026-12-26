@@ -6,7 +6,7 @@ import type { TalkView } from '@/shared/contract/task-asks';
 import { useTranscriptFollow } from '@/shared/lib/agent-chat/use-transcript-follow';
 import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
-import { ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
+import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
 import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 
 import { createTalkGroups } from '../../../model/talk/talk-rows';
@@ -17,6 +17,7 @@ import { FOCUS_CLASS } from '../work-classes';
 import { COLUMN_CLASS } from './talk-classes';
 import { GapClock, TalkGroupRows, useTalkMarkdown } from './TalkGroupRows';
 import { TalkSeat } from './TalkSeat';
+import { TaskFolder } from './use-shown-command';
 import type { TalkOf } from './use-agent-talk';
 import { usePinnedWords } from './use-pinned-words';
 
@@ -31,6 +32,8 @@ const isSomethingMissingAbove = ({ earlier, letGo, hasUnheardPast }: TalkView, i
 
 export interface TaskConversationProps {
   of: TalkOf;
+  /** Where the task's agent works. */
+  folder: string;
   talk: TaskTalk;
   /** The agent's name, as a screen reader hears it. */
   name: string;
@@ -46,7 +49,7 @@ export interface TaskConversationProps {
 }
 
 /** What was said to one agent and what it said and did, over its terminal, with what it does now at the foot. */
-export default function TaskConversation({ of, talk: store, name, isShown, answer, titleRef, file, focusFile, onOpenTerminal, nowMs }: TaskConversationProps) {
+export default function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, onOpenTerminal, nowMs }: TaskConversationProps) {
   const t = useTranslations('workStatus.conversation');
   const chat = useTranslations('acpChat');
   const { talk, isEarlierLost } = useSyncExternalStore(store.subscribe, store.read);
@@ -127,7 +130,7 @@ export default function TaskConversation({ of, talk: store, name, isShown, answe
           jumpLabel={chat('jumpToLatest')}
           jumpShown={jumpVisible}
           inert={false}
-          mask={undefined}
+          mask={chatTranscriptMask(false, jumpVisible)}
           logLabel={name}
           onScrolledChange={() => {
             look();
@@ -137,7 +140,7 @@ export default function TaskConversation({ of, talk: store, name, isShown, answe
         >
           <div ref={columnRef} className={cn(COLUMN_CLASS, 'flex flex-col gap-8 pb-5 pt-6 [overflow-anchor:none]')}>
             {talk && isSomethingMissingAbove(talk, isEarlierLost) ? <p data-testid="talk-earlier" className="text-body leading-body text-[color:var(--color-text-secondary)]">{t('earlier')}</p> : null}
-            <GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} markdown={markdown} onPress={stay} />)}</GapClock>
+            <TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder>
           </div>
         </ChatTranscriptPane>
         {pinned ? (
@@ -149,7 +152,7 @@ export default function TaskConversation({ of, talk: store, name, isShown, answe
       </div>
       <div className={cn(COLUMN_CLASS, 'flex min-h-0 flex-none shrink flex-col pb-4 pt-2')}>
         {isShown ? <TaskAnswer view={answer} terminal={null} focusBelow={focusTalk} titleRef={titleRef} focusFile={focusFile} /> : null}
-        {talk && (card === null || card === 'late') ? <TalkSeat talk={talk} nowMs={nowMs} onOpenTerminal={onOpenTerminal} /> : null}
+        {talk && (card === null || card === 'late') ? <TaskFolder value={folder}><TalkSeat talk={talk} nowMs={nowMs} onOpenTerminal={onOpenTerminal} /></TaskFolder> : null}
       </div>
     </div>
   );

@@ -18,6 +18,7 @@ import { Address } from '../answer/PlanText';
 import { OpenedBy, StepRows } from './StepRows';
 import { CODE_CLASS, STEP_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';
+import { useShownCommand } from './use-shown-command';
 
 /** Tables and code have the whole column; what is read as text keeps the measure. */
 const WORDS_CLASS = '[&>:is(p,ul,ol,h1,h2,h3,h4,h5,h6,blockquote)]:max-w-(--measure-prose)';
@@ -70,11 +71,11 @@ function Picks({ picks }: { picks: Extract<TalkRow, { kind: 'picks' }>['picks'] 
 
 function Record({ said, about, isBackInTerminal }: Extract<TalkRow, { kind: 'record' }>) {
   const t = useTranslations('workStatus.conversation');
-  const shown = spelledOut(about);
+  const { shown, whole } = useShownCommand()(about);
   return (
     <div data-testid="talk-record" className={cn(STEP_CLASS, 'min-h-7 py-1')}>
       <span className="text-[color:var(--color-text-secondary)]">{t(said)}</span>
-      <span title={shown} className={cn(CODE_CLASS, 'truncate text-[color:var(--color-text-tertiary)]')}>{shown}</span>
+      <span title={whole} className={cn(CODE_CLASS, 'truncate text-[color:var(--color-text-tertiary)]')}>{shown}</span>
       <span className="text-[color:var(--color-text-tertiary)]">{isBackInTerminal ? t('answeredThere') : null}</span>
     </div>
   );

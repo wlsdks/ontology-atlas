@@ -2,14 +2,15 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import type { LineBody } from '@/shared/contract/task-asks';
+import type { FailedBy, KeptDetail, LineBody, TalkView } from '@/shared/contract/task-asks';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../../messages/en.json';
-import { did, lineOf, ran, saidOf, talkOf, turnOf } from '../../../model/talk/talk.fixture';
+import { changed, did, lineOf, momentAt, ran, saidOf, START, talkOf, turnOf } from '../../../model/talk/talk.fixture';
 import { createTalkGroups } from '../../../model/talk/talk-rows';
 import { TalkGroupRows, useTalkMarkdown } from './TalkGroupRows';
 import { TalkSeat } from './TalkSeat';
+import { TaskFolder } from './use-shown-command';
 
 /** Draws `gpj.exe` as `exe.jpg`. */
 const TURNED = '\u202e';
@@ -48,23 +49,96 @@ it('spells out a character that would turn a name or a command round, wherever o
   expect(document.body.innerHTML).not.toContain(TURNED);
 });
 
-it('shows the whole command in the opened row, where the row holds a part of it', async () => {
-  const [whole, part] = [`echo ${TURNED}one two three`, 'echo one'];
-  vi.stubGlobal('__TAURI_INTERNALS__', { invoke: invokeOf({
-    task_talk_step: () => ({ given: { kind: 'command', command: whole, description: null, inBackground: false, limitMs: null, others: [] }, returned: { text: 'one', shows: { kind: 'all' } } }),
-  }) });
-  show({ ...(ran(part) as Extract<LineBody, { kind: 'step' }>), returned: 'kept' });
-  fireEvent.click(screen.getByTestId('talk-steps').querySelector('button')!);
+const commandOf = (command: string): KeptDetail['given'] => ({ kind: 'command', command, description: null, inBackground: false, limitMs: null, others: [] });
+const returned = (text: string): KeptDetail['returned'] => ({ text, shows: { kind: 'all' } });
+const holds = (detail: KeptDetail) => vi.stubGlobal('__TAURI_INTERNALS__', { invoke: invokeOf({ task_talk_step: () => detail }) });
+/** Rust holds nothing of the step any more. */
+const holdsNothing = () => vi.stubGlobal('__TAURI_INTERNALS__', { invoke: () => Promise.reject(new Error('gone')) });
+const withReturned = (body: LineBody, is: 'kept' | 'let-go') => ({ ...(body as Extract<LineBody, { kind: 'step' }>), returned: is });
+const openRow = () => fireEvent.click(screen.getByTestId('talk-steps').querySelector('button')!);
+
+it('opens a step whose command is cut to the whole of it, though it gave nothing back', async () => {
+  const whole = `echo ${TURNED}one two three`;
+  holds({ given: commandOf(whole), returned: null });
+  show(did({ command: 'echo one', isCut: true }));
+  openRow();
   expect((await screen.findByTestId('talk-given')).textContent).toBe(`echo ${SPELLED}one two three`);
-  expect(screen.getByTestId('talk-output').textContent).toBe('one');
+  expect(screen.queryByTestId('talk-output-gone')).toBeNull();
 });
 
-it('opens a step whose command is cut though it gave nothing back', async () => {
-  const [whole, part] = ['echo one two three', 'echo one'];
-  vi.stubGlobal('__TAURI_INTERNALS__', { invoke: invokeOf({
-    task_talk_step: () => ({ given: { kind: 'command', command: whole, description: null, inBackground: false, limitMs: null, others: [] }, returned: null }),
-  }) });
-  show(did({ command: part, isCut: true }));
-  fireEvent.click(screen.getByTestId('talk-steps').querySelector('button')!);
-  expect((await screen.findByTestId('talk-given')).textContent).toBe(whole);
+it('opens every command to its text above what it gave back', async () => {
+  holds({ given: commandOf('pnpm test'), returned: returned('214 passed') });
+  show(withReturned(ran('pnpm test'), 'kept'));
+  openRow();
+  const [given, output] = [await screen.findByTestId('talk-given'), screen.getByTestId('talk-output')];
+  expect([given.textContent, output.textContent]).toEqual(['pnpm test', '214 passed']);
+  expect(given.compareDocumentPosition(output) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it('still shows a command whose output is held no more', async () => {
+  holdsNothing();
+  show(withReturned(ran('pnpm test'), 'let-go'));
+  openRow();
+  expect((await screen.findByTestId('talk-given')).textContent).toBe('pnpm test');
+  expect(screen.getByTestId('talk-output-gone')).toBeTruthy();
+});
+
+it('says nothing is missing of a command that gave nothing back', async () => {
+  holdsNothing();
+  show(ran('git add src'));
+  openRow();
+  expect((await screen.findByTestId('talk-given')).textContent).toBe('git add src');
+  expect(screen.queryByTestId('talk-output-gone')).toBeNull();
+});
+
+it('opens a changed file to its change, without the whole file the tool tells back', async () => {
+  holds({ given: { kind: 'edit', file: 'src/a.ts', before: 'one', after: 'two', everywhere: false, others: [] }, returned: returned('{"originalFile":"one"}') });
+  show(withReturned(changed('src/a.ts', 1, 1), 'kept'));
+  openRow();
+  const change = await screen.findByTestId('talk-change');
+  expect(change.textContent).toContain('one');
+  expect(change.textContent).toContain('two');
+  expect(screen.queryByTestId('talk-output')).toBeNull();
+});
+
+it('leaves the step into the folder of the task out of a line, and nothing out of the opened step', async () => {
+  const command = 'cd /w/shop && pnpm test';
+  holds({ given: commandOf(command), returned: null });
+  const talk = seatTalk(command);
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <TaskFolder value="/w/shop"><Talk bodies={[ran(command), saidOf('x'), ran('cd /w/other && ls')]} /><TalkSeat talk={talk} nowMs={0} onOpenTerminal={() => {}} /></TaskFolder>
+    </IntlProvider>,
+  );
+  const [own, other] = screen.getAllByTestId('talk-steps');
+  fireEvent.click(own!.querySelector('button')!);
+  expect((await screen.findByTestId('talk-given')).textContent).toBe(command);
+  expect([...own!.querySelectorAll('[title]')].map((each) => [each.textContent, each.getAttribute('title')])).toEqual([['pnpm test', command], ['pnpm test', command]]);
+  expect(other!.textContent).toContain('cd /w/other && ls');
+  const running = screen.getByTestId('talk-running');
+  expect([running.textContent, running.title]).toEqual(['pnpm test', command]);
+});
+
+it('says that a command that failed passed since', () => {
+  show(ran('pnpm test', 'failed'), ran('pnpm test'));
+  expect(screen.getByTestId('talk-steps').textContent).toContain('1 failed, then passed');
+});
+
+const ended = (by: FailedBy) => talkOf({ stands: 'failed', turns: [turnOf('one', { endedAt: momentAt(5), ended: { kind: 'failed', by } })] });
+const isOffered = (talk: TalkView, nowMs = 0) => {
+  cleanup();
+  render(<IntlProvider locale="en" timeZone="UTC" messages={en}><TalkSeat talk={talk} nowMs={nowMs} onOpenTerminal={() => {}} /></IntlProvider>);
+  return screen.queryByTestId('talk-open-terminal') !== null;
+};
+
+it('offers the terminal after an answer and a stop, as long as the conversation has no box to write in', () => {
+  expect(isOffered(talkOf({ stands: 'answered', turns: [turnOf('one', { endedAt: momentAt(5), files: 2 })] }))).toBe(true);
+  expect(isOffered(talkOf({ stands: 'answered', turns: [turnOf('one', { endedAt: momentAt(5) })] }))).toBe(true);
+  expect(isOffered(talkOf({ stands: 'stopped' }))).toBe(true);
+});
+
+it('offers the terminal after every failure and after a long silence, and not to an agent at work', () => {
+  for (const by of ['sign-in', 'too-long', 'server'] as const) expect(isOffered(ended(by)), by).toBe(true);
+  const works = talkOf({ stands: 'works', lastHeardAt: momentAt(0) });
+  expect([isOffered(works, START + 1_000), isOffered(works, START + 600_000), isOffered(seatTalk('ls'))]).toEqual([false, true, false]);
 });
