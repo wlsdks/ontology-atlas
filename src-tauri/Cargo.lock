@@ -4022,6 +4022,7 @@ dependencies = [
  "document-absorption",
  "hardened-git",
  "indexmap 2.15.0",
+ "machine-calls",
  "map-analysis-record",
  "mcp-server",
  "meaning-findings",

@@ -76,6 +76,7 @@ impl RecordFile {
     /// With the runs it holds, the oldest first. A file of a newer Atlas is only added to.
     pub(crate) fn open(folder: &Path, now_ms: i64) -> io::Result<(Self, Vec<KeptRun>)> {
         std::fs::create_dir_all(folder)?;
+        #[cfg(unix)]
         for_this_account_alone(folder)?;
         let mut runs = Vec::new();
         let log = OwnLog::lock_and_open(&folder.join(FILE), &folder.join(LOCK), |held| {
@@ -128,7 +129,7 @@ impl<'a> Read<'a> {
             runs: Vec::new(),
             is_of_a_newer_atlas: false,
         };
-        let mut places = HashMap::new();
+        let mut places: HashMap<Uuid, usize> = HashMap::new();
         for text in held.split(|byte| *byte == b'\n') {
             let Ok(whole) = serde_json::from_slice::<Value>(text) else {
                 continue;
@@ -141,16 +142,16 @@ impl<'a> Read<'a> {
                 continue;
             };
             read.lines.push((r, text));
-            if let Says::Began(began) = says {
-                places.entry(r).or_insert(read.runs.len());
+            if let Some(run) = places.get(&r).and_then(|at| read.runs.get_mut(*at)) {
+                run.hears(says);
+            } else if let Says::Began(began) = says {
+                places.insert(r, read.runs.len());
                 read.runs.push(KeptRun {
                     id: r,
                     began,
                     steps: Vec::new(),
                     ended: None,
                 });
-            } else if let Some(run) = places.get(&r).and_then(|at| read.runs.get_mut(*at)) {
-                run.hears(says);
             }
         }
         read
@@ -187,6 +188,7 @@ impl<'a> Read<'a> {
 impl KeptRun {
     fn hears(&mut self, says: Says) {
         match says {
+            // Written again after a disk that was full; the first one stands.
             Says::Began(_) => {}
             Says::Step(step) => match self.steps.iter_mut().find(|one| one.n == step.n) {
                 Some(one) => *one = step,
@@ -202,11 +204,6 @@ impl KeptRun {
 fn for_this_account_alone(folder: &Path) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))
-}
-
-#[cfg(not(unix))]
-fn for_this_account_alone(_: &Path) -> io::Result<()> {
-    Ok(())
 }
 
 #[cfg(test)]

@@ -5,6 +5,8 @@ use crate::seen::LookSeen;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ActKind {
+    /// The app did not run, and was opened behind the others for a look.
+    Open,
     Press,
     Write,
     Set,
@@ -26,7 +28,7 @@ pub enum Became {
 pub struct HandStep {
     pub n: u32,
     pub act: ActKind,
-    /// The part, the menu's last word or the key.
+    /// The part, the menu's last word, the key or the app that was opened.
     pub part: String,
     /// What was written, 80 letters.
     #[serde(default, skip_serializing_if = "Option::is_none")]

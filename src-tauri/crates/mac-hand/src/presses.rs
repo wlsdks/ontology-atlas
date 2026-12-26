@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use hand_rules::acts::HandAct;
 use hand_rules::answers::Code;
+use hand_rules::ending::HandStep;
 use hand_rules::seen::{ActSeen, AsAsked, LookSeen, Outcome};
 use hand_rules::wire::{AskOf, ToldOf, Why};
 
@@ -14,14 +15,12 @@ use crate::at_work::Work;
 use crate::atlas_hand::{Asked, Life, answered};
 use crate::calls::{Call, is_over};
 use crate::desk::now_ms;
-use crate::record_file::Began;
+use crate::record_file::{Began, RecordFile};
+use crate::run::Run;
 use crate::state::{AppName, HandPermission, HandWaits};
 
 /// A large app is read in some seconds. A helper that takes longer hangs, and is ended.
 pub(crate) const ANSWERS_WITHIN: Duration = Duration::from_secs(30);
-/// An app that was opened shows its window by then.
-const SHOWS_WITHIN: Duration = Duration::from_secs(20);
-const LOOKS_AGAIN: Duration = Duration::from_millis(500);
 /// The helper tells within a quarter of a second who is in front.
 const KNOWS_THE_FRONT: Duration = Duration::from_secs(1);
 
@@ -34,7 +33,6 @@ const NOT_THIS_WAY: &str = "Nothing was done: this part cannot be used that way 
 const NOT_TAKEN: &str = "Nothing was done: the app did not take it. Look again.";
 const SEVERAL_PARTS: &str =
     "Nothing was done: more than one part has that name. Look again, and name its number as well.";
-const NOT_READ: &str = "The app did not let itself be read. Look again.";
 
 /// An act that is out.
 struct Sent {
@@ -53,43 +51,7 @@ impl Desk {
         })
     }
 
-    pub(crate) fn looks(&self, call: &Call<'_>) -> Result<Answer, Answer> {
-        let app = &call.app;
-        let mut opened: Option<Instant> = None;
-        loop {
-            let what = AskOf::Look {
-                app: app.copy.clone(),
-                requirement: self.board().requirement_of(&app.copy),
-            };
-            match self.asks_again(&what) {
-                Some((by, ToldOf::Look { text, look })) => {
-                    self.has_read(call, by, look);
-                    return Ok(Answer::from(Code::Looked).with_words(&app.name, text));
-                }
-                Some((
-                    _,
-                    ToldOf::Refused {
-                        why: Why::NotRunning,
-                    },
-                )) => match opened {
-                    None if self.parts().computer.open_behind(&app.copy.path) => {
-                        opened = Some(Instant::now());
-                    }
-                    Some(at) if at.elapsed() < SHOWS_WITHIN => {}
-                    _ => return Err(Code::NotRunning.into()),
-                },
-                Some((_, ToldOf::Refused { why })) => return Err(self.is_refused(call, why)),
-                Some(_) => return Err(Answer::saying(Code::LookFirst, NOT_READ)),
-                None => return Err(Code::RestartAtlas.into()),
-            }
-            let mut board = self.wait(self.board(), LOOKS_AGAIN);
-            if let Some(code) = is_over(&mut board, call.turn, call.cancelled) {
-                return Err(code.into());
-            }
-        }
-    }
-
-    fn has_read(&self, call: &Call<'_>, by: Life, look: LookSeen) {
+    pub(crate) fn has_read(&self, call: &Call<'_>, by: Life, look: LookSeen) {
         let mut board = self.board();
         board.talk(call.turn.of).has_read(AppName::from(&call.app));
         let work = board.works.of_mut(call.turn.of, &call.app.copy.id);
@@ -138,22 +100,7 @@ impl Desk {
         let by = by.ok_or(Code::LookFirst)?;
 
         let step = run.next(act);
-        if board.file.is_none() {
-            board.file = self.open_records().map(|(file, _)| file);
-        }
-        let not_written = || Answer::saying(Code::NothingChangedYet, NOT_WRITTEN);
-        let file = board.file.as_mut().ok_or_else(not_written)?;
-        let written = if run.is_kept {
-            Ok(())
-        } else {
-            file.began(run.id, &began)
-        };
-        if let Err(error) = written.and_then(|()| file.step(run.id, &step)) {
-            log::warn!("an act of the hand is not written down, and not done: {error}");
-            board.file = None;
-            return Err(not_written());
-        }
-        run.is_kept = true;
+        self.writes_before(&mut board.file, run, &began, &step)?;
         let what = AskOf::Act {
             app: call.app.copy.clone(),
             requirement,
@@ -161,7 +108,7 @@ impl Desk {
             while_in_front,
         };
         let Some(asked) = self.hand().send(by, what) else {
-            let _ = file.unsent(run.id, step.n);
+            let _ = board.file.as_mut().map(|file| file.unsent(run.id, step.n));
             return Err(Code::LookFirst.into());
         };
         run.sent(step);
@@ -169,6 +116,33 @@ impl Desk {
         work.last_act_ms = now_ms();
         board.tell_work(of, id);
         Ok(Sent { by, asked })
+    }
+
+    /// An act that is not on the disk is not done.
+    pub(crate) fn writes_before(
+        &self,
+        file: &mut Option<RecordFile>,
+        run: &mut Run,
+        began: &Began,
+        step: &HandStep,
+    ) -> Result<(), Answer> {
+        if file.is_none() {
+            *file = self.open_records().map(|(file, _)| file);
+        }
+        let not_written = || Answer::saying(Code::NothingChangedYet, NOT_WRITTEN);
+        let open = file.as_mut().ok_or_else(not_written)?;
+        let written = if run.is_kept {
+            Ok(())
+        } else {
+            open.began(run.id, began)
+        };
+        if let Err(error) = written.and_then(|()| open.step(run.id, step)) {
+            log::warn!("an act of the hand is not written down, and not done: {error}");
+            *file = None;
+            return Err(not_written());
+        }
+        run.is_kept = true;
+        Ok(())
     }
 
     /// What became of the act that went out, also when the person has pressed Stop since.
@@ -211,7 +185,7 @@ impl Desk {
     }
 
     /// The helper has sent nothing.
-    fn is_refused(&self, call: &Call<'_>, why: Why) -> Answer {
+    pub(crate) fn is_refused(&self, call: &Call<'_>, why: Why) -> Answer {
         match why {
             Why::Never => Code::Never.into(),
             Why::NotRunning => {

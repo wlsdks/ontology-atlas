@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use serde_json::json;
 
 use super::file_naming;
@@ -31,10 +29,14 @@ pub(in crate::acp) use with_a_door::{Chat, turn};
 
 #[cfg(target_os = "macos")]
 mod with_a_door {
+    use std::io::{BufRead as _, BufReader, Write as _};
+    use std::os::unix::net::UnixStream;
+    use std::path::Path;
     use std::sync::mpsc::{Receiver, Sender, channel};
     use std::sync::{Arc, Mutex};
 
     use machine_calls::process_key::ProcessKey;
+    use machine_calls::processes::{KernelProcesses, Processes as _};
     use serde_json::{Value, json};
     use turn_door::{
         AnswersTurn, Cancelled, ConversationKey, Door, HandFor, HandOver, Reach, Road, ToolAnswer,
@@ -43,7 +45,7 @@ mod with_a_door {
     use uuid::Uuid;
 
     use super::super::{HandServer, HandTurn};
-    use super::{NAME, Path, servers_named};
+    use super::{NAME, servers_named};
     use crate::acp::session::AcpSessions;
     use crate::acp::session::ending::PageGone;
     use crate::acp::session::kept_allows::KeptAllows;
@@ -67,7 +69,10 @@ mod with_a_door {
         }
 
         fn call(&self, _: &Turn, _: ToolCall, _: &Cancelled) -> ToolAnswer {
-            unreachable!("no agent calls here")
+            ToolAnswer {
+                text: PRESSED.to_owned(),
+                is_error: false,
+            }
         }
 
         fn turn_begins(&self, turn: &Turn) {
@@ -80,6 +85,33 @@ mod with_a_door {
         }
 
         fn refused_another(&self, _: Option<&ConversationKey>) {}
+    }
+
+    const PRESSED: &str = "pressed";
+
+    /// This test at the door of its own chat.
+    struct Agent(UnixStream);
+
+    impl Agent {
+        fn of(chat: &Chat) -> Self {
+            let handle = chat.sessions.handle(Chat::ID).unwrap().unwrap();
+            let hand = handle.hand.as_ref().unwrap();
+            let own = KernelProcesses.own().unwrap();
+            let mut keys = own.iter().map(|process| process.key);
+            hand.belongs_to(keys.find(|key| key.pid() == std::process::id()).unwrap());
+            Self(UnixStream::connect(hand.hand.door.socket()).unwrap())
+        }
+
+        /// Whether the call `call` of the agent got to the desk.
+        fn reaches(&self, call: &str, tool: &str, arguments: &Value) -> bool {
+            let meta = json!({ "claudecode/toolUseId": call });
+            let params = json!({ "name": tool, "arguments": arguments, "_meta": meta });
+            let asked = json!({ "id": 1, "method": "tools/call", "params": params });
+            writeln!(&self.0, "{asked}").unwrap();
+            let mut answer = String::new();
+            BufReader::new(&self.0).read_line(&mut answer).unwrap();
+            answer.contains(PRESSED)
+        }
     }
 
     /// One chat whose agent was handed a door, and what the desk behind that hears.
@@ -235,6 +267,63 @@ mod with_a_door {
 
         chat.prompts(4, None);
         assert!(chat.hears_the_end_of(third), "a prompt without a turn");
+    }
+
+    /// What the agent asks the person of one call, as `claude-agent-acp` 0.119.2 writes it.
+    fn card(id: u64, call: &str, tool: &str, arguments: &Value) -> Value {
+        let name = format!("mcp__{NAME}__{tool}");
+        let options = json!([
+            { "optionId": "yes", "kind": "allow_once" },
+            { "optionId": "always", "kind": "allow_always" },
+            { "optionId": "no", "kind": "reject_once" },
+        ]);
+        let call = json!({ "toolCallId": call, "name": name, "rawInput": arguments });
+        let params = json!({ "sessionId": CONVERSATION, "toolCall": call, "options": options });
+        json!({ "id": id, "method": "session/request_permission", "params": params })
+    }
+
+    fn picks(id: u64, option: &str) -> Value {
+        let outcome = json!({ "outcome": "selected", "optionId": option });
+        json!({ "id": id, "result": { "outcome": outcome } })
+    }
+
+    #[test]
+    fn a_turn_that_asks_for_each_write_lets_through_the_very_call_that_was_allowed() {
+        let chat = Chat::in_folder(Path::new("/"));
+        let agent = Agent::of(&chat);
+        let asks = |id, call, tool, arguments: &Value| {
+            let line = card(id, call, tool, arguments).to_string();
+            let _ = chat.sessions.agent_said(Chat::ID, &line).unwrap();
+        };
+        let save = json!({ "app": "Notes", "id": 3 });
+        chat.prompts(1, turn("asks-each-write"));
+        assert!(!agent.reaches("call-1", "press", &save), "no card at all");
+
+        asks(10, "call-1", "press", &save);
+        assert!(!agent.reaches("call-1", "press", &save), "not answered yet");
+        chat.says(&picks(10, "no"), None);
+        assert!(!agent.reaches("call-1", "press", &save), "said no");
+
+        asks(11, "call-2", "press", &save);
+        chat.says(&picks(11, "yes"), None);
+        assert!(!agent.reaches("call-9", "press", &save), "another call");
+        assert!(!agent.reaches("call-2", "look", &save), "another tool");
+        let other = json!({ "app": "Notes", "id": 4 });
+        assert!(!agent.reaches("call-2", "press", &other), "another part");
+        assert!(agent.reaches("call-2", "press", &save));
+        assert!(!agent.reaches("call-2", "press", &save), "a second time");
+
+        asks(12, "call-3", "press", &save);
+        chat.says(&picks(12, "yes"), None);
+        asks(13, "call-4", "press", &save);
+        chat.prompts(2, turn("asks-each-write"));
+        chat.says(&picks(13, "yes"), None);
+        for of_the_last_turn in ["call-3", "call-4"] {
+            assert!(!agent.reaches(of_the_last_turn, "press", &save));
+        }
+
+        chat.prompts(3, turn("follows"));
+        assert!(agent.reaches("call-5", "press", &save), "asks for nothing");
     }
 
     #[test]

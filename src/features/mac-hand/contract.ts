@@ -28,7 +28,7 @@ declare module '@/shared/lib/atlas-client/call' {
   }
 }
 
-export type ActKind = "press" | "write" | "set" | "menu" | "key";
+export type ActKind = "open" | "press" | "write" | "set" | "menu" | "key";
 
 export type AppIcon = {
 /**
@@ -196,7 +196,7 @@ records: Array<HandRecord>, };
 
 export type HandStep = { n: number, act: ActKind,
 /**
- * The part, the menu's last word or the key.
+ * The part, the menu's last word, the key or the app that was opened.
  */
 part: string,
 /**

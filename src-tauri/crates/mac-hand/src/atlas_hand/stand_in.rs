@@ -4,6 +4,8 @@
 use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, Stdio};
 
+use machine_calls::no_console::hide_console;
+
 use super::lines::Vouches;
 use super::seat::{Program, Started, Starts};
 use super::start::OneUse;
@@ -20,11 +22,9 @@ pub(crate) struct StandIn(pub(crate) &'static str);
 impl Starts for StandIn {
     fn start(&self) -> Option<Started> {
         let door = OneUse::open().ok()?;
-        let mut program = Command::new(self.0)
-            .arg(&door.socket)
-            .stdin(Stdio::null())
-            .spawn()
-            .ok()?;
+        let mut command = Command::new(self.0);
+        command.arg(&door.socket).stdin(Stdio::null());
+        let mut program = hide_console(&mut command).spawn().ok()?;
         let Some((socket, ())) = door.first(|_| Some(())) else {
             Program::end_now(&mut program);
             return None;

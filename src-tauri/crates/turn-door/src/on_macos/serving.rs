@@ -13,9 +13,9 @@ use machine_calls::macos::peers::Peer;
 use rustix::event::{PollFd, PollFlags, poll};
 use serde_json::Value;
 
-use crate::on_macos::protocol::{self, Asked};
+use crate::ToolAnswer;
+use crate::on_macos::protocol::{self, Asked, Called};
 use crate::on_macos::turns::{CallKey, Entered, Turns};
-use crate::{ToolAnswer, ToolCall};
 
 /// The door opens before the agent starts, and is told whose it is once that runs.
 const UNTIL_ITS_OWNER_IS_KNOWN: Duration = Duration::from_secs(5);
@@ -154,18 +154,21 @@ impl Serving {
         match Asked::read(line) {
             Asked::Now(answer) => answers.write(&answer),
             Asked::Tools(id) => answers.write(&protocol::listed(&id, self.turns.desk.tools())),
-            Asked::Call(id, call) => self.answer(id, call, connection, answers),
+            Asked::Call(id, called) => self.answer(id, called, connection, answers),
             Asked::GiveUp(id) => self.turns.give_up(&(connection, id.to_string())),
             Asked::Nothing => {}
         }
     }
 
-    fn answer(&self, id: Value, call: ToolCall, connection: u64, answers: &Arc<Answers>) {
+    fn answer(&self, id: Value, called: Called, connection: u64, answers: &Arc<Answers>) {
         let key = (connection, id.to_string());
-        let (turn, cancelled) = match self.turns.enter(&key) {
+        let (turn, cancelled) = match self.turns.enter(&key, &called) {
             Entered::Of(turn, cancelled) => (turn, cancelled),
             Entered::OutsideATurn => {
                 return answers.write(&protocol::answered(&id, &ToolAnswer::outside_a_turn()));
+            }
+            Entered::NotAllowed => {
+                return answers.write(&protocol::answered(&id, &ToolAnswer::not_allowed()));
             }
             Entered::TooMany => {
                 return answers.write(&protocol::refused(&id, "too many calls wait already"));
@@ -184,7 +187,7 @@ impl Serving {
         let _ = thread::Builder::new()
             .name("atlas-door-call".to_owned())
             .spawn(move || {
-                let answer = owed.turns.desk.call(&turn, call, &cancelled);
+                let answer = owed.turns.desk.call(&turn, called.call, &cancelled);
                 owed.give(protocol::answered(&id, &answer));
             });
     }
