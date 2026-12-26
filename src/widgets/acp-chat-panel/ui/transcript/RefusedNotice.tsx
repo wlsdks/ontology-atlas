@@ -13,6 +13,10 @@ export function GuardNotice({ what, missed }: { what: string; missed: 'went-ungu
   return t(missed === 'went-unguarded' ? 'wentUnguarded' : 'notSeen', { target: shownName(what) });
 }
 
+export function FailureNotice({ reason }: { reason: string }) {
+  return useTranslations('acpChat.talk.notice')('stepFailed', { reason: shownName(reason) });
+}
+
 /**
  * A write refused without a card: what it named and, when a rule of its own refused it, that rule in words. `written`
  * is one that went ahead and leaves something that does not fit.

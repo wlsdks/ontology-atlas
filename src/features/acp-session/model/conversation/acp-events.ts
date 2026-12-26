@@ -50,7 +50,8 @@ export type AcpEvent =
        * What `auto-allowed` allowed (the vault-relative path the screen judged), or what
        * `applied-without-review` let through under the write rules (a file or tool name), or what
        * `auto-refused` refused, or what `question-withdrawn` had asked to do, or what
-       * `stopped-after-allow` was allowed to do, or the file that `written-not-fitting` wrote.
+       * `stopped-after-allow` was allowed to do, or the file that `written-not-fitting` wrote,
+       * or what a failed step said of its failure.
        */
       detail?: string;
       /** Why `auto-refused` refused, when a rule of its own did, or what does not fit in a file that was written; the screen puts it in words. */

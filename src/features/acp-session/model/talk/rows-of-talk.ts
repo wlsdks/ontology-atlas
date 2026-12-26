@@ -99,6 +99,14 @@ export function noticesOfStep({ id, body }: TalkLine): AcpEvent[] {
   return [...ofGuard, { kind: 'notice', id: `notes:${id}`, text: 'written-not-fitting', detail: target, because: { problems: unfitting.map(({ code }) => ({ code })) } }];
 }
 
+const FAILURE_LINE_CHARACTERS = 300;
+
+/** Why a step failed: the first line of what it gave back, such as the reason for which auto mode denied it. */
+export function failureOfStep({ id }: TalkLine, { returned }: KeptDetail): AcpEvent | null {
+  const reason = returned?.text.split('\n').map((each) => each.trim()).find((each) => each !== '');
+  return reason === undefined ? null : { kind: 'notice', id: `failure:${id}`, text: 'step-failed', detail: reason.slice(0, FAILURE_LINE_CHARACTERS) };
+}
+
 /** `rows` with each notice once, right under the row `after`, or at the end. */
 export function withNotices(rows: AcpEvent[], after: string | null, notices: readonly AcpEvent[]): AcpEvent[] {
   // Each is put right under `after`, so the last one goes first.

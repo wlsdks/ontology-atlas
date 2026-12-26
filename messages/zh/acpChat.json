@@ -731,7 +731,8 @@
       "nothingTold": "Claude Code 没有向 Atlas 传来任何消息，所以在这段对话中，Atlas 既不能撤销改动，也不能保护只由你书写的部分。",
       "written": "已写入，但需要检查 · {detail}。{reason}。",
       "wentUnguarded": "Atlas 未能及时检查，此操作未经检查就继续了：{target}。",
-      "notSeen": "Atlas 无法读取此调用，因此改由 Claude Code 询问：{target}。"
+      "notSeen": "Atlas 无法读取此调用，因此改由 Claude Code 询问：{target}。",
+      "stepFailed": "原因：{reason}"
     },
     "notBegun": {
       "no-program": "在这台电脑上找不到 Claude Code。请安装后再试。",

@@ -731,7 +731,8 @@
       "nothingTold": "Claude Code tells Atlas nothing here, so in this conversation Atlas can neither undo changes nor guard the parts only you write.",
       "written": "Written, but it needs a look · {detail}. {reason}.",
       "wentUnguarded": "Atlas's check did not answer in time, so this went ahead without it: {target}.",
-      "notSeen": "Atlas could not read this call, so Claude Code asked instead: {target}."
+      "notSeen": "Atlas could not read this call, so Claude Code asked instead: {target}.",
+      "stepFailed": "Reason: {reason}"
     },
     "notBegun": {
       "no-program": "Claude Code was not found on this computer. Install it, then try again.",

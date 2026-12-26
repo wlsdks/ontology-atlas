@@ -36,7 +36,7 @@ import { requestOf } from './ask-of-talk';
 import { askThePerson, type Pressed } from './ask-the-person';
 import { offerShownOf } from './offer-shown';
 import { pastTalks } from './past-talks';
-import { isPlanStep, noticesOfStep, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
+import { failureOfStep, isPlanStep, noticesOfStep, NOTHING_TOLD, planEntriesOf, readsDetail, rowOf, UNHEARD_PAST, withNotices, withRow } from './rows-of-talk';
 import type { SessionTalk } from './session-talk';
 import { needsTerminalOf, openFailure } from './standing-of-talk';
 import { createTalkLink, type TalkLink } from './talk-link';
@@ -397,6 +397,18 @@ export function useTalkSession({
     });
   }, [emitWorkReceipt, setApprovedOntologyWriteTracked, updateEvents]);
 
+  const noteFailure = useCallback((line: TalkLine) => {
+    const at = link().terminal();
+    if (at === null) return;
+    const generation = generationRef.current;
+    void wire.step(at, line.id).then((read) => {
+      const failure = read === 'unread' ? null : failureOfStep(line, read);
+      if (failure === null || generationRef.current !== generation) return;
+      // One that the person's Stop cut off is drawn as stopped, which is its reason.
+      updateEvents((rows) => (rows.some((row) => row.kind === 'tool' && row.id === line.id && row.status === 'failed') ? withNotices([...rows], line.id, [failure]) : rows));
+    });
+  }, [link, updateEvents, wire]);
+
   const followTurnUndo = useCallback(() => {
     const start = activeTurnRef.current?.start;
     if (undoableTurns && start && turnTakesUndo(start) && undoRef.current === null) undoRef.current = followUndo(start.vaultRoot!, start.sessionId);
@@ -436,7 +448,8 @@ export function useTalkSession({
     if (isOver && line.body.kind === 'step' && line.body.step.does === 'run') noteCommandLeft(line.id);
     if (needsDetail) readDetail(line, isOver, (read) => { if (read) settleRow(read); });
     else settleRow(row);
-  }, [eventsRef, joinText, noteCommandLeft, noteTurnUpdate, readDetail, settleRow, updateEvents, vaultRoot]);
+    if (line.body.kind === 'step' && line.body.state === 'failed' && line.body.heldBack === null) noteFailure(line);
+  }, [eventsRef, joinText, noteCommandLeft, noteFailure, noteTurnUpdate, readDetail, settleRow, updateEvents, vaultRoot]);
 
   /** An allowed change of the map, and one the person refused, stand in the record of the work. */
   const noteDecision = useCallback((request: AcpPermissionRequest, origin: PendingPermission['origin'], isAllowed: boolean) => {

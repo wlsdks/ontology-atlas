@@ -7,7 +7,7 @@ import type { AcpRefusalReason } from '@/features/acp-session';
 
 import en from '../../../../../messages/en.json';
 import ko from '../../../../../messages/ko.json';
-import { GuardNotice, RefusedNotice } from './RefusedNotice';
+import { FailureNotice, GuardNotice, RefusedNotice } from './RefusedNotice';
 
 const LOCALES = { en, ko };
 const said = (locale: keyof typeof LOCALES, what: string, because?: AcpRefusalReason) =>
@@ -43,4 +43,9 @@ it.each([['went-unguarded', '확인 없이 진행됐어요: rm a.md.'], ['not-se
 it('says something of a written file whose problem it has no words for', () => {
   const { container } = render(<IntlProvider locale="ko" messages={ko}><RefusedNotice what="a.md" because={{ problems: [problem('no-such-code')] }} written /></IntlProvider>);
   expect(container.textContent).toBe('썼지만 확인이 필요해요 · a.md. 모양에 맞지 않아요.');
+});
+
+it('says why a step failed, without characters that hide or reorder text', () => {
+  const { container } = render(<IntlProvider locale="ko" messages={ko}><FailureNotice reason={'Blocked\u202E here'} /></IntlProvider>);
+  expect(container.textContent).toBe('이유: Blocked here');
 });

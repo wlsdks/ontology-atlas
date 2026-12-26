@@ -731,7 +731,8 @@
       "nothingTold": "Claude CodeからAtlasに何も届かないため、この会話では変更を元に戻せず、自分だけが書く部分も保護できません。",
       "written": "書き込みましたが、確認が必要です · {detail}。{reason}。",
       "wentUnguarded": "Atlasの確認が間に合わず、確認なしで進みました: {target}。",
-      "notSeen": "Atlasがこの呼び出しを読み取れなかったため、代わりにClaude Codeが確認しました: {target}。"
+      "notSeen": "Atlasがこの呼び出しを読み取れなかったため、代わりにClaude Codeが確認しました: {target}。",
+      "stepFailed": "理由：{reason}"
     },
     "notBegun": {
       "no-program": "このコンピュータにClaude Codeが見つかりません。インストールしてからもう一度試してください。",

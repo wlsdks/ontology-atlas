@@ -640,6 +640,16 @@ describe('a step that Atlas judged', () => {
       { kind: 'tool', id: 'c1' }, { kind: 'notice', text: code, detail: 'organization/people/a.md' }, { kind: 'notice', text: 'written-not-fitting', because: { problems: [{ code: 'no-such-code' }] } },
     ]);
   });
+
+  it('says under a failed step the first line of its reason', async () => {
+    const { talk, now } = await working();
+    await act(async () => talk.add('c1', stepOf({ command: 'curl example.test' }, 'runs')));
+    talk.next.step.set('c1', { given: null, returned: { text: '\n  Auto mode denied this.\nMore of it', shows: { kind: 'all' } } } as never);
+    await act(async () => talk.tell({ kind: 'step-became', id: 'c1', state: 'failed', startedAt: null, endedAt: null, returned: 'kept' } as never));
+    await waitFor(() => expect(now().events.slice(1)).toMatchObject([
+      { kind: 'tool', id: 'c1', status: 'failed' }, { kind: 'notice', text: 'step-failed', detail: 'Auto mode denied this.' },
+    ]));
+  });
 });
 
 it('answers a choice by its picks alone', async () => {

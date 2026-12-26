@@ -731,7 +731,8 @@
       "nothingTold": "Claude Code가 Atlas에 아무것도 알려 주지 않아, 이 대화에서는 바뀐 내용을 되돌릴 수 없고 나만 쓰는 부분도 지켜 주지 못해요.",
       "written": "썼지만 확인이 필요해요 · {detail}. {reason}.",
       "wentUnguarded": "Atlas가 제때 확인하지 못해서 확인 없이 진행됐어요: {target}.",
-      "notSeen": "Atlas가 이 호출을 읽지 못해서 Claude Code가 대신 물었어요: {target}."
+      "notSeen": "Atlas가 이 호출을 읽지 못해서 Claude Code가 대신 물었어요: {target}.",
+      "stepFailed": "이유: {reason}"
     },
     "notBegun": {
       "no-program": "이 컴퓨터에서 Claude Code를 찾지 못했어요. 설치한 뒤 다시 시도해 주세요.",
