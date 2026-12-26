@@ -10,7 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "agent-setup"
-stands_on = ["name-match"]
+stands_on = ["name-match", "turn-judge", "wiki-pages"]
 
 [lib]
 doctest = false
@@ -19,6 +19,10 @@ doctest = false
 # The words that name a secret in other languages, as patterns.
 name-match = { path = "../name-match" }
 serde_json = "1.0.157"
+# The words in which a call of a conversation is judged, whichever program makes it.
+turn-judge = { path = "../turn-judge" }
+# The text an edit leaves, as the check of a wiki page works it out.
+wiki-pages = { path = "../wiki-pages" }
 
 [lints]
 workspace = true

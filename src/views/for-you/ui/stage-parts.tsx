@@ -190,15 +190,6 @@ const linkOf = (size: 'md' | 'lg') =>
 export const STAGE_LINK = linkOf('md');
 export const ACT_LINK = linkOf('lg');
 
-/** The key a button answers to, drawn on it. */
-export function KeyMark({ children }: { children: ReactNode }) {
-  return (
-    <kbd aria-hidden className="rounded-micro px-1 font-mono text-caption leading-label opacity-55 ring-1 ring-current ring-inset">
-      {children}
-    </kbd>
-  );
-}
-
 /** A button with its key: the key sits 10px after the label. */
 export const KEYED = 'flex-none gap-2.5';
 

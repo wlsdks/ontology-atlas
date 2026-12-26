@@ -2,13 +2,21 @@
 //! file of the run is made from here on.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::claude_run::{asks_before_it_acts, has_no_tool, refuses_to_read_below};
+use crate::claude_run::{
+    AddedRules, EachWrite, Sources, ToolsOfAtlas, Writes, follows_the_person, has_no_tool,
+    refuses_to_read_below,
+};
+use agent_talk::TurnLimit;
 use atlas_contract::Text;
+use confined_files::verbatim;
 use serde_json::{Map, Value, json};
-use terminal_host::{LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, Servers, Tools};
+use terminal_host::{
+    JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, Servers, Tools,
+};
+use turn_judge::{WRITES_IN_A_TALK, tools_open_in_a_talk};
 use uuid::Uuid;
 
 use crate::acp::session::fix_scope::NoFolderOfFix;
@@ -18,6 +26,7 @@ use super::operations::{
     AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector, TalkMode,
     TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
 };
+use super::panel_judge::JudgeOfPanel;
 use super::panels::RunKind;
 
 /// No connector may have a name that begins so: what Atlas lets through unasked goes by the server's name.
@@ -36,12 +45,6 @@ pub(crate) struct OfTheApp {
     pub(crate) token: Box<FindToken>,
 }
 
-/// Where the agent starts, and by which rules.
-pub(crate) struct Ground {
-    pub(crate) folder: PathBuf,
-    rules: Map<String, Value>,
-}
-
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
     match run {
         TalkRun::InTheFolder {} => RunKind::InTheFolder,
@@ -51,25 +54,17 @@ pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
 }
 
 impl OfTheApp {
-    pub(crate) fn ground(&self, asked: &TalkOpenInput) -> Result<Ground, TalkOpenFailure> {
-        let rules = match &asked.run {
-            TalkRun::InTheFolder {} => asks_before_it_acts(),
-            TalkRun::WithoutTools {} => has_no_tool(),
-            TalkRun::OnAFix { fix } => {
-                let found = (self.fix)(fix.as_str(), asked.folder.as_named());
-                let folder = found.map_err(|why| match why {
-                    NoFolderOfFix::Gone => TalkOpenFailure::FixGone,
-                    NoFolderOfFix::NotItsFolder => TalkOpenFailure::NoFolder,
-                })?;
-                return Ok(Ground {
-                    folder,
-                    rules: asks_before_it_acts(),
-                });
-            }
-        };
+    /// Where the agent starts.
+    pub(crate) fn folder(&self, asked: &TalkOpenInput) -> Result<PathBuf, TalkOpenFailure> {
+        if let TalkRun::OnAFix { fix } = &asked.run {
+            let found = (self.fix)(fix.as_str(), asked.folder.as_named());
+            return found.map_err(|why| match why {
+                NoFolderOfFix::Gone => TalkOpenFailure::FixGone,
+                NoFolderOfFix::NotItsFolder => TalkOpenFailure::NoFolder,
+            });
+        }
         let granted = asked.folder.granted();
-        let folder = granted.map_err(|_| TalkOpenFailure::NoFolder)?.into_path();
-        Ok(Ground { folder, rules })
+        Ok(granted.map_err(|_| TalkOpenFailure::NoFolder)?.into_path())
     }
 
     /// The servers of the run, Atlas's own as `atlas_server`.
@@ -82,14 +77,13 @@ impl OfTheApp {
         for one in asked.connectors.as_slice() {
             servers.insert(one.name.as_str().to_owned(), self.connector(one)?);
         }
-        let AtlasServerFor::TheFolder { source_root } = &asked.atlas_server else {
+        if matches!(asked.atlas_server, AtlasServerFor::Nobody {}) {
             return Ok(servers);
-        };
+        }
         let program = (self.atlas_server)().ok_or(TalkOpenFailure::NoAtlasServer)?;
         let folder = asked.folder.as_named();
-        let code = source_root.as_ref().map(|root| root.as_str().to_owned());
         let mut variables = Map::from_iter([("OATLAS_VAULT".to_owned(), json!(folder))]);
-        if let Some(code) = code.or_else(|| opened_project(folder)) {
+        if let Some(code) = connected_code(asked) {
             variables.insert("OATLAS_REPO_ROOT".into(), json!(code));
         }
         let server = json!({
@@ -125,6 +119,77 @@ impl OfTheApp {
         });
         values.collect()
     }
+}
+
+/// The code that the map is of, which Atlas's server reads as well.
+fn connected_code(asked: &TalkOpenInput) -> Option<String> {
+    let AtlasServerFor::TheFolder { source_root } = &asked.atlas_server else {
+        return None;
+    };
+    let named = source_root.as_ref().map(|root| root.as_str().to_owned());
+    named.or_else(|| opened_project(asked.folder.as_named()))
+}
+
+/// By each name it has: a rule holds for a link only where both do.
+fn names_of(folder: &str) -> Vec<PathBuf> {
+    let named = PathBuf::from(folder);
+    let real = verbatim::canonicalize(&named).ok();
+    let real = real.filter(|real| *real != named);
+    std::iter::once(named).chain(real).collect()
+}
+
+/// What the run asks and lets go beside the person's own settings.
+fn rules_of(
+    asked: &TalkOpenInput,
+    folder: &Path,
+    atlas_server: Option<&str>,
+) -> Map<String, Value> {
+    if matches!(asked.run, TalkRun::WithoutTools {}) {
+        return has_no_tool();
+    }
+    let open: Vec<&str> = tools_open_in_a_talk().collect();
+    let code = connected_code(asked).map_or_else(Vec::new, |code| names_of(&code));
+    let connectors = asked.connectors.as_slice().iter();
+    let other_servers: Vec<&str> = connectors.map(|one| one.name.as_str()).collect();
+    let sources = folder.join("sources");
+    let is_on_a_fix = matches!(asked.run, TalkRun::OnAFix { .. });
+    follows_the_person(&AddedRules {
+        atlas: atlas_server.map(|server| ToolsOfAtlas {
+            server,
+            open: &open,
+            writing: &WRITES_IN_A_TALK,
+        }),
+        code: &code,
+        sources: (!is_on_a_fix).then(|| Sources {
+            folder: &sources,
+            is_there: sources.is_dir(),
+        }),
+        writes: if is_on_a_fix {
+            Writes::InItsFolder
+        } else {
+            Writes::WhereTheyMay
+        },
+        each_write: if asks_for_each_write(asked) {
+            EachWrite::Asks
+        } else {
+            EachWrite::LeftToClaudeCode
+        },
+        other_servers: &other_servers,
+    })
+}
+
+/// The rules of the run ask then, which no switched off hook takes away.
+fn asks_for_each_write(asked: &TalkOpenInput) -> bool {
+    asked.limit_of_talk == TurnLimit::AsksEachWrite
+}
+
+/// What the rules of the run do not hold already.
+fn beside_the_rules(asked: &TalkOpenInput, limit: TurnLimit) -> TurnLimit {
+    let is_held = match asked.run {
+        TalkRun::WithoutTools {} => true,
+        _ => asks_for_each_write(asked) && limit == TurnLimit::AsksEachWrite,
+    };
+    if is_held { TurnLimit::Follows } else { limit }
 }
 
 /// What can be refused before anything is asked of the disk or the keychain.
@@ -172,14 +237,22 @@ fn model(asked: &TalkOpenInput) -> Result<Option<ModelName>, TalkOpenFailure> {
         .transpose()
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct OfOpening {
+    pub(crate) id: Uuid,
+    /// The first opening of its conversation.
+    pub(crate) conversation: Uuid,
+}
+
 /// Reads the keychain where a connector has a token.
 pub(crate) fn prepare(
     app: &OfTheApp,
     asked: &TalkOpenInput,
     start: RuledStart,
     name_of_atlas_server: &str,
+    of: OfOpening,
 ) -> Result<RuledRun, TalkOpenFailure> {
-    let Ground { rules, .. } = app.ground(asked)?;
+    let folder = app.folder(asked)?;
     let servers = app.servers(asked, name_of_atlas_server)?;
     let atlas_server = match asked.atlas_server {
         AtlasServerFor::Nobody {} => None,
@@ -197,6 +270,13 @@ pub(crate) fn prepare(
         format!("The tools of Atlas, for the map of this folder, are those of the server `{name}`.")
     });
     let instructions: Vec<String> = own.into_iter().chain(of_atlas).collect();
+    let rules = rules_of(asked, &folder, atlas_server.as_deref());
+    let judge = JudgeOfPanel::of(
+        asked,
+        connected_code(asked).as_deref(),
+        atlas_server.as_deref(),
+        of.conversation,
+    );
     Ok(RuledRun {
         start,
         message: asked.message.as_str().to_owned(),
@@ -213,6 +293,10 @@ pub(crate) fn prepare(
         },
         model: model(asked)?,
         atlas_server,
+        limit: beside_the_rules(asked, asked.limit),
+        message_id: of.id,
+        limit_of_talk: beside_the_rules(asked, asked.limit_of_talk),
+        judge: judge.map(|judge| Arc::new(judge) as Arc<dyn JudgesCalls>),
     })
 }
 

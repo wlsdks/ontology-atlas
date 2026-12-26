@@ -8,20 +8,32 @@ use std::path::Path;
 
 use agent_talk::TurnLimit;
 
-use super::{HookDoor, locked};
+use super::{Door, HookDoor, locked};
 use crate::talk::hook::LIMIT;
 
 impl HookDoor {
     /// Holds the conversation to `limit` from here on, in the place of the one before. Says whether it does.
     pub(crate) fn hold(&self, limit: TurnLimit) -> bool {
-        let door = locked(&self.door);
-        door.end.is_none() && mark(&self.folder, limit).is_ok()
+        let mut door = locked(&self.door);
+        door.limits.hold(limit);
+        door.end.is_none() && door.mark_limits(&self.folder).is_ok()
     }
 }
 
-fn mark(folder: &Path, limit: TurnLimit) -> io::Result<()> {
+impl Door {
+    pub(super) fn mark_limits(&mut self, folder: &Path) -> io::Result<()> {
+        let holds = self.limits.may_hold();
+        if self.is_marked != Some(holds) {
+            mark(folder, holds)?;
+            self.is_marked = Some(holds);
+        }
+        Ok(())
+    }
+}
+
+fn mark(folder: &Path, holds: bool) -> io::Result<()> {
     let file = folder.join(LIMIT);
-    if limit == TurnLimit::Follows {
+    if !holds {
         return match fs::remove_file(&file) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),

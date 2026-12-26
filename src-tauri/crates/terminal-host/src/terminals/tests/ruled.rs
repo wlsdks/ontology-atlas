@@ -1,11 +1,13 @@
 //! Claude Code as a panel has it opened: past what the person made of its name, under rules it cannot leave,
 //! with servers that nobody else reads of.
 
-use agent_talk::{SessionName, WhyNotBegun};
+use agent_talk::{SessionName, TurnLimit, WhyNotBegun};
 use serde_json::{Map, Value, json};
-use turn_engine::Talk;
+use turn_engine::{Hears, SentState, Talk};
 
 use super::*;
+use crate::CLAUDE_WITH_A_LINE;
+use crate::judging::{CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns};
 use crate::ruled_run::{Mode, RuledRun, RuledStart, Servers, Tools};
 
 const SECRET: &str = "tok_secret_1";
@@ -79,6 +81,10 @@ fn run(message: &str) -> RuledRun {
         mode: Mode::Asks,
         model: None,
         atlas_server: None,
+        limit: TurnLimit::Follows,
+        message_id: Uuid::nil(),
+        limit_of_talk: TurnLimit::Follows,
+        judge: None,
     }
 }
 
@@ -400,4 +406,105 @@ fn a_run_that_nothing_would_hear_or_whose_rules_cannot_be_written_does_not_start
         Err(Refusal::NotStarted(_))
     ));
     assert!(panel.desk.terminals.list().unwrap().is_empty());
+}
+
+struct LeavesAll;
+
+impl JudgesCalls for LeavesAll {
+    fn judge(&self, _: &CallToJudge<'_>, _: TurnLimit) -> Judged {
+        Judged {
+            goes: Goes::AsClaudeCodeFinds,
+            notes: Vec::new(),
+            may_write: false,
+        }
+    }
+
+    fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>> {
+        None
+    }
+}
+
+/// It draws an input line, and says what it was started with and whether a limit stood as a message came.
+fn with_a_line(waits: bool) -> Panel {
+    let panel = Panel::new("/bin/zsh");
+    let says = CLAUDE_WITH_A_LINE
+        .replace("$| = 1;", r#"open(my $given, ">", "$ENV{HOME}/given"); print $given "@ARGV"; close $given; $| = 1;"#)
+        .replace(
+            "sub enter {",
+            r#"sub enter { my $own = $settings; $own =~ s{/[^/]*$}{}; did(-e "$own/limit" ? "held" : "free");"#,
+        );
+    panel.desk.program("claude", &says);
+    if waits {
+        fs::write(panel.home().join("waits"), "").unwrap();
+    }
+    panel
+}
+
+fn limited(message: &str) -> RuledRun {
+    let mut asked = run(message);
+    asked.limit = TurnLimit::ReadsOnly;
+    asked.judge = Some(Arc::new(LeavesAll));
+    asked
+}
+
+#[test]
+fn a_first_message_with_a_limit_is_handed_over_once_the_limit_holds() {
+    let panel = with_a_line(false);
+    panel.open(limited("only read"));
+    let did = || fs::read_to_string(panel.home().join("did")).unwrap_or_default();
+    until("the message", || did().contains("entered only read"), did);
+    assert!(
+        did().contains("held") && !did().contains("free"),
+        "{}",
+        did()
+    );
+    assert!(!panel.told("given").contains("only read"));
+}
+
+#[test]
+fn where_hooks_say_nothing_a_limited_message_is_not_sent_and_another_runs_and_says_so() {
+    let hears_nothing =
+        |panel: &Panel| panel.heard.talk.lock().unwrap().view().hears == Hears::Nothing;
+    let limits = with_a_line(true);
+    limits.open(limited("only read"));
+    let state = || {
+        let talk = limits.heard.talk.lock().unwrap();
+        talk.view().sending.as_ref().map(|one| one.state)
+    };
+    let why = agent_talk::WhyNotEntered::NothingHolds;
+    until(
+        "a refusal",
+        || state() == Some(SentState::NotEntered { why }),
+        || format!("{:?}", state()),
+    );
+    until("a word", || hears_nothing(&limits), String::new);
+    assert!(!limits.home().join("did").exists());
+
+    let follows = with_a_line(true);
+    follows.open(run("go on"));
+    until("a word", || hears_nothing(&follows), String::new);
+    assert!(follows.told("given").ends_with("go on"));
+}
+
+#[test]
+fn a_message_with_a_limit_goes_to_no_agent_that_nothing_holds() {
+    let panel = with_a_line(false);
+    let id = panel.open(run("a"));
+    until(
+        "a word",
+        || panel.heard.talk.lock().unwrap().view().hears == Hears::Yes,
+        String::new,
+    );
+    let message = |limit| {
+        let message = crate::OwnMessage::new(Uuid::new_v4(), "b").unwrap();
+        message.held_to(limit)
+    };
+    let sent = panel
+        .desk
+        .terminals
+        .send(&id, &message(TurnLimit::ReadsOnly));
+    let why = agent_talk::WhyNotEntered::NothingHolds;
+    assert_eq!(sent, Ok(crate::Sent::NotEntered(why)));
+    let sent = panel.desk.terminals.send(&id, &message(TurnLimit::Follows));
+    assert_eq!(sent, Ok(crate::Sent::Entered));
 }

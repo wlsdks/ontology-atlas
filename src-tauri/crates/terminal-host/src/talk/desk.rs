@@ -4,8 +4,12 @@
 //! Whenever this end closes without an answer, a hook that asks ends and says nothing, and its question
 //! goes on standing on the terminal.
 
+mod calls;
+mod coming;
 mod faults;
 mod held_to;
+mod keeping;
+mod limits;
 mod of_what;
 mod typing;
 
@@ -20,18 +24,21 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use agent_talk::{ItemKey, Order, SaidAt, Sending, WhyMissed};
+use agent_talk::{ItemKey, Order, SaidAt, Sending, TurnUndo, WhyHeldBack, WhyMissed, WriteNote};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use super::hook::{NOT_HEARD, SHELL, SOCKET, hooks};
+use super::hook::{IsJudged, NOT_HEARD, SHELL, SOCKET, hooks};
 use super::report::{Named, Report, Request};
 use super::request::AnswerForm;
 use super::runner::{Reply, Runner, Stands, Waits};
 use super::steps::OfRun;
 use crate::opening::{Arrived, HearsTalk};
+use calls::Calls;
+use coming::{Come, Coming, HELD_FOR_ONE, Progress, Reading, Way, read_time};
 use faults::IsHeard;
+use limits::Limits;
 pub(crate) use of_what::OfWhat;
 pub(crate) use typing::Hand;
 use typing::{LineWatch, Typing};
@@ -41,16 +48,7 @@ use typing::{LineWatch, Typing};
 const HELD_FOR_AN_EARLIER_ONE: Duration = Duration::from_millis(50);
 /// And no longer than this for one that is on its way, however many are.
 const HELD_AT_MOST: Duration = Duration::from_secs(1);
-/// A hook has its report as it connects, so one that is silent has none.
-const SILENT_FOR: Duration = Duration::from_secs(1);
-const REPORTED_BY: Duration = Duration::from_secs(5);
 const TAKEN_BY: Duration = Duration::from_secs(5);
-/// A file that is written whole stands in its report.
-const LONGEST_REPORT: usize = 8 * 1024 * 1024;
-/// Of every terminal together, until they are told. One more is let go, and shows as a gap.
-const REPORTS_BYTES: usize = 32 * 1024 * 1024;
-/// What a report takes beside its text.
-const HELD_FOR_ONE: usize = 256;
 /// Of one terminal at once. More wait at the socket, for a second at most.
 const MOST_COMING: usize = 64;
 /// Of one terminal. Claude Code asks for a few at once at most, as for two web pages.
@@ -113,12 +111,30 @@ impl HookDesk {
         talk: Arc<dyn HearsTalk>,
     ) -> io::Result<HookDoor> {
         fs::metadata(SHELL)?;
-        let hooks = hooks(folder).ok_or(io::ErrorKind::InvalidFilename)?;
+        let judging = if of.judge.is_some() {
+            IsJudged::Yes
+        } else {
+            IsJudged::No
+        };
+        let hooks = hooks(folder, judging).ok_or(io::ErrorKind::InvalidFilename)?;
         let listener = UnixListener::bind(folder.join(SOCKET))?;
         listener.set_nonblocking(true)?;
+        let door = Arc::new(Mutex::new(Door {
+            limits: Limits::of(of.limit_of_talk),
+            ..Door::default()
+        }));
+        locked(&door).mark_limits(folder)?;
+        let tells = Tells {
+            door: Arc::clone(&door),
+            shared: Arc::clone(&self.shared),
+        };
+        let calls = of.judge.map(|judge| Calls::start(judge, tells));
+        let calls = calls.transpose()?;
         talk.opened(&of.terminal);
         let hook_door = HookDoor {
-            door: Arc::default(),
+            door,
+            keeper: calls.as_ref().and_then(Calls::keeper).cloned(),
+            is_judged: calls.is_some(),
             shared: Arc::clone(&self.shared),
             hooks,
             folder: folder.to_path_buf(),
@@ -152,6 +168,7 @@ impl HookDesk {
             asking: Vec::new(),
             line_watch: None,
             looks_at_line: None,
+            calls,
             faults: 0,
         });
         drop(to_do);
@@ -184,6 +201,9 @@ struct Door {
     /// question whose hook began before, and not all of those are heard by then.
     touched: Option<SaidAt>,
     typing: Typing,
+    limits: Limits,
+    /// Whether the file of the limits is there, once it was looked at.
+    is_marked: Option<bool>,
     news: News,
     end: Option<End>,
     /// The status its agent left with.
@@ -200,7 +220,34 @@ struct News {
     line_watch: Option<LineWatch>,
     has_typed: bool,
     is_stopped: bool,
+    told: Vec<(SaidAt, Told)>,
     end: Option<End>,
+}
+
+/// What is told of something that a report told of before, as of the same moment.
+enum Told {
+    Judged {
+        call: ItemKey,
+        held_back: Option<WhyHeldBack>,
+        notes: Vec<WriteNote>,
+    },
+    Undo(TurnUndo),
+    /// Its agent stands at its input line, and no hook told a thing.
+    Nothing,
+}
+
+/// For another thread, to have the one that hears every terminal tell it.
+#[derive(Clone)]
+struct Tells {
+    door: Arc<Mutex<Door>>,
+    shared: Arc<Shared>,
+}
+
+impl Tells {
+    fn tell(&self, at: SaidAt, told: Told) {
+        locked(&self.door).news.told.push((at, told));
+        self.shared.wake();
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -219,6 +266,9 @@ impl Door {
 /// The hooks of one terminal, which holds it as long as itself, and with it its conversation.
 pub(crate) struct HookDoor {
     door: Arc<Mutex<Door>>,
+    keeper: Option<keeping::Keeper>,
+    /// Whether anything holds a call back.
+    is_judged: bool,
     shared: Arc<Shared>,
     hooks: Map<String, Value>,
     /// The terminal's own.
@@ -252,6 +302,9 @@ impl HookDoor {
             return Arrived::NotTaken;
         };
         let line = asking.form.line(&order);
+        if let (Order::LetGo { .. }, Some(keeper)) = (&order, &self.keeper) {
+            keeper.before_it_is_let_go();
+        }
         let until = Instant::now() + TAKEN_BY;
         let sent = line.and_then(|line| write_by(until, &asking.connection, line.as_bytes()));
         let _ = asking.connection.shutdown(Shutdown::Both);
@@ -327,48 +380,11 @@ impl Drop for HookDoor {
     }
 }
 
-/// A report that is on its way.
-struct Coming {
-    connection: UnixStream,
-    since: Instant,
-    /// When a byte of it last came.
-    spoke: Instant,
-    head: Option<Head>,
-    /// What came after the head.
-    written: Vec<u8>,
-}
-
-#[derive(Debug, Clone, Copy)]
-struct Head {
-    way: Way,
-    at: SaidAt,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Way {
-    Says,
-    Asks,
-}
-
 struct Held {
     at: SaidAt,
     /// When all of it was here.
     since: Instant,
     what: Come,
-}
-
-/// As it was written, and read only as it is told: what is read can take many times the room.
-enum Come {
-    Report(Vec<u8>),
-    /// With the connection its answer goes to.
-    Ask(Vec<u8>, UnixStream),
-    Missed(WhyMissed),
-}
-
-/// What the thread reads with, and how much of all reports is held as it does.
-struct Reading {
-    room: Vec<u8>,
-    held: usize,
 }
 
 impl Held {
@@ -387,103 +403,9 @@ impl Held {
         HELD_FOR_ONE
             + match &self.what {
                 Come::Report(written) | Come::Ask(written, _) => written.len(),
-                Come::Missed(_) => 0,
+                Come::Told(_) | Come::Missed(_) => 0,
             }
     }
-}
-
-enum Progress {
-    More,
-    Whole(Come),
-}
-
-impl Coming {
-    fn new(connection: UnixStream) -> io::Result<Self> {
-        connection.set_nonblocking(true)?;
-        let since = Instant::now();
-        Ok(Self {
-            connection,
-            since,
-            spoke: since,
-            head: None,
-            written: Vec::new(),
-        })
-    }
-
-    fn read_on(&mut self, reading: &mut Reading) -> Progress {
-        loop {
-            match (&self.connection).read(&mut reading.room) {
-                Ok(0) => return Progress::Whole(Come::Missed(WhyMissed::Lost)),
-                Ok(many) => {
-                    self.spoke = Instant::now();
-                    reading.held += many;
-                    self.written.extend(reading.room.iter().take(many));
-                }
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Progress::More,
-                Err(_) => return Progress::Whole(Come::Missed(WhyMissed::Lost)),
-            }
-            if self.head.is_none()
-                && let Some(end) = self.written.iter().position(|byte| *byte == b'\n')
-            {
-                let head: Vec<u8> = self.written.drain(..=end).collect();
-                self.head = Head::read(&head);
-            }
-            if self.written.last() == Some(&0) {
-                self.written.pop();
-                return Progress::Whole(self.come());
-            }
-            if self.written.len() > LONGEST_REPORT || reading.held > REPORTS_BYTES {
-                reading.held -= self.written.len().min(reading.held);
-                return Progress::Whole(Come::Missed(WhyMissed::Lost));
-            }
-        }
-    }
-
-    fn come(&mut self) -> Come {
-        let written = std::mem::take(&mut self.written);
-        let is_asked = self.head.is_some_and(|head| head.way == Way::Asks);
-        match self.connection.try_clone() {
-            Ok(connection) if is_asked => Come::Ask(written, connection),
-            _ => Come::Report(written),
-        }
-    }
-
-    fn is_over(&self, now: Instant) -> bool {
-        self.spoke + SILENT_FOR <= now || self.since + REPORTED_BY <= now
-    }
-
-    fn bytes(&self) -> usize {
-        HELD_FOR_ONE + self.written.len()
-    }
-
-    fn at(&self) -> SaidAt {
-        self.head
-            .map_or_else(|| SaidAt::from(SystemTime::now()), |head| head.at)
-    }
-}
-
-impl Head {
-    fn read(line: &[u8]) -> Option<Self> {
-        let line = str::from_utf8(line).ok()?.trim_end();
-        let (way, at) = line.split_once(' ')?;
-        let way = match way {
-            "says" => Way::Says,
-            "asks" => Way::Asks,
-            _ => return None,
-        };
-        let at = read_time(at)?;
-        Some(Self { way, at })
-    }
-}
-
-/// Seconds since 1970 with a fraction, behind a point or, in some languages, a comma.
-fn read_time(text: &str) -> Option<SaidAt> {
-    let (seconds, fraction) = text.split_once(['.', ','])?;
-    let seconds: u64 = seconds.parse().ok()?;
-    let micros: u64 = format!("{fraction:0<6}").get(..6)?.parse().ok()?;
-    let all = seconds.checked_mul(1_000_000)?.checked_add(micros)?;
-    Some(SaidAt::epoch_micros(all))
 }
 
 /// One terminal as the thread hears it.
@@ -503,6 +425,8 @@ struct Listening {
     line_watch: Option<LineWatch>,
     /// When the input line is looked at again, after a key of the person's.
     looks_at_line: Option<Instant>,
+    /// Of a run whose calls are judged.
+    calls: Option<Calls>,
     /// How often hearing it was cut off by a fault of Atlas.
     faults: usize,
 }
@@ -519,6 +443,13 @@ impl Listening {
         let news = std::mem::take(&mut locked(&self.door).news);
         self.accept();
         self.read_on(reading);
+        let since = Instant::now();
+        let told = news.told.into_iter().map(|(at, told)| Held {
+            at,
+            since,
+            what: Come::Told(told),
+        });
+        self.held.extend(told);
         let now = SaidAt::from(SystemTime::now());
         self.hear_what_was_typed(now, news.sending, news.is_stopped);
         self.watch_the_line(now, news.line_watch, news.has_typed);
@@ -569,6 +500,9 @@ impl Listening {
                 Progress::More => Come::Missed(WhyMissed::Lost),
                 Progress::Whole(what) => what,
             };
+            if let (Some(head), Come::Report(written)) = (coming.head, &what) {
+                self.arrived(head.at, head.way, written, &coming.connection);
+            }
             self.held.push(Held {
                 at: coming.at(),
                 since: Instant::now(),
@@ -633,6 +567,13 @@ impl Listening {
                     Some(report) => self.runner.hear(at, report),
                     None => self.runner.missed(at, WhyMissed::Unreadable),
                 },
+                Come::Told(Told::Judged {
+                    call,
+                    held_back,
+                    notes,
+                }) => self.runner.judged(at, &call, held_back, notes),
+                Come::Told(Told::Undo(undo)) => self.runner.undo(at, undo),
+                Come::Told(Told::Nothing) => self.runner.tells_nothing(at),
                 Come::Missed(why) => self.runner.missed(at, why),
             }
         }
@@ -682,7 +623,7 @@ impl Listening {
         let first_coming = self.first_coming();
         let held = self.held.iter().map(|held| held.due_at(first_coming));
         let coming = self.coming.iter();
-        let coming = coming.map(|one| (one.spoke + SILENT_FOR).min(one.since + REPORTED_BY));
+        let coming = coming.map(Coming::over_at);
         let looks = self.looks_at.into_iter().chain(self.looks_at_line);
         held.chain(coming).chain(looks).min()
     }
@@ -769,5 +710,7 @@ fn write_by(until: Instant, mut hook: &UnixStream, line: &[u8]) -> Option<()> {
     Some(())
 }
 
+#[cfg(test)]
+mod judging_tests;
 #[cfg(test)]
 mod tests;

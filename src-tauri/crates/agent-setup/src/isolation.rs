@@ -124,7 +124,7 @@ fn isolated_claude_settings() -> String {
 
 /// The permissions Atlas's Claude settings carry: no standing allow, and no read of a secret.
 pub fn isolated_claude_permissions() -> serde_json::Value {
-    let deny = agent_programs::claude_run::secret_files_refused();
+    let deny = agent_programs::claude_run::secret_files();
     serde_json::json!({ "defaultMode": "default", "allow": [], "deny": deny, "ask": [] })
 }
 

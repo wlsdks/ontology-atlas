@@ -9,6 +9,7 @@ use serde_json::json;
 use tempfile::TempDir;
 use turn_engine::{Answerable, LineBody, OpenAsk, Talk};
 
+use super::coming::{LONGEST_REPORT, REPORTS_BYTES};
 use super::*;
 use crate::talk::steps::Offers;
 use crate::work_folder::WorkFolder;
@@ -111,6 +112,8 @@ fn open(desk: &HookDesk, folder: &Path, talk: &Arc<Mutex<Talk>>) -> HookDoor {
         first_message: None,
         begins: None,
         offers: Offers::AreLeftOut,
+        limit_of_talk: agent_talk::TurnLimit::Follows,
+        judge: None,
     };
     let one = Arc::new(One(Arc::clone(talk)));
     desk.open(folder, of, one).unwrap()
@@ -139,7 +142,7 @@ fn hook_in(folder: &Path, reported: &str) -> Child {
     let event: Option<Value> = serde_json::from_str(reported).ok();
     let event = event.and_then(|report| report["hook_event_name"].as_str().map(str::to_owned));
     let event = event.unwrap_or_else(|| "PermissionRequest".into());
-    let entry = hooks(folder).unwrap()[&event][0]["hooks"][0].take();
+    let entry = hooks(folder, IsJudged::No).unwrap()[&event][0]["hooks"][0].take();
     let arguments = entry["args"].as_array().unwrap().iter();
     // Claude Code's runtime gives a program a socket as its input, which Linux opens by no name.
     let (input, mut reports) = UnixStream::pair().unwrap();
@@ -460,7 +463,7 @@ fn connections_that_say_nothing_hold_no_report_back_for_longer_than_a_second() {
 
 /// The hook with `named` in its environment, and whether all of the report was read.
 fn hook_with(folder: &Path, reported: &str, named: &[(&str, &str)]) -> (String, io::Result<()>) {
-    let mut entry = hooks(folder).unwrap()["Stop"][0]["hooks"][0].take();
+    let mut entry = hooks(folder, IsJudged::No).unwrap()["Stop"][0]["hooks"][0].take();
     let arguments: Vec<String> = serde_json::from_value(entry["args"].take()).unwrap();
     let (input, mut reports) = UnixStream::pair().unwrap();
     let child = Command::new(entry["command"].as_str().unwrap())
@@ -499,7 +502,11 @@ fn no_name_in_the_environment_silences_a_hook() {
 #[test]
 fn a_hook_whose_modules_do_not_load_notes_what_it_missed() {
     let folder = folder();
-    let whole = hooks(folder.path()).unwrap().get("Stop").cloned().unwrap();
+    let whole = hooks(folder.path(), IsJudged::No)
+        .unwrap()
+        .get("Stop")
+        .cloned()
+        .unwrap();
     let mut arguments: Vec<String> =
         serde_json::from_value(whole[0]["hooks"][0]["args"].clone()).unwrap();
     let line = arguments[1].replace("zmodload ", "zmodload zsh/nosuch ");
@@ -602,6 +609,8 @@ fn a_fault_at_one_terminal_leaves_every_other_heard() {
         first_message: None,
         begins: None,
         offers: Offers::AreLeftOut,
+        limit_of_talk: agent_talk::TurnLimit::Follows,
+        judge: None,
     };
     let faulty = desk.hooks.open(beside.path(), of, Arc::new(Faults));
     let faulty = faulty.unwrap();
@@ -671,6 +680,8 @@ fn faulting(desk: &Desk, many: usize, faults: fn(&Said) -> bool) -> Faulting {
         first_message: None,
         begins: None,
         offers: Offers::AreLeftOut,
+        limit_of_talk: agent_talk::TurnLimit::Follows,
+        judge: None,
     };
     let talk = Arc::new(FaultsAt {
         talk: One(Arc::clone(&heard.talk)),

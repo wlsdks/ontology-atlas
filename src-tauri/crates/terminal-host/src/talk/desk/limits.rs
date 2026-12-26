@@ -1,0 +1,259 @@
+//! What each message and the whole conversation is held to, and which of it holds for the next call.
+
+use agent_talk::{RunsOn, TurnLimit};
+use uuid::Uuid;
+
+use crate::sending::{OwnMessage, squeezed};
+use crate::talk::drawn_line::reads_as;
+
+/// Claude Code tells itself of what ran in the background in a prompt of its own, and goes on with the work of
+/// the message before.
+const ITS_OWN_PROMPT: &str = "<task-notification>";
+
+#[derive(Default)]
+pub(super) struct Limits {
+    of_the_talk: TurnLimit,
+    /// Of the message that is worked on, and once that is done until the next one: what it left running goes on.
+    of_the_message: TurnLimit,
+    given: Vec<Given>,
+    works: bool,
+    /// A message came in after a call last ended, so Claude Code begins with it once it is done.
+    another_waits: bool,
+}
+
+/// A message of Atlas's that the agent did not say back yet.
+struct Given {
+    id: Uuid,
+    text: String,
+    limit: TurnLimit,
+    how: IsGiven,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum IsGiven {
+    /// It is being entered, and may be worked on though nothing tells of it.
+    Now,
+    /// As before, and a turn ended since.
+    ATurnAgo,
+    /// It may stand in the input line, where the person can enter it.
+    LeftStanding,
+    /// The person enters it, and it is said back in other words.
+    Command,
+}
+
+impl Limits {
+    pub(super) fn of(of_the_talk: TurnLimit) -> Self {
+        Self {
+            of_the_talk,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn hold(&mut self, of_the_talk: TurnLimit) {
+        self.of_the_talk = of_the_talk;
+    }
+
+    pub(super) fn give(&mut self, message: &OwnMessage) {
+        let how = if message.is_a_command() {
+            IsGiven::Command
+        } else {
+            IsGiven::Now
+        };
+        self.given.push(Given {
+            id: message.id,
+            text: message.text.clone(),
+            limit: message.limit,
+            how,
+        });
+    }
+
+    pub(super) fn take_back(&mut self, id: Uuid) {
+        self.given.retain(|one| one.id != id);
+    }
+
+    pub(super) fn is_left_standing(&mut self, id: Uuid) {
+        let mut given = self.given.iter_mut();
+        if let Some(one) = given.find(|one| one.id == id) {
+            one.how = IsGiven::LeftStanding;
+        }
+    }
+
+    pub(super) fn line_is_clear(&mut self) {
+        self.given.retain(|one| one.how != IsGiven::LeftStanding);
+    }
+
+    /// Claude Code took a message in, as it tells.
+    pub(super) fn prompt(&mut self, text: &str) {
+        if text.trim_start().starts_with(ITS_OWN_PROMPT) {
+            return;
+        }
+        let limit = self.taken(text).unwrap_or_default();
+        if self.works {
+            self.of_the_message = self.of_the_message.max(limit);
+            self.another_waits = true;
+        } else {
+            self.of_the_message = limit;
+        }
+        self.works = true;
+    }
+
+    /// Of two that read the same, the stricter one.
+    fn taken(&mut self, text: &str) -> Option<TurnLimit> {
+        let text = squeezed(text);
+        let fits = |one: &Given| one.how == IsGiven::Command || reads_as(&text, &one.text);
+        let fitting = self.given.iter().enumerate().filter(|(_, one)| fits(one));
+        let (place, _) = fitting.max_by_key(|(_, one)| one.limit)?;
+        Some(self.given.remove(place).limit)
+    }
+
+    /// Claude takes what waits as a call of the conversation ends.
+    pub(super) fn call_ended(&mut self) {
+        self.another_waits = false;
+    }
+
+    pub(super) fn rests(&mut self, left_running: RunsOn) {
+        self.works = std::mem::take(&mut self.another_waits);
+        if left_running == RunsOn::Nothing && !self.works && self.given.is_empty() {
+            self.of_the_message = TurnLimit::default();
+        }
+        for one in &mut self.given {
+            one.how = match one.how {
+                IsGiven::Now => IsGiven::ATurnAgo,
+                IsGiven::ATurnAgo => IsGiven::LeftStanding,
+                how => how,
+            };
+        }
+    }
+
+    /// What a call that comes now is held to.
+    pub(super) fn now(&self) -> TurnLimit {
+        let entered = self.given.iter();
+        let entered = entered.filter(|one| matches!(one.how, IsGiven::Now | IsGiven::ATurnAgo));
+        let entered = entered.map(|one| one.limit).max().unwrap_or_default();
+        self.of_the_talk.max(self.of_the_message).max(entered)
+    }
+
+    /// Whether one holds or may at any moment, for a hook that hears nothing of Atlas.
+    pub(super) fn may_hold(&self) -> bool {
+        let mut given = self.given.iter().map(|one| one.limit);
+        self.now() > TurnLimit::Follows || given.any(|limit| limit > TurnLimit::Follows)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use TurnLimit::{AsksEachWrite, Follows, ReadsOnly};
+
+    fn message(text: &str, limit: TurnLimit) -> OwnMessage {
+        OwnMessage::new(Uuid::new_v4(), text)
+            .unwrap()
+            .held_to(limit)
+    }
+
+    #[test]
+    fn a_limited_message_holds_until_the_next_one_and_no_longer() {
+        let mut limits = Limits::default();
+        limits.give(&message("look", ReadsOnly));
+        assert_eq!(limits.now(), ReadsOnly);
+        limits.prompt("look");
+        limits.rests(RunsOn::MayBe);
+        assert_eq!(limits.now(), ReadsOnly, "what it left running is held too");
+        limits.prompt("typed by hand");
+        assert_eq!((limits.now(), limits.may_hold()), (Follows, false));
+    }
+
+    #[test]
+    fn a_message_that_leaves_nothing_running_holds_no_later_than_its_turn() {
+        let mut limits = Limits::default();
+        limits.give(&message("look", ReadsOnly));
+        limits.prompt("look");
+        limits.rests(RunsOn::Nothing);
+        assert!(!limits.may_hold());
+    }
+
+    #[test]
+    fn a_message_that_joins_a_turn_can_only_make_it_stricter() {
+        let mut limits = Limits::default();
+        limits.give(&message("look", ReadsOnly));
+        limits.prompt("look");
+        limits.prompt("and write");
+        assert_eq!(limits.now(), ReadsOnly);
+        limits.rests(RunsOn::Nothing);
+        assert_eq!(
+            limits.now(),
+            ReadsOnly,
+            "the second is worked on now, unheard"
+        );
+        limits.prompt("more");
+        assert_eq!(limits.now(), ReadsOnly);
+        limits.call_ended();
+        limits.rests(RunsOn::MayBe);
+        limits.prompt("then this");
+        assert_eq!(limits.now(), Follows);
+    }
+
+    #[test]
+    fn a_turn_that_ends_just_as_a_message_goes_in_does_not_take_its_limit_away() {
+        let mut limits = Limits::default();
+        limits.prompt("write");
+        limits.give(&message("look", ReadsOnly));
+        limits.rests(RunsOn::Nothing);
+        assert_eq!(limits.now(), ReadsOnly);
+        limits.prompt("look");
+        assert_eq!(limits.now(), ReadsOnly);
+    }
+
+    #[test]
+    fn words_that_were_left_standing_hold_once_the_person_enters_them() {
+        let mut limits = Limits::default();
+        let left = message("look", ReadsOnly);
+        limits.give(&left);
+        limits.is_left_standing(left.id);
+        assert_eq!((limits.now(), limits.may_hold()), (Follows, true));
+        limits.prompt("look");
+        assert_eq!(limits.now(), ReadsOnly);
+        let cleared = message("look again", ReadsOnly);
+        limits.give(&cleared);
+        limits.is_left_standing(cleared.id);
+        limits.line_is_clear();
+        limits.prompt("look again");
+        assert_eq!(limits.now(), ReadsOnly, "it joined the one that runs");
+        limits.call_ended();
+        limits.rests(RunsOn::Nothing);
+        assert!(!limits.may_hold());
+    }
+
+    #[test]
+    fn a_command_holds_the_next_prompt_whatever_that_reads() {
+        let mut limits = Limits::default();
+        limits.give(&message("/look here", ReadsOnly));
+        assert_eq!(limits.now(), Follows);
+        limits.prompt("Look at what stands here.");
+        assert_eq!(limits.now(), ReadsOnly);
+    }
+
+    #[test]
+    fn what_claude_code_tells_itself_changes_no_limit() {
+        let mut limits = Limits::default();
+        limits.give(&message("look", ReadsOnly));
+        limits.prompt("look");
+        limits.rests(RunsOn::MayBe);
+        limits.prompt("<task-notification>done</task-notification>");
+        assert_eq!(limits.now(), ReadsOnly);
+    }
+
+    #[test]
+    fn the_limit_of_the_whole_talk_holds_beside_each_message() {
+        let mut limits = Limits::of(AsksEachWrite);
+        limits.prompt("write");
+        assert_eq!(limits.now(), AsksEachWrite);
+        limits.give(&message("look", ReadsOnly));
+        assert_eq!(limits.now(), ReadsOnly);
+        limits.hold(Follows);
+        limits.prompt("look");
+        limits.call_ended();
+        limits.rests(RunsOn::Nothing);
+        assert_eq!(limits.now(), Follows);
+    }
+}
