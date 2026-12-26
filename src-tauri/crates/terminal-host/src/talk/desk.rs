@@ -332,6 +332,9 @@ impl HookDoor {
         };
         let mut door = locked(&self.door);
         door.news.replied.push((asking.id, reply));
+        if arrived == Arrived::Sent {
+            door.typing.is_answered_from_here();
+        }
         drop(door);
         self.shared.wake();
         arrived
