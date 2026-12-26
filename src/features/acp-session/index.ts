@@ -13,6 +13,7 @@ export { talkProgramOf } from './model/talk/program-of-talk';
 export { pageTalkWire } from './model/talk/page-talk-wire';
 export type { TalkWire } from './model/talk/talk-contract';
 export type { SessionTalk } from './model/talk/session-talk';
+export { isFirstQuestion } from './model/talk/standing-of-talk';
 export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
 export { runQuietTalk } from "./model/quiet-turn/run-quiet-talk";
 export { runRoundTalk } from "./model/talk/run-round-talk";

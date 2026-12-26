@@ -21,8 +21,8 @@ async function asked() {
   await openPanel({}, claude);
   press(WORDS);
   await later(50);
-  await later(10_000);
-  expect(screen.getByTestId('acp-chat-terminal')).toHaveAttribute('data-needs', 'first');
+  await act(async () => claude.talk.tell({ kind: 'asks-first', asks: 'trusts-the-folder' }));
+  expect(screen.getByTestId('acp-chat-terminal')).toHaveTextContent('talk.terminal.trusts');
   return claude;
 }
 
@@ -33,7 +33,7 @@ describe('the first question in the terminal', () => {
     expect(footer()).toHaveTextContent('status.asked');
     expect(screen.queryByTestId('acp-turn-elapsed')).toBeNull();
     expect(screen.queryByText(/turnSilent/)).toBeNull();
-    await act(async () => claude.trusted());
+    await act(async () => { claude.talk.tell({ kind: 'asks-first', asks: null }); claude.trusted(); });
     await later(2_000);
     expect(footer()).toHaveTextContent('status.thinking');
     expect(screen.getByTestId('acp-turn-elapsed'), 'the wait for the person was no work').toHaveTextContent('"seconds":2');
@@ -46,6 +46,16 @@ describe('the first question in the terminal', () => {
     await later(9 * 60_000);
     expect(footer()).toHaveTextContent('status.asked');
     expect(screen.queryByText(/turnSilent/)).toBeNull();
+  });
+
+  it('shows the terminal of a program that says nothing, and goes on counting, as nobody is known to be waited for', async () => {
+    await openPanel({}, newClaude({ asksToTrust: true }));
+    press(WORDS);
+    await later(50);
+    await later(10_000);
+    expect(screen.getByTestId('acp-chat-terminal')).toHaveTextContent('talk.terminal.unheard');
+    expect(footer()).toHaveTextContent('status.thinking');
+    expect(screen.getByTestId('acp-turn-elapsed')).toBeInTheDocument();
   });
 
   it('ends the program at Stop and has the words back in the box, to be sent again', async () => {

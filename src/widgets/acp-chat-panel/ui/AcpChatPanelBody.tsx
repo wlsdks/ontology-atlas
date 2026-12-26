@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, isPlainStartFailure, readAcpTrouble, runningAnswerOf, runningResponder, slashQuery, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
+import { authRepairOf, failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, isPlainStartFailure, readAcpTrouble, runningAnswerOf, runningResponder, slashQuery, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
 import { ANSWER_FIRST, isAnswerFirst, MessagesUnderWay } from '@/features/talk-box';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
@@ -663,9 +663,10 @@ export function AcpChatPanelBody({
     ? runningResponder(pending, { isOpen: isOpenHere, send: answerElsewhere })
     : undefined);
   /** Only the person can go on, in the terminal: what passes meanwhile is no work and no silence of the agent. */
-  const waitsInTerminal = busy && (talk?.needs === 'first' || talk?.needs === 'asks');
+  const asksAtFirst = isFirstQuestion(talk?.needs ?? null);
+  const waitsInTerminal = busy && (asksAtFirst || talk?.needs === 'asks');
   // Nothing of the turn has begun before the first question is answered, so its clock begins after it.
-  const clockPhase = talk?.needs === 'first' ? null : turnClockPhaseOf(busy, awaitingAnswer);
+  const clockPhase = asksAtFirst ? null : turnClockPhaseOf(busy, awaitingAnswer);
   const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
   const { turnElapsedLabel, turnTookLabel, turnNowMs } = useTurnClock({
     clockPhase, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
@@ -816,7 +817,7 @@ export function AcpChatPanelBody({
       requestComposerFocus();
     });
   };
-  const isQuestion = pending ? pending.request.onlyPerson === 'plan' || pending.request.onlyPerson === 'choice' : talk?.needs === 'asks' || talk?.needs === 'first';
+  const isQuestion = pending ? pending.request.onlyPerson === 'plan' || pending.request.onlyPerson === 'choice' : talk?.needs === 'asks' || asksAtFirst;
   const footerStatus = asksOwnSignIn ? null : isQuestion ? 'asked' : awaitingAnswer ? 'awaiting' : displayStatus;
 
   const presentation = usePresentation({

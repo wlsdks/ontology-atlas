@@ -675,7 +675,7 @@ export function useTalkSession({
     }
     // At rest it ended by itself: the rows stay, and the next message goes on.
     if (view.stands === 'ended' && activeTurnRef.current === null) void endTerminal().then(restingMode);
-    if (change?.kind !== 'grew') setTalkView((previous) => (previous && previous.hears === view.hears && previous.stands === view.stands && previous.sending === view.sending && previous.stopping === view.stopping && previous.asks === view.asks ? previous : view));
+    if (change?.kind !== 'grew') setTalkView((previous) => (previous && previous.hears === view.hears && previous.stands === view.stands && previous.sending === view.sending && previous.stopping === view.stopping && previous.asks === view.asks && previous.asksFirst === view.asksFirst ? previous : view));
     listenersRef.current.forEach((listener) => listener());
   }, [beginUnsentTurn, endTerminal, eventsRef, failTurn, finishTurn, link, noteHowTurnsEnded, noteMode, noteTurnUpdate, restingMode, setStatusTracked, takeLine, turnSession, updateEvents]);
 
@@ -1123,7 +1123,7 @@ export function useTalkSession({
   }), []);
   const talk = useMemo<SessionTalk>(() => ({
     program, terminal, isRejoining,
-    needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'first' : null) : needsTerminalOf(talkView, isLongUnheard) ?? (isTypedOnly && talkView.stands !== 'ended' ? 'typed' : null),
+    needs: terminal === null ? null : talkView === null ? (isLongUnheard ? 'unheard' : null) : needsTerminalOf(talkView, isLongUnheard) ?? (isTypedOnly && talkView.stands !== 'ended' ? 'typed' : null),
     view: talkView, turnMessage, waiting, heard, queue,
     shows: clearedInto ?? sessionId, goOnHereToo: () => void (isWantedHereTooRef.current = true),
   }), [clearedInto, heard, isLongUnheard, isRejoining, isTypedOnly, program, queue, sessionId, talkView, terminal, turnMessage, waiting]);

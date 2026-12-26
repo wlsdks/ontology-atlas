@@ -726,17 +726,24 @@
   },
   "talk": {
     "away": {
-      "first": "{program}가 처음 묻는 것은 터미널에 나와요. 답하면 대화가 이어져요.",
+      "trusts": "{program}가 이 폴더를 믿는지 터미널에서 묻고 있어요. 거기서 답하면 대화가 이어져요.",
+      "letsHooksRun": "Codex가 Atlas의 훅을 믿을지 터미널에서 묻고 있어요. 거기서 답하면 대화가 이어져요.",
+      "another": "{program}가 시작하기 전에 터미널에서 묻는 것이 있어요. 거기서 답하면 대화가 이어져요.",
+      "unheard": "{program}에서 아직 아무 소식이 없어요. 터미널에서 무언가 묻고 있을 수 있어요.",
+      "trustsCodex": "Codex가 이 폴더를 믿는지 터미널에서 묻고 있어요. 거기서 답하면 대화가 이어져요.",
       "asks": "{program}가 묻고 있어요. 터미널에서 답해 주세요. 답할 때까지 기다려요.",
       "unread": "이 대화는 터미널에서만 볼 수 있어요.",
       "noMore": "이 터미널에서 더는 소식을 받을 수 없어요. 대화는 터미널에서만 이어져요.",
       "typed": "메시지가 터미널에 적혀 있어요. 거기서 Enter를 눌러 보내 주세요.",
       "untold": "이 대화는 터미널에서만 볼 수 있어요. {program}가 Atlas에 아무것도 알려 주지 않아요. {program} 설정에서 훅이 꺼져 있을 수 있어요.",
-      "firstCodex": "Codex가 Atlas의 훅을 믿을지 터미널에서 묻고 있을 수 있어요. 거기서 답하면 대화가 이어져요.",
       "untoldCodex": "이 대화는 터미널에서만 볼 수 있어요. Codex가 Atlas에 아무것도 알려 주지 않아요. Codex에서 Atlas의 훅을 아직 믿지 않았을 수 있어요."
     },
     "terminal": {
-      "first": "{program}가 처음 묻는 것은 여기에 나와요. 이 폴더를 믿는지 물으면 “Yes”를 고르고 Enter를 누르세요. 처음에는 “No”가 골라져 있어서, Enter만 누르면 {program}가 닫혀요.",
+      "trusts": "{program}가 이 폴더를 믿는지 묻고 있어요. 믿는다면 “Yes”를 고르고 Enter를 누르세요. 처음에는 “No”가 골라져 있어서, Enter만 누르면 {program}가 닫혀요.",
+      "trustsCodex": "Codex가 이 폴더를 믿는지 묻고 있어요. 처음에는 “Yes”가 골라져 있어서, Enter만 눌러도 믿는 것이 돼요. 믿지 않는다면 “No”를 고르세요. 그러면 Codex가 닫혀요.",
+      "letsHooksRun": "Codex가 Atlas의 훅을 믿을지 묻고 있어요. 훅이 있어야 Codex가 Atlas에 진행 상황을 알려 줘요. 먼저 읽어 보려면 “Review hooks”를 고르세요. “Trust all”을 고르면 이 저장소의 훅까지 믿게 돼요. Atlas를 업데이트하면 다시 물을 수 있어요.",
+      "another": "{program}가 시작하기 전에 묻는 것이 있어요. 아래에서 답하면 대화가 이어져요.",
+      "unheard": "{program}에서 아직 아무 소식이 없어요. 여기서 무언가 물으면 답해 주세요. 그러면 대화가 이어져요.",
       "asks": "{program}가 묻고 있어요. 아래 터미널에서 답해 주세요. 답할 때까지 기다려요.",
       "unread": "이 대화는 터미널에서만 볼 수 있어요.",
       "noMore": "이 터미널에서 더는 소식을 받을 수 없어요. 대화는 여기서만 이어져요.",
@@ -746,7 +753,6 @@
       "open": "터미널 열기",
       "typed": "메시지가 터미널에 적혀 있어요. 거기서 Enter를 눌러 보내 주세요.",
       "untold": "이 대화는 터미널에서만 볼 수 있어요. {program}가 Atlas에 아무것도 알려 주지 않아요. {program} 설정에서 훅이 꺼져 있을 수 있어요.",
-      "firstCodex": "Codex가 Atlas의 훅을 믿을지 여기서 물을 수 있어요. 훅이 있어야 Codex가 Atlas에 진행 상황을 알려 줘요. 먼저 읽어 보려면 “Review hooks”를 고르세요. “Trust all”을 고르면 이 저장소의 훅까지 믿게 돼요. Atlas를 업데이트하면 다시 물을 수 있어요.",
       "untoldCodex": "이 대화는 터미널에서만 볼 수 있어요. Codex가 Atlas에 아무것도 알려 주지 않아요. Codex에서 Atlas의 훅을 아직 믿지 않았을 수 있어요."
     },
     "choice": {
