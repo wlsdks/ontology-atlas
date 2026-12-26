@@ -1,0 +1,24 @@
+{
+  "label": "Message Claude Code",
+  "hint": "Enter to send · ⇧Enter for a new line",
+  "send": "Send",
+  "sendWhenAnswered": "Answer the question first",
+  "stop": "Stop",
+  "stopping": "Stopping",
+  "openTerminal": "Open the terminal",
+  "next": "Queued",
+  "notConfirmed": "This may not have arrived. Look at the terminal before sending again.",
+  "notSent": "Not sent. Look at the terminal first.",
+  "notStopped": "Not stopped. Look at the terminal.",
+  "stopNotConfirmed": "This may not have stopped. Look at the terminal.",
+  "mayStand": "The text may still be in the terminal. Send or clear it there.",
+  "isBack": "The text is back in the box.",
+  "why": {
+    "person-typed": "Atlas did not send this, because you typed in the terminal meanwhile.",
+    "asks": "Not sent, because Claude Code began to ask something.",
+    "menu-stands": "Not sent, because a menu opened in the terminal.",
+    "line-not-found": "Not sent, because Atlas could not read the terminal screen.",
+    "not-there": "Not sent, because the whole message was not seen in the terminal.",
+    "gone": "Not sent, because Claude Code ended or was paused."
+  }
+}

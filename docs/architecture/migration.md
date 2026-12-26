@@ -126,7 +126,7 @@ a slice moves it here.
 | State | Slices | Rules still owed |
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
-| built in part | S49 (S49a built, S49b built below the page) | |
+| built in part | S49 (S49a built, S49b built, its walk in the built app open) | |
 | not started | S50, S52, S18 | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |

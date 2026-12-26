@@ -1,10 +1,8 @@
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from 'react';
 
 import type { AcpSlashCommand } from '@/features/acp-session';
-import { COMPOSER_MIN_ROWS } from '@/shared/lib/agent-chat/composer-growth';
-import { useCaretAfterText } from '@/shared/lib/focus-intent/caret-after-text';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
-import { Textarea } from '@/shared/ui';
+import { ComposerText } from '@/shared/ui/agent-dock/chat-composer';
 
 import type { ChatT } from '../chat-panel-props';
 
@@ -42,76 +40,38 @@ export function ComposerInput({
   slash,
   submit,
 }: ComposerInputProps) {
-  useCaretAfterText(inputRef);
+  const takesKey = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    if (!slash.open) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      slash.setActive((previous) => (previous + step + slash.matches.length) % slash.matches.length);
+    } else if (e.key === 'Enter' && !e.shiftKey && !isImeComposing(e)) {
+      slash.choose(slash.matches[slash.activeIndex]?.name ?? slash.matches[0].name);
+    } else if (e.key === 'Escape') {
+      slash.setDismissed(true);
+    } else {
+      return false;
+    }
+    e.preventDefault();
+    return true;
+  };
   return (
-    <div className="relative" data-acp-composer>
-      <Textarea
-        ref={inputRef}
-        aria-label={t('composerLabel')}
-        placeholder={composerFocused && draft.length === 0 ? '' : composerSubject ? t('composerPlaceholderSubject', { subject: composerSubject }) : t('composerPlaceholder')}
-        frame="bare"
-        className="w-full"
-        rows={COMPOSER_MIN_ROWS}
-        value={draft}
-        disabled={!canType}
-        style={{
-          minHeight: 'var(--touch-target-min)',
-          transitionProperty: 'height',
-          transitionDuration: 'var(--motion-base)',
-          transitionTimingFunction: 'var(--motion-ease)',
-        }}
-        onFocus={() => setComposerFocused(true)}
-        onBlur={() => setComposerFocused(false)}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          slash.setDismissed(false);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && isImeComposing(e)) return;
-          if (slash.open) {
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-              e.preventDefault();
-              const step = e.key === 'ArrowDown' ? 1 : -1;
-              slash.setActive(
-                (previous) => (previous + step + slash.matches.length) % slash.matches.length,
-              );
-              return;
-            }
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              slash.choose(slash.matches[slash.activeIndex]?.name ?? slash.matches[0].name);
-              return;
-            }
-            if (e.key === 'Escape') {
-              e.preventDefault();
-              slash.setDismissed(true);
-              return;
-            }
-          }
-
-          if (e.key === 'Escape') {
-            // With text here the key is claimed: the hosts' close handlers stand down on defaultPrevented.
-            if (draft.trim().length > 0) e.preventDefault();
-            return;
-          }
-          if (e.key !== 'Enter') return;
-          if (e.shiftKey) return;
-          e.preventDefault();
-          if (!e.repeat) submit();
-        }}
-      />
-
-      <Textarea
-        ref={mirrorRef}
-        aria-hidden
-        tabIndex={-1}
-        readOnly
-        aria-label={t('composerLabel')}
-        frame="bare"
-        rows={1}
-        data-testid="acp-chat-composer-mirror"
-        className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden"
-      />
-    </div>
+    <ComposerText
+      inputRef={inputRef}
+      mirrorRef={mirrorRef}
+      mirrorTestId="acp-chat-composer-mirror"
+      label={t('composerLabel')}
+      placeholder={composerSubject ? t('composerPlaceholderSubject', { subject: composerSubject }) : t('composerPlaceholder')}
+      text={draft}
+      onWrite={(text) => {
+        setDraft(text);
+        slash.setDismissed(false);
+      }}
+      isDisabled={!canType}
+      isFocused={composerFocused}
+      onFocusChange={setComposerFocused}
+      takesKey={takesKey}
+      onSubmit={submit}
+    />
   );
 }

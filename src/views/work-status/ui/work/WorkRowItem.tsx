@@ -90,7 +90,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         <span className={cn('truncate text-body-lg leading-body-lg', (chosen || waits) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
         <span className="max-w-22 truncate text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : repository}</span>
         <span className={cn('col-start-2 -col-end-1 min-w-0', canGoOn && 'pr-14')}>
-          {isAskedInFull ? <Asked session={session!} /> : (
+          {isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-2">
               <span className="min-w-0 flex-1"><TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} /></span>
               {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' ? <Lines sum={changes.total} /> : null}

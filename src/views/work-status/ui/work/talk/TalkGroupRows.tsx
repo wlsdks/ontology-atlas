@@ -1,8 +1,9 @@
-import { createContext, memo, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, Fragment, memo, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Components } from 'react-markdown';
 import { useTranslations } from 'use-intl';
 
 import { spelledOut, spelledOutInProse } from '@/features/acp-session';
+import { QueuedMark } from '@/features/talk-box';
 import { cn } from '@/shared/lib/cn';
 import { isExternalHttpUrl } from '@/shared/lib/desktop-shell/tauri-external-link';
 import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
@@ -125,12 +126,12 @@ function Gap({ from, to }: { from: string | null; to: string | null }) {
 }
 
 /** One turn as it is drawn. It is drawn again only when something in it changed. */
-export const TalkGroupRows = memo(function TalkGroupRows({ of, group, markdown, onPress }: { of: TalkOf; group: TalkGroup; markdown: Components; onPress: () => void }) {
+export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isQueued, markdown, onPress }: { of: TalkOf; group: TalkGroup; /** Its message waits for the agent. */ isQueued: boolean; markdown: Components; onPress: () => void }) {
   return (
     <div data-talk-group={group.id} className="flex flex-col gap-3">
       {group.rows.map((row) => {
         switch (row.kind) {
-          case 'person': return <Said key={row.id} text={row.text} />;
+          case 'person': return <Fragment key={row.id}><Said text={row.text} />{isQueued && row.id === group.id ? <QueuedMark /> : null}</Fragment>;
           case 'words': return <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, WORDS_CLASS)}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
           case 'steps': return <StepRows key={row.id} of={of} kinds={row.kinds} onPress={onPress} />;
           case 'picks': return <Picks key={row.id} picks={row.picks} />;

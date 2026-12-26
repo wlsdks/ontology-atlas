@@ -22,7 +22,7 @@ const seatTalk = (command: string) => talkOf({ stands: 'works', turns: [turnOf('
 function Talk({ bodies }: { bodies: LineBody[] }) {
   const markdown = useTalkMarkdown();
   const groups = createTalkGroups()({ lines: bodies.map((body, at) => lineOf(`l${at}`, body)), turns: [turnOf('one')] });
-  return <>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} markdown={markdown} onPress={() => {}} />)}</>;
+  return <>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isQueued={false} markdown={markdown} onPress={() => {}} />)}</>;
 }
 const show = (...bodies: LineBody[]) => render(<IntlProvider locale="en" messages={en}><Talk bodies={bodies} /></IntlProvider>);
 
@@ -131,10 +131,10 @@ const isOffered = (talk: TalkView, nowMs = 0) => {
   return screen.queryByTestId('talk-open-terminal') !== null;
 };
 
-it('offers the terminal after an answer and a stop, as long as the conversation has no box to write in', () => {
-  expect(isOffered(talkOf({ stands: 'answered', turns: [turnOf('one', { endedAt: momentAt(5), files: 2 })] }))).toBe(true);
-  expect(isOffered(talkOf({ stands: 'answered', turns: [turnOf('one', { endedAt: momentAt(5) })] }))).toBe(true);
-  expect(isOffered(talkOf({ stands: 'stopped' }))).toBe(true);
+it('offers no terminal after an answer and a stop, as the next message goes into the box', () => {
+  expect(isOffered(talkOf({ stands: 'answered', turns: [turnOf('one', { endedAt: momentAt(5), files: 2 })] }))).toBe(false);
+  expect(isOffered(talkOf({ stands: 'answered', turns: [turnOf('one', { endedAt: momentAt(5) })] }))).toBe(false);
+  expect(isOffered(talkOf({ stands: 'stopped' }))).toBe(false);
 });
 
 it('offers the terminal after every failure and after a long silence, and not to an agent at work', () => {

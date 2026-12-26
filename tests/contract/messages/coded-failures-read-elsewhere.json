@@ -436,7 +436,7 @@
         "file": "src-tauri/src/compositions/task_asks/operations/task_talk.rs"
       }
     ],
-    "why": "No page opens the conversation yet. The one that does shows the terminal where it is not held."
+    "why": "The task shows its terminal where no conversation is held."
   },
   "task-talk-before-not-held": {
     "reader": "background",
@@ -445,7 +445,7 @@
         "file": "src-tauri/src/compositions/task_asks/operations/task_talk_before.rs"
       }
     ],
-    "why": "No page asks for earlier lines yet. The one that does keeps the lines it has."
+    "why": "The conversation keeps the lines it has and says at its top that the earlier ones are not here."
   },
   "task-talk-step-not-held": {
     "reader": "background",
@@ -454,160 +454,7 @@
         "file": "src-tauri/src/compositions/task_asks/operations/task_talk_step.rs"
       }
     ],
-    "why": "No page asks for what a step gave back yet. The one that does says that it is held no more."
-  },
-  "talk-send-no-talk": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_send.rs"
-      }
-    ],
-    "why": "No page sends yet. The one that does shows the terminal where no conversation is held."
-  },
-  "talk-send-no-id": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_send.rs"
-      }
-    ],
-    "why": "No page sends yet. A page defect: the page makes the id."
-  },
-  "talk-send-empty": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_send.rs"
-      }
-    ],
-    "why": "No page sends yet. The box sends nothing that is empty."
-  },
-  "talk-send-too-long": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_send.rs"
-      }
-    ],
-    "why": "No page sends yet. The one that does says so under the box and keeps the text."
-  },
-  "talk-send-not-heard": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_send.rs"
-      }
-    ],
-    "why": "No page sends yet. The one that does says that nothing was heard of the agent and offers the terminal."
-  },
-  "talk-send-agent-gone": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_send.rs"
-      }
-    ],
-    "why": "No page sends yet. The one that does closes the box."
-  },
-  "talk-send-agent-asks": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_send.rs"
-      }
-    ],
-    "why": "No page sends yet. The one that does points at the question."
-  },
-  "talk-send-menu-stands": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_send.rs"
-      }
-    ],
-    "why": "No page sends yet. The one that does says that a menu stands in the terminal and offers it."
-  },
-  "talk-send-line-not-found": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_send.rs"
-      }
-    ],
-    "why": "No page sends yet. The one that does says that the input line was not found and offers the terminal."
-  },
-  "talk-send-half-typed": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_send.rs"
-      }
-    ],
-    "why": "No page sends yet. The one that does says that unsent words stand in the terminal."
-  },
-  "talk-send-just-typed": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_send.rs"
-      }
-    ],
-    "why": "No page sends yet. The one that does says the same as for half-typed words."
-  },
-  "talk-send-busy": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_send.rs"
-      }
-    ],
-    "why": "No page sends yet. The one that does keeps the text until the message before it is through."
-  },
-  "talk-stop-no-talk": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_stop.rs"
-      }
-    ],
-    "why": "No page stops yet. The one that does shows the terminal."
-  },
-  "talk-stop-not-working": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_stop.rs"
-      }
-    ],
-    "why": "No page stops yet. The turn was over; the one that does shows how it ended."
-  },
-  "talk-stop-agent-asks": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_stop.rs"
-      }
-    ],
-    "why": "No page stops yet. The one that does points at the question."
-  },
-  "talk-stop-menu-stands": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_stop.rs"
-      }
-    ],
-    "why": "No page stops yet. The one that does offers the terminal."
-  },
-  "talk-stop-busy": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_stop.rs"
-      }
-    ],
-    "why": "No page stops yet. A stop is under way already."
+    "why": "The opened step says by itself that nothing is held of what it gave back."
   },
   "talk-open-no-id": {
     "reader": "background",
@@ -734,23 +581,5 @@
       }
     ],
     "why": "No panel opens one yet. It is tried again."
-  },
-  "talk-stop-line-not-found": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_stop.rs"
-      }
-    ],
-    "why": "No page stops yet. The one that does offers the terminal, where the person's own Escape works."
-  },
-  "talk-stop-agent-gone": {
-    "reader": "background",
-    "read": [
-      {
-        "file": "src-tauri/src/compositions/task_asks/operations/talk_stop.rs"
-      }
-    ],
-    "why": "No page stops yet. The agent ended, and with it its turn."
   }
 }

@@ -23,7 +23,7 @@ function InlineAlert({ children }: { children: ReactNode }) {
 }
 
 const WAITS_FOR_PERSON = '[data-waits-for-person]';
-const MESSAGE_BOX = '[data-acp-composer] textarea:not(:disabled)';
+const MESSAGE_BOX = '[data-message-box] textarea:not(:disabled)';
 
 /**
  * The map dock's frame around the coding-agent conversation: its subject, its close button and the

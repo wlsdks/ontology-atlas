@@ -24,7 +24,7 @@ export function askedCommandOf({ agent: { ask } }: ListRow): AskedCommand {
   return letters > MOST_LETTERS ? { is: 'long', letters, note: line?.description || null } : { is: 'whole', words };
 }
 
-/** The shape before a row that does not wait; `null` where only its terminal tells what the agent does. Its open conversation says it first. */
+/** The shape before a row that does not wait; `null` where only its terminal tells what the agent does. Its conversation says it first. */
 export function glyphOf(task: StartedTask | null, session: ListRow | null, { doing, isReopened }: Pick<TaskSpell, 'doing' | 'isReopened'>, stands: RowStanding | null = null): RowGlyph | null {
   if (stands) return stands.is === 'failed' ? 'stopped' : stands.is;
   const agent = session?.agent;
