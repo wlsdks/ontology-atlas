@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { holdsCommandKey } from '@/shared/lib/keyboard/command-key';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { WorkToTeach } from '@/shared/lib/organization/work-to-teach';
 import { Button, Textarea } from '@/shared/ui';
@@ -60,7 +61,7 @@ export function FirstScreen({ folder, first, agent, notRead, isAdding, unlinked,
     if (canBegin) void folder.begin();
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || !event.metaKey || isImeComposing(event)) return;
+    if (event.key !== 'Enter' || !holdsCommandKey(event) || isImeComposing(event)) return;
     event.preventDefault();
     begin();
   };
