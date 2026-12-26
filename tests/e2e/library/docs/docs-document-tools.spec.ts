@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime, mountDesktopVault, readDesktopFile, removeDesktopFile, renameDesktopFile, writeDesktopFile } from "../../desktop-rail-arrival-harness";
 import { HEALTHY_VAULT } from "../../fixtures/broken-vault";
+import { END_OF_TEXT } from "../../system-keys";
 
 /** `capabilities/payment` of the folder has this uid too, as a copied file does. */
 const REFUND = [
@@ -32,7 +33,7 @@ const saveState = (page: Page) => page.getByTestId("docs-save-state");
 async function typeDraft(page: Page) {
   await page.getByTestId("docs-edit").click();
   await expect(editor(page)).toHaveValue(/Money goes back/);
-  await editor(page).press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
+  await editor(page).press(END_OF_TEXT);
   await editor(page).pressSequentially("A draft line nobody saved.");
   await expect(saveState(page)).toHaveText("Not saved");
   // The words are kept for the next start a moment after the last key.

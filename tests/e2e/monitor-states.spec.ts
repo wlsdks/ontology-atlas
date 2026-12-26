@@ -42,6 +42,8 @@ const scrolls = (page: Page, testId: string) => page.getByTestId(testId).evaluat
 const pill = (page: Page) => page.getByTestId("monitor-waiting-pill");
 
 test.describe("Monitor's states", () => {
+  // Until the first answer the screen takes the system from the browser, and the computer drawn here is a Mac.
+  test.use({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36" });
   failOnConsoleNoise();
 
   test("no folder: the choice alone, with no toolbar", async ({ page }) => {

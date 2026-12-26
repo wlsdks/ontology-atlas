@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { askOf, openAsking } from "./work-asks-fixture";
 import { answersEnd, askNow, askWent, bridgeCalls, failOnConsoleNoise } from "./work-status-bridge";
+import { FOLD_RESULT } from "./system-keys";
 
 /**
  * What an agent asks, over the top of its terminal, with the app's answers stubbed: where it stands, who has the
@@ -82,7 +83,7 @@ for (const { width, height } of WINDOWS) {
 
     test("gives its place to an open file, takes it back on Show, and returns it once answered", async ({ page }) => {
       await openAsking(page, { width, height, asks: [] });
-      if ((await page.getByTestId("work-result").count()) === 0) await page.keyboard.press("Meta+Alt+KeyB");
+      if ((await page.getByTestId("work-result").count()) === 0) await page.keyboard.press(FOLD_RESULT);
       await page.locator('[data-testid="work-file"][data-path="src/total.mjs"]').getByRole("button").first().click();
       const file = page.getByTestId("work-open-file");
       await expect(file).toBeVisible();
