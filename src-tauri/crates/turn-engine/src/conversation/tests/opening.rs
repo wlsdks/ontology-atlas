@@ -284,3 +284,21 @@ fn a_program_with_no_recording_gets_no_request_while_every_write_asks() {
         assert_eq!(chat.wrote.contains(&"session/prompt".to_string()), is_sent);
     }
 }
+
+#[test]
+fn a_program_told_in_vain_to_ask_ends_as_a_failure_and_no_late_answer_opens_it() {
+    let mut chat = Chat::new(claude());
+    chat.begin(beginning(Resume::New, Asking::EveryWrite));
+    chat.conversation
+        .end_for_kept_allow(NextProgram::DoesTheSame, chat.now);
+    chat.take();
+    let broken = Phase::Broken {
+        trouble: Trouble::AllowsUnknown,
+    };
+    assert_eq!(chat.view().phase, broken);
+    assert_eq!(chat.ended_programs().len(), 1);
+    assert!(chat.remarks().is_empty(), "no next one is told to ask");
+    chat.opens();
+    chat.ends(ProgramEnd::Asked);
+    assert_eq!(chat.view().phase, broken);
+}

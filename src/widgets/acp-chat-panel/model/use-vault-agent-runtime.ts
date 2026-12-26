@@ -1,16 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
-import {
-  connectorAcpServers,
-  isGuardedRuntime,
-  runtimeOwnsWriteGate,
-  vaultMcpServers,
-  vaultSelfReadSlot,
-} from "@/features/acp-session";
-import { useVaultConnectors } from "@/features/mcp-connectors";
+import { isGuardedRuntime } from "@/features/acp-session";
 import { useRememberedTool } from "./use-remembered-tool";
-import { useAgentServer, useLocalVaultState } from "@/entities/vault-session";
-import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
+import { useVaultServers } from "./use-vault-servers";
 import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
 import { detectAcpRuntimes, opensAsChat, signedInFirst, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
@@ -91,8 +83,6 @@ export function useVaultAgentRuntime(
   mcpServers: unknown[];
   route: VaultAgentRoute;
 } {
-  const localVault = useLocalVaultState("agentConfigStatus", "handle", "manifest");
-  const agentServer = useAgentServer();
   const [runtimes, setRuntimes] = useState<VaultAgentRuntime[]>([]);
   const [runtimeId, setRuntimeId] = useState<string | null>(null);
   const [runtimeCheckComplete, setRuntimeCheckComplete] = useState(false);
@@ -131,39 +121,7 @@ export function useVaultAgentRuntime(
 
   const chooseRuntime = useRememberedTool({ vaultRoot, runtimes, runtimeId, setRuntimeId });
   const runtime = runtimes.find((candidate) => candidate.id === runtimeId) ?? null;
-  const withConnectors = options.connectors !== false;
-  const vaultConnectors = useVaultConnectors(withConnectors ? localVault.handle : null);
-  // An organization folder's docks never get Atlas's concept tools (`vaultMcpServers`).
-  // Read per render: a memo keyed on the manifest keeps a switched-away folder alive (`vault-switch-release`).
-  const organizationFolder = isOrganizationFolder(localVault.manifest);
-  const mcpServers = useMemo(() => {
-    const registration =
-      vaultSelfReadSlot(runtimeId) === "codex-config"
-        ? {
-            command: localVault.agentConfigStatus?.codexRegisteredCommand ?? null,
-            validForCurrentVault: localVault.agentConfigStatus?.codexConfigValid === true,
-          }
-        : null;
-    return [
-      ...vaultMcpServers(agentServer.launch, vaultRoot, registration, {
-        ownsWriteGate: runtimeOwnsWriteGate(runtimeId),
-        organizationFolder,
-      }),
-      ...(withConnectors
-        ? connectorAcpServers(vaultConnectors.connectors, runtimeId, vaultConnectors.allowedHere)
-        : []),
-    ];
-  }, [
-    agentServer.launch,
-    localVault.agentConfigStatus?.codexConfigValid,
-    localVault.agentConfigStatus?.codexRegisteredCommand,
-    organizationFolder,
-    runtimeId,
-    vaultConnectors.allowedHere,
-    vaultConnectors.connectors,
-    vaultRoot,
-    withConnectors,
-  ]);
+  const { mcpServers, agentServer } = useVaultServers(vaultRoot, runtimeId, options);
 
   const serverCheckComplete = agentServer.launch !== null || agentServer.reason !== null;
   const serverReady = agentServer.launch !== null;

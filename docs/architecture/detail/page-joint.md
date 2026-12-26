@@ -757,9 +757,11 @@ renders no control whose action is a new request id.
 ### R-PAGE-20. After a reload the page asks what is pending; it stores no request id
 
 **Rule.** Pending acts and open cards live in Rust: receipts with the door (Q12), a card with the
-conversation or the run that asked. When a screen begins a conversation the client
-asks the query `agent_conversations`: the one this window held before the reload is taken back through its
-stream, with its open cards, and the others of the window are ended, for no screen would show them. The page writes no request id, offer or card
+conversation or the run that asked. Once a page is loaded and knows its folder, whatever screen it opens
+on, the client asks the query `agent_conversations`: what this window held of that folder before the reload,
+one conversation of each program, is taken back through its stream, with its open cards, as a chat put away.
+So Running and *Needs you* have it before anyone opens the map. The others of the window are ended, for no
+screen would show them. The page writes no request id, offer or card
 to `localStorage`, `sessionStorage` or IndexedDB.
 
 **Why.** `local-first.md`: the page's stores hold folder records and preferences only; "no user
@@ -769,7 +771,7 @@ agent waits for ever) and to keep it in the page's storage (a new store for appr
 rule forbids).
 
 **Held by.** The existing storage contract tests (IndexedDB holds folder records only). The
-page's test of a reload (`left-behind.test.ts`).
+page's tests of a reload (`left-behind.test.ts`, `LeftBehindChats.test.tsx`).
 
 ---
 

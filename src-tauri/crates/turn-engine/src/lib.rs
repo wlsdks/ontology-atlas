@@ -19,11 +19,11 @@ pub use conversation::{
     AllowedBy, AlreadyRuns, Answered, AskBecause, AskId, Asked, Author, Beginning, CallDoes,
     CallOutput, CallPatch, CallRow, CallState, Card, Change, Closing, Command, ContextFill,
     Conversation, Cost, Effect, EndBecause, EndedEarly, EndedRequest, File, Found, HolderRemark,
-    Judged, LogNote, Memory, ModeAdvice, ModesBefore, MovedInto, NotChosen, NotSent, OfferedMode,
-    OfferedModel, Offers, OpenedBy, Past, PastConversation, Phase, PlanProgress, PlanSteps,
-    ProgramEnd, Refusal, RefusedBecause, Remark, Remembered, Request, Resume, Row, RowBody,
-    RowChange, RowId, Rows, Ruling, Standing, StopTaken, Subject, Told, ToldTool, Trouble, TurnId,
-    TurnOutcome, TurnStage, Usage, View, WaitsFor,
+    Judged, LogNote, Memory, ModeAdvice, ModesBefore, MovedInto, NextProgram, NotChosen, NotSent,
+    OfferedMode, OfferedModel, Offers, OpenedBy, Past, PastConversation, Phase, PlanProgress,
+    PlanSteps, ProgramEnd, Refusal, RefusedBecause, Remark, Remembered, Request, Resume, Row,
+    RowBody, RowChange, RowId, Rows, Ruling, Standing, StopTaken, Subject, Told, ToldTool, Trouble,
+    TurnId, TurnOutcome, TurnStage, Usage, View, WaitsFor,
 };
 pub use protocol::client::{
     CallFailure, Heard, ModeMove, Notice, OpenedSession, Opening, ProtocolClient, Reply, Step,

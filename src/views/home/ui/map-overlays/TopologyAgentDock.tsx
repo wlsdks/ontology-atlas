@@ -16,7 +16,7 @@ import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Surface, WidgetErrorFallback } from "@/shared/ui";
 import { ErrorBoundary } from "@/shared/ui/fallbacks/error-boundary";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
-import { AcpChatPanel, AcpChatResizeHandle, dockReflowRunning, settleRequest, useSayNotSent } from "@/widgets/acp-chat-panel";
+import { AcpChatPanel, AcpChatResizeHandle, dockReflowRunning, mapConversationKey, settleRequest, useSayNotSent } from "@/widgets/acp-chat-panel";
 import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
 import { VaultAgentPanel } from "@/widgets/vault-agent-panel";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -204,7 +204,7 @@ export function TopologyAgentDock({
     <AcpChatPanel
     // A session is bound to one process, so changing the runtime rebuilds the panel.
     key={questionKey ?? `${gitVaultPath}:${acpRuntime.id}:${questionBasis?.vaultPath===gitVaultPath?questionBasis.sourceRoot??'':''}`}
-    keepKey={questionKey ?? `map:${gitVaultPath}:${acpRuntime.id}`}
+    keepKey={questionKey ?? mapConversationKey(gitVaultPath, acpRuntime.id)}
     kept={questionKey !== null || keepsConversation}
     parksTurns={questionKey ? 'chosen' : undefined}
     runtimeId={acpRuntime.id}

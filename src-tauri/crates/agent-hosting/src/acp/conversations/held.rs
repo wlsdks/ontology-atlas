@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use act_door::{Door, Record, StreamOwner};
@@ -50,6 +50,8 @@ pub(super) struct HeldConversation {
     pub(super) id: String,
     /// The label of the window it was begun in, and ends with.
     pub(super) window: String,
+    /// The page of that window it was shown to last, as [`Conversations::pages_of`] counts them.
+    pub(super) page: AtomicU32,
     pub(super) runtime_id: String,
     /// The vault as it was opened.
     pub(super) vault: String,
@@ -86,6 +88,10 @@ pub(super) struct ProgramNow(Mutex<Option<RunningProgram>>);
 #[derive(Clone)]
 pub(super) struct RunningProgram {
     pub(super) session: String,
+    /// The setting it was started under.
+    pub(super) asking: Asking,
+    /// It was looked at while every write was to ask, and nothing it keeps let one go.
+    pub(super) was_seen_to_ask: Arc<AtomicBool>,
     /// Set before Atlas ends it, so its end is told as asked for.
     pub(super) was_asked: Arc<AtomicBool>,
     /// Set before the first request to end it, and for good: whatever becomes of that, nobody goes on with it.
@@ -109,6 +115,17 @@ impl ProgramNow {
 }
 
 impl RunningProgram {
+    pub(super) fn new(session: String, asking: Asking) -> Self {
+        Self {
+            session,
+            asking,
+            was_seen_to_ask: Arc::default(),
+            was_asked: Arc::default(),
+            is_ending: Arc::default(),
+            went_on: Arc::default(),
+        }
+    }
+
     pub(super) fn end(&self, programs: &dyn Programs, how: End) -> Result<Tree, String> {
         self.was_asked.store(true, Ordering::Release);
         self.is_ending.store(true, Ordering::Release);
@@ -199,9 +216,10 @@ impl Conversations {
         // meanwhile is then counted twice, and never missed.
         let held = locked(&self.0.held);
         let starting = self.0.starting.load(Ordering::Acquire);
-        let runs =
-            |held: &&Arc<HeldConversation>| locked(&held.known).standing != Standing::NoProgram;
-        let running = held.values().filter(runs).count();
+        let may_run = |held: &&Arc<HeldConversation>| {
+            locked(&held.known).standing != Standing::NoProgram || held.went_on()
+        };
+        let running = held.values().filter(may_run).count();
         if starting + running >= MOST_AGENTS {
             return None;
         }
@@ -265,6 +283,11 @@ impl Conversations {
                 .collect()
         };
         drop(gone);
+    }
+
+    /// Whether the page its window shows now was told of it, and so hears what it does.
+    pub(super) fn has_a_page(&self, conversation: &HeldConversation) -> bool {
+        conversation.page.load(Ordering::Acquire) == self.pages_of(&conversation.window)
     }
 
     /// Tells a page of a window apart from the one loaded after it.

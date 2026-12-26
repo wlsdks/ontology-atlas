@@ -10,6 +10,7 @@ use super::cards::{
 use super::effect::{Effect, LogNote};
 use super::modes::LastingAllow;
 use super::remark::{Refusal, Remark};
+use super::turn::TurnId;
 use super::view::Change;
 use crate::limits::OPEN_QUESTIONS;
 use crate::protocol::question::Question;
@@ -109,29 +110,18 @@ impl Conversation {
                     if let Some(remark) = by.remark(&subject) {
                         self.add_remark(remark);
                     }
+                    if by == AllowedBy::Setting {
+                        let because = AskBecause::Permission;
+                        let question = self.card(id, turn, &question, subject, does, because);
+                        self.publish(Change::AppliedUnasked { question });
+                    }
                     return Answered::Taken;
                 }
                 AskBecause::Permission
             }
             Ruling::AskPerson(because) => because,
         };
-        let stated = match &question.asking {
-            AskedFor::Stated(stated) => Some(stated),
-            AskedFor::Unreadable => None,
-        };
-        let card = Arc::new(Card {
-            id,
-            turn,
-            call: question.call().and_then(|call| call.tool_call_id.clone()),
-            request: question.request.whole.clone(),
-            arguments: stated.and_then(|stated| Json::written(&stated.arguments)),
-            files: stated.map_or_default(|stated| stated.listed.clone()),
-            allowing: self.allowing(&question),
-            told_tool: stated.and_then(|stated| ToldTool::of(stated.tool.as_ref()?)),
-            subject,
-            does,
-            because,
-        });
+        let card = self.card(id, turn, &question, subject, does, because);
         if let Some(ask) = self.asks.get_mut(id) {
             ask.state = AskState::Open {
                 question,
@@ -145,6 +135,34 @@ impl Conversation {
         } else {
             Answered::Taken
         }
+    }
+
+    fn card(
+        &self,
+        id: AskId,
+        turn: Option<TurnId>,
+        question: &Question,
+        subject: Subject,
+        does: CallDoes,
+        because: AskBecause,
+    ) -> Arc<Card> {
+        let stated = match &question.asking {
+            AskedFor::Stated(stated) => Some(stated),
+            AskedFor::Unreadable => None,
+        };
+        Arc::new(Card {
+            id,
+            turn,
+            call: question.call().and_then(|call| call.tool_call_id.clone()),
+            request: question.request.whole.clone(),
+            arguments: stated.and_then(|stated| Json::written(&stated.arguments)),
+            files: stated.map_or_default(|stated| stated.listed.clone()),
+            allowing: self.allowing(question),
+            told_tool: stated.and_then(|stated| ToldTool::of(stated.tool.as_ref()?)),
+            subject,
+            does,
+            because,
+        })
     }
 
     /// The person's answer to a card.

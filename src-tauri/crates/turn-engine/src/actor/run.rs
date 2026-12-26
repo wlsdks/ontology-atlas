@@ -248,8 +248,8 @@ impl<H: Host> Actor<H> {
                 let chosen = self.conversation.choose_mode(mode, now);
                 self.tell(told, chosen, now);
             }
-            Command::EndForKeptAllow(told) => {
-                self.conversation.end_for_kept_allow(now);
+            Command::EndForKeptAllow(next, told) => {
+                self.conversation.end_for_kept_allow(next, now);
                 self.do_what_follows(now);
                 let _ = told.send(());
             }

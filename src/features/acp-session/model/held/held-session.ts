@@ -261,6 +261,7 @@ export function createHeldSession(first: HeldSessionOptions) {
       leftRunning.begins();
     }
     else if (item.kind === 'changed' && item.change.kind === 'large-answer') noteLargeAnswer(turns.current(), item.change);
+    else if (item.kind === 'changed' && item.change.kind === 'applied-unasked') cards.appliedUnasked(item.change.question);
     rememberItem(item, present.view.session, wishes);
     if (item.kind === 'not-started' || (item.kind === 'changed' && item.change.kind === 'phase')) hearPhase(present, false);
     else if (item.kind === 'changed' && item.change.kind === 'row') turns.claimRequest();
@@ -323,10 +324,9 @@ export function createHeldSession(first: HeldSessionOptions) {
     publish({ events, approvedOntologyWrite: null, reportedPlan: null });
   };
 
-  const wantsLeft = (vaultRoot: string) => {
-    if (opens === 'blank') return null;
-    return { runtimeId: wishes.runtimeId, vaultRoot, session: opens === 'as-the-screen-says' ? wishes.resumeFirst : opens.session };
-  };
+  const wantsLeft = (vaultRoot: string) => ({
+    runtimeId: wishes.runtimeId, vaultRoot, opens: opens === 'as-the-screen-says' ? { session: wishes.resumeFirst } : opens,
+  });
 
   const begin = async (conversation: string | null) => {
     const { vaultRoot } = wishes;

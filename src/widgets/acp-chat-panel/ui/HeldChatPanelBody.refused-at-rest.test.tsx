@@ -25,7 +25,10 @@ const WORDS = 'Stage the notes.';
 const running: ConversationShown = {
   view: {
     session: 'S1', phase: { kind: 'ready' }, lastTurn: null, cards: [], plan: null, commands: [],
-    rows: [{ id: 1, body: { kind: 'person', request: { text: 'First.', shown: null, author: 'person' } } }],
+    rows: [
+      { id: 1, body: { kind: 'person', request: { text: 'First.', shown: null, author: 'person' } } },
+      { id: 2, body: { kind: 'agent', text: 'Done.' } },
+    ],
     offers: { models: [], modes: [], uncheckedModes: [], unnamedModes: 0 }, model: null, mode: null,
     usage: { context: null, cost: null, limits: { fiveHours: null, week: null } }, waitsFor: { count: 0, commands: [] }, past: { kind: 'not-asked' },
   },
@@ -38,11 +41,14 @@ let starts = 0;
 let prompts: string[] = [];
 /** The agent keeps an allow that lets a write go unasked: the next request ends it. */
 let keepsAnAllow = false;
+/** The file that says so cannot be read, so the next agent may go by it too. */
+let isUnreadable = false;
 
 beforeEach(() => {
   starts = 0;
   prompts = [];
   keepsAnAllow = true;
+  isUnreadable = false;
   let text = '';
   native.invoke.mockReset().mockImplementation(invokeOf({
     agents_asking: () => null,
@@ -52,10 +58,10 @@ beforeEach(() => {
       press: () => {
         starts += 1;
         if (starts > 1) {
-          keepsAnAllow = false;
+          keepsAnAllow = isUnreadable;
           tell({ kind: 'program', program: { session: 'acp-1-43', pid: 43 } });
           phase({ kind: 'starting' });
-          setTimeout(() => act(() => phase({ kind: 'ready' })), 0);
+          setTimeout(() => act(() => phase(isUnreadable ? { kind: 'broken', trouble: { kind: 'allows-unknown' } } : { kind: 'ready' })), 0);
         }
         return [{ kind: 'done', did: null }];
       },
@@ -69,7 +75,7 @@ beforeEach(() => {
           return [{ kind: 'not-done', failure: { code: 'prompt-not-open', class: 'not-now', retry: { kind: 'never' } } }];
         }
         prompts.push(text);
-        tell({ kind: 'changed', change: { kind: 'row', change: { kind: 'added', row: { id: 2, body: { kind: 'person', request: { text, shown: null, author: 'person' } } } } } });
+        tell({ kind: 'changed', change: { kind: 'row', change: { kind: 'added', row: { id: 3, body: { kind: 'person', request: { text, shown: null, author: 'person' } } } } } });
         phase({ kind: 'working', turn: 1, stage: 'answering' });
         return [{ kind: 'done', did: { turn: 1 } }];
       },
@@ -92,4 +98,16 @@ it('sends a message once, by the next agent, where the app ended this one for th
   expect(userRows()).toEqual(['First.', WORDS]);
   expect(box().value).toBe('');
   expect(screen.queryByTestId('acp-starting-held')).toBeNull();
+});
+
+it('gives a message back after one new agent where nobody can tell what that one may do either', async () => {
+  isUnreadable = true;
+  render(<HeldChatPanelBody runtimeId="claude-acp" runtimeLabel="An agent" vaultRoot="/vault" resumeLatest={false} />);
+  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+  fireEvent.change(box(), { target: { value: WORDS } });
+  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  await waitFor(() => expect(screen.getByTestId('acp-chat-error')).toHaveTextContent('trouble.keptAllows.title'));
+  await waitFor(() => expect(box().value).toBe(WORDS));
+  expect(prompts, 'an agent that may write unasked was sent a request').toEqual([]);
+  expect(starts, 'it began again and again').toBe(2);
 });

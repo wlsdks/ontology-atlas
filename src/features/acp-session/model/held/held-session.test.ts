@@ -51,7 +51,7 @@ class App {
   startsWith: ConversationShown = { ...present(), program: PROGRAM };
   onPrompt: (text: string) => void = (text) => this.works(text);
   answersWith: 'done' | 'request-not-undoable' = 'done';
-  startEnds: 'done' | 'unknown' = 'done';
+  startEnds: 'done' | 'unknown' | 'agent-still-runs' = 'done';
   promptEnds: 'done' | 'prompt-not-open' = 'done';
   /** When the app tells that the agent rests, for a request that is refused because it does. */
   tellsRest: 'never' | 'before-the-refusal' | 'after-the-refusal' = 'never';
@@ -75,6 +75,7 @@ class App {
         offer: (input) => (this.started.push(input), { shown: { conversation: input.conversation ?? `talk-${this.started.length}` } }),
         press: () => {
           if (this.startEnds === 'unknown') return [{ kind: 'unknown' }];
+          if (this.startEnds !== 'done') return [refusedWith(this.startEnds)];
           this.tell?.({ kind: 'program', program: PROGRAM });
           return [{ kind: 'done', did: null }];
         },
@@ -394,6 +395,22 @@ describe('a conversation the app holds', () => {
     expect(session.read().approvedOntologyWrite).toBeNull();
   });
 
+  it('keeps the record of each write to the map that applied without a card, and marks it there', async () => {
+    const kept: AcpWorkReceipt[] = [];
+    const session = await opened({ onWorkReceipt: (receipt) => kept.push(receipt) });
+    await session.send('Go.');
+    const ofTheMap = { server: 'atlas-vault', tool: 'patch_concept' };
+    app.changed({ kind: 'applied-unasked', question: card({ toldTool: ofTheMap }) });
+    expect(session.read()).toMatchObject({ pending: null, approvedOntologyWrite: { toolCallId: 'c1', rawInput: { slug: 'capabilities/x' } } });
+    app.changed({ kind: 'applied-unasked', question: card({ id: 8, call: 'c2', request: { ...card().request as object, toolCall: { toolCallId: 'c2', title: 'Write a file' } } }) });
+    app.changed({ kind: 'applied-unasked', question: card({ id: 9, call: 'c3', toldTool: ofTheMap, request: { ...card().request as object, toolCall: { toolCallId: 'c3', title: 'Write a note' } } }) });
+    app.says({ kind: 'call', call: { call: 'c1', title: 'x', kind: 'other', state: { kind: 'completed' }, input: null, files: [], output: null, told: 'live' } });
+    app.says({ kind: 'call', call: { call: 'c3', title: 'x', kind: 'other', state: { kind: 'failed' }, input: null, files: [], output: null, told: 'live' } });
+    expect(kept.map(({ origin, result }) => [origin?.toolCallId, result])).toEqual([['c1', 'pending'], ['c3', 'pending'], ['c1', 'completed'], ['c3', 'failed']]);
+    expect(kept.every(({ decision, appliedWithoutReview, request }) => decision === 'allowed' && appliedWithoutReview === true && request === 'Go.')).toBe(true);
+    expect(session.read().approvedOntologyWrite).toBeNull();
+  });
+
   it('brings a card back whose answer the app did not take', async () => {
     const session = await opened();
     await session.send('Go.');
@@ -565,6 +582,24 @@ describe('a conversation the app holds', () => {
     await session.retry();
     expect(app.ended).toHaveLength(1);
     expect(app.started).toHaveLength(2);
+  });
+
+  it('says so where the app itself could not see the last agent gone, and asks again only for the person', async () => {
+    const session = await opened();
+    app.works('Go.');
+    app.changed({ kind: 'last-turn', outcome: { kind: 'stopped' } });
+    app.phase({ kind: 'at-rest' });
+    app.startEnds = 'agent-still-runs';
+    await session.reopen();
+    await settled();
+    expect(session.read()).toMatchObject({ status: 'error', error: 'agent-still-runs', resting: false });
+    expect(app.started).toHaveLength(2);
+
+    app.startEnds = 'done';
+    await session.retry();
+    app.opens();
+    expect(session.read()).toMatchObject({ status: 'ready', error: null, events: [{ kind: 'user', text: 'Go.' }] });
+    expect(app.started[2]).toMatchObject({ conversation: 'talk-1' });
   });
 
   it('says at once that a stopped agent did not end', async () => {

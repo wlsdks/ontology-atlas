@@ -12,7 +12,7 @@ it('folds the changes of a conversation to the view Rust folds them to', () => {
   const plays = readFileSync(GOLDEN, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as { from: View; changes: Change[]; shown: View });
   expect(plays.length).toBeGreaterThan(1);
   const seen = new Set(plays.flatMap(({ changes }) => changes.map((change) => change.kind)));
-  expect([...seen].sort()).toEqual(['card-closed', 'card-opened', 'commands', 'last-turn', 'mode', 'model', 'offers', 'past', 'phase', 'plan', 'row', 'session', 'usage', 'waits-for']);
+  expect([...seen].sort()).toEqual(['applied-unasked', 'card-closed', 'card-opened', 'commands', 'last-turn', 'mode', 'model', 'offers', 'past', 'phase', 'plan', 'row', 'session', 'usage', 'waits-for']);
   for (const { from, changes, shown } of plays) {
     for (const change of changes) takeChange(from, change);
     expect(from).toEqual(shown);

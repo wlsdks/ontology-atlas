@@ -522,6 +522,13 @@ export const keptPanels = {
     parking?.appendChild(panel.node);
     publish([...rest, panel]);
   },
+  /** Keeps a conversation that went on while the page was loaded again as one put away: a dock that seats the same key takes it over. */
+  keepLeftBehind(key: string, props: AcpChatPanelProps) {
+    if (panels.some((panel) => panel.key === key)) return;
+    const panel = { ...newPanel(key, props, false), held: true };
+    parking?.appendChild(panel.node);
+    publish([...panels, panel]);
+  },
   /**
    * What a conversation has yet to send, first what it sends first. Not what already goes on from an
    * earlier leave, nor a door's request the panel has shown it could not send.

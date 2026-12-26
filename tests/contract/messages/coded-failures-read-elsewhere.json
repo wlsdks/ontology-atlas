@@ -469,6 +469,16 @@
     ],
     "why": "The panel says that the agent did not start and keeps the code under its details: each is a state the panel itself never asks for."
   },
+  "agent-still-runs": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/widgets/acp-chat-panel/ui/chat-panel/ErrorCard.tsx",
+        "sentence": "acpChat.trouble.stillRuns.title"
+      }
+    ],
+    "why": "The panel says that the last agent may still run, and Try again has the app end it once more before one starts."
+  },
   "agent-too-many": {
     "reader": "screen",
     "read": [
