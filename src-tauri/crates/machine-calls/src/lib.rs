@@ -16,6 +16,7 @@
 //! - [`command_output`]: what a program printed, within a time and a number of bytes.
 //! - [`no_console`]: a started program opens no console window on Windows.
 //! - `open_files` (Unix): how many files this program may have open.
+//! - `inherited` (macOS): a socket handed to Atlas on a standard descriptor is pointed at /dev/null.
 //! - `signed_app` (macOS): what an app's signature says it is, and whether a running program still is it.
 //! - `signed_by` (macOS): whether the program at the other end of a socket is this Atlas's other half.
 //! - `macos`: the kernel's records behind both.

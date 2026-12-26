@@ -488,6 +488,10 @@ pub fn embed_worker_requested(args: &[std::ffi::OsString]) -> bool {
 
 /// Serves the built-in model on stdin and stdout; returns the exit code.
 pub fn run_embed_worker() -> i32 {
+    // Its protocol rides on stdin and stdout, which the app hands it as pipes; a socket a stranger
+    // handed instead is pointed away before a reply could make this Atlas-signed process its last user.
+    #[cfg(target_os = "macos")]
+    machine_calls::macos::inherited::replace_inherited_sockets();
     meaning::run_embed_worker()
 }
 
@@ -506,6 +510,10 @@ fn refuse_a_store_in_memory() {
     reason = "kept whole until the function-size follow-up splits it"
 )]
 pub fn run() {
+    // Before any line is logged: a socket Atlas was handed would otherwise take its first log line,
+    // which makes the kernel name Atlas the socket's last user.
+    #[cfg(target_os = "macos")]
+    machine_calls::macos::inherited::replace_inherited_sockets();
     #[cfg(target_os = "macos")]
     raise_open_file_limit();
     install_panic_logger(open_vault::withholds_message);
