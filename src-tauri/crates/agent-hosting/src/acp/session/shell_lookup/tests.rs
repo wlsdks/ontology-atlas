@@ -69,13 +69,15 @@ fn a_look_around_the_project_passes() {
         "ls <P> && ls <P>/src",
         "tree -L 2 <P>",
         "cat <P>/.github/ci.yml",
-        "git log --oneline -20",
-        "git --no-pager log -n 5 --name-only --format='%h %s' HEAD~3",
+        "git --no-pager rev-parse --abbrev-ref HEAD",
+        "ls *",
+        "ls ./s*",
+        "find ./* -name x",
+        "grep -n '^x=~y' <P>/src/app.js",
         "git rev-parse --show-toplevel",
         "head -20 <P>/src/app.js",
         "grep -n -A3 --ignore-case x <P>/src/app.js",
         "ls -1 <P>/src",
-        "git ls-tree -r --name-only HEAD",
     ] {
         assert!(project.reads(command), "{command} should pass");
     }
@@ -170,6 +172,23 @@ fn anything_that_writes_runs_or_leaves_the_project_asks() {
         "git log --show-signature",
         "git log --format=%G?",
         "git log --pretty='format:%h %GS'",
+        // A setting of the repository starts GPG or a way to fetch, whatever the flags.
+        "git log",
+        "git log --oneline -20",
+        "git shortlog",
+        "git ls-tree -r --name-only HEAD",
+        // A file named like a flag stands where the wildcard was.
+        "find *",
+        "find ?delete",
+        "find [-]*",
+        "tree *",
+        "file *",
+        "git rev-parse *",
+        // Words that a shell makes the path of a program or a home folder of.
+        "cat =ls",
+        "ls =ls",
+        "cat src/a:~/x",
+        "cat ^x",
         // Not a command this reads for certain.
         "ls 'unclosed",
         "ls |",
