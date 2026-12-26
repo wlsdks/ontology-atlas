@@ -1,4 +1,4 @@
-import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { lazy, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 
 import { useLocalVault } from '@/entities/vault-session';
@@ -18,6 +18,13 @@ import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 const EndsChatQuestion = lazy(() => import('@/views/all-projects').then((module) => ({ default: module.EndsChatQuestion })));
 
 const WORK = '/work-status/';
+
+/** Whether what is open is of the session's project, by the innermost chosen folder it stands in. */
+function isOfProject(root: string, { folders, others }: PressedSession): boolean {
+  const innermost = (chosen: readonly string[]) => Math.max(0, ...chosen.filter((folder) => standsIn(root, folder)).map(({ length }) => length));
+  return innermost(folders) > innermost(others);
+}
+
 const isPressed = (session: PressedSession) => pressedSession.read() === session;
 
 /**
@@ -33,7 +40,7 @@ async function opensInWindow(folder: string): Promise<boolean> {
 /**
  * Brings the person to a session pressed in the menu bar: its project opens first where another one is
  * open, then Work, which selects it (`use-arriving-session.ts`). A project the window cannot open leaves
- * the open one where it is, and Work reads its repository instead. Until every question is answered nothing changes.
+ * the open one where it is. Work reads the session's own repository, whatever code the open map is connected to. Until every question is answered nothing changes.
  */
 export function PressedSessionArrival() {
   const { handle, status, restoreAttempted, openAt } = useLocalVault('handle', 'status', 'restoreAttempted');
@@ -46,7 +53,7 @@ export function PressedSessionArrival() {
   const letGo = (session: PressedSession) => {
     if (isPressed(session)) pressedSession.write(null);
   };
-  const goToWork = async (session: PressedSession, repository: string | null) => {
+  const goToWork = async (session: PressedSession) => {
     const { pathname, search } = router.latestLocation;
     const isOnWork = stripLocalePrefix(pathname) === WORK;
     if (moveDropsUnsavedText({ pathname, search }, { pathname: isOnWork ? pathname : WORK, search: {} }) && !(await leaveUnsavedText())) return letGo(session);
@@ -55,19 +62,19 @@ export function PressedSessionArrival() {
     if (!hasUnsavedText()) requestSurfacesClose();
     await navigate({ to: '/$locale/work-status/', search: {}, replace: isOnWork });
     // Only now, or the move would take away the session Work has selected.
-    if (isPressed(session)) arrivingSession.write({ process: session.process, repository });
+    if (isPressed(session)) arrivingSession.write(session);
     letGo(session);
   };
   const openProject = async (session: PressedSession) => {
-    const { opened } = await openAt(session.folder, { isOfChoice: true });
-    if (opened && isPressed(session)) await goToWork(session, null);
+    const { opened } = await openAt(session.folders[0], { isOfChoice: true });
+    if (opened && isPressed(session)) await goToWork(session);
     else letGo(session);
   };
   const bring = useEffectEvent(async (session: PressedSession) => {
-    if (root !== null && standsIn(root, session.folder)) return goToWork(session, null);
-    const opens = await opensInWindow(session.folder);
+    if (root !== null && isOfProject(root, session)) return goToWork(session);
+    const opens = await opensInWindow(session.folders[0]);
     if (!isPressed(session)) return;
-    if (!opens) return goToWork(session, session.folder);
+    if (!opens) return goToWork(session);
     if (root !== null && runningThings().chats > 0) setAsked({ session, isOpen: true });
     else await openProject(session);
   });
@@ -80,13 +87,20 @@ export function PressedSessionArrival() {
     void bring(pressed);
   }, [pressed, restoreAttempted]);
 
+  const isOnWork = useLocation({ select: ({ pathname }) => stripLocalePrefix(pathname) === WORK });
+  useEffect(() => {
+    if (!isOnWork) return undefined;
+    // One its lists have not named by then is not selected at a later visit.
+    return () => arrivingSession.write(null);
+  }, [isOnWork]);
+
   if (asked === null) return null;
   const { session, isOpen } = asked;
   return (
     <SilentSuspense>
       <EndsChatQuestion
         ending={isOpen && session === pressed ? {
-          opens: shownName(session.folder.split(/[/\\]/).at(-1) ?? ''),
+          opens: shownName(session.folders[0].split(/[/\\]/).at(-1) ?? ''),
           endsIn: shownName(handle?.name ?? ''),
           waits: [...chatWaits.read().values()].some(({ folderRoot }) => folderRoot === root),
         } : null}

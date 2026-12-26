@@ -10,11 +10,13 @@
 )]
 
 #[cfg(target_os = "macos")]
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tauri_plugin_deep_link::DeepLinkExt;
+#[cfg(target_os = "macos")]
+use tower_watch::Whereabouts;
 
 use crate::MAIN_WINDOW_LABEL;
 
@@ -161,26 +163,36 @@ pub(crate) fn keep_session_setting<R: Runtime>(app: &AppHandle<R>) -> tauri::Res
     keep_address(app, "setting:workshop-read-sessions".to_string())
 }
 
-/// Has the page open the project at `folder` and show the session of `process` there. The two are the
-/// page's to forget once it has: they stand in no address. A folder the person did not choose is refused.
+/// Has the page bring the person to the session that `lives` there. What it is told is the page's to
+/// forget once it has: it stands in no address. Refused where the person chose none of the folders.
 #[cfg(target_os = "macos")]
 pub(crate) fn keep_session<R: Runtime>(
     app: &AppHandle<R>,
-    folder: &Path,
-    process: u32,
+    lives: &Whereabouts,
 ) -> tauri::Result<()> {
-    let refused =
-        |why: &str| std::io::Error::new(std::io::ErrorKind::InvalidInput, why.to_string());
-    if !crate::vault::chosen_folders()
-        .iter()
-        .any(|chosen| chosen == folder)
-    {
-        return Err(refused("the folder of the session is none the person chose").into());
+    let refused = |why: &str| std::io::Error::new(std::io::ErrorKind::InvalidInput, why);
+    let chosen = crate::vault::chosen_folders().into_iter();
+    let (folders, mut others): (Vec<PathBuf>, Vec<PathBuf>) =
+        chosen.partition(|folder| lives.folders.contains(folder));
+    let opens = folders
+        .first()
+        .ok_or_else(|| refused("the folder of the session is none the person chose"))?;
+    // Work reads no folder that was not granted, as the repository of a worktree chosen alone is not.
+    let is_read = crate::vault::is_source_granted(&lives.repository);
+    let repository = if is_read { &lives.repository } else { opens };
+    // Another project inside this one, whose map is not this one's.
+    others.retain(|other| folders.iter().any(|folder| other.starts_with(folder)));
+
+    let mut told = format!("session:{}:{}", lives.process, lives.started_at_ms);
+    let nothing = PathBuf::new();
+    let folders = std::iter::once(repository).chain(&folders);
+    for folder in folders.chain([&nothing]).chain(&others) {
+        let name = folder.to_str().filter(|name| !name.contains('\n'));
+        let name = name.ok_or_else(|| refused("a folder has no name the page can read"))?;
+        told.push('\n');
+        told.push_str(name);
     }
-    let folder = folder
-        .to_str()
-        .ok_or_else(|| refused("the folder of the session has no name the page can read"))?;
-    keep_address(app, format!("session:{process}:{folder}"))
+    keep_address(app, told)
 }
 
 fn keep_address<R: Runtime>(app: &AppHandle<R>, address: String) -> tauri::Result<()> {
@@ -596,36 +608,80 @@ mod tests {
         let id = taken
             .strip_prefix("setting:")
             .expect("the page's word for one");
-        let settings = Path::new(env!("CARGO_MANIFEST_DIR"))
+        let settings = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../src/widgets/app-settings-menu/model/catalog/workshop.ts");
         let settings = std::fs::read_to_string(settings).unwrap();
         assert!(settings.contains(&format!("id: '{id}'")), "{id}");
     }
 
     #[cfg(target_os = "macos")]
+    fn lives(repository: &str, folders: &[&str], process: u32) -> Whereabouts {
+        Whereabouts {
+            repository: repository.into(),
+            folders: folders.iter().map(PathBuf::from).collect(),
+            process,
+            started_at_ms: 1_798_000_000_123,
+        }
+    }
+
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_session_waits_for_the_page_and_is_handed_over_once_and_only_the_last() {
-        let shop = std::path::PathBuf::from("/code/the shop: two");
-        let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&shop));
+        let shop = "/code/the shop: two";
+        let _scope = crate::vault::EnforcedScope::granting(&[shop.into()]);
         let window = mock_window();
         keep_session_setting(window.app_handle()).unwrap();
-        keep_session(window.app_handle(), &shop, 7).unwrap();
-        keep_session(window.app_handle(), &shop, 8).unwrap();
+        keep_session(window.app_handle(), &lives(shop, &[shop], 7)).unwrap();
+        keep_session(window.app_handle(), &lives(shop, &[shop], 8)).unwrap();
         assert_eq!(
-            taken_by_the_page(&window).as_deref(),
-            Some("session:8:/code/the shop: two")
+            taken_by_the_page(&window),
+            Some(format!("session:8:1798000000123\n{shop}\n{shop}\n"))
         );
         assert_eq!(taken_by_the_page(&window), None);
     }
 
     #[cfg(target_os = "macos")]
     #[test]
+    fn a_session_is_handed_over_with_every_folder_of_its_project_and_those_of_others_in_it() {
+        let folders = ["/code/shop", "/code/shop/docs", "/code/shop-fix/docs"];
+        let inner = "/code/shop/parts/docs";
+        let chosen = [&folders[..], &[inner, "/code/tools"]].concat();
+        let chosen: Vec<PathBuf> = chosen.iter().map(PathBuf::from).collect();
+        let _scope = crate::vault::EnforcedScope::granting(&chosen);
+        let window = mock_window();
+        let gone = [&folders[..], &["/code/gone"]].concat();
+        keep_session(window.app_handle(), &lives("/code/shop", &gone, 7)).unwrap();
+        let taken = taken_by_the_page(&window).expect("a session");
+        let told: Vec<&str> = taken.lines().skip(1).collect();
+        let [docs, fix] = [folders[1], folders[2]];
+        assert_eq!(told[0], "/code/shop", "the repository");
+        assert_eq!(told[1], "/code/shop", "what opens it");
+        assert_eq!(told.len(), 6);
+        assert!(told[2..4].contains(&docs) && told[2..4].contains(&fix));
+        assert_eq!(told[4..], ["", inner]);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_repository_nobody_granted_is_read_by_the_worktree_that_was_chosen() {
+        let worktree = "/code/shop-fix";
+        let _scope = crate::vault::EnforcedScope::granting(&[worktree.into()]);
+        let window = mock_window();
+        keep_session(window.app_handle(), &lives("/code/shop", &[worktree], 7)).unwrap();
+        let taken = taken_by_the_page(&window).expect("a session");
+        assert_eq!(taken.lines().nth(1), Some(worktree));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
     fn a_session_of_a_folder_nobody_chose_is_refused_and_moves_nothing() {
-        let _scope = crate::vault::EnforcedScope::granting(&["/code/shop".into()]);
+        let two_lines = "/code/shop/two\nlines";
+        let chosen = ["/code/shop", two_lines].map(PathBuf::from);
+        let _scope = crate::vault::EnforcedScope::granting(&chosen);
         let window = mock_window();
         let events = events_of(&window);
-        for folder in ["/code", "/code/shop/docs", "/code/shopping", ""] {
-            let kept = keep_session(window.app_handle(), Path::new(folder), 7);
+        for folder in ["/code", "/code/shop/docs", "/code/shopping", "", two_lines] {
+            let kept = keep_session(window.app_handle(), &lives("/code/shop", &[folder], 7));
             assert!(kept.is_err(), "{folder:?}");
         }
         assert_eq!(events.load(std::sync::atomic::Ordering::SeqCst), 0);

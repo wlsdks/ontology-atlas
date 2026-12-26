@@ -165,13 +165,13 @@ describe('Monitor and the connected code folder', () => {
     expect(env.compared).toContain('/work/shop');
   });
 
-  it('reads the repository a session pressed in the menu bar names, and the project\u2019s own for one that names none', async () => {
+  it('reads the repository of a session pressed in the menu bar, whatever is connected here, and forgets the choice where they are one', async () => {
     Object.assign(env, { heldAtMs: Date.now(), bindings: [{ projectSlug: 'shop', rootPath: '/work/shop' }] });
     mount();
     await waitFor(() => expect(env.root).toBe('/work/shop'));
-    act(() => arrivingSession.write({ process: 7, repository: '/work/tools' }));
+    act(() => arrivingSession.write({ process: 7, startedAtMs: 1, repository: '/work/tools' }));
     await waitFor(() => expect(env.root).toBe('/work/tools'));
-    act(() => arrivingSession.write({ process: 8, repository: null }));
+    act(() => arrivingSession.write({ process: 8, startedAtMs: 1, repository: '/work/shop' }));
     await waitFor(() => expect(env.root).toBe('/work/shop'));
     act(() => arrivingSession.write(null));
   });

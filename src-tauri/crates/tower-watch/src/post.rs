@@ -285,10 +285,10 @@ fn id_of(session: &ToldSession) -> AgentId {
     AgentId(format!("{}-{}", session.process, session.started_at_ms))
 }
 
-/// The process of the session that [`id_of`] named so.
-pub(crate) fn process_of(id: &str) -> Option<u32> {
-    let (process, _) = id.split_once('-')?;
-    process.parse().ok()
+/// The process of the session that [`id_of`] named so, and when it started.
+pub(crate) fn run_of(id: &str) -> Option<(u32, i64)> {
+    let (process, started_at_ms) = id.split_once('-')?;
+    Some((process.parse().ok()?, started_at_ms.parse().ok()?))
 }
 
 fn source_of(settings: &Path) -> Source {

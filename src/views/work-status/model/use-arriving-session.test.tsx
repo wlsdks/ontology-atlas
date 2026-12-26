@@ -27,11 +27,16 @@ const snapshot = {
   worktrees: [{ id: 'a', path: '/repo', branch: 'main', head: 'abc', mainCheckout: true, missing: false, standing: 'ahead', ahead: 0, lastCommitAt: 1, lastCommitAuthor: null, lock: null, acpAgents: [], agentProcesses: [] }],
 } as unknown as WorkStatusSnapshot;
 
+const STARTED = 1_795_299_000_000;
+const pressed = (process: number) => ({ process, startedAtMs: STARTED, repository: '/repo' });
+/** The snapshot once its processes are read too: this one runs since `startedAt`, in seconds. */
+const withProgram = (pid: number, startedAt: number) => ({ ...snapshot, worktrees: [{ ...snapshot.worktrees[0], agentProcesses: [{ pid, tool: 'claudeCode', startedAt, standsHere: true, terminal: null }] }] }) as unknown as WorkStatusSnapshot;
+
 let serial = 0;
 const lists = (...pids: number[]) => native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: (serial += 1), rows: pids.map(pid => ({ worktreeId: 'a', pid, state: 'working' as const })) });
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-const open = (root: string, isRead = true) => {
-  const { result, rerender } = renderHook(({ read }) => useMonitor({ root, snapshot: read ? snapshot : null, vaultRoot: null, codeFolder: null, search: address.search }), { initialProps: { read: isRead } });
+const open = (root: string, isRead = true, shown = snapshot) => {
+  const { result, rerender } = renderHook(({ read }) => useMonitor({ root, snapshot: read ? shown : null, vaultRoot: null, codeFolder: null, search: address.search }), { initialProps: { read: isRead } });
   return { result, again: () => rerender({ read: true }) };
 };
 /** The process of the session the address names. */
@@ -48,7 +53,7 @@ afterEach(() => {
 
 it('keeps the session until the first list is read, and then selects the one of that process', async () => {
   lists(41, 42);
-  arrivingSession.write({ process: 42, repository: null });
+  arrivingSession.write(pressed(42));
   const work = open('/first', false);
   await settle(10_000);
   expect(address.search).toEqual({});
@@ -63,7 +68,7 @@ it('finds one that began after the list Work still held', async () => {
   lists(41);
   const work = open('/later');
   await settle(0);
-  act(() => arrivingSession.write({ process: 43, repository: null }));
+  act(() => arrivingSession.write(pressed(43)));
   // Asked every two seconds: the first two lists after the press do not name it yet.
   await settle(5000);
   expect(address.search).toEqual({});
@@ -74,7 +79,7 @@ it('finds one that began after the list Work still held', async () => {
 
 it('selects nothing for one that ended meanwhile, and nothing later either', async () => {
   lists(41);
-  arrivingSession.write({ process: 44, repository: null });
+  arrivingSession.write(pressed(44));
   open('/ended');
   await settle(8000);
   expect(arrivingSession.read()).toBeNull();
@@ -87,11 +92,24 @@ it('leaves the session the person chose while the pressed one was looked for', a
   lists(41);
   const work = open('/chosen');
   await settle(0);
-  act(() => arrivingSession.write({ process: 45, repository: null }));
+  act(() => arrivingSession.write(pressed(45)));
   act(() => work.result.current.go.select(work.result.current.sessions[0]!.key));
   work.again();
   lists(41, 45);
   await settle(8000);
   expect(selected(work)).toBe(41);
+  expect(arrivingSession.read()).toBeNull();
+});
+
+it.each([
+  ['the program of the session, which began a moment before it', STARTED / 1000 - 1, 46],
+  ['no later program that got its number', STARTED / 1000 + 60, null],
+])('selects %s', async (_which, startedAt, process) => {
+  lists(46);
+  arrivingSession.write(pressed(46));
+  const work = open(`/number-${process}`, true, withProgram(46, startedAt));
+  await settle(8000);
+  expect(work.result.current.sessions).toHaveLength(1);
+  expect(selected(work)).toBe(process);
   expect(arrivingSession.read()).toBeNull();
 });
