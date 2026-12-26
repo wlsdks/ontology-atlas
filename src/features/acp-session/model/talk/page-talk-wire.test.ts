@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { LeftRunning } from '@/shared/contract/task-asks';
+import type { LeftRunning, TalkHeld } from '@/shared/contract/task-asks';
 import type { Became } from '@/shared/lib/atlas-client/act';
 import { invokeOf, type OperationFakes } from '@/tests/helpers/fake-operations';
 
@@ -32,7 +32,7 @@ it('tells a limit that holds now from one that ended the agent, and from no word
     return pageTalkWire.hold('t-1', 'asks-each-write', false);
   };
   expect(await held({ kind: 'done', did: { kind: 'now' } })).toEqual({ kind: 'now' });
-  const began = { kind: 'from-its-next-start', ended: { kind: 'commands', names: ['vite'] } } as const;
+  const began: TalkHeld = { kind: 'from-its-next-start', ended: { kind: 'commands', names: ['vite'] } };
   expect(await held({ kind: 'done', did: began })).toEqual(began);
   expect(await held({ kind: 'unknown' })).toBe('not-held');
 });
