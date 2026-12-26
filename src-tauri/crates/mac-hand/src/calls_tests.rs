@@ -346,6 +346,29 @@ fn a_request_that_read_one_app_is_asked_about_before_it_acts_in_another() {
 }
 
 #[test]
+fn a_question_about_one_request_goes_with_it_and_one_about_an_app_once_it_is_picked() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Mail");
+    desk.does("hand_pick", &json!({ "id": "com.apple.mail" }))
+        .expect("it is picked");
+    assert_eq!(code(&desk.looks(&turn, "Mail")), "looked");
+    assert_eq!(desk.present()["asks"], json!([]));
+
+    desk.looks(&turn, "Notes");
+    desk.looks(&turn, "Mail");
+    desk.presses(&turn, "Mail", "Send");
+    desk.ends(&turn);
+    assert!(desk.present()["asks"][0]["alsoRead"].is_object());
+    let by_atlas = desk.turn_by(1, AskedBy::App);
+    desk.ends(&by_atlas);
+    assert_eq!(desk.present()["asks"].as_array().map(Vec::len), Some(1));
+    desk.turn(1);
+    assert_eq!(desk.present()["asks"], json!([]));
+    assert_eq!(desk.present()["atWork"], json!([]));
+}
+
+#[test]
 fn an_ordinary_question_takes_no_answer_for_one_request() {
     let desk = desk();
     desk.looks(&desk.turn(1), "Mail");

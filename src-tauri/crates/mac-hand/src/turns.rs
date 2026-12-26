@@ -4,7 +4,7 @@ use hand_rules::ending::HowItEnded;
 use hand_rules::names::BundleId;
 use hand_rules::seen::LookSeen;
 use hand_rules::wire::{AskOf, ToldOf};
-use turn_door::Turn;
+use turn_door::{AskedBy, Turn};
 
 use crate::Desk;
 use crate::atlas_hand::Life;
@@ -26,10 +26,12 @@ impl Desk {
         }
         let mut board = self.board();
         board.talk(turn.of).begin(turn);
+        if turn.by == AskedBy::Person {
+            // It asked about the request before.
+            board.close_asks(|ask| ask.of == turn.of && ask.also_read.is_some());
+        }
         // What waited goes on in this turn, or not at all; a question stands until it is answered.
-        board.drop_works(|work| {
-            work.of == turn.of && work.run.is_none() && work.waits != HandWaits::Person
-        });
+        board.drop_answered(turn.of);
         self.has_changed();
     }
 

@@ -310,7 +310,7 @@ kind = "scratch"
 place = "app-data"
 path = "hand/record.jsonl"
 owner = "mac_hand::record_file"
-written_by = ["RecordFile::open", "RecordFile::add"]
+written_by = ["RecordFile::open"]
 kind = "record"
 format = 1
 format_field = "v"
@@ -892,6 +892,13 @@ place = "scratch"
 path = "atlas-source-namespace-<name>/<document>.md"
 owner = "gray_area::left_out"
 written_by = ["ReadableCopy::put"]
+kind = "scratch"
+
+[[file]]
+place = "scratch"
+path = "atlas-hand-<name>/s"
+owner = "mac_hand::atlas_hand::start"
+written_by = ["OneUse::open"]
 kind = "scratch"
 
 [[file]]

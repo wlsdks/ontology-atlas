@@ -167,6 +167,8 @@ impl Desk {
         self.held(call, Code::WaitingForPerson, |board| {
             let (of, id) = (call.turn.of, &call.app.copy.id);
             if board.may_use(of, &call.app.copy) {
+                // Also when it was picked elsewhere while the question stood.
+                board.close_asks(|one| one.is_the_same_as(&ask));
                 return Some(Ok(()));
             }
             if board.talk(of).has_refused(id, Refused::App) {

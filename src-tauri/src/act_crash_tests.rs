@@ -22,6 +22,7 @@ use crate::compositions::projects_folder::operations::change_scene;
 use crate::compositions::task_asks::tests::panel::{talk_hold_scene, talk_open_scene};
 #[cfg(target_os = "macos")]
 use crate::compositions::task_asks::tests::{ask_answer_scene, talk_send_scene, talk_stop_scene};
+use crate::mac_hand::planted::to_crash;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 #[cfg(target_os = "macos")]
@@ -120,9 +121,9 @@ const OF_THE_MEMORY: [&str; 1] = ["hand_go_on"];
 /// One act of the hand over planted parts, which has something to change.
 fn hand_scene(act: &str, door: Door) -> Scene {
     let folder = TestFolder::plain("hand-acts");
-    let to_crash = mac_hand::planted::to_crash(act, &folder).unwrap();
+    let to_crash = to_crash(act, &folder).unwrap();
     let mut catalogue = CatalogueBuilder::with_door(door);
-    mac_hand::operations::register(&mut catalogue, &to_crash.desk);
+    to_crash.register(&mut catalogue);
     Scene {
         catalogue,
         input: to_crash.input,

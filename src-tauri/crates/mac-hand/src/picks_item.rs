@@ -55,7 +55,7 @@ impl Keychain {
         let store = if PICKS_STAND_IN {
             in_memory()
         } else {
-            of_this_computer()
+            login_keychain()
         };
         store.ok().map(Self)
     }
@@ -99,13 +99,13 @@ fn in_memory() -> Result<Arc<CredentialStore>, Error> {
 }
 
 #[cfg(target_os = "macos")]
-fn of_this_computer() -> Result<Arc<CredentialStore>, Error> {
+fn login_keychain() -> Result<Arc<CredentialStore>, Error> {
     let store: Arc<CredentialStore> = apple_native_keyring_store::keychain::Store::new()?;
     Ok(store)
 }
 
 #[cfg(not(target_os = "macos"))]
-fn of_this_computer() -> Result<Arc<CredentialStore>, Error> {
+fn login_keychain() -> Result<Arc<CredentialStore>, Error> {
     Err(Error::NoDefaultStore)
 }
 

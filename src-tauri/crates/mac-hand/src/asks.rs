@@ -1,4 +1,4 @@
-use hand_rules::names::AppCopy;
+use hand_rules::names::{AppCopy, BundleId};
 use turn_door::{ConversationKey, Road};
 use uuid::Uuid;
 
@@ -45,7 +45,7 @@ impl Ask {
         }
     }
 
-    fn is_the_same_as(&self, other: &Self) -> bool {
+    pub(crate) fn is_the_same_as(&self, other: &Self) -> bool {
         self.of == other.of
             && self.app.id == other.app.id
             && self.also_read.is_some() == other.also_read.is_some()
@@ -77,6 +77,10 @@ impl Asks {
 
     pub(crate) fn find(&self, id: &str) -> Option<&Ask> {
         self.0.iter().find(|ask| ask.id.to_string() == id)
+    }
+
+    pub(crate) fn waits_for(&self, of: ConversationKey, app: &BundleId) -> bool {
+        self.0.iter().any(|ask| ask.of == of && ask.app.id == *app)
     }
 
     pub(crate) fn take(&mut self, is_over: impl Fn(&Ask) -> bool) -> Vec<Ask> {

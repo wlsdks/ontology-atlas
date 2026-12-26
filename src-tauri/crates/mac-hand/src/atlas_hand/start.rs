@@ -112,3 +112,38 @@ impl OneUse {
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stranger_that_connects_first_does_not_take_the_place_of_the_helper() {
+        let door = OneUse::open().expect("a door");
+        let folder = door.socket.parent().map(PathBuf::from).expect("its folder");
+        let mode = std::fs::metadata(&folder)
+            .expect("it is there")
+            .permissions();
+        assert_eq!(mode.mode() & 0o777, 0o700);
+        let _both = [&door.socket; 2].map(|at| UnixStream::connect(at).expect("it connects"));
+        let mut came = 0;
+        let (_, second) = door
+            .first(|_| {
+                came += 1;
+                (came == 2).then_some(came)
+            })
+            .expect("the second is let in");
+        assert_eq!(second, 2);
+        assert!(!folder.exists(), "nobody else can connect");
+    }
+
+    /// The stand-in is a plain child with the socket as its one argument.
+    #[test]
+    fn a_program_that_never_connects_is_no_helper() {
+        assert!(
+            super::super::stand_in::StandIn("/nowhere/at/all")
+                .start()
+                .is_none()
+        );
+    }
+}

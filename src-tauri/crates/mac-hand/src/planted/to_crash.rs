@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use act_door::CatalogueBuilder;
 use hand_rules::wire::AskOf;
 use serde_json::{Value, json};
 use turn_door::{AnswersTurn as _, AskedBy};
@@ -13,10 +14,16 @@ use crate::Desk;
 
 /// One act of the hand that can change something, for the app's crash tests.
 pub struct ToCrash {
-    pub desk: Desk,
+    desk: Desk,
     pub input: Value,
     /// A file that is there before the act or after it, and never both.
     pub flips: PathBuf,
+}
+
+impl ToCrash {
+    pub fn register(&self, catalogue: &mut CatalogueBuilder) {
+        crate::operations::register(catalogue, &self.desk);
+    }
 }
 
 /// `act` is an operation of this crate that changes something outside Atlas's own memory, and `folder`

@@ -248,11 +248,26 @@ impl Board {
         }
     }
 
+    /// What has neither the hand in an app nor a question open.
+    pub(crate) fn drop_answered(&mut self, of: ConversationKey) {
+        let is_over = |work: &Work| {
+            let is_asked = self.asks.waits_for(of, &work.app.copy.id);
+            work.of == of && work.run.is_none() && !is_asked
+        };
+        for work in self.works.take(is_over) {
+            self.tell_left(&work);
+        }
+    }
+
     pub(crate) fn drop_works(&mut self, is_over: impl Fn(&Work) -> bool) {
         for work in self.works.take(is_over) {
-            let (conversation, app) = place(&work);
-            self.tell(HandStateItem::Left { conversation, app });
+            self.tell_left(&work);
         }
+    }
+
+    fn tell_left(&self, work: &Work) {
+        let (conversation, app) = place(work);
+        self.tell(HandStateItem::Left { conversation, app });
     }
 
     /// Those of the file, told as if they came one by one.
