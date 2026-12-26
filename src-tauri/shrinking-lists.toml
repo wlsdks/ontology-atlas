@@ -353,6 +353,8 @@ shell_commands = [
   "concept_code_file_pick",
   "log_webview_error",
   "open_external_url",
+  "opens_with_mac",
+  "opens_with_mac_set",
   "projects_folder_add",
   "projects_folder_find",
   "projects_folder_pick",
