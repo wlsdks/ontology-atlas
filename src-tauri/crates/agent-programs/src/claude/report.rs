@@ -251,6 +251,7 @@ impl RequestWritten {
     fn told(self) -> Request {
         let server = self.mcp_server.as_ref();
         Request {
+            of_call: None,
             tool: self.tool_name,
             input: self.tool_input,
             folder: self.cwd,

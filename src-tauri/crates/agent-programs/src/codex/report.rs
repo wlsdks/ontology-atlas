@@ -103,6 +103,7 @@ pub(super) fn report(written: &[u8]) -> Option<Report> {
         Written::PostToolUse(call) => Report::CallEnded(call.told(by)?, StepState::Done),
         Written::PermissionRequest(call) => Report::Asks(Request {
             is_of_the_run: is_of_a_server(&call.tool_name),
+            of_call: call.command_alone(),
             input: call.input(),
             tool: call.tool_name,
             folder: call.cwd,
@@ -137,6 +138,12 @@ pub(super) fn report(written: &[u8]) -> Option<Report> {
 impl CallWritten {
     fn input(&self) -> Map<String, Value> {
         self.tool_input.as_object().cloned().unwrap_or_default()
+    }
+
+    /// A question about a command says why it is asked beside it, which its call does not.
+    fn command_alone(&self) -> Option<Map<String, Value>> {
+        let command = self.tool_input.get("command")?.clone();
+        Some(Map::from_iter([("command".to_owned(), command)]))
     }
 
     fn told(self, by: By) -> Option<ToolCall> {

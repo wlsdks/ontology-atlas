@@ -2,10 +2,11 @@
 //! for certain it calls not found.
 //!
 //! It knows the drawing that Codex's own tests hold (`rust-v0.180.0`): a line that begins with `›` at the left
-//! edge, what follows of the message below it, two columns in, an empty row, and then a line or two of notes.
-//! Its lists begin the chosen row with the same sign. It was held against no Codex that ran.
+//! edge, what follows of the message below it, two columns in, an empty row or a rule, and then a line or two of
+//! notes. Its lists begin the chosen row with the same sign, and what it offers for a word stands above the
+//! line. It was held against no Codex that ran.
 
-use agent_talk::program::{DrawnCell, DrawnRow, InputLine, Look};
+use agent_talk::program::{DrawnCell, DrawnRow, Escape, InputLine, Look};
 
 const PROMPT: &str = "› ";
 /// Above so many letters Codex draws a mark in the place of what is pasted.
@@ -18,46 +19,81 @@ pub(super) fn is_a_mark_for(words: &str, message: &str) -> bool {
     letters > PASTED_LETTERS && words == mark
 }
 
+/// Everything a row of the input line may begin with: the second at the highest effort, the last for a line that
+/// goes to the shell.
+const SIGNS: [&str; 3] = [PROMPT, "» ", TO_THE_SHELL];
+const TO_THE_SHELL: &str = "! ";
+/// Drawn above and below the line where Codex does not know the color behind it.
+const RULE: &str = "────────";
+const MOST_NOTES: usize = 3;
+const STOPS: &str = "esc to interrupt";
+/// Of a line with the keys of vi, where an Escape leaves the mode first.
+const LEFT_BY_ESCAPE: [&str; 3] = ["INSERT", "REPLACE", "esc twice to interrupt"];
+
 pub(super) fn input_line(rows: &[DrawnRow<'_>]) -> InputLine {
     let texts: Vec<String> = rows.iter().map(DrawnRow::text).collect();
     // The lowest alone: Codex draws what was said before in the same way.
-    let place = texts.iter().rposition(|text| text.starts_with(PROMPT));
-    let line = place.and_then(|place| Some((texts.get(place..)?, rows.get(place..)?)));
-    let Some(((first, below), (first_cells, _))) =
-        line.and_then(|(texts, rows)| texts.split_first().zip(rows.split_first()))
-    else {
-        return InputLine {
-            look: Look::NotFound,
-            listed: 0,
-        };
-    };
-    let words = first.trim_start_matches(PROMPT);
-    let more = before_the_notes(below);
-    let look = if begins_with_a_number(words) || below.iter().any(|text| takes_keys(text)) {
-        Look::Menu
-    } else if !below.iter().all(|text| is_indented(text)) {
-        Look::NotFound
-    } else if is_a_placeholder(first_cells) && more.iter().all(|text| is_blank(text)) {
-        Look::EmptyLine
-    } else {
-        let more = more.iter().map(String::as_str);
-        Look::Words(std::iter::once(words).chain(more).collect())
-    };
-    let listed = below
+    let place = texts
         .iter()
-        .filter(|text| text.trim_start().starts_with('/'));
+        .rposition(|text| SIGNS.iter().any(|sign| text.starts_with(sign)));
+    let look = place.map_or(Look::NotFound, |place| look_at(place, rows, &texts));
+    let ends_a_mode = |text: &String| LEFT_BY_ESCAPE.iter().any(|mode| text.contains(mode));
+    let below = place.and_then(|place| texts.get(place + 1..));
+    let escape = if below.unwrap_or_default().iter().any(ends_a_mode)
+        || !texts.iter().any(|text| text.contains(STOPS))
+    {
+        Escape::NotKnown
+    } else {
+        Escape::StopsTheTurn
+    };
     InputLine {
         look,
-        listed: listed.count(),
+        escape,
+        // What it offers stands above the line, and then the look is that of a menu.
+        listed: 0,
     }
 }
 
-/// What of `below` is still of the message: all before the empty row above the last group.
-fn before_the_notes(below: &[String]) -> &[String] {
+fn look_at(place: usize, rows: &[DrawnRow<'_>], texts: &[String]) -> Look {
+    let (above, from) = texts.split_at(place);
+    let Some(((first, below), cells)) = from.split_first().zip(rows.get(place)) else {
+        return Look::NotFound;
+    };
+    let (more, notes) = message_and_notes(below);
+    let offers = above.iter().rev().take(2).any(|text| takes_keys(text));
+    let words = first.chars().skip(1).collect::<String>();
+    if offers
+        || begins_with_a_number(words.trim_start())
+        || notes.iter().any(|text| takes_keys(text))
+    {
+        return Look::Menu;
+    }
+    let is_drawn_so = more.iter().chain(notes).all(|text| is_indented(text));
+    let drawn_notes = notes.iter().filter(|text| !is_blank(text)).count();
+    // It is dim where nothing can be typed.
+    let takes_words = cells.0.first().is_some_and(|sign| !sign.is_dim);
+    if !is_drawn_so || !takes_words || drawn_notes > MOST_NOTES {
+        return Look::NotFound;
+    }
+    let to_the_shell = first.starts_with(TO_THE_SHELL);
+    if !to_the_shell && is_a_placeholder(cells) && more.iter().all(|text| is_blank(text)) {
+        return Look::EmptyLine;
+    }
+    let sign = if to_the_shell { TO_THE_SHELL } else { "" };
+    let more = more.iter().map(String::as_str);
+    Look::Words([sign, &words].into_iter().chain(more).collect())
+}
+
+/// What of `below` is still of the message, up to a rule or to the empty row above the last group, and the rest.
+fn message_and_notes(below: &[String]) -> (&[String], &[String]) {
+    if let Some(rule) = below.iter().position(|text| text.starts_with(RULE)) {
+        let (message, notes) = below.split_at(rule);
+        return (message, notes.get(1..).unwrap_or_default());
+    }
     let end = below.iter().rposition(|text| !is_blank(text));
     let drawn = end.and_then(|end| below.get(..=end)).unwrap_or_default();
     let gap = drawn.iter().rposition(|text| is_blank(text));
-    gap.and_then(|gap| drawn.get(..gap)).unwrap_or(drawn)
+    gap.map_or((drawn, &[]), |gap| drawn.split_at(gap))
 }
 
 fn is_blank(text: &str) -> bool {
@@ -76,7 +112,7 @@ fn begins_with_a_number(words: &str) -> bool {
 
 /// Whether it says which keys take or leave a list, as `enter confirm · esc skip`.
 fn takes_keys(text: &str) -> bool {
-    text.contains("enter ") && text.contains("esc ")
+    text.contains("enter") && text.contains("esc ")
 }
 
 /// Nothing the person typed: all of it is dim, and the cursor may stand on its first letter.
@@ -95,7 +131,7 @@ mod tests {
     use super::*;
 
     /// A letter between two `~` is dim.
-    fn look(screen: &[&str]) -> (Look, usize) {
+    fn read(screen: &[&str]) -> InputLine {
         let rows: Vec<Vec<(String, bool)>> = screen
             .iter()
             .map(|row| {
@@ -123,8 +159,11 @@ mod tests {
                 DrawnRow(cells.collect())
             })
             .collect();
-        let InputLine { look, listed } = input_line(&rows);
-        (look, listed)
+        input_line(&rows)
+    }
+
+    fn look(screen: &[&str]) -> Look {
+        read(screen).look
     }
 
     /// The rows are those of Codex's own snapshots.
@@ -148,14 +187,14 @@ mod tests {
                 .chain(&NOTES)
                 .copied()
                 .collect();
-            look(&screen).0
+            look(&screen)
         };
         assert_eq!(with(&["› ~Ask Codex to do anything~"]), Look::EmptyLine);
         assert_eq!(with(&["› "]), Look::EmptyLine);
-        assert_eq!(with(&["› short"]), Look::Words("short".into()));
+        assert_eq!(with(&["› short"]), Look::Words(" short".into()));
         assert_eq!(
             with(&["› one", "  two", "", "  three"]),
-            Look::Words("one  two  three".into())
+            Look::Words(" one  two  three".into())
         );
         for list in [
             &[
@@ -173,21 +212,78 @@ mod tests {
                 "  space/enter toggle · esc back",
             ],
         ] {
-            assert!(look(list).0 == Look::Menu, "{list:?}");
+            assert!(look(list) == Look::Menu, "{list:?}");
         }
         for other in [
             &["$ codex"][..],
             &["› Look at the lamps", "", "• There are three."],
             &[],
         ] {
-            assert!(look(other).0 == Look::NotFound, "{other:?}");
+            assert!(look(other) == Look::NotFound, "{other:?}");
         }
     }
 
     #[test]
-    fn what_opens_below_the_line_is_counted() {
-        let listed = look(&["› /mo", "", "  /model  choose a model", "  /move  go"]).1;
-        assert_eq!(listed, 2);
+    fn a_list_that_is_offered_above_the_line_is_a_menu() {
+        for offered in [
+            &[
+                "› Google Calendar  [Skill]",
+                "",
+                "  enter insert · esc close",
+                "",
+                "› $goog",
+            ][..],
+            &[
+                "  Mentions",
+                "› Sample Plugin",
+                "  enter/tab insert · esc close · ↑/↓ select",
+                "",
+                "› @sa",
+            ],
+        ] {
+            let screen = [offered, &["", "  ~100% context left~"]].concat();
+            assert!(look(&screen) == Look::Menu, "{offered:?}");
+        }
+    }
+
+    #[test]
+    fn every_form_of_its_line_is_known_and_one_that_takes_no_words_is_not() {
+        let rule = "─".repeat(80);
+        let ruled = ["", &rule, "› one", "  two", &rule, "  ~100% context left~"];
+        assert_eq!(look(&ruled), Look::Words(" one  two".into()));
+        let highest = ["» ~Ask Codex to do anything~", "", "  ~default~"];
+        assert_eq!(look(&highest), Look::EmptyLine);
+        let to_the_shell = ["! ls", "", "  ~default~", "  Shell mode"];
+        assert_eq!(look(&to_the_shell), Look::Words("!  ls".into()));
+        assert_eq!(look(&["! ", "", "  Shell mode"]), Look::Words("!  ".into()));
+        let closed = ["~› Ask Codex to do anything~", "", "  ~default~"];
+        assert_eq!(look(&closed), Look::NotFound);
+        let too_many = ["› a", "", "  b", "  c", "  d", "  e"];
+        assert_eq!(look(&too_many), Look::NotFound);
+    }
+
+    #[test]
+    fn an_escape_stops_a_turn_only_where_codex_says_so_itself() {
+        let escape = |status: &str, note: &str| {
+            let screen = [status, "", "› ~Ask Codex to do anything~", "", note];
+            read(&screen).escape
+        };
+        let working = "• Working (0s • esc to interrupt)";
+        assert_eq!(escape(working, "  ~default~"), Escape::StopsTheTurn);
+        assert_eq!(
+            escape("• Three.", "  ~esc to interrupt~"),
+            Escape::StopsTheTurn
+        );
+        assert_eq!(
+            escape(working, "  ~INSERT · 100% context left~"),
+            Escape::NotKnown
+        );
+        assert_eq!(escape("", "  ~esc twice to interrupt~"), Escape::NotKnown);
+        assert_eq!(
+            escape("• Working (0s • ctrl + x to interrupt)", ""),
+            Escape::NotKnown
+        );
+        assert_eq!(escape("", "  ~default~"), Escape::NotKnown);
     }
 
     #[test]

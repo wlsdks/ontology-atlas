@@ -19,9 +19,9 @@ pub enum CallMay {
     ChangeUntold,
     /// Atlas's own tools leave a receipt for each file.
     ChangeWithReceipts,
-    ChangeFile {
+    ChangeFiles {
         /// Below the folder.
-        path: String,
+        paths: Vec<String>,
     },
 }
 
@@ -73,7 +73,8 @@ pub struct ToldTurn {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Call {
     may: CallMay,
-    state: CallState,
+    /// Once it ended, the files of which it said what it wrote, folded.
+    ended: Option<BTreeSet<String>>,
     began: Began,
 }
 
@@ -125,8 +126,8 @@ impl ToldTurn {
     }
 
     fn begins(&mut self, call: &str, may: CallMay, began: Began) {
-        let state = CallState::NotEnded;
-        let call_told = Call { may, state, began };
+        let ended = None;
+        let call_told = Call { may, ended, began };
         self.calls.insert(call.to_owned(), call_told);
     }
 
@@ -135,19 +136,19 @@ impl ToldTurn {
         self.calls.remove(call);
     }
 
-    /// With what the one file that it was given held before and holds now, where that is known.
-    pub fn ended(&mut self, call: &str, replaced: Option<Replaced>) {
+    /// With what the files that it was given held before and hold now, as far as that is known.
+    pub fn ended(&mut self, call: &str, replaced: impl IntoIterator<Item = Replaced>) {
         let Some(ended) = self.calls.get_mut(call) else {
             self.is_heard_in_part = true;
             return;
         };
-        ended.state = match replaced {
-            Some(_) => CallState::SaidWhatItWrote,
-            None => CallState::SaidNothing,
-        };
         let began = ended.began;
-        self.writes
-            .extend(replaced.map(|replaced| ToldWrite { replaced, began }));
+        let mut said_of = BTreeSet::new();
+        for replaced in replaced {
+            said_of.insert(folded_name(&replaced.path));
+            self.writes.push(ToldWrite { replaced, began });
+        }
+        ended.ended = Some(said_of);
         self.settle_what_the_server_finished();
     }
 
@@ -172,8 +173,7 @@ impl ToldTurn {
     fn settle_what_the_server_finished(&mut self) {
         let finished = &mut self.finished_by_the_server;
         self.calls.retain(|_, call| {
-            let is_settled =
-                *finished > 0 && call.leaves_receipts() && call.state != CallState::NotEnded;
+            let is_settled = *finished > 0 && call.leaves_receipts() && call.ended.is_some();
             *finished -= usize::from(is_settled);
             !is_settled
         });
@@ -244,10 +244,10 @@ impl ToldTurn {
         let mut calls = self.calls.values();
         !self.is_over
             && calls.any(|call| {
-                call.state == CallState::NotEnded
+                call.ended.is_none()
                     && match &call.may {
                         CallMay::ChangeWithReceipts => true,
-                        CallMay::ChangeFile { path: given } => folded_name(given) == path,
+                        CallMay::ChangeFiles { .. } => call.is_given(&path),
                         CallMay::RunACommand | CallMay::ChangeUntold => false,
                     }
             })
@@ -301,9 +301,10 @@ impl ToldTurn {
                 CallMay::ChangeUntold | CallMay::ChangeWithReceipts => {
                     is_since_an_untold_tool = true;
                 }
-                CallMay::ChangeFile { path: of_the_call } => {
-                    if folded_name(of_the_call) == path && is_asked(call.state) {
-                        given.insert(call.state);
+                CallMay::ChangeFiles { .. } => {
+                    let state = call.state_of(&path);
+                    if call.is_given(&path) && is_asked(state) {
+                        given.insert(state);
                     }
                 }
             }
@@ -326,6 +327,19 @@ impl ToldTurn {
 impl Call {
     fn leaves_receipts(&self) -> bool {
         self.may == CallMay::ChangeWithReceipts
+    }
+
+    fn is_given(&self, folded: &str) -> bool {
+        matches!(&self.may, CallMay::ChangeFiles { paths }
+            if paths.iter().any(|path| folded_name(path) == folded))
+    }
+
+    fn state_of(&self, folded: &str) -> CallState {
+        match &self.ended {
+            None => CallState::NotEnded,
+            Some(said_of) if said_of.contains(folded) => CallState::SaidWhatItWrote,
+            Some(_) => CallState::SaidNothing,
+        }
     }
 }
 
@@ -435,7 +449,7 @@ mod tests {
         for (number, (before, after)) in steps.iter().enumerate() {
             let call = number.to_string();
             let path = "a.md".to_owned();
-            told.may_begin(&call, CallMay::ChangeFile { path });
+            told.may_begin(&call, CallMay::ChangeFiles { paths: vec![path] });
             told.ended(&call, Some(replaced(before, after)));
         }
         told
@@ -510,7 +524,7 @@ mod tests {
         let mut told = ToldTurn::default();
         assert_eq!(told.whose(&file, &[]), OTHERS);
         let path = "b.md".to_owned();
-        told.may_begin("other file", CallMay::ChangeFile { path });
+        told.may_begin("other file", CallMay::ChangeFiles { paths: vec![path] });
         assert_eq!(told.whose(&file, &[]), OTHERS);
         for (may, why) in [
             (CallMay::ChangeUntold, WhyCannotTell::ToolWithoutProof),

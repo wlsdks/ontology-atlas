@@ -7,6 +7,8 @@ use agent_undo::{AgentWindow, Replaced, ToldTurn, UndoStore};
 pub use agent_undo::{BeforeIs, CallMay, LeftRunning, TextThere, text_there};
 use granted_vault::begin_turn;
 
+#[cfg(test)]
+mod listed_tests;
 mod receipts;
 #[cfg(test)]
 mod story_tests;
@@ -21,14 +23,14 @@ const SLOW_SCAN: Duration = Duration::from_secs(1);
 /// Another conversation keeps the changes of the folder now.
 pub const OPEN_ELSEWHERE: &str = "turn-open-elsewhere";
 
-/// What a tool did to the one file it was given.
+/// What a tool did to a file it was given.
 pub struct Rewrote<'a> {
     /// Below the folder.
     pub path: &'a str,
     /// `None` where there was no file.
     pub before: Option<&'a str>,
     pub before_is: BeforeIs,
-    pub after: &'a str,
+    pub after: Option<&'a str>,
 }
 
 pub struct TurnKeeper {
@@ -93,8 +95,14 @@ impl TurnKeeper {
     }
 
     /// `receipts` came since the last call that ended, whichever of them left them.
-    pub fn ended(&mut self, call: &str, rewrote: Option<&Rewrote<'_>>, receipts: Receipts) {
-        let rewrote = rewrote.and_then(|rewrote| self.kept(rewrote));
+    pub fn ended<'a>(
+        &mut self,
+        call: &str,
+        rewrote: impl IntoIterator<Item = &'a Rewrote<'a>>,
+        receipts: Receipts,
+    ) {
+        let rewrote = rewrote.into_iter();
+        let rewrote: Vec<_> = rewrote.filter_map(|one| self.kept(one)).collect();
         self.has_receipts(receipts);
         self.told.ended(call, rewrote);
         self.look_if_it_is_quick();
@@ -132,12 +140,12 @@ impl TurnKeeper {
     /// The person may have written what the tool replaced since the last look, so it has a copy of its own.
     fn kept(&self, rewrote: &Rewrote<'_>) -> Option<Replaced> {
         let store = &self.open.as_ref()?.store;
-        let before = rewrote.before.map(|text| store.keep_copy(text));
+        let kept = |text: Option<&str>| text.map(|text| store.keep_copy(text)).transpose();
         Some(Replaced {
             path: rewrote.path.to_owned(),
-            before: before.transpose().ok()?,
+            before: kept(rewrote.before).ok()?,
             before_is: rewrote.before_is,
-            after: Some(store.keep_copy(rewrote.after).ok()?),
+            after: kept(rewrote.after).ok()?,
         })
     }
 

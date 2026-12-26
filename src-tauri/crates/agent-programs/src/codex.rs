@@ -1,21 +1,26 @@
 //! Codex. In a terminal it is Codex itself, as its source reads at `rust-v0.180.0`; over the protocol it is
 //! `codex-acp`, recorded with 2.18.0.
 
+mod answer;
 mod called;
+mod calls;
 mod drawn_line;
 mod handed;
 mod kept;
+mod patch;
 mod record;
 mod report;
 mod step;
 mod toml_words;
 
+pub use calls::CallsOfCodex;
+
 use std::path::Path;
 use std::time::Duration;
 
 use agent_talk::program::{
-    AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HookLine,
-    HookWay, InputLine, IsJudged, Named, OnAccount, Record, Report, RuledWords,
+    AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HoldsBy,
+    HookLine, HookWay, InputLine, IsJudged, Named, OnAccount, Record, Report, RuledWords,
     SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells, ToHandOver, ToolCall, ToolGiven,
 };
 use agent_talk::{Heard, SaidAt, SessionName, Step, Wanted};
@@ -120,6 +125,11 @@ impl TalkProgram for Codex {
         called::ruled_call(run)
     }
 
+    /// It takes no question from a hook before a call, and tells of no file that it reads in its shell.
+    fn holds_a_limit_by(&self) -> HoldsBy {
+        HoldsBy::ItsCall
+    }
+
     /// Its first hook runs as its first turn begins, which may be after its servers have started.
     fn is_heard_within(&self) -> Duration {
         Duration::from_secs(10)
@@ -165,9 +175,8 @@ impl TalkProgram for Codex {
         record::said_before(record)
     }
 
-    /// Its questions stand in the terminal.
-    fn answer(&self, _: &Answering<'_>, _: Decision<'_>) -> Option<String> {
-        None
+    fn answer(&self, _: &Answering<'_>, decision: Decision<'_>) -> Option<String> {
+        answer::answer(&decision)
     }
 
     fn refuses_a_call(&self, reason: &str) -> String {

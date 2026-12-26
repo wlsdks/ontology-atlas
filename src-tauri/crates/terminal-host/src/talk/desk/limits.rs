@@ -10,6 +10,8 @@ use crate::talk::drawn_line::reads_as;
 pub(super) struct Limits {
     program: &'static dyn TalkProgram,
     of_the_talk: TurnLimit,
+    /// Of a program that is held by the words it is called with, so it changes only as that is called anew.
+    called_with: Option<TurnLimit>,
     /// Of the message that is worked on, and once that is done until the next one: what it left running goes on.
     of_the_message: TurnLimit,
     given: Vec<Given>,
@@ -40,10 +42,15 @@ enum IsGiven {
 }
 
 impl Limits {
-    pub(super) fn of(program: &'static dyn TalkProgram, of_the_talk: TurnLimit) -> Self {
+    pub(super) fn of(
+        program: &'static dyn TalkProgram,
+        of_the_talk: TurnLimit,
+        called_with: Option<TurnLimit>,
+    ) -> Self {
         Self {
             program,
             of_the_talk,
+            called_with,
             of_the_message: TurnLimit::default(),
             given: Vec::new(),
             works: false,
@@ -51,8 +58,21 @@ impl Limits {
         }
     }
 
-    pub(super) fn hold(&mut self, of_the_talk: TurnLimit) {
-        self.of_the_talk = of_the_talk;
+    /// Says no where the program would have to be called anew for it.
+    pub(super) fn hold(&mut self, of_the_talk: TurnLimit) -> bool {
+        let is_as_called = self.called_with.is_none_or(|held| of_the_talk == held);
+        let holds = is_as_called || of_the_talk == self.of_the_talk;
+        if holds {
+            self.of_the_talk = of_the_talk;
+        }
+        holds
+    }
+
+    /// Whether a message with this limit can be given to the program as that runs. One that asks for less would
+    /// find it held to more.
+    pub(super) fn can_hold(&self, of_a_message: TurnLimit) -> bool {
+        let asked = of_a_message.max(self.of_the_talk);
+        self.called_with.is_none_or(|held| asked == held)
     }
 
     pub(super) fn give(&mut self, message: &OwnMessage) {
@@ -135,7 +155,9 @@ impl Limits {
         let entered = self.given.iter();
         let entered = entered.filter(|one| matches!(one.how, IsGiven::Now | IsGiven::ATurnAgo));
         let entered = entered.map(|one| one.limit).max().unwrap_or_default();
-        self.of_the_talk.max(self.of_the_message).max(entered)
+        let called_with = self.called_with.unwrap_or_default();
+        let of_the_talk = self.of_the_talk.max(called_with);
+        of_the_talk.max(self.of_the_message).max(entered)
     }
 
     /// Whether one holds or may at any moment, for a hook that hears nothing of Atlas.
@@ -152,7 +174,7 @@ mod tests {
 
     impl Default for Limits {
         fn default() -> Self {
-            Self::of(&agent_programs::ClaudeCode, Follows)
+            Self::of(&agent_programs::ClaudeCode, Follows, None)
         }
     }
 
@@ -266,7 +288,7 @@ mod tests {
 
     #[test]
     fn the_limit_of_the_whole_talk_holds_beside_each_message() {
-        let mut limits = Limits::of(&agent_programs::ClaudeCode, AsksEachWrite);
+        let mut limits = Limits::of(&agent_programs::ClaudeCode, AsksEachWrite, None);
         limits.prompt("write");
         assert_eq!(limits.now(), AsksEachWrite);
         limits.give(&message("look", ReadsOnly));
@@ -276,5 +298,26 @@ mod tests {
         limits.call_ended();
         limits.rests(RunsOn::Nothing);
         assert_eq!(limits.now(), Follows);
+    }
+
+    #[test]
+    fn a_program_that_is_held_by_its_call_takes_no_other_limit_until_it_is_called_anew() {
+        let called =
+            |of_the_talk, held| Limits::of(&agent_programs::Codex, of_the_talk, Some(held));
+        let mut limits = called(Follows, ReadsOnly);
+        limits.prompt("look");
+        limits.rests(RunsOn::Nothing);
+        assert_eq!((limits.now(), limits.may_hold()), (ReadsOnly, true));
+        let taken =
+            |limits: &Limits| [Follows, AsksEachWrite, ReadsOnly].map(|one| limits.can_hold(one));
+        assert_eq!(taken(&limits), [false, false, true]);
+        assert!(!limits.hold(AsksEachWrite));
+        assert!(limits.hold(ReadsOnly));
+        assert_eq!(
+            taken(&limits),
+            [true, true, true],
+            "the talk is held to it now"
+        );
+        assert_eq!(taken(&called(Follows, Follows)), [true, false, false]);
     }
 }

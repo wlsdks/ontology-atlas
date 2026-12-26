@@ -187,6 +187,7 @@ impl Scene {
             begins: Some(Begins::Anew),
             offers: Offers::ArePassedOn,
             limit_of_talk,
+            called_with: None,
             judge: Some(Arc::new(judge)),
         };
         let one = Arc::new(One(Arc::clone(&talk)));

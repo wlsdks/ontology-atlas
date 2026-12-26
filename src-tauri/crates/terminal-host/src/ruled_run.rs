@@ -6,9 +6,9 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-#[cfg(unix)]
-use agent_talk::program::RuledWords;
 use agent_talk::program::{Attaches, Mode, ModelName, Settings, TalkProgram, Tools};
+#[cfg(unix)]
+use agent_talk::program::{HoldsBy, RuledWords};
 use agent_talk::{SessionName, TurnLimit};
 use serde_json::{Map, Value};
 use uuid::Uuid;
@@ -66,17 +66,30 @@ impl RuledRun {
             model: self.model.as_ref(),
             settings: self.settings,
             tools: self.tools,
-            limit: self.limit.max(self.limit_of_talk),
+            limit: self.held_to(),
             attaches: self.attaches,
+            atlas_server: self.atlas_server.as_deref(),
             files: files_of(self),
         }
     }
 
-    /// Whether the message is handed over only once the hooks are heard, which alone hold a limit: a run whose
-    /// hooks are switched off would start on it with nothing to hold it.
+    /// Whether the message is handed over only once the hooks are heard, where these alone hold a limit: a run
+    /// whose hooks are switched off would start on it with nothing to hold it.
     #[cfg(unix)]
     pub(crate) fn waits_to_be_heard(&self) -> bool {
-        self.limit.max(self.limit_of_talk) > TurnLimit::Follows
+        self.held_to() > TurnLimit::Follows && self.program.holds_a_limit_by() == HoldsBy::ItsHooks
+    }
+
+    #[cfg(unix)]
+    fn held_to(&self) -> TurnLimit {
+        self.limit.max(self.limit_of_talk)
+    }
+
+    /// What the run is called with, where that holds it and not its hooks.
+    #[cfg(unix)]
+    pub(crate) fn called_with(&self) -> Option<TurnLimit> {
+        let by = self.program.holds_a_limit_by();
+        (by == HoldsBy::ItsCall).then(|| self.held_to())
     }
 }
 

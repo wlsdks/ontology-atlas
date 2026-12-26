@@ -12,7 +12,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use agent_talk::program::{Look, TalkProgram};
+use agent_talk::program::{Escape, Look, TalkProgram};
 use agent_talk::{ItemKey, SaidAt, Sending, TurnLimit, WhyNotEntered};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
@@ -270,6 +270,9 @@ impl HookDoor {
             return message.limit == TurnLimit::Follows;
         }
         let mut door = locked(&self.door);
+        if !door.limits.can_hold(message.limit) {
+            return false;
+        }
         door.limits.give(message);
         let holds = door.mark_limits(&self.folder).is_ok();
         if !holds {
@@ -413,7 +416,7 @@ impl HookDoor {
             door.keeps_from_entering(hand, keys).map_or(Ok(()), Err)?;
             let may_be_asked = door.may_be_asked();
             let entered = hand.type_where(drawn, Typed::Key(RETURN), |drawn| {
-                let stands = matches!(drawn.look(), Look::Words(words) if reads_as(self.program, &words, &message.text))
+                let stands = matches!(drawn.look(), Look::Words(words) if reads_as(self.program, &words, &message.as_drawn()))
                     && drawn.listed().is_some_and(|now| now <= listed);
                 if !stands {
                     stands_since = None;
@@ -463,9 +466,9 @@ impl HookDoor {
             Some(why) => Err(why),
         };
         let is_seen = |drawn: &Drawn| match drawn.look() {
-            Look::EmptyLine | Look::Words(_) => Ok(()),
             Look::Menu => Err(NotTyped::MenuStands),
-            Look::NotFound => Err(NotTyped::LineNotFound),
+            Look::EmptyLine | Look::Words(_) if drawn.escape() == Escape::StopsTheTurn => Ok(()),
+            Look::EmptyLine | Look::Words(_) | Look::NotFound => Err(NotTyped::LineNotFound),
         };
         let escape = Typed::Key(ESCAPE);
         let door = match self.type_once_read(hand, &mut drawn, escape, may_stop, is_seen) {

@@ -354,6 +354,25 @@ fn words_under_a_whole_write_are_asked_about_where_nothing_says_how_their_lines_
 }
 
 #[test]
+fn a_text_that_a_tool_tells_with_its_own_line_ends_goes_back_with_those() {
+    for saved in ["one\r\ntwo\r\n", "\u{feff}one\ntwo\n"] {
+        let talk = Talk::opened(|_| {});
+        let note = talk.desk.vault().join("note.md");
+        fs::write(&note, "one\ntwo\n").unwrap();
+        talk.prompts("write");
+        let call = calls("Write", &json!({ "file_path": note, "content": "x\n" }));
+        talk.judged(call.clone());
+        talk.saves("note.md", saved);
+        talk.saves("note.md", "x\n");
+        let told = json!({ "type": "update", "content": "x\n", "originalFile": saved });
+        talk.ends_with(&call, told);
+        talk.stops();
+        talk.undoes();
+        assert_eq!(fs::read_to_string(note).unwrap(), saved);
+    }
+}
+
+#[test]
 fn a_text_that_a_tool_tells_with_other_line_ends_goes_back_as_it_stood() {
     let talk = Talk::opened(|_| {});
     let note = talk.desk.vault().join("note.md");

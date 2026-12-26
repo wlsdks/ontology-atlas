@@ -24,12 +24,11 @@ pub(super) fn input_line(program: &dyn TalkProgram, screen: &Screen) -> InputLin
             DrawnRow(cells.collect())
         })
         .collect();
-    let InputLine { look, listed } = program.input_line(&rows);
-    let look = match look {
-        Look::Words(words) => Look::Words(squeezed(&words)),
-        look => look,
-    };
-    InputLine { look, listed }
+    let mut line = program.input_line(&rows);
+    if let Look::Words(words) = &mut line.look {
+        *words = squeezed(words);
+    }
+    line
 }
 
 #[cfg(test)]

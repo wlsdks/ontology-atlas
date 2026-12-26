@@ -413,7 +413,7 @@ fn a_run_that_nothing_would_hear_or_whose_rules_cannot_be_written_does_not_start
     assert!(panel.desk.terminals.list().unwrap().is_empty());
 }
 
-struct LeavesAll;
+pub(super) struct LeavesAll;
 
 impl JudgesCalls for LeavesAll {
     fn judge(&self, _: &CallToJudge<'_>, _: TurnLimit) -> Judged {

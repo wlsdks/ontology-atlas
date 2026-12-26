@@ -54,6 +54,7 @@ impl Runner {
         let Request {
             tool,
             input,
+            of_call,
             folder,
             is_of_the_run,
             offers,
@@ -68,7 +69,11 @@ impl Runner {
             return None;
         };
         let agent = by.agent_id.as_deref();
-        let of = self.step_asked_for(&tool, self.hashes.hash_one(&input), agent);
+        let of = self.step_asked_for(
+            &tool,
+            self.hashes.hash_one(of_call.as_ref().unwrap_or(&input)),
+            agent,
+        );
         // Its step may have ended while this was on its way.
         let may_be_over = of.is_none() && agent.is_none() && self.step_ended > Some(at);
         let waits = if may_be_over {

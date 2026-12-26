@@ -333,6 +333,7 @@ impl Terminals {
                         begins: None,
                         offers: Offers::AreLeftOut,
                         limit_of_talk: TurnLimit::Follows,
+                        called_with: None,
                         judge: None,
                     };
                     |folder: &Path| self.hook_desk()?.open(folder, of, talk)

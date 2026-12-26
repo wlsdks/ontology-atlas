@@ -23,12 +23,12 @@ use serde_json::{Map, Value};
 use crate::{Heard, SaidAt, SessionName, Step, Wanted};
 
 pub use call::{Called, ON_THE_ACCOUNT, OnAccount, SETTINGS_OF_THE_LINE, on_the_path};
-pub use drawn::{DrawnCell, DrawnRow, InputLine, Look};
+pub use drawn::{DrawnCell, DrawnRow, Escape, InputLine, Look};
 pub use record::{FollowsRecord, Record};
 pub use report::{By, Named, NamedSession, OfferMade, Report, Request, ToolCall, Wrote, WroteOver};
 pub use run::{
-    Attaches, FilesOfRun, Handed, HookLine, HookWay, IsJudged, Mode, ModelName, RULED_FOLDER,
-    RuledWords, Settings, StatusLineOf, ToHandOver, Tools,
+    Attaches, FilesOfRun, Handed, HoldsBy, HookLine, HookWay, IsJudged, Mode, ModelName,
+    RULED_FOLDER, RuledWords, Settings, StatusLineOf, ToHandOver, Tools,
 };
 pub use sign_in::{AskedIn, AsksWho, OF_THE_SHELL, SignIn, SignInSaid, Tells};
 pub use tools::{Answering, Decision, Places, ToolGiven};
@@ -77,6 +77,8 @@ pub trait TalkProgram: AgentProgram {
     /// Its whole call for a run whose rules Atlas names, without the message. What it is handed stands in
     /// [`RULED_FOLDER`]. `None` where it cannot be held to all of that: it is not started then.
     fn ruled_call(&self, run: &RuledWords<'_>) -> Option<String>;
+
+    fn holds_a_limit_by(&self) -> HoldsBy;
 
     /// How long its input line may stand before its first report, where its hooks are heard at all.
     fn is_heard_within(&self) -> Duration;

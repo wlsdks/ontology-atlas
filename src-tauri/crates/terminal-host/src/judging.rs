@@ -38,13 +38,35 @@ pub enum MayWrite {
     WhatNobodyTells,
     /// The tool leaves a receipt of each file.
     WhatItsReceiptsSay,
-    OneFile {
-        /// Below the folder.
-        path: String,
-        stands: Stands,
-        /// `None` where nobody can work out what it leaves there.
-        leaves: Option<LeftText>,
-    },
+    Files(Vec<FileToWrite>),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileToWrite {
+    /// Below the folder.
+    pub path: String,
+    pub stands: Stands,
+    pub leaves: Leaves,
+    pub stood_until_then: StoodUntilThen,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Leaves {
+    NoFile,
+    Text(LeftText),
+    /// Nobody can work it out.
+    NotKnown,
+}
+
+/// Whether what stood in a file as its call was judged is what the call wrote over later. Somebody may have
+/// saved in between.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StoodUntilThen {
+    /// The call would have failed, or left another text.
+    Surely,
+    /// Where this other file of the call holds what was worked out for it.
+    IfItWentTo(String),
+    NotKnown,
 }
 
 /// What stands in the file of a call as it is judged.

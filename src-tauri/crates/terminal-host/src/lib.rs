@@ -72,7 +72,8 @@ mod work_folder;
 
 pub use agent_talk::program::{Attaches, Mode, ModelName, Settings, SignIn, Tools};
 pub use judging::{
-    CallEnd, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, LeftText, MayWrite, Stands,
+    CallEnd, CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves, LeftText,
+    MayWrite, Stands, StoodUntilThen,
 };
 #[cfg(not(unix))]
 pub use not_supported::{EarlierTalk, FileState, Terminals};

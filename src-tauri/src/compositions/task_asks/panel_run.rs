@@ -21,6 +21,7 @@ use terminal_host::{
 use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
 
+use crate::CallsOfClaudeCode;
 use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
 use crate::turn_keeper::{RECEIPTS_VARIABLE, ReceiptsFile};
 use crate::vault::{AskedVault, GrantedSource, opened_project};
@@ -327,6 +328,7 @@ pub(crate) fn prepare(
     let instructions: Vec<String> = own.into_iter().chain(of_atlas).collect();
     let rules = rules_of(asked, place, atlas_server.as_deref());
     let judge = JudgeOfPanel::of(
+        &CallsOfClaudeCode,
         asked,
         place,
         connected_code(asked).as_deref(),

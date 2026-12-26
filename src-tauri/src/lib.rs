@@ -18,7 +18,9 @@ use ::agent_setup::{connectors, detection, install, isolation, launch, runtime};
 use ::confined_files::verbatim;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_hosting::acp;
-use agent_programs::{claude_calls, claude_run};
+use agent_programs::{
+    CallsOfClaudeCode, FilesOfACall, Over, ReadsCalls, TextOf, claude_calls, claude_run,
+};
 use atlas_contract::coded_error;
 use connected_code::{code_reader, harness_source::connected_code_folder};
 use document_recheck::KeptDates;

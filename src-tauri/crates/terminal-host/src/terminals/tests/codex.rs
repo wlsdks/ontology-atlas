@@ -16,40 +16,9 @@ pub(super) const SESSION: &str = "0199a2f3-0000-7000-8000-000000000001";
 /// Its conversations are named by itself. `trusted` in the home holds what the person said yes to, and
 /// `answers` what they pick where it asks. Of `reports` one that `keeps` a line goes to its file of the
 /// conversation, and one that `waits_for` a file waits; the others are given to their hook. TOML on one
-/// line is JSON with another sign before each value.
-const STAND_IN: &str = r#"#!/usr/bin/env node
-use strict; use JSON::PP; use IPC::Open2; use POSIX qw(strftime); use File::Path qw(make_path); use Time::HiRes qw(sleep gettimeofday); $| = 1;
-my $home = $ENV{HOME}; my $json = JSON::PP->new->canonical;
-sub held { my ($file) = @_; open(my $in, "<", "$home/$file") or return undef; local $/; <$in> }
-sub note { my ($name, $text) = @_; open(my $out, ">", "$home/writing") or die; print $out $text; close $out; rename "$home/writing", "$home/$name" }
-my %config; for (@ARGV) { next unless /^--config=(\w+)=(.*)/s; my ($name, $value) = ($1, $2);
-  $value =~ s/("(?:[^"\\]|\\.)*")|=/defined $1 ? $1 : ":"/ge; $config{$name} = decode_json($value) }
-note("seen", $json->encode({ args => [@ARGV], env => {%ENV}, config => \%config }));
-if (grep { $_ eq "resume" } @ARGV and -e "$home/forgot") { print "No saved session found\n"; exit 1 }
-my $hooks = $config{hooks} || {}; my $asked = $json->encode($hooks); my $runs = %$hooks && (held("trusted") // "") eq $asked;
-if (%$hooks && !$runs) {
-  print "\e[2J\e[H  Hooks need review\r\n  8 hooks are new or changed.\r\n\r\n\xe2\x80\xba 1. Review hooks\r\n  2. Trust all and continue\r\n  3. Continue without trusting (hooks won't run)\r\n\r\n  enter confirm \xc2\xb7 esc skip\r\n";
-  note("asks", ""); sleep 0.01 until -e "$home/answers";
-  if (held("answers") eq "trust") { note("trusted", $asked); $runs = 1 }
-}
-print "\e[2J\e[H\xe2\x80\xba \e[2mAsk Codex to do anything\e[22m\r\n\r\n  \e[2mdefault \xc2\xb7 /work\e[22m\r\n";
-my $session = "0199a2f3-0000-7000-8000-000000000001"; my $day = "$home/.codex/sessions/2026/12/27"; make_path($day);
-my $file = "$day/rollout-2026-12-27T10-00-00-$session.jsonl"; my $wire = JSON::PP->new->utf8;
-sub keep { my ($line) = @_; my ($seconds, $micros) = gettimeofday;
-  $line->{timestamp} //= strftime("%Y-%m-%dT%H:%M:%S", gmtime $seconds) . sprintf(".%03dZ", $micros / 1000);
-  open(my $out, ">>", $file) or die; print $out $wire->encode($line) . "\n"; close $out }
-keep({ type => "session_meta", payload => { id => $session, session_id => $session, cwd => "/work" } });
-my $n = 0; for my $line ($runs ? split(/\n/, held("reports") // "") : ()) {
-  my $told = $wire->decode($line);
-  if ($told->{waits_for}) { sleep 0.01 until -e "$home/$told->{waits_for}"; next }
-  if ($told->{keeps}) { keep($told->{keeps}); next }
-  $told->{transcript_path} = $file; my $report = $wire->encode($told);
-  my $hook = $hooks->{$told->{hook_event_name}}[0]{hooks}[0];
-  my $pid = open2(my $out, my $in, $ENV{SHELL}, "-lc", $hook->{command});
-  print $in $report; close $in; my $said = join "", <$out>; waitpid($pid, 0); note("answer-" . $n++, $said);
-}
-note("ready", ""); sleep 0.01 until -e "$home/leave"; exit(held("leave") || 0);
-"#;
+/// line is JSON with another sign before each value. Where the home has `draws` it goes on with an input line: a word
+/// written into `does` has it do something, and `did` tells what a key did.
+const STAND_IN: &str = include_str!("codex.pl");
 
 pub(super) fn panel(shell: &str) -> Panel {
     let panel = Panel::new(shell);
@@ -183,8 +152,10 @@ fn a_run_that_codex_cannot_be_held_to_is_not_started() {
         of(&|run| run.settings = Settings::TheRulesAlone),
         of(&|run| run.tools = crate::Tools::None),
         of(&|run| run.attaches = crate::Attaches::Nothing),
-        of(&|run| run.limit = TurnLimit::ReadsOnly),
-        of(&|run| run.limit_of_talk = TurnLimit::AsksEachWrite),
+        of(&|run| {
+            run.limit = TurnLimit::ReadsOnly;
+            run.atlas_server = Some("a'b".into());
+        }),
         of(&|run| run.instructions = Some("Be brief.".into())),
         of(&|run| run.rules = Arc::new(|_| json!({ "a": 1 }).as_object().cloned())),
         of(&|run| drop(run.servers.0.insert("a".into(), secret.clone()))),
@@ -213,6 +184,105 @@ fn a_word_that_opens_another_codex_and_a_conversation_it_forgot_are_told() {
     forgot.open(asked);
     until("why", || forgot.not_begun().is_some(), String::new);
     assert_eq!(forgot.not_begun(), Some(WhyNotBegun::DidNotGoOn));
+}
+
+/// Codex tells nothing before its first turn, so its own sandbox holds the limit and the message goes with it.
+#[test]
+fn a_limit_is_held_by_the_sandbox_codex_is_started_with() {
+    const ASKS: [&str; 5] = [
+        "--sandbox",
+        "read-only",
+        "--ask-for-approval",
+        "on-request",
+        r#"--config=approvals_reviewer="user""#,
+    ];
+    const READS: [&str; 4] = ["--sandbox", "read-only", "--ask-for-approval", "never"];
+    const WRITES_ASK: &str =
+        r#"--config=mcp_servers.atlas-k3.default_tools_approval_mode="writes""#;
+    use crate::Mode::{Asks, Auto, Plans, ThePersons};
+    use TurnLimit::{AsksEachWrite, Follows, ReadsOnly};
+    for (of_message, of_talk, mode, words) in [
+        (ReadsOnly, Follows, Auto, &READS[..]),
+        (Follows, ReadsOnly, ThePersons, &READS),
+        (Follows, AsksEachWrite, Auto, &ASKS),
+        (AsksEachWrite, Follows, Plans, &READS),
+        (ReadsOnly, Follows, Asks, &READS),
+        (Follows, Follows, Asks, &ASKS),
+        (Follows, Follows, ThePersons, &[]),
+    ] {
+        let panel = panel("/bin/zsh");
+        let mut asked = of_codex("look");
+        (asked.limit, asked.limit_of_talk, asked.mode) = (of_message, of_talk, mode);
+        asked.atlas_server = Some("atlas-k3".into());
+        panel.open(asked);
+        let seen = panel.seen();
+        let args = args(&seen);
+        assert!(
+            args.starts_with(words) && args.ends_with(&["--", "look"]),
+            "{args:?}"
+        );
+        let is_limited = of_message.max(of_talk) > Follows;
+        assert_eq!(args.contains(&WRITES_ASK), is_limited, "{args:?}");
+        let sandboxes = args.iter().filter(|one| **one == "--sandbox");
+        assert_eq!(sandboxes.count(), usize::from(!words.is_empty()));
+    }
+}
+
+#[test]
+fn a_question_of_codex_takes_yes_or_no_and_only_its_own_call_ends_it() {
+    let panel = panel("/bin/zsh");
+    fs::write(panel.home().join("answers"), "trust").unwrap();
+    let begins = |id: &str, command: &str| {
+        let call = json!({ "turn_id": "t1", "tool_name": "Bash", "tool_use_id": id, "tool_input": { "command": command } });
+        reported("PreToolUse", &call)
+    };
+    let ended = |id: &str, command: &str| {
+        let call = json!({ "turn_id": "t1", "tool_name": "Bash", "tool_use_id": id, "tool_input": { "command": command }, "tool_response": "" });
+        reported("PostToolUse", &call)
+    };
+    let asks = json!({
+        "turn_id": "t1", "tool_name": "Bash",
+        "tool_input": { "command": "touch a", "description": "Make the file" },
+    });
+    // It waits beside the other call, which ends first.
+    let mut question = reported("PermissionRequest", &asks);
+    question["beside"] = json!(true);
+    panel.reports(&[
+        reported(
+            "UserPromptSubmit",
+            &json!({ "turn_id": "t1", "prompt": "look" }),
+        ),
+        begins("c1", "touch a"),
+        begins("c2", "ls"),
+        question,
+        json!({ "waits_for": "asked" }),
+        ended("c2", "ls"),
+        json!({ "waits_for": "answered" }),
+        ended("c1", "touch a"),
+    ]);
+    panel.open(of_codex("look"));
+    let asked = || panel.heard.talk.lock().unwrap().view().asks.clone();
+    until("a question", || !asked().is_empty(), String::new);
+    fs::write(panel.home().join("asked"), "").unwrap();
+    panel.told("answer-3");
+    thread::sleep(Duration::from_millis(100));
+    let ask = asked().first().cloned().expect("it stands still");
+    assert!(ask.offers.is_empty() && ask.step.is_some());
+    let order = |leave| {
+        panel
+            .heard
+            .talk
+            .lock()
+            .unwrap()
+            .let_go(ask.id.as_str(), leave, ())
+    };
+    let Ok(order) = order(agent_talk::Leave::Once) else {
+        panic!("it fits")
+    };
+    assert_eq!(panel.desk.terminals.answer(order), crate::Arrived::Sent);
+    let answer: Value = serde_json::from_str(&panel.told("answer-beside")).unwrap();
+    let decision = &answer["hookSpecificOutput"]["decision"];
+    assert_eq!(*decision, json!({ "behavior": "allow" }));
 }
 
 /// As a task opens one: by the word, with the hooks beside it where the word is Codex itself.

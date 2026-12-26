@@ -46,8 +46,17 @@ impl fmt::Debug for Look {
     }
 }
 
+/// What one Escape would do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Escape {
+    StopsTheTurn,
+    /// It may do something else, as leaving a mode of the line.
+    NotKnown,
+}
+
 pub struct InputLine {
     pub look: Look,
+    pub escape: Escape,
     /// How many rows below it look like a list to choose from, as of files after a `@`.
     pub listed: usize,
 }
