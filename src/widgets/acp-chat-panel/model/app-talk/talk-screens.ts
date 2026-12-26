@@ -1,4 +1,4 @@
-import type { TalkDoors, TalkOffer, TalkRuntimes } from './talk-types';
+import type { PanelPress, TalkDoors, TalkOffer, TalkRuntimes, TalkTold } from './talk-types';
 
 /** One moment of the talk: what a screen offers, with the doors and agents that screen was drawn from. */
 export interface TalkView {
@@ -6,6 +6,12 @@ export interface TalkView {
   doors: TalkDoors;
   runtimes: TalkRuntimes;
 }
+
+const NOTHING_TOLD: TalkTold = {
+  facts: { waiting: false, failedUnread: false, doneUnread: false, working: null },
+  own: { isAtWork: false, agent: null, lastEndMs: null },
+  wasMoruSentOff: false,
+};
 
 export interface TalkScreens {
   subscribe: (listener: () => void) => () => void;
@@ -16,11 +22,19 @@ export interface TalkScreens {
   visits: () => number;
   show: (view: TalkView) => void;
   leave: () => void;
+  /** Whether the panel was open already as this screen came, so that it does not move in. */
+  wasOpenOnArrival: () => boolean;
+  /** Opens or hides the panel, and keeps what kind of press it was for the movement. */
+  press: (press: PanelPress) => void;
+  takePress: () => PanelPress;
+  /** What the talk tells of itself, which is nothing until its own piece of code has come. */
+  told: () => TalkTold;
+  tell: (told: TalkTold) => void;
   /** Another folder is open: what a screen left of the one before would keep it alive. */
   opened: (folder: string | null) => void;
 }
 
-function hasSameValues<Values extends object>(one: Values, other: Values): boolean {
+export function hasSameValues<Values extends object>(one: Values, other: Values): boolean {
   const keys = Object.keys(other) as (keyof Values)[];
   return keys.length === Object.keys(one).length && keys.every((key) => one[key] === other[key]);
 }
@@ -37,6 +51,9 @@ export function createTalkScreens(): TalkScreens {
   let view: TalkView | null = null;
   let onShow = false;
   let visits = 0;
+  let openOnArrival = false;
+  let pressed: PanelPress = 'cuts';
+  let told = NOTHING_TOLD;
   const announce = () => listeners.forEach((listener) => listener());
   return {
     subscribe(listener) {
@@ -50,13 +67,33 @@ export function createTalkScreens(): TalkScreens {
     visits: () => visits,
     show(next) {
       if (onShow && view && isSame(view, next)) return;
-      if (!onShow) visits += 1;
+      if (!onShow) {
+        visits += 1;
+        openOnArrival = next.offer.isPanelOpen;
+      }
       view = next;
       onShow = true;
       announce();
     },
     leave() {
       onShow = false;
+      announce();
+    },
+    wasOpenOnArrival: () => openOnArrival,
+    press(press) {
+      if (!onShow) return;
+      pressed = press;
+      view?.offer.toggle();
+    },
+    takePress() {
+      const press = pressed;
+      pressed = 'cuts';
+      return press;
+    },
+    told: () => told,
+    tell(next) {
+      if (told.wasMoruSentOff === next.wasMoruSentOff && hasSameValues(told.facts, next.facts) && hasSameValues(told.own, next.own)) return;
+      told = next;
       announce();
     },
     opened(folder) {

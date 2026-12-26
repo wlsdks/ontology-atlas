@@ -88,7 +88,7 @@ export const rules = [
     matches: [
       /^src\/entities\/vault-session\/model\/local-vault\/use-(?:local-vault|vault-choice|vault-doc-writes)\.ts$/,
       /^src\/features\/vault-switch\//,
-      /^src\/app\/talk\/Talk(?:Frame|Provider|Seat)\.tsx$/,
+      /^src\/app\/talk\/Talk(?:Frame|Piece|Provider|Seat)\.tsx$/,
       /^src\/widgets\/acp-chat-panel\/model\/app-talk\/talk-(?:context|screens)\.ts$/,
       /^src\/views\/home\/ui\/HomePage\.tsx$/,
       /^src\/views\/home\/model\/(?:agent\/use-topology-agent-orchestration|keyboard\/use-topology-keyboard-tour|use-topology-vault-read-model|trail\/session-trail-store|trail\/use-footprint-trail)\.tsx?$/,

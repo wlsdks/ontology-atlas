@@ -32,3 +32,28 @@ it('tells nobody of an offer that says the same, and counts each arrival', () =>
   screens.show(view);
   expect(screens.visits()).toBe(2);
 });
+
+it('keeps the kind of a press for the one movement it starts, and starts none behind another screen', () => {
+  const screens = createTalkScreens();
+  const toggle = vi.fn();
+  const view = viewIn('/a');
+  screens.press('flies');
+  screens.show({ ...view, offer: { ...view.offer, toggle } });
+  screens.press('flies');
+  expect([screens.takePress(), screens.takePress()]).toEqual(['flies', 'cuts']);
+  screens.leave();
+  screens.press('turns');
+  expect(toggle).toHaveBeenCalledOnce();
+});
+
+it('says how the panel stood as its screen came, whatever a press did since', () => {
+  const screens = createTalkScreens();
+  const view = viewIn('/a');
+  const opened = { ...view, offer: { ...view.offer, isPanelOpen: true } };
+  screens.show(view);
+  screens.show(opened);
+  expect(screens.wasOpenOnArrival()).toBe(false);
+  screens.leave();
+  screens.show(opened);
+  expect(screens.wasOpenOnArrival()).toBe(true);
+});

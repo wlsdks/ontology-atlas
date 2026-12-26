@@ -287,7 +287,7 @@ export function VaultAgentPanel({
       aria-label={t('title')}
       aria-hidden={!open}
       data-dock-frame={open ? 'open' : 'closed'}
-      // The width is given at once; the page slides the surface over the map (`use-dock-move.ts`).
+      // The width is given at once; the page slides the surface over the map (`src/app/talk/moru/use-panel-move.ts`).
       style={{ width: open ? 'var(--agent-panel-width)' : '0px' }}
       className="relative z-20 flex h-full shrink-0 flex-col"
     >

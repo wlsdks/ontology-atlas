@@ -71,7 +71,7 @@ function MapScreen({ folder, investigates, opensBuiltIn }: { folder: string; inv
     chooseAcpRuntime: (id: string) => setTool(TOOLS.find((one) => one.id === id)!), setAcpPresentationVisible: noop,
   };
   const doors = { acpDockFrameOpen: !hidden, acpChatOpen: !hidden, vaultAgentOpen: isBuiltInOpen };
-  return <TalkSeat offer={offer} doors={doors} runtimes={runtimes} isOnShow visit={1} />;
+  return <TalkSeat offer={offer} doors={doors} runtimes={runtimes} isOnShow host={null} visit={1} />;
 }
 const vault = {
   status: 'loaded', handle: null, example: false, fileHandles: new Map(),

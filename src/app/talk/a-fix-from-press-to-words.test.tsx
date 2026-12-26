@@ -3,7 +3,7 @@
  * chat panel. Rust's half, from the same press to the program, is `workarounds/fix_start/tests.rs`.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { bridge, replyTo, resetPanelHarness, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
@@ -17,7 +17,7 @@ vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
   return { useIsScreenOnShow: () => isScreenOnShow };
 });
 vi.mock('@/widgets/analysis-workbench', () => ({ AnalysisWorkbench: ({ conversation }: { conversation: ReactNode }) => conversation }));
-vi.mock('@/widgets/vault-agent-panel', () => ({ VaultAgentPanel: () => null }));
+vi.mock('@/widgets/vault-agent-panel', () => ({ VaultAgentPanel: () => null, useBuiltInEnd: () => null }));
 
 import { useWorkaroundsFixLoop } from '@/features/workarounds-fix';
 import type { FixRecord } from '@/shared/lib/workarounds';
@@ -30,7 +30,7 @@ import { fixRecord, manyReport } from '@/widgets/workarounds-lens/model/lens.fix
 import { createTalkScreens, TalkContext, type AppTalk } from '@/widgets/acp-chat-panel';
 import { useMapTalk } from '@/views/home/model/agent/use-map-talk';
 
-import { TalkFrame } from './TalkFrame';
+import { TalkPiece } from './TalkPiece';
 
 type MapSide = Parameters<typeof useMapTalk>[0];
 
@@ -61,12 +61,13 @@ const runtimes = {
 };
 const talk = { folder: VAULT, doors, runtimes, screens: createTalkScreens() } as unknown as AppTalk;
 const mapSide = {
-  firstMapReports: null, vaultAgentPrefill: null, chatSuggestions: [], asksForPresentation: false, panelOpen: false, questionBasis: null, host: null,
+  firstMapReports: null, vaultAgentPrefill: null, chatSuggestions: [], asksForPresentation: false, panelOpen: false, questionBasis: null,
+  moru: { toggle: noop, onPanelMoves: noop, mayStand: false, arrival: '' },
   panelQuestion: { run: null, nonce: null, reports: null, refuse: noop }, doors, runtimes,
   topologyCanvasFocus: { chatKnownSlugs: new Set(), chatKnownRelations: undefined, handleChatHoverSlug: noop },
   topologyAuthoring: { edgePanelModel: null, setAcpRelationPreview: noop },
   topologyTurnCapture: { meaningAnalysisContext: null, analysisCapture: { state: null, setState: noop, onTurnStarted: () => null }, captureTaskBaseline: undefined },
-  topologyAgentActivity: { acpTurnStartedAtRef: { current: null }, acpMcpServers: [], handleAcpTurnActivityChange: noop, handleAcpWorkReceipt: noop },
+  topologyAgentActivity: { acpLiveWork: null, acpTurnStartedAtRef: { current: null }, acpMcpServers: [], handleAcpTurnActivityChange: noop, handleAcpWorkReceipt: noop },
   topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleAcpMapIntent: noop },
   topologyAgentOrchestration: {
     closeVaultAgent: noop, vaultAgentScreenContext: null, askPrefill: null, runtimeChatOpen: true, businessFlowRequest: null, agentChatUsesRuntime: true,
@@ -112,6 +113,10 @@ const vault = {
   status: 'loaded', handle: null, example: false, fileHandles: new Map(),
   manifest: { docs: [], tree: [], backlinks: {}, backlinkSources: {} } as never,
 } as const;
+function Talk() {
+  const view = useSyncExternalStore(talk.screens.subscribe, talk.screens.read);
+  return view && <TalkPiece view={view} screens={talk.screens} isOnShow />;
+}
 async function openMap() {
   render(
     <ToastProvider>
@@ -120,7 +125,7 @@ async function openMap() {
           <AcpChatPanelKeeper />
           <TalkContext.Provider value={talk}>
             <MapWithLens />
-            <TalkFrame />
+            <Talk />
           </TalkContext.Provider>
         </FixedLocalVault>
       </TooltipProvider>

@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { seedFirstRunSeen } from '../first-run-seed';
+import { installLibraryWorkHarness } from '../library-work-harness';
+import { openFolderFromFirstRun } from '../open-folder';
 import { agentTurnFolder, openAgentTurnMap, type AgentTurnMap } from './agent-turn-on-map';
 
 const WIKI = {
@@ -83,4 +86,31 @@ test('a chat opened in the Library ends the agent of the talk at rest, whose nex
   expect(asked).toHaveLength(2);
   expect(asked[1]).toBe((loaded?.params as { sessionId: string }).sessionId);
   expect(asked[1], 'the same conversation').toBe(asked[0]);
+});
+
+test('the talk’s code comes only where it has a place, and a press before it is there opens the panel once it has', async ({ page }) => {
+  await seedFirstRunSeen(page);
+  await installLibraryWorkHarness(page, { files: { ...agentTurnFolder(), ...WIKI }, listsConversations: true });
+  await openFolderFromFirstRun(page, 'en');
+  let asked = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/TalkPiece[^/]*\.(?:tsx|js)/, async (route) => {
+    asked += 1;
+    await held;
+    await route.continue();
+  });
+  await page.goto('/en/git/?guides=off');
+  await expect(page.getByTestId('app-nav-rail-item-git')).toHaveAttribute('aria-current', 'page');
+  await page.waitForLoadState('networkidle');
+  expect(asked, 'on Git, which has no place for it').toBe(0);
+
+  await backToMap(page);
+  await expect.poll(() => asked).toBe(1);
+  await page.keyboard.press('ControlOrMeta+j');
+  await expect(page.locator('main#main')).toHaveAttribute('data-agent-panel-open', 'true');
+  await expect(page.locator('[data-app-talk]')).toHaveCount(0);
+  release();
+  await expect(panel(page)).toHaveAttribute('data-acp-status', 'ready');
+  await expect(panel(page)).toBeInViewport({ ratio: 1 });
 });

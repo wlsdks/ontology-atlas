@@ -1,7 +1,7 @@
-import { createContext, useContext, useLayoutEffect } from 'react';
+import { createContext, useContext, useLayoutEffect, useSyncExternalStore } from 'react';
 
 import type { TalkScreens } from './talk-screens';
-import type { TalkDoors, TalkOffer, TalkRuntimes } from './talk-types';
+import type { TalkDoors, TalkOffer, TalkRuntimes, TalkTold } from './talk-types';
 
 export interface AppTalk {
   /** The open folder, whose talk this is. */
@@ -28,4 +28,10 @@ export function useTalkScreen(offer: TalkOffer): void {
     // The three together: doors read apart would open the panel for a screen that has not yet said how.
     screens.show({ offer, doors, runtimes });
   });
+}
+
+/** What the talk tells of itself, for the marks a screen draws of it. */
+export function useTalkTold(): TalkTold {
+  const { screens } = useAppTalk();
+  return useSyncExternalStore(screens.subscribe, screens.told, screens.told);
 }

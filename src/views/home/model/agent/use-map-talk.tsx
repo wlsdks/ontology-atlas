@@ -3,7 +3,6 @@ import { useCallback, useMemo, type ComponentProps } from "react";
 import { useTalkScreen, type AskedBeside, type OwnTalk, type TalkDoors, type TalkOffer, type TalkRuntimes, type VaultAgentPrefill } from "@/widgets/acp-chat-panel";
 import { useFixChecksUnderWay, useShownFixConversation } from "@/features/workarounds-fix";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
-import type { AgentDockHost } from "@/shared/ui/agent-dock/agent-connection-identity";
 import { useIsScreenOnShow } from "@/shared/lib/navigation/use-is-screen-on-show";
 import type { ChatSuggestion } from "@/features/acp-session";
 
@@ -11,7 +10,7 @@ import { FixConversationPanel } from "../../ui/map-overlays/FixConversationPanel
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { QuestionBasis } from "../map-features/panel-questions";
 import type { PanelQuestionSeat } from "../map-features/use-panel-question";
-import { moruTold } from "../moru/moru-told";
+import type { useMoruOfMap } from "../moru/use-moru-of-map";
 import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 import type { useTopologyNavigationActions } from "../use-topology-navigation-actions";
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
@@ -28,8 +27,7 @@ interface Options {
   panelQuestion: PanelQuestionSeat;
   panelOpen: boolean;
   questionBasis: QuestionBasis | null;
-  /** Moru, whom the panel folds into; null while he is off the screen. */
-  host: AgentDockHost | null;
+  moru: Pick<ReturnType<typeof useMoruOfMap>, "toggle" | "onPanelMoves" | "mayStand" | "arrival">;
   vaultAgentPrefill: VaultAgentPrefill | null;
   chatSuggestions: ChatSuggestion[];
   asksForPresentation: boolean;
@@ -40,21 +38,20 @@ interface Options {
   topologyTurnCapture: ReturnType<typeof useTopologyTurnCapture>;
   topologyAgentActivity: Pick<
     ReturnType<typeof useTopologyAgentActivity>,
-    "acpTurnStartedAtRef" | "acpMcpServers" | "handleAcpTurnActivityChange" | "handleAcpWorkReceipt"
+    "acpLiveWork" | "acpTurnStartedAtRef" | "acpMcpServers" | "handleAcpTurnActivityChange" | "handleAcpWorkReceipt"
   >;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect" | "handleChatSuggestionAction" | "handleAcpMapIntent">;
   topologyAgentOrchestration: Pick<
     ReturnType<typeof useTopologyAgentOrchestration>,
     | "closeVaultAgent" | "vaultAgentScreenContext" | "askPrefill" | "runtimeChatOpen" | "businessFlowRequest" | "conversationReturnedOnItsOwn"
     | "conversationPutAway" | "chooseAnswerer" | "answererFocus" | "directAnswerers" | "codingAgentAnswerers" | "directProvider" | "localEndpoint"
-    | "agentChatUsesRuntime"
+    | "agentChatUsesRuntime" | "agentDockOpen" | "builtInAtWork"
   >;
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "gitVaultPath" | "ontologyInsight" | "vault" | "selectedOntologyNode">;
 }
 
 const tellSession: TalkOffer["onSessionTold"] = (told, folder, runtime) => {
   followSession({ agentId: `map:${folder}:${runtime.id}`, agentName: runtime.label, runtimeId: runtime.id, folder }, told);
-  moruTold.hear(folder, told);
 };
 
 /**
@@ -62,7 +59,7 @@ const tellSession: TalkOffer["onSessionTold"] = (told, folder, runtime) => {
  * conversations that are the map's own. A fix's takes the seat; a feature's question answers beside it.
  */
 export function useMapTalk({
-  firstMapReports, panelQuestion, panelOpen, questionBasis, host, vaultAgentPrefill, chatSuggestions, asksForPresentation, doors, runtimes,
+  firstMapReports, panelQuestion, panelOpen, questionBasis, moru, vaultAgentPrefill, chatSuggestions, asksForPresentation, doors, runtimes,
   topologyCanvasFocus, topologyAuthoring, topologyTurnCapture, topologyAgentActivity, topologyNavigationActions, topologyAgentOrchestration, topologyVaultReadModel,
 }: Options): void {
   const isScreenOnShow = useIsScreenOnShow();
@@ -76,6 +73,8 @@ export function useMapTalk({
   const { status, handle, fileHandles, manifest, open } = vault;
   const offeredVault = useMemo(() => ({ status, handle, fileHandles, manifest, open }), [status, handle, fileHandles, manifest, open]);
   const onSelect = useCallback((slug: string) => handleSelect(slug), [handleSelect]);
+  const { mayStand, arrival } = moru;
+  const standing = useMemo(() => ({ mayStand, arrival }), [mayStand, arrival]);
   const isTurnRunning = useCallback(() => acpTurnStartedAtRef.current !== null, [acpTurnStartedAtRef]);
 
   const fix = useShownFixConversation();
@@ -111,7 +110,9 @@ export function useMapTalk({
     usesRuntime: orchestration.agentChatUsesRuntime, directProvider: orchestration.directProvider, localEndpoint: orchestration.localEndpoint,
     directAnswerers: orchestration.directAnswerers, codingAgentAnswerers: orchestration.codingAgentAnswerers,
     chooseAnswerer: orchestration.chooseAnswerer, answererFocus: orchestration.answererFocus,
-    returnedOnItsOwn: orchestration.conversationReturnedOnItsOwn, putAway: orchestration.conversationPutAway, close: orchestration.closeVaultAgent, host,
+    returnedOnItsOwn: orchestration.conversationReturnedOnItsOwn, putAway: orchestration.conversationPutAway, close: orchestration.closeVaultAgent,
+    isPanelOpen: orchestration.agentDockOpen, toggle: moru.toggle, onPanelMoves: moru.onPanelMoves, moru: standing,
+    nodes: ontologyInsight?.nodes, liveWork: topologyAgentActivity.acpLiveWork, isBuiltInAtWork: orchestration.builtInAtWork,
     onSelect, onHoverSlug: topologyCanvasFocus.handleChatHoverSlug, onSuggestionAction: topologyNavigationActions.handleChatSuggestionAction,
     onMapIntent: topologyNavigationActions.handleAcpMapIntent, onRelationPreview: topologyAuthoring.setAcpRelationPreview,
     mcpServers: acpMcpServers, tellTurn: handleAcpTurnActivityChange, isTurnRunning, onWorkReceipt: handleAcpWorkReceipt, onSessionTold: tellSession,

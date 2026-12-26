@@ -7,9 +7,9 @@ import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { useToast } from '@/shared/ui';
 
-import type { MoruInHand } from '../../model/moru/use-dock-move';
+import type { MoruInHand } from './use-panel-move';
 
-interface MoruOnMapProps {
+interface MoruBesideThePanelProps {
   moruRef: RefObject<MoruInHand | null>;
   talk: MoruTalk;
   isPanelOpen: boolean;
@@ -21,8 +21,8 @@ interface MoruOnMapProps {
   onTakenOff: () => void;
 }
 
-/** Moru over the map: standing while the panel is hidden, and on his way between his place and its header. */
-export function MoruOnMap({ moruRef, talk, isPanelOpen, arrival, onPress, onShowConcept, onTakenOff }: MoruOnMapProps) {
+/** Moru over the screen: standing while the panel is hidden, and on his way between his place and its header. */
+export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, arrival, onPress, onShowConcept, onTakenOff }: MoruBesideThePanelProps) {
   const t = useTranslations('moru');
   const tChat = useTranslations('acpChat');
   const toast = useToast();

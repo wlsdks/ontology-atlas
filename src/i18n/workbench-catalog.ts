@@ -27,6 +27,8 @@ export const FEATURE_NAMESPACES: readonly string[] = [
 ];
 
 const NO_MESSAGES: MessageCatalog = {};
+/** Asked for by a part that is drawn on whichever screen, so another language brings them with its own. */
+const stays = new Set<string>();
 const catalogs = new Map<AppLocale, MessageCatalog>();
 const arriving = new Map<string, Promise<MessageCatalog>>();
 const listeners = new Set<() => void>();
@@ -44,7 +46,7 @@ function namespaceFile(locale: AppLocale, namespace: string): Promise<MessageCat
 
 /** Resolves with the locale's catalog once it holds every namespace named. */
 export async function loadWorkbenchMessages(locale: AppLocale, namespaces: readonly string[]): Promise<MessageCatalog> {
-  const missing = namespaces.filter((namespace) => !Object.hasOwn(catalogs.get(locale) ?? NO_MESSAGES, namespace));
+  const missing = [...namespaces, ...stays].filter((namespace) => !Object.hasOwn(catalogs.get(locale) ?? NO_MESSAGES, namespace));
   if (missing.length === 0) return catalogs.get(locale) ?? NO_MESSAGES;
   const files = await Promise.all(missing.map((namespace) => namespaceFile(locale, namespace)));
   const catalog = { ...catalogs.get(locale) };
@@ -54,6 +56,12 @@ export async function loadWorkbenchMessages(locale: AppLocale, namespaces: reado
   catalogs.set(locale, catalog);
   for (const listener of listeners) listener();
   return catalog;
+}
+
+/** For a part that comes after the first screen and then stays: its words come with it, and with every language after. */
+export async function loadLaterMessages(locale: AppLocale, namespaces: readonly string[]): Promise<void> {
+  await loadWorkbenchMessages(locale, namespaces);
+  for (const namespace of namespaces) stays.add(namespace);
 }
 
 /** Every namespace of one language: what the build machine reads to write the website's pages. */

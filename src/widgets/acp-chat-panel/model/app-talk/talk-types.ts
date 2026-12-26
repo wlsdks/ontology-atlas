@@ -3,10 +3,11 @@ import type { ReactNode, RefObject, Dispatch, SetStateAction } from 'react';
 import type { VaultManifest } from '@/entities/docs-vault';
 import type { KnowledgeGraphNode, KnowledgeProjectInsight } from '@/entities/knowledge-graph';
 import type { AcpTurnActivity, AnalysisCaptureContext, AnalysisSaveState, ChatSuggestion, InvestigationSendGuard } from '@/features/acp-session';
+import type { AgentLiveWorkInput } from '@/features/agent-activity';
+import type { MoruTalk } from '@/features/moru';
 import type { ScreenContextSnapshot } from '@/features/vault-agent';
 import type { LocalEndpointSettings } from '@/shared/lib/llm-connection/local-endpoint';
 import type { ConnectionProvider } from '@/shared/lib/llm-connection/tauri-secrets';
-import type { AgentDockHost } from '@/shared/ui/agent-dock/agent-connection-identity';
 import type { DirectAnswerer } from '@/shared/ui/agent-dock/answerer-picker';
 
 import type { AcpChatPanelProps } from '../../ui/chat-panel/chat-panel-props';
@@ -100,6 +101,27 @@ export interface TalkBasis {
   refused: string | null;
 }
 
+/** `flies`: Moru or the header's face was pressed. `turns`: only a flight under way turns round. `cuts`: he is there next frame. */
+export type PanelPress = 'flies' | 'turns' | 'cuts';
+
+/** The panel's movement over the screen. `resizes` is the drag of its edge, which has no time of its own. */
+export interface PanelMove {
+  kind: 'opens' | 'hides' | 'resizes';
+  /** How far its edge goes into the screen; less than nothing as it goes back. */
+  takesFromRight: number;
+  durationMs: number;
+  /** Things go with it by a movement, not at once. */
+  isSeen: boolean;
+}
+
+/** What of the talk is told outside its panel and Moru, by a screen's own marks. */
+export interface TalkTold {
+  facts: MoruTalk['facts'];
+  own: { isAtWork: boolean; agent: string | null; lastEndMs: number | null };
+  /** The person has just sent Moru off from his menu. */
+  wasMoruSentOff: boolean;
+}
+
 /** What a screen gives the talk that stands beside it. Whatever is a function of the screen goes with the screen. */
 export interface TalkOffer {
   folder: string | null;
@@ -138,8 +160,18 @@ export interface TalkOffer {
   /** Hidden only to make room for something else on the screen. */
   putAway: boolean;
   close: () => void;
-  /** Who stands for the hidden talk; null while nobody does. */
-  host: AgentDockHost | null;
+  /** The panel is open or opens, whichever agent it draws. */
+  isPanelOpen: boolean;
+  /** Opens or hides the talk as this screen does it. */
+  toggle: () => void;
+  /** Hears the panel's movement as it starts, so that what stands at the screen's right goes with its edge. */
+  onPanelMoves: (move: PanelMove) => void;
+  /** Moru may stand here: the screen's own controls are drawn. `arrival` changes as more of them come to stand. */
+  moru: { mayStand: boolean; arrival: string };
+  /** The concepts that what the agent does is named by. */
+  nodes: readonly KnowledgeGraphNode[] | null | undefined;
+  liveWork: AgentLiveWorkInput | null;
+  isBuiltInAtWork: boolean;
   onSelect: (slug: string) => void;
   onHoverSlug: NonNullable<AcpChatPanelProps['onHoverSlug']>;
   onSuggestionAction: (suggestion: ChatSuggestion) => boolean;

@@ -8,7 +8,7 @@ import { useChatSuggestions } from "../model/agent/use-chat-suggestions";
 import { useChangedSourceConcepts } from "../model/use-changed-source-concepts";
 import { useTopologyAgentOrchestration } from "../model/agent/use-topology-agent-orchestration";
 import { useMapRelationCaptions } from "../model/agent/use-map-relation-captions";
-import { useMoruOnMap } from "../model/moru/use-moru-on-map";
+import { useMoruOfMap } from "../model/moru/use-moru-of-map";
 import { useTopologyTurnCapture } from "../model/agent/use-topology-turn-capture";
 import { useTopologyAssetPreload } from "../model/map-canvas/use-topology-asset-preload";
 import { useTopologyAuthoring } from "../model/authoring/use-topology-authoring";
@@ -84,7 +84,6 @@ import { readStoredText, removeStoredText } from "@/shared/lib/preferences/prefe
 
 
 
-const MoruOnMap = lazy(() => import("./map-overlays/MoruOnMap").then((module) => ({ default: module.MoruOnMap })));
 const WorkaroundsLens = lazy(() => import("@/widgets/workarounds-lens").then((module) => ({ default: module.WorkaroundsLens })));
 
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
@@ -412,7 +411,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         { state: renderedIndexState, exiting: false },
       ];
   const selectedSlugRef = useLatestRef(selectedSlug);
-  // Before `useDockMove` below tells the map its new room, which it measures with these tokens.
+  // Before the panel's movement tells the map its new room (`follow-panel.ts`), which it measures with these tokens.
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.topologyIndex = renderedIndexState;
@@ -560,7 +559,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         : topologyInspectorState,
     [cardOwnsRightRail, topologyInspectorState],
   );
-  const { pageRef, moruRef, ...moru } = useMoruOnMap({ isPanelOpen: agentDockOpen, dockWidth: chatWidth.width, restoreKnown, vaultStatus: topologyVaultReadModel.vault.status, topologyAgentOrchestration, topologyAgentActivity, agentDockTouchedRef, folder: gitVaultPath, nodes: topologyVaultReadModel.ontologyInsight?.nodes });
+  const { pageRef, ...moru } = useMoruOfMap({ isPanelOpen: agentDockOpen, restoreKnown, vaultStatus: topologyVaultReadModel.vault.status, topologyAgentOrchestration, agentDockTouchedRef });
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
     analysisMode, localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
@@ -585,7 +584,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
 
   useMapTalk({
-    firstMapReports: firstMap.reports, panelQuestion, panelOpen: mapFeatures.open, questionBasis, host: moru.host, vaultAgentPrefill, chatSuggestions,
+    firstMapReports: firstMap.reports, panelQuestion, panelOpen: mapFeatures.open, questionBasis, moru, vaultAgentPrefill, chatSuggestions,
     asksForPresentation: routeState.askBusinessFlow, doors: homeWorkbenchController, runtimes: acpRuntimeController,
     topologyCanvasFocus, topologyAuthoring, topologyTurnCapture, topologyAgentActivity, topologyNavigationActions, topologyAgentOrchestration, topologyVaultReadModel,
   });
@@ -805,11 +804,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       {mapFeatures.panel}
       {/* The room the app's talk takes over this end of the map. */}
       <div aria-hidden className="shrink-0" style={{ width: acpDockFrameOpen || topologyAgentOrchestration.keyChatOpen ? `${chatWidth.width}px` : 0 }} />
-      {moru.isHere ? (
-        <SilentSuspense>
-          <MoruOnMap moruRef={moruRef} talk={moru.talk} isPanelOpen={agentDockOpen} arrival={moru.arrival} onPress={moru.press} onTakenOff={moru.takenOff} onShowConcept={(id) => topologyNavigationActions.handleSelect(id)} />
-        </SilentSuspense>
-      ) : null}
     </main>
   );
 }

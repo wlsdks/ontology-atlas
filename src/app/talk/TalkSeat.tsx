@@ -6,15 +6,17 @@ import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
 import { VaultAgentPanel } from "@/widgets/vault-agent-panel";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "use-intl";
+import type { AgentDockHost } from "@/shared/ui/agent-dock/agent-connection-identity";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { subjectSuggestions, type AcpTurnActivity } from "@/features/acp-session";
-import { agentChatDoor, type TalkDoors, type TalkOffer, type TalkRuntimes } from "@/widgets/acp-chat-panel";
+import { agentChatDoor, hasSameValues, type TalkDoors, type TalkOffer, type TalkRuntimes } from "@/widgets/acp-chat-panel";
 import { deadline } from "@/shared/lib/scheduling/delays";
 import { createChatDraftStore } from "@/shared/lib/agent-chat/chat-drafts";
 import { directAnswererValue } from "@/shared/ui/agent-dock/answerer-picker";
 import { reportChatDraftPresence, type ChatDraftPresence } from "./chat-draft-presence";
 import { useTalkRequestsGivenBack } from "./use-talk-requests-given-back";
 import { focusAnswererPicker } from "./answerer-focus";
+import { moruTold } from "./moru/moru-told";
 
 /** The name the app's own talk reports its turn under. */
 const APP_TALK = "map";
@@ -38,6 +40,8 @@ interface TalkSeatProps {
     | "setAcpPresentationVisible"
   >;
   isOnShow: boolean;
+  /** Moru, whom the panel folds into; null while he is off. */
+  host: AgentDockHost | null;
   /** Which arrival of a screen this is: a prepared request ends with the one it came on. */
   visit: number;
 }
@@ -51,9 +55,9 @@ export const leavesWithScreen = (offer: TalkOffer) => offer.own !== null || offe
  * The app's one talk and its frame, over the right end of whichever screen offers it a place. Behind
  * another screen it stays as it was drawn, unseen and out of reach, and nothing in it is built again.
  */
-export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnShow, visit }: TalkSeatProps) {
+export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnShow, host, visit }: TalkSeatProps) {
   const {
-    folder, vault, insight, chosenConcept, chosenRelation, askPrefill, basis, asked, own, host,
+    folder, vault, insight, chosenConcept, chosenRelation, askPrefill, basis, asked, own,
     usesRuntime, directAnswerers, codingAgentAnswerers, chooseAnswerer, answererFocus,
     returnedOnItsOwn, onHoverSlug, onSuggestionAction, mcpServers, tellTurn, onTurnStarted, reports,
   } = offer;
@@ -191,7 +195,10 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
     onPresentationVisibilityChange={setAcpPresentationVisible}
     onHoverSlug={onHoverSlug}
     onTurnActivityChange={tellOwnTurn}
-    onSessionTold={(told) => offer.onSessionTold(told, folder, acpRuntime)}
+    onSessionTold={(told) => {
+      moruTold.hear(folder, told);
+      offer.onSessionTold(told, folder, acpRuntime);
+    }}
     dockHost={host}
     {...(questionKey ? askReports : reports)}
     onMapIntent={offer.onMapIntent}
@@ -257,7 +264,7 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
       </SilentSuspense>
     </ErrorBoundary>
     {/* The user's own coding agent, sharing the key branch's slot; it lies over
-       the screen's right end and slides there (`use-dock-move.ts`). */}
+       the screen's right end and slides there (`moru/use-panel-move.ts`). */}
     {folder ? (
       <div
         ref={dockFrameRef}
@@ -325,4 +332,4 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
     {questionGoesOn && !acpDockFrameOpen && !dockHolds ? <div hidden data-testid="map-check-conversation">{conversation}</div> : null}
     </div>
   );
-}, (before, after) => !before.isOnShow && !after.isOnShow);
+}, (before, after) => (!before.isOnShow && !after.isOnShow) || hasSameValues(before, after));
