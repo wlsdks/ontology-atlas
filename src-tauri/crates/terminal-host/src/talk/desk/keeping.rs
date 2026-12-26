@@ -65,7 +65,10 @@ enum Moment {
     },
     IsRefused(ItemKey),
     NeverRan(String),
-    Ended(String),
+    Ended {
+        call: String,
+        at: SaidAt,
+    },
     Rests {
         turn: u64,
         left_running: RunsOn,
@@ -227,8 +230,8 @@ impl Keeper {
         self.tell(Moment::NeverRan(call));
     }
 
-    pub(super) fn ended(&self, call: String) {
-        self.tell(Moment::Ended(call));
+    pub(super) fn ended(&self, call: String, at: SaidAt) {
+        self.tell(Moment::Ended { call, at });
     }
 
     pub(super) fn rests(&self, left_running: RunsOn) {
@@ -310,10 +313,10 @@ impl Keeps {
                     self.end_at_rest();
                 }
             }
-            Moment::Ended(call) => {
+            Moment::Ended { call, at } => {
                 self.writing.remove(&call);
                 if self.is_open {
-                    self.turns.ended(&call);
+                    self.turns.ended(&call, at.into());
                     self.end_at_rest();
                 }
             }

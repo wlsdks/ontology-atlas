@@ -5,7 +5,7 @@ use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Moment, Operation, Tex
 
 use crate::compositions::task_asks::found_again::{FoundTalk, GoesOn};
 use crate::compositions::task_asks::kept_talks::KeptPanel;
-use crate::compositions::task_asks::panels::RunKind;
+use crate::compositions::task_asks::panels::{LineStands, RunKind};
 use crate::compositions::task_asks::reads::Reads;
 use crate::vault::AskedVault;
 
@@ -57,6 +57,10 @@ pub(crate) struct ListedTalk {
     started_at: Option<Moment>,
     last_at: Option<Moment>,
     goes_on: TalkGoesOn,
+    /// Whether it planned when its agent last said in which mode it is. `None` where none said.
+    plans: Option<bool>,
+    /// `false`: Atlas could not write its line, so it is not found again after Atlas was closed.
+    is_kept: bool,
 }
 
 #[wire(output)]
@@ -80,6 +84,7 @@ impl From<FoundTalk> for ListedTalk {
     fn from(found: FoundTalk) -> Self {
         let FoundTalk {
             line,
+            line_stands,
             terminal,
             goes_on,
         } = found;
@@ -99,6 +104,8 @@ impl From<FoundTalk> for ListedTalk {
                 GoesOn::Gone => TalkGoesOn::Gone,
                 GoesOn::OnlyRead => TalkGoesOn::OnlyRead,
             },
+            plans: line.plans,
+            is_kept: line_stands == LineStands::AsItShould,
         }
     }
 }

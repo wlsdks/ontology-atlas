@@ -47,7 +47,7 @@ function stopOf({ status, sessionId, events, error }: AcpSessionTold): MoruStop 
   const how = howLastTurnEnded(sessionId, events);
   if (how === 'stopped' || how === 'refused') return how;
   if (error !== null) return TOLD_TROUBLE[readAcpTrouble(error).kind] ?? 'other';
-  return status === 'exited' ? 'exited' : how === 'failed' || status === 'error' ? 'notWhole' : null;
+  return status === 'exited' ? 'exited' : how === 'failed' || how === 'cut-off' || status === 'error' ? 'notWhole' : null;
 }
 
 let told: MoruTold = NOTHING_TOLD;

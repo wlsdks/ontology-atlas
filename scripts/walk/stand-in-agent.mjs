@@ -129,7 +129,10 @@ if (import.meta.main) {
   const hear = standInAgent({
     say: (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`),
     chats: chatsIn(path.join(folder, "chats.json")),
-    write: (file, text) => writeFileSync(file, text),
+    write: (file, text) => {
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, text);
+    },
   });
   createInterface({ input: process.stdin }).on("line", (line) => {
     appendFileSync(path.join(folder, "heard.log"), `${line.slice(0, 2000)}\n`);

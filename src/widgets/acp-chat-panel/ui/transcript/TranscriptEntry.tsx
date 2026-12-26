@@ -360,6 +360,10 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('stoppedBeforeAnswer')
               : event.text === 'turn-failed'
                 ? t('notice.turnFailed')
+              : event.text === 'turn-cut-off'
+                ? t('notice.turnCutOff')
+              : event.text === 'talk-not-kept'
+                ? t('talk.notice.notKept')
               : event.text === 'turn-ended-on-refusal'
                 ? t('endedOnRefusal')
               : event.text === 'undo-not-ready'

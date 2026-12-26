@@ -107,10 +107,7 @@ impl Coming {
                 let head: Vec<u8> = self.written.drain(..=end).collect();
                 self.head = Head::read(&head);
             }
-            if self.written.last() == Some(&0) {
-                self.written.pop();
-                return Progress::Whole(self.come());
-            }
+            // Before its end is looked for, or one read would make a report short that two make too long.
             let is_too_long = self.written.len() > LONGEST_REPORT || reading.held > REPORTS_BYTES;
             if is_too_long || self.too_long.is_some() {
                 let before = self.written.len();
@@ -120,6 +117,10 @@ impl Coming {
                 }
                 self.keep_the_ends();
                 reading.held -= (before - self.written.len()).min(reading.held);
+            }
+            if self.written.last() == Some(&0) {
+                self.written.pop();
+                return Progress::Whole(self.come());
             }
         }
     }

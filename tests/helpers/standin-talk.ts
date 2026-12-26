@@ -3,7 +3,7 @@ import type { EarlierLines, Ended, GivenAnswer, KeptDetail, LineBody, ListedTalk
 import { askOf, lineOf, momentAt, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 
 const listedAs = (id: string, words: string): ListedTalk =>
-  ({ id, terminal: null, words, panel: { kind: 'of-the-folder' }, keepsAsking: false, startedAt: momentAt(0), lastAt: momentAt(1), goesOn: 'may-go-on' });
+  ({ id, terminal: null, words, panel: { kind: 'of-the-folder' }, keepsAsking: false, startedAt: momentAt(0), lastAt: momentAt(1), goesOn: 'may-go-on', plans: null, isKept: true });
 
 /** Claude Code in a terminal, as far as a conversation hears of it: what it is told, and what a test has it do. */
 export function standinTalk() {
@@ -19,7 +19,7 @@ export function standinTalk() {
     order: [] as string[],
   };
   const next = {
-    open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, isListWhole: true, before: new Map<string, EarlierLines>(), isHeld: true, send: { kind: 'entered' } as SendBecame, step: new Map<string, KeptDetail>(),
+    open: null as TalkOpened | Promise<TalkOpened> | null, answer: 'done' as AnswerBecame | Promise<AnswerBecame>, isLostAtOnce: false, isListWhole: true, before: new Map<string, EarlierLines>(), isHeld: true, limit: 'follows' as TurnLimit, send: { kind: 'entered' } as SendBecame, step: new Map<string, KeptDetail>(),
     /** What the next terminal begins with. */
     begins: {} as Partial<TalkView>,
   };
@@ -72,13 +72,13 @@ export function standinTalk() {
       did.order.push('end');
     },
     list: async () => ({ talks: [...kept.values()].map(({ shows: _, ...talk }) => talk), isWhole: next.isListWhole }),
-    show: async (_of, id) => {
+    show: async (_of, _panel, id) => {
       did.shown.push(id);
       const talk = kept.get(id);
       if (!talk) return 'lost';
       const terminal = talk.terminal ?? `earlier-${id}`;
       kept.set(id, { ...talk, terminal });
-      return { terminal };
+      return { terminal, limit: next.limit };
     },
     before: async (_terminal, line) => next.before.get(line) ?? 'lost',
   };
@@ -109,6 +109,8 @@ export function standinTalk() {
     /** A conversation of before, of which `shows` is what is told once somebody looks. */
     keep: (id: string, shows: Partial<TalkView>, listed: Partial<ListedTalk> = {}) =>
       void kept.set(id, { ...listedAs(id, 'Earlier words'), ...listed, shows: { hears: 'yes', stands: 'ended', ...shows } }),
+    /** What Atlas lists of one it already has. */
+    relist: (id: string, listed: Partial<ListedTalk>) => void kept.set(id, { ...kept.get(id)!, ...listed }),
     lose: () => reader?.onFailed(),
     snapshot: (talk: Partial<TalkView>) => reader?.onSnapshot(talkOf(talk)),
     /** What Atlas says of the undo of the turn that runs. */

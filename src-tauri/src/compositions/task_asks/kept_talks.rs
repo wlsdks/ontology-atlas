@@ -45,6 +45,9 @@ pub(crate) struct KeptTalk {
     /// It asks before each write whatever the settings say.
     #[serde(default)]
     pub(crate) keeps_asking: bool,
+    /// Whether it planned when its agent last said in which mode it is. `None` where none said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) plans: Option<bool>,
     pub(crate) started_at: i64,
     pub(crate) last_at: i64,
     /// Fields of a later build, written back as they were found.
@@ -63,6 +66,13 @@ pub(crate) enum KeptPanel {
     },
 }
 
+impl KeptPanel {
+    /// One of a job is nobody else's.
+    pub(crate) fn is_for(&self, panel: &Self) -> bool {
+        *self == Self::OfTheFolder || self == panel
+    }
+}
+
 impl KeptTalk {
     pub(crate) fn new(id: Uuid, words: String, panel: KeptPanel, atlas_server: String) -> Self {
         let now = now_ms();
@@ -75,9 +85,20 @@ impl KeptTalk {
             panel,
             atlas_server,
             keeps_asking: false,
+            plans: None,
             started_at: now,
             last_at: now,
             later: Map::new(),
+        }
+    }
+
+    /// The line of what is said in the same panel and agent after this conversation was left there.
+    pub(crate) fn next(&self) -> Self {
+        let (panel, server) = (self.panel.clone(), self.atlas_server.clone());
+        Self {
+            keeps_asking: self.keeps_asking,
+            plans: self.plans,
+            ..Self::new(Uuid::new_v4(), String::new(), panel, server)
         }
     }
 

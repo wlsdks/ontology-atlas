@@ -2,9 +2,10 @@
 //! name it gives a working folder under `projects/`. A folder name is only a hint, since two
 //! working folders can share one; the session's own `cwd` decides.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use agent_accounts::Accounts;
+use confined_files::verbatim;
 use uuid::Uuid;
 
 #[cfg(target_os = "macos")]
@@ -101,6 +102,27 @@ pub fn holds_conversation(home: &Path, cwd: &Path, sessions: &[Uuid]) -> bool {
     !conversations_held(&[home.to_path_buf()], cwd, sessions).is_empty()
 }
 
+/// Whether `file` is where Claude Code keeps a conversation of the working folder `cwd`: right in the folder it
+/// has for that one below `projects/`, with no link below its config home. A home that is not `known` is told by
+/// the `.claude.json` in it.
+pub fn keeps_conversation(known: &[PathBuf], file: &Path, cwd: &Path) -> bool {
+    let goes_up = file.components().any(|part| part == Component::ParentDir);
+    let folder = file.parent().filter(|_| file.is_absolute() && !goes_up);
+    let Some((folder, home)) = folder.and_then(|of| Some((of, of.parent()?.parent()?))) else {
+        return false;
+    };
+    let is_home = known.iter().any(|one| one == home) || {
+        let settings = std::fs::symlink_metadata(home.join(".claude.json"));
+        settings.is_ok_and(|found| found.is_file())
+    };
+    // It names the folder it runs in with every link resolved.
+    let real = verbatim::canonicalize(cwd).ok();
+    let named = [Some(cwd), real.as_deref()].into_iter().flatten();
+    let homes = [home.to_path_buf()];
+    let mut folders = named.flat_map(|cwd| project_folders(&homes, &cwd.to_string_lossy()));
+    is_home && folders.any(|one| one == folder)
+}
+
 /// The conversations of a working folder that the config home `home` holds, each with its file. None is opened.
 pub fn conversations_in(home: &Path, cwd: &Path) -> Vec<(Uuid, PathBuf)> {
     let folders = project_folders(&[home.to_path_buf()], &cwd.to_string_lossy());
@@ -144,6 +166,47 @@ mod tests {
         assert_eq!(conversations_held(&homes, cwd, &[other, one]), [one]);
         let elsewhere = Path::new("/code/shop-worktrees/other");
         assert!(!holds_conversation(&home, elsewhere, &[one]));
+    }
+
+    #[test]
+    fn a_conversation_is_kept_in_the_folder_of_its_working_folder_in_a_home_and_nowhere_else() {
+        let root = crate::test_folder::TestFolder::canonical("where-kept");
+        let (known, told, neither) = (root.join("known"), root.join("told"), root.join("neither"));
+        let cwd = root.join("work");
+        std::fs::create_dir(&cwd).unwrap();
+        let name = folder_name(&cwd.to_string_lossy());
+        for home in [&known, &told, &neither] {
+            std::fs::create_dir_all(home.join("projects").join(&name)).unwrap();
+            std::fs::create_dir_all(home.join("projects/-other/sub")).unwrap();
+        }
+        std::fs::write(told.join(".claude.json"), "{}").unwrap();
+        let is_kept = |file: PathBuf| keeps_conversation(std::slice::from_ref(&known), &file, &cwd);
+        let own = |home: &Path| home.join("projects").join(&name).join("s.jsonl");
+        assert!(is_kept(own(&known)) && is_kept(own(&told)));
+        assert!(!is_kept(own(&neither)));
+        for elsewhere in [
+            "projects/-other/s.jsonl".to_owned(),
+            "projects/-other/sub/s.jsonl".to_owned(),
+            format!("projects/-other/../{name}/s.jsonl"),
+            "s.jsonl".to_owned(),
+        ] {
+            assert!(!is_kept(known.join(&elsewhere)), "{elsewhere}");
+        }
+        assert!(!is_kept(PathBuf::from("s.jsonl")));
+        #[cfg(unix)]
+        {
+            let linked = root.join("linked");
+            std::os::unix::fs::symlink(&cwd, &linked).unwrap();
+            assert!(keeps_conversation(
+                std::slice::from_ref(&known),
+                &own(&known),
+                &linked
+            ));
+            let project = known.join("projects").join(&name);
+            std::fs::remove_dir(&project).unwrap();
+            std::os::unix::fs::symlink(told.join("projects").join(&name), &project).unwrap();
+            assert!(!is_kept(own(&known)), "its folder is a link");
+        }
     }
 
     #[test]

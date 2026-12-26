@@ -132,8 +132,14 @@ impl KeepsTurns for Kept {
         self.did(format!("never ran {call}"));
     }
 
-    fn ended(&mut self, call: &str) {
-        self.did(format!("ended {call}"));
+    fn ended(&mut self, call: &str, at: SystemTime) {
+        let is_heard_late = at.elapsed().is_ok_and(|since| since > PATIENCE);
+        let how = if is_heard_late {
+            "ended long ago"
+        } else {
+            "ended"
+        };
+        self.did(format!("{how} {call}"));
     }
 
     fn end(&mut self) {
@@ -425,6 +431,22 @@ fn a_copy_stands_before_the_first_write_and_the_turn_can_be_undone() {
 }
 
 #[test]
+fn an_end_that_is_heard_late_stands_where_it_was_reported() {
+    let scene = Scene::new(ByName::default());
+    scene.prompt("write");
+    scene.call("a", "Write");
+    let mut ended = call("a", "Write");
+    ended["hook_event_name"] = json!("PostToolUse");
+    let mut hook = UnixStream::connect(scene.folder.path().join(SOCKET)).unwrap();
+    let long_ago = SystemTime::now() - 2 * PATIENCE;
+    let long_ago = long_ago.duration_since(SystemTime::UNIX_EPOCH).unwrap();
+    write!(hook, "says {}.000000\n{ended}\0", long_ago.as_secs()).unwrap();
+    until("ended", || {
+        scene.did() == ["begin", "before a", "ended long ago a"]
+    });
+}
+
+#[test]
 fn a_copy_that_takes_too_long_is_no_undo_and_the_agent_goes_on() {
     let judge = ByName {
         begins_after: Duration::from_millis(3_500),
@@ -617,6 +639,34 @@ fn too_long(id: &str) -> Vec<u8> {
     let mut report = call(id, "Write");
     report["tool_input"]["content"] = json!("a".repeat(coming::LONGEST_REPORT));
     report.to_string().into_bytes()
+}
+
+#[test]
+fn a_report_is_too_long_by_its_size_however_it_is_read() {
+    for more in [0, 1] {
+        for at_once in [2_048, 2 * coming::LONGEST_REPORT] {
+            let (mut hook, connection) = UnixStream::pair().unwrap();
+            let mut coming = coming::Coming::new(connection).unwrap();
+            let writes = thread::spawn(move || {
+                let report = "a".repeat(coming::LONGEST_REPORT - 1 + more);
+                write!(hook, "judges 1.000000\n{report}\0").unwrap();
+                hook
+            });
+            let mut reading = coming::Reading {
+                room: vec![0; at_once],
+                held: 0,
+            };
+            let what = loop {
+                match coming.read_on(&mut reading) {
+                    coming::Progress::More => thread::yield_now(),
+                    coming::Progress::Whole(what) => break what,
+                }
+            };
+            drop(writes.join().unwrap());
+            let is_seen = matches!(what, coming::Come::Report(_));
+            assert_eq!(is_seen, more == 0, "{more} over, {at_once} at once");
+        }
+    }
 }
 
 #[test]

@@ -3,16 +3,18 @@
 //! know says nothing, and a file without a known one says nothing at all.
 
 use std::collections::{HashMap, HashSet};
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::Path;
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use agent_talk::{
     Earlier, Ended, Heard, ItemKey, LastWords, Part, PartPlace, RunsOn, Said, SaidAt, SessionName,
     StepDetail, StepState, Written,
 };
 use atlas_contract::Moment;
+use confined_files::ProbeFolder;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -46,25 +48,57 @@ pub struct EarlierTalk<'a> {
     pub atlas_server: &'a str,
 }
 
+/// By which a file that grew since is told from one that did not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileState {
+    length: u64,
+    changed_at: SystemTime,
+}
+
+impl FileState {
+    fn of(file: &File) -> Option<Self> {
+        let found = file.metadata().ok()?;
+        Some(Self {
+            length: found.len(),
+            changed_at: found.modified().ok()?,
+        })
+    }
+}
+
 impl EarlierTalk<'_> {
-    /// Whether its file is there. Nobody opens a link, or a file with the name of another conversation.
+    /// Whether its file is there. Nobody opens a file with the name of another conversation, or one that a link
+    /// below Claude Code's own folder leads to.
     pub fn is_there(&self) -> bool {
-        let is_its_own = self.file.file_name().is_some_and(|name| {
-            name.to_str().and_then(|name| name.strip_suffix(".jsonl"))
-                == Some(self.session.as_str())
-        });
-        let is_a_file = || fs::symlink_metadata(self.file).is_ok_and(|found| found.is_file());
-        self.file.is_absolute() && is_its_own && is_a_file()
+        self.open().is_some()
+    }
+
+    /// `None` where nobody can read it.
+    pub fn file_state(&self) -> Option<FileState> {
+        FileState::of(&self.open()?)
+    }
+
+    fn open(&self) -> Option<File> {
+        let name = self.file.file_name()?.to_str()?;
+        if !self.file.is_absolute() || name.strip_suffix(".jsonl")? != self.session.as_str() {
+            return None;
+        }
+        // `<Claude Code's own folder>/projects/<that of the working folder>/<session>.jsonl`
+        let own = self.file.ancestors().nth(3)?;
+        let below = self.file.strip_prefix(own).ok()?.to_str()?;
+        ProbeFolder::open(own).ok()?.open_file(below).ok()
     }
 
     /// What the person said first, and when. `None` where its beginning says neither.
     pub fn began(&self) -> Option<(String, SaidAt)> {
         let mut bytes = Vec::new();
-        let file = File::open(self.file).ok().filter(|_| self.is_there())?;
-        file.take(BEGINS_WITHIN).read_to_end(&mut bytes).ok()?;
+        self.open()?
+            .take(BEGINS_WITHIN)
+            .read_to_end(&mut bytes)
+            .ok()?;
         let records = bytes.split(|byte| *byte == b'\n');
         let records = records.filter_map(|line| serde_json::from_slice::<Record>(line).ok());
-        let mut said = records.filter(|record| record.is_said() && record.is_the_persons());
+        let is_first = |record: &Record| record.is_said_in(self.session) && record.is_the_persons();
+        let mut said = records.filter(is_first);
         said.find_map(|record| {
             let text = persons_text(&texts_of(&record.message.as_ref()?.content));
             Some((text?, record.at()?))
@@ -72,12 +106,12 @@ impl EarlierTalk<'_> {
     }
 
     /// All of it that is known, in the words of a conversation, or that something was said which is not.
-    pub fn read(&self) -> Vec<Heard> {
-        let records = if self.is_there() {
-            records_of(self.file).unwrap_or_default()
-        } else {
-            Records::default()
-        };
+    pub fn read(&self) -> (Vec<Heard>, Option<FileState>) {
+        let file = self.open();
+        // Before it is read, so that what comes meanwhile is read again.
+        let state = file.as_ref().and_then(FileState::of);
+        let records = file.and_then(|file| records_of(file, self.session).ok());
+        let records = records.unwrap_or_default();
         let mut said = Telling::new(self);
         let kept = said.tell(&records);
         let began = said
@@ -96,7 +130,7 @@ impl EarlierTalk<'_> {
                 said: Said::Open(earlier),
             },
         );
-        said.heard
+        (said.heard, state)
     }
 }
 
@@ -114,6 +148,7 @@ struct Record {
     parent_uuid: Option<String>,
     /// Across a summary of what was before.
     logical_parent_uuid: Option<String>,
+    session_id: Option<String>,
     timestamp: Option<String>,
     #[serde(default)]
     is_sidechain: bool,
@@ -130,8 +165,7 @@ struct Message {
     stop_reason: Option<String>,
 }
 
-fn records_of(file: &Path) -> io::Result<Records> {
-    let mut file = File::open(file)?;
+fn records_of(mut file: File, session: &SessionName) -> io::Result<Records> {
     let length = file.metadata()?.len();
     let from = length.saturating_sub(READ_AT_MOST);
     file.seek(SeekFrom::Start(from))?;
@@ -143,6 +177,7 @@ fn records_of(file: &Path) -> io::Result<Records> {
     Ok(Records {
         all: whole
             .filter_map(|line| serde_json::from_slice(line).ok())
+            .filter(|record: &Record| !record.is_said() || record.is_said_in(session))
             .collect(),
         begins_later: from > 0,
     })
@@ -192,6 +227,11 @@ impl Records {
 impl Record {
     fn is_said(&self) -> bool {
         !self.is_sidechain && matches!(self.r#type.as_str(), "user" | "assistant")
+    }
+
+    /// A word of another conversation is none of this one, whichever file it stands in.
+    fn is_said_in(&self, session: &SessionName) -> bool {
+        self.is_said() && self.session_id.as_deref() == Some(session.as_str())
     }
 
     fn is_the_persons(&self) -> bool {

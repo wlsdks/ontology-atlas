@@ -94,6 +94,7 @@ pub trait KeepsTurns: Send {
     fn is_refused(&mut self, question: &str);
     /// Claude Code or Atlas refused `call`, as far as was said: that it ended proves that it ran.
     fn never_ran(&mut self, call: &str);
-    fn ended(&mut self, call: &str);
+    /// `at` is when Claude Code reported it.
+    fn ended(&mut self, call: &str, at: SystemTime);
     fn end(&mut self);
 }

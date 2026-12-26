@@ -341,8 +341,8 @@ impl KeepsTurns for Keeps {
         self.0.never_ran(call);
     }
 
-    fn ended(&mut self, call: &str) {
-        self.0.ended(call);
+    fn ended(&mut self, call: &str, at: SystemTime) {
+        self.0.ended(call, at);
     }
 
     fn end(&mut self) {

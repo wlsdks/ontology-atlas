@@ -4,8 +4,8 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-use agent_talk::{Heard, Said, SaidAt};
-use terminal_host::HearsTalk;
+use agent_talk::{Heard, Said, SaidAt, TurnLimit};
+use terminal_host::{FileState, HearsTalk};
 use turn_engine::{Talk, TalkStanding};
 
 use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
@@ -89,6 +89,22 @@ impl HeldTalks {
             talks: Arc::clone(self),
             terminal: terminal.to_owned(),
         })
+    }
+
+    /// A message with this limit is on its way to the agent of the terminal.
+    pub(crate) fn takes_message(&self, terminal: &str, limit: TurnLimit) {
+        let held = self.held();
+        let one = held.get(&OfTalk::new(Whose::Panel, terminal));
+        if let Some((one, panel)) = one.and_then(|one| Some((one, one.panel.as_ref()?))) {
+            panel.talk.takes_message(limit, one.talk.is_at_rest());
+        }
+    }
+
+    pub(crate) fn limit(&self, terminal: &str) -> TurnLimit {
+        let held = self.held();
+        let one = held.get(&OfTalk::new(Whose::Panel, terminal));
+        let panel = one.and_then(|one| one.panel.as_ref());
+        panel.map_or(TurnLimit::Follows, |panel| panel.talk.limit())
     }
 
     /// Holds what was read of a conversation that no agent runs, for whoever shows it or goes on with it.
@@ -221,11 +237,23 @@ impl HeldTalks {
     }
 }
 
+/// As Claude Code calls it.
+const PLAN: &str = "plan";
+type StateOfFile = Arc<dyn Fn(&PanelTalk) -> Option<FileState> + Send + Sync>;
+
 /// Hears the agent of a panel, whichever terminal it gets.
 pub(crate) struct OfPanel {
     pub(crate) talks: Arc<HeldTalks>,
     pub(crate) ends: Ends,
     pub(crate) talk: Arc<PanelTalk>,
+    pub(crate) state_of_file: StateOfFile,
+}
+
+impl OfPanel {
+    /// The agent has gone, so what its file says later is not from here.
+    fn leaves_its_file(&self) {
+        self.talk.is_as_its_file((self.state_of_file)(&self.talk));
+    }
 }
 
 impl HearsTalk for OfPanel {
@@ -248,6 +276,13 @@ impl HearsTalk for OfPanel {
             match &one.said {
                 Said::GoesOnAs { session } => self.talk.goes_on_as(terminal, session.as_ref()),
                 Said::Rests { .. } => self.talk.rests(),
+                Said::Person {
+                    text: Some(text), ..
+                } => self.talk.says(terminal, text),
+                Said::RunsWith {
+                    mode: Some(mode), ..
+                } => self.talk.runs_in(terminal, mode == PLAN),
+                Said::Gone if self.talk.is_in(terminal) => self.leaves_its_file(),
                 _ => {}
             }
         }
@@ -270,6 +305,7 @@ impl HearsTalk for OfPanel {
     fn forgotten(&self, terminal: &str) {
         let of = OfTalk::new(Whose::Panel, terminal);
         if self.talk.is_in(terminal) {
+            self.leaves_its_file();
             self.talks.let_go(&of);
         } else {
             self.talks.forget(|one| *one == of);
@@ -294,6 +330,7 @@ mod tests {
         OfPanel {
             talks: Arc::clone(talks),
             ends: Arc::new(ends),
+            state_of_file: Arc::new(|_| None),
             talk: Arc::new(PanelTalk::new(
                 "/vault".into(),
                 RunKind::InTheFolder,

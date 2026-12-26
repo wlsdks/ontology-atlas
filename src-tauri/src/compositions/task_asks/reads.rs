@@ -5,7 +5,7 @@ use std::{fs, io};
 use started_work::StartedWork;
 
 use super::panel_run::OfTheApp;
-use super::panels::{LinesFor, Panels, RunKind};
+use super::panels::{LinesFor, PanelTalk, Panels, RunKind};
 use super::talks::HeldTalks;
 
 /// What this domain's operations read.
@@ -30,6 +30,11 @@ impl Reads {
             app: Arc::new(app),
             brings_back: Arc::default(),
         }
+    }
+
+    pub(crate) fn remembers(&self, talk: &Arc<PanelTalk>) -> Arc<PanelTalk> {
+        self.panels
+            .remember(talk, |terminal| self.talks.holds(terminal))
     }
 
     /// Ends every conversation a panel holds for the fix, whose lines go with it. `Err` where one may go on.

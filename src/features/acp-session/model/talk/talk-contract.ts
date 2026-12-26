@@ -28,6 +28,8 @@ export type OpenRefusal = Acts['talk_open']['code'];
 
 /** Claude Code cannot go on with the conversation, so only a new one helps. */
 export const CANNOT_GO_ON = 'talk-open-cannot-go-on' satisfies OpenRefusal;
+/** Another terminal has it open at this moment, which only the person can want. */
+export const RUNS_ELSEWHERE = 'talk-open-runs-elsewhere' satisfies OpenRefusal;
 
 export type TalkOpened =
   | { kind: 'opened'; terminal: string; fixCommands: FixCommands | null }
@@ -64,8 +66,8 @@ export interface TalkWire {
   end: (terminal: string) => Promise<void>;
   /** Those of the folder's panels, also of before Atlas was closed. It starts nothing. */
   list: (of: TalksOf) => Promise<TalksHere>;
-  /** Under which `read` tells the conversation, whether or not its agent runs. */
-  show: (of: TalksOf, id: string) => Promise<{ terminal: string } | 'lost'>;
+  /** Under which `read` tells the conversation, whether or not its agent runs, and what a turn that runs may do. */
+  show: (of: TalksOf, panel: TalkPanel, id: string) => Promise<{ terminal: string; limit: TurnLimit } | 'lost'>;
   /** The lines before `line`. */
   before: (terminal: string, line: string) => Promise<EarlierLines | 'lost'>;
 }
