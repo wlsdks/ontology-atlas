@@ -1,0 +1,67 @@
+{
+  "name": "모루",
+  "label": "대화",
+  "runs": "모루는 이 컴퓨터에 설치된 Claude Code로 실행돼요. 읽은 내용은 내 Claude Code가 연결된 서비스로 전송되고, Atlas의 기록에는 남지 않아요.",
+  "hide": "숨기기",
+  "openTalk": "대화 열기",
+  "firstHide": "모루는 여기 있어요. 누르면 대화가 다시 열려요.",
+  "resting": "모루, 쉬는 중",
+  "doing": {
+    "any": "모루가 작업 중이에요",
+    "reading": "{name} 읽는 중",
+    "changing": "{name} 고치는 중",
+    "quiet": "{minutes}분째 새 단계가 없어요",
+    "quietShort": "{minutes}분째"
+  },
+  "mark": {
+    "needsYou": "모루가 답을 기다려요",
+    "answer": "모루의 답이 왔어요{count, plural, =0 {} other {. 개념 #개가 바뀌었어요}}",
+    "stopped": "중지했어요",
+    "failed": "멈췄어요. {why}",
+    "notWhole": "답이 끝까지 오지 않았어요"
+  },
+  "why": {
+    "refused": "거절된 요청에서 끝났어요",
+    "limit": "사용 한도에 도달했어요",
+    "signIn": "로그인을 확인하지 못했어요",
+    "key": "키를 쓸 수 없었어요",
+    "network": "인터넷에 연결하지 못했어요",
+    "timeout": "제때 답이 오지 않았어요",
+    "launch": "에이전트를 시작하지 못했어요",
+    "exited": "답하는 도중에 에이전트가 꺼졌어요",
+    "other": "이유는 대화에 있어요"
+  },
+  "answeredThere": "이미 답한 요청이에요.",
+  "menu": {
+    "label": "모루",
+    "size": {
+      "label": "크기",
+      "small": "작게",
+      "medium": "보통",
+      "large": "크게"
+    },
+    "moveHim": "자리 옮기기",
+    "firstPlace": "처음 자리로",
+    "restMoves": "쉴 때 움직이기",
+    "off": "모루를 화면에서 빼기",
+    "moving": "화살표 키로 옮기고 Shift를 함께 누르면 더 멀리 가요. Enter를 누르면 내려놓고, Esc를 누르면 원래 자리로 돌아가요."
+  },
+  "off": {
+    "said": "모루를 화면에서 뺐어요. 도구 모음에 있는 얼굴을 누르면 대화가 열려요.",
+    "back": "모루 다시 꺼내기"
+  },
+  "ask": {
+    "where": "{folder} 폴더에서 실행. 폴더 밖에도 닿을 수 있어요",
+    "whereUnsaid": "어느 폴더에서 실행하는지 밝히지 않았어요. 이 폴더 밖에도 닿을 수 있어요",
+    "whole": "패널에서 전체 보기",
+    "putAway": "이 카드 치우기",
+    "wants": {
+      "edit": "<file></file>에 쓰려고 해요",
+      "delete": "<file></file> 파일을 지우려고 해요",
+      "read": "<file></file> 파일을 읽으려고 해요",
+      "files": "파일 {count}개를 바꾸려고 해요",
+      "execute": "명령을 실행하려고 해요"
+    },
+    "reading": "명령을 읽고 있어요"
+  }
+}

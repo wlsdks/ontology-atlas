@@ -52,6 +52,7 @@ import { libraryCompileBlockedReason, libraryTransferSentence } from "../../lib/
 import type { useLibraryAgent } from "../../lib/agent/use-library-agent";
 import type { useAnswerRefresh } from "../../lib/questions/use-answer-refresh";
 import { libraryAutoDecision } from "../../lib/turns/library-auto-decision";
+import { writesOutsideTheWiki, type NamedWrite } from "../../lib/turns/wiki-write";
 import { readLiveLibraryFolder } from "../../lib/turns/library-folder-mirror";
 import { writingDoor } from "../../lib/turns/writing-door";
 import { findingKey } from "../check-report/check-report-outline";
@@ -138,6 +139,7 @@ export function useLibraryTurns({
   const activeCheckTurnRef = useRef(false);
   const activeOutlivingTurnRef = useRef(false);
   const turnReadOnly = useCallback(() => activeCheckTurnRef.current, []);
+  const turnAsksEachWrite = useCallback(() => activeReadOnlyTurnRef.current || captureAnswerRefresh() !== null, [captureAnswerRefresh]);
   const turnOutlivesScreen = useCallback(() => activeOutlivingTurnRef.current, []);
   // A check can finish after the Library is gone, or while a navigation is leaving it; opening its
   // report then would mark it read unseen and put its card away before the next screen arrives.
@@ -369,12 +371,16 @@ export function useLibraryTurns({
       if (!nativeVaultRootPath) return null;
       // A turn that only answers was asked for no edit, and a saved answer is always reviewed apart.
       // Atlas's own write tools come without the kind `edit`.
-      if (activeReadOnlyTurnRef.current || captureAnswerRefresh()) {
+      if (turnAsksEachWrite()) {
         return request.toolKind === 'edit' || request.reviewKind === 'ontology-write' ? { ask: true as const } : null;
       }
       return libraryAutoDecision(request, nativeVaultRootPath, readLiveLibraryFolder);
     },
-    [captureAnswerRefresh, nativeVaultRootPath],
+    [nativeVaultRootPath, turnAsksEachWrite],
+  );
+  const isOutsidePlace = useCallback(
+    (request: NamedWrite) => nativeVaultRootPath !== null && writesOutsideTheWiki(request, nativeVaultRootPath),
+    [nativeVaultRootPath],
   );
 
   const pageBodyRef = useRef<HTMLDivElement | null>(null);
@@ -593,7 +599,7 @@ export function useLibraryTurns({
   );
 
   return {
-    writeMode, pendingAskRef, retryAskRef, activeReadOnlyTurnRef, turnReadOnly, turnOutlivesScreen, checkRun,
+    writeMode, pendingAskRef, retryAskRef, activeReadOnlyTurnRef, turnReadOnly, turnAsksEachWrite, isOutsidePlace, turnOutlivesScreen, checkRun,
     checkFolder: workVaultScope, lastAnswer,
     deskReport, deskWorkRequest, setDeskWorkRequest, deskWorkActivity,
     reportEpochRef, invalidateDeskReport,

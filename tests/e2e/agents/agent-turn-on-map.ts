@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
+import { fakeOperations } from '../fake-operations';
 import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
@@ -79,9 +80,12 @@ export async function openAgentTurnMap(page: Page, { files, locale, width, heigh
       return invoke(command, args);
     };
   }, { byPath: conceptByPath(files), refused: undoRefused, original: files });
+  await fakeOperations(page, {
+    work_status_command_line: ({ command }) => ({ line: { words: [command], full: command, description: null, scriptLines: null, kind: null }, push: null, whole: true }),
+  });
   await openFolderFromFirstRun(page, locale);
   await page.goto(`/${locale}/?guides=off&e2e=1`);
-  await page.getByTestId('topology-vault-agent-toggle').click();
+  await page.getByTestId('moru').click();
   const panel = page.getByTestId('acp-chat-panel');
   await expect(panel).toHaveAttribute('data-acp-status', 'ready');
   await expect.poll(() => page.evaluate(() => {

@@ -1,0 +1,67 @@
+{
+  "name": "Moru",
+  "label": "Talk",
+  "runs": "Moru runs on the Claude Code installed on this computer. What it reads goes to the provider your Claude Code uses; Atlas's log does not cover it.",
+  "hide": "Hide",
+  "openTalk": "Open the talk",
+  "firstHide": "Moru stays here. Click him to open the talk again.",
+  "resting": "Moru, at rest",
+  "doing": {
+    "any": "Moru is working",
+    "reading": "Reading {name}",
+    "changing": "Changing {name}",
+    "quiet": "No new step for {minutes, plural, one {# minute} other {# minutes}}",
+    "quietShort": "{minutes, plural, one {# min} other {# min}}"
+  },
+  "mark": {
+    "needsYou": "Moru needs your answer",
+    "answer": "Moru has an answer{count, plural, =0 {} one {. # concept changed} other {. # concepts changed}}",
+    "stopped": "You stopped it",
+    "failed": "Stopped. {why}",
+    "notWhole": "The answer did not come whole"
+  },
+  "why": {
+    "refused": "The agent ended on a request that was denied",
+    "limit": "The usage limit was reached",
+    "signIn": "The sign-in no longer works",
+    "key": "The key did not work",
+    "network": "There is no connection",
+    "timeout": "No answer came in time",
+    "launch": "The agent did not start",
+    "exited": "The agent quit while answering",
+    "other": "The conversation has the reason"
+  },
+  "answeredThere": "This was already answered.",
+  "menu": {
+    "label": "Moru",
+    "size": {
+      "label": "Size",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    },
+    "moveHim": "Move him",
+    "firstPlace": "Back to his first place",
+    "restMoves": "Move while at rest",
+    "off": "Take Moru off the screen",
+    "moving": "Arrow keys move him, Shift moves him farther. Enter puts him down, Escape takes him back."
+  },
+  "off": {
+    "said": "Moru is off the screen. His face in the toolbar opens the talk.",
+    "back": "Bring Moru back"
+  },
+  "ask": {
+    "where": "Runs in the {folder} folder. It can reach outside it.",
+    "whereUnsaid": "The agent did not say which folder this runs in. It can reach outside this one.",
+    "whole": "See all of it in the panel",
+    "putAway": "Put this card away",
+    "wants": {
+      "edit": "Wants to write to <file></file>",
+      "delete": "Wants to delete <file></file>",
+      "read": "Wants to read <file></file>",
+      "files": "Wants to change {count, plural, one {# file} other {# files}}",
+      "execute": "Wants to run a command"
+    },
+    "reading": "Reading the command"
+  }
+}

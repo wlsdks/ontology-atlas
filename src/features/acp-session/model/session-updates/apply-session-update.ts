@@ -1,31 +1,23 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import type { UsageReport } from '@/entities/agent-usage';
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
-import type { AcpPermissionRequest } from '../permissions/permission-request';
 import { applyCurrentMode, modeToldBy, type AcpSessionChoices } from '../session-choices/acp-session-choices';
 import { nextEventId, type AcpEvent } from '../conversation/acp-events';
 import { readReportedPlan, type ReportedPlan } from '../investigation/reported-plan';
 import { readSlashCommands, type AcpSlashCommand } from '../session-choices/slash-commands';
 import type { ActiveTurn } from '../turns/acp-turn';
-import type { AllowedCalls } from '../turns/allowed-calls';
-import { endedReceipt, terminalMatchesWriter } from '../work-receipts/work-receipt';
+import { settleCall, TERMINAL_TOOL_STATES, type SettledCallTargets } from '../turns/settled-call';
+import { terminalMatchesWriter } from '../work-receipts/work-receipt';
 import { isToldUpdate, type SessionReplay } from './session-replay';
 import { toolRowOf, withToolUpdate } from './tool-row';
 import { readUsageUpdate } from './usage-update';
 
-const TERMINAL_TOOL_STATES = new Set(['completed', 'failed', 'cancelled']);
-
-export interface SessionUpdateTargets {
+export interface SessionUpdateTargets extends SettledCallTargets {
   sessionIdRef: RefObject<string | null>;
   /** The history of a loaded conversation, until its first turn here begins. */
   replayRef: RefObject<SessionReplay | null>;
   activeTurnRef: RefObject<ActiveTurn | null>;
-  onToolSettledRef: RefObject<((toolCallId: string, status: string) => void) | undefined>;
-  approvedOntologyWriteRef: RefObject<AcpPermissionRequest | null>;
-  approvedReceiptsRef: RefObject<Map<string, { toolCallId: string | null; receipt: AcpWorkReceipt }>>;
-  allowedCallsRef: RefObject<AllowedCalls>;
   setLastTurnUpdateAt: (at: number | null) => void;
   setReportedPlan: Dispatch<SetStateAction<ReportedPlan | null>>;
   setSlashCommands: Dispatch<SetStateAction<AcpSlashCommand[]>>;
@@ -37,8 +29,6 @@ export interface SessionUpdateTargets {
   /** A chunk of streamed text, which is drawn together with those that follow it. */
   pushText: (event: AcpEvent) => void;
   updateEvents: (update: (previous: AcpEvent[]) => AcpEvent[]) => void;
-  emitWorkReceipt: (receipt: AcpWorkReceipt) => void;
-  setApprovedOntologyWriteTracked: (request: AcpPermissionRequest | null) => void;
   reportUsage: (report: UsageReport) => void;
 }
 
@@ -53,8 +43,6 @@ export function applySessionUpdate(
     replayRef,
     activeTurnRef,
     onToolSettledRef,
-    approvedOntologyWriteRef,
-    approvedReceiptsRef,
     allowedCallsRef,
     setLastTurnUpdateAt,
     setReportedPlan,
@@ -65,8 +53,6 @@ export function applySessionUpdate(
     push,
     pushText,
     updateEvents,
-    emitWorkReceipt,
-    setApprovedOntologyWriteTracked,
     reportUsage,
   } = targets;
   if (!updateContext.sessionId) return;
@@ -146,27 +132,6 @@ export function applySessionUpdate(
       previous.map((event) => (event.kind === 'tool' && event.id === id ? withToolUpdate(event, shownUpdate, evidence) : event)),
     );
     if (!nextStatus || !TERMINAL_TOOL_STATES.has(nextStatus)) return;
-    onToolSettledRef.current?.(id, nextStatus);
-    allowedCallsRef.current.delete(id);
-    const approvedReceipt = [...approvedReceiptsRef.current.values()]
-      .find((entry) => entry.toolCallId === id) ?? null;
-    const trackedWrite = approvedOntologyWriteRef.current?.toolCallId === id;
-    if (approvedReceipt || trackedWrite) {
-      const receiptMatches = approvedReceipt?.toolCallId === id;
-      const originMatches = !approvedReceipt?.receipt.origin
-        || approvedReceipt.receipt.origin.sessionId === updateContext.sessionId;
-      const writerMatches = !approvedReceipt?.receipt.writerCorrelation
-        || terminalMatchesWriter(update, approvedReceipt.receipt);
-      if (approvedReceipt && receiptMatches && originMatches && writerMatches) {
-        const isFailed = nextStatus === 'failed' && !cutOff;
-        emitWorkReceipt(endedReceipt(approvedReceipt.receipt, nextStatus === 'completed' ? 'completed' : isFailed ? 'failed' : 'cancelled'));
-        approvedReceiptsRef.current.delete(approvedReceipt.receipt.id);
-      }
-      // Legacy receipts have no explicit origin or correlation; the same live session and tool id still
-      // close the UI state, but stay unverified.
-      if (trackedWrite && (!approvedReceipt || (receiptMatches && originMatches && writerMatches))) {
-        setApprovedOntologyWriteTracked(null);
-      }
-    }
+    settleCall({ id, status: nextStatus, isCutOff: cutOff, sessionId: updateContext.sessionId, isOfWriter: (receipt) => terminalMatchesWriter(update, receipt) }, targets);
   }
 }

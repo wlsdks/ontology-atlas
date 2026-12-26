@@ -6,6 +6,7 @@ import { copyCanvasAtCssSize, isMapLayoutMorphArmed, publishMapLayoutSnapshot } 
 import type { HexPlacementRecord } from "@/shared/lib/open-vault/view-layout/hex-layout-wire";
 import type { OntologyMapEdge, OntologyMapNode } from "./OntologyMap";
 import type { Rect } from "../interaction/free-area";
+import { onMapRoomMoves } from "../interaction/room-moves";
 import {
   DEFAULT_MAP_NAVIGATION_SPEED,
   type MapNavigationSpeed,
@@ -680,7 +681,9 @@ export function OntologyHexBoardMap({
     readWhenSettledRef.current = readWhenSettled;
     const mo = new MutationObserver(readWhenSettled);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-topology-index"] });
+    const stopHearingRoom = onMapRoomMoves(readWhenSettled);
     return () => {
+      stopHearingRoom();
       ro.disconnect();
       footerObserver.disconnect();
       mo.disconnect();

@@ -6,7 +6,7 @@ import type { FailedBy, KeptDetail, LineBody, TalkView } from '@/shared/contract
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../../messages/en.json';
-import { changed, did, lineOf, momentAt, ran, saidOf, START, talkOf, turnOf } from '../../../model/talk/talk.fixture';
+import { changed, did, lineOf, momentAt, ran, saidOf, START, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { createTalkGroups } from '../../../model/talk/talk-rows';
 import { TalkGroupRows, useTalkMarkdown } from './TalkGroupRows';
 import { TalkSeat } from './TalkSeat';

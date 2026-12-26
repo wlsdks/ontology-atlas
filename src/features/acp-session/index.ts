@@ -5,14 +5,18 @@ export { projectRootForVault, vaultMcpServers, vaultSelfReadSlot, VAULT_MCP_SERV
 export { connectorAcpServers } from "./model/runtime-wiring/connector-servers";
 export { vaultChatSuggestions, type ChatSuggestionSourceState } from "./model/chat-suggestions/vault-chat-suggestions";
 export type { ChatSuggestion } from "./model/chat-suggestions/chat-suggestions";
-export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, subjectSuggestions } from "./model/chat-suggestions/chat-suggestions";
+export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, subjectSuggestions } from "./model/chat-suggestions/chat-suggestions";
 export { useAcpSession, type UseSession } from "./model/use-acp-session";
+export { useTalkSession } from './model/talk/use-talk-session';
+export { pageTalkWire } from './model/talk/page-talk-wire';
+export type { TalkWire } from './model/talk/talk-contract';
+export type { SessionTalk } from './model/talk/session-talk';
 export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
 export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/quiet-turn/run-quiet-turn";
 export { canTakeQuietTurn } from "./model/quiet-turn/quiet-session";
 export type { InvestigationSendGuard } from './model/investigation/guard';
 export type { AcpEvent, PendingPermission, StaysFor } from "./model/use-acp-session";
-export { lastTurnEndedEarly } from "./model/turns/ended-early";
+export { howLastTurnEnded, lastTurnEndedEarly } from "./model/turns/ended-early";
 export { isWorkRow } from "./model/conversation/acp-events";
 export type { AcpRefusalReason } from "./model/conversation/acp-events";
 export type { AcpTurnStart, AcpTurnCompletion, AcpAutoDecision } from "./model/use-acp-session";
@@ -22,7 +26,7 @@ export { ANALYSIS_FINDINGS_INSTRUCTION, analysisGraphFromInsight, requestsAnalys
 export type { AnalysisCaptureContext, AnalysisSaveState } from './model/analysis-capture/analysis-capture';
 export { useAnalysisCapture } from './model/analysis-capture/use-analysis-capture';
 export { TURN_SILENCE_LIMIT_MS, turnLiveness } from "./model/turn-liveness";
-export { asksForSignIn, readAcpTrouble } from "./model/trouble/acp-trouble";
+export { asksForSignIn, openRefusalOf, readAcpTrouble } from "./model/trouble/acp-trouble";
 export { failedRequest } from "./model/trouble/failed-request";
 export type { FailedRequest } from "./model/trouble/failed-request";
 export { matchSlashCommands, slashQuery } from "./model/session-choices/slash-commands";
@@ -57,9 +61,8 @@ export {
   runningAnswerOf,
   runningResponder,
 } from "./model/permissions/running-answer";
-export { lastBreakOf, proposedLines } from "./model/permissions/proposed-lines";
 export { proposedEditOf, type ProposedChange, type ProposedEdit } from "./model/permissions/proposed-change";
-export { commandShownOf, otherArgumentsOf, spelledOut, spelledOutInProse, titleIsCommand, type ShownPart } from "./model/permissions/command-shown";
+export { commandShownOf, otherArgumentsOf, spelledOut, spelledOutInProse, titleIsCommand, undrawnArgumentsOf, type ShownArgument, type ShownPart } from "./model/permissions/command-shown";
 export { atlasToolMode } from "./model/permissions/atlas-tool-policy";
 export { organizationPathOf, problemAdvice } from "./model/permissions/organization-write-judge";
 export { foldedSegment, PATH_SEPARATOR, segmentsBelow } from "./model/permissions/path-below";

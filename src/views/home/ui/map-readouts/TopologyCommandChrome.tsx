@@ -9,8 +9,9 @@ import { AgentActivityChip } from "@/features/agent-activity";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { buildConstellationAgentPrompt, useSavedConstellations } from "@/features/saved-constellations";
 import { SwitcherHeaderFactContext } from "@/features/vault-switch";
-import { seatConversation } from "@/features/workarounds-fix";
+import { isFixConversation, seatConversation } from "@/features/workarounds-fix";
 import { Link } from '@/shared/ui/routing/link';
+import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { writeMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { armMapLayoutMorph } from "@/shared/lib/map-canvas/map-layout-morph-store";
 import { VAULT_AGENT_PANEL_ID } from "@/shared/config/agent/agent-panel";
@@ -27,10 +28,11 @@ import { AppSettingsMenu } from "@/widgets/app-settings-menu";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { SearchHint } from "@/widgets/search-hint";
 import { ChevronDown, FolderOpen, History as HistoryIcon, MessageCircle } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { lazy, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { canCopyTopologyPathPacket } from "../../lib/map-canvas/topology-path-chip-state";
 import { useMapToolbarTopReserve } from "../../model/map-canvas/use-map-toolbar-top-reserve";
+import type { useMoruOnMap } from "../../model/moru/use-moru-on-map";
 import type { useTopologyAgentActivity } from "../../model/agent/use-topology-agent-activity";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
@@ -57,6 +59,8 @@ import { TopologyTrailChip, type TrailOpener } from "./TopologyTrailChip";
 import { TopologyWorkaroundsChip, useKeptWorkaroundsChip } from "./TopologyWorkaroundsChip";
 import { SET_CHIP_FOLD_CLASS, useToolbarFold } from "./use-toolbar-fold";
 import type { WorkaroundsLensWiring } from "../../model/workarounds/use-workarounds-lens";
+
+const MoruTile = lazy(() => import("./MoruWhileOff").then((module) => ({ default: module.MoruTile })));
 
 /** The View menu lists this many saved concept sets; the rest wait behind Manage. */
 const VIEW_MENU_RECENT_SETS = 2;
@@ -90,6 +94,7 @@ interface TopologyCommandChromeProps {
   restoreKnown: boolean;
   requestVaultOpen: () => void;
   topologyAgentActivity: Pick<ReturnType<typeof useTopologyAgentActivity>, "acpLiveWork" | "workingConversation">;
+  moru: Pick<ReturnType<typeof useMoruOnMap>, "isHere" | "isOff" | "ownTalk" | "talk" | "press" | "wasTakenOff">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm" | "indexPanelCollapsedStored" | "handleChangeIndexDefaultCollapsed">;
   topologySceneControls: Pick<
@@ -152,7 +157,7 @@ export function TopologyCommandChrome({
   handleFootprintLens, handleFootprintBrush, agentDockTouchedRef, noFolderSettled, restoreKnown, requestVaultOpen,
   topologyPreferences, topologyInspectorState, topologyAuthoring, topologyCanvasFocus,
   topologyVaultReadModel, topologyGraphProjection, topologyAgentOrchestration, topologySceneControls,
-  topologyRouteControls, topologyNavigationActions, topologyAgentActivity,
+  topologyRouteControls, topologyNavigationActions, topologyAgentActivity, moru,
   topologyCreateIntent, topologyIndexPresentation, topologyExplorationLenses, workaroundsLens
 }: TopologyCommandChromeProps) {
   const { topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive } = topologyCreateIntent;
@@ -574,7 +579,11 @@ export function TopologyCommandChrome({
                   <AgentActivityChip
                     className="pointer-events-auto"
                     groupLabel={t('controls.activityGroupAriaLabel')}
-                    conversation={(form) => (
+                    // Moru tells of the map's own talk alone; a fix at work and an agent outside are the chip's.
+                    toldElsewhere={moru.isHere && !isFixConversation(keptAtWork) ? moru.ownTalk : null}
+                    conversation={moru.isHere ? undefined : moru.isOff ? () => (
+                      <SilentSuspense><MoruTile facts={moru.talk.facts} isTalkOpen={agentDockOpen} takesFocus={moru.wasTakenOff} onPress={moru.press} /></SilentSuspense>
+                    ) : (form) => (
                       <ChromeSegment
                         // The press closes what it opened.
                         onClick={() => {

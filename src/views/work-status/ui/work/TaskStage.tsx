@@ -6,7 +6,7 @@ import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { LeftBehind, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
 import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
-import { TerminalPane, type OpenTerminal } from '@/widgets/terminal';
+import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 
 import { agentTerminalOf, hasEnded, isLeftOut, isOpen, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { WholePath } from '../ask/FolderPath';

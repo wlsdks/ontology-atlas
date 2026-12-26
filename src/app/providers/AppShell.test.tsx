@@ -19,6 +19,7 @@ const shellMocks = vi.hoisted(() => ({
     partialTotal: 0,
     restoreAttempted: true,
     isReloadingSameVault: false,
+    pickedProjects: null,
   },
   arriving: null as object | null,
   folder: null as string | null,

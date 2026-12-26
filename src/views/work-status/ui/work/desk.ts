@@ -3,7 +3,7 @@ import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { followRunning, holdRunning } from '@/shared/lib/navigation/running-things';
 import { startedWorkLink } from '@/shared/lib/started-work/tauri-started-work-link';
 import { endTerminal, terminalLink, terminalRunsProgram } from '@/shared/lib/terminal-host/tauri-terminal-link';
-import { openTerminal, type OpenTerminal } from '@/widgets/terminal';
+import { openTerminal, type OpenTerminal } from '@/features/terminal';
 
 import { createWorkDesk, endsWithAtlas } from '../../model/work/work-desk';
 

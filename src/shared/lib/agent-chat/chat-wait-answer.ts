@@ -5,6 +5,8 @@
  * or a turn that would end if answered away from its screen, so it is answered only in its conversation.
  */
 export type ChatWaitAnswer =
-  | { kind: 'command'; command: string; cwd: string | null }
-  | { kind: 'outsideAccess'; path: string }
-  | { kind: 'openThere' };
+  | AnsweredInPlace
+  /** `becomes`: what may be answered in place once a review still being read lets it. */
+  | { kind: 'openThere'; becomes?: AnsweredInPlace };
+
+type AnsweredInPlace = { kind: 'command'; command: string; cwd: string | null } | { kind: 'outsideAccess'; path: string };

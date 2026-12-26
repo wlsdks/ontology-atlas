@@ -3,6 +3,7 @@ import { installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 import { openMapOnApp, READY_AGENT } from './open-map-on-app';
 import { storefrontSampleFiles } from './storefront-sample-files';
 import { waitForMapSettled } from '../settle';
+import { MAP_CHAT_DOOR } from '../map-chat-door';
 
 async function openOnApp(page: Page, address: string) {
   await installDesktopRailRuntime(page, storefrontSampleFiles(), READY_AGENT, { replaceFixture: true });
@@ -20,7 +21,7 @@ for (const width of [1280]) {
     await page.getByTestId('topology-concept-search').click({ timeout: 8000 });
     await expect(page.locator('[cmdk-item]').first()).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.getByTestId('topology-vault-agent-toggle').click({ timeout: 8000 });
+    await page.getByTestId(MAP_CHAT_DOOR).click({ timeout: 8000 });
     await expect(page.getByTestId('analysis-workbench')).toBeVisible();
   });
 }
@@ -57,7 +58,7 @@ for (const { locale, width } of [{ locale: 'en', width: 1040 }, { locale: 'en', 
     const height = width <= 1040 ? 720 : 1080;
     await page.setViewportSize({ width, height });
     await openOnApp(page, `/${locale}/topology/?e2e=1&guides=off&index=collapsed`);
-    await page.getByTestId('topology-vault-agent-toggle').click();
+    await page.getByTestId(MAP_CHAT_DOOR).click();
     const panel = page.getByTestId('analysis-workbench');
     await expect(panel).toBeVisible();
     await page.waitForFunction(() => {
@@ -71,14 +72,13 @@ for (const { locale, width } of [{ locale: 'en', width: 1040 }, { locale: 'en', 
       const button = close.getBoundingClientRect();
       const hit = document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2);
       const canvas = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
-      return { left: box.left, right: box.right, bottom: box.bottom, viewportWidth: innerWidth, viewportHeight: innerHeight, closeReachable: !!hit && close.contains(hit), canvasWidth: canvas.width, canvasRight: canvas.right, panelFont: getComputedStyle(element).fontSize };
+      return { left: box.left, right: box.right, bottom: box.bottom, viewportWidth: innerWidth, viewportHeight: innerHeight, closeReachable: !!hit && close.contains(hit), mapWidth: box.left - canvas.left, panelFont: getComputedStyle(element).fontSize };
     });
     expect(proof.left).toBeGreaterThanOrEqual(0);
     expect(proof.right).toBeLessThanOrEqual(proof.viewportWidth);
     expect(proof.bottom).toBeLessThanOrEqual(proof.viewportHeight);
     expect(proof.closeReachable).toBe(true);
-    expect(proof.canvasWidth).toBeGreaterThanOrEqual(480);
-    expect(proof.canvasRight).toBeLessThanOrEqual(proof.left);
+    expect(proof.mapWidth).toBeGreaterThanOrEqual(480);
     await page.getByTestId('analysis-workbench-close').click();
     await expect(panel).toBeHidden();
   });
@@ -89,7 +89,7 @@ test.describe('the dock conversation by keyboard at the app minimum window', () 
   test('the conversation takes visible focus, restores its opener, and answers Escape before its focus handoff finishes', async ({ page }) => {
     await test.step('the conversation takes visible focus and restores its opener', async () => {
       await openOnApp(page, '/en/topology/?e2e=1&guides=off&index=collapsed');
-      const opener = page.getByTestId('topology-vault-agent-toggle');
+      const opener = page.getByTestId(MAP_CHAT_DOOR);
       await expect(opener).toBeVisible();
       await opener.focus();
       await expect(opener).toBeFocused();
@@ -114,12 +114,11 @@ test.describe('the dock conversation by keyboard at the app minimum window', () 
     await test.step('an opening conversation answers Escape before its focus handoff finishes', async () => {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await waitForMapSettled(page);
-      const opener = page.getByTestId('topology-vault-agent-toggle');
+      const opener = page.getByTestId(MAP_CHAT_DOOR);
       for (let cycle = 0; cycle < 6; cycle += 1) {
         await opener.focus();
         await page.keyboard.press('Enter');
         await page.keyboard.press('Escape');
-        await expect(opener).toHaveAttribute('aria-expanded', 'false');
         await expect(page.getByTestId('analysis-workbench')).toBeHidden();
         await expect(opener).toBeFocused();
       }

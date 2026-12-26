@@ -148,7 +148,7 @@ fn what_the_person_wrote_is_held_back_in_every_mode_and_the_rest_is_told_after_i
 fn a_limit_of_the_talk_holds_from_the_next_call_on_and_goes_again() {
     let talk = Talk::opened(|_| {});
     let holds = |limit: &str| {
-        let input = json!({ "terminal": talk.told["terminal"], "limitOfTalk": limit });
+        let input = json!({ "terminal": talk.told["terminal"], "limitOfTalk": limit, "keepsAsking": false });
         assert_eq!(
             one(&act(&talk.desk.acts(), "talk_hold", &input).unwrap()),
             "done"
@@ -439,7 +439,7 @@ fn a_talk_that_asks_for_each_write_asks_alike_from_the_start_and_from_the_middle
     });
     let from_the_middle = Talk::opened(|_| {});
     let hold = |talk: &Talk, limit: &str| {
-        let input = json!({ "terminal": talk.told["terminal"], "limitOfTalk": limit });
+        let input = json!({ "terminal": talk.told["terminal"], "limitOfTalk": limit, "keepsAsking": false });
         act(&talk.desk.acts(), "talk_hold", &input).unwrap();
     };
     hold(&from_the_middle, "asks-each-write");
@@ -762,7 +762,7 @@ fn a_fix_writes_in_its_own_folder_without_a_question_and_nowhere_else() {
         assert_eq!(writes(own.join(asks), "default"), None, "{asks}");
     }
     assert_eq!(talk.judged(runs("pnpm test")), None, "its sandbox holds it");
-    let holds = json!({ "terminal": talk.told["terminal"], "limitOfTalk": "asks-each-write" });
+    let holds = json!({ "terminal": talk.told["terminal"], "limitOfTalk": "asks-each-write", "keepsAsking": false });
     act(&talk.desk.acts(), "talk_hold", &holds).unwrap();
     assert_eq!(writes(own.join("src/a.ts"), "default"), Some("ask"));
 }

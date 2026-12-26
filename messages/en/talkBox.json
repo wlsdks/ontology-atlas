@@ -19,6 +19,7 @@
     "menu-stands": "Not sent, because a menu opened in the terminal.",
     "line-not-found": "Not sent, because Atlas could not read the terminal screen.",
     "not-there": "Not sent, because the whole message was not seen in the terminal.",
-    "gone": "Not sent, because Claude Code ended or was paused."
+    "gone": "Not sent, because Claude Code ended or was paused.",
+    "nothing-holds": "Not sent, because Claude Code tells Atlas nothing here and Atlas could not hold it to what this message allows. Hooks may be off in its settings."
   }
 }

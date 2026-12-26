@@ -35,7 +35,7 @@ export function useHeldRequest({
   status: SessionState['status'];
   connectStopped: boolean;
   setBox: (next: (box: MessageBox) => MessageBox) => void;
-  sendAsPerson: (text: string, take: () => boolean, giveBack: () => void) => Promise<boolean>;
+  sendAsPerson: (text: string, take: () => boolean, giveBack: (to?: 'box') => void) => Promise<boolean>;
   setNextStepsDismissed: (dismissed: boolean) => void;
   onTypedRequestChange?: (held: HeldRequest | null, takeBack?: () => void) => void;
   onTypedRequestSettled?: () => void;
@@ -46,6 +46,8 @@ export function useHeldRequest({
   const kept = onTypedRequestSettled !== undefined;
   const [heldRequest, setHeldRequest] = useState<HeldRequest | null>(null);
   const [goingRequest, setGoing] = useState<HeldRequest | null>(null);
+  /** What was sent last did not go, and stands in the box again. */
+  const [isBackInBox, setIsBackInBox] = useState(false);
   const goingRef = useRef<HeldRequest | null>(null);
   const setGoingRequest = useCallback((next: HeldRequest | null) => {
     goingRef.current = next;
@@ -80,13 +82,18 @@ export function useHeldRequest({
     let isTaken = false;
     let isReported = isHeld;
     setNextStepsDismissed(false);
+    setIsBackInBox(false);
     const sent = sendAsPerson(going.text, () => {
       if (goingRef.current !== going) return false;
       isTaken = true;
       if (isReported) onTypedRequestSettled?.();
       setGoingRequest(null);
       return true;
-    }, () => setHeldRequest(going));
+    }, (to) => {
+      if (to !== 'box') return setHeldRequest(going);
+      setIsBackInBox(true);
+      returnHeldToComposer(going);
+    });
     if (isHeld) setHeldRequest(null);
     if (isTaken) return;
     isReported = true;
@@ -96,7 +103,7 @@ export function useHeldRequest({
       setGoingRequest(null);
       setHeldRequest(going);
     });
-  }, [onTypedRequestSettled, runtimeId, sendAsPerson, setGoingRequest, setNextStepsDismissed, vaultRoot]);
+  }, [onTypedRequestSettled, returnHeldToComposer, runtimeId, sendAsPerson, setGoingRequest, setNextStepsDismissed, vaultRoot]);
   const sendHeldRequest = useCallback((held: HeldRequest) => {
     if (!goingRequest) sendRequest(held, true);
   }, [goingRequest, sendRequest]);
@@ -119,5 +126,5 @@ export function useHeldRequest({
     if (going && (going.runtimeId !== runtimeId || going.vaultRoot !== vaultRoot)) giveUp();
   }, [giveUp, runtimeId, vaultRoot]);
 
-  return { heldRequest, goingRequest, setHeldRequest, sendRequest, sendHeldRequest, returnHeld, giveUp };
+  return { heldRequest, goingRequest, isBackInBox, setHeldRequest, sendRequest, sendHeldRequest, returnHeld, giveUp };
 }

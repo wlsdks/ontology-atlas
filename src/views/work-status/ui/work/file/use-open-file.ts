@@ -4,7 +4,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 import { plainFileName } from '@/shared/lib/code-line-pieces';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import type { OpenTerminal } from '@/widgets/terminal';
+import type { OpenTerminal } from '@/features/terminal';
 
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { sinceRead } from '../../../model/work/file-answer';

@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
+import { authorSmallFaces } from './author-moru-small-faces.mjs';
 import { buildMoruCompanion } from './build-moru-companion.mjs';
 
 const require = createRequire(import.meta.url);
@@ -697,6 +698,7 @@ export async function buildMoru() {
     poses[name] = { path: `poses/moru-${name}.png`, nativeSize: size, source: source.source, cellIndex: source.index };
   }
   await put(join(ROOT, 'moru-poses-showcase.png'), await sharp({ create: { width: 640, height: 640, channels: 4, background: '#00000000' } }).composite(await Promise.all(Object.values(poses).map(async (pose, i) => ({ input: await sharp(join(ROOT, pose.path)).resize(128, 128, { kernel: 'nearest' }).png().toBuffer(), left: i % 4 * 160 + 16, top: Math.floor(i / 4) * 160 + 16 })))).png().toBuffer());
+  Object.assign(poses, await authorSmallFaces());
   for (const size of [64, 128]) {
     let neutral = framesBySize[size].blink[0], box = bounds(neutral, size);
     neutral = translate(neutral, size, Math.floor((size - box[2] + box[0]) / 2) - box[0], Math.floor((size - box[3] + box[1]) / 2) - box[1]);

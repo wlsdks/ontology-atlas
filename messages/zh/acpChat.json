@@ -21,6 +21,7 @@
     "ready": "就绪",
     "thinking": "工作中",
     "awaiting": "等待批准",
+    "asked": "正在等你回答",
     "error": "出错",
     "exited": "已结束",
     "stopped": "已停止"
@@ -60,10 +61,13 @@
   "permission": {
     "title": "它想访问此文件夹之外的内容",
     "body": "在你允许之前不会有任何动作。请在下方确认它要访问的位置。",
+    "toolTitle": "它想使用一个工具",
+    "toolBody": "在你允许之前不会发生任何事。工具可能触及此文件夹之外的内容，请在下方阅读传给它的内容。",
     "commandTitle": "它想运行一条命令",
     "commandBody": "在你允许之前不会运行。命令可能触及此文件夹之外的内容，请在下方阅读它。",
     "commandGoesOn": "命令在下方还有内容。请滚动到底，读完全部内容。",
     "changeGoesOn": "修改内容在下方继续。请滚动到底部读完。",
+    "requestGoesOn": "请求内容在下方继续。请滚动到底部读完。",
     "changeUntold": "智能体没有说明要修改文件中的什么内容。",
     "changeWholeFile": "用下面的内容写入整个文件。",
     "changeWholeFileAgainst": "将重写整个文件。下面是与智能体所说的当前内容不同的行。",
@@ -228,6 +232,10 @@
   "composerWaits": "回答结束后可以发送",
   "history": "历史对话",
   "historyUnreadable": "无法从代理读取历史对话。",
+  "historyCannotGoOn": {
+    "gone": "Claude Code 已不再保留此对话",
+    "only-read": "仅可查看"
+  },
   "newChat": "新对话",
   "newChatWhenReady": "智能体连接后即可开始新对话",
   "sendWhenReady": "智能体连接后立即发送",
@@ -267,7 +275,9 @@
     "connectSource": "连接代码文件夹",
     "disconnectSource": "断开代码文件夹",
     "judgeMeaning": "判定已记录的语义",
-    "findTools": "查找工具"
+    "findTools": "查找工具",
+    "askPerson": "向你提问",
+    "showPlan": "显示计划"
   },
   "toolKind": {
     "read": "读取",
@@ -392,7 +402,8 @@
       "kept": "这段对话会保留。",
       "keptAgain": "这段对话会保留；如果一直失败，请点击下方的“新对话”。",
       "hintCodex": "Codex 直接使用你在终端里的登录，而该登录已失效。请在终端中用“详情”下的命令（codex login）重新登录一次，然后点击下方的“再试一次”。",
-      "hintOther": "此智能体的登录已失效。请在你设置它的地方（通常是终端）重新登录，然后点击下方的“再试一次”。"
+      "hintOther": "此智能体的登录已失效。请在你设置它的地方（通常是终端）重新登录，然后点击下方的“再试一次”。",
+      "hintTerminal": "请在终端中输入 /login 重新登录。"
     },
     "install": {
       "title": "中断的下载留下了损坏的文件",
@@ -424,7 +435,24 @@
       "kept": "到目前为止完成的内容都已保留。"
     },
     "again": "如果一直失败，请点击下方的“新对话”。",
-    "notReopened": "无法重新打开之前的对话。智能体从这里重新开始，不记得之前的内容。"
+    "notReopened": "无法重新打开之前的对话。智能体从这里重新开始，不记得之前的内容。",
+    "talkGone": {
+      "title": "Claude Code 无法继续这段对话",
+      "hint": "新对话不知道这里说过的内容。"
+    },
+    "talkElsewhere": {
+      "title": "这段对话正在另一个终端中打开",
+      "hint": "两处同时继续，会把回答混在同一段对话里。请先结束那一处，或者仍在这里继续。",
+      "goOn": "仍在这里继续"
+    },
+    "talkOpen": {
+      "title": "Claude Code 没有启动"
+    },
+    "wordsBack": "消息已放回输入框。",
+    "talkLost": {
+      "title": "Atlas 失去了这段对话的消息",
+      "hint": "请点击“再试一次”。对话会从你的下一条消息继续。"
+    }
   },
   "conversationDoor": {
     "open": "对话",
@@ -432,6 +460,7 @@
   },
   "notice": {
     "turnFailed": "回答在完成前失败了。这里是收到的全部内容。",
+    "turnCutOff": "回答在完成前中断了。这里是收到的全部内容。",
     "gateOff": "在此对话中，Atlas 无法在访问此文件夹之外的文件前征求你的同意。智能体会直接按你给它的设置执行。",
     "replayCutShort": "这段对话只恢复了一部分。智能体从这里重新开始，不记得上面的内容。",
     "profileModeMoved": "智能体把此对话切换到了本地配置的权限配置文件“{mode}”。Atlas 尚未确认它是否会在编辑文件前请求批准。",
@@ -520,6 +549,7 @@
     }
   },
   "modeName": {
+    "the-persons": "按我的设置",
     "default": "先询问",
     "plan": "仅规划",
     "auto": "自动",
@@ -527,6 +557,7 @@
     "read-only": "仅通过 Atlas 写入"
   },
   "modeHint": {
+    "the-persons": "按 Claude Code 中的设置",
     "default": "任何可能有风险的操作都会先问你。",
     "plan": "只规划要做的事，不会真正运行。",
     "auto": "由智能体决定是否询问。",
@@ -647,7 +678,8 @@
   "connection": {
     "label": "这段对话的连接",
     "badge": "编程智能体",
-    "note": "在这台电脑上的 {runtime} 中运行。读取的内容会发送给 {runtime} 的提供方，Atlas 的记录不包括这些。"
+    "note": "在这台电脑上的 {runtime} 中运行。读取的内容会发送给 {runtime} 的提供方，Atlas 的记录不包括这些。",
+    "noteTalk": "在这台电脑上安装的 Claude Code 中运行。读取的内容会发送给你的 Claude Code 所连接的服务，Atlas 的记录不包括这些。"
   },
   "leaving": {
     "title": "要结束这个对话的工作吗？",
@@ -666,5 +698,78 @@
   "reportedPlan": {
     "tasks": "智能体报告的任务： {total} 项中已完成 {done} 项。这是任务状态，并非经验证的本体覆盖率。",
     "replanned": "智能体报告的任务总数变为 {total} 项。此前的计数不代表修订后的计划或本体完整性。"
+  },
+  "talk": {
+    "away": {
+      "first": "Claude Code 的第一个问题显示在终端里。回答后，对话会继续。",
+      "asks": "Claude Code 正在提问。请在终端里回答。它会一直等你回答。",
+      "unread": "这段对话只能在终端中查看。",
+      "noMore": "再也收不到这个终端的消息，对话只能在终端里继续。",
+      "typed": "消息已写在终端里。请在那里按 Enter 发送。",
+      "untold": "这段对话只能在终端中查看。Claude Code 没有向 Atlas 传来任何消息，可能是其设置中关闭了钩子。"
+    },
+    "terminal": {
+      "first": "Claude Code 的第一个问题显示在这里。回答后，对话会继续。",
+      "asks": "Claude Code 正在提问。请在下面的终端里回答。它会一直等你回答。",
+      "unread": "这段对话只能在终端中查看。",
+      "noMore": "再也收不到这个终端的消息，对话只能在这里继续。",
+      "opened": "正在终端中查看同一个 Claude Code。",
+      "back": "返回对话",
+      "label": "Claude Code 终端",
+      "open": "打开终端",
+      "typed": "消息已写在终端里。请在那里按 Enter 发送。",
+      "untold": "这段对话只能在终端中查看。Claude Code 没有向 Atlas 传来任何消息，可能是其设置中关闭了钩子。"
+    },
+    "choice": {
+      "title": "它请你做选择",
+      "titleMany": "它有 {count} 个问题",
+      "several": "可以多选",
+      "own": "自己写",
+      "ownField": "写下你的回答",
+      "send": "发送回答",
+      "skip": "不回答"
+    },
+    "plan": {
+      "title": "计划做好了。要就这样进行吗？",
+      "body": "继续之后，需要许可的操作仍会逐一询问。",
+      "go": "就这样进行",
+      "keep": "继续完善计划"
+    },
+    "notice": {
+      "gap": "这里缺少一部分对话。请到终端中查看。",
+      "unheardPast": "这段对话最早的部分不在这里。",
+      "chose": "你的选择：{picked}",
+      "left": "这个问题已在终端中回答，或已回到终端：{target}。如果文件被修改，撤销可能不包含它。",
+      "nothingTold": "Claude Code 没有向 Atlas 传来任何消息，所以在这段对话中，Atlas 既不能撤销改动，也不能保护只由你书写的部分。",
+      "notKept": "Atlas 没能记下这段对话在哪里，重启 Atlas 后它不会出现在过往对话中。对话仍保存在 Claude Code 中。",
+      "written": "已写入，但需要检查 · {detail}。{reason}。",
+      "mayNotHaveArrived": "不确定 Atlas 的答复是否及时到达 Claude Code：{target}。请查看实际结果。",
+      "notSeen": "Atlas 无法读取此调用，因此改由 Claude Code 询问：{target}。如果文件被修改，撤销可能不包含它。",
+      "stepFailed": "原因：{reason}"
+    },
+    "notBegun": {
+      "no-program": "在这台电脑上找不到 Claude Code。请安装后再试。",
+      "wrapped": "这里启动的不是 Claude Code，而是另一个程序，因此没有把消息交给它。",
+      "ended-at-once": "Claude Code 一启动就结束了。请再试一次，或在终端中启动一次。"
+    },
+    "heldBack": {
+      "reads-only": "此请求只允许读取",
+      "not-of-atlas": "另一个服务器使用了 Atlas 服务器的名称",
+      "not-judged": "Atlas 未能及时检查"
+    },
+    "outsidePlace": "这个文件不在此页面处理的范围内。",
+    "offer": {
+      "rules": "此项不再询问",
+      "mode": "编辑文件不再询问",
+      "folders": "也允许此文件夹",
+      "foldersMany": "也允许这些文件夹",
+      "covers": "{names} · {lasts}",
+      "lasts": {
+        "this-session": "直到此对话结束",
+        "for-the-person-here": "仅对你，在此文件夹中",
+        "for-everybody-here": "对在此文件夹中工作的所有人",
+        "for-the-person-everywhere": "对你，在所有文件夹中"
+      }
+    }
   }
 }

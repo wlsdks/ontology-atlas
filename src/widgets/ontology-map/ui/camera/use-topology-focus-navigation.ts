@@ -1,4 +1,4 @@
-import { measureEdgeFitObstacle, measureNameObstacles, type PanelInsets } from "../../interaction/free-area";
+import { measureEdgeFitObstacle, measureTalkReach, measureNameObstacles, type PanelInsets } from "../../interaction/free-area";
 import type { HeldCameraSeam } from "./held-camera";
 import {
   useCallback,
@@ -243,7 +243,7 @@ export function useTopologyFocusNavigation({
       const measured = cameraTokens(tokens);
       if (focusedSlug === null && panelInsetsRef?.current) {
         const canvas = canvasRef.current;
-        const right = Math.max(tokens.safeInsetRight, canvas ? measureEdgeFitObstacle(canvas, "right")?.reach ?? 0 : 0);
+        const right = Math.max(tokens.safeInsetRight, canvas ? measureEdgeFitObstacle(canvas, "right")?.reach ?? 0 : 0, canvas ? measureTalkReach(canvas) : 0);
         // The detail panel is still on screen while it folds, so names stop yielding to it now.
         const nameObstacles = canvas ? measureNameObstacles(canvas, { left: true, right: false }) : [];
         panelInsetsRef.current = { left: measured.safeInsetLeft, right, nameObstacles };

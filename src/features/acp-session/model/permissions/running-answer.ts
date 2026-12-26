@@ -20,6 +20,8 @@ export interface PermissionShape {
   command: boolean;
   /** A change that names no file anywhere, so where it reaches is unknown rather than outside. */
   unstatedFiles: boolean;
+  /** A tool of no known kind that names no file, such as a skill: where it reaches is unknown rather than outside. */
+  toolAlone: boolean;
 }
 
 export function permissionShapeOf(request: AcpPermissionRequest, vaultPath: string | null): PermissionShape {
@@ -39,7 +41,8 @@ export function permissionShapeOf(request: AcpPermissionRequest, vaultPath: stri
     && targetPaths.length === 0
     && !request.mayNameFiles
     && Object.keys(request.rawInput).length === 0;
-  return { intent, serverConsent, targetPaths, statedOnly, locality, command, unstatedFiles };
+  const toolAlone = intent === 'unknown' && targetPaths.length === 0 && !request.mayNameFiles;
+  return { intent, serverConsent, targetPaths, statedOnly, locality, command, unstatedFiles, toolAlone };
 }
 
 const OPEN_THERE: ChatWaitAnswer = { kind: 'openThere' };

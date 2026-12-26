@@ -4,7 +4,7 @@ import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
-import { USUAL_CELL_WIDTH } from '@/widgets/terminal';
+import { USUAL_CELL_WIDTH } from '@/features/terminal';
 
 import { keepChoice, narrowed, openPanels, pressed, readChoice, roomIn, type OpenPanels, type Panel, type PanelChoice, type Room } from './panels';
 

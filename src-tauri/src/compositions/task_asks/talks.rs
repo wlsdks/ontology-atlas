@@ -4,7 +4,7 @@
 mod of_panels;
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use act_door::{Attached, Record, StreamOwner};
@@ -157,11 +157,15 @@ impl HeldTalks {
     }
 
     /// What the conversation is held to where another agent goes on with it.
-    pub(crate) fn hold(&self, terminal: &str, limit: TurnLimit) {
-        let held = self.held();
-        let panel = held.get(&OfTalk::new(Whose::Panel, terminal));
-        if let Some(panel) = panel.and_then(|one| one.panel.as_ref()) {
-            panel.talk.is_held_to(limit);
+    pub(crate) fn hold(&self, terminal: &str, limit: TurnLimit, keeps_asking: bool) {
+        let talk = {
+            let held = self.held();
+            let panel = held.get(&OfTalk::new(Whose::Panel, terminal));
+            panel.and_then(|one| Some(Arc::clone(&one.panel.as_ref()?.talk)))
+        };
+        if let Some(talk) = talk {
+            talk.is_held_to(limit);
+            talk.keeps_asking(keeps_asking);
         }
     }
 

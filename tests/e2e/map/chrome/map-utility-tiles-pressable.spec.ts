@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { READY_AGENT } from "../open-map-on-app";
 import { waitForMapStill } from "../../settle";
+import { MAP_CHAT_DOOR } from "../../map-chat-door";
 
 /**
  * **A tile a person can see is a tile a person can press.**
@@ -109,7 +110,7 @@ test("no map utility tile is left visible under an open panel", async ({ page })
   // opens from the map's own Agent control: a focused concept's lines are Flat's, which picks no line.
   await page.getByTestId("map-edge-panel-close").click();
   await expect(page.getByTestId("map-edge-panel")).toHaveCount(0);
-  await page.getByTestId("topology-vault-agent-toggle").click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   await expect(page.getByTestId("analysis-workbench")).toBeVisible();
   await waitForMapStill(page);
   await openRelationCard();

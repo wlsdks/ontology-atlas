@@ -219,9 +219,11 @@
   "wikiWriteModeAuto": "Write without asking",
   "wikiWriteModeAsk": "Ask each time",
   "wikiWriteModeAutoCaption": "Wiki pages that match the page format are saved at once. Saved answers always need a separate review; other pages ask for permission when their format needs attention.",
+  "wikiWriteModeAutoCaptionTalk": "Claude Code asks before it saves a wiki page as your own settings of it say. Codex saves pages that match the page format at once, and asks when the format needs attention. Saved answers always need a separate review.",
   "wikiWriteModeAskCaption": "Every page asks for permission before it is written.",
   "askBeforeEveryWriteLabel": "Ask before every write",
   "askBeforeEveryWriteOffCaption": "Agents write Markdown files in this folder without asking, and you can undo each change. Changes outside the folder, hidden files, agent instruction files, other kinds of file, shell commands and more than five removals in one turn still ask.",
+  "askBeforeEveryWriteOffCaptionTalk": "Claude Code asks as your own settings of it say, and writes through Atlas's map tools without asking. Codex writes Markdown files in this folder without asking, and still asks for other changes and for commands. You can undo what either changed.",
   "askBeforeEveryWriteOnCaption": "Every agent write waits for your answer, except commands that the project's own agent settings allow. Commands you allowed Codex for good in Atlas are forgotten.",
   "askBeforeEveryWriteOn": "On",
   "askBeforeEveryWriteOff": "Off"

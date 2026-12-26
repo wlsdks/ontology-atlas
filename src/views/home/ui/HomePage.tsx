@@ -9,6 +9,7 @@ import { useChatSuggestions } from "../model/agent/use-chat-suggestions";
 import { useChangedSourceConcepts } from "../model/use-changed-source-concepts";
 import { useTopologyAgentOrchestration } from "../model/agent/use-topology-agent-orchestration";
 import { useMapRelationCaptions } from "../model/agent/use-map-relation-captions";
+import { useMoruOnMap } from "../model/moru/use-moru-on-map";
 import { useTopologyTurnCapture } from "../model/agent/use-topology-turn-capture";
 import { useTopologyAssetPreload } from "../model/map-canvas/use-topology-asset-preload";
 import { useTopologyAuthoring } from "../model/authoring/use-topology-authoring";
@@ -58,7 +59,7 @@ import { TitleBarDragStrip } from "@/shared/ui/layout/title-bar-drag-strip";
 import { OPEN_SHORTCUTS_EVENT, useSurfaceRequest } from "@/shared/lib/keyboard/surface-requests";
 import { useNavRailSettingsSlot } from "@/widgets/app-nav-rail";
 import { useTranslations } from "use-intl";
-import { lazy, startTransition, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useAcpRuntimeController } from "../model/agent/use-acp-runtime-controller";
 import { useHomeRouteState } from "../model/route-state/use-home-route-state";
 import { useMapViewSync } from "../model/route-state/use-map-view-sync";
@@ -84,6 +85,7 @@ import { readStoredText, removeStoredText } from "@/shared/lib/preferences/prefe
 
 
 
+const MoruOnMap = lazy(() => import("./map-overlays/MoruOnMap").then((module) => ({ default: module.MoruOnMap })));
 const WorkaroundsLens = lazy(() => import("@/widgets/workarounds-lens").then((module) => ({ default: module.WorkaroundsLens })));
 
 const NO_NODES: readonly KnowledgeGraphNode[] = [];
@@ -410,21 +412,24 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         { state: renderedIndexState, exiting: false },
       ];
   const selectedSlugRef = useLatestRef(selectedSlug);
-  useEffect(() => {
+  // Before `useDockMove` below tells the map its new room, which it measures with these tokens.
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.topologyIndex = renderedIndexState;
     // Refreshes only `--map-safe-inset-left`: a blanket cache drop on every selection forces a
     // costly style recalc.
     refreshIndexDependentTokens(root);
+    return () => {
+      delete root.dataset.topologyIndex;
+    };
+  }, [renderedIndexState]);
+  useEffect(() => {
     // The fit is asked for here, after the tokens above have resized the free map, so the map
     // measures the new space in the render this state starts. A selection keeps its camera: an
     // overview fit would pull it off the selection.
     if (!neural && !acpDockFrameOpen && selectedSlugRef.current === null) {
       setRoomFitToken((count) => count + 1);
     }
-    return () => {
-      delete root.dataset.topologyIndex;
-    };
   }, [renderedIndexState, neural, acpDockFrameOpen, selectedSlugRef]);
   const topologyInspectorState = useTopologyInspectorState({
     setExpandAllActive, setRouteState, nodeFocus, datasheetModel, mapModel, analysisMode, selectedSlug,
@@ -552,9 +557,11 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         : topologyInspectorState,
     [cardOwnsRightRail, topologyInspectorState],
   );
+  const { pageRef, moruRef, ...moru } = useMoruOnMap({ isPanelOpen: agentDockOpen, dockWidth: chatWidth.width, restoreKnown, vaultStatus: topologyVaultReadModel.vault.status, topologyAgentOrchestration, topologyAgentActivity, agentDockTouchedRef, folder: gitVaultPath, nodes: topologyVaultReadModel.ontologyInsight?.nodes });
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
     analysisMode, localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,
+    toggleTalk: moru.toggleByKey,
     topologyGraphProjection, topologyNavigationActions, topologyAuthoring, topologyCanvasFocus,
     topologyRouteControls, topologyExplorationLenses, topologyAgentOrchestration,
     homeWorkbenchController
@@ -576,6 +583,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
 
   return (
     <main
+      ref={pageRef}
       id="main"
       tabIndex={-1}
       // The right-pinned inspector stands in by the panel's width (`app/globals.css`), so the
@@ -585,7 +593,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       // `--agent-panel-width`; the two branches never open at once.
       style={
         agentDockOpen || runtimeChatOpen
-          ? ({ '--agent-panel-width': `${chatWidth.width}px` } as CSSProperties)
+          ? ({ '--agent-panel-width': `${chatWidth.width}px`, '--agent-dock-reach': `${chatWidth.width}px` } as CSSProperties)
           : undefined
       }
       className="relative flex h-full w-full overflow-hidden bg-[color:var(--color-canvas)]"
@@ -593,7 +601,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       {/* The map's column carries the map's own ground from the page's first frame: the map view
          mounts a task later, and the page's warm canvas showing until then cut to the map's cool
          ground in one frame. */}
-      <div className="relative h-full flex-1 overflow-hidden bg-[color:var(--map-canvas-bg-near)]">
+      <div className="relative h-full min-w-0 flex-1 bg-[color:var(--map-canvas-bg-near)]">
         <h1 className="sr-only">
           {t('srHeading')}
         </h1>
@@ -609,7 +617,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             });
           })()}
         />
-        <AgentWorkAnnouncer folder={gitVaultPath} nodes={topologyVaultReadModel.ontologyInsight?.nodes} chatOpen={agentDockOpen} />
+        <AgentWorkAnnouncer folder={gitVaultPath} nodes={topologyVaultReadModel.ontologyInsight?.nodes} chatOpen={agentDockOpen || moru.isHere} />
         <>
           <TopologyCommandChrome
             projectSourceReadiness={projectSourceReadiness}
@@ -648,6 +656,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
             topologyRouteControls={topologyRouteControls}
             topologyNavigationActions={topologyNavigationActions}
             topologyAgentActivity={topologyAgentActivity}
+            moru={moru}
             topologyCreateIntent={topologyCreateIntent}
             topologyIndexPresentation={topologyIndexPresentation}
             topologyExplorationLenses={topologyExplorationLenses}
@@ -789,6 +798,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         firstMapReports={firstMap.reports}
         panelQuestion={panelQuestion}
         panelOpen={mapFeatures.open}
+        host={moru.host}
         vaultAgentPrefill={vaultAgentPrefill}
         chatSuggestions={chatSuggestions}
         routeState={routeState}
@@ -803,6 +813,11 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         topologyAuthoring={topologyAuthoring}
         topologyCanvasFocus={topologyCanvasFocus}
       />
+      {moru.isHere ? (
+        <SilentSuspense>
+          <MoruOnMap moruRef={moruRef} talk={moru.talk} isPanelOpen={agentDockOpen} arrival={moru.arrival} onPress={moru.press} onTakenOff={moru.takenOff} onShowConcept={(id) => topologyNavigationActions.handleSelect(id)} />
+        </SilentSuspense>
+      ) : null}
     </main>
   );
 }

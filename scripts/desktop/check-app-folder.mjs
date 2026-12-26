@@ -35,6 +35,7 @@ const BUNDLE_FOLDER = 'assets';
 const PREFIXES_THE_CODE_BUILDS_NAMES_AFTER = [
   { prefix: '/brand/mascot-', kind: /\.png$/ }, // `/brand/mascot-${row}-row-128.png`
   { prefix: '/brand/moru-emote-', kind: /\.svg$/ }, // `/brand/moru-emote-${glyph}.svg`
+  { prefix: '/brand/moru-figure/', kind: /\.png$/ }, // `/brand/moru-figure/${clip}-${size}.png`
   { prefix: '/acp-icons/', kind: /\.svg$/ }, // the registry's `/acp-icons/${agent.id}.svg`
 ];
 

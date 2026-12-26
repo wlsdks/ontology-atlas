@@ -19,6 +19,7 @@
     "menu-stands": "터미널에 메뉴가 열려서 보내지 않았어요.",
     "line-not-found": "Atlas가 터미널 화면을 읽지 못해 보내지 않았어요.",
     "not-there": "메시지 전체가 터미널에 보이지 않아 보내지 않았어요.",
-    "gone": "Claude Code가 끝났거나 멈춰 있어서 보내지 않았어요."
+    "gone": "Claude Code가 끝났거나 멈춰 있어서 보내지 않았어요.",
+    "nothing-holds": "Claude Code가 Atlas에 아무것도 알려 주지 않아, 이 메시지에 허용된 범위를 지키게 할 수 없어서 보내지 않았어요. Claude Code 설정에서 훅이 꺼져 있을 수 있어요."
   }
 }

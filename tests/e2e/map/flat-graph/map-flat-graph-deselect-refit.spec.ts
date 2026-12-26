@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { waitForMapStill } from "../../settle";
 import { canvasBox, openDogfoodFlat, pressAt, readDial, settleSelection } from "./domain-star";
 import { glideFaults, overviewOf, sameFitFaults, type CameraSample } from "../../../helpers/map-motion/camera-motion-judge";
+import { MAP_CHAT_DOOR, openMapWidth } from "../../map-chat-door";
 
 const readOverview = async (page: Page) => overviewOf(await readDial(page), (await canvasBox(page)).width);
 
@@ -31,9 +32,9 @@ const stopSamples = (page: Page) => page.evaluate(() => {
 test("a domain pressed beside the open agent dock: with the dock closed again, Escape glides back to the overview the map loaded with", async ({ page }) => {
   await openDogfoodFlat(page, { width: 1410, height: 840 }, false);
   const loaded = await readOverview(page);
-  await page.getByTestId("topology-vault-agent-toggle").click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   await expect(page.getByTestId("analysis-workbench")).toBeVisible();
-  await expect.poll(async () => (await canvasBox(page)).width, "the dock takes width from the map").toBeLessThan(loaded.canvasWidth);
+  await expect.poll(() => openMapWidth(page), "the dock takes width from the map").toBeLessThan(loaded.canvasWidth);
   await waitForMapStill(page, { what: "camera" });
 
   const dial = await readDial(page);
@@ -41,7 +42,7 @@ test("a domain pressed beside the open agent dock: with the dock closed again, E
   await pressAt(page, domainId, dial.discs.find((d) => d.id === domainId)!);
   await page.getByTestId("analysis-workbench-close").click();
   await expect(page.getByTestId("analysis-workbench")).toBeHidden();
-  await expect.poll(async () => (await canvasBox(page)).width).toBe(loaded.canvasWidth);
+  await expect.poll(() => openMapWidth(page)).toBe(loaded.canvasWidth);
   await waitForMapStill(page, { what: "camera" });
 
   await startSamples(page);

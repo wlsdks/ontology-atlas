@@ -469,6 +469,9 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
           onTurnStopChange={asideTurn.onStopChange}
           onTurnWorkChange={asideTurn.onWorkChange}
           turnReadOnly={turns.turnReadOnly}
+          asksEachWrite={turns.writeMode === "ask"}
+          turnAsksEachWrite={turns.turnAsksEachWrite}
+          isOutsidePlace={turns.isOutsidePlace}
           turnOutlivesScreen={turns.turnOutlivesScreen}
           onFileAnswer={canSaveFromChat ? () => void handleFileAnswer() : null}
           filingAnswer={lastAnswer !== null && filingAnswer === lastAnswer}

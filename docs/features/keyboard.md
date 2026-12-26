@@ -25,6 +25,7 @@ routes: []
 | `↑↓` | Hub rail | Cycle hubs |
 | `Home` / `End` | Hub rail | First / last hub |
 | `Tab` (in palette) | Workspace palette | Cycle mode (`""` → `>` → `#`) |
+| `⌘J` | The map, in the app | Open the talk or hide it; also from a text field, whose words stay |
 | `⌘J` (`Ctrl+Shift+J` on Linux) | Work, with a task open | Turn from the conversation to its terminal and back |
 | `⌘S` | Docs editor | Save |
 | `⌘B` / `⌘I` | Docs editor | Bold / italic wrap |

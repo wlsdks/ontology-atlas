@@ -4,6 +4,7 @@ import { installLibraryWorkHarness } from "../library-work-harness";
 import { openFolderFromFirstRun } from "../open-folder";
 import { openWikiPlace } from "../library/wiki-place";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { MAP_CHAT_DOOR } from "../map-chat-door";
 
 async function openMapDock(page: Page, size = { width: 1512, height: 949 }) {
   await page.setViewportSize(size);
@@ -11,7 +12,7 @@ async function openMapDock(page: Page, size = { width: 1512, height: 949 }) {
   const harness = await installLibraryWorkHarness(page, {});
   await openFolderFromFirstRun(page, 'ko');
   await page.goto('/ko/?guides=off&e2e=1');
-  await page.getByTestId('topology-vault-agent-toggle').click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   return harness;
 }
@@ -155,7 +156,7 @@ test('returns to the map agent door when a pointer press does not focus buttons'
   await installLibraryWorkHarness(page, {});
   await openFolderFromFirstRun(page, 'ko');
   await page.goto('/ko/?guides=off&e2e=1');
-  const chip = page.getByTestId('topology-vault-agent-toggle');
+  const chip = page.getByTestId(MAP_CHAT_DOOR);
   const main = page.locator('main#main');
   await main.focus();
   // macOS WebKit leaves focus on the route container on a pointer press. Dispatch the
@@ -163,10 +164,9 @@ test('returns to the map agent door when a pointer press does not focus buttons'
   await chip.dispatchEvent('click');
   await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
   await page.getByTestId('analysis-workbench-close').click();
-  await expect(chip).toHaveAttribute('aria-expanded', 'false');
   await expect(chip).toBeFocused();
   await chip.press('Enter');
-  await expect(chip).toHaveAttribute('aria-expanded', 'true');
+  await expect(chip).toHaveCount(0);
   await expect(page.getByTestId('acp-chat-composer').getByRole('textbox')).toBeFocused();
 });
 
@@ -200,7 +200,7 @@ test.describe("agent destination chat", () => {
     const calls = await page.evaluate(() => (window as unknown as { __nativeCalls: { command: string }[] }).__nativeCalls);
     expect(calls.filter(call => call.command === 'acp_detect_runtimes').length).toBeGreaterThanOrEqual(4);
     expect(calls.some(call => call.command === 'acp_send')).toBe(false);
-    await page.getByTestId('analysis-workbench').getByRole('button', { name: '대화 닫기', exact: true }).click();
+    await page.getByTestId('analysis-workbench-close').click();
     await expect(panel).toBeHidden();
   });
 

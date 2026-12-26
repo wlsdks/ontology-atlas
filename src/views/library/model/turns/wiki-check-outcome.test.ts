@@ -36,6 +36,7 @@ describe("reading a finished wiki check", () => {
   it.each([
     ["cancelled", "cancelled", { kind: "stopped" }],
     ["cancelled", "session_closed", { kind: "failed" }],
+    ["cancelled", "not_sent", { kind: "failed" }],
     ["failed", null, { kind: "failed" }],
   ] as const)("reads a %s turn ending with %s as %o", (outcome, stopReason, expected) => {
     expect(wikiCheckOutcome({ outcome, stopReason, events: [] })).toEqual(expected);

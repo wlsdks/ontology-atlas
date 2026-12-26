@@ -193,6 +193,14 @@ describe('withKindFallback — an unknown call on our own server reads as its ki
   });
 });
 
+it("names a question and a plan of Claude Code in the app's words", () => {
+  for (const tool of ['AskUserQuestion', 'ExitPlanMode']) {
+    const label = toolLabel(tool, 'atlas-vault');
+    expect(label.kind).toBe('known');
+    expect(en.acpChat.tool).toHaveProperty(label.text);
+  }
+});
+
 describe('commandRowWords: a command is printed once', () => {
   const raw = (text: string): ToolLabel => ({ kind: 'raw', text });
 

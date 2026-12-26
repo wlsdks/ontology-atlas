@@ -101,7 +101,7 @@ export function HistoryPopover({
                       </span>
 
                       <span className="truncate text-label leading-label text-[color:var(--color-text-quaternary)]">
-                        {updatedAt ? formatDate(updatedAt) : '\u00A0'}
+                        {[updatedAt ? formatDate(updatedAt) : null, !run && row.session.cannotGoOn ? t(`historyCannotGoOn.${row.session.cannotGoOn}`) : null].filter(Boolean).join(' · ') || '\u00A0'}
                       </span>
                     </span>
                   </RowButton>

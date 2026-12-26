@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import type { AskedQuestion, EarlierLines, KeptDetail, LineBody, OpenAsk, Step, StepState, TalkChange, TalkLine, TalkTurn, TalkView, TaskAsk } from "../../src/shared/contract/task-asks";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
-import { taken } from "../../src/views/work-status/model/talk/talk-view";
+import { taken } from "../../src/shared/lib/agent-chat/talk/talk-view";
 
 import { FIVE, monitorWorld, type SampleSession } from "./monitor-sessions-fixture";
 import { askingScreen } from "./work-asks-fixture";

@@ -303,20 +303,25 @@ export function DeliverablesPage() {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null) workRuns.observeTurnWork(turnId, work, Date.now());
   }, [owner]);
+  // A deliverable this page's turn writes is shown here, not announced by the folder's change toasts.
+  const markOwnDeliverable = useCallback((path: string | null) => {
+    const relative = rootPath && path?.startsWith(`${rootPath}/`) ? path.slice(rootPath.length + 1) : null;
+    if (relative?.startsWith('deliverables/')) markSelfWrite(relative.replace(/\.md$/, ''));
+  }, [markSelfWrite, rootPath]);
   const observeTool = useCallback((event: Extract<AcpEvent, { kind: 'tool' }>) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
-  }, [owner, rootPath]);
-  // A deliverable this page's turn writes is shown here, not announced by the folder's change toasts.
+    // One that needed no card is marked by its step.
+    if (turnId !== null && event.toolKind === 'edit') markOwnDeliverable(event.locations?.[0]?.path ?? null);
+  }, [markOwnDeliverable, owner, rootPath]);
   const autoDecide = useCallback((request: OrganizationTurnWrite) => {
     if (!rootPath) return null;
-    if (request.toolKind === 'edit' && request.filePath) {
-      const relative = request.filePath.startsWith(`${rootPath}/`) ? request.filePath.slice(rootPath.length + 1) : null;
-      if (relative?.startsWith('deliverables/')) markSelfWrite(relative.replace(/\.md$/, ''));
-    }
+    if (request.toolKind === 'edit') markOwnDeliverable(request.filePath);
     // A shape fix may rewrite its own file under whatever name it has; any other turn, only the screen's names.
     return deliverableWriteScope(request, rootPath, workRuns.activeTurn(folder)?.rewrites ?? null);
-  }, [folder, markSelfWrite, rootPath]);
+  }, [folder, markOwnDeliverable, rootPath]);
+  const isOutsidePlace = useCallback((request: OrganizationTurnWrite) =>
+    rootPath !== null && deliverableWriteScope(request, rootPath, workRuns.activeTurn(folder)?.rewrites ?? null) !== null, [folder, rootPath]);
 
   // The text decides: none while a place holds the copy, and the press then shows that place.
   const copy = async (deliverable: Deliverable) => {
@@ -584,6 +589,7 @@ export function DeliverablesPage() {
           turnSilenceLimitMs={running ? ORGANIZATION_TURN_SILENCE_MS : undefined}
           onClose={closeDock}
           autoDecide={autoDecide}
+          isOutsidePlace={isOutsidePlace}
           onTurnStarted={handleTurnStarted}
           onOpeningRequestUnsent={giveBackRequest}
           onTurnWorkChange={observeWork}

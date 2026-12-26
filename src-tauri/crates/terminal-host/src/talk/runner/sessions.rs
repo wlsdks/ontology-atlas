@@ -1,6 +1,6 @@
 //! Under which name another run can go on with the conversation, and whether this one began at all.
 
-use agent_talk::{Said, SaidAt, SessionName, WhyNotBegun};
+use agent_talk::{KeptSession, Said, SaidAt, WhyNotBegun};
 
 use super::Runner;
 use crate::ruled_line::{NO_PROGRAM, WRAPPED};
@@ -11,9 +11,9 @@ use crate::talk::steps::Begins;
 #[derive(Default)]
 pub(super) struct Session {
     named_at: Option<SaidAt>,
-    name: Option<SessionName>,
+    kept: Option<KeptSession>,
     holds_words: bool,
-    told: Option<SessionName>,
+    told: Option<KeptSession>,
 }
 
 impl Runner {
@@ -24,12 +24,13 @@ impl Runner {
             return;
         };
         session.named_at = Some(at);
-        if session.name.as_ref() != Some(&named.name) {
-            session.name = Some(named.name);
+        let before = session.kept.replace(named.kept);
+        let name = |kept: &Option<KeptSession>| kept.as_ref().map(|kept| kept.name.clone());
+        if name(&before) != name(&session.kept) {
             session.holds_words = false;
         }
         session.holds_words |= named.holds_words;
-        let goes_on_as = session.name.clone().filter(|_| session.holds_words);
+        let goes_on_as = session.kept.clone().filter(|_| session.holds_words);
         if session.told != goes_on_as {
             session.told.clone_from(&goes_on_as);
             let session = goes_on_as;

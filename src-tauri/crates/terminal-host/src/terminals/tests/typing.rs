@@ -8,6 +8,7 @@ use agent_talk::{Answers, Can, WhyNotEntered};
 use turn_engine::{LineBody, SentState, StopState, TalkStanding, TalkView};
 
 use super::*;
+use crate::talk::STANDS_FOR;
 use crate::{CLAUDE_WITH_A_LINE, NotTyped, OwnMessage, Sent};
 
 struct Folded(Mutex<turn_engine::Talk>);
@@ -108,6 +109,20 @@ impl Scene {
         };
         did.retain(is_a_key);
         did
+    }
+
+    /// No less than the time from the words to the menu behind them, by the stand-in's own clock.
+    fn menu_came_within(&self) -> Duration {
+        let mut within = None;
+        let is_told = || {
+            within = self.did().iter().find_map(|did| {
+                let told = did.strip_prefix("a menu within ")?.strip_suffix(" us")?;
+                told.parse().ok().map(Duration::from_micros)
+            });
+            within.is_some()
+        };
+        until("menu", is_told, || self.screen.text());
+        within.unwrap()
     }
 
     fn message(text: &str) -> OwnMessage {
@@ -321,10 +336,19 @@ fn a_program_that_marks_no_paste_is_typed_nothing() {
 
 #[test]
 fn a_menu_that_opens_a_moment_after_the_words_are_drawn_gets_no_return() {
-    let scene = Scene::resting();
-    scene.does("opens a menu behind words");
+    let limit = Instant::now() + PATIENCE;
+    let (scene, sent) = loop {
+        let scene = Scene::resting();
+        scene.does("opens a menu behind words");
+        let sent = scene.send("hello");
+        if scene.menu_came_within() < STANDS_FOR {
+            break (scene, sent);
+        }
+        // A busy computer held the stand-in up, and nobody can know of a menu that is not drawn yet.
+        assert!(Instant::now() < limit, "no menu came in time");
+    };
     let why = WhyNotEntered::MenuStands;
-    assert_eq!(scene.send("hello"), Ok(Sent::NotEntered(why)));
+    assert_eq!(sent, Ok(Sent::NotEntered(why)));
     assert_eq!(scene.keys(), [""; 0]);
     scene.until_state(Some(SentState::NotEntered { why }));
 }

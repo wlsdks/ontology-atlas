@@ -106,37 +106,12 @@ body *::-webkit-scrollbar {
   overflow-wrap: break-word;
 }
 
-/*
- * The inspector shifts inward by the panel width while the agent panel is open, on the same duration
- * and curve as panel reflow so they move as one body. Written outside any layer: the inspector's
- * `right` comes from a Tailwind utility, and utilities beat the component layer.
- */
-[data-fixed-surface-role='selected-node-inspector'] {
-  transition: right var(--agent-panel-reflow-duration) var(--topology-motion-ease-out);
-}
-
+/* The inspector stands inward by the panel's width while the talk panel is open; `use-dock-move.ts` slides it there. */
 [data-agent-panel-open='true'] [data-fixed-surface-role='selected-node-inspector'] {
   right: calc(var(--topology-node-popover-right-inset) + var(--agent-panel-width));
 }
 
-/*
- * With the dock open, the map-side control inset becomes `--chrome-inset / 2` so both sides of the
- * seam match and the gap is 24px; `right` follows the dock width on the same clock and curve.
- */
-[data-agent-dock-adjacent-rail='true'] {
-  transition-property: right, color, background-color, border-color;
-  transition-duration:
-    var(--agent-panel-reflow-duration),
-    var(--motion-fast),
-    var(--motion-fast),
-    var(--motion-fast);
-  transition-timing-function:
-    var(--topology-motion-ease-out),
-    var(--motion-ease),
-    var(--motion-ease),
-    var(--motion-ease);
-}
-
+/* With the dock open the tool row keeps `--chrome-inset / 2`, so both sides of the seam match and the gap is 24px. */
 [data-agent-panel-open='true'] [data-agent-dock-adjacent-rail='true'] {
   right: calc(var(--chrome-inset) / 2);
 }
@@ -151,7 +126,7 @@ body *::-webkit-scrollbar {
 }
 
 [data-testid='topology-top-toolbar'][data-agent-dock-adjacent-rail='true'] {
-  transition-property: left, right;
+  transition-property: left;
   transition-duration: var(--agent-panel-reflow-duration);
   transition-timing-function: var(--topology-motion-ease-out);
 }

@@ -37,7 +37,7 @@ impl OfRun {
         server.is_some_and(ServerOfTool::is_handed_to_the_run) && self.is_named_as_atlas(tool)
     }
 
-    fn is_named_as_atlas(&self, tool: &str) -> bool {
+    pub(super) fn is_named_as_atlas(&self, tool: &str) -> bool {
         let of_a_server = tool.strip_prefix("mcp__").zip(self.atlas_server.as_deref());
         let named = of_a_server.and_then(|(named, server)| named.strip_prefix(server));
         let named = named.and_then(|named| named.strip_prefix("__"));

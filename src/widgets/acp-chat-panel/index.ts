@@ -27,7 +27,7 @@ export { AcpDockHeader } from './ui/AcpDockHeader';
 export { AgentDockFrame } from './ui/AgentDockFrame';
 export { ConversationDoor } from './ui/ConversationDoor';
 export { turnDoing } from './model/turn-doing';
-export { DOCK_SETTLE_FALLBACK_MS, dockReflowRunning } from './model/dock-settle';
+export { DOCK_SETTLE_FALLBACK_MS } from './model/dock-settle';
 export { useChatWidth } from './model/use-chat-width';
 export { useRememberedTool } from './model/use-remembered-tool';
 export {
@@ -38,6 +38,7 @@ export { OrganizationAgentDock } from './ui/OrganizationAgentDock';
 export { OrganizationConversationDoor } from './ui/OrganizationConversationDoor';
 export { organizationKeepKey } from './model/organization-turn/organization-conversation';
 export { organizationDocumentSlug, organizationDocumentWritten } from './model/organization-turn/documents-written';
+export { panelEngineOf } from './model/panel-engine';
 export { organizationTurnScope, type OrganizationTurnWrite } from './model/organization-turn/organization-turn-scope';
 export { toolPathInFolder } from './model/organization-turn/tool-path';
 export { turnToolEvents } from './model/organization-turn/turn-tool-events';

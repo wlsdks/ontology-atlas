@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import { sameDoor } from '@/shared/lib/agent-chat/open-where-waiting';
+import { askForConversation, sameDoor } from '@/shared/lib/agent-chat/open-where-waiting';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
@@ -172,6 +172,7 @@ function drawn(run: FixRun, stage: FixStage): DrawnFixConversation | null {
  * shows the conversation that asks and never another one's card. False when that fix is gone.
  */
 export function seatAsker(door: AppAddress, fixId: string | null): boolean {
+  askForConversation(door);
   if (!sameDoor(door, DESTINATION_ADDRESS.map)) return true;
   if (fixId === null) {
     fixRuns.hide();
@@ -186,13 +187,22 @@ export function seatAsker(door: AppAddress, fixId: string | null): boolean {
  * check and the result: only a press takes it away, or the fix's own end.
  */
 export function useShownFixConversation(): (DrawnFixConversation & { hide: () => void }) | null {
-  const { runs, shown } = useSyncExternalStore(fixRuns.subscribe, fixRuns.read, fixRuns.read);
+  const state = useSyncExternalStore(fixRuns.subscribe, fixRuns.read, fixRuns.read);
   useEffect(() => fixRuns.mapLeft, []);
-  const run = shown ? runs.find((candidate) => candidate.branch === shown.fixId) : undefined;
-  if (!shown || !run || run.phase === 'startFailed') return null;
-  const seated = drawn(run, shown.stage);
+  const seated = seatedFix(state);
   return seated && { ...seated, hide: fixRuns.hide };
 }
+
+function seatedFix({ runs, shown }: ReturnType<typeof fixRuns.read>): DrawnFixConversation | null {
+  const run = shown ? runs.find((candidate) => candidate.branch === shown.fixId) : undefined;
+  return shown && run && run.phase !== 'startFailed' ? drawn(run, shown.stage) : null;
+}
+
+/** Leaves the map's dock to the map's own talk; the fix goes on. */
+export const hideSeatedFix = (): void => fixRuns.hide();
+
+/** Whether the map's dock seats a fix's conversation, so the map's own talk is not the one drawn there. */
+export const useIsFixSeated = (): boolean => useSyncExternalStore(fixRuns.subscribe, () => seatedFix(fixRuns.read()) !== null, () => false);
 
 /**
  * The checks under way, which the map runs out of sight while its dock shows something else. One being

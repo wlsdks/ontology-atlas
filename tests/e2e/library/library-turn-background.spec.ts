@@ -17,6 +17,7 @@ import {
   wikiPage,
   writesTo,
 } from "./library-turn-run-fixture";
+import { MAP_CHAT_DOOR } from "../map-chat-door";
 
 /** Every top-level tab but the Library, where the walk starts. */
 const WALK_TABS = ["map", "architecture", "forYou", "workStatus", "agents", "changes", "git"] as const;
@@ -130,7 +131,7 @@ test.describe("a writing Library turn keeps running away from the Library", () =
   test("a map conversation for the same folder waits for the turn and starts no agent", async ({ page }) => {
     await startWritingTurn(page);
     await goToMap(page);
-    await page.getByTestId("topology-vault-agent-toggle").click();
+    await page.getByTestId(MAP_CHAT_DOOR).click();
     await expect(page.getByTestId("acp-folder-busy")).toBeVisible();
     expect((await processes(page)).starts, "a second agent started for the folder").toBe(1);
 

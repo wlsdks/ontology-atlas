@@ -159,6 +159,7 @@ const SECTIONS: ShortcutSection[] = [
       { keys: ["+", "−"], labelKey: "keyZoom" },
       { keys: ["0"], labelKey: "keyFit" },
       { keys: [k("rightClick")], labelKey: "rightClickContext" },
+      { keys: ["⌘", "J"], labelKey: "toggleTalk", appOnly: true },
       { keys: ["D"], labelKey: "toggleDocsDrawer" },
       { keys: ["N"], labelKey: "addConcept" },
       { keys: ["W"], labelKey: "shortcut", labelIn: "topology.workarounds", appOnly: true },

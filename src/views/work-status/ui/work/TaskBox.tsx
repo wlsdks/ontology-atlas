@@ -1,4 +1,4 @@
-import type { OpenTerminal } from '@/widgets/terminal';
+import type { OpenTerminal } from '@/features/terminal';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import { agentTerminalOf, boxOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';

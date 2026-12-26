@@ -10,6 +10,7 @@ import { useVaultConceptGaps } from '@/features/vault-ontology';
 import { VAULT_AGENT_PANEL_ID } from '@/shared/config/agent/agent-panel';
 import { AGENTS_MODELS_ADDRESS } from '@/shared/config/destinations';
 import { chatTranscriptMask, ChatTranscriptPane } from '@/shared/ui/agent-dock/chat-transcript-pane';
+import type { AgentDockHost } from '@/shared/ui/agent-dock/agent-connection-identity';
 import { ConversationHeader, subjectKindMessageKey } from '@/shared/ui/agent-dock/conversation-header';
 import { WordsAside } from '@/shared/ui/agent-dock/words-aside';
 import { useLocalVaultState } from '@/entities/vault-session';
@@ -69,6 +70,7 @@ export function VaultAgentPanel({
   resizeHandle = null,
   takesFocusOnOpen = true,
   putAway = false,
+  host = null,
   draftStore,
 }: {
   open: boolean;
@@ -101,6 +103,8 @@ export function VaultAgentPanel({
   takesFocusOnOpen?: boolean;
   /** Closed only to make room for another surface; the answer being written keeps running. */
   putAway?: boolean;
+  /** Who stands for the panel: folded, the panel becomes it and an answer being written keeps running. */
+  host?: AgentDockHost | null;
   /** The dock's unsent words, shared with the coding agent's panel: whichever of the two is open holds them. */
   draftStore: DraftStore;
 }) {
@@ -174,16 +178,17 @@ export function VaultAgentPanel({
 
   const { stop, leaveOpen, scopeAccepted } = agent;
   const putAwayRef = useLatestRef(putAway);
-  // Only the person's own close ends the turn: a page that comes back draws its panel shut first.
+  const foldsRef = useLatestRef(host !== null);
+  // Only the person's own close ends the turn, and only where nothing stands for the closed panel: a page that comes back draws its panel shut first.
   const wasOpenRef = useRef(false);
   useEffect(() => {
     if (open) leaveOpen(true);
     else if (wasOpenRef.current && !putAwayRef.current) {
-      stop();
+      if (!foldsRef.current) stop();
       leaveOpen(false);
     }
     wasOpenRef.current = open;
-  }, [open, stop, leaveOpen, putAwayRef]);
+  }, [open, stop, leaveOpen, putAwayRef, foldsRef]);
 
   const takesFocusOnOpenRef = useLatestRef(takesFocusOnOpen);
   useEffect(() => {
@@ -279,22 +284,17 @@ export function VaultAgentPanel({
       // What stands at the screen's right, so toasts step aside by this width; set only while open.
       data-right-dock={open ? 'key-agent' : undefined}
       data-agent-panel-state={open ? 'open' : 'closed'}
-      data-agent-panel-reflow-token="--agent-panel-reflow-duration"
       aria-label={t('title')}
       aria-hidden={!open}
-      // One width moves both columns together: the map's shrink and the panel's entry share a curve and a start.
-      style={{
-        width: open ? 'var(--agent-panel-width)' : '0px',
-        transitionProperty: 'width',
-        transitionDuration: 'var(--agent-panel-reflow-duration)',
-        transitionTimingFunction: 'var(--topology-motion-ease-out)',
-      }}
-      className="relative flex h-full shrink-0 flex-col overflow-hidden bg-[color:var(--color-canvas)]"
+      data-dock-frame={open ? 'open' : 'closed'}
+      // The width is given at once; the page slides the surface over the map (`use-dock-move.ts`).
+      style={{ width: open ? 'var(--agent-panel-width)' : '0px' }}
+      className="relative z-20 flex h-full shrink-0 flex-col"
     >
       <div
         data-agent-dock-surface="inset"
         style={{ width: 'calc(var(--agent-panel-width) - var(--chrome-inset))' }}
-        className={`${AGENT_DOCK_INSET_SURFACE_CLASS} flex flex-col gap-3 p-4`}
+        className={`${AGENT_DOCK_INSET_SURFACE_CLASS} flex flex-col gap-3 p-4 ${open ? '' : 'invisible'}`}
         // Not a blocking surface: the map stays usable while it is open.
         inert={!open ? true : undefined}
       >
@@ -305,8 +305,9 @@ export function VaultAgentPanel({
           subject={subjectTitle && screenContext.focusedKind
             ? { kind: screenContext.focusedKind, label: tKinds(subjectKindMessageKey(screenContext.focusedKind)) }
             : null}
-          closeLabel={t('close')}
-          onClose={onClose}
+          closeLabel={host?.foldLabel ?? t('close')}
+          onClose={host?.onFold ?? onClose}
+          folds={host !== null}
           closeTestId="vault-agent-panel-close"
           eyebrowTestId="vault-agent-panel-eyebrow"
           actions={
@@ -327,7 +328,7 @@ export function VaultAgentPanel({
             ) : null
           }
         />
-        <AgentConnectionBlock connection={connection} vaultPath={readableVaultPath} auditCount={auditTotal} />
+        <AgentConnectionBlock connection={connection} vaultPath={readableVaultPath} auditCount={auditTotal} host={host} />
         {moreOpen && stage.kind === 'chat' ? (
           <div data-testid="vault-agent-more-panel" className="shrink-0 agent-panel-stage-swap">
             <AgentMetaDisclosure

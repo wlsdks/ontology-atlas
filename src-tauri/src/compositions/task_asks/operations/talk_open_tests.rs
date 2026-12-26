@@ -188,11 +188,11 @@ fn what_cannot_be_opened_says_why_and_starts_nothing() {
             "talk-open-fix-gone",
         ),
         (
-            &|one| one["conversation"] = json!({ "kind": "goes-on", "opened": Uuid::nil() }),
+            &|one| one["conversation"] = json!({ "kind": "goes-on", "opened": Uuid::nil(), "shownIn": null, "alsoElsewhere": false }),
             "talk-open-cannot-go-on",
         ),
         (
-            &|one| one["conversation"] = json!({ "kind": "goes-on", "opened": "x" }),
+            &|one| one["conversation"] = json!({ "kind": "goes-on", "opened": "x", "shownIn": null, "alsoElsewhere": false }),
             "talk-open-cannot-go-on",
         ),
     ];
@@ -372,7 +372,8 @@ fn after_a_clear_the_conversation_goes_on_as_the_one_that_was_begun_then() {
     desk.reports(0, &clears);
     desk.told(0, "did");
     thread::sleep(Duration::from_millis(150));
-    let refused = desk.opens(&desk.going_on(&first));
+    let next = || desk.going_on_in(&first, &terminal);
+    let refused = desk.opens(&next());
     assert_eq!(refused, Err("talk-open-cannot-go-on".to_owned()));
     assert!(
         desk.runs(&terminal),
@@ -386,7 +387,7 @@ fn after_a_clear_the_conversation_goes_on_as_the_one_that_was_begun_then() {
     desk.waits("the words", &terminal, |view| {
         persons_words(view) == ["one", "anew"]
     });
-    desk.opens(&desk.going_on(&first)).unwrap();
+    desk.opens(&next()).unwrap();
     assert_eq!(after(&desk.seen(1), "--resume"), Some("s-2"));
 }
 

@@ -1,6 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import type { HostedVerdict } from '@/shared/contract/acp';
+import type { Offer } from '@/shared/contract/task-asks';
 import { isUndoReady } from '@/shared/lib/agent-undo';
 import type { AcpWorkDecision, AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
 
@@ -34,6 +35,12 @@ export interface PendingPermission {
   removals?: { slugs: readonly string[]; allowRest: () => void };
   /** How many answers to it did not arrive, so that it asks again. */
   lostAnswers?: number;
+  /** Answers a choice, by one list of picks for each question; one that does not fit is not taken. */
+  choose?: (picked: string[][]) => void;
+  /** What the agent offered beside yes and no, and the answer that takes it. */
+  offer?: Offer & { take: () => void };
+  /** It writes a file that the screen has no use for. Said on the card, and decides nothing. */
+  isOutsidePlace?: true;
   /** Passes the user's choice back to the agent. `null` is a rejection. */
   resolve: (optionId: string | null) => void;
 }

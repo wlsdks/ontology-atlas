@@ -4,6 +4,7 @@ import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness, type LibraryWorkHarness } from '../library-work-harness';
 import { openFolderFromFirstRun } from '../open-folder';
 import { waitForAnimationsDone } from '../settle';
+import { MAP_CHAT_DOOR } from '../map-chat-door';
 
 type HarnessWindow = { __atlasLibraryWorkHarness?: { snapshot: () => { calls: Array<{ method: string }> } } };
 
@@ -18,7 +19,7 @@ const sessionStarts = (page: Page) =>
 const chatOnScreen = (page: Page) => page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)');
 
 async function openMapChat(page: Page) {
-  const door = page.getByTestId('topology-vault-agent-toggle');
+  const door = page.getByTestId(MAP_CHAT_DOOR);
   await expect(door, 'waiting for the map agent door').toBeVisible();
   await door.click();
   await expect(chatOnScreen(page)).toBeVisible();
@@ -52,7 +53,7 @@ test('an answer still being written survives a visit to another screen', async (
   expect(await sessionStarts(page)).toBe(1);
 });
 
-test('the conversation left open on the map is open there again, and one put away stays away with its status as its door', async ({ page }) => {
+test('the conversation left open on the map is open there again, and one put away stays away with Moru as its door', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 982 });
   await seedFirstRunSeen(page);
   await installLibraryWorkHarness(page, {});
@@ -78,13 +79,10 @@ test('the conversation left open on the map is open there again, and one put awa
   await page.getByTestId('analysis-workbench-close').click();
   await expect(chat).toBeHidden();
   await visitLibrary();
-  const status = page.getByTestId('agent-activity-status-trigger');
-  await expect(status).toBeVisible();
+  await expect(page.getByTestId('moru-figure')).toHaveAttribute('data-moru-state', 'working');
   await expect(chat, 'the person had put it away').toBeHidden();
-  await status.click();
-  await page.getByTestId('agent-activity-open-work').click();
+  await page.getByTestId('moru').click();
   await expect(chat).toContainText('Which pages went stale?');
-  await expect(page.getByTestId('agent-activity-current-work')).toBeHidden();
 });
 
 /** Folder card of a dock whose folder another conversation still holds. */

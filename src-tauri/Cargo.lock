@@ -4797,6 +4797,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "session-reading",
  "shown-changes",
  "source-library",
  "started-work",

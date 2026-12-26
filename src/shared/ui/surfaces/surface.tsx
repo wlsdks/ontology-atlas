@@ -27,6 +27,8 @@ export interface SurfaceProps {
   origin?: string;
   as?: 'div' | 'section' | 'aside';
   onExited?: () => void;
+  /** How long it stays for a longer way out than its own class. */
+  exitMs?: number;
   /** Role and name must sit on the root to reach assistive technology. */
   id?: string;
   role?: string;
@@ -59,10 +61,11 @@ export function Surface({
   style,
   as: Tag = 'div',
   onExited,
+  exitMs,
   ref,
   ...rest
 }: SurfaceProps) {
-  const { mounted, exiting } = usePanelPresence(open);
+  const { mounted, exiting } = usePanelPresence(open, exitMs);
   const wasMounted = useRef(mounted);
 
   useEffect(() => {

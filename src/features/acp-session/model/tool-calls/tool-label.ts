@@ -59,7 +59,7 @@ const INTENT_LABEL_KEYS: Readonly<Record<string, string>> = {
 
 /** The labels this table uses, for the contract that binds it to the server's own inventory. */
 export const VAULT_TOOL_LABEL_KEYS: readonly string[] = [
-  ...new Set([...Object.values(VAULT_TOOL_KEYS), ...Object.values(INTENT_LABEL_KEYS), 'findTools']),
+  ...new Set([...Object.values(VAULT_TOOL_KEYS), ...Object.values(INTENT_LABEL_KEYS), 'findTools', 'askPerson', 'showPlan']),
 ];
 
 export interface ToolLabel {
@@ -79,6 +79,9 @@ export interface ToolLabel {
 export const TOOL_LOOKUPS: ReadonlySet<string> = new Set(['ToolSearch', 'tool_search']);
 
 const TOOL_LOOKUP_LABEL: ToolLabel = { kind: 'known', text: 'findTools' };
+
+/** Claude Code's own names for a question to the person and for its plan. */
+const PERSON_FACING_TOOL_KEYS: Readonly<Record<string, string>> = { AskUserQuestion: 'askPerson', ExitPlanMode: 'showPlan' };
 
 /** Such a call's argument is a query in the agent's own syntax, so no row shows it. */
 export function isToolLookup(label: ToolLabel): boolean {
@@ -145,6 +148,8 @@ export function toolLabel(title: string, vaultServerName: string, rawInput?: unk
   const trimmed = title.trim();
   if (!trimmed) return { kind: 'raw', text: '' };
   if (TOOL_LOOKUPS.has(trimmed)) return TOOL_LOOKUP_LABEL;
+  const personFacing = ownValue(PERSON_FACING_TOOL_KEYS, trimmed);
+  if (personFacing) return { kind: 'known', text: personFacing };
 
   const ourPrefix = `mcp__${vaultServerName}__`;
   if (trimmed.startsWith(ourPrefix)) {

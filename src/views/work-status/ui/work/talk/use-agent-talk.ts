@@ -6,7 +6,7 @@ import { openStream } from '@/shared/lib/atlas-client/open-stream';
 
 import { createPlaceChoice, hearingOf, talkOffer, type TalkOffer, type TalkPlace } from '../../../model/talk/talk-place';
 import { rowStandingOf, type RowStanding } from '../../../model/talk/row-standing';
-import { createTaskTalk, type TaskTalk } from '../../../model/talk/task-talk';
+import { createTaskTalk, type TaskTalk } from '@/shared/lib/agent-chat/talk/task-talk';
 
 /** Which agent's conversation: each of a task has one of its own. */
 export interface TalkOf {

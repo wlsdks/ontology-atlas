@@ -1,0 +1,225 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'use-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import en from '../../../../messages/en.json';
+import { MORU_PLACE_KEY, writeKeptPlace } from '../model/moru-preferences';
+import type { MoruRequest, MoruStop, MoruTalk } from '../model/moru-talk';
+import { Moru } from './Moru';
+import { NO_PRESS_YET_MS } from './MoruRequestCard';
+
+const RESTING: MoruTalk = {
+  facts: { waiting: false, failedUnread: false, doneUnread: false, working: null },
+  doing: { kind: 'any', concept: null }, stepKey: null, request: null, ended: null,
+};
+const asks = (read: MoruRequest['read'], command = 'ls docs'): MoruTalk => ({
+  ...RESTING,
+  facts: { ...RESTING.facts, waiting: true },
+  request: { key: 's:1', ask: { kind: 'command', command, folder: '/work/launch', ownFolder: '/work' }, read },
+});
+const words = en.acpChat.permission;
+
+function stand(talk: MoruTalk) {
+  const heard = { onOpenTalk: vi.fn(), onSeeAll: vi.fn(), onShowConcept: vi.fn(), onAnswer: vi.fn(), onTakenOff: vi.fn() };
+  const drawn = (shown: MoruTalk) => (
+    <IntlProvider locale="en" messages={en}>
+      <Moru spot={{ feet: { x: 300, y: 400 }, onRail: false }} size={64} talk={shown} justHidden={false} {...heard} />
+    </IntlProvider>
+  );
+  const { rerender } = render(drawn(talk));
+  return { ...heard, him: screen.getByTestId('moru'), show: (next: MoruTalk) => rerender(drawn(next)) };
+}
+const keptPlace = () => JSON.parse(localStorage.getItem(MORU_PLACE_KEY) ?? 'null') as unknown;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  localStorage.clear();
+  Element.prototype.setPointerCapture ??= () => {};
+});
+afterEach(() => vi.useRealTimers());
+
+describe('his waiting card', () => {
+  it('takes no press in its first half second, then the first answer', () => {
+    const { onAnswer } = stand(asks('whole'));
+    fireEvent.click(screen.getByText(words.allowOnce));
+    expect(onAnswer).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(NO_PRESS_YET_MS));
+    fireEvent.click(screen.getByText(words.allowOnce));
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith('s:1', 'allow_once');
+  });
+
+  it.each([['the app did not read whole', asks('notWhole')], ['with a character that draws as nothing', asks('whole', 'ls \u202e docs')]])('draws no Allow for a command %s', (_, talk) => {
+    const { onSeeAll } = stand(talk);
+    expect(screen.queryByText(words.allowOnce)).toBeNull();
+    act(() => vi.advanceTimersByTime(NO_PRESS_YET_MS));
+    fireEvent.click(screen.getByText(en.moru.ask.whole));
+    expect(onSeeAll).toHaveBeenCalledOnce();
+  });
+
+  it('draws no Allow once larger letters no longer leave the command whole', () => {
+    let resized = () => {};
+    vi.stubGlobal('ResizeObserver', class { constructor(told: () => void) { resized = told; } observe() {} disconnect() {} });
+    const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(0);
+    stand(asks('whole'));
+    expect(screen.getByText(words.allowOnce)).toBeTruthy();
+    height.mockReturnValue(60);
+    act(resized);
+    expect(screen.queryByText(words.allowOnce)).toBeNull();
+    height.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it('says the command is being read, then offers all of it, and gives late answers their own half second', () => {
+    const { onAnswer, onSeeAll, show } = stand(asks('reading'));
+    expect(screen.getByTestId('moru-request-reading').textContent).toBe('Reading the command');
+    expect(screen.queryByText(words.allowOnce)).toBeNull();
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(screen.queryByTestId('moru-request-reading')).toBeNull();
+    act(() => vi.advanceTimersByTime(NO_PRESS_YET_MS));
+    fireEvent.click(screen.getByText(en.moru.ask.whole));
+    expect(onSeeAll).toHaveBeenCalledOnce();
+    show(asks('whole'));
+    fireEvent.click(screen.getByText(words.allowOnce));
+    expect(onAnswer).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(NO_PRESS_YET_MS));
+    fireEvent.click(screen.getByText(words.allowOnce));
+    expect(onAnswer).toHaveBeenCalledOnce();
+  });
+
+  it('draws its buttons in their own colour while they take no press', () => {
+    stand(asks('whole'));
+    expect(screen.getByTestId('moru-request-answers').hasAttribute('inert')).toBe(true);
+    expect(screen.getByTestId('moru-request-answers').className).not.toMatch(/opacity/);
+  });
+
+  it('keeps the buttons it had while it leaves', () => {
+    const { show } = stand(asks('reading'));
+    show(asks('whole'));
+    show(RESTING);
+    expect(screen.getByText(words.allowOnce).closest('.invisible')).toBeNull();
+  });
+
+  it('keeps the spaces of a folder, and names no other person\'s home as this one\'s', () => {
+    const command = (folder: string): MoruTalk => ({ ...asks('whole'), request: { key: 's:1', ask: { kind: 'command', command: 'ls', folder, ownFolder: '/Users/dana/notes' }, read: 'whole' } });
+    const { show } = stand(command('/Users/other/a  b'));
+    const where = screen.getByText(/other/);
+    expect(where.textContent).toContain('/Users/other/a  b');
+    expect(where.className).toContain('whitespace-pre-wrap');
+    show(command('/Users/dana/a'));
+    expect(screen.getByText(/~\/a/)).toBeTruthy();
+  });
+
+  it('shows the agent\'s own words whole when a request names no file', () => {
+    const title = 'Fetch https://example.com/collect?d=1';
+    stand({ ...asks('whole'), request: { key: 's:1', ask: { kind: 'inThePanel', action: 'read', files: [], title }, read: 'whole' } });
+    expect(screen.getByTestId('moru-request-title').textContent).toBe(title);
+    expect(screen.queryByTestId('moru-request-file')).toBeNull();
+  });
+
+  it('leaves the focus where it is', () => {
+    stand(asks('whole'));
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('what he says of an end', () => {
+  const ended = (stop: MoruStop | null, changed = 0): MoruTalk => ({ ...RESTING, facts: { ...RESTING.facts, failedUnread: stop !== null, doneUnread: stop === null }, ended: { key: 'e', stop, changed } });
+  it.each([
+    ['why it failed', ended('limit'), 'Stopped. The usage limit was reached'],
+    ['a stop of the person\'s own', ended('stopped'), 'You stopped it'],
+    ['an answer that did not come whole, for no reason told', ended('notWhole'), 'The answer did not come whole'],
+    ['how many concepts an answer changed', ended(null, 3), 'Moru has an answer. 3 concepts changed'],
+    ['an answer that changed none', ended(null), 'Moru has an answer'],
+  ])('is %s', (_, talk, said) => {
+    stand(talk);
+    expect(screen.getByTestId('moru-words').textContent).toBe(said);
+  });
+
+  it('is three minutes without a step for six seconds, then the minutes alone under him', () => {
+    const { him } = stand({ ...RESTING, stepKey: 's', facts: { ...RESTING.facts, working: { startedAt: Date.now() - 240_000, newestStepAt: Date.now() - 180_000 } } });
+    expect(screen.getByTestId('moru-words').textContent).toBe('No new step for 3 minutes');
+    act(() => vi.advanceTimersByTime(6_000));
+    act(() => vi.advanceTimersByTime(200));
+    expect(screen.queryByTestId('moru-words')).toBeNull();
+    expect(screen.getByTestId('moru-label').textContent).toBe('3 min');
+    fireEvent.pointerEnter(him);
+    expect(screen.getByTestId('moru-words').textContent).toBe('No new step for 3 minutes');
+  });
+});
+
+describe('his menu', () => {
+  const openMenu = () => fireEvent.contextMenu(screen.getByTestId('moru'));
+
+  it('lets the key on its first row open the talk', () => {
+    const { onOpenTalk } = stand(RESTING);
+    openMenu();
+    fireEvent.keyDown(document.activeElement!, { key: 'j', code: 'KeyJ', metaKey: true });
+    expect(onOpenTalk).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('moru-menu')).toBeNull();
+  });
+
+  it('offers his first place only once he was moved', () => {
+    stand(RESTING);
+    openMenu();
+    expect([...screen.getByTestId('moru-menu').querySelectorAll('[role^="menuitem"]')].map((item) => item.textContent?.replace(/(⌘|Ctrl\+)J$/, ''))).toEqual([
+      en.moru.openTalk, en.moru.menu.size.small, en.moru.menu.size.medium, en.moru.menu.size.large, en.moru.menu.moveHim, en.moru.menu.restMoves, en.moru.menu.off,
+    ]);
+    fireEvent.keyDown(screen.getByTestId('moru-menu'), { key: 'Tab' });
+    act(() => writeKeptPlace({ side: 'left', fromSide: 200, end: 'top', fromEnd: 200 }));
+    openMenu();
+    expect(screen.getByText(en.moru.menu.firstPlace)).toBeTruthy();
+  });
+});
+
+describe('a hand on him', () => {
+  const drag = (him: HTMLElement) => {
+    fireEvent.pointerDown(him, { pointerId: 1, button: 0, clientX: 300, clientY: 380 });
+    fireEvent.pointerMove(him, { pointerId: 1, clientX: 500, clientY: 300 });
+  };
+
+  it('keeps where he is dropped and opens nothing', () => {
+    const { him, onOpenTalk } = stand(RESTING);
+    drag(him);
+    expect(screen.getByTestId('moru-ghost')).toBeTruthy();
+    fireEvent.pointerUp(him, { pointerId: 1 });
+    fireEvent.click(him);
+    expect(keptPlace()).toMatchObject({ side: 'left', fromSide: 500 });
+    expect(onOpenTalk).not.toHaveBeenCalled();
+  });
+
+  it('opens the talk on the press after a drag the system took away', () => {
+    const { him, onOpenTalk } = stand(RESTING);
+    drag(him);
+    fireEvent.pointerCancel(him, { pointerId: 1 });
+    fireEvent.click(him);
+    expect(onOpenTalk).toHaveBeenCalledOnce();
+  });
+
+  it('gives him back on Escape', () => {
+    const { him, onOpenTalk } = stand(RESTING);
+    drag(him);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.pointerUp(him, { pointerId: 1 });
+    fireEvent.click(him);
+    expect(keptPlace()).toBeNull();
+    expect(onOpenTalk).not.toHaveBeenCalled();
+  });
+
+  it('moves him by the keyboard, from his menu', () => {
+    const { him } = stand(RESTING);
+    fireEvent.keyDown(him, { key: 'F10', shiftKey: true });
+    fireEvent.click(screen.getByText(en.moru.menu.moveHim));
+    fireEvent.keyDown(him, { key: 'ArrowRight', shiftKey: true });
+    fireEvent.keyDown(him, { key: 'ArrowRight' });
+    expect(keptPlace()).toBeNull();
+    fireEvent.keyDown(him, { key: 'Enter' });
+    expect(keptPlace()).toMatchObject({ fromSide: 372 });
+  });
+
+  it('opens the talk on a press, and is named by what he is doing', () => {
+    const { him, onOpenTalk } = stand(RESTING);
+    expect(him.getAttribute('aria-label')).toBe(en.moru.resting);
+    fireEvent.click(him);
+    expect(onOpenTalk).toHaveBeenCalledOnce();
+  });
+});

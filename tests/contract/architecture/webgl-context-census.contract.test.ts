@@ -10,7 +10,7 @@ const LICENSED = {
   "src/widgets/ontology-map/light/light-layer.ts": "the map's light layer, which draws light only",
   "src/widgets/ontology-map/neural-gl/neural-gl.ts": "Neural's three.js painter, loaded on first entry to Neural",
   "src/views/library/expressive/constellation-scene.ts": "the Library constellation's three.js scene",
-  "src/widgets/terminal/screen/graphics-card.ts": "each shown terminal's letters, two at most, drawn by the terminal library and given back when it leaves the page",
+  "src/features/terminal/screen/graphics-card.ts": "each shown terminal's letters, two at most, drawn by the terminal library and given back when it leaves the page",
 } as const;
 
 const WEBGL = /getContext\(\s*["'`](?:webgl2?|experimental-webgl)["'`]|\bWebGLRenderer\b/;

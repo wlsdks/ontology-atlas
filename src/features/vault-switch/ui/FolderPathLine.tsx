@@ -15,7 +15,7 @@ export function FolderPathLine({ path, among = NO_PATHS, className }: { path: st
   const measureRef = useRef<HTMLSpanElement>(null);
   const [cut, setCut] = useState<MiddleCut | null>(null);
   const text = displayFolderPath(path);
-  const keptFolders = foldersToKeep(text, among.map(displayFolderPath));
+  const keptFolders = foldersToKeep(text, among.map((other) => displayFolderPath(other)));
 
   useLayoutEffect(() => {
     const measure = measureRef.current;

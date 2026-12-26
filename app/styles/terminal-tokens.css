@@ -1,5 +1,5 @@
 /*
- * The terminal (src/widgets/terminal). The ground is the app's own, the darkest surface, so the panels
+ * The terminal (src/features/terminal). The ground is the app's own, the darkest surface, so the panels
  * beside a terminal stand one step up; the text on it is off-white, for text read for hours. The sixteen colours are ours, each at least 4.5:1 on the
  * ground but for the black, which programs use as a ground.
  */

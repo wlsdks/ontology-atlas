@@ -463,4 +463,4 @@ Built below the page. No screen shows it yet, and Start asks for no report until
 - 2026-12-25: Work and its terminals run on Linux too. A row there says only that the agent runs, since Claude Code's list is
   read inside macOS's sandbox alone.
 - 2026-12-26: what came of a task is read, kept and told below the page ("What came of a task"). The line per started work holds
-  one thing more than was approved on 2026-12-24, the end; that needs the owner's yes before it lands.
+  one thing more than was approved on 2026-12-24, the end; the owner allowed it on 2026-12-26, masked, at most 2,000 characters, on this computer alone.

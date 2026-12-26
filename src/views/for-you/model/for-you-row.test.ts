@@ -4,7 +4,7 @@ import type { HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-
 
 import { FOR_YOU_GROUP_ORDER, forYouGroups, forYouHead, forYouRowKey, sharedAge, waitAge, type ForYouAskRow, type ForYouSessionRow } from './for-you-row';
 import { askRowsOf, sessionReadOf, sessionRowsOf, vaultRowsOf, workingWorktreesOf } from './use-for-you-sources';
-import { withCommandReads } from './use-whole-commands';
+import { withCommandReads } from './with-command-reads';
 
 const cutOff = (id: string, atMs: number) => ({ id, n: 0, act: 'work_status_cleanup', atMs, on: 'feat/x', isOfANewerAtlas: false, inOpenFolder: true, inCodeFolder: true });
 const ask = (key: string, since: number): ForYouAskRow => ({
@@ -112,7 +112,7 @@ describe('For you rows', () => {
       ['elsewhere', { agent: 'Codex', folderName: 'g', since: 5, folderRoot: '/g', ask: { action: 'edit' as const, target: 'a.md' }, request: null, door }],
       ['unsaid', { agent: 'Codex', folderName: 'f', since: 5 }],
     ]);
-    expect(askRowsOf(waits, '/f')).toEqual([{ kind: 'ask', key: 'here', agent: 'Codex', action: 'edit', target: 'a.md', command: null, cwd: null, path: null, card: null, answer: 'there', request: 'Tidy', since: 5, door }]);
+    expect(askRowsOf(waits, '/f')).toEqual([{ kind: 'ask', key: 'here', agent: 'Codex', action: 'edit', target: 'a.md', command: null, cwd: null, root: '/f', path: null, card: null, answer: 'there', request: 'Tidy', since: 5, door }]);
     const run = { action: 'execute' as const, target: 'Build', cwd: '/f/app' };
     expect(askRowsOf(new Map([['run', { ...waits.get('here')!, ask: run } as never]]), '/f')[0]).toMatchObject({ command: null, cwd: '/f/app', answer: 'there' });
     const command = { ...waits.get('here')!, ask: run, answer: { kind: 'command' as const, command: 'pnpm build', cwd: '/f/app' } };

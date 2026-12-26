@@ -1,7 +1,7 @@
 /** Export the decorative companion from retained native-resolution catalogue frames. */
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const require = createRequire(import.meta.url);
 const sharp = require('sharp');
@@ -13,6 +13,12 @@ export const NATIVE_ROWS = {
   write: 'save', code: 'laptop-code', 'flipper-groove': 'flipper-groove', success: 'dance',
 };
 
+/** The clips the standing figure and his flight play, each at both sizes he can stand in. */
+const FIGURE_CLIPS = [
+  'blink', 'desk-type', 'heads-up', 'await-permission', 'reply-ready', 'cut-off', 'picked-up', 'monitor-read', 'nod-off', 'glide', 'galumph-left',
+];
+const FIGURE_FACES = ['portrait', 'working', 'waiting', 'done', 'failed'];
+
 export async function buildMoruCompanion() {
   const root = 'assets/brand/moru';
   const catalogue = JSON.parse(await readFile(`${root}/moru.json`, 'utf8'));
@@ -22,6 +28,22 @@ export async function buildMoruCompanion() {
   for (const [state, id] of Object.entries(NATIVE_ROWS)) {
     await writeFile(`public/brand/mascot-${state}-row-128.png`, await readFile(`${root}/${catalogue.clips[id].sprite}`));
   }
+  await exportFigure(catalogue, root);
+}
+
+async function exportFigure(catalogue, root) {
+  const folder = 'public/brand/moru-figure', durations = {};
+  await mkdir(folder, { recursive: true });
+  for (const id of FIGURE_CLIPS) {
+    const clip = catalogue.clips[id];
+    durations[id] = clip.durationsMs;
+    await writeFile(`${folder}/${id}-128.png`, await readFile(`${root}/${clip.sprite}`));
+    await writeFile(`${folder}/${id}-64.png`, await readFile(`${root}/${clip.sprite64}`));
+  }
+  for (const face of FIGURE_FACES) {
+    await writeFile(`${folder}/face-${face}-32.png`, await readFile(`${root}/${catalogue.poses[`compact-${face}`].path}`));
+  }
+  await writeFile('src/features/moru/model/figure-clips.json', JSON.stringify(durations, null, 2) + '\n');
 }
 
 async function exportSheet(name, sequence, catalogue, root) {

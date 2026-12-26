@@ -90,7 +90,7 @@ pub(crate) fn proposed(message: &str) -> String {
 }
 
 /// The first sentence of `message` without greetings and secrets, at most [`MOST_KEPT`] characters.
-pub(crate) fn kept_words(message: &str) -> String {
+pub fn kept_words(message: &str) -> String {
     let message = beginning_of(message);
     let sentence = first_said(&message).map_or("", |(sentence, _)| sentence);
     short_line(sentence)

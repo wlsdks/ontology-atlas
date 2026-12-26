@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { AnswerGiven, Brief, LineBody, TalkLine, TalkTurn } from '@/shared/contract/task-asks';
 
-import { askedOf, changed, did, lineOf, momentAt, ran, readOf, saidOf, talkOf, turnOf } from './talk.fixture';
+import { askedOf, changed, did, lineOf, momentAt, ran, readOf, saidOf, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { createTalkGroups, type StepsOfKind } from './talk-rows';
 
 const groupsOf = (lines: TalkLine[], turns: TalkTurn[] = [turnOf('one')]) => createTalkGroups()({ lines, turns });
