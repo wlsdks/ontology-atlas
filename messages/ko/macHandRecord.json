@@ -1,3 +1,59 @@
 {
-  "title": "에이전트가 이 앱에서 한 일"
+  "shown": {
+    "within": "‘{within}’에 ‘{what}’{josa} 보여요",
+    "alone": "‘{what}’{josa} 보여요",
+    "detail": "Atlas가 {app} 화면에서 직접 읽었어요. {time}",
+    "untimed": "Atlas가 {app} 화면에서 직접 읽었어요."
+  },
+  "changed": {
+    "press": "‘{part}’{josa} 누른 뒤 화면이 바뀌었어요",
+    "write": "‘{text}’{josa} 적은 뒤 화면이 바뀌었어요",
+    "set": "‘{part}’{josa} 바꾼 뒤 화면이 바뀌었어요",
+    "key": "{part} 키를 누른 뒤 화면이 바뀌었어요",
+    "detail": "새로 보이는 것: ‘{what}’"
+  },
+  "nothing": {
+    "press": "‘{part}’{josa} 눌렀지만 아직 바뀐 것이 안 보여요",
+    "write": "‘{text}’{josa} 적었지만 아직 바뀐 것이 안 보여요",
+    "set": "‘{part}’{josa} 바꿨지만 아직 바뀐 것이 안 보여요",
+    "key": "{part} 키를 눌렀지만 아직 바뀐 것이 안 보여요",
+    "detail": "{time}에 Atlas가 화면을 다시 읽었어요."
+  },
+  "cannotTell": {
+    "title": "됐는지 Atlas가 알 수 없어요",
+    "detail": "바뀐 내용을 글로 확인하지 못했어요. {app}에서 직접 봐 주세요."
+  },
+  "onlyLooked": {
+    "title": "읽기만 했어요",
+    "detail": "{app}에서 누른 것은 없어요."
+  },
+  "stopped": {
+    "title": "중지했어요",
+    "nothing": "누른 것은 없어요.",
+    "sent": {
+      "press": "‘{part}’{josa} 이미 눌렀어요. 그 뒤로 누른 것은 없어요.",
+      "write": "‘{text}’{josa} 이미 적었어요. 그 뒤로 누른 것은 없어요.",
+      "set": "‘{part}’{josa} 이미 바꿨어요. 그 뒤로 누른 것은 없어요.",
+      "key": "{part} 키는 이미 눌렀어요. 그 뒤로 누른 것은 없어요."
+    },
+    "after": "그 뒤로 누른 것은 없어요."
+  },
+  "upTo": {
+    "press": "‘{part}’까지 눌렀어요.",
+    "write": "‘{text}’까지 적었어요.",
+    "set": "‘{part}’까지 바꿨어요.",
+    "key": "{part} 키까지 눌렀어요."
+  },
+  "front": {
+    "waits": "지금 {app}{josa} 쓰고 있어서 기다려요",
+    "waited": "{app}{josa} 쓰고 있어서 기다렸어요",
+    "detail": "다른 앱으로 간 뒤 이어서 하기를 눌러 주세요."
+  },
+  "permission": {
+    "off": "macOS에서 Atlas Hand가 꺼져 있어요",
+    "wasOff": "macOS에서 Atlas Hand가 꺼져 있었어요",
+    "nothing": "아직 아무것도 누르지 않았어요.",
+    "detail": "켠 뒤 이어서 하기를 눌러 주세요."
+  },
+  "goOn": "이어서 하기"
 }

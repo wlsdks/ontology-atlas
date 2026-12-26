@@ -13,7 +13,7 @@ describe('chat panel: honest about what it cannot do', () => {
   it('a turn that keeps talking is never called stalled however long it runs', async () => {
     vi.useFakeTimers();
     const { result, rerender } = renderHook(
-      ({ lastTurnUpdateAt }) => useTurnSilence({ busy: true, lastTurnUpdateAt, pending: null, status: 'thinking' }),
+      ({ lastTurnUpdateAt }) => useTurnSilence({ busy: true, lastTurnUpdateAt, waitsForPerson: false, status: 'thinking' }),
       { initialProps: { lastTurnUpdateAt: Date.now() } },
     );
 
