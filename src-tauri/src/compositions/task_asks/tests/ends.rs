@@ -4,7 +4,7 @@ use std::fs;
 
 use serde_json::{Value, json};
 
-use super::{Desk, until};
+use super::{Desk, TASK, act, asked_of, one, until};
 
 /// It runs the person's own hooks and those it was handed, as Claude Code does, for each report the test
 /// writes down.
@@ -39,6 +39,24 @@ impl Telling {
 
     fn home(&self, name: &str) -> std::path::PathBuf {
         self.0.root.join("home").join(name)
+    }
+
+    /// What the page is told came of the task.
+    fn came(&self) -> Option<Value> {
+        let told = asked_of(&self.0.acts(), "task_ends", &json!({})).unwrap();
+        let ends = told["ends"].as_array().unwrap();
+        assert!(ends.iter().all(|end| end["task"] == TASK), "{told}");
+        ends.first().map(|end| end["came"].clone())
+    }
+
+    fn settles(&self, end: &Value, settled: &str) -> Result<String, &'static str> {
+        let input = json!({ "task": TASK, "end": end["id"], "settled": settled });
+        act(&self.0.acts(), "task_end_settle", &input).map(|told| one(&told))
+    }
+
+    fn leaves(&self) {
+        fs::write(self.home("telling"), "leaves\n").unwrap();
+        fs::rename(self.home("telling"), self.home("tells")).unwrap();
     }
 
     pub(crate) fn tells(&self, reports: &[Value]) {
@@ -88,4 +106,60 @@ fn a_started_task_reports_its_last_message_beside_the_persons_own_hooks() {
             .contains("Both links are fixed.")
     );
     assert_eq!(fs::read_to_string(own).unwrap(), settings);
+}
+
+#[test]
+fn what_came_of_a_task_is_told_until_the_person_put_it_away() {
+    let desk = Telling::new();
+    assert_eq!(desk.came(), None);
+    let report = "Did:\n- Fixed `src/login.ts`\n\nDecided:\n- None\n\nLeft out:\n- [[capabilities/sign-in]]\n\n\
+                  Not checked:\n- Safari";
+    desk.tells(&[asked("fix it"), answered(report)]);
+    until("the end", || desk.came().is_some());
+    let came = desk.came().unwrap();
+    assert_eq!(
+        came["how"],
+        json!({ "kind": "at-rest", "stillRuns": "nothing" })
+    );
+    let report = &came["told"]["report"];
+    let line = |text: &str, names: Value| json!({ "kind": "told", "lines": [{ "text": text, "names": names }] });
+    let file = json!([{ "kind": "file", "path": "src/login.ts" }]);
+    assert_eq!(report["did"], line("Fixed `src/login.ts`", file), "{came}");
+    assert_eq!(report["decided"], json!({ "kind": "said-none" }));
+    let concept = json!([{ "kind": "concept", "concept": "capabilities/sign-in" }]);
+    assert_eq!(report["leftOut"], line("[[capabilities/sign-in]]", concept));
+
+    assert_eq!(desk.settles(&came, "read").as_deref(), Ok("done"));
+    assert_eq!(desk.came().unwrap()["settled"], "read");
+    assert_eq!(desk.settles(&came, "put-away").as_deref(), Ok("done"));
+    assert_eq!(desk.came().unwrap()["settled"], "put-away");
+
+    desk.tells(&[asked("and the page?"), answered("It is fixed too.")]);
+    until("a later turn", || {
+        desk.came().unwrap()["since"] == "went-on"
+    });
+    assert_eq!(desk.came().unwrap()["id"], came["id"], "the report stands");
+    desk.tells(&[asked("again"), answered(REPORT_OF_LITTLE)]);
+    until("another report", || {
+        desk.came().unwrap()["id"] != came["id"]
+    });
+    let no_such = Err("task-end-settle-no-such-end");
+    assert_eq!(desk.settles(&came, "read"), no_such);
+    assert_eq!(desk.came().unwrap()["settled"], "not");
+}
+
+const REPORT_OF_LITTLE: &str = "Did:\n- Nothing\n\nNot checked:\n- None";
+
+#[test]
+fn an_agent_that_leaves_in_the_middle_is_told_apart_from_one_at_rest() {
+    let desk = Telling::new();
+    desk.tells(&[asked("fix it")]);
+    desk.leaves();
+    until("the end", || desk.came().is_some());
+    let came = desk.came().unwrap();
+    let how = json!({ "kind": "before-its-end", "why": "agent-left" });
+    assert_eq!(
+        (&came["how"], &came["told"]["kind"]),
+        (&how, &json!("nothing"))
+    );
 }

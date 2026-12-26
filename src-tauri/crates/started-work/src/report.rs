@@ -12,6 +12,7 @@ use secret_text::MASK;
 
 use crate::branch_name::in_one_line;
 use crate::masked_words::{lines_without_secrets, without_secrets};
+use crate::what_came::ReportAsked;
 
 /// What Atlas adds to the first message of a task, as the box shows it.
 pub(crate) const REPORT_REQUEST: &str = "When the work is over, end your last message with these four \
@@ -20,11 +21,33 @@ short list in the language of this message: what you did, what you decided for m
 you left out and why, and what you did not check. Write `- None` where there is nothing. Put the name of a \
 file in backticks.";
 
+/// What Start adds to this message, if anything: nothing to an empty one, which begins no turn.
+pub(crate) fn request_behind(message: &str) -> Option<&'static str> {
+    let message = message.trim_start();
+    (!message.is_empty() && !message.starts_with(COMMAND)).then_some(REPORT_REQUEST)
+}
+
+/// The message as the agent gets it.
+pub(crate) fn with_request(message: &str, asked: ReportAsked) -> String {
+    match request_behind(message).filter(|_| asked == ReportAsked::Yes) {
+        Some(request) => format!("{message}{BETWEEN}{request}"),
+        None => message.to_owned(),
+    }
+}
+
+/// How many bytes [`with_request`] adds.
+pub(crate) fn length_of_request(message: &str, asked: ReportAsked) -> usize {
+    with_request(message, asked).len() - message.len()
+}
+
 /// The most that is kept of an end, in characters.
 const MOST_KEPT: usize = 2_000;
 const LONGEST_LINE: usize = 300;
 /// How much of the end of a message is looked through for a report, and of its beginning for its words.
 const READ_BYTES: usize = 64 * 1024;
+/// A command of Claude Code, such as `/review`, would take what stands behind it for its own.
+const COMMAND: char = '/';
+const BETWEEN: &str = "\n\n";
 const CUT: char = '…';
 
 #[wire(output)]
@@ -203,6 +226,11 @@ fn first_words(message: &str) -> KeptWords {
 
 const fn whole(is_whole: bool) -> Whole {
     if is_whole { Whole::Yes } else { Whole::No }
+}
+
+/// What is read of a kept text.
+pub(crate) fn short_of(kept: &str) -> String {
+    cut_to(kept, MOST_KEPT)
 }
 
 fn cut_to(text: &str, most: usize) -> String {

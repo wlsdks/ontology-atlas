@@ -21,14 +21,19 @@ use crate::git::FindBase;
 use crate::kept_lines::{KeptLine, KeptLines};
 use crate::making::{MOST_TIME, Made, claims, make};
 use crate::project::{Project, left_out};
+use crate::report::{length_of_request, request_behind, with_request};
 use crate::terminals::{self, At, Conversation, Told};
+use crate::what_came::{KeptEnd, KeptTurn, ReportAsked};
 
 mod coming_back;
+mod ends;
 mod folders;
 mod for_a_panel;
 mod on_an_account;
 mod who_is_signed_in;
 use coming_back::Looked;
+use ends::OfTask;
+pub use ends::{EndedTask, NotSettled, TaskEnd};
 use who_is_signed_in::OpensWith;
 pub use who_is_signed_in::signed_in;
 
@@ -83,6 +88,8 @@ pub struct Ask {
     /// The branch exactly as it was shown or typed; a taken one is refused. `None` takes the
     /// proposed name, or the next free one like it.
     pub branch: Option<String>,
+    /// Whether the box showed the sentence [`Preview::Would`] gives, which then stands behind the message.
+    pub report: ReportAsked,
     /// The account the box showed. The task keeps it for good.
     pub account: AccountId,
     pub size: Size,
@@ -98,25 +105,6 @@ pub trait Talks: Send + Sync {
 
     /// The task left the list, and nothing of it is shown any more.
     fn left_the_list(&self, task: Uuid);
-}
-
-struct OfTask {
-    task: Uuid,
-    talks: Arc<dyn Talks>,
-}
-
-impl HearsTalk for OfTask {
-    fn opened(&self, terminal: &str) {
-        self.talks.opened(self.task, terminal);
-    }
-
-    fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {
-        self.talks.hear(self.task, terminal, said, now)
-    }
-
-    fn forgotten(&self, terminal: &str) {
-        self.talks.forgotten(self.task, terminal);
-    }
 }
 
 /// The tasks of this run of Atlas and those kept from earlier ones. A clone is the same tasks.
@@ -185,6 +173,9 @@ struct Task {
     name: Option<String>,
     /// Held until its conversation is known to have begun.
     message: Option<String>,
+    report_asked: ReportAsked,
+    last_turn: Option<KeptTurn>,
+    came: Option<KeptEnd>,
     branch: String,
     folder: PathBuf,
     account: Option<Account>,
@@ -261,7 +252,11 @@ impl StartedWork {
 
     fn talk_of(&self, task: Uuid) -> Option<Arc<dyn HearsTalk>> {
         let talks = Arc::clone(self.talks.get()?);
-        Some(Arc::new(OfTask { task, talks }))
+        Some(Arc::new(OfTask::new(
+            task,
+            talks,
+            Arc::downgrade(&self.held),
+        )))
     }
 
     /// Has the agent that asked carry the order out. A leave needs the proof that its line is on the
@@ -281,14 +276,17 @@ impl StartedWork {
     }
 
     fn held(&self) -> MutexGuard<'_, Held> {
-        self.held
-            .held
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        self.held.held()
     }
 
     /// What Start would do with this text. It writes nothing, and asks Git once in a few seconds.
-    pub fn preview(&self, repository: &Path, message: &str, branch: Option<&str>) -> Preview {
+    pub fn preview(
+        &self,
+        repository: &Path,
+        message: &str,
+        branch: Option<&str>,
+        report: ReportAsked,
+    ) -> Preview {
         if terminals::all(&self.host).is_none() {
             return Preview::Refused {
                 why: Refusal::NotSupportedHere,
@@ -311,7 +309,10 @@ impl StartedWork {
             branch: shown,
             from: project.from.clone(),
             left_out: *left_out,
-            problem: checked_message(message).err().or_else(|| named.err()),
+            report_request: request_behind(message),
+            problem: checked_message(message, report)
+                .err()
+                .or_else(|| named.err()),
         }
     }
 
@@ -396,7 +397,7 @@ impl StartedWork {
     fn begin(&self, ask: &Ask) -> Result<(Project, Making<'_>), NotBegun> {
         let running = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         self.held().check_box(ask.id)?;
-        checked_message(&ask.message)?;
+        checked_message(&ask.message, ask.report)?;
         if terminals::is_full(&running) {
             return Err(Refusal::TooManyTerminals {
                 most: terminal_host::MOST_TERMINALS,
@@ -439,6 +440,12 @@ impl StartedWork {
             work,
             name: held.find(ask.id).and_then(|failed| failed.name.clone()),
             message: Some(message),
+            report_asked: match request_behind(&ask.message) {
+                Some(_) => ask.report,
+                None => ReportAsked::No,
+            },
+            last_turn: None,
+            came: None,
             folder: project.folder_of(&branch),
             branch: branch.clone(),
             account,
@@ -560,7 +567,8 @@ impl StartedWork {
         let (folder, account, session, message) = {
             let mut held = self.held();
             let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
-            let message = task.message.clone().filter(|_| way.sends_message);
+            let message = task.message.as_deref().filter(|_| way.sends_message);
+            let message = message.map(|message| with_request(message, task.report_asked));
             (
                 task.folder.clone(),
                 task.account.clone(),
@@ -762,13 +770,14 @@ fn chosen_branch(
     Ok(name)
 }
 
-fn checked_message(message: &str) -> Result<(), Refusal> {
+fn checked_message(message: &str, report: ReportAsked) -> Result<(), Refusal> {
+    let added = length_of_request(message, report);
     let count = message.chars().count();
     let is_carried = |(at, letter): &(usize, char)| {
-        at + letter.len_utf8() <= terminal_host::LONGEST_FIRST_MESSAGE
+        at + letter.len_utf8() + added <= terminal_host::LONGEST_FIRST_MESSAGE
     };
     let carried = message.char_indices().take_while(is_carried).count();
-    let most = LONGEST_MESSAGE.min(carried);
+    let most = (LONGEST_MESSAGE - added).min(carried);
     if count > most {
         return Err(Refusal::TooLong { most, count });
     }
@@ -840,6 +849,12 @@ impl Drop for Making<'_> {
         held.read = None;
         drop(held);
         self.work.held.a_start_ended.notify_all();
+    }
+}
+
+impl Shared {
+    fn held(&self) -> MutexGuard<'_, Held> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -1026,7 +1041,10 @@ mod elsewhere_tests {
         };
         assert_eq!(work.list(), Err(why.clone()));
         let refused = Preview::Refused { why: why.clone() };
-        assert_eq!(work.preview(Path::new("/"), "work", None), refused);
+        assert_eq!(
+            work.preview(Path::new("/"), "work", None, ReportAsked::No),
+            refused
+        );
         let turns = Turns::shared_with_nobody();
         assert_eq!(work.start(&turns, &ask), StartAnswer::Refused { why });
     }

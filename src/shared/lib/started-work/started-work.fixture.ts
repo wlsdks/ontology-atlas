@@ -14,6 +14,7 @@ export const plannedStart: Extract<StartPreview, { is: 'would' }> = {
     fetchedAt: 1_798_000_060_000,
   },
   leftOut: 'ignoredFiles',
+  reportRequest: 'At the end, say what you did.',
   problem: null,
 };
 

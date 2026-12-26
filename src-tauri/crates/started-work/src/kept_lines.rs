@@ -19,6 +19,7 @@ use uuid::Uuid;
 use crate::answers::{LostLine, WhyLost};
 use crate::branch_name::short_line;
 use crate::project::is_something_at;
+use crate::what_came::{AsKept, KeptEnd, KeptTurn};
 
 /// A build that writes another tool, or means something else by a field, writes a larger one.
 const FORMAT: u32 = 1;
@@ -54,6 +55,13 @@ pub(crate) struct KeptLine {
     /// without this field: it does not say that none began, and nothing is refused for it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) has_begun: bool,
+    /// The first message asked for a report at the end.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) report_asked: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) last_turn: Option<AsKept<KeptTurn>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) what_came: Option<AsKept<KeptEnd>>,
     /// Fields of a later build, written back as they were found.
     #[serde(flatten)]
     later: Map<String, Value>,
@@ -74,15 +82,21 @@ impl KeptLine {
             conversations: Vec::new(),
             started_at: 0,
             has_begun: false,
+            report_asked: false,
+            last_turn: None,
+            what_came: None,
             later: Map::new(),
         }
     }
 
     /// `self` over what stands in the file: a later build's fields and a conversation another Atlas
-    /// began, or saw begin, stay.
+    /// began, or saw begin, stay, and so does an end it heard later.
     pub(crate) fn over(mut self, standing: Self) -> Self {
         self.later = standing.later;
         self.has_begun |= standing.has_begun;
+        self.report_asked |= standing.report_asked;
+        self.last_turn = AsKept::newer(self.last_turn, standing.last_turn);
+        self.what_came = AsKept::newer(self.what_came, standing.what_came);
         for conversation in standing.conversations {
             if !self.conversations.contains(&conversation) {
                 self.conversations.push(conversation);

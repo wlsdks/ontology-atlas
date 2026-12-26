@@ -3,6 +3,8 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** What came of each started task when its agent last came to rest, in the agent's own words. */
+    task_ends: { kind: 'fetch'; input: TaskEndsInput; output: TaskEndsOutput; code: 'task-ends-not-supported-here' };
     /** The lines of a task's conversation before one, the newest of them. */
     task_talk_before: { kind: 'query'; input: TaskTalkBeforeInput; output: EarlierLines; code: 'task-talk-before-not-held' };
     /** What one step of a task's agent was given and gave back. */
@@ -19,6 +21,8 @@ declare module '@/shared/lib/atlas-client/call' {
     talk_stop: { kind: 'act'; input: TalkStopInput; shown: null; did: null; code: 'talk-stop-agent-asks' | 'talk-stop-agent-gone' | 'talk-stop-busy' | 'talk-stop-line-not-found' | 'talk-stop-menu-stands' | 'talk-stop-no-talk' | 'talk-stop-not-working' };
     /** Answers what the agent of a started task asks, once. */
     task_ask_answer: { kind: 'act'; input: TaskAskAnswerInput; shown: null; did: null; code: 'task-ask-answer-does-not-fit' | 'task-ask-leave-not-noted' | 'task-ask-not-waiting' };
+    /** Notes that the person read what came of a task, or put it away. */
+    task_end_settle: { kind: 'act'; input: TaskEndSettleInput; shown: null; did: null; code: 'task-end-settle-no-such-end' | 'task-end-settle-not-saved' };
   }
   interface Streams {
     /** What the agent of each started task asks the person now, and how each stands. */
@@ -40,6 +44,8 @@ hears: Hears, stands: TalkStanding,
  * When its last turn ended. `None` while one runs, or before the first.
  */
 turnEndedAt: Moment | null, };
+
+export type AgentTold = { "kind": "report", report: Report, } | { "kind": "words", text: string, whole: Whole, } | { "kind": "nothing" };
 
 /**
  * What the person answered: nobody else answers here.
@@ -99,7 +105,17 @@ export type EarlierLines = { lines: Array<TalkLine>, turns: Array<TalkTurn>,
  */
 earlier: Count, };
 
+/**
+ * Of one end of one task and no later one, also after a restart.
+ */
+export type EndId = string;
+
 export type Ended = { "kind": "whole" } | { "kind": "stopped" } | { "kind": "failed", by: FailedBy, } | { "kind": "not-told" };
+
+/**
+ * The id a task has in the list of started work.
+ */
+export type EndedTask = string;
 
 /**
  * Why a turn failed, as far as its agent tells.
@@ -137,6 +153,8 @@ export type HowHeard = { "kind": "growing" } | { "kind": "whole" } | { "kind": "
  * What was heard behind each missing part.
  */
 behind: Array<string>, };
+
+export type HowItEnded = { "kind": "at-rest", stillRuns: StillRuns, } | { "kind": "before-its-end", why: WhyStopped, };
 
 /**
  * The runner's name for one thing of its conversation: a message, a call, a turn or a question.
@@ -183,6 +201,8 @@ export type Millis = number;
  */
 export type Moment = string;
 
+export type Named = { "kind": "file", path: string, } | { "kind": "concept", concept: string, };
+
 /**
  * What the agent itself offers beside a question: allowed so, it does not ask the same again.
  */
@@ -213,6 +233,19 @@ export type OutputShows = { "kind": "all" } | { "kind": "end", lines: Count, of:
 
 export type PersonsWords = "ruling" | "reading" | "mine";
 
+export type Report = { did: Section, decided: Section, leftOut: Section, notChecked: Section, whole: Whole, };
+
+/**
+ * Whether Atlas asked the agent for a report as the task was started. Without that a missing one says nothing.
+ */
+export type ReportAsked = "yes" | "no";
+
+export type ReportLine = { text: string,
+/**
+ * In the order of the text. That it is there, or changed, nobody checked.
+ */
+names: Array<Named>, };
+
 /**
  * Whether what a step gave back can be asked for.
  */
@@ -231,6 +264,8 @@ mode: string | null,
  */
 model: string | null, };
 
+export type Section = { "kind": "told", lines: Array<ReportLine>, } | { "kind": "said-none" } | { "kind": "not-said" };
+
 export type SentMessage = {
 /**
  * As its sender named it.
@@ -242,6 +277,19 @@ id: ItemKey,
 text: string, state: SentState, };
 
 export type SentState = { "kind": "typing" } | { "kind": "entered" } | { "kind": "sent" } | { "kind": "not-entered", why: WhyNotEntered, } | { "kind": "not-told" };
+
+/**
+ * What the person did with it. It never goes back.
+ */
+export type Settled = "not" | "read" | "put-away";
+
+export type SettledAs = "read" | "put-away";
+
+/**
+ * Whether the agent worked on behind it without another report, which then stands for the task no more
+ * than as its last one.
+ */
+export type Since = "nothing" | "went-on";
 
 /**
  * One thing an agent did, short enough for its line.
@@ -274,6 +322,11 @@ isCut: boolean,
 changed: LineCount | null, helper: HelperAgent | null, };
 
 export type StepState = "runs" | "done" | "failed" | "refused" | "stopped" | "not-told";
+
+/**
+ * Whether a step may go on behind the agent's rest, as a server it left running does.
+ */
+export type StillRuns = "nothing" | "maybe";
 
 export type StopState = "asked" | "not-told";
 
@@ -466,6 +519,26 @@ asks: Array<TaskAsk>,
  */
 standings: Array<AgentStanding>, };
 
+export type TaskEnd = { task: EndedTask, report: ReportAsked, came: WhatCame, };
+
+export type TaskEndSettleInput = {
+/**
+ * The id the task has in the list of started work.
+ */
+task: string,
+/**
+ * The end the person saw. One that came since is not settled with it.
+ */
+end: string, settled: SettledAs, };
+
+export type TaskEndsInput = Record<symbol, never>;
+
+export type TaskEndsOutput = {
+/**
+ * Of each task on the list whose agent came to rest at least once, the first started first.
+ */
+ends: Array<TaskEnd>, };
+
 export type TaskTalkBeforeInput = { of: TaskTalkInput,
 /**
  * The id of the first line the reader has.
@@ -526,6 +599,13 @@ file: string, before: string, after: string, everywhere: boolean, others: Array<
  */
 file: string, text: string, others: Array<Field>, } | { "kind": "tool", name: string, fields: Array<Field>, } | { "kind": "plan", plan: string, } | { "kind": "choice", questions: Array<AskedQuestion>, };
 
+export type WhatCame = { id: EndId, at: Moment, how: HowItEnded, told: AgentTold, settled: Settled, since: Since, };
+
+/**
+ * Whether all of it is here. The agent's terminal has the rest.
+ */
+export type Whole = "yes" | "no";
+
 /**
  * Why Atlas did not let a step go, before anybody was asked.
  */
@@ -543,6 +623,8 @@ export type WhyNoUndo = "other-conversation" | "too-slow" | "no-copy";
 export type WhyNotBegun = "no-program" | "wrapped" | "ended-at-once" | "did-not-go-on";
 
 export type WhyNotEntered = "person-typed" | "asks" | "menu-stands" | "line-not-found" | "not-there" | "gone" | "nothing-holds";
+
+export type WhyStopped = "by-the-person" | "failed" | "agent-left" | "not-heard";
 
 /**
  * What does not fit in a page as a step writes it. It is written all the same, and can be undone.

@@ -633,7 +633,7 @@
     "putBack": "Put back",
     "again": "Try again",
     "notHere": "Starting work from Atlas needs macOS or Linux for now. On this computer, start your agent in your own terminal.",
-    "reads": "Work you start here runs in your own shell. Atlas shows the terminal and saves nothing that is written in it. The first message you type in Atlas shows in this computer's list of running programs until the agent ends. To go on after a restart, Atlas keeps one line per task on this computer: what it was, its folder and its branch.",
+    "reads": "Work you start here runs in your own shell. Atlas shows the terminal and saves nothing that is written in it, except the agent's last message about each task, with secrets hidden where Atlas can tell them. The first message you type in Atlas shows in this computer's list of running programs until the agent ends. To go on after a restart, Atlas keeps one line per task on this computer: what it was, how it ended, its folder and its branch.",
     "pane": {
       "folderOf": "{name} folder",
       "rest": "{count, plural, one {# other place} other {# other places}}",

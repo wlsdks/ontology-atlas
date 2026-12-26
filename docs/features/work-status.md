@@ -155,6 +155,9 @@ terminals on the right, under
 
 Between runs Atlas keeps one file per task in `started-work/` in its own data
 folder ([what the line holds](../../.claude/rules/surface-exceptions-workshop.md)).
+That file also holds what came of the task when its agent last came to rest, below
+the page so far: how it ended, and its report, or else what it said last.
+[How a task's end is read](../specs/2026-12-24-start-work.md#what-came-of-a-task) says by what rule.
 Sessions started elsewhere are folded at the list's foot, to look at, and one that
 waits stands among the tasks and says where to answer. A Claude Code that stands
 in a task's folder is that task's; one that stands elsewhere and only ran a

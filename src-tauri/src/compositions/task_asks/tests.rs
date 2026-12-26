@@ -28,7 +28,7 @@ use terminal_host::{CLAUDE_WITH_A_LINE, SignIns, Terminals};
 use turn_engine::{Hears, TalkStanding};
 use uuid::Uuid;
 
-use super::operations::{TalkSend, TalkStop, TaskAsk, TaskAskAnswer};
+use super::operations::{TalkSend, TalkStop, TaskAsk, TaskAskAnswer, TaskEndSettle, TaskEnds};
 use super::reads::Reads;
 use super::talks::{OfTalk, Whose};
 use crate::act_crash_tests::Scene;
@@ -275,6 +275,8 @@ impl Desk {
         acts.act::<TaskAskAnswer>(self.reads.clone());
         acts.act::<TalkSend>(self.reads.clone());
         acts.act::<TalkStop>(self.reads.clone());
+        acts.act::<TaskEndSettle>(self.reads.clone());
+        acts.fetch::<TaskEnds>(self.reads.clone());
         acts.build().unwrap()
     }
 }

@@ -1,8 +1,8 @@
 //! What a work keeps on the disk, and how it is found again after a restart.
 
 use super::{
-    FOLDER_LOOKED_AT_AGAIN, Instant, MutexGuard, Path, PathBuf, Phase, PoisonError, StartedWork,
-    Task, Uuid, title_of,
+    FOLDER_LOOKED_AT_AGAIN, Instant, MutexGuard, Path, PathBuf, Phase, PoisonError, Shared,
+    StartedWork, Task, Uuid, title_of,
 };
 use crate::answers::{InTheAccount, LostLine, OtherConversation, Place, Refusal};
 use crate::branch_name::{MOST_KEPT, in_one_line, short_line};
@@ -10,6 +10,7 @@ use crate::kept_lines::{KeptLine, KeptLines};
 use crate::masked_words::without_secrets;
 use crate::place::{Glance, Look};
 use crate::terminals;
+use crate::what_came::{AsKept, KeptEnd, KeptTurn, ReportAsked};
 
 /// The last look at a work's folder.
 pub(super) struct Looked {
@@ -45,10 +46,7 @@ impl StartedWork {
 
     /// Taken before [`Self::held`] wherever both are.
     fn lines(&self) -> MutexGuard<'_, Option<KeptLines>> {
-        self.held
-            .lines
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        self.held.lines()
     }
 
     /// The kept works this run did not start itself, once.
@@ -89,19 +87,8 @@ impl StartedWork {
     }
 
     /// `false` where the disk does not have the work as it is now; an older line of it may stand.
-    fn save(&self, id: Uuid) -> bool {
-        let lines = self.lines();
-        let Some(store) = lines.as_ref() else {
-            return true;
-        };
-        let Some(line) = self.held().find(id).map(|task| task.line()) else {
-            return true;
-        };
-        let is_saved = store.save(&line).is_ok();
-        if let Some(task) = self.held().find(id) {
-            task.is_kept = is_saved || store.has(line.first);
-        }
-        is_saved
+    pub(super) fn save(&self, id: Uuid) -> bool {
+        self.held.save(id)
     }
 
     /// Another Atlas may have taken a work off the list meanwhile.
@@ -281,6 +268,28 @@ impl StartedWork {
     }
 }
 
+impl Shared {
+    fn lines(&self) -> MutexGuard<'_, Option<KeptLines>> {
+        self.lines.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// As [`StartedWork::save`].
+    pub(super) fn save(&self, id: Uuid) -> bool {
+        let lines = self.lines();
+        let Some(store) = lines.as_ref() else {
+            return true;
+        };
+        let Some(line) = self.held().find(id).map(|task| task.line()) else {
+            return true;
+        };
+        let is_saved = store.save(&line).is_ok();
+        if let Some(task) = self.held().find(id) {
+            task.is_kept = is_saved || store.has(line.first);
+        }
+        is_saved
+    }
+}
+
 fn line_stays(error: &confined_files::StoredError) -> Refusal {
     Refusal::LineStays {
         reason: error.to_string(),
@@ -302,6 +311,15 @@ impl Task {
     fn brought_back(line: KeptLine) -> Self {
         let session = line.first;
         let title = title_of(&line.work, &line.branch);
+        let last_turn = line.last_turn.and_then(AsKept::known);
+        let came = line.what_came.and_then(AsKept::known).map(KeptEnd::short);
+        let is_cut_off = |turn: &&KeptTurn| turn.ended_at.is_none();
+        let cut_off = last_turn.as_ref().filter(is_cut_off);
+        let cut_off = cut_off.map(|turn| KeptEnd::not_heard(session, turn));
+        let came = match (came, cut_off) {
+            (Some(came), Some(cut_off)) => Some(came.followed_by(cut_off)),
+            (came, cut_off) => came.or(cut_off),
+        };
         Self {
             id: session,
             session,
@@ -315,6 +333,13 @@ impl Task {
             work: line.work,
             name: line.name,
             message: None,
+            report_asked: if line.report_asked {
+                ReportAsked::Yes
+            } else {
+                ReportAsked::No
+            },
+            last_turn,
+            came,
             branch: line.branch,
             folder: line.worktree,
             account_is_there: line.account.is_none(),
@@ -353,6 +378,9 @@ impl Task {
         }
         line.started_at = self.started_at;
         line.has_begun = self.has_begun;
+        line.report_asked = self.report_asked == ReportAsked::Yes;
+        line.last_turn = self.last_turn.clone().map(AsKept::Known);
+        line.what_came = self.came.clone().map(AsKept::Known);
         line
     }
 
