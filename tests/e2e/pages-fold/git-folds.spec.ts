@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { gitActs, installGitBridge, openGit, openOntologyTab } from "../git/git-bridge";
 import { answerRepository, changesWith, rowLike } from "../git/repository-answers";
+import { waitFrames } from "../settle";
 import { expectPressable, giveRoomBack, narrowPageTo, NARROWEST_PAGE, pastThePage } from "./narrow-page";
 
 /** Git beside the agent's panel: the lines, the commit and the branch stay; the list of files is one press away and comes back as it was left. */
@@ -76,11 +77,16 @@ for (const [width, window] of [[NARROWEST_PAGE, { width: 1040, height: 720 }], [
     await test.step("the lines are where they were left too", async () => {
       await expect(files).toBeVisible();
       await list.click();
+      const scrolled = () => lines.evaluate((pane) => pane.scrollTop);
       await lines.hover();
       await page.mouse.wheel(0, 700);
-      await expect.poll(() => lines.evaluate((pane) => pane.scrollTop)).toBeGreaterThan(700);
-      await page.waitForTimeout(300);
-      const read = await lines.evaluate((pane) => pane.scrollTop);
+      // Files above the place take their real height as they are drawn, which moves it for some frames.
+      await expect.poll(async () => {
+        const before = await scrolled();
+        await waitFrames(page, 10);
+        return before > 700 && (await scrolled()) === before;
+      }).toBe(true);
+      const read = await scrolled();
       await list.click();
       await expect(lines).toBeHidden();
       await list.click();

@@ -873,7 +873,8 @@ export function AcpChatPanelBody({
   const saysFirstWords = isUnbegun && !seatedRequestWaiting && !openingWaiting && waitingLead === null && download === null && !connectStopped && !folderBusy;
   /** Tried once: a second failure has the full card, with its cause and the check. */
   const isStartFailed = isUnbegun && error !== null && !failedAgain && (talk === null || isPlainStartFailure(error));
-  const isStartSaid = useSeenStarting(isUnbegun && connecting);
+  const isStarting = connecting && !isAsleep;
+  const isStartSaid = useSeenStarting(isUnbegun && isStarting);
   const footSays = !isUnbegun || download !== null || folderBusy ? null
     : isStartFailed && draftPresent ? t('folderTalk.foot.unsent')
       : isStartSaid ? t('folderTalk.foot.starting', { agent: runtimeLabel })
@@ -1209,7 +1210,7 @@ export function AcpChatPanelBody({
           }}
           choicesRow={choicesRow}
           busy={busy}
-          connecting={connecting && !folderBusy?.work}
+          connecting={isStarting && !folderBusy?.work}
           footerStatus={folderBusy?.work ? null : footerStatus}
           downloading={download !== null}
           displayStatus={displayStatus}

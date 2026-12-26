@@ -82,7 +82,7 @@ type BandReading = {
 /**
  * Samples the band every 16px at its top, middle and foot. With `ground`, a press that does not move
  * the window may land on anything but the map's ground (a panel's heading is fine); without one, only
- * on a control. No control in the band but the ground's own may lie under a region that moves the
+ * on a control or the agent's panel, which may stand beside the page. No control in the band but the ground's own may lie under a region that moves the
  * window.
  */
 async function readBand(page: Page, ground: string | null): Promise<BandReading> {
@@ -105,7 +105,7 @@ async function readBand(page: Page, ground: string | null): Promise<BandReading>
         const hit = document.elementFromPoint(x, y);
         if (!hit) continue;
         if (window.__startsWindowMove(pathOf(hit))) moving.push({ x, y });
-        else if (groundElement ? groundElement.contains(hit) : !hit.closest(CONTROL)) stray.push(`${x},${y} ${name(hit)}`);
+        else if (groundElement ? groundElement.contains(hit) : !hit.closest(`${CONTROL}, [data-agent-dock-frame]`)) stray.push(`${x},${y} ${name(hit)}`);
       }
     }
     const unreachable: string[] = [];
@@ -206,7 +206,7 @@ test("the code map's title band moves the window between its controls, and the m
     expect(await windowMoves(page)).toBe(1);
   });
 
-  await test.step("with a concept's panel open, its controls in the band answer", async () => {
+  await test.step("with a concept's panel open below it, the band still moves the window", async () => {
     const domain = await page.evaluate(() => {
       const box = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
       const node = window.__atlasMap!.nodes().find((candidate) => !candidate.hidden && candidate.kind === "domain")!;
@@ -217,7 +217,7 @@ test("the code map's title band moves the window between its controls, and the m
     await expect(panel).toBeVisible();
     await waitForAnimationsDone(panel);
     const band = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-title-bar-height")));
-    expect((await panel.boundingBox())!.y, "the panel does not reach the band").toBeLessThan(band);
+    expect((await panel.boundingBox())!.y, "the panel leaves the band free").toBeGreaterThanOrEqual(band);
     await expectBandMovesWindow(page, GROUND);
     await page.getByTestId("map-detail-panel-close").click();
     await expect(panel).toHaveCount(0);
