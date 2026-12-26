@@ -6,6 +6,7 @@
  */
 
 import { SPRING, springSettleMs, springState } from "@/shared/motion/spring";
+import { easeMotion } from "@/shared/motion/ease";
 import { MOTION } from "@/shared/motion/tokens";
 import type { CameraTarget } from "@/shared/lib/map-canvas/camera/camera";
 import { CAMERA_TWEEN_MAX_MS, CAMERA_TWEEN_MIN_MS, easeZoomScale, zoomStepProgress } from "../motion-physics";
@@ -39,8 +40,8 @@ export interface CameraSpeed {
 
 export type CameraTweenAltitude = "follows-camera" | "held-at-target";
 
-/** `"spring"`: the selection frame and its undo; a pan from rest rides `SPRING.canvas`, anything else `selectionKeyframe`. */
-export type CameraTweenEase = "out" | "spring";
+/** `"spring"`: the selection frame and its undo; a pan from rest rides `SPRING.canvas`, anything else `selectionKeyframe`. `"panel"`: beside a panel coming in or leaving, on its own curve. */
+export type CameraTweenEase = "out" | "spring" | "panel";
 
 export function easeOutCubic(t: number): number {
   const c = t <= 0 ? 0 : t >= 1 ? 1 : t;
@@ -259,7 +260,7 @@ export function easeCameraKeyframe(
       scale: start.scale + (target.scale - start.scale) * e,
     };
   }
-  const e = ease === "out" ? easeOutCubic(p) : easeInOutCubic(p);
+  const e = ease === "out" ? easeOutCubic(p) : ease === "panel" ? easeMotion(p) : easeInOutCubic(p);
   if (viewportWidthPx !== undefined && viewportWidthPx > 0) {
     // Pin the endpoints exactly, or rounding drift hardens into the next gesture's anchor.
     if (p <= 0) return { ...start };

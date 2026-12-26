@@ -24,6 +24,7 @@ import { landTierAssembly } from "../../morph/tier-assembly";
 import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import { readFlatGraphTokens } from "../../flat-graph/tokens";
 import { measureBottomFitObstacle } from "../../interaction/free-area";
+import { onMapRoomMoves } from "../../interaction/room-moves";
 import { computeLensFitTarget, computeOverviewCameraTarget, computeOverviewFitScale, pathCameraTarget, type LensFitBand } from "./target/fit-targets";
 import { computeFocusCameraTarget } from "./target/focus-fit";
 import { type FocusLeashPx } from "./target/pan-leash";
@@ -427,5 +428,23 @@ export function useTopologyCameraNavigation({
       reframeViewportRef.current = null;
     };
   }, [reframeViewport, reframeViewportRef]);
+
+  /*
+   * A panel over the map: what is looked at is framed in the room left, in the panel's own time. A view
+   * the person set themselves keeps its scale and slides by half of what the panel takes, so what stood
+   * in the middle of the free map still does.
+   */
+  useEffect(() => onMapRoomMoves(({ durationMs, takesFromRight }) => {
+    if (!reframeViewport("settled")) {
+      if (!userDrivenCameraRef.current || !hasInitializedRef.current) return;
+      const { tx, ty, tscale } = cameraTargetRef.current;
+      const slid = { tx: tx + takesFromRight / 2 / tscale, ty, tscale };
+      cameraTargetRef.current = slid;
+      lastActiveMsRef.current = performance.now();
+      beginCameraTween(slid);
+    }
+    const tween = cameraTweenRef.current;
+    if (tween !== null && tween.ease !== "spring") cameraTweenRef.current = { ...tween, durationMs, ease: "panel" };
+  }), [beginCameraTween, cameraTargetRef, cameraTweenRef, hasInitializedRef, lastActiveMsRef, reframeViewport, userDrivenCameraRef]);
 
 }

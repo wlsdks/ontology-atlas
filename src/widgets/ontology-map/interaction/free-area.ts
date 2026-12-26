@@ -99,11 +99,11 @@ function floatsOverMap(domElement: Element): boolean {
 }
 
 /**
- * Hidden while the canvas is not. The shell prepares the next screen whole in a slot hidden from
+ * Hidden while the canvas is not, or `inert`: a panel on its way out gives its room back at once. The shell prepares the next screen whole in a slot hidden from
  * readers, so a map measuring there counts the panels it will arrive with.
  */
 function isHiddenBeside(canvas: Element, domElement: Element): boolean {
-  const hidden = domElement.closest('[aria-hidden="true"]');
+  const hidden = domElement.closest('[aria-hidden="true"], [inert]');
   return hidden !== null && !hidden.contains(canvas);
 }
 
