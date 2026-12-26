@@ -14,10 +14,10 @@
   "mayStand": "内容可能还留在终端里。请在那里发送或清除。",
   "isBack": "内容已放回输入框。",
   "why": {
-    "person-typed": "其间你在终端中输入了内容，所以没有发送。",
+    "person-typed": "其间你在终端中输入了内容，所以 Atlas 没有发送。",
     "asks": "Claude Code 开始提问，所以没有发送。",
     "menu-stands": "终端中打开了菜单，所以没有发送。",
-    "line-not-found": "在终端中找不到输入行，所以没有发送。",
+    "line-not-found": "Atlas 无法读取终端画面，所以没有发送。",
     "not-there": "终端中没有显示完整的消息，所以没有发送。",
     "gone": "Claude Code 已结束或已暂停，所以没有发送。"
   }

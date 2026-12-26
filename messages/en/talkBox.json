@@ -14,10 +14,10 @@
   "mayStand": "The text may still be in the terminal. Send or clear it there.",
   "isBack": "The text is back in the box.",
   "why": {
-    "person-typed": "Not sent, because you typed in the terminal meanwhile.",
+    "person-typed": "Atlas did not send this, because you typed in the terminal meanwhile.",
     "asks": "Not sent, because Claude Code began to ask something.",
     "menu-stands": "Not sent, because a menu opened in the terminal.",
-    "line-not-found": "Not sent, because the input line was not found in the terminal.",
+    "line-not-found": "Not sent, because Atlas could not read the terminal screen.",
     "not-there": "Not sent, because the whole message was not seen in the terminal.",
     "gone": "Not sent, because Claude Code ended or was paused."
   }
