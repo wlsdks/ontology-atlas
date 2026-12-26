@@ -14,6 +14,7 @@ use hand_rules::wire::{
 };
 
 use crate::progress::Progress;
+use crate::seen::cannot_tell;
 
 /// So long without an ask, and the helper is gone and the apps are as they were found.
 pub(crate) const RESTS_AFTER: Duration = Duration::from_secs(60);
@@ -138,6 +139,7 @@ impl<Out: Write + Send + 'static> Talk<Out> {
                     if let Some(what) = self.done(apps, id, &what) {
                         answer(&self.out, id, what)?;
                     }
+                    self.progress.ends();
                     asked_last = Instant::now();
                 }
                 Err(RecvTimeoutError::Timeout) => {}
@@ -178,9 +180,16 @@ impl<Out: Write + Send + 'static> Talk<Out> {
                 while_in_front,
             } => {
                 if self.progress.begins(id) {
-                    let done = apps.act(app, act, *while_in_front);
-                    self.progress.ends();
-                    done.map(|(text, seen)| ToldOf::Act { text, seen })
+                    match apps.act(app, act, *while_in_front) {
+                        Ok((text, seen)) => Ok(ToldOf::Act { text, seen }),
+                        // The app may have done it and given an error for it: "refused" would say that
+                        // nothing was sent.
+                        Err(_) if self.progress.has_gone_out(id) => Ok(ToldOf::Act {
+                            text: String::new(),
+                            seen: cannot_tell(apps.look(app).ok().map(|(_, look)| look)),
+                        }),
+                        Err(why) => Err(why),
+                    }
                 } else {
                     Err(Why::Stopped)
                 }

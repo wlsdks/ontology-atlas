@@ -3,8 +3,7 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::mpsc::{SyncSender, sync_channel};
 
 use hand_rules::acts::{HandAct, PartRef};
 use hand_rules::names::{AppCopy, BundleId};
@@ -23,19 +22,17 @@ const MOST_WAITING: usize = 8;
 
 pub(crate) struct Hands {
     by_app: HashMap<AppCopy, (i32, Hand)>,
-    halt: Arc<AtomicBool>,
-    doings: SyncSender<Doing>,
+    progress: Arc<Progress>,
+    /// The second process of this program, which draws; it is started with the first act.
+    marks: Option<Marks>,
 }
 
 impl Hands {
     pub(crate) fn new(progress: Arc<Progress>) -> Self {
-        let (doings, about_to) = sync_channel(MOST_WAITING);
-        let halt = progress.halt();
-        std::thread::spawn(move || show(&about_to, &progress));
         Self {
             by_app: HashMap::new(),
-            halt,
-            doings,
+            progress,
+            marks: None,
         }
     }
 
@@ -63,8 +60,7 @@ impl Hands {
             Entry::Occupied(known) => Ok(&mut known.into_mut().1),
             Entry::Vacant(place) => {
                 let mut hand = Hand::on(running.pid).map_err(|refusal| why(&refusal))?;
-                hand.halt = Arc::clone(&self.halt);
-                hand.marks = Some(self.doings.clone());
+                hand.halt = self.progress.halt();
                 Ok(&mut place.insert((running.pid, hand)).1)
             }
         }
@@ -98,24 +94,26 @@ impl Apps for Hands {
         act: &HandAct,
         while_in_front: bool,
     ) -> Result<(String, ActSeen), Why> {
-        let hand = self.on(app)?;
-        hand.leave_front_app_alone = !while_in_front;
-        let act = act_of(hand, act)?;
-        let done = hand.act(&act);
-        let part = |look: Option<&Look>| meant(&act, look?);
-        match done {
-            Ok(report) => {
-                let after = hand.shown();
-                let seen = act_seen(&report, after, part(after));
-                Ok((quiet_hand::report_as_text(&report), seen))
-            }
-            Err(Refusal::NotTaken { now }) => {
-                let after = hand.look().ok();
-                let seen = not_taken(&now, after.as_ref(), part(after.as_ref()));
-                Ok((String::new(), seen))
-            }
-            Err(refusal) => Err(why(&refusal)),
-        }
+        let progress = Arc::clone(&self.progress);
+        let mut marks = self.marks.take();
+        let hand = self.on(app);
+        let done = hand.and_then(|hand| {
+            hand.leave_front_app_alone = !while_in_front;
+            let draws = |doing| {
+                if marks.is_none() {
+                    marks = start_marks().ok();
+                }
+                if let Some(to) = marks.as_ref().and_then(Marks::teller) {
+                    let _ = to.try_send(doing);
+                }
+            };
+            told_as_it_goes(&progress, draws, |about_to| {
+                let hand = Told::new(hand, about_to);
+                acted(hand.0, act)
+            })
+        });
+        self.marks = marks;
+        done
     }
 
     fn in_front(&mut self) -> Vec<(BundleId, bool)> {
@@ -126,18 +124,59 @@ impl Apps for Hands {
     }
 }
 
-/// Every act tells its mark right before it touches the app, which is how a stop knows that it has gone
-/// out. The marks themselves are drawn by a second process of this program from the first act on; it
-/// ends with this thread, once the last hand is gone.
-fn show(about_to: &Receiver<Doing>, progress: &Progress) {
-    let mut marks = None;
-    for doing in about_to {
-        progress.goes_out();
-        let marks = marks.get_or_insert_with(|| start_marks().ok());
-        if let Some(to) = marks.as_ref().and_then(Marks::teller) {
-            let _ = to.try_send(doing);
+fn acted(hand: &mut Hand, act: &HandAct) -> Result<(String, ActSeen), Why> {
+    let act = act_of(hand, act)?;
+    let done = hand.act(&act);
+    let part = |look: Option<&Look>| meant(&act, look?);
+    match done {
+        Ok(report) => {
+            let after = hand.shown();
+            let seen = act_seen(&report, after, part(after));
+            Ok((quiet_hand::report_as_text(&report), seen))
         }
+        Err(Refusal::NotTaken { now }) => {
+            let after = hand.look().ok();
+            let seen = not_taken(&now, after.as_ref(), part(after.as_ref()));
+            Ok((String::new(), seen))
+        }
+        Err(refusal) => Err(why(&refusal)),
     }
+}
+
+/// A hand that tells its marks for one act. Dropped, also by a panic, it lets the listener end.
+struct Told<'a>(&'a mut Hand);
+
+impl<'a> Told<'a> {
+    fn new(hand: &'a mut Hand, about_to: SyncSender<Doing>) -> Self {
+        hand.marks = Some(about_to);
+        Self(hand)
+    }
+}
+
+impl Drop for Told<'_> {
+    fn drop(&mut self) {
+        self.0.marks = None;
+    }
+}
+
+/// Runs one act. The hand tells its mark right before it touches the app, which is how a stop and the
+/// answer know that the act has gone out, so all it told is heard before this returns. `work` lets go of
+/// what it is given.
+fn told_as_it_goes<Done>(
+    progress: &Progress,
+    mut draws: impl FnMut(Doing) + Send,
+    work: impl FnOnce(SyncSender<Doing>) -> Done,
+) -> Done {
+    let (tells, about_to) = sync_channel(MOST_WAITING);
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            for doing in about_to {
+                progress.goes_out();
+                draws(doing);
+            }
+        });
+        work(tells)
+    })
 }
 
 #[expect(
@@ -283,6 +322,28 @@ mod tests {
             ..part("Send", Some(5))
         };
         assert_eq!(among(&look, &menu), Err(Why::Gone));
+    }
+
+    #[test]
+    fn an_act_that_fails_at_once_has_gone_out_by_the_time_it_is_answered() {
+        for act in 1..=200 {
+            let progress = Progress::default();
+            assert!(progress.begins(act));
+            let mut drawn = 0;
+            let failed = told_as_it_goes(
+                &progress,
+                |_| {
+                    std::thread::sleep(std::time::Duration::from_micros(50));
+                    drawn += 1;
+                },
+                |about_to| about_to.try_send(Doing { pid: 1, at: None }).is_ok(),
+            );
+            assert!(failed && progress.has_gone_out(act) && drawn == 1);
+        }
+        let progress = Progress::default();
+        assert!(progress.begins(1));
+        told_as_it_goes(&progress, |_| (), drop);
+        assert!(!progress.has_gone_out(1), "it told nothing");
     }
 
     #[test]

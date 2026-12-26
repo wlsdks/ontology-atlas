@@ -17,6 +17,8 @@ enum Step {
     GoesOut,
     /// It is done, unless the switch has been set before it went out.
     Ends,
+    /// The app gives an error for it.
+    Fails,
 }
 
 struct Scripted {
@@ -46,10 +48,15 @@ impl Apps for Scripted {
         }
         self.began.send(()).expect("the test listens");
         let mut is_out = false;
-        while let Ok(Step::GoesOut) = self.steps.recv() {
-            if !self.progress.halt().load(Ordering::SeqCst) {
-                self.progress.goes_out();
-                is_out = true;
+        loop {
+            match self.steps.recv() {
+                Ok(Step::GoesOut) if !self.progress.halt().load(Ordering::SeqCst) => {
+                    self.progress.goes_out();
+                    is_out = true;
+                }
+                Ok(Step::GoesOut) => {}
+                Ok(Step::Fails) => return Err(Why::Failed),
+                Ok(Step::Ends) | Err(_) => break,
             }
         }
         if !is_out {
@@ -271,6 +278,25 @@ fn a_stop_names_the_act_that_had_gone_out_and_no_act_below_it_starts() {
         atlas.next().starts_with(r#"{"id":5,"told":"act""#),
         "a later one may start"
     );
+}
+
+/// An app may do what a press asks for and give an error all the same.
+#[test]
+fn an_act_that_failed_after_it_went_out_is_not_called_refused() {
+    let mut atlas = talk(SOON);
+    atlas.press(1);
+    atlas.began();
+    atlas.step(Step::GoesOut);
+    atlas.step(Step::Fails);
+    let told = atlas.next();
+    assert!(told.starts_with(r#"{"id":1,"told":"act""#), "{told}");
+    assert!(told.contains(r#""outcome":"unknown""#), "{told}");
+    assert!(told.contains(r#""after":{"#), "it looks once more: {told}");
+
+    atlas.press(2);
+    atlas.began();
+    atlas.step(Step::Fails);
+    assert_eq!(atlas.next(), r#"{"id":2,"told":"refused","why":"failed"}"#);
 }
 
 #[test]
