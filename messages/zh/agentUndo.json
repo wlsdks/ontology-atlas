@@ -27,8 +27,20 @@
   "othersSetApart": "未列入撤销的文件：{paths}{more, plural, =0 {} other { 等，另有 # 个}}。它们在这次请求期间发生了变化，但当时智能体没有在写入。",
   "othersMayBeInside": "这些文件是智能体工作了一段时间后改动的。如果您在此期间用其他编辑器保存过其中的文件，那些内容也会一并撤销。",
   "cannotTell": {
-    "heading": "无法确定是谁改动的文件",
-    "why": "这些文件在智能体工作期间发生了变化，但无法确定是智能体还是其他来源改动的。其他撤销操作不会触及它们。请比较两份内容，逐个决定。",
+    "heading": "{count, plural, =0 {没有需要查看的文件了} other {# 个文件请先查看再撤销}}",
+    "why": {
+      "sinceACommand": "在命令运行期间或之后发生了变化：可能是命令、你或其他程序改动的。",
+      "overTheAgents": "智能体写入之后又被改动：可能是格式化工具、你或其他程序改动的。",
+      "toolWithoutProof": "可能改动它们的工具中途被中断，或者不会说明自己写了什么。",
+      "notHeard": "在 Atlas 没有收到全部信息的一轮中发生了变化。",
+      "byAnEarlierAtlas": "由较早版本的 Atlas 列出，没有记录原因。"
+    },
+    "all": "全部恢复 {count} 个…",
+    "allTakes": "全部 {count} 个文件都会恢复为之前的内容。你在那之后写的内容也会一并消失，且无法在此找回。",
+    "allRemoves": "其中 {count} 个之前并不存在，将被删除。",
+    "allConfirm": "恢复 {count} 个",
+    "keep": "保持不变",
+    "showMore": "再显示 {count} 个文件",
     "legend": "− 之前的内容，+ 现在的内容",
     "wasNoFile": "之前没有这个文件。",
     "isNoFile": "这个文件现在已不存在。",
@@ -56,6 +68,7 @@
   "refusedUnsaved": "保持原样：{paths}。编辑器中有尚未保存的文字，为避免丢失，没有撤销。要撤销，请先在编辑器中丢弃这些文字。",
   "refusedLaterWrite": "尚未撤销：{paths}。此列表中较晚的一次写入又改动了它们。请先撤销较晚的写入。",
   "refusedLetterCase": "没有撤销：{paths}。只有名称的大小写变了，而这个磁盘把两个名称当作同一个文件。需要原来的名称时，请自行重命名。",
+  "outdated": "未撤销：{paths}{more, plural, =0 {} other { 等另外 # 个}}。你看到之后列表发生了变化，因此这些文件保持原样。现在列表已是最新，请重新查看内容。",
   "failed": "撤销已停止：{reason}。文件仍是你按下之前的样子。",
   "stoppedPartway": "撤销中途停止：{reason}。下方仍可撤销的写入尚未完全恢复，请再按一次。",
   "unfinished": "上一次撤销没有完成，只有部分文件已恢复。按“完成撤销”即可恢复其余文件。",
@@ -73,7 +86,8 @@
     "fileNotWritten": "无法写入文件夹中的文件",
     "storeUnavailable": "无法写入应用数据文件夹中的撤销存储",
     "tooSlow": "复制文件花了太长时间",
-    "noCopy": "未能创建文件副本"
+    "noCopy": "未能创建文件副本",
+    "outdated": "改动列表已不是你看到的那一份，请重新查看"
   },
   "talkUnavailable": "这一轮无法撤销：{reason}。"
 }

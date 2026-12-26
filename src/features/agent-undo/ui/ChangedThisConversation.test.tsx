@@ -371,7 +371,7 @@ describe('Changed this conversation', () => {
       const { store, undo } = await afterRequest([], own);
       store.changes = listing(own, { cannotTell: [unsure()] });
       await act(async () => announceUndoChanges('chat'));
-      expect(await screen.findByTestId('agent-undo-cannot-tell')).toHaveTextContent(en.agentUndo.cannotTell.heading);
+      expect(await screen.findByTestId('agent-undo-cannot-tell')).toHaveTextContent('1 file to check before undoing');
       undo.mockImplementation((id: string) => {
         store.changes = listing([{ ...own[0]!, undone: true }], { cannotTell: [unsure()] });
         return { restored: [id], refused: [], changes: store.changes };
@@ -381,6 +381,13 @@ describe('Changed this conversation', () => {
       await waitFor(() => expect(undo.mock.calls).toEqual([['1']]));
       await waitFor(() => expect(screen.queryByTestId('agent-undo-request-button')).toBeNull());
       expect(screen.getByTestId('agent-undo-cannot-tell-file')).toHaveAttribute('data-undone', 'false');
+      expect(screen.getByTestId('agent-undo-saved'), 'not all of it is back').toHaveTextContent(/^Undone$/);
+    });
+
+    it('are left by the Undo of every request, which then says how many it takes', async () => {
+      tauri.invoke.mockResolvedValue(listing([group('1', 1, ['wiki/a.md', 'wiki/b.md'])], { cannotTell: [unsure()] }));
+      show();
+      expect(await screen.findByTestId('agent-undo-all')).toHaveTextContent(/^Undo 2$/);
     });
 
     it('show both texts before the press that puts one back, alone', async () => {
@@ -421,6 +428,71 @@ describe('Changed this conversation', () => {
       expect(screen.getByTestId('agent-undo-cannot-tell')).toHaveTextContent(en.agentUndo.cannotTell.wasNoFile);
       expect(screen.getByTestId('agent-undo-cannot-tell-button')).toHaveTextContent(en.agentUndo.cannotTell.remove);
       expect(screen.getByTestId('agent-undo-cannot-tell-button')).toBeDisabled();
+    });
+
+    /** A store that gives back what it lists, and answers any other id as Rust does. */
+    const holding = (files: CannotTell[], lists = files) => {
+      const store = { files, pressed: [] as string[] };
+      let isFirst = true;
+      tauri.invoke.mockImplementation((command: string, { groupId }: { groupId: string }) => {
+        if (command === 'agent_undo_changes') {
+          const listed = isFirst ? files : store.files;
+          isFirst = false;
+          store.files = store.files === files ? lists : store.files;
+          return Promise.resolve(listing([], { cannotTell: listed }));
+        }
+        store.pressed.push(groupId);
+        if (!store.files.some(({ id }) => id === groupId)) return Promise.reject('unknown-group');
+        store.files = store.files.map((file) => (file.id === groupId ? { ...file, undone: true } : file));
+        return Promise.resolve({ restored: [groupId], refused: [], changes: listing([], { cannotTell: store.files }) });
+      });
+      return store;
+    };
+    const many = (count: number) => Array.from({ length: count }, (_, at) => unsure({ id: `u-${at}`, path: `notes/${at}.md` }));
+
+    it('say why Atlas cannot tell, the reason of the newest first', async () => {
+      const { why } = en.agentUndo.cannotTell;
+      const reasons = [[null, why.byAnEarlierAtlas], ['not-heard', why.notHeard], ['tool-without-proof', why.toolWithoutProof], ['over-the-agents', why.overTheAgents], ['since-a-command', why.sinceACommand]] as const;
+      holding(reasons.map(([reason], at) => unsure({ id: `u-${at}`, turn: at, why: reason })));
+      show();
+      const said = [...(await screen.findByTestId('agent-undo-cannot-tell')).querySelectorAll('div > p + ul')].map((list) => list.previousElementSibling!.textContent);
+      expect(said).toEqual(reasons.map(([, words]) => words).toReversed());
+    });
+
+    it('go back together only after a second press, which leaves what cannot be compared or is held', async () => {
+      const store = holding([...many(2), unsure({ id: 'new', change: 'created', before: { kind: 'no-file' } }), unsure({ id: 'held', heldBack: 'laterWrite' }), unsure({ id: 'long', after: { kind: 'too-long' } }), unsure({ id: 'back', undone: true })]);
+      show();
+      fireEvent.click(await screen.findByTestId('agent-undo-cannot-tell-all'));
+      expect(screen.getByTestId('agent-undo-cannot-tell-ask')).toHaveTextContent('All 3 files go back to their earlier text. What you wrote in them since then goes too, and cannot be brought back here. 1 of them did not exist before and is removed.');
+      expect(store.pressed).toEqual([]);
+      fireEvent.click(screen.getByText(en.agentUndo.cannotTell.keep));
+      expect(screen.queryByTestId('agent-undo-cannot-tell-ask')).toBeNull();
+      fireEvent.click(screen.getByTestId('agent-undo-cannot-tell-all'));
+      fireEvent.click(screen.getByTestId('agent-undo-cannot-tell-all-confirm'));
+      await waitFor(() => expect(store.pressed).toEqual(['new', 'u-1', 'u-0']));
+      await waitFor(() => expect(screen.getByTestId('agent-undo-cannot-tell')).toHaveTextContent('2 files to check before undoing'));
+      expect(screen.queryByTestId('agent-undo-cannot-tell-all')).toBeNull();
+    });
+
+    it('of a list that changed since give nothing back and say so, and the others go back', async () => {
+      const seen = many(2);
+      const store = holding(seen, [seen[0]!, { ...seen[1]!, id: 'u-1-anew', after: { kind: 'text', text: 'mine\n' } }]);
+      show();
+      fireEvent.click(await screen.findByTestId('agent-undo-cannot-tell-all'));
+      fireEvent.click(screen.getByTestId('agent-undo-cannot-tell-all-confirm'));
+      expect(await screen.findByTestId('agent-undo-outdated')).toHaveTextContent('Not undone: notes/1.md. This list had changed since you saw it');
+      expect(store.pressed).toEqual(['u-1', 'u-0']);
+      expect(store.files.map(({ id, undone }) => [id, undone])).toEqual([['u-0', true], ['u-1-anew', false]]);
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('stand in sight up to six, and more of them behind a press', async () => {
+      holding(many(30));
+      show();
+      expect(await screen.findAllByTestId('agent-undo-cannot-tell-file')).toHaveLength(5);
+      fireEvent.click(screen.getByTestId('agent-undo-cannot-tell-more'));
+      expect(screen.getAllByTestId('agent-undo-cannot-tell-file')).toHaveLength(30);
+      expect(screen.queryByTestId('agent-undo-cannot-tell-more')).toBeNull();
     });
   });
 });

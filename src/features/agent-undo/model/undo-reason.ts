@@ -11,6 +11,7 @@ const KNOWN_REASONS = {
   'vault-root-not-granted': 'reason.notGranted',
   'write-failed': 'reason.fileNotWritten',
   'undo-store-newer': 'reason.newerStore',
+  'unknown-group': 'reason.outdated',
 } as const;
 
 type UndoReasonKey = (typeof KNOWN_REASONS)[keyof typeof KNOWN_REASONS] | 'reason.storeUnavailable';
