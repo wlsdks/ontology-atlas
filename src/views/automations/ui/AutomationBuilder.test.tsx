@@ -20,7 +20,7 @@ const connected = (...names: string[]): ServiceList => ({ status: 'read', rows: 
 
 function renderProps(overrides: Partial<AutomationBuilderProps> = {}): AutomationBuilderProps {
   return {
-    lane: 'documents', round: null, allowedHere: true, agent: 'ready', agentStarts: 'by-the-clock', inRepository: true,
+    lane: 'documents', round: null, allowedHere: true, agent: 'ready', inRepository: true,
     services: connected('slack'), folders: ['sources', 'wiki'], existingNames: [], running: false, anyRunning: false, lastFailed: false,
     onSave: vi.fn(async () => true), onClose: vi.fn(), onShowHistory: vi.fn(), ...overrides,
   };
@@ -41,14 +41,10 @@ function place(slot: 'do' | 'then', block: string) {
 describe('AutomationBuilder', () => {
   it('says that only Run now starts what asks the person’s own Claude Code', () => {
     const review: RoundRecord = { id: 'r', kind: 'ontology', name: 'Review', enabled: true, cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
-    renderBuilder({ lane: 'ontology', round: review, agentStarts: 'on-a-press' });
+    renderBuilder({ lane: 'ontology', round: review });
     expect(screen.getByTestId('automation-preview')).toHaveTextContent('When you press Run now, the agent reads');
     expect(screen.getByTestId('automation-cost')).toHaveTextContent(builder.costOnPress);
     expect(screen.getByTestId('automation-starts-on-press')).toHaveTextContent(builder.startsOnPress);
-    cleanup();
-    renderBuilder({ lane: 'ontology', round: review });
-    expect(screen.getByTestId('automation-preview')).toHaveTextContent('while Atlas is open, the agent reads');
-    expect(screen.queryByTestId('automation-starts-on-press')).toBeNull();
   });
 
   it('rewrites the sentence when Then changes, and asks this Mac again when an edit lets the check write', () => {
@@ -171,22 +167,13 @@ describe('AutomationBuilder', () => {
     expect(screen.getByTestId('automation-save')).toBeDisabled();
   });
 
-  it('names a recheck that marks what still holds, and states its size on the cost line', () => {
+  it('names a recheck that marks what still holds, how many it reads at most, and that each press is one run', () => {
     renderBuilder({ lane: 'ontology' });
     place('do', 'recheckConcepts');
     place('then', 'markAccurate');
     expect(screen.getByTestId('automation-preview')).toHaveAttribute('data-preview', 'recheckMark');
-    expect(screen.getByTestId('automation-cost')).toHaveTextContent('up to 10 concepts and at most 200 kB of text');
-  });
-
-  it('marks the cost line once a schedule reaches 48 agent runs a day', () => {
-    const review = (cadence: RoundRecord['cadence']): RoundRecord => ({ id: 'rev', kind: 'ontology', name: 'Source gaps', enabled: true,
-      cadence, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T12:00:00Z' });
-    const { unmount } = render(<IntlProvider locale="en" messages={en}><AutomationBuilder {...renderProps({ lane: 'ontology', round: review({ everyMinutes: 30 }) })} /></IntlProvider>);
-    expect(screen.getByTestId('automation-cost')).toHaveAttribute('data-cost-tone', 'alarming');
-    unmount();
-    renderBuilder({ lane: 'ontology', round: review({ everyMinutes: 35 }) });
-    expect(screen.getByTestId('automation-cost')).toHaveAttribute('data-cost-tone', 'quiet');
+    expect(screen.getByTestId('automation-cost')).toHaveTextContent(builder.costOnPress);
+    expect(screen.getByTestId('automation-preview')).toHaveTextContent('up to 10 concepts');
   });
 
   it('names every service an import reads and keeps the extra ones as they are', async () => {
