@@ -7,8 +7,8 @@ import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { useHeldValue } from '@/shared/lib/render-timing/use-presence';
 import { holdFor } from '@/shared/lib/scheduling/delays';
 import { LiveAnnouncer } from '@/shared/ui/status/live-announcer';
-import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
 
+import { focusHim } from '../lib/focus-him';
 import { useWindowSize } from '../lib/use-window-size';
 import { MORU_BODY, type MoruSize, type Point } from '../model/body';
 import { CORNER_PLACES, keepPlace } from '../model/kept-place';
@@ -38,13 +38,15 @@ interface MoruProps {
   /** The panel was hidden just now, so he may say once that he is the way back. */
   justHidden: boolean;
   onOpenTalk: () => void;
+  /** Opens the talk that holds the request on his card. */
+  onSeeAll: () => void;
   onShowConcept: (id: string) => void;
   onAnswer: (key: string, choice: 'allow_once' | 'reject_once') => void;
   onTakenOff: () => void;
 }
 
 /** Moru while he stands: the figure, what he says, his menu. Mounted only then, so nothing of him runs behind the panel. */
-export function Moru({ spot, size, talk, justHidden, onOpenTalk, onShowConcept, onAnswer, onTakenOff }: MoruProps) {
+export function Moru({ spot, size, talk, justHidden, onOpenTalk, onSeeAll, onShowConcept, onAnswer, onTakenOff }: MoruProps) {
   const t = useTranslations('moru');
   const window = useWindowSize();
   const restMoves = moruRestMovesPreference.use();
@@ -143,9 +145,15 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onShowConcept, 
           <MoruRequestCard
             key={heldRequest.key}
             request={heldRequest}
-            onAnswer={onAnswer}
-            onSeeAll={onOpenTalk}
-            onPutAway={() => setPutAwayKey(heldRequest.key)}
+            onAnswer={(key, choice) => {
+              onAnswer(key, choice);
+              focusHimFromCard();
+            }}
+            onSeeAll={onSeeAll}
+            onPutAway={() => {
+              setPutAwayKey(heldRequest.key);
+              focusHimFromCard();
+            }}
           />
         ) : null}
       </MoruWords>
@@ -176,7 +184,10 @@ export function Moru({ spot, size, talk, justHidden, onOpenTalk, onShowConcept, 
   );
 }
 
-const focusHim = () => focusWithoutTooltip(document.querySelector<HTMLElement>('[data-testid="moru"]'), { preventScroll: true });
+/** A card that goes takes the focus with it; one held elsewhere, as in a field, stays there. */
+const focusHimFromCard = () => {
+  if (document.activeElement?.matches('body, [data-testid="moru-request"] *')) focusHim();
+};
 
 function Elapsed({ since }: { since: number }) {
   const t = useTranslations('agentActivity');

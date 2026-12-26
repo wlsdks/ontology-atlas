@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
 import { AgentActivityChip } from './AgentActivityChip';
 
-const session = vi.hoisted(() => ({ log: { kind: 'absent' } as { kind: string; entries?: [] }, work: { kind: 'absent' } as { kind: string; [told: string]: unknown }, heartbeat: 'absent' }));
+const session = vi.hoisted(() => ({ log: { kind: 'absent' } as { kind: string; entries?: [] }, work: { kind: 'absent' } as { kind: string; [told: string]: unknown }, heartbeat: 'absent', beat: null as Record<string, unknown> | null }));
 vi.mock('@/entities/vault-session', () => ({
   useLocalVaultState: () => ({ agentActivityLog: session.log, agentActivityStatus: { kind: session.heartbeat }, agentWork: session.work, manifest: null, status: 'idle' }),
-  freshHeartbeat: () => null,
+  freshHeartbeat: () => session.beat,
   useVaultIdentityScope: () => 'test',
   heldFolderOf: () => null,
 }));
@@ -44,6 +44,30 @@ describe('the row of the work under way', () => {
     const work = openStatus();
     expect(work).toHaveTextContent('Reading the cart');
     expect(screen.queryByTestId('agent-activity-open-work')).not.toBeInTheDocument();
+  });
+});
+
+describe('the status of an agent another place on the screen tells of', () => {
+  const end = Date.now();
+  const beatAt = (ms: number) => ({ kind: 'read', agentName: 'codex', rawAgentName: 'codex', phase: 'planning', summary: 'Outside', focus: null, files: [], targetSlug: null, lastTool: null, updatedAt: new Date(ms).toISOString() });
+  const isStatusDrawn = (told: { isAtWork: boolean; lastEndMs: number | null }, liveWork: typeof WORKING | null = null) => {
+    render(
+      <IntlProvider locale="en" messages={en} timeZone="UTC">
+        <AgentActivityChip liveWork={liveWork} toldElsewhere={told} />
+      </IntlProvider>,
+    );
+    return screen.queryByTestId('agent-activity-status-trigger') !== null;
+  };
+
+  it.each([
+    ['leaves while this app\'s own talk works', { isAtWork: true, lastEndMs: null }, null, WORKING, false],
+    ['stays for an agent outside this app', { isAtWork: false, lastEndMs: null }, beatAt(end), null, true],
+    ['does not come back for what the own talk wrote before it ended', { isAtWork: false, lastEndMs: end }, beatAt(end - 1), null, false],
+    ['stays for an agent outside that wrote after it', { isAtWork: false, lastEndMs: end - 1 }, beatAt(end), null, true],
+  ] as const)('%s', (_, told, beat, liveWork, drawn) => {
+    session.beat = beat;
+    expect(isStatusDrawn(told, liveWork)).toBe(drawn);
+    session.beat = null;
   });
 });
 

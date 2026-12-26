@@ -30,7 +30,7 @@ export function AgentActivityChip({
   suppressed = false,
   liveWork = null,
   conversationOpen = false,
-  statusElsewhere = false,
+  toldElsewhere = null,
   compact = false,
   onOpenChange,
   onOpenNode,
@@ -52,8 +52,11 @@ export function AgentActivityChip({
    * turn's status leaves the toolbar. Work the panel does not show still speaks here.
    */
   conversationOpen?: boolean;
-  /** Something else on the screen tells what the agent does, so the group keeps the bell alone. */
-  statusElsewhere?: boolean;
+  /**
+   * Something else on the screen tells of this app's own talk: the status leaves while that talk works,
+   * and what it wrote by `lastEndMs` is no news after. An agent outside this app keeps its status.
+   */
+  toldElsewhere?: { isAtWork: boolean; lastEndMs: number | null } | null;
   /**
    * The lane is in its crowded state (a docked panel beside it, or a focus). The status then
    * folds to its dot and the agent's name, as it does below `xl`.
@@ -166,7 +169,8 @@ export function AgentActivityChip({
     (feed.notificationsEnabled && feed.notifications.length > 0) || feed.workReceipts.length > 0 || feed.newerWorkLines > 0 || feed.newerHeartbeat || feed.activityLogUnreadable;
   // Only a session at work has a status; finished work is the bell's, and the surface reads as the entry.
   const sessionAtWork = feed.work.mode === 'live' || feed.work.mode === 'recent-write';
-  const showStatus = !statusElsewhere && feed.showStatus && sessionAtWork && !(liveWork !== null && conversationOpen);
+  const isToldElsewhere = toldElsewhere !== null && (toldElsewhere.isAtWork || (feed.work.updatedAt ?? 0) <= (toldElsewhere.lastEndMs ?? 0));
+  const showStatus = !isToldElsewhere && feed.showStatus && sessionAtWork && !(liveWork !== null && conversationOpen);
   // While the stack has receded (during a datasheet investigation) its segments **unmount** — the
   // stack disappears by `opacity-0` alone, so leaving them makes an invisible but pressable control.
   // With nothing to say and nothing to open, they take up no space; the conversation entry stays.

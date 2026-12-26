@@ -94,7 +94,7 @@ interface TopologyCommandChromeProps {
   restoreKnown: boolean;
   requestVaultOpen: () => void;
   topologyAgentActivity: Pick<ReturnType<typeof useTopologyAgentActivity>, "acpLiveWork" | "workingConversation">;
-  moru: Pick<ReturnType<typeof useMoruOnMap>, "isHere" | "isOff" | "talk" | "press">;
+  moru: Pick<ReturnType<typeof useMoruOnMap>, "isHere" | "isOff" | "ownTalk" | "talk" | "press" | "wasTakenOff">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm" | "indexPanelCollapsedStored" | "handleChangeIndexDefaultCollapsed">;
   topologySceneControls: Pick<
@@ -579,8 +579,8 @@ export function TopologyCommandChrome({
                   <AgentActivityChip
                     className="pointer-events-auto"
                     groupLabel={t('controls.activityGroupAriaLabel')}
-                    // Moru tells of the map's own talk; of a fix at work nothing else on the map does.
-                    statusElsewhere={moru.isHere && !isFixConversation(keptAtWork)}
+                    // Moru tells of the map's own talk alone; a fix at work and an agent outside are the chip's.
+                    toldElsewhere={moru.isHere && !isFixConversation(keptAtWork) ? moru.ownTalk : null}
                     conversation={moru.isHere ? undefined : (form) => (
                       <ChromeSegment
                         // The press closes what it opened.
@@ -622,7 +622,7 @@ export function TopologyCommandChrome({
                     onOpenConversation={openVaultAgent}
                     onOpenWork={keptAtWork === null ? undefined : openConversationAtWork}
                   />
-                  {moru.isOff ? <SilentSuspense><MoruTile facts={moru.talk.facts} onOpenTalk={moru.press} /></SilentSuspense> : null}
+                  {moru.isOff ? <SilentSuspense><MoruTile facts={moru.talk.facts} takesFocus={moru.wasTakenOff} onOpenTalk={moru.press} /></SilentSuspense> : null}
                 </div>
               </div>
           </div>

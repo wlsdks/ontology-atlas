@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 import { chatWaits } from './chat-waits';
-import { useOpenWhereWaiting } from './open-where-waiting';
+import { askForConversation, useOpenWhereWaiting } from './open-where-waiting';
 
 const MAP: AppAddress = { to: '/$locale/topology/' };
 const LIBRARY: AppAddress = { to: '/$locale/library/' };
@@ -50,6 +50,22 @@ describe('useOpenWhereWaiting', () => {
       closing.unmount();
       expect(visit(FOLDER.left, false).open.mock.calls).toEqual([['leftOpen']]);
       expect(visit(FOLDER.closed, false).open).not.toHaveBeenCalled();
+    });
+
+    it('stays closed under a waiting card while something else holds it, until a press asks for the conversation', () => {
+      const visitHeld = (isOpen: boolean) => {
+        const open = vi.fn();
+        return { ...renderHook((shown: { isOpen: boolean }) => useOpenWhereWaiting('/held', MAP, open, shown.isOpen, true), { initialProps: { isOpen } }), open };
+      };
+      const closing = visitHeld(true);
+      closing.rerender({ isOpen: false });
+      closing.unmount();
+      chatWaits.open('s:1', { agent: 'Claude', folderName: 'held', folderRoot: '/held', since: 1, door: MAP });
+      const kept = visitHeld(false);
+      kept.unmount();
+      expect(kept.open).not.toHaveBeenCalled();
+      askForConversation(MAP);
+      expect(visitHeld(false).open.mock.calls).toEqual([['waits']]);
     });
 
     it('keeps each folder’s own, also while the app keeps it closed for a moment', () => {

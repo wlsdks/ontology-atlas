@@ -1,16 +1,19 @@
+import type { ChatWaitAsk } from '@/shared/lib/agent-chat/chat-waits';
+
 import type { TalkFacts } from './shown-state';
 
 /** What the agent asks for, as the waiting card words it. */
 export type MoruAsk =
+  /** `folder` is the whole path the agent says it runs in, null when it does not say. */
   | { kind: 'command'; command: string; folder: string | null }
   | { kind: 'outsideAccess'; path: string }
-  | { kind: 'inThePanel' };
+  | { kind: 'inThePanel'; action: ChatWaitAsk['action']; files: readonly string[] };
 
 export interface MoruRequest {
   key: string;
   ask: MoruAsk;
-  /** Whether the app read the request whole; until then nothing answers it here. */
-  isWhole: boolean;
+  /** Whether the app read the request whole; only then is it answered here. */
+  read: 'reading' | 'whole' | 'notWhole';
 }
 
 export interface MoruDoing {

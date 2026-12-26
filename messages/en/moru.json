@@ -46,8 +46,15 @@
   },
   "ask": {
     "where": "Runs in the {folder} folder. It can reach outside it.",
-    "whereUnsaid": "It can reach outside this folder.",
+    "whereUnsaid": "The agent did not say which folder this runs in. It can reach outside this one.",
     "whole": "See all of it in the panel",
-    "putAway": "Put this card away"
+    "putAway": "Put this card away",
+    "wants": {
+      "edit": "Wants to write to <file></file>",
+      "delete": "Wants to delete <file></file>",
+      "read": "Wants to read <file></file>",
+      "files": "Wants to change {count, plural, one {# file} other {# files}}",
+      "execute": "Wants to run a command"
+    }
   }
 }

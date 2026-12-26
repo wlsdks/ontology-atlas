@@ -9,9 +9,13 @@ export interface MoruTold {
   stepKey: string | null;
   /** The newest end of a turn nobody has read. */
   ended: { key: string; failed: boolean } | null;
+  /** When a turn of this app's own talk last ended, read or not. */
+  lastEndMs: number | null;
+  /** The ends of the built-in agent's turns the person has read, by key. */
+  readBuiltIn: ReadonlySet<string>;
 }
 
-export const NOTHING_TOLD: MoruTold = { folder: null, running: null, stepKey: null, ended: null };
+export const NOTHING_TOLD: MoruTold = { folder: null, running: null, stepKey: null, ended: null, lastEndMs: null, readBuiltIn: new Set() };
 
 const stepOf = ({ sessionId, events }: AcpSessionTold): string => {
   const last = events.at(-1);
@@ -21,8 +25,8 @@ const stepOf = ({ sessionId, events }: AcpSessionTold): string => {
 
 /** The talk after what its panel told; null is a panel that is gone. Linear in the last request's repeats, else constant time. */
 export function afterTold(was: MoruTold, folder: string, told: AcpSessionTold | null, nowMs: number): MoruTold {
-  const before = was.folder === folder ? was : { ...NOTHING_TOLD, folder };
-  if (told === null) return before.running ? { ...before, running: null, stepKey: null } : before;
+  const before = was.folder === folder ? was : { ...NOTHING_TOLD, folder, readBuiltIn: was.readBuiltIn };
+  if (told === null) return before.running ? { ...before, running: null, stepKey: null, lastEndMs: nowMs } : before;
   if (told.status === 'thinking') {
     const stepKey = stepOf(told);
     if (before.running && before.stepKey === stepKey) return before;
@@ -30,7 +34,7 @@ export function afterTold(was: MoruTold, folder: string, told: AcpSessionTold | 
   }
   if (!before.running) return before;
   const failed = told.status === 'error' || told.status === 'exited' || lastTurnEndedEarly(told.sessionId, told.events);
-  return { ...before, running: null, stepKey: null, ended: { key: `${told.sessionId}:${nowMs}`, failed } };
+  return { ...before, running: null, stepKey: null, lastEndMs: nowMs, ended: { key: `${told.sessionId}:${nowMs}`, failed } };
 }
 
 let told: MoruTold = NOTHING_TOLD;
@@ -53,4 +57,6 @@ export const moruTold = {
   hear: (folder: string, session: AcpSessionTold | null) => keep(afterTold(told, folder, session, Date.now())),
   /** The person has the talk before them. */
   markRead: () => keep(told.ended ? { ...told, ended: null } : told),
+  markBuiltInRead: (key: string) => keep(told.readBuiltIn.has(key) ? told : { ...told, readBuiltIn: new Set(told.readBuiltIn).add(key) }),
+  builtInEnded: () => keep({ ...told, lastEndMs: Date.now() }),
 };

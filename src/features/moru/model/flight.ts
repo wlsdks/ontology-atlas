@@ -1,3 +1,5 @@
+import { PANEL_MOVE_MS } from '@/shared/config/agent/agent-panel';
+
 import type { MoruSize, Point } from './body';
 
 const SPEED = 3.4;
@@ -17,8 +19,6 @@ const LEAVES_FACING_BEYOND = 200;
 const LARGE_SHARE = 0.45;
 const STROKE_MS = 50;
 const PATH_SAMPLES = 240;
-
-export const PANEL_MOVE_MS = 260;
 
 export type FlightClip = 'glide' | 'galumph-left' | 'face';
 

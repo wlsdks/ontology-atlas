@@ -46,8 +46,15 @@
   },
   "ask": {
     "where": "在 {folder} 文件夹中运行，也可能触及文件夹之外",
-    "whereUnsaid": "也可能触及此文件夹之外",
+    "whereUnsaid": "没有说明在哪个文件夹中运行，也可能触及此文件夹之外",
     "whole": "在面板中查看全部",
-    "putAway": "收起这张卡片"
+    "putAway": "收起这张卡片",
+    "wants": {
+      "edit": "想写入 <file></file>",
+      "delete": "想删除 <file></file>",
+      "read": "想读取 <file></file>",
+      "files": "想修改 {count} 个文件",
+      "execute": "想运行一条命令"
+    }
   }
 }

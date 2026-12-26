@@ -1,9 +1,10 @@
+export { focusHim } from './lib/focus-him';
 export { Moru } from './ui/Moru';
 export { MoruFace } from './ui/MoruFace';
 export { MoruFlightLayer } from './ui/MoruFlightLayer';
 export { useMoruSpot } from './ui/use-moru-spot';
 export { runFlight, type RunningFlight } from './lib/flight-animation';
-export { panelMoveMs, planFlight, PANEL_MOVE_MS } from './model/flight';
+export { panelMoveMs, planFlight } from './model/flight';
 export type { Point } from './model/body';
 export { moruShownPreference, moruSizeOf, moruSizePreference } from './model/moru-preferences';
 export type { MoruAsk, MoruRequest, MoruTalk } from './model/moru-talk';

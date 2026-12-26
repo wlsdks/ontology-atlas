@@ -190,7 +190,11 @@ export function MoruFigure({
         onPointerDown={pointerDown}
         onPointerMove={pointerMove}
         onPointerUp={pointerUp}
-        onPointerCancel={letGo}
+        onPointerCancel={() => {
+          // No click follows, so the next one is a press.
+          dragged.current = false;
+          letGo();
+        }}
         onPointerEnter={() => notice(true)}
         onPointerLeave={() => {
           notice(false);

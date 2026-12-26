@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import koMessages from '../../../messages/ko.json' with { type: 'json' };
+import { waitForAnimationsDone, waitFrames } from '../settle';
 import { agentTurnFolder, mcp, openAgentTurnMap, type AgentTurnMap } from './agent-turn-on-map';
 
 const words = koMessages.acpChat.permission;
@@ -11,11 +12,30 @@ const him = (page: Page) => page.getByTestId('moru');
 const panel = (page: Page) => page.getByTestId('acp-chat-panel');
 const hide = (page: Page) => page.getByTestId('analysis-workbench-close').click();
 const box = async (page: Page) => (await him(page).boundingBox())!;
-async function drop(page: Page) {
+const surface = (page: Page) => page.locator('[data-dock-frame="open"] [data-agent-dock-surface]');
+const allowed = async (page: Page, map: AgentTurnMap) => (await map.harness.snapshot(page)).calls
+  .filter(({ method, params }) => method === 'acp_send' && /optionId\W+allow/.test(JSON.stringify(params ?? '')));
+const asksToRun = (page: Page, map: AgentTurnMap, input: Record<string, unknown>) =>
+  map.harness.ask(page, { toolCallId: 'look', title: 'look', kind: 'execute', status: 'pending', rawInput: input });
+
+/** What Rust says of a command is held until the returned release. */
+async function holdCommandRead(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
+    const host = window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: unknown): Promise<unknown> }; __letCommandRead?: () => void };
+    const { invoke } = host.__TAURI_INTERNALS__;
+    const released = new Promise<void>((resolve) => { host.__letCommandRead = resolve; });
+    host.__TAURI_INTERNALS__.invoke = async (command, args) => {
+      if (command === 'work_status_command_line') await released;
+      return invoke(command, args);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { __letCommandRead(): void }).__letCommandRead());
+}
+async function drop(page: Page, spot = SPOT) {
   const from = await box(page);
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
-  await page.mouse.move(SPOT.x, SPOT.y, { steps: 6 });
+  await page.mouse.move(spot.x, spot.y, { steps: 6 });
   await page.mouse.up();
 }
 
@@ -63,8 +83,7 @@ test('two presses on Allow once send one answer', async ({ page }) => {
   await expect(allow).toBeVisible();
   await allow.dblclick();
   await expect(card).toBeHidden();
-  const answers = (await map.harness.snapshot(page)).calls.filter(({ method, params }) => method === 'acp_send' && /optionId\W+allow/.test(JSON.stringify(params ?? '')));
-  expect(answers).toHaveLength(1);
+  expect(await allowed(page, map)).toHaveLength(1);
 });
 
 test('a press on the message box while the panel comes in keeps the panel, and the words typed go into it', async ({ page }) => {
@@ -143,4 +162,186 @@ test('hiding ends nothing that runs', async ({ page }) => {
   expect(after.filter((method) => /cancel|close|stop/.test(method))).toEqual([]);
   await him(page).click();
   await expect(panel(page)).toHaveAttribute('data-acp-status', 'thinking');
+});
+
+test('while the command is read the card offers nothing, and its answers take no press as they come', async ({ page }) => {
+  const map = await openMap(page);
+  await map.send('문서를 봐 줘');
+  await hide(page);
+  const letRead = await holdCommandRead(page);
+  await asksToRun(page, map, { command: 'ls docs' });
+  const card = page.getByTestId('moru-request');
+  await expect(card.getByTestId('moru-request-words')).toHaveText('ls docs');
+  await expect(card.getByTestId('moru-request-answers').getByRole('button')).toHaveCount(0);
+  const height = (await card.boundingBox())!.height;
+  await page.evaluate((label) => {
+    const seen = () => [...document.querySelectorAll<HTMLElement>('[data-testid="moru-request-answers"] button')].find((button) => button.textContent === label && button.checkVisibility({ visibilityProperty: true }));
+    const press = () => { const button = seen(); if (button) button.click(); else requestAnimationFrame(press); };
+    press();
+  }, words.allowOnce);
+  await letRead();
+  const allow = card.getByRole('button', { name: words.allowOnce });
+  await expect(allow).toBeVisible();
+  expect((await card.boundingBox())!.height).toBe(height);
+  expect(await allowed(page, map)).toHaveLength(0);
+  await allow.click();
+  await expect(card).toBeHidden();
+  expect(await allowed(page, map)).toHaveLength(1);
+});
+
+test('the card names the whole folder a command runs in, and none the agent did not name', async ({ page }) => {
+  const map = await openMap(page);
+  await map.send('문서를 봐 줘');
+  await hide(page);
+  const card = page.getByTestId('moru-request');
+  await asksToRun(page, map, { command: 'ls docs', cwd: '/Users/person/other-repo/docs' });
+  await expect(card).toContainText('~/other-repo/docs');
+  await card.getByRole('button', { name: words.reject }).click();
+  await expect(card).toBeHidden();
+  await asksToRun(page, map, { command: 'ls docs' });
+  await expect(card).toContainText('밝히지 않았어요');
+  await expect(card).not.toContainText('launch');
+});
+
+test('a file request says what it would do to which file, and is answered in the panel', async ({ page }) => {
+  const map = await openMap(page);
+  await map.send('문서를 고쳐 줘');
+  await hide(page);
+  const file = 'docs/a-folder-with-a-long-name/another-folder/note-a.md';
+  await map.harness.ask(page, { toolCallId: 'w', title: 'Write', kind: 'edit', status: 'pending', rawInput: { file_path: file, content: 'a' } });
+  const card = page.getByTestId('moru-request');
+  await expect(card).toContainText('note-a.md에 쓰려고 해요');
+  await expect(card.getByTitle(file)).toBeVisible();
+  await expect(card.getByRole('button', { name: words.allowOnce })).toHaveCount(0);
+  await card.getByRole('button', { name: '대화 열기' }).click();
+  await expect(panel(page)).toBeVisible();
+});
+
+test('a panel with a turn under way slides in too, and he lands on its face', async ({ page }) => {
+  const map = await openMap(page);
+  await map.send('주문을 살펴봐 줘');
+  await hide(page);
+  await expect(him(page)).toBeVisible();
+  await waitForAnimationsDone(page.locator('body'));
+  const seen = await page.evaluate(async () => {
+    document.querySelector<HTMLElement>('[data-testid="moru"]')!.click();
+    const lefts: number[] = [];
+    let mover = '';
+    for (let frame = 0; frame < 90; frame += 1) {
+      await new Promise((done) => requestAnimationFrame(done));
+      const open = document.querySelector('[data-dock-frame="open"] [data-agent-dock-surface]');
+      if (open && getComputedStyle(open).visibility === 'visible') lefts.push(open.getBoundingClientRect().left);
+      const { transform } = getComputedStyle(document.querySelector('[data-testid="moru-flight"] > div')!);
+      if (transform !== 'none') mover = transform;
+    }
+    const seat = document.querySelector('[data-dock-frame="open"] [data-agent-dock-seat]')!.getBoundingClientRect();
+    const at = new DOMMatrixReadOnly(mover);
+    return { first: lefts[0]!, last: lefts.at(-1)!, offSeat: Math.hypot(at.m41 - (seat.left + seat.width / 2), at.m42 - (seat.top + seat.height / 2 + 11)) };
+  });
+  expect(seen.first).toBeGreaterThan(seen.last + 200);
+  expect(seen.offSeat).toBeLessThan(3);
+});
+
+test('what stood on the screen at a resize does not move him from his place', async ({ page }) => {
+  const resize = async () => {
+    await page.setViewportSize({ width: 1040, height: 730 });
+    await page.setViewportSize({ width: 1040, height: 720 });
+    await waitForAnimationsDone(page.locator('body'));
+  };
+  await openMap(page);
+  await hide(page);
+  await expect(him(page)).toBeVisible();
+  // Beside the map's own line, which stands elsewhere while the panel is open.
+  await drop(page, { x: 900, y: 700 });
+  const besideTheLine = await box(page);
+  await him(page).click();
+  await expect(surface(page)).toBeVisible();
+  await resize();
+  await hide(page);
+  await expect(him(page)).toBeVisible();
+  expect(await box(page)).toEqual(besideTheLine);
+
+  await drop(page, { x: 890, y: 330 });
+  const dropped = await box(page);
+  await page.getByRole('treeitem', { name: /billing step 10/ }).click();
+  await expect(page).toHaveURL(/billing-10/);
+  await expect(page.locator('[data-fixed-surface-role="selected-node-inspector"]')).toBeVisible();
+  await resize();
+  expect(await box(page)).toEqual(dropped);
+});
+
+test('he never stands on the window\'s own buttons, dropped there or kept there', async ({ page }) => {
+  const isClear = async () => {
+    const cell = (await page.getByTestId('app-nav-rail-title-cell').boundingBox())!;
+    const { x, y } = await box(page);
+    expect(cell.height).toBeGreaterThan(0);
+    expect(x >= cell.x + cell.width || y >= cell.y + cell.height).toBe(true);
+  };
+  await openMap(page);
+  await hide(page);
+  await expect(him(page)).toBeVisible();
+  await drop(page, { x: 30, y: 30 });
+  await isClear();
+  await page.setViewportSize({ width: 1040, height: 730 });
+  await isClear();
+});
+
+test('the key for the talk does nothing under an open dialog or a card being written', async ({ page }) => {
+  await openMap(page);
+  await hide(page);
+  await expect(him(page)).toBeVisible();
+  await page.getByTestId('ontology-map-canvas').focus();
+  await page.keyboard.press('Shift+?');
+  const sheet = page.locator('[aria-modal="true"]');
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Meta+j');
+  await waitFrames(page, 10);
+  await expect(page.locator('[data-dock-frame="open"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await page.getByTestId('ontology-map-canvas').focus();
+  await page.keyboard.press('n');
+  const title = page.getByTestId('create-node-title');
+  await title.fill('환불 규칙');
+  await page.keyboard.press('Meta+j');
+  await waitFrames(page, 10);
+  await expect(title).toHaveValue('환불 규칙');
+  await expect(page.locator('[data-dock-frame="open"]')).toHaveCount(0);
+});
+
+test('the focus comes back to him from his card and his menu, and to his face once he is off', async ({ page }) => {
+  const map = await openMap(page);
+  await map.send('문서를 봐 줘');
+  await hide(page);
+  const card = page.getByTestId('moru-request');
+  await asksToRun(page, map, { command: 'ls docs' });
+  await expect(card.getByTestId('moru-request-answers')).not.toHaveAttribute('inert');
+  await card.getByRole('button', { name: words.reject }).focus();
+  await page.keyboard.press('Enter');
+  await expect(him(page)).toBeFocused();
+  await asksToRun(page, map, { command: 'ls src' });
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: '이 카드 치우기' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(him(page)).toBeFocused();
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem', { name: '모루를 화면에서 빼기' }).press('Enter');
+  await expect(page.getByTestId('moru-tile')).toBeFocused();
+});
+
+test('a panel the person hid stays hidden when a request waits and they come back to the map', async ({ page }) => {
+  const map = await openMap(page);
+  await map.send('문서를 봐 줘');
+  await hide(page);
+  await asksToRun(page, map, { command: 'ls docs' });
+  await expect(page.getByTestId('moru-request')).toBeVisible();
+  await page.getByTestId('app-nav-rail-item-git').click();
+  await expect(him(page)).toHaveCount(0);
+  await page.getByTestId('app-nav-rail-item-map').click();
+  await expect(page.getByTestId('moru-request')).toBeVisible();
+  await expect(page.locator('[data-dock-frame="open"]')).toHaveCount(0);
+
+  await page.getByTestId('app-nav-rail-item-forYou').click();
+  await page.getByTestId('for-you-conversation').click();
+  await expect(panel(page)).toBeVisible();
 });

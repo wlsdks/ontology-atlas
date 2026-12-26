@@ -1,6 +1,10 @@
 import type { Box, WindowSize } from '../model/body';
 
 const CONTROL = 'a[href], button, input, select, textarea, summary, [role="button"], [role="tab"], [role="link"], [role="slider"], [role="switch"]';
+/** The window's own buttons, which the page only makes room for. */
+const WINDOW_BUTTONS = '[data-testid="app-nav-rail-title-cell"]';
+/** What comes and goes beside him: his place is his again once it has gone. */
+const PASSING = '[data-dock-frame], [data-fixed-surface-role="selected-node-inspector"]';
 
 const isScroller = (element: Element): boolean => {
   if (element.scrollHeight <= element.clientHeight) return false;
@@ -11,6 +15,7 @@ const isScroller = (element: Element): boolean => {
 /**
  * The controls a person can see and press on the screen now, as boxes. In a list that scrolls each
  * column of controls is one box as tall as the list, so what scrolls under him never moves him.
+ * What only passes, the talk's panel and a concept's, moves him never.
  * O(controls × depth); read on arrival, on a drop and on a resize, never on a scroll.
  */
 export function readPageControls(window: WindowSize, isHis: (element: Element) => boolean): Box[] {
@@ -25,7 +30,7 @@ export function readPageControls(window: WindowSize, isHis: (element: Element) =
     return found;
   };
   for (const control of document.querySelectorAll(CONTROL)) {
-    if (isHis(control) || control.closest('[inert], [aria-hidden="true"]')) continue;
+    if (isHis(control) || control.closest(`[inert], [aria-hidden="true"], ${PASSING}`)) continue;
     const box = control.getBoundingClientRect();
     if (box.width <= 1 || box.height <= 1 || !isSeen(control)) continue;
     const scroller = findScroller(control.parentElement)?.getBoundingClientRect();
@@ -38,6 +43,8 @@ export function readPageControls(window: WindowSize, isHis: (element: Element) =
     if (shown.right <= shown.left || shown.bottom <= shown.top) continue;
     boxes.set([shown.left, shown.top, shown.right, shown.bottom].join(), shown);
   }
+  const windowButtons = document.querySelector(WINDOW_BUTTONS)?.getBoundingClientRect();
+  if (windowButtons && windowButtons.width > 0 && windowButtons.height > 0) boxes.set('window', windowButtons);
   return [...boxes.values()];
 }
 

@@ -161,7 +161,10 @@ export function useTopologyKeyboard({
     {
       combo: { key: "j", meta: true },
       inFields: true,
-      onFire: toggleTalk,
+      onFire: () => {
+        // The panel takes the create card's place, and the words in it.
+        if (!createNodeOpen) toggleTalk();
+      },
     },
     {
       combo: { key: "?" },

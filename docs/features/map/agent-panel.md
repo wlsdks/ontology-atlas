@@ -25,24 +25,28 @@ from the start of the map.
 
 The map's dock is as it was left while the app runs: open, it is open again on
 coming back from another screen or folder, with focus left where the person is;
-closed by the person, it stays closed. Then the status in the map's top row says
-that an agent works, and the row it opens leads to that conversation, a fix's
-included. For an agent at work outside this app the row is only read.
+closed by the person, it stays closed; while Moru stands for it, also when a request
+waits. The status in the map's top row says that an agent works, and the row it opens
+leads to that conversation. While Moru stands on the map he tells of the map's own talk,
+and the status keeps to a fix's and to an agent at work outside this app, whose row is
+only read.
 
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
 Hiding the panel turns it into Moru, who stands at the foot of the rail until the person drags him
 elsewhere; that place holds across screens and restarts, and nothing moves him but the person and a
-control that needs the spot. A press on him, or `⌘J`, opens the panel while he goes to his seat in its
+control of the map or the window that needs the spot; what comes and goes, the panel itself or a
+concept's, does not. A press on him, or `⌘J` while no dialog is open, opens the panel while he goes to his seat in its
 header. Hiding from the header sends him back; a press while he is on his way turns him round, and one in
 the panel keeps it open. Hiding ends no turn, the built-in agent's included.
 
 - He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
-  waiting for an answer, done and unread, failed. The map's Chat button and agent status leave while he
-  stands and come back once he is taken off the screen from his menu.
-- A command or file request waiting for an answer stands beside him. **Allow once** is there only when the
-  whole request is; otherwise the card leads to the panel. The buttons take no press in their first 500 ms,
-  and the answer goes the way the panel's own card sends it.
+  waiting for an answer, done and unread, failed. The map's Chat button leaves while he
+  stands and comes back once he is taken off the screen from his menu.
+- A request waiting for an answer stands beside him. A command names the whole folder it runs in, or says
+  that the agent did not name one. **Allow once** is there only when the app read the whole request and all
+  of it shows; until it is read no button is drawn. A request about files says what it would do to which
+  file and leads to the panel. The buttons take no press in the first 500 ms they are drawn, and the answer goes the way the panel's own card sends it.
 - His menu (right-click or `Shift+F10`) holds his size, four corners, moving by the arrow keys, his first
   place, resting movement and taking him off. Reduced motion replaces the flight with a fade. Standing
   still he asks for no animation frame.

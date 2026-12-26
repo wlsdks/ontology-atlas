@@ -815,7 +815,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
       />
       {moru.isHere ? (
         <SilentSuspense>
-          <MoruOnMap moruRef={moruRef} talk={moru.talk} isPanelOpen={agentDockOpen} arrival={moru.arrival} onPress={moru.press} onShowConcept={(id) => topologyNavigationActions.handleSelect(id)} />
+          <MoruOnMap moruRef={moruRef} talk={moru.talk} isPanelOpen={agentDockOpen} arrival={moru.arrival} onPress={moru.press} onTakenOff={moru.takenOff} onShowConcept={(id) => topologyNavigationActions.handleSelect(id)} />
         </SilentSuspense>
       ) : null}
     </main>

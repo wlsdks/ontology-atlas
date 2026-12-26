@@ -1,12 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from 'react';
 
 import type { Point } from '@/features/moru';
+import { PANEL_MOVE_MS } from '@/shared/config/agent/agent-panel';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { MOTION_EASE } from '@/shared/motion/tokens';
 import { tellMapRoomMoves } from '@/widgets/ontology-map';
 
-/** `--agent-panel-reflow-duration`. */
-const PANEL_MOVE_MS = 260;
 const REDUCED_FADE_MS = 120;
 const EASING = `cubic-bezier(${MOTION_EASE.join(', ')})`;
 

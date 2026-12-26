@@ -1,8 +1,10 @@
 export {
+  hideSeatedFix,
   seatAsker,
   seatConversation,
   useDockForFix,
   useFixChecksUnderWay,
+  useIsFixSeated,
   useMapRequestTakesDock,
   useShownFixConversation,
   useWorkaroundsFixLoop,

@@ -9,10 +9,11 @@ import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
 import { buildBusinessFlowRequest, nodeIntent, screenIntentFor, sentenceForIntent, type FirstWordsLabels, type MovedEvidence, type ScreenContextSnapshot } from "@/features/vault-agent";
 import { buildFromCodePrompt, isBuildFromCodePrompt } from "@/features/first-run-starter";
+import { moruShownPreference } from "@/features/moru";
 import { firstMapSource } from "@/shared/lib/vault-folder/project-vault-dir";
 import { consumeQueuedAgentChatIntent, subscribeAgentChatIntent, type AgentChatIntentMode } from "@/shared/lib/agent-chat/agent-chat-intent";
 import { RIGHT_DOCK_WIDTH_VAR } from "@/shared/lib/overlays/right-dock-reserve";
-import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
+import { getTauriVaultRootPath, isTauriVaultRuntime } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useAgentDockDefaultOpen } from "@/shared/lib/llm-connection/use-agent-dock-default";
 import { CODING_AGENT_ANSWERER, dockAnswererPreference, resolveDockAnswerer } from "@/shared/lib/llm-connection/dock-answerer";
 import { hostOfBaseUrl } from "@/shared/lib/llm-connection/local-endpoint";
@@ -362,6 +363,7 @@ export function useTopologyAgentOrchestration({
     if (keyBranchYields) openDockOn(true);
   }, [keyBranchYields, openDockOn]);
   const agentDockOpen = agentChatOpen || acpDockFrameOpen;
+  const isMoruShown = moruShownPreference.use();
   const conversationDoors = useMemo(
     () => ({ acpDockFrameOpen, vaultAgentOpen, acpChatOpen }),
     [acpDockFrameOpen, vaultAgentOpen, acpChatOpen],
@@ -380,6 +382,7 @@ export function useTopologyAgentOrchestration({
     builtInFolder: directProvider ? gitVaultPath : null,
     // While the code reader holds its room the dock is closed, and not by the person.
     isCodingDockOpen: codeReaderRoom.state === "held" ? undefined : acpDockFrameOpen,
+    staysPutAway: isMoruShown && isTauriVaultRuntime(),
     open: (agent, because) => {
       if (because === "leftOpen") conversationComesBack();
       openDockOn(agent === "coding");

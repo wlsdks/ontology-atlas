@@ -179,7 +179,7 @@ describe('a card that waits while its page is gone', () => {
 
   function arrive(over: Partial<Parameters<typeof useReturningConversation>[0]>) {
     const open = vi.fn();
-    renderHook(() => useReturningConversation({ codingAgentFolder: '/shop', builtInFolder: '/shop', isCodingDockOpen: false, open, ...over }));
+    renderHook(() => useReturningConversation({ codingAgentFolder: '/shop', builtInFolder: '/shop', isCodingDockOpen: false, staysPutAway: false, open, ...over }));
     return open.mock.calls;
   }
 

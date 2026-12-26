@@ -46,8 +46,15 @@
   },
   "ask": {
     "where": "{folder} 폴더에서 실행. 폴더 밖에도 닿을 수 있어요",
-    "whereUnsaid": "이 폴더 밖에도 닿을 수 있어요",
+    "whereUnsaid": "어느 폴더에서 실행하는지 밝히지 않았어요. 이 폴더 밖에도 닿을 수 있어요",
     "whole": "패널에서 전체 보기",
-    "putAway": "이 카드 치우기"
+    "putAway": "이 카드 치우기",
+    "wants": {
+      "edit": "<file></file>에 쓰려고 해요",
+      "delete": "<file></file> 파일을 지우려고 해요",
+      "read": "<file></file> 파일을 읽으려고 해요",
+      "files": "파일 {count}개를 바꾸려고 해요",
+      "execute": "명령을 실행하려고 해요"
+    }
   }
 }

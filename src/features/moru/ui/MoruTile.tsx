@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { ChromeTile } from '@/shared/ui/controls/chrome-tile';
+import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
 import { menuRow, menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
@@ -15,12 +16,22 @@ import { MoruFace } from './MoruFace';
 import { useShownState } from './use-shown-state';
 
 /** His face in the toolbar while he is off the screen: a press opens the talk, his menu brings him back. */
-export function MoruTile({ facts, onOpenTalk }: { facts: TalkFacts; onOpenTalk: () => void }) {
+export function MoruTile({ facts, takesFocus, onOpenTalk }: {
+  facts: TalkFacts;
+  /** He was just taken off the screen, so the focus he had comes here. */
+  takesFocus: boolean;
+  onOpenTalk: () => void;
+}) {
   const t = useTranslations('moru');
   const { state } = useShownState(facts);
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const [byKey, setByKey] = useState(false);
   const dot = MORU_DOT_INK[state];
+  const tileRef = useRef<HTMLButtonElement | null>(null);
+  const takesFocusOnArrival = useRef(takesFocus);
+  useEffect(() => {
+    if (takesFocusOnArrival.current && document.activeElement?.matches('body')) focusWithoutTooltip(tileRef.current, { preventScroll: true });
+  }, []);
   const openMenu = (fromKey: boolean) => {
     setByKey(fromKey);
     setOpen(true);
@@ -28,6 +39,7 @@ export function MoruTile({ facts, onOpenTalk }: { facts: TalkFacts; onOpenTalk: 
   return (
     <div ref={ref} className="relative flex">
       <ChromeTile
+        ref={tileRef}
         data-testid="moru-tile"
         title={t('open')}
         aria-expanded={open}

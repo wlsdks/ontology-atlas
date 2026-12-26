@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../messages/en.json';
 import { MORU_PLACE_KEY } from '../model/moru-preferences';
-import type { MoruTalk } from '../model/moru-talk';
+import type { MoruRequest, MoruTalk } from '../model/moru-talk';
 import { Moru } from './Moru';
 import { NO_PRESS_YET_MS } from './MoruRequestCard';
 
@@ -12,18 +12,18 @@ const RESTING: MoruTalk = {
   facts: { waiting: false, failedUnread: false, doneUnread: false, working: null },
   doing: { kind: 'any', concept: null }, stepKey: null, request: null, endedKey: null,
 };
-const asks = (isWhole: boolean, command = 'ls docs'): MoruTalk => ({
+const asks = (read: MoruRequest['read'], command = 'ls docs'): MoruTalk => ({
   ...RESTING,
   facts: { ...RESTING.facts, waiting: true },
-  request: { key: 's:1', ask: { kind: 'command', command, folder: 'launch' }, isWhole },
+  request: { key: 's:1', ask: { kind: 'command', command, folder: '/work/launch' }, read },
 });
 const words = en.acpChat.permission;
 
 function stand(talk: MoruTalk) {
-  const heard = { onOpenTalk: vi.fn(), onShowConcept: vi.fn(), onAnswer: vi.fn(), onTakenOff: vi.fn() };
+  const heard = { onOpenTalk: vi.fn(), onSeeAll: vi.fn(), onShowConcept: vi.fn(), onAnswer: vi.fn(), onTakenOff: vi.fn() };
   render(
     <IntlProvider locale="en" messages={en}>
-      <Moru spot={{ feet: { x: 300, y: 400 }, onRail: false, isFirst: false }} size={64} talk={talk} justHidden={false} {...heard} />
+      <Moru spot={{ feet: { x: 300, y: 400 }, onRail: false }} size={64} talk={talk} justHidden={false} {...heard} />
     </IntlProvider>,
   );
   return { ...heard, him: screen.getByTestId('moru') };
@@ -39,7 +39,7 @@ afterEach(() => vi.useRealTimers());
 
 describe('his waiting card', () => {
   it('takes no press in its first half second, then the first answer', () => {
-    const { onAnswer } = stand(asks(true));
+    const { onAnswer } = stand(asks('whole'));
     fireEvent.click(screen.getByText(words.allowOnce));
     expect(onAnswer).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(NO_PRESS_YET_MS));
@@ -47,16 +47,29 @@ describe('his waiting card', () => {
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith('s:1', 'allow_once');
   });
 
-  it.each([['the app did not read whole', asks(false)], ['with a character that draws as nothing', asks(true, 'ls \u202e docs')]])('draws no Allow for a command %s', (_, talk) => {
-    const { onOpenTalk } = stand(talk);
+  it.each([['the app did not read whole', asks('notWhole')], ['with a character that draws as nothing', asks('whole', 'ls \u202e docs')]])('draws no Allow for a command %s', (_, talk) => {
+    const { onSeeAll } = stand(talk);
     expect(screen.queryByText(words.allowOnce)).toBeNull();
     act(() => vi.advanceTimersByTime(NO_PRESS_YET_MS));
     fireEvent.click(screen.getByText(en.moru.ask.whole));
-    expect(onOpenTalk).toHaveBeenCalledOnce();
+    expect(onSeeAll).toHaveBeenCalledOnce();
+  });
+
+  it('draws no Allow once larger letters no longer leave the command whole', () => {
+    let resized = () => {};
+    vi.stubGlobal('ResizeObserver', class { constructor(told: () => void) { resized = told; } observe() {} disconnect() {} });
+    const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(0);
+    stand(asks('whole'));
+    expect(screen.getByText(words.allowOnce)).toBeTruthy();
+    height.mockReturnValue(60);
+    act(resized);
+    expect(screen.queryByText(words.allowOnce)).toBeNull();
+    height.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it('leaves the focus where it is', () => {
-    stand(asks(true));
+    stand(asks('whole'));
     expect(document.activeElement).toBe(document.body);
   });
 });
@@ -75,6 +88,14 @@ describe('a hand on him', () => {
     fireEvent.click(him);
     expect(keptPlace()).toMatchObject({ side: 'left', fromSide: 500 });
     expect(onOpenTalk).not.toHaveBeenCalled();
+  });
+
+  it('opens the talk on the press after a drag the system took away', () => {
+    const { him, onOpenTalk } = stand(RESTING);
+    drag(him);
+    fireEvent.pointerCancel(him, { pointerId: 1 });
+    fireEvent.click(him);
+    expect(onOpenTalk).toHaveBeenCalledOnce();
   });
 
   it('gives him back on Escape', () => {
