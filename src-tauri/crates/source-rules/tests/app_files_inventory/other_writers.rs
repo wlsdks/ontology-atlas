@@ -97,7 +97,7 @@ pub const PASSES_ON: [&str; 89] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 51] = [
+pub const NO_APP_FILE: [(&str, &str); 52] = [
     (
         "agent_setup::install::node::older::a_program_runs_from",
         "nothing: Windows refuses to open a running program for writing, and that is the question",
@@ -125,6 +125,10 @@ pub const NO_APP_FILE: [(&str, &str); 51] = [
     (
         "mcp_server::write_checkpoint::Permit::apply",
         "notes, from an agent",
+    ),
+    (
+        "mcp_server::write_receipts::append",
+        "the file named by whoever starts the server; the app's own has the line of `ReceiptsFile`",
     ),
     (
         "agent_setup::isolation::current_login::ClaudeFolder::signed_in_everywhere",

@@ -233,11 +233,12 @@ fn run_checked(
             .unwrap_or_else(|| Err(unported_or_unknown(surface, name)));
     };
     let handler = tools::write_handler(tool).ok_or_else(|| unported_or_unknown(surface, name))?;
-    let permit = Permit::pass(context, tool, &arguments)?;
+    let mut permit = Permit::pass(context, tool, &arguments)?;
     // Caught here as well as around the whole call, so a handler that stops after a plan landed
     // still leaves the line below.
     let outcome = catch_unwind(AssertUnwindSafe(|| handler(&permit, &arguments)))
         .unwrap_or_else(|payload| Err(unexpected_stop(name, payload.as_ref())));
+    permit.leave_receipts();
     let done = match outcome {
         Ok(done) => done,
         Err(error) => {
