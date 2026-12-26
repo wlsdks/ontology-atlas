@@ -17,9 +17,17 @@ pub(crate) enum Asked {
     /// Answered from the line alone.
     Now(Value),
     Tools(Value),
-    Call(Value, ToolCall),
+    Call(Value, Called),
     GiveUp(Value),
     Nothing,
+}
+
+/// A call, and the number the agent asked the person of it by. Seen of Claude Code under
+/// `claude-agent-acp` 0.119.2; without one, no allow fits the call.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Called {
+    pub(crate) call: ToolCall,
+    pub(crate) id: Option<String>,
 }
 
 impl Asked {
@@ -67,13 +75,20 @@ fn introduction(params: Option<&Value>) -> Value {
     })
 }
 
-fn call_of(params: &Value) -> Option<ToolCall> {
-    Some(ToolCall {
+fn call_of(params: &Value) -> Option<Called> {
+    let call = ToolCall {
         name: params.get("name")?.as_str()?.to_owned(),
         arguments: params
             .get("arguments")
             .cloned()
             .unwrap_or_else(|| json!({})),
+    };
+    let id = params
+        .pointer("/_meta/claudecode~1toolUseId")
+        .and_then(Value::as_str);
+    Some(Called {
+        call,
+        id: id.map(str::to_owned),
     })
 }
 

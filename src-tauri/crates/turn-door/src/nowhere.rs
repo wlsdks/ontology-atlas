@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use machine_calls::process_key::ProcessKey;
 
-use crate::{AnswersTurn, Turn};
+use crate::{AllowedCall, AnswersTurn, Turn};
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Folders;
@@ -32,6 +32,10 @@ impl Served {
     }
 
     pub(crate) const fn turn_begins(&self, _turn: Turn) {
+        match *self {}
+    }
+
+    pub(crate) fn allow_once(&self, _allowed: AllowedCall) {
         match *self {}
     }
 

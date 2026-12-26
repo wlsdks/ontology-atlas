@@ -14,5 +14,5 @@ mod turn;
 
 pub use door::{Door, OpenDoor};
 pub use hand_over::{HandFor, HandOver};
-pub use tools::{AnswersTurn, Cancelled, NO_TURN, ToolAnswer, ToolCall, ToolSpec};
+pub use tools::{AllowedCall, AnswersTurn, Cancelled, NO_TURN, ToolAnswer, ToolCall, ToolSpec};
 pub use turn::{AskedBy, ConversationKey, Reach, Road, Turn};
