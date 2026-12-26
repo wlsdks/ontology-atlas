@@ -7,7 +7,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::removal::Removal;
-use crate::agent_window::{AgentWindow, ChangedWhen};
+use crate::agent_window::{AgentWindow, Waiting};
 use crate::content_store::ContentStore;
 use crate::conversation_record::GroupFile;
 use crate::vault_scan::{ScanCost, VaultScan};
@@ -26,11 +26,10 @@ pub(super) struct OpenTurn {
     pub(super) is_told_by_calls: bool,
 }
 
-/// A change that only a call which did not end can have made.
+/// A change that waits for a call to end.
 #[derive(Clone)]
 pub(super) struct Undecided {
-    pub(super) file: GroupFile,
-    pub(super) when: ChangedWhen,
+    pub(super) change: Waiting,
     /// The group it came after.
     pub(super) behind: Option<String>,
 }
@@ -124,15 +123,13 @@ impl StateCell {
 
 /// Clears `scanning` when a scan panics, so no waiter waits forever. A scan that returns clears it
 /// itself, under the lock its caller keeps until the scan is committed: a second scan must start
-/// from the baseline the first one leaves.
+/// from the baseline the first one leaves. This is forgotten then, as its drop would wait for that lock.
 pub(super) struct ScanRunning<'s>(pub(super) &'s StateCell);
 
 impl Drop for ScanRunning<'_> {
     fn drop(&mut self) {
-        if std::thread::panicking() {
-            self.0.lock().scanning = false;
-            self.0.changed.notify_all();
-        }
+        self.0.lock().scanning = false;
+        self.0.changed.notify_all();
     }
 }
 

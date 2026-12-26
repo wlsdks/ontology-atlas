@@ -8,7 +8,7 @@ use turn_engine::{Hears, SentState, Talk};
 use super::*;
 use crate::CLAUDE_WITH_A_LINE;
 use crate::judging::{CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns};
-use crate::ruled_run::{Mode, RuledRun, RuledStart, Servers, Tools};
+use crate::ruled_run::{Mode, RuledRun, RuledStart, Servers, Settings, Tools};
 
 const SECRET: &str = "tok_secret_1";
 
@@ -77,6 +77,7 @@ fn run(message: &str) -> RuledRun {
             )]))
         }),
         servers: Servers::default(),
+        settings: Settings::ThePersons,
         tools: Tools::TheUsual,
         mode: Mode::Asks,
         model: None,

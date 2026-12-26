@@ -177,7 +177,7 @@ fn register_operations<R: tauri::Runtime>(
         compositions::task_asks::panel_run::OfTheApp {
             fix: Box::new({
                 let app = app.clone();
-                move |fix, folder| acp::session::fix_scope::folder_of_fix(&app, fix, folder)
+                move |fix, folder| acp::session::fix_scope::place_of_fix(&app, fix, folder)
             }),
             atlas_server: Box::new({
                 let app = app.clone();

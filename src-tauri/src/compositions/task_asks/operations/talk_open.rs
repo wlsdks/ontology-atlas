@@ -9,6 +9,7 @@ use atlas_contract::{
 use terminal_host::{Refusal, RuledStart, Size};
 use uuid::Uuid;
 
+use crate::acp::session::fix_scope::PlaceOfFix;
 use crate::compositions::task_asks::panel_run::{
     OfOpening, check, kind_of, name_of_atlas_server, prepare,
 };
@@ -16,6 +17,7 @@ use crate::compositions::task_asks::panels::PanelTalk;
 use crate::compositions::task_asks::reads::Reads;
 use crate::compositions::task_asks::talks::{OfPanel, Whose};
 use crate::vault::AskedVault;
+use crate::workarounds::CommandsHere;
 
 const LONGEST_ID: usize = 64;
 /// Past the limit of a message it is refused by name, so a longer one still comes this far.
@@ -152,6 +154,24 @@ pub(crate) struct TalkOpened {
     terminal: String,
     /// The name of Atlas's server in this conversation, which no other has. `None` where it was handed none.
     atlas_server: Option<String>,
+    /// How a fix runs its commands here. `None` for any other conversation.
+    fix_commands: Option<FixCommands>,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FixCommands {
+    /// In the sandbox of the agent, without a question.
+    InASandbox,
+    /// None is proven on this system, so each asks.
+    EachAsks,
+}
+
+const fn commands_of(fix: &PlaceOfFix) -> FixCommands {
+    match fix.commands {
+        CommandsHere::InASandbox => FixCommands::InASandbox,
+        CommandsHere::EachAsks => FixCommands::EachAsks,
+    }
 }
 
 pub(crate) struct TalkOpenTarget {
@@ -280,7 +300,7 @@ impl Performs<TalkOpen> for Reads {
     fn look(&self, target: &TalkOpenTarget) -> Result<TalkOpenSeen, TalkOpenFailure> {
         let asked = &target.asked;
         check(asked)?;
-        let folder = self.app.folder(asked)?;
+        let folder = self.app.place(asked)?.folder().to_owned();
         if let Some((talk, _)) = self.panels.find(target.id) {
             return Ok(TalkOpenSeen {
                 folder,
@@ -361,13 +381,14 @@ impl Reads {
         let name = earlier
             .as_ref()
             .map_or_else(name_of_atlas_server, |talk| talk.atlas_server.clone());
+        let place = self.app.place(asked)?;
         let mut run = {
             let conversation = earlier.as_ref().map_or(*id, |talk| talk.id);
             let of = OfOpening {
                 id: *id,
                 conversation,
             };
-            prepare(&self.app, asked, start, &name, of)?
+            prepare(&self.app, &place, asked, start, &name, of)?
         };
         let before = earlier.as_ref().and_then(|talk| talk.terminal());
         if let (Some(talk), Some(terminal)) = (&earlier, &before) {
@@ -403,6 +424,7 @@ impl Reads {
         let told = TalkOpened {
             terminal,
             atlas_server,
+            fix_commands: place.fix().map(commands_of),
         };
         self.panels.opened(&talk, *id, told.clone());
         Ok(told)

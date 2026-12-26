@@ -410,6 +410,9 @@ impl Talk {
             };
             self.rows.add(at, of, Some(turn.clone()), body);
         } else {
+            if has_run(state) {
+                self.was_not_held_back(&of);
+            }
             self.rows.show(TalkChange::StepBecame {
                 id: of,
                 state,
@@ -562,6 +565,17 @@ impl Talk {
 
     fn held_back(&mut self, step: &ItemKey, why: WhyHeldBack) {
         self.judged(step, |held_back, _| *held_back = Some(why));
+    }
+
+    /// It ended, so it ran.
+    fn was_not_held_back(&mut self, step: &ItemKey) {
+        let line = self.rows.find(step).and_then(|place| self.rows.line(place));
+        let is_said = line.is_some_and(
+            |line| matches!(&line.body, LineBody::Step { held_back, .. } if held_back.is_some()),
+        );
+        if is_said {
+            self.judged(step, |held_back, _| *held_back = None);
+        }
     }
 
     fn noted(&mut self, step: &ItemKey, found: Vec<WriteNote>) {

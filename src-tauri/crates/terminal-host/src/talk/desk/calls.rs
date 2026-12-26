@@ -1,27 +1,25 @@
 //! Each call of a run is judged before it goes, one after another, on a thread of the terminal's own: the
 //! judge may read a file, and the thread that hears every terminal waits for nothing.
 
-use std::io::{self, Read as _};
+use std::io;
 use std::os::unix::net::UnixStream;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::SystemTime;
 
-use agent_talk::{ItemKey, PersonsWords, RunsOn, SaidAt, TurnLimit, WhyHeldBack, WriteNote};
-use rustix::event::PollFlags;
+use agent_talk::{PersonsWords, RunsOn, SaidAt, TurnLimit, WhyHeldBack, WriteNote};
+use uuid::Uuid;
 
 use super::coming::{Come, Head};
 use super::keeping::{CallOf, Keeper};
-use super::{Listening, Tells, Told, Way, locked, waits_for, write_by};
+use super::reading_back::{Answered, Answers};
+use super::{Listening, Tells, Way, locked};
 use crate::judging::{CallToJudge, Goes, Judged, JudgesCalls, MayWrite};
 use crate::talk::hook::NOTHING_TO_SAY;
 use crate::talk::report::{Report, ServerOfTool, ToolCall, call_in, is_idle, left_running};
 use crate::talk::request::told_before_a_call;
-
-/// The hook reads as soon as it wrote. So long the next call waits for one that does not.
-const READ_BY: Duration = Duration::from_secs(2);
 
 /// What is made of the calls of one run as they come, before anything is told of them.
 pub(super) struct Calls {
@@ -48,10 +46,11 @@ impl Calls {
         let keeper = turns.map(|turns| Keeper::start(turns, tells.clone()));
         let keeper = keeper.transpose()?;
         let (calls, coming) = channel();
+        let answers = Answers::start(keeper.clone(), tells)?;
         let judging = Judging {
             judge,
             keeper: keeper.clone(),
-            tells,
+            answers,
         };
         thread::Builder::new()
             .name("agent calls".into())
@@ -67,7 +66,7 @@ impl Calls {
 struct Judging {
     judge: Arc<dyn JudgesCalls>,
     keeper: Option<Keeper>,
-    tells: Tells,
+    answers: Answers,
 }
 
 impl Judging {
@@ -92,49 +91,37 @@ impl Judging {
             ToJudge::Seen(tool) => Some(tool),
             ToJudge::NotSeen(tool) => tool,
         };
-        // One that the person's limit holds back does not run, whether its hook read that or not.
-        let may_run = limit == TurnLimit::Follows || !matches!(judged.goes, Goes::No(_));
-        if may_run
-            && judged.may_write != MayWrite::Nothing
-            && let (Some(keeper), Some(tool)) = (&self.keeper, &tool)
-        {
-            let of = match tool.by.agent_id {
-                None => CallOf::TheTalk,
-                Some(_) => CallOf::AHelper,
-            };
-            keeper.before_a_write(at, tool.tool_use_id.clone(), of, judged.may_write);
-        }
-        let is_read = is_read(&hook, &line_for(&judged.goes));
-        // Where the person limits something, a hook that read no answer refuses by itself.
-        let is_refused_unread = is_read == IsRead::No && limit > TurnLimit::Follows;
-        let is_unguarded = is_read == IsRead::No
-            && !is_refused_unread
-            && matches!(judged.goes, Goes::OnlyAsked | Goes::No(_));
-        let mut notes = judged.notes;
-        if is_unguarded {
-            notes.push(of_the_guard(WENT_UNGUARDED));
-        }
-        let held_back = match judged.goes {
-            Goes::No(why) if !is_unguarded => Some(why),
-            _ if is_refused_unread => Some(WhyHeldBack::NotJudged),
-            _ => None,
+        let call = match &tool {
+            Some(tool) => tool.tool_use_id.clone(),
+            // Nothing ever tells that it ended.
+            None => Uuid::new_v4().to_string(),
         };
-        let Some(tool) = tool else {
-            return;
+        let of = match tool.as_ref().and_then(|tool| tool.by.agent_id.as_ref()) {
+            None => CallOf::TheTalk,
+            Some(_) => CallOf::AHelper,
         };
-        if held_back.is_some()
-            && let Some(keeper) = &self.keeper
+        let since = SystemTime::now();
+        let is_held_back = matches!(judged.goes, Goes::No(_));
+        let may_write = Some(judged.may_write).filter(|writes| *writes != MayWrite::Nothing);
+        if let (Some(keeper), Some(writes)) = (&self.keeper, &may_write)
+            && !is_held_back
         {
-            keeper.never_ran(tool.tool_use_id.clone());
+            keeper.before_a_write(at, call.clone(), of, writes.clone());
         }
-        if held_back.is_some() || !notes.is_empty() {
-            let told = Told::Judged {
-                call: ItemKey::new(tool.tool_use_id),
-                held_back,
-                notes,
-            };
-            self.tells.tell(at, told);
-        }
+        let line = line_for(&judged.goes);
+        self.answers.give(Answered {
+            at,
+            call,
+            is_named: tool.is_some(),
+            of,
+            since,
+            limit,
+            goes: judged.goes,
+            notes: judged.notes,
+            may_write,
+            hook,
+            line,
+        });
     }
 
     fn found_of(&self, tool: &ToolCall, limit: TurnLimit) -> Judged {
@@ -158,12 +145,10 @@ impl Judging {
     }
 }
 
-/// Atlas had something to say of the call, and its hook had given up by then.
-const WENT_UNGUARDED: &str = "went-unguarded";
 /// What the call was given could not be read.
 const NOT_SEEN_BY_THE_GUARD: &str = "not-seen-by-the-guard";
 
-fn of_the_guard(code: &str) -> WriteNote {
+pub(super) fn of_the_guard(code: &str) -> WriteNote {
     WriteNote {
         place: String::new(),
         code: code.to_owned(),
@@ -192,32 +177,6 @@ fn line_for(goes: &Goes) -> String {
         Goes::No(why) => told_before_a_call("deny", Some(for_the_agent(why))),
     };
     format!("{line}\n")
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum IsRead {
-    Yes,
-    No,
-}
-
-/// Written is not read: the hook may have given up on its answer. It says back that it has it.
-fn is_read(mut hook: &UnixStream, line: &str) -> IsRead {
-    let until = Instant::now() + READ_BY;
-    if write_by(until, hook, line.as_bytes()).is_none() {
-        return IsRead::No;
-    }
-    loop {
-        match hook.read(&mut [0]) {
-            Ok(1) => return IsRead::Yes,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                if waits_for(hook, PollFlags::IN, until).is_none() {
-                    return IsRead::No;
-                }
-            }
-            Ok(_) | Err(_) => return IsRead::No,
-        }
-    }
 }
 
 /// Claude reads it, and nobody else.
@@ -289,7 +248,7 @@ impl Listening {
         let mut rests = |left_running| {
             door.limits.rests(left_running);
             if let Some(keeper) = keeper {
-                keeper.rests();
+                keeper.rests(left_running);
             }
         };
         match report {

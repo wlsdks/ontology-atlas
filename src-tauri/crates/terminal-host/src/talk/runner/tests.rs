@@ -522,10 +522,33 @@ fn a_question_of_a_helper_that_was_refused_in_the_terminal_goes() {
     assert_eq!(scene.talk.view().asks.len(), 1, "another agent's step");
     scene.heard(7, &of_a_helper(tool("PreToolUse", "h-2", "Read", &read)));
     assert!(scene.talk.view().asks.is_empty());
+    let mut goes_on = stop("I will count them.\nOne moment.");
+    let ends = goes_on.clone();
+    goes_on["background_tasks"] = json!([{ "type": "subagent" }]);
     let mut scene = asked();
-    scene.heard(6, &stop("I will count them.\nOne moment."));
-    assert_eq!(scene.talk.view().asks.len(), 1);
+    scene.heard(6, &goes_on);
+    assert_eq!(scene.talk.view().asks.len(), 1, "the helper may still wait");
     scene.heard(7, &prompt("Go on"));
+    assert!(scene.talk.view().asks.is_empty());
+    for over in [ends, hook("Interrupt", &json!({}))] {
+        let mut scene = asked();
+        scene.heard(6, &over);
+        assert!(scene.talk.view().asks.is_empty(), "no helper is left");
+        assert_ne!(scene.talk.view().stands, TalkStanding::AsksElsewhere);
+        scene.heard(7, &over);
+        assert!(scene.talk.view().asks.is_empty());
+    }
+}
+
+#[test]
+fn a_question_of_a_helper_goes_where_the_turn_was_over_before_it_asked() {
+    let mut scene = Scene::play(&in_order()[..4]);
+    let mut goes_on = stop("One moment.");
+    goes_on["background_tasks"] = json!([{ "type": "subagent" }]);
+    scene.heard(4, &goes_on);
+    scene.heard(5, &of_a_helper(asks("Bash", &count())));
+    assert_eq!(scene.talk.view().asks.len(), 1);
+    scene.heard(6, &hook("Interrupt", &json!({})));
     assert!(scene.talk.view().asks.is_empty());
 }
 
@@ -643,6 +666,49 @@ fn a_tool_is_atlas_s_by_where_its_server_is_from_and_not_by_a_name_a_file_can_ta
         });
         assert_eq!(steps.next(), Some(is_atlas), "{server} {source:?}");
     }
+}
+
+#[test]
+fn a_step_of_atlas_names_its_concepts_and_not_the_code_they_stand_for() {
+    let named = |input: &Value, server: &str| {
+        let name = format!("mcp__{server}__add_concept");
+        let mut begins = tool("PreToolUse", "u1", &name, input);
+        begins["mcp_server"] = json!({ "name": server, "source": "dynamic" });
+        let mut scene = Scene::play(&in_order()[..3]);
+        scene.heard(3, &begins);
+        let step = serde_json::to_value(scene.line("u1")).unwrap()["body"]["step"].take();
+        (step["files"].clone(), step["description"].clone())
+    };
+    let nothing = json!([]);
+    let cases = [
+        (
+            json!({ "slug": "capabilities/a", "path": "src/a.ts", "title": "A" }),
+            "capabilities/a",
+        ),
+        (
+            json!({ "title": "Send a bill", "path": "src/a.ts" }),
+            "Send a bill",
+        ),
+        (
+            json!({ "concepts": [{ "slug": "domains/a", "path": "a" }, { "slug": "domains/b" }] }),
+            "domains/a, domains/b",
+        ),
+        (
+            json!({ "from": "domains/a", "to": "domains/b" }),
+            "domains/a, domains/b",
+        ),
+    ];
+    for (input, is) in cases {
+        assert_eq!(
+            named(&input, ATLAS),
+            (nothing.clone(), json!(is)),
+            "{input}"
+        );
+    }
+    let reads = named(&json!({ "path": "src/a.ts" }), ATLAS);
+    assert_eq!(reads, (json!(["src/a.ts"]), Value::Null));
+    let of_another = named(&json!({ "slug": "a", "path": "src/a.ts" }), "other");
+    assert_eq!(of_another, (json!(["src/a.ts"]), Value::Null));
 }
 
 #[test]

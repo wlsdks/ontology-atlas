@@ -193,3 +193,26 @@ fn a_run_without_tools_refuses_every_one() {
     let settings = Value::Object(has_no_tool());
     assert_eq!(settings["permissions"]["deny"], json!(["*"]));
 }
+
+#[test]
+fn a_run_that_needs_a_sandbox_runs_nothing_outside_it_and_hides_every_secret_from_it() {
+    let closed = [PathBuf::from("/fix/.git"), PathBuf::from("/code/.git")];
+    let settings = Value::Object(follows_the_person(&AddedRules {
+        sandbox_closes: Some(&closed),
+        ..AddedRules::default()
+    }));
+    let sandbox = &settings["sandbox"];
+    for (switch, is) in [
+        ("enabled", true),
+        ("failIfUnavailable", true),
+        ("autoAllowBashIfSandboxed", true),
+        ("allowUnsandboxedCommands", false),
+    ] {
+        assert_eq!(sandbox[switch], is, "{switch}");
+    }
+    assert_eq!(sandbox["filesystem"]["denyWrite"], json!(closed));
+    assert_eq!(sandbox["network"]["allowedDomains"], json!([]));
+    assert_eq!(settings["permissions"]["deny"], json!(secret_files()));
+    let usual = follows_the_person(&AddedRules::default());
+    assert!(usual.get("sandbox").is_none());
+}

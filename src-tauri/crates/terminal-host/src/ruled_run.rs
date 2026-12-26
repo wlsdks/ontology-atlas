@@ -29,6 +29,7 @@ pub struct RuledRun {
     pub rules: RulesFor,
     /// Beside those of the person's and of the folder's own files.
     pub servers: Servers,
+    pub settings: Settings,
     pub tools: Tools,
     pub mode: Mode,
     /// `None` for the one the person's settings name.
@@ -64,6 +65,14 @@ pub enum RuledStart {
 /// printed by nothing.
 #[derive(Clone, Default)]
 pub struct Servers(pub Map<String, Value>);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Settings {
+    /// Under the rules of the run stand the person's own and those of the folder.
+    ThePersons,
+    /// No other file is read: neither can let something go that the rules hold.
+    TheRulesAlone,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tools {

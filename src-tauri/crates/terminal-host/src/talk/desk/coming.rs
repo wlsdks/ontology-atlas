@@ -55,6 +55,8 @@ pub(super) enum Come {
     Report(Vec<u8>),
     /// With the connection its answer goes to.
     Ask(Vec<u8>, UnixStream),
+    /// A question that did not come whole, or in a form that can be read.
+    AskNotSeen,
     /// Of a call that was to be judged, and whose report cannot be read.
     NotSeen(Option<Box<ToolCall>>),
     Told(Told),

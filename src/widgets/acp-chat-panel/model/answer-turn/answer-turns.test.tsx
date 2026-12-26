@@ -18,7 +18,7 @@ const native = vi.hoisted(() => {
     scanned: Promise.resolve(),
   };
   const changes = (id: string) => ({
-    conversationId: id, groups: (store.groups.get(id) ?? []).map((group) => ({ ...group })), unrecorded: store.unrecorded.has(id), cutShort: null, changedByOthers: [],
+    conversationId: id, groups: (store.groups.get(id) ?? []).map((group) => ({ ...group })), unrecorded: store.unrecorded.has(id), cutShort: null, changedByOthers: [], cannotTell: [],
   });
   const invoke = async (command: string, args: { conversationId: string; groupId?: string | null; unsaved?: string[] }) => {
     const id = args.conversationId;
