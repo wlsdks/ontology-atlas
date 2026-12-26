@@ -310,6 +310,7 @@
   "files": {
     "title": "未コミットの変更",
     "commit": "{count, number}件をコミット",
+    "commitAndPush": "{count, number}件をコミットしてプッシュ",
     "newSince": "選択中に追加",
     "changedSince": "表示後に変更",
     "partlyStaged": "対象外 · 一部ステージ済み",

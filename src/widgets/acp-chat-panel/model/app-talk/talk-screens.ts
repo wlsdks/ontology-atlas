@@ -26,6 +26,8 @@ export interface TalkScreens {
   wasOpenOnArrival: () => boolean;
   /** Opens or hides the panel, and keeps what kind of press it was for the movement. */
   press: (press: PanelPress) => void;
+  /** The panel stands open as the screen comes, though the screen learned of its folder only now. */
+  standOpen: () => void;
   takePress: () => PanelPress;
   /** Whether the talk's panel is drawn, on show or behind a screen; it looks after what is still to be sent. */
   isSeated: () => boolean;
@@ -93,6 +95,9 @@ export function createTalkScreens(): TalkScreens {
       if (!onShow) return;
       pressed = press;
       view?.offer.toggle();
+    },
+    standOpen() {
+      pressed = 'stands';
     },
     takePress() {
       const press = pressed;

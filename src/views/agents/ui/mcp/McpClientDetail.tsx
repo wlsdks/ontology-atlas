@@ -37,7 +37,9 @@ export function McpClientDetail({
   onDisconnect,
   onCopyFix,
   onCopyConfig,
+  className,
 }: {
+  className?: string;
   row: AgentRow;
   client: AgentClient;
   feedback: ConnectFeedback;
@@ -65,7 +67,7 @@ export function McpClientDetail({
       aria-labelledby="agents-mcp-detail-name"
       data-testid={`agents-lane-mcp-${row.id}`}
       data-path-state={lane.state}
-      className="grid w-full min-w-0 content-start gap-6 px-6 py-8 xl:px-10"
+      className={cn('grid w-full min-w-0 content-start gap-6 px-6 py-8 @wide/page:px-10', className)}
     >
       <header className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3">
         {/* The name takes the width it needs, so the presses drop under it before it is cut. */}

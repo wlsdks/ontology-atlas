@@ -9,6 +9,7 @@ import {
   installHarnessRuntime,
   mountHarnessVault,
 } from "../harness-tab-fixture";
+import { expectHarnessListFirst } from "../pages-fold/narrow-page";
 import { setTextSize, SMALLEST_WINDOW, TEXT_SIZES, wordsBrokenInside } from "../page-fit";
 import { waitForAnimationsDone } from "../settle";
 import en from "../../../messages/en/harnessImprove.json" with { type: "json" };
@@ -384,4 +385,10 @@ test.describe("harness improve", () => {
       });
     }
   }
+
+  test("beside the agent panel its proposals stand first, and a press opens one", async ({ page }) => {
+    await installHarnessRuntime(page);
+    await openImprove(page, { state: stateWith() }, "en");
+    await expectHarnessListFirst(page, page.locator("[data-harness-pane=inspector]"), proposals(page).nth(1), "Proposals2");
+  });
 });

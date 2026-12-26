@@ -1,5 +1,6 @@
 import { useTranslations } from "use-intl";
 
+import { cn } from "@/shared/lib/cn";
 import { Checkbox, Chip, controlClass } from "@/shared/ui";
 import { Input } from "@/shared/ui/fields/input";
 
@@ -9,7 +10,8 @@ import { isNarrowed, NOT_NARROWED, type Narrowing } from "../../lib/narrowing";
  * Over the list: every tick at once, the view of only what does not go in and, for a list longer than a
  * look, its narrowing, with one press that chooses exactly the files left in view.
  */
-export function FilesHeading({ ticked, leftOut, isLeftOutOnly, onToggleAll, onLeftOutOnly, only, narrowing, onNarrow }: {
+export function FilesHeading({ ticked, leftOut, isLeftOutOnly, onToggleAll, onLeftOutOnly, only, narrowing, onNarrow, className }: {
+  className?: string | null;
   /** Of the files the narrowing leaves in view. */
   ticked: number;
   leftOut: number;
@@ -27,7 +29,7 @@ export function FilesHeading({ ticked, leftOut, isLeftOutOnly, onToggleAll, onLe
   const isInPart = narrowing !== null && isNarrowed(narrowing);
   const { text, documentsOnly } = narrowing ?? NOT_NARROWED;
   return (
-    <div className="shrink-0 border-b border-[color:var(--color-divider)]">
+    <div className={cn("shrink-0 border-b border-[color:var(--color-divider)]", className)}>
       <div className="flex h-10 items-center gap-3">
         <Checkbox
           aria-label={t("files.tickAll")}

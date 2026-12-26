@@ -1,3 +1,4 @@
+import { RefreshCw } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
@@ -16,10 +17,12 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { queueAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { controlClass } from '@/shared/ui/control-class';
 import { cn } from '@/shared/lib/cn';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
 import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_LEDE } from '@/shared/ui/tokens/page-frame';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useScreenSearch } from '@/shared/lib/navigation/use-screen-search';
 
@@ -71,6 +74,8 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
     setShownTab(tab);
     capturePanelHeight();
   }
+  const folds = usePageFolds();
+  const [listSeat, setListSeat] = useState<HTMLElement | null>(null);
   const runtimes = useAgentRuntimes(tab !== 'models');
   const [query, setQuery] = useArrivalMemory('agents:list-query', '');
 
@@ -108,12 +113,13 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
           placeholder={t('board.shelf.search')}
           data-testid="agents-shelf-search"
           onChange={(event) => setQuery(event.target.value)}
-          className="w-60"
+          className="w-60 @max-[40rem]/page:w-36"
         />
         {/* Both words hold one width, so the search box stays where it is. */}
-        <TextPress data-testid="agents-find-again" busy={runtimes.checking} disabled={runtimes.runtimes === null} className="grid justify-items-end" onClick={() => announceAcpRuntimesChanged()}>
-          <span aria-hidden={runtimes.checking} className={cn('col-start-1 row-start-1', runtimes.checking && 'invisible')}>{t('board.findAgain')}</span>
-          <span aria-hidden={!runtimes.checking} className={cn('col-start-1 row-start-1', !runtimes.checking && 'invisible')}>{t('board.finding')}</span>
+        <TextPress data-testid="agents-find-again" title={folds ? t(runtimes.checking ? 'board.finding' : 'board.findAgain') : undefined} busy={runtimes.checking} disabled={runtimes.runtimes === null} className="grid justify-items-end" onClick={() => announceAcpRuntimesChanged()}>
+          <RefreshCw aria-hidden size={ICON_SIZE.md} className="hidden @max-[40rem]/page:block" />
+          <span aria-hidden={runtimes.checking} className={cn('@max-[40rem]/page:sr-only col-start-1 row-start-1', runtimes.checking && 'invisible')}>{t('board.findAgain')}</span>
+          <span aria-hidden={!runtimes.checking} className={cn('@max-[40rem]/page:sr-only col-start-1 row-start-1', !runtimes.checking && 'invisible')}>{t('board.finding')}</span>
         </TextPress>
       </div>
     ) : tab !== 'mcp' ? null : (
@@ -157,7 +163,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
           </section>
         </>
       ) : (
-        <AgentTabs tab={tab} back={back} search={current} runtimes={runtimes} query={query} onOpenChat={openChatOnMap} />
+        <AgentTabs listSeat={listSeat} tab={tab} back={back} search={current} runtimes={runtimes} query={query} onOpenChat={openChatOnMap} />
       )}
     </div>
   );
@@ -174,7 +180,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
       className={cn('flex flex-col', fillsWindow ? 'h-full min-h-0' : 'flex-1')}
       data-agents-tab={tab}
     >
-      <PageHeaderBar frame="page" title={t('title')} tabs={strip} actions={findAgain} />
+      <PageHeaderBar frame="page" title={t('title')} list={tab === 'mcp' ? <span ref={setListSeat} className="contents" /> : null} tabs={strip} actions={findAgain} />
       {panel}
     </main>
   );
@@ -190,7 +196,10 @@ function AgentTabs({
   runtimes,
   query,
   onOpenChat,
+  listSeat,
 }: {
+  /** In the title bar: where the press that brings the MCP tab's agents stands on a narrow page. */
+  listSeat: HTMLElement | null;
   tab: 'agents' | 'mcp';
   back: ReactNode;
   search: AgentsSearch;
@@ -219,6 +228,7 @@ function AgentTabs({
   }).filter((row) => row.client !== null);
   return (
     <McpScreen
+      listSeat={listSeat}
       search={search}
       rows={rows}
       folder={folder}
@@ -239,7 +249,9 @@ function McpScreen({
   ready,
   checking,
   onCheck,
+  listSeat,
 }: {
+  listSeat: HTMLElement | null;
   search: AgentsSearch;
   rows: ReturnType<typeof buildAgentRows>;
   folder: ReturnType<typeof useFolderMcp>;
@@ -252,6 +264,7 @@ function McpScreen({
   useConnectorsLanding(landsOnConnectors(search), ready && connectors.status !== 'loading', !search.install);
   return (
     <McpTab
+      listSeat={listSeat}
       rows={rows}
       handle={folder.handle}
       connectors={connectors}

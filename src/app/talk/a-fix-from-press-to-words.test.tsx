@@ -70,11 +70,11 @@ const mapSide = {
   topologyAgentActivity: { acpLiveWork: null, acpTurnStartedAtRef: { current: null }, acpMcpServers: [], handleAcpTurnActivityChange: noop, handleAcpWorkReceipt: noop },
   topologyNavigationActions: { handleSelect: noop, handleChatSuggestionAction: () => false, handleAcpMapIntent: noop },
   topologyAgentOrchestration: {
-    closeVaultAgent: noop, vaultAgentScreenContext: null, askPrefill: null, runtimeChatOpen: true, businessFlowRequest: null, agentChatUsesRuntime: true,
+    hideTalk: noop, hasEntered: false, enter: noop, entries: 0, isLookingForAgent: false, vaultAgentScreenContext: null, askPrefill: null, runtimeChatOpen: true, businessFlowRequest: null, agentChatUsesRuntime: true,
     conversationReturnedOnItsOwn: false, conversationPutAway: false, chooseAnswerer: noop, answererFocus: null, directAnswerers: [],
     codingAgentAnswerers: [], directProvider: null, localEndpoint: null,
   },
-  topologyVaultReadModel: { gitVaultPath: VAULT, ontologyInsight: null, vault: { handle: null, status: 'loaded' }, selectedOntologyNode: null },
+  topologyVaultReadModel: { gitVaultPath: VAULT, ontologyInsight: null, vault: { handle: null, status: 'loaded' }, selectedOntologyNode: null, recentChanges: { recentNodeIds: new Set(), rows: [], windowDays: 7, reading: false } },
 } as unknown as MapSide;
 
 function MapWithLens() {

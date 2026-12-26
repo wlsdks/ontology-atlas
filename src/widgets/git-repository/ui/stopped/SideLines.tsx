@@ -19,7 +19,7 @@ export const SideLines = memo(function SideLines({ title, name, from, lines }: {
     return cut;
   }, [lines]);
   return (
-    <section aria-labelledby={id} data-testid="git-side" className="mr-4 ml-(--git-code-gutter-narrow) rounded-chip bg-[color:var(--color-overlay-2)] py-2">
+    <section aria-labelledby={id} data-testid="git-side" className="mr-4 ml-(--git-code-gutter-narrow) @max-fold/page:ml-(--git-code-gutter) rounded-chip bg-[color:var(--color-overlay-2)] py-2">
       <h4 id={id} title={name ?? undefined} className="flex gap-2.5 px-3 pb-1.5 text-body leading-[1.25rem] font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">
         <span className="shrink-0">{title}</span>
         {name === null ? null : <span className="min-w-0 truncate font-mono font-normal text-[color:var(--color-text-tertiary)]">{name}</span>}

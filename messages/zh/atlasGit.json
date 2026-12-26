@@ -310,6 +310,7 @@
   "files": {
     "title": "未提交的更改",
     "commit": "提交 {count, number} 个文件",
+    "commitAndPush": "提交 {count, number} 个文件并推送",
     "newSince": "选择期间新增",
     "changedSince": "显示后有更改",
     "partlyStaged": "未包含 · 部分已暂存",

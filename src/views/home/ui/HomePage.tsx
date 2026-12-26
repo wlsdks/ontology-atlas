@@ -44,7 +44,6 @@ import { wroteInApp } from "@/shared/lib/edit-provenance/app-write-windows";
 import { firstMapSource } from "@/shared/lib/vault-folder/project-vault-dir";
 import { cancelMapNavigation, readMapNavigationPending } from "@/shared/lib/navigation/map-navigation-pending";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
-import { useAgentDockDefaultOpen } from "@/shared/lib/llm-connection/use-agent-dock-default";
 import { useDocumentTitle } from "@/shared/lib/public-pages/use-document-title";
 import { useLocalStorageBoolean } from "@/shared/lib/preferences/preference-storage/use-local-storage-boolean";
 import { useHeldValue } from "@/shared/lib/render-timing/use-presence";
@@ -163,11 +162,6 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   useMapViewSync(routeState.mapView, setRouteState);
   const { doors: homeWorkbenchController, runtimes: acpRuntimeController } = useAppTalk();
   const { acpDockFrameOpen } = homeWorkbenchController;
-  /**
-   * True only in the installed app with a key present (`null` = not known yet): a locked panel on a
-   * machine without a key breaks the intent of "in view".
-   */
-  const agentDockDefaultOpen = useAgentDockDefaultOpen();
   /**
    * The user's own open or close beats the default, or a closed dock reopens when the key lookup
    * resolves.
@@ -437,7 +431,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
   });
   const topologyAgentOrchestration = useTopologyAgentOrchestration({
     setOntologySearchOpen, setVaultAgentPrefill, routeState, agentDockTouchedRef, setRouteState,
-    agentDockDefaultOpen, topologyVaultReadModel, topologyGraphProjection, acpRuntimeController,
+    topologyVaultReadModel, topologyGraphProjection, acpRuntimeController,
     homeWorkbenchController, topologyAuthoring, topologyPreferences, topologyIndexPresentation, codeReaderRoom
   });
   const { agentDockOpen, runtimeChatOpen, closeVaultAgent, openVaultAgent, openCodingAgent, agentChatUsesRuntime, directProvider } = topologyAgentOrchestration;
@@ -559,7 +553,7 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
         : topologyInspectorState,
     [cardOwnsRightRail, topologyInspectorState],
   );
-  const { pageRef, ...moru } = useMoruOfMap({ isPanelOpen: agentDockOpen, isRightTaken: chromeInspectorState.inspectorOwnsRightRail || topologyAuthoring.createNodeOpen, restoreKnown, vaultStatus: topologyVaultReadModel.vault.status, topologyAgentOrchestration, agentDockTouchedRef });
+  const { pageRef, ...moru } = useMoruOfMap({ isPanelOpen: agentDockOpen, restoreKnown, vaultStatus: topologyVaultReadModel.vault.status, topologyAgentOrchestration, agentDockTouchedRef });
   const topologyKeyboard = useTopologyKeyboard({
     setOntologySearchOpen, setShortcutsOpen, setDocsDrawerOpen,
     analysisMode, localGraphRoot, setLocalGraphStack, setRouteState, noFolderSettled, requestVaultOpen,

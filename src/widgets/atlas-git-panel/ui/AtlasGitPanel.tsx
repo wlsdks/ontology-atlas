@@ -49,6 +49,8 @@ export interface AtlasGitPanelProps {
   onWritten?: () => void;
   /** What stands here when the folder's changes cannot be read. */
   unreadable: (reason: string | null, retry: () => void) => ReactNode;
+  /** In the title bar: where the press that brings the timeline stands on a narrow page. */
+  listSeat?: HTMLElement | null;
   className?: string;
 }
 
@@ -63,6 +65,7 @@ export function AtlasGitPanel({
   standing = "",
   onWritten,
   unreadable,
+  listSeat = null,
   className,
 }: AtlasGitPanelProps) {
   const t = useTranslations("atlasGit");
@@ -290,6 +293,7 @@ export function AtlasGitPanel({
           kindLabel={kindLabel}
           focusedConceptId={focusedConceptId}
           setFocusedConceptId={setFocusedConceptId}
+          listSeat={listSeat}
         />
       )}
     </section>

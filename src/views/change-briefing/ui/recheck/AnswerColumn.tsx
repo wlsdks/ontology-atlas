@@ -19,6 +19,7 @@ import type { RecheckRow } from '../../model/recheck';
 import { canMarkChecked, canMarkStillTrue, rowKey, rowScope } from '../../model/recheck-triage';
 import type { Heap, Question } from '../../model/review-queue';
 import type { RecheckBoard } from '../../model/use-recheck-board';
+import { FOLDED_AWAY, FOLDED_ONLY, FOLDED_QUESTION, YIELDS } from './folded-question';
 import { HoldNote } from './HoldNote';
 import { NameForAnswer } from './NameForAnswer';
 import { PressReceipts } from './PressReceipts';
@@ -43,20 +44,21 @@ export function AnswerColumn({ question: { key, row }, heap, board, code, isRead
   const recheck = useTranslations('changeBriefing.recheck');
   const [wrong, setWrong] = useState<string | null>(null);
   const isWrong = wrong === key;
-  if (row.reason === 'raised' && row.docSlug !== null) return <>
+  if (row.reason === 'raised' && row.docSlug !== null) return <div className={FOLDED_QUESTION.answers}><div className="min-w-0">
     <Link {...docsVaultAddress({ slug: row.docSlug, via: OPENED_FROM_REVIEW })} data-testid="review-decide" aria-label={recheck('decideLabel', { concept: row.name })}
       className={cn(buttonVariants({ variant: 'primary', size: 'md' }), 'w-full')}>{recheck('decide')}</Link>
     <p className={NOTE}>{recheck('decideNote')}</p>
-  </>;
-  return <div className="space-y-3.5">
+  </div></div>;
+  return <div data-testid="review-answers" className={cn('group/answers space-y-3.5', FOLDED_QUESTION.answers)}>
     <StillRight row={row} heap={heap} board={board} isReading={isReading} />
-    {row.docSlug === null ? null : <div>
+    {row.docSlug === null ? null : <div className="min-w-0">
       <Button variant="outline" size="md" data-testid="review-wrong" aria-expanded={isWrong} aria-label={t('noLabel', { concept: row.name })} className={cn(WIDE, isWrong && 'border-[color:var(--color-text-primary)]')} onClick={() => setWrong(isWrong ? null : key)}>
         <X size={ICON_SIZE.md} aria-hidden />{t('no')}
       </Button>
-      {isWrong ? <FixChoices row={row} docSlug={row.docSlug} code={code} /> : <p className={NOTE}>{t('noNote')}</p>}
+      {isWrong ? <FixChoices row={row} docSlug={row.docSlug} code={code} /> : null}
+      <p className={cn(NOTE, isWrong && FOLDED_ONLY)}>{t('noNote')}</p>
     </div>}
-    {onSkip === null ? null : <button type="button" data-testid="review-skip" onClick={onSkip} className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong' })}>{t('notSure')}</button>}
+    {onSkip === null ? null : <button type="button" data-testid="review-skip" onClick={onSkip} className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong', className: FOLDED_AWAY })}>{t('notSure')}</button>}
     {isWrong ? null : <PressReceipts board={board} onUndone={onUndone} askedAbove={rowScope(row)} />}
   </div>;
 }
@@ -98,14 +100,15 @@ function StillRight({ row, heap, board, isReading }: { row: RecheckRow; heap: He
   };
   const press = () => (wantsName ? setNaming(rowKey(row)) : answer());
   const tidied = heap.name === 'tidy' && board.hold === null ? heap.questions.map((question) => question.row).filter((tidy) => canMarkStillTrue(tidy) && !board.uncommitted.has(tidy.docSlug!)) : [];
-  return <div>
+  return <div className="min-w-0">
     <Button variant="outline" size="md" data-testid="review-still-right" className={WIDE} busy={isMark ? board.busy.has(scope) : board.checking} busyLabel={saving} waiting={waits && !isHeld && !wantsName} disabled={isHeld}
       aria-expanded={wantsName ? isNaming : undefined} aria-label={recheck('stillTrueLabel', { concept: row.name })} onClick={press}>
       <Check size={ICON_SIZE.md} aria-hidden />{t(isGone ? 'yesWithoutFile' : 'yes')}
     </Button>
-    {isNaming ? <NameForAnswer key={scope} vaultPath={vaultPath!} onNamed={answer} onCancel={() => setNaming(null)} /> : isHeld ? <HoldNote hold={board.hold!} /> : <p className={NOTE}>{isMark ? t('yesNote') : recheck(isGone ? 'goneNote' : 'checkNote')}</p>}
-    {tidied.length > 1 ? <button type="button" data-testid="recheck-all-still-true" disabled={board.busy.has(heap.name) || !board.steady} onClick={() => board.settle(heap.name, tidied, place)}
-      className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong', className: 'mt-1.5' })}>{t('allTidied', { count: tidied.length })}</button> : null}
+    {isNaming ? <NameForAnswer key={scope} vaultPath={vaultPath!} onNamed={answer} onCancel={() => setNaming(null)} /> : isHeld ? <HoldNote hold={board.hold!} /> : null}
+    <p className={cn(NOTE, (isNaming || isHeld) && FOLDED_ONLY)}>{isMark ? t('yesNote') : recheck(isGone ? 'goneNote' : 'checkNote')}</p>
+    {tidied.length > 1 ? <div className={cn(FOLDED_QUESTION.opened, YIELDS.tidied)}><button type="button" data-testid="recheck-all-still-true" disabled={board.busy.has(heap.name) || !board.steady} onClick={() => board.settle(heap.name, tidied, place)}
+      className={controlClass({ shape: 'link', size: 'sm', tone: 'secondary', hoverInk: 'strong', className: 'mt-1.5 @max-fold/page:mt-0 @max-fold/page:h-6' })}>{t('allTidied', { count: tidied.length })}</button></div> : null}
   </div>;
 }
 
@@ -116,7 +119,7 @@ function FixChoices({ row, docSlug, code }: { row: RecheckRow; docSlug: string; 
   const places = (code?.places ?? []).map(({ path, start, end, pathNow }) => `- ${path}:L${start}-L${end}${pathNow === null ? ` ${t('askGone')}` : pathNow === path ? '' : ` ${t('askMoved', { path: pathNow })}`}`);
   const cited = places.length > 0 ? places : row.path ? [`- ${row.path}`] : [];
   const request = t('askPrompt', { concept: row.name, document: `${docSlug}.md`, places: cited.join('\n') });
-  return <div data-testid="review-fix" className="mt-2">
+  return <div data-testid="review-fix" data-opened="fix" className={cn('mt-2', FOLDED_QUESTION.opened)}>
     <div className="flex gap-2">
       <Link {...DESTINATION_ADDRESS.map} data-testid="review-ask-agent" className={cn(buttonVariants({ variant: 'primary', size: 'sm' }), 'flex-auto px-2')}
         onClick={() => queueAgentChatIntent(null, request, (handle && getTauriVaultRootPath(handle)) || null, 'draft')}>{t('askAgent')}</Link>

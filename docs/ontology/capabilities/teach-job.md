@@ -15,7 +15,7 @@ relation_notes: { capabilities/in-app-coding-agent: "Every made-up case, questio
 
 Lets a person without engineering skill tell their agent a job in a sentence, answer what it does not know, and have the job done on pasted cases. Each answer is kept in the person's own words as a rule in the job's file, and only a person's press writes there.
 
-What nobody said stays a blank, never a guess. A new answer to a case is refused unless every blank the case had is still in it, or a rule or the person's note settled it (`src-tauri/crates/organization-documents/src/job_answer.rs:L343-L367`).
+What nobody said stays a blank, never a guess. A new answer to a case is refused unless every blank the case had is still in it, or a rule or the person's note settled it (`src-tauri/crates/organization-documents/src/job_answer.rs:L370-L397`).
 
 ## Includes
 - Four made-up cases from the first sentence, then one plain question at a time.
