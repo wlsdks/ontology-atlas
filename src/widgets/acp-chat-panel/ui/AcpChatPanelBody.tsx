@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
+import { filesUndoneIn, noteFilesUndone, toldOfFilesUndone } from '@/shared/lib/agent-undo';
 import { authRepairOf, failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, isPlainStartFailure, readAcpTrouble, runningAnswerOf, runningResponder, slashQuery, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
 import { ANSWER_FIRST, isAnswerFirst, MessagesUnderWay } from '@/features/talk-box';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
@@ -66,7 +67,7 @@ import { formatDate } from '@/shared/lib/locale-text/format-date';
 import type { AcpChatPanelProps, AcpTurnRequest, HeldRequest } from './chat-panel/chat-panel-props';
 import { useHistoryMenu, useSlashMenu } from './chat-panel/composer/use-composer-menus';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
-import { planSubmit } from './chat-panel/composer/outgoing-request';
+import { filesInLine, planSubmit } from './chat-panel/composer/outgoing-request';
 import { toolPickerOptions, toolPickerValueOf } from './chat-panel/composer/tool-picker';
 import { useHeldRequest } from './chat-panel/composer/use-held-request';
 import { useOpeningRequest } from './chat-panel/composer/use-opening-request';
@@ -505,7 +506,7 @@ export function AcpChatPanelBody({
   });
 
   /** The request waits in sight for an agent that starts, or starts again, or for another conversation of the folder to end. */
-  const holdRequest = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'request'>) => {
+  const holdRequest = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'request' | 'undone'>) => {
     returnHeld();
     setHeldRequest({ ...request, runtimeId, vaultRoot });
   }, [returnHeld, runtimeId, setHeldRequest, vaultRoot]);
@@ -581,21 +582,25 @@ export function AcpChatPanelBody({
   const submit = useCallback(() => {
     if (talk !== null && pending !== null && draft.trim() !== '') return setIsEnterRefused(true);
     if (holdsBeforeReturned || goingRequest || (sessionStatus === 'thinking' && (!queues || pending !== null))) return;
-    const plan = planSubmit({ draft, status: sessionStatus === 'thinking' ? 'ready' : sessionStatus, connecting, mustWait, request: seatedRequest, selected: selectedConcept });
+    const files = sessionId === null ? [] : filesUndoneIn(sessionId);
+    const plan = planSubmit({ draft, status: sessionStatus === 'thinking' ? 'ready' : sessionStatus, connecting, mustWait, request: seatedRequest, selected: selectedConcept, undone: files.length > 0 ? t('filesUndone', filesInLine(files)) : null });
     if (!plan) return;
+    const undone = plan.tellsUndone && sessionId !== null ? { conversationId: sessionId, files } : null;
     setDraft('');
     if (sessionStatus === 'thinking') {
+      if (undone) toldOfFilesUndone(undone);
       void talk?.queue(plan.text).then((went) => {
+        if (!went && undone) noteFilesUndone(undone);
         if (!went) setBox((now) => giveBack(now, plan.lead, seatedRequest));
       });
       return;
     }
     if (plan.hold) {
-      holdRequest({ text: plan.text, lead: plan.lead, request: seatedRequest });
+      holdRequest({ text: plan.text, lead: plan.lead, request: seatedRequest, undone });
       return;
     }
-    sendRequest({ text: plan.text, lead: plan.lead, request: seatedRequest });
-  }, [connecting, draft, goingRequest, holdRequest, holdsBeforeReturned, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionStatus, setBox, setDraft, talk]);
+    sendRequest({ text: plan.text, lead: plan.lead, request: seatedRequest, undone });
+  }, [connecting, draft, goingRequest, holdRequest, holdsBeforeReturned, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionId, sessionStatus, setBox, setDraft, t, talk]);
 
   const busy = status === 'thinking';
   const writesUnseen = talk?.program === 'codex' && busy && pending === null && talk.terminal !== null && shownTerminal === null;

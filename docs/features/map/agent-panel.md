@@ -157,6 +157,11 @@ the present ones. When the copy could not be taken, the conversation says why. F
 API-key agent this replaces the Git checkpoint checkbox, which never took a
 checkpoint.
 
+The agent is told what the person undid: their next message in that conversation ends with one line that names the
+files, five at most and how many more. The line stands in the message on screen, goes once, and never as a message
+of its own; a `/command` and a request the app wrote go without it, and it waits for the message after. An undo is
+not remembered over a restart of the app for this, and the assistant that uses an own key is not told.
+
 #### The API-key agent uses the bundled MCP server (2026-11-29, desktop app only)
 A conversation with an API key or a local model needs no coding agent. Its tools
 are the bundled MCP server's, the one Claude Code and Codex run: the
