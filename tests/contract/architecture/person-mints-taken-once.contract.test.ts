@@ -22,6 +22,10 @@ const DEFINES_IT = ['crates/act-door/src/caller.rs', 'crates/act-door/src/lib.rs
  */
 const NAMES_THE_PANEL = ['src/transports/panel.rs', 'src/lib.rs'];
 
+/** What the root lends the panel of it: where it is described, lent, and called for a press. */
+const ANSWERS_FOR_THE_PERSON = ['src/app_shell/asks_of_tasks.rs', 'src/lib.rs', 'src/app_shell/tray/answering.rs'];
+const LENT = /\banswers_for_the_person\b|\bAnswersForThePerson\b/;
+
 /** What is wrong with who names or takes a mint in `files`. */
 function offences(files: ReadonlyMap<string, string>): string[] {
   const found: string[] = [];
@@ -40,6 +44,9 @@ function offences(files: ReadonlyMap<string, string>): string[] {
   for (const [file, source] of files) {
     if (!NAMES_THE_PANEL.includes(file) && /\bPanelTransport\b|\btransports::panel\b/.test(withoutComments(source))) {
       found.push(`${file} can answer as the person`);
+    }
+    if (!ANSWERS_FOR_THE_PERSON.includes(file) && LENT.test(withoutComments(source))) {
+      found.push(`${file} answers without a press of the panel`);
     }
   }
   return found.sort();
@@ -69,6 +76,12 @@ describe('the mints that make the person\'s caller', () => {
     ['takes its module', 'use crate::transports::panel as answers;'],
   ])('refuses a file beside the root that %s', (_, source) => {
     expect(offences(new Map([...files, ['src/app_shell/notices.rs', source]]))).toEqual(['src/app_shell/notices.rs can answer as the person']);
+  });
+
+  it('knows the answer the root lends by its name, and refuses another file that uses it', () => {
+    for (const file of ANSWERS_FOR_THE_PERSON) expect(LENT.test(withoutComments(files.get(file) ?? '')), file).toBe(true);
+    const uses = 'fn f(app: &AppHandle) { (asks(app).answers_for_the_person)(id, Answer::AllowOnce); }';
+    expect(offences(new Map([...files, ['src/app_shell/control_tower.rs', uses]]))).toEqual(['src/app_shell/control_tower.rs answers without a press of the panel']);
   });
 
   it.each(MINTS)('refuses a transport that takes %s a second time, or never', (mint) => {

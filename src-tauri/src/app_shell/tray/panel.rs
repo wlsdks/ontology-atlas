@@ -429,9 +429,9 @@ impl Panel {
             |placed: &Placed| matches!(placed.look.borrow().part.press, Some(Press::Answer { .. }));
         let answers = self.placed.iter().filter(|(_, placed)| is_answer(placed));
         let places = answers.map(|(name, placed)| {
-            let place = placed
-                .view
-                .convertRect_toView(placed.view.visibleRect(), None);
+            // What macOS calls visible reaches past the button itself.
+            let seen = overlap(placed.view.bounds(), placed.view.visibleRect());
+            let place = placed.view.convertRect_toView(seen, None);
             (name.clone(), self.below_the_top(place))
         });
         self.guard.stand(places.collect(), now);
@@ -837,6 +837,14 @@ fn sees(host: &Host) -> Sees<'_> {
     }
 }
 
+fn overlap(one: NSRect, other: NSRect) -> NSRect {
+    let left = one.origin.x.max(other.origin.x);
+    let top = one.origin.y.max(other.origin.y);
+    let right = (one.origin.x + one.size.width).min(other.origin.x + other.size.width);
+    let foot = (one.origin.y + one.size.height).min(other.origin.y + other.size.height);
+    rect(left, top, (right - left).max(0.0), (foot - top).max(0.0))
+}
+
 fn holds(seen: NSRect, whole: NSRect) -> bool {
     const NEARLY: f64 = 0.5;
     let ends = |one: NSRect| {
@@ -886,4 +894,21 @@ fn screen_of(item: NSRect, mtm: MainThreadMarker) -> NSRect {
     let under = every.iter().find(|screen| holds(screen));
     let under = under.or_else(|| NSScreen::mainScreen(mtm));
     under.map_or(item, |screen| screen.visibleFrame())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_button_is_seen_as_far_as_the_rows_show_it() {
+        let button = rect(0.0, 0.0, 90.0, 28.0);
+        let rows_above = rect(-15.0, -375.0, 392.0, 250.0);
+        assert_eq!(overlap(button, rows_above).size, NSSize::new(90.0, 0.0));
+        let to_its_middle = rect(-15.0, -236.0, 392.0, 250.0);
+        assert_eq!(overlap(button, to_its_middle), rect(0.0, 0.0, 90.0, 14.0));
+        let all = rect(-15.0, -100.0, 392.0, 250.0);
+        assert_eq!(overlap(button, all), button);
+        assert!(holds(all, button) && !holds(to_its_middle, button));
+    }
 }

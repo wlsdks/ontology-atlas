@@ -1,7 +1,7 @@
 //! What is said of the requests of started tasks.
 
+use super::super::super::words::Language;
 use super::Waited;
-use crate::app_shell::tray::Language;
 
 /// What a task's agent asks for where the panel does not show it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
