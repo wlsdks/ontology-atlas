@@ -1,7 +1,7 @@
 //! One report of a hook as Claude Code writes it (2.1.358; <https://code.claude.com/docs/en/hooks>).
 //! What it holds beside these fields is not read.
 
-use agent_talk::{RunsOn, SessionName};
+use agent_talk::{KeptSession, RunsOn, SessionName};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -56,7 +56,7 @@ pub(super) struct Named {
 
 /// The conversation Claude Code reports of, by its own name for it.
 pub(super) struct NamedSession {
-    pub(super) name: SessionName,
+    pub(super) kept: KeptSession,
     /// Whether this very report shows that something was said in it, so that another run can go on with it.
     pub(super) holds_words: bool,
 }
@@ -68,6 +68,7 @@ impl Named {
             permission_mode: Option<Value>,
             model: Option<Value>,
             session_id: Option<Value>,
+            transcript_path: Option<Value>,
             hook_event_name: Option<Value>,
             source: Option<Value>,
             agent_id: Option<Value>,
@@ -93,10 +94,15 @@ impl Named {
             _ => false,
         };
         let session = name(beside.session_id).and_then(|name| SessionName::read(&name));
+        let file = match beside.transcript_path {
+            Some(Value::String(file)) if file.len() <= LONGEST_FOLDER => Some(file.into()),
+            _ => None,
+        };
+        let session = session.map(|name| KeptSession { name, file });
         Self {
             mode: of_the_talk(beside.permission_mode),
             model: of_the_talk(beside.model),
-            session: session.map(|name| NamedSession { name, holds_words }),
+            session: session.map(|kept| NamedSession { kept, holds_words }),
         }
     }
 }

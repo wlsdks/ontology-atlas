@@ -17,8 +17,9 @@ mod wanted;
 pub use judged::{PersonsWords, TurnLimit, TurnUndo, WhyHeldBack, WhyNoUndo, WriteNote};
 pub use order::{Answers, Can, Leave, Order};
 pub use said::{
-    AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, Heard, ItemKey, LastWords, Part, PartPlace,
-    RightToAnswer, RunsOn, Said, SaidAt, SessionName, StepDetail, StepState, WhyMissed, Written,
+    AnsweredAt, Ask, AskEnd, Earlier, Ended, FailedBy, Heard, ItemKey, KeptSession, LastWords,
+    Part, PartPlace, RightToAnswer, RunsOn, Said, SaidAt, SessionName, StepDetail, StepState,
+    WhyMissed, Written,
 };
 pub use sending::{Sending, WhyNotEntered};
 pub use step::{Brief, Does, HelperAgent, LineCount, Step};

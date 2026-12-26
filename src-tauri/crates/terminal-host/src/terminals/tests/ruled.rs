@@ -1,7 +1,7 @@
 //! Claude Code as a panel has it opened: past what the person made of its name, under rules it cannot leave,
 //! with servers that nobody else reads of.
 
-use agent_talk::{SessionName, TurnLimit, WhyNotBegun};
+use agent_talk::{KeptSession, SessionName, TurnLimit, WhyNotBegun};
 use serde_json::{Map, Value, json};
 use turn_engine::{Hears, SentState, Talk};
 
@@ -44,7 +44,7 @@ exit(held("$home/leave") || 0);
 /// The conversation of the one terminal a test opens, and the last name it goes on under.
 struct HeardAlone {
     talk: Mutex<Talk>,
-    session: Mutex<Option<SessionName>>,
+    session: Mutex<Option<KeptSession>>,
 }
 
 impl HearsTalk for HeardAlone {
@@ -336,7 +336,7 @@ fn a_run_goes_on_under_the_name_of_what_was_said_last_and_under_none_once_it_was
         panel.told("ready");
         thread::sleep(Duration::from_millis(150));
         let session = panel.heard.session.lock().unwrap().clone();
-        assert_eq!(session.as_ref().map(SessionName::as_str), name);
+        assert_eq!(session.as_ref().map(|kept| kept.name.as_str()), name);
         assert_eq!(panel.not_begun(), None);
     }
 }
