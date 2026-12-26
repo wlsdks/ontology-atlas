@@ -7,14 +7,14 @@ use std::time::{Duration, Instant};
 
 use actor_kit::{Earlier, Known, Lane, Pace, Source};
 use atlas_contract::{Moment, Why};
-use control_tower::{Answer, Doing, Tower};
+use control_tower::{Answer, Doing, Kind, Row, Tower};
 use session_signals::{Signal, Watch};
 use tokio::runtime::Handle;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio::time::timeout_at;
 
-use crate::post::{Look, NotAsked, Post, ToldHome};
+use crate::post::{Look, NotAsked, Post, ToldHome, process_of};
 use crate::projects::Projects;
 
 /// A look that takes longer has failed, and so has each one due until it returns.
@@ -35,7 +35,8 @@ pub trait Surroundings: Send + Sync + 'static {
     fn lists(&self) -> Result<Vec<ToldHome>, NotAsked>;
     /// Where a folder really lies, behind every link, or nothing for one that is not there.
     fn lies_at(&self, folder: &Path) -> Option<PathBuf>;
-    /// The folders the person chose, for documents and for code.
+    /// The folders the person chose: first those the window can open, an outer one before those in it,
+    /// then those chosen for code alone.
     fn chosen(&self) -> Vec<PathBuf>;
     /// Every worktree of the repository `folder` is the top of, its main checkout first; empty for any
     /// other folder.
@@ -56,9 +57,32 @@ pub struct Standing {
     pub sessions: Option<Vec<(PathBuf, Doing)>>,
 }
 
+/// Where a session is found in Atlas.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Whereabouts {
+    /// The folder the person chose that opens its project.
+    pub folder: PathBuf,
+    pub process: u32,
+}
+
 impl Standing {
     pub fn before_any_look() -> Self {
         Self::of_nothing(NotAsked::NotToldYet)
+    }
+
+    /// `None` for a chat, for a session that `answer` does not name, and for one of a project outside
+    /// Git, whose sessions Atlas shows on no screen.
+    pub fn whereabouts(&self, row: &Row) -> Option<Whereabouts> {
+        if row.kind != Kind::Session {
+            return None;
+        }
+        let is_it = |one: &Row| one.kind == row.kind && one.agent == row.agent;
+        let mut projects = self.answer.projects.iter();
+        let project = projects.find(|project| project.rows.iter().any(is_it))?;
+        Some(Whereabouts {
+            folder: self.projects.repository_opened_by(&project.key)?.into(),
+            process: process_of(&row.agent)?,
+        })
     }
 
     fn of_nothing(why: NotAsked) -> Self {

@@ -268,7 +268,7 @@ impl Post {
             };
             let (project, place) = projects.place_of(&session.folder)?;
             Some(Agent {
-                id: AgentId(format!("{}-{}", session.process, session.started_at_ms)),
+                id: id_of(session),
                 project: project.clone(),
                 title: None,
                 place,
@@ -279,6 +279,16 @@ impl Post {
         });
         agents.collect()
     }
+}
+
+fn id_of(session: &ToldSession) -> AgentId {
+    AgentId(format!("{}-{}", session.process, session.started_at_ms))
+}
+
+/// The process of the session that [`id_of`] named so.
+pub(crate) fn process_of(id: &str) -> Option<u32> {
+    let (process, _) = id.split_once('-')?;
+    process.parse().ok()
 }
 
 fn source_of(settings: &Path) -> Source {

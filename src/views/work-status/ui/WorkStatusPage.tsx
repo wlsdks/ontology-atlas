@@ -22,6 +22,7 @@ import { PAGE_FRAME_FORM, PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame'
 import { closeCleanupDialog, confirmCleanup, hideCleanup, putBackRemoved, useCleanup } from '../model/cleanup-run';
 import { PLAIN_ADDRESS, searchWith } from '../model/monitor-address';
 import type { Monitor, MonitorTab } from '../model/monitor-view';
+import { useArrivingSession } from '../model/use-arriving-session';
 import { sessionListLine } from '../model/session-list-line';
 import { useKeptTab } from '../model/use-kept-tab';
 import { useMonitor, type MonitorRead } from '../model/use-monitor';
@@ -67,6 +68,12 @@ export function WorkStatusPage({ search: addressed }: { search: MonitorSearch })
   // repository; that one is offered, never read, in place of a connected folder that is gone.
   const bound = useBoundCodeFolder(native, readAttempt);
   const settled = chosen !== null || bound.settled;
+  // A session pressed in the menu bar is of the project's own repository, or names the one to read.
+  const arriving = useArrivingSession();
+  const { root: boundRoot, settled: isBoundKnown } = bound;
+  useEffect(() => {
+    if (arriving !== null && isBoundKnown) setChosen(arriving.repository === boundRoot ? null : arriving.repository);
+  }, [arriving, isBoundKnown, boundRoot, setChosen]);
   const root = native && settled ? chosen ?? bound.root ?? (bound.goneProject === null ? vaultRoot : null) : null;
   const { snapshot, failure, readAtMs } = useWorkStatus(root, readAttempt);
   // The preview mounts once its words are known: never before the folder restore has answered, and a read

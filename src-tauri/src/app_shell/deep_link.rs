@@ -9,6 +9,8 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+#[cfg(target_os = "macos")]
+use std::path::Path;
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -140,7 +142,7 @@ pub(crate) fn follow_deep_links<R: Runtime>(
 }
 
 /// Where the page is to go, as text without the language: the connector form of a pressed link, or a
-/// screen of the menu bar's menu. Only the last press is kept.
+/// screen or a session of the menu bar. Only the last press is kept.
 #[derive(Default)]
 pub(crate) struct WaitingInstallLink(Mutex<Option<String>>);
 
@@ -172,6 +174,35 @@ pub(crate) fn keep_own_page<R: Runtime>(app: &AppHandle<R>, page: OwnPage) -> ta
         OwnPage::SessionStatus => "setting:workshop-read-sessions",
     };
     keep_address(app, address.to_string())
+}
+
+/// Has the page open the project at `folder` and show the session of `process` there. The two are the
+/// page's to forget once it has: they stand in no address. A folder the person did not choose is refused.
+#[cfg(target_os = "macos")]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the menu bar's panel calls it, which lands beside this"
+    )
+)]
+pub(crate) fn keep_session<R: Runtime>(
+    app: &AppHandle<R>,
+    folder: &Path,
+    process: u32,
+) -> tauri::Result<()> {
+    let refused =
+        |why: &str| std::io::Error::new(std::io::ErrorKind::InvalidInput, why.to_string());
+    if !crate::vault::chosen_folders()
+        .iter()
+        .any(|chosen| chosen == folder)
+    {
+        return Err(refused("the folder of the session is none the person chose").into());
+    }
+    let folder = folder
+        .to_str()
+        .ok_or_else(|| refused("the folder of the session has no name the page can read"))?;
+    keep_address(app, format!("session:{process}:{folder}"))
 }
 
 fn keep_address<R: Runtime>(app: &AppHandle<R>, address: String) -> tauri::Result<()> {
@@ -581,8 +612,6 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn a_line_of_the_menu_bar_hands_over_a_screen_the_page_has() {
-        use std::path::Path;
-
         let window = mock_window();
         for (page, address) in [
             (OwnPage::NeedsYou, "/for-you/"),
@@ -604,5 +633,53 @@ mod tests {
             .join("../src/widgets/app-settings-menu/model/catalog/workshop.ts");
         let settings = std::fs::read_to_string(settings).unwrap();
         assert!(settings.contains(&format!("id: '{id}'")), "{id}");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_session_waits_for_the_page_and_is_handed_over_once_and_only_the_last() {
+        let shop = std::path::PathBuf::from("/code/the shop: two");
+        let _scope = crate::vault::EnforcedScope::granting(std::slice::from_ref(&shop));
+        let window = mock_window();
+        keep_own_page(window.app_handle(), OwnPage::Work).unwrap();
+        keep_session(window.app_handle(), &shop, 7).unwrap();
+        keep_session(window.app_handle(), &shop, 8).unwrap();
+        assert_eq!(
+            taken_by_the_page(&window).as_deref(),
+            Some("session:8:/code/the shop: two")
+        );
+        assert_eq!(taken_by_the_page(&window), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_session_of_a_folder_nobody_chose_is_refused_and_moves_nothing() {
+        let _scope = crate::vault::EnforcedScope::granting(&["/code/shop".into()]);
+        let window = mock_window();
+        let events = events_of(&window);
+        for folder in ["/code", "/code/shop/docs", "/code/shopping", ""] {
+            let kept = keep_session(window.app_handle(), Path::new(folder), 7);
+            assert!(kept.is_err(), "{folder:?}");
+        }
+        assert_eq!(events.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert_eq!(taken_by_the_page(&window), None);
+    }
+
+    /// Whatever a link carries, the page gets the address of the form or nothing.
+    #[test]
+    fn no_link_from_outside_names_a_session() {
+        for url in [
+            "ontology-atlas://session:7:/code/shop",
+            "ontology-atlas://session?install=7",
+            "ontology-atlas://mcp?session=7:/code/shop",
+            "ontology-atlas://mcp?install=session:7:/code/shop",
+        ] {
+            assert!(parse_install_deep_link(url).is_err(), "{url}");
+        }
+        let window = mock_window();
+        let payload = parse_install_deep_link("ontology-atlas://mcp?install=session%3A7").unwrap();
+        keep_install_link(window.app_handle(), &payload).unwrap();
+        let taken = taken_by_the_page(&window).expect("the form's address");
+        assert!(taken.starts_with("/mcp/?"), "{taken}");
     }
 }

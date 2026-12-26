@@ -20,6 +20,7 @@ import { BackClosesLayer } from './BackClosesLayer';
 import { BootFrameRemover } from './BootFrameRemover';
 import { LeaveQuestion } from './LeaveQuestion';
 import { LocaleDocumentChrome } from './LocaleDocumentChrome';
+import { PressedSessionArrival } from './PressedSessionArrival';
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -61,6 +62,7 @@ export function AppLocaleLayout({ locale }: { locale: AppLocale }) {
                   <OntologyLiveBaselineInit />
                   <AcpChatPanelKeeper />
                   <VaultAgentConversationKeeper />
+                  <PressedSessionArrival />
                   <LeaveQuestion />
                   <BackClosesLayer />
                   <AppShell>

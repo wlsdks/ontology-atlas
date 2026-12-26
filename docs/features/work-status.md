@@ -40,6 +40,10 @@ terminals on the right, under
   none chosen, and Start waits until one is. The list puts each task under its project's name, one that waits before
   all others whichever project it is in. Over a terminal stand its project, the working copy its agent changes, and the
   project's folder. A notice names the project of the agent that waits.
+- **Opened from the menu bar.** A press on a session there opens its project first where another one is open, with
+  the question All projects asks before a conversation ends, and then Work with that session selected. Where the
+  window cannot open the project, which was chosen for its code alone or has no map, the open one stays and Work
+  shows the other's repository. A session that ended meanwhile leaves Work as it opens by itself.
 - **Fold.** `⌘B` folds the list and `⌥⌘B` the right panel (`Ctrl+Shift+B` and
   `Ctrl+Shift+Alt+B` on Linux), as do their two
   buttons in the title bar. In a window under 1288 px one of them stands at a
