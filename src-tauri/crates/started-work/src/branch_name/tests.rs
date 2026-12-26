@@ -36,6 +36,8 @@ fn a_name_reads_as_the_sentence_or_its_first_noun_phrase() {
         ("サーバーが黙って終わる", "サーバーが黙って終わる"),
         ("Fix README.md, then stop.", "Fix-README.md-then-stop"),
         ("안녕하세요! 지금 결제 화면 고쳐 줘", "결제-화면-고쳐-줘"),
+        ("네 번째 단계", "네-번째-단계"),
+        ("네, 결제 화면 고쳐 줘", "결제-화면-고쳐-줘"),
         ("[Image #1] 이 화면처럼", "이-화면처럼"),
         ("--help", "help"),
         ("...\n둘째 줄", "둘째-줄"),
