@@ -1,7 +1,7 @@
 //! Where Atlas's own server leaves what its tools wrote, while a run of an agent uses them. It holds the
 //! names of files and the hashes of their texts, and goes with the run.
 
-use std::fs::{File, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
@@ -12,6 +12,8 @@ use tempfile::TempDir;
 pub const RECEIPTS_VARIABLE: &str = "OATLAS_WRITE_RECEIPTS";
 const FOLDER_PREFIX: &str = "atlas-receipts-";
 const FILE: &str = "written.jsonl";
+/// Locked as long as the run is there. A file of its own, as a lock may keep the server from writing.
+const IN_USE: &str = "in-use";
 const MOST_AT_ONCE: u64 = 16 * 1024 * 1024;
 
 /// What one of Atlas's own tools did to a file, by the hashes of the texts. `None` is no file.
@@ -41,14 +43,44 @@ enum Line {
 pub struct ReceiptsFile {
     path: PathBuf,
     read_until: u64,
+    _in_use: File,
     /// Is removed as this is dropped.
     _folder: TempDir,
+}
+
+/// Removes what a crash of Atlas left. A folder without its lock may be just begun, so it stays.
+fn clear_left(temporary: &Path) {
+    let entries = fs::read_dir(temporary).into_iter().flatten().flatten();
+    for entry in entries {
+        let is_ours = entry
+            .file_name()
+            .as_encoded_bytes()
+            .starts_with(FOLDER_PREFIX.as_bytes());
+        // The entry itself, so no link is followed.
+        if !is_ours || !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            continue;
+        }
+        let is_left =
+            File::open(entry.path().join(IN_USE)).is_ok_and(|in_use| in_use.try_lock().is_ok());
+        if is_left && let Err(error) = fs::remove_dir_all(entry.path()) {
+            log::warn!("the receipts of a run that ended stay for now: {error}");
+        }
+    }
 }
 
 impl ReceiptsFile {
     /// For this account alone.
     pub fn create() -> io::Result<Self> {
-        let folder = tempfile::Builder::new().prefix(FOLDER_PREFIX).tempdir()?;
+        Self::create_in(&std::env::temp_dir())
+    }
+
+    fn create_in(temporary: &Path) -> io::Result<Self> {
+        clear_left(temporary);
+        let folder = tempfile::Builder::new()
+            .prefix(FOLDER_PREFIX)
+            .tempdir_in(temporary)?;
+        let in_use = File::create_new(folder.path().join(IN_USE))?;
+        in_use.lock()?;
         let path = folder.path().join(FILE);
         OpenOptions::new()
             .write(true)
@@ -57,6 +89,7 @@ impl ReceiptsFile {
         Ok(Self {
             path,
             read_until: 0,
+            _in_use: in_use,
             _folder: folder,
         })
     }
@@ -127,5 +160,22 @@ mod tests {
         let folder = receipts.path().parent().unwrap().to_owned();
         drop(receipts);
         assert!(!folder.exists());
+    }
+
+    #[test]
+    fn a_crash_leaves_the_receipts_only_until_the_next_run() {
+        let temporary = tempfile::tempdir().unwrap();
+        let runs = ReceiptsFile::create_in(temporary.path()).unwrap();
+        let left = temporary.path().join("atlas-receipts-left");
+        fs::create_dir(&left).unwrap();
+        fs::write(left.join(FILE), "{}").unwrap();
+        fs::write(left.join(IN_USE), "").unwrap();
+        let just_begun = temporary.path().join("atlas-receipts-begun");
+        fs::create_dir(&just_begun).unwrap();
+        let another = temporary.path().join("notes");
+        fs::create_dir(&another).unwrap();
+        let _next = ReceiptsFile::create_in(temporary.path()).unwrap();
+        assert!(!left.exists());
+        assert!(runs.path().exists() && just_begun.exists() && another.exists());
     }
 }

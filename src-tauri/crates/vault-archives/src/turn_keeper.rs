@@ -18,7 +18,11 @@ mod tests;
 pub use receipts::{RECEIPTS_VARIABLE, Receipt, Receipts, ReceiptsFile};
 
 /// A folder that takes longer to read is not read before each write as well.
+#[cfg(not(test))]
 const SLOW_SCAN: Duration = Duration::from_secs(1);
+/// A test says itself which folder is slow.
+#[cfg(test)]
+const SLOW_SCAN: Duration = Duration::from_hours(1);
 
 /// Another conversation keeps the changes of the folder now.
 pub const OPEN_ELSEWHERE: &str = "turn-open-elsewhere";
@@ -138,8 +142,12 @@ impl TurnKeeper {
     }
 
     /// The person may have written what the tool replaced since the last look, so it has a copy of its own.
+    /// `None` for a file that no undo reaches, one with secrets among them: no copy of it is made.
     fn kept(&self, rewrote: &Rewrote<'_>) -> Option<Replaced> {
         let store = &self.open.as_ref()?.store;
+        if !store.tracks(rewrote.path) {
+            return None;
+        }
         let kept = |text: Option<&str>| text.map(|text| store.keep_copy(text)).transpose();
         Some(Replaced {
             path: rewrote.path.to_owned(),

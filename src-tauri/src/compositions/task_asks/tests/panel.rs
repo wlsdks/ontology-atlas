@@ -130,7 +130,9 @@ impl PanelDesk {
         fs::write(&claude, STAND_IN).unwrap();
         let may_run = std::os::unix::fs::PermissionsExt::from_mode(0o755);
         fs::set_permissions(&claude, may_run).unwrap();
-        crate::vault::initialize_undo_store(root.join("undo"));
+        // The first test names it for all of them, so it stands in the folder of none.
+        let undo = format!("atlas-panel-undo-{}", std::process::id());
+        crate::vault::initialize_undo_store(std::env::temp_dir().join(undo));
         let (host, reads) = Self::atlas_begins(&root, idle);
         Self { root, host, reads }
     }
