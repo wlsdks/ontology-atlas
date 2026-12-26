@@ -10,6 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "vault"
+stands_on = ["rayon", "vault-document"]
 
 [lib]
 doctest = false

@@ -297,13 +297,19 @@ Every workspace crate states its kind and its domain in its manifest, under
   depends only on other foundation crates.
 - **rule**: pure rules over what foundation hands it, with no state between
   calls; it carries the family's lint file. It depends on foundation crates, and
-  on another rule crate only along the edges `RULE_EDGES` lists; a new one
-  needs its line there and its reason in the pull request.
+  on another rule crate only when its manifest states so under `stands_on`.
 - **service**: state that lives while the app runs, and the topics that announce
   it. It depends on foundation and rule crates and never on another service
   crate; services meet through a fact, a composition or a port. The first are `machine-facts` and `turn-engine`.
 - **program**: the app (`ontology-atlas`) and the tool server (`mcp-server`)
   compose the rest; no program depends on another.
+
+Beside its kind and domain, every crate that is not the app, an area or an owner of the disk
+states `stands_on`: the dependencies that reach outside the program (the disk, Git, a runtime, a
+thread, the clock), at each step of the way there, and for a rule crate the other rule crates it
+takes. `[]` says there is none. The tool server states what it reaches through any of its crates.
+The test below fails a crate that states nothing, a dependency that is not stated and a line that
+states nothing true; `pnpm review:facts` names each line that joined.
 
 A domain is one of the architecture's fourteen (`vault`, `library`,
 `organization`, `connected-source`, `repository`, `hosted-sessions`, `machine`,

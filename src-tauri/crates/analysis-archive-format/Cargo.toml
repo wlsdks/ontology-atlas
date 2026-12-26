@@ -10,6 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "connected-source"
+stands_on = ["confined-files"]
 
 [lib]
 doctest = false

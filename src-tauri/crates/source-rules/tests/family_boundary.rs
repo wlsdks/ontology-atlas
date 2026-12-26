@@ -1,18 +1,20 @@
 //! A family crate reaches the disk only through `confined-files` and runs `git` only through
 //! `hardened-git`. Two checks hold that, and neither reads source text:
 //!
-//! 1. Dependencies: every non-dev dependency of a family crate is on that crate's list below. A
-//!    crate that wraps the disk (`walkdir`, `ignore`, `tokio`, `memmap2`, `rustix`, `libc`) is
-//!    not on any list, so adding one is a review of this table. `actor-kit` alone
-//!    hands work to the blocking pool; a service crate lists `tokio` for the runtime it runs on.
+//! 1. Dependencies: every family crate states in its own manifest, as `stands_on` under
+//!    `[package.metadata.atlas]`, which of its dependencies reach outside the program or are
+//!    another rule crate (`stands_on_offences`). A crate from outside the workspace that is not on
+//!    `PLAIN` below (`walkdir`, `tokio`, `rustix`) counts as one that does, and so does a workspace
+//!    crate that itself states one, so the way to the disk is stated at each step. The rest of
+//!    `[dependencies]` needs no second line. The tool server, a program, states what it reaches at
+//!    any depth. `pnpm review:facts` names each line that joined a crate's statement.
 //! 2. The standard library: each family crate's `clippy.toml` is `family_clippy.toml`, which
 //!    disallows the entry points of `std::fs` and `std::process`. Clippy resolves the item, so
 //!    an alias, a macro expansion, a `#[path]` module or a raw string cannot hide a use. A
 //!    planted crate holding each of those is linted here to prove the file can fail.
 //!
-//! `mcp-server` is a family crate for the first check. It has no `clippy.toml` yet: its feature
-//! gated test hooks and its tests spawn and write on purpose, and the server slice that owns
-//! them adds the file together with the `allow` for those (see `CLIPPY_PENDING`).
+//!    Each crate keeps a copy: Clippy reads the nearest file above a crate, so one file in `crates/`
+//!    would hide the app's own from the area crates beside it.
 //!
 //! 3. Who may depend on whom: every workspace crate states its kind and its domain under
 //!    `[package.metadata.atlas]` in its manifest, and an edge between two workspace crates goes
@@ -63,559 +65,61 @@ const OWNERS: [&str; 7] = [
 /// The app itself, which is not a family crate.
 const APP: &str = "ontology-atlas";
 
-/// The family crates and the only dependencies each may have outside tests. Anything that wraps
-/// the disk or a process is absent on purpose.
-const FAMILY: [(&str, &[&str]); 59] = [
-    (
-        "atlas-contract",
-        &["iso-time", "serde", "serde_json", "ts-rs", "wire-shape"],
-    ),
-    ("build-output", &[]),
-    ("iso-time", &[]),
-    ("rfc3339-time", &["time"]),
-    // Tauri started the runtime, and only it can name that one.
-    ("command-pool", &["actor-kit", "tauri"]),
-    ("secret-text", &[]),
-    ("whole-characters", &["memchr"]),
-    ("wire-shape", &["proc-macro2", "quote", "syn"]),
-    (
-        "actor-kit",
-        &["atlas-contract", "serde_json", "thiserror", "tokio"],
-    ),
-    (
-        "act-door",
-        &[
-            "actor-kit",
-            "atlas-contract",
-            "confined-files",
-            // A `Turn` is what a Git command that changes a repository asks for.
-            "hardened-git",
-            "serde",
-            "serde_json",
-            "thiserror",
-            "tokio",
-            "uuid",
-        ],
-    ),
-    // No `serde`: what it holds names the person's folders and is never serialized as it is.
+/// The crates from outside the workspace that open no file, start no program or thread, send nothing
+/// and read no clock or chance: any family crate may take one. A new one is reviewed here or stated by
+/// the crate that takes it. What a listed one can still reach (`quick-xml`'s `from_file`) is
+/// `family_clippy.toml`'s to refuse.
+const PLAIN: [&str; 36] = [
+    "base64",
+    "icu_collator",
+    "icu_collections",
+    "icu_locale_core",
+    "icu_normalizer",
+    "icu_properties",
+    "icu_provider",
+    "indexmap",
+    "libm",
+    "memchr",
+    "miniz_oxide",
+    "proc-macro2",
+    "pulldown-cmark",
+    "quick-xml",
+    "quote",
+    "regex",
+    "ryu-js",
+    "saphyr",
+    "saphyr-parser",
+    "serde",
+    "serde_json",
+    "sha2",
+    "strsim",
+    "syn",
+    "thiserror",
+    "tree-sitter",
+    "tree-sitter-go",
+    "tree-sitter-java",
+    "tree-sitter-javascript",
+    "tree-sitter-kotlin-ng",
+    "tree-sitter-python",
+    "tree-sitter-rust",
+    "tree-sitter-typescript",
+    "ts-rs",
+    "url",
+    "zerovec",
+];
+
+/// What a crate never takes, though others may, and why.
+const NEVER: [(&str, &str, &str); 2] = [
     (
         "machine-facts",
-        &["actor-kit", "atlas-contract", "machine-calls", "tokio"],
-    ),
-    // Reads and writes lines: the pipe they cross is not its own.
-    (
-        "turn-engine",
-        &[
-            "actor-kit",
-            "agent-programs",
-            "agent-protocol",
-            "atlas-contract",
-            "iso-time",
-            "serde",
-            "serde_json",
-            "tokio",
-            // A turn's mandate is held with the turn, and an allow is checked as its line is written.
-            "turn-judge",
-        ],
+        "serde",
+        "what it holds names the person's folders and is never serialized as it is",
     ),
     (
-        "agent-programs",
-        &["agent-protocol", "atlas-contract", "serde_json"],
+        "machine-facts",
+        "serde_json",
+        "what it holds names the person's folders and is never serialized as it is",
     ),
-    (
-        "agent-protocol",
-        &["atlas-contract", "serde", "serde_json", "whole-characters"],
-    ),
-    (
-        "turn-judge",
-        &[
-            "actor-kit",
-            "atlas-contract",
-            "confined-files",
-            "serde_json",
-            "sha2",
-        ],
-    ),
-    (
-        "analysis-archive-format",
-        &[
-            "answer-format",
-            "confined-files",
-            "indexmap",
-            "serde",
-            "serde_json",
-            "thiserror",
-        ],
-    ),
-    (
-        "folder-answers",
-        &[
-            "answer-format",
-            "base64",
-            "confined-files",
-            "folder-views",
-            "icu_properties",
-            "meaning-findings",
-            "name-match",
-            "ontology-graph",
-            "open-folder",
-            "organization-documents",
-            "raw-source-text",
-            "serde",
-            "ts-rs",
-            "vault-document",
-            "vault-validation",
-            "wiki-pages",
-        ],
-    ),
-    (
-        "folder-views",
-        &["answer-format", "icu_normalizer", "vault-document"],
-    ),
-    (
-        "open-folder",
-        &[
-            "answer-format",
-            // A folder sent as bytes carries them as base64 (`sent.rs`).
-            "base64",
-            "confined-files",
-            "icu_normalizer",
-            "indexmap",
-            "name-match",
-            "ontology-graph",
-            "organization-documents",
-            "project-source",
-            "rayon",
-            "serde",
-            // The rows a reopen takes from the derived index, kept as JSON (`rows_cache.rs`).
-            "serde_json",
-            "thiserror",
-            "ts-rs",
-            "vault-document",
-        ],
-    ),
-    (
-        "agent-file-scan",
-        &[
-            "answer-format",
-            "regex",
-            "serde",
-            "serde_json",
-            "vault-document",
-        ],
-    ),
-    (
-        "answer-format",
-        &[
-            "icu_collator",
-            "icu_collections",
-            "icu_locale_core",
-            "icu_normalizer",
-            "icu_provider",
-            "iso-time",
-            "ryu-js",
-            "serde",
-            "serde_json",
-            "zerovec",
-        ],
-    ),
-    (
-        "vault-document",
-        &[
-            "answer-format",
-            "confined-files",
-            "icu_normalizer",
-            "indexmap",
-            "pulldown-cmark",
-            "rayon",
-            "regex",
-            "serde",
-            "sha2",
-            "thiserror",
-        ],
-    ),
-    (
-        "raw-source-text",
-        &[
-            "answer-format",
-            "icu_normalizer",
-            "memchr",
-            "miniz_oxide",
-            "quick-xml",
-            "serde",
-            "thiserror",
-        ],
-    ),
-    (
-        "ontology-graph",
-        &[
-            "answer-format",
-            "indexmap",
-            "rayon",
-            "serde",
-            "sha2",
-            "strsim",
-            "thiserror",
-            "vault-document",
-        ],
-    ),
-    (
-        "source-scan",
-        &[
-            "answer-format",
-            "confined-files",
-            "hardened-git",
-            "indexmap",
-            "rayon",
-            "serde",
-            "serde_json",
-            "sha2",
-            "thiserror",
-            "tree-sitter",
-            "tree-sitter-go",
-            "tree-sitter-java",
-            "tree-sitter-javascript",
-            "tree-sitter-kotlin-ng",
-            "tree-sitter-python",
-            "tree-sitter-rust",
-            "tree-sitter-typescript",
-            "vault-document",
-        ],
-    ),
-    (
-        "repository-survey",
-        &[
-            "answer-format",
-            "confined-files",
-            "hardened-git",
-            "icu_normalizer",
-            "indexmap",
-            "rayon",
-            "regex",
-            "serde",
-            "serde_json",
-            "source-scan",
-        ],
-    ),
-    (
-        "source-reads",
-        &[
-            "answer-format",
-            "confined-files",
-            "memchr",
-            "rayon",
-            "regex",
-            "repository-survey",
-            "serde_json",
-            "source-scan",
-            "thiserror",
-        ],
-    ),
-    (
-        "meaning-findings",
-        &["answer-format", "confined-files", "regex", "vault-document"],
-    ),
-    (
-        "build-depth",
-        &[
-            "answer-format",
-            "confined-files",
-            "regex",
-            "repository-survey",
-            "serde",
-            "source-reads",
-            "source-scan",
-            "vault-document",
-        ],
-    ),
-    (
-        "vault-validation",
-        &[
-            "answer-format",
-            "build-depth",
-            "confined-files",
-            "hardened-git",
-            "meaning-findings",
-            "serde",
-            "sha2",
-            "source-scan",
-            "vault-document",
-        ],
-    ),
-    (
-        "vault-edit",
-        &[
-            "answer-format",
-            "confined-files",
-            "icu_normalizer",
-            "regex",
-            "thiserror",
-            "vault-document",
-        ],
-    ),
-    (
-        "saved-constellations",
-        &[
-            "answer-format",
-            "atlas-contract",
-            "confined-files",
-            "serde",
-            "serde_json",
-            "vault-document",
-        ],
-    ),
-    (
-        "document-absorption",
-        &["answer-format", "regex", "vault-document"],
-    ),
-    (
-        "wiki-pages",
-        &[
-            "answer-format",
-            "icu_normalizer",
-            "regex",
-            "serde",
-            "vault-document",
-        ],
-    ),
-    (
-        "organization-documents",
-        &[
-            "answer-format",
-            // What the page is told of a taught job.
-            "atlas-contract",
-            "confined-files",
-            "icu_normalizer",
-            "icu_properties",
-            "map-layout",
-            "name-match",
-            "raw-source-text",
-            "rayon",
-            "saphyr",
-            "saphyr-parser",
-            "serde",
-            // The request for a job and its answer's lines (`job_request.rs`).
-            "serde_json",
-            "vault-document",
-        ],
-    ),
-    (
-        "automation-flow",
-        &[
-            "confined-files",
-            "saphyr",
-            "saphyr-parser",
-            "serde",
-            "url",
-            "vault-document",
-        ],
-    ),
-    (
-        "project-source",
-        &[
-            "answer-format",
-            "confined-files",
-            "hardened-git",
-            "icu_normalizer",
-            "indexmap",
-            "regex",
-            "serde",
-            "serde_json",
-            "sha2",
-            "thiserror",
-            "vault-document",
-        ],
-    ),
-    (
-        "project-meaning",
-        &[
-            "answer-format",
-            "confined-files",
-            "indexmap",
-            "ontology-graph",
-            "project-source",
-            "regex",
-            "serde",
-            "serde_json",
-            "vault-document",
-        ],
-    ),
-    (
-        "mcp-server",
-        &[
-            "analysis-archive-format",
-            "map-analysis-record",
-            "project-source",
-            "project-meaning",
-            "build-depth",
-            "saved-constellations",
-            "document-absorption",
-            "wiki-pages",
-            "confined-files",
-            "whole-characters",
-            "hardened-git",
-            "vault-document",
-            "ontology-graph",
-            "source-scan",
-            "repository-survey",
-            "source-reads",
-            "raw-source-text",
-            "meaning-findings",
-            "vault-validation",
-            "vault-edit",
-            "answer-format",
-            "indexmap",
-            "regex",
-            "ryu-js",
-            "serde",
-            "serde_json",
-            "sha2",
-            "strsim",
-            "thiserror",
-            "uuid",
-        ],
-    ),
-    (
-        "name-match",
-        &[
-            "answer-format",
-            "icu_normalizer",
-            "icu_properties",
-            "memchr",
-            "vault-document",
-        ],
-    ),
-    ("map-layout", &["libm"]),
-    // `atlas-contract` for the small map the page is answered with, `libm` for its places.
-    (
-        "map-model",
-        &[
-            "answer-format",
-            "atlas-contract",
-            "libm",
-            "map-layout",
-            "open-folder",
-            "serde",
-        ],
-    ),
-    (
-        "map-analysis-record",
-        &["answer-format", "confined-files", "serde", "serde_json"],
-    ),
-    (
-        "vault-records",
-        &[
-            "analysis-archive-format",
-            "atlas-contract",
-            "confined-files",
-            "memchr",
-            "saved-constellations",
-            "secret-text",
-            "serde",
-            "serde_json",
-            "whole-characters",
-        ],
-    ),
-    (
-        "meaning-transition-record",
-        &["answer-format", "serde", "sha2"],
-    ),
-    // It starts no program itself: Git through `hardened-git`, a terminal through `terminal-host`.
-    (
-        "agent-accounts",
-        &["confined-files", "serde", "serde_json", "uuid"],
-    ),
-    (
-        "started-work",
-        &[
-            "act-door",
-            // The account a task runs on for good.
-            "agent-accounts",
-            "atlas-contract",
-            "confined-files",
-            "hardened-git",
-            "icu_properties",
-            "machine-calls",
-            "secret-text",
-            "serde",
-            "serde_json",
-            "terminal-host",
-            "uuid",
-        ],
-    ),
-    (
-        "task-changes",
-        &["atlas-contract", "confined-files", "hardened-git"],
-    ),
-    (
-        "changed-file",
-        &[
-            "atlas-contract",
-            "confined-files",
-            "secret-text",
-            "task-changes",
-        ],
-    ),
-    ("control-tower", &["atlas-contract"]),
-    // It is told of changed names by the system and opens no file.
-    ("session-signals", &["confined-files", "notify"]),
-    // It is handed the lists and the folders of the person, and reads neither itself.
-    (
-        "tower-watch",
-        &[
-            "actor-kit",
-            "atlas-contract",
-            "control-tower",
-            "session-signals",
-            "tokio",
-        ],
-    ),
-    // It starts no program, not even Git: nobody chose the folders it looks at. `serde` and
-    // `serde_json` read and write the one record of what was chosen.
-    (
-        "folder-projects",
-        &[
-            "atlas-contract",
-            "confined-files",
-            "folder-answers",
-            "log",
-            "serde",
-            "serde_json",
-            "sha2",
-        ],
-    ),
-    (
-        "worktree-conflicts",
-        &["confined-files", "hardened-git", "serde"],
-    ),
-    (
-        "workaround-count",
-        &[
-            "serde",
-            "serde_json",
-            "tree-sitter",
-            "tree-sitter-typescript",
-        ],
-    ),
-    // A test's folders and the index of the vaults in them; no shipped program links it.
-    (
-        "test-folder",
-        &[
-            "confined-files",
-            "dunce",
-            "machine-calls",
-            "rustix",
-            "tempfile",
-            "tokio",
-            "vault-index",
-        ],
-    ),
-    // Presses what a test registers; no shipped program links it.
-    ("test-acts", &["act-door", "serde_json", "tokio"]),
-    // Changes the environment of a test program, and no shipped program links it.
-    ("test-git-settings", &["ctor", "rustix", "tempfile"]),
-    // Holds the rules of this file; no program links it.
-    ("source-rules", &[]),
 ];
 
 const CANONICAL_CLIPPY: &str = include_str!("family_clippy.toml");
@@ -721,41 +225,140 @@ fn workspace_metadata() -> Value {
 }
 
 fn is_an_area(package: &Value) -> bool {
-    let kind = package.pointer("/metadata/atlas/kind");
-    kind.and_then(Value::as_str) == Some(AREA)
+    kind_of(package) == Some(AREA)
 }
 
-/// Every offence in a `cargo metadata --no-deps` answer.
-fn dependency_offences(metadata: &Value) -> Vec<String> {
+/// A crate whose dependencies `stands_on_offences` leaves alone: the app and its areas, which other
+/// rules hold, and the crates that may reach the disk themselves.
+fn states_nothing(package: &Value) -> bool {
+    let name = package["name"].as_str().unwrap_or_default();
+    OWNERS.contains(&name) || name == APP || is_an_area(package)
+}
+
+fn family_crates(packages: &[Value]) -> impl Iterator<Item = &Value> {
+    packages.iter().filter(|package| !states_nothing(package))
+}
+
+/// The names under `stands_on` in a crate's manifest, or nothing when it has no such list of names.
+fn stands_on(package: &Value) -> Option<BTreeSet<&str>> {
+    let names = package.pointer("/metadata/atlas/stands_on")?.as_array()?;
+    names.iter().map(Value::as_str).collect()
+}
+
+fn kind_of(package: &Value) -> Option<&str> {
+    package.pointer("/metadata/atlas/kind")?.as_str()
+}
+
+/// The dependencies of a crate outside its tests.
+fn shipped_dependencies(package: &Value) -> BTreeSet<&str> {
+    let dependencies = package["dependencies"].as_array().into_iter().flatten();
+    dependencies
+        .filter(|dependency| dependency["kind"].as_str() != Some("dev"))
+        .filter_map(|dependency| dependency["name"].as_str())
+        .filter(|name| package["name"] != *name)
+        .collect()
+}
+
+/// What a program reaches outside the workspace's rules, through every crate it is built from: the
+/// owners of the disk and of Git, and the outside crates that are not plain.
+fn reached_by<'a>(program: &'a Value, workspace: &BTreeMap<&str, &'a Value>) -> BTreeSet<&'a str> {
+    let mut reached = BTreeSet::new();
+    let mut seen = BTreeSet::new();
+    let mut waiting = vec![program];
+    while let Some(package) = waiting.pop() {
+        for name in shipped_dependencies(package) {
+            match workspace.get(name) {
+                Some(inside) if !states_nothing(inside) => {
+                    if seen.insert(name) {
+                        waiting.push(inside);
+                    }
+                }
+                None if PLAIN.contains(&name) => {}
+                _ => {
+                    reached.insert(name);
+                }
+            }
+        }
+    }
+    reached
+}
+
+/// What the manifest of a family crate has to state.
+fn to_state<'a>(package: &'a Value, workspace: &BTreeMap<&str, &'a Value>) -> BTreeSet<&'a str> {
+    if kind_of(package) == Some("program") {
+        return reached_by(package, workspace);
+    }
+    let is_a_rule = kind_of(package) == Some("rule");
+    let dependencies = shipped_dependencies(package).into_iter();
+    dependencies
+        .filter(|name| match workspace.get(name) {
+            None => !PLAIN.contains(name),
+            Some(inside) => {
+                (is_a_rule && kind_of(inside) == Some("rule"))
+                    || stands_on(inside).is_none_or(|names| !names.is_empty())
+            }
+        })
+        .collect()
+}
+
+/// Every family crate of a `cargo metadata --no-deps` answer whose `stands_on` is missing, lacks a
+/// dependency it has to state, or holds one it has not.
+fn stands_on_offences(metadata: &Value) -> Vec<String> {
+    let packages = metadata["packages"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice);
+    let workspace: BTreeMap<&str, &Value> = packages
+        .iter()
+        .filter_map(|package| Some((package["name"].as_str()?, package)))
+        .collect();
     let mut offences = Vec::new();
-    let packages = metadata["packages"].as_array().cloned().unwrap_or_default();
-    for package in &packages {
+    for package in packages {
         let name = package["name"].as_str().unwrap_or_default();
-        if OWNERS.contains(&name) || name == APP || is_an_area(package) {
+        if states_nothing(package) {
+            if stands_on(package).is_some() {
+                offences.push(format!(
+                    "{name} states `stands_on`, which nothing reads for the app, an area crate or an owner: take it out"
+                ));
+            }
             continue;
         }
-        let Some((_, allowed)) = FAMILY.iter().find(|(family, _)| *family == name) else {
+        for (_, taken, why) in NEVER.iter().filter(|(of, _, _)| *of == name) {
+            if shipped_dependencies(package).contains(taken) {
+                offences.push(format!("{name} depends on {taken}: {why}"));
+            }
+        }
+        let Some(stated) = stands_on(package) else {
             offences.push(format!(
-                "{name} is a workspace crate this check does not know: classify it as an owner, a family crate or the app"
+                "{name} states no `stands_on`: list under [package.metadata.atlas] in its Cargo.toml the dependencies that reach outside the program and the rule crates it depends on, or `[]`"
             ));
             continue;
         };
-        for dependency in package["dependencies"].as_array().into_iter().flatten() {
-            let kind = dependency["kind"].as_str();
-            let depends_on = dependency["name"].as_str().unwrap_or_default();
-            if kind == Some("dev") || allowed.contains(&depends_on) {
-                continue;
+        let needed = to_state(package, &workspace);
+        offences.extend(needed.difference(&stated).map(|taken| {
+            if name == "turn-judge" {
+                return format!(
+                    "[R-TURN-5] `{name}` depends on `{taken}`: read the fact before the call and pass it in `JudgeFacts`"
+                );
             }
-            offences.push(if name == "turn-judge" {
-                format!(
-                    "[R-TURN-5] `{name}` depends on `{depends_on}`: read the fact before the call and pass it in `JudgeFacts`"
-                )
+            let through = if shipped_dependencies(package).contains(taken) {
+                ""
             } else {
-                format!(
-                    "{name} depends on {depends_on}, which is not on its list in family_boundary.rs"
-                )
-            });
-        }
+                " through a crate it is built from"
+            };
+            let review = if workspace.contains_key(taken) {
+                ""
+            } else {
+                "; a crate that reaches nothing outside the program goes on PLAIN in family_boundary.rs instead"
+            };
+            format!(
+                "{name} depends on {taken}{through}, which is not on its list: remove the dependency, or add it to `stands_on` in its Cargo.toml with the reason in the pull request{review}"
+            )
+        }));
+        offences.extend(stated.difference(&needed).map(|idle| {
+            format!(
+                "{name} lists {idle} in `stands_on`, which it does not depend on or need not state: take it off"
+            )
+        }));
     }
     offences
 }
@@ -771,18 +374,19 @@ fn package(name: &str, dependencies: &[(&str, Option<&str>)]) -> Value {
 }
 
 #[test]
-fn every_family_crate_depends_only_on_what_its_list_names() {
+fn every_family_crate_states_what_it_stands_on() {
     let metadata = workspace_metadata();
-    let seen: Vec<&str> = metadata["packages"]
-        .as_array()
-        .expect("packages")
-        .iter()
-        .filter_map(|package| package["name"].as_str())
-        .collect();
-    for (family, _) in FAMILY {
-        assert!(seen.contains(&family), "{family} is not a workspace crate");
-    }
-    assert_eq!(dependency_offences(&metadata), Vec::<String>::new());
+    let packages = metadata["packages"].as_array().expect("packages");
+    let stated: usize = family_crates(packages)
+        .filter_map(stands_on)
+        .map(|names| names.len())
+        .sum();
+    assert!(stated > 50, "only {stated} dependencies were stated");
+    assert_eq!(
+        stands_on_offences(&metadata),
+        Vec::<String>::new(),
+        "[I13] a dependency its crate does not state"
+    );
 }
 
 /// Where something that ships would turn on a crate's `test-hooks`: a dependency outside tests, or a
@@ -837,10 +441,20 @@ fn no_crate_ships_with_another_crate_s_test_hooks() {
     assert_eq!(shipped_test_hooks(&of(Some("build"))).len(), 2);
 }
 
+/// A crate of `kind` whose manifest states `stands_on`.
+fn standing(name: &str, kind: &str, on: &[&str], dependencies: &[(&str, Option<&str>)]) -> Value {
+    placed_package(
+        name,
+        &json!({ "kind": kind, "domain": "shared", "stands_on": on }),
+        dependencies,
+    )
+}
+
 /// The rule can fail: a crate that wraps the disk is named whatever the family crate is, and a
-/// dev-dependency or a listed one is not.
+/// dev-dependency, a plain one or a stated one is not.
 #[test]
-fn a_dependency_that_wraps_the_disk_is_named_and_a_listed_or_dev_one_is_not() {
+fn a_dependency_that_wraps_the_disk_is_named_and_a_stated_or_dev_one_is_not() {
+    let files = || package("confined-files", &[("walkdir", None)]);
     for wrapper in [
         "ignore",
         "tokio",
@@ -854,11 +468,12 @@ fn a_dependency_that_wraps_the_disk_is_named_and_a_listed_or_dev_one_is_not() {
         "std-fs-extra",
     ] {
         let metadata = json!({ "packages": [
-            package("vault-document", &[("confined-files", None), (wrapper, None)]),
-            package("mcp-server", &[(wrapper, Some("build"))]),
-            package("turn-judge", &[(wrapper, None)]),
+            files(),
+            standing("vault-document", "foundation", &["confined-files"], &[("confined-files", None), (wrapper, None)]),
+            standing("mcp-server", "program", &[], &[(wrapper, Some("build"))]),
+            standing("turn-judge", "rule", &[], &[(wrapper, None)]),
         ]});
-        let offences = dependency_offences(&metadata);
+        let offences = stands_on_offences(&metadata);
         assert_eq!(offences.len(), 3, "{wrapper}: {offences:?}");
         assert!(
             offences.iter().all(|line| line.contains(wrapper)),
@@ -866,14 +481,83 @@ fn a_dependency_that_wraps_the_disk_is_named_and_a_listed_or_dev_one_is_not() {
         );
     }
     let fine = json!({ "packages": [
-        package("vault-document", &[("confined-files", None), ("tempfile", Some("dev"))]),
-        package("source-scan", &[("hardened-git", None)]),
-        package("confined-files", &[("walkdir", None)]),
+        files(),
         package("ontology-atlas", &[("tauri", None)]),
+        standing("vault-document", "foundation", &["confined-files"], &[("confined-files", None), ("serde", None), ("tempfile", Some("dev"))]),
+        standing("iso-time", "foundation", &[], &[]),
+        standing("wiki-pages", "rule", &["vault-document"], &[("vault-document", None), ("iso-time", None)]),
+        standing("mcp-server", "program", &["confined-files"], &[("wiki-pages", None)]),
     ]});
-    assert_eq!(dependency_offences(&fine), Vec::<String>::new());
-    let unknown = json!({ "packages": [package("brand-new-family", &[])] });
-    assert_eq!(dependency_offences(&unknown).len(), 1);
+    assert_eq!(stands_on_offences(&fine), Vec::<String>::new());
+}
+
+/// Each planted crate breaks the statement one way, and the offence says which.
+#[test]
+fn a_statement_that_is_missing_short_or_idle_is_named() {
+    let around = [
+        package("confined-files", &[("walkdir", None)]),
+        standing(
+            "vault-document",
+            "foundation",
+            &["confined-files"],
+            &[("confined-files", None)],
+        ),
+        standing("map-layout", "rule", &[], &[("libm", None)]),
+        standing(
+            "wiki-pages",
+            "rule",
+            &["vault-document"],
+            &[("vault-document", None)],
+        ),
+    ];
+    let cases = [
+        (
+            package("brand-new-family", &[]),
+            "brand-new-family states no `stands_on`",
+        ),
+        (
+            placed_package(
+                "desk",
+                &json!({ "kind": "rule", "stands_on": "serde" }),
+                &[],
+            ),
+            "desk states no `stands_on`",
+        ),
+        (
+            standing("desk", "rule", &[], &[("vault-document", None)]),
+            "desk depends on vault-document, which is not on its list",
+        ),
+        (
+            standing("desk", "rule", &[], &[("map-layout", None)]),
+            "desk depends on map-layout, which is not on its list",
+        ),
+        (
+            standing("desk", "program", &[], &[("wiki-pages", None)]),
+            "desk depends on confined-files through a crate it is built from, which is not on its list",
+        ),
+        (
+            standing("desk", "rule", &["map-layout"], &[]),
+            "desk lists map-layout in `stands_on`",
+        ),
+        (
+            standing("desk", "rule", &["serde"], &[("serde", None)]),
+            "desk lists serde in `stands_on`",
+        ),
+        (
+            standing("vault-desk", AREA, &["tokio"], &[("tokio", None)]),
+            "vault-desk states `stands_on`, which nothing reads",
+        ),
+        (
+            standing("machine-facts", "service", &[], &[("serde", None)]),
+            "machine-facts depends on serde: what it holds names the person's folders",
+        ),
+    ];
+    for (planted, says) in cases {
+        let packages: Vec<Value> = around.iter().cloned().chain([planted]).collect();
+        let offences = stands_on_offences(&json!({ "packages": packages }));
+        assert_eq!(offences.len(), 1, "{says}: {offences:?}");
+        assert!(offences[0].starts_with(says), "{says}: {offences:?}");
+    }
 }
 
 /// What is wrong with the clippy file `found` of a crate.
@@ -902,13 +586,16 @@ fn every_family_crate_carries_the_shared_clippy_file() {
     let metadata = workspace_metadata();
     let packages = metadata["packages"].as_array().expect("packages");
     let mut offences = Vec::new();
-    for (family, _) in FAMILY {
-        let package = packages.iter().find(|package| package["name"] == family);
-        let kind = package.and_then(|package| package["metadata"]["atlas"]["kind"].as_str());
-        let file = crates_folder().join(family).join("clippy.toml");
+    let mut read = 0;
+    for package in family_crates(packages) {
+        let name = package["name"].as_str().unwrap_or_default();
+        let file = crates_folder().join(name).join("clippy.toml");
         let found = fs::read_to_string(&file).unwrap_or_default();
-        offences.extend(clippy_offence(family, kind.unwrap_or_default(), &found));
+        let kind = kind_of(package).unwrap_or_default();
+        offences.extend(clippy_offence(name, kind, &found));
+        read += 1;
     }
+    assert!(read >= 25, "only {read} family crates were read");
     assert!(offences.is_empty(), "{}", offences.join("\n"));
 }
 
@@ -1698,60 +1385,6 @@ const DOMAINS: [&str; 15] = [
     "shared",
 ];
 
-/// The only edges from a rule crate to another rule crate. A new edge needs a line here and
-/// its reason in the pull request, and a line whose edge is gone fails until it is removed.
-const RULE_EDGES: [(&str, &str); 33] = [
-    // The text of a changed file is told only of a file the list has, from the commit it names.
-    ("changed-file", "task-changes"),
-    // A build file, a source file and a folder of borrowed code are called one thing for both.
-    ("folder-projects", "folder-answers"),
-    // The page is told these two records by the judge the agents are answered by.
-    ("vault-records", "analysis-archive-format"),
-    ("vault-records", "saved-constellations"),
-    // Every question a screen asks of the folder Rust holds joins that folder to the rule that
-    // answers it. The app and the faked runtime of the tests both ask here, so neither joins them
-    // itself.
-    ("folder-answers", "open-folder"),
-    ("folder-answers", "folder-views"),
-    ("folder-answers", "ontology-graph"),
-    ("folder-answers", "meaning-findings"),
-    ("folder-answers", "vault-validation"),
-    ("folder-answers", "wiki-pages"),
-    // A picked folder is an organization's by the document types that crate names, not by a copy.
-    ("folder-answers", "organization-documents"),
-    // A saved answer asks for a review when a source holds a word of its question: the desk's own
-    // words, looked for in the lines the source reader cites, never a second copy of either.
-    ("folder-answers", "name-match"),
-    ("folder-answers", "raw-source-text"),
-    // The folder Rust holds keeps its graph, the names its searches read, its projects' source
-    // paths and which organization documents are drawn by the rules the app and the MCP server
-    // share, so neither has a copy of them.
-    ("open-folder", "ontology-graph"),
-    ("open-folder", "organization-documents"),
-    ("open-folder", "name-match"),
-    ("open-folder", "project-source"),
-    ("vault-validation", "build-depth"),
-    ("vault-validation", "meaning-findings"),
-    ("vault-validation", "source-scan"),
-    ("project-meaning", "ontology-graph"),
-    ("project-meaning", "project-source"),
-    ("build-depth", "repository-survey"),
-    ("build-depth", "source-reads"),
-    ("build-depth", "source-scan"),
-    ("source-reads", "repository-survey"),
-    ("source-reads", "source-scan"),
-    ("repository-survey", "source-scan"),
-    ("organization-documents", "raw-source-text"),
-    // The organization map is placed by the map's unit layout and its Find ranks titles by the
-    // app's name matcher; both are pure, so the map's rules test with the folder's on every OS.
-    ("organization-documents", "map-layout"),
-    ("organization-documents", "name-match"),
-    // The map's model is made of the rows the folder Rust holds and is what every view is placed
-    // from, so one request reaches its picture without the graph crossing to the WebView and back.
-    ("map-model", "open-folder"),
-    ("map-model", "map-layout"),
-];
-
 /// The last word of a name that says what sort of thing a crate is, not what it owns.
 const KIND_WORDS: [&str; 13] = [
     "common", "core", "helper", "helpers", "lib", "manager", "managers", "misc", "service",
@@ -1793,7 +1426,7 @@ fn lint_table_offence(name: &str, manifest: &str) -> Option<String> {
 fn every_crate_is_named_for_what_it_owns_and_takes_the_workspace_s_lints() {
     let metadata = workspace_metadata();
     let packages = metadata["packages"].as_array().expect("packages");
-    assert!(packages.len() > FAMILY.len(), "the workspace was not read");
+    assert!(packages.len() >= 25, "the workspace was not read");
     let mut offences = name_offences(&metadata);
     offences.extend(packages.iter().filter_map(|package| {
         let manifest = package["manifest_path"].as_str().expect("its manifest");
@@ -1915,9 +1548,6 @@ fn edge_offence(from: &str, from_kind: &str, to: &str, to_kind: &str) -> Option<
     match (from_kind, to_kind) {
         ("service", "service") => Some(format!(
             "service crate {from} depends on service crate {to}: services meet through a fact, a composition or a port, never a dependency"
-        )),
-        ("rule", "rule") if !RULE_EDGES.contains(&(from, to)) => Some(format!(
-            "rule crate {from} depends on rule crate {to}, an edge not on RULE_EDGES in family_boundary.rs: remove the dependency, or add the line with its reason in the pull request"
         )),
         ("program", "program") => Some(format!(
             "program {from} depends on program {to}: move what both need into a rule crate"
@@ -2131,7 +1761,7 @@ fn an_edge_between_area_crates_that_is_new_gone_or_closes_a_circle_in_tests_is_n
 
 /// The rule can fail: each forbidden shape is named, and the shapes the structure allows are not.
 #[test]
-fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_named() {
+fn a_crate_with_no_kind_and_a_service_to_service_edge_are_named() {
     let rule = |domain: &str| json!({ "kind": "rule", "domain": domain });
     let service = json!({ "kind": "service", "domain": "repository" });
     let foundation = json!({ "kind": "foundation", "domain": "vault" });
@@ -2167,19 +1797,6 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
         "{offences:?}"
     );
 
-    let unlisted_rule_edge = json!({ "packages": [
-        placed_package("source-scan", &rule("connected-source"), &[("wiki-pages", None)]),
-        placed_package("wiki-pages", &rule("library"), &[]),
-    ]});
-    let offences = structure_offences(&unlisted_rule_edge, &[]);
-    assert_eq!(offences.len(), 1, "{offences:?}");
-    assert!(
-        offences[0].starts_with(
-            "rule crate source-scan depends on rule crate wiki-pages, an edge not on RULE_EDGES"
-        ),
-        "{offences:?}"
-    );
-
     let upward = json!({ "packages": [
         placed_package("confined-files", &foundation, &[("source-scan", None)]),
         placed_package("source-scan", &rule("connected-source"), &[]),
@@ -2212,11 +1829,6 @@ fn a_crate_with_no_kind_a_service_to_service_edge_and_an_unlisted_rule_edge_are_
         placed_package("vault-desk", &area, &[]),
     ]});
     assert_eq!(structure_offences(&held_up_by_an_area, &[]).len(), 1);
-    assert_eq!(
-        dependency_offences(&held_up_by_an_area).len(),
-        1,
-        "an area crate has no list"
-    );
 }
 
 #[test]
@@ -2233,27 +1845,6 @@ fn every_workspace_crate_states_its_kind_and_domain_and_every_edge_is_allowed() 
         "only {} workspace crates were placed",
         placed.len()
     );
-    for (from, to) in RULE_EDGES {
-        let edge_exists = metadata["packages"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|package| package["name"].as_str() == Some(from))
-            .flat_map(|package| {
-                package["dependencies"]
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default()
-            })
-            .any(|dependency| {
-                dependency["name"].as_str() == Some(to)
-                    && dependency["kind"].as_str() != Some("dev")
-            });
-        assert!(
-            edge_exists,
-            "[I13] RULE_EDGES lists {from} -> {to}, which is no longer a dependency: remove the line"
-        );
-    }
 }
 
 /// The register's first line; it also says how to write the register again.
