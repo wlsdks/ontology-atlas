@@ -184,12 +184,16 @@ struct Talk {
 }
 
 impl Talk {
-    fn begin(tell: impl FnOnce(&Arc<Questions>) -> TellTalk) -> Self {
-        Self::begin_in("default", "RUN-A", tell)
+    fn begin(told: impl FnOnce(&Arc<Questions>) -> Arc<dyn HearsTalk>) -> Self {
+        Self::begin_in("default", "RUN-A", told)
     }
 
     /// Starts in the permission mode `mode`, with `message`.
-    fn begin_in(mode: &str, message: &str, tell: impl FnOnce(&Arc<Questions>) -> TellTalk) -> Self {
+    fn begin_in(
+        mode: &str,
+        message: &str,
+        told: impl FnOnce(&Arc<Questions>) -> Arc<dyn HearsTalk>,
+    ) -> Self {
         let mut desk = Desk::with("/bin/zsh");
         let model = Model::default();
         let found = std::env::split_paths(&std::env::var_os("PATH").unwrap())
@@ -219,7 +223,7 @@ impl Talk {
             model.start()
         ));
         let questions = Arc::new(Questions::default());
-        desk.talk = Some(tell(&questions));
+        desk.talk = Some(told(&questions));
         let id = desk.open(Program::Claude(ClaudeStart::First {
             session: Uuid::new_v4(),
             message: message.into(),
@@ -275,7 +279,7 @@ impl Talk {
 #[test]
 #[ignore = "runs the installed Claude Code"]
 fn one_press_is_one_answer_wherever_it_is_given() {
-    let talk = Talk::begin(Questions::tell);
+    let talk = Talk::begin(Questions::told);
     let answer = |order: Order<()>| talk.desk.terminals.answer(order);
     // Here.
     let ask = talk.ask();
@@ -317,17 +321,25 @@ fn one_press_is_one_answer_wherever_it_is_given() {
     assert_eq!(talk.ran("a"), 1);
 }
 
+struct NeverComesBack;
+
+impl HearsTalk for NeverComesBack {
+    fn opened(&self, _: &str) {}
+
+    fn hear(&self, _: &str, _: Vec<Heard>, _: Instant) -> Option<Instant> {
+        loop {
+            thread::park();
+        }
+    }
+
+    fn forgotten(&self, _: &str) {}
+}
+
 #[test]
 #[ignore = "runs the installed Claude Code"]
 fn the_terminal_answers_while_atlas_hangs() {
     // Whoever is told of a request never comes back.
-    let talk = Talk::begin(|_| {
-        Arc::new(|_, _, _| {
-            loop {
-                thread::park();
-            }
-        })
-    });
+    let talk = Talk::begin(|_| Arc::new(NeverComesBack));
     talk.screen.wait_for("Yes");
     talk.desk.terminals.write(&talk.id, "1").unwrap_or_default();
     talk.wait_for_results(1);
@@ -337,7 +349,7 @@ fn the_terminal_answers_while_atlas_hangs() {
 #[test]
 #[ignore = "runs the installed Claude Code"]
 fn a_plan_that_is_allowed_lets_no_step_of_it_through_unasked() {
-    let talk = Talk::begin_in("acceptEdits", "HELLO", Questions::tell);
+    let talk = Talk::begin_in("acceptEdits", "HELLO", Questions::told);
     talk.screen.wait_for("said");
     talk.screen.wait_for("accept edits on");
     // Claude Code offers another mode for good here, which Escape declines.
@@ -363,7 +375,7 @@ fn a_plan_that_is_allowed_lets_no_step_of_it_through_unasked() {
 #[test]
 #[ignore = "runs the installed Claude Code"]
 fn a_click_in_the_terminal_answers_there_and_here_no_more() {
-    let talk = Talk::begin(Questions::tell);
+    let talk = Talk::begin(Questions::told);
     let ask = talk.ask();
     talk.desk
         .terminals

@@ -60,6 +60,10 @@ fn open(desk: &Desk, terminal: &str) -> Result<Attachment, &'static str> {
 #[test]
 fn each_agent_of_a_task_has_a_conversation_of_its_own() {
     let desk = Desk::asking(&[]);
+    let task = Uuid::parse_str(TASK).unwrap();
+    let talks = &desk.reads.talks;
+    talks.opened(task, "first");
+    talks.opened(task, "second");
     says(&desk, "first", 0);
     says(&desk, "second", 1);
     let first = open(&desk, "first").unwrap();
@@ -71,19 +75,26 @@ fn each_agent_of_a_task_has_a_conversation_of_its_own() {
     says(&desk, "first", 3);
     assert!(told(&first).to_string().contains(r#""id":"3""#));
     assert_eq!(open(&desk, "third").err(), Some("task-talk-no-talk"));
-    desk.reads.talks.forget(Uuid::parse_str(TASK).unwrap());
+    talks.forgotten(task, "first");
+    // What was on its way brings nothing back.
+    says(&desk, "first", 4);
     assert_eq!(open(&desk, "first").err(), Some("task-talk-no-talk"));
+    assert!(open(&desk, "second").is_ok());
+    talks.left_the_list(task);
+    assert_eq!(open(&desk, "second").err(), Some("task-talk-no-talk"));
 }
 
 #[test]
 fn a_page_that_comes_late_has_the_newest_lines_and_asks_for_those_before() {
     let desk = Desk::asking(&[]);
+    let task = Uuid::parse_str(TASK).unwrap();
+    desk.reads.talks.opened(task, "one");
     (0..350).for_each(|number| says(&desk, "one", number));
     let present = told(&open(&desk, "one").unwrap());
-    let talk = &present["body"]["talk"];
-    let (first, last) = (&talk["lines"][0]["id"], &talk["lines"][199]["id"]);
+    let shown = &present["body"]["talk"];
+    let (first, last) = (&shown["lines"][0]["id"], &shown["lines"][199]["id"]);
     assert_eq!((first, last), (&json!("150"), &json!("349")));
-    assert_eq!(talk["earlier"], 150);
+    assert_eq!(shown["earlier"], 150);
     let before = json!({ "of": asked("one"), "line": "150" });
     let before: TaskTalkBeforeInput = serde_json::from_value(before).unwrap();
     let earlier = Answers::<TaskTalkBefore>::answer(&desk.reads, before);
@@ -114,4 +125,18 @@ fn what_the_agents_own_hooks_say_reaches_the_page() {
         .map(|line| line["body"]["text"].as_str().unwrap())
         .collect();
     assert_eq!(texts, ["몇 개?", "세 개"]);
+}
+
+#[test]
+fn a_conversation_goes_with_its_terminal() {
+    let desk = Desk::reporting(&[]);
+    let first = desk.terminal();
+    (0..12).for_each(|_| desk.goes_on_in_another_terminal());
+    assert!(desk.holds_terminal(&first), "twelve have ended");
+    assert!(open(&desk, &first).is_ok());
+    let second = desk.nth_terminal(1);
+    desk.goes_on_in_another_terminal();
+    assert!(!desk.holds_terminal(&first), "thirteen have ended");
+    until("the first is let go", || open(&desk, &first).is_err());
+    assert!(desk.holds_terminal(&second) && open(&desk, &second).is_ok());
 }

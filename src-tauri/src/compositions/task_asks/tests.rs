@@ -163,6 +163,21 @@ impl Desk {
         desk
     }
 
+    /// Its agent ends, and the person has the task go on with another.
+    pub(crate) fn goes_on_in_another_terminal(&self) {
+        let last = self.host.list().unwrap().pop().unwrap();
+        self.host.end(&last.id).unwrap();
+        let task = Uuid::parse_str(TASK).unwrap();
+        let size = Size { cols: 80, rows: 24 };
+        until("the next agent", || {
+            self.reads.work.continue_task(task, size).is_ok()
+        });
+    }
+
+    pub(crate) fn holds_terminal(&self, id: &str) -> bool {
+        self.host.list().unwrap().iter().any(|one| one.id == id)
+    }
+
     /// The person types in the task's terminal.
     pub(crate) fn type_in(&self, text: &str) {
         let terminals = self.host.list().unwrap();
@@ -200,7 +215,12 @@ impl Desk {
 
     /// The terminal its agent runs in.
     pub(crate) fn terminal(&self) -> String {
-        self.host.list().unwrap().remove(0).id
+        self.nth_terminal(0)
+    }
+
+    /// From the one that was opened first.
+    pub(crate) fn nth_terminal(&self, n: usize) -> String {
+        self.host.list().unwrap().remove(n).id
     }
 
     pub(crate) fn log(&self) -> PathBuf {

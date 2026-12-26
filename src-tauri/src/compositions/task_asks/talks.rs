@@ -1,4 +1,4 @@
-//! The conversation of each agent of a task, in memory while Atlas runs: never on the disk, in a log or in a notice.
+//! The conversation of each agent of a task, in memory as long as its terminal is held: never on the disk, in a log or in a notice.
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -7,13 +7,10 @@ use std::time::Instant;
 use act_door::{Attached, StreamOwner};
 use agent_talk::{Answers, Can, Heard, ItemKey};
 use started_work::Talks;
-use turn_engine::{Answerable, OpenAsk, Talk, TalkChange, TalkStanding};
+use turn_engine::{Answerable, OpenAsk, Talk, TalkChange};
 use uuid::Uuid;
 
 use super::operations::{TaskAsk, TaskAsks, TaskAsksItem, TaskAsksSnapshot, TaskTalk, newest_of};
-
-/// Of agents that are gone. Those heard longest ago go first.
-const MOST_ENDED: usize = 12; // not a budget: as many as terminals may run at once
 
 /// Any question of Claude Code can be answered in its terminal too.
 const CAN: Can = Can {
@@ -27,6 +24,13 @@ pub(crate) struct InTask {
     pub(crate) terminal: String,
 }
 
+impl InTask {
+    pub(crate) fn new(task: Uuid, terminal: &str) -> Self {
+        let terminal = terminal.to_owned();
+        Self { task, terminal }
+    }
+}
+
 pub(crate) struct HeldTalks {
     held: Mutex<BTreeMap<InTask, HeldTalk>>,
     /// The questions of every task, for whoever shows them all.
@@ -38,7 +42,6 @@ struct HeldTalk {
     told: StreamOwner<TaskTalk>,
     /// Those on the list of every task's questions.
     listed: Vec<ItemKey>,
-    heard_at: Option<Instant>,
 }
 
 impl HeldTalk {
@@ -49,12 +52,7 @@ impl HeldTalk {
             talk,
             told,
             listed: Vec::new(),
-            heard_at: None,
         }
-    }
-
-    fn has_ended(&self) -> bool {
-        self.talk.view().stands == TalkStanding::Ended
     }
 }
 
@@ -74,10 +72,9 @@ impl HeldTalks {
         self.asks.attach()
     }
 
-    /// Of an agent nobody heard yet, it is empty and goes on as one is.
-    pub(crate) fn attach(&self, of: InTask) -> Attached<TaskTalk> {
-        let mut held = self.held();
-        held.entry(of).or_insert_with(HeldTalk::new).told.attach()
+    /// `None` where no such conversation is held.
+    pub(crate) fn attach(&self, of: &InTask) -> Option<Attached<TaskTalk>> {
+        Some(self.held().get(of)?.told.attach())
     }
 
     #[cfg(all(test, target_os = "macos"))]
@@ -89,10 +86,6 @@ impl HeldTalks {
             here.map(|ask| TaskAsk::of(of, ask))
         });
         asks.collect()
-    }
-
-    pub(crate) fn holds(&self, of: &InTask) -> bool {
-        self.held().contains_key(of)
     }
 
     pub(crate) fn of<T>(&self, of: &InTask, read: impl FnOnce(&Talk) -> Option<T>) -> Option<T> {
@@ -123,6 +116,15 @@ impl HeldTalks {
         Some(taken)
     }
 
+    fn forget(&self, is_over: impl Fn(&InTask) -> bool) {
+        let mut held = self.held();
+        for (_, one) in held.extract_if(.., |of, _| is_over(of)) {
+            for id in one.listed {
+                let _ = self.asks.publish(TaskAsksItem::Went { id });
+            }
+        }
+    }
+
     /// Under the lock, so two changes are told in their order.
     fn tell_changes(&self, of: &InTask, held: &mut HeldTalk) {
         for change in held.talk.changes() {
@@ -144,17 +146,15 @@ impl HeldTalks {
 }
 
 impl Talks for HeldTalks {
+    fn opened(&self, task: Uuid, terminal: &str) {
+        let of = InTask::new(task, terminal);
+        self.held().insert(of, HeldTalk::new());
+    }
+
     fn hear(&self, task: Uuid, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {
-        let of = InTask {
-            task,
-            terminal: terminal.to_owned(),
-        };
+        let of = InTask::new(task, terminal);
         let mut held = self.held();
-        if !held.contains_key(&of) {
-            forget_the_oldest_ended(&mut held);
-        }
-        let one = held.entry(of.clone()).or_insert_with(HeldTalk::new);
-        one.heard_at = Some(now);
+        let one = held.get_mut(&of)?;
         one.talk.pass_time(now);
         for heard in said {
             one.talk.hear(heard, now);
@@ -163,19 +163,11 @@ impl Talks for HeldTalks {
         one.talk.waits_until()
     }
 
-    fn forget(&self, task: Uuid) {
-        self.held().retain(|of, _| of.task != task);
+    fn forgotten(&self, task: Uuid, terminal: &str) {
+        self.forget(|of| of.task == task && of.terminal == terminal);
     }
-}
 
-fn forget_the_oldest_ended(held: &mut BTreeMap<InTask, HeldTalk>) {
-    let ended = held.iter().filter(|(_, talk)| talk.has_ended());
-    let mut ended: Vec<_> = ended
-        .map(|(of, talk)| (talk.heard_at, of.clone()))
-        .collect();
-    ended.sort_unstable();
-    let too_many = (ended.len() + 1).saturating_sub(MOST_ENDED);
-    for (_, of) in ended.into_iter().take(too_many) {
-        held.remove(&of);
+    fn left_the_list(&self, task: Uuid) {
+        self.forget(|of| of.task == task);
     }
 }

@@ -1,11 +1,12 @@
 //! The one place that knows the terminal host.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use agent_accounts::Account;
 use terminal_host::{
-    ClaudeStart, Kind, Listed, MOST_TERMINALS, Opening, Program, Refusal as HostRefusal, Size,
-    State, StatusLine, TellTalk, Terminals,
+    ClaudeStart, HearsTalk, Kind, Listed, MOST_TERMINALS, Opening, Program, Refusal as HostRefusal,
+    Size, State, StatusLine, Terminals,
 };
 use uuid::Uuid;
 
@@ -26,7 +27,7 @@ pub(crate) struct At<'a> {
 #[derive(Default)]
 pub(crate) struct Told {
     pub(crate) status_line: Option<StatusLine>,
-    pub(crate) talk: Option<TellTalk>,
+    pub(crate) talk: Option<Arc<dyn HearsTalk>>,
 }
 
 /// What Claude Code is started for.

@@ -11,7 +11,7 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::history::HELD;
-use crate::{Agent, ClaudeStart, StatusLine, TellTalk, Usage};
+use crate::{Agent, ClaudeStart, HearsTalk, StatusLine, Usage};
 
 const PATIENCE: Duration = Duration::from_secs(20);
 
@@ -26,25 +26,32 @@ struct Question {
     what: Arc<Wanted>,
 }
 
-impl Questions {
-    fn tell(self: &Arc<Self>) -> TellTalk {
-        let questions = Arc::clone(self);
-        Arc::new(move |terminal, heard, _| {
-            let mut held = questions.0.lock().unwrap();
-            for Heard { said, .. } in heard {
-                match said {
-                    Said::Asks(ask) => held.push(Question {
-                        terminal: terminal.to_owned(),
-                        id: ask.answered.ask().clone(),
-                        what: ask.what,
-                    }),
-                    Said::AskOver { ask, .. } => held.retain(|one| one.id != ask),
-                    Said::Gone => held.clear(),
-                    _ => {}
-                }
+impl HearsTalk for Questions {
+    fn opened(&self, _: &str) {}
+
+    fn hear(&self, terminal: &str, heard: Vec<Heard>, _: Instant) -> Option<Instant> {
+        let mut held = self.0.lock().unwrap();
+        for Heard { said, .. } in heard {
+            match said {
+                Said::Asks(ask) => held.push(Question {
+                    terminal: terminal.to_owned(),
+                    id: ask.answered.ask().clone(),
+                    what: ask.what,
+                }),
+                Said::AskOver { ask, .. } => held.retain(|one| one.id != ask),
+                Said::Gone => held.clear(),
+                _ => {}
             }
-            None
-        })
+        }
+        None
+    }
+
+    fn forgotten(&self, _: &str) {}
+}
+
+impl Questions {
+    fn told(self: &Arc<Self>) -> Arc<dyn HearsTalk> {
+        Arc::<Self>::clone(self)
     }
 
     fn all(&self) -> Vec<Question> {
@@ -67,7 +74,7 @@ struct Desk {
     /// The folder of the account of Claude Code's that a terminal is opened on.
     chosen: Option<PathBuf>,
     status_line: Option<StatusLine>,
-    talk: Option<TellTalk>,
+    talk: Option<Arc<dyn HearsTalk>>,
     terminals: Terminals,
 }
 
@@ -1879,7 +1886,7 @@ fn a_question_of_claude_code_is_answered_here_or_in_the_terminal_once() {
     desk.draws_as("claude");
     desk.program("claude", ASKS_FOR_LEAVE);
     let questions = Arc::new(Questions::default());
-    desk.talk = Some(questions.tell());
+    desk.talk = Some(questions.told());
     let id = desk.open(Program::Claude(a_start()));
     let screen = desk.watch(&id);
     let ask = |command: &str| {
@@ -1916,7 +1923,7 @@ fn a_question_asked_as_the_terminal_ends_leaves_nothing_behind() {
     desk.draws_as("claude");
     desk.program("claude", ASKS_FOR_LEAVE);
     let questions = Arc::new(Questions::default());
-    desk.talk = Some(questions.tell());
+    desk.talk = Some(questions.told());
     let id = desk.open(Program::Claude(a_start()));
     let screen = desk.watch(&id);
     let (ask, hook) = hook_of(&questions, &screen);
@@ -1932,7 +1939,7 @@ fn the_question_of_a_claude_code_that_was_killed_goes_with_it() {
     desk.draws_as("claude");
     desk.program("claude", ASKS_FOR_LEAVE);
     let questions = Arc::new(Questions::default());
-    desk.talk = Some(questions.tell());
+    desk.talk = Some(questions.told());
     let id = desk.open(Program::Claude(a_start()));
     let screen = desk.watch(&id);
     let (ask, hook) = hook_of(&questions, &screen);

@@ -17,6 +17,23 @@ fn data(limits: &str, answered: bool, talk: &Path) -> String {
 const BOTH: &str = r#","rate_limits":{"five_hour":{"used_percentage":43.5,"resets_at":1798172547},"seven_day":{"used_percentage":12,"resets_at":1798465347},"later":{"used_percentage":7}}"#;
 
 type Opens = fn(&Path) -> io::Result<crate::talk::HookDoor>;
+struct Nobody;
+
+impl crate::HearsTalk for Nobody {
+    fn opened(&self, _: &str) {}
+
+    fn hear(
+        &self,
+        _: &str,
+        _: Vec<agent_talk::Heard>,
+        _: std::time::Instant,
+    ) -> Option<std::time::Instant> {
+        None
+    }
+
+    fn forgotten(&self, _: &str) {}
+}
+
 const NOBODY_LISTENS: Option<Opens> = None;
 
 struct Drawn {
@@ -261,9 +278,7 @@ fn whoever_types_never_waits_for_the_figures_to_be_told() {
     let home = tempfile::tempdir().unwrap();
     let (held, (_, file)) = HandedOver::new(
         Some(&line),
-        Some(|folder: &Path| {
-            HookDesk::new()?.open(folder, of_a_terminal(), Arc::new(|_, _, _| None))
-        }),
+        Some(|folder: &Path| HookDesk::new()?.open(folder, of_a_terminal(), Arc::new(Nobody))),
         None,
         home.path(),
     )

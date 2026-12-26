@@ -22,8 +22,7 @@ pub(crate) struct TaskTalkInput {
 impl TaskTalkInput {
     pub(crate) fn of(&self) -> Option<InTask> {
         let task = Uuid::parse_str(self.task.as_str()).ok()?;
-        let terminal = self.terminal.as_str().to_owned();
-        Some(InTask { task, terminal })
+        Some(InTask::new(task, self.terminal.as_str()))
     }
 }
 
@@ -92,10 +91,8 @@ impl Stream for TaskTalk {
 
 impl Opens<TaskTalk> for Reads {
     fn open(&self, input: TaskTalkInput) -> Result<Attached<TaskTalk>, TaskTalkFailure> {
-        let is_there =
-            |of: &InTask| self.talks.holds(of) || self.work.has_terminal(of.task, &of.terminal);
-        let of = input.of().filter(is_there);
-        Ok(self.talks.attach(of.ok_or(TaskTalkFailure::NoTalk)?))
+        let talk = input.of().and_then(|of| self.talks.attach(&of));
+        talk.ok_or(TaskTalkFailure::NoTalk)
     }
 }
 

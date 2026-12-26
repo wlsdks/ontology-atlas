@@ -208,7 +208,7 @@ impl StartedWork {
         held.tasks.retain(|task| task.id != id);
         drop(held);
         if let Some(talks) = self.talks.get() {
-            talks.forget(id);
+            talks.left_the_list(id);
         }
         Ok(())
     }

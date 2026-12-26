@@ -24,7 +24,7 @@ use super::hook::{MISSED, SHELL, SOCKET, hooks};
 use super::report::{Report, Request};
 use super::request::AnswerForm;
 use super::runner::{Reply, Runner, Waits};
-use crate::opening::{Arrived, TellTalk};
+use crate::opening::{Arrived, HearsTalk};
 use crate::tool_words::WorkFolder;
 
 /// Two hooks that run at once may connect in either order. The time each began at sorts them, once both
@@ -99,12 +99,24 @@ impl HookDesk {
     /// `folder` is the terminal's own, which only this account can open. An error as well where the
     /// computer has no zsh, as many of Linux: a hook that cannot start would be told to the person as
     /// one that failed.
-    pub(crate) fn open(&self, folder: &Path, of: OfWhat, tell: TellTalk) -> io::Result<HookDoor> {
+    pub(crate) fn open(
+        &self,
+        folder: &Path,
+        of: OfWhat,
+        talk: Arc<dyn HearsTalk>,
+    ) -> io::Result<HookDoor> {
         fs::metadata(SHELL)?;
         let hooks = hooks(folder).ok_or(io::ErrorKind::InvalidFilename)?;
         let listener = UnixListener::bind(folder.join(SOCKET))?;
         listener.set_nonblocking(true)?;
-        let door = Arc::new(Mutex::new(Door::default()));
+        talk.opened(&of.terminal);
+        let hook_door = HookDoor {
+            door: Arc::default(),
+            shared: Arc::clone(&self.shared),
+            hooks,
+            terminal: of.terminal.clone(),
+            talk: Arc::clone(&talk),
+        };
         let mut to_do = self.shared.to_do();
         if !to_do.is_heard {
             let shared = Arc::clone(&self.shared);
@@ -118,20 +130,16 @@ impl HookDesk {
             folder: folder.to_path_buf(),
             terminal: of.terminal,
             runner: Runner::new(of.work, of.first_message),
-            tell,
+            talk,
             looks_at: None,
-            door: Arc::clone(&door),
+            door: Arc::clone(&hook_door.door),
             coming: Vec::new(),
             held: Vec::new(),
             asking: Vec::new(),
         });
         drop(to_do);
         self.shared.wake();
-        Ok(HookDoor {
-            door,
-            shared: Arc::clone(&self.shared),
-            hooks,
-        })
+        Ok(hook_door)
     }
 }
 
@@ -174,11 +182,13 @@ enum End {
     Closed,
 }
 
-/// The hooks of one terminal.
+/// The hooks of one terminal, which holds it as long as itself, and with it its conversation.
 pub(crate) struct HookDoor {
     door: Arc<Mutex<Door>>,
     shared: Arc<Shared>,
     hooks: Map<String, Value>,
+    terminal: String,
+    talk: Arc<dyn HearsTalk>,
 }
 
 fn locked(door: &Mutex<Door>) -> MutexGuard<'_, Door> {
@@ -277,6 +287,7 @@ impl HookDoor {
 impl Drop for HookDoor {
     fn drop(&mut self) {
         self.close();
+        self.talk.forgotten(&self.terminal);
     }
 }
 
@@ -402,7 +413,7 @@ struct Listening {
     folder: PathBuf,
     terminal: String,
     runner: Runner,
-    tell: TellTalk,
+    talk: Arc<dyn HearsTalk>,
     /// When the conversation wants to be called again.
     looks_at: Option<Instant>,
     door: Arc<Mutex<Door>>,
@@ -441,7 +452,7 @@ impl Listening {
         let clock = Instant::now();
         let said = self.runner.said();
         if !said.is_empty() || self.looks_at.is_some_and(|at| at <= clock) {
-            self.looks_at = (self.tell)(&self.terminal, said, clock);
+            self.looks_at = self.talk.hear(&self.terminal, said, clock);
         }
         if news.end == Some(End::Closed) {
             Stays::No

@@ -3,7 +3,7 @@
 use std::os::fd::OwnedFd;
 use std::process::{Child, Command, Stdio};
 
-use agent_talk::{Answers, Can, Leave, Wanted};
+use agent_talk::{Answers, Can, Heard, Leave, Wanted};
 use serde_json::json;
 use tempfile::TempDir;
 use turn_engine::{Answerable, LineBody, OpenAsk, Talk};
@@ -106,16 +106,26 @@ fn open(desk: &HookDesk, folder: &Path, talk: &Arc<Mutex<Talk>>) -> HookDoor {
         work: WorkFolder::of(Path::new("/work")),
         first_message: None,
     };
-    let talk = Arc::clone(talk);
-    let tell: TellTalk = Arc::new(move |_, said, now| {
-        let mut talk = talk.lock().unwrap();
+    let one = Arc::new(One(Arc::clone(talk)));
+    desk.open(folder, of, one).unwrap()
+}
+
+/// One conversation, whichever terminal it is of.
+struct One(Arc<Mutex<Talk>>);
+
+impl HearsTalk for One {
+    fn opened(&self, _: &str) {}
+
+    fn hear(&self, _: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {
+        let mut talk = self.0.lock().unwrap();
         talk.pass_time(now);
         for heard in said {
             talk.hear(heard, now);
         }
         talk.waits_until()
-    });
-    desk.open(folder, of, tell).unwrap()
+    }
+
+    fn forgotten(&self, _: &str) {}
 }
 
 /// Starts the hook as Claude Code starts one.

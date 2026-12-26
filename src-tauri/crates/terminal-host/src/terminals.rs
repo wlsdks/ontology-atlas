@@ -200,13 +200,13 @@ impl Terminals {
             Program::Shell => None,
             Program::Claude(ref start) => HandedOver::new(
                 opening.status_line.as_ref(),
-                opening.talk.map(|tell| {
+                opening.talk.map(|talk| {
                     let of = OfWhat {
                         terminal: id.clone(),
                         work: WorkFolder::of(&opening.folder),
                         first_message: start.message().map(str::to_owned),
                     };
-                    |folder: &Path| self.hook_desk()?.open(folder, of, tell)
+                    |folder: &Path| self.hook_desk()?.open(folder, of, talk)
                 }),
                 opening.account.as_deref(),
                 &account.home,

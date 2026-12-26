@@ -8,7 +8,7 @@ use agent_accounts::{Account, AccountId, Accounts};
 use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
 use confined_files::epoch_milliseconds;
-use terminal_host::{Arrived, SignIns, Size, TellTalk, Terminals};
+use terminal_host::{Arrived, HearsTalk, SignIns, Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
@@ -89,12 +89,33 @@ pub struct Ask {
 
 /// What the agents of the tasks say, one conversation for each terminal, held for whoever shows them.
 pub trait Talks: Send + Sync {
-    /// Is called on the one thread that hears every terminal, and answers when it wants to be called
-    /// again where nothing is said before.
+    /// As [`HearsTalk`] has them, for a terminal of `task`.
+    fn opened(&self, task: Uuid, terminal: &str);
     fn hear(&self, task: Uuid, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant>;
 
-    /// The task left the list.
-    fn forget(&self, task: Uuid);
+    fn forgotten(&self, task: Uuid, terminal: &str);
+
+    /// The task left the list, and nothing of it is shown any more.
+    fn left_the_list(&self, task: Uuid);
+}
+
+struct OfTask {
+    task: Uuid,
+    talks: Arc<dyn Talks>,
+}
+
+impl HearsTalk for OfTask {
+    fn opened(&self, terminal: &str) {
+        self.talks.opened(self.task, terminal);
+    }
+
+    fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {
+        self.talks.hear(self.task, terminal, said, now)
+    }
+
+    fn forgotten(&self, terminal: &str) {
+        self.talks.forgotten(self.task, terminal);
+    }
 }
 
 /// The tasks of this run of Atlas and those kept from earlier ones. A clone is the same tasks.
@@ -237,24 +258,15 @@ impl StartedWork {
         let _ = self.talks.set(talks);
     }
 
-    fn tells_of(&self, task: Uuid) -> Option<TellTalk> {
+    fn talk_of(&self, task: Uuid) -> Option<Arc<dyn HearsTalk>> {
         let talks = Arc::clone(self.talks.get()?);
-        Some(Arc::new(move |terminal, said, now| {
-            talks.hear(task, terminal, said, now)
-        }))
+        Some(Arc::new(OfTask { task, talks }))
     }
 
     /// Has the agent that asked carry the order out. A leave needs the proof that its line is on the
     /// disk. Waits a few seconds for one that does not take it.
     pub fn answer_ask(&self, order: Order<LineStands>) -> Arrived {
         self.host.answer(order)
-    }
-
-    /// Whether a terminal of this name was opened in the task.
-    pub fn has_terminal(&self, task: Uuid, terminal: &str) -> bool {
-        let mut held = self.held();
-        let task = held.find(task);
-        task.is_some_and(|task| task.terminals.iter().any(|one| one == terminal))
     }
 
     fn held(&self) -> MutexGuard<'_, Held> {
@@ -564,7 +576,7 @@ impl StartedWork {
             way.conversation,
             Told {
                 status_line,
-                talk: self.tells_of(id),
+                talk: self.talk_of(id),
             },
         )?;
         let mut held = self.held();

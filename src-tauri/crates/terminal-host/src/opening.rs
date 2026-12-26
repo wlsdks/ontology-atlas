@@ -31,12 +31,21 @@ pub struct Opening {
     /// What Claude Code is handed to say how much of the plan is used. None hands nothing over.
     pub status_line: Option<StatusLine>,
     /// Is told what Claude Code reports of the conversation. None leaves it to the terminal alone.
-    pub talk: Option<TellTalk>,
+    pub talk: Option<Arc<dyn HearsTalk>>,
 }
 
-/// Is told what the conversation of the terminal of that id says, on the one thread that hears every
-/// terminal, and answers when it wants to be called again where nothing is said before.
-pub type TellTalk = Arc<dyn Fn(&str, Vec<Heard>, Instant) -> Option<Instant> + Send + Sync>;
+/// Holds the conversations of terminals by their ids, each as long as its terminal is held.
+pub trait HearsTalk: Send + Sync {
+    /// Before anything is said in it.
+    fn opened(&self, terminal: &str);
+
+    /// Is called on the one thread that hears every terminal, and answers when it wants to be called again
+    /// where nothing is said before. What was on its way may still come after `forgotten`.
+    fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant>;
+
+    /// The terminal and all that it drew are held no more.
+    fn forgotten(&self, terminal: &str);
+}
 
 /// What became of an answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
