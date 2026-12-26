@@ -364,7 +364,7 @@ export function createHeldSession(first: HeldSessionOptions) {
     }
     if (isStale()) return;
     fetched = null;
-    const [left] = await Promise.all([takeLeftBehind(windowLabel(), wantsLeft(vaultRoot)), tellAsking(), ending]);
+    const [left] = await Promise.all([takeLeftBehind(windowLabel, wantsLeft(vaultRoot)), tellAsking(), ending]);
     // One that still runs may be there: a second beside it would be nobody's to end.
     if (left.kind === 'refused') return fail(left.code);
     const { goesOn } = left;
