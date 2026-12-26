@@ -2,6 +2,31 @@
   "ariaLabel": "{runtime}との会話",
   "emptyHint": "エージェントはこのフォルダのファイルをもとに答えます。",
   "emptySeatedHint": "送る文を入力欄に入れました。編集するか、そのまま送信できます。",
+  "folderTalk": {
+    "title": "フォルダの会話",
+    "sentence": "あなたの{agent}で動きます。送ったメッセージと読んだ内容は、{agent}がつながっているサービスに送られ、Atlasの転送ログには含まれません。",
+    "sent": "送信と保存",
+    "begin": "モルがこのフォルダを読んで、答えたり直したりします",
+    "beginNew": "最初の地図を作ると、その様子もここに表示されます。",
+    "ask": {
+      "review": "レビューするもの{count}件のうち、先に見るものを選んで",
+      "changed": "この{days, plural, =1 {1日} other {#日間}}に変わった概念{count}件を要約して",
+      "oddest": "この地図でいま一番おかしいところはどこ？",
+      "newFolder": "このフォルダに何が入っているか教えて"
+    },
+    "foot": {
+      "asleep": "ここを押すと{agent}が起動します",
+      "nobody": "ここを押して、答える相手を選びます",
+      "starting": "{agent}を起動しています。もう書けます",
+      "unsent": "まだ送っていません。書いた文は残っています"
+    },
+    "failed": {
+      "signIn": "{agent}にもう一度ログインしてください",
+      "signInAction": "ログイン",
+      "start": "{agent}を起動できませんでした",
+      "again": "もう一度"
+    }
+  },
   "codeCopy": "コピー",
   "codeCopied": "コピーしました",
   "jumpToLatest": "最新へ移動",
@@ -225,7 +250,7 @@
     "ontologyWriteUnverifiedBody": "この依頼は「今回のみ許可」を押した場合にのみ、提案されたオントロジーのファイルを書き込みます。許可する前に対象を確認してください。"
   },
   "close": "会話を閉じる",
-  "composerPlaceholder": "このフォルダについて質問するか、タスクを依頼します",
+  "composerPlaceholder": "質問するか、タスクを依頼",
   "composerPlaceholderSubject": "{subject}について質問するか、タスクを依頼します",
   "startingSuggestions": "最初のおすすめ依頼",
   "composerHint": "Enterで送信 · ⇧Enterで改行",
@@ -745,17 +770,21 @@
       "written": "書き込みましたが、確認が必要です · {detail}。{reason}。",
       "mayNotHaveArrived": "Atlasの回答がClaude Codeに間に合ったかどうか分かりません：{target}。結果を確かめてください。",
       "notSeen": "Atlasがこの呼び出しを読み取れなかったため、代わりにClaude Codeが確認しました：{target}。ファイルが変わっていても、元に戻す対象に入っていないことがあります。",
-      "stepFailed": "理由：{reason}"
+      "stepFailed": "理由：{reason}",
+      "unseenEnded": "どの画面にも表示されないままこのフォルダで動いていた会話を、Atlasが終了しました：{target}。それまでの作業は残っています。"
     },
     "notBegun": {
       "no-program": "このコンピュータにClaude Codeが見つかりません。インストールしてからもう一度試してください。",
       "wrapped": "ここではClaude Codeの代わりに別のプログラムが始まるため、メッセージを渡しませんでした。",
-      "ended-at-once": "Claude Codeは始まってすぐ終わりました。もう一度試すか、ターミナルで一度起動してください。"
+      "ended-at-once": "Claude Codeは始まってすぐ終わりました。もう一度試すか、ターミナルで一度起動してください。",
+      "not-heard": "Claude Codeが答え始めませんでした。最初の確認を待っている可能性があります。このフォルダーのターミナルで一度起動してから、もう一度試してください。"
     },
     "heldBack": {
       "reads-only": "この依頼では読み取りしかできません",
       "not-of-atlas": "別のサーバーがAtlasのサーバーの名前を使っています",
-      "not-judged": "Atlasが時間内に確認できませんでした"
+      "not-judged": "Atlasが時間内に確認できませんでした",
+      "not-of-the-round": "この自動化に許可された作業ではありません",
+      "not-a-read": "名前からは読み取りだけのツールかどうかわかりません"
     },
     "outsidePlace": "この画面で扱うファイルではありません。",
     "offer": {
@@ -770,6 +799,10 @@
         "for-everybody-here": "このフォルダで作業する全員",
         "for-the-person-everywhere": "すべてのフォルダで自分に"
       }
+    },
+    "commands": {
+      "open": "Claude Codeのコマンド一覧は、ターミナルでだけ見られます。",
+      "later": "Claude Codeのコマンド一覧は、ターミナルでだけ見られます。ターミナルは次のメッセージを送ると開きます。"
     }
   }
 }

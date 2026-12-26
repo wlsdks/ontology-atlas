@@ -13,7 +13,7 @@ use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 use super::{CAN, HeldTalk, HeldTalks, OfTalk, Whose};
 
 pub(super) const IDLE_ENDS_AFTER: Duration = Duration::from_mins(10);
-/// A run without tools answers once. It has this long to write down what was said, and goes on as any other.
+/// A run that no panel shows answers once. It has this long to write down what was said, and goes on as any other.
 const ANSWERED_ENDS_AFTER: Duration = Duration::from_secs(30);
 /// Of those whose terminal is held no more. A panel may still show one, and go on with it.
 const MOST_LET_GO: usize = 12;
@@ -21,7 +21,7 @@ const MOST_LET_GO: usize = 12;
 /// Is told whether the agent was ended.
 type ToldOfTheEnd = Box<dyn FnOnce(bool) + Send>;
 /// Ends the agent of a terminal unless the person is at it, without a wait: whoever asks hears every terminal.
-type Ends = Arc<dyn Fn(&str, ToldOfTheEnd) + Send + Sync>;
+pub(crate) type Ends = Arc<dyn Fn(&str, ToldOfTheEnd) + Send + Sync>;
 
 pub(super) struct OfOnePanel {
     pub(super) talk: Arc<PanelTalk>,
@@ -145,10 +145,19 @@ impl HeldTalks {
 
     /// The terminals of every conversation of the fix.
     pub(crate) fn of_fix(&self, fix: &str) -> Vec<String> {
+        self.of_run(&RunKind::OnAFix(fix.to_owned()))
+    }
+
+    /// The terminals of the runs that no panel shows.
+    pub(crate) fn on_no_list(&self) -> Vec<String> {
+        self.of_run(&RunKind::OnNoList)
+    }
+
+    fn of_run(&self, run: &RunKind) -> Vec<String> {
         let held = self.held();
         let of_it = held.iter().filter(|(_, one)| {
             let panel = one.panel.as_ref();
-            panel.is_some_and(|panel| panel.talk.run == RunKind::OnAFix(fix.to_owned()))
+            panel.is_some_and(|panel| panel.talk.run == *run)
         });
         of_it.map(|(of, _)| of.terminal.clone()).collect()
     }
@@ -247,6 +256,14 @@ pub(crate) struct OfPanel {
     pub(crate) ends: Ends,
     pub(crate) talk: Arc<PanelTalk>,
     pub(crate) state_of_file: StateOfFile,
+    /// Of a run that nobody sees.
+    pub(crate) ceiling: Option<Ceiling>,
+}
+
+/// Ends the run whatever it does and whatever stands in its terminal.
+pub(crate) struct Ceiling {
+    pub(crate) at: Instant,
+    pub(crate) ends: Arc<dyn Fn(&str) + Send + Sync>,
 }
 
 impl OfPanel {
@@ -262,7 +279,7 @@ impl HearsTalk for OfPanel {
         let panel = OfOnePanel {
             talk: Arc::clone(&self.talk),
             ends_after: match self.talk.run {
-                RunKind::WithoutTools => ANSWERED_ENDS_AFTER.min(self.talks.idle_ends_after),
+                RunKind::OnNoList => ANSWERED_ENDS_AFTER.min(self.talks.idle_ends_after),
                 RunKind::InTheFolder | RunKind::OnAFix(_) => self.talks.idle_ends_after,
             },
             let_go_at: None,
@@ -299,7 +316,14 @@ impl HearsTalk for OfPanel {
             // It looks again by then, where the person was at the terminal.
             return Some(now + self.talks.idle_ends_after);
         }
-        again_at
+        let Some(ceiling) = &self.ceiling else {
+            return again_at;
+        };
+        if ceiling.at <= now {
+            (ceiling.ends)(terminal);
+            return Some(now + self.talks.idle_ends_after);
+        }
+        Some(again_at.map_or(ceiling.at, |at| at.min(ceiling.at)))
     }
 
     fn forgotten(&self, terminal: &str) {
@@ -331,6 +355,7 @@ mod tests {
             talks: Arc::clone(talks),
             ends: Arc::new(ends),
             state_of_file: Arc::new(|_| None),
+            ceiling: None,
             talk: Arc::new(PanelTalk::new(
                 "/vault".into(),
                 RunKind::InTheFolder,

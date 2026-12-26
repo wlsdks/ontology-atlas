@@ -96,6 +96,7 @@ import { summarizeAgentTurn } from "./agent-turn-summary";
 import { askRoundLibrary } from "./ask-round-library";
 import { runHeadlessTurn } from "./headless-turn";
 import { runMapCheckPass } from "./map-check-pass";
+import { runRoundTalkTurn } from "./round-talk-turn";
 import { unallowedRoundIds } from "./round-allowance";
 import { reconcileRoundDueTimes } from "./round-due-times";
 import { readStaleCandidates } from "./recheck-candidates";
@@ -479,7 +480,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   const agentTurn = useCallback(async (
     brief: string,
     aborted: Promise<void>,
-  ): Promise<{ failed: boolean } & ReturnType<typeof summarizeAgentTurn>> => {
+  ): Promise<{ failed: boolean; error: string | null } & ReturnType<typeof summarizeAgentTurn>> => {
     const done = new Promise<AcpTurnCompletion | null>((resolve) => {
       completionRef.current = resolve;
     });
@@ -491,8 +492,29 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       completion: done,
     });
     completionRef.current = null;
-    return { failed, ...summarizeAgentTurn(completion?.events ?? []) };
+    return { failed, error: null, ...summarizeAgentTurn(completion?.events ?? []) };
   }, []);
+
+  const talkTurn = useCallback(async (round: RoundRecord, brief: string, aborted: Promise<void>, onPageWritten: (path: string) => void) => {
+    const seat = seatRef.current;
+    const names = new Set(servicePlaces(roundPlaces(round)).map((place) => place.connectorName));
+    if (round.connectorName) names.add(round.connectorName);
+    const connectors = round.kind === "service" ? await readMoreServers() : [];
+    return runRoundTalkTurn({
+      folder: rootPath!,
+      kind: round.kind,
+      brief,
+      locale,
+      servers: [...(mcpServers ?? []), ...connectors.filter((server) => names.has((server as { name: string }).name))],
+      aborted,
+      onWritten: (path) => {
+        if (path.startsWith("wiki/")) onPageWritten(path);
+      },
+      onRead: (path) => {
+        if (seat) workRuns.observeScheduledDocument(seat.key, path, seat.counts);
+      },
+    });
+  }, [locale, mcpServers, readMoreServers, rootPath]);
 
   const readPassData = useCallback(async (observePage: (path: string) => void): Promise<PassData | null> => {
     const manifest = manifestRef.current;
@@ -691,13 +713,14 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       let undone: RoundUndone[] = [];
       let leftAsIs: string[] = [];
       let failed = false;
+      let turnError: string | null = null;
       let agentTurns: 0 | 1 = 0;
       let note: RoundPassEntry["note"];
       /** Service round: the documents this pass was sent to refresh — what `checked` counts there. */
       let refreshed = 0;
       let recheck: RecheckPassResult | null = null;
-      const turn = async (brief: string): Promise<Awaited<ReturnType<typeof agentTurn>> & { undone: RoundUndone[]; leftAsIs: string[]; agentTurns: 0 | 1 }> => {
-        const unasked = { failed: true, written: [], refused: [], called: [], answer: null, reply: null, sourceReads: [], undone: [], leftAsIs: [], agentTurns: 0 as const };
+      const turn = async (brief: string): Promise<Awaited<ReturnType<typeof talkTurn>> & { undone: RoundUndone[]; leftAsIs: string[]; agentTurns: 0 | 1 }> => {
+        const unasked = { failed: true, error: null, written: [], refused: [], called: [], answer: null, reply: null, sourceReads: [], undone: [], leftAsIs: [], agentTurns: 0 as const };
         if (claim.stopped || !allowedNow(round)) {
           claim.stopped = true;
           return unasked;
@@ -712,7 +735,12 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         landingsRef.current = landings;
         activeRef.current = { round, claim, data, landings };
         mark("agent");
-        const result = await agentTurn(brief, aborted);
+        const result = agentStarts === "on-a-press" ? await talkTurn(round, brief, aborted, (path) => {
+          const at = `${path}\0${newId()}`;
+          data.pages.commit(path, "");
+          landings.expect(at, path);
+          landings.settled(at, "completed");
+        }) : await agentTurn(brief, aborted);
         activeRef.current = null;
         await landings.done();
         landingsRef.current = null;
@@ -741,7 +769,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             hashes: data.hashes,
             now: new Date(),
           });
-          ({ failed, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
+          ({ failed, error: turnError, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
         }
       } else if (round.kind === "service") {
         if (!agentReady || !runtimeId) {
@@ -782,7 +810,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
             }),
             now: new Date(),
           });
-          ({ failed, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
+          ({ failed, error: turnError, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
         }
       } else if (round.kind === "recheck") {
         const docs = manifestOfPass()?.docs;
@@ -831,7 +859,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           note = "no-agent";
         } else {
           const brief = buildOntologyRoundBrief({ vaultRoot: rootPath, locale, focus: round.query });
-          ({ failed, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
+          ({ failed, error: turnError, written, refused, called, answer, undone, leftAsIs, agentTurns } = await turn(brief));
         }
       }
       entry = recheck ? buildRecheckPassEntry({ start, endedAt: new Date(), result: recheck }) : buildFinishedPassEntry({
@@ -842,6 +870,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         changedSources: library && check ? changedSourcesOf(check.staleSources, library.sources) : undefined,
         refreshed,
         failed,
+        error: turnError,
         written,
         refused,
         called,
@@ -895,7 +924,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         }, ended);
       }
     }
-  }, [agentReady, agentTurn, allowedNow, claimTurn, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, revisionPast, rootPath, runtimeId, store]);
+  }, [agentReady, agentStarts, agentTurn, allowedNow, claimTurn, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, revisionPast, rootPath, runtimeId, store, talkTurn]);
 
   /** An id both files use names the map check, the one of the two that can do nothing but read. */
   const findSchedule = useCallback(

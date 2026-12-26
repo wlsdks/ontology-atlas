@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use agent_talk::TurnLimit;
@@ -16,9 +17,10 @@ use crate::compositions::task_asks::kept_talks::{KeptPanel, KeptTalk};
 use crate::compositions::task_asks::panel_run::{
     OfOpening, check, kind_of, name_of_atlas_server, prepare,
 };
-use crate::compositions::task_asks::panels::PanelTalk;
+use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
 use crate::compositions::task_asks::reads::Reads;
-use crate::compositions::task_asks::talks::{OfPanel, Whose};
+use crate::compositions::task_asks::talks::{Ceiling, Ends, OfPanel, Whose};
+use crate::compositions::task_asks::unseen::end_unseen;
 use crate::vault::AskedVault;
 use crate::workarounds::CommandsHere;
 
@@ -83,6 +85,19 @@ pub(crate) enum TalkRun {
     OnAFix { fix: Text<LONGEST_ID> },
     /// It has no tool at all.
     WithoutTools {},
+    /// The work of a round in the folder. Nobody is asked: what the round may not do is refused, and every
+    /// connector handed to it is one the person allowed for it.
+    OfARound { may_change: RoundChanges },
+}
+
+#[wire(input)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RoundChanges {
+    Nothing,
+    /// Drafts of the wiki that fit its contract.
+    Pages,
+    /// Those, and what a connector brought, below `sources/`.
+    PagesAndSources,
 }
 
 #[wire(input)]
@@ -423,8 +438,25 @@ impl Reads {
         is_there.then_some(()).ok_or(TalkOpenFailure::CannotGoOn)
     }
 
+    /// Not while the person is at the terminal, nor while something the agent started may run there.
+    fn ends_at_rest(&self, run: &TalkRun) -> Ends {
+        let reads = self.clone();
+        let has_tools = !matches!(run, TalkRun::WithoutTools {});
+        Arc::new(move |terminal, ended| {
+            let is_needed = {
+                let (reads, terminal) = (reads.clone(), terminal.to_owned());
+                move || {
+                    let left = has_tools.then(|| reads.left_running(&terminal));
+                    left.is_some_and(|left| left != LeftRunning::Nothing {})
+                }
+            };
+            reads.work.end_unless_in_use(terminal, is_needed, ended);
+        })
+    }
+
     fn open(&self, target: &TalkOpenTarget, folder: &Path) -> Result<TalkOpened, TalkOpenFailure> {
         let TalkOpenTarget { id, asked } = target;
+        let pages_gone = self.pages.gone();
         let earlier = self.earlier(asked)?;
         let named = |talk: &PanelTalk| {
             let session = talk.session().ok_or(TalkOpenFailure::CannotGoOn)?;
@@ -488,25 +520,19 @@ impl Reads {
         let atlas_server = run.atlas_server.clone();
         let hears = Arc::new(OfPanel {
             talks: Arc::clone(&self.talks),
-            ends: {
-                let reads = self.clone();
-                let has_tools = !matches!(asked.run, TalkRun::WithoutTools {});
-                Arc::new(move |terminal, ended| {
-                    let is_needed = {
-                        let (reads, terminal) = (reads.clone(), terminal.to_owned());
-                        move || {
-                            let left = has_tools.then(|| reads.left_running(&terminal));
-                            left.is_some_and(|left| left != LeftRunning::Nothing {})
-                        }
-                    };
-                    reads.work.end_unless_in_use(terminal, is_needed, ended);
-                })
-            },
+            ends: self.ends_at_rest(&asked.run),
             talk: Arc::clone(&talk),
             state_of_file: {
                 let app = Arc::clone(&self.app);
                 Arc::new(move |talk| app.state_of_file(talk))
             },
+            ceiling: self.ceilings.of(&asked.run).map(|most| {
+                let work = self.work.clone();
+                Ceiling {
+                    at: Instant::now() + most,
+                    ends: Arc::new(move |terminal| end_unseen(&work, terminal)),
+                }
+            }),
         });
         let opened = self.work.open_for_a_panel(folder, UNSEEN, run, hears);
         let terminal = opened.map_err(|why| {
@@ -515,6 +541,9 @@ impl Reads {
         })?;
         if let Some(before) = before {
             self.talks.went_on_from(&before);
+        }
+        if self.pages.gone() != pages_gone && talk.run == RunKind::OnNoList {
+            end_unseen(&self.work, &terminal);
         }
         let told = TalkOpened {
             terminal,

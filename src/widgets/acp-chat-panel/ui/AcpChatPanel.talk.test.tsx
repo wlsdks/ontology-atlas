@@ -5,9 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bootSession, bridge, emit, permissionRequest, replyTo, resetPanelHarness, sendTurn, waitFor } from '@/tests/helpers/acp-chat-panel-harness';
 import { standinTalk, type StandinTalk } from '@/tests/helpers/standin-talk';
 import { did, saidOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
-import type { Became } from '@/shared/lib/atlas-client/act';
-import type { Acts } from '@/shared/lib/atlas-client/call';
-import { invokeOf, type ActFakes } from '@/tests/helpers/fake-operations';
+import { invokeOf } from '@/tests/helpers/fake-operations';
 import { talkBoxes } from '@/features/talk-box';
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { SECOND_TAP_MS } from '@/shared/lib/keyboard/stray-key';
@@ -24,50 +22,30 @@ import zh from '../../../../messages/zh/acpChat.json';
 
 const CHOICE = { kind: 'choice', questions: [{ text: 'Which one?', takesSeveral: false, options: [{ label: 'Left', description: '' }, { label: 'Right', description: '' }] }] } as never;
 
-const at = vi.hoisted(() => ({ isInTerminal: true, talk: null as StandinTalk | null, asked: null as Acts['talk_send']['input'] | null, stopped: '' }));
+const at = vi.hoisted(() => ({ isInTerminal: true, talk: null as StandinTalk | null }));
 
 vi.mock('../model/panel-engine', async (original) => {
   const { panelEngineOf, panelNameOf } = await original<typeof import('../model/panel-engine')>();
   const engineOf = (runtimeId: string) => panelEngineOf(runtimeId, at.isInTerminal);
   return { panelEngineOf: engineOf, panelNameOf: (runtimeId: string, label: string) => panelNameOf(runtimeId, label, engineOf(runtimeId)) };
 });
-vi.mock('@/features/acp-session/model/talk/page-talk-wire', () => ({
-  pageTalkWire: new Proxy({}, { get: (_, act: keyof StandinTalk['wire']) => (...given: never[]) => (at.talk!.wire[act] as (...all: never[]) => unknown)(...given), ownKeys: () => ['open', 'read', 'send', 'stop', 'answer', 'step', 'hold', 'end', 'list', 'show', 'before'], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) }),
-}));
+vi.mock('@/features/acp-session/model/talk/page-talk-wire', async () => {
+  const { wireTo } = await import('@/tests/helpers/talk-through-standin');
+  return { pageTalkWire: wireTo(() => at.talk!.wire) };
+});
 vi.mock('@tauri-apps/api/core', async (original) => {
   const core = await original<typeof import('@tauri-apps/api/core')>();
+  const { talkActs } = await import('@/tests/helpers/talk-through-standin');
+  const acts = talkActs(() => at.talk!.wire);
   class Channel {
     onmessage: unknown;
     constructor(onmessage: unknown) {
       this.onmessage = onmessage;
     }
   }
-  return { ...core, Channel, invoke: (name: string, input?: unknown) => invokeOf(talkActs(), (other, given) => core.invoke(other, given as never))(name, input) };
+  return { ...core, Channel, invoke: (name: string, input?: unknown) => invokeOf(acts, (other, given) => core.invoke(other, given as never))(name, input) };
 });
 
-const refusal = <Code extends string>(code: Code) => ({ code, class: 'changed', retry: { kind: 'never' } }) as const;
-
-/** What the box writes and stops reaches the stand-in as Rust would take it. */
-function talkActs(): ActFakes {
-  return {
-    talk_send: {
-      offer: (input) => { at.asked = input; return { shown: null }; },
-      press: async (): Promise<Became<'talk_send'>[]> => {
-        const became = await at.talk!.wire.send({ ...at.asked!, says: null });
-        if (became.kind === 'refused') return [{ kind: 'not-done', failure: refusal(became.code as Acts['talk_send']['code']) }];
-        return [became.kind === 'unknown' ? became : { kind: 'done', did: became }];
-      },
-    },
-    talk_stop: {
-      offer: ({ terminal }) => { at.stopped = terminal; return { shown: null }; },
-      press: async (): Promise<Became<'talk_stop'>[]> => {
-        const became = await at.talk!.wire.stop(at.stopped);
-        if (became.kind === 'refused') return [{ kind: 'not-done', failure: refusal(became.code as Acts['talk_stop']['code']) }];
-        return [became.kind === 'unknown' ? became : { kind: 'done', did: null }];
-      },
-    },
-  };
-}
 vi.mock('@/features/terminal', () => ({
   openTerminal: () => ({ focus: () => {}, close: () => {} }),
   TerminalPane: ({ name }: { name: string }) => <div data-testid="standin-terminal">{name}</div>,
@@ -104,7 +82,7 @@ async function working(text = 'Tidy the notes.') {
 function drawn(): string {
   const panel = screen.getByTestId('acp-chat-panel').cloneNode(true) as HTMLElement;
   panel.querySelectorAll('[data-testid="acp-turn-elapsed"], [data-testid="acp-turn-took"], [data-testid="acp-chat-model"], [data-testid="acp-chat-mode"]').forEach((time) => time.remove());
-  return panel.outerHTML.replace(/ (?:id|for|name|aria-[a-z]+|data-[a-z-]*id|style)="[^"]*"/g, '').replace(/connection\.note[^<]*/, 'connection.note').replaceAll('><', '>\n<');
+  return panel.outerHTML.replace(/ (?:id|for|name|aria-[a-z]+|data-[a-z-]*id|style)="[^"]*"/g, '').replace(/connection\.note[^<]*/, 'connection.note').replace('Claude Code · default', 'Claude Code').replaceAll('><', '>\n<');
 }
 
 describe('a panel over Claude Code in a terminal', () => {
@@ -116,7 +94,7 @@ describe('a panel over Claude Code in a terminal', () => {
       let talk: StandinTalk | null = null;
       if (isInTerminal) talk = await working();
       else {
-        await bootSession({}, { currentModeId: 'default', availableModes: [{ id: 'default', name: 'default' }, { id: 'plan', name: 'plan' }] });
+        await bootSession({}, { currentModeId: 'default', availableModes: [{ id: 'default', name: 'default' }, { id: 'plan', name: 'plan' }] }, { currentModelId: 'default', availableModels: [{ modelId: 'default', name: 'default' }, { modelId: 'opus', name: 'Opus' }] });
         await sendTurn('Tidy the notes.');
       }
       steps.push(drawn());

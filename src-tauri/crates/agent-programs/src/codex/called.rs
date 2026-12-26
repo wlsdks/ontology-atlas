@@ -1,11 +1,11 @@
 //! How Codex is called for a run whose rules Atlas names.
 
 use agent_talk::TurnLimit;
-use agent_talk::program::{FilesOfRun, Mode, RULED_FOLDER, RuledWords, Settings, Tools};
+use agent_talk::program::{Attaches, FilesOfRun, Mode, RULED_FOLDER, RuledWords, Settings, Tools};
 
 /// `None` where its options cannot hold it to that: it reads the person's settings whatever it is told, it
 /// always has its shell, its instructions would take the place of the person's own, and a limit is held by a
-/// sandbox that is not picked here yet.
+/// sandbox that is not picked here yet. No option keeps it from taking up what a message names, as a skill.
 pub(super) fn ruled_call(run: &RuledWords<'_>) -> Option<String> {
     let FilesOfRun {
         settings,
@@ -17,6 +17,7 @@ pub(super) fn ruled_call(run: &RuledWords<'_>) -> Option<String> {
     };
     let is_held = run.settings == Settings::ThePersons
         && run.tools == Tools::TheUsual
+        && run.attaches == Attaches::WhatIsNamed
         && run.limit == TurnLimit::Follows;
     if !is_held {
         return None;

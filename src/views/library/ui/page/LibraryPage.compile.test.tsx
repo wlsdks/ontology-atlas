@@ -9,7 +9,7 @@ import { playCompileTurn } from '@/tests/helpers/library-compile-turn';
 const PROJECT = '---\nkind: project\nslug: launch\ntitle: Launch\n---\n\n# Launch\n';
 
 /** The text of the first request the agent received. */
-const promptText = (page: LibraryPage) => JSON.stringify(page.bridge.lines('session/prompt')[0] ?? null);
+const promptText = (page: LibraryPage) => JSON.stringify(page.bridge.requests[0] ?? null);
 
 /** The Wiki place, from wherever the Library opened. */
 async function openWikiPlace() {
@@ -133,31 +133,31 @@ describe('Compile and Check the wiki open the agent dock', () => {
   });
 
   it('carries the compile request into the dock, naming the runtime it will use', async () => {
-    await openLibrary({ files: FILES });
+    const page = await openLibrary({ files: FILES });
     await openWikiPlace();
     press(screen.getByTestId('library-open-sources'));
     press(await screen.findByTestId('library-progress-continue'));
     const dock = await screen.findByTestId('library-agent-dock');
     expect(dock).toHaveAttribute('data-agent-request-kind', 'compile');
-    await waitFor(() => expect(dock).toHaveTextContent('Claude Agent'));
+    await waitFor(() => expect(dock).toHaveTextContent(page.bridge.agent.name));
   });
 
   it('carries a lint request into the dock from Check the wiki', async () => {
-    const page = (body: string, source: string) => `---\ntitle: ${body}\ncreated_by: agent:claude\ncompiled_at: 2026-09-06T10:00:00Z\nsources:\n  - ${source}\nsource_hash:\n  ${source}: 3b1f0a00000000000000000000000000000000000000000000000000000000ab\nstatus: draft\nsummary: ${body}.\n---\n\n## Summary\n\n${body}.\n\n## Facts\n\n- A fact. [[src:${source}#p1]]\n\n## Decisions\n\n## Open questions\n\n## Not in sources\n`;
-    await openLibrary({ files: {
+    const wikiPage = (body: string, source: string) => `---\ntitle: ${body}\ncreated_by: agent:claude\ncompiled_at: 2026-09-06T10:00:00Z\nsources:\n  - ${source}\nsource_hash:\n  ${source}: 3b1f0a00000000000000000000000000000000000000000000000000000000ab\nstatus: draft\nsummary: ${body}.\n---\n\n## Summary\n\n${body}.\n\n## Facts\n\n- A fact. [[src:${source}#p1]]\n\n## Decisions\n\n## Open questions\n\n## Not in sources\n`;
+    const page = await openLibrary({ files: {
       'project.md': PROJECT,
       'sources/architecture.docx': 'PK architecture\n',
       'sources/release-dates.csv': 'date,name\n2026-09-05,launch\n',
       'wiki/_log.md': '# Wiki log\n\n## [2026-09-06T09:05:00Z] compile | sources/architecture.docx → architecture (new) | agent:claude\n## [2026-09-06T09:40:00Z] lint | disagreement 0 · superseded 1 | agent:claude\n',
-      'wiki/architecture.md': page('Architecture', 'sources/architecture.docx'),
-      'wiki/release-dates.md': page('Release dates', 'sources/release-dates.csv'),
+      'wiki/architecture.md': wikiPage('Architecture', 'sources/architecture.docx'),
+      'wiki/release-dates.md': wikiPage('Release dates', 'sources/release-dates.csv'),
     } });
     await openWikiPlace();
     press(await screen.findByTestId('library-open-report'));
     press(await screen.findByTestId('library-check-report-lint'));
     const dock = await screen.findByTestId('library-agent-dock');
     expect(dock).toHaveAttribute('data-agent-request-kind', 'lint');
-    await waitFor(() => expect(dock).toHaveTextContent('Claude Agent'));
+    await waitFor(() => expect(dock).toHaveTextContent(page.bridge.agent.name));
   });
 });
 
@@ -204,7 +204,7 @@ describe('local Compile carries existing Wiki context safely', () => {
     expect(brief).not.toContain(`agent:${runtime}`);
     for (const tool of ['read_source_text', 'read_wiki_page', 'propose_wiki_page']) expect(brief).toContain(tool);
     for (const path of ['sources/00-scan.pdf', 'sources/z-a.md', 'sources/z-b.md', 'sources/z-c.md']) expect(brief).not.toContain(path);
-    expect(page.bridge.named('acp_start')).toEqual([]);
+    expect(page.bridge.agent.asksToStart).toBe(0);
     expect(page.bridge.writes).toEqual([]);
   });
 
@@ -248,7 +248,7 @@ describe('local Compile carries existing Wiki context safely', () => {
     for (const kept of [NOTE, '14 days', 'Morgan', 'migrated remains unconfirmed']) expect(written).toContain(kept);
     expect(page.bridge.text(SOURCE)).toBe(FILES[SOURCE]);
     expect(page.bridge.text(RETAINED)).toBe(FILES[RETAINED]);
-    expect(page.bridge.named('acp_start')).toEqual([]);
+    expect(page.bridge.agent.asksToStart).toBe(0);
 
     press(screen.getByRole('button', { name: en.library.localCompile.back }));
     await waitFor(() => expect(screen.queryByTestId('library-local-review')).toBeNull());

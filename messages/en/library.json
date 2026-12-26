@@ -626,6 +626,20 @@
       "seeAlso": "See also: {links}",
       "askedWhileReading": "Asked while reading {link}.",
       "previous": "Previous answer: {link}"
+    },
+    "writtenPages": {
+      "heading": "{count, plural, one {# page this request changed needs a look} other {# pages this request changed need a look}}",
+      "more": "{first} {count, plural, one {# more problem on the page.} other {# more problems on the page.}}",
+      "answer": "This was an answer you saved. The agent changed it.",
+      "answerGone": "This was an answer you saved. It is no longer in its place in the wiki.",
+      "gone": "It is no longer a page of the wiki.",
+      "unchecked": "Atlas could not check this page.",
+      "noUndo": "Atlas cannot take this back.",
+      "inGit": "Git has an earlier version.",
+      "open": "Open the page",
+      "undo": "Undo of this request takes all of it back.",
+      "undoByItself": "The list of changes takes this one back by itself.",
+      "undoUnread": "Atlas could not read what can be taken back."
     }
   },
   "home": {

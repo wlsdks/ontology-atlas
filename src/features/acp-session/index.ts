@@ -12,6 +12,9 @@ export { pageTalkWire } from './model/talk/page-talk-wire';
 export type { TalkWire } from './model/talk/talk-contract';
 export type { SessionTalk } from './model/talk/session-talk';
 export { runQuietTurn } from "./model/quiet-turn/run-quiet-turn";
+export { runQuietTalk } from "./model/quiet-turn/run-quiet-talk";
+export { runRoundTalk } from "./model/talk/run-round-talk";
+export type { RoundCall, RoundChanges } from "./model/talk/run-round-talk";
 export type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from "./model/quiet-turn/run-quiet-turn";
 export { canTakeQuietTurn } from "./model/quiet-turn/quiet-session";
 export type { InvestigationSendGuard } from './model/investigation/guard';
@@ -26,7 +29,7 @@ export { ANALYSIS_FINDINGS_INSTRUCTION, analysisGraphFromInsight, requestsAnalys
 export type { AnalysisCaptureContext, AnalysisSaveState } from './model/analysis-capture/analysis-capture';
 export { useAnalysisCapture } from './model/analysis-capture/use-analysis-capture';
 export { TURN_SILENCE_LIMIT_MS, turnLiveness } from "./model/turn-liveness";
-export { asksForSignIn, openRefusalOf, readAcpTrouble } from "./model/trouble/acp-trouble";
+export { asksForSignIn, isPlainStartFailure, openRefusalOf, readAcpTrouble } from "./model/trouble/acp-trouble";
 export { failedRequest } from "./model/trouble/failed-request";
 export type { FailedRequest } from "./model/trouble/failed-request";
 export { matchSlashCommands, slashQuery } from "./model/session-choices/slash-commands";

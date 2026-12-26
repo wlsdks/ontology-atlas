@@ -186,7 +186,7 @@ export function useDiscards({ vaultPath, listed, isCommitOpen, canPress, stampOf
       ),
       instead: () =>
         alone ? (
-          <div role={roleOf(alone)} data-testid="git-file-said" className="py-4.5 pr-(--git-edge) pl-6">
+          <div role={roleOf(alone)} data-testid="git-file-said" className="py-4.5 pr-(--git-edge) pl-6 @max-fold/page:pl-(--git-edge)">
             {sentence(alone)}
           </div>
         ) : null,

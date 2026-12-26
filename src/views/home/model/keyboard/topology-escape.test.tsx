@@ -42,7 +42,7 @@ function TheMap({ realm = null, analysisMode = "overview", children }: { realm?:
   useTopologyKeyboard({
     setOntologySearchOpen: vi.fn(), setShortcutsOpen: vi.fn(), setDocsDrawerOpen: vi.fn(),
     analysisMode, localGraphRoot: null, setLocalGraphStack: vi.fn(), setRouteState: map.route, noFolderSettled: false, requestVaultOpen: vi.fn(),
-    topologyAgentOrchestration: { agentDockOpen: false, closeVaultAgent: vi.fn() },
+    topologyAgentOrchestration: { agentDockOpen: false, hideTalk: vi.fn() },
     homeWorkbenchController: { acpDockFrameOpenRef: ref },
     topologyExplorationLenses: { routedConstellation: null, setActiveConstellation: vi.fn() },
     topologyRouteControls: { handleExitRealm: map.leaveRealm },

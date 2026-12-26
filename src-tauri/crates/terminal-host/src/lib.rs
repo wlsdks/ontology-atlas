@@ -70,7 +70,7 @@ mod terminals;
 #[cfg(unix)]
 mod work_folder;
 
-pub use agent_talk::program::{Mode, ModelName, Settings, SignIn, Tools};
+pub use agent_talk::program::{Attaches, Mode, ModelName, Settings, SignIn, Tools};
 pub use judging::{
     CallEnd, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, LeftText, MayWrite, Stands,
 };

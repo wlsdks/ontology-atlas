@@ -27,8 +27,8 @@ pub use drawn::{DrawnCell, DrawnRow, InputLine, Look};
 pub use record::{FollowsRecord, Record};
 pub use report::{By, Named, NamedSession, OfferMade, Report, Request, ToolCall, Wrote, WroteOver};
 pub use run::{
-    FilesOfRun, Handed, HookLine, HookWay, IsJudged, Mode, ModelName, RULED_FOLDER, RuledWords,
-    Settings, StatusLineOf, ToHandOver, Tools,
+    Attaches, FilesOfRun, Handed, HookLine, HookWay, IsJudged, Mode, ModelName, RULED_FOLDER,
+    RuledWords, Settings, StatusLineOf, ToHandOver, Tools,
 };
 pub use sign_in::{AskedIn, AsksWho, OF_THE_SHELL, SignIn, SignInSaid, Tells};
 pub use tools::{Answering, Decision, Places, ToolGiven};

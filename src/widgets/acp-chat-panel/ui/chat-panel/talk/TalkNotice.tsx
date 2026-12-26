@@ -25,3 +25,8 @@ export function TalkNotice({ notice, onOpenTerminal }: { notice: BoxNotice; onOp
 export function NeedsTerminalNotice({ t, needs, onOpenTerminal }: { t: ChatT; needs: NonNullable<SessionTalk['needs']>; onOpenTerminal: () => void }) {
   return <NoticeRow testId="acp-chat-needs-terminal" onOpenTerminal={onOpenTerminal}>{t(`talk.away.${LINE_KEY[needs]}`)}</NoticeRow>;
 }
+
+/** Claude Code tells Atlas nowhere which commands it has, so a `/` leads to its terminal in place of a list. */
+export function CommandsNotice({ t, onOpenTerminal }: { t: ChatT; onOpenTerminal: (() => void) | null }) {
+  return <NoticeRow testId="acp-chat-commands-in-terminal" onOpenTerminal={onOpenTerminal}>{t(onOpenTerminal ? 'talk.commands.open' : 'talk.commands.later')}</NoticeRow>;
+}

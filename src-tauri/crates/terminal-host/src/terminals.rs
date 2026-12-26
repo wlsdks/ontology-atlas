@@ -453,6 +453,25 @@ impl Terminals {
         is_needed: impl FnOnce() -> bool + Send + 'static,
         ended: impl FnOnce(bool) + Send + 'static,
     ) {
+        let is_in_use = |terminal: &Terminal| {
+            !terminal.has_ended()
+                && (is_needed()
+                    || matches!(terminal.hand().drawn().look(), Look::Words(_) | Look::Menu))
+        };
+        self.end_later(id, is_in_use, ended);
+    }
+
+    /// The same whatever stands in the terminal, for one that nobody sees.
+    pub fn end_unseen(&self, id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+        self.end_later(id, |_| false, ended);
+    }
+
+    fn end_later(
+        &self,
+        id: &str,
+        is_in_use: impl FnOnce(&Terminal) -> bool + Send + 'static,
+        ended: impl FnOnce(bool) + Send + 'static,
+    ) {
         let Ok(terminal) = self.find(id) else {
             return ended(true);
         };
@@ -469,9 +488,7 @@ impl Terminals {
         let began = thread::Builder::new().name("idle terminal".into()).spawn({
             let tell = tell.clone();
             move || {
-                let is_in_use = !terminal.has_ended()
-                    && (is_needed()
-                        || matches!(terminal.hand().drawn().look(), Look::Words(_) | Look::Menu));
+                let is_in_use = is_in_use(&terminal);
                 if !is_in_use {
                     end_these(&[terminal]);
                 }

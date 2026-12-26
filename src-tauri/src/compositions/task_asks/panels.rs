@@ -39,7 +39,8 @@ pub(crate) struct PanelTalk {
 pub(crate) enum RunKind {
     InTheFolder,
     OnAFix(String),
-    WithoutTools,
+    /// No panel shows it, nothing of it is kept, and it ends soon after its answer.
+    OnNoList,
 }
 
 type WriteLine = fn(&Path, &KeptTalk) -> Result<(), StoredError>;
@@ -340,7 +341,7 @@ impl PanelTalk {
             let now = locked(&self.now);
             (now.line.clone(), now.is_written)
         };
-        if line.session().is_none() || self.run == RunKind::WithoutTools {
+        if line.session().is_none() || self.run == RunKind::OnNoList {
             return;
         }
         let (lines_for, write): (_, WriteLine) = match is_written {

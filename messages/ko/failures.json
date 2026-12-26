@@ -276,5 +276,7 @@
   "talk-open-did-not-start": "터미널이 열리지 않았어요. 다시 시도해 주세요.",
   "talk-open-cannot-go-on": "Claude Code가 이 대화를 이어 갈 수 없어요. 새 대화를 시작해 주세요.",
   "talk-open-goes-on-elsewhere": "Atlas의 잘못으로 시작하지 못했어요. 이 대화는 다른 폴더의 것이에요.",
-  "talk-open-runs-elsewhere": "이 대화가 다른 터미널에서 열려 있어요. 그쪽을 끝내거나, 그래도 여기서 이어 가세요."
+  "talk-open-runs-elsewhere": "이 대화가 다른 터미널에서 열려 있어요. 그쪽을 끝내거나, 그래도 여기서 이어 가세요.",
+  "round-over-time": "20분이 지나도 끝나지 않아 멈췄어요. 이미 바뀐 페이지는 바뀐 그대로 남아 있어요. 다시 실행해 주세요.",
+  "round-asks-in-the-terminal": "에이전트가 자기 터미널에서만 보이는 질문을 해서 아무도 답할 수 없었고, 실행이 끝났어요. 다시 실행해 주세요."
 }

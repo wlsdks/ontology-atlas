@@ -66,6 +66,7 @@ const h = vi.hoisted(() => ({
   files: {} as Record<string, string>,
   onRead: null as null | ((path: string) => void),
   undo: vi.fn(),
+  roundTalk: vi.fn(async (..._asked: unknown[]) => ({ isWhole: true, answer: 'Two capabilities lack a source path.', given: [] })),
   recover: vi.fn(async (): Promise<unknown> => null),
   /** Folders an answer is on its way into. */
   answers: { folders: new Set<string>(), listeners: new Set<() => void>() },
@@ -116,6 +117,7 @@ vi.mock('@/features/acp-session', async () => ({
   connectorAcpServers: (connectors: object[]) => connectors,
   isGuardedRuntime: () => true,
   runtimeOwnsWriteGate: () => true,
+  runRoundTalk: h.roundTalk,
   useAcpSession: (options: Record<string, unknown>) => {
     h.options = options;
     return h.session;
@@ -840,6 +842,8 @@ describe('the clock, the lock and the folder', () => {
     await advance(60_000);
     await settle();
     expect(lines().map((line) => [line.roundId, line.outcome, line.trigger])).toContainEqual(['r', 'reviewed', 'manual']);
+    expect(h.roundTalk.mock.calls.map(([asked]) => asked)).toEqual([expect.objectContaining({ mayChange: 'nothing' })]);
+    expect((h.session as Session).send).not.toHaveBeenCalled();
   });
 
   it('runs no recheck while the history cannot be read, and runs the due one once it can', async () => {

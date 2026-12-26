@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use agent_programs::ClaudeCode;
-use agent_talk::program::{Mode, ModelName, Settings, Tools};
+use agent_talk::program::{Attaches, Mode, ModelName, Settings, Tools};
 use agent_talk::{SessionName, TurnLimit};
 use uuid::Uuid;
 
@@ -20,6 +20,7 @@ fn run() -> RuledRun {
         servers: Servers::default(),
         settings: Settings::ThePersons,
         tools: Tools::TheUsual,
+        attaches: Attaches::WhatIsNamed,
         mode: Mode::Asks,
         model: None,
         atlas_server: None,
@@ -86,6 +87,10 @@ fn each_choice_is_one_option_and_only_where_it_was_made() {
     ] {
         assert!(!plain.contains(option), "{option}");
     }
+    let attaches = Attaches::Nothing;
+    let of_a_round = line(&RuledRun { attaches, ..run() });
+    assert!(of_a_round.contains(" CLAUDE_CODE_DISABLE_ATTACHMENTS=1 'claude' "));
+    assert_eq!(of_a_round.matches("CLAUDE_CODE_").count(), 1);
     let mut chosen = run();
     chosen.start = RuledStart::GoesOn(SessionName::read("a-1").unwrap());
     chosen.model = ModelName::read("opus[1m]");

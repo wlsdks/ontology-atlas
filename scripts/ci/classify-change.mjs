@@ -93,6 +93,7 @@ export const FULL_LANE_COMMANDS = Object.freeze({
     'node --test scripts/ci/run-playwright-ci.test.mjs',
     'node --test scripts/ci/vitest-shard-sequencer.test.mjs',
     'node --test scripts/ci/prepush.test.mjs scripts/ci/prepush-times-record.test.mjs scripts/lib/prepush/push-times-record.test.mjs',
+    'pnpm test:panels-on-terminal',
     'pnpm test:source:language',
     'pnpm test:docs:language',
     'pnpm test:docs:checks',

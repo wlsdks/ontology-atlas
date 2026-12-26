@@ -5,13 +5,14 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use turn_engine::{Hears, LineBody, TalkStanding, TalkView};
 use uuid::Uuid;
 
 use super::*;
 use crate::compositions::task_asks::tests::panel::{PanelDesk, TOKEN};
 use crate::compositions::task_asks::tests::{act, asked_of, one, until};
+use crate::compositions::task_asks::unseen::Ceilings;
 use crate::vault::EnforcedScope;
 
 type Change<'a> = &'a dyn Fn(&mut Value);
@@ -556,6 +557,81 @@ fn an_agent_is_not_ended_while_the_person_s_words_stand_in_its_terminal() {
         .write(id, &"\u{7f}".repeat("half a sentence".len()))
         .unwrap();
     until("the end", || !desk.runs(&terminal));
+}
+
+fn unseen(desk: &PanelDesk, run: &Value) -> Value {
+    let asked = desk.new_talk();
+    let run = Map::from_iter([("run".to_owned(), run.clone())]);
+    let asked: Map<_, _> = asked.as_object().unwrap().clone().into_iter().chain(run).collect();
+    let told = desk.opens(&Value::Object(asked)).unwrap();
+    told.get("terminal").cloned().unwrap()
+}
+
+/// It says nothing and asks nothing, so nothing but an end from here ends it.
+const SILENT: &str = "#!/usr/bin/env node
+sleep 1 while 1;
+";
+
+fn that_waits_for_ever(mut desk: PanelDesk) -> PanelDesk {
+    desk.reads.ceilings = Ceilings {
+        answer: Duration::from_secs(3600),
+        round: Duration::from_secs(3600),
+    };
+    let claude = desk.vault().with_file_name("home").join("bin/claude");
+    fs::write(claude, SILENT).unwrap();
+    desk
+}
+
+#[test]
+fn a_run_that_no_panel_shows_ends_at_its_own_ceiling_whatever_it_does() {
+    let answers = json!({ "kind": "without-tools" });
+    let round = json!({ "kind": "of-a-round", "mayChange": "pages" });
+    for (ends, goes_on) in [(&answers, &round), (&round, &answers)] {
+        let mut desk = that_waits_for_ever(PanelDesk::new());
+        let ceiling = if ends == &answers {
+            &mut desk.reads.ceilings.answer
+        } else {
+            &mut desk.reads.ceilings.round
+        };
+        *ceiling = Duration::from_millis(300);
+        let shown = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+        let other = unseen(&desk, goes_on);
+        let it = unseen(&desk, ends);
+        until("the end", || !desk.runs(&it));
+        assert!(desk.runs(&shown) && desk.runs(&other));
+    }
+}
+
+#[test]
+fn a_page_that_goes_leaves_no_run_behind_that_no_panel_shows() {
+    let desk = that_waits_for_ever(PanelDesk::new());
+    let shown = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let round = unseen(&desk, &json!({ "kind": "of-a-round", "mayChange": "pages" }));
+    assert!(desk.runs(&round));
+    desk.reads.page_is_gone();
+    until("the end", || !desk.runs(&round));
+    assert!(desk.runs(&shown));
+}
+
+#[test]
+fn a_page_that_goes_while_a_run_opens_leaves_none_behind() {
+    let mut desk = that_waits_for_ever(PanelDesk::new());
+    let pages = desk.reads.pages.clone();
+    // The opening asks for Atlas's own server, and the page goes at that moment.
+    Arc::get_mut(&mut desk.reads.app).unwrap().atlas_server = Box::new(move || {
+        pages.one_goes();
+        Some("/Atlas/mcp".into())
+    });
+    let opens = |run: Value| {
+        let mut asked = desk.new_talk();
+        asked["atlasServer"] = json!({ "kind": "the-folder", "sourceRoot": null });
+        asked["run"] = run;
+        desk.opens(&asked).unwrap()["terminal"].clone()
+    };
+    let shown = opens(json!({ "kind": "in-the-folder" }));
+    let round = opens(json!({ "kind": "of-a-round", "mayChange": "pages" }));
+    until("the end", || !desk.runs(&round));
+    assert!(desk.runs(&shown));
 }
 
 #[test]

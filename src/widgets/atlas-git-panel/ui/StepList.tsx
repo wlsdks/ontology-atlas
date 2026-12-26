@@ -158,7 +158,7 @@ export function StepListScroller({
       data-edge-bottom={edge.bottom ? "true" : undefined}
       onScroll={readEdge}
       style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
-      className={cn("min-h-0 pb-3 max-xl:overflow-y-auto xl:flex-1 xl:overflow-y-auto", className)}
+      className={cn("min-h-0 pb-3 flex-1 overflow-y-auto", className)}
     >
       {children}
     </div>

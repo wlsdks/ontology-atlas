@@ -2,7 +2,7 @@
 //! with servers that nobody else reads of.
 
 use agent_programs::CLAUDE_WITH_A_LINE;
-use agent_talk::program::{Mode, Settings, Tools};
+use agent_talk::program::{Attaches, Mode, Settings, Tools};
 use agent_talk::{KeptSession, SessionName, TurnLimit, WhyNotBegun};
 use serde_json::{Map, Value, json};
 use turn_engine::{Hears, SentState, Talk};
@@ -82,6 +82,7 @@ pub(super) fn run(message: &str) -> RuledRun {
         servers: Servers::default(),
         settings: Settings::ThePersons,
         tools: Tools::TheUsual,
+        attaches: Attaches::WhatIsNamed,
         mode: Mode::Asks,
         model: None,
         atlas_server: None,

@@ -54,7 +54,7 @@ export function OtherAgents({ here, others, matches, finding, folder, onFindAgai
   const hereShown = here.filter(matches);
   const othersShown = others.filter(matches);
   return (
-    <div ref={list} className="grid gap-3 xl:gap-4">
+    <div ref={list} className="grid gap-3 @wide/page:gap-4">
       {hereShown.length > 0 ? (
         <ul data-testid="agents-here" className={cn(COLUMNS, 'rounded-panel bg-[color:var(--color-elevated)]')}>
           {hereShown.map((entry) => (
@@ -87,7 +87,7 @@ export function OtherAgents({ here, others, matches, finding, folder, onFindAgai
         {/* Clipped, not hidden: a hidden overflow still scrolls to a focused cell, by the pixels that hang over. */}
         <div className="overflow-clip rounded-panel border border-[color:var(--color-divider)]">
           {/* The cells draw their own right and lower lines; those on the edge fall outside the frame, which draws them. */}
-          <ul data-testid="agents-not-here" className="-mr-px -mb-px grid grid-cols-3 xl:grid-cols-4">
+          <ul data-testid="agents-not-here" className="-mr-px -mb-px grid grid-cols-3 @max-[40rem]/page:grid-cols-2 @wide/page:grid-cols-4">
             {othersShown.map((entry) => (
               <li key={entry.id} className="min-w-0">
                 <button type="button" aria-haspopup="dialog" data-testid={`agents-chat-row-${entry.id}`} onClick={() => openSheet(entry.id, false)} className={CELL}>

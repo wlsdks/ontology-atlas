@@ -15,8 +15,8 @@ use confined_files::verbatim;
 use machine_calls::process_key::ProcessKey;
 use serde_json::{Map, Value, json};
 use terminal_host::{
-    JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, Servers, Settings,
-    Tools,
+    Attaches, JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, Servers,
+    Settings, Tools,
 };
 use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
@@ -28,10 +28,11 @@ use crate::workarounds::CommandsHere;
 
 use super::operations::{
     AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector,
-    LeftRunning, TalkMode, TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
+    LeftRunning, RoundChanges, TalkMode, TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
 };
 use super::panel_judge::{JudgeOfPanel, NotesOf};
 use super::panels::{Lines, LinesFor, RunKind};
+use super::service_tool::as_tools_are_named;
 
 /// No connector may have a name that begins so: what Atlas lets through unasked goes by the server's name.
 const OF_ATLAS: &str = "atlas-vault";
@@ -68,7 +69,7 @@ pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
     match run {
         TalkRun::InTheFolder {} => RunKind::InTheFolder,
         TalkRun::OnAFix { fix } => RunKind::OnAFix(fix.as_str().to_owned()),
-        TalkRun::WithoutTools {} => RunKind::WithoutTools,
+        TalkRun::WithoutTools {} | TalkRun::OfARound { .. } => RunKind::OnNoList,
     }
 }
 
@@ -185,7 +186,14 @@ fn connected_code(asked: &TalkOpenInput) -> Option<String> {
         return None;
     };
     let named = source_root.as_ref().map(|root| root.as_str().to_owned());
-    named.or_else(|| opened_project(asked.folder.as_named()))
+    let folder = asked.folder.as_named();
+    let bound = || {
+        // The brief of a round names files of the code, wherever the map is bound to it.
+        let is_a_round = matches!(asked.run, TalkRun::OfARound { .. });
+        let code = is_a_round.then(|| crate::connected_code_folder(Path::new(folder)));
+        Some(code??.to_string_lossy().into_owned())
+    };
+    named.or_else(bound).or_else(|| opened_project(folder))
 }
 
 /// By each name it has: a rule holds for a link only where both do.
@@ -216,7 +224,7 @@ fn rules_of(
             open: &open,
         }),
         code: &code,
-        sources: fix.is_none().then(|| Sources {
+        sources: matches!(asked.run, TalkRun::InTheFolder {}).then(|| Sources {
             folder: &sources,
             is_there: sources.is_dir(),
         }),
@@ -229,10 +237,15 @@ fn rules_of(
     })
 }
 
-/// A run without a tool does nothing that a limit is for.
 fn limit_of(asked: &TalkOpenInput, limit: TurnLimit) -> TurnLimit {
     match asked.run {
+        // It has no tool that a limit could hold.
         TalkRun::WithoutTools {} => TurnLimit::Follows,
+        // With a limit it hears nothing before its hooks are heard, and a call nobody judged in time is refused.
+        TalkRun::OfARound { may_change } => match may_change {
+            RoundChanges::Nothing => TurnLimit::ReadsOnly,
+            RoundChanges::Pages | RoundChanges::PagesAndSources => TurnLimit::AsksEachWrite,
+        },
         TalkRun::InTheFolder {} | TalkRun::OnAFix { .. } => limit,
     }
 }
@@ -263,17 +276,6 @@ pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
         GrantedSource::named(root.as_str()).map_err(|_| TalkOpenFailure::NoFolder)?;
     }
     Ok(())
-}
-
-/// As a tool of the server is called: two names that differ in nothing else are one there.
-fn as_tools_are_named(server: &str) -> String {
-    let letters = server.trim().chars();
-    letters
-        .map(|letter| match letter {
-            _ if letter.is_ascii_alphanumeric() => letter.to_ascii_lowercase(),
-            _ => '_',
-        })
-        .collect()
 }
 
 fn model(asked: &TalkOpenInput) -> Result<Option<ModelName>, TalkOpenFailure> {
@@ -311,7 +313,9 @@ pub(crate) fn prepare(
     };
     let tools = match asked.run {
         TalkRun::WithoutTools {} => Tools::None,
-        TalkRun::InTheFolder {} | TalkRun::OnAFix { .. } => Tools::TheUsual,
+        TalkRun::InTheFolder {} | TalkRun::OnAFix { .. } | TalkRun::OfARound { .. } => {
+            Tools::TheUsual
+        }
     };
     let own = asked
         .instructions
@@ -338,10 +342,15 @@ pub(crate) fn prepare(
         servers: Servers(servers),
         // The person's own or the repository's may let go what a fix is held to, and run hooks of theirs.
         settings: match asked.run {
-            TalkRun::InTheFolder {} => Settings::ThePersons,
+            TalkRun::InTheFolder {} | TalkRun::OfARound { .. } => Settings::ThePersons,
             TalkRun::OnAFix { .. } | TalkRun::WithoutTools {} => Settings::TheRulesAlone,
         },
         tools,
+        // A round is told the names of files that a service gave them.
+        attaches: match asked.run {
+            TalkRun::OfARound { .. } | TalkRun::WithoutTools {} => Attaches::Nothing,
+            TalkRun::InTheFolder {} | TalkRun::OnAFix { .. } => Attaches::WhatIsNamed,
+        },
         mode: match asked.mode {
             TalkMode::Plans => Mode::Plans,
             _ if !matches!(asked.run, TalkRun::InTheFolder {}) => Mode::Asks,

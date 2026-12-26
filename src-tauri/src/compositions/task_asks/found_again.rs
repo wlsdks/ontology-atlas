@@ -33,6 +33,8 @@ pub(crate) struct FoundTalk {
     pub(crate) line_stands: LineStands,
     /// Where what was said is held now.
     pub(crate) terminal: Option<String>,
+    /// Whether an agent of it may still run, in that terminal.
+    pub(crate) runs: bool,
     pub(crate) goes_on: GoesOn,
 }
 
@@ -89,6 +91,7 @@ impl Reads {
                 line,
                 line_stands: talk.line_stands(),
                 terminal,
+                runs: self.runs_here(&talk),
                 goes_on: self.goes_on(&talk),
             });
         }
@@ -105,6 +108,7 @@ impl Reads {
                 line,
                 line_stands: LineStands::AsItShould,
                 terminal: None,
+                runs: false,
                 goes_on,
             });
         }
@@ -115,6 +119,7 @@ impl Reads {
                 line: self.line_of_the_adapter(&session_of(id, file)?, folder)?,
                 line_stands: LineStands::AsItShould,
                 terminal: None,
+                runs: false,
                 goes_on: GoesOn::OnlyRead,
             })
         }));

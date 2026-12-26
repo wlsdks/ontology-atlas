@@ -7,7 +7,7 @@ import type { ToolOutputEvidence } from '../tool-calls/tool-output';
 export type AcpRefusalReason =
   | { only: 'organization' | 'deliverables' }
   | { problems: readonly Pick<OrganizationProblem, 'code'>[] }
-  | { heldBack: 'reads-only' | 'not-of-atlas' | 'not-judged' };
+  | { heldBack: 'reads-only' | 'not-of-atlas' | 'not-of-the-round' | 'not-a-read' | 'not-judged' };
 
 /** A write refused without a card: the path or tool it named, and the rule when one of its own refused it. */
 export interface AcpRefusal {

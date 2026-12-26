@@ -2,6 +2,31 @@
   "ariaLabel": "与 {runtime} 的对话",
   "emptyHint": "智能体会读取此文件夹中的文件来回答。",
   "emptySeatedHint": "要发送的内容已放入输入框。可以修改，也可以直接发送。",
+  "folderTalk": {
+    "title": "文件夹对话",
+    "sentence": "使用你的 {agent} 运行。你发送的消息和它读取的内容会发送给 {agent} 所连接的服务，Atlas 的传输日志不包括这些。",
+    "sent": "发送与保存",
+    "begin": "Moru 会读取这个文件夹，回答问题并修改内容",
+    "beginNew": "生成第一张地图时，过程也会显示在这里。",
+    "ask": {
+      "review": "从 {count} 个待审阅项里挑出该先看的",
+      "changed": "总结最近 {days, plural, =1 {一} other {#}} 天改动的 {count} 个概念",
+      "oddest": "这张地图现在最不对劲的地方在哪里？",
+      "newFolder": "告诉我这个文件夹里有什么"
+    },
+    "foot": {
+      "asleep": "点击这里即可启动 {agent}",
+      "nobody": "点击这里选择由谁回答",
+      "starting": "正在启动 {agent}，现在就可以写",
+      "unsent": "还没有发送，你写的内容仍在这里"
+    },
+    "failed": {
+      "signIn": "请重新登录 {agent}",
+      "signInAction": "登录",
+      "start": "{agent} 未能启动",
+      "again": "重试"
+    }
+  },
   "codeCopy": "复制",
   "codeCopied": "已复制",
   "jumpToLatest": "跳到最新",
@@ -225,7 +250,7 @@
     "ontologyWriteUnverifiedBody": "只有点击“仅允许一次”后，此请求才会写入提议更改的本体文件。允许前请先核对目标。"
   },
   "close": "关闭对话",
-  "composerPlaceholder": "询问此文件夹的内容，或交给它一项任务",
+  "composerPlaceholder": "提问，或交给它一项任务",
   "composerPlaceholderSubject": "询问 {subject}，或交给它一项任务",
   "startingSuggestions": "不错的首批请求",
   "composerHint": "Enter 发送 · ⇧Enter 换行",
@@ -745,17 +770,21 @@
       "written": "已写入，但需要检查 · {detail}。{reason}。",
       "mayNotHaveArrived": "不确定 Atlas 的答复是否及时到达 Claude Code：{target}。请查看实际结果。",
       "notSeen": "Atlas 无法读取此调用，因此改由 Claude Code 询问：{target}。如果文件被修改，撤销可能不包含它。",
-      "stepFailed": "原因：{reason}"
+      "stepFailed": "原因：{reason}",
+      "unseenEnded": "Atlas 结束了一段在此文件夹中仍在运行、但没有任何界面显示的对话：{target}。它已完成的内容会保留。"
     },
     "notBegun": {
       "no-program": "在这台电脑上找不到 Claude Code。请安装后再试。",
       "wrapped": "这里启动的不是 Claude Code，而是另一个程序，因此没有把消息交给它。",
-      "ended-at-once": "Claude Code 一启动就结束了。请再试一次，或在终端中启动一次。"
+      "ended-at-once": "Claude Code 一启动就结束了。请再试一次，或在终端中启动一次。",
+      "not-heard": "Claude Code 没有开始回答。它可能在等你先回答一个问题：请在此文件夹的终端中启动一次，然后再试。"
     },
     "heldBack": {
       "reads-only": "此请求只允许读取",
       "not-of-atlas": "另一个服务器使用了 Atlas 服务器的名称",
-      "not-judged": "Atlas 未能及时检查"
+      "not-judged": "Atlas 未能及时检查",
+      "not-of-the-round": "这不在该自动化可做的范围内",
+      "not-a-read": "从名称看不出此工具只会读取"
     },
     "outsidePlace": "这个文件不在此页面处理的范围内。",
     "offer": {
@@ -770,6 +799,10 @@
         "for-everybody-here": "对在此文件夹中工作的所有人",
         "for-the-person-everywhere": "对你，在所有文件夹中"
       }
+    },
+    "commands": {
+      "open": "Claude Code 的命令列表只能在它的终端中查看。",
+      "later": "Claude Code 的命令列表只能在它的终端中查看。发送下一条消息后，终端就会打开。"
     }
   }
 }

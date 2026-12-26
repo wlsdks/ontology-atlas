@@ -64,4 +64,9 @@ impl StartedWork {
     ) {
         self.host.end_unless_in_use(terminal, is_needed, ended);
     }
+
+    /// Ends a run that nobody sees, also where a question or words stand in its terminal.
+    pub fn end_unseen(&self, terminal: &str, ended: impl FnOnce(bool) + Send + 'static) {
+        self.host.end_unseen(terminal, ended);
+    }
 }

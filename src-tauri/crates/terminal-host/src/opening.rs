@@ -50,7 +50,7 @@ pub trait HearsTalk: Send + Sync {
     fn opened(&self, terminal: &str);
 
     /// Is called on the one thread that hears every terminal, and answers when it wants to be called again
-    /// where nothing is said before. What was on its way may still come after `forgotten`.
+    /// where nothing is said before. The first call comes at once. What was on its way may still come after `forgotten`.
     fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant>;
 
     /// The terminal and all that it drew are held no more.

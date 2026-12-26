@@ -276,5 +276,7 @@
   "talk-open-did-not-start": "Its terminal did not open. Try again.",
   "talk-open-cannot-go-on": "Claude Code cannot go on with this conversation. Begin a new one.",
   "talk-open-goes-on-elsewhere": "Not started, because of a fault in Atlas: this conversation belongs to another folder.",
-  "talk-open-runs-elsewhere": "This conversation is open in another terminal. End it there, or go on here anyway."
+  "talk-open-runs-elsewhere": "This conversation is open in another terminal. End it there, or go on here anyway.",
+  "round-over-time": "Stopped after 20 minutes, before it finished. Pages it already changed stand as they are. Run it again.",
+  "round-asks-in-the-terminal": "The agent asked something that only its own terminal shows, so nobody could answer and the run ended. Run it again."
 }

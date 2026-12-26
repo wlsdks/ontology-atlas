@@ -26,11 +26,18 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
+const keyOf = (rootPath: string, conversationId: string): string => `${rootPath}\n${conversationId}`;
+
+/** Where the latest request of a conversation began, as its panel saw it; `null` where none did. */
+export const useKeptRequestStart = (rootPath: string | null, conversationId: string | null): RequestStart | null =>
+  useSyncExternalStore(subscribe, () => (rootPath && conversationId ? seen.get(keyOf(rootPath, conversationId))?.start ?? null : null), () => null);
+
 /**
  * Where the conversation's latest request began in its list of changes, and whether the person
  * opened or closed it. `changes` is the list as it stands.
  */
-export function useRequestStart(key: string | null, changes: UndoConversationChanges | null, running: boolean) {
+export function useRequestStart(rootPath: string | null, conversationId: string | null, changes: UndoConversationChanges | null, running: boolean) {
+  const key = rootPath && conversationId ? keyOf(rootPath, conversationId) : null;
   const current = useSyncExternalStore(subscribe, () => (key === null ? UNSEEN : seen.get(key) ?? UNSEEN), () => UNSEEN);
   useLayoutEffect(() => {
     if (key === null || changes === null) return;

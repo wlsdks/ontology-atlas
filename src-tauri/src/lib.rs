@@ -20,7 +20,7 @@ use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_hosting::acp;
 use agent_programs::{claude_calls, claude_run};
 use atlas_contract::coded_error;
-use connected_code::code_reader;
+use connected_code::{code_reader, harness_source::connected_code_folder};
 use document_recheck::KeptDates;
 #[cfg(all(test, unix))]
 use git_calls::test_git;
@@ -363,6 +363,12 @@ fn operations_before<R: tauri::Runtime>(
     transports::page::handler(register_operations, command_list)
 }
 
+fn end_unseen_runs(app: &tauri::AppHandle) {
+    if let Some(talks) = app.try_state::<compositions::task_asks::reads::Reads>() {
+        talks.page_is_gone();
+    }
+}
+
 const MAIN_WINDOW_LABEL: &str = "main";
 /// Small on purpose: enough evidence for a bug report, not a history of the machine.
 const APP_LOG_MAX_FILE_BYTES: u128 = 5 * 1024 * 1024;
@@ -601,6 +607,7 @@ pub fn run() {
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
                 agent_undo::end_the_turns_of_the_page();
+                end_unseen_runs(webview.app_handle());
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::end_requests_of(Some(webview.label()));
@@ -1347,6 +1354,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
                 .forget_page(&label);
             // No page returns under this label, so every coding agent it started ends.
             acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
+            end_unseen_runs(app_handle);
             if app_shell::closed_window::stays(app_handle) && label == MAIN_WINDOW_LABEL {
                 app_handle
                     .state::<app_shell::quit::QuitQuestion>()

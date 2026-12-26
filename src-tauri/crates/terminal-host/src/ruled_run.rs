@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 #[cfg(unix)]
 use agent_talk::program::RuledWords;
-use agent_talk::program::{Mode, ModelName, Settings, TalkProgram, Tools};
+use agent_talk::program::{Attaches, Mode, ModelName, Settings, TalkProgram, Tools};
 use agent_talk::{SessionName, TurnLimit};
 use serde_json::{Map, Value};
 use uuid::Uuid;
@@ -42,6 +42,7 @@ pub struct RuledRun {
     pub servers: Servers,
     pub settings: Settings,
     pub tools: Tools,
+    pub attaches: Attaches,
     pub mode: Mode,
     /// `None` for the one the person's settings name.
     pub model: Option<ModelName>,
@@ -66,6 +67,7 @@ impl RuledRun {
             settings: self.settings,
             tools: self.tools,
             limit: self.limit.max(self.limit_of_talk),
+            attaches: self.attaches,
             files: files_of(self),
         }
     }

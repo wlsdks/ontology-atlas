@@ -42,6 +42,20 @@ export const rules = [
     matches: [/^vitest\.config\.ts$/, /^vitest\.setup\.ts$/, /^scripts\/ci\/vitest-(?:isolation|page-environment)\.mjs$/],
   },
   {
+    order: 720,
+    command: 'pnpm test:panels-on-terminal',
+    reason: 'the page over the person’s own Claude Code, which is off until the protocol goes, changed',
+    matches: [
+      /^scripts\/(?:quality\/panels-on-terminal\.mjs|data\/protocol-only-tests\.json)$/,
+      /^tests\/helpers\/(?:claude-in-terminal-on|standin-talk)\.ts$/,
+      /^src\/shared\/config\/agent\/claude-in-terminal\.ts$/,
+      /^src\/shared\/lib\/agent-chat\/.+\.tsx?$/,
+      /^src\/features\/(?:acp-session|talk-box)\/.+\.tsx?$/,
+      /^src\/widgets\/acp-chat-panel\/.+\.tsx?$/,
+      /^src\/views\/(?:library|teach-ai)\/.+\.tsx?$/,
+    ],
+  },
+  {
     order: 970,
     command: 'pnpm typecheck',
     reason: 'TypeScript source or configuration changed',

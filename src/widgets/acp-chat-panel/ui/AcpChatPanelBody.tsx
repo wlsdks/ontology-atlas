@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
+import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, isPlainStartFailure, readAcpTrouble, runningAnswerOf, runningResponder, slashQuery, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
 import { ANSWER_FIRST, isAnswerFirst, MessagesUnderWay } from '@/features/talk-box';
 import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { usePressingLimit } from '@/entities/agent-usage';
@@ -72,10 +72,14 @@ import { useHeldRequest } from './chat-panel/composer/use-held-request';
 import { useOpeningRequest } from './chat-panel/composer/use-opening-request';
 import { usePermissionReview } from './chat-panel/permission/use-permission-review';
 import { panelNameOf } from '../model/panel-engine';
-import { NeedsTerminalNotice, TalkNotice } from './chat-panel/talk/TalkNotice';
+import { CommandsNotice, NeedsTerminalNotice, TalkNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
+import { StartFailedLine } from './chat-panel/folder-talk/StartFailedLine';
+import { useSeenStarting } from './chat-panel/folder-talk/use-seen-starting';
+import { TalkHead } from '@/shared/ui/agent-dock/talk-head';
+import { FirstWords } from '@/shared/ui/agent-dock/first-words';
 import { usePresentation } from './chat-panel/use-presentation';
 import { useRelationPreview } from './chat-panel/permission/use-relation-preview';
 import { useTranscriptModel } from './chat-panel/transcript-pane/use-transcript-model';
@@ -111,7 +115,7 @@ export interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   /** Its agent ended unasked, and a command that agent had started ended with it or, where that is not `known`, may have. */
   onWorkEnded?: (known: boolean) => void;
   /** Hears the agent program start and end, and why it stays once its screen was left at rest. */
-  onAgentUpChange?: (up: boolean, staysFor: StaysFor | null) => void;
+  onAgentUpChange?: (up: boolean, staysFor: StaysFor | null, isRejoining: boolean) => void;
   /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */
   onOpeningRequestStuck?: (nonce: number | null) => void;
   /** What the person typed while the agent starts, until it goes out or back to the composer; `takeBack` drops it. */
@@ -194,6 +198,8 @@ export function AcpChatPanelBody({
   onTurnToolActivityChange,
   onSessionTold,
   dockHost = null,
+  folderTalk = null,
+  isInAppTalk = false,
   onTerminalToolObservation,
   onMapIntent,
   onOntologyRelationPreviewChange,
@@ -234,6 +240,7 @@ export function AcpChatPanelBody({
     runtimeId,
     vaultRoot,
     sessionEnabled,
+    putAway,
     requestScopeKey,
     openingRequest,
     meaningTransitionContext,
@@ -319,9 +326,10 @@ export function AcpChatPanelBody({
   const status = resting ? 'ready' : sessionStatus;
   useTurnEnd({ status, events, stopping: turnStopping, onTurnEnded });
   const agentUp = isUp && sessionStatus !== 'starting';
+  const isRejoining = talk?.isRejoining ?? false;
   useEffect(() => {
-    onAgentUpChange?.(agentUp, staysFor);
-  }, [agentUp, onAgentUpChange, staysFor]);
+    onAgentUpChange?.(agentUp, staysFor, isRejoining);
+  }, [agentUp, isRejoining, onAgentUpChange, staysFor]);
 
   const [connectStopped, setConnectStopped] = useState(false);
   // Mirrored so the start effects see it without re-running, which would race New chat's own start.
@@ -460,6 +468,7 @@ export function AcpChatPanelBody({
     setNextStepsDismissed,
     onTypedRequestChange,
     onTypedRequestSettled,
+    isBoxElsewhere,
     handedRequests: isBoxElsewhere ? undefined : handedRequests,
     dropHandedRequests,
   });
@@ -588,7 +597,7 @@ export function AcpChatPanelBody({
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
   const toolPicker = answererPicker({
     value: toolPickerValue,
-    codingAgents: toolPickerOptions({ runtimes: runtimes.map(({ id, label }) => ({ id, label: panelNameOf(id, label) })), runtimeId, runtimeLabel, models: choices.models }),
+    codingAgents: toolPickerOptions({ runtimes: runtimes.map(({ id, label }) => ({ id, label: panelNameOf(id, label) })), runtimeId, runtimeLabel, models: choices.models, isModelHeld: talk !== null && busy }),
     direct: onChooseDirect ? directAnswerers : [],
     // A running turn keeps this dock; another tool keeps its own conversation, as before.
     blocked: { codingAgents: false, direct: busy },
@@ -658,7 +667,7 @@ export function AcpChatPanelBody({
     clockPhase, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
   });
 
-  const canType = status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting' || asksOwnSignIn || (talk !== null && status === 'error');
+  const canType = (folderTalk !== null && events.length === 0 && status === 'error') || status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting' || asksOwnSignIn || (talk !== null && status === 'error');
   const canSend = status === 'ready';
 
   const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, pending, status, limitMs: turnSilenceLimitMs });
@@ -858,6 +867,17 @@ export function AcpChatPanelBody({
   const isStageClear = !asksOwnSignIn && !connecting && !connectStopped && !folderBusy;
   const emptyStage = events.length === 0 && isStageClear;
   const isUnsaid = events.every((event) => event.kind === 'notice') && isStageClear;
+  const isUnbegun = folderTalk !== null && events.length === 0;
+  const isAsleep = isUnbegun && folderTalk.isAsleep && sessionStatus === 'idle';
+  /** Its first words stay through the start: only a download, or a request on its way, has more to say. */
+  const saysFirstWords = isUnbegun && !seatedRequestWaiting && !openingWaiting && waitingLead === null && download === null && !connectStopped && !folderBusy;
+  /** Tried once: a second failure has the full card, with its cause and the check. */
+  const isStartFailed = isUnbegun && error !== null && !failedAgain && (talk === null || isPlainStartFailure(error));
+  const isStartSaid = useSeenStarting(isUnbegun && connecting);
+  const footSays = !isUnbegun || download !== null || folderBusy ? null
+    : isStartFailed && draftPresent ? t('folderTalk.foot.unsent')
+      : isStartSaid ? t('folderTalk.foot.starting', { agent: runtimeLabel })
+        : isAsleep || connecting ? t('folderTalk.foot.asleep', { agent: runtimeLabel }) : null;
   const mappingOnStage = emptyStage && mapping.run === null;
   const folderWork = folderBusy?.work ? { ...folderBusy, work: folderBusy.work } : null;
   const openingLead = openingWaiting && openingRequest ? openingRequest.shown ?? splitAppRequest(openingRequest.text).lead : null;
@@ -866,7 +886,7 @@ export function AcpChatPanelBody({
     requestComposerFocus();
   } : undefined;
   const commandLeft = useCommandLeft(agentUp && !busy && pending === null && !turnStopping && !putAway && folderBusy === null, commandRuns);
-  const mappingRow = mapsTheRest && vaultRoot ? (
+  const mappingRow = mapsTheRest && vaultRoot && !isAsleep ? (
     <MapConversationMapping
       folder={vaultRoot}
       runtimeId={runtimeId}
@@ -892,14 +912,19 @@ export function AcpChatPanelBody({
         {t('openingScopeChanged')}
       </Surface>
 
-      <AgentConnectionIdentity
+      {isInAppTalk ? (
+        <TalkHead
+          label={t('connection.label')}
+          sentence={t('folderTalk.sentence', { agent: runtimeLabel })}
+          begun={events.length > 0 ? { name: dockHost?.name ?? null, agent: runtimeLabel, foldedAs: t('folderTalk.sent') } : null}
+        />
+      ) : <AgentConnectionIdentity
         kind="program"
         label={t('connection.label')}
         name={runtimeLabel}
-        badge={dockHost ? null : t('connection.badge')}
-        host={dockHost}
-        note={talk ? dockHost?.note ?? t('connection.noteTalk') : t('connection.note', { runtime: runtimeLabel })}
-      />
+        badge={t('connection.badge')}
+        note={talk ? t('connection.noteTalk') : t('connection.note', { runtime: runtimeLabel })}
+      />}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
       <ChatTranscriptPane
@@ -942,6 +967,18 @@ export function AcpChatPanelBody({
         ) : null}
         {isUnsaid && emptyNote ? (
           <div data-testid="acp-chat-empty" className="agent-panel-stage-swap mt-auto">{emptyNote}</div>
+        ) : saysFirstWords ? (
+          <>
+            <FirstWords
+              words={folderTalk.words}
+              onAsk={(question) => {
+                seat(question);
+                requestComposerFocus();
+                folderTalk.enter();
+              }}
+            />
+            {mappingOnStage && mappingRow ? <div data-testid="acp-chat-stage-next-step" className="mt-auto pt-2">{mappingRow}</div> : null}
+          </>
         ) : emptyStage ? (
           <EmptyState
             t={t}
@@ -996,7 +1033,7 @@ export function AcpChatPanelBody({
         {/* Under what the conversation already holds, for a stopped agent that comes back keeps its lines. */}
         {folderWork ? (
           <FolderHeldState t={t} busy={folderWork} openingLead={openingLead} heldLead={waitingLead} onTakeBack={takeBackHeld} />
-        ) : connecting ? (
+        ) : connecting && !saysFirstWords ? (
           <StartingState
             t={t}
             download={download}
@@ -1022,7 +1059,18 @@ export function AcpChatPanelBody({
       {talk && shownTerminal !== null ? <TalkTerminal t={t} terminal={shownTerminal} needs={talk.needs} isTurnedTo={isTurnedTo} onBack={() => { hideTerminal(); moveToComposer(); }} /> : null}
       </div>
 
-      {asksOwnSignIn ? (
+      {isStartFailed ? (
+        <StartFailedLine
+          t={t}
+          runtimeId={runtimeId}
+          runtimeLabel={runtimeLabel}
+          needsSignIn={asksOwnSignIn || (trouble?.kind === 'auth' && authRepair.tool === 'claude')}
+          onRetry={() => {
+            tryAgain();
+            requestComposerFocus();
+          }}
+        />
+      ) : asksOwnSignIn ? (
         <NeedsConnecting runtimeId={runtimeId} />
       ) : error ? (
         <ErrorCard
@@ -1119,7 +1167,10 @@ export function AcpChatPanelBody({
           draft={draft}
           setDraft={setDraft}
           composerFocused={composerFocused}
-          setComposerFocused={setComposerFocused}
+          setComposerFocused={(isFocused) => {
+            setComposerFocused(isFocused);
+            if (isFocused) folderTalk?.enter();
+          }}
           composerSubject={composerSubject}
           canType={canType}
           slash={{
@@ -1134,6 +1185,7 @@ export function AcpChatPanelBody({
           strayKey={strayKey}
         />
 
+        {talk !== null && shownTerminal === null && slashQuery(draft) !== null ? <CommandsNotice t={t} onOpenTerminal={talk.terminal === null ? null : showTerminal} /> : null}
         {awayNeeds ? <NeedsTerminalNotice t={t} needs={awayNeeds} onOpenTerminal={underWay.openTerminal} /> : null}
         {talkNotice ? <TalkNotice notice={talkNotice} onOpenTerminal={underWay.openTerminal} /> : null}
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}
@@ -1141,6 +1193,7 @@ export function AcpChatPanelBody({
         {commandLeft ? <CommandLeftLine t={t} commands={commands} onStop={() => void reopen(true)} /> : null}
         <ComposerFooter
           t={t}
+          says={footSays}
           runtimeId={runtimeId}
           runtimeLabel={runtimeLabel}
           contextLabel={contextLabel}

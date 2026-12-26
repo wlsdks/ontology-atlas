@@ -10,7 +10,7 @@ import { staleParts } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { isWholeReading, type RecheckReading } from '../../model/use-recheck';
 import type { ReviewQueue } from '../../model/use-review-queue';
-import { NOTICE_ROOM } from '../notice-room';
+import { FOOT_BELOW, NOTICE_ROOM } from '../notice-room';
 import { CheckGroupList } from './CheckGroupList';
 import { MapCheckFindings } from './MapCheckFindings';
 import { PressReceipts } from './PressReceipts';
@@ -55,7 +55,8 @@ export function RecheckSection({ reading, board, queue, onOpenFolder, onSeeMerge
     <h2 id={headingId} className="sr-only">{t('title')}</h2>
     <p role="status" data-testid="recheck-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('listReading')}</p>
   </section>;
-  return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className={cn('flex flex-1 flex-col gap-6 pt-6', NOTICE_ROOM)}>
+  const findings = mapCheck ? <MapCheckFindings mapCheck={mapCheck}>{checkGroups.map((group) => <CheckGroupList key={group.reason} group={group} />)}</MapCheckFindings> : null;
+  return <section aria-labelledby={headingId} aria-busy={busy} data-testid="recheck-section" data-recheck-total={busy ? undefined : remaining} className={cn('flex flex-1 flex-col gap-6 pt-6', NOTICE_ROOM, FOOT_BELOW)}>
     {allSettled ? <h2 id={headingId} className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [word-break:keep-all]">{isWholeReading(reading) ? t('allSettled') : t('progress', { done: settled })}</h2>
       : <h2 id={headingId} className="sr-only">{t('title')}</h2>}
     {onlyGone ? <p className="text-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{t('ledeGone', { count: remaining })}. {lookedIn}</p> : null}
@@ -79,7 +80,6 @@ export function RecheckSection({ reading, board, queue, onOpenFolder, onSeeMerge
       {unmeasured === 'unmeasured' ? <Link to="/$locale/topology/" className={OPEN_MAP}>{t('openMap')}</Link>
         : onOpenFolder ? <Button variant="outline" size="md" className="flex-none" onClick={onOpenFolder}>{t('openOther')}</Button> : null}
     </div> : null}
-    {queue.question ? <QuestionView queue={queue} board={board} /> : null}
-    {mapCheck ? <MapCheckFindings mapCheck={mapCheck}>{checkGroups.map((group) => <CheckGroupList key={group.reason} group={group} />)}</MapCheckFindings> : null}
+    {queue.question ? <QuestionView queue={queue} board={board}>{findings}</QuestionView> : findings}
   </section>;
 }

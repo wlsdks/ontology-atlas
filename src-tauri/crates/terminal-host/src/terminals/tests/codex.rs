@@ -182,6 +182,7 @@ fn a_run_that_codex_cannot_be_held_to_is_not_started() {
     for run in [
         of(&|run| run.settings = Settings::TheRulesAlone),
         of(&|run| run.tools = crate::Tools::None),
+        of(&|run| run.attaches = crate::Attaches::Nothing),
         of(&|run| run.limit = TurnLimit::ReadsOnly),
         of(&|run| run.limit_of_talk = TurnLimit::AsksEachWrite),
         of(&|run| run.instructions = Some("Be brief.".into())),

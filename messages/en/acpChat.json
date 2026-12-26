@@ -2,6 +2,31 @@
   "ariaLabel": "Conversation with {runtime}",
   "emptyHint": "The agent answers from the files in this folder.",
   "emptySeatedHint": "A message is in the box below. Edit it, or send it as it is.",
+  "folderTalk": {
+    "title": "Folder chat",
+    "sentence": "Runs on your {agent}. What you send and what it reads go to the provider it uses; Atlas''s transfer log does not cover them.",
+    "sent": "What is sent and kept",
+    "begin": "Moru reads this folder, answers and edits it",
+    "beginNew": "When you make the first map, you see it happen here.",
+    "ask": {
+      "review": "Pick what to look at first of the {count} to review",
+      "changed": "Sum up the {count, plural, one {# concept} other {# concepts}} changed in the last {days, plural, =1 {day} other {# days}}",
+      "oddest": "Where does this map look most wrong right now?",
+      "newFolder": "Tell me what is in this folder"
+    },
+    "foot": {
+      "asleep": "{agent} starts when you click here",
+      "nobody": "Click here to choose who answers",
+      "starting": "{agent} is starting. You can write now",
+      "unsent": "Not sent yet. What you wrote is still here"
+    },
+    "failed": {
+      "signIn": "Sign in to {agent} again",
+      "signInAction": "Sign in",
+      "start": "{agent} did not start",
+      "again": "Try again"
+    }
+  },
   "codeCopy": "Copy",
   "codeCopied": "Copied",
   "jumpToLatest": "Jump to latest",
@@ -225,7 +250,7 @@
     "ontologyWriteUnverifiedBody": "This request writes the proposed ontology files only after Allow once. Check the target before allowing."
   },
   "close": "Close conversation",
-  "composerPlaceholder": "Ask about this folder, or give it a task",
+  "composerPlaceholder": "Ask, or give it a task",
   "composerPlaceholderSubject": "Ask about {subject}, or give it a task",
   "startingSuggestions": "Good first requests",
   "composerHint": "Enter to send · ⇧Enter for a new line",
@@ -745,17 +770,21 @@
       "written": "Written, but it needs a look · {detail}. {reason}.",
       "mayNotHaveArrived": "Atlas does not know whether its answer reached Claude Code in time for this: {target}. Look at what became of it.",
       "notSeen": "Atlas could not read this call, so Claude Code asked instead: {target}. If it changed a file, undo may not cover that.",
-      "stepFailed": "Reason: {reason}"
+      "stepFailed": "Reason: {reason}",
+      "unseenEnded": "Atlas ended a chat that still ran in this folder while no screen showed it: {target}. What it had done stays."
     },
     "notBegun": {
       "no-program": "Claude Code was not found on this computer. Install it, then try again.",
       "wrapped": "Another program starts in place of Claude Code here, so Atlas did not hand it your message.",
-      "ended-at-once": "Claude Code ended as soon as it began. Try again, or start it once in a terminal."
+      "ended-at-once": "Claude Code ended as soon as it began. Try again, or start it once in a terminal.",
+      "not-heard": "Claude Code did not begin to answer. It may be waiting on a question of its own: start it once in a terminal in this folder, then try again."
     },
     "heldBack": {
       "reads-only": "This request lets the agent only read",
       "not-of-atlas": "Another server took the name of Atlas's",
-      "not-judged": "Atlas could not check it in time"
+      "not-judged": "Atlas could not check it in time",
+      "not-of-the-round": "This is not part of what the round may do",
+      "not-a-read": "The name of this tool does not say that it only reads"
     },
     "outsidePlace": "This file is outside what this screen works on.",
     "offer": {
@@ -770,6 +799,10 @@
         "for-everybody-here": "For everyone who works in this folder",
         "for-the-person-everywhere": "For you, in every folder"
       }
+    },
+    "commands": {
+      "open": "Claude Code shows its list of commands only in its terminal.",
+      "later": "Claude Code shows its list of commands only in its terminal, which opens with your next message."
     }
   }
 }

@@ -1,5 +1,5 @@
 import type { Acts } from '@/shared/lib/atlas-client/call';
-import type { EarlierLines, FixCommands, GivenAnswer, KeptDetail, ListedTalk, TalkChange, TalkConversation, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit } from '@/shared/contract/task-asks';
+import type { EarlierLines, FixCommands, GivenAnswer, KeptDetail, LeftRunning, ListedTalk, TalkChange, TalkConversation, TalkPanel, TalkRun, TalkSent, TalksOf, TalkView, TurnLimit } from '@/shared/contract/task-asks';
 
 /** What a panel opens a conversation with. */
 export interface TalkOpening {
@@ -15,6 +15,8 @@ export interface TalkOpening {
   servers: readonly unknown[];
   /** `the-persons`: what the person's own settings of Claude Code say. */
   mode: 'the-persons' | 'plan';
+  /** For this conversation alone. `null`: what the person's own settings say, or what it ran with before. */
+  model: string | null;
   run: TalkRun;
   /** What `message` lets Claude Code do. */
   limit: TurnLimit;
@@ -63,6 +65,8 @@ export interface TalkWire {
   hold: (terminal: string, limitOfTalk: TurnLimit, keepsAsking: boolean) => Promise<boolean>;
   answer: (ask: string, answer: GivenAnswer) => Promise<AnswerBecame>;
   step: (terminal: string, step: string) => Promise<KeptDetail | 'unread'>;
+  /** Which commands of its agent run on after its turn, and end with the terminal. */
+  leftRunning: (terminal: string) => Promise<LeftRunning>;
   end: (terminal: string) => Promise<void>;
   /** Those of the folder's panels, also of before Atlas was closed. It starts nothing. */
   list: (of: TalksOf) => Promise<TalksHere>;

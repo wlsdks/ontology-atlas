@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { giveBack, type MessageBox } from '@/shared/lib/agent-chat/message-box';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import type { UnsentWords } from '../../../model/stray-words';
 import type { HeldRequest, SessionState } from '../chat-panel-props';
 import { heldRequestStillMeant } from './outgoing-request';
 
 const NONE_IN_BOX: readonly HeldRequest[] = [];
+const NONE_BACK: readonly HeldRequest[] = [];
 
 /**
  * A request pressed while the agent starts is kept and goes out once, when it is ready. If it stops
@@ -27,6 +29,7 @@ export function useHeldRequest({
   setNextStepsDismissed,
   onTypedRequestChange,
   onTypedRequestSettled,
+  isBoxElsewhere = false,
   handedRequests,
   dropHandedRequests,
 }: {
@@ -39,6 +42,8 @@ export function useHeldRequest({
   setNextStepsDismissed: (dismissed: boolean) => void;
   onTypedRequestChange?: (held: HeldRequest | null, takeBack?: () => void) => void;
   onTypedRequestSettled?: () => void;
+  /** Another chat of the dock has the box, which takes words back once this one has it again. */
+  isBoxElsewhere?: boolean;
   handedRequests?: readonly UnsentWords[];
   dropHandedRequests?: (inBox: readonly HeldRequest[]) => void;
 }) {
@@ -48,6 +53,8 @@ export function useHeldRequest({
   const [goingRequest, setGoing] = useState<HeldRequest | null>(null);
   /** What was sent last did not go, and stands in the box again. */
   const [isBackInBox, setIsBackInBox] = useState(false);
+  const [back, setBack] = useState(NONE_BACK);
+  const boxIsElsewhere = useLatestRef(isBoxElsewhere);
   const goingRef = useRef<HeldRequest | null>(null);
   const setGoingRequest = useCallback((next: HeldRequest | null) => {
     goingRef.current = next;
@@ -59,6 +66,10 @@ export function useHeldRequest({
   if (heldRequest && !heldRequestStillMeant(heldRequest, { runtimeId, vaultRoot, connectStopped, status })) {
     setHeldRequest(null);
     if (!kept) returnHeldToComposer(heldRequest);
+  }
+  if (back.length > 0 && !isBoxElsewhere) {
+    setBack(NONE_BACK);
+    back.forEach(returnHeldToComposer);
   }
   useEffect(() => {
     onTypedRequestChange?.(heldRequest ?? goingRequest, () => {
@@ -92,7 +103,8 @@ export function useHeldRequest({
     }, (to) => {
       if (to !== 'box') return setHeldRequest(going);
       setIsBackInBox(true);
-      returnHeldToComposer(going);
+      if (boxIsElsewhere.current) setBack((before) => [...before, going]);
+      else returnHeldToComposer(going);
     });
     if (isHeld) setHeldRequest(null);
     if (isTaken) return;
@@ -103,7 +115,7 @@ export function useHeldRequest({
       setGoingRequest(null);
       setHeldRequest(going);
     });
-  }, [onTypedRequestSettled, returnHeldToComposer, runtimeId, sendAsPerson, setGoingRequest, setNextStepsDismissed, vaultRoot]);
+  }, [boxIsElsewhere, onTypedRequestSettled, returnHeldToComposer, runtimeId, sendAsPerson, setGoingRequest, setNextStepsDismissed, vaultRoot]);
   const sendHeldRequest = useCallback((held: HeldRequest) => {
     if (!goingRequest) sendRequest(held, true);
   }, [goingRequest, sendRequest]);

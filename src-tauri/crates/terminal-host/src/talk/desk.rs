@@ -166,7 +166,7 @@ impl HookDesk {
             terminal: of.terminal,
             runner: Runner::new(run, of.first_message),
             talk,
-            looks_at: None,
+            looks_at: Some(Instant::now()),
             door: Arc::clone(&hook_door.door),
             coming: Vec::new(),
             held: Vec::new(),

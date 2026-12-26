@@ -26,6 +26,13 @@ pub enum Tools {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Attaches {
+    /// Each file that an `@path` in the message names, before any call is judged.
+    WhatIsNamed,
+    Nothing,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     /// The one the person's settings name, or the conversation was in.
     ThePersons,
@@ -62,6 +69,7 @@ pub struct RuledWords<'a> {
     pub tools: Tools,
     /// What it is held to beside its rules.
     pub limit: TurnLimit,
+    pub attaches: Attaches,
     pub files: FilesOfRun,
 }
 

@@ -49,6 +49,10 @@ export const pageTalkWire: TalkWire = {
     const reply = await call('task_talk_step', { of: talkOf(terminal), step });
     return reply.kind === 'ok' ? reply.value : 'unread';
   },
+  leftRunning: async (terminal) => {
+    const reply = await call('talk_left_running', { terminal });
+    return reply.kind === 'ok' ? reply.value : { kind: 'not-known' };
+  },
   end: endTerminal,
   list: async (of) => {
     const reply = await call('panel_talks', of);
