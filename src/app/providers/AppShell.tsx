@@ -118,6 +118,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** The map's own address, and the app's first one, which opens it. */
+const IS_MAP = /^\/(topology\/?)?$/;
+
 function ShellColumn({ children }: { children: ReactNode }) {
   const navigate = useNavigate({ from: '/$locale' });
   const pathname = stripLocalePrefix(useCommittedAddress().pathname);
@@ -158,6 +161,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
       overlay={<MapNavigationOverlay />}
       busy={busy}
       placeKey={`${folderScope}:pane:${pathname}:${shownSlug ?? ''}`}
+      isMap={IS_MAP.test(pathname)}
       footer={
         /* Owned by the shell so every screen surfaces an update and a long run. */
         <>

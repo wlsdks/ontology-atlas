@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { cn } from '@/shared/lib/cn';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { settleRouteCrossfade } from "@/shared/lib/navigation/route-crossfade";
@@ -22,6 +23,7 @@ export function ShellFrame({
   footer,
   busy = false,
   placeKey = null,
+  isMap = false,
   children,
 }: {
   rail?: ReactNode;
@@ -33,6 +35,8 @@ export function ShellFrame({
   busy?: boolean;
   /** Names the screen in the pane, so a person who comes back to it finds it where they left it. */
   placeKey?: string | null;
+  /** The map keeps the whole width under what stands beside it, and places its own cards by the window. */
+  isMap?: boolean;
   children: ReactNode;
 }) {
   const slotScroll = useKeptScroll(placeKey);
@@ -57,7 +61,8 @@ export function ShellFrame({
             is a stacking context only while a crossfade runs. The rail is outside it and keeps
             taking presses.
           */}
-          <div data-app-shell-pane-frame="" className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {/* What stands beside the pane takes its room from the page (`PAGE_RIGHT_ROOM_VAR`), and the page asks its own width. */}
+          <div data-app-shell-pane-frame="" className={cn("flex min-h-0 min-w-0 flex-1 flex-col", !isMap && "mr-[var(--app-page-right-room,0px)]")}>
             <div
               ref={slotScroll}
               data-testid="app-shell-body-slot"
@@ -65,7 +70,7 @@ export function ShellFrame({
               inert={busy}
               aria-busy={busy}
               aria-hidden={busy ? true : undefined}
-              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0"
+              className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0", !isMap && "@container/page")}
             >
               {children}
             </div>
