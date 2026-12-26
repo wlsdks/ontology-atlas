@@ -16,6 +16,8 @@ impl AnswersTurn for Desk {
         }
     }
 
+    fn turn_begins(&self, _turn: &Turn) {}
+
     fn turn_over(&self, _turn: &Turn) {}
 
     fn refused_another(&self, _of: Option<&ConversationKey>) {}
