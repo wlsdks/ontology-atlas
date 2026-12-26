@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import koMessages from '../../../messages/ko.json' with { type: 'json' };
 import { fakeOperations } from '../fake-operations';
-import { waitForAnimationsDone, waitFrames } from '../settle';
+import { waitForAnimationsDone, waitForBoxStill, waitFrames } from '../settle';
 import { agentTurnFolder, mcp, openAgentTurnMap, type AgentTurnMap } from './agent-turn-on-map';
 
 const words = koMessages.acpChat.permission;
@@ -158,7 +158,10 @@ test('put on one of the map\'s own controls he goes to his corner, and the panel
   const corner = await box(page);
   await drop(page);
   expect(await box(page)).not.toEqual(corner);
-  const line = (await page.getByTestId('map-camera-line').getByRole('button').first().boundingBox())!;
+  const cameraButton = page.getByTestId('map-camera-line').getByRole('button').first();
+  // The row slides to its place as the panel leaves; dropped where it was, he would stand on nothing.
+  await waitForBoxStill(cameraButton);
+  const line = (await cameraButton.boundingBox())!;
   await drop(page, { x: line.x + line.width / 2, y: line.y + line.height / 2 });
   await expect.poll(() => box(page)).toEqual(corner);
   await him(page).click();

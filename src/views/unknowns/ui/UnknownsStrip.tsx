@@ -112,7 +112,7 @@ export function UnknownsStrip({ counts, figure, onPickFigure, unread, check, set
   const note = checkable ? check.blockedReason ?? t('transfer') : null;
   return (
     <div className="@container/strip relative z-20 flex-none">
-      <div data-testid="unknowns-strip" className="flex min-h-9 min-w-0 items-center gap-4 border-b border-[color:var(--color-border-soft)] pb-3 @max-fold/page:flex-wrap @max-fold/page:gap-y-2">
+      <div data-testid="unknowns-strip" className="flex min-h-9 min-w-0 items-center gap-4 border-b border-[color:var(--color-border-soft)] pb-3 @max-[48.75rem]/page:flex-wrap @max-[48.75rem]/page:gap-y-2">
         {counts.unread > 0 ? (
           <UnreadMenu {...unread} count={counts.unread} current={figure === 'unread'} copy={copy} />
         ) : (
@@ -132,7 +132,7 @@ export function UnknownsStrip({ counts, figure, onPickFigure, unread, check, set
           </Button>
         )}
         <Check state={check} unread={counts.unread} />
-        <div className="ml-auto flex flex-none items-center gap-1 @max-fold/page:-ml-2.5 @max-fold/page:w-full">
+        <div className="ml-auto flex flex-none items-center gap-1 @max-[48.75rem]/page:-ml-2.5 @max-[48.75rem]/page:w-full">
           {PERSON_FIGURES.map((each) => (
             <Button
               key={each}
