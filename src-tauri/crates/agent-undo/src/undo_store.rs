@@ -581,7 +581,7 @@ impl UndoStore {
             let mut by_others = found.others;
             by_others.append(&mut settled.others);
             let count = found.agents.len() + settled.agents.len();
-            let mut last_group = record.as_ref().and_then(|record| record.last_group());
+            let mut last_group = record.as_ref().and_then(ConversationRecord::last_group);
             if count > 0 || !by_others.is_empty() || !rescanned.unseen.is_subset(&earlier) {
                 let mut record =
                     record.unwrap_or_else(|| ConversationRecord::new(&open.conversation_id));

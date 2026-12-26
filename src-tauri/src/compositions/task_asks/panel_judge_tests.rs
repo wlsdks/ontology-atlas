@@ -350,10 +350,10 @@ fn a_talk_that_asks_for_each_write_asks_alike_from_the_start_and_from_the_middle
         ]
         .map(|call| talk.judged(call))
     };
-    let held = [Some("ask"), Some("ask"), Some("ask"), Some("allow")];
+    let but_the_read = [Some("ask"), Some("ask"), Some("ask"), Some("allow")];
     let rules = |talk: &Talk| talk.desk.seen(0)["settings"]["permissions"]["ask"].clone();
     for talk in [&from_the_start, &from_the_middle] {
-        assert_eq!(asks(talk), held);
+        assert_eq!(asks(talk), but_the_read);
         assert!(!rules(talk).as_array().unwrap().contains(&json!("Write")));
         hold(talk, "follows");
         assert_eq!(asks(talk), [None, None, Some("allow"), Some("allow")]);
