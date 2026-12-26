@@ -401,7 +401,7 @@ ICU `other` forms):
 | `empty.*` / `windows.body` | body | Nothing from Claude Code for this repository yet / Atlas looked in {paths} and found no memory notes and no sessions from the last 30 days. Claude Code writes both there as you work here. / Improve checks on macOS only, because it reads this Mac's load to stay out of your way. |
 | `error.changedSince` / `error.noteEdited` / `agent.failed` | proposal, kept row | {file} changed after the check, so Atlas did not change it. The next check proposes from its current lines. / You edited {note} after Atlas wrote it, so Atlas left it in place and removed only its index line. / {agent} did not finish: {reason}. Other proposals are not affected. |
 | `storedHere.harnessLabel` / `harnessSwitch` / `harnessSize` / `harnessRetention` / `harnessRetention30` … `Off` / `harnessOffCaption` | Settings | Harness history / Check connected repositories in the background / {size} for {count} repositories / Keep numbers for / 30 days · 120 days · 1 year · Off / Off keeps no number once Claude Code deletes its session file. |
-| `storedHere.harnessCaption` | Settings | Numbers from Claude Code's sessions and memory for each connected repository: counts, sizes, times, short session ids, and tool and hook names, never what you or the agent wrote. Harness uses them to propose changes and to show under Improve what your kept changes did. They stay in the app's data folder, where anyone who can read your user account's files can read them. Delete removes the history; proposals still come from the session files Claude Code keeps. |
+| `storedHere.harnessCaption` | Settings | Numbers from Claude Code's sessions and memory for each connected repository: counts, sizes, times, short session ids, and tool and hook names. When you keep or undo a change, Harness also saves MEMORY.md as it was, text included, for at least 90 days. Harness uses the numbers to propose changes and to show in the Improve tab what your kept changes did. All of it stays in the app's data folder, where anyone who can read your user account's files can read it. Delete removes the history and those copies; proposals still come from the session files Claude Code keeps. |
 | `storedHere.harnessDeleted` / `harnessFailed` / `claudeRetention` / `claudeRetentionDefault` | Settings | Deleted Harness history. Proposals still come from the session files Claude Code keeps. / Could not delete Harness history. Try again. / Claude Code deletes its session files after {days} days. That is your Claude Code setting; Atlas does not change it. / Claude Code deletes its session files after 30 days, its default. Atlas does not change it. |
 | `rules.<kind>.name` / `.description` / `.body` | written on Keep | as in the catalogue: newSession, readParts, reuseOutput, briefSubagents, backgroundCalls |
 
@@ -540,6 +540,9 @@ None. Decided on the owner's words: on once a repository is connected, after a s
 (reverse: default Off).
 
 ## Revisions
+
+- 2026-12-26: the Settings caption said that nothing written is kept, though a Keep and an Undo save `MEMORY.md` as it
+  was (section 3's versions); it says so now, and that Delete takes those copies too.
 
 - 2026-11-27: first draft; slices restructured and an independent review applied the same day
   (commit `d55ec2e7bd`).
