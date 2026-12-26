@@ -224,12 +224,17 @@ fn talks_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> compositions::task_
 #[cfg(target_os = "macos")]
 fn asks_of_tasks(app: &tauri::AppHandle) -> app_shell::asks_of_tasks::AsksOfTasks {
     use app_shell::asks_of_tasks::{Answer, AsksOfTasks, Became, Request, Task, Words};
+    use atlas_contract::Operation;
+    use compositions::task_asks::from_menu_bar::answers_alone;
+    use compositions::task_asks::operations::TaskAskAnswer;
     use transports::panel;
 
     let door = app.state::<act_door::Door>().inner().clone();
-    let transport = Arc::new(panel::PanelTransport::of_the_app(door, |acts| {
-        compositions::task_asks::operations::answers_alone(acts, &talks_of(app));
-    }));
+    let transport = Arc::new(panel::PanelTransport::of_the_app(
+        door,
+        TaskAskAnswer::NAME,
+        |acts| answers_alone(acts, &talks_of(app)),
+    ));
     AsksOfTasks {
         follow: |app| {
             let work = app.state::<started_work::StartedWork>().inner().clone();

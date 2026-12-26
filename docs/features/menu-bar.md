@@ -84,7 +84,7 @@ and **Deny**.
 - **Nothing is kept.** The words of a request leave the panel as it closes. None of them goes to a log, a notice or the
   menu bar itself.
 
-[The decision](../records/decisions/2026-12-27-answers-from-the-menu-bar-panel-d5e8f8de-e080-45b8-be3b-473c9bf7eaa2.md)
+[The decision](../records/decisions/2026-12-27-answers-from-the-menu-bar-panel-cd4321b8-a007-46d3-9e87-3ffaceeae565.md)
 holds the reasons.
 
 ## What it reads

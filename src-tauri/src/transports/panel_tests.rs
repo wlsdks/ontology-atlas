@@ -7,8 +7,10 @@ use confined_files::fault_points::{Fault, FaultRun};
 use serde_json::json;
 
 use super::{Answer, Became, PanelTransport};
-use crate::compositions::task_asks::operations::{TalkSend, answers_alone};
+use crate::compositions::task_asks::from_menu_bar::answers_alone;
+use crate::compositions::task_asks::operations::{TalkSend, TaskAskAnswer};
 use crate::compositions::task_asks::tests::{Desk, until};
+use atlas_contract::Operation;
 
 /// A process has one, so the tests share it.
 static MINT: LazyLock<Arc<PanelMint>> =
@@ -16,7 +18,7 @@ static MINT: LazyLock<Arc<PanelMint>> =
 
 fn panel_of(desk: &Desk) -> PanelTransport {
     let door = Door::with_log_in(desk.log(), Turns::shared_with_nobody());
-    PanelTransport::new(Arc::clone(&MINT), door, |acts| {
+    PanelTransport::new(Arc::clone(&MINT), door, TaskAskAnswer::NAME, |acts| {
         answers_alone(acts, &desk.reads);
     })
 }
@@ -89,7 +91,7 @@ fn it_answers_nothing_but_a_plain_command() {
     let desk = Desk::asking(&[
         ("ExitPlanMode", json!({ "plan": "1. all" })),
         ("Write", json!({ "file_path": "/etc/x", "content": "x" })),
-        ("WebFetch", json!({ "url": "https://example.com" })),
+        ("WebSearch", json!({ "query": "x" })),
         ("Bash", json!({ "command": "ls", "runAs": "root" })),
     ]);
     let panel = panel_of(&desk);
@@ -111,7 +113,7 @@ fn it_answers_nothing_but_a_plain_command() {
 fn it_takes_no_other_act() {
     let desk = Desk::asking(&[command("one")]);
     let door = Door::with_log_in(desk.log(), Turns::shared_with_nobody());
-    PanelTransport::new(Arc::clone(&MINT), door, |acts| {
+    PanelTransport::new(Arc::clone(&MINT), door, TaskAskAnswer::NAME, |acts| {
         answers_alone(acts, &desk.reads);
         acts.act::<TalkSend>(desk.reads.clone());
     });

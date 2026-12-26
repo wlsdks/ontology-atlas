@@ -1,16 +1,23 @@
-use act_door::{Became, Cleared, EffectOf, LineFollows, OfferOf, Performs, Record};
+use act_door::{
+    Became, CatalogueBuilder, Cleared, EffectOf, LineFollows, OfferOf, Performs, Record,
+};
 use atlas_contract::{Budget, Halt};
 
-use super::task_ask_answer::{
+use super::operations::{
     GivenAnswer, TaskAskAnswer, TaskAskAnswerFailure, TaskAskAnswerInput, TaskAskAnswerSeen,
     TaskAskAnswerTarget,
 };
-use crate::compositions::task_asks::reads::Reads;
-use crate::compositions::task_asks::talks::Whose;
+use super::reads::Reads;
+use super::talks::Whose;
 
 /// The same act, held to what the menu bar panel can show whole, whatever the panel comes to draw:
 /// one leave or a refusal, to a plain command of a task.
-pub(crate) struct FromMenuBar(pub(crate) Reads);
+struct FromMenuBar(Reads);
+
+/// Adds the answer to a request and nothing else.
+pub(crate) fn answers_alone(catalogue: &mut CatalogueBuilder, reads: &Reads) {
+    catalogue.act::<TaskAskAnswer>(FromMenuBar(reads.clone()));
+}
 
 impl FromMenuBar {
     fn may_answer(&self, input: &TaskAskAnswerInput) -> Result<(), TaskAskAnswerFailure> {
@@ -68,7 +75,7 @@ mod tests {
     use act_door::{CatalogueBuilder, Door, Turns};
     use serde_json::{Value, json};
 
-    use crate::compositions::task_asks::operations::answers_alone;
+    use super::answers_alone;
     use crate::compositions::task_asks::tests::offer;
     use crate::compositions::task_asks::tests::panel::PanelDesk;
 

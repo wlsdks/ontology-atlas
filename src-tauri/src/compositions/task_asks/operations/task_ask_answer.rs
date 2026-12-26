@@ -20,9 +20,9 @@ pub(crate) struct TaskAskAnswer;
 #[wire(input)]
 pub(crate) struct TaskAskAnswerInput {
     /// As the list of requests has it.
-    pub(super) ask: Text<LONGEST_ID>,
+    pub(in crate::compositions::task_asks) ask: Text<LONGEST_ID>,
     /// The person's own: no rule and no setting answers here.
-    pub(super) answer: GivenAnswer,
+    pub(in crate::compositions::task_asks) answer: GivenAnswer,
 }
 
 #[wire(input)]
@@ -147,7 +147,7 @@ impl Reads {
     }
 
     /// Without its line on the disk a leave has no proof to go with, so only a refusal can go.
-    pub(super) fn refuse_only(
+    pub(in crate::compositions::task_asks) fn refuse_only(
         &self,
         cleared: &Cleared<'_, TaskAskAnswerTarget, TaskAskAnswerSeen, LineFollows>,
     ) -> Became<(), TaskAskAnswerFailure> {
