@@ -470,7 +470,9 @@ fn a_talk_that_planned_goes_on_in_the_person_s_own_mode_where_they_left_planning
         desk.opens(&next).unwrap()["terminal"].clone()
     };
     desk.reports(0, &[in_mode("plan")]);
-    desk.waits("plan", &terminal, |view| view.runs_with.mode.as_deref() == Some("plan"));
+    desk.waits("plan", &terminal, |view| {
+        view.runs_with.mode.as_deref() == Some("plan")
+    });
     let own = desk.vault().with_file_name("home").join(".claude/own-mode");
     fs::write(own, "auto").unwrap();
     desk.starts_again();
@@ -479,7 +481,9 @@ fn a_talk_that_planned_goes_on_in_the_person_s_own_mode_where_they_left_planning
 
     // Left by the card or in the terminal: Claude Code knows, so nothing is named.
     desk.reports(1, &[in_mode("default")]);
-    desk.waits("left", &terminal, |view| view.runs_with.mode.as_deref() == Some("default"));
+    desk.waits("left", &terminal, |view| {
+        view.runs_with.mode.as_deref() == Some("default")
+    });
     goes_on(&desk);
     assert_eq!(after(&desk.seen(2), "--permission-mode"), None);
 }
