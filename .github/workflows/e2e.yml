@@ -280,7 +280,7 @@ jobs:
     needs: [changes, build, site-data]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    # budget: 960s (measured 563 to 785 s, run 51877677126, 2026-12-26; the cold path adds the
+    # budget: 960s (measured 467 to 554 s, run 51891972654, 2026-12-26; the cold path adds the
     # bounded browser install, whose 12-minute worst case ci-bounded-network.contract.test.ts owns).
     # A run dispatched with `measure` adds about 11 minutes to each shard, predicted from the 8 it
     # added to each of four.

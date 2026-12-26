@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: process
 date: 2026-12-26
-result: "browser jobs start within 2 s on Linux; on macOS 37% of them never got a machine"
+result: "browser jobs start within 2 s on Linux, where 37% never got a Mac; the slowest ends in 554 s, not 822 s"
 ---
 
 # The browser check never waits for a Mac
@@ -25,21 +25,32 @@ The tests drive Chromium with a stand-in for the app, so none needs a Mac. They 
 - Pages guess the computer from the browser, and tests took the guess for a Mac.
 - Chromium on Linux rounds letter widths, so lines wrapped elsewhere. `playwright.config.ts` turns that off.
 
+Then we made it faster there. Each machine runs four tests at once, not two, and the files are divided by
+the times of such a run. A full machine showed what a fast one hides. The question about quitting lost the
+keyboard to a screen that was still arriving, a fault of the app. Four tests did not wait for the screen.
+
 ## What it saved
 
 | | macOS, three machines | Linux, four machines |
 |---|---|---|
-| Jobs that never got a machine | 86 of 234 | 0 of 15 |
+| Jobs that never got a machine | 86 of 234 | 0 |
 | Wait for a machine | up to 710 s when it got one | 1 to 2 s |
-| Slowest machine | 822 s | 785 s |
+| Slowest machine, two tests at once | 822 s | 785 s |
+| Slowest machine, four at once | not tried | 554 s |
 
-macOS: run 48949183428 and the jobs since 2026-12-22. Linux: three runs on 2026-12-26, the time from
-run 51877677126, in which three tests still failed and were tried three times.
+macOS: run 48949183428 and the jobs since 2026-12-22. Linux, 2026-12-26: run 51877677126 with two at once,
+in which three tests failed and were tried three times, and run 51891972654 with four, in which 1,213 passed
+and none needed a second try.
 
 ## What we compared it with
 
 Running every test on our own Mac takes 12.5 minutes and works, but holds the Mac and depends on a
 person. Fewer macOS machines would wait less often, not never.
+
+On one machine, 58 tests, run 51888680846: four at once took 11 to 18% less time than two. Shared memory
+(`/dev/shm`), no graphics process, one drawing thread and drawing inside the browser process took as long as
+without them: about half of the processor time is the page's own, under a tenth is drawing. ARM machines were
+no faster (runs 51884541357 and 51884587914).
 
 ## What it can miss, and when to go back
 

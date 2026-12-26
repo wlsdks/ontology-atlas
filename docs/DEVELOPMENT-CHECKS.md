@@ -539,7 +539,7 @@ shows each lane's last time and the range of its recent passes from it.
 | Checks · Planned checks i/n | 480 s | not yet measured; the lanes ran apart until 2026-12-24 (gates 143 s, MCP 83 s, one third of the tests 183 s, each after 27-66 s of start-up) | the gates, the MCP boundary, every contract, the tests a change reaches, the measurements |
 | Checks · Required checks | 10 s | 3 s | the one context `main` requires: the plan and every machine it asked for `success` |
 | Browser surfaces | 180 s | 50 s (run 51877677126, 2026-12-26) | static-export-only behaviour, the unattended gateway; every whole run, so before a stable release |
-| Browser suite (x4) | 960 s | 563 to 785 s per shard, 15 min end to end (run 51877677126, 2026-12-26) | rendered journeys; dispatched before a stable release and by hand, never before merge |
+| Browser suite (x4) | 960 s | 467 to 554 s per shard, 11.5 min end to end (run 51891972654, 2026-12-26) | rendered journeys; dispatched before a stable release and by hand, never before merge |
 | **Native Rust, wall clock** | — | 15-19 min before 2026-11-29 (macOS cut at its 15-minute limit; Windows 961-1,326 s in the train runs of 2026-11-29) | — |
 | Native · portable Rust crates on Linux | 360 s | measured 2026-12-18 and 19: 85 to 144 s in four runs | the crates whose answer is the same on every OS |
 | Native · check Rust formatting | 60 s | estimated; rustfmt took 5 s inside the macOS lint job after an 11 s checkout and a 10 s toolchain install | rustfmt, beside the Rust jobs |
