@@ -48,6 +48,11 @@ impl Progress {
         self.moved.notify_all();
     }
 
+    pub(crate) fn has_gone_out(&self, act: u64) -> bool {
+        self.state().sent == Some(act)
+    }
+
+    /// Atlas has the answer of the act: until then a stop still names it.
     pub(crate) fn ends(&self) {
         self.state().at_work = None;
         self.moved.notify_all();

@@ -66,6 +66,7 @@ pub(crate) fn picked(app: &InstalledApp) -> AppPicked {
     AppPicked {
         app: app.copy.clone(),
         name: app.name.clone(),
+        requirement: String::new(),
         at_ms: 0,
     }
 }
@@ -75,7 +76,13 @@ pub(crate) fn picked(app: &InstalledApp) -> AppPicked {
 pub(crate) struct PlantedMac {
     pub(crate) apps: Arc<Mutex<Vec<InstalledApp>>>,
     pub(crate) opened: Arc<Mutex<Vec<PathBuf>>>,
+    /// What happens as an app is opened; it did not start when this says `false`.
+    #[cfg(test)]
+    pub(crate) opens: Arc<std::sync::OnceLock<Opens>>,
 }
+
+#[cfg(test)]
+type Opens = Box<dyn Fn() -> bool + Send + Sync>;
 
 impl PlantedMac {
     pub(crate) fn with(apps: &[InstalledApp]) -> Self {
@@ -96,6 +103,10 @@ impl Computer for PlantedMac {
 
     fn open_behind(&self, app: &Path) -> bool {
         locked(&self.opened).push(app.to_path_buf());
+        #[cfg(test)]
+        if let Some(opens) = self.opens.get() {
+            return opens();
+        }
         true
     }
 }
@@ -300,7 +311,7 @@ pub(crate) fn desk_over(
         computer: Box::new(mac),
         item: Box::new(item),
         hand: Box::new(hand),
-        trouble: None,
+        is_answered: true,
         records: Some(records.to_path_buf()),
         later: None,
         hold,

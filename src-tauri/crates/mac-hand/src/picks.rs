@@ -97,6 +97,7 @@ mod tests {
         AppPicked {
             app: installed(id, name).copy,
             name: name.into(),
+            requirement: String::new(),
             at_ms: 0,
         }
     }

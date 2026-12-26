@@ -41,14 +41,17 @@ pub struct Turn {
 pub enum Reach {
     Look,
     Act,
+    /// Each call goes only by an allow of its own, given at the door (`OpenDoor::allow_once`). Whoever
+    /// stands behind the door hears of a call that had one.
+    ActOnceAllowed,
 }
 
 impl From<TurnLimit> for Reach {
-    /// Under `AsksEachWrite` the card before each call stays the judge's.
     fn from(limit: TurnLimit) -> Self {
         match limit {
             TurnLimit::ReadsOnly => Self::Look,
-            TurnLimit::Follows | TurnLimit::AsksEachWrite => Self::Act,
+            TurnLimit::Follows => Self::Act,
+            TurnLimit::AsksEachWrite => Self::ActOnceAllowed,
         }
     }
 }
@@ -58,9 +61,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_turn_that_only_reads_may_only_look() {
+    fn how_far_a_turn_goes_is_what_it_is_held_to() {
         assert_eq!(Reach::from(TurnLimit::ReadsOnly), Reach::Look);
         assert_eq!(Reach::from(TurnLimit::Follows), Reach::Act);
-        assert_eq!(Reach::from(TurnLimit::AsksEachWrite), Reach::Act);
+        assert_eq!(Reach::from(TurnLimit::AsksEachWrite), Reach::ActOnceAllowed);
     }
 }

@@ -47,14 +47,12 @@ pub struct Ask {
 #[serde(tag = "ask", rename_all = "snake_case")]
 pub enum AskOf {
     /// For one app; without one it asks macOS to put the helper in its list.
-    Permission {
-        app: Option<AppCopy>,
-    },
-    Look {
-        app: AppCopy,
-    },
+    Permission { app: Option<AppCopy> },
+    /// `requirement` is that of the pick: the app that runs has to meet it.
+    Look { app: AppCopy, requirement: String },
     Act {
         app: AppCopy,
+        requirement: String,
         act: HandAct,
         while_in_front: bool,
     },
@@ -108,6 +106,8 @@ pub enum Why {
     Never,
     PermissionOff,
     NotRunning,
+    /// What runs at the path of the picked app is signed otherwise.
+    NotThePicked,
     InFront,
     Secret,
     Gone,
@@ -134,8 +134,8 @@ mod tests {
         for line in [
             r#"{"id":1,"ask":"permission","app":{"id":"com.apple.reminders","path":"/System/Applications/Reminders.app"}}"#,
             r#"{"id":1,"ask":"permission","app":null}"#,
-            r#"{"id":2,"ask":"look","app":{"id":"com.apple.reminders","path":"/x"}}"#,
-            r#"{"id":3,"ask":"act","app":{"id":"com.apple.reminders","path":"/x"},"act":{"act":"press","part":{"name":"등록","id":12}},"while_in_front":false}"#,
+            r#"{"id":2,"ask":"look","app":{"id":"com.apple.reminders","path":"/x"},"requirement":"anchor apple"}"#,
+            r#"{"id":3,"ask":"act","app":{"id":"com.apple.reminders","path":"/x"},"requirement":"","act":{"act":"press","part":{"name":"등록","id":12}},"while_in_front":false}"#,
             r#"{"id":4,"ask":"stop"}"#,
         ] {
             reads_back::<Ask>(line);
@@ -153,6 +153,7 @@ mod tests {
             r#"{"id":2,"told":"look","text":"메모","look":{"parts":[{"id":1,"depth":0,"role":"Window","name":"메모","whole":true}],"cut_short":false,"covered":false}}"#,
             r#"{"id":3,"told":"act","text":"","seen":{"outcome":"changed","as_asked":{"is":"no_end"},"part":null,"new":[],"after":null,"still_changing":false,"came_forward":false,"took_ms":12}}"#,
             r#"{"id":3,"told":"refused","why":"in_front"}"#,
+            r#"{"id":3,"told":"refused","why":"not_the_picked"}"#,
             r#"{"id":4,"told":"stopped","sent":3}"#,
         ] {
             assert!(matches!(reads_back(line), HelperLine::Told(_)), "{line}");

@@ -117,6 +117,8 @@ pub(crate) struct HandAtWork {
 #[wire(output)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ActKind {
+    /// The app itself, which did not run.
+    Open,
     Press,
     Write,
     Set,
@@ -139,7 +141,7 @@ pub(crate) enum StepBecame {
 pub(crate) struct HandStep {
     pub(crate) n: u32,
     pub(crate) act: ActKind,
-    /// The part, the menu's last word or the key.
+    /// The part, the menu's last word, the key or the app that was opened.
     pub(crate) part: String,
     /// What was written, 80 letters.
     pub(crate) text: Option<String>,
@@ -303,6 +305,7 @@ impl From<rules::HandStep> for HandStep {
         Self {
             n: step.n,
             act: match step.act {
+                rules::ActKind::Open => ActKind::Open,
                 rules::ActKind::Press => ActKind::Press,
                 rules::ActKind::Write => ActKind::Write,
                 rules::ActKind::Set => ActKind::Set,

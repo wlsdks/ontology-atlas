@@ -13,8 +13,8 @@ import { appVersion, installStandInHand, standInHand } from "./stand-in-hand.mjs
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const app = { id: "com.apple.reminders", path: "/x" };
-const press = (id, name, whileInFront = false) => ({ id, ask: "act", app, act: { act: "press", part: { name } }, while_in_front: whileInFront });
-const write = (id, words) => ({ id, ask: "act", app, act: { act: "write", part: { name: "New item" }, text: words }, while_in_front: false });
+const press = (id, name, whileInFront = false) => ({ id, ask: "act", app, requirement: "x", act: { act: "press", part: { name } }, while_in_front: whileInFront });
+const write = (id, words) => ({ id, ask: "act", app, requirement: "x", act: { act: "write", part: { name: "New item" }, text: words }, while_in_front: false });
 
 function begun(settings = {}) {
   const said = [];
@@ -56,10 +56,10 @@ test("it says what macOS would, as its settings tell it", () => {
   const { hand, settings, last } = begun({ permission: "off" });
   hand.hear({ id: 1, ask: "permission", app });
   assert.deepEqual(last(), { id: 1, told: "permission", is: "off" });
-  hand.hear({ id: 2, ask: "look", app });
+  hand.hear({ id: 2, ask: "look", app, requirement: "x" });
   assert.equal(last().why, "permission_off");
   settings.permission = "allowed";
-  hand.hear({ id: 3, ask: "look", app });
+  hand.hear({ id: 3, ask: "look", app, requirement: "x" });
   settings.inFront = true;
   hand.looksAtTheFront();
   assert.deepEqual(last(), { note: "in_front", app: app.id, is: true });
@@ -67,6 +67,14 @@ test("it says what macOS would, as its settings tell it", () => {
   assert.equal(last().why, "in_front");
   hand.hear(press(5, "Add", true));
   assert.equal(last().told, "act");
+});
+
+test("an app without the requirement of a pick is refused, as the helper does", () => {
+  const { hand, last } = begun();
+  hand.hear({ id: 1, ask: "look", app, requirement: "" });
+  assert.equal(last().why, "not_the_picked");
+  hand.hear({ ...press(2, "Add"), requirement: "" });
+  assert.equal(last().why, "not_the_picked");
 });
 
 test("a line that is no ask, or is numbered no higher, ends it", () => {
@@ -84,7 +92,7 @@ test("its lines have the fields of the real helper's", () => {
   const real = [...wire.matchAll(/r#"(\{.*\})"#/g)].map(([, line]) => JSON.parse(line));
   const { hand, said, settings, slow } = begun();
   hand.hear({ id: 1, ask: "permission", app: null });
-  hand.hear({ id: 2, ask: "look", app });
+  hand.hear({ id: 2, ask: "look", app, requirement: "x" });
   hand.hear(press(3, "Slow"));
   hand.hear({ id: 4, ask: "stop" });
   slow[0]();

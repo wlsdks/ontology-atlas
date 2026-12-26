@@ -8,7 +8,7 @@ use machine_calls::process_key::ProcessKey;
 use crate::nowhere::{Folders, Served};
 #[cfg(target_os = "macos")]
 use crate::on_macos::{Folders, Served};
-use crate::{AnswersTurn, Turn};
+use crate::{AllowedCall, AnswersTurn, Turn};
 
 /// Opens a door for each agent process.
 #[derive(Clone, Debug, Default)]
@@ -42,6 +42,11 @@ impl OpenDoor {
     /// Ends the turn before it, and returns once the desk knows both.
     pub fn turn_begins(&self, turn: Turn) {
         self.0.turn_begins(turn);
+    }
+
+    /// Lets this very call through once, in the turn that is open and that asks for each.
+    pub fn allow_once(&self, allowed: AllowedCall) {
+        self.0.allow_once(allowed);
     }
 
     pub fn turn_over(&self) {

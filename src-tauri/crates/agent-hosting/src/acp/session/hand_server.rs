@@ -1,6 +1,7 @@
 //! The hand as an agent gets it over ACP: a server named in the requests that open a conversation, and a
 //! turn for each prompt the page sends with a limit. This file goes when ACP goes.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -10,13 +11,17 @@ use atlas_contract::wire;
 use machine_calls::process_key::ProcessKey;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use turn_door::{AskedBy, ConversationKey, HandFor, HandOver, Reach, Road, Turn};
+use turn_door::{
+    AllowedCall, AskedBy, ConversationKey, HandFor, HandOver, Reach, Road, ToolCall, Turn,
+};
 use uuid::Uuid;
 
 use super::requests::RequestId;
 
 /// The one agent that takes it so far.
 const CLAUDE: &str = "claude-acp";
+/// The request by which an agent asks before a call.
+const ASKS_THE_PERSON: &str = "session/request_permission";
 /// Where a repository names servers for whoever works in it or below it.
 const PROJECT_SERVERS: &str = ".mcp.json";
 
@@ -56,6 +61,14 @@ pub(super) struct HandServer {
 struct OpenTurn {
     prompt: RequestId,
     may: Reach,
+    /// What the agent asked of its calls in this turn, until each is answered.
+    asked: HashMap<RequestId, Asked>,
+}
+
+/// A call the agent asked the person of, and the answers that allow it.
+struct Asked {
+    call: AllowedCall,
+    allows: Vec<String>,
 }
 
 /// What the judge needs to know of it.
@@ -132,7 +145,29 @@ impl HandServer {
             may,
         });
         let prompt = prompt.clone();
-        *open = Some(OpenTurn { prompt, may });
+        *open = Some(OpenTurn {
+            prompt,
+            may,
+            asked: HashMap::new(),
+        });
+    }
+
+    /// The agent asks for an allow: of one of this server's calls, that is kept for the answer.
+    pub(super) fn asked(&self, id: &RequestId, line: &str) {
+        let mut open = self.open();
+        if let (Some(open), Some(asked)) = (&mut *open, asked_in(line, self.hand.name)) {
+            open.asked.insert(id.clone(), asked);
+        }
+    }
+
+    /// Before the answer is written, so an allow is at the door before its call.
+    pub(super) fn answered(&self, id: &RequestId, line: &str) {
+        let asked = self.open().as_mut().and_then(|open| open.asked.remove(id));
+        if let Some(Asked { call, allows }) = asked
+            && picked_in(line).is_some_and(|option| allows.contains(&option))
+        {
+            self.hand.door.allow_once(call);
+        }
     }
 
     /// Answered, or never written. The late answer to an earlier prompt ends no later turn.
@@ -170,6 +205,57 @@ fn conversation_of(line: &str) -> Option<Uuid> {
     }
     let prompt: Prompt = serde_json::from_str(line).ok()?;
     Some(prompt.params.session)
+}
+
+/// The question of a call of `server`, as `claude-agent-acp` 0.119.2 asks it: with the number, the tool and
+/// the arguments the call then comes with.
+fn asked_in(line: &str, server: &str) -> Option<Asked> {
+    #[derive(Deserialize)]
+    struct Question {
+        method: String,
+        params: Params,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Params {
+        tool_call: Card,
+        options: Vec<Choice>,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Card {
+        tool_call_id: String,
+        name: String,
+        raw_input: Value,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Choice {
+        option_id: String,
+        kind: String,
+    }
+    let question: Question = serde_json::from_str(line).ok()?;
+    let Params { tool_call, options } = question.params;
+    let own = tool_call.name.strip_prefix("mcp__")?;
+    let tool = own.strip_prefix(server)?.strip_prefix("__")?;
+    let allows = options.into_iter().filter(|one| one.kind == "allow_once");
+    (question.method == ASKS_THE_PERSON).then(|| Asked {
+        call: AllowedCall {
+            id: tool_call.tool_call_id,
+            call: ToolCall {
+                name: tool.to_owned(),
+                arguments: tool_call.raw_input,
+            },
+        },
+        allows: allows.map(|one| one.option_id).collect(),
+    })
+}
+
+/// The option an answer picks.
+fn picked_in(line: &str) -> Option<String> {
+    let answer: Value = serde_json::from_str(line).ok()?;
+    let option = answer.pointer("/result/outcome/optionId")?;
+    option.as_str().map(str::to_owned)
 }
 
 /// The first file, from `folder` up, that names a server `name`. One that cannot be read may.

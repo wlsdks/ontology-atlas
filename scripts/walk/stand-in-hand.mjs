@@ -63,10 +63,11 @@ export function standInHand({ say, settings, build, end = () => {}, later = setT
     });
   };
 
-  const act = ({ id, app: copy, act: wanted, while_in_front: whileInFront }, done) => {
+  const act = ({ id, app: copy, requirement, act: wanted, while_in_front: whileInFront }, done) => {
     const { permission = "allowed", inFront = false } = settings();
     if (id < stoppedBelow) return done(refuse(id, "stopped"));
     if (permission !== "allowed") return done(refuse(id, "permission_off"));
+    if (!requirement) return done(refuse(id, "not_the_picked"));
     if (inFront && !whileInFront) return done(refuse(id, "in_front"));
     const app = appOf(copy);
     const before = lookOf(app);
@@ -101,6 +102,7 @@ export function standInHand({ say, settings, build, end = () => {}, later = setT
     else {
       if (ask.ask === "permission") say({ id: ask.id, told: "permission", is: settings().permission ?? "allowed" });
       else if ((settings().permission ?? "allowed") !== "allowed") refuse(ask.id, "permission_off");
+      else if (!ask.requirement) refuse(ask.id, "not_the_picked");
       else {
         const look = lookOf(appOf(ask.app));
         say({ id: ask.id, told: "look", text: text(look.parts), look });

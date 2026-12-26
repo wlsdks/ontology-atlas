@@ -128,6 +128,39 @@ fn an_atlas_that_died_over_an_act_says_afterwards_that_nobody_can_tell() {
     assert_eq!(present["picks"][0]["last"]["ending"], "cannot-tell");
 }
 
+/// Whatever went wrong once the act was sent, as a part that is gone or an app that does not take it, comes
+/// as an act nobody can tell of. Nothing may say then that nothing was done.
+#[test]
+fn an_act_that_failed_after_it_was_sent_stays_a_step_and_needs_a_new_look() {
+    let failed = |_: &AskOf| {
+        let ToldOf::Act { seen, .. } = changed(Outcome::Unknown) else {
+            return Does::Dies;
+        };
+        Does::Tells(ToldOf::Act {
+            text: String::new(),
+            seen: ActSeen {
+                as_asked: AsAsked::Unknown,
+                part: None,
+                new: Vec::new(),
+                after: None,
+                ..seen
+            },
+        })
+    };
+    let (desk, turn) = desk_with(failed, Duration::ZERO);
+    let told = desk.presses(&turn, "Notes", "Send");
+    assert!(told.starts_with("cannot_tell\n"), "{told}");
+    assert!(!told.contains("Nothing was done"), "{told}");
+    assert!(told.contains("atlas-record: "), "{told}");
+    let again = desk.presses(&turn, "Notes", "Send");
+    assert!(again.starts_with("look_first\n"), "{again}");
+    assert_eq!(desk.hand.acts(), 1);
+    let steps = record(&desk, &turn)["steps"].take();
+    assert_eq!(steps.as_array().map(Vec::len), Some(1));
+    assert_eq!(steps[0]["became"], "unknown");
+}
+
+/// A refusal promises that nothing was sent, whatever its reason.
 #[test]
 fn an_act_the_helper_refused_leaves_no_step_and_says_why() {
     for (why, code, says) in [
