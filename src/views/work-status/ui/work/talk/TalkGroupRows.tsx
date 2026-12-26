@@ -2,7 +2,7 @@ import { createContext, memo, useContext, useLayoutEffect, useMemo, useRef, useS
 import type { Components } from 'react-markdown';
 import { useTranslations } from 'use-intl';
 
-import { spelledOut } from '@/features/acp-session';
+import { spelledOut, spelledOutInProse } from '@/features/acp-session';
 import { cn } from '@/shared/lib/cn';
 import { isExternalHttpUrl } from '@/shared/lib/desktop-shell/tauri-external-link';
 import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
@@ -48,7 +48,7 @@ const Said = memo(function Said({ text }: { text: string }) {
   }, [isWhole, text]);
   return (
     <ChatUserBubble data-testid="talk-person">
-      <span ref={words} className={cn('block wrap-anywhere', !isWhole && 'line-clamp-12')}>{spelledOut(text)}</span>
+      <span ref={words} className={cn('block wrap-anywhere', !isWhole && 'line-clamp-12')}>{spelledOutInProse(text)}</span>
       {isCut && !isWhole ? <Button size="xs" variant="outline" data-testid="talk-all-words" className="mt-2" onClick={() => setIsWhole(true)}>{t('allWords')}</Button> : null}
     </ChatUserBubble>
   );
@@ -103,7 +103,7 @@ export const TalkGroupRows = memo(function TalkGroupRows({ of, group, markdown, 
       {group.rows.map((row) => {
         switch (row.kind) {
           case 'person': return <Said key={row.id} text={row.text} />;
-          case 'words': return <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, WORDS_CLASS)}><ChatMarkdown text={spelledOut(row.text)} components={markdown} /></div>;
+          case 'words': return <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, WORDS_CLASS)}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
           case 'steps': return <StepRows key={row.id} of={of} kinds={row.kinds} onPress={onPress} />;
           case 'picks': return <Picks key={row.id} picks={row.picks} />;
           case 'record': return <Record key={row.id} {...row} />;
