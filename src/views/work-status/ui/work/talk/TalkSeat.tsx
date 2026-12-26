@@ -24,7 +24,7 @@ const CARD_COMES_MS = 1_000;
 /** One line and what stands at its right end, which goes below where the column is too narrow for both. */
 function StateLine({ glyph, hasButton = false, end, children }: { glyph: RowGlyph; hasButton?: boolean; end?: ReactNode; children: ReactNode }) {
   return (
-    <div data-testid="talk-state-line" className={cn('flex min-h-10 flex-wrap items-center gap-x-2 py-1 pl-4.5 text-body leading-body text-[color:var(--color-text-primary)] @sm:flex-nowrap', hasButton ? 'pr-2' : 'pr-4.5')}>
+    <div data-testid="talk-state-line" className={cn('flex min-h-10 flex-wrap items-center gap-x-2 py-1 pl-[var(--card-pad)] text-body leading-body text-[color:var(--color-text-primary)] @sm:flex-nowrap', hasButton ? 'pr-2' : 'pr-[var(--card-pad)]')}>
       <StateGlyph glyph={glyph} />
       <div className="flex min-w-0 flex-1 basis-[calc(100%-2rem)] items-baseline gap-x-2 @sm:basis-0">{children}</div>
       {end ? <div className={cn('flex min-w-14 flex-none items-center justify-end gap-2 tabular-nums max-@sm:ml-auto', TERTIARY)}>{end}</div> : null}
@@ -51,7 +51,7 @@ function AskedThere({ ask, open }: { ask: OpenAsk | null; open: ReactNode }) {
   return (
     <>
       <StateLine glyph="waits" hasButton end={open}>{title(ask)}</StateLine>
-      <div tabIndex={0} role="region" aria-label={title(ask)} data-testid="talk-asked-there" className="atlas-scroll-quiet max-h-80 min-h-0 overflow-y-auto px-4.5 pb-3"><AskedThing what={ask.what} /></div>
+      <div tabIndex={0} role="region" aria-label={title(ask)} data-testid="talk-asked-there" className="atlas-scroll-quiet max-h-80 min-h-0 overflow-y-auto px-[var(--card-pad)] pb-3"><AskedThing what={ask.what} /></div>
     </>
   );
 }
@@ -84,12 +84,12 @@ function SeatLine({ seat, nowMs, open }: { seat: Exclude<Seat, null>; nowMs: num
       return <StateLine glyph="works" hasButton={seat.silentSince !== null} end={seat.silentSince === null ? null : <><span data-testid="talk-silent">{t('silent', { time: clock(Date.parse(seat.silentSince)) })}</span>{open}</>}>{ofScreen('group.working')}</StateLine>;
     case 'answered':
       return (
-        <StateLine glyph="done" hasButton end={<>{seat.files > 0 ? <span>{t('turnFiles', { count: seat.files })}</span> : null}{seat.files > 0 && seat.lines ? <Figures lines={seat.lines} /> : null}{open}</>}>
+        <StateLine glyph="done" end={seat.files > 0 ? <><span>{t('turnFiles', { count: seat.files })}</span>{seat.lines ? <Figures lines={seat.lines} /> : null}</> : null}>
           <span>{t('answered', { time: clock(Date.parse(seat.at)) })}</span>
           {seat.tookMs === null ? null : <span className={TERTIARY}>{t('took', { duration: ageWords(stepAgeOf(0, seat.tookMs, 'active').text) })}</span>}
         </StateLine>
       );
-    case 'stopped': return <StateLine glyph="stopped" hasButton end={open}>{ofScreen('startWork.stopped')}</StateLine>;
+    case 'stopped': return <StateLine glyph="stopped">{ofScreen('startWork.stopped')}</StateLine>;
     case 'failed':
       return (
         <StateLine glyph="stopped" hasButton end={open}>
@@ -118,18 +118,25 @@ function useSaid(seat: Seat, nowMs: number): string {
 }
 
 /** What the agent does now, or came to. Nothing stands here where nobody knows. */
-export function TalkSeat({ talk, nowMs, onOpenTerminal }: { talk: TalkView; nowMs: number; onOpenTerminal: () => void }) {
+export function TalkSeat({ talk, nowMs, isMessageUnderWay = false, onOpenTerminal }: {
+  talk: TalkView;
+  nowMs: number;
+  /** One stands right above, and the end of the turn before would read as said of it. */
+  isMessageUnderWay?: boolean;
+  onOpenTerminal: () => void;
+}) {
   const t = useTranslations('workStatus.conversation');
   const [silentAtMs, setSilentAtMs] = useState(0);
   const silent = silentFrom(talk, TURN_SILENCE_LIMIT_MS);
   useTimeout(() => setSilentAtMs(silent!), silent === null ? null : { at: silent });
-  const seat = seatOf(talk, { nowMs: Math.max(nowMs, silentAtMs), silentAfterMs: TURN_SILENCE_LIMIT_MS });
+  const stood = seatOf(talk, { nowMs: Math.max(nowMs, silentAtMs), silentAfterMs: TURN_SILENCE_LIMIT_MS });
+  const seat = isMessageUnderWay && stood?.is === 'answered' ? null : stood;
   const said = useSaid(seat, nowMs);
   return (
     <>
       <p role="status" className="sr-only">{said}</p>
       {seat === null ? null : (
-        <div data-testid="talk-seat" data-is={seat.is} className="@container flex min-h-0 flex-col rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)]">
+        <div data-testid="talk-seat" data-is={seat.is} className={cn('@container flex min-h-0 flex-col rounded-card border', seat.is === 'asksThere' ? 'border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)]' : 'border-transparent')}>
           <SeatLine seat={seat} nowMs={nowMs} open={<Button size="xs" variant="outline" data-testid="talk-open-terminal" onClick={onOpenTerminal}>{t('open')}</Button>} />
         </div>
       )}

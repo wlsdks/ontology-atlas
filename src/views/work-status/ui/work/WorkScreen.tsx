@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { talkBoxes } from '@/features/talk-box';
 import { cn } from '@/shared/lib/cn';
 import { useOpenFolderManifest } from '@/entities/vault-session';
 import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
@@ -11,6 +12,7 @@ import { PageHeaderBar } from '@/shared/ui';
 
 import type { Monitor } from '../../model/monitor-view';
 import { agentTerminalOf, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageContinues } from '../../model/work/work-desk';
+import { rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { useLowDisk } from '../resources/use-low-disk';
@@ -180,6 +182,13 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
   const agent = shown?.kind === 'task' && !reading && monitor.sessionList === 'read' ? (shown.session?.agent ?? null) : null;
   const agentTalk = useAgentTalk({ task: task?.id ?? null, terminal: agentId ?? null, isRunning: (task && agentTerminalOf(task)?.isRunning) === true, isListed: shown?.session?.agent.isListed === true });
   const heardStanding = useRowStanding(agentTalk);
+  const standings = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().standings);
+  const openAsks = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().asks);
+  const standsOf = (row: WorkRow): RowStanding | null => {
+    if (row.kind !== 'task' || isFolderAway(row.task)) return null;
+    // Of the open task its conversation tells it first.
+    return (row.key === task?.id ? heardStanding : null) ?? rowStandingApart(standings[agentTerminalOf(row.task)?.id ?? ''], openAsks);
+  };
   const isInTalk = agentTalk.place === 'talk';
   const heardHere = agentTalk.offer === 'both' ? agentId : null;
   useEffect(() => {
@@ -281,7 +290,7 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
             continuesThere={task && stageContinues(task) ? task.id : null}
             state={state}
             spellOf={spellOf}
-            chosenStands={task && isFolderAway(task) ? null : heardStanding}
+            standsOf={standsOf}
             repositoryOf={repositoryOf}
             changesOf={changesOf}
             nameOf={nameOf}
@@ -301,7 +310,10 @@ export default function WorkScreen({ monitor, notice, chooseRepository, onChoose
               void desk.continueTask(id);
             }}
             onPutBack={(id) => void desk.putBack(id)}
-            onGone={(id) => void desk.forget(id)}
+            onGone={(id) => {
+              talkBoxes.forget(id);
+              void desk.forget(id);
+            }}
             onElsewhere={select}
           />
         ) : null}

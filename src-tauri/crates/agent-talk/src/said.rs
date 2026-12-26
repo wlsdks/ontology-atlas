@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use atlas_contract::{Moment, wire};
 
-use crate::{Brief, HelperAgent, Step, Wanted};
+use crate::{Brief, HelperAgent, Sending, Step, Wanted};
 
 /// The runner's name for one thing of its conversation: a message, a call, a turn or a question.
 #[wire(output)]
@@ -104,6 +104,13 @@ pub enum Said {
     },
     /// The person is asked for something that no word here can carry.
     AsksElsewhere,
+    /// The message `of` was sent from Atlas.
+    Sending {
+        of: ItemKey,
+        became: Sending,
+    },
+    /// The person had the agent told from Atlas to stop its turn.
+    StopAsked,
     /// Something was not heard. What turns out to be it is said under the same name.
     Missed {
         of: ItemKey,
@@ -191,6 +198,8 @@ pub enum FailedBy {
 pub enum Written {
     /// It was handed over as the agent was started.
     AtTheStart,
+    /// It was sent from Atlas while the agent ran.
+    Here,
     /// Where the agent itself takes messages. A schedule or a helper of its own may have written it.
     Elsewhere,
 }

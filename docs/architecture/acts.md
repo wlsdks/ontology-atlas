@@ -630,7 +630,8 @@ The plan, for what is not said above:
   Queries and fetches still work. If the log writer's inbox is full (Q10), the door answers `act-busy`;
   it never queues an act behind the log.
 - **An unrecorded stop** (record D7, decided by the owner on 2026-12-21). Built for
-  the refusal of a task's question (`task_ask_answer`, whose leaves are refused then, R-TURN-18), by `ONLY_TAKES_AWAY`: where the disk has no room for its line, the line follows the change as it does for
+  the refusal of a task's question (`task_ask_answer`, whose leaves are refused then, R-TURN-18) and the stop of a
+  turn (`talk_stop`, record `40f6fe71`), by `ONLY_TAKES_AWAY`: where the disk has no room for its line, the line follows the change as it does for
   output that is made again, and an answer without any line says so. The rest of this item is the plan for the other acts of its list. A full
   disk is when a person most needs to end the agent that is filling it. So when the log cannot be
   written, an act that only takes something away may still run: end an agent, cancel a turn, pause a

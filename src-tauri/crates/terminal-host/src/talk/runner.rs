@@ -2,6 +2,9 @@
 //! words, never at its start or end, so the time a report was made at says which turn it is of. Every
 //! report can be lost, and one can be heard after a later one.
 
+mod own_words;
+mod stands;
+
 use std::collections::VecDeque;
 use std::hash::{BuildHasher as _, RandomState};
 use std::sync::Arc;
@@ -17,6 +20,8 @@ use super::request::AnswerForm;
 use super::steps::{brief, returned, step};
 use crate::tool_words::wanted;
 use crate::work_folder::WorkFolder;
+use own_words::OwnWords;
+pub(super) use stands::Stands;
 
 /// A report is late by a turn or two at most.
 const TURNS_KNOWN: usize = 8;
@@ -92,6 +97,10 @@ pub(super) struct Runner {
     folder: WorkFolder,
     /// The words it was started with, until they were heard.
     first_message: Option<String>,
+    own_words: Option<OwnWords>,
+    stands: Stands,
+    /// It asks for something that no question here is.
+    may_ask: bool,
     turns: VecDeque<OwnTurn>,
     queued: Vec<Queued>,
     /// When a call of the conversation last ended: Claude then takes what is queued.
@@ -110,6 +119,9 @@ impl Runner {
         Self {
             folder,
             first_message,
+            own_words: None,
+            stands: Stands::NotHeard,
+            may_ask: false,
             turns: VecDeque::new(),
             queued: Vec::new(),
             step_ended: None,
@@ -153,6 +165,11 @@ impl Runner {
     }
 
     fn say(&mut self, at: SaidAt, said: Said) {
+        match said {
+            Said::AsksElsewhere => self.may_ask = true,
+            Said::Works { .. } | Said::Rests { .. } | Said::Gone => self.may_ask = false,
+            _ => {}
+        }
         self.say.push(Heard { at, said });
     }
 
@@ -162,6 +179,13 @@ impl Runner {
     }
 
     pub(super) fn hear(&mut self, at: SaidAt, report: Report) {
+        self.hear_what_it_says(at, report);
+        if self.gone_at < Some(at) {
+            self.stand();
+        }
+    }
+
+    fn hear_what_it_says(&mut self, at: SaidAt, report: Report) {
         match report {
             Report::SessionStart { source } => {
                 let earlier = match source.as_deref() {
@@ -251,6 +275,7 @@ impl Runner {
         } = request;
         if by.agent_id.is_none() {
             self.works(at);
+            self.stand();
         }
         let Some(what) = wanted(&tool, &input, &self.folder) else {
             self.say(at, Said::AsksElsewhere);
@@ -339,6 +364,7 @@ impl Runner {
             turn.over = Some(Over { at, reads: None });
         }
         self.say(at, Said::Gone);
+        self.stands = Stands::Gone;
     }
 
     fn ask_over(&mut self, at: SaidAt, ask: ItemKey, how: AskEnd) {
@@ -429,11 +455,16 @@ impl Runner {
 
     fn person(&mut self, at: SaidAt, of: ItemKey, turn: Option<ItemKey>, text: String) {
         let is_first = |first: &mut String| first.trim() == text.trim();
-        let written = if self.first_message.take_if(is_first).is_some() {
+        let own = self.own_words.take_if(|own| own.reads(&text));
+        let written = if own.is_some() {
+            Written::Here
+        } else if self.first_message.take_if(is_first).is_some() {
             Written::AtTheStart
         } else {
             Written::Elsewhere
         };
+        self.line_is_clear(at);
+        let line = of.clone();
         let person = Said::Person {
             of,
             turn,
@@ -441,6 +472,9 @@ impl Runner {
             written,
         };
         self.say(at, person);
+        if let Some(own) = own {
+            self.said_back(at, own, line);
+        }
     }
 
     fn prompt(&mut self, at: SaidAt, text: String) {

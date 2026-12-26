@@ -60,20 +60,32 @@ terminals on the right, under
   line leaves out a `cd` into the task's own folder that a command begins with. At the foot stands what the agent does now: the
   command that runs with its age, **Working**, since when nothing was heard after
   90 seconds, or when it finished with this turn's files. A question it asks has
-  its card there. **Open the terminal** stands there after an answer, a stop, a
-  failure or that silence; after an answer and a stop only until the conversation
-  has its own box to write in. The task's row says the same state as the foot, in
-  the place it had. **Conversation | Terminal** after the task's name, or `⌘J`
+  its card there. **Open the terminal** stands there after a failure or that
+  silence. Every task's row says the same state as the foot of its conversation,
+  open or not, in the place it had; one never heard says what Claude Code's own
+  list tells. **Conversation | Terminal** after the task's name, or `⌘J`
   (`Ctrl+Shift+J` on Linux), turns to the agent's terminal and back; it sends and
   ends nothing, and each terminal keeps its choice until it is closed. Earlier
   parts load on the way up. A part Atlas did not hear is said to be missing, and
   a state it does not know is left out. Until Claude Code's first question about
   the folder is answered, and where its conversation cannot be heard, the
-  terminal stands there with one line that says so. Nothing is typed here yet:
-  the next message goes into the terminal.
+  terminal stands there with one line that says so.
   A program that ended before a word leaves its terminal in front, which alone
   can say why. A message the person writes brings the view back to the end. A
   plan stays as a row that says whether it was agreed to, and opens to its text.
+- **Write and stop.** A box at the foot takes the next message: `Enter` sends it,
+  `⇧Enter` breaks a line. The message stands pale at the end until Claude Code
+  says it back, and says **Queued** while a turn has to end first. Without a word
+  back in three seconds it says that it may not have arrived, and is not put back
+  into the box. One that Atlas typed and could not enter says why;
+  once it left the terminal's input line it may have been sent there by hand, so
+  it is not put back either. A refused one returns at once with its reason. With words half-typed in
+  the terminal nothing is sent, and a button leads there. A message that begins
+  with `/` or `!` opens the terminal, typed and not entered. While a turn runs **Stop**
+  stands to the left of Send; `Escape` in the box does the same. While a question
+  waits neither acts, and `Enter` says to answer it first. What is written stays with
+  its task through other tasks, screens and the terminal, in memory only, so
+  quitting asks first.
 - **Answer here.** What the agent asks stands over the top of its terminal, or at the foot of its conversation, whole:
   a command one step a line, an edit as changed lines with a line end that alone
   changes said in words, a file's text, a plan (as its source where Markdown

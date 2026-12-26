@@ -4,7 +4,7 @@ export const START = Date.parse('2026-12-24T07:00:00.000Z');
 export const momentAt = (seconds: number) => new Date(START + seconds * 1000).toISOString();
 
 export const talkOf = (patch: Partial<TalkView> = {}): TalkView => ({
-  hears: 'yes', lastHeardAt: null, stands: 'no-turn', turns: [], hasUnheardPast: false, letGo: 0, earlier: 0, lines: [], asks: [], ...patch,
+  hears: 'yes', lastHeardAt: null, stands: 'no-turn', turns: [], hasUnheardPast: false, letGo: 0, earlier: 0, lines: [], asks: [], sending: null, stopping: null, ...patch,
 });
 export const turnOf = (id: string, patch: Partial<TalkTurn> = {}): TalkTurn => ({ id, startedAt: momentAt(0), endedAt: null, ended: null, files: 0, added: 0, removed: 0, uncounted: 0, ...patch });
 export const lineOf = (id: string, body: LineBody, turn: string | null = 'one'): TalkLine => ({ id, turn, saidAt: momentAt(0), body });

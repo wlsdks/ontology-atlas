@@ -4,18 +4,21 @@
 //! Whenever this end closes without an answer, a hook that asks ends and says nothing, and its question
 //! goes on standing on the terminal.
 
+mod typing;
+
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
 use std::net::Shutdown;
 use std::os::fd::AsFd as _;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use agent_talk::{ItemKey, Order, SaidAt, WhyMissed};
+use agent_talk::{ItemKey, Order, SaidAt, Sending, WhyMissed};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use serde_json::{Map, Value};
 use uuid::Uuid;
@@ -23,9 +26,11 @@ use uuid::Uuid;
 use super::hook::{NOT_HEARD, SHELL, SOCKET, hooks};
 use super::report::{Report, Request};
 use super::request::AnswerForm;
-use super::runner::{Reply, Runner, Waits};
+use super::runner::{Reply, Runner, Stands, Waits};
 use crate::opening::{Arrived, HearsTalk};
 use crate::work_folder::WorkFolder;
+pub(crate) use typing::Hand;
+use typing::{LineWatch, Typing};
 
 /// Two hooks that run at once may connect in either order. The time each began at sorts them, once both
 /// are here.
@@ -49,6 +54,8 @@ const MOST_ASKS: usize = 16;
 const READ_AT_ONCE: usize = 64 * 1024;
 const LONGEST_MISSED: u64 = 64 * 1024;
 const AFTER_A_FAILURE: Duration = Duration::from_millis(200);
+/// A terminal that faults its reader once more is heard no longer.
+const MOST_FAULTS: usize = 8;
 
 /// Of which run the hooks report.
 pub(crate) struct OfWhat {
@@ -143,6 +150,9 @@ impl HookDesk {
             coming: Vec::new(),
             held: Vec::new(),
             asking: Vec::new(),
+            line_watch: None,
+            looks_at_line: None,
+            faults: 0,
         });
         drop(to_do);
         self.shared.wake();
@@ -173,6 +183,7 @@ struct Door {
     /// When the person last typed or clicked in the terminal, or its agent left. It answers there every
     /// question whose hook began before, and not all of those are heard by then.
     touched: Option<SaidAt>,
+    typing: Typing,
     news: News,
     end: Option<End>,
 }
@@ -182,6 +193,11 @@ struct Door {
 struct News {
     replied: Vec<(ItemKey, Reply)>,
     left_to_the_terminal: Vec<ItemKey>,
+    sending: Vec<(ItemKey, Sending)>,
+    /// To see when the words that were left in the input line are gone.
+    line_watch: Option<LineWatch>,
+    has_typed: bool,
+    is_stopped: bool,
     end: Option<End>,
 }
 
@@ -189,6 +205,13 @@ struct News {
 enum End {
     AgentLeft,
     Closed,
+}
+
+impl Door {
+    /// Something was pressed in the terminal.
+    fn touch(&mut self) {
+        self.touched = Some(SaidAt::from(SystemTime::now()));
+    }
 }
 
 /// The hooks of one terminal, which holds it as long as itself, and with it its conversation.
@@ -248,7 +271,7 @@ impl HookDoor {
     pub(crate) fn leave_to_the_terminal(&self) {
         let left = {
             let mut door = locked(&self.door);
-            door.touched = Some(SaidAt::from(SystemTime::now()));
+            door.touch();
             let left = std::mem::take(&mut door.waiting);
             let ids = left.iter().map(|one| one.id.clone());
             door.news.left_to_the_terminal.extend(ids);
@@ -472,6 +495,11 @@ struct Listening {
     held: Vec<Held>,
     /// The connection of each question that waits, to hear its hook end.
     asking: Vec<(ItemKey, UnixStream)>,
+    line_watch: Option<LineWatch>,
+    /// When the input line is looked at again, after a key of the person's.
+    looks_at_line: Option<Instant>,
+    /// How often hearing it was cut off by a fault of Atlas.
+    faults: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -481,12 +509,34 @@ enum Stays {
 }
 
 impl Listening {
+    /// A fault ends the hearing of this moment, and of no other terminal. What was lost shows as a gap.
+    fn hear_whatever_comes(&mut self, reading: &mut Reading) -> Stays {
+        if let Ok(stays) = catch_unwind(AssertUnwindSafe(|| self.hear(reading))) {
+            return stays;
+        }
+        self.faults += 1;
+        self.held.push(Held {
+            at: SaidAt::from(SystemTime::now()),
+            since: Instant::now(),
+            what: Come::Missed(WhyMissed::Lost),
+        });
+        if self.faults <= MOST_FAULTS {
+            return Stays::Yes;
+        }
+        let mut door = locked(&self.door);
+        door.typing.is_heard_no_more();
+        door.waiting.clear();
+        Stays::No
+    }
+
     /// Takes in what is there now, without a wait, and tells what is due.
     fn hear(&mut self, reading: &mut Reading) -> Stays {
         let news = std::mem::take(&mut locked(&self.door).news);
         self.accept();
         self.read_on(reading);
         let now = SaidAt::from(SystemTime::now());
+        self.hear_what_was_typed(now, news.sending, news.is_stopped);
+        self.watch_the_line(now, news.line_watch, news.has_typed);
         for (ask, reply) in news.replied {
             self.runner.answered(now, &ask, reply);
         }
@@ -498,6 +548,7 @@ impl Listening {
             self.runner.gone(now);
         }
         self.end_hooks_of_what_is_over();
+        self.tell_how_it_stands();
         let clock = Instant::now();
         let said = self.runner.said();
         if !said.is_empty() || self.looks_at.is_some_and(|at| at <= clock) {
@@ -642,7 +693,8 @@ impl Listening {
         let held = self.held.iter().map(|held| held.due_at(first_coming));
         let coming = self.coming.iter();
         let coming = coming.map(|one| (one.spoke + SILENT_FOR).min(one.since + REPORTED_BY));
-        held.chain(coming).chain(self.looks_at).min()
+        let looks = self.looks_at.into_iter().chain(self.looks_at_line);
+        held.chain(coming).chain(looks).min()
     }
 
     fn bytes(&self) -> usize {
@@ -675,7 +727,17 @@ fn read_missed(file: &Path) -> String {
     times
 }
 
+/// Says that nobody hears any more, whatever ended the thread, so the next terminal starts another.
+struct IsHeard<'a>(&'a Shared);
+
+impl Drop for IsHeard<'_> {
+    fn drop(&mut self) {
+        self.0.to_do().is_heard = false;
+    }
+}
+
 fn listen(shared: &Shared) {
+    let _is_heard = IsHeard(shared);
     let mut doors: Vec<Listening> = Vec::new();
     let mut reading = Reading {
         room: vec![0; READ_AT_ONCE],
@@ -691,7 +753,7 @@ fn listen(shared: &Shared) {
             doors.append(&mut to_do.opened);
         }
         reading.held = doors.iter().map(Listening::bytes).sum();
-        doors.retain_mut(|door| door.hear(&mut reading) == Stays::Yes);
+        doors.retain_mut(|door| door.hear_whatever_comes(&mut reading) == Stays::Yes);
         let now = Instant::now();
         let next = doors.iter().filter_map(Listening::next).min();
         let wait = next.map(|next| next.saturating_duration_since(now));

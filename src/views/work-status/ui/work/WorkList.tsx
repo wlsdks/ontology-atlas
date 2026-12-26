@@ -32,7 +32,7 @@ export interface WorkListProps {
   /** The row whose content is shown beside the list; `null` while the box is. */
   chosen: string | null;
   /** What the conversation beside the list says of its row. */
-  chosenStands?: RowStanding | null;
+  standsOf: (row: WorkRow) => RowStanding | null;
   isNewShown: boolean;
   /** The task whose stage offers Continue itself. */
   continuesThere: string | null;
@@ -62,7 +62,7 @@ export interface WorkListProps {
 }
 
 /** The tasks, who waits first; then the agents started elsewhere, folded, and this computer. */
-export function WorkList({ monitor, list, chosen, chosenStands = null, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, isUsable = true, notice, diskShort, chooseRepository, onNew, onChoose, onContinue, onPutBack, onGone, onElsewhere, ref }: WorkListProps) {
+export function WorkList({ monitor, list, chosen, standsOf, isNewShown, continuesThere, state, spellOf, repositoryOf, nameOf, projectNameOf = null, changesOf, isUsable = true, notice, diskShort, chooseRepository, onNew, onChoose, onContinue, onPutBack, onGone, onElsewhere, ref }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const pane = useRef<HTMLDivElement>(null);
@@ -112,7 +112,7 @@ export function WorkList({ monitor, list, chosen, chosenStands = null, isNewShow
                   stayedListed={state.refusal?.task === row.key && state.refusal.why.is === 'lineStays'}
                   endedAtMs={state.endedAtMs[row.key] ?? null}
                   spell={spellOf(row)}
-                  stands={row.key === chosen ? chosenStands : null}
+                  stands={standsOf(row)}
                   changes={row.kind === 'task' ? changesOf(row.task) : null}
                   continuesThere={row.key === continuesThere}
                   nowMs={nowMs}

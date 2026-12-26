@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, type RefObject } from 'react';
 
-import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
-import { composerGrowth, composerMaxRows, snapScrollTop } from '@/shared/lib/agent-chat/composer-growth';
+import { useFocusIntent } from '../focus-intent/use-focus-intent';
+import { composerGrowth, composerMaxRows, snapScrollTop } from './composer-growth';
 
+/** The box as high as its words, up to its share of the panel; past that it scrolls by whole lines. */
 export function useComposerSizing({
   draft,
   inputRef,

@@ -114,7 +114,7 @@ export function AgentDockFrame({
     const focusInto = () => {
       if (frame.contains(document.activeElement) || document.activeElement !== startedOn) return;
       const target = [
-        frame.querySelector<HTMLElement>("[data-acp-composer] textarea:not(:disabled)"),
+        frame.querySelector<HTMLElement>("[data-message-box] textarea:not(:disabled)"),
         frame.querySelector<HTMLElement>('[data-testid="acp-dock-close"]'),
       ].find((htmlElement) => htmlElement && (htmlElement.checkVisibility?.({ visibilityProperty: true }) ?? true));
       target?.focus({ preventScroll: true });

@@ -436,7 +436,7 @@
         "file": "src-tauri/src/compositions/task_asks/operations/task_talk.rs"
       }
     ],
-    "why": "No page opens the conversation yet. The one that does shows the terminal where it is not held."
+    "why": "The task shows its terminal where no conversation is held."
   },
   "task-talk-before-not-held": {
     "reader": "background",
@@ -445,7 +445,7 @@
         "file": "src-tauri/src/compositions/task_asks/operations/task_talk_before.rs"
       }
     ],
-    "why": "No page asks for earlier lines yet. The one that does keeps the lines it has."
+    "why": "The conversation keeps the lines it has and says at its top that the earlier ones are not here."
   },
   "task-talk-step-not-held": {
     "reader": "background",
@@ -454,6 +454,6 @@
         "file": "src-tauri/src/compositions/task_asks/operations/task_talk_step.rs"
       }
     ],
-    "why": "No page asks for what a step gave back yet. The one that does says that it is held no more."
+    "why": "The opened step says by itself that nothing is held of what it gave back."
   }
 }

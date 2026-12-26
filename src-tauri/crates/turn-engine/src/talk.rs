@@ -5,6 +5,7 @@ mod answers;
 mod details;
 mod message;
 mod rows;
+mod sending;
 mod turns;
 mod view;
 
@@ -25,7 +26,7 @@ pub use answers::NotAnswered;
 pub use details::{KeptDetail, KeptOutput, OutputShows};
 pub use view::{
     AnswerGiven, Answerable, EarlierLines, Hears, HowHeard, LineBody, OpenAsk, Returned,
-    TalkChange, TalkLine, TalkStanding, TalkTurn, TalkView,
+    SentMessage, SentState, StopState, TalkChange, TalkLine, TalkStanding, TalkTurn, TalkView,
 };
 
 use crate::limits::{LET_GO_BEYOND, REMEMBERED_AS_OVER, TALK_BYTES};
@@ -33,6 +34,7 @@ use answers::{Asked, Whose};
 use details::Details;
 use message::Message;
 use rows::Rows;
+use sending::Waited;
 use turns::{Ending, OverTurn};
 
 pub struct Talk {
@@ -51,6 +53,7 @@ pub struct Talk {
     asks_elsewhere: bool,
     is_gone: bool,
     heard_at: Option<SaidAt>,
+    waited: Waited,
 }
 
 impl Talk {
@@ -68,6 +71,7 @@ impl Talk {
             asks_elsewhere: false,
             is_gone: false,
             heard_at: None,
+            waited: Waited::default(),
         }
     }
 
@@ -82,10 +86,12 @@ impl Talk {
 
     /// When it wants to be told the time, where nothing is heard before.
     pub fn waits_until(&self) -> Option<Instant> {
-        self.ending.as_ref().map(|ending| ending.until)
+        let ending = self.ending.as_ref().map(|ending| ending.until);
+        ending.into_iter().chain(self.waited.until()).min()
     }
 
     pub fn pass_time(&mut self, now: Instant) {
+        self.pass_time_of_waited(now);
         if self
             .ending
             .as_ref()
@@ -136,9 +142,12 @@ impl Talk {
             Said::Asks(ask) => self.asks(ask, at),
             Said::AskOver { ask, how } => self.ask_over(&ask, how),
             Said::AsksElsewhere => self.asks_elsewhere = self.asked.is_empty(),
+            Said::Sending { of, became } => return self.sending(&of, became, now),
+            Said::StopAsked => return self.stop_asked(now),
             Said::Missed { of, .. } => self.missed(of, at),
             Said::Gone => self.gone(at),
         }
+        self.settle_stop();
         self.keep_within_the_limit();
         self.heard(at, is_unreadable, begins);
         self.stand();
@@ -148,7 +157,11 @@ impl Talk {
         let early = self.messages.iter().map(Message::bytes).sum::<usize>();
         let asked = self.view().asks.iter().map(|ask| ask.what.bytes());
         let briefs = self.asked.iter().map(Asked::bytes);
-        self.rows.bytes() + self.details.bytes() + early + asked.chain(briefs).sum::<usize>()
+        self.rows.bytes()
+            + self.details.bytes()
+            + early
+            + self.sent_bytes()
+            + asked.chain(briefs).sum::<usize>()
     }
 
     /// The oldest lines go, and with a line what is early of its message.
@@ -415,6 +428,7 @@ impl Talk {
 
     fn gone(&mut self, at: SaidAt) {
         self.is_gone = true;
+        self.wait_no_more();
         self.settle_without_last_words();
         if let Some(turn) = self.turn.take() {
             self.end(&turn, at, agent_talk::Ended::NotTold, None, RunsOn::Nothing);

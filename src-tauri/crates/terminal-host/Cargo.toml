@@ -43,6 +43,10 @@ machine-calls = { path = "../machine-calls" }
 # The folder a terminal's settings file and figures are in: made for this account alone and removed
 # when it is dropped. The app already links it.
 tempfile = "3"
+# What a program drew as a screen, to see whether a message stands in the input line. MIT; it
+# brings `vte`, `arrayvec` and `unicode-width` (MIT or Apache-2.0). Written here it would be a second
+# terminal: wide letters, scrolling and inserted lines all move what is looked for.
+vt100 = "0.18"
 # The pseudo-terminal itself, as safe functions of the copy the app already links. A pty crate was
 # not taken: portable-pty 0.9 would add ten crates, second copies of nix, winreg and bitflags among
 # them, and it marks the terminal private to Atlas only after it was opened.
