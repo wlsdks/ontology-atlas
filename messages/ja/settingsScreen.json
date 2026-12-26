@@ -35,5 +35,9 @@
   "closing": {
     "stay": "メニューバーに残る",
     "quit": "Atlasを終了"
-  }
+  },
+  "opensWithMacLabel": "Macにログインしたとき開く",
+  "opensWithMacCaption": "ウィンドウなしでメニューバーに開き、確認待ちのセッションをお知らせします。",
+  "opensWithMacTurnedOff": "システム設定でオフになっています。オンを押すと、その設定が開きます。",
+  "opensWithMacKeywords": "ログイン 起動 自動 メニューバー　login startup launch menu bar"
 }

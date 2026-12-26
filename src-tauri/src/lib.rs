@@ -394,7 +394,8 @@ pub fn run() {
     model_calls::http::install_tls_provider();
     let verify_webview = std::env::var_os(WEBVIEW_VERIFY_ENV).is_some();
     let mut context = tauri::generate_context!();
-    if starts_without_a_window() {
+    // Only once the app has launched is it known whether macOS opened it at login, with no window.
+    if cfg!(target_os = "macos") {
         make_no_window(context.config_mut());
     }
     let isolated_window_count =
@@ -566,6 +567,12 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            if starts_without_a_window() || app_shell::opens_with_mac::opened_at_login() {
+                app_shell::closed_window::starts_unopened(app.handle());
+            } else {
+                app_shell::closed_window::makes_first_window(app.handle())?;
+            }
             if let Ok(cache) = app.path().app_cache_dir() {
                 app.manage(PageIndexes::inside(&cache));
             }
@@ -669,7 +676,9 @@ pub fn run() {
                 app.handle().package_info().version
             );
 
-            show_main_window(app.handle());
+            if !app_shell::closed_window::is_unopened(app.handle()) {
+                show_main_window(app.handle());
+            }
             apply_verify_window_size(app.handle());
 
             // The payload contract asserts this line.
@@ -705,6 +714,8 @@ pub fn run() {
             app_shell::covered_window::window_covered,
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
+            app_shell::opens_with_mac::opens_with_mac,
+            app_shell::opens_with_mac::opens_with_mac_set,
             app_shell::update_offer::update_required_system_version,
             app_shell::update_install::update_install_target,
             app_shell::update_install::update_download_package,
@@ -1229,7 +1240,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
         {
             api.prevent_exit();
         }
-        RunEvent::Ready => {
+        RunEvent::Ready if !app_shell::closed_window::is_unopened(app_handle) => {
             show_main_window(app_handle);
             apply_verify_window_size(app_handle);
             place_main_window_buttons(app_handle);

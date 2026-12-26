@@ -1578,6 +1578,9 @@ export async function installDesktopRailRuntime(
             return Promise.resolve({ is: "done", value: [] });
           case "work_status_set_agent_sessions_read":
             return slow(null);
+          case "opens_with_mac":
+          case "opens_with_mac_set":
+            return slow(args.isOn ? "on" : "off");
           case "quit_words_held":
           case "quit_question_answered":
             quitMessages.push(args.held ?? args.answer);

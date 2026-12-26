@@ -234,3 +234,4 @@ None open. Decided by the owner on 2026-12-25 (record `a8600513`), each as recom
 - 2026-12-25: no build flag. The parts land unwired, and the app is wired to them together with the icon and the menu.
 - 2026-12-26: rows 4 and 7 are for everybody on a Mac; the build flag is gone, and `rest-macos` holds each release to the first row of the budget. Left are the panel (row 6) and opening with the Mac (row 8).
 - 2026-12-26: each closing on something that runs or waits says so in one line, for six seconds, in place of a question: nothing ends, so there is nothing to decide.
+- 2026-12-26: row 8 is built with macOS's own login items (`SMAppService`), told apart by the mark macOS puts on the event that opens the app. It goes on with the first agent or terminal at work. A schedule waits until the window was opened once. Left is the panel (row 6), and criterion 4 on the owner's Mac after a real login.

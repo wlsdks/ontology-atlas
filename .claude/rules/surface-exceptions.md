@@ -233,6 +233,20 @@ The twenty-fourth, macOS alone:
 
 Another fact of a window needs a record.
 
+## The Mac's list of what opens at login
+
+The twenty-fifth, macOS alone:
+
+| | |
+|---|---|
+| Read, write | Atlas's own entry in that list, through `SMAppService`: whether it is on, off or turned off by the person in System Settings |
+| When | read as Settings › General shows and as its window gets the focus; written on a press there, and once by itself as the first agent or terminal works while closing keeps Atlas |
+| Never | another app's entry; a second time by itself; over a no given in System Settings, which a press only opens; in a run that checks the app |
+| Gate | `it_is_turned_on_by_itself_once_and_never_again` (`src-tauri/src/app_shell/opens_with_mac.rs`) |
+| Record | `a8600513` |
+
+Another entry, or a helper of its own, needs a record.
+
 ## Exports: a file the person saves
 
 The nineteenth:

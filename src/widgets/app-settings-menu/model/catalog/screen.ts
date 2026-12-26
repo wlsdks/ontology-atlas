@@ -32,6 +32,11 @@ export const SCREEN_CATALOG: readonly SettingsCatalogEntry[] = [
         keywordsKey: 'settingsScreen.closingKeywords',
         preference: definedSettingPreference(closingPreference),
         valueName: choiceName('settingsScreen.closing'),
+      } satisfies SettingsCatalogEntry, {
+        id: 'opens-with-mac',
+        section: 'screen',
+        labelKey: 'settingsScreen.opensWithMacLabel',
+        keywordsKey: 'settingsScreen.opensWithMacKeywords',
       } satisfies SettingsCatalogEntry]
     : []),
   {

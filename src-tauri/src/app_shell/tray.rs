@@ -12,7 +12,7 @@ use objc2_app_kit::NSAccessibility as _;
 use objc2_foundation::{MainThreadMarker, NSLocale, NSRunLoop, NSString};
 use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Wry};
+use tauri::{AppHandle, Runtime, Wry};
 use tower_watch::Standing;
 
 use self::lines::{Item, Line, Picture, Press};
@@ -146,6 +146,16 @@ pub(super) fn says_what_stays(app: &AppHandle, is_first: bool, kept: Kept) -> bo
         log::warn!("menu bar: it was not said what stays: {error}");
         false
     })
+}
+
+pub(super) fn says_it_opens_with_mac<R: Runtime>(app: &AppHandle<R>) {
+    let locale = native_tray_locale(&preferred_languages(), &APP_LOCALES);
+    let text = words::Phrase::OpensWithMac.say(Language::of(locale));
+    if let Some(tray) = app.tray_by_id(NATIVE_TRAY_ID)
+        && let Err(error) = one_line::shows(app, &tray, text, one_line::READ_TWICE)
+    {
+        log::warn!("menu bar: it was not said that Atlas opens with the Mac: {error}");
+    }
 }
 
 /// Draws it, on the main thread. `false` while its menu stands open: one that is replaced closes under

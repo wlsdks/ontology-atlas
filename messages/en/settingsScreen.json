@@ -35,5 +35,9 @@
   "closing": {
     "stay": "Stay in the menu bar",
     "quit": "Quit Atlas"
-  }
+  },
+  "opensWithMacLabel": "Open when you log in",
+  "opensWithMacCaption": "With no window, in the menu bar, so you see when a session needs you.",
+  "opensWithMacTurnedOff": "It is turned off in System Settings. Press On to open that page.",
+  "opensWithMacKeywords": "login, startup, start, launch, menu bar, automatically"
 }
