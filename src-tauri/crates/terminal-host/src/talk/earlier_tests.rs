@@ -295,3 +295,30 @@ fn the_version_that_wrote_last_is_told() {
     std::fs::write(&file, "{}").unwrap();
     assert_eq!(of.ran_last(), None);
 }
+
+#[test]
+fn what_claude_code_answers_by_itself_as_a_stopped_conversation_goes_on_is_left_out() {
+    let mut planted = Planted::new();
+    let by_itself = |text: &str| {
+        json!({ "model": "<synthetic>", "stop_reason": "stop_sequence",
+            "content": [{ "type": "text", "text": text }] })
+    };
+    planted.asks("p1", "one");
+    planted.add("s1", "assistant", by_itself("No response requested."));
+    planted
+        .asks("p2", "two")
+        .says("a2", "No response requested.");
+    planted.asks("p3", "three");
+    planted.add("s3", "assistant", by_itself("API Error: 529 Overloaded"));
+    planted.write();
+    assert_eq!(
+        shown(&planted.read()),
+        [
+            "person: one",
+            "person: two",
+            "agent: No response requested.",
+            "person: three",
+            "agent: API Error: 529 Overloaded",
+        ]
+    );
+}

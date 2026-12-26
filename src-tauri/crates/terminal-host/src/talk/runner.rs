@@ -74,6 +74,9 @@ pub(super) struct Runner {
     session: Session,
     /// The words it was started with, until they were heard.
     first_message: Option<String>,
+    /// When it was started with them. `None` once the person typed in the terminal before they were heard: they
+    /// answered a question first, for as long as they took.
+    handed_at: Option<SaidAt>,
     own_words: Option<OwnWords>,
     stands: Stands,
     /// It asks for something that no question here is.
@@ -95,12 +98,13 @@ pub(super) struct Runner {
 }
 
 impl Runner {
-    pub(super) fn new(run: OfRun, first_message: Option<String>) -> Self {
+    pub(super) fn new(run: OfRun, first_message: Option<String>, handed_at: SaidAt) -> Self {
         Self {
             run,
             named_at: None,
             session: Session::default(),
             first_message,
+            handed_at: Some(handed_at),
             own_words: None,
             stands: Stands::NotHeard,
             may_ask: false,
@@ -168,6 +172,12 @@ impl Runner {
     pub(super) fn ask_not_seen(&mut self, at: SaidAt) {
         self.missed(at, WhyMissed::Unreadable);
         self.say(at, Said::AsksElsewhere);
+    }
+
+    pub(super) fn typed_in_the_terminal(&mut self) {
+        if self.first_message.is_some() {
+            self.handed_at = None;
+        }
     }
 
     /// What a report names beside what it tells. One that comes late names what was so before.
@@ -360,6 +370,8 @@ impl Runner {
             written: Written::Elsewhere,
         };
         self.say(at, person);
+        let turn = turn.clone();
+        self.say(at, Said::WaitsSince { turn, since: at });
     }
 
     fn person(&mut self, at: SaidAt, of: ItemKey, turn: Option<ItemKey>, text: String) {
@@ -376,6 +388,11 @@ impl Runner {
         };
         self.line_is_clear(at);
         let line = of.clone();
+        let since = match written {
+            Written::AtTheStart => self.handed_at,
+            Written::Here | Written::Elsewhere => Some(at),
+        };
+        let waits = turn.clone().zip(since);
         let person = Said::Person {
             of,
             turn,
@@ -383,6 +400,9 @@ impl Runner {
             written,
         };
         self.say(at, person);
+        if let Some((turn, since)) = waits {
+            self.say(at, Said::WaitsSince { turn, since });
+        }
         if let Some(own) = own {
             self.said_back(at, own, line);
         }

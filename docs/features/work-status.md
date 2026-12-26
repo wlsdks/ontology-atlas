@@ -64,7 +64,8 @@ terminals on the right, under
   what it gave back, a changed file to its change, as far as those are kept. A
   line leaves out a `cd` into the task's own folder that a command begins with. At the foot stands what the agent does now: the
   command that runs with its age, **Working**, since when nothing was heard after
-  90 seconds, or when it finished with this turn's files. A question it asks has
+  90 seconds, or when it finished with this turn's files. How long that took counts from when the person sent the
+  message or the agent was started with it, and is left out where nobody knows. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
   silence. Every task's row says the same state as the foot of its conversation,
   open or not, in the place it had; one never heard says what Claude Code's own
