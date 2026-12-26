@@ -160,6 +160,12 @@ pub async fn connector_secret_delete(
     .await
 }
 
+/// The token of a connector for the program the person's agent starts with it. `None` where the keychain has none
+/// under this name, or does not give it.
+pub fn stored_token(reference: &str) -> Option<String> {
+    entry(reference).ok()?.get_password().ok()
+}
+
 /// Resolves only at `params.mcpServers[*].env[*]` and `.headers[*]`; anywhere
 /// else, a prompt or tool result could name a reference and read the keychain.
 /// The substring check runs first because `acp_send` passes every line through here.

@@ -787,3 +787,41 @@ fn an_agent_is_at_rest_only_where_nothing_waits_runs_or_may_go_on() {
     scene.hear(Said::Gone);
     assert!(!scene.talk.is_at_rest(), "nothing is there to end");
 }
+
+#[test]
+fn what_was_read_stays_and_what_stood_open_goes_where_another_agent_goes_on() {
+    let mut before = scene();
+    before.hear(person("t1", "one"));
+    before.turn("t1");
+    before.hear(asks("a1"));
+    before.hear(Said::NotBegun {
+        why: agent_talk::WhyNotBegun::DidNotGoOn,
+    });
+    before.hear(Said::Gone);
+    let read = before.lines();
+    let ids = |talk: &Talk| {
+        let view = talk.view();
+        let lines = view.lines.iter().map(|line| line.id.clone());
+        let turns = view.turns.iter().map(|turn| turn.id.clone());
+        (lines.collect::<Vec<_>>(), turns.collect::<Vec<_>>())
+    };
+    let mut talk = before.talk.going_on();
+    assert_eq!(ids(&talk), ids(&before.talk));
+    assert!(talk.view().asks.is_empty() && talk.view().not_begun.is_none());
+    assert_eq!(talk.view().hears, Hears::NotYet);
+    assert_ne!(talk.view().stands, TalkStanding::Ended);
+    assert!(talk.changes().is_empty() && !talk.is_at_rest());
+    let mut next = Scene {
+        reader: talk.view().clone(),
+        talk,
+        ..before
+    };
+    assert_eq!(next.lines(), read);
+    next.hear(Said::Open(Earlier::NotHeard));
+    assert!(
+        !next.talk.view().has_unheard_past,
+        "its past was heard here"
+    );
+    next.hear(asks("a1"));
+    assert!(next.talk.view().asks.is_empty(), "it was over before");
+}

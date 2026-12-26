@@ -16,8 +16,8 @@ use std::collections::VecDeque;
 use std::time::Instant;
 
 use agent_talk::{
-    AnsweredBy, Ask, AskEnd, Brief, Can, Earlier, Ended, Heard, ItemKey, Part, RunsOn, Said, SaidAt, Step, StepDetail,
-    StepState, WhyMissed, Written,
+    AnsweredBy, Ask, AskEnd, Brief, Can, Earlier, Ended, Heard, ItemKey, Part, RunsOn, Said,
+    SaidAt, Step, StepDetail, StepState, WhyMissed, Written,
 };
 
 use atlas_contract::Moment;
@@ -76,6 +76,23 @@ impl Talk {
             heard_at: None,
             waited: Waited::default(),
         }
+    }
+
+    /// The conversation as another agent goes on with it, once the one before has gone.
+    #[must_use]
+    pub fn going_on(&self) -> Self {
+        let mut next = Self {
+            rows: self.rows.going_on(),
+            details: self.details.clone(),
+            turns_over: self.turns_over.clone(),
+            asks_over: self.asks_over.clone(),
+            heard_at: self.heard_at,
+            ..Self::new(self.can)
+        };
+        next.stand();
+        // A reader begins with the view.
+        next.changes();
+        next
     }
 
     pub const fn view(&self) -> &TalkView {

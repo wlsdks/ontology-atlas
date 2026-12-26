@@ -90,6 +90,11 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
   again.
 - **A panel's conversation outlives its terminal.** It is held under the id of its opening. Going on ends the program that
   still runs, starts another with the session the hooks named last, and keeps the lines. A page names the opening alone.
+- **A run whose rules Atlas makes is a value** (`RuledRun` in `terminal-host`): how it starts, its rules, servers, tools
+  and mode, each a type. The page chooses, `task_asks/panel_run.rs` makes the value, and one line of a shell is made of
+  it. The two settings that keep Git's reads from writing stand in that line, so no lookup is let through without them.
+- **An agent that has nothing to do gives its terminal back** (`task_asks/talks/of_panels.rs`). `Talk::is_at_rest` says
+  so, and what is not known counts as no. The end and a message exclude each other: one that is being ended takes none.
 - **A judge gets the arguments as they were given, or is told that they are cut.** Past 256 KiB they are, and then no rule
   lets the request go.
 - **The right to answer is a value without a copy** (`RightToAnswer`). The first answer takes it, whether it came from the

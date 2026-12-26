@@ -30,6 +30,25 @@ impl Rows {
         }
     }
 
+    /// The same lines for an agent that is started anew, with nothing of what stood open with the one before.
+    pub(super) fn going_on(&self) -> Self {
+        let before = &self.view;
+        let view = TalkView {
+            lines: before.lines.clone(),
+            let_go: before.let_go,
+            has_unheard_past: before.has_unheard_past,
+            turns: before.turns.clone(),
+            ..TalkView::new()
+        };
+        Self {
+            view,
+            said: self.said.clone(),
+            bytes: self.bytes,
+            let_go_until: self.let_go_until,
+            changes: Vec::new(),
+        }
+    }
+
     pub(super) const fn view(&self) -> &TalkView {
         &self.view
     }

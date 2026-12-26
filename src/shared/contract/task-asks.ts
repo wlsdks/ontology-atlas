@@ -275,7 +275,13 @@ export type TalkChange = { "kind": "added", before: ItemKey | null, line: TalkLi
 
 export type TalkConversation = { "kind": "new", } | { "kind": "goes-on", opened: string, };
 
-export type TalkLine = { id: ItemKey, turn: ItemKey | null, saidAt: Moment | null, body: LineBody, };
+export type TalkLine = { id: ItemKey,
+/**
+ * A turn is told before a line names it. `None` is a gap, or a message that waits: it keeps its place and later
+ * `became` part of the turn that runs, whose lines stand on both sides of it, or of the next one, or
+ * stays of none.
+ */
+turn: ItemKey | null, saidAt: Moment | null, body: LineBody, };
 
 export type TalkMode = "asks" | "plans";
 

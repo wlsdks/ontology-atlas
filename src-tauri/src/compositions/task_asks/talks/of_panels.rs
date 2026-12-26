@@ -1,0 +1,350 @@
+//! What only a panel's conversation has: another agent may go on with it, and one that has nothing to do is ended.
+//! The terminals are shared with Work, and a panel is left far more often than it is closed.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime};
+
+use agent_talk::{Heard, Said, SaidAt};
+use terminal_host::HearsTalk;
+use turn_engine::Talk;
+
+use crate::acp::session::hosted_agents::PlaceOfTalk;
+use crate::compositions::task_asks::panels::{PanelTalk, RunKind};
+
+use super::{CAN, HeldTalk, HeldTalks, OfTalk, Whose};
+
+pub(super) const IDLE_ENDS_AFTER: Duration = Duration::from_mins(10);
+/// A run without tools answers once. It has this long to write down what was said, and goes on as any other.
+const ANSWERED_ENDS_AFTER: Duration = Duration::from_secs(30);
+/// Of those whose terminal is held no more. A panel may still show one, and go on with it.
+const MOST_LET_GO: usize = 12;
+
+/// Is told whether the agent was ended.
+type ToldOfTheEnd = Box<dyn FnOnce(bool) + Send>;
+/// Ends the agent of a terminal unless the person is at it, without a wait: whoever asks hears every terminal.
+type Ends = Arc<dyn Fn(&str, ToldOfTheEnd) + Send + Sync>;
+
+pub(super) struct OfOnePanel {
+    pub(super) place: Arc<PlaceOfTalk>,
+    pub(super) atlas_server: Option<String>,
+    ends_after: Duration,
+    /// When its terminal was held no more.
+    let_go_at: Option<Instant>,
+}
+
+/// How long the agent has had nothing to do.
+#[derive(Default)]
+pub(super) struct Pause {
+    since: Option<Instant>,
+    messages_on_their_way: usize,
+    is_ending: bool,
+}
+
+impl HeldTalk {
+    /// When the agent is to be ended where nothing happens before. `None` while it has something to do, or is
+    /// being ended.
+    pub(super) fn pause_ends_at(&mut self, now: Instant) -> Option<Instant> {
+        let ends_after = self.panel.as_ref()?.ends_after;
+        let pause = &mut self.pause;
+        if !self.talk.is_at_rest() || pause.messages_on_their_way > 0 {
+            pause.since = None;
+            return None;
+        }
+        let since = *pause.since.get_or_insert(now);
+        (!pause.is_ending).then(|| since + ends_after)
+    }
+
+    fn begins_to_end(&mut self, now: Instant) -> bool {
+        let is_due = self.pause_ends_at(now).is_some_and(|at| at <= now);
+        self.pause.is_ending |= is_due;
+        is_due
+    }
+}
+
+/// A message is on its way to the agent, which is not ended until it is dropped.
+pub(crate) struct OnItsWay {
+    talks: Arc<HeldTalks>,
+    terminal: String,
+}
+
+impl Drop for OnItsWay {
+    fn drop(&mut self) {
+        let mut held = self.talks.held();
+        let of = held.iter_mut().find(|(of, _)| of.terminal == self.terminal);
+        if let Some((_, one)) = of {
+            one.pause.messages_on_their_way -= 1;
+            one.pause.since = None;
+        }
+    }
+}
+
+impl HeldTalks {
+    /// `None` where the agent is being ended.
+    pub(crate) fn begins_to_send(self: &Arc<Self>, terminal: &str) -> Option<OnItsWay> {
+        let mut held = self.held();
+        let (_, one) = held.iter_mut().find(|(of, _)| of.terminal == terminal)?;
+        if one.pause.is_ending {
+            return None;
+        }
+        one.pause.messages_on_their_way += 1;
+        Some(OnItsWay {
+            talks: Arc::clone(self),
+            terminal: terminal.to_owned(),
+        })
+    }
+
+    /// The terminals of every conversation of the fix. Nothing passes in one of them any more.
+    pub(crate) fn of_fix(&self, fix: &str) -> Vec<String> {
+        let held = self.held();
+        let of_it = held.iter().filter(|(_, one)| {
+            let panel = one.panel.as_ref();
+            panel.is_some_and(|panel| panel.place.ends_with_fix(fix))
+        });
+        of_it.map(|(of, _)| of.terminal.clone()).collect()
+    }
+
+    /// The program of the new terminal did not start, so the conversation is where it was.
+    pub(crate) fn did_not_open(&self, talk: &PanelTalk, before: Option<String>) {
+        let Some(new) = talk.moves_to(before) else {
+            return;
+        };
+        if !talk.is_in(&new) {
+            self.forget(|of| *of == OfTalk::new(Whose::Panel, &new));
+        }
+    }
+
+    /// The conversation went on in another terminal. What this one has goes with it, or at once where it is held
+    /// no more.
+    pub(crate) fn went_on_from(&self, terminal: &str) {
+        let of = OfTalk::new(Whose::Panel, terminal);
+        let is_let_go = {
+            let held = self.held();
+            let panel = held.get(&of).and_then(|one| one.panel.as_ref());
+            panel.is_some_and(|panel| panel.let_go_at.is_some())
+        };
+        if is_let_go {
+            self.forget(|one| *one == of);
+        }
+    }
+
+    fn begin_in_a_panel(&self, terminal: &str, before: Option<&str>, panel: OfOnePanel) {
+        let mut held = self.held();
+        let earlier = before.and_then(|before| {
+            let of = OfTalk::new(Whose::Panel, before);
+            let one = held.get_mut(&of)?;
+            self.has_gone(&of, one);
+            Some(one.talk.going_on())
+        });
+        let of = OfTalk::new(Whose::Panel, terminal);
+        let talk = earlier.unwrap_or_else(|| Talk::new(CAN));
+        let one = HeldTalk::new(&of, talk, Some(panel));
+        held.insert(of, one);
+    }
+
+    /// The agent has ended, whether or not that was heard yet.
+    fn has_gone(&self, of: &OfTalk, one: &mut HeldTalk) {
+        let gone = Heard {
+            at: SaidAt::from(SystemTime::now()),
+            said: Said::Gone,
+        };
+        one.talk.hear(gone, Instant::now());
+        self.tell_changes(of, one);
+    }
+
+    fn begins_to_end(&self, of: &OfTalk, now: Instant) -> bool {
+        let mut held = self.held();
+        held.get_mut(of).is_some_and(|one| one.begins_to_end(now))
+    }
+
+    fn did_not_end(&self, of: &OfTalk) {
+        if let Some(one) = self.held().get_mut(of) {
+            one.pause.is_ending = false;
+            one.pause.since = None;
+        }
+    }
+
+    /// Keeps what was said, of the newest few.
+    fn let_go(&self, of: &OfTalk) {
+        let oldest = {
+            let mut held = self.held();
+            if let Some(one) = held.get_mut(of) {
+                self.has_gone(of, one);
+                if let Some(panel) = &mut one.panel {
+                    panel.let_go_at = Some(Instant::now());
+                }
+            }
+            let let_go = held.iter().filter_map(|(of, one)| {
+                let at = one.panel.as_ref()?.let_go_at?;
+                Some((at, of.clone()))
+            });
+            let mut let_go: Vec<_> = let_go.collect();
+            let_go.sort_unstable();
+            let too_many = let_go.len().saturating_sub(MOST_LET_GO);
+            let_go.truncate(too_many);
+            let_go
+        };
+        self.forget(|of| oldest.iter().any(|(_, one)| one == of));
+    }
+}
+
+/// Hears the agent of a panel, whichever terminal it gets.
+pub(crate) struct OfPanel {
+    pub(crate) talks: Arc<HeldTalks>,
+    pub(crate) ends: Ends,
+    pub(crate) talk: Arc<PanelTalk>,
+    pub(crate) place: Arc<PlaceOfTalk>,
+    /// Which has this name in that run alone.
+    pub(crate) atlas_server: Option<String>,
+}
+
+impl HearsTalk for OfPanel {
+    fn opened(&self, terminal: &str) {
+        let before = self.talk.moves_to(Some(terminal.to_owned()));
+        let panel = OfOnePanel {
+            place: Arc::clone(&self.place),
+            atlas_server: self.atlas_server.clone(),
+            ends_after: match self.talk.run {
+                RunKind::WithoutTools => ANSWERED_ENDS_AFTER.min(self.talks.idle_ends_after),
+                RunKind::Asks | RunKind::OnAFix(_) => self.talks.idle_ends_after,
+            },
+            let_go_at: None,
+        };
+        self.talks
+            .begin_in_a_panel(terminal, before.as_deref(), panel);
+    }
+
+    fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {
+        for one in &said {
+            if let Said::GoesOnAs { session } = &one.said {
+                self.talk.goes_on_as(terminal, session.as_ref());
+            }
+        }
+        let of = OfTalk::new(Whose::Panel, terminal);
+        let again_at = self.talks.hear_of(&of, said, now);
+        if self.talks.begins_to_end(&of, now) {
+            let (talks, terminal) = (Arc::clone(&self.talks), of.terminal.clone());
+            let ended = move |has_ended: bool| {
+                if !has_ended {
+                    talks.did_not_end(&of);
+                }
+            };
+            (self.ends)(&terminal, Box::new(ended));
+            // It looks again by then, where the person was at the terminal.
+            return Some(now + self.talks.idle_ends_after);
+        }
+        again_at
+    }
+
+    fn forgotten(&self, terminal: &str) {
+        let of = OfTalk::new(Whose::Panel, terminal);
+        if self.talk.is_in(terminal) {
+            self.talks.let_go(&of);
+        } else {
+            self.talks.forget(|one| *one == of);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc::channel;
+
+    use agent_talk::{Ended, ItemKey, LastWords, RunsOn};
+    use uuid::Uuid;
+
+    use super::*;
+
+    fn panel(
+        talks: &Arc<HeldTalks>,
+        ends: impl Fn(&str, ToldOfTheEnd) + Send + Sync + 'static,
+    ) -> OfPanel {
+        OfPanel {
+            talks: Arc::clone(talks),
+            ends: Arc::new(ends),
+            talk: Arc::new(PanelTalk::new(
+                Uuid::new_v4(),
+                "/vault".into(),
+                RunKind::Asks,
+            )),
+            place: Arc::new(PlaceOfTalk::vault("/vault".into())),
+            atlas_server: None,
+        }
+    }
+
+    fn answers() -> Vec<Heard> {
+        let turn = ItemKey::new("t1");
+        let says = |second: u64, said: Said| Heard {
+            at: SaidAt::epoch_micros(second * 1_000_000),
+            said,
+        };
+        let rests = Said::Rests {
+            turn: turn.clone(),
+            how: Ended::Whole,
+            last: LastWords::Read("done".into()),
+            left_running: RunsOn::Nothing,
+        };
+        vec![says(1, Said::Works { turn }), says(2, rests)]
+    }
+
+    #[test]
+    fn a_message_and_an_end_exclude_each_other() {
+        let talks = Arc::new(HeldTalks::new());
+        let (asked, was_asked) = channel::<ToldOfTheEnd>();
+        let panel = panel(&talks, move |_, ended| asked.send(ended).unwrap());
+        panel.opened("one");
+        // Its last words are waited for, as they may still come.
+        let ended = Instant::now();
+        let now = panel.hear("one", answers(), ended).unwrap();
+        assert_eq!(
+            panel.hear("one", Vec::new(), now),
+            Some(now + IDLE_ENDS_AFTER)
+        );
+        assert_eq!(
+            panel.hear("one", answers(), now),
+            Some(now + IDLE_ENDS_AFTER)
+        );
+
+        let sending = talks.begins_to_send("one").unwrap();
+        let later = now + IDLE_ENDS_AFTER;
+        panel.hear("one", Vec::new(), later);
+        drop(sending);
+        assert_eq!(
+            panel.hear("one", Vec::new(), later),
+            Some(later + IDLE_ENDS_AFTER),
+            "it is counted from the message on"
+        );
+        assert!(was_asked.try_recv().is_err());
+
+        let later = later + IDLE_ENDS_AFTER;
+        panel.hear("one", Vec::new(), later);
+        let ended = was_asked.try_recv().unwrap();
+        assert!(talks.begins_to_send("one").is_none());
+        panel.hear("one", Vec::new(), later + IDLE_ENDS_AFTER);
+        assert!(was_asked.try_recv().is_err(), "one end at a time");
+        // The person was at the terminal, so it takes messages again.
+        ended(false);
+        assert!(talks.begins_to_send("one").is_some());
+    }
+
+    #[test]
+    fn what_was_said_is_kept_of_the_newest_few_that_have_no_terminal() {
+        let talks = Arc::new(HeldTalks::new());
+        let is_held = |terminal: &str| {
+            let of = OfTalk::new(Whose::Panel, terminal);
+            talks.attach(&of).is_some()
+        };
+        for n in 0..=MOST_LET_GO {
+            let terminal = n.to_string();
+            let panel = panel(&talks, |_, _| {});
+            panel.opened(&terminal);
+            panel.forgotten(&terminal);
+        }
+        assert!(!is_held("0") && is_held("1") && is_held(&MOST_LET_GO.to_string()));
+
+        let moves = panel(&talks, |_, _| {});
+        moves.opened("before");
+        moves.opened("after");
+        moves.forgotten("before");
+        assert!(!is_held("before") && is_held("after"));
+    }
+}

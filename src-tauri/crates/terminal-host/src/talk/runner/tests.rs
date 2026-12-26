@@ -6,7 +6,9 @@ use std::time::Instant;
 
 use agent_talk::{AnsweredBy, Answers, Can, Leave, Order};
 use serde_json::{Value, json};
-use turn_engine::{AnswerGiven, HowHeard, LineBody, Talk, TalkLine, TalkStanding, TalkView};
+use turn_engine::{
+    AnswerGiven, HowHeard, LineBody, Talk, TalkChange, TalkLine, TalkStanding, TalkView,
+};
 
 use super::*;
 use crate::work_folder::WorkFolder;
@@ -191,6 +193,11 @@ impl Scene {
             self.talk.hear(heard, self.now);
         }
         for change in self.talk.changes() {
+            if let TalkChange::Added { line, .. } | TalkChange::Became { line } = &change {
+                let names = |turn: &ItemKey| self.page.turns.iter().any(|told| told.id == *turn);
+                let is_told = line.turn.as_ref().is_none_or(names);
+                assert!(is_told, "a line names a turn before it is told");
+            }
             self.page.take(change);
         }
         assert!(self.page == *self.talk.view(), "a page saw another talk");
@@ -643,6 +650,37 @@ fn a_judge_gets_the_arguments_as_they_were_given_or_is_told_that_they_are_cut() 
 }
 
 #[test]
+fn a_message_taken_into_the_turn_that_runs_keeps_its_place_between_the_lines_of_it() {
+    let mut scene = Scene::new();
+    let mut second = 0;
+    let mut happens = |scene: &mut Scene, report: Value| {
+        second += 1;
+        scene.happens(second, &Hook(report));
+    };
+    happens(&mut scene, prompt("one"));
+    happens(&mut scene, words("t1", "m1", 0, true, "I look."));
+    happens(&mut scene, tool("PreToolUse", "u1", "Bash", &count()));
+    happens(&mut scene, prompt("two"));
+    let waits = scene.talk.view().lines.last().unwrap().clone();
+    assert!(waits.turn.is_none());
+    happens(&mut scene, tool("PostToolUse", "u1", "Bash", &count()));
+    happens(&mut scene, words("t1", "m2", 0, true, "Both."));
+    happens(&mut scene, stop("Both."));
+    let read = [
+        "person: one",
+        "agent: I look.",
+        "step: Bash Done",
+        "person: two",
+        "agent: Both.",
+        "stands: Answered",
+    ];
+    assert_eq!(scene.rows(), read);
+    let lines = &scene.talk.view().lines;
+    assert_eq!(lines[3].id, waits.id);
+    assert!(lines.iter().all(|line| line.turn == lines[0].turn));
+}
+
+#[test]
 fn the_mode_and_the_model_are_those_that_were_named_last() {
     let mut scene = Scene::play(&in_order()[..2]);
     assert!(scene.talk.view().runs_with.mode.is_none());
@@ -662,6 +700,11 @@ fn the_mode_and_the_model_are_those_that_were_named_last() {
     names(
         6,
         json!({ "prompt": "d", "permission_mode": 1, "model": "m".repeat(513) }),
+    );
+    // What a helper runs with is its own.
+    names(
+        7,
+        json!({ "prompt": "e", "permission_mode": "plan", "model": "haiku", "agent_id": "h1" }),
     );
     let runs_with = &scene.talk.view().runs_with;
     assert_eq!(runs_with.mode.as_deref(), Some("default"));

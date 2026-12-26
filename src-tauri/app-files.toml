@@ -858,5 +858,19 @@ kind = "scratch"
 place = "scratch"
 path = "atlas-run-<name>/settings.json"
 owner = "terminal_host::hand_over"
-written_by = ["HandedOver::new"]
+written_by = ["HandedOver::filled", "own_folder", "new_file"]
+kind = "scratch"
+
+[[file]]
+place = "scratch"
+path = "atlas-run-<name>/servers.json"
+owner = "terminal_host::hand_over"
+written_by = ["HandedOver::filled", "new_file"]
+kind = "scratch"
+
+[[file]]
+place = "scratch"
+path = "atlas-run-<name>/instructions.txt"
+owner = "terminal_host::hand_over"
+written_by = ["HandedOver::filled", "new_file"]
 kind = "scratch"

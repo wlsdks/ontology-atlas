@@ -22,6 +22,7 @@ pub(super) struct Ending {
     pub(super) until: Instant,
 }
 
+#[derive(Clone)]
 pub(super) struct OverTurn {
     id: ItemKey,
     pub(super) at: SaidAt,

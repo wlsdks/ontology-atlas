@@ -55,8 +55,8 @@ impl Terminals {
         Err(Refusal::NotSupportedHere)
     }
 
-    pub fn end_unless_in_use(&self, _id: &str) -> Result<bool, Refusal> {
-        Err(Refusal::NotSupportedHere)
+    pub fn end_unless_in_use(&self, _id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+        ended(true);
     }
 
     pub fn runs_a_program(&self, _id: &str) -> Result<Option<bool>, Refusal> {

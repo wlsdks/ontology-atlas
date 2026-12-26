@@ -172,7 +172,19 @@ fn register_operations<R: tauri::Runtime>(
     );
     let reads = compositions::task_asks::reads::Reads::of(
         app.state::<started_work::StartedWork>().inner().clone(),
+        compositions::task_asks::panel_run::OfTheApp {
+            fix: Box::new({
+                let app = app.clone();
+                move |fix, folder| acp::session::run_of_talk::PlaceOfFix::find(&app, fix, folder)
+            }),
+            atlas_server: Box::new({
+                let app = app.clone();
+                move || agent_setup::program_for_agents(&app)
+            }),
+            token: Box::new(connectors::secrets::stored_token),
+        },
     );
+    app.manage(reads.clone());
     compositions::task_asks::operations::register(catalogue, &reads);
     acp::operations::register(
         catalogue,
@@ -512,7 +524,11 @@ pub fn run() {
         ))
         .manage(workarounds::fix_worktree::FixStarts::default())
         .manage(workarounds::fix_worktree::FixConversations::<tauri::Wry> {
-            end_all: |app, fix_id| app.state::<AcpSessions>().end_fix(fix_id),
+            end_all: |app, fix_id| {
+                let talks = app.try_state::<compositions::task_asks::reads::Reads>();
+                let ended = talks.map_or(Ok(()), |talks| talks.end_of_fix(fix_id));
+                app.state::<AcpSessions>().end_fix(fix_id).and(ended)
+            },
         })
         .manage(ToolReplies(vault_agent_tools::replies_sent_in))
         .manage::<llm::InstalledFolderSide>(Arc::new(vault_agent_tools::AgentFolder::installed()))

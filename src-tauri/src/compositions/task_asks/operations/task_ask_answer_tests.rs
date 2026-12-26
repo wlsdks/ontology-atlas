@@ -44,6 +44,26 @@ fn an_answer_reaches_the_request_it_was_given_to_once_and_the_log_says_no_word_o
 }
 
 #[test]
+fn a_second_answer_that_differs_changes_nothing_of_the_first() {
+    let desk = Desk::asking(&[command("one"), command("two")]);
+    let acts = desk.acts();
+    let allow = json!({ "kind": "allow-once" });
+    let refuse = json!({ "kind": "refuse", "reason": "no" });
+    for (n, (asked, first, second)) in [("one", &allow, &refuse), ("two", &refuse, &allow)]
+        .into_iter()
+        .enumerate()
+    {
+        let id = desk.id_of(asked);
+        let offered = [first, second].map(|answer| offer(&acts, &id, answer).unwrap());
+        assert_eq!(press(&acts, &offered[0]), "done");
+        assert_eq!(press(&acts, &offered[1]), "task-ask-not-waiting");
+        assert_eq!(offer(&acts, &id, second), Err("task-ask-not-waiting"));
+        let behavior = ["allow", "deny"][n];
+        assert_eq!(desk.decision(n)["behavior"], behavior);
+    }
+}
+
+#[test]
 fn a_request_that_waits_no_more_is_not_answered() {
     let desk = Desk::asking(&[command("one")]);
     let acts = desk.acts();

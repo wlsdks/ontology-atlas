@@ -68,6 +68,7 @@ impl Named {
             session_id: Option<Value>,
             hook_event_name: Option<Value>,
             source: Option<Value>,
+            agent_id: Option<Value>,
         }
         let beside: Option<Beside> = serde_json::from_slice(written).ok();
         let name = |value: Option<Value>| match value {
@@ -77,6 +78,9 @@ impl Named {
         let Some(beside) = beside else {
             return Self::default();
         };
+        // A helper runs with a model and a mode of its own, which are not the conversation's.
+        let is_of_a_helper = beside.agent_id.is_some();
+        let of_the_talk = |value| name(value).filter(|_| !is_of_a_helper);
         let event = name(beside.hook_event_name);
         let source = name(beside.source);
         let holds_words = match event.as_deref() {
@@ -88,8 +92,8 @@ impl Named {
         };
         let session = name(beside.session_id).and_then(|name| SessionName::read(&name));
         Self {
-            mode: name(beside.permission_mode),
-            model: name(beside.model),
+            mode: of_the_talk(beside.permission_mode),
+            model: of_the_talk(beside.model),
             session: session.map(|name| NamedSession { name, holds_words }),
         }
     }

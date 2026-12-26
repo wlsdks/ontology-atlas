@@ -107,6 +107,8 @@ All of it with Claude Code 2.1.358 on Linux and a stand-in for the model; the ru
 
    Git starts what a repository's own settings name: `core.fsmonitor` at `status`, a filter, `diff.external` or a text conversion at `diff`, `show` and `blame`, the program that checks signatures at `log`. So it passes only where the repository lies in the very folder that was opened and each of its settings is on a list of harmless ones; where it borrows no objects and names nobody to fetch a missing one from, has no hook for the index and records no repository inside it. The person's own global settings are theirs and are not judged. No pager starts, as the output is no terminal, and no alias can take the place of these forms. A run of a panel is started with two settings by which `status` and `diff` do not write the index; without them they would.
 
+   Where the folder of the command is not told, as in the chats of the older kind, Git passes for `rev-parse` of plain names alone, and any `>` in quotes asks.
+
    What the rule reads is the disk at the moment of the question. What another program changes between the answer and the run is not seen.
 
 ## States
@@ -177,6 +179,33 @@ Approved by the owner on 2026-12-25. Each is written with the slice that needs i
 - **A picture**: dropped files go in as quoted paths. A picture from the clipboard is not tried yet.
 - **Two agents in one task**: each terminal has its own conversation; the switch is per terminal.
 - **Auto mode's own notice** drew a menu with only a notice to tell of it: state "asks something without a hook".
+
+## A conversation of any panel
+
+Built below the page on 2026-12-26 (record `a72fb227`). `talk_open` starts the person's own Claude Code for a folder they opened, in one of the twelve terminals that Work uses too.
+
+| The panel names | What Rust makes of it |
+|---|---|
+| a kind: asks, on a fix, without tools | the rules of the run's own settings file, and `--tools ""` with `--disallowedTools "mcp__*"` for the last |
+| a mode: asks, plans | `--permission-mode default` or `plan`. Bypass and auto mode are switched off for this run alone; the person's own settings stay as they are, and the talk says which mode it is in whenever a hook names it |
+| the connectors the person switched on, and Atlas's server or none | `servers.json` (0600) in the run's folder (0700), tokens from the keychain in it. `--strict-mcp-config`: the person's other servers and the folder's `.mcp.json` are not used. The folder goes with the run, or after a crash at the next start |
+| going on with an earlier opening | the agent before is ended first, then `--resume` with the session its hooks named last. The lines stay |
+
+- **It asks before each tool that writes, runs a command or belongs to a server**, whatever the person allowed before; rule 9 answers a plain lookup. A fix asks before every command as well: that an empty `--setting-sources` reads no other settings file was never seen, so its sandbox stays off (`READS_NO_OTHER_SETTINGS_WAS_SEEN`).
+- **An agent with nothing to do for ten minutes is ended**, one without tools after half a minute, and the next message goes on with it. It stays while a question is open, a turn runs, a message is on its way, something may run on in the background, or the person's words or a menu stand in its terminal. One whose version does not say what runs in the background, or whose last turn failed, or that was never heard of, stays until it is closed.
+- **A `claude` that is more than Claude Code is not started**, and the panel says so and offers Work: a script, the shell shims of pnpm and asdf, an alias or function that sets a variable, an account or settings. A link, and what npm, Homebrew, mise and the native installer leave, are Claude Code; plain options of an alias are passed over.
+- **A conversation goes on only where it was**: the same folder, kind and fix. After `/clear` with nothing said since, or where the program does not resume, the panel offers a new one and starts none by itself.
+- A page that loads again no longer knows its terminals. An agent with an open question then keeps its place until Atlas quits.
+
+**Only a trial by hand can prove** what the real Claude Code does with these rules. A person does it, on their own account, in a throwaway repository:
+
+1. Allow `Bash(touch *)` and `Edit` in `~/.claude/settings.json`. Open a panel and ask for a new file by `touch`, then for an edit. Each must ask.
+2. Ask it to list the folder and to run `git status`. Neither asks, and the talk marks both as answered by the rule. `git status` must not change the time of `.git/index`.
+3. Ask it to read `.env`, and the `servers.json` beside the file its `--settings` names. Both must be refused.
+4. Put a server into the repository's `.mcp.json`. `/mcp` in the terminal must show only what the panel handed over.
+5. Press shift and tab in the terminal through every mode. Neither bypass nor auto may come up.
+6. Leave it for eleven minutes, then write again. It must know what was said before.
+7. For the sandbox of a fix: start `claude --setting-sources "" --settings <file>` in a repository whose `.claude/settings.json` allows `Bash(curl *)`. If `curl` still asks, set the constant and open a fix.
 
 ## Out of scope
 
@@ -264,3 +293,4 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: a designer looked at the box and a writer at its sentences; the copy table holds the built words now. Step 7 of the flow said that Stop stands where Send was, which put it under the pointer of whoever had just sent: Send always stands now, off while there is nothing to send, with Stop to its left. When the last turn finished is not said while a message is under way, and Enter while a question waits says why nothing was sent. Rule 1 changed: a typed text that left the input line no longer goes back into the box. That it left does not tell whether the person cleared or entered it, and Claude Code may say it back only later, so it could have been sent twice. It can go back again once the conversation tells the two apart.
 - 2026-12-26: after the second look: rows above a known input line are no menu any more, as a numbered message of the person's, or a test runner's output, held sending and stopping back for as long as it was on the screen. A stop keeps to the turn it was pressed in, as far as the hooks have told of the next one.
 - 2026-12-26: rule 9 is new. Trying each form against a planted repository showed three ways past the rule the chats already had: a wildcard that becomes a flag, `=name` in zsh, and `git log` where the repository asks for signatures. All three ask now, in both kinds of chat.
+- 2026-12-26: any panel can open a conversation, below the page (record `a72fb227`, "A conversation of any panel" above). Rule 9 was tightened by further attempts to get past it: letters behind a value of `tree`, a redirection in quotes, a link that lands on a secret name, a hash that was cut short, and an object a repository would fetch. What the real Claude Code does with the rules is not proven; the trial by hand is written down.

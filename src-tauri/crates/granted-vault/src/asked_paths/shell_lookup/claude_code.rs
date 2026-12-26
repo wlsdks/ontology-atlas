@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::git_forms::{GIT_LISTS, GIT_LOG_FLAGS, GIT_READS, is_count_flag};
+use super::git_forms::{GIT_LISTS, GIT_LOG_FLAGS, GIT_READS};
 use super::{
     GREP, Word, argument_reads, may_become_a_flag, may_match, ordinary_name,
     secret_word_in_file_name, stage_reads,
@@ -304,4 +304,13 @@ fn git(roots: &[PathBuf], base: &Path, arguments: &[Word]) -> bool {
             .is_some_and(|lines| lines.bytes().all(|one| one.is_ascii_digit()));
         flags.contains(&flag) || also.contains(&flag) || is_context || is_count_flag(flag)
     })
+}
+
+/// `-20` or `-n20`.
+fn is_count_flag(flag: &str) -> bool {
+    let digits = flag
+        .strip_prefix("-n")
+        .or_else(|| flag.strip_prefix('-'))
+        .unwrap_or_default();
+    !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit())
 }
