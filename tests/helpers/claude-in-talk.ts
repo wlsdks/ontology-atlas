@@ -18,6 +18,8 @@ export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuse
   let gate: (() => Promise<boolean>) | null = null;
   const asked: string[] = [];
   let asksToOpen = 0;
+  let starting: { ends: Promise<void>; end: () => void } | null = null;
+  let starts = 0;
   let isWorking = false;
   let queued = 0;
   const takes = (text: string) => {
@@ -42,6 +44,11 @@ export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuse
   };
   const wire: TalkWire = {
     ...talk.wire,
+    list: async (of) => {
+      starts += 1;
+      await starting?.ends;
+      return talk.wire.list(of);
+    },
     open: async (asked) => {
       asksToOpen += 1;
       const mayStart = gate === null || await gate();
@@ -97,6 +104,18 @@ export function claudeInTalk({ onAsked = () => {}, onAnswered = () => {}, refuse
       isWorking = false;
       queued = 0;
       talk.tell({ kind: 'stands', stands: 'ended' });
+    },
+    /** How often a panel read which conversations there are, which is how it starts. */
+    get starts() { return starts; },
+    /** Panels stay starting until `isReady`. */
+    holdStarts() {
+      let end = () => {};
+      const ends = new Promise<void>((resolve) => { end = resolve; });
+      starting = { ends, end };
+    },
+    isReady() {
+      starting?.end();
+      starting = null;
     },
     /** Lets a terminal open only once `mayStart` says whether it does. */
     hold(mayStart: () => Promise<boolean>) { gate = mayStart; },

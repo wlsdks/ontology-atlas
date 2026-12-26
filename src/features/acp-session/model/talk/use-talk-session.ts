@@ -774,10 +774,11 @@ export function useTalkSession({
     return true;
   }, [fixId, holdLimit, latest, link, updateEvents, vaultRoot, wire]);
 
-  const startNow = useCallback(async () => {
+  const startNow = useCallback(async (generation: number) => {
     // A panel put back at once would else be set to rest by the end of the last one.
     await stoppingRef.current;
-    if (vaultRoot === null || disposedRef.current || latest.current.folderHeld || statusRef.current !== 'idle') return;
+    // One that an end overtook leaves the folder to the start after that.
+    if (generationRef.current !== generation || vaultRoot === null || disposedRef.current || latest.current.folderHeld || statusRef.current !== 'idle') return;
     setError(null);
     // One whose start was cut off by an end is begun over.
     if (takingUpRef.current !== null && takingUpRef.current === sessionIdRef.current) {
@@ -788,7 +789,6 @@ export function useTalkSession({
     takingUpRef.current = null;
     if (sessionIdRef.current === null) {
       const { resumeFirst: first, resumeLatest: wantsLatest, job: ofJob } = latest.current;
-      const generation = generationRef.current;
       const here = await readPast();
       // Another start, or an end, came meanwhile.
       if (generationRef.current !== generation || disposedRef.current || statusRef.current !== 'idle' || sessionIdRef.current !== null) return;
@@ -815,7 +815,7 @@ export function useTalkSession({
   const start = useCallback((): Promise<void> => {
     const generation = generationRef.current;
     if (startingRef.current?.runtimeId === runtimeId && startingRef.current.generation === generation) return startingRef.current.starts;
-    const starts = startNow().finally(() => { if (startingRef.current?.starts === starts) startingRef.current = null; });
+    const starts = startNow(generation).finally(() => { if (startingRef.current?.starts === starts) startingRef.current = null; });
     startingRef.current = { runtimeId, generation, starts };
     return starts;
   }, [runtimeId, startNow]);

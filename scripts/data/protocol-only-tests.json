@@ -1,17 +1,17 @@
 {
   "files": [
+    "src/widgets/acp-chat-panel/ui/AcpChatPanel.own-turn.test.tsx",
+    "src/widgets/acp-chat-panel/ui/AcpChatPanel.started-work.test.tsx"
+  ],
+  "goWithAcp": [
     "src/app/router/folder-hold-between-agents.test.tsx",
     "src/views/home/model/map-features/question-retry.test.tsx",
     "src/views/home/ui/map-overlays/TopologyAgentDock.requests.test.tsx",
     "src/views/home/ui/map-overlays/a-fix-from-press-to-words.test.tsx",
     "src/views/library/ui/agent/LibraryAgentDock.lifecycle.test.tsx",
+    "src/views/library/ui/page/LibraryPage.page-writes.test.tsx",
     "src/views/unknowns/ui/UnknownsPage.conversation.test.tsx",
     "src/widgets/acp-chat-panel/model/answer-turn/answer-turn-handover.test.tsx",
-    "src/widgets/acp-chat-panel/ui/AcpChatPanel.own-turn.test.tsx",
-    "src/widgets/acp-chat-panel/ui/AcpChatPanel.started-work.test.tsx"
-  ],
-  "goWithAcp": [
-    "src/views/library/ui/page/LibraryPage.page-writes.test.tsx",
     "src/widgets/acp-chat-panel/ui/AcpChatPanel.failed-answer.test.tsx",
     "src/widgets/acp-chat-panel/ui/AcpChatPanel.folder-hold.test.tsx",
     "src/widgets/acp-chat-panel/ui/AcpChatPanel.mapping-run.test.tsx",
