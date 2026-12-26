@@ -112,8 +112,8 @@ impl Talk {
                 turn,
                 how,
                 last,
-                runs_on,
-            } => self.rest(turn, at, how, last, runs_on, now),
+                left_running,
+            } => self.rest(turn, at, how, last, left_running, now),
             Said::Person {
                 of,
                 turn,

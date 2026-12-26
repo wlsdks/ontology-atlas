@@ -161,7 +161,7 @@ fn rests(turn: &str, reads: &str) -> Said {
         turn: key(turn),
         how: Ended::Whole,
         last: LastWords::Read(reads.into()),
-        runs_on: RunsOn::Nothing,
+        left_running: RunsOn::Nothing,
     }
 }
 
@@ -242,7 +242,7 @@ fn parts_stand_in_their_order_and_a_missing_one_is_shown_as_missing() {
         turn: key("t1"),
         how: Ended::NotTold,
         last: LastWords::NotTold,
-        runs_on: RunsOn::Nothing,
+        left_running: RunsOn::Nothing,
     });
     assert_eq!(scene.lines(), ["agent?: a | c | e"]);
     scene.hear(words("t1", "m1", 1, PartPlace::Within, "b"));

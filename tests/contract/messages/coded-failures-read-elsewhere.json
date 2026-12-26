@@ -591,5 +591,42 @@
       }
     ],
     "why": "A page defect: the card offers only answers that fit. It says that the answer was not sent and that the terminal takes one."
+  },
+  "task-ask-leave-not-noted": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/work-status/ui/work/answer/page-asks.ts",
+        "sentence": "workStatus.answerHere.failed"
+      }
+    ],
+    "why": "The disk had no room for the line of a leave, so nothing went. The card says that the answer was not sent and that the terminal takes one."
+  },
+  "task-talk-no-talk": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/task_talk.rs"
+      }
+    ],
+    "why": "No page opens the conversation yet. The one that does shows the terminal where it is not held."
+  },
+  "task-talk-before-not-held": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/task_talk_before.rs"
+      }
+    ],
+    "why": "No page asks for earlier lines yet. The one that does keeps the lines it has."
+  },
+  "task-talk-step-not-held": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/task_asks/operations/task_talk_step.rs"
+      }
+    ],
+    "why": "No page asks for what a step gave back yet. The one that does says that it is held no more."
   }
 }

@@ -18,8 +18,6 @@ doctest = false
 [dependencies]
 # The spelling of what a page is shown as it is.
 atlas-contract = { path = "../atlas-contract" }
-# Written by `#[wire]`; already in the graph.
-serde = { version = "1", features = ["derive"] }
 
 [lints]
 workspace = true

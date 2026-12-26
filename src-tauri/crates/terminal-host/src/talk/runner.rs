@@ -177,11 +177,11 @@ impl Runner {
                 background_tasks,
             } => {
                 // The list is there and empty when nothing goes on.
-                let runs_on = match background_tasks {
+                let left_running = match background_tasks {
                     Some(tasks) if tasks.is_empty() => RunsOn::Nothing,
                     _ => RunsOn::MayBe,
                 };
-                self.stop(at, Ended::Whole, last_assistant_message, runs_on);
+                self.stop(at, Ended::Whole, last_assistant_message, left_running);
             }
             Report::StopFailure { error } => {
                 let by = error.as_deref().map_or(FailedBy::Unknown, failed_by);
@@ -569,13 +569,13 @@ impl Runner {
         }
     }
 
-    fn stop(&mut self, at: SaidAt, how: Ended, reads: Option<String>, runs_on: RunsOn) {
+    fn stop(&mut self, at: SaidAt, how: Ended, reads: Option<String>, left_running: RunsOn) {
         let is_known = self.turn_at(at).is_some_and(|turn| match &turn.over {
             None => true,
             Some(over) => at <= over.at,
         });
         if is_known || self.begin_unasked(at).is_some() {
-            self.rests(at, how, reads, runs_on);
+            self.rests(at, how, reads, left_running);
         }
     }
 
@@ -588,7 +588,7 @@ impl Runner {
         self.rests(at, Ended::Stopped, None, RunsOn::Nothing);
     }
 
-    fn rests(&mut self, at: SaidAt, how: Ended, reads: Option<String>, runs_on: RunsOn) {
+    fn rests(&mut self, at: SaidAt, how: Ended, reads: Option<String>, left_running: RunsOn) {
         let step_ended = self.step_ended;
         let Some(turn) = self.turn_at(at) else {
             return;
@@ -606,7 +606,7 @@ impl Runner {
                 turn: key.clone(),
                 how,
                 last,
-                runs_on,
+                left_running,
             },
         );
         if !was_open {

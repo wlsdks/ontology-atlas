@@ -18,7 +18,7 @@ pub(super) struct Ending {
     how: Ended,
     /// How the last words read, as its end told.
     reads: String,
-    runs_on: RunsOn,
+    left_running: RunsOn,
     pub(super) until: Instant,
 }
 
@@ -82,7 +82,7 @@ impl Talk {
         at: SaidAt,
         how: Ended,
         last: LastWords,
-        runs_on: RunsOn,
+        left_running: RunsOn,
         now: Instant,
     ) {
         let was_open = self.turn.take_if(|open| *open == turn).is_some();
@@ -99,12 +99,12 @@ impl Talk {
                     at,
                     how,
                     reads,
-                    runs_on,
+                    left_running,
                     until,
                 });
             }
-            LastWords::Read(reads) => self.end(&turn, at, how, Some(&reads), runs_on),
-            LastWords::NotTold => self.end(&turn, at, how, None, runs_on),
+            LastWords::Read(reads) => self.end(&turn, at, how, Some(&reads), left_running),
+            LastWords::NotTold => self.end(&turn, at, how, None, left_running),
         }
     }
 
@@ -139,7 +139,7 @@ impl Talk {
         }
         if let Some(said) = self.ending.take() {
             let reads = Some(said.reads.as_str());
-            self.end(&said.turn, said.at, said.how, reads, said.runs_on);
+            self.end(&said.turn, said.at, said.how, reads, said.left_running);
         }
     }
 
@@ -176,7 +176,13 @@ impl Talk {
             }
         }
         let reads = Some(ending.reads.as_str());
-        self.end(&ending.turn, ending.at, ending.how, reads, ending.runs_on);
+        self.end(
+            &ending.turn,
+            ending.at,
+            ending.how,
+            reads,
+            ending.left_running,
+        );
     }
 
     /// Whether these words of `turn` stand there already, as its end told them.
@@ -196,14 +202,14 @@ impl Talk {
         at: SaidAt,
         how: Ended,
         reads: Option<&str>,
-        runs_on: RunsOn,
+        left_running: RunsOn,
     ) {
         if self.over(turn).is_none() {
             remember_over(self, turn.clone(), at);
         }
         let last = self.last_words_of(turn).map(|(place, _)| place);
         for place in self.rows.of_turn(turn) {
-            if runs_on == RunsOn::Nothing {
+            if left_running == RunsOn::Nothing {
                 self.end_of_step_not_told(place);
             }
             let is_read = reads.is_some() && Some(place) == last;

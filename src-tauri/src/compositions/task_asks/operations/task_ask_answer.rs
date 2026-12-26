@@ -114,12 +114,10 @@ impl From<GivenAnswer> for Answer {
     }
 }
 
-impl From<NotAnswered> for TaskAskAnswerFailure {
-    fn from(why: NotAnswered) -> Self {
-        match why {
-            NotAnswered::NotWaiting => Self::NotWaiting,
-            NotAnswered::DoesNotFit => Self::DoesNotFit,
-        }
+const fn why_not(answered: NotAnswered) -> TaskAskAnswerFailure {
+    match answered {
+        NotAnswered::NotWaiting => TaskAskAnswerFailure::NotWaiting,
+        NotAnswered::DoesNotFit => TaskAskAnswerFailure::DoesNotFit,
     }
 }
 
@@ -138,7 +136,7 @@ impl Reads {
                 Arrived::Sent => Became::Done(()),
                 Arrived::NotTaken => Became::NotDone(TaskAskAnswerFailure::NotWaiting),
             },
-            Err(why) => Became::NotDone(why.into()),
+            Err(why) => Became::NotDone(why_not(why)),
         }
     }
 

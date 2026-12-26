@@ -63,7 +63,7 @@ pub enum Said {
         turn: ItemKey,
         how: Ended,
         last: LastWords,
-        runs_on: RunsOn,
+        left_running: RunsOn,
     },
     /// What the person wrote, wherever they wrote it.
     Person {

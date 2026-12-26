@@ -212,7 +212,6 @@ name = "agent-talk"
 version = "0.1.0"
 dependencies = [
  "atlas-contract",
- "serde",
 ]
 
 [[package]]
