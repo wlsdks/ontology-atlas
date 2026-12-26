@@ -9,7 +9,7 @@ use objc2_foundation::{NSDate, NSDateFormatter, NSDateFormatterStyle, NSString};
 const NAMED_BY_WEEKDAY_MS: i64 = 6 * 24 * 60 * 60 * 1000;
 
 pub(super) struct Clock {
-    now: Moment,
+    pub(super) now: Moment,
 }
 
 impl Clock {

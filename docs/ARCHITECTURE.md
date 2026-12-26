@@ -687,8 +687,10 @@ not-found screen: `/en/download/` in the app is an address no screen owns.
 to the app's tree unless the app has no way to it.
 The macOS shell also owns one Rust-native menu-bar item. It shows who waits, from the
 crate `tower-watch` ([`features/menu-bar.md`](features/menu-bar.md)), and opens the existing main
-window, Needs you or Work, or quits. It creates no second window, background service, webview
-tray permission, or website equivalent. A line's press reaches the page as a pressed install link
+window at a session in Work, or quits. Its panel (`src-tauri/src/app_shell/tray/panel.rs`) is made of
+AppKit views on each opening and dropped on closing: a second page would cost WebKit's helpers while the
+window is closed. It creates no webview, background service, webview
+tray permission, or website equivalent. A row's press reaches the page as a pressed install link
 does, by the address Rust keeps until the page takes it; no link from outside names such an address.
 
 **Quitting.** The app menu's Quit is Atlas's own item in place of macOS's, which ends the app

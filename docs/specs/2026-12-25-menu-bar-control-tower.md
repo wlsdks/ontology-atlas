@@ -157,8 +157,7 @@ Website: none
 ## Architecture
 
 - **Rust holds the tower's answer**, joined from the owners that exist (started tasks, sessions, machine facts, build output). The icon and the native menu live from it with no page. The page is given back when the window closes, except while one of the page's own chats works; that ends with S18.
-- **The panel is a second page**, made on opening and given back a minute after closing. It must not turn the shared readings off, end agents when it goes, or join `main`'s grants. Moru's
-  rule in `brand-assets-present.contract.test.ts`, the one-window check in `check-desktop-readiness.mjs` and `docs/ARCHITECTURE.md:784` change with it.
+- **The panel is the system's own views**, made on opening and dropped on closing (2026-12-27; first planned as a second page).
 - **The keeper (S20, S21) is not needed**: closing is not quitting. Quit, crash and update still end agents.
 
 ## Slices
@@ -237,3 +236,5 @@ None open. Decided by the owner on 2026-12-25 (record `a8600513`), each as recom
 - 2026-12-26: row 8 is built with macOS's own login items (`SMAppService`), told apart by the mark macOS puts on the event that opens the app. It goes on with the first agent or terminal at work. A schedule waits until the window was opened once. Left is the panel (row 6), and criterion 4 on the owner's Mac after a real login.
 - 2026-12-26: a schedule runs after a login with no window opened.
 - 2026-12-26: *Quit when they are done* is built. It is offered where only agents are at work and Atlas can read what they do. An agent that waits for the person, or whose state is not known, is not done; a program the person started is not waited for. Opening the window ends the plan, so Atlas never quits under a hand.
+- 2026-12-26: the owner's hand tried a panel: it opened in 13, 2 and 3 ms, took the keyboard while another program stayed in front, and closed on Escape and on a second press. Not tried: a click on another program, full screen, and a file dropped on the icon.
+- 2026-12-27: row 6 is built, of the system's own views and not as a second page. Closing the window ends WebKit's helpers to stay under 60 MB, and a page as panel would bring them back at each opening. So *Architecture*'s second page, its grants and its one-window check are gone. Of the table in *The panel*, slice 1 has who waits, what works and what is idle; the map, this Mac and what Atlas did are not in it yet.
