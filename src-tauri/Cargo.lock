@@ -2906,6 +2906,7 @@ dependencies = [
  "folder-answers",
  "folder-projects",
  "futures-util",
+ "hardened-git",
  "libc",
  "log",
  "machine-calls",

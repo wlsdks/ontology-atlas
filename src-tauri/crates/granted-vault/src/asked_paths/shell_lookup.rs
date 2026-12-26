@@ -11,6 +11,7 @@ use super::{
 };
 
 mod claude_code;
+mod git_forms;
 
 /// Longer commands are scripts, not a look around.
 const COMMAND_MAX_CHARS: usize = 2_000;
@@ -330,12 +331,33 @@ pub fn is_read_only_lookup(
     let Some(stages) = split_stages(command) else {
         return false;
     };
+    let runs_git = |stage: &Vec<Word>| stage.first().is_some_and(|name| name.text == "git");
+    if stages.iter().any(runs_git) && !is_the_agent_s_own_repository(&roots, base) {
+        return false;
+    }
     match passes {
         PlainCommands::ThatNeverStartAnother => {
             stages.iter().all(|stage| stage_reads(&roots, base, stage))
         }
         PlainCommands::ThatClaudeCodeRunsUnasked => claude_code::all_read(&roots, base, &stages),
     }
+}
+
+/// Whether the repository Git finds from `base` lies in a folder the agent was given, whole, and its files name
+/// nothing that a read would start.
+fn is_the_agent_s_own_repository(roots: &[PathBuf], base: &Path) -> bool {
+    let Some(base) = resolve_for_comparison(base) else {
+        return false;
+    };
+    let holds_one = |folder: &&Path| {
+        [".git", "HEAD"]
+            .iter()
+            .any(|name| std::fs::symlink_metadata(folder.join(name)).is_ok())
+    };
+    let nearest = base.ancestors().find(holds_one);
+    nearest.is_some_and(|folder| {
+        roots.iter().any(|root| root == folder) && hardened_git::only_reads_here(folder)
+    })
 }
 
 /// A space that no shell ends a word at, so that `a\u{A0}b` names one file.
@@ -397,7 +419,16 @@ fn split_stages(command: &str) -> Option<Vec<Vec<Word>>> {
                 finish(&mut current, &mut stages);
                 stages.push(Vec::new());
             }
-            '<' | '(' | ')' | '{' | '}' | '!' | '#' | '$' | '`' | '\\' => return None,
+            '<' | '(' | ')' | '{' | '}' | '!' | '#' | '$' | '`' | '\\' | '^' => return None,
+            // zsh puts the whole path of a program in place of `=name`.
+            '=' if current.is_none() => return None,
+            // Some shells take a home folder within a word too, behind `=` or `:`.
+            '~' if current
+                .as_ref()
+                .is_some_and(|word| word.text.ends_with(['=', ':'])) =>
+            {
+                return None;
+            }
             _ => {
                 let word = current.get_or_insert_with(empty_word);
                 if matches!(c, '*' | '?' | '[') {
@@ -568,12 +599,33 @@ fn argument_reads(
     {
         return false;
     }
+    if expands && may_become_a_flag(base, text) {
+        return false;
+    }
     let path = if Path::new(text).is_absolute() {
         PathBuf::from(text)
     } else {
         base.join(text)
     };
     path_reads(roots, &path, expands, folder_allowed)
+}
+
+/// A file may be named `-delete`, and the shell puts its name where `*` stands.
+fn may_become_a_flag(base: &Path, pattern: &str) -> bool {
+    let first = pattern.split('/').next().unwrap_or_default();
+    if !is_wildcard(first) || pattern.starts_with('/') {
+        return false;
+    }
+    let Ok(entries) = std::fs::read_dir(base) else {
+        return true;
+    };
+    let mut names = entries.map(|entry| entry.map(|entry| entry.file_name()));
+    names.any(|name| {
+        name.is_ok_and(|name| {
+            let name = name.to_string_lossy();
+            name.starts_with('-') && may_match(first, &name)
+        })
+    })
 }
 
 /// Inside a root after `..` and links resolve, with every name below it ordinary. A name the

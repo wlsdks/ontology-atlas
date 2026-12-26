@@ -3,106 +3,16 @@
 
 use std::path::{Path, PathBuf};
 
+use super::git_forms::{GIT_LISTS, GIT_READS};
 use super::{
-    GREP, Word, argument_reads, is_count_flag, may_match, ordinary_name, resolve_for_comparison,
-    secret_word_in_file_name, stage_reads,
+    GREP, Word, argument_reads, is_count_flag, may_match, ordinary_name, secret_word_in_file_name,
+    stage_reads,
 };
 
 /// Names looked at for one search of a folder. A larger one asks.
 const MOST_SEARCHED: usize = 20_000;
 /// How often one command may go to another folder.
 const MOST_MOVES: usize = 4;
-
-const GIT_DIFF_FLAGS: &[&str] = &[
-    "--",
-    "-p",
-    "--patch",
-    "--no-patch",
-    "-s",
-    "--stat",
-    "--shortstat",
-    "--numstat",
-    "--name-only",
-    "--name-status",
-    "--summary",
-    "--cached",
-    "--staged",
-    "--no-color",
-    "--color",
-    "--word-diff",
-    "--unified",
-    "--ignore-all-space",
-    "--ignore-space-change",
-    "--diff-filter",
-    "--find-renames",
-    "-w",
-    "-b",
-    "-M",
-];
-
-/// Forms of Git that read, each with the only flags it takes here. `-<number>` passes for those that count.
-const GIT_READS: &[(&str, &[&str])] = &[
-    (
-        "status",
-        &[
-            "--",
-            "-s",
-            "-b",
-            "-sb",
-            "-u",
-            "-uno",
-            "-uall",
-            "--short",
-            "--branch",
-            "--porcelain",
-            "--untracked-files",
-            "--ignored",
-            "--no-color",
-        ],
-    ),
-    ("diff", GIT_DIFF_FLAGS),
-    ("show", GIT_DIFF_FLAGS),
-    ("log", GIT_DIFF_FLAGS),
-    ("blame", &["--", "-w", "-L", "--date"]),
-    (
-        "ls-files",
-        &[
-            "--",
-            "-m",
-            "-o",
-            "-d",
-            "-c",
-            "-s",
-            "--modified",
-            "--others",
-            "--deleted",
-            "--cached",
-            "--stage",
-            "--exclude-standard",
-        ],
-    ),
-];
-
-/// These name a branch or a remote to make one, so they pass with these flags alone.
-const GIT_LISTS: &[(&str, &[&str])] = &[
-    (
-        "branch",
-        &[
-            "-a",
-            "-r",
-            "-v",
-            "-vv",
-            "-av",
-            "--all",
-            "--remotes",
-            "--list",
-            "--show-current",
-            "--verbose",
-            "--no-color",
-        ],
-    ),
-    ("remote", &["-v", "--verbose"]),
-];
 
 /// A `cd` counts only within its own part of a pipe, so each part must hold wherever the shell may be.
 pub(super) fn all_read(roots: &[PathBuf], base: &Path, stages: &[Vec<Word>]) -> bool {
@@ -114,10 +24,13 @@ pub(super) fn all_read(roots: &[PathBuf], base: &Path, stages: &[Vec<Word>]) -> 
             bases.extend(moved.into_iter().flatten());
             return is_near;
         }
-        let has_moved = bases.len() > 1;
+        // In another folder Git reads the settings of whatever repository is there.
+        if bases.len() > 1 && stage.first().is_some_and(|name| name.text == "git") {
+            return false;
+        }
         bases
             .iter()
-            .all(|base| stage_reads(roots, base, stage) || reads(roots, base, stage, has_moved))
+            .all(|base| stage_reads(roots, base, stage) || reads(roots, base, stage))
     })
 }
 
@@ -144,7 +57,7 @@ fn moves_to(roots: &[PathBuf], bases: &[PathBuf], stage: &[Word]) -> Option<Vec<
     (stay_inside && !folders.is_empty()).then_some(folders)
 }
 
-fn reads(roots: &[PathBuf], base: &Path, stage: &[Word], has_moved: bool) -> bool {
+fn reads(roots: &[PathBuf], base: &Path, stage: &[Word]) -> bool {
     let Some((name, arguments)) = stage.split_first() else {
         return false;
     };
@@ -154,7 +67,11 @@ fn reads(roots: &[PathBuf], base: &Path, stage: &[Word], has_moved: bool) -> boo
     match name.text.as_str() {
         "echo" => arguments.iter().all(|word| !word.expands && !word.home),
         "which" => arguments.iter().all(|word| {
-            is(word, "-a") || !word.expands && !word.home && !word.text.starts_with(['-', '/'])
+            is(word, "-a")
+                || !word.expands
+                    && !word.home
+                    && !word.text.starts_with('-')
+                    && !word.text.contains('/')
         }),
         "diff" => prints(roots, base, arguments, |flag| {
             matches!(
@@ -164,8 +81,7 @@ fn reads(roots: &[PathBuf], base: &Path, stage: &[Word], has_moved: bool) -> boo
         }),
         "sed" => shows_lines(roots, base, arguments),
         "grep" | "egrep" | "fgrep" => searches(roots, base, arguments),
-        // In another folder Git reads the settings of whatever repository is there.
-        "git" => !has_moved && is_the_folder_s_own_git(roots, base) && git(roots, base, arguments),
+        "git" => git(roots, base, arguments),
         _ => false,
     }
 }
@@ -345,20 +261,6 @@ fn opens_nothing_private(folder: &Path, search: &Search<'_>) -> bool {
         }
     }
     true
-}
-
-/// Whether the repository Git finds from `base` is that of the folder the agent was given, and not one that
-/// lies in it, whose settings may name any program.
-fn is_the_folder_s_own_git(roots: &[PathBuf], base: &Path) -> bool {
-    let Some(base) = resolve_for_comparison(base) else {
-        return false;
-    };
-    let Some(root) = roots.iter().find(|root| base.starts_with(root)) else {
-        return false;
-    };
-    let below = base.ancestors().take_while(|folder| folder != root);
-    let mut below = below.map(|folder| [".git", "HEAD"].map(|name| folder.join(name)));
-    below.all(|names| names.iter().all(|name| !name.exists()))
 }
 
 fn git(roots: &[PathBuf], base: &Path, arguments: &[Word]) -> bool {

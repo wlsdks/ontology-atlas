@@ -35,6 +35,7 @@ command-pool = { path = "../command-pool" }
 confined-files = { path = "../confined-files" }
 folder-answers = { path = "../folder-answers" }
 folder-projects = { path = "../folder-projects" }
+hardened-git = { path = "../hardened-git" }
 machine-calls = { path = "../machine-calls" }
 name-match = { path = "../name-match" }
 project-source = { path = "../project-source" }

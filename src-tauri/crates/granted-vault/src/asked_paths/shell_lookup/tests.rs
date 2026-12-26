@@ -14,7 +14,14 @@ impl Project {
     fn new(name: &str) -> Self {
         let base = crate::test_folder::TestFolder::new(&format!("shell-{name}"));
         let code = base.join("code");
-        for folder in ["src", "atlas", ".github", ".git", ".docker"] {
+        for folder in [
+            "src",
+            "atlas",
+            ".github",
+            ".git/objects",
+            ".git/refs",
+            ".docker",
+        ] {
             std::fs::create_dir_all(code.join(folder)).unwrap();
         }
         std::fs::create_dir_all(base.join("outside")).unwrap();
@@ -28,6 +35,7 @@ impl Project {
         ] {
             std::fs::write(code.join(file), "").unwrap();
         }
+        std::fs::write(code.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
         std::fs::write(base.join("outside").join("notes.txt"), "").unwrap();
         #[cfg(unix)]
         {
@@ -290,7 +298,7 @@ fn what_claude_code_runs_unasked_goes_without_a_card() {
         "git blame src/app.js",
         "git branch -a",
         "git branch --show-current && git status -s",
-        "git remote -v",
+        "git remote",
         "grep -rn 'a => b' src",
         "grep -rnE \"foo|bar\" src --include='*.js'",
         "grep -rn 'foo\\|bar$' src | head -20",
@@ -364,6 +372,9 @@ fn a_lookup_that_writes_starts_a_program_or_leaves_the_folder_is_not_passed_to_c
         "git branch new",
         "git branch -D main",
         "git remote add x y",
+        // An address may hold a password.
+        "git remote -v",
+        "cd src && git log",
         "git status --porcelain && git push",
         "git log --show-signature",
         "git stash",
@@ -371,6 +382,7 @@ fn a_lookup_that_writes_starts_a_program_or_leaves_the_folder_is_not_passed_to_c
         // Whose settings name what runs there is not the person.
         "cd vendored && git status",
         "which -i node",
+        "which ../outside/tool",
         "FOO=1 git status",
         "ls &",
         "",
@@ -382,4 +394,58 @@ fn a_lookup_that_writes_starts_a_program_or_leaves_the_folder_is_not_passed_to_c
     assert!(!project.passes(&vendored, "git status", passes));
     assert!(project.passes(&vendored, "ls", passes));
     assert!(!project.passes(&project.base.join("outside"), "ls", passes));
+}
+
+#[test]
+fn a_word_the_shell_may_make_a_program_a_home_or_other_names_of_asks() {
+    let project = Project::new("made-words");
+    for command in ["cat =ls", "ls =ls", "cat src/a:~/x", "cat ^x", "ls ^src"] {
+        assert!(!project.reads(command), "{command} should ask");
+        assert!(!project.claude_code_reads(command), "{command} should ask");
+    }
+    for command in ["echo 'a=b'", "grep -n '^x' src/app.js", "echo a=b"] {
+        assert!(project.claude_code_reads(command), "{command} should pass");
+    }
+}
+
+#[test]
+fn a_wildcard_that_may_become_a_flag_asks() {
+    let project = Project::new("flag-names");
+    assert!(project.claude_code_reads("ls *"));
+    std::fs::write(project.code.join("-delete"), "").unwrap();
+    for command in ["find *", "ls *", "wc -l [-]*", "git log *", "find ?delete"] {
+        assert!(!project.claude_code_reads(command), "{command} should ask");
+        let in_code = project.passes(&project.code, command, PlainCommands::ThatNeverStartAnother);
+        assert!(!in_code, "{command} should ask");
+    }
+    for command in ["ls s*", "ls ./*", "ls <P>/src/a*"] {
+        assert!(project.claude_code_reads(command), "{command} should pass");
+    }
+}
+
+#[test]
+fn git_asks_where_its_repository_is_not_the_agent_s_or_names_what_it_would_start() {
+    let project = Project::new("whose-git");
+    let config = project.code.join(".git/config");
+    for command in [
+        "git log --oneline",
+        "git status",
+        "git diff",
+        "git rev-parse HEAD",
+    ] {
+        std::fs::write(&config, "[core]\n\tbare = false\n").unwrap();
+        assert!(project.claude_code_reads(command), "{command} should pass");
+        std::fs::write(&config, "[core]\n\tfsmonitor = ./x\n").unwrap();
+        assert!(!project.claude_code_reads(command), "{command} should ask");
+    }
+    std::fs::write(&config, "").unwrap();
+    let vault_alone = |command: &str| {
+        let passes = PlainCommands::ThatClaudeCodeRunsUnasked;
+        is_read_only_lookup(&[&project.vault], &project.vault, command, passes)
+    };
+    assert!(vault_alone("ls"));
+    assert!(
+        !vault_alone("git status"),
+        "it reads the project around the folder"
+    );
 }
