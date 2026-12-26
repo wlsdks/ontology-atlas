@@ -20,7 +20,7 @@ and passes on what the person writes and answers. Nothing else runs, and the ter
 | Use the plan without the agent protocol | here: no Agent SDK, no adapter, no sign-in of Atlas's |
 | Turn the terminal Atlas already offers into a chat panel | here, in Work first |
 | Move the chats on the map to it | slice 4. Until the panel can do all that they do, those chats stay as they are |
-| Codex in the same panel | later. OpenAI lets local and open-source apps use a person's plan, so nothing presses |
+| Codex in the same panel | after Claude Code, over the terminal too: "Codex" below |
 
 ## Person and moment
 
@@ -293,9 +293,69 @@ Two things are heard and prove little. A refusal, here or by `PermissionDenied`,
 | 5. A fix | open one, ask for a file in your home folder with the Write tool | refused, with Claude Code's own words | the folder of the fix is a habit and no fence; undo does not reach there |
 | 6. Going on | leave it for eleven minutes, write again | it knows what was said, in the mode it was in | the panel offers a new conversation; the old one opens in Work |
 
+## Codex
+
+The person's own Codex runs in the same terminals and is drawn by the same panel, without the protocol. Nothing of it is built but the seam (slice 1).
+**Known** below is read in Codex's own source at `rust-v0.180.0` (Apache-2.0) or in its `--help`. **Inferred** follows from that and was never run.
+
+### Rules
+
+1. **Whole messages are enough.** Codex tells no words while it writes them. The panel then says what is under way (idle, working, blocked), and the terminal is one press away. No word is read off the screen.
+2. **A changed limit may start Codex again**, between two turns only, and the panel says so. Never during a turn.
+3. **The person trusts Atlas's hooks in Codex itself.** Atlas never passes the flag that goes past that question, and never hands over the hash of a hook to stand for a yes. The panel says that "Trust all" also trusts a repository's hooks, points to "Review hooks", and says that an update of Atlas can change its script without a new question.
+4. **So the script stays readable in a minute**, and a contract test pins its text: no change of it goes unnoticed by us.
+5. A person who does not trust the hooks still gets their Codex in the terminal. The panel says why it hears nothing.
+
+### The seam
+
+`TalkProgram` is all the host asks of a program: its words stand in `agent-talk`, each program answers in its file of `agent-programs`, and the composition hands the program in. `terminal-host` names none, which T13 holds. The host keeps the terminal, the shell's part of the line, the socket, the order of what comes, and every file it opens.
+
+| The host asks | Claude Code | Codex (known, not built) |
+|---|---|---|
+| how it is called, begun and gone on with | `--session-id`, `--resume` | `codex`, `codex resume <id>`. No option names a new conversation: its id comes with the first report, so the one Atlas chose is passed over |
+| what a run is handed | a settings file with rules, servers, hooks and a status line | hooks and servers by `-c`. It has no status line of ours, so no figures of the plan come this way |
+| which hooks, and how long each may wait | thirteen | the same names but for words, failed calls and notices |
+| what a report says | in neutral words | fewer of the same words. What it never says is never told |
+| what was said before, from a file | the session's file, once it is opened | the same over its own file, which is also where finished messages come from |
+| the answer to a question | allow, refuse, change what it is given, take an offer | allow or refuse. There is no answer for a leave it cannot take, and the question stays in the terminal |
+| the word before a call | let go, ask, refuse | refuse alone. Where a program cannot be told to ask, the host refuses |
+| what a call does and writes | by the tool's fields | `Bash` and `apply_patch`, which may write many files |
+| what stands in the input line | `❯` between two rules | `›` and another paste mark |
+| who is signed in | `auth status` | `login status` (built, as today) |
+
+### Limits
+
+Known: Codex takes no `ask` from a hook before a call, and no hook tells of a file it reads through its shell. So its own sandbox holds what a hook holds in Claude Code.
+
+| Limit | How Codex is started | Beside it |
+|---|---|---|
+| `follows` | as the person set it | nothing |
+| `asks-each-write` | `-s read-only -a on-request` | each request goes to the person; other servers are held before the call |
+| `reads-only` | `-s read-only -a never` | other servers are held before the call |
+
+### What is lost, and what is gained
+
+Lost against the Codex chat of today: words as they are written, a change of mode while it runs, "always allow" from the panel, chats of before, choices as buttons, and Windows. Gained: the person's own sign-in, settings, skills and slash commands; the same conversation in `codex resume`; the system's sandbox; an undo that tells whose a change is; and no adapter to keep up with.
+
+### What only the owner's own Codex can prove
+
+| Inferred | If it is not so |
+|---|---|
+| Hooks given by `-c` load, and one yes lasts to the next start | the question comes at every start, and the panel is not worth opening |
+| The input line is drawn as its source reads | Atlas types nothing, and says it could not read the screen |
+| A write outside the sandbox comes as a request, and the person's own rules let nothing past `read-only` | the two limits do not hold, and the screens that use them stay with Claude Code |
+| Escape ends a hook that waits | Stop has to answer the question first |
+| `resume` takes another sandbox than the conversation had | a changed limit begins a new conversation |
+
+And whether whole messages feel like a conversation. The form of its session file is its own and may change with any version.
+
+### Slices of Codex
+
+1 the seam, with Claude Code alone. 2 start, trust, and falling back to the terminal. 3 reports, the session file, going on. 4 sending and Stop. 5 questions and limits. 6 undo of patches. 7 the page; then the Codex chat of today goes.
+
 ## Out of scope
 
-Moving the map's chats; Codex; slash commands in the panel; any start of Claude Code without a press; keeping a conversation on the disk; allowing by a rule.
+Moving the map's chats; slash commands in the panel; any start of Claude Code without a press; keeping a conversation on the disk; allowing by a rule.
 
 ## Slices
 
@@ -350,7 +410,7 @@ needed the terminal because no hook told of them. At most 1 in 20: slices 1 to 3
 
 ## Later
 
-1. Codex. 2. Choosing the model in the head.
+Choosing the model in the head.
 
 ## Guesses
 
@@ -389,5 +449,5 @@ None open. Decided by the owner on 2026-12-25 (record `3ba5f983`), both as recom
 - 2026-12-26: after the panels were walked in the window: a fix has the sandbox decision `4b41d75f` asks for, or asks for each command where none is proven; a helper's question goes when its turn ends with nothing left running; a question that cannot be read is told as one that stands in the terminal, and what is written meanwhile is a doubt; a step of Atlas names its concepts and not the code they stand for.
 - 2026-12-26: conversations of a panel come back after the window and Atlas were closed (rule change 2, slice 3 for panels). **The plan was wrong in one point:** the runner was to say the earlier talk as it starts. The person reads a conversation before anything starts, so the text is read into the held talk when it is opened, and the runner says none of it. The line keeps where a hook said the file is (`transcript_path`, documented), as its folder depends on the person's configuration and only the file says whether the session is still there. Still owed: Continue in Work, and pictures.
 - 2026-12-26: after an independent review of the kept conversations. The rule and question 2 said that nothing is stored, while the line keeps the session's id and its file's place: they say so now. The file is read only where Claude Code keeps the sessions of that working folder, and again once it changed elsewhere. A conversation cleared in its terminal is a second line, so both can be reached. A turn that Atlas's own end cut off says so. Going on keeps plan mode, and asks first where the session runs in another terminal. **What does not hold:** Atlas knows of another terminal only by Claude Code's own session list, so nothing is said where that read is switched off, not on a Mac, or up to 10 seconds old; and the undo of turns made after a clear, in that same terminal, stays with the first conversation.
-||||||| 14865e4d13
 - 2026-12-26: a file whose time the disk did not tell was laid to a call that had waited for the person, and to one that ended before it was read; whose a file is goes by recorded times alone now ("Undo").
+- 2026-12-26: Codex comes over the terminal as well ("Codex" above): whole messages are enough, a changed limit may start it again between two turns, and the person trusts Atlas's hooks in Codex itself. Read in its source and never run: what is known and what is inferred stand apart. Slice 1 is the seam alone.
