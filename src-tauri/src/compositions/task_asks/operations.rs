@@ -5,7 +5,7 @@ mod generated_types_tests;
 
 pub(crate) use talk_open::{
     AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector, TalkMode,
-    TalkOpenFailure, TalkOpenInput, TalkOpened, TalkProgram, TalkRun,
+    TalkOpenFailure, TalkOpenInput, TalkOpened, TalkPanel, TalkProgram, TalkRun,
 };
 pub(crate) use task_asks::{
     AgentStanding, AskingTerminal, TaskAsk, TaskAsks, TaskAsksItem, TaskAsksSnapshot,

@@ -275,5 +275,6 @@
   "talk-open-not-supported-here": "시작하지 못했어요. Atlas의 터미널은 macOS와 Linux에서만 쓸 수 있어요.",
   "talk-open-did-not-start": "터미널이 열리지 않았어요. 다시 시도해 주세요.",
   "talk-open-cannot-go-on": "Claude Code가 이 대화를 이어 갈 수 없어요. 새 대화를 시작해 주세요.",
-  "talk-open-goes-on-elsewhere": "Atlas의 잘못으로 시작하지 못했어요. 이 대화는 다른 폴더의 것이에요."
+  "talk-open-goes-on-elsewhere": "Atlas의 잘못으로 시작하지 못했어요. 이 대화는 다른 폴더의 것이에요.",
+  "talk-open-runs-elsewhere": "이 대화가 다른 터미널에서 열려 있어요. 그쪽을 끝내거나, 그래도 여기서 이어 가세요."
 }

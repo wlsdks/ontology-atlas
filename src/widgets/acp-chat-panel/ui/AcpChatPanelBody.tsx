@@ -738,7 +738,7 @@ export function AcpChatPanelBody({
   /** The chat on screen is already open, so picking it only closes the list it was picked from. */
   const openPastChat = (picked: string, onLeft?: () => void) => {
     setHistoryOpen(false);
-    if (picked === sessionId) return;
+    if (picked === (talk?.shows ?? sessionId)) return;
     void leaveConversation((asked) => {
       onLeft?.();
       startOver();
@@ -1026,7 +1026,7 @@ export function AcpChatPanelBody({
           canChooseAnotherTool={canChooseAnotherTool}
           failedAgain={failedAgain}
           begun={failed?.begun === true}
-          talk={talk && { areWordsBack: isBackInBox, onNewChat: newChat, onOpenTerminal: talk.terminal === null ? null : showTerminal }}
+          talk={talk && { areWordsBack: isBackInBox, onNewChat: newChat, onHereToo: talk.goOnHereToo, onOpenTerminal: talk.terminal === null ? null : showTerminal }}
           retryDisabled={displayStatus === 'starting'}
           onRetry={() => {
             tryAgain();

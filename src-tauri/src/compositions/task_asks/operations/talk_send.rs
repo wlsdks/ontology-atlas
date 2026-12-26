@@ -192,12 +192,15 @@ impl Performs<TalkSend> for Reads {
         cleared: Cleared<'_, TalkSendTarget, TalkSeen>,
     ) -> Became<TalkSent, TalkSendFailure> {
         let TalkSendTarget {
-            terminal, message, ..
+            terminal,
+            message,
+            limit,
         } = cleared.target();
         // An agent that is being ended for having nothing to do takes no message.
         let Some(_sending) = self.talks.begins_to_send(terminal) else {
             return Became::NotDone(TalkSendFailure::Gone);
         };
+        self.talks.takes_message(terminal, *limit);
         match self.work.send(terminal, message) {
             Ok(Sent::Entered) => Became::Done(TalkSent::Entered),
             Ok(Sent::TypedOnly) => Became::Done(TalkSent::TypedOnly),

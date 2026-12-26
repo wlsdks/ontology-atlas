@@ -35,7 +35,7 @@ import type { UseAcpSessionOptions } from '../use-acp-session';
 import { AGENT_EXITED } from '../trouble/acp-trouble';
 import { ALLOW_ONCE } from './ask-of-talk';
 import { openTalks } from './past-talks';
-import { CANNOT_GO_ON } from './talk-contract';
+import { CANNOT_GO_ON, RUNS_ELSEWHERE } from './talk-contract';
 import { LONG_UNHEARD_MS, TURN_STOP_GRACE_MS, useTalkSession } from './use-talk-session';
 
 const ROOT = '/work/lamps';
@@ -750,7 +750,7 @@ describe('a conversation of before', () => {
     expect(now().sessions).toEqual([expect.objectContaining({ sessionId: 'c-1', title: 'Earlier words' })]);
     await act(async () => { void now().send('Go on'); });
     await waitFor(() => expect(talk.did.opened).toHaveLength(1));
-    expect(talk.did.opened[0]!.conversation).toEqual({ kind: 'goes-on', opened: 'c-1' });
+    expect(talk.did.opened[0]!.conversation).toEqual({ kind: 'goes-on', opened: 'c-1', shownIn: 'earlier-c-1', alsoElsewhere: false });
   });
 
   it('whose agent still runs is joined in the middle of its turn, with the question that waits', async () => {
@@ -786,6 +786,7 @@ describe('a conversation of before', () => {
     talk.keep('c-4', { lines: [one.line], turns: [one.turn] }, { panel: { kind: 'of-a-job', job: 'jobs/refunds.md' } });
     const other = await panel({ resumeLatest: true }, talk);
     expect(other.now().events).toEqual([]);
+    expect(other.now().sessions, 'nor offered to another').toEqual([]);
     const { now } = await panel({ job: 'jobs/refunds.md' }, talk);
     await waitFor(() => expect(now().sessionId).toBe('c-4'));
     expect(openTalks.isOpen('c-4')).toBe(true);
@@ -806,6 +807,103 @@ describe('a conversation of before', () => {
     }, { reactStrictMode: true });
     await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', sessionId: 'c-5' }));
     expect(texts(result.current.events)).toEqual(['Write it down']);
+  });
+
+  it('says that the answer was cut off where Atlas ended in its middle', async () => {
+    const talk = standinTalk();
+    const cut = said(1, 'Write it down', { kind: 'not-told' });
+    talk.keep('c-6', { lines: [cut.line, lineOf('w1', saidOf('I begin'), 'turn-1')], turns: [cut.turn] });
+    const { now } = await panel({ resumeLatest: true }, talk);
+    await waitFor(() => expect(texts(now().events)).toEqual(['Write it down', 'I begin']));
+    expect(notices(now().events)).toEqual(['turn-cut-off']);
+  });
+
+  it('does not say so while its agent still runs', async () => {
+    const talk = standinTalk();
+    const cut = said(1, 'Write it down', { kind: 'not-told' });
+    talk.keep('c-7', { stands: 'answered', lines: [cut.line], turns: [cut.turn] }, { terminal: 'terminal-9' });
+    const { now } = await panel({ resumeLatest: true }, talk);
+    await waitFor(() => expect(texts(now().events)).toEqual(['Write it down']));
+    expect(notices(now().events)).toEqual([]);
+  });
+
+  it('goes on by its first id however often its agent ended', async () => {
+    const { talk, now } = await ended();
+    const first = talk.did.opened[0]!.id;
+    for (const [run, text] of ['Again', 'And again'].entries()) {
+      let sent!: Promise<boolean>;
+      await act(async () => { sent = now().send(text); });
+      await waitFor(() => expect(talk.did.opened).toHaveLength(run + 2));
+      expect(talk.did.opened.at(-1)!.conversation).toEqual({ kind: 'goes-on', opened: first, shownIn: `terminal-${run + 1}`, alsoElsewhere: false });
+      await act(async () => talk.begin(text, 'at-the-start'));
+      await act(async () => { talk.finish(); await sent; talk.tell({ kind: 'stands', stands: 'ended' }); });
+      await waitFor(() => expect(now().isUp).toBe(false));
+    }
+  });
+
+  it('that was cleared in its terminal is another one in the list, and the first can be opened again', async () => {
+    const { talk, now, sent } = await working();
+    const first = talk.did.opened[0]!.id;
+    expect(now().talk.shows).toBe(first);
+    talk.relist(first, { terminal: null });
+    talk.keep('c-8', {}, { terminal: 'terminal-1', words: 'After the clear' });
+    await act(async () => { talk.finish(); await sent; });
+    await waitFor(() => expect(now().talk.shows).toBe('c-8'));
+    expect(openTalks.isOpen('c-8')).toBe(true);
+    expect(now().sessions.map(({ sessionId }) => sessionId)).toEqual([first, 'c-8']);
+    await act(async () => now().switchSession(first));
+    expect(now()).toMatchObject({ sessionId: first, talk: { shows: first } });
+    expect(talk.did.shown).toEqual([first]);
+    expect(openTalks.isOpen('c-8')).toBe(false);
+  });
+
+  it('says once that its line could not be written', async () => {
+    const { talk, now, sent } = await working();
+    talk.relist(talk.did.opened[0]!.id, { isKept: false });
+    await act(async () => { talk.finish(); await sent; });
+    await waitFor(() => expect(notices(now().events)).toEqual(['talk-not-kept']));
+    await act(async () => { void now().send('Again'); });
+    await act(async () => { talk.begin('Again'); talk.finish(); });
+    await waitFor(() => expect(users(now().events)).toHaveLength(2));
+    expect(notices(now().events)).toEqual(['talk-not-kept']);
+  });
+
+  it('that a page takes up in the middle of a turn offers no more than the turn may do', async () => {
+    const offersFor = async (limit: 'follows' | 'asks-each-write') => {
+      const talk = standinTalk();
+      talk.next.limit = limit;
+      const lasting = { kind: 'mode', mode: 'acceptEdits', lasts: 'this-session' } as const;
+      talk.keep(`c-${limit}`, { stands: 'asks', lines: [said(1, 'Write it down').line], turns: [turnOf('turn-1', { ended: null })], asks: [askOf('a1', write(), { offers: [lasting] })] }, { terminal: 'terminal-9' });
+      const { now } = await panel({ resumeLatest: true }, talk);
+      await waitFor(() => expect(now().pending).not.toBeNull());
+      return now().pending!.offer;
+    };
+    expect(await offersFor('follows')).toMatchObject({ mode: 'acceptEdits' });
+    expect(await offersFor('asks-each-write')).toBeUndefined();
+  });
+
+  it.each([[true, 'plan'], [false, 'the-persons'], [null, 'the-persons']] as const)('whose agent planned (%s) when it last said so goes on in the mode %s', async (plans, mode) => {
+    const talk = standinTalk();
+    talk.keep('c-9', { lines: [one.line], turns: [one.turn] }, { plans });
+    const { now } = await panel({ resumeLatest: true }, talk);
+    expect(now().choices.currentModeId).toBe(mode);
+    await act(async () => { void now().send('Go on'); });
+    await waitFor(() => expect(talk.did.opened).toMatchObject([{ mode }]));
+  });
+
+  it('that runs in another terminal too goes on here only once the person wants that', async () => {
+    const talk = standinTalk();
+    talk.keep('c-10', { lines: [one.line], turns: [one.turn] });
+    const { now } = await panel({ resumeLatest: true }, talk);
+    talk.next.open = { kind: 'refused', why: RUNS_ELSEWHERE };
+    await act(async () => { await now().send('Go on'); });
+    expect(now().error).toBe(`talk-open:${RUNS_ELSEWHERE}`);
+    await act(async () => { now().talk.goOnHereToo(); await now().retry(); });
+    expect(now()).toMatchObject({ error: null, sessionId: 'c-10' });
+    expect(talk.did.opened, 'nothing goes out unasked').toHaveLength(1);
+    await act(async () => { void now().send('Go on'); });
+    await waitFor(() => expect(talk.did.opened).toHaveLength(2));
+    expect(talk.did.opened.map(({ conversation }) => conversation)).toMatchObject([{ alsoElsewhere: false }, { alsoElsewhere: true }]);
   });
 
   it('says where the list could not be read whole', async () => {

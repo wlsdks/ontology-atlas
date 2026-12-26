@@ -83,6 +83,9 @@ export const FIX_COMMANDS_ASK: AcpEvent = { kind: 'notice', id: 'fix-commands-as
 /** Says once that Claude Code tells nothing here, so nothing of it is guarded or undone. */
 export const NOTHING_TOLD: AcpEvent = { kind: 'notice', id: 'talk-nothing-told', text: 'talk-nothing-told' };
 
+/** Its line could not be written, so it is not found again after Atlas was closed. */
+export const NOT_KEPT: AcpEvent = { kind: 'notice', id: 'talk-not-kept', text: 'talk-not-kept' };
+
 const OF_ATLAS = `mcp__${VAULT_MCP_SERVER_NAME}__`;
 
 /** What Atlas's own check says of a call, whatever became of it. */

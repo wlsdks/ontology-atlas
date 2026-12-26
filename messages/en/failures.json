@@ -275,5 +275,6 @@
   "talk-open-not-supported-here": "Not started. Atlas has terminals only on macOS and Linux.",
   "talk-open-did-not-start": "Its terminal did not open. Try again.",
   "talk-open-cannot-go-on": "Claude Code cannot go on with this conversation. Begin a new one.",
-  "talk-open-goes-on-elsewhere": "Not started, because of a fault in Atlas: this conversation belongs to another folder."
+  "talk-open-goes-on-elsewhere": "Not started, because of a fault in Atlas: this conversation belongs to another folder.",
+  "talk-open-runs-elsewhere": "This conversation is open in another terminal. End it there, or go on here anyway."
 }

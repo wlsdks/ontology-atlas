@@ -12,7 +12,14 @@ pub struct EarlierTalk<'a> {
     pub atlas_server: &'a str,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileState(());
+
 impl EarlierTalk<'_> {
+    pub fn file_state(&self) -> Option<FileState> {
+        None
+    }
+
     pub fn is_there(&self) -> bool {
         false
     }
@@ -21,8 +28,8 @@ impl EarlierTalk<'_> {
         None
     }
 
-    pub fn read(&self) -> Vec<Heard> {
-        Vec::new()
+    pub fn read(&self) -> (Vec<Heard>, Option<FileState>) {
+        (Vec::new(), None)
     }
 }
 

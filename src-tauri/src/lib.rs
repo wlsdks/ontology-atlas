@@ -155,6 +155,58 @@ const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open_as_text: app_shell::open_in_editor::open_as_text,
 };
 
+/// What a conversation of a panel asks of the rest of the app.
+fn what_panels_ask_of<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> compositions::task_asks::panel_run::OfTheApp {
+    compositions::task_asks::panel_run::OfTheApp {
+        fix: Box::new({
+            let app = app.clone();
+            move |fix, folder| acp::session::fix_scope::place_of_fix(&app, fix, folder)
+        }),
+        atlas_server: Box::new({
+            let app = app.clone();
+            move || agent_setup::program_for_agents(&app)
+        }),
+        token: Box::new(connectors::secrets::stored_token),
+        lines: Arc::new({
+            let app = app.clone();
+            move |run, folder, lines_for| {
+                let app_data = app.path().app_data_dir().ok()?;
+                compositions::task_asks::folder_of_lines(&app_data, run, folder, lines_for)
+            }
+        }),
+        adapter_talks: Box::new({
+            let app = app.clone();
+            move |folder| {
+                let app_data = app.path().app_data_dir().ok();
+                let home = app_data.and_then(|store| isolation::home_of_adapter_chats(&store));
+                home.map_or_default(|home| {
+                    session_reading::agent_sessions::conversations_in(&home, folder)
+                })
+            }
+        }),
+        keeps_conversation: Box::new({
+            let app = app.clone();
+            move |file, folder| {
+                let own = home::home_folder().map(|home| home.join(".claude"));
+                let app_data = app.path().app_data_dir().ok();
+                let of_the_adapter =
+                    app_data.and_then(|store| isolation::home_of_adapter_chats(&store));
+                let homes: Vec<_> = own.into_iter().chain(of_the_adapter).collect();
+                session_reading::agent_sessions::keeps_conversation(&homes, file, folder)
+            }
+        }),
+        runs_now: Box::new({
+            let app = app.clone();
+            move |session| {
+                let running = work_status::running::Running::of(&app);
+                session_reading::agent_sessions::runs_now(&running, session.as_str())
+            }
+        }),
+    }
+}
+
 /// Every operation the app answers: one line for each family, bound to what it reads of `app`.
 fn register_operations<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -174,34 +226,7 @@ fn register_operations<R: tauri::Runtime>(
     );
     let reads = compositions::task_asks::reads::Reads::of(
         app.state::<started_work::StartedWork>().inner().clone(),
-        compositions::task_asks::panel_run::OfTheApp {
-            fix: Box::new({
-                let app = app.clone();
-                move |fix, folder| acp::session::fix_scope::place_of_fix(&app, fix, folder)
-            }),
-            atlas_server: Box::new({
-                let app = app.clone();
-                move || agent_setup::program_for_agents(&app)
-            }),
-            token: Box::new(connectors::secrets::stored_token),
-            lines: Arc::new({
-                let app = app.clone();
-                move |run, folder, lines_for| {
-                    let app_data = app.path().app_data_dir().ok()?;
-                    compositions::task_asks::folder_of_lines(&app_data, run, folder, lines_for)
-                }
-            }),
-            adapter_talks: Box::new({
-                let app = app.clone();
-                move |folder| {
-                    let app_data = app.path().app_data_dir().ok();
-                    let home = app_data.and_then(|store| isolation::home_of_adapter_chats(&store));
-                    home.map_or_default(|home| {
-                        session_reading::agent_sessions::conversations_in(&home, folder)
-                    })
-                }
-            }),
-        },
+        what_panels_ask_of(app),
     );
     app.manage(reads.clone());
     compositions::task_asks::operations::register(catalogue, &reads);

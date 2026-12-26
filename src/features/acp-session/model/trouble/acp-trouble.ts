@@ -1,8 +1,8 @@
-import { CANNOT_GO_ON } from '../talk/talk-contract';
+import { CANNOT_GO_ON, RUNS_ELSEWHERE } from '../talk/talk-contract';
 
 /** Translates adapter output into one sentence plus a next step. Only known shapes are translated: a plausible mistranslation is worse than the searchable original, which stays folded away. */
 
-type AcpTroubleKind = 'mode' | 'modeInNewChat' | 'keptAllows' | 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'talkGone' | 'talkOpen' | 'talkLost' | 'unknown';
+type AcpTroubleKind = 'mode' | 'modeInNewChat' | 'keptAllows' | 'limit' | 'auth' | 'install' | 'timeout' | 'launch' | 'network' | 'exited' | 'talkGone' | 'talkElsewhere' | 'talkOpen' | 'talkLost' | 'unknown';
 
 /** The error of a session whose process ended in the middle of an answer. */
 export const AGENT_EXITED = 'agent-exited';
@@ -69,6 +69,8 @@ export function readAcpTrouble(raw: string, diagnostics: readonly string[] = [])
     ? 'talkLost'
     : detail === `${OPEN_FAILED}${CANNOT_GO_ON}`
     ? 'talkGone'
+    : detail === `${OPEN_FAILED}${RUNS_ELSEWHERE}`
+    ? 'talkElsewhere'
     : detail.startsWith(OPEN_FAILED)
     ? 'talkOpen'
     : LIMIT.test(detail)

@@ -40,6 +40,7 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
       case 'timeout':
       case 'exited':
       case 'talkGone':
+      case 'talkElsewhere':
       case 'talkOpen':
       case 'talkLost':
       case 'unknown': return { sentence: otherwise, repair: null, raw };

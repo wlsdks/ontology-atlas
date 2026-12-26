@@ -199,6 +199,34 @@ describe('a panel over Claude Code in a terminal', () => {
     await waitFor(() => expect(talk.did.opened.at(-1)?.conversation).toEqual({ kind: 'new' }));
   });
 
+  it('asks before it goes on with one that is open in another terminal, and goes on here on that word', async () => {
+    const talk = standinTalk();
+    talk.keep('c-1', {}, { words: 'Tidy the notes' });
+    await openTalkPanel({ resumeLatest: true }, talk);
+    talk.next.open = { kind: 'refused', why: 'talk-open-runs-elsewhere' };
+    say('And the rest.');
+    expect(await screen.findByTestId('acp-chat-error')).toHaveAttribute('data-trouble', 'talkElsewhere');
+    expect(screen.queryByTestId('acp-chat-error-retry')).toBeNull();
+    expect(box().value).toBe('And the rest.');
+    fireEvent.click(screen.getByTestId('acp-chat-error-here-too'));
+    await waitFor(() => expect(screen.queryByTestId('acp-chat-error')).toBeNull());
+    await waitFor(() => expect(screen.getByTestId('acp-chat-send')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('acp-chat-send'));
+    await waitFor(() => expect(talk.did.opened.at(-1)?.conversation).toMatchObject({ kind: 'goes-on', opened: 'c-1', alsoElsewhere: true }));
+  });
+
+  it('opens the first conversation again from the list after a clear in its terminal', async () => {
+    const talk = await working();
+    const first = talk.did.opened[0]!.id;
+    talk.relist(first, { terminal: null });
+    talk.keep('c-2', {}, { terminal: 'terminal-1', words: 'After the clear' });
+    await act(async () => talk.finish());
+    fireEvent.click(await screen.findByTitle('history'));
+    const row = (await screen.findAllByTestId('acp-chat-history-item')).find(({ textContent }) => textContent?.includes('Tidy the notes.'));
+    fireEvent.click(row!);
+    await waitFor(() => expect(talk.did.shown).toEqual([first]));
+  });
+
   it('says in the list which past chat Claude Code has no more, and offers a new one once it is opened', async () => {
     const talk = standinTalk();
     talk.keep('c-1', { hasUnheardPast: true }, { words: 'Tidy the notes', goesOn: 'gone' });
