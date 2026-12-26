@@ -138,7 +138,7 @@ const pick = async (statement: string) => {
 };
 const answerOnReview = async (typed: string) => {
   await pick(REVIEWED);
-  fireEvent.change(screen.getByTestId('unknowns-answer'), { target: { value: typed } });
+  fireEvent.change(screen.getByTestId('answer-field'), { target: { value: typed } });
   await waitFor(() => expect(screen.getByTestId('unknowns-record-answer')).toBeEnabled());
   fireEvent.click(screen.getByTestId('unknowns-record-answer'));
 };
@@ -196,12 +196,12 @@ it('carries a Needs you turn from connecting to its result, and sends it once', 
 it('does not take a Needs you turn for its own: no second run, no outcome line, no draft lost', async () => {
   await open('review');
   await pick(ASKED);
-  fireEvent.change(screen.getByTestId('unknowns-answer'), { target: { value: 'half a thought' } });
+  fireEvent.change(screen.getByTestId('answer-field'), { target: { value: 'half a thought' } });
   await show({ shown: 'needsYou' });
   await sendFromNeedsYou();
   await show({ shown: 'review' });
   await pick(REVIEWED);
-  fireEvent.change(screen.getByTestId('unknowns-answer'), { target: { value: 'Pat, since May' } });
+  fireEvent.change(screen.getByTestId('answer-field'), { target: { value: 'Pat, since May' } });
   await openDoor();
   await agentConnects();
   await waitFor(() => expect(turn()?.phase).toBe('writing'));
@@ -211,7 +211,7 @@ it('does not take a Needs you turn for its own: no second run, no outcome line, 
   await waitFor(() => expect(turn()?.phase).toBe('settled'));
   expect(screen.queryByTestId('unknowns-outcome')).toBeNull();
   await pick(REVIEWED);
-  expect(screen.getByTestId('unknowns-answer')).toHaveValue('Pat, since May');
+  expect(screen.getByTestId('answer-field')).toHaveValue('Pat, since May');
 });
 
 it("sends Review's own settle and answer once each, after a Needs you turn and after Review was left", async () => {
@@ -318,7 +318,7 @@ it('gives the answer back when its panel throws while the agent connects, and ne
   await waitFor(() => expect(calls('initialize')).toHaveLength(1));
   await crash();
   await waitFor(() => expect(screen.getByTestId('unknowns-record-answer')).toBeEnabled());
-  expect(screen.getByTestId('unknowns-answer')).toHaveValue(TYPED);
+  expect(screen.getByTestId('answer-field')).toHaveValue(TYPED);
   expect(screen.getByTestId('unknowns-outcome')).toHaveTextContent('recordedOpen');
   expect(runPhases()).toEqual(['ended']);
   expect(conversationRequests.read(ROOT)).toBeNull();
@@ -352,7 +352,7 @@ it('ends the run as failed when its panel throws while the agent writes the answ
   await waitFor(() => expect(runPhases()).toEqual(['ended']));
   expect(await screen.findByTestId('unknowns-outcome')).toHaveTextContent('recordedOpen');
   await pick(REVIEWED);
-  fireEvent.change(screen.getByTestId('unknowns-answer'), { target: { value: 'Sam' } });
+  fireEvent.change(screen.getByTestId('answer-field'), { target: { value: 'Sam' } });
   await waitFor(() => expect(screen.getByTestId('unknowns-record-answer')).toBeEnabled());
 });
 

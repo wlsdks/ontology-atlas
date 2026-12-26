@@ -316,3 +316,5 @@ in this slice; both faults under Today are fixed with it.
 - 2026-12-22: a review found that link could end a turn running on the map, and show another answer's conversation
   when a panel was parked on it. It is now absent while another agent works or waits here, read again at the press,
   and moves the parked panel. The last row had no way to let its result go: Done.
+- 2026-12-26: the second part landed. Review's field is the shared one, Command+Enter or the button sends, and plain
+  Enter breaks the line. It had been left out for four days with no screen saying so.
