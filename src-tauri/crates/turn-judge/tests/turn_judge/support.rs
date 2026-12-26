@@ -97,6 +97,7 @@ pub(crate) fn edit(arguments: &Arguments) -> HostedCall<'_> {
         listed: &[],
         arguments,
         atlas_server: Some("atlas-vault"),
+        hand_server: None,
     }
 }
 

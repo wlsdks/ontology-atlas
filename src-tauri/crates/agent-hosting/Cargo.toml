@@ -23,6 +23,8 @@ test-hooks = ["machine-calls/test-hooks"]
 act-door = { path = "../act-door" }
 actor-kit = { path = "../actor-kit" }
 agent-setup = { path = "../agent-setup" }
+# What a turn of the hand is held to, as the page says it.
+agent-talk = { path = "../agent-talk" }
 atlas-contract = { path = "../atlas-contract" }
 command-pool = { path = "../command-pool" }
 confined-files = { path = "../confined-files" }
@@ -32,6 +34,8 @@ granted-vault = { path = "../granted-vault" }
 machine-calls = { path = "../machine-calls" }
 machine-facts = { path = "../machine-facts" }
 name-match = { path = "../name-match" }
+# The door an agent reaches the hand by, and the turns it opens there.
+turn-door = { path = "../turn-door" }
 turn-judge = { path = "../turn-judge" }
 workarounds = { path = "../workarounds" }
 log = "0.4"
@@ -39,6 +43,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 # The commands stand beside what they call.
 tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
+# Names each turn of the hand.
+uuid = { version = "1", features = ["v4"] }
 tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "rt-multi-thread", "sync", "time"] }
 
 [dev-dependencies]

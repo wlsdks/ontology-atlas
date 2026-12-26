@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const bridge = vi.hoisted(() => ({
   sent: [] as Array<Record<string, unknown>>,
   listener: null as ((line: string) => void) | null,
+  mayHaveHand: [] as Array<boolean | undefined>,
+  handTurns: [] as unknown[],
 }));
 
 /** The folder's project lines as the manifest reports them; a spec moves them as an agent would. */
@@ -16,9 +18,14 @@ vi.mock('@/shared/lib/navigation/use-is-screen-on-show', () => {
 });
 vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
   prepareAcpAdapter: async () => 'ready',
-  startAcpSession: async () => 'acp-1-999',
-  sendAcpLine: async (_id: string, line: string) => {
-    bridge.sent.push(JSON.parse(line));
+  startAcpSession: async (_runtimeId: string, _cwd: string, options: { mayHaveHand?: boolean }) => {
+    bridge.mayHaveHand.push(options.mayHaveHand);
+    return 'acp-1-999';
+  },
+  sendAcpLine: async (_id: string, line: string, handTurn?: unknown) => {
+    const message = JSON.parse(line) as Record<string, unknown>;
+    bridge.sent.push(message);
+    if (message.method === 'session/prompt') bridge.handTurns.push(handTurn ?? null);
   },
   stopAcpSession: async () => {},
   listenToAcpSession: async (_id: string, handlers: { onMessage?: (line: string) => void }) => {
@@ -133,9 +140,35 @@ afterEach(() => {
   window.localStorage.clear();
   bridge.sent = [];
   bridge.listener = null;
+  bridge.mayHaveHand = [];
+  bridge.handTurns = [];
   vault.uncovered = null;
   vault.unreadable = false;
   writeRule.reset();
+});
+
+describe('which requests may use the apps of the person', () => {
+  it("lets the person's own request, and none of a mapping run", async () => {
+    vault.uncovered = 96;
+    renderMapConversation({ openingRequest: { text: 'Open the calendar.', nonce: 1 } });
+    await agentStarts(1, 'thinking');
+    await waitFor(() => expect(bridge.handTurns).toEqual([{ limit: 'follows', by: 'person' }]));
+    replyTo('session/prompt', { stopReason: 'end_turn' });
+    fireEvent.click(await screen.findByTestId('mapping-run-action'));
+    await agentStarts(2, 'thinking');
+    await waitFor(() => expect(bridge.handTurns).toHaveLength(2));
+    expect(bridge.handTurns[1]).toBeNull();
+    act(() => workRuns.stopRun(`mapping:${FOLDER}`));
+  });
+
+  it.each([
+    ['a repair', { fixId: 'fix-1' }],
+    ['a job being taught', { job: 'jobs/refund' }],
+  ])('starts the agent of %s without them', async (_name, props) => {
+    render(<AcpChatPanel resumeLatest={false} runtimeId="claude-acp" runtimeLabel="Claude Agent" vaultRoot={FOLDER} {...props} />);
+    await waitFor(() => expect(sentOf('initialize')).toHaveLength(1));
+    expect(bridge.mayHaveHand).toEqual([false]);
+  });
 });
 
 describe('the map conversation maps the rest of the code from one press', () => {

@@ -187,6 +187,18 @@ describe('each agent session streams on its own channel', () => {
     expect(asked).toEqual([true, false]);
   });
 
+  it('says whether its chat may have the hand, and that it may not when nobody said', async () => {
+    const asked: unknown[] = [];
+    mocks.isTauri.mockReturnValue(true);
+    mocks.invoke.mockImplementation(async (_command: string, args: { mayHaveHand: unknown }) => {
+      asked.push(args.mayHaveHand);
+      return `acp-hand-${asked.length}`;
+    });
+    await startAcpSession('claude-acp', '/vault', { mayHaveHand: true });
+    await startAcpSession('claude-acp', '/vault');
+    expect(asked).toEqual([true, false]);
+  });
+
   it('never gives one conversation the lines of another', async () => {
     const first = startWith('acp-1-11');
     await first.started;
@@ -349,6 +361,18 @@ describe('lines sent to an agent session', () => {
     held[2].settle();
     await expect(third).resolves.toBeUndefined();
     expect(handed(held)).toEqual(['acp-order first', 'acp-order second', 'acp-order third']);
+  });
+
+  it('hands on the turn of the line it came with, and none with another', async () => {
+    const held = heldSends();
+    const turn = { limit: 'follows', by: 'person' } as const;
+    void sendAcpLine('acp-turn', 'prompt', turn);
+    void sendAcpLine('acp-turn', 'cancel');
+    held[0].settle();
+    await vi.waitFor(() => expect(held).toHaveLength(2));
+    held[1].settle();
+    const sent = mocks.invoke.mock.calls.filter(([command]) => command === 'acp_send').slice(-2).map(([, args]) => args);
+    expect(sent).toEqual([{ sessionId: 'acp-turn', line: 'prompt', handTurn: turn }, { sessionId: 'acp-turn', line: 'cancel' }]);
   });
 
   it('does not hold one session\'s line behind another session\'s', async () => {

@@ -1,6 +1,8 @@
 // Generated from the Rust types; do not edit. Regenerate with
 // `ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p agent-hosting --lib generated_types`.
 
+import type { TurnLimit } from './task-asks';
+
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
     /** Whether a hosted agent would write unasked by an allow that a file keeps. */
@@ -54,7 +56,12 @@ everyWrite: boolean, };
  */
 export type AskedVault = string;
 
-export type HostedVerdict = { "kind": "asks" } | { "kind": "reads", place: ReadIn, } | { "kind": "edits-fix", target: string, } | { "kind": "asks-over-budget", target: string, removes: string, } | { "kind": "applies",
+/**
+ * What the page knows of a prompt and its line does not say.
+ */
+export type HandTurn = { limit: TurnLimit, by: RequestAuthor, };
+
+export type HostedVerdict = { "kind": "asks" } | { "kind": "reads", place: ReadIn, } | { "kind": "edits-fix", target: string, } | { "kind": "uses-hand" } | { "kind": "refuses-hand" } | { "kind": "asks-over-budget", target: string, removes: string, } | { "kind": "applies",
 /**
  * What the conversation says was applied.
  */
@@ -69,7 +76,12 @@ removes: string | null, };
  */
 export type KeptAllow = "none" | "goes-unasked";
 
-export type ReadIn = "open-folder" | "code-folder";
+export type ReadIn = "open-folder" | "code-folder" | "an-app";
+
+/**
+ * Who wrote a request.
+ */
+export type RequestAuthor = "person" | "app";
 
 export type Review = "permission" | "ontology-write";
 

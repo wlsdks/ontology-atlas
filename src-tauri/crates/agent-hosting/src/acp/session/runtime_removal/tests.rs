@@ -15,6 +15,7 @@ fn register(sessions: &AcpSessions, id: &str, runtime_id: &str, pid: u32) {
         vault_root: PathBuf::from("/work").join(id),
         fix: None,
         kept_allows: KeptAllows::None,
+        hand: None,
     };
     sessions
         .insert_session(id.to_string(), session, tokio::io::sink())
@@ -24,7 +25,7 @@ fn register(sessions: &AcpSessions, id: &str, runtime_id: &str, pid: u32) {
 fn page_asks(sessions: &AcpSessions, id: &str, method: &str) {
     let line = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"{method}","params":{{}}}}"#);
     sessions
-        .page_sending(id, &Message::read(&line))
+        .page_sending(id, &Message::read(&line), &line, None)
         .expect("a page line");
 }
 

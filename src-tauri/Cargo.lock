@@ -117,6 +117,7 @@ dependencies = [
  "act-door",
  "actor-kit",
  "agent-setup",
+ "agent-talk",
  "atlas-contract",
  "command-pool",
  "confined-files",
@@ -138,7 +139,9 @@ dependencies = [
  "test-git-settings",
  "tokio",
  "ts-rs",
+ "turn-door",
  "turn-judge",
+ "uuid",
  "vault-index",
  "workarounds",
 ]
@@ -7896,9 +7899,12 @@ name = "turn-door"
 version = "0.1.0"
 dependencies = [
  "agent-talk",
+ "log",
  "machine-calls",
+ "rustix",
  "serde",
  "serde_json",
+ "tempfile",
  "uuid",
 ]
 

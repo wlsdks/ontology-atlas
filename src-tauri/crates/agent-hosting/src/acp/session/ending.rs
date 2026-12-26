@@ -6,7 +6,7 @@ use super::registry::{Holder, ProgramOfStart, Registry, Takes, Turn};
 use agent_setup::agent_process::{end_tree, terminate_tree, terminate_trees};
 use machine_calls::process_key::ProcessKey;
 use std::process::Child;
-use std::sync::PoisonError;
+use std::sync::{Arc, PoisonError};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -82,11 +82,12 @@ impl AcpSessions {
         session_id: &str,
         terminate: impl Fn(ProcessKey) -> Result<(), String>,
     ) -> Result<(), String> {
-        let Some(key) = self.key(session_id)? else {
+        let Some(handle) = self.handle(session_id)? else {
             return Ok(());
         };
-        terminate(key)?;
-        self.forget_stopped(session_id, key)
+        handle.stop_hand();
+        terminate(handle.key)?;
+        self.forget_stopped(session_id, handle.key)
     }
 
     /// Ends an agent whose page went while it started, and forgets it. Nothing waits for `child` yet,
@@ -151,21 +152,28 @@ impl AcpSessions {
     /// since no page reattaches to it. One still working on a prompt is ended when it next asks
     /// (`agent_said`), and so is one whose end here fails.
     pub(super) fn orphan_window(&self, window: &str, gone: PageGone) -> Result<Ending, String> {
-        let mut registry = self.map()?;
-        registry.page_gone(window);
-        Ok(Ending(
-            registry
-                .sessions
-                .iter()
+        let handles: Vec<_> = {
+            let mut registry = self.map()?;
+            registry.page_gone(window);
+            let sessions = registry.sessions.iter();
+            sessions
                 .filter(|(_, handle)| handle.window == window)
+                .map(|(id, handle)| (id.clone(), Arc::clone(handle)))
+                .collect()
+        };
+        Ok(Ending(
+            handles
+                .into_iter()
                 .filter_map(|(id, handle)| {
+                    // No page shows what the hand does any more, nor lets anyone stop it.
+                    handle.stop_hand();
                     let mut exchange = handle.exchange();
                     exchange.holder = Holder::Orphaned;
                     let ends = match gone {
                         PageGone::Closed => true,
                         PageGone::Reloaded => exchange.turn() != Turn::Working,
                     };
-                    ends.then(|| (id.clone(), handle.key))
+                    ends.then_some((id, handle.key))
                 })
                 .collect(),
         ))
@@ -180,6 +188,9 @@ impl AcpSessions {
     ) -> Result<(), String> {
         let mut first_failure = None;
         for (session_id, key) in ending.0 {
+            if let Some(handle) = self.handle(&session_id)? {
+                handle.stop_hand();
+            }
             match terminate(key) {
                 Ok(()) => self.forget_stopped(&session_id, key)?,
                 Err(err) => {
@@ -198,7 +209,9 @@ impl AcpSessions {
             .get(session_id)
             .is_some_and(|handle| handle.key == key)
         {
-            map.forget(session_id, Instant::now());
+            let gone = map.forget(session_id, Instant::now());
+            drop(map);
+            drop(gone);
         }
         Ok(())
     }
@@ -210,8 +223,9 @@ impl AcpSessions {
         if registry.takes == Takes::Agents {
             registry.takes = Takes::NoneSince(Instant::now());
         }
-        let drained = registry.sessions.drain();
-        Ok(drained.map(|(_, handle)| handle.key).collect())
+        let drained = std::mem::take(&mut registry.sessions);
+        drop(registry);
+        Ok(drained.values().map(|handle| handle.key).collect())
     }
 
     /// Waits until no start has a program left that only it could end. Whether that was within `limit`
