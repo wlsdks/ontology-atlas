@@ -27,7 +27,7 @@ pub(crate) struct HandAskId(String);
 
 /// The id the last line of an agent's answer names after `atlas-record: `.
 #[wire(output)]
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct HandRecordId(String);
 
 #[wire(output)]

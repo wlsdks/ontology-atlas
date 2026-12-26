@@ -228,7 +228,7 @@ impl Desk {
     /// The record of this turn, once it has acted.
     fn lets_go(&self, call: &Call<'_>) -> Option<Uuid> {
         let mut board = self.board();
-        let work = board.works.of_mut(call.turn.of, &call.app.copy.id)?;
+        let work = board.works.of_turn(call.turn, &call.app.copy.id)?;
         work.is_busy = false;
         let run = work.run.as_ref().filter(|run| !run.steps.is_empty());
         let record = run.map(|run| run.id);

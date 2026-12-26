@@ -1,9 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use act_door::StreamOwner;
 use hand_rules::names::{AppCopy, AppPicked, BundleId};
 use turn_door::{ConversationKey, Turn};
+use uuid::Uuid;
 
 use crate::asks::{Ask, Asks};
 use crate::at_work::{Work, Works, place};
@@ -11,7 +12,6 @@ use crate::atlas_hand::Life;
 use crate::conversation::Conversation;
 use crate::operations::{HandState, HandStateItem};
 use crate::picks::Picks;
-use crate::record_file::RecordFile;
 use crate::records::Records;
 use crate::run::Run;
 use crate::state::{AppId, AppName, HandPermission, HandRecord, HandTrouble, HandWaits, PickRow};
@@ -24,8 +24,6 @@ pub(crate) struct Board {
     pub(crate) asks: Asks,
     pub(crate) works: Works,
     pub(crate) records: Records,
-    /// `None` while the record cannot be written: no act goes out then.
-    pub(crate) file: Option<RecordFile>,
     conversations: HashMap<ConversationKey, Conversation>,
     /// As macOS said last, by app, and to which helper.
     permissions: HashMap<BundleId, (HandPermission, Option<Life>)>,
@@ -41,7 +39,6 @@ impl Board {
             asks: Asks::default(),
             works: Works::default(),
             records: Records::default(),
-            file: None,
             conversations: HashMap::new(),
             permissions: HashMap::new(),
             permission_at_all: HandPermission::Unknown,
@@ -291,12 +288,15 @@ impl Board {
         }
     }
 
-    pub(crate) fn add_record(&mut self, app: &BundleId, record: HandRecord, now_ms: i64) {
+    pub(crate) fn add_record(&mut self, app: &BundleId, record: HandRecord) {
         self.records.add(record.clone());
         self.tell(HandStateItem::Recorded { record });
-        for record in self.records.forget_late(now_ms) {
+        self.tell_row(app);
+    }
+
+    pub(crate) fn forget_records(&mut self, gone: &HashSet<Uuid>, now_ms: i64) {
+        for record in self.records.forget(gone, now_ms) {
             self.tell(HandStateItem::Forgotten { record });
         }
-        self.tell_row(app);
     }
 }

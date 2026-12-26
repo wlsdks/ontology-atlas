@@ -104,6 +104,43 @@ fn a_full_disk_holds_no_stop_back_and_lets_nothing_go_on() {
     });
 }
 
+/// The line before the act is on its way to a disk that hangs. The stop is through at once, and the act
+/// does not go out once the disk has answered.
+#[test]
+fn a_stop_waits_for_no_disk_and_the_act_behind_it_does_not_go_out() {
+    let (desk, turn) = desk_with(PlantedHand::that(as_asked));
+    let (hangs, hanging) = sync_channel(1);
+    let (answers, answer) = sync_channel::<()>(0);
+    let hangs = move || {
+        let _ = hangs.send(());
+        let _ = answer.recv();
+    };
+    let _slow = FaultRun::under(&desk.records(), 0, Fault::Meanwhile(Box::new(hangs)));
+    let told = thread::scope(|scope| {
+        // Gone with this closure, so that a failure lets the press go on.
+        let answers = answers;
+        let press = scope.spawn(|| desk.presses(&turn, "Mail", "보내기"));
+        hanging
+            .recv_timeout(LONG)
+            .expect("the line is on its way to the disk");
+        let (stopped, stops) = sync_channel(1);
+        let (desk, turn) = (&desk, &turn);
+        scope.spawn(move || stopped.send(desk.stops(turn)));
+        let sent = stops.recv_timeout(Duration::from_secs(5));
+        assert_eq!(sent, Ok(json!(null)), "the stop waited for the disk");
+        answers.send(()).expect("the disk waits");
+        press.join().expect("it answers")
+    });
+    assert!(told.starts_with("stopped_by_person\n"), "{told}");
+    assert_eq!(desk.hand.acts(), 0);
+    desk.ends(&turn);
+    let record = &desk.present()["records"][0];
+    assert_eq!(record["ending"], json!({ "kind": "stopped", "sent": null }));
+    assert_eq!(record["steps"], json!([]));
+    let text = fs::read_to_string(desk.records().join("record.jsonl")).expect("a record");
+    assert!(text.contains("\"unsent\":1"), "{text}");
+}
+
 #[test]
 fn a_press_after_a_stop_does_not_go_out_until_the_person_lets_it() {
     let (desk, turn) = desk_with(PlantedHand::that(as_asked));

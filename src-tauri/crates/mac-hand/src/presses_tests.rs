@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::thread;
 
+use confined_files::fault_points::FaultRun;
 use hand_rules::acts::PartRef;
 use hand_rules::seen::PartSeen;
 use serde_json::{Value, json};
@@ -11,7 +12,8 @@ use turn_door::{AskedBy, Cancelled, Turn};
 use super::*;
 use crate::atlas_hand::Hand as _;
 use crate::planted::{
-    Does, PlantedDesk, PlantedHand, PlantedItem, as_asked, changed, installed, look, part, picked,
+    Does, PlantedDesk, PlantedHand, PlantedItem, as_asked, changed, installed, look,
+    look as look_of, part, picked,
 };
 use crate::system_calls::installed_apps::InstalledApp;
 
@@ -74,7 +76,7 @@ fn a_line_is_on_the_disk_before_the_act_goes_out_and_one_after_it() {
 fn an_act_that_cannot_be_written_down_does_not_go_out() {
     let (desk, turn) = desk_with(as_asked, Duration::ZERO);
     let records = desk.records();
-    desk.desk.board().file = None;
+    *desk.desk.record() = None;
     fs::remove_dir_all(&records).expect("it goes");
     fs::write(&records, "in its place").expect("a file");
     let told = desk.presses(&turn, "Notes", "Send");
@@ -202,6 +204,128 @@ fn an_act_that_a_stop_elsewhere_kept_back_goes_out_once_more() {
     );
     let record = record(&desk, &turn);
     assert_eq!(record["steps"].as_array().map(Vec::len), Some(1));
+}
+
+/// What the helper answers after the turn is over belongs to no other turn: the agent hears no word of the
+/// app, and the next request has not read it.
+#[test]
+fn an_answer_that_comes_after_its_turn_changes_nothing_in_the_next_one() {
+    let is_held = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let holds = Arc::clone(&is_held);
+    let hand = PlantedHand::that(move |what| match what {
+        AskOf::Look { .. } if holds.swap(false, Ordering::SeqCst) => Does::Waits,
+        _ => as_asked(what),
+    });
+    let mail = installed("com.apple.mail", "Mail");
+    let item = PlantedItem::with([picked(&notes()), picked(&mail)]);
+    let desk = PlantedDesk::tried(&[notes(), mail], item, hand, Duration::ZERO);
+    let first = desk.turn(1);
+    let next = thread::scope(|scope| {
+        let look = scope.spawn(|| desk.looks(&first, "Notes"));
+        while desk.hand.waits().is_none() {
+            thread::sleep(Duration::from_millis(5));
+        }
+        // As when the turn before has waited long enough for a call that never came back.
+        let next = crate::planted::turn(1, AskedBy::Person);
+        {
+            let mut board = desk.desk.board();
+            board.talk(first.of).begin(next);
+            board.drop_works(|_| true);
+            board.take_hand(&next, &notes(), 0);
+        }
+        desk.hand.tells(ToldOf::Look {
+            text: "1 Button \"Send\"".into(),
+            look: look_of(&["Send"]),
+        });
+        let told = look.join().expect("it answers");
+        assert!(told.starts_with("no_turn\n"), "{told}");
+        assert!(!told.contains("Send"), "{told}");
+        next
+    });
+    let mut board = desk.desk.board();
+    let work = board.works.of(next.of, &notes().copy.id);
+    let work = work.expect("the next turn has it");
+    assert!(work.is_busy, "it is let go of by the next turn alone");
+    let run = work.run.as_ref().expect("a run");
+    assert!(!run.has_looked(desk.hand.living().expect("it lives")));
+    let mail = installed("com.apple.mail", "Mail").copy.id;
+    assert_eq!(board.talk(next.of).also_read(&mail), None);
+}
+
+/// Atlas may run for months, so the start alone does not keep the record short.
+#[test]
+fn a_record_that_grows_too_long_is_cut_as_a_turn_ends_and_the_page_forgets_what_went() {
+    let (desk, turn) = desk_with(as_asked, Duration::ZERO);
+    let _on_no_disk = FaultRun::unharmed(&desk.records());
+    let first = began(
+        desk.desk
+            .board()
+            .works
+            .of(turn.of, &notes().copy.id)
+            .expect("at work"),
+    );
+    let grows = |runs: usize| {
+        let mut record = desk.desk.record();
+        let file = record.as_mut().expect("it is open");
+        let ids = (0..runs).map(|_| uuid::Uuid::new_v4());
+        ids.map(|id| file.began(id, &first).map(|()| id).expect("writes"))
+            .collect::<Vec<_>>()
+    };
+    let old = grows(1);
+    desk.presses(&turn, "Notes", "Send");
+    desk.ends(&turn);
+    grows(6_000);
+    let size = || {
+        fs::metadata(desk.records().join("record.jsonl"))
+            .expect("a file")
+            .len()
+    };
+    assert!(size() > 1024 * 1024);
+    let next = desk.turn(1);
+    desk.looks(&next, "Notes");
+    desk.presses(&next, "Notes", "Send");
+    desk.ends(&next);
+    assert!(size() < 1024 * 1024);
+    let text = fs::read_to_string(desk.records().join("record.jsonl")).expect("a record");
+    assert!(!text.contains(&old[0].to_string()));
+    // Of the two the page knew, the older one went with its lines.
+    let present = desk.present();
+    assert_eq!(present["records"].as_array().map(Vec::len), Some(1));
+    let left = present["records"][0]["id"]
+        .as_str()
+        .expect("an id")
+        .to_owned();
+    assert!(text.contains(&left));
+}
+
+/// The act of a turn that is over stands in no run of the next one.
+#[test]
+fn what_became_of_an_act_is_written_down_for_its_own_turn_alone() {
+    let (desk, first) = desk_with(|_| Does::Waits, Duration::ZERO);
+    let next = thread::scope(|scope| {
+        let press = scope.spawn(|| desk.presses(&first, "Notes", "Send"));
+        while desk.hand.waits().is_none() {
+            thread::sleep(Duration::from_millis(5));
+        }
+        let next = crate::planted::turn(1, AskedBy::Person);
+        {
+            let mut board = desk.desk.board();
+            board.talk(first.of).begin(next);
+            board.drop_works(|_| true);
+            board.take_hand(&next, &notes(), 0);
+            let work = board.works.of_mut(next.of, &notes().copy.id);
+            let run = work.and_then(|work| work.run.as_mut()).expect("a run");
+            run.sent(run.next_opening("Notes"));
+        }
+        desk.hand.tells(changed(Outcome::Changed));
+        let told = press.join().expect("it answers");
+        assert!(told.starts_with("cannot_tell\n"), "{told}");
+        next
+    });
+    let board = desk.desk.board();
+    let work = board.works.of(next.of, &notes().copy.id);
+    let run = work.and_then(|work| work.run.as_ref()).expect("a run");
+    assert_eq!(run.steps[0].became, hand_rules::ending::Became::Sent);
 }
 
 #[test]

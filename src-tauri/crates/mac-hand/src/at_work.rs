@@ -1,5 +1,5 @@
 use hand_rules::names::BundleId;
-use turn_door::ConversationKey;
+use turn_door::{ConversationKey, Turn};
 use uuid::Uuid;
 
 use crate::run::Run;
@@ -75,6 +75,12 @@ impl Works {
 
     pub(crate) fn of_mut(&mut self, of: ConversationKey, app: &BundleId) -> Option<&mut Work> {
         self.0.iter_mut().find(|work| work.is_of(of, app))
+    }
+
+    /// The work of this very turn. A call that comes back late finds the next one's in its place.
+    pub(crate) fn of_turn(&mut self, turn: &Turn, app: &BundleId) -> Option<&mut Work> {
+        self.of_mut(turn.of, app)
+            .filter(|work| work.turn == turn.id)
     }
 
     pub(crate) fn in_conversation(&self, id: &str) -> impl Iterator<Item = &Work> {
