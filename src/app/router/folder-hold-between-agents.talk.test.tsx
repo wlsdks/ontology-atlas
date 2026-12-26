@@ -111,7 +111,11 @@ beforeEach(() => {
   conversations.reset();
   Object.assign(app, { turns: [], applied: [], landApply: null });
 });
-afterEach(resetPanel);
+afterEach(async () => {
+  await resetPanel();
+  // A turn left open would hold the folder in the next case.
+  await act(async () => { for (const { finish } of app.turns) finish(); });
+});
 
 describe('a coding agent opened while the built-in agent works in its folder', () => {
   it('starts nothing, says so, and starts by itself once the turn has ended', async () => {
