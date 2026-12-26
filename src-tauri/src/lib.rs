@@ -112,8 +112,9 @@ use app_shell::tray::install_native_tray;
 #[cfg(target_os = "macos")]
 use app_shell::webview_verify::stays_out_of_sight;
 use app_shell::webview_verify::{
-    WEBVIEW_VERIFY_ENV, apply_verify_window_size, isolate_verify_webview_storage, make_no_window,
-    map_entry_diagnostic, starts_without_a_window, write_verify_line,
+    WEBVIEW_VERIFY_ENV, apply_verify_window_size, is_measured_at_rest,
+    isolate_verify_webview_storage, make_no_window, map_entry_diagnostic, starts_without_a_window,
+    write_verify_line,
 };
 #[cfg(target_os = "macos")]
 use app_shell::window::disable_webview_frame_rate_cap;
@@ -626,7 +627,7 @@ pub fn run() {
                 install_native_tray(app)?;
             }
             #[cfg(target_os = "macos")]
-            if (!stays_out_of_sight() || starts_without_a_window())
+            if (!stays_out_of_sight() || is_measured_at_rest())
                 && let Ok(data_folder) = app.path().app_data_dir()
             {
                 app_shell::control_tower::watch_from_now_on(
@@ -690,6 +691,7 @@ pub fn run() {
                     &window,
                     vault::launch::grant_launch_vault_root,
                 );
+                app_shell::webview_verify::close_if_measured(&window);
             }
 
             Ok(())

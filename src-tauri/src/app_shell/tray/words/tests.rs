@@ -1,4 +1,4 @@
-use super::{Language, Phrase};
+use super::{Language, Phrase, Running, at_closing};
 
 const OTHERS: [Language; 3] = [Language::Korean, Language::Japanese, Language::Chinese];
 
@@ -64,4 +64,42 @@ fn a_time_and_a_count_stand_in_every_language() {
             );
         }
     }
+}
+
+#[test]
+fn a_closing_says_what_goes_on_each_time_and_that_atlas_stays_once() {
+    let at = |is_first, terminals, chats, language| {
+        at_closing(is_first, Running { terminals, chats }, language)
+    };
+    assert_eq!(at(false, 0, 0, Language::English), None);
+    let said = [
+        (
+            (1, 0),
+            "1 terminal keeps running.",
+            "터미널 1개가 계속 돌고 있어요.",
+        ),
+        (
+            (0, 2),
+            "2 chats keep running.",
+            "대화 2개가 계속 돌고 있어요.",
+        ),
+        (
+            (2, 1),
+            "2 terminals and 1 chat keep running.",
+            "터미널 2개와 대화 1개가 계속 돌고 있어요.",
+        ),
+    ];
+    for ((terminals, chats), english, korean) in said {
+        assert_eq!(
+            at(false, terminals, chats, Language::English).as_deref(),
+            Some(english)
+        );
+        assert_eq!(
+            at(false, terminals, chats, Language::Korean).as_deref(),
+            Some(korean)
+        );
+    }
+    let first = at(true, 0, 0, Language::Korean).expect("the first closing says that Atlas stays");
+    let both = at(true, 1, 0, Language::Korean).expect("both");
+    assert!(both.starts_with("터미널 1개") && both.ends_with(&first));
 }

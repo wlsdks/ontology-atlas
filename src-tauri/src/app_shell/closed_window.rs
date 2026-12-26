@@ -3,7 +3,7 @@
 //! longer does. Asking for the window makes a new one, at the same place. The clock of the schedules is
 //! in the page, so the page leaves the time of the next one behind and is made anew for it, unseen.
 //!
-//! No release does this yet ([`STAYS`]): there closing the window ends Atlas.
+//! Only on a Mac: elsewhere Atlas has no menu bar item to come back from, so closing the window ends it.
 
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -17,14 +17,8 @@ use super::quit::QuitQuestion;
 use super::window::show_main_window;
 use crate::MAIN_WINDOW_LABEL;
 
-/// Set by `ATLAS_PUBLIC_STAYS_AFTER_CLOSING=on` when the app is built, for the page as well
-/// (`src/shared/lib/desktop-shell/stays-after-closing.ts`).
-const STAYS: bool = cfg!(target_os = "macos")
-    && matches!(option_env!("ATLAS_PUBLIC_STAYS_AFTER_CLOSING"), Some(value) if is_on(value));
-
-const fn is_on(value: &str) -> bool {
-    matches!(value.as_bytes(), b"on")
-}
+/// The page asks the same (`src/shared/lib/desktop-shell/stays-after-closing.ts`).
+const STAYS: bool = cfg!(target_os = "macos");
 
 /// A hidden page that has nothing left to lose stays this long, since one turn's end is often the next
 /// one's start.
@@ -57,12 +51,20 @@ pub(crate) struct Said {
     schedules: Option<Schedules>,
     /// An agent may write in a folder, or an update is being installed, and would be cut off.
     is_at_work: bool,
+    running: Running,
     /// The version of Atlas that this run has installed, and that a restart brings.
     installed_update: Option<String>,
     /// The person chose that closing the window ends Atlas.
     ends_with_window: bool,
     /// The person wants a notice of a session that waits for long.
     tells_of_waits: bool,
+}
+
+/// What goes on in the hidden page, as the question before a quit counts it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub(crate) struct Running {
+    pub(super) terminals: usize,
+    pub(super) chats: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -122,6 +124,7 @@ impl Standing {
     fn forget_page(&mut self) {
         self.said.schedules = None;
         self.said.is_at_work = false;
+        self.said.running = Running::default();
     }
 
     /// Whether something would be cut off with the page.
@@ -229,20 +232,19 @@ fn is_first_time(app_data: &std::path::Path) -> bool {
     file.is_ok()
 }
 
+/// Under the menu bar item: that Atlas stays, the first time, and what goes on there, each time.
 #[cfg(target_os = "macos")]
-fn tells_the_first_time(app: &AppHandle) {
-    if app.path().app_data_dir().is_ok_and(|it| is_first_time(&it)) {
-        super::tray::says_that_atlas_stays(app);
-    }
+fn tells_what_stays(app: &AppHandle, running: Running) {
+    let is_first = app.path().app_data_dir().is_ok_and(|it| is_first_time(&it));
+    super::tray::says_what_stays(app, is_first, running);
 }
 
 #[cfg(not(target_os = "macos"))]
-fn tells_the_first_time(_: &AppHandle) {}
+fn tells_what_stays(_: &AppHandle, _: Running) {}
 
 /// The person closed the window. `true` when it must not go, as its page still has something to do.
 pub(crate) fn hides(app: &AppHandle) -> bool {
     keep_place_of_window(app);
-    tells_the_first_time(app);
     let holds = app.state::<QuitQuestion>().holds();
     let closed = app.state::<ClosedWindow>();
     let left = left_by(app, closed.has_folder);
@@ -255,7 +257,9 @@ pub(crate) fn hides(app: &AppHandle) -> bool {
     });
     let is_hidden = standing.close(holds);
     let number = standing.closings;
+    let running = standing.said.running;
     drop(standing);
+    tells_what_stays(app, running);
     if is_hidden {
         hide_window(app, number);
         waits_for_what_is_due(app, number);
@@ -570,13 +574,6 @@ mod tests {
         let mut standing = Standing::default();
         standing.hear(said(None, false));
         standing
-    }
-
-    #[test]
-    fn only_a_build_that_asks_for_it_stays() {
-        let asked = option_env!("ATLAS_PUBLIC_STAYS_AFTER_CLOSING") == Some("on");
-        assert_eq!(STAYS, cfg!(target_os = "macos") && asked);
-        assert!(is_on("on") && !is_on("off") && !is_on(""));
     }
 
     #[test]

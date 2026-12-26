@@ -232,3 +232,4 @@ None open. Decided by the owner on 2026-12-25 (record `a8600513`), each as recom
 - 2026-12-26: row 4 and most of row 7 stand behind a build flag after all, `ATLAS_PUBLIC_STAYS_AFTER_CLOSING`, since closing reaches into the window's own code and cannot lie beside it unwired. It goes with the pull request that turns staying on.
 - 2026-12-26: the line at the first closing has no button in it: it names the menu's Quit and the setting, and goes after 15 seconds. The quit that names agents was there already: the question counts the terminals and chats that would end. *Quit when they are done* is not built.
 - 2026-12-25: no build flag. The parts land unwired, and the app is wired to them together with the icon and the menu.
+- 2026-12-26: rows 4 and 7 are for everybody on a Mac; the build flag is gone, and `rest-macos` holds each release to the first row of the budget. Left are the panel (row 6) and opening with the Mac (row 8).

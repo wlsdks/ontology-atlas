@@ -11,11 +11,16 @@ use tauri::tray::TrayIcon;
 
 const WIDTH: f64 = 280.0;
 const MARGIN: f64 = 14.0;
-/// Long enough to read it twice.
-const STANDS: Duration = Duration::from_secs(15);
+pub(super) const READ_TWICE: Duration = Duration::from_secs(15);
+pub(super) const GLANCED_AT: Duration = Duration::from_secs(6);
 
 /// A press anywhere else closes it sooner.
-pub(super) fn shows(app: &AppHandle, tray: &TrayIcon, text: String) -> tauri::Result<()> {
+pub(super) fn shows(
+    app: &AppHandle,
+    tray: &TrayIcon,
+    text: String,
+    stands: Duration,
+) -> tauri::Result<()> {
     let shown = tray.with_inner_tray_icon(move |tray| {
         let mtm = MainThreadMarker::new()?;
         let button = tray.ns_status_item()?.button(mtm)?;
@@ -28,7 +33,7 @@ pub(super) fn shows(app: &AppHandle, tray: &TrayIcon, text: String) -> tauri::Re
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(STANDS).await;
+        tokio::time::sleep(stands).await;
         let _ = app.run_on_main_thread(move || {
             if let Some(mtm) = MainThreadMarker::new() {
                 shown.get(mtm).close();

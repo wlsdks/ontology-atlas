@@ -8,7 +8,7 @@ routes: []
 
 # Menu bar
 
-On a Mac, Atlas puts a compass in the menu bar while it runs. The compass says whether a Claude Code
+On a Mac, Atlas puts a compass in the menu bar while it runs, also once its window is closed. The compass says whether a Claude Code
 session waits for you, and its menu says which. Neither needs Work open. It is the first part of
 [the menu bar control tower](../specs/2026-12-25-menu-bar-control-tower.md).
 
@@ -64,14 +64,28 @@ off, the menu shows no session at once.
 [the decision](../records/decisions/2026-12-25-session-list-read-for-the-menu-bar-96bb23b0-b84f-49ad-8559-737c159a6a5f.md)
 the reason.
 
+## With the window closed
+
+Closing the window leaves Atlas in the menu bar and gives back what the page took. The first time, a line
+under the icon says so and names Quit and the setting. **Settings › General › When you close the window**
+brings the old way back: there closing quits Atlas.
+
+- **No question.** Closing ends nothing, so it asks nothing. While terminals or chats run, a line under the
+  icon says how many go on, for six seconds. Quit ends them, so that asks first.
+- **Coming back.** The Dock, the menu's Open Ontology Atlas or a line of the menu opens the window at the
+  place you left.
+- **What keeps the page.** Unsent words, an agent at work in a chat, an open terminal, a running schedule
+  and an update being installed. The window is hidden then, and its page goes once none of them is left.
+- **Schedules** of the folder that was open still run, unseen.
+- **A long wait.** A session that waits for five minutes is told once, by a notice that names its project.
+  None is sent while Atlas is in front, nor with **Settings › Notifications** off for waits or for the
+  system.
+- **What it costs.** One process, held by every release to 60 MB, 0.1% of a core and one wakeup a second
+  ([the budget](../specs/2026-12-25-atlas-at-rest.md)).
+
 ## Not yet
 
 - A wait's time here and its age on Needs you can differ: that page counts from when it first saw it.
 - Chats inside Atlas, Codex and other agents are not counted.
 - It answers nothing: approving and typing stay where they are.
-- Closing the window still quits Atlas, and the icon goes with it. A build made with
-  `ATLAS_PUBLIC_STAYS_AFTER_CLOSING=on` stays instead, and no release is one yet. There a line under the
-  icon says so at the first closing, **Settings › General › When you close the window** brings the old way
-  back, and a session that waits for five minutes is told once by a notice that names its project. None is
-  sent while Atlas is in front, nor with **Settings › Notifications** off for waits or for the system.
-- Windows and Linux have no such item.
+- Windows and Linux have no such item, and closing the window quits Atlas there.

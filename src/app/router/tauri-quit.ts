@@ -2,6 +2,7 @@ import { folderHolds } from '@/shared/lib/agent-chat/folder-holds';
 import { forClosedWindow, subscribeForClosedWindow } from '@/shared/lib/desktop-shell/closed-window';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
+import { runningThings } from '@/shared/lib/navigation/running-things';
 import { closingPreference } from '@/shared/lib/preferences/closing-preference';
 
 /** Rust's word that the person asked to quit while there is something to ask about (`src-tauri/src/app_shell/quit.rs`). */
@@ -35,11 +36,13 @@ export function followQuitAsks(ask: () => void): () => void {
 /** What Rust has to know with nobody looking; `src-tauri/src/app_shell/quit.rs` takes it. */
 function newsForRust(held: boolean) {
   const { schedules, isInstalling, installedUpdate, tellsOfWaits } = forClosedWindow();
+  const { terminals, chats } = runningThings();
   return {
     held,
     closedWindow: {
       schedules,
       isAtWork: isInstalling || folderHolds.read().length > 0,
+      running: { terminals, chats },
       installedUpdate,
       endsWithWindow: closingPreference.read() === 'quit',
       tellsOfWaits,

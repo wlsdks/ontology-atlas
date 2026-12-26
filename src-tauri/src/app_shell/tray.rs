@@ -17,6 +17,7 @@ use tower_watch::Standing;
 
 use self::lines::{Item, Line, Picture, Press};
 use self::words::Language;
+use super::closed_window::Running;
 use super::deep_link::{OwnPage, keep_own_page};
 use super::quit::ask_to_quit;
 use super::window::show_main_window;
@@ -127,13 +128,20 @@ pub(super) fn when_pointed_at(app: &AppHandle, tell: impl Fn() + Send + Sync + '
 }
 
 /// Says under the item, once, that Atlas stays. On the main thread.
-pub(super) fn says_that_atlas_stays(app: &AppHandle) {
+pub(super) fn says_what_stays(app: &AppHandle, is_first: bool, running: Running) {
     let locale = native_tray_locale(&preferred_languages(), &APP_LOCALES);
-    let text = words::Phrase::Stays.say(Language::of(locale));
+    let Some(text) = words::at_closing(is_first, running, Language::of(locale)) else {
+        return;
+    };
+    let stands = if is_first {
+        one_line::READ_TWICE
+    } else {
+        one_line::GLANCED_AT
+    };
     if let Some(tray) = app.tray_by_id(NATIVE_TRAY_ID)
-        && let Err(error) = one_line::shows(app, &tray, text)
+        && let Err(error) = one_line::shows(app, &tray, text, stands)
     {
-        log::warn!("menu bar: it was not said that Atlas stays: {error}");
+        log::warn!("menu bar: it was not said what stays: {error}");
     }
 }
 

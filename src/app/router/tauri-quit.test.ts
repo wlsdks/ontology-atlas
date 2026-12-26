@@ -5,7 +5,7 @@ const invoke = vi.fn<(command: string, args?: Record<string, unknown>) => Promis
 vi.mock('@/shared/lib/desktop-shell/native-invoke', () => ({ nativeInvoke: () => invoke }));
 
 const said = () => invoke.mock.calls.map(([, args]) => args);
-const NOTHING = { schedules: null, isAtWork: false, installedUpdate: null, endsWithWindow: false, tellsOfWaits: false };
+const NOTHING = { schedules: null, isAtWork: false, running: { terminals: 0, chats: 0 }, installedUpdate: null, endsWithWindow: false, tellsOfWaits: false };
 
 async function page() {
   const { followWhatRustKnows, tellQuitAsks } = await import('./tauri-quit');
@@ -35,6 +35,15 @@ it('says at the start that the schedules are not read yet, and each change of it
     { held: false, closedWindow: { ...NOTHING, schedules: { isRunning: false, nextAt: null } } },
     { held: false, closedWindow: { ...NOTHING, schedules: { isRunning: true, nextAt: 5 } } },
   ]);
+});
+
+it('says how many terminals and chats go on, for the line at a closing', async () => {
+  const { tellQuitAsks } = await page();
+  const { holdRunning } = await import('@/shared/lib/navigation/running-things');
+  holdRunning('terminals', 2);
+  holdRunning('chats', 1);
+  await tellQuitAsks(() => true);
+  expect(said()).toEqual([{ held: true, closedWindow: { ...NOTHING, running: { terminals: 2, chats: 1 } } }]);
 });
 
 it('says the newest once the message under way has arrived', async () => {

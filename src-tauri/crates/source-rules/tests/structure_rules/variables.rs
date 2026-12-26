@@ -78,11 +78,6 @@ pub const LISTED: [(&str, &str); 56] = [
         "OATLAS_INDEX_DIR",
         "the index folder of a benchmark or a test",
     ),
-    // Read when the app is built.
-    (
-        "ATLAS_PUBLIC_STAYS_AFTER_CLOSING",
-        "whether this build outlives its window, which no release does yet",
-    ),
     // The verification harness.
     (
         "ONTOLOGY_ATLAS_DIAGNOSE_MAP_ENTRY",
