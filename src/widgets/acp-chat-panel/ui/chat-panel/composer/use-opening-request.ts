@@ -71,6 +71,8 @@ export function useOpeningRequest({
   // What the stage reads; it trails the ref by the send, which only a starting stage looks at.
   const [sentOpeningNonce, setSentOpeningNonce] = useState<number | null>(null);
   const restartedOpeningNonceRef = useRef<number | null>(null);
+  /** A second start refused at once goes from error to error, which no change of `status` tells. */
+  const [restartsOver, setRestartsOver] = useState(0);
   const openingNonce = openingRequest?.nonce ?? null;
   const openingText = openingRequest?.text ?? null;
   const openingShown = openingRequest?.shown;
@@ -105,7 +107,7 @@ export function useOpeningRequest({
       restartedOpeningNonceRef.current = openingNonce;
       setHistoryOpen(false);
       markConnectStopped(false);
-      void reopen();
+      void reopen().finally(() => setRestartsOver((over) => over + 1));
       return;
     }
     if (resting) {
@@ -135,7 +137,7 @@ export function useOpeningRequest({
       setSentOpeningNonce(openingNonce);
       if (!sent) onOpeningRequestUnsent?.(openingNonce);
     });
-  }, [openingNonce, openingText, openingShown, openingInvestigation, openingScopeMismatch, runtimeId, vaultRoot, liveOpeningRequest, status, resting, pending, send, sendInvestigation, reopen, appWritten, markConnectStopped, onOpeningRequestSent, onOpeningRequestRejected, onOpeningRequestUnsent, onOpeningRequestStuck, connectStoppedRef, setHistoryOpen, folderHeld, heldRequest, sendHeldRequest, onOpeningTakesTurn]);
+  }, [openingNonce, openingText, openingShown, openingInvestigation, openingScopeMismatch, runtimeId, vaultRoot, liveOpeningRequest, status, restartsOver, resting, pending, send, sendInvestigation, reopen, appWritten, markConnectStopped, onOpeningRequestSent, onOpeningRequestRejected, onOpeningRequestUnsent, onOpeningRequestStuck, connectStoppedRef, setHistoryOpen, folderHeld, heldRequest, sendHeldRequest, onOpeningTakesTurn]);
 
   const openingWaiting = openingNonce !== null && Boolean(openingText) && !openingScopeMismatch
     && sentOpeningNonce !== openingNonce
