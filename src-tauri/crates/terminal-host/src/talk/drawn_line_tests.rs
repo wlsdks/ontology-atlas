@@ -56,7 +56,7 @@ fn an_empty_line_is_known_by_how_its_placeholder_is_drawn_and_not_by_its_words()
 fn what_is_no_line_or_may_be_a_menu_is_never_called_a_line() {
     let rule = "─".repeat(80);
     let menu = format!("{rule}\n Allow it?\n ❯ 1. Yes\n   2. No");
-    // An earlier drawing of the line is left above the menu, and a menu above the line.
+    // An earlier drawing of the line is left above the menu.
     let (above, below) = (framed("❯ "), framed("❯ "));
     for menu in [
         &menu,
@@ -65,8 +65,7 @@ fn what_is_no_line_or_may_be_a_menu_is_never_called_a_line() {
         &format!("{above}\n ❯ 2. No"),
         &format!("{above}\n ❯ No, keep it"),
         &format!("{above}\n❯ No"),
-        &format!("│ ❯ Yes │\n{below}"),
-        &format!("❯ 1. Yes\n{below}"),
+        &format!("{above}\n│ ❯ Yes │"),
         "❯ ",
         &format!("{rule}\n❯ "),
         &framed("❯x"),
@@ -77,8 +76,20 @@ fn what_is_no_line_or_may_be_a_menu_is_never_called_a_line() {
     for unknown in ["", "ready> ", &framed("> ")] {
         assert_eq!(look_at(unknown), Look::NotFound, "{unknown}");
     }
-    // What the person said before stands above the line under the same sign.
-    assert_eq!(look_at(&format!("❯ fix it\n{below}")), Look::EmptyLine);
+    // What stands above the line was said before, and a status line may have the sign inside.
+    for said in [
+        "❯ fix it",
+        "❯ 1. fix it",
+        "  ⎿   ❯ src/a.test.ts (1 failed)",
+        "  ❯ npm test",
+    ] {
+        assert_eq!(
+            look_at(&format!("{said}\n{below}")),
+            Look::EmptyLine,
+            "{said}"
+        );
+    }
+    assert_eq!(look_at(&format!("{above}\n  main ❯ app")), Look::EmptyLine);
 }
 
 #[test]

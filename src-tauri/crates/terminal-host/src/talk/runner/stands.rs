@@ -1,5 +1,7 @@
 //! How the agent stands, for whoever types into its terminal.
 
+use agent_talk::ItemKey;
+
 use super::{Runner, Waits};
 
 /// How the agent stands, as far as it was heard.
@@ -15,6 +17,12 @@ pub(in crate::talk) enum Stands {
 impl Runner {
     pub(in crate::talk) const fn stands(&self) -> Stands {
         self.stands
+    }
+
+    /// The turn that runs, as far as it was heard.
+    pub(in crate::talk) fn running(&self) -> Option<&ItemKey> {
+        let last = self.turns.back().map(|turn| &turn.key);
+        last.filter(|_| self.stands == Stands::Works)
     }
 
     /// Whether a question may stand on the terminal that nothing here waits for.

@@ -109,16 +109,10 @@ fn read_rows(screen: &Screen) -> (Look, usize) {
         input_line(texts.get(inside.clone())?, rows.get(inside)?)
     });
     let listed = below.iter().filter(|text| is_of_a_list(text)).count();
-    let above = start.and_then(|start| texts.get(..start));
     let look = match line {
-        Some(line) => {
-            let is_a_menu = below.iter().any(|text| text.contains(PROMPT))
-                || above
-                    .unwrap_or_default()
-                    .iter()
-                    .any(|text| is_a_choice(text));
-            if is_a_menu { Look::Menu } else { line }
-        }
+        // What stands above the line was said before, by whoever, and may have any sign in it.
+        Some(_) if below.iter().any(|text| is_a_choice(text)) => Look::Menu,
+        Some(line) => line,
         None if texts.iter().any(|text| text.contains(PROMPT)) => Look::Menu,
         None => Look::NotFound,
     };
@@ -149,17 +143,10 @@ fn input_line(inside: &[String], cells: &[Row<'_>]) -> Option<Look> {
     Some(Look::Words(squeezed(&words)))
 }
 
-/// Whether a row above the input line is one of a menu. What the person said before begins with the same
-/// sign, in the first column and without a number.
+/// Whether a row below the input line is one of a menu. A status line may have the sign further on.
 fn is_a_choice(text: &str) -> bool {
-    let Some((before, choice)) = text.split_once(PROMPT) else {
-        return false;
-    };
-    let number = choice.trim_start().split_once('.');
-    let is_numbered = number.is_some_and(|(number, _)| {
-        !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
-    });
-    !before.is_empty() || is_numbered
+    let is_of_a_frame = |letter: char| letter.is_whitespace() || ('─'..='╿').contains(&letter);
+    text.trim_start_matches(is_of_a_frame).starts_with(PROMPT)
 }
 
 fn is_of_a_list(text: &str) -> bool {
