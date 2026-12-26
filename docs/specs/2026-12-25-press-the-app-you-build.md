@@ -4,7 +4,7 @@ doc_type: spec
 status: draft
 area: agents
 date: 2026-12-25
-decisions: [c0c52617-d997-4159-9a8a-3f960f54fc8b]
+decisions: [c0c52617-d997-4159-9a8a-3f960f54fc8b, df337e60-218c-472d-8158-bcbb9774c6b2]
 ---
 
 # Press the app you build: a hand for every agent that leaves your mouse alone
@@ -53,7 +53,11 @@ and in which folder. The MCP server **has no way to the running app**; the brows
 **The belief that would sink it:** that accessibility alone, with macOS 27.3 told to allow one chosen app, is enough to read and press a real app, web content included. Others measured that such calls work for a chosen app and that sent
 keys and clicks are thrown away. For an app whose window is a web page, as Atlas's own, we found no answer. *Probe and pass line:* slice 0, lines 1 and 2.
 
-## The door (ours) and the hand (borrowed)
+## The door and the hand
+
+**Since 2026-12-26 the hand is our own** (record `df337e60`): the crate `quiet-hand`, in a repository of its own, taken as a
+Cargo dependency pinned to a commit. Where this plan says *borrowed*, read that crate.
+
 
 - **Three tools**, named as the browser's: `look_at_app` (parts with role, name and value, as text), `act_on_app` (press, write, choose), `picture_of_app`. Words come first, because not every agent program passes a tool's picture on to its model.
 - **Atlas decides, the hand obeys.** The hand gets one app, one part and one act. It is built from pinned source with Atlas, never fetched, and only its background way is used: what would need the pointer or a sent key is refused, and what needs the front window waits for the person's word.
@@ -185,8 +189,8 @@ If 1 or 3 fails, it is not built. If fewer than 14 tasks of line 6 reach their e
 
 ## Owner question
 
-**One open since slice 0:** the hand. The borrowed one reached the end of 5 of 20 tasks with the app behind, where 14 were needed; our own small probe reached 16 ([figures](../research/2026-12-25-a-hand-for-desktop-apps.md#tried-on-a-mac)).
-By the rule above only the borrowed hand failed, so the probe would be grown into Atlas's own. That overturns point 2 below. Until the owner answers, nothing of this plan is built.
+**None open.** The hand was open since slice 0: the borrowed one reached the end of 5 of 20 tasks with the app behind, our own small probe 16 ([figures](../research/2026-12-25-a-hand-for-desktop-apps.md#tried-on-a-mac)).
+The owner chose our own on 2026-12-26 (record `df337e60`), which overturns point 2 below.
 
 Decided by the owner on 2026-12-25 (record `c0c52617`), each as recommended:
 
@@ -199,3 +203,4 @@ Decided by the owner on 2026-12-25 (record `c0c52617`), each as recommended:
 - 2026-12-25: first draft, then a review that took it to be wrong. It removed pressing again by itself, added recognition by path and by the project's own identifier, found that a window behind cannot do pop-up menus, dialogs and Save-like commands (step 8 and line 6), and added the comparison with Claude Code's function.
 - 2026-12-25: the owner decided the three questions; how slice 0 is done moved into a page of its own.
 - 2026-12-25: slice 0 measured. The hand is an open question again; pop-up menus and dialogs did open with the app behind, against step 8 of the flow, in SwiftUI and Tauri but not in Electron.
+- 2026-12-26: the hand is our own crate. Its first version ended 34 tasks on samples in SwiftUI, Tauri and Electron in each of three rounds, against which it was also built. Why presses failed in Electron is known: for about two seconds after accessibility is switched on, Chromium answers "done" and drops them, and the attribute `AXLanguage` shows when that is over.
