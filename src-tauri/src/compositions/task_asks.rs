@@ -2,9 +2,18 @@
 //! terminal host hears an agent, `turn-engine` folds what it says into one conversation for each task, and
 //! the door lets an answer through once.
 
+mod found_again;
+#[cfg(all(test, target_os = "macos"))]
+mod found_again_tests;
+mod kept_talks;
 pub(crate) mod operations;
+mod panel_judge;
+pub(crate) mod panel_run;
+mod panels;
 pub(crate) mod reads;
 mod talks;
+
+pub(crate) use kept_talks::folder_of_lines;
 
 #[cfg(all(test, target_os = "macos"))]
 pub(crate) mod tests;

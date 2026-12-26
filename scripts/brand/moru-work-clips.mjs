@@ -40,6 +40,22 @@ const EYES = {
     '   #############   ',
     '    ###########    ',
   ] },
+  crossed: { drop: 0, rows: [
+    '#####     #####',
+    '#####     #####',
+    '#####     #####',
+    ' #####   ##### ',
+    '  ########### ',
+    '   #########  ',
+    '    #######   ',
+    '    #######   ',
+    '   #########  ',
+    '  ########### ',
+    ' #####   ##### ',
+    '#####     #####',
+    '#####     #####',
+    '#####     #####',
+  ] },
   happy: { drop: 3, rows: [
     '    ###########    ',
     '   #############   ',
@@ -75,6 +91,23 @@ const PAW = [
   'miiiiii',
   'mmiiiii',
   ' mmiii ',
+];
+
+/** A flipper swept back along the flank, one drawn pixel per character: its root is forward and high, its tip trails low toward the tail. */
+const SWEPT = [
+  '   iiii',
+  ' iiiiii',
+  'miiiii ',
+  'mmii   ',
+];
+/** A flipper with nothing under it, one drawn pixel per character: narrow at the shoulder, round at the tip. */
+const HUNG = [
+  ' iii ',
+  ' iii ',
+  'iiiii',
+  'miiii',
+  'mmiii',
+  ' mmi ',
 ];
 
 /** The room's crate: a pale lid, the session's band and a deep base, so it never reads as part of the stone head it rides on. */
@@ -212,7 +245,7 @@ function art({ pixelMap, stamp, snap, rig, INK, MUTED, INDIGO, STONE, IVORY }) {
     stamp, snap, rig,
     eyes: Object.fromEntries(Object.entries(EYES).map(([name, eye]) => [name, { ...pixelMap(eye.rows, { '#': INK }, 1), drop: eye.drop }])),
     mouths: maps(MOUTHS, { '#': INK }, 1),
-    flippers: { raised: pixelMap(PAW, { i: INDIGO, m: MUTED }, 5, 5) },
+    flippers: maps({ raised: PAW, swept: SWEPT, hung: HUNG }, { i: INDIGO, m: MUTED }, 5, 5),
     crate: pixelMap(CRATE, { '.': IVORY, i: INDIGO, m: MUTED }, UNIT, RING),
     laptop: pixelMap(LAPTOP, { m: MUTED, '.': IVORY }, UNIT, RING),
     notepad: pixelMap(NOTEPAD, { m: MUTED, '.': IVORY }, UNIT, RING),
@@ -875,4 +908,80 @@ const BOARD_POINT = {
   ],
 };
 
-export const WORK_CLIPS = { art, clips: [MONITOR_READ, DESK_TYPE, NOD_OFF, HEADS_UP, SIGH, CRATE_SEND, LEVER_PULL, MERGE_CHEER, GALUMPH, SETTLE_IN, GALUMPH_LEFT, NOTEPAD_JOT, TWO_SHEETS, PIN_NOTE, BOARD_POINT] };
+/** Off the floor and going right: the body long and low with the nose up, the head pushed forward. */
+const LONG = { tall: 0.8, wide: 1.16, lean: 12, bulge: -0.06, lift: 18, pitch: 12, faceX: 12, faceY: -4, gazeX: 4 };
+const PADDLE = { left: 'raised', right: 'raised' }, SWEPT_BACK = { left: 'swept', right: 'swept' };
+/** One stroke of the flippers through the air: reached forward, pulled under, trailed behind. */
+const STROKE = [
+  { pose: { ...LONG, leftX: -4, leftY: 2, rightY: 4, tail: -8 }, shapes: PADDLE },
+  { pose: { ...LONG, leftX: -12, rightX: -22, tail: 2 }, shapes: SWEPT_BACK },
+  { pose: { ...LONG, tall: 0.78, wide: 1.18, leftX: -14, leftY: -4, rightX: -38, rightY: -4, tail: 12 }, shapes: SWEPT_BACK },
+];
+const strokeFrom = at => STROKE.map((key, i) => ({ at: at + i, ...key }));
+const GLIDE = {
+  id: 'glide',
+  label: 'Glide',
+  context: 'The conversation panel opens or hides: Moru crosses the window between its place and the panel\'s header. Poses 5, 6 and 7 are the stroke the crossing holds; the app moves the cell.',
+  frames: 24,
+  travel: true,
+  airborne: true,
+  durationsMs: [420, 60, 60, 60, 60, 90, 90, 120, 90, 90, 120, 90, 90, 120, 90, 90, 120, 60, 60, 80, 90, 100, 120, 600],
+  keys: [
+    { at: 1, pose: { ...CROUCH, tail: -2 }, ease: 'out' },
+    { at: 2, pose: { tall: 0.86, wide: 1.08, bulge: 0.08, faceX: 6, faceY: 2, lean: 4, tail: -4 }, shapes: BLINK },
+    { at: 4, pose: { tall: 0.96, wide: 1.06, lean: 12, lift: 12, pitch: 14, faceX: 12, faceY: -4, gazeX: 4, tail: -6 }, shapes: PADDLE, ease: 'out' },
+    ...strokeFrom(5), ...strokeFrom(8), ...strokeFrom(11), ...strokeFrom(14),
+    { at: 18, pose: { tall: 0.98, wide: 1.04, lean: 4, lift: 8, faceX: 6, tail: 6 }, shapes: PADDLE },
+    { at: 19, pose: { tall: 0.88, wide: 1.08, bulge: 0.08, faceY: 2, tail: -4 }, shapes: BLINK },
+    { at: 21, pose: { tall: 1.02, wide: 0.99, faceY: -1, tail: 4 } },
+    { at: 22, pose: { tall: 0.99, tail: 2 } },
+  ],
+};
+
+/** Held by the back: the head drawn up, the weight sunk to the belly, nothing under the flippers. */
+const DANGLE = { tall: 1.2, wide: 0.82, bulge: 0.12, lift: 18, faceY: -2, tail: -14, leftX: 8, leftY: 12, rightX: -8, rightY: 12 };
+const HANGING = { left: 'hung', right: 'hung', mouth: 'open' };
+const PICKED_UP = {
+  id: 'picked-up',
+  label: 'Picked up',
+  context: 'The person drags Moru to another place. Pose 6 is held while the pointer holds it; it swings only while the pointer moves. It claims nothing about the work.',
+  frames: 24,
+  airborne: true,
+  durationsMs: [420, 80, 70, 70, 80, 90, 260, 130, 130, 160, 130, 130, 160, 130, 130, 160, 130, 90, 60, 80, 100, 110, 120, 600],
+  keys: [
+    { at: 1, pose: { ...CROUCH, tail: -2 }, ease: 'out' },
+    { at: 3, pose: { tall: 1.12, wide: 0.9, bulge: 0.04, lift: 8, faceY: -4, tail: -4 }, shapes: { mouth: 'open' }, ease: 'out' },
+    { at: 6, pose: DANGLE, shapes: HANGING, ease: 'out' },
+    { at: 9, pose: { ...DANGLE, bend: 6, leftX: 4, rightX: -12, tail: -10 }, shapes: HANGING },
+    { at: 12, pose: { ...DANGLE, bend: -4, leftX: 12, rightX: -4, tail: -18 }, shapes: HANGING },
+    { at: 15, pose: { ...DANGLE, bend: 2, tail: -12 }, shapes: HANGING },
+    { at: 16, pose: DANGLE, shapes: HANGING },
+    { at: 18, pose: { tall: 1.06, wide: 0.95, lift: 6, faceY: -2, tail: 6 }, ease: 'in' },
+    { at: 19, pose: { tall: 0.9, wide: 1.08, bulge: 0.1, faceY: 4, tail: -6 }, shapes: BLINK },
+    { at: 21, pose: { tall: 1.03, wide: 0.98, faceY: -1, tail: 6 } },
+    { at: 22, pose: { tall: 0.99, tail: 2 } },
+  ],
+};
+
+/** Knocked back: the head tipped away over a body that is still up, so it is never the low flat shape of sleep. */
+const REELING = { tall: 0.99, wide: 1.01, bulge: 0.08, bend: -20, cant: -8, faceX: -4, faceY: 2, tail: -12, leftX: -6, rightX: 6 };
+const OUT = { eyes: 'crossed', mouth: 'open' };
+const CUT_OFF = {
+  id: 'cut-off',
+  label: 'Cut off',
+  context: 'The conversation ended in an error or the agent program stopped answering. Pose 14 is held until the person opens the panel; crossed eyes appear in no other clip.',
+  frames: 24,
+  durationsMs: [420, 100, 90, 160, 80, 80, 80, 80, 90, 90, 110, 130, 130, 160, 420, 160, 160, 160, 140, 120, 120, 120, 130, 600],
+  keys: [
+    { at: 1, pose: { tall: 0.98, wide: 1.01, faceY: 1 }, ease: 'out' },
+    { at: 3, pose: { tall: 1.05, wide: 0.97, faceY: -4, tail: 8 } },
+    { at: 4, pose: { tall: 1.04, wide: 0.98, bend: -4, faceY: -3, tail: 4 }, shapes: { eyes: 'squint', mouth: 'open' } },
+    { at: 9, pose: REELING, shapes: OUT, ease: 'linear' },
+    { at: 11, pose: { ...REELING, bend: -14, cant: -5, tail: -6 }, shapes: OUT },
+    { at: 14, pose: REELING, shapes: OUT },
+    { at: 16, pose: REELING, shapes: OUT },
+    { at: 21, pose: { tall: 1, bend: -2, faceY: 1, tail: 2 }, shapes: { eyes: 'half' }, ease: 'linear' },
+    { at: 22, pose: { tail: 2 }, shapes: BLINK },
+  ],
+};
+export const WORK_CLIPS = { art, clips: [MONITOR_READ, DESK_TYPE, NOD_OFF, HEADS_UP, SIGH, CRATE_SEND, LEVER_PULL, MERGE_CHEER, GALUMPH, SETTLE_IN, GALUMPH_LEFT, NOTEPAD_JOT, TWO_SHEETS, PIN_NOTE, BOARD_POINT, GLIDE, PICKED_UP, CUT_OFF] };

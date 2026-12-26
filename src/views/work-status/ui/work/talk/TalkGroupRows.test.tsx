@@ -6,7 +6,7 @@ import type { FailedBy, KeptDetail, LineBody, TalkView } from '@/shared/contract
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../../messages/en.json';
-import { changed, did, lineOf, momentAt, ran, saidOf, START, talkOf, turnOf } from '../../../model/talk/talk.fixture';
+import { changed, did, lineOf, momentAt, ran, saidOf, START, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { createTalkGroups } from '../../../model/talk/talk-rows';
 import { TalkGroupRows, useTalkMarkdown } from './TalkGroupRows';
 import { TalkSeat } from './TalkSeat';
@@ -39,7 +39,7 @@ it('spells out a character that would turn a name or a command round, wherever o
     did({ tool: 'Edit', does: 'change', files: [hidden] }),
     ran(`open ${hidden}`),
     did({ tool: hidden, does: 'other' }),
-    { kind: 'answer', step: null, helper: null, asked: { kind: 'leave', step: { tool: 'Bash', does: 'run', files: [], command: `rm ${hidden}`, description: null, changed: null, helper: null, isCut: false } }, answer: { kind: 'refused', reason: hidden } },
+    { kind: 'answer', step: null, helper: null, asked: { kind: 'leave', step: { tool: 'Bash', isAtlas: false, does: 'run', files: [], command: `rm ${hidden}`, description: null, changed: null, helper: null, isCut: false } }, answer: { kind: 'refused', reason: hidden } },
     { kind: 'answer', step: null, helper: null, asked: { kind: 'choice', questions: [{ text: hidden, takesSeveral: false, options: [] }] }, answer: { kind: 'chose', picked: [[hidden]] } },
   );
   for (const row of screen.getAllByTestId('talk-steps')) fireEvent.click(row.querySelector('button')!);

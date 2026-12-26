@@ -1,5 +1,6 @@
 //! What the store answers the page: a begun turn, a conversation's changes and an undo.
 
+use atlas_contract::PageType;
 use serde::Serialize;
 
 use crate::conversation_record::{ChangedByOthers, NotSeen};
@@ -17,7 +18,8 @@ pub struct TurnBegun {
     pub store_bytes: u64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
 #[serde(rename_all = "camelCase")]
 pub enum FileChange {
     Created,
@@ -25,7 +27,8 @@ pub enum FileChange {
     Deleted,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
 #[serde(rename_all = "camelCase")]
 pub struct ChangedFile {
     pub path: String,
@@ -66,6 +69,39 @@ pub struct ConversationChanges {
     pub not_seen: Vec<NotSeen>,
     /// Files that changed during a turn while no tool of it was writing: an undo leaves them.
     pub changed_by_others: Vec<ChangedByOthers>,
+    /// Files that the agent or somebody else changed during a turn, and Atlas cannot tell which: no undo of
+    /// the turn takes them. Each is given back by its own `id`, once the person saw both texts.
+    pub cannot_tell: Vec<CannotTell>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
+#[serde(rename_all = "camelCase")]
+pub struct CannotTell {
+    /// Another one once either text is another.
+    pub id: String,
+    pub turn: u32,
+    pub undone: bool,
+    #[serde(flatten)]
+    pub file: ChangedFile,
+    /// What giving it back leaves.
+    pub before: ShownText,
+    pub after: ShownText,
+}
+
+/// One of the two texts the person decides between.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum ShownText {
+    NoFile,
+    Text {
+        text: String,
+    },
+    TooLong,
+    NotText,
+    /// Its copy is damaged or gone.
+    NotKept,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

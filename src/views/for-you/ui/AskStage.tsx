@@ -35,7 +35,7 @@ export function AskStage({ row, onOpen, requests }: { row: ForYouAskRow; onOpen:
   const decide = card && !card.isWhole ? t('decide.changes', { count: card.changes }) : card && card.files.length > 1 ? t('decide.files', { count: card.files.length }) : t(`decide.${row.action}`);
   const there = row.answer === 'there';
   const does = consequenceKeyOf(row);
-  const folder = row.cwd ? <span title={row.cwd} className="font-mono">{displayFolderPath(row.cwd)}</span> : t('ask.folderUnsaid');
+  const folder = row.cwd ? <span title={row.cwd} className="font-mono">{displayFolderPath(row.cwd, row.root ?? null)}</span> : t('ask.folderUnsaid');
   const runsIn = row.action === 'execute' ? folder : undefined;
   const facts: Fact[] = [
     ...(runsIn && !subject ? [{ id: 'folder', label: t('fact.folder'), value: runsIn }] : []),

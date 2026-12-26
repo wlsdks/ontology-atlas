@@ -1,0 +1,27 @@
+import type { ReactNode } from 'react';
+
+import type { SessionTalk } from '@/features/acp-session';
+import { needsTerminal, OpenTerminal, useNoticeWords, type BoxNotice } from '@/features/talk-box';
+
+import type { ChatT } from '../chat-panel-props';
+import { LINE_KEY } from './TalkTerminal';
+
+function NoticeRow({ testId, onOpenTerminal, children }: { testId: string; onOpenTerminal: (() => void) | null; children: ReactNode }) {
+  return (
+    <div role="status" data-testid={testId} className="flex min-w-0 items-center gap-2 pt-1.5 text-label leading-label text-[color:var(--color-text-secondary)]">
+      <p className="min-w-0 break-keep">{children}</p>
+      {onOpenTerminal ? <OpenTerminal onPress={onOpenTerminal} /> : null}
+    </div>
+  );
+}
+
+/** What became of the last message or Stop, in Work's words. */
+export function TalkNotice({ notice, onOpenTerminal }: { notice: BoxNotice; onOpenTerminal: () => void }) {
+  const wordsOf = useNoticeWords();
+  return <NoticeRow testId="acp-chat-talk-notice" onOpenTerminal={needsTerminal(notice) ? onOpenTerminal : null}>{wordsOf(notice)}</NoticeRow>;
+}
+
+/** Only the terminal can go on, and the person went back to the conversation. */
+export function NeedsTerminalNotice({ t, needs, onOpenTerminal }: { t: ChatT; needs: NonNullable<SessionTalk['needs']>; onOpenTerminal: () => void }) {
+  return <NoticeRow testId="acp-chat-needs-terminal" onOpenTerminal={onOpenTerminal}>{t(`talk.away.${LINE_KEY[needs]}`)}</NoticeRow>;
+}

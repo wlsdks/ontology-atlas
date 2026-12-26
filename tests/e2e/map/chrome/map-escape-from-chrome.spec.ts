@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installDesktopRailRuntime } from "../../desktop-rail-arrival-harness";
 import { waitForMapStill } from "../../settle";
+import { MAP_CHAT_DOOR } from "../../map-chat-door";
 
 test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
@@ -110,18 +111,18 @@ test("Escape and focus walk the map chrome: the gear, the view picker and the ag
     await expect(chip).toBeFocused();
   });
   await test.step("the agent dock closes on Escape and returns focus to its toggle", async () => {
-    const toggle = page.getByTestId("topology-vault-agent-toggle");
+    const toggle = page.getByTestId(MAP_CHAT_DOOR);
     await toggle.click();
     const close = page.getByTestId("vault-agent-panel-close");
     await expect(close).toBeVisible();
     await close.focus();
     await page.keyboard.press("Escape");
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(close).toBeHidden();
     await expect(toggle).toBeFocused();
     await toggle.click();
     await expect(close).toBeVisible();
     await close.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(close).toBeHidden();
     await expect(toggle).toBeFocused();
   });
 });

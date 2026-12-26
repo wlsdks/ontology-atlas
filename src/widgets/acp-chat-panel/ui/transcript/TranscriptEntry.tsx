@@ -23,7 +23,7 @@ import type { FileStep } from '../file-step';
 import type { AnswerFold, NoticeActions } from '../chat-panel/chat-panel-props';
 import { AnswerInReader } from './AnswerInReader';
 import { PageLink } from './PageLink';
-import { RefusedNotice } from './RefusedNotice';
+import { FailureNotice, GuardNotice, RefusedNotice } from './RefusedNotice';
 import { SentRequest } from './SentRequest';
 import { canonicalToolTitle, commandRowWords, isToolLookup, isVaultTool, labelWithoutRepeatedPath, toolLabel, withActInWords, withKindFallback } from '@/features/acp-session';
 import { toolRowPhase } from '@/shared/lib/agent-chat/working-ink';
@@ -339,7 +339,11 @@ export const TranscriptEntry = memo(function TranscriptEntry({
         : event.text === 'auto-allowed'
           ? t('notice.autoAllowed', { detail: event.detail ?? '' })
           : event.text === 'auto-refused'
-            ? <RefusedNotice what={event.detail ?? ''} because={event.because} />
+            ? <RefusedNotice what={target} because={event.because} />
+          : event.text === 'written-not-fitting'
+            ? <RefusedNotice what={target} because={event.because} written />
+          : event.text === 'talk-no-undo'
+            ? <UndoUnavailableNotice reason={event.detail ?? ''} asksFirst={false} />
             : event.text === 'applied-without-review'
               ? t('notice.appliedWithoutReview', { target })
               : event.text === 'question-withdrawn'
@@ -356,12 +360,30 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('stoppedBeforeAnswer')
               : event.text === 'turn-failed'
                 ? t('notice.turnFailed')
+              : event.text === 'turn-cut-off'
+                ? t('notice.turnCutOff')
+              : event.text === 'talk-not-kept'
+                ? t('talk.notice.notKept')
               : event.text === 'turn-ended-on-refusal'
                 ? t('endedOnRefusal')
               : event.text === 'undo-not-ready'
                 ? t('notice.undoNotReady')
               : event.text === 'unstated-change'
                 ? t('notice.unstatedChange')
+              : event.text === 'question-left'
+                ? t('talk.notice.left', { target })
+              : event.text === 'talk-nothing-told'
+                ? t('talk.notice.nothingTold')
+              : event.text === 'answer-may-not-have-arrived' || event.text === 'not-seen-by-the-guard'
+                ? <GuardNotice what={target} code={event.text} />
+              : event.text === 'step-failed'
+                ? <FailureNotice reason={event.detail ?? ''} />
+              : event.text === 'talk-gap'
+                ? t('talk.notice.gap')
+              : event.text === 'talk-chose'
+                ? t('talk.notice.chose', { picked: event.detail ?? '' })
+              : event.text === 'talk-unheard-past'
+                ? t('talk.notice.unheardPast')
               : event.text === 'replay-cut-short'
                 ? t('notice.replayCutShort')
                 : t(event.text === 'not-reopened' ? 'trouble.notReopened' : 'notice.gateOff')}

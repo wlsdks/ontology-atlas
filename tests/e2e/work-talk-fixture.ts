@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import type { AskedQuestion, EarlierLines, KeptDetail, LineBody, OpenAsk, Step, StepState, TalkChange, TalkLine, TalkTurn, TalkView, TaskAsk } from "../../src/shared/contract/task-asks";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
-import { taken } from "../../src/views/work-status/model/talk/talk-view";
+import { taken } from "../../src/shared/lib/agent-chat/talk/talk-view";
 
 import { FIVE, monitorWorld, type SampleSession } from "./monitor-sessions-fixture";
 import { askingScreen } from "./work-asks-fixture";
@@ -15,12 +15,12 @@ const MINUTE = 60_000;
 const at = (ms: number) => new Date(ms).toISOString();
 
 export const step = (tool: string, does: Step["does"], about: string, patch: Partial<Step> = {}): Step => ({
-  tool, does, files: does === "change" || does === "read" ? [about] : [], command: does === "run" ? about : null, description: null, changed: null, helper: null, isCut: false, ...patch,
+  tool, isAtlas: false, does, files: does === "change" || does === "read" ? [about] : [], command: does === "run" ? about : null, description: null, changed: null, helper: null, isCut: false, ...patch,
 });
-export const stepBody = (of: Step, state: StepState, startedAt: string | null, endedAt: string | null, returned: "nothing" | "kept" = "nothing"): LineBody => ({ kind: "step", step: of, state, startedAt, endedAt, returned });
+export const stepBody = (of: Step, state: StepState, startedAt: string | null, endedAt: string | null, returned: "nothing" | "kept" = "nothing"): LineBody => ({ kind: "step", step: of, state, startedAt, endedAt, returned, heldBack: null, notes: [] });
 export const words = (text: string): LineBody => ({ kind: "words", text, heard: { kind: "whole" } });
 export const person = (text: string): LineBody => ({ kind: "person", text, written: "elsewhere" });
-export const turnOf = (id: string, startedAt: string, patch: Partial<TalkTurn> = {}): TalkTurn => ({ id, startedAt, endedAt: null, ended: null, files: 0, added: 0, removed: 0, uncounted: 0, ...patch });
+export const turnOf = (id: string, startedAt: string, patch: Partial<TalkTurn> = {}): TalkTurn => ({ id, startedAt, endedAt: null, ended: null, files: 0, added: 0, removed: 0, uncounted: 0, undo: null, ...patch });
 
 const EN = {
   name: "Free shipping before the coupon",
@@ -163,7 +163,7 @@ export function shopTalk(locale: TalkLocale, nowMs = Date.now()): TalkView {
   add("two", "w6", words(said.pictures));
   lines.push({ id: "live", turn: "two", saidAt: at(nowMs - 72_000), body: stepBody(run(PICTURES), "runs", at(nowMs - 72_000), null) });
   return {
-    hears: "yes", lastHeardAt: at(nowMs - 72_000), stands: "works",
+    hears: "yes", lastHeardAt: at(nowMs - 72_000), stands: "works", runsWith: { mode: "default", model: null }, notBegun: null,
     turns: [turnOf("one", at(start), { endedAt: at(firstEnd), ended: { kind: "whole" }, files: 2, added: 7, removed: 1 }), turnOf("two", at(secondStart), { files: 3, added: 18, removed: 5 })],
     hasUnheardPast: false, letGo: 0, earlier: 0, lines, asks: [], sending: null, stopping: null,
   };
@@ -197,7 +197,7 @@ export function recordsTalk(locale: TalkLocale, nowMs = Date.now()): TalkView {
   };
 }
 
-export const openAskOf = ({ id, askedAt, elsewhere, what }: TaskAsk, patch: Partial<OpenAsk> = {}): OpenAsk => ({ id, askedAt, answerable: "here", step: null, helper: null, elsewhere, what, ...patch });
+export const openAskOf = ({ id, askedAt, elsewhere, what }: TaskAsk, patch: Partial<OpenAsk> = {}): OpenAsk => ({ id, askedAt, answerable: "here", step: null, helper: null, elsewhere, tool: "Bash", isAtlas: false, what, offers: [], ...patch });
 
 /** One conversation as Rust would tell it: each change goes to the page and into what a page that comes back is told. */
 export function teller(page: Page, first: TalkView, terminal = AGENT_TERMINAL) {

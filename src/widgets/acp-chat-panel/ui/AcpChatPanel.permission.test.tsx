@@ -368,6 +368,21 @@ describe('chat panel: Running answers the open request through the card\'s own a
     await waitFor(() => expect(answerFor(id)).toEqual({ outcome: 'selected', optionId: 'allow' }));
   });
 
+  it('says what its answer will be while a review still being read holds it back', async () => {
+    await bootSession();
+    await startUserTurn('Look at the shop.');
+    const published: unknown[] = [];
+    const unsubscribe = chatWaits.subscribe(() => {
+      const wait = chatWaits.read().get('s-1:89');
+      if (wait) published.push(wait.answer);
+    });
+    emit(permissionRequest('/somewhere/else.md', 89, 'read'));
+    const answer = { kind: 'outsideAccess', path: '/somewhere/else.md' };
+    await waitFor(() => expect(published.at(-1)).toEqual(answer));
+    unsubscribe();
+    expect(published[0]).toEqual({ kind: 'openThere', becomes: answer });
+  });
+
   it('a write is opened there: Running has nothing to send', async () => {
     await bootSession();
     emit(permissionRequest('/somewhere/else.md', 92));

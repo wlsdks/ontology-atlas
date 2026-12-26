@@ -198,6 +198,8 @@ agent-setup = { path = "crates/agent-setup", features = ["test-hooks"] }
 agent-hosting = { path = "crates/agent-hosting", features = ["test-hooks"] }
 workarounds = { path = "crates/workarounds", features = ["test-hooks"] }
 test-git-settings = { path = "crates/test-git-settings" }
+# The server the app brings, for the first map built in a panel's conversation.
+mcp-server = { path = "crates/mcp-server", features = ["test-hooks"] }
 # No test names the next six. Cargo gives a library the features its selected crates ask for, so each
 # selection that asked for one more had a build of the whole app of its own. With these the app's tests
 # ask for all of them, and there is one build (`docs/improvements/checks/one-build-of-the-app.md`).
@@ -312,7 +314,10 @@ atlas-contract = { path = "crates/atlas-contract" }
 machine-calls = { path = "crates/machine-calls" }
 # The conversation of a started task, which the page draws (`src/compositions/task_asks`).
 turn-engine = { path = "crates/turn-engine" }
+agent-programs = { path = "crates/agent-programs" }
 agent-talk = { path = "crates/agent-talk" }
+# What a call of a panel's agent may do (`src/compositions/task_asks/panel_judge.rs`).
+turn-judge = { path = "crates/turn-judge" }
 # The one owner of which processes run, for everything that shows them.
 # The person's shells and Claude Code in terminals (`src/app_shell/terminal.rs`). A workspace crate
 # whose dependencies are all linked here; no new third-party crate.
@@ -323,6 +328,8 @@ agent-accounts = { path = "crates/agent-accounts" }
 # What a person starts from a sentence: a folder and a branch with an agent in them
 # (`src/app_shell/started_work.rs`). A workspace crate whose dependencies are all linked here.
 started-work = { path = "crates/started-work" }
+# The conversations an earlier Atlas held through the adapter: `compositions/task_asks` lists them.
+session-reading = { path = "crates/session-reading" }
 task-changes = { path = "crates/task-changes" }
 # What the app asks a language model, the log of it and the keys: `lib.rs` lends the updater its GET.
 model-calls = { path = "crates/model-calls" }

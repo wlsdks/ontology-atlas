@@ -6,9 +6,10 @@ import type { GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { scrollEdgeMask } from '@/shared/lib/overlays/use-scroll-edges';
 import { IconButton } from '@/shared/ui';
-import type { OpenTerminal } from '@/widgets/terminal';
+import type { OpenTerminal } from '@/features/terminal';
+import { NO_DRAFT, type Draft } from '@/shared/lib/agent-chat/choice-draft';
 
-import { NO_DRAFT, type Draft, type TaskAsksState } from '../../../model/work/task-asks';
+import { type TaskAsksState } from '../../../model/work/task-asks';
 import { useAnswerGuard } from '../../ask/use-answer-guard';
 import { FOCUS_CLASS } from '../work-classes';
 import { AboutAsked, AskedThing } from './AskedThing';

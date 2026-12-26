@@ -10,12 +10,12 @@
 use std::io::Write as _;
 use std::sync::{Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
-use agent_talk::{ItemKey, SaidAt, Sending, WhyNotEntered};
+use agent_talk::{ItemKey, SaidAt, Sending, TurnLimit, WhyNotEntered};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
-use super::{Come, Door, HookDoor, Listening, Stands, Way, locked};
+use super::{Come, Door, HookDoor, Listening, Stands, Told, Way, locked};
 use crate::carrier::Carried;
 use crate::control_sequences::{is_a_move, is_of_the_person};
 use crate::flow::{Flow, Life};
@@ -243,6 +243,81 @@ impl HookDoor {
         hand: &Hand<'_>,
         watch: LineWatch,
     ) -> Result<Sent, NotTyped> {
+        if locked(&self.door).typing.given.holds(message.id) {
+            return Ok(Sent::Known);
+        }
+        if !self.gives(message) {
+            return Ok(self.nothing_holds(message));
+        }
+        let sent = self.type_and_enter(message, hand, watch);
+        if let Err(_) | Ok(Sent::NotEntered(_)) = &sent {
+            let mut door = locked(&self.door);
+            if sent.is_err() {
+                door.limits.take_back(message.id);
+            } else {
+                door.limits.is_left_standing(message.id);
+            }
+            let _ = door.mark_limits(&self.folder);
+        }
+        sent
+    }
+
+    /// Before a letter of it is typed, its limit holds. Says no where nothing would hold it.
+    fn gives(&self, message: &OwnMessage) -> bool {
+        if !self.is_judged {
+            return message.limit == TurnLimit::Follows;
+        }
+        let mut door = locked(&self.door);
+        door.limits.give(message);
+        let holds = door.mark_limits(&self.folder).is_ok();
+        if !holds {
+            door.limits.take_back(message.id);
+        }
+        holds
+    }
+
+    fn nothing_holds(&self, message: &OwnMessage) -> Sent {
+        let why = WhyNotEntered::NothingHolds;
+        self.is_sent_later(message);
+        self.is_not_sent(message, why);
+        Sent::NotEntered(why)
+    }
+
+    /// The person sees it from now on, and it is typed once the agent can take it.
+    pub(crate) fn is_sent_later(&self, message: &OwnMessage) {
+        let text = message.text.clone();
+        self.tell(&mut locked(&self.door), message, Sending::Types { text });
+    }
+
+    /// Nothing of it was typed.
+    pub(crate) fn is_not_sent(&self, message: &OwnMessage, why: WhyNotEntered) {
+        let mut door = locked(&self.door);
+        door.typing.given.add(message.id);
+        self.tell(&mut door, message, Sending::NotEntered { why });
+    }
+
+    /// Whether a report of the agent was told by now.
+    pub(crate) fn is_heard(&self) -> bool {
+        locked(&self.door).typing.stands != Stands::NotHeard
+    }
+
+    pub(crate) fn has_ended(&self) -> bool {
+        locked(&self.door).end.is_some()
+    }
+
+    /// Its input line stands there, and no hook told a thing.
+    pub(crate) fn tells_nothing(&self) {
+        let now = SaidAt::from(SystemTime::now());
+        locked(&self.door).news.told.push((now, Told::Nothing));
+        self.shared.wake();
+    }
+
+    fn type_and_enter(
+        &self,
+        message: &OwnMessage,
+        hand: &Hand<'_>,
+        watch: LineWatch,
+    ) -> Result<Sent, NotTyped> {
         let mut drawn = hand.drawn();
         let typed = message.typed();
         let mut listed = 0;
@@ -439,6 +514,9 @@ impl Listening {
             && self.line_watch.as_ref().is_some_and(|is_clear| is_clear())
         {
             self.runner.line_is_clear(now);
+            let mut door = locked(&self.door);
+            door.limits.line_is_clear();
+            let _ = door.mark_limits(&self.folder);
         }
     }
 

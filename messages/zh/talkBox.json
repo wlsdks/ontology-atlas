@@ -19,6 +19,7 @@
     "menu-stands": "终端中打开了菜单，所以没有发送。",
     "line-not-found": "Atlas 无法读取终端画面，所以没有发送。",
     "not-there": "终端中没有显示完整的消息，所以没有发送。",
-    "gone": "Claude Code 已结束或已暂停，所以没有发送。"
+    "gone": "Claude Code 已结束或已暂停，所以没有发送。",
+    "nothing-holds": "Claude Code 没有向 Atlas 传来任何消息，Atlas 无法让它遵守此消息允许的范围，所以没有发送。可能是其设置中关闭了钩子。"
   }
 }

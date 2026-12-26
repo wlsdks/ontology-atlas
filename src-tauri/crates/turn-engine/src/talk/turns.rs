@@ -22,6 +22,7 @@ pub(super) struct Ending {
     pub(super) until: Instant,
 }
 
+#[derive(Clone)]
 pub(super) struct OverTurn {
     id: ItemKey,
     pub(super) at: SaidAt,
@@ -71,6 +72,7 @@ impl Talk {
                 added: Count::default(),
                 removed: Count::default(),
                 uncounted: Count::default(),
+                undo: None,
             },
         });
         self.turn = Some(turn);

@@ -47,6 +47,8 @@ export interface RoundsRunnerValue {
   running: { roundId: string; roundName: string; startedAt: string; phase: 'checking' | 'agent' } | null;
   /** Without a `ready` agent a redraft or a service pass cannot run. */
   agent: AgentReadiness;
+  /** What starts a run that may ask the agent: its time, or only "Run now". */
+  agentStarts: 'by-the-clock' | 'on-a-press';
   agentLabel: string | null;
   /** Whether the open folder sits in a Git repository, which a recheck needs; `null` until known. */
   inRepository: boolean | null;

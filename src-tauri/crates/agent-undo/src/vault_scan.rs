@@ -245,6 +245,29 @@ pub(crate) fn current_version(
     read_version(&root.join(relative), &Volume::of(root), relative)
 }
 
+/// What stands in one file of the vault.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TextThere {
+    NoFile,
+    Text(String),
+    NotRead,
+}
+
+pub fn text_there(root: &Path, relative: &str) -> TextThere {
+    let path = root.join(relative);
+    match fs::symlink_metadata(&path) {
+        Ok(metadata) if metadata.len() > VAULT_NOTE_MAX_BYTES => return TextThere::NotRead,
+        _ => {}
+    }
+    match current_version(root, relative) {
+        Ok(None) => TextThere::NoFile,
+        Ok(Some((_, bytes))) => {
+            String::from_utf8(bytes).map_or(TextThere::NotRead, TextThere::Text)
+        }
+        Err(_) => TextThere::NotRead,
+    }
+}
+
 /// The current hash of one tracked file, `None` when it is absent: the stamp `known` holds answers
 /// when it still stands for the file, and the bytes are read otherwise.
 pub(crate) fn current_hash(

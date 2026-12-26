@@ -11,6 +11,7 @@ import { useConversationChanges } from '../model/use-conversation-changes';
 import { conceptsMade } from '../model/concepts-made';
 import { filesOfRequest, othersIn, splitRequests, standingFiles, type OthersChanges, type RequestFile } from '../model/request-files';
 import { useRequestStart } from '../model/request-starts';
+import { CannotTellFiles } from './CannotTellFiles';
 
 /** The words for each reason: beside the file, on its request's disabled Undo, and after a refusal. */
 const HELD_BACK_WORDS = {
@@ -52,7 +53,8 @@ export function ChangedThisConversation({
   const unrecorded = changes?.unrecorded === true;
   // The app closed during a turn: what no write lists is named, and cannot be undone.
   const cutShort = changes?.cutShort ?? null;
-  if (groups.length === 0 && !unrecorded && !cutShort) return null;
+  const cannotTell = changes?.cannotTell ?? [];
+  if (groups.length === 0 && !unrecorded && !cutShort && cannotTell.length === 0) return null;
 
   const { latest, earlier } = splitRequests(groups, start);
   const standing = groups.filter((group) => !group.undone);
@@ -62,11 +64,11 @@ export function ChangedThisConversation({
     && standing.some((group) => group.undoUnfinished && !group.files.some((file) => file.heldBack));
   const needsWords = unrecorded || unfinished || refused.length > 0 || failure !== null;
   // A new write, or the end of a turn, makes it another list: what the person chose was for the one they saw.
-  const list = `${turnRunning ? 'running' : 'idle'}:${groups.map((group) => group.id).join(',')}`;
-  const isOpen = needsWords || (chosen?.list === list ? chosen.open : !turnRunning && (cutShort !== null || latest.length > 0));
+  const list = `${turnRunning ? 'running' : 'idle'}:${[...groups, ...cannotTell].map(({ id }) => id).join(',')}`;
+  const isOpen = needsWords || (chosen?.list === list ? chosen.open : !turnRunning && (cutShort !== null || latest.length > 0 || cannotTell.some((file) => !file.undone)));
 
   if (!isOpen) {
-    const isAllUndone = groups.length > 0 && standing.length === 0;
+    const isAllUndone = groups.length > 0 && standing.length === 0 && cannotTell.every((file) => file.undone);
     return (
       <section
         data-testid="agent-undo-changes"
@@ -75,7 +77,7 @@ export function ChangedThisConversation({
         className="flex items-center justify-between gap-2 px-1 text-label tracking-label text-[color:var(--color-text-tertiary)]"
       >
         <p data-testid="agent-undo-saved-line" className="min-w-0 truncate">
-          {groups.length === 0 ? t('heading') : isAllUndone ? t('allUndone') : t('savedCount', { count: standingFiles(groups) })}
+          {standing.length === 0 && !isAllUndone ? t('heading') : isAllUndone ? t('allUndone') : t('savedCount', { count: standingFiles(groups) })}
         </p>
         <button
           type="button"
@@ -113,6 +115,7 @@ export function ChangedThisConversation({
         latest={latest}
         earlier={earlier}
         changedByOthers={changes?.changedByOthers ?? []}
+        cannotTell={cannotTell}
         blocked={blocked}
         undoing={undoing}
         onUndo={(ids) => void undo(ids)}
@@ -153,10 +156,11 @@ export function ChangedThisConversation({
   );
 }
 
-function ChangedFiles({ latest, earlier, changedByOthers, blocked, undoing, onUndo, onClose, notices, undoAll, offersUndoAll }: {
+function ChangedFiles({ latest, earlier, changedByOthers, cannotTell, blocked, undoing, onUndo, onClose, notices, undoAll, offersUndoAll }: {
   latest: readonly UndoChangedGroup[];
   earlier: readonly (readonly UndoChangedGroup[])[];
   changedByOthers: UndoConversationChanges['changedByOthers'];
+  cannotTell: UndoConversationChanges['cannotTell'];
   blocked: boolean;
   undoing: string | null;
   onUndo: (groups: readonly string[]) => void;
@@ -272,6 +276,7 @@ function ChangedFiles({ latest, earlier, changedByOthers, blocked, undoing, onUn
             ) : null}
           </div>
         ) : null}
+        <CannotTellFiles files={cannotTell} blocked={blocked} undoing={undoing} heldBackWords={(why) => t(HELD_BACK_WORDS[why].file)} onUndo={(id) => onUndo([id])} />
       </div>
     </>
   );

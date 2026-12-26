@@ -1,0 +1,44 @@
+use std::path::Path;
+use std::sync::Arc;
+
+use agent_talk::TurnLimit;
+
+use crate::judging::JudgesCalls;
+use crate::ruled_run::{RuledRun, RuledStart};
+use crate::talk::steps::{Begins, Offers};
+use crate::work_folder::WorkFolder;
+
+/// Of which run the hooks report.
+pub(crate) struct OfWhat {
+    /// The id of its terminal.
+    pub(crate) terminal: String,
+    pub(crate) work: WorkFolder,
+    /// The name of Atlas's own server in this run, if it was handed one.
+    pub(crate) atlas_server: Option<String>,
+    /// The message Claude Code is started with.
+    pub(crate) first_message: Option<String>,
+    /// Of a [`RuledRun`](crate::RuledRun) alone, whose opener is told where it never began.
+    pub(crate) begins: Option<Begins>,
+    pub(crate) offers: Offers,
+    pub(crate) limit_of_talk: TurnLimit,
+    /// Is asked before each call. `None` leaves every call to Claude Code.
+    pub(crate) judge: Option<Arc<dyn JudgesCalls>>,
+}
+
+impl OfWhat {
+    pub(crate) fn ruled(terminal: &str, folder: &Path, run: &RuledRun) -> Self {
+        Self {
+            terminal: terminal.to_owned(),
+            work: WorkFolder::of(folder),
+            atlas_server: run.atlas_server.clone(),
+            first_message: (!run.waits_to_be_heard()).then(|| run.message.clone()),
+            begins: Some(match run.start {
+                RuledStart::Anew(_) => Begins::Anew,
+                RuledStart::GoesOn(_) => Begins::GoesOn,
+            }),
+            offers: Offers::ArePassedOn,
+            limit_of_talk: run.limit_of_talk,
+            judge: run.judge.clone(),
+        }
+    }
+}

@@ -44,6 +44,7 @@ function runner(overrides: Partial<SchedulesRunnerValue> = {}): SchedulesRunnerV
     ledger: { status: 'read', entries: [], newer: 0, damaged: 0 },
     running: null,
     agent: 'ready',
+    agentStarts: 'by-the-clock',
     agentLabel: 'Claude',
     revision: 1,
     notAllowedHere: new Set(),
@@ -185,6 +186,14 @@ describe('Automations manager', () => {
   });
 
   const factsOf = (step: string) => screen.getByTestId(`automation-start-${step}`).textContent;
+
+  it('says of a schedule that asks the person’s own Claude Code that only Run now starts it', () => {
+    const round: RoundRecord = { id: 'review', kind: 'ontology', name: 'Review', enabled: true, cadence: { every: 'hour' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T14:00:00Z' };
+    renderPage(runner({ agentStarts: 'on-a-press', rounds: [round] }));
+    const row = screen.getByTestId(`automation-${round.id}`);
+    expect(row).toHaveTextContent(en.automations.startsOnPress);
+    expect(row).toHaveTextContent(en.automations.state.onPress);
+  });
 
   it('asks one question over the things a lane can run, each saying what it uses and changes', () => {
     renderPage(runner({ storeStatus: 'missing' }));

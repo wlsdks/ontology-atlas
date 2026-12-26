@@ -1,14 +1,18 @@
 //! The hook as Claude Code runs it, a process of its own, against the thread that hears it.
 
 use std::os::fd::OwnedFd;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::{Child, Command, Stdio};
 
-use agent_talk::{Answers, Can, Heard, Leave, Wanted};
+use agent_talk::{Answers, Can, Heard, Leave, Said, Wanted};
 use serde_json::json;
 use tempfile::TempDir;
 use turn_engine::{Answerable, LineBody, OpenAsk, Talk};
 
+use super::coming::{LONGEST_REPORT, REPORTS_BYTES};
 use super::*;
+use crate::talk::steps::Offers;
+use crate::work_folder::WorkFolder;
 
 const PATIENCE: Duration = Duration::from_secs(20);
 const TURN: &str = "t1";
@@ -104,7 +108,12 @@ fn open(desk: &HookDesk, folder: &Path, talk: &Arc<Mutex<Talk>>) -> HookDoor {
     let of = OfWhat {
         terminal: "one".into(),
         work: WorkFolder::of(Path::new("/work")),
+        atlas_server: None,
         first_message: None,
+        begins: None,
+        offers: Offers::AreLeftOut,
+        limit_of_talk: agent_talk::TurnLimit::Follows,
+        judge: None,
     };
     let one = Arc::new(One(Arc::clone(talk)));
     desk.open(folder, of, one).unwrap()
@@ -133,7 +142,7 @@ fn hook_in(folder: &Path, reported: &str) -> Child {
     let event: Option<Value> = serde_json::from_str(reported).ok();
     let event = event.and_then(|report| report["hook_event_name"].as_str().map(str::to_owned));
     let event = event.unwrap_or_else(|| "PermissionRequest".into());
-    let entry = hooks(folder).unwrap()[&event][0]["hooks"][0].take();
+    let entry = hooks(folder, IsJudged::No).unwrap()[&event][0]["hooks"][0].take();
     let arguments = entry["args"].as_array().unwrap().iter();
     // Claude Code's runtime gives a program a socket as its input, which Linux opens by no name.
     let (input, mut reports) = UnixStream::pair().unwrap();
@@ -454,7 +463,7 @@ fn connections_that_say_nothing_hold_no_report_back_for_longer_than_a_second() {
 
 /// The hook with `named` in its environment, and whether all of the report was read.
 fn hook_with(folder: &Path, reported: &str, named: &[(&str, &str)]) -> (String, io::Result<()>) {
-    let mut entry = hooks(folder).unwrap()["Stop"][0]["hooks"][0].take();
+    let mut entry = hooks(folder, IsJudged::No).unwrap()["Stop"][0]["hooks"][0].take();
     let arguments: Vec<String> = serde_json::from_value(entry["args"].take()).unwrap();
     let (input, mut reports) = UnixStream::pair().unwrap();
     let child = Command::new(entry["command"].as_str().unwrap())
@@ -493,7 +502,11 @@ fn no_name_in_the_environment_silences_a_hook() {
 #[test]
 fn a_hook_whose_modules_do_not_load_notes_what_it_missed() {
     let folder = folder();
-    let whole = hooks(folder.path()).unwrap().get("Stop").cloned().unwrap();
+    let whole = hooks(folder.path(), IsJudged::No)
+        .unwrap()
+        .get("Stop")
+        .cloned()
+        .unwrap();
     let mut arguments: Vec<String> =
         serde_json::from_value(whole[0]["hooks"][0]["args"].clone()).unwrap();
     let line = arguments[1].replace("zmodload ", "zmodload zsh/nosuch ");
@@ -592,7 +605,12 @@ fn a_fault_at_one_terminal_leaves_every_other_heard() {
     let of = OfWhat {
         terminal: "two".into(),
         work: WorkFolder::of(Path::new("/work")),
+        atlas_server: None,
         first_message: None,
+        begins: None,
+        offers: Offers::AreLeftOut,
+        limit_of_talk: agent_talk::TurnLimit::Follows,
+        judge: None,
     };
     let faulty = desk.hooks.open(beside.path(), of, Arc::new(Faults));
     let faulty = faulty.unwrap();
@@ -619,4 +637,95 @@ fn a_thread_that_ends_by_a_fault_is_started_again_for_the_next_terminal() {
     }));
     assert!(ended.is_err());
     assert!(!shared.to_do().is_heard);
+}
+
+/// Faults as often as `many` in the hearing of what `faults` picks, and has a conversation of the rest.
+struct FaultsAt {
+    talk: One,
+    faults: fn(&Said) -> bool,
+    many: Mutex<usize>,
+}
+
+impl HearsTalk for FaultsAt {
+    fn opened(&self, _: &str) {}
+
+    fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {
+        if said.iter().any(|heard| (self.faults)(&heard.said)) {
+            let mut many = self.many.lock().unwrap();
+            if let Some(fewer) = many.checked_sub(1) {
+                *many = fewer;
+                drop(many);
+                panic!("planted");
+            }
+        }
+        self.talk.hear(terminal, said, now)
+    }
+
+    fn forgotten(&self, _: &str) {}
+}
+
+struct Faulting {
+    folder: TempDir,
+    door: HookDoor,
+    heard: Desk,
+}
+
+fn faulting(desk: &Desk, many: usize, faults: fn(&Said) -> bool) -> Faulting {
+    let folder = folder();
+    let heard = Desk::new();
+    let of = OfWhat {
+        terminal: "two".into(),
+        work: WorkFolder::of(Path::new("/work")),
+        atlas_server: None,
+        first_message: None,
+        begins: None,
+        offers: Offers::AreLeftOut,
+        limit_of_talk: agent_talk::TurnLimit::Follows,
+        judge: None,
+    };
+    let talk = Arc::new(FaultsAt {
+        talk: One(Arc::clone(&heard.talk)),
+        faults,
+        many: Mutex::new(many),
+    });
+    let door = desk.hooks.open(folder.path(), of, talk).unwrap();
+    Faulting {
+        folder,
+        door,
+        heard,
+    }
+}
+
+#[test]
+fn a_terminal_that_is_heard_no_more_says_so_and_asks_nothing_here() {
+    let desk = Desk::new();
+    let later = |said: &Said| matches!(said, Said::Words { .. });
+    let of = faulting(&desk, usize::MAX, later);
+    let asks = hook_in(of.folder.path(), &leave("ls").to_string());
+    let ask = of.heard.asked(1).remove(0);
+    until("that it is heard no more", || {
+        if beside_is_heard(of.folder.path()) {
+            printed(hook_in(of.folder.path(), &words(0, true, "a").to_string()));
+        }
+        of.heard.talk().view().hears == turn_engine::Hears::NoMore
+    });
+    assert!(of.heard.talk().view().asks.is_empty());
+    assert!(!of.door.waits(&ItemKey::new(ask.id.as_str())));
+    assert_eq!(printed(asks), "", "the terminal asks it");
+}
+
+#[test]
+fn an_end_that_falls_together_with_a_fault_is_still_an_end() {
+    let desk = Desk::new();
+    let gone = |said: &Said| matches!(said, Said::Gone);
+    let left = faulting(&desk, 1, gone);
+    left.door.agent_left(None);
+    until("the end", || {
+        left.heard.talk().view().stands == turn_engine::TalkStanding::Ended
+    });
+    let closed = faulting(&desk, 1, gone);
+    closed.door.close();
+    until("that nobody listens", || {
+        !beside_is_heard(closed.folder.path())
+    });
 }

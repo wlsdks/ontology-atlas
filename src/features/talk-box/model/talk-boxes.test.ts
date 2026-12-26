@@ -51,7 +51,7 @@ it('hands a message over once, out of the box and shown until the conversation h
   at.follow();
   at.write('Fix it');
   void at.send();
-  expect(at.sent).toEqual([{ terminal: 'a', id: '1', text: 'Fix it' }]);
+  expect(at.sent).toEqual([{ terminal: 'a', id: '1', text: 'Fix it', limit: 'follows' }]);
   expect([at.now().draft, at.now().outgoing?.text]).toEqual(['', 'Fix it']);
   at.tell({ sending: sentAs({ kind: 'typing' }) });
   expect(at.now().outgoing).toBeNull();

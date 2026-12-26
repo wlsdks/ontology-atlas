@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { contrastRatio, parseColor } from '../../../scripts/lib/design/contrast.mjs';
 import { readGlobalCss } from '../../../scripts/lib/design/global-css.mjs';
-import { LIGHT } from '@/widgets/terminal/screen/light-theme.fixture';
-import { THEME_COLOURS, type TerminalTheme } from '@/widgets/terminal/screen/themes';
+import { LIGHT } from '@/features/terminal/screen/light-theme.fixture';
+import { THEME_COLOURS, type TerminalTheme } from '@/features/terminal/screen/themes';
 
 const css = readGlobalCss();
 

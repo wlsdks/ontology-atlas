@@ -66,8 +66,10 @@
     "unlistedUntold": "Atlas cannot tell whether it may read folders no list shows",
     "undoLeft": "some of the agent's undo history is not deleted yet",
     "captionDesktop": "Saved in this app. Clearing the list does not touch the folders, but after a restart Atlas cannot read them until you choose them again, except those in ~/Ontology Atlas. The agent's undo history goes too, also for folders no longer listed.",
+    "captionChats": "Atlas keeps, for each chat in a panel, how it began, in short, and which chat in Claude Code it is. What was said stays with Claude Code. Clearing the folders deletes that list too.",
     "forgetAll": "Clear all",
-    "forgetAllArmed": "Press again to clear the list, permissions and undo history"
+    "forgetAllArmed": "Press again to clear the list, permissions and undo history",
+    "forgetAllArmedWithChats": "Press again to clear the list, permissions, undo history and lists of past chats"
   },
   "storedHere": {
     "title": "Stored on this computer",

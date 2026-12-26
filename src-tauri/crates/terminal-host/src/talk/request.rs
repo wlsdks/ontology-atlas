@@ -14,13 +14,19 @@ pub(super) struct AnswerForm {
     /// Only for what Claude Code takes leave for with its input beside it.
     pub(super) input: Map<String, Value>,
     pub(super) what: Arc<Wanted>,
+    /// What Claude Code offered beside it, by the places the person was shown.
+    pub(super) offered: Vec<Value>,
 }
 
 impl AnswerForm {
-    pub(super) fn of(input: Map<String, Value>, what: Arc<Wanted>) -> Self {
+    pub(super) fn of(input: Map<String, Value>, what: Arc<Wanted>, offered: Vec<Value>) -> Self {
         let needs_input = matches!(*what, Wanted::Choice { .. } | Wanted::Plan { .. });
         let input = if needs_input { input } else { Map::new() };
-        Self { input, what }
+        Self {
+            input,
+            what,
+            offered,
+        }
     }
 
     /// The line the hook prints, which Claude Code reads. None where the leave does not fit.
@@ -32,14 +38,11 @@ impl AnswerForm {
             }
             Order::LetGo { leave, .. } => self.allow(leave)?,
         };
-        let told = json!({
-            "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision }
-        });
-        Some(format!("{told}\n"))
+        Some(told(&decision))
     }
 
     fn allow(&self, leave: &Leave) -> Option<Value> {
-        if !self.what.fits(leave) {
+        if !self.what.fits(leave, self.offered.len()) {
             return None;
         }
         Some(match (leave, &*self.what) {
@@ -57,9 +60,29 @@ impl AnswerForm {
                     { "type": "setMode", "mode": "default", "destination": "session" }
                 ],
             }),
+            (Leave::AsOffered { offer }, _) => {
+                let offered = self.offered.get(usize::from(*offer))?;
+                json!({ "behavior": "allow", "updatedPermissions": [offered] })
+            }
             _ => json!({ "behavior": "allow" }),
         })
     }
+}
+
+/// What the hook of a call prints before that goes, without the end of its line.
+pub(super) fn told_before_a_call(decision: &str, reason: Option<String>) -> String {
+    let mut told = json!({ "hookEventName": "PreToolUse", "permissionDecision": decision });
+    if let (Some(told), Some(reason)) = (told.as_object_mut(), reason) {
+        told.insert("permissionDecisionReason".into(), reason.into());
+    }
+    json!({ "hookSpecificOutput": told }).to_string()
+}
+
+fn told(decision: &Value) -> String {
+    let told = json!({
+        "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision }
+    });
+    format!("{told}\n")
 }
 
 fn answers(questions: &[AskedQuestion], picked: &[Vec<String>]) -> Value {

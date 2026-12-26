@@ -33,10 +33,9 @@ import type { AcpSessionSummary } from './session-summaries';
 import { agentUsage } from '@/entities/agent-usage';
 import { readAskBeforeEveryWrite, useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
-import { nativeOrganizationJudgeWrite } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
-import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import type { TaskBaselineCaptureResult } from './tauri-task-baseline';
 import { appendEvent, nextEventId, type AcpEvent, type AcpSessionStatus } from './conversation/acp-events';
+import { useDrawnEvents } from './conversation/use-drawn-events';
 import { withUnstatedChangeNotice } from './conversation/unstated-change';
 import {
   askPermission,
@@ -44,20 +43,21 @@ import {
   type AcpAutoDecision,
   type PendingPermission,
 } from './permissions/ask-permission';
-import type { OrganizationWriteJudge } from './permissions/organization-write-judge';
+import { NATIVE_ORGANIZATION_JUDGE } from './permissions/native-organization-judge';
 import { goesByAKeptAllow } from './permissions/kept-allow';
 import { refuseOpenAsk } from './permissions/refuse-open-ask';
 import { applySessionUpdate } from './session-updates/apply-session-update';
 import type { SessionReplay } from './session-updates/session-replay';
 import { turnEventsSnapshot, type AcpTurnCompletion, type AcpTurnStart, type ActiveTurn, type PastTurn } from './turns/acp-turn';
 import { noteEndedEarly, withEndedEarlyMarks } from './turns/ended-early';
+import type { SessionTalk } from './talk/session-talk';
 import { beginOwnTurn, endOwnTurn, sendTurn, type RequestAuthor, type TurnSendSession } from './turns/send-turn';
 import { commandsLeft, type ToldWork } from './turns/told-work';
 import { mayStartACommand } from './tool-calls/may-start-a-command';
 import { endedReceipt } from './work-receipts/work-receipt';
 import { cutOffAllowedCalls, forgetEndedCalls, noteAllowedCall, type AllowedCalls } from './turns/allowed-calls';
 import { beforeTurnWrite, finishTurnUndo, noteTurnUndoTool, settleTurnUndoTool } from './turns/turn-undo';
-import { deadline, pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
+import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
@@ -83,6 +83,12 @@ export interface UseAcpSessionOptions {
   autoDecide?: (request: AcpPermissionRequest) => AcpAutoDecision | Promise<AcpAutoDecision>;
   /** Asked once as a turn starts; a read-only turn stays so for its whole life and none of its writes is answered without a person. */
   turnReadOnly?: (turn: AcpTurnStart) => boolean;
+  /** The screen's own setting that each write asks, for the whole conversation. Held where a conversation runs in a terminal. */
+  asksEachWrite?: boolean;
+  /** Whether each write of this turn asks, where it is not read-only. Held as `asksEachWrite` is. */
+  turnAsksEachWrite?: (turn: AcpTurnStart) => boolean;
+  /** Whether a write lies outside what the screen's work is about. A line on the card says so, and it decides nothing. */
+  isOutsidePlace?: (request: AcpPermissionRequest) => boolean;
   turnOutlivesScreen?: (turn: AcpTurnStart) => boolean;
   onToolSettled?: (toolCallId: string, status: string) => void;
   systemPromptAppendix?: string | null;
@@ -95,6 +101,8 @@ export interface UseAcpSessionOptions {
   resumeFirst?: string | null;
   /** Its conversations are never the folder's latest for another panel. */
   standsApart?: boolean;
+  /** The job whose conversation this is, by which it is found again. */
+  job?: string | null;
   /** No screen shows it, or its dock is closed: its agent ends after ten minutes at rest, never while a command it started runs. */
   putAway?: boolean;
   /** With `putAway`: it was at rest when its screen was left, so the agent need not wait the ten minutes. */
@@ -120,7 +128,7 @@ export interface UseAcpSessionOptions {
  * `giveBack`: the agent turned out to rest, so whoever wrote the request keeps it for the next one. Only
  * the app can end an agent under a request; one that the page holds itself is looked at before `take`.
  */
-type SendRequest = (text: string, shown?: string, author?: RequestAuthor, take?: () => boolean, giveBack?: () => void) => Promise<boolean>;
+type SendRequest = (text: string, shown?: string, author?: RequestAuthor, take?: () => boolean, giveBack?: (to?: 'box') => void) => Promise<boolean>;
 
 /**
  * Why the agent of a conversation left at rest stays: a command it started runs, or `perhaps` one
@@ -137,17 +145,9 @@ export interface StaysFor {
 const NEW_AGENT = { mayHaveStartedACommand: false, wasTold: false, atWork: false, background: 0 };
 const NO_COMMANDS: readonly string[] = [];
 
-/** The crate's judge of organization documents, through the desktop bridge; without it every such write asks. */
-const NATIVE_ORGANIZATION_JUDGE: OrganizationWriteJudge = {
-  text: (vaultRoot, relativePath) => readTauriVaultText(vaultRoot, relativePath),
-  judge: (vaultRoot, relativePath, text) => nativeOrganizationJudgeWrite(vaultRoot, relativePath, text),
-};
 const BYTES_PER_MB = 1024 * 1024;
 
 export const TURN_STOP_GRACE_MS = 5_000;
-/** How long streamed text waits to be drawn with what follows it, on screen and in a panel put away. */
-export const TEXT_DRAW_MS = 50;
-const AWAY_TEXT_DRAW_MS = 500;
 
 const EMPTY_CHOICES: AcpSessionChoices = {
   models: [],
@@ -198,9 +198,6 @@ export function useAcpSession({
     currentTurnScopeRef.current = { runtimeId, vaultRoot };
   }, [runtimeId, vaultRoot]);
   const [status, setStatus] = useState<AcpSessionStatus>('idle');
-  // `prompt` has no timeout, so a turn that ends without a result would hold the composer shut;
-  // this tells "still working" from "stopped answering" (`turn-liveness.ts`).
-  const [lastTurnUpdateAt, setLastTurnUpdateAt] = useState<number | null>(null);
   // A ref too: `onExit` runs outside render and needs the status at that moment (died mid-answer or finished).
   const statusRef = useRef<AcpSessionStatus>('idle');
   // null means none. An interrupted first npx fetch leaves a half-built cache (healed in
@@ -211,43 +208,15 @@ export function useAcpSession({
   const [sessionId, setSessionId] = useState<string | null>(null);
   /** The agent program's pid while it runs, which Work status lists the conversation under. */
   const [agentPid, setAgentPid] = useState<number | null>(null);
-  const [events, setEvents] = useState<AcpEvent[]>([]);
-  const eventsRef = useRef<AcpEvent[]>([]);
-  /** Text that joined a row and is not drawn yet: when it came, and the timer that draws it. */
-  const undrawnTextRef = useRef<{ at: number; cancel: CancelDelay } | null>(null);
-  const putAwayRef = useLatestRef(putAway);
+  const { events, eventsRef, lastTurnUpdateAt, drawText, noteTurnUpdate, updateEvents, joinText } = useDrawnEvents(putAway);
   const readMoreServersRef = useLatestRef(readMoreServers);
   const folderHeldRef = useLatestRef(folderHeld);
-  const drawText = useCallback(() => {
-    const undrawn = undrawnTextRef.current;
-    if (!undrawn) return;
-    undrawn.cancel();
-    undrawnTextRef.current = null;
-    setEvents(eventsRef.current);
-    setLastTurnUpdateAt(undrawn.at);
-  }, []);
-  useEffect(() => () => undrawnTextRef.current?.cancel(), []);
-  // A panel the person comes back to shows what arrived, without the wait of a panel put away.
-  useEffect(() => {
-    if (!putAway) drawText();
-  }, [putAway, drawText]);
-  // Whatever else the turn says draws the text before it, so a screen never shows them out of order.
-  const noteTurnUpdate = useCallback((at: number | null) => {
-    drawText();
-    setLastTurnUpdateAt(at);
-  }, [drawText]);
   const setStatusTracked = useCallback((next: AcpSessionStatus) => {
     drawText();
     statusRef.current = next;
     setStatus(next);
     setSessionId(sessionIdRef.current);
     if (next !== 'starting') setDownload(null);
-  }, [drawText]);
-  const updateEvents = useCallback((update: (previous: AcpEvent[]) => AcpEvent[]) => {
-    drawText();
-    const next = update(eventsRef.current);
-    eventsRef.current = next;
-    setEvents(next);
   }, [drawText]);
   /**
    * A chunk of streamed text. One that starts a row is drawn at once; one that joins a row waits for
@@ -261,11 +230,8 @@ export function useAcpSession({
       updateEvents(() => next);
       return;
     }
-    eventsRef.current = next;
-    const cancel = undrawnTextRef.current?.cancel
-      ?? pollAgain(drawText, putAwayRef.current ? AWAY_TEXT_DRAW_MS : TEXT_DRAW_MS);
-    undrawnTextRef.current = { at: Date.now(), cancel };
-  }, [drawText, noteTurnUpdate, putAwayRef, updateEvents]);
+    joinText(next);
+  }, [eventsRef, joinText, noteTurnUpdate, updateEvents]);
   const activeTurnRef = useRef<ActiveTurn | null>(null);
   const lastTurnRef = useRef<PastTurn | null>(null);
   const [activeTurnReadOnly, setActiveTurnReadOnly] = useState(false);
@@ -474,7 +440,7 @@ export function useAcpSession({
     } catch (error) {
       keepDiagnostic(`analysis-archive: ${error instanceof Error ? error.message : String(error)}`);
     }
-  }, [keepDiagnostic, markEndedEarly, updateEvents]);
+  }, [eventsRef, keepDiagnostic, markEndedEarly, updateEvents]);
 
   // Stops the screen claiming a gate it no longer has; the checkpoint reassurance is attached only when `vaultWriteConsentOn`.
   const noteModeMoved = useCallback(
@@ -633,7 +599,7 @@ export function useAcpSession({
       setApprovedOntologyWriteTracked,
       reportUsage: (usage) => agentUsage.record({ runtimeId, name: runtimeLabel ?? null }, usage),
     }),
-    [emitWorkReceipt, noteTurnUpdate, onModeMoved, push, pushText, runtimeId, runtimeLabel, setApprovedOntologyWriteTracked, setChoices, updateEvents],
+    [eventsRef, emitWorkReceipt, noteTurnUpdate, onModeMoved, push, pushText, runtimeId, runtimeLabel, setApprovedOntologyWriteTracked, setChoices, updateEvents],
   );
 
   const askUser = useCallback((request: AcpPermissionRequest, withdrawn: AbortSignal) => askPermission(request, {
@@ -938,6 +904,7 @@ export function useAcpSession({
       if (!stale()) startingRef.current = false;
     }
   }, [
+    eventsRef,
     standsApartRef,
     agentRests,
     applyUpdate,
@@ -1011,7 +978,7 @@ export function useAcpSession({
     setStatusTracked('starting');
     await stopRef.current?.(asked);
     await startRef.current?.();
-  }, [setStatusTracked]);
+  }, [eventsRef, setStatusTracked]);
 
   /** The person's Try again after a failure. It sends nothing. */
   const retry = useCallback(async () => {
@@ -1179,12 +1146,12 @@ export function useAcpSession({
       setCommands(commandsLeft(told.background, eventsRef.current));
     } else if (told.atWork) {
       agentRef.current = { ...agentRef.current, atWork: true };
-      beginOwnTurn(turnSession);
+      void beginOwnTurn(turnSession);
     } else {
       agentRests();
       endOwnTurn(turnSession);
     }
-  }, [agentRests, turnSession]);
+  }, [eventsRef, agentRests, turnSession]);
   const send = useCallback<SendRequest>(
     (text, shown, author, take) => sendInternal(text, undefined, shown, author, take),
     [sendInternal],
@@ -1307,7 +1274,7 @@ export function useAcpSession({
     await ending;
     if (endingRef.current === ending) endingRef.current = null;
     return true;
-  }, [isAllowKept, push, setResting, setStatusTracked, stop]);
+  }, [eventsRef, isAllowKept, push, setResting, setStatusTracked, stop]);
 
   const stopIdleChain = useCallback(async (running: boolean | null) => {
     const settled = statusRef.current === 'ready' || statusRef.current === 'error';
@@ -1363,6 +1330,9 @@ export function useAcpSession({
     /** No agent runs and none starts until `reopen`; to the person the conversation is as ready as before. */
     resting: rest !== null,
     sessionId: rest?.session ?? sessionId,
+    /** An agent runs for this conversation now. */
+    isUp: agentPid !== null,
+    talk: null as SessionTalk | null,
     agentPid,
     staysFor,
     lastTurnUpdateAt,
@@ -1384,7 +1354,8 @@ export function useAcpSession({
     reportedPlan,
     // The rule, not this turn's state: a turn without undo asks anyway and says so in its own line.
     // Asking holds only once the agent is in a mode that asks too.
-    writesWithoutCard: rememberChoices && !(askBeforeEveryWrite && isInAskingMode(choices) && !goesUnasked),
+    /** `null` where the agent's own settings decide it and nobody here knows them. */
+    writesWithoutCard: (rememberChoices && !(askBeforeEveryWrite && isInAskingMode(choices) && !goesUnasked)) as boolean | null,
     chooseModel,
     chooseMode,
     start,

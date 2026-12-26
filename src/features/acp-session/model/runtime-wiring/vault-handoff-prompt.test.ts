@@ -6,6 +6,8 @@ describe('the handoff the agent reads when a conversation opens', () => {
   it('names the vault server only when that server is wired', () => {
     expect(vaultHandoffPrompt(true, 'en')).toContain('`atlas-vault`');
     expect(vaultHandoffPrompt(false, 'en')).not.toContain('`atlas-vault`');
+    expect(vaultHandoffPrompt(true, 'en', 'by-owner')).toContain("Atlas's own MCP server is already");
+    expect(vaultHandoffPrompt(true, 'en', 'by-owner')).not.toContain('atlas-vault');
   });
 
   it('carries the order of work, the look for duplicates, the question when unsure, and no scan by hand', () => {

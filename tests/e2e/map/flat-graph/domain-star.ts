@@ -7,6 +7,7 @@ import { waitForMapSettled, waitForMapStill } from "../../settle";
 import { elementsByContainer as elementsOfContainers, OPEN_TOKEN_NAMES, type OpenTokens } from "../../../helpers/map-motion/open-star-judge";
 import { busyHubFiles, HUB_DISCS } from "../../../helpers/map-motion/busy-hubs";
 import type { DialProbe } from "../../../../src/widgets/ontology-map/dial/dial-shapes";
+import { MAP_CHAT_DOOR, openMapWidth } from "../../map-chat-door";
 
 export const readDial = (page: Page) => page.evaluate(() => window.__atlasMap!.dial!() as DialProbe);
 
@@ -30,16 +31,14 @@ export async function openDogfoodFlat(page: Page, viewport: { width: number; hei
   await waitForMapSettled(page, { timeout: 90_000 });
   await page.waitForFunction(() => window.__atlasMap?.dial?.()?.owns === true, undefined, { timeout: 90_000 });
   if (dock) {
-    await page.getByTestId("topology-vault-agent-toggle").click();
+    await page.getByTestId(MAP_CHAT_DOOR).click();
     await expect(page.getByTestId("analysis-workbench")).toBeVisible();
     await page.waitForFunction(() => {
       const surface = document.querySelector("[data-agent-dock-surface=\"inset\"]");
       const frame = document.querySelector("[data-agent-dock-frame]");
       return surface && frame && Number(getComputedStyle(surface).opacity) > 0.99 && [...surface.getAnimations(), ...frame.getAnimations()].every((a) => a.playState !== "running");
     });
-    const dockLeft = (await page.getByTestId("analysis-workbench").boundingBox())!.x;
-    const canvas = (await page.getByTestId("ontology-map-canvas").boundingBox())!;
-    expect(canvas.x + canvas.width, "the dock takes the map's right side").toBeLessThanOrEqual(dockLeft + 1);
+    expect(await openMapWidth(page), "the dock takes the map's right side").toBeLessThan((await canvasBox(page)).width - 300);
   }
   await waitForMapStill(page);
 }

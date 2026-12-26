@@ -2,8 +2,48 @@ use agent_talk::{Brief, Does, HelperAgent, LineCount, Step, Wanted};
 use atlas_contract::Count;
 use serde_json::{Map, Value};
 
+use super::report::ServerOfTool;
 use crate::tool_words::as_json;
 use crate::work_folder::WorkFolder;
+
+/// What of a run its reports are read by.
+pub(super) struct OfRun {
+    pub(super) folder: WorkFolder,
+    /// The name Atlas's server has in this run alone. `None` where the run was handed none.
+    pub(super) atlas_server: Option<String>,
+    /// Until it was heard of, or is known to have never begun.
+    pub(super) begins: Option<Begins>,
+    pub(super) offers: Offers,
+}
+
+/// Whether the person may answer a question with what Claude Code offers beside it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Offers {
+    ArePassedOn,
+    /// They stand in the terminal, as those of a task do.
+    AreLeftOut,
+}
+
+/// How a run was to begin whose opener is told where it never did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Begins {
+    Anew,
+    GoesOn,
+}
+
+impl OfRun {
+    /// A name can be taken by a server somebody else set up. Where Claude Code says the server is from decides.
+    pub(super) fn is_atlas(&self, tool: &str, server: Option<&ServerOfTool>) -> bool {
+        server.is_some_and(ServerOfTool::is_handed_to_the_run) && self.is_named_as_atlas(tool)
+    }
+
+    pub(super) fn is_named_as_atlas(&self, tool: &str) -> bool {
+        let of_a_server = tool.strip_prefix("mcp__").zip(self.atlas_server.as_deref());
+        let named = of_a_server.and_then(|(named, server)| named.strip_prefix(server));
+        let named = named.and_then(|named| named.strip_prefix("__"));
+        named.is_some_and(|tool| !tool.is_empty())
+    }
+}
 
 /// The names under which a tool is given the one file or folder it works on.
 const FILE_FIELDS: [&str; 3] = ["file_path", "notebook_path", "path"];
@@ -15,7 +55,8 @@ const LONGEST_ON_A_LINE: usize = 4 * 1024;
 pub(super) fn step(
     tool: &str,
     input: &Map<String, Value>,
-    place: &WorkFolder,
+    server: Option<&ServerOfTool>,
+    run: &OfRun,
     helper: Option<HelperAgent>,
 ) -> Step {
     let text = |name: &str| input.get(name).and_then(Value::as_str);
@@ -26,11 +67,19 @@ pub(super) fn step(
         is_cut |= end < text.len();
         text.get(..end).unwrap_or_default().to_owned()
     };
-    let files = files.map(|file| short(&place.name(file))).collect();
+    let is_atlas = run.is_atlas(tool, server);
+    let concepts = is_atlas.then(|| concepts_named(input)).flatten();
+    // The `path` of a concept is of the code it stands for, which the call leaves as it is.
+    let files = match &concepts {
+        Some(_) => Vec::new(),
+        None => files.map(|file| short(&run.folder.name(file))).collect(),
+    };
     let command = text("command").map(&mut short);
-    let description = text("description").map(&mut short);
+    let described = concepts.as_deref().or_else(|| text("description"));
+    let description = described.map(&mut short);
     Step {
         tool: tool.to_owned(),
+        is_atlas,
         does: does(tool),
         files,
         command,
@@ -39,6 +88,36 @@ pub(super) fn step(
         changed: (tool == "Edit").then(|| edited(input)).flatten(),
         helper,
     }
+}
+
+/// The concepts that a call of Atlas's tools is about, by the names the map has for them.
+fn concepts_named(input: &Map<String, Value>) -> Option<String> {
+    const LISTS: [&str; 3] = ["concepts", "patches", "relations"];
+    const NAMES: [&str; 8] = [
+        "slug",
+        "fromSlug",
+        "intoSlug",
+        "oldSlug",
+        "newSlug",
+        "from",
+        "to",
+        "projectSlug",
+    ];
+    let text = |of: &Map<String, Value>, name: &str| Some(of.get(name)?.as_str()?.to_owned());
+    let listed = LISTS.iter().filter_map(|list| input.get(*list)?.as_array());
+    let rows = [input]
+        .into_iter()
+        .chain(listed.flatten().filter_map(Value::as_object));
+    let named = rows.flat_map(|row| {
+        let names: Vec<String> = NAMES.iter().filter_map(|name| text(row, name)).collect();
+        if names.is_empty() {
+            text(row, "title").into_iter().collect()
+        } else {
+            names
+        }
+    });
+    let named: Vec<String> = named.collect();
+    (!named.is_empty()).then(|| named.join(", "))
 }
 
 fn does(tool: &str) -> Does {
@@ -139,14 +218,47 @@ mod tests {
     }
 
     #[test]
+    fn only_the_name_of_this_very_run_makes_a_tool_atlas_s() {
+        let of = |atlas_server: Option<&str>, tool: &str| {
+            let folder = WorkFolder::of(std::path::Path::new("/work"));
+            let atlas_server = atlas_server.map(str::to_owned);
+            OfRun {
+                folder,
+                atlas_server,
+                begins: None,
+                offers: Offers::AreLeftOut,
+            }
+            .is_named_as_atlas(tool)
+        };
+        let ours = Some("atlas-vault-0f3a");
+        assert!(of(ours, "mcp__atlas-vault-0f3a__add_concept"));
+        for other in [
+            "mcp__atlas-vault__add_concept",
+            "mcp__atlas-vault-0f3a",
+            "mcp__atlas-vault-0f3a__",
+            "mcp__atlas-vault-0f3ab__add_concept",
+            "atlas-vault-0f3a__add_concept",
+            "Edit",
+        ] {
+            assert!(!of(ours, other), "{other}");
+        }
+        assert!(!of(None, "mcp__atlas-vault__add_concept"));
+    }
+
+    #[test]
     fn an_edit_of_every_place_and_a_whole_file_are_not_counted() {
-        let place = WorkFolder::of(std::path::Path::new("/work"));
+        let run = OfRun {
+            folder: WorkFolder::of(std::path::Path::new("/work")),
+            atlas_server: None,
+            begins: None,
+            offers: Offers::AreLeftOut,
+        };
         let edit = json!({
             "file_path": "/work/a", "old_string": "a", "new_string": "b", "replace_all": true
         });
         let write = json!({ "file_path": "/work/b", "content": "a" });
         for (tool, input, file) in [("Edit", edit, "a"), ("Write", write, "b")] {
-            let step = step(tool, input.as_object().unwrap(), &place, None);
+            let step = step(tool, input.as_object().unwrap(), None, &run, None);
             assert!(step.changed.is_none() && step.does == Does::Change);
             assert_eq!(step.files, [file]);
         }

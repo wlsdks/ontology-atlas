@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   measureCanvasInsets,
   measureNameObstacles,
+  measureTalkReach,
   collectCanvasObstacles,
   computeFreeArea,
   SIDE_PANEL_HEIGHT_RATIO,
@@ -267,6 +268,20 @@ describe("measureCanvasInsets", () => {
   it("top and bottom bars do not leak into the left and right insets", () => {
     const canvas = fakeCanvas([{ x: 64, y: 0, width: 1448, height: 96 }]);
     expect(measureCanvasInsets(canvas, CANVAS)).toEqual({ left: 0, right: 0 });
+  });
+});
+
+describe("measureTalkReach", () => {
+  it("counts the open talk panel's column and neither a hidden one nor a concept's panel", () => {
+    const at = (x: number, width: number) => ({ left: x, right: x + width, top: 0, bottom: 800, x, y: 0, width, height: 800, toJSON: () => null }) as DOMRect;
+    document.body.innerHTML = '<canvas></canvas><aside data-topology-camera-obstacle="side-panel"></aside><div data-dock-frame="open"></div>';
+    const [canvas, inspector, dock] = [...document.body.children] as [Element, Element, Element];
+    canvas.getBoundingClientRect = () => at(64, 1346);
+    inspector.getBoundingClientRect = () => at(500, 352);
+    dock.getBoundingClientRect = () => at(890, 520);
+    expect(measureTalkReach(canvas)).toBe(520);
+    dock.setAttribute("data-dock-frame", "closed");
+    expect(measureTalkReach(canvas)).toBe(0);
   });
 });
 

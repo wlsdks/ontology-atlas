@@ -4,25 +4,28 @@ use turn_engine::{TalkChange, TalkView};
 use uuid::Uuid;
 
 use crate::compositions::task_asks::reads::Reads;
-use crate::compositions::task_asks::talks::InTask;
+use crate::compositions::task_asks::talks::{OfTalk, Whose};
 
 const LONGEST_ID: usize = 64;
 
 pub(crate) struct TaskTalk;
 
-/// Which conversation: each agent of a task has one of its own.
+/// Which conversation: each agent has one of its own.
 #[wire(input)]
 pub(crate) struct TaskTalkInput {
-    /// As the list of started work has it.
-    task: Text<LONGEST_ID>,
-    /// One of the task's, that an agent runs in or ran in.
+    /// As the list of started work has it. `None` for one that a panel opened.
+    task: Option<Text<LONGEST_ID>>,
+    /// One that an agent runs in or ran in.
     terminal: Text<LONGEST_ID>,
 }
 
 impl TaskTalkInput {
-    pub(crate) fn of(&self) -> Option<InTask> {
-        let task = Uuid::parse_str(self.task.as_str()).ok()?;
-        Some(InTask::new(task, self.terminal.as_str()))
+    pub(crate) fn of(&self) -> Option<OfTalk> {
+        let whose = match &self.task {
+            Some(task) => Whose::Task(Uuid::parse_str(task.as_str()).ok()?),
+            None => Whose::Panel,
+        };
+        Some(OfTalk::new(whose, self.terminal.as_str()))
     }
 }
 
@@ -73,7 +76,7 @@ impl From<TalkChange> for TaskTalkItem {
 impl Operation for TaskTalk {
     const NAME: &'static str = "task_talk";
     const SUMMARY: &'static str =
-        "What one agent of a started task and the person say, as it goes on.";
+        "What the agent of one terminal and the person say, as it goes on.";
 }
 
 impl Stream for TaskTalk {

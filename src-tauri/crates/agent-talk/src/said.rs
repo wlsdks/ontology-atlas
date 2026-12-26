@@ -1,10 +1,13 @@
 use std::fmt;
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use atlas_contract::{Moment, wire};
 
-use crate::{Brief, HelperAgent, Sending, Step, Wanted};
+use crate::{
+    Brief, HelperAgent, Offer, Sending, Step, TurnUndo, Wanted, WhyHeldBack, WhyNotBegun, WriteNote,
+};
 
 /// The runner's name for one thing of its conversation: a message, a call, a turn or a question.
 #[wire(output)]
@@ -26,6 +29,41 @@ impl ItemKey {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
+
+/// The name an agent has for the conversation it keeps itself. It stands in the line that starts the next run,
+/// so it is made of nothing that a shell or a program could take for something else.
+#[derive(Clone, PartialEq, Eq)]
+pub struct SessionName(String);
+
+const LONGEST_SESSION_NAME: usize = 128;
+
+impl fmt::Debug for SessionName {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("SessionName")
+    }
+}
+
+impl SessionName {
+    pub fn read(name: &str) -> Option<Self> {
+        let is_plain =
+            |letter: u8| letter.is_ascii_alphanumeric() || letter == b'-' || letter == b'_';
+        let begins_well = name.bytes().next()?.is_ascii_alphanumeric();
+        (begins_well && name.len() <= LONGEST_SESSION_NAME && name.bytes().all(is_plain))
+            .then(|| Self(name.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A conversation that another run can go on with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptSession {
+    pub name: SessionName,
+    /// Where the agent said that it keeps it.
+    pub file: Option<PathBuf>,
 }
 
 /// When a word was said where the agent runs, which may be in another order than it is heard in.
@@ -52,6 +90,12 @@ impl From<SystemTime> for SaidAt {
     fn from(time: SystemTime) -> Self {
         let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
         Self::epoch_micros(u64::try_from(since.as_micros()).unwrap_or(u64::MAX))
+    }
+}
+
+impl From<SaidAt> for SystemTime {
+    fn from(at: SaidAt) -> Self {
+        UNIX_EPOCH + Duration::from_micros(at.epoch_micros)
     }
 }
 
@@ -102,8 +146,38 @@ pub enum Said {
         ask: ItemKey,
         how: AskEnd,
     },
+    /// Atlas did not let the step go, before anybody was asked.
+    HeldBack {
+        step: ItemKey,
+        why: WhyHeldBack,
+    },
+    /// What the step writes does not fit in its page. It goes on.
+    Noted {
+        step: ItemKey,
+        notes: Vec<WriteNote>,
+    },
+    Undo {
+        turn: ItemKey,
+        undo: TurnUndo,
+    },
+    /// The agent runs and tells nothing, as where its hooks are switched off.
+    TellsNothing,
+    /// Under which name another run can go on with what was said. `None` while nothing was said, as after it
+    /// was cleared.
+    GoesOnAs {
+        session: Option<KeptSession>,
+    },
     /// The person is asked for something that no word here can carry.
     AsksElsewhere,
+    /// What the agent runs with, each as it names it. `None` for what it does not name now.
+    RunsWith {
+        mode: Option<String>,
+        model: Option<String>,
+    },
+    /// The program that was to be the agent never ran.
+    NotBegun {
+        why: WhyNotBegun,
+    },
     /// The message `of` was sent from Atlas.
     Sending {
         of: ItemKey,
@@ -117,6 +191,8 @@ pub enum Said {
         why: WhyMissed,
     },
     Gone,
+    /// The agent may go on, and nothing it says is heard from here on.
+    HeardNoMore,
 }
 
 /// Whether anything was said in the conversation before the agent opened it.
@@ -210,7 +286,7 @@ pub enum StepState {
     Runs,
     Done,
     Failed,
-    /// The person did not let it go.
+    /// The person, or Atlas, did not let it go.
     Refused,
     /// The person stopped it.
     Stopped,
@@ -235,7 +311,12 @@ pub struct Ask {
     pub helper: Option<HelperAgent>,
     /// The whole path of the folder the agent works in, where that is not in the conversation's.
     pub elsewhere: Option<String>,
+    /// As the agent names it.
+    pub tool: String,
+    pub is_atlas: bool,
     pub what: Arc<Wanted>,
+    /// A leave can be given with one of them, by its place.
+    pub offers: Vec<Offer>,
     /// The same for the line that stays once it is over.
     pub brief: Brief,
 }
@@ -289,5 +370,18 @@ mod tests {
     fn a_name_the_agent_gave_is_printed_by_no_debug() {
         let printed = format!("{:?}", RightToAnswer::of(ItemKey::new("s3cret")));
         assert!(!printed.contains("s3cret"), "{printed}");
+    }
+
+    #[test]
+    fn a_session_is_named_by_nothing_a_shell_or_a_program_would_read_otherwise() {
+        for name in ["3f0c1c7e-6b1c-4b3e-9a53-000000000001", "session_2", "a"] {
+            assert_eq!(SessionName::read(name).unwrap().as_str(), name);
+        }
+        let long = "a".repeat(LONGEST_SESSION_NAME + 1);
+        for name in [
+            "", "-p", "--resume", "a b", "a;id", "$(id)", "../a", "a\n", "\u{e9}", &long,
+        ] {
+            assert!(SessionName::read(name).is_none());
+        }
     }
 }

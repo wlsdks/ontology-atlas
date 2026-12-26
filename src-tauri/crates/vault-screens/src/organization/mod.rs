@@ -7,6 +7,7 @@
 //! write is prepared or judged from on the folder pool, and every write goes
 //! through the path a person's save takes, checked against the text that was read.
 
+pub mod agent_write;
 pub mod flow;
 pub mod hand;
 pub mod jobs;

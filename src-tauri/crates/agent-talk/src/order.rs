@@ -21,6 +21,8 @@ pub enum Order<Noted> {
 pub enum Leave {
     /// For a plan, each step of it that needs leave still asks for it.
     Once,
+    /// With the one of what the agent offered beside the question, by its place, so that it asks less from then on.
+    AsOffered { offer: u8 },
     /// To each question in its place what was picked, or the person's own words.
     Choice { picked: Vec<Vec<String>> },
 }

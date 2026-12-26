@@ -16,8 +16,8 @@ use std::collections::VecDeque;
 use std::time::Instant;
 
 use agent_talk::{
-    Ask, AskEnd, Can, Earlier, Heard, ItemKey, Part, RunsOn, Said, SaidAt, Step, StepDetail,
-    StepState, WhyMissed, Written,
+    Ask, AskEnd, Can, Earlier, Ended, Heard, ItemKey, Offer, Part, RunsOn, Said, SaidAt, Step,
+    StepDetail, StepState, TurnUndo, WhyHeldBack, WhyMissed, WriteNote, Written,
 };
 
 use atlas_contract::Moment;
@@ -25,7 +25,7 @@ use atlas_contract::Moment;
 pub use answers::NotAnswered;
 pub use details::{KeptDetail, KeptOutput, OutputShows};
 pub use view::{
-    AnswerGiven, Answerable, EarlierLines, Hears, HowHeard, LineBody, OpenAsk, Returned,
+    AnswerGiven, Answerable, EarlierLines, Hears, HowHeard, LineBody, OpenAsk, Returned, RunsWith,
     SentMessage, SentState, StopState, TalkChange, TalkLine, TalkStanding, TalkTurn, TalkView,
 };
 
@@ -52,6 +52,8 @@ pub struct Talk {
     asks_over: VecDeque<ItemKey>,
     asks_elsewhere: bool,
     is_gone: bool,
+    /// Whether something of an earlier turn may go on, as far as an end told it.
+    left_running: Option<RunsOn>,
     heard_at: Option<SaidAt>,
     waited: Waited,
 }
@@ -70,9 +72,27 @@ impl Talk {
             asks_over: VecDeque::new(),
             asks_elsewhere: false,
             is_gone: false,
+            left_running: None,
             heard_at: None,
             waited: Waited::default(),
         }
+    }
+
+    /// The conversation as another agent goes on with it, once the one before has gone.
+    #[must_use]
+    pub fn going_on(&self) -> Self {
+        let mut next = Self {
+            rows: self.rows.going_on(),
+            details: self.details.clone(),
+            turns_over: self.turns_over.clone(),
+            asks_over: self.asks_over.clone(),
+            heard_at: self.heard_at,
+            ..Self::new(self.can)
+        };
+        next.stand();
+        // A reader begins with the view.
+        next.changes();
+        next
     }
 
     pub const fn view(&self) -> &TalkView {
@@ -82,6 +102,16 @@ impl Talk {
     /// Every change since they were last taken, in order.
     pub fn changes(&mut self) -> Vec<TalkChange> {
         self.rows.changes()
+    }
+
+    /// Whether the agent waits for a message and for nothing else, and has nothing left that goes on. What is
+    /// not known for certain counts as no.
+    pub fn is_at_rest(&self) -> bool {
+        let is_over = matches!(
+            self.view().stands,
+            TalkStanding::Answered | TalkStanding::Stopped | TalkStanding::Failed
+        );
+        is_over && self.left_running == Some(RunsOn::Nothing) && self.waited.until().is_none()
     }
 
     /// When it wants to be told the time, where nothing is heard before.
@@ -119,7 +149,13 @@ impl Talk {
                 how,
                 last,
                 left_running,
-            } => self.rest(turn, at, how, last, left_running, now),
+            } => {
+                // A stop ends the turn, and tells nothing of what an earlier one left behind.
+                if how != Ended::Stopped || self.left_running.is_none() {
+                    self.left_running = Some(left_running);
+                }
+                self.rest(turn, at, how, last, left_running, now);
+            }
             Said::Person {
                 of,
                 turn,
@@ -141,11 +177,20 @@ impl Talk {
             } => self.step(of, &turn, at, what, state, detail),
             Said::Asks(ask) => self.asks(ask, at),
             Said::AskOver { ask, how } => self.ask_over(&ask, how),
+            Said::HeldBack { step, why } => self.held_back(&step, why),
+            Said::Noted { step, notes } => self.noted(&step, notes),
+            Said::Undo { turn, undo } => self.undo_of(&turn, undo),
+            Said::TellsNothing => return self.tells_nothing(),
+            // Of the program behind it, and nothing of the conversation.
+            Said::GoesOnAs { .. } => return,
             Said::AsksElsewhere => self.asks_elsewhere = self.asked.is_empty(),
+            Said::RunsWith { mode, model } => self.runs_with(mode, model),
+            Said::NotBegun { why } => self.rows.show(TalkChange::NotBegun { why }),
             Said::Sending { of, became } => return self.sending(&of, became, now),
             Said::StopAsked => return self.stop_asked(now),
             Said::Missed { of, .. } => self.missed(of, at),
             Said::Gone => self.gone(at),
+            Said::HeardNoMore => return self.heard_no_more(at),
         }
         self.settle_stop();
         self.keep_within_the_limit();
@@ -155,7 +200,11 @@ impl Talk {
 
     fn held_bytes(&self) -> usize {
         let early = self.messages.iter().map(Message::bytes).sum::<usize>();
-        let asked = self.view().asks.iter().map(|ask| ask.what.bytes());
+        let asked = self.view().asks.iter();
+        let asked = asked.map(|ask| {
+            let offers = ask.offers.iter().map(Offer::bytes);
+            ask.what.bytes() + offers.sum::<usize>()
+        });
         let briefs = self.asked.iter().map(Asked::bytes);
         self.rows.bytes()
             + self.details.bytes()
@@ -191,6 +240,17 @@ impl Talk {
                 hears,
                 last_heard_at,
             });
+        }
+    }
+
+    fn runs_with(&mut self, mode: Option<String>, model: Option<String>) {
+        let before = &self.view().runs_with;
+        let runs_with = RunsWith {
+            mode: mode.or_else(|| before.mode.clone()),
+            model: model.or_else(|| before.model.clone()),
+        };
+        if runs_with != *before {
+            self.rows.show(TalkChange::RunsWith { runs_with });
         }
     }
 
@@ -345,9 +405,14 @@ impl Talk {
                 started_at,
                 ended_at,
                 returned,
+                held_back: None,
+                notes: Vec::new(),
             };
             self.rows.add(at, of, Some(turn.clone()), body);
         } else {
+            if has_run(state) {
+                self.was_not_held_back(&of);
+            }
             self.rows.show(TalkChange::StepBecame {
                 id: of,
                 state,
@@ -431,13 +496,26 @@ impl Talk {
         self.wait_no_more();
         self.settle_without_last_words();
         if let Some(turn) = self.turn.take() {
-            self.end(&turn, at, agent_talk::Ended::NotTold, None, RunsOn::Nothing);
+            self.end(&turn, at, Ended::NotTold, None, RunsOn::Nothing);
         }
         // What it had left running ended with it.
         for place in self.rows.places() {
             self.end_of_step_not_told(place);
         }
         self.close_asks(Whose::Everyones);
+    }
+
+    fn heard_no_more(&mut self, at: SaidAt) {
+        let had_left = self.is_gone;
+        self.gone(at);
+        self.is_gone = had_left;
+        self.settle_stop();
+        let last_heard_at = self.view().last_heard_at;
+        self.rows.show(TalkChange::Heard {
+            hears: Hears::NoMore,
+            last_heard_at,
+        });
+        self.stand();
     }
 
     fn end_of_step_not_told(&mut self, place: usize) {
@@ -485,12 +563,74 @@ impl Talk {
         self.rows.add(at, ask.clone(), turn, asked.over(how));
     }
 
+    fn held_back(&mut self, step: &ItemKey, why: WhyHeldBack) {
+        self.judged(step, |held_back, _| *held_back = Some(why));
+    }
+
+    /// It ended, so it ran.
+    fn was_not_held_back(&mut self, step: &ItemKey) {
+        let line = self.rows.find(step).and_then(|place| self.rows.line(place));
+        let is_said = line.is_some_and(
+            |line| matches!(&line.body, LineBody::Step { held_back, .. } if held_back.is_some()),
+        );
+        if is_said {
+            self.judged(step, |held_back, _| *held_back = None);
+        }
+    }
+
+    fn noted(&mut self, step: &ItemKey, found: Vec<WriteNote>) {
+        self.judged(step, |_, notes| *notes = found);
+    }
+
+    fn judged(
+        &mut self,
+        step: &ItemKey,
+        now: impl FnOnce(&mut Option<WhyHeldBack>, &mut Vec<WriteNote>),
+    ) {
+        let line = self.rows.find(step).and_then(|place| self.rows.line(place));
+        let Some(LineBody::Step {
+            held_back, notes, ..
+        }) = line.map(|line| &line.body)
+        else {
+            return;
+        };
+        let (mut held_back, mut notes) = (held_back.clone(), notes.clone());
+        now(&mut held_back, &mut notes);
+        let id = step.clone();
+        self.rows.show(TalkChange::StepJudged {
+            id,
+            held_back,
+            notes,
+        });
+    }
+
+    fn undo_of(&mut self, turn: &ItemKey, undo: TurnUndo) {
+        let mut turns = self.view().turns.iter();
+        if let Some(turn) = turns.find(|one| one.id == *turn) {
+            let turn = TalkTurn {
+                undo: Some(undo),
+                ..turn.clone()
+            };
+            self.rows.show(TalkChange::Turned { turn });
+        }
+    }
+
+    fn tells_nothing(&mut self) {
+        if self.view().hears == Hears::NotYet {
+            self.rows.show(TalkChange::Heard {
+                hears: Hears::Nothing,
+                last_heard_at: None,
+            });
+        }
+    }
+
     fn stand(&mut self) {
         let waits_here = self.asked.iter().any(Asked::waits_here);
         let waits_elsewhere = self.asks_elsewhere || self.asked.iter().any(Asked::waits_elsewhere);
         let is_busy = self.turn.is_some() || self.ending.is_some();
         let stands = match self.view().turns.last() {
             _ if self.is_gone => TalkStanding::Ended,
+            _ if self.view().hears == Hears::NoMore => TalkStanding::Unknown,
             _ if waits_here => TalkStanding::Asks,
             _ if waits_elsewhere => TalkStanding::AsksElsewhere,
             _ if is_busy => TalkStanding::Works,

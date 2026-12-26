@@ -65,3 +65,9 @@ export function wikiWriteOf(request: NamedWrite, vaultRoot: string): WikiWrite {
   const [folder, ...below] = page.steps;
   return { state: "page", path: [WIKI_DIR, ...below].join("/"), filePath: page.asked, sameFolder: folder === WIKI_DIR };
 }
+
+/** Whether a request changes a file of the folder that is no page of the wiki. */
+export function writesOutsideTheWiki(request: NamedWrite, vaultRoot: string): boolean {
+  if (LEAVES_NO_TEXT.has(request.toolKind)) return false;
+  return wikiWriteOf(request, vaultRoot).state === "none" && pathsNamedBy(request).some((path) => segmentsBelow(vaultRoot, path) !== null);
+}

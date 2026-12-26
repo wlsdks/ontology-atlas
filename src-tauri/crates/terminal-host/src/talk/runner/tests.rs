@@ -6,12 +6,26 @@ use std::time::Instant;
 
 use agent_talk::{Answers, Can, Leave, Order};
 use serde_json::{Value, json};
-use turn_engine::{AnswerGiven, HowHeard, LineBody, Talk, TalkLine, TalkStanding, TalkView};
+use turn_engine::{
+    AnswerGiven, HowHeard, LineBody, Talk, TalkChange, TalkLine, TalkStanding, TalkView,
+};
 
 use super::*;
+use crate::talk::steps::Offers;
+use crate::work_folder::WorkFolder;
 use Happens::{Allows, Hook, Types};
 
 const FOLDER: &str = "/work/lamps";
+const ATLAS: &str = "atlas-vault-0f3a";
+
+fn of_run() -> OfRun {
+    OfRun {
+        folder: WorkFolder::of(Path::new(FOLDER)),
+        atlas_server: Some(ATLAS.to_owned()),
+        begins: None,
+        offers: Offers::AreLeftOut,
+    }
+}
 
 struct Scene {
     runner: Runner,
@@ -125,7 +139,7 @@ impl Scene {
             answers: Answers::HereOrElsewhere,
         });
         Self {
-            runner: Runner::new(WorkFolder::of(Path::new(FOLDER)), None),
+            runner: Runner::new(of_run(), None),
             page: talk.view().clone(),
             talk,
             now: Instant::now(),
@@ -146,6 +160,7 @@ impl Scene {
         match happens {
             Happens::Hook(report) => {
                 let written = report.to_string();
+                self.runner.named(at, Named::read(written.as_bytes()));
                 match Report::read(written.as_bytes()) {
                     Some(Report::PermissionRequest(request)) => {
                         let id = ItemKey::new(format!("ask-{second}"));
@@ -178,6 +193,11 @@ impl Scene {
             self.talk.hear(heard, self.now);
         }
         for change in self.talk.changes() {
+            if let TalkChange::Added { line, .. } | TalkChange::Became { line } = &change {
+                let names = |turn: &ItemKey| self.page.turns.iter().any(|told| told.id == *turn);
+                let is_told = line.turn.as_ref().is_none_or(names);
+                assert!(is_told, "a line names a turn before it is told");
+            }
             self.page.take(change);
         }
         assert!(self.page == *self.talk.view(), "a page saw another talk");
@@ -502,10 +522,33 @@ fn a_question_of_a_helper_that_was_refused_in_the_terminal_goes() {
     assert_eq!(scene.talk.view().asks.len(), 1, "another agent's step");
     scene.heard(7, &of_a_helper(tool("PreToolUse", "h-2", "Read", &read)));
     assert!(scene.talk.view().asks.is_empty());
+    let mut goes_on = stop("I will count them.\nOne moment.");
+    let ends = goes_on.clone();
+    goes_on["background_tasks"] = json!([{ "type": "subagent" }]);
     let mut scene = asked();
-    scene.heard(6, &stop("I will count them.\nOne moment."));
-    assert_eq!(scene.talk.view().asks.len(), 1);
+    scene.heard(6, &goes_on);
+    assert_eq!(scene.talk.view().asks.len(), 1, "the helper may still wait");
     scene.heard(7, &prompt("Go on"));
+    assert!(scene.talk.view().asks.is_empty());
+    for over in [ends, hook("Interrupt", &json!({}))] {
+        let mut scene = asked();
+        scene.heard(6, &over);
+        assert!(scene.talk.view().asks.is_empty(), "no helper is left");
+        assert_ne!(scene.talk.view().stands, TalkStanding::AsksElsewhere);
+        scene.heard(7, &over);
+        assert!(scene.talk.view().asks.is_empty());
+    }
+}
+
+#[test]
+fn a_question_of_a_helper_goes_where_the_turn_was_over_before_it_asked() {
+    let mut scene = Scene::play(&in_order()[..4]);
+    let mut goes_on = stop("One moment.");
+    goes_on["background_tasks"] = json!([{ "type": "subagent" }]);
+    scene.heard(4, &goes_on);
+    scene.heard(5, &of_a_helper(asks("Bash", &count())));
+    assert_eq!(scene.talk.view().asks.len(), 1);
+    scene.heard(6, &hook("Interrupt", &json!({})));
     assert!(scene.talk.view().asks.is_empty());
 }
 
@@ -589,4 +632,143 @@ fn a_name_that_is_too_long_to_keep_is_a_form_that_is_not_known() {
     let report = |id: &str| tool("PreToolUse", id, "Bash", &count()).to_string();
     assert!(Report::read(report("u1").as_bytes()).is_some());
     assert!(Report::read(report(&"u".repeat(513)).as_bytes()).is_none());
+}
+
+#[test]
+fn a_tool_is_atlas_s_by_where_its_server_is_from_and_not_by_a_name_a_file_can_take() {
+    let cases = [
+        (ATLAS, Some("dynamic"), true),
+        (ATLAS, Some("project"), false),
+        (ATLAS, None, false),
+        ("atlas-vault", Some("dynamic"), false),
+    ];
+    for (server, source, is_atlas) in cases {
+        let named = format!("mcp__{server}__add_concept");
+        let from_there = |mut report: Value| {
+            if let Some(source) = source {
+                report["mcp_server"] = json!({ "name": server, "source": source });
+            }
+            Happens::Hook(report)
+        };
+        let mut scene = Scene::play(&in_order()[..3]);
+        let begins = tool("PreToolUse", "u1", &named, &json!({}));
+        scene.happens(3, &from_there(begins));
+        scene.happens(4, &from_there(asks(&named, &json!({}))));
+        assert_eq!(
+            scene.talk.view().asks[0].is_atlas,
+            is_atlas,
+            "{server} {source:?}"
+        );
+        let steps = scene.talk.view().lines.iter();
+        let mut steps = steps.filter_map(|line| match &line.body {
+            LineBody::Step { step, .. } => Some(step.is_atlas),
+            _ => None,
+        });
+        assert_eq!(steps.next(), Some(is_atlas), "{server} {source:?}");
+    }
+}
+
+#[test]
+fn a_step_of_atlas_names_its_concepts_and_not_the_code_they_stand_for() {
+    let named = |input: &Value, server: &str| {
+        let name = format!("mcp__{server}__add_concept");
+        let mut begins = tool("PreToolUse", "u1", &name, input);
+        begins["mcp_server"] = json!({ "name": server, "source": "dynamic" });
+        let mut scene = Scene::play(&in_order()[..3]);
+        scene.heard(3, &begins);
+        let step = serde_json::to_value(scene.line("u1")).unwrap()["body"]["step"].take();
+        (step["files"].clone(), step["description"].clone())
+    };
+    let nothing = json!([]);
+    let cases = [
+        (
+            json!({ "slug": "capabilities/a", "path": "src/a.ts", "title": "A" }),
+            "capabilities/a",
+        ),
+        (
+            json!({ "title": "Send a bill", "path": "src/a.ts" }),
+            "Send a bill",
+        ),
+        (
+            json!({ "concepts": [{ "slug": "domains/a", "path": "a" }, { "slug": "domains/b" }] }),
+            "domains/a, domains/b",
+        ),
+        (
+            json!({ "from": "domains/a", "to": "domains/b" }),
+            "domains/a, domains/b",
+        ),
+    ];
+    for (input, is) in cases {
+        assert_eq!(
+            named(&input, ATLAS),
+            (nothing.clone(), json!(is)),
+            "{input}"
+        );
+    }
+    let reads = named(&json!({ "path": "src/a.ts" }), ATLAS);
+    assert_eq!(reads, (json!(["src/a.ts"]), Value::Null));
+    let of_another = named(&json!({ "slug": "a", "path": "src/a.ts" }), "other");
+    assert_eq!(of_another, (json!(["src/a.ts"]), Value::Null));
+}
+
+#[test]
+fn a_message_taken_into_the_turn_that_runs_keeps_its_place_between_the_lines_of_it() {
+    let mut scene = Scene::new();
+    let mut second = 0;
+    let mut happens = |scene: &mut Scene, report: Value| {
+        second += 1;
+        scene.happens(second, &Hook(report));
+    };
+    happens(&mut scene, prompt("one"));
+    happens(&mut scene, words("t1", "m1", 0, true, "I look."));
+    happens(&mut scene, tool("PreToolUse", "u1", "Bash", &count()));
+    happens(&mut scene, prompt("two"));
+    let waits = scene.talk.view().lines.last().unwrap().clone();
+    assert!(waits.turn.is_none());
+    happens(&mut scene, tool("PostToolUse", "u1", "Bash", &count()));
+    happens(&mut scene, words("t1", "m2", 0, true, "Both."));
+    happens(&mut scene, stop("Both."));
+    let read = [
+        "person: one",
+        "agent: I look.",
+        "step: Bash Done",
+        "person: two",
+        "agent: Both.",
+        "stands: Answered",
+    ];
+    assert_eq!(scene.rows(), read);
+    let lines = &scene.talk.view().lines;
+    assert_eq!(lines[3].id, waits.id);
+    assert!(lines.iter().all(|line| line.turn == lines[0].turn));
+}
+
+#[test]
+fn the_mode_and_the_model_are_those_that_were_named_last() {
+    let mut scene = Scene::play(&in_order()[..2]);
+    assert!(scene.talk.view().runs_with.mode.is_none());
+    let mut names = |second: usize, beside: Value| {
+        scene.happens(second, &Happens::Hook(hook("UserPromptSubmit", &beside)));
+    };
+    names(
+        3,
+        json!({ "prompt": "a", "permission_mode": "plan", "model": "opus" }),
+    );
+    names(5, json!({ "prompt": "b", "permission_mode": "default" }));
+    // Heard late, and of a form that is no name.
+    names(
+        4,
+        json!({ "prompt": "c", "permission_mode": "acceptEdits" }),
+    );
+    names(
+        6,
+        json!({ "prompt": "d", "permission_mode": 1, "model": "m".repeat(513) }),
+    );
+    // What a helper runs with is its own.
+    names(
+        7,
+        json!({ "prompt": "e", "permission_mode": "plan", "model": "haiku", "agent_id": "h1" }),
+    );
+    let runs_with = &scene.talk.view().runs_with;
+    assert_eq!(runs_with.mode.as_deref(), Some("default"));
+    assert_eq!(runs_with.model.as_deref(), Some("opus"));
 }

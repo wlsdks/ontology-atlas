@@ -25,9 +25,49 @@ from the start of the map.
 
 The map's dock is as it was left while the app runs: open, it is open again on
 coming back from another screen or folder, with focus left where the person is;
-closed by the person, it stays closed. Then the status in the map's top row says
-that an agent works, and the row it opens leads to that conversation, a fix's
-included. For an agent at work outside this app the row is only read.
+closed by the person, it stays closed; while Moru stands for it, also when a request
+waits. The status in the map's top row says that an agent works, and the row it opens
+leads to that conversation. While Moru stands on the map he tells of the map's own talk,
+and the status keeps to a fix's and to an agent at work outside this app, whose row is
+only read.
+
+#### Moru stands for the hidden panel (2026-12-26, desktop app only)
+
+Hiding the panel turns it into Moru, who stands at the foot of the rail until the person drags him
+elsewhere; that place holds across screens and restarts, and nothing moves him but the person and a
+control of the map or the window that needs the spot; what comes and goes, the panel itself or a
+concept's, does not. A press on him, or `⌘J` while no dialog is open, opens the panel while he goes to his seat in its
+header. Hiding from the header sends him back; a press while he is on his way turns him round, and one in
+the panel keeps it open. Hiding ends no turn, the built-in agent's included.
+
+- He shows what this folder's agent does: resting, working (with the concept in reach of the pointer),
+  waiting for an answer, done and unread, failed. The map's Chat button leaves while he
+  stands. Taken off the screen from his menu, he leaves one door in its place: his face with the word Talk
+  and a dot for what waits, is unread or stopped.
+- An answer says how many concepts it changed. A turn that failed says why; only a stop of the person's own
+  is said as one. A minute without a new step is said for 6 seconds, then only counted under him.
+- A request waiting for an answer stands beside him. A command names the whole folder it runs in, or says
+  that the agent did not name one. **Allow once** is there only when the app read the whole request and all
+  of it shows; until it is read the card says so, and after 2 seconds leads to all of it. A request about files says what it would do to which
+  file and leads to the panel. The buttons take no press in the first 500 ms they are drawn, and the answer goes the way the panel's own card sends it.
+- His menu (right-click or `Shift+F10`) opens on the side with more room and holds opening the talk, his
+  size, moving by the arrow keys, his first place once he was moved, resting movement and taking him off. Reduced motion replaces the flight with a fade. Standing
+  still he asks for no animation frame.
+- The panel slides over a map that keeps its size; the camera moves the map into the room that is left.
+
+#### Past chats with Claude Code in a terminal (2026-12-26, behind the switch)
+A chat goes on while the window is closed, and the panel that opens joins it where it is, with a question that
+waits. After Atlas was closed the list of past chats is there again, and opening one shows what was said, read from
+Claude Code's own file; nothing starts until a message is sent, which goes on with that session. A chat Claude Code
+no longer has says so in the list and offers a new one. Chats from before the terminal can be read. Undo of an
+earlier chat is there for as long as the undo store keeps it (14 days).
+
+An answer that Atlas's own end cut off says so. A chat cleared in its terminal goes on as a second one in the list,
+and the first can be opened again. A chat whose agent was planning goes on in plan mode. One that Claude Code's own
+session list has open in another terminal says so when a message is sent, and **Go on here anyway** lets the next
+one go; where that list tells nothing, nothing is said. A chat of a job is offered by that job alone. Removing the
+folder from Atlas removes its list of past chats; the sessions stay with Claude Code. A chat whose line could not be
+written says that it will not be in the list after a restart.
 
 #### Changed this conversation (2026-11-29, desktop app only)
 Before an agent turn starts, the app copies the folder's Markdown and its two
@@ -58,7 +98,11 @@ that worked longer than a few seconds on its files says that Undo takes such a s
 back too. A write a command left running in the background makes is named as left
 out as well, and one in a request that wrote nothing else is not listed. A
 file changed while a turn runs gets no "changed outside" notice, also when
-another editor changed it: the app cannot tell the two apart. When the copy could not be taken, the conversation says why. For the
+another editor changed it: the app cannot tell the two apart. In a conversation
+in a terminal, files of which Atlas knows neither that the agent changed them
+nor that it did not stand under "Atlas cannot tell who changed these": no other
+Undo takes them, and each opens to its earlier text and its text now, with its
+own press under the two. Where a text cannot be shown, there is no press. When the copy could not be taken, the conversation says why. For the
 API-key agent this replaces the Git checkpoint checkbox, which never took a
 checkpoint.
 
@@ -309,7 +353,11 @@ fix, push and merge still wait for the person. The check of a fix is a second, f
 conversation briefed by Atlas in a worktree of the base commit holding the
 fix's added checks; it reports one `ATLAS-CHECK-RESULT` line, and the one
 that made the fix never judges it. Discarding the fix takes the edit
-allowance away at once.
+allowance away at once. A fix that a panel opens over the person's Claude Code
+is held the same way: its settings name the sandbox and the closed Git folders,
+no file of the person's or the repository's is read beside them, and where no
+sandbox is proven (Windows, Linux) each command asks. Its brief says which of
+the two holds here.
 
 #### Agent Panel — From What to Say First to Next Steps (2026-07-27, Desktop App Only)
 - **The map's dock is the conversation alone** (2026-12-02). The agent tile is
@@ -380,9 +428,9 @@ allowance away at once.
 - **Continues even if the conversation disconnects** — Starting a new conversation includes the **most recently applied changes** to this folder (git history up to 5 lines, max 120 characters per line) as context. Conversation content itself is not saved — changed content remains in frontmatter and git, becoming the context for the next conversation.
 - **Summary of this conversation** (retired 2026-12-15: Changed this conversation lists each write) — The subtitle in the header changed to "N concepts · M connections in this conversation" (counting only those successfully saved). Only the text changes; the line's position and size remain the same.
 - **Same sentences even when coming from another screen** — The "Ask by Voice" button in node details and "Agent by Voice" in the `⋮` menu of insight list rows use **the same sentences created by the same code** as the buttons above. What the address (`?ask=missing-definition|missing-domain|missing-relations`) carries when coming from insights is **only the type of request**; the actual sentence is created by the arriving screen in its language. Since the address is the state, pressing back restores the same context, and closing the panel removes the request along with it.
-- **Non-overlapping** — While the panel is open, the info area of the selected node shifts inward by the panel's width (they are a pair meant to be read together). The timing and acceleration curve of this shift match exactly how the panel opens.
+- **Non-overlapping** — While the panel is open, the info area of the selected node shifts inward by the panel's width (they are a pair meant to be read together). Both slide as one movement.
 - **14-inch top chrome also yields the same width** — If there is a selected node info area, the top map tools move to the remaining center of the map excluding that area. When the agent dock opens, central/right button labels collapse into icons by density so two absolute lanes do not overlap.
-- **Map camera also reads remaining width in the same clock** — On every frame where the agent dock's width changes, the current view among full/selected node/area/path/full lens follows the new available area, confirming target and speed together on the last frame. Thus, the camera does not start separately or bounce behind the dock, and manually panned/zoomed screens are not taken away. When closing node details, it does not incorrectly leave the exiting panel's width as the final overview safe zone.
+- **Map camera also reads remaining width in the same clock** — When the agent dock opens or hides, the current view among full/selected node/area/path/full lens follows the new available area over the same time and curve as the panel. Thus, the camera does not start separately or bounce behind the dock, and manually panned/zoomed screens are not taken away. When closing node details, it does not incorrectly leave the exiting panel's width as the final overview safe zone.
 - **Work status and notifications do not open separate windows for the same fact** — The work status row opens only current agent/steps/target; the independent bell in the top-right toolbar opens only notifications and work receipts. Unread counts are overlapping badges within the bell, not increasing the square tile width. The notification panel uses `--map-panel-width` to secure a reading width up to 352px. The status row itself uses natural content width rather than short toolbar width, stopping only at 520px, so agent name and last work time are not cut off first.
 - **Start conversation directly from the agent destination** — The large "Open Conversation with this Tool" button of the prepared executor places the runtime id in the queue for the session only and navigates to `/topology`. The map consumes the queue once to open the dock only when executor detection ends and the same id is ready.
 - **Give meaning to top/bottom margins (2026-07-28)** — While keys are not yet connected, **top** means "what can be asked," **bottom** means "what is needed + buttons to do it," and **center** is where the conversation will appear (answers actually appear there upon sending). During conversation or when asking for consent, content grows from the bottom, bringing answers and clickable buttons closer. Measured at 1512×950: The two previously meaningless empty margins (top 361px · bottom 361px) were merged into one meaningful space, and during conversation, the margin reduced from 639 → 512px.

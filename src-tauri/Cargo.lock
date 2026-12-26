@@ -147,7 +147,10 @@ dependencies = [
 name = "agent-programs"
 version = "0.1.0"
 dependencies = [
+ "name-match",
  "serde_json",
+ "turn-judge",
+ "wiki-pages",
 ]
 
 [[package]]
@@ -166,7 +169,6 @@ dependencies = [
  "log",
  "machine-calls",
  "model-calls",
- "name-match",
  "reqwest",
  "rfc3339-time",
  "rustix",
@@ -198,6 +200,7 @@ dependencies = [
 name = "agent-undo"
 version = "0.1.0"
 dependencies = [
+ "atlas-contract",
  "confined-files",
  "serde",
  "serde_json",
@@ -4744,6 +4747,7 @@ dependencies = [
  "agent-accounts",
  "agent-harness",
  "agent-hosting",
+ "agent-programs",
  "agent-setup",
  "agent-talk",
  "answer-format",
@@ -4774,6 +4778,7 @@ dependencies = [
  "machine-facts",
  "map-layout",
  "map-model",
+ "mcp-server",
  "model-calls",
  "notify-debouncer-full",
  "objc2",
@@ -4792,6 +4797,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "session-reading",
  "shown-changes",
  "source-library",
  "started-work",
@@ -4818,6 +4824,7 @@ dependencies = [
  "tower-watch",
  "ts-rs",
  "turn-engine",
+ "turn-judge",
  "unicode-segmentation",
  "url",
  "uuid",
@@ -7824,6 +7831,7 @@ name = "turn-judge"
 version = "0.1.0"
 dependencies = [
  "actor-kit",
+ "agent-talk",
  "atlas-contract",
  "confined-files",
  "serde",

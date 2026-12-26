@@ -640,6 +640,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
     if (request.toolKind === 'edit') quietWrite(organizationDocumentSlug(request.filePath, rootPath), false);
     return organizationTurnScope(request, rootPath);
   }, [quietWrite, rootPath]);
+  const isOutsidePlace = useCallback((request: OrganizationTurnWrite) => rootPath !== null && organizationTurnScope(request, rootPath) !== null, [rootPath]);
 
   const unreadHolders = useMemo(() => holderUnread(overview?.problems ?? []), [overview]);
   const titleOf = useCallback((slug: string) => documents.get(slug)?.title || slug, [documents]);
@@ -1133,6 +1134,7 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
           sentSources={sentSources}
           onClose={closeDock}
           autoDecide={autoDecide}
+          isOutsidePlace={isOutsidePlace}
           onTurnStarted={handleTurnStarted}
           onOpeningRequestUnsent={giveBackRequest}
           onTurnWorkChange={observeWork}

@@ -7,6 +7,7 @@ import { FIVE, monitorWorld } from '../monitor-sessions-fixture';
 import { inAtlas, taskOf, workRowOf } from '../work-screen-fixture';
 import { installWorkStatusBridge } from '../work-status-bridge';
 import { askedOfApp, DEV, fakeProjectsFolder, found, MIXED, several, type FakeFolder } from './projects-folder-fixture';
+import { MAP_CHAT_DOOR } from '../map-chat-door';
 
 /** What would end, start or change something the person has running. */
 const TOUCHES = /^(terminal_(end|write|detach)|acp_(start|stop|send|cancel|kill)|started_work_(?!list|seen)|write_|create_|remove_)/;
@@ -47,7 +48,7 @@ test('an agent goes on with its answer while the window is closed, fails or find
   await fakeProjectsFolder(page, folder);
   await page.goto('/en/');
   await page.getByTestId('first-run-open').click();
-  await page.getByTestId('topology-vault-agent-toggle').click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   const chat = page.getByTestId('acp-chat-panel');
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');
   await chat.getByRole('textbox').fill('Which pages went stale?');

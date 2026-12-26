@@ -44,7 +44,10 @@ impl Asked {
             step: ask.step.clone(),
             helper: ask.helper.clone(),
             elsewhere: ask.elsewhere,
+            tool: ask.tool,
+            is_atlas: ask.is_atlas,
             what: ask.what,
+            offers: ask.offers,
         };
         let asked = Self {
             id,
@@ -103,11 +106,18 @@ impl Talk {
     ) -> Result<Order<Noted>, NotAnswered> {
         let mut shown = self.view().asks.iter();
         let shown = shown.find(|shown| shown.id.as_str() == ask);
-        if !shown.ok_or(NotAnswered::NotWaiting)?.what.fits(&leave) {
+        let shown = shown.ok_or(NotAnswered::NotWaiting)?;
+        if !shown.what.fits(&leave, shown.offers.len()) {
             return Err(NotAnswered::DoesNotFit);
         }
         let given = match &leave {
             Leave::Once => AnswerGiven::Allowed,
+            Leave::AsOffered { offer } => {
+                let offer = shown.offers.get(usize::from(*offer)).cloned();
+                AnswerGiven::AllowedAsOffered {
+                    offer: offer.ok_or(NotAnswered::DoesNotFit)?,
+                }
+            }
             Leave::Choice { picked } => AnswerGiven::Chose {
                 picked: picked.clone(),
             },

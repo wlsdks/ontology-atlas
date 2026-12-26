@@ -46,6 +46,57 @@ pub enum Wanted {
     },
 }
 
+/// What the agent itself offers beside a question: allowed so, it does not ask the same again.
+#[wire(output)]
+#[derive(Clone, PartialEq, Eq)]
+pub enum Offer {
+    /// What each of these rules names goes without a question, as the agent writes them.
+    Rules { rules: Vec<String>, lasts: Lasts },
+    /// It goes on in this mode, as it names it.
+    Mode { mode: String, lasts: Lasts },
+    /// It works in these folders too.
+    Folders { folders: Vec<String>, lasts: Lasts },
+}
+
+/// Where the agent keeps what it was allowed.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lasts {
+    ThisSession,
+    /// In the person's own settings for the folder.
+    ForThePersonHere,
+    /// In the settings that go with the folder to everybody.
+    ForEverybodyHere,
+    /// In the person's settings for every folder.
+    ForThePersonEverywhere,
+}
+
+impl Offer {
+    /// How long its texts are.
+    pub fn bytes(&self) -> usize {
+        match self {
+            Self::Rules { rules: texts, .. } | Self::Folders { folders: texts, .. } => {
+                texts.iter().map(|one| HELD_FOR_ONE + one.len()).sum()
+            }
+            Self::Mode { mode, .. } => mode.len(),
+        }
+    }
+}
+
+/// Why the program that was to be the agent never ran.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhyNotBegun {
+    NoProgram,
+    /// `claude` is a script or a function of the person's, which may not hand Atlas's settings on. The
+    /// terminal of Work runs it as it is.
+    Wrapped,
+    /// It ended before it said a word.
+    EndedAtOnce,
+    /// It was to go on with an earlier conversation, and ended before it said a word.
+    DidNotGoOn,
+}
+
 /// What a tool was given under one name.
 #[wire(output)]
 #[derive(Clone, PartialEq, Eq)]
@@ -84,15 +135,18 @@ impl Wanted {
         }
     }
 
-    /// Whether `leave` answers all that is asked, and nothing else.
-    pub fn fits(&self, leave: &Leave) -> bool {
+    /// Whether `leave` answers all that is asked, and nothing else, where `offers` were made beside it.
+    pub fn fits(&self, leave: &Leave, offers: usize) -> bool {
         match (self, leave) {
             (Self::Choice { questions }, Leave::Choice { picked }) => {
                 let mut each = questions.iter().zip(picked);
                 questions.len() == picked.len()
                     && each.all(|(question, picked)| question.takes(picked))
             }
-            (Self::Choice { .. }, Leave::Once) | (_, Leave::Choice { .. }) => false,
+            (Self::Choice { .. } | Self::Plan { .. }, Leave::AsOffered { .. })
+            | (Self::Choice { .. }, Leave::Once)
+            | (_, Leave::Choice { .. }) => false,
+            (_, Leave::AsOffered { offer }) => usize::from(*offer) < offers,
             (_, Leave::Once) => true,
         }
     }
@@ -166,7 +220,7 @@ mod tests {
         let asked = Wanted::Choice {
             questions: vec![question(false), question(true)],
         };
-        assert!(asked.fits(&choice(&[&["내 답"], &["S", "L"]])));
+        assert!(asked.fits(&choice(&[&["내 답"], &["S", "L"]]), 0));
         let not_fitting: [&[&[&str]]; 5] = [
             &[&["Red"]],
             &[&["Red", "Blue"], &["S"]],
@@ -175,11 +229,24 @@ mod tests {
             &[&["Red"], &["S"], &["S"]],
         ];
         for picked in not_fitting {
-            assert!(!asked.fits(&choice(picked)), "{picked:?}");
+            assert!(!asked.fits(&choice(picked), 0), "{picked:?}");
         }
-        assert!(!asked.fits(&Leave::Once));
+        assert!(!asked.fits(&Leave::Once, 1));
         let plan = Wanted::Plan { plan: "1.".into() };
-        assert!(plan.fits(&Leave::Once));
-        assert!(!plan.fits(&choice(&[&["Red"]])));
+        assert!(plan.fits(&Leave::Once, 0));
+        assert!(!plan.fits(&choice(&[&["Red"]]), 0));
+    }
+
+    #[test]
+    fn only_what_was_offered_beside_a_question_is_taken_with_its_leave() {
+        let write = Wanted::Write {
+            file: "a.md".into(),
+            text: String::new(),
+            others: Vec::new(),
+        };
+        let second = Leave::AsOffered { offer: 1 };
+        assert!(write.fits(&second, 2) && !write.fits(&second, 1));
+        let plan = Wanted::Plan { plan: "1.".into() };
+        assert!(!plan.fits(&second, 2), "a plan has a mode of its own");
     }
 }

@@ -5,6 +5,7 @@ import { Surface } from '@/shared/ui';
 
 import { AcpPermissionCard } from '../../AcpPermissionCard';
 import type { ChatT, SessionState } from '../chat-panel-props';
+import { ChoiceCard } from '../talk/ChoiceCard';
 import type { usePermissionReview } from './use-permission-review';
 
 type CardProps = ComponentProps<typeof AcpPermissionCard>;
@@ -54,6 +55,8 @@ export function PermissionSlot({
             {t('permission.resumeReview')}
           </Button>
         </div>
+      ) : pendingHeld?.request.onlyPerson === 'choice' ? (
+        <ChoiceCard key={String(pendingHeld.request.requestId)} t={t} pending={pendingForCard ?? pendingHeld} />
       ) : pendingHeld ? (
         <AcpPermissionCard
           key={`${pendingHeld.request.toolCallId ?? ''}:${String(pendingHeld.request.requestId)}:${pendingHeld.lostAnswers ?? 0}`}

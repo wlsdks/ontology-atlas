@@ -37,6 +37,9 @@ export function QueuedMark() {
   return <p data-testid="talk-queued" className="self-end text-label leading-label text-[color:var(--color-text-tertiary)]">{t('next')}</p>;
 }
 
+/** Nothing of it was typed, or what was typed went with the program. */
+const LEAVES_NO_TEXT: ReadonlySet<WhyNotEntered> = new Set(['gone', 'nothing-holds']);
+
 function Trouble({ onOpenTerminal, children }: { onOpenTerminal: () => void; children: ReactNode }) {
   return (
     <div role="status" data-testid="talk-under-way-trouble" className="flex max-w-[85%] items-center gap-2 self-end text-body leading-body text-[color:var(--color-text-secondary)]">
@@ -46,18 +49,31 @@ function Trouble({ onOpenTerminal, children }: { onOpenTerminal: () => void; chi
   );
 }
 
+const NONE: readonly never[] = [];
+
 /** What was written here and not said back yet, at the end of the conversation. */
-export function MessagesUnderWay({ box, view }: { box: TalkBoxHandle; view: Pick<TalkView, 'sending' | 'stands'> }) {
+export function MessagesUnderWay({ box, view, rowOf = null, waiting = NONE }: {
+  box: Pick<TalkBoxHandle, 'state' | 'openTerminal'>;
+  view: Pick<TalkView, 'sending' | 'stands'>;
+  /** The message whose row the conversation draws already; only what went wrong with it is said here. */
+  rowOf?: string | null;
+  /** What the agent has and takes up once its turn is over, first first, where the conversation has no row for it. */
+  waiting?: readonly { id: string; text: string }[];
+}) {
   const t = useTranslations('talkBox');
   const isQueued = isTurnOpen(view);
-  return underWayOf(box.state, view.sending).map(({ id, text, is }) => (
+  const going = underWayOf(box.state, view.sending).filter(({ id, is }) => id !== rowOf || is.kind !== 'going');
+  const shown: UnderWay[] = [...waiting.filter(({ id }) => going.every((one) => one.id !== id)).map((one) => ({ ...one, is: { kind: 'going' as const } })), ...going];
+  return shown.map(({ id, text, is }) => (
     <div key={id} data-testid="talk-under-way" data-is={is.kind} className="flex flex-col gap-3">
-      <ChatUserBubble className={cn(is.kind !== 'not-told' && 'opacity-60')}>
-        <span className="line-clamp-12 wrap-anywhere">{spelledOutInProse(text)}</span>
-      </ChatUserBubble>
+      {id === rowOf ? null : (
+        <ChatUserBubble className={cn(is.kind !== 'not-told' && 'opacity-60')}>
+          <span className="line-clamp-12 wrap-anywhere">{spelledOutInProse(text)}</span>
+        </ChatUserBubble>
+      )}
       {is.kind === 'going' && isQueued ? <QueuedMark /> : null}
       {is.kind === 'not-told' ? <Trouble onOpenTerminal={box.openTerminal}>{t('notConfirmed')}</Trouble> : null}
-      {is.kind === 'not-entered' ? <Trouble onOpenTerminal={box.openTerminal}>{t(`why.${is.why}`)}{is.why === 'gone' ? null : ` ${t('mayStand')}`}</Trouble> : null}
+      {is.kind === 'not-entered' ? <Trouble onOpenTerminal={box.openTerminal}>{t(`why.${is.why}`)}{LEAVES_NO_TEXT.has(is.why) ? null : ` ${t('mayStand')}`}</Trouble> : null}
     </div>
   ));
 }

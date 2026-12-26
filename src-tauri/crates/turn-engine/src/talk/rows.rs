@@ -30,6 +30,25 @@ impl Rows {
         }
     }
 
+    /// The same lines for an agent that is started anew, with nothing of what stood open with the one before.
+    pub(super) fn going_on(&self) -> Self {
+        let before = &self.view;
+        let view = TalkView {
+            lines: before.lines.clone(),
+            let_go: before.let_go,
+            has_unheard_past: before.has_unheard_past,
+            turns: before.turns.clone(),
+            ..TalkView::new()
+        };
+        Self {
+            view,
+            said: self.said.clone(),
+            bytes: self.bytes,
+            let_go_until: self.let_go_until,
+            changes: Vec::new(),
+        }
+    }
+
     pub(super) const fn view(&self) -> &TalkView {
         &self.view
     }
@@ -50,6 +69,17 @@ impl Rows {
                 let before = self.find(&line.id).and_then(|place| self.line(place));
                 self.bytes -= before.map_or(0, TalkLine::bytes);
                 self.bytes += line.bytes();
+            }
+            TalkChange::StepJudged { id, .. } => {
+                let of = |view: &TalkView| {
+                    let line = view.lines.iter().rfind(|line| line.id == *id);
+                    line.map_or(0, TalkLine::bytes)
+                };
+                let before = of(&self.view);
+                self.view.take(change.clone());
+                self.bytes = self.bytes - before + of(&self.view);
+                self.changes.push(change);
+                return;
             }
             // Nothing else changes how long a line is.
             _ => {}

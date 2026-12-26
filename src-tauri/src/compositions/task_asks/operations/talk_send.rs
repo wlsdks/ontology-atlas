@@ -1,13 +1,13 @@
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
-use agent_talk::WhyNotEntered;
+use agent_talk::{TurnLimit, WhyNotEntered};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
 use started_work::{LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
 use uuid::Uuid;
 
-use super::task_asks::AskingTask;
 use crate::compositions::task_asks::reads::Reads;
+use crate::compositions::task_asks::talks::Whose;
 
 const LONGEST_ID: usize = 64;
 
@@ -21,17 +21,21 @@ pub(crate) struct TalkSendInput {
     id: Text<LONGEST_ID>,
     /// Past the limit it is refused by name, so one that is far longer still comes this far.
     text: Text<{ 50 * LONGEST_MESSAGE }>,
+    /// What this message lets the agent do. The strictest holds of this, of the whole conversation's, and of
+    /// each message that is still under way.
+    limit: TurnLimit,
 }
 
 pub(crate) struct TalkSendTarget {
     terminal: String,
     message: OwnMessage,
+    limit: TurnLimit,
 }
 
 /// The conversation that goes on in the terminal.
 #[derive(PartialEq)]
 pub(crate) struct TalkSeen {
-    pub(super) task: AskingTask,
+    pub(super) whose: Whose,
 }
 
 /// What became of the message in the terminal. The conversation goes on telling it.
@@ -155,7 +159,9 @@ impl Performs<TalkSend> for Reads {
             let target = TalkSendTarget {
                 terminal: input.terminal.as_str().to_owned(),
                 message: OwnMessage::new(id, input.text.as_str())
-                    .map_err(TalkSendFailure::of_no_message)?,
+                    .map_err(TalkSendFailure::of_no_message)?
+                    .held_to(input.limit),
+                limit: input.limit,
             };
             let seen = Performs::<TalkSend>::look(self, &target)?;
             Ok((target, seen))
@@ -167,21 +173,34 @@ impl Performs<TalkSend> for Reads {
     }
 
     fn look(&self, target: &TalkSendTarget) -> Result<TalkSeen, TalkSendFailure> {
-        let task = self.talks.task_of(&target.terminal);
-        let task = task.map(AskingTask::of).ok_or(TalkSendFailure::NoTalk)?;
-        Ok(TalkSeen { task })
+        let whose = self.talks.whose(&target.terminal);
+        let whose = whose.ok_or(TalkSendFailure::NoTalk)?;
+        Ok(TalkSeen { whose })
     }
 
     /// Never a word of the message, nor how long it is.
-    fn recorded(_: &TalkSendTarget, seen: &TalkSeen) -> Record {
-        Record::default().name("task", seen.task.as_str())
+    fn recorded(target: &TalkSendTarget, seen: &TalkSeen) -> Record {
+        let record = seen.whose.recorded();
+        match target.limit {
+            TurnLimit::Follows => record,
+            limit => record.name("limit", limit.word()),
+        }
     }
 
     fn perform(
         &self,
         cleared: Cleared<'_, TalkSendTarget, TalkSeen>,
     ) -> Became<TalkSent, TalkSendFailure> {
-        let TalkSendTarget { terminal, message } = cleared.target();
+        let TalkSendTarget {
+            terminal,
+            message,
+            limit,
+        } = cleared.target();
+        // An agent that is being ended for having nothing to do takes no message.
+        let Some(_sending) = self.talks.begins_to_send(terminal) else {
+            return Became::NotDone(TalkSendFailure::Gone);
+        };
+        self.talks.takes_message(terminal, *limit);
         match self.work.send(terminal, message) {
             Ok(Sent::Entered) => Became::Done(TalkSent::Entered),
             Ok(Sent::TypedOnly) => Became::Done(TalkSent::TypedOnly),
@@ -211,6 +230,7 @@ impl Performs<TalkSend> for Reads {
             WhyNotEntered::LineNotFound => "line-not-found",
             WhyNotEntered::NotThere => "not-there",
             WhyNotEntered::Gone => "agent-gone",
+            WhyNotEntered::NothingHolds => "nothing-holds",
         };
         Record::default().name("why", why)
     }

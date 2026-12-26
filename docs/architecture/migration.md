@@ -126,8 +126,8 @@ a slice moves it here.
 | State | Slices | Rules still owed |
 |---|---|---|
 | built | S01, S02, S03, S04, S05 (S05a, S05b, S05c, S05d, S05e), S06, S09, S10, S11, S12, S14, S15, S19, S25, S26, S27, S28 (S28a, S28b, S28c, S28d, S28e, S28f, S28g), S29, S30, S31, S33, S34, S35, S36, S37, S38, S39, S40, S41 | |
-| built in part | S49 (S49a built, S49b built, its walk in the built app open) | |
-| not started | S50, S52, S18 | |
+| built in part | S49 (S49a built, S49b built, its walk in the built app open), S50 (the panels built, Work open) | |
+| not started | S52, S18 | |
 | held | S17a, S20, S21, S22, S23 | S17a: R-SIZE-4, R-DOC-2, R-VAL-1, R-ERR-12, R-ERR-13, R-LIFE-2, R-PAGE-17, I14, T7, T9, T10 |
 | refused | S07, S08 | |
 | dropped | S13, S16, S17, S24, S32, S42, S43, S44, S45, S46, S47, S48, S51 | |
@@ -588,7 +588,7 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 
 | | **S50. A task's conversation comes back** |
 |---|---|
-| Does | on Continue the runner reads the program's own conversation file and says `Before`, which replaces what was heard; pictures |
+| Does | the program's own conversation file is read when the person opens a conversation, into a talk that no agent runs, and the next message goes on with it. **Built for the panels** (`terminal-host/src/talk/earlier.rs`, `kept_talks.rs`, `found_again.rs`); owed: Continue in Work, and pictures |
 | Needs | S49 |
 | Fails today | a continued task begins with no earlier talk |
 | Walk | end a task and continue it; a file cut short, one in a form that is not known |
@@ -641,6 +641,8 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 |---|---|
 | Does | the panel beside the map opens the person's Claude Code in a terminal of Atlas, with Atlas's tool server, and draws the fold. A write to the map is reviewed, asked and undone as today. Then Claude's adapter for the protocol leaves |
 | Needs | S50, S43, S46; slice 4 of the spec, which has its own spec first |
+| Built | the opening below the page (record `a72fb227`): `talk_open` for a vault, a fix and a turn without tools, going on after an end, and the end of an idle agent. What the agent may do: the person's own permissions, limits by message in Rust, undo begun in Rust (the spec, "What an agent of a panel may do") |
+| Owed | the page still sends a connector's command, as it does to the protocol's client. Rust reads `connectors.json` since S30, so the page can name the connector alone; then no command comes from a page |
 | Fails today | the chat runs on an adapter built on Anthropic's Agent SDK (record `3ba5f983`) |
 | Walk | the list of S16, with the stand-in |
 | Rollback | the adapter stays until the walk has passed |
@@ -651,11 +653,11 @@ No read becomes a query in S05: a query needs someone known to be looking (S06),
 | | **S18. The page client is deleted** |
 |---|---|
 | Does | removes S16's switch, the page's protocol client and its permission rules; the hook shrinks to "open the stream, send acts" |
-| Owns | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop`, `acp_fix_agent_start` and `agent_request_verdict` |
+| Owns | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop` and `acp_fix_agent_start`, and the half of `agent_request_verdict` that is asked by session |
 | Needs | S42 to S52, and two releases with S16's switch on by default and no fallback used, counted from the one that carries S47 |
 | Fails today | ratchet R6 reads 0; no page file names the protocol's method names |
 | Rollback | revert, within the release |
-| Deletes | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop`, `acp_fix_agent_start` and `agent_request_verdict` |
+| Deletes | in `src/features/acp-session/model/`: `acp-client.ts`, `use-acp-session.ts`, `session-updates/`, `connection/open-session.ts` and what S48 left in `permissions/` and `turns/`; the page's copies of the rules of S43 to S47, with `autoDecide`; the commands `acp_start`, `acp_send`, `acp_stop` and `acp_fix_agent_start`, and the half of `agent_request_verdict` that is asked by session |
 | On Linux, Windows | the same on all three |
 | Size | M |
 
@@ -939,6 +941,8 @@ pass the door (S10).
 
 ## Revisions
 
+- 2026-12-26: S50 is built for the panels. The runner was to say the earlier talk as it starts; but opening a
+  conversation starts nothing, so it is read before there is a runner. Work's Continue still begins without it.
 - 2026-12-26: the Rust half of S49b is built: `talk_send` and `talk_stop`, named by their terminal, the state of a message
   in the conversation, and how every agent stands in the stream of all questions. Enter is pressed only where the whole
   message is seen in the input line; `vt100` (MIT) draws the held output into a screen for that, while a message is on its

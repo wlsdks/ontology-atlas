@@ -6,6 +6,7 @@ import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime, storefrontFiles } from '
 import { seedFirstRunSeen } from '../first-run-seed';
 import { installLibraryWorkHarness } from '../library-work-harness';
 import { DEV, fakeProjectsFolder, MIXED, several, smallMap, type FakeFolder, type Presses } from './projects-folder-fixture';
+import { MAP_CHAT_DOOR } from '../map-chat-door';
 
 // The screen is in a build made with the switch alone, until tasks can be started in each project.
 const cells = (page: Page) => page.getByTestId('all-projects-project');
@@ -102,7 +103,7 @@ async function agentAtWork(page: Page) {
   const presses = await fakeProjectsFolder(page, folder);
   await page.goto('/en/');
   await page.getByTestId('first-run-open').click();
-  await page.getByTestId('topology-vault-agent-toggle').click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   const chat = page.getByTestId('acp-chat-panel');
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');
   await chat.getByRole('textbox').fill('Which pages went stale?');

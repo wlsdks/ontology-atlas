@@ -4,7 +4,9 @@
 mod desk;
 mod drawn_line;
 mod drawn_screen;
+mod earlier;
 mod hook;
+mod offers;
 mod report;
 mod request;
 mod runner;
@@ -14,3 +16,5 @@ mod steps;
 pub(crate) use desk::STANDS_FOR;
 pub(crate) use desk::{Hand, HookDesk, HookDoor, OfWhat};
 pub(crate) use drawn_line::Look;
+pub use earlier::{EarlierTalk, FileState};
+pub(crate) use steps::Offers;

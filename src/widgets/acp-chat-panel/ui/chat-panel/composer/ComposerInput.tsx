@@ -2,6 +2,7 @@ import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from 'react';
 
 import type { AcpSlashCommand } from '@/features/acp-session';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import type { StrayKey } from '@/shared/lib/keyboard/stray-key';
 import { ComposerText } from '@/shared/ui/agent-dock/chat-composer';
 
 import type { ChatT } from '../chat-panel-props';
@@ -25,6 +26,8 @@ interface ComposerInputProps {
     choose: (name: string) => void;
   };
   submit: () => void;
+  /** Knows an Enter or Escape that was meant for the card that stood before. */
+  strayKey: StrayKey;
 }
 
 export function ComposerInput({
@@ -39,8 +42,13 @@ export function ComposerInput({
   canType,
   slash,
   submit,
+  strayKey,
 }: ComposerInputProps) {
   const takesKey = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    if (strayKey.takes(e)) {
+      e.preventDefault();
+      return true;
+    }
     if (!slash.open) return false;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       const step = e.key === 'ArrowDown' ? 1 : -1;

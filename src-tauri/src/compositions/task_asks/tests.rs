@@ -7,6 +7,8 @@
     reason = "a test fails by panicking"
 )]
 
+pub(crate) mod panel;
+
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -27,12 +29,12 @@ use uuid::Uuid;
 
 use super::operations::{TalkSend, TalkStop, TaskAsk, TaskAskAnswer};
 use super::reads::Reads;
-use super::talks::InTask;
+use super::talks::{OfTalk, Whose};
 use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 
-const SETTINGS: Settings = Settings {
+pub(super) const SETTINGS: Settings = Settings {
     is_granted: |_| true,
     environment: crate::environment_before_hardening,
     base_line: |_| {
@@ -127,7 +129,10 @@ impl Desk {
     pub(crate) fn with_a_line() -> Self {
         let desk = Self::running(CLAUDE_WITH_A_LINE, &[]);
         desk.agent_did("starts");
-        let terminal = InTask::new(Uuid::parse_str(TASK).unwrap(), &desk.terminal());
+        let terminal = OfTalk::new(
+            Whose::Task(Uuid::parse_str(TASK).unwrap()),
+            &desk.terminal(),
+        );
         let hears = || {
             desk.reads
                 .talks
@@ -189,7 +194,7 @@ impl Desk {
         let sign_ins = SignIns::for_account("tester", &home, shell);
         let work = StartedWork::new(SETTINGS, host.clone(), Accounts::default(), sign_ins);
         work.keep_in(&kept);
-        let reads = Reads::of(work);
+        let reads = Reads::of(work, panel::nothing_of_the_app());
         reads.work.list().unwrap();
         let size = Size { cols: 80, rows: 24 };
         let id = Uuid::parse_str(TASK).unwrap();
@@ -272,7 +277,7 @@ impl Desk {
 }
 
 /// Asks the act `name`, and says what it answered or the code of its refusal.
-fn asked_of(acts: &Catalogue, name: &str, asked: &Value) -> Result<Value, &'static str> {
+pub(crate) fn asked_of(acts: &Catalogue, name: &str, asked: &Value) -> Result<Value, &'static str> {
     let pool = tokio::runtime::Builder::new_multi_thread()
         .enable_time()
         .build()
@@ -374,7 +379,7 @@ pub(crate) fn talk_send_scene(door: Door) -> Scene {
     let desk = Desk::with_a_line();
     let flips = desk.root.join("home/entered");
     let input = json!({
-        "terminal": desk.terminal(), "id": Uuid::new_v4().to_string(), "text": "one",
+        "terminal": desk.terminal(), "id": Uuid::new_v4().to_string(), "text": "one", "limit": "follows",
     });
     let mut catalogue = CatalogueBuilder::with_door(door);
     catalogue.act::<TalkSend>(UntilItArrived(desk.reads.clone(), flips.clone()));
@@ -392,7 +397,7 @@ pub(crate) fn talk_stop_scene(door: Door) -> Scene {
     let message = OwnMessage::new(Uuid::new_v4(), "WORKS").unwrap();
     let terminal = desk.terminal();
     desk.reads.work.send(&terminal, &message).unwrap();
-    let of = InTask::new(Uuid::parse_str(TASK).unwrap(), &terminal);
+    let of = OfTalk::new(Whose::Task(Uuid::parse_str(TASK).unwrap()), &terminal);
     let stands = || desk.reads.talks.of(&of, |talk| Some(talk.view().stands));
     until("work", || stands() == Some(TalkStanding::Works));
     let flips = desk.root.join("home/escaped");

@@ -1,3 +1,5 @@
+mod begins_ruled;
+
 use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -5,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use agent_talk::Order;
+use agent_talk::{Order, TurnLimit};
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::{KernelProcesses, Unlisted};
 use uuid::Uuid;
@@ -20,8 +22,10 @@ use crate::environment::environment;
 use crate::flow::Life;
 use crate::hand_over::{HandedOver, clear_left};
 use crate::pseudo_terminal::{AtlasSide, Start, start};
+use crate::ruled_line::ruled_line;
+use crate::ruled_run::RuledRun;
 use crate::sending::{NotTyped, OwnMessage, Sent};
-use crate::talk::{Hand, HookDesk, HookDoor, Look, OfWhat};
+use crate::talk::{Hand, HookDesk, HookDoor, Look, OfWhat, Offers};
 use crate::work_folder::WorkFolder;
 use crate::{
     Agent, Arrived, Kind, Listed, MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State,
@@ -75,6 +79,10 @@ struct Terminal {
 impl Terminal {
     /// Its program ended: the last figures are told, and what it was handed is removed.
     fn finish(&self) {
+        // Both may have come at once.
+        if self.has_ended_agent() {
+            self.agent_left();
+        }
         if let Some(handed_over) = &self.handed_over {
             handed_over.finish();
         }
@@ -92,10 +100,23 @@ impl Terminal {
         }
     }
 
+    fn send(self: &Arc<Self>, hooks: &HookDoor, message: &OwnMessage) -> Result<Sent, NotTyped> {
+        let later = Arc::downgrade(self);
+        let is_clear = move || {
+            let terminal = later.upgrade();
+            terminal.is_some_and(|one| one.hand().drawn().look() == Look::EmptyLine)
+        };
+        hooks.send(message, &self.hand(), Box::new(is_clear))
+    }
+
     /// A Claude Code that was killed reports no end, and leaves its hook waiting.
     fn agent_left(&self) {
         if let Some(hooks) = self.hooks() {
-            hooks.agent_left();
+            let status = match self.carried.flow().agent() {
+                Some(Agent::Left(status)) => Some(status),
+                _ => None,
+            };
+            hooks.agent_left(status);
         }
     }
 
@@ -132,6 +153,9 @@ impl Terminal {
         runs_beside_the_shell(&KernelProcesses, &side, self.root, before)
     }
 }
+
+/// A variable of the environment by which the line finds what it is handed.
+type OfTheLine = (&'static str, OsString);
 
 impl Terminals {
     fn held(&self) -> MutexGuard<'_, Held> {
@@ -196,32 +220,19 @@ impl Terminals {
         Ok(id)
     }
 
-    fn started(&self, account: &Account, opening: Opening) -> Result<Arc<Terminal>, Refusal> {
+    fn started(&self, account: &Account, mut opening: Opening) -> Result<Arc<Terminal>, Refusal> {
         if !opening.folder.is_dir() {
             return Err(Refusal::NoFolder);
         }
         let mut environment = environment(account, &opening.folder, of_atlas);
         let marks = AgentMarks::new();
         let id = Uuid::new_v4().to_string();
-        // Without it nothing is known of the plan and the conversation is on the terminal alone.
-        let handed_over = match opening.program {
-            Program::Shell => None,
-            Program::Claude(ref start) => HandedOver::new(
-                opening.status_line.as_ref(),
-                opening.talk.map(|talk| {
-                    let of = OfWhat {
-                        terminal: id.clone(),
-                        work: WorkFolder::of(&opening.folder),
-                        first_message: start.message().map(str::to_owned),
-                    };
-                    |folder: &Path| self.hook_desk()?.open(folder, of, talk)
-                }),
-                opening.account.as_deref(),
-                &account.home,
-            )
-            .ok(),
-        };
+        let handed_over = self.hands_over(account, &id, &mut opening)?;
         let (handed_over, of_the_line) = handed_over.unzip();
+        let begins = match &opening.program {
+            Program::Ruled(run) => Some(first_message(run)?),
+            _ => None,
+        };
         let (kind, shell, line) = match opening.program {
             Program::Shell => (Kind::Shell, account.shell.clone(), None),
             Program::Claude(start) => {
@@ -232,6 +243,12 @@ impl Terminals {
                     handed_over.is_some(),
                     &marks,
                 )?;
+                environment.extend(told.variable);
+                environment.extend(of_the_line);
+                (Kind::Claude, told.shell, Some(told.line))
+            }
+            Program::Ruled(run) => {
+                let told = ruled_line(&account.shell, &run, &marks)?;
                 environment.extend(told.variable);
                 environment.extend(of_the_line);
                 (Kind::Claude, told.shell, Some(told.line))
@@ -279,7 +296,56 @@ impl Terminals {
                 carry(&carrying.carried, &listener, side, started.program, &after);
             })
             .map_err(Refusal::NotStarted)?;
+        if let Some(first) = begins
+            && let Err(error) = begins_ruled::watch(&terminal, first)
+        {
+            end_these(&[terminal]);
+            return Err(Refusal::NotStarted(error));
+        }
         Ok(terminal)
+    }
+
+    /// The files the agent of `opening` starts with, and what its line is told of them.
+    fn hands_over(
+        &self,
+        account: &Account,
+        id: &str,
+        opening: &mut Opening,
+    ) -> Result<Option<(HandedOver, OfTheLine)>, Refusal> {
+        // Without it nothing is known of the plan and the conversation is on the terminal alone.
+        Ok(match opening.program {
+            Program::Shell => None,
+            Program::Claude(ref start) => HandedOver::new(
+                opening.status_line.as_ref(),
+                opening.talk.take().map(|talk| {
+                    let of = OfWhat {
+                        terminal: id.to_owned(),
+                        work: WorkFolder::of(&opening.folder),
+                        atlas_server: None,
+                        first_message: start.message().map(str::to_owned),
+                        begins: None,
+                        offers: Offers::AreLeftOut,
+                        limit_of_talk: TurnLimit::Follows,
+                        judge: None,
+                    };
+                    |folder: &Path| self.hook_desk()?.open(folder, of, talk)
+                }),
+                opening.account.as_deref(),
+                &account.home,
+            )
+            .ok(),
+            // Its rules stand in what it is handed, so without that it does not start.
+            Program::Ruled(ref run) => {
+                let of = OfWhat::ruled(id, &opening.folder, run);
+                let hear = |folder: &Path| {
+                    let talk = opening.talk.take().ok_or(std::io::ErrorKind::NotFound)?;
+                    self.hook_desk()?.open(folder, of, talk)
+                };
+                let line = opening.status_line.as_ref();
+                let made = HandedOver::ruled(run, line, hear, &account.home);
+                Some(made.map_err(Refusal::NotStarted)?)
+            }
+        })
     }
 
     /// Sends the terminal to `page`: what is held of it, then what it draws, then its end. A second
@@ -323,12 +389,13 @@ impl Terminals {
     pub fn send(&self, id: &str, message: &OwnMessage) -> Result<Sent, NotTyped> {
         let terminal = self.find(id).map_err(|_| NotTyped::Gone)?;
         let hooks = terminal.hooks().ok_or(NotTyped::NotHeard)?;
-        let later = Arc::downgrade(&terminal);
-        let is_clear = move || {
-            let terminal = later.upgrade();
-            terminal.is_some_and(|one| one.hand().drawn().look() == Look::EmptyLine)
-        };
-        hooks.send(message, &terminal.hand(), Box::new(is_clear))
+        terminal.send(hooks, message)
+    }
+
+    /// Holds the terminal's Claude Code to `limit`, for all it does from here on. Says whether it does.
+    pub fn hold(&self, id: &str, limit: TurnLimit) -> bool {
+        let terminal = self.find(id).ok();
+        terminal.is_some_and(|one| one.hooks().is_some_and(|hooks| hooks.hold(limit)))
     }
 
     /// Has the terminal's Claude Code stop its turn, by one Escape.
@@ -361,6 +428,39 @@ impl Terminals {
     /// not list them, so none was signalled and some may run.
     pub fn end(&self, id: &str) -> Result<Option<usize>, Refusal> {
         Ok(end_these(&[self.find(id)?]))
+    }
+
+    /// Ends the terminal of a Claude Code that waits for a message, unless the person is at it: words of theirs
+    /// stand in its input line, or something is open there that an end would close. `ended` is told whether it
+    /// did, later and on a thread of its own, so whoever hears every terminal can ask for it.
+    pub fn end_unless_in_use(&self, id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+        let Ok(terminal) = self.find(id) else {
+            return ended(true);
+        };
+        let ended = Arc::new(Mutex::new(Some(ended)));
+        let tell = {
+            let ended = Arc::clone(&ended);
+            move |has_ended| {
+                let ended = ended.lock().unwrap_or_else(PoisonError::into_inner).take();
+                if let Some(ended) = ended {
+                    ended(has_ended);
+                }
+            }
+        };
+        let began = thread::Builder::new().name("idle terminal".into()).spawn({
+            let tell = tell.clone();
+            move || {
+                let is_in_use = !terminal.has_ended()
+                    && matches!(terminal.hand().drawn().look(), Look::Words(_) | Look::Menu);
+                if !is_in_use {
+                    end_these(&[terminal]);
+                }
+                tell(!is_in_use);
+            }
+        });
+        if began.is_err() {
+            tell(false);
+        }
     }
 
     /// Whether a program runs in a plain terminal beside the person's shell: in front, behind or
@@ -482,6 +582,16 @@ impl Terminals {
         }
         still_run
     }
+}
+
+/// The first message of a run where that is typed once its hooks are heard.
+fn first_message(run: &RuledRun) -> Result<Option<OwnMessage>, Refusal> {
+    if !run.waits_to_be_heard() {
+        return Ok(None);
+    }
+    let message = OwnMessage::new(run.message_id, &run.message);
+    let message = message.map_err(|_| Refusal::MessageNotCarried)?;
+    Ok(Some(message.held_to(run.limit)))
 }
 
 impl Held {

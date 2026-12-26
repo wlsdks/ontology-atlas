@@ -10,6 +10,7 @@ import { navigateInApp } from "../../navigate-in-app";
 import { waitForMapStill } from "../../settle";
 import { openMapOnApp, READY_AGENT } from "../open-map-on-app";
 import { storefrontSampleFiles } from "../storefront-sample-files";
+import { MAP_CHAT_DOOR, openMapWidth } from "../../map-chat-door";
 
 /**
  * A person opens a path, a set, the workarounds lens or the chat beside the map and comes back: the
@@ -195,16 +196,15 @@ test("the map fills the room beside the chat in a small window, and all of it on
   test.setTimeout(120_000);
   await openMap(page, [1040, 720], "collapsed");
   const whole = await camera(page);
-  await page.getByTestId("topology-vault-agent-toggle").click();
+  await page.getByTestId(MAP_CHAT_DOOR).click();
   await expect(page.getByTestId("analysis-workbench")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect().width)).toBeLessThan(700);
+  await expect.poll(() => openMapWidth(page)).toBeLessThan(700);
   await waitForMapStill(page);
-  const drawnShare = () => page.evaluate(() => {
+  const drawnShare = async () => page.evaluate((width) => {
     const map = window.__atlasMap!;
-    const canvas = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
     const across = map.nodes().filter((node) => !node.hidden && node.alpha !== 0).map((node) => node.x);
-    return (Math.max(...across) - Math.min(...across)) / canvas.width;
-  });
+    return (Math.max(...across) - Math.min(...across)) / width;
+  }, await openMapWidth(page));
   expect(await drawnShare()).toBeGreaterThan(0.62);
   await page.getByTestId("analysis-workbench-close").click();
   await expect(page.getByTestId("analysis-workbench")).toHaveCount(0);

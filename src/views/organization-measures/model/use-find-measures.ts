@@ -194,6 +194,7 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
     if (slug) markSelfWrite(slug);
     return organizationTurnScope(request, rootPath);
   }, [markSelfWrite, rootPath]);
+  const isOutsidePlace = useCallback((request: OrganizationTurnWrite) => rootPath !== null && organizationTurnScope(request, rootPath) !== null, [rootPath]);
 
   return {
     agent,
@@ -209,6 +210,7 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
       sentSources,
       onClose: closeDock,
       autoDecide,
+      isOutsidePlace,
       onTurnStarted: handleTurnStarted,
       onOpeningRequestUnsent: giveBackRequest,
       onTurnWorkChange: observeWork,

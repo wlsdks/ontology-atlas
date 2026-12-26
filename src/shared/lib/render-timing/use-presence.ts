@@ -64,7 +64,8 @@ export function usePanelPresence(
    * Closed mounted frames are exiting immediately, before passive effects; an open frame must not
    * inherit exit lockout on an immediate reopen. The timer owns mounting only.
    */
-  return { mounted, exiting: mounted && !open };
+  // An opening surface is there in the same commit, so whoever moves it finds it.
+  return { mounted: mounted || open, exiting: mounted && !open };
 }
 
 /**

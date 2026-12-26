@@ -38,5 +38,5 @@ export function turnRequestOf(request: RequestFacts, vaultRoot: string | null): 
   const action = ownValue(ACTION_BY_KIND, request.toolKind?.trim().toLowerCase() ?? '') ?? 'unknown';
   if (action === 'unknown' || action === 'execute') return { action, target: title };
   const file = request.filePath ?? (action === 'edit' ? onlyDrawnFile(request.statedChanges) : null);
-  return { action, target: file ? folderRelative(file, vaultRoot) : title };
+  return { action, target: file ? folderRelative(file, vaultRoot) : title, namesFile: Boolean(file) };
 }

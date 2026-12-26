@@ -2,10 +2,10 @@ import { expect, it } from 'vitest';
 
 import type { AgentStanding, OpenAsk, TalkStanding, TaskAsk } from '@/shared/contract/task-asks';
 
-import { momentAt, START, talkOf, turnOf } from './talk.fixture';
+import { momentAt, START, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { rowStandingApart, rowStandingOf } from './row-standing';
 
-const ask: OpenAsk = { id: 'a', askedAt: momentAt(3), answerable: 'here', step: null, helper: null, elsewhere: null, what: { kind: 'tool', name: 'x', fields: [] } };
+const ask: OpenAsk = { id: 'a', askedAt: momentAt(3), answerable: 'here', step: null, helper: null, elsewhere: null, tool: 'Bash', isAtlas: false, what: { kind: 'tool', name: 'x', fields: [] }, offers: [] };
 const turns = [turnOf('one', { endedAt: momentAt(1) }), turnOf('two', { endedAt: momentAt(5) })];
 
 it.each<[TalkStanding, ReturnType<typeof rowStandingOf>]>([

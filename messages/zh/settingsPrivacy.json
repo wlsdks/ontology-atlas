@@ -66,8 +66,10 @@
     "unlistedUntold": "Atlas 无法确定是否还能读取未在列表中显示的文件夹",
     "undoLeft": "部分智能体撤销记录尚未删除",
     "captionDesktop": "保存在此应用中。清除列表不会影响文件夹本身，但重启 Atlas 后，在您重新选择之前无法读取它们（~/Ontology Atlas 中的文件夹除外）。智能体撤销记录也会被删除，包括已不在列表中的文件夹的记录。",
+    "captionChats": "对于面板中的每段对话，Atlas 只保留开头的简短内容以及它对应 Claude Code 中的哪段对话；对话内容保存在 Claude Code 中。清除文件夹列表时，这份对话列表也会一起删除。",
     "forgetAll": "全部清除",
-    "forgetAllArmed": "再按一次以全部清除，并删除权限和智能体撤销记录"
+    "forgetAllArmed": "再按一次以全部清除，并删除权限和智能体撤销记录",
+    "forgetAllArmedWithChats": "再按一次以全部清除，并删除权限、智能体撤销记录和过往对话列表"
   },
   "storedHere": {
     "title": "保存在这台电脑上的内容",

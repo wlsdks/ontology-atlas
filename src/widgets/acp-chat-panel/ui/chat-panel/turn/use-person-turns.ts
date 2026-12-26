@@ -34,7 +34,7 @@ export function usePersonTurns({
   // Done for now holds until the person's next typed turn.
   const [nextStepsDismissed, setNextStepsDismissed] = useState(false);
   const [cancelledWaitTurnId, setCancelledWaitTurnId] = useState<string | null>(null);
-  const sendAsPerson = useCallback((text: string, take?: () => boolean, giveBack?: () => void) => {
+  const sendAsPerson = useCallback((text: string, take?: () => boolean, giveBack?: (to?: 'box') => void) => {
     setPersonSendFrom({ after: latestUserEventId });
     setPresentationOpen(false);
     onPresentationVisibilityChange?.(false);

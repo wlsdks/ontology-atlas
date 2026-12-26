@@ -8,6 +8,8 @@ use crate::{AskedQuestion, ItemKey};
 pub struct Step {
     /// As the agent names it.
     pub tool: String,
+    /// Whether the tool is of the server that Atlas gave this very run, whose name no file can foresee.
+    pub is_atlas: bool,
     pub does: Does,
     /// From the conversation's folder where they are in there, else the whole path.
     pub files: Vec<String>,

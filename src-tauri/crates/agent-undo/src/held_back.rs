@@ -3,13 +3,15 @@
 use std::fs;
 use std::path::Path;
 
+use atlas_contract::PageType;
 use serde::Serialize;
 
-use crate::conversation_record::{ConversationRecord, GroupFile, WriteGroup};
+use crate::conversation_record::{ConversationRecord, GroupFile, Place, WriteGroup};
 use crate::undo_error::UndoError;
 use crate::vault_scan::{VaultScan, current_hash};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, PageType)]
+#[ts(crate = "::atlas_contract::for_the_macro::ts_rs")]
 #[serde(rename_all = "camelCase")]
 pub enum HeldBack {
     /// The file no longer holds what the turn left: someone changed it since.
@@ -22,17 +24,17 @@ pub enum HeldBack {
     LetterCase,
 }
 
-/// Why `file` of the group at `index` keeps it from being put back, `None` when it does not: the file
+/// Why `file` of the change at `place` keeps it from being put back, `None` when it does not: the file
 /// holds what the turn left, or what an unfinished undo already put back. One that keeps changing
 /// while it is read is someone's edit in progress.
 pub(crate) fn held_back(
     root: &Path,
     scan: Option<&VaultScan>,
     record: &ConversationRecord,
-    index: usize,
+    place: Place,
     file: &GroupFile,
 ) -> Result<Option<HeldBack>, UndoError> {
-    let Some(group) = record.groups.get(index) else {
+    let Some(group) = record.at(place) else {
         return Err(UndoError::UnknownGroup);
     };
     let known = scan.and_then(|scan| scan.files.get(&file.path));
@@ -50,10 +52,15 @@ pub(crate) fn held_back(
     if changed_letter_case(group, file) && !is_listed_as_named(root, &file.path) {
         return Ok(Some(HeldBack::LetterCase));
     }
+    let later_groups = match place {
+        Place::Group(index) => index + 1,
+        // It stands in no order with the groups.
+        Place::CannotTell(_) => 0,
+    };
     let later_write = record
         .groups
         .iter()
-        .skip(index + 1)
+        .skip(later_groups)
         .rev()
         .filter(|later| later.undone_at_ms.is_none())
         .flat_map(|later| &later.files)

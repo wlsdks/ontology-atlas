@@ -20,7 +20,7 @@ const connected = (...names: string[]): ServiceList => ({ status: 'read', rows: 
 
 function renderProps(overrides: Partial<AutomationBuilderProps> = {}): AutomationBuilderProps {
   return {
-    lane: 'documents', round: null, allowedHere: true, agent: 'ready', inRepository: true,
+    lane: 'documents', round: null, allowedHere: true, agent: 'ready', agentStarts: 'by-the-clock', inRepository: true,
     services: connected('slack'), folders: ['sources', 'wiki'], existingNames: [], running: false, anyRunning: false, lastFailed: false,
     onSave: vi.fn(async () => true), onClose: vi.fn(), onShowHistory: vi.fn(), ...overrides,
   };
@@ -39,6 +39,18 @@ function place(slot: 'do' | 'then', block: string) {
 }
 
 describe('AutomationBuilder', () => {
+  it('says that only Run now starts what asks the person’s own Claude Code', () => {
+    const review: RoundRecord = { id: 'r', kind: 'ontology', name: 'Review', enabled: true, cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z' };
+    renderBuilder({ lane: 'ontology', round: review, agentStarts: 'on-a-press' });
+    expect(screen.getByTestId('automation-preview')).toHaveTextContent('When you press Run now, the agent reads');
+    expect(screen.getByTestId('automation-cost')).toHaveTextContent(builder.costOnPress);
+    expect(screen.getByTestId('automation-starts-on-press')).toHaveTextContent(builder.startsOnPress);
+    cleanup();
+    renderBuilder({ lane: 'ontology', round: review });
+    expect(screen.getByTestId('automation-preview')).toHaveTextContent('while Atlas is open, the agent reads');
+    expect(screen.queryByTestId('automation-starts-on-press')).toBeNull();
+  });
+
   it('rewrites the sentence when Then changes, and asks this Mac again when an edit lets the check write', () => {
     const check: RoundRecord = { id: 'docs', kind: 'consistency', name: 'Pages match sources', enabled: true, onStale: 'mark',
       cadence: { every: 'hour' }, createdAt: '2026-09-25T00:00:00Z', nextDueAt: '2026-09-26T01:00:00Z', places: [{ kind: 'vault', paths: [] }] };

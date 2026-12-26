@@ -1,9 +1,37 @@
-#[cfg(any(test, feature = "test-hooks"))]
 use std::path::Path;
 
-use agent_talk::Order;
+use agent_talk::{Heard, Order, SaidAt, SessionName};
 
 use crate::{Arrived, Listed, NotTyped, Opening, OwnMessage, Page, Refusal, Sent, Size};
+
+/// No conversation was held here, so none has a file.
+pub struct EarlierTalk<'a> {
+    pub file: &'a Path,
+    pub session: &'a SessionName,
+    pub folder: &'a Path,
+    pub atlas_server: &'a str,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileState(());
+
+impl EarlierTalk<'_> {
+    pub fn file_state(&self) -> Option<FileState> {
+        None
+    }
+
+    pub fn is_there(&self) -> bool {
+        false
+    }
+
+    pub fn began(&self) -> Option<(String, SaidAt)> {
+        None
+    }
+
+    pub fn read(&self) -> (Vec<Heard>, Option<FileState>) {
+        (Vec::new(), None)
+    }
+}
 
 /// The terminals of a system Atlas runs none on.
 #[derive(Clone, Default)]
@@ -39,6 +67,10 @@ impl Terminals {
         Err(NotTyped::Gone)
     }
 
+    pub fn hold(&self, _id: &str, _limit: agent_talk::TurnLimit) -> bool {
+        false
+    }
+
     pub fn stop(&self, _id: &str) -> Result<(), NotTyped> {
         Err(NotTyped::Gone)
     }
@@ -53,6 +85,10 @@ impl Terminals {
 
     pub fn end(&self, _id: &str) -> Result<Option<usize>, Refusal> {
         Err(Refusal::NotSupportedHere)
+    }
+
+    pub fn end_unless_in_use(&self, _id: &str, ended: impl FnOnce(bool) + Send + 'static) {
+        ended(true);
     }
 
     pub fn runs_a_program(&self, _id: &str) -> Result<Option<bool>, Refusal> {

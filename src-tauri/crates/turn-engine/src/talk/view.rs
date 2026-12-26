@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use agent_talk::{
-    Brief, Ended, HelperAgent, ItemKey, Step, StepState, Wanted, WhyNotEntered, Written,
+    Brief, Ended, HelperAgent, ItemKey, Offer, Step, StepState, TurnUndo, Wanted, WhyHeldBack,
+    WhyNotBegun, WhyNotEntered, WriteNote, Written,
 };
 use atlas_contract::{Count, Moment, wire};
 
@@ -14,6 +15,9 @@ pub struct TalkView {
     pub hears: Hears,
     pub last_heard_at: Option<Moment>,
     pub stands: TalkStanding,
+    pub runs_with: RunsWith,
+    /// Why no agent ever came to run here.
+    pub not_begun: Option<WhyNotBegun>,
     /// The last is the one that is open, or was last.
     pub turns: Vec<TalkTurn>,
     /// Whether something was said before that was never heard here.
@@ -30,6 +34,16 @@ pub struct TalkView {
     pub sending: Option<SentMessage>,
     /// Where the open turn was to stop.
     pub stopping: Option<StopState>,
+}
+
+/// As the agent named each last. `None` where it never did.
+#[wire(output)]
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct RunsWith {
+    /// The mode it asks for leave in.
+    pub mode: Option<String>,
+    /// Another one may answer by now: a change of it in the terminal is told by nothing.
+    pub model: Option<String>,
 }
 
 #[wire(output)]
@@ -72,8 +86,13 @@ pub enum StopState {
 pub enum Hears {
     NotYet,
     Yes,
+    /// The agent runs and tells nothing, as where its hooks are switched off. Nothing here can be undone then,
+    /// what the person wrote is not guarded, and a message with a limit is not sent.
+    Nothing,
     /// The agent told something in a form Atlas does not know, so more may be missing.
     Unreadable,
+    /// Atlas gave up hearing it. It may go on in its terminal, and what it asks waits there.
+    NoMore,
 }
 
 #[wire(output)]
@@ -107,12 +126,17 @@ pub struct TalkTurn {
     pub removed: Count,
     /// How many of those steps do not say how many lines.
     pub uncounted: Count,
+    /// `None` until it is known, and where nothing of it is copied, as in a fix.
+    pub undo: Option<TurnUndo>,
 }
 
 #[wire(output)]
 #[derive(Clone, PartialEq, Eq)]
 pub struct TalkLine {
     pub id: ItemKey,
+    /// A turn is told before a line names it. `None` is a gap, or a message that waits: it keeps its place and later
+    /// `became` part of the turn that runs, whose lines stand on both sides of it, or of the next one, or
+    /// stays of none.
     pub turn: Option<ItemKey>,
     pub said_at: Option<Moment>,
     pub body: LineBody,
@@ -137,6 +161,10 @@ pub enum LineBody {
         started_at: Option<Moment>,
         ended_at: Option<Moment>,
         returned: Returned,
+        /// Of one that is refused, where Atlas did it and not the person.
+        held_back: Option<WhyHeldBack>,
+        /// What does not fit in the page that it writes. To be said once it is done.
+        notes: Vec<WriteNote>,
     },
     /// A question that is over, where it was asked.
     Answer {
@@ -166,8 +194,13 @@ pub enum HowHeard {
 
 #[wire(output)]
 #[derive(Clone, PartialEq, Eq)]
+/// What the person answered: nobody else answers here.
 pub enum AnswerGiven {
     Allowed,
+    /// And the agent asks less from then on.
+    AllowedAsOffered {
+        offer: Offer,
+    },
     Refused {
         reason: String,
     },
@@ -202,7 +235,13 @@ pub struct OpenAsk {
     pub helper: Option<HelperAgent>,
     /// The whole path of the folder the agent works in, where that is not in the conversation's.
     pub elsewhere: Option<String>,
+    /// As the agent names it.
+    pub tool: String,
+    /// Whether that is of the server that Atlas gave this very run.
+    pub is_atlas: bool,
     pub what: Arc<Wanted>,
+    /// What the agent offers beside it. The answer may take one, by its place.
+    pub offers: Vec<Offer>,
 }
 
 #[wire(output)]
@@ -238,6 +277,11 @@ pub enum TalkChange {
         ended_at: Option<Moment>,
         returned: Returned,
     },
+    StepJudged {
+        id: ItemKey,
+        held_back: Option<WhyHeldBack>,
+        notes: Vec<WriteNote>,
+    },
     /// The first `many` of all lines are held no more, the earlier ones first.
     LetGo {
         many: Count,
@@ -260,6 +304,12 @@ pub enum TalkChange {
         last_heard_at: Option<Moment>,
     },
     HasUnheardPast,
+    RunsWith {
+        runs_with: RunsWith,
+    },
+    NotBegun {
+        why: WhyNotBegun,
+    },
     Sending {
         message: Option<SentMessage>,
     },
@@ -277,6 +327,8 @@ impl TalkView {
             hears: Hears::NotYet,
             last_heard_at: None,
             stands: TalkStanding::NoTurn,
+            runs_with: RunsWith::default(),
+            not_begun: None,
             turns: Vec::new(),
             has_unheard_past: false,
             let_go: Count::default(),
@@ -327,6 +379,18 @@ impl TalkView {
                     (*state, *started_at, *ended_at, *returned) = (now, from, at, gave);
                 }
             }
+            TalkChange::StepJudged {
+                id,
+                held_back: why,
+                notes: found,
+            } => {
+                if let Some(LineBody::Step {
+                    held_back, notes, ..
+                }) = self.body(&id)
+                {
+                    (*held_back, *notes) = (why, found);
+                }
+            }
             TalkChange::LetGo { many } => {
                 let (many, earlier) = (many.get(), self.earlier.get());
                 self.let_go = more(self.let_go, many);
@@ -343,6 +407,8 @@ impl TalkView {
                 last_heard_at,
             } => (self.hears, self.last_heard_at) = (hears, last_heard_at),
             TalkChange::HasUnheardPast => self.has_unheard_past = true,
+            TalkChange::RunsWith { runs_with } => self.runs_with = runs_with,
+            TalkChange::NotBegun { why } => self.not_begun = Some(why),
             TalkChange::Sending { message } => self.sending = message,
             TalkChange::SendingBecame { state } => {
                 if let Some(sent) = &mut self.sending {
@@ -451,10 +517,19 @@ impl TalkLine {
                 };
                 text.len() + behind
             }
-            LineBody::Step { step, .. } => step.bytes(),
+            LineBody::Step {
+                step,
+                held_back,
+                notes,
+                ..
+            } => {
+                let notes = notes.iter().map(WriteNote::bytes).sum::<usize>();
+                step.bytes() + held_back.as_ref().map_or(0, WhyHeldBack::bytes) + notes
+            }
             LineBody::Answer { asked, answer, .. } => {
                 let said = match answer {
                     AnswerGiven::Refused { reason } => reason.len(),
+                    AnswerGiven::AllowedAsOffered { offer } => offer.bytes(),
                     AnswerGiven::Chose { picked } => picked.iter().flatten().map(String::len).sum(),
                     AnswerGiven::Allowed | AnswerGiven::Elsewhere | AnswerGiven::Unknown => 0,
                 };

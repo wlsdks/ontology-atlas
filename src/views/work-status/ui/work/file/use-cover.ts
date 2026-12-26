@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useState, type RefObject } from 'react';
 
 import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
-import type { OpenTerminal } from '@/widgets/terminal';
+import type { OpenTerminal } from '@/features/terminal';
 
 import { coveredRows, rowsKept, textHeight } from './cover';
 

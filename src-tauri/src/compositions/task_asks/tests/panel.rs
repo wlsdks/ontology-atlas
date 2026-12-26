@@ -1,0 +1,346 @@
+//! A folder whose panels open conversations with a stand-in for Claude Code. Each run of the stand-in has a
+//! folder of its own, where it writes down what it was started with and takes further reports from the test.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use act_door::{Catalogue, CatalogueBuilder, Door};
+use agent_accounts::Accounts;
+use serde_json::{Value, json};
+use started_work::StartedWork;
+use terminal_host::{SignIns, State, Terminals};
+use turn_engine::TalkView;
+use uuid::Uuid;
+
+use super::{SETTINGS, UntilItArrived, act, until};
+use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
+use crate::act_crash_tests::Scene;
+use crate::compositions::task_asks::folder_of_lines;
+use crate::compositions::task_asks::operations::{TalkHold, TalkOpen, TalkSend};
+use crate::compositions::task_asks::panel_run::OfTheApp;
+use crate::compositions::task_asks::reads::Reads;
+use crate::compositions::task_asks::talks::{HeldTalks, OfTalk, Whose};
+use crate::test_folder::TestFolder;
+use crate::workarounds::CommandsHere;
+
+const STAND_IN: &str = r#"#!/usr/bin/env node
+use strict; use Cwd; use JSON::PP; use IPC::Open2; use Time::HiRes qw(sleep);
+my $home = $ENV{HOME};
+my $n = 0; $n++ until mkdir "$home/run-$n";
+my $own = "$home/run-$n";
+sub held { my ($file) = @_; open(my $in, "<", $file) or return; local $/; <$in> }
+sub note { my ($name, $text) = @_; open(my $out, ">", "$own/writing") or die; print $out $text; close $out; rename "$own/writing", "$own/$name" }
+my ($settings) = map { /^--settings=(.*)/s ? $1 : () } @ARGV;
+my %after; for my $at (0 .. $#ARGV) { $after{$ARGV[$at]} = $ARGV[$at + 1] }
+my $folder = $settings; $folder =~ s{/[^/]*$}{};
+my $told = JSON::PP->new;
+note("seen", $told->encode({ args => [@ARGV], env => {%ENV}, folder => $folder,
+  settings => decode_json(held($settings)), servers => decode_json(held($after{"--mcp-config"})),
+  instructions => scalar(held("$folder/instructions.txt")) }));
+exit 1 if $after{"--resume"} && -e "$home/resumes-nothing";
+my $session = $after{"--resume"} // $after{"--session-id"};
+my $hooks = decode_json(held($settings))->{hooks};
+my $answers = 0;
+my $place = getcwd(); $place =~ s/[^A-Za-z0-9]/-/g;
+my $kept = "$home/.claude";
+for my $part ("", "/projects", "/$place") { $kept .= $part; mkdir $kept }
+sub keep {
+  my ($kind, $text) = @_;
+  my $file = "$kept/$session.jsonl";
+  my @kept = split /\n/, held($file) // "";
+  open(my $out, ">>", $file) or die;
+  print $out encode_json({ type => $kind, uuid => "w-" . @kept, parentUuid => @kept ? "w-" . $#kept : undef,
+    timestamp => "2026-12-26T01:00:00.000Z", sessionId => $session, isSidechain => JSON::PP::false,
+    message => { role => $kind, content => [{ type => "text", text => $text }], stop_reason => "end_turn" } }) . "\n";
+}
+sub hook {
+  my (%report) = @_;
+  $session = $report{session_id} //= $session;
+  $report{transcript_path} = "$kept/$session.jsonl";
+  keep("user", $report{prompt}) if $report{prompt};
+  keep("assistant", $report{last_assistant_message}) if $report{last_assistant_message};
+  my $hook = $hooks->{$report{hook_event_name}}[0]{hooks}[0];
+  my $pid = open2(my $out, my $in, $hook->{command}, @{$hook->{args}});
+  print $in encode_json(\%report); close $in;
+  my $said = join "", <$out>; waitpid($pid, 0);
+  note("answer-" . $answers++, $said) if length $said;
+}
+hook(hook_event_name => "SessionStart", source => $after{"--resume"} ? "resume" : "startup");
+hook(hook_event_name => "UserPromptSubmit", prompt => $ARGV[-1]);
+hook(hook_event_name => "Stop", last_assistant_message => "answer $n", background_tasks => []);
+note("ready", "");
+until (-e "$own/leaves") {
+  if (my $reports = held("$own/reports")) {
+    unlink "$own/reports"; hook(%{decode_json($_)}) for split /\n/, $reports; note("did", "");
+  }
+  sleep 0.01;
+}
+"#;
+
+pub(in crate::compositions::task_asks) const TOKEN: &str = "tok_secret_1";
+
+pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
+    OfTheApp {
+        fix: Box::new(|_, _| Err(NoFolderOfFix::Gone)),
+        atlas_server: Box::new(|| None),
+        token: Box::new(|_| None),
+        lines: Arc::new(|_, _, _| None),
+        adapter_talks: Box::new(|_| Vec::new()),
+        keeps_conversation: Box::new(|_, _| false),
+        runs_now: Box::new(|_| false),
+    }
+}
+
+pub(in crate::compositions::task_asks) struct PanelDesk {
+    root: TestFolder,
+    pub(in crate::compositions::task_asks) host: Terminals,
+    pub(in crate::compositions::task_asks) reads: Reads,
+}
+
+impl Drop for PanelDesk {
+    fn drop(&mut self) {
+        self.host.end_all();
+    }
+}
+
+impl PanelDesk {
+    pub(in crate::compositions::task_asks) fn new() -> Self {
+        Self::ending_idle_after(Duration::from_mins(10))
+    }
+
+    pub(in crate::compositions::task_asks) fn ending_idle_after(idle: Duration) -> Self {
+        let root = TestFolder::canonical("panel-talks");
+        let home = root.join("home");
+        fs::create_dir_all(home.join("bin")).unwrap();
+        for folder in ["vault", "other"] {
+            fs::create_dir(root.join(folder)).unwrap();
+        }
+        fs::write(home.join(".zshrc"), "PATH=$HOME/bin:/usr/bin:/bin\n").unwrap();
+        std::os::unix::fs::symlink("/usr/bin/perl", home.join("bin/node")).unwrap();
+        let claude = home.join("bin/claude");
+        fs::write(&claude, STAND_IN).unwrap();
+        let may_run = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+        fs::set_permissions(&claude, may_run).unwrap();
+        crate::vault::initialize_undo_store(root.join("undo"));
+        let (host, reads) = Self::atlas_begins(&root, idle);
+        Self { root, host, reads }
+    }
+
+    /// Atlas is closed, with every terminal it holds, and started.
+    pub(in crate::compositions::task_asks) fn starts_again(&mut self) {
+        self.host.end_all();
+        (self.host, self.reads) = Self::atlas_begins(&self.root, Duration::from_mins(10));
+    }
+
+    fn atlas_begins(root: &Path, idle: Duration) -> (Terminals, Reads) {
+        let home = root.join("home");
+        let shell = Path::new("/bin/zsh");
+        let host = Terminals::for_account("tester", &home, shell);
+        let sign_ins = SignIns::for_account("tester", &home, shell);
+        let work = StartedWork::new(SETTINGS, host.clone(), Accounts::default(), sign_ins);
+        let app = OfTheApp {
+            atlas_server: Box::new(|| Some("/Atlas/mcp".into())),
+            fix: Box::new(|fix, folder| {
+                let stands = fix == "f1" && Path::new(folder).ends_with("vault");
+                let folder = stands.then(|| PathBuf::from(folder));
+                let place = folder.map(|folder| PlaceOfFix {
+                    git_folders: vec![folder.join(".git")],
+                    folder,
+                    commands: CommandsHere::InASandbox,
+                });
+                place.ok_or(NoFolderOfFix::Gone)
+            }),
+            token: Box::new(|name| (name == "connector:c1:KEY").then(|| TOKEN.to_owned())),
+            lines: Arc::new({
+                let app_data = root.join("app-data");
+                move |run, folder, lines_for| folder_of_lines(&app_data, run, folder, lines_for)
+            }),
+            adapter_talks: Box::new({
+                let kept = root.join("adapter");
+                move |_| {
+                    let files = fs::read_dir(&kept).into_iter().flatten();
+                    let talk =
+                        |file: PathBuf| Some((file.file_stem()?.to_str()?.parse().ok()?, file));
+                    files
+                        .filter_map(|file| talk(file.unwrap().path()))
+                        .collect()
+                }
+            }),
+            keeps_conversation: Box::new({
+                let root = root.to_path_buf();
+                move |file, _| file.starts_with(&root)
+            }),
+            // A test writes down which conversation runs in another terminal.
+            runs_now: Box::new({
+                let runs = root.join("runs-elsewhere");
+                move |session| fs::read_to_string(&runs).is_ok_and(|one| one == session.as_str())
+            }),
+        };
+        let mut reads = Reads::of(work, app);
+        reads.talks = Arc::new(HeldTalks::ending_idle_after(idle));
+        (host, reads)
+    }
+
+    pub(in crate::compositions::task_asks) fn vault(&self) -> PathBuf {
+        self.root.join("vault")
+    }
+
+    /// A new conversation in the vault that asks before it acts.
+    pub(in crate::compositions::task_asks) fn new_talk(&self) -> Value {
+        json!({
+            "id": Uuid::new_v4().to_string(), "folder": self.vault(), "program": "claude-code",
+            "run": { "kind": "in-the-folder" }, "conversation": { "kind": "new" }, "message": "one",
+            "instructions": null, "atlasServer": { "kind": "nobody" }, "connectors": [],
+            "mode": "asks", "model": null, "limit": "follows", "limitOfTalk": "follows",
+            "panel": { "kind": "of-the-folder" }, "keepsAsking": false,
+        })
+    }
+
+    pub(in crate::compositions::task_asks) fn going_on(&self, with: &Value) -> Value {
+        let mut next = self.new_talk();
+        next["conversation"] = json!({
+            "kind": "goes-on", "opened": with["id"], "shownIn": null, "alsoElsewhere": false,
+        });
+        next["message"] = json!("two");
+        next
+    }
+
+    /// From the page that shows it in `terminal`.
+    pub(in crate::compositions::task_asks) fn going_on_in(
+        &self,
+        with: &Value,
+        terminal: &Value,
+    ) -> Value {
+        let mut next = self.going_on(with);
+        next["conversation"]["shownIn"] = terminal.clone();
+        next
+    }
+
+    pub(in crate::compositions::task_asks) fn runs_elsewhere(&self, session: &str) {
+        fs::write(self.root.join("runs-elsewhere"), session).unwrap();
+    }
+
+    pub(in crate::compositions::task_asks) fn acts(&self) -> Catalogue {
+        let turns = act_door::Turns::shared_with_nobody();
+        let mut acts = CatalogueBuilder::with_door(Door::with_log_in(self.log(), turns));
+        acts.act::<TalkOpen>(self.reads.clone());
+        acts.act::<TalkSend>(self.reads.clone());
+        acts.act::<TalkHold>(self.reads.clone());
+        acts.build().unwrap()
+    }
+
+    pub(in crate::compositions::task_asks) fn log(&self) -> PathBuf {
+        self.root.join("app")
+    }
+
+    /// What it was told, or the code of why it did not open.
+    pub(in crate::compositions::task_asks) fn opens(&self, asked: &Value) -> Result<Value, String> {
+        let told = act(&self.acts(), "talk_open", asked).map_err(str::to_owned)?;
+        match told[0]["failure"]["code"].as_str() {
+            Some(code) => Err(code.to_owned()),
+            None => Ok(told[0]["did"].clone()),
+        }
+    }
+
+    fn own(&self, run: usize, name: &str) -> PathBuf {
+        self.root.join(format!("home/run-{run}/{name}"))
+    }
+
+    pub(in crate::compositions::task_asks) fn has(&self, run: usize, name: &str) -> bool {
+        self.own(run, name).exists()
+    }
+
+    pub(in crate::compositions::task_asks) fn told(&self, run: usize, name: &str) -> String {
+        until(name, || self.has(run, name));
+        fs::read_to_string(self.own(run, name)).unwrap()
+    }
+
+    pub(in crate::compositions::task_asks) fn seen(&self, run: usize) -> Value {
+        serde_json::from_str(&self.told(run, "seen")).unwrap()
+    }
+
+    /// Has the run report these, without waiting for it.
+    pub(in crate::compositions::task_asks) fn reports(&self, run: usize, reports: &[Value]) {
+        self.told(run, "ready");
+        let lines: String = reports.iter().map(|one| format!("{one}\n")).collect();
+        fs::write(self.own(run, "writing-reports"), lines).unwrap();
+        fs::rename(self.own(run, "writing-reports"), self.own(run, "reports")).unwrap();
+    }
+
+    /// What the hook gives back to a report of the run. `None` where it says nothing.
+    pub(in crate::compositions::task_asks) fn answered(
+        &self,
+        run: usize,
+        report: Value,
+    ) -> Option<Value> {
+        self.told(run, "ready");
+        let mut numbers = 0..;
+        let next = numbers.find(|n| !self.has(run, &format!("answer-{n}")))?;
+        if self.has(run, "did") {
+            fs::remove_file(self.own(run, "did")).unwrap();
+        }
+        self.reports(run, &[report]);
+        self.told(run, "did");
+        let answer = format!("answer-{next}");
+        self.has(run, &answer)
+            .then(|| serde_json::from_str(&self.told(run, &answer)).unwrap())
+    }
+
+    pub(in crate::compositions::task_asks) fn view<T>(
+        &self,
+        terminal: &Value,
+        read: impl FnOnce(&TalkView) -> T,
+    ) -> T {
+        let of = OfTalk::new(Whose::Panel, terminal.as_str().unwrap());
+        let read = self.reads.talks.of(&of, |talk| Some(read(talk.view())));
+        read.expect("the conversation is held")
+    }
+
+    pub(in crate::compositions::task_asks) fn waits(
+        &self,
+        what: &str,
+        terminal: &Value,
+        is_so: impl Fn(&TalkView) -> bool,
+    ) {
+        until(what, || self.view(terminal, &is_so));
+    }
+
+    pub(in crate::compositions::task_asks) fn runs(&self, terminal: &Value) -> bool {
+        let all = self.host.list().unwrap();
+        let mut of_it = all
+            .iter()
+            .filter(|one| one.id == terminal.as_str().unwrap());
+        of_it.any(|one| matches!(one.state, State::Running))
+    }
+}
+
+/// The stand-in makes the folder `run-0` as it is started.
+pub(crate) fn talk_open_scene(door: Door) -> Scene {
+    let desk = PanelDesk::new();
+    let (flips, input) = (desk.root.join("home/run-0"), desk.new_talk());
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<TalkOpen>(UntilItArrived(desk.reads.clone(), flips.clone()));
+    Scene {
+        catalogue,
+        input,
+        flips,
+        keeps: Box::new(Mutex::new(desk)),
+    }
+}
+
+/// The file `limit` stands in the run's own folder as long as it is held to one.
+pub(crate) fn talk_hold_scene(door: Door) -> Scene {
+    let desk = PanelDesk::new();
+    let terminal = desk.opens(&desk.new_talk()).unwrap()["terminal"].clone();
+    let flips = PathBuf::from(desk.seen(0)["folder"].as_str().unwrap()).join("limit");
+    let mut catalogue = CatalogueBuilder::with_door(door);
+    catalogue.act::<TalkHold>(desk.reads.clone());
+    Scene {
+        catalogue,
+        input: json!({ "terminal": terminal, "limitOfTalk": "reads-only", "keepsAsking": false }),
+        flips,
+        keeps: Box::new(Mutex::new(desk)),
+    }
+}

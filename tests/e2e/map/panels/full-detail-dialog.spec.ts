@@ -181,7 +181,7 @@ test.describe("source role request", () => {
     await test.step("the same step inside the project's full detail closes the dialog over the chat", async () => {
       // The chat stands over the project's panel: close it, emptied, as a person would.
       await composer.fill("");
-      await page.getByTestId("topology-vault-agent-toggle").click();
+      await page.getByTestId("analysis-workbench-close").click();
       await expect(page.getByTestId("acp-chat-panel")).toBeHidden();
       await page.getByRole("button", { name: "Details", exact: true }).click();
       const fullDetail = page.getByTestId("full-detail");

@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use agent_talk::{
-    AnsweredAt, Answers, AskedQuestion, Brief, Does, Ended, LastWords, Leave, LineCount, Order,
-    PartPlace, RightToAnswer, Wanted,
+    AnsweredAt, Answers, AskedQuestion, Brief, Does, Ended, LastWords, Lasts, Leave, LineCount,
+    Order, PartPlace, RightToAnswer, Wanted,
 };
 use atlas_contract::Count;
 
@@ -97,8 +97,9 @@ fn shown(body: &LineBody) -> String {
         LineBody::Step { step, state, .. } => format!("step: {} {state:?}", step.tool),
         LineBody::Answer { answer, .. } => match answer {
             AnswerGiven::Allowed => "allowed".into(),
-            AnswerGiven::Refused { reason } => format!("refused: {reason}"),
-            AnswerGiven::Chose { picked } => format!("chose: {picked:?}"),
+            AnswerGiven::AllowedAsOffered { .. } => "allowed as offered".into(),
+            AnswerGiven::Refused { reason, .. } => format!("refused: {reason}"),
+            AnswerGiven::Chose { picked, .. } => format!("chose: {picked:?}"),
             AnswerGiven::Elsewhere => "answered elsewhere".into(),
             AnswerGiven::Unknown => "answer unknown".into(),
         },
@@ -131,6 +132,7 @@ fn words(turn: &str, of: &str, number: u32, place: PartPlace, text: &str) -> Sai
 fn change(tool: &str, file: &str, lines: Option<(u64, u64)>) -> Step {
     Step {
         tool: tool.into(),
+        is_atlas: false,
         does: Does::Change,
         files: vec![file.into()],
         command: None,
@@ -172,7 +174,10 @@ fn asks(id: &str) -> Said {
         step: Some(key("s1")),
         helper: None,
         elsewhere: None,
+        tool: "ExitPlanMode".into(),
+        is_atlas: false,
         what: Arc::new(Wanted::Plan { plan: "1.".into() }),
+        offers: Vec::new(),
         brief: Brief::Plan { plan: "1.".into() },
     })
 }
@@ -662,3 +667,211 @@ fn a_line_longer_than_all_goes_and_what_follows_it_is_told() {
 }
 
 mod sending;
+
+#[test]
+fn what_the_agent_runs_with_stands_until_it_names_another() {
+    let mut scene = scene();
+    assert!(scene.talk.view().runs_with == RunsWith::default());
+    let named = |mode: Option<&str>, model: Option<&str>| {
+        let (mode, model) = (mode.map(str::to_owned), model.map(str::to_owned));
+        Said::RunsWith { mode, model }
+    };
+    scene.hear(named(Some("default"), Some("opus")));
+    scene.hear(named(Some("plan"), None));
+    let runs_with = &scene.talk.view().runs_with;
+    assert_eq!(runs_with.mode.as_deref(), Some("plan"));
+    assert_eq!(runs_with.model.as_deref(), Some("opus"));
+}
+
+#[test]
+fn an_agent_that_is_heard_no_more_asks_nothing_here_and_is_not_said_to_work_or_to_have_ended() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(asks("a1"));
+    scene.hear(Said::HeardNoMore);
+    let view = scene.talk.view();
+    assert_eq!(view.hears, Hears::NoMore);
+    assert!(view.asks.is_empty());
+    assert_eq!(view.stands, TalkStanding::Unknown);
+}
+
+/// A question about a write, beside which the agent offers to ask less.
+fn asks_to_write(id: &str) -> Said {
+    let Said::Asks(ask) = asks(id) else {
+        unreachable!("it asks")
+    };
+    Said::Asks(Ask {
+        what: Arc::new(Wanted::Write {
+            file: "a.md".into(),
+            text: String::new(),
+            others: Vec::new(),
+        }),
+        offers: vec![accepts_edits()],
+        ..ask
+    })
+}
+
+fn accepts_edits() -> Offer {
+    Offer::Mode {
+        mode: "acceptEdits".into(),
+        lasts: Lasts::ThisSession,
+    }
+}
+
+#[test]
+fn a_leave_given_with_an_offer_says_which_and_none_that_was_not_made_is_taken() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(asks_to_write("a1"));
+    let with = |offer| Leave::AsOffered { offer };
+    let other = scene.talk.let_go("a1", with(1), Noted).err();
+    assert_eq!(other, Some(NotAnswered::DoesNotFit));
+    assert!(scene.talk.let_go("a1", with(0), Noted).is_ok());
+    scene.hear(over("a1", AskEnd::Answered));
+    let is_said = scene.talk.view().lines.iter().any(|line| {
+        let offer = accepts_edits();
+        matches!(&line.body, LineBody::Answer { answer, .. } if *answer == AnswerGiven::AllowedAsOffered { offer })
+    });
+    assert!(is_said);
+}
+
+#[test]
+fn a_step_says_why_atlas_held_it_back_and_what_does_not_fit_in_what_it_wrote() {
+    let mut scene = scene();
+    scene.turn("t1");
+    scene.hear(step(
+        "t1",
+        "s1",
+        Some(change("Write", "a.md", None)),
+        StepState::Runs,
+    ));
+    let bytes = scene.talk.rows.bytes();
+    let why = WhyHeldBack::ReadsOnly;
+    let of = key("s1");
+    scene.hear(Said::HeldBack { step: of, why });
+    let note = WriteNote {
+        place: "organization/people/kim".into(),
+        code: "quote-not-found".into(),
+        detail: "no such words".into(),
+    };
+    let notes = vec![note.clone()];
+    let of = key("s1");
+    scene.hear(Said::Noted { step: of, notes });
+    scene.read_on();
+    let [line] = &scene.reader.lines[..] else {
+        panic!("one line")
+    };
+    let LineBody::Step {
+        held_back, notes, ..
+    } = &line.body
+    else {
+        panic!("a step")
+    };
+    assert_eq!(
+        (held_back.as_ref(), &notes[..]),
+        (Some(&WhyHeldBack::ReadsOnly), &[note.clone()][..])
+    );
+    assert_eq!(scene.talk.rows.bytes(), bytes + note.bytes());
+}
+
+#[test]
+fn a_turn_says_whether_it_can_be_undone_and_keeps_it_past_its_end() {
+    let mut scene = scene();
+    scene.turn("t1");
+    let undo = TurnUndo::Ready { turn: "7".into() };
+    scene.hear(Said::Undo {
+        turn: key("t1"),
+        undo: undo.clone(),
+    });
+    scene.hear(rests("t1", "Done."));
+    scene.turn("t2");
+    let turns = &scene.talk.view().turns;
+    let undone: Vec<_> = turns.iter().map(|turn| turn.undo.clone()).collect();
+    assert_eq!(undone, [Some(undo), None]);
+}
+
+#[test]
+fn an_agent_that_tells_nothing_is_said_so_until_it_tells_something() {
+    let mut scene = Scene {
+        talk: Talk::new(can()),
+        reader: Talk::new(can()).view().clone(),
+        ..scene()
+    };
+    scene.hear(Said::TellsNothing);
+    assert_eq!(scene.talk.view().hears, Hears::Nothing);
+    scene.turn("t1");
+    scene.hear(Said::TellsNothing);
+    assert_eq!(scene.talk.view().hears, Hears::Yes);
+}
+
+#[test]
+fn an_agent_is_at_rest_only_where_nothing_waits_runs_or_may_go_on() {
+    let left = |turn: &str, how: Ended, left_running: RunsOn| Said::Rests {
+        turn: key(turn),
+        how,
+        last: LastWords::NotTold,
+        left_running,
+    };
+    let mut scene = scene();
+    assert!(!scene.talk.is_at_rest(), "nothing was heard of a turn");
+    scene.turn("t1");
+    assert!(!scene.talk.is_at_rest());
+    scene.hear(asks("a1"));
+    assert!(!scene.talk.is_at_rest());
+    scene.hear(over("a1", AskEnd::Elsewhere));
+    scene.hear(left("t1", Ended::Whole, RunsOn::Nothing));
+    assert!(scene.talk.is_at_rest());
+    scene.turn("t2");
+    scene.hear(left("t2", Ended::Whole, RunsOn::MayBe));
+    assert!(!scene.talk.is_at_rest(), "a helper may go on");
+    scene.turn("t3");
+    scene.hear(left("t3", Ended::Stopped, RunsOn::Nothing));
+    assert!(!scene.talk.is_at_rest(), "it may still, after a stop");
+    scene.turn("t4");
+    scene.hear(left("t4", Ended::Whole, RunsOn::Nothing));
+    assert!(scene.talk.is_at_rest());
+    scene.hear(Said::AsksElsewhere);
+    assert!(!scene.talk.is_at_rest());
+    scene.turn("t5");
+    scene.hear(left("t5", Ended::Whole, RunsOn::Nothing));
+    scene.hear(Said::Gone);
+    assert!(!scene.talk.is_at_rest(), "nothing is there to end");
+}
+
+#[test]
+fn what_was_read_stays_and_what_stood_open_goes_where_another_agent_goes_on() {
+    let mut before = scene();
+    before.hear(person("t1", "one"));
+    before.turn("t1");
+    before.hear(asks("a1"));
+    before.hear(Said::NotBegun {
+        why: agent_talk::WhyNotBegun::DidNotGoOn,
+    });
+    before.hear(Said::Gone);
+    let read = before.lines();
+    let ids = |talk: &Talk| {
+        let view = talk.view();
+        let lines = view.lines.iter().map(|line| line.id.clone());
+        let turns = view.turns.iter().map(|turn| turn.id.clone());
+        (lines.collect::<Vec<_>>(), turns.collect::<Vec<_>>())
+    };
+    let mut talk = before.talk.going_on();
+    assert_eq!(ids(&talk), ids(&before.talk));
+    assert!(talk.view().asks.is_empty() && talk.view().not_begun.is_none());
+    assert_eq!(talk.view().hears, Hears::NotYet);
+    assert_ne!(talk.view().stands, TalkStanding::Ended);
+    assert!(talk.changes().is_empty() && !talk.is_at_rest());
+    let mut next = Scene {
+        reader: talk.view().clone(),
+        talk,
+        ..before
+    };
+    assert_eq!(next.lines(), read);
+    next.hear(Said::Open(Earlier::NotHeard));
+    assert!(
+        !next.talk.view().has_unheard_past,
+        "its past was heard here"
+    );
+    next.hear(asks("a1"));
+    assert!(next.talk.view().asks.is_empty(), "it was over before");
+}

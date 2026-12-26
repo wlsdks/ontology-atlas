@@ -24,6 +24,8 @@ export interface ForYouAskRow {
   command: string | null;
   /** The folder the agent says a command runs in, whether or not it reads whole; `null` when it does not say. */
   cwd: string | null;
+  /** The open folder whose agent asks. */
+  root?: string;
   /** What the card holds when its turn has already ended, so that a press writes it; `null` for any other ask. */
   card: ChatWaitCard | null;
   /** The whole path a read outside the folder asks for; `null` for any other ask. */

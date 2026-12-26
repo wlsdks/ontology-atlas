@@ -99,11 +99,11 @@ function floatsOverMap(domElement: Element): boolean {
 }
 
 /**
- * Hidden while the canvas is not. The shell prepares the next screen whole in a slot hidden from
+ * Hidden while the canvas is not, or `inert`: a panel on its way out gives its room back at once. The shell prepares the next screen whole in a slot hidden from
  * readers, so a map measuring there counts the panels it will arrive with.
  */
 function isHiddenBeside(canvas: Element, domElement: Element): boolean {
-  const hidden = domElement.closest('[aria-hidden="true"]');
+  const hidden = domElement.closest('[aria-hidden="true"], [inert]');
   return hidden !== null && !hidden.contains(canvas);
 }
 
@@ -250,6 +250,21 @@ export function measureEdgeFitObstacle(canvas: Element, side: "left" | "right"):
   return found === null
     ? null
     : { reach: Math.round(found.reach), top: Math.round(found.top), bottom: Math.round(found.bottom) };
+}
+
+/**
+ * How far in from the canvas's right edge the talk panel reaches, or 0. It stays when a concept's
+ * panel folds, so a fit made without that panel still leaves its room.
+ */
+export function measureTalkReach(canvas: Element): number {
+  const c = canvas.getBoundingClientRect();
+  let reach = 0;
+  for (const panel of canvas.ownerDocument.querySelectorAll('[data-dock-frame="open"]')) {
+    const box = panel.getBoundingClientRect();
+    if (!isShownObstacle(canvas, panel, box) || box.left >= c.right || box.right <= c.left) continue;
+    reach = Math.max(reach, c.right - box.left);
+  }
+  return Math.round(reach);
 }
 
 /** The side panels' widths the camera reads, and the chrome no canvas name may be drawn under. */

@@ -48,7 +48,7 @@ const listeners = new Set<(conversationId: string) => void>();
 const openRoots = new Map<string, string>();
 const openListeners = new Set<() => void>();
 /** The conversations whose open turn the app keeps the undo of, each with that turn. */
-const appKeptTurns = new Map<string, symbol>();
+const appKeptTurns = new Map<string, { isTaken: boolean | null }>();
 
 function reasonOf(error: unknown): string {
   return failureCodeOf(error) ?? 'store-unavailable';
@@ -61,6 +61,13 @@ function announce(conversationId: string) {
 /** True once the snapshot of the conversation's current turn succeeded, until that turn ends. */
 export function isUndoReady(conversationId: string): boolean {
   return openTurns.has(conversationId);
+}
+
+/** Whether the turn that runs can be undone; null until the app that keeps its undo told. */
+export function undoStands(conversationId: string): boolean | null {
+  if (openTurns.has(conversationId)) return true;
+  const kept = appKeptTurns.get(conversationId);
+  return kept ? kept.isTaken : false;
 }
 
 function setOpenRoot(conversationId: string, rootPath: string | null) {
@@ -137,12 +144,12 @@ export async function beginUndoTurn(
 }
 
 /**
- * A turn of the built-in agent, whose undo record the app opens and closes by itself. `opened` says
+ * A turn whose undo record the app opens and closes by itself: the built-in agent's, or one of an agent in a terminal. `opened` says
  * whether it was taken; `ended` comes once the app closed it.
  */
 export function noteAppKeptUndoTurn(rootPath: string, conversationId: string): { opened: (isTaken: boolean) => void; ended: () => void } {
   let closeWriteWindow: (() => void) | null = null;
-  const turn = Symbol(conversationId);
+  const turn: { isTaken: boolean | null } = { isTaken: null };
   appKeptTurns.set(conversationId, turn);
   setOpenRoot(conversationId, rootPath);
   // A stopped turn may end after the conversation's next one began; that one's folder stays open.
@@ -153,6 +160,7 @@ export function noteAppKeptUndoTurn(rootPath: string, conversationId: string): {
   };
   return {
     opened(isTaken) {
+      turn.isTaken = isTaken;
       if (isTaken) closeWriteWindow ??= openAppWriteWindow(rootPath);
       else leaveFolder();
     },

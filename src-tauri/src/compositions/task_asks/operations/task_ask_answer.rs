@@ -8,8 +8,8 @@ use atlas_contract::{
 use started_work::Arrived;
 use turn_engine::{NotAnswered, Talk};
 
-use super::task_asks::AskingTask;
 use crate::compositions::task_asks::reads::Reads;
+use crate::compositions::task_asks::talks::Whose;
 
 const LONGEST_ID: usize = 64;
 /// What a person writes in one answer.
@@ -21,12 +21,17 @@ pub(crate) struct TaskAskAnswer;
 pub(crate) struct TaskAskAnswerInput {
     /// As the list of requests has it.
     ask: Text<LONGEST_ID>,
+    /// The person's own: no rule and no setting answers here.
     answer: GivenAnswer,
 }
 
 #[wire(input)]
 pub(crate) enum GivenAnswer {
     AllowOnce {},
+    /// With one of the question's `offers`, by its place from zero.
+    AllowAsOffered {
+        offer: u8,
+    },
     /// The agent gets the reason word for word.
     Refuse {
         reason: Text<LONGEST_WORDS>,
@@ -50,7 +55,7 @@ enum Answer {
 /// What is asked under one id never changes, so a request that still waits is the one that was shown.
 #[derive(PartialEq)]
 pub(crate) struct TaskAskAnswerSeen {
-    task: AskingTask,
+    whose: Whose,
     kind: &'static str,
 }
 
@@ -98,6 +103,7 @@ impl From<GivenAnswer> for Answer {
     fn from(given: GivenAnswer) -> Self {
         match given {
             GivenAnswer::AllowOnce {} => Self::Allow(Leave::Once),
+            GivenAnswer::AllowAsOffered { offer } => Self::Allow(Leave::AsOffered { offer }),
             GivenAnswer::Refuse { reason } => Self::Refuse {
                 reason: reason.as_str().to_owned(),
             },
@@ -183,7 +189,7 @@ impl Performs<TaskAskAnswer> for Reads {
             .talks
             .waiting(&target.ask, |of, ask| TaskAskAnswerSeen {
                 kind: ask.what.word(),
-                task: AskingTask::of(of.task),
+                whose: of.whose,
             });
         seen.ok_or(TaskAskAnswerFailure::NotWaiting)
     }
@@ -192,10 +198,11 @@ impl Performs<TaskAskAnswer> for Reads {
     fn recorded(target: &TaskAskAnswerTarget, seen: &TaskAskAnswerSeen) -> Record {
         let answer = match target.answer {
             Answer::Allow(Leave::Once) => "allow",
+            Answer::Allow(Leave::AsOffered { .. }) => "allow-as-offered",
             Answer::Allow(Leave::Choice { .. }) => "choose",
             Answer::Refuse { .. } => "refuse",
         };
-        let record = Record::default().name("task", seen.task.as_str());
+        let record = seen.whose.recorded();
         record.name("asked", seen.kind).name("answer", answer)
     }
 

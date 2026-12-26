@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { SENT_LOG_RELATIVE_PATH } from '@/shared/lib/llm-connection/sent-log';
 import { tauriVaultFileExists } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { revealTauriVaultFile } from '@/shared/lib/vault-folder/native-vault/tauri-vault-location';
-import { AgentConnectionIdentity } from '@/shared/ui/agent-dock/agent-connection-identity';
+import { AgentConnectionIdentity, type AgentDockHost } from '@/shared/ui/agent-dock/agent-connection-identity';
 
 import type { DirectConnection } from '../model/direct-connection';
 
@@ -17,11 +17,13 @@ export function AgentConnectionBlock({
   connection,
   vaultPath,
   auditCount,
+  host = null,
 }: {
   connection: DirectConnection;
   vaultPath: string | null;
   /** Lines this conversation has logged; a change asks again whether the log exists. */
   auditCount: number;
+  host?: AgentDockHost | null;
 }) {
   const t = useTranslations('vaultAgentPanel');
   const tChat = useTranslations('acpChat');
@@ -40,10 +42,11 @@ export function AgentConnectionBlock({
   const withReveal = (note: string) => (revealFailed && log ? `${note} ${t('connection.logRevealFailed')}` : note);
   switch (connection.kind) {
     case 'none':
-      return <AgentConnectionIdentity kind="none" label={tChat('connection.label')} name={t('connection.noneName')} note={t('connection.noneNote')} />;
+      return <AgentConnectionIdentity host={host} kind="none" label={tChat('connection.label')} name={t('connection.noneName')} note={t('connection.noneNote')} />;
     case 'key':
       return (
         <AgentConnectionIdentity
+          host={host}
           kind="key"
           label={tChat('connection.label')}
           name={t(`provider.${connection.provider}`)}
@@ -55,6 +58,7 @@ export function AgentConnectionBlock({
     case 'local':
       return (
         <AgentConnectionIdentity
+          host={host}
           kind="local"
           label={tChat('connection.label')}
           name={connection.host}

@@ -1,5 +1,6 @@
 import { useTranslations } from 'use-intl';
 
+import { IS_CLAUDE_IN_TERMINAL } from '@/shared/config/agent/claude-in-terminal';
 import { tellAsking } from '@/shared/lib/agent-chat/tell-asking';
 import {
   useAskBeforeEveryWrite,
@@ -16,7 +17,7 @@ export function AskBeforeEveryWriteSettings() {
       settingId="ask-before-every-write"
       testId="app-settings-ask-before-every-write"
       label={t('askBeforeEveryWriteLabel')}
-      caption={ask ? t('askBeforeEveryWriteOnCaption') : t('askBeforeEveryWriteOffCaption')}
+      caption={ask ? t('askBeforeEveryWriteOnCaption') : t(IS_CLAUDE_IN_TERMINAL ? 'askBeforeEveryWriteOffCaptionTalk' : 'askBeforeEveryWriteOffCaption')}
       control={
         <SegmentSwitch
           ariaLabel={t('askBeforeEveryWriteLabel')}

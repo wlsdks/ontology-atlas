@@ -4,6 +4,14 @@
 //! Whenever this end closes without an answer, a hook that asks ends and says nothing, and its question
 //! goes on standing on the terminal.
 
+mod calls;
+mod coming;
+mod faults;
+mod held_to;
+mod keeping;
+mod limits;
+mod of_what;
+mod reading_back;
 mod typing;
 
 use std::fs::{self, File, OpenOptions};
@@ -12,23 +20,28 @@ use std::net::Shutdown;
 use std::os::fd::AsFd as _;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use agent_talk::{ItemKey, Order, SaidAt, Sending, WhyMissed};
+use agent_talk::{ItemKey, Order, SaidAt, Sending, TurnUndo, WhyHeldBack, WhyMissed, WriteNote};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use super::hook::{NOT_HEARD, SHELL, SOCKET, hooks};
-use super::report::{Report, Request};
+use super::hook::{IsJudged, NOT_HEARD, SHELL, SOCKET, hooks};
+use super::report::{Named, Report, Request};
 use super::request::AnswerForm;
 use super::runner::{Reply, Runner, Stands, Waits};
+use super::steps::OfRun;
+use crate::judging::AskedOf;
 use crate::opening::{Arrived, HearsTalk};
-use crate::work_folder::WorkFolder;
+use calls::Calls;
+use coming::{Come, Coming, HELD_FOR_ONE, Progress, Reading, Way, read_time};
+use faults::IsHeard;
+use limits::Limits;
+pub(crate) use of_what::OfWhat;
 pub(crate) use typing::Hand;
 #[cfg(test)]
 pub(crate) use typing::STANDS_FOR;
@@ -39,16 +52,7 @@ use typing::{LineWatch, Typing};
 const HELD_FOR_AN_EARLIER_ONE: Duration = Duration::from_millis(50);
 /// And no longer than this for one that is on its way, however many are.
 const HELD_AT_MOST: Duration = Duration::from_secs(1);
-/// A hook has its report as it connects, so one that is silent has none.
-const SILENT_FOR: Duration = Duration::from_secs(1);
-const REPORTED_BY: Duration = Duration::from_secs(5);
 const TAKEN_BY: Duration = Duration::from_secs(5);
-/// A file that is written whole stands in its report.
-const LONGEST_REPORT: usize = 8 * 1024 * 1024;
-/// Of every terminal together, until they are told. One more is let go, and shows as a gap.
-const REPORTS_BYTES: usize = 32 * 1024 * 1024;
-/// What a report takes beside its text.
-const HELD_FOR_ONE: usize = 256;
 /// Of one terminal at once. More wait at the socket, for a second at most.
 const MOST_COMING: usize = 64;
 /// Of one terminal. Claude Code asks for a few at once at most, as for two web pages.
@@ -56,17 +60,6 @@ const MOST_ASKS: usize = 16;
 const READ_AT_ONCE: usize = 64 * 1024;
 const LONGEST_MISSED: u64 = 64 * 1024;
 const AFTER_A_FAILURE: Duration = Duration::from_millis(200);
-/// A terminal that faults its reader once more is heard no longer.
-const MOST_FAULTS: usize = 8;
-
-/// Of which run the hooks report.
-pub(crate) struct OfWhat {
-    /// The id of its terminal.
-    pub(crate) terminal: String,
-    pub(crate) work: WorkFolder,
-    /// The message Claude Code is started with.
-    pub(crate) first_message: Option<String>,
-}
 
 /// Ends its thread as it is dropped.
 pub(crate) struct HookDesk {
@@ -122,14 +115,33 @@ impl HookDesk {
         talk: Arc<dyn HearsTalk>,
     ) -> io::Result<HookDoor> {
         fs::metadata(SHELL)?;
-        let hooks = hooks(folder).ok_or(io::ErrorKind::InvalidFilename)?;
+        let judging = if of.judge.is_some() {
+            IsJudged::Yes
+        } else {
+            IsJudged::No
+        };
+        let hooks = hooks(folder, judging).ok_or(io::ErrorKind::InvalidFilename)?;
         let listener = UnixListener::bind(folder.join(SOCKET))?;
         listener.set_nonblocking(true)?;
+        let door = Arc::new(Mutex::new(Door {
+            limits: Limits::of(of.limit_of_talk),
+            ..Door::default()
+        }));
+        locked(&door).mark_limits(folder)?;
+        let tells = Tells {
+            door: Arc::clone(&door),
+            shared: Arc::clone(&self.shared),
+        };
+        let calls = of.judge.map(|judge| Calls::start(judge, tells));
+        let calls = calls.transpose()?;
         talk.opened(&of.terminal);
         let hook_door = HookDoor {
-            door: Arc::default(),
+            door,
+            keeper: calls.as_ref().and_then(Calls::keeper).cloned(),
+            is_judged: calls.is_some(),
             shared: Arc::clone(&self.shared),
             hooks,
+            folder: folder.to_path_buf(),
             terminal: of.terminal.clone(),
             talk: Arc::clone(&talk),
         };
@@ -141,11 +153,17 @@ impl HookDesk {
                 .spawn(move || listen(&shared))?;
             to_do.is_heard = true;
         }
+        let run = OfRun {
+            folder: of.work,
+            atlas_server: of.atlas_server,
+            begins: of.begins,
+            offers: of.offers,
+        };
         to_do.opened.push(Listening {
             listener,
             folder: folder.to_path_buf(),
             terminal: of.terminal,
-            runner: Runner::new(of.work, of.first_message),
+            runner: Runner::new(run, of.first_message),
             talk,
             looks_at: None,
             door: Arc::clone(&hook_door.door),
@@ -154,6 +172,7 @@ impl HookDesk {
             asking: Vec::new(),
             line_watch: None,
             looks_at_line: None,
+            calls,
             faults: 0,
         });
         drop(to_do);
@@ -182,12 +201,19 @@ struct Asking {
 struct Door {
     /// Whoever takes one out answers it, so it is answered once.
     waiting: Vec<Asking>,
+    /// The questions that stand in the terminal alone, until the person's next key there.
+    asked_there: Vec<ItemKey>,
     /// When the person last typed or clicked in the terminal, or its agent left. It answers there every
     /// question whose hook began before, and not all of those are heard by then.
     touched: Option<SaidAt>,
     typing: Typing,
+    limits: Limits,
+    /// Whether the file of the limits is there, once it was looked at.
+    is_marked: Option<bool>,
     news: News,
     end: Option<End>,
+    /// The status its agent left with.
+    left_with: Option<u8>,
 }
 
 /// What the thread has not taken yet.
@@ -200,7 +226,34 @@ struct News {
     line_watch: Option<LineWatch>,
     has_typed: bool,
     is_stopped: bool,
+    told: Vec<(SaidAt, Told)>,
     end: Option<End>,
+}
+
+/// What is told of something that a report told of before, as of the same moment.
+enum Told {
+    Judged {
+        call: ItemKey,
+        held_back: Option<WhyHeldBack>,
+        notes: Vec<WriteNote>,
+    },
+    Undo(TurnUndo),
+    /// Its agent stands at its input line, and no hook told a thing.
+    Nothing,
+}
+
+/// For another thread, to have the one that hears every terminal tell it.
+#[derive(Clone)]
+struct Tells {
+    door: Arc<Mutex<Door>>,
+    shared: Arc<Shared>,
+}
+
+impl Tells {
+    fn tell(&self, at: SaidAt, told: Told) {
+        locked(&self.door).news.told.push((at, told));
+        self.shared.wake();
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -214,13 +267,24 @@ impl Door {
     fn touch(&mut self) {
         self.touched = Some(SaidAt::from(SystemTime::now()));
     }
+
+    fn is_asked_there(&mut self, question: ItemKey) {
+        self.asked_there.push(question);
+        let over = self.asked_there.len().saturating_sub(MOST_ASKS);
+        self.asked_there.drain(..over);
+    }
 }
 
 /// The hooks of one terminal, which holds it as long as itself, and with it its conversation.
 pub(crate) struct HookDoor {
     door: Arc<Mutex<Door>>,
+    keeper: Option<keeping::Keeper>,
+    /// Whether anything holds a call back.
+    is_judged: bool,
     shared: Arc<Shared>,
     hooks: Map<String, Value>,
+    /// The terminal's own.
+    folder: PathBuf,
     terminal: String,
     talk: Arc<dyn HearsTalk>,
 }
@@ -250,6 +314,9 @@ impl HookDoor {
             return Arrived::NotTaken;
         };
         let line = asking.form.line(&order);
+        if let (Order::LetGo { .. }, Some(keeper)) = (&order, &self.keeper) {
+            keeper.before_they_are_let_go(vec![asking.id.clone()]);
+        }
         let until = Instant::now() + TAKEN_BY;
         let sent = line.and_then(|line| write_by(until, &asking.connection, line.as_bytes()));
         let _ = asking.connection.shutdown(Shutdown::Both);
@@ -257,7 +324,15 @@ impl HookDoor {
             Some(()) => (reply, Arrived::Sent),
             None => (Reply::NotTaken, Arrived::NotTaken),
         };
-        locked(&self.door).news.replied.push((asking.id, reply));
+        if let (Reply::Refused, Some(keeper)) = (reply, &self.keeper) {
+            keeper.is_refused(asking.id.clone());
+        }
+        let mut door = locked(&self.door);
+        if reply == Reply::NotTaken {
+            door.is_asked_there(asking.id.clone());
+        }
+        door.news.replied.push((asking.id, reply));
+        drop(door);
         self.shared.wake();
         arrived
     }
@@ -271,21 +346,31 @@ impl HookDoor {
     /// The person goes on in the terminal, where Claude Code takes the answer and leaves the hook
     /// waiting: nothing here could tell that it was given. One that still reports is left as well.
     pub(crate) fn leave_to_the_terminal(&self) {
-        let left = {
+        let questions = self.leave();
+        if let Some(keeper) = &self.keeper {
+            keeper.before_they_are_let_go(questions);
+        }
+    }
+
+    /// Returns the questions that the person may answer there with their next key.
+    fn leave(&self) -> Vec<ItemKey> {
+        let (left, mut questions) = {
             let mut door = locked(&self.door);
             door.touch();
             let left = std::mem::take(&mut door.waiting);
             let ids = left.iter().map(|one| one.id.clone());
             door.news.left_to_the_terminal.extend(ids);
-            left
+            (left, std::mem::take(&mut door.asked_there))
         };
         if left.is_empty() {
-            return;
+            return questions;
         }
         for asking in left {
             let _ = asking.connection.shutdown(Shutdown::Both);
+            questions.push(asking.id);
         }
         self.shared.wake();
+        questions
     }
 
     pub(crate) fn waits(&self, ask: &ItemKey) -> bool {
@@ -294,7 +379,8 @@ impl HookDoor {
     }
 
     /// The program ended, whether it reported that or not. Said again, it is told once.
-    pub(crate) fn agent_left(&self) {
+    pub(crate) fn agent_left(&self, status: Option<u8>) {
+        locked(&self.door).left_with = status;
         self.end(End::AgentLeft);
     }
 
@@ -312,7 +398,7 @@ impl HookDoor {
             door.end = Some(end);
             door.news.end = Some(end);
         }
-        self.leave_to_the_terminal();
+        self.leave();
         self.shared.wake();
     }
 }
@@ -324,48 +410,11 @@ impl Drop for HookDoor {
     }
 }
 
-/// A report that is on its way.
-struct Coming {
-    connection: UnixStream,
-    since: Instant,
-    /// When a byte of it last came.
-    spoke: Instant,
-    head: Option<Head>,
-    /// What came after the head.
-    written: Vec<u8>,
-}
-
-#[derive(Debug, Clone, Copy)]
-struct Head {
-    way: Way,
-    at: SaidAt,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Way {
-    Says,
-    Asks,
-}
-
 struct Held {
     at: SaidAt,
     /// When all of it was here.
     since: Instant,
     what: Come,
-}
-
-/// As it was written, and read only as it is told: what is read can take many times the room.
-enum Come {
-    Report(Vec<u8>),
-    /// With the connection its answer goes to.
-    Ask(Vec<u8>, UnixStream),
-    Missed(WhyMissed),
-}
-
-/// What the thread reads with, and how much of all reports is held as it does.
-struct Reading {
-    room: Vec<u8>,
-    held: usize,
 }
 
 impl Held {
@@ -384,103 +433,9 @@ impl Held {
         HELD_FOR_ONE
             + match &self.what {
                 Come::Report(written) | Come::Ask(written, _) => written.len(),
-                Come::Missed(_) => 0,
+                Come::Told(_) | Come::Missed(_) | Come::NotSeen(_) | Come::AskNotSeen => 0,
             }
     }
-}
-
-enum Progress {
-    More,
-    Whole(Come),
-}
-
-impl Coming {
-    fn new(connection: UnixStream) -> io::Result<Self> {
-        connection.set_nonblocking(true)?;
-        let since = Instant::now();
-        Ok(Self {
-            connection,
-            since,
-            spoke: since,
-            head: None,
-            written: Vec::new(),
-        })
-    }
-
-    fn read_on(&mut self, reading: &mut Reading) -> Progress {
-        loop {
-            match (&self.connection).read(&mut reading.room) {
-                Ok(0) => return Progress::Whole(Come::Missed(WhyMissed::Lost)),
-                Ok(many) => {
-                    self.spoke = Instant::now();
-                    reading.held += many;
-                    self.written.extend(reading.room.iter().take(many));
-                }
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Progress::More,
-                Err(_) => return Progress::Whole(Come::Missed(WhyMissed::Lost)),
-            }
-            if self.head.is_none()
-                && let Some(end) = self.written.iter().position(|byte| *byte == b'\n')
-            {
-                let head: Vec<u8> = self.written.drain(..=end).collect();
-                self.head = Head::read(&head);
-            }
-            if self.written.last() == Some(&0) {
-                self.written.pop();
-                return Progress::Whole(self.come());
-            }
-            if self.written.len() > LONGEST_REPORT || reading.held > REPORTS_BYTES {
-                reading.held -= self.written.len().min(reading.held);
-                return Progress::Whole(Come::Missed(WhyMissed::Lost));
-            }
-        }
-    }
-
-    fn come(&mut self) -> Come {
-        let written = std::mem::take(&mut self.written);
-        let is_asked = self.head.is_some_and(|head| head.way == Way::Asks);
-        match self.connection.try_clone() {
-            Ok(connection) if is_asked => Come::Ask(written, connection),
-            _ => Come::Report(written),
-        }
-    }
-
-    fn is_over(&self, now: Instant) -> bool {
-        self.spoke + SILENT_FOR <= now || self.since + REPORTED_BY <= now
-    }
-
-    fn bytes(&self) -> usize {
-        HELD_FOR_ONE + self.written.len()
-    }
-
-    fn at(&self) -> SaidAt {
-        self.head
-            .map_or_else(|| SaidAt::from(SystemTime::now()), |head| head.at)
-    }
-}
-
-impl Head {
-    fn read(line: &[u8]) -> Option<Self> {
-        let line = str::from_utf8(line).ok()?.trim_end();
-        let (way, at) = line.split_once(' ')?;
-        let way = match way {
-            "says" => Way::Says,
-            "asks" => Way::Asks,
-            _ => return None,
-        };
-        let at = read_time(at)?;
-        Some(Self { way, at })
-    }
-}
-
-/// Seconds since 1970 with a fraction, behind a point or, in some languages, a comma.
-fn read_time(text: &str) -> Option<SaidAt> {
-    let (seconds, fraction) = text.split_once(['.', ','])?;
-    let seconds: u64 = seconds.parse().ok()?;
-    let micros: u64 = format!("{fraction:0<6}").get(..6)?.parse().ok()?;
-    let all = seconds.checked_mul(1_000_000)?.checked_add(micros)?;
-    Some(SaidAt::epoch_micros(all))
 }
 
 /// One terminal as the thread hears it.
@@ -500,6 +455,8 @@ struct Listening {
     line_watch: Option<LineWatch>,
     /// When the input line is looked at again, after a key of the person's.
     looks_at_line: Option<Instant>,
+    /// Of a run whose calls are judged.
+    calls: Option<Calls>,
     /// How often hearing it was cut off by a fault of Atlas.
     faults: usize,
 }
@@ -511,31 +468,18 @@ enum Stays {
 }
 
 impl Listening {
-    /// A fault ends the hearing of this moment, and of no other terminal. What was lost shows as a gap.
-    fn hear_whatever_comes(&mut self, reading: &mut Reading) -> Stays {
-        if let Ok(stays) = catch_unwind(AssertUnwindSafe(|| self.hear(reading))) {
-            return stays;
-        }
-        self.faults += 1;
-        self.held.push(Held {
-            at: SaidAt::from(SystemTime::now()),
-            since: Instant::now(),
-            what: Come::Missed(WhyMissed::Lost),
-        });
-        if self.faults <= MOST_FAULTS {
-            return Stays::Yes;
-        }
-        let mut door = locked(&self.door);
-        door.typing.is_heard_no_more();
-        door.waiting.clear();
-        Stays::No
-    }
-
     /// Takes in what is there now, without a wait, and tells what is due.
     fn hear(&mut self, reading: &mut Reading) -> Stays {
         let news = std::mem::take(&mut locked(&self.door).news);
         self.accept();
         self.read_on(reading);
+        let since = Instant::now();
+        let told = news.told.into_iter().map(|(at, told)| Held {
+            at,
+            since,
+            what: Come::Told(told),
+        });
+        self.held.extend(told);
         let now = SaidAt::from(SystemTime::now());
         self.hear_what_was_typed(now, news.sending, news.is_stopped);
         self.watch_the_line(now, news.line_watch, news.has_typed);
@@ -547,6 +491,8 @@ impl Listening {
         self.hear_hooks_that_ended(now);
         self.tell_what_is_due(news.end);
         if news.end.is_some() {
+            let left_with = locked(&self.door).left_with;
+            self.runner.not_begun(now, left_with);
             self.runner.gone(now);
         }
         self.end_hooks_of_what_is_over();
@@ -583,6 +529,15 @@ impl Listening {
                 }
                 Progress::More => Come::Missed(WhyMissed::Lost),
                 Progress::Whole(what) => what,
+            };
+            let is_asked = coming.head.is_some_and(|head| head.way == Way::Asks);
+            let what = match what {
+                Come::Missed(_) | Come::NotSeen(_) if is_asked => Come::AskNotSeen,
+                what => what,
+            };
+            let what = match coming.head {
+                Some(head) => self.arrived(head, what, &coming.connection),
+                None => what,
             };
             self.held.push(Held {
                 at: coming.at(),
@@ -635,16 +590,35 @@ impl Listening {
         }
         due.sort_by_key(|held| held.at);
         for Held { at, what, .. } in due {
+            if let Come::Report(written) | Come::Ask(written, _) = &what {
+                self.runner.named(at, Named::read(written));
+            }
             match what {
                 Come::Report(written) => match Report::read(&written) {
+                    Some(Report::PermissionRequest(request)) => {
+                        let question = ItemKey::new(Uuid::new_v4().to_string());
+                        self.keeper_hears_of(&question, &request);
+                        locked(&self.door).is_asked_there(question);
+                        self.runner.hear(at, Report::PermissionRequest(request));
+                    }
                     Some(report) => self.runner.hear(at, report),
                     None => self.runner.missed(at, WhyMissed::Unreadable),
                 },
                 Come::Ask(written, connection) => match Report::read(&written) {
                     Some(Report::PermissionRequest(request)) => self.ask(at, request, connection),
                     Some(report) => self.runner.hear(at, report),
-                    None => self.runner.missed(at, WhyMissed::Unreadable),
+                    None => self.ask_not_seen(at),
                 },
+                Come::AskNotSeen => self.ask_not_seen(at),
+                Come::NotSeen(Some(call)) => self.runner.hear(at, Report::PreToolUse(*call)),
+                Come::NotSeen(None) => self.runner.missed(at, WhyMissed::Unreadable),
+                Come::Told(Told::Judged {
+                    call,
+                    held_back,
+                    notes,
+                }) => self.runner.judged(at, &call, held_back, notes),
+                Come::Told(Told::Undo(undo)) => self.runner.undo(at, undo),
+                Come::Told(Told::Nothing) => self.runner.tells_nothing(at),
                 Come::Missed(why) => self.runner.missed(at, why),
             }
         }
@@ -652,6 +626,7 @@ impl Listening {
 
     fn ask(&mut self, at: SaidAt, request: Request, connection: UnixStream) {
         let id = ItemKey::new(Uuid::new_v4().to_string());
+        self.keeper_hears_of(&id, &request);
         // Held until the question stands among those that wait, so a key comes before it or after it.
         let mut door = locked(&self.door);
         let is_taken = self.asking.len() < MOST_ASKS
@@ -659,6 +634,7 @@ impl Listening {
             && door.touched < Some(at);
         let ours = connection.try_clone().ok().filter(|_| is_taken);
         let Some(ours) = ours else {
+            door.is_asked_there(id.clone());
             self.runner.ask(at, id, request, Waits::InTheTerminal);
             return;
         };
@@ -669,6 +645,28 @@ impl Listening {
                 form,
                 connection,
             });
+        } else {
+            door.is_asked_there(id);
+        }
+    }
+
+    fn ask_not_seen(&mut self, at: SaidAt) {
+        let question = ItemKey::new(Uuid::new_v4().to_string());
+        if let Some(keeper) = self.keeper() {
+            keeper.is_asked(question.clone(), AskedOf::NotKnown);
+        }
+        locked(&self.door).is_asked_there(question);
+        self.runner.ask_not_seen(at);
+    }
+
+    fn keeper(&self) -> Option<&keeping::Keeper> {
+        self.calls.as_ref().and_then(Calls::keeper)
+    }
+
+    /// Before anybody can answer it.
+    fn keeper_hears_of(&self, question: &ItemKey, request: &Request) {
+        if let Some(keeper) = self.keeper() {
+            keeper.is_asked(question.clone(), self.runner.calls_asked_for(request));
         }
     }
 
@@ -694,7 +692,7 @@ impl Listening {
         let first_coming = self.first_coming();
         let held = self.held.iter().map(|held| held.due_at(first_coming));
         let coming = self.coming.iter();
-        let coming = coming.map(|one| (one.spoke + SILENT_FOR).min(one.since + REPORTED_BY));
+        let coming = coming.map(Coming::over_at);
         let looks = self.looks_at.into_iter().chain(self.looks_at_line);
         held.chain(coming).chain(looks).min()
     }
@@ -727,15 +725,6 @@ fn read_missed(file: &Path) -> String {
         let _ = opened.take(LONGEST_MISSED).read_to_string(&mut times);
     }
     times
-}
-
-/// Says that nobody hears any more, whatever ended the thread, so the next terminal starts another.
-struct IsHeard<'a>(&'a Shared);
-
-impl Drop for IsHeard<'_> {
-    fn drop(&mut self) {
-        self.0.to_do().is_heard = false;
-    }
 }
 
 fn listen(shared: &Shared) {
@@ -779,10 +768,7 @@ fn write_by(until: Instant, mut hook: &UnixStream, line: &[u8]) -> Option<()> {
             Ok(taken) => rest = rest.get(taken..)?,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                let left = until.checked_duration_since(Instant::now())?;
-                let left = Timespec::try_from(left).ok()?;
-                let mut room = [PollFd::new(hook, PollFlags::OUT)];
-                let _ = poll(&mut room, Some(&left));
+                waits_for(hook, PollFlags::OUT, until)?;
             }
             Err(_) => return None,
         }
@@ -790,5 +776,15 @@ fn write_by(until: Instant, mut hook: &UnixStream, line: &[u8]) -> Option<()> {
     Some(())
 }
 
+/// None once it is `until`.
+fn waits_for(hook: &UnixStream, what: PollFlags, until: Instant) -> Option<()> {
+    let left = until.checked_duration_since(Instant::now())?;
+    let left = Timespec::try_from(left).ok()?;
+    let _ = poll(&mut [PollFd::new(hook, what)], Some(&left));
+    Some(())
+}
+
+#[cfg(test)]
+mod judging_tests;
 #[cfg(test)]
 mod tests;

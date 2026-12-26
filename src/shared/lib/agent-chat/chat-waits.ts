@@ -7,6 +7,8 @@ import type { AppAddress } from '@/shared/lib/navigation/app-address';
 export interface ChatWaitAsk {
   action: 'execute' | 'edit' | 'delete' | 'read' | 'other';
   target: string | null;
+  /** `file` when `target` is a path or a concept; `title` when it is only the agent's words for the request. */
+  targetIs?: 'file' | 'title';
   /** The folder the agent says a command runs in; absent or `null` when it does not say. */
   cwd?: string | null;
   /** What the card holds, for a card whose turn has already ended; `target` then names every file known. */

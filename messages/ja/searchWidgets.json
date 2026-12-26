@@ -170,6 +170,7 @@
       "goTo_git": "Gitへ",
       "openSearchPalette": "検索を開く",
       "openSettings": "設定を開く",
+      "toggleTalk": "会話を開く、または隠す",
       "toggleDocsDrawer": "文書のクイックプレビューを開く・閉じる",
       "addConcept": "概念を追加",
       "undoHandChange": "手で行った最後の変更を元に戻す",

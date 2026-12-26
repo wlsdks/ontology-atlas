@@ -218,7 +218,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
           <section id={`automations-tabpanel-${lane}`} role="tabpanel" aria-labelledby={`automations-tab-${lane}`} className="motion-swap-in flex min-w-0 flex-1 flex-col">
             <AutomationBuilder key={builder.key} lane={lane} round={builder.round} startsOn={builder.startsOn}
               allowedHere={builder.round ? !runner.notAllowedHere.has(builder.round.id) : true}
-              agent={runner.agent} inRepository={runner.inRepository}
+              agent={runner.agent} agentStarts={runner.agentStarts} inRepository={runner.inRepository}
               services={services} folders={folders}
               existingNames={allSchedules.filter((round) => round.id !== builder.round?.id).map((round) => round.name)}
               running={builder.round !== null && runner.running?.roundId === builder.round.id}

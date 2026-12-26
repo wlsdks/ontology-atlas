@@ -31,6 +31,7 @@ pub mod fix_worktree;
 mod history;
 pub mod operations;
 
+pub use briefs::CommandsHere;
 #[cfg(any(test, feature = "test-hooks"))]
 pub use fix_start::pressed_in;
 

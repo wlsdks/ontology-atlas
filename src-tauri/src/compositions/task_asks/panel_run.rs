@@ -1,0 +1,375 @@
+//! The run of Claude Code that a panel's choices stand for. The page names what it wants; every rule, option and
+//! file of the run is made from here on.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use crate::claude_run::{
+    AddedRules, Sources, ToolsOfAtlas, Writes, follows_the_person, has_no_tool,
+    refuses_to_read_below,
+};
+use agent_talk::{SessionName, TurnLimit};
+use atlas_contract::Text;
+use confined_files::verbatim;
+use serde_json::{Map, Value, json};
+use terminal_host::{
+    JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, Servers, Settings,
+    Tools,
+};
+use turn_judge::tools_open_in_a_talk;
+use uuid::Uuid;
+
+use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
+use crate::vault::{AskedVault, GrantedSource, opened_project};
+use crate::workarounds::CommandsHere;
+
+use super::operations::{
+    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandedConnector, TalkMode,
+    TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
+};
+use super::panel_judge::JudgeOfPanel;
+use super::panels::{Lines, LinesFor, RunKind};
+
+/// No connector may have a name that begins so: what Atlas lets through unasked goes by the server's name.
+const OF_ATLAS: &str = "atlas-vault";
+
+type FindToken = dyn Fn(&str) -> Option<String> + Send + Sync;
+type FindLines = dyn Fn(&RunKind, &Path, LinesFor) -> Option<PathBuf> + Send + Sync;
+type FindAdapterTalks = dyn Fn(&Path) -> Vec<(Uuid, PathBuf)> + Send + Sync;
+type KeepsConversation = dyn Fn(&Path, &Path) -> bool + Send + Sync;
+type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
+type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
+
+/// What only the app knows.
+pub(crate) struct OfTheApp {
+    /// Where a fix runs, by its id and one of its folders.
+    pub(crate) fix: Box<FindFix>,
+    /// The program of Atlas's own server.
+    pub(crate) atlas_server: Box<dyn Fn() -> Option<PathBuf> + Send + Sync>,
+    /// The token of a connector, by its reference.
+    pub(crate) token: Box<FindToken>,
+    /// Where the lines of a run's conversations stand. `None` where Atlas has no place to keep any.
+    pub(crate) lines: Arc<FindLines>,
+    /// What the adapter of the chat protocol kept of a folder before a terminal ran there: each with its file.
+    pub(crate) adapter_talks: Box<FindAdapterTalks>,
+    /// Whether a file is where Claude Code keeps what is said in a folder.
+    pub(crate) keeps_conversation: Box<KeepsConversation>,
+    /// Whether an agent has the conversation open now, as far as Claude Code's own list says.
+    pub(crate) runs_now: Box<RunsElsewhere>,
+}
+
+pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
+    match run {
+        TalkRun::InTheFolder {} => RunKind::InTheFolder,
+        TalkRun::OnAFix { fix } => RunKind::OnAFix(fix.as_str().to_owned()),
+        TalkRun::WithoutTools {} => RunKind::WithoutTools,
+    }
+}
+
+/// Where the agent starts.
+pub(crate) enum PlaceOfRun {
+    Folder(PathBuf),
+    Fix(PlaceOfFix),
+}
+
+impl PlaceOfRun {
+    pub(crate) fn folder(&self) -> &Path {
+        match self {
+            Self::Folder(folder) | Self::Fix(PlaceOfFix { folder, .. }) => folder,
+        }
+    }
+
+    pub(super) const fn fix(&self) -> Option<&PlaceOfFix> {
+        match self {
+            Self::Folder(_) => None,
+            Self::Fix(fix) => Some(fix),
+        }
+    }
+}
+
+impl OfTheApp {
+    pub(crate) fn place(&self, asked: &TalkOpenInput) -> Result<PlaceOfRun, TalkOpenFailure> {
+        self.place_of(&asked.folder, &kind_of(&asked.run))
+    }
+
+    pub(crate) fn place_of(
+        &self,
+        folder: &AskedVault,
+        run: &RunKind,
+    ) -> Result<PlaceOfRun, TalkOpenFailure> {
+        if let RunKind::OnAFix(fix) = run {
+            let found = (self.fix)(fix, folder.as_named());
+            return found.map(PlaceOfRun::Fix).map_err(|why| match why {
+                NoFolderOfFix::Gone => TalkOpenFailure::FixGone,
+                NoFolderOfFix::NotItsFolder => TalkOpenFailure::NoFolder,
+            });
+        }
+        let granted = folder.granted();
+        let granted = granted.map_err(|_| TalkOpenFailure::NoFolder)?;
+        Ok(PlaceOfRun::Folder(granted.into_path()))
+    }
+
+    pub(crate) fn lines_of(&self, run: &RunKind, folder: &Path) -> Lines {
+        let find = Arc::clone(&self.lines);
+        let (run, folder) = (run.clone(), folder.to_path_buf());
+        Box::new(move |lines_for| find(&run, &folder, lines_for))
+    }
+
+    /// The servers of the run, Atlas's own as `atlas_server`.
+    fn servers(
+        &self,
+        asked: &TalkOpenInput,
+        atlas_server: &str,
+    ) -> Result<Map<String, Value>, TalkOpenFailure> {
+        let mut servers = Map::new();
+        for one in asked.connectors.as_slice() {
+            servers.insert(one.name.as_str().to_owned(), self.connector(one)?);
+        }
+        if matches!(asked.atlas_server, AtlasServerFor::Nobody {}) {
+            return Ok(servers);
+        }
+        let program = (self.atlas_server)().ok_or(TalkOpenFailure::NoAtlasServer)?;
+        let folder = asked.folder.as_named();
+        let mut variables = Map::from_iter([("OATLAS_VAULT".to_owned(), json!(folder))]);
+        if let Some(code) = connected_code(asked) {
+            variables.insert("OATLAS_REPO_ROOT".into(), json!(code));
+        }
+        let server = json!({
+            "type": "stdio", "command": program, "args": [], "env": variables,
+        });
+        servers.insert(atlas_server.to_owned(), server);
+        Ok(servers)
+    }
+
+    fn connector(&self, one: &HandedConnector) -> Result<Value, TalkOpenFailure> {
+        Ok(match &one.reached {
+            ConnectorReached::ByCommand { command, args, env } => {
+                let args: Vec<_> = args.as_slice().iter().map(Text::as_str).collect();
+                json!({
+                    "type": "stdio", "command": command.as_str(), "args": args,
+                    "env": self.values(env.as_slice())?,
+                })
+            }
+            ConnectorReached::OverHttp { url, headers } => json!({
+                "type": "http", "url": url.as_str(), "headers": self.values(headers.as_slice())?,
+            }),
+        })
+    }
+
+    fn values(&self, values: &[ConnectorValue]) -> Result<Map<String, Value>, TalkOpenFailure> {
+        let values = values.iter().map(|one| {
+            let value = match &one.value {
+                ConnectorValueIs::Plain { value } => value.as_str().to_owned(),
+                ConnectorValueIs::Secret { reference } => (self.token)(reference.as_str())
+                    .ok_or(TalkOpenFailure::ConnectorSecretMissing)?,
+            };
+            Ok((one.name.as_str().to_owned(), value.into()))
+        });
+        values.collect()
+    }
+}
+
+/// The code that the map is of, which Atlas's server reads as well.
+fn connected_code(asked: &TalkOpenInput) -> Option<String> {
+    let AtlasServerFor::TheFolder { source_root } = &asked.atlas_server else {
+        return None;
+    };
+    let named = source_root.as_ref().map(|root| root.as_str().to_owned());
+    named.or_else(|| opened_project(asked.folder.as_named()))
+}
+
+/// By each name it has: a rule holds for a link only where both do.
+fn names_of(folder: &str) -> Vec<PathBuf> {
+    let named = PathBuf::from(folder);
+    let real = verbatim::canonicalize(&named).ok();
+    let real = real.filter(|real| *real != named);
+    std::iter::once(named).chain(real).collect()
+}
+
+/// What the run asks and lets go beside the person's own settings.
+fn rules_of(
+    asked: &TalkOpenInput,
+    place: &PlaceOfRun,
+    atlas_server: Option<&str>,
+) -> Map<String, Value> {
+    if matches!(asked.run, TalkRun::WithoutTools {}) {
+        return has_no_tool();
+    }
+    let open: Vec<&str> = tools_open_in_a_talk().collect();
+    let code = connected_code(asked).map_or_else(Vec::new, |code| names_of(&code));
+    let sources = place.folder().join("sources");
+    let fix = place.fix();
+    let in_a_sandbox = fix.filter(|fix| fix.commands == CommandsHere::InASandbox);
+    follows_the_person(&AddedRules {
+        atlas: atlas_server.map(|server| ToolsOfAtlas {
+            server,
+            open: &open,
+        }),
+        code: &code,
+        sources: fix.is_none().then(|| Sources {
+            folder: &sources,
+            is_there: sources.is_dir(),
+        }),
+        sandbox_closes: in_a_sandbox.map(|fix| fix.git_folders.as_slice()),
+        writes: if fix.is_some() {
+            Writes::InItsFolder
+        } else {
+            Writes::WhereTheyMay
+        },
+    })
+}
+
+/// A run without a tool does nothing that a limit is for.
+fn limit_of(asked: &TalkOpenInput, limit: TurnLimit) -> TurnLimit {
+    match asked.run {
+        TalkRun::WithoutTools {} => TurnLimit::Follows,
+        TalkRun::InTheFolder {} | TalkRun::OnAFix { .. } => limit,
+    }
+}
+
+/// What can be refused before anything is asked of the disk or the keychain.
+pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
+    let message = asked.message.as_str();
+    if message.trim().is_empty() {
+        return Err(TalkOpenFailure::NoMessage);
+    }
+    if message.len() > LONGEST_FIRST_MESSAGE || message.contains('\0') {
+        return Err(TalkOpenFailure::TooLong);
+    }
+    let TalkProgram::ClaudeCode = asked.program;
+    model(asked)?;
+    let mut names = BTreeSet::new();
+    for one in asked.connectors.as_slice() {
+        let name = as_tools_are_named(one.name.as_str());
+        let is_taken = name.is_empty() || name.starts_with(&as_tools_are_named(OF_ATLAS));
+        if is_taken || !names.insert(name) {
+            return Err(TalkOpenFailure::ConnectorNameTaken);
+        }
+    }
+    if let AtlasServerFor::TheFolder {
+        source_root: Some(root),
+    } = &asked.atlas_server
+    {
+        GrantedSource::named(root.as_str()).map_err(|_| TalkOpenFailure::NoFolder)?;
+    }
+    Ok(())
+}
+
+/// As a tool of the server is called: two names that differ in nothing else are one there.
+fn as_tools_are_named(server: &str) -> String {
+    let letters = server.trim().chars();
+    letters
+        .map(|letter| match letter {
+            _ if letter.is_ascii_alphanumeric() => letter.to_ascii_lowercase(),
+            _ => '_',
+        })
+        .collect()
+}
+
+fn model(asked: &TalkOpenInput) -> Result<Option<ModelName>, TalkOpenFailure> {
+    let name = asked.model.as_ref();
+    name.map(|name| ModelName::read(name.as_str()).ok_or(TalkOpenFailure::NoSuchModel))
+        .transpose()
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct OfOpening {
+    pub(crate) id: Uuid,
+    /// By which the panel knows its conversation, and finds its undo.
+    pub(crate) conversation: Uuid,
+}
+
+/// Reads the keychain where a connector has a token.
+pub(crate) fn prepare(
+    app: &OfTheApp,
+    place: &PlaceOfRun,
+    asked: &TalkOpenInput,
+    start: RuledStart,
+    name_of_atlas_server: &str,
+    of: OfOpening,
+) -> Result<RuledRun, TalkOpenFailure> {
+    let servers = app.servers(asked, name_of_atlas_server)?;
+    let atlas_server = match asked.atlas_server {
+        AtlasServerFor::Nobody {} => None,
+        AtlasServerFor::TheFolder { .. } => Some(name_of_atlas_server.to_owned()),
+    };
+    let tools = match asked.run {
+        TalkRun::WithoutTools {} => Tools::None,
+        TalkRun::InTheFolder {} | TalkRun::OnAFix { .. } => Tools::TheUsual,
+    };
+    let own = asked
+        .instructions
+        .as_ref()
+        .map(|own| own.as_str().to_owned());
+    let of_atlas = atlas_server.as_ref().map(|name| {
+        format!("The tools of Atlas, for the map of this folder, are those of the server `{name}`.")
+    });
+    let instructions: Vec<String> = own.into_iter().chain(of_atlas).collect();
+    let rules = rules_of(asked, place, atlas_server.as_deref());
+    let judge = JudgeOfPanel::of(
+        asked,
+        place,
+        connected_code(asked).as_deref(),
+        atlas_server.as_deref(),
+        of.conversation,
+    );
+    Ok(RuledRun {
+        start,
+        message: asked.message.as_str().to_owned(),
+        instructions: (!instructions.is_empty()).then(|| instructions.join("\n\n")),
+        rules: Arc::new(move |own| closed_to(&rules, own)),
+        servers: Servers(servers),
+        // The person's own or the repository's may let go what a fix is held to.
+        settings: match place {
+            PlaceOfRun::Folder(_) => Settings::ThePersons,
+            PlaceOfRun::Fix(_) => Settings::TheRulesAlone,
+        },
+        tools,
+        mode: match asked.mode {
+            TalkMode::Plans => Mode::Plans,
+            _ if place.fix().is_some() => Mode::Asks,
+            TalkMode::ThePersons => Mode::ThePersons,
+            TalkMode::Asks => Mode::Asks,
+            TalkMode::AcceptsEdits => Mode::AcceptsEdits,
+            TalkMode::Auto => Mode::Auto,
+        },
+        model: model(asked)?,
+        atlas_server,
+        limit: limit_of(asked, asked.limit),
+        message_id: of.id,
+        limit_of_talk: limit_of(asked, asked.limit_of_talk),
+        judge: judge.map(|judge| Arc::new(judge) as Arc<dyn JudgesCalls>),
+    })
+}
+
+/// The rules, by which the run does not read its own folder either: tokens of its servers stand there. `None`
+/// for a folder whose name no rule can hold.
+fn closed_to(rules: &Map<String, Value>, own: &[PathBuf]) -> Option<Map<String, Value>> {
+    let mut rules = rules.clone();
+    let refused = rules.get_mut("permissions")?.get_mut("deny")?;
+    let refused = refused.as_array_mut()?;
+    for folder in own {
+        refused.push(refuses_to_read_below(folder)?.into());
+    }
+    Some(rules)
+}
+
+/// A new one, with 100 random bits: nobody can have written it into a file before. A tool of it is called
+/// `mcp__<server>__<tool>`, for which some models take 64 letters at most.
+pub(crate) fn name_of_atlas_server() -> String {
+    const LETTERS: &[u8; 32] = b"abcdefghijklmnopqrstuvwxyz234567";
+    const RANDOM_LETTERS: usize = 20;
+    let bytes = [Uuid::new_v4(), Uuid::new_v4()].into_iter().flat_map(|id| {
+        // The seventh and the ninth say of which kind the id is.
+        let bytes = id.into_bytes().into_iter().enumerate();
+        bytes.filter_map(|(place, byte)| (place != 6 && place != 8).then_some(byte))
+    });
+    let letters = bytes.filter_map(|byte| LETTERS.get(usize::from(byte & 31)));
+    let rest: String = letters
+        .take(RANDOM_LETTERS)
+        .copied()
+        .map(char::from)
+        .collect();
+    format!("{OF_ATLAS}-{rest}")
+}

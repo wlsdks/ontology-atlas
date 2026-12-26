@@ -5,9 +5,10 @@ server and provides Play/Pause, frame scrubbing, 64/128px inspection, light/dark
 backgrounds and individual downloads. Reduced motion stays still; offscreen and
 hidden canvases pause.
 
-The pack contains **89 clips: 73 authored motions and 16 labelled compositions**.
-There are **54 authored clips with 24 timed poses** and **19 with 32**. Each composition has **47**. These are authored pose counts, not display fps.
-The pack also has **16 static poses**, including separately simplified 32px/16px faces.
+The pack contains **92 clips: 76 authored motions and 16 labelled compositions**.
+There are **57 authored clips with 24 timed poses** and **19 with 32**. Each composition has **47**. These are authored pose counts, not display fps.
+The pack also has **20 static poses**, including separately simplified 32px/16px faces and
+the 32px faces of four working states, typed in `scripts/brand/moru-small-faces.mjs`.
 Singing with notes, a fish friend, a happy dance and a tiny Moru chorus are
 included as expressive clips. Shy smiles, a ball game with a friend, three cuddling
 pups and rain/snow/breeze scenes extend the catalogue. The compass is the approved
@@ -31,7 +32,7 @@ Use `preview.html?clip=pup-peek` to open a particular motion.
 - [Source manifest](moru-source.json): source-sheet cells and composed sequences.
 - Source prompts: [v1](source/generation-v1.json), [v2](source/generation-v2.json),
   [v3](source/generation-v3.json), [v4](source/generation-v4.json), [v5](source/generation-v5.json), [v6](source/generation-v6.json), [v7](source/generation-v7.json), [v8](source/generation-v8.json), and [v9](source/generation-v9.json).
-- Clips drawn in code: [the eleven Work status clips](../../../scripts/brand/moru-work-clips.mjs), posed from the neutral pose into `source/motion-v10/` by `pnpm brand:work-clips`.
+- Clips drawn in code: [the Work status clips and the companion's glide, picked-up and cut-off](../../../scripts/brand/moru-work-clips.mjs), posed from the neutral pose into `source/motion-v10/` by `pnpm brand:work-clips`.
 - [Pose showcase](moru-poses-showcase.png) and [1024px app icon](icons/atlas-compass-1024.png).
 
 `sprites/{64,128}/{authored,composed}` contains transparent frame strips.
@@ -70,7 +71,7 @@ fan-out is documented in [Brand](../../../docs/design/brand.md#rebuild).
 
 <img src="moru-poses-showcase.png" width="400" height="400" alt="Moru's 16 poses" />
 
-## All 73 drawn motions
+## All 76 drawn motions
 
 ### Waiting
 
@@ -118,6 +119,9 @@ fan-out is documented in [Brand](../../../docs/design/brand.md#rebuild).
 <img src="animated/gif/authored/moru-two-sheets.gif" width="128" height="128" alt="Moru comparing two sheets" />
 <img src="animated/gif/authored/moru-pin-note.gif" width="128" height="128" alt="Moru pinning a note to a board" />
 <img src="animated/gif/authored/moru-board-point.gif" width="128" height="128" alt="Moru pointing along a small board" />
+<img src="animated/gif/authored/moru-glide.gif" width="128" height="128" alt="Moru gliding across the window" />
+<img src="animated/gif/authored/moru-picked-up.gif" width="128" height="128" alt="Moru held up with its flippers hanging" />
+<img src="animated/gif/authored/moru-cut-off.gif" width="128" height="128" alt="Moru cut off, with crossed eyes" />
 <img src="animated/gif/authored/moru-clap.gif" width="128" height="128" alt="Moru celebrating observed completion" />
 </p>
 
