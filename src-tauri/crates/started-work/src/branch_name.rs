@@ -39,7 +39,7 @@ const GREETINGS: [&str; 14] = [
     "ok",
 ];
 const POLITE: &str = "please";
-/// Before a word it is "four", as in "네 번째", and "yes" only before a mark.
+/// Before a word it is the number, as in "the fourth", and "yes" only before a mark.
 const YES_OR_FOUR: &str = "네";
 
 /// The last syllable of the word a Korean particle follows ends in a consonant, or does not.
