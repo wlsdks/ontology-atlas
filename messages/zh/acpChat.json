@@ -269,7 +269,9 @@
     "connectSource": "连接代码文件夹",
     "disconnectSource": "断开代码文件夹",
     "judgeMeaning": "判定已记录的语义",
-    "findTools": "查找工具"
+    "findTools": "查找工具",
+    "askPerson": "向你提问",
+    "showPlan": "显示计划"
   },
   "toolKind": {
     "read": "读取",
@@ -753,6 +755,6 @@
         "for-the-person-everywhere": "对你，在所有文件夹中"
       }
     },
-    "keepsAsking": "后台命令可能仍在运行，所以此对话仍会在每次写入前询问。新对话会按你的设置进行。"
+    "keepsAsking": "后台命令可能仍在运行，所以此对话会继续询问。"
   }
 }

@@ -269,7 +269,9 @@
     "connectSource": "코드 폴더 연결",
     "disconnectSource": "코드 폴더 연결 끊기",
     "judgeMeaning": "기록된 의미 판정",
-    "findTools": "쓸 도구 찾기"
+    "findTools": "쓸 도구 찾기",
+    "askPerson": "나에게 묻기",
+    "showPlan": "계획 보여 주기"
   },
   "toolKind": {
     "read": "읽기",
@@ -753,6 +755,6 @@
         "for-the-person-everywhere": "모든 폴더에서 나에게"
       }
     },
-    "keepsAsking": "백그라운드 명령이 아직 돌고 있을 수 있어서, 이 대화는 쓰기 전에 계속 물어요. 새 대화는 내 설정대로 해요."
+    "keepsAsking": "백그라운드 명령이 돌고 있을 수 있어서 이 대화는 계속 물어요."
   }
 }

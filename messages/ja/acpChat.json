@@ -269,7 +269,9 @@
     "connectSource": "コードフォルダを接続",
     "disconnectSource": "コードフォルダの接続を解除",
     "judgeMeaning": "記録された意味を判定",
-    "findTools": "使うツールを探す"
+    "findTools": "使うツールを探す",
+    "askPerson": "あなたに質問",
+    "showPlan": "計画を表示"
   },
   "toolKind": {
     "read": "読み取り",
@@ -753,6 +755,6 @@
         "for-the-person-everywhere": "すべてのフォルダで自分に"
       }
     },
-    "keepsAsking": "バックグラウンドのコマンドがまだ実行中かもしれないため、この会話では引き続き書き込みのたびに確認します。新しい会話は自分の設定に従います。"
+    "keepsAsking": "バックグラウンドのコマンドが実行中かもしれないため、この会話は確認を続けます。"
   }
 }

@@ -222,7 +222,7 @@ export function useTalkSession({
     const isCutShort = active.cancelRequested || stopReason === 'session_closed';
     // One stopped in the terminal: nothing here told the person so.
     const isStoppedThere = !isCutShort && stopReason === 'cancelled';
-    const endedEarly = stopReason === 'not_sent' ? null : isCutShort || isStoppedThere ? 'stopped' : outcome === 'failed' ? 'failed' : null;
+    const endedEarly = stopReason === 'not_sent' || stopReason === 'not_told' ? null : isCutShort || isStoppedThere ? 'stopped' : outcome === 'failed' ? 'failed' : null;
     if (endedEarly) noteEndedEarly(active.start.sessionId, eventsRef.current, active.start.userEventId, endedEarly);
     if (isStoppedThere) markEndedEarly(active.start.sessionId);
     if (outcome === 'completed') setRetriedError(null);

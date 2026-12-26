@@ -269,7 +269,9 @@
     "connectSource": "Connect a source",
     "disconnectSource": "Disconnect a source",
     "judgeMeaning": "Judge the recorded meaning",
-    "findTools": "Find a tool"
+    "findTools": "Find a tool",
+    "askPerson": "Ask you",
+    "showPlan": "Show the plan"
   },
   "toolKind": {
     "read": "Read",
@@ -753,6 +755,6 @@
         "for-the-person-everywhere": "For you, in every folder"
       }
     },
-    "keepsAsking": "This conversation still asks before every write: a background command may still be running. A new conversation goes by your settings."
+    "keepsAsking": "This conversation keeps asking, as a background command may still run."
   }
 }

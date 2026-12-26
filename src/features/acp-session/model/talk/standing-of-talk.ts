@@ -27,8 +27,10 @@ export const notBegunFailure = (why: WhyNotBegun): string => openFailure(why ===
 /** `not-begun`: no agent ran, so what it was to be told went to nobody. */
 export type TurnBecame = { kind: 'goes-on' } | { kind: 'not-begun'; error: string } | { kind: 'over'; stopReason: 'end_turn' | 'cancelled' | 'not_told' } | { kind: 'failed'; error: string };
 
+const AT_WORK: ReadonlySet<TalkView['stands']> = new Set(['works', 'asks', 'asks-elsewhere']);
+
 /** How `turn` stands. `null`: it has not begun; `not-held`: later turns took its place, and nothing tells how it ended. */
-export function turnBecame({ stands, notBegun, hears }: Pick<TalkView, 'stands' | 'notBegun' | 'hears'>, turn: TalkTurn | 'not-held' | null): TurnBecame {
+export function turnBecame({ stands, notBegun, hears, turns }: Pick<TalkView, 'stands' | 'notBegun' | 'hears' | 'turns'>, turn: TalkTurn | 'not-held' | null): TurnBecame {
   if (notBegun !== null) return { kind: 'not-begun', error: notBegunFailure(notBegun) };
   if (turn === 'not-held') return { kind: 'over', stopReason: 'not_told' };
   const { ended } = turn ?? {};
@@ -36,7 +38,10 @@ export function turnBecame({ stands, notBegun, hears }: Pick<TalkView, 'stands' 
     case 'whole': return { kind: 'over', stopReason: 'end_turn' };
     case 'stopped': return { kind: 'over', stopReason: 'cancelled' };
     case 'failed': return { kind: 'failed', error: wordsOfFailure(ended.by) };
-    case 'not-told': return { kind: 'over', stopReason: 'not_told' };
+    case 'not-told':
+      if (stands === 'ended') return { kind: 'failed', error: AGENT_EXITED };
+      // What became of the agent is told right after the end of its turn.
+      return AT_WORK.has(stands) && turns.at(-1)?.id === turn?.id ? { kind: 'goes-on' } : { kind: 'over', stopReason: 'not_told' };
     // Its terminal shows how it goes on, and nothing else ever will.
     case undefined: return hears === 'no-more' || hears === 'nothing' ? { kind: 'over', stopReason: 'not_told' } : stands === 'ended' ? { kind: 'failed', error: AGENT_EXITED } : { kind: 'goes-on' };
   }

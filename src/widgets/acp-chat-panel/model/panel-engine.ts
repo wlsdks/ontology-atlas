@@ -1,7 +1,5 @@
 import { authRepairOf } from '@/features/acp-session';
-
-/** Whether the panels talk with the person's own Claude Code in a terminal of Atlas. Off until Atlas can open one. */
-const IS_CLAUDE_IN_TERMINAL = false;
+import { IS_CLAUDE_IN_TERMINAL } from '@/shared/lib/agent-chat/claude-in-terminal';
 
 export type PanelEngine = 'talk' | 'acp';
 

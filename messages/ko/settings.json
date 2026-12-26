@@ -222,6 +222,7 @@
   "wikiWriteModeAskCaption": "문서를 쓸 때마다 권한을 요청해요.",
   "askBeforeEveryWriteLabel": "쓰기 전에 매번 묻기",
   "askBeforeEveryWriteOffCaption": "에이전트가 이 폴더의 마크다운 파일을 묻지 않고 쓰고, 바꾼 것은 하나씩 되돌릴 수 있어요. 폴더 밖 변경, 숨김 파일, 에이전트 지침 파일, 다른 종류의 파일, 셸 명령, 한 번의 요청에서 다섯 개를 넘는 삭제는 계속 물어요.",
+  "askBeforeEveryWriteOffCaptionTalk": "Claude Code는 내 Claude Code 설정대로 묻고, Atlas의 지도 도구로는 묻지 않고 써요. Codex는 이 폴더의 마크다운 파일을 묻지 않고 쓰고, 그 밖의 변경과 명령은 계속 물어요. 바꾼 것은 되돌릴 수 있어요.",
   "askBeforeEveryWriteOnCaption": "에이전트가 쓸 때마다 답을 기다려요. 이 프로젝트의 에이전트 설정 파일이 허용한 명령은 예외예요. Atlas에서 Codex에 계속 허용해 둔 명령은 지워져요.",
   "askBeforeEveryWriteOn": "켬",
   "askBeforeEveryWriteOff": "끔"

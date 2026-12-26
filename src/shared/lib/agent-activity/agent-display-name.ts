@@ -1,3 +1,4 @@
+import { IS_CLAUDE_IN_TERMINAL } from '@/shared/lib/agent-chat/claude-in-terminal';
 import { ownValue } from '@/shared/lib/own-value';
 
 /**
@@ -10,7 +11,7 @@ const KNOWN_AGENT_NAMES: Readonly<Record<string, string>> = {
   'codex-acp': 'Codex',
   'claude-code': 'Claude Code',
   'claude-mcp-client': 'Claude Code',
-  'claude-acp': 'Claude Agent',
+  'claude-acp': IS_CLAUDE_IN_TERMINAL ? 'Claude Code' : 'Claude Agent',
   cursor: 'Cursor',
   antigravity: 'Antigravity',
   'ontology-atlas-cli': 'Atlas CLI',

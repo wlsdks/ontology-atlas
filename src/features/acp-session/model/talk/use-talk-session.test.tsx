@@ -32,6 +32,7 @@ vi.mock('use-intl', () => ({ useLocale: () => 'en', useTranslations: () => (key:
 import { writeAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 
 import type { UseAcpSessionOptions } from '../use-acp-session';
+import { AGENT_EXITED } from '../trouble/acp-trouble';
 import { ALLOW_ONCE } from './ask-of-talk';
 import { pastTalks } from './past-talks';
 import { CANNOT_GO_ON } from './talk-contract';
@@ -225,6 +226,18 @@ describe('a conversation over the talk', () => {
     await act(async () => talk.begin('Hello', 'at-the-start'));
     expect(now().talk.needs).toBeNull();
   });
+});
+
+it('says that a program ended in the middle of an answer, though the turn is told over first', async () => {
+  const { talk, now, sent } = await working();
+  // As Rust tells it: the turn, then where the agent stands.
+  await act(async () => {
+    talk.tell({ kind: 'turned', turn: turnOf('turn-1', { ended: { kind: 'not-told' } }) }, { kind: 'stands', stands: 'ended' });
+    await sent;
+  });
+  expect(now().status).toBe('error');
+  expect(now().error).toBe(AGENT_EXITED);
+  expect(now().isUp).toBe(false);
 });
 
 describe('a turn that follows is begun as its own', () => {
