@@ -239,7 +239,7 @@ test("a project's presses stand under its name", async ({ page }) => {
   const [text, acts] = await header.evaluate((element) => [...element.children].map((child) => child.getBoundingClientRect().toJSON() as DOMRect));
   expect(acts!.y).toBeCloseTo(text!.y + text!.height + 12, 0);
   expect(acts!.x).toBeCloseTo(text!.x, 0);
-  expect(await pastThePage(page)).toEqual([]);
+  await expect.poll(() => pastThePage(page), "the map's columns are laid out again for the room they have").toEqual([]);
 });
 
 test("Documents starts with its list closed, and its own button opens it", async ({ page }) => {

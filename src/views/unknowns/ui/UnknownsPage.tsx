@@ -564,7 +564,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
                 outcome={shownOutcome}
                 copy={askedCount > 0 ? { label: t('copyQuestions', { count: askedCount }), onPress: () => void copyQuestions() } : null}
               />
-              <div data-testid="unknowns-workspace" className={cn(styles.work, '@max-[50rem]/page:grid-rows-[168px_minmax(0,1fr)]')}>
+              <div data-testid="unknowns-workspace" className={styles.work}>
                 <div ref={listScroll} className={cn(styles.list, 'atlas-scroll-quiet')}>
                   <UnknownsList
                     groups={blocks}
