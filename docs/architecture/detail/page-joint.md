@@ -783,7 +783,7 @@ before a screen sees it.
 acknowledges, and the next items follow; had it hung for longer, the conversation as it is now follows
 instead, and the screen redraws once. Today the page buffers early events itself
 with its own two bounds and stops the agent on overflow
-(`src/shared/lib/agent-chat/tauri-acp.ts:295-296`, `:305-315`); in the target the overflow costs a
+(`src/shared/lib/agent-chat/agent-runtimes.ts:295-296`, `:305-315`); in the target the overflow costs a
 redraw, not the conversation.
 
 **Why.** The alternatives are an unbounded buffer on either side (a hung page grows Rust's memory)

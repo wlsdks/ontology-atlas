@@ -139,7 +139,7 @@ Attach it to any installed-app bug report. Its first line stamps the app
 version. Rotation keeps one file: at the 5 MiB cap it is replaced.
 
 The log is `Info` level and records what the app did (startup, vault watcher
-lifecycle, ACP session events, window-geometry fallbacks), never vault content,
+lifecycle, agent talk events, window-geometry fallbacks), never vault content,
 prompts, or secrets. It lives outside the vault, nothing reads it back or
 uploads it, and sharing it is the owner's action.
 `.ontology-atlas/llm-audit.jsonl` in the vault remains the ledger for opt-in

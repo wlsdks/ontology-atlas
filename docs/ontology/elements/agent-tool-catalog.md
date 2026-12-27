@@ -20,7 +20,7 @@ A tool off that list, or a folder that is not a granted vault, is refused before
 - The remembered replies the sent log names.
 
 ## Excludes
-- Whether a write needs a card; the ACP chat's write rule decides.
+- Whether a write needs a card; the chat's write rule decides.
 - Delete, merge and rename.
 
 ## Uncertainty

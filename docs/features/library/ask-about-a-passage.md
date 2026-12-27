@@ -90,7 +90,7 @@ Waiting is still, reduced motion retains the state markers, and idle work emits
 no animation frames. Existing write permission and validation policies are unchanged.
 
 **Closing the dock puts the conversation away** (2026-09-08). Pressing X on the Library's
-conversation used to end it: the panel unmounted, its ACP session stopped, and the adapter
+conversation used to end it: the panel unmounted, its session stopped, and the adapter
 process was killed — so a turn in flight died with the press and the transcript went with
 it. The panel now stays mounted behind the shut frame. The frame is what closes, in the
 same width movement as before, and while it is shut it is `inert` and `aria-hidden`, so

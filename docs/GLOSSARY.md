@@ -54,7 +54,7 @@ chose among several possible words, the reason is given.
 | **ego graph** | A node plus its direct neighbours | Standard in social-network analysis ("ego network") |
 | **spine / circuit / element** | The map's three zoom tiers, outermost to innermost | Repo-specific. Defined in `docs/design/ontology-map.md` |
 | **dome** | The map's 3D projection mode | Repo-specific |
-| **ACP** | Agent Client Protocol — how a coding agent talks to the app | Upstream protocol name |
+| **ACP** | Agent Client Protocol. No chat uses it since 2026-12-27; the name stays in ids and files people already have (`claude-acp`, `acp-work.jsonl`) | Upstream protocol name |
 
 ---
 
@@ -89,7 +89,7 @@ Do **not** unify these. A sweep that collapses them destroys meaning. Measured
 | Word | One sense | A different sense |
 |---|---|---|
 | `gate` in `ontology-map/*-gate.ts` | a **runtime conditional** — skip an idle frame, cluster past a density threshold | not a CI gate |
-| `gate` in ACP code | a **permission checkpoint** — the user approves a write | not a CI gate |
+| `gate` in talk code | a **permission checkpoint** — the user approves a write | not a CI gate |
 | `repository` | the **git repo** (~780 occurrences, every one legitimate) | never the vault |
 | `ramp` as a verb | motion **ramping down** (deceleration) | not a value list |
 | `ladder` | `Esc` dismissal order; `ConnectLadder`'s three steps | not a value ramp |

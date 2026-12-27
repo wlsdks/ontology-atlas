@@ -10,7 +10,7 @@ enforced_by: [src/entities/analysis-record/lib/analysis-store.ts, src-tauri/crat
 
 # Analysis records
 
-Atlas keeps each in-app ACP analysis as a separate Markdown file under
+Atlas keeps each in-app agent analysis as a separate Markdown file under
 `.ontology-atlas/analyses/` in the folder captured when the request starts.
 Two requests are recorded: a review that asks for the findings block, and the
 map's code-check investigation packet. An ordinary chat turn stays in the
@@ -43,7 +43,7 @@ Overview gives directional relations priority. Symmetric association labels
 appear when the person selects or points at their concept or connection.
 
 **Ask AI to review**, **Request a new review**, and **Continue the review from
-this result** explicitly send the visible task to the connected ACP runtime.
+this result** explicitly send the visible task to the connected agent.
 Ordinary drafts and the existing Flow prefill still require Send. These
 analysis actions ask for a read-only assessment; ontology/code writes keep
 their existing approval boundary. A follow-up records the exact parent run

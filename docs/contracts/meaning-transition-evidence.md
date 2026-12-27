@@ -22,7 +22,7 @@ vault/session/user-event/permission/tool-call identity, a recoverable proposal
 artifact reference, and ordered row operations, targets, guard digests and
 expected persisted digests. Numeric and string JSON-RPC request IDs remain
 distinct. The supplied explicit human decision seals the proposal, task and row
-manifest; ACP execution permission or completion cannot substitute for it.
+manifest; the execution permission or completion cannot substitute for it.
 
 Historical task-start evidence is separate from the decision's acceptance basis
 and the current acceptance observation. A complete outcome requires a known
@@ -69,7 +69,7 @@ navigation and fresh-successor evidence remain required before V4.1 is complete.
 
 `atlas-meaning-transition/v2` is the live-integration format; a V1 record stays
 readable in the archive. V2 stores the explicit meaning action separately from the
-snapshot creation time and from ACP execution permission. An accepted meaning
+snapshot creation time and from the execution permission. An accepted meaning
 decision therefore remains accepted when a later write is rejected or does not
 run. Without an explicit meaning action, no V2 transition is created.
 
@@ -79,7 +79,7 @@ first snapshot is an immediate `accepted_unverified`, rejected, or deferred
 decision record. Later terminal/readback snapshots are new immutable records
 linked by the previous event id, creation time, and record digest. The link must
 retain the exact decision id, task identity, proposal, meaning action, and
-structured ACP correlation basis. Source and vault Git observations belong to
+structured `acpCorrelation` basis. Source and vault Git observations belong to
 each snapshot and may honestly change after a write; they are immutable within
 that snapshot but are not rewritten into the earlier decision. The chain, rather than wall
 clock ordering, establishes succession; an identical snapshot retry keeps its
@@ -98,7 +98,7 @@ dirty state and source-basis id. The codec recomputes the proposal-binding diges
 an unavailable or malformed basis cannot produce `accepted_complete`.
 Observed Git repositories carry real repository id/revision/dirty facts;
 unavailable observations carry a reason and never substitute a folder path.
-ACP correlation is observed only for the exact structured MCP approval
+`acpCorrelation` is observed only for the exact structured MCP approval
 session/request/tool chain. Synthetic elicitation ids remain unavailable.
 
 An all-row completed and byte-matched terminal snapshot may say
