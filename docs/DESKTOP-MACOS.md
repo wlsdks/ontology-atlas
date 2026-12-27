@@ -450,6 +450,57 @@ after the build; that job installs nothing and runs only this script.
 `sign-macos` runs it again on its own runner before the certificate is
 imported. The `.p8` is written to a `0600` temporary file only for notarization.
 
+`APPLE_HAND_PROFILE_BASE64` is needed only once a release is built with the hand
+(`ATLAS_MAC_HAND=1`): the base64 of a Developer ID provisioning profile for
+`dev.jinan.ontology-atlas`. The signing puts it into the app with the entitlement
+for its keychain group, and refuses an app with the hand where it is missing,
+expired or does not fit. For a build on your own Mac, `ATLAS_HAND_PROFILE` names
+the file. An app without the hand uses neither.
+
+`.github/workflows/hand-trial.yml` is a manual run on `main` that makes one signed
+app with the hand and publishes nothing. Its first job finds the App
+ID, the Developer ID certificate and a fitting profile through App Store Connect's
+API and makes a missing App ID or the profile "Atlas Hand"; it never deletes or
+changes anything there, and never makes a certificate. Where Apple lists several
+certificates it stops and names their serial numbers, and `certificate_serial` picks
+the one in `APPLE_CERTIFICATE_P12_BASE64`.
+
+The app is not notarized and is built without link-time optimization, so it says
+nothing of Atlas's speed or size. `gh run download` sets no quarantine mark, so
+macOS starts the app you took from the run and stops a copy from a browser.
+
+The repository is public, so anyone signed in to GitHub can download what a run
+uploads. The signed app is therefore uploaded only encrypted, for one day, and only
+the private key you make here opens it. Never put `key.pem` into a run. In your
+clone, `profile_only` stops before the build and needs no certificate:
+
+```bash
+gh workflow run hand-trial.yml --ref main -f profile_only=true
+```
+
+For the app, make the pair in a private folder and start the run with the certificate:
+
+```bash
+T="$HOME/atlas-hand-trial"; mkdir -p "$T" && chmod 700 "$T"
+(umask 077; /usr/bin/openssl req -x509 -newkey rsa:4096 -nodes -sha256 -days 7 \
+  -subj "/CN=atlas-hand-trial" -keyout "$T/key.pem" -out "$T/certificate.pem")
+gh workflow run hand-trial.yml --ref main \
+  -f recipient_certificate="$(base64 -i "$T/certificate.pem" | tr -d '\n')"
+gh run list --workflow hand-trial.yml --limit 1
+```
+
+Once it is green, download the file, decrypt it, and compare both digests with the
+run's summary before you open the app:
+
+```bash
+gh run download <run-id> -n hand-trial-app -D "$T"
+/usr/bin/openssl cms -decrypt -binary -inform DER -in "$T/ontology-atlas-hand-trial.zip.cms" \
+  -recip "$T/certificate.pem" -inkey "$T/key.pem" -out "$T/ontology-atlas-hand-trial.zip"
+shasum -a 256 "$T/ontology-atlas-hand-trial.zip.cms" "$T/ontology-atlas-hand-trial.zip"
+ditto -x -k "$T/ontology-atlas-hand-trial.zip" "$T"
+rm "$T/key.pem"
+```
+
 In the workflow, `scripts/desktop/sign-macos-app.mjs` signs the helper Atlas Hand, the MCP
 program and then the `.app`, each with hardened runtime, and verifies with strict deep `codesign`, and with `--dmg`
 signs the DMG before notarization;

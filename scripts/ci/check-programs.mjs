@@ -52,6 +52,8 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/desktop-release/build-updater-manifest.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/check-macos-release-secrets.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/check-release-full-checks.mjs', runs: 'itself' },
+  { command: 'node scripts/desktop-release/make-hand-profile.mjs', runs: 'nothing' },
+  { command: 'node scripts/desktop-release/recipient-certificate.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/release-files/bind-release-digests.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/release-files/find-release-files.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/release-files/take-release-files.mjs', runs: 'itself' },
@@ -60,6 +62,7 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/desktop/check-release-ci-runs.mjs', runs: 'itself' },
   { command: 'node scripts/desktop/find-passing-run-of-tree.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop/package-macos-dmg.mjs --prepare', runs: 'nothing' },
+  { command: 'node scripts/desktop/sign-macos-app.mjs', runs: 'nothing' },
   { command: 'node scripts/download/stage-macos-release-assets.mjs', runs: 'nothing' },
   { command: 'node scripts/download/stage-windows-release-assets.mjs', runs: 'nothing' },
   // Refuses a push whose untracked files could hide a missing input, then lists files for lanes.
@@ -74,6 +77,7 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/release/verify-updater-signature.mjs', runs: 'itself' },
   { command: 'node scripts/verify-linux/check-glibc-floor.mjs', runs: 'itself' },
   { command: 'node scripts/verify-linux/verify-linux-app-launch.mjs', runs: 'itself' },
+  { command: 'node scripts/verify-macos/verify-hand-signing.mjs', runs: 'itself' },
   { command: 'node scripts/verify-macos/verify-macos-app-launch.mjs', runs: 'itself' },
   { command: 'node scripts/verify-macos/verify-macos-at-rest.mjs', runs: 'itself' },
   { command: 'node scripts/verify-windows/verify-windows-app-launch.mjs', runs: 'itself' },
@@ -89,6 +93,7 @@ export const SCRIPT_PROGRAMS = Object.freeze([
 export const PACKAGE_SCRIPT_BUILDS = Object.freeze([
   { script: 'build', runs: 'unread' },
   { script: 'build:site', runs: 'unread' },
+  { script: 'desktop:build:app:local', runs: 'unread' },
   { script: 'desktop:build:windows', runs: 'unread' },
   { script: 'docs-vault:build', runs: 'nothing' },
   { script: 'mcp:build-binary', runs: 'unread' },

@@ -416,7 +416,7 @@ fn register_operations<R: tauri::Runtime>(
     }));
     mac_hand::operations::register(catalogue, &desk);
     #[cfg(target_os = "macos")]
-    if mac_hand::IS_OFFERED && !stays_out_of_sight() {
+    if desk.is_offered() && !stays_out_of_sight() {
         app_shell::hand_guide::stands_by(app, &desk);
         app_shell::hand_control::stands_by(app, &desk);
     }

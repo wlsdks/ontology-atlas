@@ -83,6 +83,8 @@
     "offDetailAfter": "다시 켤 때까지 어떤 에이전트도 Mac 앱을 보거나 누르지 못해요. {last}",
     "notKept": "꺼진 상태를 저장하지 못했어요",
     "notKeptDetail": "Atlas를 다시 열면 켜져 있을 수 있어요.",
+    "onNotKept": "켜진 상태를 저장하지 못했어요",
+    "onNotKeptDetail": "Atlas를 다시 열면 꺼져 있을 거예요.",
     "last": "{app}에서 마지막으로 {step}.",
     "lastUnknown": "마지막 동작은 확인하지 못했어요.",
     "turnedOn": "켬",

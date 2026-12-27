@@ -7,8 +7,9 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { appSigningCommands } from '../lib/macos-artifact/app-signing.mjs';
+import { HAND_MARK } from '../lib/macos-artifact/hand-signing.mjs';
 import { HAND_BUNDLE, appFacts, handInside, handProgram, infoPlist, placeHand, placedHand } from './build-atlas-hand.mjs';
-import { appPrograms, askedForHand, askedForStandIn, shippedHandProblem, standInProblem } from './check-shipped-program.mjs';
+import { appProgramProblem, appPrograms, askedForStandIn, handMarkProblem, shippedHandProblem, standInProblem } from './check-shipped-program.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
@@ -76,12 +77,6 @@ test('packaging refuses a helper that is missing, empty, of another app or of an
   assert.match(shippedHandProblem(root, MAC), /has no program/);
 });
 
-test('what a workflow releases is built without the hand', () => {
-  assert.match(askedForHand({ GITHUB_ACTIONS: 'true', ATLAS_MAC_HAND: '1' }), /unset it/);
-  assert.equal(askedForHand({ GITHUB_ACTIONS: 'true' }), null);
-  assert.equal(askedForHand({ ATLAS_MAC_HAND: '1' }), null);
-});
-
 test('packaging refuses an app that would start the stand-in', (t) => {
   assert.equal(askedForStandIn({}), null);
   assert.match(askedForStandIn({ ATLAS_HAND_STAND_IN: '/x' }), /unset it/);
@@ -101,6 +96,34 @@ test('packaging refuses an app that would start the stand-in', (t) => {
   assert.equal(standInProblem(bundle), null);
   writeFileSync(path.join(bundle, 'Resources/deep/stand-in-hand.mjs'), '');
   assert.match(standInProblem(bundle), /never ships/);
+});
+
+test('packaging refuses an app whose mark of the hand is not what the build was asked for', (t) => {
+  const { program } = checkout(t);
+  assert.equal(handMarkProblem(program, MAC, {}), null);
+  assert.match(handMarkProblem(program, MAC, { ATLAS_MAC_HAND: '1' }), /does not carry the mark/);
+  assert.equal(handMarkProblem(program, 'x86_64-pc-windows-msvc', { ATLAS_MAC_HAND: '1' }), null);
+  writeFileSync(program, `\0${HAND_MARK}\0`);
+  assert.equal(handMarkProblem(program, MAC, { ATLAS_MAC_HAND: '1' }), null);
+  for (const env of [{}, { ATLAS_MAC_HAND: '0' }]) assert.match(handMarkProblem(program, MAC, env), /built with the hand/);
+});
+
+test('packaging looks at the program of the build that is packaged, debug or release', (t) => {
+  const { root } = checkout(t);
+  const debug = { TAURI_ENV_DEBUG: 'true' };
+  assert.match(appProgramProblem(root, MAC, {}), /there is no ontology-atlas/);
+  assert.equal(appProgramProblem(root, MAC, { ...debug, ATLAS_MAC_HAND: '1' }), null);
+  const place = (profile, text) => {
+    const folder = path.join(root, 'src-tauri/target', profile);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, 'ontology-atlas'), text);
+  };
+  place('debug', HAND_MARK);
+  assert.match(appProgramProblem(root, MAC, {}), /there is no ontology-atlas/);
+  assert.match(appProgramProblem(root, MAC, debug), /built with the hand/);
+  place('release', 'an app');
+  assert.equal(appProgramProblem(root, MAC, {}), null);
+  assert.equal(appProgramProblem(root, MAC, { ...debug, ATLAS_MAC_HAND: '1' }), null);
 });
 
 test('the inner programs are signed first, each with the hardened runtime and none with --deep', () => {

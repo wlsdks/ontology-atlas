@@ -15,9 +15,10 @@ use crate::board::{Board, Reading};
 use crate::calls::{Call, is_over};
 use crate::control::Control;
 use crate::guide::Looks;
+use crate::kept_item::{KeptItem, NoItem, PICKS_STAND_IN};
 use crate::operations::{HandState, HandStateSnapshot};
 use crate::picks::{NotRead, Picks};
-use crate::picks_item::{KeptPicks, NoItem, NotChanged, PICKS_STAND_IN, PicksItem};
+use crate::picks_item::{KeptPicks, NotChanged};
 use crate::record_file::{Found, RecordFile};
 use crate::records::Records;
 use crate::state::{HandTrouble, HandWaits};
@@ -28,6 +29,15 @@ use crate::system_calls::{Computer, NoComputer};
 const KEYCHAIN_ASKS: &str = "macOS asks the person whether Atlas may read its own list of the apps they allowed. Tell them that \
      you wait, and end your turn; they can let you go on.";
 
+/// The signing of an app looks for the first of these words in its program, to tell whether the hand is in
+/// it (`scripts/lib/macos-artifact/hand-signing.mjs`). A build without the hand has them nowhere.
+#[cfg(target_os = "macos")]
+const HAND_IS_IN_THIS_BUILD: &str = if crate::IS_OFFERED {
+    "atlas-mac-hand: the hand is in this build"
+} else {
+    "atlas-mac-hand: no hand"
+};
+
 /// The one desk of the app. Every clone is the same desk.
 #[derive(Clone)]
 pub struct Desk(Arc<Held>);
@@ -37,7 +47,9 @@ pub(crate) struct Parts {
     /// `false` where there is no hand at all.
     pub(crate) is_offered: bool,
     pub(crate) computer: Box<dyn Computer>,
-    pub(crate) item: Box<dyn PicksItem>,
+    pub(crate) item: Box<dyn KeptItem>,
+    /// What says that it is off beside the file; `None` where the file alone does.
+    pub(crate) off: Option<Box<dyn KeptItem>>,
     pub(crate) hand: Box<dyn Hand>,
     /// Whether a helper answers this Atlas at all: it takes one with a signing certificate.
     pub(crate) is_answered: bool,
@@ -82,6 +94,7 @@ impl Default for Desk {
             is_offered: false,
             computer: Box::new(NoComputer),
             item: Box::new(NoItem),
+            off: None,
             hand: Box::new(NoHand),
             is_answered: false,
             records: None,
@@ -109,7 +122,22 @@ impl Desk {
         use crate::atlas_hand::seat::{Seat, Starts};
         use crate::atlas_hand::stand_in::{NAMED, StandIn};
         use crate::atlas_hand::start::Bundled;
+        use crate::kept_item::keychain::Keychains;
+        use crate::kept_item::place::{IS_FROM_A_WORKFLOW, Signed, place_of};
+        use machine_calls::signed_by::{OwnGroup, own_group};
 
+        let signed = match own_group() {
+            OwnGroup::Named(group) => Signed::InGroup(group),
+            OwnGroup::Without => Signed::WithoutGroup,
+            OwnGroup::NotTold => Signed::NotTold,
+        };
+        let place = place_of(signed, IS_FROM_A_WORKFLOW);
+        log::info!("{HAND_IS_IN_THIS_BUILD}, and keeps the person's choices in: {place:?}");
+        let Some(keychains) = place.ok().and_then(|place| Keychains::open(&place)) else {
+            log::error!("the hand is not offered: there is no place for the person's choices");
+            return Self::default();
+        };
+        let off = keychains.off();
         let is_answered = NAMED.is_some() || machine_calls::signed_by::is_signed_for_the_hand();
         let starts: Box<dyn Starts> = match NAMED {
             Some(program) => Box::new(StandIn(program)),
@@ -123,10 +151,8 @@ impl Desk {
         Self::over(Parts {
             is_offered: true,
             computer: Box::new(crate::system_calls::ThisMac),
-            item: crate::picks_item::keychain::Keychain::open().map_or_else(
-                || Box::new(NoItem) as Box<dyn PicksItem>,
-                |item| Box::new(item),
-            ),
+            item: Box::new(keychains.picks()),
+            off: off.map(|off| Box::new(off) as Box<dyn KeptItem>),
             hand,
             is_answered,
             records: Some(app_data.join("hand")),
@@ -142,7 +168,11 @@ impl Desk {
     }
 
     pub(crate) fn over(parts: Parts) -> Self {
-        let switch = Switch::as_left(parts.records.as_deref());
+        let switch = Switch::as_left(
+            parts.records.as_deref(),
+            parts.off.as_deref(),
+            parts.item.as_ref(),
+        );
         let control = Control::as_left(parts.records.as_deref());
         let told = Arc::new(StreamOwner::new(HandStateSnapshot {
             is_offered: parts.is_offered,
@@ -166,6 +196,11 @@ impl Desk {
             apps: Mutex::new(None),
             told,
         }))
+    }
+
+    /// Whether this Atlas has the hand: the build was made with it and is signed as it has to be.
+    pub fn is_offered(&self) -> bool {
+        crate::IS_OFFERED && self.0.parts.is_offered
     }
 
     pub(crate) fn parts(&self) -> &Parts {
@@ -393,6 +428,7 @@ impl Desk {
             self.takes_over(&mut kept).map_err(NotChanged::NotRead)?;
         }
         let picks = kept.change(self.parts().item.as_ref(), edit)?;
+        self.keeps_on_with_the_picks();
         let picks = self.present(picks);
         let mut board = self.board();
         board.set_picks(picks);

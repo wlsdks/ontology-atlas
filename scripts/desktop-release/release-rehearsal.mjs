@@ -42,6 +42,8 @@ export const REHEARSAL_SKIPS = {
     "This step builds a temporary keychain from APPLE_CERTIFICATE_P12_BASE64. It cannot run without the secrets, and running it would touch this machine's keychain, so the rehearsal deliberately leaves it out.",
   "Enable Corepack pnpm":
     "This step installs pnpm on the runner. This machine already has pnpm, and whether the version matches the runner is answered by the tool probe above.",
+  "Place the provisioning profile of the hand":
+    "It writes APPLE_HAND_PROFILE_BASE64 to a file for the signing, which only an app built with the hand uses. This machine holds no Actions secret; ATLAS_HAND_PROFILE names the file here.",
   "Sign and notarize release artifact":
     "codesign (Developer ID) plus notarytool are required. The substitute on the build step already walked ad-hoc signing, the updater repack, DMG, checksum and install smoke; only Developer ID signing, notarization and DMG container signing are first stepped on by a real tag.",
   "Summarize macOS release assets": "It only writes a table into GITHUB_STEP_SUMMARY, so there is nothing here that can hold or fail.",

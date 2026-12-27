@@ -34,7 +34,7 @@ machine-calls = { path = "../machine-calls" }
 turn-door = { path = "../turn-door" }
 # An icon crosses to the page as text; the workspace already has it. MIT OR Apache-2.0.
 base64 = "0.23"
-# The picks are one Keychain item, kept as `model-calls` keeps the keys, whose crate an area may not
+# The picks, and that the hand is off, are Keychain items, kept as `model-calls` keeps the keys, whose crate an area may not
 # newly stand on. MIT OR Apache-2.0.
 keyring-core = "1.1"
 log = "0.4"
@@ -49,8 +49,9 @@ uuid = { version = "1", features = ["serde", "v4"] }
 
 # macOS's own calls, all in `src/system_calls/`; Tauri links each of these crates already.
 [target.'cfg(target_os = "macos")'.dependencies]
-# The login keychain, as in `model-calls`.
-apple-native-keyring-store = { version = "1", features = ["keychain"] }
+# The login keychain, as in `model-calls`, and for an Atlas signed for it the data protection keychain,
+# in a group of its own.
+apple-native-keyring-store = { version = "1", features = ["keychain", "protected"] }
 block2 = "0.6"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "libc", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSRunningApplication", "NSWorkspace", "objc2-core-graphics"] }
