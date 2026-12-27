@@ -903,7 +903,17 @@
         "not-heard": "Atlasが閉じ、終わりを確認できず"
       }
     },
-    "askReport": "終わったら、やり残したことと確認していないことを報告するよう書き添える"
+    "askReport": "終わったら、やり残したことと確認していないことを報告するよう書き添える",
+    "keep": {
+      "prefix": "{project}で{prefix}を使い続ける",
+      "done": "{project}で使い続けます",
+      "undo": "元に戻す",
+      "open": "設定で見る",
+      "otherBranch": "別のブランチ",
+      "otherFolder": "別のフォルダ",
+      "baseGone": "このリポジトリに{branch}がないため、今回は{base}から始めます。",
+      "placeGone": "今は{folder}に新しいフォルダを作れません。別のフォルダを選んでから始めてください。"
+    }
   },
   "conversation": {
     "view": {

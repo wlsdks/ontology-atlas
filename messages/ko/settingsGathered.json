@@ -76,5 +76,51 @@
     "pauseNone": "이 폴더에 모델을 정하면 시작해요.",
     "pausing": "멈춤",
     "pauseKeywords": "멈춤 중지 이어서 준비 업데이트 의미 검색"
+  },
+  "newTask": {
+    "lead": "시작을 누르면 만들어질 브랜치와 폴더.",
+    "example": "예시",
+    "exampleLine": "“{text}”라고 적고 시작하면",
+    "everywhere": "모든 프로젝트",
+    "noProject": "작업에서 프로젝트를 열면, 그 프로젝트의 새 일을 어떻게 시작할지 여기서 정할 수 있어요.",
+    "base": "시작점",
+    "automatic": "자동",
+    "prefix": "브랜치 접두어",
+    "place": "워크트리 위치",
+    "beside": "저장소 옆",
+    "placeNote": ".env와 node_modules처럼 Git이 무시하는 파일은 새 폴더에 없어요.",
+    "report": "끝나면 보고받기"
+  },
+  "kept": {
+    "notSaved": "저장하지 못해서 전에 정한 대로 써요.",
+    "unreadable": "이 설정이 담긴 파일을 읽을 수 없어서 기본값을 써요. 파일은 그대로 뒀어요.",
+    "showFile": "파일 위치 열기"
+  },
+  "terminal": {
+    "lead": "열려 있는 모든 터미널에 바로 적용돼요.",
+    "preview": "미리보기",
+    "sizeHere": "이 터미널만 {size}px",
+    "sizeEverywhere": "모든 터미널에 쓰기",
+    "sizeDone": "모든 터미널을 {size}px로 바꿨어요.",
+    "fontMissing": "{font} 글꼴이 이 컴퓨터에 없어서 D2Coding을 써요.",
+    "copyOnSelect": "선택하면 복사",
+    "copyOnSelectNote": "클립보드에 있던 내용이 바뀌어요.",
+    "more": "더 보기",
+    "lineSpacing": "줄 간격",
+    "tight": "좁게",
+    "normal": "보통",
+    "wide": "넓게",
+    "cursor": "커서 모양",
+    "cursorNote": "셸에서 보여요. 에이전트는 커서를 숨기고 직접 그리기도 해요.",
+    "block": "블록",
+    "bar": "막대",
+    "underline": "밑줄",
+    "blink": "커서 깜빡임",
+    "scrollback": "스크롤백",
+    "scrollbackNote": "위로 올려 볼 수 있는 줄",
+    "scrollbackLines": "{lines}줄",
+    "shell": "셸",
+    "shellDefault": "기본 셸 ({shell})",
+    "fromNext": "새로 여는 터미널부터"
   }
 }

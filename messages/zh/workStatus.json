@@ -903,7 +903,17 @@
         "not-heard": "Atlas 已关闭，没有听到结束"
       }
     },
-    "askReport": "附加一句，请它在结束时报告没有做和没有检查的事"
+    "askReport": "附加一句，请它在结束时报告没有做和没有检查的事",
+    "keep": {
+      "prefix": "在 {project} 中继续使用 {prefix}",
+      "done": "将在 {project} 中继续使用",
+      "undo": "撤销",
+      "open": "在设置中查看",
+      "otherBranch": "其他分支",
+      "otherFolder": "其他文件夹",
+      "baseGone": "这个仓库里已没有 {branch}，因此这次从 {base} 开始。",
+      "placeGone": "现在无法在 {folder} 中新建文件夹。请选择其他文件夹后再开始。"
+    }
   },
   "conversation": {
     "view": {
