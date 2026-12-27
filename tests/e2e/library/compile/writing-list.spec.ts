@@ -5,6 +5,7 @@ import { beginTool, shopSources, startWriting } from "./writing-list-fixture";
 
 const rows = (page: Page) => page.getByTestId("library-writing-row");
 const states = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => row.getAttribute("data-state")));
+const hideConversation = (page: Page) => page.getByTestId("library-agent-dock").getByTestId("acp-dock-close").click();
 const tops = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => Math.round(row.getBoundingClientRect().top)));
 
 test.describe("the wiki while it is written", () => {
@@ -49,7 +50,7 @@ test.describe("the wiki while it is written", () => {
     await expect(rows(page).nth(3)).toContainText(pageOf(3).title);
 
     await write(4);
-    await page.getByRole("button", { name: "Close conversation" }).click();
+    await hideConversation(page);
     await page.getByTestId("library-writing-stop").click();
     await expect(page.getByTestId("library-writing-title")).toHaveText("Stopped after 1 page");
     await expect(page.getByTestId("library-writing-line")).toHaveText("The written pages are kept. The unfinished one was not saved.");
@@ -100,7 +101,7 @@ test.describe("the wiki while it is written", () => {
     await expect.poll(() => states(page)).toEqual(["read", "read", "waiting", "waiting", "waiting", "waiting"]);
 
     const command = { toolCallId: "digests", title: "shasum -a 256 sources/*", kind: "execute", rawInput: { command: "shasum -a 256 sources/*" } };
-    await page.getByRole("button", { name: "대화 닫기" }).click();
+    await hideConversation(page);
     await harness.ask(page, { ...command, status: "pending" });
     await expect(page.getByTestId("library-writing-title")).toHaveText("허락을 기다리고 있어요");
     await expect(page.getByTestId("library-writing").locator("[data-tool-running]")).toHaveCount(0);

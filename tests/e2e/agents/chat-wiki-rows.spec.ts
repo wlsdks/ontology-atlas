@@ -40,7 +40,8 @@ test('the box undoes this request but for an edited file, and closing it confirm
   await turn.leave([{ paths: ['wiki/a.md'] }, { paths: ['wiki/b.md'] }]);
   await turn.end('Written.');
   await turn.ask('Now two more, and fix the first.');
-  await expect(page.getByTestId('agent-undo-saved-line')).toHaveText('2 files saved');
+  // Under a request that has written nothing yet, the files are of the one before it.
+  await expect(page.getByTestId('agent-undo-saved-line')).toHaveText('2 files changed by earlier requests');
   await turn.leave([{ paths: ['wiki/a.md'], change: 'modified' }, { paths: ['wiki/c.md'], edited: true }, { paths: ['wiki/d.md'] }]);
   await turn.end('Done.');
 
