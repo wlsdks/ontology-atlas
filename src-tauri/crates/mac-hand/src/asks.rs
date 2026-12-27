@@ -77,7 +77,6 @@ impl Asks {
         is_new
     }
 
-    #[cfg(any(test, feature = "test-hooks"))]
     pub(crate) fn first(&self) -> Option<&Ask> {
         self.0.first()
     }

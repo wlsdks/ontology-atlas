@@ -9,6 +9,7 @@ use uuid::Uuid;
 use crate::asks::{Ask, Asks};
 use crate::at_work::{Work, Works, place};
 use crate::atlas_hand::Life;
+use crate::control::Control;
 use crate::conversation::Conversation;
 use crate::guide::Guide;
 use crate::operations::{HandState, HandStateItem};
@@ -16,6 +17,7 @@ use crate::picks::Picks;
 use crate::records::Records;
 use crate::run::Run;
 use crate::state::{AppId, AppName, HandPermission, HandRecord, HandTrouble, HandWaits, PickRow};
+use crate::switch::Halted;
 use crate::switch::Switch;
 use crate::system_calls::installed_apps::InstalledApp;
 
@@ -45,11 +47,18 @@ pub(crate) struct Board {
     /// Of any app at all.
     permission_at_all: HandPermission,
     pub(crate) guide: Guide,
+    pub(crate) control: Control,
+    /// What a press has stopped already whose change is still to be made, by the conversation; `None` is Off.
+    pub(crate) halted: HashMap<Option<String>, Halted>,
     told: Arc<StreamOwner<HandState>>,
 }
 
 impl Board {
-    pub(crate) fn telling(told: Arc<StreamOwner<HandState>>, switch: Switch) -> Self {
+    pub(crate) fn telling(
+        told: Arc<StreamOwner<HandState>>,
+        switch: Switch,
+        control: Control,
+    ) -> Self {
         Self {
             switch,
             picks: Picks::default(),
@@ -61,6 +70,8 @@ impl Board {
             permissions: HashMap::new(),
             permission_at_all: HandPermission::Unknown,
             guide: Guide::default(),
+            control,
+            halted: HashMap::new(),
             told,
         }
     }
@@ -69,6 +80,7 @@ impl Board {
         if let Err(error) = self.told.publish(item) {
             log::warn!("the state of the hand was not told: {error}");
         }
+        self.tell_control();
     }
 
     pub(crate) fn tell_trouble(&self, trouble: Option<HandTrouble>) {
@@ -124,6 +136,7 @@ impl Board {
         if was.map(|(was, _)| was) != Some(is) {
             self.tell_row(app);
         }
+        self.tell_control();
     }
 
     /// Off for one is off for all; allowed at all says nothing of an app.
@@ -144,6 +157,7 @@ impl Board {
                 self.tell_row(&id);
             }
         }
+        self.tell_control();
     }
 
     pub(crate) fn row_of(&self, picked: &AppPicked) -> PickRow {

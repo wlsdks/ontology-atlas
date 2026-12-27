@@ -88,5 +88,12 @@
     "turnedOn": "开",
     "turnedOff": "关",
     "turnOffAgain": "重新保存"
+  },
+  "onScreen": {
+    "label": "在屏幕上显示小控制按钮",
+    "detail": "选择第一个应用后，它会出现在屏幕右下角，使用任何应用时都能立即关闭控制。隐藏它不会改变开关状态。",
+    "keys": "同时按 control、command 和句点（.）也能关闭或打开。",
+    "shown": "显示",
+    "hidden": "隐藏"
   }
 }

@@ -15,15 +15,18 @@ use objc2::{
 use objc2_app_kit::{
     NSAccessibility as _, NSAccessibilityAnnouncementKey,
     NSAccessibilityAnnouncementRequestedNotification, NSAccessibilityButtonRole,
-    NSAccessibilityDisclosureTriangleRole, NSAccessibilityGroupRole,
+    NSAccessibilityCheckBoxRole, NSAccessibilityDisclosureTriangleRole, NSAccessibilityGroupRole,
     NSAccessibilityPostNotificationWithUserInfo, NSAccessibilityPriorityKey,
-    NSAccessibilityPriorityLevel, NSAccessibilityStaticTextRole, NSAppearance,
-    NSAppearanceCustomization as _, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication,
-    NSBackingStoreType, NSButton, NSColor, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType,
-    NSFont, NSFontAttributeName, NSFontWeightRegular, NSFontWeightSemibold,
-    NSForegroundColorAttributeName, NSPanel, NSScrollView, NSStringDrawing as _, NSTrackingArea,
-    NSTrackingAreaOptions, NSView, NSViewBoundsDidChangeNotification, NSWindow, NSWindowStyleMask,
-    NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceWillSleepNotification,
+    NSAccessibilityPriorityLevel, NSAccessibilityStaticTextRole, NSAccessibilitySwitchSubrole,
+    NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
+    NSApplication, NSApplicationDidChangeScreenParametersNotification, NSBackingStoreType,
+    NSButton, NSColor, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSFont,
+    NSFontAttributeName, NSFontWeightRegular, NSFontWeightSemibold, NSForegroundColorAttributeName,
+    NSPanel, NSScrollView, NSStringDrawing as _, NSTrackingArea, NSTrackingAreaOptions, NSView,
+    NSViewBoundsDidChangeNotification, NSWindow, NSWindowDidChangeOcclusionStateNotification,
+    NSWindowStyleMask, NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
+    NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceDidActivateApplicationNotification,
+    NSWorkspaceWillSleepNotification,
 };
 use objc2_foundation::{
     NSArray, NSAttributedStringKey, NSDictionary, NSNotification, NSNotificationCenter,
@@ -167,6 +170,9 @@ pub(crate) enum ReadAs {
     /// It holds others, which are read each by itself.
     Group,
     Button,
+    Switch {
+        is_on: bool,
+    },
     Disclosure {
         is_unfolded: bool,
     },
@@ -194,6 +200,11 @@ impl PartView {
         self.ivars().takes.set(place);
     }
 
+    /// A press that began on it has not ended.
+    pub(crate) fn is_held(&self) -> bool {
+        self.ivars().is_pressed.get()
+    }
+
     /// The closure may take the view out of its window, so it is held until that ended.
     fn feels(&self, touch: Touch) {
         let held = self.retain();
@@ -215,21 +226,33 @@ impl PartView {
                 ReadAs::Text => NSAccessibilityStaticTextRole,
                 ReadAs::Group => NSAccessibilityGroupRole,
                 ReadAs::Button => NSAccessibilityButtonRole,
+                ReadAs::Switch { .. } => NSAccessibilityCheckBoxRole,
                 ReadAs::Disclosure { .. } => NSAccessibilityDisclosureTriangleRole,
             }
         };
+        // SAFETY: as above.
+        let switch = unsafe { NSAccessibilitySwitchSubrole };
+        let part = matches!(read_as, ReadAs::Switch { .. }).then_some(switch);
         self.setAccessibilityElement(true);
         self.setAccessibilityRole(Some(role));
+        self.setAccessibilitySubrole(part);
         self.setAccessibilityHelp(help.map(NSString::from_str).as_deref());
         let words = NSString::from_str(words);
         let value: Option<Retained<AnyObject>> = match read_as {
             ReadAs::Text => Some(words.clone().into()),
             ReadAs::Button | ReadAs::Group => None,
-            ReadAs::Disclosure { is_unfolded } => Some(NSNumber::new_bool(is_unfolded).into()),
+            ReadAs::Switch { is_on: is } | ReadAs::Disclosure { is_unfolded: is } => {
+                Some(NSNumber::new_bool(is).into())
+            }
         };
-        // SAFETY: a text's value is a string and that of a disclosure a number, as their roles ask.
+        // SAFETY: a text's value is a string and that of a switch or a disclosure a number, as their roles ask.
         unsafe { self.setAccessibilityValue(value.as_deref()) };
         self.setAccessibilityLabel(Some(&words));
+    }
+
+    /// macOS shows it once the pointer rests there.
+    pub(crate) fn says_beside_the_pointer(&self, words: Option<&str>) {
+        self.setToolTip(words.map(NSString::from_str).as_deref());
     }
 
     /// Reads what it holds in this order, which is not the one in which it came.
@@ -548,6 +571,78 @@ impl Drop for LooksAway {
             for teller in &self.tellers {
                 self.center.removeObserver(teller.as_ref());
             }
+        }
+    }
+}
+
+/// Tells when the screens, the Dock or the Space changed or another app came to the front, and when the
+/// person set how the Mac is to be drawn.
+pub(crate) struct Arrangement(Vec<Told>);
+
+struct Told {
+    center: Retained<NSNotificationCenter>,
+    teller: Retained<ProtocolObject<dyn NSObjectProtocol>>,
+}
+
+impl Told {
+    fn of(
+        center: &Retained<NSNotificationCenter>,
+        name: &NSNotificationName,
+        of: Option<&AnyObject>,
+        tells: fn(),
+    ) -> Self {
+        let block = RcBlock::new(move |_: NonNull<NSNotification>| tells());
+        // SAFETY: the block holds nothing but a function, and AppKit tells of each on the main thread.
+        let teller = unsafe {
+            center.addObserverForName_object_queue_usingBlock(Some(name), of, None, &block)
+        };
+        Self {
+            center: center.clone(),
+            teller,
+        }
+    }
+}
+
+impl Arrangement {
+    pub(crate) fn watch(_: MainThreadMarker, moves: fn(), looks: fn()) -> Self {
+        let own = NSNotificationCenter::defaultCenter();
+        let of_the_mac = NSWorkspace::sharedWorkspace().notificationCenter();
+        // SAFETY: AppKit's own constants, there for as long as the app runs.
+        let (screens, space, front, look) = unsafe {
+            (
+                NSApplicationDidChangeScreenParametersNotification,
+                NSWorkspaceActiveSpaceDidChangeNotification,
+                NSWorkspaceDidActivateApplicationNotification,
+                NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification,
+            )
+        };
+        let all = [
+            (&own, screens, moves),
+            (&of_the_mac, space, moves),
+            (&of_the_mac, front, moves),
+            (&of_the_mac, look, looks),
+        ];
+        Self(
+            all.map(|(center, name, tells)| Told::of(center, name, None, tells))
+                .into(),
+        )
+    }
+
+    /// Tells too when a window comes into sight, or anything hides it.
+    pub(crate) fn and_whether_it_is_seen(mut self, window: &NSWindow, tells: fn()) -> Self {
+        let own = NSNotificationCenter::defaultCenter();
+        // SAFETY: AppKit's own constant, there for as long as the app runs.
+        let name = unsafe { NSWindowDidChangeOcclusionStateNotification };
+        self.0.push(Told::of(&own, name, Some(window), tells));
+        self
+    }
+}
+
+impl Drop for Arrangement {
+    fn drop(&mut self) {
+        for Told { center, teller } in &self.0 {
+            // SAFETY: it is what its own `add` answered, and is taken away once.
+            unsafe { center.removeObserver(teller.as_ref()) };
         }
     }
 }

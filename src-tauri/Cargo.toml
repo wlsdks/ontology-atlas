@@ -459,6 +459,11 @@ control-tower = { path = "crates/control-tower" }
 tower-watch = { path = "crates/tower-watch" }
 # Holds the menu-bar item's one line until the main thread closes it; objc2-core-foundation links it already.
 dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
+# The keys that turn an agent's use of the Mac off from any app (`src/app_shell/hand_control/keys.rs`).
+# Official Tauri plugin, MIT OR Apache-2.0, the publisher of the plugins above; it asks macOS for that one
+# combination alone (`RegisterEventHotKey` through tauri's own global-hotkey), so it reads no other key and
+# needs no permission. Used from Rust only: the webview gets no `global-shortcut:` grant.
+tauri-plugin-global-shortcut = "2.4.1"
 # What a timer or a watch of AppKit calls, for the panel under the menu-bar item; objc2-app-kit links it already.
 block2 = "0.6"
 objc2 = "0.6"

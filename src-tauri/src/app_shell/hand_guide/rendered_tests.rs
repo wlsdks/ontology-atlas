@@ -54,7 +54,7 @@ fn rendered(mtm: MainThreadMarker, layout: Layout, palette: Palette) -> Vec<u8> 
     let ground = PartView::new(
         mtm,
         NSRect::new(NSPoint::ZERO, twice),
-        move |bounds| drawing::draw_ground(bounds, palette),
+        move |bounds| draw_ground(bounds, palette),
         |_| {},
     );
     ground.setBoundsSize(size);

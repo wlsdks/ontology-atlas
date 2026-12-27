@@ -7,7 +7,7 @@ use atlas_contract::DoorCode;
 
 use super::changes::{Ended, OnStep};
 use super::{Door, OfferId};
-use crate::{Claim, Turn};
+use crate::{Claim, StopsFirst, Turn};
 
 #[cfg(test)]
 mod tests;
@@ -23,6 +23,7 @@ pub(super) struct Offer {
     pub act: &'static str,
     pub claims: Arc<[Claim]>,
     pub made_at: Instant,
+    pub stops_first: Option<StopsFirst>,
     pub run: Run,
 }
 
@@ -53,6 +54,17 @@ pub(super) struct Desk {
 impl Desk {
     pub(super) fn put(&mut self, id: OfferId, offer: Offer) {
         self.offers.insert(id, offer);
+    }
+
+    /// What the offer stops before anything can wait, for its first press alone.
+    pub(super) fn take_stop(
+        &mut self,
+        act: &'static str,
+        id: OfferId,
+        now: Instant,
+    ) -> Option<StopsFirst> {
+        let offer = self.offers.get_mut(&id)?;
+        offer.is_for(act, now).then(|| offer.stops_first.take())?
     }
 
     /// An offer is taken from the desk by its first press, before that waits for its turn. Whoever

@@ -1,4 +1,8 @@
-use act_door::{Became, Cleared, EffectOf, LineFollows, OfferOf, Offered, Performs, Record};
+use std::sync::Arc;
+
+use act_door::{
+    Became, Cleared, EffectOf, LineFollows, OfferOf, Offered, Performs, Record, StopsFirst,
+};
 use atlas_contract::{Act, Budget, FailureClass, FailureCode, Halt, Operation, lists_codes, wire};
 
 use crate::Desk;
@@ -56,6 +60,11 @@ impl Performs<HandTurnOff> for Desk {
     const NEEDS_NO_LOG: Option<EffectOf<HandTurnOff, Self, LineFollows>> = Some(|desk, _| {
         desk.turns_off();
         Became::Done(())
+    });
+
+    const STOPS_FIRST: Option<fn(&Arc<Self>, &EveryApp) -> StopsFirst> = Some(|desk, _| {
+        let desk = Arc::clone(desk);
+        Box::new(move || desk.stops_every_agent())
     });
 
     fn offer(&self, _: HandTurnOffInput, _: &Budget) -> OfferOf<HandTurnOff, Self> {

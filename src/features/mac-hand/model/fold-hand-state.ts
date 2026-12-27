@@ -23,6 +23,8 @@ export function foldHandState(state: HandState, item: HandStateItem): HandState 
   switch (item.kind) {
     case 'switched':
       return { ...state, switch: item.switch };
+    case 'control-set':
+      return { ...state, control: item.control };
     case 'picked':
       return { ...state, picks: placed(state.picks, item.row, ({ id }) => id === item.row.id) };
     case 'unpicked':

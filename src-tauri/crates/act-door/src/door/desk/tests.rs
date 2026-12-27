@@ -14,6 +14,7 @@ fn offered(desk: &mut Desk, made_at: Instant) -> OfferId {
         act: ACT,
         claims: [].into(),
         made_at,
+        stops_first: None,
         run: Box::new(|_, _, _| Arc::new([])),
     };
     desk.put(id, offer);

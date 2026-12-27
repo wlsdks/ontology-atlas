@@ -214,6 +214,8 @@ fn a_refusal_stands_until_the_person_writes_again() {
     let turn = desk.turn(1);
     desk.looks(&turn, "Mail");
     assert_eq!(desk.answers("refuse"), Ok(json!({ "send": false })));
+    // Nobody is said to work in an app that was just refused.
+    assert_eq!(desk.present()["atWork"], json!([]));
     assert_eq!(code(&desk.looks(&turn, "Mail")), "not_picked");
     desk.ends(&turn);
     let by_atlas = desk.turn_by(1, AskedBy::App);
@@ -570,6 +572,11 @@ fn an_app_macos_asks_about_first_is_not_told_as_a_hand_that_is_off() {
     let desk = with_notes(hand, Duration::ZERO);
     assert_eq!(code(&desk.looks(&desk.turn(1), "Notes")), "permission_off");
     assert_eq!(desk.present()["atWork"][0]["waits"], "app-permission");
+    let is_waited_for = true;
+    assert_eq!(
+        *desk.desk.controls().borrow(),
+        Some(crate::control::Shows::NeedsPermission { is_waited_for })
+    );
 }
 
 #[test]

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use atlas_contract::{Act, Budget, Halt};
 
 use crate::{Claim, Cleared, LineFollows, Record};
@@ -20,6 +22,12 @@ pub type EffectOf<A, P, Line> = fn(
     &P,
     Cleared<'_, <P as Performs<A>>::Target, <P as Performs<A>>::Seen, Line>,
 ) -> Became<<A as Act>::Did, <A as Act>::Failure>;
+
+/// Made with the offer, and run with its first press.
+pub type StopOf<A, P> = fn(&Arc<P>, &<P as Performs<A>>::Target) -> StopsFirst;
+
+/// It never waits.
+pub type StopsFirst = Box<dyn FnOnce() + Send>;
 
 /// How the change of one target ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,6 +64,11 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
     /// names what does only that where the log is out of reach for any reason, also one that another Atlas
     /// holds: whatever is wrong with it, what runs is to stop. No rule begins such an act.
     const NEEDS_NO_LOG: Option<EffectOf<A, Self, LineFollows>> = None;
+
+    /// `Some` answers what a press of an act that `NEEDS_NO_LOG` stops at once, before the disk is asked for
+    /// anything: one that hangs is no failure to write, and what runs would go on for as long. `perform` finds
+    /// it stopped and does the whole of it once more, since that is what has the line.
+    const STOPS_FIRST: Option<StopOf<A, Self>> = None;
 
     /// Reads what would change, and changes nothing.
     fn offer(&self, input: A::Input, budget: &Budget) -> OfferOf<A, Self>

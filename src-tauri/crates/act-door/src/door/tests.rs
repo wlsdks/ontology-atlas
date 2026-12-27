@@ -25,6 +25,7 @@ fn offer_holding(held: AsksAndFalls, made_at: Instant) -> Offer {
         act: "probe_act",
         claims: [Claim::file(Path::new("yard.md"))].into(),
         made_at,
+        stops_first: None,
         run: Box::new(move |_, _, _| {
             let _ = &held;
             Arc::new([])

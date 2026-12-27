@@ -27,7 +27,8 @@ function walkerHome(context, decision = "allow") {
   const events = ["SessionStart", "UserPromptSubmit", "MessageDisplay", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "Stop", "Interrupt"];
   writeFileSync(path.join(home, "settings.json"), JSON.stringify({ hooks: Object.fromEntries(events.map((event) => [event, hook(event)])) }));
   const env = { PATH: process.env.PATH, HOME: home };
-  const heard = () => (existsSync(told) ? readFileSync(told, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : []);
+  // Whole lines alone: the shell makes the file before it writes the line.
+  const heard = () => (existsSync(told) ? readFileSync(told, "utf8").split("\n").slice(0, -1).map((line) => JSON.parse(line)) : []);
   context.after(() => unwatchFile(told));
   const until = (event, count = 1) => new Promise((resolve) => {
     const look = () => {

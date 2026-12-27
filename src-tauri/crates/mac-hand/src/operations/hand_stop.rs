@@ -1,4 +1,8 @@
-use act_door::{Became, Cleared, EffectOf, LineFollows, OfferOf, Offered, Performs, Record};
+use std::sync::Arc;
+
+use act_door::{
+    Became, Cleared, EffectOf, LineFollows, OfferOf, Offered, Performs, Record, StopsFirst,
+};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
@@ -7,7 +11,7 @@ use crate::Desk;
 use crate::at_work::Work;
 use crate::board::Board;
 use crate::state::AppName;
-use crate::switch::{OnItsWay, went_out};
+use crate::switch::{Halted, OnItsWay};
 
 pub(crate) struct HandStop;
 
@@ -76,13 +80,18 @@ impl Act for HandStop {
 
 impl Desk {
     fn stop_hand(&self, target: &WorkToStop) -> Became<HandStopped, NotAtWork> {
-        let Some(on_its_way) = self.lets_nothing_start(&target.0) else {
+        let halted = self.board().halted.remove(&Some(target.0.clone()));
+        let Some(halted) = halted.or_else(|| self.halts(&target.0)) else {
             return Became::NotDone(NotAtWork::Nothing);
         };
-        let word = self.stops_the_helper();
         Became::Done(HandStopped {
-            sent: went_out(on_its_way, word.as_ref()).map(|act| act.part),
+            sent: self.went_out_of(halted).map(|act| act.part),
         })
+    }
+
+    fn halts(&self, conversation: &str) -> Option<Halted> {
+        let on_its_way = self.lets_nothing_start(conversation)?;
+        Some(self.halted(on_its_way, 0))
     }
 
     /// The acts on their way. `None` for a conversation with nothing to stop.
@@ -97,11 +106,15 @@ impl Desk {
     }
 }
 
-/// The app it works in or waits for, else the one it was stopped in.
+/// The app it was stopped in, which stays the same however often it is stopped, else the one it works in or
+/// waits for.
 fn seen(board: &mut Board, conversation: &str) -> Option<AppName> {
-    let first = board.works.in_conversation(conversation).next();
-    let first = first.map(Work::name);
-    first.or_else(|| board.talk_named(conversation)?.1.stopped_in().cloned())
+    let talk = board.talk_named(conversation);
+    let stopped = talk.and_then(|(_, talk)| talk.stopped_in().cloned());
+    stopped.or_else(|| {
+        let mut works = board.works.in_conversation(conversation);
+        works.next().map(Work::name)
+    })
 }
 
 impl Performs<HandStop> for Desk {
@@ -111,6 +124,16 @@ impl Performs<HandStop> for Desk {
     /// It presses in apps that hold real mail and real money, and a stop lets it press nothing more.
     const NEEDS_NO_LOG: Option<EffectOf<HandStop, Self, LineFollows>> =
         Some(|desk, cleared| desk.stop_hand(cleared.target()));
+
+    const STOPS_FIRST: Option<fn(&Arc<Self>, &WorkToStop) -> StopsFirst> =
+        Some(|desk, WorkToStop(conversation)| {
+            let (desk, conversation) = (Arc::clone(desk), conversation.clone());
+            Box::new(move || {
+                if let Some(halted) = desk.halts(&conversation) {
+                    desk.board().halted.insert(Some(conversation), halted);
+                }
+            })
+        });
 
     fn offer(&self, input: HandStopInput, _: &Budget) -> OfferOf<HandStop, Self> {
         let target = WorkToStop(input.conversation.as_str().to_owned());

@@ -34,6 +34,11 @@ pub fn opened_at_login() -> bool {
     std::env::var_os("WALK_AT_LOGIN").is_some()
 }
 
+/// Whether the hand's control stands on the person's screen, with its keys.
+pub fn shows_the_control() -> bool {
+    std::env::var_os("WALK_SHOWS_CONTROL").is_some()
+}
+
 /// Stands for macOS's list of what opens at login, which belongs to the person: `on`, `refused` or no file.
 pub fn login_item() -> String {
     std::fs::read_to_string(format!("{}/login-item", *DIR)).unwrap_or_default()

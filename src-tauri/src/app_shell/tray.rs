@@ -23,6 +23,7 @@ use tower_watch::Standing;
 pub(crate) use self::by_itself::{ActsAlone, Cleared};
 use self::panel::{Ask, Host};
 use self::rows::{Item, Picture, Shown};
+pub(super) use self::spelled_out::on_one_line;
 pub(super) use self::words::Language;
 use super::closed_window::Kept;
 use super::control_tower::{self, Asking, Ended};

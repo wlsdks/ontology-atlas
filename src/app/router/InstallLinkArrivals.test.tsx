@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { ConnectorsPanel, useVaultConnectors } from '@/features/mcp-connectors';
 import { OPEN_SETTINGS_EVENT, useSurfaceRequest, useSurfacesCloseRequest } from '@/shared/lib/keyboard/surface-requests';
+import { pressedHandTalk } from '@/shared/lib/navigation/session-arrival';
 import { Dialog } from '@/shared/ui';
 import { renderInAppRouter } from '@/tests/helpers/app-router';
 
@@ -162,6 +163,30 @@ describe('a setting named by the menu bar', () => {
     waiting = 'setting:workshop-read-sessions';
     await act(() => emit('install-link-waiting'));
 
+    await waitFor(() => expect(router.state.location.pathname).toBe('/ko/work-status/'));
+  });
+});
+
+describe("a conversation pressed in the hand's control on the screen", () => {
+  const pressTalk = async () => {
+    waiting = 'hand-talk:c1';
+    await act(() => emit('install-link-waiting'));
+  };
+  afterEach(() => pressedHandTalk.write(null));
+
+  it('is handed to the shell, which knows where it stands', async () => {
+    const { router } = await open();
+    const heard = vi.fn();
+    const leaves = pressedHandTalk.subscribe(() => heard(pressedHandTalk.read()));
+    await pressTalk();
+    await waitFor(() => expect(heard).toHaveBeenCalledWith('c1'));
+    leaves();
+    expect(router.state.location.href).toBe('/ko/topology/?p=concept');
+  });
+
+  it('leads to Work where no shell stands', async () => {
+    const { router } = await open();
+    await pressTalk();
     await waitFor(() => expect(router.state.location.pathname).toBe('/ko/work-status/'));
   });
 });
