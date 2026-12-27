@@ -1,9 +1,9 @@
 {
   "siteName": "Ontology Atlas",
-  "siteTagline": "일은 에이전트가 했어요. 무엇이 바뀌었고 무엇을 내가 정할지, 지도에서 봐요.",
+  "siteTagline": "에이전트가 다 했대요. 빼놓은 일도 스스로 적었어요.",
   "homeTitle": "Ontology Atlas: AI 에이전트에게 맡긴 일을 위한 데스크톱 앱",
   "brandReading": "온톨로지 아틀라스",
-  "keywords": "AI 에이전트, 코딩 에이전트, Claude Code, Codex, MCP 서버, 마크다운 지도, 코드베이스 온톨로지, 지식 그래프, FDE, 온톨로지",
+  "keywords": "AI 에이전트, 코딩 에이전트, Claude Code, Codex, 에이전트 개발 환경, ADE, git worktree, MCP 서버, 마크다운 지도, 코드베이스 온톨로지, 지식 그래프, FDE, 온톨로지",
   "pages": {
     "topology": "지도",
     "docs": "지도 · 문서",
@@ -14,7 +14,7 @@
     "changelog": "변경 내역"
   },
   "descriptions": {
-    "home": "Ontology Atlas는 AI 에이전트에게 맡긴 일을 위한 데스크톱 앱이에요. 내 코드의 지도를, 고객사에 들어가 일할 때는 그 회사의 팀과 시스템 지도를, 나와 에이전트가 함께 내 컴퓨터 폴더의 마크다운 파일로 쌓아요. 의존 관계마다 이어진 이유를 적어 둘 수 있어요.",
+    "home": "AI 에이전트에게 맡긴 일을 위한 데스크톱 앱이에요. 일마다 브랜치를 따로 만들어 Claude Code를 시작하고, 멈추면 빼놓은 일을 적은 에이전트의 보고를 바뀐 파일 위에 보여 줘요. 지도는 내 저장소의 마크다운이에요.",
     "download": "AI 에이전트에게 맡긴 일을 위한 데스크톱 앱, Ontology Atlas를 받으세요. macOS는 서명 완료, Linux x64, Windows는 베타예요. 무료 MIT 라이선스이고 계정도 Atlas 서버도 없어요.",
     "topology": "프로젝트의 도메인 · 기능 · 컴포넌트와 그 의존 관계를 한 화면의 지도로 봐요. 파일 맨 위 frontmatter가 곧 지도이고, 파일은 내 디스크에만 있어요.",
     "docs": "마크다운 폴더를 그대로 읽고 고치는 온톨로지 문서. 파일 맨 위 frontmatter를 고치면 지도가 따라 바뀌어요.",

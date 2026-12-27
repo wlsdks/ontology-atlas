@@ -12,11 +12,12 @@ export function llmsTxt(): string {
   const guide = GUIDE_PAGES.map((page) => `- [${titles[page.titleKey] ?? page.segment}](${SITE_URL}/en/${guideCanonicalPath(page)}/)`).join('\n');
   return `# Ontology Atlas
 
-> Your agent did the work. See on the map what changed and what is yours to decide. Ontology Atlas is a desktop app for work you hand to AI agents. You and your agent keep a map of your code, or of a client's teams and systems when you work inside their company, as Markdown files in a folder on your computer. Each dependency on the map can say why it is there.
+> Ontology Atlas is a desktop app for work you hand to AI agents. Type a task and Atlas starts Claude Code in a branch and folder of its own. When it stops, the agent's own report stands above the files it changed: what it left out, what it did not check and what it decided.
 
-- One Markdown file per concept, in an \`atlas/\` folder of your repository, versioned and reviewed in Git like the code.
-- Claude Code, Codex, Cursor and Antigravity read the map over MCP before a task. Every agent edit is a Markdown diff you keep, correct or revert; in the app's own chat a Markdown edit applies at once and Undo takes it back.
-- After you commit your agent's work, the map marks the features whose code changed, so you know what to recheck.
+- Several tasks run side by side. One that asks to run a command moves to the top; you allow it once, deny it, or say what to do instead.
+- The report is the agent's own account. Atlas asks for it and shows it, and does not check it.
+- Changed files stand under the part of your map they belong to, or their folder, and say when another task changed the same part.
+- The map is one Markdown file per concept in your repository, versioned and reviewed in Git like the code. Claude Code, Codex, Cursor and Antigravity read and write it over MCP. Tasks work without a map.
 - A line on the map is a declared relationship, not proof of runtime impact; missing evidence shows as unknown.
 - FDE folder: a map of a customer's organization from your notes and their documents; every record keeps whether it was written, said or seen, by whom, when, and the exact words, and you rule which account stands.
 - Free and MIT licensed. No account, no Atlas server and no telemetry; a coding agent you connect talks to its own provider.
