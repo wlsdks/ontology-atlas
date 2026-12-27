@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { nextPressFocusesLikeWebKit, openSwitcher, recordSwitcherToggles, switcherToggles } from './app-chrome-harness';
-import { installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS } from '../desktop-rail-arrival-harness';
+import { holdDesktopReads, installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS, releaseDesktopReads, storefrontFiles } from '../desktop-rail-arrival-harness';
 import { waitForMapSettled, waitForMapStill, waitFrames } from '../settle';
 import { LOCALE_OWN_NAME } from '../../../src/i18n/locales';
 
@@ -42,9 +42,12 @@ test.describe('the vault switcher', () => {
       };
       requestAnimationFrame(tick);
     });
+    // Let run, the opening can end before the press returns.
+    await holdDesktopReads(page, Object.keys(storefrontFiles()));
     await page.getByTestId('vault-switch-pick-other').click();
-    // The switch is in progress: the chip is busy opening the folder.
     await expect(page.getByTestId('vault-switch-chip')).toHaveAttribute('data-busy', 'true');
+    await releaseDesktopReads(page);
+    await expect(page.getByTestId('vault-switch-chip')).not.toHaveAttribute('data-busy');
     await page.waitForFunction(() => (window as unknown as { __chromeSamplesDone?: boolean }).__chromeSamplesDone === true, undefined, {
       timeout: 30_000,
     });

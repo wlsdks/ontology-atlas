@@ -102,7 +102,6 @@ export function SettingsRow({
   label,
   caption,
   captionTone = 'neutral',
-  captionsByChoice,
   control,
   testId,
   icon,
@@ -114,8 +113,6 @@ export function SettingsRow({
   label: string;
   caption?: string;
   captionTone?: 'neutral' | 'warning' | 'danger';
-  /** Every caption the row's choices can show: the row keeps the tallest, so a press moves nothing. */
-  captionsByChoice?: readonly string[];
   control: ReactNode;
   testId?: string;
   icon?: string | null;
@@ -147,7 +144,6 @@ export function SettingsRow({
           <p
             className={cn(
               'mt-0.5 break-keep text-body leading-body [overflow-wrap:anywhere]',
-              captionsByChoice && 'grid',
               captionTone === 'danger'
                 ? 'text-[color:var(--color-status-danger)]'
                 : captionTone === 'warning'
@@ -155,16 +151,12 @@ export function SettingsRow({
                   : 'text-[color:var(--color-text-tertiary)]',
             )}
           >
-            {captionsByChoice
-              ? captionsByChoice.map((option) => (
-                  <span key={option} aria-hidden={option !== caption || undefined} className={cn('col-start-1 row-start-1', option !== caption && 'invisible')}>{option}</span>
-                ))
-              : caption}
+            {caption}
           </p>
         ) : null}
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        {captionsByChoice ? <span className="flex min-w-7 justify-end">{reset}</span> : reset}
+        {reset}
         {control}
       </div>
     </div>

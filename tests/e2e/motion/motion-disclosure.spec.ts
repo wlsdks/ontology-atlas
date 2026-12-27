@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
 import { seedFirstRunSeen } from "../first-run-seed";
 import { expectSmoothMotion, startSmoothness, stopSmoothness } from "../motion-sampler";
-import { waitForAnimationsDone, waitForMapSettled } from "../settle";
+import { waitForAnimationsDone } from "../settle";
 import { installDesktopBridge, openDocumentAutomations } from "../rounds-desktop-bridge";
 
 type Track = { height: number[]; opacity: number[]; time: number[]; inertAtFirstFrame: boolean };
@@ -78,24 +78,20 @@ function maxStepShare(values: number[]): number {
   return max;
 }
 
-/** The Map settings pane's Expand detail is a live `RowDisclosure`, opened over a map that has drawn. */
-async function openExpandDetail(page: Page) {
+/** A local model's row on Agents opens its address below it, on the list-row disclosure. */
+async function openModelRow(page: Page) {
   await installDesktopRailRuntime(page);
-  await page.goto("/en/?guides=off&e2e=1");
-  await page.getByTestId("first-run-open").click();
-  await waitForMapSettled(page);
-  await page.locator('[data-testid="app-settings-trigger"]:visible').click();
-  await page.getByTestId("app-settings-nav-map").click();
-  const trigger = page.getByTestId("app-settings-expand-detail-toggle");
+  await mountDesktopVault(page);
+  await page.goto("/en/agents/?tab=models&guides=off");
+  const trigger = page.getByTestId("ai-register-local-custom");
   await expect(trigger).toHaveAttribute("aria-expanded", "false", { timeout: 30_000 });
-  const box = page.locator(`[id="${await trigger.getAttribute("aria-controls")}"]`);
-  return { trigger, box };
+  return { trigger, box: page.getByTestId("ai-detail-local-custom") };
 }
 
 test.describe("Disclosure motion", () => {
   // Two quick presses reversing the open state are `disclosure.test.tsx`'s; here the browser draws it.
-  test("a settings detail opens and closes on the row curve with no height jump, and at once under reduced motion", async ({ page }) => {
-    const { trigger, box } = await openExpandDetail(page);
+  test("a model row opens and closes on the row curve with no height jump, and at once under reduced motion", async ({ page }) => {
+    const { trigger, box } = await openModelRow(page);
     await test.step("opens and closes on the row curve with no height jump", async () => {
       await waitForAnimationsDone(page.locator("html"));
       await startSmoothness(page);
@@ -112,7 +108,7 @@ test.describe("Disclosure motion", () => {
       expect(closing.inertAtFirstFrame).toBe(true);
       expect(closing.height.at(-1)!).toBeLessThan(closing.height[0]!);
       expect(peakSharePerFrame(closing.height, closing.time)).toBeLessThanOrEqual(MAX_HEIGHT_STEP);
-      expectSmoothMotion(await stopSmoothness(page, '[data-testid="app-settings-popover"]'), { reflow: ["height"] });
+      expectSmoothMotion(await stopSmoothness(page, '[data-testid="ai-connection-view"]'), { reflow: ["height"] });
       await animation.send("Animation.setPlaybackRate", { playbackRate: 1 });
     });
     await test.step("reduced motion sets the height at once and keeps the content fade", async () => {

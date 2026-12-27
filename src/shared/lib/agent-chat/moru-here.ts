@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-let isHere = false;
+let standing = 0;
 const listeners = new Set<() => void>();
 
 /**
@@ -8,12 +8,16 @@ const listeners = new Set<() => void>();
  * would draw him or tell the same state steps out meanwhile.
  */
 export const moruHere = {
-  tell(here: boolean) {
-    if (isHere === here) return;
-    isHere = here;
+  /** He stands until the returned function is called; as one screen goes the next may have him already. */
+  stand(): () => void {
+    standing += 1;
     listeners.forEach((listener) => listener());
+    return () => {
+      standing -= 1;
+      listeners.forEach((listener) => listener());
+    };
   },
-  read: () => isHere,
+  read: () => standing > 0,
   subscribe(listener: () => void) {
     listeners.add(listener);
     return () => {

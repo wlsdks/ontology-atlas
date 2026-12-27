@@ -61,7 +61,7 @@ const waitsOf = (waits: ReadonlyMap<string, ChatWait>, vaultRoot: string | null)
     ? NO_WAITS
     : [...waits].map(([key, wait]) => ({
         key, agent: wait.agent, since: wait.since, folderRoot: wait.folderRoot ?? null, ask: wait.ask ?? null, answer: wait.answer ?? null,
-        opensHere: opensHere(wait, vaultRoot), agentPid: wait.agentPid ?? null,
+        opensHere: opensHere(wait, vaultRoot),
       }));
 
 /** Whether the open map is of this repository: the open folder, or the code folder connected to it, lies in one of its worktrees. */

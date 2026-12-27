@@ -86,7 +86,7 @@ fn read_stand_ins() -> LoadRead {
         root: std::process::id(),
         keeps_beside: |_| false,
     };
-    read_of(tree, Asked::new(&[], &[], &[])).expect("this Mac")
+    read_of(tree, Asked::new(&[], &[])).expect("this Mac")
 }
 
 #[test]

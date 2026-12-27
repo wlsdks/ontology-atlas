@@ -24,13 +24,13 @@ function stand(talk: MoruTalk) {
   const heard = { onOpenTalk: vi.fn(), onSeeAll: vi.fn(), onShowConcept: vi.fn(), onAnswer: vi.fn(), onTakenOff: vi.fn() };
   const drawn = (shown: MoruTalk) => (
     <IntlProvider locale="en" messages={en}>
-      <Moru spot={{ feet: { x: 300, y: 400 }, size: 64 }} corner={{ right: 24, line: 106 }} talk={shown} justHidden={false} {...heard} />
+      <Moru spot={{ feet: { x: 300, y: 400 }, size: 64 }} corner={{ right: 24, line: 106, place: 'map' }} talk={shown} justHidden={false} {...heard} />
     </IntlProvider>
   );
   const { rerender } = render(drawn(talk));
   return { ...heard, him: screen.getByTestId('moru'), show: (next: MoruTalk) => rerender(drawn(next)) };
 }
-const keptPlace = () => JSON.parse(localStorage.getItem(MORU_PLACE_KEY) ?? 'null') as unknown;
+const keptPlace = () => JSON.parse(localStorage.getItem(MORU_PLACE_KEY.map) ?? 'null') as unknown;
 
 beforeEach(() => {
   stood += 1;
@@ -167,7 +167,7 @@ describe('his menu', () => {
       en.moru.openTalk, en.moru.menu.size.small, en.moru.menu.size.medium, en.moru.menu.size.large, en.moru.menu.moveHim, en.moru.menu.restMoves, en.moru.menu.off,
     ]);
     fireEvent.keyDown(screen.getByTestId('moru-menu'), { key: 'Tab' });
-    act(() => writeKeptPlace({ side: 'left', fromSide: 200, end: 'top', fromEnd: 200 }));
+    act(() => writeKeptPlace('map', { side: 'left', fromSide: 200, end: 'top', fromEnd: 200 }));
     openMenu();
     expect(screen.getByText(en.moru.menu.firstPlace)).toBeTruthy();
   });

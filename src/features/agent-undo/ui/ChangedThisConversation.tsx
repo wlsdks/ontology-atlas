@@ -69,6 +69,11 @@ export function ChangedThisConversation({
 
   if (!isOpen) {
     const isAllUndone = groups.length + cannotTell.length > 0 && standing.length === 0 && cannotTell.every((file) => file.undone);
+    // Under an answer that changed nothing, the files of the ones before it must not read as its own.
+    const isOfEarlier = start !== null && latest.length === 0 && earlier.length > 0;
+    const line = isAllUndone ? t(isOfEarlier ? 'earlierAllUndone' : 'allUndone')
+      : standing.length === 0 ? t('heading')
+        : t(isOfEarlier ? 'earlier' : 'savedCount', { count: standingFiles(groups) });
     return (
       <section
         data-testid="agent-undo-changes"
@@ -77,7 +82,7 @@ export function ChangedThisConversation({
         className="flex items-center justify-between gap-2 px-1 text-label tracking-label text-[color:var(--color-text-tertiary)]"
       >
         <p data-testid="agent-undo-saved-line" className="min-w-0 truncate">
-          {standing.length === 0 && !isAllUndone ? t('heading') : isAllUndone ? t('allUndone') : t('savedCount', { count: standingFiles(groups) })}
+          {line}
         </p>
         <button
           type="button"

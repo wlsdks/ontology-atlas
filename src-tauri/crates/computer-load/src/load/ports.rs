@@ -175,14 +175,13 @@ pub(crate) fn frees_its_ports<'a>(
 pub(super) fn servers<'a, 'b>(
     observed: &'a [Observed<'b>],
     by_pid: &HashMap<u32, &ProcessFacts>,
-    acp_pids: &[u32],
 ) -> Option<Vec<Server<'a, 'b>>> {
     if observed.iter().all(|process| process.load.ports.is_none()) {
         return None;
     }
     let listeners: Vec<(&Observed<'_>, BTreeSet<u16>)> = observed
         .iter()
-        .filter(|process| !is_agents_own(process.fact, by_pid, acp_pids))
+        .filter(|process| !is_agents_own(process.fact, by_pid))
         .filter_map(|process| {
             let ports: BTreeSet<u16> = process.load.ports.iter().flatten().copied().collect();
             (!ports.is_empty()).then_some((process, ports))
@@ -218,7 +217,7 @@ pub(super) fn servers<'a, 'b>(
             ports: own,
             is_alone_on_its_ports,
             unsent_agent: (process.holder == Holder::Unsent)
-                .then(|| agent_of(process.fact, by_pid, acp_pids))
+                .then(|| agent_of(process.fact, by_pid))
                 .flatten(),
         })
     });
@@ -341,12 +340,8 @@ fn reads_as(
     (*tool, name.as_ref(), script.as_ref(), folder)
 }
 
-/// The agent program or the Atlas conversation's adapter itself, not what it runs.
-pub(crate) fn is_agents_own(
-    process: &ProcessFacts,
-    by_pid: &HashMap<u32, &ProcessFacts>,
-    acp_pids: &[u32],
-) -> bool {
+/// The agent program itself, not what it runs.
+pub(crate) fn is_agents_own(process: &ProcessFacts, by_pid: &HashMap<u32, &ProcessFacts>) -> bool {
     group_for(&process.name, process.tool) == ToolGroup::Agent
-        || agent_of(process, by_pid, acp_pids) == Some(process.pid)
+        || agent_of(process, by_pid) == Some(process.pid)
 }

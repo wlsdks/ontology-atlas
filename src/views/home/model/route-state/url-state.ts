@@ -1,4 +1,3 @@
-import { DEFAULT_EXPAND } from "@/shared/lib/preferences/expand-preferences";
 import type { ProjectCategory } from "@/entities/project";
 import type { ProjectImpactMode } from "@/entities/project";
 import { BUSINESS_FLOW_ASK_VALUE } from "@/entities/knowledge-graph";
@@ -166,20 +165,9 @@ export function parseExpandedParentsParam(
 
 /**
  * Caps expanded parents because the multiplier is there: five open parents left ~150 unlabelled
- * nodes. 3 fits a comparison (this, that, where I came from). The user can change it in Settings
- * (1-6); `DEFAULT_EXPAND.maxOpenParents` is the one source.
+ * nodes. 3 fits a comparison (this, that, where I came from).
  */
-export const MAX_EXPANDED_PARENTS = DEFAULT_EXPAND.maxOpenParents;
-
-/**
- * Keeps the tail, like `toggleExpandedParent`'s LRU. Separate from parsing
- * because `parseHomeRouteState` knows only the default cap, so the screen applies the user's cap
- * once more.
- */
-export function limitExpandedParents(slugs: readonly string[], max: number): string[] {
-  const cap = Math.max(1, Math.floor(max));
-  return slugs.length > cap ? slugs.slice(slugs.length - cap) : [...slugs];
-}
+export const MAX_EXPANDED_PARENTS = 3;
 
 /**
  * Collapsing always works; expanding past the cap closes the longest-open parent (LRU), because an

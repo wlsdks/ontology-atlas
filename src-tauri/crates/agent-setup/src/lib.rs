@@ -30,6 +30,7 @@ pub mod connectors;
 pub mod detection;
 pub mod install;
 pub mod isolation;
+pub mod left_behind;
 pub(crate) mod listed_agents;
 pub mod not_cleared;
 mod program_environment;

@@ -2,7 +2,7 @@
 //! no longer works in a folder has left it, and is told so with whether its program ended.
 
 use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -54,8 +54,6 @@ pub struct Seen {
     pub at_work: Vec<AgentProcess>,
     /// The start of every process, where the listing has it.
     pub starts: HashMap<u32, Option<i64>>,
-    /// The agent programs that run under an Atlas conversation, which says what they do itself.
-    pub of_atlas: HashSet<u32>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -115,9 +113,7 @@ impl Roll {
     /// O(entries × at work + entries log entries).
     pub fn after(&mut self, seen: Seen, now: Moment, exists: impl Fn(&Path) -> bool) -> Agents {
         self.moved_at = Some(now.at);
-        self.entries.retain(|entry| {
-            !seen.of_atlas.contains(&entry.agent.pid) && exists(&entry.agent.folder)
-        });
+        self.entries.retain(|entry| exists(&entry.agent.folder));
         for entry in &mut self.entries {
             entry.program = entry.program_in(&seen.starts);
         }

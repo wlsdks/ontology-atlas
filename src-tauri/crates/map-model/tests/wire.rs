@@ -262,13 +262,6 @@ fn write_rings(part: &mut Writer, v: &Value) {
         part.f64(number(&v["radii"][tier]));
     }
     part.u32(whole(&v["fanMost"]));
-    let structures = ["disc", "fan", "ring", "column"];
-    let at = (0_u8..).zip(structures);
-    let (byte, _) = at
-        .into_iter()
-        .find(|(_, name)| v["structure"] == *name)
-        .expect("a structure");
-    part.u8(byte);
 }
 
 /// `{ dial }`, `{ branch }` whose members are `[id, parent, depth]`, or `{ map }` whose concepts are
@@ -692,7 +685,7 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
     // Each list ends its request: three `u32` a member, a `u32` and a flag a concept.
     let (member, concept) = (branch.len() - 12, map.len() - 5);
     let concepts_of_map = rows(&map_case["concepts"]).len();
-    let structure = map.len() - 5 * concepts_of_map - 4 - 1 - 1;
+    let count_of_map = map.len() - 5 * concepts_of_map - 4;
     // The empty request: the view, the number, the graph and its two counts, no scope, no ids.
     let (source, concepts, relations, scope, beside, tokens) = (5, 6, 10, 14, 15, 19);
     // The empty request's head, with a dial's part after it.
@@ -779,14 +772,10 @@ fn malformed_requests(table: &Value) -> Vec<Value> {
             spliced(&branch, member + 4, 4, &1000_u32.to_le_bytes()),
         ),
         (
-            "a structure no format names",
-            spliced(&map, structure, 1, &[4]),
-        ),
-        (
             "a map's rings without one of its concepts",
             spliced(
                 &map[..map.len() - 5],
-                structure + 2,
+                count_of_map,
                 4,
                 &u32::try_from(concepts_of_map - 1)
                     .expect("a short map")

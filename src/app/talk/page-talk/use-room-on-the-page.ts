@@ -8,6 +8,18 @@ import { useAppTalk } from '@/widgets/acp-chat-panel';
 const HIS_ROOM = '88px';
 const HIS_DOORS_ROOM = '128px';
 
+/** His place at the end of the title bar of a page that docks its own conversation; its dock takes its own room. */
+export function useRoomOnTheTitleBar(isKept: boolean) {
+  useLayoutEffect(() => {
+    if (!isKept) return undefined;
+    const { style } = document.documentElement;
+    style.setProperty(TITLE_BAR_END_ROOM_VAR, HIS_ROOM);
+    return () => {
+      style.removeProperty(TITLE_BAR_END_ROOM_VAR);
+    };
+  }, [isKept]);
+}
+
 /** What a page leaves free: the open panel's width beside it, else his place at the end of its title bar. */
 export function useRoomOnThePage(isPanelOpen: boolean) {
   const { width } = useAppTalk().runtimes.chatWidth;

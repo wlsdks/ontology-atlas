@@ -3,13 +3,17 @@ import { MessageSquare } from "lucide-react";
 
 import type { AcpTurnActivity } from "@/features/acp-session";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
+import { useMoruHere } from "@/shared/lib/agent-chat/moru-here";
 import { HeaderDoor } from "@/shared/ui";
+
+import { useShownPageDoor } from "../model/app-talk/page-dock";
 
 /**
  * The door to the conversation docked beside a screen, in its title bar. It stays where it is while
  * the dock is open, selected, and a second press puts the dock away. Behind a shut dock a running
  * turn shows as a dot in the icon's place, with the phase in the tooltip and the accessible name:
- * the face keeps one width, so the controls beside it never move.
+ * the face keeps one width, so the controls beside it never move. Where Moru stands he is this door, and
+ * it draws nothing.
  */
 export function ConversationDoor({
   doing,
@@ -17,6 +21,7 @@ export function ConversationDoor({
   open,
   onToggle,
   testId,
+  isDrawn = true,
 }: {
   /** What the running turn is doing, or `null` between turns. */
   doing: AcpTurnActivity["state"] | null;
@@ -26,11 +31,17 @@ export function ConversationDoor({
   open: boolean;
   onToggle: () => void;
   testId: string;
+  /** False where the page has no place for it: then it is a door only while Moru stands for it. */
+  isDrawn?: boolean;
 }) {
   const t = useTranslations("acpChat");
   const tActivity = useTranslations("agentActivity");
   // An open dock shows the turn itself, so the door names only the destination.
   const phase = doing && !open ? tActivity(`phase.${doing}`) : null;
+
+  useShownPageDoor({ isOpen: open, toggle: onToggle });
+  const isMoruHere = useMoruHere();
+  if (isMoruHere || !isDrawn) return null;
 
   return (
     <HeaderDoor

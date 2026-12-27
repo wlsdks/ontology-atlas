@@ -107,8 +107,6 @@ export interface NodeShapeDrawState {
     /** Frame timestamp for the hover shimmer, passed in because this layer knows nothing of time; the static hover ring is drawn regardless, the shimmer arc only when `!reducedMotion`. */
     now: number;
     reducedMotion: boolean;
-    /** `"fill"` (default) is the kind fill plus sheen gradient, `"line"` an unfilled dark body with a thinner outline; render style only, shared with the DOM `OntologyMapKindGlyph` through `canvas-appearance-preferences`. */
-    glyphStyle?: "fill" | "line";
     /**
      * 3D depth shading strength, 0..1; at 0 (default) no extra stroke is issued. One luminance gradient lit from
      * above-left makes a disc read as a sphere (Sun & Perona 1998). Only the dark side darkens, never a highlight:
@@ -126,18 +124,6 @@ export interface NodeShapeDrawState {
      * overriding the far-side detail fade, so a node always keeps a visible edge.
      */
     rimAlphaScale?: number;
-}
-/** Pure descriptor for render style only; the kind→silhouette mapping is invariant. */
-export interface GlyphStyleDescriptor {
-    /** Line set: no kind fill, a flat dark body plus the outline. */
-    lineOnly: boolean;
-    /** Body outline width multiplier — the line set is slightly lighter. */
-    lineWidthScale: number;
-}
-const GLYPH_STYLE_LINE: GlyphStyleDescriptor = { lineOnly: true, lineWidthScale: 0.8 };
-const GLYPH_STYLE_FILL: GlyphStyleDescriptor = { lineOnly: false, lineWidthScale: 1 };
-export function glyphStyleDescriptor(glyphStyle: "fill" | "line" | undefined): GlyphStyleDescriptor {
-    return glyphStyle === "line" ? GLYPH_STYLE_LINE : GLYPH_STYLE_FILL;
 }
 export interface NodeShapeTokens {
     amberHub: string;
@@ -222,7 +208,7 @@ function drawEngraved(ctx: CanvasRenderingContext2D, text: string, x: number, y:
 export function drawNodeStar(ctx: CanvasRenderingContext2D, kind: NodeShapeDrawState["kind"], x: number, y: number, radius: number, farT: number, ink: string, lit: number, swell = 1,
 /** How much of the interior burns — 0 for a lit node, 1 for a star. See `StarEmissionState`. */
 core = 0): void {
-    // The map contributes only the silhouette; the light is `shared/lib/map-canvas/star-emission.ts`, shared with the settings preview.
+    // The map contributes only the silhouette; the light is `shared/lib/map-canvas/star-emission.ts`.
     drawStarEmission(ctx, {
         x,
         y,
@@ -313,8 +299,7 @@ function drawHoverShimmer(ctx: CanvasRenderingContext2D, kind: NodeShapeDrawStat
 export function draw(ctx: CanvasRenderingContext2D, state: NodeShapeDrawState, tokens: NodeShapeTokens): void {
     // Every sub-stroke multiplies into the frame's alpha and restores it; none replaces it.
     const entryAlpha = ctx.globalAlpha;
-    const { kind, screenX: x, screenY: y, screenRadius: r, farT, egoState, fill, stroke, lineWidth, dash, hub, sheenTop, countLabel, isHovered, hoverEmphasis, selectionPulse, agentFocus, spotlightRing, now, reducedMotion, glyphStyle, depthShade = 0, detail = 1, rimAlphaScale = 1, } = state;
-    const { lineOnly, lineWidthScale } = glyphStyleDescriptor(glyphStyle);
+    const { kind, screenX: x, screenY: y, screenRadius: r, farT, egoState, fill, stroke, lineWidth, dash, hub, sheenTop, countLabel, isHovered, hoverEmphasis, selectionPulse, agentFocus, spotlightRing, now, reducedMotion, depthShade = 0, detail = 1, rimAlphaScale = 1, } = state;
     // Every painter restores the dash to [], so dash state on entry is empty; only dashed nodes make
     // the native calls.
     const hasDash = dash.length > 0;
@@ -329,8 +314,7 @@ export function draw(ctx: CanvasRenderingContext2D, state: NodeShapeDrawState, t
         ctx.beginPath();
         roundedPolygonPath(ctx, points, interpolateCornerRadius(minCornerRadius(kind, r), r, farT));
     }
-    // The line set fills a flat dark body (edges behind do not show) with no sheen; the fill set takes the kind fill plus sheen.
-    ctx.fillStyle = lineOnly ? tokens.holeFill : resolveBodyFill(ctx, x, y, r, farT, fill, sheenTop);
+    ctx.fillStyle = resolveBodyFill(ctx, x, y, r, farT, fill, sheenTop);
     ctx.fill();
     /* Depth shading re-fills the path just filled (canvas `fill` does not clear it), so the silhouette cannot drift; skipped below the minimum radius, where it reads as noise. */
     if (depthShade > 0.01 && r >= NODE_DEPTH_SHADE_MIN_RADIUS_PX) {
@@ -354,20 +338,18 @@ export function draw(ctx: CanvasRenderingContext2D, state: NodeShapeDrawState, t
         ctx.fill();
         ctx.translate(-x, -y);
     }
-    /* The outline is a supplementary stroke in the fill set (fades by far-side detail, then skipped); in the line set it is the mark and survives at any depth. */
-    const strokeFade = lineOnly ? 1 : detail;
-    // The rim floor outranks the far-side fade: a node always keeps the edge that says it is there.
-    const rimAlpha = Math.min(1, entryAlpha * Math.max(strokeFade, rimAlphaScale));
+    // The outline is a supplementary stroke and fades by far-side detail. The rim floor outranks the far-side fade: a node always keeps the edge that says it is there.
+    const rimAlpha = Math.min(1, entryAlpha * Math.max(detail, rimAlphaScale));
     if (Math.abs(rimAlpha - entryAlpha) < 1e-6) {
         ctx.strokeStyle = stroke;
-        ctx.lineWidth = lineWidth * lineWidthScale;
+        ctx.lineWidth = lineWidth;
         ctx.stroke();
     }
     else if (rimAlpha > 0.01) {
         const previousAlpha = ctx.globalAlpha;
         ctx.globalAlpha = rimAlpha;
         ctx.strokeStyle = stroke;
-        ctx.lineWidth = lineWidth * lineWidthScale;
+        ctx.lineWidth = lineWidth;
         ctx.stroke();
         ctx.globalAlpha = previousAlpha;
     }

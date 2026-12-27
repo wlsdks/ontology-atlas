@@ -283,6 +283,8 @@ export async function installLibraryWorkHarness(
      * the mode picker — the pair whose overlap no single-runtime fixture could reach.
      */
     runtimeIds?: readonly LibraryWorkRuntimeId[];
+    /** Installed and signed out: nobody answers. */
+    isSignedOut?: boolean;
     /** A local model is set up and no agent; Compile plays the app's recorded turn over its folder. */
     localTurn?: CompileTurnName;
     /** Vendors whose key the keychain reports as stored; none unless a spec says so. */
@@ -309,7 +311,8 @@ export async function installLibraryWorkHarness(
 ): Promise<LibraryWorkHarness> {
   const scenario = options.scenario ?? "successful-write";
   const runtime = options.runtimeId ? ACP_RUNTIMES[options.runtimeId] : RUNTIME;
-  const runtimes = options.runtimeIds?.length ? options.runtimeIds.map((id) => ACP_RUNTIMES[id]) : [runtime];
+  const installed = options.runtimeIds?.length ? options.runtimeIds.map((id) => ACP_RUNTIMES[id]) : [runtime];
+  const runtimes = options.isSignedOut ? installed.map((one) => ({ ...one, state: "login-needed" })) : installed;
   await page.addInitScript(
     ({ initialFiles, initialScenario, vaultRoot, runtimes, writeMode, writesNow, askBeforeEveryWrite, mcpBinary, localTurn, storedKeys, vectors }) => {
       const fixtureWindow = window as unknown as HarnessWindow;
@@ -367,7 +370,7 @@ export async function installLibraryWorkHarness(
         if (command === "plugin:event|unlisten") { const event = String(args.event); listeners.get(event)?.delete(Number(args.eventId)); callbacks.delete(Number(args.eventId)); return Promise.resolve(); }
         if (command === "read_project_source_bindings") return Promise.resolve({ status: "missing", bindings: [], gone: [] });
         if (command === "acp_detect_runtimes") return Promise.resolve(localTurn ? [] : runtimes);
-        if (command === "agent_sign_in") return Promise.resolve({ is: "program", path: null, version: null, signIn: { is: "signedIn", address: null }, before: null, sameAs: null });
+        if (command === "agent_sign_in") return Promise.resolve({ is: "program", path: null, version: null, signIn: { is: runtimes[0]?.state === "ready" ? "signedIn" : "signedOut", address: null }, before: null, sameAs: null });
         if (command === "secret_status") {
           const stored = (storedKeys as readonly string[]).includes(String(args.provider));
           return Promise.resolve({ provider: args.provider, stored, last4: stored ? "abcd" : null });

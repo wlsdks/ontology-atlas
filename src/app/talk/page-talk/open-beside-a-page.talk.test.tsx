@@ -37,7 +37,7 @@ import { AcpChatPanelKeeper, useAppTalk, useTalkScreen, type AskedBeside } from 
 import { TalkProvider } from '../TalkProvider';
 import { TalkSeat } from '../TalkSeat';
 
-const CORNER = { right: 24, line: 44 };
+const CORNER = { right: 24, line: 44, place: 'page' } as const;
 const isScreenOnShow = () => true;
 let talk: ReturnType<typeof useAppTalk>;
 function Page() {

@@ -22,14 +22,14 @@ vi.mock('@/shared/lib/preferences/work-status-preferences', async original => ({
 }));
 
 const NOW = 1_795_300_000_000;
-const tree = { id: 'a', path: '/repo', branch: 'main', head: 'abc', mainCheckout: true, missing: false, standing: 'ahead', ahead: 0, lastCommitAt: 1, lastCommitAuthor: null, lock: null, acpAgents: [{ pid: 77, tool: 'claudeCode' }], agentProcesses: [] };
+const tree = { id: 'a', path: '/repo', branch: 'main', head: 'abc', mainCheckout: true, missing: false, standing: 'ahead', ahead: 0, lastCommitAt: 1, lastCommitAuthor: null, lock: null, agentProcesses: [] };
 const snapshot = { root: '/repo', repository: 'repo', baseBranch: 'main', worktrees: [tree], agentProcessesRead: { kind: 'known' }, loadRead: { kind: 'known' } } as unknown as WorkStatusSnapshot;
 
 afterEach(() => chatWaits.reset());
 
 it.each([{ names: false, list: true }, { names: true, list: false }])('draws an Atlas conversation that waits with $names names and $list list', now => {
   Object.assign(switches, now);
-  chatWaits.open('s:1', { agent: 'Claude Code', folderName: 'repo', since: NOW, folderRoot: '/repo', agentPid: 77 });
+  chatWaits.open('s:1', { agent: 'Claude Code', folderName: 'repo', since: NOW, folderRoot: '/repo' });
   const { result } = renderHook(() => useMonitor({ root: '/repo', snapshot, vaultRoot: null, codeFolder: null, search: {} }));
   expect(result.current.sessions.map(session => session.name)).toEqual(['Claude Code']);
 });

@@ -38,6 +38,7 @@ import {
   stopConversationTurn,
   turnToolEvents,
   useChatWidth,
+  useLendsItsDock,
   useOrganizationAgent,
 } from '@/widgets/acp-chat-panel';
 
@@ -191,6 +192,7 @@ export function DeliverablesPage() {
     workRuns.takeTurnDoor(door.turnId);
     setDockOpen(true);
   }, [folder, setDockOpen, snapshot]);
+  useLendsItsDock(agent.route === 'unavailable' && organizationFolder);
   const dockReady = agent.route === 'agent' && Boolean(agent.runtime && rootPath) && organizationFolder;
   // Detecting the agent is a moment, not a refusal: it says so; only with none set up does it offer the setup.
   const agentConnecting = organizationFolder && !dockReady && agent.route !== 'unavailable';

@@ -33,12 +33,11 @@ pub(crate) struct StopTarget {
     pub(crate) session_birth: Birth,
 }
 
-/// One listing, and the repository and Atlas sessions a target is judged against.
+/// One listing, and the repository a target is judged against.
 pub(crate) struct Surroundings<'a> {
     pub(crate) by_pid: &'a HashMap<u32, &'a ProcessFacts>,
     pub(crate) births: &'a HashMap<u32, Birth>,
     pub(crate) worktrees: &'a [(PathBuf, String)],
-    pub(crate) acp_pids: &'a [u32],
     /// Atlas's own pid.
     pub(crate) atlas: u32,
     pub(crate) folder_of: &'a dyn Fn(u32) -> Option<PathBuf>,
@@ -48,7 +47,7 @@ pub(crate) struct Surroundings<'a> {
 impl Surroundings<'_> {
     /// Process `pid` as a dev server that may be stopped: Node.js, Python or Java, listening on
     /// a port, run by a shell that the nearest agent program above it started, that agent working
-    /// in the repository. Never an agent program, a process of an Atlas conversation, Atlas or
+    /// in the repository. Never an agent program, Atlas or
     /// what Atlas runs under. O(ancestor chain).
     pub(crate) fn stop_target(&self, pid: u32) -> Option<StopTarget> {
         let process = *self.by_pid.get(&pid)?;
@@ -67,12 +66,10 @@ impl Surroundings<'_> {
         let is_in_repository = std::iter::once(&folder)
             .chain(&session_folder)
             .any(|folder| deepest_worktree(folder, self.worktrees).is_some());
-        let is_in_atlas_conversation = chain.iter().any(|above| self.acp_pids.contains(&above.pid));
         let may_be_stopped = pid > LAUNCHD_PID
             && is_dev_server
             && SHELLS.contains(&started_by_agent.name.as_str())
             && is_in_repository
-            && !is_in_atlas_conversation
             && !self.is_atlas_or_above_it(pid)
             && !ports.is_empty();
         may_be_stopped.then_some(StopTarget {
@@ -147,13 +144,11 @@ pub(super) fn target_now(
     listing: &Listing,
     pid: u32,
     worktrees: &[(PathBuf, String)],
-    acp_pids: &[u32],
 ) -> Option<StopTarget> {
     let surroundings = Surroundings {
         by_pid: &listing.by_pid(),
         births: &listing.births,
         worktrees,
-        acp_pids,
         atlas: computer.atlas(),
         folder_of: &|pid| computer.working_folder(pid),
         ports_of: &|pid| computer.listening_ports(pid),

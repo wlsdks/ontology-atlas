@@ -111,6 +111,11 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "atlas.appearance.structure", kind: "storage", scope: "global", note: "Retired view preference, never read; removed on the next pick" },
   { key: "atlas.appearance.galaxy", kind: "storage", scope: "global", note: "Retired view preference, never read; removed on the next pick" },
   { key: "atlas.appearance.territories", kind: "storage", scope: "global", note: "Retired view preference, never read; removed on the next pick" },
+  { key: "ontology-atlas:expand:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/retired-preference-keys.ts", note: "Retired setting, never read; removed when Atlas opens" },
+  { key: "ontology-atlas:footprint:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/retired-preference-keys.ts", note: "Retired setting, never read; removed when Atlas opens" },
+  { key: "ontology-atlas:glyph-set:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/retired-preference-keys.ts", note: "Retired setting, never read; removed when Atlas opens" },
+  { key: "ontology-atlas:guide-auto-start:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/retired-preference-keys.ts", note: "Retired setting, never read; removed when Atlas opens" },
+  { key: "vault-open-guide:auto:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/retired-preference-keys.ts", note: "Retired setting, never read; removed when Atlas opens" },
   { key: "atlas.appearance.hex-board", kind: "storage", scope: "global", note: "Hex board view preference (one tile per capability) — off by default" },
   { key: "atlas.appearance.hex-relief", kind: "storage", scope: "global", note: "Hex board relief pose preference — off by default" },
   { key: "atlas.appearance.map-arrangement", kind: "storage", scope: "global", note: "With the 3D flag on, coupling opens Neural and any other value the flat map; removed by every pick but Neural" },
@@ -132,21 +137,17 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "atlas.workStatus.stepsRead", kind: "storage", scope: "global", note: "Whether Work status reads each agent's steps, question and context size into memory: a choice about this machine, not about any folder" },
   { key: "atlas.workStatus.cleanupPlanSeen", kind: "storage", scope: "global", note: "Whether this Mac's person has seen the cleanup plan once, so later presses remove at once, but after one that was cut off: a fact about this machine, never a branch or path" },
   { key: "ontology-atlas:canvas-background:v1", kind: "storage", scope: "global", note: "canvas background preference" },
-  { key: "ontology-atlas:glyph-set:v1", kind: "storage", scope: "global", note: "glyph set preference" },
   { key: "ontology-atlas:vault-index:v1", kind: "storage", scope: "global", note: "search index on/off preference" },
   { key: "ontology-atlas:organization-seat:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/organization-seat-preference.ts", note: "One machine-wide map from an organization folder's absolute path to the role the person sits in there, which Today reads its promises and risks for; the path keys each folder's entry" },
   { key: "ontology-atlas:taught-jobs:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/taught-job-preference.ts", note: "One machine-wide map from an organization folder's absolute path to the name that signs its rules and the jobs last used there; the path keys each folder's entry" },
   { key: "ontology-atlas:vault-vectors:v1", kind: "storage", scope: "global", file: "src/shared/lib/vault-folder/vault-vectors/vault-vector-source.ts", note: "One machine-wide map from a folder's absolute path to its search-by-meaning choice and pause; the path keys each folder's entry" },
-  { key: "ontology-atlas:footprint:v1", kind: "storage", scope: "global", note: "footprint trail preference" },
-  // Expansion affordance, structure, and three numbers. Screen preferences like the
-  // footprint and the background, so vault-independent — changing folder must not
-  // change my preference for how things expand.
-  { key: "ontology-atlas:expand:v1", kind: "storage", scope: "global", note: "expand affordance, structure and count preference" },
+  { key: "ontology-atlas:walked-path:v1", kind: "storage", scope: "global", note: "whether the map shows the walked path" },
   { key: "atlas.acp-chat.width", kind: "storage", scope: "global", note: "chat column width; a display taste of this computer, so it stays when the vault changes" },
   // The Library index: which of its two lists is drawn. This screen's shape on this machine,
   // like the chat width above — changing folder must not change how the column stands.
   { key: "atlas.talk.open", kind: "storage", scope: "global", note: "Whether the app's talk stands open: one choice for every folder and screen" },
-  { key: "atlas.moru.place", kind: "storage", scope: "global", note: "Where the person stood Moru, from the nearest corner; one place for every screen" },
+  { key: "atlas.moru.place", kind: "storage", scope: "global", note: "Where the person stood Moru, from the nearest corner; on the map" },
+  { key: "atlas.moru.place-on-pages", kind: "storage", scope: "global", note: "Where the person stood Moru on the pages beside the map; one place for all of them" },
   { key: "atlas.moru.size", kind: "storage", scope: "global", note: "Moru small, medium or large" },
   { key: "atlas.moru.shown", kind: "storage", scope: "global", note: "Whether Moru stands on the screen or only in the toolbar" },
   { key: "atlas.moru.rest-moves", kind: "storage", scope: "global", note: "Whether Moru moves now and then while he rests" },
@@ -182,7 +183,6 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   // like the chat width, not a fact about the folder: the same choice should hold when
   // the person opens another folder on the same computer.
   { key: "ontology-atlas:compile-brain", kind: "storage", scope: "global", note: "which side to run compilation on" },
-  { key: "ontology-atlas:guide-auto-start:v1", kind: "storage", scope: "global", note: "tour auto-start preference" },
   { key: "ontology-atlas:launch-folder:v1", kind: "storage", scope: "global", note: "which folder the app opens at launch" },
   { key: "ontology-atlas:closing:v1", kind: "storage", scope: "global", note: "whether closing the window keeps Atlas in the menu bar" },
   { key: "demo:audience-plain:v1", kind: "storage", scope: "global", note: "plain-language register preference" },
@@ -192,7 +192,6 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "demo:sigma-hub-rail-open:v1", kind: "storage", scope: "global", note: "hub rail open preference" },
   { key: "demo:docs-vault:list-collapsed", kind: "storage", scope: "global", note: "document list collapsed preference" },
   { key: "demo:first-run-starter-dismissed:v1", kind: "storage", scope: "global", note: "first-run card, one time only (session)" },
-  { key: "vault-open-guide:auto:v1", kind: "storage", scope: "global", note: "open-folder guide, one time only" },
 
   // Things that *define* the scope (they are the answer to "which vault")
   { key: "docs-vault:current-handle", kind: "storage", scope: "global", note: "IndexedDB: current vault handle" },
@@ -337,7 +336,6 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "ontology-atlas:appearance-preference-change", kind: "event", scope: "global", note: "" },
   { key: "ontology-atlas:audience-preference-change", kind: "event", scope: "global", note: "" },
   { key: "ontology-atlas:chat-opened-wiki", kind: "event", scope: "global", file: "src/widgets/acp-chat-panel/ui/chat-markdown/ChatLink.tsx", note: "A link in the chat opened a Wiki page or source; a dock over the Wiki steps aside" },
-  { key: "ontology-atlas:guide-auto-start-change", kind: "event", scope: "global", note: "" },
   { key: "ontology-atlas:preference-change", kind: "event", scope: "global", file: "src/shared/lib/preferences/preference-storage/define-preference.ts", note: "Same-tab change of a definePreference store" },
   { key: "ontology-atlas:open-settings", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that a visible settings trigger open the sheet" },
   { key: "ontology-atlas:open-shortcuts", kind: "event", scope: "global", file: "src/shared/lib/keyboard/surface-requests.ts", note: "Request that the keyboard shortcut sheet open" },

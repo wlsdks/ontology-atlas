@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
 import { waitForAnimationsDone } from "../settle";
 import { openSettings } from "./settings-reading-harness";
 import { TEXT_SIZE_ROOT_PERCENT, TEXT_SIZES, type TextSize } from "../../../src/shared/lib/preferences/text-size";
@@ -42,53 +42,6 @@ for (const [width, height] of [[1040, 720]] as const) {
         expect(await sheet.boundingBox(), `the sheet moves or changes size over ${section}`).toEqual(size);
         const contentRight = await pane.evaluate((element) => Math.max(...[...element.children].map((child) => child.getBoundingClientRect().right)));
         expect(contentRight, `${section} runs under the close button`).toBeLessThanOrEqual(close.x);
-      }
-    });
-
-    test('choosing an expand option leaves the row and its control where they were', async ({ page }) => {
-      await openSettings(page, 'en');
-      await page.getByTestId('app-settings-nav-map').click();
-      for (const row of ['affordance', 'structure']) {
-        const options = page.locator(`[data-testid^="app-settings-expand-${row}-"]`);
-        const places = new Set<string>();
-        for (const option of await options.all()) {
-          await option.click();
-          await expect(option).toHaveAttribute('aria-checked', 'true');
-          places.add(JSON.stringify([await page.locator(`[data-setting-id="expand-${row}"]`).boundingBox(), await page.getByTestId(`app-settings-expand-${row}`).boundingBox()]));
-        }
-        expect([...places], `${row} moves with its description`).toHaveLength(1);
-      }
-    });
-
-    test('expanded map controls fit the pane and remain reachable', async ({ page }) => {
-      await installDesktopRailRuntime(page);
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await mountDesktopVault(page, 'ko');
-      await page.goto('/ko/automations/?guides=off');
-      await page.locator('[data-testid="app-settings-trigger"]:visible').click();
-      await page.getByTestId('app-settings-nav-map').click();
-      for (const section of ['expand', 'footprint']) {
-        await page.getByTestId(`app-settings-${section}-detail-toggle`).click();
-        const pane = page.getByTestId('app-settings-pane-map');
-        const sliders = await pane.getByRole('slider').all();
-        expect(sliders.length).toBeGreaterThan(0);
-        for (const slider of sliders) {
-          await slider.scrollIntoViewIfNeeded();
-          const geometry = await slider.evaluate((element) => {
-            const rect = element.getBoundingClientRect();
-            const pane = element.closest('[data-testid^="app-settings-pane-"]')!;
-            const bounds = pane.getBoundingClientRect();
-            return {
-              left: rect.left, right: rect.right, boundsLeft: bounds.left, boundsRight: bounds.right,
-              overflow: pane.scrollWidth - pane.clientWidth,
-              reachable: document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === element,
-            };
-          });
-          expect(geometry.overflow).toBeLessThanOrEqual(1);
-          expect(geometry.left).toBeGreaterThanOrEqual(geometry.boundsLeft);
-          expect(geometry.right).toBeLessThanOrEqual(geometry.boundsRight);
-          expect(geometry.reachable).toBe(true);
-        }
       }
     });
   });

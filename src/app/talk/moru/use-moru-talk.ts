@@ -8,9 +8,10 @@ import { chatWaits, type ChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import type { TurnErrorCode } from '@/shared/lib/llm-connection/agent-turn-protocol';
 import { useWholeCommands } from '@/shared/lib/work-status/use-whole-commands';
 import { useAgentMarks } from '@/widgets/ontology-map';
+import type { AcpSessionTold } from '@/widgets/acp-chat-panel';
 import { useBuiltInEnd } from '@/widgets/vault-agent-panel';
 
-import { moruTold } from './moru-told';
+import { moruTold, moruToldOf } from './moru-told';
 
 const BUILT_IN_STOP: Partial<Record<TurnErrorCode, MoruStop>> = {
   'network-failed': 'network', 'timed-out': 'timeout', 'rate-limited': 'limit', rejected: 'key', 'key-unreadable': 'key',
@@ -31,10 +32,7 @@ export function useMoruTalk({ folder, nodes, liveWork, isBuiltInAtWork, drawnTal
   const told = useSyncExternalStore(moruTold.subscribe, moruTold.read, moruTold.readServer);
   const waits = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
   const waiting = useMemo(() => newestWaitOf(waits, folder), [waits, folder]);
-  const answer = waiting && answerOf(waiting.wait);
-  const command = answer?.kind === 'command' ? answer.command : null;
-  const whole = useWholeCommands(useMemo(() => [{ command }], [command]));
-  const isCommandWhole = command === null ? undefined : whole.get(command);
+  const request = useRequest(waiting, drawnTalk === 'coding');
   const builtInEnd = useBuiltInEnd(folder);
   const builtInSince = useSince(isBuiltInAtWork);
   const { ended } = told;
@@ -44,11 +42,6 @@ export function useMoruTalk({ folder, nodes, liveWork, isBuiltInAtWork, drawnTal
   useEffect(() => {
     if (drawnTalk === 'builtIn' && builtInEnd) moruTold.markBuiltInRead(builtInEnd.key);
   }, [drawnTalk, builtInEnd]);
-  const askedId = waiting && requestIdOf({ key: waiting.key, openedAt: waiting.wait.since });
-  useEffect(() => {
-    // Seen in the panel, so it stands beside him folded once the panel hides.
-    if (drawnTalk === 'coding' && askedId !== null) seenRequest.mark(askedId);
-  }, [askedId, drawnTalk]);
   useEffect(() => (isBuiltInAtWork ? moruTold.builtInEnded : undefined), [isBuiltInAtWork]);
   const { runs } = useAgentMarks(folder);
   const ids = useMemo(() => (nodes ? buildChatNodeIndex(nodes) : null), [nodes]);
@@ -57,7 +50,7 @@ export function useMoruTalk({ folder, nodes, liveWork, isBuiltInAtWork, drawnTal
     const isOurs = told.folder === folder;
     const running = isOurs ? told.running : null;
     const own = isOurs ? told.ended : null;
-    const ends: NonNullable<MoruTalk['ended']>[] = own ? [{ key: own.key, stop: own.stop, changed: runs.find((run) => run.turnId === own.turnId)?.changed.length ?? 0 }] : [];
+    const ends: NonNullable<MoruTalk['ended']>[] = own ? [{ key: own.key, stop: own.stop, changed: changedBy(runs, own.turnId) }] : [];
     if (builtInEnd && !told.readBuiltIn.has(builtInEnd.key)) {
       const { key, status, code } = builtInEnd;
       ends.push({ key, changed: 0, stop: status === 'done' ? null : status === 'aborted' ? 'stopped' : (code && BUILT_IN_STOP[code]) ?? 'other' });
@@ -77,17 +70,65 @@ export function useMoruTalk({ folder, nodes, liveWork, isBuiltInAtWork, drawnTal
         concept: node ? { id: node.id, name: node.display ?? node.title } : null,
       },
       stepKey: isOurs ? told.stepKey : null,
-      request: waiting && requestOf(waiting.key, waiting.wait, isCommandWhole),
+      request,
       ended: unread,
     };
-  }, [builtInEnd, builtInSince, folder, ids, isCommandWhole, liveWork, nodes, runs, told, waiting]);
+  }, [builtInEnd, builtInSince, folder, ids, liveWork, nodes, request, runs, told, waiting]);
+}
+
+/** All Moru shows of the conversation a page docks, from what its panel told and the requests of its session that wait. */
+export function useMoruOfPageDock({ folder, conversation, told: session, isDrawn }: {
+  folder: string;
+  conversation: string | null;
+  /** Null once its panel is gone, and undefined before it told anything. */
+  told: AcpSessionTold | null | undefined;
+  isDrawn: boolean;
+}): MoruTalk {
+  const store = moruToldOf(conversation);
+  useEffect(() => {
+    if (session !== undefined) store.hear(folder, session);
+  }, [folder, session, store]);
+  const { running, ended, stepKey } = useSyncExternalStore(store.subscribe, store.read, store.readServer);
+  useEffect(() => {
+    if (isDrawn && ended) store.markRead();
+  }, [ended, isDrawn, store]);
+  const waits = useSyncExternalStore(chatWaits.subscribe, chatWaits.read, chatWaits.readServer);
+  const sessionId = session?.sessionId ?? null;
+  const waiting = useMemo(() => newestOf(waits, (key) => sessionId !== null && key.startsWith(`${sessionId}:`)), [sessionId, waits]);
+  const request = useRequest(waiting, isDrawn);
+  const { runs } = useAgentMarks(folder);
+  return useMemo(() => ({
+    facts: { waiting: waiting !== null, failedUnread: ended !== null && ended.stop !== null, doneUnread: ended !== null && ended.stop === null, working: running },
+    doing: { kind: 'any', concept: null },
+    stepKey,
+    request,
+    ended: ended && { key: ended.key, stop: ended.stop, changed: changedBy(runs, ended.turnId) },
+  }), [ended, request, running, runs, stepKey, waiting]);
+}
+
+const changedBy = (runs: ReturnType<typeof useAgentMarks>['runs'], turnId: string | null) => runs.find((run) => run.turnId === turnId)?.changed.length ?? 0;
+
+/** What a waiting request says beside him. One drawn in the panel is seen, so it stands folded once the panel hides. */
+function useRequest(waiting: { key: string; wait: ChatWait } | null, isDrawn: boolean): MoruRequest | null {
+  const answer = waiting && answerOf(waiting.wait);
+  const command = answer?.kind === 'command' ? answer.command : null;
+  const whole = useWholeCommands(useMemo(() => [{ command }], [command]));
+  const isCommandWhole = command === null ? undefined : whole.get(command);
+  const askedId = waiting && requestIdOf({ key: waiting.key, openedAt: waiting.wait.since });
+  useEffect(() => {
+    if (isDrawn && askedId !== null) seenRequest.mark(askedId);
+  }, [askedId, isDrawn]);
+  return useMemo(() => waiting && requestOf(waiting.key, waiting.wait, isCommandWhole), [isCommandWhole, waiting]);
 }
 
 /** The newest request of the app's own talk, whose door is the map; a fix's is answered beside the fix. O(waits). */
-function newestWaitOf(waits: ReadonlyMap<string, ChatWait>, folder: string | null) {
+const newestWaitOf = (waits: ReadonlyMap<string, ChatWait>, folder: string | null) => newestOf(waits, (_key, wait) =>
+  folder !== null && wait.folderRoot === folder && !wait.fixId && wait.door?.to === DESTINATION_ADDRESS.map.to);
+
+function newestOf(waits: ReadonlyMap<string, ChatWait>, isOurs: (key: string, wait: ChatWait) => boolean) {
   let newest: { key: string; wait: ChatWait } | null = null;
   for (const [key, wait] of waits) {
-    if (folder === null || wait.folderRoot !== folder || wait.fixId || wait.door?.to !== DESTINATION_ADDRESS.map.to) continue;
+    if (!isOurs(key, wait)) continue;
     if (newest === null || wait.since >= newest.wait.since) newest = { key, wait };
   }
   return newest;

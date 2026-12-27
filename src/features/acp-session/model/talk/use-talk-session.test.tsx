@@ -895,6 +895,19 @@ describe('a conversation of before', () => {
     expect(talk.did.opened).toEqual([]);
   });
 
+  it('tells of the folder\'s talk while its own start has it in hand', async () => {
+    const talk = standinTalk();
+    talk.keep('c-3', {});
+    let read = () => {};
+    talk.next.show = new Promise((resolve) => { read = resolve; });
+    const { result } = renderHook(() => useTalkSession({ runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: ROOT, resumeLatest: true } as UseAcpSessionOptions, talk.wire));
+    let starts!: Promise<void>;
+    await act(async () => { starts = result.current.start(); });
+    await waitFor(() => expect(talk.did.shown).toEqual(['c-3']));
+    expect(await result.current.readKeptTalk!()).toBe('goesOn');
+    await act(async () => { read(); await starts; });
+  });
+
   it('of a job is taken up by that job alone, and none is by two panels', async () => {
     const talk = standinTalk();
     talk.keep('c-4', { lines: [one.line], turns: [one.turn] }, { panel: { kind: 'of-a-job', job: 'jobs/refunds.md' } });
