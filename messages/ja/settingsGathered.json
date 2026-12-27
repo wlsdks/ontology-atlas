@@ -76,5 +76,51 @@
     "pauseNone": "このフォルダーのモデルを決めると始まります。",
     "pausing": "一時停止",
     "pauseKeywords": "一時停止 停止 再開 準備 更新 意味検索"
+  },
+  "newTask": {
+    "lead": "開始で作られるブランチとフォルダ。",
+    "example": "例",
+    "exampleLine": "「{text}」と書いて始めると",
+    "everywhere": "すべてのプロジェクト",
+    "noProject": "作業でプロジェクトを開くと、新しい作業の始め方をここで決められます。",
+    "base": "開始点",
+    "automatic": "自動",
+    "prefix": "ブランチの接頭辞",
+    "place": "ワークツリーの場所",
+    "beside": "リポジトリの隣",
+    "placeNote": ".envやnode_modulesのようにGitが無視するファイルは、新しいフォルダにありません。",
+    "report": "終わりに報告を頼む"
+  },
+  "kept": {
+    "notSaved": "保存できなかったため、前の設定のままです。",
+    "unreadable": "この設定のファイルを読めないため、既定値を使います。ファイルはそのままです。",
+    "showFile": "ファイルの場所を開く"
+  },
+  "terminal": {
+    "lead": "開いているすべてのターミナルにすぐ反映されます。",
+    "preview": "プレビュー",
+    "sizeHere": "このターミナルだけ{size}px",
+    "sizeEverywhere": "すべてのターミナルで使う",
+    "sizeDone": "すべてのターミナルを{size}pxにしました。",
+    "fontMissing": "{font}がこのコンピュータにないため、D2Codingを使います。",
+    "copyOnSelect": "選択したらコピー",
+    "copyOnSelectNote": "クリップボードの内容が置き換わります。",
+    "more": "もっと見る",
+    "lineSpacing": "行間",
+    "tight": "狭い",
+    "normal": "標準",
+    "wide": "広い",
+    "cursor": "カーソルの形",
+    "cursorNote": "シェルで見えます。エージェントはカーソルを隠して自分で描くことがあります。",
+    "block": "ブロック",
+    "bar": "縦棒",
+    "underline": "下線",
+    "blink": "カーソルの点滅",
+    "scrollback": "スクロールバック",
+    "scrollbackNote": "上に戻って見られる行数",
+    "scrollbackLines": "{lines}行",
+    "shell": "シェル",
+    "shellDefault": "既定のシェル（{shell}）",
+    "fromNext": "これから開くターミナルから"
   }
 }
