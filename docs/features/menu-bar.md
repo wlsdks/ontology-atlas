@@ -39,6 +39,7 @@ chosen in Atlas, and stands on the Mac's own translucent material.
 | What Atlas can say | nothing needs you; or it cannot tell who waits, since when, with **Read again**; or no folder is open, or session status is off, with a button that opens the place to change it |
 | Those to look at | sessions that waited when their list was last read, that may wait, or that failed |
 | Working, Idle | one line each with the number and the projects; a press unfolds the sessions in place of the names, and keeps the name of a project all of them share. **Idle** is unfolded at each opening, the last to stop on top, each with how long it has been idle. One session alone stands in the line itself. Atlas cannot tell a finished session from an idle one |
+| What Atlas did by itself | build cache it cleared under [the amount you set](work-status.md): how many GB more are free, and how long ago. A press opens Resources in Work. Nothing stands here otherwise |
 | The foot | **Open Atlas** and **Quit**; above them, once Atlas is to quit when agents finish, that sentence and **Cancel** |
 
 - **Open** brings the window to that session in [Work](work-status.md), in its own project, also when
@@ -51,6 +52,11 @@ chosen in Atlas, and stands on the Mac's own translucent material.
   row and says which, and what is new joins below the others, also in an unfolded line.
 - **Not known is not calm.** While a list cannot be read, the panel says that Atlas cannot tell and when
   it last could.
+- **What Atlas did** stands for a day, and longer until you have opened the panel once. Clears that
+  follow each other within an hour are one, with the time of the last. A clear you pressed yourself is not
+  told, nor one that freed less than 1 GB. It is kept in memory, so quitting Atlas forgets it; the act log
+  still has it. Resources shows the disk and the project open in the window, which may not be the one that
+  was cleared.
 - **Long lists** scroll: the rows inside the panel, and an unfolded line past eight sessions.
 - **Names.** Two projects of one name show the folders above them, as many as tell them apart. A long name
   keeps both its ends.

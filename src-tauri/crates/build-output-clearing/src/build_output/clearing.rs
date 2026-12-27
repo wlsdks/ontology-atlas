@@ -15,8 +15,9 @@ use super::computer::Computer;
 use super::find::{Place, Surroundings, checked_again, places_of};
 use super::measuring::Sizes;
 use super::{
-    BuildOutput, BuildOutputClearing, BuildOutputStep, ClearEnding, ClearPhase, ClearedExtent,
-    ClearedFolder, ClearingStep, FolderNotCleared, LastBuildOutputClear, this_moment,
+    BuildOutput, BuildOutputClearing, BuildOutputStep, ClearEnding, ClearPhase, ClearedAlone,
+    ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared, LastBuildOutputClear,
+    this_moment,
 };
 use agents_at_work::asked_repository::AskedRepository;
 use git_calls::worktree_places::open_regular_no_follow;
@@ -154,12 +155,18 @@ impl BuildOutput {
         if self.1.is_some() && ending == ClearEnding::NothingToClear {
             return;
         }
+        let ended_at = this_moment();
         let mut now = self.now();
         if self.1.is_some()
             && let ClearEnding::Cleared { gained_bytes }
             | ClearEnding::ClearedInPart { gained_bytes } = ending
         {
             now.gained_by_rules = now.gained_by_rules.saturating_add(gained_bytes.get());
+            let cleared = ClearedAlone {
+                gained_bytes,
+                ended_at,
+            };
+            now.cleared_alone = Some(cleared.after(now.cleared_alone));
         }
         let told = now
             .repositories
@@ -167,7 +174,7 @@ impl BuildOutput {
             .or_default();
         told.clears_ended += 1;
         told.last_clear = Some(LastBuildOutputClear {
-            ended_at: this_moment(),
+            ended_at,
             ending,
             is_by_rule: self.1.is_some(),
         });

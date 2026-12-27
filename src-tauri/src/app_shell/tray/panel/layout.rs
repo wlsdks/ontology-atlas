@@ -9,6 +9,7 @@ use atlas_contract::Moment;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use unicode_segmentation::UnicodeSegmentation;
 
+use super::super::by_itself::Cleared;
 use super::super::rows::{Named, Session, Shown, State, Statement, named};
 use super::super::words::Language;
 use super::asked::Cards;
@@ -70,6 +71,8 @@ pub(super) enum Name {
     Statement,
     Group(Group),
     Unfolded(Group, String),
+    /// What Atlas did with nobody pressing.
+    ByItself,
     Hairline,
     Leaves,
     Cancel,
@@ -130,6 +133,7 @@ pub(super) enum Press {
         answer: Answer,
     },
     ReadAgain,
+    Resources,
     Window,
     SessionStatus,
     Stay,
@@ -342,6 +346,7 @@ pub(super) struct Setting<'a> {
     pub(super) width: &'a dyn Fn(&str, Style) -> f64,
     pub(super) unfolded: &'a [Group],
     pub(super) cards: &'a Cards,
+    pub(super) cleared: Option<Cleared>,
     /// How high the panel may be.
     pub(super) room: f64,
 }
@@ -377,6 +382,13 @@ pub(super) fn layout(shown: &Shown, setting: &Setting<'_>) -> Layout {
             below += area.frame.size.height + BELOW_UNFOLDED;
             unfolded.push((group, area));
         }
+    }
+    if let Some(cleared) = setting.cleared {
+        let mut line = writer.by_itself(cleared);
+        below += BETWEEN_KINDS;
+        line.frame.origin.y = below;
+        below += ONE_LINE;
+        parts.push(line);
     }
     let foot = writer.foot();
     let below_rows = BETWEEN_KINDS + foot.content + PADDING;
@@ -736,6 +748,31 @@ impl<'a> Writer<'a> {
         }
     }
 
+    fn by_itself(&self, cleared: Cleared) -> Part {
+        let top = (ONE_LINE - LINE) / 2.0;
+        let ago = self.say(Said::Ago(self.since(cleared.ended_at)));
+        let ago = self.at_right_end(ago, top);
+        let what = self.say(Said::ClearedBuildCache);
+        let size = self.say(Said::Freed(cleared.gigabytes));
+        let mut texts = self.names(
+            (&what, Style::Line, Ink::Second),
+            (Some(&size), Style::Figures),
+            (TEXT_LEFT, ago.frame.origin.x - BESIDE_LABEL),
+            (top, LINE),
+            false,
+        );
+        let spoken = read_aloud(&[&what, &size, &ago.words]);
+        texts.push(ago);
+        let frame = rect(PADDING, 0.0, ROW_WIDTH, ONE_LINE);
+        Part {
+            spoken,
+            texts,
+            press: Some(Press::Resources),
+            help: Some(self.say(Said::OpensResources)),
+            ..Part::at(Name::ByItself, frame, Shape::Flat)
+        }
+    }
+
     /// Its frame is set once the height of all is known.
     fn foot(&self) -> Area {
         let mut parts = vec![Part {
@@ -897,7 +934,10 @@ impl<'a> Writer<'a> {
 
     /// At the right end of a line, how long the session is as it is.
     fn age(&self, one: &Session, top: f64) -> Text {
-        let words = self.say(Said::Age(self.waited(one.since_at)));
+        self.at_right_end(self.say(Said::Age(self.waited(one.since_at))), top)
+    }
+
+    fn at_right_end(&self, words: String, top: f64) -> Text {
         let width = self.width(&words, Style::Figures);
         let frame = rect(TEXT_RIGHT - width, top, width, LINE);
         text(words, frame, Style::Figures, Ink::Third)
