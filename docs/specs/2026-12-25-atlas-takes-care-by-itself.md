@@ -350,6 +350,7 @@ Rules alone and no model in the first version was recommended with this plan; th
 
 ## Revisions
 
+- 2026-12-27: kind 2 has its line in the menu bar's panel, before the loop is built: what was cleared, how much, when. It stays for a day, and until the panel was opened once.
 - 2026-12-26: `Door::by_proof`, for a change a judge proved, is gone with the conversations that used it (slice S16, dropped).
 - 2026-12-25: first draft. The same evening the owner's words on being looked after without knowing became the standard: a question after 20 right acts was dropped, and
   the loop comes back by itself after it stopped.

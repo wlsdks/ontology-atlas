@@ -35,6 +35,7 @@ use self::layout::{Area, Group, Layout, Name, Part, Piece, Press, Setting, Shape
 use self::placed::{Placed, Scrolls};
 use self::words::asked::Asked;
 use super::answering;
+use super::by_itself::Cleared;
 use super::clock::Clock;
 use super::rows::{OfTask, Session, Shown};
 use super::words::Language;
@@ -68,6 +69,7 @@ pub(super) enum Ask {
         answer: Answer,
     },
     ReadAgain,
+    Resources,
     Window,
     SessionStatus,
     Stay,
@@ -85,6 +87,8 @@ pub(super) struct Host {
     pub(super) closed: Box<dyn Fn()>,
     /// Of a request that waits still, word for word.
     pub(super) words: ReadsWords,
+    /// What Atlas did by itself, if it is still to be told.
+    pub(super) cleared: Box<dyn Fn() -> Option<Cleared>>,
 }
 
 thread_local! {
@@ -288,6 +292,7 @@ struct Panel {
     placed: BTreeMap<Name, Placed>,
     shown: Shown,
     cards: Cards,
+    cleared: Option<Cleared>,
     guard: Guard,
     /// While an answer is under way, or a button takes no press yet.
     looks: Option<Timer>,
@@ -311,7 +316,8 @@ impl Panel {
         let room = screen.size.height - FREE_HEIGHT;
         answering::only_of(&shown);
         let cards = Cards::opens(&mut shown, &sees(&host));
-        let layout = lay_out(&shown, &cards, language, &OPENS_WITH, room);
+        let cleared = (host.cleared)();
+        let layout = lay_out(&shown, &cards, cleared, language, &OPENS_WITH, room);
         let size = NSSize::new(WIDTH, layout.height);
         let window = KeyPanel::new(mtm, size, hears, lost_keyboard);
         window.setLevel(NSPopUpMenuWindowLevel);
@@ -361,6 +367,7 @@ impl Panel {
             placed: BTreeMap::new(),
             shown,
             cards,
+            cleared,
             guard: Guard::default(),
             looks: None,
             _scrolled: scrolled,
@@ -412,6 +419,8 @@ impl Panel {
             self.window.looks_like_the_mac();
             self.takes_ground();
         }
+        // Told once, it stays until the panel closes.
+        self.cleared = (self.host.cleared)().or(self.cleared);
         self.is_laid_out_anew();
     }
 
@@ -491,6 +500,7 @@ impl Panel {
         let next = lay_out(
             &self.shown,
             &self.cards,
+            self.cleared,
             self.language,
             &self.open_groups,
             self.room,
@@ -803,6 +813,7 @@ impl Panel {
                     None => Ask::Session(session.lives.clone()?),
                 }
             }
+            Press::Resources => Ask::Resources,
             Press::Window => Ask::Window,
             Press::SessionStatus => Ask::SessionStatus,
             Press::Stay => Ask::Stay,
@@ -876,6 +887,7 @@ fn holds(seen: NSRect, whole: NSRect) -> bool {
 fn lay_out(
     shown: &Shown,
     cards: &Cards,
+    cleared: Option<Cleared>,
     language: Language,
     unfolded: &[Group],
     room: f64,
@@ -890,6 +902,7 @@ fn lay_out(
             width: &drawing::width,
             unfolded,
             cards,
+            cleared,
             room,
         },
     )

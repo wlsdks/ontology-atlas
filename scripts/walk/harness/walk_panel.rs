@@ -9,7 +9,7 @@ use objc2::{class, msg_send};
 use objc2_foundation::{MainThreadMarker, NSDictionary, NSPoint, NSRect, NSSize, NSString};
 use tauri::AppHandle;
 
-use super::super::{DRAWN, answers_to, control_tower, language};
+use super::super::{DRAWN, answers_to, control_tower, language, to_tell};
 use super::layout::Part;
 use super::{Host, Key, OPEN, Touch, closes, hears, is_open, opens, touched};
 
@@ -61,7 +61,7 @@ fn stands(app: &AppHandle) {
     let (Some(mtm), Some(now)) = (MainThreadMarker::new(), DRAWN.with_borrow(Clone::clone)) else {
         return;
     };
-    let (answers, reads) = (app.clone(), app.clone());
+    let (answers, reads, cleared) = (app.clone(), app.clone(), app.clone());
     let host = Host {
         item: NSRect::new(NSPoint::new(900.0, 876.0), NSSize::new(30.0, 24.0)),
         spoken: now.item.spoken,
@@ -71,6 +71,7 @@ fn stands(app: &AppHandle) {
         }),
         closed: Box::new(|| {}),
         words: Box::new(move |ask| (control_tower::asks(&reads).words)(&reads, ask)),
+        cleared: Box::new(move || to_tell(&cleared)),
     };
     opens(mtm, now.shown, language(), host);
 }

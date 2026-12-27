@@ -83,10 +83,35 @@ struct Now {
     watched: watch::WatchedAll,
     /// By every clear of a rule since Atlas started.
     gained_by_rules: u64,
+    cleared_alone: Option<ClearedAlone>,
     /// By which of its worktrees each repository was asked after last.
     opened: HashMap<PathBuf, PathBuf>,
     /// What a clear of the rule found it could not clear.
     left_alone: LeftAlone,
+}
+
+/// What Atlas last cleared with nobody pressing, in any repository. Clears that follow each other within
+/// an hour are one: the rule looks each minute and may need several.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClearedAlone {
+    /// How much the free space of the disk grew.
+    pub gained_bytes: ByteSize,
+    pub ended_at: Moment,
+}
+
+impl ClearedAlone {
+    const IS_ONE_WITHIN_MS: i64 = 60 * 60 * 1_000;
+
+    fn after(self, before: Option<Self>) -> Self {
+        let is_one = |before: &Self| {
+            self.ended_at.epoch_ms() - before.ended_at.epoch_ms() < Self::IS_ONE_WITHIN_MS
+        };
+        let gained = before.filter(is_one).map_or(0, |it| it.gained_bytes.get());
+        Self {
+            gained_bytes: ByteSize::of(gained.saturating_add(self.gained_bytes.get())),
+            ..self
+        }
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -224,6 +249,11 @@ impl BuildOutput {
 
     pub(super) fn gained_by_rules(&self) -> ByteSize {
         ByteSize::of(self.now().gained_by_rules)
+    }
+
+    /// `None` until a rule cleared something since Atlas started.
+    pub fn cleared_alone(&self) -> Option<ClearedAlone> {
+        self.now().cleared_alone
     }
 
     /// The free space of the fullest disk on which a rule can clear no more.
