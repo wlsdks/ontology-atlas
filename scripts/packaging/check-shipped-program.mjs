@@ -46,6 +46,12 @@ export function askedForStandIn(env = process.env) {
   return 'ATLAS_HAND_STAND_IN is set, so this app starts a stand-in for Atlas Hand; unset it and build again';
 }
 
+/** Why what a workflow packages has the hand switched on, or null. A build of a person's own may have it. */
+export function askedForHand(env = process.env) {
+  if (!env.GITHUB_ACTIONS || !env.ATLAS_MAC_HAND) return null;
+  return 'ATLAS_MAC_HAND is set, and what is released is built without the hand; unset it and build again';
+}
+
 /** Why a program or a folder holds the stand-in, or null. */
 export function standInProblem(found) {
   if (!existsSync(found)) return null;
@@ -72,7 +78,7 @@ if (import.meta.main) {
   const isTrial = process.argv.includes('--trial');
   const problem =
     shippedProgramProblem(root, triple) ??
-    (isTrial ? null : (askedForStandIn() ?? shippedHandProblem(root, triple) ?? appPrograms(root, triple).map(standInProblem).find(Boolean)));
+    (isTrial ? null : (askedForStandIn() ?? askedForHand() ?? shippedHandProblem(root, triple) ?? appPrograms(root, triple).map(standInProblem).find(Boolean)));
   if (problem) {
     console.error(`✖ ${problem}`);
     process.exit(1);

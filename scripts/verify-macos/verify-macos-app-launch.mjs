@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
+import { spawnHeard } from "../lib/desktop-app/spawn-heard.mjs";
 import { bundleLanguageFailure } from "../lib/macos-artifact/bundle-languages.mjs";
 import { resolveMacosExecutable } from "../lib/macos-release-names.mjs";
 import { AI_SETTINGS_PAYLOAD_TIMEOUT_MS, authorityOfBaseUrl, isSafeAiSettingsBaseUrl, validateAiSettingsAuditTrail } from "../lib/verify-macos/ai-settings-contract.mjs";
@@ -190,7 +191,7 @@ async function verifyExecutableLaunch({
 }) {
   // The audit line must belong to **this run**, so the time before launch is the floor.
   const launchedAt = Date.now();
-  const child = spawn(executablePath, {
+  const { child, stdout, stderr } = spawnHeard(executablePath, [], {
     cwd: path.dirname(executablePath),
     env: requireWebviewContent
       ? {
@@ -204,18 +205,6 @@ async function verifyExecutableLaunch({
           }),
         }
       : process.env,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-
-  let stdout = "";
-  let stderr = "";
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
-  child.stdout.on("data", (chunk) => {
-    stdout += chunk;
-  });
-  child.stderr.on("data", (chunk) => {
-    stderr += chunk;
   });
 
   let earlyExit = null;
@@ -229,8 +218,8 @@ async function verifyExecutableLaunch({
     fail(
       [
         `${appBundleName} exited before ${holdMs}ms (code=${earlyExit.code}, signal=${earlyExit.signal})`,
-        stdout.trim() ? `stdout:\n${stdout.trim()}` : null,
-        stderr.trim() ? `stderr:\n${stderr.trim()}` : null,
+        stdout().trim() ? `stdout:\n${stdout().trim()}` : null,
+        stderr().trim() ? `stderr:\n${stderr().trim()}` : null,
       ]
         .filter(Boolean)
         .join("\n"),
@@ -262,7 +251,7 @@ async function verifyExecutableLaunch({
       requireWebviewReducedMotion,
     };
     const { payload, validationError: webviewError } = await waitForWebviewVerifyPayload(
-      () => stdout,
+      stdout,
       {
         // The AI settings flow is five clicks deep — open the sheet, move to the section,
         // enter the address, confirm the round trip, choose a model — so the marker does not
@@ -276,7 +265,7 @@ async function verifyExecutableLaunch({
         validatePayload: (candidate) =>
           validateWebviewVerifyPayload(candidate, {
             ...validationOptions,
-            launchStdout: stdout,
+            launchStdout: stdout(),
           }),
       },
     );
@@ -284,8 +273,8 @@ async function verifyExecutableLaunch({
       fail(
         [
           `${appBundleName} WebView content verification failed: ${webviewError}`,
-          stdout.trim() ? `stdout:\n${stdout.trim()}` : null,
-          stderr.trim() ? `stderr:\n${stderr.trim()}` : null,
+          stdout().trim() ? `stdout:\n${stdout().trim()}` : null,
+          stderr().trim() ? `stderr:\n${stderr().trim()}` : null,
         ]
           .filter(Boolean)
           .join("\n"),
@@ -361,8 +350,6 @@ async function verifyExecutableLaunch({
       appName: names.appName,
     });
   } else {
-    child.stdout.destroy();
-    child.stderr.destroy();
     child.unref();
   }
 }
