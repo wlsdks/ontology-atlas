@@ -81,6 +81,23 @@ describe('while the panel starts', () => {
     expect(held()).toHaveTextContent('Which parts of checkout are tested?');
   });
 
+  it('keeps the words that came back out of a terminal whose agent has not begun', async () => {
+    const draftStore = createChatDraftStore(null);
+    draftStore.write({ box: { ...EMPTY_BOX, draft: 'Which parts of checkout' }, prefillNonce: null });
+    const { claude } = await openPanel({ draftStore, prefillRequest: { text: 'Check the cart.', nonce: 1 } }, newClaude({ asksToTrust: true }));
+    const hears = vi.spyOn(claude.wire, 'read');
+    enter();
+    await waitFor(() => expect(hears).toHaveBeenCalled());
+    await inTalk(() => {});
+    enter();
+    expect(box().value).toBe('Which parts of checkout');
+    expect(screen.getByTestId('acp-chat-send')).toBeDisabled();
+    await inTalk(() => claude.trusted());
+    expect(claude.asked).toEqual(['Check the cart.']);
+    enter();
+    await waitFor(() => expect(claude.asked).toEqual(['Check the cart.', 'Which parts of checkout']));
+  });
+
   it('puts a request that is taken back before what was written since', () => {
     starting();
     press('Summarise the budget page');

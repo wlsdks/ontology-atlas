@@ -12,8 +12,9 @@ test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
 /**
  * The map's floating chrome is one surface per job: the command bar (folder, search, view,
- * recent), the agent surface (the agent once, then notifications), the legend with the
- * code-coverage fact at the bottom-left, and the camera group with its scope at the bottom-right.
+ * recent), the agent surface (the agent once, then notifications), under it the talk's door with
+ * Moru off, the legend with the code-coverage fact at the bottom-left, and the camera group with
+ * its scope at the bottom-right.
  * At the two widths a laptop opens, in Korean and English, with and without a live agent session,
  * no two of them overlap each other, the concept list or the inspector, and the coverage fact
  * stands whole or not at all.
@@ -64,6 +65,7 @@ async function chromeBoxes(page: Page): Promise<Box[]> {
       ["command bar", document.querySelector('[data-testid="map-command-bar"]')],
       ["context chips", document.querySelector('[data-testid="topology-status-chip-group"]')],
       ["agent surface", document.querySelector('[data-testid="map-activity-group"]')],
+      ["talk door", document.querySelector('[data-chrome-group="talk-door"]')],
       ["legend", document.querySelector('[data-testid="map-legend"]')],
       ["camera group", document.querySelector('[data-testid="map-camera-group"]')],
       ["concept list", document.querySelector('[data-testid="topology-index-panel"]')],
@@ -133,7 +135,6 @@ async function openCrowdedMap(page: Page, locale: string, width: number, height:
   await installDesktopRailRuntime(page, crowdedFolder({ session }), undefined, { writable: true });
   await openMapOnApp(page, `/${locale}/topology/?e2e=1&guides=off${query}`);
   await expect(page.getByTestId("topology-search-action-lane")).toBeAttached({ timeout: 30_000 });
-  // While an inspector owns the right rail the activity group recedes, so only the rest waits for it.
   if (bell) await expect(page.getByTestId("agent-activity-bell"), "the finished job did not reach the bell").toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("map-analysis-chip")).toBeAttached();
 }
@@ -142,7 +143,7 @@ async function expectRestingChrome(page: Page, label: string, width: number) {
   await waitForAnimationsDone(page.getByTestId("map-command-bar"));
   // A surface still fading in has no box yet; the ones compared below all stand first.
   await expect.poll(async () => (await chromeBoxes(page)).map((box) => box.name), { message: `${label}: the resting chrome has not arrived` })
-    .toEqual(expect.arrayContaining(["command bar", "agent surface", "legend", "camera group"]));
+    .toEqual(expect.arrayContaining(["command bar", "agent surface", "talk door", "legend", "camera group"]));
   await waitForAnimationsDone(page.getByTestId("map-activity-group"));
   const boxes = await expectNoOverlap(page, label);
   // The keys settle once the map has drawn its lines. A wide window then has room for the fact; in
@@ -157,8 +158,8 @@ async function expectRestingChrome(page: Page, label: string, width: number) {
     await page.keyboard.press("Escape");
     await expect(popover).toHaveCount(0);
   }
-  // At rest with a folder open: the command bar, the agent surface, the legend and the camera group.
-  await expect(page.locator("[data-chrome-group]:visible")).toHaveCount(4);
+  await expect.poll(() => page.locator("[data-chrome-group]:visible").evaluateAll((groups) => groups.map((group) => group.getAttribute("data-chrome-group")).sort()), { message: `${label}: the chrome's groups are not one per job` })
+    .toEqual(["agent-activity", "camera-help", "identity-find-draw", "legend-coverage", "talk-door"]);
   // The agent surface keeps the command bar's row at every width.
   const top = (name: string) => boxes.find((box) => box.name === name)!.top;
   expect(Math.abs(top("agent surface") - top("command bar")), `${label}: the agent surface left the top row`).toBeLessThan(1);
