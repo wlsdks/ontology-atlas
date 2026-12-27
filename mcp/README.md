@@ -14,7 +14,7 @@ For a known task, `agent_brief` supplies recorded context, implementation
 anchors, currentness, and unknowns before the agent inspects source. Declared
 dependencies do not establish complete runtime impact. Host permissions and
 review behavior vary; an MCP connection is not a guarantee that every write is
-human-approved. [Product purpose and limits](../README.md#why).
+human-approved. [Product purpose and limits](../README.md#limits).
 
 The vault is still plain markdown. The graph-database-like behavior comes from
 `compile_ontology` and `query_ontology`, which build and query a deterministic
