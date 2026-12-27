@@ -1,12 +1,8 @@
 import { cn } from '@/shared/lib/cn';
+import { homeShort } from '@/shared/lib/work-status/home-short';
 
-/** A macOS or Linux home folder at the start of a path. */
-const HOME = /^\/(?:Users|home)\/[^/]+(?=\/|$)/;
 /** The closing folders that stay whole when a path gives way. */
 const TAIL_FOLDERS = 2;
-
-/** `/Users/me/dev/atlas` → `~/dev/atlas`: the home folder said as a shell says it. */
-export const homeShort = (path: string): string => path.replace(HOME, '~');
 
 /** A path said whole, home as `~`. A line ends only after a slash; a name longer than the line is the one thing that breaks. */
 export function WholePath({ path }: { path: string }) {

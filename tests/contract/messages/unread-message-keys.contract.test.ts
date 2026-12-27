@@ -19,13 +19,7 @@ const ROOT = process.cwd();
 /** Written ahead of a draft spec's later slice, by the spec: each goes when its screen reads it or the spec drops it. */
 const SPECIFIED: Record<string, readonly string[]> = {
   'docs/specs/2026-12-27-settings-that-follow-the-person.md': [
-    'workStatus.startWork.keep.prefix', 'workStatus.startWork.keep.done', 'workStatus.startWork.keep.undo', 'workStatus.startWork.keep.open',
-    'workStatus.startWork.keep.otherBranch', 'workStatus.startWork.keep.otherFolder', 'workStatus.startWork.keep.baseGone',
-    'settingsGathered.newTask.example', 'settingsGathered.newTask.exampleLine',
-    'settingsGathered.newTask.everywhere', 'settingsGathered.newTask.noProject', 'settingsGathered.newTask.base',
-    'settingsGathered.newTask.automatic', 'settingsGathered.newTask.prefix', 'settingsGathered.newTask.place', 'settingsGathered.newTask.beside',
-    'settingsGathered.newTask.placeNote', 'settingsGathered.newTask.report', 'settingsGathered.kept.notSaved', 'settingsGathered.kept.unreadable',
-    'settingsGathered.kept.showFile', 'settingsGathered.terminal.preview', 'settingsGathered.terminal.sizeHere',
+    'settingsGathered.terminal.preview', 'settingsGathered.terminal.sizeHere',
     'settingsGathered.terminal.sizeEverywhere', 'settingsGathered.terminal.sizeDone', 'settingsGathered.terminal.fontMissing',
     'settingsGathered.terminal.copyOnSelect', 'settingsGathered.terminal.copyOnSelectNote', 'settingsGathered.terminal.more',
     'settingsGathered.terminal.lineSpacing', 'settingsGathered.terminal.tight', 'settingsGathered.terminal.normal', 'settingsGathered.terminal.wide',

@@ -906,14 +906,11 @@
     },
     "askReport": "Ask it to report what it left out and did not check",
     "keep": {
-      "prefix": "Keep {prefix} for {project}",
-      "done": "New tasks in {project} will use it",
+      "prefix": "Keep <prefix>{text}</prefix> for <project>{name}</project>",
+      "done": "Kept for <project>{name}</project>",
       "undo": "Undo",
       "open": "Open in Settings",
-      "otherBranch": "Another branch",
-      "otherFolder": "Another folder",
-      "baseGone": "{branch} is no longer in this repository, so this task starts from {base}.",
-      "placeGone": "New folders cannot be made in {folder} now. Choose another folder, then start."
+      "otherBranch": "Another branch"
     }
   },
   "conversation": {

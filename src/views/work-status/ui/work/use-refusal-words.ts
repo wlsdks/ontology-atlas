@@ -62,6 +62,7 @@ export function useAccountWords(): (task: StartedTask) => AccountWords | null {
 
 /** Why nothing was started or changed, and what the person can do about it. */
 export function useRefusalWords(): (why: Refusal) => string {
+  const kept = useTranslations('settingsGathered.newTask');
   const t = useTranslations('workStatus.startWork');
   const accountWordsOf = useAccountRefusalWords();
   return (why) => {
@@ -73,7 +74,7 @@ export function useRefusalWords(): (why: Refusal) => string {
       case 'insideAnother':
         return t('fail.insideAnother', { repository: why.repository });
       case 'placeUnusable':
-        return t('keep.placeGone', { folder: why.folder });
+        return kept('placeGone', { folder: why.folder });
       case 'nameTaken':
         return t('fail.nameTaken', { free: why.free });
       case 'noTerminal':

@@ -1,0 +1,124 @@
+import { expect, test } from '@playwright/test';
+
+import { BLOG, newTasksKept, openNewTask, openNewTaskSettings, SHOP } from './new-task-fixture';
+
+test('keeps a prefix where it was typed, takes it back, and opens it in Settings', async ({ page }) => {
+  await openNewTask(page);
+  await page.getByTestId('work-box-text').fill('Fix the cart total');
+  await page.getByTestId('work-box-branch').click();
+  const field = page.getByTestId('work-box-branch-field');
+  await field.fill('fix/cart-total');
+  const offer = page.getByTestId('work-box-keep');
+  await expect(offer).toHaveText('Keep fix/ for shop');
+  const row = (await page.getByTestId('work-box-options').boundingBox())!.height;
+
+  await offer.click();
+  await expect(page.getByTestId('work-box-kept')).toContainText('Kept for shop');
+  await expect(page.getByTestId('work-box-keep-undo')).toBeFocused();
+  expect((await page.getByTestId('work-box-options').boundingBox())!.height, 'the row keeps its height').toBe(row);
+  expect((await newTasksKept(page)).kept[SHOP]).toEqual({ prefix: 'fix/' });
+
+  await page.getByTestId('work-box-keep-undo').click();
+  await expect(offer).toBeFocused();
+  expect((await newTasksKept(page)).kept[SHOP]).toEqual({});
+
+  await offer.click();
+  await page.getByTestId('work-box-keep-open').click();
+  await expect(page.getByTestId('new-task-prefix')).toHaveValue('fix/');
+  await expect(page.getByTestId('new-task-prefix')).toBeFocused();
+});
+
+test('starts one task elsewhere, and goes back to the automatic branch and the folder beside from the same controls', async ({ page }) => {
+  await openNewTask(page, { picks: [null, '/Users/me/trees'] });
+  await page.getByTestId('work-box-text').fill('Fix the cart total');
+  await page.getByTestId('work-box-branch').click();
+  const options = page.getByTestId('work-box-options');
+
+  await page.getByTestId('work-box-other-branch').click();
+  await page.getByRole('option', { name: 'develop' }).click();
+  await expect(options).toContainText('develop on this computer');
+  await expect(page.getByTestId('work-box-keep')).toHaveCount(1);
+  await page.getByTestId('work-box-other-branch').click();
+  await page.getByRole('option', { name: 'Automatic' }).click();
+  await expect(options).toContainText('origin/main');
+  await expect(page.getByTestId('work-box-keep')).toHaveCount(0);
+
+  // The first panel is cancelled, and nothing changes.
+  await page.getByTestId('work-box-other-folder').click();
+  await page.getByRole('option').last().click();
+  await expect(options).toContainText('shop-worktrees/fix-the-cart-total');
+  await page.getByTestId('work-box-other-folder').click();
+  await page.getByRole('option').last().click();
+  await expect(options).toContainText('~/trees/fix-the-cart-total');
+  await expect(page.getByTestId('work-box-keep')).toHaveCount(1);
+  await page.getByTestId('work-box-other-folder').click();
+  await page.getByRole('option', { name: 'Beside' }).click();
+  await expect(options).toContainText('shop-worktrees/fix-the-cart-total');
+  expect((await newTasksKept(page)).sent, 'nothing is kept without the press').toEqual([]);
+});
+
+test('cuts a long folder before anything beside it leaves the box', async ({ page }) => {
+  await openNewTask(page, { picks: ['/Users/me/dev/some-long-folder/worktrees-of-everything/and-one-more'] }, { width: 1040, height: 720 });
+  await page.getByTestId('work-box-text').fill('Fix the cart total');
+  await page.getByTestId('work-box-branch').click();
+  await page.getByTestId('work-box-other-folder').click();
+  await page.getByRole('option').last().click();
+  const offer = (await page.getByTestId('work-box-keep').boundingBox())!;
+  const options = (await page.getByTestId('work-box-options').boundingBox())!;
+  expect(offer.x + offer.width).toBeLessThanOrEqual(options.x + options.width + 1);
+});
+
+test('shows what the next task gets, for one project at a time, and puts back that project alone', async ({ page }) => {
+  await openNewTask(page, { kept: { [SHOP]: { prefix: 'feat/' }, [BLOG]: { prefix: 'post/', startingPoint: 'develop' } } });
+  await openNewTaskSettings(page);
+  await expect(page.getByTestId('new-task-project')).toHaveText('shop');
+  await expect(page.getByTestId('new-task-prefix-result')).toHaveText('feat/the-cart-total-is-wrong');
+  await expect(page.getByTestId('app-settings-nav-changed-newTask')).toBeVisible();
+
+  const prefix = page.getByTestId('new-task-prefix');
+  await prefix.fill('fix/');
+  await expect(page.getByTestId('new-task-prefix-result')).toHaveText('fix/the-cart-total-is-wrong');
+  await prefix.press('Escape');
+  await expect(prefix).toHaveValue('feat/');
+  await expect(page.getByTestId('app-settings-popover')).toBeVisible();
+  await prefix.fill('my prefix/');
+  await expect(prefix).toHaveAttribute('aria-invalid', 'true');
+  await prefix.fill('fix/');
+  await prefix.press('Enter');
+  await expect.poll(async () => (await newTasksKept(page)).kept[SHOP]?.prefix).toBe('fix/');
+  expect((await newTasksKept(page)).sent, 'Return keeps once').toHaveLength(1);
+
+  await page.getByTestId('app-settings-changed-only').click();
+  await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toContainText('shop: fix/');
+  await expect(page.getByTestId('app-settings-changed-value-new-task-starting-point')).toHaveCount(0);
+  await page.getByTestId('app-settings-changed-reset-new-task-prefix').click();
+  await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toHaveCount(0);
+  expect((await newTasksKept(page)).kept).toMatchObject({ [BLOG]: { prefix: 'post/', startingPoint: 'develop' } });
+
+  await page.getByTestId('app-settings-nav-newTask').click();
+  await page.getByTestId('new-task-project').click();
+  await expect(page.getByRole('option', { name: 'blog' })).toHaveAccessibleName(/Has changed settings/);
+  await expect(page.getByRole('option', { name: 'shop' })).not.toHaveAccessibleName(/changed/);
+  await page.getByRole('option', { name: 'blog' }).click();
+  await expect(prefix).toHaveValue('post/');
+  await expect(page.getByTestId('new-task-starting-point-result')).toHaveText('develop');
+});
+
+test('says it where a reset in the Changed list was not saved', async ({ page }) => {
+  await openNewTask(page, { kept: { [SHOP]: { prefix: 'feat/' } }, refusesToSave: true });
+  await openNewTaskSettings(page);
+  await expect(page.getByTestId('new-task-prefix')).toHaveValue('feat/');
+  await page.getByTestId('app-settings-changed-only').click();
+  await page.getByTestId('app-settings-changed-reset-new-task-prefix').click();
+  await expect(page.getByTestId('app-settings-changed-list').getByRole('alert')).toContainText('could not be saved');
+  await expect(page.getByTestId('app-settings-changed-value-new-task-prefix')).toContainText('shop: feat/');
+});
+
+test('begins a damaged file anew only at the press that names every project', async ({ page }) => {
+  await openNewTask(page, { file: 'damaged', kept: { [SHOP]: { prefix: 'feat/' } } });
+  await openNewTaskSettings(page);
+  await expect(page.getByTestId('new-task-file-note')).toContainText('every project');
+  await expect(page.getByTestId('new-task-prefix')).toHaveValue('');
+  await page.getByTestId('new-task-start-over').click();
+  await expect(page.getByTestId('new-task-file-note')).toHaveCount(0);
+});

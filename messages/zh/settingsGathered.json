@@ -78,23 +78,41 @@
     "pauseKeywords": "暂停 停止 继续 准备 更新 语义搜索"
   },
   "newTask": {
-    "lead": "点击开始后创建的分支和文件夹。",
     "example": "示例",
     "exampleLine": "输入“{text}”并开始时",
+    "exampleText": "购物车合计不对",
+    "project": "项目",
+    "ofProject": "{project}: {value}",
     "everywhere": "所有项目",
     "noProject": "在工作中打开一个项目后，就可以在这里设置新任务如何开始。",
     "base": "起点",
     "automatic": "自动",
+    "baseKeywords": "分支, 基准, develop, main, 起点",
     "prefix": "分支前缀",
+    "noPrefix": "无",
+    "prefixKeywords": "分支名, feat, fix, prefix",
     "place": "工作树位置",
     "beside": "仓库旁边",
     "placeNote": "新文件夹中没有 .env、node_modules 等被 Git 忽略的文件。",
-    "report": "结束时要求报告"
+    "placeKeywords": "文件夹, 路径, worktree, 位置",
+    "report": "结束时要求报告",
+    "reportNote": "附加一句，请它列出做了什么、自行决定了什么、没有做什么、没有检查什么。",
+    "reportKeywords": "报告, 最后一条消息, 未检查",
+    "otherFolder": "其他文件夹",
+    "baseGone": "这个仓库里已没有 {branch}，因此这次从 {base} 开始。",
+    "placeGone": "现在无法在 {folder} 中新建文件夹。请选择其他文件夹后再开始。",
+    "prefixRefused": "Git 不接受带有此前缀的分支名。请去掉空格和特殊字符。",
+    "notRepository": "{folder} 不是 Git 仓库，因此无法在那里开始新任务。",
+    "unread": "现在无法读取 {folder}。请稍后再打开。",
+    "noCommit": "这个仓库还没有提交。有了第一次提交后就可以开始新任务。"
   },
   "kept": {
     "notSaved": "无法保存，仍沿用之前的设置。",
     "unreadable": "无法读取保存这些设置的文件，因此使用默认值。文件保持原样。",
-    "showFile": "打开文件位置"
+    "showFile": "打开文件位置",
+    "startOverWhat": "重新开始后，所有项目的新任务设置都会恢复为默认值。现在的文件会在同一文件夹中保留 30 天。",
+    "startOver": "重新开始",
+    "valueUnreadable": "无法读取保存的值，因此使用默认值。"
   },
   "terminal": {
     "lead": "立即应用到所有打开的终端。",

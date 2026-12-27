@@ -203,4 +203,20 @@ describe("SegmentedControl chips variant", () => {
     );
     expect(screen.getAllByRole("radio")[0]).toHaveAttribute("title", "가나다");
   });
+
+  it("tells a press on the chosen option apart from a change", () => {
+    const onChange = vi.fn();
+    const onChosenAgain = vi.fn();
+    render(
+      <SegmentedControl ariaLabel="place" value="b" options={[{ value: "a", label: "A" }, { value: "b", label: "B" }]} onChange={onChange} onChosenAgain={onChosenAgain} />,
+    );
+    const [a, b] = screen.getAllByRole("radio");
+    fireEvent.click(b!);
+    fireEvent.keyDown(b!, { key: " " });
+    expect(onChosenAgain.mock.calls).toEqual([["b"], ["b"]]);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(a!);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("a");
+    expect(onChosenAgain).toHaveBeenCalledTimes(2);
+  });
 });

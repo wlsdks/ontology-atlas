@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type KeyboardEvent, type ReactNode } from "react";
 
 import { useSlidingIndicator } from "@/shared/motion/use-sliding-indicator";
 import { cn } from "@/shared/lib/cn";
@@ -36,6 +36,8 @@ export type SegmentedControlProps<T extends string | number | boolean> = Segment
   value: T;
   options: ReadonlyArray<SegmentedOption<T>>;
   onChange: (next: T) => void;
+  /** The chosen option was pressed again, for one that opens a choice of its own, such as another folder. */
+  onChosenAgain?: (value: T) => void;
   /** Defaults to lg (a 32px well, 44px under coarse pointers). */
   size?: Extract<ControlSize, "md" | "lg">;
   variant?: "well" | "chips";
@@ -52,6 +54,7 @@ export function SegmentedControl<T extends string | number | boolean>({
   value,
   options,
   onChange,
+  onChosenAgain,
   size = "lg",
   variant = "well",
   fill,
@@ -107,6 +110,16 @@ export function SegmentedControl<T extends string | number | boolean>({
               itemRef(key)(element);
             }}
             type="button"
+            {...(onChosenAgain && item["aria-checked"] && !busy
+              ? {
+                  onClick: () => onChosenAgain(option.value),
+                  // The group takes Space for its own; here it presses, as Enter does.
+                  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+                    item.onKeyDown(event);
+                    if (event.key === " ") onChosenAgain(option.value);
+                  },
+                }
+              : null)}
             aria-label={option.ariaLabel}
             title={option.title}
             data-testid={option.testId}

@@ -19,7 +19,7 @@ function draw(box: Partial<Box> = {}, unusable?: string, choice?: ProjectChoice)
   const [onStart, onEdit, onPreview] = [vi.fn(), vi.fn(), vi.fn(async () => null)];
   render(
     <IntlProvider locale="en" messages={en}>
-      <StartBox box={{ ...boxOf({}, 'new'), text: 'fix login', preview: plannedStart, ...box }} nowMs={1_798_000_120_000} word="Start" presses={1} unusable={unusable} choice={choice} onEdit={onEdit} onPreview={onPreview} onStart={onStart} />
+      <StartBox project={{ path: "/code/shop", name: "shop" }} box={{ ...boxOf({}, 'new'), text: 'fix login', preview: plannedStart, ...box }} nowMs={1_798_000_120_000} word="Start" presses={1} unusable={unusable} choice={choice} onEdit={onEdit} onPreview={onPreview} onStart={onStart} />
     </IntlProvider>,
   );
   return { onStart, onEdit, onPreview, field: screen.getByTestId('work-box-text') };
@@ -53,10 +53,10 @@ it('shows the branch it makes, and in its options where that begins, stands and 
   expect(onEdit).toHaveBeenLastCalledWith({ branch: 'login', refusal: null });
 });
 
-it('writes the home folder as ~ and ends a line of the folder only after a slash', () => {
+it('writes the home folder as ~, on one line whose whole path is its title', () => {
   draw({ areOptionsOpen: true, preview: { ...plannedStart, folder: '/Users/sample/dev/shop-worktrees/fix-login' } });
   const path = screen.getByTitle('/Users/sample/dev/shop-worktrees/fix-login');
-  expect([...path.children].map(({ textContent }) => textContent)).toEqual(['~/', 'dev/', 'shop-worktrees/', 'fix-login']);
+  expect(path).toHaveTextContent('~/dev/shop-worktrees/fix-login');
 });
 
 it('lets the system rewrite nothing that is typed', () => {

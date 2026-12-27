@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { homeShort } from './FolderPath';
+import { homeShort } from './home-short';
 
 describe('homeShort', () => {
   it('writes the home folder as ~ on macOS and Linux, and leaves any other path whole', () => {

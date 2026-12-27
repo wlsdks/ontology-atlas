@@ -32,6 +32,7 @@ import { MapPane } from './panes/MapPane';
 import { AdvancedPane } from './panes/AdvancedPane';
 import { PrivacyLead, PrivacyPane } from './panes/PrivacyPane';
 import { ScreenPane } from './panes/ScreenPane';
+import { FollowNewTaskProjects, NewTaskFileNote, NewTaskPane } from './panes/NewTaskPane';
 import { WorkshopPane } from './panes/WorkshopPane';
 import { WorkspacePane } from './panes/WorkspacePane';
 import { SettingsNav, useSettingsSearchItems } from './SettingsNav';
@@ -47,6 +48,7 @@ import { markLandedRow, SettingsPaneHead } from './settings-primitives';
 import { useSettingsTriggerLabel } from './use-settings-trigger-label';
 import { readStoredJson, removeStoredText, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
 import type { SettingId, SettingsSectionId } from '@/shared/lib/settings/settings-entry';
+import { startsTasks } from '@/shared/lib/started-work/starts-tasks';
 import { resetChangedSettings, useChangedSettingIds } from '@/shared/lib/settings/setting-preference';
 
 type SettingsTriggerVariant = 'header-pill' | 'rail-tile' | 'chrome-tile';
@@ -381,6 +383,7 @@ export function AppSettingsMenu({
                 if (pressedOnScrim && event.target === event.currentTarget) closePanel();
               }}
             >
+              {startsTasks() ? <FollowNewTaskProjects /> : null}
               <div
                 ref={panelRef}
                 // eslint-disable-next-line no-restricted-syntax -- a hand-built modal not yet moved to Dialog
@@ -443,6 +446,7 @@ export function AppSettingsMenu({
                     className={cn(
                       'grid min-h-0 min-w-0 flex-1 content-start gap-6 overflow-y-auto p-4 pt-6 pr-14 pb-8 pl-8',
                       animateSection && 'settings-section-in',
+                      section === 'newTask' && !listing && 'max-[1100px]:pr-12 max-[1100px]:pl-6',
                     )}
                     onAnimationEnd={(event) => {
                       if (event.target === event.currentTarget) setAnimateSection(false);
@@ -478,7 +482,7 @@ export function AppSettingsMenu({
                           testId="app-settings-pane-head"
                           title={t(`section.${section}`)}
                           description={t(`sectionPurpose.${section}`)}
-                          note={section === 'privacy' ? <PrivacyLead /> : undefined}
+                          note={section === 'privacy' ? <PrivacyLead /> : section === 'newTask' ? <NewTaskFileNote /> : undefined}
                         />
                         {section === 'screen' ? (
                           <ScreenPane
@@ -489,6 +493,8 @@ export function AppSettingsMenu({
                           <MapPane screenControls={screenControls} onClose={closePanel} />
                         ) : section === 'workshop' ? (
                           <WorkshopPane onClose={leave} />
+                        ) : section === 'newTask' ? (
+                          <NewTaskPane onArrive={landAgain} />
                         ) : section === 'library' ? (
                           <LibraryPane />
                         ) : section === 'notify' ? (

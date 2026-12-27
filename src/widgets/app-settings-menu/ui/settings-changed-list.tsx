@@ -6,6 +6,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { SettingsCatalogEntry, SettingValueName } from '@/shared/lib/settings/settings-entry';
 
 import { settingsEntryOf } from '../model/catalog';
+import { useNotKept } from '../model/new-task-values';
 import type { SettingsSearchItem } from '../model/settings-search';
 import { SettingsResetAllChanged } from './settings-search-controls';
 
@@ -43,6 +44,8 @@ export function SettingsChangedList({
 }) {
   const sheet = useTranslations('settingsSheet');
   const search = useTranslations('settingsSearch');
+  const gathered = useTranslations('settingsGathered.kept');
+  const notKept = useNotKept();
   const t = useTranslations();
   const trimmed = query.trim();
   const name = (value: SettingValueName | null, otherwise: string) => (value ? t(value.key, value.values) : otherwise);
@@ -132,6 +135,7 @@ export function SettingsChangedList({
               );
             })}
           </ul>
+          {notKept ? <p role="alert" className="text-body text-[color:var(--color-text-primary)]">{gathered('notSaved')}</p> : null}
           <SettingsResetAllChanged onReset={onResetAll} />
         </>
       )}

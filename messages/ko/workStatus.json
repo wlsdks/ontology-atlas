@@ -906,14 +906,11 @@
     },
     "askReport": "끝나면 빼놓은 일과 확인 안 한 것을 보고해 달라고 덧붙이기",
     "keep": {
-      "prefix": "{project}에 {prefix} 계속 쓰기",
-      "done": "{project}에 계속 쓸게요",
+      "prefix": "<project>{name}</project>에 <prefix>{text}</prefix> 계속 쓰기",
+      "done": "<project>{name}</project>에 계속 쓸게요",
       "undo": "되돌리기",
       "open": "설정에서 보기",
-      "otherBranch": "다른 브랜치",
-      "otherFolder": "다른 폴더",
-      "baseGone": "이 저장소에 {branch} 브랜치가 없어서 이번에는 {base}에서 시작해요.",
-      "placeGone": "지금은 {folder}에 새 폴더를 만들 수 없어요. 다른 폴더를 고른 뒤 시작해 주세요."
+      "otherBranch": "다른 브랜치"
     }
   },
   "conversation": {

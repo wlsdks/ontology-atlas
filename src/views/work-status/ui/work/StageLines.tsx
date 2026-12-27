@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 
 import { cn } from '@/shared/lib/cn';
 
-import { homeShort } from '../ask/FolderPath';
+import { homeShort } from '@/shared/lib/work-status/home-short';
 
 /** What a sentence of the stage speaks of. A path or a branch says which it is; words and a command speak for themselves. */
 export interface StageLine {

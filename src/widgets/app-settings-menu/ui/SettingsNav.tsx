@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore, type ReactNode, type Ref } from 'react';
-import { Bell, HardDrive, Info, Monitor, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react';
+import { Bell, GitBranchPlus, HardDrive, Info, Monitor, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { controlClass } from '@/shared/ui/control-class';
@@ -8,7 +8,7 @@ import type { AtlasIconName } from '@/shared/ui/atlas-icon/atlas-glyphs';
 import { DESTINATION_ICON } from '@/shared/config/destinations';
 
 import { SETTINGS_CATALOG } from '../model/catalog';
-import { SETTINGS_NAV_GROUPS } from '../model/settings-sections';
+import { isSectionShown, SETTINGS_NAV_GROUPS } from '../model/settings-sections';
 import type { SettingsSearchItem } from '../model/settings-search';
 import { screenPathOf } from '@/shared/lib/navigation/app-address';
 import { subscribeToPreferenceChange } from '@/shared/lib/preferences/preference-storage/preference-change-event';
@@ -19,6 +19,7 @@ const SECTION_ICON: Record<SettingsSectionId, LucideIcon | AtlasIconName> = {
   screen: Monitor,
   map: DESTINATION_ICON.map,
   workshop: DESTINATION_ICON.workStatus,
+  newTask: GitBranchPlus,
   library: DESTINATION_ICON.library,
   notify: Bell,
   agents: DESTINATION_ICON.agents,
@@ -104,7 +105,7 @@ export function SettingsNav({
             <p className="px-3 pb-1 font-mono text-label font-[var(--font-weight-signature)] uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-tertiary)] block">
               {t(`scope.${group.scope}`)}
             </p>
-            {group.sections.map((item) => {
+            {group.sections.filter(isSectionShown).map((item) => {
               const active = item === shownSection;
               const Icon = SECTION_ICON[item];
               return (

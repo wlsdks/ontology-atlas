@@ -35,6 +35,12 @@ terminals on the right, under
 - **Start.** One sentence and Enter: Atlas makes a branch and a worktree at
   `<repository>-worktrees/<branch>`, opens a terminal there and starts Claude
   Code with the sentence. It copies and installs nothing.
+- **For this task, or for good.** In the box's options the branch can be typed, and another starting point or
+  folder picked, for this task alone. Beside a changed value stands one offer: keep it for the project. A typed
+  `fix/cart-total` offers `fix/`. Nothing is kept without that press; after it the same place says so, with Undo
+  and the way to [Settings › New task](./cross-cutting/app-settings-menu.md), where the values are changed or put
+  back. The automatic branch and the folder beside the repository are in the same lists. The line under the box
+  says when a kept branch or folder is gone, or what was kept cannot be read.
 - **Several projects open together** (see [All projects](./all-projects.md)).
   The box says in which project a task will start and lets the person choose another. Opened from All projects it has
   none chosen, and Start waits until one is. The list puts each task under its project's name, one that waits before
