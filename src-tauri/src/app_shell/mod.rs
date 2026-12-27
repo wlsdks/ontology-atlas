@@ -12,7 +12,11 @@ pub(crate) mod concept_code_file;
 #[cfg(target_os = "macos")]
 pub(crate) mod control_tower;
 pub(crate) mod covered_window;
+#[cfg(target_os = "macos")]
+mod dark_panel;
 pub(crate) mod deep_link;
+#[cfg(target_os = "macos")]
+pub(crate) mod hand_control;
 #[cfg(target_os = "macos")]
 pub(crate) mod hand_guide;
 pub(crate) mod new_task_place;

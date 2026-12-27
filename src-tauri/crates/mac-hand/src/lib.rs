@@ -15,6 +15,7 @@ mod at_work;
 mod atlas_hand;
 mod board;
 mod calls;
+pub mod control;
 mod conversation;
 mod desk;
 pub mod guide;

@@ -42,7 +42,7 @@ use git_review::changed_file_count;
 use git_review::is_picture;
 use granted_vault as vault;
 #[cfg(target_os = "macos")]
-use mac_hand::{Desk as HandDesk, guide as hand_permission};
+use mac_hand::{Desk as HandDesk, control as hand_control, guide as hand_permission};
 use machine_calls::home;
 #[cfg(test)]
 use model_calls::http::USER_AGENT;

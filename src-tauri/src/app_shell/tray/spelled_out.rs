@@ -61,7 +61,7 @@ pub(super) fn spelled_out(text: &str) -> String {
 }
 
 /// For a name or a sentence on one line. An emoji of several parts stays one.
-pub(super) fn on_one_line(text: &str) -> String {
+pub(in crate::app_shell) fn on_one_line(text: &str) -> String {
     let is_emoji = |sign: &char| CodePointSetData::new::<ExtendedPictographic>().contains(*sign);
     let is_skin = |sign: &char| CodePointSetData::new::<EmojiModifier>().contains(*sign);
     let signs: Vec<char> = text.replace("\r\n", "\n").chars().collect();

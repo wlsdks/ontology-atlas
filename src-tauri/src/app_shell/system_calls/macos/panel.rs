@@ -15,15 +15,16 @@ use objc2::{
 use objc2_app_kit::{
     NSAccessibility as _, NSAccessibilityAnnouncementKey,
     NSAccessibilityAnnouncementRequestedNotification, NSAccessibilityButtonRole,
-    NSAccessibilityDisclosureTriangleRole, NSAccessibilityGroupRole,
+    NSAccessibilityCheckBoxRole, NSAccessibilityDisclosureTriangleRole, NSAccessibilityGroupRole,
     NSAccessibilityPostNotificationWithUserInfo, NSAccessibilityPriorityKey,
-    NSAccessibilityPriorityLevel, NSAccessibilityStaticTextRole, NSAppearance,
-    NSAppearanceCustomization as _, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication,
-    NSBackingStoreType, NSButton, NSColor, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType,
-    NSFont, NSFontAttributeName, NSFontWeightRegular, NSFontWeightSemibold,
-    NSForegroundColorAttributeName, NSPanel, NSScrollView, NSStringDrawing as _, NSTrackingArea,
-    NSTrackingAreaOptions, NSView, NSViewBoundsDidChangeNotification, NSWindow, NSWindowStyleMask,
-    NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceWillSleepNotification,
+    NSAccessibilityPriorityLevel, NSAccessibilityStaticTextRole, NSAccessibilitySwitchSubrole,
+    NSAppearance, NSAppearanceCustomization as _, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
+    NSApplication, NSBackingStoreType, NSButton, NSColor, NSEvent, NSEventMask,
+    NSEventModifierFlags, NSEventType, NSFont, NSFontAttributeName, NSFontWeightRegular,
+    NSFontWeightSemibold, NSForegroundColorAttributeName, NSPanel, NSScrollView,
+    NSStringDrawing as _, NSTrackingArea, NSTrackingAreaOptions, NSView,
+    NSViewBoundsDidChangeNotification, NSWindow, NSWindowStyleMask, NSWorkspace,
+    NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceWillSleepNotification,
 };
 use objc2_foundation::{
     NSArray, NSAttributedStringKey, NSDictionary, NSNotification, NSNotificationCenter,
@@ -167,6 +168,9 @@ pub(crate) enum ReadAs {
     /// It holds others, which are read each by itself.
     Group,
     Button,
+    Switch {
+        is_on: bool,
+    },
     Disclosure {
         is_unfolded: bool,
     },
@@ -215,21 +219,33 @@ impl PartView {
                 ReadAs::Text => NSAccessibilityStaticTextRole,
                 ReadAs::Group => NSAccessibilityGroupRole,
                 ReadAs::Button => NSAccessibilityButtonRole,
+                ReadAs::Switch { .. } => NSAccessibilityCheckBoxRole,
                 ReadAs::Disclosure { .. } => NSAccessibilityDisclosureTriangleRole,
             }
         };
+        // SAFETY: as above.
+        let is_switch = matches!(read_as, ReadAs::Switch { .. });
+        let part = is_switch.then(|| unsafe { NSAccessibilitySwitchSubrole });
         self.setAccessibilityElement(true);
         self.setAccessibilityRole(Some(role));
+        self.setAccessibilitySubrole(part);
         self.setAccessibilityHelp(help.map(NSString::from_str).as_deref());
         let words = NSString::from_str(words);
         let value: Option<Retained<AnyObject>> = match read_as {
             ReadAs::Text => Some(words.clone().into()),
             ReadAs::Button | ReadAs::Group => None,
-            ReadAs::Disclosure { is_unfolded } => Some(NSNumber::new_bool(is_unfolded).into()),
+            ReadAs::Switch { is_on: is } | ReadAs::Disclosure { is_unfolded: is } => {
+                Some(NSNumber::new_bool(is).into())
+            }
         };
-        // SAFETY: a text's value is a string and that of a disclosure a number, as their roles ask.
+        // SAFETY: a text's value is a string and that of a switch or a disclosure a number, as their roles ask.
         unsafe { self.setAccessibilityValue(value.as_deref()) };
         self.setAccessibilityLabel(Some(&words));
+    }
+
+    /// macOS shows it once the pointer rests there.
+    pub(crate) fn says_beside_the_pointer(&self, words: Option<&str>) {
+        self.setToolTip(words.map(NSString::from_str).as_deref());
     }
 
     /// Reads what it holds in this order, which is not the one in which it came.

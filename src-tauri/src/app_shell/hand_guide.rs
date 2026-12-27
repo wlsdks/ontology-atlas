@@ -13,26 +13,22 @@ mod settings_window;
 mod watched;
 mod words;
 
-use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use crate::HandDesk;
 use crate::hand_permission::{Says, Told};
 use objc2::rc::Retained;
-use objc2_app_kit::{
-    NSAccessibility as _, NSAutoresizingMaskOptions, NSColor, NSEvent, NSFloatingWindowLevel,
-    NSScreen, NSWindowCollectionBehavior,
-};
+use objc2_app_kit::{NSAccessibility as _, NSAutoresizingMaskOptions, NSEvent, NSScreen};
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString};
 use tauri::{AppHandle, Runtime};
 
-use self::drawing::{Palette, Touched};
 use self::layout::{Layout, Part, Setting, layout};
 use self::place::Stands;
 use self::watched::{Look, Next, Watched};
+use super::dark_panel::{Fade, Palette, draw_ground, floating_window, part_view};
 use super::paint::wants_no_motion;
-use super::system_calls::macos::panel::{KeyPanel, PartView, ReadAs, Timer, Touch, announce};
+use super::system_calls::macos::panel::{KeyPanel, PartView, ReadAs, Timer, announce};
 use super::system_calls::macos::window_list::Bounds;
 use super::tray::{Language, language};
 
@@ -103,26 +99,6 @@ fn is_pressed() {
     with_guide(|guide| guide.desk.guide_is_over(guide.told.press));
 }
 
-/// How much of a thing is seen, on its way from none to all or back.
-struct Fade {
-    began: Instant,
-    lasts: Duration,
-}
-
-impl Fade {
-    fn begins(lasts: Duration) -> Self {
-        Self {
-            began: Instant::now(),
-            lasts,
-        }
-    }
-
-    fn share(&self) -> f64 {
-        let share = self.began.elapsed().div_duration_f64(self.lasts);
-        share.min(1.0)
-    }
-}
-
 struct Guide {
     mtm: MainThreadMarker,
     window: Retained<KeyPanel>,
@@ -151,26 +127,12 @@ struct Guide {
 
 impl Guide {
     fn new(mtm: MainThreadMarker, told: Told, desk: HandDesk) -> Self {
-        let window = KeyPanel::new(mtm, NSSize::new(1.0, 1.0), |_| {}, || {});
-        window.never_takes_keyboard();
-        window.setLevel(NSFloatingWindowLevel);
-        window.setCollectionBehavior(
-            NSWindowCollectionBehavior::CanJoinAllSpaces
-                | NSWindowCollectionBehavior::FullScreenAuxiliary
-                | NSWindowCollectionBehavior::IgnoresCycle,
-        );
-        window.setOpaque(false);
-        window.setBackgroundColor(Some(&NSColor::clearColor()));
-        window.setHasShadow(true);
-        window.setHidesOnDeactivate(false);
-        // Hidden with Atlas it would be shown only by showing all of Atlas over System Settings.
-        window.setCanHide(false);
-        window.setAlphaValue(0.0);
+        let window = floating_window(mtm);
         let palette = Palette::of_the_person();
         let ground = PartView::new(
             mtm,
             NSRect::ZERO,
-            move |bounds| drawing::draw_ground(bounds, palette),
+            move |bounds| draw_ground(bounds, palette),
             |_| {},
         );
         window.setContentView(Some(&ground));
@@ -456,43 +418,15 @@ fn holds(
 
 fn view(mtm: MainThreadMarker, part: Part, palette: Palette) -> Retained<PartView> {
     let (frame, spoken) = (part.frame, part.spoken.clone());
-    let presses = part.press.is_some();
-    let touched = Rc::new(Cell::new(Touched::default()));
-    let drawn = Rc::clone(&touched);
-    let own: Rc<RefCell<Option<objc2::rc::Weak<PartView>>>> = Rc::default();
-    let itself = Rc::clone(&own);
-    let view = PartView::new(
-        mtm,
-        frame,
-        move |_| drawing::draw(&part, drawn.get(), palette),
-        move |touch| {
-            if !presses {
-                return;
-            }
-            let mut now = touched.get();
-            match touch {
-                Touch::Over { is_inside } => now.is_over = is_inside,
-                Touch::Held { is_inside } => now.is_held = is_inside,
-                Touch::Began => {}
-                Touch::Pressed => is_pressed(),
-            }
-            if touched.replace(now) != now {
-                let view = itself.borrow().as_ref().and_then(objc2::rc::Weak::load);
-                if let Some(view) = view {
-                    view.setNeedsDisplay(true);
-                }
-            }
-        },
-    );
-    own.replace(Some(objc2::rc::Weak::from_retained(&view)));
-    // Each part is drawn in the measure of the whole.
-    view.setBoundsOrigin(frame.origin);
+    let presses = part.press.map(|_| Box::new(is_pressed) as Box<dyn Fn()>);
+    let read_as = if presses.is_some() {
+        ReadAs::Button
+    } else {
+        ReadAs::Text
+    };
+    let draws = move |touched| drawing::draw(&part, touched, palette);
+    let view = part_view(mtm, frame, draws, presses);
     if !spoken.is_empty() {
-        let read_as = if presses {
-            ReadAs::Button
-        } else {
-            ReadAs::Text
-        };
         view.is_read(read_as, &spoken, None);
     }
     view

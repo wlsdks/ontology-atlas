@@ -1,63 +1,20 @@
 //! One part of the guide drawn into its view. Its ground is the app's own dark one, and holds no light of the
 //! Mac's: the pictures in it are light, as System Settings beside it.
 
-use objc2::AnyThread as _;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSFont, NSImage, NSWorkspace};
-use objc2_foundation::{NSData, NSRect};
+use objc2_app_kit::{NSFont, NSImage};
+use objc2_foundation::NSRect;
 
 use super::layout::{BUTTON_CORNER, Drawn, Glyph, Ink, Part, Press, Style, VIOLET};
-use crate::app_shell::paint::{Colour, fill, inset, rect, rounded, stroke, white};
+use crate::app_shell::dark_panel::{FIRST, IVORY, ON_IVORY, Palette, SECOND, Touched, image, wash};
+use crate::app_shell::paint::{Colour, fill, inset, rect, rounded, stroke};
 use crate::app_shell::system_calls::macos::panel::{draw_words, system_font, words_size};
 
-const CORNER: f64 = 12.0;
 const TILE_CORNER: f64 = 6.0;
-const GROUND: Colour = Colour(0x12, 0x12, 0x11, 1.0);
 const TILE: Colour = Colour(0x1B, 0x1B, 0x19, 1.0);
-const FIRST: Colour = Colour(0xF3, 0xF2, 0xEE, 1.0);
-const SECOND: Colour = Colour(0xD2, 0xD0, 0xC9, 1.0);
-const THIRD: Colour = Colour(0xA4, 0xA2, 0x9B, 1.0);
-const IVORY: Colour = Colour(0xE9, 0xE7, 0xE0, 1.0);
-const ON_IVORY: Colour = Colour(0x14, 0x14, 0x13, 1.0);
 const GREEN: Colour = Colour(0x32, 0xB9, 0x7D, 1.0);
 const RING: f64 = 2.0;
 const HALO: f64 = 3.0;
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Palette {
-    third: Colour,
-    edge: Colour,
-    line: Colour,
-}
-
-impl Palette {
-    pub(super) fn of_the_person() -> Self {
-        let workspace = NSWorkspace::sharedWorkspace();
-        Self::of(workspace.accessibilityDisplayShouldIncreaseContrast())
-    }
-
-    pub(super) const fn of(more_contrast: bool) -> Self {
-        if more_contrast {
-            Self {
-                third: SECOND,
-                edge: SECOND,
-                line: SECOND,
-            }
-        } else {
-            Self {
-                third: THIRD,
-                edge: white(0.14),
-                line: white(0.06),
-            }
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) struct Touched {
-    pub(super) is_over: bool,
-    pub(super) is_held: bool,
-}
 
 pub(super) fn width(words: &str, style: Style) -> f64 {
     words_size(words, &font(style)).width
@@ -67,21 +24,10 @@ fn font(style: Style) -> Retained<NSFont> {
     system_font(style.size, style.is_strong, false)
 }
 
-pub(super) fn draw_ground(bounds: NSRect, palette: Palette) {
-    fill(bounds, CORNER, GROUND);
-    let edge = rounded(inset(bounds, 0.5), CORNER - 0.5);
-    stroke(&edge, 1.0, palette.edge);
-}
-
 /// In the measure of the whole guide.
 pub(super) fn draw(part: &Part, touched: Touched, palette: Palette) {
     if let Some(press) = part.press {
-        let share = match touched {
-            Touched { is_held: true, .. } => 0.16,
-            Touched { is_over: true, .. } => 0.10,
-            _ => 0.0,
-        };
-        fill(part.frame, BUTTON_CORNER, white(share));
+        fill(part.frame, BUTTON_CORNER, wash(touched));
         if press == Press::UseChosenApps {
             let edge = rounded(inset(part.frame, 0.5), BUTTON_CORNER - 0.5);
             stroke(&edge, 1.0, palette.edge);
@@ -163,10 +109,6 @@ fn app_icon() -> Option<Retained<NSImage>> {
 fn glyph_image(glyph: Glyph, colour: Colour) -> Option<Retained<NSImage>> {
     let colour = if glyph == Glyph::Tick { GREEN } else { colour };
     image(svg(glyph).replace("currentColor", &colour.hex()).as_bytes())
-}
-
-fn image(bytes: &[u8]) -> Option<Retained<NSImage>> {
-    NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(bytes))
 }
 
 fn svg(glyph: Glyph) -> String {
