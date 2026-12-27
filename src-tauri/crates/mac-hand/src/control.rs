@@ -16,6 +16,7 @@ use crate::board::Board;
 use crate::marks::Mark;
 use crate::operations::{HandPermissionAsk, HandPermissionAskInput, HandStateItem};
 use crate::operations::{HandTurnOff, HandTurnOffInput, HandTurnOn, HandTurnOnInput};
+use crate::run::Run;
 use crate::state::{ActKind, HandControl, HandPermission, HandStep, HandWaits, StepBecame};
 
 /// An app as the window names it, and where its icon is read.
@@ -53,6 +54,13 @@ pub enum Did {
     CannotTell,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Waits {
+    Answer,
+    Permission,
+}
+
+/// In the order in which one comes before another: off, what is stopping, what works, then what waits.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Shows {
     Off {
@@ -70,6 +78,12 @@ pub enum Shows {
         others: Vec<App>,
         did: Did,
         last_act_ms: i64,
+        /// Beside it something else waits for the person.
+        waits: Option<Waits>,
+    },
+    /// An act of an agent that may do no more is still with the helper in `app`.
+    Stops {
+        app: App,
     },
     /// Everything that is under way waits, since the person is in the app themselves.
     WaitsForFront {
@@ -166,6 +180,27 @@ fn app_of(work: &Work) -> App {
     }
 }
 
+fn works_of(going: &[&Work], waits: Option<Waits>) -> Option<Shows> {
+    let at_work = |work: &&&Work| work.is_turn_open && work.waits == HandWaits::Nothing;
+    let mut works: Vec<&Work> = going.iter().filter(at_work).copied().collect();
+    works.sort_by_key(|work| std::cmp::Reverse(work.last_act_ms));
+    let (first, rest) = works.split_first()?;
+    let app = app_of(first);
+    let mut others = Vec::new();
+    for other in rest.iter().map(|work| app_of(work)) {
+        if other != app && !others.contains(&other) {
+            others.push(other);
+        }
+    }
+    Some(Shows::Works {
+        app,
+        others,
+        did: did_last(steps_of(first), false),
+        last_act_ms: first.last_act_ms,
+        waits,
+    })
+}
+
 impl Board {
     /// Tells the control what it shows from now on, if that is something else.
     pub(crate) fn tell_control(&self) {
@@ -192,7 +227,29 @@ impl Board {
         if !self.switch.is_on() {
             return self.shows_off();
         }
-        if let Some(ask) = self.asks.first() {
+        // A stop, or the end of a turn, does not call back what the helper has begun.
+        let is_out = |work: &&Work| {
+            let is_over = work.is_stopped || !work.is_turn_open;
+            is_over && (work.sent.is_some() || work.run.as_ref().is_some_and(Run::is_out))
+        };
+        if let Some(work) = self.works.all().find(is_out) {
+            return Shows::Stops { app: app_of(work) };
+        }
+        let going: Vec<&Work> = self.works.all().filter(|work| !work.is_stopped).collect();
+        let ask = self.asks.first();
+        let waits_for_macos =
+            |work: &&Work| matches!(work.waits, HandWaits::Permission | HandWaits::AppPermission);
+        let is_waited_for = going.iter().any(waits_for_macos);
+        let needs_permission = is_waited_for || self.permission_at_all() == HandPermission::Off;
+        let waits = if ask.is_some() {
+            Some(Waits::Answer)
+        } else {
+            needs_permission.then_some(Waits::Permission)
+        };
+        if let Some(works) = works_of(&going, waits) {
+            return works;
+        }
+        if let Some(ask) = ask {
             return Shows::Asks {
                 app: App {
                     name: ask.name.clone(),
@@ -201,35 +258,13 @@ impl Board {
                 conversation: ask.of.id.to_string(),
             };
         }
-        let mut going: Vec<&Work> = self.works.all().filter(|work| !work.is_stopped).collect();
-        let waits_for_macos =
-            |work: &&&Work| matches!(work.waits, HandWaits::Permission | HandWaits::AppPermission);
-        let is_waited_for = going.iter().any(|work| waits_for_macos(&work));
-        if is_waited_for || self.permission_at_all() == HandPermission::Off {
+        if needs_permission {
             return Shows::NeedsPermission { is_waited_for };
         }
-        going.sort_by_key(|work| std::cmp::Reverse(work.last_act_ms));
-        let at_work = |work: &&Work| work.is_turn_open && work.waits == HandWaits::Nothing;
-        let mut works = going.iter().copied().filter(at_work);
-        let Some(first) = works.next() else {
-            let held = going.iter().find(|work| work.waits == HandWaits::Front);
-            return held.map_or(Shows::AtRest, |work| Shows::WaitsForFront {
-                app: app_of(work),
-            });
-        };
-        let app = app_of(first);
-        let mut others = Vec::new();
-        for other in works.map(app_of) {
-            if other != app && !others.contains(&other) {
-                others.push(other);
-            }
-        }
-        Shows::Works {
-            app,
-            others,
-            did: did_last(steps_of(first), false),
-            last_act_ms: first.last_act_ms,
-        }
+        let held = going.iter().find(|work| work.waits == HandWaits::Front);
+        held.map_or(Shows::AtRest, |work| Shows::WaitsForFront {
+            app: app_of(work),
+        })
     }
 
     fn shows_off(&self) -> Shows {
@@ -303,13 +338,11 @@ impl Desk {
         }
     }
 
-    /// The person pressed Off beside the page. It comes back at once, and holds before the disk is asked for
-    /// the line of the act.
+    /// The person pressed Off beside the page. It comes back at once; what runs is stopped before the disk is
+    /// asked for the line of the act (`STOPS_FIRST`).
     pub fn person_turns_off(&self, door: &Door) {
         let door = door.clone();
         self.later(move |desk| {
-            desk.board().is_turned();
-            desk.refuses_from_now_on();
             let budget = Budget::of(OFFERED_WITHIN);
             let input = HandTurnOffInput {};
             let made = door.by_person::<HandTurnOff, Self>(&Arc::new(desk.clone()), input, &budget);
@@ -322,6 +355,7 @@ impl Desk {
 
     pub fn person_turns_on(&self, door: &Door) {
         let door = door.clone();
+        let before = self.board().switch.turned();
         self.later(move |desk| {
             let budget = Budget::of(OFFERED_WITHIN);
             let input = HandTurnOnInput {};
@@ -330,7 +364,9 @@ impl Desk {
                 log::warn!("the hand was not turned on: {why:?}");
             }
             let mut board = desk.board();
-            board.control.did_not_turn_on = !board.switch.is_on();
+            // It was not turned at all since: neither on by this press nor off again by a later one.
+            board.control.did_not_turn_on =
+                !board.switch.is_on() && board.switch.turned() == before;
             board.tell_control();
         });
     }

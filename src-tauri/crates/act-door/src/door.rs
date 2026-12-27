@@ -12,7 +12,7 @@ use confined_files::OwnLogRefused;
 
 use crate::act_log::{ActLog, BegunBy, LineFollows, Receipt, Unended};
 use crate::{Claim, Drained, EffectOf, Failure, Offered, Performs, Turn, Turns};
-use caught::{Targets, let_go};
+use caught::{Targets, caught, let_go};
 use changes::{Ended, OnStep, make_changes};
 use desk::{Desk, Found, Offer};
 
@@ -182,6 +182,10 @@ impl Door {
             act: A::NAME,
             claims: claims_of::<A, P>(&targets.0),
             made_at: Instant::now(),
+            stops_first: P::NEEDS_NO_LOG
+                .and(P::STOPS_FIRST)
+                .zip(targets.0.first())
+                .map(|(stops, (target, _))| stops(&performer, target)),
             run: Box::new(move |door, turn, on_step| {
                 make_changes::<A, P>(door, turn, &performer, (id, by), &targets.0, on_step)
             }),
@@ -198,7 +202,14 @@ impl Door {
         id: OfferId,
         on_step: &OnStep,
     ) -> Result<Arc<[Ended]>, Failure> {
-        // First, so that a press which cannot be recorded leaves its offer standing. A press under way
+        let stops = match self.closing() {
+            None => self.desk().take_stop(A::NAME, id, Instant::now()),
+            Some(_) => None,
+        };
+        if let Some(stops) = stops {
+            caught(stops);
+        }
+        // Next, so that a press which cannot be recorded leaves its offer standing. A press under way
         // is still joined: the log it took is never given back.
         if let Err(no_record) = self.with_log(|_| Ok(()))
             && no_record.allows::<A, P>().is_none()

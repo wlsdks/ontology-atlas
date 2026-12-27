@@ -5,7 +5,7 @@ use super::timing::Now;
 use super::*;
 use crate::app_shell::dark_panel::draw_ground;
 use crate::app_shell::system_calls::macos::panel::as_if_on_the_main_thread;
-use crate::hand_control::{Act, App, Did, Shows, Step};
+use crate::hand_control::{Act, App, Did, Shows, Step, Waits};
 
 const TWICE: f64 = 2.0;
 const CALCULATOR: &str = "/System/Applications/Calculator.app";
@@ -39,12 +39,22 @@ pub(super) fn states(language: Language) -> Vec<(&'static str, Shows, Now)> {
         others: others.iter().map(|app| (*app).clone()).collect(),
         did: did.clone(),
         last_act_ms: 0,
+        waits: None,
+    };
+    let works_while = |waits| Shows::Works {
+        app: notes.clone(),
+        others: Vec::new(),
+        did: wrote(milk),
+        last_act_ms: 0,
+        waits: Some(waits),
     };
     let off = |is_kept, stopped| Shows::Off {
         is_kept,
         stopped,
         did_not_turn_on: false,
     };
+    let is_waited_for = false;
+    let permission = Shows::NeedsPermission { is_waited_for };
     let now = Now::default();
     let quiet = Now {
         quiet_s: Some(40),
@@ -78,23 +88,18 @@ pub(super) fn states(language: Language) -> Vec<(&'static str, Shows, Now)> {
             off(Some(true), Some((notes.clone(), wrote(milk)))),
             now,
         ),
-        (
-            "09-permission",
-            Shows::NeedsPermission {
-                is_waited_for: false,
-            },
-            now,
-        ),
-        (
-            "10-guide-open",
-            Shows::NeedsPermission {
-                is_waited_for: false,
-            },
-            guide_open,
-        ),
+        ("09-permission", permission.clone(), now),
+        ("10-guide-open", permission, guide_open),
         ("11-off-not-kept", off(Some(false), None), now),
         ("12-long", works(&named_long, &[], &wrote(long)), now),
         ("13-only-looks", works(&notes, &[], &Did::Nothing), now),
+        ("16-stopping", Shows::Stops { app: notes.clone() }, now),
+        ("17-works-one-asks", works_while(Waits::Answer), now),
+        (
+            "18-works-one-needs-macos",
+            works_while(Waits::Permission),
+            now,
+        ),
         (
             "15-not-turned-on",
             Shows::Off {

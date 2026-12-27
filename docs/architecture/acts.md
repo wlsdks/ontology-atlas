@@ -640,7 +640,9 @@ The plan, for what is not said above:
   turn (`talk_stop`, record `40f6fe71`) by `ONLY_TAKES_AWAY`: where the disk has no room for its line, the line follows the change as it does for
   output that is made again, and an answer without any line says so. The stop of the hand in Mac apps (`hand_stop`)
   and its switch (`hand_turn_off`) do so by `NEEDS_NO_LOG` after any failure to write the log, one that another Atlas
-  holds included (record `be40f8a7`). The rest of this item is the plan for the other acts of its list. A full
+  holds included (record `be40f8a7`). A disk that hangs is no failure, so both also name what `STOPS_FIRST`: the door runs that
+  with the press, before it asks for the log or a turn; it never waits. Agents are refused and the helper is told to stop by then,
+  and `perform` tells what became of it and keeps it once the line stands. The rest of this item is the plan for the other acts of its list. A full
   disk is when a person most needs to end the agent that is filling it. So when the log cannot be
   written, an act that only takes something away may still run: end an agent, cancel a turn, pause a
   run, refuse a request, and a revocation that only narrows ([turn-engine.md](turn-engine.md)

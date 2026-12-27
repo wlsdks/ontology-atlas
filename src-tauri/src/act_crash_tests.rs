@@ -131,6 +131,9 @@ const OF_A_TERMINAL: [&str; 6] = [
 /// this act that could be compared: the next Atlas has no agent that waits.
 const OF_THE_MEMORY: [&str; 1] = ["hand_go_on"];
 
+/// Its press stops what runs before its line, which a crash does too: the next Atlas has nothing of it to tell.
+const STOPS_BEFORE_ITS_LINE: [&str; 1] = ["hand_stop"];
+
 /// One act of the hand over planted parts, which has something to change.
 fn hand_scene(act: &str, door: Door) -> Scene {
     let folder = TestFolder::plain("hand-acts");
@@ -315,7 +318,11 @@ fn crashed(act: &str, at: usize) -> (bool, Left) {
     let has_happened = pressed.has_happened();
     let left = match (next.cut_off().as_slice(), ending) {
         ([], None) => {
-            assert!(!has_happened, "[T21] {act} at {at}: changed, and no line");
+            let has_stopped = has_happened && STOPS_BEFORE_ITS_LINE.contains(&act);
+            assert!(
+                !has_happened || has_stopped,
+                "[T21] {act} at {at}: changed, and no line"
+            );
             Left::NothingBegun
         }
         ([], Some(word)) => {
@@ -378,7 +385,11 @@ fn every_act_tells_the_truth_after_a_crash_at_each_step() {
                 }
                 // The last half of its ending is written by an Atlas that then lives.
                 let each = [Left::NothingBegun, Left::CutOffBefore, Left::CutOffAfter];
-                assert_eq!(all, each.into(), "[T21] {act} was not crashed at each side");
+                let mut each = BTreeSet::from(each);
+                if STOPS_BEFORE_ITS_LINE.contains(&act) {
+                    each.remove(&Left::CutOffBefore);
+                }
+                assert_eq!(all, each, "[T21] {act} was not crashed at each side");
             });
         }
     });

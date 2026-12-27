@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use objc2_foundation::NSRect;
 
 use super::timing::Now;
-use super::words::{Phrase, said};
+use super::words::{Phrase, said, waits_beside};
 use crate::app_shell::paint::rect;
 use crate::app_shell::tray::Language;
 use crate::hand_control::Shows;
@@ -71,7 +71,7 @@ pub(super) struct Layout {
     pub(super) lead: Lead,
     /// Round the icon of an app an agent works in.
     pub(super) ring: Option<NSRect>,
-    /// On the icon of an app that waits for an answer.
+    /// On the icon while something waits for the person.
     pub(super) dot: Option<NSRect>,
     pub(super) words: Vec<Words>,
     pub(super) acts: Acts,
@@ -112,6 +112,7 @@ pub(super) fn layout(shows: &Shows, setting: &Setting<'_>) -> Layout {
         .into_iter()
         .flatten()
         .map(super::words::Line::whole)
+        .chain(waits_beside(shows, setting.language).map(str::to_owned))
         .collect();
     let mut words = Vec::new();
     for (line, is_first) in [(Some(said.first), true), (said.second, false)] {
@@ -134,12 +135,13 @@ pub(super) fn layout(shows: &Shows, setting: &Setting<'_>) -> Layout {
     }
     let is_worked_in = matches!(shows, Shows::Works { .. });
     let asks = matches!(shows, Shows::Asks { .. });
+    let is_waited_for = asks || matches!(shows, Shows::Works { waits: Some(_), .. });
     let to_the_words = rect(3.0, 3.0, acts_left - BESIDE - 3.0, HIGH - 6.0);
     Layout {
         width,
         lead: lead(shows, is_worked_in, is_off),
         ring: is_worked_in.then_some(LEAD),
-        dot: asks.then_some(DOT),
+        dot: is_waited_for.then_some(DOT),
         words,
         acts,
         acts_frame,
@@ -155,9 +157,10 @@ pub(super) fn layout(shows: &Shows, setting: &Setting<'_>) -> Layout {
 
 fn lead(shows: &Shows, is_worked_in: bool, is_off: bool) -> Lead {
     let app = match shows {
-        Shows::Works { app, .. } | Shows::WaitsForFront { app } | Shows::Asks { app, .. } => {
-            Some(app)
-        }
+        Shows::Works { app, .. }
+        | Shows::Stops { app }
+        | Shows::WaitsForFront { app }
+        | Shows::Asks { app, .. } => Some(app),
         Shows::Off { stopped, .. } => stopped.as_ref().map(|(app, _)| app),
         Shows::AtRest | Shows::NeedsPermission { .. } => None,
     };
@@ -187,9 +190,10 @@ fn acts(shows: &Shows, is_guide_open: bool, language: Language) -> (Acts, Press)
         Shows::AtRest | Shows::NeedsPermission { .. } => {
             (Acts::Switch { is_on: true }, Press::TurnOff)
         }
-        Shows::Works { .. } | Shows::WaitsForFront { .. } | Shows::Asks { .. } => {
-            (button(Phrase::TurnOff, false), Press::TurnOff)
-        }
+        Shows::Works { .. }
+        | Shows::Stops { .. }
+        | Shows::WaitsForFront { .. }
+        | Shows::Asks { .. } => (button(Phrase::TurnOff, false), Press::TurnOff),
     }
 }
 
@@ -198,7 +202,7 @@ mod tests {
     use super::super::drawing;
     use super::super::rendered_tests::{app, states};
     use super::*;
-    use crate::hand_control::Did;
+    use crate::hand_control::{Did, Waits};
 
     const LANGUAGES: [Language; 4] = [
         Language::English,
@@ -225,6 +229,7 @@ mod tests {
                 others: Vec::new(),
                 did: Did::CannotTell,
                 last_act_ms: 0,
+                waits: None,
             };
             all.push(("unknown", unknown, Now::default()));
             for (name, shows, now) in all {
@@ -253,6 +258,27 @@ mod tests {
         assert_eq!(width(&off(Some(false), None)).to_bits(), WIDE.to_bits());
         let stopped = Some((notes, Did::Nothing));
         assert_eq!(width(&off(Some(true), stopped)).to_bits(), WIDE.to_bits());
+    }
+
+    #[test]
+    fn what_waits_beside_an_agent_at_work_is_a_dot_and_is_read_aloud() {
+        let works = |waits| Shows::Works {
+            app: app("Notes", "/Notes.app"),
+            others: Vec::new(),
+            did: Did::Nothing,
+            last_act_ms: 0,
+            waits,
+        };
+        let of = |waits| laid_out(&works(waits), Now::default(), Language::English);
+        let alone = of(None);
+        assert_eq!(alone.dot, None);
+        for waits in [Waits::Answer, Waits::Permission] {
+            let beside = of(Some(waits));
+            assert_eq!(beside.dot, Some(DOT));
+            assert_eq!(beside.words, alone.words);
+            assert_eq!(beside.presses, Press::TurnOff);
+            assert_ne!(beside.spoken, alone.spoken);
+        }
     }
 
     #[test]

@@ -539,7 +539,10 @@ const fn is_busy(shows: &Shows) -> bool {
     match shows {
         Shows::AtRest | Shows::Off { .. } => false,
         Shows::NeedsPermission { is_waited_for } => *is_waited_for,
-        Shows::Works { .. } | Shows::WaitsForFront { .. } | Shows::Asks { .. } => true,
+        Shows::Works { .. }
+        | Shows::Stops { .. }
+        | Shows::WaitsForFront { .. }
+        | Shows::Asks { .. } => true,
     }
 }
 
@@ -547,11 +550,17 @@ const fn is_busy(shows: &Shows) -> bool {
 fn is_told_aloud(before: &Shows, now: &Shows) -> bool {
     let is_another = std::mem::discriminant(before) != std::mem::discriminant(now);
     let was_off = before.is_off();
-    is_another
-        && match now {
-            Shows::Off { .. } | Shows::Asks { .. } | Shows::NeedsPermission { .. } => true,
-            _ => was_off,
-        }
+    let waits = |shows: &Shows| match shows {
+        Shows::Works { waits, .. } => *waits,
+        _ => None,
+    };
+    let waits_now = waits(now).is_some() && waits(now) != waits(before);
+    waits_now
+        || is_another
+            && match now {
+                Shows::Off { .. } | Shows::Asks { .. } | Shows::NeedsPermission { .. } => true,
+                _ => was_off,
+            }
 }
 
 fn may_turn_on(off_for: Option<Duration>) -> bool {
@@ -661,16 +670,20 @@ fn drawn(
 mod tests {
     use super::rendered_tests::app;
     use super::*;
+    use crate::hand_control::Waits;
 
     #[test]
     fn what_waits_and_each_turn_is_read_aloud_and_a_step_is_not() {
         let notes = app("Notes", "/Notes.app");
-        let works = |last_act_ms| Shows::Works {
+        let works_while = |last_act_ms, waits| Shows::Works {
             app: notes.clone(),
             others: Vec::new(),
             did: crate::hand_control::Did::Nothing,
             last_act_ms,
+            waits,
         };
+        let works = |last_act_ms| works_while(last_act_ms, None);
+        let one_asks = |last_act_ms| works_while(last_act_ms, Some(Waits::Answer));
         let asks = Shows::Asks {
             app: notes.clone(),
             conversation: String::new(),
@@ -686,6 +699,8 @@ mod tests {
         assert!(!is_told_aloud(&off(None), &off(Some(true))));
         assert!(!is_told_aloud(&works(0), &works(1)));
         assert!(!is_told_aloud(&Shows::AtRest, &works(0)));
+        assert!(is_told_aloud(&works(0), &one_asks(0)));
+        assert!(!is_told_aloud(&one_asks(0), &one_asks(1)));
     }
 
     #[test]

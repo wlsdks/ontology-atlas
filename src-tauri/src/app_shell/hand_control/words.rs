@@ -2,7 +2,7 @@
 
 use super::timing::Now;
 use crate::app_shell::tray::{Language, on_one_line};
-use crate::hand_control::{Act, App, Did, Shows, Step};
+use crate::hand_control::{Act, App, Did, Shows, Step, Waits};
 
 /// As the person knows the one agent that is handed the hand.
 const AGENT: &str = "Claude";
@@ -60,13 +60,14 @@ pub(super) fn said(shows: &Shows, now: Now, language: Language) -> Said {
     let fixed = |phrase: Phrase| Line::fixed(phrase.in_(language));
     let (first, second) = match shows {
         Shows::AtRest => (fixed(Phrase::Control), None),
+        // First, since it alone says what the next start may bring.
+        Shows::Off { is_kept, .. } if *is_kept == Some(false) || now.is_late => {
+            (fixed(Phrase::Off), Some(fixed(Phrase::NotKept)))
+        }
         Shows::Off {
             did_not_turn_on: true,
             ..
         } => (fixed(Phrase::Off), Some(fixed(Phrase::NotTurnedOn))),
-        Shows::Off { is_kept, .. } if *is_kept == Some(false) || now.is_late => {
-            (fixed(Phrase::Off), Some(fixed(Phrase::NotKept)))
-        }
         Shows::Off { stopped: None, .. } => (fixed(Phrase::Off), None),
         Shows::Off {
             stopped: Some((app, did)),
@@ -87,6 +88,10 @@ pub(super) fn said(shows: &Shows, now: Now, language: Language) -> Said {
             };
             (first, Some(second))
         }
+        Shows::Stops { app } => (
+            fixed(Phrase::Stopping),
+            Some(Line::holding(&app.name, str::to_owned)),
+        ),
         Shows::WaitsForFront { app } => {
             let you_use = about(app, language, |app, object, language| match language {
                 Language::English => format!("You are using {app}"),
@@ -117,6 +122,18 @@ pub(super) fn said(shows: &Shows, now: Now, language: Language) -> Said {
     Said { first, second }
 }
 
+/// What waits for the person beside an agent at work: the dot on the icon, for whoever does not see it.
+pub(super) fn waits_beside(shows: &Shows, language: Language) -> Option<&'static str> {
+    let Shows::Works { waits, .. } = shows else {
+        return None;
+    };
+    let phrase = match (*waits)? {
+        Waits::Answer => Phrase::WaitsForYou,
+        Waits::Permission => Phrase::NeedsPermission,
+    };
+    Some(phrase.in_(language))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Phrase {
     Control,
@@ -125,6 +142,7 @@ pub(super) enum Phrase {
     NotTurnedOn,
     TurnOff,
     StopsAll,
+    Stopping,
     Paused,
     WaitsForYou,
     NeedsPermission,
@@ -163,6 +181,7 @@ impl Phrase {
                 "すべてのエージェントがすぐに止まり、もう一度オンにするまで止まったままです",
                 "所有智能体会立即停止，直到你重新打开",
             ],
+            Self::Stopping => ["Stopping", "멈추는 중", "停止中", "正在停止"],
             Self::Paused => ["Paused", "잠시 멈췄어요", "一時停止中", "已暂停"],
             Self::WaitsForYou => [
                 "Waiting for you",
@@ -423,6 +442,21 @@ mod tests {
         assert_eq!(front("메모").as_deref(), Some("메모를 쓰고 계셔서"));
         assert_eq!(front("Safari").as_deref(), Some("Safari 앱을 쓰고 계셔서"));
         assert_eq!(front("Shop App").as_deref(), Some("Shop App을 쓰고 계셔서"));
+    }
+
+    #[test]
+    fn a_failed_try_to_turn_it_on_does_not_hide_that_off_is_not_kept() {
+        let off = Shows::Off {
+            is_kept: Some(false),
+            stopped: None,
+            did_not_turn_on: true,
+        };
+        let said = said(&off, Now::default(), Language::English);
+        let not_kept = Phrase::NotKept.in_(Language::English);
+        assert_eq!(
+            said.second.map(|line| line.whole()).as_deref(),
+            Some(not_kept)
+        );
     }
 
     #[test]

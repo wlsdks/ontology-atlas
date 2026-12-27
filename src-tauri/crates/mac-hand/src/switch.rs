@@ -53,6 +53,14 @@ pub(crate) struct OnItsWay {
     pub(crate) part: String,
 }
 
+/// What a press stopped, before anybody told what became of the acts on their way.
+pub(crate) struct Halted {
+    on_its_way: Vec<OnItsWay>,
+    /// The stop the helper was sent.
+    asked: Option<(Life, Asked)>,
+    turned: u64,
+}
+
 /// The helper does one act after the other, so of several the one it was asked for first is out. An app is
 /// opened beside them.
 fn in_turn(asked: Option<u64>) -> u64 {
@@ -99,8 +107,9 @@ impl Switch {
 }
 
 impl Board {
-    /// No call of an agent is let through from here on.
-    fn lets_nobody_in(&mut self) {
+    /// No call of an agent is let through from here on, and nothing it does begins. What it answers was on its
+    /// way before.
+    fn turns_off(&mut self) -> Vec<OnItsWay> {
         if self.switch.is_on() {
             self.switch.told = HandSwitch {
                 is_on: false,
@@ -108,6 +117,18 @@ impl Board {
                 stopped: self.acted_last(),
             };
         }
+        self.switch.told.is_kept = None;
+        self.switch.turned += 1;
+        self.is_turned();
+        let works = self.works.all().map(|work| (work.of, work.name()));
+        let works: Vec<_> = works.collect();
+        for (of, app) in &works {
+            self.talk(*of).stop(app.clone());
+        }
+        let which: Vec<_> = works.into_iter().map(|(of, _)| of).collect();
+        let on_its_way = self.halts(&which);
+        self.tell_switch();
+        on_its_way
     }
 
     fn tell_switch(&self) {
@@ -187,43 +208,55 @@ impl Desk {
         Ok(self.hand().send(to, what))
     }
 
-    /// The helper starts none of the acts it was asked for before. One that went out cannot be called back.
-    /// `None` without its word.
-    pub(crate) fn stops_the_helper(&self) -> Option<ToldOf> {
-        let life = self.hand().living()?;
-        let asked = self.hand().send(life, AskOf::Stop {})?;
-        answered(self.hand(), life, &asked, ANSWERS_A_STOP).ok()
+    /// The helper is told to start none of the acts it was asked for before, and is not waited for.
+    pub(crate) fn halted(&self, on_its_way: Vec<OnItsWay>, turned: u64) -> Halted {
+        let living = self.hand().living();
+        let asked = living.and_then(|life| Some((life, self.hand().send(life, AskOf::Stop {})?)));
+        Halted {
+            on_its_way,
+            asked,
+            turned,
+        }
     }
 
-    /// What holds at once, before anything is asked of a disk or the helper: [`Self::turns_off`] does the rest.
-    pub(crate) fn refuses_from_now_on(&self) {
-        let mut board = self.board();
-        if board.switch.is_on() {
-            board.lets_nobody_in();
-            board.tell_switch();
-            self.has_changed();
-        }
+    /// The act that can no longer be called back, once the helper has said which or takes too long to.
+    pub(crate) fn went_out_of(&self, halted: Halted) -> Option<OnItsWay> {
+        let word = halted
+            .asked
+            .and_then(|(life, asked)| answered(self.hand(), life, &asked, ANSWERS_A_STOP).ok());
+        went_out(halted.on_its_way, word.as_ref())
+    }
+
+    fn halts_every_agent(&self) -> Halted {
+        let (on_its_way, turned) = {
+            let mut board = self.board();
+            let on_its_way = board.turns_off();
+            (on_its_way, board.switch.turned)
+        };
+        self.has_changed();
+        self.halted(on_its_way, turned)
+    }
+
+    /// What of Off holds before a disk is asked for anything; [`Self::turns_off`] goes on from there.
+    pub(crate) fn stops_every_agent(&self) {
+        let halted = self.halts_every_agent();
+        self.board().halted.insert(None, halted);
     }
 
     /// It holds from the first line on, whatever the helper and the disk do then.
     pub(crate) fn turns_off(&self) {
-        let (turned, on_its_way) = {
+        let halted = {
             let mut board = self.board();
-            board.lets_nobody_in();
-            board.switch.told.is_kept = None;
-            board.switch.turned += 1;
-            let works = board.works.all().map(|work| (work.of, work.name()));
-            let works: Vec<_> = works.collect();
-            for (of, app) in &works {
-                board.talk(*of).stop(app.clone());
-            }
-            let which: Vec<_> = works.into_iter().map(|(of, _)| of).collect();
-            let on_its_way = board.halts(&which);
-            board.tell_switch();
-            self.has_changed();
-            (board.switch.turned, on_its_way)
+            let turned = board.switch.turned;
+            // Turned since, it may be on again.
+            board
+                .halted
+                .remove(&None)
+                .filter(|halted| halted.turned == turned)
         };
-        let gone = went_out(on_its_way, self.stops_the_helper().as_ref());
+        let halted = halted.unwrap_or_else(|| self.halts_every_agent());
+        let turned = halted.turned;
+        let gone = self.went_out_of(halted);
         {
             let mut board = self.board();
             if board.switch.turned == turned

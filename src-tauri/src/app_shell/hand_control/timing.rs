@@ -75,6 +75,7 @@ mod tests {
             others: Vec::new(),
             did,
             last_act_ms: 1_000,
+            waits: None,
         }
     }
 

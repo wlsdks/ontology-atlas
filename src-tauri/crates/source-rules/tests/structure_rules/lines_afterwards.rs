@@ -5,7 +5,7 @@ use syn::{ImplItem, Item};
 
 use crate::shipped_source::Module;
 
-const DECIDED: [(&str, &str); 6] = [
+const DECIDED: [(&str, &str); 8] = [
     (
         "REMOVES_REMADE",
         "build_output_clearing::operations::build_output_clear",
@@ -24,10 +24,17 @@ const DECIDED: [(&str, &str); 6] = [
     ),
     ("NEEDS_NO_LOG", "mac_hand::operations::hand_stop"),
     ("NEEDS_NO_LOG", "mac_hand::operations::hand_turn_off"),
+    ("STOPS_FIRST", "mac_hand::operations::hand_stop"),
+    ("STOPS_FIRST", "mac_hand::operations::hand_turn_off"),
 ];
 
 pub fn offences(modules: &[Module]) -> Vec<String> {
-    ["REMOVES_REMADE", "ONLY_TAKES_AWAY", "NEEDS_NO_LOG"]
+    [
+        "REMOVES_REMADE",
+        "ONLY_TAKES_AWAY",
+        "NEEDS_NO_LOG",
+        "STOPS_FIRST",
+    ]
         .into_iter()
         .flat_map(|declaration| {
             let declaring = modules

@@ -17,6 +17,7 @@ use crate::picks::Picks;
 use crate::records::Records;
 use crate::run::Run;
 use crate::state::{AppId, AppName, HandPermission, HandRecord, HandTrouble, HandWaits, PickRow};
+use crate::switch::Halted;
 use crate::switch::Switch;
 use crate::system_calls::installed_apps::InstalledApp;
 
@@ -47,6 +48,8 @@ pub(crate) struct Board {
     permission_at_all: HandPermission,
     pub(crate) guide: Guide,
     pub(crate) control: Control,
+    /// What a press has stopped already whose change is still to be made, by the conversation; `None` is Off.
+    pub(crate) halted: HashMap<Option<String>, Halted>,
     told: Arc<StreamOwner<HandState>>,
 }
 
@@ -68,6 +71,7 @@ impl Board {
             permission_at_all: HandPermission::Unknown,
             guide: Guide::default(),
             control,
+            halted: HashMap::new(),
             told,
         }
     }
