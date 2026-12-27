@@ -125,7 +125,7 @@ impl Desk {
             .filter_map(|work| {
                 let part = work.run.as_mut().and_then(Run::is_stopped)?;
                 Some(OnItsWay {
-                    asked: work.sent,
+                    asked: work.sent.map(|(_, id)| id),
                     part,
                 })
             })

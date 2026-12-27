@@ -2,6 +2,7 @@ use hand_rules::names::BundleId;
 use turn_door::{ConversationKey, Turn};
 use uuid::Uuid;
 
+use crate::atlas_hand::Life;
 use crate::run::Run;
 use crate::state::{AppId, AppName, HandAtWork, HandConversation, HandWaits, moment};
 use crate::system_calls::installed_apps::InstalledApp;
@@ -20,8 +21,8 @@ pub(crate) struct Work {
     pub(crate) run: Option<Run>,
     /// A call, or the end of its turn, is under way: the next one waits for it.
     pub(crate) is_busy: bool,
-    /// The number of the act on its way, by which the helper names it in its answer to a stop.
-    pub(crate) sent: Option<u64>,
+    /// The act on its way: the helper that has it, and the number by which that one names it.
+    pub(crate) sent: Option<(Life, u64)>,
     /// As its turn ended; what the person writes next lifts the stop itself.
     pub(crate) was_stopped: bool,
 }

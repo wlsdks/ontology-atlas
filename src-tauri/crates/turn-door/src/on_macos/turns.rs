@@ -200,8 +200,16 @@ impl Turns {
     }
 
     pub(crate) fn close(&self) {
-        self.known().is_closed = true;
+        let conversation = {
+            let mut known = self.known();
+            known.is_closed = true;
+            known.conversation
+        };
         self.root_told.notify_all();
-        self.over();
+        let _moment = self.moments.lock().unwrap_or_else(PoisonError::into_inner);
+        self.end_open_turn();
+        if let Some(conversation) = conversation {
+            self.desk.run_ended(&conversation);
+        }
     }
 }

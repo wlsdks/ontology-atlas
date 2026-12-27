@@ -223,6 +223,32 @@ fn an_answer_for_one_conversation_is_gone_with_it() {
     assert_eq!(desk.present()["picks"].as_array().map(Vec::len), Some(1));
 }
 
+/// The chat is open again later, as after another model was chosen or Atlas ended an agent at rest.
+#[test]
+fn what_was_allowed_for_a_conversation_goes_with_the_agent_that_ran() {
+    let desk = desk();
+    let turn = desk.turn(1);
+    desk.looks(&turn, "Mail");
+    desk.answers("this-conversation").expect("it is allowed");
+    desk.looks(&turn, "Mail");
+    assert_eq!(code(&desk.presses(&turn, "Mail", "Send")), "changed");
+    desk.ends(&turn);
+    let looks = desk.hand.lines().len();
+    desk.desk.run_ended(&turn.of);
+    let next = desk.turn(1);
+    assert_eq!(code(&desk.looks(&next, "Mail")), "waiting_for_person");
+    assert_eq!(desk.hand.lines().len(), looks, "nothing of it is read");
+    // Answered while no agent runs, it is for the one that goes on.
+    desk.ends(&next);
+    desk.desk.run_ended(&turn.of);
+    assert_eq!(
+        desk.answers("this-conversation"),
+        Ok(json!({ "send": true }))
+    );
+    let goes_on = desk.turn_by(1, AskedBy::App);
+    assert_eq!(code(&desk.looks(&goes_on, "Mail")), "looked");
+}
+
 #[test]
 fn a_call_goes_on_by_itself_once_the_person_picks_the_app_for_always() {
     let desk = with_notes(PlantedHand::that(as_asked), LONG);

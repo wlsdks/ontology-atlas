@@ -8,6 +8,7 @@ use turn_door::{AskedBy, Turn};
 
 use crate::Desk;
 use crate::atlas_hand::Life;
+use crate::conversation::Grant;
 use crate::desk::now_ms;
 use crate::presses::{ANSWERS_WITHIN, began};
 use crate::record_file::Ended;
@@ -35,36 +36,52 @@ impl Desk {
         self.has_changed();
     }
 
-    /// Lets go of the turn at once; the last look is taken afterwards.
+    /// Lets go of the turn at once; the last look is taken afterwards. An act of it that the helper has not
+    /// sent is called back, and no act of another conversation.
     pub(crate) fn is_over(&self, turn: Turn) {
         let mut board = self.board();
         let talk = board.talk(turn.of);
         let is_stopped = talk.stopped_in().is_some();
         talk.end(turn.id);
-        let mut apps = Vec::new();
+        let (mut apps, mut out) = (Vec::new(), Vec::new());
         for work in board.works.all_mut() {
             if work.of == turn.of && work.turn == turn.id {
                 work.is_turn_open = false;
                 work.was_stopped = is_stopped;
                 apps.push(work.app.copy.id.clone());
+                out.extend(work.sent);
             }
         }
         for app in &apps {
             board.tell_work(turn.of, app);
         }
+        // Its last look is still the turn's own, though its agent may have ended with it.
+        let granted = |app: BundleId| {
+            let grant = board.talk(turn.of).grant_of(&app);
+            (app, grant)
+        };
+        let apps: Vec<_> = apps.into_iter().map(granted).collect();
         drop(board);
+        for (life, act) in out {
+            // Whoever waits for the act hears what became of it.
+            let _ = self.hand().send(life, AskOf::CallBack { act });
+        }
         self.has_changed();
         if !apps.is_empty() {
-            self.later(move |desk| apps.iter().for_each(|app| desk.ends(turn, app)));
+            self.later(move |desk| {
+                for (app, grant) in &apps {
+                    desk.ends(turn, app, grant.as_ref());
+                }
+            });
         }
     }
 
     /// Writes down what the turn came to in one app.
-    fn ends(&self, turn: Turn, app: &BundleId) {
+    fn ends(&self, turn: Turn, app: &BundleId, grant: Option<&Grant>) {
         let Some(how) = self.settles(turn, app) else {
             return;
         };
-        let last = (how == HowItEnded::TurnOver).then(|| self.last_look(turn, app));
+        let last = (how == HowItEnded::TurnOver).then(|| self.last_look(turn, app, grant));
         let last = last.flatten();
         let mut held = self.board();
         let board = &mut *held;
@@ -135,7 +152,12 @@ impl Desk {
     }
 
     /// Nothing is said of what an act came to before this. Only a turn that acted needs it.
-    fn last_look(&self, turn: Turn, app: &BundleId) -> Option<(Life, LookSeen)> {
+    fn last_look(
+        &self,
+        turn: Turn,
+        app: &BundleId,
+        grant: Option<&Grant>,
+    ) -> Option<(Life, LookSeen)> {
         let app = {
             let board = self.board();
             let work = board.works.of(turn.of, app)?;
@@ -143,7 +165,8 @@ impl Desk {
             has_acted.then(|| work.app.copy.clone())?
         };
         let requirement = self.parts().computer.signature(&app.path)?.requirement;
-        if !self.board().may_use(turn.of, &app, &requirement) {
+        let is_granted = grant.is_some_and(|(one, said)| *one == app && *said == requirement);
+        if !is_granted && !self.board().may_use(turn.of, &app, &requirement) {
             return None;
         }
         match self.asks_again(&AskOf::Look { app, requirement })? {

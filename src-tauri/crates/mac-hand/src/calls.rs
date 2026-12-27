@@ -63,6 +63,10 @@ impl AnswersTurn for Desk {
         self.is_over(*turn);
     }
 
+    fn run_ended(&self, of: &ConversationKey) {
+        self.board().talk(*of).takes_all_grants_back();
+    }
+
     fn refused_another(&self, of: Option<&ConversationKey>) {
         log::warn!("something else tried the hand's door of {of:?}");
     }

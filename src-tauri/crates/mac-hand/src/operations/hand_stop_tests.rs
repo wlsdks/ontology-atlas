@@ -266,7 +266,7 @@ fn a_stop_over_two_apps_names_the_act_that_went_out_and_not_the_one_kept_back() 
         board.take_hand(&turn, &apps[1], 0);
         let work = board.works.of_mut(turn.of, &apps[1].copy.id);
         let work = work.expect("it has the hand");
-        work.sent = Some(9);
+        work.sent = Some((desk.desk.hand().living().expect("it lives"), 9));
         let run = work.run.as_mut().expect("a run");
         run.sent(run.next(&HandAct::Key { key: "up".into() }));
         drop(board);

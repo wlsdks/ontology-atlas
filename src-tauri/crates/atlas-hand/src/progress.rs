@@ -22,6 +22,10 @@ pub(crate) struct Flags {
 struct State {
     /// Acts numbered below this do not start.
     stopped_below: u64,
+    /// Acts that do not start, of those that have not come to their turn.
+    called_back: Vec<u64>,
+    /// The act whose turn came last. Numbers only grow.
+    came_last: u64,
     at_work: Option<u64>,
     is_over: bool,
 }
@@ -34,7 +38,10 @@ impl Progress {
     /// False when a stop or the end has come before it.
     pub(crate) fn begins(&self, act: u64) -> bool {
         let mut state = self.state();
-        if state.is_over || act < state.stopped_below {
+        state.came_last = act;
+        let is_called_back = state.called_back.contains(&act);
+        state.called_back.retain(|one| *one > act);
+        if state.is_over || is_called_back || act < state.stopped_below {
             return false;
         }
         self.flags.halt.store(false, Ordering::SeqCst);
@@ -60,6 +67,18 @@ impl Progress {
         let mut state = self.state();
         state.stopped_below = state.stopped_below.max(stop);
         let act = state.at_work?;
+        self.flags.halt.store(true, Ordering::SeqCst);
+        self.has_gone_out().then_some(act)
+    }
+
+    /// As [`Self::stop`] of one act: another conversation's, before it or behind it, goes on.
+    pub(crate) fn calls_back(&self, act: u64) -> Option<u64> {
+        let mut state = self.state();
+        if act > state.came_last {
+            state.called_back.push(act);
+            return None;
+        }
+        state.at_work.filter(|at_work| *at_work == act)?;
         self.flags.halt.store(true, Ordering::SeqCst);
         self.has_gone_out().then_some(act)
     }

@@ -293,6 +293,47 @@ fn a_stop_names_the_act_that_had_gone_out_and_no_act_below_it_starts() {
     );
 }
 
+/// One belongs to a turn that has ended, and the others to conversations that go on.
+#[test]
+fn an_act_that_is_called_back_does_not_start_and_the_others_do() {
+    let mut atlas = talk(SOON);
+    atlas.press(1);
+    atlas.began();
+    atlas.press(2);
+    atlas.press(3);
+    atlas.ask(4, r#""call_back","act":2"#);
+    assert_eq!(atlas.next(), r#"{"id":4,"told":"stopped","sent":null}"#);
+    atlas.goes_out();
+    atlas.step(Step::Ends);
+    assert!(atlas.next().starts_with(r#"{"id":1,"told":"act""#));
+    assert_eq!(atlas.next(), r#"{"id":2,"told":"refused","why":"stopped"}"#);
+    atlas.began();
+    // Its turn is long over, so nothing is left to call back.
+    atlas.ask(5, r#""call_back","act":1"#);
+    assert_eq!(atlas.next(), r#"{"id":5,"told":"stopped","sent":null}"#);
+    atlas.goes_out();
+    atlas.step(Step::Ends);
+    assert!(atlas.next().starts_with(r#"{"id":3,"told":"act""#));
+}
+
+#[test]
+fn an_act_under_way_is_called_back_before_it_went_out_and_named_after_that() {
+    let mut atlas = talk(SOON);
+    atlas.press(1);
+    atlas.began();
+    atlas.ask(2, r#""call_back","act":1"#);
+    assert_eq!(atlas.next(), r#"{"id":2,"told":"stopped","sent":null}"#);
+    atlas.step(Step::GoesOut);
+    assert_eq!(atlas.next(), r#"{"id":1,"told":"refused","why":"stopped"}"#);
+    atlas.press(3);
+    atlas.began();
+    atlas.goes_out();
+    atlas.ask(4, r#""call_back","act":3"#);
+    assert_eq!(atlas.next(), r#"{"id":4,"told":"stopped","sent":3}"#);
+    atlas.step(Step::Ends);
+    assert!(atlas.next().starts_with(r#"{"id":3,"told":"act""#));
+}
+
 /// An app may do what a press asks for and give an error all the same.
 #[test]
 fn an_act_that_failed_after_it_went_out_is_not_called_refused() {

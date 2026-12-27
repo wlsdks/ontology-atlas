@@ -5,14 +5,13 @@ use uuid::Uuid;
 use crate::state::{AppId, AppName};
 
 /// What the person allowed and refused in one conversation, and the turn that is open in it. It lives in
-/// memory alone, so Atlas forgets it as it quits.
+/// memory alone, and what was allowed for the conversation goes with the agent that ran as it was given.
 ///
 /// A request is a turn the person wrote with the turns that go on from it, which Atlas wrote for a press.
 #[derive(Debug, Default)]
 pub(crate) struct Conversation {
     open: Option<Turn>,
-    /// Each with what its signature said as it was allowed.
-    granted: Vec<(AppCopy, String)>,
+    granted: Vec<Grant>,
     refused: Vec<(BundleId, Refused)>,
     /// The apps whose words the agent has read in this request.
     read: Vec<AppName>,
@@ -22,6 +21,9 @@ pub(crate) struct Conversation {
     acts_in_front: Vec<BundleId>,
     stopped: Option<AppName>,
 }
+
+/// An app the person allowed until the agent of the conversation ends, and what its signature said then.
+pub(crate) type Grant = (AppCopy, String);
 
 /// The apps a request has read beside the one it wants to act in.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,6 +82,14 @@ impl Conversation {
 
     pub(crate) fn take_grant_back(&mut self, id: &BundleId) {
         self.granted.retain(|(app, _)| app.id != *id);
+    }
+
+    pub(crate) fn grant_of(&self, id: &BundleId) -> Option<Grant> {
+        self.granted.iter().find(|(app, _)| app.id == *id).cloned()
+    }
+
+    pub(crate) fn takes_all_grants_back(&mut self) {
+        self.granted.clear();
     }
 
     pub(crate) fn refuse(&mut self, id: BundleId, how: Refused) {

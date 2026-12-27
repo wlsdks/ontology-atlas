@@ -80,11 +80,15 @@ impl<Out: Write + Send + 'static> Talk<Out> {
                 if !came_from_atlas() {
                     break;
                 }
-                if ask.what == (AskOf::Stop {}) {
-                    let sent = progress.stop(ask.id);
-                    if answer(&out, ask.id, ToldOf::Stopped { sent }).is_err() {
-                        break;
-                    }
+                let stopped = match ask.what {
+                    AskOf::Stop {} => Some(progress.stop(ask.id)),
+                    AskOf::CallBack { act } => Some(progress.calls_back(act)),
+                    _ => None,
+                };
+                if let Some(sent) = stopped
+                    && answer(&out, ask.id, ToldOf::Stopped { sent }).is_err()
+                {
+                    break;
                 }
                 if ends.send(Heard::Ask(ask)).is_err() {
                     return;
@@ -162,7 +166,7 @@ impl<Out: Write + Send + 'static> Talk<Out> {
         let app = match what {
             AskOf::Permission { app } => app.as_ref(),
             AskOf::Look { app, .. } | AskOf::Act { app, .. } => Some(app),
-            AskOf::Stop {} => return None,
+            AskOf::Stop {} | AskOf::CallBack { .. } => return None,
         };
         // Atlas has asked the same before; the helper does not take its word for it.
         if app.is_some_and(|app| shut_for(&app.id, Declares::default()).is_some()) {
@@ -198,7 +202,7 @@ impl<Out: Write + Send + 'static> Talk<Out> {
                     Err(Why::Stopped)
                 }
             }
-            AskOf::Stop {} => return None,
+            AskOf::Stop {} | AskOf::CallBack { .. } => return None,
         };
         Some(done.unwrap_or_else(refused))
     }

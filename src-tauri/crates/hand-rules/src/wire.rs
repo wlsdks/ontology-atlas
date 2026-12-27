@@ -58,6 +58,8 @@ pub enum AskOf {
     },
     /// No act numbered below this starts any more. A later one may, so nothing lifts a stop.
     Stop {},
+    /// That act alone does not start any more; one that has gone out goes on. Told as a stop is.
+    CallBack { act: u64 },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -137,6 +139,7 @@ mod tests {
             r#"{"id":2,"ask":"look","app":{"id":"com.apple.reminders","path":"/x"},"requirement":"anchor apple"}"#,
             r#"{"id":3,"ask":"act","app":{"id":"com.apple.reminders","path":"/x"},"requirement":"","act":{"act":"press","part":{"name":"등록","id":12}},"while_in_front":false}"#,
             r#"{"id":4,"ask":"stop"}"#,
+            r#"{"id":5,"ask":"call_back","act":3}"#,
         ] {
             reads_back::<Ask>(line);
         }

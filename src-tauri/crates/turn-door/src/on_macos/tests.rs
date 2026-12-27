@@ -24,6 +24,7 @@ const LONG_ENOUGH: Duration = Duration::from_secs(20);
 enum Heard {
     Begins(Uuid),
     Over(Uuid),
+    RunEnded(ConversationKey),
     Call(Uuid, Reach, String),
     CancelledInTheMiddle,
     Refused(Option<ConversationKey>),
@@ -72,6 +73,10 @@ impl AnswersTurn for Desk {
 
     fn turn_over(&self, turn: &Turn) {
         self.hears(Heard::Over(turn.id));
+    }
+
+    fn run_ended(&self, of: &ConversationKey) {
+        self.hears(Heard::RunEnded(*of));
     }
 
     fn refused_another(&self, of: Option<&ConversationKey>) {
@@ -300,6 +305,7 @@ fn a_call_outside_a_turn_never_reaches_the_desk() {
     assert_eq!(opened.hears(), Heard::Over(turn.id));
     is_refused(&mut agent);
     drop(opened.door);
+    assert_eq!(opened.heard.recv(), Ok(Heard::RunEnded(turn.of)));
     assert!(opened.heard.recv().is_err(), "nothing more was heard");
 }
 
@@ -321,6 +327,7 @@ fn the_desk_hears_that_one_turn_is_over_before_the_next_begins_and_before_its_ca
     opened.door.turn_over();
     drop(opened.door);
     assert_eq!(opened.heard.recv(), Ok(Heard::Over(second.id)));
+    assert_eq!(opened.heard.recv(), Ok(Heard::RunEnded(second.of)));
     assert!(opened.heard.recv().is_err(), "a turn is over once");
 }
 
@@ -395,6 +402,7 @@ fn closing_the_door_lets_the_agent_go_ends_the_turn_and_leaves_no_folder() {
     assert!(agent.is_let_go());
     assert!(!folder.exists());
     assert_eq!(opened.heard.recv(), Ok(Heard::Over(turn.id)));
+    assert_eq!(opened.heard.recv(), Ok(Heard::RunEnded(turn.of)));
     assert!(opened.heard.recv().is_err());
 }
 

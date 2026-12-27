@@ -321,7 +321,7 @@ pub(crate) fn as_asked(what: &AskOf) -> Does {
             look: look(&["Send"]),
         },
         AskOf::Act { .. } => changed(Outcome::Changed),
-        AskOf::Stop {} => ToldOf::Stopped { sent: None },
+        AskOf::Stop {} | AskOf::CallBack { .. } => ToldOf::Stopped { sent: None },
     })
 }
 

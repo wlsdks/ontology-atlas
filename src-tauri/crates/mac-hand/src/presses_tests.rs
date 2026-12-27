@@ -35,6 +35,15 @@ fn desk_with(
     (desk, turn)
 }
 
+/// Until `is_so`, which another thread brings about.
+fn waits_until(is_so: impl Fn() -> bool) {
+    let until = Instant::now() + Duration::from_secs(20);
+    while !is_so() {
+        assert!(Instant::now() < until, "it never came");
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
 fn lines(desk: &PlantedDesk) -> Vec<Value> {
     let text = fs::read_to_string(desk.records().join("record.jsonl")).unwrap_or_default();
     let lines = text.lines().map(serde_json::from_str);
@@ -549,4 +558,50 @@ fn a_text_the_helper_did_not_write_stands_in_no_record() {
     record(&desk, &turn);
     let on_disk = fs::read_to_string(desk.records().join("record.jsonl")).expect("a record");
     assert!(!on_disk.contains("열려라"), "{on_disk}");
+}
+
+/// As by Escape in the terminal, or with the terminal itself. The act of another conversation goes on.
+#[test]
+fn the_end_of_a_turn_calls_back_its_own_act_and_no_other() {
+    let mail = installed("com.apple.mail", "Mail");
+    let apps = [notes(), mail];
+    let hand = PlantedHand::that(|what| match what {
+        AskOf::Act { .. } => Does::Waits,
+        _ => as_asked(what),
+    });
+    let item = PlantedItem::with(apps.iter().map(picked));
+    let desk = PlantedDesk::tried(&apps, item, hand, Duration::ZERO);
+    let (ending, other) = (desk.turn(1), desk.turn(2));
+    desk.looks(&ending, "Notes");
+    desk.looks(&other, "Mail");
+    let goes_out = |acts: usize| {
+        waits_until(|| desk.hand.acts() == acts && desk.hand.waits().is_some());
+        desk.hand.waits().expect("it waits")
+    };
+    let called_back = || {
+        let lines = desk.hand.lines().into_iter();
+        let acts = lines.filter_map(|line| match line {
+            AskOf::CallBack { act } => Some(act),
+            _ => None,
+        });
+        acts.collect::<Vec<_>>()
+    };
+    thread::scope(|scope| {
+        let held = scope.spawn(|| desk.presses(&ending, "Notes", "Send"));
+        let act = goes_out(1);
+        let goes_on = scope.spawn(|| desk.presses(&other, "Mail", "Send"));
+        waits_until(|| desk.hand.waits() > Some(act));
+        let ends = scope.spawn(|| desk.ends(&ending));
+        waits_until(|| !called_back().is_empty());
+        assert_eq!(called_back(), [act]);
+        desk.hand.tells(changed(Outcome::Changed));
+        let told = goes_on.join().expect("it answers");
+        assert!(told.starts_with("changed\n"), "{told}");
+        desk.hand.tells(ToldOf::Refused { why: Why::Stopped });
+        let told = held.join().expect("it answers");
+        assert!(told.starts_with("no_turn\n"), "{told}");
+        ends.join().expect("it ends");
+    });
+    assert_eq!(desk.hand.acts(), 2, "it did not go out once more");
+    assert_eq!(desk.present()["records"][0]["steps"], json!([]));
 }

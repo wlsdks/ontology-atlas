@@ -84,11 +84,13 @@ pub trait AnswersTurn: Send + Sync {
     fn tools(&self) -> Vec<ToolSpec>;
     /// May wait as long as the tools say, and ends early once it is cancelled.
     fn call(&self, turn: &Turn, call: ToolCall, cancelled: &Cancelled) -> ToolAnswer;
-    /// Before the agent has its request, so also of a turn without a call. The agent waits for this and for
-    /// `turn_over`, so both return at once.
+    /// Before the agent has its request, so also of a turn without a call. The agent waits for this, for
+    /// `turn_over` and for `run_ended`, so each returns at once.
     fn turn_begins(&self, turn: &Turn);
     /// A call of the turn that was on its way may still arrive after it, and is cancelled by then.
     fn turn_over(&self, turn: &Turn);
+    /// The agent of this conversation has ended, after its last turn. Another may go on with it.
+    fn run_ended(&self, of: &ConversationKey);
     /// Something else tried this conversation's door.
     fn refused_another(&self, of: Option<&ConversationKey>);
 }

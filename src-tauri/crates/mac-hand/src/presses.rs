@@ -105,7 +105,7 @@ impl Desk {
                 };
                 let asked = self.hand().send(by, what).ok_or(Code::LookFirst)?;
                 if let Some(work) = board.works.of_turn(call.turn, id) {
-                    work.sent = Some(asked.id);
+                    work.sent = Some((by, asked.id));
                 }
                 Ok(Sent { by, asked })
             },

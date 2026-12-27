@@ -53,6 +53,10 @@ impl AnswersTurn for Behind {
         self.hears("over".to_owned());
     }
 
+    fn run_ended(&self, _: &ConversationKey) {
+        self.hears("the run ended".to_owned());
+    }
+
     fn refused_another(&self, _: Option<&ConversationKey>) {
         self.hears("a stranger".to_owned());
     }
@@ -280,7 +284,11 @@ fn the_door_goes_with_the_agent() {
     until("no door", || !socket.exists());
     assert_eq!(
         talk.behind.heard(),
-        [talk.begins("Person", "Act"), "over".into()]
+        [
+            talk.begins("Person", "Act"),
+            "over".into(),
+            "the run ended".into()
+        ]
     );
 }
 
