@@ -370,7 +370,7 @@ export async function installLibraryWorkHarness(
         if (command === "plugin:event|unlisten") { const event = String(args.event); listeners.get(event)?.delete(Number(args.eventId)); callbacks.delete(Number(args.eventId)); return Promise.resolve(); }
         if (command === "read_project_source_bindings") return Promise.resolve({ status: "missing", bindings: [], gone: [] });
         if (command === "acp_detect_runtimes") return Promise.resolve(localTurn ? [] : runtimes);
-        if (command === "agent_sign_in") return Promise.resolve({ is: "program", path: null, version: null, signIn: { is: "signedIn", address: null }, before: null, sameAs: null });
+        if (command === "agent_sign_in") return Promise.resolve({ is: "program", path: null, version: null, signIn: { is: runtimes[0]?.state === "ready" ? "signedIn" : "signedOut", address: null }, before: null, sameAs: null });
         if (command === "secret_status") {
           const stored = (storedKeys as readonly string[]).includes(String(args.provider));
           return Promise.resolve({ provider: args.provider, stored, last4: stored ? "abcd" : null });

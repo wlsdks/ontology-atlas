@@ -79,10 +79,12 @@ for (const screen of SCREENS) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await screen.open(page, true);
     await expect(him(page)).toBeVisible({ timeout: 30_000 });
+    const isOrganization = screen.dock === 'organization-agent-dock';
     const before = await page.locator('main').first().evaluate((main) => main.getBoundingClientRect().width);
     await him(page).click();
     const panel = page.getByTestId('vault-agent-panel');
     await expect(panel.getByTestId('agent-choose-connection')).toBeVisible();
+    if (isOrganization) await expect(panel, 'an organization without concepts is not an empty folder').not.toContainText('This folder is still empty');
     await waitForAnimationsDone(page.locator('body'));
     await expect(figures(page), 'one figure').toHaveCount(1);
     expect(await page.locator('main').first().evaluate((main) => main.getBoundingClientRect().width), 'the page makes room').toBeLessThan(before - 300);
@@ -91,6 +93,14 @@ for (const screen of SCREENS) {
     await expect(him(page)).toBeVisible();
   });
 }
+
+test('an organization without an agent is not told to make its first map', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem('atlas.talk.open', 'on'));
+  await SCREENS[3].open(page, true);
+  await expect(page.getByTestId('talk-first-words')).toBeVisible();
+  await expect(page.getByTestId('talk-first-words')).not.toContainText('first map');
+});
 
 test('behind another tab of Review the Unverified dock is not what he stands for', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

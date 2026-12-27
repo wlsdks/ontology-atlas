@@ -1,7 +1,7 @@
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Moru, MoruFlightLayer, MoruSeated, moruShownPreference, moruSizeOf, moruSizePreference, panelMoveMs, placeInCorner, planFlight, runFlight, seatedSize, useMoruSpot, useWindowSize, MORU_BODY, type MoruCorner, type MoruSize, type MoruTalk, type RunningFlight } from '@/features/moru';
+import { Moru, MoruFlightLayer, MoruSeated, moruShownPreference, moruSizeOf, moruSizePreference, panelMoveMs, placeInCorner, planFlight, runFlight, seatedSize, useMoruSpot, useWindowSize, MORU_BODY, type CornerSpot, type MoruCorner, type MoruSize, type MoruTalk, type RunningFlight } from '@/features/moru';
 import { PANEL_MOVE_MS } from '@/shared/config/agent/agent-panel';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -12,7 +12,7 @@ import type { MoruInHand } from './use-panel-move';
 
 /** The middle of the head under the panel's top; he keeps his x on every screen. */
 const HEAD_MIDDLE = 47;
-const seatOf = (size: MoruSize, panelTop: number): MoruCorner => ({ right: 24, line: panelTop + HEAD_MIDDLE + MORU_BODY[size].height / 2 });
+const seatOf = (size: MoruSize, panelTop: number): CornerSpot => ({ right: 24, line: panelTop + HEAD_MIDDLE + MORU_BODY[size].height / 2 });
 
 interface MoruBesideThePanelProps {
   moruRef: RefObject<MoruInHand | null>;

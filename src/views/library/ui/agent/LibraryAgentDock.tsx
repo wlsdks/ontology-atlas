@@ -5,6 +5,7 @@ import { FilePlus2 } from "lucide-react";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { cn } from "@/shared/lib/cn";
+import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
 import { focusWhenDrawn } from "@/shared/lib/focus-intent/focus-when-drawn";
@@ -161,6 +162,7 @@ export function LibraryAgentDock({
   const moverRef = useRef<HTMLDivElement | null>(null);
   const settled = useDockSettled(open, moverRef);
   const host = usePageDock()?.host ?? null;
+  const standsIn = useLatestRef(host !== null);
 
   /*
    * Focus moves into the dock on open and back to the opener (or the reader) on close. Keyed on a
@@ -211,9 +213,12 @@ export function LibraryAgentDock({
       candidate instanceof HTMLElement && candidate.isConnected && candidate.getClientRects().length > 0;
     const again = testId ? document.querySelector(`[data-testid="${CSS.escape(testId)}"]`) : null;
     const door = document.querySelector(LIBRARY_CONVERSATION_DOOR);
-    const target = visible(node) ? node : visible(again) ? again : visible(door) ? door : document.querySelector<HTMLElement>('[data-testid="library-reader"]');
+    const found = visible(node) ? node : visible(again) ? again : visible(door) ? door : null;
+    // Moru takes the focus himself once he stands there again.
+    if (!found && standsIn.current) return;
+    const target = found ?? document.querySelector<HTMLElement>('[data-testid="library-reader"]');
     target?.focus({ preventScroll: true });
-  }, [open]);
+  }, [open, standsIn]);
 
   /*
    * Focus that entered the dock does not fall out: the composer can be disabled a moment after taking

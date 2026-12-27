@@ -12,7 +12,7 @@ const PAGES = ['forYou', 'changes', 'git', 'architecture', 'automations', 'proje
 const PAGE_PATHS = [...PAGES.map((page) => screenPathOf(DESTINATION_ADDRESS[page])), screenPathOf({ to: '/$locale/docs/' })];
 
 /** On the line under the title bar, his right edge where the map has it. */
-export const ON_THE_BAR: MoruCorner = { right: 24, line: 44, tallest: 64 };
+export const ON_THE_BAR: MoruCorner = { right: 24, line: 44, tallest: 64, place: 'page' };
 
 const MAP_PATHS = [screenPathOf(DESTINATION_ADDRESS.map), '/'];
 

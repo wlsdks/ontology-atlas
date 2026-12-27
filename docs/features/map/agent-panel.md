@@ -42,8 +42,9 @@ restarts; leaving for another screen, or the code reader taking the room, writes
   presses one of the questions, which goes into the box unsent, or when a request or a named tool needs it.
 - Where the agent runs in a terminal of Atlas, a talk the folder already has stands there from the start, with
   no first words before it, also while a press on Moru slides the panel in: it stays empty until Atlas knows
-  whether there is a talk. The next message opens its terminal. Where another agent that no panel shows runs in
+  whether there is a talk, and then until its rows are there, without saying that it connects. The next message opens its terminal. Where another agent that no panel shows runs in
   the folder, the panel waits for the person, since going on ends that one.
+- A press anywhere in the message card that is not a button puts the cursor in its field.
 - Its first words say what Moru does here, with at most three questions, each about a count the map shows; a
   count of nothing leaves its question out, and with a concept chosen the questions are about that concept.
 - Before anything starts, a line at the box's foot says that a press on the box starts the one named in the head.
@@ -66,8 +67,9 @@ restarts; leaving for another screen, or the code reader taking the room, writes
 #### Moru stands for the hidden panel (2026-12-26, desktop app only)
 
 Hiding the panel turns it into Moru, who stands in one corner of the map, under the notifications and in line
-with their right end, until the person drags him elsewhere; that place and his chosen size hold across screens
-and restarts. Where a control of the screen or the window lies on that place he stands in the corner instead,
+with their right end, until the person drags him elsewhere; that place and his chosen size hold across
+restarts. A place on the map counts there, and one on a page on every page, for a page's buttons come to stand
+after he does. Where a control of the screen or the window lies on that place he stands in the corner instead,
 and the next screen asks again from where he was put. A drop within 48 of the corner is the corner, and keeps no
 place. What stands at the map's right, a concept's panel among them, starts under him, and the notifications
 over him stay. In the open panel he stands at the right in its head, at 64 or his smaller size: from
