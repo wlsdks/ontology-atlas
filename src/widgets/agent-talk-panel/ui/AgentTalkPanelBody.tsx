@@ -1188,6 +1188,7 @@ export function AgentTalkPanelBody({
             work={macHand.work}
             isListAddedTo={macHand.isListAddedTo}
             isStopping={macHand.isStopping}
+            isTurnStopped={macHand.isTurnStopped}
             onStop={() => {
               stopTurn();
               requestComposerFocus();

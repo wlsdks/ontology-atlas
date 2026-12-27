@@ -27,7 +27,7 @@ const APP = { id: 'com.example.lists', name: 'Lists' };
 const AT = '2026-12-27T00:00:00.000Z';
 const asks = (conversation: string): HandAsk => ({ id: 'ask-1', conversation, app: APP, agent: 'Claude Code', unknownSignerPlace: null, runsCode: false, askedAt: AT, alsoRead: null });
 const works = (conversation: string, waits: HandAtWork['waits'] = 'nothing'): HandAtWork => ({
-  conversation, app: APP, beganAt: AT, lastActAt: AT, waits, isTurnOpen: true, steps: [{ n: 1, act: 'press', part: 'Add', text: null, became: 'changed', what: null }],
+  conversation, app: APP, beganAt: AT, lastActAt: AT, waits, isStopped: false, isTurnOpen: true, steps: [{ n: 1, act: 'press', part: 'Add', text: null, became: 'changed', what: null }],
 });
 const tells = (change: Partial<HandState>) => act(async () => { hand.state = { ...(hand.state as HandState), ...change }; hand.tell?.(); });
 
@@ -56,6 +56,21 @@ it('stops the hand first and then the turn', async () => {
   expect(talk.did.stopped).toEqual([]);
   await act(async () => hand.stopped());
   await waitFor(() => expect(talk.did.stopped).toHaveLength(1));
+  await stands('ready');
+});
+
+it('lets a stopped hand go on, but not where the Stop ends the turn', async () => {
+  const { conversation } = await withHand();
+  const stopped = { atWork: [{ ...works(conversation), isStopped: true }] };
+  await tells(stopped);
+  expect(await screen.findByTestId('mac-hand-go-on')).toBeInTheDocument();
+  await tells({ atWork: [works(conversation)] });
+  expect(screen.queryByTestId('mac-hand-go-on')).toBeNull();
+  fireEvent.click(screen.getByTestId('mac-hand-stop'));
+  await tells(stopped);
+  expect(screen.getByTestId('mac-hand-strip')).toHaveAttribute('data-stopped');
+  expect(screen.queryByTestId('mac-hand-go-on')).toBeNull();
+  await act(async () => hand.stopped());
   await stands('ready');
 });
 

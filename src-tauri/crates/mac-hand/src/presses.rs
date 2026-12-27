@@ -59,8 +59,15 @@ impl Desk {
             if by == Asker::Agent && !self.board().switch.is_on() {
                 return Err(NoAnswer::TurnedOff);
             }
+            let living = self.hand().living();
             let life = self.hand().wake().ok_or(NoAnswer::Gone)?;
-            let Some(asked) = self.sends_for(by, life, what.clone())? else {
+            let asked = self.sends_for(by, life, what.clone()).inspect_err(|_| {
+                // Turned off while this call started it, when there was none yet to let go.
+                if living != Some(life) {
+                    self.hand().end(life);
+                }
+            })?;
+            let Some(asked) = asked else {
                 continue;
             };
             match answered(self.hand(), life, &asked, self.hand().answers_within()) {
@@ -149,6 +156,9 @@ impl Desk {
             let mut board = self.board();
             let work = board.works.of_turn(call.turn, id).ok_or(Code::CannotTell)?;
             work.sent = None;
+            if matches!(told, Some(ToldOf::Refused { .. })) {
+                work.last_act_ms = work.acted_before_ms;
+            }
             let run = work.run.as_mut().ok_or(Code::CannotTell)?;
             let step = match told {
                 Some(ToldOf::Refused { .. }) => run.was_not_sent().map(Err),
@@ -163,6 +173,9 @@ impl Desk {
             };
             let run = run.id;
             board.tell_work(call.turn.of, id);
+            if matches!(step, Some(Err(_))) {
+                board.was_kept_back(call.turn.of, id);
+            }
             self.lets_the_helper_go(&board);
             (run, step)
         };

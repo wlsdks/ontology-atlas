@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use act_door::{Door, Turns};
 use confined_files::fault_points::{Fault, FaultRun};
 use hand_rules::seen::Outcome;
-use hand_rules::wire::{AskOf, ToldOf};
+use hand_rules::wire::{AskOf, ToldOf, Why};
 use serde_json::{Value, json};
 use turn_door::{AnswersTurn as _, AskedBy, Turn};
 
@@ -150,6 +150,84 @@ fn a_full_disk_holds_no_off_back_and_lets_nothing_be_turned_on() {
     assert_eq!(switch(&desk)["isOn"], false);
 }
 
+/// What it leaves is there as long as the trouble.
+type Trouble = dyn Fn(&Path) -> Option<Door>;
+
+#[test]
+fn no_trouble_with_the_act_log_holds_off_back_and_each_lets_nothing_be_turned_on() {
+    let cannot_be_made = |log: &Path| {
+        fs::write(log, "a file where the folder would be").expect("a file");
+        None
+    };
+    let is_held = |log: &Path| {
+        let other = Door::with_log_in(log.to_path_buf(), Turns::shared_with_nobody());
+        other.unended().expect("it takes the log");
+        Some(other)
+    };
+    let troubles: [(&str, &Trouble); 2] = [
+        ("cannot-record", &cannot_be_made),
+        ("another-atlas", &is_held),
+    ];
+    for (code, trouble) in troubles {
+        let data = tempfile::tempdir().expect("a folder");
+        let log = data.path().join("app");
+        let desk = desk_of(PlantedHand::that(as_asked), 1);
+        let turn = desk.turn(1);
+        let door = Door::with_log_in(log.clone(), Turns::shared_with_nobody());
+        let acts = acts(&desk.desk, door);
+        let pressed = |name: &str| acts.pressed(&acts.offer(name, &json!({}))?);
+        let _trouble = trouble(&log);
+        assert_eq!(
+            pressed("hand_turn_off").expect("it is turned off"),
+            json!([{ "kind": "done", "did": null, "isUnrecorded": true }])
+        );
+        assert_eq!(switch(&desk)["isOn"], false, "{code}");
+        assert!(desk.looks(&turn, "Mail").starts_with("turned_off\n"));
+        let on = pressed("hand_turn_on");
+        assert!(format!("{on:?}").contains(code), "{on:?}");
+        assert_eq!(switch(&desk)["isOn"], false, "{code}");
+    }
+}
+
+#[test]
+fn off_is_kept_where_its_place_cannot_be_read_or_is_not_said_to_be() {
+    let desk = desk_of(PlantedHand::that(as_asked), 1);
+    let unreadable = FaultRun::unreadable(&desk.records());
+    turn_off(&desk);
+    drop(unreadable);
+    assert_eq!(
+        switch(&desk)["isKept"],
+        json!(file_in(&desk.records()).exists())
+    );
+}
+
+/// The refusal comes first, then the disk.
+#[test]
+fn off_is_not_said_to_be_kept_before_the_disk_has_answered() {
+    let desk = desk_of(PlantedHand::that(as_asked), 1);
+    let turn = desk.turn(1);
+    let (hangs, hanging) = sync_channel(1);
+    let (answers, answer) = sync_channel::<()>(0);
+    let hangs = move || {
+        let _ = hangs.send(());
+        let _ = answer.recv();
+    };
+    let _slow = FaultRun::under(&desk.records(), 0, Fault::Meanwhile(Box::new(hangs)));
+    thread::scope(|scope| {
+        let answers = answers;
+        let off = scope.spawn(|| turn_off(&desk));
+        hanging.recv_timeout(LONG).expect("the disk is asked");
+        assert_eq!(
+            switch(&desk),
+            json!({ "isOn": false, "isKept": null, "stopped": null })
+        );
+        assert!(desk.looks(&turn, "Mail").starts_with("turned_off\n"));
+        answers.send(()).expect("the disk waits");
+        off.join().expect("it ends");
+    });
+    assert_eq!(switch(&desk)["isKept"], true);
+}
+
 #[test]
 fn on_is_not_claimed_until_it_is_kept() {
     let desk = desk_of(PlantedHand::that(as_asked), 1);
@@ -259,6 +337,141 @@ fn a_look_checked_before_off_does_not_go_out_after_it() {
     assert!(!desk.hand.lines().iter().any(is_a_look));
 }
 
+/// The helper is just starting as the person turns it off, so there is none to let go yet.
+#[test]
+fn a_helper_that_was_starting_is_let_go_too() {
+    let desk = desk_of(PlantedHand::that(as_asked), 1);
+    let desk_of_the_hand = desk.desk.clone();
+    let turns_off = move || desk_of_the_hand.turns_off();
+    assert!(desk.hand.starting.set(Box::new(turns_off)).is_ok());
+    let said = desk.looks(&desk.turn(1), "Mail");
+    assert!(said.starts_with("turned_off\n"), "{said}");
+    assert_eq!(desk.desk.hand().living(), None);
+}
+
+/// Nothing can turn it off between the last check and the word to macOS, and an app that was asked for
+/// before is waited for without holding that back.
+#[test]
+fn macos_is_asked_to_open_an_app_under_the_lock_that_turns_it_off() {
+    let hand = PlantedHand::that(|what| match what {
+        AskOf::Look { .. } => Does::Tells(ToldOf::Refused {
+            why: Why::NotRunning,
+        }),
+        _ => as_asked(what),
+    });
+    let desk = desk_of(hand, 1);
+    let turn = desk.turn(1);
+    let its = desk.desk.clone();
+    let asked = move || assert!(its.is_board_held(), "it could be turned off in between");
+    assert!(desk.mac.asked_to_open.set(Box::new(asked)).is_ok());
+    let its = desk.desk.clone();
+    let opens = move || {
+        its.turns_off();
+        true
+    };
+    assert!(desk.mac.opens.set(Box::new(opens)).is_ok());
+    let said = desk.looks(&turn, "Mail");
+    assert!(said.starts_with("turned_off\n"), "{said}");
+    assert_eq!(switch(&desk)["stopped"]["app"]["name"], "Mail");
+}
+
+/// Mail's act is with the helper, that of Notes waits behind it.
+fn with_two_acts_out(then: impl FnOnce(&PlantedDesk)) {
+    let hand = PlantedHand::that(|what| match what {
+        AskOf::Act { .. } | AskOf::Stop {} => Does::Waits,
+        _ => as_asked(what),
+    });
+    let desk = desk_of(hand, 2);
+    let (mail, notes) = (desk.turn(1), desk.turn(2));
+    desk.looks(&mail, "Mail");
+    desk.looks(&notes, "Notes");
+    thread::scope(|scope| {
+        let ends = Ends(&desk);
+        scope.spawn(|| desk.presses(&mail, "Mail", "Send"));
+        waits_until(|| desk.hand.waits().is_some());
+        let first = desk.hand.waits();
+        thread::sleep(Duration::from_millis(20));
+        scope.spawn(|| desk.presses(&notes, "Notes", "Save"));
+        waits_until(|| desk.hand.waits() > first);
+        then(&desk);
+        drop(ends);
+    });
+}
+
+/// Lets whoever waits for the helper go, a failure included.
+struct Ends<'a>(&'a PlantedDesk);
+
+impl Drop for Ends<'_> {
+    fn drop(&mut self) {
+        self.0.hand.dies();
+    }
+}
+
+fn stopped_app(desk: &PlantedDesk) -> Value {
+    switch(desk)["stopped"]["app"]["name"].take()
+}
+
+#[test]
+fn of_two_acts_off_names_the_one_that_went_out_and_not_the_one_behind_it() {
+    with_two_acts_out(|desk| {
+        let (first, second) = desk.hand.two_waiting();
+        thread::scope(|scope| {
+            let off = scope.spawn(|| turn_off(desk));
+            waits_until(|| desk.hand.waits() > Some(second));
+            assert_eq!(stopped_app(desk), "Mail");
+            desk.hand.tells(ToldOf::Stopped { sent: Some(first) });
+            off.join().expect("it ends");
+        });
+        assert_eq!(stopped_app(desk), "Mail");
+        desk.hand.tells(ToldOf::Refused { why: Why::Stopped });
+        let steps = |n: usize| desk.present()["atWork"][n]["steps"].take();
+        waits_until(|| steps(1) == json!([]));
+        assert_eq!(stopped_app(desk), "Mail");
+    });
+}
+
+#[test]
+fn where_the_helper_says_that_another_act_went_out_off_names_that_one() {
+    with_two_acts_out(|desk| {
+        let (_, second) = desk.hand.two_waiting();
+        thread::scope(|scope| {
+            let off = scope.spawn(|| turn_off(desk));
+            waits_until(|| desk.hand.waits() > Some(second));
+            desk.hand.tells(ToldOf::Stopped { sent: Some(second) });
+            off.join().expect("it ends");
+        });
+        assert_eq!(stopped_app(desk), "Notes");
+    });
+}
+
+/// The helper kept back all it was asked for, so what was done before is what the person finds.
+#[test]
+fn an_act_that_was_kept_back_is_not_named() {
+    let desk = desk_of(
+        PlantedHand::that(|what| match what {
+            AskOf::Act { act, .. } if format!("{act:?}").contains("Save") => Does::Waits,
+            _ => as_asked(what),
+        }),
+        2,
+    );
+    let (mail, notes) = (desk.turn(1), desk.turn(2));
+    desk.looks(&notes, "Notes");
+    desk.presses(&notes, "Notes", "Send");
+    thread::sleep(Duration::from_millis(5));
+    desk.looks(&mail, "Mail");
+    desk.presses(&mail, "Mail", "Send");
+    thread::scope(|scope| {
+        let ends = Ends(&desk);
+        let save = scope.spawn(|| desk.presses(&notes, "Notes", "Save"));
+        waits_until(|| desk.hand.waits().is_some());
+        turn_off(&desk);
+        desk.hand.tells(ToldOf::Refused { why: Why::Stopped });
+        assert!(save.join().expect("it answers").starts_with("turned_off\n"));
+        drop(ends);
+    });
+    assert_eq!(stopped_app(&desk), "Mail");
+}
+
 #[test]
 fn off_stops_what_runs_and_the_state_names_the_act_that_was_out() {
     let desk = desk_of(holds_its_act(), 1);
@@ -345,6 +558,16 @@ fn turned_on_again_what_was_stopped_waits_for_the_person_and_a_new_request_works
     assert_eq!(turn_on(&desk), Ok(json!(null)));
     assert_eq!(switch(&desk)["stopped"], json!(null));
     assert!(desk.looks(&turn, "Mail").starts_with("stopped_by_person\n"));
+    // The page says so too, until the person lets it go on.
+    let is_stopped = || desk.present()["atWork"][0]["isStopped"].take();
+    assert_eq!(is_stopped(), true);
+    let goes_on = json!({ "conversation": turn.of.id, "whileInFront": false });
+    assert_eq!(
+        desk.does("hand_go_on", &goes_on),
+        Ok(json!({ "send": true }))
+    );
+    assert_eq!(is_stopped(), false);
+    assert!(desk.looks(&turn, "Mail").starts_with("looked\n"));
     let next: Turn = desk.turn(1);
     assert!(desk.looks(&next, "Mail").starts_with("looked\n"));
 }
@@ -371,6 +594,32 @@ fn off_pressed_while_it_is_being_turned_on_stands() {
         answers.send(()).expect("the disk waits");
         let refused = on.join().expect("it ends").expect_err("it stays off");
         assert!(refused.contains("hand-turned-off-again"), "{refused}");
+        off.join().expect("it ends");
+    });
+    assert_eq!(switch(&desk)["isOn"], false);
+    assert!(!again_in(&desk.records()));
+}
+
+/// On waits for its turn at the disk, and Off is pressed after it.
+#[test]
+fn on_does_not_overrule_an_off_that_was_pressed_after_it() {
+    let desk = desk_of(PlantedHand::that(as_asked), 1);
+    turn_off(&desk);
+    let turned = desk.desk.board().switch.turned();
+    turn_off(&desk);
+    assert_eq!(desk.desk.turns_on(turned), Err(StillOff::TurnedOffAgain));
+    assert_eq!(switch(&desk)["isOn"], false);
+    assert!(!again_in(&desk.records()));
+    thread::scope(|scope| {
+        let held = desk.desk.switching();
+        let on = scope.spawn(|| turn_on(&desk));
+        // The door has cleared it by then; were it slower, it would be refused as well.
+        thread::sleep(Duration::from_millis(300));
+        let before = desk.desk.board().switch.turned();
+        let off = scope.spawn(|| turn_off(&desk));
+        waits_until(|| desk.desk.board().switch.turned() > before);
+        drop(held);
+        on.join().expect("it ends").expect_err("it stays off");
         off.join().expect("it ends");
     });
     assert_eq!(switch(&desk)["isOn"], false);

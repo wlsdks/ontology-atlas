@@ -136,6 +136,7 @@ export function useMacHandTalk({ canHave, hand, sessionId, events, busy, status,
   };
 
   const [isStopping, setIsStopping] = useState(false);
+  const [stoppedTurn, setStoppedTurn] = useState<string | null>(null);
   const stoppingRef = useRef(false);
   const conversation = work?.conversation ?? null;
   /** The hand first, so no further act starts while the agent is still being told; then the turn, whatever the hand said. */
@@ -144,12 +145,13 @@ export function useMacHandTalk({ canHave, hand, sessionId, events, busy, status,
     if (stoppingRef.current) return;
     stoppingRef.current = true;
     setIsStopping(true);
+    setStoppedTurn(lastUserEventId);
     void Promise.race([stopHand(conversation), sleep(HAND_STOPS_WITHIN_MS)]).finally(() => {
       stoppingRef.current = false;
       setIsStopping(false);
       stopTurn();
     });
-  }, [conversation]);
+  }, [conversation, lastUserEventId]);
 
   return {
     has,
@@ -169,6 +171,7 @@ export function useMacHandTalk({ canHave, hand, sessionId, events, busy, status,
     onAnswered,
     onGoOn,
     isStopping,
+    isTurnStopped: stoppedTurn !== null && stoppedTurn === lastUserEventId,
     stopFirst,
   };
 }

@@ -37,12 +37,17 @@ impl Desk {
         let mut held = self.board();
         let board = &mut *held;
         let (of, talk) = board.talk_named(&target.conversation)?;
+        // An agent that was stopped was told to do nothing until it is written to.
+        let was_stopped = talk.stopped_in().is_some();
         talk.go_on();
-        let send = !talk.has_open_turn();
-        let mut apps = Vec::new();
+        let send = was_stopped || !talk.has_open_turn();
+        let (mut apps, mut stopped) = (Vec::new(), Vec::new());
         for work in board.works.all_mut().filter(|work| work.of == of) {
             if let Some(run) = &mut work.run {
                 run.goes_on();
+            }
+            if work.is_turn_open && std::mem::take(&mut work.is_stopped) {
+                stopped.push(work.app.copy.id.clone());
             }
             apps.push(work.app.copy.id.clone());
         }
@@ -54,6 +59,9 @@ impl Desk {
         }
         // A question still waits for its own answer.
         board.waits_no_more(of, |work| work.waits != HandWaits::Person);
+        for app in &stopped {
+            board.tell_work(of, app);
+        }
         self.has_changed();
         Some(GoesOn { send })
     }

@@ -8,11 +8,12 @@ use std::time::Duration;
 
 use confined_files::fault_points::{Operation, perform, perform_read};
 use confined_files::{FolderFlush, write_file_durably};
+use hand_rules::names::BundleId;
 use hand_rules::wire::{AskOf, ToldOf};
 use turn_door::ConversationKey;
 
 use crate::Desk;
-use crate::at_work::{Work, place};
+use crate::at_work::Work;
 use crate::atlas_hand::{Asked, Life, NoAnswer, answered};
 use crate::board::Board;
 use crate::operations::HandStateItem;
@@ -56,8 +57,26 @@ pub(crate) enum StillOff {
 /// An act that is written down, and of which nobody has told yet what became.
 pub(crate) struct OnItsWay {
     /// The number the helper was asked with; none for the opening of an app.
-    pub(crate) asked: Option<u64>,
+    asked: Option<u64>,
+    work: StoppedWork,
     pub(crate) part: String,
+}
+
+/// The helper does one act after the other, so of several the one it was asked for first is out. An app is
+/// opened beside them.
+fn in_turn(asked: Option<u64>) -> u64 {
+    asked.unwrap_or(u64::MAX)
+}
+
+/// The act that went out, as the helper says of a stop. Without its word each one may have, and so may what
+/// Atlas does itself.
+pub(crate) fn went_out(on_its_way: Vec<OnItsWay>, word: Option<&ToldOf>) -> Option<OnItsWay> {
+    let may_have_gone = |act: &OnItsWay| match (word, act.asked) {
+        (Some(ToldOf::Stopped { sent }), Some(asked)) => *sent == Some(asked),
+        _ => true,
+    };
+    let gone = on_its_way.into_iter().filter(may_have_gone);
+    gone.min_by_key(|act| in_turn(act.asked))
 }
 
 impl Switch {
@@ -67,7 +86,7 @@ impl Switch {
         Self {
             told: HandSwitch {
                 is_on,
-                is_kept: true,
+                is_kept: Some(true),
                 stopped: None,
             },
             turned: 0,
@@ -95,13 +114,15 @@ fn counts_as_off(folder: &Path) -> bool {
 
 fn keeps_off(folder: Option<&Path>) -> io::Result<()> {
     let folder = folder.ok_or(io::ErrorKind::NotFound)?;
-    if counts_as_off(folder) {
+    // As it stands, also one of a newer Atlas. Where that cannot be told, it is written.
+    let file = file_in(folder);
+    if perform_read(&file, || std::fs::symlink_metadata(&file)).is_ok() {
         return Ok(());
     }
     perform(Operation::MakeFolder, folder, || {
         std::fs::create_dir_all(folder)
     })?;
-    match write_file_durably(&file_in(folder), b"off\n")? {
+    match write_file_durably(&file, b"off\n")? {
         FolderFlush::Done | FolderFlush::NotOffered => Ok(()),
         FolderFlush::Failed(error) => Err(error),
     }
@@ -126,31 +147,55 @@ impl Board {
     /// way before.
     pub(crate) fn halts(&mut self, which: &[ConversationKey]) -> Vec<OnItsWay> {
         self.close_asks(|ask| which.contains(&ask.of));
+        let (mut on_its_way, mut stopped) = (Vec::new(), Vec::new());
         let works = self.works.all_mut();
-        let on_its_way = works
-            .filter(|work| which.contains(&work.of))
-            .filter_map(|work| {
-                let part = work.run.as_mut().and_then(Run::is_stopped)?;
-                let asked = work.sent.map(|(_, id)| id);
-                Some(OnItsWay { asked, part })
-            })
-            .collect();
+        for work in works.filter(|work| which.contains(&work.of)) {
+            if work.is_turn_open {
+                work.is_stopped = true;
+                stopped.push((work.of, work.app.copy.id.clone()));
+            }
+            if let Some(part) = work.run.as_mut().and_then(Run::is_stopped) {
+                on_its_way.push(OnItsWay {
+                    asked: work.sent.map(|(_, id)| id),
+                    work: StoppedWork::from(&*work),
+                    part,
+                });
+            }
+        }
         for of in which {
             self.waits_no_more(*of, |_| true);
+        }
+        for (of, app) in &stopped {
+            self.tell_work(*of, app);
         }
         on_its_way
     }
 
-    /// The conversation that acted last and still has its app.
+    /// The act that is out, else the conversation that has done one last and still has its app.
     fn acted_last(&self) -> Option<StoppedWork> {
+        let is_out = |work: &&Work| work.run.as_ref().is_some_and(Run::is_out);
         let has_acted = |work: &&Work| work.run.as_ref().is_some_and(|run| !run.steps.is_empty());
+        let out = self.works.all().filter(is_out);
+        let out = out.min_by_key(|work| in_turn(work.sent.map(|(_, id)| id)));
         let acted = self.works.all().filter(has_acted);
-        let last = acted.max_by_key(|work| work.last_act_ms)?;
-        let (conversation, _) = place(last);
-        Some(StoppedWork {
-            conversation,
-            app: last.name(),
-        })
+        out.or_else(|| acted.max_by_key(|work| work.last_act_ms))
+            .map(StoppedWork::from)
+    }
+
+    fn names_as_stopped(&mut self, stopped: Option<StoppedWork>) {
+        if self.switch.told.stopped != stopped {
+            self.switch.told.stopped = stopped;
+            self.tell_switch();
+        }
+    }
+
+    /// The helper kept back the act of this work, so it is not what the person finds done.
+    pub(crate) fn was_kept_back(&mut self, of: ConversationKey, app: &BundleId) {
+        let kept_back = self.works.of(of, app).map(StoppedWork::from);
+        if !self.switch.is_on() && kept_back.is_some() && self.switch.told.stopped == kept_back {
+            let stopped = self.acted_last();
+            self.names_as_stopped(stopped);
+        }
     }
 }
 
@@ -180,12 +225,12 @@ impl Desk {
 
     /// It holds from the first line on, whatever the helper and the disk do then.
     pub(crate) fn turns_off(&self) {
-        let turned = {
+        let (turned, on_its_way) = {
             let mut board = self.board();
             if board.switch.is_on() {
                 board.switch.told = HandSwitch {
                     is_on: false,
-                    is_kept: true,
+                    is_kept: None,
                     stopped: board.acted_last(),
                 };
             }
@@ -196,13 +241,21 @@ impl Desk {
                 board.talk(*of).stop(app.clone());
             }
             let which: Vec<_> = works.into_iter().map(|(of, _)| of).collect();
-            board.halts(&which);
+            let on_its_way = board.halts(&which);
             board.tell_switch();
             self.has_changed();
-            board.switch.turned
+            (board.switch.turned, on_its_way)
         };
-        self.stops_the_helper();
-        self.lets_the_helper_go(&self.board());
+        let gone = went_out(on_its_way, self.stops_the_helper().as_ref());
+        {
+            let mut board = self.board();
+            if board.switch.turned == turned
+                && let Some(act) = gone
+            {
+                board.names_as_stopped(Some(act.work));
+            }
+            self.lets_the_helper_go(&board);
+        }
         let _one = self.switching();
         // A press that came after this one has kept its own.
         if self.board().switch.turned == turned {
@@ -211,16 +264,21 @@ impl Desk {
             if let Err(error) = &kept {
                 log::warn!("that the hand is off is not kept: {error}");
             }
-            if board.switch.told.is_kept != kept.is_ok() {
-                board.switch.told.is_kept = kept.is_ok();
+            let is_kept = Some(kept.is_ok());
+            if board.switch.told.is_kept != is_kept {
+                board.switch.told.is_kept = is_kept;
                 board.tell_switch();
             }
         }
     }
 
-    pub(crate) fn turns_on(&self) -> Result<(), StillOff> {
+    /// `turned` is how often it was turned as the person pressed: one who has turned it off since is not
+    /// overruled, and what keeps that is left where it is.
+    pub(crate) fn turns_on(&self, turned: u64) -> Result<(), StillOff> {
         let _one = self.switching();
-        let turned = self.board().switch.turned;
+        if self.board().switch.turned != turned {
+            return Err(StillOff::TurnedOffAgain);
+        }
         keeps_on(self.parts().records.as_deref()).map_err(|error| {
             log::warn!("that the hand is on is not kept: {error}");
             StillOff::NotKept
@@ -232,7 +290,7 @@ impl Desk {
         board.switch.turned += 1;
         board.switch.told = HandSwitch {
             is_on: true,
-            is_kept: true,
+            is_kept: Some(true),
             stopped: None,
         };
         board.tell_switch();

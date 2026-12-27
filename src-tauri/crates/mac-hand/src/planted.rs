@@ -24,8 +24,8 @@ use crate::desk::Parts;
 use crate::guide::Looks;
 use crate::picks::{NotRead, Picks};
 use crate::picks_item::{NotWritten, PicksItem};
-use crate::system_calls::Computer;
 use crate::system_calls::installed_apps::{InstalledApp, Signature};
+use crate::system_calls::{Computer, Opening};
 
 mod to_crash;
 #[cfg(test)]
@@ -91,6 +91,9 @@ pub(crate) struct PlantedMac {
     /// What happens as an app is opened; it did not start when this says `false`.
     #[cfg(test)]
     pub(crate) opens: Arc<std::sync::OnceLock<Opens>>,
+    /// What happens as macOS is asked to open one.
+    #[cfg(test)]
+    pub(crate) asked_to_open: Arc<std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>>,
     pub(crate) pages_opened: Arc<AtomicU32>,
     pub(crate) opens_no_page: Arc<AtomicBool>,
 }
@@ -120,13 +123,18 @@ impl Computer for PlantedMac {
         other.unwrap_or_else(|| Some(signed(app)))
     }
 
-    fn open_behind(&self, app: &Path) -> bool {
+    fn opens_behind(&self, app: &Path) -> Opening {
         locked(&self.opened).push(app.to_path_buf());
         #[cfg(test)]
-        if let Some(opens) = self.opens.get() {
-            return opens();
+        if let Some(asked) = self.asked_to_open.get() {
+            asked();
         }
-        true
+        #[cfg(test)]
+        if self.opens.get().is_some() {
+            let opens = Arc::clone(&self.opens);
+            return Opening::that(move || opens.get().is_some_and(|opens| opens()));
+        }
+        Opening::that(|| true)
     }
 
     fn open_permission_page(&self) -> bool {
@@ -214,6 +222,9 @@ pub(crate) struct PlantedHand {
     script: Arc<Script>,
     state: Arc<Mutex<Planted>>,
     pub(crate) within: Duration,
+    /// What happens while one starts.
+    #[cfg(test)]
+    pub(crate) starting: Arc<std::sync::OnceLock<Box<dyn Fn() + Send + Sync>>>,
 }
 
 #[derive(Default)]
@@ -232,6 +243,8 @@ impl PlantedHand {
             script: Arc::new(script),
             state: Arc::default(),
             within: Duration::from_secs(20),
+            #[cfg(test)]
+            starting: Arc::default(),
         }
     }
 
@@ -250,6 +263,12 @@ impl PlantedHand {
 
 impl Hand for PlantedHand {
     fn wake(&self) -> Option<Life> {
+        #[cfg(test)]
+        if self.living().is_none()
+            && let Some(starting) = self.starting.get()
+        {
+            starting();
+        }
         let mut state = locked(&self.state);
         if !state.is_alive {
             state.lives += 1;

@@ -309,10 +309,10 @@ The twenty-seventh:
 | Wait | while the person uses that app |
 | Off | the person's switch on the Mac apps tab: every call of every agent is refused before the helper hears of it, what runs is stopped, open questions close and the helper ends; only a press in Atlas turns it on |
 | Keep | in the app's folder: `hand/record.jsonl`, what was pressed and what was seen after it, 30 days and 1 MiB at most; `hand/turned-off`, there while the switch is off, and whatever stands there counts as off |
-| Limit | another program of the person can change both, so the record proves nothing against one, and one that removes `turned-off` has the switch on once Atlas starts again |
+| Limit | another program of the person can change both, so the record proves nothing against one, and one that removes `turned-off` has the switch on once Atlas starts again. That program can be the shell of the very agent that was refused, so "only a press in Atlas turns it on" holds until Atlas starts again |
 | Never | an app of `hand-rules`' shut list (terminals, code editors, passwords, System Settings, AI apps, Finder, browsers, Atlas), picked or not; a password field; the person's own pointer, keyboard or front window (a part without an action gets a click sent to that app's window alone, where the app says the part lies); an act twice; an act that cannot be written down |
 | Gate | `presses_tests.rs`, `calls_tests.rs` and `switch_tests.rs` in `mac-hand` |
-| Record | `965e1e0e`; on a full disk, Stop: `ba7997e3`, Off: `be40f8a7` |
+| Record | `965e1e0e`; Stop and Off without the act log: `be40f8a7` |
 
 ## Mac apps: the helper Atlas Hand
 

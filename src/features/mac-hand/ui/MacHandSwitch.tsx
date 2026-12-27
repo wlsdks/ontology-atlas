@@ -41,7 +41,7 @@ export function MacHandSwitch({ state }: { state: HandState }) {
             />
           }
         />
-        {isOn || isKept ? null : (
+        {isOn || isKept !== false ? null : (
           <SettingsRow
             testId="mac-hand-switch-not-kept"
             label={t('notKept')}

@@ -53,7 +53,7 @@ impl Performs<HandTurnOff> for Desk {
     type Target = EveryApp;
     type Seen = IsThere;
 
-    const ONLY_TAKES_AWAY: Option<EffectOf<HandTurnOff, Self, LineFollows>> = Some(|desk, _| {
+    const NEEDS_NO_LOG: Option<EffectOf<HandTurnOff, Self, LineFollows>> = Some(|desk, _| {
         desk.turns_off();
         Became::Done(())
     });

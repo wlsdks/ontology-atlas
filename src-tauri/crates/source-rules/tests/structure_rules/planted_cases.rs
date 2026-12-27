@@ -655,19 +655,20 @@ fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
     let turns_the_hand_on = "mac_hand::operations::hand_turn_on";
     let lets_the_hand_go_on = "mac_hand::operations::hand_go_on";
     let adds = "ontology_atlas::notes::operations::note_add";
-    for (path, remakes, takes_away) in [
-        (clears, 0, 1),
-        (answers, 1, 0),
-        (stops, 1, 0),
-        (sends, 1, 1),
-        (stops_the_hand, 1, 0),
-        (turns_the_hand_off, 1, 0),
-        (turns_the_hand_on, 1, 1),
-        (lets_the_hand_go_on, 1, 1),
-        (adds, 1, 1),
+    for (path, remakes, takes_away, needs_no_log) in [
+        (clears, 0, 1, 1),
+        (answers, 1, 0, 1),
+        (stops, 1, 0, 1),
+        (sends, 1, 1, 1),
+        (stops_the_hand, 1, 1, 0),
+        (turns_the_hand_off, 1, 1, 0),
+        (turns_the_hand_on, 1, 1, 1),
+        (lets_the_hand_go_on, 1, 1, 1),
+        (adds, 1, 1, 1),
     ] {
         assert_eq!(of(path, "REMOVES_REMADE"), remakes, "{path}");
         assert_eq!(of(path, "ONLY_TAKES_AWAY"), takes_away, "{path}");
+        assert_eq!(of(path, "NEEDS_NO_LOG"), needs_no_log, "{path}");
     }
 }
 

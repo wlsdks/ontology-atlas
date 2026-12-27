@@ -28,6 +28,8 @@
   "atWork": {
     "title": "Working in {app}",
     "asks": "Waiting for your answer about {app}",
+    "stopped": "Stopped in {app}",
+    "stoppedDetail": "It goes on when you press “Go on” or send a message.",
     "time": "{elapsed} so far, last action {last} ago",
     "open": "{title}. Open the conversation"
   },

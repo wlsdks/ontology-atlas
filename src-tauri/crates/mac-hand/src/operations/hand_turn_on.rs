@@ -66,8 +66,8 @@ impl Performs<HandTurnOn> for Desk {
         Record::default().name("name", "Mac control")
     }
 
-    fn perform(&self, _: Cleared<'_, SwitchToTurn, TurnedBefore>) -> Became<(), StillOff> {
-        match self.turns_on() {
+    fn perform(&self, cleared: Cleared<'_, SwitchToTurn, TurnedBefore>) -> Became<(), StillOff> {
+        match self.turns_on(cleared.seen().0) {
             Ok(()) => Became::Done(()),
             Err(why) => Became::NotDone(why),
         }

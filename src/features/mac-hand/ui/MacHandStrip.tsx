@@ -27,24 +27,28 @@ export interface MacHandStripProps {
   work: HandAtWork;
   isListAddedTo: boolean;
   isStopping: boolean;
+  /** The person has pressed Stop here, so its turn ends and nothing is left to go on with. */
+  isTurnStopped: boolean;
   onStop: () => void;
   onGoOn: (send: boolean) => void;
 }
 
 /** Over the message box while an agent works in an app: which app, for how long, and the one Stop. */
-export function MacHandStrip({ work, isListAddedTo, isStopping, onStop, onGoOn }: MacHandStripProps) {
+export function MacHandStrip({ work, isListAddedTo, isStopping, isTurnStopped, onStop, onGoOn }: MacHandStripProps) {
   const t = useTranslations('macHandTalk');
   const elapsed = useElapsed();
   const now = useNow();
   const { press, pressing, failure } = useHandPress();
-  const { waits, steps } = work;
+  const tRecord = useTranslations('macHandRecord');
+  const { waits, steps, isStopped } = work;
   const title = useWorkTitle(work);
-  const detail = waits === 'front' ? t('front.detail')
+  const detail = isStopped ? t('atWork.stoppedDetail')
+    : waits === 'front' ? t('front.detail')
     : waits === 'permission' ? t(steps.length === 0 ? 'permission.detail' : 'permission.begun')
       : waits === 'app-permission' ? t('permission.appDetail')
         : t('atWork.time', { elapsed: elapsed(now - Date.parse(work.beganAt)), last: elapsed(now - Date.parse(work.lastActAt)) });
-  const goOnInFront = async () => {
-    const went = await press('go-on', () => offerAndPress('hand_go_on', { conversation: work.conversation, whileInFront: true }));
+  const goOn = async (whileInFront: boolean) => {
+    const went = await press('go-on', () => offerAndPress('hand_go_on', { conversation: work.conversation, whileInFront }));
     if (went) onGoOn(went.did.send);
   };
   return (
@@ -52,6 +56,7 @@ export function MacHandStrip({ work, isListAddedTo, isStopping, onStop, onGoOn }
       aria-label={title}
       data-testid="mac-hand-strip"
       data-waits={waits}
+      data-stopped={isStopped || undefined}
       className={HAND_STRIP_CLASS}
     >
       <div className="flex items-center gap-3">
@@ -64,9 +69,12 @@ export function MacHandStrip({ work, isListAddedTo, isStopping, onStop, onGoOn }
       </div>
       {waits === 'permission' ? <PermissionSteps isListAddedTo={isListAddedTo} /> : null}
       {waits === 'front' ? (
-        <Button variant="outline" size="sm" className="w-fit" data-testid="mac-hand-go-on-in-front" busy={pressing === 'go-on'} onClick={() => void goOnInFront()}>{t('front.goOn')}</Button>
+        <Button variant="outline" size="sm" className="w-fit" data-testid="mac-hand-go-on-in-front" busy={pressing === 'go-on'} onClick={() => void goOn(true)}>{t('front.goOn')}</Button>
       ) : waits === 'permission' || waits === 'app-permission' ? (
         <AskMacos isLoud={waits === 'permission'} />
+      ) : null}
+      {isStopped && !isTurnStopped ? (
+        <Button variant="outline" size="sm" className="w-fit" data-testid="mac-hand-go-on" busy={pressing === 'go-on'} onClick={() => void goOn(false)}>{tRecord('goOn')}</Button>
       ) : null}
       <HandFailure sentence={failure} />
     </section>

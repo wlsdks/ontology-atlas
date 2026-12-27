@@ -12,6 +12,20 @@ pub(crate) mod opening;
 #[cfg(target_os = "macos")]
 mod workspace;
 
+/// An app macOS was asked to start.
+pub(crate) struct Opening(Box<dyn FnOnce() -> bool>);
+
+impl Opening {
+    pub(crate) fn that(starts: impl FnOnce() -> bool + 'static) -> Self {
+        Self(Box::new(starts))
+    }
+
+    /// Whether it does, which may take a while.
+    pub(crate) fn starts(self) -> bool {
+        (self.0)()
+    }
+}
+
 /// The computer the apps are on. Each call may take a while, so none is made on the main thread.
 pub(crate) trait Computer: Send + Sync {
     fn apps(&self) -> Vec<InstalledApp>;
@@ -19,8 +33,8 @@ pub(crate) trait Computer: Send + Sync {
     fn icon(&self, app: &Path) -> Option<Vec<u8>>;
     /// `None` for an app that is not signed, or whose signature is broken.
     fn signature(&self, app: &Path) -> Option<Signature>;
-    /// Starts it by its path, with what the person uses still in front.
-    fn open_behind(&self, app: &Path) -> bool;
+    /// Asks for it by its path, with what the person uses still in front, and waits for nothing.
+    fn opens_behind(&self, app: &Path) -> Opening;
     /// The page of System Settings that lists what may reach other apps.
     fn open_permission_page(&self) -> bool;
     /// Whether the person adds a program to that list. Before macOS 27.3 it is there once it asked, and they
@@ -44,8 +58,8 @@ impl Computer for NoComputer {
         None
     }
 
-    fn open_behind(&self, _: &Path) -> bool {
-        false
+    fn opens_behind(&self, _: &Path) -> Opening {
+        Opening::that(|| false)
     }
 
     fn open_permission_page(&self) -> bool {
@@ -85,8 +99,8 @@ impl Computer for ThisMac {
         })
     }
 
-    fn open_behind(&self, app: &Path) -> bool {
-        opening::open_behind(app)
+    fn opens_behind(&self, app: &Path) -> Opening {
+        opening::opens_behind(app)
     }
 
     fn open_permission_page(&self) -> bool {

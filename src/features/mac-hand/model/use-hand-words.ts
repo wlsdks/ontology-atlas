@@ -13,10 +13,11 @@ export function useAppInSentence() {
   return (app: { name: string }) => appInSentence(app.name, locale);
 }
 
-/** What goes on in the app an agent works in: that it works, or what it waits for. */
-export function useWorkTitle({ app, waits }: HandAtWork): string {
+/** What goes on in the app an agent works in: that it works, was stopped, or what it waits for. */
+export function useWorkTitle({ app, waits, isStopped }: HandAtWork): string {
   const t = useTranslations('macHandTalk');
   const said = useAppInSentence()(app);
+  if (isStopped) return t('atWork.stopped', { app: said.app });
   if (waits === 'person') return t('atWork.asks', { app: said.app });
   if (waits === 'front') return t('front.title', { app: said.app, josa: said.object });
   if (waits === 'app-permission') return t('permission.missing', { app: said.app, josa: said.object });

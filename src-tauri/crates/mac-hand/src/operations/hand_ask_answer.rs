@@ -54,7 +54,8 @@ impl HandAnswer {
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct GoesOn {
-    /// No turn is open, so the page sends the agent its fixed line to go on.
+    /// No turn is open, or the agent was told to wait for a message: the page sends it a fixed line to go on
+    /// once it can hear one.
     pub(crate) send: bool,
 }
 

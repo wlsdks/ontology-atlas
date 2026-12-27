@@ -2,13 +2,12 @@ use act_door::{Became, Cleared, EffectOf, LineFollows, OfferOf, Offered, Perform
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
-use hand_rules::wire::ToldOf;
 
 use crate::Desk;
 use crate::at_work::Work;
 use crate::board::Board;
 use crate::state::AppName;
-use crate::switch::OnItsWay;
+use crate::switch::{OnItsWay, went_out};
 
 pub(crate) struct HandStop;
 
@@ -80,18 +79,9 @@ impl Desk {
         let Some(on_its_way) = self.lets_nothing_start(&target.0) else {
             return Became::NotDone(NotAtWork::Nothing);
         };
-        let stopped = self.stops_the_helper();
-        // The helper knows which act it was asked for has gone out. Without its word each one may have, and
-        // so may what Atlas does itself.
-        let may_have_gone = |act: &OnItsWay| match (&stopped, act.asked) {
-            (Some(ToldOf::Stopped { sent }), Some(asked)) => *sent == Some(asked),
-            _ => true,
-        };
+        let word = self.stops_the_helper();
         Became::Done(HandStopped {
-            sent: on_its_way
-                .into_iter()
-                .rfind(may_have_gone)
-                .map(|act| act.part),
+            sent: went_out(on_its_way, word.as_ref()).map(|act| act.part),
         })
     }
 
@@ -119,7 +109,7 @@ impl Performs<HandStop> for Desk {
     type Seen = WorkSeen;
 
     /// It presses in apps that hold real mail and real money, and a stop lets it press nothing more.
-    const ONLY_TAKES_AWAY: Option<EffectOf<HandStop, Self, LineFollows>> =
+    const NEEDS_NO_LOG: Option<EffectOf<HandStop, Self, LineFollows>> =
         Some(|desk, cleared| desk.stop_hand(cleared.target()));
 
     fn offer(&self, input: HandStopInput, _: &Budget) -> OfferOf<HandStop, Self> {

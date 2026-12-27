@@ -41,6 +41,7 @@ fn at_work(number: u128, id: &str, waits: HandWaits) -> HandAtWork {
         began_at: at,
         last_act_at: at,
         waits,
+        is_stopped: false,
         is_turn_open: true,
         steps: Vec::new(),
     }
@@ -51,7 +52,7 @@ fn after(items: Vec<HandStateItem>) -> HandStateSnapshot {
         is_offered: true,
         switch: HandSwitch {
             is_on: true,
-            is_kept: true,
+            is_kept: Some(true),
             stopped: None,
         },
         is_list_added_to: true,

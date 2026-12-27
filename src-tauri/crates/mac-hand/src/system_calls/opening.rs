@@ -2,13 +2,15 @@
 //! itself.
 
 use std::path::Path;
-use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::Duration;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSRunningApplication, NSWorkspace, NSWorkspaceOpenConfiguration};
 use objc2_foundation::{NSArray, NSError, NSString, NSURL};
+
+use super::Opening;
 
 /// macOS answers once the app has started; one on a slow disk takes this long.
 const STARTS_WITHIN: Duration = Duration::from_secs(30);
@@ -22,8 +24,9 @@ pub(super) fn open_permission_page() -> bool {
         .is_some_and(|page| NSWorkspace::sharedWorkspace().openURL(&page))
 }
 
-pub(super) fn open_behind(app: &Path) -> bool {
-    open(app, &configuration()).is_some()
+pub(super) fn opens_behind(app: &Path) -> Opening {
+    let opened = opens(app, &configuration());
+    Opening::that(move || opened.is_some_and(|opened| starts(&opened).is_some()))
 }
 
 /// A program that was started for Atlas alone.
@@ -52,7 +55,7 @@ pub(crate) fn open_for_atlas_alone(app: &Path, argument: &str) -> Option<Opened>
     configuration.setArguments(&NSArray::from_retained_slice(&[NSString::from_str(
         argument,
     )]));
-    open(app, &configuration).map(Opened)
+    starts(&opens(app, &configuration)?).map(Opened)
 }
 
 fn configuration() -> Retained<NSWorkspaceOpenConfiguration> {
@@ -63,10 +66,11 @@ fn configuration() -> Retained<NSWorkspaceOpenConfiguration> {
     configuration
 }
 
-fn open(
-    app: &Path,
-    configuration: &NSWorkspaceOpenConfiguration,
-) -> Option<Retained<NSRunningApplication>> {
+/// Where macOS says what came of it.
+type Answer = Receiver<Option<Retained<NSRunningApplication>>>;
+
+/// `None` for a place macOS cannot be told.
+fn opens(app: &Path, configuration: &NSWorkspaceOpenConfiguration) -> Option<Answer> {
     let (tells, told): (SyncSender<Option<Retained<NSRunningApplication>>>, _) = sync_channel(1);
     let answered = RcBlock::new(move |app: *mut NSRunningApplication, _: *mut NSError| {
         // SAFETY: AppKit hands over null or an app that lives as long as this call; it is retained here.
@@ -79,5 +83,9 @@ fn open(
         configuration,
         Some(&answered),
     );
+    Some(told)
+}
+
+fn starts(told: &Answer) -> Option<Retained<NSRunningApplication>> {
     told.recv_timeout(STARTS_WITHIN).ok().flatten()
 }

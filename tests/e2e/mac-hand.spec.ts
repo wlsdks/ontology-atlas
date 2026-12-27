@@ -29,7 +29,7 @@ const STEPS = [
   step(3, "write", "제목", { text: "우유", what: "우유" }),
 ];
 const works = (more: Partial<HandAtWork> = {}): HandAtWork => ({
-  conversation, app: REMINDERS, beganAt: nowPlus(-19_000), lastActAt: nowPlus(-3_000), waits: "nothing", isTurnOpen: true, steps: STEPS, ...more,
+  conversation, app: REMINDERS, beganAt: nowPlus(-19_000), lastActAt: nowPlus(-3_000), waits: "nothing", isStopped: false, isTurnOpen: true, steps: STEPS, ...more,
 });
 const records = (id: string, more: Partial<HandRecord> = {}): HandRecord => ({
   id, conversation, app: REMINDERS, startedAt: nowPlus(0), tookMs: 21_000, steps: STEPS,
@@ -339,6 +339,29 @@ test("work that waits for the person's yes says so, without the ring of a hand a
   await expect(atWork.locator(".hand-ring")).toHaveCount(0);
   await desk.tell({ kind: "works", atWork: works() });
   await expect(atWork.locator(".hand-ring")).toHaveCount(1);
+});
+
+test("an app the hand was stopped in says so with no running time, and one press lets it go on", async ({ page }) => {
+  const harness = await openFolder(page);
+  const desk = await installDesk(page);
+  desk.sends = true;
+  await openChat(page);
+  await request(page, "우유를 장보기 목록에 넣어 줘");
+  await desk.tell({ kind: "works", atWork: works({ isStopped: true }) });
+  const strip = page.getByTestId("mac-hand-strip");
+  await expect(strip).toContainText("미리 알림에서 멈췄어요");
+  await expect(strip).toContainText("‘이어서 하기’를 누르거나 메시지를 보내면 다시 이어서 해요.");
+  await expect(strip).not.toContainText("초째");
+  await expect(strip.locator(".hand-ring")).toHaveCount(0);
+  await expect(page.getByTestId("mac-hand-at-work")).toHaveAccessibleName("미리 알림에서 멈췄어요, 대화 열기");
+  await strip.getByTestId("mac-hand-go-on").click();
+  await expect.poll(() => desk.heard).toEqual(["go on false"]);
+  await desk.tell({ kind: "works", atWork: works() });
+  await expect(strip.getByTestId("mac-hand-go-on")).toHaveCount(0);
+  await expect(strip).toContainText(/\d+초째/);
+  // The agent was told to wait for a message, and hears one once its turn is over.
+  await harness.answer(page, "멈췄어요.");
+  await expect(page.getByTestId("talk-transcript")).toContainText("이어서 해 주세요.");
 });
 
 test("the strip shows the app at work, and its Stop ends both the hand and the turn", async ({ page }) => {

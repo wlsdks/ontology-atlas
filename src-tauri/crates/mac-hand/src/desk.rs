@@ -177,6 +177,11 @@ impl Desk {
         self.0.board.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    #[cfg(test)]
+    pub(crate) fn is_board_held(&self) -> bool {
+        matches!(self.0.board.try_lock(), Err(TryLockError::WouldBlock))
+    }
+
     pub(crate) fn record(&self) -> MutexGuard<'_, Option<RecordFile>> {
         self.0.record.lock().unwrap_or_else(PoisonError::into_inner)
     }

@@ -44,11 +44,11 @@ export function AppIcon({ app, size }: { app: AppName; size: keyof typeof SIZE }
   );
 }
 
-/** The app an agent works in, in the ring the hand draws round that app's window; without it while the person has not said yes, as no hand is in there. */
-export function AppIconAtWork({ work, size }: { work: Pick<HandAtWork, 'app' | 'waits'>; size: keyof typeof RING_SIZE }) {
-  const { app, waits } = work;
+/** The app an agent works in, in the ring the hand draws round that app's window; without it while the person has not said yes or has stopped it, as no hand is in there. */
+export function AppIconAtWork({ work, size }: { work: Pick<HandAtWork, 'app' | 'waits' | 'isStopped'>; size: keyof typeof RING_SIZE }) {
+  const { app, waits, isStopped } = work;
   return (
-    <span className={cn(waits === 'person' ? 'grid flex-none place-items-center' : 'hand-ring', RING_SIZE[size])}>
+    <span className={cn(waits === 'person' || isStopped ? 'grid flex-none place-items-center' : 'hand-ring', RING_SIZE[size])}>
       <AppIcon app={app} size={size} />
     </span>
   );

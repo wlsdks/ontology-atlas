@@ -85,7 +85,8 @@ export type EndingWord = "shown" | "changed" | "nothing-changed" | "cannot-tell"
  */
 export type GoesOn = {
 /**
- * No turn is open, so the page sends the agent its fixed line to go on.
+ * No turn is open, or the agent was told to wait for a message: the page sends it a fixed line to go on
+ * once it can hear one.
  */
 send: boolean, };
 
@@ -130,6 +131,10 @@ ask: string, answer: HandAnswer, };
 export type HandAskId = string;
 
 export type HandAtWork = { conversation: HandConversation, app: AppName, beganAt: Moment, lastActAt: Moment, waits: HandWaits,
+/**
+ * The person stopped it. It does nothing more there until they let it go on or write.
+ */
+isStopped: boolean,
 /**
  * `false` once the agent has answered, while something still waits for the person.
  */
@@ -243,9 +248,10 @@ sent: string | null, };
  */
 export type HandSwitch = { isOn: boolean,
 /**
- * `false` where it is off and the disk did not take that: the next Atlas may begin with it on.
+ * `false` where it is off and the disk did not take that: the next Atlas may begin with it on. `null`
+ * until the disk has answered.
  */
-isKept: boolean,
+isKept: boolean | null,
 /**
  * What acted last as it was turned off, until it is on again. Its steps are in `atWork`, and in the
  * newest record of that conversation and app once the turn is over.

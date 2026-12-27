@@ -82,8 +82,9 @@ pub(crate) enum HandTrouble {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct HandSwitch {
     pub(crate) is_on: bool,
-    /// `false` where it is off and the disk did not take that: the next Atlas may begin with it on.
-    pub(crate) is_kept: bool,
+    /// `false` where it is off and the disk did not take that: the next Atlas may begin with it on. `null`
+    /// until the disk has answered.
+    pub(crate) is_kept: Option<bool>,
     /// What acted last as it was turned off, until it is on again. Its steps are in `atWork`, and in the
     /// newest record of that conversation and app once the turn is over.
     pub(crate) stopped: Option<StoppedWork>,
@@ -136,6 +137,8 @@ pub(crate) struct HandAtWork {
     pub(crate) began_at: Moment,
     pub(crate) last_act_at: Moment,
     pub(crate) waits: HandWaits,
+    /// The person stopped it. It does nothing more there until they let it go on or write.
+    pub(crate) is_stopped: bool,
     /// `false` once the agent has answered, while something still waits for the person.
     pub(crate) is_turn_open: bool,
     pub(crate) steps: Vec<HandStep>,

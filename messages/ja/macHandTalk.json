@@ -28,6 +28,8 @@
   "atWork": {
     "title": "{app}で作業中",
     "asks": "{app}についての回答を待っています",
+    "stopped": "{app}で停止しました",
+    "stoppedDetail": "「続ける」を押すか、メッセージを送ると再開します。",
     "time": "{elapsed}経過、最後の操作は{last}前",
     "open": "{title}。会話を開く"
   },

@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::atlas_hand::Life;
 use crate::run::Run;
-use crate::state::{AppId, AppName, HandAtWork, HandConversation, HandWaits, moment};
+use crate::state::{AppId, AppName, HandAtWork, HandConversation, HandWaits, StoppedWork, moment};
 use crate::system_calls::installed_apps::InstalledApp;
 
 /// What one conversation does, or waits for, in one app.
@@ -23,8 +23,11 @@ pub(crate) struct Work {
     pub(crate) is_busy: bool,
     /// The act on its way: the helper that has it, and the number by which that one names it.
     pub(crate) sent: Option<(Life, u64)>,
-    /// As its turn ended; what the person writes next lifts the stop itself.
-    pub(crate) was_stopped: bool,
+    /// When it acted before the act on its way, which the helper may keep back.
+    pub(crate) acted_before_ms: i64,
+    /// The person stopped it, and has not let it go on. Once its turn is over it stays as it was then: what
+    /// they write next lifts the stop itself.
+    pub(crate) is_stopped: bool,
 }
 
 #[derive(Debug, Default)]
@@ -43,7 +46,8 @@ impl Work {
             run: None,
             is_busy: false,
             sent: None,
-            was_stopped: false,
+            acted_before_ms: at_ms,
+            is_stopped: false,
         }
     }
 
@@ -63,8 +67,18 @@ impl Work {
             began_at: moment(self.began_ms),
             last_act_at: moment(self.last_act_ms),
             waits: self.waits,
+            is_stopped: self.is_stopped,
             is_turn_open: self.is_turn_open,
             steps: steps.cloned().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<&Work> for StoppedWork {
+    fn from(work: &Work) -> Self {
+        Self {
+            conversation: HandConversation::from(&work.of),
+            app: work.name(),
         }
     }
 }

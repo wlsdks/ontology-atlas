@@ -15,6 +15,7 @@ use crate::desk::now_ms;
 use crate::presses::unanswered;
 use crate::state::HandWaits;
 use crate::switch::Asker;
+use crate::system_calls::Opening;
 use crate::written::may_act;
 
 /// An app that was opened shows its window by then.
@@ -30,9 +31,8 @@ impl Desk {
         if let Some(answer) = self.reads(call)? {
             return Ok(answer);
         }
-        self.opens(call)?;
-        let is_open = self.parts().computer.open_behind(&call.app.copy.path);
-        let answer = if is_open {
+        let opening = self.opens(call)?;
+        let answer = if opening.starts() {
             self.reads_once_shown(call)
         } else {
             Err(Code::NotRunning.into())
@@ -82,8 +82,9 @@ impl Desk {
         }
     }
 
-    /// The line before it, and the last check.
-    fn opens(&self, call: &Call<'_>) -> Result<(), Answer> {
+    /// The line before it, the last check and the word to macOS. Under the lock that turns the hand off, so
+    /// nothing is opened after that; how it goes is waited for without it.
+    fn opens(&self, call: &Call<'_>) -> Result<Opening, Answer> {
         if call.turn.may != Reach::Act {
             return Err(Answer::saying(Code::NotRunning, NOT_OPENED));
         }
@@ -93,7 +94,10 @@ impl Desk {
         self.goes_out_written(
             call,
             |run| Ok(run.next_opening(&call.app.name)),
-            |board, _| may_act(board, call).map(|_| ()),
+            |board, _| {
+                may_act(board, call)?;
+                Ok(self.parts().computer.opens_behind(&call.app.copy.path))
+            },
         )
     }
 

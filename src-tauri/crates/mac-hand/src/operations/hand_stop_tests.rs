@@ -104,6 +104,26 @@ fn a_full_disk_holds_no_stop_back_and_lets_nothing_go_on() {
     });
 }
 
+/// Whatever is wrong with Atlas's own log, the agent presses nothing more.
+#[test]
+fn a_log_that_another_atlas_holds_holds_no_stop_back_and_lets_nothing_go_on() {
+    let data = tempfile::tempdir().expect("a folder");
+    let (desk, turn) = desk_with(PlantedHand::that(as_asked));
+    let other = Door::with_log_in(data.path().to_path_buf(), Turns::shared_with_nobody());
+    other.unended().expect("it takes the log");
+    let acts = acts_with_log_in(&desk, data.path());
+    let stopped = pressed(&acts, "hand_stop", &stop(&turn)).expect("it stops");
+    assert_eq!(
+        stopped,
+        json!([{ "kind": "done", "did": { "sent": null }, "isUnrecorded": true }])
+    );
+    let goes_on = json!({ "conversation": turn.of.id, "whileInFront": false });
+    let held = pressed(&acts, "hand_go_on", &goes_on);
+    assert!(format!("{held:?}").contains("another-atlas"), "{held:?}");
+    let told = desk.presses(&turn, "Mail", "보내기");
+    assert!(told.starts_with("stopped_by_person\n"), "{told}");
+}
+
 /// The line before the act is on its way to a disk that hangs. The stop is through at once, and the act
 /// does not go out once the disk has answered.
 #[test]
@@ -163,7 +183,7 @@ fn a_press_after_a_stop_does_not_go_out_until_the_person_lets_it() {
     let goes_on = json!({ "conversation": turn.of.id, "whileInFront": false });
     assert_eq!(
         desk.does("hand_go_on", &goes_on),
-        Ok(json!({ "send": false }))
+        Ok(json!({ "send": true }))
     );
     assert!(desk.looks(&by_atlas, "Mail").starts_with("looked\n"));
     desk.stops(&by_atlas);
