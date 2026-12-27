@@ -649,6 +649,7 @@
       "open": "{program} shows its list of commands only in its terminal.",
       "later": "{program} shows its list of commands only in its terminal, which opens with your next message."
     },
+    "toolsLeftOut": "Not used in new conversations: {tools}. Changed since you allowed it; allow it again in Agents.",
     "wholeWords": "Codex sends its words once each message is finished. The terminal shows them as they are written."
   }
 }

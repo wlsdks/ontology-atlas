@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import type { SessionTalk } from '@/features/acp-session';
 import { needsTerminal, OpenTerminal, useNoticeWords, type BoxNotice } from '@/features/talk-box';
 
+import { useToolsLeftOut } from '@/shared/lib/connectors/tools-left-out';
+
 import type { ChatT } from '../chat-panel-props';
 import { useProgramOfPanel } from './program-context';
 import { lineKeyOf } from './TalkTerminal';
@@ -37,4 +39,12 @@ export function CommandsNotice({ t, onOpenTerminal }: { t: ChatT; onOpenTerminal
 /** Codex tells nothing of a message before it is finished, which may take minutes. */
 export function WholeWordsNotice({ t, onOpenTerminal }: { t: ChatT; onOpenTerminal: () => void }) {
   return <NoticeRow testId="acp-chat-whole-words" onOpenTerminal={onOpenTerminal}>{t('talk.wholeWords')}</NoticeRow>;
+}
+
+/** Codex is handed no connected tool, so it leaves none out. */
+export function ToolsLeftOutNotice({ t, folder }: { t: ChatT; folder: string | null }) {
+  const { program } = useProgramOfPanel();
+  const tools = useToolsLeftOut(folder);
+  if (program !== 'claude-code' || tools.length === 0) return null;
+  return <NoticeRow testId="acp-chat-tools-left-out" onOpenTerminal={null}>{t('talk.toolsLeftOut', { tools: tools.join(', ') })}</NoticeRow>;
 }

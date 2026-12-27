@@ -97,6 +97,8 @@ pub(super) struct Runner {
     /// Calls that no one said the end of before their turn's, as of a command in the background. Kept for a
     /// program that does not say itself what it left running.
     run_on: Vec<LeftRunning>,
+    /// Calls that are over. The hook and the program's file both say it, and the later one may come after the turn.
+    ended: VecDeque<ItemKey>,
     asks: Vec<OpenAsk>,
     /// Those that waited for us and are over, whose hooks wait still.
     withdrawn: Vec<ItemKey>,
@@ -121,6 +123,7 @@ impl Runner {
             step_ended: None,
             steps: Vec::new(),
             run_on: Vec::new(),
+            ended: VecDeque::new(),
             asks: Vec::new(),
             withdrawn: Vec::new(),
             gone_at: None,
@@ -151,7 +154,9 @@ impl Runner {
             size_of::<LeftRunning>() + left.id.as_str().len() + left.turn.as_str().len()
         });
         let all = turns.chain(queued).chain(steps).chain(asks);
-        all.chain(run_on).sum()
+        let ended = self.ended.iter();
+        let ended = ended.map(|id| size_of::<ItemKey>() + id.as_str().len());
+        all.chain(run_on).chain(ended).sum()
     }
 
     /// All that is to be said since it was last taken.
@@ -343,6 +348,7 @@ impl Runner {
             given: None,
             returned,
         };
+        self.is_over(of.clone());
         let end = Said::Step {
             of,
             turn,
@@ -351,6 +357,19 @@ impl Runner {
             detail,
         };
         self.say(at, end);
+    }
+
+    fn is_over(&mut self, id: ItemKey) {
+        if self.ended.len() == MOST_STEPS {
+            self.ended.pop_front();
+        }
+        self.ended.push_back(id);
+    }
+
+    /// Whether the end of a call says nothing of what runs now: its turn is over, and so nothing was missed.
+    fn ends_after_its_turn(&self, tool: &ToolCall, id: &ItemKey) -> bool {
+        let is_left = self.run_on.iter().any(|left| left.id == *id);
+        tool.by.agent_id.is_none() && (is_left || (!self.last_is_open() && self.ended.contains(id)))
     }
 
     /// What goes on after its turn ends with the program.
@@ -594,7 +613,10 @@ impl Runner {
     }
 
     fn tool(&mut self, at: SaidAt, tool: ToolCall, state: StepState) {
-        let id = ItemKey::new(tool.id);
+        let id = ItemKey::new(tool.id.clone());
+        if state != StepState::Runs && self.ends_after_its_turn(&tool, &id) {
+            return self.call_over(at, &id, state, tool.returned);
+        }
         let open = self.steps.iter().find(|step| step.id == id);
         let began_in = open.map(|step| step.turn.clone());
         let turn = match (began_in, &tool.by.agent_id) {
@@ -637,6 +659,7 @@ impl Runner {
                 given: self.hashes.hash_one(&tool.input),
             });
         } else if tool.by.agent_id.is_none() {
+            self.is_over(id.clone());
             self.step_ended = self.step_ended.max(Some(at));
         }
         let step = Said::Step {

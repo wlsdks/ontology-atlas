@@ -267,6 +267,7 @@
   "talk-open-too-long": "始められませんでした。メッセージが長すぎます。短くして送ってください。",
   "talk-open-no-such-model": "始められませんでした。この名前のモデルはClaude Codeにありません。別のモデルを選んでください。",
   "talk-open-connector-name-taken": "始められませんでした。接続したツール2つの名前が同じです。エージェント画面で片方の名前を変えてください。",
+  "talk-open-connector-changed": "始められませんでした。接続したツールが、許可したあとに変わりました。エージェント画面で確かめて、もう一度許可してください。",
   "talk-open-connector-secret-missing": "始められませんでした。接続したツールのキーがありません。エージェント画面で入力し直してください。",
   "talk-open-needs-claude-code": "始められませんでした。Codexには、この画面が許すことだけをさせることができません。入力欄の下でClaude Codeを選んでください。",
   "talk-open-connector-needs-claude-code": "始められませんでした。キーを含む可能性のある接続したツールはCodexに渡せません。エージェント画面でそのツールをオフにするか、入力欄の下でClaude Codeを選んでください。",

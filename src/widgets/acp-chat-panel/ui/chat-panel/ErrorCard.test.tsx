@@ -41,6 +41,7 @@ it('offers a new chat in place of a retry where the program cannot go on', () =>
 
 it.each([
   ['not-begun-no-program', '/$locale/agents/'],
+  ['talk-open-connector-changed', '/$locale/agents/connectors'],
   ['talk-open-connector-secret-missing', '/$locale/agents/connectors'],
 ])('links to where Agents mends %s', (why, href) => {
   renderCard(`talk-open:${why}`);

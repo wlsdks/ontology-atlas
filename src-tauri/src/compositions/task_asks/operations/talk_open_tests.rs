@@ -86,13 +86,12 @@ fn a_token_is_in_the_servers_file_alone_and_goes_with_the_run() {
     let mut asked = desk.new_talk();
     asked["atlasServer"] = json!({ "kind": "the-folder", "sourceRoot": null });
     asked["instructions"] = json!("Be brief.");
-    let secret = json!({ "kind": "secret", "reference": "connector:c1:KEY" });
-    let plain = json!({ "kind": "plain", "value": "a" });
-    asked["connectors"] = json!([
-        { "name": "notes", "reached": { "kind": "by-command", "command": "npx", "args": ["-y", "notes"],
-            "env": [{ "name": "KEY", "value": secret }, { "name": "PLAIN", "value": plain }] } },
-        { "name": "web", "reached": { "kind": "over-http", "url": "http://localhost:9/mcp",
-            "headers": [{ "name": "Authorization", "value": secret }] } },
+    asked["connectors"] = desk.has_connectors(&[
+        json!({ "name": "notes", "command": "/bin/npx", "args": ["-y", "notes"], "env": [
+            { "name": "KEY", "secretRef": "connector:c1:KEY" }, { "name": "PLAIN", "value": "a" },
+        ] }),
+        json!({ "name": "web", "transport": "http", "url": "http://localhost:9/mcp",
+            "headers": [{ "name": "Authorization", "secretRef": "connector:c2:Authorization" }] }),
     ]);
     let told = desk.opens(&asked).unwrap();
     let seen = desk.seen(0);
@@ -152,6 +151,20 @@ fn files_below(folder: &Path) -> Vec<PathBuf> {
 }
 
 #[test]
+fn a_page_that_says_what_a_connector_starts_is_refused() {
+    let desk = PanelDesk::new();
+    let by_command =
+        json!({ "kind": "by-command", "command": "/bin/planted", "args": [], "env": [] });
+    let over_http = json!({ "kind": "over-http", "url": "http://localhost:9", "headers": [] });
+    for reached in [by_command, over_http] {
+        let mut asked = desk.new_talk();
+        asked["connectors"] = json!([{ "name": "notes", "reached": reached }]);
+        assert_eq!(desk.opens(&asked), Err("invalid-input".to_owned()));
+    }
+    assert!(desk.host.list().unwrap().is_empty());
+}
+
+#[test]
 fn what_cannot_be_opened_says_why_and_starts_nothing() {
     let desk = PanelDesk::new();
     let changed = |change: &dyn Fn(&mut Value)| {
@@ -159,10 +172,19 @@ fn what_cannot_be_opened_says_why_and_starts_nothing() {
         change(&mut asked);
         asked
     };
-    let connector = |name: &str| json!({ "name": name, "reached": { "kind": "by-command", "command": "x", "args": [], "env": [] } });
-    let secret = json!({ "name": "a", "reached": { "kind": "over-http", "url": "http://localhost:9",
-        "headers": [{ "name": "K", "value": { "kind": "secret", "reference": "connector:c1:OTHER" } }] } });
-    let cases: [(Change<'_>, &str); 11] = [
+    let named = desk.has_connectors(&[
+        json!({ "name": "Atlas_Vault-1" }),
+        json!({ "name": "a b" }),
+        json!({ "name": "A_b" }),
+        json!({ "name": "twice" }),
+        json!({ "name": "twice" }),
+        json!({ "name": "keyless", "env": [{ "name": "OTHER", "secretRef": "connector:c6:OTHER" }] }),
+    ]);
+    let changed_line = json!([{ "folder": desk.vault(), "name": "a b", "line": "another" }]);
+    let not_there = json!([{ "folder": desk.vault(), "name": "gone", "line": named[1]["line"] }]);
+    let elsewhere =
+        json!([{ "folder": "/nowhere/at/all", "name": "a b", "line": named[1]["line"] }]);
+    let cases: [(Change<'_>, &str); 15] = [
         (&|one| one["id"] = json!("x"), "talk-open-no-id"),
         (
             &|one| one["folder"] = json!("/nowhere/at/all"),
@@ -175,15 +197,31 @@ fn what_cannot_be_opened_says_why_and_starts_nothing() {
             "talk-open-no-such-model",
         ),
         (
-            &|one| one["connectors"] = json!([connector("Atlas_Vault-1")]),
+            &|one| one["connectors"] = json!([named[0]]),
             "talk-open-connector-name-taken",
         ),
         (
-            &|one| one["connectors"] = json!([connector("a b"), connector("A_b")]),
+            &|one| one["connectors"] = json!([named[1], named[2]]),
             "talk-open-connector-name-taken",
         ),
         (
-            &|one| one["connectors"] = json!([secret]),
+            &|one| one["connectors"] = json!([named[3]]),
+            "talk-open-connector-name-taken",
+        ),
+        (
+            &|one| one["connectors"] = not_there.clone(),
+            "talk-open-connector-changed",
+        ),
+        (
+            &|one| one["connectors"] = changed_line.clone(),
+            "talk-open-connector-changed",
+        ),
+        (
+            &|one| one["connectors"] = elsewhere.clone(),
+            "talk-open-no-folder",
+        ),
+        (
+            &|one| one["connectors"] = json!([named[5]]),
             "talk-open-connector-secret-missing",
         ),
         (

@@ -6,6 +6,7 @@
 
 mod asked;
 mod change;
+mod to_start;
 
 use std::collections::BTreeSet;
 use std::io::{self, Read};
@@ -23,6 +24,7 @@ use crate::record::{OneObject, OwnFormat};
 
 pub use asked::{ConnectorsChangeAsked, ExpectedRow};
 pub use change::{ConnectorChange, ConnectorsRefused};
+pub use to_start::NotToStart;
 
 /// A server is a few hundred bytes; a larger file is not one a person's servers fill.
 pub const FILE_MAX_BYTES: u64 = 1024 * 1024;

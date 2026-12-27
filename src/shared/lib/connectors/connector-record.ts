@@ -61,6 +61,8 @@ export interface ConnectorRecord {
   rowVersion?: string;
   /** The digest Rust makes of what runs, which is what an approval keeps. */
   line?: string;
+  /** The folder whose file holds it, where Rust looks it up as a conversation begins. */
+  folder?: string;
   /** What runs shows a secret in its arguments or its address. */
   lineHoldsSecret?: boolean;
 }
@@ -74,8 +76,8 @@ export function connectorSecretRef(connectorId: string, variableName: string): s
 }
 
 /**
- * A reference naming another connector's entry would have Rust put that token in this line. Rust
- * sees the server's name, not the record's id, so ownership can only be checked here.
+ * A reference naming another connector's entry would put that token in this line. Rust starts no such
+ * server either (`vault-records/src/connectors/to_start.rs`).
  */
 export function ownsSecretRef(connectorId: string, entry: ConnectorValueEntry): boolean {
   return entry.secretRef === connectorSecretRef(connectorId, entry.name);
