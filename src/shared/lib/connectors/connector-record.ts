@@ -105,6 +105,12 @@ type NameProblem = 'name-empty' | 'name-not-unique' | 'name-of-atlas';
 export const isOfName = (problem: ConnectorProblem): problem is NameProblem =>
   problem === 'name-empty' || problem === 'name-not-unique' || problem === 'name-of-atlas';
 
+/** By the name an agent's tools get, where an odd character becomes `_`: the hand's own, or one whose tools would read as its. */
+function isTakenByTheHand(name: string): boolean {
+  const inTools = name.toLowerCase().replace(/[^\w-]/g, '_');
+  return inTools.replace('_', '-') === HAND_SERVER_NAME || inTools.startsWith(`${HAND_SERVER_NAME}_`);
+}
+
 /**
  * `command-not-absolute`: the agent's spawned connectors inherit an environment without `PATH`, so a bare
  * `npx` silently attaches no tools.
@@ -126,7 +132,7 @@ export function connectorProblems(
   ) {
     problems.push('name-not-unique');
   }
-  if (name.toLowerCase() === HAND_SERVER_NAME) problems.push('name-of-atlas');
+  if (isTakenByTheHand(name)) problems.push('name-of-atlas');
   // The keychain and this computer's approval go by the id, so neither can tell the two apart.
   if (siblings.filter((other) => other.id === record.id).length > 1) problems.push('id-not-unique');
   if (record.transport === 'stdio') {

@@ -23,7 +23,7 @@ const LOOKS_AT_THE_FRONT_EVERY_MS = 250;
 const SLOW_MS = 5_000;
 const FIELD = 3;
 
-/** Answers what `hear` is given, as the helper does: one act after another, and a stop at once. */
+/** Answers what `hear` is given, as the helper does: one act after another, and a stop or a call back at once. */
 export function standInHand({ say, settings, build, end = () => {}, later = setTimeout, now = Date.now }) {
   const apps = new Map();
   const waiting = [];
@@ -113,11 +113,15 @@ export function standInHand({ say, settings, build, end = () => {}, later = setT
 
   return {
     hear(ask) {
-      if (!Number.isInteger(ask?.id) || ask.id <= last || !["permission", "look", "act", "stop"].includes(ask.ask)) return end();
+      if (!Number.isInteger(ask?.id) || ask.id <= last || !["permission", "look", "act", "stop", "call_back"].includes(ask.ask)) return end();
       last = ask.id;
       if (ask.ask === "stop") {
         stoppedBelow = ask.id;
         say({ id: ask.id, told: "stopped", sent: atWork });
+      } else if (ask.ask === "call_back") {
+        const at = waiting.findIndex(({ id }) => id === ask.act);
+        if (at >= 0) refuse(waiting.splice(at, 1)[0].id, "stopped");
+        say({ id: ask.id, told: "stopped", sent: atWork === ask.act ? atWork : null });
       } else {
         waiting.push(ask);
         next();

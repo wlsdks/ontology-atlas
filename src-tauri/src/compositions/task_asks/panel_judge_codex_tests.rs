@@ -38,6 +38,7 @@ impl Run {
     fn judged_in(&self, mode: &str, tool: &str, input: &Value, limit: TurnLimit) -> Judged {
         let folder = self.desk.vault();
         let call = CallToJudge {
+            is_of_a_helper: false,
             id: "a",
             tool,
             input: input.as_object().unwrap(),

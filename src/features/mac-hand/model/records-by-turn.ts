@@ -1,6 +1,6 @@
 import type { HandRecord } from '../contract';
 
-/** One turn of a conversation: the message that began it, when this page saw it begin, and what its tools answered. */
+/** One turn of a conversation: the message that began it, when this page saw it begin, and what the hand answered in it. */
 export interface TurnOfRecords {
   id: string;
   /** `null` for a turn that began before this page watched. */
@@ -10,7 +10,7 @@ export interface TurnOfRecords {
   usedHand: boolean;
 }
 
-const RECORD_LINE = /atlas-record: ([\w-]+)/g;
+const RECORD_LINE = /^atlas-record: ([\w-]+)$/gm;
 /** An answer is replaced whenever its call changes, so what was read of one stays true. */
 const readOf = new WeakMap<object, readonly string[]>();
 

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { call } from '@/shared/lib/atlas-client/call';
 import { cn } from '@/shared/lib/cn';
 
-import type { AppName } from '../contract';
+import type { AppName, HandAtWork } from '../contract';
 
 const SIZE = { rail: 'size-5', strip: 'size-6', row: 'size-8', card: 'size-12' } as const;
 const RING_SIZE = { rail: 'size-8.5', strip: 'size-10' } as const;
@@ -44,10 +44,11 @@ export function AppIcon({ app, size }: { app: AppName; size: keyof typeof SIZE }
   );
 }
 
-/** The app an agent works in, in the ring the hand draws round that app's window. */
-export function AppIconAtWork({ app, size }: { app: AppName; size: keyof typeof RING_SIZE }) {
+/** The app an agent works in, in the ring the hand draws round that app's window; without it while the person has not said yes, as no hand is in there. */
+export function AppIconAtWork({ work, size }: { work: Pick<HandAtWork, 'app' | 'waits'>; size: keyof typeof RING_SIZE }) {
+  const { app, waits } = work;
   return (
-    <span className={cn('hand-ring', RING_SIZE[size])}>
+    <span className={cn(waits === 'person' ? 'grid flex-none place-items-center' : 'hand-ring', RING_SIZE[size])}>
       <AppIcon app={app} size={size} />
     </span>
   );

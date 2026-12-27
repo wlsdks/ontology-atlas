@@ -61,8 +61,8 @@
     "detail": "ほかのアプリに移ってから「続ける」を押してください。"
   },
   "permission": {
-    "off": "macOSでAtlas Handがオフになっています",
-    "wasOff": "macOSでAtlas Handがオフになっていました",
+    "off": "macOSでAtlas Handがまだ許可されていません",
+    "wasOff": "macOSでAtlas Handが許可されていないため停止しました",
     "nothing": "まだ何も押していません。",
     "detail": "オンにしてから「続ける」を押してください。",
     "asked": "macOSで{app}がまだ許可されていません"

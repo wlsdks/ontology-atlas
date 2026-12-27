@@ -15,6 +15,8 @@ pub struct CallToJudge<'a> {
     /// By which the agent names it to the tool as well.
     pub id: &'a str,
     pub tool: &'a str,
+    /// By an agent that the one the person talks to began.
+    pub is_of_a_helper: bool,
     pub input: &'a Map<String, Value>,
     /// Where the server of the tool was set up, in the program's own word.
     pub server_from: Option<&'a str>,

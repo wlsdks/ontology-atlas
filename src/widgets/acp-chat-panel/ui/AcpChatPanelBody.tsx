@@ -8,6 +8,7 @@ import { ChangedThisConversation } from '@/features/agent-undo';
 import { undoneFiles } from '@/shared/lib/agent-undo';
 import { failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, isPlainStartFailure, readAcpTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/acp-session';
 import { MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
+import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { ANSWER_FIRST, isAnswerFirst, isTurnOpen, MessagesUnderWay } from '@/features/talk-box';
 import { folderMappingRun, isMappingActive, useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
@@ -625,6 +626,7 @@ export function AcpChatPanelBody({
   );
 
   const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
+  const askBeforeEveryWrite = useAskBeforeEveryWrite();
   const macHand = useMacHandTalk({
     canHave: talkProgramOf(runtimeId) === 'claude-code' && fixId === null && job === null,
     hand: talk.hand,
@@ -926,7 +928,10 @@ export function AcpChatPanelBody({
     />
   ) : null;
 
-  const handNote = macHand.has ? tHand('note', { runtime: runtimeLabel }) : null;
+  const takenBy = macHand.hand?.kind === 'name-taken' ? macHand.hand.file : null;
+  const handNote = !macHand.has || macHand.hand?.kind === 'none' ? null
+    : takenBy === null ? tHand('note', { runtime: runtimeLabel })
+      : `${t('folderTalk.sentence', { agent: runtimeLabel })} ${tHand('noHand', { file: takenBy })}`;
   const whereItGoes = handNote ?? t('folderTalk.sentence', { agent: runtimeLabel });
 
   return (
@@ -1051,7 +1056,7 @@ export function AcpChatPanelBody({
             if (steps.length + records.length === 0) return null;
             return (
               <>
-                {records.map((record) => <MacHandRecord key={record.id} record={record} waiting={macHand.waitingOf(record)} onGoOn={macHand.onGoOn} />)}
+                {records.map((record) => <MacHandRecord key={record.id} record={record} waiting={macHand.waitingOf(record)} isListAddedTo={macHand.isListAddedTo} onGoOn={macHand.onGoOn} />)}
                 {steps.map((work) => <MacHandSteps key={work.app.id} work={work} isNamed={steps.length > 1} />)}
               </>
             );
@@ -1155,7 +1160,7 @@ export function AcpChatPanelBody({
         onActiveItemChange={(requestKey, itemIndex) => setPreviewSelection({ requestKey, itemIndex })}
       />
 
-      <MacHandAskSlot ask={pending === null ? macHand.ask : null} onAnswered={macHand.onAnswered} />
+      <MacHandAskSlot ask={pending === null ? macHand.ask : null} asksEachAct={asksEachWrite === true || askBeforeEveryWrite} onAnswered={macHand.onAnswered} />
 
       {meaningTransitions.terminalSaveFailed ? <p role="status" className="px-3 text-caption text-[color:var(--color-text-secondary)]">{t('permission.taskReview.terminalSaveFailed')}</p> : null}
 

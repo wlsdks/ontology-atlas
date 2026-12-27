@@ -61,8 +61,8 @@
     "detail": "다른 앱으로 간 뒤 이어서 하기를 눌러 주세요."
   },
   "permission": {
-    "off": "macOS에서 Atlas Hand가 꺼져 있어요",
-    "wasOff": "macOS에서 Atlas Hand가 꺼져 있었어요",
+    "off": "macOS에서 아직 Atlas Hand를 허락하지 않았어요",
+    "wasOff": "macOS에서 Atlas Hand가 허락되지 않아 멈췄어요",
     "nothing": "아직 아무것도 누르지 않았어요.",
     "detail": "허락한 뒤 이어서 하기를 눌러 주세요.",
     "asked": "macOS에서 {app}{josa} 아직 허락하지 않았어요"

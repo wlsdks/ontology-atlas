@@ -69,8 +69,8 @@ function PermissionNotice({ picks, hand, isListAddedTo }: { picks: readonly Pick
   const missing = picks.find(({ permission }) => permission === 'this-app-not');
   const isOff = picks.some(({ permission }) => permission === 'off');
   if (!isOff && !missing) return null;
-  // An app has a last turn only where the hand was on before.
-  const words = isOff ? (picks.some(({ last }) => last !== null) ? 'gone' : 'setUp') : 'missing';
+  // A turn that macOS did not stop shows that the hand was on before.
+  const words = isOff ? (picks.some(({ last }) => last !== null && last.ending !== 'permission-off') ? 'gone' : 'setUp') : 'missing';
   const app = inSentence(missing ?? { name: '' });
   return (
     <section
@@ -123,7 +123,7 @@ function Picked({ pick, hand }: { pick: PickRow; hand: Press }) {
   const t = useTranslations('macHand');
   const lastTurn = useLastTurn();
   const key = `remove:${pick.id}`;
-  const detail = pick.permission === 'allowed' && pick.last ? lastTurn(pick.last) : t(`permission.${pick.permission}`);
+  const detail = (pick.permission === 'allowed' || pick.permission === 'unknown') && pick.last ? lastTurn(pick.last) : t(`permission.${pick.permission}`);
   return (
     <Cell app={pick} detail={detail}>
       <button type="button" className={CELL_PRESS} data-testid={`mac-hand-remove-${pick.id}`} aria-label={t('removeNamed', { app: spelledOutInProse(pick.name) })} disabled={hand.pressing === key} onClick={() => void hand.press(key, () => offerAndPress('hand_unpick', { id: pick.id }))}>

@@ -42,7 +42,7 @@
     "only-looked": "읽기만 했어요",
     "stopped": "중지했어요",
     "waits-for-front": "앱을 쓰고 있어서 기다렸어요",
-    "permission-off": "macOS에서 꺼져 있었어요"
+    "permission-off": "macOS에서 허락되지 않아 멈췄어요"
   },
   "runsCode": "명령도 실행할 수 있는 앱이에요.",
   "shut": {

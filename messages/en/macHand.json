@@ -42,7 +42,7 @@
     "only-looked": "Only looked",
     "stopped": "You stopped it",
     "waits-for-front": "Waited while you used the app",
-    "permission-off": "Was switched off in macOS"
+    "permission-off": "macOS did not allow it"
   },
   "runsCode": "This app can also run commands.",
   "shut": {

@@ -135,6 +135,7 @@ impl Judging {
         let to_judge = CallToJudge {
             id: &tool.id,
             tool: &tool.tool,
+            is_of_a_helper: tool.by.agent_id.is_some(),
             input: &tool.input,
             server_from: tool.server_from.as_deref(),
             mode: tool.mode.as_deref(),
@@ -216,6 +217,10 @@ fn for_the_agent(why: &WhyHeldBack) -> String {
         }
         WhyHeldBack::NotOfAtlas => {
             "This tool is of another server that took the name of Atlas's, so it is not used.".to_owned()
+        }
+        WhyHeldBack::NotForAHelper => {
+            "Only the agent that the person talks to uses their apps. End here, and tell it what is to be done in the app."
+                .to_owned()
         }
         WhyHeldBack::NotOfTheRound => {
             "This is no part of what this run may do, and nobody is here to ask. Leave it and go on with the rest; \

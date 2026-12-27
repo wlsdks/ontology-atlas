@@ -290,7 +290,7 @@ the build switch `ATLAS_MAC_HAND`:
 | | |
 |---|---|
 | Read | names, identifiers, icons and declared kinds of the app bundles in `/Applications`, `/System/Applications` and `~/Applications`, two folders deep, and of the apps that run in the Dock |
-| When | the tab for Mac apps on Agents shows, or an agent names an app |
+| When | the tab for Mac apps on Agents or a chat panel shows, or an agent names an app |
 | Keep | the picks alone: one item of the login Keychain, of this Mac, with each app's identifier, place and signing requirement, which the running app has to meet before each look and act |
 | Never | an app's own files or data; a list of apps given to an agent; a pick through a tool an agent has; a Keychain item of another program |
 | Limit | another program of the person, an agent's shell too, can write over the item, and Atlas cannot always tell: until the item is out of its reach, the switch stays off in what is released |
@@ -304,10 +304,11 @@ The twenty-seventh:
 | | |
 |---|---|
 | Read | the text and parts macOS's accessibility tree gives of one picked app, for one agent, in a turn the person started; it goes to that agent's maker, which the card and the outbound list say |
-| Do | press, write, choose a menu, open the app behind the others; each a line in the record before it is sent and one after |
-| Ask | an app nobody picked; in one request, an act in a second app after another was read, and again once a further one was read; each act, not each look, under Ask before every write |
+| Do | press, write, set a value, choose from a menu, press a key, open the app behind the others; each a line in the record before it is sent and one after |
+| Ask | an app nobody picked; in one request, an act in a second app after another was read, and again once a further one was read; each act, not each look, under Ask before every write. A new message of the person starts anew: which apps were read before it is forgotten |
 | Wait | while the person uses that app |
 | Keep | `hand/record.jsonl` in the app's folder: what was pressed and what was seen after it, 30 days and 1 MiB at most |
+| Limit | another program of the person can change that file, so it shows what Atlas wrote and proves nothing against one |
 | Never | an app of `hand-rules`' shut list (terminals, code editors, passwords, System Settings, AI apps, Finder, browsers, Atlas), picked or not; a password field; the person's own pointer, keyboard or front window (a part without an action gets a click sent to that app's window alone, where the app says the part lies); an act twice; an act that cannot be written down |
 | Gate | `presses_tests.rs` and `calls_tests.rs` in `mac-hand` |
 | Record | `965e1e0e`; Stop on a full disk: `ba7997e3` |
@@ -332,9 +333,9 @@ The twenty-ninth:
 | | |
 |---|---|
 | Run | the shipped MCP program as a pipe (`--relay`) to one socket a conversation, in a private folder that goes with it |
-| Read | the names of the servers in `.mcp.json` of the folder and those above it, and in `~/.claude.json`: a conversation gets no door where one has its name |
+| Read | the names of the servers in `.mcp.json` of the folder and those above it, and in the `.claude.json` of the home folder and of each account Atlas knows: a conversation gets no door where one has its name |
 | Heard | a process below the agent Atlas started, one connection at a time, while a turn is open |
-| Never | a tool offered to an agent outside Atlas; a call before or after a turn; an act in a turn that only reads |
+| Never | a tool offered to an agent outside Atlas; a call of a helper agent; a call before or after a turn; an act in a turn that only reads |
 | Gate | the tests of `turn-door`, `panel_hand_tests.rs` |
 | Record | `965e1e0e` |
 

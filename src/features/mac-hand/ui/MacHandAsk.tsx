@@ -23,7 +23,7 @@ const ANSWERS_ACROSS_APPS = ['refuse', 'this-request'] as const satisfies readon
 const name = (words: ReactNode) => <strong className="font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{words}</strong>;
 
 /** Asks the person before an agent may use an app they have not picked, or carry what it read from one app into another. */
-export function MacHandAsk({ ask, onAnswered }: { ask: HandAsk; onAnswered: (answer: HandAnswer, send: boolean) => void }) {
+export function MacHandAsk({ ask, asksEachAct, onAnswered }: { ask: HandAsk; asksEachAct: boolean; onAnswered: (answer: HandAnswer, send: boolean) => void }) {
   const t = useTranslations('macHandTalk');
   const inSentence = useAppInSentence();
   const titleId = useId();
@@ -56,7 +56,10 @@ export function MacHandAsk({ ask, onAnswered }: { ask: HandAsk; onAnswered: (ans
       </div>
       {/* In a short window this scrolls, and the answers stay in reach. */}
       <ul className="atlas-scroll-quiet flex min-h-12 flex-col gap-2 overflow-y-auto border-t border-[color:var(--color-divider)] pt-4 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
-        {unknownSignerPlace === null ? null : (
+        {unknownSignerPlace === null ? (
+          // Any developer can call an app Notes; only Apple can sign one with this beginning.
+          app.id.startsWith('com.apple.') ? null : <li data-testid="mac-hand-ask-id" className="wrap-anywhere">{t('ask.id', { id: spelledOut(app.id) })}</li>
+        ) : (
           <li data-testid="mac-hand-ask-unknown-signer" className="wrap-anywhere text-[color:var(--color-text-primary)]">{t('ask.unknownSigner', { id: spelledOut(app.id), place: spelledOut(unknownSignerPlace) })}</li>
         )}
         {runsCode && !read ? <li data-testid="mac-hand-ask-runs-code" className="text-[color:var(--color-text-primary)]">{t('ask.runsCode')}</li> : null}
@@ -66,7 +69,7 @@ export function MacHandAsk({ ask, onAnswered }: { ask: HandAsk; onAnswered: (ans
           <>
             <li>{t.rich('ask.once', { name })}</li>
             <li>{t.rich('ask.always', { name })}</li>
-            <li>{t('ask.real')}</li>
+            <li>{t(asksEachAct ? 'ask.realAsked' : 'ask.real')}</li>
             <li>{t('ask.sends', { maker: MAKER })}</li>
           </>
         )}

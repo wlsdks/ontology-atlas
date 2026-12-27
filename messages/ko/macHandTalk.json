@@ -1,15 +1,18 @@
 {
-  "note": "이 컴퓨터의 {runtime}에서 실행돼요. 읽은 내용은 {runtime} 제공 회사로 전송되고, Atlas에는 Mac 앱에서 한 일만 30일 남아요.",
+  "note": "이 컴퓨터의 {runtime}로 실행돼요. 보낸 메시지와 읽은 내용은 내 {runtime}가 연결된 서비스로 전송돼요. Mac 앱에서 한 일은 Atlas에 30일 남아요.",
+  "noHand": "이 대화에서는 Mac 앱을 쓸 수 없어요. {file}에 같은 이름의 서버(atlas-hand)가 있어요. 그 이름을 바꾸고 새 대화를 시작하세요.",
   "ask": {
     "title": "{app}{josa} 쓰게 할까요?",
     "who": "{agent}가 이 일에 필요하다고 했어요.",
     "unknownSigner": "만든 곳을 확인할 수 없는 앱이에요. 직접 설치한 앱이 맞는지 봐 주세요: {id}, {place}",
+    "id": "앱 식별자: {id}",
     "runsCode": "이 앱에서는 명령도 실행할 수 있어요. 허락하면 에이전트가 이 Mac에서 무엇이든 할 수 있게 돼요.",
     "once": "<name>이번 대화만</name>: 대화가 끝나면 다시 물어봐요.",
     "always": "<name>계속 허용</name>: 이 Mac의 모든 에이전트가 앞으로도 쓸 수 있어요. 한 요청에서 앱을 옮겨 갈 때만 다시 물어봐요.",
     "real": "누른 것은 진짜예요. 보내기를 누르면 바로 보내지고, 누를 때마다 묻지 않아요.",
+    "realAsked": "누른 것은 진짜예요. 보내기를 누르면 바로 보내져요. 그래서 누를 때마다 먼저 물어봐요.",
     "sends": "에이전트가 읽은 글은 {maker}를 만든 회사로 전송돼요.",
-    "takeOff": "에이전트 › Mac 앱에서 언제든 뺄 수 있어요.",
+    "takeOff": "계속 허용한 앱은 에이전트 › Mac 앱에서 언제든 뺄 수 있어요.",
     "also": {
       "title": "{app}도 함께 쓰게 할까요?",
       "who": "{agent}가 {read}{josa} 읽은 뒤 {app}에서 누르려고 해요.",
@@ -24,6 +27,7 @@
   },
   "atWork": {
     "title": "{app}에서 작업 중",
+    "asks": "{app}에 대한 답을 기다려요",
     "time": "{elapsed}째, 마지막 동작 {last} 전",
     "open": "{title}, 대화 열기"
   },
@@ -54,12 +58,12 @@
   },
   "stop": "중지",
   "step": {
-    "open": "‘{part}’ 앱 실행",
-    "press": "‘{part}’ 누름",
-    "write": "‘{text}’ 적음",
-    "set": "‘{part}’ 바꿈",
-    "menu": "메뉴 ‘{part}’ 누름",
-    "key": "{part} 키 누름"
+    "open": "‘{part}’ 앱을 열었어요",
+    "press": "‘{part}’{josa} 눌렀어요",
+    "write": "‘{text}’{josa} 적었어요",
+    "set": "‘{part}’{josa} 바꿨어요",
+    "menu": "메뉴 ‘{part}’{josa} 눌렀어요",
+    "key": "{part} 키를 눌렀어요"
   },
   "became": {
     "shows": "‘{what}’{josa} 보여요",

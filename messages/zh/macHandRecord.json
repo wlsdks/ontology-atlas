@@ -61,8 +61,8 @@
     "detail": "切换到其他应用后，请点按“继续”。"
   },
   "permission": {
-    "off": "Atlas Hand 已在 macOS 中关闭",
-    "wasOff": "Atlas Hand 当时已在 macOS 中关闭",
+    "off": "macOS 尚未允许 Atlas Hand",
+    "wasOff": "macOS 未允许 Atlas Hand，因此已停止",
     "nothing": "还没有点按任何内容。",
     "detail": "打开后，请点按“继续”。",
     "asked": "macOS 尚未允许 {app}"

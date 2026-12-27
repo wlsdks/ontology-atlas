@@ -10,13 +10,25 @@ import type { HandAtWork, HandRecord, HandStep } from '../contract';
 import { useHandPress } from '../model/use-hand-press';
 import { useAppInSentence, useParticle, useTimeOfDay } from '../model/use-hand-words';
 import { AppIcon } from './AppIcon';
+import { AskMacos } from './AskMacos';
 import { HandFailure } from './HandFailure';
+import { MacHandSteps } from './MacHandSteps';
+import { PermissionSteps } from './PermissionSteps';
 
-/** What the hand did in one app in one turn, as Atlas read it and never as the agent told it. `waiting` is its work that still waits after the turn. */
-export function MacHandRecord({ record, waiting, onGoOn }: { record: HandRecord; waiting: HandAtWork | null; onGoOn: (send: boolean) => void }) {
+interface MacHandRecordProps {
+  record: HandRecord;
+  /** Its work that still waits after the turn. */
+  waiting: HandAtWork | null;
+  isListAddedTo: boolean;
+  onGoOn: (send: boolean) => void;
+}
+
+/** What the hand did in one app in one turn, as Atlas read it and never as the agent told it. */
+export function MacHandRecord({ record, waiting, isListAddedTo, onGoOn }: MacHandRecordProps) {
   const t = useTranslations('macHandRecord');
   const { press, pressing, failure } = useHandPress();
   const { title, detail } = useEndingWords(record, waiting);
+  const waitsForMacos = waiting?.waits === 'permission' || waiting?.waits === 'app-permission';
   const goOn = async () => {
     const went = await press('go-on', () => offerAndPress('hand_go_on', { conversation: record.conversation, whileInFront: false }));
     if (went) onGoOn(went.did.send);
@@ -30,7 +42,14 @@ export function MacHandRecord({ record, waiting, onGoOn }: { record: HandRecord;
           {record.ending.kind === 'shown' ? <Check aria-hidden size={ICON_SIZE.lg} className="ml-1.5 inline text-[color:var(--color-status-success)]" /> : null}
         </p>
         {detail ? <p className="break-keep wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]">{detail}</p> : null}
-        {waiting ? <Button variant="outline" size="sm" className="mt-2 w-fit" data-testid="mac-hand-go-on" busy={pressing === 'go-on'} onClick={() => void goOn()}>{t('goOn')}</Button> : null}
+        {record.steps.length > 0 ? <MacHandSteps work={record} isNamed={false} /> : null}
+        {waiting?.waits === 'permission' ? <PermissionSteps isListAddedTo={isListAddedTo} className="mt-1" /> : null}
+        {waiting ? (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {waitsForMacos ? <AskMacos isLoud={false} /> : null}
+            <Button variant="outline" size="sm" className="w-fit" data-testid="mac-hand-go-on" busy={pressing === 'go-on'} onClick={() => void goOn()}>{t('goOn')}</Button>
+          </div>
+        ) : null}
         <HandFailure sentence={failure} />
       </div>
     </section>

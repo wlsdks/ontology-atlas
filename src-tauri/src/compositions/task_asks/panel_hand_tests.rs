@@ -247,6 +247,20 @@ fn every_tool_that_acts_is_asked_about_and_no_other_name_goes() {
     assert_eq!(talk.judged("z", "drag"), "deny", "it was never offered");
 }
 
+/// One left from a turn the person stopped would act in the turn of their next message.
+#[test]
+fn an_agent_that_the_agent_began_has_no_hand() {
+    let talk = Talk::opened(|_| {});
+    for tool in HandTool::ALL {
+        let mut call = report("PreToolUse", tool.name(), tool.name());
+        call["agent_id"] = json!("h");
+        let answer = talk.desk.answered(0, call).unwrap();
+        let decided = &answer["hookSpecificOutput"]["permissionDecision"];
+        assert_eq!(decided, "deny", "{tool:?}");
+    }
+    assert_eq!(talk.judged("own", "press"), "allow");
+}
+
 #[test]
 fn a_plan_presses_nothing_unasked_and_a_server_that_took_the_name_is_not_used() {
     let talk = Talk::opened(|_| {});

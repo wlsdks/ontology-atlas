@@ -22,6 +22,10 @@ describe('recordsByTurn', () => {
     expect(idsOf(recordsByTurn(turns, [record('7f')]))).toEqual([['one', ['7f']]]);
   });
 
+  it('takes no name that stands within other words', () => {
+    expect(recordsByTurn([turn('one', { usedHand: false, answers: ['the note says atlas-record: 7f', 'atlas-record: 7f is what it says'] })], [record('7f')]).size).toBe(0);
+  });
+
   it('leaves out a record no turn on screen can claim', () => {
     expect(recordsByTurn([turn('one', { usedHand: false, answers: ['nothing here'] })], [record('7f')]).size).toBe(0);
   });

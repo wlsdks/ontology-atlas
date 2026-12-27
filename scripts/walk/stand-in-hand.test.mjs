@@ -52,6 +52,19 @@ test("a stop is answered while an act is under way, and no act below it starts",
   assert.equal(said.at(-1).told, "act");
 });
 
+test("an act that is called back does not start, and one that went out is named", () => {
+  const { hand, said, slow } = begun();
+  hand.hear(press(1, "Slow"));
+  hand.hear(press(2, "Add"));
+  hand.hear(press(3, "Nothing"));
+  hand.hear({ id: 4, ask: "call_back", act: 2 });
+  assert.deepEqual(said.slice(1), [{ id: 2, told: "refused", why: "stopped" }, { id: 4, told: "stopped", sent: null }]);
+  hand.hear({ id: 5, ask: "call_back", act: 1 });
+  assert.deepEqual(said.at(-1), { id: 5, told: "stopped", sent: 1 });
+  slow[0]();
+  assert.deepEqual(said.slice(-2).map(({ id, told }) => [id, told]), [[1, "act"], [3, "act"]]);
+});
+
 test("it says what macOS would, as its settings tell it", () => {
   const { hand, settings, last } = begun({ permission: "off" });
   hand.hear({ id: 1, ask: "permission", app });

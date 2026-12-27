@@ -16,6 +16,7 @@ export function useAppInSentence() {
 export function useWorkTitle({ app, waits }: HandAtWork): string {
   const t = useTranslations('macHandTalk');
   const said = useAppInSentence()(app);
+  if (waits === 'person') return t('atWork.asks', { app: said.app });
   if (waits === 'front') return t('front.title', { app: said.app, josa: said.object });
   if (waits === 'app-permission') return t('permission.missing', { app: said.app, josa: said.object });
   return waits === 'permission' ? t('permission.title') : t('atWork.title', { app: said.app });

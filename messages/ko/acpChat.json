@@ -263,6 +263,10 @@
     "readSource": "자료 읽기",
     "lookInApp": "앱 화면 보기",
     "pressInApp": "앱에서 누르기",
+    "writeInApp": "앱에 글 적기",
+    "setInApp": "앱에서 값 바꾸기",
+    "menuInApp": "앱 메뉴 누르기",
+    "keyInApp": "앱에서 키 누르기",
     "readCode": "코드 살펴보기",
     "checkPages": "문서 점검",
     "deleteNode": "개념 지우기",
@@ -629,6 +633,7 @@
     "heldBack": {
       "reads-only": "이 요청에서는 읽기만 할 수 있어요",
       "not-of-atlas": "다른 서버가 Atlas 서버의 이름을 쓰고 있어요",
+      "not-for-a-helper": "Mac 앱은 대화하는 에이전트만 쓸 수 있어요",
       "not-judged": "Atlas가 제때 확인하지 못했어요",
       "not-of-the-round": "이 자동화가 할 수 있는 일이 아니에요",
       "not-a-read": "이름만 봐서는 읽기만 하는 도구인지 알 수 없어요"

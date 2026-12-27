@@ -140,6 +140,10 @@ impl PanelHand {
         let Some(tool) = HandTool::named(named).filter(|_| of_the_run) else {
             return Some(Goes::No(WhyHeldBack::NotOfAtlas));
         };
+        // One left from a stopped turn goes on, and no report tells which message its call belongs to.
+        if call.is_of_a_helper {
+            return Some(Goes::No(WhyHeldBack::NotForAHelper));
+        }
         // The turn may be held to more by now, or be held on to more than what comes next.
         let turn = self.now().turn;
         let limit = turn.map_or(limit, |held| held.max(limit));

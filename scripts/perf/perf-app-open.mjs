@@ -32,7 +32,7 @@
 // `--walk=search` types names into the map's palette key by key (lib/keystroke-script.mjs) and times
 // each keystroke to the rows drawn for it (lib/search-walk.js); a keystroke never answered exits 1.
 // Run one at a time.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
@@ -40,6 +40,7 @@ import { measureAtRest } from './lib/at-rest.mjs';
 import { printBudgetTable } from './lib/budgets.mjs';
 import { childrenOf, footprintCategories, footprints, MACOS_TOOL, processName, vmmapRegions, webkitHelpers } from './lib/macos-memory.mjs';
 import { ensurePerfApp, OUT_OF_SIGHT_ENV, PERF_APP_IDENTIFIER, runsOutOfSight, unregisterPerfApp } from './lib/perf-app.mjs';
+import { spawnHeard } from '../lib/desktop-app/spawn-heard.mjs';
 import { captureWindow } from '../lib/verify-macos/visual-evidence.mjs';
 import { parseOnscreenWindows, readOnscreenWindows, windowCaptureTargets } from '../lib/verify-macos/window-accessibility.mjs';
 import { searchFigures, typedQueries } from './lib/search-figures.mjs';
@@ -195,7 +196,7 @@ async function launch(vault, { walks, idleS, capMs, label, composition }) {
   const before = new Set(webkitHelpers().keys());
   mkdirSync(HOME, { recursive: true });
   const launchedAt = Date.now();
-  child = spawn(app.executable, [], {
+  const heard = spawnHeard(app.executable, [], {
     cwd: join(app.bundle, 'Contents', 'MacOS'),
     env: {
       ...process.env,
@@ -206,13 +207,8 @@ async function launch(vault, { walks, idleS, capMs, label, composition }) {
       ONTOLOGY_ATLAS_VERIFY_WINDOW_SIZE: '1512x900',
       ...(VISIBLE ? {} : { [OUT_OF_SIGHT_ENV]: '1' }),
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
   });
-  let stdout = '';
-  child.stdout.on('data', (chunk) => {
-    stdout += chunk;
-  });
-  child.stderr.on('data', () => {});
+  child = heard.child;
   const helpers = new Map();
   const childNames = {};
   const samples = [];
@@ -264,7 +260,7 @@ async function launch(vault, { walks, idleS, capMs, label, composition }) {
   const crashedAt = exitedAt;
   const final = await quitAndRead();
   const stdoutPath = join(RUNS, `${label}.stdout.txt`);
-  writeFileSync(stdoutPath, stdout);
+  writeFileSync(stdoutPath, heard.stdout());
   return { pid: child.pid, launchedAt, exitedAt: crashedAt, helpers: Object.fromEntries(helpers), webContent, childNames, samples, cpuSamples, page: final, extra, shots, stdoutPath };
 
   async function quitAndRead() {
