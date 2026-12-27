@@ -6,7 +6,7 @@
 
 use std::io::{self, Read};
 use std::ops::{Deref, DerefMut};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::de::Error as _;
 use thiserror::Error;
@@ -126,12 +126,23 @@ pub fn read_stored<T>(
     own: u32,
     parse: impl FnOnce(&[u8]) -> serde_json::Result<T>,
 ) -> io::Result<StoredRecord<T>> {
+    read_stored_within(path, field, own, u64::MAX, parse)
+}
+
+/// [`read_stored`] of a file that is damaged where it is longer than `most` bytes: no more is read.
+pub fn read_stored_within<T>(
+    path: &Path,
+    field: &str,
+    own: u32,
+    most: u64,
+    parse: impl FnOnce(&[u8]) -> serde_json::Result<T>,
+) -> io::Result<StoredRecord<T>> {
     let damaged = |why, found| Ok(StoredRecord::Damaged(Damage { why, found }));
     let opened = perform_read(path, || match plain_file::open_read(path) {
         Err(error) if plain_file::is_link_refusal(&error) => Ok(None),
         opened => opened.map(Some),
     });
-    let mut file = match opened {
+    let file = match opened {
         Ok(Some(file)) => file,
         Ok(None) => return damaged(serde_json::Error::custom("a link"), Replaces::Unreadable),
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(StoredRecord::Absent),
@@ -147,7 +158,10 @@ pub fn read_stored<T>(
         return damaged(serde_json::Error::custom("no file"), found);
     }
     let mut bytes = Vec::new();
-    file.read_to_end(&mut bytes)?;
+    let read = file.take(most.saturating_add(1)).read_to_end(&mut bytes)?;
+    if u64::try_from(read).is_ok_and(|read| read > most) {
+        return damaged(serde_json::Error::custom("too long"), found);
+    }
     if reads_as_newer(&*bytes, field, own)? {
         return Ok(StoredRecord::Newer);
     }
@@ -162,7 +176,8 @@ pub fn read_stored<T>(
 }
 
 /// Writes `bytes`, the text of `kept`, over the version `kept` was read from, creating the folder.
-/// A file that is no longer that version is left as it is; a damaged one is set aside first.
+/// A file that is no longer that version is left as it is; a damaged one is set aside once the new one is
+/// on the disk, and stands in its place again where that cannot take it.
 pub fn replace_stored<T>(
     path: &Path,
     kept: &mut Kept<T>,
@@ -173,15 +188,8 @@ pub fn replace_stored<T>(
             std::fs::create_dir_all(folder)
         })?;
     }
-    if kept.is_damaged {
-        if version_at(path)? != kept.replaces {
-            return Err(StoredError::Changed);
-        }
-        make_private(&set_aside(path)?);
-        kept.replaces = Replaces::NoFile;
-        kept.is_damaged = false;
-    }
     let mut written = None;
+    let mut aside = None;
     let mut is_changed = false;
     let flushed = write_file_durably_with(
         path,
@@ -195,11 +203,24 @@ pub fn replace_stored<T>(
             if is_changed {
                 return Err(io::ErrorKind::AlreadyExists.into());
             }
+            if kept.is_damaged {
+                aside = Some(perform(Operation::Rename, path, || set_aside(path))?);
+            }
             Ok(())
         },
     );
     if is_changed {
         return Err(StoredError::Changed);
+    }
+    if let Some(copy) = &aside {
+        if flushed.is_err() && has_put_back(copy, path) {
+            // The renames moved its change time.
+            kept.replaces = version_at(path)?;
+        } else {
+            make_private(copy);
+            kept.replaces = Replaces::NoFile;
+            kept.is_damaged = false;
+        }
     }
     let flushed = flushed?;
     if let Some(written) = written {
@@ -212,6 +233,30 @@ pub fn replace_stored<T>(
         kept.replaces = Replaces::Read(standing);
     }
     Ok(flushed)
+}
+
+/// Never over a file that has come there since.
+fn has_put_back(copy: &Path, path: &Path) -> bool {
+    matches!(version_at(path), Ok(Replaces::NoFile))
+        && perform(Operation::Rename, path, || {
+            std::fs::rename(literal_path(copy), literal_path(path))
+        })
+        .is_ok()
+}
+
+/// Moves a damaged file beside itself with nothing in its place, and answers with the name of the copy.
+/// One that is no longer the version that was read stays.
+pub fn set_aside_stored(path: &Path, damage: &Damage) -> Result<PathBuf, StoredError> {
+    if version_at(path)? != damage.found {
+        return Err(StoredError::Changed);
+    }
+    let copy = perform(Operation::Rename, path, || set_aside(path))?;
+    make_private(&copy);
+    if let Some(folder) = path.parent() {
+        // Without the flush a power loss can bring the damaged one back, to be set aside again.
+        let _ = flush_folder(folder);
+    }
+    Ok(copy)
 }
 
 /// A damaged file may have come from anywhere, with any permissions; what it says is as private as before.
@@ -262,7 +307,6 @@ fn version_at(path: &Path) -> io::Result<Replaces> {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::PathBuf;
 
     use super::*;
     use crate::fault_points::{Fault, FaultRun};
@@ -384,6 +428,57 @@ mod tests {
             .find(|other| *other != path)
             .unwrap();
         assert_eq!(text(&aside), "[");
+    }
+
+    #[test]
+    fn a_damaged_record_stands_as_it_was_after_every_save_that_failed() {
+        for at in 0.. {
+            let (folder, path) = placed("[");
+            let mut kept = read(&path).unwrap().or_first(Vec::new).unwrap();
+            kept.push("a".into());
+            let run = FaultRun::under(folder.path(), at, Fault::Fails);
+            let saved = save(&path, &mut kept);
+            let reached = run.reached();
+            drop(run);
+            if saved.is_ok() {
+                if reached.is_none() {
+                    break;
+                }
+                continue;
+            }
+            assert_eq!(text(&path), "[", "{reached:?}");
+            assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
+            save(&path, &mut kept).unwrap();
+            assert_eq!(text(&path), r#"["a"]"#, "{reached:?}");
+        }
+    }
+
+    #[test]
+    fn a_record_longer_than_its_most_is_damaged_and_one_as_long_is_not() {
+        let whole = r#"["a"]"#;
+        let (_folder, path) = placed(whole);
+        let within = |most| {
+            read_stored_within(&path, "format", 1, most, |bytes| {
+                serde_json::from_slice::<Vec<String>>(bytes)
+            })
+        };
+        let long = u64::try_from(whole.len()).unwrap();
+        assert!(matches!(within(long), Ok(StoredRecord::Own(_))));
+        assert!(matches!(within(long - 1), Ok(StoredRecord::Damaged(_))));
+    }
+
+    #[test]
+    fn a_damaged_record_is_moved_aside_alone_and_one_repaired_since_stays() {
+        let (_folder, path) = placed("[");
+        let Ok(StoredRecord::Damaged(damage)) = read(&path) else {
+            panic!("it is damaged")
+        };
+        let copy = set_aside_stored(&path, &damage).unwrap();
+        assert_eq!((path.exists(), &*text(&copy)), (false, "["));
+        fs::write(&path, r#"["theirs"]"#).unwrap();
+        let again = set_aside_stored(&path, &damage);
+        assert!(matches!(again, Err(StoredError::Changed)));
+        assert_eq!(text(&path), r#"["theirs"]"#);
     }
 
     #[test]

@@ -42,7 +42,7 @@ secret-text = { path = "../secret-text" }
 # The answers as the page reads them; already in the graph.
 serde = { version = "1", features = ["derive"] }
 # The kept line of a work; already in the graph.
-serde_json = "1.0.157"
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 terminal-host = { path = "../terminal-host" }
 # A task's id is the id of its Claude Code session, which is one by its type.
 uuid = { version = "1", features = ["serde", "v4"] }

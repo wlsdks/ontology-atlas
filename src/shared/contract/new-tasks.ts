@@ -5,10 +5,14 @@ declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
     /** What the new tasks of a repository start with, and what they can start with. */
     new_task_settings: { kind: 'fetch'; input: NewTaskSettingsInput; output: NewTaskSettingsOutput; code: never };
+    /** Which of the repositories that are named hold a setting of their own for new tasks. */
+    new_task_settings_projects: { kind: 'fetch'; input: NewTaskSettingsProjectsInput; output: NewTaskSettingsProjectsOutput; code: never };
   }
   interface Acts {
     /** Keeps one setting for the new tasks of a repository, or puts it back. */
     new_task_setting_keep: { kind: 'act'; input: NewTaskSettingKeepInput; shown: null; did: NewTaskSettingKept; code: 'new-task-setting-branch-gone' | 'new-task-setting-file-unread' | 'new-task-setting-no-project' | 'new-task-setting-no-such-choice' | 'new-task-setting-not-saved' | 'new-task-setting-place-unusable' | 'new-task-setting-prefix-refused' };
+    /** Moves a damaged file with the settings of new tasks aside, so that they can be kept again. */
+    new_task_settings_start_over: { kind: 'act'; input: NewTaskSettingsStartOverInput; shown: null; did: NewTaskSettingsStartedOver; code: 'new-task-settings-start-over-file-unread' | 'new-task-settings-start-over-not-saved' };
   }
 }
 
@@ -59,7 +63,12 @@ branches: Array<BranchToStartFrom>, };
 /**
  * What the new tasks of one project start with.
  */
-export type NewTaskChoices = { file: SettingsFile, startingPoint: KeptStart, prefix: string | null, place: KeptPlace, };
+export type NewTaskChoices = { file: SettingsFile,
+/**
+ * The settings of this project that are damaged alone. Each counts as not kept until it is kept or put
+ * back, which replaces it and nothing else.
+ */
+unreadable: Array<SettingName>, startingPoint: KeptStart, prefix: string | null, place: KeptPlace, };
 
 /**
  * One setting of a project to keep, or to put back to Atlas's own way.
@@ -86,9 +95,28 @@ repositoryPath: string, };
 
 export type NewTaskSettingsOutput = { "kind": "read", settings: NewTaskChoices, } | { "kind": "unread", why: NoNewTasks, };
 
+export type NewTaskSettingsProjectsInput = { repositoryPaths: Array<string>, };
+
+export type NewTaskSettingsProjectsOutput = {
+/**
+ * Those of the asked that hold a value of their own, a damaged one included, as they were asked.
+ * Empty where the whole file is damaged.
+ */
+repositoryPaths: Array<string>, };
+
+export type NewTaskSettingsStartOverInput = Record<symbol, never>;
+
+export type NewTaskSettingsStartedOver = {
+/**
+ * The damaged file lies beside its place now. `false`: it was not damaged, and stays as it is.
+ */
+isSetAside: boolean, };
+
 export type NoNewTasks = "not-supported-here" | "not-granted" | "no-repository";
 
 export type PlaceStands = "usable" | "gone" | "inside-another";
+
+export type SettingName = "starting-point" | "prefix" | "place";
 
 /**
  * Takes the change back, once or more, until Atlas is closed.

@@ -3,7 +3,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::answers::{BaseGone, PickedPlace};
+use crate::answers::{BaseGone, PickedPlace, UnopenedAgent};
 
 fn text<const MOST: usize>(text: &str) -> atlas_contract::Text<MOST> {
     serde_json::from_value(json!(text)).unwrap()
@@ -313,9 +313,23 @@ fn a_place_inside_a_repository_or_its_git_folder_is_not_taken() {
     assert_eq!(task.folder, desk.at("together/search"));
 }
 
-/// While the start waits for its turn, the place it looked at becomes a link to another.
+/// While the start waits for its turn, the place it looked at becomes a link to another folder, or
+/// another repository.
 #[test]
 fn a_place_swapped_while_a_start_waits_gets_no_folder() {
+    let link = |desk: &Desk| {
+        fs::remove_dir(desk.at("trees")).unwrap();
+        std::os::unix::fs::symlink(desk.at("bait"), desk.at("trees")).unwrap();
+    };
+    let repository = |desk: &Desk| {
+        fs::remove_dir(desk.at("trees")).unwrap();
+        desk.repository("trees");
+    };
+    swapped_while_a_start_waits(link);
+    swapped_while_a_start_waits(repository);
+}
+
+fn swapped_while_a_start_waits(swap: impl Fn(&Desk)) {
     let desk = Desk::new();
     desk.keep_place("shop", "trees");
     fs::create_dir(desk.at("bait")).unwrap();
@@ -325,8 +339,7 @@ fn a_place_swapped_while_a_start_waits_gets_no_folder() {
     let (work, ask) = (desk.work.clone(), desk.ask("fix login"));
     let start = thread::spawn(move || work.start(&Turns::of_the_app(), &ask));
     until(|| !desk.kept().is_empty(), || "it waits".into());
-    fs::remove_dir(desk.at("trees")).unwrap();
-    std::os::unix::fs::symlink(desk.at("bait"), desk.at("trees")).unwrap();
+    swap(&desk);
     drop(turn);
     let (_, ended, said, left) = failed(start.join().unwrap());
     assert_eq!((ended, left.is_nothing()), (SetUpEnd::Failed, true));
@@ -334,8 +347,50 @@ fn a_place_swapped_while_a_start_waits_gets_no_folder() {
         said[0].starts_with(desk.at("trees").to_str().unwrap()),
         "{said:?}"
     );
-    assert_eq!(fs::read_dir(desk.at("bait")).unwrap().count(), 0);
+    assert!(!desk.at("trees/fix-login").exists());
     assert_eq!(git(&desk.at("shop"), &["for-each-ref"]), before);
+}
+
+/// The repository's own hook puts another folder in the place of the one Git made.
+#[test]
+fn no_agent_opens_in_a_folder_that_was_replaced_since_it_was_made() {
+    let desk = Desk::new();
+    desk.hook("here=$(pwd); cd ..; mv \"$here\" \"$here-away\"; mkdir \"$here\"");
+    let StartAnswer::WithoutAgent { why, task } = desk.start("fix login") else {
+        panic!("an agent opened in it")
+    };
+    assert_eq!(why, UnopenedAgent::Folder(Refusal::FolderReplaced));
+    assert!(task.terminals.is_empty() && desk.calls().is_empty());
+    let told = serde_json::to_value(why).unwrap();
+    assert_eq!(told, json!({ "is": "folderReplaced" }));
+}
+
+#[test]
+fn a_value_that_is_damaged_alone_counts_as_not_kept_and_is_named() {
+    let desk = Desk::new();
+    desk.keep_for("shop", &prefix("fix/")).unwrap();
+    desk.keep_place("shop", "trees");
+    let whole = fs::read_to_string(desk.settings_file()).unwrap();
+    fs::write(desk.settings_file(), whole.replace("fix/", "a b")).unwrap();
+    let Preview::Would {
+        branch,
+        folder,
+        settings_file,
+        unreadable,
+        ..
+    } = desk.preview_of(&ForThisTask::default())
+    else {
+        panic!("it would start")
+    };
+    assert_eq!((settings_file, &*branch), (SettingsFile::Read, "fix-login"));
+    assert_eq!(folder, desk.at("trees/fix-login"));
+    assert_eq!(unreadable, [SettingName::Prefix]);
+    assert_eq!(desk.settings_of("shop").unreadable, [SettingName::Prefix]);
+    let to = None;
+    desk.keep_for("shop", &NewTaskSetting::Prefix { to })
+        .unwrap();
+    assert_eq!(desk.settings_of("shop").unreadable, []);
+    assert!(desk.settings_of("shop").place.kept.is_some());
 }
 
 #[test]
@@ -415,7 +470,7 @@ fn an_undo_brings_back_what_stood_before() {
 #[test]
 fn a_damaged_file_starts_a_task_atlas_s_own_way_and_is_left_as_it_is() {
     let desk = Desk::new();
-    desk.keep_for("shop", &prefix("fix/")).unwrap();
+    let SettingUndo(undo) = desk.keep_for("shop", &prefix("fix/")).unwrap();
     let whole = fs::read_to_string(desk.settings_file()).unwrap();
     // Read a moment ago with the prefix.
     let Preview::Would { branch, .. } = desk.preview_of(&ForThisTask::default()) else {
@@ -438,7 +493,13 @@ fn a_damaged_file_starts_a_task_atlas_s_own_way_and_is_left_as_it_is() {
     );
     assert_eq!(desk.started("fix login").branch, "fix-login");
     assert_eq!(desk.settings_of("shop").file, SettingsFile::Damaged);
-    let kept = desk.keep_for("shop", &prefix("fix/"));
-    assert_eq!(kept, Err(SettingNotKept::FileUnread));
+    for setting in [
+        prefix("fix/"),
+        prefix(""),
+        NewTaskSetting::Undo { id: text(&undo) },
+    ] {
+        let kept = desk.keep_for("shop", &setting);
+        assert_eq!(kept, Err(SettingNotKept::FileUnread), "{setting:?}");
+    }
     assert_eq!(fs::read_to_string(desk.settings_file()).unwrap(), damaged);
 }

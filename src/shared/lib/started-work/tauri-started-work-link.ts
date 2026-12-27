@@ -58,12 +58,21 @@ export const startedWorkFile = (repositoryPath: string, task: string, path: stri
 /** What the new tasks of the project start with now, and what they can start with. */
 export const newTaskSettings = (repositoryPath: string) => call('new_task_settings', { repositoryPath });
 
+/** Which of the open projects that are named hold a kept value for new tasks, a damaged one included. None while the whole file is damaged. */
+export const projectsWithNewTaskSettings = (repositoryPaths: string[]) => call('new_task_settings_projects', { repositoryPaths });
+
 /**
  * Keeps one setting for the new tasks of the project: `automatic`, `null` or `beside` puts Atlas's own way back.
- * The answer's `undo` id, sent as the setting `undo`, brings back what stood before.
+ * While the file is `damaged` each is refused; `startNewTaskSettingsOver` clears that. The answer's `undo` id, sent as the setting `undo`, brings back what stood before.
  */
 export const keepNewTaskSetting = (repositoryPath: string, setting: NewTaskSetting) =>
   offerAndPress('new_task_setting_keep', { repositoryPath, setting });
+
+/**
+ * Moves the damaged file with the settings of every project aside, so that they can be kept again. `isSetAside`
+ * is false where it was not damaged, and then nothing changed.
+ */
+export const startNewTaskSettingsOver = () => offerAndPress('new_task_settings_start_over', {});
 
 /** Opens the system's folder picker for where new worktrees go. It keeps nothing. Null when the person chose nothing. */
 export const pickNewTaskPlace = (repositoryPath: string, dialogTitle: string): Promise<Told<PickedPlace> | null> =>

@@ -26,6 +26,7 @@ fn new_task_settings_answers_what_is_kept_and_what_can_be() {
         "kind": "read",
         "settings": {
             "file": "read",
+            "unreadable": [],
             "startingPoint": { "kept": null, "automatic": "main", "branches": [develop, main] },
             "prefix": null,
             "place": { "kept": null, "beside": desk.at("shop-worktrees") },

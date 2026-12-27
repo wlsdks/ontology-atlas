@@ -22,7 +22,7 @@ use crate::git::FindBase;
 use crate::kept_lines::{KeptLine, KeptLines};
 use crate::making::{MOST_TIME, Made, claims, make};
 use crate::project::{Project, Reserved, left_out};
-use crate::project_settings::{Found, ProjectSettings};
+use crate::project_settings::{ProjectSettings, Told as Settled};
 use crate::report::{length_of_request, request_behind, with_request};
 use crate::terminals::{self, At, Conversation, Told};
 use crate::what_came::{KeptEnd, KeptTurn, ReportAsked};
@@ -42,8 +42,8 @@ pub use who_is_signed_in::signed_in;
 
 pub use new_tasks::{
     BranchToStartFrom, ChosenPlace, ChosenStart, ForThisTask, KeptBranch, KeptFolder, KeptPlace,
-    KeptStart, NewTaskChoices, NewTaskSetting, PlaceStands, SettingChange, SettingNotKept,
-    SettingUndo, SettingsFile,
+    KeptStart, NewTaskChoices, NewTaskSetting, PlaceStands, SettingChange, SettingName,
+    SettingNotKept, SettingUndo, SettingsFile,
 };
 use new_tasks::{Picked, Undone};
 
@@ -316,7 +316,7 @@ impl StartedWork {
                 why: Refusal::NotSupportedHere,
             };
         }
-        let (read, found) = match self.recent_project(repository, own) {
+        let (read, settled) = match self.recent_project(repository, own) {
             Ok(read) => read,
             Err(why) => return Preview::Refused { why },
         };
@@ -333,7 +333,8 @@ impl StartedWork {
             branch: shown,
             from: project.from.clone(),
             base_gone: project.base_gone.clone(),
-            settings_file: found.into(),
+            settings_file: settled.found.into(),
+            unreadable: settled.unreadable,
             left_out: *left_out,
             report_request: request_behind(message),
             problem: checked_message(message, report)
@@ -347,7 +348,7 @@ impl StartedWork {
         &self,
         repository: &Path,
         own: &ForThisTask,
-    ) -> Result<(Arc<(Project, LeftOut)>, Found), Refusal> {
+    ) -> Result<(Arc<(Project, LeftOut)>, Settled), Refusal> {
         let recent = self.held().read.as_ref().and_then(|read| {
             let is_recent = read.asked == repository && read.at.elapsed() < PROJECT_KEPT;
             is_recent.then(|| Arc::clone(&read.project))
@@ -356,13 +357,13 @@ impl StartedWork {
             && (self.settings.is_granted)(repository)
             && self.wanted(&project.0.shared, own)? == project.0.wanted
         {
-            let (_, found) = self.kept_for(&project.0.shared);
-            return Ok((project, found));
+            let settled = self.kept_for(&project.0.shared);
+            return Ok((project, settled));
         }
         let project = Project::read(repository, &self.settings, |shared| {
             self.wanted(shared, own)
         })?;
-        let (_, found) = self.kept_for(&project.shared);
+        let settled = self.kept_for(&project.shared);
         let left_out = left_out(&project.top, &self.settings);
         let project = Arc::new((project, left_out));
         self.held().read = Some(RecentRead {
@@ -370,7 +371,7 @@ impl StartedWork {
             at: Instant::now(),
             project: Arc::clone(&project),
         });
-        Ok((project, found))
+        Ok((project, settled))
     }
 
     /// Makes the folder and the branch, runs the repository's own set-up and starts Claude Code
@@ -396,7 +397,7 @@ impl StartedWork {
                 &project,
                 &making.branch,
                 self.most_time,
-                (self.settings.environment)(),
+                &self.settings,
                 &is_broken_off,
             ),
             Ok(None) | Err(DoorCode::AppClosing) => Made::nothing(SetUpEnd::Stopped, Vec::new()),
@@ -413,7 +414,7 @@ impl StartedWork {
         making.succeed(folder, set_up);
         // With Git's own spelling of the folder.
         self.keep(id);
-        let opened = self.open_agent(id, ask.size);
+        let opened = self.open_first_agent(id, ask.size);
         if self.held().is_over {
             return StartAnswer::Refused {
                 why: Refusal::Quitting,
@@ -423,6 +424,14 @@ impl StartedWork {
             Ok(_) => StartAnswer::Started { task },
             Err(why) => StartAnswer::WithoutAgent { task, why },
         })
+    }
+
+    /// The repository's own set-up has run since the folder was made, and another may stand there.
+    fn open_first_agent(&self, id: Uuid, size: Size) -> Result<String, UnopenedAgent> {
+        if !self.held().is_broken_off(id) {
+            self.check_folder(id).map_err(UnopenedAgent::Folder)?;
+        }
+        self.open_agent(id, size)
     }
 
     /// The answer about a task, unless the person took it off meanwhile.

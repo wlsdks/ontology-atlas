@@ -4,7 +4,7 @@ use agent_accounts::Refusal as AccountRefusal;
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::tasks::SettingsFile;
+use crate::tasks::{SettingName, SettingsFile};
 
 /// Where the new branch begins: the branch Monitor compares with, as this computer last fetched it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -45,6 +45,8 @@ pub enum Preview {
         base_gone: Option<BaseGone>,
         /// Whether what the person kept for new tasks could be read. Without it this is Atlas's own way.
         settings_file: SettingsFile,
+        /// The settings of this project that are damaged alone, and count as not kept.
+        unreadable: Vec<SettingName>,
         left_out: LeftOut,
         /// The sentence Start puts behind the message, where the person leaves it there. None where the
         /// message is empty or a command of the agent, which takes what follows for its own.
@@ -193,6 +195,9 @@ pub enum UnopenedAgent {
         why: AccountRefusal,
     },
     Ended,
+    /// The folder is not the one that was made for the task, as `Continue` would refuse it.
+    #[serde(untagged)]
+    Folder(Refusal),
 }
 
 /// What a failed start made and could not take away without force.
@@ -583,7 +588,8 @@ mod tests {
                 fetched_at: None,
             },
             base_gone: None,
-            settings_file: SettingsFile::Damaged,
+            settings_file: SettingsFile::Read,
+            unreadable: vec![SettingName::StartingPoint],
             left_out: LeftOut::IgnoredFiles,
             report_request: Some("tell"),
             problem: Some(Refusal::TooLong { most: 1, count: 2 }),
@@ -594,7 +600,8 @@ mod tests {
             "folder": "/f",
             "from": { "name": "main", "isRemote": false, "commit": "c", "committedAt": 1, "fetchedAt": null },
             "baseGone": null,
-            "settingsFile": "damaged",
+            "settingsFile": "read",
+            "unreadable": ["starting-point"],
             "leftOut": "ignoredFiles",
             "reportRequest": "tell",
             "problem": { "is": "tooLong", "most": 1, "count": 2 },

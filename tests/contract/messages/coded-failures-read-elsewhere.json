@@ -562,7 +562,7 @@
         "file": "src-tauri/src/compositions/new_tasks/operations/new_task_setting_keep.rs"
       }
     ],
-    "why": "No screen keeps one yet. The file is left as it is until a setting is put back."
+    "why": "No screen keeps one yet. The file is left as it is until the person starts over."
   },
   "new-task-setting-not-saved": {
     "reader": "background",
@@ -572,5 +572,23 @@
       }
     ],
     "why": "No screen keeps one yet. The disk did not take it, and nothing changed."
+  },
+  "new-task-settings-start-over-file-unread": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/new_tasks/operations/new_task_settings_start_over.rs"
+      }
+    ],
+    "why": "No screen starts over yet. A newer Atlas wrote the file, or the system did not hand it over, and it stays."
+  },
+  "new-task-settings-start-over-not-saved": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src-tauri/src/compositions/new_tasks/operations/new_task_settings_start_over.rs"
+      }
+    ],
+    "why": "No screen starts over yet. The disk did not take it, and the damaged file stays where it is."
   }
 }
