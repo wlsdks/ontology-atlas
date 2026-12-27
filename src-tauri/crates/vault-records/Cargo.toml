@@ -39,6 +39,8 @@ serde = { version = "1", features = ["derive"] }
 # Each line of a log is a JSON object. `raw_value` gives an item of a file as its writer spelled it, so
 # a change keeps every other byte.
 serde_json = { version = "1.0.157", features = ["raw_value"] }
+# The host and the login of a server's address, read as a client reads them; already in the lock.
+url = "2"
 
 [lints]
 workspace = true

@@ -23,6 +23,8 @@ const connector: ConnectorRecord = {
   env: [],
   headers: [],
   enabled: true,
+  folder: '/vault',
+  line: 'digest',
 };
 
 const launch = { kind: 'app-bundled' as const, command: '/app/ontology-atlas-mcp', args: [] };

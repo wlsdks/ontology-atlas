@@ -267,6 +267,7 @@
   "talk-open-too-long": "시작하지 못했어요. 메시지가 너무 길어요. 줄여서 다시 보내 주세요.",
   "talk-open-no-such-model": "시작하지 못했어요. Claude Code에 이 이름의 모델이 없어요. 다른 모델을 골라 주세요.",
   "talk-open-connector-name-taken": "시작하지 못했어요. 연결한 도구 두 개의 이름이 같아요. 에이전트 화면에서 하나의 이름을 바꿔 주세요.",
+  "talk-open-connector-changed": "시작하지 못했어요. 연결한 도구가 허용한 뒤에 바뀌었어요. 에이전트 화면에서 확인하고 다시 허용해 주세요.",
   "talk-open-connector-secret-missing": "시작하지 못했어요. 연결한 도구의 키가 없어요. 에이전트 화면에서 다시 입력해 주세요.",
   "talk-open-needs-claude-code": "시작하지 못했어요. Codex로는 이 화면이 허용하는 일만 하도록 막을 수 없어요. 입력창 아래에서 Claude Code를 골라 주세요.",
   "talk-open-connector-needs-claude-code": "시작하지 못했어요. 키가 들어 있을 수 있는 연결한 도구는 Codex에 넘길 수 없어요. 에이전트 화면에서 그 도구를 끄거나, 입력창 아래에서 Claude Code를 골라 주세요.",

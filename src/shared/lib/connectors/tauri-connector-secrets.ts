@@ -1,13 +1,10 @@
 /**
  * Bridge over `src-tauri/crates/agent-setup/src/connectors/secrets.rs`. A token only travels down: no command returns a
- * stored value (a Rust source test pins it). What starts an agent carries a reference that Rust
- * swaps for the value, so the WebView never holds the token. Without Tauri every
+ * stored value (a Rust source test pins it). Rust reads the reference in the
+ * folder's file and gives the agent the value, so the WebView never holds the token. Without Tauri every
  * wrapper returns `null`.
  */
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
-
-/** A connector's value that is a secret holds this key and its reference, never the value. */
-export const ACP_SECRET_REF_KEY = '__atlasSecretRef';
 
 /** Rust `ConnectorSecretStatus` (serde camelCase). */
 export interface ConnectorSecretStatus {

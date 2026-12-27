@@ -5,9 +5,8 @@ mod generated_types_tests;
 
 pub(crate) use talk_left_running::{LOOKS_FOR, LeftRunning};
 pub(crate) use talk_open::{
-    AtlasServerFor, ConnectorReached, ConnectorValue, ConnectorValueIs, HandOfTalk,
-    HandedConnector, RoundChanges, TalkMode, TalkOpenFailure, TalkOpenInput, TalkOpened, TalkPanel,
-    TalkProgram, TalkRun,
+    AtlasServerFor, HandOfTalk, HandedConnector, RoundChanges, TalkMode, TalkOpenFailure,
+    TalkOpenInput, TalkOpened, TalkPanel, TalkProgram, TalkRun,
 };
 #[cfg(target_os = "macos")]
 pub(crate) use task_ask_answer::TaskAskAnswer;

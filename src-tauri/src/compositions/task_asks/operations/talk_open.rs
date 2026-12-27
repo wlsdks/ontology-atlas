@@ -32,7 +32,6 @@ const LONGEST_TEXT: usize = 1024 * 1024;
 /// The guidance of a panel, which is a few pages.
 const LONGEST_INSTRUCTIONS: usize = 256 * 1024;
 const LONGEST_WORD: usize = 8 * 1024;
-const MOST_WORDS: usize = 256;
 const MOST_SERVERS: usize = 64;
 /// Until the person looks at the terminal, whose view then says its own.
 const UNSEEN: Size = Size {
@@ -162,40 +161,14 @@ pub(crate) enum AtlasServerFor {
     },
 }
 
+/// What it starts Atlas reads from the folder's file. That a person allowed it is the page's word.
 #[wire(input)]
 pub(crate) struct HandedConnector {
+    /// The folder whose file holds it: a fix runs in another one.
+    pub(crate) folder: AskedVault,
     pub(crate) name: Text<LONGEST_ID>,
-    pub(crate) reached: ConnectorReached,
-}
-
-#[wire(input)]
-pub(crate) enum ConnectorReached {
-    ByCommand {
-        command: Text<LONGEST_WORD>,
-        args: List<Text<LONGEST_WORD>, MOST_WORDS>,
-        env: List<ConnectorValue, MOST_WORDS>,
-    },
-    OverHttp {
-        url: Text<LONGEST_WORD>,
-        headers: List<ConnectorValue, MOST_WORDS>,
-    },
-}
-
-#[wire(input)]
-pub(crate) struct ConnectorValue {
-    pub(crate) name: Text<LONGEST_WORD>,
-    pub(crate) value: ConnectorValueIs,
-}
-
-#[wire(input)]
-pub(crate) enum ConnectorValueIs {
-    Plain {
-        value: Text<LONGEST_WORD>,
-    },
-    /// The token in the system's keychain under this reference. The page never has it.
-    Secret {
-        reference: Text<LONGEST_WORD>,
-    },
+    /// The digest of what runs, as the page was told it: the file must have that line still.
+    pub(crate) line: Text<LONGEST_ID>,
 }
 
 #[wire(input)]
@@ -276,6 +249,8 @@ pub(crate) enum TalkOpenFailure {
     NoSuchModel,
     /// Two connectors have one name, or one takes a name that Atlas's server may have.
     ConnectorNameTaken,
+    /// The folder's file has no such connector, or another line for it than the page named.
+    ConnectorChanged,
     /// A token of a connector is not in the keychain, or the keychain does not give it.
     ConnectorSecretMissing,
     /// Nothing holds the program that was named to what this run may do.
@@ -308,6 +283,7 @@ impl FailureCode for TalkOpenFailure {
             Self::TooLong => "talk-open-too-long",
             Self::NoSuchModel => "talk-open-no-such-model",
             Self::ConnectorNameTaken => "talk-open-connector-name-taken",
+            Self::ConnectorChanged => "talk-open-connector-changed",
             Self::ConnectorSecretMissing => "talk-open-connector-secret-missing",
             Self::NeedsClaudeCode => "talk-open-needs-claude-code",
             Self::ConnectorNeedsClaudeCode => "talk-open-connector-needs-claude-code",
@@ -333,6 +309,7 @@ impl FailureCode for TalkOpenFailure {
             | Self::ConnectorNeedsClaudeCode
             | Self::ConnectorNameTaken => FailureClass::Invalid,
             Self::NoFolder
+            | Self::ConnectorChanged
             | Self::ConnectorSecretMissing
             | Self::FixGone
             | Self::CannotGoOn

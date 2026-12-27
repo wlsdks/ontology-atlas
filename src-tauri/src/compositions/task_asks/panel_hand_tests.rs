@@ -18,7 +18,7 @@ use turn_door::{
 use turn_engine::{TalkStanding, TalkView};
 use uuid::Uuid;
 
-use super::super::operations::TalkOpenInput;
+use super::super::operations::{TalkOpenFailure, TalkOpenInput};
 use super::super::panel_run::{OfOpening, OfTheApp, PlaceOfRun, check};
 use super::super::tests::act;
 use super::super::tests::panel::{PanelDesk, nothing_of_the_app};
@@ -401,12 +401,10 @@ fn no_connector_takes_the_name_of_the_hand() {
     let desk = PanelDesk::new();
     let named = |name: &str| {
         let mut asked = desk.new_talk();
-        asked["connectors"] = json!([{
-            "name": name, "reached": { "kind": "by-command", "command": "x", "args": [], "env": [] },
-        }]);
-        check(&serde_json::from_value(asked).unwrap()).is_ok()
+        asked["connectors"] = desk.has_connectors(&[json!({ "name": name })]);
+        check(&serde_json::from_value(asked).unwrap())
     };
-    assert!(named("atlas-handy") && named("my-atlas-hand"));
+    assert!(named("atlas-handy").is_ok() && named("my-atlas-hand").is_ok());
     for taken in [
         "atlas-hand",
         "Atlas hand",
@@ -414,6 +412,7 @@ fn no_connector_takes_the_name_of_the_hand() {
         "atlas-hand__look",
         "atlas.hand-two",
     ] {
-        assert!(!named(taken), "{taken}");
+        let refused = matches!(named(taken), Err(TalkOpenFailure::ConnectorNameTaken));
+        assert!(refused, "{taken}");
     }
 }
