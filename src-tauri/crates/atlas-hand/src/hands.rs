@@ -104,16 +104,14 @@ fn running_as_picked(
 
 impl Apps for Hands {
     fn permission(&mut self, app: Option<&BundleId>) -> Permission {
-        match app {
-            Some(app) => permission(app),
-            None => {
-                let asks = !std::mem::replace(&mut self.has_had_macos_ask, true);
-                if quiet_hand::permission_at_all(asks) {
-                    Permission::Allowed
-                } else {
-                    Permission::Off
-                }
-            }
+        if let Some(app) = app {
+            return permission(app);
+        }
+        let asks = !std::mem::replace(&mut self.has_had_macos_ask, true);
+        if quiet_hand::permission_at_all(asks) {
+            Permission::Allowed
+        } else {
+            Permission::Off
         }
     }
 
