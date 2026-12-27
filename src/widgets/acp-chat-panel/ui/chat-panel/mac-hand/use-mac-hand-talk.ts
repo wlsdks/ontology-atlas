@@ -42,8 +42,10 @@ function turnsOf(events: readonly AcpEvent[], beganAt: ReadonlyMap<string, numbe
     else if (event.kind === 'tool') {
       const turn = turns.at(-1);
       if (!turn) continue;
+      if (!isHandTool(event.title)) continue;
+      turn.usedHand = true;
+      // Another tool may answer with any words, a file's too.
       if (event.rawOutput !== undefined) turn.answers.push(event.rawOutput);
-      turn.usedHand ||= isHandTool(event.title);
     }
   }
   return turns;

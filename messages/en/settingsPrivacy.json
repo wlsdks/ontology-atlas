@@ -35,7 +35,8 @@
     "tool-downloads": "Coding agent installs",
     "connectors": "MCP servers",
     "git-remote": "Git push, pull and fetch",
-    "coding-tools": "Coding agents: what they read, including text in the Mac apps you chose",
+    "coding-tools": "Coding agents",
+    "coding-tools-with-hand": "Coding agents: what they read, including text in the Mac apps you chose",
     "git-pr-descriptions": "GitHub PR descriptions",
     "vector-model": "Search-by-meaning model download"
   },

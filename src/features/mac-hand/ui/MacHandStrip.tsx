@@ -9,6 +9,7 @@ import type { HandAtWork } from '../contract';
 import { useHandPress } from '../model/use-hand-press';
 import { useElapsed, useWorkTitle } from '../model/use-hand-words';
 import { AppIconAtWork } from './AppIcon';
+import { AskMacos } from './AskMacos';
 import { HandFailure } from './HandFailure';
 import { PermissionSteps } from './PermissionSteps';
 
@@ -35,7 +36,7 @@ export function MacHandStrip({ work, isListAddedTo, isStopping, onStop, onGoOn }
   const elapsed = useElapsed();
   const now = useNow();
   const { press, pressing, failure } = useHandPress();
-  const { app, waits, steps } = work;
+  const { waits, steps } = work;
   const title = useWorkTitle(work);
   const detail = waits === 'front' ? t('front.detail')
     : waits === 'permission' ? t(steps.length === 0 ? 'permission.detail' : 'permission.begun')
@@ -53,7 +54,7 @@ export function MacHandStrip({ work, isListAddedTo, isStopping, onStop, onGoOn }
       className="-mx-[var(--card-pad)] -mt-[var(--card-pad)] mb-[var(--card-pad)] flex flex-col gap-3 rounded-t-card border-b border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-[var(--card-pad)]"
     >
       <div className="flex items-center gap-3">
-        <AppIconAtWork app={app} size="strip" />
+        <AppIconAtWork work={work} size="strip" />
         <div className="min-w-0 flex-1">
           <p className="break-keep text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{title}</p>
           <p className="break-keep text-body leading-body tabular-nums text-[color:var(--color-text-secondary)]">{detail}</p>
@@ -64,7 +65,7 @@ export function MacHandStrip({ work, isListAddedTo, isStopping, onStop, onGoOn }
       {waits === 'front' ? (
         <Button variant="outline" size="sm" className="w-fit" data-testid="mac-hand-go-on-in-front" busy={pressing === 'go-on'} onClick={() => void goOnInFront()}>{t('front.goOn')}</Button>
       ) : waits === 'permission' || waits === 'app-permission' ? (
-        <Button size="sm" variant={waits === 'permission' ? undefined : 'outline'} className="w-fit" data-testid="mac-hand-permission-ask" busy={pressing === 'permission'} onClick={() => void press('permission', () => offerAndPress('hand_permission_ask', {}))}>{t('permission.ask')}</Button>
+        <AskMacos isLoud={waits === 'permission'} />
       ) : null}
       <HandFailure sentence={failure} />
     </section>

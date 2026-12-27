@@ -41,7 +41,7 @@ function AtWork({ work, onOpen }: { work: HandAtWork; onOpen: () => void }) {
         onClick={onOpen}
         className={controlClass({ shape: 'icon', size: 'lg', className: 'size-11' })}
       >
-        <AppIconAtWork app={work.app} size="rail" />
+        <AppIconAtWork work={work} size="rail" />
       </button>
     </Tooltip>
   );

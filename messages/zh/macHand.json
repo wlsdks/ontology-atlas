@@ -42,7 +42,7 @@
     "only-looked": "只查看了内容",
     "stopped": "已停止",
     "waits-for-front": "你在使用应用，所以等待了",
-    "permission-off": "当时已在 macOS 中关闭"
+    "permission-off": "macOS 未允许，因此已停止"
   },
   "runsCode": "这个应用也能运行命令。",
   "shut": {

@@ -60,7 +60,14 @@ const INTENT_LABEL_KEYS: Readonly<Record<string, string>> = {
 
 /** The calls by which an agent uses the person's apps. */
 const HAND_PREFIX = `mcp__${HAND_SERVER_NAME}__`;
-const HAND_TOOL_KEYS: Readonly<Record<string, string>> = { look: 'lookInApp', press: 'pressInApp' };
+const HAND_TOOL_KEYS: Readonly<Record<string, string>> = {
+  look: 'lookInApp',
+  press: 'pressInApp',
+  write: 'writeInApp',
+  set: 'setInApp',
+  menu: 'menuInApp',
+  key: 'keyInApp',
+};
 
 export const isHandTool = (name: string | null | undefined): boolean => name?.trim().startsWith(HAND_PREFIX) === true;
 

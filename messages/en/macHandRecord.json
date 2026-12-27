@@ -61,8 +61,8 @@
     "detail": "Go to another app, then press Go on."
   },
   "permission": {
-    "off": "Atlas Hand is switched off in macOS",
-    "wasOff": "Atlas Hand was switched off in macOS",
+    "off": "macOS does not allow Atlas Hand yet",
+    "wasOff": "Stopped because macOS did not allow Atlas Hand",
     "nothing": "Nothing has been pressed yet.",
     "detail": "Switch it on, then press Go on.",
     "asked": "macOS does not allow {app} yet"

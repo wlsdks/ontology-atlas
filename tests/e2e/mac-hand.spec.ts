@@ -68,7 +68,7 @@ async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): 
         return { shown: null };
       },
       press: async () => {
-        const row = picked([REMINDERS, NOTES, MAIL].find(({ id }) => id === picking)!, { permission: "off" });
+        const row = picked([REMINDERS, NOTES, MAIL].find(({ id }) => id === picking)!, { permission: "unknown" });
         present.picks.push(row);
         desk.heard.push(`pick ${picking}`);
         await tell({ kind: "picked", row });
@@ -153,6 +153,10 @@ test.describe("the apps agents may use", () => {
     await expect(list).toContainText("메모");
     await expect(page.getByTestId("mac-hand-open")).toHaveCount(0);
 
+    // macOS is asked once the app is on the list, so the first row does not know yet.
+    await expect(list).toContainText("macOS 권한을 아직 확인하지 못했어요");
+    await expect(page.getByTestId("mac-hand-permission")).toHaveCount(0);
+    await desk.tell({ kind: "picked", row: picked(NOTES, { permission: "off" }) });
     await expect(page.getByTestId("mac-hand-permission")).toContainText("macOS에서 처음 한 번만 허락하면 끝나요");
     await page.getByTestId("mac-hand-permission-ask").click();
     await list.getByRole("button", { name: "메모 빼기" }).click();
@@ -172,7 +176,8 @@ test.describe("the question before an app is used", () => {
       await desk.tell({ kind: "asks", ask: asks() });
 
       const card = page.getByRole("group", { name: "미리 알림을 쓰게 할까요?" });
-      await expect(card).toContainText("누른 것은 진짜예요. 보내기를 누르면 바로 보내지고, 누를 때마다 묻지 않아요.");
+      // The Library asks before each write unless the person chose otherwise there.
+      await expect(card).toContainText("그래서 누를 때마다 먼저 물어봐요.");
       await expect(page.getByTestId("acp-status-words")).toContainText("승인 대기 중");
       await card.getByRole("button", { name: label, exact: true }).click();
       await expect(card).toHaveCount(0);
@@ -267,6 +272,19 @@ test("the strip says how to allow the hand once, and what to do where macOS allo
   await expect(strip.getByTestId("mac-hand-permission-ask")).toBeVisible();
 });
 
+test("work that waits for the person's yes says so, without the ring of a hand at work", async ({ page }) => {
+  await openFolder(page);
+  const desk = await installDesk(page);
+  await openChat(page);
+  await request(page, "우유를 장보기 목록에 넣어 줘");
+  await desk.tell({ kind: "works", atWork: works({ waits: "person" }) });
+  const atWork = page.getByTestId("mac-hand-at-work");
+  await expect(atWork).toHaveAccessibleName("미리 알림에 대한 답을 기다려요, 대화 열기");
+  await expect(atWork.locator(".hand-ring")).toHaveCount(0);
+  await desk.tell({ kind: "works", atWork: works() });
+  await expect(atWork.locator(".hand-ring")).toHaveCount(1);
+});
+
 test("the strip shows the app at work, and its Stop ends both the hand and the turn", async ({ page }) => {
   const harness = await openFolder(page);
   const desk = await installDesk(page);
@@ -287,7 +305,7 @@ test("the strip shows the app at work, and its Stop ends both the hand and the t
   await expect(page.getByTestId("acp-chat-hint")).toHaveCount(0);
   await expect(strip).toContainText(/\d+초째, 마지막 동작 \d+초 전/);
   const transcript = page.getByTestId("acp-chat-transcript");
-  await expect(transcript.getByTestId("mac-hand-steps").getByRole("listitem")).toHaveText(["1‘장보기’ 누름‘장보기’가 보여요", "2‘새로운 미리 알림’ 누름화면이 바뀌었어요", "3‘우유’ 적음‘우유’가 보여요"]);
+  await expect(transcript.getByTestId("mac-hand-steps").getByRole("listitem")).toHaveText(["1‘장보기’를 눌렀어요‘장보기’가 보여요", "2‘새로운 미리 알림’을 눌렀어요화면이 바뀌었어요", "3‘우유’를 적었어요‘우유’가 보여요"]);
   await expect(transcript).not.toContainText("생각하는 중");
   // One Stop on screen, the strip's.
   await expect(chatOf(page).getByRole("button", { name: "중지" })).toHaveCount(1);
@@ -352,6 +370,7 @@ test("a record stands under its own turn when a second turn follows", async ({ p
   await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
   const line = page.getByTestId("mac-hand-record");
   await expect(line).toContainText("‘장보기’에 ‘우유’가 보여요");
+  await expect(line.getByTestId("mac-hand-steps").getByRole("listitem")).not.toHaveCount(0);
 
   await request(page, "고마워");
   await harness.answer(page, "천만에요.");

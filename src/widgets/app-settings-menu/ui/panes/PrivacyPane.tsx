@@ -5,6 +5,7 @@ import { useLocalVaultActions, useLocalVaultState } from '@/entities/vault-sessi
 import { useForgetEverything } from '@/features/vault-switch';
 import { forgetRememberedChoices } from '@/features/acp-session';
 import { useUpdateAutoCheck } from '@/features/app-update';
+import { useIsHandOffered } from '@/features/mac-hand';
 import {
   forgetMachineApprovals,
   useMachineApprovalList,
@@ -69,6 +70,7 @@ export function PrivacyLead() {
 
 function OutboundRow({ path, control }: { path: OutboundPath; control?: ReactNode }) {
   const t = useTranslations('settingsPrivacy');
+  const readsMacApps = useIsHandOffered() && path.id === 'coding-tools';
   const sendsContent = path.carries === 'what-you-send';
   const unseen = path.carries === 'agent-sends' || path.carries === 'provider-owned';
   return (
@@ -80,7 +82,7 @@ function OutboundRow({ path, control }: { path: OutboundPath; control?: ReactNod
       className="flex min-h-14 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
     >
       <div className="min-w-0 flex-1 basis-56">
-        <p className="text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{t(`paths.${path.id}`)}</p>
+        <p className="text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{t(readsMacApps ? 'paths.coding-tools-with-hand' : `paths.${path.id}`)}</p>
         <p className="mt-0.5 text-body leading-body text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">
           <span data-trigger={path.trigger}>{t(`trigger.${path.trigger}`)}</span>
           {path.hosts.map((host) => (
