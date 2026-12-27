@@ -154,7 +154,7 @@ impl Desk {
 
 fn is_running(task: &StartedTask) -> bool {
     let mut terminals = task.terminals.iter();
-    terminals.any(|terminal| terminal.agent == Some(Agent::Running))
+    terminals.any(|terminal| terminal.is_running && terminal.agent == Some(Agent::Running))
 }
 
 #[test]
