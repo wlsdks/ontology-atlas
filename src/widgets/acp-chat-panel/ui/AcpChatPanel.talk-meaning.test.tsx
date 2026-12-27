@@ -116,7 +116,7 @@ beforeEach(async () => {
   await mkdir(dirname(notePath()), { recursive: true });
   await writeFile(notePath(), NOTE);
   vi.stubGlobal('isTauri', true);
-  vi.stubGlobal('__TAURI_INTERNALS__', { invoke: answer });
+  vi.stubGlobal('__TAURI_INTERNALS__', { invoke: answer, unregisterCallback: () => {} });
 });
 afterEach(async () => {
   await resetPanel();
