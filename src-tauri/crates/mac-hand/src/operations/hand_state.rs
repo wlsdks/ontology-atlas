@@ -5,7 +5,7 @@ use atlas_contract::{Operation, Stream, wire};
 
 use crate::Desk;
 use crate::state::{
-    AppId, HandAsk, HandAskId, HandAtWork, HandConversation, HandRecord, HandRecordId, HandTrouble,
+    AppId, HandAsk, HandAskId, HandAtWork, HandConversation, HandRecord, HandRecordId, HandSwitch, HandTrouble,
     PickRow,
 };
 
@@ -19,6 +19,7 @@ pub(crate) struct HandStateInput {}
 pub(crate) struct HandStateSnapshot {
     /// `false` where there is no hand at all: not a Mac, or a build without it.
     pub(crate) is_offered: bool,
+    pub(crate) switch: HandSwitch,
     /// The person adds Atlas Hand to the list in System Settings, as macOS 27.3 wants it. Before that it is in
     /// the list, and they switch it on.
     pub(crate) is_list_added_to: bool,
@@ -34,6 +35,9 @@ pub(crate) struct HandStateSnapshot {
 /// Each takes the place of what was told of the same thing before, or takes it away.
 #[wire(output)]
 pub(crate) enum HandStateItem {
+    Switched {
+        switch: HandSwitch,
+    },
     Troubled {
         /// `null` once there is none.
         trouble: Option<HandTrouble>,
@@ -81,6 +85,7 @@ impl Stream for HandState {
 
     fn fold(present: &mut HandStateSnapshot, item: HandStateItem) {
         match item {
+            HandStateItem::Switched { switch } => present.switch = switch,
             HandStateItem::Troubled { trouble } => present.trouble = trouble,
             HandStateItem::Picked { row } => {
                 put(&mut present.picks, row, |one, new| one.id == new.id);

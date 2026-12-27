@@ -48,6 +48,8 @@ pub(crate) enum NoAnswer {
     Late,
     /// The helper is never in that app, whoever asks.
     Never,
+    /// The switch is off, and nothing went out.
+    TurnedOff,
 }
 
 impl Asked {

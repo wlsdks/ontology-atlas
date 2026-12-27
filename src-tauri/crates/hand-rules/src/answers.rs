@@ -24,6 +24,8 @@ pub enum Code {
     /// Another conversation has the hand in this app.
     InUse,
     StoppedByPerson,
+    /// The person has turned every agent's use of this Mac off.
+    TurnedOff,
     NotRunning,
     SeveralCopies,
     /// The helper is of another build than this Atlas, or is not there.
@@ -47,6 +49,7 @@ impl Code {
             Self::InFront => "in_front",
             Self::InUse => "in_use",
             Self::StoppedByPerson => "stopped_by_person",
+            Self::TurnedOff => "turned_off",
             Self::NotRunning => "not_running",
             Self::SeveralCopies => "several_copies",
             Self::RestartAtlas => "restart_atlas",

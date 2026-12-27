@@ -17,6 +17,7 @@ use crate::desk::now_ms;
 use crate::record_file::Began;
 use crate::run::Run;
 use crate::state::{AppName, HandPermission, HandWaits};
+use crate::switch::Asker;
 use crate::written::may_act;
 
 /// The helper tells within a quarter of a second who is in front.
@@ -40,6 +41,7 @@ pub(crate) fn unanswered(why: NoAnswer) -> Answer {
         NoAnswer::Gone => Code::RestartAtlas.into(),
         NoAnswer::Late => Answer::saying(Code::LookFirst, TOO_SLOW),
         NoAnswer::Never => Code::Never.into(),
+        NoAnswer::TurnedOff => Code::TurnedOff.into(),
     }
 }
 
@@ -52,15 +54,20 @@ struct Sent {
 impl Desk {
     /// For what changes nothing, so a helper that ended meanwhile is started and asked once more. One that was
     /// too slow would be too slow again.
-    pub(crate) fn asks_again(&self, what: &AskOf) -> Result<(Life, ToldOf), NoAnswer> {
+    pub(crate) fn asks_again(&self, by: Asker, what: &AskOf) -> Result<(Life, ToldOf), NoAnswer> {
         for _ in 0..2 {
+            if by == Asker::Agent && !self.board().switch.is_on() {
+                return Err(NoAnswer::TurnedOff);
+            }
             let life = self.hand().wake().ok_or(NoAnswer::Gone)?;
-            let Some(asked) = self.hand().send(life, what.clone()) else {
+            let Some(asked) = self.sends_for(by, life, what.clone())? else {
                 continue;
             };
             match answered(self.hand(), life, &asked, self.hand().answers_within()) {
                 Ok(told) => return Ok((life, told)),
-                Err(why @ (NoAnswer::Late | NoAnswer::Never)) => return Err(why),
+                Err(why @ (NoAnswer::Late | NoAnswer::Never | NoAnswer::TurnedOff)) => {
+                    return Err(why);
+                }
                 Err(NoAnswer::Gone) => {}
             }
         }
@@ -156,6 +163,7 @@ impl Desk {
             };
             let run = run.id;
             board.tell_work(call.turn.of, id);
+            self.lets_the_helper_go(&board);
             (run, step)
         };
         match step {

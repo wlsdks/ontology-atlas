@@ -38,6 +38,7 @@ pub fn to_crash(act: &str, folder: &Path) -> Option<ToCrash> {
     let mut asked_of_the_hand = None;
     match act {
         "hand_pick" | "hand_unpick" | "hand_ask_answer" => item.place = Some(flips.clone()),
+        "hand_turn_off" | "hand_turn_on" => {}
         "hand_stop" | "hand_permission_ask" => asked_of_the_hand = Some(flips.clone()),
         _ => return None,
     }
@@ -49,12 +50,22 @@ pub fn to_crash(act: &str, folder: &Path) -> Option<ToCrash> {
         as_asked(what)
     });
     let records = folder.join("hand");
+    let is_a_turn = matches!(act, "hand_turn_off" | "hand_turn_on");
+    let flips = if is_a_turn {
+        crate::switch::file_in(&records)
+    } else {
+        flips
+    };
+    if act == "hand_turn_on" {
+        std::fs::create_dir_all(&records).expect("the folder is made");
+        flip(&flips, true);
+    }
     let mac = PlantedMac::with(&[notes]);
     let desk = desk_over(mac, item, hand, &records, Duration::ZERO, None);
     let turn = turn(1, AskedBy::Person);
     let input = match act {
         "hand_pick" | "hand_unpick" => json!({ "id": NOTES }),
-        "hand_permission_ask" => json!({}),
+        "hand_permission_ask" | "hand_turn_off" | "hand_turn_on" => json!({}),
         "hand_stop" => {
             desk.turn_begins(&turn);
             told(&desk, &turn, "look", json!({ "app": NOTES }));

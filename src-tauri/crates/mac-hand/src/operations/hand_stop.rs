@@ -1,20 +1,14 @@
-use std::time::Duration;
-
 use act_door::{Became, Cleared, EffectOf, LineFollows, OfferOf, Offered, Performs, Record};
 use atlas_contract::{
     Act, Budget, FailureClass, FailureCode, Halt, Operation, Text, lists_codes, wire,
 };
-use hand_rules::wire::{AskOf, ToldOf};
+use hand_rules::wire::ToldOf;
 
 use crate::Desk;
 use crate::at_work::Work;
-use crate::atlas_hand::answered;
 use crate::board::Board;
-use crate::run::Run;
 use crate::state::AppName;
-
-/// The person waits for it, and a helper that does not answer is ended.
-const ANSWERS_A_STOP: Duration = Duration::from_secs(2);
+use crate::switch::OnItsWay;
 
 pub(crate) struct HandStop;
 
@@ -31,13 +25,6 @@ pub(crate) struct HandStopped {
 }
 
 pub(crate) struct WorkToStop(String);
-
-/// An act that is written down, and of which nobody has told yet what became.
-struct OnItsWay {
-    /// The number the helper was asked with; none for the opening of an app.
-    asked: Option<u64>,
-    part: String,
-}
 
 /// The app the conversation works in.
 #[derive(PartialEq)]
@@ -89,15 +76,11 @@ impl Act for HandStop {
 }
 
 impl Desk {
-    /// The helper starts none of the acts it was asked for before. One that went out cannot be called back.
     fn stop_hand(&self, target: &WorkToStop) -> Became<HandStopped, NotAtWork> {
         let Some(on_its_way) = self.lets_nothing_start(&target.0) else {
             return Became::NotDone(NotAtWork::Nothing);
         };
-        let stopped = self.hand().living().and_then(|life| {
-            let asked = self.hand().send(life, AskOf::Stop {})?;
-            answered(self.hand(), life, &asked, ANSWERS_A_STOP).ok()
-        });
+        let stopped = self.stops_the_helper();
         // The helper knows which act it was asked for has gone out. Without its word each one may have, and
         // so may what Atlas does itself.
         let may_have_gone = |act: &OnItsWay| match (&stopped, act.asked) {
@@ -114,23 +97,11 @@ impl Desk {
 
     /// The acts on their way. `None` for a conversation with nothing to stop.
     fn lets_nothing_start(&self, conversation: &str) -> Option<Vec<OnItsWay>> {
-        let mut held = self.board();
-        let board = &mut *held;
-        let app = seen(board, conversation)?;
+        let mut board = self.board();
+        let app = seen(&mut board, conversation)?;
         let (of, talk) = board.talk_named(conversation)?;
         talk.stop(app);
-        board.close_asks(|ask| ask.of == of);
-        let works = board.works.all_mut().filter(|work| work.of == of);
-        let on_its_way = works
-            .filter_map(|work| {
-                let part = work.run.as_mut().and_then(Run::is_stopped)?;
-                Some(OnItsWay {
-                    asked: work.sent.map(|(_, id)| id),
-                    part,
-                })
-            })
-            .collect();
-        board.waits_no_more(of, |_| true);
+        let on_its_way = board.halts(&[of]);
         self.has_changed();
         Some(on_its_way)
     }

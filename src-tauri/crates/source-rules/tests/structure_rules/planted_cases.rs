@@ -651,6 +651,8 @@ fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
     let stops = "ontology_atlas::compositions::task_asks::operations::talk_stop";
     let sends = "ontology_atlas::compositions::task_asks::operations::talk_send";
     let stops_the_hand = "mac_hand::operations::hand_stop";
+    let turns_the_hand_off = "mac_hand::operations::hand_turn_off";
+    let turns_the_hand_on = "mac_hand::operations::hand_turn_on";
     let lets_the_hand_go_on = "mac_hand::operations::hand_go_on";
     let adds = "ontology_atlas::notes::operations::note_add";
     for (path, remakes, takes_away) in [
@@ -659,6 +661,8 @@ fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
         (stops, 1, 0),
         (sends, 1, 1),
         (stops_the_hand, 1, 0),
+        (turns_the_hand_off, 1, 0),
+        (turns_the_hand_on, 1, 1),
         (lets_the_hand_go_on, 1, 1),
         (adds, 1, 1),
     ] {

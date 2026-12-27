@@ -1,4 +1,4 @@
-import type { HandAtWork, HandStateItem, HandStateSnapshot } from '../contract';
+import type { HandAtWork, HandStateItem, HandStateSnapshot, HandStep } from '../contract';
 
 export type HandState = HandStateSnapshot;
 
@@ -10,9 +10,19 @@ function placed<Row>(rows: readonly Row[], row: Row, isSame: (other: Row) => boo
 
 const isWorkOf = (conversation: string, app: string) => (work: HandAtWork) => work.conversation === conversation && work.app.id === app;
 
+/** The step an agent did last before the person turned the hand off, and its app; `null` where nothing had been done. */
+export function lastStepBeforeOff({ switch: { stopped }, atWork, records }: HandState): { app: HandAtWork['app']; step: HandStep } | null {
+  if (stopped === null) return null;
+  const isOfIt = (work: Pick<HandAtWork, 'conversation' | 'app'>) => work.conversation === stopped.conversation && work.app.id === stopped.app.id;
+  const step = (atWork.find(isOfIt) ?? records.findLast(isOfIt))?.steps.at(-1);
+  return step ? { app: stopped.app, step } : null;
+}
+
 /** The present after one item, as the owner of the stream folds it. */
 export function foldHandState(state: HandState, item: HandStateItem): HandState {
   switch (item.kind) {
+    case 'switched':
+      return { ...state, switch: item.switch };
     case 'picked':
       return { ...state, picks: placed(state.picks, item.row, ({ id }) => id === item.row.id) };
     case 'unpicked':

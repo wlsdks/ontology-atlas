@@ -20,6 +20,7 @@ use crate::picks_item::{KeptPicks, NoItem, NotChanged, PICKS_STAND_IN, PicksItem
 use crate::record_file::{Found, RecordFile};
 use crate::records::Records;
 use crate::state::{HandTrouble, HandWaits};
+use crate::switch::Switch;
 use crate::system_calls::installed_apps::InstalledApp;
 use crate::system_calls::{Computer, NoComputer};
 
@@ -66,6 +67,8 @@ struct Held {
     record_is_opened: Once,
     /// The picks as Atlas knows them. Its lock is held over the Keychain, so there is one change at a time.
     picking: Mutex<KeptPicks>,
+    /// Held over the disk while the switch is kept, so that the last press is the one it keeps.
+    switching: Mutex<()>,
     /// The apps as they were found last.
     apps: Mutex<Option<(Instant, Arc<Vec<InstalledApp>>)>>,
     told: Arc<StreamOwner<HandState>>,
@@ -89,8 +92,8 @@ impl Default for Desk {
 }
 
 impl Desk {
-    /// The desk of the running app, whose version is `build`. It reads and starts nothing before somebody
-    /// asks for it.
+    /// The desk of the running app, whose version is `build`. Beside its switch it reads nothing before
+    /// somebody asks for it, and starts nothing.
     pub fn of_this_app(app_data: &Path, later: &Handle, build: &'static str) -> Self {
         // A build whose picks are in memory is one of a test, which must not reach the person's own files.
         if crate::IS_OFFERED && !PICKS_STAND_IN {
@@ -138,8 +141,10 @@ impl Desk {
     }
 
     pub(crate) fn over(parts: Parts) -> Self {
+        let switch = Switch::as_left(parts.records.as_deref());
         let told = Arc::new(StreamOwner::new(HandStateSnapshot {
             is_offered: parts.is_offered,
+            switch: switch.told(),
             is_list_added_to: parts.computer.is_list_added_to(),
             trouble: parts.trouble(),
             picks: Vec::new(),
@@ -149,11 +154,12 @@ impl Desk {
         }));
         Self(Arc::new(Held {
             parts,
-            board: Mutex::new(Board::telling(Arc::clone(&told))),
+            board: Mutex::new(Board::telling(Arc::clone(&told), switch)),
             record: Mutex::new(None),
             changed: Condvar::new(),
             record_is_opened: Once::new(),
             picking: Mutex::new(KeptPicks::default()),
+            switching: Mutex::default(),
             apps: Mutex::new(None),
             told,
         }))
@@ -340,6 +346,13 @@ impl Desk {
         let picks = self.board().picks.clone();
         let picks = self.present(picks);
         self.board().set_picks(picks);
+    }
+
+    pub(crate) fn switching(&self) -> MutexGuard<'_, ()> {
+        self.0
+            .switching
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn picking(&self) -> MutexGuard<'_, KeptPicks> {

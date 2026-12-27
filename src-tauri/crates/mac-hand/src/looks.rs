@@ -14,6 +14,7 @@ use crate::calls::{Call, is_over};
 use crate::desk::now_ms;
 use crate::presses::unanswered;
 use crate::state::HandWaits;
+use crate::switch::Asker;
 use crate::written::may_act;
 
 /// An app that was opened shows its window by then.
@@ -46,7 +47,7 @@ impl Desk {
             app: call.app.copy.clone(),
             requirement: call.signature.requirement.clone(),
         };
-        match self.asks_again(&what) {
+        match self.asks_again(Asker::Agent, &what) {
             Ok((by, ToldOf::Look { text, look })) => {
                 self.has_read(call, by, look)?;
                 Ok(Some(

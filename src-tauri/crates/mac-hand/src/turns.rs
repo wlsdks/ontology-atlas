@@ -15,6 +15,7 @@ use crate::record_file::Ended;
 use crate::records::record;
 use crate::run::{Run, RunEnded};
 use crate::state::HandWaits;
+use crate::switch::Asker;
 
 const LOOKS_AGAIN: Duration = Duration::from_millis(200);
 
@@ -171,7 +172,10 @@ impl Desk {
         if !is_granted && !self.board().may_use(turn.of, &app, &requirement) {
             return None;
         }
-        match self.asks_again(&AskOf::Look { app, requirement }).ok()? {
+        match self
+            .asks_again(Asker::Agent, &AskOf::Look { app, requirement })
+            .ok()?
+        {
             (life, ToldOf::Look { look, .. }) => Some((life, look)),
             _ => None,
         }

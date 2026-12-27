@@ -77,6 +77,25 @@ pub(crate) enum HandTrouble {
     AtlasNotSigned,
 }
 
+/// Whether agents may use the apps of this Mac at all.
+#[wire(output)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct HandSwitch {
+    pub(crate) is_on: bool,
+    /// `false` where it is off and the disk did not take that: the next Atlas may begin with it on.
+    pub(crate) is_kept: bool,
+    /// What acted last as it was turned off, until it is on again. Its steps are in `atWork`, and in the
+    /// newest record of that conversation and app once the turn is over.
+    pub(crate) stopped: Option<StoppedWork>,
+}
+
+#[wire(output)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct StoppedWork {
+    pub(crate) conversation: HandConversation,
+    pub(crate) app: AppName,
+}
+
 /// An agent that wants to use an app the person has not answered for.
 #[wire(output)]
 #[derive(Clone, Debug, PartialEq, Eq)]

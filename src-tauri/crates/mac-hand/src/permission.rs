@@ -12,6 +12,7 @@ use crate::calls::{Call, is_over};
 use crate::desk::now_ms;
 use crate::presses::unanswered;
 use crate::state::{HandPermission, HandWaits};
+use crate::switch::Asker;
 
 /// The person may switch it on while the call waits.
 const ASKS_AGAIN: Duration = Duration::from_secs(1);
@@ -39,7 +40,7 @@ impl Desk {
             if is.is_none() && is_late {
                 return Err(Code::PermissionOff.into());
             }
-            let is = is.map_or_else(|| self.asks_macos(Some(&call.app.copy)), Ok);
+            let is = is.map_or_else(|| self.asks_macos(Asker::Agent, Some(&call.app.copy)), Ok);
             if is.map_err(unanswered)? == HandPermission::Allowed {
                 return Ok(());
             }
@@ -61,25 +62,33 @@ impl Desk {
 
     /// macOS may ask the person about the app. Without one it puts the helper in its list, where they switch
     /// it on.
-    pub(crate) fn asks_macos(&self, app: Option<&AppCopy>) -> Result<HandPermission, NoAnswer> {
-        self.permission_in_macos(app, true)
+    pub(crate) fn asks_macos(
+        &self,
+        by: Asker,
+        app: Option<&AppCopy>,
+    ) -> Result<HandPermission, NoAnswer> {
+        self.permission_in_macos(by, app, true)
     }
 
     /// The person sees nothing of it.
     pub(crate) fn sees_in_macos(&self, app: Option<&AppCopy>) -> Result<HandPermission, NoAnswer> {
-        self.permission_in_macos(app, false)
+        self.permission_in_macos(Asker::Person, app, false)
     }
 
     fn permission_in_macos(
         &self,
+        by: Asker,
         app: Option<&AppCopy>,
         prompts: bool,
     ) -> Result<HandPermission, NoAnswer> {
         let app_asked = app.cloned();
-        let (life, told) = self.asks_again(&AskOf::Permission {
-            app: app_asked,
-            prompts,
-        })?;
+        let (life, told) = self.asks_again(
+            by,
+            &AskOf::Permission {
+                app: app_asked,
+                prompts,
+            },
+        )?;
         let is = match told {
             ToldOf::Permission { is } => is.into(),
             ToldOf::Refused {
@@ -100,7 +109,7 @@ impl Desk {
     pub(crate) fn asks_macos_later(&self, app: AppCopy) {
         self.later(move |desk| {
             // Without an answer the row goes on saying that it was not checked.
-            let _ = desk.asks_macos(Some(&app));
+            let _ = desk.asks_macos(Asker::Person, Some(&app));
         });
     }
 
@@ -112,7 +121,7 @@ impl Desk {
             .may_use(call.turn.of, &call.app.copy, requirement);
         if may && self.hand().living().is_some() {
             // The call goes on waiting whatever comes of it.
-            let _ = self.asks_macos(Some(&call.app.copy));
+            let _ = self.asks_macos(Asker::Agent, Some(&call.app.copy));
         }
     }
 }

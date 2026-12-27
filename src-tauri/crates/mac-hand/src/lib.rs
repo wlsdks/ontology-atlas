@@ -26,6 +26,7 @@ mod record_file;
 mod records;
 mod run;
 mod state;
+mod switch;
 #[cfg_attr(
     target_os = "macos",
     expect(
