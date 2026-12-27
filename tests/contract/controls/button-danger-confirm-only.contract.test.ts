@@ -11,6 +11,9 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/app/router/LeaveQuestion.tsx": {
     row: "Discard unsaved text — the question a move out of a form opens, beside Keep editing.",
   },
+  "src/features/agent-setup/ui/AgentRemoval.tsx": {
+    row: "Remove an agent Atlas set up — the dialog Remove opens, naming what it deletes and what it ends, beside Keep it.",
+  },
   "src/features/project-edit/ui/project-form-action-rows.tsx": {
     row: "Delete a project — the alert dialog opened by the edit form's Delete row, beside Cancel.",
   },

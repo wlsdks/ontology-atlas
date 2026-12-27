@@ -16,7 +16,7 @@ import type { ChatT } from './chat-panel-props';
 import { troubleHintKeysOf, troubleTitleKeyOf } from './trouble-hint-key';
 import { useProgramOfPanel } from './talk/program-context';
 
-const DOOR_CLASS = controlClass({ shape: 'chip', size: 'lg', tone: 'neutral' });
+const DOOR_CLASS = controlClass({ shape: 'chip', size: 'lg', tone: 'secondary' });
 
 /** Where Agents mends what kept the conversation from opening. */
 const MENDED_IN_AGENTS = new Map([
