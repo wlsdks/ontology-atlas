@@ -27,9 +27,7 @@ use agent_talk::{FirstQuestion, Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value};
 
 use crate::shell_word::ShellWord;
-use crate::{ModeNews, OpensIn, Program, RunningTurn, SignsIn};
-
-pub use address::address_in_folder;
+use crate::{ModeNews, OpensIn, Program, RunningTurn};
 
 const COMMAND: &str = "claude";
 /// Which folder Claude Code keeps an account in.
@@ -49,7 +47,7 @@ pub(crate) const PROGRAM: Program = Program {
     name: "Claude",
     provider: "Anthropic",
     command: COMMAND,
-    signs_in: SignsIn::InAtlas,
+    sign_in_command: None,
     settings_make_it_ask: true,
     reads_servers_from: None,
     asking_mode: "default",

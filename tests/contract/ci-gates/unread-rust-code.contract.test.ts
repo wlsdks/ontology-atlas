@@ -51,11 +51,13 @@ const FOR_TESTS: Record<string, string> = {
   'test-folder: rewrite_keeping_its_time': 'an edit that the file\'s time does not show, for the tests of a remembered read',
   'test-folder: swap_in_junction': 'puts a Windows junction where a folder stood, for the tests of a path that is swapped',
   'test-folder: until_the_test_ends': 'the path of a made folder that goes when its test\'s thread ends',
+  'test-git-settings: TESTER': 'who commits in a made repository; the crate is only ever a dev-dependency',
   'test-git-settings: until_flagged': 'a Git that waits for a file, for the tests of what happens beside it',
   'test-git-settings: place_program': 'places a small program under a name the kernel then tells of it; the crate is only ever a dev-dependency',
   'test-git-settings: git_that_never_finishes': 'a Git that hangs at one argument, for the tests of a deadline',
   'test-git-settings: git_that_waits': 'a Git that is slow at one argument, for the tests of a wait',
   'test-git-settings: forget_addresses': 'takes the addresses out of a made repository before a test copies it to another place; the crate is only ever a dev-dependency',
+  'turn-judge: into_allowed': 'why a verdict lets a call go, held to the recorded answers',
   'vault-document: body_reads': 'counts the bodies read, so a test holds that a query opens none',
 };
 

@@ -460,7 +460,7 @@ describe('Changed this conversation', () => {
 
     it('say why Atlas cannot tell, the reason of the newest first', async () => {
       const { why } = en.agentUndo.cannotTell;
-      const reasons = [[null, why.byAnEarlierAtlas], ['not-heard', why.notHeard], ['tool-without-proof', why.toolWithoutProof], ['over-the-agents', why.overTheAgents], ['since-a-command', why.sinceACommand]] as const;
+      const reasons = [[null, why.byAnEarlierAtlas], ['not-heard', why.notHeard], ['not-copied', why.notCopied], ['tool-without-proof', why.toolWithoutProof], ['over-the-agents', why.overTheAgents], ['since-a-command', why.sinceACommand]] as const;
       holding(reasons.map(([reason], at) => unsure({ id: `u-${at}`, turn: at, why: reason })));
       show();
       const said = [...(await screen.findByTestId('agent-undo-cannot-tell')).querySelectorAll('div > p + ul')].map((list) => list.previousElementSibling!.textContent);

@@ -5,7 +5,7 @@ export type ClearingError = { chatsEnded: boolean } & (
   | { code: 'busy'; folder: string }
   | { code: 'installing'; runtimeId: string }
   | { code: 'chatStillRunning'; detail: string }
-  | { code: 'signInKept'; by: 'keychain' | 'file' | 'browser'; detail: string }
+  | { code: 'signInKept'; by: 'keychain' | 'file'; detail: string }
   | { code: 'leftBehind'; detail: string }
   | { code: 'failed'; detail: string }
   | { code: 'unsupported' }

@@ -74,8 +74,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `tower-watch` | service | hosted-sessions | Keeps the control tower's answer true with nobody asking: which project each session belongs to, when to look, and what a look told |
 | `turn-engine` | service | conversations | The one conversation a page draws of an agent in a terminal: its turns, their steps and what waits for the person |
 | `agent-harness` | area | harness | What instructs a person's agents: their settings from every scope, the files a repository gives them, and the habit notes kept in their memory |
-| `agent-hosting` | area | hosted-sessions | Speaking with the agent programs Atlas hosts: starting them, passing on what they say and judging what they ask |
-| `agent-setup` | area | hosted-sessions | Having an agent program ready: finding, installing, signing in and launching it, and the servers it is handed |
+| `agent-setup` | area | hosted-sessions | Having an agent program ready: finding and installing it, taking away what Atlas kept for it, and the servers in its settings |
 | `agents-at-work` | area | hosted-sessions | Which agents work in which folder, and what every part of the Work screen asks first: the repository a person granted, its worktrees as Git lists them, and this computer |
 | `automations` | area | standing-work | What runs on the open folder by a schedule: its automation files, the ready-made ones, and the nightly check of its map |
 | `build-output-clearing` | area | hosted-sessions | What Cargo builds left in the worktrees of a repository: how much of it could go, the press that clears it, and the rule that clears it by itself |

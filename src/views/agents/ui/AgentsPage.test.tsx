@@ -89,8 +89,8 @@ const PROGRAM_FOUND = new Set<AcpRuntimeStatus['state']>(['ready', 'login-needed
 function runtime(id: string, label: string, state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}): AcpRuntimeStatus {
   return {
     id, label, description: '', website: `https://example.test/${id}`, license: null, verified: true, icon: null, brandInk: null,
-    launchKind: 'npx', state, cliPath: PROGRAM_FOUND.has(state) ? `/usr/local/bin/${id}` : null, adapterPath: null,
-    adapterPackage: null, isolated: true, installable: false, ...extra,
+    state, cliPath: PROGRAM_FOUND.has(state) ? `/usr/local/bin/${id}` : null, 
+    installable: false, ...extra,
   };
 }
 
@@ -109,10 +109,10 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/ko/agents/');
   detection.list = [
     runtime('claude-acp', 'Claude Agent', 'ready'),
-    runtime('codex-acp', 'Codex', 'ready', { isolated: false }),
+    runtime('codex-acp', 'Codex', 'ready'),
     runtime('cursor', 'Cursor', 'cli-missing'),
     runtime('gemini', 'Gemini CLI', 'cli-missing'),
-    runtime('goose', 'goose', 'cli-missing', { isolated: false }),
+    runtime('goose', 'goose', 'cli-missing'),
   ];
   folder.file = { codex: 'ready', 'claude-code': 'missing' };
   folder.entry = ENTRY;
@@ -161,7 +161,7 @@ describe('chat agents tab', () => {
   });
 
   it('with none of them on this computer, says so, leads to the guide of the maker, and shows the other agents at once', async () => {
-    detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing'), runtime('codex-acp', 'Codex', 'cli-missing'), runtime('goose', 'goose', 'ready', { isolated: false })];
+    detection.list = [runtime('claude-acp', 'Claude Agent', 'cli-missing'), runtime('codex-acp', 'Codex', 'cli-missing'), runtime('goose', 'goose', 'ready')];
     await renderPage();
     expect(await screen.findByTestId('agents-chat-empty')).toHaveTextContent(ko.agents.chat.empty.title);
     expect(screen.getByTestId('agents-install-claude')).toBeInTheDocument();
@@ -170,7 +170,7 @@ describe('chat agents tab', () => {
   });
 
   it('narrows every agent to a name typed, and says when none has it', async () => {
-    detection.list.push(runtime('amp', 'Amp', 'cli-missing', { isolated: false }));
+    detection.list.push(runtime('amp', 'Amp', 'cli-missing'));
     await renderPage();
     const claude = await plateOf('claude-acp');
     fireEvent.change(screen.getByTestId('agents-shelf-search'), { target: { value: 'goo' } });
@@ -224,7 +224,7 @@ describe('chat agents tab', () => {
   });
 
   describe('installing an agent Atlas can install', () => {
-    const grok = (state: AcpRuntimeStatus['state']) => runtime('grok-build', 'Grok Build', state, { isolated: false, installable: true, cliInApp: state === 'ready', cliPath: state === 'ready' ? '/Application Support/bin/grok' : null });
+    const grok = (state: AcpRuntimeStatus['state']) => runtime('grok-build', 'Grok Build', state, { installable: true, cliInApp: state === 'ready', cliPath: state === 'ready' ? '/Application Support/bin/grok' : null });
     beforeEach(() => {
       installing.last = {};
       installing.node.mockReset().mockResolvedValue([]);

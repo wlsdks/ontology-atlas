@@ -11,18 +11,16 @@ path: src-tauri/crates/agent-setup/src/install/setup.rs
 created_by: "agent:claude-code"
 ---
 
-Takes a person without an agent program to a working chat: it installs Node.js and the agent's command-line tool into the app's own folder, signs in, and removes them again.
+Finds the agent programs of the computer, installs one with Node.js into the app's own folder, and takes away what an earlier Atlas installed or signed in.
 
-Install runs only the plan the sheet showed: the plan is made anew inside the job and refused when its lines differ from those shown (`src-tauri/crates/agent-setup/src/install/setup/commands.rs:L181-L185`). A Node.js download whose hash is not the pinned one is refused before it is unpacked (`src-tauri/crates/agent-setup/src/install/node.rs:L340-L346`).
+A sign-in Atlas once copied is removed and the chats beside it stay. A Node.js download whose hash is not the pinned one is refused before it is unpacked (`src-tauri/crates/agent-setup/src/install/node.rs:L294-L302`).
 
 ## Includes
-- One plan of up to four steps: Node.js, the tool, its connector, and sign-in.
 - Pinned versions, shown as exact commands before anything runs.
-- Only Claude Code is set up from nothing.
-- Removal on the Agents page (`src/features/agent-setup/`) of what an earlier Atlas installed or signed in. Since 2026-12-26 no screen starts the installation.
+- Removal on the Agents page (`src/features/agent-setup/`).
 
 ## Excludes
-- Finding what is wrong with an agent already here: `capabilities/agent-environment-doctor`.
+- Signing in, and starting a chat: the person's own program does both, in a terminal.
 - Writing the Atlas server into an agent's config: `capabilities/agent-connector-setup`.
 - Installing anything outside the app's folder.
 

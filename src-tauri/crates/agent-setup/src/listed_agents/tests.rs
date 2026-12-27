@@ -1,5 +1,4 @@
 use super::*;
-use crate::launch::adapter_bin_name;
 
 #[test]
 fn the_list_is_read_and_every_row_says_what_its_agent_needs() {
@@ -29,12 +28,12 @@ fn the_list_is_read_and_every_row_says_what_its_agent_needs() {
                     agent.id
                 );
                 assert!(
-                    adapter_bin_name(package).is_some(),
+                    program_of_package(package).is_some(),
                     "{}: cannot derive the executable name",
                     agent.id
                 );
             }
-            Launch::Uvx { package } => assert!(!package.is_empty()),
+            Launch::Uvx => {}
             Launch::Binary { command } => {
                 assert!(!command.is_empty());
                 assert!(
@@ -49,7 +48,7 @@ fn the_list_is_read_and_every_row_says_what_its_agent_needs() {
 
 /// A second copy of what `agent-programs` knows would go its own way.
 #[test]
-fn the_two_programs_atlas_talks_with_are_listed_by_name_alone() {
+fn the_two_programs_atlas_opens_are_listed_by_name_alone() {
     for program in &agent_programs::PROGRAMS {
         let row = listed_agent(program.id).unwrap();
         assert!(row.cli.is_none() && row.launch.is_none(), "{}", program.id);

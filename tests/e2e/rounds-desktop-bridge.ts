@@ -140,12 +140,9 @@ const RUNTIME = {
   verified: true,
   icon: null,
   brandInk: null,
-  launchKind: "npx",
   state: "ready",
   cliPath: "/opt/homebrew/bin/claude",
-  adapterPath: null,
-  adapterPackage: "@agentclientprotocol/claude-agent-acp",
-  isolated: true,
+  
 };
 
 export async function installDesktopBridge(
