@@ -1,6 +1,6 @@
 //! `acts.log`: a line on the disk before each change, and one after it with how it ended. A line
-//! without an ending means one thing: Atlas has no record of how it ended. Where the disk was full, an
-//! act that `REMOVES_REMADE` output has one line instead, written after its change, and none if that
+//! without an ending means one thing: Atlas has no record of how it ended. An act that may be made without
+//! its line, as `Performs` declares, has one line instead, written after its change, and none if that
 //! failed too. A line says of its target only what the act put in its `Record`: numbers, short names,
 //! the last part of a path, and a mark of its repository that nobody can read back.
 
@@ -139,10 +139,16 @@ pub(crate) struct Change {
 /// The proof that the line of a change is on the disk. Only [`ActLog::will`] makes one.
 pub struct LineStands(());
 
-/// The proof that the line of a change found no room on the disk, so it follows the change.
+/// The proof that the line of a change could not be written before it, and that its act may be made all the
+/// same: the line follows the change.
 pub struct LineFollows(());
 
 impl LineFollows {
+    /// For an act that `NEEDS_NO_LOG`, whatever keeps its line from being written.
+    pub(crate) const fn for_any_reason() -> Self {
+        Self(())
+    }
+
     pub(crate) fn for_want_of_space(refused: &io::Error) -> Option<Self> {
         (refused.kind() == io::ErrorKind::StorageFull).then_some(Self(()))
     }

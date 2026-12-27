@@ -52,6 +52,11 @@ pub trait Performs<A: Act>: Send + Sync + 'static {
     /// fills the disk, and a refusal lets nothing go. No rule begins such an act.
     const ONLY_TAKES_AWAY: Option<EffectOf<A, Self, LineFollows>> = None;
 
+    /// `Some` declares that this act stops what presses in the person's own apps and gives nothing, and
+    /// names what does only that where the log is out of reach for any reason, also one that another Atlas
+    /// holds: whatever is wrong with it, what runs is to stop. No rule begins such an act.
+    const NEEDS_NO_LOG: Option<EffectOf<A, Self, LineFollows>> = None;
+
     /// Reads what would change, and changes nothing.
     fn offer(&self, input: A::Input, budget: &Budget) -> OfferOf<A, Self>
     where

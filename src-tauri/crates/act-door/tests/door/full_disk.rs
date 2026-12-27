@@ -398,3 +398,136 @@ fn a_start_after_a_death_before_the_late_line_has_no_word_of_the_change() {
     assert!(next.door.unended().unwrap().is_empty());
     assert!(next.log().is_empty(), "and no line says that it was not");
 }
+
+struct ProbeEnded;
+
+#[wire(input)]
+struct ProbeEndedInput {}
+
+impl Operation for ProbeEnded {
+    const NAME: &'static str = "probe_ended";
+    const SUMMARY: &'static str = "Takes away what goes on by itself.";
+}
+
+impl Act for ProbeEnded {
+    type Input = ProbeEndedInput;
+    type Shown = ();
+    type Did = u8;
+    type Failure = Infallible;
+}
+
+struct Stops {
+    world: World,
+}
+
+impl Stops {
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "an effect spends its proof, so it is good for one change"
+    )]
+    fn stop<Line>(&self, cleared: Cleared<'_, (), Number, Line>) -> Became<u8, Infallible> {
+        self.world.add(cleared.turn());
+        Became::Done(0)
+    }
+}
+
+/// The same act, by which of the two it declares.
+macro_rules! declares {
+    ($performer:ident, $declaration:ident) => {
+        struct $performer(Stops);
+
+        impl Performs<ProbeEnded> for $performer {
+            type Target = ();
+            type Seen = Number;
+            const $declaration: Option<EffectOf<ProbeEnded, Self, LineFollows>> =
+                Some(|this, cleared| this.0.stop(cleared));
+
+            fn offer(&self, _: ProbeEndedInput, _: &Budget) -> OfferOf<ProbeEnded, Self> {
+                Ok(Offered {
+                    shown: (),
+                    targets: vec![((), Number(self.0.world.number()))],
+                })
+            }
+
+            fn look(&self, (): &()) -> Result<Number, Infallible> {
+                Ok(Number(self.0.world.number()))
+            }
+
+            fn recorded((): &(), _: &Number) -> Record {
+                Record::default()
+            }
+
+            fn perform(&self, cleared: Cleared<'_, (), Number>) -> Became<u8, Infallible> {
+                self.0.stop(cleared)
+            }
+        }
+    };
+}
+
+declares!(OnlyTakesAway, ONLY_TAKES_AWAY);
+declares!(NeedsNoLog, NEEDS_NO_LOG);
+
+fn that_ends<P: Performs<ProbeEnded>>(data: &Path, performer: impl FnOnce(Stops) -> P) -> Atlas {
+    let turns = Turns::shared_with_nobody();
+    let door = Door::with_log_in(data.join("app"), turns.clone());
+    let world = World::new(data.to_path_buf(), door.clone());
+    let mut catalogue = CatalogueBuilder::with_door(door.clone());
+    catalogue.act::<ProbeEnded>(performer(Stops {
+        world: world.clone(),
+    }));
+    Atlas {
+        catalogue: catalogue.build().unwrap(),
+        door,
+        turns,
+        world,
+        data: data.to_path_buf(),
+    }
+}
+
+/// Both acts over a log with the same trouble, which `trouble` plants anew for each.
+fn assert_only_one_that_needs_no_log_is_made<T>(code: &str, trouble: impl Fn(&Path) -> T) {
+    let data = tempfile::tempdir().unwrap();
+    let takes_away = that_ends(data.path(), OnlyTakesAway);
+    let needs_none = that_ends(data.path(), NeedsNoLog);
+    let offer = |atlas: &Atlas| atlas.offer_of("probe_ended", &json!({}));
+    {
+        let _trouble = trouble(data.path());
+        assert_eq!(takes_away.pressed(&offer(&takes_away)), Err(code));
+        assert_eq!(takes_away.effects(), 0);
+    }
+    let _trouble = trouble(data.path());
+    let told = needs_none.pressed(&offer(&needs_none));
+    assert_eq!(endings(told), ["done"], "{code}");
+    assert_eq!(needs_none.effects(), 1);
+}
+
+#[test]
+fn an_act_that_needs_no_log_is_made_whatever_is_wrong_with_it_and_one_that_only_takes_away_is_not()
+{
+    assert_only_one_that_needs_no_log_is_made("cannot-record", |data| {
+        FaultRun::under(&data.join("app"), 0, Fault::Fails)
+    });
+    assert_only_one_that_needs_no_log_is_made("cannot-lock-record", |data| {
+        FaultRun::under(&data.join("app/acts.lock"), 1, Fault::Fails)
+    });
+    assert_only_one_that_needs_no_log_is_made("another-atlas", |data| {
+        let other = Atlas::over(data);
+        other.door.unended().unwrap();
+        other
+    });
+}
+
+#[test]
+fn an_act_without_its_line_says_so_and_has_it_again_once_the_log_is_free() {
+    let data = tempfile::tempdir().unwrap();
+    let atlas = that_ends(data.path(), NeedsNoLog);
+    let press = || atlas.pressed(&atlas.offer_of("probe_ended", &json!({})));
+    let other = Atlas::over(data.path());
+    other.door.unended().unwrap();
+    assert_eq!(
+        press().unwrap(),
+        json!([{ "kind": "done", "did": 0, "isUnrecorded": true }])
+    );
+    drop(other);
+    assert_eq!(press().unwrap(), json!([{ "kind": "done", "did": 0 }]));
+}
