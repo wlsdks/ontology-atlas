@@ -1202,7 +1202,7 @@ export function AcpChatPanelBody({
         {macHand.work ? (
           <MacHandStrip
             work={macHand.work}
-            pick={macHand.pick}
+            isListAddedTo={macHand.isListAddedTo}
             isStopping={macHand.isStopping}
             onStop={() => {
               stopTurn();

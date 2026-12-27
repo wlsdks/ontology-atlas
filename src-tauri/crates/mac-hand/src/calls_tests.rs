@@ -462,6 +462,19 @@ fn a_switch_that_stays_off_is_what_the_turn_came_to() {
 }
 
 #[test]
+fn an_app_macos_asks_about_first_is_not_told_as_a_hand_that_is_off() {
+    let hand = PlantedHand::that(|what| match what {
+        AskOf::Permission { .. } => Does::Tells(ToldOf::Permission {
+            is: Permission::ThisAppNot,
+        }),
+        _ => as_asked(what),
+    });
+    let desk = with_notes(hand, Duration::ZERO);
+    assert_eq!(code(&desk.looks(&desk.turn(1), "Notes")), "permission_off");
+    assert_eq!(desk.present()["atWork"][0]["waits"], "app-permission");
+}
+
+#[test]
 fn a_helper_that_never_answers_a_look_is_asked_twice_and_then_told_of() {
     let hand = PlantedHand::that(|what| match what {
         AskOf::Look { .. } => Does::Dies,

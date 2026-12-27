@@ -13,8 +13,8 @@ declare module '@/shared/lib/atlas-client/call' {
     hand_ask_answer: { kind: 'act'; input: HandAskAnswerInput; shown: null; did: GoesOn; code: 'hand-answer-not-fitting' | 'hand-ask-not-waiting' | 'hand-picks-not-kept' };
     /** Lets an agent that waits or was stopped go on in its app. */
     hand_go_on: { kind: 'act'; input: HandGoOnInput; shown: null; did: GoesOn; code: 'hand-not-at-work' };
-    /** Puts Atlas Hand in the list of System Settings, where the person switches it on. */
-    hand_permission_ask: { kind: 'act'; input: HandPermissionAskInput; shown: null; did: null; code: 'hand-helper-not-there' | 'hand-not-offered' };
+    /** Has Atlas Hand ask macOS for its permission and opens the page where the person gives it. */
+    hand_permission_ask: { kind: 'act'; input: HandPermissionAskInput; shown: null; did: null; code: 'hand-helper-not-there' | 'hand-not-offered' | 'hand-settings-not-opened' };
     /** Lets agents look at and press one app of this Mac from now on. */
     hand_pick: { kind: 'act'; input: HandPickInput; shown: null; did: PickRow; code: 'hand-app-not-found' | 'hand-app-shut' | 'hand-app-unsigned' | 'hand-picks-not-kept' | 'hand-several-copies' };
     /** Lets no further act of a conversation start in any app. */
@@ -197,7 +197,12 @@ export type HandStateSnapshot = {
 /**
  * `false` where there is no hand at all: not a Mac, or a build without it.
  */
-isOffered: boolean, trouble: HandTrouble | null, picks: Array<PickRow>,
+isOffered: boolean,
+/**
+ * The person adds Atlas Hand to the list in System Settings, as macOS 27.3 wants it. Before that it is in
+ * the list, and they switch it on.
+ */
+isListAddedTo: boolean, trouble: HandTrouble | null, picks: Array<PickRow>,
 /**
  * The one that came first, first.
  */
@@ -243,7 +248,7 @@ id: string, };
 /**
  * What a call of the hand is held for.
  */
-export type HandWaits = "nothing" | "person" | "front" | "permission";
+export type HandWaits = "nothing" | "person" | "front" | "permission" | "app-permission";
 
 export type LastTurn = { ending: EndingWord, endedAt: Moment, };
 

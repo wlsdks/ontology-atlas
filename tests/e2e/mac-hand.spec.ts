@@ -45,7 +45,7 @@ interface Desk {
 
 /** The desk in place of Rust: its list, its questions and its answers, all kept here. */
 async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): Promise<Desk> {
-  const present: HandStateSnapshot = { isOffered: true, trouble: null, picks: [], asks: [], atWork: [], records: [], ...start };
+  const present: HandStateSnapshot = { isOffered: true, isListAddedTo: true, trouble: null, picks: [], asks: [], atWork: [], records: [], ...start };
   const tell = await fakeStream(page, "hand_state", () => present);
   const desk: Desk = { heard: [], sends: false, tell };
   let picking = "";
@@ -151,7 +151,7 @@ test.describe("the apps agents may use", () => {
     await expect(list).toContainText("메모");
     await expect(page.getByTestId("mac-hand-open")).toHaveCount(0);
 
-    await expect(page.getByTestId("mac-hand-permission")).toContainText("macOS에서 Atlas Hand를 켜면 끝나요");
+    await expect(page.getByTestId("mac-hand-permission")).toContainText("macOS에서 처음 한 번만 허락하면 끝나요");
     await page.getByTestId("mac-hand-permission-ask").click();
     await list.getByRole("button", { name: "메모 빼기" }).click();
     await expect(list).toHaveCount(0);
@@ -243,6 +243,26 @@ test.describe("the question before an app is used", () => {
       expect(await answer.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true);
     }
   });
+});
+
+test("the strip says how to allow the hand once, and what to answer where macOS asks itself", async ({ page }) => {
+  await openFolder(page);
+  const desk = await installDesk(page);
+  await openChat(page);
+  await request(page, "우유를 장보기 목록에 넣어 줘");
+  const strip = page.getByTestId("mac-hand-strip");
+  const steps = page.getByTestId("mac-hand-permission-steps").getByRole("listitem");
+  await desk.tell({ kind: "works", atWork: works({ waits: "permission", steps: [] }) });
+  await expect(steps).toHaveCount(3);
+  await expect(steps.nth(1)).toContainText("‘최근 요청’에서 Atlas Hand를 고르세요");
+  await expect(strip).toContainText("앱을 추가할 때마다 여기로 다시 와야 해요");
+  await strip.getByTestId("mac-hand-permission-ask").click();
+  await expect.poll(() => desk.heard).toEqual(["permission"]);
+
+  await desk.tell({ kind: "works", atWork: works({ waits: "app-permission", steps: [] }) });
+  await expect(strip).toContainText("macOS가 미리 알림을 써도 되는지 먼저 묻고 있어요");
+  await expect(steps).toHaveCount(0);
+  await expect(strip.getByTestId("mac-hand-permission-ask")).toBeVisible();
 });
 
 test("the strip shows the app at work, and its Stop ends both the hand and the turn", async ({ page }) => {

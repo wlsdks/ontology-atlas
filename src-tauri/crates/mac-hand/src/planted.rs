@@ -89,6 +89,8 @@ pub(crate) struct PlantedMac {
     /// What happens as an app is opened; it did not start when this says `false`.
     #[cfg(test)]
     pub(crate) opens: Arc<std::sync::OnceLock<Opens>>,
+    pub(crate) pages_opened: Arc<std::sync::atomic::AtomicU32>,
+    pub(crate) opens_no_page: Arc<AtomicBool>,
 }
 
 #[cfg(test)]
@@ -122,6 +124,16 @@ impl Computer for PlantedMac {
         if let Some(opens) = self.opens.get() {
             return opens();
         }
+        true
+    }
+
+    fn open_permission_page(&self) -> bool {
+        self.pages_opened
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        !self.opens_no_page.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    fn is_list_added_to(&self) -> bool {
         true
     }
 }

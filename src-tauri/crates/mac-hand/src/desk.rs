@@ -130,6 +130,7 @@ impl Desk {
     pub(crate) fn over(parts: Parts) -> Self {
         let told = Arc::new(StreamOwner::new(HandStateSnapshot {
             is_offered: parts.is_offered,
+            is_list_added_to: parts.computer.is_list_added_to(),
             trouble: parts.trouble(),
             picks: Vec::new(),
             asks: Vec::new(),

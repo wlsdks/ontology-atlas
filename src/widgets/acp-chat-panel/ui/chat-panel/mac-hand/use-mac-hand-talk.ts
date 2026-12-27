@@ -101,7 +101,7 @@ export function useMacHandTalk({ canHave, sessionId, events, busy, status, resti
   const lastRecordOf = (app: string) => allRecords?.findLast((record) => record.conversation === sessionId && record.app.id === app)?.id;
   /** The work of a record that still waits though its turn is over: only the newest record of its app can go on. */
   const waitingOf = (record: HandRecord): HandAtWork | null =>
-    works.find(({ app, isTurnOpen, waits }) => !isTurnOpen && (waits === 'front' || waits === 'permission') && app.id === record.app.id && lastRecordOf(app.id) === record.id) ?? null;
+    works.find(({ app, isTurnOpen, waits }) => !isTurnOpen && (waits === 'front' || waits === 'permission' || waits === 'app-permission') && app.id === record.app.id && lastRecordOf(app.id) === record.id) ?? null;
 
   const [line, setLine] = useState<OwnLine | null>(null);
   const settledLine = useRef<OwnLine | null>(null);
@@ -151,7 +151,7 @@ export function useMacHandTalk({ canHave, sessionId, events, busy, status, resti
     ask,
     // The card stands in its place while it asks.
     work: ask === null ? work : null,
-    pick: work === null ? null : here?.picks.find(({ id }) => id === work.app.id) ?? null,
+    isListAddedTo: here?.isListAddedTo === true,
     steps,
     records,
     toldCalls,

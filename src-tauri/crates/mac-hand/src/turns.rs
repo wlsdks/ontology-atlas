@@ -126,7 +126,7 @@ impl Desk {
                 return Some(match work.waits {
                     _ if work.was_stopped => HowItEnded::Stopped,
                     HandWaits::Front => HowItEnded::WaitsForFront,
-                    HandWaits::Permission => HowItEnded::PermissionOff,
+                    HandWaits::Permission | HandWaits::AppPermission => HowItEnded::PermissionOff,
                     HandWaits::Nothing | HandWaits::Person => HowItEnded::TurnOver,
                 });
             }

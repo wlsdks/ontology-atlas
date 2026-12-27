@@ -19,6 +19,9 @@ pub(crate) struct HandStateInput {}
 pub(crate) struct HandStateSnapshot {
     /// `false` where there is no hand at all: not a Mac, or a build without it.
     pub(crate) is_offered: bool,
+    /// The person adds Atlas Hand to the list in System Settings, as macOS 27.3 wants it. Before that it is in
+    /// the list, and they switch it on.
+    pub(crate) is_list_added_to: bool,
     pub(crate) trouble: Option<HandTrouble>,
     pub(crate) picks: Vec<PickRow>,
     /// The one that came first, first.

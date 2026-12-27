@@ -38,11 +38,12 @@
     "goOn": "쓰는 동안에도 계속"
   },
   "permission": {
-    "title": "macOS에서 Atlas Hand가 꺼져 있어요",
-    "missing": "macOS에서 {app}{josa} 아직 빠져 있어요",
-    "detail": "아직 아무것도 누르지 않았어요. 켜면 시작해요.",
-    "begun": "켜면 이어서 해요.",
-    "ask": "시스템 설정 열기"
+    "title": "macOS에서 처음 한 번만 허락해 주세요",
+    "missing": "macOS가 {app}{josa} 써도 되는지 먼저 묻고 있어요",
+    "detail": "그다음부터는 모든 앱에 적용돼요. 허락하면 바로 시작해요.",
+    "begun": "허락하면 이어서 해요.",
+    "ask": "시스템 설정 열기",
+    "appDetail": "macOS가 띄운 창에서 허락해 주세요. 다시 묻지 않게 하려면 시스템 설정의 Atlas Hand에서 ‘Mac 전체 및 모든 앱 제어’를 켜세요."
   },
   "stop": "중지",
   "step": {

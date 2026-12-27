@@ -104,6 +104,8 @@ pub(crate) enum HandWaits {
     /// The person is in the app themselves.
     Front,
     Permission,
+    /// macOS lets the helper into chosen apps alone, and asks the person about this one.
+    AppPermission,
 }
 
 #[wire(output)]

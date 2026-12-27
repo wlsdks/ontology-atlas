@@ -38,11 +38,12 @@
     "goOn": "Go on while I use it"
   },
   "permission": {
-    "title": "Atlas Hand is switched off in macOS",
-    "missing": "{app} is not allowed in macOS yet",
-    "detail": "Nothing has been pressed yet. It starts once you switch it on.",
-    "begun": "It goes on once you switch it on.",
-    "ask": "Open System Settings"
+    "title": "Allow Atlas Hand in macOS, just this once",
+    "missing": "macOS is asking about {app} first",
+    "detail": "It then applies to every app. Work starts as soon as you allow it.",
+    "begun": "It goes on as soon as you allow it.",
+    "ask": "Open System Settings",
+    "appDetail": "Answer in the window macOS shows. To stop it asking, turn on “Control Your Entire Mac and All Apps” for Atlas Hand in System Settings."
   },
   "stop": "Stop",
   "step": {

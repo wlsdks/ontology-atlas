@@ -19,6 +19,7 @@ import { useHandState } from '../model/use-hand-state';
 import { useAppInSentence, useTimeOfDay } from '../model/use-hand-words';
 import { AppIcon } from './AppIcon';
 import { HandFailure } from './HandFailure';
+import { PermissionSteps } from './PermissionSteps';
 
 const FIND_AFTER_MS = 150;
 const HEADING = 'text-body-lg leading-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]';
@@ -41,7 +42,7 @@ export function MacHandTab() {
         <p className={PAGE_LEDE}>{t('onlyClaude')}</p>
       </header>
       {trouble ? <p role="status" data-testid="mac-hand-trouble" className="break-keep text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{t(`trouble.${trouble}`)}</p> : null}
-      <PermissionNotice picks={picks} hand={hand} />
+      <PermissionNotice picks={picks} hand={hand} isListAddedTo={state.isListAddedTo} />
       <HandFailure sentence={hand.failure} />
       {picks.length > 0 ? (
         <AppGrid title={t('picked')} count={picks.length} testId="mac-hand-picked">
@@ -62,7 +63,7 @@ export function MacHandTab() {
 }
 
 /** Only an app the person picked needs macOS, so nothing asks before the first one. */
-function PermissionNotice({ picks, hand }: { picks: readonly PickRow[]; hand: Press }) {
+function PermissionNotice({ picks, hand, isListAddedTo }: { picks: readonly PickRow[]; hand: Press; isListAddedTo: boolean }) {
   const t = useTranslations('macHand.permission');
   const inSentence = useAppInSentence();
   const missing = picks.find(({ permission }) => permission === 'this-app-not');
@@ -80,7 +81,8 @@ function PermissionNotice({ picks, hand }: { picks: readonly PickRow[]; hand: Pr
       <div className="min-w-0 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
         <h3 className={HEADING}>{words === 'missing' ? t('missing.title', { app: app.app, josa: app.subject }) : t(`${words}.title`)}</h3>
         <p className="mt-1">{words === 'missing' ? t('missing.detail', { app: app.app, josa: app.object }) : t(`${words}.detail`)}</p>
-        <p className="mt-1">{t('keepOff')}</p>
+        {words === 'missing' ? null : <PermissionSteps isListAddedTo={isListAddedTo} className="mt-3" />}
+        <p className="mt-2">{t('keepOff')}</p>
       </div>
       <Button className="shrink-0" data-testid="mac-hand-permission-ask" busy={hand.pressing === 'permission'} onClick={() => void hand.press('permission', () => offerAndPress('hand_permission_ask', {}))}>{t('ask')}</Button>
     </section>

@@ -64,7 +64,8 @@
     "off": "Atlas Hand is switched off in macOS",
     "wasOff": "Atlas Hand was switched off in macOS",
     "nothing": "Nothing has been pressed yet.",
-    "detail": "Switch it on, then press Go on."
+    "detail": "Switch it on, then press Go on.",
+    "asked": "macOS asked about {app} first"
   },
   "goOn": "Go on"
 }

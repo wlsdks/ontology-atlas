@@ -13,6 +13,15 @@ use objc2_foundation::{NSArray, NSError, NSString, NSURL};
 /// macOS answers once the app has started; one on a slow disk takes this long.
 const STARTS_WITHIN: Duration = Duration::from_secs(30);
 
+/// It opens the same list on every macOS that Atlas runs on, whatever that macOS calls it.
+const PERMISSION_PAGE: &str =
+    "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility";
+
+pub(super) fn open_permission_page() -> bool {
+    NSURL::URLWithString(&NSString::from_str(PERMISSION_PAGE))
+        .is_some_and(|page| NSWorkspace::sharedWorkspace().openURL(&page))
+}
+
 pub(super) fn open_behind(app: &Path) -> bool {
     open(app, &configuration()).is_some()
 }

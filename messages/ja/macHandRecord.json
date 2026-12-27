@@ -64,7 +64,8 @@
     "off": "macOSでAtlas Handがオフになっています",
     "wasOff": "macOSでAtlas Handがオフになっていました",
     "nothing": "まだ何も押していません。",
-    "detail": "オンにしてから「続ける」を押してください。"
+    "detail": "オンにしてから「続ける」を押してください。",
+    "asked": "macOSが{app}を使ってよいか先に確認しました"
   },
   "goOn": "続ける"
 }

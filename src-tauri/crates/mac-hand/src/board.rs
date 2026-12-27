@@ -80,7 +80,7 @@ impl Board {
         self.picks.fits(app, requirement) || self.talk(of).has_grant(app, requirement)
     }
 
-    fn permission(&self, app: &BundleId) -> HandPermission {
+    pub(crate) fn permission(&self, app: &BundleId) -> HandPermission {
         let known = self.permissions.get(app).map(|(is, _)| *is);
         known.unwrap_or(HandPermission::Unknown)
     }

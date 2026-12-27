@@ -92,6 +92,7 @@ function useEndingWords({ ending, steps, app, readAt }: HandRecord, waiting: Han
       return { title: t(waiting ? 'front.waits' : 'front.waited', { app: appSaid.app, josa: appSaid.object }), detail: waiting ? t('front.detail') : upTo() };
     case 'permission-off': {
       const done = upTo() ?? t('permission.nothing');
+      if (waiting?.waits === 'app-permission') return { title: t('permission.asked', { app: appSaid.app, josa: appSaid.object }), detail: `${done} ${t('permission.detail')}` };
       return { title: t(waiting ? 'permission.off' : 'permission.wasOff'), detail: waiting ? `${done} ${t('permission.detail')}` : done };
     }
   }

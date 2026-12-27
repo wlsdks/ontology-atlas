@@ -38,11 +38,12 @@
     "goOn": "我使用时也继续"
   },
   "permission": {
-    "title": "Atlas Hand 已在 macOS 中关闭",
-    "missing": "macOS 尚未允许 {app}",
-    "detail": "还没有点按任何内容。打开后就会开始。",
-    "begun": "打开后就会继续。",
-    "ask": "打开系统设置"
+    "title": "只需在 macOS 中允许一次",
+    "missing": "macOS 正在询问能否使用 {app}",
+    "detail": "之后适用于所有应用。允许后立即开始。",
+    "begun": "允许后就会继续。",
+    "ask": "打开系统设置",
+    "appDetail": "请在 macOS 显示的窗口中回答。若不想再被询问，请在系统设置的 Atlas Hand 中打开“控制整台Mac和所有App”。"
   },
   "stop": "停止",
   "step": {

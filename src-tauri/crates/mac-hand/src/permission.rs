@@ -28,7 +28,11 @@ impl Desk {
                 Some(_) => {}
             }
             let mut board = self.board();
-            board.waits(call.turn, &call.app, HandWaits::Permission, now_ms());
+            let waits = match board.permission(&call.app.copy.id) {
+                HandPermission::ThisAppNot => HandWaits::AppPermission,
+                _ => HandWaits::Permission,
+            };
+            board.waits(call.turn, &call.app, waits, now_ms());
             let mut board = self.wait(board, ASKS_AGAIN);
             if let Some(code) = is_over(&mut board, call.turn, call.cancelled) {
                 return Err(code.into());

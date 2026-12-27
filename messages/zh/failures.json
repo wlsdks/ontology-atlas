@@ -286,6 +286,7 @@
   "hand-not-at-work": "智能体已不在应用中工作，因此未做任何更改。",
   "hand-not-offered": "此 Atlas 无法使用这台电脑上的其他应用。",
   "hand-helper-not-there": "Atlas Hand 未能启动，因此未向 macOS 请求权限。请退出并重新打开 Atlas，然后重试。",
+  "hand-settings-not-opened": "未能打开系统设置。请自行在系统设置中打开“隐私与安全性”。",
   "hand-answer-not-fitting": "此回答与问题不符，因此未做任何更改。请重新打开问题后再回答。",
   "hand-app-shut": "Atlas 不允许智能体使用此应用，因此未添加。",
   "hand-app-unsigned": "此应用没有有效签名，Atlas 无法将它与其他应用区分开，因此未添加。",

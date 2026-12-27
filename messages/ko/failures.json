@@ -286,6 +286,7 @@
   "hand-not-at-work": "에이전트가 더 이상 앱에서 일하고 있지 않아서 아무것도 바꾸지 않았어요.",
   "hand-not-offered": "이 Atlas는 이 컴퓨터의 다른 앱을 쓸 수 없어요.",
   "hand-helper-not-there": "Atlas Hand가 시작되지 않아 macOS에 권한을 요청하지 못했어요. Atlas를 끝냈다가 다시 연 뒤 시도해 주세요.",
+  "hand-settings-not-opened": "시스템 설정을 열지 못했어요. 시스템 설정의 개인정보 보호 및 보안에서 직접 열어 주세요.",
   "hand-answer-not-fitting": "이 질문에는 맞지 않는 답이라 아무것도 바꾸지 않았어요. 질문을 다시 열고 답해 주세요.",
   "hand-app-shut": "Atlas는 이 앱을 에이전트가 쓰게 하지 않아서 추가하지 않았어요.",
   "hand-app-unsigned": "이 앱에는 올바른 서명이 없어서 다른 앱과 구별할 수 없어요. 그래서 추가하지 않았어요.",

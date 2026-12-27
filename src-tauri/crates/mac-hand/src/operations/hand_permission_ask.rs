@@ -18,6 +18,7 @@ pub(crate) struct PermissionSeen(HandPermission);
 pub(crate) enum HandPermissionAskFailure {
     NotOffered,
     HelperNotThere,
+    SettingsNotOpened,
 }
 
 #[lists_codes]
@@ -26,12 +27,15 @@ impl FailureCode for HandPermissionAskFailure {
         match self {
             Self::NotOffered => "hand-not-offered",
             Self::HelperNotThere => "hand-helper-not-there",
+            Self::SettingsNotOpened => "hand-settings-not-opened",
         }
     }
 
     fn class(&self) -> FailureClass {
         match self {
-            Self::NotOffered | Self::HelperNotThere => FailureClass::Outside,
+            Self::NotOffered | Self::HelperNotThere | Self::SettingsNotOpened => {
+                FailureClass::Outside
+            }
         }
     }
 }
@@ -39,7 +43,7 @@ impl FailureCode for HandPermissionAskFailure {
 impl Operation for HandPermissionAsk {
     const NAME: &'static str = "hand_permission_ask";
     const SUMMARY: &'static str =
-        "Puts Atlas Hand in the list of System Settings, where the person switches it on.";
+        "Has Atlas Hand ask macOS for its permission and opens the page where the person gives it.";
 }
 
 impl Act for HandPermissionAsk {
@@ -78,10 +82,13 @@ impl Performs<HandPermissionAsk> for Desk {
         &self,
         _: Cleared<'_, HelperToAllow, PermissionSeen>,
     ) -> Became<(), HandPermissionAskFailure> {
-        if self.asks_macos(None).is_some() {
+        // It asks first: macOS 27.3 then offers it under the plus as a recent request, and shows nothing.
+        if self.asks_macos(None).is_none() {
+            Became::NotDone(HandPermissionAskFailure::HelperNotThere)
+        } else if self.parts().computer.open_permission_page() {
             Became::Done(())
         } else {
-            Became::NotDone(HandPermissionAskFailure::HelperNotThere)
+            Became::NotDone(HandPermissionAskFailure::SettingsNotOpened)
         }
     }
 }

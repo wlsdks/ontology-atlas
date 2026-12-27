@@ -1,5 +1,7 @@
 //! What this crate asks of macOS, and the only place in it that may be `unsafe`.
 
+#[cfg(target_os = "macos")]
+use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo};
 use std::path::Path;
 
 use installed_apps::{InstalledApp, Signature};
@@ -19,6 +21,11 @@ pub(crate) trait Computer: Send + Sync {
     fn signature(&self, app: &Path) -> Option<Signature>;
     /// Starts it by its path, with what the person uses still in front.
     fn open_behind(&self, app: &Path) -> bool;
+    /// The page of System Settings that lists what may reach other apps.
+    fn open_permission_page(&self) -> bool;
+    /// Whether the person adds a program to that list. Before macOS 27.3 it is there once it asked, and they
+    /// switch it on.
+    fn is_list_added_to(&self) -> bool;
 }
 
 /// Where the hand is not offered.
@@ -40,7 +47,22 @@ impl Computer for NoComputer {
     fn open_behind(&self, _: &Path) -> bool {
         false
     }
+
+    fn open_permission_page(&self) -> bool {
+        false
+    }
+
+    fn is_list_added_to(&self) -> bool {
+        false
+    }
 }
+
+#[cfg(target_os = "macos")]
+const LIST_IS_ADDED_TO_SINCE: NSOperatingSystemVersion = NSOperatingSystemVersion {
+    majorVersion: 27,
+    minorVersion: 3,
+    patchVersion: 0,
+};
 
 #[cfg(target_os = "macos")]
 pub(crate) struct ThisMac;
@@ -65,5 +87,13 @@ impl Computer for ThisMac {
 
     fn open_behind(&self, app: &Path) -> bool {
         opening::open_behind(app)
+    }
+
+    fn open_permission_page(&self) -> bool {
+        opening::open_permission_page()
+    }
+
+    fn is_list_added_to(&self) -> bool {
+        NSProcessInfo::processInfo().isOperatingSystemAtLeastVersion(LIST_IS_ADDED_TO_SINCE)
     }
 }
