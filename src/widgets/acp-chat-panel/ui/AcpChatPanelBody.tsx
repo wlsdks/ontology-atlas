@@ -70,7 +70,7 @@ import { useOpeningRequest } from './chat-panel/composer/use-opening-request';
 import { usePermissionReview } from './chat-panel/permission/use-permission-review';
 import { panelNameOf } from '../model/panel-name';
 import { usePanelTalk } from '../model/use-panel-talk';
-import { CommandsNotice, NeedsTerminalNotice, TalkNotice, WholeWordsNotice } from './chat-panel/talk/TalkNotice';
+import { CommandsNotice, NeedsTerminalNotice, TalkNotice, ToolsLeftOutNotice, WholeWordsNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
@@ -1146,6 +1146,7 @@ export function AcpChatPanelBody({
         {awayNeeds ? <NeedsTerminalNotice t={t} needs={awayNeeds} onOpenTerminal={underWay.openTerminal} /> : null}
         {talkNotice ? <TalkNotice notice={talkNotice} onOpenTerminal={underWay.openTerminal} /> : null}
         {writesUnseen && !awayNeeds && !talkNotice ? <WholeWordsNotice t={t} onOpenTerminal={showTerminal} /> : null}
+        <ToolsLeftOutNotice t={t} folder={vaultRoot} />
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}
         <TurnProgressLine t={t} activity={runningActivity} plan={reportedPlan} />
         {commandLeft ? <CommandLeftLine t={t} commands={commands} onStop={() => void reopen(true)} /> : null}

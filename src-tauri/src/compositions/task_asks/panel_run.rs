@@ -192,7 +192,7 @@ impl OfTheApp {
     }
 }
 
-/// What the folder's file has under the name, while it is what the person allowed.
+/// What the folder's file has under the name, while it is what the page named.
 fn held_now(one: &HandedConnector) -> Result<Connector, TalkOpenFailure> {
     let folder = one.folder.granted();
     let folder = folder.map_err(|_| TalkOpenFailure::NoFolder)?;
@@ -275,7 +275,7 @@ fn limit_of(asked: &TalkOpenInput, limit: TurnLimit) -> TurnLimit {
     }
 }
 
-/// What can be refused before anything is asked of the disk or the keychain.
+/// What can be refused before anything is started or asked of the keychain.
 pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
     let message = asked.message.as_str();
     if message.trim().is_empty() {

@@ -34,15 +34,15 @@ it('names a connector and sends nothing of what it starts', () => {
 it('has the lists read again when the file has another server than the one that was named', async () => {
   const heard = vi.fn();
   const stop = onConnectorsChanged(heard);
-  const refusedAs = (code: 'talk-open-no-room' | 'connectors-server-changed') => {
+  const refusedAs = (code: 'talk-open-no-room' | 'talk-open-connector-changed') => {
     const failure = { code, class: 'changed', retry: { kind: 'never' } } as const;
     rust.invoke.mockImplementation(invokeOf({ talk_open: { offer: () => ({ shown: null }), press: () => [{ kind: 'not-done', failure }] } }));
   };
   refusedAs('talk-open-no-room');
   await openTalk(opening([TRACKER]));
   expect(heard).not.toHaveBeenCalled();
-  refusedAs('connectors-server-changed');
-  expect(await openTalk(opening([TRACKER]))).toEqual({ kind: 'refused', why: 'connectors-server-changed' });
+  refusedAs('talk-open-connector-changed');
+  expect(await openTalk(opening([TRACKER]))).toEqual({ kind: 'refused', why: 'talk-open-connector-changed' });
   expect(heard).toHaveBeenCalledOnce();
   stop();
 });

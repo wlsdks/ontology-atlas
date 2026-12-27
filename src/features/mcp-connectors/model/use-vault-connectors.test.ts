@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectorAcpServers } from '@/features/acp-session/model/runtime-wiring/connector-servers';
 import { connectorFingerprint, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import { tellConnectorsChanged } from '@/shared/lib/connectors/connectors-changed';
+import { useToolsLeftOut } from '@/shared/lib/connectors/tools-left-out';
 import { recordApproval } from '@/shared/lib/connectors/machine-approvals';
 
 import { useVaultConnectors, type VaultConnectorsState } from './use-vault-connectors';
@@ -197,7 +198,10 @@ describe('useVaultConnectors', () => {
     expect(result.current.connectors[0]?.command).toBe('/usr/local/bin/npx');
     expect(servers()).toEqual([]);
     expect([...result.current.changedSinceAllowed]).toEqual(result.current.connectors);
+    const leftOut = renderHook(() => useToolsLeftOut('/Users/probe/own')).result;
+    expect(leftOut.current).toEqual(['notion']);
     act(() => { result.current.allowHere(result.current.connectors[0]!); });
+    expect(leftOut.current).toEqual([]);
     expect(servers()).toEqual([expect.objectContaining({ line: result.current.connectors[0]!.line })]);
     expect(servers()).not.toEqual(allowed);
   });

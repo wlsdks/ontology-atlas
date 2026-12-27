@@ -209,11 +209,11 @@ fn what_cannot_be_opened_says_why_and_starts_nothing() {
         ),
         (
             &|one| one["connectors"] = not_there.clone(),
-            "connectors-server-changed",
+            "talk-open-connector-changed",
         ),
         (
             &|one| one["connectors"] = changed_line.clone(),
-            "connectors-server-changed",
+            "talk-open-connector-changed",
         ),
         (
             &|one| one["connectors"] = elsewhere.clone(),

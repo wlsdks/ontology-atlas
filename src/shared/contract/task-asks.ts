@@ -22,7 +22,7 @@ declare module '@/shared/lib/atlas-client/call' {
     /** Holds a panel's conversation to a limit from now on, as a setting that was switched does. */
     talk_hold: { kind: 'act'; input: TalkHoldInput; shown: null; did: TalkHeld; code: 'talk-hold-no-talk' | 'talk-hold-not-held' };
     /** Opens a conversation of a panel with an agent, in a terminal of its own. */
-    talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'connectors-server-changed' | 'talk-open-cannot-go-on' | 'talk-open-connector-name-taken' | 'talk-open-connector-needs-claude-code' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-goes-on-elsewhere' | 'talk-open-needs-claude-code' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-runs-elsewhere' | 'talk-open-too-long' };
+    talk_open: { kind: 'act'; input: TalkOpenInput; shown: null; did: TalkOpened; code: 'talk-open-cannot-go-on' | 'talk-open-connector-changed' | 'talk-open-connector-name-taken' | 'talk-open-connector-needs-claude-code' | 'talk-open-connector-secret-missing' | 'talk-open-did-not-start' | 'talk-open-fix-gone' | 'talk-open-goes-on-elsewhere' | 'talk-open-needs-claude-code' | 'talk-open-no-atlas-server' | 'talk-open-no-folder' | 'talk-open-no-id' | 'talk-open-no-message' | 'talk-open-no-room' | 'talk-open-no-such-model' | 'talk-open-not-supported-here' | 'talk-open-runs-elsewhere' | 'talk-open-too-long' };
     /** Sends the person's message to the agent of a terminal, as if it was typed there. */
     talk_send: { kind: 'act'; input: TalkSendInput; shown: null; did: TalkSent; code: 'talk-send-agent-asks' | 'talk-send-agent-gone' | 'talk-send-busy' | 'talk-send-empty' | 'talk-send-half-typed' | 'talk-send-just-typed' | 'talk-send-line-not-found' | 'talk-send-menu-stands' | 'talk-send-no-id' | 'talk-send-no-talk' | 'talk-send-not-heard' | 'talk-send-other-limit-in-turn' | 'talk-send-too-long' };
     /** Has the agent of a terminal stop its turn, by one Escape. */
@@ -143,7 +143,7 @@ export type FixCommands = "in-a-sandbox" | "each-asks";
 export type GivenAnswer = { "kind": "allow-once", } | { "kind": "allow-as-offered", offer: number, } | { "kind": "refuse", reason: string, } | { "kind": "choose", picked: Array<Array<string>>, };
 
 /**
- * Atlas reads what it starts from the file, so no page says it.
+ * What it starts Atlas reads from the folder's file. That a person allowed it is the page's word.
  */
 export type HandedConnector = {
 /**
@@ -151,7 +151,7 @@ export type HandedConnector = {
  */
 folder: AskedVault, name: string,
 /**
- * The digest that the person's approval keeps of what runs, as the page was told it.
+ * The digest of what runs, as the page was told it: the file must have that line still.
  */
 line: string, };
 

@@ -36,7 +36,7 @@ export async function openTalk(opening: TalkOpening): Promise<TalkOpened> {
     case 'unknown': return became;
     case 'not-done':
       // Another program changed the file, so the next opening names what stands there now.
-      if (became.failure.code === 'connectors-server-changed') tellConnectorsChanged();
+      if (became.failure.code === 'talk-open-connector-changed') tellConnectorsChanged();
       return { kind: 'refused', why: became.failure.code };
   }
 }

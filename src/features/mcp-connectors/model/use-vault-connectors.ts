@@ -12,6 +12,7 @@ import {
   createVaultFileConnectorStore,
 } from '@/shared/lib/connectors/connector-store';
 import { onConnectorsChanged, tellConnectorsChanged } from '@/shared/lib/connectors/connectors-changed';
+import { tellToolsLeftOut } from '@/shared/lib/connectors/tools-left-out';
 import {
   forgetApproval,
   forgetLineTexts,
@@ -208,6 +209,10 @@ export function useVaultConnectors(
     const rows = [...waitingHere].filter(({ id }) => approvals.allowed('connector', vaultRoot, id) !== null);
     return rows.length > 0 ? new Set(rows) : NO_ROWS;
   }, [approvals, vaultRoot, waitingHere]);
+  const isRead = current !== null;
+  useEffect(() => {
+    if (vaultRoot !== null && isRead) tellToolsLeftOut(vaultRoot, [...changedSinceAllowed].map(({ name }) => name.trim()));
+  }, [changedSinceAllowed, isRead, vaultRoot]);
 
   // A press consents to the record as the screen shows it.
   const allowHere = (connector: ConnectorRecord) => allowConnector(vaultRoot, connector);

@@ -157,13 +157,13 @@ pub(crate) enum AtlasServerFor {
     },
 }
 
-/// Atlas reads what it starts from the file, so no page says it.
+/// What it starts Atlas reads from the folder's file. That a person allowed it is the page's word.
 #[wire(input)]
 pub(crate) struct HandedConnector {
     /// The folder whose file holds it: a fix runs in another one.
     pub(crate) folder: AskedVault,
     pub(crate) name: Text<LONGEST_ID>,
-    /// The digest that the person's approval keeps of what runs, as the page was told it.
+    /// The digest of what runs, as the page was told it: the file must have that line still.
     pub(crate) line: Text<LONGEST_ID>,
 }
 
@@ -231,7 +231,7 @@ pub(crate) enum TalkOpenFailure {
     NoSuchModel,
     /// Two connectors have one name, or one takes a name that Atlas's server may have.
     ConnectorNameTaken,
-    /// The folder's file has no such connector, or another line for it than the person allowed.
+    /// The folder's file has no such connector, or another line for it than the page named.
     ConnectorChanged,
     /// A token of a connector is not in the keychain, or the keychain does not give it.
     ConnectorSecretMissing,
@@ -265,7 +265,7 @@ impl FailureCode for TalkOpenFailure {
             Self::TooLong => "talk-open-too-long",
             Self::NoSuchModel => "talk-open-no-such-model",
             Self::ConnectorNameTaken => "talk-open-connector-name-taken",
-            Self::ConnectorChanged => "connectors-server-changed",
+            Self::ConnectorChanged => "talk-open-connector-changed",
             Self::ConnectorSecretMissing => "talk-open-connector-secret-missing",
             Self::NeedsClaudeCode => "talk-open-needs-claude-code",
             Self::ConnectorNeedsClaudeCode => "talk-open-connector-needs-claude-code",
