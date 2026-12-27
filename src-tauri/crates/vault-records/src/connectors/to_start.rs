@@ -1,17 +1,19 @@
 //! The server that a session names, as the file has it when the session starts.
 
+use url::Url;
+
 use super::{Connector, ConnectorTransport, ConnectorVariable, ConnectorsFile, trimmed};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NotToStart {
-    /// The file has no such server, has it off, or has another line for it than the person allowed.
+    /// The file has no such server, has it off, or has another line for it than was named.
     Changed,
     /// Two servers have the name.
     NameTaken,
 }
 
 impl ConnectorsFile {
-    /// `line`: what the person's approval keeps of what runs.
+    /// `line`: the digest of what runs, as the page was told it.
     pub fn to_start(self, name: &str, line: &str) -> Result<Connector, NotToStart> {
         let Self::Ready { rows, .. } = self else {
             return Err(NotToStart::Changed);
@@ -26,8 +28,8 @@ impl ConnectorsFile {
         if named.next().is_some() {
             return Err(NotToStart::NameTaken);
         }
-        let is_as_allowed = row.line == line && has_the_id(row.server.id.clone()) == 1;
-        if is_as_allowed && row.server.may_start() {
+        let is_as_named = row.line == line && has_the_id(row.server.id.clone()) == 1;
+        if is_as_named && row.server.may_start() {
             Ok(row.server.clone())
         } else {
             Err(NotToStart::Changed)
@@ -38,8 +40,8 @@ impl ConnectorsFile {
 impl Connector {
     fn may_start(&self) -> bool {
         let is_reached = match self.transport {
-            ConnectorTransport::Stdio => self.command.is_some(),
-            ConnectorTransport::Http => self.url.is_some(),
+            ConnectorTransport::Stdio => is_absolute(self.command_to_run()),
+            ConnectorTransport::Http => is_an_open_address(self.address()),
         };
         let mut values = self.env.iter().chain(&self.headers);
         self.enabled && is_reached && values.all(|one| self.may_give(one))
@@ -58,6 +60,35 @@ impl Connector {
     pub fn address(&self) -> &str {
         self.url.as_deref().map_or("", trimmed)
     }
+}
+
+/// As the page checks it (`connector-record.ts`): an agent starts it without a `PATH`.
+fn is_absolute(command: &str) -> bool {
+    let on_a_drive = |command: &str| {
+        let mut letters = command.chars();
+        letters
+            .next()
+            .is_some_and(|letter| letter.is_ascii_alphabetic())
+            && letters.next() == Some(':')
+            && matches!(letters.next(), Some('/' | '\\'))
+    };
+    command.starts_with('/') || on_a_drive(command)
+}
+
+/// Without a login, which no client opens and which hides the real host.
+fn is_an_open_address(address: &str) -> bool {
+    let Some((scheme, after)) = address.split_once("://") else {
+        return false;
+    };
+    let is_of_the_web = ["http", "https"]
+        .iter()
+        .any(|one| scheme.eq_ignore_ascii_case(one));
+    let written = after
+        .split(['/', '\\', '?', '#'])
+        .next()
+        .unwrap_or_default();
+    let has_no_login = |url: Url| url.username().is_empty() && url.password().is_none();
+    is_of_the_web && !written.contains('@') && Url::parse(address).is_ok_and(has_no_login)
 }
 
 #[cfg(test)]
@@ -89,7 +120,7 @@ mod tests {
     }
 
     #[test]
-    fn a_server_is_given_as_the_file_has_it_while_its_line_is_the_one_allowed() {
+    fn a_server_is_given_as_the_file_has_it_while_its_line_is_the_one_named() {
         let held = file(&[server(|_| ())]);
         let line = line_of(&held, 0);
         let found = held.clone().to_start("notes", &line).unwrap();
@@ -118,6 +149,46 @@ mod tests {
             let line = line_of(&held, 0);
             let found = held.clone().to_start("notes", &line);
             assert_eq!(found, Err(NotToStart::Changed), "{held:?}");
+        }
+    }
+
+    #[test]
+    fn a_command_that_is_not_absolute_is_not_started() {
+        for (command, starts) in [
+            ("/bin/notes", true),
+            (r"C:\notes.exe", true),
+            ("d:/notes.exe", true),
+            ("npx", false),
+            ("./notes", false),
+            ("C:notes.exe", false),
+            (" ", false),
+        ] {
+            let held = file(&[server(|one| one["command"] = json!(command))]);
+            let line = line_of(&held, 0);
+            assert_eq!(held.to_start("notes", &line).is_ok(), starts, "{command}");
+        }
+    }
+
+    #[test]
+    fn an_address_that_is_not_of_the_web_or_holds_a_login_is_not_opened() {
+        for (address, opens) in [
+            ("https://mcp.example/mcp", true),
+            ("HTTP://localhost:9/mcp", true),
+            ("https://mcp.example/@me", true),
+            ("file:///etc/hosts", false),
+            ("mcp.example/mcp", false),
+            ("https://", false),
+            ("https://me@mcp.example/mcp", false),
+            ("https://me:word@mcp.example/mcp", false),
+            ("https://@mcp.example/mcp", false),
+            (r"https:\\me@mcp.example/mcp", false),
+        ] {
+            let held = file(&[server(|one| {
+                one["transport"] = json!("http");
+                one["url"] = json!(address);
+            })]);
+            let line = line_of(&held, 0);
+            assert_eq!(held.to_start("notes", &line).is_ok(), opens, "{address}");
         }
     }
 
