@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore, type ReactNode, type Ref } from 'react';
-import { Bell, GitBranchPlus, HardDrive, Info, Monitor, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react';
+import { Bell, GitBranchPlus, HardDrive, Info, Monitor, ShieldCheck, SquareTerminal, Wrench, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { controlClass } from '@/shared/ui/control-class';
@@ -20,6 +20,7 @@ const SECTION_ICON: Record<SettingsSectionId, LucideIcon | AtlasIconName> = {
   map: DESTINATION_ICON.map,
   workshop: DESTINATION_ICON.workStatus,
   newTask: GitBranchPlus,
+  terminal: SquareTerminal,
   library: DESTINATION_ICON.library,
   notify: Bell,
   agents: DESTINATION_ICON.agents,

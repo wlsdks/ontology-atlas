@@ -26,7 +26,9 @@ export function holdsPictureOnly(data: DataTransfer): boolean {
 
 /** Where the web view has no copy key of its own, as on Linux. */
 export function copySelection(terminal: Terminal) {
-  if (terminal.hasSelection()) void copyText(withoutTrailingBlankLines(terminal.getSelection()));
+  const text = withoutTrailingBlankLines(terminal.getSelection());
+  // Empty rows alone are nothing to copy, and would clear what is there.
+  if (text) void copyText(text);
 }
 
 export function attachClipboard(terminal: Terminal, beforePaste: () => void): IDisposable {
@@ -52,6 +54,31 @@ export function attachClipboard(terminal: Terminal, beforePaste: () => void): ID
     dispose() {
       root.removeEventListener('copy', onCopy, true);
       root.removeEventListener('paste', onPaste, true);
+    },
+  };
+}
+
+/**
+ * Copies what the mouse selected as its button is let go, while `isOn`. A press that selected nothing, on the
+ * scrollbar or beside the letters, leaves the clipboard alone, and so does a word that is only being looked for.
+ */
+export function attachCopyOnSelect(terminal: Terminal, isOn: () => boolean): IDisposable {
+  const { screen } = openedParts(terminal);
+  let isSelecting = false;
+  function onMouseDown({ button }: MouseEvent) {
+    isSelecting = button === 0;
+  }
+  // On the window, after the library's own answer on the document, which settles the selection.
+  function onMouseUp() {
+    if (isSelecting && isOn()) copySelection(terminal);
+    isSelecting = false;
+  }
+  screen.addEventListener('mousedown', onMouseDown, true);
+  window.addEventListener('mouseup', onMouseUp);
+  return {
+    dispose() {
+      screen.removeEventListener('mousedown', onMouseDown, true);
+      window.removeEventListener('mouseup', onMouseUp);
     },
   };
 }

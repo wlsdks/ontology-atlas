@@ -700,21 +700,11 @@
       "notSaved": "새 이름을 이 컴퓨터에 저장하지 못해서 이름을 그대로 뒀어요. 잠시 뒤에 다시 해 주세요."
     },
     "look": {
-      "name": "터미널 모양",
-      "reach": "이 화면과 모든 일의 터미널에 적용돼요",
-      "color": "색",
+      "color": "색 테마",
       "font": "글꼴",
       "size": "글자 크기",
       "smaller": "글자 작게",
       "larger": "글자 크게",
-      "keep": "이대로 쓰기",
-      "restore": "고르기 전으로",
-      "settings": "터미널을 보면서 색과 글꼴, 글자 크기를 바꿔요",
-      "openInWork": "작업에서 열기",
-      "keywords": "터미널, 테마, 색, 글꼴, 폰트, 글자 크기",
-      "copy": "복사",
-      "paste": "붙여넣기",
-      "find": "찾기",
       "theme": {
         "graphite": "흑연",
         "fog": "안개",
@@ -909,8 +899,8 @@
     "keep": {
       "prefix": "<project>{name}</project>에 <prefix>{text}</prefix> 계속 쓰기",
       "notKept": "{project}에 저장하지 못했어요. 이번 일은 여기 적힌 대로 시작해요.",
-        "donePrefix": "<project>{name}</project>에 <prefix>{text}</prefix> 계속 쓸게요",
-        "done": "<project>{name}</project>에 계속 쓸게요",
+      "donePrefix": "<project>{name}</project>에 <prefix>{text}</prefix> 계속 쓸게요",
+      "done": "<project>{name}</project>에 계속 쓸게요",
       "undo": "되돌리기",
       "open": "설정에서 보기",
       "otherBranch": "다른 브랜치"

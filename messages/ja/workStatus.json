@@ -700,21 +700,11 @@
       "notSaved": "新しい名前をこのコンピュータに保存できなかったため、元の名前のままです。少し待ってからもう一度お試しください。"
     },
     "look": {
-      "name": "ターミナルの外観",
-      "reach": "この画面と、すべての仕事のターミナルに適用されます",
       "color": "配色テーマ",
       "font": "フォント",
       "size": "文字サイズ",
       "smaller": "文字を小さく",
       "larger": "文字を大きく",
-      "keep": "これを使う",
-      "restore": "元に戻す",
-      "settings": "ターミナルを見ながら、配色、フォント、文字サイズを変えられます",
-      "openInWork": "「作業」で開く",
-      "keywords": "ターミナル、テーマ、配色、色、フォント、文字サイズ",
-      "copy": "コピー",
-      "paste": "貼り付け",
-      "find": "検索",
       "theme": {
         "graphite": "グラファイト",
         "fog": "霧",
@@ -909,8 +899,8 @@
     "keep": {
       "prefix": "<project>{name}</project>で<prefix>{text}</prefix>を使い続ける",
       "notKept": "{project}に保存できませんでした。この仕事はここに書かれたとおりに始まります。",
-        "donePrefix": "<project>{name}</project>で<prefix>{text}</prefix>を使い続けます",
-        "done": "<project>{name}</project>で使い続けます",
+      "donePrefix": "<project>{name}</project>で<prefix>{text}</prefix>を使い続けます",
+      "done": "<project>{name}</project>で使い続けます",
       "undo": "元に戻す",
       "open": "設定で見る",
       "otherBranch": "別のブランチ"

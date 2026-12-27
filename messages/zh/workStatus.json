@@ -700,21 +700,11 @@
       "notSaved": "无法在这台电脑上保存新名称，因此保留了原来的名称。请稍后再试。"
     },
     "look": {
-      "name": "终端外观",
-      "reach": "应用于此界面和所有任务的终端",
       "color": "颜色主题",
       "font": "字体",
       "size": "文字大小",
       "smaller": "缩小文字",
       "larger": "放大文字",
-      "keep": "使用此外观",
-      "restore": "恢复原样",
-      "settings": "看着终端更改颜色、字体和文字大小",
-      "openInWork": "在“工作”中打开",
-      "keywords": "终端、主题、颜色、字体、文字大小",
-      "copy": "复制",
-      "paste": "粘贴",
-      "find": "查找",
       "theme": {
         "graphite": "石墨",
         "fog": "雾",
@@ -909,8 +899,8 @@
     "keep": {
       "prefix": "在 <project>{name}</project> 中继续使用 <prefix>{text}</prefix>",
       "notKept": "未能为 {project} 保存。这次任务仍按这里显示的内容开始。",
-        "donePrefix": "将在 <project>{name}</project> 中继续使用 <prefix>{text}</prefix>",
-        "done": "将在 <project>{name}</project> 中继续使用",
+      "donePrefix": "将在 <project>{name}</project> 中继续使用 <prefix>{text}</prefix>",
+      "done": "将在 <project>{name}</project> 中继续使用",
       "undo": "撤销",
       "open": "在设置中查看",
       "otherBranch": "其他分支"
