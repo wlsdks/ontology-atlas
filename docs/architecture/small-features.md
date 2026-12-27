@@ -205,7 +205,8 @@ it. A line it left in the log is still told, in the general sentence.
 2. Delete `src-tauri/src/features/desk_lamp.rs`, the folder `desk_lamp/` beside it, and its line in
    `src-tauri/src/features.rs`. Of one that is a crate, delete the crate too, with its lines in
    `src-tauri/Cargo.toml`, `shrinking-lists.toml` and `app-files.toml`.
-3. Run the checks below. They name what is left: the screen that drew it, and a crate that only it used.
+3. Run the checks below. They name what is left: the screen that drew it, and a crate that only it used. A
+   function or method that the feature added to a shared crate is not named: take it out by hand.
 4. Correct what a person reads about it in `docs/`; no check reads prose.
 
 Its stored choices stay for 30 days from the first start without it, and then go by themselves. To bring it
