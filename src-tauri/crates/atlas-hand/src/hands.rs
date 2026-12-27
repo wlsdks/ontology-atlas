@@ -64,8 +64,10 @@ impl ByApp {
     }
 }
 
+/// It lets macOS ask the person, who may have set the app to "Ask First": macOS shows its own question then,
+/// once in the life of this program. A helper that is not in the list yet comes under its recent requests.
 fn permission(app: &BundleId) -> Permission {
-    match quiet_hand::permission(app.as_str(), false) {
+    match quiet_hand::permission(app.as_str(), true) {
         quiet_hand::Permission::Allowed => Permission::Allowed,
         quiet_hand::Permission::OtherAppsOnly => Permission::ThisAppNot,
         quiet_hand::Permission::None => Permission::Off,

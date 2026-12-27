@@ -9,6 +9,7 @@
  *   HAND <app> THEN <other>     the same in one app, then in the other
  *   HAND <app> SLOW             looks and presses "Slow", which takes five seconds, for a Stop
  *   HAND <app> TWICE            presses "Add" again without a new look
+ *   HAND <app> PRESS <a>, <b>   looks and presses those parts, for an app that is not our own
  *
  * It writes only where the hand lends a tool `write`. Any other request is answered as `stand-in-agent.mjs`
  * says. What it hears goes to `stand-in/claude-heard.log` in the walker's home.
@@ -47,6 +48,8 @@ export function installStandInClaude(home, identifier) {
 export function handSteps(words) {
   const line = /^.*?\bHAND (.+?)\s*$/m.exec(words)?.[1];
   if (!line) return null;
+  const [, own, parts] = /^(.+?) PRESS (.+)$/.exec(line) ?? [];
+  if (parts) return [{ app: own, presses: parts.split(",").map((part) => part.trim()) }];
   const [, app, how] = /^(.+?)(?: (ONLY LOOK|SLOW|TWICE))?$/.exec(line);
   if (how === "ONLY LOOK") return [{ app, presses: [] }];
   if (how === "SLOW") return [{ app, presses: ["Slow"] }];

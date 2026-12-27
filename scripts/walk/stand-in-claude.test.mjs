@@ -63,6 +63,7 @@ test("the words of a request say what is done with which app", () => {
   assert.deepEqual(handSteps("HAND Notes THEN Text Edit"), [{ app: "Notes", ...add }, { app: "Text Edit", ...add }]);
   assert.deepEqual(handSteps("HAND Notes SLOW"), [{ app: "Notes", presses: ["Slow"] }]);
   assert.deepEqual(handSteps("HAND Notes TWICE"), [{ app: "Notes", writes: true, presses: ["Add", "Add"] }]);
+  assert.deepEqual(handSteps("HAND Notes PRESS 7, plus"), [{ app: "Notes", presses: ["7", "plus"] }]);
   assert.equal(handSteps("by hand, SLOW"), null);
 });
 
