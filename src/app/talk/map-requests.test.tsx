@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
+import { consumeQueuedAgentChatIntent, queueAgentChatIntent, requestAgentChat } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { writeLocalEndpoint } from '@/shared/lib/llm-connection/local-endpoint';
 import { directAnswererValue } from '@/shared/ui/agent-dock/answerer-picker';
 import type { AgentToolApproval, AgentTurn } from '@/features/vault-agent';
@@ -32,8 +32,9 @@ const InShell = ({ children }: { children: ReactNode }) => <TalkContext.Provider
 
 afterEach(() => vi.unstubAllGlobals());
 
-const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent, fixKey, folder = FOLDER }: { agent: boolean; fixKey: string | null; folder?: string }) => {
-  const [prepared, setPrepared] = useState<{ text: string } | null>(null);
+type MapState = { agent: boolean; fixKey: string | null; folder?: string; isLooking?: boolean };
+const openMap = (ready: boolean, askBusinessFlow = false, looks = false) => renderHook(({ agent, fixKey, folder = FOLDER, isLooking = false }: MapState) => {
+  const [prepared, setPrepared] = useState<{ text: string; isKept?: boolean } | null>(null);
   const [request, setRequest] = useState<Request>(null);
   const [pending, setPending] = useState<string | null | undefined>(undefined);
   const [frameOpen, setFrameOpen] = useState(false);
@@ -59,7 +60,7 @@ const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent
       acpChatOpen: false, vaultAgentOpen: keyOpen, acpDockFrameOpen: frameOpen, enteredFolder, setEnteredFolder,
     },
     acpRuntimeController: {
-      acpRuntime: runtimeNow, acpRuntimes: runtimes, chooseAcpRuntime: noop, setChatMounted: setMounted, setAgentOpeningRequest: setRequest, chatWidth,
+      acpRuntime: runtimeNow, acpRuntimes: runtimes, acpRuntimesPending: isLooking, chooseAcpRuntime: noop, setChatMounted: setMounted, setAgentOpeningRequest: setRequest, chatWidth,
       requestedAcpRuntimeRef, setAcpRuntimeId: noop, pendingAgentChatPromptRef, setPendingAgentChatRuntimeId: setPending, pendingAgentChatRuntimeId: pending,
     },
     topologyGraphProjection: { realmTitle: null, ontologyMapGraph: { nodes: [] } },
@@ -67,7 +68,7 @@ const openMap = (ready: boolean, askBusinessFlow = false) => renderHook(({ agent
   } as unknown as Options);
   useTalkRequestsGivenBack({ vaultRoot: FOLDER, runtimeId: runtimeNow?.id ?? null, ownKey: fixKey, request, setRequest });
   return { ...orchestration, prepared, request, frameOpen, mounted, keyOpen };
-}, { wrapper: InShell, initialProps: { agent: ready, fixKey: null } as { agent: boolean; fixKey: string | null; folder?: string } });
+}, { wrapper: InShell, initialProps: { agent: ready, fixKey: null, isLooking: looks } as MapState });
 
 const send = (text: string) => act(async () => {
   requestAgentChat('claude-acp', text, FOLDER, 'send');
@@ -201,4 +202,26 @@ it('keeps the person’s step into one folder’s talk from waking another’s',
   expect(map.result.current.hasEntered).toBe(true);
   map.rerender({ agent: true, fixKey: null, folder: '/other' });
   expect(map.result.current.hasEntered).toBe(false);
+});
+
+const REQUEST = 'Correct the description of Pay an invoice.';
+const STANDS_UNSENT = { prepared: { text: REQUEST, isKept: true }, request: null };
+
+it.each(['draft', 'send'] as const)('with no agent ready, opens the panel with a request for any agent in its box, and leaves it there unsent once one is: %s', async (mode) => {
+  queueAgentChatIntent(null, REQUEST, FOLDER, mode);
+  const map = openMap(false);
+  await act(async () => {});
+  expect(map.result.current).toMatchObject({ ...STANDS_UNSENT, keyOpen: true, frameOpen: false, hasEntered: true });
+  map.rerender({ agent: true, fixKey: null });
+  await act(async () => {});
+  expect(map.result.current).toMatchObject(STANDS_UNSENT);
+});
+
+it('waits until it has looked for an agent, and keeps the request for the next map when the person leaves before that', async () => {
+  queueAgentChatIntent(null, REQUEST, FOLDER, 'draft');
+  const map = openMap(false, false, true);
+  await act(async () => {});
+  expect(map.result.current).toMatchObject({ prepared: null, keyOpen: false });
+  map.unmount();
+  expect(consumeQueuedAgentChatIntent()).toEqual({ runtimeId: null, prompt: REQUEST, vaultRoot: FOLDER, mode: 'draft' });
 });
