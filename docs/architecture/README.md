@@ -30,7 +30,7 @@ The crates and their borders stand, and so do the catalogue, the dispatcher and 
 names the page can ask Rust for, 81 are operations of the catalogue and 329 are older commands beside it. The
 process table and the load have an owner; 22 modules still read a source for themselves. Every conversation with
 Claude Code or Codex is kept in Rust over the person's own program in a terminal; the page still turns it into a second
-shape ([the refit plan](../specs/2026-12-27-refit-what-the-migration-left.md)), and the built-in agent has a loop of its own. There is no signal, no lease and no single resolver of status, and the keeper is not begun. What a
+shape ([the refit plan](../specs/2026-12-27-refit.md)), and the built-in agent has a loop of its own. There is no signal, no lease and no single resolver of status, and the keeper is not begun. What a
 slice still owes is in [migration.md](migration.md) 2.1, and how each rule is held in
 [detail/rulebook.md](detail/rulebook.md).
 

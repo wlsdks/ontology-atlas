@@ -133,7 +133,7 @@ a slice moves it here.
 | dropped | S13, S16, S17, S24, S32, S42, S43, S44, S45, S46, S47, S48, S51 | |
 
 The migration closed on 2026-12-27. What S18, S49, S50 and S52 still owed went to
-[the refit plan](../specs/2026-12-27-refit-what-the-migration-left.md), whose steps stand here as `Refit-1` to `Refit-4`.
+[the refit plan](../specs/2026-12-27-refit.md), whose steps stand here as `Refit-1` to `Refit-4`.
 S15 is called built as it was cut: `turn-judge` came after it, and the actor of a conversation was dropped with S16. *Held* waits for a number or a person that the slice's
 entry names; *refused* and *dropped* say there what would bring them back.
 
