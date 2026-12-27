@@ -904,7 +904,31 @@
         "not-heard": "Atlasが閉じ、終わりを確認できず"
       }
     },
-    "askReport": "終わったら、やり残したことと確認していないことを報告するよう書き添える"
+    "askReport": "終わったら、やり残したことと確認していないことを報告するよう書き添える",
+    "setUp": {
+      "name": "準備コマンド",
+      "placeholder": "例：pnpm install",
+      "where": "新しいフォルダで順に、Claude Codeが始まる前に",
+      "runNow": "今回の作業で実行",
+      "running": "{command}を実行中（{total}件中{at}件目）… {seconds}秒",
+      "next": "終わるとClaude Codeが始まります。",
+      "startNow": "待たずに始める",
+      "failed": "準備コマンドが{command}で止まりました。Claude Codeはそのまま始まりました。",
+      "unfinished": "準備コマンドが終わる前にAtlasが終了したため、足りないファイルがあるかもしれません。",
+      "output": "出力を見る",
+      "again": "もう一度実行",
+      "changed": "設定で準備コマンドが変わりました。もう一度確かめてから始めてください。"
+    },
+    "keep": {
+      "prefix": "{project}で{prefix}を使い続ける",
+      "done": "{project}の新しい作業で{what}を使い続けます。",
+      "undo": "元に戻す",
+      "open": "設定で見る",
+      "otherBranch": "別のブランチ",
+      "otherFolder": "別のフォルダ",
+      "baseGone": "このリポジトリに{branch}がないため、今回は{base}から始めます。",
+      "placeGone": "今は{folder}に新しいフォルダを作れません。別のフォルダを選んでから始めてください。"
+    }
   },
   "conversation": {
     "view": {

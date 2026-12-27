@@ -76,5 +76,52 @@
     "pauseNone": "为此文件夹选好模型后开始。",
     "pausing": "已暂停",
     "pauseKeywords": "暂停 停止 继续 准备 更新 语义搜索"
+  },
+  "newTask": {
+    "lead": "点击开始后创建的分支和文件夹，以及在其中运行的命令。",
+    "example": "示例",
+    "exampleLine": "输入“{text}”并开始时",
+    "everywhere": "所有项目",
+    "noProject": "在工作中打开一个项目后，就可以在这里设置新任务如何开始。",
+    "base": "起点",
+    "automatic": "自动",
+    "prefix": "在 {project} 中继续使用 {prefix}",
+    "place": "工作树位置",
+    "beside": "仓库旁边",
+    "placeNote": "新文件夹中没有 .env、node_modules 等被 Git 忽略的文件。",
+    "setUpLead": "在 Claude Code 启动之前，用你的 shell 在新文件夹里依次运行。",
+    "setUpNote": "只运行这里输入的命令，不从仓库读取。原文件夹可通过 ATLAS_PROJECT={folder} 使用。",
+    "report": "结束时要求报告"
+  },
+  "kept": {
+    "notSaved": "无法保存，仍沿用之前的设置。",
+    "unreadable": "无法读取保存这些设置的文件，因此使用默认值。文件保持原样。",
+    "showFile": "打开文件位置"
+  },
+  "terminal": {
+    "lead": "立即应用到所有打开的终端。",
+    "preview": "预览",
+    "sizeHere": "仅此终端为 {size} px",
+    "sizeEverywhere": "用于所有终端",
+    "sizeDone": "所有终端现在都是 {size} px。",
+    "fontMissing": "这台电脑上没有 {font}，因此使用 D2Coding。",
+    "copyOnSelect": "选中即复制",
+    "copyOnSelectNote": "会替换剪贴板中的内容。",
+    "more": "更多",
+    "lineSpacing": "行距",
+    "tight": "紧凑",
+    "normal": "标准",
+    "wide": "宽松",
+    "cursor": "光标形状",
+    "cursorNote": "在 shell 中可见。智能体可能会隐藏它并自行绘制。",
+    "block": "方块",
+    "bar": "竖线",
+    "underline": "下划线",
+    "blink": "光标闪烁",
+    "scrollback": "回滚行数",
+    "scrollbackLines": "{lines} 行",
+    "shell": "shell 程序",
+    "shellDefault": "默认 shell（{shell}）",
+    "fromNext": "从新打开的终端开始"
   }
 }

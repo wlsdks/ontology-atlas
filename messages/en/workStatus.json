@@ -904,7 +904,31 @@
         "not-heard": "Atlas closed, end not heard"
       }
     },
-    "askReport": "Ask it to report what it left out and did not check"
+    "askReport": "Ask it to report what it left out and did not check",
+    "setUp": {
+      "name": "Set-up commands",
+      "placeholder": "For example: pnpm install",
+      "where": "In the new folder, one after another, before Claude Code starts",
+      "runNow": "Run them for this task",
+      "running": "Running {command} ({at} of {total})… {seconds}s",
+      "next": "Claude Code starts when they are done.",
+      "startNow": "Start without waiting",
+      "failed": "Set-up stopped at {command}. Claude Code started anyway.",
+      "unfinished": "Atlas closed before set-up was done, so files may be missing.",
+      "output": "Show output",
+      "again": "Run again",
+      "changed": "The set-up commands were changed in Settings. Look at them once more, then start."
+    },
+    "keep": {
+      "prefix": "Keep {prefix} for {project}",
+      "done": "New tasks in {project} will keep using {what}.",
+      "undo": "Undo",
+      "open": "Open in Settings",
+      "otherBranch": "Another branch",
+      "otherFolder": "Another folder",
+      "baseGone": "{branch} is no longer in this repository, so this task starts from {base}.",
+      "placeGone": "New folders cannot be made in {folder} now. Choose another folder, then start."
+    }
   },
   "conversation": {
     "view": {

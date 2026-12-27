@@ -76,5 +76,52 @@
     "pauseNone": "Starts once this folder has a model.",
     "pausing": "Paused",
     "pauseKeywords": "pause stop resume prepare update search by meaning"
+  },
+  "newTask": {
+    "lead": "The branch and folder Start makes, and the commands that run in it.",
+    "example": "Example",
+    "exampleLine": "When you write “{text}” and start",
+    "everywhere": "Every project",
+    "noProject": "Open a project in Work, and what its new tasks start with can be set here.",
+    "base": "Starting point",
+    "automatic": "Automatic",
+    "prefix": "Keep {prefix} for {project}",
+    "place": "Worktree location",
+    "beside": "Beside the repository",
+    "placeNote": "Files Git ignores, such as .env and node_modules, are not in the new folder.",
+    "setUpLead": "They run one after another in the new folder, in your shell, before Claude Code starts.",
+    "setUpNote": "Only what is typed here runs; nothing is read from the repository. The original folder is ATLAS_PROJECT={folder}.",
+    "report": "Ask for a report at the end"
+  },
+  "kept": {
+    "notSaved": "This could not be saved, so what was set before still holds.",
+    "unreadable": "The file with these settings cannot be read, so Atlas uses its defaults. The file is left as it is.",
+    "showFile": "Show the file"
+  },
+  "terminal": {
+    "lead": "Applies at once to every open terminal.",
+    "preview": "Preview",
+    "sizeHere": "{size} px in this terminal only",
+    "sizeEverywhere": "Use in every terminal",
+    "sizeDone": "Every terminal is {size} px now.",
+    "fontMissing": "{font} is not on this computer, so D2Coding is used.",
+    "copyOnSelect": "Copy on select",
+    "copyOnSelectNote": "Replaces what is on the clipboard.",
+    "more": "More",
+    "lineSpacing": "Line spacing",
+    "tight": "Tight",
+    "normal": "Normal",
+    "wide": "Wide",
+    "cursor": "Cursor shape",
+    "cursorNote": "Seen in your shell. An agent may hide it and draw its own.",
+    "block": "Block",
+    "bar": "Bar",
+    "underline": "Underline",
+    "blink": "Cursor blinking",
+    "scrollback": "Scrollback",
+    "scrollbackLines": "{lines} lines",
+    "shell": "Shell",
+    "shellDefault": "Default shell ({shell})",
+    "fromNext": "For terminals opened from now on"
   }
 }

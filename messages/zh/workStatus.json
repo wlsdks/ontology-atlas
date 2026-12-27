@@ -904,7 +904,31 @@
         "not-heard": "Atlas 已关闭，没有听到结束"
       }
     },
-    "askReport": "附加一句，请它在结束时报告没有做和没有检查的事"
+    "askReport": "附加一句，请它在结束时报告没有做和没有检查的事",
+    "setUp": {
+      "name": "准备命令",
+      "placeholder": "例如：pnpm install",
+      "where": "在新文件夹中依次运行，先于 Claude Code 启动",
+      "runNow": "在这个任务中运行",
+      "running": "正在运行 {command}（第 {at} 个，共 {total} 个）… {seconds} 秒",
+      "next": "全部完成后，Claude Code 就会开始。",
+      "startNow": "不等待，直接开始",
+      "failed": "准备命令在 {command} 处停止。Claude Code 仍已开始。",
+      "unfinished": "准备命令完成之前 Atlas 已关闭，可能缺少文件。",
+      "output": "查看输出",
+      "again": "重新运行",
+      "changed": "准备命令已在设置中更改。请再看一遍，然后开始。"
+    },
+    "keep": {
+      "prefix": "在 {project} 中继续使用 {prefix}",
+      "done": "{project} 的新任务会继续使用 {what}。",
+      "undo": "撤销",
+      "open": "在设置中查看",
+      "otherBranch": "其他分支",
+      "otherFolder": "其他文件夹",
+      "baseGone": "这个仓库里已没有 {branch}，因此这次从 {base} 开始。",
+      "placeGone": "现在无法在 {folder} 中新建文件夹。请选择其他文件夹后再开始。"
+    }
   },
   "conversation": {
     "view": {
