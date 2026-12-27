@@ -20,15 +20,37 @@ pub(crate) mod start;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Life(pub(crate) u64);
 
+/// A large app is read in some seconds. A helper that takes longer hangs, and is ended.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(30);
+
 /// An ask that went out.
 pub(crate) struct Asked {
     pub(crate) id: u64,
-    told: Receiver<ToldOf>,
+    heard: Receiver<Heard>,
+}
+
+/// What comes of an ask.
+pub(crate) enum Heard {
+    /// The helper does one after the other, and all before it are done.
+    IsTakenUp,
+    Told(ToldOf),
+}
+
+/// No more than comes of one ask.
+pub(crate) const HEARD_OF_ONE: usize = 2;
+
+/// Nobody can tell what became of an ask.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NoAnswer {
+    /// The helper died, or none starts.
+    Gone,
+    /// It took too long, and was ended for it.
+    Late,
 }
 
 impl Asked {
-    pub(crate) const fn of(id: u64, told: Receiver<ToldOf>) -> Self {
-        Self { id, told }
+    pub(crate) const fn of(id: u64, heard: Receiver<Heard>) -> Self {
+        Self { id, heard }
     }
 }
 
@@ -42,24 +64,31 @@ pub(crate) trait Hand: Send + Sync {
     fn end(&self, life: Life);
     /// Whether the person uses the app now, once the helper has said so.
     fn is_in_front(&self, app: &BundleId) -> Option<bool>;
+    fn answers_within(&self) -> Duration {
+        ANSWERS_WITHIN
+    }
 }
 
-/// `None` when nobody can tell what became of it: the helper died, or gave no answer `within` and was
-/// ended for it.
+/// Its time runs from when the helper takes it up: one behind a slow one is not late for that. Until then
+/// whoever asked before it ends a helper that hangs.
 pub(crate) fn answered(
     hand: &dyn Hand,
     by: Life,
     asked: &Asked,
     within: Duration,
-) -> Option<ToldOf> {
+) -> Result<ToldOf, NoAnswer> {
     use std::sync::mpsc::RecvTimeoutError::{Disconnected, Timeout};
-    match asked.told.recv_timeout(within) {
-        Ok(told) => Some(told),
+    match asked.heard.recv().map_err(|_| NoAnswer::Gone)? {
+        Heard::Told(told) => return Ok(told),
+        Heard::IsTakenUp => {}
+    }
+    match asked.heard.recv_timeout(within) {
+        Ok(Heard::Told(told)) => Ok(told),
         Err(Timeout) => {
             hand.end(by);
-            None
+            Err(NoAnswer::Late)
         }
-        Err(Disconnected) => None,
+        Ok(Heard::IsTakenUp) | Err(Disconnected) => Err(NoAnswer::Gone),
     }
 }
 

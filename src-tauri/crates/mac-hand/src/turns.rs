@@ -10,7 +10,7 @@ use crate::Desk;
 use crate::atlas_hand::Life;
 use crate::conversation::Grant;
 use crate::desk::now_ms;
-use crate::presses::{ANSWERS_WITHIN, began};
+use crate::presses::began;
 use crate::record_file::Ended;
 use crate::records::record;
 use crate::run::{Run, RunEnded};
@@ -131,7 +131,7 @@ impl Desk {
     /// Once no call is under way. `None` where the next turn has taken over what waited.
     fn settles(&self, turn: Turn, app: &BundleId) -> Option<HowItEnded> {
         // An act that is out answers, or its helper is ended.
-        let until = Instant::now() + ANSWERS_WITHIN + LOOKS_AGAIN;
+        let until = Instant::now() + self.hand().answers_within() + LOOKS_AGAIN;
         let mut board = self.board();
         loop {
             let work = board.works.of_mut(turn.of, app)?;
@@ -169,7 +169,7 @@ impl Desk {
         if !is_granted && !self.board().may_use(turn.of, &app, &requirement) {
             return None;
         }
-        match self.asks_again(&AskOf::Look { app, requirement })? {
+        match self.asks_again(&AskOf::Look { app, requirement }).ok()? {
             (life, ToldOf::Look { look, .. }) => Some((life, look)),
             _ => None,
         }

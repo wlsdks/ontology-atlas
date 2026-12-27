@@ -302,11 +302,12 @@ fn an_act_that_is_called_back_does_not_start_and_the_others_do() {
     atlas.press(2);
     atlas.press(3);
     atlas.ask(4, r#""call_back","act":2"#);
+    // The first is still under way as both are answered.
+    assert_eq!(atlas.next(), r#"{"id":2,"told":"refused","why":"stopped"}"#);
     assert_eq!(atlas.next(), r#"{"id":4,"told":"stopped","sent":null}"#);
     atlas.goes_out();
     atlas.step(Step::Ends);
     assert!(atlas.next().starts_with(r#"{"id":1,"told":"act""#));
-    assert_eq!(atlas.next(), r#"{"id":2,"told":"refused","why":"stopped"}"#);
     atlas.began();
     // Its turn is long over, so nothing is left to call back.
     atlas.ask(5, r#""call_back","act":1"#);

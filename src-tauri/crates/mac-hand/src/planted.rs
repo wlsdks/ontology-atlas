@@ -19,7 +19,7 @@ use turn_door::{
 use uuid::Uuid;
 
 use crate::Desk;
-use crate::atlas_hand::{Asked, Hand, Life};
+use crate::atlas_hand::{Asked, HEARD_OF_ONE, Hand, Heard, Life};
 use crate::desk::Parts;
 use crate::picks::{NotRead, Picks};
 use crate::picks_item::{NotWritten, PicksItem};
@@ -212,6 +212,7 @@ type Script = dyn Fn(&AskOf) -> Does + Send + Sync;
 pub(crate) struct PlantedHand {
     script: Arc<Script>,
     state: Arc<Mutex<Planted>>,
+    pub(crate) within: Duration,
 }
 
 #[derive(Default)]
@@ -220,7 +221,7 @@ struct Planted {
     is_alive: bool,
     next: u64,
     lines: Vec<AskOf>,
-    waiting: HashMap<u64, SyncSender<ToldOf>>,
+    waiting: HashMap<u64, SyncSender<Heard>>,
     in_front: HashMap<BundleId, bool>,
 }
 
@@ -229,6 +230,7 @@ impl PlantedHand {
         Self {
             script: Arc::new(script),
             state: Arc::default(),
+            within: Duration::from_secs(20),
         }
     }
 
@@ -258,7 +260,8 @@ impl Hand for PlantedHand {
         if self.living() != Some(to) {
             return None;
         }
-        let (tells, told) = sync_channel(1);
+        let (tells, told) = sync_channel(HEARD_OF_ONE);
+        tells.send(Heard::IsTakenUp).expect("it is heard");
         let id = {
             let mut state = locked(&self.state);
             state.lines.push(what.clone());
@@ -266,7 +269,7 @@ impl Hand for PlantedHand {
             state.next
         };
         match (self.script)(&what) {
-            Does::Tells(answer) => tells.send(answer).expect("it is heard"),
+            Does::Tells(answer) => tells.send(Heard::Told(answer)).expect("it is heard"),
             #[cfg(test)]
             Does::Dies => self.dies(),
             #[cfg(test)]
@@ -283,6 +286,10 @@ impl Hand for PlantedHand {
 
     fn is_in_front(&self, app: &BundleId) -> Option<bool> {
         locked(&self.state).in_front.get(app).copied()
+    }
+
+    fn answers_within(&self) -> Duration {
+        self.within
     }
 }
 

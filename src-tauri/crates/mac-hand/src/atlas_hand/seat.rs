@@ -1,7 +1,7 @@
 //! The place of the one helper this Atlas has: it is started when it is asked for, known by its hello, and
 //! gone once its socket closes.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::Write as _;
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
@@ -11,12 +11,12 @@ use std::thread;
 use std::time::Duration;
 
 use hand_rules::names::{BundleId, SERVER};
-use hand_rules::wire::{Ask, AskOf, Hello, HelperLine, Note, ToldOf, VERSION};
+use hand_rules::wire::{Ask, AskOf, Hello, HelperLine, Note, VERSION};
 use tokio::runtime::Handle;
 use uuid::Uuid;
 
 use super::lines::{Lines, Vouches};
-use super::{Asked, Hand, Life};
+use super::{Asked, HEARD_OF_ONE, Hand, Heard, Life};
 
 pub(crate) const SAYS_HELLO_WITHIN: Duration = Duration::from_secs(10);
 /// One that takes nothing for so long hangs.
@@ -67,8 +67,27 @@ struct Connected {
     program: Box<dyn Program>,
     /// The number of the next ask.
     next: u64,
-    waiting: HashMap<u64, SyncSender<ToldOf>>,
+    /// By the number of each ask, which only grows.
+    waiting: BTreeMap<u64, Waits>,
     in_front: HashMap<BundleId, bool>,
+}
+
+struct Waits {
+    hears: SyncSender<Heard>,
+    /// As a stop, which is answered while the helper has something at work.
+    is_at_once: bool,
+    has_begun: bool,
+}
+
+impl Connected {
+    /// The first of those that are done in turn is what the helper does now.
+    fn takes_up_the_next(&mut self) {
+        let mut in_turn = self.waiting.values_mut().filter(|one| !one.is_at_once);
+        if let Some(first) = in_turn.next().filter(|first| !first.has_begun) {
+            first.has_begun = true;
+            let _ = first.hears.try_send(Heard::IsTakenUp);
+        }
+    }
 }
 
 impl Seat {
@@ -136,7 +155,7 @@ impl Seat {
             program,
             // Nobody can write an answer in advance to a number they cannot guess.
             next: u64::from(Uuid::new_v4().as_fields().0),
-            waiting: HashMap::new(),
+            waiting: BTreeMap::new(),
             in_front: HashMap::new(),
         });
         drop(held);
@@ -175,13 +194,23 @@ impl Hand for Seat {
         let now = held.now.as_mut().filter(|now| now.life == to)?;
         let id = now.next;
         now.next += 1;
+        let is_at_once = matches!(what, AskOf::Stop {} | AskOf::CallBack { .. });
         let mut line = serde_json::to_vec(&Ask { id, what }).ok()?;
         line.push(b'\n');
         // So many wait only for one that hangs.
         now.outbox.try_send(line).ok()?;
-        let (tells, told) = sync_channel(1);
-        now.waiting.insert(id, tells);
-        Some(Asked::of(id, told))
+        let (hears, heard) = sync_channel(HEARD_OF_ONE);
+        if is_at_once {
+            let _ = hears.try_send(Heard::IsTakenUp);
+        }
+        let waits = Waits {
+            hears,
+            is_at_once,
+            has_begun: is_at_once,
+        };
+        now.waiting.insert(id, waits);
+        now.takes_up_the_next();
+        Some(Asked::of(id, heard))
     }
 
     fn end(&self, life: Life) {
@@ -210,7 +239,8 @@ fn hear(held: &Mutex<Held>, life: Life, said: HelperLine) {
     match said {
         HelperLine::Told(told) => {
             if let Some(waits) = now.waiting.remove(&told.id) {
-                let _ = waits.try_send(told.what);
+                let _ = waits.hears.try_send(Heard::Told(told.what));
+                now.takes_up_the_next();
             }
         }
         HelperLine::Note(Note::InFront { app, is }) => {

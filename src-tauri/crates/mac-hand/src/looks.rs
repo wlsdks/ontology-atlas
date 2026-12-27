@@ -12,6 +12,7 @@ use crate::Desk;
 use crate::agent_words::Answer;
 use crate::calls::{Call, is_over};
 use crate::desk::now_ms;
+use crate::presses::unanswered;
 use crate::state::HandWaits;
 use crate::written::may_act;
 
@@ -46,21 +47,21 @@ impl Desk {
             requirement: call.signature.requirement.clone(),
         };
         match self.asks_again(&what) {
-            Some((by, ToldOf::Look { text, look })) => {
+            Ok((by, ToldOf::Look { text, look })) => {
                 self.has_read(call, by, look)?;
                 Ok(Some(
                     Answer::from(Code::Looked).with_words(&call.app.name, text),
                 ))
             }
-            Some((
+            Ok((
                 _,
                 ToldOf::Refused {
                     why: Why::NotRunning,
                 },
             )) => Ok(None),
-            Some((_, ToldOf::Refused { why })) => Err(self.is_refused(call, why)),
-            Some(_) => Err(Answer::saying(Code::LookFirst, NOT_READ)),
-            None => Err(Code::RestartAtlas.into()),
+            Ok((_, ToldOf::Refused { why })) => Err(self.is_refused(call, why)),
+            Ok(_) => Err(Answer::saying(Code::LookFirst, NOT_READ)),
+            Err(why) => Err(unanswered(why)),
         }
     }
 

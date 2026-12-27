@@ -13,7 +13,7 @@ use hand_rules::wire::{
     Ask, AskOf, Hello, HelperLine, Note, Permission, Told, ToldOf, VERSION, Why,
 };
 
-use crate::progress::Progress;
+use crate::progress::{Begins, CalledBack, Progress};
 use crate::seen::cannot_tell;
 
 /// So long without an ask, and the helper is gone and the apps are as they were found.
@@ -82,7 +82,16 @@ impl<Out: Write + Send + 'static> Talk<Out> {
                 }
                 let stopped = match ask.what {
                     AskOf::Stop {} => Some(progress.stop(ask.id)),
-                    AskOf::CallBack { act } => Some(progress.calls_back(act)),
+                    AskOf::CallBack { act } => {
+                        let was = progress.calls_back(act);
+                        let why = Why::Stopped;
+                        if was == CalledBack::Waited
+                            && answer(&out, act, ToldOf::Refused { why }).is_err()
+                        {
+                            break;
+                        }
+                        Some((was == CalledBack::HasGoneOut).then_some(act))
+                    }
                     _ => None,
                 };
                 if let Some(sent) = stopped
@@ -160,7 +169,7 @@ impl<Out: Write + Send + 'static> Talk<Out> {
         Ok(())
     }
 
-    /// `None` for a stop, which was answered as it came.
+    /// `None` for what was answered as it came.
     fn done(&self, apps: &mut impl Apps, id: u64, what: &AskOf) -> Option<ToldOf> {
         let refused = |why| ToldOf::Refused { why };
         let app = match what {
@@ -185,8 +194,8 @@ impl<Out: Write + Send + 'static> Talk<Out> {
                 act,
                 while_in_front,
             } => {
-                if self.progress.begins(id) {
-                    match apps.act(app, requirement, act, *while_in_front) {
+                match self.progress.begins(id) {
+                    Begins::Now => match apps.act(app, requirement, act, *while_in_front) {
                         Ok((text, seen)) => Ok(ToldOf::Act { text, seen }),
                         // The app may have done it and given an error for it: "refused" would say that
                         // nothing was sent.
@@ -197,9 +206,9 @@ impl<Out: Write + Send + 'static> Talk<Out> {
                             ),
                         }),
                         Err(why) => Err(why),
-                    }
-                } else {
-                    Err(Why::Stopped)
+                    },
+                    Begins::Not => Err(Why::Stopped),
+                    Begins::NotAndIsAnswered => return None,
                 }
             }
             AskOf::Stop {} | AskOf::CallBack { .. } => return None,

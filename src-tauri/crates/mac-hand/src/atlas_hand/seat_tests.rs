@@ -3,11 +3,11 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Instant;
 
 use hand_rules::names::AppCopy;
-use hand_rules::wire::{Permission, Told};
+use hand_rules::wire::{Permission, Told, ToldOf};
 use tokio::runtime::{Builder, Runtime};
 
 use super::*;
-use crate::atlas_hand::answered;
+use crate::atlas_hand::{NoAnswer, answered};
 use crate::planted::{NOTES, installed};
 
 const LONG: Duration = Duration::from_secs(20);
@@ -139,7 +139,7 @@ fn one_helper_is_started_for_all_and_answers_each_ask_by_its_number() {
     assert!(second.id > first.id);
     for asked in [second, first] {
         let told = answered(&seat, life, &asked, LONG);
-        assert!(matches!(told, Some(ToldOf::Permission { .. })));
+        assert!(matches!(told, Ok(ToldOf::Permission { .. })));
     }
 }
 
@@ -163,7 +163,7 @@ fn whoever_waits_for_a_helper_that_dies_hears_that_nobody_can_tell() {
     let (_runtime, seat) = seat(&spoken);
     let life = seat.wake().expect("it starts");
     let asked = seat.send(life, may()).expect("it goes out");
-    assert_eq!(answered(&seat, life, &asked, LONG), None);
+    assert_eq!(answered(&seat, life, &asked, LONG), Err(NoAnswer::Gone));
     waits_until(|| seat.living().is_none());
     assert!(seat.send(life, may()).is_none());
     assert_ne!(seat.wake(), Some(life), "the next one counts anew");
@@ -176,8 +176,29 @@ fn a_helper_that_hangs_over_an_ask_is_ended() {
     let life = seat.wake().expect("it starts");
     let asked = seat.send(life, may()).expect("it goes out");
     let told = answered(&seat, life, &asked, Duration::from_millis(20));
-    assert_eq!((told, seat.living()), (None, None));
+    assert_eq!((told, seat.living()), (Err(NoAnswer::Late), None));
     waits_until(|| spoken.ended.load(Ordering::SeqCst) == 1);
+}
+
+/// Another conversation's large app is read first.
+#[test]
+fn an_ask_that_waits_behind_a_slow_one_is_not_late_for_that() {
+    const PATIENCE: Duration = Duration::from_millis(500);
+    let spoken = Spoken::of(&["2.18.0"], |ask, to| {
+        if matches!(ask.what, AskOf::Permission { app: Some(_) }) {
+            thread::sleep(PATIENCE + Duration::from_millis(200));
+        }
+        allows(ask, to)
+    });
+    let (_runtime, seat) = seat(&spoken);
+    let life = seat.wake().expect("it starts");
+    let slow = AskOf::Permission { app: Some(notes()) };
+    let slow = seat.send(life, slow).expect("it goes out");
+    let behind = seat.send(life, may()).expect("it goes out");
+    let behind = answered(&seat, life, &behind, PATIENCE);
+    assert!(matches!(behind, Ok(ToldOf::Permission { .. })));
+    assert!(answered(&seat, life, &slow, LONG).is_ok());
+    assert_eq!(seat.living(), Some(life));
 }
 
 /// It reads nothing any more, so its socket fills up.
@@ -200,7 +221,7 @@ fn whoever_asks_a_helper_that_hangs_does_not_wait_for_it() {
     assert!(began.elapsed() < Duration::from_secs(1), "it waited");
     // Each of them may have gone out, so nobody can tell.
     for asked in asked.iter().flatten() {
-        assert_eq!(answered(&seat, life, asked, LONG), None);
+        assert_eq!(answered(&seat, life, asked, LONG), Err(NoAnswer::Gone));
     }
     assert_eq!(seat.living(), None);
 }
@@ -212,7 +233,7 @@ fn a_line_that_somebody_else_wrote_ends_the_talk_unread() {
     let life = seat.wake().expect("it starts");
     spoken.is_vouched.store(false, Ordering::SeqCst);
     let asked = seat.send(life, may()).expect("it goes out");
-    assert_eq!(answered(&seat, life, &asked, LONG), None);
+    assert_eq!(answered(&seat, life, &asked, LONG), Err(NoAnswer::Gone));
     waits_until(|| seat.living().is_none());
 }
 

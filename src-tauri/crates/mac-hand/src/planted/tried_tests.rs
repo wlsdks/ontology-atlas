@@ -12,6 +12,7 @@ use turn_door::{AnswersTurn as _, AskedBy, Turn};
 
 use super::{PlantedHand, PlantedItem, PlantedMac, desk_over, locked, told, turn};
 use crate::Desk;
+use crate::atlas_hand::Heard;
 use crate::system_calls::installed_apps::InstalledApp;
 
 /// A desk with its planted parts at hand, and what a test asks of it.
@@ -169,7 +170,7 @@ impl PlantedHand {
         let mut state = locked(&self.state);
         let last = state.waiting.keys().max().copied().expect("an act waits");
         let waits = state.waiting.remove(&last).expect("it waits");
-        waits.send(told).expect("somebody hears it");
+        waits.send(Heard::Told(told)).expect("somebody hears it");
     }
 
     pub(crate) fn waits(&self) -> Option<u64> {

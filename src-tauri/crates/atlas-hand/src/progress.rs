@@ -30,25 +30,47 @@ struct State {
     is_over: bool,
 }
 
+/// Whether an act starts as its turn has come.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Begins {
+    Now,
+    /// A stop or the end has come before it.
+    Not,
+    /// It was called back, and answered as that came.
+    NotAndIsAnswered,
+}
+
+/// What an act was as it was called back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CalledBack {
+    /// Its turn had not come. It is answered now: what is before it may take long.
+    Waited,
+    IsHalted,
+    HasGoneOut,
+    IsOver,
+}
+
 impl Progress {
     pub(crate) fn flags(&self) -> Flags {
         self.flags.clone()
     }
 
-    /// False when a stop or the end has come before it.
-    pub(crate) fn begins(&self, act: u64) -> bool {
+    pub(crate) fn begins(&self, act: u64) -> Begins {
         let mut state = self.state();
         state.came_last = act;
         let is_called_back = state.called_back.contains(&act);
         state.called_back.retain(|one| *one > act);
-        if state.is_over || is_called_back || act < state.stopped_below {
-            return false;
+        if is_called_back {
+            return Begins::NotAndIsAnswered;
+        }
+        if state.is_over || act < state.stopped_below {
+            return Begins::Not;
         }
         self.flags.halt.store(false, Ordering::SeqCst);
         // Of the act before: the hand itself comes to it only later.
         self.flags.sent.store(false, Ordering::SeqCst);
         state.at_work = Some(act);
-        true
+        Begins::Now
     }
 
     /// Whether anything of the act under way may have gone to the app.
@@ -72,15 +94,21 @@ impl Progress {
     }
 
     /// As [`Self::stop`] of one act: another conversation's, before it or behind it, goes on.
-    pub(crate) fn calls_back(&self, act: u64) -> Option<u64> {
+    pub(crate) fn calls_back(&self, act: u64) -> CalledBack {
         let mut state = self.state();
         if act > state.came_last {
             state.called_back.push(act);
-            return None;
+            return CalledBack::Waited;
         }
-        state.at_work.filter(|at_work| *at_work == act)?;
+        if state.at_work != Some(act) {
+            return CalledBack::IsOver;
+        }
         self.flags.halt.store(true, Ordering::SeqCst);
-        self.has_gone_out().then_some(act)
+        if self.has_gone_out() {
+            CalledBack::HasGoneOut
+        } else {
+            CalledBack::IsHalted
+        }
     }
 
     /// Nobody asks any more: no act starts.

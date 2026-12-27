@@ -564,6 +564,23 @@ fn a_helper_that_never_answers_a_look_is_asked_twice_and_then_told_of() {
     assert_eq!(looks.count(), 2);
 }
 
+/// Asked again it would be as slow, and to open Atlas anew would not help.
+#[test]
+fn a_look_that_takes_too_long_is_not_asked_again_and_says_so() {
+    let mut hand = PlantedHand::that(|what| match what {
+        AskOf::Look { .. } => Does::Waits,
+        _ => as_asked(what),
+    });
+    hand.within = Duration::from_millis(20);
+    let desk = with_notes(hand, Duration::ZERO);
+    let told = desk.looks(&desk.turn(1), "Notes");
+    assert_eq!(code(&told), "look_first");
+    assert!(told.contains("did not answer in time"), "{told}");
+    let looks = desk.hand.lines().into_iter();
+    let looks = looks.filter(|line| matches!(line, AskOf::Look { .. }));
+    assert_eq!(looks.count(), 1);
+}
+
 /// Notes does not run at the first look, and runs once it was opened.
 fn with_notes_closed() -> PlantedDesk {
     let asked = std::sync::atomic::AtomicUsize::new(0);

@@ -11,7 +11,7 @@ use hand_rules::wire::{AskOf, ToldOf, Why};
 use crate::Desk;
 use crate::agent_words::Answer;
 use crate::at_work::Work;
-use crate::atlas_hand::{Asked, Life, answered};
+use crate::atlas_hand::{Asked, Life, NoAnswer, answered};
 use crate::calls::{Call, is_over};
 use crate::desk::now_ms;
 use crate::record_file::Began;
@@ -19,8 +19,6 @@ use crate::run::Run;
 use crate::state::{AppName, HandPermission, HandWaits};
 use crate::written::may_act;
 
-/// A large app is read in some seconds. A helper that takes longer hangs, and is ended.
-pub(crate) const ANSWERS_WITHIN: Duration = Duration::from_secs(30);
 /// The helper tells within a quarter of a second who is in front.
 const KNOWS_THE_FRONT: Duration = Duration::from_secs(1);
 
@@ -29,10 +27,20 @@ const A_PASSWORD: &str =
 const NOT_THIS_WAY: &str = "Nothing was done: this part cannot be used that way now, or it would \
                             bring the app in front of the person. Look again.";
 const NOT_TAKEN: &str = "Nothing was done: the app did not take it. Look again.";
+const TOO_SLOW: &str = "Nothing was done: the app did not answer in time. It may be busy, or show more than can be read. \
+     Look again once; if it is so again, tell the person and go on without it.";
 const NOT_THE_PICKED: &str = "Nothing was done. The app that runs now is not the one the person allowed: it was replaced or \
      updated while it ran. They have to quit it and open it again. Do not reach it another way.";
 const SEVERAL_PARTS: &str =
     "Nothing was done: more than one part has that name. Look again, and name its number as well.";
+
+/// What a call is told that changed nothing and had no answer.
+pub(crate) fn unanswered(why: NoAnswer) -> Answer {
+    match why {
+        NoAnswer::Gone => Code::RestartAtlas.into(),
+        NoAnswer::Late => Answer::saying(Code::LookFirst, TOO_SLOW),
+    }
+}
 
 /// An act that is out.
 struct Sent {
@@ -41,14 +49,21 @@ struct Sent {
 }
 
 impl Desk {
-    /// For what changes nothing, so a helper that ended meanwhile is started and asked once more.
-    pub(crate) fn asks_again(&self, what: &AskOf) -> Option<(Life, ToldOf)> {
-        (0..2).find_map(|_| {
-            let life = self.hand().wake()?;
-            let asked = self.hand().send(life, what.clone())?;
-            let told = answered(self.hand(), life, &asked, ANSWERS_WITHIN)?;
-            Some((life, told))
-        })
+    /// For what changes nothing, so a helper that ended meanwhile is started and asked once more. One that was
+    /// too slow would be too slow again.
+    pub(crate) fn asks_again(&self, what: &AskOf) -> Result<(Life, ToldOf), NoAnswer> {
+        for _ in 0..2 {
+            let life = self.hand().wake().ok_or(NoAnswer::Gone)?;
+            let Some(asked) = self.hand().send(life, what.clone()) else {
+                continue;
+            };
+            match answered(self.hand(), life, &asked, self.hand().answers_within()) {
+                Ok(told) => return Ok((life, told)),
+                Err(NoAnswer::Late) => return Err(NoAnswer::Late),
+                Err(NoAnswer::Gone) => {}
+            }
+        }
+        Err(NoAnswer::Gone)
     }
 
     /// A look whose turn is over is told to nobody, and counts for no other request.
@@ -70,7 +85,8 @@ impl Desk {
         // out goes out once more.
         for _ in 0..2 {
             let Sent { by, asked } = self.sends(call, act)?;
-            let told = answered(self.hand(), by, &asked, ANSWERS_WITHIN);
+            let told = answered(self.hand(), by, &asked, self.hand().answers_within());
+            let told = told.ok();
             self.writes_down(call, act, by, told.as_ref())?;
             match told {
                 Some(ToldOf::Act { text, seen }) => {

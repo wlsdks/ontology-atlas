@@ -6,8 +6,10 @@ use hand_rules::wire::{AskOf, ToldOf, Why};
 
 use crate::Desk;
 use crate::agent_words::Answer;
+use crate::atlas_hand::NoAnswer;
 use crate::calls::{Call, is_over};
 use crate::desk::now_ms;
+use crate::presses::unanswered;
 use crate::state::{HandPermission, HandWaits};
 
 /// The person may switch it on while the call waits.
@@ -22,10 +24,9 @@ impl Desk {
                 let living = self.hand().living();
                 self.board().allowed_by(&call.app.copy.id, living)
             };
-            match is.or_else(|| self.asks_macos(Some(&call.app.copy))) {
-                Some(HandPermission::Allowed) => return Ok(()),
-                None => return Err(Code::RestartAtlas.into()),
-                Some(_) => {}
+            let is = is.map_or_else(|| self.asks_macos(Some(&call.app.copy)), Ok);
+            if is.map_err(unanswered)? == HandPermission::Allowed {
+                return Ok(());
             }
             let mut board = self.board();
             let waits = match board.permission(&call.app.copy.id) {
@@ -43,23 +44,22 @@ impl Desk {
         }
     }
 
-    /// Without an app macOS puts the helper in its list, where the person switches it on. `None` when no
-    /// helper was there to ask for it.
-    pub(crate) fn asks_macos(&self, app: Option<&AppCopy>) -> Option<HandPermission> {
+    /// Without an app macOS puts the helper in its list, where the person switches it on.
+    pub(crate) fn asks_macos(&self, app: Option<&AppCopy>) -> Result<HandPermission, NoAnswer> {
         let (life, told) = self.asks_again(&AskOf::Permission { app: app.cloned() })?;
         let is = match told {
             ToldOf::Permission { is } => is.into(),
             ToldOf::Refused {
                 why: Why::PermissionOff,
             } => HandPermission::Off,
-            _ => return None,
+            _ => return Err(NoAnswer::Gone),
         };
         let mut board = self.board();
         match app {
             Some(app) => board.set_permission(&app.id, is, Some(life)),
             None => board.set_permission_at_all(is),
         }
-        Some(is)
+        Ok(is)
     }
 
     /// A word to a helper that nobody else asks anything, while a call waits. It is news as well.
@@ -69,7 +69,8 @@ impl Desk {
             .board()
             .may_use(call.turn.of, &call.app.copy, requirement);
         if may && self.hand().living().is_some() {
-            self.asks_macos(Some(&call.app.copy));
+            // The call goes on waiting whatever comes of it.
+            let _ = self.asks_macos(Some(&call.app.copy));
         }
     }
 }

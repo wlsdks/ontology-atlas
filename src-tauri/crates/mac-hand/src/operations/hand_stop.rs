@@ -96,7 +96,7 @@ impl Desk {
         };
         let stopped = self.hand().living().and_then(|life| {
             let asked = self.hand().send(life, AskOf::Stop {})?;
-            answered(self.hand(), life, &asked, ANSWERS_A_STOP)
+            answered(self.hand(), life, &asked, ANSWERS_A_STOP).ok()
         });
         // The helper knows which act it was asked for has gone out. Without its word each one may have, and
         // so may what Atlas does itself.

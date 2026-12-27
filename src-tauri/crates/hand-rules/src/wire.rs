@@ -58,7 +58,8 @@ pub enum AskOf {
     },
     /// No act numbered below this starts any more. A later one may, so nothing lifts a stop.
     Stop {},
-    /// That act alone does not start any more; one that has gone out goes on. Told as a stop is.
+    /// That act alone does not start any more, and is refused at once where its turn has not come; one that
+    /// has gone out goes on. Told as a stop is.
     CallBack { act: u64 },
 }
 
