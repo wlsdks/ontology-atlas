@@ -14,13 +14,14 @@ use super::super::rows::{Named, Session, Shown, State, Statement, named};
 use super::super::words::Language;
 use super::asked::Cards;
 use super::keys::Stop;
+use super::moru::{self, Pose};
 use super::words::asked::Status;
 use super::words::{Length, Said, Waited, listed};
 use crate::app_shell::asks_of_tasks::Answer;
 
 pub(super) use self::card::RING_AROUND;
 
-pub(super) const WIDTH: f64 = 392.0;
+pub(super) const WIDTH: f64 = 420.0;
 const PADDING: f64 = 8.0;
 const ROW_WIDTH: f64 = WIDTH - 2.0 * PADDING;
 const TWO_LINES: f64 = 56.0;
@@ -38,13 +39,14 @@ const FOOT: f64 = 33.0;
 const FOOT_BELOW_LEAVES: f64 = 30.0;
 /// Where the foot's words begin and end, and the hairline over them with one.
 const FOOT_LEFT: f64 = 18.0;
-const RIGHT: f64 = 374.0;
+const RIGHT: f64 = 402.0;
 /// How much wider than its word a press at the foot is, on each side.
 const AROUND_WORD: f64 = 8.0;
-/// Of a row: its compass, and the text beside it.
-const COMPASS_LEFT: f64 = 10.0;
+/// Of a row: its compass, below the middle of Moru in the first, and the text beside it.
+const MORU_LEFT: f64 = 5.0;
+const COMPASS_LEFT: f64 = 26.0;
 const COMPASS: f64 = 30.0;
-const TEXT_LEFT: f64 = 51.0;
+const TEXT_LEFT: f64 = 78.0;
 const TEXT_RIGHT: f64 = RIGHT - PADDING;
 const BESIDE_BUTTON: f64 = 11.0;
 const BUTTON_HEIGHT: f64 = 28.0;
@@ -202,6 +204,8 @@ pub(super) struct Part {
     pub(super) frame: NSRect,
     pub(super) shape: Shape,
     pub(super) compass: Option<(Compass, NSRect)>,
+    /// In place of the compass, in the first row alone.
+    pub(super) moru: Option<(Pose, NSRect)>,
     pub(super) texts: Vec<Text>,
     pub(super) button: Option<Text>,
     /// Whether what it holds is unfolded, where it holds something.
@@ -234,6 +238,7 @@ impl Part {
     pub(super) fn without_words(&self) -> Self {
         Self {
             compass: None,
+            moru: None,
             texts: vec![],
             marks: vec![],
             press: None,
@@ -251,6 +256,7 @@ impl Part {
             frame,
             shape,
             compass: None,
+            moru: None,
             texts: vec![],
             button: None,
             unfolds: None,
@@ -353,7 +359,10 @@ pub(super) struct Setting<'a> {
 
 pub(super) fn layout(shown: &Shown, setting: &Setting<'_>) -> Layout {
     let writer = Writer { shown, setting };
-    let two_lined: Vec<Part> = writer.two_lined();
+    let mut two_lined: Vec<Part> = writer.two_lined();
+    if let Some(first) = two_lined.first_mut() {
+        writer.moru_stands_in(first);
+    }
     let mut parts: Vec<Part> = vec![];
     let mut below = PADDING;
     for mut part in two_lined {
@@ -435,6 +444,31 @@ impl<'a> Writer<'a> {
         let statement = statement.map(|one| self.statement(one));
         let others = self.shown.others.iter().map(|one| self.session(one));
         waits.chain(statement).chain(others).collect()
+    }
+
+    /// He says at a glance what the first row says in words.
+    fn moru_stands_in(&self, first: &mut Part) {
+        let is_all_calm = first.name == Name::Statement;
+        let of_card = first.parts.iter_mut().find(|part| part.compass.is_some());
+        let (part, left) = match of_card {
+            Some(part) => {
+                part.frame = rect(MORU_LEFT, 0.0, moru::WIDE, moru::HIGH);
+                (part, 0.0)
+            }
+            None => (first, MORU_LEFT),
+        };
+        let Some((compass, _)) = part.compass.take() else {
+            return;
+        };
+        let pose = match compass {
+            Compass::NeedsYou => Pose::Calls,
+            Compass::Trouble => Pose::Failed,
+            Compass::Quiet if is_all_calm && !self.shown.works.is_empty() => Pose::Works,
+            Compass::Quiet if is_all_calm && self.setting.cleared.is_some() => Pose::Tells,
+            Compass::Quiet if is_all_calm => Pose::Dozes,
+            Compass::Quiet | Compass::NothingKnown => Pose::Stands,
+        };
+        part.moru = Some((pose, rect(left, 0.0, moru::WIDE, moru::HIGH)));
     }
 
     fn session(&self, one: &Session) -> Part {
