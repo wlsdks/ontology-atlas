@@ -101,7 +101,7 @@ export async function openWikiTurn(page: Page, options: { locale?: string; width
   await openFolderFromFirstRun(page, locale);
   await page.goto(`/${locale}/library/?guides=off&e2e=1`);
   await openWikiPlace(page);
-  await page.getByTestId('library-open-conversation').click();
+  await page.getByTestId('moru').click();
   const chat = page.getByTestId('acp-chat-panel');
   await expect(chat).toHaveAttribute('data-acp-status', 'ready');
   return {

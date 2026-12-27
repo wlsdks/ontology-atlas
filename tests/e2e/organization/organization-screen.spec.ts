@@ -206,9 +206,9 @@ test.describe("organization read-the-sources turn", () => {
     await expect.poll(() => lastPrompt(page, harness), { timeout: 30_000 }).toContain(STANDUP);
     await page.getByTestId("app-nav-rail-item-deliverables").click();
     await expect(page).toHaveURL(/\/en\/deliverables\//);
-    await page.getByTestId("organization-open-conversation").click();
+    await page.getByTestId("moru").click();
     await expect(page).toHaveURL(/\/en\/organization\//);
-    await expect(page.getByTestId("organization-open-conversation")).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByTestId("moru")).toHaveAttribute("aria-expanded", "true");
   });
 
   test("a turn from the Wiki's dock in an organization folder is handed no concept tools", async ({ page }) => {
@@ -231,7 +231,7 @@ test.describe("organization read-the-sources turn", () => {
     });
     await page.waitForURL(/\/en\/library\//);
     await openWikiPlace(page);
-    await page.getByTestId("library-open-conversation").click();
+    await page.getByTestId("moru").click();
     await expect(page.getByTestId("acp-chat-panel")).toHaveAttribute("data-acp-status", "ready");
     await page.getByTestId("acp-chat-panel").getByRole("textbox").fill("Tidy the claims lead's page.");
     await page.getByTestId("acp-chat-send").click();

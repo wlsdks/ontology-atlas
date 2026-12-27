@@ -6,7 +6,7 @@ export { connectorAcpServers } from "./model/runtime-wiring/connector-servers";
 export { vaultChatSuggestions, type ChatSuggestionSourceState } from "./model/chat-suggestions/vault-chat-suggestions";
 export type { ChatSuggestion } from "./model/chat-suggestions/chat-suggestions";
 export { isPressableSuggestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, subjectSuggestions } from "./model/chat-suggestions/chat-suggestions";
-export type { HeldSession, StaysFor, UseAcpSessionOptions, UseSession } from "./model/held-session";
+export type { HeldSession, KeptTalk, StaysFor, UseAcpSessionOptions, UseSession } from "./model/held-session";
 export { useTalkSession } from './model/talk/use-talk-session';
 export { talkProgramOf } from './model/talk/program-of-talk';
 export { pageTalkWire } from './model/talk/page-talk-wire';

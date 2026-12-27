@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import { moruShownPreference, type MoruCorner } from '@/features/moru';
+import { moruShownPreference } from '@/features/moru';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { screenPathOf } from '@/shared/lib/navigation/app-address';
@@ -10,14 +10,11 @@ import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { usePageTalk } from '@/views/home';
 import { useAppTalk, useIsTalkPieceHere } from '@/widgets/acp-chat-panel';
 
-import { talkPlaceOf } from './screen-places';
+import { ON_THE_BAR, talkPlaceOf } from './screen-places';
 import { TileOnTheBar } from './TileOnTheBar';
 import { useRoomOnThePage } from './use-room-on-the-page';
 
 const NEEDS_YOU = screenPathOf(DESTINATION_ADDRESS.forYou);
-
-/** On the line under the title bar, his right edge where the map has it. */
-const ON_THE_BAR: MoruCorner = { right: 24, line: 44, tallest: 64 };
 
 /** Offers the page on show to the app's talk. */
 export function StandingPageTalk({ pathname }: { pathname: string }) {

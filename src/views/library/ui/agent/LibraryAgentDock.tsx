@@ -7,12 +7,11 @@ import { useEscapeLayer } from "@/shared/lib/overlays/escape-layers";
 import { cn } from "@/shared/lib/cn";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 import { usePanelPresence } from "@/shared/lib/render-timing/use-presence";
-import { deadline } from "@/shared/lib/scheduling/delays";
 import { focusWhenDrawn } from "@/shared/lib/focus-intent/focus-when-drawn";
 import { yieldToFrame } from "@/shared/lib/scheduling/yield-to-frame";
-import { AGENT_DOCK_INSET_SURFACE_CLASS, agentDockReflowStyle, Chip, Surface, Tooltip } from "@/shared/ui";
+import { AGENT_DOCK_INSET_SURFACE_CLASS, Chip, Surface, Tooltip } from "@/shared/ui";
 import { TalkUnderHead } from "@/shared/ui/agent-dock/talk-head";
-import { AcpChatPanel, AcpChatResizeHandle, CHAT_OPENED_WIKI, DOCK_SETTLE_FALLBACK_MS, useLeaving, useReplacedRequest } from "@/widgets/acp-chat-panel";
+import { AcpChatPanel, AcpChatResizeHandle, CHAT_OPENED_WIKI, useDockedConversation, useDockSettled, useLeaving, usePageDock, useReplacedRequest } from "@/widgets/acp-chat-panel";
 
 import { isDockColumn } from "../../lib/agent/dock-column";
 import { LIBRARY_HANDOFF_APPENDIX } from "../../lib/agent/library-handoff";
@@ -158,33 +157,10 @@ export function LibraryAgentDock({
       live = false;
     };
   }, [panelMounted, standing]);
-  /* The session starts once the dock has its width, however it opened, not only for a door's request. */
-  const [settled, setSettled] = useState(false);
-  /*
-   * Born wide: a dock mounted already open has no width transition to wait for. After it closes, the
-   * next opening is a real transition and owns the handoff.
-   */
-  const bornOpenRef = useRef(open);
-  useEffect(() => {
-    if (!open) bornOpenRef.current = false;
-  }, [open]);
-
-  // The flag falls with the dock, so the next opening waits for its own width.
-  if (!open && settled) setSettled(false);
-  useEffect(() => {
-    if (!open) return;
-    // Wide and not born open: the width transition's end is the handoff (below); the deadline stands
-    // in when no transition runs (reduced motion, the launch cover holding the app still).
-    if (isDockColumn() && !bornOpenRef.current) return deadline(() => setSettled(true), DOCK_SETTLE_FALLBACK_MS);
-    // No width moves: the session starts once the browser has drawn the opened dock.
-    let live = true;
-    void yieldToFrame().then(() => {
-      if (live) setSettled(true);
-    });
-    return () => {
-      live = false;
-    };
-  }, [open]);
+  /* The session starts once the dock stands still, however it opened, not only for a door's request. */
+  const moverRef = useRef<HTMLDivElement | null>(null);
+  const settled = useDockSettled(open, moverRef);
+  const host = usePageDock()?.host ?? null;
 
   /*
    * Focus moves into the dock on open and back to the opener (or the reader) on close. Keyed on a
@@ -288,6 +264,7 @@ export function LibraryAgentDock({
   });
 
   const keepKey = libraryConversationKey(vaultRoot, runtime.id);
+  const onSessionTold = useDockedConversation(keepKey, vaultRoot);
   const conversation: AcpChatPanelProps = {
     parksTurns: "chosen",
     runtimeId: runtime.id,
@@ -302,6 +279,7 @@ export function LibraryAgentDock({
     putAway: !open,
     openingRequest,
     answerFold: answerFold ?? null,
+    onSessionTold,
     onTurnStarted,
     onTurnActivityChange,
     onTurnToolActivityChange,
@@ -338,26 +316,18 @@ export function LibraryAgentDock({
        */
       inert={!open}
       aria-hidden={!open || undefined}
-      onTransitionEnd={(event) => {
-        if (event.target === event.currentTarget && event.propertyName === "width" && open) {
-          setSettled(true);
-        }
-      }}
-      style={
-        {
-          "--library-agent-chat-width": `${chatWidth.width}px`,
-          ...agentDockReflowStyle("width"),
-        } as React.CSSProperties
-      }
+      style={{ "--library-agent-chat-width": `${chatWidth.width}px` } as React.CSSProperties}
       className={cn(
-        "absolute right-0 top-0 z-30 min-h-0 overflow-hidden bg-[color:var(--color-canvas)]",
+        "absolute right-0 top-0 z-20 min-h-0 overflow-hidden",
         "bottom-0",
-        "xl:relative xl:inset-auto xl:z-auto xl:shrink-0",
-        open
-          ? cn("w-full xl:w-[var(--library-agent-chat-width)]", indexBeside && "w-[calc(100%-var(--docs-list-width))]")
-          : "pointer-events-none w-0 xl:w-0",
+        "xl:relative xl:inset-auto xl:shrink-0",
+        "w-full xl:w-[var(--library-agent-chat-width)]",
+        indexBeside && "w-[calc(100%-var(--docs-list-width))]",
+        // The page is laid out for the open dock at once, and the closed one lies over it until it has slid out.
+        !open && "pointer-events-none xl:-ml-[var(--library-agent-chat-width)]",
       )}
     >
+      <div ref={moverRef} data-page-dock="" className={cn("absolute inset-0 bg-[color:var(--color-canvas)] xl:bg-transparent", !open && "invisible")}>
       {standing ? (
         <Surface
           /*
@@ -382,7 +352,7 @@ export function LibraryAgentDock({
               onCommit={chatWidth.commitWidth}
             />
           </div>
-          <TalkUnderHead title={tChat("dockTitle")} name={tLibrary("title")} agent={runtime.label} closeLabel={tChat("close")} onClose={onClose} closeTestId="acp-dock-close">
+          <TalkUnderHead title={tChat("dockTitle")} name={tLibrary("title")} agent={runtime.label} isMoruHere={host !== null} closeLabel={host?.foldLabel ?? tChat("close")} onClose={host?.onFold ?? onClose} closeTestId="acp-dock-close">
           {panelMounted ? <AcpChatPanel
             key={runtime.id}
             keepKey={keepKey}
@@ -421,6 +391,7 @@ export function LibraryAgentDock({
           </TalkUnderHead>
         </Surface>
       ) : null}
+      </div>
     </div>
   );
 }

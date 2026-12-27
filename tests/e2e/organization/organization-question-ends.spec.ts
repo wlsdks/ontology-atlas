@@ -86,7 +86,7 @@ for (const [name, screen, elsewhere, press] of [
   });
 }
 
-const door = (page: Page) => page.getByTestId("organization-open-conversation");
+const door = (page: Page) => page.getByTestId("moru");
 
 test("the conversation opens again from its button on each of the four screens, at its answer, and sends nothing", async ({ page }) => {
   // An idle conversation closes with its screen; the next one asks the agent to tell it again.

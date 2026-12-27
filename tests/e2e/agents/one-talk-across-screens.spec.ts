@@ -67,7 +67,7 @@ test('a chat opened in the Library ends the agent of the talk at rest, whose nex
   await expect(panel(page)).toHaveAttribute('data-acp-status', 'ready');
   await mark(page);
   await page.getByTestId('app-nav-rail-item-library').click();
-  await page.getByTestId('library-open-conversation').click();
+  await page.getByTestId('moru').click();
   await expect(page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)')).toHaveAttribute('data-acp-status', 'ready');
 
   await backToMap(page);

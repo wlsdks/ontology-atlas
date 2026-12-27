@@ -10,9 +10,9 @@ import { useToast } from '@/shared/ui';
 import { useFadesWithPage } from './use-fades-with-page';
 import type { MoruInHand } from './use-panel-move';
 
-/** The middle of the panel's head, which stands at one place on every screen; he keeps his x. */
+/** The middle of the head under the panel's top; he keeps his x on every screen. */
 const HEAD_MIDDLE = 47;
-const seatOf = (size: MoruSize): MoruCorner => ({ right: 24, line: HEAD_MIDDLE + MORU_BODY[size].height / 2 });
+const seatOf = (size: MoruSize, panelTop: number): MoruCorner => ({ right: 24, line: panelTop + HEAD_MIDDLE + MORU_BODY[size].height / 2 });
 
 interface MoruBesideThePanelProps {
   moruRef: RefObject<MoruInHand | null>;
@@ -22,6 +22,8 @@ interface MoruBesideThePanelProps {
   /** Changes when the screen's own controls have come to stand. */
   arrival: string;
   listsRequests?: boolean;
+  /** Where the panel starts, for one that stands under the title bar. */
+  panelTop?: number;
   /** Opens or hides the panel, he himself being pressed. */
   onPress: () => void;
   onShowConcept: (id: string) => void;
@@ -29,7 +31,7 @@ interface MoruBesideThePanelProps {
 }
 
 /** Moru over the screen: standing while the panel is hidden, in its head while it is open, and on his way between the two. */
-export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival, listsRequests, onPress, onShowConcept, onTakenOff }: MoruBesideThePanelProps) {
+export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival, listsRequests, panelTop = 0, onPress, onShowConcept, onTakenOff }: MoruBesideThePanelProps) {
   const t = useTranslations('moru');
   const tChat = useTranslations('acpChat');
   const toast = useToast();
@@ -39,7 +41,7 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival
   const [isFlying, setFlying] = useState(false);
   const { spot, readAgain } = useMoruSpot(size, corner, arrival, !isPanelOpen && !isFlying);
   const window = useWindowSize();
-  const seat = useMemo(() => ({ feet: placeInCorner(seatOf(seatedSize(size)), seatedSize(size), window), size: seatedSize(size) }), [size, window]);
+  const seat = useMemo(() => ({ feet: placeInCorner(seatOf(seatedSize(size), panelTop), seatedSize(size), window), size: seatedSize(size) }), [panelTop, size, window]);
   const moverRef = useRef<HTMLDivElement | null>(null);
   const flightRef = useRef<RunningFlight | null>(null);
   const [wasHidden, setWasHidden] = useState(false);
@@ -77,7 +79,7 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival
   const isStanding = spot !== null && !isPanelOpen && !isFlying;
   useLayoutEffect(() => {
     // The closed panel looked for its opener before he stood there again.
-    if (isStanding && wasHidden && document.activeElement?.matches('body, main, [data-dock-frame="closed"] *')) {
+    if (isStanding && wasHidden && document.activeElement?.matches('body, main, [data-dock-frame="closed"] *, [data-dock-state="put-away"] *')) {
       document.querySelector<HTMLElement>('[data-testid="moru"]')?.focus({ preventScroll: true });
     }
   }, [isStanding, wasHidden]);
