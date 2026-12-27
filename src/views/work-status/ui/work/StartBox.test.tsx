@@ -2,12 +2,15 @@ import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-l
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { readNewTaskChoices } from '@/shared/lib/started-work/new-task-choices';
 import { plannedStart } from '@/shared/lib/started-work/started-work.fixture';
 
 import en from '../../../../../messages/en.json';
 import { boxOf, type StartBox as Box } from '../../model/work/work-desk';
 import { StartBox, type ProjectChoice } from './StartBox';
 
+const newTaskSettings = vi.hoisted(() => vi.fn(async () => ({ kind: 'failed', failure: null })));
+vi.mock('@/shared/lib/started-work/tauri-started-work-link', async (original) => ({ ...(await original<object>()), newTaskSettings }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 
 afterEach(() => {
@@ -158,4 +161,26 @@ it('asks anew what Start would do as the tick changes', () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('asks anew what Start would make once a setting of the project changed over it', async () => {
+  vi.useFakeTimers();
+  try {
+    const { onPreview } = draw();
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    const before = onPreview.mock.calls.length;
+    newTaskSettings.mockResolvedValueOnce({ kind: 'ok', value: { kind: 'no-repository' } } as never);
+    await act(async () => {
+      await readNewTaskChoices('/code/shop');
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    expect(onPreview).toHaveBeenCalledTimes(before + 1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('names no branch while nothing is written, where the kept folder is gone', () => {
+  draw({ text: '', preview: { is: 'refused', why: { is: 'placeUnusable', folder: '/gone' } }, branchElsewhere: 'feat/work-1' });
+  expect(screen.getByTestId('work-box-branch-name')).toBeEmptyDOMElement();
 });

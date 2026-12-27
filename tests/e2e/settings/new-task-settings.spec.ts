@@ -57,6 +57,20 @@ test('starts one task elsewhere, and goes back to the automatic branch and the f
   expect(newTasksKept(page).sent, 'nothing is kept without the press').toEqual([]);
 });
 
+test('shows in the box what Settings changed over it, before Start is pressed', async ({ page }) => {
+  await openNewTask(page);
+  await page.getByTestId('work-box-text').fill('Fix the cart total');
+  const name = page.getByTestId('work-box-branch-name');
+  await expect(name).not.toBeEmpty();
+  const automatic = await name.textContent();
+  await openNewTaskSettings(page);
+  await page.getByTestId('new-task-prefix').fill('fix/');
+  await page.getByTestId('new-task-prefix').press('Enter');
+  await expect.poll(() => newTasksKept(page).kept[SHOP]).toEqual({ prefix: 'fix/' });
+  await page.keyboard.press('Escape');
+  await expect(name).toHaveText(`fix/${automatic}`);
+});
+
 test('cuts a long folder before anything beside it leaves the box', async ({ page }) => {
   await openNewTask(page, { picks: ['/Users/me/dev/some-long-folder/worktrees-of-everything/and-one-more'] }, { width: 1040, height: 720 });
   await page.getByTestId('work-box-text').fill('Fix the cart total');

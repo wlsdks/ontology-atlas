@@ -88,12 +88,15 @@ function Step({ settingId, value, at, label, result, gone, refused, note, choice
 
 const Strong = ({ children }: { children: ReactNode }) => <b className="font-[var(--font-weight-strong)]">{children}</b>;
 
+/** A line ends only after a slash; a name longer than the line is the one thing that breaks. */
+const byFolder = (path: string) => path.split(/(?<=\/)/).map((part, index) => <span key={index} className="inline-block max-w-full whitespace-pre-wrap">{part}</span>);
+
 /** The path the example's folder has, with what the setting decides of it in bold. */
 function PlaceResult({ folder, keptFolder }: { folder: string; keptFolder: string | null }) {
   const name = folder.slice(folder.lastIndexOf('/') + 1);
   const place = `${homeShort(keptFolder ?? folder.slice(0, folder.lastIndexOf('/')))}/`;
   const from = keptFolder === null ? place.lastIndexOf('/', place.length - 2) + 1 : 0;
-  return <>{place.slice(0, from)}<Strong>{place.slice(from)}</Strong>{name}</>;
+  return <>{byFolder(place.slice(0, from))}<Strong>{byFolder(place.slice(from))}</Strong>{byFolder(name)}</>;
 }
 
 export interface NewTaskStepsProps {

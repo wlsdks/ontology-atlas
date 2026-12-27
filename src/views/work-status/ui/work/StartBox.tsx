@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
 import { requestSettingsOpen } from '@/shared/lib/keyboard/surface-requests';
+import { useToldChoices } from '@/shared/lib/started-work/new-task-choices';
 import type { StartedWorkRefusal } from '@/shared/lib/started-work/started-work-link';
 import { Button, Checkbox, Textarea } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
@@ -77,7 +78,9 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
     element.setSelectionRange(element.value.length, element.value.length);
   }, [presses]);
 
-  const asked = useDebounced(JSON.stringify([text, branch, startsFrom, place, choice?.chosen?.path, asksReport]), PAUSE_MS);
+  // Settings opens over this box: what is kept there changes what Start makes of the same words.
+  const keptForIt = useToldChoices(project?.path ?? null);
+  const asked = useDebounced(JSON.stringify([text, branch, startsFrom, place, choice?.chosen?.path, asksReport, keptForIt]), PAUSE_MS);
   useEffect(() => {
     void onPreview();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a pause in typing asks, not a new function of the parent
@@ -183,7 +186,7 @@ export function StartBox({ box, project, nowMs, choice = null, word, presses, un
             >
               <GitBranch size={ICON_SIZE.sm} aria-hidden className="flex-none" />
               <span className="flex-none">{t('newBranch')}</span>
-              <span data-testid="work-box-branch-name" className="min-w-0 truncate text-[color:var(--color-text-primary)]">{would?.branch ?? branch ?? box.branchElsewhere}</span>
+              <span data-testid="work-box-branch-name" className="min-w-0 truncate text-[color:var(--color-text-primary)]">{isEmpty && branch === null ? null : (would?.branch ?? branch ?? box.branchElsewhere)}</span>
               <ChevronDown size={ICON_SIZE.sm} aria-hidden className={cn('flex-none transition-transform', areOptionsOpen && 'rotate-180')} />
             </button>
           ) : null}
