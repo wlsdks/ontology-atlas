@@ -37,7 +37,7 @@ routes: []
   Work (first, **Open Work** with its `g w` key; then a switch for each read it runs: session status, session names, what each agent is doing, file changes, and memory, CPU, GPU and ports);
   New task and Terminal (see below);
   Agents (Chat text size, one of three steps over the app's own; the key that sends a message, Enter or Command with Enter; Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
-  keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
+  keys with the Keychain key count, Atlas Hand with how it stands, where the build has it, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records
   it, and every destination host as a chip, with the audit log path once below the list;
   allowances on this computer (MCP servers and automations per folder), recent folders with the count of folders Atlas may read that no list shows, or that it cannot tell, whose Clear all takes back every permission and deletes every undo store, and stays while either is left; each forget behind a two-press `ArmedChip`);

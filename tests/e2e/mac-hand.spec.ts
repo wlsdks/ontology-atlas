@@ -20,7 +20,7 @@ const MAIL = { id: "com.apple.mail", name: "Mail" };
 let conversation = "";
 
 const nowPlus = (ms: number) => new Date(Date.now() + ms).toISOString();
-const picked = (app: typeof NOTES, row: Partial<PickRow> = {}): PickRow => ({ ...app, permission: "allowed", last: null, ...row });
+const picked = (app: typeof NOTES, row: Partial<PickRow> = {}): PickRow => ({ ...app, permission: "allowed", last: null, needsOwnYes: false, ...row });
 const asks = (more: Partial<HandAsk> = {}): HandAsk => ({ id: "ask-1", conversation, app: REMINDERS, agent: "Claude Code", unknownSignerPlace: null, runsCode: false, askedAt: nowPlus(0), alsoRead: null, ...more });
 const step = (n: number, act: HandStep["act"], part: string, more: Partial<HandStep> = {}): HandStep => ({ n, act, part, text: null, became: "changed", what: null, ...more });
 const STEPS = [
@@ -48,7 +48,7 @@ interface Desk {
 
 /** The desk in place of Rust: its list, its questions and its answers, all kept here. */
 async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): Promise<Desk> {
-  const present: HandStateSnapshot = { isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, control: { isShown: true, hasKeys: false }, isListAddedTo: true, trouble: null, picks: [], asks: [], atWork: [], records: [], ...start };
+  const present: HandStateSnapshot = { isOffered: true, switch: { isOn: true, isKept: true, stopped: null }, control: { isShown: true, hasKeys: false }, isListAddedTo: true, trouble: null, permission: "allowed", everyApp: { isAllowed: false, isKept: true }, picks: [], asks: [], atWork: [], records: [], ...start };
   const tell = await fakeStream(page, "hand_state", () => present);
   const desk: Desk = { heard: [], sends: false, keeps: true, tell };
   let picking = "";
@@ -86,6 +86,22 @@ async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): 
         present.picks = present.picks.filter(({ id }) => id !== picking);
         desk.heard.push(`unpick ${picking}`);
         await tell({ kind: "unpicked", app: picking });
+        return [{ kind: "done", did: null }];
+      },
+    },
+    hand_every_app_on: {
+      offer: () => ({ shown: null }),
+      press: async () => {
+        desk.heard.push("every app");
+        await tell({ kind: "every-app-set", everyApp: { isAllowed: true, isKept: true } });
+        return [{ kind: "done", did: null }];
+      },
+    },
+    hand_every_app_off: {
+      offer: () => ({ shown: null }),
+      press: async () => {
+        desk.heard.push("picked apps");
+        await tell({ kind: "every-app-set", everyApp: { isAllowed: false, isKept: desk.keeps } });
         return [{ kind: "done", did: null }];
       },
     },
@@ -170,7 +186,6 @@ test.describe("the apps agents may use", () => {
     const desk = await installDesk(page);
     await openApps(page);
     await expect(page.getByTestId("mac-hand-picked")).toHaveCount(0);
-    await expect(page.getByTestId("mac-hand-permission")).toHaveCount(0);
 
     const shut = page.getByTestId("mac-hand-app-com.apple.systempreferences");
     await expect(shut).toContainText("거기서는 이 Mac의 설정이나 권한까지 바꿀 수 있어요.");
@@ -183,17 +198,108 @@ test.describe("the apps agents may use", () => {
     await expect(list).toContainText("메모");
     await expect(page.getByTestId("mac-hand-open")).toHaveCount(0);
 
-    // macOS is asked once the app is on the list, so the first row does not know yet.
+    // macOS is asked about the app once it is on the list, so the first row does not know yet.
     await expect(list).toContainText("macOS 권한을 아직 확인하지 못했어요");
-    await expect(page.getByTestId("mac-hand-permission")).toHaveCount(0);
-    await desk.tell({ kind: "picked", row: picked(NOTES, { permission: "off" }) });
-    await expect(page.getByTestId("mac-hand-permission")).toContainText("macOS에서 처음 한 번만 허락하면 끝나요");
-    await page.getByTestId("mac-hand-permission-ask").click();
     await list.getByRole("button", { name: "메모 빼기" }).click();
     await expect(list).toHaveCount(0);
     await expect(page.getByTestId("mac-hand-open")).toContainText("메모");
-    expect(desk.heard).toEqual(["pick com.apple.Notes", "permission", "unpick com.apple.Notes"]);
+    expect(desk.heard).toEqual(["pick com.apple.Notes", "unpick com.apple.Notes"]);
   });
+});
+
+test("macOS is set up first, with nothing picked, and one plain line says when that is done", async ({ page }) => {
+  await openFolder(page);
+  const desk = await installDesk(page, { permission: "unknown" });
+  await openApps(page);
+  await expect(page.getByTestId("agents-tab-apps")).toHaveText("Atlas Hand");
+  const notice = page.getByTestId("mac-hand-permission");
+  await expect(notice).toContainText("macOS에서 처음 한 번만 허락하면 끝나요");
+  await expect(page.getByTestId("mac-hand-picked")).toHaveCount(0);
+  expect(desk.heard, "opening the tab asks macOS for nothing").toEqual([]);
+  const topOf = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
+  expect(await topOf("mac-hand-permission")).toBeLessThan(await topOf("mac-hand-switch-row"));
+  await notice.getByRole("button", { name: "시스템 설정 열기" }).click();
+  await expect.poll(() => desk.heard).toEqual(["permission"]);
+  await desk.tell({ kind: "macos-says", permission: "off" });
+  await expect(notice).toBeVisible();
+  await desk.tell({ kind: "macos-says", permission: "allowed" });
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByTestId("mac-hand-ready")).toHaveText("준비됐어요. macOS에서 허락돼 있어요.");
+});
+
+test("after a start it is said that macOS was not asked yet, where the hand worked before", async ({ page }) => {
+  await openFolder(page);
+  await installDesk(page, { permission: "unknown", records: [records("7f")] });
+  await openApps(page);
+  await expect(page.getByTestId("mac-hand-permission")).toContainText("전에 허락했다면 그대로 쓸 수 있어요.");
+});
+
+test("one switch allows every app and folds the list of apps, and off again the picks are there as before", async ({ page }) => {
+  await openFolder(page);
+  const desk = await installDesk(page, { picks: [picked(NOTES)], records: [records("7f")] });
+  await openApps(page);
+  const row = page.getByTestId("mac-hand-every-app-row");
+  await expect(row.getByRole("radio", { name: "끔" })).toBeChecked();
+  await row.getByRole("radio", { name: "켬" }).click();
+  await expect(row.getByRole("radio", { name: "켬" })).toBeChecked();
+  for (const gone of ["mac-hand-find", "mac-hand-picked", "mac-hand-open", "mac-hand-others"]) await expect(page.getByTestId(gone)).toHaveCount(0);
+  const used = page.getByTestId("mac-hand-used");
+  await expect(used).toContainText("미리 알림");
+  await expect(used.getByRole("button")).toHaveCount(0);
+  await expect(page.getByTestId("mac-hand-kept-picks")).toContainText("고른 앱 중 여기 보이지 않는 1개도 그대로 남아 있어요.");
+  await row.getByRole("radio", { name: "끔" }).click();
+  await expect(page.getByTestId("mac-hand-picked")).toContainText("메모");
+  await expect(used).toHaveCount(0);
+  expect(desk.heard).toEqual(["every app", "picked apps"]);
+});
+
+test("an app that needs a yes of its own stays with its press to remove it while every app is allowed", async ({ page }) => {
+  await openFolder(page);
+  const obsidian = { id: "md.obsidian", name: "Obsidian" };
+  const desk = await installDesk(page, { everyApp: { isAllowed: true, isKept: true }, picks: [picked(NOTES), picked(obsidian, { needsOwnYes: true })] });
+  await openApps(page);
+  const list = page.getByTestId("mac-hand-picked");
+  await expect(list).toContainText("Obsidian");
+  await expect(list).not.toContainText("메모");
+  await expect(page.getByTestId("mac-hand-kept-picks")).toContainText("1개");
+  await page.getByTestId("mac-hand-remove-md.obsidian").click();
+  await expect(list).toHaveCount(0);
+  expect(desk.heard).toEqual(["unpick md.obsidian"]);
+});
+
+test("an Off for every app that this Mac did not keep is said, with a press that tries again", async ({ page }) => {
+  await openFolder(page);
+  const desk = await installDesk(page, { everyApp: { isAllowed: true, isKept: true } });
+  await openApps(page);
+  desk.keeps = false;
+  const row = page.getByTestId("mac-hand-every-app-row");
+  await row.getByRole("radio", { name: "끔" }).click();
+  await expect(row.getByRole("radio", { name: "끔" })).toBeChecked();
+  const notKept = page.getByTestId("mac-hand-every-app-not-kept");
+  await expect(notKept).toContainText("꺼진 상태를 저장하지 못했어요");
+  desk.keeps = true;
+  await notKept.getByRole("button", { name: "다시 저장" }).click();
+  await expect(notKept).toHaveCount(0);
+  expect(desk.heard).toEqual(["picked apps", "picked apps"]);
+});
+
+test("Settings says how the hand stands and leads to its tab, and only where the hand is", async ({ page }) => {
+  await openFolder(page);
+  const desk = await installDesk(page, { permission: "unknown" });
+  await openFolderFromFirstRun(page, "ko");
+  await page.goto("/ko/agents/?tab=mcp&guides=off&e2e=1");
+  await expect(page.getByTestId("agents-tab-apps")).toBeVisible();
+  await page.keyboard.press("Meta+,");
+  await page.getByTestId("app-settings-nav-agents").click();
+  const door = page.getByTestId("app-settings-door-atlas-hand");
+  await expect(door).toContainText("아직 설정 전");
+  await desk.tell({ kind: "macos-says", permission: "allowed" });
+  await expect(door).toContainText("준비됨");
+  await desk.tell({ kind: "switched", switch: { isOn: false, isKept: true, stopped: null } });
+  await expect(door).toContainText("꺼짐");
+  await door.click();
+  await expect(page.getByTestId("mac-hand-tab")).toBeVisible();
+  await expect(page).toHaveURL(/tab=apps/);
 });
 
 test("the switch on the apps tab turns the hand off, says what was done last, and turns it on again", async ({ page }) => {

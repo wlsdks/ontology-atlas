@@ -17,6 +17,8 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
   isTauri: () => true,
   invoke: api.invoke,
+  // The settings beside the page listen to the hand, and nothing comes from it here.
+  Channel: class {},
 }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime')>()),

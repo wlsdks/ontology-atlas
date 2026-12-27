@@ -50,6 +50,9 @@ export function useHandState(): HandState | null {
   return useSyncExternalStore(subscribe, () => state, () => null);
 }
 
+/** The same as `useIsHandOffered` outside a component, as of now. */
+export const isHandOffered = (): boolean => state?.isOffered === true;
+
 /** Whether this Atlas has the hand at all: a Mac, in a build with it. */
 export function useIsHandOffered(): boolean {
   return useHandState()?.isOffered === true;

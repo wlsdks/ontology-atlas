@@ -12,7 +12,7 @@ pub(crate) enum Mark {
     TurnedOff,
     /// The person wants no control on the screen.
     ControlHidden,
-    /// An app was picked once, so the control has been on the screen.
+    /// An app was picked once, or every app allowed, so the control has been on the screen.
     AppPicked,
 }
 

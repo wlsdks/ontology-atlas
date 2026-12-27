@@ -1,7 +1,8 @@
 import { useTranslations } from 'use-intl';
-import { KeyRound, Plug } from 'lucide-react';
+import { Hand, KeyRound, Plug } from 'lucide-react';
 import { DESTINATION_ICON } from '@/shared/config/destinations';
-import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { handStandingOf, useHandState } from '@/features/mac-hand';
+import { AGENTS_HAND_ADDRESS, AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { useAiConnection } from '../../model/use-ai-connection';
 import { AgentDefaultsSettings } from '../pane-settings/AgentDefaultsSettings';
 import { AskBeforeEveryWriteSettings } from '../pane-settings/AskBeforeEveryWriteSettings';
@@ -22,6 +23,24 @@ function ModelsDoor({ onLeave }: { onLeave: () => void }) {
       caption={caption}
       icon={KeyRound}
       address={AGENTS_MODELS_ADDRESS}
+      onLeave={onLeave}
+    />
+  );
+}
+
+/** Only where this build has the hand, on a Mac. */
+function HandDoor({ onLeave }: { onLeave: () => void }) {
+  const t = useTranslations('settingsAgents');
+  const hand = useHandState();
+  if (!hand?.isOffered) return null;
+  return (
+    <SettingsDoorRow
+      settingId="door-atlas-hand"
+      testId="app-settings-door-atlas-hand"
+      label={t('handLabel')}
+      caption={t('handCaption', { state: t(`handState.${handStandingOf(hand)}`) })}
+      icon={Hand}
+      address={AGENTS_HAND_ADDRESS}
       onLeave={onLeave}
     />
   );
@@ -50,6 +69,7 @@ export function AgentsPane({ onClose }: { onClose: () => void }) {
           onLeave={onClose}
         />
         <ModelsDoor onLeave={onClose} />
+        <HandDoor onLeave={onClose} />
         <SettingsDoorRow
           settingId="door-mcp"
           testId="app-settings-door-mcp"

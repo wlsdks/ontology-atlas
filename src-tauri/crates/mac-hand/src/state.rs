@@ -45,7 +45,7 @@ pub(crate) enum HandPermission {
     /// Other apps are allowed, and this one is not yet.
     ThisAppNot,
     Off,
-    /// Nobody has asked macOS since Atlas started.
+    /// Nobody has asked macOS since Atlas started: only a running helper can tell.
     Unknown,
 }
 
@@ -57,6 +57,8 @@ pub(crate) struct PickRow {
     pub(crate) permission: HandPermission,
     /// What the last turn on this app came to.
     pub(crate) last: Option<LastTurn>,
+    /// Nobody known made it or it can run any code, so this pick counts also while every app is allowed.
+    pub(crate) needs_own_yes: bool,
 }
 
 #[wire(output)]
@@ -90,11 +92,22 @@ pub(crate) struct HandSwitch {
     pub(crate) stopped: Option<StoppedWork>,
 }
 
+/// Whether agents are asked about no app beside those that need a yes of their own.
+#[wire(output)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct HandEveryApp {
+    /// Never `true` before the person's choices are read.
+    pub(crate) is_allowed: bool,
+    /// `false` where the keychain did not take Off: the next Atlas may begin with every app allowed. `null` until
+    /// it has answered.
+    pub(crate) is_kept: Option<bool>,
+}
+
 /// The small window on the screen that says the same as the switch, whatever Atlas shows.
 #[wire(output)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct HandControl {
-    /// As the person wants it. It comes with the first app they pick.
+    /// As the person wants it. It comes with the first app they pick, or once they allow every app.
     pub(crate) is_shown: bool,
     /// Control, Command and the full stop turn the hand off and on from any app now.
     pub(crate) has_keys: bool,

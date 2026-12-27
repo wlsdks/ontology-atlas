@@ -9,7 +9,7 @@ import type { HandState } from '../model/fold-hand-state';
 import { MacHandSwitch } from './MacHandSwitch';
 
 const off = (isKept: boolean | null, isOn = false) => {
-  const state: HandState = { isOffered: true, switch: { isOn, isKept, stopped: null }, control: { isShown: true, hasKeys: false }, isListAddedTo: true, trouble: null, picks: [], asks: [], atWork: [], records: [] };
+  const state: HandState = { isOffered: true, switch: { isOn, isKept, stopped: null }, control: { isShown: true, hasKeys: false }, isListAddedTo: true, trouble: null, permission: 'allowed', everyApp: { isAllowed: false, isKept: true }, picks: [], asks: [], atWork: [], records: [] };
   return (
     <IntlProvider locale="en" timeZone="UTC" messages={{ macHand, macHandTalk, failures }}>
       <MacHandSwitch state={state} />

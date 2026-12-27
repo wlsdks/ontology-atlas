@@ -35,7 +35,7 @@ impl FailureCode for StillOff {
 
 impl Operation for HandTurnOn {
     const NAME: &'static str = "hand_turn_on";
-    const SUMMARY: &'static str = "Lets agents use the picked apps of this Mac again.";
+    const SUMMARY: &'static str = "Lets agents use the allowed apps of this Mac again.";
 }
 
 impl Act for HandTurnOn {

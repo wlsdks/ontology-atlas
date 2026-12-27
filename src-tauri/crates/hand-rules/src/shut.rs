@@ -124,9 +124,31 @@ const KINDS: [(ShutFor, &[&str]); 4] = [
     ),
 ];
 
-/// Whether an app the person may pick can also run any code, as Blender can. They are told before they say yes.
+/// Apps for something else that run scripts or plugins anybody wrote, beside those `quiet-hand` knows. Each
+/// identifier was read on 2026-12-27 in the app or in its public source. No such list is complete.
+const ALSO_RUNS_CODE: [&str; 15] = [
+    "com.calibre-ebook.",
+    "com.colliderli.iina",
+    "com.obsproject.obs-studio",
+    "com.rstudio.desktop",
+    "md.obsidian",
+    "net.cozic.joplin-desktop",
+    "net.kovidgoyal.calibre",
+    "org.audacityteam.",
+    "org.jupyter.",
+    "org.kicad.",
+    "org.krita",
+    "org.libreoffice.",
+    "org.qgis.",
+    "org.videolan.vlc",
+    "org.zotero.",
+];
+
+/// Whether an app the person may pick can also run any code, as Blender can. They are told before they say
+/// yes, and a yes for every app is none for it.
 pub fn runs_code(id: &BundleId) -> bool {
-    quiet_hand::runs_code(id.as_str())
+    let starts = |start: &&str| id.as_str().starts_with(start);
+    quiet_hand::runs_code(id.as_str()) || ALSO_RUNS_CODE.iter().any(starts)
 }
 
 /// `None` is an app the person may pick. What a bundle declares can shut it and never open it.
@@ -202,9 +224,19 @@ mod tests {
     }
 
     #[test]
-    fn blender_is_known_to_run_code_and_notes_is_not() {
+    fn apps_with_scripts_or_plugins_are_known_to_run_code_and_notes_is_not() {
         let runs = |id| runs_code(&BundleId::parse(id).expect("an identifier"));
-        assert!(runs("org.blenderfoundation.blender"));
+        for id in [
+            "org.blenderfoundation.blender",
+            "md.obsidian",
+            "org.libreoffice.script",
+            "com.obsproject.obs-studio",
+            "org.qgis.qgis3",
+            "org.zotero.zotero",
+        ] {
+            assert!(runs(id), "{id}");
+            assert_eq!(shut(id, Declares::default()), None, "{id} can be picked");
+        }
         assert!(!runs("com.apple.Notes"));
     }
 

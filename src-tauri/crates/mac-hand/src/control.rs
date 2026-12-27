@@ -218,12 +218,12 @@ impl Board {
         });
     }
 
-    /// Since the first app was picked. An agent that is let into one for a single conversation is reason
+    /// Since the first app was allowed. An agent that is let into one for a single conversation is reason
     /// enough too.
     fn is_control_there(&self) -> bool {
         let control = &self.control;
         let has_use = control.was_app_picked
-            || !self.picks.all().is_empty()
+            || self.picks.let_any_in()
             || self.works.all().next().is_some()
             || self.asks.first().is_some();
         has_use && control.is_set.is_shown
@@ -406,7 +406,7 @@ impl Desk {
     pub(crate) fn keeps_that_an_app_was_picked(&self) {
         let is_first = {
             let mut board = self.board();
-            let is_first = !board.control.was_app_picked && !board.picks.all().is_empty();
+            let is_first = !board.control.was_app_picked && board.picks.let_any_in();
             board.control.was_app_picked |= is_first;
             is_first
         };

@@ -115,10 +115,9 @@ impl Desk {
 
     /// A word to a helper that nobody else asks anything, while a call waits. It is news as well.
     pub(crate) fn keeps_awake(&self, call: &Call<'_>) {
-        let requirement = &call.signature.requirement;
         let may = self
             .board()
-            .may_use(call.turn.of, &call.app.copy, requirement);
+            .may_use(call.turn.of, &call.app.copy, &call.signature);
         if may && self.hand().living().is_some() {
             // The call goes on waiting whatever comes of it.
             let _ = self.asks_macos(Asker::Agent, Some(&call.app.copy));

@@ -19,5 +19,14 @@
   "modelsKeywords": "API key API 키 키체인 모델 제공자 로컬 모델 서버",
   "mcpLabel": "MCP",
   "mcpCaption": "이 폴더의 MCP 서버",
-  "mcpKeywords": "MCP 서버 추가 연결"
+  "mcpKeywords": "MCP 서버 추가 연결",
+  "handLabel": "Atlas Hand",
+  "handCaption": "{state} · AI가 이 Mac의 앱을 대신 써요",
+  "handState": {
+    "ready": "준비됨",
+    "notSetUp": "아직 설정 전",
+    "unchecked": "아직 확인 전",
+    "off": "꺼짐"
+  },
+  "handKeywords": "맥 앱 제어 누르기 허용 권한 시스템 설정 손 mac app control hand permission"
 }
