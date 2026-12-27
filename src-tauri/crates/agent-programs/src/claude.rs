@@ -19,8 +19,9 @@ use std::time::Duration;
 
 use agent_talk::program::{
     AgentProgram, Answering, AsksWho, Called, Decision, DrawnRow, FollowsRecord, Handed, HoldsBy,
-    HookLine, HookWay, InputLine, IsJudged, Named, OnAccount, Record, Report, RuledWords,
-    SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells, ToHandOver, ToolCall, ToolGiven,
+    HookLine, HookWay, InputLine, IsJudged, Named, OnAccount, Record, Report, RuledCall,
+    RuledWords, SETTINGS_OF_THE_LINE, SignIn, SignInSaid, TalkProgram, Tells, TextOfWord,
+    ToHandOver, ToolCall, ToolGiven, Word,
 };
 use agent_talk::{FirstQuestion, Heard, SaidAt, SessionName, Step, Wanted};
 use serde_json::{Map, Value};
@@ -107,11 +108,15 @@ impl TalkProgram for ClaudeCode {
         format!(r#" ${{{SETTINGS_OF_THE_LINE}:+"--settings=${SETTINGS_OF_THE_LINE}"}}"#)
     }
 
+    fn settings_word(&self, settings: &'static str) -> Word {
+        Word::of("--settings=", TextOfWord::FileOfTheRun(settings))
+    }
+
     fn names_the_folder_in(&self) -> Option<&'static str> {
         None
     }
 
-    fn ruled_call(&self, run: &RuledWords<'_>) -> Option<String> {
+    fn ruled_call(&self, run: &RuledWords<'_>) -> Option<RuledCall> {
         Some(called::ruled_call(run))
     }
 

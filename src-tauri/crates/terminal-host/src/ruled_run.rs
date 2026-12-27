@@ -6,16 +6,20 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use agent_talk::program::{Attaches, Mode, ModelName, Settings, TalkProgram, Tools};
-#[cfg(unix)]
-use agent_talk::program::{HoldsBy, RuledWords};
+use agent_talk::program::{
+    Attaches, HoldsBy, Mode, ModelName, RuledWords, Settings, TalkProgram, Tools,
+};
 use agent_talk::{SessionName, TurnLimit, WrittenBy};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-#[cfg(unix)]
 use crate::hand_over::files_of;
 use crate::judging::JudgesCalls;
+
+/// What a run leaves with where the word is no plain call of the program.
+pub(crate) const WRAPPED: u8 = 122;
+/// What it leaves with where there is no such program.
+pub(crate) const NO_PROGRAM: u8 = 127;
 
 /// Makes the rules of a run, each time for the folder that is the run's own. That one is named as it was made
 /// and as it stands once links are followed. `None` where a rule cannot be written.
@@ -60,7 +64,6 @@ pub struct RuledRun {
 }
 
 impl RuledRun {
-    #[cfg(unix)]
     pub(crate) fn words<'a>(&'a self, starts: &'a str) -> RuledWords<'a> {
         RuledWords {
             starts,
@@ -77,18 +80,15 @@ impl RuledRun {
 
     /// Whether the message is handed over only once the hooks are heard, where these alone hold a limit: a run
     /// whose hooks are switched off would start on it with nothing to hold it.
-    #[cfg(unix)]
     pub(crate) fn waits_to_be_heard(&self) -> bool {
         self.held_to() > TurnLimit::Follows && self.program.holds_a_limit_by() == HoldsBy::ItsHooks
     }
 
-    #[cfg(unix)]
     fn held_to(&self) -> TurnLimit {
         self.limit.max(self.limit_of_talk)
     }
 
     /// What the run is called with, where that holds it and not its hooks.
-    #[cfg(unix)]
     pub(crate) fn called_with(&self) -> Option<TurnLimit> {
         let by = self.program.holds_a_limit_by();
         (by == HoldsBy::ItsCall).then(|| self.held_to())

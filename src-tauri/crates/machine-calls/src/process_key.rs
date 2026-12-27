@@ -147,6 +147,16 @@ impl ProcessKey {
         })
     }
 
+    /// The key of the process a handle names, which keeps its number for as long as it is open.
+    #[cfg(windows)]
+    pub fn of_handle(process: std::os::windows::io::BorrowedHandle<'_>) -> std::io::Result<Self> {
+        let (pid, created) = crate::windows::number_and_creation(process)?;
+        Ok(Self {
+            pid,
+            started: StartTime(created),
+        })
+    }
+
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     pub(crate) const fn of_record(pid: u32, started: StartTime) -> Self {
         Self { pid, started }

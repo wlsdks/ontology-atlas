@@ -1,19 +1,17 @@
 //! The line the agent runs for each report, as what one run is handed names it.
 
-use std::path::Path;
+use std::io;
+use std::path::{Path, PathBuf};
 
-use agent_talk::program::{HookLine, HookWay, IsJudged, TalkProgram};
+use agent_talk::program::{HookLine, HookWay, IsJudged, ReportsBy, TalkProgram};
+#[cfg(unix)]
+pub(super) use hook_relay::SOCKET;
+pub(super) use hook_relay::{NOT_HEARD, NOTHING_TO_SAY};
+use machine_calls::bundled_server::{is_built, resolve_bundled_binary};
 use serde_json::{Map, Value};
 
-/// In the folder of the terminal's own, which only this account can open.
-pub(super) const SOCKET: &str = "talk";
-/// The times of the reports that did not reach Atlas, one a line.
-pub(super) const NOT_HEARD: &str = "not-heard";
-/// Is there while a tool may be held back.
-pub(super) const LIMIT: &str = "limit";
-/// What a hook is answered that has nothing to say of a call.
-pub(super) const NOTHING_TO_SAY: &str = "-";
 /// It speaks to a socket itself, so a report starts one program.
+#[cfg(unix)]
 pub(super) const SHELL: &str = "/bin/zsh";
 
 /// First `says`, `asks` or `judges` and the time, a line; then what the agent wrote; then a zero byte, without
@@ -32,6 +30,7 @@ pub(super) const SHELL: &str = "/bin/zsh";
 /// there: until the folder was looked at, it counts as there. It says back that it read the answer, since one
 /// that gave up before lets its call go. It may be told what a report says of an agent that asks nobody by
 /// itself: such a call is held back as well where Atlas does not answer, whatever the limits.
+#[cfg(unix)]
 const HOOK: &str = r#"exec 2>/dev/null; trap '' PIPE; unset EPOCHREALTIME EPOCHSECONDS epochtime sysparams errnos
 atlas_look() { [[ -z $atlas_unasked || $1 = *"$atlas_unasked"* ]] || atlas_held=0; atlas_unasked= }
 atlas_quit() { [[ -n $atlas_unasked ]] && atlas_look "$(/bin/cat)"; (( atlas_held )) && print -r -- "$atlas_refusal"; exec /bin/cat >/dev/null }
@@ -63,17 +62,78 @@ const fn word(way: HookWay) -> &'static str {
     }
 }
 
+/// What this computer has to carry a report.
+#[derive(Clone)]
+pub(crate) struct Reporter(ReportsBy);
+
+impl Reporter {
+    #[cfg(all(test, unix))]
+    pub(crate) fn here() -> Self {
+        Self::of_this_system(None).expect("a way to report")
+    }
+
+    /// `ours` in the place of the program that lies beside the app. An error where a hook could not start,
+    /// which would be told to the person as one that failed.
+    pub(crate) fn of_this_system(ours: Option<PathBuf>) -> io::Result<Self> {
+        if let Some(ours) = ours {
+            return Self::of_atlas(ours);
+        }
+        let beside_the_app = || resolve_bundled_binary().map_err(io::Error::other);
+        #[cfg(unix)]
+        return Self::where_the_shell_is(Path::new(SHELL), beside_the_app);
+        #[cfg(windows)]
+        return Self::of_atlas(beside_the_app()?);
+    }
+
+    /// Many a Linux has no zsh. On macOS one is part of the system.
+    #[cfg(unix)]
+    fn where_the_shell_is(
+        shell: &Path,
+        beside_the_app: impl FnOnce() -> io::Result<PathBuf>,
+    ) -> io::Result<Self> {
+        match std::fs::metadata(shell) {
+            Ok(_) => Ok(Self(ReportsBy::AShell {
+                shell: SHELL,
+                script: HOOK,
+            })),
+            Err(gone) if cfg!(target_os = "macos") => Err(gone),
+            Err(_) => Self::of_atlas(beside_the_app()?),
+        }
+    }
+
+    fn of_atlas(program: PathBuf) -> io::Result<Self> {
+        if !is_built(&program) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        let program = program.into_os_string().into_string();
+        Ok(Self(ReportsBy::OfAtlas {
+            program: program.map_err(|_| io::ErrorKind::InvalidFilename)?,
+            option: hook_relay::WITH_ITS_FOLDER,
+            option_of_the_run: hook_relay::IN_THE_FOLDER_NAMED,
+            in_plain_letters: hook_relay::in_plain_letters,
+        }))
+    }
+
+    /// The program that the text of a hook names by a variable, since that text may not change with its place.
+    pub(crate) fn program(&self) -> Option<&str> {
+        match &self.0 {
+            ReportsBy::OfAtlas { program, .. } => Some(program),
+            ReportsBy::AShell { .. } => None,
+        }
+    }
+}
+
 /// How the program declares them. None for a folder whose name is no text.
 pub(super) fn hooks(
     program: &dyn TalkProgram,
+    Reporter(by): &Reporter,
     folder: &Path,
     judged: IsJudged,
 ) -> Option<Map<String, Value>> {
     let folder = folder.to_str()?;
     let refusal = program.refuses_a_call(NOT_ANSWERED);
     let line = |way| HookLine {
-        shell: SHELL,
-        script: HOOK,
+        by: by.clone(),
         folder: folder.to_owned(),
         way: word(way),
         refusal: refusal.clone(),
@@ -82,5 +142,6 @@ pub(super) fn hooks(
 }
 
 #[cfg(test)]
+#[cfg(unix)]
 #[path = "hook_tests.rs"]
 mod tests;

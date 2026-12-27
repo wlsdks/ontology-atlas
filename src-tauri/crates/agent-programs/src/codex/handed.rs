@@ -1,7 +1,9 @@
 //! What Codex is handed for one run, each as one `--config`: the hooks and the servers. Both go beside the
 //! person's own, which stay as they are.
 
-use agent_talk::program::{Handed, HookLine, HookWay, IsJudged, ToHandOver};
+use agent_talk::program::{
+    HOOK_PROGRAM, Handed, HookLine, HookWay, IsJudged, ReportsBy, ToHandOver,
+};
 use secret_text::{begins_as_token, is_secret_name, mask_secrets, names_a_credential};
 use serde_json::{Map, Value, json};
 
@@ -69,26 +71,37 @@ pub(super) fn hooks(line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map
     hooks
 }
 
-/// Codex has the person's own shell read it, so it is made of what each of them reads alike.
+/// Codex has the person's own shell read it, so it is made of what each of them reads alike. On Windows that is
+/// cmd or PowerShell, which name a variable and a quoted program each in its own way: there cmd reads it.
 fn command(line: &HookLine, way: HookWay) -> String {
-    let HookLine {
-        shell,
-        script,
-        way: word,
-        refusal,
-        ..
-    } = line;
-    let mut command = format!(
-        r#"{shell} -fc {} atlas "${FOLDER_VARIABLE}" {word}"#,
-        quoted(script)
-    );
-    if way == HookWay::Judges {
-        command.push(' ');
-        command.push_str(&quoted(refusal));
-        command.push(' ');
-        command.push_str(&quoted(REPORTS_THAT_NOBODY_IS_ASKED));
+    let word = line.way;
+    let judges = [line.refusal.as_str(), REPORTS_THAT_NOBODY_IS_ASKED];
+    let judges = judges.into_iter().filter(|_| way == HookWay::Judges);
+    match &line.by {
+        ReportsBy::AShell { shell, script } => {
+            let judges: String = judges.map(|text| format!(" {}", quoted(text))).collect();
+            format!(
+                r#"{shell} -fc {} atlas "${FOLDER_VARIABLE}" {word}{judges}"#,
+                quoted(script)
+            )
+        }
+        ReportsBy::OfAtlas { option, .. } if cfg!(not(windows)) => {
+            let judges: String = judges.map(|text| format!(" {}", quoted(text))).collect();
+            format!(r#""${HOOK_PROGRAM}" {option} "${FOLDER_VARIABLE}" {word}{judges}"#)
+        }
+        ReportsBy::OfAtlas {
+            option_of_the_run,
+            in_plain_letters,
+            ..
+        } => {
+            let judges: String = judges
+                .map(|text| format!(" {}", in_plain_letters(text)))
+                .collect();
+            format!(
+                r#"C:\Windows\System32\cmd.exe /d /s /c "%{HOOK_PROGRAM}% {option_of_the_run} {word}{judges}""#
+            )
+        }
     }
-    command
 }
 
 fn quoted(text: &str) -> String {

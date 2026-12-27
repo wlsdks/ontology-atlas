@@ -1,16 +1,17 @@
 //! What the hooks of a terminal look at before they let a tool go: a file of the terminal's own folder, which is
 //! there as long as a limit holds.
 
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io;
-use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::Path;
 
 use agent_talk::TurnLimit;
 
 use super::{Door, HookDoor, locked};
+use crate::own_folder::file_that_may_be_there;
 use crate::sending::HeldFrom;
-use crate::talk::hook::LIMIT;
+
+pub(in crate::talk) const LIMIT: &str = "limit";
 
 impl HookDoor {
     /// Holds the conversation to `limit` from here on, in the place of the one before. `None` where nothing does.
@@ -43,8 +44,5 @@ fn mark(folder: &Path, holds: bool) -> io::Result<()> {
             _ => Ok(()),
         };
     }
-    let mut options = OpenOptions::new();
-    let nofollow = rustix::fs::OFlags::NOFOLLOW.bits().cast_signed();
-    options.write(true).create(true).truncate(false).mode(0o600);
-    options.custom_flags(nofollow).open(file).map(|_| ())
+    file_that_may_be_there(&file).map(|_| ())
 }

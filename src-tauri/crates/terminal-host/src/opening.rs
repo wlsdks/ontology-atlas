@@ -12,9 +12,12 @@ use crate::ruled_run::RuledRun;
 
 /// In bytes: the message is one argument of the agent. macOS starts no program with more than 1 MiB of
 /// arguments and environment together, the person's own exports among them. Linux takes 128 KiB for any
-/// one of them, the name of the variable the message waits in and an ending zero included.
+/// one of them, the name of the variable the message waits in and an ending zero included. Windows takes 32,767
+/// letters for all arguments together, where each quote of the message counts twice.
 pub const LONGEST_FIRST_MESSAGE: usize = if cfg!(target_os = "macos") {
     512 * 1024
+} else if cfg!(windows) {
+    24 * 1024
 } else {
     128 * 1024 - "ATLAS_FIRST=\0".len()
 };
@@ -137,7 +140,6 @@ pub enum TalkStart {
 
 impl TalkStart {
     /// What the program is given to answer, if it begins the conversation.
-    #[cfg(unix)]
     pub(crate) fn message(&self) -> Option<&str> {
         match self {
             Self::First { message, .. } | Self::Continue { message, .. } => Some(message.as_str()),
@@ -149,7 +151,6 @@ impl TalkStart {
 
 impl Program {
     /// `None` for a plain shell.
-    #[cfg(unix)]
     pub(crate) fn agent_command(&self) -> Option<&'static str> {
         match self {
             Self::Shell => None,
@@ -241,6 +242,9 @@ pub enum Refusal {
     Ended,
     /// The program reads nothing and more is typed than is kept for it.
     InputFull,
+    /// The agent's word names this file, which Atlas can start nothing from without a shell that would read
+    /// the person's message.
+    UnknownProgramFile(PathBuf),
     /// The system did not start it.
     NotStarted(io::Error),
 }
@@ -255,6 +259,9 @@ impl fmt::Display for Refusal {
             Self::Unknown => "there is no such terminal",
             Self::Ended => "the terminal's program has ended",
             Self::InputFull => "the program does not read what is typed",
+            Self::UnknownProgramFile(file) => {
+                return write!(f, "nothing is started from {}", file.display());
+            }
             Self::NotStarted(error) => return write!(f, "the program did not start: {error}"),
         })
     }

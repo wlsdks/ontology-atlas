@@ -27,8 +27,9 @@ pub use drawn::{DrawnCell, DrawnRow, Escape, InputLine, Look, in_one_line};
 pub use record::{FollowsRecord, Record};
 pub use report::{By, Named, NamedSession, OfferMade, Report, Request, ToolCall, Wrote, WroteOver};
 pub use run::{
-    Attaches, FilesOfRun, Handed, HoldsBy, HookLine, HookWay, IsJudged, Mode, ModelName,
-    RULED_FOLDER, RuledWords, Settings, StatusLineOf, ToHandOver, Tools,
+    Attaches, FilesOfRun, HOOK_PROGRAM, Handed, HoldsBy, HookLine, HookWay, IsJudged, Mode,
+    ModelName, RULED_FOLDER, ReportsBy, RuledCall, RuledWords, Settings, StatusLineOf, TextOfWord,
+    ToHandOver, Tools, Word,
 };
 pub use sign_in::{AskedIn, AsksWho, OF_THE_SHELL, SignIn, SignInSaid, Tells};
 pub use tools::{Answering, Decision, Places, ToolGiven};
@@ -70,13 +71,16 @@ pub trait TalkProgram: AgentProgram {
     /// The option by which it takes the file of [`SETTINGS_OF_THE_LINE`], where that variable is set.
     fn takes_settings(&self) -> String;
 
+    /// The same as one argument, for the file `settings` of the run, where no shell starts it.
+    fn settings_word(&self, settings: &'static str) -> Word;
+
     /// The variable by which its hooks find the folder of their run, where what they are declared with may not
     /// change from one run to the next.
     fn names_the_folder_in(&self) -> Option<&'static str>;
 
     /// Its whole call for a run whose rules Atlas names, without the message. What it is handed stands in
     /// [`RULED_FOLDER`]. `None` where it cannot be held to all of that: it is not started then.
-    fn ruled_call(&self, run: &RuledWords<'_>) -> Option<String>;
+    fn ruled_call(&self, run: &RuledWords<'_>) -> Option<RuledCall>;
 
     fn holds_a_limit_by(&self) -> HoldsBy;
 

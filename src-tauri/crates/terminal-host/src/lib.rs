@@ -11,7 +11,8 @@
 //! a message or a stop, for where the input line is and what stands in it (`talk::drawn_line`): the
 //! thirteenth exception of the workshop's surfaces.
 //!
-//! macOS and Linux: elsewhere every call answers [`Refusal::NotSupportedHere`].
+//! On macOS and Linux a shell of the person's starts the agent; on Windows Atlas does, as no line is read alike by
+//! the shells there (`windows::launch`). All else, what is told of the agent and when it may be typed to, is one.
 
 #![deny(unsafe_code)]
 
@@ -29,22 +30,19 @@ mod agent_marks;
 mod beside_shell;
 #[cfg(unix)]
 mod carrier;
-#[cfg(unix)]
 mod control_sequences;
 #[cfg(unix)]
 mod end_rule;
 #[cfg(unix)]
 mod environment;
-#[cfg(unix)]
 mod flow;
-#[cfg(unix)]
 mod hand_over;
-#[cfg(unix)]
 mod history;
 mod judging;
-#[cfg(not(unix))]
-mod not_supported;
+#[cfg(unix)]
+mod launch;
 mod opening;
+mod own_folder;
 #[cfg(unix)]
 #[expect(
     unsafe_code,
@@ -54,29 +52,22 @@ mod pseudo_terminal;
 #[cfg(unix)]
 mod ruled_line;
 mod ruled_run;
-#[cfg_attr(
-    not(unix),
-    expect(
-        dead_code,
-        reason = "a message is made there, and no terminal takes it"
-    )
-)]
 mod sending;
 mod sign_in;
-#[cfg(unix)]
 mod talk;
-#[cfg(unix)]
 mod terminals;
-#[cfg(unix)]
+#[cfg(windows)]
+mod windows;
 mod work_folder;
+
+#[cfg(windows)]
+use windows::{account, agent_marks, beside_shell, carrier, launch, pseudo_terminal};
 
 pub use agent_talk::program::{Attaches, Mode, ModelName, Settings, SignIn, Tools};
 pub use judging::{
     CallEnd, CallLetGo, CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves,
     LeftText, MayWrite, OfATurn, Stands, StoodUntilThen,
 };
-#[cfg(not(unix))]
-pub use not_supported::{AgentInTerminal, EarlierTalk, FileState, StartsOnHold, Terminals};
 pub use opening::{
     AccountFolder, Agent, Arrived, HearsTalk, Kind, LONGEST_FIRST_MESSAGE, Limit, Listed,
     MOST_TERMINALS, Opening, Page, Program, Refusal, Size, State, StatusLine, TalkStart, Tell,
@@ -85,7 +76,5 @@ pub use opening::{
 pub use ruled_run::{RuledRun, RuledStart, RulesFor, Servers};
 pub use sending::{HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent};
 pub use sign_in::{Answered, By, Question, SignIns};
-#[cfg(unix)]
 pub use talk::{EarlierTalk, FileState};
-#[cfg(unix)]
 pub use terminals::{AgentInTerminal, StartsOnHold, Terminals};

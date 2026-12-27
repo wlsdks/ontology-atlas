@@ -18,6 +18,10 @@
 const boundary = 'src-tauri/crates/confined-files';
 
 export const DECLARED_CLIMBS = {
+  'src-tauri/crates/terminal-host/src/terminals/tests.rs': {
+    why: 'looks above its own program for the example Cargo built beside it, in the build folder',
+    climbs: ['let above = test .ancestors() .map(|folder| folder.join("examples/stand_in_agent"))'],
+  },
   'src-tauri/crates/agent-programs/tests/no_name_outside.rs': {
     why: 'looks for the ids of agent programs in the shipped source of the app crate, of `agent-setup` and of the page',
     climbs: ['let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")'],

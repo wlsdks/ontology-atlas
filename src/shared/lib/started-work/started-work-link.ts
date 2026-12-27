@@ -70,6 +70,8 @@ export type StartedWorkRefusal =
   | { is: 'notSaved' }
   /** The system started no terminal; `reason` is its own, in English. */
   | { is: 'noTerminal'; reason: string }
+  /** `file` stands for the agent, and Atlas can start nothing from it. */
+  | { is: 'unknownProgramFile'; file: string }
   /** The person ended the task before its agent opened. */
   | { is: 'ended' }
   | { is: 'quitting' };
@@ -249,6 +251,7 @@ export type StartAnswer =
       why:
         | { is: 'tooManyTerminals'; most: number }
         | { is: 'noTerminal'; reason: string }
+        | { is: 'unknownProgramFile'; file: string }
         | { is: 'account'; why: AccountRefusal }
         | { is: 'ended' }
         /** The folder is not the one that was made for the task, or Git did not say; `continueTask` looks again. */

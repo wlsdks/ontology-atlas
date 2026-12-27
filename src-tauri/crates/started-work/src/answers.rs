@@ -142,6 +142,10 @@ pub enum Refusal {
     NoTerminal {
         reason: String,
     },
+    /// The file that stands for the agent is none Atlas can start it from.
+    UnknownProgramFile {
+        file: PathBuf,
+    },
     /// The person ended the task before its agent opened.
     Ended,
     Quitting,
@@ -189,6 +193,10 @@ pub enum UnopenedAgent {
     },
     NoTerminal {
         reason: String,
+    },
+    /// The file that stands for the agent is none Atlas can start it from.
+    UnknownProgramFile {
+        file: PathBuf,
     },
     /// The task's account was asked about, and nothing was started.
     Account {

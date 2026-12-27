@@ -1,0 +1,26 @@
+[package]
+name = "hook-relay"
+version = "0.1.0"
+description = "Carries what one hook of an agent reports to the running app, and prints what the app answers"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "hosted-sessions"
+
+[lib]
+doctest = false
+
+[target.'cfg(windows)'.dependencies]
+# A pipe and a folder that this account alone can open, which the standard library cannot make; the
+# version the app already links.
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

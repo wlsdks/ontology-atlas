@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(unix)]
 #[test]
 fn a_folder_reached_by_a_link_is_the_same_folder() {
     let place = tempfile::tempdir().unwrap();
@@ -12,6 +13,7 @@ fn a_folder_reached_by_a_link_is_the_same_folder() {
     assert_eq!(folder.name(real.join("a").to_str().unwrap()), "a");
 }
 
+#[cfg(unix)]
 #[test]
 fn a_korean_name_is_one_name_however_it_is_spelled() {
     let folder = WorkFolder::of(Path::new("/work/\u{ac00}\u{ac8c}"));
@@ -19,6 +21,7 @@ fn a_korean_name_is_one_name_however_it_is_spelled() {
     assert_eq!(folder.name(decomposed), "a.ts");
 }
 
+#[cfg(unix)]
 #[test]
 fn a_link_that_leads_out_is_shown_by_the_whole_path_it_leads_to() {
     use std::os::unix::fs::symlink;
@@ -43,4 +46,21 @@ fn a_link_that_leads_out_is_shown_by_the_whole_path_it_leads_to() {
     assert_eq!(name("round/a"), work.join("round/a").to_string_lossy());
     assert!(!place.holds(&work.join("docs").to_string_lossy()));
     assert!(place.holds(&work.join("src").to_string_lossy()));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_path_of_windows_is_named_from_the_folder_as_git_names_it() {
+    let place = tempfile::tempdir().unwrap();
+    let work = place.path().join("work");
+    std::fs::create_dir_all(work.join("src")).unwrap();
+    let folder = WorkFolder::of(&work);
+    let file = work.join(r"src\a.ts");
+    assert_eq!(folder.name(&file.to_string_lossy()), "src/a.ts");
+    assert!(folder.holds(&file.to_string_lossy()));
+    assert_eq!(folder.name("src/a.ts"), "src/a.ts");
+    let outside = place.path().join("other.ts");
+    let outside = outside.to_string_lossy();
+    assert_eq!(folder.name(&outside), outside);
+    assert!(!folder.holds(&outside));
 }

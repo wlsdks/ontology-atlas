@@ -905,7 +905,14 @@ kind = "scratch"
 place = "scratch"
 path = "atlas-run-<name>/settings.json"
 owner = "terminal_host::hand_over"
-written_by = ["HandedOver::filled", "own_folder", "new_file"]
+written_by = ["HandedOver::filled", "HandedOver::new", "HandedOver::ruled"]
+kind = "scratch"
+
+[[file]]
+place = "scratch"
+path = "atlas-run-<name>/in-use"
+owner = "terminal_host::hand_over"
+written_by = ["HandedOver::filled"]
 kind = "scratch"
 
 [[file]]
@@ -917,16 +924,23 @@ kind = "scratch"
 
 [[file]]
 place = "scratch"
+path = "atlas-run-<name>/not-heard"
+owner = "hook_relay::relay"
+written_by = ["miss"]
+kind = "scratch"
+
+[[file]]
+place = "scratch"
 path = "atlas-run-<name>/servers.json"
 owner = "terminal_host::hand_over"
-written_by = ["HandedOver::filled", "new_file"]
+written_by = ["HandedOver::filled"]
 kind = "scratch"
 
 [[file]]
 place = "scratch"
 path = "atlas-run-<name>/instructions.txt"
 owner = "terminal_host::hand_over"
-written_by = ["HandedOver::filled", "new_file"]
+written_by = ["HandedOver::filled"]
 kind = "scratch"
 
 [[file]]

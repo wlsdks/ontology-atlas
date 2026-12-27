@@ -6,19 +6,19 @@
 //! account can open and which goes with the terminal.
 
 use std::ffi::OsString;
-use std::fs::{self, File, OpenOptions, Permissions};
-use std::io::{self, Read, Write};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::fs::{self, File};
+use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use agent_talk::program::{FilesOfRun, Handed, StatusLineOf, TalkProgram, ToHandOver};
+use confined_files::real_path;
 use serde_json::{Map, Value};
-use tempfile::TempDir;
 
 use crate::opening::{Limit, StatusLine, Tell, Usage};
+use crate::own_folder::{OwnFolder, new_file, open_as_it_stands};
 use crate::ruled_run::RuledRun;
 use crate::talk::HookDoor;
 
@@ -26,7 +26,14 @@ const FOLDER_PREFIX: &str = "atlas-run-";
 /// That of 2.17 and before, whose crash may have left one.
 const EARLIER_PREFIX: &str = "atlas-status-line-";
 /// Named so whatever the form is in which a program reads it, as [`clear_left`] goes by the name.
-const SETTINGS_FILE: &str = "settings.json";
+pub(crate) const SETTINGS_FILE: &str = "settings.json";
+/// Is locked for as long as this Atlas runs, so [`clear_left`] knows the folder for one in use. What Windows
+/// locks no other program can read, so there it is a file of its own.
+const IN_USE: &str = if cfg!(windows) {
+    "in-use"
+} else {
+    SETTINGS_FILE
+};
 /// The servers of a [`RuledRun`], with what they are reached by. It is in this folder alone.
 const SERVERS_FILE: &str = "servers.json";
 const INSTRUCTIONS_FILE: &str = "instructions.txt";
@@ -42,10 +49,10 @@ pub(crate) const SETTINGS: &str = "ATLAS_SETTINGS";
 
 struct Held {
     figures: PathBuf,
-    /// Locked as long as this Atlas runs, so [`clear_left`] knows the folder for one in use.
-    _settings: File,
+    /// [`IN_USE`].
+    _locked: File,
     /// Is removed as this is dropped.
-    _folder: TempDir,
+    _folder: OwnFolder,
 }
 
 pub(crate) fn files_of(run: &RuledRun) -> FilesOfRun {
@@ -100,7 +107,7 @@ impl HandedOver {
             instructions: None,
         };
         let at = OpensIn { account, home };
-        Self::filled(program, own_folder()?, own, line, hear, at)
+        Self::filled(program, OwnFolder::new(FOLDER_PREFIX)?, own, line, hear, at)
     }
 
     /// The same for a run whose rules stand in the file. Without the rules, the servers or the hooks it must
@@ -111,8 +118,8 @@ impl HandedOver {
         hear: impl FnOnce(&Path) -> io::Result<HookDoor>,
         home: &Path,
     ) -> io::Result<(Self, (&'static str, OsString))> {
-        let folder = own_folder()?;
-        let spelled = [folder.path().to_path_buf(), folder.path().canonicalize()?];
+        let folder = OwnFolder::new(FOLDER_PREFIX)?;
+        let spelled = [folder.path().to_path_buf(), real_path(folder.path())?];
         let own = Own {
             rules: (run.rules)(&spelled).ok_or(io::ErrorKind::InvalidFilename)?,
             servers: Some(&run.servers.0),
@@ -131,7 +138,7 @@ impl HandedOver {
 
     fn filled(
         program: &dyn TalkProgram,
-        folder: TempDir,
+        folder: OwnFolder,
         own: Own<'_>,
         line: Option<&StatusLine>,
         hear: Option<impl FnOnce(&Path) -> io::Result<HookDoor>>,
@@ -153,8 +160,13 @@ impl HandedOver {
         });
         let Handed { settings, servers } = handed.ok_or(io::ErrorKind::NotFound)?;
         let file = folder.path().join(SETTINGS_FILE);
-        let mut opened = new_file(&file)?;
-        opened.try_lock()?;
+        let locked = new_file(&folder.path().join(IN_USE))?;
+        locked.try_lock()?;
+        let mut opened = if IN_USE == SETTINGS_FILE {
+            locked.try_clone()?
+        } else {
+            new_file(&file)?
+        };
         opened.write_all(&settings)?;
         // Only now: what a crash leaves without the settings is never cleared.
         if let Some(servers) = servers {
@@ -168,7 +180,7 @@ impl HandedOver {
             hooks,
             held: Mutex::new(Some(Held {
                 figures,
-                _settings: opened,
+                _locked: locked,
                 _folder: folder,
             })),
             tell: line.map(|line| line.tell.clone()),
@@ -215,19 +227,6 @@ impl HandedOver {
     }
 }
 
-fn own_folder() -> io::Result<TempDir> {
-    tempfile::Builder::new()
-        .prefix(FOLDER_PREFIX)
-        .permissions(Permissions::from_mode(0o700))
-        .tempdir()
-}
-
-/// For this account alone, from the moment it is there.
-fn new_file(file: &Path) -> io::Result<File> {
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true).mode(0o600).open(file)
-}
-
 /// Removes the folders in `temporary` that a crash of Atlas left. One whose file another Atlas holds locked
 /// stays, and so does one without the file, which may be just begun.
 pub(crate) fn clear_left(temporary: &Path) {
@@ -241,8 +240,8 @@ pub(crate) fn clear_left(temporary: &Path) {
         is_named_so && entry.file_type().is_ok_and(|kind| kind.is_dir())
     });
     for folder in ours {
-        let is_left = File::open(folder.path().join(SETTINGS_FILE))
-            .is_ok_and(|settings| settings.try_lock().is_ok());
+        let is_left =
+            File::open(folder.path().join(IN_USE)).is_ok_and(|in_use| in_use.try_lock().is_ok());
         if is_left {
             let _ = fs::remove_dir_all(folder.path());
         }
@@ -250,11 +249,7 @@ pub(crate) fn clear_left(temporary: &Path) {
 }
 
 fn read(file: &Path) -> Option<Usage> {
-    let mut options = OpenOptions::new();
-    // A program in the terminal may have put anything here, a pipe that never ends among it.
-    let flags = rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK;
-    options.custom_flags(flags.bits().cast_signed());
-    let file = options.read(true).open(file).ok()?;
+    let file = open_as_it_stands(file).ok()?;
     let read_at = file.metadata().ok()?.modified().ok()?;
     let mut text = String::new();
     file.take(LONGEST_FIGURES).read_to_string(&mut text).ok()?;
@@ -294,4 +289,5 @@ fn limit(used: &str, resets_at: &str, read_at: SystemTime) -> Option<Limit> {
 }
 
 #[cfg(test)]
+#[cfg(unix)]
 mod tests;

@@ -4,7 +4,7 @@ use agent_talk::program::NamedSession;
 use agent_talk::{KeptSession, Said, SaidAt, WhyNotBegun};
 
 use super::Runner;
-use crate::ruled_line::{NO_PROGRAM, WRAPPED};
+use crate::ruled_run::{NO_PROGRAM, WRAPPED};
 use crate::talk::steps::Begins;
 
 /// The conversation as the program last named it. It may name another that nothing was said in, as after

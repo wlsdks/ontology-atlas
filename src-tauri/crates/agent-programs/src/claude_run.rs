@@ -2,6 +2,7 @@
 //! file goes over the person's own settings, and its lists are added to theirs. By Claude Code's documented
 //! order a refusal comes before a question, and a question before what somebody allowed.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
@@ -98,15 +99,36 @@ pub fn has_no_tool() -> Map<String, Value> {
 
 /// None for a folder whose name a rule would read as a pattern, or that is no text.
 fn below(tool: &str, folder: &Path) -> Option<String> {
-    let folder = folder
-        .to_str()
-        .filter(|folder| !folder.contains(OF_A_PATTERN))?;
+    let folder = as_a_rule_names_it(folder)?;
+    if folder.contains(OF_A_PATTERN) {
+        return None;
+    }
     Some(format!("{tool}(/{}/**)", folder.trim_end_matches('/')))
 }
 
 /// The rule by which Claude Code reads no file below `folder`. None for a name that is no text.
 pub fn refuses_to_read_below(folder: &Path) -> Option<String> {
-    Some(format!("Read(/{}/**)", folder.to_str()?))
+    Some(format!("Read(/{}/**)", as_a_rule_names_it(folder)?))
+}
+
+/// On Windows Claude Code matches `C:\work` as `/c/work`, and a rule that spells it otherwise holds nothing. None
+/// for a folder of another computer, which has no such name.
+fn as_a_rule_names_it(folder: &Path) -> Option<Cow<'_, str>> {
+    let folder = folder.to_str()?;
+    if cfg!(windows) {
+        with_the_drive_as_a_folder(folder).map(Cow::Owned)
+    } else {
+        Some(folder.into())
+    }
+}
+
+fn with_the_drive_as_a_folder(folder: &str) -> Option<String> {
+    let folder = folder.strip_prefix(r"\\?\").unwrap_or(folder);
+    let (drive, below) = folder.split_once(':')?;
+    let is_a_drive = matches!(drive.as_bytes(), [letter] if letter.is_ascii_alphabetic());
+    let below = below.replace('\\', "/");
+    (is_a_drive && below.starts_with('/'))
+        .then(|| format!("/{}{below}", drive.to_ascii_lowercase()))
 }
 
 /// Every secret file, wherever it lies, as a rule of Claude Code names what is read.

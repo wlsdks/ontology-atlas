@@ -2,7 +2,6 @@
 //! judge may read a file, and the thread that hears every terminal waits for nothing.
 
 use std::io;
-use std::os::unix::net::UnixStream;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -17,6 +16,7 @@ use super::keeping::{CallOf, Keeper};
 use super::reading_back::{Answered, Answers};
 use super::{Door, Listening, Tells, Way, locked};
 use crate::judging::{CallEnd, CallToJudge, Goes, Judged, JudgesCalls, MayWrite};
+use crate::talk::channel::Connection;
 use crate::talk::hook::NOTHING_TO_SAY;
 
 /// What is made of the calls of one run as they come, before anything is told of them.
@@ -29,7 +29,7 @@ struct Call {
     at: SaidAt,
     tool: ToJudge,
     limit: TurnLimit,
-    hook: UnixStream,
+    hook: Connection,
 }
 
 enum ToJudge {
@@ -249,7 +249,7 @@ enum GoesOn {
 impl Listening {
     /// A report came in whole. What it changes holds before the next one is looked at, since the next call may
     /// be judged by it.
-    pub(super) fn arrived(&self, head: Head, what: Come, hook: &UnixStream) -> Come {
+    pub(super) fn arrived(&self, head: Head, what: Come, hook: &Connection) -> Come {
         let is_judged = head.way == Way::Judges;
         let what = match what {
             Come::Report(written) => match self.program.report(&written) {
@@ -271,7 +271,7 @@ impl Listening {
         what
     }
 
-    fn have_judged(&self, at: SaidAt, tool: ToJudge, hook: &UnixStream) {
+    fn have_judged(&self, at: SaidAt, tool: ToJudge, hook: &Connection) {
         if let (Some(calls), Ok(hook)) = (&self.calls, hook.try_clone()) {
             let limit = locked(&self.door).limits.now();
             let call = Call {
@@ -285,7 +285,7 @@ impl Listening {
         }
     }
 
-    fn hear_at_once(&self, Head { at, way }: Head, report: Report, hook: &UnixStream) {
+    fn hear_at_once(&self, Head { at, way }: Head, report: Report, hook: &Connection) {
         let Some(calls) = &self.calls else {
             return;
         };

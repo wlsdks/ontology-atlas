@@ -91,6 +91,18 @@ pub(crate) fn programs_in(
     computer.on_terminal(terminal_of(side, root))
 }
 
+/// The program file of each.
+pub(crate) fn files_in(
+    computer: &impl Processes,
+    side: &AtlasSide,
+    root: ProcessKey,
+) -> Vec<PathBuf> {
+    let programs = programs_in(computer, side, root).into_iter();
+    programs
+        .filter_map(|pid| computer.executable(pid))
+        .collect()
+}
+
 const fn terminal_of(side: &AtlasSide, root: ProcessKey) -> SessionTerminal {
     SessionTerminal {
         device: side.device,

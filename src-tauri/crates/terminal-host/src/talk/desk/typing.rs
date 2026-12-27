@@ -7,7 +7,6 @@
 //! the key are made while nothing more can be read of the program and nothing typed: only what the program
 //! had not written by then can come between.
 
-use std::io::Write as _;
 use std::sync::{Mutex, MutexGuard, PoisonError, Weak};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -15,7 +14,6 @@ use std::time::{Duration, Instant, SystemTime};
 use agent_talk::program::{Escape, Look, TalkProgram};
 use agent_talk::{FirstQuestion, ItemKey, SaidAt, Sending, TurnLimit, WhyNotEntered};
 use machine_calls::process_key::ProcessKey;
-use rustix::event::{PollFd, PollFlags, Timespec, poll};
 
 use super::{Come, Door, HookDoor, Listening, Stands, Told, Way, locked};
 use crate::carrier::Carried;
@@ -124,17 +122,21 @@ impl Hand<'_> {
         let terminal = self.terminal.upgrade().ok_or(NotTyped::Gone)?;
         let size = self.size();
         self.carried.change(|flow| {
+            // Their shell comes where the agent was, and would run it.
+            if !is_there(flow) || terminal.has_left() {
+                return Err(NotTyped::Gone);
+            }
             drawn.take(flow.history(), size);
             drawn.read(CAUGHT_UP_WITHIN);
             is_right(drawn)?;
-            if !flow.input().is_empty() || has_more_to_read(&terminal) {
+            if !flow.input().is_empty() || terminal.has_more_to_read() {
                 return Err(NotTyped::LineNotFound);
             }
             match typed {
-                Typed::Key(key) => match (&terminal.file).write(key.as_bytes()) {
-                    Ok(_) => Ok(()),
-                    Err(_) => Err(NotTyped::LineNotFound),
-                },
+                Typed::Key(key) => {
+                    let is_typed = terminal.press(flow, key);
+                    is_typed.then_some(()).ok_or(NotTyped::LineNotFound)
+                }
                 Typed::Paste(text) => {
                     let pasted = format!("{}{text}{}", PASTE.0, PASTE.1);
                     flow.type_in(&pasted).map_err(|_| NotTyped::Gone)
@@ -158,12 +160,6 @@ impl Drop for IsSending<'_> {
     fn drop(&mut self) {
         locked(self.0).typing.is_sending = false;
     }
-}
-
-fn has_more_to_read(side: &AtlasSide) -> bool {
-    let mut looks = [PollFd::new(&side.file, PollFlags::IN)];
-    // What cannot be told counts as more.
-    poll(&mut looks, Some(&Timespec::default())) != Ok(0)
 }
 
 fn is_there(flow: &Flow) -> bool {
@@ -626,12 +622,14 @@ impl Listening {
 }
 
 #[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use std::fs;
     use std::path::Path;
     use std::sync::Arc;
 
     use super::*;
+    use crate::agent_marks::AgentMarks;
     use crate::pseudo_terminal::{Start, start};
     use crate::talk::desk::limits::Limits;
     use crate::talk::desk::turns_told::TurnsTold;
@@ -666,7 +664,8 @@ mod tests {
             assert!(Instant::now() < limit, "nothing was drawn");
             thread::sleep(Duration::from_millis(5));
         }
-        let (carried, _listener) = Carried::new(None).unwrap();
+        let (carried, _listener) = Carried::new(Some(AgentMarks::new())).unwrap();
+        carried.flow().agent_stands(Agent::Running);
         let side = Arc::new(started.atlas_side);
         let hand = Hand {
             program: None,

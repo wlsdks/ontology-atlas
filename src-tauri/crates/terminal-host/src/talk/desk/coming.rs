@@ -1,13 +1,13 @@
 //! A report on its way: what a hook writes over its connection, until all of it is here.
 
 use std::io::{self, Read as _};
-use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant, SystemTime};
 
 use agent_talk::program::{Report, TalkProgram, ToolCall};
 use agent_talk::{SaidAt, WhyMissed};
 
 use super::Told;
+use crate::talk::channel::Connection;
 
 /// A hook has its report as it connects, so one that is silent has none.
 const SILENT_FOR: Duration = Duration::from_secs(1);
@@ -26,7 +26,7 @@ pub(super) const HELD_FOR_ONE: usize = 256;
 /// A report that is on its way.
 pub(super) struct Coming {
     program: &'static dyn TalkProgram,
-    pub(super) connection: UnixStream,
+    pub(super) connection: Connection,
     since: Instant,
     /// When a byte of it last came.
     spoke: Instant,
@@ -55,7 +55,7 @@ pub(super) enum Way {
 pub(super) enum Come {
     Report(Vec<u8>),
     /// With the connection its answer goes to.
-    Ask(Vec<u8>, UnixStream),
+    Ask(Vec<u8>, Connection),
     /// A question that did not come whole, or in a form that can be read.
     AskNotSeen,
     /// Of a call that was to be judged, and whose report cannot be read.
@@ -78,13 +78,9 @@ pub(super) enum Progress {
 }
 
 impl Coming {
-    pub(super) fn new(
-        program: &'static dyn TalkProgram,
-        connection: UnixStream,
-    ) -> io::Result<Self> {
-        connection.set_nonblocking(true)?;
+    pub(super) fn new(program: &'static dyn TalkProgram, connection: Connection) -> Self {
         let since = Instant::now();
-        Ok(Self {
+        Self {
             program,
             connection,
             since,
@@ -92,7 +88,7 @@ impl Coming {
             head: None,
             written: Vec::new(),
             too_long: None,
-        })
+        }
     }
 
     pub(super) fn read_on(&mut self, reading: &mut Reading) -> Progress {

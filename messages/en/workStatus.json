@@ -681,6 +681,7 @@
       "setup": "The folder is ready, but this repository's own set-up did not finish. Its last lines are below.",
       "agent": "Claude Code was not found in your shell. The folder and the branch are ready.",
       "shell": "Your shell did not start. The folder and the branch are ready.",
+      "programFile": "Atlas cannot start Claude Code from {file}. Install it with its own installer or npm.",
       "limit": "{count} terminals are open, the most Atlas holds. End one to start another.",
       "timedOut": "The folder was not ready within 2 minutes, so Atlas stopped. Your text is still here.",
       "stopped": "You ended this while it was starting. Your text is still here.",

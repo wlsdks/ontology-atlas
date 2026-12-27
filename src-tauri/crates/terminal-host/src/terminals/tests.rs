@@ -10,7 +10,9 @@ use agent_talk::{Heard, ItemKey, Leave, RightToAnswer, Said, Wanted};
 use machine_calls::processes::Processes;
 use tempfile::TempDir;
 
+use super::ends::find_what_runs_in;
 use super::*;
+use crate::end_rule::Ending;
 use crate::history::HELD;
 use crate::{Agent, HearsTalk, StatusLine, TalkStart, Usage};
 
@@ -66,6 +68,17 @@ fn allow(ask: &ItemKey) -> Order<()> {
         leave: Leave::Once,
         noted: (),
     }
+}
+
+/// The stand-in for the program beside the app. Cargo puts it in `target/debug/examples`, and this test
+/// somewhere below `target/debug`.
+pub(crate) fn relay() -> PathBuf {
+    let test = std::env::current_exe().unwrap();
+    let above = test
+        .ancestors()
+        .map(|folder| folder.join("examples/stand_in_agent"));
+    let mut built = above.filter(|program| program.is_file());
+    built.next().expect("the stand-in agent is built")
 }
 
 /// The person's account and folder of a test, and their terminals, which end with it.
@@ -665,7 +678,7 @@ fn a_closed_terminal_s_number_names_no_program_of_the_one_that_has_it_next() {
     let taken = theirs.terminals.held().terminals.iter().any(has_it);
     let mut signalled = Vec::new();
     let mut ending = Ending::default();
-    find_what_runs_in(&[&ours], &mut ending).unwrap();
+    find_what_runs_in(&KernelProcesses, &[&ours], &mut ending).unwrap();
     ending
         .signal(&KernelProcesses, |key| signalled.push(key.pid()))
         .unwrap();

@@ -2,8 +2,10 @@
 //! ends every process in it, letting a process started suspended run, and the free space of a volume.
 //! Each function is safe to call; the `unsafe` stays inside it.
 
+pub(crate) mod terminal_job;
+
 use std::io;
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::os::windows::io::{AsHandle as _, AsRawHandle, FromRawHandle, OwnedHandle};
 use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, FILETIME, GetLastError};
 use windows_sys::Win32::System::Threading::{
     GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -39,15 +41,34 @@ impl ProcessHandle {
 
     /// FILETIME ticks (100 ns) since 1601-01-01.
     pub(crate) fn creation_time(&self) -> io::Result<u64> {
+        creation_time_of(self.0.as_handle())
+    }
+}
+
+/// The number and the creation time of the process an open handle names.
+pub(crate) fn number_and_creation(
+    process: std::os::windows::io::BorrowedHandle<'_>,
+) -> io::Result<(u32, u64)> {
+    use windows_sys::Win32::System::Threading::GetProcessId;
+    // SAFETY: the handle is open for the borrow's lifetime.
+    let pid = unsafe { GetProcessId(process.as_raw_handle()) };
+    if pid == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok((pid, creation_time_of(process)?))
+}
+
+fn creation_time_of(process: std::os::windows::io::BorrowedHandle<'_>) -> io::Result<u64> {
+    {
         let mut created = FILETIME::default();
         let mut exited = FILETIME::default();
         let mut kernel = FILETIME::default();
         let mut user = FILETIME::default();
-        // SAFETY: the handle is open for as long as `self` lives and every out pointer is a
-        // live, writable FILETIME.
+        // SAFETY: the handle is open for the borrow's lifetime and every out pointer is a live,
+        // writable FILETIME.
         let read = unsafe {
             GetProcessTimes(
-                self.0.as_raw_handle(),
+                process.as_raw_handle(),
                 &raw mut created,
                 &raw mut exited,
                 &raw mut kernel,
@@ -76,41 +97,8 @@ pub(crate) struct KillOnCloseJob(OwnedHandle);
 
 impl KillOnCloseJob {
     pub(crate) fn new() -> io::Result<Self> {
-        use windows_sys::Win32::Foundation::{DuplicateHandle, HANDLE};
-        use windows_sys::Win32::System::JobObjects::{
-            CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-        };
-        use windows_sys::Win32::System::Threading::GetCurrentProcess;
-
-        // SAFETY: null attributes and a null name ask for an unnamed job whose handle no child
-        // inherits; a null answer is checked before any use.
-        let created = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
-        if created.is_null() {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: `CreateJobObjectW` returned an open handle that nothing else owns.
-        let full = unsafe { OwnedHandle::from_raw_handle(created) };
-        set_job_limit(&full, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)?;
-        let mut narrowed: HANDLE = std::ptr::null_mut();
-        // SAFETY: the pseudo-handle of this process needs no closing, `full` is open for the
-        // call, and `narrowed` is a live out pointer the call fills only on success.
-        let duplicated = unsafe {
-            DuplicateHandle(
-                GetCurrentProcess(),
-                full.as_raw_handle(),
-                GetCurrentProcess(),
-                &raw mut narrowed,
-                JOB_RIGHTS,
-                0,
-                0,
-            )
-        };
-        if duplicated == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: `DuplicateHandle` succeeded, so `narrowed` is a new open handle owned here;
-        // `full` closes when it drops, and the job lives on through this one.
-        Ok(Self(unsafe { OwnedHandle::from_raw_handle(narrowed) }))
+        use windows_sys::Win32::System::JobObjects::JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        Ok(Self(new_job(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)?))
     }
 
     /// Adds the process `process` names to the job.
@@ -168,6 +156,45 @@ impl KillOnCloseJob {
     pub(crate) fn release(self) -> io::Result<()> {
         set_job_limit(&self.0, 0)
     }
+}
+
+/// An unnamed job under `limit`, whose handle no child inherits and which holds only [`JOB_RIGHTS`].
+fn new_job(
+    limit: windows_sys::Win32::System::JobObjects::JOB_OBJECT_LIMIT,
+) -> io::Result<OwnedHandle> {
+    use windows_sys::Win32::Foundation::{DuplicateHandle, HANDLE};
+    use windows_sys::Win32::System::JobObjects::CreateJobObjectW;
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+
+    // SAFETY: null attributes and a null name ask for an unnamed job whose handle no child
+    // inherits; a null answer is checked before any use.
+    let created = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
+    if created.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: `CreateJobObjectW` returned an open handle that nothing else owns.
+    let full = unsafe { OwnedHandle::from_raw_handle(created) };
+    set_job_limit(&full, limit)?;
+    let mut narrowed: HANDLE = std::ptr::null_mut();
+    // SAFETY: the pseudo-handle of this process needs no closing, `full` is open for the
+    // call, and `narrowed` is a live out pointer the call fills only on success.
+    let duplicated = unsafe {
+        DuplicateHandle(
+            GetCurrentProcess(),
+            full.as_raw_handle(),
+            GetCurrentProcess(),
+            &raw mut narrowed,
+            JOB_RIGHTS,
+            0,
+            0,
+        )
+    };
+    if duplicated == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: `DuplicateHandle` succeeded, so `narrowed` is a new open handle owned here;
+    // `full` closes when it drops, and the job lives on through this one.
+    Ok(unsafe { OwnedHandle::from_raw_handle(narrowed) })
 }
 
 /// Sets the job's limit flags to `limit` and nothing else.

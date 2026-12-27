@@ -270,6 +270,8 @@ pub(crate) enum TalkOpenFailure {
     /// As many terminals run as may at once.
     NoRoom,
     NotSupportedHere,
+    /// What stands for the program is a file it cannot be started from.
+    UnknownProgramFile,
     DidNotStart,
 }
 
@@ -294,6 +296,7 @@ impl FailureCode for TalkOpenFailure {
             Self::RunsElsewhere => "talk-open-runs-elsewhere",
             Self::NoRoom => "talk-open-no-room",
             Self::NotSupportedHere => "talk-open-not-supported-here",
+            Self::UnknownProgramFile => "talk-open-unknown-program-file",
             Self::DidNotStart => "talk-open-did-not-start",
         }
     }
@@ -315,9 +318,10 @@ impl FailureCode for TalkOpenFailure {
             | Self::CannotGoOn
             | Self::RunsElsewhere
             | Self::NoRoom => FailureClass::Changed,
-            Self::NoAtlasServer | Self::NotSupportedHere | Self::DidNotStart => {
-                FailureClass::Outside
-            }
+            Self::NoAtlasServer
+            | Self::NotSupportedHere
+            | Self::UnknownProgramFile
+            | Self::DidNotStart => FailureClass::Outside,
         }
     }
 }
@@ -329,6 +333,7 @@ impl TalkOpenFailure {
             Refusal::TooMany => Self::NoRoom,
             Refusal::NoFolder => Self::NoFolder,
             Refusal::MessageNotCarried => Self::TooLong,
+            Refusal::UnknownProgramFile(_) => Self::UnknownProgramFile,
             Refusal::Unknown | Refusal::Ended | Refusal::InputFull | Refusal::NotStarted(_) => {
                 Self::DidNotStart
             }

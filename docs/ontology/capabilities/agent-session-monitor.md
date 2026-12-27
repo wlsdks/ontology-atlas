@@ -16,9 +16,9 @@ Hands work to Claude Code as tasks, and answers which agent needs the person, wh
 An agent's state alone picks its group: a question or a wait for approval or an answer is Needs you; failed, quiet or ended with work left is trouble (`src/shared/lib/work-status/signals/running-board.ts:L556-L566`). A task is kept before Git makes anything, so it stays listed after a quit (`src-tauri/crates/started-work/src/tasks.rs:L350-L351`).
 
 ## Includes
-- A task's own folder, branch and terminal, on macOS and Linux, and Continue after it stopped.
+- A task's own folder, branch and terminal, on macOS, Linux and Windows, and Continue after it stopped.
 - What a task's agent asks, answered once in Atlas or in its terminal (`src-tauri/src/compositions/task_asks/talks.rs`).
-- Agents in the repository's worktrees, and the steps each took.
+- Agents in the repository's worktrees, and the steps each took, on macOS; which agents, on Linux.
 - This computer's load, on macOS, and stopping one dev server.
 - Cleaning up merged worktrees.
 
