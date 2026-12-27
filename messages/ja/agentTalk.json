@@ -224,6 +224,7 @@
   "composerPlaceholderSubject": "{subject}について質問するか、タスクを依頼します",
   "startingSuggestions": "最初のおすすめ依頼",
   "composerHint": "Enterで送信 · ⇧Enterで改行",
+  "composerHintCommand": "{key}Enterで送信 · Enterで改行",
   "filesUndone": "次のファイルへの変更を元に戻しました：{files}{more, plural, =0 {} other {、ほか#件}}。使う前に今の状態を確認してください。",
   "composerWaits": "回答が終わると送信できます",
   "history": "過去の会話",

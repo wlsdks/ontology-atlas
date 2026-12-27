@@ -1,4 +1,5 @@
 import { AGENTS_MODELS_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
+import { commandKey } from '@/shared/lib/keyboard/command-key';
 import {
   AUTOMATIC,
   readAgentDefaults,
@@ -7,8 +8,11 @@ import {
   writeConversationRuntimeDefault,
   type AgentDefaults,
 } from '@/shared/lib/preferences/agent-default-preferences';
-import { settingPreference } from '@/shared/lib/settings/setting-preference';
+import { chatSendKey } from '@/shared/lib/preferences/agent-default-preferences';
+import { chatTextSize } from '@/shared/lib/preferences/text-size';
+import { definedSettingPreference, settingPreference } from '@/shared/lib/settings/setting-preference';
 import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
+import { choiceName } from '@/shared/lib/settings/value-names';
 
 /** One field of the stored agent defaults; `Automatic` is every field's default. */
 function agentDefaultPreference(read: (defaults: AgentDefaults) => string, reset: () => void) {
@@ -21,6 +25,22 @@ function agentDefaultPreference(read: (defaults: AgentDefaults) => string, reset
 }
 
 export const AGENTS_CATALOG: readonly SettingsCatalogEntry[] = [
+  {
+    id: 'chat-text-size',
+    section: 'agents',
+    labelKey: 'settingsAgents.chatTextSizeLabel',
+    keywordsKey: 'settingsAgents.chatTextSizeKeywords',
+    preference: definedSettingPreference(chatTextSize),
+    valueName: choiceName('settingsScreen.textSize'),
+  },
+  {
+    id: 'chat-send-key',
+    section: 'agents',
+    labelKey: 'settingsAgents.chatSendKeyLabel',
+    keywordsKey: 'settingsAgents.chatSendKeyKeywords',
+    preference: definedSettingPreference(chatSendKey),
+    valueName: (key) => (key === 'enter' ? { text: 'Enter' } : key === 'command-enter' ? { text: `${commandKey()}Enter` } : null),
+  },
   {
     id: 'ask-before-every-write',
     section: 'agents',

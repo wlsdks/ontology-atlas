@@ -1,6 +1,7 @@
 {
   "label": "给 Claude Code 发消息",
   "hint": "Enter 发送 · ⇧Enter 换行",
+  "hintCommand": "{key}Enter 发送 · Enter 换行",
   "send": "发送",
   "sendWhenAnswered": "请先回答问题",
   "stop": "停止",

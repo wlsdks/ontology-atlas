@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 
 import { createStoredSnapshot } from "./preference-storage/stored-snapshot";
 import { readStoredJson, removeStoredText, writeStoredJson } from "./preference-storage/browser-storage";
+import { definePreference } from "./preference-storage/define-preference";
 
 /**
  * The tool and model a new conversation starts on, when a folder has no choice of its own. `automatic` keeps the app's own pick: the first tool that is ready.
@@ -125,3 +126,12 @@ export function preferredConversationModel(
   if (defaults.runtime !== runtimeId || defaults.model === AUTOMATIC) return null;
   return defaults.model;
 }
+
+export const CHAT_SEND_KEYS = ["enter", "command-enter"] as const;
+
+/** The key that sends a message in a conversation; the other one starts a new line. */
+export const chatSendKey = definePreference<(typeof CHAT_SEND_KEYS)[number]>({
+  key: "atlas.chat.sendKey",
+  values: CHAT_SEND_KEYS,
+  fallback: "enter",
+});

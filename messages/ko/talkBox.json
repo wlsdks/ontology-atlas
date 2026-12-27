@@ -1,6 +1,7 @@
 {
   "label": "Claude Code에 메시지 보내기",
   "hint": "Enter로 보내고 ⇧Enter로 줄바꿈",
+  "hintCommand": "{key}Enter로 보내고 Enter로 줄바꿈",
   "send": "보내기",
   "sendWhenAnswered": "질문에 먼저 답해 주세요",
   "stop": "중지",

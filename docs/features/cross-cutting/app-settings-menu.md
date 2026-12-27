@@ -36,7 +36,7 @@ routes: []
   walked On · Off, on by default, kept on this computer as `ontology-atlas:walked-path:v1`);
   Work (first, **Open Work** with its `g w` key; then a switch for each read it runs: session status, session names, what each agent is doing, file changes, and memory, CPU, GPU and ports);
   New task and Terminal (see below);
-  Agents (Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
+  Agents (Chat text size, one of three steps over the app's own; the key that sends a message, Enter or Command with Enter; Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
   keys with the Keychain key count, and MCP); Privacy · data (what can leave this computer
   as aligned columns: when it happens, whether it carries folder content, whether Atlas records
   it, and every destination host as a chip, with the audit log path once below the list;

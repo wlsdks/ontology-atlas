@@ -1,4 +1,12 @@
 {
+  "chatHeading": "Conversations",
+  "chatTextSizeLabel": "Chat text size",
+  "chatTextSizeCaption": "Messages and the box you write in, on top of the app’s text size",
+  "chatTextSizeKeywords": "chat conversation message font bigger zoom size",
+  "chatSendKeyLabel": "Send a message with",
+  "chatSendKeyEnter": "⇧Enter starts a new line",
+  "chatSendKeyCommand": "Enter starts a new line, so a long message is not sent by accident",
+  "chatSendKeyKeywords": "send enter return command control key new line message chat",
   "writesHeading": "When an agent writes",
   "doorsHeading": "Managed in Agent setup",
   "wikiWriteModeKeywords": "wiki page compile fix proposal permission ask auto write",

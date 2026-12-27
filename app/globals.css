@@ -12,6 +12,7 @@
 @import "./styles/organization-map-tokens.css";
 @import "./styles/door-stage-tokens.css";
 @import "./styles/base-responsive.css";
+@import "./styles/chat-text.css";
 @import "./styles/motion-indicator.css";
 @import "./styles/motion-stagger.css";
 @import "./styles/motion-feedback.css";

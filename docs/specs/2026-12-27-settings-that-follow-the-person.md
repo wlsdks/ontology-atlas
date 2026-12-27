@@ -257,3 +257,7 @@ None is written yet. A record is written with the slice that needs it.
   as it does the wish to hear of waits. A length also adds Claude Code in the terminals of the chosen projects, with the window closed too;
   at *any* they stay out, or each turn of each session would be a notice. The shell, the one value left that only Rust
   reads, still waits.
+- 2026-12-27: slice 4 lands in two parts, the two chat values first. The size takes the app's three steps and multiplies
+  them for the words of a conversation and the box, nothing beside them. *Command with Enter* is Control with Enter
+  outside a Mac. The boxes under a task's talk, the agent panel and the folder's own chat share one rule for the key;
+  a one-line question field elsewhere keeps Enter.

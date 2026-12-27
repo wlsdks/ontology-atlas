@@ -1,4 +1,12 @@
 {
+  "chatHeading": "대화",
+  "chatTextSizeLabel": "대화 글자 크기",
+  "chatTextSizeCaption": "메시지와 입력창의 글자예요. 앱의 글자 크기에 더해져요",
+  "chatTextSizeKeywords": "대화 채팅 메시지 글꼴 크게 확대 크기 chat font size",
+  "chatSendKeyLabel": "메시지 보내기 키",
+  "chatSendKeyEnter": "줄바꿈은 ⇧Enter예요",
+  "chatSendKeyCommand": "줄바꿈은 Enter예요. 긴 글을 쓰다가 잘못 보내지 않아요",
+  "chatSendKeyKeywords": "보내기 전송 엔터 줄바꿈 단축키 메시지 대화 send enter return",
   "writesHeading": "에이전트가 쓸 때",
   "doorsHeading": "에이전트 설정에서 관리",
   "wikiWriteModeKeywords": "위키 페이지 정리 고치기 제안 허락 묻기 자동 쓰기",
