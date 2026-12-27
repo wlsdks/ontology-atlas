@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import { readMacosReleaseNames } from "../lib/macos-release-names.mjs";
-import { notaryCommands } from "../lib/desktop-release/notary-commands.mjs";
 import { resolveNotaryAuthentication } from "../lib/desktop-release/notary-credentials.mjs";
 import { formatCommandForLog } from "../lib/desktop-release/redact-command.mjs";
 import { releaseChildEnv } from "../lib/desktop-release/release-secret-env.mjs";
@@ -13,7 +11,7 @@ import { releaseChildEnv } from "../lib/desktop-release/release-secret-env.mjs";
 const root = process.cwd();
 const names = readMacosReleaseNames(root);
 const { releaseAssetName, version, arch } = names;
-const target =
+const dmgPath =
   process.argv.slice(2).find((arg) => !arg.startsWith("-")) ??
   path.join(
     root,
@@ -24,11 +22,12 @@ const target =
     "dmg",
     `${releaseAssetName}_${version}_${arch}.dmg`,
   );
+const checksumPath = `${dmgPath}.sha256`;
 
 function printHelp() {
-  console.log(`Usage: pnpm desktop:notarize [path/to/file.dmg | path/to/Atlas.app]
+  console.log(`Usage: pnpm desktop:notarize [path/to/app.dmg]
 
-Submits the DMG, or an app, to Apple notarization, waits for the result, staples the
+Submits the DMG to Apple notarization, waits for the result, staples the
 ticket, and validates the stapled artifact.
 
 Environment, choose one authentication mode:
@@ -80,8 +79,8 @@ if (process.platform !== "darwin") {
   fail("macOS notarization requires macOS because it uses xcrun notarytool and stapler.");
 }
 
-if (!fs.existsSync(target)) {
-  fail(`nothing to notarize at ${target}; run pnpm desktop:build first.`);
+if (!fs.existsSync(dmgPath)) {
+  fail(`missing DMG at ${dmgPath}; run pnpm desktop:build first.`);
 }
 
 let authentication;
@@ -91,14 +90,12 @@ try {
   fail(error instanceof Error ? error.message : String(error));
 }
 
-const folder = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-notarize-"));
-process.on("exit", () => fs.rmSync(folder, { recursive: true, force: true }));
-for (const [command, args] of notaryCommands({ target, archive: path.join(folder, "app.zip"), authentication })) run(command, args);
-console.log(`[desktop-notarize] notarized and stapled ${target}`);
+run("xcrun", ["notarytool", "submit", dmgPath, "--wait", ...authentication.args]);
+run("xcrun", ["stapler", "staple", dmgPath]);
+run("xcrun", ["stapler", "validate", dmgPath]);
 
-if (!target.endsWith(".app")) {
-  const checksumPath = `${target}.sha256`;
-  const hash = crypto.createHash("sha256").update(fs.readFileSync(target)).digest("hex");
-  fs.writeFileSync(checksumPath, `${hash}  ${path.basename(target)}\n`);
-  console.log(`[desktop-notarize] refreshed ${checksumPath}`);
-}
+const hash = crypto.createHash("sha256").update(fs.readFileSync(dmgPath)).digest("hex");
+fs.writeFileSync(checksumPath, `${hash}  ${path.basename(dmgPath)}\n`);
+
+console.log(`[desktop-notarize] notarized and stapled ${dmgPath}`);
+console.log(`[desktop-notarize] refreshed ${checksumPath}`);

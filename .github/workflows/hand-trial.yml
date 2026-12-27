@@ -1,9 +1,12 @@
 name: Hand Trial
 
-# Builds one signed and notarized Atlas with the hand, for a trial on a person's own Mac, and publishes
+# Builds one signed Atlas with the hand, for a trial on a person's own Mac, and publishes
 # nothing: the certificate is in this repository's secrets alone, so the app cannot be signed elsewhere.
 # Anyone signed in to GitHub can download what a public repository's run uploads, so the signed app is
 # uploaded only encrypted, for the certificate the person who starts the run gives (docs/DESKTOP-MACOS.md).
+#
+# It is not notarized: `gh run download` sets no quarantine mark, so macOS starts the app where the person
+# took it from the run, and stops a copy that reached another Mac through a browser.
 #
 # Manual only, and only from `main`: the `release-signing` environment admits no other branch.
 on:
@@ -55,7 +58,7 @@ jobs:
         with:
           node-version: 24
 
-      # First of all: a run nobody could take the app from makes and builds nothing.
+      # First of all: a run nobody could take the app from makes nothing at Apple.
       - name: Check the certificate the app will be encrypted for
         if: ${{ !inputs.profile_only }}
         env:
@@ -82,11 +85,15 @@ jobs:
   # Third-party build code runs here, so this job has no environment and no secret.
   build:
     name: Build the unsigned app with the hand
-    needs: profile
-    if: ${{ !inputs.profile_only }}
+    if: ${{ github.ref == 'refs/heads/main' && !inputs.profile_only }}
     runs-on: macos-15
-    # budget: 1800s (the same build in `build-release-files.yml` took 1385 to 1805 s)
-    timeout-minutes: 60
+    # budget: 900s (estimated: the release's build step took 2286 s, nearly all of it fat LTO)
+    timeout-minutes: 30
+    # The trial asks about the signature, the keychain and the hand, not about speed or size, so the app is
+    # compiled in parallel and not optimised as a whole.
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     outputs:
       sha256: ${{ steps.archive.outputs.sha256 }}
     steps:
@@ -124,7 +131,7 @@ jobs:
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
 
       - name: Build the app bundle with the hand
-        run: pnpm desktop:release-artifact -- --phase=build
+        run: pnpm desktop:build:app:local
         env:
           ATLAS_MAC_HAND: "1"
           ATLAS_BUILD_TREE: ${{ steps.tree.outputs.tree }}
@@ -147,12 +154,12 @@ jobs:
 
   # Holds the certificate, so it installs nothing: the release's own scripts sign with Node.js alone.
   sign:
-    name: Sign and notarize the app with the hand
+    name: Sign the app with the hand
     needs: [profile, build]
     environment: release-signing
     runs-on: macos-15
-    # budget: 480s (estimated from the release's `sign-macos`; Apple's notary queue is the variable part)
-    timeout-minutes: 30
+    # budget: 180s (estimated: two downloads, a certificate import and one signature)
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -221,18 +228,6 @@ jobs:
       - name: Verify that the signature fits the hand
         run: node scripts/verify-macos/verify-hand-signing.mjs
 
-      - name: Notarize and staple the app
-        env:
-          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-        run: |
-          NOTARY_KEY="$RUNNER_TEMP/AuthKey.p8"
-          trap 'rm -f "$NOTARY_KEY"' EXIT
-          (umask 077; printf '%s' "$APPLE_API_KEY_P8_BASE64" | base64 -D > "$NOTARY_KEY")
-          NOTARYTOOL_KEY_PATH="$NOTARY_KEY" node scripts/desktop-release/notarize-macos-dmg.mjs \
-            "src-tauri/target/release/bundle/macos/Ontology Atlas.app"
-
       - name: Pack and encrypt the app and report the digests
         run: |
           ARCHIVE="$RUNNER_TEMP/ontology-atlas-hand-trial.zip"
@@ -260,4 +255,4 @@ jobs:
         if: ${{ always() }}
         run: |
           security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/apple-developer-id.p12" "$RUNNER_TEMP/AuthKey.p8"
+          rm -f "$RUNNER_TEMP/apple-developer-id.p12"

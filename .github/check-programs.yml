@@ -310,8 +310,6 @@ programs:
       - desktop-release-check-release-full-checks
   - command: node scripts/desktop-release/make-hand-profile.mjs
     checks: []
-  - command: node scripts/desktop-release/notarize-macos-dmg.mjs
-    checks: []
   - command: node scripts/desktop-release/recipient-certificate.mjs
     checks:
       - desktop-release-recipient-certificate

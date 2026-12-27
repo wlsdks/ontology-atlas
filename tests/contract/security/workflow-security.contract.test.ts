@@ -316,7 +316,7 @@ describe("workflow security contract", () => {
     const jobs = Object.fromEntries(["profile", "build", "sign"].map((job) => [job, jobBlock(source, job)]));
     expect(keysAt(source.slice(source.indexOf("\njobs:\n") + 7), 2)).toEqual(Object.keys(jobs));
     expect(jobHeader(source, "profile")).toMatch(/^    if: \$\{\{ github\.ref == 'refs\/heads\/main' \}\}$/m);
-    expect(jobHeader(source, "build")).toMatch(/^    needs: profile$/m);
+    expect(jobHeader(source, "build")).toContain("    if: ${{ github.ref == 'refs/heads/main' && !inputs.profile_only }}\n");
     expect(jobHeader(source, "sign")).toMatch(/^    needs: \[profile, build\]$/m);
 
     const api = ["APPLE_API_KEY_P8_BASE64", "APPLE_API_KEY_ID", "APPLE_API_ISSUER_ID"];
@@ -325,10 +325,10 @@ describe("workflow security contract", () => {
     const secrets = (names: string[]) => names.map((name) => `secrets.${name}`).sort();
     expect(named(jobs.profile)).toEqual(secrets(api));
     expect(named(jobs.build)).toEqual([]);
-    expect(named(jobs.sign)).toEqual(secrets([...api, ...certificate]));
+    expect(named(jobs.sign)).toEqual(secrets(certificate));
     expect(named(source)).toEqual(secrets([...api, ...certificate]));
     for (const name of api) {
-      expect(stepNamesUsingSecret(source, name)).toEqual(["Find or make the profile and check that it fits", "Notarize and staple the app"]);
+      expect(stepNamesUsingSecret(source, name)).toEqual(["Find or make the profile and check that it fits"]);
     }
     for (const name of certificate) expect(stepNamesUsingSecret(source, name)).toEqual(["Import Apple Developer ID certificate"]);
 
@@ -345,7 +345,6 @@ describe("workflow security contract", () => {
       "Import Apple Developer ID certificate",
       "Sign the app with the profile",
       "Verify that the signature fits the hand",
-      "Notarize and staple the app",
       "Pack and encrypt the app and report the digests",
       "Upload the encrypted app",
       "Cleanup Apple signing keychain",
@@ -372,7 +371,6 @@ describe("workflow security contract", () => {
       "scripts/desktop-release/recipient-certificate.mjs",
       "scripts/desktop/sign-macos-app.mjs",
       "scripts/verify-macos/verify-hand-signing.mjs",
-      "scripts/desktop-release/notarize-macos-dmg.mjs",
     ]);
     const read = new Set<string>();
     const packages: string[] = [];

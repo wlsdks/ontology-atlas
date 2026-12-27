@@ -53,7 +53,6 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/desktop-release/check-macos-release-secrets.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/check-release-full-checks.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/make-hand-profile.mjs', runs: 'nothing' },
-  { command: 'node scripts/desktop-release/notarize-macos-dmg.mjs', runs: 'nothing' },
   { command: 'node scripts/desktop-release/recipient-certificate.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/release-files/bind-release-digests.mjs', runs: 'itself' },
   { command: 'node scripts/desktop-release/release-files/find-release-files.mjs', runs: 'nothing' },
@@ -94,6 +93,7 @@ export const SCRIPT_PROGRAMS = Object.freeze([
 export const PACKAGE_SCRIPT_BUILDS = Object.freeze([
   { script: 'build', runs: 'unread' },
   { script: 'build:site', runs: 'unread' },
+  { script: 'desktop:build:app:local', runs: 'unread' },
   { script: 'desktop:build:windows', runs: 'unread' },
   { script: 'docs-vault:build', runs: 'nothing' },
   { script: 'mcp:build-binary', runs: 'unread' },
