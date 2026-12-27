@@ -4,7 +4,9 @@
 use std::path::Path;
 use std::time::Instant;
 
-use agent_talk::{Answers, Can, Leave, Order};
+use agent_programs::ClaudeCode;
+use agent_talk::program::TalkProgram as _;
+use agent_talk::{Answers, Can, FailedBy, Leave, Order};
 use serde_json::{Value, json};
 use turn_engine::{
     AnswerGiven, HowHeard, LineBody, Talk, TalkChange, TalkLine, TalkStanding, TalkView,
@@ -20,6 +22,7 @@ const ATLAS: &str = "atlas-vault-0f3a";
 
 fn of_run() -> OfRun {
     OfRun {
+        program: &ClaudeCode,
         folder: WorkFolder::of(Path::new(FOLDER)),
         atlas_server: Some(ATLAS.to_owned()),
         begins: None,
@@ -139,7 +142,7 @@ impl Scene {
             answers: Answers::HereOrElsewhere,
         });
         Self {
-            runner: Runner::new(of_run(), None),
+            runner: Runner::new(of_run(), None, at(0)),
             page: talk.view().clone(),
             talk,
             now: Instant::now(),
@@ -160,9 +163,9 @@ impl Scene {
         match happens {
             Happens::Hook(report) => {
                 let written = report.to_string();
-                self.runner.named(at, Named::read(written.as_bytes()));
-                match Report::read(written.as_bytes()) {
-                    Some(Report::PermissionRequest(request)) => {
+                self.runner.named(at, ClaudeCode.named(written.as_bytes()));
+                match ClaudeCode.report(written.as_bytes()) {
+                    Some(Report::Asks(request)) => {
                         let id = ItemKey::new(format!("ask-{second}"));
                         self.runner.ask(at, id, request, Waits::ForUs);
                     }
@@ -433,7 +436,7 @@ fn a_helper_asks_in_the_terminal_alone_and_goes_on_after_the_turn() {
     let mut scene = Scene::play(&in_order()[..4]);
     let mut happens = |second: usize, report: Value| scene.happens(second, &Happens::Hook(report));
     happens(4, of_a_helper(tool("PreToolUse", "h-1", "Bash", &count())));
-    let request = Report::read(of_a_helper(asks("Bash", &count())).to_string().as_bytes());
+    let request = ClaudeCode.report(of_a_helper(asks("Bash", &count())).to_string().as_bytes());
     scene.runner.hear(at(5), request.unwrap());
     scene.follow();
     assert_eq!(scene.talk.view().stands, TalkStanding::AsksElsewhere);
@@ -464,7 +467,7 @@ fn of_a_helper(mut report: Value) -> Value {
 
 impl Scene {
     fn heard(&mut self, second: usize, report: &Value) {
-        let report = Report::read(report.to_string().as_bytes()).unwrap();
+        let report = ClaudeCode.report(report.to_string().as_bytes()).unwrap();
         self.runner.hear(at(second), report);
         self.follow();
     }
@@ -581,7 +584,7 @@ fn what_a_run_leaves_open_takes_no_more_than_its_part_of_the_limit() {
     let mut scene = Scene::new();
     let mut most = 0;
     let mut happens = |second: usize, report: &Value| {
-        let report = Report::read(report.to_string().as_bytes()).unwrap();
+        let report = ClaudeCode.report(report.to_string().as_bytes()).unwrap();
         let runner = &mut scene.runner;
         runner.hear(at(second), report);
         runner.said();
@@ -630,8 +633,12 @@ fn questions_past_the_limit_are_told_without_what_they_ask() {
 #[test]
 fn a_name_that_is_too_long_to_keep_is_a_form_that_is_not_known() {
     let report = |id: &str| tool("PreToolUse", id, "Bash", &count()).to_string();
-    assert!(Report::read(report("u1").as_bytes()).is_some());
-    assert!(Report::read(report(&"u".repeat(513)).as_bytes()).is_none());
+    assert!(ClaudeCode.report(report("u1").as_bytes()).is_some());
+    assert!(
+        ClaudeCode
+            .report(report(&"u".repeat(513)).as_bytes())
+            .is_none()
+    );
 }
 
 #[test]
@@ -771,4 +778,42 @@ fn the_mode_and_the_model_are_those_that_were_named_last() {
     let runs_with = &scene.talk.view().runs_with;
     assert_eq!(runs_with.mode.as_deref(), Some("default"));
     assert_eq!(runs_with.model.as_deref(), Some("opus"));
+}
+
+#[test]
+fn a_turn_counts_from_when_the_person_sent_what_it_answers() {
+    let started_with = |text: &str| Runner::new(of_run(), Some(text.to_owned()), at(0));
+    let since = |scene: &Scene, turn: usize| scene.talk.view().turns[turn].asked_at;
+    let answers = |scene: &mut Scene| {
+        scene.happens(15, &Hook(prompt("Say hi")));
+        scene.happens(17, &Hook(stop("Hi.")));
+    };
+
+    let mut scene = Scene::new();
+    scene.runner = started_with("Say hi");
+    answers(&mut scene);
+    assert_eq!(since(&scene, 0), at(0).moment(), "it was started with it");
+    scene.happens(20, &Hook(prompt("And now?")));
+    // Taken into the turn that runs.
+    scene.happens(21, &Hook(prompt("Quick")));
+    scene.happens(22, &Hook(tool("PreToolUse", "u1", "Bash", &count())));
+    scene.happens(23, &Hook(tool("PostToolUse", "u1", "Bash", &count())));
+    scene.happens(24, &Hook(stop("Now.")));
+    assert_eq!(since(&scene, 1), at(20).moment());
+
+    let mut scene = Scene::new();
+    scene.runner = started_with("Say hi");
+    scene.runner.typed_in_the_terminal();
+    answers(&mut scene);
+    assert_eq!(
+        since(&scene, 0),
+        None,
+        "the person answered a question first"
+    );
+
+    let mut scene = Scene::new();
+    scene.happens(17, &Hook(words("t1", "m1", 0, true, "Hi.")));
+    assert_eq!(since(&scene, 0), None, "its message was not heard");
+    scene.happens(15, &Hook(prompt("Say hi")));
+    assert_eq!(since(&scene, 0), at(15).moment(), "it came late");
 }

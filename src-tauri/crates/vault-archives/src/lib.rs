@@ -7,6 +7,7 @@
 //!   reads them.
 //! - [`meaning_transition_archive`]: adds and reads the evidence of a meaning decision. The crate
 //!   `meaning-transition-record` owns the text of a record.
+//! - [`task_baseline`]: the notes a turn may touch, read as it starts, which such a decision compares with.
 #![deny(unsafe_code)]
 
 #[cfg(test)]
@@ -14,5 +15,6 @@ use ::test_folder;
 
 pub mod analysis_append;
 pub mod meaning_transition_archive;
+pub mod task_baseline;
 pub mod turn_keeper;
 pub mod undo_commands;

@@ -486,3 +486,8 @@ box shows the sentence.
   the tasks on the list change, and as the stream of the tasks' agents tells another state, with no clock of its own. An end is read
   once its block stood for a second in the window in front, not when its row is chosen, because the panel may be folded. A file named by
   its last name alone can be pressed where one changed path ends in it.
+- 2026-12-27: an end leaves no shell behind. A startup file with `trap '' HUP` had the fixed line live through the close of
+  its terminal: once an agent left that took longer than the two seconds of an end, the line started the person's shell, which
+  waited for the closed terminal for good. The line now takes such a `trap` back, for itself and the agent, and ends where
+  the terminal is closed already; the person's own shell reads their file again. A process that was signalled between its fork
+  and its `exec` is signalled again as the program it became.

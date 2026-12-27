@@ -19,7 +19,7 @@ function candidate(slug: string, at: string, moved = [`src/${slug.split("/")[1]}
 const ready: RecheckGitState = { repository: true, repoRoot: "/repo", head: HEAD, branch: "work", remoteDefault: "main", hold: null };
 const answer = (answers: unknown[]) => `\`\`\`json\n${JSON.stringify({ answers })}\n\`\`\``;
 const turnWith = (reply: string, overrides: Partial<RecheckTurn> = {}): RecheckTurn => ({
-  stopped: false, failed: false, reply, sourceReads: [], refused: [], called: ["get_concepts"], ...overrides,
+  stopped: false, failed: false, error: null, reply, sourceReads: [], refused: [], called: ["get_concepts"], ...overrides,
 });
 const committed = (overrides: Partial<RecheckCommitResult> = {}): RecheckCommitResult => ({
   outcome: "committed", commit: "b".repeat(40), written: [], changedMeanwhile: [], detail: null, hold: null, restored: [], left: [], copy: null, rewritten: [], ...overrides,
@@ -144,6 +144,10 @@ describe("a recheck run", () => {
 
   it("writes nothing when the reply cannot be read, the agent was stopped, or no agent is ready", async () => {
     const unreadable = ports({ agentTurn: vi.fn(async () => turnWith("All good.")) });
+    const overTime = ports({ agentTurn: vi.fn(async () => turnWith("", { failed: true, error: "round-over-time" })) });
+    const ended = await runRecheckPass(input(overTime));
+    expect(ended).toMatchObject({ outcome: "failed", summary: "round-over-time" });
+    expect(ended.recheck.error).toBeUndefined();
     expect(await runRecheckPass(input(unreadable))).toMatchObject({ outcome: "failed", recheck: { error: "reply-unreadable" } });
     const stopped = ports({ agentTurn: vi.fn(async () => turnWith(answer([{ slug: "capabilities/pay", verdict: "accurate" }]), { stopped: true })) });
     expect(await runRecheckPass(input(stopped))).toMatchObject({ outcome: "failed", note: "stopped" });

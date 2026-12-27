@@ -21,14 +21,16 @@ use act_door::{
     Became, Catalogue, CatalogueBuilder, Cleared, Dispatched, Door, OfferOf, Performs, Record,
 };
 use agent_accounts::Accounts;
+use agent_programs::CLAUDE_WITH_A_LINE;
 use atlas_contract::{Act, Budget};
 use serde_json::{Value, json};
 use started_work::{BaseLine, OwnMessage, OwnStatusLine, Settings, Size, StartedWork};
-use terminal_host::{CLAUDE_WITH_A_LINE, SignIns, Terminals};
+use terminal_host::{SignIns, Terminals};
 use turn_engine::{Hears, TalkStanding};
 use uuid::Uuid;
 
 use super::operations::{TalkSend, TalkStop, TaskAsk, TaskAskAnswer, TaskEndSettle, TaskEnds};
+use super::panel_run::OfTheApp;
 use super::reads::Reads;
 use super::talks::{OfTalk, Whose};
 use crate::act_crash_tests::Scene;
@@ -36,6 +38,7 @@ use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 
 pub(super) const SETTINGS: Settings = Settings {
+    program: &agent_programs::ClaudeCode,
     is_granted: |_| true,
     environment: crate::environment_before_hardening,
     base_line: |_| {
@@ -78,7 +81,7 @@ for my $out (@asked) {
 
 pub(crate) struct Desk {
     root: TestFolder,
-    host: Terminals,
+    pub(super) host: Terminals,
     pub(crate) reads: Reads,
 }
 
@@ -94,6 +97,10 @@ pub(crate) fn until(what: &str, mut is_so: impl FnMut() -> bool) {
         assert!(Instant::now() < limit, "{what}");
         thread::sleep(Duration::from_millis(10));
     }
+}
+
+fn kept_talk(root: &Path) -> PathBuf {
+    root.join(format!("home/.claude/projects/-task/{TASK}.jsonl"))
 }
 
 fn git(folder: &Path, args: &[&str]) {
@@ -158,6 +165,28 @@ impl Desk {
     }
 
     fn running(claude_code: &str, reports: &[Value]) -> Self {
+        let desk = Self::resting(claude_code, reports);
+        desk.goes_on();
+        desk
+    }
+
+    pub(crate) fn goes_on(&self) {
+        let size = Size { cols: 80, rows: 24 };
+        let task = Uuid::parse_str(TASK).unwrap();
+        self.reads.work.continue_task(task, size).unwrap();
+    }
+
+    /// Where Claude Code keeps the conversation of the task.
+    pub(crate) fn kept_talk(&self) -> PathBuf {
+        kept_talk(&self.root)
+    }
+
+    /// A task of an earlier run of Atlas, whose agent would have each of `reports` told.
+    pub(crate) fn resting_until_it_reports(reports: &[Value]) -> Self {
+        Self::resting(STAND_IN, reports)
+    }
+
+    fn resting(claude_code: &str, reports: &[Value]) -> Self {
         let root = TestFolder::canonical("task-asks");
         let home = root.join("home");
         let kept = home.join("started-work");
@@ -171,6 +200,8 @@ impl Desk {
         let lines = reports.iter().map(|report| {
             let mut report = report.clone();
             report["cwd"] = json!(root.join("task"));
+            report["session_id"] = json!(TASK);
+            report["transcript_path"] = json!(kept_talk(&root));
             format!("{report}\n")
         });
         fs::write(home.join("requests"), lines.collect::<String>()).unwrap();
@@ -192,11 +223,22 @@ impl Desk {
         let sign_ins = SignIns::for_account("tester", &home, shell);
         let work = StartedWork::new(SETTINGS, host.clone(), Accounts::default(), sign_ins);
         work.keep_in(&kept);
-        let reads = Reads::of(work, panel::nothing_of_the_app());
+        let app = OfTheApp {
+            conversation_of_task: Box::new({
+                let kept = kept_talk(&root);
+                move |_, _, session| {
+                    let is_its_own = kept.file_stem()? == session.to_string().as_str();
+                    (is_its_own && kept.exists()).then(|| kept.clone())
+                }
+            }),
+            keeps_conversation: Box::new({
+                let kept = kept_talk(&root);
+                move |file, folder| file == kept && folder.ends_with("task")
+            }),
+            ..panel::nothing_of_the_app()
+        };
+        let reads = Reads::of(work, app);
         reads.work.list().unwrap();
-        let size = Size { cols: 80, rows: 24 };
-        let id = Uuid::parse_str(TASK).unwrap();
-        reads.work.continue_task(id, size).unwrap();
         Self { root, host, reads }
     }
 

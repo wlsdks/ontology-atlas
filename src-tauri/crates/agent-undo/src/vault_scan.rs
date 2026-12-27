@@ -122,7 +122,7 @@ pub(crate) fn scan(
     root: &Path,
     previous: &VaultScan,
     store: &ContentStore,
-) -> Result<(VaultScan, ScanCost), UndoError> {
+) -> Result<Scanned, UndoError> {
     #[cfg(test)]
     {
         let mut parked = SCAN_PAUSE
@@ -158,6 +158,7 @@ pub(crate) fn scan(
         }
     }
     let mut cost = ScanCost::default();
+    let mut kept_changing = BTreeSet::new();
     let workers = std::thread::available_parallelism()
         .map_or(1, usize::from)
         .min(READ_THREADS);
@@ -185,7 +186,8 @@ pub(crate) fn scan(
             })
             .collect::<Result<Vec<_>, UndoError>>()
     })?;
-    for (versions, part) in read {
+    for (versions, part, unstable) in read {
+        kept_changing.extend(unstable);
         cost.read_files += part.read_files;
         cost.read_bytes += part.read_bytes;
         cost.stored_bytes += part.stored_bytes;
@@ -195,10 +197,21 @@ pub(crate) fn scan(
     }
     cost.files = files.len();
     cost.partial = partial;
-    Ok((VaultScan { files, unseen }, cost))
+    Ok(Scanned {
+        next: VaultScan { files, unseen },
+        cost,
+        kept_changing,
+    })
 }
 
-type ReadPart = (Vec<(String, FileVersion)>, ScanCost);
+pub(crate) struct Scanned {
+    pub(crate) next: VaultScan,
+    pub(crate) cost: ScanCost,
+    /// The files of [`ScanCost::unstable_files`].
+    pub(crate) kept_changing: BTreeSet<String>,
+}
+
+type ReadPart = (Vec<(String, FileVersion)>, ScanCost, Vec<String>);
 
 fn read_and_keep(
     root: &Path,
@@ -209,6 +222,7 @@ fn read_and_keep(
 ) -> Result<ReadPart, UndoError> {
     let mut versions = Vec::with_capacity(paths.len());
     let mut cost = ScanCost::default();
+    let mut kept_changing = Vec::new();
     for relative in paths {
         let read = match read_version(&root.join(relative), volume, relative) {
             Ok(read) => read,
@@ -218,6 +232,7 @@ fn read_and_keep(
                     cost.oversized_files += 1;
                 } else {
                     cost.unstable_files += 1;
+                    kept_changing.push(relative.clone());
                 }
                 if let Some(known) = previous.files.get(relative) {
                     versions.push((relative.clone(), known.clone()));
@@ -234,7 +249,7 @@ fn read_and_keep(
         cost.stored_bytes += store.put(&version.hash, &bytes)?;
         versions.push((relative.clone(), version));
     }
-    Ok((versions, cost))
+    Ok((versions, cost, kept_changing))
 }
 
 /// The current version and bytes of one tracked file, `None` when it is absent.

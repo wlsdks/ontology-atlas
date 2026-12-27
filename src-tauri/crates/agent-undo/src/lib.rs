@@ -9,18 +9,20 @@ mod conversation_record;
 mod cut_short_turn;
 mod durable_write;
 mod held_back;
+mod told_turn;
 mod undo_error;
 mod undo_store;
 mod vault_scan;
 mod vault_writer;
 
-pub use agent_window::{AgentWindow, BeforeIt, CallSpan, CallWrites, Leaves, Until};
+pub use agent_window::AgentWindow;
 pub use conversation_record::{ChangedByOthers, NotSeen};
 pub use cut_short_turn::CutShortTurn;
 pub use held_back::HeldBack;
+pub use told_turn::{BeforeIs, CallMay, LeftRunning, Replaced, ToldTurn, WhyCannotTell};
 pub use undo_error::UndoError;
 pub use undo_store::{
-    CannotTell, ChangedFile, ChangedGroup, ConversationChanges, EveryMark, FileChange,
+    CannotTell, ChangedFile, ChangedGroup, ConversationChanges, EndsTurns, EveryMark, FileChange,
     KEEP_COPY_BYTES, KEEP_RECORDS_FOR_DAYS, MarkedBy, MarkedStore, RefusedFile, RefusedGroup,
     ShownText, TurnBegun, UndoOutcome, UndoStore,
 };

@@ -25,6 +25,8 @@ import type { PassEntryStart } from "./round-pass-entry";
 export interface RecheckTurn {
   stopped: boolean;
   failed: boolean;
+  /** Why it failed, where it told. */
+  error: string | null;
   /** The agent's whole last message. */
   reply: string | null;
   /** Files the agent read as source text through `analyze_repo_structure` `sourceReads`. */
@@ -67,6 +69,8 @@ export interface RecheckPassResult {
   refused: string[];
   called: string[];
   note?: RoundPassEntry["note"];
+  /** What ended the turn, for a run that has nothing else to say. */
+  summary?: string;
   leftAsIs?: string[];
   recheck: RecheckRecord;
 }
@@ -209,6 +213,7 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
   const turn = await ports.agentTurn(brief);
   const toolFacts = { agentTurns: 1 as const, refused: turn.refused, called: turn.called };
   if (turn.stopped) return finish("failed", { ...toolFacts, checked, note: "stopped" });
+  if (turn.failed && turn.error !== null) return finish("failed", { ...toolFacts, checked, summary: turn.error });
 
   const takenConcepts: TakenConcept[] = sent.map((item) => ({
     slug: item.candidate.slug,
@@ -359,7 +364,7 @@ export function buildRecheckPassEntry(input: {
     refused: result.refused,
     called: result.called,
     agentTurns: result.agentTurns,
-    summary: "",
+    summary: result.summary ?? "",
     recheck: result.recheck,
   };
   if (result.note) entry.note = result.note;

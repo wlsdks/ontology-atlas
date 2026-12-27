@@ -6,8 +6,9 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use agent_talk::{Answers, Can};
-use serde_json::json;
+use agent_programs::ClaudeCode;
+use agent_talk::{Answers, Can, Ended};
+use serde_json::{Value, json};
 use turn_engine::{LineBody, Talk, TalkView};
 
 use super::*;
@@ -90,6 +91,7 @@ impl Planted {
     fn read(&self) -> TalkView {
         let session = SessionName::read(SESSION).unwrap();
         let of = EarlierTalk {
+            program: &ClaudeCode,
             file: &self.file(),
             session: &session,
             folder: Path::new("/work"),
@@ -231,6 +233,7 @@ fn only_the_file_of_the_conversation_itself_is_opened() {
     let session = SessionName::read(SESSION).unwrap();
     let is_there = |file: &Path| {
         EarlierTalk {
+            program: &ClaudeCode,
             file,
             session: &session,
             folder: Path::new("/work"),
@@ -267,4 +270,55 @@ fn a_word_of_another_conversation_in_the_file_is_left_out() {
     let other = last.replace(SESSION, "another");
     std::fs::write(planted.file(), format!("{before}\n{other}")).unwrap();
     assert_eq!(shown(&planted.read()), ["person: one", "agent: first"]);
+}
+
+#[test]
+fn the_version_that_wrote_last_is_told() {
+    let mut planted = Planted::new();
+    planted.asks("p1", "one");
+    let of_an_older = planted.lines[0].replace("2.1.358", "2.1.282");
+    planted.lines.insert(0, of_an_older);
+    let without_one = json!({ "type": "summary", "summary": "one" }).to_string();
+    let cut_off = r#"{"type":"user","version":"2.1."#.to_owned();
+    planted.lines.extend([without_one, cut_off]);
+    planted.write();
+    let session = SessionName::read(SESSION).unwrap();
+    let file = planted.file();
+    let of = EarlierTalk {
+        program: &ClaudeCode,
+        file: &file,
+        session: &session,
+        folder: Path::new("/work"),
+        atlas_server: "",
+    };
+    assert_eq!(of.ran_last().as_deref(), Some("2.1.358"));
+    std::fs::write(&file, "{}").unwrap();
+    assert_eq!(of.ran_last(), None);
+}
+
+#[test]
+fn what_claude_code_answers_by_itself_as_a_stopped_conversation_goes_on_is_left_out() {
+    let mut planted = Planted::new();
+    let by_itself = |text: &str| {
+        json!({ "model": "<synthetic>", "stop_reason": "stop_sequence",
+            "content": [{ "type": "text", "text": text }] })
+    };
+    planted.asks("p1", "one");
+    planted.add("s1", "assistant", by_itself("No response requested."));
+    planted
+        .asks("p2", "two")
+        .says("a2", "No response requested.");
+    planted.asks("p3", "three");
+    planted.add("s3", "assistant", by_itself("API Error: 529 Overloaded"));
+    planted.write();
+    assert_eq!(
+        shown(&planted.read()),
+        [
+            "person: one",
+            "person: two",
+            "agent: No response requested.",
+            "person: three",
+            "agent: API Error: 529 Overloaded",
+        ]
+    );
 }

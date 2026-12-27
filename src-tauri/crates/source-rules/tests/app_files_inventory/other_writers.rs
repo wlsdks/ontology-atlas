@@ -97,7 +97,7 @@ pub const PASSES_ON: [&str; 89] = [
 
 /// Each writes, and what it writes is no file of the app's own: the person's Markdown, a file they
 /// chose the place of, or none.
-pub const NO_APP_FILE: [(&str, &str); 52] = [
+pub const NO_APP_FILE: [(&str, &str); 53] = [
     (
         "machine_calls::macos::inherited::replace_if_socket",
         "/dev/null, which it points a socket Atlas was handed at; it writes no file",
@@ -129,6 +129,10 @@ pub const NO_APP_FILE: [(&str, &str); 52] = [
     (
         "mcp_server::write_checkpoint::Permit::apply",
         "notes, from an agent",
+    ),
+    (
+        "mcp_server::write_receipts::append",
+        "the file named by whoever starts the server; the app's own has the line of `ReceiptsFile`",
     ),
     (
         "agent_setup::isolation::current_login::ClaudeFolder::signed_in_everywhere",

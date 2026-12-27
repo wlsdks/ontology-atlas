@@ -219,6 +219,28 @@ fn a_wait_in_a_folder_that_counts_from_now_on_has_no_time() {
 }
 
 #[test]
+fn a_session_that_began_in_a_folder_made_since_the_last_look_has_its_time() {
+    let began_at = |milliseconds: u64| ToldSession {
+        started_at_ms: moment(milliseconds).epoch_ms(),
+        ..session(2, "/code/shop-worktrees/fix", Doing::Replied)
+    };
+    for (began, since_at) in [(5_000, None), (15_000, Some(moment(20_000)))] {
+        let mut desk = Desk::new();
+        desk.look(10_000, told([session(1, "/code/shop", Doing::Works)]));
+        let look = Look {
+            homes: Ok(told([began_at(began)])),
+            projects: Projects::of(&["/code/shop".into()], |_| {
+                vec!["/code/shop".into(), "/code/shop-worktrees/fix".into()]
+            }),
+        };
+        let now = desk.at(20_000);
+        desk.post.looked(&look, moment(20_000), now, now);
+        let row = &desk.post.answer().projects[0].rows[0];
+        assert_eq!(row.since_at, since_at, "began at {began}");
+    }
+}
+
+#[test]
 fn with_no_session_a_look_is_taken_now_and_then() {
     let mut desk = Desk::new();
     desk.look(0, told([]));

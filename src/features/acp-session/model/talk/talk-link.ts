@@ -2,6 +2,7 @@ import type { TalkChange, TalkView } from '@/shared/contract/task-asks';
 import { taken, withEarlier } from '@/shared/lib/agent-chat/talk/talk-view';
 
 import { TALK_LOST } from '../trouble/acp-trouble';
+import { openTalks } from './past-talks';
 import type { TurnBecame } from './standing-of-talk';
 import type { TalkOpened, TalkOpening, TalkWire } from './talk-contract';
 
@@ -63,6 +64,7 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
   const forget = () => {
     close?.();
     close = null;
+    if (terminal !== null) openTalks.leave(terminal);
     terminal = null;
     view = null;
     untold = [];
@@ -77,6 +79,7 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
 
   const listen = (own: string) => {
     terminal = own;
+    openTalks.hold(own);
     const hears = () => terminal === own;
     close = wire.read(own, {
       onSnapshot: (talk) => {
@@ -165,7 +168,15 @@ export function createTalkLink(wire: TalkWire, { onHeard }: Heard) {
     async end(): Promise<void> {
       const own = isOnlyRead ? null : terminal;
       forget();
-      if (own !== null) await wire.end(own);
+      if (own === null) return;
+      // Still held once it ended: a list that was read before then calls it running.
+      openTalks.hold(own);
+      try {
+        await wire.end(own);
+      } catch (failure) {
+        openTalks.leave(own);
+        throw failure;
+      }
     },
   };
 }

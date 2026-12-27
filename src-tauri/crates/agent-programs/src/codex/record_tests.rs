@@ -1,0 +1,240 @@
+use agent_talk::Step;
+use agent_talk::program::TalkProgram as _;
+use serde_json::{Value, json};
+
+use super::*;
+use crate::Codex;
+
+const SESSION: &str = "0199a2f3-0000-7000-8000-000000000001";
+
+/// The lines of one file, each a second after the one before it.
+struct Kept(Vec<Value>);
+
+impl Kept {
+    fn new() -> Self {
+        Self::beginning(&json!({ "id": SESSION, "session_id": SESSION, "cwd": "/work" }))
+    }
+
+    fn beginning(meta: &Value) -> Self {
+        Self(vec![json!({ "type": "session_meta", "payload": meta })])
+    }
+
+    fn event(mut self, event: &Value) -> Self {
+        self.0
+            .push(json!({ "type": "event_msg", "payload": event }));
+        self
+    }
+
+    fn item(self, turn: &str, item: &Value) -> Self {
+        self.event(&json!({
+            "type": "item_completed", "thread_id": SESSION, "turn_id": turn, "item": item,
+        }))
+    }
+
+    fn person(self, turn: &str, text: &str) -> Self {
+        let content = json!([{ "type": "text", "text": text, "text_elements": [] }]);
+        self.event(&json!({ "type": "task_started", "turn_id": turn }))
+            .item(
+                turn,
+                &json!({ "type": "UserMessage", "id": "u", "content": content }),
+            )
+    }
+
+    fn agent(self, turn: &str, id: &str, text: &str) -> Self {
+        let content = json!([{ "type": "Text", "text": text }]);
+        self.item(
+            turn,
+            &json!({ "type": "AgentMessage", "id": id, "content": content }),
+        )
+    }
+
+    fn over(self, turn: &str) -> Self {
+        self.event(&json!({ "type": "task_complete", "turn_id": turn, "last_agent_message": null }))
+    }
+
+    fn bytes(&self) -> Vec<u8> {
+        let lines = self.0.iter().enumerate().map(|(second, line)| {
+            let mut line = line.clone();
+            line["timestamp"] = json!(format!("2026-12-26T01:00:{:02}.123Z", second + 10));
+            format!("{line}\n")
+        });
+        lines.collect::<String>().into_bytes()
+    }
+
+    fn told(&self) -> (Vec<String>, Earlier) {
+        told(&self.bytes(), false)
+    }
+}
+
+fn told(bytes: &[u8], begins_later: bool) -> (Vec<String>, Earlier) {
+    let session = SessionName::read(SESSION).unwrap();
+    let mut heard = Codex.said_before(&Record {
+        bytes,
+        begins_later,
+        session: &session,
+        atlas_server: "atlas-vault-k3",
+        places: &|file| file.trim_start_matches("/work/").to_owned(),
+    });
+    let Said::Open(earlier) = heard.remove(0).said else {
+        panic!("it opens first");
+    };
+    let mut last = SaidAt::epoch_micros(0);
+    let lines = heard.into_iter().filter_map(|one| {
+        assert!(one.at >= last, "in the order it was said");
+        last = one.at;
+        Some(match one.said {
+            Said::Person { text, .. } => format!("person: {}", text.unwrap()),
+            Said::Words { text, .. } => format!("agent: {text}"),
+            Said::Step {
+                what,
+                state,
+                detail,
+                ..
+            } => match what {
+                Some(Step {
+                    tool,
+                    files,
+                    command,
+                    is_atlas,
+                    ..
+                }) => {
+                    let about = command.unwrap_or_else(|| files.join(","));
+                    format!("{tool} {about} {state:?} {is_atlas}")
+                }
+                None => format!("{state:?}: {}", detail.returned.unwrap_or_default()),
+            },
+            Said::Rests { how, .. } => format!("{how:?}"),
+            _ => return None,
+        })
+    });
+    (lines.collect(), earlier)
+}
+
+#[test]
+fn a_conversation_reads_as_it_was_said_with_what_each_call_did() {
+    let kept = Kept::new()
+        .person("t1", "Look")
+        .agent("t1", "m1", "I look.")
+        .item("t1", &json!({
+            "type": "CommandExecution", "id": "c1", "command": ["/bin/zsh", "-lc", "ls | wc"],
+            "cwd": "/work", "parsed_cmd": [], "source": "agent", "status": "failed",
+            "aggregated_output": "no such", "exit_code": 1,
+        }))
+        .item("t1", &json!({
+            "type": "FileChange", "id": "c2", "status": "completed", "stdout": "done", "stderr": "",
+            "changes": {
+                "/work/a.txt": { "type": "update", "unified_diff": "@@ -1 +1 @@\n-a\n+b\n", "move_path": null },
+                "/work/b.txt": { "type": "add", "content": "one\ntwo\n" },
+            },
+        }))
+        .item("t1", &json!({
+            "type": "McpToolCall", "id": "c3", "server": "atlas-vault-k3", "tool": "get_concepts",
+            "arguments": { "slug": "a" }, "status": "completed",
+            "result": { "content": [{ "type": "text", "text": "A" }] },
+        }))
+        .agent("t1", "m2", "Three.")
+        .over("t1")
+        .person("t2", "Again")
+        .event(&json!({ "type": "turn_aborted", "turn_id": "t2", "reason": "interrupted" }))
+        .event(&json!({ "type": "a_kind_of_tomorrow", "x": 1 }));
+    let (lines, earlier) = kept.told();
+    assert_eq!(
+        lines,
+        [
+            "person: Look",
+            "agent: I look.",
+            "Bash ls | wc Runs false",
+            "Failed: no such",
+            "apply_patch a.txt,b.txt Runs false",
+            "Done: done",
+            "mcp__atlas_vault_k3__get_concepts  Runs true",
+            "Done: A",
+            "agent: Three.",
+            "Whole",
+            "person: Again",
+            "Stopped",
+        ]
+    );
+    assert_eq!(earlier, Earlier::Nothing);
+    let (words, _) = Codex
+        .began(&kept.bytes(), &SessionName::read(SESSION).unwrap())
+        .unwrap();
+    assert_eq!(words, "Look");
+}
+
+#[test]
+fn the_form_of_before_tells_the_words_of_both() {
+    let kept = Kept::new()
+        .event(&json!({ "type": "turn_started", "turn_id": "t1" }))
+        .event(&json!({ "type": "user_message", "message": "Look" }))
+        .event(&json!({ "type": "agent_message", "message": "Three." }))
+        .event(&json!({ "type": "turn_complete", "turn_id": "t1" }));
+    assert_eq!(kept.told().0, ["person: Look", "agent: Three.", "Whole"]);
+}
+
+#[test]
+fn what_the_person_went_back_behind_is_gone() {
+    let kept = Kept::new()
+        .person("t1", "One")
+        .over("t1")
+        .person("t2", "Two")
+        .agent("t2", "m1", "Wrong.")
+        .over("t2")
+        .event(&json!({ "type": "thread_rolled_back", "num_turns": 1 }))
+        .person("t3", "Three")
+        .over("t3");
+    let (lines, earlier) = kept.told();
+    assert_eq!(lines, ["person: One", "Whole", "person: Three", "Whole"]);
+    assert_eq!(earlier, Earlier::Nothing);
+}
+
+#[test]
+fn a_file_that_is_not_the_whole_of_it_or_of_another_says_so() {
+    let whole = Kept::new().person("t1", "Look").over("t1").bytes();
+    let cut = &whole[20..];
+    assert_eq!(
+        told(cut, true),
+        (
+            vec!["person: Look".to_owned(), "Whole".to_owned()],
+            Earlier::NotHeard
+        )
+    );
+    let forked = json!({ "id": SESSION, "session_id": SESSION, "forked_from_id": "x" });
+    let (lines, earlier) = Kept::beginning(&forked).person("t1", "Look").told();
+    assert!(lines.len() == 2 && earlier == Earlier::NotHeard);
+    let of_another = json!({ "id": "another", "session_id": "another" });
+    let of_another = Kept::beginning(&of_another).person("t1", "Look");
+    assert_eq!(of_another.told(), (Vec::new(), Earlier::NotHeard));
+    let session = SessionName::read(SESSION).unwrap();
+    assert!(Codex.began(&of_another.bytes(), &session).is_none());
+    assert_eq!(told(b"", false), (Vec::new(), Earlier::NotHeard));
+}
+
+#[test]
+fn only_a_file_where_codex_keeps_that_conversation_is_its_record() {
+    let session = SessionName::read(SESSION).unwrap();
+    let of = |file: &str| {
+        Codex
+            .folder_of_records(Path::new(file), &session)
+            .map(Path::to_owned)
+    };
+    let day = "/me/.codex/sessions/2026/12/27";
+    for name in [
+        format!("rollout-2026-12-27T10-00-00-{SESSION}.jsonl"),
+        format!("rollout-2026-12-27T10-00-00-{SESSION}_0199b.jsonl"),
+    ] {
+        assert_eq!(
+            of(&format!("{day}/{name}")).as_deref(),
+            Some(Path::new("/me/.codex"))
+        );
+        assert!(of(&format!("/me/.codex/other/2026/12/27/{name}")).is_none());
+    }
+    for name in [
+        "rollout-2026-12-27T10-00-00-another.jsonl",
+        "auth.json",
+        &format!("{SESSION}.jsonl"),
+        &format!("rollout-x{SESSION}.jsonl"),
+    ] {
+        assert!(of(&format!("{day}/{name}")).is_none(), "{name}");
+    }
+}

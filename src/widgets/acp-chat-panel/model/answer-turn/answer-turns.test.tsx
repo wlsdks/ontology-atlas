@@ -13,6 +13,7 @@ const native = vi.hoisted(() => {
     refuse: new Set<string>(),
     /** Groups whose undo the store cannot carry out. */
     broken: new Set<string>(),
+    unlisted: new Set<string>(),
     undoCalls: [] as Array<string | null>,
     /** The store scans the folder before it closes a turn's record; a case can hold that scan. */
     scanned: Promise.resolve(),
@@ -39,6 +40,7 @@ const native = vi.hoisted(() => {
       const groupId = args.groupId ?? null;
       store.undoCalls.push(groupId);
       if (groupId !== null && store.broken.has(groupId)) throw new Error('undo-write-failed');
+      if (groupId !== null && store.unlisted.has(groupId)) throw new Error('unknown-group');
       const underWords = groups.find((group) => group.id === groupId)?.files.find((file) => file.change === 'created' && args.unsaved?.includes(file.path.replace(/\.md$/u, '')));
       if (underWords) return { restored: [], refused: [{ id: groupId, files: [{ path: underWords.path, reason: 'edited' }] }], changes: changes(id) };
       const refused = groupId !== null && store.refuse.has(groupId);
@@ -141,6 +143,7 @@ beforeEach(() => {
   native.store.unrecorded.clear();
   native.store.refuse.clear();
   native.store.broken.clear();
+  native.store.unlisted.clear();
   native.store.undoCalls.length = 0;
   native.store.scanned = Promise.resolve();
   workRuns.enterFolderRoot(ROOT);
@@ -432,6 +435,7 @@ describe('undo', () => {
   it.each([
     ['held back', () => native.store.refuse.add('one'), { refused: 'laterWrite', file: 'a.md', some: true }],
     ['failed', () => native.store.broken.add('one'), { failed: expect.any(String), some: true }],
+    ['no longer in the list', () => native.store.unlisted.add('one'), { failed: 'unknown-group', some: true }],
   ])('says the rest was put back when an earlier write is %s, and goes on with what is left', async (_how, stop, undo) => {
     await written('Who approves?', 'one', 'two');
     stop();
@@ -441,6 +445,7 @@ describe('undo', () => {
     expect(turnNow()).toMatchObject({ phase: 'settled', undo });
     native.store.refuse.clear();
     native.store.broken.clear();
+    native.store.unlisted.clear();
     await turns.undo(KEY);
     expect(turnNow()!.phase).toBe('undone');
     expect(native.store.undoCalls).toEqual(['two', 'one', 'one', 'one']);

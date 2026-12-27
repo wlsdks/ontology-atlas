@@ -129,7 +129,6 @@ dependencies = [
  "machine-calls",
  "machine-facts",
  "model-calls",
- "name-match",
  "project-source",
  "serde",
  "serde_json",
@@ -138,7 +137,6 @@ dependencies = [
  "test-folder",
  "test-git-settings",
  "tokio",
- "ts-rs",
  "turn-door",
  "turn-judge",
  "uuid",
@@ -150,8 +148,15 @@ dependencies = [
 name = "agent-programs"
 version = "0.1.0"
 dependencies = [
+ "agent-talk",
+ "atlas-contract",
+ "icu_normalizer",
  "name-match",
+ "secret-text",
+ "serde",
  "serde_json",
+ "tempfile",
+ "toml",
  "turn-judge",
  "wiki-pages",
 ]
@@ -181,7 +186,6 @@ dependencies = [
  "sha2",
  "tauri",
  "tempfile",
- "terminal-host",
  "test-folder",
  "test-git-settings",
  "tokio",
@@ -197,6 +201,8 @@ name = "agent-talk"
 version = "0.1.0"
 dependencies = [
  "atlas-contract",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -248,7 +254,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee2b2e91eb5db869ce567ad25f44ac14e1e3d1017d9866214b4314c108909860"
 dependencies = [
  "cfg-if",
- "getrandom 0.3.4",
  "getrandom 0.4.4",
  "once_cell",
  "serde",
@@ -1616,7 +1621,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -6629,6 +6634,7 @@ version = "0.1.0"
 dependencies = [
  "act-door",
  "agent-accounts",
+ "agent-programs",
  "agent-talk",
  "atlas-contract",
  "confined-files",
@@ -7306,7 +7312,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -7334,10 +7340,9 @@ dependencies = [
 name = "terminal-host"
 version = "0.1.0"
 dependencies = [
+ "agent-programs",
  "agent-talk",
- "atlas-contract",
  "confined-files",
- "icu_normalizer",
  "libc",
  "machine-calls",
  "proptest",
@@ -8156,6 +8161,7 @@ dependencies = [
  "tauri",
  "tempfile",
  "test-folder",
+ "ts-rs",
  "vault-index",
 ]
 
@@ -9205,6 +9211,7 @@ version = "0.1.0"
 dependencies = [
  "act-door",
  "actor-kit",
+ "agent-file-scan",
  "atlas-contract",
  "command-pool",
  "confined-files",
@@ -9215,6 +9222,7 @@ dependencies = [
  "log",
  "machine-calls",
  "model-calls",
+ "name-match",
  "rayon",
  "regex",
  "repository-survey",
@@ -9229,6 +9237,7 @@ dependencies = [
  "test-git-settings",
  "time",
  "tokio",
+ "turn-judge",
  "uuid",
  "vault-document",
  "vault-index",

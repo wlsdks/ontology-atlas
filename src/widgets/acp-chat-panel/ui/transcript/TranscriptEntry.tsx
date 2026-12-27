@@ -32,6 +32,7 @@ import { ChatUserBubble } from '@/shared/ui/agent-dock/chat-message';
 import { CHAT_TOOL_TARGET_CLASS, ChatToolRow } from '@/shared/ui/agent-dock/chat-tool-row';
 import { CHAT_MARKDOWN, WORK_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 import { TRANSCRIPT_NOTICE_CLASS } from './notice-class';
+import { useProgramOfPanel } from '../chat-panel/talk/program-context';
 
 const MODE_NOTICE_KEY: Readonly<Record<string, string>> = {
   'mode-moved-asking': 'notice.modeMovedAsking',
@@ -99,6 +100,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
   fold?: AnswerFold | null;
 }) {
   const t = useTranslations('acpChat');
+  const { name: programName } = useProgramOfPanel();
   // A fix's refused shell command says what the lens says of that fix, in the same words.
   const tWorkarounds = useTranslations('topology.workarounds');
 
@@ -363,7 +365,9 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               : event.text === 'turn-cut-off'
                 ? t('notice.turnCutOff')
               : event.text === 'talk-not-kept'
-                ? t('talk.notice.notKept')
+                ? t('talk.notice.notKept', { program: programName })
+              : event.text === 'talk-began-again'
+                ? t('talk.notice.beganAgain', { program: programName })
               : event.text === 'turn-ended-on-refusal'
                 ? t('endedOnRefusal')
               : event.text === 'undo-not-ready'
@@ -373,7 +377,7 @@ export const TranscriptEntry = memo(function TranscriptEntry({
               : event.text === 'question-left'
                 ? t('talk.notice.left', { target })
               : event.text === 'talk-nothing-told'
-                ? t('talk.notice.nothingTold')
+                ? t('talk.notice.nothingTold', { program: programName })
               : event.text === 'answer-may-not-have-arrived' || event.text === 'not-seen-by-the-guard'
                 ? <GuardNotice what={target} code={event.text} />
               : event.text === 'step-failed'
@@ -382,6 +386,8 @@ export const TranscriptEntry = memo(function TranscriptEntry({
                 ? t('talk.notice.gap')
               : event.text === 'talk-chose'
                 ? t('talk.notice.chose', { picked: event.detail ?? '' })
+              : event.text === 'talk-unseen-ended'
+                ? t('talk.notice.unseenEnded', { target })
               : event.text === 'talk-unheard-past'
                 ? t('talk.notice.unheardPast')
               : event.text === 'replay-cut-short'

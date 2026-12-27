@@ -246,6 +246,7 @@
   "talk-send-agent-asks": "보내지 않았어요. Claude Code의 질문에 먼저 답해 주세요.",
   "talk-send-agent-gone": "보내지 않았어요. Claude Code가 끝났거나 멈춰 있어요. 끝났으면 이어서를 누르고, 멈췄으면 터미널에 exit를 입력한 다음 다시 보내 주세요.",
   "talk-send-busy": "보내지 않았어요. 앞서 누른 보내기나 중지가 아직 끝나지 않았어요. 잠시 뒤에 다시 보내 주세요.",
+  "talk-send-other-limit-in-turn": "보내지 않았어요. 이 메시지는 Codex가 지금 답을 끝낸 뒤에만 받을 수 있어요. 그때 다시 보내 주세요.",
   "talk-send-empty": "보낼 내용이 없어요. 메시지를 먼저 써 주세요.",
   "talk-send-half-typed": "보내지 않았어요. 터미널에 쓰다 만 글이 있어요. 먼저 보내거나 지워 주세요.",
   "talk-send-just-typed": "방금 터미널에 입력해서 보내지 않았어요. 잠시 뒤에 다시 보내 주세요.",
@@ -269,6 +270,8 @@
   "talk-open-no-such-model": "시작하지 못했어요. Claude Code에 이 이름의 모델이 없어요. 다른 모델을 골라 주세요.",
   "talk-open-connector-name-taken": "시작하지 못했어요. 연결한 도구 두 개의 이름이 같아요. 에이전트 화면에서 하나의 이름을 바꿔 주세요.",
   "talk-open-connector-secret-missing": "시작하지 못했어요. 연결한 도구의 키가 없어요. 에이전트 화면에서 다시 입력해 주세요.",
+  "talk-open-needs-claude-code": "시작하지 못했어요. Codex로는 이 화면이 허용하는 일만 하도록 막을 수 없어요. 입력창 아래에서 Claude Code를 골라 주세요.",
+  "talk-open-connector-needs-claude-code": "시작하지 못했어요. 키가 들어 있을 수 있는 연결한 도구는 Codex에 넘길 수 없어요. 에이전트 화면에서 그 도구를 끄거나, 입력창 아래에서 Claude Code를 골라 주세요.",
   "talk-open-no-atlas-server": "시작하지 못했어요. 이 Atlas에 지도를 읽는 부분이 없어요. Atlas를 다시 설치해 주세요.",
   "talk-open-fix-gone": "시작하지 못했어요. 이 고치기는 이미 버려졌어요. 지도에서 다시 시작해 주세요.",
   "talk-open-no-room": "시작하지 못했어요. 열린 터미널이 너무 많아요. 작업 화면에서 하나를 끝낸 뒤 다시 보내 주세요.",
@@ -287,5 +290,7 @@
   "hand-app-shut": "Atlas는 이 앱을 에이전트가 쓰게 하지 않아서 추가하지 않았어요.",
   "hand-app-unsigned": "이 앱에는 올바른 서명이 없어서 다른 앱과 구별할 수 없어요. 그래서 추가하지 않았어요.",
   "hand-several-copies": "이 Mac에 이 앱이 두 개 이상 있어서 추가하지 않았어요. 하나만 남기고 지운 뒤 다시 시도해 주세요.",
-  "hand-picks-not-kept": "Mac의 키체인에 앱 목록을 저장하지 못해서 아무것도 바꾸지 않았어요. 로그인 키체인의 잠금을 푼 뒤 다시 시도해 주세요."
+  "hand-picks-not-kept": "Mac의 키체인에 앱 목록을 저장하지 못해서 아무것도 바꾸지 않았어요. 로그인 키체인의 잠금을 푼 뒤 다시 시도해 주세요.",
+  "round-over-time": "20분이 지나도 끝나지 않아 멈췄어요. 이미 바뀐 페이지는 바뀐 그대로 남아 있어요. 다시 실행해 주세요.",
+  "round-asks-in-the-terminal": "에이전트가 자기 터미널에서만 보이는 질문을 해서 아무도 답할 수 없었고, 실행이 끝났어요. 다시 실행해 주세요."
 }

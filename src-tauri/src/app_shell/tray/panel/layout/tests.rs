@@ -235,6 +235,59 @@ fn a_line_unfolds_into_its_sessions_and_half_of_the_ninth_says_that_there_are_mo
 }
 
 #[test]
+fn who_stands_still_is_listed_with_since_when() {
+    let idle = |agent: &str, since_at| Session {
+        since_at,
+        ..session(agent, "shop", Some(agent), State::Idle)
+    };
+    let ages = |idle: Vec<Session>| {
+        let shown = Shown { idle, ..nothing() };
+        let layout = laid_out(&shown, &[Group::Idle], 900.0);
+        let of_line = layout.rows.parts.into_iter().map(|part| part.spoken);
+        let below = layout.unfolded.into_iter().flat_map(|(_, area)| area.parts);
+        of_line
+            .chain(below.map(|part| part.spoken))
+            .collect::<Vec<_>>()
+    };
+    let several = vec![
+        idle("a", Moment::at_epoch_ms(NOW_MIN * 60_000 - 20_000)),
+        idle("b", ago(5)),
+        idle("c", ago(200)),
+        idle("d", None),
+    ];
+    assert_eq!(
+        ages(several),
+        [
+            "4 idle, shop",
+            "a, just now",
+            "b, 5 min",
+            "c, 3 h",
+            "d, earlier"
+        ]
+    );
+    let alone = vec![idle("a", ago(5))];
+    assert_eq!(ages(alone), ["1 idle, shop, a, 5 min"]);
+}
+
+#[test]
+fn twelve_idle_leave_the_one_that_waits_its_place() {
+    let named = |at: i32| format!("slice-{at}");
+    let idle = (0..12).map(|at| session(&at.to_string(), "shop", Some(&named(at)), State::Idle));
+    let shown = Shown {
+        waits: vec![waits("w")],
+        works: vec![session("20", "atlas", None, State::Works)],
+        idle: idle.collect(),
+        ..nothing()
+    };
+    let layout = laid_out(&shown, &[Group::Idle], 800.0);
+    assert_eq!(tops(&layout), [(8.0, 56.0), (72.0, 28.0), (100.0, 28.0)]);
+    assert!((layout.rows.content - layout.rows.frame.size.height).abs() < 1e-9);
+    let area = &layout.unfolded[0].1;
+    let in_sight = |part: &&Part| part.frame.origin.y + UNFOLDED <= area.frame.size.height;
+    assert_eq!(area.parts.iter().filter(in_sight).count(), 8);
+}
+
+#[test]
 fn a_panel_too_high_for_the_screen_scrolls_its_rows_and_keeps_its_foot() {
     let shown = Shown {
         waits: (0..20).map(|at| waits(&at.to_string())).collect(),

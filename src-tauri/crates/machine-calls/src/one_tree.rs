@@ -64,6 +64,10 @@ impl Processes for OneTree {
         KernelProcesses.leads_session(pid)
     }
 
+    fn is_copy_of_its_parent(&self, pid: u32) -> bool {
+        KernelProcesses.is_copy_of_its_parent(pid)
+    }
+
     fn is_there(&self, process: ProcessKey) -> bool {
         KernelProcesses.is_there(process)
     }

@@ -19,9 +19,12 @@ use ::confined_files::verbatim;
 use ::mac_hand;
 use agent_harness::{agent_files, harness_improve, harness_scopes};
 use agent_hosting::acp;
-use agent_programs::{claude_calls, claude_run};
+use agent_programs::{
+    CallsOfClaudeCode, CallsOfCodex, FilesOfACall, Over, ReadsCalls, TextOf, address_may_be_seen,
+    claude_calls, claude_run, command_may_be_seen,
+};
 use atlas_contract::coded_error;
-use connected_code::code_reader;
+use connected_code::{code_reader, harness_source::connected_code_folder};
 use document_recheck::KeptDates;
 #[cfg(all(test, unix))]
 use git_calls::test_git;
@@ -49,7 +52,7 @@ use std::io::Write;
 use std::sync::Arc;
 use vault_agent::{agent_setup, jev, llm, vault_agent_tools};
 use vault_archives::{
-    analysis_append as analysis_archive, meaning_transition_archive, turn_keeper,
+    analysis_append as analysis_archive, meaning_transition_archive, task_baseline, turn_keeper,
     undo_commands as agent_undo,
 };
 use vault_screens::{open_vault, organization, source_search, source_text};
@@ -126,6 +129,9 @@ use app_shell::window::{
     show_main_window,
 };
 use compositions::opens_with_mac::reads::LoginOpening;
+use compositions::task_asks::removal::AgentsOnHold;
+use install::clearing::{BusyChat, Chats, HeldChats};
+use install::setup::remove::InstalledByAtlas;
 use runtime::AcpInstallProgressState;
 use vault::{VaultWatcherState, WatchListeners};
 
@@ -163,6 +169,24 @@ const FILE_BROWSER: vault::launch::FileBrowser = vault::launch::FileBrowser {
     open_as_text: app_shell::open_in_editor::open_as_text,
 };
 
+fn own_mode(
+    folder: &std::path::Path,
+    account: &std::path::Path,
+    ran: Option<&str>,
+) -> agent_talk::program::Mode {
+    use agent_talk::program::Mode;
+    use harness_scopes::StartMode;
+
+    match harness_scopes::own_start_mode(folder, account, ran) {
+        StartMode::Asks => Mode::Asks,
+        StartMode::AcceptsEdits => Mode::AcceptsEdits,
+        StartMode::Plans => Mode::Plans,
+        StartMode::Auto => Mode::Auto,
+        StartMode::DeniesWhatWouldAsk => Mode::DeniesWhatWouldAsk,
+        StartMode::BypassesPermissions => Mode::BypassesPermissions,
+    }
+}
+
 /// What a conversation of a panel asks of the rest of the app.
 fn what_panels_ask_of<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -170,7 +194,11 @@ fn what_panels_ask_of<R: tauri::Runtime>(
     compositions::task_asks::panel_run::OfTheApp {
         fix: Box::new({
             let app = app.clone();
-            move |fix, folder| acp::session::fix_scope::place_of_fix(&app, fix, folder)
+            move |fix, folder| {
+                workarounds::fix_folders::place_of_fix(&app, fix, folder, |checkout| {
+                    vault::is_source_granted(checkout) || vault::is_vault_granted(checkout)
+                })
+            }
         }),
         atlas_server: Box::new({
             let app = app.clone();
@@ -194,6 +222,12 @@ fn what_panels_ask_of<R: tauri::Runtime>(
                 })
             }
         }),
+        conversation_of_task: Box::new(|home, folder, session| {
+            use session_reading::agent_sessions::{config_homes, conversation_file};
+
+            let homes = home.map_or_else(config_homes, |home| vec![home.to_path_buf()]);
+            conversation_file(&homes, folder, session)
+        }),
         keeps_conversation: Box::new({
             let app = app.clone();
             move |file, folder| {
@@ -210,6 +244,20 @@ fn what_panels_ask_of<R: tauri::Runtime>(
             move |session| {
                 let running = work_status::running::Running::of(&app);
                 session_reading::agent_sessions::runs_now(&running, session.as_str())
+            }
+        }),
+        own_mode: Box::new(own_mode),
+        runs_under: Box::new({
+            let app = app.clone();
+            move |shell| {
+                use compositions::task_asks::operations::{LOOKS_FOR, LeftRunning};
+                use work_status::running::{Running, RunsStill};
+
+                match Running::of(&app).commands_under(shell, LOOKS_FOR) {
+                    RunsStill::Commands(names) => LeftRunning::Commands { names },
+                    RunsStill::Nothing => LeftRunning::Nothing {},
+                    RunsStill::NotKnown => LeftRunning::NotKnown {},
+                }
             }
         }),
     }
@@ -452,6 +500,12 @@ fn operations_before<R: tauri::Runtime>(
     transports::page::handler(register_operations, command_list)
 }
 
+fn end_unseen_runs(app: &tauri::AppHandle) {
+    if let Some(talks) = app.try_state::<compositions::task_asks::reads::Reads>() {
+        talks.page_is_gone();
+    }
+}
+
 const MAIN_WINDOW_LABEL: &str = "main";
 /// Small on purpose: enough evidence for a bug report, not a history of the machine.
 const APP_LOG_MAX_FILE_BYTES: u128 = 5 * 1024 * 1024;
@@ -503,6 +557,55 @@ fn refuse_a_store_in_memory() {
         !is_in_memory,
         "this build is for tests and keeps no keys: start the app with `pnpm desktop:dev`"
     );
+}
+
+/// Those that Atlas's adapters run, and the agents in its terminals.
+struct ChatsWhereverTheyRun<'a>(&'a tauri::AppHandle);
+
+struct HeldWhereverTheyRun<'a> {
+    of_adapters: Box<dyn HeldChats + 'a>,
+    /// `None` where Atlas installed no program that one could run on.
+    in_terminals: Option<AgentsOnHold>,
+}
+
+impl Chats for ChatsWhereverTheyRun<'_> {
+    fn hold_for_removal<'a>(
+        &'a self,
+        runtime_id: &str,
+    ) -> Result<Box<dyn HeldChats + 'a>, BusyChat> {
+        let app = self.0;
+        let of_adapters = app
+            .state::<AcpSessions>()
+            .inner()
+            .hold_for_removal(runtime_id)?;
+        let app_data = app.path().app_data_dir().ok();
+        let installed = app_data.and_then(|data| InstalledByAtlas::find(runtime_id, &data));
+        let reads = app.try_state::<compositions::task_asks::reads::Reads>();
+        let in_terminals = installed.zip(reads).map(|(program, reads)| {
+            let terminals = app.state::<terminal_host::Terminals>();
+            reads.hold_agents_on(&terminals, &program.command, &program.folders)
+        });
+        Ok(Box::new(HeldWhereverTheyRun {
+            of_adapters,
+            in_terminals: in_terminals
+                .transpose()
+                .map_err(|folder| BusyChat { folder })?,
+        }))
+    }
+}
+
+impl HeldChats for HeldWhereverTheyRun<'_> {
+    fn has_idle_chats(&self) -> bool {
+        let in_terminals = self.in_terminals.as_ref();
+        self.of_adapters.has_idle_chats() || in_terminals.is_some_and(AgentsOnHold::has_idle_agents)
+    }
+
+    fn end_idle_chats(&mut self) -> Result<(), String> {
+        let of_adapters = self.of_adapters.end_idle_chats();
+        let in_terminals = self.in_terminals.as_mut();
+        let in_terminals = in_terminals.map_or(Ok(()), AgentsOnHold::end_idle_agents);
+        of_adapters.and(in_terminals)
+    }
 }
 
 #[expect(
@@ -663,6 +766,9 @@ pub fn run() {
         .manage(install::adapter::AdapterFetches::default())
         .manage(install::setup::jobs::SetupJobs::default())
         .manage(AcpSessions::default())
+        .manage(install::clearing::ChatsOfTheApp(|app| {
+            Box::new(ChatsWhereverTheyRun(app))
+        }))
         .manage(launch::codex_config::FindServerProgram(
             agent_setup::program_for_agents,
         ))
@@ -697,7 +803,8 @@ pub fn run() {
                 app_shell::closed_window::page_loads(webview.app_handle());
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
-                agent_undo::end_open_turns();
+                agent_undo::end_the_turns_of_the_page();
+                end_unseen_runs(webview.app_handle());
                 // A reload forgets its conversations: its requests and agent turns end, and
                 // their tool children go with them.
                 llm::end_requests_of(Some(webview.label()));
@@ -864,7 +971,7 @@ pub fn run() {
             runtime::acp_detect_runtimes,
             runtime::acp_diagnose,
             runtime::acp_repair,
-            acp::clearing::acp_reset_connection,
+            install::clearing::acp_reset_connection,
             app_shell::open_external_url,
             app_shell::deep_link::take_install_link,
             app_shell::covered_window::window_covered,
@@ -885,12 +992,12 @@ pub fn run() {
             install::setup::commands::acp_setup_stop,
             install::setup::commands::acp_setup_signed_in,
             install::setup::commands::acp_setup_stop_sign_in,
-            acp::clearing::acp_setup_remove,
+            install::clearing::acp_setup_remove,
             acp::session::acp_start,
             acp::session::acp_fix_agent_start,
             acp::session::acp_send,
             acp::session::acp_stop,
-            acp::task_baseline::acp_task_baseline_capture,
+            task_baseline::acp_task_baseline_capture,
             vault::commands::pick_vault_directory,
             app_shell::save_text_file::save_text_file,
             app_shell::concept_code_file::concept_code_file_pick,
@@ -1312,6 +1419,7 @@ fn withheld_for(name: PrivateName) -> Withheld {
 
 /// What a start of work asks the app.
 const STARTED_WORK: started_work::Settings = started_work::Settings {
+    program: &agent_programs::ClaudeCode,
     is_granted: |folder| vault::GrantedSource::named(&folder.to_string_lossy()).is_ok(),
     environment: environment_before_hardening,
     base_line: |read| {
@@ -1446,6 +1554,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
                 .forget_page(&label);
             // No page returns under this label, so every coding agent it started ends.
             acp::session::page_gone(app_handle, &label, acp::session::PageGone::Closed);
+            end_unseen_runs(app_handle);
             if app_shell::closed_window::stays(app_handle) && label == MAIN_WINDOW_LABEL {
                 app_handle
                     .state::<app_shell::quit::QuitQuestion>()

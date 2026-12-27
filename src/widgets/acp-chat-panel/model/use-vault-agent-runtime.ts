@@ -4,7 +4,7 @@ import { isGuardedRuntime } from "@/features/acp-session";
 import { useRememberedTool } from "./use-remembered-tool";
 import { useVaultServers } from "./use-vault-servers";
 import { onAcpRuntimesChanged } from "@/shared/lib/agent-chat/runtimes-changed";
-import { detectAcpRuntimes, opensAsChat, signedInFirst, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
+import { beforeAsked, detectAcpRuntimes, opensAsChat, signedInFirst, type AcpRuntimeStatus } from "@/shared/lib/agent-chat/tauri-acp";
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { readAgentDefaults, usableDefault } from "@/shared/lib/preferences/agent-default-preferences";
 
@@ -99,7 +99,7 @@ export function useVaultAgentRuntime(
     };
     void detectAcpRuntimes()
       .then((fast) => {
-        apply(fast);
+        apply(fast && beforeAsked(fast));
         return detectAcpRuntimes({ probeLogin: true });
       })
       .then(apply)

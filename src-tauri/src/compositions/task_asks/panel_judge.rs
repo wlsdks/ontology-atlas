@@ -1,29 +1,34 @@
 //! What Atlas says of a call of a panel's agent before it goes, and what it keeps of a turn so that it can be
 //! undone.
 
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::sync::{Mutex, PoisonError};
 
-use agent_talk::{PersonsWords, TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote};
-use confined_files::{is_within, segments_below, where_it_leads};
+use agent_talk::{PersonsWords, TurnLimit, WhyHeldBack, WriteNote};
+use confined_files::{folded_name, is_within, segments_below, where_it_leads};
 use terminal_host::{
-    AskedOf, CallToJudge, Goes, Judged, JudgesCalls, KeepsTurns, LeftText, MayWrite,
+    CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves, LeftText, MayWrite,
+    Stands, StoodUntilThen,
 };
-use turn_judge::{CallDoes, OpenedFolders, TalkCall, TalkRuling};
+use turn_judge::{AgentAsks, CallDoes, OpenedFolders, TalkCall, TalkRuling};
 use uuid::Uuid;
 
-use crate::acp::session::fix_scope::{PlaceOfFix, inside_fix_roots};
-use crate::claude_calls::{asks, does, removes_or_moves, server_from, text_after, written_file};
+use crate::claude_calls::removes_or_moves;
 use crate::organization::agent_write::{AgentWrite, judge_agent_write};
-use crate::turn_keeper::{
-    self, CallWrites, Leaves, OPEN_ELSEWHERE, TextThere, TurnKeeper, text_there,
-};
+use crate::turn_keeper::{ReceiptsFile, TextThere, text_there};
 use crate::workarounds::CommandsHere;
+use crate::workarounds::fix_folders::{PlaceOfFix, inside_fix_roots};
+use crate::{FilesOfACall, Over, ReadsCalls, TextOf};
 
 use super::operations::{TalkOpenInput, TalkRun};
+use super::panel_keeps::Keeps;
 use super::panel_run::PlaceOfRun;
+use super::round_judge::RoundRules;
 
 pub(super) struct JudgeOfPanel {
+    calls: &'static dyn ReadsCalls,
     opened: OpenedFolders,
     /// The same and the one it runs in, where they are on the disk.
     places: Vec<PathBuf>,
@@ -33,33 +38,47 @@ pub(super) struct JudgeOfPanel {
     /// The folder whose notes the run works on. `None` for a fix, whose folder is thrown away or taken whole.
     notes: Option<NotesOf>,
     fix: Option<PlaceOfFix>,
+    round: Option<RoundRules>,
 }
 
-struct NotesOf {
+pub(super) struct NotesOf {
     folder: String,
     conversation: Uuid,
+    /// Whoever keeps the turns takes it.
+    receipts: Mutex<Option<ReceiptsFile>>,
+}
+
+impl NotesOf {
+    pub(super) fn of(
+        asked: &TalkOpenInput,
+        conversation: Uuid,
+        receipts: Option<ReceiptsFile>,
+    ) -> Option<Self> {
+        matches!(asked.run, TalkRun::InTheFolder {}).then(|| Self {
+            folder: asked.folder.as_named().to_owned(),
+            conversation,
+            receipts: Mutex::new(receipts),
+        })
+    }
 }
 
 impl JudgeOfPanel {
     /// `None` for a run that has no tool.
     pub(super) fn of(
+        calls: &'static dyn ReadsCalls,
         asked: &TalkOpenInput,
         place: &PlaceOfRun,
         code: Option<&str>,
         atlas_server: Option<&str>,
-        conversation: Uuid,
+        notes: Option<NotesOf>,
     ) -> Option<Self> {
         let folder = asked.folder.as_named();
         let runs_in = place.folder();
-        let notes = match asked.run {
-            TalkRun::WithoutTools {} => return None,
-            TalkRun::OnAFix { .. } => None,
-            TalkRun::InTheFolder {} => Some(NotesOf {
-                folder: folder.to_owned(),
-                conversation,
-            }),
-        };
+        if matches!(asked.run, TalkRun::WithoutTools {}) {
+            return None;
+        }
         Some(Self {
+            calls,
             opened: OpenedFolders::new(folder, code),
             places: [Path::new(folder), runs_in]
                 .into_iter()
@@ -67,19 +86,31 @@ impl JudgeOfPanel {
                 .filter_map(where_it_leads)
                 .collect(),
             runs_in: runs_in.to_owned(),
-            atlas_server: atlas_server.map(str::to_owned),
+            atlas_server: atlas_server.map(|server| calls.in_a_tool(server).into_owned()),
             notes,
             fix: place.fix().cloned(),
+            round: match asked.run {
+                TalkRun::OfARound { may_change } => Some(RoundRules {
+                    vault: folder.to_owned(),
+                    may_change,
+                    code: code.map(PathBuf::from),
+                    connectors: {
+                        let handed = asked.connectors.as_slice().iter();
+                        handed.map(|one| one.name.as_str().to_owned()).collect()
+                    },
+                }),
+                _ => None,
+            },
         })
     }
 
-    fn does(&self, call: &CallToJudge<'_>, file: Option<&WrittenFile>) -> CallDoes {
-        let is_ours = file.is_none_or(|file| {
+    fn does(&self, call: &CallToJudge<'_>, files: &[WrittenFile]) -> CallDoes {
+        let is_ours = files.iter().all(|file| {
             let mut places = self.places.iter();
             let lands = file.lands.as_deref();
             lands.is_none_or(|lands| places.any(|place| is_within(place, lands)))
         });
-        match does(call.tool, call.input, call.mode) {
+        match self.calls.does(call.tool, call.input, call.mode) {
             CallDoes::WritesItsPlan if is_ours => CallDoes::Writes,
             does => does,
         }
@@ -90,14 +121,16 @@ impl JudgeOfPanel {
         &self,
         call: &CallToJudge<'_>,
         does: CallDoes,
-        file: Option<&WrittenFile>,
+        files: &[WrittenFile],
     ) -> Option<Goes> {
         let fix = self.fix.as_ref()?;
         if does == CallDoes::Runs && fix.commands == CommandsHere::EachAsks {
             return Some(Goes::OnlyAsked);
         }
-        let file = file?.file.to_str();
-        let is_its_own = inside_fix_roots(std::slice::from_ref(&fix.folder), file);
+        let is_inside = |file: &WrittenFile| {
+            inside_fix_roots(std::slice::from_ref(&fix.folder), file.file.to_str())
+        };
+        let is_its_own = !files.is_empty() && files.iter().all(is_inside);
         (does == CallDoes::Writes && call.mode != Some("plan") && is_its_own)
             .then_some(Goes::Unasked)
     }
@@ -108,7 +141,7 @@ impl JudgeOfPanel {
         &self,
         call: &CallToJudge<'_>,
         does: CallDoes,
-        file: Option<&WrittenFile>,
+        files: &[WrittenFile],
     ) -> bool {
         let Some(notes) = &self.notes else {
             return false;
@@ -117,11 +150,9 @@ impl JudgeOfPanel {
         if !sources.is_dir() {
             return false;
         }
-        let lands = file.and_then(|file| file.lands.as_deref());
-        let sources = where_it_leads(&sources);
-        lands
-            .zip(sources)
-            .is_some_and(|(lands, sources)| is_within(&sources, lands))
+        let mut lands = files.iter().filter_map(|file| file.lands.as_deref());
+        where_it_leads(&sources)
+            .is_some_and(|sources| lands.any(|lands| is_within(&sources, lands)))
             || (does == CallDoes::Runs && removes_or_moves(call.input))
     }
 
@@ -129,36 +160,107 @@ impl JudgeOfPanel {
         &self,
         call: &CallToJudge<'_>,
         does: CallDoes,
-        file: Option<WrittenFile>,
+        files: Vec<WrittenFile>,
     ) -> MayWrite {
         if matches!(does, CallDoes::Reads | CallDoes::WritesItsPlan) {
             return MayWrite::Nothing;
         }
-        let lands = file.and_then(|file| file.lands);
-        let vault = self.notes.as_ref();
-        let vault = vault.and_then(|notes| where_it_leads(Path::new(&notes.folder)));
-        match lands.zip(vault) {
-            None => MayWrite::AnyFile,
-            Some((lands, vault)) => {
-                segments_below(&vault, &lands).map_or(MayWrite::Nothing, |names| {
-                    let path = names.join("/");
-                    let text = left_in(&vault, &path, call);
-                    MayWrite::OneFile { path, text }
-                })
-            }
+        let is_told = !files.is_empty() && files.iter().all(|file| file.lands.is_some());
+        if !is_told || self.notes.is_none() {
+            return match does {
+                CallDoes::Runs => MayWrite::WhatACommandChanges,
+                _ if self.is_a_tool_of_the_map(call) => MayWrite::WhatItsReceiptsSay,
+                _ => MayWrite::WhatNobodyTells,
+            };
         }
+        let paths: BTreeMap<String, Option<String>> = files
+            .iter()
+            .map(|file| (file.named.clone(), file.below.clone()))
+            .collect();
+        let mut kept = BTreeMap::<String, FileToWrite>::new();
+        for file in files {
+            let Some(path) = file.below else {
+                continue;
+            };
+            let stood_until_then = match file.over {
+                Over::WhatItRead => StoodUntilThen::Surely,
+                Over::WhateverStood if file.stands == Stands::NoFile => StoodUntilThen::Surely,
+                Over::WhateverStood => StoodUntilThen::NotKnown,
+                Over::WentTo(named) => match paths.get(&named) {
+                    Some(Some(path)) => StoodUntilThen::IfItWentTo(path.clone()),
+                    Some(None) | None => StoodUntilThen::NotKnown,
+                },
+            };
+            let place = folded_name(&path);
+            let writes = FileToWrite {
+                path,
+                stands: file.stands,
+                leaves: file.leaves,
+                stood_until_then,
+            };
+            // Two of its names may lead to one file. What the first one leaves proves nothing then, as the disk
+            // holds another text.
+            kept.entry(place).or_insert(writes);
+        }
+        if kept.is_empty() {
+            return MayWrite::Nothing;
+        }
+        MayWrite::Files(kept.into_values().collect())
     }
 
-    /// Of a write to a document in which only the person writes some words.
-    fn guards(&self, call: &CallToJudge<'_>, file: Option<&WrittenFile>) -> Guarded {
-        let (Some(notes), Some(WrittenFile { file, .. })) = (&self.notes, file) else {
+    fn is_a_tool_of_the_map(&self, call: &CallToJudge<'_>) -> bool {
+        let ours = self.atlas_server.as_ref();
+        ours.is_some_and(|server| call.tool.starts_with(&format!("mcp__{server}__")))
+    }
+
+    /// Of a write to documents in which only the person writes some words.
+    fn guards(&self, call: &CallToJudge<'_>, written: &Written) -> Guarded {
+        let Some(notes) = &self.notes else {
             return Guarded::default();
         };
-        let after = |now: Option<&str>| text_after(call.tool, call.input, now);
-        match judge_agent_write(&notes.folder, file, after) {
-            Ok(AgentWrite::OfAnotherPlace) => Guarded::default(),
+        let mut all = Guarded {
+            goes: written.files_are_not_told.then_some(Goes::OnlyAsked),
+            notes: Vec::new(),
+        };
+        for file in &written.files {
+            let guarded = self.guards_file(call, notes, file);
+            let is_refused = matches!(guarded.goes, Some(Goes::No(_)));
+            if is_refused || all.goes.is_none() {
+                all.goes = guarded.goes;
+            }
+            all.notes.extend(guarded.notes);
+        }
+        all
+    }
+
+    fn guards_file(&self, call: &CallToJudge<'_>, notes: &NotesOf, file: &WrittenFile) -> Guarded {
+        let is_not_told = Cell::new(false);
+        let after = |now: Option<&str>| {
+            let now = now.map_or(TextOf::NoFile, |now| TextOf::Text(now.to_owned()));
+            let left = self.calls.files(call.tool, call.input, &|named| {
+                if named == file.named {
+                    now.clone()
+                } else {
+                    self.reads(call, named).text()
+                }
+            });
+            let FilesOfACall::These(files) = left else {
+                return None;
+            };
+            let left = files.into_iter().find(|left| left.file == file.named)?;
+            match left.leaves {
+                TextOf::Text(text) => Some(text),
+                TextOf::NoFile => None,
+                TextOf::NotKnown => {
+                    is_not_told.set(file.over == Over::WhateverStood);
+                    None
+                }
+            }
+        };
+        match judge_agent_write(&notes.folder, &file.file, after) {
+            Ok(AgentWrite::OfAnotherPlace) if !is_not_told.get() => Guarded::default(),
             // Where nobody can tell what becomes of the person's words, the person decides.
-            Ok(AgentWrite::NotTold { .. }) | Err(_) => Guarded {
+            Ok(AgentWrite::OfAnotherPlace | AgentWrite::NotTold { .. }) | Err(_) => Guarded {
                 goes: Some(Goes::OnlyAsked),
                 notes: Vec::new(),
             },
@@ -181,33 +283,108 @@ impl JudgeOfPanel {
             }
         }
     }
+
+    fn reads(&self, call: &CallToJudge<'_>, named: &str) -> PlaceOfAFile {
+        let file = call.folder.map_or(&*self.runs_in, Path::new).join(named);
+        let lands = where_it_leads(&file);
+        let vault = self.notes.as_ref();
+        let vault = vault.and_then(|notes| where_it_leads(Path::new(&notes.folder)));
+        let below = lands.as_deref().zip(vault.as_deref());
+        let below = below.and_then(|(lands, vault)| segments_below(vault, lands));
+        let below = below.map(|names| names.join("/"));
+        let there = below.as_deref().zip(vault.as_deref());
+        let stands = match there.map(|(below, vault)| text_there(vault, below)) {
+            None | Some(TextThere::NotRead) => Stands::NotRead,
+            Some(TextThere::NoFile) => Stands::NoFile,
+            Some(TextThere::Text(text)) => Stands::Text(LeftText(text.into())),
+        };
+        PlaceOfAFile {
+            file,
+            lands,
+            below,
+            stands,
+        }
+    }
+
+    /// The files a call is given to write, and what it leaves in each of those whose turns are kept.
+    fn written(&self, call: &CallToJudge<'_>) -> Written {
+        // One read of each, so that what it leaves is worked out from the text that is told as the one that stood.
+        let read = RefCell::new(BTreeMap::<String, PlaceOfAFile>::new());
+        let reads = |named: &str| {
+            let known = read.borrow().get(named).cloned();
+            known.unwrap_or_else(|| {
+                let place = self.reads(call, named);
+                read.borrow_mut().insert(named.to_owned(), place.clone());
+                place
+            })
+        };
+        let files = self
+            .calls
+            .files(call.tool, call.input, &|named| reads(named).text());
+        let FilesOfACall::These(files) = files else {
+            return Written {
+                files: Vec::new(),
+                files_are_not_told: matches!(files, FilesOfACall::NotTold),
+            };
+        };
+        let files = files.into_iter().map(|left| {
+            let place = reads(&left.file);
+            WrittenFile {
+                named: left.file,
+                file: place.file,
+                lands: place.lands,
+                below: place.below,
+                stands: place.stands,
+                leaves: match left.leaves {
+                    TextOf::NoFile => Leaves::NoFile,
+                    TextOf::Text(text) => Leaves::Text(LeftText(text.into())),
+                    TextOf::NotKnown => Leaves::NotKnown,
+                },
+                over: left.over,
+            }
+        });
+        Written {
+            files: files.collect(),
+            files_are_not_told: false,
+        }
+    }
 }
 
 const SOURCES: &str = "sources";
 
-/// What the call leaves in its file, by what stands there now.
-fn left_in(vault: &Path, path: &str, call: &CallToJudge<'_>) -> Option<LeftText> {
-    let now = match text_there(vault, path) {
-        TextThere::NoFile | TextThere::NotRead => None,
-        TextThere::Text(text) => Some(text),
-    };
-    let left = text_after(call.tool, call.input, now.as_deref())?;
-    Some(LeftText(left.into()))
+struct Written {
+    files: Vec<WrittenFile>,
+    files_are_not_told: bool,
 }
 
-/// The one file a call is given to write.
+/// A file that a call is given to write.
 struct WrittenFile {
+    named: String,
     file: PathBuf,
     /// `None` where that cannot be told.
     lands: Option<PathBuf>,
+    /// Its path in the folder whose turns are kept.
+    below: Option<String>,
+    stands: Stands,
+    leaves: Leaves,
+    over: Over,
 }
 
-impl WrittenFile {
-    fn of(call: &CallToJudge<'_>, runs_in: &Path) -> Option<Self> {
-        let file = written_file(call.tool, call.input)?;
-        let file = call.folder.map_or(runs_in, Path::new).join(file);
-        let lands = where_it_leads(&file);
-        Some(Self { file, lands })
+#[derive(Clone)]
+struct PlaceOfAFile {
+    file: PathBuf,
+    lands: Option<PathBuf>,
+    below: Option<String>,
+    stands: Stands,
+}
+
+impl PlaceOfAFile {
+    fn text(&self) -> TextOf {
+        match &self.stands {
+            Stands::NoFile => TextOf::NoFile,
+            Stands::Text(LeftText(text)) => TextOf::Text(text.to_string()),
+            Stands::NotRead => TextOf::NotKnown,
+        }
     }
 }
 
@@ -227,21 +404,42 @@ fn words_of(code: &str) -> Option<PersonsWords> {
     }
 }
 
+impl JudgeOfPanel {
+    fn is_left_to_the_program(&self, call: &TalkCall<'_>, mode: Option<&str>) -> bool {
+        let does = call.does();
+        let asks = || self.calls.asks_before_ours(does, mode) == AgentAsks::ThePerson;
+        self.calls.holds_by_itself(does) && (!call.is_of_atlas() || asks())
+    }
+}
+
 impl JudgesCalls for JudgeOfPanel {
     fn judge(&self, call: &CallToJudge<'_>, limit: TurnLimit) -> Judged {
-        let file = WrittenFile::of(call, &self.runs_in);
+        let written = self.written(call);
+        let files = &*written.files;
         let of_it = TalkCall {
             tool: call.tool,
-            does: self.does(call, file.as_ref()),
+            does: self.does(call, files),
             arguments: call.input,
             atlas_server: self.atlas_server.as_deref(),
-            server_from: server_from(call.server_from),
-            asking: asks(call.mode),
+            server_from: self.calls.server_from(call.server_from),
+            asking: self.calls.asks(call.mode),
         };
         let does = of_it.does();
+        if let Some(round) = &self.round {
+            let ruling = of_it.ruling(TurnLimit::Follows, &self.opened);
+            let lands = match files {
+                [file] => file.lands.as_deref(),
+                _ => None,
+            };
+            return Judged {
+                goes: round.goes(call, &of_it, ruling, lands),
+                notes: Vec::new(),
+                may_write: MayWrite::Nothing,
+            };
+        }
         let with_the_sources_asked_for = |goes| match goes {
-            Goes::AsClaudeCodeFinds | Goes::Unasked
-                if self.may_change_the_sources(call, does, file.as_ref()) =>
+            Goes::AsTheProgramFinds | Goes::Unasked
+                if self.may_change_the_sources(call, does, files) =>
             {
                 Goes::OnlyAsked
             }
@@ -249,107 +447,48 @@ impl JudgesCalls for JudgeOfPanel {
         };
         let goes = match of_it.ruling(limit, &self.opened) {
             TalkRuling::LeftToTheAgent => self
-                .goes_of_the_fix(call, does, file.as_ref())
-                .unwrap_or(Goes::AsClaudeCodeFinds),
+                .goes_of_the_fix(call, does, files)
+                .unwrap_or(Goes::AsTheProgramFinds),
             TalkRuling::Goes => Goes::Unasked,
+            TalkRuling::Asks if self.is_left_to_the_program(&of_it, call.mode) => {
+                Goes::AsTheProgramFinds
+            }
             TalkRuling::Asks => Goes::OnlyAsked,
             TalkRuling::HeldBack(why) => {
                 return Judged {
                     goes: Goes::No(why),
                     notes: Vec::new(),
-                    may_write: self.may_write(call, does, file),
+                    may_write: self.may_write(call, does, written.files),
                 };
             }
         };
-        let guarded = self.guards(call, file.as_ref());
+        let guarded = self.guards(call, &written);
         Judged {
             goes: guarded
                 .goes
                 .unwrap_or_else(|| with_the_sources_asked_for(goes)),
             notes: guarded.notes,
-            may_write: self.may_write(call, does, file),
+            may_write: self.may_write(call, does, written.files),
         }
     }
 
     fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>> {
         let notes = self.notes.as_ref()?;
-        let keeper = TurnKeeper::new(notes.folder.clone(), notes.conversation.to_string());
-        Some(Box::new(Keeps(keeper)))
-    }
-}
-
-struct Keeps(TurnKeeper);
-
-fn kept(writes: &MayWrite) -> Option<CallWrites> {
-    match writes {
-        MayWrite::Nothing => None,
-        MayWrite::AnyFile => Some(CallWrites::AnyFile),
-        MayWrite::OneFile { path, text } => {
-            let text = text.as_ref();
-            Some(CallWrites::OneFile {
-                path: path.clone(),
-                leaves: text.map_or(Leaves::NotKnown, |LeftText(text)| Leaves::text(text)),
-            })
-        }
-    }
-}
-
-impl KeepsTurns for Keeps {
-    fn begin(&mut self, still_running: &[String]) -> Result<String, WhyNoUndo> {
-        self.0.begin(still_running).map_err(|why| {
-            if why == OPEN_ELSEWHERE {
-                return WhyNoUndo::OtherConversation;
-            }
-            log::warn!("no undo of an agent's turn: {why}");
-            WhyNoUndo::NoCopy
-        })
-    }
-
-    fn before_a_write(&mut self, call: &str, writes: &MayWrite) {
-        if let Some(writes) = kept(writes) {
-            self.0.before_a_write(call, writes);
-        }
-    }
-
-    fn writes_since(&mut self, call: &str, writes: &MayWrite, since: SystemTime) {
-        if let Some(writes) = kept(writes) {
-            self.0.writes_since(call, writes, since);
-        }
-    }
-
-    fn is_asked(&mut self, question: &str, of: AskedOf) {
-        let of = match of {
-            AskedOf::OneOf(calls) => turn_keeper::AskedOf::OneOf(calls),
-            AskedOf::NotKnown => turn_keeper::AskedOf::NotKnown,
-        };
-        self.0.is_asked(question, of);
-    }
-
-    fn before_it_is_let_go(&mut self, question: &str) {
-        self.0.before_it_is_let_go(question);
-    }
-
-    fn is_let_go_since(&mut self, question: &str, since: SystemTime) {
-        self.0.is_let_go_since(question, since);
-    }
-
-    fn is_refused(&mut self, question: &str) {
-        self.0.is_refused(question);
-    }
-
-    fn never_ran(&mut self, call: &str) {
-        self.0.never_ran(call);
-    }
-
-    fn ended(&mut self, call: &str, at: SystemTime) {
-        self.0.ended(call, at);
-    }
-
-    fn end(&mut self) {
-        self.0.end();
+        let receipts = notes.receipts.lock();
+        let receipts = receipts.unwrap_or_else(PoisonError::into_inner).take();
+        let conversation = notes.conversation.to_string();
+        Some(Box::new(Keeps::new(
+            notes.folder.clone(),
+            conversation,
+            receipts,
+        )))
     }
 }
 
 #[cfg(all(test, target_os = "macos"))]
 #[path = "panel_judge_tests.rs"]
 mod tests;
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "panel_judge_codex_tests.rs"]
+mod codex_tests;

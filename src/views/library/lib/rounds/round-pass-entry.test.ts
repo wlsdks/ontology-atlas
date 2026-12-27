@@ -24,6 +24,7 @@ const finished = (overrides: Partial<Parameters<typeof buildFinishedPassEntry>[0
     check: { checked: 4, stalePages: ["wiki/a"], staleSources: ["sources/a.md"] } as never,
     refreshed: 0,
     failed: false,
+    error: null,
     written: ["wiki/a.md"],
     refused: [],
     called: [],
@@ -40,6 +41,11 @@ describe("buildFinishedPassEntry", () => {
   it("records the pages written and counts the pass as redrafted", () => {
     const entry = finished();
     expect(entry).toMatchObject({ outcome: "redrafted", checked: 4, stale: ["wiki/a"], written: ["wiki/a.md"], endedAt: endedAt.toISOString() });
+  });
+
+  it("says why the agent's turn failed, and not where the person stopped it", () => {
+    expect(finished({ failed: true, error: "round-over-time" })).toMatchObject({ outcome: "failed", summary: "round-over-time" });
+    expect(finished({ failed: true, error: "round-over-time", stoppedByPerson: true })).toMatchObject({ summary: "", note: "stopped" });
   });
 
   it("names each changed source with the pages resting on it, and only when the check found one", () => {

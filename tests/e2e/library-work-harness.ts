@@ -629,7 +629,7 @@ export async function installLibraryWorkHarness(
         if (command === "agent_undo_close_group") return Promise.resolve(0);
         if (command === "agent_undo_end_turn") return Promise.resolve(null);
         if (command === "agent_undo_tracks") return Promise.resolve((args.paths as unknown[]).map(() => true));
-        if (command === "agent_undo_changes") return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false });
+        if (command === "agent_undo_changes") return Promise.resolve({ conversationId: args.conversationId, groups: [], unrecorded: false, cutShort: null, changedByOthers: [], cannotTell: [] });
         if (command === "acp_send") { try { const message: unknown = JSON.parse(String(args.line ?? "")); const parsed = record(message); if (parsed) handleClientMessage(parsed); } catch {} return Promise.resolve(null); }
         if (command.startsWith("vault_vectors_") && vectors.refuse.includes(command)) return Promise.reject(new Error(`${command} refused`));
         if (command === "vault_vectors_probe") return new Promise((resolve) => window.setTimeout(() => resolve(currentProbe), vectors.probeDelayMs));

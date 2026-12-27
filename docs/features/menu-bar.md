@@ -38,7 +38,7 @@ chosen in Atlas, and stands on the Mac's own translucent material.
 | Those that wait | a raised row each, first those that waited before Atlas looked, then the longest wait: the project, the worktree beside it, what is awaited and for how long, and **Open**. A task that asks to run a command is a card, on which you [answer](#answer-a-task) |
 | What Atlas can say | nothing needs you; or it cannot tell who waits, since when, with **Read again**; or no folder is open, or session status is off, with a button that opens the place to change it |
 | Those to look at | sessions that waited when their list was last read, that may wait, or that failed |
-| Working, Idle | one line each with the number and the projects; a press unfolds the sessions in place of the names, and keeps the name of a project all of them share. Atlas cannot tell a finished session from an idle one |
+| Working, Idle | one line each with the number and the projects; a press unfolds the sessions in place of the names, and keeps the name of a project all of them share. **Idle** is unfolded at each opening, the last to stop on top, each with how long it has been idle. One session alone stands in the line itself. Atlas cannot tell a finished session from an idle one |
 | The foot | **Open Atlas** and **Quit**; above them, once Atlas is to quit when agents finish, that sentence and **Cancel** |
 
 - **Open** brings the window to that session in [Work](work-status.md), in its own project, also when
@@ -46,6 +46,7 @@ chosen in Atlas, and stands on the Mac's own translucent material.
   row has no button and says where to answer.
 - **Times** count while the panel is open. One stands only where Atlas saw the change; a session that
   waited already when Atlas first looked says so, and stands first, since it may be the longest.
+  One that worked or was idle already says **earlier**, and stands last.
 - **Nothing jumps.** While the panel is open, a wait that ends, fails or can no longer be read keeps its
   row and says which, and what is new joins below the others, also in an unfolded line.
 - **Not known is not calm.** While a list cannot be read, the panel says that Atlas cannot tell and when

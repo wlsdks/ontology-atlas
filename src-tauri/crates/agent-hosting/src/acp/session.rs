@@ -24,7 +24,6 @@ mod tests;
 pub use ending::{PageGone, page_gone, terminate_all_acp_sessions};
 pub use hand_server::HandTurn;
 pub use registry::{AcpSessions, HostedAgent};
-pub(crate) use runtime_removal::BusyChat;
 
 use agent_setup::launch::codex_config::VaultServer;
 use agent_setup::{agent_process, connectors};

@@ -1,6 +1,6 @@
 //! How Atlas knows where its line stands in the person's shell. The shell reads their startup files
 //! first, which may hand over to another shell or be cut off with Ctrl+C, and the line then never
-//! runs; later Claude Code ends or is paused in it, and only the shell knows. So the line draws a
+//! runs; later the agent ends or is paused in it, and only the shell knows. So the line draws a
 //! mark at each step, and the marks are taken out before the output is kept or sent.
 //!
 //! The name in them is new for each terminal, so no text that is only shown can draw one. A program
@@ -13,11 +13,11 @@ use crate::opening::Agent;
 const ESCAPE: u8 = b'\x1b';
 const BELL: u8 = b'\x07';
 
-/// The step at which the line starts Claude Code or takes the person back to it. Every step but this
+/// The step at which the line starts the agent or takes the person back to it. Every step but this
 /// and the next is the status it left with.
 const RUNS: &str = "runs";
 
-/// Claude Code refused the conversation, and the line begins it anew.
+/// The agent refused the conversation, and the line begins it anew.
 const ANEW: &str = "anew";
 
 /// The line goes over to the spare conversation.
@@ -55,7 +55,7 @@ impl AgentMarks {
         }
     }
 
-    /// What the shell runs as Claude Code is about to run.
+    /// What the shell runs as the agent is about to run.
     pub(crate) fn runs(&self) -> String {
         self.draw(RUNS)
     }
@@ -70,7 +70,7 @@ impl AgentMarks {
         self.draw(SPARE)
     }
 
-    /// What it runs when Claude Code left with `status`, which the shell reads.
+    /// What it runs when the agent left with `status`, which the shell reads.
     pub(crate) fn left(&self, status: &str) -> String {
         self.draw(status)
     }

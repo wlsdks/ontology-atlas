@@ -127,6 +127,8 @@
   },
   "choose": {
     "heading": "ここで誰が答えるかを選んでください",
+    "claude": "自分のClaude Codeを使う",
+    "claudeLine": "インストールやサインインはターミナルで行います。足りないものはエージェント画面でわかります。",
     "key": "API keyを追加",
     "keyLine": "Anthropic、OpenAI、Gemini。キーはこのコンピュータのキーチェーンにだけ保存されます。",
     "local": "ローカルモデルを使う",

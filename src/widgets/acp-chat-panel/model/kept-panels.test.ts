@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AcpTurnStart } from '@/features/acp-session';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 
-import { awayProps, heldProps, keptAwayRuntimeId, keptHolder, keptPanels, leftAtRest } from './kept-panels';
+import { awayProps, drawnProps, heldProps, keptAwayRuntimeId, keptHolder, keptPanels, leftAtRest } from './kept-panels';
+import { openingLedger } from './opening-ledger';
 import type { AcpChatPanelProps } from '../ui/chat-panel/chat-panel-props';
 
 const props = (vaultRoot: string, extra: Partial<AcpChatPanelProps> = {}): AcpChatPanelProps => ({
@@ -20,6 +21,7 @@ const drawn = (key: string) => heldProps(key, keptPanels.read().find((panel) => 
 
 afterEach(() => {
   keptPanels.reset();
+  openingLedger.reset();
   vi.useRealTimers();
 });
 
@@ -39,6 +41,20 @@ describe('kept agent panels', () => {
     keptPanels.dropLeft();
     expect(keys()).toEqual(['map:a']);
     expect(leftAtRest(keptPanels.read()[0]!)).toBe(true);
+    keptPanels.agentReporter('map:a')(false);
+    expect(keys()).toEqual([]);
+  });
+
+  it('keeps a panel that looks for its agent of before until it knows, and gives it nothing to send meanwhile', () => {
+    const request = { nonce: 91, text: 'Fix it.' };
+    const sends = () => drawnProps(keptPanels.read()[0]!).openingRequest;
+    keptPanels.seat('map:a', props('/a', { openingRequest: request }));
+    keptPanels.agentReporter('map:a')(false, null, true);
+    expect(sends()).toEqual(request);
+    keptPanels.leave('map:a');
+    keptPanels.dropLeft();
+    expect(keys()).toEqual(['map:a']);
+    expect(sends()).toBeNull();
     keptPanels.agentReporter('map:a')(false);
     expect(keys()).toEqual([]);
   });

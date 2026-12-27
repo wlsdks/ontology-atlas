@@ -292,3 +292,8 @@ Guesses: four made-up cases are enough; the app's conversation runs in the opene
   answers, all of them, with what the sources disagree on left out and said. The words are put together on the page and not in Rust as
   first planned: which rows of a band are settled and their labels in four languages are decided there, and a second copy of either could disagree with
   what the person had just read. They travel with the visit, so a reload fills an empty field again. Automations stay on the rail for now.
+- 2026-12-26: a run of the page can go to the person's own Claude Code in a terminal that Atlas opens, behind the switch of all panels, which is
+  still off. The promise is the same: no tools, no settings of the person or the folder, no server, no record of the conversation, and an
+  `@path` in pasted words opens no file. Atlas ends the terminal with the first answer. Where Claude Code reports nothing for 30 seconds,
+  which it does while it asks a first question that nobody sees here, the run ends and the page says to start it once in a terminal. The
+  model is the one of the account, because no settings are read.

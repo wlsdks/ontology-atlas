@@ -64,7 +64,8 @@ terminals on the right, under
   what it gave back, a changed file to its change, as far as those are kept. A
   line leaves out a `cd` into the task's own folder that a command begins with. At the foot stands what the agent does now: the
   command that runs with its age, **Working**, since when nothing was heard after
-  90 seconds, or when it finished with this turn's files. A question it asks has
+  90 seconds, or when it finished with this turn's files. How long that took counts from when the person sent the
+  message or the agent was started with it, and is left out where nobody knows. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
   silence. Every task's row says the same state as the foot of its conversation,
   open or not, in the place it had; one never heard says what Claude Code's own
@@ -146,9 +147,11 @@ terminals on the right, under
 - **End, and quit.** The menu at the task's name holds its branch, Rename and
   End. End stops the task's programs and asks while one runs; the
   folder and the branch stay. Quitting with terminals open asks first.
-- **Come back.** After Atlas was closed the row says **Stopped**, and
-  **Continue** opens Claude Code again in its folder; the words promise the
-  earlier conversation only where one is known. A folder that is not at its place
+- **Come back.** After Atlas was closed the row says **Stopped**. The stage shows
+  what was said in the task, to read, at its end; under it stand that the task is
+  not running, **Continue**, which opens Claude Code again in its folder, and the
+  folder and branch. Where nothing was said or its file is gone, the stage says so
+  beside Continue. A folder that is not at its place
   may have been moved or deleted, which Git cannot tell apart: the path is shown
   to put it back at, and the branch that holds the commits. A task Atlas could not
   keep says on its stage that the next start will not list it, and a note it cannot
@@ -160,6 +163,9 @@ terminals on the right, under
 - **Idle.** An agent that Continue opened says **Idle**, not Finished, until it is
   given something to do, and keeps its changed lines.
 - **Finished** counts from the agent's last answer, also one that ran no command.
+  Claude Code may ask something of its own after that answer, such as about a
+  default mode. Its conversation does not tell of it, so once its list has said for
+  20 seconds after the answer that it waits, the row says where to answer.
 - **Look at its terminal.** An agent that Claude Code's list does not name 12
   seconds after it was opened asks something there, so the row says that and no
   longer that it starts or runs. The note about the trust question stands at a

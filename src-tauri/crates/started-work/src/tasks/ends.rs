@@ -1,5 +1,6 @@
 //! What came of each task, heard from its agent's hooks on their way to whoever shows the talk.
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Instant;
 
@@ -39,6 +40,7 @@ pub enum NotSettled {
 /// One agent of a task.
 pub(super) struct OfTask {
     task: Uuid,
+    folder: PathBuf,
     talks: Arc<dyn Talks>,
     /// The terminals, which it goes with, hold it.
     work: Weak<Shared>,
@@ -65,9 +67,15 @@ const fn milliseconds(at: SaidAt) -> i64 {
 }
 
 impl OfTask {
-    pub(super) fn new(task: Uuid, talks: Arc<dyn Talks>, work: Weak<Shared>) -> Self {
+    pub(super) fn new(
+        task: Uuid,
+        folder: PathBuf,
+        talks: Arc<dyn Talks>,
+        work: Weak<Shared>,
+    ) -> Self {
         Self {
             task,
+            folder,
             talks,
             work,
             hearing: Mutex::default(),
@@ -152,7 +160,7 @@ fn open(turn: &mut Option<Turn>) -> Option<&mut Turn> {
 /// The end is noted first: whoever is told by the talk that the agent rests finds what came of it.
 impl HearsTalk for OfTask {
     fn opened(&self, terminal: &str) {
-        self.talks.opened(self.task, terminal);
+        self.talks.opened(self.task, terminal, &self.folder);
     }
 
     fn hear(&self, terminal: &str, said: Vec<Heard>, now: Instant) -> Option<Instant> {

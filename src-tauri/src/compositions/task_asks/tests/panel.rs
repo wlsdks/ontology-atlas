@@ -8,6 +8,8 @@ use std::time::Duration;
 
 use act_door::{Catalogue, CatalogueBuilder, Door};
 use agent_accounts::Accounts;
+use agent_programs::CODEX_WITH_HOOKS;
+use agent_talk::program::Mode;
 use serde_json::{Value, json};
 use started_work::StartedWork;
 use terminal_host::{SignIns, State, Terminals};
@@ -15,15 +17,15 @@ use turn_engine::TalkView;
 use uuid::Uuid;
 
 use super::{SETTINGS, UntilItArrived, act, until};
-use crate::acp::session::fix_scope::{NoFolderOfFix, PlaceOfFix};
 use crate::act_crash_tests::Scene;
 use crate::compositions::task_asks::folder_of_lines;
-use crate::compositions::task_asks::operations::{TalkHold, TalkOpen, TalkSend};
+use crate::compositions::task_asks::operations::{LeftRunning, TalkHold, TalkOpen, TalkSend};
 use crate::compositions::task_asks::panel_run::OfTheApp;
 use crate::compositions::task_asks::reads::Reads;
 use crate::compositions::task_asks::talks::{HeldTalks, OfTalk, Whose};
 use crate::test_folder::TestFolder;
 use crate::workarounds::CommandsHere;
+use crate::workarounds::fix_folders::{NoFolderOfFix, PlaceOfFix};
 
 const STAND_IN: &str = r#"#!/usr/bin/env node
 use strict; use Cwd; use JSON::PP; use IPC::Open2; use Time::HiRes qw(sleep);
@@ -40,6 +42,11 @@ note("seen", $told->encode({ args => [@ARGV], env => {%ENV}, folder => $folder,
   settings => decode_json(held($settings)), servers => decode_json(held($after{"--mcp-config"})),
   instructions => scalar(held("$folder/instructions.txt")) }));
 exit 1 if $after{"--resume"} && -e "$home/resumes-nothing";
+if (-e "$home/asks-first") {
+  $| = 1; binmode STDOUT, ":utf8";
+  print "\x{2500}" x 80, "\r\n Quick safety check: is this a folder you trust?\r\n\r\n \x{276f} 1. Yes, I trust this folder\r\n   2. No, exit\r\n";
+  sleep 0.01 while -e "$home/asks-first";
+}
 my $session = $after{"--resume"} // $after{"--session-id"};
 my $hooks = decode_json(held($settings))->{hooks};
 my $answers = 0;
@@ -52,7 +59,7 @@ sub keep {
   my @kept = split /\n/, held($file) // "";
   open(my $out, ">>", $file) or die;
   print $out encode_json({ type => $kind, uuid => "w-" . @kept, parentUuid => @kept ? "w-" . $#kept : undef,
-    timestamp => "2026-12-26T01:00:00.000Z", sessionId => $session, isSidechain => JSON::PP::false,
+    timestamp => "2026-12-26T01:00:00.000Z", sessionId => $session, version => "2.1.358", isSidechain => JSON::PP::false,
     message => { role => $kind, content => [{ type => "text", text => $text }], stop_reason => "end_turn" } }) . "\n";
 }
 sub hook {
@@ -79,6 +86,7 @@ until (-e "$own/leaves") {
 }
 "#;
 
+const LEFT_RUNNING: &str = "left-running";
 pub(in crate::compositions::task_asks) const TOKEN: &str = "tok_secret_1";
 
 pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
@@ -88,8 +96,11 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         token: Box::new(|_| None),
         lines: Arc::new(|_, _, _| None),
         adapter_talks: Box::new(|_| Vec::new()),
+        conversation_of_task: Box::new(|_, _, _| None),
         keeps_conversation: Box::new(|_, _| false),
         runs_now: Box::new(|_| false),
+        own_mode: Box::new(|_, _, _| Mode::Asks),
+        runs_under: Box::new(|_| LeftRunning::Nothing {}),
     }
 }
 
@@ -123,7 +134,9 @@ impl PanelDesk {
         fs::write(&claude, STAND_IN).unwrap();
         let may_run = std::os::unix::fs::PermissionsExt::from_mode(0o755);
         fs::set_permissions(&claude, may_run).unwrap();
-        crate::vault::initialize_undo_store(root.join("undo"));
+        // The first test names it for all of them, so it stands in the folder of none.
+        let undo = format!("atlas-panel-undo-{}", std::process::id());
+        crate::vault::initialize_undo_store(std::env::temp_dir().join(undo));
         let (host, reads) = Self::atlas_begins(&root, idle);
         Self { root, host, reads }
     }
@@ -168,14 +181,35 @@ impl PanelDesk {
                         .collect()
                 }
             }),
+            conversation_of_task: Box::new(|_, _, _| None),
             keeps_conversation: Box::new({
                 let root = root.to_path_buf();
                 move |file, _| file.starts_with(&root)
+            }),
+            own_mode: Box::new({
+                let home = home.join(".claude");
+                move |_, account, ran| {
+                    assert_eq!(account, home, "the account that keeps the conversation");
+                    assert_eq!(ran, Some("2.1.358"), "as the file of the conversation says");
+                    match fs::read_to_string(home.join("own-mode")).as_deref() {
+                        Ok("auto") => Mode::Auto,
+                        Ok("plan") => Mode::Plans,
+                        _ => Mode::Asks,
+                    }
+                }
             }),
             // A test writes down which conversation runs in another terminal.
             runs_now: Box::new({
                 let runs = root.join("runs-elsewhere");
                 move |session| fs::read_to_string(&runs).is_ok_and(|one| one == session.as_str())
+            }),
+            runs_under: Box::new({
+                let left = root.join(LEFT_RUNNING);
+                move |_| match fs::read_to_string(&left) {
+                    Ok(name) if name.is_empty() => LeftRunning::NotKnown {},
+                    Ok(name) => LeftRunning::Commands { names: vec![name] },
+                    Err(_) => LeftRunning::Nothing {},
+                }
             }),
         };
         let mut reads = Reads::of(work, app);
@@ -198,6 +232,63 @@ impl PanelDesk {
         })
     }
 
+    /// Where `codex` is a stand-in whose hooks the person trusts. Every run of it answers its first message, and
+    /// goes on with an input line.
+    pub(in crate::compositions::task_asks) fn of_codex(message: &str) -> (Self, Value) {
+        let desk = Self::new();
+        let home = desk.root.join("home");
+        let codex = home.join("bin/codex");
+        fs::write(&codex, CODEX_WITH_HOOKS).unwrap();
+        let may_run = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+        fs::set_permissions(&codex, may_run).unwrap();
+        fs::write(home.join("answers"), "trust").unwrap();
+        fs::write(home.join("draws"), "").unwrap();
+        desk.codex_answers("t0", message);
+        let mut asked = desk.new_talk();
+        for (field, is) in [
+            ("program", "codex"),
+            ("message", message),
+            ("mode", "the-persons"),
+        ] {
+            asked[field] = json!(is);
+        }
+        (desk, asked)
+    }
+
+    pub(in crate::compositions::task_asks) fn codex_answers(&self, turn: &str, message: &str) {
+        let report = |event: &str, field: &str, value: &str| {
+            json!({
+                "hook_event_name": event, "session_id": "0199a2f3-0000-7000-8000-000000000001",
+                "transcript_path": null, "cwd": self.vault(), "model": "gpt-5.6",
+                "turn_id": turn, field: value,
+            })
+        };
+        let keeps = |event: Value| json!({ "keeps": { "type": "event_msg", "payload": event } });
+        let content = json!([{ "type": "text", "text": message, "text_elements": [] }]);
+        let reports = [
+            report("SessionStart", "source", "startup"),
+            report("UserPromptSubmit", "prompt", message),
+            keeps(json!({ "type": "task_started", "turn_id": turn })),
+            keeps(json!({
+                "type": "item_completed", "turn_id": turn,
+                "thread_id": "0199a2f3-0000-7000-8000-000000000001",
+                "item": { "type": "UserMessage", "id": "u", "content": content },
+            })),
+            report("Stop", "last_assistant_message", "seen"),
+            keeps(json!({ "type": "task_complete", "turn_id": turn, "last_agent_message": null })),
+        ];
+        let lines: String = reports.iter().map(|one| format!("{one}\n")).collect();
+        fs::write(self.root.join("home/reports"), lines).unwrap();
+    }
+
+    /// What the latest run of the stand-in for Codex was called with. `None` where none was started since.
+    pub(in crate::compositions::task_asks) fn codex_was_called_with(&self) -> Option<Vec<String>> {
+        let seen = self.root.join("home/seen");
+        let called: Value = serde_json::from_slice(&fs::read(&seen).ok()?).unwrap();
+        fs::remove_file(seen).unwrap();
+        Some(serde_json::from_value(called["args"].clone()).unwrap())
+    }
+
     pub(in crate::compositions::task_asks) fn going_on(&self, with: &Value) -> Value {
         let mut next = self.new_talk();
         next["conversation"] = json!({
@@ -218,8 +309,28 @@ impl PanelDesk {
         next
     }
 
+    /// Whether each agent that opens from here on asks first whether the person trusts the folder. Where it
+    /// did, the ones that wait are told yes.
+    pub(in crate::compositions::task_asks) fn knows_the_folder(&self, is_known: bool) {
+        let asks = self.root.join("home/asks-first");
+        if is_known {
+            fs::remove_file(asks).unwrap();
+        } else {
+            fs::write(asks, "").unwrap();
+        }
+    }
+
     pub(in crate::compositions::task_asks) fn runs_elsewhere(&self, session: &str) {
         fs::write(self.root.join("runs-elsewhere"), session).unwrap();
+    }
+
+    /// The name of the command that every agent left running, or an empty one where that cannot be told.
+    pub(in crate::compositions::task_asks) fn left_running(&self, name: Option<&str>) {
+        let left = self.root.join(LEFT_RUNNING);
+        match name {
+            Some(name) => fs::write(left, name).unwrap(),
+            None => fs::remove_file(left).unwrap(),
+        }
     }
 
     pub(in crate::compositions::task_asks) fn acts(&self) -> Catalogue {

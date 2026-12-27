@@ -1,7 +1,9 @@
 import { useCallback } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { asksForSignIn, readAcpTrouble } from '@/features/acp-session';
+import { asksForSignIn, openRefusalOf, readAcpTrouble } from '@/features/acp-session';
+import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
+import type { WhyNotBegun } from '@/shared/contract/task-asks';
 import { useKnownFailure } from '@/shared/lib/organization/use-known-failure';
 
 import type { NoAnswer } from '../model/job-work';
@@ -17,6 +19,7 @@ export interface RunFailure {
 /** What a run that gave no answer says: the chat's own sentence where it knows the trouble, else `otherwise`. */
 export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer | null }, otherwise: string) => RunFailure {
   const t = useTranslations('acpChat.trouble');
+  const tNotBegun = useTranslations('acpChat.talk.notBegun');
   const tSetup = useTranslations('agentSetup');
   const knownFailure = useKnownFailure();
   return useCallback(({ refusal, noAnswer }, otherwise) => {
@@ -32,6 +35,10 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
       case 'network': return { sentence: t('network.title'), repair: null, raw };
       case 'launch': return { sentence: t('launch.title'), repair: { kind: 'setUp', runtimeId }, raw };
       case 'auth': return { sentence: neverSignedIn ? tSetup('inAgents.why') : t('auth.titleClaude'), repair: { kind: 'signIn', runtimeId }, raw };
+      case 'talkOpen': {
+        const refusal = openRefusalOf(error);
+        return { sentence: refusal.is === 'refused' ? knownFailure({ code: refusal.code }) ?? otherwise : tNotBegun(refusal.why as WhyNotBegun | 'not-heard', { program: nameOfProgram('claude-code') }), repair: null, raw: lines.join('\n') || null };
+      }
       // A turn here has no tools, so it is never put in a mode that asks.
       case 'mode':
       case 'modeInNewChat':
@@ -41,9 +48,8 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
       case 'exited':
       case 'talkGone':
       case 'talkElsewhere':
-      case 'talkOpen':
       case 'talkLost':
       case 'unknown': return { sentence: otherwise, repair: null, raw };
     }
-  }, [knownFailure, t, tSetup]);
+  }, [knownFailure, t, tNotBegun, tSetup]);
 }

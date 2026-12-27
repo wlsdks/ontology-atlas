@@ -6,7 +6,7 @@ import type {
   WorkaroundProgress,
   WorkaroundReport,
 } from "../../src/shared/lib/workarounds";
-import type { FixAgentStart } from "../../src/shared/lib/agent-chat/tauri-acp";
+import type { FixAgentStart } from "../../src/shared/lib/agent-chat/tauri-acp-session";
 import type { CheckPrepared, FixStarted } from "../../src/shared/lib/workarounds/tauri-workarounds";
 
 /** The count names a capability by its document, as Rust does; the map draws it under its own id. */

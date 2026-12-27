@@ -166,7 +166,7 @@
     }
   },
   "runStopped": "This run was stopped before it finished.",
-  "runCutShort": "Atlas closed before this run finished. Pages it may already have changed stand as they are. To run it again, choose Run now.",
+  "runCutShort": "Atlas closed or its window was loaded again before this run finished. Pages it may already have changed stand as they are. To run it again, choose Run now.",
   "stage": {
     "note": "It keeps running wherever you go in the app. Stop ends this run only; the schedule stays on.",
     "label": "Run in progress"
@@ -304,7 +304,7 @@
       "title": "What will happen",
       "checkSourcesReview": "{cadence}, while Atlas is open, Atlas compares each wiki page with the sources it cites and lists the pages whose sources changed under Run history. No file changes.",
       "checkSourcesDraft": "{starts, select, press {When you press Run now} other {{cadence}, while Atlas is open}}, Atlas compares each wiki page with the sources it cites. When a source changed, the agent runs once and writes an updated page as a draft. It never changes the ontology.",
-      "importDraft": "{starts, select, press {When you press Run now} other {{cadence}, while Atlas is open}}, the agent reads {service} and copies new or changed documents into sources/, at most {limit, plural, one {# document} other {# documents}} per run, then writes wiki pages from them as drafts. It never changes the ontology.",
+      "importDraft": "{starts, select, press {When you press Run now} other {{cadence}, while Atlas is open}}, the agent reads {service} and copies new or changed documents into sources/, at most {limit, plural, one {# document} other {# documents}} per run, then writes wiki pages from them as drafts. It never changes the ontology.{starts, select, press { It uses only those tools of {service} whose names say that they read; any other is blocked and named under Run history. It replaces a document only if a service wrote it.} other {}}",
       "reviewOntology": "{starts, select, press {When you press Run now} other {{cadence}, while Atlas is open}}, the agent reads the ontology and its code and proposes one small improvement under Run history. No file changes; you apply a proposal on the map yourself.",
       "recheckMark": "{starts, select, press {When you press Run now} other {{cadence}, while Atlas is open}}, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, never pushing. One press under Run history undoes the run.",
       "checkMapReview": "{cadence}, while Atlas is open, Atlas compares every concept with your files and Git by fixed rules and lists what is new in Review, under To review. No agent and no AI run, and nothing leaves this computer. No document changes.",

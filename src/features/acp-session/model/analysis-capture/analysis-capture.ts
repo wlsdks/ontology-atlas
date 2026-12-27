@@ -19,7 +19,7 @@ import { parseAtlasToolCall } from '@/shared/lib/agent-chat/atlas-tool-call';
 import { presentationRelationKey, presentationRelationKeysForGraphEdge } from '../map-presentation/presentation-trace';
 import { TOOL_LOOKUPS } from '../tool-calls/tool-label';
 import { architectureResultRows, fullBodyResultRows } from '../tool-calls/tool-output-evidence';
-import type { AcpTurnCompletion, AcpTurnStart } from '../use-acp-session';
+import type { AcpTurnCompletion, AcpTurnStart } from '../turns/acp-turn';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 export interface AnalysisGraphSnapshot {

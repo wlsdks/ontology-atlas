@@ -8,7 +8,9 @@
 
 use std::path::Path;
 
-use confined_files::{FormatStanding, Replaces, SidecarError, VaultSidecar, format_standing};
+use confined_files::{
+    FormatStanding, Replaces, Rewritten, SidecarError, StoodThere, VaultSidecar, format_standing,
+};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -157,6 +159,7 @@ struct Snapshot {
     read: BindingsRead,
     /// What a write made from this read replaces.
     replaces: Replaces,
+    stood: StoodThere,
 }
 
 fn snapshot(vault: &Path) -> Snapshot {
@@ -167,12 +170,14 @@ fn snapshot(vault: &Path) -> Snapshot {
             return Snapshot {
                 read: BindingsRead::UnsafePath,
                 replaces: Replaces::Unreadable,
+                stood: StoodThere::NotRead,
             };
         }
         Err(_) => {
             return Snapshot {
                 read: BindingsRead::Malformed,
                 replaces: Replaces::Unreadable,
+                stood: StoodThere::NotRead,
             };
         }
     };
@@ -180,6 +185,7 @@ fn snapshot(vault: &Path) -> Snapshot {
         return Snapshot {
             read: BindingsRead::Missing,
             replaces: Replaces::NoFile,
+            stood: StoodThere::NoFile,
         };
     };
     let read = match parse_state(&stored.text) {
@@ -190,6 +196,7 @@ fn snapshot(vault: &Path) -> Snapshot {
     Snapshot {
         read,
         replaces: Replaces::Read(stored.revision),
+        stood: StoodThere::Text(stored.text),
     }
 }
 
@@ -240,7 +247,8 @@ fn commit(
     vault: &Path,
     bindings: Vec<Written<'_>>,
     replaces: Replaces,
-) -> Result<(), BindingWriteFailure> {
+    stood: StoodThere,
+) -> Result<Rewritten, BindingWriteFailure> {
     let text = answer_format::json::to_string_indented(
         &State {
             contract_version: SOURCE_RECEIPT_VERSION,
@@ -254,9 +262,14 @@ fn commit(
         SidecarError::Unsafe(_) => BindingWriteFailure::UnsafePath,
         _ => BindingWriteFailure::Persistence,
     };
+    let leaves = format!("{text}\n");
     sidecar
-        .replace_text(SOURCE_STATE_FILENAME, &format!("{text}\n"), replaces)
-        .map_err(failed)
+        .replace_text(SOURCE_STATE_FILENAME, &leaves, replaces)
+        .map_err(failed)?;
+    Ok(Rewritten {
+        over: stood,
+        leaves,
+    })
 }
 
 /// Replaces this project's binding and keeps every other. A malformed file blocks the write unless
@@ -265,7 +278,7 @@ pub fn write_source_binding(
     vault: &Path,
     binding: &NewBinding,
     repair: bool,
-) -> Result<(), BindingWriteFailure> {
+) -> Result<Rewritten, BindingWriteFailure> {
     let current = snapshot(vault);
     let kept: Vec<&StoredBinding> = match &current.read {
         BindingsRead::UnsafePath => return Err(BindingWriteFailure::UnsafePath),
@@ -282,12 +295,12 @@ pub fn write_source_binding(
         .map(|stored| Written::Kept(&stored.kept_as_found))
         .collect();
     written.push(Written::New(binding));
-    commit(vault, written, current.replaces)
+    commit(vault, written, current.replaces, current.stood)
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Removal {
-    Removed(usize),
+    Removed { count: usize, file: Rewritten },
     NotBound,
 }
 
@@ -313,8 +326,11 @@ pub fn remove_source_bindings(
     if removed == 0 {
         return Ok(Removal::NotBound);
     }
-    commit(vault, kept, current.replaces)?;
-    Ok(Removal::Removed(removed))
+    let file = commit(vault, kept, current.replaces, current.stood)?;
+    Ok(Removal::Removed {
+        count: removed,
+        file,
+    })
 }
 
 #[cfg(test)]
@@ -382,10 +398,13 @@ mod tests {
             std::fs::read_to_string(sidecar.join(".gitignore")).expect("ignore"),
             confined_files::SIDECAR_IGNORE_TEXT
         );
-        assert_eq!(
-            remove_source_bindings(vault.path(), "a").expect("removes"),
-            Removal::Removed(1)
-        );
+        let removal = remove_source_bindings(vault.path(), "a").expect("removes");
+        let left = std::fs::read_to_string(sidecar.join(SOURCE_STATE_FILENAME)).expect("file");
+        let file = Rewritten {
+            over: StoodThere::Text(after),
+            leaves: left,
+        };
+        assert_eq!(removal, Removal::Removed { count: 1, file });
         assert_eq!(
             remove_source_bindings(vault.path(), "a").expect("none"),
             Removal::NotBound

@@ -388,7 +388,7 @@ describe('the chat of an agent that left a command', () => {
   it('says so with a Stop where the agent itself tells nothing, until it has ended', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await runCommand(true);
-    expect(line()).toHaveTextContent('commandLeft');
+    await waitFor(() => expect(line()).toHaveTextContent('commandLeft'));
     bridge.leftRunning = false;
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(line()).toBeNull();

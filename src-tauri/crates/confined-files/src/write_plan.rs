@@ -98,6 +98,11 @@ impl PlanEntry {
         }
     }
 
+    /// The text the entry was made from, `None` where there was no file.
+    pub fn replaces(&self) -> Option<&str> {
+        self.made_from.as_deref()
+    }
+
     #[must_use]
     pub fn expecting_modified(mut self, modified: Option<ModifiedTime>) -> Self {
         self.expected_modified = modified;

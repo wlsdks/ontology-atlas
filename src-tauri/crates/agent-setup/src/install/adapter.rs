@@ -245,7 +245,7 @@ impl AdapterFetches {
         C: FnOnce() -> CacheCheck,
         R: FnOnce() -> FetchOutcome + Send + 'static,
     {
-        if !crate::registry::chat_eligible(runtime_id) {
+        if !crate::isolation::chat_eligible(runtime_id) {
             return Ok(AdapterReadiness::NotApplicable);
         }
         let (job, stop) = {

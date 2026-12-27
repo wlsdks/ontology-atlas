@@ -64,7 +64,7 @@ const bridge = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
+vi.mock('@/shared/lib/agent-chat/tauri-acp-session', () => ({
   prepareAcpAdapter: async (_runtimeId: string, onProgress: (bytes: number | null) => void) => {
     const held = bridge.prepare;
     if (!held) return 'ready';
@@ -355,7 +355,7 @@ describe('analysis turn capture', () => {
   it('seals exact streamed text into the observer captured before a callback change', async () => {
     const firstDone = vi.fn();
     const secondDone = vi.fn();
-    const first = vi.fn((_start: import('./use-acp-session').AcpTurnStart) => firstDone);
+    const first = vi.fn((_start: import('./turns/acp-turn').AcpTurnStart) => firstDone);
     const second = vi.fn(() => secondDone);
     const { result, rerender } = renderHook(({ observer }) => useAcpSession({ runtimeId: 'claude-acp', vaultRoot: '/original-vault', onTurnStarted: observer }), { initialProps: { observer: first } });
     const starting = result.current.start();

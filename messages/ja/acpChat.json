@@ -254,11 +254,12 @@
   "composerPlaceholderSubject": "{subject}について質問するか、タスクを依頼します",
   "startingSuggestions": "最初のおすすめ依頼",
   "composerHint": "Enterで送信 · ⇧Enterで改行",
+  "filesUndone": "次のファイルへの変更を元に戻しました：{files}{more, plural, =0 {} other {、ほか#件}}。使う前に今の状態を確認してください。",
   "composerWaits": "回答が終わると送信できます",
   "history": "過去の会話",
   "historyUnreadable": "エージェントから過去の会話を読み込めませんでした。",
   "historyCannotGoOn": {
-    "gone": "Claude Codeにこの会話はもうありません",
+    "gone": "{program}にこの会話はもうありません",
     "only-read": "閲覧のみできます"
   },
   "newChat": "新しい会話",
@@ -464,7 +465,7 @@
     "again": "失敗が続く場合は、下の「新しい会話」を押してください。",
     "notReopened": "前の会話を開き直せませんでした。エージェントはここから新しく始まり、前の会話を覚えていません。",
     "talkGone": {
-      "title": "Claude Codeはこの会話を続けられません",
+      "title": "{program}はこの会話を続けられません",
       "hint": "新しい会話は、ここでの話を知りません。"
     },
     "talkElsewhere": {
@@ -473,7 +474,7 @@
       "goOn": "このままここで続ける"
     },
     "talkOpen": {
-      "title": "Claude Codeを始められませんでした"
+      "title": "{program}を始められませんでした"
     },
     "wordsBack": "メッセージは入力欄に戻しました。",
     "talkLost": {
@@ -584,7 +585,7 @@
     "read-only": "Atlas経由でのみ書き込み"
   },
   "modeHint": {
-    "the-persons": "Claude Codeで設定したとおり",
+    "the-persons": "{program}で設定したとおり",
     "default": "リスクのある操作の前に確認します。",
     "plan": "行う内容を計画します。実際には何も実行されません。",
     "auto": "確認するかどうかをエージェントが判断します。",
@@ -706,7 +707,7 @@
     "label": "この会話の接続",
     "badge": "コーディングエージェント",
     "note": "{runtime}がこのコンピュータで動きます。読んだ内容は{runtime}の提供元に送られ、Atlasの記録には含まれません。",
-    "noteTalk": "このコンピュータにインストールされたClaude Codeで動きます。読んだ内容は、お使いのClaude Codeが接続しているサービスに送られ、Atlasの記録には含まれません。"
+    "noteTalk": "このコンピュータにインストールされた{program}で動きます。読んだ内容は、お使いの{program}が接続しているサービスに送られ、Atlasの記録には含まれません。"
   },
   "leaving": {
     "title": "この会話の作業を終了しますか？",
@@ -728,24 +729,34 @@
   },
   "talk": {
     "away": {
-      "first": "Claude Codeの最初の質問はターミナルに出ます。答えると会話が続きます。",
-      "asks": "Claude Codeが質問しています。ターミナルで答えてください。答えるまで待っています。",
+      "trusts": "{program}がこのフォルダを信頼するか、ターミナルで尋ねています。そこで答えると会話が続きます。",
+      "letsHooksRun": "CodexがAtlasのフックを信頼するか、ターミナルで尋ねています。そこで答えると会話が続きます。",
+      "another": "{program}が始める前にターミナルで質問しています。そこで答えると会話が続きます。",
+      "unheard": "{program}からまだ何も届いていません。ターミナルで何か尋ねている可能性があります。",
+      "trustsCodex": "Codexがこのフォルダを信頼するか、ターミナルで尋ねています。そこで答えると会話が続きます。",
+      "asks": "{program}が質問しています。ターミナルで答えてください。答えるまで待っています。",
       "unread": "この会話はターミナルでだけ見られます。",
       "noMore": "このターミナルからはもう何も届きません。会話はターミナルでだけ続きます。",
       "typed": "メッセージはターミナルに書かれています。そこでEnterを押して送ってください。",
-      "untold": "この会話はターミナルでだけ見られます。Claude CodeからAtlasに何も届きません。Claude Codeの設定でフックがオフになっている可能性があります。"
+      "untold": "この会話はターミナルでだけ見られます。{program}からAtlasに何も届きません。{program}の設定でフックがオフになっている可能性があります。",
+      "untoldCodex": "この会話はターミナルでだけ見られます。CodexからAtlasに何も届きません。CodexでAtlasのフックがまだ信頼されていない可能性があります。"
     },
     "terminal": {
-      "first": "Claude Codeの最初の質問はここに出ます。答えると会話が続きます。",
-      "asks": "Claude Codeが質問しています。下のターミナルで答えてください。答えるまで待っています。",
+      "trusts": "{program}がこのフォルダを信頼するか尋ねています。信頼する場合は「Yes」を選んでEnterを押してください。最初は「No」が選ばれているので、Enterだけを押すと{program}が閉じます。",
+      "trustsCodex": "Codexがこのフォルダを信頼するか尋ねています。最初は「Yes」が選ばれているので、Enterだけで信頼したことになります。信頼しない場合は「No」を選ぶと、Codexが閉じます。",
+      "letsHooksRun": "CodexがAtlasのフックを信頼するか尋ねています。フックがあると、Codexの状況がAtlasに届きます。先に読むには「Review hooks」を選んでください。「Trust all」を選ぶと、このリポジトリのフックも信頼します。Atlasを更新すると、もう一度尋ねられることがあります。",
+      "another": "{program}が始める前に質問しています。下で答えると会話が続きます。",
+      "unheard": "{program}からまだ何も届いていません。ここで何か尋ねられたら答えてください。会話が続きます。",
+      "asks": "{program}が質問しています。下のターミナルで答えてください。答えるまで待っています。",
       "unread": "この会話はターミナルでだけ見られます。",
       "noMore": "このターミナルからはもう何も届きません。会話はここでだけ続きます。",
-      "opened": "同じClaude Codeをターミナルで表示しています。",
+      "opened": "同じ{program}をターミナルで表示しています。",
       "back": "会話に戻る",
-      "label": "Claude Codeのターミナル",
+      "label": "{program}のターミナル",
       "open": "ターミナルを開く",
       "typed": "メッセージはターミナルに書かれています。そこでEnterを押して送ってください。",
-      "untold": "この会話はターミナルでだけ見られます。Claude CodeからAtlasに何も届きません。Claude Codeの設定でフックがオフになっている可能性があります。"
+      "untold": "この会話はターミナルでだけ見られます。{program}からAtlasに何も届きません。{program}の設定でフックがオフになっている可能性があります。",
+      "untoldCodex": "この会話はターミナルでだけ見られます。CodexからAtlasに何も届きません。CodexでAtlasのフックがまだ信頼されていない可能性があります。"
     },
     "choice": {
       "title": "選択を求めています",
@@ -767,22 +778,28 @@
       "unheardPast": "この会話の最も古い部分はここにありません。",
       "chose": "選んだ答え：{picked}",
       "left": "この質問はターミナルで答えられたか、ターミナルに戻りました：{target}。ファイルが変わっていても、元に戻す対象に入っていないことがあります。",
-      "nothingTold": "Claude CodeからAtlasに何も届かないため、この会話では変更を元に戻せず、自分だけが書く部分も保護できません。",
-      "notKept": "この会話の場所を書き残せませんでした。Atlasを再起動すると、過去のチャットの一覧に出ません。会話はClaude Codeに残っています。",
+      "nothingTold": "{program}からAtlasに何も届かないため、この会話では変更を元に戻せず、自分だけが書く部分も保護できません。",
+      "notKept": "この会話の場所を書き残せませんでした。Atlasを再起動すると、過去のチャットの一覧に出ません。会話は{program}に残っています。",
       "written": "書き込みましたが、確認が必要です · {detail}。{reason}。",
-      "mayNotHaveArrived": "Atlasの回答がClaude Codeに間に合ったかどうか分かりません：{target}。結果を確かめてください。",
-      "notSeen": "Atlasがこの呼び出しを読み取れなかったため、代わりにClaude Codeが確認しました：{target}。ファイルが変わっていても、元に戻す対象に入っていないことがあります。",
-      "stepFailed": "理由：{reason}"
+      "mayNotHaveArrived": "Atlasの回答が{program}に間に合ったかどうか分かりません：{target}。結果を確かめてください。",
+      "notSeen": "Atlasがこの呼び出しを読み取れなかったため、代わりに{program}が確認しました：{target}。ファイルが変わっていても、元に戻す対象に入っていないことがあります。",
+      "stepFailed": "理由：{reason}",
+      "unseenEnded": "どの画面にも表示されないままこのフォルダで動いていた会話を、Atlasが終了しました：{target}。それまでの作業は残っています。",
+      "beganAgain": "許可の範囲が変わったため、{program}を起動し直しました。{program}は起動時にだけ新しい範囲を受け取ります。会話はそのまま続きます。"
     },
     "notBegun": {
-      "no-program": "このコンピュータにClaude Codeが見つかりません。インストールしてからもう一度試してください。",
-      "wrapped": "ここではClaude Codeの代わりに別のプログラムが始まるため、メッセージを渡しませんでした。",
-      "ended-at-once": "Claude Codeは始まってすぐ終わりました。もう一度試すか、ターミナルで一度起動してください。"
+      "no-program": "このコンピュータに{program}が見つかりません。インストールしてからもう一度試してください。",
+      "wrapped": "ここでは{program}の代わりに別のプログラムが始まるため、メッセージを渡しませんでした。",
+      "ended-at-once": "{program}は始まってすぐ終わりました。もう一度試すか、ターミナルで一度起動してください。",
+      "not-heard": "{program}が答え始めませんでした。最初の確認を待っている可能性があります。このフォルダーのターミナルで一度起動してから、もう一度試してください。",
+      "needs-claude-code": "Codexには、この画面が許すことだけをさせることができません。入力欄の下でClaude Codeを選んでください。"
     },
     "heldBack": {
       "reads-only": "この依頼では読み取りしかできません",
       "not-of-atlas": "別のサーバーがAtlasのサーバーの名前を使っています",
-      "not-judged": "Atlasが時間内に確認できませんでした"
+      "not-judged": "Atlasが時間内に確認できませんでした",
+      "not-of-the-round": "この自動化に許可された作業ではありません",
+      "not-a-read": "名前からは読み取りだけのツールかどうかわかりません"
     },
     "outsidePlace": "この画面で扱うファイルではありません。",
     "offer": {
@@ -797,6 +814,11 @@
         "for-everybody-here": "このフォルダで作業する全員",
         "for-the-person-everywhere": "すべてのフォルダで自分に"
       }
-    }
+    },
+    "commands": {
+      "open": "{program}のコマンド一覧は、ターミナルでだけ見られます。",
+      "later": "{program}のコマンド一覧は、ターミナルでだけ見られます。ターミナルは次のメッセージを送ると開きます。"
+    },
+    "wholeWords": "Codexの言葉は、メッセージを書き終えるたびに届きます。書いている途中はターミナルで見られます。"
   }
 }

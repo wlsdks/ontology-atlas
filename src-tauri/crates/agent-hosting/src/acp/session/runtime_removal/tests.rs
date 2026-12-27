@@ -38,7 +38,7 @@ fn agent_answers(sessions: &AcpSessions, id: &str) {
 }
 
 fn busy_in(sessions: &AcpSessions, id: &str) -> bool {
-    match sessions.hold_for_removal(CLAUDE) {
+    match sessions.hold(CLAUDE) {
         Ok(_) => false,
         Err(busy) => {
             assert_eq!(busy.folder, PathBuf::from("/work").join(id));
@@ -97,7 +97,7 @@ fn idle_chats_of_the_runtime_are_ended_and_no_others() {
         agent_answers(&sessions, id);
     }
     let ended = Mutex::new(Vec::new());
-    let mut hold = sessions.hold_for_removal(CLAUDE).expect("all are idle");
+    let mut hold = sessions.hold(CLAUDE).expect("all are idle");
     hold.end_idle_chats_with(|key| {
         ended.lock().expect("the list").push(key.pid());
         Ok(())
@@ -112,7 +112,7 @@ fn idle_chats_of_the_runtime_are_ended_and_no_others() {
 #[test]
 fn a_start_asked_for_during_the_removal_waits_until_it_is_over() {
     let sessions = AcpSessions::default();
-    let hold = sessions.hold_for_removal(CLAUDE).expect("nothing runs");
+    let hold = sessions.hold(CLAUDE).expect("nothing runs");
     let over = AtomicBool::new(false);
     std::thread::scope(|scope| {
         let start = scope.spawn(|| {

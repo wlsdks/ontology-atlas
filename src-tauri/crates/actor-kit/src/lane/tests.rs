@@ -134,6 +134,34 @@ fn the_asks_of_one_second_share_one_read_and_the_next_second_reads_again() {
     });
 }
 
+/// An ask that comes at the same time as one that may share stays one for a new reading.
+#[test]
+fn an_ask_for_a_new_reading_is_answered_by_none_that_began_before_it() {
+    on_a_paused_clock(async {
+        let source = ScriptedSource::default();
+        let lane = source.lane();
+        assert_eq!(told(&lane).await, Known::Yes(1));
+        advance(SECOND / 10).await;
+        let lane = Arc::new(lane);
+        let anew = tokio::spawn({
+            let lane = Arc::clone(&lane);
+            async move { plain(lane.ask_anew(LIMIT).await) }
+        });
+        tokio::task::yield_now().await;
+        assert_eq!(told(&lane).await, Known::Yes(1));
+        assert_eq!(anew.await.expect("it is answered"), Known::Yes(2));
+        advance(SECOND / 10).await;
+        assert_eq!(told(&lane).await, Known::Yes(2));
+        assert_eq!(source.reads(), 2);
+        source.then(|| Err(Why::Refused));
+        advance(SECOND / 10).await;
+        assert_eq!(
+            plain(lane.ask_anew(LIMIT).await),
+            Known::AsOf(2, Why::Refused)
+        );
+    });
+}
+
 #[test]
 fn a_miss_is_told_at_once_with_the_last_value_and_past_its_age_without_one() {
     on_a_paused_clock(async {
@@ -338,6 +366,6 @@ fn an_older_ask_noted_last_takes_no_newer_one_away() {
         let newer = older + SECOND * 2;
         lane.note(newer);
         lane.note(older);
-        assert_eq!(*lane.asks.borrow(), newer);
+        assert_eq!(lane.asks.borrow().last, newer);
     });
 }

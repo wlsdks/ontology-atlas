@@ -2,16 +2,9 @@ use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use super::registry::{RegistryLaunch, registry_agent};
-
 pub(super) fn npx_package(runtime_id: &str) -> &'static str {
-    match &registry_agent(runtime_id)
-        .unwrap_or_else(|| panic!("missing registry agent: {runtime_id}"))
-        .launch
-    {
-        RegistryLaunch::Npx { package, .. } => package,
-        _ => panic!("runtime is not backed by npx: {runtime_id}"),
-    }
+    crate::launch::adapter_packages::adapter_package(runtime_id)
+        .unwrap_or_else(|| panic!("no adapter for {runtime_id}"))
 }
 
 pub(super) type ProbeClosures<'a> = (

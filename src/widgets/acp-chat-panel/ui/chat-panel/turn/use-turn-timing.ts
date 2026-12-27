@@ -72,7 +72,7 @@ export function useTurnSilence({
     }, 5_000);
     return () => window.clearInterval(id);
   }, [busy, lastTurnUpdateAt, limitMs, status, waitsForPerson]);
-  const turnSilent = busy && silence !== null && silence.basis === lastTurnUpdateAt;
+  const turnSilent = busy && !waitsForPerson && silence !== null && silence.basis === lastTurnUpdateAt;
   const silentMinutes = silence?.minutes ?? 0;
   return { turnSilent, silentMinutes };
 }

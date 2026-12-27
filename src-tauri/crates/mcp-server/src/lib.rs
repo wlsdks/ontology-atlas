@@ -35,4 +35,5 @@ pub mod suggestions;
 pub mod surface;
 pub mod tools;
 pub mod write_checkpoint;
+mod write_receipts;
 pub mod write_tool;

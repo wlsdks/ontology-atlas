@@ -56,7 +56,7 @@ impl Length {
     }
 }
 
-/// For how long somebody waits, as far as Atlas saw it.
+/// For how long somebody waits, works or is idle, as far as Atlas saw it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Waited {
     /// Since before Atlas first looked.
@@ -105,7 +105,7 @@ pub(super) enum Said<'a> {
     AndProjects(&'a str, usize),
     /// These names of worktrees, and so many more sessions.
     AndSessions(&'a str, usize),
-    Age(Length),
+    Age(Waited),
 }
 
 impl Said<'_> {
@@ -358,7 +358,9 @@ impl Said<'_> {
                 format!("{names} ほか{more}件"),
                 format!("{names}，另有 {more} 个"),
             ],
-            Self::Age(length) => {
+            Self::Age(Waited::Unseen) => same(["earlier", "전부터", "以前から", "更早"]),
+            Self::Age(Waited::JustNow) => same(["just now", "방금", "たった今", "刚刚"]),
+            Self::Age(Waited::For(length)) => {
                 let [en, ko, ja, zh] = length.words();
                 [en, format!("{ko}째"), ja, zh]
             }

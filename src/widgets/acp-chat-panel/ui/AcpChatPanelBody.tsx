@@ -5,7 +5,8 @@ import { useAgentDoctor } from '@/features/acp-doctor';
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
 import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { ChangedThisConversation } from '@/features/agent-undo';
-import { authRepairOf, failedRequest, chatWaitKeyOf, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, readAcpTrouble, runningAnswerOf, runningResponder, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
+import { undoneFiles } from '@/shared/lib/agent-undo';
+import { authRepairOf, failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, asksForSignIn, isPlainStartFailure, readAcpTrouble, runningAnswerOf, runningResponder, slashQuery, useAcpSession, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor, type UseSession } from '@/features/acp-session';
 import { MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
 import { ANSWER_FIRST, isAnswerFirst, MessagesUnderWay } from '@/features/talk-box';
 import { folderMappingRun, isMappingActive, useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
@@ -70,17 +71,18 @@ import { formatDate } from '@/shared/lib/locale-text/format-date';
 import type { AcpChatPanelProps, AcpTurnRequest, HeldRequest } from './chat-panel/chat-panel-props';
 import { useHistoryMenu, useSlashMenu } from './chat-panel/composer/use-composer-menus';
 import { useComposerSizing } from '@/shared/lib/agent-chat/use-composer-sizing';
-import { planSubmit } from './chat-panel/composer/outgoing-request';
+import { filesInLine, planSubmit } from './chat-panel/composer/outgoing-request';
 import { toolPickerOptions, toolPickerValueOf } from './chat-panel/composer/tool-picker';
 import { useHeldRequest } from './chat-panel/composer/use-held-request';
 import { useOpeningRequest } from './chat-panel/composer/use-opening-request';
 import { usePermissionReview } from './chat-panel/permission/use-permission-review';
 import { panelNameOf } from '../model/panel-engine';
-import { NeedsTerminalNotice, TalkNotice } from './chat-panel/talk/TalkNotice';
+import { CommandsNotice, NeedsTerminalNotice, TalkNotice, WholeWordsNotice } from './chat-panel/talk/TalkNotice';
 import { TalkTerminal } from './chat-panel/talk/TalkTerminal';
 import { useShownTerminal } from './chat-panel/talk/use-shown-terminal';
 import { useTalkUnderWay } from './chat-panel/talk/use-talk-under-way';
 import { StartFailedLine } from './chat-panel/folder-talk/StartFailedLine';
+import { useKeptTalk } from './chat-panel/folder-talk/use-kept-talk';
 import { useSeenStarting } from './chat-panel/folder-talk/use-seen-starting';
 import { TalkHead } from '@/shared/ui/agent-dock/talk-head';
 import { FirstWords } from '@/shared/ui/agent-dock/first-words';
@@ -116,10 +118,11 @@ export interface AcpChatPanelBodyProps extends AcpChatPanelProps {
   useSession?: UseSession;
   /** Its screen was left with nothing to wait for, so its agent ends unless a command it started runs. */
   leftAtRest?: boolean;
+  isFolderWanted?: boolean;
   /** Its agent ended unasked, and a command that agent had started ended with it or, where that is not `known`, may have. */
   onWorkEnded?: (known: boolean) => void;
   /** Hears the agent program start and end, and why it stays once its screen was left at rest. */
-  onAgentUpChange?: (up: boolean, staysFor: StaysFor | null) => void;
+  onAgentUpChange?: (up: boolean, staysFor: StaysFor | null, isRejoining: boolean) => void;
   /** The opening request a failed or stopped start left unsent on screen; null once the agent is starting again. */
   onOpeningRequestStuck?: (nonce: number | null) => void;
   /** What the person typed while the agent starts, until it goes out or back to the composer; `takeBack` drops it. */
@@ -162,6 +165,7 @@ export function AcpChatPanelBody({
   job = null,
   putAway = false,
   leftAtRest,
+  isFolderWanted,
   onWorkEnded,
   onAgentUpChange,
   runtimes = [],
@@ -245,6 +249,7 @@ export function AcpChatPanelBody({
     runtimeId,
     vaultRoot,
     sessionEnabled,
+    putAway,
     requestScopeKey,
     openingRequest,
     meaningTransitionContext,
@@ -293,6 +298,7 @@ export function AcpChatPanelBody({
     chooseModel,
     chooseMode,
     start,
+    hasKeptTalk,
     send,
     sendInvestigation,
     stopTurn: stopSessionTurn,
@@ -316,6 +322,7 @@ export function AcpChatPanelBody({
     job,
     putAway,
     leftAtRest,
+    isFolderWanted,
     onWorkEnded,
     onWorkReceipt: captureWorkReceipt,
     onTurnStarted: captureTurnStart,
@@ -338,9 +345,10 @@ export function AcpChatPanelBody({
   const status = resting ? 'ready' : sessionStatus;
   useTurnEnd({ status, events, stopping: turnStopping, onTurnEnded });
   const agentUp = isUp && sessionStatus !== 'starting';
+  const isRejoining = talk?.isRejoining ?? false;
   useEffect(() => {
-    onAgentUpChange?.(agentUp, staysFor);
-  }, [agentUp, onAgentUpChange, staysFor]);
+    onAgentUpChange?.(agentUp, staysFor, isRejoining);
+  }, [agentUp, isRejoining, onAgentUpChange, staysFor]);
 
   const [connectStopped, setConnectStopped] = useState(false);
   // Mirrored so the start effects see it without re-running, which would race New chat's own start.
@@ -479,6 +487,7 @@ export function AcpChatPanelBody({
     setNextStepsDismissed,
     onTypedRequestChange,
     onTypedRequestSettled,
+    isBoxElsewhere,
     handedRequests: isBoxElsewhere ? undefined : handedRequests,
     dropHandedRequests,
   });
@@ -510,7 +519,7 @@ export function AcpChatPanelBody({
   });
 
   /** The request waits in sight for an agent that starts, or starts again, or for another conversation of the folder to end. */
-  const holdRequest = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'request'>) => {
+  const holdRequest = useCallback((request: Pick<HeldRequest, 'text' | 'lead' | 'request' | 'undone'>) => {
     returnHeld();
     setHeldRequest({ ...request, runtimeId, vaultRoot });
   }, [returnHeld, runtimeId, setHeldRequest, vaultRoot]);
@@ -586,28 +595,33 @@ export function AcpChatPanelBody({
   const submit = useCallback(() => {
     if (talk !== null && pending !== null && draft.trim() !== '') return setIsEnterRefused(true);
     if (holdsBeforeReturned || goingRequest || (sessionStatus === 'thinking' && (!queues || pending !== null))) return;
-    const plan = planSubmit({ draft, status: sessionStatus === 'thinking' ? 'ready' : sessionStatus, connecting, mustWait, request: seatedRequest, selected: selectedConcept });
+    const files = sessionId === null ? [] : undoneFiles.in(sessionId);
+    const plan = planSubmit({ draft, status: sessionStatus === 'thinking' ? 'ready' : sessionStatus, connecting, mustWait, request: seatedRequest, selected: selectedConcept, undone: files.length > 0 ? t('filesUndone', filesInLine(files)) : null });
     if (!plan) return;
+    const undone = plan.tellsUndone && sessionId !== null ? { conversationId: sessionId, files } : null;
     setDraft('');
     if (sessionStatus === 'thinking') {
+      if (undone) undoneFiles.toldOf(undone);
       void talk?.queue(plan.text).then((went) => {
+        if (!went && undone) undoneFiles.note(undone);
         if (!went) setBox((now) => giveBack(now, plan.lead, seatedRequest));
       });
       return;
     }
     if (plan.hold) {
-      holdRequest({ text: plan.text, lead: plan.lead, request: seatedRequest });
+      holdRequest({ text: plan.text, lead: plan.lead, request: seatedRequest, undone });
       return;
     }
-    sendRequest({ text: plan.text, lead: plan.lead, request: seatedRequest });
-  }, [connecting, draft, goingRequest, holdRequest, holdsBeforeReturned, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionStatus, setBox, setDraft, talk]);
+    sendRequest({ text: plan.text, lead: plan.lead, request: seatedRequest, undone });
+  }, [connecting, draft, goingRequest, holdRequest, holdsBeforeReturned, mustWait, pending, queues, seatedRequest, selectedConcept, sendRequest, sessionId, sessionStatus, setBox, setDraft, t, talk]);
 
   const busy = status === 'thinking';
+  const writesUnseen = talk?.program === 'codex' && busy && pending === null && talk.terminal !== null && shownTerminal === null;
   useTellsOfSignIn({ runtimeId, isRefused: talk === null && trouble?.kind === 'auth', busy, isAnswered: error === null && events.at(-1)?.kind === 'agent' });
   const toolPickerValue = toolPickerValueOf({ runtimeId, models: choices.models, currentModelId: choices.currentModelId });
   const toolPicker = answererPicker({
     value: toolPickerValue,
-    codingAgents: toolPickerOptions({ runtimes: runtimes.map(({ id, label }) => ({ id, label: panelNameOf(id, label) })), runtimeId, runtimeLabel, models: choices.models }),
+    codingAgents: toolPickerOptions({ runtimes: runtimes.map(({ id, label }) => ({ id, label: panelNameOf(id, label) })), runtimeId, runtimeLabel, models: choices.models, isModelHeld: talk !== null && busy }),
     direct: onChooseDirect ? directAnswerers : [],
     // A running turn keeps this dock; another tool keeps its own conversation, as before.
     blocked: { codingAgents: false, direct: busy },
@@ -691,7 +705,11 @@ export function AcpChatPanelBody({
     answer: { kind: 'openThere' },
     agentPid,
   } : null);
-  const clockPhase = turnClockPhaseOf(busy, awaitingAnswer);
+  /** Only the person can go on, in the terminal: what passes meanwhile is no work and no silence of the agent. */
+  const asksAtFirst = isFirstQuestion(talk?.needs ?? null);
+  const waitsInTerminal = busy && (asksAtFirst || talk?.needs === 'asks');
+  // Nothing of the turn has begun before the first question is answered, so its clock begins after it.
+  const clockPhase = asksAtFirst ? null : turnClockPhaseOf(busy, awaitingAnswer);
   const { turnElapsedLabel, turnTookLabel, turnNowMs } = useTurnClock({
     clockPhase, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
   });
@@ -699,7 +717,7 @@ export function AcpChatPanelBody({
   const canType = (folderTalk !== null && events.length === 0 && status === 'error') || status === 'ready' || status === 'thinking' || status === 'idle' || status === 'starting' || asksOwnSignIn || (talk !== null && status === 'error');
   const canSend = status === 'ready';
 
-  const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, waitsForPerson, status, limitMs: turnSilenceLimitMs });
+  const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, waitsForPerson: waitsForPerson || waitsInTerminal, status, limitMs: turnSilenceLimitMs });
 
   const stoppedTurn = stoppedTurnOf({ busy, events, lastUserEventIndex, cancelledWaitTurnId });
   // The tail's box stays under a turn this panel watched run; a reopened conversation has it only for its thoughts.
@@ -841,7 +859,7 @@ export function AcpChatPanelBody({
       requestComposerFocus();
     });
   };
-  const isQuestion = pending ? pending.request.onlyPerson === 'plan' || pending.request.onlyPerson === 'choice' : talk?.needs === 'asks' || talk?.needs === 'first';
+  const isQuestion = pending ? pending.request.onlyPerson === 'plan' || pending.request.onlyPerson === 'choice' : talk?.needs === 'asks' || asksAtFirst;
   const footerStatus = asksOwnSignIn ? null : isQuestion ? 'asked' : awaitingAnswer ? 'awaiting' : displayStatus;
 
   const presentation = usePresentation({
@@ -899,10 +917,13 @@ export function AcpChatPanelBody({
   const isUnsaid = events.every((event) => event.kind === 'notice') && isStageClear;
   const isUnbegun = folderTalk !== null && events.length === 0;
   const isAsleep = isUnbegun && folderTalk.isAsleep && sessionStatus === 'idle';
+  const isBeforeKeptTalk = useKeptTalk({
+    folderTalk, hasKeptTalk, mayLook: isAsleep && !putAway && !folderBusy, hasBegun: !isUnbegun || sessionStatus !== 'idle',
+  });
   /** Its first words stay through the start: only a download, or a request on its way, has more to say. */
-  const saysFirstWords = isUnbegun && !seatedRequestWaiting && !openingWaiting && waitingLead === null && download === null && !connectStopped && !folderBusy;
+  const saysFirstWords = isUnbegun && !isBeforeKeptTalk && !seatedRequestWaiting && !openingWaiting && waitingLead === null && download === null && !connectStopped && !folderBusy;
   /** Tried once: a second failure has the full card, with its cause and the check. */
-  const isStartFailed = isUnbegun && error !== null && !failedAgain && talk === null;
+  const isStartFailed = isUnbegun && error !== null && !failedAgain && (talk === null || isPlainStartFailure(error));
   const isStarting = connecting && !isAsleep;
   const isStartSaid = useSeenStarting(isUnbegun && isStarting);
   const footSays = !isUnbegun || download !== null || folderBusy ? null
@@ -956,7 +977,7 @@ export function AcpChatPanelBody({
         label={t('connection.label')}
         name={runtimeLabel}
         badge={t('connection.badge')}
-        note={talk ? t('connection.noteTalk') : keptNote ?? t('connection.note', { runtime: runtimeLabel })}
+        note={talk ? t('connection.noteTalk', { program: runtimeLabel }) : keptNote ?? t('connection.note', { runtime: runtimeLabel })}
       />}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -998,7 +1019,7 @@ export function AcpChatPanelBody({
             }}
           />
         ) : null}
-        {isUnsaid && emptyNote ? (
+        {isBeforeKeptTalk ? null : isUnsaid && emptyNote ? (
           <div data-testid="acp-chat-empty" className="agent-panel-stage-swap mt-auto">{emptyNote}</div>
         ) : saysFirstWords ? (
           <>
@@ -1073,7 +1094,7 @@ export function AcpChatPanelBody({
             ) : null}
           </TurnTail>
         ) : null}
-        {talk ? <MessagesUnderWay box={underWay} view={talk.view ?? NOTHING_SENT} rowOf={talk.turnMessage} waiting={talk.waiting} /> : null}
+        {talk ? <MessagesUnderWay box={underWay} view={talk.view ?? NOTHING_SENT} rowOf={talk.turnMessage} waiting={talk.waiting} program={talk.program} /> : null}
         {/* Under what the conversation already holds, for a stopped agent that comes back keeps its lines. */}
         {folderWork ? (
           <FolderHeldState t={t} busy={folderWork} openingLead={openingLead} heldLead={waitingLead} onTakeBack={takeBackHeld} />
@@ -1243,14 +1264,17 @@ export function AcpChatPanelBody({
           strayKey={strayKey}
         />
 
+        {talk !== null && shownTerminal === null && slashQuery(draft) !== null ? <CommandsNotice t={t} onOpenTerminal={talk.terminal === null ? null : showTerminal} /> : null}
         {awayNeeds ? <NeedsTerminalNotice t={t} needs={awayNeeds} onOpenTerminal={underWay.openTerminal} /> : null}
         {talkNotice ? <TalkNotice notice={talkNotice} onOpenTerminal={underWay.openTerminal} /> : null}
+        {writesUnseen && !awayNeeds && !talkNotice ? <WholeWordsNotice t={t} onOpenTerminal={showTerminal} /> : null}
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}
         <TurnProgressLine t={t} activity={runningActivity} plan={reportedPlan} />
         {commandLeft ? <CommandLeftLine t={t} commands={commands} onStop={() => void reopen(true)} /> : null}
         <ComposerFooter
           t={t}
           says={footSays}
+          isAtRest={isAsleep}
           runtimeId={runtimeId}
           runtimeLabel={runtimeLabel}
           contextLabel={contextLabel}
