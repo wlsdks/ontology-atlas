@@ -32,10 +32,13 @@ const HARD_TO_CARRY: &str =
     "say \"hi\" & del %PATH% ^ | > out 'one' `two` $env:X \\\"end\\\\\n둘째 줄 한글 !x! \\";
 
 fn stand_in() -> PathBuf {
-    // `target/debug/deps/this.exe` lies beside `target/debug/examples`.
+    // Cargo puts it in `target/debug/examples`, and this test somewhere below `target/debug`.
     let test = std::env::current_exe().unwrap();
-    let built = test.parent().and_then(Path::parent).unwrap();
-    built.join(r"examples\stand_in_agent.exe")
+    let above = test
+        .ancestors()
+        .map(|folder| folder.join(r"examples\stand_in_agent.exe"));
+    let mut built = above.filter(|program| program.is_file());
+    built.next().expect("the stand-in agent is built")
 }
 
 struct HeardAlone(Mutex<Talk>);
@@ -442,7 +445,8 @@ fn a_refused_conversation_begins_anew_with_the_message() {
 fn an_agent_that_is_not_there_is_told_so_and_a_file_of_no_known_form_is_never_run() {
     let desk = Desk::new();
     let (id, screen) = desk.open(Program::Talk(&ClaudeCode, first("hello")));
-    assert_eq!(desk.state(&id).1, Some(Agent::Left(127)));
+    let is_told = || desk.state(&id).1 == Some(Agent::Left(127));
+    until("its leave", is_told, || format!("{:?}", desk.state(&id)));
     until(
         "their shell",
         || screen.letters().contains("PS "),

@@ -107,6 +107,11 @@ fn a_name_that_is_taken_is_not_shared_and_goes_with_its_listener() {
 fn the_folder_and_the_pipe_name_this_account_alone() {
     let (_above, folder) = a_folder();
     let account = powershell("[Security.Principal.WindowsIdentity]::GetCurrent().User.Value");
+    // A descriptor names the computer's first administrator, which a runner is, by two letters.
+    let account = match account.strip_suffix("-500") {
+        Some(_) => "LA".to_owned(),
+        None => account,
+    };
     let listed = powershell(&format!(
         "(Get-Acl -LiteralPath '{}').Sddl",
         folder.display()
@@ -138,10 +143,12 @@ fn another_account_of_the_computer_opens_neither() {
     let pipe = folder.file_name().unwrap().to_string_lossy();
     // The control is a pipe that everybody may open: without it a refusal could be that of the login.
     let script = format!(
-        r"$ErrorActionPreference = 'Stop'
+        r#"$ErrorActionPreference = 'Stop'
 $name = 'atlas' + (Get-Random -Maximum 99999999)
 $secret = ConvertTo-SecureString ('Aa1!' + [Guid]::NewGuid()) -AsPlainText -Force
 New-LocalUser -Name $name -Password $secret | Out-Null
+Add-LocalGroupMember -SID S-1-5-32-545 -Member $name
+$words = "$env:PUBLIC\$name.ps1"
 try {{
   $asks = @'
 $told = @()
@@ -160,13 +167,16 @@ exit [int](($told -join ' ') -ne 'opened refused refused') * 10 + [int]($told[0]
   $everyone = New-Object Security.Principal.SecurityIdentifier 'S-1-1-0'
   $all.AddAccessRule((New-Object IO.Pipes.PipeAccessRule $everyone, 'FullControl', 'Allow'))
   $open = New-Object IO.Pipes.NamedPipeServerStream('atlas-open-to-all', 'InOut', 1, 'Byte', 'Asynchronous', 0, 0, $all)
-  $words = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($asks))
+  Set-Content -LiteralPath $words -Value $asks
   $login = New-Object Management.Automation.PSCredential $name, $secret
-  $ran = Start-Process powershell.exe -Credential $login -WorkingDirectory C:\ -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-EncodedCommand', $words
+  $ran = Start-Process powershell.exe -Credential $login -WorkingDirectory C:\ -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $words
   $ran.Handle | Out-Null
   if (-not $ran.WaitForExit(60000)) {{ $ran.Kill(); 'hung' }} else {{ 'left ' + $ran.ExitCode }}
   $open.Dispose()
-}} finally {{ Remove-LocalUser -Name $name }}",
+}} finally {{
+  Remove-LocalUser -Name $name
+  Remove-Item -LiteralPath $words -ErrorAction SilentlyContinue
+}}"#,
         file = folder.join("servers.json").display(),
     );
     assert_eq!(powershell(&script), "left 0");

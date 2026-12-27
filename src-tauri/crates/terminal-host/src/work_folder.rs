@@ -43,10 +43,10 @@ impl WorkFolder {
         {
             return None;
         }
-        let below = if written.is_relative() {
-            written
-        } else {
+        let below = if written.has_root() {
             self.below(&written)?
+        } else {
+            written
         };
         // The name as it was given: a disk may know only one of its spellings.
         let real = where_it_leads(&self.folder.join(path));
@@ -60,7 +60,7 @@ impl WorkFolder {
     }
 
     pub(crate) fn holds(&self, path: &str) -> bool {
-        Path::new(path).is_absolute() && matches!(self.leads(path), Some(Leads::Inside(_)))
+        Path::new(path).has_root() && matches!(self.leads(path), Some(Leads::Inside(_)))
     }
 
     /// From the folder as Git names it, or the whole path to where it leads outside.
