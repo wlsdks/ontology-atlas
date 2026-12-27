@@ -43,7 +43,7 @@
     "detail": "It then applies to every app. Work starts as soon as you allow it.",
     "begun": "It goes on as soon as you allow it.",
     "ask": "Open System Settings",
-    "appDetail": "If macOS shows a window, allow it there. If not, open the details of Atlas Hand in System Settings and turn on “Control Your Entire Mac and All Apps”. Once it is on, macOS does not ask again.",
+    "appDetail": "If macOS shows a window, allow it there. To allow every app at once, remove Atlas Hand from the list in System Settings, add it again and press “Override System Protections”.",
     "steps": {
       "open": "Press “Open System Settings”.",
       "add": "Press Add (+) under the list and choose Atlas Hand under “Recently Requested”.",

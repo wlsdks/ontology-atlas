@@ -29,7 +29,7 @@
     },
     "missing": {
       "title": "macOS does not allow {app} yet",
-      "detail": "If macOS shows a window, allow it there. If not, open the details of Atlas Hand in System Settings and turn on “Control Your Entire Mac and All Apps”. Once it is on, macOS does not ask again."
+      "detail": "If macOS shows a window, allow it there. To allow every app at once, remove Atlas Hand from the list in System Settings, add it again and press “Override System Protections”."
     },
     "keepOff": "If Ontology Atlas is in the list too, leave it off. Switched on, every command in an Atlas terminal could press other apps.",
     "ask": "Open System Settings"
