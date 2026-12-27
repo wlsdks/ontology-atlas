@@ -38,6 +38,7 @@ import { useDraftSeating } from '../model/use-draft-seating';
 import { usePanelDismissal } from '../model/use-panel-dismissal';
 import { useRecentChanges } from '../model/use-recent-changes';
 import { useVaultAgent } from '../model/use-vault-agent';
+import type { PreparedRequest } from '@/shared/lib/agent-chat/message-box';
 import { AgentAnswererSelect } from './AgentAnswererSelect';
 import { SentLogDoor, SentToSentence, useSentLog, useSentTo } from './SentTo';
 import { AgentStageBody } from './AgentStageBody';
@@ -97,7 +98,7 @@ export function VaultAgentPanel({
   /** Opens the project's data sheet, where the code folder is connected. */
   onConnectSource?: () => void;
   /** A first message handed over from outside: a prefill, not a send. `nonce` seats the same sentence again. */
-  prefillRequest?: { text: string; nonce: number } | null;
+  prefillRequest?: PreparedRequest | null;
   /** The coding-agent dock's resize handle, from the page that remembers the width. */
   resizeHandle?: ReactNode;
   /** False when the panel comes back on its own, so focus stays where the person is. */

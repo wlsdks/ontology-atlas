@@ -80,8 +80,7 @@ became bound to its front end (SOURCE systems S20).
 The picture is the target. Not built, with the slice that brings each:
 `agent-keeper` (S20), `run-plan` and `standing-work` (S22), `model-providers` (S23).
 `repository-state` waits with S07 and `agent-facts` with S08, both refused; `agent-status` was not needed by
-S09. `turn-engine` holds a task's conversation over `agent-talk`; every other chat still runs in the page, over the
-pipes of `agent-hosting`, until S52 and S18.
+S09. `turn-engine` holds every conversation over `agent-talk`.
 
 One request, top to bottom:
 
@@ -306,7 +305,7 @@ One that is large and needs nothing of the window is a crate of the feature's na
   transport can reach a domain around the dispatcher.
 
 **Growth inside a module** is held once its crate stands: an area crate of more than 30,000 lines with its tests takes no new
-file; edits always pass (T26). The first crate over it was `agent-hosting`, and the slice that cut it built the rule.
+file; edits always pass (T26). The first crate over it spoke with agent programs, and the slice that cut it built the rule.
 
 **No legacy list.** Every shipped module at the top of the app crate is one of its four named places, or T20 fails with "a
 new domain starts as a crate: `pnpm operation:new -- --domain=<new>`". No place names another, in whatever way it is spelled,
@@ -350,8 +349,7 @@ built. The names are working names, settled as each leaves. A dash: not measured
 | `build-output-clearing` (from `work-screen`) | `build_output` | 2,553 | `agents-at-work`, `git-calls` | — |
 | `worktree-cleanup` (from `work-screen`) | `cleanup` | 2,204 | `agents-at-work`, `git-calls`, `connected-code`, `granted-vault` | — |
 | `computer-load` (from `work-screen`) | `load`, `process_signal`, `dev_server_stop` | 2,307 | `agents-at-work`, `git-calls` | — |
-| `agent-hosting` (left, then cut inside) | speaking with an agent program: of `acp`, `session`, `conversations`, `operations`; the row below was in it when it left | 7,344 | `agent-setup`, `workarounds`, `git-calls`, `connected-code`, `granted-vault` | 15 % before the cut |
-| `agent-setup` (cut from `agent-hosting`) | having one ready: `install`, `isolation`, `launch`, `detection`, `listed_agents`, `doctor`, `runtime`, `agent_process`, `bounded_line`, `connectors` | 9,583 | `granted-vault`, `model-calls` | not measured |
+| `agent-setup` (left inside a crate that spoke with agent programs, which is gone) | having one ready: `install`, `isolation`, `detection`, `listed_agents`, `runtime`, `agent_process`, `connectors` | 5,951 | `granted-vault`, `model-calls` | not measured |
 | `gray-area` (left) | `gray_area` | 2,186 | `document-recheck`, `git-calls`, `granted-vault` | 6 % |
 | `vault-screens` (left) | `open_vault`, `source_search`, `source_text`, `organization` | 9,480 | `document-recheck`, `git-calls`, `granted-vault` | 12 % |
 | `automations` (left) | `automations` | 703 | `agent-harness`, `vault-screens`, `git-calls`, `granted-vault` | 6 % |
@@ -398,7 +396,7 @@ does. The app's Tauri features bring menu code that a Windows program can load o
 it the crate's tests stop before the first one. `family_boundary.rs` refuses an area that lacks it.
 
 *Why this order.* Nothing leaves before what it stands on: `granted-vault`; the thin edges; `git-calls` and `connected-code`; then the
-areas on them, two at a time, since each edits the same shared lists; `agent-hosting`, `gray-area` and `vault-screens`; `automations`.
+areas on them, two at a time, since each edits the same shared lists; `agent-setup`, `gray-area` and `vault-screens`; `automations`.
 Then the cuts inside. `model-calls` was first because the others stand on it, not for its gain.
 
 *What it buys, measured.* One changed line to a built test program, on an M5 Pro, the second and third of

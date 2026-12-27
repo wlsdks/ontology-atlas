@@ -140,7 +140,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async () =
 }));
 
 const noWiki = { name: 'vault', getDirectoryHandle: async () => { throw Object.assign(new Error('missing'), { name: 'NotFoundError' }); } };
-const READY_CLAUDE = { id: 'claude-acp', label: 'Claude', state: 'ready', verified: true, isolated: true };
+const READY_CLAUDE = { id: 'claude-acp', label: 'Claude', state: 'ready', verified: true };
 
 function review(id: string, name: string): RoundRecord {
   return {

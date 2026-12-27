@@ -7,6 +7,7 @@ use super::{
 };
 use crate::conversation_record::{ConversationRecord, GroupFile, NOT_COPIED, Place, WriteGroup};
 use crate::held_back::held_back;
+use crate::told_turn::WhyCannotTell;
 use crate::undo_error::UndoError;
 
 /// Of a text the person decides on.
@@ -105,7 +106,11 @@ impl UndoStore {
                     id: group.id.clone(),
                     turn: group.turn,
                     undone: group.undone_at_ms.is_some(),
-                    why: group.why,
+                    why: if file.is_not_copied() {
+                        Some(WhyCannotTell::NotCopied)
+                    } else {
+                        group.why
+                    },
                     file: self.changed_file(
                         state,
                         record,

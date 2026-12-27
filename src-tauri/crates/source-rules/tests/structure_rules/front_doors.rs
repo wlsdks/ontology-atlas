@@ -19,8 +19,8 @@ use crate::tree_names::File;
 /// What a crate opens for the root alone.
 const BEHIND: [&str; 4] = ["commands", "launch", "operations", "reads"];
 pub const ROOT: &str = "src/lib.rs";
-/// The crates only the root names anything of. This one deletes sign-ins and reads the secrets of the
-/// connected tools: `agent-hosting` asks it for the first while it holds the sessions.
+/// The crates only the root names anything of. This one deletes sign-ins and holds the secrets of the
+/// connected tools.
 const FOR_THE_ROOT: [&str; 1] = ["agent_setup"];
 /// The one crate that names the HTTP client.
 const NETWORK: &str = "crates/model-calls/src/";

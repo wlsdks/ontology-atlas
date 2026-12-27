@@ -37,4 +37,4 @@ export type ShownText = { "kind": "no-file" } | { "kind": "text", text: string, 
 /**
  * Why nobody can tell who made a change.
  */
-export type WhyCannotTell = "since-a-command" | "over-the-agents" | "tool-without-proof" | "not-heard";
+export type WhyCannotTell = "since-a-command" | "over-the-agents" | "tool-without-proof" | "not-heard" | "not-copied";

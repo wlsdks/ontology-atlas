@@ -9,12 +9,9 @@ export const RUNTIME = {
   verified: true,
   icon: null,
   brandInk: null,
-  launchKind: "npx",
   state: "ready",
   cliPath: "/opt/homebrew/bin/claude",
-  adapterPath: null,
-  adapterPackage: "@agentclientprotocol/claude-agent-acp",
-  isolated: true,
+  
 };
 
 type Box = { x: number; y: number; width: number; height: number; fontSize: number };

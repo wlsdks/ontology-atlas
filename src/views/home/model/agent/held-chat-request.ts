@@ -18,9 +18,10 @@ export type HeldChatDelivery =
 
 /**
  * Where a held request's words go once the dock opens: a `draft` only fills the input box, which
- * sends nothing until the person presses send; a `send` becomes the conversation's first turn.
+ * sends nothing until the person presses send; a `send` becomes the conversation's first turn. With
+ * nobody ready every request is a draft: who answers it, and when, is the person's to decide by then.
  */
-export function heldChatDelivery(prompt: string | null, mode: AgentChatIntentMode): HeldChatDelivery | null {
+export function heldChatDelivery(prompt: string | null, mode: AgentChatIntentMode, canAnswer = true): HeldChatDelivery | null {
   if (!prompt) return null;
-  return mode === "draft" ? { kind: "composer-draft", text: prompt } : { kind: "opening-turn", text: prompt };
+  return mode === "draft" || !canAnswer ? { kind: "composer-draft", text: prompt } : { kind: "opening-turn", text: prompt };
 }

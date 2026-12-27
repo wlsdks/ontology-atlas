@@ -17,7 +17,7 @@ mod shell_word;
 mod tool;
 
 pub use calls::{CallsOfClaudeCode, FileLeft, FilesOfACall, Over, ReadsCalls, TextOf};
-pub use claude::{ClaudeCode, address_in_folder};
+pub use claude::ClaudeCode;
 pub use codex::{CallsOfCodex, Codex, address_may_be_seen, command_may_be_seen};
 pub use tool::Tool;
 
@@ -32,7 +32,8 @@ pub struct Program {
     pub provider: &'static str,
     /// What starts it in a terminal.
     pub command: &'static str,
-    pub signs_in: SignsIn,
+    /// Its own, where its name alone does not lead to its sign-in.
+    pub sign_in_command: Option<&'static str>,
     /// Whether the settings Atlas writes for it make it ask before every call of a tool, a tool server's
     /// too, so Atlas's own server need not ask as well.
     pub settings_make_it_ask: bool,
@@ -71,14 +72,6 @@ pub enum RunningTurn {
     GoesOnUnasked,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SignsIn {
-    /// Atlas installs it and signs it in, for a folder of its own.
-    InAtlas,
-    /// Only by this command in a terminal: Atlas uses that sign-in.
-    InATerminal(&'static str),
-}
-
 /// A chat opens for each of these and for no other. Joining requires a run of the installed app that shows
 /// a refusal that writes nothing, a yes that writes, and a new question after one yes, for every way it writes.
 pub static PROGRAMS: [Program; 2] = [claude::PROGRAM, codex::PROGRAM];
@@ -86,16 +79,6 @@ pub static PROGRAMS: [Program; 2] = [claude::PROGRAM, codex::PROGRAM];
 /// `None` for a program Atlas has no recording of.
 pub fn program_of(id: &str) -> Option<&'static Program> {
     PROGRAMS.iter().find(|program| program.id == id)
-}
-
-/// The mode Atlas holds the program in, where nothing else makes it ask.
-pub fn held_in_mode(id: &str) -> Option<&'static str> {
-    let program = program_of(id)?;
-    (program.opens_in == OpensIn::AskingMode).then_some(program.asking_mode)
-}
-
-pub fn signs_in_atlas(id: &str) -> bool {
-    program_of(id).is_some_and(|program| program.signs_in == SignsIn::InAtlas)
 }
 
 /// A stand-in for Claude Code with an input line, whose drawing is made up. Perl runs it.

@@ -230,12 +230,10 @@
     "copyCommandName": "コマンドをコピー：{command}",
     "details": "詳細",
     "facts": {
-      "adapter": "接続ツール",
       "license": "ライセンス",
       "proprietary": "プロプライエタリ",
       "verified": "Atlasでの検証",
       "notFound": "このコンピューターで見つかりません",
-      "none": "なし",
       "program": "プログラム"
     },
     "waiting": "ブラウザでサインインを完了してください。",

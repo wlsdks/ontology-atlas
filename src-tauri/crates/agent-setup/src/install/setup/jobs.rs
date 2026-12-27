@@ -1,6 +1,5 @@
-//! The installs in flight, one per agent: a second press joins the first, Stop and the app's exit
-//! end it, and the reason of the last one that failed waits for the person to come back. None starts
-//! while a removal deletes what one would add.
+//! The installs in flight, one per agent: a second press joins the first, and the app's exit
+//! ends it. None starts while a removal deletes what one would add.
 
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -8,7 +7,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use crate::install::failure::{InstallError, Reason};
-use crate::runtime::AcpInstallProgress;
 use machine_calls::process_key::ProcessKey;
 
 pub(crate) type Outcome = Result<(), InstallError>;
@@ -19,8 +17,6 @@ pub struct SetupJobs {
     state: Mutex<Jobs>,
     /// A removal ended, or the app closes.
     may_go_on: Condvar,
-    /// In memory only: after a restart the plan reads the computer again.
-    failures: Mutex<HashMap<String, InstallError>>,
     closing: AtomicBool,
 }
 
@@ -44,10 +40,8 @@ impl Drop for NoInstall<'_> {
 #[derive(Default)]
 pub struct SetupJob {
     pub(super) stop: AtomicBool,
-    /// The process running now, so Stop can end it.
+    /// The process running now, so a stop can end it.
     process: Mutex<Option<ProcessKey>>,
-    /// The last step report, for a screen that comes back between two of them.
-    progress: Mutex<Option<AcpInstallProgress>>,
     outcome: Mutex<Option<Outcome>>,
     finished: Condvar,
 }
@@ -77,14 +71,6 @@ impl SetupJob {
         }
     }
 
-    pub(super) fn note_progress(&self, progress: AcpInstallProgress) {
-        *hold(&self.progress) = Some(progress);
-    }
-
-    pub(super) fn last_progress(&self) -> Option<AcpInstallProgress> {
-        hold(&self.progress).clone()
-    }
-
     pub(super) fn set_process(&self, key: Option<ProcessKey>) {
         *hold(&self.process) = key;
     }
@@ -96,24 +82,11 @@ struct Running<'a> {
     runtime_id: &'a str,
     job: Arc<SetupJob>,
     outcome: Outcome,
-    failure_before: Option<InstallError>,
 }
 
 impl Drop for Running<'_> {
     fn drop(&mut self) {
         let outcome = std::mem::replace(&mut self.outcome, Ok(()));
-        let to_keep = match &outcome {
-            Ok(()) => None,
-            Err(error) => match error.reason {
-                Reason::Stopped => None,
-                // Nothing ran, so the reason before still stands.
-                Reason::PlanChanged => self.failure_before.take(),
-                _ => Some(error.clone()),
-            },
-        };
-        if let Some(failure) = to_keep {
-            hold(&self.jobs.failures).insert(self.runtime_id.to_string(), failure);
-        }
         hold(&self.jobs.state).running.remove(self.runtime_id);
         *hold(&self.job.outcome) = Some(outcome);
         self.job.finished.notify_all();
@@ -121,14 +94,8 @@ impl Drop for Running<'_> {
 }
 
 impl SetupJobs {
-    /// Kept with the install it tells of, so a screen that comes back between two reports has one.
-    pub(crate) fn note_progress(&self, progress: &AcpInstallProgress) {
-        if let Some(job) = progress.install_of().and_then(|id| self.running(id)) {
-            job.note_progress(progress.clone());
-        }
-    }
-
-    pub(super) fn running(&self, runtime_id: &str) -> Option<Arc<SetupJob>> {
+    #[cfg(test)]
+    fn running(&self, runtime_id: &str) -> Option<Arc<SetupJob>> {
         hold(&self.state).running.get(runtime_id).cloned()
     }
 
@@ -178,19 +145,10 @@ impl SetupJobs {
             runtime_id,
             job,
             outcome: Err(InstallError::failed("the install ended without a word")),
-            failure_before: hold(&self.failures).remove(runtime_id),
         };
         running.outcome = catch_unwind(AssertUnwindSafe(|| work(&running.job)))
             .unwrap_or_else(|_| Err(InstallError::failed("the install panicked")));
         running.outcome.clone()
-    }
-
-    pub(super) fn last_failure(&self, runtime_id: &str) -> Option<InstallError> {
-        hold(&self.failures).get(runtime_id).cloned()
-    }
-
-    pub fn forget_failure(&self, runtime_id: &str) {
-        hold(&self.failures).remove(runtime_id);
     }
 
     /// The app is exiting: every Install stops, and its run removes what it added.
@@ -209,10 +167,6 @@ mod tests {
     use super::*;
 
     const ID: &str = "claude-acp";
-
-    fn full() -> InstallError {
-        InstallError::new(Reason::DiskFull, "npm error code ENOSPC")
-    }
 
     /// The person who pressed gets an answer, one who joined gets the same, and nothing says
     /// "running" afterwards, which would refuse Remove and every later press.
@@ -241,23 +195,6 @@ mod tests {
         assert_eq!(jobs.run_or_join(ID, |_| Ok(())), Ok(()));
     }
 
-    #[test]
-    fn the_last_failure_waits_until_the_next_run_starts() {
-        let jobs = SetupJobs::default();
-        assert_eq!(jobs.run_or_join(ID, |_| Err(full())), Err(full()));
-        assert_eq!(jobs.last_failure(ID), Some(full()));
-        assert_eq!(jobs.last_failure("codex-acp"), None);
-        let _ = jobs.run_or_join(ID, |_| Err(Reason::PlanChanged.into()));
-        assert_eq!(jobs.last_failure(ID), Some(full()), "nothing ran");
-        let during = std::cell::Cell::new(true);
-        let _ = jobs.run_or_join(ID, |_| {
-            during.set(jobs.last_failure(ID).is_some());
-            Err(Reason::Stopped.into())
-        });
-        assert!(!during.get(), "an old reason stood beside a new run");
-        assert_eq!(jobs.last_failure(ID), None, "a Stop is not a failure");
-    }
-
     /// The keychain may hold a removal for two minutes; a quit must not wait for the install behind it.
     #[test]
     fn a_quit_ends_an_install_that_waits_for_a_removal() {
@@ -276,7 +213,6 @@ mod tests {
             drop(removal);
             assert_eq!(ended, Ok(Err(Reason::Stopped.into())));
         });
-        assert_eq!(jobs.last_failure(ID), None);
     }
 
     #[test]

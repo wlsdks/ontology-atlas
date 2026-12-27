@@ -217,7 +217,7 @@ has been told what was published, and has acknowledged a body it was reading. A 
 at once: its present is not whole, and nobody is told it.
 
 **R-EVT-9. Withdrawn with S16: a line being written to an agent when its deadline passes is `Unsettled`, never
-"failed".** No act writes a line to an agent any more, and `acp_send` answers the page alone until S18.
+"failed".** No act writes a line to an agent any more.
 
 
 ## 8. What is kept on disk, and why it is not a second store

@@ -6,11 +6,7 @@
  */
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
 
-
-/**
- * Must equal `SECRET_REF_KEY` in `src-tauri/crates/agent-setup/src/connectors/secrets.rs` (a parity contract checks);
- * a drift would send the reference itself to the agent as the token.
- */
+/** A connector's value that is a secret holds this key and its reference, never the value. */
 export const ACP_SECRET_REF_KEY = '__atlasSecretRef';
 
 /** Rust `ConnectorSecretStatus` (serde camelCase). */

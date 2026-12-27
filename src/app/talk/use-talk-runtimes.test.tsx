@@ -13,11 +13,11 @@ const codex = vi.hoisted(() => ({ state: 'cli-missing' as string }));
 vi.mock('@/shared/lib/agent-chat/tauri-acp', async (original) => ({
   ...await original<typeof import('@/shared/lib/agent-chat/tauri-acp')>(),
   detectAcpRuntimes: async (options?: { probeLogin?: boolean }): Promise<Partial<AcpRuntimeStatus>[]> => [{
-    id: 'claude-acp', label: 'Claude', icon: null, brandInk: null, verified: true, isolated: true,
+    id: 'claude-acp', label: 'Claude', icon: null, brandInk: null, verified: true,
     chattedBefore: claude.chattedBefore,
     state: (options?.probeLogin ? claude.state : 'login-unknown') as AcpRuntimeStatus['state'],
   }, {
-    id: 'codex-acp', label: 'Codex', icon: null, brandInk: null, verified: true, isolated: true,
+    id: 'codex-acp', label: 'Codex', icon: null, brandInk: null, verified: true,
     state: codex.state as AcpRuntimeStatus['state'],
   }],
 }));

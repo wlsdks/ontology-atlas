@@ -148,18 +148,6 @@ describe('outbound inventory', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('lists package downloads whenever an agent adapter launches through npx or uvx', () => {
-    const registry = JSON.parse(readFileSync(join(ROOT, 'src-tauri/crates/agent-setup/src/listed-agents.json'), 'utf8')) as {
-      agents?: { launch?: { kind?: string } }[];
-    };
-    const kinds = new Set((registry.agents ?? []).map((agent) => agent.launch?.kind));
-    expect(kinds.size).toBeGreaterThan(0);
-    const adapter = OUTBOUND_PATHS.find((row) => row.id === 'adapter-packages');
-    if (kinds.has('npx') || kinds.has('uvx')) expect(adapter).toBeDefined();
-    if (kinds.has('npx')) expect(adapter?.hosts).toContain('npm-registry');
-    if (kinds.has('uvx')) expect(adapter?.hosts).toContain('python-package-index');
-  });
-
   it('lets no screen fetch or load an image from a remote origin', () => {
     const tauri = JSON.parse(readFileSync(join(ROOT, 'src-tauri/tauri.conf.json'), 'utf8')) as {
       app: { security: { csp: Record<string, string> } };

@@ -179,7 +179,7 @@ test.describe("agent destination chat", () => {
     const runners = [
       { id: 'claude-acp', label: 'Claude Code' },
       { id: 'codex-acp', label: 'Codex' },
-    ].map(runner => ({ ...runner, verified: true, isolated: true, icon: null, brandInk: null, description: '', website: null, license: null, launchKind: 'npx', cliPath: '/fixture/cli', adapterPath: null, adapterPackage: null }));
+    ].map(runner => ({ ...runner, verified: true, icon: null, brandInk: null, description: '', website: null, license: null, cliPath: '/fixture/cli' }));
     await installDesktopRailRuntime(page, {}, {
       fast: runners.map(runner => ({ ...runner, state: 'login-unknown' })),
       probed: runners.map(runner => ({ ...runner, state: 'ready' })),
@@ -208,7 +208,7 @@ test.describe("agent destination chat", () => {
   test('a queued task without a named runner waits for verified detection', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const runtime = { id: 'claude-acp', label: 'Claude Code', verified: true, isolated: true, icon: null, brandInk: null, description: '', website: null, license: null, launchKind: 'npx', cliPath: '/fixture/cli', adapterPath: null, adapterPackage: null };
+    const runtime = { id: 'claude-acp', label: 'Claude Code', verified: true, icon: null, brandInk: null, description: '', website: null, license: null, cliPath: '/fixture/cli' };
     await installDesktopRailRuntime(page, {}, {
       fast: [{ ...runtime, state: 'login-unknown' }],
       probed: [{ ...runtime, state: 'ready' }],

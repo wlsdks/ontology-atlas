@@ -1,7 +1,6 @@
 import { answerSourceText } from "./answer-source-text";
 import { type CompileTurnName, installCompileTurnPlayer } from "../helpers/compile-turn-player";
 import { boardAnswer } from "../helpers/work-status-answers";
-import { type PlacedFiles, writeRule, writeRuleFakes } from "../helpers/write-rule-stand-in";
 import { answerFlatLayouts } from "./fake-layout-command";
 import { type AgentCall, type AgentTalks, type AgentTalksOptions, type AgentToolCall, installAgentTalks, type PastTalk } from "./agent-talks";
 import { fakeOperations } from "./fake-operations";
@@ -30,9 +29,9 @@ export const LIBRARY_WORK_CODEX_CONFIG = buildCodexConfigToml(
 
 const RUNTIME = {
   id: "claude-acp", label: "Claude Code", description: "", website: null, license: null,
-  verified: true, icon: null, brandInk: null, launchKind: "npx", state: "ready",
-  cliPath: "/opt/homebrew/bin/claude", adapterPath: null,
-  adapterPackage: "@agentclientprotocol/claude-agent-acp", isolated: true,
+  verified: true, icon: null, brandInk: null, state: "ready",
+  cliPath: "/opt/homebrew/bin/claude", 
+  
 };
 
 /** The one ask that `wait` puts and `write` waits for. */
@@ -46,14 +45,12 @@ const ACP_RUNTIMES: Record<LibraryWorkRuntimeId, typeof RUNTIME> = {
     id: "claude-acp",
     label: "Claude Code",
     cliPath: "/opt/homebrew/bin/claude",
-    adapterPackage: "@agentclientprotocol/claude-agent-acp@0.75.1",
   },
   "codex-acp": {
     ...RUNTIME,
     id: "codex-acp",
     label: "Codex",
     cliPath: "/opt/homebrew/bin/codex",
-    adapterPackage: "@agentclientprotocol/codex-acp@1.10.0",
   },
 };
 
@@ -279,8 +276,6 @@ export async function installLibraryWorkHarness(
      * drive the permission card, which an in-vault Markdown write skips once undo is ready.
      */
     askBeforeEveryWrite?: boolean;
-    /** Where Rust places a file the agent asks for; outside the folder unless a spec says otherwise. */
-    placed?: PlacedFiles;
     runtimeId?: LibraryWorkRuntimeId;
     /**
      * Detect every one of these runtimes instead of the one `runtimeId` names. Two or more turn
@@ -500,9 +495,7 @@ export async function installLibraryWorkHarness(
   );
   await pickedFolderOpens(page);
   // The folder is in no Git repository, so it has no sessions to list.
-  writeRule.placed = options.placed ?? 'elsewhere';
   await fakeOperations(page, {
-    ...writeRuleFakes,
     acts_cut_off: () => [],
     work_status_read: () => boardAnswer({ status: "not-repository", root: "", repository: "", baseBranch: null }),
   });

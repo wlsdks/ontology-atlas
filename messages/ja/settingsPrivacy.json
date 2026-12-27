@@ -22,7 +22,6 @@
   "destinations": {
     "your-runner-address": "入力したローカルモデルサーバのアドレス",
     "npm-registry": "npmパッケージレジストリ",
-    "python-package-index": "Python Package Index（PyPI）",
     "your-connector-urls": "このフォルダのMCPサーバ（アドレス、またはこのコンピュータ上のプログラム）",
     "your-git-remote": "お使いのGitリモート",
     "your-coding-tool-provider": "コーディングエージェント自身のプロバイダ"
@@ -34,7 +33,6 @@
     "local-runner": "ローカルモデルサーバ",
     "jev": "外部モデルでのレビュー",
     "tool-downloads": "コーディングエージェントのインストール",
-    "adapter-packages": "エージェントの接続ツールのダウンロード",
     "connectors": "MCPサーバ",
     "git-remote": "Gitのプッシュ・プル・フェッチ",
     "coding-tools": "コーディングエージェント",

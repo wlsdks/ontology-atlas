@@ -24,13 +24,12 @@ fn a_stale_copy_in_an_old_nvm_version_does_not_beat_the_real_one() {
         vec!["v22.15.0".into(), "v24.16.0".into()],
     );
     let (is_exec, list, read) = probe_with(&files, &dirs);
-    let probe = FsProbe {
+    let disk = Disk {
         is_executable: &is_exec,
         list_dir: &list,
         read_text: &read,
-        login_ok: &|_, _, _, _| None,
     };
-    let out = detect_runtimes(Some(Path::new("/home/me")), None, &probe, None, None);
+    let out = detect_runtimes(Some(Path::new("/home/me")), None, &disk, None, None);
     let claude = out.iter().find(|r| r.id == "claude-acp").unwrap();
     assert_eq!(
         claude.cli_path.as_deref(),
@@ -59,15 +58,14 @@ fn a_usable_node_never_brings_a_stale_agent_in_front_of_the_real_one() {
     dirs.insert(PathBuf::from("/usr/local/bin"), vec!["node".into()]);
     let searched = |files: &HashSet<PathBuf>| {
         let (is_exec, list, read) = probe_with(files, &dirs);
-        let probe = FsProbe {
+        let disk = Disk {
             is_executable: &is_exec,
             list_dir: &list,
             read_text: &read,
-            login_ok: &|_, _, _, _| None,
         };
         let home = Some(Path::new("/home/me"));
-        let dirs = candidate_bin_dirs(home, None, &probe, None, Some(atlas));
-        let found = |name: &str| resolve_command(name, &dirs, &probe);
+        let dirs = candidate_bin_dirs(home, None, &disk, None, Some(atlas));
+        let found = |name: &str| resolve_command(name, &dirs, &disk);
         (dirs.clone(), found("claude"))
     };
     let real = Some(PathBuf::from("/home/me/.local/bin/claude"));
@@ -98,15 +96,14 @@ fn a_usable_node_never_brings_a_stale_agent_in_front_of_the_real_one() {
 
 #[test]
 fn managed_bin_dir_is_last_so_the_users_own_tool_wins() {
-    let probe = FsProbe {
+    let disk = Disk {
         is_executable: &|_: &Path| true,
         list_dir: &|_: &Path| Vec::new(),
         read_text: &|_: &Path| None,
-        login_ok: &|_: &str, _: &Path, _: &[&str], _: &str| None,
     };
     let managed = PathBuf::from("/app-data/managed-node/bin");
     let path = std::env::join_paths([Path::new("/usr/local/bin")]).unwrap();
-    let dirs = candidate_bin_dirs(None, Some(&path), &probe, Some(&managed), None);
+    let dirs = candidate_bin_dirs(None, Some(&path), &disk, Some(&managed), None);
 
     assert_eq!(
         dirs.last(),
@@ -133,13 +130,12 @@ fn a_node_that_does_not_count_gives_its_place_to_one_that_does() {
             dirs.insert(PathBuf::from(dir), vec!["node".into()]);
         }
         let (is_exec, list, read) = probe_with(&files, &dirs);
-        let probe = FsProbe {
+        let disk = Disk {
             is_executable: &is_exec,
             list_dir: &list,
             read_text: &read,
-            login_ok: &|_, _, _, _| None,
         };
-        let found = candidate_bin_dirs(None, Some(&path), &probe, None, Some(own));
+        let found = candidate_bin_dirs(None, Some(&path), &disk, None, Some(own));
         found.into_iter().take(3).collect::<Vec<_>>()
     };
     let paths = |dirs: [&str; 3]| dirs.map(PathBuf::from).to_vec();

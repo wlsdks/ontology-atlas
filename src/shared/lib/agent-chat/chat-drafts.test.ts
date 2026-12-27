@@ -65,4 +65,14 @@ describe('the unsent words of a chat dock', () => {
     expect(createChatDraftStore(SHOP).read()).toEqual(EMPTY_CHAT_DRAFT);
     expect(endingLosesWords()).toBe(false);
   });
+
+  it('keeps a request nobody could answer past its screen, whole, until it is sent or removed', () => {
+    const request = { lead: 'Correct the description.', detail: null, full: 'Correct the description.', isKept: true };
+    const box = seatRequest(ordinary.box, request);
+    createChatDraftStore(SHOP).write({ box, prefillNonce: 7 });
+    expect(createChatDraftStore(SHOP).read()).toEqual({ box, prefillNonce: null });
+    expect(endingLosesWords()).toBe(true);
+    createChatDraftStore(SHOP).write({ box: writeIn(box, ''), prefillNonce: 7 });
+    expect(createChatDraftStore(SHOP).read().box).toMatchObject({ draft: ordinary.box.draft, request: null });
+  });
 });

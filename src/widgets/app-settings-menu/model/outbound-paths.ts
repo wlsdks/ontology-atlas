@@ -9,7 +9,6 @@ const OUTBOUND_AUDIT_LOG = '.ontology-atlas/llm-audit.jsonl';
 export const OUTBOUND_DESTINATION_PLACEHOLDERS = [
   'your-runner-address',
   'npm-registry',
-  'python-package-index',
   'your-connector-urls',
   'your-git-remote',
   'your-coding-tool-provider',
@@ -73,13 +72,6 @@ export const OUTBOUND_PATHS: readonly OutboundPath[] = [
     id: 'tool-downloads',
     trigger: 'press',
     hosts: ['nodejs.org', 'npm-registry'],
-    carries: 'no-folder-content',
-    recordedIn: null,
-  },
-  {
-    id: 'adapter-packages',
-    trigger: 'press',
-    hosts: ['npm-registry', 'python-package-index'],
     carries: 'no-folder-content',
     recordedIn: null,
   },
