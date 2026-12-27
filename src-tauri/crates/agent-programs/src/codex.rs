@@ -10,8 +10,10 @@ mod kept;
 mod patch;
 mod record;
 mod report;
+mod script;
 mod step;
 mod toml_words;
+mod unended;
 
 pub use calls::CallsOfCodex;
 pub use handed::{address_may_be_seen, command_may_be_seen};
@@ -129,6 +131,11 @@ impl TalkProgram for Codex {
     /// It takes no question from a hook before a call, and tells of no file that it reads in its shell.
     fn holds_a_limit_by(&self) -> HoldsBy {
         HoldsBy::ItsCall
+    }
+
+    /// It ends one of a turn only where the person has it end them all.
+    fn leaves_commands_at_a_stop(&self) -> bool {
+        true
     }
 
     /// Its first hook runs as its first turn begins, which may be after its servers have started.

@@ -234,6 +234,7 @@ export function AcpChatPanelBody({
   } = useTurnCapture({
     runtimeId,
     vaultRoot,
+    fixId,
     sessionEnabled,
     putAway,
     requestScopeKey,
@@ -826,8 +827,8 @@ export function AcpChatPanelBody({
   const jumpShown = transcriptFollow.jumpVisible && !presentationVisible;
   const transcriptMask = chatTranscriptMask(transcriptScrolled, jumpShown);
 
-  const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds, stoppedToolIds } =
-    useTranscriptModel({ events, error, status, lastUserEventIndex, vaultRoot, stoppedRequestId: cancelledWaitTurnId, knownSlugs, onHoverSlug, answerFold });
+  const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds, leftToolIds, stoppedToolIds } =
+    useTranscriptModel({ events, commandsRun: commands.length > 0, error, status, lastUserEventIndex, vaultRoot, stoppedRequestId: cancelledWaitTurnId, knownSlugs, onHoverSlug, answerFold });
   const tail = turnTailOf({
     busy,
     stillWanted: isTurnStillWanted(lastUserEventId, cancelledWaitTurnId, error),
@@ -981,6 +982,7 @@ export function AcpChatPanelBody({
           markdownComponents={markdownComponents}
           noticeActions={noticeActions}
           liveToolIds={liveToolIds}
+          leftToolIds={leftToolIds}
           silent={turnSilent}
           awaitingToolId={awaitingToolId}
           declinedToolIds={declinedToolIds}

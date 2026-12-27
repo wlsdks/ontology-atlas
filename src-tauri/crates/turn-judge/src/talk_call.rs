@@ -18,6 +18,8 @@ pub struct TalkCall<'a> {
     /// The name Atlas's server has in this run alone; `None` when it has none.
     pub atlas_server: Option<&'a str>,
     pub server_from: ServerFrom,
+    /// `REGISTERED_SERVER` as the program writes it in the name of a tool.
+    pub registered_server: &'a str,
     pub asking: AgentAsks,
 }
 
@@ -90,6 +92,9 @@ const OPEN_BY_WHAT_THEY_ARE_GIVEN: [&str; 9] = [
     "patch_concept",
 ];
 const REPOSITORY: &str = "repoRoot";
+/// The name under which Atlas has a person's own program register its server. Anybody may give it to another
+/// server, so it lets nothing go: it only has the person asked.
+pub const REGISTERED_SERVER: &str = "ontology-atlas";
 /// The tools a run of its own may use without a question, for its settings file.
 pub fn tools_open_in_a_talk() -> impl Iterator<Item = &'static str> {
     OPEN_WHATEVER_THEY_ARE_GIVEN.into_iter()
@@ -102,6 +107,14 @@ impl TalkCall<'_> {
 
     pub fn is_of_atlas(&self) -> bool {
         self.of_atlas().is_some()
+    }
+
+    /// A write of the server the person registered that Atlas's own would not do without a question.
+    pub fn asks_as_atlas_would(&self, opened: &OpenedFolders) -> bool {
+        atlas_tool(self.tool, self.registered_server).is_some_and(|tool| {
+            matches!(rule_of(tool), Some(ToolRule::Writes { .. }))
+                && self.opens(tool, opened) == TalkRuling::Asks
+        })
     }
 
     /// As far as its name tells, a tool of Atlas's server among them.
@@ -128,7 +141,11 @@ impl TalkCall<'_> {
             }
             (TurnLimit::ReadsOnly, CallDoes::Runs | CallDoes::NotKnown) => self.asks(limit),
             (TurnLimit::AsksEachWrite, CallDoes::Writes | CallDoes::NotKnown) => TalkRuling::Asks,
-            _ => of_atlas.map_or(TalkRuling::LeftToTheAgent, |tool| self.opens(tool, opened)),
+            _ => match of_atlas {
+                Some(tool) => self.opens(tool, opened),
+                None if self.asks_as_atlas_would(opened) => TalkRuling::Asks,
+                None => TalkRuling::LeftToTheAgent,
+            },
         }
     }
 

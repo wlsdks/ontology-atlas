@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { inTalk, newClaude, resetPanel, talkNow, waitFor } from '@/tests/helpers/panel-over-talk';
 import type { ClaudeInTalk } from '@/tests/helpers/claude-in-talk';
-import { lineOf, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
+import { lineOf, ran, saidOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { TURN_STOP_GRACE_MS } from '@/features/acp-session/model/talk/use-talk-session';
 import { ToastProvider } from '@/shared/ui';
 
@@ -300,6 +300,22 @@ describe('the chat at rest beside a command it left', () => {
   it.each(['nothing', 'not-known'] as const)('says nothing where the answer is %s', async (what) => {
     await atRestBeside(what);
     expect(line()).toBeNull();
+  });
+
+  it('says on the row of a command left at Stop that it runs, and that it was stopped only once it is over', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { claude, talk } = await atWork();
+    const outcome = () => document.querySelector('[data-acp-entry="tool"]')?.getAttribute('data-tool-outcome');
+    await inTalk(() => talk.add('c1', ran('sleep 90', 'runs', 0, null)));
+    await waitFor(() => expect(outcome()).toBe('running'));
+    runs(claude, ['sleep']);
+    fireEvent.click(screen.getByTestId('acp-chat-stop'));
+    await stands('ready');
+    await waitFor(() => expect(line()).toHaveTextContent('sleep'));
+    expect(outcome()).toBe('running');
+    runs(claude, 'nothing');
+    await lookAgain();
+    expect(outcome()).toBe('cancelled');
   });
 
   it('ends it at a press of Stop, and goes on in the same conversation', async () => {

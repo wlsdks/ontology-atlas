@@ -156,8 +156,9 @@ impl Talk {
                 last,
                 left_running,
             } => {
-                // A stop ends the turn, and tells nothing of what an earlier one left behind.
-                if how != Ended::Stopped || self.left_running.is_none() {
+                // That a stop left nothing says nothing of what an earlier turn left behind.
+                let is_known = self.left_running.is_some() && left_running == RunsOn::Nothing;
+                if how != Ended::Stopped || !is_known {
                     self.left_running = Some(left_running);
                 }
                 self.rest(turn, at, how, last, left_running, now);
