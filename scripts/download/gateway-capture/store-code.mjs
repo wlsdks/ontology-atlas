@@ -1,6 +1,5 @@
 // The example store's code, as two commits hold it: `STORE_CODE_FIRST` is every file of the first
-// commit, `STORE_CODE_PARTIAL_REFUND` every file the second one adds or changes, whole. The order of
-// the second map is the order the Overview lists the files in. Text only: nothing here runs.
+// commit, `STORE_CODE_PARTIAL_REFUND` every file the second one adds or changes, whole. Text only: nothing here runs.
 
 const MONEY_FIRST = `/** An amount in the currency's smallest unit, so no sum is ever rounded. */
 export type Money = number;

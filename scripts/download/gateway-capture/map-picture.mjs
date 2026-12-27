@@ -1,4 +1,4 @@
-// What a capture reads off the app's Flat map: where its marks are, which of them the picture rings,
+// What a capture reads off the app's Flat map: where its marks are,
 // what the app draws over the map, and when the camera rests. Every map opens with `?e2e=1`.
 
 /** The concepts on screen and drawn at more than half their ink, in window pixels. */
@@ -22,55 +22,6 @@ export function drawnNames(page) {
       box: { left: box.left + label.minX, right: box.left + label.maxX, top: box.top + label.minY, bottom: box.top + label.maxY },
     }));
   });
-}
-
-/**
- * The ids of the concepts a window picture draws an amber ring round, read from its pixels, so it is
- * what the map drew: each warm amber pixel near a concept counts for the nearest one, and a concept
- * is ringed when its pixels surround it on at least three sides. O(pixels × concepts on screen).
- */
-export async function ringedOnPicture(page, shot) {
-  const drawn = await drawnConcepts(page);
-  return page.evaluate(
-    async ({ data, nodes }) => {
-      // The app's content policy refuses a data: fetch, so the bytes are decoded here.
-      const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const context = canvas.getContext("2d");
-      context.drawImage(bitmap, 0, 0);
-      const { width, height } = canvas;
-      const pixels = context.getImageData(0, 0, width, height).data;
-      const scale = width / window.innerWidth;
-      const reach = 14 * scale;
-      const sides = nodes.map(() => new Set());
-      const counts = nodes.map(() => 0);
-      for (let y = 0; y < height; y += 1) {
-        for (let x = 0; x < width; x += 1) {
-          const at = (y * width + x) * 4;
-          const red = pixels[at];
-          const green = pixels[at + 1];
-          const blue = pixels[at + 2];
-          if (!(red > 150 && green > 100 && blue < 120 && red - blue > 70 && red >= green)) continue;
-          let best = -1;
-          let bestDistance = reach;
-          for (let index = 0; index < nodes.length; index += 1) {
-            const distance = Math.hypot(nodes[index].x * scale - x, nodes[index].y * scale - y);
-            if (distance < bestDistance) {
-              bestDistance = distance;
-              best = index;
-            }
-          }
-          if (best < 0) continue;
-          counts[best] += 1;
-          const node = nodes[best];
-          sides[best].add(`${Math.sign(Math.round(x - node.x * scale))}${Math.sign(Math.round(y - node.y * scale))}`);
-        }
-      }
-      return nodes.filter((_, index) => counts[index] >= 12 && sides[index].size >= 4).map((node) => node.id);
-    },
-    { data: shot.toString("base64"), nodes: drawn },
-  );
 }
 
 /** The surfaces the app draws over the map (toolbar, legend, panel) and the window left of it, outermost only. */

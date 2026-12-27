@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-import { ATLAS_REPOSITORY, sha256 } from "./capture-context.mjs";
+import { ATLAS_REPOSITORY } from "./capture-context.mjs";
 
 function git(repository, ...gitArgs) {
   return execFileSync("git", ["-C", repository.dir, ...gitArgs], { encoding: "utf8", maxBuffer: 64 << 20 });
@@ -125,48 +125,4 @@ export function evidenceTextPairs(pairs, repository = ATLAS_REPOSITORY) {
     before: read(() => git(repository, "show", `${commit}:${file}`)),
     after: read(() => readFileSync(path.join(repository.dir, file), "utf8")),
   }));
-}
-
-export function changeBriefing(startEpoch, endEpoch, repository = ATLAS_REPOSITORY) {
-  const raw = git(
-    repository,
-    "log",
-    "--first-parent",
-    "--diff-merges=first-parent",
-    "--name-only",
-    "--format=%x1e%H%x1f%ct%x1f%s%x1f%B%x1f",
-    `--since-as-filter=@${startEpoch - 1}`,
-    `--until=@${endEpoch - 1}`,
-    "HEAD",
-    "--",
-  );
-  const commits = raw
-    .split("\x1e")
-    .filter((block) => block.trim())
-    .map((block) => {
-      const [hash, committed, subject, message, rest] = block.split("\x1f");
-      return {
-        hash,
-        subject,
-        message: message.trim(),
-        messageComplete: true,
-        committedAt: new Date(Number(committed) * 1000).toISOString(),
-        paths: rest.split("\n").filter((line) => line.trim()),
-      };
-    });
-  const head = headCommit(repository);
-  const tip = commits[0]?.hash ?? null;
-  const base = tip ? git(repository, "rev-parse", `${commits.at(-1).hash}^`).trim() : null;
-  return {
-    status: "measured",
-    sourceRoot: repository.sourceRoot,
-    snapshot: sha256(`${head}:${startEpoch}:${endEpoch}`),
-    head,
-    base,
-    tip,
-    commits,
-    netPaths: tip ? git(repository, "diff", "--name-only", base, tip).split("\n").filter(Boolean) : null,
-    limit: 200,
-    partialReasons: [],
-  };
 }

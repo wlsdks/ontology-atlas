@@ -5,14 +5,12 @@ import { existsSync, statSync } from "node:fs";
 
 import { citedPaths } from "../../design/look/cited-paths.mjs";
 import { askHeldFolder, HELD_FOLDER_QUESTIONS, readListedFolder, readPickedFolder, readProjectOutline, resyncOpenFolder, startOpenFolder } from "../../design/look/open-folder-program.mjs";
-import { askAgentFileScan } from "../../design/look/agent-file-scan-program.mjs";
 import { answerProjectSource } from "../../design/look/project-source-program.mjs";
 import { ANALYSES, analysesAnswer, askServeProgram, isRecordFetch, RECORD_FILES, recordAnswer, TEXT_COMMANDS } from "../../design/look/source-text-program.mjs";
-import { ATLAS_REPOSITORY, MTIME, sha256, VAULT_PATH } from "./capture-context.mjs";
+import { ATLAS_REPOSITORY, MTIME, sha256 } from "./capture-context.mjs";
 import * as files from "./fake-filesystem.mjs";
 import { branchFacts, changedFileCount, fileLines, repositoryChanges, repositoryCommit, repositoryHistory } from "./git-screen-answers.mjs";
 import {
-  changeBriefing,
   commitDiff,
   evidenceTextPairs,
   gitHistory,
@@ -230,15 +228,8 @@ export function makeBridge(overlay, unstubbed, { repository = ATLAS_REPOSITORY, 
         return commitDiff(input.hash, repository);
       case "git_document_diff":
         return { path: input.relativePath, diff: "", untracked: false, tooLarge: false };
-      case "scan_agent_files": {
-        const answer = await askAgentFileScan({ ...files.harnessTree(repository), excludedFolder: VAULT_PATH });
-        if ("error" in answer) throw answer.error;
-        return answer.ok.scan;
-      }
       case "vault_analyses":
         return analysesAnswer(analysisFiles(input.vaultPath));
-      case "git_change_briefing":
-        return changeBriefing(input.startEpoch, input.endEpoch, repository);
       case "git_briefing_repositories":
         return [];
       case "git_briefing_saved_pull_descriptions":
