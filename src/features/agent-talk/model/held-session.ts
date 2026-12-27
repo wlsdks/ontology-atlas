@@ -1,3 +1,4 @@
+import type { WrittenBy } from '@/shared/contract/task-asks';
 import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
 
 import type { TalkEvent, TalkSessionStatus } from './conversation/talk-events';
@@ -10,7 +11,6 @@ import type { TalkSessionSummary } from './session-summaries';
 import type { SessionTalk } from './talk/session-talk';
 import type { TaskBaselineCaptureResult } from './tauri-task-baseline';
 import type { TalkTurnCompletion, TalkTurnStart } from './turns/talk-turn';
-import type { RequestAuthor } from './turns/send-turn';
 
 export interface UseTalkSessionOptions {
   runtimeId: string;
@@ -59,6 +59,10 @@ export interface UseTalkSessionOptions {
    * worktree, and Atlas holds the program to it.
    */
   fixId?: string | null;
+  /** This chat shows what the agent does in the person's apps, with a Stop. Read as an agent starts. */
+  mayHaveHand?: boolean;
+  /** Asked as a request goes: it is none of the person's own, so the agent uses none of their apps for it. */
+  isHandWithheld?: () => boolean;
   /** Another conversation holds the folder, which has one agent: until it lets go, nothing here starts one. */
   folderHeld?: boolean;
 }
@@ -70,7 +74,7 @@ export interface UseTalkSessionOptions {
  * `giveBack`: the agent turned out to rest, so whoever wrote the request keeps it for the next one. Only
  * the app can end an agent under a request; one that the page holds itself is looked at before `take`.
  */
-export type SendRequest = (text: string, shown?: string, author?: RequestAuthor, take?: () => boolean, giveBack?: (to?: 'box') => void) => Promise<boolean>;
+export type SendRequest = (text: string, shown?: string, author?: WrittenBy, take?: () => boolean, giveBack?: (to?: 'box') => void) => Promise<boolean>;
 
 /**
  * Why the agent of a conversation left at rest stays: a command it started runs, or `perhaps` one

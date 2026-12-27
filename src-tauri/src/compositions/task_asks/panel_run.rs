@@ -18,6 +18,7 @@ use terminal_host::{
     Attaches, JudgesCalls, LONGEST_FIRST_MESSAGE, Mode, ModelName, RuledRun, RuledStart, RulesFor,
     Servers, Settings, Tools,
 };
+use turn_door::HandFor;
 use turn_judge::tools_open_in_a_talk;
 use uuid::Uuid;
 
@@ -31,15 +32,18 @@ use crate::{
 };
 
 use super::operations::{
-    AtlasServerFor, HandedConnector, LeftRunning, RoundChanges, TalkMode, TalkOpenFailure,
-    TalkOpenInput, TalkProgram, TalkRun,
+    AtlasServerFor, HandOfTalk, HandedConnector, LeftRunning, RoundChanges, TalkMode,
+    TalkOpenFailure, TalkOpenInput, TalkProgram, TalkRun,
 };
+use super::panel_hand::{HandOfRun, PanelHand};
 use super::panel_judge::{JudgeOfPanel, NotesOf};
 use super::panels::{Lines, LinesFor, RunKind};
 use super::service_tool::as_tools_are_named;
 
 /// No connector may have a name that begins so: what Atlas lets through unasked goes by the server's name.
 const OF_ATLAS: &str = "atlas-vault";
+/// Nor be this one or begin with it and `_`, for the same reason: its tools are `mcp__atlas-hand__<tool>`.
+const OF_THE_HAND: &str = crate::mac_hand::SERVER;
 
 type FindToken = dyn Fn(&str) -> Option<String> + Send + Sync;
 type FindLines = dyn Fn(&RunKind, &Path, LinesFor) -> Option<PathBuf> + Send + Sync;
@@ -49,6 +53,7 @@ type KeepsConversation = dyn Fn(&Path, &Path) -> bool + Send + Sync;
 type RunsElsewhere = dyn Fn(&SessionName) -> bool + Send + Sync;
 type FindOwnMode = dyn Fn(&Path, &Path, Option<&str>) -> Mode + Send + Sync;
 type LooksUnder = dyn Fn(ProcessKey) -> LeftRunning + Send + Sync;
+type FindServer = dyn Fn(&str, &Path, Option<&Path>) -> Option<PathBuf> + Send + Sync;
 type FindFix = dyn Fn(&str, &str) -> Result<PlaceOfFix, NoFolderOfFix> + Send + Sync;
 
 /// What only the app knows.
@@ -73,6 +78,10 @@ pub(crate) struct OfTheApp {
     pub(crate) own_mode: Box<FindOwnMode>,
     /// What an agent under the shell of its terminal started that still runs. It waits for one look.
     pub(crate) runs_under: Box<LooksUnder>,
+    pub(crate) hand: HandFor,
+    /// The file by which Claude Code would load another server of a name in a folder, also by the settings
+    /// folder of the account where that is known.
+    pub(crate) file_naming: Box<FindServer>,
 }
 
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {
@@ -291,7 +300,9 @@ pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
     let mut names = BTreeSet::new();
     for one in asked.connectors.as_slice() {
         let name = as_tools_are_named(one.name.as_str());
-        let is_taken = name.is_empty() || name.starts_with(&as_tools_are_named(OF_ATLAS));
+        let is_taken = name.is_empty()
+            || name.starts_with(&as_tools_are_named(OF_ATLAS))
+            || of_the_hand(&name);
         if is_taken || !names.insert(name) {
             return Err(TalkOpenFailure::ConnectorNameTaken);
         }
@@ -307,6 +318,12 @@ pub(crate) fn check(asked: &TalkOpenInput) -> Result<(), TalkOpenFailure> {
         GrantedSource::named(root.as_str()).map_err(|_| TalkOpenFailure::NoFolder)?;
     }
     Ok(())
+}
+
+/// `name` as tools are named: every sign that is no letter and no digit is a `_` there.
+fn of_the_hand(name: &str) -> bool {
+    let rest = name.strip_prefix(&as_tools_are_named(OF_THE_HAND));
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
 }
 
 /// It reads the person's settings whatever it is told and always has its shell, so nothing holds it to a fix or
@@ -364,10 +381,17 @@ fn model(asked: &TalkOpenInput) -> Result<Option<ModelName>, TalkOpenFailure> {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct OfOpening {
+pub(crate) struct OfOpening<'a> {
     pub(crate) id: Uuid,
     /// By which the panel knows its conversation, and finds its undo.
     pub(crate) conversation: Uuid,
+    /// The settings folder of the account that keeps a conversation which goes on.
+    pub(crate) account: Option<&'a Path>,
+}
+
+pub(crate) struct Prepared {
+    pub(crate) run: RuledRun,
+    pub(crate) hand: HandOfTalk,
 }
 
 /// Reads the keychain where a connector has a token.
@@ -377,15 +401,26 @@ pub(crate) fn prepare(
     asked: &TalkOpenInput,
     start: RuledStart,
     name_of_atlas_server: &str,
-    of: OfOpening,
-) -> Result<RuledRun, TalkOpenFailure> {
+    of: OfOpening<'_>,
+) -> Result<Prepared, TalkOpenFailure> {
     let receipts = matches!(asked.run, TalkRun::InTheFolder {}).then(ReceiptsFile::create);
     let receipts = receipts.transpose().unwrap_or_else(|error| {
         log::warn!("what the tools of the map write is asked about in an undo: {error}");
         None
     });
     let receipts_file = receipts.as_ref().map(ReceiptsFile::path);
-    let servers = app.servers(asked, name_of_atlas_server, receipts_file)?;
+    let mut servers = app.servers(asked, name_of_atlas_server, receipts_file)?;
+    let (hand, told_of_hand) = match PanelHand::of(app, asked, place, of) {
+        HandOfRun::Given(hand, entry) => {
+            servers.insert(OF_THE_HAND.to_owned(), entry);
+            (Some(hand), HandOfTalk::Given {})
+        }
+        HandOfRun::NameTaken(file) => {
+            let file = file.to_string_lossy().into_owned();
+            (None, HandOfTalk::NameTaken { file })
+        }
+        HandOfRun::None => (None, HandOfTalk::None {}),
+    };
     let atlas_server = match asked.atlas_server {
         AtlasServerFor::Nobody {} => None,
         AtlasServerFor::TheFolder { .. } => Some(name_of_atlas_server.to_owned()),
@@ -403,8 +438,9 @@ pub(crate) fn prepare(
         connected_code(asked).as_deref(),
         atlas_server.as_deref(),
         NotesOf::of(asked, of.conversation, receipts),
+        hand,
     );
-    Ok(RuledRun {
+    let run = RuledRun {
         program: asked.program.kept().talks(),
         start,
         message: asked.message.as_str().to_owned(),
@@ -434,8 +470,13 @@ pub(crate) fn prepare(
         atlas_server,
         limit: limit_of(asked, asked.limit),
         message_id: of.id,
+        written_by: asked.hand_for,
         limit_of_talk: limit_of(asked, asked.limit_of_talk),
         judge: judge.map(|judge| Arc::new(judge) as Arc<dyn JudgesCalls>),
+    };
+    Ok(Prepared {
+        run,
+        hand: told_of_hand,
     })
 }
 

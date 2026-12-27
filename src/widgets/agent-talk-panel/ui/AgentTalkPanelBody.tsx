@@ -3,11 +3,14 @@ import { createPortal } from 'react-dom';
 import { useTranslations } from 'use-intl';
 
 import { usePublishChatWait } from '@/shared/lib/agent-chat/chat-waits';
+import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 import { ChangedThisConversation } from '@/features/agent-undo';
 import { undoneFiles } from '@/shared/lib/agent-undo';
-import { failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
+import { failedRequest, chatWaitKeyOf, isFirstQuestion, isSendableSuggestion, nextStepsBesideCodeToMap, readsOnly, isPlainStartFailure, readTalkTrouble, runningAnswerOf, runningResponder, slashQuery, talkProgramOf, VAULT_MCP_SERVER_NAME, type ChatSuggestion, type StaysFor } from '@/features/agent-talk';
+import { MacHandRecord, MacHandSteps, MacHandStrip, usePublishHandTalk } from '@/features/mac-hand';
+import { useAskBeforeEveryWrite } from '@/shared/lib/preferences/agent-write-preferences';
 import { ANSWER_FIRST, isAnswerFirst, isTurnOpen, MessagesUnderWay } from '@/features/talk-box';
-import { useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
+import { folderMappingRun, isMappingActive, useMappingSessions, useMappingStage, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { useGrantedVaultFiles } from '@/entities/vault-session';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
@@ -40,6 +43,8 @@ import { ComposerInput } from './chat-panel/composer/ComposerInput';
 import { ChoicesRow, ComposerFooter } from './chat-panel/composer/ComposerFooter';
 import { CommandLeftLine, SeatedDetailDisclosure, TurnProgressLine, TurnSilentNotice } from './chat-panel/composer/composer-notices';
 import { ErrorCard } from './chat-panel/ErrorCard';
+import { MacHandAskSlot } from './chat-panel/mac-hand/MacHandAskSlot';
+import { useMacHandTalk } from './chat-panel/mac-hand/use-mac-hand-talk';
 import { HistoryPopover } from './chat-panel/HistoryPopover';
 import { LeaveConversationQuestion } from './chat-panel/LeaveConversationQuestion';
 import { PermissionSlot } from './chat-panel/permission/PermissionSlot';
@@ -225,6 +230,7 @@ export function AgentTalkPanelBody({
 }: AgentTalkPanelBodyProps) {
   const runtimeLabel = panelNameOf(runtimeId, adapterLabel);
   const t = useTranslations('agentTalk');
+  const tHand = useTranslations('macHandTalk');
   const reducedMotion = usePrefersReducedMotion();
   const runTurnStartRef = useRef<MappingRunDriver['observeTurnStart'] | null>(null);
   const {
@@ -256,6 +262,11 @@ export function AgentTalkPanelBody({
     (turn) => readOnlyRequestsRef.current.has(turn.text) || turnReadOnly?.(turn) === true,
     [turnReadOnly],
   );
+  // Read as a request goes: the run that sends it is driven below, by this very session.
+  const isMapping = useCallback(() => {
+    const run = mapsTheRest && vaultRoot ? folderMappingRun(workRuns.read(), vaultRoot) : null;
+    return run !== null && isMappingActive(run);
+  }, [mapsTheRest, vaultRoot]);
   const {
     status,
     lastTurnUpdateAt,
@@ -315,6 +326,9 @@ export function AgentTalkPanelBody({
     systemPromptAppendix,
     rememberChoices: true,
     fixId,
+    // A fix and a job being taught are held to files, whatever the person said of their apps.
+    mayHaveHand: fixId === null && job === null,
+    isHandWithheld: isMapping,
     folderHeld: folderBusy !== null,
   });
   useTurnEnd({ status, events, stopping: turnStopping, onTurnEnded });
@@ -612,7 +626,18 @@ export function AgentTalkPanelBody({
     />
   );
 
-  const awaitingAnswer = isAwaitingAnswer(busy, pending !== null);
+  const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
+  const askBeforeEveryWrite = useAskBeforeEveryWrite();
+  const macHand = useMacHandTalk({
+    canHave: talkProgramOf(runtimeId) === 'claude-code' && fixId === null && job === null,
+    hand: talk.hand,
+    sessionId, events, busy, status,
+    isHeld: pending !== null || folderBusy !== null || goingRequest !== null,
+    lastUserEventId, send, onWordsBack: giveWordsBack,
+  });
+  /** An open request of the agent, or an app it wants to use: either way the turn waits for the person. */
+  const waitsForPerson = pending !== null || macHand.ask !== null;
+  const awaitingAnswer = isAwaitingAnswer(busy, waitsForPerson);
   // The person may be in another app or screen while the agent waits on this card. The app's own list
   // reads what the card asks and where it stands; a notification still names only the agent and folder.
   const asked = lastUserEventIndex >= 0 ? events[lastUserEventIndex] : null;
@@ -648,12 +673,21 @@ export function AgentTalkPanelBody({
   } : null, pending && runningAnswer && runningAnswer.kind !== 'openThere'
     ? runningResponder(pending, { isOpen: isOpenHere, send: answerElsewhere })
     : undefined);
+  usePublishHandTalk(macHand.has ? sessionId : null, askDoor ?? null);
+  usePublishChatWait(macHand.ask ? {
+    key: `mac-hand:${macHand.ask.id}`,
+    agent: runtimeLabel || null,
+    folderName: vaultRoot ? folderNameOf(vaultRoot) : null,
+    folderRoot: vaultRoot,
+    ask: { action: 'other', target: spelledOutInProse(macHand.ask.app.name), targetIs: 'title' },
+    door: askDoor ?? null,
+    answer: { kind: 'openThere' },
+  } : null);
   /** Only the person can go on, in the terminal: what passes meanwhile is no work and no silence of the agent. */
   const asksAtFirst = isFirstQuestion(talk.needs);
   const waitsInTerminal = busy && (asksAtFirst || talk.needs === 'asks');
   // Nothing of the turn has begun before the first question is answered, so its clock begins after it.
   const clockPhase = asksAtFirst ? null : turnClockPhaseOf(busy, awaitingAnswer);
-  const lastUserEventId = lastUserEventIndex >= 0 ? (events[lastUserEventIndex]?.id ?? null) : null;
   const { turnElapsedLabel, turnTookLabel, turnNowMs } = useTurnClock({
     clockPhase, turnId: lastUserEventId, finished: status === 'ready' && error === null, t,
   });
@@ -661,7 +695,7 @@ export function AgentTalkPanelBody({
   const canType = status !== 'exited';
   const canSend = status === 'ready';
 
-  const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, waitsForPerson: pending !== null || waitsInTerminal, status, limitMs: turnSilenceLimitMs });
+  const { turnSilent, silentMinutes } = useTurnSilence({ busy, lastTurnUpdateAt, waitsForPerson: waitsForPerson || waitsInTerminal || macHand.isHeld, status, limitMs: turnSilenceLimitMs });
 
   const stoppedTurn = stoppedTurnOf({ busy, events, lastUserEventIndex, cancelledWaitTurnId });
   // The tail's box stays under a turn this panel watched run; a reopened conversation has it only for its thoughts.
@@ -741,7 +775,7 @@ export function AgentTalkPanelBody({
   const [requestList, setRequestList] = useState<RunRequestItem[] | null>(null);
   const requestLine = useRequestLine();
   const canOpenRequest = mayOpenRunRequest({ driving: mapping.driving, busy, folderBusy: folderBusy !== null, run: mapping.run });
-  const turnUnderWay = pending !== null ? 'waiting' : (busy && !turnStopping) || mapping.driving ? 'working' : null;
+  const turnUnderWay = pending !== null || awaitingAnswer ? 'waiting' : (busy && !turnStopping) || mapping.driving ? 'working' : null;
   const { leaveConversation, question, stay, leave } = useLeaveConversation({ work: turnUnderWay, leftRunning, putAway });
   /** The chat on screen is already open, so picking it only closes the list it was picked from. */
   const openPastChat = (picked: string, onLeft?: () => void) => {
@@ -784,13 +818,13 @@ export function AgentTalkPanelBody({
     held: status === 'thinking' || pending !== null || mapping.driving,
     readOnly: activeTurnReadOnly,
     outlives: activeTurnOutlivesScreen || mapping.driving,
-    waiting: pending !== null,
+    waiting: waitsForPerson,
     stopping: turnStopping,
     request: mappingRequest,
     activity: () => runningActivity ?? activityNow(),
     asking: awaitingAnswer,
     // Any Stop ends the whole run, the composer's included.
-    stop: () => (mapping.driving ? mapping.stop() : stopRequestTurn()),
+    stop: () => macHand.stopFirst(() => (mapping.driving ? mapping.stop() : stopRequestTurn())),
     onTurnWorkChange, onTurnStopChange, onBusyChange,
   });
 
@@ -840,13 +874,14 @@ export function AgentTalkPanelBody({
   const transcriptMask = chatTranscriptMask(transcriptScrolled, jumpShown);
 
   const { transcriptItems, markdownComponents, foldedAnswerIds, thoughts, liveToolIds, leftToolIds, stoppedToolIds } =
-    useTranscriptModel({ events, commandsRun: commands.length > 0, error, status, lastUserEventIndex, vaultRoot, stoppedRequestId: cancelledWaitTurnId, knownSlugs, onHoverSlug, answerFold });
+    useTranscriptModel({ events, commandsRun: commands.length > 0, error, status, lastUserEventIndex, vaultRoot, stoppedRequestId: cancelledWaitTurnId, knownSlugs, onHoverSlug, answerFold, toldCalls: macHand.toldCalls });
   const tail = turnTailOf({
     busy,
     stillWanted: isTurnStillWanted(lastUserEventId, cancelledWaitTurnId, error),
     awaitingAnswer,
     silent: turnSilent,
-    callOpen: [...liveToolIds].some((id) => !declinedToolIds.has(id)),
+    // The hand's steps stand where that line would, and say more.
+    callOpen: macHand.steps.length > 0 || [...liveToolIds].some((id) => !declinedToolIds.has(id)),
     answering: runningActivity?.kind === 'answering',
     last: events.at(-1),
     stopped: stoppedTurn,
@@ -895,6 +930,12 @@ export function AgentTalkPanelBody({
     />
   ) : null;
 
+  const takenBy = macHand.hand?.kind === 'name-taken' ? macHand.hand.file : null;
+  const handNote = !macHand.has || macHand.hand?.kind === 'none' ? null
+    : takenBy === null ? tHand('note', { runtime: runtimeLabel })
+      : `${t('folderTalk.sentence', { agent: runtimeLabel })} ${tHand('noHand', { file: takenBy })}`;
+  const whereItGoes = handNote ?? t('folderTalk.sentence', { agent: runtimeLabel });
+
   return (
     <section
       ref={panelRef}
@@ -913,7 +954,7 @@ export function AgentTalkPanelBody({
           onChange={pickTool}
           options={toolPicker.options}
           groups={toolPicker.groups}
-          note={t('folderTalk.sentence', { agent: runtimeLabel })}
+          note={whereItGoes}
           data-testid="talk-runtime"
           className="min-w-0 max-w-full"
         />, answererSlot) : null}
@@ -925,7 +966,7 @@ export function AgentTalkPanelBody({
         label={t('connection.label')}
         name={runtimeLabel}
         badge={t('connection.badge')}
-        note={t('connection.note', { program: runtimeLabel })}
+        note={handNote ?? t('connection.note', { program: runtimeLabel })}
       />}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -1011,6 +1052,17 @@ export function AgentTalkPanelBody({
           answerFold={answerFold}
           foldedAnswerIds={foldedAnswerIds}
           keepPlace={transcriptFollow.keepPlace}
+          underTurn={(turnId) => {
+            const steps = turnId === lastUserEventId ? macHand.steps : [];
+            const records = macHand.records.get(turnId) ?? [];
+            if (steps.length + records.length === 0) return null;
+            return (
+              <>
+                {records.map((record) => <MacHandRecord key={record.id} record={record} waiting={macHand.waitingOf(record)} isListAddedTo={macHand.isListAddedTo} onGoOn={macHand.onGoOn} />)}
+                {steps.map((work) => <MacHandSteps key={work.app.id} work={work} isNamed={steps.length > 1} />)}
+              </>
+            );
+          }}
         />
         {tailMounted ? (
           <TurnTail state={tail.kind} live={tail.kind === 'live' ? tail.heading ?? t('work.thinking') : null}>
@@ -1110,6 +1162,8 @@ export function AgentTalkPanelBody({
         onActiveItemChange={(requestKey, itemIndex) => setPreviewSelection({ requestKey, itemIndex })}
       />
 
+      <MacHandAskSlot ask={pending === null ? macHand.ask : null} asksEachAct={asksEachWrite === true || askBeforeEveryWrite} onAnswered={macHand.onAnswered} />
+
       {meaningTransitions.terminalSaveFailed ? <p role="status" className="px-3 text-caption text-[color:var(--color-text-secondary)]">{t('permission.taskReview.terminalSaveFailed')}</p> : null}
 
       <div className="flex max-h-2/5 shrink-0 flex-col empty:hidden">
@@ -1122,14 +1176,26 @@ export function AgentTalkPanelBody({
           {beforeComposer}
         </div>
       ) : null}
-      {isUnderHead && events.length === 0 ? <TalkSentence sentence={t('folderTalk.sentence', { agent: runtimeLabel })} /> : null}
+      {isUnderHead && events.length === 0 ? <TalkSentence sentence={whereItGoes} /> : null}
       <div
         data-testid="talk-composer"
         inert={presentationVisible ? true : undefined}
         onMouseDown={focusMessageField}
         className={CHAT_COMPOSER_CARD_CLASS}
       >
-        {composerFocused && draft.length === 0 ? (
+        {macHand.work ? (
+          <MacHandStrip
+            work={macHand.work}
+            isListAddedTo={macHand.isListAddedTo}
+            isStopping={macHand.isStopping}
+            onStop={() => {
+              stopTurn();
+              requestComposerFocus();
+            }}
+            onGoOn={macHand.onGoOn}
+          />
+        ) : null}
+        {composerFocused && draft.length === 0 && macHand.work === null ? (
           <ComposerHint testId="talk-hint">{t(busy && !queues ? 'composerWaits' : 'composerHint')}</ComposerHint>
         ) : null}
         {composerFocused && busy && (!queues || doReturnedWordsWait) && draft.trim().length > 0 ? (
@@ -1186,7 +1252,8 @@ export function AgentTalkPanelBody({
           choicesRow={choicesRow}
           busy={busy}
           connecting={isStarting && !folderBusy?.work}
-          footerStatus={folderBusy?.work ? null : footerStatus}
+          // The strip says what runs and for how long; a second clock would run beside it.
+          footerStatus={folderBusy?.work || macHand.work ? null : footerStatus}
           displayStatus={displayStatus}
           turnElapsedLabel={turnElapsedLabel}
           hasHistory={sessions.length > 0 || sessionsUnreadable}
@@ -1195,6 +1262,7 @@ export function AgentTalkPanelBody({
           onToggleHistory={() => setHistoryOpen((open) => !open)}
           sessionButtonStandDown={sessionButtonStandDown}
           onNewChat={newChat}
+          isStopAbove={macHand.work !== null}
           onStop={() => {
             stopTurn();
             requestComposerFocus();

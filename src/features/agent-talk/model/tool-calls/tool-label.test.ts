@@ -60,6 +60,13 @@ describe('tool line: translates only what it knows', () => {
     });
   });
 
+  it('a call of the hand says what it does in an app, and a new one of its tools only its name', () => {
+    expect(toolLabel('mcp__atlas-hand__look', 'atlas-vault')).toEqual({ kind: 'known', text: 'lookInApp' });
+    expect(toolLabel('mcp__atlas-hand__press', 'atlas-vault')).toEqual({ kind: 'known', text: 'pressInApp' });
+    expect(toolLabel('mcp__atlas-hand__write', 'atlas-vault')).toEqual({ kind: 'known', text: 'writeInApp' });
+    expect(toolLabel('mcp__atlas-hand__drag', 'atlas-vault')).toEqual({ kind: 'raw', text: 'drag' });
+  });
+
   it('a third-party MCP tool only loses its server prefix', () => {
     expect(toolLabel('mcp__some-server__write_file', OURS)).toEqual({
       kind: 'raw',

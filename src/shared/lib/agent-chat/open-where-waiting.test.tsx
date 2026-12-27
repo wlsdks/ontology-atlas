@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 
 import { chatWaits } from './chat-waits';
-import { askForConversation, useOpenWhereWaiting } from './open-where-waiting';
+import { askForConversation, conversationOpened, useOpenWhereWaiting } from './open-where-waiting';
 
 const MAP: AppAddress = { to: '/$locale/topology/' };
 const LIBRARY: AppAddress = { to: '/$locale/library/' };
@@ -31,6 +31,19 @@ describe('useOpenWhereWaiting', () => {
     chatWaits.open('s:1', { agent: 'Claude', folderName: 'shop', folderRoot: '/shop', since: 1, door: MAP });
     expect(arrive('/other', MAP).open).not.toHaveBeenCalled();
     expect(arrive('/shop', LIBRARY).open).not.toHaveBeenCalled();
+  });
+
+  it('opens for a press that asks for the conversation, on arrival and where its screen is on show', () => {
+    askForConversation(MAP);
+    expect(arrive('/asked', MAP).open).toHaveBeenCalledOnce();
+    conversationOpened(MAP);
+    const { open } = arrive('/shown', MAP);
+    expect(open).not.toHaveBeenCalled();
+    askForConversation(LIBRARY);
+    expect(open).not.toHaveBeenCalled();
+    askForConversation(MAP);
+    expect(open).toHaveBeenCalledOnce();
+    conversationOpened(MAP);
   });
 
   describe('a dock that its screen remembers', () => {

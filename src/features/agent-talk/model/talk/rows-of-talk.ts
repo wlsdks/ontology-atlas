@@ -3,6 +3,7 @@ import { readRequestLine } from '@/shared/lib/agent-request/request-line';
 
 import type { TalkEvent } from '../conversation/talk-events';
 import { atlasToolMode } from '../permissions/atlas-tool-policy';
+import { isHandTool } from '../tool-calls/tool-label';
 import { toolRowOf, type ToolRow } from '../session-updates/tool-row';
 import { VAULT_MCP_SERVER_NAME } from '../runtime-wiring/vault-mcp-server';
 import { askedToolOf } from './ask-of-talk';
@@ -21,7 +22,8 @@ const TITLE_BY_KIND: Readonly<Record<string, string>> = { read: 'Read', edit: 'E
 
 /** Whether the row reads what the tool was given and gave back, which a line leaves out. */
 export function readsDetail(step: Step): boolean {
-  return isPlanStep(step) || atlasToolMode(pageToolName(step.tool, step.isAtlas), VAULT_MCP_SERVER_NAME) !== null;
+  // The answer of the hand names its record.
+  return isPlanStep(step) || isHandTool(step.tool) || atlasToolMode(pageToolName(step.tool, step.isAtlas), VAULT_MCP_SERVER_NAME) !== null;
 }
 
 function inputOf(step: Step, folder: string, detail: KeptDetail | null): Record<string, unknown> {

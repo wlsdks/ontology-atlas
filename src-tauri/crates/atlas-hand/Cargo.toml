@@ -1,0 +1,37 @@
+[package]
+name = "atlas-hand"
+version = "0.1.0"
+description = "The helper program Atlas Hand: the one that holds the permission of macOS, and looks at and presses an app when Atlas asks"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "program"
+domain = "machine"
+stands_on = ["machine-calls", "objc2", "objc2-app-kit", "quiet-hand", "tokio"]
+
+[[bin]]
+name = "atlas-hand"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# What Atlas asks and is told, one line each.
+hand-rules = { path = "../hand-rules" }
+# Whether the program at the other end of the socket is Atlas.
+machine-calls = { path = "../machine-calls" }
+# The hand itself: no other program Atlas ships has the feature.
+quiet-hand = { workspace = true, features = ["hand"] }
+# Telling macOS that the helper has started; quiet-hand links both.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
+serde_json = "1.0.157"
+# `signal` tells that macOS asks the helper to end, so that it puts windows back first.
+tokio = { version = "1.53.3", features = ["rt", "signal"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

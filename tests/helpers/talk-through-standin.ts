@@ -20,7 +20,7 @@ export function talkActs(now: () => TalkWire): ActFakes {
     talk_send: {
       offer: (input) => { asked = input; return { shown: null }; },
       press: async (): Promise<Became<'talk_send'>[]> => {
-        const became = await now().send({ ...asked!, says: null });
+        const became = await now().send({ ...asked!, handFor: asked!.handFor ?? null, says: null });
         if (became.kind === 'refused') return [{ kind: 'not-done', failure: refusal(became.code as Acts['talk_send']['code']) }];
         return [became.kind === 'unknown' ? became : { kind: 'done', did: became }];
       },

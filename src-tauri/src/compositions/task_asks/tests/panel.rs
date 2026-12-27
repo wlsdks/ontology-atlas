@@ -76,9 +76,21 @@ sub hook {
 }
 hook(hook_event_name => "SessionStart", source => $after{"--resume"} ? "resume" : "startup");
 hook(hook_event_name => "UserPromptSubmit", prompt => $ARGV[-1]);
-hook(hook_event_name => "Stop", last_assistant_message => "answer $n", background_tasks => []);
+hook(hook_event_name => "Stop", last_assistant_message => "answer $n", background_tasks => []) unless -e "$home/works-on";
+# A call as Claude Code sends it to a server, here through the socket that the server would join it to.
+sub calls {
+  my ($server, $params) = @_;
+  require IO::Socket::UNIX;
+  my $entry = decode_json(held($after{"--mcp-config"}))->{mcpServers}{$server};
+  my $line = IO::Socket::UNIX->new(Peer => $entry->{args}[-1]) or return "no door";
+  print $line encode_json({ jsonrpc => "2.0", id => 1, method => "tools/call", params => $params }) . "\n"; $line->flush;
+  return <$line> // "hung up";
+}
 note("ready", "");
 until (-e "$own/leaves") {
+  if (my $calls = held("$own/calls")) {
+    unlink "$own/calls"; my $call = decode_json($calls); note("called", calls($call->{server}, $call->{params}));
+  }
   if (my $reports = held("$own/reports")) {
     unlink "$own/reports"; hook(%{decode_json($_)}) for split /\n/, $reports; note("did", "");
   }
@@ -101,6 +113,8 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         runs_now: Box::new(|_| false),
         own_mode: Box::new(|_, _, _| Mode::Asks),
         runs_under: Box::new(|_| LeftRunning::Nothing {}),
+        hand: Arc::new(|| None),
+        file_naming: Box::new(|_, _, _| None),
     }
 }
 
@@ -214,6 +228,8 @@ impl PanelDesk {
                     Err(_) => LeftRunning::Nothing {},
                 }
             }),
+            hand: Arc::new(|| None),
+            file_naming: Box::new(|_, _, _| None),
         };
         let mut reads = Reads::of(work, app);
         reads.talks = Arc::new(HeldTalks::ending_idle_after(idle));
@@ -265,6 +281,7 @@ impl PanelDesk {
             "run": { "kind": "in-the-folder" }, "conversation": { "kind": "new" }, "message": "one",
             "instructions": null, "atlasServer": { "kind": "nobody" }, "connectors": [],
             "mode": "asks", "model": null, "limit": "follows", "limitOfTalk": "follows",
+            "mayHaveHand": true, "handFor": "person",
             "panel": { "kind": "of-the-folder" }, "keepsAsking": false,
         })
     }
@@ -434,6 +451,32 @@ impl PanelDesk {
         let answer = format!("answer-{next}");
         self.has(run, &answer)
             .then(|| serde_json::from_str(&self.told(run, &answer)).unwrap())
+    }
+
+    /// The agent goes on with its first message, and no turn of it ends by itself.
+    pub(in crate::compositions::task_asks) fn has_agents_work_on(&self) {
+        fs::write(self.root.join("home/works-on"), "").unwrap();
+    }
+
+    /// What `server` answers the agent of the run.
+    pub(in crate::compositions::task_asks) fn calls(
+        &self,
+        run: usize,
+        server: &str,
+        params: &Value,
+    ) -> String {
+        self.told(run, "ready");
+        let call = json!({ "server": server, "params": params }).to_string();
+        fs::write(self.own(run, "writing-calls"), call).unwrap();
+        fs::rename(self.own(run, "writing-calls"), self.own(run, "calls")).unwrap();
+        let answer = self.told(run, "called");
+        fs::remove_file(self.own(run, "called")).unwrap();
+        answer
+    }
+
+    /// The agent ends by itself.
+    pub(in crate::compositions::task_asks) fn leaves(&self, run: usize) {
+        fs::write(self.own(run, "leaves"), "").unwrap();
     }
 
     pub(in crate::compositions::task_asks) fn view<T>(

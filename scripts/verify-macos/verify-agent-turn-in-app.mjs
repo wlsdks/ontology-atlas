@@ -10,12 +10,13 @@
  *
  * Without `--locale` it runs English, then Korean.
  */
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { spawnHeard } from "../lib/desktop-app/spawn-heard.mjs";
 import { resolveMacosExecutable } from "../lib/macos-release-names.mjs";
 import {
   PROOF_SLUG,
@@ -199,12 +200,11 @@ async function runOnce(options) {
   console.log(`[agent-turn-in-app] ${options.locale}: runner ${provider.baseUrl}, vault ${vault}`);
 
   let child = null;
-  let stdout = "";
-  let stderr = "";
+  let heard;
   const problems = [];
   const report = { locale: options.locale, appPath: options.appPath, baseUrl: provider.baseUrl, vault };
   try {
-    child = spawn(executablePath, {
+    heard = spawnHeard(executablePath, [], {
       cwd: path.dirname(executablePath),
       env: {
         ...process.env,
@@ -218,18 +218,14 @@ async function runOnce(options) {
         }),
         [AGENT_TURN_ENV]: PROOF_SLUG,
       },
-      stdio: ["ignore", "pipe", "pipe"],
     });
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk) => (stdout += chunk));
-    child.stderr.on("data", (chunk) => (stderr += chunk));
+    child = heard.child;
     const launchedAt = Date.now();
 
-    const answered = await waitForPayload(() => stdout, (payload) => payload.phase !== "setup" && payload.phase !== "answering", ANSWERED_TIMEOUT_MS);
+    const answered = await waitForPayload(heard.stdout, (payload) => payload.phase !== "setup" && payload.phase !== "answering", ANSWERED_TIMEOUT_MS);
     report.answeredShot = answered?.phase === "answered" ? photograph(child, path.join(evidenceDir, "answered.png")) : null;
     fs.writeFileSync(path.join(vault, CAPTURED_SIGNAL), String(Date.now()));
-    const ended = await waitForPayload(() => stdout, (payload) => payload.state === "done", ENDED_TIMEOUT_MS);
+    const ended = await waitForPayload(heard.stdout, (payload) => payload.state === "done", ENDED_TIMEOUT_MS);
     report.stoppedShot = ended?.state === "done" ? photograph(child, path.join(evidenceDir, "stopped.png")) : null;
     await stopApp(child);
     await provider.stop();
@@ -277,7 +273,8 @@ async function runOnce(options) {
 
   if (problems.length > 0) {
     console.error(`[agent-turn-in-app] ${options.locale}: FAILED\n- ${problems.join("\n- ")}`);
-    if (stderr.trim()) console.error(`app stderr (last 40 lines):\n${stderr.trim().split("\n").slice(-40).join("\n")}`);
+    const said = heard?.stderr().trim();
+    if (said) console.error(`app stderr (last 40 lines):\n${said.split("\n").slice(-40).join("\n")}`);
     return false;
   }
   console.log(`[agent-turn-in-app] ${options.locale}: passed`);

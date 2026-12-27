@@ -450,8 +450,8 @@ after the build; that job installs nothing and runs only this script.
 `sign-macos` runs it again on its own runner before the certificate is
 imported. The `.p8` is written to a `0600` temporary file only for notarization.
 
-In the workflow, `scripts/desktop/sign-macos-app.mjs` deep-signs the `.app` with
-hardened runtime and verifies with strict deep `codesign`, and with `--dmg`
+In the workflow, `scripts/desktop/sign-macos-app.mjs` signs the helper Atlas Hand, the MCP
+program and then the `.app`, each with hardened runtime, and verifies with strict deep `codesign`, and with `--dmg`
 signs the DMG before notarization;
 `scripts/desktop-release/notarize-macos-dmg.mjs` submits via `xcrun notarytool`, waits,
 staples, validates, refreshes the `.sha256` (stapling changes the bytes), and

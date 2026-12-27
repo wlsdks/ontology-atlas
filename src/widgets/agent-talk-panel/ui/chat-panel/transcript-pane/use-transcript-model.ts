@@ -24,6 +24,8 @@ interface TranscriptModelOptions {
   knownSlugs?: ReadonlySet<string>;
   onHoverSlug?: (slug: string | null) => void;
   answerFold: { request: string } | null;
+  /** The calls whose turn already shows what they did in words of its own. */
+  toldCalls: ReadonlySet<string>;
 }
 
 /** The calls of the request `requestId` that never reached an end. */
@@ -50,8 +52,12 @@ export function useTranscriptModel({
   knownSlugs,
   onHoverSlug,
   answerFold,
+  toldCalls,
 }: TranscriptModelOptions) {
-  const transcriptItems = useMemo(() => groupEvents(withoutErrorEcho(events, error), vaultRoot), [events, error, vaultRoot]);
+  const transcriptItems = useMemo(() => {
+    const shown = toldCalls.size === 0 ? events : events.filter(({ id }) => !toldCalls.has(id));
+    return groupEvents(withoutErrorEcho(shown, error), vaultRoot);
+  }, [events, error, toldCalls, vaultRoot]);
 
   // Stable renderers: a new function per render is a new component type, which remounts every row.
   const t = useTranslations('agentTalk');

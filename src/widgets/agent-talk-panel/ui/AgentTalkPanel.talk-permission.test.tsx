@@ -55,6 +55,18 @@ describe('the permission card stops the agent', () => {
     expect(screen.queryByTestId('talk-permission-allow-always')).toBeNull();
   });
 
+  it('asks for one act of the hand with its app and part, for this once alone', async () => {
+    const { talk } = await working('Put milk on the list.');
+    const fields = [{ name: 'app', value: 'Lists' }, { name: 'part', value: 'Add' }];
+    await inTalk(() => talk.ask('a', { kind: 'tool', name: 'mcp__atlas-hand__press', fields }));
+    const shown = await card();
+    expect(shown).toHaveTextContent('Lists');
+    expect(shown).toHaveTextContent('Add');
+    expect([...shown.querySelectorAll('button')].map((button) => button.dataset.testid)).toEqual(['talk-permission-reject', 'talk-permission-allow']);
+    fireEvent.click(screen.getByTestId('talk-permission-allow'));
+    await waitFor(() => expect(talk.answersTo('a')).toEqual(['allow-once']));
+  });
+
   it('does not say that the agent went quiet while it waits for the person', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

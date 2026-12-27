@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 56] = [
+pub const LISTED: [(&str, &str); 59] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",
@@ -32,12 +32,24 @@ pub const LISTED: [(&str, &str); 56] = [
         "the AppImage file to name in an agent's settings",
     ),
     (
+        "ATLAS_APP_IDENTIFIER",
+        "the identifier a walk's or a trial's app is signed with instead of the product's, kept in the binary",
+    ),
+    (
         "ATLAS_APP_VERSION",
         "the app's version, which every request names, kept in the binary",
     ),
     (
         "ATLAS_BUILD_TREE",
         "the Git tree a release was built from, kept in the binary",
+    ),
+    (
+        "ATLAS_HAND_STAND_IN",
+        "the program a walk's app starts in the place of Atlas Hand, kept in the binary",
+    ),
+    (
+        "ATLAS_MAC_HAND",
+        "whether a build offers the hand in other Mac apps, until its first delivery is whole",
     ),
     (
         "OPEN_FOLDER_ROWS_PRODUCER",

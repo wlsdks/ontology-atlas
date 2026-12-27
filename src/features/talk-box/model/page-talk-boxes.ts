@@ -1,10 +1,10 @@
-import type { TurnLimit } from '@/shared/contract/task-asks';
+import type { TalkSendInput } from '@/shared/contract/task-asks';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
 
 import { createTalkBoxes, type SendBecame, type StopBecame } from './talk-boxes';
 
-async function send(message: { terminal: string; id: string; text: string; limit: TurnLimit }): Promise<SendBecame> {
+async function send(message: TalkSendInput): Promise<SendBecame> {
   const pressed = await offerAndPress('talk_send', message);
   if (pressed.kind === 'unknown') return pressed;
   if (pressed.kind === 'failed') return { kind: 'refused', code: pressed.failure.code };
