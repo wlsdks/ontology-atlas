@@ -13,7 +13,7 @@ This check is **experimental**. In the installed macOS app, open a local vault, 
 Only the installed app can store a Jev key or send a judgment; the website does neither. The source-only synthetic probe below remains useful when you want to test the endpoint without sharing project text.
 
 The installed app's **Library → Wiki** question desk also works with no Jev
-key: local question search, source anchors, and the existing ACP answer path
+key: local question search, source anchors, and the existing agent answer path
 remain available. With a saved key, select **Check claim with Jev** on a Wiki claim whose
 cited original still matches its recorded source hash. A blocking dialog shows
 the exact JSON and states that both it and the authentication key are sent to

@@ -200,7 +200,7 @@ test("the list says which place is being fixed, and then that its fix is not mer
   await expect(page.getByTestId("workarounds-inspector-count")).toHaveText("37");
   await expect(mark).toHaveText("Being fixed");
   // The turn itself starts once the panel has come in; ended before that, it would end nothing.
-  await expect(fixChat(page)).toHaveAttribute("data-acp-status", "thinking");
+  await expect(fixChat(page)).toHaveAttribute("data-talk-status", "thinking");
   await endFixTurn(page);
   await expect(mark).toHaveText("Fixed, not merged yet", { timeout: 20_000 });
   await expect(page.getByTestId("workarounds-row-fix")).toHaveCount(1);
@@ -264,7 +264,7 @@ for (const width of [1040, 1280, 1440, 1512]) {
 const ANSWER = "Changed what made the wait necessary and added a check.";
 const FOLLOW_UP = "Also say which file the check is in";
 /** The panel of the fix's own conversation where a person can see it, not its check's nor one behind the map. */
-const fixChat = (page: Page) => page.locator(`[data-kept-agent-seat="fix:fixing:${FIX_ID}"]:not([hidden] *) [data-testid="acp-chat-panel"]`);
+const fixChat = (page: Page) => page.locator(`[data-kept-agent-seat="fix:fixing:${FIX_ID}"]:not([hidden] *) [data-testid="agent-talk-panel"]`);
 const NOT_COUNTED: FixVerdict = { kind: "checkPassesOld", check: `pnpm vitest run ${CHECK}` };
 
 /** A fix at work in the open dock, with the person half way through their next sentence. */
@@ -275,7 +275,7 @@ async function typeWhileItWorks(page: Page, verdict: FixVerdict) {
   });
   await page.getByTestId("workarounds-fix-press").click();
   const chat = fixChat(page);
-  await expect(chat).toHaveAttribute("data-acp-status", "thinking");
+  await expect(chat).toHaveAttribute("data-talk-status", "thinking");
   await chat.getByRole("textbox").click();
   await page.keyboard.type(FOLLOW_UP);
   return chat;
@@ -305,7 +305,7 @@ test("a fix's conversation that was closed opens again from its result, with its
   await expect(chat.getByRole("textbox")).toHaveValue(FOLLOW_UP);
 
   // Sent, it is work on the fix again, and its end is checked again.
-  await chat.getByTestId("acp-chat-send").click();
+  await chat.getByTestId("talk-send").click();
   await expect(page.getByTestId("workarounds-run-working")).toBeVisible();
   await endFixTurn(page);
   await expect(page.getByTestId("workarounds-result-not-counted")).toBeVisible({ timeout: 20_000 });
@@ -319,7 +319,7 @@ test("a request pressed on the map takes the dock from a fix, whose door still l
   const search = page.getByRole("dialog").filter({ has: page.getByTestId("global-search-list") });
   await search.getByRole("combobox").fill("zzmissing");
   await page.getByTestId("global-search-ask-agent").click();
-  const own = page.locator('[data-kept-agent-seat^="map:"] [data-testid="acp-chat-panel"]');
+  const own = page.locator('[data-kept-agent-seat^="map:"] [data-testid="agent-talk-panel"]');
   await expect(own.getByRole("textbox")).toHaveValue(/zzmissing/);
   await expect(chat).toHaveCount(0);
 

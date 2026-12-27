@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { scriptedAgentAccounts, signedInAtWork, twoAccounts } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
-import { onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
-import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import { onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 import { renderInAppRouter } from '@/tests/helpers/app-router';
 
 import en from '../../../../../messages/en.json';
@@ -37,12 +37,12 @@ const says = (signIn: object) => ({ ...signedInAtWork, signIn }) as SignInSeen;
 const onOpenChat = vi.fn();
 
 /** `found` is what the list of agents said before; `seen` is what the program says now. */
-async function show(seen: () => SignInSeen, found: AcpRuntimeStatus['state'], cliPath: string | null = '/usr/local/bin/claude') {
+async function show(seen: () => SignInSeen, found: AgentRuntimeStatus['state'], cliPath: string | null = '/usr/local/bin/claude') {
   link.now = scriptedAgentAccounts({ list: async () => ({ is: 'done', value: { accounts: [twoAccounts.accounts[0]!], chosen: null } }), whoIsSignedIn: async () => seen() });
   const claude = {
     id: 'claude-acp', label: 'Claude Code', description: '', website: 'https://example.com/adapter', license: null, verified: true, icon: null, brandInk: null,
     state: found, cliPath, installable: true,
-  } as unknown as AcpRuntimeStatus;
+  } as unknown as AgentRuntimeStatus;
   await renderInAppRouter(
     <IntlProvider locale="en" messages={en}>
       <AgentsBoard list={chatAgentListOf([claude], [], true)} finding={false} query="" folder={{ text: null, folderOpen: false }} above={null} onOpenChat={onOpenChat} onRuntimesChanged={vi.fn()} />
@@ -64,7 +64,7 @@ beforeEach(() => { native.asked.length = 0; native.answers.clear(); atlasHolds({
 describe('the chat of Claude in a terminal', () => {
   it('opens for the account signed in above it, whatever the list of agents said', async () => {
     const told = vi.fn();
-    const stop = onAcpRuntimesChanged(told);
+    const stop = onAgentRuntimesChanged(told);
     await show(() => says({ is: 'signedIn', address: 'sam@home.example' }), 'login-needed');
     fireEvent.click(opens()!);
     expect(onOpenChat).toHaveBeenCalledWith('claude-acp');

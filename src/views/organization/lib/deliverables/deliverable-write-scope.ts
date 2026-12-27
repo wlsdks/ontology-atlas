@@ -1,7 +1,7 @@
-import { segmentsBelow } from '@/features/acp-session';
+import { segmentsBelow } from '@/features/agent-talk';
 
 import { DELIVERABLE_KINDS } from '../../model/deliverables/deliverable-kinds';
-import type { OrganizationTurnWrite } from '@/widgets/acp-chat-panel';
+import type { OrganizationTurnWrite } from '@/widgets/agent-talk-panel';
 
 /** Tool kinds that change no file. */
 const READING_KINDS = new Set(['read', 'search', 'fetch', 'think']);

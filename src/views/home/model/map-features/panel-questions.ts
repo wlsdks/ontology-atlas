@@ -1,5 +1,5 @@
 import type { AnswerRecord, QuestionRun } from '@/shared/lib/features/map-seat';
-import type { AcpChatPanelProps } from '@/widgets/acp-chat-panel';
+import type { AgentTalkPanelProps } from '@/widgets/agent-talk-panel';
 
 /** What a question was asked about, which its conversation and its saved answer are read against. */
 export interface QuestionBasis {
@@ -23,7 +23,7 @@ export interface AskedQuestion {
   state: QuestionRun['state'];
   /** False once the person closed the panel: its conversation keeps the answer, the panel says nothing more of it. */
   shown: boolean;
-  work: Parameters<NonNullable<AcpChatPanelProps['onTurnWorkChange']>>[0];
+  work: Parameters<NonNullable<AgentTalkPanelProps['onTurnWorkChange']>>[0];
   /** The agent has the question: only then does an agent that fails end it. */
   began: boolean;
   /** Starts of the agent that failed before that. */

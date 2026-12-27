@@ -200,7 +200,7 @@ describe('question desk evidence', () => {
     }
   });
 
-  it('marks missing and malformed ACP citations unavailable in the Markdown dossier', () => {
+  it('marks missing and malformed agent citations unavailable in the Markdown dossier', () => {
     const markdown = serializeQuestionDeskReport({
       question: 'Which source?', generatedAt: '2026-09-27T17:00:00Z', coverage: '1/2 sources', limits: 'one missing',
       text: 'Known [[src:sources/refund.md#l2]]. Missing [[src:sources/gone.md#l4]]. Bad [[src:sources/refund.md#bogus]].',
@@ -300,7 +300,7 @@ describe('question desk evidence', () => {
     expect(page.text.split('## Not in sources\n')[1]!).toContain('One original unreadable; one lead omitted.');
   });
 
-  it('files a realistic Korean ACP report with explanatory prose without promoting it to Facts', () => {
+  it('files a realistic Korean agent report with explanatory prose without promoting it to Facts', () => {
     const report = {
       question: '재고는 언제 복구되나요?', generatedAt: '2026-09-27T17:00:00Z',
       coverage: '위키 2/2 · 자료 2/2', limits: '로컬 단어 일치 없음; 다른 언어 문서는 빠질 수 있음',

@@ -1,11 +1,11 @@
 import type { ComponentProps } from "react";
 
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
-import { AcpChatPanel, AgentDockFrame, useDockedConversation } from "@/widgets/acp-chat-panel";
+import { AgentTalkPanel, AgentDockFrame, useDockedConversation } from "@/widgets/agent-talk-panel";
 
 import type { ProjectAgentOpeningRequest, ProjectAgentRuntime } from "../lib/use-project-agent";
 
-/** The guarded ACP conversation docked to a project page. */
+/** The guarded conversation docked to a project page. */
 export function ProjectAgentDock({
   open,
   projectName,
@@ -33,7 +33,7 @@ export function ProjectAgentDock({
   openingRequest: ProjectAgentOpeningRequest | null;
   knownSlugs: ReadonlySet<string>;
   onClose: () => void;
-  onTurnActivityChange: ComponentProps<typeof AcpChatPanel>["onTurnActivityChange"];
+  onTurnActivityChange: ComponentProps<typeof AgentTalkPanel>["onTurnActivityChange"];
   chatWidth: {
     width: number;
     setWidth: (width: number) => void;
@@ -55,7 +55,7 @@ export function ProjectAgentDock({
       agent={runtime.label}
     >
       {(sessionEnabled) => (
-        <AcpChatPanel
+        <AgentTalkPanel
           key={runtime.id}
           keepKey={keepKey}
           onSessionTold={onSessionTold}

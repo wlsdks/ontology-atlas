@@ -9,7 +9,7 @@ import { directAnswererValue } from '@/shared/ui/agent-dock/answerer-picker';
 import type { AgentToolApproval, AgentTurn } from '@/features/vault-agent';
 import { connectionKey, conversations } from '@/widgets/vault-agent-panel/model/conversation-store';
 
-import { createTalkScreens, TalkContext, useTalkRequestsGivenBack, type AppTalk } from '@/widgets/acp-chat-panel';
+import { createTalkScreens, TalkContext, useTalkRequestsGivenBack, type AppTalk } from '@/widgets/agent-talk-panel';
 import { useTopologyAgentOrchestration } from '@/views/home/model/agent/use-topology-agent-orchestration';
 
 const said = vi.hoisted(() => ({ show: vi.fn() }));
@@ -45,7 +45,7 @@ const openMap = (ready: boolean, askBusinessFlow = false, looks = false) => rend
   const [vault] = useState({ handle: null });
   const [chatWidth] = useState({ width: 400 });
   const pendingAgentChatPromptRef = useRef<string | null>(null);
-  const requestedAcpRuntimeRef = useRef<string | null>(null);
+  const requestedAgentRuntimeRef = useRef<string | null>(null);
   const agentDockTouchedRef = useRef(true);
   const [noop] = useState(() => () => {});
   const [runtime] = useState({ id: 'claude-acp', label: 'Claude' });
@@ -56,12 +56,12 @@ const openMap = (ready: boolean, askBusinessFlow = false, looks = false) => rend
     routeState: { askIntent: null, askBusinessFlow }, codeReaderRoom: { state: 'none', withdraw: noop },
     topologyIndexPresentation: { handleIndexTabExpand: noop }, topologyPreferences: { businessFlowRequestText: 'Explain the main flows.' }, topologyAuthoring: { setCreateNodeOpen: noop },
     homeWorkbenchController: {
-      acpDockFrameOpenRef: frameOpenRef, setAcpChatOpen: noop, setAcpDockFrameOpen: setFrameOpen, setVaultAgentOpen: setKeyOpen,
-      acpChatOpen: false, vaultAgentOpen: keyOpen, acpDockFrameOpen: frameOpen, enteredFolder, setEnteredFolder,
+      talkDockFrameOpenRef: frameOpenRef, setTalkPanelOpen: noop, setTalkDockFrameOpen: setFrameOpen, setVaultAgentOpen: setKeyOpen,
+      talkPanelOpen: false, vaultAgentOpen: keyOpen, talkDockFrameOpen: frameOpen, enteredFolder, setEnteredFolder,
     },
-    acpRuntimeController: {
-      acpRuntime: runtimeNow, acpRuntimes: runtimes, acpRuntimesPending: isLooking, chooseAcpRuntime: noop, setChatMounted: setMounted, setAgentOpeningRequest: setRequest, chatWidth,
-      requestedAcpRuntimeRef, setAcpRuntimeId: noop, pendingAgentChatPromptRef, setPendingAgentChatRuntimeId: setPending, pendingAgentChatRuntimeId: pending,
+    agentRuntimeController: {
+      agentRuntime: runtimeNow, agentRuntimes: runtimes, agentRuntimesPending: isLooking, chooseAgentRuntime: noop, setChatMounted: setMounted, setAgentOpeningRequest: setRequest, chatWidth,
+      requestedAgentRuntimeRef, setAgentRuntimeId: noop, pendingAgentChatPromptRef, setPendingAgentChatRuntimeId: setPending, pendingAgentChatRuntimeId: pending,
     },
     topologyGraphProjection: { realmTitle: null, ontologyMapGraph: { nodes: [] } },
     topologyVaultReadModel: { selectedOntologyNode: null, spotlightOn: false, gitVaultPath: folder, tAgent: (key: string) => key, vaultConceptGaps: [], vault },

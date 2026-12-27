@@ -1,6 +1,6 @@
-import type { AcpEvent } from '@/features/acp-session';
+import type { TalkEvent } from '@/features/agent-talk';
 
-import { toolPathInFolder } from '@/widgets/acp-chat-panel';
+import { toolPathInFolder } from '@/widgets/agent-talk-panel';
 
 /**
  * The sent sources a read-the-sources turn shows it read, for the read log. Only a turn that
@@ -8,7 +8,7 @@ import { toolPathInFolder } from '@/widgets/acp-chat-panel';
  * so the next press offers it again.
  */
 export function sourcesReadInTurn(
-  end: { outcome: 'completed' | 'cancelled' | 'failed'; events: readonly AcpEvent[] },
+  end: { outcome: 'completed' | 'cancelled' | 'failed'; events: readonly TalkEvent[] },
   sent: readonly string[],
   vaultRoot: string,
 ): string[] {

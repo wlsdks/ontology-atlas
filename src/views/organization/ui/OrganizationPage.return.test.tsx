@@ -40,7 +40,7 @@ vi.mock('@/shared/lib/agent-chat/open-where-waiting', async (original) => ({ ...
 const replaceSearch = vi.hoisted(() => vi.fn());
 vi.mock('@/shared/lib/navigation/use-replace-search', () => ({ useReplaceSearch: () => replaceSearch }));
 vi.mock('@/shared/ui/routing/link', () => ({ Link: ({ children }: { children: unknown }) => children }));
-vi.mock('@/widgets/acp-chat-panel', async (original) => ({ ...(await original<typeof import('@/widgets/acp-chat-panel')>()), useOrganizationAgent: () => agent }));
+vi.mock('@/widgets/agent-talk-panel', async (original) => ({ ...(await original<typeof import('@/widgets/agent-talk-panel')>()), useOrganizationAgent: () => agent }));
 vi.mock('@/widgets/organization-claim', async (original) => ({
   ...(await original<typeof import('@/widgets/organization-claim')>()),
   AddByHandLink: () => null,

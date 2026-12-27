@@ -12,7 +12,7 @@ const sessionStarts = async (page: Page) => agentsOf(page).count('opened');
 const agentsEnded = async (page: Page) => agentsOf(page).count('ended');
 
 /** The panel on screen: a conversation of another screen may still be parked. */
-const chatOnScreen = (page: Page) => page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)');
+const chatOnScreen = (page: Page) => page.locator('[data-testid="agent-talk-panel"]:not([data-kept-agent-parking] *)');
 
 async function openMapChat(page: Page) {
   const door = page.getByTestId(MAP_CHAT_DOOR);
@@ -29,16 +29,16 @@ test('an answer still being written survives a visit to another screen', async (
   await page.goto('/en/topology/?guides=off');
 
   await openMapChat(page);
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill('Which pages went stale?');
-  await page.getByTestId('acp-chat-send').click();
-  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await page.getByTestId('talk-send').click();
+  await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
   expect(await sessionStarts(page)).toBe(1);
 
   await page.getByTestId('app-nav-rail-item-library').click();
   await expect(page).toHaveURL(/\/library\//);
-  await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+  await expect(page.locator('[data-kept-agent-parking] [data-testid="agent-talk-panel"]')).toHaveCount(1);
   const filler = Array.from({ length: 80 }, (_, index) => `Checked page ${index + 1}.`).join('\n\n');
   await harness.answer(page, `${filler}\n\nTwo pages went stale while you were away.`);
 
@@ -57,15 +57,15 @@ test('the conversation left open on the map is open there again, and one put awa
   await page.goto('/en/topology/?guides=off');
   await openMapChat(page);
   const chat = chatOnScreen(page);
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill('Which pages went stale?');
-  await page.getByTestId('acp-chat-send').click();
-  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await page.getByTestId('talk-send').click();
+  await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
 
   const visitLibrary = async () => {
     await page.getByTestId('app-nav-rail-item-library').click();
     await expect(page).toHaveURL(/\/library\//);
-    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+    await expect(page.locator('[data-kept-agent-parking] [data-testid="agent-talk-panel"]')).toHaveCount(1);
     await goToMap(page);
   };
   await visitLibrary();
@@ -84,16 +84,16 @@ test('the conversation left open on the map is open there again, and one put awa
 /** An agent opens with the first message of its conversation, never with the chat alone. */
 async function asksAndRests(page: Page, harness: LibraryWorkHarness, text = 'Which pages went stale?') {
   const chat = chatOnScreen(page);
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill(text);
-  await chat.getByTestId('acp-chat-send').click();
-  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await chat.getByTestId('talk-send').click();
+  await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
   await harness.answer(page, 'Two pages went stale.');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
 }
 
 /** Folder card of a dock whose folder another conversation still holds. */
-const heldCard = (page: Page) => page.getByTestId('acp-folder-busy');
+const heldCard = (page: Page) => page.getByTestId('talk-folder-busy');
 
 async function goToMap(page: Page) {
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
@@ -114,16 +114,16 @@ test('the chat of another screen waits for an answer still being written, and st
   await page.goto('/en/topology/?guides=off');
 
   await openMapChat(page);
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill('Which pages went stale?');
-  await page.getByTestId('acp-chat-send').click();
-  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await page.getByTestId('talk-send').click();
+  await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
 
   await openLibraryChat(page);
   await expect(heldCard(page)).toContainText('The conversation on Map is working in this folder.');
   expect(await sessionStarts(page), 'the Library starts no agent over the one at work').toBe(1);
-  await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+  await expect(page.locator('[data-kept-agent-parking] [data-testid="agent-talk-panel"]')).toHaveCount(1);
 
   await harness.answer(page, 'Two pages went stale.');
   await expect(heldCard(page), 'the Library is free once the answer has come').toHaveCount(0);
@@ -151,9 +151,9 @@ for (const [from, to] of [['map', 'library'], ['library', 'map']] as const) {
     await open[to]();
     await expect(heldCard(page)).toContainText(`A command that the conversation on ${from === 'map' ? 'Map' : 'Wiki'} started is still running.`);
     expect(await sessionStarts(page), 'the command still has its agent').toBe(1);
-    await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+    await expect(page.locator('[data-kept-agent-parking] [data-testid="agent-talk-panel"]')).toHaveCount(1);
 
-    await page.getByTestId('acp-folder-busy-stop').click();
+    await page.getByTestId('talk-folder-busy-stop').click();
     await expect(heldCard(page)).toHaveCount(0);
     expect(await agentsEnded(page), 'the agent ended with its command').toBe(1);
     await asksAndRests(page, harness);
@@ -169,15 +169,15 @@ const COMMAND = 'pnpm test --watch=false';
 
 /** The map's agent leaves a command it waits for and says that it will report. */
 async function leaveACommand(page: Page, harness: LibraryWorkHarness, isRunning: { now: boolean }) {
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill('Run the tests and report.');
-  await page.getByTestId('acp-chat-send').click();
-  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await page.getByTestId('talk-send').click();
+  await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
   await harness.tool(page, { toolCallId: 'toolu_1', title: COMMAND, kind: 'execute', status: 'completed', rawInput: { command: COMMAND, description: 'Run the tests', run_in_background: true } });
   isRunning.now = true;
   await harness.answer(page, 'The tests run. I will report when they end.');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
 }
 
 test('the report an agent writes by itself once its command ends goes before what another chat has to send', async ({ page }) => {
@@ -189,16 +189,16 @@ test('the report an agent writes by itself once its command ends goes before wha
   await page.goto('/en/topology/?guides=off');
   await openMapChat(page);
   await leaveACommand(page, harness, isRunning);
-  await expect(page.getByTestId('acp-command-left'), 'the chat itself says what runs').toContainText(COMMAND);
+  await expect(page.getByTestId('talk-command-left'), 'the chat itself says what runs').toContainText(COMMAND);
 
   await openLibraryChat(page);
   await expect(heldCard(page)).toContainText('A command that the conversation on Map started is still running.');
   await expect(heldCard(page)).toContainText(COMMAND);
-  const library = page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)');
+  const library = page.locator('[data-testid="agent-talk-panel"]:not([data-kept-agent-parking] *)');
   await library.getByRole('textbox').fill('Which pages went stale?');
-  await library.getByTestId('acp-chat-send').click();
-  await expect(library.getByTestId('acp-starting-held')).toHaveText('Which pages went stale?');
-  await expect(library.getByTestId('acp-turn-tail-now')).toHaveText('Sent when the other conversation finishes');
+  await library.getByTestId('talk-send').click();
+  await expect(library.getByTestId('talk-starting-held')).toHaveText('Which pages went stale?');
+  await expect(library.getByTestId('talk-turn-tail-now')).toHaveText('Sent when the other conversation finishes');
   await expect(library.getByRole('textbox')).toHaveValue('');
 
   isRunning.now = false;
@@ -223,12 +223,12 @@ test('Stop beside a command left running ends it and keeps the conversation', as
   await page.goto('/en/topology/?guides=off');
   await openMapChat(page);
   await leaveACommand(page, harness, isRunning);
-  await page.getByTestId('acp-command-left-stop').click();
+  await page.getByTestId('talk-command-left-stop').click();
   await expect.poll(() => agentsEnded(page), { message: 'the agent ends with its command' }).toBe(1);
   isRunning.now = false;
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
-  await expect(page.getByTestId('acp-command-left')).toHaveCount(0);
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
+  await expect(page.getByTestId('talk-command-left')).toHaveCount(0);
   await expect(chat).toContainText('The tests run. I will report when they end.');
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   await asksAndRests(page, harness);
@@ -242,12 +242,12 @@ test('a double click on Stop does not open a new chat', async ({ page }) => {
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/topology/?guides=off');
   await openMapChat(page);
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill('Which pages went stale?');
-  await page.getByTestId('acp-chat-send').click();
-  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
-  const stop = (await page.getByTestId('acp-chat-stop').boundingBox())!;
+  await page.getByTestId('talk-send').click();
+  await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
+  const stop = (await page.getByTestId('talk-stop').boundingBox())!;
   // Right of the middle, where New chat stands in every language once Stop has gone.
   const at = { x: stop.x + stop.width * 0.7, y: stop.y + stop.height / 2 };
   const press = async (clickCount: number) => {
@@ -257,9 +257,9 @@ test('a double click on Stop does not open a new chat', async ({ page }) => {
   };
   await press(1);
   await harness.answer(page, 'Two pages');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('data-testid'), at);
-  expect(under, 'another button has come under the pointer').toBe('acp-chat-new');
+  expect(under, 'another button has come under the pointer').toBe('talk-new');
   await press(2);
   await waitForAnimationsDone(page.locator('body'));
   await expect(chat).toContainText('Which pages went stale?');
@@ -274,14 +274,14 @@ test('a double click on New chat leaves its question open, and picking the open 
   await page.goto('/en/topology/?guides=off');
 
   await openMapChat(page);
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill('Start the dev server.');
-  await page.getByTestId('acp-chat-send').click();
+  await page.getByTestId('talk-send').click();
   await harness.answer(page, 'It is running.');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
 
-  const button = (await page.getByTestId('acp-chat-new').boundingBox())!;
+  const button = (await page.getByTestId('talk-new').boundingBox())!;
   const press = async (clickCount: number) => {
     await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
     await page.mouse.down({ clickCount });
@@ -297,9 +297,9 @@ test('a double click on New chat leaves its question open, and picking the open 
   await question.getByRole('button', { name: 'Keep this chat' }).click();
   await expect(question).toHaveCount(0);
 
-  await page.getByTestId('acp-chat-history').click();
-  await page.getByTestId('acp-chat-history-item').first().click();
-  await expect(page.getByTestId('acp-chat-history-item')).toHaveCount(0);
+  await page.getByTestId('talk-history').click();
+  await page.getByTestId('talk-history-item').first().click();
+  await expect(page.getByTestId('talk-history-item')).toHaveCount(0);
   await expect(question).toHaveCount(0);
   await expect(chat).toContainText('It is running.');
   expect(await sessionStarts(page), 'the same agent all along').toBe(1);
@@ -317,12 +317,12 @@ test('a conversation at rest keeps its agent behind another screen, and gives it
   await page.getByTestId('app-nav-rail-item-git').click();
   await expect(page).toHaveURL(/\/git\//);
   await goToMap(page);
-  await expect(chatOnScreen(page)).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chatOnScreen(page)).toHaveAttribute('data-talk-status', 'ready');
   expect(await sessionStarts(page), 'the same agent').toBe(1);
   expect(await agentsEnded(page)).toBe(0);
 
   await openLibraryChat(page);
-  await expect(chatOnScreen(page)).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chatOnScreen(page)).toHaveAttribute('data-talk-status', 'ready');
   await expect(heldCard(page)).toHaveCount(0);
   await asksAndRests(page, harness);
   expect(await sessionStarts(page)).toBe(2);
@@ -340,23 +340,23 @@ test('a conversation whose agent left a command running goes on away from its sc
   await asksAndRests(page, harness);
   await page.getByTestId('app-nav-rail-item-library').click();
   await expect(page).toHaveURL(/\/library\//);
-  await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+  await expect(page.locator('[data-kept-agent-parking] [data-testid="agent-talk-panel"]')).toHaveCount(1);
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
   await expect(page).toHaveURL(/\/topology\//);
-  await expect(chatOnScreen(page)).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chatOnScreen(page)).toHaveAttribute('data-talk-status', 'ready');
   expect(await sessionStarts(page), 'the same agent, with what it left running').toBe(1);
 
-  await page.getByTestId('acp-chat-new').click();
+  await page.getByTestId('talk-new').click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText('A command this agent started is still running.');
   await question.getByRole('button', { name: 'Keep this chat' }).click();
   await expect(question).toHaveCount(0);
   expect(await sessionStarts(page)).toBe(1);
-  await page.getByTestId('acp-chat-new').click();
+  await page.getByTestId('talk-new').click();
   await question.getByRole('button', { name: 'Stop and leave' }).click();
   await expect.poll(() => agentsEnded(page), { message: 'the agent ends with its command' }).toBe(1);
   await expect(question).toHaveCount(0);
-  await expect(chatOnScreen(page).locator('[data-acp-entry="user"]')).toHaveCount(0);
+  await expect(chatOnScreen(page).locator('[data-talk-entry="user"]')).toHaveCount(0);
   await asksAndRests(page, harness);
   expect(await sessionStarts(page), 'the new conversation starts').toBe(2);
 });
@@ -369,25 +369,25 @@ test('a conversation at rest comes back with its question, its step and its answ
   await page.goto('/en/topology/?guides=off');
 
   await openMapChat(page);
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill('Which pages went stale?');
-  await page.getByTestId('acp-chat-send').click();
-  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await page.getByTestId('talk-send').click();
+  await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
   await harness.read(page);
   await harness.answer(page, 'Two pages went stale.');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
 
   await page.getByTestId('app-nav-rail-item-library').click();
   await expect(page).toHaveURL(/\/library\//);
-  await expect(page.locator('[data-kept-agent-parking] [data-testid="acp-chat-panel"]')).toHaveCount(1);
+  await expect(page.locator('[data-kept-agent-parking] [data-testid="agent-talk-panel"]')).toHaveCount(1);
   await page.getByTestId('app-nav-rail').getByRole('link', { name: 'Map', exact: true }).click();
   await expect(page).toHaveURL(/\/topology\//);
   await expect(chatOnScreen(page), 'the panel comes back open, so a press of its door would close it').toBeVisible();
 
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
-  await expect(chat.locator('[data-acp-entry="user"]')).toHaveText('Which pages went stale?');
-  await expect(chat.locator('[data-acp-entry="tool"]')).toHaveAttribute('data-tool-outcome', 'unfinished');
-  await expect(chat.locator('[data-acp-entry="agent"]')).toHaveText('Two pages went stale.');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
+  await expect(chat.locator('[data-talk-entry="user"]')).toHaveText('Which pages went stale?');
+  await expect(chat.locator('[data-talk-entry="tool"]')).toHaveAttribute('data-tool-outcome', 'unfinished');
+  await expect(chat.locator('[data-talk-entry="agent"]')).toHaveText('Two pages went stale.');
   await expect(chat.locator('[data-tool-phase="running"]')).toHaveCount(0);
 });

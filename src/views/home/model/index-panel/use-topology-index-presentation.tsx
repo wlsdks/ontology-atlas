@@ -1,4 +1,4 @@
-import type { TalkDoors } from "@/widgets/acp-chat-panel";
+import type { TalkDoors } from "@/widgets/agent-talk-panel";
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../use-topology-canvas-focus";
 import type { useTopologyRouteControls } from "../route-state/use-topology-route-controls";
@@ -20,7 +20,7 @@ interface Options {
   meaningEditorIntent: boolean;
   indexState: import("@/widgets/topology-index-panel/lib/index-panel-state").IndexPanelState | null;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen" | "selectedEdge">;
-  homeWorkbenchController: Pick<TalkDoors, "acpDockFrameOpen" | "vaultAgentOpen">;
+  homeWorkbenchController: Pick<TalkDoors, "talkDockFrameOpen" | "vaultAgentOpen">;
   topologyVaultReadModel: Pick<ReturnType<typeof useTopologyVaultReadModel>, "ontologyInsight">;
   topologyRouteControls: Pick<
     ReturnType<typeof useTopologyRouteControls>,
@@ -40,7 +40,7 @@ export function useTopologyIndexPresentation({
   const { nodePopoverDismissed, nodePopoverPositionerRef, lastCanvasPointerRef } = topologyCanvasFocus;
   const { setIndexPreference, setIndexManualExpandWhileEmpty, indexPreference, indexManualExpandWhileEmpty } = topologyRouteControls;
   const { ontologyInsight } = topologyVaultReadModel;
-  const { acpDockFrameOpen, vaultAgentOpen } = homeWorkbenchController;
+  const { talkDockFrameOpen, vaultAgentOpen } = homeWorkbenchController;
   const { createNodeOpen, selectedEdge } = topologyAuthoring;
 
   // Bound to the datasheet being shown, so when Neural's ✕ folds it and keeps the selection INDEX
@@ -98,7 +98,7 @@ export function useTopologyIndexPresentation({
   // The stored preference is untouched; a URL ask intent follows the same rule from its first
   // frame.
   const agentDockRequestedOpen =
-    acpDockFrameOpen ||
+    talkDockFrameOpen ||
     vaultAgentOpen ||
     Boolean(routeState.askIntent || routeState.askBusinessFlow);
   const renderedIndexState = resolveContextualIndexState({

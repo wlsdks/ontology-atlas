@@ -49,11 +49,11 @@ test('an agent goes on with its answer while the window is closed, fails or find
   await page.goto('/en/');
   await page.getByTestId('first-run-open').click();
   await page.getByTestId(MAP_CHAT_DOOR).click();
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill('Which pages went stale?');
-  await page.getByTestId('acp-chat-send').click();
-  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await page.getByTestId('talk-send').click();
+  await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
   await askedOfApp(page);
 
   folder.looks = [several(MIXED)];
@@ -63,7 +63,7 @@ test('an agent goes on with its answer while the window is closed, fails or find
   await leaveTheWindowThreeWays(page, folder);
 
   expect((await askedOfApp(page)).filter((command) => TOUCHES.test(command))).toEqual([]);
-  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
   await harness.answer(page, 'Two pages went stale while you looked around.');
   await expect(chat.getByText('Two pages went stale while you looked around.')).toBeVisible();
   await expect(page.getByTestId('vault-switch-chip')).toContainText('launch');

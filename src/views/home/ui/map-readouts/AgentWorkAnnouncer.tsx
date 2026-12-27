@@ -18,7 +18,7 @@ const endedRuns = (marks: AgentMarks): ReadonlySet<string> => new Set(marks.runs
  */
 export function AgentWorkAnnouncer({ folder, nodes, chatOpen }: { folder: string | null; nodes: readonly { id: string; title: string; display?: string }[] | null | undefined; chatOpen: boolean }) {
   const t = useTranslations("topology.agentWork");
-  const tStatus = useTranslations("acpChat.status");
+  const tStatus = useTranslations("agentTalk.status");
   const marks = useAgentMarks(folder);
   const waiting = marks.rings.find((ring) => ring.state === "waiting") ?? null;
   const ended = endedRuns(marks);

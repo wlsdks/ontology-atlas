@@ -3,7 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ko from '../../../../messages/ko.json';
-import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 import { agentsSearch } from '@/shared/lib/navigation/screen-searches';
 import { renderScreenInRouter } from '@/tests/helpers/app-router';
 import { waitFor } from '@/tests/helpers/wait-for';
@@ -27,7 +27,7 @@ vi.mock('@/features/mcp-connectors', () => ({
 }));
 
 const installing = vi.hoisted(() => ({ last: {} as Record<string, unknown>, node: vi.fn(), program: vi.fn() }));
-vi.mock('@/features/acp-doctor', () => ({
+vi.mock('@/features/agent-install', () => ({
   listenInstallProgress: async () => () => undefined,
   isTerminalInstallStage: (stage: string) => stage === 'done' || stage === 'failed',
   lastInstallProgress: async (id: string) => installing.last[id] ?? null,
@@ -39,9 +39,9 @@ vi.mock('@/features/acp-doctor', () => ({
 
 vi.mock('@/features/docs-vault-local', () => ({ OpenVaultCta: () => <button type="button">open</button> }));
 
-const detection = vi.hoisted(() => ({ list: [] as AcpRuntimeStatus[], calls: 0 }));
-vi.mock('@/shared/lib/agent-chat/tauri-acp', () => ({
-  detectAcpRuntimes: () => {
+const detection = vi.hoisted(() => ({ list: [] as AgentRuntimeStatus[], calls: 0 }));
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', () => ({
+  detectAgentRuntimes: () => {
     detection.calls += 1;
     return Promise.resolve(detection.list);
   },
@@ -84,9 +84,9 @@ vi.mock('../model/use-folder-mcp', () => ({
 }));
 
 /** As detection answers: a program found on this computer has its path. */
-const PROGRAM_FOUND = new Set<AcpRuntimeStatus['state']>(['ready', 'login-needed', 'login-unknown', 'node-missing', 'uvx-missing']);
+const PROGRAM_FOUND = new Set<AgentRuntimeStatus['state']>(['ready', 'login-needed', 'login-unknown', 'node-missing', 'uvx-missing']);
 
-function runtime(id: string, label: string, state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}): AcpRuntimeStatus {
+function runtime(id: string, label: string, state: AgentRuntimeStatus['state'], extra: Partial<AgentRuntimeStatus> = {}): AgentRuntimeStatus {
   return {
     id, label, description: '', website: `https://example.test/${id}`, license: null, verified: true, icon: null, brandInk: null,
     state, cliPath: PROGRAM_FOUND.has(state) ? `/usr/local/bin/${id}` : null, 
@@ -224,7 +224,7 @@ describe('chat agents tab', () => {
   });
 
   describe('installing an agent Atlas can install', () => {
-    const grok = (state: AcpRuntimeStatus['state']) => runtime('grok-build', 'Grok Build', state, { installable: true, cliInApp: state === 'ready', cliPath: state === 'ready' ? '/Application Support/bin/grok' : null });
+    const grok = (state: AgentRuntimeStatus['state']) => runtime('grok-build', 'Grok Build', state, { installable: true, cliInApp: state === 'ready', cliPath: state === 'ready' ? '/Application Support/bin/grok' : null });
     beforeEach(() => {
       installing.last = {};
       installing.node.mockReset().mockResolvedValue([]);

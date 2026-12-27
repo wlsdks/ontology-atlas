@@ -1,5 +1,5 @@
 import type { useFirstMapRun } from "../../model/agent/use-first-map-run";
-import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
+import type { TalkRuntimes } from "@/widgets/agent-talk-panel";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "../../model/use-topology-canvas-focus";
@@ -64,7 +64,7 @@ type TopologyCanvasSurfaceProps = TopologyMapRendererProps & {
     ReturnType<typeof useTopologyVaultReadModel>,
     "vault" | "recentNeedsVaultOpen" | "setRecentNeedsVaultOpen" | "needsVaultReason" | "setNeedsVaultReason" | "placeRoot"
   >;
-  acpRuntimeController: Pick<TalkRuntimes, "acpRuntime" | "acpRuntimesPending" | "agentOpeningRequest">;
+  agentRuntimeController: Pick<TalkRuntimes, "agentRuntime" | "agentRuntimesPending" | "agentOpeningRequest">;
   topologyAuthoring: Pick<
     ReturnType<typeof useTopologyAuthoring>,
     "createNodeOpen" | "canCreateNode"
@@ -93,7 +93,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
     mapAnalysis, onCoverageShownChange, localGraphRoot, inAppTurnRunning, firstMapRun, setFitViewToken, setShortcutsOpen, renderProjects, leftPanelCollapsed, localGraphStack, setLocalGraphStack,
     heldLocalGraphStack, topologyVisibleCount, readoutStepsAside, rightPanelOpen,
     requestVaultOpen, topologyCanvasFocus, topologySceneControls, topologyAuthoring,
-    acpRuntimeController, topologyVaultReadModel, topologyAgentOrchestration, topologyPreferences,
+    agentRuntimeController, topologyVaultReadModel, topologyAgentOrchestration, topologyPreferences,
     topologyGraphProjection, topologyNavigationActions, topologyInspectorState,
     topologyCreateIntent, topologyIndexPresentation,
   } = props;
@@ -106,7 +106,7 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
     topologyOverlayState, clearTopologyFilters, topologyRenderState, mapMountTaskReady, drawerOpen, realmActive
   } = topologySceneControls;
   const { createNodeOpen, canCreateNode } = topologyAuthoring;
-  const { acpRuntime, acpRuntimesPending, agentOpeningRequest } = acpRuntimeController;
+  const { agentRuntime, agentRuntimesPending, agentOpeningRequest } = agentRuntimeController;
   const {
     vault, recentNeedsVaultOpen, setRecentNeedsVaultOpen, needsVaultReason, setNeedsVaultReason, placeRoot
   } = topologyVaultReadModel;
@@ -177,8 +177,8 @@ export function TopologyCanvasSurface(props: TopologyCanvasSurfaceProps) {
                   placeRoot={placeRoot}
                   firstMapRun={firstMapRun}
                   agentOpeningRequest={agentOpeningRequest}
-                  acpRuntime={acpRuntime}
-                  acpRuntimesPending={acpRuntimesPending}
+                  agentRuntime={agentRuntime}
+                  agentRuntimesPending={agentRuntimesPending}
                   orchestration={topologyAgentOrchestration}
                   inAppTurnRunning={inAppTurnRunning}
                   onCreateByHand={() => openCreateNodeWithKind("project")}

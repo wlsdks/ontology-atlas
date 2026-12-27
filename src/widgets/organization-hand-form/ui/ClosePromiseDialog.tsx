@@ -44,7 +44,7 @@ export function ClosePromiseDialog({ promise, roles, rootPath, onChanged, onReco
 }) {
   const t = useTranslations('organization');
   const tForm = useTranslations('settings.projectForm.actions');
-  const tFailure = useTranslations('acpChat.trouble');
+  const tFailure = useTranslations('agentTalk.trouble');
   const format = useFormatter();
   const knownFailure = useKnownFailure();
   const closePromise = useClosePromise(rootPath, onChanged);

@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
-import { completedAcpReadEvent } from "@/features/library";
-import type { AcpEvent } from "@/features/acp-session";
+import { completedAgentReadEvent } from "@/features/library";
+import type { TalkEvent } from "@/features/agent-talk";
 import { workRuns, type TurnWorkReport, type WorkRunActivity } from "@/features/work-run";
 
 import { checkOwner, folderRelativeFile, folderRelativePage } from "./wiki-check-outcome";
@@ -13,7 +13,7 @@ import { checkOwner, folderRelativeFile, folderRelativePage } from "./wiki-check
 export function useConversationWorkReports({ nativeVaultRootPath, runtimeId, onTerminalToolObservation }: {
   nativeVaultRootPath: string | null;
   runtimeId: string;
-  onTerminalToolObservation: (event: Extract<AcpEvent, { kind: "tool" }>) => void;
+  onTerminalToolObservation: (event: Extract<TalkEvent, { kind: "tool" }>) => void;
 }) {
   const conversationOwner = checkOwner(nativeVaultRootPath, runtimeId);
   const observeCheckWork = useCallback((work: (WorkRunActivity & TurnWorkReport) | null) => {
@@ -27,12 +27,12 @@ export function useConversationWorkReports({ nativeVaultRootPath, runtimeId, onT
     const page = work.target ? folderRelativePage(work.target, nativeVaultRootPath) : null;
     workRuns.observeActivity(runId, { ...work, target: page });
   }, [conversationOwner, nativeVaultRootPath]);
-  const observeTerminalTool = useCallback((event: Extract<AcpEvent, { kind: "tool" }>) => {
+  const observeTerminalTool = useCallback((event: Extract<TalkEvent, { kind: "tool" }>) => {
     onTerminalToolObservation(event);
     const turnId = workRuns.turnOwnedBy(conversationOwner);
     if (turnId !== null && nativeVaultRootPath) workRuns.observeTurnTool(turnId, event, nativeVaultRootPath);
     const runId = workRuns.runOwnedBy(conversationOwner);
-    const read = runId === null ? null : completedAcpReadEvent(event, nativeVaultRootPath, Date.now());
+    const read = runId === null ? null : completedAgentReadEvent(event, nativeVaultRootPath, Date.now());
     if (runId !== null && read?.target) workRuns.observeRead(runId, read.target.ref);
   }, [conversationOwner, nativeVaultRootPath, onTerminalToolObservation]);
   const reportCheckStop = useCallback((stop: (() => void) | null) => {

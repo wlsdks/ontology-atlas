@@ -24,7 +24,7 @@ export function AgentEmptyStage({
   onPrefill: (text: string) => void;
 }) {
   const t = useTranslations('vaultAgentPanel');
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   const connectSource = build?.code === 'none' ? build.onConnectSource : undefined;
   return (
     <div data-testid="agent-empty-stage" className="flex flex-col gap-4">

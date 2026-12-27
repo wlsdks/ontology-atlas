@@ -1,14 +1,14 @@
 /**
- * The chat panel over the stand-in talk, for its `AcpChatPanel.*.test.tsx` files. Imported before the
+ * The chat panel over the stand-in talk, for its `AgentTalkPanel.*.test.tsx` files. Imported before the
  * panel, so the mocks are registered before the panel and what it needs load.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor as domWaitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { expect, vi } from 'vitest';
 
-import { AcpChatPanel } from '@/widgets/acp-chat-panel/ui/AcpChatPanel';
-import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
-import { loadPanelBody } from '@/widgets/acp-chat-panel/ui/panel-body';
+import { AgentTalkPanel } from '@/widgets/agent-talk-panel/ui/AgentTalkPanel';
+import { keptPanels } from '@/widgets/agent-talk-panel/model/kept-panels';
+import { loadPanelBody } from '@/widgets/agent-talk-panel/ui/panel-body';
 
 import { agentsEnded } from './agents-ended';
 import { claudeInTalk, type ClaudeInTalk } from './claude-in-talk';
@@ -19,7 +19,7 @@ const now = vi.hoisted(() => ({
   snapshot: null as Promise<{ ready: false; reason: 'store-unavailable' }> | null,
 }));
 
-vi.mock('@/features/acp-session/model/talk/page-talk-wire', async () => {
+vi.mock('@/features/agent-talk/model/talk/page-talk-wire', async () => {
   const { wireTo } = await import('@/tests/helpers/talk-through-standin');
   return { pageTalkWire: wireTo(() => now.claude!.wire) };
 });
@@ -70,27 +70,27 @@ export function newClaude(does: Parameters<typeof claudeInTalk>[0] = {}): Claude
   return (now.claude = claudeInTalk(does));
 }
 
-export type PanelProps = ComponentProps<typeof AcpChatPanel>;
+export type PanelProps = ComponentProps<typeof AgentTalkPanel>;
 export const PANEL = { runtimeId: 'claude-acp', runtimeLabel: 'Claude Code', vaultRoot: '/vault', mcpServers: [{ name: 'atlas-vault' }], resumeLatest: false } satisfies PanelProps;
 
-export const panel = () => screen.getByTestId('acp-chat-panel');
+export const panel = () => screen.getByTestId('agent-talk-panel');
 export const box = () => screen.getByRole('textbox', { name: 'composerLabel' }) as HTMLTextAreaElement;
-export const stands = (status: string) => waitFor(() => expect(panel()).toHaveAttribute('data-acp-status', status));
-export const transcript = () => screen.getByTestId('acp-chat-transcript').textContent;
-export const userRows = () => [...document.querySelectorAll('[data-acp-entry="user"]')].map((row) => row.textContent);
+export const stands = (status: string) => waitFor(() => expect(panel()).toHaveAttribute('data-talk-status', status));
+export const transcript = () => screen.getByTestId('talk-transcript').textContent;
+export const userRows = () => [...document.querySelectorAll('[data-talk-entry="user"]')].map((row) => row.textContent);
 
 export function write(text: string) {
   fireEvent.change(box(), { target: { value: text } });
 }
 export function press(text?: string) {
   if (text !== undefined) write(text);
-  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  fireEvent.click(screen.getByTestId('talk-send'));
 }
 
 export async function openPanel(props: Partial<PanelProps> = {}, claude = newClaude()) {
-  const view = render(<AcpChatPanel {...PANEL} {...props} />);
+  const view = render(<AgentTalkPanel {...PANEL} {...props} />);
   await stands('ready');
-  return { claude, talk: claude.talk, view, shows: (next: Partial<PanelProps>) => view.rerender(<AcpChatPanel {...PANEL} {...next} />) };
+  return { claude, talk: claude.talk, view, shows: (next: Partial<PanelProps>) => view.rerender(<AgentTalkPanel {...PANEL} {...next} />) };
 }
 
 /** A panel whose Claude Code works on `text`. */

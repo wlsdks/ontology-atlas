@@ -79,13 +79,13 @@ test("an Atlas agent's ask stands first, opens its conversation, and leaves once
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/topology/?guides=off');
   await page.getByTestId(MAP_CHAT_DOOR).click();
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill('Write the architecture page.');
-  await page.getByTestId('acp-chat-send').click();
+  await page.getByTestId('talk-send').click();
   await harness.read(page);
   await harness.wait(page);
-  await expect(page.getByTestId('acp-permission-card')).toBeVisible();
+  await expect(page.getByTestId('talk-permission-card')).toBeVisible();
 
   await page.getByTestId('app-nav-rail-item-forYou').click();
   const first = page.getByTestId('for-you-row').first();
@@ -98,9 +98,9 @@ test("an Atlas agent's ask stands first, opens its conversation, and leaves once
 
   await page.getByTestId('for-you-action').click();
   await expect(page).toHaveURL(/\/topology\//);
-  const card = page.getByTestId('acp-permission-card');
+  const card = page.getByTestId('talk-permission-card');
   await expect(card).toBeInViewport();
-  await card.getByTestId('acp-permission-reject').click();
+  await card.getByTestId('talk-permission-reject').click();
   await expect(card).toHaveCount(0);
 
   await page.getByTestId('app-nav-rail-item-forYou').click();
@@ -408,13 +408,13 @@ async function openStoppedAgent(page: Page, locale: 'ko' | 'en', whole = true, p
   await openFolderFromFirstRun(page, 'en');
   await page.goto(`/${locale}/topology/?guides=off`);
   await page.getByTestId(MAP_CHAT_DOOR).click();
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await chat.getByRole('textbox').fill(locale === 'ko' ? '이 화면이 창 높이를 다 쓰게 바꾸고, 바뀐 화면의 테스트를 돌려 줘.' : 'Make this screen use the whole window, then run its tests.');
-  await page.getByTestId('acp-chat-send').click();
+  await page.getByTestId('talk-send').click();
   await harness.read(page);
   await harness.wait(page);
-  await expect(page.getByTestId('acp-permission-card')).toBeVisible();
+  await expect(page.getByTestId('talk-permission-card')).toBeVisible();
   await page.getByTestId('app-nav-rail-item-forYou').click();
   await expect(page.getByTestId('for-you-detail')).toHaveAttribute('data-row-kind', 'ask');
   await expect(page.getByTestId(whole ? 'for-you-deny' : 'for-you-action')).toBeVisible();

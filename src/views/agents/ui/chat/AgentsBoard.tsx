@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import { useAccountWords, useAgentAccounts } from '@/features/agent-accounts';
 import { forgetAgentsPageSelection, selectedOnAgentsPage } from '@/shared/lib/agent-chat/agents-page-selection';
 import { noteSignIn, useIsSignInRefused } from '@/shared/lib/agent-chat/refused-sign-ins';
-import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { announceAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { cn } from '@/shared/lib/cn';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
@@ -131,7 +131,7 @@ export function AgentsBoard({ list, finding, query, folder, above, onOpenChat, o
         <div key={entry.id} hidden={!matches(entry)}>{plateOf(entry)}</div>
       ))}
       {noMatch ? <p role="status" className="px-6 py-2 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('board.shelf.none', { query: query.trim() })}</p> : null}
-      <OtherAgents here={list.here} others={list.others} matches={matches} finding={finding} folder={folder} onFindAgain={() => announceAcpRuntimesChanged()} onRuntimesChanged={onRuntimesChanged} />
+      <OtherAgents here={list.here} others={list.others} matches={matches} finding={finding} folder={folder} onFindAgain={() => announceAgentRuntimesChanged()} onRuntimesChanged={onRuntimesChanged} />
       {accounts ? (
         <AddAccountDialog open={adding} accounts={accounts.list.is === 'read' ? accounts.list.accounts : []} nowMs={accounts.nowMs} onAdded={accounts.lookAgain} onClose={() => setAdding(false)} />
       ) : null}

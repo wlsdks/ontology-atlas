@@ -41,7 +41,7 @@ function TheMap({ realm = null, analysisMode = "overview", children }: { realm?:
     setOntologySearchOpen: vi.fn(), setShortcutsOpen: vi.fn(), setDocsDrawerOpen: vi.fn(),
     analysisMode, localGraphRoot: null, setLocalGraphStack: vi.fn(), setRouteState: map.route, noFolderSettled: false, requestVaultOpen: vi.fn(),
     topologyAgentOrchestration: { agentDockOpen: false, hideTalk: vi.fn() },
-    homeWorkbenchController: { acpDockFrameOpenRef: ref },
+    homeWorkbenchController: { talkDockFrameOpenRef: ref },
     topologyExplorationLenses: { routedConstellation: null, setActiveConstellation: vi.fn() },
     topologyRouteControls: { handleExitRealm: map.leaveRealm },
     topologyCanvasFocus: {
@@ -49,7 +49,7 @@ function TheMap({ realm = null, analysisMode = "overview", children }: { realm?:
       setSelectedRelationActive: vi.fn(),
     },
     topologyAuthoring: {
-      setSelectedEdge: vi.fn(), closeCreateNode: vi.fn(), selectedEdge: null, createNodeOpen: false, acpTurnActivityFrame: null,
+      setSelectedEdge: vi.fn(), closeCreateNode: vi.fn(), selectedEdge: null, createNodeOpen: false, talkTurnActivityFrame: null,
       canCreateNode: true, undoLastManualWrite: vi.fn(),
     },
     topologyNavigationActions: { handleClose: map.deselect, handleSelect: vi.fn() },

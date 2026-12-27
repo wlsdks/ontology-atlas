@@ -81,7 +81,7 @@ export function usePacedLine(line: TurnRunLine): TurnRunLine {
 export function useMappingRunCopy(run: MappingRun, line: TurnRunLine, marks: WorkRunMarks, figure: MeaningFigure): MappingRunCopy {
   const t = useTranslations('workCard.mapping');
   const tTurn = useTranslations('workCard.turn');
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   const locale = useLocale();
   const lineText = useTurnLineText(marks);
   const whole = (value: number) => new Intl.NumberFormat(locale).format(value);

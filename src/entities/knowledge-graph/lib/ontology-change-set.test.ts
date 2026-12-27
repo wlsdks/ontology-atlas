@@ -7,7 +7,7 @@ describe('buildOntologyChangeSet', () => {
     const changeSet = buildOntologyChangeSet('mcp__atlas-vault__add_relations', {
       relations: [
         {
-          from: 'capabilities/acp-runtime',
+          from: 'capabilities/agent-runtime',
           to: 'capabilities/reviewed-ontology-writing',
           type: 'relates',
           why: '대화와 검토가 같은 작업 흐름이다.',
@@ -24,7 +24,7 @@ describe('buildOntologyChangeSet', () => {
     expect(changeSet.items).toHaveLength(2);
     expect(changeSet.items.map((item) => item.relation)).toEqual([
       {
-        from: 'capabilities/acp-runtime',
+        from: 'capabilities/agent-runtime',
         to: 'capabilities/reviewed-ontology-writing',
         type: 'relates',
         why: '대화와 검토가 같은 작업 흐름이다.',

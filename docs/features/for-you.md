@@ -189,7 +189,7 @@ Needs input), and the waiting count stays on its tile.
 - Atlas asks: `chatWaits` (`src/shared/lib/agent-chat/chat-waits.ts`),
   published by each dock's conversation panel; only waits of the open folder
   are listed.
-- The answer: `answerTurns` and `useUnverifiedConversation` (`src/widgets/acp-chat-panel/`) hold the
+- The answer: `answerTurns` and `useUnverifiedConversation` (`src/widgets/agent-talk-panel/`) hold the
   conversation and the turn; `src/features/question-answer/` holds the request, the
   draft, the planned change and the reading of the result.
 - Documents' rows: `for_you_rows` and the counts-only `for_you_row_count`

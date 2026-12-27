@@ -13,7 +13,7 @@
       "ready": "준비됨",
       "loginUnconfirmed": "로그인 확인 못 함",
       "noInAppChat": "앱 안 대화 없음 · MCP로 연결해요",
-      "noAcp": "앱 안 대화 없음",
+      "noChatInApp": "앱 안 대화 없음",
       "signIn": "로그인 안 됨",
       "checking": "확인하는 중",
       "cantDetect": "확인 못 함",

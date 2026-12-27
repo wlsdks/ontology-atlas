@@ -3,7 +3,7 @@ import { CircleHelp, RefreshCw } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useLocale, useTranslations } from 'use-intl';
 
-import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import type { TalkEvent, TalkTurnCompletion, TalkTurnStart } from '@/features/agent-talk';
 import { ontologyOfManifest, useDataSourceMode, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { useOpenWhereWaiting } from '@/shared/lib/agent-chat/open-where-waiting';
 import { OpenVaultCta } from '@/features/docs-vault-local';
@@ -32,7 +32,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { Link } from '@/shared/ui/routing/link';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
-import { ConversationDoor, stopConversationTurn, turnDoing, unverifiedKeepKey, useChatWidth, useLendsItsDock } from '@/widgets/acp-chat-panel';
+import { ConversationDoor, stopConversationTurn, turnDoing, unverifiedKeepKey, useChatWidth, useLendsItsDock } from '@/widgets/agent-talk-panel';
 
 import { buildAnswerRequest, type AnswerSubject } from '../lib/answer-request';
 import { buildSettleRequest } from '../lib/settle-request';
@@ -92,7 +92,7 @@ function todayStamp(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-function turnToolEvents(completion: AcpTurnCompletion): TurnToolEvent[] {
+function turnToolEvents(completion: TalkTurnCompletion): TurnToolEvent[] {
   const tools: TurnToolEvent[] = [];
   for (const event of completion.events) {
     if (event.kind === 'tool') tools.push({ id: event.id, toolKind: event.toolKind, status: event.status, title: event.title, rawInput: event.rawInput });
@@ -358,7 +358,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     else giveBackRequest(nonce);
   }, [failBrokenRequest, giveBackRequest, openingNonce]);
 
-  const handleTurnStarted = useCallback((start: AcpTurnStart) => {
+  const handleTurnStarted = useCallback((start: TalkTurnStart) => {
     brokenDocks.delete(owner);
     const pending = startingRef.current?.text === start.text ? startingRef.current : null;
     if (pending) {
@@ -375,7 +375,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     const turnId = !startedIn ? null
       : pending ? beginRun(pending.kind, start.runtimeId)
         : workRuns.turnOwnedBy(owner) === null ? beginRun('typed-unverified', start.runtimeId, start.text) : null;
-    return async (completion: AcpTurnCompletion) => {
+    return async (completion: TalkTurnCompletion) => {
       if (turnId !== null && startedIn) {
         const outcome = brokenDocks.has(owner) ? 'failed' : completion.outcome;
         workRuns.finishTurn(turnId, { outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
@@ -404,7 +404,7 @@ export function UnknownsPage({ frame, search = {} }: { frame: UnknownsTabFrame; 
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null) workRuns.observeTurnWork(turnId, work, Date.now());
   }, [owner]);
-  const observeTool = useCallback((event: Extract<AcpEvent, { kind: 'tool' }>) => {
+  const observeTool = useCallback((event: Extract<TalkEvent, { kind: 'tool' }>) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
   }, [owner, rootPath]);

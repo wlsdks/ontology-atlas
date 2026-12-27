@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { AcpEvent, AcpTurnCompletion, AcpTurnStart } from '@/features/acp-session';
+import type { TalkEvent, TalkTurnCompletion, TalkTurnStart } from '@/features/agent-talk';
 import { useLocalVaultActions } from '@/entities/vault-session';
 import { turnScreen, useActiveTurn, useTurnStage, useWorkRunSnapshot, workRuns, type TurnWorkReport } from '@/features/work-run';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
@@ -11,7 +11,7 @@ import {
   type OrganizationMeasures,
 } from '@/shared/lib/vault-folder/native-vault/tauri-organization';
 import { useToast } from '@/shared/ui';
-import { organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, turnToolEvents, useLendsItsDock, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/acp-chat-panel';
+import { organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, turnToolEvents, useLendsItsDock, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/agent-talk-panel';
 
 import { buildFindMeasuresRequest, goalsToSearch, sourcesForMeasures } from '../lib/find-measures-request';
 import { findArrival, goalQuestions, type FindArrival } from './find-arrival';
@@ -127,7 +127,7 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
     agent.setOpen(false);
   };
 
-  const handleTurnStarted = useCallback((turnStart: AcpTurnStart) => {
+  const handleTurnStarted = useCallback((turnStart: TalkTurnStart) => {
     const pending = startingRef.current?.text === turnStart.text ? startingRef.current : null;
     if (pending) {
       startingRef.current = null;
@@ -139,7 +139,7 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
     const turnId = startedIn
       ? workRuns.beginTurn({ folder, folderName, owner, runtimeId: turnStart.runtimeId, agent: agent.runtime?.label ?? '', door: pending ? 'find-measures' : 'typed-measures', request: pending ? '' : turnStart.text, startedAt: Date.now(), stop: () => stopConversationTurn(organizationKeepKey(startedIn, turnStart.runtimeId)) })
       : null;
-    return async (completion: AcpTurnCompletion) => {
+    return async (completion: TalkTurnCompletion) => {
       if (turnId !== null && startedIn) {
         workRuns.finishTurn(turnId, { outcome: completion.outcome, events: turnToolEvents(completion), vaultRoot: startedIn }, Date.now());
       }
@@ -173,7 +173,7 @@ export function useFindMeasures({ rootPath, folder, folderName, locale, reread }
     if (turnId !== null) workRuns.observeTurnWork(turnId, work, Date.now());
   }, [owner]);
   // A goal this screen's turn writes is told in the sentence at its end, not by the folder's change toasts.
-  const observeTool = useCallback((event: Extract<AcpEvent, { kind: 'tool' }>) => {
+  const observeTool = useCallback((event: Extract<TalkEvent, { kind: 'tool' }>) => {
     const turnId = workRuns.turnOwnedBy(owner);
     if (turnId !== null && rootPath) workRuns.observeTurnTool(turnId, event, rootPath);
     const slug = rootPath && ownTurnRef.current === rootPath ? organizationDocumentWritten(event, rootPath) : null;

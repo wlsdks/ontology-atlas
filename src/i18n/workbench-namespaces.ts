@@ -7,7 +7,7 @@
  * fails when a list and the namespaces that code reads differ in either direction.
  */
 export const LAYOUT_NAMESPACES = [
-  'acpChat',
+  'agentTalk',
   'agentActivity',
   'agentDefaults',
   'agentUndo',

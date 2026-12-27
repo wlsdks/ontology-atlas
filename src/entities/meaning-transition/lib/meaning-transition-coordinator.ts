@@ -1,5 +1,5 @@
 import { previewPatch, type FrontmatterUpdateValue } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
-import type { AcpWorkReceipt } from '@/shared/lib/meaning-transition/acp-work-receipt';
+import type { AgentWorkReceipt } from '@/shared/lib/meaning-transition/agent-work-receipt';
 import type { MeaningTransitionV2, MeaningTransitionV2Input } from '@/shared/lib/meaning-transition/meaning-transition-protocol';
 import { OPERATION_OF_WRITE_TOOL } from '@/shared/lib/meaning-transition/ontology-change-operation';
 import {
@@ -37,7 +37,7 @@ export interface MeaningTransitionDecisionInput {
 
 export interface MeaningTransitionTerminalInput {
   decisionId: string;
-  receipt: AcpWorkReceipt;
+  receipt: AgentWorkReceipt;
   isCurrent: () => boolean;
 }
 
@@ -120,7 +120,7 @@ function terminalKey(input: MeaningTransitionTerminalInput): string {
   return JSON.stringify(stable({ decisionId: input.decisionId, receipt: input.receipt }));
 }
 
-function exactOrigin(receipt: AcpWorkReceipt, sealed: SealedDecision): boolean {
+function exactOrigin(receipt: AgentWorkReceipt, sealed: SealedDecision): boolean {
   const origin = receipt.origin;
   const identity = sealed.input.identity;
   return Boolean(origin
@@ -133,7 +133,7 @@ function exactOrigin(receipt: AcpWorkReceipt, sealed: SealedDecision): boolean {
     && origin.toolCallId === identity.toolCallId);
 }
 
-function exactReceipt(receipt: AcpWorkReceipt, sealed: SealedDecision): void {
+function exactReceipt(receipt: AgentWorkReceipt, sealed: SealedDecision): void {
   if (!exactOrigin(receipt, sealed)) throw new Error('ACP receipt origin does not match the sealed meaning decision.');
   if (receipt.tool !== 'patch_concept' || receipt.items.length !== 1
     || receipt.items[0]?.operation !== OPERATION_OF_WRITE_TOOL.patch_concept
@@ -146,7 +146,7 @@ function exactReceipt(receipt: AcpWorkReceipt, sealed: SealedDecision): void {
   }
 }
 
-function writerVerified(receipt: AcpWorkReceipt): boolean {
+function writerVerified(receipt: AgentWorkReceipt): boolean {
   const correlation = receipt.writerCorrelation;
   return correlation?.status === 'verified'
     && correlation.tool === 'patch_concept'

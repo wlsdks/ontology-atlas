@@ -3,14 +3,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import { useLocalVault } from "@/entities/vault-session";
 import { buildChatNodeIndex } from "@/entities/knowledge-graph";
-import { analysisGraphFromInsight, type AnalysisCaptureContext, type ChatSuggestion } from "@/features/acp-session";
+import { analysisGraphFromInsight, type AnalysisCaptureContext, type ChatSuggestion } from "@/features/agent-talk";
 import type { ScreenContextSnapshot } from "@/features/vault-agent";
 import { useOntologyInsight } from "@/features/vault-ontology";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { CODING_AGENT_ANSWERER, dockAnswererPreference } from "@/shared/lib/llm-connection/dock-answerer";
 import { useOpenWhereWaiting } from "@/shared/lib/agent-chat/open-where-waiting";
 import { directProviderOf } from "@/shared/ui/agent-dock/answerer-picker";
-import { agentChatDoor, keyBranchYieldsToRuntime, talkOpenPreference, useAppTalk, useTalkScreen, useVaultServers, type AnswererFocusRequest, type FolderCounts, type TalkOffer } from "@/widgets/acp-chat-panel";
+import { agentChatDoor, keyBranchYieldsToRuntime, talkOpenPreference, useAppTalk, useTalkScreen, useVaultServers, type AnswererFocusRequest, type FolderCounts, type TalkOffer } from "@/widgets/agent-talk-panel";
 
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { tellSession } from "../agent/tell-session";
@@ -38,28 +38,28 @@ export interface PageTalkOptions {
  */
 export function usePageTalk({ corner, listsRequests, page, isScreenOnShow }: PageTalkOptions): { isPanelOpen: boolean } {
   const { folder, doors, runtimes, screens } = useAppTalk();
-  const { acpRuntimeId, acpRuntimesPending, setChatMounted, setAgentOpeningRequest, chooseAcpRuntime } = runtimes;
-  const { acpChatOpen, vaultAgentOpen, acpDockFrameOpen } = doors;
+  const { agentRuntimeId, agentRuntimesPending, setChatMounted, setAgentOpeningRequest, chooseAgentRuntime } = runtimes;
+  const { talkPanelOpen, vaultAgentOpen, talkDockFrameOpen } = doors;
   const vault = useLocalVault("agentActivityStatus", "fileHandles", "handle", "manifest", "status");
   const { insight } = useOntologyInsight();
   const answerer = useTalkAnswerer({ folder, runtimes });
   const { agentChatUsesRuntime, directProvider, keptProvider, replaceBuiltIn } = answerer;
   const { seatDockOn, hideDock, hasEntered, enter } = useTalkSeats({ folder, doors, setChatMounted });
-  const { mcpServers } = useVaultServers(folder, acpRuntimeId);
+  const { mcpServers } = useVaultServers(folder, agentRuntimeId);
   const [answererFocus, setAnswererFocus] = useState<AnswererFocusRequest | null>(null);
   const [entries, setEntries] = useState(0);
   const [frame, setFrame] = useState<TurnFrame | null>(null);
-  const turns = useToldTurns({ folder, vault, runtimeId: acpRuntimeId, frame, setFrame });
+  const turns = useToldTurns({ folder, vault, runtimeId: agentRuntimeId, frame, setFrame });
 
-  const doorInput = { hasRuntime: agentChatUsesRuntime, runtimeOpen: acpChatOpen, keyOpen: vaultAgentOpen, hasAskIntent: false };
-  const isPanelOpen = agentChatDoor(doorInput).open || acpDockFrameOpen;
+  const doorInput = { hasRuntime: agentChatUsesRuntime, runtimeOpen: talkPanelOpen, keyOpen: vaultAgentOpen, hasAskIntent: false };
+  const isPanelOpen = agentChatDoor(doorInput).open || talkDockFrameOpen;
   const keyBranchYields = keyBranchYieldsToRuntime(doorInput);
   useEffect(() => {
     if (keyBranchYields) seatDockOn(true);
   }, [keyBranchYields, seatDockOn]);
 
   // The map reads this as it comes: a talk hidden beside a page is hidden there too.
-  useOpenWhereWaiting(answerer.codingAgentReady ? folder : null, DESTINATION_ADDRESS.map, nothing, acpDockFrameOpen, true);
+  useOpenWhereWaiting(answerer.codingAgentReady ? folder : null, DESTINATION_ADDRESS.map, nothing, talkDockFrameOpen, true);
 
   // Before the page's first paint, so it is laid out at its narrow width and the panel never comes in by itself.
   const arrivedIn = useRef<string | null>(null);
@@ -93,12 +93,12 @@ export function usePageTalk({ corner, listsRequests, page, isScreenOnShow }: Pag
     if (direct === null && (runtimeId === null || !folder)) return;
     if (keptProvider !== null && direct !== keptProvider) replaceBuiltIn();
     dockAnswererPreference.write(direct ?? CODING_AGENT_ANSWERER);
-    if (runtimeId !== null) chooseAcpRuntime(runtimeId);
+    if (runtimeId !== null) chooseAgentRuntime(runtimeId);
     else setAgentOpeningRequest(null);
     setAnswererFocus({ dock: direct === null ? "runtime" : "key", nonce: Date.now() });
     seatDockOn(direct === null);
     enter();
-  }, [chooseAcpRuntime, enter, folder, keptProvider, replaceBuiltIn, seatDockOn, setAgentOpeningRequest]);
+  }, [chooseAgentRuntime, enter, folder, keptProvider, replaceBuiltIn, seatDockOn, setAgentOpeningRequest]);
 
   const navigate = useNavigate({ from: "/$locale" });
   const onSelect = useCallback((id: string) => void navigate({ ...DESTINATION_ADDRESS.map, search: { p: id } }), [navigate]);
@@ -134,7 +134,7 @@ export function usePageTalk({ corner, listsRequests, page, isScreenOnShow }: Pag
     usesRuntime: agentChatUsesRuntime, directProvider, localEndpoint: answerer.localEndpoint,
     directAnswerers: answerer.directAnswerers, codingAgentAnswerers: answerer.codingAgentAnswerers, chooseAnswerer, answererFocus,
     returnedOnItsOwn: true, putAway: false, close, hasEntered, enter, entries,
-    isLookingForAgent: acpRuntimesPending && !agentChatUsesRuntime && directProvider === null, counts,
+    isLookingForAgent: agentRuntimesPending && !agentChatUsesRuntime && directProvider === null, counts,
     isPanelOpen, toggle, onPanelMoves: nothing, moru,
     nodes, liveWork: turns.liveWork, isBuiltInAtWork: answerer.builtInAtWork,
     onSelect, onHoverSlug: nothing, onSuggestionAction, onMapIntent: nothing, onRelationPreview: nothing,

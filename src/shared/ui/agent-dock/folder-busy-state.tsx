@@ -13,7 +13,7 @@ export function FolderBusyState({ says, onStop, children }: { says: string; onSt
   const tCard = useTranslations('workCard');
   return (
     <div
-      data-testid="acp-folder-busy"
+      data-testid="talk-folder-busy"
       role="status"
       aria-live="polite"
       className="agent-panel-stage-swap m-auto grid w-full max-w-[40ch] justify-items-center gap-2 text-center"
@@ -21,7 +21,7 @@ export function FolderBusyState({ says, onStop, children }: { says: string; onSt
       <p className="break-keep text-body leading-prose text-[color:var(--color-text-secondary)]">{says}</p>
       {children}
       {onStop ? (
-        <Chip size="lg" tone="secondary" data-testid="acp-folder-busy-stop" onClick={onStop} className={cn(RETRY_CHIP_CLASS, 'mt-3')}>
+        <Chip size="lg" tone="secondary" data-testid="talk-folder-busy-stop" onClick={onStop} className={cn(RETRY_CHIP_CLASS, 'mt-3')}>
           <Square size={ICON_SIZE.md} aria-hidden />
           {tCard('stop')}
         </Chip>

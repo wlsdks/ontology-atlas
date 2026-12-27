@@ -20,7 +20,7 @@ test('the second press on the changed files’ fold does not send the suggestion
   await turn.harness.answer(page, Array.from({ length: 14 }, (_, step) => `Step ${step + 1} now holds its stock.`).join('\n\n'));
   const fold = page.getByTestId('agent-undo-fold');
   await expect(fold).toBeVisible();
-  await expect(page.getByTestId('acp-chat-post-turn-suggestion-rows')).toBeVisible();
+  await expect(page.getByTestId('talk-post-turn-suggestion-rows')).toBeVisible();
   await waitForAnimationsDone(page.locator('body'));
   const box = (await fold.boundingBox())!;
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -30,10 +30,10 @@ test('the second press on the changed files’ fold does not send the suggestion
   await expect(page.getByTestId('agent-undo-reopen')).toBeVisible();
   await waitForAnimationsDone(page.locator('body'));
   const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.outerHTML.slice(0, 200), at);
-  expect(under, 'a suggestion has come under the pointer').toContain('acp-chat-suggestion');
+  expect(under, 'a suggestion has come under the pointer').toContain('talk-suggestion');
   await press(page, at, 2);
 
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
   expect(await sent(), 'nothing was sent').toBe(before);
   await press(page, at, 1);
   await expect.poll(() => sent(), { message: 'a press of its own sends it' }).toBe(before + 1);

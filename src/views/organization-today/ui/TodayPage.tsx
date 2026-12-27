@@ -20,7 +20,7 @@ import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/
 import { ROW } from '@/shared/ui/controls/row-list';
 import { SectionHeading } from '@/shared/ui/layout/section-heading';
 
-import { useOrganizationAgent } from '@/widgets/acp-chat-panel';
+import { useOrganizationAgent } from '@/widgets/agent-talk-panel';
 import { StartStage, UnreadFilesNote, useFolderProblems } from '@/widgets/organization-claim';
 import { ClosePromiseDialog, type OpenPromise } from '@/widgets/organization-hand-form';
 

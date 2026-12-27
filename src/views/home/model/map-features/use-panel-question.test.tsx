@@ -2,9 +2,9 @@ import { act, renderHook } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { expect, it, vi } from 'vitest';
 
-import acpChat from '../../../../../messages/en/acpChat.json';
+import agentTalk from '../../../../../messages/en/agentTalk.json';
 
-import { keptPanels } from '@/widgets/acp-chat-panel/model/kept-panels';
+import { keptPanels } from '@/widgets/agent-talk-panel/model/kept-panels';
 
 import type { QuestionBasis } from './panel-questions';
 import { usePanelQuestion } from './use-panel-question';
@@ -16,7 +16,7 @@ function world() {
   const basis: QuestionBasis = { nonce: folders, vaultPath, text: 'Does it still hold?', sourceRoot: '/fixture/code', label: 'Refund', title: 'Check · Refund', refused: 'It did not start.', record: null };
   const onReturn = vi.fn();
   const mount = () => renderHook(() => usePanelQuestion(vaultPath, onReturn), {
-    wrapper: ({ children }) => <IntlProvider locale="en" timeZone="UTC" messages={{ acpChat }}>{children}</IntlProvider>,
+    wrapper: ({ children }) => <IntlProvider locale="en" timeZone="UTC" messages={{ agentTalk }}>{children}</IntlProvider>,
   });
   return { basis, onReturn, mount };
 }

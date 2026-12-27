@@ -89,7 +89,7 @@ export const rules = [
       /^src\/entities\/vault-session\/model\/local-vault\/use-(?:local-vault|vault-choice|vault-doc-writes)\.ts$/,
       /^src\/features\/vault-switch\//,
       /^src\/app\/talk\/Talk(?:Frame|Piece|Provider|Seat)\.tsx$/,
-      /^src\/widgets\/acp-chat-panel\/model\/app-talk\/talk-(?:context|screens)\.ts$/,
+      /^src\/widgets\/agent-talk-panel\/model\/app-talk\/talk-(?:context|screens)\.ts$/,
       /^src\/views\/home\/ui\/HomePage\.tsx$/,
       /^src\/views\/home\/model\/(?:agent\/use-topology-agent-orchestration|keyboard\/use-topology-keyboard-tour|use-topology-vault-read-model|trail\/session-trail-store|trail\/use-footprint-trail)\.tsx?$/,
       /^src\/views\/library\/lib\/rounds\/use-rounds-runner\.ts$/,
@@ -131,7 +131,7 @@ export const rules = [
     reason: 'the Organization screen, its judge or its reader changed — three e2e specs drive its door, rows, turns and long list',
     matches: [
       /^src\/views\/organization\//,
-      /^src\/features\/acp-session\/model\/permissions\/(?:organization-write-judge|request-verdict)\.ts$/,
+      /^src\/features\/agent-talk\/model\/permissions\/(?:organization-write-judge|request-verdict)\.ts$/,
       /^src\/shared\/lib\/vault-folder\/native-vault\/tauri-organization\.ts$/,
       /^src-tauri\/crates\/open-folder\/src\/contents\.rs$/,
       /^src-tauri\/crates\/(?:vault-screens\/src\/organization|organization-documents\/src)\//,
@@ -143,7 +143,7 @@ export const rules = [
     reason: 'Teach the AI, its quiet turn or its files changed — one spec teaches a job, leaves, returns and goes on after a failure',
     matches: [
       /^src\/views\/teach-ai\//,
-      /^src\/features\/acp-session\/model\/quiet-turn\//,
+      /^src\/features\/agent-talk\/model\/quiet-turn\//,
       /^src\/shared\/lib\/organization\/taught-jobs\.ts$/,
       /^tests\/e2e\/organization\/teach-job\.spec\.ts$/,
     ],

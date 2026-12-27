@@ -52,7 +52,7 @@ describe("FSD layer import directions", () => {
     ],
     [
       "feature → sibling feature",
-      "src/features/acp-session/__boundaries-probe__.ts",
+      "src/features/agent-talk/__boundaries-probe__.ts",
       "import { useVaultHealth } from '@/features/vault-ontology';\nexport const probe = useVaultHealth;\n",
     ],
     [

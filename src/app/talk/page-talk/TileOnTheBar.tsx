@@ -2,7 +2,7 @@ import { useTranslations } from 'use-intl';
 
 import { MoruTile } from '@/features/moru';
 import { ChromeGroup } from '@/shared/ui/controls/chrome-group';
-import { useTalkTold } from '@/widgets/acp-chat-panel';
+import { useTalkTold } from '@/widgets/agent-talk-panel';
 
 /** Off, he leaves his door where he stood on the title bar. */
 export function TileOnTheBar({ onPress }: { onPress: () => void }) {

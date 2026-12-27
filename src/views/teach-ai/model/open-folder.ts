@@ -1,4 +1,4 @@
-import { runQuietTalk } from '@/features/acp-session';
+import { runQuietTalk } from '@/features/agent-talk';
 import { withinAppWriteWindow } from '@/shared/lib/edit-provenance/app-write-windows';
 import { firstJobRequest, jobCasesRequest, jobLinked, jobRenamed, keepJobAnswer, readJobAnswer, taughtJob, taughtJobs } from '@/shared/lib/organization/taught-jobs';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';

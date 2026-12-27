@@ -6,7 +6,7 @@ import { moruHere } from '@/shared/lib/agent-chat/moru-here';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { modalStands } from '@/shared/lib/overlays/escape-layers';
-import { pageDocks, useAppTalk, type PageDock } from '@/widgets/acp-chat-panel';
+import { pageDocks, useAppTalk, type PageDock } from '@/widgets/agent-talk-panel';
 
 import { MoruBesideThePanel } from '../moru/MoruBesideThePanel';
 import { useMoruOfPageDock } from '../moru/use-moru-talk';

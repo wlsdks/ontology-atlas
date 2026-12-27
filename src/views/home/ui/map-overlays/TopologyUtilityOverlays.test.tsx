@@ -24,13 +24,13 @@ function TheMap({ creating = false, agentAsks = false, view = { neural: false, h
   const [searchOpen, setSearchOpen] = useState(false);
   const topologyAuthoring = {
     setSelectedEdge: vi.fn(), closeCreateNode, selectedEdge: null, createNodeOpen: creating, canCreateNode: true, undoLastManualWrite: vi.fn(),
-    acpTurnActivityFrame: agentAsks ? { activity: { state: "blocked" } } : null,
+    talkTurnActivityFrame: agentAsks ? { activity: { state: "blocked" } } : null,
   };
   useTopologyKeyboard({
     setOntologySearchOpen: setSearchOpen, setShortcutsOpen: vi.fn(), setDocsDrawerOpen: vi.fn(),
     localGraphRoot: null, setLocalGraphStack: vi.fn(), setRouteState, noFolderSettled: false, requestVaultOpen: vi.fn(),
     topologyAgentOrchestration: { agentDockOpen: false, closeVaultAgent: vi.fn() },
-    homeWorkbenchController: { acpDockFrameOpenRef: { current: false } },
+    homeWorkbenchController: { talkDockFrameOpenRef: { current: false } },
     topologyExplorationLenses: { routedConstellation: null, setActiveConstellation: vi.fn() },
     topologyRouteControls: { handleExitRealm: vi.fn() },
     topologyCanvasFocus: { fullDetailOpen: false, selectedRelationActive: false, setSelectedRelationActive: vi.fn() },

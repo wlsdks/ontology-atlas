@@ -263,7 +263,7 @@ that was missed.
 - Against A. A renamed Rust field compiles and gives the page an empty row, because 348 types are
   copied by hand into 61 bridge files (N4; audit finding 8). A tool's read-or-write is stated in five
   places (VERIFIED `mcp-server/surface/registry.json:4`; `surface/tools.json`, `readOnlyHint`;
-  `mcp-server/src/write_tool.rs:31`; `src/features/acp-session/model/permissions/atlas-tool-policy.ts:2-21`;
+  `mcp-server/src/write_tool.rs:31`; `src/features/agent-talk/model/permissions/atlas-tool-policy.ts:2-21`;
   `scripts/lib/dogfood-walk/server-contract/tools-list/inventory.mjs:1,17`). A query's dispatch arm is
   not forced, so a missing one is found at run time (VERIFIED `mcp-server/src/tools.rs:87-102`).
 - Against B. It serves one caller. Record `4ad7e639` named "a second caller appears" as what would

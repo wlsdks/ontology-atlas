@@ -168,7 +168,7 @@ const NO_KEYS: ReadonlySet<string> = new Set();
 
 /** Ticks once a second while the run is active and stops in the render that ends it. */
 export function useWorkRunElapsed(run: Pick<WorkRun, 'phase' | 'startedAt' | 'endedAt'> | ScheduledRun | Pick<TurnRun, 'phase' | 'startedAt' | 'endedAt'> | null): string | null {
-  const t = useTranslations('acpChat');
+  const t = useTranslations('agentTalk');
   const active = run !== null && (run.phase === 'running' || run.phase === 'asking' || run.phase === 'stopping');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -181,7 +181,7 @@ export function useWorkRunElapsed(run: Pick<WorkRun, 'phase' | 'startedAt' | 'en
   return elapsedLabel(t, elapsedMs(run, Math.max(now, run.startedAt)));
 }
 
-function elapsedLabel(t: ReturnType<typeof useTranslations<'acpChat'>>, ms: number): string {
+function elapsedLabel(t: ReturnType<typeof useTranslations<'agentTalk'>>, ms: number): string {
   const { hours, minutes, seconds } = elapsedParts(ms);
   if (hours > 0) return t('elapsedHours', { hours, minutes });
   if (minutes > 0) return t('elapsedMinutes', { minutes, seconds });
@@ -190,7 +190,7 @@ function elapsedLabel(t: ReturnType<typeof useTranslations<'acpChat'>>, ms: numb
 
 /** The time a request has waited, ticking once a second; it reads the real time on every tick. */
 export function useWaitedLabel(since: number | null): string | null {
-  const t = useTranslations('acpChat');
+  const t = useTranslations('agentTalk');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (since === null) return;

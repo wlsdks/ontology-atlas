@@ -16,7 +16,7 @@ import { useRunFailure } from './use-run-failure';
 /** Over the rows: what they are, how far a run is with its Stop, or what the last one left and the press that goes on. */
 export function ListHead({ work, agent, onStop, onGoOn, onFind }: { work: JobWork; agent: TeachAgent; onStop: () => void; onGoOn: () => void; /** Makes cases up once more, after a try that brought none. */ onFind: () => void }) {
   const t = useTranslations('teachAi');
-  const tTrouble = useTranslations('acpChat.trouble');
+  const tTrouble = useTranslations('agentTalk.trouble');
   const readFailure = useRunFailure();
   const declinedWords = useDeclinedWords();
   const label = useRef<HTMLDivElement>(null);

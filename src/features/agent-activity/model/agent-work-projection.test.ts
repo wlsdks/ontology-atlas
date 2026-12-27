@@ -13,7 +13,7 @@ function session(overrides: Partial<AgentWorkSession> = {}): AgentWorkSession {
     endAt: NOW - 10_000,
     entryCount: 1,
     counts: { added: 0, edited: 1, removed: 0 },
-    lastTarget: 'capabilities/acp-runtime',
+    lastTarget: 'capabilities/agent-runtime',
     lastTool: 'patch_concept',
     agent: 'codex-mcp-client',
     done: false,
@@ -39,7 +39,7 @@ describe('deriveAgentWorkProjection', () => {
     });
   });
 
-  it('lets an in-app ACP event win over the current state without waiting for the next sidecar poll', () => {
+  it('lets an in-app talk event win over the current state without waiting for the next sidecar poll', () => {
     expect(
       deriveAgentWorkProjection(heartbeat(), [session()], NOW, {
         rawAgentName: 'codex-acp',
@@ -65,7 +65,7 @@ describe('deriveAgentWorkProjection', () => {
       mode: 'recent-write',
       agentName: 'Codex',
       phase: null,
-      targetSlug: 'capabilities/acp-runtime',
+      targetSlug: 'capabilities/agent-runtime',
     });
   });
 

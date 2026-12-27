@@ -1,4 +1,4 @@
-import { problemAdvice } from '@/features/acp-session';
+import { problemAdvice } from '@/features/agent-talk';
 import { withAnswerLanguage } from '@/i18n/answer-language';
 import { dataBlock, oneLine } from '@/shared/lib/agent-request/data-block';
 import { untrustedTextNotice } from '@/shared/lib/agent-request/untrusted-text';

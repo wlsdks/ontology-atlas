@@ -186,7 +186,7 @@ describe("the brief hands over the hashes the Library measured", () => {
 });
 
 describe("the local execution brief follows the runner contract", () => {
-  it("uses local tools and the receipt, and leaves out the ACP reader, hashes and template", () => {
+  it("uses local tools and the receipt, and leaves out the agent's reader, hashes and template", () => {
     const brief = buildCompileBrief({
       sources: [row("sources/plan.md", "not-compiled")],
       locale: "en",
@@ -210,7 +210,7 @@ describe("the local execution brief follows the runner contract", () => {
 });
 
 describe("execution selects the write boundary", () => {
-  it("keeps ACP as the default", () => {
+  it("keeps the agent as the default", () => {
     const input = {
       sources: [row("sources/plan.md", "not-compiled")],
       locale: "en",
@@ -218,13 +218,13 @@ describe("execution selects the write boundary", () => {
       vaultRoot: VAULT_ROOT,
     };
     const defaultBrief = buildCompileBrief(input);
-    const acpBrief = buildCompileBrief({ ...input, execution: "acp" });
+    const agentBrief = buildCompileBrief({ ...input, execution: "agent" });
 
-    expect(defaultBrief).toBe(acpBrief);
+    expect(defaultBrief).toBe(agentBrief);
   });
 });
 
-describe("local and ACP keep one meaning rule set", () => {
+describe("local and agent runs keep one meaning rule set", () => {
   for (const locale of ["en", "ko"]) {
     it(`${locale}: preserves the shared source comparison and gap rules`, () => {
       const input = {
@@ -233,12 +233,12 @@ describe("local and ACP keep one meaning rule set", () => {
         writerId: "model:gemma4:12b",
         vaultRoot: VAULT_ROOT,
       };
-      const acp = buildCompileBrief({ ...input, execution: "acp" });
+      const byAgent = buildCompileBrief({ ...input, execution: "agent" });
       const local = buildCompileBrief({ ...input, execution: "local" });
       const semanticRules = (brief: string) =>
         brief.split("\n").filter((line) => /^[f-j]\. /u.test(line));
 
-      expect(semanticRules(local)).toEqual(semanticRules(acp));
+      expect(semanticRules(local)).toEqual(semanticRules(byAgent));
       expect(local).toContain("## Open questions");
       expect(local).toContain("## Not in sources");
     });
@@ -434,7 +434,7 @@ describe("the brief lists at most 200 existing pages", () => {
       row(`sources/batch-0/분기-계획-${index}.docx`, "not-compiled"));
     const hashes = new Map(sources.map((source) => [source.path, "a".repeat(64)]));
     for (const locale of ["en", "ko"]) {
-      for (const execution of ["acp", "local"] as const) {
+      for (const execution of ["agent", "local"] as const) {
         const brief = buildCompileBrief({ sources, existingPages: pages, hashes, locale, execution, writerId: "agent:claude", vaultRoot: VAULT_ROOT, now: NOW });
         expect(new TextEncoder().encode(brief).length).toBeLessThanOrEqual(64 * 1024);
       }
@@ -467,7 +467,7 @@ describe("the review list shares the 64 KB limit", () => {
   }));
 
   for (const locale of ["en", "ko"]) {
-    for (const execution of ["acp", "local"] as const) {
+    for (const execution of ["agent", "local"] as const) {
       it(`${locale} ${execution}: one stale source due on 1,000 pages stays within the limit and counts the rest`, () => {
         const brief = buildCompileBrief({
           sources: [stale, ...Array.from({ length: 9 }, (_, index) => row(`sources/plan-${index}.md`, "not-compiled"))],
@@ -512,10 +512,10 @@ describe("vault text cannot add a line to the brief", () => {
 
 describe("the brief says how a note vault's links read only when a vault note waits", () => {
   const VAULT_NOTE = row("sources/obsidian/obsidian-vault/Projects/Project Beta.md", "not-compiled");
-  const brief = (sources: LibrarySourceRow[], locale: string, execution: "acp" | "local") =>
+  const brief = (sources: LibrarySourceRow[], locale: string, execution: "agent" | "local") =>
     buildCompileBrief({ sources, locale, execution, writerId: "agent:claude", vaultRoot: VAULT_ROOT });
 
-  for (const execution of ["acp", "local"] as const) {
+  for (const execution of ["agent", "local"] as const) {
     it(`${execution}: names the vault-note folder and its alias key in both locales beside a vault note`, () => {
       for (const locale of ["en", "ko"]) {
         const text = brief([...SOURCES, VAULT_NOTE], locale, execution);

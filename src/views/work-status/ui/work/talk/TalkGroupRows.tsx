@@ -2,7 +2,7 @@ import { createContext, Fragment, memo, useContext, useLayoutEffect, useMemo, us
 import type { Components } from 'react-markdown';
 import { useTranslations } from 'use-intl';
 
-import { spelledOut, spelledOutInProse } from '@/features/acp-session';
+import { spelledOut, spelledOutInProse } from '@/features/agent-talk';
 import { QueuedMark } from '@/features/talk-box';
 import { cn } from '@/shared/lib/cn';
 import { isExternalHttpUrl } from '@/shared/lib/desktop-shell/tauri-external-link';
@@ -33,7 +33,7 @@ const ADDRESSES: Components = {
 };
 
 export function useTalkMarkdown(): Components {
-  const t = useTranslations('acpChat');
+  const t = useTranslations('agentTalk');
   return useMemo(() => ({ ...chatMarkdownFrames({ copy: t('codeCopy'), copied: t('codeCopied') }), ...ADDRESSES }), [t]);
 }
 

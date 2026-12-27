@@ -13,7 +13,7 @@
       "ready": "就绪",
       "loginUnconfirmed": "登录未确认",
       "noInAppChat": "无应用内对话 · 通过 MCP 连接",
-      "noAcp": "无应用内对话",
+      "noChatInApp": "无应用内对话",
       "signIn": "未登录",
       "checking": "正在检查",
       "cantDetect": "无法检测",

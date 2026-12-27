@@ -27,7 +27,7 @@ export function AgentAnswererSelect({
   busy: boolean;
   onChoose: (value: string) => void;
 }) {
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   const value = directAnswererValue(provider);
   const { options, groups } = answererPicker({
     value,

@@ -30,7 +30,7 @@ async function reportWritten(page: Page, size: { width: number; height: number }
   await page.getByTestId('question-desk-input').fill('When does the money go back?');
   await page.getByTestId('question-desk-search').click();
   await page.getByTestId('question-desk-summarize').click();
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'thinking');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'thinking');
   await harness.answer(page, answer);
   await expect(page.getByTestId('question-desk-report')).toBeAttached();
 }
@@ -64,10 +64,10 @@ test('a report cites as a page does, and prints the full address', async ({ page
 
 test('a citation in a chat that covers the Wiki shows its passage, and its source is not left behind the chat', async ({ page }) => {
   await reportWritten(page, { width: 1040, height: 720 });
-  const chat = page.getByTestId('acp-chat-panel');
+  const chat = page.getByTestId('agent-talk-panel');
   const citation = chat.locator('button[data-citation-address]').first();
   await expect(citation).toHaveText('refund policy, line 3');
-  await expect(chat.locator('[data-acp-entry="agent"]')).not.toContainText('[[');
+  await expect(chat.locator('[data-talk-entry="agent"]')).not.toContainText('[[');
   await citation.click();
   await expect(citedLine(page)).toHaveText('Money goes back within three days.');
   await page.keyboard.press('Escape');
@@ -91,7 +91,7 @@ test('a citation in the chat beside the map opens over the map, and its source o
   const { harness, send } = await openAgentTurnMap(page, { files, locale: 'en', width: 1512, height: 950, reducedMotion: true });
   await send('When does the money go back?');
   await harness.answer(page, 'Within three days. [[src:sources/refund-policy.md#l3]]');
-  const citation = page.getByTestId('acp-chat-panel').locator('button[data-citation-address]');
+  const citation = page.getByTestId('agent-talk-panel').locator('button[data-citation-address]');
   await citation.click();
   const popover = page.getByTestId('wiki-citation-popover');
   await expect(citedLine(page)).toHaveText('Money goes back within three days.');

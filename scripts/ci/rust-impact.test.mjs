@@ -108,8 +108,8 @@ index 8682c0b734..5445feeb35 100644
 const RELEASE_4331_OTHER_FILES = [
   'docs/records/decisions/2026-12-11-runtimes-2-10-13-a56bc41e-bc7e-4000-b063-6ecae28b8e3d.md',
   'docs/records/releases/v2.10.14.md',
-  'tests/contract/security/acp-gate-safe-modes.contract.test.ts',
-  'tests/contract/security/acp-permission-option-choice.contract.test.ts',
+  'tests/contract/security/talk-gate-safe-modes.contract.test.ts',
+  'tests/contract/security/talk-permission-option-choice.contract.test.ts',
 ];
 
 /** The v2.10.13 release (#4326) also moved the pinned CLI versions in the app's Rust source. */

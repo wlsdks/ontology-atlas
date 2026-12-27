@@ -3,14 +3,14 @@ title: Task meaning review
 doc_type: contract
 status: current
 area: analysis
-stores: "nothing; an in-memory review of one ACP write request"
+stores: "nothing; an in-memory review of one agent write request"
 contract_version: 1
-enforced_by: [src/entities/knowledge-graph/lib/task-meaning-review.ts, src/widgets/acp-chat-panel/model/use-task-meaning-review.ts]
+enforced_by: [src/entities/knowledge-graph/lib/task-meaning-review.ts, src/widgets/agent-talk-panel/model/use-task-meaning-review.ts]
 ---
 
 # Task meaning review
 
-The existing ACP conversation reviews an ontology write in three depths: summary,
+The existing agent conversation reviews an ontology write in three depths: summary,
 comparison and complete request details. The task comes from the originating user
 turn. Unrecorded non-goals remain unknown. Every batch item and every requested
 field can be opened; a selected first item never represents the whole batch.
@@ -56,7 +56,7 @@ an empty rationale remains unknown. A parsed no-op creates no meaning transition
 In the supported installed app, an explicit meaning acceptance is saved before
 the separate execution decision. The vault archive retains the original request,
 fractional write guard, task and source bases, before bytes, preview bytes and
-actual action time. Later exact ACP receipts append linked immutable snapshots.
+actual action time. Later exact work receipts append linked immutable snapshots.
 A completed meaning write requires structured same-session writer correlation
 and two matching fresh reads of the sealed expected bytes. Rejecting execution
 leaves the earlier meaning decision intact and records that the writer did not

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
-import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
+import type { TalkRuntimes } from "@/widgets/agent-talk-panel";
 import type { useFirstMapRun } from "../../model/agent/use-first-map-run";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
@@ -16,7 +16,7 @@ import type { OutlineFolder } from "@/shared/lib/open-vault/tree-facts-protocol"
 import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
 import { hostPlatformFrom } from "@/shared/lib/desktop-shell/host-platform";
 import { firstMapSource, mapsCode, openedCodeOf } from "@/shared/lib/vault-folder/project-vault-dir";
-import { useIsToBeSent } from "@/widgets/acp-chat-panel";
+import { useIsToBeSent } from "@/widgets/agent-talk-panel";
 import { MapStartScreen, type MapStartHolds, type MapStartStage } from "@/widgets/map-start";
 
 const NO_FOLDERS: readonly OutlineFolder[] = [];
@@ -47,13 +47,13 @@ function useOutline(source: string | null, of: "source" | "notes"): readonly Out
   return listed?.key === key ? listed.folders : null;
 }
 
-export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeningRequest, acpRuntime, acpRuntimesPending, orchestration, inAppTurnRunning, onCreateByHand, onChooseFolder }: {
+export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeningRequest, agentRuntime, agentRuntimesPending, orchestration, inAppTurnRunning, onCreateByHand, onChooseFolder }: {
   vault: ReturnType<typeof useTopologyVaultReadModel>["vault"];
   placeRoot: string | null;
   firstMapRun: ReturnType<typeof useFirstMapRun>["run"];
   agentOpeningRequest: TalkRuntimes["agentOpeningRequest"];
-  acpRuntime: TalkRuntimes["acpRuntime"];
-  acpRuntimesPending: boolean;
+  agentRuntime: TalkRuntimes["agentRuntime"];
+  agentRuntimesPending: boolean;
   orchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "analyzePrompt" | "agentChatUsesRuntime" | "sendAnalyzeToAgent" | "openVaultAgent" | "agentDockOpen" | "hasEntered" | "directProvider">;
   /** Any turn of the Map's conversation: a first map asked for meanwhile waits for it. */
   inAppTurnRunning: boolean;
@@ -82,8 +82,8 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
     void navigate(AGENTS_CHAT_ADDRESS);
   };
 
-  const agent = agentChatUsesRuntime ? acpRuntime?.label ?? null : null;
-  const provider = agentProvider(acpRuntime?.id);
+  const agent = agentChatUsesRuntime ? agentRuntime?.label ?? null : null;
+  const provider = agentProvider(agentRuntime?.id);
   const waits = useIsToBeSent(agentOpeningRequest?.nonce ?? null);
   const isAsked = waits && agentOpeningRequest !== null && isBuildFromCodePrompt(agentOpeningRequest.text);
   const stage: MapStartStage = run?.turn?.asking && agent !== null
@@ -96,7 +96,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
           ? { kind: "ended", stopped: run.ended === "stopped" }
           : agent !== null
             ? { kind: "ready", agent, provider }
-            : acpRuntimesPending ? { kind: "checking" } : agentDockOpen && hasEntered && dockOffersAgents ? { kind: "setting-up" } : { kind: "no-agent" };
+            : agentRuntimesPending ? { kind: "checking" } : agentDockOpen && hasEntered && dockOffersAgents ? { kind: "setting-up" } : { kind: "no-agent" };
 
   // The picture arrives once, whole; the words above it never wait for a disk.
   return (

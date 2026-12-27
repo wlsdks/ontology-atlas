@@ -16,9 +16,9 @@ const report = [
   '## Disagreements or changed claims', '- None.', '## Unknowns and search limits', '- None.',
 ].join('\n');
 
-const said = (page: Page) => page.getByTestId('acp-chat-panel').locator('[data-acp-entry="agent"]').last();
-const place = (page: Page) => page.getByTestId('acp-chat-answer-place');
-const door = (page: Page) => page.getByTestId('acp-chat-answer-door');
+const said = (page: Page) => page.getByTestId('agent-talk-panel').locator('[data-talk-entry="agent"]').last();
+const place = (page: Page) => page.getByTestId('talk-answer-place');
+const door = (page: Page) => page.getByTestId('talk-answer-door');
 const dock = (page: Page) => page.getByTestId('library-agent-dock-frame');
 
 async function askReport(page: Page, size: { width: number; height: number }) {
@@ -30,7 +30,7 @@ async function askReport(page: Page, size: { width: number; height: number }) {
   await page.getByTestId('question-desk-input').fill('When does the money go back?');
   await page.getByTestId('question-desk-search').click();
   await page.getByTestId('question-desk-summarize').click();
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'thinking');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'thinking');
   return harness;
 }
 

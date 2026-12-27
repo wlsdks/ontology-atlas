@@ -40,7 +40,7 @@ it('names after the turn the page with a fact without a source, not the one that
   const { claude, claude: { talk } } = bridge;
   const chat = await openConversation();
   fireEvent.change(within(chat).getByRole('textbox'), { target: { value: 'Write the pages.' } });
-  press(screen.getByTestId('acp-chat-send'));
+  press(screen.getByTestId('talk-send'));
   await prompted(bridge);
   await act(async () => {
     for (const page of ['storage', 'fits', 'removed']) talk.add(page, did({ tool: 'Write', does: 'change', files: [`wiki/${page}.md`] }));

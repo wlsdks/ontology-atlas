@@ -38,7 +38,7 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', async (imp
 
 import { EMPTY_SCREEN_CONTEXT } from '@/features/vault-agent/model/screen-context.fixture';
 import { folderHolder, folderWriter } from '@/shared/lib/agent-chat/folder-holds';
-import { AcpChatPanel, AcpChatPanelKeeper, folderAgents } from '@/widgets/acp-chat-panel';
+import { AgentTalkPanel, AgentTalkPanelKeeper, folderAgents } from '@/widgets/agent-talk-panel';
 import { conversations } from '@/widgets/vault-agent-panel/model/conversation-store';
 import { useVaultAgent, type UseVaultAgentArgs } from '@/widgets/vault-agent-panel/model/use-vault-agent';
 import { VaultAgentConversationKeeper } from '@/widgets/vault-agent-panel/ui/VaultAgentConversationKeeper';
@@ -60,11 +60,11 @@ function BuiltInPage() {
 function App({ coding = false, map = false, kept = true }: { coding?: boolean; map?: boolean; kept?: boolean }) {
   return (
     <>
-      <AcpChatPanelKeeper />
+      <AgentTalkPanelKeeper />
       <VaultAgentConversationKeeper />
       {map ? <BuiltInPage /> : null}
       {coding ? (
-        <AcpChatPanel
+        <AgentTalkPanel
           keepKey={CODING} kept={kept} runtimeId="claude-acp" runtimeLabel="Claude Code" vaultRoot="/vault"
           mcpServers={[{ name: 'atlas-vault' }]} resumeLatest={false}
         />
@@ -77,7 +77,7 @@ const settled = () => act(async () => { for (let turn = 0; turn < 20; turn += 1)
 let claude: ReturnType<typeof newClaude>;
 const write = (text: string) => {
   fireEvent.change(screen.getByRole('textbox'), { target: { value: text } });
-  fireEvent.click(screen.getByTestId('acp-chat-send'));
+  fireEvent.click(screen.getByTestId('talk-send'));
 };
 
 /** The built-in agent is asked on the map, and the person goes to a screen with a coding agent. */
@@ -100,7 +100,7 @@ async function leaveBuiltInOnItsCard() {
 /** A coding agent answers, and the person goes to the map. */
 async function askCodingAgent({ kept = true } = {}) {
   const view = render(<App coding kept={kept} />);
-  await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+  await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
   write('Look at the shop.');
   await waitFor(() => expect(claude.asked).toHaveLength(1));
   return view;
@@ -120,23 +120,23 @@ afterEach(async () => {
 describe('a coding agent opened while the built-in agent works in its folder', () => {
   it('starts nothing, says so, and starts by itself once the turn has ended', async () => {
     const { turn } = await askBuiltInAndLeave();
-    expect(await screen.findByTestId('acp-folder-busy')).toHaveTextContent('folderBusy');
+    expect(await screen.findByTestId('talk-folder-busy')).toHaveTextContent('folderBusy');
     expect(folderAgents('/vault')).toBe('working');
     await settled();
     expect(claude.starts).toBe(0);
     await act(async () => { turn.onEvent(DONE); turn.finish(); });
     await waitFor(() => expect(claude.starts).toBe(1));
-    expect(screen.queryByTestId('acp-folder-busy')).toBeNull();
+    expect(screen.queryByTestId('talk-folder-busy')).toBeNull();
     expect(folderAgents('/vault')).toBe('free');
   });
 
   it.each<[string, () => void]>([
-    ['its Stop is pressed there', () => { fireEvent.click(screen.getByTestId('acp-folder-busy-stop')); }],
+    ['its Stop is pressed there', () => { fireEvent.click(screen.getByTestId('talk-folder-busy-stop')); }],
     ['its permission is taken back', () => conversations.withdraw('/vault')],
     ['its folder leaves the list', () => conversations.forget('/vault')],
   ])('starts when %s, and not before the ended turn has let go', async (_how, end) => {
     const { turn } = await askBuiltInAndLeave();
-    await screen.findByTestId('acp-folder-busy');
+    await screen.findByTestId('talk-folder-busy');
     act(end);
     expect(turn.signal.aborted).toBe(true);
     await settled();
@@ -147,7 +147,7 @@ describe('a coding agent opened while the built-in agent works in its folder', (
 
   it('waits for a card left after the turn, whose write one press can still land', async () => {
     const view = await leaveBuiltInOnItsCard();
-    expect(await screen.findByTestId('acp-folder-busy')).toHaveTextContent('folderWaiting');
+    expect(await screen.findByTestId('talk-folder-busy')).toHaveTextContent('folderWaiting');
     expect(folderAgents('/vault')).toBe('stopped');
     await settled();
     expect(claude.starts).toBe(0);
@@ -156,14 +156,14 @@ describe('a coding agent opened while the built-in agent works in its folder', (
     act(() => { void builtIn.apply(); });
     await waitFor(() => expect(app.applied).toEqual(['h1']));
     view.rerender(<App coding />);
-    expect(await screen.findByTestId('acp-folder-busy'), 'the pressed write has not landed').toHaveTextContent('folderBusy');
+    expect(await screen.findByTestId('talk-folder-busy'), 'the pressed write has not landed').toHaveTextContent('folderBusy');
     await act(async () => { app.landApply!(); });
     await waitFor(() => expect(claude.starts).toBe(1));
   });
 
   it('starts when the waiting card is stopped from there, and the card then applies nothing', async () => {
     const view = await leaveBuiltInOnItsCard();
-    fireEvent.click(await screen.findByTestId('acp-folder-busy-stop'));
+    fireEvent.click(await screen.findByTestId('talk-folder-busy-stop'));
     await waitFor(() => expect(claude.starts).toBe(1));
     view.rerender(<App map />);
     await act(async () => { await builtIn.apply(); });
@@ -202,7 +202,7 @@ describe('the built-in agent asked while a coding agent works in its folder', ()
   it('is told of a turn that waits for the person, and its Stop ends that turn', async () => {
     const view = await askCodingAgent();
     await inTalk(() => claude.talk.ask('a', { kind: 'write', file: '/somewhere/else.md', text: 'x', others: [] }));
-    await screen.findByTestId('acp-permission-card');
+    await screen.findByTestId('talk-permission-card');
     view.rerender(<App map />);
     await waitFor(() => expect(builtIn.folderBusy).toMatchObject({ waiting: true }));
     act(() => builtIn.folderBusy!.stop!());

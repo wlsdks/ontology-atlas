@@ -47,23 +47,23 @@ async function openStreamingDock(page: Page, width = 520): Promise<LibraryWorkHa
   await page.goto('/en/library/?guides=off&e2e=1');
   await openWikiPlace(page);
   await page.getByTestId('moru').click();
-  const chat = page.getByTestId('acp-chat-panel');
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  const chat = page.getByTestId('agent-talk-panel');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   for (let turn = 0; turn < 6; turn += 1) {
     await chat.getByRole('textbox').fill(`Question ${turn + 1}: what changed?`);
-    await page.getByTestId('acp-chat-send').click();
-    await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+    await page.getByTestId('talk-send').click();
+    await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
     await harness.answer(page, EARLIER_ANSWER);
-    await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+    await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   }
   await chat.getByRole('textbox').fill('Walk me through the whole compile.');
-  await page.getByTestId('acp-chat-send').click();
-  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await page.getByTestId('talk-send').click();
+  await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
   return harness;
 }
 
 const transcriptBox = (page: Page) =>
-  page.getByTestId('acp-chat-transcript').evaluate((list) => ({
+  page.getByTestId('talk-transcript').evaluate((list) => ({
     top: list.scrollTop,
     distance: list.scrollHeight - list.clientHeight - list.scrollTop,
   }));
@@ -73,7 +73,7 @@ async function untilStreamed(page: Page, emitted: number) {
 }
 
 async function flickUp(page: Page) {
-  const box = await page.getByTestId('acp-chat-transcript').boundingBox();
+  const box = await page.getByTestId('talk-transcript').boundingBox();
   if (!box) throw new Error('the transcript has no box');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   for (const delta of FLICK) {
@@ -84,7 +84,7 @@ async function flickUp(page: Page) {
 }
 
 async function driftWhile(page: Page, top: number, untilEmitted: number) {
-  await page.getByTestId('acp-chat-transcript').evaluate((list, rest) => {
+  await page.getByTestId('talk-transcript').evaluate((list, rest) => {
     const probe = window as unknown as { __readDrift?: { max: number; running: boolean } };
     probe.__readDrift = { max: 0, running: true };
     const sample = () => {
@@ -111,13 +111,13 @@ test('a reader who scrolls up mid-answer stays where they stopped, and the door 
   await harness.stream(page, chunks, { perSecond: RATE, endTurn: true });
   await untilStreamed(page, 60);
 
-  const box = await page.getByTestId('acp-chat-transcript').boundingBox();
+  const box = await page.getByTestId('talk-transcript').boundingBox();
   if (!box) throw new Error('the transcript has no box');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.evaluate(() => {
     const seen: boolean[] = [];
     const tops: number[] = [];
-    const list = document.querySelector<HTMLElement>('[data-testid="acp-chat-transcript"]')!;
+    const list = document.querySelector<HTMLElement>('[data-testid="talk-transcript"]')!;
     Object.assign(window, { __upwardWheels: seen, __topsAtWheel: tops });
     window.addEventListener('wheel', (event) => { if (event.deltaY < 0) tops.push(list.scrollTop); }, { capture: true, passive: true });
     window.addEventListener('wheel', (event) => { if (event.deltaY < 0) seen.push(event.defaultPrevented); }, { passive: true });
@@ -156,14 +156,14 @@ test('a reader who scrolls up mid-answer stays where they stopped, and the door 
   const drift = await driftWhile(page, after.top, (await harness.streamed(page)).emitted + 110);
   expect(drift, 'text arriving below must not move a reader who left the end').toBeLessThanOrEqual(1);
 
-  const door = page.getByTestId('acp-chat-jump-latest');
+  const door = page.getByTestId('talk-jump-latest');
   await expect(door).toBeVisible();
   await door.click();
   await expect.poll(async () => (await transcriptBox(page)).distance).toBeLessThanOrEqual(2);
   await expect(door).toBeHidden();
 
   await untilStreamed(page, chunks.length);
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
   await expect.poll(async () => (await transcriptBox(page)).distance).toBeLessThanOrEqual(2);
 });
 
@@ -171,13 +171,13 @@ test('a return to the end resumes the follow when text lands before its scroll e
   const harness = await openStreamingDock(page);
   await harness.stream(page, streamedAnswer(640), { perSecond: RATE, endTurn: true });
   await untilStreamed(page, 60);
-  const box = await page.getByTestId('acp-chat-transcript').boundingBox();
+  const box = await page.getByTestId('talk-transcript').boundingBox();
   if (!box) throw new Error('the transcript has no box');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, -300);
   await waitFrames(page, 2);
   expect((await transcriptBox(page)).distance, 'the reader left the end').toBeGreaterThan(100);
-  await page.getByTestId('acp-chat-transcript').evaluate((list) => {
+  await page.getByTestId('talk-transcript').evaluate((list) => {
     list.scrollTop = list.scrollHeight;
     const paragraph = document.createElement('div');
     paragraph.style.height = '30px';
@@ -200,18 +200,18 @@ test('scrolling back down to the end resumes the follow without the door', async
   await page.mouse.wheel(0, 20_000);
   await expect.poll(async () => (await transcriptBox(page)).distance).toBeLessThanOrEqual(2);
   await untilStreamed(page, chunks.length);
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
   await expect.poll(async () => (await transcriptBox(page)).distance).toBeLessThanOrEqual(2);
 });
 
 /** Writes short of the end while following: a glide's steps (frames away count arrivals too). */
 async function glideSteps(page: Page, harness: LibraryWorkHarness, question: string) {
-  const chat = page.getByTestId('acp-chat-panel');
+  const chat = page.getByTestId('agent-talk-panel');
   await chat.getByRole('textbox').fill(question);
-  await page.getByTestId('acp-chat-send').click();
-  await expect(chat).toHaveAttribute('data-acp-status', 'thinking');
+  await page.getByTestId('talk-send').click();
+  await expect(chat).toHaveAttribute('data-talk-status', 'thinking');
   await expect.poll(async () => (await transcriptBox(page)).distance).toBeLessThanOrEqual(2);
-  await page.getByTestId('acp-chat-transcript').evaluate((list) => {
+  await page.getByTestId('talk-transcript').evaluate((list) => {
     const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
     if (!own?.get || !own.set) throw new Error('scrollTop is not an accessor here');
     const probe = window as unknown as { __glideSteps: number };
@@ -228,9 +228,9 @@ async function glideSteps(page: Page, harness: LibraryWorkHarness, question: str
   const chunks = streamedAnswer(90);
   await harness.stream(page, chunks, { perSecond: RATE, endTurn: true });
   await untilStreamed(page, chunks.length);
-  await expect(chat).toHaveAttribute('data-acp-status', 'ready');
+  await expect(chat).toHaveAttribute('data-talk-status', 'ready');
   await expect.poll(async () => (await transcriptBox(page)).distance).toBeLessThanOrEqual(2);
-  return page.getByTestId('acp-chat-transcript').evaluate((list) => {
+  return page.getByTestId('talk-transcript').evaluate((list) => {
     delete (list as unknown as { scrollTop?: number }).scrollTop;
     return (window as unknown as { __glideSteps: number }).__glideSteps;
   });
@@ -239,7 +239,7 @@ async function glideSteps(page: Page, harness: LibraryWorkHarness, question: str
 test('under reduced motion the follow lands at the end instead of gliding', async ({ page }) => {
   const harness = await openStreamingDock(page);
   await harness.stream(page, streamedAnswer(20), { perSecond: RATE, endTurn: true });
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
 
   expect(await glideSteps(page, harness, 'And with motion?'), 'with motion the follow glides').toBeGreaterThan(0);
 

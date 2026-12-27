@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { ProjectSourceStore } from "@/shared/lib/project-source/project-source-store";
 import type { WorkDecision } from "@/shared/contract/vault";
-import { chatSuggestions } from "@/features/acp-session/model/chat-suggestions/chat-suggestions";
+import { chatSuggestions } from "@/features/agent-talk/model/chat-suggestions/chat-suggestions";
 
 import {
   buildProjectSourceReadinessRefreshToken,

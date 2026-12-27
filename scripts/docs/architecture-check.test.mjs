@@ -161,20 +161,21 @@ const SLICES = `### 2.1 How each slice stands
 |---|---|---|
 | built | S01, S05 (S05a and S05b) | |
 | built in part | S10 | S10: I1 |
-| not started | S16 | |
+| not started | S16, Refit-1 | |
 | refused | S07 | |
 `;
 
 test('R-CHECK-1: a planned rule waits for a slice that can still bring it, or for a first event', () => {
   const slices = sliceStates(SLICES);
-  assert.deepEqual([...slices.keys()], ['S01', 'S05', 'S05a', 'S05b', 'S10', 'S16', 'S07']);
+  assert.deepEqual([...slices.keys()], ['S01', 'S05', 'S05a', 'S05b', 'S10', 'S16', 'Refit-1', 'S07']);
   const problems = (state, id = 'R-ERR-1') => plannedRowProblems(rulebookRows(rulebook(row(id, 'errors.md', state), ...(id === 'I1' ? [] : [row('I1', 'errors.md')]))), slices);
-  for (const state of ['planned, S16', 'enforced for a, built with S01; the rest planned, S16', 'planned, the first slice that sends one', 'enforced', 'review']) assert.deepEqual(problems(state), [], state);
+  for (const state of ['planned, S16', 'planned, Refit-1', 'enforced for a, built with S01; the rest planned, S16', 'planned, the first slice that sends one', 'enforced', 'review']) assert.deepEqual(problems(state), [], state);
   only(problems('planned, S01'), /^\[R-CHECK-1\] R-ERR-1 is planned for S01, which is built .*say `review` or `withdrawn`/);
   only(problems('enforced for a; planned for b: S05b'), /R-ERR-1 is planned for S05b, which is built/);
   only(problems('planned, S16 (a), S07 (b)'), /R-ERR-1 is planned for S07, which is refused/);
   only(problems('planned, S10'), /R-ERR-1 is planned for S10, which is built and does not owe it/);
   only(problems('planned, S99'), /R-ERR-1 is planned for S99, which has no state/);
+  only(problems('planned, Refit-9'), /R-ERR-1 is planned for Refit-9, which has no state/);
   only(problems('planned, no check can hold it'), /R-ERR-1 is planned and names no slice and no first event/);
   only(problems('enforced', 'I1'), /S10 is said to owe I1, whose row does not wait for it: take I1 off/);
   only(plannedRowProblems([], sliceStates(SLICES.replace('| refused |', '| done |'))).filter((problem) => !/owe/.test(problem)), /S07 has the state `done`, which is none of built/);

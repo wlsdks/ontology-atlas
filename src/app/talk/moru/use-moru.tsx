@@ -6,7 +6,7 @@ import { moruHere } from '@/shared/lib/agent-chat/moru-here';
 import { commandKey } from '@/shared/lib/keyboard/command-key';
 import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import type { AgentDockHost } from '@/shared/ui/agent-dock/talk-head';
-import { agentChatDoor, type TalkScreens, type TalkView } from '@/widgets/acp-chat-panel';
+import { agentChatDoor, type TalkScreens, type TalkView } from '@/widgets/agent-talk-panel';
 
 import { moruTold } from './moru-told';
 import { useMoruTalk } from './use-moru-talk';
@@ -31,7 +31,7 @@ export function useMoru({ view, isOnShow, screens }: { view: TalkView; isOnShow:
   const isHere = standsForIt && isOnShow;
   const moruRef = useRef<MoruInHand | null>(null);
   const { key: isBuiltInDrawn } = agentChatDoor({
-    hasRuntime: offer.usesRuntime, runtimeOpen: doors.acpChatOpen, keyOpen: doors.vaultAgentOpen, hasAskIntent: Boolean(offer.askPrefill),
+    hasRuntime: offer.usesRuntime, runtimeOpen: doors.talkPanelOpen, keyOpen: doors.vaultAgentOpen, hasAskIntent: Boolean(offer.askPrefill),
   });
   const drawnTalk = !isOnShow || !isPanelOpen || offer.own ? null : isBuiltInDrawn ? 'builtIn' : 'coding';
   const talk = useMoruTalk({ folder, nodes, liveWork, isBuiltInAtWork, drawnTalk });

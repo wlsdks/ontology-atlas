@@ -13,7 +13,7 @@
       "ready": "Ready",
       "loginUnconfirmed": "Sign-in not confirmed",
       "noInAppChat": "No in-app chat · connect over MCP",
-      "noAcp": "No in-app chat",
+      "noChatInApp": "No in-app chat",
       "signIn": "Not signed in",
       "checking": "Checking",
       "cantDetect": "Can't detect",

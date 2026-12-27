@@ -39,9 +39,9 @@ const open = (files: Record<string, string> = {}, tab = 'wiki', width = 1512) =>
 /** The one request in the conversation, as the person sees it, with the text that went out. */
 async function sentRequest(page: LibraryPage) {
   await prompted(page.bridge);
-  const chat = screen.getByTestId('acp-chat-panel');
-  await waitFor(() => expect(chat.querySelectorAll('[data-acp-entry="user"]')).toHaveLength(1));
-  return chat.querySelector('[data-acp-entry="user"]')!.textContent;
+  const chat = screen.getByTestId('agent-talk-panel');
+  await waitFor(() => expect(chat.querySelectorAll('[data-talk-entry="user"]')).toHaveLength(1));
+  return chat.querySelector('[data-talk-entry="user"]')!.textContent;
 }
 
 describe('a request the Library writes is one sentence in the conversation', () => {
@@ -49,8 +49,8 @@ describe('a request the Library writes is one sentence in the conversation', () 
     const page = await open({ [DECISION]: 'Refunds take 18 days.\n', 'sources/interview.md': 'We wait.\n' }, 'sources');
     press(await screen.findByTestId('library-progress-continue'));
     expect(await sentRequest(page)).toBe('Write wiki pages from 2 sources');
-    press(screen.getByTestId('acp-chat-request-full'));
-    expect(await screen.findByTestId('acp-chat-request-dialog')).toHaveTextContent(DECISION);
+    press(screen.getByTestId('talk-request-full'));
+    expect(await screen.findByTestId('talk-request-dialog')).toHaveTextContent(DECISION);
   });
 
   it('says the pages are written again when their source changed', async () => {

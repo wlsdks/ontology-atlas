@@ -1,7 +1,7 @@
 import type { useTopologyVaultReadModel } from "./use-topology-vault-read-model";
 
 import { buildChatNodeIndex, resolveNodeAgentTarget } from "@/entities/knowledge-graph";
-import { presentationRelationKeysForGraphEdge, type KnownRelations } from "@/features/acp-session";
+import { presentationRelationKeysForGraphEdge, type KnownRelations } from "@/features/agent-talk";
 import { requestOntologyMapFrame } from "@/widgets/ontology-map";
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { expectSecondPress } from "./second-press";

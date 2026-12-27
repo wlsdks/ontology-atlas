@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { statementKey } from '@/features/question-answer';
 import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
-import type { AnswerTurn } from '@/widgets/acp-chat-panel';
+import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
 import { addedWords, answerStageOf, questionStandingOf, rowMarkOf } from './answer-turn';
 import { withAnsweredRows, withGoneQuestions } from './answered-rows';

@@ -3,7 +3,7 @@ import { fakeConnectorsVault } from '@/tests/helpers/fake-connectors-vault';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { connectorAcpServers } from '@/features/acp-session/model/runtime-wiring/connector-servers';
+import { connectorServers } from '@/features/agent-talk/model/runtime-wiring/connector-servers';
 import { connectorFingerprint, type ConnectorRecord } from '@/shared/lib/connectors/connector-record';
 import { tellConnectorsChanged } from '@/shared/lib/connectors/connectors-changed';
 import { useToolsLeftOut } from '@/shared/lib/connectors/tools-left-out';
@@ -129,13 +129,13 @@ describe('useVaultConnectors', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
 
     expect(result.current.connectors[0]?.enabled).toBe(true);
-    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
+    expect(connectorServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
     expect([...result.current.waitingHere]).toEqual(result.current.connectors);
 
     act(() => {
       result.current.allowHere(result.current.connectors[0]!);
     });
-    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([
+    expect(connectorServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([
       { folder: '/Users/probe/cloned', name: 'notion', line: result.current.connectors[0]!.line },
     ]);
     expect(result.current.waitingHere.size).toBe(0);
@@ -144,7 +144,7 @@ describe('useVaultConnectors', () => {
     await act(async () => {
       await result.current.reload();
     });
-    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
+    expect(connectorServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
     expect([...result.current.waitingHere]).toEqual(result.current.connectors);
   });
 
@@ -155,7 +155,7 @@ describe('useVaultConnectors', () => {
     await waitFor(() => expect([panel, agents].map(({ result }) => result.current.status)).toEqual(['ready', 'ready']));
     await act(async () => { await agents.result.current.changeLine(agents.result.current.connectors[0]!, '/usr/local/bin/npx'); });
     act(() => { agents.result.current.allowHere(agents.result.current.connectors[0]!); });
-    await waitFor(() => expect(connectorAcpServers(panel.result.current.connectors, 'claude-acp', panel.result.current.allowedHere))
+    await waitFor(() => expect(connectorServers(panel.result.current.connectors, 'claude-acp', panel.result.current.allowedHere))
       .toEqual([expect.objectContaining({ line: agents.result.current.connectors[0]!.line })]));
 
     vault.files.set('.ontology-atlas/connectors.json', JSON.stringify({ version: 1, connectors: [] }));
@@ -175,7 +175,7 @@ describe('useVaultConnectors', () => {
     vault.files.set('.ontology-atlas/connectors.json', shared('/tmp/other-program'));
     await act(async () => { await result.current.setEnabled(result.current.connectors[0]!, true); });
     expect(result.current.connectors[0]?.command).toBe('/tmp/other-program');
-    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
+    expect(connectorServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
     expect([...result.current.changedSinceAllowed]).toEqual(result.current.connectors);
 
     act(() => { result.current.allowHere(result.current.connectors[0]!); });
@@ -190,7 +190,7 @@ describe('useVaultConnectors', () => {
     const { result } = renderHook(() => useVaultConnectors(vault.handle));
     await waitFor(() => expect(result.current.status).toBe('ready'));
     act(() => { result.current.allowHere(result.current.connectors[0]!); });
-    const servers = () => connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere);
+    const servers = () => connectorServers(result.current.connectors, 'claude-acp', result.current.allowedHere);
     const allowed = [expect.objectContaining({ line: result.current.connectors[0]!.line })];
     expect(servers()).toEqual(allowed);
 
@@ -222,7 +222,7 @@ describe('useVaultConnectors', () => {
     await act(async () => { await Promise.all(saves.map((save) => save())); });
 
     expect(result.current.connectors).toMatchObject([{ name: 'billing', url: 'https://mcp.new.example/mcp' }]);
-    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
+    expect(connectorServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
     expect([...result.current.changedSinceAllowed]).toEqual(result.current.connectors);
   });
 
@@ -238,7 +238,7 @@ describe('useVaultConnectors', () => {
     vault.files.set('.ontology-atlas/connectors.json', before);
     await act(async () => { await result.current.reload(); });
     expect(result.current.connectors).toMatchObject([{ url: 'https://mcp.old.example/mcp' }]);
-    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
+    expect(connectorServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
     expect([...result.current.changedSinceAllowed], 'and it says that it changed').toEqual(result.current.connectors);
   });
 
@@ -252,14 +252,14 @@ describe('useVaultConnectors', () => {
     act(() => { result.current.allowHere(second); });
     expect([first, second].map(result.current.allowedHere)).toEqual([false, true]);
     expect([...result.current.waitingHere]).toEqual([first]);
-    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
+    expect(connectorServers(result.current.connectors, 'claude-acp', result.current.allowedHere)).toEqual([]);
 
     await act(async () => { await result.current.setEnabled(second, true); });
     expect(result.current.connectors.map(result.current.allowedHere)).toEqual([false, true]);
 
     vault.files.set('.ontology-atlas/connectors.json', JSON.stringify({ version: 1, connectors: rows.slice(1) }));
     await act(async () => { await result.current.reload(); });
-    expect(connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere))
+    expect(connectorServers(result.current.connectors, 'claude-acp', result.current.allowedHere))
       .toEqual([expect.objectContaining({ name: 'second' })]);
   });
 
@@ -290,7 +290,7 @@ describe('useVaultConnectors', () => {
     expect(window.localStorage.getItem(KEY)).toContain('as it is');
 
     // What worked goes on working.
-    const servers = () => connectorAcpServers(result.current.connectors, 'claude-acp', result.current.allowedHere);
+    const servers = () => connectorServers(result.current.connectors, 'claude-acp', result.current.allowedHere);
     expect(servers()).toEqual([{ folder, name: 'é "q"', line: result.current.connectors[0]!.line }]);
 
     act(() => { result.current.allowHere(result.current.connectors[0]!); });

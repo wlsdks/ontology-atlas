@@ -1,6 +1,6 @@
 //! `acp-work.jsonl`: one line for each decision about a write an agent in the app asked for, and one
 //! more when that write ended. The page writes it
-//! (`src/shared/lib/meaning-transition/acp-work-receipt.ts`).
+//! (`src/shared/lib/meaning-transition/agent-work-receipt.ts`).
 
 use std::collections::HashMap;
 use std::io::{self, Read};

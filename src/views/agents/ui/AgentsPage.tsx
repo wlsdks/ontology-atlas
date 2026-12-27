@@ -7,7 +7,7 @@ import { ModelConnections } from '@/widgets/app-settings-menu';
 import { MacHandTab, useIsHandOffered } from '@/features/mac-hand';
 import { useVaultConnectors } from '@/features/mcp-connectors';
 import { AGENT_CLIENTS } from '@/entities/vault-session';
-import { announceAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { announceAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 import { Button, PageHeaderBar, TabBar } from '@/shared/ui';
 import { TextPress } from '@/shared/ui/controls/text-press';
 import { Input } from '@/shared/ui/fields/input';
@@ -121,7 +121,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
           className="w-60 @max-[40rem]/page:w-36"
         />
         {/* Both words hold one width, so the search box stays where it is. */}
-        <TextPress data-testid="agents-find-again" title={folds ? t(runtimes.checking ? 'board.finding' : 'board.findAgain') : undefined} busy={runtimes.checking} disabled={runtimes.runtimes === null} className="grid justify-items-end" onClick={() => announceAcpRuntimesChanged()}>
+        <TextPress data-testid="agents-find-again" title={folds ? t(runtimes.checking ? 'board.finding' : 'board.findAgain') : undefined} busy={runtimes.checking} disabled={runtimes.runtimes === null} className="grid justify-items-end" onClick={() => announceAgentRuntimesChanged()}>
           <RefreshCw aria-hidden size={ICON_SIZE.md} className="hidden @max-[40rem]/page:block" />
           <span aria-hidden={runtimes.checking} className={cn('@max-[40rem]/page:sr-only col-start-1 row-start-1', runtimes.checking && 'invisible')}>{t('board.findAgain')}</span>
           <span aria-hidden={!runtimes.checking} className={cn('@max-[40rem]/page:sr-only col-start-1 row-start-1', !runtimes.checking && 'invisible')}>{t('board.finding')}</span>
@@ -133,7 +133,7 @@ export function AgentsPage({ search }: { search: AgentsSearch }) {
         size="sm"
         data-testid="agents-find-again"
         disabled={runtimes.checking || runtimes.runtimes === null}
-        onClick={() => announceAcpRuntimesChanged()}
+        onClick={() => announceAgentRuntimesChanged()}
       >
         {runtimes.checking ? t('board.finding') : t('board.findAgain')}
       </Button>

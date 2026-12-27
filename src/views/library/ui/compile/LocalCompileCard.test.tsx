@@ -77,7 +77,7 @@ describe.each([['en', messages], ['ko', koMessages]] as const)('local Compile th
     render(<IntlProvider locale={locale} messages={words}><Card session={{ status: 'failed', writtenPaths: [], refreshFailure: null, ...session } as unknown as LocalCompileSession} /></IntlProvider>);
     return screen.getByTestId('library-local-compile-failed');
   };
-  const openDetails = () => fireEvent.click(screen.getByRole('button', { name: words.acpChat.trouble.details }));
+  const openDetails = () => fireEvent.click(screen.getByRole('button', { name: words.agentTalk.trouble.details }));
   const compile = words.library.localCompile;
 
   it("folds the model runner's own words, whole, under Details", () => {

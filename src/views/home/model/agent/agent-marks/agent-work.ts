@@ -1,10 +1,10 @@
-import type { AcpEvent, PendingPermission } from '@/features/acp-session';
-import { segmentsBelow, TURN_SILENCE_LIMIT_MS, turnIdOf } from '@/features/acp-session';
+import type { TalkEvent, PendingPermission } from '@/features/agent-talk';
+import { segmentsBelow, TURN_SILENCE_LIMIT_MS, turnIdOf } from '@/features/agent-talk';
 import type { FileAnswer } from '@/shared/lib/open-vault/evidence-protocol';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import type { UndoConversationChanges } from '@/shared/lib/agent-undo';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { groupsOfTurn } from '@/widgets/acp-chat-panel';
+import { groupsOfTurn } from '@/widgets/agent-talk-panel';
 import { agentMarksOf, type AgentCall, type AgentChange, type AgentMarks, type AgentTurn } from '@/widgets/ontology-map';
 
 import { turnCalls, turnTools, type TurnCall } from './turn-calls';
@@ -20,7 +20,7 @@ export interface TurnReport {
   sessionId: string | null;
   /** The agent is at work: the panel's own `thinking`. */
   running: boolean;
-  events: readonly AcpEvent[];
+  events: readonly TalkEvent[];
   pending: PendingPermission | null;
 }
 
@@ -48,7 +48,7 @@ export interface AgentWorkPorts {
   readChanges(folder: string, conversationId: string): Promise<UndoConversationChanges | null>;
   onUndoChanges(listener: (conversationId: string) => void): () => void;
   /** Resolves true once the undo list holds the whole turn, false for a turn with no undo behind it. */
-  recordClosed(conversationId: string, events: readonly AcpEvent[]): Promise<boolean>;
+  recordClosed(conversationId: string, events: readonly TalkEvent[]): Promise<boolean>;
   publish(folder: string, marks: AgentMarks): void;
 }
 

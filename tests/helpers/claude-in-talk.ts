@@ -1,4 +1,4 @@
-import type { TalkWire } from '@/features/acp-session/model/talk/talk-contract';
+import type { TalkWire } from '@/features/agent-talk/model/talk/talk-contract';
 import type { Ended } from '@/shared/contract/task-asks';
 
 import { standinTalk } from './standin-talk';

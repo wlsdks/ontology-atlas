@@ -20,17 +20,17 @@ test('a page is one row that opens it, and finished reads are one line', async (
 
   await turn.file('w-architecture', 'Write', 'wiki/architecture.md');
   await turn.file('w-refunds', 'Edit', 'wiki/refunds.md', 'in_progress');
-  const fold = page.getByTestId('acp-chat-reads-fold');
+  const fold = page.getByTestId('talk-reads-fold');
   await expect(fold).toHaveText(/Read 4 sources · sources\/minutes\.md and 3 more\s*done/);
   // The failed read explains the answer, so it stays a row; the running page is named and no press yet.
   await expect(page.locator('[data-file-step="read-source"]')).toHaveCount(1);
   await expect(page.locator('[data-file-step="change-page"][data-tool-status="in_progress"]')).toContainText('wiki/refunds.md');
-  await expect(page.getByTestId('acp-chat-open-page')).toHaveCount(1);
-  await expect(page.getByTestId('acp-permission-card')).toHaveCount(0);
+  await expect(page.getByTestId('talk-open-page')).toHaveCount(1);
+  await expect(page.getByTestId('talk-permission-card')).toHaveCount(0);
 
   await fold.click();
   await expect(page.locator('[data-file-step="read-source"]')).toHaveCount(5);
-  await page.getByTestId('acp-chat-open-page').click();
+  await page.getByTestId('talk-open-page').click();
   await expect(page).toHaveURL(/page=wiki(%2F|\/)architecture/);
 });
 
@@ -67,7 +67,7 @@ const LONG = Array.from({ length: 24 }, (_, index) => `Paragraph ${index + 1} of
 
 /** The largest distance the marked line travelled on screen until `until` holds, frame by frame. */
 async function travelOf(page: Page, text: string, act: () => Promise<void>) {
-  await page.getByTestId('acp-chat-transcript').evaluate((list, words) => {
+  await page.getByTestId('talk-transcript').evaluate((list, words) => {
     const line = [...list.querySelectorAll('p')].find((entry) => entry.textContent?.startsWith(words));
     if (!line) throw new Error(`no line starts with ${words}`);
     const probe = { max: 0, running: true };
@@ -98,7 +98,7 @@ test.describe('reads folding under a reader', () => {
     await turn.end(LONG);
     await turn.ask('Once more, with the sources.');
     await readAll(turn);
-    await page.getByTestId('acp-chat-transcript').hover();
+    await page.getByTestId('talk-transcript').hover();
     await page.mouse.wheel(0, -500);
     await waitFrames(page, 20);
     const travel = await travelOf(page, 'Paragraph 20', () => turn.file('w', 'Write', 'wiki/a.md', 'in_progress'));
@@ -114,7 +114,7 @@ test.describe('reads folding under a reader', () => {
     for (let index = 0; index < 30; index += 1) await turn.file(`r-${index}`, 'Read', `sources/${index}.md`);
     // Failed reads stay rows at the end of the stretch: something to look at below the ones that fold.
     for (let index = 0; index < 30; index += 1) await turn.file(`f-${index}`, 'Read', `sources/lost-${index}.md`, 'failed');
-    await page.getByTestId('acp-chat-transcript').hover();
+    await page.getByTestId('talk-transcript').hover();
     await page.mouse.wheel(0, -60);
     await waitFrames(page, 20);
     const travel = await travelOf(page, 'Read a source · sources/lost-20.md', () => turn.file('w', 'Write', 'wiki/a.md', 'in_progress'));
@@ -135,10 +135,10 @@ test.describe('reads folding under a reader', () => {
     await turn.file('w', 'Write', 'wiki/a.md');
     await expect(page.locator('[data-reads-folded="true"]')).toHaveCount(1);
     await turn.harness.stream(page, [LONG], { perSecond: 60 });
-    await expect.poll(() => page.getByTestId('acp-chat-transcript').evaluate((list) => {
+    await expect.poll(() => page.getByTestId('talk-transcript').evaluate((list) => {
       const distance = list.scrollHeight - list.clientHeight - list.scrollTop;
       return list.scrollTop > 0 && distance < 2;
     })).toBe(true);
-    await expect(page.getByTestId('acp-chat-jump-latest')).toHaveCount(0);
+    await expect(page.getByTestId('talk-jump-latest')).toHaveCount(0);
   });
 });

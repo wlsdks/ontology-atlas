@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 const NOT_BUILT: &str = "not-built";
 
-/// What a `acp_task_baseline_capture` line carries.
+/// What an `acp_task_baseline_capture` line carries.
 #[derive(Debug, Deserialize)]
 pub(super) struct CaptureAsked {}
 

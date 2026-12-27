@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { agentInstallPlan, nodeInstallPlan } from '@/features/acp-doctor';
+import { agentInstallPlan, nodeInstallPlan } from '@/features/agent-install';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';

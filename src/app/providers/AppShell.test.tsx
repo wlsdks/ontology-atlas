@@ -27,8 +27,8 @@ const shellMocks = vi.hoisted(() => ({
   atSetup: [] as boolean[],
 }));
 
-vi.mock("@/features/acp-doctor", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/features/acp-doctor")>()),
+vi.mock("@/features/agent-install", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/agent-install")>()),
   useInstallNotice: (atDestination: boolean) => {
     shellMocks.atSetup.push(atDestination);
     return { count: 0, clear: () => undefined };

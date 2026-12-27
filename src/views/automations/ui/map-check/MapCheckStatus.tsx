@@ -15,7 +15,7 @@ import { useMapCheckSentences } from './use-map-check-sentences';
  * what the check is doing now, else what the last one found, with the way to the findings.
  */
 export function MapCheckStatus({ row }: { row: MapCheckRow }) {
-  const tFailure = useTranslations('acpChat.trouble');
+  const tFailure = useTranslations('agentTalk.trouble');
   const t = useTranslations('automations');
   const sentences = useMapCheckSentences();
   const unrecordedText = useUnrecordedText();

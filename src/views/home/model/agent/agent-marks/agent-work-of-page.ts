@@ -1,7 +1,7 @@
 import { isTrackedByUndo, subscribeToUndoChanges } from '@/shared/lib/agent-undo';
 import { FILES_PER_QUESTION_MAX } from '@/shared/lib/open-vault/evidence-protocol';
 import { conceptsOfFilesInOpenVault } from '@/shared/lib/open-vault/tauri-open-vault-evidence';
-import { readTurnChanges, undoRecordClosed } from '@/widgets/acp-chat-panel';
+import { readTurnChanges, undoRecordClosed } from '@/widgets/agent-talk-panel';
 import { publishAgentMarks } from '@/widgets/ontology-map';
 
 import { AgentWork } from './agent-work';

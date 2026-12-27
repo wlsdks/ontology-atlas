@@ -8,7 +8,7 @@ vi.mock("@/shared/lib/navigation/use-is-screen-on-show", () => {
   const isScreenOnShow = () => true;
   return { useIsScreenOnShow: () => isScreenOnShow };
 });
-import { AcpChatPanelKeeper, AgentDockFrame } from "@/widgets/acp-chat-panel";
+import { AgentTalkPanelKeeper, AgentDockFrame } from "@/widgets/agent-talk-panel";
 import { LibraryAgentDock } from "./LibraryAgentDock";
 
 let claude: ReturnType<typeof newClaude>;
@@ -29,7 +29,7 @@ const commitWidth = vi.fn();
 function dock(open: boolean, runtime = RUNTIME) {
   return (
     <>
-      <AcpChatPanelKeeper />
+      <AgentTalkPanelKeeper />
       <LibraryAgentDock
         chatWidth={{ width: 420, setWidth: () => {}, commitWidth }}
         open={open}
@@ -52,7 +52,7 @@ function dock(open: boolean, runtime = RUNTIME) {
 function elsewhere() {
   return (
     <>
-      <AcpChatPanelKeeper />
+      <AgentTalkPanelKeeper />
     </>
   );
 }
@@ -84,7 +84,7 @@ async function openWithSession() {
   narrowViewport();
   const view = render(dock(true));
   await waitFor(() =>
-    expect(screen.getByTestId("acp-chat-panel")).toHaveAttribute("data-acp-status", "ready"),
+    expect(screen.getByTestId("agent-talk-panel")).toHaveAttribute("data-talk-status", "ready"),
   );
   return {
     ...view,
@@ -125,7 +125,7 @@ describe("pressing X on the Library dock", () => {
     view.close();
     await pastTheExitWindow();
     expect(ended()).toEqual([]);
-    expect(screen.getByTestId("acp-chat-panel")).toHaveAttribute("data-acp-status", "ready");
+    expect(screen.getByTestId("agent-talk-panel")).toHaveAttribute("data-talk-status", "ready");
   });
 
   it("ends a turn that may write when the Library itself goes away", async () => {
@@ -152,7 +152,7 @@ describe("pressing X on the Library dock", () => {
     expect(frame).not.toHaveAttribute("inert");
     view.close();
     await pastTheExitWindow();
-    expect(frame).toContainElement(screen.getByTestId("acp-chat-panel"));
+    expect(frame).toContainElement(screen.getByTestId("agent-talk-panel"));
     expect(frame).toHaveAttribute("inert");
     expect(frame).toHaveAttribute("aria-hidden", "true");
   });
@@ -161,7 +161,7 @@ describe("pressing X on the Library dock", () => {
 describe("the dock's resize handle", () => {
   it("widens the conversation on the left arrow and narrows it on the right, as a drag does", () => {
     render(dock(true));
-    const handle = screen.getByTestId("acp-chat-resize");
+    const handle = screen.getByTestId("talk-resize");
     expect(handle.tabIndex).toBe(0);
     fireEvent.keyDown(handle, { key: "ArrowLeft" });
     expect(commitWidth.mock.lastCall?.[0]).toBeGreaterThan(420);

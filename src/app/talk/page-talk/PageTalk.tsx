@@ -6,7 +6,7 @@ import { useHasOwnTalk } from '@/shared/lib/agent-chat/own-talk';
 import { isOrganizationFolder } from '@/shared/lib/vault-folder/folder-contents';
 import { getTauriVaultRootPath, isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
-import { talkOpenPreference, useIsDockLent, usePageDock, type PageDock } from '@/widgets/acp-chat-panel';
+import { talkOpenPreference, useIsDockLent, usePageDock, type PageDock } from '@/widgets/agent-talk-panel';
 
 import { useTalkPiece } from '../talk-piece';
 import { TalkNotDrawn } from '../TalkNotDrawn';

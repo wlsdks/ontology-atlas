@@ -14,7 +14,7 @@ test.use({ contextOptions: { reducedMotion: 'no-preference' } });
  * planted agent rewrites the project's line between requests, as the server's measure has it do.
  * The rule at each request's end (a draft, a press, a usage limit) is proven in
  * `src/features/work-run/model/mapping-run.test.ts`; Stop, a waiting card and a busy folder in
- * `src/widgets/acp-chat-panel/model/use-mapping-run.test.ts` and `AcpChatPanel.mapping-run.test.tsx`.
+ * `src/widgets/agent-talk-panel/model/use-mapping-run.test.ts` and `AgentTalkPanel.mapping-run.test.tsx`.
  */
 
 const projectNote = (uncovered: number | null) => `---\nuid: 00000000-0000-4000-8000-000000000001\nkind: project\ntitle: Launch\nslug: launch\n---\n\n# Launch\n\n## Uncertainty\n\n${uncovered === null ? 'Every area is mapped.' : `- Not mapped yet: 3 of 9 areas, ${uncovered} of 120 abilities.`}\n`;
@@ -31,10 +31,10 @@ const row = (page: Page) => page.getByTestId('mapping-run-row');
 const RUN_NAME = en.workCard.mapping.startTitle;
 
 /** The requests the open conversation shows: one line each; the instruction the agent receives only once asked for. */
-const requestLines = (page: Page) => page.getByTestId('acp-chat-panel').locator('[data-acp-entry="user"]');
+const requestLines = (page: Page) => page.getByTestId('agent-talk-panel').locator('[data-talk-entry="user"]');
 async function expectOneRequestLine(page: Page, part: number) {
   await expect(requestLines(page)).toHaveText([`${RUN_NAME} · request ${part}`]);
-  await expect(page.getByTestId('acp-chat-panel')).not.toContainText('Map the next part now');
+  await expect(page.getByTestId('agent-talk-panel')).not.toContainText('Map the next part now');
 }
 
 async function openMapConversation(page: Page, { permissionCommand }: { permissionCommand?: string } = {}) {
@@ -45,7 +45,7 @@ async function openMapConversation(page: Page, { permissionCommand }: { permissi
   await openFolderFromFirstRun(page, 'en');
   await page.goto('/en/topology/?guides=off');
   await page.getByTestId(MAP_CHAT_DOOR).click();
-  await expect(page.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready');
   await expect(row(page)).toContainText(RUN_NAME);
   for (const figure of ['120 features', 'only 24 (20%)']) await expect(row(page)).toContainText(figure);
   return harness;
@@ -93,10 +93,10 @@ test.describe('one press maps the rest of the code', () => {
     await press(page);
     await expect(row(page)).toContainText('Request 1');
     await expectOneRequestLine(page, 1);
-    await page.getByTestId('acp-chat-panel').getByTestId('acp-chat-request-full').click();
-    await expect(page.getByTestId('acp-chat-request-dialog')).toContainText('Map the next part now');
-    await page.getByTestId('acp-chat-request-dialog').getByRole('button', { name: 'Close' }).click();
-    await expect(page.getByTestId('acp-chat-request-dialog')).toHaveCount(0);
+    await page.getByTestId('agent-talk-panel').getByTestId('talk-request-full').click();
+    await expect(page.getByTestId('talk-request-dialog')).toContainText('Map the next part now');
+    await page.getByTestId('talk-request-dialog').getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByTestId('talk-request-dialog')).toHaveCount(0);
 
     await requestEnds(page, harness, 72);
     await expect.poll(() => prompts(page), { message: 'the second request goes out by itself' }).toBe(2);
@@ -124,10 +124,10 @@ test.describe('one press maps the rest of the code', () => {
       /^Request 1 · 24 features put on the map · /,
       /^Request 2 · 32 features put on the map · /,
     ]);
-    await page.getByTestId('acp-chat-history').click();
-    await expect(page.getByTestId('acp-chat-history-run')).toHaveCount(1);
-    await expect(page.getByTestId('acp-chat-history-run')).toContainText(new RegExp(`^${RUN_NAME} · [23] requests`));
-    await page.getByTestId('acp-chat-history-scrim').click();
+    await page.getByTestId('talk-history').click();
+    await expect(page.getByTestId('talk-history-run')).toHaveCount(1);
+    await expect(page.getByTestId('talk-history-run')).toContainText(new RegExp(`^${RUN_NAME} · [23] requests`));
+    await page.getByTestId('talk-history-scrim').click();
 
     await page.getByTestId('app-nav-rail-item-library').click();
     await expect(page).toHaveURL(/\/library\//);
@@ -145,13 +145,13 @@ test.describe('one press maps the rest of the code', () => {
 test('a command waiting for an answer is read whole in a small window, and the offer comes back after it', async ({ page }) => {
   const harness = await openMapConversation(page, { permissionCommand: 'pnpm install --frozen-lockfile && pnpm build --filter=web' });
   await page.setViewportSize({ width: 1040, height: 720 });
-  await page.getByTestId('acp-chat-composer').getByRole('textbox').fill('Build the web app');
+  await page.getByTestId('talk-composer').getByRole('textbox').fill('Build the web app');
   await page.keyboard.press('Enter');
   await expect.poll(() => prompts(page)).toBe(1);
   await harness.read(page);
   await harness.wait(page);
 
-  const card = page.getByTestId('acp-permission-card');
+  const card = page.getByTestId('talk-permission-card');
   await expect(card).toBeVisible();
   await card.evaluate((el) => Promise.all(el.closest('[data-surface-state]')!.getAnimations({ subtree: true }).map((motion) => motion.finished)));
   const cutOff = await card.getByText('pnpm install --frozen-lockfile && pnpm build --filter=web').last().evaluate((command) => {
@@ -166,6 +166,6 @@ test('a command waiting for an answer is read whole in a small window, and the o
   });
   expect(cutOff, 'pixels of the command out of sight').toBeLessThanOrEqual(1);
 
-  await card.getByTestId('acp-permission-reject').click();
+  await card.getByTestId('talk-permission-reject').click();
   await expect(row(page)).toContainText(RUN_NAME);
 });

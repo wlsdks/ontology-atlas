@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import type { AcpChatPanelProps } from '@/widgets/acp-chat-panel';
+import type { AgentTalkPanelProps } from '@/widgets/agent-talk-panel';
 
 import messages from '../../../../messages/ko.json';
 import { TALK } from '../model/job-talk';
@@ -12,11 +12,11 @@ import type { KeepRules } from '../model/use-keep-rules';
 import { JobView } from './JobView';
 
 const chat = vi.hoisted(() => ({ props: null as unknown, mounts: 0, stop: vi.fn() }));
-vi.mock('@/widgets/acp-chat-panel', async () => {
+vi.mock('@/widgets/agent-talk-panel', async () => {
   const { useEffect } = await import('react');
   return {
     stopConversationTurn: chat.stop,
-    AcpChatPanel: (props: unknown) => {
+    AgentTalkPanel: (props: unknown) => {
       useEffect(() => { chat.mounts += 1; }, []);
       chat.props = props;
       return <div data-testid="chat" />;
@@ -25,7 +25,7 @@ vi.mock('@/widgets/acp-chat-panel', async () => {
 });
 
 const words = messages.teachAi.talk;
-const panel = () => chat.props as AcpChatPanelProps & { keepKey: string };
+const panel = () => chat.props as AgentTalkPanelProps & { keepKey: string };
 let work: JobWork | null;
 
 function show(over: Partial<JobWork> = {}, agentId: string | null = 'claude-acp') {

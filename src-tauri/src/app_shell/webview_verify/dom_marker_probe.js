@@ -3,7 +3,7 @@
                               const bodyText = document.body ? document.body.innerText : "";
                               const aiSettingsVerification = window.__ontologyAtlasAiSettingsVerify || null;
                               const appUpdateVerification = window.__ontologyAtlasAppUpdateVerify || null;
-                              const acpInstallVerification = window.__ontologyAtlasAcpInstallVerify || null;
+                              const agentInstallVerification = window.__ontologyAtlasAgentInstallVerify || null;
                               const aiSettingsVisible = (el) => {
                                 if (!el) return false;
                                 const style = getComputedStyle(el);
@@ -180,7 +180,7 @@
                                 markers: {
                                   aiSettingsVerification,
                                   appUpdateVerification,
-                                  acpInstallVerification,
+                                  agentInstallVerification,
                                   aiSettingsSheetOpen: aiSettingsVisible(aiSettingsPopover),
                                   aiSettingsAiViewOpen: aiSettingsVisible(aiSettingsAiView),
                                   aiSettingsBaseUrlValue: aiSettingsUrlInput?.value || "",

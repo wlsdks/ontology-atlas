@@ -105,7 +105,7 @@ async function installDesk(page: Page, start: Partial<HandStateSnapshot> = {}): 
   return desk;
 }
 
-const chatOf = (page: Page) => page.getByTestId("acp-chat-panel");
+const chatOf = (page: Page) => page.getByTestId("agent-talk-panel");
 
 async function openFolder(page: Page): Promise<LibraryWorkHarness> {
   await seedFirstRunSeen(page);
@@ -117,13 +117,13 @@ async function openChat(page: Page): Promise<void> {
   await page.goto("/ko/library/?guides=off&e2e=1");
   await openWikiPlace(page);
   await page.getByTestId("moru").click();
-  await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+  await expect(chatOf(page)).toHaveAttribute("data-talk-status", "ready");
 }
 
 async function request(page: Page, text: string): Promise<void> {
   await chatOf(page).getByRole("textbox").fill(text);
-  await page.getByTestId("acp-chat-send").click();
-  await expect(chatOf(page)).toHaveAttribute("data-acp-status", "thinking");
+  await page.getByTestId("talk-send").click();
+  await expect(chatOf(page)).toHaveAttribute("data-talk-status", "thinking");
   await agentsOf(page).told();
   conversation = agentsOf(page).now.id;
 }
@@ -178,12 +178,12 @@ test.describe("the question before an app is used", () => {
       const card = page.getByRole("group", { name: "미리 알림을 쓰게 할까요?" });
       // The Library asks before each write unless the person chose otherwise there.
       await expect(card).toContainText("그래서 누를 때마다 먼저 물어봐요.");
-      await expect(page.getByTestId("acp-status-words")).toContainText("승인 대기 중");
+      await expect(page.getByTestId("talk-status-words")).toContainText("승인 대기 중");
       await card.getByRole("button", { name: label, exact: true }).click();
       await expect(card).toHaveCount(0);
       expect(desk.heard).toEqual([`answer ${answer}`]);
       await harness.answer(page, "그럴게요.");
-      await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+      await expect(chatOf(page)).toHaveAttribute("data-talk-status", "ready");
       expect(harness.agents.asked).toHaveLength(1);
     });
   }
@@ -202,7 +202,7 @@ test.describe("the question before an app is used", () => {
     await desk.tell({ kind: "asks", ask: asks({ id: "ask-2" }) });
     await page.getByTestId("mac-hand-ask-this-conversation").click();
     await expect(chatOf(page).getByText("미리 알림을 써도 돼요. 이어서 해 주세요.")).toBeVisible();
-    await expect(chatOf(page)).toHaveAttribute("data-acp-status", "thinking");
+    await expect(chatOf(page)).toHaveAttribute("data-talk-status", "thinking");
     expect(harness.agents.asked).toHaveLength(2);
   });
 
@@ -240,7 +240,7 @@ test.describe("the question before an app is used", () => {
     const desk = await installDesk(page);
     await openApps(page, "en");
     await page.getByTestId("moru").first().click();
-    await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+    await expect(chatOf(page)).toHaveAttribute("data-talk-status", "ready");
     await request(page, "Put milk on the shopping list");
     await desk.tell({ kind: "asks", ask: asks({ app: { id: REMINDERS.id, name: "Reminders" } }) });
     const answers = page.getByTestId("mac-hand-ask").getByRole("button");
@@ -290,7 +290,7 @@ test("the strip shows the app at work, and its Stop ends both the hand and the t
   const desk = await installDesk(page);
   await openChat(page);
   await request(page, "우유를 장보기 목록에 넣어 줘");
-  const rows = page.getByTestId("acp-chat-transcript").locator('[data-acp-entry="tool"]');
+  const rows = page.getByTestId("talk-transcript").locator('[data-talk-entry="tool"]');
   await harness.tool(page, { toolCallId: "hand-1", title: "mcp__atlas-hand__look", kind: "other", status: "completed", rawInput: {} });
   await harness.tool(page, { toolCallId: "hand-2", title: "mcp__atlas-hand__look", kind: "other", status: "failed", rawInput: {} });
   await expect(rows).toHaveText([/^앱 화면 보기/, /^앱 화면 보기.*실패/]);
@@ -302,15 +302,15 @@ test("the strip shows the app at work, and its Stop ends both the hand and the t
   await expect(strip).toContainText("미리 알림에서 작업 중");
   // The line of the empty box stood over the strip's Stop.
   await chatOf(page).getByRole("textbox").focus();
-  await expect(page.getByTestId("acp-chat-hint")).toHaveCount(0);
+  await expect(page.getByTestId("talk-hint")).toHaveCount(0);
   await expect(strip).toContainText(/\d+초째, 마지막 동작 \d+초 전/);
-  const transcript = page.getByTestId("acp-chat-transcript");
+  const transcript = page.getByTestId("talk-transcript");
   await expect(transcript.getByTestId("mac-hand-steps").getByRole("listitem")).toHaveText(["1‘장보기’를 눌렀어요‘장보기’가 보여요", "2‘새로운 미리 알림’을 눌렀어요화면이 바뀌었어요", "3‘우유’를 적었어요‘우유’가 보여요"]);
   await expect(transcript).not.toContainText("생각하는 중");
   // One Stop on screen, the strip's.
   await expect(chatOf(page).getByRole("button", { name: "중지" })).toHaveCount(1);
   await page.getByTestId("mac-hand-stop").click();
-  await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+  await expect(chatOf(page)).toHaveAttribute("data-talk-status", "ready");
   expect(desk.heard).toEqual(["stop"]);
 });
 
@@ -351,7 +351,7 @@ test("the app at work opens the app's own talk beside the page it is pressed on"
   const desk = await installDesk(page);
   await openApps(page);
   await page.getByTestId("moru").first().click();
-  await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+  await expect(chatOf(page)).toHaveAttribute("data-talk-status", "ready");
   await request(page, "우유를 장보기 목록에 넣어 줘");
   await desk.tell({ kind: "works", atWork: works() });
   await page.keyboard.press("Meta+j");
@@ -369,16 +369,16 @@ test("a record stands under its own turn when a second turn follows", async ({ p
   await harness.tool(page, { toolCallId: "hand-1", title: "mcp__atlas-hand__press", kind: "other", status: "completed", rawInput: {}, returned: "pressed\natlas-record: 7f" });
   await desk.tell({ kind: "recorded", record: records("7f") });
   await harness.answer(page, "넣었어요.");
-  await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+  await expect(chatOf(page)).toHaveAttribute("data-talk-status", "ready");
   const line = page.getByTestId("mac-hand-record");
   await expect(line).toContainText("‘장보기’에 ‘우유’가 보여요");
   await expect(line.getByTestId("mac-hand-steps").getByRole("listitem")).not.toHaveCount(0);
 
   await request(page, "고마워");
   await harness.answer(page, "천만에요.");
-  await expect(chatOf(page)).toHaveAttribute("data-acp-status", "ready");
+  await expect(chatOf(page)).toHaveAttribute("data-talk-status", "ready");
   await expect(line).toHaveCount(1);
-  const said = await page.getByTestId("acp-chat-transcript").innerText();
+  const said = await page.getByTestId("talk-transcript").innerText();
   const places = ["넣었어요.", "‘우유’가 보여요", "고마워", "천만에요."].map((words) => said.indexOf(words));
   expect(places).not.toContain(-1);
   expect(places).toEqual(places.toSorted((one, other) => one - other));

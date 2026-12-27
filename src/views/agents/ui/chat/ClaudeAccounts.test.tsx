@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AccountList, AccountRow, AccountTold, SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { scriptedAgentAccounts, signedInAtWork, twoAccounts, workAccount } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
 import { noteSignIn } from '@/shared/lib/agent-chat/refused-sign-ins';
-import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 import { renderInAppRouter } from '@/tests/helpers/app-router';
 import { waitFor } from '@/tests/helpers/wait-for';
 
@@ -34,12 +34,12 @@ const press = async (element: HTMLElement) => {
   await settle();
 };
 
-async function show(calls: Parameters<typeof scriptedAgentAccounts>[0] = {}, codex: AcpRuntimeStatus['state'] | null = null) {
+async function show(calls: Parameters<typeof scriptedAgentAccounts>[0] = {}, codex: AgentRuntimeStatus['state'] | null = null) {
   link.now = scriptedAgentAccounts({ list: listOf(home, { ...work, usage: used(43, 12) }), whoIsSignedIn: who({ computer: atHome }), ...calls });
   const claude = {
     id: 'claude-acp', label: 'Claude Agent', description: '', website: null, license: null, verified: true, icon: null, brandInk: null,
     state: 'ready', cliPath: '/usr/local/bin/claude', installable: false,
-  } as unknown as AcpRuntimeStatus;
+  } as unknown as AgentRuntimeStatus;
   const agents = codex === null ? [claude] : [claude, { ...claude, id: 'codex-acp', label: 'Codex', state: codex, cliPath: '/usr/local/bin/codex' }];
   await renderInAppRouter(
     <IntlProvider locale="en" messages={en}>

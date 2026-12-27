@@ -183,13 +183,13 @@ line (`pnpm architecture:check`, against the merge base), but for a command that
 | **R3** | withdrawn with S08, whose lease renewal was to be the one timer left | | | |
 | **R4** | files that run a process listing, `git status` or a session-file read outside their fact owner | 21 modules on 2026-12-24 | 0 | S05b |
 | **R5** | withdrawn: a change with no way back passes the door by its types (I5, I6), and any other change of a repository takes a turn (I2) | | | |
-| **R6** | page files that decide a permission | 11 under `permissions/`, plus `round-scope.ts`, `judge-page-write.ts` (core spec 9.3) | 0 | S18 |
+| **R6** | page files that decide a permission | 11 under `permissions/`, plus `round-scope.ts`, `judge-page-write.ts` (core spec 9.3) | 0 | Refit-1 |
 | **R7** | withdrawn: S09 landed without the resolver that was to make one place of the three | | | |
 | **R8** | static locks, thread starts and queues without a bound in the app crate, by name in `src-tauri/shrinking-lists.toml` | 72; 36; 11 on 2026-12-24, in shipped code (N10 counted tests too). The first count said 52 and missed 19 statics whose own struct holds the lock; the twentieth came with `main`. `in_place` left this count: only a command calls it, and R1 refuses a new one | each falls; a new one needs its line in the list, which a reviewer sees | S05c |
 | **R9** | withdrawn: a count of files over 800 lines asks for a split by length, which `architecture.md` forbids; whether a long file is one job is a reading (R-SIZE-1) | | | |
 | **R10** | withdrawn: the app's own logs of acts became one, that of the door; `llm-audit.jsonl` and `activity.jsonl` are public vault contracts and stay | | | |
 | **R11** | the app crate's module graph: its top-level modules outside the shell, the transports, the compositions and the features; the edges between its modules | 45 modules; 221 edges, 196 of them left by S31 | reached on 2026-12-26: 0 and 0, so the two lists are gone and one edge fails at once; a module outside the named places fails by T20 | S04 |
-| **R12** | lists of agent programs outside `agent-programs` | about 29 (N23) | 0 | S18, with the lists the page's client reads |
+| **R12** | lists of agent programs outside `agent-programs` | about 29 (N23) | 0 | Refit-2, with the lists the page's client reads |
 | **R13** | lists of model providers outside `model-providers` | 12 (N24) | 0 | S23 |
 | **R14** | places that state a tool's kind | 5 (N25) | 1, its line in `tools.json` | S23 |
 | **R15** | withdrawn: a count alone holds nothing, and the generated types refuse a wrong typed fake | | | |

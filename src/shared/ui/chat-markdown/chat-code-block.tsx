@@ -22,11 +22,11 @@ export function ChatCodeBlock({ labels, children, ...rest }: { labels: ChatCodeL
   }, [copied]);
   return (
     <div className="my-2 grid gap-1 justify-items-start">
-      <pre data-testid="acp-chat-code-block" {...rest} {...edges} className="atlas-scroll-quiet w-full">
+      <pre data-testid="talk-code-block" {...rest} {...edges} className="atlas-scroll-quiet w-full">
         {children}
       </pre>
       <Chip
-        data-testid="acp-chat-code-copy"
+        data-testid="talk-code-copy"
         size="sm"
         tone="muted"
         hoverInk="strong"

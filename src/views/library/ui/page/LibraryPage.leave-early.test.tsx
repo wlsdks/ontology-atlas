@@ -30,7 +30,7 @@ function holdStarts(page: LibraryPage) {
 }
 
 /** What the card says while the agent starts: a terminal opens as the first part of the turn itself. */
-const STARTING = new RegExp(`${en.acpChat.work.thinking}|${en.acpChat.status.starting}`);
+const STARTING = new RegExp(`${en.agentTalk.work.thinking}|${en.agentTalk.status.starting}`);
 
 /** The press that writes pages: the home's, or the one that writes what an ended run left. */
 const WRITE = /^library-(progress-continue|writing-resume)$/;
@@ -75,12 +75,12 @@ async function pressCheck() {
 }
 
 const TYPED = 'Tidy the launch notes';
-const composer = async () => within(await screen.findByTestId('acp-chat-panel')).findByRole('textbox');
+const composer = async () => within(await screen.findByTestId('agent-talk-panel')).findByRole('textbox');
 
 async function typeHere(words = TYPED) {
   fireEvent.change(await composer(), { target: { value: words } });
-  press(screen.getByTestId('acp-chat-send'));
-  await waitFor(() => expect(screen.getByTestId('acp-chat-panel').querySelector('[data-acp-entry="user"]')).toHaveTextContent(words.split('\n')[0]!));
+  press(screen.getByTestId('talk-send'));
+  await waitFor(() => expect(screen.getByTestId('agent-talk-panel').querySelector('[data-talk-entry="user"]')).toHaveTextContent(words.split('\n')[0]!));
 }
 
 async function typeRequest(words?: string) {
@@ -89,7 +89,7 @@ async function typeRequest(words?: string) {
 }
 
 async function pick(agent: string) {
-  const picker = screen.getByTestId('acp-chat-runtime');
+  const picker = screen.getByTestId('talk-runtime');
   press(picker);
   fireEvent.keyDown(picker, { key: 'ArrowDown' });
   press(await screen.findByRole('option', { name: new RegExp(agent) }));
@@ -97,13 +97,13 @@ async function pick(agent: string) {
 
 /** The conversation opened again after its agent did not start: a terminal opens with the next message only, so why it did not still stands there. */
 async function openAfterFailure() {
-  if (!screen.queryByTestId('acp-chat-panel')) press(await screen.findByTestId('library-open-conversation'));
+  if (!screen.queryByTestId('agent-talk-panel')) press(await screen.findByTestId('library-open-conversation'));
   await failureStands();
 }
-const failureStands = () => waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'error'));
-const ready = () => waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+const failureStands = () => waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'error'));
+const ready = () => waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
 /** The Library that opened again shows the request that is on its way. */
-const isOnItsWay = async () => expect(await screen.findByTestId('acp-chat-request-full')).toBeVisible();
+const isOnItsWay = async () => expect(await screen.findByTestId('talk-request-full')).toBeVisible();
 const toasts = () => [...document.querySelectorAll('[data-sonner-toast]')];
 const LINES = 'Tidy the launch notes\n\n- merge the two plans\n- keep the dates';
 
@@ -127,7 +127,7 @@ describe('a Library left before its agent has connected', () => {
     await waitFor(() => expect(prompts(page)).toHaveLength(1));
     expect(JSON.stringify(prompts(page))).toContain(named);
     await waitFor(() => expect(page.bridge.agent.prompting).toBe(true));
-    if (named !== 'wiki/plan') await waitFor(() => expect(screen.getByTestId('work-run-card')).toHaveTextContent(en.acpChat.work.thinking));
+    if (named !== 'wiki/plan') await waitFor(() => expect(screen.getByTestId('work-run-card')).toHaveTextContent(en.agentTalk.work.thinking));
     page.bridge.agent.answer('No page changes were needed.');
     await waitFor(() => expect(screen.getByTestId('work-run-card')).not.toHaveTextContent(STARTING));
     expect(running()).toEqual([]);
@@ -162,7 +162,7 @@ describe('a Library left before its agent has connected', () => {
     await waitFor(() => expect(prompts(page)).toHaveLength(1));
     await waitFor(() => expect(page.bridge.agent.prompting).toBe(true));
     page.bridge.agent.answer('No page changes were needed.');
-    await waitFor(() => expect(screen.queryByTestId('work-run-card')?.textContent ?? '').not.toContain(en.acpChat.status.starting));
+    await waitFor(() => expect(screen.queryByTestId('work-run-card')?.textContent ?? '').not.toContain(en.agentTalk.status.starting));
     await settle();
     expect(prompts(page)).toHaveLength(1);
     expect(running()).toEqual([]);
@@ -187,7 +187,7 @@ describe('a Library left before its agent has connected', () => {
     const { page, agent } = await leaveEarly(door);
     await card();
     await agent.fail();
-    expect(await notSent(words)).toHaveTextContent(en.acpChat.connectStopped.body);
+    expect(await notSent(words)).toHaveTextContent(en.agentTalk.connectStopped.body);
     await waitFor(() => expect(screen.queryByTestId('work-run-card')).toBeNull());
     await agent.connect();
     await page.back();
@@ -203,7 +203,7 @@ describe('a Library left before its agent has connected', () => {
     const { page, agent } = await leaveEarly(door);
     await card();
     act(() => workRuns.leaveFolder('another-folder', Date.now()));
-    expect(await notSent(words)).toHaveTextContent(en.acpChat.connectStopped.body);
+    expect(await notSent(words)).toHaveTextContent(en.agentTalk.connectStopped.body);
     await waitFor(() => expect(screen.queryByTestId('work-run-card')).toBeNull());
     await agent.connect();
     await settle();
@@ -217,7 +217,7 @@ describe('a Library left before its agent has connected', () => {
     page.bridge.agent.answer('```json\n{"findings":[{"code":"missing-link","pages":["wiki/plan"],"summary":"No link to June"}],"nodeCandidates":[]}\n```');
     await screen.findByTestId('library-finding-fix');
     // A dock left open would connect as the page comes back, before the starts are held.
-    press(screen.getByTestId('acp-dock-close'));
+    press(screen.getByTestId('talk-dock-close'));
     await page.away();
     await waitFor(() => expect(page.bridge.agent.ends).toBe(1));
     await page.back();
@@ -238,7 +238,7 @@ describe('a Library left before its agent has connected', () => {
 
   it('gives a report back in words, since its answer ends with the Library', async () => {
     const { page, agent } = await leaveEarly(pressReport, WIKI);
-    const said = (await screen.findByText(en.acpChat.requestNotSent.closed)).closest('[data-sonner-toast]');
+    const said = (await screen.findByText(en.agentTalk.requestNotSent.closed)).closest('[data-sonner-toast]');
     expect(said).toHaveTextContent(QUESTION);
     await agent.connect();
     await settle();
@@ -261,9 +261,9 @@ describe('a Library that stays while its agent is starting', () => {
     ['a typed request', () => typeRequest(LINES), TYPED, LINES],
   ] as const)('says once that %s failed behind a closed dock, and never sends it', async (_door, door, words, returned) => {
     const { page, agent } = await pressEarly(door);
-    press(screen.getByTestId('acp-dock-close'));
+    press(screen.getByTestId('talk-dock-close'));
     await agent.fail();
-    expect(await notSent(words)).toHaveTextContent(en.acpChat.connectStopped.body);
+    expect(await notSent(words)).toHaveTextContent(en.agentTalk.connectStopped.body);
     expect(toasts()).toHaveLength(1);
     toast.dismiss();
     await waitFor(() => expect(toasts()).toEqual([]));
@@ -280,7 +280,7 @@ describe('a Library that stays while its agent is starting', () => {
 
   it('keeps a request that failed behind a closed dock unsent when the dock opens again', async () => {
     const { page, agent } = await pressEarly(pressCompile);
-    press(screen.getByTestId('acp-dock-close'));
+    press(screen.getByTestId('talk-dock-close'));
     await agent.fail();
     await notSent(en.library.stage.compile.title);
     await agent.connect();
@@ -297,7 +297,7 @@ describe('words written while the terminal opens', () => {
     await pressCompile();
     await waitFor(() => expect(page.bridge.agent.asksToStart).toBe(1));
     fireEvent.change(await composer(), { target: { value: TYPED } });
-    expect(screen.getByTestId('acp-chat-send')).toBeDisabled();
+    expect(screen.getByTestId('talk-send')).toBeDisabled();
     fireEvent.keyDown(await composer(), { key: 'Enter' });
     await agent.connect();
     await waitFor(() => expect(prompts(page)).toHaveLength(1));
@@ -305,7 +305,7 @@ describe('words written while the terminal opens', () => {
     expect(await composer()).toHaveValue(TYPED);
     page.bridge.agent.answer('No page changes were needed.');
     await ready();
-    press(screen.getByTestId('acp-chat-send'));
+    press(screen.getByTestId('talk-send'));
     await waitFor(() => expect(prompts(page)).toHaveLength(2));
     expect(prompts(page)[1]).toContain(TYPED);
   });
@@ -314,7 +314,7 @@ describe('words written while the terminal opens', () => {
 describe('a question the agent has taken', () => {
   it.each([
     ['the person picks another agent', () => pick('Codex')],
-    ['a new conversation starts', async () => press(screen.getByTestId('acp-chat-new'))],
+    ['a new conversation starts', async () => press(screen.getByTestId('talk-new'))],
     ['the person leaves and comes back', async (page: LibraryPage) => {
       await page.away();
       await page.back();
@@ -339,7 +339,7 @@ describe('a door behind a running turn', () => {
     press(await screen.findByTestId('library-open-conversation'));
     await ready();
     fireEvent.change(await composer(), { target: { value: TYPED } });
-    press(screen.getByTestId('acp-chat-send'));
+    press(screen.getByTestId('talk-send'));
     await prompted(page.bridge);
     await pressCompile();
     await settle();
@@ -352,7 +352,7 @@ describe('a door behind a running turn', () => {
     await settle();
     page.bridge.agent.answer('Tidied.');
     await failureStands();
-    expect(screen.getByTestId('acp-chat-error')).toHaveTextContent(en.acpChat.talk.notBegun['needs-claude-code']);
+    expect(screen.getByTestId('talk-error')).toHaveTextContent(en.agentTalk.talk.notBegun['needs-claude-code']);
     expect(prompts(page)).toHaveLength(1);
     expect(page.bridge.writes).toEqual([]);
   });
@@ -397,13 +397,13 @@ describe('a summary asked for while the person switches agent', () => {
     const page = await askSummary();
     await pick('Codex');
     await openAfterFailure();
-    expect(screen.getByTestId('acp-chat-error')).toHaveTextContent(en.acpChat.talk.notBegun['needs-claude-code']);
+    expect(screen.getByTestId('talk-error')).toHaveTextContent(en.agentTalk.talk.notBegun['needs-claude-code']);
     expect(prompts(page)).toHaveLength(1);
   });
 
   it.each([
     ['was answered', async (page: LibraryPage) => { page.bridge.agent.answer(ANSWER); await screen.findByTestId('question-desk-report'); }],
-    ['was stopped', async () => press(screen.getByTestId('acp-chat-stop'))],
+    ['was stopped', async () => press(screen.getByTestId('talk-stop'))],
   ] as const)('is not sent again once it %s', async (_how, end) => {
     const page = await askSummary();
     await end(page);
@@ -442,7 +442,7 @@ describe('the sources a press named', () => {
     await waitFor(() => expect(beingWritten()).toBeNull());
     await waitFor(() => expect(screen.getByTestId(WRITE)).toBeEnabled());
   };
-  const closeDock = async () => press(await screen.findByTestId('acp-dock-close'));
+  const closeDock = async () => press(await screen.findByTestId('talk-dock-close'));
 
   it.each([
     ['the agent did not start', async (agent: ReturnType<typeof holdStarts>) => {

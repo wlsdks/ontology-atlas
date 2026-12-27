@@ -5,7 +5,7 @@ import type { useTopologyExplorationLenses } from "../map-canvas/use-topology-ex
 import type { useTopologyGraphProjection } from "../map-canvas/use-topology-graph-projection";
 import type { useTopologyNavigationActions } from "../use-topology-navigation-actions";
 import type { useTopologyRouteControls } from "../route-state/use-topology-route-controls";
-import type { TalkDoors } from "@/widgets/acp-chat-panel";
+import type { TalkDoors } from "@/widgets/agent-talk-panel";
 
 import { type ProjectImpactMode } from "@/entities/project";
 import { useFirstRunNoFolderSettled } from "@/features/first-run-starter";
@@ -34,7 +34,7 @@ interface Options {
   requestVaultOpen: () => void;
   toggleTalk: () => void;
   topologyAgentOrchestration: Pick<ReturnType<typeof useTopologyAgentOrchestration>, "agentDockOpen" | "hideTalk">;
-  homeWorkbenchController: Pick<TalkDoors, "acpDockFrameOpenRef">;
+  homeWorkbenchController: Pick<TalkDoors, "talkDockFrameOpenRef">;
   topologyExplorationLenses: Pick<ReturnType<typeof useTopologyExplorationLenses>, "routedConstellation" | "setActiveConstellation">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm">;
   topologyCanvasFocus: Pick<
@@ -47,7 +47,7 @@ interface Options {
     ReturnType<typeof useTopologyAuthoring>,
     | "selectedEdge"
     | "createNodeOpen"
-    | "acpTurnActivityFrame"
+    | "talkTurnActivityFrame"
     | "canCreateNode"
     | "undoLastManualWrite"
   >;
@@ -63,14 +63,14 @@ export function useTopologyKeyboard({
 }: Options) {
   const { canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
   const { handleClose, closeRelation } = topologyNavigationActions;
-  const { selectedEdge, createNodeOpen, acpTurnActivityFrame, canCreateNode, undoLastManualWrite } = topologyAuthoring;
+  const { selectedEdge, createNodeOpen, talkTurnActivityFrame, canCreateNode, undoLastManualWrite } = topologyAuthoring;
   const {
     fullDetailOpen, selectedRelationActive, setSelectedRelationActive
   } = topologyCanvasFocus;
   const { handleExitRealm } = topologyRouteControls;
   const { routedConstellation, setActiveConstellation } = topologyExplorationLenses;
   const { agentDockOpen, hideTalk } = topologyAgentOrchestration;
-  const { acpDockFrameOpenRef } = homeWorkbenchController;
+  const { talkDockFrameOpenRef } = homeWorkbenchController;
 
 
   // The map's own states, one a press in `resolveTopologyEscLadderAction` order
@@ -81,12 +81,12 @@ export function useTopologyKeyboard({
     const target = event.target;
     if (
       target instanceof Element &&
-      target.closest('[data-testid="acp-chat-panel"], [data-testid="vault-agent-panel"]')
+      target.closest('[data-testid="agent-talk-panel"], [data-testid="vault-agent-panel"]')
     ) {
       return false;
     }
     const action = resolveTopologyEscLadderAction({
-      workbenchOpen: acpDockFrameOpenRef.current,
+      workbenchOpen: talkDockFrameOpenRef.current,
       realmActive: resolvedRealmSlug !== null,
       selectedEdgeActive: selectedEdge !== null,
       selectedRelationActive,
@@ -139,7 +139,7 @@ export function useTopologyKeyboard({
   );
 
   // `blocked`: the agent stopped and the permission card waits.
-  const agentAwaitingDecision = acpTurnActivityFrame?.activity.state === "blocked";
+  const agentAwaitingDecision = talkTurnActivityFrame?.activity.state === "blocked";
   // One predicate (`blocking-surface`) silences global shortcuts while a blocking surface is open.
   const shortcutsSuppressed = shouldSuppressGlobalShortcuts({ createNodeOpen, agentAwaitingDecision });
 

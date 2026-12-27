@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { AGENT_CLIENTS } from '@/entities/vault-session';
-import type { AcpRuntimeStatus } from '@/shared/lib/agent-chat/tauri-acp';
+import type { AgentRuntimeStatus } from '@/shared/lib/agent-chat/agent-runtimes';
 
 import {
   buildAgentRows,
@@ -15,7 +15,7 @@ import {
   type RuntimeFacts,
 } from './agent-paths';
 
-function runtime(id: string, state: AcpRuntimeStatus['state'], extra: Partial<AcpRuntimeStatus> = {}): AcpRuntimeStatus {
+function runtime(id: string, state: AgentRuntimeStatus['state'], extra: Partial<AgentRuntimeStatus> = {}): AgentRuntimeStatus {
   return {
     id,
     label: id,
@@ -43,7 +43,7 @@ const facts = (over: Partial<McpFacts> = {}): McpFacts => ({
   ...over,
 });
 
-const runtimeFacts = (state: AcpRuntimeStatus['state'], over: Partial<RuntimeFacts> = {}): RuntimeFacts => ({
+const runtimeFacts = (state: AgentRuntimeStatus['state'], over: Partial<RuntimeFacts> = {}): RuntimeFacts => ({
   id: 'claude-acp',
   state,
   website: 'https://example.test',
@@ -81,8 +81,8 @@ describe('chat lane', () => {
     expect(chatLaneOf(runtimeFacts('cli-missing', { id: 'codex-acp', website: null }), true).action).toBeNull();
   });
 
-  it('draws a bar for an agent with no ACP entry', () => {
-    expect(chatLaneOf(null, true)).toEqual({ state: 'none', reason: 'noAcp', action: null });
+  it('draws a bar for an agent with no talk', () => {
+    expect(chatLaneOf(null, true)).toEqual({ state: 'none', reason: 'noChatInApp', action: null });
   });
 });
 

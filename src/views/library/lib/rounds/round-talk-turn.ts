@@ -1,4 +1,4 @@
-import { runRoundTalk, VAULT_MCP_SERVER_NAME, type RoundCall, type RoundChanges } from "@/features/acp-session";
+import { runRoundTalk, VAULT_MCP_SERVER_NAME, type RoundCall, type RoundChanges } from "@/features/agent-talk";
 import type { RoundRecord } from "@/entities/library-round";
 import { deadline } from "@/shared/lib/scheduling/delays";
 

@@ -3,10 +3,10 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { connectorAcpServers } from '@/features/acp-session/model/runtime-wiring/connector-servers';
-import { runtimeCarriesConnectors } from '@/features/acp-session/model/runtime-wiring/runtime-gate';
+import { connectorServers } from '@/features/agent-talk/model/runtime-wiring/connector-servers';
+import { runtimeCarriesConnectors } from '@/features/agent-talk/model/runtime-wiring/runtime-gate';
 import type { ConnectorRecord } from '@/shared/lib/connectors/connector-record';
-import { vaultMcpServers } from '@/features/acp-session/model/runtime-wiring/vault-mcp-server';
+import { vaultMcpServers } from '@/features/agent-talk/model/runtime-wiring/vault-mcp-server';
 
 /**
  * A connector rides only a runtime measured to raise `session/request_permission` for an MCP
@@ -33,10 +33,10 @@ const allowedEverywhere = () => true;
 describe('connectors reach only a measured runtime', () => {
   it('gives a Codex session the vault server and nothing else', () => {
     expect(runtimeCarriesConnectors('codex-acp')).toBe(false);
-    expect(connectorAcpServers([connector], 'codex-acp', allowedEverywhere)).toEqual([]);
+    expect(connectorServers([connector], 'codex-acp', allowedEverywhere)).toEqual([]);
     const servers = [
       ...vaultMcpServers(launch, '/vault'),
-      ...connectorAcpServers([connector], 'codex-acp', allowedEverywhere),
+      ...connectorServers([connector], 'codex-acp', allowedEverywhere),
     ];
     expect(servers.map((server) => (server as { name: string }).name)).toEqual(['atlas-vault']);
   });
@@ -45,7 +45,7 @@ describe('connectors reach only a measured runtime', () => {
     expect(runtimeCarriesConnectors('claude-acp')).toBe(true);
     const servers = [
       ...vaultMcpServers(launch, '/vault'),
-      ...connectorAcpServers([connector], 'claude-acp', allowedEverywhere),
+      ...connectorServers([connector], 'claude-acp', allowedEverywhere),
     ];
     expect(servers.map((server) => (server as { name: string }).name)).toEqual([
       'atlas-vault',
@@ -55,9 +55,9 @@ describe('connectors reach only a measured runtime', () => {
 
   it('treats an unknown or absent runtime the same as an unmeasured one', () => {
     // A call site that forgets to pass a runtime attaches nothing rather than attaching blind.
-    expect(connectorAcpServers([connector], undefined, allowedEverywhere)).toEqual([]);
-    expect(connectorAcpServers([connector], null, allowedEverywhere)).toEqual([]);
-    expect(connectorAcpServers([connector], 'some-future-adapter', allowedEverywhere)).toEqual([]);
+    expect(connectorServers([connector], undefined, allowedEverywhere)).toEqual([]);
+    expect(connectorServers([connector], null, allowedEverywhere)).toEqual([]);
+    expect(connectorServers([connector], 'some-future-adapter', allowedEverywhere)).toEqual([]);
   });
 
   it('says on screen which runtime carries them', () => {

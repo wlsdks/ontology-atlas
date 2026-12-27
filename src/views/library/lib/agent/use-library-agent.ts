@@ -7,7 +7,7 @@ import {
   readLocalEndpoint,
   subscribeLocalEndpointChange,
 } from "@/shared/lib/llm-connection/local-endpoint";
-import { nextRequestNonce, useLendsItsDock, useVaultAgentRuntime } from "@/widgets/acp-chat-panel";
+import { nextRequestNonce, useLendsItsDock, useVaultAgentRuntime } from "@/widgets/agent-talk-panel";
 
 import type { LibrarySourceRow } from "@/entities/docs-vault";
 

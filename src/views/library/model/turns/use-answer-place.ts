@@ -2,7 +2,7 @@ import { useCallback, useEffect } from "react";
 import { useTranslations } from "use-intl";
 
 import { useMediaQuery } from "@/shared/lib/use-media-query";
-import type { AnswerFold } from "@/widgets/acp-chat-panel";
+import type { AnswerFold } from "@/widgets/agent-talk-panel";
 
 import { DOCK_COLUMN_QUERY } from "../../lib/agent/dock-column";
 import type { AnswerRewrite, RewriteTurn } from "../../lib/questions/answer-rewrites";
@@ -60,7 +60,7 @@ export function useAnswerFold({ answers, openingRequest, turnRunning, isReportSh
   showDesk: () => void;
   closeDock: () => void;
 }): AnswerFold | null {
-  const t = useTranslations("acpChat");
+  const t = useTranslations("agentTalk");
   const isColumn = useMediaQuery(DOCK_COLUMN_QUERY);
   const { place, setPlace } = answers;
 

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccountRow, AccountTold, FoundFolder, SignInSeen } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { scriptedAgentAccounts, signedInAtWork, twoAccounts, workAccount } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
-import { announceAcpRuntimesChanged, onAcpRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
+import { announceAgentRuntimesChanged, onAgentRuntimesChanged } from '@/shared/lib/agent-chat/runtimes-changed';
 
 import { useAccountSearch } from './use-account-search';
 import { useAgentAccounts } from './use-agent-accounts';
@@ -102,7 +102,7 @@ describe('asking', () => {
     const view = await show();
     const tool = heldTool();
     link.now = scriptedAgentAccounts(tool);
-    act(() => announceAcpRuntimesChanged());
+    act(() => announceAgentRuntimesChanged());
     await settle();
     expect(tool.asked).toHaveLength(1);
     expect(accounts(view)[0]!.signIn).toMatchObject({ is: 'signedIn' });
@@ -122,7 +122,7 @@ describe('asking', () => {
     expect(freshOf()).toEqual([['computer', false], [workAccount, false]]);
     whoIsSignedIn.mockClear();
     await press(() => view.result.current!.lookAfresh());
-    act(() => announceAcpRuntimesChanged());
+    act(() => announceAgentRuntimesChanged());
     await settle();
     expect(freshOf()).toEqual([['computer', true], ['computer', false]]);
     await tool.asked[3]!.answer(null);
@@ -137,7 +137,7 @@ describe('asking', () => {
     const whoIsSignedIn = vi.fn(async (_tool: string, id?: string, _how?: { afresh?: boolean }) => (id === 'computer' ? computers : signedInAtWork));
     link.now = scriptedAgentAccounts({ whoIsSignedIn });
     const changed = vi.fn();
-    const stop = onAcpRuntimesChanged(changed);
+    const stop = onAgentRuntimesChanged(changed);
     const view = await show();
     const askedOfComputer = () => whoIsSignedIn.mock.calls.filter(([, id]) => id === 'computer').map(([, , how]) => how?.afresh);
     expect(askedOfComputer(), 'the first answer may be from before this visit').toEqual([false, true]);

@@ -3,12 +3,12 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import type { VaultManifest } from '@/entities/docs-vault';
-import { chatSuggestions } from '@/features/acp-session/model/chat-suggestions/chat-suggestions';
+import { chatSuggestions } from '@/features/agent-talk/model/chat-suggestions/chat-suggestions';
 import {
   canonicalSlug,
   capabilitiesWithoutDependency,
   codeShapedTitles,
-} from '@/features/acp-session/model/chat-suggestions/measured-facts';
+} from '@/features/agent-talk/model/chat-suggestions/measured-facts';
 import type { FolderHealthAnswer } from '@/shared/lib/open-vault/graph-protocol';
 import { healthThroughRust } from '../../helpers/graph-answers-through-rust';
 import { heldFolderThroughRust } from '../../helpers/held-folder-through-rust';

@@ -10,7 +10,7 @@ const WIKI = {
   'wiki/orders.md': '---\nkind: document\ntitle: Orders\n---\n\nAn order ships within two days.\n',
 };
 const openMap = (page: Page): Promise<AgentTurnMap> => openAgentTurnMap(page, { files: { ...agentTurnFolder(), ...WIKI }, locale: 'en', width: 1280, height: 800 });
-const panel = (page: Page) => page.getByTestId('acp-chat-panel');
+const panel = (page: Page) => page.getByTestId('agent-talk-panel');
 const LONG = Array.from({ length: 60 }, (_, index) => `Checked step ${index + 1}.`).join('\n\n');
 
 const sent = async (map: AgentTurnMap, page: Page, method: string) => (await map.harness.snapshot(page)).calls.filter((call) => call.method === method).length;
@@ -24,13 +24,13 @@ const backToMap = async (page: Page) => {
 };
 const mark = (page: Page) => panel(page).evaluate((node) => { (node as HTMLElement & { __same?: boolean }).__same = true; });
 const isSame = (page: Page) => panel(page).evaluate((node) => (node as HTMLElement & { __same?: boolean }).__same === true);
-const scroller = (page: Page) => page.getByTestId('acp-chat-transcript');
+const scroller = (page: Page) => page.getByTestId('talk-transcript');
 
 test('the talk is the same one after a visit to Work: its turn, its draft and the place read', async ({ page }) => {
   const map = await openMap(page);
   await map.send('Which orders are late?');
   await map.harness.answer(page, LONG);
-  await expect(panel(page)).toHaveAttribute('data-acp-status', 'ready');
+  await expect(panel(page)).toHaveAttribute('data-talk-status', 'ready');
   await panel(page).getByRole('textbox').fill('half a thought');
   await scroller(page).evaluate((list) => { list.scrollTop = 240; });
   await expect.poll(() => scroller(page).evaluate((list) => list.scrollTop)).toBe(240);
@@ -64,22 +64,22 @@ test('a chat opened in the Library ends the agent of the talk at rest, whose nex
   const map = await openMap(page);
   await map.send('Which orders are late?');
   await map.harness.answer(page, 'Two orders are late.');
-  await expect(panel(page)).toHaveAttribute('data-acp-status', 'ready');
+  await expect(panel(page)).toHaveAttribute('data-talk-status', 'ready');
   await mark(page);
   await page.getByTestId('app-nav-rail-item-library').click();
   await page.getByTestId('moru').click();
-  await expect(page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)')).toHaveAttribute('data-acp-status', 'ready');
+  await expect(page.locator('[data-testid="agent-talk-panel"]:not([data-kept-agent-parking] *)')).toHaveAttribute('data-talk-status', 'ready');
 
   await backToMap(page);
   await expect(panel(page)).toHaveCount(1);
-  await expect(panel(page)).toHaveAttribute('data-acp-status', 'ready');
+  await expect(panel(page)).toHaveAttribute('data-talk-status', 'ready');
   expect(await isSame(page)).toBe(true);
   await expect(panel(page)).toContainText('Two orders are late.');
   await map.send('And which one first?');
   await map.harness.answer(page, 'The older one.');
   await expect(panel(page)).toContainText('The older one.');
   await expect(panel(page)).toContainText('Which orders are late?');
-  await expect(panel(page).locator('[data-acp-entry="user"]')).toHaveCount(2);
+  await expect(panel(page).locator('[data-talk-entry="user"]')).toHaveCount(2);
   const { talks } = map.harness.agents;
   expect(map.harness.agents.count('opened')).toBe(2);
   expect(talks.at(-1)!.id, 'the same conversation').toBe(talks[0]!.id);
@@ -108,6 +108,6 @@ test('the talk’s code comes only where it has a place, and a press before it i
   await expect(page.locator('main#main')).toHaveAttribute('data-agent-panel-open', 'true');
   await expect(page.locator('[data-app-talk]')).toHaveCount(0);
   release();
-  await expect(panel(page)).toHaveAttribute('data-acp-status', 'ready');
+  await expect(panel(page)).toHaveAttribute('data-talk-status', 'ready');
   await expect(panel(page)).toBeInViewport({ ratio: 1 });
 });

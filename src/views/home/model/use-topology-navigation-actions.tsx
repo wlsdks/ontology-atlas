@@ -1,4 +1,4 @@
-import type { TalkRuntimes } from "@/widgets/acp-chat-panel";
+import type { TalkRuntimes } from "@/widgets/agent-talk-panel";
 import type { useTopologyAgentOrchestration } from "./agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "./authoring/use-topology-authoring";
 import type { useTopologyCanvasFocus } from "./use-topology-canvas-focus";
@@ -8,8 +8,8 @@ import type { useTopologyInspectorState } from "./inspector/use-topology-inspect
 import type { useTopologyPreferences } from "./use-topology-preferences";
 import type { useTopologySourceReadiness } from "./project-source/use-topology-source-readiness";
 
-import type { ChatSuggestion } from "@/features/acp-session";
-import { type AcpMapIntent } from "@/widgets/acp-chat-panel";
+import type { ChatSuggestion } from "@/features/agent-talk";
+import { type TalkMapIntent } from "@/widgets/agent-talk-panel";
 import { useCallback, useMemo } from "react";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
@@ -34,7 +34,7 @@ interface Options {
     | "setNodePopoverDismissed"
     | "chatNodeIndex"
   >;
-  acpRuntimeController: Pick<TalkRuntimes, "acpPresentationVisibleRef">;
+  agentRuntimeController: Pick<TalkRuntimes, "talkPresentationVisibleRef">;
 }
 
 type SelectOptions = { preserveImpact?:boolean;keepIndexOpen?:boolean;exitPath?:boolean | 'when-complete' };
@@ -71,7 +71,7 @@ function selectFromCurrentContext(context:React.RefObject<SelectionContext>,slug
 export function useTopologyNavigationActions({
   setExpandAllActive, setRouteState, topologyCanvasFocus, topologyPreferences,
   topologyAuthoring, topologyGraphProjection, topologyIndexPresentation, topologySourceReadiness,
-  topologyAgentOrchestration, topologyInspectorState, acpRuntimeController
+  topologyAgentOrchestration, topologyInspectorState, agentRuntimeController
 }: Options) {
   const intent = useFocusIntent();
   const { interactionSelectedSlugRef, setFullDetailSlug, setSelectedRelationActive, setNodePopoverDismissed } = topologyCanvasFocus;
@@ -90,9 +90,9 @@ export function useTopologyNavigationActions({
   // only the current committed selection context, without pinning an old index.
   const handleSelect=useMemo(()=>selectFromCurrentContext.bind(null,selectionContext),[selectionContext]);
 
-  const handleAcpMapIntent = useAcpMapIntent({
+  const handleTalkMapIntent = useTalkMapIntent({
     chatNodeIndex: topologyCanvasFocus.chatNodeIndex, handleSelect,
-    presentationVisibleRef: acpRuntimeController.acpPresentationVisibleRef, setExpandAllActive, setMeaningEditorState,
+    presentationVisibleRef: agentRuntimeController.talkPresentationVisibleRef, setExpandAllActive, setMeaningEditorState,
   });
 
   const handleChatSuggestionAction = useCallback((suggestion: ChatSuggestion): boolean => {
@@ -133,10 +133,10 @@ export function useTopologyNavigationActions({
     }
     intent.step(() => restoreTopologyFocusAfterDatasheetClose(focusReturnRows) !== null);
   }, [handleClose, intent, panelDatasheetModel?.nodeId, neural, setNodePopoverDismissed]);
-  return { handleClose, leaveConcept, handleSelect, closeRelation, handleDatasheetClose, handleChatSuggestionAction, handleAcpMapIntent } as const;
+  return { handleClose, leaveConcept, handleSelect, closeRelation, handleDatasheetClose, handleChatSuggestionAction, handleTalkMapIntent } as const;
 }
 
-function useAcpMapIntent({
+function useTalkMapIntent({
   chatNodeIndex, handleSelect, presentationVisibleRef, setExpandAllActive, setMeaningEditorState,
 }: {
   chatNodeIndex: ReadonlyMap<string, string>;
@@ -146,7 +146,7 @@ function useAcpMapIntent({
   setMeaningEditorState: Options["topologyAuthoring"]["setMeaningEditorState"];
 }) {
   return useCallback(
-    (intent: AcpMapIntent) => {
+    (intent: TalkMapIntent) => {
       // The agent's own reads never select; a scene the person steps to in the open presentation
       // does (docs/records/decisions/2026-12-02-agent-reads-select-nothing-736b0901-ca74-46e9-979c-f67d4c21cd73.md).
       if (!presentationVisibleRef.current || intent.kind !== "focus") return;

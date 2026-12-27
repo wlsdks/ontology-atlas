@@ -1,7 +1,7 @@
-import { openTalks } from '@/features/acp-session/model/talk/past-talks';
-import { earlyEnds } from '@/features/acp-session/model/turns/ended-early';
+import { openTalks } from '@/features/agent-talk/model/talk/past-talks';
+import { earlyEnds } from '@/features/agent-talk/model/turns/ended-early';
 import { undoneFiles } from '@/shared/lib/agent-undo/files-undone';
-import { openingLedger } from '@/widgets/acp-chat-panel/model/opening-ledger';
+import { openingLedger } from '@/widgets/agent-talk-panel/model/opening-ledger';
 
 /**
  * A closed panel asks what its agent left running before it ends that agent, a few promises after

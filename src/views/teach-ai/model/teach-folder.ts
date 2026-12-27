@@ -1,4 +1,4 @@
-import type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from '@/features/acp-session';
+import type { QuietTurnEnd, QuietTurnReports, QuietTurnRequest } from '@/features/agent-talk';
 import type { AskedJob, CaseAgain, JobAnswer, JobEntry, JobList, LinkedWork } from '@/shared/contract/organization';
 import type {
   firstJobRequest, jobCasesRequest, JobAnswerToKeep, jobLinked, jobRenamed, KeptJobAnswer, readJobAnswer, SaidWords, taughtJob, taughtJobs,

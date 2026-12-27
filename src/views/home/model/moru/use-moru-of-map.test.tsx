@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { createTalkScreens, TalkContext, type AppTalk } from '@/widgets/acp-chat-panel';
+import { createTalkScreens, TalkContext, type AppTalk } from '@/widgets/agent-talk-panel';
 import { talkOffer } from '@/tests/helpers/talk-offer';
 
 import { useMoruOfMap } from './use-moru-of-map';

@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 
 import { queueAgentChatIntent, type AgentChatIntentMode } from "@/shared/lib/agent-chat/agent-chat-intent";
-import { useLeaving, useSayNotSent } from "@/widgets/acp-chat-panel";
+import { useLeaving, useSayNotSent } from "@/widgets/agent-talk-panel";
 
 /**
  * Gives back, as the map goes, a request another screen sent here and that waits for its agent to be

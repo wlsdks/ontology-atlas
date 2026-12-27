@@ -136,7 +136,7 @@ function dayLabel(at: number, nowMs: number): BellHistoryGroup['label'] {
   return 'date';
 }
 
-/** The leading token of the agent id: a decision receipt carries the ACP runtime (`claude-acp`) while a write row carries the MCP client (`claude-code`), so comparing whole ids or product names would reject the true attribution. */
+/** The leading token of the agent id: a decision receipt carries the agent runtime (`claude-acp`) while a write row carries the MCP client (`claude-code`), so comparing whole ids or product names would reject the true attribution. */
 function agentFamily(raw: string | null | undefined): string | null {
   const trimmed = raw?.trim().toLowerCase();
   if (!trimmed) return null;

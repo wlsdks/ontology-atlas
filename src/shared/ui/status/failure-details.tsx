@@ -5,7 +5,7 @@ import { Disclosure } from '../controls/disclosure';
 /**
  * The machine's own words under a failure's sentence, whole and closed until pressed; nothing when
  * there are none. Catalogue sentences send the reader to it by name ("open Details"), so every caller
- * passes `acpChat.trouble.details` as the label.
+ * passes `agentTalk.trouble.details` as the label.
  */
 export function FailureDetails({ label, raw, className }: { label: string; raw: string | null | undefined; className?: string }) {
   if (!raw?.trim()) return null;

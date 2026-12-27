@@ -179,7 +179,7 @@ function RunFrame({ run, outcome, named, latest, landOn, children }: RunPlace & 
 }
 
 function MapCheckRunEntry({ run, ...place }: RunPlace & { run: MapCheckRun }) {
-  const tFailure = useTranslations('acpChat.trouble');
+  const tFailure = useTranslations('agentTalk.trouble');
   const said = useMapCheckSentences()(selectMapCheckOutcome(run));
   return (
     <RunFrame run={run} outcome={said.outcome} {...place}>
@@ -197,7 +197,7 @@ function RunEntry({ entry, named, latest, landOn, ledger, onUndoRecheck, asksNam
   onUndoRecheck?: RoundsRunnerValue['undoRecheck'];
 }) {
   const t = useTranslations('automations');
-  const tFailure = useTranslations('acpChat.trouble');
+  const tFailure = useTranslations('agentTalk.trouble');
   const locale = useLocale();
   const outcomeLabel = useOutcomeLabel();
   const lead = useRunLead()(entry);

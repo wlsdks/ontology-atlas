@@ -38,10 +38,10 @@ const READY_RUNTIME = { id: "codex-acp", label: "Codex", verified: true, icon: n
 const OPENERS: readonly Opener[] = [
   {
     // The agent tile opens the dock that holds the chat panel.
-    name: "ACP chat panel",
+    name: "agent talk panel",
     route: "/ko/topology/",
     trigger: MAP_CHAT_DOOR,
-    surface: '[data-testid="acp-chat-panel"]',
+    surface: '[data-testid="agent-talk-panel"]',
   },
   {
     name: "Settings sheet",
@@ -98,7 +98,7 @@ async function openAndAudit(page: Page, o: Opener) {
     const harness = await openLibraryWorkScenario(page);
     await harness.read(page);
     await harness.wait(page);
-    await page.getByTestId("acp-permission-allow").click();
+    await page.getByTestId("talk-permission-allow").click();
     await harness.write(page);
     await harness.finish(page);
     // The list of pages being written stands where the overview's line is, until a page is opened from it.

@@ -7,7 +7,7 @@ const PARTS = [
   ['src/shared/lib/agent-request/data-block.ts', ['quotedLine', 'oneLine', 'longestBacktickRun']],
   ['src/i18n/locales.ts', ['LOCALE_META', 'htmlLangOf']],
   ['src/i18n/answer-language.ts', ['answerLanguageName', 'answerLanguageSentence']],
-  ['src/features/acp-session/model/runtime-wiring/vault-handoff-prompt.ts', [
+  ['src/features/agent-talk/model/runtime-wiring/vault-handoff-prompt.ts', [
     'ANSWER_LANGUAGE_SLOT', 'VAULT_HANDOFF_BASE', 'SERVER', 'VAULT_MCP_SENTENCE',
     'VAULT_CONSTRUCTION_SENTENCE', 'vaultHandoffPrompt',
   ]],
@@ -43,7 +43,7 @@ export function constructionPrompts(checkout, target, locale = 'en') {
   return prompts;
 }
 
-const MAP_AREA_CATALOG = 'messages/en/acpChat.json';
+const MAP_AREA_CATALOG = 'messages/en/agentTalk.json';
 
 /**
  * The request the agent panel sends for "Map the next part of the code", with how

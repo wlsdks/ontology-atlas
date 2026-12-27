@@ -11,7 +11,7 @@ async function startWriting(options: LibraryOptions = {}) {
   const page = await openLibrary({ width: 1280, readerWidth: 400, ...options });
   press(await screen.findByTestId('library-progress-continue'));
   await screen.findByTestId('library-agent-dock');
-  await screen.findByTestId('acp-chat-panel');
+  await screen.findByTestId('agent-talk-panel');
   await prompted(page.bridge);
   return page;
 }
@@ -32,16 +32,16 @@ describe('Library live work activity', () => {
   it('turns the source being read into its page where it stands, and keeps the write in the history after', async () => {
     const page = await startWriting();
     page.bridge.agent.read();
-    await waitFor(() => expect(screen.getByTestId('acp-chat-tool-target')).toHaveTextContent('sources/architecture.docx'));
+    await waitFor(() => expect(screen.getByTestId('talk-tool-target')).toHaveTextContent('sources/architecture.docx'));
     await rowIs('reading');
     const order = () => screen.getAllByTestId('library-writing-row').map((element) => element.dataset.path);
     const before = order();
 
     page.bridge.agent.wait();
-    await screen.findByTestId('acp-permission-card');
+    await screen.findByTestId('talk-permission-card');
     await rowIs('asking');
     // The list is the pane, not a modal over it, so the card is reachable where it stands.
-    press(screen.getByTestId('acp-permission-allow'));
+    press(screen.getByTestId('talk-permission-allow'));
     await waitFor(() => expect(page.bridge.agent.phase).toBe('approved'));
     page.bridge.agent.write();
     await rowIs('page');
@@ -49,7 +49,7 @@ describe('Library live work activity', () => {
     expect(order()).toEqual(before);
 
     page.bridge.agent.finish();
-    await waitFor(() => expect(screen.getByTestId('acp-chat-panel')).toHaveAttribute('data-acp-status', 'ready'));
+    await waitFor(() => expect(screen.getByTestId('agent-talk-panel')).toHaveAttribute('data-talk-status', 'ready'));
     press(screen.getByRole('button', { name: 'Close conversation' }));
     // Opening the page puts the list away; the home is the overview again, with the write in its history.
     press(within(row()!).getByRole('button'));
@@ -77,7 +77,7 @@ describe('Library live work activity', () => {
     const page = await startWriting();
     page.bridge.agent.read();
     page.bridge.agent.wait();
-    await screen.findByTestId('acp-permission-card');
+    await screen.findByTestId('talk-permission-card');
     press(screen.getByRole('button', { name: 'Close conversation' }));
     await waitFor(() => expect(screen.getByTestId('library-open-conversation')).toHaveAccessibleName(/Waiting for approval/));
   });
@@ -86,9 +86,9 @@ describe('Library live work activity', () => {
     const page = await startWriting({ scenario: 'failed-unknown-target' });
     page.bridge.agent.read();
     page.bridge.agent.wait();
-    await screen.findByTestId('acp-permission-card');
+    await screen.findByTestId('talk-permission-card');
     await waitFor(() => expect(screen.getByTestId('library-writing-title')).toHaveTextContent('Waiting for your OK'));
-    press(screen.getByTestId('acp-permission-reject'));
+    press(screen.getByTestId('talk-permission-reject'));
     await waitFor(() => expect(page.bridge.agent.phase).toBe('rejected'));
     page.bridge.agent.finish();
     await waitFor(() => expect(screen.getByTestId('library-writing-title')).toHaveTextContent('No wiki page was written'));

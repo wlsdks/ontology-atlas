@@ -13,7 +13,7 @@ const HALF_A_SENTENCE = 'Which parts of checkout still';
 const ADDED = 'And say which test proves it.';
 const REQUEST = 'Check whether "Shopping Cart" is missing any links';
 
-const chat = (page: Page) => page.locator('[data-testid="acp-chat-panel"]:not([data-kept-agent-parking] *)');
+const chat = (page: Page) => page.locator('[data-testid="agent-talk-panel"]:not([data-kept-agent-parking] *)');
 const composer = (page: Page) => chat(page).getByRole('textbox');
 const waiting = (page: Page) => chat(page).getByTestId('chat-words-aside');
 
@@ -89,24 +89,24 @@ test('a second Enter while the agent starts leaves the request held and the half
   await expect(composer(page)).toHaveValue(REQUEST);
   const leavesTheHalfSentence = async () => {
     await expect(composer(page)).toHaveValue(HALF_A_SENTENCE);
-    await expect(chat(page).getByTestId('acp-chat-send')).toBeDisabled();
+    await expect(chat(page).getByTestId('talk-send')).toBeDisabled();
   };
 
   const looks = new Promise<void>((resolve) => { lookedThrough = resolve; });
   await fakeOperations(page, { panel_talks: () => looks.then(() => ({ talks: [], unreadable: 0 })) });
   await composer(page).press('Enter');
   await composer(page).press('Enter');
-  await expect(chat(page).getByTestId('acp-starting-held')).toContainText(REQUEST);
+  await expect(chat(page).getByTestId('talk-starting-held')).toContainText(REQUEST);
   await leavesTheHalfSentence();
 
   lookedThrough();
-  await expect(chat(page).getByTestId('acp-chat-whole-words'), 'the terminal is open').toBeVisible();
+  await expect(chat(page).getByTestId('talk-whole-words'), 'the terminal is open').toBeVisible();
   await composer(page).press('Enter');
-  await expect(chat(page).locator('[data-acp-entry="user"]')).toHaveText([new RegExp(REQUEST)]);
+  await expect(chat(page).locator('[data-talk-entry="user"]')).toHaveText([new RegExp(REQUEST)]);
   await leavesTheHalfSentence();
 
   started();
-  await expect(chat(page).getByTestId('acp-chat-send'), 'the agent has begun').toBeEnabled();
+  await expect(chat(page).getByTestId('talk-send'), 'the agent has begun').toBeEnabled();
   await expect(composer(page)).toHaveValue(HALF_A_SENTENCE);
   expect(agents.asked).toEqual([expect.stringContaining(REQUEST)]);
 });

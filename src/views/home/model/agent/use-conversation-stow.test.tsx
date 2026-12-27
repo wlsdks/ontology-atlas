@@ -10,21 +10,21 @@ function useDockWithReader(initial: ConversationDoors) {
   const [doors, setDoors] = useState(initial);
   const [mounted, setChatMounted] = useState(false);
   const door = (name: keyof ConversationDoors) => (open: boolean) => setDoors((current) => ({ ...current, [name]: open }));
-  const agentDockOpen = doors.acpDockFrameOpen || doors.vaultAgentOpen || doors.acpChatOpen;
+  const agentDockOpen = doors.talkDockFrameOpen || doors.vaultAgentOpen || doors.talkPanelOpen;
   const { putAway, returnedOnItsOwn } = useConversationStow({
     room,
     agentDockOpen,
     doors,
-    setAcpDockFrameOpen: door("acpDockFrameOpen"),
+    setTalkDockFrameOpen: door("talkDockFrameOpen"),
     setVaultAgentOpen: door("vaultAgentOpen"),
-    setAcpChatOpen: door("acpChatOpen"),
+    setTalkPanelOpen: door("talkPanelOpen"),
     setChatMounted,
   });
-  return { room, doors, openConversation: () => setDoors((current) => ({ ...current, acpDockFrameOpen: true, acpChatOpen: true })), mounted, putAway, returnedOnItsOwn };
+  return { room, doors, openConversation: () => setDoors((current) => ({ ...current, talkDockFrameOpen: true, talkPanelOpen: true })), mounted, putAway, returnedOnItsOwn };
 }
 
-const conversationOpen: ConversationDoors = { acpDockFrameOpen: true, vaultAgentOpen: false, acpChatOpen: true };
-const allClosed: ConversationDoors = { acpDockFrameOpen: false, vaultAgentOpen: false, acpChatOpen: false };
+const conversationOpen: ConversationDoors = { talkDockFrameOpen: true, vaultAgentOpen: false, talkPanelOpen: true };
+const allClosed: ConversationDoors = { talkDockFrameOpen: false, vaultAgentOpen: false, talkPanelOpen: false };
 
 describe("useConversationStow", () => {
   it("puts the conversation away while the reader holds the room and brings it back as it was, without taking focus", () => {
@@ -46,7 +46,7 @@ describe("useConversationStow", () => {
     expect(result.current.room.state).toBe("withdrawn");
     expect(result.current.putAway).toBe(false);
     act(() => result.current.room.release());
-    expect(result.current.doors).toEqual({ ...allClosed, acpDockFrameOpen: true, acpChatOpen: true });
+    expect(result.current.doors).toEqual({ ...allClosed, talkDockFrameOpen: true, talkPanelOpen: true });
     expect(result.current.returnedOnItsOwn).toBe(false);
   });
 });

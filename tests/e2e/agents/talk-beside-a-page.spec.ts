@@ -14,7 +14,7 @@ const WIDTH = 1040;
 
 const openMap = (page: Page) => openAgentTurnMap(page, { files: agentTurnFolder(), locale: 'en', width: WIDTH, height: 720 });
 const him = (page: Page) => page.getByTestId('moru');
-const panel = (page: Page) => page.getByTestId('acp-chat-panel');
+const panel = (page: Page) => page.getByTestId('agent-talk-panel');
 const goTo = async (page: Page, id: string) => {
   if (OFF_THE_RAIL.includes(id)) await navigateInApp(page, `/en/${id}/`);
   else await page.getByTestId(`app-nav-rail-item-${id}`).click();

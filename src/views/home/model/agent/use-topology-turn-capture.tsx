@@ -1,8 +1,8 @@
 import type { useTopologyVaultReadModel } from "../use-topology-vault-read-model";
 
 import { resolveNodeAgentTarget } from "@/entities/knowledge-graph";
-import type { AnalysisCaptureContext } from "@/features/acp-session";
-import { analysisGraphFromInsight, useAnalysisCapture } from "@/features/acp-session";
+import type { AnalysisCaptureContext } from "@/features/agent-talk";
+import { analysisGraphFromInsight, useAnalysisCapture } from "@/features/agent-talk";
 import type { QuestionBasis } from '../map-features/panel-questions';
 import { questionCaptureContext } from '../map-features/capture-context';
 import { isKeptRequest } from './kept-request';
@@ -54,7 +54,7 @@ export function useTopologyTurnCapture({ topologyVaultReadModel, questionBasis }
   const [captureKind,setCaptureKind] = useState<'meaning'|'question'>('meaning');
   const analysisCapture = {
     ...(captureKind==='question'?questionCapture:ordinaryCapture),
-    onTurnStarted:useCallback((start:import('@/features/acp-session').AcpTurnStart)=>{
+    onTurnStarted:useCallback((start:import('@/features/agent-talk').TalkTurnStart)=>{
       const isQuestion=Boolean(questionContext&&questionBasis?.text===start.text);
       setCaptureKind(isQuestion?'question':'meaning');
       return (isQuestion?questionCapture:ordinaryCapture).onTurnStarted(start);

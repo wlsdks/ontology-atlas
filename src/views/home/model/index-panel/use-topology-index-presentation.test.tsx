@@ -13,7 +13,7 @@ function optionsOf({ folder = "/work/a", selected = false, creating = false, ask
     datasheetModel: selected ? { slug: "domain:orders" } : null, analysisMode: "overview", setRouteState: nothing,
     routeState: { askIntent: null, askBusinessFlow: asksFlows }, meaningEditorIntent: false, indexState: null,
     topologyAuthoring: { canCreateNode: true, createNodeOpen: creating, selectedEdge: null },
-    homeWorkbenchController: { acpDockFrameOpen: false, vaultAgentOpen: false },
+    homeWorkbenchController: { talkDockFrameOpen: false, vaultAgentOpen: false },
     topologyVaultReadModel: { ontologyInsight: { nodes: [{}] }, placeRoot: folder },
     topologyRouteControls: { setIndexPreference: nothing, setIndexManualExpandWhileEmpty: nothing, indexPreference: "expanded", indexManualExpandWhileEmpty: false },
     topologyCanvasFocus: { nodePopoverDismissed: false, nodePopoverPositionerRef: { current: null }, lastCanvasPointerRef: { current: null } },

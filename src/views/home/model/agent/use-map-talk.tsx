@@ -1,11 +1,11 @@
 import { useCallback, useMemo, type ComponentProps } from "react";
 
-import { useTalkScreen, type AskedBeside, type FolderCounts, type OwnTalk, type TalkDoors, type TalkRuntimes, type VaultAgentPrefill } from "@/widgets/acp-chat-panel";
+import { useTalkScreen, type AskedBeside, type FolderCounts, type OwnTalk, type TalkDoors, type TalkRuntimes, type VaultAgentPrefill } from "@/widgets/agent-talk-panel";
 import { useMapEvidenceStates, useToReviewCounts } from "@/features/vault-ontology";
 import { useFixChecksUnderWay, useShownFixConversation } from "@/features/workarounds-fix";
 import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { useIsScreenOnShow } from "@/shared/lib/navigation/use-is-screen-on-show";
-import type { ChatSuggestion } from "@/features/acp-session";
+import type { ChatSuggestion } from "@/features/agent-talk";
 
 import { FixConversationPanel } from "../../ui/map-overlays/FixConversationPanel";
 import type { useTopologyAuthoring } from "../authoring/use-topology-authoring";
@@ -32,16 +32,16 @@ interface Options {
   vaultAgentPrefill: VaultAgentPrefill | null;
   chatSuggestions: ChatSuggestion[];
   asksForPresentation: boolean;
-  doors: Pick<TalkDoors, "acpChatOpen">;
-  runtimes: Pick<TalkRuntimes, "acpRuntime" | "chatMounted">;
+  doors: Pick<TalkDoors, "talkPanelOpen">;
+  runtimes: Pick<TalkRuntimes, "agentRuntime" | "chatMounted">;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "chatKnownSlugs" | "chatKnownRelations" | "handleChatHoverSlug">;
-  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "edgePanelModel" | "setAcpRelationPreview">;
+  topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "edgePanelModel" | "setTalkRelationPreview">;
   topologyTurnCapture: ReturnType<typeof useTopologyTurnCapture>;
   topologyAgentActivity: Pick<
     ReturnType<typeof useTopologyAgentActivity>,
-    "acpLiveWork" | "acpTurnStartedAtRef" | "acpMcpServers" | "handleAcpTurnActivityChange" | "handleAcpWorkReceipt"
+    "agentLiveWork" | "talkTurnStartedAtRef" | "sessionMcpServers" | "handleTalkTurnActivityChange" | "handleAgentWorkReceipt"
   >;
-  topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect" | "handleChatSuggestionAction" | "handleAcpMapIntent">;
+  topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect" | "handleChatSuggestionAction" | "handleTalkMapIntent">;
   topologyAgentOrchestration: Pick<
     ReturnType<typeof useTopologyAgentOrchestration>,
     | "hideTalk" | "hasEntered" | "enter" | "entries" | "isLookingForAgent" | "vaultAgentScreenContext" | "askPrefill" | "runtimeChatOpen" | "businessFlowRequest" | "conversationReturnedOnItsOwn"
@@ -61,8 +61,8 @@ export function useMapTalk({
 }: Options): void {
   const isScreenOnShow = useIsScreenOnShow();
   const { gitVaultPath: folder, ontologyInsight, vault, selectedOntologyNode } = topologyVaultReadModel;
-  const { acpRuntime, chatMounted } = runtimes;
-  const { acpTurnStartedAtRef, acpMcpServers, handleAcpTurnActivityChange, handleAcpWorkReceipt } = topologyAgentActivity;
+  const { agentRuntime, chatMounted } = runtimes;
+  const { talkTurnStartedAtRef, sessionMcpServers, handleTalkTurnActivityChange, handleAgentWorkReceipt } = topologyAgentActivity;
   const { analysisCapture, meaningAnalysisContext, captureTaskBaseline } = topologyTurnCapture;
   const orchestration = topologyAgentOrchestration;
   const { handleSelect } = topologyNavigationActions;
@@ -83,23 +83,23 @@ export function useMapTalk({
   );
   const { mayStand, arrival, corner } = moru;
   const standing = useMemo(() => ({ mayStand, arrival, corner }), [mayStand, arrival, corner]);
-  const isTurnRunning = useCallback(() => acpTurnStartedAtRef.current !== null, [acpTurnStartedAtRef]);
+  const isTurnRunning = useCallback(() => talkTurnStartedAtRef.current !== null, [talkTurnStartedAtRef]);
 
   const fix = useShownFixConversation();
   const checks = useFixChecksUnderWay();
   const fixPanel = (props: Pick<ComponentProps<typeof FixConversationPanel>, "fix" | "sessionEnabled" | "putAway">) => (
-    acpRuntime && folder
-      ? <FixConversationPanel key={props.fix.conversation.key} runtime={acpRuntime} mcpServers={acpMcpServers} onTurnActivityChange={handleAcpTurnActivityChange} {...props} />
+    agentRuntime && folder
+      ? <FixConversationPanel key={props.fix.conversation.key} runtime={agentRuntime} mcpServers={sessionMcpServers} onTurnActivityChange={handleTalkTurnActivityChange} {...props} />
       : null
   );
   const own: OwnTalk | null = fix && {
-    key: fix.conversation.key, label: fix.branch, hide: fix.hide, panel: fixPanel({ fix, sessionEnabled: doors.acpChatOpen }),
+    key: fix.conversation.key, label: fix.branch, hide: fix.hide, panel: fixPanel({ fix, sessionEnabled: doors.talkPanelOpen }),
   };
   /** A check runs on while the panel shows something else, such as the conversation of the fix it checks. */
   const checksOutOfSight = checks.filter(({ conversation }) => !(orchestration.runtimeChatOpen || chatMounted) || conversation.key !== fix?.conversation.key);
 
-  const isAsked = acpRuntime !== null && folder !== null && questionBasis?.vaultPath === folder && questionBasis.nonce === panelQuestion.nonce;
-  const askedKey = isAsked ? `map-question:${folder}:${questionBasis.sourceRoot ?? ""}:${acpRuntime.id}` : null;
+  const isAsked = agentRuntime !== null && folder !== null && questionBasis?.vaultPath === folder && questionBasis.nonce === panelQuestion.nonce;
+  const askedKey = isAsked ? `map-question:${folder}:${questionBasis.sourceRoot ?? ""}:${agentRuntime.id}` : null;
   const askedLabel = isAsked ? questionBasis.label : null;
   const askedGoesOn = panelOpen || panelQuestion.run?.state === "running";
   const { refuse, reports } = panelQuestion;
@@ -121,13 +121,13 @@ export function useMapTalk({
     returnedOnItsOwn: orchestration.conversationReturnedOnItsOwn, putAway: orchestration.conversationPutAway, close: orchestration.hideTalk,
     hasEntered: orchestration.hasEntered, enter: orchestration.enter, entries: orchestration.entries, isLookingForAgent: orchestration.isLookingForAgent, counts,
     isPanelOpen: orchestration.agentDockOpen, toggle: moru.toggle, onPanelMoves: moru.onPanelMoves, moru: standing,
-    nodes: ontologyInsight?.nodes, liveWork: topologyAgentActivity.acpLiveWork, isBuiltInAtWork: orchestration.builtInAtWork,
+    nodes: ontologyInsight?.nodes, liveWork: topologyAgentActivity.agentLiveWork, isBuiltInAtWork: orchestration.builtInAtWork,
     onSelect, onHoverSlug: topologyCanvasFocus.handleChatHoverSlug, onSuggestionAction: topologyNavigationActions.handleChatSuggestionAction,
-    onMapIntent: topologyNavigationActions.handleAcpMapIntent, onRelationPreview: topologyAuthoring.setAcpRelationPreview,
-    mcpServers: acpMcpServers, tellTurn: handleAcpTurnActivityChange, isTurnRunning, onWorkReceipt: handleAcpWorkReceipt, onSessionTold: tellSession,
+    onMapIntent: topologyNavigationActions.handleTalkMapIntent, onRelationPreview: topologyAuthoring.setTalkRelationPreview,
+    mcpServers: sessionMcpServers, tellTurn: handleTalkTurnActivityChange, isTurnRunning, onWorkReceipt: handleAgentWorkReceipt, onSessionTold: tellSession,
     captureTaskBaseline, captureContext: meaningAnalysisContext, captureState: analysisCapture.state, setCaptureState: analysisCapture.setState,
     onTurnStarted: analysisCapture.onTurnStarted, reports: firstMapReports, asked, own,
-    outOfSight: acpRuntime && folder && checksOutOfSight.length > 0 ? checksOutOfSight.map((check) => (
+    outOfSight: agentRuntime && folder && checksOutOfSight.length > 0 ? checksOutOfSight.map((check) => (
       <div key={check.conversation.key} hidden data-testid="map-fix-check">{fixPanel({ fix: check, sessionEnabled: true, putAway: true })}</div>
     )) : null,
   });

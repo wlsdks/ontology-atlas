@@ -102,7 +102,7 @@ test.describe("harness checks, the request for what they missed", () => {
     expect(agents.calls, "a reload starts none either").toEqual([]);
 
     await button.press("Enter");
-    const panel = page.getByTestId("acp-chat-panel");
+    const panel = page.getByTestId("agent-talk-panel");
     await expect(panel).toHaveAttribute("aria-label", /Codex/, { timeout: 30_000 });
     await expect.poll(() => agents.asked, "the request goes out").toHaveLength(1);
     expect(agents.talks.map(({ opening }) => opening.program), "no other agent is started").toEqual(["codex"]);

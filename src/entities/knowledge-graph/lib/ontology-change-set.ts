@@ -13,7 +13,7 @@ interface OntologyRelationChange {
   why?: string;
 }
 
-/** One row in the exact ACP request. Batch reviews must never collapse these. */
+/** One row in the agent's exact request. Batch reviews must never collapse these. */
 export interface OntologyChangeItem {
   key: string;
   target: string | null;
@@ -99,7 +99,7 @@ function withItems(
   };
 }
 
-/** ACP tool input as the typed unit the manual editor reviews; after-values shown without inference. */
+/** An agent's tool input as the typed unit the manual editor reviews; after-values shown without inference. */
 export function buildOntologyChangeSet(
   permissionToolName: string,
   rawInput: Record<string, unknown>,

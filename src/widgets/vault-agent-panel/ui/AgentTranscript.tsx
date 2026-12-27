@@ -62,7 +62,7 @@ export function AgentTranscript({
   onOpenModels: () => void;
 }) {
   const t = useTranslations('vaultAgentPanel');
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   const copyLabel = tChat('codeCopy');
   const copiedLabel = tChat('codeCopied');
   const frames = useMemo(() => chatMarkdownFrames({ copy: copyLabel, copied: copiedLabel }), [copyLabel, copiedLabel]);
@@ -195,7 +195,7 @@ function TranscriptEvent({
   onOpenModels: () => void;
 }) {
   const t = useTranslations('vaultAgentPanel');
-  const tChat = useTranslations('acpChat');
+  const tChat = useTranslations('agentTalk');
   const failureLookup = useFailureLookup();
   switch (event.kind) {
     case 'user': {

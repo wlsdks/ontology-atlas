@@ -1,10 +1,10 @@
-import type { AnswererFocusRequest } from "@/widgets/acp-chat-panel";
+import type { AnswererFocusRequest } from "@/widgets/agent-talk-panel";
 import { VAULT_AGENT_PANEL_ID } from "@/shared/config/agent/agent-panel";
 import { focusWhenDrawn } from "@/shared/lib/focus-intent/focus-when-drawn";
 
 const PICKER_SELECTOR: Record<AnswererFocusRequest["dock"], string> = {
   key: `#${VAULT_AGENT_PANEL_ID} [data-testid="vault-agent-answerer"]`,
-  runtime: '[data-agent-dock-frame] [data-testid="acp-chat-runtime"]',
+  runtime: '[data-agent-dock-frame] [data-testid="talk-runtime"]',
 };
 function focusable(selector: string): HTMLElement | null {
   const element = document.querySelector<HTMLElement>(selector);

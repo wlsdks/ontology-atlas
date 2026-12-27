@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import { spelledOut } from '@/features/acp-session';
+import { spelledOut } from '@/features/agent-talk';
 
 import { withoutOwnFolder } from '../../../model/talk/own-folder';
 
