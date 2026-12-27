@@ -151,7 +151,7 @@ test('nobody having put him elsewhere he stands under the notifications, and a c
   expect(await body()).toEqual({ right: 1016, feet: 106 });
 });
 
-test('put on one of the map\'s own controls he goes to his corner, and the panel opens there without moving him', async ({ page }) => {
+test('put on one of the map\'s own controls he goes to his corner, and steps straight up into the head of the panel that opens there', async ({ page }) => {
   await openMap(page);
   await hide(page);
   await expect(him(page)).toBeVisible();
@@ -166,7 +166,7 @@ test('put on one of the map\'s own controls he goes to his corner, and the panel
   await expect.poll(() => box(page)).toEqual(corner);
   await him(page).click();
   await expect(surface(page)).toBeVisible();
-  expect(await page.getByTestId('moru-seated').boundingBox()).toEqual(corner);
+  expect(await page.getByTestId('moru-seated').boundingBox()).toEqual({ ...corner, y: corner.y - (106 - 63) });
   await page.getByTestId('moru-seated').click();
   await expect(him(page)).toBeVisible();
   expect(await box(page)).toEqual(corner);
@@ -319,7 +319,7 @@ test('a file request says what it would do to which file, and is answered in the
   await expect(panel(page)).toBeVisible();
 });
 
-test('a panel with a turn under way slides in too, and he lands on the line of its head', async ({ page }) => {
+test('a panel with a turn under way slides in too, and he lands in its head', async ({ page }) => {
   const map = await openMap(page);
   await map.send('주문을 살펴봐 줘');
   await hide(page);
@@ -338,7 +338,7 @@ test('a panel with a turn under way slides in too, and he lands on the line of i
       if (transform !== 'none') mover = transform;
     }
     const at = new DOMMatrixReadOnly(mover);
-    return { first: lefts[0]!, last: lefts.at(-1)!, offSeat: Math.hypot(at.m41 - (window.innerWidth - 50), at.m42 - 106) };
+    return { first: lefts[0]!, last: lefts.at(-1)!, offSeat: Math.hypot(at.m41 - (window.innerWidth - 50), at.m42 - 63) };
   });
   expect(seen.first).toBeGreaterThan(seen.last + 200);
   expect(seen.offSeat).toBeLessThan(3);

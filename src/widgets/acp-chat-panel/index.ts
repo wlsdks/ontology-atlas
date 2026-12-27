@@ -23,7 +23,6 @@ export {
 export { folderAgents, useFolderAgents, useLeftCommand, type FolderAgents, type LeftCommand } from './model/answer-turn/folder-agents';
 export { unverifiedKeepKey, useUnverifiedConversation, useUnverifiedDockProps } from './model/answer-turn/use-unverified-conversation';
 export { AcpChatResizeHandle } from './ui/AcpChatResizeHandle';
-export { AcpDockHeader } from './ui/AcpDockHeader';
 export { AgentDockFrame } from './ui/AgentDockFrame';
 export { ConversationDoor } from './ui/ConversationDoor';
 export { turnDoing } from './model/turn-doing';

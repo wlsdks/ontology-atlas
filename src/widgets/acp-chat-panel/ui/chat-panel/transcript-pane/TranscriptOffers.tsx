@@ -43,7 +43,7 @@ export function TranscriptOffers({
         origin="bottom center"
         aria-label={t('presentation.open')}
         data-testid="acp-presentation-offer"
-        className="mt-1 border-t border-[color:var(--color-divider)] pt-3"
+        className="mt-4"
       >
         <RowButton
           ref={presentationOfferRef}
@@ -74,7 +74,7 @@ export function TranscriptOffers({
         origin="bottom center"
         role="status"
         data-testid="acp-presentation-blocked"
-        className="mt-1 border-l border-dashed border-[color:var(--color-border-strong)] pl-3"
+        className="mt-1"
       >
         <p className="text-label leading-prose text-[color:var(--color-text-tertiary)]">
           {t('presentation.blocked', {
@@ -87,7 +87,7 @@ export function TranscriptOffers({
         open={showPostTurnSuggestions}
         origin="top center"
         data-testid="acp-chat-post-turn-suggestions"
-        className="mt-1 border-t border-[color:var(--color-divider)] pt-3"
+        className="mt-4"
       >
         <SuggestionRows
           t={t}

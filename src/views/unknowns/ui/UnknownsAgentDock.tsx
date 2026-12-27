@@ -1,8 +1,6 @@
 import { useMemo, type ComponentProps } from 'react';
-import { CircleHelp } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AcpChatPanel, AgentDockFrame, useUnverifiedDockProps } from '@/widgets/acp-chat-panel';
 
 import type { UnknownsOpeningRequest } from '../model/use-unknowns-agent';
@@ -87,8 +85,8 @@ export function UnknownsAgentDock({
       surfaceTestId="unknowns-agent-dock"
       rightDock="unknowns-agent"
       requestKind={openingRequest?.kind}
-      eyebrowIcon={<CircleHelp size={ICON_SIZE.sm} aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]" />}
-      eyebrowLabel={t('title')}
+      about={t('title')}
+      agent={runtime.label}
     >
       {(sessionEnabled) => (
         <div data-unknowns-batch={batchKeys.join(' ')} className="contents">

@@ -1,50 +1,71 @@
-import { useId, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode, type Ref } from 'react';
 
-import { controlClass } from '../control-class';
+import { CloseButton } from '../controls/close-button';
 
-/** The app's talk under its title: where what it sends goes, over the line Moru stands on at the right. */
-export interface TalkHeadProps {
-  label: string;
-  /** Who runs it and where what it sends goes. */
-  sentence: string;
-  /** A door beside the sentence, such as the log of what was sent. */
-  action?: ReactNode;
-  /** Once somebody has spoken the sentence folds behind `foldedAs`, and who answers stands in its place. */
-  begun?: { name: string | null; agent: string; model?: string | null; foldedAs: string } | null;
+/** Who stands for the panel while it is hidden. */
+export interface AgentDockHost {
+  name: string;
+  foldLabel: string;
+  onFold: () => void;
 }
 
-/** With the title over it, the head is 78 px in every state, so the line never moves under his feet. */
-export function TalkHead({ label, sentence, action = null, begun = null }: TalkHeadProps) {
-  const [isOpen, setOpen] = useState(false);
-  const sentenceId = useId();
-  const words = (
-    <p id={sentenceId} data-testid="talk-head-sentence" className="break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">
+interface TalkHeadProps {
+  /** Read out only: the row itself names who the talk is with. */
+  title: string;
+  /** Who stands for the talk, or what it is about. */
+  name: string | null;
+  /** The program that answers, named until `answerer` offers the choice. */
+  agent: string | null;
+  answerer?: ReactNode;
+  /** Moru stands at the row's right end (`MoruBesideThePanel`), and the panel folds into him. */
+  isMoruHere?: boolean;
+  actions?: ReactNode;
+  closeLabel: string;
+  onClose: () => void;
+  closeRef?: Ref<HTMLButtonElement>;
+  closeTestId: string;
+}
+
+/** A talk's head in one row: who it is with, who answers, and what hides it. */
+export function TalkHead({ title, name, agent, answerer = null, answererRef, isMoruHere = false, actions = null, closeLabel, onClose, closeRef, closeTestId }: TalkHeadProps & {
+  answererRef?: Ref<HTMLSpanElement>;
+}) {
+  return (
+    <header data-testid="talk-head" className={`flex h-[var(--chrome-tile-size)] shrink-0 items-center gap-2 ${isMoruHere ? 'pr-14' : ''}`}>
+      <h2 className="sr-only">{title}</h2>
+      <div className={`flex min-w-0 flex-1 items-center gap-2 ${name ? '' : '-ml-1.5'}`}>
+        {name ? <span data-testid="talk-head-name" title={name} className="max-w-3/5 shrink-0 truncate text-body-lg font-[var(--font-weight-emphasis)] leading-body-lg text-[color:var(--color-text-primary)]">{name}</span> : null}
+        <span ref={answererRef} data-testid="talk-head-answerer" className="peer min-w-0 empty:hidden">{answerer}</span>
+        {agent ? <span data-testid="talk-head-agent" className="hidden min-w-0 truncate px-1.5 text-body leading-body text-[color:var(--color-text-tertiary)] peer-empty:block">{agent}</span> : null}
+      </div>
+      {actions}
+      <CloseButton ref={closeRef} folds={isMoruHere} data-testid={closeTestId} label={closeLabel} onClick={onClose} />
+    </header>
+  );
+}
+
+const AnswererSlotContext = createContext<HTMLElement | null | undefined>(undefined);
+
+/** Where the head over this conversation takes the choice of who answers: null until it is drawn, undefined under no head. */
+export const useAnswererSlot = () => useContext(AnswererSlotContext);
+
+/** The head over a conversation that puts its own choice of who answers in it. */
+export function TalkUnderHead({ children, ...head }: Omit<TalkHeadProps, 'answerer'> & { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <TalkHead {...head} answererRef={setSlot} />
+      <AnswererSlotContext value={slot}>{children}</AnswererSlotContext>
+    </>
+  );
+}
+
+/** Where what the talk sends goes, over the message box until the first message; the menu of who answers says it from then on. */
+export function TalkSentence({ sentence, action = null }: { sentence: string; action?: ReactNode }) {
+  return (
+    <p data-testid="talk-sentence" className="shrink-0 break-keep text-label leading-label text-[color:var(--color-text-tertiary)]">
       {sentence}
       {action ? <> {action}</> : null}
     </p>
-  );
-  return (
-    <section aria-label={label} data-testid="talk-head" className="shrink-0">
-      <div className="flex h-[52px] items-end border-b border-[color:var(--color-divider)] pr-[72px]">
-        {begun ? (
-          <div className="flex min-w-0 flex-1 items-center gap-2 pb-2">
-            {begun.name ? <span className="shrink-0 text-body font-[var(--font-weight-strong)] leading-body text-[color:var(--color-text-primary)]">{begun.name}</span> : null}
-            <span data-testid="talk-head-agent" className="min-w-0 truncate text-body leading-body text-[color:var(--color-text-tertiary)]">{begun.agent}</span>
-            {begun.model ? <span className="min-w-0 shrink-[9999] truncate font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">{begun.model}</span> : null}
-            <button
-              type="button"
-              data-testid="talk-head-sent"
-              aria-expanded={isOpen}
-              aria-controls={isOpen ? sentenceId : undefined}
-              onClick={() => setOpen((was) => !was)}
-              className={controlClass({ shape: 'link', size: 'sm', tone: 'default', hoverInk: 'strong', className: 'ml-auto shrink-0' })}
-            >
-              {begun.foldedAs}
-            </button>
-          </div>
-        ) : <div className="self-start">{words}</div>}
-      </div>
-      {begun && isOpen ? <div className="pt-2">{words}</div> : null}
-    </section>
   );
 }

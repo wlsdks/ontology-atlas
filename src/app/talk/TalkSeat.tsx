@@ -6,7 +6,7 @@ import { AnalysisWorkbench } from "@/widgets/analysis-workbench";
 import { VaultAgentPanel } from "@/widgets/vault-agent-panel";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "use-intl";
-import type { AgentDockHost } from "@/shared/ui/agent-dock/agent-connection-identity";
+import type { AgentDockHost } from "@/shared/ui/agent-dock/talk-head";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { subjectSuggestions, type AcpTurnActivity } from "@/features/acp-session";
 import { agentChatDoor, hasSameValues, useTalkRequestsGivenBack, type FolderTalk, type TalkDoors, type TalkOffer, type TalkRuntimes } from "@/widgets/acp-chat-panel";
@@ -69,7 +69,6 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
     hasRuntime: usesRuntime, runtimeOpen: acpChatOpen, keyOpen: doors.vaultAgentOpen, hasAskIntent: Boolean(askPrefill),
   });
   const t = useTranslations("topology.widgetError");
-  const tWorkbench = useTranslations("analysisWorkbench");
   const tTalk = useTranslations("acpChat.folderTalk");
   const sayNotSent=useSayNotSent();
   const [questionRefused,setQuestionRefused]=useState<string|null>(null);
@@ -220,9 +219,7 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
       moruTold.hear(folder, told);
       offer.onSessionTold(told, folder, acpRuntime);
     }}
-    dockHost={host}
     folderTalk={questionKey ? null : folderTalk}
-    isInAppTalk
     {...(questionKey ? askReports : reports)}
     onMapIntent={offer.onMapIntent}
     onOntologyRelationPreviewChange={offer.onRelationPreview}
@@ -313,7 +310,7 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
             style={{
               width: `calc(${chatWidth.width}px - var(--chrome-inset))`,
             }}
-            className={`${AGENT_DOCK_INSET_SURFACE_CLASS} flex min-h-0 shrink-0 flex-col p-4`}
+            className={`${AGENT_DOCK_INSET_SURFACE_CLASS} flex min-h-0 shrink-0 flex-col p-[var(--card-pad)]`}
           >
             <AcpChatResizeHandle
               width={chatWidth.width}
@@ -339,7 +336,8 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
                 context={offer.captureContext}
                 capture={{ state: offer.captureState, setState: offer.setCaptureState }}
                 title={own?.label ?? askedAbout?.title ?? tTalk('title')}
-                contextLabel={chosenRelation ?? chosenConcept?.display ?? chosenConcept?.title ?? tWorkbench('wholeProject')}
+                name={own?.label ?? askedAbout?.title ?? host?.name ?? null}
+                agent={acpRuntime?.label ?? null}
                 open={acpDockFrameOpen}
                 onClose={() => { own?.hide(); offer.close(); }}
                 conversation={acpRuntime && folder && own ? own.panel : acpRuntime && folder ? <>
