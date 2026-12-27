@@ -83,12 +83,15 @@ impl Performs<HandPermissionAsk> for Desk {
         _: Cleared<'_, HelperToAllow, PermissionSeen>,
     ) -> Became<(), HandPermissionAskFailure> {
         // It asks first: macOS 27.3 then offers it under the plus as a recent request, and shows nothing.
-        if self.asks_macos(None).is_err() {
-            Became::NotDone(HandPermissionAskFailure::HelperNotThere)
-        } else if self.parts().computer.open_permission_page() {
-            Became::Done(())
-        } else {
-            Became::NotDone(HandPermissionAskFailure::SettingsNotOpened)
+        let Ok(is) = self.asks_macos(None) else {
+            return Became::NotDone(HandPermissionAskFailure::HelperNotThere);
+        };
+        if !self.parts().computer.open_permission_page() {
+            return Became::NotDone(HandPermissionAskFailure::SettingsNotOpened);
         }
+        if is != HandPermission::Allowed {
+            self.looks_for_the_switch();
+        }
+        Became::Done(())
     }
 }

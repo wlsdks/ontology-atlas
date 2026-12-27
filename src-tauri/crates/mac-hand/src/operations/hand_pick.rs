@@ -132,6 +132,7 @@ impl Performs<HandPick> for Desk {
         if self.pick(picked.clone()).is_err() {
             return Became::NotDone(HandPickFailure::NotKept);
         }
+        self.asks_macos_later(app.clone());
         Became::Done(self.board().row_of(&picked))
     }
 }

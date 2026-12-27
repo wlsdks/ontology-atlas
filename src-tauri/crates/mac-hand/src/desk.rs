@@ -14,6 +14,7 @@ use crate::atlas_hand::{Hand, NoHand};
 use crate::board::{Board, Reading};
 use crate::calls::{Call, is_over};
 use crate::operations::{HandState, HandStateSnapshot};
+use crate::permission::SwitchWatch;
 use crate::picks::{NotRead, Picks};
 use crate::picks_item::{KeptPicks, NoItem, NotChanged, PICKS_STAND_IN, PicksItem};
 use crate::record_file::{Found, RecordFile};
@@ -43,6 +44,7 @@ pub(crate) struct Parts {
     /// Where work goes that nobody waits for. Without one it is done in place.
     pub(crate) later: Option<Handle>,
     pub(crate) hold: Duration,
+    pub(crate) switch: SwitchWatch,
 }
 
 impl Parts {
@@ -81,6 +83,7 @@ impl Default for Desk {
             records: None,
             later: None,
             hold: HOLD,
+            switch: SwitchWatch::default(),
         })
     }
 }
@@ -125,6 +128,7 @@ impl Desk {
             records: Some(app_data.join("hand")),
             later: Some(later.clone()),
             hold: HOLD,
+            switch: SwitchWatch::default(),
         })
     }
 

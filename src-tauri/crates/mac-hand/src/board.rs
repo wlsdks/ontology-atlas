@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::time::Instant;
 
 use act_door::StreamOwner;
 use hand_rules::names::{AppCopy, AppPicked, BundleId};
@@ -39,6 +40,8 @@ pub(crate) struct Board {
     permissions: HashMap<BundleId, (HandPermission, Option<Life>)>,
     /// Of any app at all.
     permission_at_all: HandPermission,
+    /// While the desk looks whether the person has switched the hand on.
+    pub(crate) looks_for_the_switch_until: Option<Instant>,
     told: Arc<StreamOwner<HandState>>,
 }
 
@@ -53,6 +56,7 @@ impl Board {
             conversations: HashMap::new(),
             permissions: HashMap::new(),
             permission_at_all: HandPermission::Unknown,
+            looks_for_the_switch_until: None,
             told,
         }
     }

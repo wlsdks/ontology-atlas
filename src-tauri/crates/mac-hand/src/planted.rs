@@ -21,6 +21,7 @@ use uuid::Uuid;
 use crate::Desk;
 use crate::atlas_hand::{Asked, HEARD_OF_ONE, Hand, Heard, Life};
 use crate::desk::Parts;
+use crate::permission::SwitchWatch;
 use crate::picks::{NotRead, Picks};
 use crate::picks_item::{NotWritten, PicksItem};
 use crate::system_calls::Computer;
@@ -362,6 +363,7 @@ pub(crate) fn desk_over(
         records: Some(records.to_path_buf()),
         later,
         hold,
+        switch: SwitchWatch::PLANTED,
     })
 }
 
