@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager, Runtime};
 
 #[cfg(not(windows))]
 use act_door::Turns;
-use atlas_contract::{Budget, Late, Why};
+use atlas_contract::{Budget, Late};
 use machine_calls::process_key::ProcessKey;
 use machine_facts::{HeldLoad, Known, MachineFacts, ProcessFacts, ProcessTable};
 use started_work::StartedWork;
@@ -19,37 +19,18 @@ use crate::git_watcher::is_git_watcher;
 use crate::plain_text::PlainText;
 use crate::script_name::script_name;
 
-/// An agent program Atlas runs for one conversation, and the folder it works in.
-#[derive(Debug, Clone)]
-pub struct HostedAgent {
-    pub key: ProcessKey,
-    pub runtime_id: String,
-    pub folder: PathBuf,
-}
-
-pub fn pids_of(agents: &[HostedAgent]) -> Vec<u32> {
-    agents.iter().map(|agent| agent.key.pid()).collect()
-}
-
-/// The agent sessions Atlas itself started.
-pub trait AtlasAgents: Send + Sync {
-    /// Each one running now.
-    fn hosted_agents(&self) -> Vec<HostedAgent>;
-    /// Each one that ended so lately that a table of processes may still name it.
-    fn ended_lately(&self) -> Vec<ProcessKey>;
-    /// The folder and id of each task Atlas started whose terminal it holds open now.
-    fn open_task_folders(&self) -> Vec<(PathBuf, String)>;
-}
+/// The folder and id of each task Atlas started whose terminal it holds open now.
+pub type OpenTaskFolders = Arc<dyn Fn() -> Vec<(PathBuf, String)> + Send + Sync>;
 
 /// What the app hands over before the first ask, as managed state.
 pub struct NeedsOfRunning {
-    pub agents: Arc<dyn AtlasAgents>,
+    pub open_task_folders: OpenTaskFolders,
     /// For what an offer has to change before it can show anything: only Cleanup's fetch.
     #[cfg(not(windows))]
     pub turns_of_an_offer: Turns,
 }
 
-/// For [`AtlasAgents::open_task_folders`].
+/// For [`OpenTaskFolders`].
 pub fn folders_of_open_tasks(started: &StartedWork) -> Vec<(PathBuf, String)> {
     // A system without terminals lists no task.
     let tasks = started.list().unwrap_or_default();
@@ -78,7 +59,7 @@ pub fn folders_of_open(tasks: impl IntoIterator<Item = TaskHeld>) -> Vec<(PathBu
 /// What Running's reads need of the app, so none of them names it.
 #[derive(Clone)]
 pub struct Running {
-    agents: Arc<dyn AtlasAgents>,
+    open_task_folders: OpenTaskFolders,
     machine: MachineFacts,
     pub data_folder: Option<PathBuf>,
     pub indexes: PageIndexes,
@@ -88,24 +69,15 @@ impl Running {
     pub fn of<R: Runtime>(app: &AppHandle<R>) -> Self {
         let needs = app.state::<NeedsOfRunning>();
         Self {
-            agents: Arc::clone(&needs.agents),
+            open_task_folders: Arc::clone(&needs.open_task_folders),
             machine: machine_of(app),
             data_folder: app.path().app_data_dir().ok(),
             indexes: PageIndexes::of(app),
         }
     }
 
-    pub fn hosted_agents(&self) -> Vec<HostedAgent> {
-        self.agents.hosted_agents()
-    }
-
     pub fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
-        self.agents.open_task_folders()
-    }
-
-    /// Each conversation of Atlas that ended so lately that a table of processes may still name it.
-    pub fn ended_lately(&self) -> Vec<ProcessKey> {
-        self.agents.ended_lately()
+        (self.open_task_folders)()
     }
 
     /// What this computer spends; `None` while load is not switched on. The caller's thread waits, so
@@ -116,36 +88,11 @@ impl Running {
         ))
     }
 
-    pub fn agent_pids(&self) -> Vec<u32> {
-        pids_of(&self.hosted_agents())
-    }
-
-    /// The agent programs outside Atlas, at work and gone. The caller's thread waits, so it is a
+    /// The agent programs of this computer, at work and gone. The caller's thread waits, so it is a
     /// blocking one.
-    pub fn agents_outside(&self, acp_pids: &[u32], budget: &Budget) -> Result<Known<Agents>, Late> {
-        // Read after `acp_pids`, so a session that ends between the two is in one of them.
-        let ended = self.agents.ended_lately();
+    pub fn agents(&self, budget: &Budget) -> Result<Known<Agents>, Late> {
         let table = tauri::async_runtime::block_on(self.machine.processes(budget.left()?));
-        Ok(agents_told(table, |table| {
-            of_atlas(table, acp_pids, &ended)
-        }))
-    }
-}
-
-impl Running {
-    /// Whether a command the agent program `agent_pid` of an Atlas conversation started still runs;
-    /// `None` where the processes cannot be told now. The caller's thread waits, so it is a blocking
-    /// one.
-    pub fn left_running(&self, agent_pid: u32, budget: &Budget) -> Result<Option<bool>, Late> {
-        let hosted = self.hosted_agents();
-        let Some(agent) = hosted.iter().find(|agent| agent.key.pid() == agent_pid) else {
-            return Ok(Some(false));
-        };
-        match tauri::async_runtime::block_on(self.machine.processes(budget.left()?)) {
-            Known::Yes(table) => Ok(Some(self.commands_in(&table, agent.key).next().is_some())),
-            Known::AsOf(_, Why::Late) | Known::Unknown(Why::Late) => Err(Late),
-            Known::AsOf(..) | Known::Unknown(_) => Ok(None),
-        }
+        Ok(agents_told(table))
     }
 }
 
@@ -202,16 +149,6 @@ fn shown(name: &str) -> Option<String> {
     PlainText::line(name, NAME_AT_MOST).map(|name| name.text().to_owned())
 }
 
-/// The pids whose command trees are Atlas's own in `table`, which may be older than an end.
-pub fn of_atlas(table: &ProcessTable, running: &[u32], ended: &[ProcessKey]) -> Vec<u32> {
-    let listed = ended.iter().filter(|key| table.listing.has(**key));
-    running
-        .iter()
-        .copied()
-        .chain(listed.map(|key| key.pid()))
-        .collect()
-}
-
 /// The app's one owner of these facts, started by whoever needs it first.
 fn machine_of<R: Runtime>(app: &AppHandle<R>) -> MachineFacts {
     if app.try_state::<MachineFacts>().is_none() {
@@ -234,7 +171,6 @@ mod tests {
     use machine_calls::scripted::{Scripted, ScriptedProcesses, ScriptedUse};
 
     use super::*;
-    use crate::agent_processes::credit_to_agents;
 
     const PERSON: u32 = 501;
     const LIMIT: Duration = Duration::from_secs(5);
@@ -252,46 +188,10 @@ mod tests {
         }
     }
 
-    struct NoAgents;
-
-    impl AtlasAgents for NoAgents {
-        fn hosted_agents(&self) -> Vec<HostedAgent> {
-            Vec::new()
-        }
-
-        fn ended_lately(&self) -> Vec<ProcessKey> {
-            Vec::new()
-        }
-
-        fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
-            Vec::new()
-        }
-    }
-
-    struct HostsTheAgent;
-
-    impl AtlasAgents for HostsTheAgent {
-        fn hosted_agents(&self) -> Vec<HostedAgent> {
-            vec![HostedAgent {
-                key: ProcessKey::fixture(71),
-                runtime_id: "claude".into(),
-                folder: "/work".into(),
-            }]
-        }
-
-        fn ended_lately(&self) -> Vec<ProcessKey> {
-            Vec::new()
-        }
-
-        fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
-            Vec::new()
-        }
-    }
-
     fn left_under(shell: u32, computer: ScriptedProcesses) -> RunsStill {
         let runtime = tauri::async_runtime::handle();
         let running = Running {
-            agents: Arc::new(NoAgents),
+            open_task_folders: Arc::new(Vec::new),
             machine: MachineFacts::of(runtime.inner(), computer, script_name),
             data_folder: None,
             indexes: PageIndexes::default(),
@@ -375,26 +275,22 @@ mod tests {
         computer
     }
 
-    /// What both looks say of the agent 71 in the terminal of the shell 70.
-    fn both_looks(computer: ScriptedProcesses) -> (RunsStill, Option<bool>) {
+    /// What runs under the agent 71 in the terminal of the shell 70.
+    fn what_runs(computer: ScriptedProcesses) -> RunsStill {
         let runtime = tauri::async_runtime::handle();
         let running = Running {
-            agents: Arc::new(HostsTheAgent),
+            open_task_folders: Arc::new(Vec::new),
             machine: MachineFacts::of(runtime.inner(), computer, script_name),
             data_folder: None,
             indexes: PageIndexes::default(),
         };
-        let budget = Budget::of(LIMIT);
-        let Ok(left) = running.left_running(71, &budget) else {
-            panic!("it is told in time");
-        };
-        (running.commands_under(ProcessKey::fixture(70), LIMIT), left)
+        running.commands_under(ProcessKey::fixture(70), LIMIT)
     }
 
     #[test]
     fn the_file_watcher_of_git_is_nobodys_command() {
         let alone = with_the_watcher_and(&[]);
-        assert_eq!(both_looks(alone.clone()), (RunsStill::Nothing, Some(false)));
+        assert_eq!(what_runs(alone.clone()), RunsStill::Nothing);
         assert!(
             alone
                 .reads()
@@ -403,7 +299,7 @@ mod tests {
                 .all(|pid| [74, 76].contains(pid)),
             "only Git's words are read"
         );
-        let named = |name: &str| (RunsStill::Commands(vec![name.into()]), Some(true));
+        let named = |name: &str| RunsStill::Commands(vec![name.into()]);
         for (beside, name) in [
             ((process(77, 73, "vite"), "vite"), "vite"),
             ((process(77, 75, "vite"), "vite"), "vite"),
@@ -416,23 +312,20 @@ mod tests {
                 "git",
             ),
         ] {
-            assert_eq!(both_looks(with_the_watcher_and(&[beside])), named(name));
+            assert_eq!(what_runs(with_the_watcher_and(&[beside])), named(name));
         }
         // Nobody can tell what one runs whose words the system does not hand over.
         let untold = with_the_watcher_and(&[(process(77, 73, "git"), "")]);
-        assert_eq!(both_looks(untold), named("git"));
+        assert_eq!(what_runs(untold), named("git"));
         let of_its_own = with_the_watcher_and(&[
             (process(77, 71, "git"), WATCHER),
             (process(78, 71, "zsh"), "zsh"),
             (process(79, 78, "git"), "git status"),
         ]);
         of_its_own.starts_a_session(77);
-        assert_eq!(
-            both_looks(of_its_own.clone()),
-            (RunsStill::Nothing, Some(false))
-        );
+        assert_eq!(what_runs(of_its_own.clone()), RunsStill::Nothing);
         of_its_own.starts_a_session(78);
-        assert_eq!(both_looks(of_its_own), named("git"));
+        assert_eq!(what_runs(of_its_own), named("git"));
     }
 
     /// A page asks as it is about to end the terminal, and the list that all share may be a second old.
@@ -445,7 +338,7 @@ mod tests {
         let runtime = tauri::async_runtime::handle();
         let machine = MachineFacts::of(runtime.inner(), computer.clone(), script_name);
         let running = Running {
-            agents: Arc::new(NoAgents),
+            open_task_folders: Arc::new(Vec::new),
             machine,
             data_folder: None,
             indexes: PageIndexes::default(),
@@ -462,24 +355,5 @@ mod tests {
         };
         names.sort();
         assert_eq!(names, ["cargo", "vite"]);
-    }
-
-    /// Shared for a second, and told with its reason while newer listings miss.
-    #[test]
-    fn a_table_older_than_the_end_of_an_atlas_conversation_credits_nothing_of_it() {
-        let tree = vec![process(77, 30, "node"), process(78, 77, "claude")];
-        let computer = ScriptedProcesses::running(PERSON, tree);
-        let runtime = tauri::async_runtime::handle();
-        let facts = MachineFacts::of(runtime.inner(), computer, script_name);
-        let Known::Yes(table) = tauri::async_runtime::block_on(facts.processes(LIMIT)) else {
-            panic!("the table is read");
-        };
-        let outside = |ended: ProcessKey| {
-            let agents = credit_to_agents(&table, &of_atlas(&table, &[], &[ended]));
-            agents.iter().map(|agent| agent.pid).collect::<Vec<_>>()
-        };
-        assert!(outside(ProcessKey::fixture(77)).is_empty());
-        let later_with_its_number = ProcessKey::fixture_started(77, 1);
-        assert_eq!(outside(later_with_its_number), [78]);
     }
 }

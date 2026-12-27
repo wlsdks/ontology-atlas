@@ -12,7 +12,7 @@ fn worktrees() -> Vec<(PathBuf, String)> {
 }
 
 fn agents(mac: &mut FakeMac, worktrees: &[(PathBuf, String)], sent: &[u32]) -> Vec<AgentElsewhere> {
-    sample(mac, Asked::new(worktrees, &[], sent), None, Instant::now())
+    sample(mac, Asked::new(worktrees, sent), None, Instant::now())
         .expect("a sample")
         .0
         .outside_programs
@@ -131,7 +131,7 @@ fn an_agent_a_session_started_in_another_folder_stays_in_that_sessions_figure_al
     mac.add(30, 20, "codex", Some(AgentTool::Codex), "/work/shop", 70);
     mac.add(31, 30, "rustc", None, "/work/shop", 400);
     let worktrees = worktrees();
-    let asked = Asked::new(&worktrees, &[], &[20]);
+    let asked = Asked::new(&worktrees, &[20]);
     let (read, _) = sample(&mut mac, asked, None, Instant::now()).expect("a sample");
     assert_eq!(read.sessions[&20].memory_bytes, 770 * MIB);
     let elsewhere = read.outside_programs.map(|outside| outside.agents);

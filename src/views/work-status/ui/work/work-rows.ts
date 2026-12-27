@@ -66,7 +66,7 @@ export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, inT
   const elsewhere = listRowsOf(inTasks.board, inTasks.sessions);
   const ofTask = new Set<ListRow>();
   const rows: WorkRow[] = tasks.map((task) => {
-    const inRepository = (inFolder.get(trimSlash(task.folder)) ?? []).filter((row) => row.agent.hosted === null && row.agent.tool !== 'atlas');
+    const inRepository = (inFolder.get(trimSlash(task.folder)) ?? []).filter((row) => row.agent.tool !== 'atlas');
     const here = inRepository.length > 0 ? inRepository : elsewhere.filter((row) => row.agent.worktreeId === task.id);
     here.forEach((row) => ofTask.add(row));
     // The board puts who needs the person first and an ended session last. One that stands elsewhere and ran a command here says nothing of the task.

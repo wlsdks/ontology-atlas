@@ -15,9 +15,8 @@ use crate::load::fake_mac::{FakeMac, MIB, started_at};
 use crate::operations::ServerStop;
 use crate::process_signal::{SignalSender, Stops};
 use crate::this_computer::ThisComputer;
-use agents_at_work::atlas_in_tests::MINT;
-use agents_at_work::atlas_in_tests::{Conversations, app_with};
-use agents_at_work::running::{HostedAgent, Running};
+use agents_at_work::atlas_in_tests::{MINT, app};
+use agents_at_work::running::Running;
 use test_acts::{Acts, Told};
 
 const NAME: &str = "server_stop";
@@ -32,14 +31,12 @@ const PLANTED: &str = "atlas-planted-7f3c";
 struct Atlas {
     acts: Acts,
     door: Door,
-    hosted: Conversations,
     _app: tauri::App<MockRuntime>,
 }
 
 impl Atlas {
     fn over(data: &Path, stops: Stops) -> Self {
-        let hosted = Conversations::default();
-        let app = app_with(&hosted);
+        let app = app();
         let domain = ThisComputer::beside(Running::of(app.handle())).stopping_on(stops);
         let door = Door::with_log_in(data.to_path_buf(), Turns::shared_with_nobody());
         let mut catalogue = CatalogueBuilder::with_door(door.clone());
@@ -47,7 +44,6 @@ impl Atlas {
         Self {
             acts: Acts::of(catalogue, Builder::new_multi_thread(), || MINT.caller()),
             door,
-            hosted,
             _app: app,
         }
     }
@@ -512,22 +508,6 @@ fn a_row_that_shows_other_ports_or_another_session_offers_nothing() {
 }
 
 #[test]
-fn a_server_under_a_conversation_of_atlas_is_never_stopped() {
-    let stage = Stage::new();
-    let (atlas, told) = stage.atlas(&stage.data(), |_, _, _| ());
-    let offer = atlas.acts.offer(NAME, &stage.row()).unwrap();
-    atlas.hosted.begin(HostedAgent {
-        key: started_at(SESSION, u64::from(SESSION)),
-        runtime_id: "claude-code".into(),
-        folder: stage.root.clone(),
-    });
-    let answer = atlas.pressed(&offer).unwrap();
-    assert_eq!(end_of(&answer[0]), "server-changed");
-    assert_eq!(atlas.acts.offer(NAME, &stage.row()), Err("server-changed"));
-    assert_eq!(told.lock().unwrap().log_at_signal.len(), 0);
-}
-
-#[test]
 fn no_signal_is_sent_when_its_line_cannot_be_written() {
     let stage = Stage::new();
     std::fs::write(stage.data(), "no folder").unwrap();
@@ -714,7 +694,7 @@ mod on_this_mac {
         };
         let worktrees = [(repository.clone(), "main".to_string())];
         let sent = [agent.0.id()];
-        let read = read_of(stand_ins, Asked::new(&worktrees, &[], &sent)).expect("this Mac");
+        let read = read_of(stand_ins, Asked::new(&worktrees, &sent)).expect("this Mac");
         let rows = read.ports.expect("the ports");
         let [row] = rows.as_slice() else {
             panic!("one row, not {}", rows.len());

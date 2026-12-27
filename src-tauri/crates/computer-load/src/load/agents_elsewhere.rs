@@ -36,7 +36,6 @@ pub(crate) struct AgentElsewhere {
 pub(super) fn agents_elsewhere(
     observed: &[Observed<'_>],
     by_pid: &HashMap<u32, &ProcessFacts>,
-    acp_pids: &[u32],
     names: &FolderNames<'_>,
     credited_to_sessions: &HashSet<u32>,
 ) -> Vec<AgentElsewhere> {
@@ -47,7 +46,7 @@ pub(super) fn agents_elsewhere(
             process.holder == Holder::Unsent && !credited_to_sessions.contains(&process.fact.pid)
         })
         .filter_map(|process| {
-            let agent = *by_pid.get(&agent_of(process.fact, by_pid, acp_pids)?)?;
+            let agent = *by_pid.get(&agent_of(process.fact, by_pid)?)?;
             let folder = agent.folder.as_deref()?;
             let tool = agent.tool.filter(|_| names.is_outside(folder))?;
             let first = *first_of.entry((tool, folder)).or_insert(agent.pid);

@@ -310,8 +310,7 @@ stalls or panics holds no place against the worktree reads that follow:
   shows nothing. A worktree stays credited for 90 seconds after its last
   sighting while that agent still runs; sampling is every one to four seconds
   while the screen is visible, so a command shorter than that may be missed.
-  Only an agent's own command tree has its working folder read. A command
-  under an Atlas agent session counts for that session. A process of the same agent that
+  Only an agent's own command tree has its working folder read. A process of the same agent that
   locked worktrees joins that lock's session. Windows reads no processes: the
   snapshot's `agentProcessesRead` is `{ "kind": "unknown", "why": "no-source" }`
   there, never an empty list taken for "no agent". Where macOS or Linux has a list
@@ -327,11 +326,10 @@ stalls or panics holds no place against the worktree reads that follow:
   session list and the watch for changes share one listing a second.
   Gemini CLI runs as `node` and is not named. The load read below adds memory,
   CPU time and program name for the processes under an agent, on macOS only.
-- A worktree that an Atlas agent session (ACP) works in sits under
-  **Agent in Atlas**; so does the main checkout while such a session
-  works there. Each session is its own agent, so two conversations in one
-  worktree show as two (`acpAgents` on the worktree's row, which names each one's program). One that just ended is
-  never taken for an agent outside Atlas, though the shared listing still names it.
+- An agent of a panel or of a task runs in one of Atlas's own terminals, so it
+  is found as any agent program is. The built-in agent has no program: its turn,
+  and any request that waits, stands as **Agent in Atlas** on the worktree of
+  its folder.
 
 ## Waiting for you
 

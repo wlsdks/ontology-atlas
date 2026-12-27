@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use super::attribute::ToolGroup;
-use super::fake_mac::{ATLAS_PID, FakeMac, MIB, sample};
+use super::fake_mac::{FakeMac, MIB, sample};
 use super::{Asked, LoadAnswer, LoadRead, LoadStatus, MAX_SESSION_PIDS, Pressure, joined};
 use machine_calls::resources::CpuTicks;
 use machine_facts::AgentTool;
@@ -32,15 +32,10 @@ fn agent_tree(mac: &mut FakeMac) {
     mac.add(12, 11, "python3", None, "/tmp/scratch", 5);
 }
 
-fn sessions_sent(mac: &mut FakeMac, acp_pids: &[u32], sent: &[u32]) -> LoadRead {
-    sample(
-        mac,
-        Asked::new(&worktrees(), acp_pids, sent),
-        None,
-        Instant::now(),
-    )
-    .expect("a sample")
-    .0
+fn sessions_sent(mac: &mut FakeMac, sent: &[u32]) -> LoadRead {
+    sample(mac, Asked::new(&worktrees(), sent), None, Instant::now())
+        .expect("a sample")
+        .0
 }
 
 /// Two Claude Code sessions share the main checkout; each figure is its own tree, wherever its
@@ -55,7 +50,7 @@ fn a_session_sums_its_own_tree_and_only_a_sent_pid_comes_back() {
     mac.add(31, 30, "node", None, "/repo", 60);
     mac.add(40, 1, "java", None, "/Users/me/.gradle/daemon/8.10", 500);
 
-    let read = sessions_sent(&mut mac, &[], &[20, 999]);
+    let read = sessions_sent(&mut mac, &[20, 999]);
     let pids: Vec<u32> = read.sessions.keys().copied().collect();
     assert_eq!(pids, [20]);
     let first = &read.sessions[&20];
@@ -73,24 +68,9 @@ fn a_session_sums_its_own_tree_and_only_a_sent_pid_comes_back() {
         ]
     );
 
-    let both = sessions_sent(&mut mac, &[], &[20, 30]);
+    let both = sessions_sent(&mut mac, &[20, 30]);
     assert_eq!(both.sessions[&30].memory_bytes, 260 * MIB);
-    assert!(sessions_sent(&mut mac, &[], &[]).sessions.is_empty());
-}
-
-/// An Atlas agent session runs Codex through its adapter: the whole tree is that session's, and
-/// Codex's own pid has no figure even when sent.
-#[test]
-fn an_atlas_session_owns_its_tree_and_an_agent_inside_it_has_no_figure() {
-    let mut mac = FakeMac::with_cpu();
-    mac.add(ATLAS_PID, 1, "ontology-atlas", None, "/Applications", 100);
-    mac.add(6, ATLAS_PID, "node", None, "/repo", 50);
-    mac.add(7, 6, "codex", Some(AgentTool::Codex), "/repo", 40);
-    mac.add(8, 7, "cargo", None, "/repo/.worktrees/a", 80);
-    let read = sessions_sent(&mut mac, &[6], &[6, 7]);
-    let pids: Vec<u32> = read.sessions.keys().copied().collect();
-    assert_eq!(pids, [6]);
-    assert_eq!(read.sessions[&6].memory_bytes, 120 * MIB);
+    assert!(sessions_sent(&mut mac, &[]).sessions.is_empty());
 }
 
 /// A Claude Code session started inside another, holding its own lock, keeps its own tree; an
@@ -103,11 +83,11 @@ fn a_session_inside_another_keeps_its_own_tree() {
     mac.add(22, 21, "cargo", None, "/repo/.worktrees/a", 80);
     mac.add(23, 20, "node", None, "/repo", 10);
 
-    let both = sessions_sent(&mut mac, &[], &[20, 21]);
+    let both = sessions_sent(&mut mac, &[20, 21]);
     assert_eq!(both.sessions[&20].memory_bytes, 310 * MIB);
     assert_eq!(both.sessions[&21].memory_bytes, 120 * MIB);
 
-    let outer = sessions_sent(&mut mac, &[], &[20]);
+    let outer = sessions_sent(&mut mac, &[20]);
     assert_eq!(outer.sessions[&20].memory_bytes, 430 * MIB);
 }
 
@@ -118,7 +98,7 @@ fn codex_under_claude_code_is_its_own_session_when_sent() {
     mac.add(30, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 200);
     mac.add(31, 30, "codex", Some(AgentTool::Codex), "/repo", 60);
     mac.add(32, 31, "cargo", None, "/repo/.worktrees/a", 90);
-    let read = sessions_sent(&mut mac, &[], &[30, 31]);
+    let read = sessions_sent(&mut mac, &[30, 31]);
     assert_eq!(read.sessions[&30].memory_bytes, 200 * MIB);
     let codex = &read.sessions[&31];
     assert_eq!(codex.memory_bytes, 150 * MIB);
@@ -137,7 +117,7 @@ fn a_program_is_named_from_a_closed_list() {
     mac.add(31, 30, PLANTED, None, "/repo", 20);
     mac.add(32, 30, "clang", None, "/repo", 30);
     mac.add(33, 30, "java", None, "/repo", 40);
-    let read = sessions_sent(&mut mac, &[], &[30]);
+    let read = sessions_sent(&mut mac, &[30]);
     let tools: Vec<ToolGroup> = read.sessions[&30]
         .groups
         .iter()
@@ -160,11 +140,11 @@ fn a_program_is_named_from_a_closed_list() {
 fn the_load_average_rides_the_sample_rounded_and_a_refused_one_leaves_the_rest() {
     let mut mac = FakeMac::with_cpu();
     agent_tree(&mut mac);
-    let numbers = sessions_sent(&mut mac, &[], &[AGENT]).mac;
+    let numbers = sessions_sent(&mut mac, &[AGENT]).mac;
     assert_eq!(numbers.expect("the Mac").load_average_1, Some(34.31));
 
     mac.load_average = None;
-    let read = sessions_sent(&mut mac, &[], &[AGENT]);
+    let read = sessions_sent(&mut mac, &[AGENT]);
     assert_eq!(read.status, LoadStatus::Read);
     let numbers = read.mac.expect("the Mac's numbers without a load average");
     assert_eq!(numbers.load_average_1, None);
@@ -177,13 +157,8 @@ fn the_second_sample_gives_cores_and_a_rate_after_a_pause_is_withheld() {
     let mut mac = FakeMac::with_cpu();
     agent_tree(&mut mac);
     let start = Instant::now();
-    let (unrated, first) = sample(
-        &mut mac,
-        Asked::new(&worktrees(), &[], &[AGENT]),
-        None,
-        start,
-    )
-    .expect("first");
+    let (unrated, first) =
+        sample(&mut mac, Asked::new(&worktrees(), &[AGENT]), None, start).expect("first");
     assert_eq!(unrated.sessions[&AGENT].cpu_cores, None);
     assert_eq!(unrated.mac.and_then(|mac| mac.cpu_cores), None);
     // Two more CPU seconds for the child over five seconds: 0.4 cores.
@@ -198,7 +173,7 @@ fn the_second_sample_gives_cores_and_a_rate_after_a_pause_is_withheld() {
     let later = start + Duration::from_secs(5);
     let (read, _) = sample(
         &mut mac,
-        Asked::new(&worktrees(), &[], &[AGENT]),
+        Asked::new(&worktrees(), &[AGENT]),
         Some(&first),
         later,
     )
@@ -209,7 +184,7 @@ fn the_second_sample_gives_cores_and_a_rate_after_a_pause_is_withheld() {
     let paused = start + Duration::from_secs(60);
     let (read, _) = sample(
         &mut mac,
-        Asked::new(&worktrees(), &[], &[AGENT]),
+        Asked::new(&worktrees(), &[AGENT]),
         Some(&first),
         paused,
     )
@@ -222,7 +197,7 @@ fn no_gpu_figure_leaves_the_rest_and_a_failed_read_fails_the_sample_only() {
     let mut mac = FakeMac::with_cpu();
     mac.gpu = None;
     agent_tree(&mut mac);
-    let read = sessions_sent(&mut mac, &[], &[AGENT]);
+    let read = sessions_sent(&mut mac, &[AGENT]);
     let numbers = read.mac.expect("the Mac's numbers");
     assert_eq!(numbers.gpu_percent, None);
     assert_eq!(numbers.pressure, Pressure::Warning);
@@ -240,7 +215,7 @@ fn no_gpu_figure_leaves_the_rest_and_a_failed_read_fails_the_sample_only() {
         assert!(
             sample(
                 &mut mac,
-                Asked::new(&worktrees(), &[], &[]),
+                Asked::new(&worktrees(), &[]),
                 None,
                 Instant::now(),
             )
@@ -263,7 +238,7 @@ fn the_payload_speaks_the_page_contract() {
     let mut mac = FakeMac::with_cpu();
     mac.add(20, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 1);
     mac.add(22, 20, "node", None, "/repo/.worktrees/a", 2);
-    let read = sessions_sent(&mut mac, &[], &[20]);
+    let read = sessions_sent(&mut mac, &[20]);
     let sent = serde_json::to_value(&read).expect("serializes");
     assert_eq!(
         sent["sessions"],
@@ -462,7 +437,7 @@ mod on_this_mac {
                     root: session,
                     keeps_beside: |process| process.name == "sleep",
                 },
-                Asked::new(&worktrees, &[], &[session]),
+                Asked::new(&worktrees, &[session]),
             )
             .expect("this Mac");
             let enough = read
@@ -513,7 +488,7 @@ fn an_ask_past_the_session_cap_answers_only_the_first_pids() {
     for pid in &sent {
         mac.add(*pid, 1, "2.1.330", Some(AgentTool::ClaudeCode), "/repo", 1);
     }
-    let read = sessions_sent(&mut mac, &[], &sent);
+    let read = sessions_sent(&mut mac, &sent);
     assert_eq!(read.sessions.len(), MAX_SESSION_PIDS);
     assert!(!read.sessions.contains_key(sent.last().expect("a pid")));
 }
@@ -526,12 +501,12 @@ fn another_ask_of_the_same_reading_gets_its_own_sessions_and_the_same_rate() {
     agent_tree(&mut mac);
     mac.add(30, 1, "codex", Some(AgentTool::Codex), "/other", 200);
     let start = Instant::now();
-    let of_a = Asked::new(&[], &[], &[AGENT]);
+    let of_a = Asked::new(&[], &[AGENT]);
     let (_, first) = sample(&mut mac, of_a, None, start).expect("first");
     mac.usage.get_mut(&30).expect("its usage").cpu_ns += 2_500_000_000;
     let later = start + Duration::from_secs(5);
     let (_, second) = sample(&mut mac, of_a, Some(&first), later).expect("second");
-    let read = joined(&second.load, Asked::new(&[], &[], &[30]));
+    let read = joined(&second.load, Asked::new(&[], &[30]));
     let pids: Vec<u32> = read.sessions.keys().copied().collect();
     assert_eq!(pids, [30]);
     assert_eq!(
@@ -625,7 +600,6 @@ mod step_cpu {
                 Asked {
                     home: None,
                     worktrees: &worktrees(),
-                    acp_pids: &[],
                     session_pids: &[AGENT],
                     step_starts_ms: Some(&starts),
                 },
@@ -695,7 +669,6 @@ mod step_cpu {
             Asked {
                 home: None,
                 worktrees: &worktrees(),
-                acp_pids: &[],
                 session_pids: &[AGENT],
                 step_starts_ms: Some(&starts),
             },
@@ -716,7 +689,7 @@ mod step_cpu {
         );
         let (read, _) = sample(
             &mut clock.mac,
-            Asked::new(&worktrees(), &[], &[AGENT]),
+            Asked::new(&worktrees(), &[AGENT]),
             None,
             clock.start,
         )

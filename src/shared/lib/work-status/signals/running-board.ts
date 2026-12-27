@@ -163,8 +163,6 @@ export type RunningAsk =
 export interface RunningAgent {
   key: string;
   tool: RunningTool;
-  /** The agent an Atlas conversation runs; `null` for any other, or one Atlas has no name for. */
-  hosted: AgentTool | null;
   pid: number | null;
   /** When its program started; an Atlas conversation known only by its request, since that request. */
   startedAtMs: number | null;
@@ -228,8 +226,6 @@ export interface RunningWait {
   answer?: ChatWaitAnswer | null;
   /** Whether its door shows this conversation now, and not the one of the folder that is open. */
   opensHere: boolean;
-  /** The pid of the Atlas agent program that asks; without one the request is its own agent. */
-  agentPid?: number | null;
 }
 
 /** What a session's programs said at the last load samples, kept in page memory. */
@@ -540,7 +536,6 @@ export const conversationAgentKey = (conversation: string): string => `chat:${co
 interface Candidate {
   key: string;
   tool: RunningTool;
-  hosted: AgentTool | null;
   pid: number | null;
   startedAtMs: number | null;
   home: WorktreeRow;
@@ -567,7 +562,7 @@ const GROUP_OF_STATE: Record<RunningAgentState, RunningGroupKey> = {
 
 /** The program an agent's key was made from, also after it ended; `null` for a conversation known only by its request. */
 export function pidOfAgentKey(key: string): number | null {
-  const pid = /^(?:agent|acp):(\d+)$/.exec(key)?.[1];
+  const pid = /^agent:(\d+)$/.exec(key)?.[1];
   return pid === undefined ? null : Number(pid);
 }
 
@@ -597,7 +592,7 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
       byKey.set(key, {
         key,
         tool: process.tool,
-        hosted: null,
+       
         pid: process.pid,
         startedAtMs: process.startedAt === null ? null : process.startedAt * 1000,
         home,
@@ -614,23 +609,15 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
     const key = `agent:${session.pid}`;
     const home = worktreeById.get(session.worktreeId);
     if (byKey.has(key) || !home || home.missing) continue;
-    byKey.set(key, { key, tool: 'claudeCode', hosted: null, pid: session.pid, startedAtMs: null, home, worktreeIds: new Set([home.id]), session, wait: null, terminal: null });
-  }
-  for (const worktree of input.worktrees) {
-    if (worktree.missing) continue;
-    for (const { pid, tool: hosted } of worktree.acpAgents) {
-      const key = `acp:${pid}`;
-      if (!byKey.has(key)) byKey.set(key, { key, tool: 'atlas', hosted, pid, startedAtMs: null, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait: null, terminal: null });
-    }
+    byKey.set(key, { key, tool: 'claudeCode', pid: session.pid, startedAtMs: null, home, worktreeIds: new Set([home.id]), session, wait: null, terminal: null });
   }
   // No start of its own: a conversation keeps its number from one turn to the next, and while its card waits.
   for (const turn of input.turns) {
     const home = worktreeHolding(input.worktrees, turn.folder);
     const key = conversationAgentKey(turn.conversation);
-    if (home && !home.missing) byKey.set(key, { key, tool: 'atlas', hosted: null, pid: null, startedAtMs: null, home, worktreeIds: new Set([home.id]), session: null, wait: null, turnSinceMs: turn.startedAtMs, name: turn.agent, terminal: null });
+    if (home && !home.missing) byKey.set(key, { key, tool: 'atlas', pid: null, startedAtMs: null, home, worktreeIds: new Set([home.id]), session: null, wait: null, turnSinceMs: turn.startedAtMs, name: turn.agent, terminal: null });
   }
-  // One request per conversation, the oldest. It shows on the card of the Atlas agent program
-  // that asks; a request that names no listed program is an agent of its own.
+  // One request per conversation, the oldest; the conversation is an agent of its own.
   const oldest = new Map<string, RunningWait>();
   for (const wait of input.waits) {
     const conversation = conversationOf(wait.key);
@@ -641,13 +628,8 @@ function candidatesOf(input: RunningBoardInput): Candidate[] {
   for (const [conversation, wait] of waits) {
     const worktree = worktreeHolding(input.worktrees, waitPath(wait));
     if (!worktree || worktree.missing) continue;
-    const atlas = wait.agentPid == null ? undefined : byKey.get(`acp:${wait.agentPid}`);
-    if (atlas && !atlas.wait) {
-      atlas.wait = wait;
-      continue;
-    }
     const key = conversationAgentKey(conversation);
-    byKey.set(key, { key, tool: 'atlas', hosted: null, pid: null, startedAtMs: wait.since, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait, terminal: null });
+    byKey.set(key, { key, tool: 'atlas', pid: null, startedAtMs: wait.since, home: worktree, worktreeIds: new Set([worktree.id]), session: null, wait, terminal: null });
   }
   return [...byKey.values()];
 }
@@ -720,7 +702,6 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
   return {
     key: candidate.key,
     tool: candidate.tool,
-    hosted: candidate.hosted,
     pid: candidate.pid,
     startedAtMs: candidate.startedAtMs,
     isListed: session !== null,
@@ -833,7 +814,7 @@ function leftAgent(key: string, { agent, startedAtMs }: LastLeft, worktree: Work
   return {
     key,
     tool,
-    hosted: null,
+   
     pid: null,
     startedAtMs,
     isListed: false,

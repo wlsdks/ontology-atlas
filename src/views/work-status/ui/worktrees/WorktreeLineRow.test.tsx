@@ -13,7 +13,7 @@ const HOUR_MS = 3_600_000;
 const lineCommittedAgo = (elapsedMs: number): WorktreeLine => ({
   worktree: {
     id: 'x', path: '/repo/x', branch: 'x', head: 'abc', mainCheckout: false, missing: false, standing: 'ahead', ahead: 1,
-    lastCommitAt: (NOW_MS - elapsedMs) / 1000, lastCommitAuthor: null, lock: null, acpAgents: [], agentProcesses: [],
+    lastCommitAt: (NOW_MS - elapsedMs) / 1000, lastCommitAuthor: null, lock: null, agentProcesses: [],
   },
   left: { kind: 'commits', count: 1 },
   sessions: [],

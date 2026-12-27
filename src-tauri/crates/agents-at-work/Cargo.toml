@@ -16,8 +16,8 @@ cut_from = "work-screen"
 doctest = false
 
 [features]
-# Conversations a test writes down, a computer that is not this one, and what the samples of each answer
-# are held against. No build that ships asks for it.
+# A computer that is not this one, and what the samples of each answer are held against. No build that
+# ships asks for it.
 test-hooks = ["dep:serde_json", "machine-calls/test-hooks", "tauri/test"]
 # The types of what it takes and answers, which `work-screen` writes down for the page.
 typescript = ["dep:ts-rs", "atlas-contract/typescript"]
