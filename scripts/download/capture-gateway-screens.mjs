@@ -19,6 +19,12 @@
  *   node scripts/web/serve-built-folder.mjs --port=3198 --dir=src-tauri/target/desktop-frontend --fallback=index.html &
  *   pnpm gateway:capture -- --base-url=http://127.0.0.1:3198 [--only=library,git] [--locales=ko,en] [--out=public/gateway]
  *
+ * `--only=work` makes the pieces the Overview is built from and the README's two windows: four sample
+ * tasks in a small online store (`gateway-capture/work/`), answered by the stand-ins the browser specs
+ * keep. Each piece is cut here, so the page loads only what it shows, and the places a visitor presses
+ * go beside them as `src/views/download/model/work-pieces/<locale>.json`. The run fails when a text a
+ * piece promises is not in it.
+ *
  * `--only=store` makes the Overview's example: a small online store in a temporary folder with two
  * real Git commits, shot as `store-map-before`, `store-map` and `store-concept`, and its second
  * commit's files as `src/views/download/model/store-example/<locale>.json`
@@ -36,6 +42,7 @@ import { makeBridge } from "./gateway-capture/native-bridge.mjs";
 import { ORGANIZATION_FIXTURE_DAY, organizationAnswers, organizationFolder } from "./gateway-capture/organization-folder.mjs";
 import { buildOverlay } from "./gateway-capture/sample-library.mjs";
 import { captureStore } from "./gateway-capture/store-screens.mjs";
+import { loadCaptureScenes } from "./gateway-capture/work/load-capture-scenes.mjs";
 import { FDE_SCREENS, MAP_SCREEN, NEURAL_SCREEN } from "./map-screen.mjs";
 import { writeWebp } from "./webp.mjs";
 
@@ -54,6 +61,9 @@ const BASE_URL = args["base-url"] ?? "http://127.0.0.1:3198";
 const OUT_DIR = path.resolve(REPO, args.out ?? "public/gateway");
 /** Where the store's data file goes: beside the pictures when `--out` names a scratch folder. */
 const STORE_EXAMPLE_DIR = args.out ? path.join(OUT_DIR, "store-example") : path.join(REPO, "src/views/download/model/store-example");
+/** Where the README's windows and the places of the pieces go: beside the pieces when `--out` names a scratch folder. */
+const README_DIR = args.out ? OUT_DIR : path.join(REPO, "docs/assets/readme");
+const PIECES_DIR = args.out ? path.join(OUT_DIR, "work-pieces") : path.join(REPO, "src/views/download/model/work-pieces");
 const ONLY = args.only ? new Set(args.only.split(",")) : null;
 const VERBOSE = args.verbose === "true";
 
@@ -235,8 +245,26 @@ async function shootStore(browser, locale, unstubbed) {
   console.log(`wrote ${path.relative(REPO, file)}`);
 }
 
+/** The Overview's four tasks (`work/capture-work.ts`): its pieces, where they are pressed, and the README's two windows. */
+async function shootWork(browser, locale) {
+  const { captureWork } = await loadCaptureScenes();
+  const { pieces, windows } = await captureWork(browser, { baseUrl: BASE_URL, locale });
+  const files = [
+    ...Object.entries(pieces.pictures).map(([name, png]) => [png, path.join(OUT_DIR, `${name}.${locale}.webp`)]),
+    ...Object.entries(windows).map(([name, png]) => [png, path.join(README_DIR, `${name}${locale === "en" ? "" : `.${locale}`}.webp`)]),
+  ];
+  for (const [png, file] of files) {
+    await writeWebp(browser, png, file);
+    console.log(`captured ${path.relative(REPO, file)}`);
+  }
+  const file = path.join(PIECES_DIR, `${locale}.json`);
+  const { sizes, rows, answers } = pieces;
+  writeFileSync(file, `${JSON.stringify({ sizes, rows, answers }, null, 2)}\n`);
+  console.log(`wrote ${path.relative(REPO, file)}`);
+}
+
 async function main() {
-  mkdirSync(OUT_DIR, { recursive: true });
+  for (const folder of [OUT_DIR, README_DIR, PIECES_DIR]) mkdirSync(folder, { recursive: true });
   const unstubbed = new Set();
   const browser = await chromium.launch();
 
@@ -246,6 +274,7 @@ async function main() {
       : makeBridge(buildOverlay(locale), unstubbed);
   const wanted = [...SCREENS, MAP_SCREEN, NEURAL_SCREEN, ...FDE_SCREENS].filter((screen) => (ONLY ? ONLY.has(screen.name) : !screen.explicit));
 
+  if (!ONLY || ONLY.has("work")) await Promise.all(LOCALES.map((locale) => shootWork(browser, locale)));
   for (const locale of LOCALES) {
     if (ONLY?.has("store")) await shootStore(browser, locale, unstubbed);
     for (const folder of new Set(wanted.map((screen) => screen.folder ?? "code"))) {

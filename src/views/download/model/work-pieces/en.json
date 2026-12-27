@@ -1,0 +1,368 @@
+{
+  "sizes": {
+    "work-list-waits-refund": {
+      "width": 247,
+      "height": 264
+    },
+    "work-list-waits-search": {
+      "width": 247,
+      "height": 264
+    },
+    "work-list-waits-stock": {
+      "width": 247,
+      "height": 264
+    },
+    "work-said": {
+      "width": 450,
+      "height": 127
+    },
+    "work-left-out": {
+      "width": 379,
+      "height": 110
+    },
+    "work-said-narrow": {
+      "width": 368,
+      "height": 122
+    },
+    "work-same-part": {
+      "width": 379,
+      "height": 202
+    },
+    "work-ask": {
+      "width": 560,
+      "height": 146
+    },
+    "work-ask-narrow": {
+      "width": 368,
+      "height": 186
+    },
+    "work-list-allowed-refund": {
+      "width": 247,
+      "height": 264
+    },
+    "work-list-allowed-search": {
+      "width": 247,
+      "height": 264
+    },
+    "work-list-allowed-stock": {
+      "width": 247,
+      "height": 264
+    },
+    "work-runs-allowed": {
+      "width": 560,
+      "height": 38
+    },
+    "work-runs-allowed-narrow": {
+      "width": 368,
+      "height": 44
+    },
+    "work-list-denied-refund": {
+      "width": 247,
+      "height": 264
+    },
+    "work-list-denied-search": {
+      "width": 247,
+      "height": 264
+    },
+    "work-list-denied-stock": {
+      "width": 247,
+      "height": 264
+    },
+    "work-runs-denied": {
+      "width": 560,
+      "height": 38
+    },
+    "work-refused": {
+      "width": 560,
+      "height": 64
+    },
+    "work-runs-denied-narrow": {
+      "width": 368,
+      "height": 44
+    },
+    "work-refused-narrow": {
+      "width": 368,
+      "height": 82
+    },
+    "teach-question": {
+      "width": 638,
+      "height": 299
+    },
+    "teach-question-narrow": {
+      "width": 312,
+      "height": 190
+    }
+  },
+  "rows": {
+    "waits": {
+      "refund": {
+        "ship": {
+          "left": 0,
+          "top": 0.697,
+          "width": 1,
+          "height": 0.1818
+        },
+        "refund": {
+          "left": 0,
+          "top": 0.1515,
+          "width": 1,
+          "height": 0.1818
+        },
+        "search": {
+          "left": 0,
+          "top": 0.5152,
+          "width": 1,
+          "height": 0.1818
+        },
+        "stock": {
+          "left": 0,
+          "top": 0.3333,
+          "width": 1,
+          "height": 0.1818
+        }
+      },
+      "search": {
+        "ship": {
+          "left": 0,
+          "top": 0.7841,
+          "width": 1,
+          "height": 0.1818
+        },
+        "refund": {
+          "left": 0,
+          "top": 0.1515,
+          "width": 1,
+          "height": 0.2689
+        },
+        "search": {
+          "left": 0,
+          "top": 0.6023,
+          "width": 1,
+          "height": 0.1818
+        },
+        "stock": {
+          "left": 0,
+          "top": 0.4205,
+          "width": 1,
+          "height": 0.1818
+        }
+      },
+      "stock": {
+        "ship": {
+          "left": 0,
+          "top": 0.7841,
+          "width": 1,
+          "height": 0.1818
+        },
+        "refund": {
+          "left": 0,
+          "top": 0.1515,
+          "width": 1,
+          "height": 0.2689
+        },
+        "search": {
+          "left": 0,
+          "top": 0.6023,
+          "width": 1,
+          "height": 0.1818
+        },
+        "stock": {
+          "left": 0,
+          "top": 0.4205,
+          "width": 1,
+          "height": 0.1818
+        }
+      }
+    },
+    "allowed": {
+      "refund": {
+        "ship": {
+          "left": 0,
+          "top": 0.697,
+          "width": 1,
+          "height": 0.1818
+        },
+        "refund": {
+          "left": 0,
+          "top": 0.5152,
+          "width": 1,
+          "height": 0.1818
+        },
+        "search": {
+          "left": 0,
+          "top": 0.3333,
+          "width": 1,
+          "height": 0.1818
+        },
+        "stock": {
+          "left": 0,
+          "top": 0.1515,
+          "width": 1,
+          "height": 0.1818
+        }
+      },
+      "search": {
+        "ship": {
+          "left": 0,
+          "top": 0.697,
+          "width": 1,
+          "height": 0.1818
+        },
+        "refund": {
+          "left": 0,
+          "top": 0.5152,
+          "width": 1,
+          "height": 0.1818
+        },
+        "search": {
+          "left": 0,
+          "top": 0.3333,
+          "width": 1,
+          "height": 0.1818
+        },
+        "stock": {
+          "left": 0,
+          "top": 0.1515,
+          "width": 1,
+          "height": 0.1818
+        }
+      },
+      "stock": {
+        "ship": {
+          "left": 0,
+          "top": 0.697,
+          "width": 1,
+          "height": 0.1818
+        },
+        "refund": {
+          "left": 0,
+          "top": 0.5152,
+          "width": 1,
+          "height": 0.1818
+        },
+        "search": {
+          "left": 0,
+          "top": 0.3333,
+          "width": 1,
+          "height": 0.1818
+        },
+        "stock": {
+          "left": 0,
+          "top": 0.1515,
+          "width": 1,
+          "height": 0.1818
+        }
+      }
+    },
+    "denied": {
+      "refund": {
+        "ship": {
+          "left": 0,
+          "top": 0.697,
+          "width": 1,
+          "height": 0.1818
+        },
+        "refund": {
+          "left": 0,
+          "top": 0.5152,
+          "width": 1,
+          "height": 0.1818
+        },
+        "search": {
+          "left": 0,
+          "top": 0.3333,
+          "width": 1,
+          "height": 0.1818
+        },
+        "stock": {
+          "left": 0,
+          "top": 0.1515,
+          "width": 1,
+          "height": 0.1818
+        }
+      },
+      "search": {
+        "ship": {
+          "left": 0,
+          "top": 0.697,
+          "width": 1,
+          "height": 0.1818
+        },
+        "refund": {
+          "left": 0,
+          "top": 0.5152,
+          "width": 1,
+          "height": 0.1818
+        },
+        "search": {
+          "left": 0,
+          "top": 0.3333,
+          "width": 1,
+          "height": 0.1818
+        },
+        "stock": {
+          "left": 0,
+          "top": 0.1515,
+          "width": 1,
+          "height": 0.1818
+        }
+      },
+      "stock": {
+        "ship": {
+          "left": 0,
+          "top": 0.697,
+          "width": 1,
+          "height": 0.1818
+        },
+        "refund": {
+          "left": 0,
+          "top": 0.5152,
+          "width": 1,
+          "height": 0.1818
+        },
+        "search": {
+          "left": 0,
+          "top": 0.3333,
+          "width": 1,
+          "height": 0.1818
+        },
+        "stock": {
+          "left": 0,
+          "top": 0.1515,
+          "width": 1,
+          "height": 0.1818
+        }
+      }
+    }
+  },
+  "answers": {
+    "wide": {
+      "allow": {
+        "left": 0.0304,
+        "top": 0.6918,
+        "width": 0.1692,
+        "height": 0.2192
+      },
+      "deny": {
+        "left": 0.2139,
+        "top": 0.6918,
+        "width": 0.1588,
+        "height": 0.2192
+      }
+    },
+    "narrow": {
+      "allow": {
+        "left": 0.0462,
+        "top": 0.7581,
+        "width": 0.2575,
+        "height": 0.172
+      },
+      "deny": {
+        "left": 0.3255,
+        "top": 0.7581,
+        "width": 0.2417,
+        "height": 0.172
+      }
+    }
+  }
+}
