@@ -19,11 +19,13 @@ export interface BootScriptOptions {
  */
 export const OLD_OVERVIEW_SECTIONS: Readonly<Record<string, string>> = {
   faq: 'leaves',
-  screens: 'open',
-  demo: 'open',
-  build: 'steps',
-  start: 'steps',
-  loop: 'steps',
+  screens: 'ship',
+  demo: 'ship',
+  open: 'search',
+  build: 'search',
+  start: 'search',
+  loop: 'search',
+  steps: 'search',
   source: '',
 };
 

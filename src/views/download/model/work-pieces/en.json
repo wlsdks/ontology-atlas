@@ -13,20 +13,36 @@
       "height": 264
     },
     "work-said": {
-      "width": 450,
-      "height": 127
+      "width": 430,
+      "height": 182
     },
     "work-left-out": {
       "width": 379,
-      "height": 110
+      "height": 188
     },
     "work-said-narrow": {
       "width": 368,
-      "height": 122
+      "height": 182
     },
     "work-same-part": {
       "width": 379,
       "height": 202
+    },
+    "work-stock-asked": {
+      "width": 560,
+      "height": 88
+    },
+    "work-stock-runs": {
+      "width": 560,
+      "height": 38
+    },
+    "work-stock-asked-narrow": {
+      "width": 368,
+      "height": 112
+    },
+    "work-stock-runs-narrow": {
+      "width": 368,
+      "height": 44
     },
     "work-ask": {
       "width": 560,

@@ -14,8 +14,7 @@
 }
 
 /*
- * `--gateway-origin` = max(gutter, (vw - `--gateway-page-max`) / 2), the gutter growing with the
- * window up to `--gateway-gutter` (the doc block in `tokens.css`).
+ * `--gateway-origin` is the one x of the website's pages; its values stand in `tokens.css`.
  * Declared in `:root`, not `@theme`, because `@theme` tokens cannot be reassigned in media queries.
  */
 

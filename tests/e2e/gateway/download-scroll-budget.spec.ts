@@ -126,9 +126,9 @@ async function parked(page: Page, viewport: { width: number; height: number }): 
       const target = document.querySelector(`[data-testid="${id}"]`)!;
       return target.getBoundingClientRect().top + host.scrollTop - 80;
     }, testId);
-  // The loop follows the first screen, so the leg parks on its tiles.
-  const loopTop = await topOf("gateway-loop");
-  await wheelTo(page, (top) => top >= loopTop);
+  // Beside the second task the list has changed its picture and stays with the reader.
+  const taskTop = await topOf("gateway-same-part");
+  await wheelTo(page, (top) => top >= taskTop);
   // measurement window: part of the leg
   await page.waitForTimeout(4000);
   await wheelTo(page, () => false);

@@ -91,13 +91,14 @@ const siteEntity = readText("src/shared/config/site/site-entity.ts");
 const webManifest = JSON.parse(readText("public/manifest.webmanifest"));
 const cargoToml = readText("src-tauri/Cargo.toml");
 const rootReadme = readText("README.md");
-/** The page and the parts it is built from: the hero and the release controls own the claims this gate reads. */
+/** The Overview's parts and the download rows that own the claims this gate reads. */
 const downloadPage = [
   "src/views/download/ui/DownloadPage.tsx",
-  "src/views/download/ui/hero/HeroSection.tsx",
+  "src/views/download/ui/overview/ReportSection.tsx",
   "src/views/download/ui/ClosingSection.tsx",
   "src/views/download/ui/release/DownloadActions.tsx",
   "src/views/download/ui/release/TrustLine.tsx",
+  "src/views/download/ui/files/PlatformRow.tsx",
 ]
   .map(readText)
   .join("\n");
@@ -825,8 +826,8 @@ if (
   // Windows is named, and its unsigned status is stated with the warning a visitor will meet.
   /Windows/.test(enMessages.download?.heroWindowsCta ?? "") &&
   /Windows/.test(koMessages.download?.heroWindowsCta ?? "") &&
-  /Unsigned/.test(enMessages.download?.trustLineWindows ?? "") &&
-  /미서명/.test(koMessages.download?.trustLineWindows ?? "") &&
+  /unsigned/.test(enMessages.download?.trustLineWindows ?? "") &&
+  /서명되지 않은/.test(koMessages.download?.trustLineWindows ?? "") &&
   /SmartScreen/.test(enMessages.download?.trustLineWindows ?? "") &&
   /SmartScreen/.test(koMessages.download?.trustLineWindows ?? "") &&
   /SHA-256/.test(enMessages.download?.files?.check?.hashStep ?? "") &&

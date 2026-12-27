@@ -14,9 +14,9 @@ const PHONE_PANES = { width: 480, height: 720 };
 const LOW_PHONE_PANES = { width: 480, height: 620 };
 
 const LIST: Clip = { x: 64, y: 44, width: 247, height: 264 };
-const SAID: Clip = { x: 88, y: 119, width: 450, height: 127 };
-const SAID_NARROW: Clip = { x: 88, y: 124, width: 368, height: 122 };
-const REPORT: Clip = { x: 541, y: 44, width: 379, height: 110 };
+const SAID: Clip = { x: 88, y: 64, width: 430, height: 182 };
+const SAID_NARROW: Clip = { x: 88, y: 64, width: 368, height: 182 };
+const REPORT: Clip = { x: 541, y: 44, width: 379, height: 188 };
 const SAME_PART: Clip = { x: 541, y: 44, width: 379, height: 202 };
 const ASK: Clip = { x: 336, y: 322, width: 560, height: 146 };
 const ASK_NARROW: Clip = { x: 88, y: 292, width: 368, height: 186 };
@@ -24,6 +24,10 @@ const RUNS: Clip = { x: 336, y: 428, width: 560, height: 38 };
 const RUNS_NARROW: Clip = { x: 88, y: 432, width: 368, height: 44 };
 const REFUSED: Clip = { x: 336, y: 250, width: 560, height: 64 };
 const refusedNarrow = (locale: CaptureLocale): Clip => ({ x: 88, y: 272, width: 368, height: locale === "en" ? 82 : 64 });
+
+const STOCK_ASKED: Clip = { x: 336, y: 64, width: 560, height: 88 };
+const STOCK_RUNS: Clip = { x: 336, y: 538, width: 560, height: 38 };
+const stockAskedNarrow = (locale: CaptureLocale): Clip => ({ x: 88, y: 64, width: 368, height: locale === "en" ? 112 : 90 });
 
 /** A place in a piece, as fractions of its width and height. */
 export interface Spot { left: number; top: number; width: number; height: number }
@@ -92,14 +96,21 @@ export async function shootAnswer(browser: Browser, { baseUrl, locale, words, an
 
   if (answer === "waits") {
     await openPanes(page, words.ship, PANES, "open");
-    await cut("work-said", SAID, [words.shipDone, "total.mjs", "pnpm test"]);
-    await cut("work-left-out", REPORT, [words.leftOutSeen, "history.mjs"]);
+    await cut("work-said", SAID, [words.shipAsked, words.shipDone, "total.mjs", "pnpm test"]);
+    await cut("work-left-out", REPORT, [words.leftOutSeen, "history.mjs", ...words.notChecked]);
     await page.setViewportSize(PHONE_PANES);
     await settle(page);
     await holdResult(page, "folded");
-    await cut("work-said-narrow", SAID_NARROW, [words.shipDone, "total.mjs"]);
+    await cut("work-said-narrow", SAID_NARROW, [words.shipAsked, words.shipDone, "total.mjs"]);
     await openPanes(page, words.search, PANES, "open");
     await cut("work-same-part", SAME_PART, [words.orders, words.payments, "list.mjs", "total.mjs", words.ship]);
+    await openPanes(page, words.stock, PANES, "folded");
+    await cut("work-stock-asked", STOCK_ASKED, [words.stockAsked, words.stockBegins]);
+    await cut("work-stock-runs", STOCK_RUNS, ["rg -n stock src"]);
+    await page.setViewportSize(LOW_PHONE_PANES);
+    await settle(page);
+    await cut("work-stock-asked-narrow", stockAskedNarrow(locale), [words.stockAsked, words.stockBegins]);
+    await cut("work-stock-runs-narrow", RUNS_NARROW, ["rg -n stock src"]);
   }
 
   await openPanes(page, words.refund, LOW_PANES, "folded");

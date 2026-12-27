@@ -53,7 +53,7 @@ export const DESKTOP_SMOKE_ROUTE_TEXT_KEYS = {
   // Two section headings, one line each, that render in every release state. The page is read
   // with its scripts removed, so a key the page carries only in its message bundle does not count.
   "/overview": [
-    "download.steps.title",
+    "download.samePart.title",
     "download.leaves.title",
   ],
 };
@@ -110,8 +110,8 @@ export const DESKTOP_SMOKE_ROUTE_CHUNK_TEXT = {
   // contract test reads this file as text and would flag them.
   "/overview": [
     "gateway-hero-cta",
-    "gateway-store",
-    "gateway-steps",
+    "gateway-waiting",
+    "gateway-same-part",
   ],
   "/docs": [
     "data-docs-header-zone",

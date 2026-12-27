@@ -3,76 +3,54 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import {
-  GATEWAY_SCREEN_LOCALES,
-  gatewayScreenLocale,
-  STORE_PICTURES,
-  storePictureSrc,
-} from '@/views/download/model/gateway-screens';
+import { GATEWAY_SCREEN_LOCALES, gatewayScreenLocale } from '@/views/download/model/gateway-screens';
+import { pieceSrc, workPieces, type PieceName } from '@/views/download/model/work-pieces';
 
 import { webpSize } from '../lib/webp-size';
 
-/** Device pixels per CSS pixel of each store picture: `PICTURE_RATIO` in `scripts/download/gateway-capture/store-screens.mjs`. */
-const STORE_PICTURE_RATIO = 2.5;
-
 /**
  * A Korean capture that is a copy of the English one must fail: captures of one screen in two
- * languages are never byte-identical. Size is read from the WebP header.
+ * languages are never byte-identical. Size is read from the WebP header, and must be the size the
+ * page reserves at the capture's scale, or the picture jumps when it loads.
  */
 
 const DIR = join(process.cwd(), 'public', 'gateway');
-/** The READMEs' pictures: whole app windows, 1336×860 CSS pixels at scale 2. */
-const GATEWAY_SCREEN_FILES = ['harness', 'library', 'projects', 'changes', 'git'] as const;
-const GATEWAY_SCREEN_PIXELS = { width: 2672, height: 1720 } as const;
+/** `PIECE_SCALE` in `scripts/download/gateway-capture/work/work-pieces.ts`. */
+const PIECE_SCALE = 4;
 
-const gatewayScreenSrc = (file: string, locale: string) => `/gateway/${file}.${gatewayScreenLocale(locale)}.webp`;
+/** Pixels each picture must have, by the name before its locale. */
+const PICTURES = (locale: string): Record<string, { width: number; height: number }> => ({
+  // The READMEs' picture: a whole app window, 1336x860 CSS pixels at scale 2.
+  git: { width: 2672, height: 1720 },
+  // The example's map, 698x262 CSS pixels at scale 2.5.
+  'store-map': { width: 1745, height: 655 },
+  ...Object.fromEntries(
+    Object.entries(workPieces(locale).sizes).map(([name, { width, height }]) => [name, { width: width * PIECE_SCALE, height: height * PIECE_SCALE }]),
+  ),
+});
 
-const read = (file: string, locale: string) =>
-  readFileSync(join(process.cwd(), 'public', gatewayScreenSrc(file, locale)));
+const read = (name: string, locale: string) => readFileSync(join(DIR, `${name}.${locale}.webp`));
 
-describe('gateway screen captures — one set per locale', () => {
-  for (const file of GATEWAY_SCREEN_FILES) {
-    for (const locale of GATEWAY_SCREEN_LOCALES) {
-      it(`${file}.${locale}.webp — exists, is over 10KB, and has the capture size`, () => {
-        const buffer = read(file, locale);
-        expect(buffer.length, `${file}.${locale}.webp is too small`).toBeGreaterThan(10_000);
-        expect(webpSize(buffer)).toEqual(GATEWAY_SCREEN_PIXELS);
-      });
-    }
-
-    it(`${file}: the two locales are not the same file`, () => {
-      expect(
-        read(file, 'ko').equals(read(file, 'en')),
-        `${file}.ko.webp and ${file}.en.webp are the same file — a Korean visitor sees the English screen`,
-      ).toBe(false);
-    });
-  }
-
-  for (const [picture, { width, height }] of Object.entries(STORE_PICTURES)) {
-    const pixels = { width: width * STORE_PICTURE_RATIO, height: height * STORE_PICTURE_RATIO };
-    it(`the example's ${picture} picture exists in each locale at its CSS size at its ratio, not one file twice`, () => {
+describe('gateway screen captures: one set per locale', () => {
+  for (const name of Object.keys(PICTURES('en'))) {
+    it(`${name} exists in each locale at the size the page keeps for it, not one file twice`, () => {
       const [first, ...rest] = GATEWAY_SCREEN_LOCALES.map((locale) => {
-        const src = storePictureSrc(picture as never, locale);
-        const buffer = readFileSync(join(process.cwd(), 'public', src));
-        expect(buffer.length, src).toBeGreaterThan(10_000);
-        expect(webpSize(buffer), src).toEqual(pixels);
+        const buffer = read(name, locale);
+        expect(webpSize(buffer), `${name}.${locale}.webp`).toEqual(PICTURES(locale)[name]);
         return buffer;
       });
-      for (const other of rest) expect(other.equals(first!)).toBe(false);
+      for (const other of rest) expect(other.equals(first!), `${name}: a Korean visitor sees the English screen`).toBe(false);
     });
   }
 
-  it('no old capture without a locale and no unregistered capture remains', () => {
-    const expected = new Set(
-      [...GATEWAY_SCREEN_FILES, ...Object.values(STORE_PICTURES).map(({ file }) => file)]
-        .flatMap((file) => GATEWAY_SCREEN_LOCALES.map((locale) => `${file}.${locale}.webp`)),
-    );
-    const strays = readdirSync(DIR).filter((name) => !expected.has(name));
-    expect(strays, 'a capture nobody reads only adds to the shipped size').toEqual([]);
+  it('no capture is left that no page or README reads', () => {
+    const expected = new Set(GATEWAY_SCREEN_LOCALES.flatMap((locale) => Object.keys(PICTURES(locale)).map((name) => `${name}.${locale}.webp`)));
+    expect(readdirSync(DIR).filter((name) => !expected.has(name))).toEqual([]);
   });
 
   it('a locale without a capture set reads the English captures', () => {
-    expect(gatewayScreenSrc('git', 'ja')).toBe('/gateway/git.en.webp');
-    expect(gatewayScreenSrc('git', 'ko')).toBe('/gateway/git.ko.webp');
+    expect(gatewayScreenLocale('ja')).toBe('en');
+    expect(pieceSrc('work-ask' satisfies PieceName, 'zh')).toBe('/gateway/work-ask.en.webp');
+    expect(pieceSrc('work-ask', 'ko')).toBe('/gateway/work-ask.ko.webp');
   });
 });

@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { GithubMark } from '@/shared/ui/marks/service-marks/github-mark';
-import { formatAssetSize, type MacosReleaseAsset, type WindowsReleaseAsset } from '../../lib/release/release-state';
+import { type MacosReleaseAsset, type WindowsReleaseAsset } from '../../lib/release/release-state';
 
 /**
  * The CTA wraps below `sm`: its longest label overflows 320px, and neither "unsigned" nor the
@@ -14,6 +14,10 @@ import { formatAssetSize, type MacosReleaseAsset, type WindowsReleaseAsset } fro
  * the icon from the text.
  */
 const HERO_CTA_WRAP = 'min-w-0 whitespace-normal text-left sm:whitespace-nowrap';
+
+/** Beside the filled button the other systems read as text; stacked, each keeps its edge. */
+const TEXT_FROM_TABLET =
+  'md:border-transparent md:bg-transparent md:px-2.5 md:shadow-none md:hover:bg-[color:var(--color-overlay-2)]';
 
 const TEST_IDS = {
   hero: {
@@ -59,8 +63,8 @@ export function DownloadActions({
   /** One filled control: Windows' installer, the Linux card, or else the DMG. */
   const macFilled = !windowsPrimary && !linuxPrimary;
   const id = TEST_IDS[scope];
-  const outlined = cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'px-4 sm:px-5', HERO_CTA_WRAP);
-  const filled = cn(buttonVariants({ size: 'lg' }), HERO_CTA_WRAP);
+  const outlined = cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'px-4', TEXT_FROM_TABLET, HERO_CTA_WRAP);
+  const filled = cn(buttonVariants({ size: 'lg' }), 'px-4', HERO_CTA_WRAP);
 
   const macLink = primaryAsset ? (
     <a
@@ -71,7 +75,6 @@ export function DownloadActions({
     >
       <Download size={ICON_SIZE.lg} aria-hidden />
       {t('primaryCtaPublished')}
-      <AssetSize bytes={primaryAsset.sizeBytes} onFill={macFilled} />
     </a>
   ) : null;
   /* As the outlined control the unsigned marker rides on the button: it is needed before downloading. */
@@ -84,10 +87,7 @@ export function DownloadActions({
     >
       <Download size={ICON_SIZE.lg} aria-hidden />
       {windowsPrimary ? (
-        <>
-          {t('windowsDownloadCta')}
-          <AssetSize bytes={windowsInstaller.sizeBytes} onFill />
-        </>
+        t('windowsDownloadCta')
       ) : (
         <>
           {t('heroWindowsCta')}
@@ -130,25 +130,5 @@ export function DownloadActions({
           </a>,
         ]
   ).filter(Boolean);
-  return <div className={cn('flex flex-wrap items-center gap-3', ACTIONS_STACK, className)}>{items}</div>;
-}
-
-/**
- * Hidden below `sm`, where it clipped the button and a phone cannot install the file anyway.
- * On a filled button it takes the label's ink: the engraved face drops to 1.41:1 on indigo.
- */
-function AssetSize({ bytes, onFill = false }: { bytes: number; onFill?: boolean }) {
-  return (
-    <span
-      className={cn(
-        'hidden font-mono text-label leading-label sm:inline',
-        // The label's exact token, unweakened: any step down falls below AA on filled indigo.
-        onFill
-          ? 'text-[color:var(--color-text-on-accent)]'
-          : 'text-[color:var(--engraved-numeral-face)] [text-shadow:var(--engraved-numeral-text-shadow)]',
-      )}
-    >
-      {formatAssetSize(bytes)}
-    </span>
-  );
+  return <div className={cn('flex flex-wrap items-center gap-2', ACTIONS_STACK, className)}>{items}</div>;
 }
