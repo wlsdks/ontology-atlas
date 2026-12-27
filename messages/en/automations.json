@@ -31,7 +31,7 @@
     "button": "Allow on this computer"
   },
   "title": "Automations",
-  "lede": "Choose what runs on a schedule, then see what each run found. It runs on this computer while Atlas is open.",
+  "lede": "Choose what to run, then see what each run found. What uses an agent starts when you press Run now; the rest runs on a schedule while Atlas is open.",
   "tabsAria": "Automation types",
   "tabs": {
     "ontology": "Ontology",
@@ -123,7 +123,7 @@
       },
       "when": {
         "title": "When it runs",
-        "body": "On the cadence you pick, such as hourly, every six hours or daily. A run missed while the app was closed runs once when it next opens."
+        "body": "A map check runs at the time you pick while Atlas is open; one missed while it was closed runs once when it next opens. What uses an agent starts only when you press Run now."
       },
       "writes": {
         "title": "What it may change",
@@ -151,7 +151,7 @@
       },
       "when": {
         "title": "When it runs",
-        "body": "On the cadence you pick, such as hourly, every six hours or daily. A run missed while the app was closed runs once when it next opens."
+        "body": "A check with no agent runs at the time you pick while Atlas is open; one missed while it was closed runs once when it next opens. What uses an agent starts only when you press Run now."
       },
       "writes": {
         "title": "What it may change",
@@ -231,7 +231,7 @@
       "heldGit": "Not undone. {reason}",
       "unrecorded": "The run history in .ontology-atlas/rounds-ledger.jsonl could not record this undo, so these documents may still be offered for undo."
     },
-    "heldRefused": "Not run: this schedule's last change could not be committed. Fix what stopped the commit, then press Run now. The schedule runs by the clock again once a run commits.",
+    "heldRefused": "Not run: this schedule's last change could not be committed. Fix what stopped the commit, then press Run now.",
     "headMoved": "The repository moved to another commit during this run, so Atlas changed no document. Run it again.",
     "commitHeldBranch": "When the agent finished, {branch} was checked out, and it is the remote's default branch, so Atlas changed no document. Switch to a working branch, then run it again.",
     "commitHeldGit": "Nothing could be committed when the agent finished, so no page was changed. {reason}",
@@ -577,7 +577,7 @@
   },
   "start": {
     "title": "Choose what to run on a schedule",
-    "body": "It runs on this computer while Atlas is open. You choose the time next.",
+    "body": "What uses an agent starts when you press Run now. The rest runs at the time you pick, while Atlas is open.",
     "agent": {
       "used": "Uses an agent",
       "missing": "Needs an agent",

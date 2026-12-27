@@ -173,6 +173,7 @@ describe('AutomationBuilder', () => {
     place('then', 'markAccurate');
     expect(screen.getByTestId('automation-preview')).toHaveAttribute('data-preview', 'recheckMark');
     expect(screen.getByTestId('automation-cost')).toHaveTextContent(builder.costOnPress);
+    expect(screen.getByTestId('automation-save')).toHaveTextContent(en.automations.allowAndSave);
     expect(screen.getByTestId('automation-preview')).toHaveTextContent('up to 10 concepts');
   });
 
